@@ -43,6 +43,7 @@ func run(args []string) error {
 		page      = flag.Bool("page", false, "start in page view instead of reader view")
 		width     = flag.Int("width", 80, "maximum text width")
 		chrome    = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
+		search    = flag.String("search", os.Getenv("BOBO_SEARCH"), "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
 		noSandbox = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
 		imagesArg = flag.String("images", firstNonEmpty(os.Getenv("BOBO_IMAGES"), "auto"), "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
 		timeout   = flag.Duration("timeout", 30*time.Second, "page load timeout")
@@ -70,10 +71,13 @@ func run(args []string) error {
 		return cliError{2, fmt.Errorf("-json requires -dump")}
 	}
 
-	formatSet := false
+	formatSet, searchSet := false, false
 	flag.Visit(func(f *flagpkg.Flag) {
-		if f.Name == "format" {
+		switch f.Name {
+		case "format":
 			formatSet = true
+		case "search":
+			searchSet = true
 		}
 	})
 	if (*format != "plain" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
@@ -85,6 +89,13 @@ func run(args []string) error {
 	}
 	if *width <= 0 || *timeout <= 0 || *settle < 0 {
 		return cliError{2, fmt.Errorf("width and timeout must be positive; settle must be nonnegative")}
+	}
+	// An explicit -search is validated even when empty. An unset flag with
+	// an empty $BOBO_SEARCH keeps the default engine.
+	if searchSet || *search != "" {
+		if err := ui.SetSearchEngine(*search); err != nil {
+			return cliError{2, fmt.Errorf("-search / BOBO_SEARCH: %w", err)}
+		}
 	}
 	mode := reader.Reader
 	if *page {

@@ -471,9 +471,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.pushHistory(msg.entry)
 		}
 		m.show(msg.entry, y)
-		if msg.entry.res.Mode != msg.entry.mode {
+		switch {
+		case LooksLikeBotCheck(msg.entry.page.Title, msg.entry.res.Plain):
+			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
+		case msg.entry.res.Mode != msg.entry.mode:
 			m.setStatus("no article found; showing page view", false)
-		} else {
+		default:
 			m.setStatus(fmt.Sprintf("loaded in %s", msg.entry.page.Elapsed.Round(10*time.Millisecond)), false)
 		}
 		return m, nil

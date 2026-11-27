@@ -80,6 +80,31 @@ the `org.turetzky.bobo` receipt.
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
 
+## Search
+
+Input that is not a URL, file, or host becomes a search. The default
+engine is the DuckDuckGo HTML endpoint, which works without JavaScript.
+Pick another engine with `-search URL` or `$BOBO_SEARCH`. The value must
+be an absolute `http` or `https` URL with exactly one `%s`, which is
+replaced by the URL-escaped query. An invalid value is a usage error
+(exit `2`).
+
+```sh
+./bobo -search 'https://html.duckduckgo.com/html/?q=%s' rust borrow checker
+BOBO_SEARCH='https://search.example.org/search?q=%s' ./bobo go generics
+./bobo -search 'https://search.brave.com/search?q=%s' rust borrow checker
+```
+
+A SearXNG instance usually exposes `/search?q=%s`. Use the address of
+your own instance, or a public one you trust. Brave Search uses
+`https://search.brave.com/search?q=%s`. Search result pages can change
+or add bot checks, so check an engine with `-dump` before relying on it.
+
+Google search does not work from headless Chromium. Google returns an
+"unusual traffic" check page to automated browsers. bobo does not try to
+get around that check. If a page looks like a bot check, bobo shows a
+status hint suggesting another engine.
+
 ## 1Password
 
 Needs the 1Password CLI (`op`), signed in (desktop-app integration or
