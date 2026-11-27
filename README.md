@@ -186,3 +186,7 @@ sudo apt install ./dist/bobo_*_amd64.deb
 The package depends on one of `chromium`, `chromium-browser`,
 `google-chrome-stable` or `chrome-headless-shell`, and suggests
 `1password-cli`.
+
+## License
+
+MIT. See `LICENSE`.
