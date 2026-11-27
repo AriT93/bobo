@@ -61,6 +61,9 @@ type Config struct {
 	Images ImageMode
 	// ImageFetcher downloads images; nil uses a default client.
 	ImageFetcher *images.Fetcher
+	// Auth delivers HTTP authentication challenges from the browser. When
+	// nil, challenges are not prompted for.
+	Auth *AuthBroker
 }
 
 type inputKind int
@@ -70,6 +73,8 @@ const (
 	inputOpen
 	inputFind
 	inputFollow
+	inputAuthUser // HTTP auth username prompt
+	inputAuthPass // HTTP auth password prompt (masked)
 )
 
 const maxHistory = 50
@@ -122,6 +127,10 @@ type Model struct {
 	lastItem   map[string]string // origin -> 1Password item last used there
 
 	img *imageState // nil when images are off
+
+	authReq   *AuthRequest   // challenge being answered
+	authQueue []*AuthRequest // challenges waiting behind it
+	authUser  string         // username typed so far (password prompt)
 }
 
 var (
@@ -158,6 +167,9 @@ func New(cfg Config) Model {
 // Init starts the first load, if any.
 func (m Model) Init() tea.Cmd {
 	probe := m.img.probe()
+	if m.cfg.Auth != nil {
+		probe = tea.Batch(probe, m.cfg.Auth.wait())
+	}
 	if m.cfg.StartURL == "" {
 		return probe
 	}
@@ -377,6 +389,7 @@ func (m *Model) show(e *entry, y int) {
 
 func (m *Model) startInput(k inputKind, prompt, value string) tea.Cmd {
 	m.inputKind = k
+	m.input.EchoMode = textinput.EchoNormal
 	m.input.Prompt = prompt
 	m.input.SetValue(value)
 	m.input.CursorEnd()
@@ -489,6 +502,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case loginLookupMsg:
 		return m, m.handleLookup(msg)
 
+	case authRequestMsg:
+		return m, tea.Batch(m.enqueueAuth(msg.req), m.cfg.Auth.wait())
+	case authLookupMsg:
+		return m, m.handleAuthLookup(msg)
+	case authCredsMsg:
+		return m, m.handleAuthCreds(msg)
+
 	case tea.KeyPressMsg:
 		if m.pick != nil {
 			return m.updatePick(msg)
@@ -502,6 +522,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.inputKind == inputAuthUser || m.inputKind == inputAuthPass {
+		if mm, cmd, handled := m.updateAuthInput(msg); handled {
+			return mm, cmd
+		}
+		var cmd tea.Cmd
+		m.input, cmd = m.input.Update(msg)
+		return m, cmd
+	}
 	switch msg.String() {
 	case "esc", "ctrl+g", "ctrl+c":
 		m.inputKind = inputNone

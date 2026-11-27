@@ -135,6 +135,9 @@ type picker struct {
 	items  []secrets.Item
 	filter string
 	cursor int
+	// auth, when set, makes the picker answer an HTTP auth challenge: enter
+	// supplies the item's credentials and esc falls back to typing them.
+	auth *AuthRequest
 }
 
 func (p *picker) visible() []secrets.Item {
@@ -148,9 +151,14 @@ func (p *picker) visible() []secrets.Item {
 }
 
 func (p *picker) lines(origin string) []string {
+	title, hint := "1Password logins for "+origin, "type to filter · ↑/↓ or ctrl+n/p move · enter fills and submits · esc cancels"
+	if p.auth != nil {
+		title = "1Password logins for HTTP authentication at " + authLabel(p.auth.Challenge)
+		hint = "type to filter · ↑/↓ or ctrl+n/p move · enter signs in · esc types credentials instead"
+	}
 	lines := []string{
-		styleBold("1Password logins for " + origin),
-		styleDim.Render("type to filter · ↑/↓ or ctrl+n/p move · enter fills and submits · esc cancels"),
+		styleBold(title),
+		styleDim.Render(hint),
 		"filter: " + p.filter,
 		"",
 	}
@@ -372,6 +380,9 @@ func (m Model) updatePick(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	p := m.pick
 	switch key := msg.String(); key {
 	case "esc", "ctrl+g", "ctrl+c":
+		if p.auth != nil {
+			return m, m.authPickEsc()
+		}
 		m.pick = nil
 		m.refresh()
 		return m, nil
@@ -390,6 +401,9 @@ func (m Model) updatePick(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		item, plan := vis[p.cursor], p.plan
+		if p.auth != nil {
+			return m, m.authPickEnter(p, item)
+		}
 		m.pick = nil
 		m.refresh()
 		return m, m.runLogin(plan, item, m.pickOrigin)

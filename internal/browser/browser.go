@@ -36,6 +36,9 @@ type Options struct {
 	// Log receives chromedp diagnostics. Nil discards them, which keeps
 	// stray output from corrupting the terminal UI.
 	Log io.Writer
+	// Auth answers HTTP authentication challenges. Nil leaves them to
+	// Chromium, which fails the request in headless mode.
+	Auth AuthHandler
 }
 
 // Page is the post-script state of a loaded page.
@@ -54,6 +57,7 @@ type Browser struct {
 	cancelAlloc context.CancelFunc
 	closeOnce   sync.Once
 	nav         navState
+	auth        authState
 }
 
 // navState follows main-frame navigation so Snapshot can tell a result
@@ -211,6 +215,13 @@ func New(opts Options) (*Browser, error) {
 		cancelAlloc()
 		return nil, fmt.Errorf("watch navigation: %w", err)
 	}
+	if opts.Auth != nil {
+		if err := b.SetAuthHandler(opts.Auth); err != nil {
+			cancelTab()
+			cancelAlloc()
+			return nil, fmt.Errorf("enable authentication: %w", err)
+		}
+	}
 	return b, nil
 }
 
@@ -237,15 +248,14 @@ func (b *Browser) Close() {
 func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Duration) (*Page, error) {
 	start := time.Now()
 	// Derive from the tab context so actions target this tab, but honor
-	// cancellation from the caller as well.
-	runCtx, cancel := context.WithTimeout(b.tab, timeout)
-	defer cancel()
-	stop := context.AfterFunc(ctx, cancel)
-	defer stop()
+	// cancellation from the caller as well. Time spent at an authentication
+	// prompt does not count against timeout.
+	runCtx, done := b.opContext(ctx, timeout)
+	defer done()
 
 	if _, err := chromedp.Run(runCtx, chromedp.Navigate(url)); err != nil {
 		// A navigation that timed out may still have produced a usable DOM.
-		if !errors.Is(err, context.DeadlineExceeded) {
+		if !errors.Is(err, context.DeadlineExceeded) && !timedOut(runCtx) {
 			return nil, err
 		}
 	}
@@ -268,10 +278,8 @@ const navStartWait = 1500 * time.Millisecond
 // the current document.
 func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (*Page, error) {
 	start := time.Now()
-	runCtx, cancel := context.WithTimeout(b.tab, timeout)
-	defer cancel()
-	stop := context.AfterFunc(ctx, cancel)
-	defer stop()
+	runCtx, done := b.opContext(ctx, timeout)
+	defer done()
 	b.waitNavigation(runCtx, b.nav.takeBase())
 	waitSettled(runCtx, max(settle, 600*time.Millisecond))
 	return b.capture(ctx, "", start)

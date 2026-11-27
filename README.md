@@ -121,6 +121,24 @@ there is no non-interactive fill flag.
 `-profile DIR` keeps cookies between runs (`-profile default` uses
 `$XDG_STATE_HOME/bobo/profile`). The default is an ephemeral profile.
 
+## HTTP authentication
+
+A page behind HTTP basic auth (a `401` challenge) opens a prompt in the
+status line: first the username, then the password, which is masked.
+`enter` answers, `esc` refuses (the server's 401 page is shown). When
+1Password is set up and the site is `https`, bobo first offers matching
+items in the picker; `enter` signs in with the chosen item and `esc`
+falls back to typing the credentials. If the server rejects what was
+sent, you are asked again.
+
+Credentials are kept in memory only, per origin, for the session, so
+other pages and subresources there do not prompt again. They are never
+logged or shown, and the load timeout does not run while a prompt is open.
+
+With `-dump` there is no prompt: set `BOBO_AUTH_USER` and `BOBO_AUTH_PASS`.
+They are sent only to the origin of the requested URL. A challenge without
+them, with rejected ones, or from another origin exits `3` with a message.
+
 ## Images
 
 Images show inline on terminals that support Kitty graphics with
