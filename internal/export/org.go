@@ -13,7 +13,7 @@ import (
 // Org includes the final source URL and export date. Metadata is kept on one line.
 func Org(res *reader.Result, source string, now time.Time) string {
 	line := func(s string) string { return strings.Join(strings.Fields(s), " ") }
-	return fmt.Sprintf("#+title: %s\n#+source: %s\n#+date: %s\n\n%s\n", line(res.Title), line(source), now.Format("2006-01-02"), strings.Join(res.Plain, "\n"))
+	return fmt.Sprintf("#+title: %s\n#+source: %s\n#+date: %s\n\n%s\n", line(res.Title), line(source), now.Format("[2006-01-02 Mon]"), strings.Join(res.Plain, "\n"))
 }
 
 // SaveOrg creates a private, uniquely named file; previous exports are never overwritten.

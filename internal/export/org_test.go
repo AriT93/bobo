@@ -21,7 +21,7 @@ b</pre>`, "https://example.org/final", "Title\nline")
 		t.Fatal("expected fallback")
 	}
 	got := Org(res, "https://example.org/final", time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC))
-	want := "#+title: Title line\n#+source: https://example.org/final\n#+date: 2026-11-27\n\n** Heading\n\nHello [[https://example.org/next][next]].\n\n- Item\n\n#+begin_example\n  a\n  b\n#+end_example\n"
+	want := "#+title: Title line\n#+source: https://example.org/final\n#+date: [2026-11-27 Fri]\n\n** Heading\n\nHello [[https://example.org/next][next]].\n\n- Item\n\n#+begin_example\n  a\n  b\n#+end_example\n"
 	if got != want {
 		t.Fatalf("got %q\nwant %q", got, want)
 	}
