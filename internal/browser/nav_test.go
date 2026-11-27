@@ -2,6 +2,7 @@ package browser
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -74,5 +75,32 @@ func TestWaitNavigationHonorsCancel(t *testing.T) {
 	b.waitNavigation(ctx, 0)
 	if time.Since(start) > time.Second {
 		t.Error("cancel did not release the wait")
+	}
+}
+
+// A load cancelled while the page is still settling must report the
+// cancellation, not capture the DOM and succeed (#14).
+func TestLoadCancelledDuringSettleDoesNotCapture(t *testing.T) {
+	srv := htmlServer(`<body><script>setInterval(function(){document.body.appendChild(document.createElement("p")).textContent="tick"},50)</script></body>`)
+	defer srv.Close()
+	b := newTestBrowser(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { time.Sleep(700 * time.Millisecond); cancel() }()
+	start := time.Now()
+	p, err := b.Load(ctx, srv.URL, 20*time.Second, 10*time.Second)
+	if err == nil {
+		t.Fatalf("cancelled load succeeded with a captured page (%d bytes)", len(p.HTML))
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want context.Canceled", err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("cancel took %v to take effect", d)
+	}
+
+	// The browser stays usable and an uncancelled load still captures.
+	if _, err := b.Load(context.Background(), srv.URL, 20*time.Second, 200*time.Millisecond); err != nil {
+		t.Fatalf("load after cancel: %v", err)
 	}
 }

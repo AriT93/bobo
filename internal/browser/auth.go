@@ -1,0 +1,217 @@
+package browser
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/chromedp/cdproto/fetch"
+	"github.com/chromedp/chromedp"
+)
+
+// AuthChallenge describes an HTTP authentication challenge (401 or 407).
+type AuthChallenge struct {
+	// Origin is the challenger's origin, e.g. "https://example.com:8443".
+	Origin string
+	// Realm is the server-supplied realm. It is untrusted text.
+	Realm string
+	// Scheme is "basic", "digest", ...
+	Scheme string
+	// Proxy is true when a proxy, not the origin server, asked.
+	Proxy bool
+	// Retry is true when credentials already given for this request were
+	// rejected, so the caller should not offer the same ones again.
+	Retry bool
+}
+
+// AuthResponse answers an AuthChallenge. Cancel refuses the challenge; the
+// page then shows the server's 401 response.
+type AuthResponse struct {
+	Username string
+	Password string
+	Cancel   bool
+}
+
+// AuthHandler is asked for credentials. It may block (to prompt the user)
+// until ctx ends. Implementations must not log the response.
+type AuthHandler func(ctx context.Context, c AuthChallenge) AuthResponse
+
+// authState holds the session's credentials. They live in memory only, are
+// keyed by origin, and are never written anywhere.
+type authState struct {
+	mu       sync.Mutex
+	handler  AuthHandler
+	creds    map[string]AuthResponse // origin -> accepted-so-far credentials
+	answered map[fetch.RequestID]bool
+	clock    *opClock
+}
+
+const maxAnswered = 512
+
+// SetAuthHandler enables the CDP Fetch domain with handleAuthRequests and
+// answers challenges from h. Credentials are cached per origin for the life
+// of the Browser, so subresources and later pages do not prompt again; a
+// rejected cached answer is dropped and h is asked with Retry set.
+func (b *Browser) SetAuthHandler(h AuthHandler) error {
+	b.auth.mu.Lock()
+	first := b.auth.handler == nil
+	b.auth.handler = h
+	if b.auth.creds == nil {
+		b.auth.creds = map[string]AuthResponse{}
+		b.auth.answered = map[fetch.RequestID]bool{}
+	}
+	b.auth.mu.Unlock()
+	if !first {
+		return nil
+	}
+	if err := chromedp.Listen(b.tab, func(ev any) {
+		switch e := ev.(type) {
+		case *fetch.EventAuthRequired:
+			// Never block the listener: chromedp delivers events serially.
+			go b.answerAuth(e)
+		case *fetch.EventRequestPaused:
+			go b.resume(e)
+		}
+	}); err != nil {
+		return err
+	}
+	yes := true
+	_, err := chromedp.Call(b.tab, fetch.Enable, fetch.EnableParams{HandleAuthRequests: &yes})
+	return err
+}
+
+// resume lets a request that Fetch paused go on unchanged. With
+// handleAuthRequests every request is paused until answered.
+func (b *Browser) resume(e *fetch.EventRequestPaused) {
+	_, _ = chromedp.Call(b.tab, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: e.RequestID})
+}
+
+func (b *Browser) answerAuth(e *fetch.EventAuthRequired) {
+	var c AuthChallenge
+	if e.AuthChallenge != nil {
+		c = AuthChallenge{Origin: e.AuthChallenge.Origin, Realm: e.AuthChallenge.Realm,
+			Scheme: e.AuthChallenge.Scheme, Proxy: e.AuthChallenge.Source == fetch.AuthChallengeSourceProxy}
+	}
+	resp := b.decideAuth(e.RequestID, c)
+	params := &fetch.AuthChallengeResponse{Response: fetch.AuthChallengeResponseResponseCancelAuth}
+	if !resp.Cancel {
+		params = &fetch.AuthChallengeResponse{Response: fetch.AuthChallengeResponseResponseProvideCredentials,
+			Username: resp.Username, Password: resp.Password}
+	}
+	// The error is dropped on purpose: the request may be gone already, and
+	// the params must never reach a log.
+	_, _ = chromedp.Call(b.tab, fetch.ContinueWithAuth,
+		fetch.ContinueWithAuthParams{RequestID: e.RequestID, AuthChallengeResponse: params})
+}
+
+func (b *Browser) decideAuth(id fetch.RequestID, c AuthChallenge) AuthResponse {
+	a := &b.auth
+	key := strings.ToLower(c.Origin)
+	a.mu.Lock()
+	h := a.handler
+	retry := a.answered[id]
+	if retry {
+		delete(a.creds, key) // the server rejected what we sent
+	} else if cr, ok := a.creds[key]; ok {
+		a.markAnswered(id)
+		a.mu.Unlock()
+		return cr
+	}
+	clock := a.clock
+	a.mu.Unlock()
+
+	c.Retry = retry
+	// Time spent at a prompt must not count against the load timeout.
+	clock.pause()
+	resp := h(b.tab, c)
+	clock.resume()
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.markAnswered(id)
+	if !resp.Cancel {
+		a.creds[key] = resp
+	}
+	return resp
+}
+
+// markAnswered remembers that id got credentials; a second challenge for it
+// means they were refused. Callers hold a.mu.
+func (a *authState) markAnswered(id fetch.RequestID) {
+	if len(a.answered) >= maxAnswered {
+		clear(a.answered)
+	}
+	a.answered[id] = true
+}
+
+// opClock is an operation timeout that can be paused while the user is
+// answering an authentication prompt.
+type opClock struct {
+	mu     sync.Mutex
+	timer  *time.Timer
+	left   time.Duration
+	since  time.Time
+	paused int
+	fire   func()
+}
+
+func newOpClock(d time.Duration, fire func()) *opClock {
+	return &opClock{timer: time.AfterFunc(d, fire), left: d, since: time.Now(), fire: fire}
+}
+
+func (c *opClock) pause() {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.paused++; c.paused == 1 && c.timer.Stop() {
+		c.left = max(c.left-time.Since(c.since), time.Millisecond)
+	}
+}
+
+func (c *opClock) resume() {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.paused--; c.paused == 0 {
+		c.since = time.Now()
+		c.timer = time.AfterFunc(c.left, c.fire)
+	}
+}
+
+func (c *opClock) stop() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.timer.Stop()
+	c.paused = 1 << 20 // later resumes must not restart it
+}
+
+// opContext derives the context for one operation on the tab. It ends when
+// the caller's ctx does or when timeout elapses, not counting prompts.
+func (b *Browser) opContext(ctx context.Context, timeout time.Duration) (context.Context, func()) {
+	runCtx, cancel := context.WithCancelCause(b.tab)
+	clock := newOpClock(timeout, func() { cancel(context.DeadlineExceeded) })
+	b.auth.mu.Lock()
+	b.auth.clock = clock
+	b.auth.mu.Unlock()
+	stop := context.AfterFunc(ctx, func() { cancel(context.Canceled) })
+	return runCtx, func() {
+		stop()
+		clock.stop()
+		b.auth.mu.Lock()
+		if b.auth.clock == clock {
+			b.auth.clock = nil
+		}
+		b.auth.mu.Unlock()
+		cancel(context.Canceled)
+	}
+}
+
+// timedOut reports whether the operation ended by its timeout.
+func timedOut(runCtx context.Context) bool {
+	return context.Cause(runCtx) == context.DeadlineExceeded
+}

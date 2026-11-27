@@ -9,6 +9,7 @@ import (
 	flagpkg "flag"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -118,11 +119,16 @@ func run(args []string) error {
 	bopts := browser.Options{ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw}
 
 	if *dump {
-		if err := runDump(bopts, ui.Normalize(target), mode, *width, *links, *jsonOut, *format, *timeout, *settle); err != nil {
+		target := ui.Normalize(target)
+		da := newDumpAuth(target)
+		bopts.Auth = da.handle
+		if err := runDump(bopts, target, mode, *width, *links, *jsonOut, *format, *timeout, *settle, da); err != nil {
 			return err
 		}
 		return nil
 	}
+	broker := ui.NewAuthBroker()
+	bopts.Auth = broker.Handle
 
 	owner := &browserOwner{open: func() (ui.Loader, closer, error) {
 		br, err := browser.New(bopts)
@@ -137,7 +143,7 @@ func run(args []string) error {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
-		Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
+		Auth: broker, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
 	_, err = tea.NewProgram(m).Run()
 	owner.Close()
 	return err
@@ -185,13 +191,16 @@ func (o *browserOwner) Close() {
 	}
 }
 
-func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks, jsonOut bool, format string, timeout, settle time.Duration) error {
+func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks, jsonOut bool, format string, timeout, settle time.Duration, da *dumpAuth) error {
 	b, err := browser.New(bopts)
 	if err != nil {
 		return err
 	}
 	defer b.Close()
 	p, err := b.Load(context.Background(), url, timeout, settle)
+	if aerr := da.err(); aerr != nil {
+		return aerr
+	}
 	if err != nil {
 		return err
 	}
@@ -299,3 +308,67 @@ func firstNonEmpty(s ...string) string {
 }
 
 type closer interface{ Close() }
+
+// dumpAuth answers HTTP authentication in -dump mode from BOBO_AUTH_USER and
+// BOBO_AUTH_PASS. It only answers for the origin that was asked for, and it
+// records why it refused so runDump can exit 3 with a clear message. The
+// credentials stay in the process environment; they are never printed.
+type dumpAuth struct {
+	origin string
+
+	mu     sync.Mutex
+	failed error
+}
+
+func newDumpAuth(target string) *dumpAuth { return &dumpAuth{origin: originOf(target)} }
+
+func (d *dumpAuth) handle(_ context.Context, c browser.AuthChallenge) browser.AuthResponse {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	refuse := func(format string, a ...any) browser.AuthResponse {
+		if d.failed == nil {
+			d.failed = cliError{3, fmt.Errorf(format, a...)}
+		}
+		return browser.AuthResponse{Cancel: true}
+	}
+	user, haveUser := os.LookupEnv("BOBO_AUTH_USER")
+	pass, havePass := os.LookupEnv("BOBO_AUTH_PASS")
+	switch {
+	case !haveUser || !havePass || user == "":
+		return refuse("%s requires authentication; set BOBO_AUTH_USER and BOBO_AUTH_PASS", c.Origin)
+	case c.Retry:
+		return refuse("%s rejected BOBO_AUTH_USER / BOBO_AUTH_PASS", c.Origin)
+	case c.Proxy || originOf(c.Origin) != d.origin:
+		return refuse("refusing to send BOBO_AUTH_USER / BOBO_AUTH_PASS to %s; they are only used for %s", c.Origin, d.origin)
+	}
+	return browser.AuthResponse{Username: user, Password: pass}
+}
+
+func (d *dumpAuth) err() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.failed
+}
+
+// originOf returns scheme://host[:port] in lower case with default ports
+// dropped, or "" when raw is not an http(s) URL.
+func originOf(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	scheme, host, port := strings.ToLower(u.Scheme), strings.ToLower(u.Hostname()), u.Port()
+	if (scheme != "http" && scheme != "https") || host == "" {
+		return ""
+	}
+	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
+		port = ""
+	}
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	if port != "" {
+		host += ":" + port
+	}
+	return scheme + "://" + host
+}
