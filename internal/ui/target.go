@@ -89,3 +89,32 @@ func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
 }
+
+// botCheckPhrases are matched case-insensitively against a page's title and
+// first lines. They mark a page that asks for a human check.
+var botCheckPhrases = []string{
+	"unusual traffic", "are you a robot", "are you human", "verify you are human", "not a robot", "captcha",
+}
+
+// LooksLikeBotCheck reports whether a loaded page looks like a bot or
+// captcha check. It reads the title and the first few rendered lines only,
+// so an article that mentions a captcha deeper in the text does not match.
+func LooksLikeBotCheck(title string, lines []string) bool {
+	const maxLines = 5
+	var sb strings.Builder
+	sb.WriteString(title)
+	for i, l := range lines {
+		if i == maxLines {
+			break
+		}
+		sb.WriteString("\n")
+		sb.WriteString(l)
+	}
+	text := strings.ToLower(sb.String())
+	for _, p := range botCheckPhrases {
+		if strings.Contains(text, p) {
+			return true
+		}
+	}
+	return false
+}

@@ -85,3 +85,26 @@ func TestSetSearchEngineRejectsInvalid(t *testing.T) {
 		t.Fatalf("invalid template changed engine to %q", searchEngine)
 	}
 }
+
+func TestLooksLikeBotCheck(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		title string
+		lines []string
+		want  bool
+	}{
+		{"google captcha title", "Sorry...", []string{"Our systems have detected unusual traffic from your computer network."}, true},
+		{"title match", "Are you a robot?", nil, true},
+		{"case insensitive", "", []string{"VERIFY YOU ARE HUMAN to continue"}, true},
+		{"captcha widget", "Login", []string{"Solve the CAPTCHA below"}, true},
+		{"phrase after line five", "Guide", []string{"a", "b", "c", "d", "e", "unusual traffic"}, false},
+		{"article", "Go 1.22 release", []string{"Go 1.22 adds range over integers."}, false},
+		{"empty", "", nil, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := LooksLikeBotCheck(tt.title, tt.lines); got != tt.want {
+				t.Errorf("got %v want %v", got, tt.want)
+			}
+		})
+	}
+}
