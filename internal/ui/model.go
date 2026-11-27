@@ -1,0 +1,754 @@
+// Package ui is the Bubble Tea interface for bobo.
+package ui
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"git.turetzky.org/AriT93/bobo/internal/browser"
+	"git.turetzky.org/AriT93/bobo/internal/reader"
+	"git.turetzky.org/AriT93/bobo/internal/render"
+)
+
+// Loader fetches a page with scripts executed. *browser.Browser satisfies
+// it once wrapped by BrowserLoader; tests use a fake.
+type Loader interface {
+	Load(ctx context.Context, url string) (*browser.Page, error)
+}
+
+// BrowserLoader adapts *browser.Browser to Loader with fixed timings.
+type BrowserLoader struct {
+	B       *browser.Browser
+	Timeout time.Duration
+	Settle  time.Duration
+}
+
+func (l BrowserLoader) Load(ctx context.Context, url string) (*browser.Page, error) {
+	return l.B.Load(ctx, url, l.Timeout, l.Settle)
+}
+
+// Config holds startup options.
+type Config struct {
+	Loader   Loader
+	StartURL string
+	Mode     reader.Mode
+	MaxWidth int // readable line length cap
+	// StartLoader, when set, creates the Loader in the background on the
+	// first load so the UI appears before Chromium has started.
+	StartLoader func() (Loader, error)
+}
+
+type inputKind int
+
+const (
+	inputNone inputKind = iota
+	inputOpen
+	inputFind
+	inputFollow
+)
+
+const maxHistory = 50
+
+type entry struct {
+	url    string
+	page   *browser.Page
+	parsed *reader.Parsed
+	res    *reader.Result
+	y      int
+	mode   reader.Mode
+}
+
+type loadedMsg struct {
+	seq    int
+	entry  *entry
+	err    error
+	reload bool
+	loader Loader
+}
+
+// Model is the root Bubble Tea model.
+type Model struct {
+	cfg    Config
+	loader Loader
+
+	width, height int
+	vp            viewport.Model
+	input         textinput.Model
+	inputKind     inputKind
+
+	cur       *entry
+	back, fwd []*entry
+	mode      reader.Mode
+
+	selected  int // selected link number, 0 for none
+	findTerm  string
+	matchLine int
+
+	status    string
+	statusErr bool
+	loading   bool
+	loadingTo string
+	seq       int
+	cancel    context.CancelFunc
+	showHelp  bool
+}
+
+var (
+	styleBar     = lipgloss.NewStyle().Reverse(true)
+	styleErr     = lipgloss.NewStyle().Foreground(lipgloss.Color("#e5786d"))
+	styleDim     = lipgloss.NewStyle().Foreground(lipgloss.Color("#857b6f"))
+	styleSel     = lipgloss.NewStyle().Reverse(true).Bold(true)
+	styleMatch   = lipgloss.NewStyle().Background(lipgloss.Color("#cae682")).Foreground(lipgloss.Color("#242424"))
+	marginLeft   = 1
+	defaultWidth = 80
+)
+
+// New creates the model.
+func New(cfg Config) Model {
+	if cfg.MaxWidth <= 0 {
+		cfg.MaxWidth = defaultWidth
+	}
+	ti := textinput.New()
+	ti.Prompt = ""
+	m := Model{
+		cfg:       cfg,
+		loader:    cfg.Loader,
+		vp:        viewport.New(),
+		input:     ti,
+		mode:      cfg.Mode,
+		matchLine: -1,
+	}
+	m.vp.MouseWheelEnabled = true
+	return m
+}
+
+// Init starts the first load, if any.
+func (m Model) Init() tea.Cmd {
+	if m.cfg.StartURL == "" {
+		return nil
+	}
+	return func() tea.Msg { return startMsg{} }
+}
+
+type startMsg struct{}
+
+func (m *Model) textWidth() int {
+	w := m.width - 2*marginLeft
+	if w > m.cfg.MaxWidth {
+		w = m.cfg.MaxWidth
+	}
+	if w < 20 {
+		w = 20
+	}
+	return w
+}
+
+func (m *Model) layout() {
+	h := m.height - 2 // title bar + status line
+	if h < 1 {
+		h = 1
+	}
+	m.vp.SetWidth(m.width)
+	m.vp.SetHeight(h)
+}
+
+// load starts an asynchronous navigation to url.
+func (m *Model) load(url string, reload bool) tea.Cmd {
+	url = Normalize(url)
+	if url == "" {
+		return nil
+	}
+	if m.cancel != nil {
+		m.cancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	m.cancel = cancel
+	m.seq++
+	seq := m.seq
+	m.loading = true
+	m.loadingTo = url
+	m.setStatus("", false)
+	loader := m.loader
+	start := m.cfg.StartLoader
+	mode := m.mode
+	return func() tea.Msg {
+		var started Loader
+		if loader == nil {
+			if start == nil {
+				return loadedMsg{seq: seq, err: fmt.Errorf("no browser configured")}
+			}
+			l, err := start()
+			if err != nil {
+				return loadedMsg{seq: seq, err: err}
+			}
+			loader, started = l, l
+		}
+		page, err := loader.Load(ctx, url)
+		if err != nil {
+			return loadedMsg{seq: seq, err: err, loader: started}
+		}
+		parsed, err := reader.Parse(page.HTML, page.URL, page.Title)
+		if err != nil {
+			return loadedMsg{seq: seq, err: err, loader: started}
+		}
+		return loadedMsg{
+			seq:    seq,
+			entry:  &entry{url: page.URL, page: page, parsed: parsed, mode: mode},
+			reload: reload,
+			loader: started,
+		}
+	}
+}
+
+// rerender renders the current entry at the current width and mode.
+func (m *Model) rerender() {
+	if m.cur == nil {
+		m.refresh()
+		return
+	}
+	m.cur.res = m.cur.parsed.Render(m.cur.mode, m.textWidth(), true)
+	if m.selected > len(m.cur.res.Links) {
+		m.selected = 0
+	}
+	m.matchLine = -1
+	m.refresh()
+}
+
+// refresh pushes display lines into the viewport, applying link
+// selection and search highlighting.
+func (m *Model) refresh() {
+	if m.showHelp {
+		m.vp.SetContentLines(indent(strings.Split(helpText, "\n")))
+		return
+	}
+	if m.cur == nil || m.cur.res == nil {
+		m.vp.SetContentLines(indent(strings.Split(welcomeText, "\n")))
+		return
+	}
+	res := m.cur.res
+	lines := make([]string, 0, len(res.Lines)+3)
+	lines = append(lines, styleBold(res.Title))
+	if res.Byline != "" {
+		lines = append(lines, styleDim.Render(res.Byline))
+	}
+	lines = append(lines, "")
+	header := len(lines)
+	for i, l := range res.Lines {
+		if i == m.matchLine && m.findTerm != "" {
+			l = highlight(res.Plain[i], m.findTerm)
+		}
+		if m.selected > 0 && res.Links[m.selected-1].Line == i {
+			l = strings.Replace(l, render.StyledRef(m.selected), styleSel.Render(render.RefMarker(m.selected)), 1)
+		}
+		lines = append(lines, l)
+	}
+	m.vp.SetContentLines(indent(lines))
+	_ = header
+}
+
+// headerLines is the number of lines refresh prepends before the document.
+func (m *Model) headerLines() int {
+	if m.cur == nil || m.cur.res == nil {
+		return 0
+	}
+	if m.cur.res.Byline != "" {
+		return 3
+	}
+	return 2
+}
+
+func styleBold(s string) string { return lipgloss.NewStyle().Bold(true).Render(s) }
+
+func indent(lines []string) []string {
+	pad := strings.Repeat(" ", marginLeft)
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = pad + l
+	}
+	return out
+}
+
+func highlight(plain, term string) string {
+	lp, lt := strings.ToLower(plain), strings.ToLower(term)
+	var sb strings.Builder
+	for {
+		i := strings.Index(lp, lt)
+		if i < 0 {
+			sb.WriteString(plain)
+			return sb.String()
+		}
+		sb.WriteString(plain[:i])
+		sb.WriteString(styleMatch.Render(plain[i : i+len(term)]))
+		plain, lp = plain[i+len(term):], lp[i+len(term):]
+	}
+}
+
+func (m *Model) setStatus(s string, isErr bool) {
+	m.status, m.statusErr = s, isErr
+}
+
+func (m *Model) pushHistory(e *entry) {
+	if m.cur != nil {
+		m.cur.y = m.vp.YOffset()
+		m.back = append(m.back, m.cur)
+		if len(m.back) > maxHistory {
+			m.back = m.back[1:]
+		}
+	}
+	m.fwd = nil
+	m.cur = e
+}
+
+func (m *Model) show(e *entry, y int) {
+	m.cur = e
+	m.selected = 0
+	m.findTerm = ""
+	m.rerender()
+	m.vp.SetYOffset(y)
+}
+
+func (m *Model) startInput(k inputKind, prompt, value string) tea.Cmd {
+	m.inputKind = k
+	m.input.Prompt = prompt
+	m.input.SetValue(value)
+	m.input.CursorEnd()
+	m.input.SetWidth(max(m.width-len(prompt)-1, 10))
+	return m.input.Focus()
+}
+
+// Update handles messages.
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+		m.layout()
+		pct := m.vp.ScrollPercent()
+		m.rerender()
+		if m.cur != nil {
+			m.vp.SetYOffset(int(pct * float64(max(m.vp.TotalLineCount()-m.vp.Height(), 0))))
+		}
+		return m, nil
+
+	case startMsg:
+		return m, m.load(m.cfg.StartURL, false)
+
+	case loadedMsg:
+		if msg.loader != nil && m.loader == nil {
+			m.loader = msg.loader
+		}
+		if msg.seq != m.seq {
+			return m, nil // superseded
+		}
+		m.loading = false
+		if msg.err != nil {
+			m.setStatus("load failed: "+msg.err.Error(), true)
+			return m, nil
+		}
+		y := 0
+		if msg.reload && m.cur != nil {
+			y = m.vp.YOffset()
+			msg.entry.mode = m.cur.mode
+			m.cur = msg.entry
+		} else {
+			m.pushHistory(msg.entry)
+		}
+		m.show(msg.entry, y)
+		if msg.entry.res.Mode != msg.entry.mode {
+			m.setStatus("no article found; showing page view", false)
+		} else {
+			m.setStatus(fmt.Sprintf("loaded in %s", msg.entry.page.Elapsed.Round(10*time.Millisecond)), false)
+		}
+		return m, nil
+
+	case tea.MouseWheelMsg:
+		var cmd tea.Cmd
+		m.vp, cmd = m.vp.Update(msg)
+		return m, cmd
+
+	case tea.KeyPressMsg:
+		if m.inputKind != inputNone {
+			return m.updateInput(msg)
+		}
+		return m.updateKey(msg)
+	}
+	return m, nil
+}
+
+func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc", "ctrl+g", "ctrl+c":
+		m.inputKind = inputNone
+		m.input.Blur()
+		return m, nil
+	case "enter":
+		kind, val := m.inputKind, strings.TrimSpace(m.input.Value())
+		m.inputKind = inputNone
+		m.input.Blur()
+		switch kind {
+		case inputOpen:
+			return m, m.load(val, false)
+		case inputFind:
+			m.findTerm = val
+			m.findNext(1, true)
+		case inputFollow:
+			n, err := strconv.Atoi(val)
+			if err != nil {
+				m.setStatus("not a link number: "+val, true)
+				return m, nil
+			}
+			return m, m.follow(n)
+		}
+		return m, nil
+	}
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(msg)
+	return m, cmd
+}
+
+func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	key := msg.String()
+	if m.showHelp {
+		switch key {
+		case "?", "q", "esc", "enter":
+			m.showHelp = false
+			m.refresh()
+			return m, nil
+		}
+	}
+	switch key {
+	case "q", "ctrl+c":
+		if m.cancel != nil {
+			m.cancel()
+		}
+		return m, tea.Quit
+	case "?":
+		m.showHelp = true
+		m.refresh()
+		m.vp.GotoTop()
+	case "esc":
+		if m.loading && m.cancel != nil {
+			m.cancel()
+			m.loading = false
+			m.setStatus("cancelled", false)
+		}
+		m.selected = 0
+		m.refresh()
+
+	// Scrolling.
+	case "j", "down", "ctrl+n", "ctrl+e":
+		m.vp.ScrollDown(1)
+	case "k", "up", "ctrl+p", "ctrl+y":
+		m.vp.ScrollUp(1)
+	case "space", " ", "pgdown", "ctrl+f", "ctrl+v":
+		m.vp.PageDown()
+	case "b", "pgup", "ctrl+b", "alt+v":
+		m.vp.PageUp()
+	case "ctrl+d":
+		m.vp.HalfPageDown()
+	case "ctrl+u":
+		m.vp.HalfPageUp()
+	case "g", "home":
+		m.vp.GotoTop()
+	case "G", "shift+g", "end":
+		m.vp.GotoBottom()
+
+	// Navigation.
+	case "o":
+		return m, m.startInput(inputOpen, "open: ", "")
+	case "O", "shift+o", "ctrl+l":
+		cur := ""
+		if m.cur != nil {
+			cur = m.cur.url
+		}
+		return m, m.startInput(inputOpen, "open: ", cur)
+	case "H", "shift+h", "backspace", "alt+left":
+		m.goBack()
+	case "L", "shift+l", "alt+right":
+		m.goForward()
+	case "R", "shift+r", "ctrl+r":
+		if m.cur != nil {
+			return m, m.load(m.cur.url, true)
+		}
+	case "r":
+		if m.cur != nil {
+			if m.cur.mode == reader.Reader {
+				m.cur.mode = reader.Page
+			} else {
+				m.cur.mode = reader.Reader
+			}
+			m.mode = m.cur.mode
+			m.selected = 0
+			m.rerender()
+			m.vp.GotoTop()
+			if m.cur.res.Mode != m.cur.mode {
+				m.setStatus("no article found; showing page view", false)
+			} else {
+				m.setStatus(m.cur.mode.String()+" view", false)
+			}
+		}
+
+	// Links.
+	case "tab", "]":
+		m.selectLink(1)
+	case "shift+tab", "[":
+		m.selectLink(-1)
+	case "enter":
+		if m.selected > 0 {
+			return m, m.follow(m.selected)
+		}
+	case "f":
+		return m, m.startInput(inputFollow, "follow link #: ", "")
+	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
+		return m, m.startInput(inputFollow, "follow link #: ", key)
+	case "y":
+		if u := m.yankTarget(); u != "" {
+			m.setStatus("copied "+u, false)
+			return m, tea.SetClipboard(u)
+		}
+
+	// Search.
+	case "/":
+		return m, m.startInput(inputFind, "/", "")
+	case "n":
+		m.findNext(1, false)
+	case "N", "shift+n":
+		m.findNext(-1, false)
+	}
+	return m, nil
+}
+
+func (m *Model) yankTarget() string {
+	if m.cur == nil {
+		return ""
+	}
+	if m.selected > 0 {
+		return m.cur.res.Links[m.selected-1].URL
+	}
+	return m.cur.url
+}
+
+func (m *Model) goBack() {
+	if len(m.back) == 0 {
+		m.setStatus("no previous page", false)
+		return
+	}
+	prev := m.back[len(m.back)-1]
+	m.back = m.back[:len(m.back)-1]
+	if m.cur != nil {
+		m.cur.y = m.vp.YOffset()
+		m.fwd = append(m.fwd, m.cur)
+	}
+	m.show(prev, prev.y)
+	m.setStatus("", false)
+}
+
+func (m *Model) goForward() {
+	if len(m.fwd) == 0 {
+		m.setStatus("no next page", false)
+		return
+	}
+	next := m.fwd[len(m.fwd)-1]
+	m.fwd = m.fwd[:len(m.fwd)-1]
+	if m.cur != nil {
+		m.cur.y = m.vp.YOffset()
+		m.back = append(m.back, m.cur)
+	}
+	m.show(next, next.y)
+	m.setStatus("", false)
+}
+
+func (m *Model) follow(n int) tea.Cmd {
+	if m.cur == nil || n < 1 || n > len(m.cur.res.Links) {
+		m.setStatus(fmt.Sprintf("no link %d", n), true)
+		return nil
+	}
+	return m.load(m.cur.res.Links[n-1].URL, false)
+}
+
+// selectLink moves the selection to the next/previous emitted link,
+// starting from the visible area when nothing is selected.
+func (m *Model) selectLink(dir int) {
+	if m.cur == nil || len(m.cur.res.Links) == 0 {
+		return
+	}
+	links := m.cur.res.Links
+	hdr := m.headerLines()
+	top := m.vp.YOffset() - hdr
+	bottom := top + m.vp.Height()
+	var order []int // link numbers sorted by line
+	for _, l := range links {
+		if l.Line >= 0 {
+			order = append(order, l.N)
+		}
+	}
+	if len(order) == 0 {
+		return
+	}
+	sortByLine(order, links)
+	pos := -1
+	for i, n := range order {
+		if n == m.selected {
+			pos = i
+		}
+	}
+	// If nothing is selected or the selection scrolled away, start from
+	// the first link at or below the top of the screen.
+	if pos < 0 || links[m.selected-1].Line < top || links[m.selected-1].Line >= bottom {
+		pos = -1
+		for i, n := range order {
+			if links[n-1].Line >= top {
+				pos = i
+				break
+			}
+		}
+		if pos < 0 {
+			pos = len(order) - 1
+		}
+		if dir < 0 {
+			pos = (pos - 1 + len(order)) % len(order)
+		}
+	} else {
+		pos = (pos + dir + len(order)) % len(order)
+	}
+	m.selected = order[pos]
+	l := links[m.selected-1]
+	if l.Line < top || l.Line >= bottom {
+		m.vp.SetYOffset(max(l.Line+hdr-m.vp.Height()/3, 0))
+	}
+	m.refresh()
+	m.setStatus(fmt.Sprintf("[%d] %s", l.N, l.URL), false)
+}
+
+func sortByLine(order []int, links []render.Link) {
+	// Insertion sort: link numbers are mostly in line order already.
+	for i := 1; i < len(order); i++ {
+		for j := i; j > 0 && links[order[j]-1].Line < links[order[j-1]-1].Line; j-- {
+			order[j], order[j-1] = order[j-1], order[j]
+		}
+	}
+}
+
+// findNext moves to the next line containing the search term.
+func (m *Model) findNext(dir int, fromTop bool) {
+	if m.cur == nil || m.findTerm == "" {
+		return
+	}
+	plain := m.cur.res.Plain
+	term := strings.ToLower(m.findTerm)
+	hdr := m.headerLines()
+	start := m.matchLine
+	if fromTop || start < 0 {
+		start = m.vp.YOffset() - hdr - dir
+		if fromTop {
+			start = -1
+			if dir < 0 {
+				start = len(plain)
+			}
+		}
+	}
+	for i := 1; i <= len(plain); i++ {
+		idx := ((start+dir*i)%len(plain) + len(plain)) % len(plain)
+		if strings.Contains(strings.ToLower(plain[idx]), term) {
+			m.matchLine = idx
+			m.refresh()
+			m.vp.SetYOffset(max(idx+hdr-m.vp.Height()/3, 0))
+			m.setStatus(fmt.Sprintf("/%s  line %d", m.findTerm, idx+1), false)
+			return
+		}
+	}
+	m.matchLine = -1
+	m.refresh()
+	m.setStatus("not found: "+m.findTerm, true)
+}
+
+// View renders the screen.
+func (m Model) View() tea.View {
+	if m.width == 0 {
+		v := tea.NewView("")
+		v.AltScreen = true
+		return v
+	}
+	title := "bobo"
+	if m.cur != nil && m.cur.res != nil {
+		title = fmt.Sprintf("bobo · %s · %s", m.cur.res.Mode, m.cur.url)
+	}
+	bar := styleBar.Width(m.width).Render(truncate(" "+title, m.width))
+
+	var bottom string
+	switch {
+	case m.inputKind != inputNone:
+		bottom = m.input.View()
+	case m.loading:
+		bottom = styleDim.Render(truncate("loading "+m.loadingTo+" … (esc cancels)", m.width))
+	default:
+		right := ""
+		if m.cur != nil {
+			right = fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
+		}
+		left := m.status
+		if left == "" {
+			left = "? help"
+		}
+		left = truncate(left, max(m.width-len(right), 0))
+		if m.statusErr {
+			left = styleErr.Render(left)
+		} else {
+			left = styleDim.Render(left)
+		}
+		gap := max(m.width-lipgloss.Width(left)-len(right), 0)
+		bottom = left + strings.Repeat(" ", gap) + styleDim.Render(right)
+	}
+
+	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, bar, m.vp.View(), bottom))
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	if m.cur != nil && m.cur.res != nil {
+		v.WindowTitle = "bobo: " + m.cur.res.Title
+	}
+	return v
+}
+
+func truncate(s string, w int) string {
+	if lipgloss.Width(s) <= w {
+		return s
+	}
+	r := []rune(s)
+	for len(r) > 0 && lipgloss.Width(string(r))+1 > w {
+		r = r[:len(r)-1]
+	}
+	return string(r) + "…"
+}
+
+const welcomeText = `bobo — a reader-mode terminal browser
+
+Press o to open a URL, a file path, or a search.
+Press ? for keys, q to quit.`
+
+const helpText = `Keys
+
+  o / O / ctrl+l   open URL (O and ctrl+l prefill the current URL)
+  H  backspace     back            L   forward
+  R                reload          r   toggle reader / page view
+  esc              cancel load, clear selection
+
+  j k  ↑ ↓         scroll a line
+  space  b         page down / up   ctrl+d ctrl+u   half page
+  g  G             top / bottom
+
+  tab  shift+tab   select next / previous link (also ] and [)
+  enter            follow the selected link
+  f  or a digit    follow a link by number
+  y                copy the selected link, or the page URL
+
+  /                find on page    n  N   next / previous match
+  ?                toggle help     q      quit
+
+Input that is not a URL or file opens a web search.`

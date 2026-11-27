@@ -1,0 +1,145 @@
+// Package reader turns a captured page into a rendered document, either
+// as a Readability article or as the plain page with all of its links.
+package reader
+
+import (
+	"net/url"
+	"strings"
+	"unicode/utf8"
+
+	"codeberg.org/readeck/go-readability/v2"
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
+
+	"git.turetzky.org/AriT93/bobo/internal/render"
+)
+
+// Mode selects how a page is presented.
+type Mode int
+
+const (
+	// Reader extracts the main article; it falls back to Page when no
+	// usable article is found.
+	Reader Mode = iota
+	// Page renders the whole body, keeping navigation and link lists.
+	Page
+)
+
+func (m Mode) String() string {
+	if m == Page {
+		return "page"
+	}
+	return "reader"
+}
+
+// minArticleRunes is the shortest article text accepted before falling
+// back to the page view (search results and indexes extract badly).
+const minArticleRunes = 250
+
+// Result is a rendered page.
+type Result struct {
+	*render.Doc
+	Title  string
+	Byline string
+	Mode   Mode // the mode actually used, after any fallback
+}
+
+// Parsed holds a parsed DOM so re-renders (resize, mode toggle) skip
+// re-parsing the HTML.
+type Parsed struct {
+	doc     *html.Node
+	base    *url.URL
+	title   string
+	article *readability.Article
+	tried   bool
+}
+
+// Parse parses captured HTML. pageURL is the final URL and resolves
+// relative links.
+func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
+	doc, err := html.Parse(strings.NewReader(rawHTML))
+	if err != nil {
+		return nil, err
+	}
+	base, _ := url.Parse(pageURL)
+	if b := baseHref(doc); b != "" && base != nil {
+		if u, err := base.Parse(b); err == nil {
+			base = u
+		}
+	}
+	return &Parsed{doc: doc, base: base, title: title}, nil
+}
+
+func (p *Parsed) extract() *readability.Article {
+	if !p.tried {
+		p.tried = true
+		parser := readability.NewParser()
+		if art, err := parser.ParseDocument(p.doc, p.base); err == nil && art.Node != nil {
+			var sb strings.Builder
+			if art.RenderText(&sb) == nil && utf8.RuneCountInString(strings.TrimSpace(sb.String())) >= minArticleRunes {
+				p.article = &art
+			}
+		}
+	}
+	return p.article
+}
+
+// Render renders in mode at the given width.
+func (p *Parsed) Render(mode Mode, width int, color bool) *Result {
+	opts := render.Options{Width: width, Base: p.base, Color: color}
+	if mode == Reader {
+		if art := p.extract(); art != nil {
+			title := firstNonEmpty(art.Title(), p.title)
+			return &Result{
+				Doc:    render.Render(art.Node, opts),
+				Title:  title,
+				Byline: strings.TrimSpace(art.Byline()),
+				Mode:   Reader,
+			}
+		}
+	}
+	root := find(p.doc, atom.Body)
+	if root == nil {
+		root = p.doc
+	}
+	return &Result{Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
+}
+
+func find(n *html.Node, a atom.Atom) *html.Node {
+	if n.Type == html.ElementNode && n.DataAtom == a {
+		return n
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if f := find(c, a); f != nil {
+			return f
+		}
+	}
+	return nil
+}
+
+func baseHref(doc *html.Node) string {
+	if b := find(doc, atom.Base); b != nil {
+		for _, a := range b.Attr {
+			if a.Key == "href" {
+				return a.Val
+			}
+		}
+	}
+	return ""
+}
+
+func docTitle(doc *html.Node) string {
+	if t := find(doc, atom.Title); t != nil && t.FirstChild != nil {
+		return strings.TrimSpace(t.FirstChild.Data)
+	}
+	return ""
+}
+
+func firstNonEmpty(s ...string) string {
+	for _, v := range s {
+		if v = strings.TrimSpace(v); v != "" {
+			return v
+		}
+	}
+	return ""
+}
