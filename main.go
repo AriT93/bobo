@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -22,6 +23,7 @@ var version = "dev"
 
 func main() {
 	var (
+		jsonOut   = flag.Bool("json", false, "with -dump, emit one JSON object")
 		dump      = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
 		links     = flag.Bool("links", false, "with -dump, append the numbered link list")
 		page      = flag.Bool("page", false, "start in page view instead of reader view")
@@ -41,6 +43,10 @@ func main() {
 	if *showVer {
 		fmt.Println("bobo", version)
 		return
+	}
+
+	if *jsonOut && !*dump {
+		fatal(fmt.Errorf("-json requires -dump"))
 	}
 
 	target := strings.Join(flag.Args(), " ")
@@ -64,7 +70,7 @@ func main() {
 		if target == "" {
 			fatal(fmt.Errorf("-dump needs a URL"))
 		}
-		if err := runDump(bopts, ui.Normalize(target), mode, *width, *links, *timeout, *settle); err != nil {
+		if err := runDump(bopts, ui.Normalize(target), mode, *width, *links, *jsonOut, *timeout, *settle); err != nil {
 			fatal(err)
 		}
 		return
@@ -87,7 +93,7 @@ func main() {
 	}
 }
 
-func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks bool, timeout, settle time.Duration) error {
+func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks, jsonOut bool, timeout, settle time.Duration) error {
 	b, err := browser.New(bopts)
 	if err != nil {
 		return err
@@ -102,6 +108,9 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, wit
 		return err
 	}
 	res := parsed.Render(mode, width, false)
+	if jsonOut {
+		return writeJSON(os.Stdout, url, p.URL, res, p.Elapsed)
+	}
 	fmt.Println(res.Title)
 	if res.Byline != "" {
 		fmt.Println(res.Byline)
@@ -123,4 +132,30 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, wit
 func fatal(err error) {
 	fmt.Fprintln(os.Stderr, "bobo:", err)
 	os.Exit(1)
+}
+
+// dumpJSON is the public machine-readable schema, independent of renderer internals.
+type dumpJSON struct {
+	URL       string     `json:"url"`
+	FinalURL  string     `json:"final_url"`
+	Title     string     `json:"title"`
+	Byline    string     `json:"byline"`
+	Mode      string     `json:"mode"`
+	Text      string     `json:"text"`
+	Links     []dumpLink `json:"links"`
+	ElapsedMS int64      `json:"elapsed_ms"`
+}
+type dumpLink struct {
+	N    int    `json:"n"`
+	URL  string `json:"url"`
+	Text string `json:"text"`
+}
+
+func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration) error {
+	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
+		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds()}
+	for _, l := range res.Links {
+		out.Links = append(out.Links, dumpLink{l.N, l.URL, l.Text})
+	}
+	return json.NewEncoder(w).Encode(out)
 }

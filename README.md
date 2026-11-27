@@ -58,3 +58,21 @@ discarded otherwise so they cannot corrupt the screen.
 - `internal/ui` – Bubble Tea v2 model.
 
 Design notes: `docs/PLAN.md`.
+
+## JSON dumps
+
+`bobo -dump -json URL` emits one JSON object to stdout. `-json` requires
+`-dump`; `-links` is unnecessary because JSON always includes links.
+Plain `-dump` output is unchanged.
+
+| Field | Type and meaning |
+|---|---|
+| `url` | string: requested URL after input normalization |
+| `final_url` | string: URL after navigation/redirects |
+| `title`, `byline` | strings; empty when unavailable |
+| `mode` | `"reader"` or `"page"`, including reader fallback |
+| `text` | string: plain rendered lines joined by `\n`, at `-width` |
+| `links` | array (empty `[]` if none) of `{ "n": 1, "url": "…", "text": "…" }`; numbered in render order |
+| `elapsed_ms` | integer: browser load duration in milliseconds |
+
+JSON has no ANSI styling or appended link list. Errors go to stderr.
