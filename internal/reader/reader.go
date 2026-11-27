@@ -89,6 +89,11 @@ func (p *Parsed) Render(mode Mode, width int, color bool) *Result {
 	return p.render(mode, render.Options{Width: width, Base: p.base, Color: color})
 }
 
+// RenderImages is Render with inline images drawn by img.
+func (p *Parsed) RenderImages(mode Mode, width int, img render.ImageFunc) *Result {
+	return p.render(mode, render.Options{Width: width, Base: p.base, Color: true, Image: img})
+}
+
 // RenderOrg renders the selected view without terminal wrapping or styling.
 func (p *Parsed) RenderOrg(mode Mode) *Result {
 	return p.render(mode, render.Options{Width: int(^uint(0) >> 1), Base: p.base, Org: true})

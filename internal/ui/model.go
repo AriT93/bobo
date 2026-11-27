@@ -14,9 +14,11 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	uv "github.com/charmbracelet/ultraviolet"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
 	"git.turetzky.org/ari/bobo/internal/secrets"
@@ -53,6 +55,10 @@ type Config struct {
 	// LoginTimeout and LoginSettle bound the wait for the page after a
 	// login is submitted. Zero means 30s and the loader's settle time.
 	LoginTimeout, LoginSettle time.Duration
+	// Images selects inline image display (Kitty Unicode placeholders).
+	Images ImageMode
+	// ImageFetcher downloads images; nil uses a default client.
+	ImageFetcher *images.Fetcher
 }
 
 type inputKind int
@@ -112,6 +118,8 @@ type Model struct {
 	pick     *picker           // open login picker, if any
 	pickHost string            // host the picker is for
 	lastItem map[string]string // host -> 1Password item last used there
+
+	img *imageState // nil when images are off
 }
 
 var (
@@ -139,6 +147,7 @@ func New(cfg Config) Model {
 		mode:      cfg.Mode,
 		matchLine: -1,
 		lastItem:  map[string]string{},
+		img:       newImageState(cfg.Images, cfg.ImageFetcher),
 	}
 	m.vp.MouseWheelEnabled = true
 	return m
@@ -146,10 +155,11 @@ func New(cfg Config) Model {
 
 // Init starts the first load, if any.
 func (m Model) Init() tea.Cmd {
+	probe := m.img.probe()
 	if m.cfg.StartURL == "" {
-		return nil
+		return probe
 	}
-	return func() tea.Msg { return startMsg{} }
+	return tea.Batch(probe, func() tea.Msg { return startMsg{} })
 }
 
 type startMsg struct{}
@@ -232,7 +242,12 @@ func (m *Model) rerender() {
 		m.refresh()
 		return
 	}
-	m.cur.res = m.cur.parsed.Render(m.cur.mode, m.textWidth(), true)
+	if m.img.on() {
+		maxRows := min(max(m.vp.Height()-2, 4), 40)
+		m.cur.res = m.cur.parsed.RenderImages(m.cur.mode, m.textWidth(), m.img.fn(maxRows))
+	} else {
+		m.cur.res = m.cur.parsed.Render(m.cur.mode, m.textWidth(), true)
+	}
 	if m.selected > len(m.cur.res.Links) {
 		m.selected = 0
 	}
@@ -346,9 +361,48 @@ func (m *Model) startInput(k inputKind, prompt, value string) tea.Cmd {
 	return m.input.Focus()
 }
 
-// Update handles messages.
+// Update handles messages. It wraps update to start image downloads for
+// the page on screen and to emit pending graphics escape sequences before
+// the next frame.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	res, cmd := m.update(msg)
+	mm := res.(Model)
+	if mm.img.on() && mm.cur != nil && mm.cur.res != nil {
+		if f := mm.img.fetches(mm.cur.res.Images, mm.cur.url, mm.cfg.MaxWidth*mm.img.cellW); f != nil {
+			cmd = tea.Batch(cmd, f)
+		}
+	}
+	if raw := mm.img.take(); raw != "" {
+		cmd = tea.Sequence(tea.Raw(raw), cmd)
+	}
+	return mm, cmd
+}
+
+func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case uv.KittyGraphicsEvent, uv.PrimaryDeviceAttributesEvent:
+		if m.img.handleTerminalReply(msg) {
+			y := m.vp.YOffset()
+			m.rerender()
+			m.vp.SetYOffset(y)
+		}
+		return m, nil
+
+	case imageMsg:
+		if m.img.loaded(msg) && m.cur != nil && m.cur.res != nil {
+			for _, ref := range m.cur.res.Images {
+				if ref.URL == msg.url {
+					y, sel := m.vp.YOffset(), m.selected
+					m.rerender()
+					m.selected = sel
+					m.refresh()
+					m.vp.SetYOffset(y)
+					break
+				}
+			}
+		}
+		return m, nil
+
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.layout()
@@ -467,6 +521,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.cancel != nil {
 			m.cancel()
 		}
+		m.img.deleteAll()
 		return m, tea.Quit
 	case "?":
 		m.showHelp = true

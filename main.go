@@ -17,6 +17,7 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/ui"
@@ -42,6 +43,7 @@ func run(args []string) error {
 		width     = flag.Int("width", 80, "maximum text width")
 		chrome    = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
 		noSandbox = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
+		imagesArg = flag.String("images", firstNonEmpty(os.Getenv("BOBO_IMAGES"), "auto"), "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
 		timeout   = flag.Duration("timeout", 30*time.Second, "page load timeout")
 		settle    = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM")
 		logPath   = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
@@ -119,7 +121,12 @@ func run(args []string) error {
 		b = br
 		return ui.BrowserLoader{B: br, Timeout: *timeout, Settle: *settle}, nil
 	}
-	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{}})
+	imgMode, ok := ui.ParseImageMode(*imagesArg)
+	if !ok {
+		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
+	}
+	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
+		Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
 	_, err = tea.NewProgram(m).Run()
 	if b != nil {
 		b.Close()
@@ -218,4 +225,13 @@ func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed
 		out.Links = append(out.Links, dumpLink{l.N, l.URL, l.Text})
 	}
 	return json.NewEncoder(w).Encode(out)
+}
+
+func firstNonEmpty(s ...string) string {
+	for _, v := range s {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }

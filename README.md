@@ -70,6 +70,19 @@ there is no non-interactive fill flag.
 `-profile DIR` keeps cookies between runs (`-profile default` uses
 `$XDG_STATE_HOME/bobo/profile`). The default is an ephemeral profile.
 
+## Images
+
+Images show inline on terminals that support Kitty graphics with
+Unicode placeholders (kitty 0.28+, Ghostty). On start, bobo queries the
+terminal; if it does not answer, or under tmux, zellij, or screen, images
+fall back to `[img: alt]` text. Override with `-images on|off` or
+`$BOBO_IMAGES`.
+
+Images are fetched by bobo itself (not through Chromium), downscaled to
+the text width, and capped at 40 per page and 40 rows tall. Icons and
+tracking pixels under 24 px are skipped. Images are freed from the
+terminal on quit.
+
 ## Layout
 
 - `internal/browser` – one Chromium process and one reused tab via

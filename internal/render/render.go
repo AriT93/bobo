@@ -27,7 +27,19 @@ type Doc struct {
 	Lines []string // styled lines (ANSI when Options.Color)
 	Plain []string // the same lines without styling, for search
 	Links []Link   // Links[i].N == i+1
+	// Images lists every <img> with a usable source, in document order.
+	Images []ImageRef
 }
+
+// ImageRef is an image found while rendering.
+type ImageRef struct {
+	URL string
+	Alt string
+}
+
+// ImageFunc returns the display lines for an image at most maxCols wide,
+// or ok=false to fall back to the alt text.
+type ImageFunc func(url string, maxCols int) (lines []string, ok bool)
 
 // Options controls rendering.
 type Options struct {
@@ -35,6 +47,8 @@ type Options struct {
 	Base  *url.URL // resolves relative links; may be nil
 	Color bool
 	Org   bool // emit Org headings, lists, blocks, and inline links
+	// Image, when set, draws images inline (e.g. Kitty placeholders).
+	Image ImageFunc
 }
 
 type kind int
@@ -164,7 +178,18 @@ func (b *builder) walk(n *html.Node) {
 		b.blank()
 		return
 	case atom.Img:
-		if alt := strings.TrimSpace(attr(n, "alt")); alt != "" {
+		alt := strings.TrimSpace(attr(n, "alt"))
+		src := b.imageSource(n)
+		if src != "" {
+			b.doc.Images = append(b.doc.Images, ImageRef{URL: src, Alt: alt})
+			if b.opts.Image != nil && b.pre == 0 {
+				if lines, ok := b.opts.Image(src, b.avail()); ok {
+					b.imageBlock(lines, alt)
+					return
+				}
+			}
+		}
+		if alt != "" {
 			b.add("[img: "+alt+"]", kItalic, true)
 		}
 		return
@@ -674,4 +699,51 @@ func isPermalink(n *html.Node) bool {
 		return true
 	}
 	return len(t) == 1 && !unicode.IsLetter(t[0]) && !unicode.IsDigit(t[0])
+}
+
+// imageSource picks the best source URL for an <img>: src, then lazy-load
+// attributes, then the first srcset candidate. Tiny data: placeholders
+// used by lazy loaders are skipped in favor of the real source.
+func (b *builder) imageSource(n *html.Node) string {
+	cands := []string{attr(n, "src"), attr(n, "data-src"), attr(n, "data-original")}
+	if ss := firstNonEmpty(attr(n, "srcset"), attr(n, "data-srcset")); ss != "" {
+		if f := strings.Fields(strings.Split(ss, ",")[0]); len(f) > 0 {
+			cands = append(cands, f[0])
+		}
+	}
+	for _, c := range cands {
+		c = strings.TrimSpace(c)
+		if c == "" || (strings.HasPrefix(c, "data:") && len(c) < 200) {
+			continue
+		}
+		if strings.HasPrefix(c, "data:image/") {
+			return c
+		}
+		u, err := url.Parse(c)
+		if err != nil {
+			continue
+		}
+		if b.opts.Base != nil {
+			u = b.opts.Base.ResolveReference(u)
+		}
+		if u.Scheme == "http" || u.Scheme == "https" || u.Scheme == "file" {
+			return u.String()
+		}
+	}
+	return ""
+}
+
+// imageBlock emits pre-rendered image lines as their own block. The plain
+// text carries the alt text on the first line so search still finds it.
+func (b *builder) imageBlock(lines []string, alt string) {
+	b.flush()
+	for i, l := range lines {
+		plain := ""
+		if i == 0 && alt != "" {
+			plain = "[img: " + alt + "]"
+		}
+		p := b.prefix(true)
+		b.doc.Plain = append(b.doc.Plain, p+plain)
+		b.doc.Lines = append(b.doc.Lines, p+l)
+	}
 }
