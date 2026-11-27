@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"crypto/sha256"
 	"os"
 	"strings"
 
@@ -42,13 +43,18 @@ func ParseImageMode(s string) (ImageMode, bool) {
 // maxImagesPerPage bounds downloads for one page.
 const maxImagesPerPage = 40
 
+const maxImageCacheBytes = 32 << 20
+
 type imageMsg struct {
-	url string
-	img *images.Image
-	err error
+	entry *imgEntry
+	url   string
+	img   *images.Image
+	err   error
 }
 
 type imgEntry struct {
+	cancel     context.CancelFunc
+	used       uint64
 	img        *images.Image
 	done       bool
 	id         uint32 // 0 when not in the terminal
@@ -58,12 +64,16 @@ type imgEntry struct {
 // imageState is shared by Model copies (it is a pointer) because Bubble
 // Tea passes the model by value.
 type imageState struct {
+	closed  bool
 	active  bool // terminal confirmed (or assumed) to support placeholders
 	probing bool
 	fetcher *images.Fetcher
 	cellW   int
 	cellH   int
-	cache   map[string]*imgEntry
+	cache   map[[32]byte]*imgEntry
+	page    string
+	bytes   int
+	clock   uint64
 	owner   [kitty.MaxIDs + 1]*imgEntry
 	next    uint32
 	out     strings.Builder // escape sequences to emit after this update
@@ -86,7 +96,7 @@ func newImageState(mode ImageMode, f *images.Fetcher) *imageState {
 		active:  mode == ImagesOn,
 		probing: mode == ImagesAuto,
 		fetcher: f,
-		cache:   map[string]*imgEntry{},
+		cache:   map[[32]byte]*imgEntry{},
 		sem:     make(chan struct{}, 4),
 	}
 	s.cellW, s.cellH = kitty.CellSize()
@@ -123,7 +133,7 @@ func (s *imageState) handleTerminalReply(msg tea.Msg) (enabled bool) {
 	return false
 }
 
-func (s *imageState) on() bool { return s != nil && s.active }
+func (s *imageState) on() bool { return s != nil && s.active && !s.closed }
 
 // assign gives e an image id, evicting the id's previous owner.
 func (s *imageState) assign(e *imgEntry) uint32 {
@@ -140,12 +150,15 @@ func (s *imageState) assign(e *imgEntry) uint32 {
 
 // fn returns the renderer callback. It uploads or resizes placements as a
 // side effect; the sequences are flushed after the update.
-func (s *imageState) fn(maxRows int) render.ImageFunc {
+func (s *imageState) fn(maxRows int, page string) render.ImageFunc {
+	s.beginPage(page)
 	return func(url string, maxCols int) ([]string, bool) {
-		e := s.cache[url]
+		e := s.cache[sha256.Sum256([]byte(url))]
 		if e == nil || !e.done || e.img == nil {
 			return nil, false
 		}
+		s.clock++
+		e.used = s.clock
 		cols, rows := kitty.CellsFor(e.img.W, e.img.H, s.cellW, s.cellH, maxCols, maxRows)
 		if cols == 0 {
 			return nil, false
@@ -167,21 +180,48 @@ func (s *imageState) fetches(refs []render.ImageRef, referer string, maxPx int) 
 	if !s.on() {
 		return nil
 	}
+
+	s.beginPage(referer)
+	wanted := make(map[[32]byte]bool)
+	for i, ref := range refs {
+		if i >= maxImagesPerPage {
+			break
+		}
+		wanted[sha256.Sum256([]byte(ref.URL))] = true
+	}
+	for key, e := range s.cache {
+		if !wanted[key] {
+			s.release(e)
+			delete(s.cache, key)
+		}
+	}
 	var cmds []tea.Cmd
 	for i, ref := range refs {
 		if i >= maxImagesPerPage {
 			break
 		}
-		if _, ok := s.cache[ref.URL]; ok {
+		key := sha256.Sum256([]byte(ref.URL))
+		if _, ok := s.cache[key]; ok {
 			continue
 		}
-		s.cache[ref.URL] = &imgEntry{}
+		ctx, cancel := context.WithCancel(context.Background())
+		e := &imgEntry{cancel: cancel}
+		s.cache[key] = e
 		url, f, sem := ref.URL, s.fetcher, s.sem
 		cmds = append(cmds, func() tea.Msg {
-			sem <- struct{}{}
+			defer cancel()
+			select {
+			case <-ctx.Done():
+				return imageMsg{url: url, entry: e, err: ctx.Err()}
+			case sem <- struct{}{}:
+			}
 			defer func() { <-sem }()
-			img, err := f.Get(context.Background(), url, referer, maxPx)
-			return imageMsg{url: url, img: img, err: err}
+			// Cancellation and a semaphore slot can become ready together.
+			if err := ctx.Err(); err != nil {
+				return imageMsg{url: url, entry: e, err: err}
+			}
+			img, err := f.Get(ctx, url, referer, maxPx)
+			return imageMsg{url: url, entry: e, img: img, err: err}
 		})
 	}
 	return tea.Batch(cmds...)
@@ -189,26 +229,47 @@ func (s *imageState) fetches(refs []render.ImageRef, referer string, maxPx int) 
 
 // loaded records a finished download and reports whether it succeeded.
 func (s *imageState) loaded(msg imageMsg) bool {
-	e := s.cache[msg.url]
-	if e == nil {
-		e = &imgEntry{}
-		s.cache[msg.url] = e
+	e := s.cache[sha256.Sum256([]byte(msg.url))]
+	if e == nil || e != msg.entry || e.done {
+		return false
 	}
 	e.done = true
+	if e.cancel != nil {
+		e.cancel()
+		e.cancel = nil
+	}
+	if msg.err != nil || msg.img == nil || len(msg.img.PNG) > maxImageCacheBytes {
+		return false
+	}
+	for s.bytes+len(msg.img.PNG) > maxImageCacheBytes {
+		var oldest *imgEntry
+		for _, candidate := range s.cache {
+			if candidate.img != nil && (oldest == nil || candidate.used < oldest.used) {
+				oldest = candidate
+			}
+		}
+		if oldest == nil {
+			return false
+		}
+		// Keep a small completed entry so eviction does not trigger a download
+		// loop on each UI update. It is removed when this page leaves the cache.
+		s.release(oldest)
+	}
 	e.img = msg.img
-	return msg.err == nil && msg.img != nil
+	s.bytes += len(e.img.PNG)
+	s.clock++
+	e.used = s.clock
+	return true
 }
 
-// deleteAll frees every image this session uploaded.
+// deleteAll cancels downloads and frees images when the session exits.
 func (s *imageState) deleteAll() {
 	if s == nil {
 		return
 	}
-	for id, e := range s.owner {
-		if e != nil && e.id != 0 {
-			s.out.WriteString(kitty.Delete(uint32(id)))
-		}
-	}
+
+	s.closed = true
+	s.clearCache()
 }
 
 // take returns and clears pending escape sequences.
@@ -219,4 +280,35 @@ func (s *imageState) take() string {
 	out := s.out.String()
 	s.out.Reset()
 	return out
+}
+
+// beginPage also separates local-file cache entries from remote documents.
+func (s *imageState) beginPage(page string) {
+	if s.page != page {
+		s.clearCache()
+		s.page = page
+	}
+}
+
+func (s *imageState) release(e *imgEntry) {
+	if e.cancel != nil {
+		e.cancel()
+		e.cancel = nil
+	}
+	if e.img != nil {
+		s.bytes -= len(e.img.PNG)
+		e.img = nil
+	}
+	if e.id != 0 {
+		s.out.WriteString(kitty.Delete(e.id))
+		s.owner[e.id] = nil
+		e.id = 0
+	}
+}
+
+func (s *imageState) clearCache() {
+	for key, e := range s.cache {
+		s.release(e)
+		delete(s.cache, key)
+	}
 }
