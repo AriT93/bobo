@@ -115,9 +115,9 @@ type Model struct {
 	cancel    context.CancelFunc
 	showHelp  bool
 
-	pick     *picker           // open login picker, if any
-	pickHost string            // host the picker is for
-	lastItem map[string]string // host -> 1Password item last used there
+	pick       *picker           // open login picker, if any
+	pickOrigin string            // origin the picker is for
+	lastItem   map[string]string // origin -> 1Password item last used there
 
 	img *imageState // nil when images are off
 }
@@ -259,7 +259,7 @@ func (m *Model) rerender() {
 // selection and search highlighting.
 func (m *Model) refresh() {
 	if m.pick != nil {
-		m.vp.SetContentLines(indent(m.pick.lines(m.pickHost)))
+		m.vp.SetContentLines(indent(m.pick.lines(m.pickOrigin)))
 		return
 	}
 	if m.showHelp {
