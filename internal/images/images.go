@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/image/draw"
@@ -102,11 +103,34 @@ func (f *Fetcher) fetch(ctx context.Context, src, referer string) ([]byte, error
 	}
 	switch u.Scheme {
 	case "file":
-		fh, err := os.Open(u.Path)
+		page, err := url.Parse(referer)
+		if err != nil || page.Scheme != "file" {
+			return nil, errors.New("file images require a local file page")
+		}
+		if u.Host != "" && u.Host != "localhost" {
+			return nil, errors.New("nonlocal file image host")
+		}
+		// Nonblocking open prevents a swapped-in FIFO from tying up a worker.
+		// Check the opened descriptor as well as the path to handle replacement.
+		info, err := os.Stat(u.Path)
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() {
+			return nil, errors.New("image file is not regular")
+		}
+		fh, err := os.OpenFile(u.Path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 		if err != nil {
 			return nil, err
 		}
 		defer fh.Close()
+		info, err = fh.Stat()
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() {
+			return nil, errors.New("image file is not regular")
+		}
 		return readLimited(fh)
 	case "http", "https":
 	default:
