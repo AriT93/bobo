@@ -173,3 +173,16 @@ uses example blocks. Org body text is not wrapped to terminal width.
 `-format` requires `-dump`, accepts only `plain` or `org`, and cannot be
 combined with `-json` (usage error, exit `2`). `-links` applies only to
 plain dumps. Export file/output errors exit `3`; empty dumps exit `4`.
+
+## Packages
+
+Debian package (amd64 or arm64; default is the host architecture):
+
+```sh
+packaging/deb/build-deb.sh [amd64|arm64]   # writes dist/bobo_<version>_<arch>.deb
+sudo apt install ./dist/bobo_*_amd64.deb
+```
+
+The package depends on one of `chromium`, `chromium-browser`,
+`google-chrome-stable` or `chrome-headless-shell`, and suggests
+`1password-cli`.

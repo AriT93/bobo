@@ -1,0 +1,77 @@
+.TH BOBO 1 "" "bobo" "User Commands"
+.SH NAME
+bobo \- reader-mode terminal browser using headless Chromium
+.SH SYNOPSIS
+.B bobo
+[\fIOPTIONS\fR] [\fIURL\fR | \fIFILE\fR | \fISEARCH TERMS\fR...]
+.SH DESCRIPTION
+bobo opens pages in reader mode in the terminal. JavaScript runs in headless
+Chromium and Readability extracts the article. With no argument it starts
+empty; press
+.B o
+to open a URL. Anything that is not a URL or file is treated as a search.
+Press
+.B ?
+for key help and
+.B q
+to quit.
+.SH OPTIONS
+.TP
+.B \-dump
+Render the page to stdout and exit (no TUI).
+.TP
+.B \-links
+With \-dump, append the numbered link list.
+.TP
+.B \-json
+With \-dump, emit one JSON object.
+.TP
+.BI \-format " plain|org"
+With \-dump, output format. org also saves a file under $BOBO_EXPORT_DIR
+(default: current directory).
+.TP
+.B \-page
+Start in page view instead of reader view.
+.TP
+.BI \-width " N"
+Maximum text width (default 80).
+.TP
+.BI \-chrome " PATH"
+Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME).
+.TP
+.B \-no\-sandbox
+Pass \-\-no\-sandbox to Chromium (needed as root).
+.TP
+.BI \-timeout " DURATION"
+Page load timeout (default 30s).
+.TP
+.BI \-settle " DURATION"
+Extra time for late scripts to change the DOM (default 2s).
+.TP
+.BI \-log " FILE"
+Write browser diagnostics to FILE (default $BOBO_LOG).
+.TP
+.BI \-profile " DIR"
+Keep cookies and sessions in DIR between runs; "default" means
+$XDG_STATE_HOME/bobo/profile. The default is an ephemeral profile.
+.TP
+.B \-version
+Print version and exit.
+.SH EXIT STATUS
+0 success; 2 usage error; 3 load or other operational error; 4 dump has no
+visible body content.
+.SH ENVIRONMENT
+.TP
+.B BOBO_CHROME
+Browser binary.
+.TP
+.B BOBO_LOG
+Diagnostics log file.
+.TP
+.B BOBO_EXPORT_DIR
+Directory for Org exports.
+.SH SEE ALSO
+.BR chromium (1),
+.BR op (1)
+.SH AUTHOR
+Ari Turetzky <ari@turetzky.org>

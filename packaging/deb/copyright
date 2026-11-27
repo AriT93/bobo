@@ -1,0 +1,12 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: bobo
+Upstream-Contact: Ari Turetzky <ari@turetzky.org>
+Source: https://git.turetzky.org/ari/bobo
+
+Files: *
+Copyright: Ari Turetzky <ari@turetzky.org>
+License: custom
+ All rights reserved. No license has been published for this software yet.
+ .
+ The binary statically links third-party Go modules (see go.mod), each
+ under its own license.
