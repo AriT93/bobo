@@ -63,7 +63,13 @@ func (f *fakeBrowser) FillField(_ context.Context, origin string, fld browser.Fi
 	f.filled[fld.Selector] = text
 	return nil
 }
-func (f *fakeBrowser) Submit(_ context.Context, sel string) error { f.submit = sel; return nil }
+func (f *fakeBrowser) Submit(_ context.Context, origin string, field browser.Field) error {
+	if origin == "" || field.Origin != origin || field.Doc == "" {
+		return browser.ErrFillAborted
+	}
+	f.submit = field.Selector
+	return nil
+}
 func (f *fakeBrowser) Snapshot(context.Context, time.Duration, time.Duration) (*browser.Page, error) {
 	return f.after, nil
 }

@@ -3,6 +3,8 @@ package browser
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,15 +15,65 @@ import (
 	"time"
 )
 
-// Field must never grow a value-bearing member: listing forms is safe to
-// expose to agents only while it cannot carry what the user typed.
+// Credential fields must never carry values, in memory or serialized JSON.
+// Ordinary controls may carry Value so the interactive editor can prefill them.
 func TestFieldHasNoValueMember(t *testing.T) {
 	rt := reflect.TypeOf(Field{})
 	for i := 0; i < rt.NumField(); i++ {
 		n := strings.ToLower(rt.Field(i).Name)
-		if n == "value" || n == "text" || n == "content" || strings.Contains(n, "password") {
+		if n == "text" || n == "content" || strings.Contains(n, "password") {
 			t.Errorf("Field.%s could carry a secret", rt.Field(i).Name)
 		}
+	}
+	srv := htmlServer(`<form><input type="password"><input autocomplete="new-password"><input autocomplete="section-login username"><input autocomplete="one-time-code"><input name="token"></form>`)
+	defer srv.Close()
+	b := newTestBrowser(t)
+	ctx := context.Background()
+	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	fields, err := b.FormFields(ctx)
+	if err != nil || len(fields) != 5 {
+		t.Fatalf("fields=%+v err=%v", fields, err)
+	}
+	const secret = "credential-MUST-NOT-ESCAPE"
+	for _, f := range fields {
+		if err := b.FillField(ctx, f.Origin, f, secret); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fields, err = b.FormFields(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range fields {
+		if f.Value != "" {
+			t.Errorf("credential field %s exposes Value", f.Selector)
+		}
+		if strings.Contains(fmt.Sprintf("%+v", f), secret) {
+			t.Error("credential value appears in Field")
+		}
+	}
+	encoded, err := json.Marshal(fields)
+	if err != nil || strings.Contains(string(encoded), secret) {
+		t.Fatal("credential value appears in JSON")
+	}
+}
+
+func TestFormFieldsNonCredentialValues(t *testing.T) {
+	srv := htmlServer(`<input name="q" value="ordinary search"><textarea>ordinary text</textarea>`)
+	defer srv.Close()
+	b := newTestBrowser(t)
+	ctx := context.Background()
+	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	fields, err := b.FormFields(ctx)
+	if err != nil || len(fields) != 2 {
+		t.Fatalf("fields=%+v err=%v", fields, err)
+	}
+	if fields[0].Value != "ordinary search" || fields[1].Value != "ordinary text" {
+		t.Fatalf("missing non-credential values: %+v", fields)
 	}
 }
 
@@ -68,6 +120,10 @@ func TestFillDoesNotLeakToLogOrListing(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, _ := b.FormFields(ctx)
+	encoded, marshalErr := json.Marshal(after)
+	if marshalErr != nil || strings.Contains(string(encoded), secret) {
+		t.Fatal("password leaked in JSON")
+	}
 	if strings.Contains(logs.String(), secret) || strings.Contains(strings.Join(fieldStrings(after), "|"), secret) {
 		t.Error("secret leaked to log or field listing")
 	}
@@ -83,7 +139,7 @@ func TestFillDoesNotLeakToLogOrListing(t *testing.T) {
 func fieldStrings(fs []Field) []string {
 	var out []string
 	for _, f := range fs {
-		out = append(out, f.Selector, f.Type, f.Name, f.ID, f.Label, f.Autocomplete)
+		out = append(out, f.Selector, f.Type, f.Name, f.ID, f.Label, f.Autocomplete, f.Value)
 	}
 	return out
 }

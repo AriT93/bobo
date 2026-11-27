@@ -122,6 +122,7 @@ type Model struct {
 	cancel    context.CancelFunc
 	showHelp  bool
 
+	form       *formEditor
 	pick       *picker           // open login picker, if any
 	pickOrigin string            // origin the picker is for
 	lastItem   map[string]string // origin -> 1Password item last used there
@@ -272,6 +273,10 @@ func (m *Model) rerender() {
 // refresh pushes display lines into the viewport, applying link
 // selection and search highlighting.
 func (m *Model) refresh() {
+	if m.form != nil {
+		m.vp.SetContentLines(indent(m.form.lines()))
+		return
+	}
 	if m.pick != nil {
 		m.vp.SetContentLines(indent(m.pick.lines(m.pickOrigin)))
 		return
@@ -499,6 +504,22 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.vp, cmd = m.vp.Update(msg)
 		return m, cmd
 
+	case tea.PasteMsg:
+		if m.form != nil {
+			var cmd tea.Cmd
+			if m.form.field.Type == "textarea" {
+				m.form.area, cmd = m.form.area.Update(msg)
+			} else if m.form.field.Type != "select" {
+				m.form.text, cmd = m.form.text.Update(msg)
+			}
+			m.refresh()
+			return m, cmd
+		}
+		return m, nil
+
+	case controlReadyMsg:
+		return m, m.controlReady(msg)
+
 	case loginLookupMsg:
 		return m, m.handleLookup(msg)
 
@@ -510,6 +531,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handleAuthCreds(msg)
 
 	case tea.KeyPressMsg:
+		if m.form != nil {
+			return m.updateForm(msg)
+		}
 		if m.pick != nil {
 			return m.updatePick(msg)
 		}
@@ -661,9 +685,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, m.follow(m.selected)
 		}
 	case "f":
-		return m, m.startInput(inputFollow, "follow link #: ", "")
+		return m, m.startInput(inputFollow, "open entry #: ", "")
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
-		return m, m.startInput(inputFollow, "follow link #: ", key)
+		return m, m.startInput(inputFollow, "open entry #: ", key)
 	case "P", "shift+p":
 		return m, m.startLogin()
 	case "y":
@@ -739,6 +763,9 @@ func (m *Model) follow(n int) tea.Cmd {
 	if m.cur == nil || n < 1 || n > len(m.cur.res.Links) {
 		m.setStatus(fmt.Sprintf("no link %d", n), true)
 		return nil
+	}
+	if sel := m.cur.res.Links[n-1].Selector; sel != "" {
+		return m.openControl(sel)
 	}
 	return m.load(m.cur.res.Links[n-1].URL, false)
 }
@@ -914,10 +941,12 @@ const helpText = `Keys
   space  b         page down / up   ctrl+d ctrl+u   half page
   g  G             top / bottom
 
-  tab  shift+tab   select next / previous link (also ] and [)
-  enter            follow the selected link
-  f  or a digit    follow a link by number
+  tab  shift+tab   select next / previous link or control (also ] and [)
+  enter            open the selected link or control
+  f  or a digit    open a link or control by number
   y                copy the selected link, or the page URL
+  ctrl+s           fill only in form editor (enter submits)
+  ctrl+enter       submit textarea (enter adds newline)
   P                log in with 1Password (fills and submits the form)
 
   /                find on page    n  N   next / previous match

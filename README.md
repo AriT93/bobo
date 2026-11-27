@@ -71,14 +71,27 @@ the `org.turetzky.bobo` receipt.
 | space / `b` | Page down / up |
 | `ctrl+d` / `ctrl+u` | Half page |
 | `g` / `G` | Top / bottom |
-| `tab` / `shift+tab` (`]` `[`) | Select next / previous link |
-| enter | Follow the selected link |
-| `f` or a digit | Follow a link by number |
+| `tab` / `shift+tab` (`]` `[`) | Select next / previous link or control |
+| enter | Open the selected link or control |
+| `f` or a digit | Open a link or control by number |
 | `E` | Export current view as Org |
 | `y` | Copy selected link or page URL (OSC 52) |
 | `P` | Log in with 1Password (see below) |
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
+
+## Page forms
+
+In page view (`r`), controls share the link numbering. Select one with
+Tab or its number and press Enter. Text inputs open a prefilled editor:
+Enter fills and submits; Ctrl+S fills without submitting. Password and
+recognized credential fields start empty, and passwords are masked.
+Textareas accept newlines; use Ctrl+Enter to submit or Ctrl+S to fill only.
+Select controls open an option picker (arrows, Enter); checkboxes, radio
+buttons, and buttons activate on Enter. Esc cancels editing.
+
+Actions refresh the page, adding history when the URL changes. Reload (`R`)
+before using controls on a cached history page or a replaced document.
 
 ## Search
 

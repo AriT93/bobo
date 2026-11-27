@@ -16,10 +16,11 @@ import (
 
 // Link is a numbered hyperlink in a rendered document.
 type Link struct {
-	N    int
-	URL  string
-	Text string
-	Line int // first line the link appears on, -1 if never emitted
+	Selector string // Nonempty for a page control, not a navigation URL.
+	N        int
+	URL      string
+	Text     string
+	Line     int // first line the link appears on, -1 if never emitted
 }
 
 // Doc is a rendered page.
@@ -128,7 +129,7 @@ func Render(n *html.Node, opts Options) *Doc {
 var skip = map[atom.Atom]bool{
 	atom.Script: true, atom.Style: true, atom.Noscript: true, atom.Template: true,
 	atom.Head: true, atom.Svg: true, atom.Canvas: true, atom.Iframe: true,
-	atom.Select: true, atom.Textarea: true, atom.Object: true, atom.Video: true,
+	atom.Object: true, atom.Video: true,
 	atom.Audio: true, atom.Math: true,
 }
 
@@ -194,14 +195,37 @@ func (b *builder) walk(n *html.Node) {
 			b.add("[img: "+alt+"]", kItalic, true)
 		}
 		return
-	case atom.Input:
-		switch strings.ToLower(attr(n, "type")) {
-		case "hidden", "checkbox", "radio":
-		case "submit", "button":
-			b.add("["+firstNonEmpty(attr(n, "value"), "submit")+"]", kBold, true)
-		default:
-			b.add("[____ "+attr(n, "placeholder")+"]", kItalic, true)
+	case atom.Input, atom.Textarea, atom.Select, atom.Button:
+		typ := strings.ToLower(attr(n, "type"))
+		if typ == "hidden" {
+			return
 		}
+		label := firstNonEmpty(attr(n, "aria-label"), attr(n, "placeholder"), attr(n, "name"), n.Data)
+		if n.DataAtom == atom.Button {
+			label = firstNonEmpty(textContent(n), "button")
+		}
+		if typ == "submit" || typ == "button" || typ == "reset" {
+			label = firstNonEmpty(attr(n, "value"), typ)
+		}
+		if typ == "password" {
+			label = "password"
+		}
+		if typ == "checkbox" || typ == "radio" {
+			label = typ + " " + label
+		}
+		prev := b.linkN
+		if id := attr(n, "data-bobo-id"); id != "" && attr(n, "disabled") == "" && !hasAttr(n, "disabled") {
+			num := len(b.doc.Links) + 1
+			b.doc.Links = append(b.doc.Links, Link{N: num, Text: Sanitize(label), Selector: "[data-bobo-id=\"" + id + "\"]", Line: -1})
+			b.linkN = num
+		} else {
+			b.linkN = 0
+		}
+		b.add("["+Sanitize(label)+"]", kItalic, true)
+		if b.linkN != 0 {
+			b.add(RefMarker(b.linkN), kRef, false)
+		}
+		b.linkN = prev
 		return
 	case atom.Pre:
 		b.blank()
@@ -751,4 +775,13 @@ func (b *builder) imageBlock(lines []string, alt string) {
 		b.doc.Plain = append(b.doc.Plain, p+plain)
 		b.doc.Lines = append(b.doc.Lines, p+l)
 	}
+}
+
+func hasAttr(n *html.Node, key string) bool {
+	for _, a := range n.Attr {
+		if a.Key == key {
+			return true
+		}
+	}
+	return false
 }
