@@ -34,6 +34,32 @@ Run as root (e.g. in a container) with `-no-sandbox`.
 Browser diagnostics go to `-log FILE` or `$BOBO_LOG`; they are
 discarded otherwise so they cannot corrupt the screen.
 
+## Packages
+
+On macOS, run `./packaging/macos/build-pkg.sh` with Go 1.26+ and the
+Xcode Command Line Tools installed. It builds a universal Apple Silicon
+and Intel installer at `dist/bobo-<version>.pkg`, plus the universal
+binary at `dist/bobo-<version>`. The installer requires macOS 12 or later
+and installs `/usr/local/bin/bobo`. Google Chrome or Chromium must be
+installed separately.
+
+The version comes from `git describe --tags --always --dirty`, with a
+leading `v` removed (fallback `0.0.0-dev`). Installer receipts use the
+numeric `major.minor.patch` prefix, or `0.0.0` for untagged builds; the
+binary reports the full version.
+
+Set both `BIN_SIGN_IDENTITY` (Developer ID Application) and
+`PKG_SIGN_IDENTITY` (Developer ID Installer) to sign with hardened runtime
+and produce a signed installer. Otherwise the script builds unsigned.
+Notarization is a separate release step; example `xcrun notarytool` and
+stapling commands are in the build script.
+
+The build verifies both architectures, lists and expands the package,
+and runs the binary with `-version`; it does not install the package.
+To uninstall an installed copy, run
+`sudo ./packaging/macos/uninstall.sh`. This removes the binary and forgets
+the `org.turetzky.bobo` receipt.
+
 ## Keys
 
 | Key | Action |

@@ -1,0 +1,8 @@
+bobo is a keyboard-driven terminal browser.
+
+This installer requires macOS 12 or later and installs bobo to
+/usr/local/bin/bobo for both Apple Silicon and Intel Macs.
+
+Google Chrome or Chromium is required and must be installed separately.
+bobo detects the browser automatically, or you can set BOBO_CHROME or
+pass -chrome PATH. Run bobo from a terminal after installation.

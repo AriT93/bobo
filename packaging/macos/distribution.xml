@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>bobo</title>
+    <welcome file="welcome.txt" mime-type="text/plain"/>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>
+    <allowed-os-versions><os-version min="12.0"/></allowed-os-versions>
+    <choices-outline><line choice="bobo"/></choices-outline>
+    <choice id="bobo" title="bobo" visible="false">
+        <pkg-ref id="org.turetzky.bobo"/>
+    </choice>
+    <pkg-ref id="org.turetzky.bobo" version="@VERSION@" onConclusion="none">bobo-component.pkg</pkg-ref>
+</installer-gui-script>

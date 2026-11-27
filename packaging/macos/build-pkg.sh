@@ -1,0 +1,69 @@
+#!/bin/bash
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$ROOT"
+if [[ $(uname -s) != Darwin ]]; then
+    echo "This package must be built on macOS." >&2
+    exit 1
+fi
+for tool in go git lipo pkgbuild productbuild pkgutil; do
+    command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
+done
+
+VERSION=$(git describe --tags --always --dirty 2>/dev/null || printf '0.0.0-dev')
+VERSION=${VERSION#v}
+# Keep filenames and the linker argument safe even with unconventional tags.
+if [[ ! $VERSION =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; then
+    echo "Unsupported version: $VERSION" >&2
+    exit 1
+fi
+# Installer receipts use a numeric version; the binary retains git's full version.
+PKG_VERSION=0.0.0
+if [[ $VERSION =~ ^([0-9]+\.[0-9]+\.[0-9]+)($|[-+]) ]]; then
+    PKG_VERSION=${BASH_REMATCH[1]}
+fi
+mkdir -p "$ROOT/dist"
+WORK=$(mktemp -d "$ROOT/dist/.macos-pkg.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/root/usr/local/bin" "$WORK/packages"
+for arch in arm64 amd64; do
+    CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
+        -ldflags "-X main.version=$VERSION" -o "$WORK/bobo-$arch" .
+done
+BINARY="$WORK/root/usr/local/bin/bobo"
+lipo -create "$WORK/bobo-arm64" "$WORK/bobo-amd64" -output "$BINARY"
+chmod 755 "$BINARY"
+PRODUCT_ARGS=(--distribution "$WORK/distribution.xml")
+if [[ -n ${PKG_SIGN_IDENTITY:-} && -n ${BIN_SIGN_IDENTITY:-} ]]; then
+    codesign --force --options runtime --timestamp --sign "$BIN_SIGN_IDENTITY" "$BINARY"
+    codesign --verify --strict --verbose=2 "$BINARY"
+    PRODUCT_ARGS+=(--sign "$PKG_SIGN_IDENTITY" --timestamp)
+else
+    echo "Note: building unsigned; set both BIN_SIGN_IDENTITY (Developer ID Application)"
+    echo "and PKG_SIGN_IDENTITY (Developer ID Installer) to sign the binary and installer."
+fi
+
+pkgbuild --root "$WORK/root" --identifier org.turetzky.bobo \
+    --version "$PKG_VERSION" --install-location / --ownership recommended \
+    "$WORK/packages/bobo-component.pkg"
+sed "s/@VERSION@/$PKG_VERSION/g" packaging/macos/distribution.xml > "$WORK/distribution.xml"
+PACKAGE="$ROOT/dist/bobo-$VERSION.pkg"
+productbuild "${PRODUCT_ARGS[@]}" \
+    --resources "$ROOT/packaging/macos/resources" --package-path "$WORK/packages" \
+    "$WORK/bobo.pkg"
+
+# Inspect the payload without installing anything or requiring sudo.
+lipo -info "$BINARY"
+pkgutil --payload-files "$WORK/bobo.pkg"
+pkgutil --expand "$WORK/bobo.pkg" "$WORK/expanded"
+"$BINARY" -version
+cp "$BINARY" "$ROOT/dist/bobo-$VERSION"
+mv "$WORK/bobo.pkg" "$PACKAGE"
+echo "Built $PACKAGE"
+
+# Optional notarization after a signed build (not performed by this script):
+# xcrun notarytool store-credentials bobo-notary --apple-id APPLE_ID --team-id TEAM_ID --password APP_SPECIFIC_PASSWORD
+# xcrun notarytool submit dist/bobo-VERSION.pkg --keychain-profile bobo-notary --wait
+# xcrun stapler staple dist/bobo-VERSION.pkg
+# xcrun stapler validate dist/bobo-VERSION.pkg
