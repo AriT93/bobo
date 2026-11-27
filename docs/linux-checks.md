@@ -1,0 +1,95 @@
+# Linux checks (tyrion)
+
+Run 2026-11-27 on branch `onepassword` (commit f2542d3 plus this file).
+
+## Environment
+
+| | |
+|---|---|
+| Host | tyrion, Linux 7.0.0-44-generic x86_64, 8 CPUs, 29 GiB RAM |
+| Go | go1.26.8 linux/amd64 |
+| Chrome | Google Chrome 158.0.8127.88 (`/usr/bin/google-chrome`, new headless) |
+| op | 2.31.1 |
+| 1Password state | **not signed in**: `op whoami` reports `cannot connect to 1Password app, make sure it is running` |
+
+## Build
+
+```sh
+go build -o bobo .      # ok
+go vet ./...            # clean
+go test ./...           # all pass (browser tests use headless Chrome; secrets/ui use fakes)
+```
+
+## `-dump` against a JS_OK data URL
+
+`docs/PLAN.md` refers to a `JS_OK` data URL "from the README", but the
+README on this branch has none. I used this equivalent page, which only
+shows `JS_OK` if the script ran:
+
+```
+data:text/html,<body><p id=x>loading</p><script>document.getElementById("x").textContent="JS_OK"</script></body>
+```
+
+```sh
+./bobo -dump 'data:text/html,<body><p id=x>loading</p><script>document.getElementById("x").textContent="JS_OK"</script></body>'
+```
+
+Output contained `JS_OK` in all runs (script executed). Stderr:
+`bobo: page view, 1 lines, 0 links, ~360ms`.
+
+## Timings
+
+Six consecutive `-dump` runs, wall clock for the whole process (Chrome
+start, load, settle, shutdown), measured with a small `/proc` sampler
+(30 ms interval, helper script not committed):
+
+| Run | Wall | Load (reported) |
+|---|---|---|
+| 1 | 1.05 s | 364 ms |
+| 2 | 1.03 s | 357 ms |
+| 3 | 1.07 s | 369 ms |
+| 4 | 1.03 s | 345 ms |
+| 5 | 1.04 s | 368 ms |
+| 6 | 1.01 s | 353 ms |
+
+Cold vs warm, in one process (`browser.New` then three `Load`s, 2 s settle window):
+
+| Step | Time |
+|---|---|
+| Browser start (cold, `browser.New`) | 468 ms |
+| Load 1 (first navigation) | 348 ms |
+| Load 2 / Load 3 (warm tab) | 340 ms / 344 ms |
+
+Notes:
+
+- Cold = first navigation after the process started; warm = later
+  navigations on the reused tab. The warm saving is small because about
+  300 ms of each load is the settle detector (two stable 150 ms samples).
+- "Cold" per-process runs were not colder than the rest: Chrome binaries
+  were already in the OS page cache, and I did not have root to drop
+  caches. A true cold boot on the writerdeck will be slower on first
+  start.
+
+## Peak memory of the Chrome process tree
+
+Sampled every 30 ms across the six `-dump` runs (bobo plus all descendant
+processes):
+
+| Metric | Peak |
+|---|---|
+| Sum of VmRSS | 1280 to 1288 MiB |
+| Sum of PSS (shared pages split fairly) | 403 to 407 MiB |
+| Processes in the tree | 16 |
+
+RSS over-counts shared libraries and GPU/zygote mappings; PSS (~405 MiB)
+is the better figure for real memory pressure. The writerdeck proxy
+should treat roughly 400 MiB as the budget for one tab, and more with
+heavy pages.
+
+## 1Password CLI, live
+
+Only `op --version` and `op whoami` were run against the real CLI. It is
+installed but not signed in here (desktop app not running), so no real
+item lookup or fill was exercised live. The `secrets` package and the TUI
+flow are covered with a fake `op` and a fake browser; the form layer is
+covered against live headless Chrome with a local test server.
