@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"testing"
 	"time"
@@ -35,5 +36,22 @@ func TestJSONDump(t *testing.T) {
 	}
 	if len(fields) != 8 || string(fields["links"]) != "[]" {
 		t.Fatalf("schema: %s", b.String())
+	}
+}
+
+func TestUsage(t *testing.T) {
+	for _, args := range [][]string{{"-dump"}, {"-json"}, {"-unknown"}, {"-width", "0"}, {"-timeout", "0s"}, {"-settle", "-1s"}} {
+		if got := exitCode(run(args)); got != 2 {
+			t.Errorf("%v: code %d", args, got)
+		}
+	}
+	if got := exitCode(run([]string{"-version"})); got != 0 {
+		t.Errorf("version: %d", got)
+	}
+	if got := exitCode(cliError{4, fmt.Errorf("empty")}); got != 4 {
+		t.Fatal(got)
+	}
+	if got := exitCode(fmt.Errorf("load failed")); got != 3 {
+		t.Fatal(got)
 	}
 }

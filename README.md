@@ -76,3 +76,16 @@ Plain `-dump` output is unchanged.
 | `elapsed_ms` | integer: browser load duration in milliseconds |
 
 JSON has no ANSI styling or appended link list. Errors go to stderr.
+
+## Exit codes
+
+- `0`: success (also `-help` and `-version`).
+- `2`: usage error: unknown/invalid flags, missing dump target, `-json`
+  without `-dump`, nonpositive width/timeout, or negative settle duration.
+- `3`: load failure or other operational error (browser startup, parsing,
+  logging, output, or TUI failure).
+- `4`: dump has no visible body content after rendering (a title alone
+  does not count). Nothing is written to stdout.
+
+Interactive navigation errors are displayed in the TUI; quitting normally
+still exits with `0`.

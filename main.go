@@ -5,7 +5,8 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"flag"
+	"errors"
+	flagpkg "flag"
 	"fmt"
 	"io"
 	"os"
@@ -22,6 +23,14 @@ import (
 var version = "dev"
 
 func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "bobo:", err)
+		os.Exit(exitCode(err))
+	}
+}
+
+func run(args []string) error {
+	flag := flagpkg.NewFlagSet("bobo", flagpkg.ContinueOnError)
 	var (
 		jsonOut   = flag.Bool("json", false, "with -dump, emit one JSON object")
 		dump      = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
@@ -39,17 +48,28 @@ func main() {
 		fmt.Fprintf(os.Stderr, "usage: bobo [flags] [url | file | search terms]\n\n")
 		flag.PrintDefaults()
 	}
-	flag.Parse()
+	if err := flag.Parse(args); err != nil {
+		if errors.Is(err, flagpkg.ErrHelp) {
+			return nil
+		}
+		return cliError{2, err}
+	}
 	if *showVer {
 		fmt.Println("bobo", version)
-		return
+		return nil
 	}
 
 	if *jsonOut && !*dump {
-		fatal(fmt.Errorf("-json requires -dump"))
+		return cliError{2, fmt.Errorf("-json requires -dump")}
 	}
 
 	target := strings.Join(flag.Args(), " ")
+	if *dump && strings.TrimSpace(target) == "" {
+		return cliError{2, fmt.Errorf("-dump needs a URL")}
+	}
+	if *width <= 0 || *timeout <= 0 || *settle < 0 {
+		return cliError{2, fmt.Errorf("width and timeout must be positive; settle must be nonnegative")}
+	}
 	mode := reader.Reader
 	if *page {
 		mode = reader.Page
@@ -59,7 +79,7 @@ func main() {
 	if *logPath != "" {
 		f, err := os.OpenFile(*logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 		if err != nil {
-			fatal(err)
+			return err
 		}
 		defer f.Close()
 		logw = f
@@ -67,13 +87,10 @@ func main() {
 	bopts := browser.Options{ExecPath: *chrome, NoSandbox: *noSandbox, Log: logw}
 
 	if *dump {
-		if target == "" {
-			fatal(fmt.Errorf("-dump needs a URL"))
-		}
 		if err := runDump(bopts, ui.Normalize(target), mode, *width, *links, *jsonOut, *timeout, *settle); err != nil {
-			fatal(err)
+			return err
 		}
-		return
+		return nil
 	}
 
 	var b *browser.Browser
@@ -87,10 +104,10 @@ func main() {
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start})
 	_, err := tea.NewProgram(m).Run()
-	b.Close()
-	if err != nil {
-		fatal(err)
+	if b != nil {
+		b.Close()
 	}
+	return err
 }
 
 func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks, jsonOut bool, timeout, settle time.Duration) error {
@@ -108,6 +125,9 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, wit
 		return err
 	}
 	res := parsed.Render(mode, width, false)
+	if strings.TrimSpace(strings.Join(res.Plain, "\n")) == "" {
+		return cliError{4, fmt.Errorf("no content")}
+	}
 	if jsonOut {
 		return writeJSON(os.Stdout, url, p.URL, res, p.Elapsed)
 	}
@@ -129,9 +149,22 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, wit
 	return nil
 }
 
-func fatal(err error) {
-	fmt.Fprintln(os.Stderr, "bobo:", err)
-	os.Exit(1)
+type cliError struct {
+	code int
+	err  error
+}
+
+func (e cliError) Error() string { return e.err.Error() }
+func (e cliError) Unwrap() error { return e.err }
+func exitCode(err error) int {
+	if err == nil {
+		return 0
+	}
+	var e cliError
+	if errors.As(err, &e) {
+		return e.code
+	}
+	return 3
 }
 
 // dumpJSON is the public machine-readable schema, independent of renderer internals.
