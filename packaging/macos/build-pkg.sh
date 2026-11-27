@@ -11,16 +11,18 @@ for tool in go git lipo pkgbuild productbuild pkgutil; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 
-VERSION=$(git describe --tags --always --dirty 2>/dev/null || printf '0.0.0-dev')
-VERSION=${VERSION#v}
+VERSION=$("$ROOT/packaging/version.sh")
 # Keep filenames and the linker argument safe even with unconventional tags.
 if [[ ! $VERSION =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; then
     echo "Unsupported version: $VERSION" >&2
     exit 1
 fi
 # Installer receipts use a numeric version; the binary retains git's full version.
+# tag-N-gSHA becomes tag.N so receipts still increase between tags.
 PKG_VERSION=0.0.0
-if [[ $VERSION =~ ^([0-9]+\.[0-9]+\.[0-9]+)($|[-+]) ]]; then
+if [[ $VERSION =~ ^([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)-g ]]; then
+    PKG_VERSION=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}
+elif [[ $VERSION =~ ^([0-9]+\.[0-9]+\.[0-9]+)($|[-+]) ]]; then
     PKG_VERSION=${BASH_REMATCH[1]}
 fi
 mkdir -p "$ROOT/dist"

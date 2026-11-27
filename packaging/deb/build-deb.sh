@@ -12,15 +12,9 @@ case $arch in
   *) echo "unsupported arch: $arch (use amd64 or arm64)" >&2; exit 2 ;;
 esac
 
-# Version from git; strip leading "v".
-VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)
-VERSION=${VERSION#v}
-# Debian version: a bare sha has no tag => 0.0.0~g<sha>;
-# tag-N-gSHA => tag+N~gSHA; -dirty => ~dirty. Keep only valid characters.
-case $VERSION in
-  [0-9]*) ;;
-  *) VERSION=0.0.0~g$VERSION ;;
-esac
+# Version from packaging/version.sh. Debian form: tag-N-gSHA =>
+# tag+N~gSHA (orders by N); -dirty => ~dirty. Keep only valid characters.
+VERSION=$("$root/packaging/version.sh")
 dver=$(printf '%s' "$VERSION" | sed -E \
   -e 's/-dirty$/~dirty/' \
   -e 's/-([0-9]+)-g([0-9a-f]+)/+\1~g\2/' \
