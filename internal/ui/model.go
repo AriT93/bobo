@@ -246,7 +246,7 @@ func (m *Model) rerender() {
 	}
 	if m.img.on() {
 		maxRows := min(max(m.vp.Height()-2, 4), 40)
-		m.cur.res = m.cur.parsed.RenderImages(m.cur.mode, m.textWidth(), m.img.fn(maxRows))
+		m.cur.res = m.cur.parsed.RenderImages(m.cur.mode, m.textWidth(), m.img.fn(maxRows, m.cur.url))
 	} else {
 		m.cur.res = m.cur.parsed.Render(m.cur.mode, m.textWidth(), true)
 	}

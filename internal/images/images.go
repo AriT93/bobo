@@ -13,10 +13,12 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/image/draw"
@@ -25,6 +27,10 @@ import (
 
 // MaxBytes bounds a downloaded image.
 const MaxBytes = 10 << 20
+
+// Bound decoded allocations before invoking a decoder (up to 8 bytes/pixel).
+const MaxDimension = 8192
+const MaxPixels = 8 << 20
 
 // MinSide is the smallest width or height worth showing; smaller images
 // are icons, spacers, or tracking pixels.
@@ -51,6 +57,13 @@ func (f *Fetcher) Get(ctx context.Context, src, referer string, maxW int) (*Imag
 	raw, err := f.fetch(ctx, src, referer)
 	if err != nil {
 		return nil, err
+	}
+	config, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return nil, fmt.Errorf("decode config: %w", err)
+	}
+	if config.Width <= 0 || config.Height <= 0 || config.Width > MaxDimension || config.Height > MaxDimension || config.Width > MaxPixels/config.Height {
+		return nil, errors.New("image dimensions too large")
 	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
@@ -90,30 +103,47 @@ func (f *Fetcher) fetch(ctx context.Context, src, referer string) ([]byte, error
 	}
 	switch u.Scheme {
 	case "file":
-		fh, err := os.Open(u.Path)
+		page, err := url.Parse(referer)
+		if err != nil || page.Scheme != "file" {
+			return nil, errors.New("file images require a local file page")
+		}
+		if u.Host != "" && u.Host != "localhost" {
+			return nil, errors.New("nonlocal file image host")
+		}
+		// Nonblocking open prevents a swapped-in FIFO from tying up a worker.
+		// Check the opened descriptor as well as the path to handle replacement.
+		info, err := os.Stat(u.Path)
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() {
+			return nil, errors.New("image file is not regular")
+		}
+		fh, err := os.OpenFile(u.Path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 		if err != nil {
 			return nil, err
 		}
 		defer fh.Close()
+		info, err = fh.Stat()
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() {
+			return nil, errors.New("image file is not regular")
+		}
 		return readLimited(fh)
 	case "http", "https":
 	default:
 		return nil, fmt.Errorf("unsupported image scheme %q", u.Scheme)
 	}
-	client := f.Client
-	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src, nil)
+	client, err := f.safeClient()
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Accept", "image/png,image/jpeg,image/gif,image/webp,image/*;q=0.8")
-	if f.UserAgent != "" {
-		req.Header.Set("User-Agent", f.UserAgent)
-	}
-	if referer != "" && !strings.HasPrefix(referer, "file:") {
-		req.Header.Set("Referer", referer)
+	defer client.CloseIdleConnections()
+	req, err := f.imageRequest(ctx, src)
+	if err != nil {
+		return nil, err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -138,13 +168,122 @@ func readLimited(r io.Reader) ([]byte, error) {
 }
 
 func decodeDataURL(s string) ([]byte, error) {
+	// Percent encoding needs at most three source bytes per decoded byte.
+	if len(s) > 3*MaxBytes+1024 {
+		return nil, errors.New("image data URL too large")
+	}
 	meta, data, ok := strings.Cut(strings.TrimPrefix(s, "data:"), ",")
 	if !ok {
 		return nil, errors.New("malformed data URL")
 	}
 	if strings.HasSuffix(meta, ";base64") {
-		return base64.StdEncoding.DecodeString(strings.TrimSpace(data))
+		return readLimited(base64.NewDecoder(base64.StdEncoding, strings.NewReader(strings.TrimSpace(data))))
 	}
 	d, err := url.PathUnescape(data)
-	return []byte(d), err
+	if err != nil {
+		return nil, err
+	}
+	if len(d) > MaxBytes {
+		return nil, errors.New("image too large")
+	}
+	return []byte(d), nil
+}
+
+// safeClient never delegates destination resolution to a proxy or an unchecked
+// custom dialer. Apply this policy to every HTTP image, including redirects.
+func (f *Fetcher) safeClient() (*http.Client, error) {
+	client := http.Client{Timeout: 15 * time.Second}
+	if f.Client != nil {
+		client = *f.Client
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if client.Transport != nil {
+		original, ok := client.Transport.(*http.Transport)
+		if !ok {
+			return nil, errors.New("unsupported image transport")
+		}
+		transport = original.Clone()
+	}
+	transport.Proxy = nil
+	transport.DialContext = publicDialContext
+	transport.DialTLS = nil
+	transport.DialTLSContext = nil
+	client.Transport = transport
+	previous := client.CheckRedirect
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("too many image redirects")
+		}
+		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+			return errors.New("unsupported image redirect")
+		}
+		if _, err := publicAddresses(req.Context(), req.URL.Hostname(), net.DefaultResolver.LookupIPAddr); err != nil {
+			return err
+		}
+		if previous != nil {
+			if err := previous(req, via); err != nil {
+				return err
+			}
+		}
+		// net/http synthesizes a Referer on redirects even if the first
+		// request omitted it. Clear it on every hop.
+		req.Header.Del("Referer")
+		return nil
+	}
+	return &client, nil
+}
+
+func publicAddresses(ctx context.Context, host string, lookup func(context.Context, string) ([]net.IPAddr, error)) ([]net.IPAddr, error) {
+	addresses, err := lookup(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	if len(addresses) == 0 {
+		return nil, errors.New("image host has no addresses")
+	}
+	for _, address := range addresses {
+		ip := address.IP
+		if address.Zone != "" || !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || sharedNetwork.Contains(ip) {
+			return nil, errors.New("image destination is not public")
+		}
+	}
+	return addresses, nil
+}
+
+var sharedNetwork = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+
+func publicDialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	return dialPublic(ctx, network, address, net.DefaultResolver.LookupIPAddr, (&net.Dialer{Timeout: 15 * time.Second}).DialContext)
+}
+
+func dialPublic(ctx context.Context, network, address string, lookup func(context.Context, string) ([]net.IPAddr, error), dial func(context.Context, string, string) (net.Conn, error)) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, err
+	}
+	addresses, err := publicAddresses(ctx, host, lookup)
+	if err != nil {
+		return nil, err
+	}
+	for _, ip := range addresses {
+		var conn net.Conn
+		conn, err = dial(ctx, network, net.JoinHostPort(ip.IP.String(), port))
+		if err == nil {
+			return conn, nil
+		}
+	}
+	return nil, err
+}
+
+// imageRequest uses no-referrer: page URLs can contain credentials or tokens.
+func (f *Fetcher) imageRequest(ctx context.Context, src string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "image/png,image/jpeg,image/gif,image/webp,image/*;q=0.8")
+	if f.UserAgent != "" {
+		req.Header.Set("User-Agent", f.UserAgent)
+	}
+	return req, nil
 }
