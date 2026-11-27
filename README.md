@@ -103,7 +103,7 @@ directory when unset. Missing export directories are created. Files are
 private to the current user and existing exports are never overwritten.
 
 The document includes `#+title:`, `#+source:` (final URL), `#+date:`
-(local export date, YYYY-MM-DD), the selected body, and inline Org links
+(local export date as an Org timestamp, e.g. `[2026-11-27 Fri]`), the selected body, and inline Org links
 with resolved URLs. Headings and lists use Org syntax; preformatted text
 uses example blocks. Org body text is not wrapped to terminal width.
 
