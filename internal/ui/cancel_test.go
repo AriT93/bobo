@@ -70,3 +70,44 @@ func TestEscRejectsLateLoginLookup(t *testing.T) {
 		t.Fatal("picker opened after cancel")
 	}
 }
+
+func TestBackDuringLoadRejectsLateResult(t *testing.T) {
+	for _, reload := range []bool{false, true} {
+		m := newNavModel(t)
+		m = visit(m, "https://a.test/")
+		m = visit(m, "https://b.test/")
+		cmd := (&m).load("https://c.test/", reload)
+		late := cmd()
+		mm, _ := m.Update(key("H"))
+		m = mm.(Model)
+		if m.cur.url != "https://a.test/" || m.loading {
+			t.Fatalf("reload=%v: back did not show A: %s loading=%v", reload, m.cur.url, m.loading)
+		}
+		mm, _ = m.Update(late)
+		m = mm.(Model)
+		if m.cur.url != "https://a.test/" || len(m.fwd) != 1 || m.fwd[0].url != "https://b.test/" {
+			t.Fatalf("reload=%v: late result replaced history: cur=%s fwd=%d", reload, m.cur.url, len(m.fwd))
+		}
+	}
+}
+
+func TestForwardDuringLoadRejectsLateResult(t *testing.T) {
+	for _, reload := range []bool{false, true} {
+		m := newNavModel(t)
+		m = visit(m, "https://a.test/")
+		m = visit(m, "https://b.test/")
+		(&m).goBack()
+		cmd := (&m).load("https://c.test/", reload)
+		late := cmd()
+		mm, _ := m.Update(key("L"))
+		m = mm.(Model)
+		if m.cur.url != "https://b.test/" || m.loading {
+			t.Fatalf("reload=%v: forward did not show B: %s", reload, m.cur.url)
+		}
+		mm, _ = m.Update(late)
+		m = mm.(Model)
+		if m.cur.url != "https://b.test/" || len(m.back) != 1 || m.back[0].url != "https://a.test/" {
+			t.Fatalf("reload=%v: late result replaced page: cur=%s back=%d", reload, m.cur.url, len(m.back))
+		}
+	}
+}

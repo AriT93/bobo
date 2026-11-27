@@ -654,6 +654,7 @@ func (m *Model) goBack() {
 		m.setStatus("no previous page", false)
 		return
 	}
+	m.cancelPending()
 	prev := m.back[len(m.back)-1]
 	m.back = m.back[:len(m.back)-1]
 	if m.cur != nil {
@@ -669,6 +670,7 @@ func (m *Model) goForward() {
 		m.setStatus("no next page", false)
 		return
 	}
+	m.cancelPending()
 	next := m.fwd[len(m.fwd)-1]
 	m.fwd = m.fwd[:len(m.fwd)-1]
 	if m.cur != nil {
