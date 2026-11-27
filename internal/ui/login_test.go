@@ -1,0 +1,254 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/secrets"
+)
+
+const fakePW = "FAKE-PW-do-not-leak"
+
+type fakeBrowser struct {
+	fields  []browser.Field
+	filled  map[string]string
+	submit  string
+	after   *browser.Page
+	fieldsE error
+}
+
+func (f *fakeBrowser) Load(ctx context.Context, url string) (*browser.Page, error) {
+	return page("https://example.com/login", "<html><body><p>login</p></body></html>"), nil
+}
+func (f *fakeBrowser) FormFields(context.Context) ([]browser.Field, error) {
+	return f.fields, f.fieldsE
+}
+func (f *fakeBrowser) FillField(_ context.Context, sel, text string) error {
+	if f.filled == nil {
+		f.filled = map[string]string{}
+	}
+	f.filled[sel] = text
+	return nil
+}
+func (f *fakeBrowser) Submit(_ context.Context, sel string) error { f.submit = sel; return nil }
+func (f *fakeBrowser) Snapshot(context.Context, time.Duration, time.Duration) (*browser.Page, error) {
+	return f.after, nil
+}
+
+func page(url, html string) *browser.Page {
+	return &browser.Page{URL: url, Title: "t", HTML: html}
+}
+
+type fakeVault struct {
+	items []secrets.Item
+	err   error
+	otp   bool
+}
+
+func (v fakeVault) Find(context.Context, string) ([]secrets.Item, error) { return v.items, v.err }
+func (v fakeVault) Credentials(_ context.Context, id string) (secrets.Credentials, error) {
+	return secrets.Credentials{Username: "alice@example.test", Password: secrets.Secret(fakePW)}, nil
+}
+func (v fakeVault) OTP(context.Context, string) (secrets.Secret, error) { return "654321", nil }
+
+var loginFields = []browser.Field{
+	{Form: 0, Selector: "#u", Type: "text", Name: "user", Autocomplete: "username", Visible: true},
+	{Form: 0, Selector: "#p", Type: "password", Name: "pass", Visible: true},
+	{Form: 1, Selector: "#q", Type: "text", Name: "q", Visible: true},
+}
+
+func newLoggedModel(t *testing.T, fb *fakeBrowser, v fakeVault) Model {
+	t.Helper()
+	m := New(Config{Loader: fb, Vault: v, StartURL: "https://example.com/login"})
+	var mm tea.Model = m
+	mm, _ = mm.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m = mm.(Model)
+	// Load the start page.
+	cmd := (&m).load("https://example.com/login", false)
+	mm, _ = m.Update(cmd())
+	return mm.(Model)
+}
+
+// run feeds a command's message back into the model until no commands remain.
+func run(m Model, cmd tea.Cmd) Model {
+	for cmd != nil {
+		msg := cmd()
+		var mm tea.Model
+		mm, cmd = m.Update(msg)
+		m = mm.(Model)
+	}
+	return m
+}
+
+func key(s string) tea.KeyPressMsg {
+	if len(s) == 1 {
+		return tea.KeyPressMsg{Code: rune(s[0]), Text: s}
+	}
+	switch s {
+	case "enter":
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "down":
+		return tea.KeyPressMsg{Code: tea.KeyDown}
+	case "esc":
+		return tea.KeyPressMsg{Code: tea.KeyEscape}
+	}
+	panic(s)
+}
+
+func TestPlanFor(t *testing.T) {
+	p := planFor(loginFields)
+	if p.Kind != planLogin || p.User.Selector != "#u" || p.Pass.Selector != "#p" {
+		t.Errorf("login plan: %+v", p)
+	}
+	// Hidden and new-password fields are ignored.
+	p = planFor([]browser.Field{
+		{Selector: "#h", Type: "password", Visible: false},
+		{Selector: "#n", Type: "password", Autocomplete: "new-password", Visible: true},
+	})
+	if p.Kind != planNone {
+		t.Errorf("want none: %+v", p)
+	}
+	p = planFor([]browser.Field{{Selector: "#c", Type: "text", Autocomplete: "one-time-code", Visible: true}})
+	if p.Kind != planOTP || p.OTP.Selector != "#c" {
+		t.Errorf("otp: %+v", p)
+	}
+	p = planFor([]browser.Field{{Selector: "#e", Type: "email", Name: "identifier", Visible: true}})
+	if p.Kind != planUserOnly {
+		t.Errorf("user-only: %+v", p)
+	}
+	// Search boxes are not logins.
+	if p = planFor([]browser.Field{{Selector: "#q", Type: "search", Name: "q", Visible: true}}); p.Kind != planNone {
+		t.Errorf("search box matched: %+v", p)
+	}
+	// Password-only second step.
+	p = planFor([]browser.Field{{Selector: "#p", Type: "password", Visible: true}})
+	if p.Kind != planLogin || p.User != nil {
+		t.Errorf("password-only: %+v", p)
+	}
+}
+
+func TestFuzzy(t *testing.T) {
+	if !fuzzy("GitHub (alice)", "ghal") || fuzzy("GitHub", "xyz") || !fuzzy("abc", "") {
+		t.Error("fuzzy wrong")
+	}
+}
+
+func TestLoginSingleItem(t *testing.T) {
+	fb := &fakeBrowser{fields: loginFields, after: page("https://example.com/home", "<html><body><h1>Welcome</h1><p>You are in and this is the logged-in page.</p></body></html>")}
+	v := fakeVault{items: []secrets.Item{{ID: "aaa111", Title: "Example", Username: "alice"}}}
+	m := newLoggedModel(t, fb, v)
+
+	mm, cmd := m.Update(key("P"))
+	m = run(mm.(Model), cmd)
+
+	if fb.filled["#u"] != "alice@example.test" || fb.filled["#p"] != fakePW || fb.submit != "#p" {
+		t.Errorf("fill: %v submit=%q", fb.filled, fb.submit)
+	}
+	if m.cur.url != "https://example.com/home" {
+		t.Errorf("did not show post-login page: %s", m.cur.url)
+	}
+	if m.lastItem["example.com"] != "aaa111" {
+		t.Error("item not remembered")
+	}
+	screen := m.View().Content
+	if strings.Contains(screen+m.status, fakePW) {
+		t.Error("secret on screen")
+	}
+}
+
+func TestLoginPicker(t *testing.T) {
+	fb := &fakeBrowser{fields: loginFields, after: page("https://example.com/home", "<html><body><p>home page text here</p></body></html>")}
+	v := fakeVault{items: []secrets.Item{
+		{ID: "aaa111", Title: "Personal", Username: "alice"},
+		{ID: "bbb222", Title: "Work", Username: "bob"},
+	}}
+	m := newLoggedModel(t, fb, v)
+	mm, cmd := m.Update(key("P"))
+	m = run(mm.(Model), cmd)
+	if m.pick == nil {
+		t.Fatal("picker not opened for two matches")
+	}
+	if fb.submit != "" {
+		t.Fatal("filled before choosing")
+	}
+	// Filter, then select.
+	for _, k := range []string{"w", "o"} {
+		mm, _ = m.Update(key(k))
+		m = mm.(Model)
+	}
+	if got := m.pick.visible(); len(got) != 1 || got[0].ID != "bbb222" {
+		t.Fatalf("filter: %+v", got)
+	}
+	if strings.Contains(m.View().Content, fakePW) {
+		t.Error("secret in picker")
+	}
+	mm, cmd = m.Update(key("enter"))
+	m = run(mm.(Model), cmd)
+	if m.pick != nil || fb.submit != "#p" || m.lastItem["example.com"] != "bbb222" {
+		t.Errorf("pick=%v submit=%q last=%v", m.pick, fb.submit, m.lastItem)
+	}
+}
+
+func TestPickerCancel(t *testing.T) {
+	fb := &fakeBrowser{fields: loginFields}
+	v := fakeVault{items: []secrets.Item{{ID: "a1", Title: "A"}, {ID: "b2", Title: "B"}}}
+	m := newLoggedModel(t, fb, v)
+	mm, cmd := m.Update(key("P"))
+	m = run(mm.(Model), cmd)
+	mm, _ = m.Update(key("esc"))
+	m = mm.(Model)
+	if m.pick != nil || fb.submit != "" || len(fb.filled) != 0 {
+		t.Error("cancel still filled")
+	}
+}
+
+func TestLoginOTP(t *testing.T) {
+	fb := &fakeBrowser{
+		fields: []browser.Field{{Selector: "#c", Type: "text", Autocomplete: "one-time-code", Visible: true}},
+		after:  page("https://example.com/ok", "<html><body><p>otp accepted and welcome</p></body></html>"),
+	}
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{{ID: "a1", Title: "A"}}})
+	mm, cmd := m.Update(key("P"))
+	m = run(mm.(Model), cmd)
+	if fb.filled["#c"] != "654321" || fb.submit != "#c" {
+		t.Errorf("otp: %v %q", fb.filled, fb.submit)
+	}
+}
+
+func TestLoginStatuses(t *testing.T) {
+	cases := []struct {
+		name   string
+		fb     *fakeBrowser
+		v      fakeVault
+		expect string
+	}{
+		{"not signed in", &fakeBrowser{fields: loginFields}, fakeVault{err: secrets.ErrNotSignedIn}, "not signed in"},
+		{"not installed", &fakeBrowser{fields: loginFields}, fakeVault{err: secrets.ErrNotInstalled}, "not installed"},
+		{"no match", &fakeBrowser{fields: loginFields}, fakeVault{}, "no 1Password login matches"},
+		{"no form", &fakeBrowser{}, fakeVault{items: []secrets.Item{{ID: "a"}}}, "no login form"},
+		{"scan error", &fakeBrowser{fieldsE: errors.New("boom")}, fakeVault{}, "boom"},
+	}
+	for _, c := range cases {
+		m := newLoggedModel(t, c.fb, c.v)
+		mm, cmd := m.Update(key("P"))
+		m = run(mm.(Model), cmd)
+		if !strings.Contains(m.status, c.expect) || !m.statusErr {
+			t.Errorf("%s: status %q (err=%v)", c.name, m.status, m.statusErr)
+		}
+	}
+}
+
+func TestLoginWithoutVault(t *testing.T) {
+	m := New(Config{Loader: &fakeBrowser{}})
+	m.cur = &entry{url: "https://x.test"}
+	mm, cmd := m.Update(key("P"))
+	if cmd != nil || !strings.Contains(mm.(Model).status, "not configured") {
+		t.Errorf("status %q", mm.(Model).status)
+	}
+}

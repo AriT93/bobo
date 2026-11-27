@@ -160,9 +160,30 @@ func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Dur
 	}
 
 	waitSettled(runCtx, settle)
+	return b.capture(url, start)
+}
 
-	// Capture with a fresh short deadline so a slow page still yields
-	// whatever DOM it has.
+// Snapshot waits for the current page to settle and captures it without
+// navigating. Use it after an action (such as submitting a form) that
+// changes the page. A short pause first lets a pending navigation begin so
+// the old document is not mistaken for the result.
+func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (*Page, error) {
+	start := time.Now()
+	runCtx, cancel := context.WithTimeout(b.tab, timeout)
+	defer cancel()
+	stop := context.AfterFunc(ctx, cancel)
+	defer stop()
+	select {
+	case <-runCtx.Done():
+	case <-time.After(500 * time.Millisecond):
+	}
+	waitSettled(runCtx, max(settle, 600*time.Millisecond))
+	return b.capture("", start)
+}
+
+// capture reads the DOM with a fresh short deadline so a slow page still
+// yields whatever DOM it has.
+func (b *Browser) capture(url string, start time.Time) (*Page, error) {
 	capCtx, capCancel := context.WithTimeout(b.tab, 5*time.Second)
 	defer capCancel()
 	html, err := chromedp.Run(capCtx, chromedp.Evaluate[string](`document.documentElement ? document.documentElement.outerHTML : ""`))

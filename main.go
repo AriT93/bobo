@@ -18,6 +18,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/ui"
 )
 
@@ -113,7 +114,7 @@ func run(args []string) error {
 		b = br
 		return ui.BrowserLoader{B: br, Timeout: *timeout, Settle: *settle}, nil
 	}
-	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start})
+	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{}})
 	_, err := tea.NewProgram(m).Run()
 	if b != nil {
 		b.Close()

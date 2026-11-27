@@ -3,6 +3,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
+	"git.turetzky.org/ari/bobo/internal/secrets"
 )
 
 // Loader fetches a page with scripts executed. *browser.Browser satisfies
@@ -46,6 +48,11 @@ type Config struct {
 	// StartLoader, when set, creates the Loader in the background on the
 	// first load so the UI appears before Chromium has started.
 	StartLoader func() (Loader, error)
+	// Vault enables the P (1Password login) key when non-nil.
+	Vault Vault
+	// LoginTimeout and LoginSettle bound the wait for the page after a
+	// login is submitted. Zero means 30s and the loader's settle time.
+	LoginTimeout, LoginSettle time.Duration
 }
 
 type inputKind int
@@ -101,6 +108,10 @@ type Model struct {
 	seq       int
 	cancel    context.CancelFunc
 	showHelp  bool
+
+	pick     *picker           // open login picker, if any
+	pickHost string            // host the picker is for
+	lastItem map[string]string // host -> 1Password item last used there
 }
 
 var (
@@ -127,6 +138,7 @@ func New(cfg Config) Model {
 		input:     ti,
 		mode:      cfg.Mode,
 		matchLine: -1,
+		lastItem:  map[string]string{},
 	}
 	m.vp.MouseWheelEnabled = true
 	return m
@@ -231,6 +243,10 @@ func (m *Model) rerender() {
 // refresh pushes display lines into the viewport, applying link
 // selection and search highlighting.
 func (m *Model) refresh() {
+	if m.pick != nil {
+		m.vp.SetContentLines(indent(m.pick.lines(m.pickHost)))
+		return
+	}
 	if m.showHelp {
 		m.vp.SetContentLines(indent(strings.Split(helpText, "\n")))
 		return
@@ -362,6 +378,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.loading = false
 		if msg.err != nil {
+			if errors.Is(msg.err, secrets.ErrNotInstalled) || errors.Is(msg.err, secrets.ErrNotSignedIn) {
+				m.setStatus(loginErrText(msg.err), true)
+				return m, nil
+			}
 			m.setStatus("load failed: "+msg.err.Error(), true)
 			return m, nil
 		}
@@ -386,7 +406,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.vp, cmd = m.vp.Update(msg)
 		return m, cmd
 
+	case loginLookupMsg:
+		return m, m.handleLookup(msg)
+
 	case tea.KeyPressMsg:
+		if m.pick != nil {
+			return m.updatePick(msg)
+		}
 		if m.inputKind != inputNone {
 			return m.updateInput(msg)
 		}
@@ -530,6 +556,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.startInput(inputFollow, "follow link #: ", "")
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
 		return m, m.startInput(inputFollow, "follow link #: ", key)
+	case "P", "shift+p":
+		return m, m.startLogin()
 	case "y":
 		if u := m.yankTarget(); u != "" {
 			m.setStatus("copied "+u, false)
@@ -770,6 +798,7 @@ const helpText = `Keys
   enter            follow the selected link
   f  or a digit    follow a link by number
   y                copy the selected link, or the page URL
+  P                log in with 1Password (fills and submits the form)
 
   /                find on page    n  N   next / previous match
   ?                toggle help     q      quit

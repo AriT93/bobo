@@ -27,6 +27,9 @@ var (
 	// ErrNotSignedIn means op is installed but cannot reach an unlocked
 	// account: signed out, app locked or not running, or no integration.
 	ErrNotSignedIn = errors.New("1Password is not signed in")
+	// ErrNoPassword is returned with the username filled in when an item
+	// has no password (useful for the first step of a two-step login).
+	ErrNoPassword = errors.New("item has no password field")
 )
 
 // Secret is a string that refuses to show itself. Use Reveal at the single
@@ -293,7 +296,7 @@ func (c *Client) Credentials(ctx context.Context, id string) (Credentials, error
 		}
 	}
 	if cr.Password == "" {
-		return Credentials{}, errors.New("item has no password field")
+		return cr, ErrNoPassword
 	}
 	return cr, nil
 }

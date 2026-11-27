@@ -180,3 +180,47 @@ func TestRedact(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+func TestSnapshotAfterSubmitNavigation(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(`<form method="post" action="/welcome"><input name="user" id="u"><input type="password" name="pw" id="p"><button>Go</button></form>`))
+	})
+	mux.HandleFunc("/welcome", func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(`<html><head><title>Welcome</title></head><body><p>hello ` + r.Form.Get("user") + `</p></body></html>`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	b := newTestBrowser(t)
+	ctx := context.Background()
+	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 200*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	fields, err := b.FormFields(ctx)
+	if err != nil || len(fields) != 2 {
+		t.Fatalf("fields %+v err %v", fields, err)
+	}
+	if err := b.FillField(ctx, fields[0].Selector, "carol"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.FillField(ctx, fields[1].Selector, "fake-pw"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Submit(ctx, fields[1].Selector); err != nil {
+		t.Fatal(err)
+	}
+	p, err := b.Snapshot(ctx, 15*time.Second, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(p.URL, "/welcome") || !strings.Contains(p.HTML, "hello carol") {
+		t.Errorf("snapshot = %s %q", p.URL, p.HTML)
+	}
+	if strings.Contains(p.HTML, "fake-pw") {
+		t.Error("password echoed")
+	}
+}

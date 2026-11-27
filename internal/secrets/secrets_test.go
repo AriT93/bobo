@@ -175,3 +175,17 @@ func TestNotInstalled(t *testing.T) {
 		t.Errorf("%+v", st)
 	}
 }
+
+func TestNoPasswordKeepsUsername(t *testing.T) {
+	// An item with only a username: the fake returns just that field.
+	dir := t.TempDir()
+	script := "#!/bin/sh\necho '[{\"id\":\"username\",\"label\":\"username\",\"purpose\":\"USERNAME\",\"value\":\"alice\"}]'\n"
+	if err := os.WriteFile(filepath.Join(dir, "op"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	cr, err := (&Client{}).Credentials(context.Background(), "aaa111")
+	if !errors.Is(err, ErrNoPassword) || cr.Username != "alice" {
+		t.Errorf("cr=%v err=%v", cr, err)
+	}
+}
