@@ -3,12 +3,11 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
-	"github.com/chromedp/cdproto/cdp"
-	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 )
 
@@ -23,6 +22,12 @@ type Field struct {
 	Label        string `json:"label"`        // associated label, aria-label or placeholder
 	Autocomplete string `json:"autocomplete"` // autocomplete attribute, e.g. "username", "one-time-code"
 	Visible      bool   `json:"visible"`      // rendered with a non-empty box
+	// Origin and Doc identify the document the scan ran in: its
+	// location.origin and a random per-document token. FillField only
+	// writes into a document that still has both, so a navigation after
+	// the scan cannot redirect a secret into a different page.
+	Origin string `json:"origin"`
+	Doc    string `json:"doc"`
 }
 
 // IsPassword reports whether the field is a password input.
@@ -32,6 +37,12 @@ func (f Field) IsPassword() bool { return f.Type == "password" }
 // (re-using an existing tag) and returns a description of each one. It
 // deliberately never reads .value.
 const listFieldsJS = `(() => {
+  if (!window.__boboDoc) {
+    const a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    Object.defineProperty(window, "__boboDoc", {value: Array.from(a, x => x.toString(16).padStart(2, "0")).join("")});
+  }
+  const doc = window.__boboDoc, origin = location.origin;
   const skip = new Set(["hidden","submit","button","reset","image","file","checkbox","radio","range","color"]);
   const forms = Array.from(document.forms);
   let next = (window.__boboNext || 0);
@@ -55,6 +66,8 @@ const listFieldsJS = `(() => {
       label: label.replace(/\s+/g, " ").trim().slice(0, 80),
       autocomplete: (el.getAttribute("autocomplete") || "").toLowerCase(),
       visible: visible,
+      origin: origin,
+      doc: doc,
     });
   }
   window.__boboNext = next;
@@ -76,29 +89,66 @@ func (b *Browser) FormFields(ctx context.Context) ([]Field, error) {
 	return fields, nil
 }
 
-// FillField focuses the control, replaces its content, and types text with
-// CDP Input.insertText so framework listeners (React, Vue, ...) see a real
-// input event. text is never included in returned errors.
-func (b *Browser) FillField(ctx context.Context, selector, text string) error {
+// fillJS runs inside the page. Origin and document checks, focus, and
+// insertion all happen in one JavaScript task, so no navigation can land
+// between them: whichever document executes this verifies itself, and a
+// replacement document fails the token check. The text arrives as a JSON
+// string literal and is never part of a returned value.
+const fillJS = `((origin, doc, sel, text) => {
+  if (location.origin !== origin) return "origin";
+  if (window.__boboDoc !== doc) return "document";
+  const el = document.querySelector(sel);
+  if (!el || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA")) return "node";
+  el.focus();
+  if (document.activeElement !== el) return "focus";
+  el.select();
+  // execCommand fires real beforeinput/input events, so framework
+  // listeners (React, Vue, ...) see the edit; it replaces the selection.
+  const ok = text === "" ? document.execCommand("delete") : document.execCommand("insertText", false, text);
+  if (!ok) {
+    const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, text);
+    el.dispatchEvent(new Event("input", {bubbles: true}));
+    el.dispatchEvent(new Event("change", {bubbles: true}));
+  }
+  return "ok";
+})`
+
+// ErrFillAborted is returned when the page changed after the field scan.
+// Nothing was written.
+var ErrFillAborted = errors.New("page changed since the form was scanned; nothing was filled")
+
+// FillField replaces the content of f with text. It only writes when the
+// live document is the one f was scanned in (same document token) and its
+// origin is exactly origin (scheme, host, port); otherwise it returns
+// ErrFillAborted without touching anything. The check and the insertion run
+// in a single page task, so navigation between them cannot redirect the
+// text. text is never included in returned errors.
+func (b *Browser) FillField(ctx context.Context, origin string, f Field, text string) error {
+	if origin == "" || f.Origin != origin || f.Doc == "" {
+		return fmt.Errorf("fill %s: %w", f.Selector, ErrFillAborted)
+	}
 	runCtx, cancel := b.opCtx(ctx, 10*time.Second)
 	defer cancel()
-	err := chromedp.Do(runCtx,
-		chromedp.Focus(selector),
-		// Select any existing content so insertText replaces it.
-		chromedp.Evaluate[chromedp.Void](`(() => { const e = document.activeElement; if (e && e.select) e.select(); })()`),
-		chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
-			if text == "" {
-				_, err := cdp.Call(ctx, t, input.DispatchKeyEvent, input.DispatchKeyEventParams{Type: input.DispatchKeyEventTypeKeyDown, Key: "Delete", Code: "Delete"})
-				return err
-			}
-			_, err := cdp.Call(ctx, t, input.InsertText, input.InsertTextParams{Text: text})
-			return err
-		}),
-	)
-	if err != nil {
-		return fmt.Errorf("fill %s: %w", selector, redact(err, text))
+	args := make([]string, 0, 4)
+	for _, v := range []string{origin, f.Doc, f.Selector, text} {
+		j, err := json.Marshal(v)
+		if err != nil {
+			return fmt.Errorf("fill %s: encode: %w", f.Selector, err)
+		}
+		args = append(args, string(j))
 	}
-	return nil
+	res, err := chromedp.Run(runCtx, chromedp.Evaluate[string](fillJS+"("+strings.Join(args, ",")+")"))
+	if err != nil {
+		return fmt.Errorf("fill %s: %w", f.Selector, redact(err, text))
+	}
+	switch res {
+	case "ok":
+		return nil
+	case "origin", "document", "node":
+		return fmt.Errorf("fill %s: %w (%s)", f.Selector, ErrFillAborted, res)
+	}
+	return fmt.Errorf("fill %s: could not focus the field", f.Selector)
 }
 
 // Submit submits the form that owns the control selected by selector. It

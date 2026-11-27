@@ -20,7 +20,7 @@ import (
 // (through BrowserLoader); tests use a fake.
 type Filler interface {
 	FormFields(ctx context.Context) ([]browser.Field, error)
-	FillField(ctx context.Context, selector, text string) error
+	FillField(ctx context.Context, origin string, f browser.Field, text string) error
 	Submit(ctx context.Context, selector string) error
 	Snapshot(ctx context.Context, timeout, settle time.Duration) (*browser.Page, error)
 	CurrentURL(ctx context.Context) (string, error)
@@ -37,8 +37,8 @@ type Vault interface {
 func (l BrowserLoader) FormFields(ctx context.Context) ([]browser.Field, error) {
 	return l.B.FormFields(ctx)
 }
-func (l BrowserLoader) FillField(ctx context.Context, sel, text string) error {
-	return l.B.FillField(ctx, sel, text)
+func (l BrowserLoader) FillField(ctx context.Context, origin string, f browser.Field, text string) error {
+	return l.B.FillField(ctx, origin, f, text)
 }
 func (l BrowserLoader) Submit(ctx context.Context, sel string) error { return l.B.Submit(ctx, sel) }
 func (l BrowserLoader) CurrentURL(ctx context.Context) (string, error) {
@@ -311,6 +311,11 @@ func (m *Model) startLogin() tea.Cmd {
 		if err := checkOrigin(ctx, filler, origin); err != nil {
 			return loginLookupMsg{seq: seq, err: err}
 		}
+		for _, f := range fields {
+			if f.Origin != origin {
+				return loginLookupMsg{seq: seq, err: fmt.Errorf("page moved to %s during the scan; not filling credentials for %s", f.Origin, origin)}
+			}
+		}
 		plan := planFor(fields)
 		if plan.Kind == planNone {
 			return loginLookupMsg{seq: seq, err: errors.New("no login form found on this page")}
@@ -429,7 +434,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 			if err := checkOrigin(ctx, filler, origin); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
-			if err := filler.FillField(ctx, plan.OTP.Selector, code.Reveal()); err != nil {
+			if err := filler.FillField(ctx, origin, *plan.OTP, code.Reveal()); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
 			submitSel = plan.OTP.Selector
@@ -444,7 +449,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 			if err := checkOrigin(ctx, filler, origin); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
-			if err := filler.FillField(ctx, plan.User.Selector, cr.Username); err != nil {
+			if err := filler.FillField(ctx, origin, *plan.User, cr.Username); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
 			submitSel = plan.User.Selector
@@ -457,14 +462,14 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 				if err := checkOrigin(ctx, filler, origin); err != nil {
 					return loadedMsg{seq: seq, err: err}
 				}
-				if err := filler.FillField(ctx, plan.User.Selector, cr.Username); err != nil {
+				if err := filler.FillField(ctx, origin, *plan.User, cr.Username); err != nil {
 					return loadedMsg{seq: seq, err: err}
 				}
 			}
 			if err := checkOrigin(ctx, filler, origin); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
-			if err := filler.FillField(ctx, plan.Pass.Selector, cr.Password.Reveal()); err != nil {
+			if err := filler.FillField(ctx, origin, *plan.Pass, cr.Password.Reveal()); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
 			submitSel = plan.Pass.Selector

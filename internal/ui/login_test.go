@@ -43,13 +43,24 @@ func (f *fakeBrowser) Load(ctx context.Context, url string) (*browser.Page, erro
 	return page("https://example.com/login", "<html><body><p>login</p></body></html>"), nil
 }
 func (f *fakeBrowser) FormFields(context.Context) ([]browser.Field, error) {
-	return f.fields, f.fieldsE
+	out := make([]browser.Field, len(f.fields))
+	copy(out, f.fields)
+	for i := range out {
+		if out[i].Origin == "" {
+			out[i].Origin = "https://example.com"
+		}
+		out[i].Doc = "doc1"
+	}
+	return out, f.fieldsE
 }
-func (f *fakeBrowser) FillField(_ context.Context, sel, text string) error {
+func (f *fakeBrowser) FillField(_ context.Context, origin string, fld browser.Field, text string) error {
+	if fld.Origin != origin {
+		return browser.ErrFillAborted
+	}
 	if f.filled == nil {
 		f.filled = map[string]string{}
 	}
-	f.filled[sel] = text
+	f.filled[fld.Selector] = text
 	return nil
 }
 func (f *fakeBrowser) Submit(_ context.Context, sel string) error { f.submit = sel; return nil }
@@ -388,5 +399,23 @@ func TestLoginStopsOnSchemeChange(t *testing.T) {
 	m = run(m, (&m).startLogin())
 	if len(fb.filled) != 0 {
 		t.Fatalf("filled after scheme change: %v", fb.filled)
+	}
+}
+
+// Fields scanned in a different origin than the one the tab reported must
+// never be filled.
+func TestLoginRefusesFieldsFromOtherOrigin(t *testing.T) {
+	flds := append([]browser.Field(nil), loginFields...)
+	for i := range flds {
+		flds[i].Origin = "https://example.com:8443"
+	}
+	fb := &fakeBrowser{fields: flds}
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{exampleItem(0)}})
+	m = run(m, (&m).startLogin())
+	if len(fb.filled) != 0 {
+		t.Fatalf("filled fields from another origin: %v", fb.filled)
+	}
+	if !strings.Contains(m.status, ":8443") {
+		t.Errorf("status: %q", m.status)
 	}
 }
