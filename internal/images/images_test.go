@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/png"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -83,5 +86,38 @@ func TestPrivateImageAndRedirectBlocked(t *testing.T) {
 		if err := client.CheckRedirect(req, nil); err == nil {
 			t.Fatalf("redirect allowed: %s", target)
 		}
+	}
+}
+
+func TestDecodeConfigRejectsOversizedImages(t *testing.T) {
+	for _, dims := range [][2]int{{MaxDimension + 1, 24}, {24, MaxDimension + 1}, {4096, 4096}} {
+		raw := pngBytes(t, 24, 24)
+		binary.BigEndian.PutUint32(raw[16:20], uint32(dims[0]))
+		binary.BigEndian.PutUint32(raw[20:24], uint32(dims[1]))
+		binary.BigEndian.PutUint32(raw[29:33], crc32.ChecksumIEEE(raw[12:29]))
+		// No pixel data: a Decode call would fail differently; only the header
+		// inspection can report the dimensions error.
+		raw = raw[:33]
+		src := "data:image/png;base64," + base64.StdEncoding.EncodeToString(raw)
+		_, err := (&Fetcher{}).Get(context.Background(), src, "", 100)
+		if err == nil || !strings.Contains(err.Error(), "dimensions too large") {
+			t.Fatalf("%v: %v", dims, err)
+		}
+	}
+}
+
+func TestDataURLLimits(t *testing.T) {
+	for _, src := range []string{
+		"data:," + strings.Repeat("a", MaxBytes+1),
+		"data:;base64," + base64.StdEncoding.EncodeToString(make([]byte, MaxBytes+1)),
+		"data:," + strings.Repeat("%41", MaxBytes+1),
+		"data:," + strings.Repeat("x", 3*MaxBytes+1024),
+	} {
+		if _, err := decodeDataURL(src); err == nil {
+			t.Fatal("oversized data URL accepted")
+		}
+	}
+	if data, err := decodeDataURL("data:," + strings.Repeat("a", MaxBytes)); err != nil || len(data) != MaxBytes {
+		t.Fatalf("limit boundary: %d, %v", len(data), err)
 	}
 }

@@ -27,6 +27,10 @@ import (
 // MaxBytes bounds a downloaded image.
 const MaxBytes = 10 << 20
 
+// Bound decoded allocations before invoking a decoder (up to 8 bytes/pixel).
+const MaxDimension = 8192
+const MaxPixels = 8 << 20
+
 // MinSide is the smallest width or height worth showing; smaller images
 // are icons, spacers, or tracking pixels.
 const MinSide = 24
@@ -52,6 +56,13 @@ func (f *Fetcher) Get(ctx context.Context, src, referer string, maxW int) (*Imag
 	raw, err := f.fetch(ctx, src, referer)
 	if err != nil {
 		return nil, err
+	}
+	config, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return nil, fmt.Errorf("decode config: %w", err)
+	}
+	if config.Width <= 0 || config.Height <= 0 || config.Width > MaxDimension || config.Height > MaxDimension || config.Width > MaxPixels/config.Height {
+		return nil, errors.New("image dimensions too large")
 	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
@@ -140,15 +151,25 @@ func readLimited(r io.Reader) ([]byte, error) {
 }
 
 func decodeDataURL(s string) ([]byte, error) {
+	// Percent encoding needs at most three source bytes per decoded byte.
+	if len(s) > 3*MaxBytes+1024 {
+		return nil, errors.New("image data URL too large")
+	}
 	meta, data, ok := strings.Cut(strings.TrimPrefix(s, "data:"), ",")
 	if !ok {
 		return nil, errors.New("malformed data URL")
 	}
 	if strings.HasSuffix(meta, ";base64") {
-		return base64.StdEncoding.DecodeString(strings.TrimSpace(data))
+		return readLimited(base64.NewDecoder(base64.StdEncoding, strings.NewReader(strings.TrimSpace(data))))
 	}
 	d, err := url.PathUnescape(data)
-	return []byte(d), err
+	if err != nil {
+		return nil, err
+	}
+	if len(d) > MaxBytes {
+		return nil, errors.New("image too large")
+	}
+	return []byte(d), nil
 }
 
 // safeClient never delegates destination resolution to a proxy or an unchecked
