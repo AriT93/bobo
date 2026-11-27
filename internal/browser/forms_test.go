@@ -202,7 +202,7 @@ func TestSnapshotAfterSubmitNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	fields, err := b.FormFields(ctx)
-	if err != nil || len(fields) != 2 {
+	if err != nil || len(fields) < 2 {
 		t.Fatalf("fields %+v err %v", fields, err)
 	}
 	if err := b.FillField(ctx, fields[0].Origin, fields[0], "carol"); err != nil {
@@ -266,7 +266,7 @@ func TestFillFieldRefusesReplacedDocumentOtherOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	fields, err := b.FormFields(ctx)
-	if err != nil || len(fields) != 2 {
+	if err != nil || len(fields) < 2 {
 		t.Fatalf("fields %+v err %v", fields, err)
 	}
 	if _, err := b.Load(ctx, evil.URL, 20*time.Second, 100*time.Millisecond); err != nil {
@@ -478,5 +478,53 @@ func TestSubmitClearsStaleMarker(t *testing.T) {
 	}
 	if title, _ := chromedp.Run(b.tab, chromedp.Title()); title != "b" {
 		t.Errorf("title = %q; the stale marker took the click", title)
+	}
+}
+
+func TestInteractiveControls(t *testing.T) {
+	srv := htmlServer(`<form onsubmit="event.preventDefault();document.title='submitted'">
+ <textarea id="text">initial</textarea><select id="choice"><option value="a">A</option><option value="b">B</option></select>
+ <input id="check" type="checkbox"><input id="pw" type="password" value="never-export-this"><button id="go">Go</button>
+ </form><script>window.events=[];document.addEventListener('input',e=>events.push(e.target.id));document.addEventListener('change',e=>events.push(e.target.id));</script>`)
+	defer srv.Close()
+	b := newTestBrowser(t)
+	ctx := context.Background()
+	page, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := map[string]Field{}
+	for _, f := range page.Fields {
+		fields[f.ID] = f
+		if !strings.Contains(page.HTML, f.Selector[1:len(f.Selector)-1]) {
+			t.Errorf("control not tagged: %s", f.ID)
+		}
+	}
+	if fields["pw"].Value != "" {
+		t.Fatal("password exposed in scan")
+	}
+	if fields["text"].Value != "initial" || len(fields["choice"].Options) != 2 {
+		t.Fatal("missing current value/options")
+	}
+	if err := b.FillField(ctx, fields["text"].Origin, fields["text"], "two\nlines"); err != nil {
+		t.Fatal(err)
+	}
+	value := "b"
+	if err := b.Activate(ctx, fields["choice"], &value); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Activate(ctx, fields["check"], nil); err != nil {
+		t.Fatal(err)
+	}
+	got, err := chromedp.Run(b.tab, chromedp.Evaluate[string](`JSON.stringify([document.querySelector('#text').value,document.querySelector('#choice').value,document.querySelector('#check').checked,events.includes('text'),events.includes('choice')])`))
+	if err != nil || got != `["two\nlines","b",true,true,true]` {
+		t.Fatalf("state=%s err=%v", got, err)
+	}
+	if err := b.Activate(ctx, fields["go"], nil); err != nil {
+		t.Fatal(err)
+	}
+	page, err = b.Snapshot(ctx, 10*time.Second, 100*time.Millisecond)
+	if err != nil || page.Title != "submitted" {
+		t.Fatalf("snapshot=%+v err=%v", page, err)
 	}
 }

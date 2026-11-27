@@ -5,6 +5,7 @@ package browser
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -40,9 +41,10 @@ type Options struct {
 
 // Page is the post-script state of a loaded page.
 type Page struct {
-	URL   string // final URL after redirects
-	Title string
-	HTML  string // serialized DOM after scripts ran
+	Fields []Field // Controls bound to the captured document; passwords carry no value.
+	URL    string  // final URL after redirects
+	Title  string
+	HTML   string // serialized DOM after scripts ran
 	// Elapsed is the time from navigation start to DOM capture.
 	Elapsed time.Duration
 }
@@ -318,16 +320,27 @@ func (b *Browser) waitNavigation(ctx context.Context, base int) {
 func (b *Browser) capture(url string, start time.Time) (*Page, error) {
 	capCtx, capCancel := context.WithTimeout(b.tab, 5*time.Second)
 	defer capCancel()
-	html, err := chromedp.Run(capCtx, chromedp.Evaluate[string](`document.documentElement ? document.documentElement.outerHTML : ""`))
+	// Scan and capture in one task, so navigation cannot mix documents.
+	raw, err := chromedp.Run(capCtx, chromedp.Evaluate[string](`(() => {
+ const fields = JSON.parse(`+listFieldsJS+`);
+ const root = document.documentElement;
+ const clone = root ? root.cloneNode(true) : null;
+ if (clone) clone.querySelectorAll('input[type="password" i]').forEach(el => el.removeAttribute("value"));
+ return JSON.stringify({Fields:fields, HTML:clone ? clone.outerHTML : "", URL:location.href, Title:document.title});
+ })()`))
 	if err != nil {
 		return nil, fmt.Errorf("capture DOM: %w", err)
 	}
-	loc, _ := chromedp.Run(capCtx, chromedp.Location())
-	title, _ := chromedp.Run(capCtx, chromedp.Title())
-	if loc == "" {
-		loc = url
+	var captured Page
+	if err := json.Unmarshal([]byte(raw), &captured); err != nil {
+		return nil, fmt.Errorf("decode DOM: %w", err)
 	}
-	return &Page{URL: loc, Title: strings.TrimSpace(title), HTML: html, Elapsed: time.Since(start)}, nil
+	if captured.URL == "" {
+		captured.URL = url
+	}
+	captured.Title = strings.TrimSpace(captured.Title)
+	captured.Elapsed = time.Since(start)
+	return &captured, nil
 }
 
 // waitSettled polls the DOM size until it stops changing for two

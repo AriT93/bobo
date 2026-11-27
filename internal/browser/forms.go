@@ -11,17 +11,19 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// Field describes one fillable control on the live page. It never carries
-// the control's current value, so listing fields cannot leak a secret.
+// Field describes a control on the live page. Password values are never read.
 type Field struct {
-	Form         int    `json:"form"`         // index of the owning <form>, -1 when outside any form
-	Selector     string `json:"selector"`     // stable CSS selector, valid until the document is replaced
-	Type         string `json:"type"`         // input type, lower case ("text", "password", ...)
-	Name         string `json:"name"`         // name attribute
-	ID           string `json:"id"`           // id attribute
-	Label        string `json:"label"`        // associated label, aria-label or placeholder
-	Autocomplete string `json:"autocomplete"` // autocomplete attribute, e.g. "username", "one-time-code"
-	Visible      bool   `json:"visible"`      // rendered with a non-empty box
+	Form         int      `json:"form"`            // index of the owning <form>, -1 when outside any form
+	Selector     string   `json:"selector"`        // stable CSS selector, valid until the document is replaced
+	Type         string   `json:"type"`            // input type, lower case ("text", "password", ...)
+	Name         string   `json:"name"`            // name attribute
+	ID           string   `json:"id"`              // id attribute
+	Label        string   `json:"label"`           // associated label, aria-label or placeholder
+	Autocomplete string   `json:"autocomplete"`    // autocomplete attribute, e.g. "username", "one-time-code"
+	Value        string   `json:"value,omitempty"` // Never populated for passwords.
+	Options      []Option `json:"options,omitempty"`
+	Disabled     bool     `json:"disabled"`
+	Visible      bool     `json:"visible"` // rendered with a non-empty box
 	// Origin and Doc identify the document the scan ran in: its
 	// location.origin and a random per-document token. FillField only
 	// writes into a document that still has both, so a navigation after
@@ -30,12 +32,19 @@ type Field struct {
 	Doc    string `json:"doc"`
 }
 
+type Option struct {
+	Label    string `json:"label"`
+	Value    string `json:"value"`
+	Disabled bool   `json:"disabled"`
+	Selected bool   `json:"selected"`
+}
+
 // IsPassword reports whether the field is a password input.
 func (f Field) IsPassword() bool { return f.Type == "password" }
 
 // listFieldsJS tags every fillable control with a data-bobo-id attribute
 // (re-using an existing tag) and returns a description of each one. It
-// deliberately never reads .value.
+// never reads password values.
 const listFieldsJS = `(() => {
   if (!window.__boboDoc) {
     const a = new Uint8Array(16);
@@ -43,12 +52,12 @@ const listFieldsJS = `(() => {
     Object.defineProperty(window, "__boboDoc", {value: Array.from(a, x => x.toString(16).padStart(2, "0")).join("")});
   }
   const doc = window.__boboDoc, origin = location.origin;
-  const skip = new Set(["hidden","submit","button","reset","image","file","checkbox","radio","range","color"]);
+  const skip = new Set(["hidden","file","range","color"]);
   const forms = Array.from(document.forms);
   let next = (window.__boboNext || 0);
   const out = [];
-  for (const el of document.querySelectorAll("input, textarea")) {
-    const type = (el.tagName === "TEXTAREA" ? "textarea" : (el.getAttribute("type") || "text")).toLowerCase();
+  for (const el of document.querySelectorAll("input, textarea, select, button")) {
+    const type = (["TEXTAREA", "SELECT"].includes(el.tagName) ? el.tagName : (el.getAttribute("type") || (el.tagName === "BUTTON" ? "submit" : "text"))).toLowerCase();
     if (skip.has(type)) continue;
     if (!el.hasAttribute("data-bobo-id")) el.setAttribute("data-bobo-id", String(++next));
     const r = el.getBoundingClientRect();
@@ -57,6 +66,8 @@ const listFieldsJS = `(() => {
     let label = "";
     if (el.labels && el.labels.length) label = el.labels[0].textContent;
     if (!label) label = el.getAttribute("aria-label") || el.getAttribute("placeholder") || "";
+    const autocomplete = (el.getAttribute("autocomplete") || "").toLowerCase();
+    const credential = type === "password" || /(?:^|\s)(?:username|current-password|new-password|one-time-code)(?:$|\s)/.test(autocomplete) || /pass(?:word|wd)?|otp|totp|token|secret|user(?:name)?|login|auth.?code/i.test(el.name + " " + el.id);
     out.push({
       form: el.form ? forms.indexOf(el.form) : -1,
       selector: '[data-bobo-id="' + el.getAttribute("data-bobo-id") + '"]',
@@ -66,6 +77,9 @@ const listFieldsJS = `(() => {
       label: label.replace(/\s+/g, " ").trim().slice(0, 80),
       autocomplete: (el.getAttribute("autocomplete") || "").toLowerCase(),
       visible: visible,
+      disabled: el.matches(":disabled"),
+      value: credential ? "" : el.value,
+      options: !credential && el.tagName === "SELECT" ? Array.from(el.options, o => ({label:o.label, value:o.value, disabled:o.disabled || (o.parentElement.tagName === "OPTGROUP" && o.parentElement.disabled), selected:o.selected})) : [],
       origin: origin,
       doc: doc,
     });
@@ -99,6 +113,7 @@ const fillJS = `((origin, doc, sel, text) => {
   if (window.__boboDoc !== doc) return "document";
   const el = document.querySelector(sel);
   if (!el || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA")) return "node";
+  if (el.matches(":disabled") || el.readOnly) return "node";
   el.focus();
   if (document.activeElement !== el) return "focus";
   el.select();
@@ -232,4 +247,34 @@ func redact(err error, secret string) error {
 		return err
 	}
 	return fmt.Errorf("%s", out)
+}
+
+// Activate clicks a control or selects an option in the scanned document.
+func (b *Browser) Activate(ctx context.Context, f Field, option *string) error {
+	runCtx, cancel := b.opCtx(ctx, 10*time.Second)
+	defer cancel()
+	args, _ := json.Marshal([]any{f.Origin, f.Doc, f.Selector, option})
+	b.nav.markAction()
+	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](`((a) => {
+ const [origin, doc, sel, value] = a;
+ if (!doc || location.origin !== origin || window.__boboDoc !== doc) return "stale";
+ const el = document.querySelector(sel);
+ if (!el || el.matches(":disabled")) return "stale";
+ if (value !== null) {
+   if (el.tagName !== "SELECT") return "stale";
+   const opt = Array.from(el.options).find(o => o.value === value && !o.disabled && !(o.parentElement.tagName === "OPTGROUP" && o.parentElement.disabled));
+   if (!opt) return "stale";
+   if (el.multiple) opt.selected = !opt.selected; else el.value = value;
+   el.dispatchEvent(new Event("input", {bubbles:true}));
+   el.dispatchEvent(new Event("change", {bubbles:true}));
+ } else { el.click(); }
+ return "ok";
+})(`+string(args)+`)`))
+	if err != nil {
+		return errors.New("control action failed")
+	}
+	if result != "ok" {
+		return ErrFillAborted
+	}
+	return nil
 }
