@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
+	"net"
+	"net/http"
 	"testing"
 )
 
@@ -41,5 +44,44 @@ func TestTinyImagesSkipped(t *testing.T) {
 	src := "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBytes(t, 1, 1))
 	if _, err := (&Fetcher{}).Get(context.Background(), src, "", 100); err != ErrTooSmall {
 		t.Errorf("want ErrTooSmall, got %v", err)
+	}
+}
+
+func TestPublicDial(t *testing.T) {
+	for _, address := range []string{"127.0.0.1", "::1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "fe80::1", "fc00::1", "::ffff:127.0.0.1", "0.0.0.0", "224.0.0.1", "100.64.0.1", "8.8.8.8"} {
+		t.Run(address, func(t *testing.T) {
+			called := false
+			lookup := func(context.Context, string) ([]net.IPAddr, error) {
+				return []net.IPAddr{{IP: net.ParseIP(address)}}, nil
+			}
+			dial := func(_ context.Context, _, target string) (net.Conn, error) {
+				called = true
+				if target != net.JoinHostPort(address, "80") {
+					t.Fatalf("unvalidated dial target %s", target)
+				}
+				return nil, errors.New("test dial")
+			}
+			_, _ = dialPublic(context.Background(), "tcp", "rebind.test:80", lookup, dial)
+			if called != (address == "8.8.8.8") {
+				t.Fatalf("dial called = %v", called)
+			}
+		})
+	}
+}
+
+func TestPrivateImageAndRedirectBlocked(t *testing.T) {
+	f := &Fetcher{}
+	if _, err := f.fetch(context.Background(), "http://127.0.0.1:1/action", "https://example.com"); err == nil {
+		t.Fatal("private image allowed")
+	}
+	client, err := f.safeClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"http://127.0.0.1/action", "http://[::1]/action", "file:///tmp/image"} {
+		req, _ := http.NewRequest(http.MethodGet, target, nil)
+		if err := client.CheckRedirect(req, nil); err == nil {
+			t.Fatalf("redirect allowed: %s", target)
+		}
 	}
 }

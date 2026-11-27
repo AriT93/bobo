@@ -13,6 +13,7 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -100,10 +101,11 @@ func (f *Fetcher) fetch(ctx context.Context, src, referer string) ([]byte, error
 	default:
 		return nil, fmt.Errorf("unsupported image scheme %q", u.Scheme)
 	}
-	client := f.Client
-	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
+	client, err := f.safeClient()
+	if err != nil {
+		return nil, err
 	}
+	defer client.CloseIdleConnections()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src, nil)
 	if err != nil {
 		return nil, err
@@ -147,4 +149,85 @@ func decodeDataURL(s string) ([]byte, error) {
 	}
 	d, err := url.PathUnescape(data)
 	return []byte(d), err
+}
+
+// safeClient never delegates destination resolution to a proxy or an unchecked
+// custom dialer. Apply this policy to every HTTP image, including redirects.
+func (f *Fetcher) safeClient() (*http.Client, error) {
+	client := http.Client{Timeout: 15 * time.Second}
+	if f.Client != nil {
+		client = *f.Client
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if client.Transport != nil {
+		original, ok := client.Transport.(*http.Transport)
+		if !ok {
+			return nil, errors.New("unsupported image transport")
+		}
+		transport = original.Clone()
+	}
+	transport.Proxy = nil
+	transport.DialContext = publicDialContext
+	transport.DialTLS = nil
+	transport.DialTLSContext = nil
+	client.Transport = transport
+	previous := client.CheckRedirect
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("too many image redirects")
+		}
+		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+			return errors.New("unsupported image redirect")
+		}
+		if _, err := publicAddresses(req.Context(), req.URL.Hostname(), net.DefaultResolver.LookupIPAddr); err != nil {
+			return err
+		}
+		if previous != nil {
+			return previous(req, via)
+		}
+		return nil
+	}
+	return &client, nil
+}
+
+func publicAddresses(ctx context.Context, host string, lookup func(context.Context, string) ([]net.IPAddr, error)) ([]net.IPAddr, error) {
+	addresses, err := lookup(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	if len(addresses) == 0 {
+		return nil, errors.New("image host has no addresses")
+	}
+	for _, address := range addresses {
+		ip := address.IP
+		if address.Zone != "" || !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || sharedNetwork.Contains(ip) {
+			return nil, errors.New("image destination is not public")
+		}
+	}
+	return addresses, nil
+}
+
+var sharedNetwork = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+
+func publicDialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	return dialPublic(ctx, network, address, net.DefaultResolver.LookupIPAddr, (&net.Dialer{Timeout: 15 * time.Second}).DialContext)
+}
+
+func dialPublic(ctx context.Context, network, address string, lookup func(context.Context, string) ([]net.IPAddr, error), dial func(context.Context, string, string) (net.Conn, error)) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, err
+	}
+	addresses, err := publicAddresses(ctx, host, lookup)
+	if err != nil {
+		return nil, err
+	}
+	for _, ip := range addresses {
+		var conn net.Conn
+		conn, err = dial(ctx, network, net.JoinHostPort(ip.IP.String(), port))
+		if err == nil {
+			return conn, nil
+		}
+	}
+	return nil, err
 }
