@@ -44,8 +44,25 @@ discarded otherwise so they cannot corrupt the screen.
 | `f` or a digit | Follow a link by number |
 | `E` | Export current view as Org |
 | `y` | Copy selected link or page URL (OSC 52) |
+| `P` | Log in with 1Password (see below) |
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
+
+## 1Password
+
+Needs the 1Password CLI (`op`), signed in (desktop-app integration or
+`op signin`). Press `P` on a page with a login form: bobo finds Login
+items whose URL matches the page host, asks you to choose when several
+match (type to filter), fills the form and submits it. Two-step logins
+work by pressing `P` on each step (username page, password page, then a
+one-time-code page uses `op item get --otp`).
+
+Secrets go from `op` to the browser only. They are not printed, logged,
+put in argv, or exposed to `-dump`. Filling only happens on a keypress;
+there is no non-interactive fill flag.
+
+`-profile DIR` keeps cookies between runs (`-profile default` uses
+`$XDG_STATE_HOME/bobo/profile`). The default is an ephemeral profile.
 
 ## Layout
 
