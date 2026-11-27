@@ -24,6 +24,12 @@ go build -o bobo .
 ./bobo -dump -links URL      # render to stdout, no TUI
 ```
 
+Smoke test that JavaScript runs (prints `JS_OK`):
+
+```sh
+./bobo -dump -page 'data:text/html,<p id=x>before</p><script>document.getElementById("x").textContent="JS_OK"</script>'
+```
+
 Run as root (e.g. in a container) with `-no-sandbox`.
 Browser diagnostics go to `-log FILE` or `$BOBO_LOG`; they are
 discarded otherwise so they cannot corrupt the screen.
