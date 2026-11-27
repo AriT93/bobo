@@ -93,3 +93,35 @@ installed but not signed in here (desktop app not running), so no real
 item lookup or fill was exercised live. The `secrets` package and the TUI
 flow are covered with a fake `op` and a fake browser; the form layer is
 covered against live headless Chrome with a local test server.
+
+## Writerdeck (ethel)
+
+Run 2026-11-27 with `scripts/measure.sh -n 3` (issue #31), bobo `0.0.0-58-g041cf3d`.
+
+| | |
+|---|---|
+| Host | ethel: Intel MacBook, Ubuntu 26.04.1 LTS, 4 CPUs, 7.3 GiB RAM (6.0 GiB available idle), kmscon console, `emacs -nw` server running |
+| Chrome | Google Chrome 158.0.8127.88 (`google-chrome-stable` .deb, sandbox on) |
+| Display | none: no X11 or Wayland; Chrome's headless Ozone backend |
+
+Each row is a full `bobo -dump -json` process. Wall includes Chromium start and shutdown; load is bobo's `elapsed_ms` (navigation, settle wait, capture). Memory is the peak over bobo and its whole Chromium tree, sampled every 50 ms. Run 1 of the first page is the coldest run (page cache not dropped; that needs root).
+
+| Page | Wall ms (3 runs) | Load ms | Peak PSS MiB | Peak RSS MiB | Max emacsclient ms |
+|---|---|---|---|---|---|
+| https://go.dev/blog/go1.22 | 1860, 1780, 1830 | 1249, 1190, 1183 | 478, 464, 480 | 1430, 1443, 1469 | 20 |
+| https://en.wikipedia.org/wiki/Typewriter | 2300, 2140, 2230 | 1576, 1508, 1504 | 536, 549, 548 | 1530, 1507, 1541 | 20 |
+| https://pkg.go.dev/net/http | 2600, 2220, 2190 | 1909, 1520, 1583 | 424, 408, 410 | 1511, 1517, 1515 | 20 |
+
+### Go / no-go
+
+Budget from #31: page in under 2 s, PSS under 500 MiB, Emacs stays responsive.
+
+- **Interactive TUI: go.** The browser stays running between pages, so a page costs the load column: 1.2–1.9 s, inside the budget. Emacs answered within 20 ms throughout every load. Peak PSS (0.4–0.55 GiB) fits easily in 6 GiB available.
+- **`-dump` per call: marginal.** Each call starts Chromium, so wall time is 1.8–2.6 s and heavier pages miss the 2 s budget by up to 0.6 s. This supports #33 (block images, fonts and media in Chromium) and #41 (reuse a warm browser).
+- **Memory: slightly over on heavy pages.** Wikipedia peaks at about 550 MiB PSS, over the 500 MiB budget; #33 should bring it under. RSS (1.4–1.5 GiB) double-counts shared pages and overstates real use.
+- Loads are about 1.3x tyrion's on the same pages (go.dev ~0.9 s there).
+
+### Setup notes
+
+- **Ubuntu 23.10+ AppArmor:** Chrome for Testing / Chrome Headless Shell unpacked into the home directory fails with "No usable sandbox!", because unprivileged user namespaces need an AppArmor profile. The `google-chrome-stable` .deb (or the `chromium` snap) installs one. Do not use `-no-sandbox` to work around this.
+- No display server is needed. The Chrome package pulls in GTK/X11 libraries, but nothing starts X or Wayland, and kmscon is unaffected.
