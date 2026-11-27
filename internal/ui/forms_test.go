@@ -1,0 +1,120 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"git.turetzky.org/ari/bobo/internal/browser"
+)
+
+type formBrowser struct {
+	fakeBrowser
+	activated string
+	option    *string
+	fillErr   error
+}
+
+func (f *formBrowser) Activate(_ context.Context, field browser.Field, option *string) error {
+	f.activated = field.Selector
+	f.option = option
+	return nil
+}
+func (f *formBrowser) FillField(ctx context.Context, origin string, field browser.Field, value string) error {
+	if f.fillErr != nil {
+		return f.fillErr
+	}
+	return f.fakeBrowser.FillField(ctx, origin, field, value)
+}
+func formModel(t *testing.T, typ string) (Model, *formBrowser) {
+	t.Helper()
+	field := browser.Field{Selector: `[data-bobo-id="1"]`, Type: typ, Visible: true, Origin: "https://example.com", Doc: "doc1", Value: "prefilled"}
+	fb := &formBrowser{fakeBrowser: fakeBrowser{fields: []browser.Field{field}}}
+	fb.after = page("https://example.com/login", `<p>updated</p>`)
+	m := newLoggedModel(t, &fb.fakeBrowser, fakeVault{})
+	m.loader = fb
+	m.cur.page.Fields = []browser.Field{field}
+	return m, fb
+}
+func TestControlEditingAndHistory(t *testing.T) {
+	for _, submit := range []bool{false, true} {
+		t.Run(map[bool]string{false: "fill", true: "submit"}[submit], func(t *testing.T) {
+			m, fb := formModel(t, "text")
+			m = run(m, m.openControl(fb.fields[0].Selector))
+			if m.form == nil || m.form.text.Value() != "prefilled" {
+				t.Fatal("editor did not prefill")
+			}
+			m.form.text.SetValue("  search words  ")
+			press := tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl}
+			if submit {
+				press = key("enter")
+				fb.after.URL = "https://example.com/results"
+			}
+			mm, cmd := m.Update(press)
+			m = run(mm.(Model), cmd)
+			if got := fb.filled[fb.fields[0].Selector]; got != "  search words  " {
+				t.Fatalf("typed value lost: %q", got)
+			}
+			if (fb.submit != "") != submit {
+				t.Fatal("incorrect submit behavior")
+			}
+			if (len(m.back) > 0) != submit {
+				t.Fatal("URL-changing action must push history; same URL must replace")
+			}
+		})
+	}
+}
+func TestControlPasswordMaskAndError(t *testing.T) {
+	m, fb := formModel(t, "password")
+	m = run(m, m.openControl(fb.fields[0].Selector))
+	if m.form.text.Value() != "" {
+		t.Fatal("password prefilled")
+	}
+	m.form.text.SetValue(fakePW)
+	m.refresh()
+	if strings.Contains(m.View().Content, fakePW) {
+		t.Fatal("password visible")
+	}
+	fb.fillErr = errors.New(fakePW)
+	mm, cmd := m.Update(key("enter"))
+	m = run(mm.(Model), cmd)
+	if strings.Contains(m.status, fakePW) || strings.Contains(m.View().Content, fakePW) || m.form != nil {
+		t.Fatal("password retained or disclosed")
+	}
+}
+func TestControlRefusesCachedOrReplacedPage(t *testing.T) {
+	for _, replaced := range []bool{false, true} {
+		m, fb := formModel(t, "text")
+		if replaced {
+			m.cur.page.Fields[0].Doc = "old-document"
+		} else {
+			fb.live = "https://example.com/other"
+		}
+		m = run(m, m.openControl(fb.fields[0].Selector))
+		if m.form != nil || !m.statusErr || len(fb.filled) > 0 {
+			t.Fatal("stale page accepted")
+		}
+	}
+}
+func TestControlTextareaAndSelect(t *testing.T) {
+	m, fb := formModel(t, "textarea")
+	m = run(m, m.openControl(fb.fields[0].Selector))
+	m.form.area.SetValue("first\nsecond")
+	mm, cmd := m.Update(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
+	m = run(mm.(Model), cmd)
+	if fb.filled[fb.fields[0].Selector] != "first\nsecond" || fb.submit != "" {
+		t.Fatal("multiline fill failed")
+	}
+	m, fb = formModel(t, "select")
+	fb.fields[0].Options = []browser.Option{{Value: "a", Label: "A"}, {Value: "b", Label: "B"}}
+	m = run(m, m.openControl(fb.fields[0].Selector))
+	mm, _ = m.Update(key("down"))
+	m = mm.(Model)
+	mm, cmd = m.Update(key("enter"))
+	m = run(mm.(Model), cmd)
+	if fb.option == nil || *fb.option != "b" {
+		t.Fatal("wrong option activated")
+	}
+}

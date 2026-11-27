@@ -195,3 +195,20 @@ func TestSearchUsage(t *testing.T) {
 		t.Errorf("bad BOBO_SEARCH: code %d", got)
 	}
 }
+
+func TestJSONDumpPasswordControl(t *testing.T) {
+	p, err := reader.Parse(`<input type="password" data-bobo-id="1" value="never-in-json"><textarea data-bobo-id="2">draft</textarea>`, "https://example.org", "Form")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := writeJSON(&out, "https://example.org", "https://example.org", p.Render(reader.Page, 80, false), 0); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "never-in-json") {
+		t.Fatal("password leaked to JSON")
+	}
+	if !strings.Contains(out.String(), "[password][1]") {
+		t.Fatalf("missing numbered control: %s", out.String())
+	}
+}
