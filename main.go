@@ -45,6 +45,7 @@ func run(args []string) error {
 		timeout   = flag.Duration("timeout", 30*time.Second, "page load timeout")
 		settle    = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM")
 		logPath   = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
+		profile   = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
 		showVer   = flag.Bool("version", false, "print version and exit")
 	)
 	flag.Usage = func() {
@@ -96,7 +97,11 @@ func run(args []string) error {
 		defer f.Close()
 		logw = f
 	}
-	bopts := browser.Options{ExecPath: *chrome, NoSandbox: *noSandbox, Log: logw}
+	profileDir, err := browser.ResolveProfile(*profile)
+	if err != nil {
+		return cliError{2, err}
+	}
+	bopts := browser.Options{ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw}
 
 	if *dump {
 		if err := runDump(bopts, ui.Normalize(target), mode, *width, *links, *jsonOut, *format, *timeout, *settle); err != nil {
@@ -115,7 +120,7 @@ func run(args []string) error {
 		return ui.BrowserLoader{B: br, Timeout: *timeout, Settle: *settle}, nil
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{}})
-	_, err := tea.NewProgram(m).Run()
+	_, err = tea.NewProgram(m).Run()
 	if b != nil {
 		b.Close()
 	}

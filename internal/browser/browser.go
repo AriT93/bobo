@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -26,6 +27,9 @@ type Options struct {
 	NoSandbox bool
 	// UserAgent overrides the default headless user agent when non-empty.
 	UserAgent string
+	// ProfileDir keeps cookies and storage between runs. Empty means an
+	// ephemeral profile that is deleted on exit. Use ResolveProfile.
+	ProfileDir string
 	// Log receives chromedp diagnostics. Nil discards them, which keeps
 	// stray output from corrupting the terminal UI.
 	Log io.Writer
@@ -108,6 +112,9 @@ func New(opts Options) (*Browser, error) {
 	)
 	if execPath != "" {
 		allocOpts = append(allocOpts, chromedp.ExecPath(execPath))
+	}
+	if opts.ProfileDir != "" {
+		allocOpts = append(allocOpts, chromedp.UserDataDir(opts.ProfileDir))
 	}
 	if opts.NoSandbox {
 		allocOpts = append(allocOpts, chromedp.NoSandbox)
@@ -228,4 +235,38 @@ func waitSettled(ctx context.Context, settle time.Duration) {
 		case <-time.After(tick):
 		}
 	}
+}
+
+// DefaultProfileDir is where "-profile default" keeps the profile:
+// $XDG_STATE_HOME/bobo/profile, or ~/.local/state/bobo/profile.
+func DefaultProfileDir() (string, error) {
+	base := os.Getenv("XDG_STATE_HOME")
+	if base == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		base = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(base, "bobo", "profile"), nil
+}
+
+// ResolveProfile turns the -profile flag value into a directory that
+// exists with owner-only permissions. "" stays "" (ephemeral) and
+// "default" maps to DefaultProfileDir.
+func ResolveProfile(v string) (string, error) {
+	if v == "" {
+		return "", nil
+	}
+	dir := v
+	if v == "default" {
+		var err error
+		if dir, err = DefaultProfileDir(); err != nil {
+			return "", err
+		}
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", fmt.Errorf("profile dir: %w", err)
+	}
+	return dir, nil
 }
