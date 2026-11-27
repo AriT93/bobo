@@ -157,6 +157,7 @@ func (b *Browser) FillField(ctx context.Context, origin string, f Field, text st
 func (b *Browser) Submit(ctx context.Context, selector string) error {
 	runCtx, cancel := b.opCtx(ctx, 10*time.Second)
 	defer cancel()
+	b.nav.markAction()
 	// Tag the submit button, if any, so the click is a real mouse event.
 	tagged, err := chromedp.Run(runCtx, chromedp.Evaluate[bool](fmt.Sprintf(`(() => {
 	  const el = document.querySelector(%q);

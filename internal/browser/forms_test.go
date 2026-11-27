@@ -372,3 +372,65 @@ func TestFillFieldNavigationDuringFill(t *testing.T) {
 		t.Errorf("stale fill err = %v", err)
 	}
 }
+
+// A form POST whose response takes seconds must not be mistaken for a
+// non-navigating form: Snapshot has to wait for the result page.
+func TestSnapshotWaitsForSlowSubmission(t *testing.T) {
+	const delay = 3 * time.Second
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(`<form method="post" action="/slow"><input name="user" id="u"></form>`))
+	})
+	mux.HandleFunc("/slow", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(delay)
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(`<html><head><title>Welcome</title></head><body><p>slow result</p></body></html>`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	b := newTestBrowser(t)
+	ctx := context.Background()
+	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 200*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	fields, err := b.FormFields(ctx)
+	if err != nil || len(fields) != 1 {
+		t.Fatalf("fields %+v err %v", fields, err)
+	}
+	if err := b.Submit(ctx, fields[0].Selector); err != nil {
+		t.Fatal(err)
+	}
+	p, err := b.Snapshot(ctx, 20*time.Second, 200*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(p.URL, "/slow") || !strings.Contains(p.HTML, "slow result") {
+		t.Errorf("snapshot returned before the response: url=%s html=%.200q", p.URL, p.HTML)
+	}
+}
+
+// A form handled by script (no navigation) still returns after the bounded
+// wait instead of hanging until the timeout.
+func TestSnapshotNonNavigatingFormFallsBack(t *testing.T) {
+	srv := htmlServer(`<form onsubmit="event.preventDefault(); document.title='ajax'"><input id="u" name="u"><button>Go</button></form>`)
+	defer srv.Close()
+	b := newTestBrowser(t)
+	ctx := context.Background()
+	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 200*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	fields, _ := b.FormFields(ctx)
+	if err := b.Submit(ctx, fields[0].Selector); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	p, err := b.Snapshot(ctx, 20*time.Second, 200*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Title != "ajax" || time.Since(start) > 6*time.Second {
+		t.Errorf("title=%q after %v", p.Title, time.Since(start))
+	}
+}
