@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
@@ -313,19 +315,40 @@ func indent(lines []string) []string {
 	return out
 }
 
+// highlight marks each case-insensitive match of term in plain. Offsets come
+// from plain itself, so case mappings that change byte length cannot shift them.
 func highlight(plain, term string) string {
-	lp, lt := strings.ToLower(plain), strings.ToLower(term)
-	var sb strings.Builder
-	for {
-		i := strings.Index(lp, lt)
-		if i < 0 {
-			sb.WriteString(plain)
-			return sb.String()
-		}
-		sb.WriteString(plain[:i])
-		sb.WriteString(styleMatch.Render(plain[i : i+len(term)]))
-		plain, lp = plain[i+len(term):], lp[i+len(term):]
+	if term == "" {
+		return plain
 	}
+	var sb strings.Builder
+	for i := 0; i < len(plain); {
+		if end, ok := foldMatchAt(plain, i, term); ok {
+			sb.WriteString(styleMatch.Render(plain[i:end]))
+			i = end
+			continue
+		}
+		_, size := utf8.DecodeRuneInString(plain[i:])
+		sb.WriteString(plain[i : i+size])
+		i += size
+	}
+	return sb.String()
+}
+
+// foldMatchAt reports whether term matches plain starting at byte offset i,
+// comparing rune by rune after unicode.ToLower. It returns the end offset in plain.
+func foldMatchAt(plain string, i int, term string) (int, bool) {
+	for _, tr := range term {
+		if i >= len(plain) {
+			return 0, false
+		}
+		pr, size := utf8.DecodeRuneInString(plain[i:])
+		if unicode.ToLower(pr) != unicode.ToLower(tr) {
+			return 0, false
+		}
+		i += size
+	}
+	return i, true
 }
 
 func (m *Model) setStatus(s string, isErr bool) {
