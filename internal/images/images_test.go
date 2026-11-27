@@ -152,3 +152,30 @@ func TestFileImagesRequireLocalPageAndRegularFile(t *testing.T) {
 		}
 	}
 }
+
+func TestImageNoReferrer(t *testing.T) {
+	f := &Fetcher{}
+	for _, target := range []string{"https://example.com/image", "https://third-party.test/image", "http://example.com/image"} {
+		req, err := f.imageRequest(context.Background(), target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := req.Header.Get("Referer"); got != "" {
+			t.Fatalf("initial referrer leaked: %q", got)
+		}
+	}
+	client, err := f.safeClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"https://8.8.8.8/image", "http://8.8.8.8/image"} {
+		req, _ := http.NewRequest(http.MethodGet, target, nil)
+		req.Header.Set("Referer", "https://user:password@example.com/reset?token=secret#fragment")
+		if err := client.CheckRedirect(req, nil); err != nil {
+			t.Fatal(err)
+		}
+		if got := req.Header.Get("Referer"); got != "" {
+			t.Fatalf("redirect referrer leaked: %q", got)
+		}
+	}
+}

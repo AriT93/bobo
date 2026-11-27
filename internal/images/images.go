@@ -141,16 +141,9 @@ func (f *Fetcher) fetch(ctx context.Context, src, referer string) ([]byte, error
 		return nil, err
 	}
 	defer client.CloseIdleConnections()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src, nil)
+	req, err := f.imageRequest(ctx, src)
 	if err != nil {
 		return nil, err
-	}
-	req.Header.Set("Accept", "image/png,image/jpeg,image/gif,image/webp,image/*;q=0.8")
-	if f.UserAgent != "" {
-		req.Header.Set("User-Agent", f.UserAgent)
-	}
-	if referer != "" && !strings.HasPrefix(referer, "file:") {
-		req.Header.Set("Referer", referer)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -228,8 +221,13 @@ func (f *Fetcher) safeClient() (*http.Client, error) {
 			return err
 		}
 		if previous != nil {
-			return previous(req, via)
+			if err := previous(req, via); err != nil {
+				return err
+			}
 		}
+		// net/http synthesizes a Referer on redirects even if the first
+		// request omitted it. Clear it on every hop.
+		req.Header.Del("Referer")
 		return nil
 	}
 	return &client, nil
@@ -275,4 +273,17 @@ func dialPublic(ctx context.Context, network, address string, lookup func(contex
 		}
 	}
 	return nil, err
+}
+
+// imageRequest uses no-referrer: page URLs can contain credentials or tokens.
+func (f *Fetcher) imageRequest(ctx context.Context, src string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "image/png,image/jpeg,image/gif,image/webp,image/*;q=0.8")
+	if f.UserAgent != "" {
+		req.Header.Set("User-Agent", f.UserAgent)
+	}
+	return req, nil
 }
