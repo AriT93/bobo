@@ -551,9 +551,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.refresh()
 		m.vp.GotoTop()
 	case "esc":
-		if m.loading && m.cancel != nil {
-			m.cancel()
-			m.loading = false
+		if m.loading {
+			m.cancelPending()
 			m.setStatus("cancelled", false)
 		}
 		m.selected = 0
@@ -663,11 +662,22 @@ func (m *Model) yankTarget() string {
 	return m.cur.url
 }
 
+// cancelPending cancels the in-flight operation and advances seq so any
+// result it already queued is rejected as superseded.
+func (m *Model) cancelPending() {
+	if m.cancel != nil {
+		m.cancel()
+	}
+	m.seq++
+	m.loading = false
+}
+
 func (m *Model) goBack() {
 	if len(m.back) == 0 {
 		m.setStatus("no previous page", false)
 		return
 	}
+	m.cancelPending()
 	prev := m.back[len(m.back)-1]
 	m.back = m.back[:len(m.back)-1]
 	if m.cur != nil {
@@ -683,6 +693,7 @@ func (m *Model) goForward() {
 		m.setStatus("no next page", false)
 		return
 	}
+	m.cancelPending()
 	next := m.fwd[len(m.fwd)-1]
 	m.fwd = m.fwd[:len(m.fwd)-1]
 	if m.cur != nil {

@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -112,15 +113,14 @@ func run(args []string) error {
 		return nil
 	}
 
-	var b *browser.Browser
-	start := func() (ui.Loader, error) {
+	owner := &browserOwner{open: func() (ui.Loader, closer, error) {
 		br, err := browser.New(bopts)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		b = br
-		return ui.BrowserLoader{B: br, Timeout: *timeout, Settle: *settle}, nil
-	}
+		return ui.BrowserLoader{B: br, Timeout: *timeout, Settle: *settle}, br, nil
+	}}
+	start := owner.Start
 	imgMode, ok := ui.ParseImageMode(*imagesArg)
 	if !ok {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
@@ -128,10 +128,50 @@ func run(args []string) error {
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
 		Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
 	_, err = tea.NewProgram(m).Run()
-	if b != nil {
-		b.Close()
-	}
+	owner.Close()
 	return err
+}
+
+// browserOwner is the single owner of the browser started lazily from a
+// Bubble Tea command goroutine. Start is serialized and idempotent. Close
+// waits for a start in flight, closes the browser exactly once, and makes
+// later starts fail so no late result leaks a browser.
+type browserOwner struct {
+	open func() (ui.Loader, closer, error)
+
+	mu     sync.Mutex
+	closed bool
+	loader ui.Loader
+	closer closer
+}
+
+// Start returns the running browser's loader, opening it on first use.
+func (o *browserOwner) Start() (ui.Loader, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.closed {
+		return nil, errors.New("browser is shut down")
+	}
+	if o.loader != nil {
+		return o.loader, nil
+	}
+	l, c, err := o.open()
+	if err != nil {
+		return nil, err
+	}
+	o.loader, o.closer = l, c
+	return l, nil
+}
+
+// Close shuts the browser down. It is safe to call more than once.
+func (o *browserOwner) Close() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.closed = true
+	if o.closer != nil {
+		o.closer.Close()
+		o.closer, o.loader = nil, nil
+	}
 }
 
 func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks, jsonOut bool, format string, timeout, settle time.Duration) error {
@@ -246,3 +286,5 @@ func firstNonEmpty(s ...string) string {
 	}
 	return ""
 }
+
+type closer interface{ Close() }

@@ -2,12 +2,19 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"git.turetzky.org/ari/bobo/internal/reader"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/ari/bobo/internal/ui"
 )
 
 func TestJSONDump(t *testing.T) {
@@ -87,5 +94,86 @@ func TestSanitizedTitleBylineAndJSON(t *testing.T) {
 				t.Errorf("%v: %q survived: %s", mode, bad, out)
 			}
 		}
+	}
+}
+
+type countCloser struct{ n atomic.Int32 }
+
+func (c *countCloser) Close() { c.n.Add(1) }
+
+type nopLoader struct{}
+
+func (nopLoader) Load(context.Context, string) (*browser.Page, error) { return nil, nil }
+
+func TestBrowserOwnerSerializesStarts(t *testing.T) {
+	cc := &countCloser{}
+	var opens atomic.Int32
+	o := &browserOwner{open: func() (ui.Loader, closer, error) {
+		opens.Add(1)
+		time.Sleep(5 * time.Millisecond)
+		return nopLoader{}, cc, nil
+	}}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); o.Start() }()
+	}
+	wg.Wait()
+	if opens.Load() != 1 {
+		t.Fatalf("opened %d browsers, want 1", opens.Load())
+	}
+	o.Close()
+	o.Close()
+	if cc.n.Load() != 1 {
+		t.Fatalf("closed %d times, want 1", cc.n.Load())
+	}
+}
+
+func TestBrowserOwnerQuitDuringStart(t *testing.T) {
+	cc := &countCloser{}
+	entered, release := make(chan struct{}), make(chan struct{})
+	o := &browserOwner{open: func() (ui.Loader, closer, error) {
+		close(entered)
+		<-release
+		return nopLoader{}, cc, nil
+	}}
+	done := make(chan struct{})
+	go func() { o.Start(); close(done) }()
+	<-entered
+	closed := make(chan struct{})
+	go func() { o.Close(); close(closed) }() // user quit mid-start
+	close(release)
+	<-done
+	<-closed
+	if cc.n.Load() != 1 {
+		t.Fatalf("browser closed %d times, want 1", cc.n.Load())
+	}
+	if _, err := o.Start(); err == nil {
+		t.Fatal("start after close must fail")
+	}
+	if cc.n.Load() != 1 {
+		t.Fatal("late start leaked or double-closed")
+	}
+}
+
+func TestBrowserOwnerRetriesAfterOpenFailure(t *testing.T) {
+	cc := &countCloser{}
+	calls := 0
+	o := &browserOwner{open: func() (ui.Loader, closer, error) {
+		calls++
+		if calls == 1 {
+			return nil, nil, errors.New("no chrome")
+		}
+		return nopLoader{}, cc, nil
+	}}
+	if _, err := o.Start(); err == nil {
+		t.Fatal("want error")
+	}
+	if _, err := o.Start(); err != nil {
+		t.Fatal(err)
+	}
+	o.Close()
+	if cc.n.Load() != 1 {
+		t.Fatal("not closed once")
 	}
 }
