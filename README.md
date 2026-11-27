@@ -129,7 +129,11 @@ status line: first the username, then the password, which is masked.
 1Password is set up and the site is `https`, bobo first offers matching
 items in the picker; `enter` signs in with the chosen item and `esc`
 falls back to typing the credentials. If the server rejects what was
-sent, you are asked again.
+sent, you are asked again. Only the page you opened can ask: challenges
+from images, scripts or frames (or any other origin) are cancelled
+automatically and noted in the status line. For plain `http` (loopback
+excepted) the prompt warns that the password is sent unencrypted and
+needs an explicit `y` before it is sent.
 
 Credentials are kept in memory only, per origin, for the session, so
 other pages and subresources there do not prompt again. They are never

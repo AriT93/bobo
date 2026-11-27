@@ -39,6 +39,9 @@ type Options struct {
 	// Auth answers HTTP authentication challenges. Nil leaves them to
 	// Chromium, which fails the request in headless mode.
 	Auth AuthHandler
+	// AuthBlocked is told about challenges refused without a prompt (see
+	// OnAuthBlocked). Only used together with Auth.
+	AuthBlocked func(AuthChallenge)
 }
 
 // Page is the post-script state of a loaded page.
@@ -216,6 +219,7 @@ func New(opts Options) (*Browser, error) {
 		return nil, fmt.Errorf("watch navigation: %w", err)
 	}
 	if opts.Auth != nil {
+		b.OnAuthBlocked(opts.AuthBlocked)
 		if err := b.SetAuthHandler(opts.Auth); err != nil {
 			cancelTab()
 			cancelAlloc()

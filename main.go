@@ -122,13 +122,16 @@ func run(args []string) error {
 		target := ui.Normalize(target)
 		da := newDumpAuth(target)
 		bopts.Auth = da.handle
+		bopts.AuthBlocked = func(c browser.AuthChallenge) {
+			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
+		}
 		if err := runDump(bopts, target, mode, *width, *links, *jsonOut, *format, *timeout, *settle, da); err != nil {
 			return err
 		}
 		return nil
 	}
 	broker := ui.NewAuthBroker()
-	bopts.Auth = broker.Handle
+	bopts.Auth, bopts.AuthBlocked = broker.Handle, broker.Blocked
 
 	owner := &browserOwner{open: func() (ui.Loader, closer, error) {
 		br, err := browser.New(bopts)
