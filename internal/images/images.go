@@ -15,6 +15,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -242,15 +243,81 @@ func publicAddresses(ctx context.Context, host string, lookup func(context.Conte
 		return nil, errors.New("image host has no addresses")
 	}
 	for _, address := range addresses {
-		ip := address.IP
-		if address.Zone != "" || !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || sharedNetwork.Contains(ip) {
+		if address.Zone != "" || !isPublicIP(address.IP) {
 			return nil, errors.New("image destination is not public")
 		}
 	}
 	return addresses, nil
 }
 
-var sharedNetwork = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+// specialPurposePrefixes are the IANA special-purpose blocks image fetches
+// must not reach. IPv4-mapped addresses are unmapped before matching, so
+// the IPv4 entries also cover ::ffff:a.b.c.d.
+var specialPurposePrefixes = mustPrefixes(
+	"0.0.0.0/8",
+	"10.0.0.0/8",
+	"100.64.0.0/10",
+	"127.0.0.0/8",
+	"169.254.0.0/16",
+	"172.16.0.0/12",
+	"192.0.0.0/24",
+	"192.0.2.0/24",
+	"192.88.99.0/24",
+	"192.168.0.0/16",
+	"198.18.0.0/15",
+	"198.51.100.0/24",
+	"203.0.113.0/24",
+	"224.0.0.0/4",
+	"240.0.0.0/4",
+	"255.255.255.255/32",
+	"::/128",
+	"::1/128",
+	"fc00::/7",
+	"fe80::/10",
+	"ff00::/8",
+	"2001:db8::/32",
+	"100::/64",
+)
+
+// transitionPrefixes embed an IPv4 address or tunnel to one (NAT64, 6to4,
+// Teredo). They are refused outright rather than unwrapping the embedded
+// address.
+var transitionPrefixes = mustPrefixes(
+	"64:ff9b::/96",
+	"64:ff9b:1::/48",
+	"2002::/16",
+	"2001::/32",
+)
+
+func mustPrefixes(values ...string) []netip.Prefix {
+	prefixes := make([]netip.Prefix, 0, len(values))
+	for _, value := range values {
+		prefixes = append(prefixes, netip.MustParsePrefix(value))
+	}
+	return prefixes
+}
+
+func isPublicIP(ip net.IP) bool {
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return false
+	}
+	addr = addr.Unmap()
+	if !addr.IsGlobalUnicast() {
+		return false
+	}
+	for _, prefix := range specialPurposePrefixes {
+		if prefix.Contains(addr) {
+			return false
+		}
+	}
+	for _, prefix := range transitionPrefixes {
+		if prefix.Contains(addr) {
+			return false
+		}
+	}
+	return true
+}
 
 func publicDialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	return dialPublic(ctx, network, address, net.DefaultResolver.LookupIPAddr, (&net.Dialer{Timeout: 15 * time.Second}).DialContext)
