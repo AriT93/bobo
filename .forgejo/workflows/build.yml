@@ -1,5 +1,6 @@
 # Build packages on every push to main (and on demand).
-# Runners: "linux-amd64" (tests, .deb) and "macos-arm64" (.pkg, needs
+# Runners: "linux-amd64" (tests, .deb; jobs run in node:22-bookworm, Go comes from
+# setup-go) and "macos-arm64" (.pkg on the host, needs
 # pkgbuild/productbuild/lipo). Full history is fetched because
 # packaging/version.sh counts commits for untagged builds.
 name: build
@@ -16,6 +17,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
 
@@ -26,6 +30,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - run: |
           ./packaging/deb/build-deb.sh amd64
           ./packaging/deb/build-deb.sh arm64
@@ -40,6 +47,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - run: go vet ./... && go test ./internal/render ./internal/ui ./internal/kitty ./internal/images ./internal/export ./internal/secrets .
       - run: ./packaging/macos/build-pkg.sh
       - uses: actions/upload-artifact@v3
