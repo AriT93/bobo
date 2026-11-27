@@ -165,22 +165,33 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, wit
 	if jsonOut {
 		return writeJSON(os.Stdout, url, p.URL, res, p.Elapsed)
 	}
-	fmt.Println(res.Title)
-	if res.Byline != "" {
-		fmt.Println(res.Byline)
-	}
-	fmt.Println()
-	for _, l := range res.Plain {
-		fmt.Println(l)
-	}
-	if withLinks && len(res.Links) > 0 {
-		fmt.Println("\nLinks:")
-		for _, l := range res.Links {
-			fmt.Printf("[%d] %s\n", l.N, l.URL)
-		}
+	if err := writePlain(os.Stdout, res, withLinks); err != nil {
+		return cliError{3, fmt.Errorf("write output: %w", err)}
 	}
 	fmt.Fprintf(os.Stderr, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 	return nil
+}
+
+// writePlain writes the plain-text dump. It builds the whole output first so
+// a write failure is returned once, not dropped line by line.
+func writePlain(w io.Writer, res *reader.Result, withLinks bool) error {
+	var sb strings.Builder
+	sb.WriteString(res.Title + "\n")
+	if res.Byline != "" {
+		sb.WriteString(res.Byline + "\n")
+	}
+	sb.WriteString("\n")
+	for _, l := range res.Plain {
+		sb.WriteString(l + "\n")
+	}
+	if withLinks && len(res.Links) > 0 {
+		sb.WriteString("\nLinks:\n")
+		for _, l := range res.Links {
+			fmt.Fprintf(&sb, "[%d] %s\n", l.N, l.URL)
+		}
+	}
+	_, err := io.WriteString(w, sb.String())
+	return err
 }
 
 type cliError struct {
