@@ -11,7 +11,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"git.turetzky.org/AriT93/bobo/internal/render"
+	"git.turetzky.org/ari/bobo/internal/render"
 )
 
 // Mode selects how a page is presented.

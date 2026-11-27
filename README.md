@@ -1,0 +1,60 @@
+# bobo
+
+A keyboard-driven terminal browser that opens pages in reader mode.
+JavaScript runs by default in headless Chromium. Readability extracts
+the article. A page view keeps navigation and link lists for search
+results and indexes.
+
+Built for the writerdeck (Ubuntu Server + kmscon), and also for
+multiplexer panes and SSH sessions. No display server is needed.
+
+## Requirements
+
+- Go 1.26+
+- Chromium or Google Chrome. Auto-detected, or set `BOBO_CHROME`, or
+  pass `-chrome PATH`. Chrome Headless Shell also works.
+
+## Build and run
+
+```sh
+go build -o bobo .
+./bobo https://go.dev/blog/go1.22
+./bobo                       # start empty, press o to open
+./bobo rust borrow checker   # anything that isn't a URL or file is a search
+./bobo -dump -links URL      # render to stdout, no TUI
+```
+
+Run as root (e.g. in a container) with `-no-sandbox`.
+Browser diagnostics go to `-log FILE` or `$BOBO_LOG`; they are
+discarded otherwise so they cannot corrupt the screen.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| `o` / `O` / `ctrl+l` | Open URL (`O`, `ctrl+l` prefill the current URL) |
+| `H`, backspace / `L` | Back / forward (cached, no reload) |
+| `R` / `r` | Reload / toggle reader and page view |
+| `j k`, arrows | Scroll a line |
+| space / `b` | Page down / up |
+| `ctrl+d` / `ctrl+u` | Half page |
+| `g` / `G` | Top / bottom |
+| `tab` / `shift+tab` (`]` `[`) | Select next / previous link |
+| enter | Follow the selected link |
+| `f` or a digit | Follow a link by number |
+| `y` | Copy selected link or page URL (OSC 52) |
+| `/`, `n`, `N` | Find, next, previous |
+| `?` / `q` | Help / quit |
+
+## Layout
+
+- `internal/browser` – one Chromium process and one reused tab via
+  chromedp. `Load` navigates, then waits until the DOM stops changing
+  or the settle window ends.
+- `internal/reader` – parses the captured DOM once; renders as a
+  Readability article or falls back to the page body.
+- `internal/render` – HTML node tree to wrapped terminal lines with
+  numbered link markers.
+- `internal/ui` – Bubble Tea v2 model.
+
+Design notes: `docs/PLAN.md`.

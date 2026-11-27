@@ -13,9 +13,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"git.turetzky.org/AriT93/bobo/internal/browser"
-	"git.turetzky.org/AriT93/bobo/internal/reader"
-	"git.turetzky.org/AriT93/bobo/internal/render"
+	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/ari/bobo/internal/render"
 )
 
 // Loader fetches a page with scripts executed. *browser.Browser satisfies

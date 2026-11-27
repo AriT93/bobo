@@ -13,9 +13,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/AriT93/bobo/internal/browser"
-	"git.turetzky.org/AriT93/bobo/internal/reader"
-	"git.turetzky.org/AriT93/bobo/internal/ui"
+	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/ari/bobo/internal/ui"
 )
 
 var version = "dev"
