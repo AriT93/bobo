@@ -187,6 +187,12 @@ The package depends on one of `chromium`, `chromium-browser`,
 `google-chrome-stable` or `chrome-headless-shell`, and suggests
 `1password-cli`.
 
+## CI
+
+`.forgejo/workflows/build.yml` runs on every push to `main`: tests and
+both `.deb` packages on a `linux-amd64` runner, and the macOS `.pkg` on
+a `macos-arm64` runner. Packages are attached to the run as artifacts.
+
 ## License
 
 MIT. See `LICENSE`.

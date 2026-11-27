@@ -1,0 +1,48 @@
+# Build packages on every push to main (and on demand).
+# Runners: "linux-amd64" (tests, .deb) and "macos-arm64" (.pkg, needs
+# pkgbuild/productbuild/lipo). Full history is fetched because
+# packaging/version.sh counts commits for untagged builds.
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: linux-amd64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: go vet ./...
+      - run: go test ./...
+
+  deb:
+    needs: test
+    runs-on: linux-amd64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          ./packaging/deb/build-deb.sh amd64
+          ./packaging/deb/build-deb.sh arm64
+      - uses: actions/upload-artifact@v3
+        with:
+          name: deb
+          path: dist/*.deb
+
+  pkg:
+    runs-on: macos-arm64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: go vet ./... && go test ./internal/render ./internal/ui ./internal/kitty ./internal/images ./internal/export ./internal/secrets .
+      - run: ./packaging/macos/build-pkg.sh
+      - uses: actions/upload-artifact@v3
+        with:
+          name: pkg
+          path: dist/*.pkg
