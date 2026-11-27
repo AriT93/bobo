@@ -162,6 +162,7 @@ func (b *Browser) Submit(ctx context.Context, selector string) error {
 	tagged, err := chromedp.Run(runCtx, chromedp.Evaluate[bool](fmt.Sprintf(`(() => {
 	  const el = document.querySelector(%q);
 	  if (!el || !el.form) return false;
+	  document.querySelectorAll("[data-bobo-submit]").forEach(e => e.removeAttribute("data-bobo-submit"));
 	  const btn = el.form.querySelector('button[type=submit], input[type=submit], button:not([type])');
 	  if (!btn) return false;
 	  btn.setAttribute("data-bobo-submit", "1");
@@ -171,7 +172,7 @@ func (b *Browser) Submit(ctx context.Context, selector string) error {
 		return fmt.Errorf("submit: %w", err)
 	}
 	if tagged {
-		defer chromedp.Do(b.tab, chromedp.Evaluate[chromedp.Void](`document.querySelectorAll("[data-bobo-submit]").forEach(e => e.removeAttribute("data-bobo-submit"))`))
+		defer b.clearSubmitMark(ctx, runCtx)
 		if err := chromedp.Do(runCtx, chromedp.Click(`[data-bobo-submit]`)); err != nil {
 			return fmt.Errorf("submit: click: %w", err)
 		}
@@ -185,6 +186,24 @@ func (b *Browser) Submit(ctx context.Context, selector string) error {
 		return fmt.Errorf("submit: %w", err)
 	}
 	return nil
+}
+
+// cleanupTimeout bounds the best-effort removal of the submit marker.
+const cleanupTimeout = 2 * time.Second
+
+// clearSubmitMark removes the temporary submit-button marker. It is best
+// effort: it is skipped when the caller cancelled or the operation's own
+// deadline passed (the page is likely wedged or gone), and otherwise gets a
+// short deadline of its own so an unresponsive page cannot hold Submit
+// open. A marker left behind is cleared by the next Submit before it tags
+// a button, so skipping is safe.
+func (b *Browser) clearSubmitMark(ctx, runCtx context.Context) {
+	if ctx.Err() != nil || runCtx.Err() != nil {
+		return
+	}
+	cleanCtx, cancel := b.opCtx(ctx, cleanupTimeout)
+	defer cancel()
+	_ = chromedp.Do(cleanCtx, chromedp.Evaluate[chromedp.Void](`document.querySelectorAll("[data-bobo-submit]").forEach(e => e.removeAttribute("data-bobo-submit"))`))
 }
 
 // CurrentURL returns the live tab's URL. It can differ from the last

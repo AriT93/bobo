@@ -434,3 +434,49 @@ func TestSnapshotNonNavigatingFormFallsBack(t *testing.T) {
 		t.Errorf("title=%q after %v", p.Title, time.Since(start))
 	}
 }
+
+// If the page's main thread hangs while the click is dispatched, Submit
+// must come back when the caller cancels instead of blocking in its
+// cleanup evaluation.
+func TestSubmitReturnsWhenCancelledOnHungPage(t *testing.T) {
+	srv := htmlServer(`<form onsubmit="return false"><input id="u" name="u"><button type="submit" onclick="var t=Date.now();while(Date.now()-t<12000);">Go</button></form>`)
+	defer srv.Close()
+	b := newTestBrowser(t)
+	ctx := context.Background()
+	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	fields, _ := b.FormFields(ctx)
+
+	cctx, cancel := context.WithCancel(ctx)
+	go func() { time.Sleep(time.Second); cancel() }()
+	start := time.Now()
+	done := make(chan error, 1)
+	go func() { done <- b.Submit(cctx, fields[0].Selector) }()
+	select {
+	case <-done:
+	case <-time.After(6 * time.Second):
+		t.Fatalf("Submit still blocked %v after cancel", time.Since(start)-time.Second)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("Submit took %v", d)
+	}
+}
+
+// A stale marker from an abandoned Submit must not redirect the next click.
+func TestSubmitClearsStaleMarker(t *testing.T) {
+	srv := htmlServer(`<form onsubmit="event.preventDefault(); document.title='b'"><input id="u" name="u"><button id="a" type="button" data-bobo-submit="1" onclick="document.title='stale'">A</button><button id="b" type="submit">B</button></form>`)
+	defer srv.Close()
+	b := newTestBrowser(t)
+	ctx := context.Background()
+	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	fields, _ := b.FormFields(ctx)
+	if err := b.Submit(ctx, fields[0].Selector); err != nil {
+		t.Fatal(err)
+	}
+	if title, _ := chromedp.Run(b.tab, chromedp.Title()); title != "b" {
+		t.Errorf("title = %q; the stale marker took the click", title)
+	}
+}
