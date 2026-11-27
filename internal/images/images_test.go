@@ -76,6 +76,71 @@ func TestPublicDial(t *testing.T) {
 	}
 }
 
+func TestPublicAddressPolicy(t *testing.T) {
+	tests := []struct {
+		name string
+		ip   string
+		zone string
+		want bool
+	}{
+		// One representative address from each special-purpose block.
+		{"this network 0/8", "0.1.2.3", "", false},
+		{"private 10/8", "10.0.0.1", "", false},
+		{"CGNAT 100.64/10", "100.64.0.1", "", false},
+		{"loopback 127/8", "127.0.0.1", "", false},
+		{"link-local 169.254/16", "169.254.1.1", "", false},
+		{"private 172.16/12", "172.16.0.1", "", false},
+		{"IETF protocol 192.0.0/24", "192.0.0.8", "", false},
+		{"documentation 192.0.2/24", "192.0.2.1", "", false},
+		{"6to4 relay 192.88.99/24", "192.88.99.1", "", false},
+		{"private 192.168/16", "192.168.1.1", "", false},
+		{"benchmark 198.18/15", "198.18.0.1", "", false},
+		{"documentation 198.51.100/24", "198.51.100.1", "", false},
+		{"documentation 203.0.113/24", "203.0.113.1", "", false},
+		{"multicast 224/4", "224.0.0.1", "", false},
+		{"reserved 240/4", "240.0.0.1", "", false},
+		{"broadcast 255.255.255.255", "255.255.255.255", "", false},
+		{"unspecified ::", "::", "", false},
+		{"loopback ::1", "::1", "", false},
+		{"unique local fc00::/7", "fd00::1", "", false},
+		{"link-local fe80::/10", "fe80::1", "", false},
+		{"multicast ff00::/8", "ff02::1", "", false},
+		{"documentation 2001:db8::/32", "2001:db8::1", "", false},
+		{"discard 100::/64", "100::1", "", false},
+
+		// Transition prefixes are refused outright, even when the embedded
+		// IPv4 address (8.8.8.8) is public.
+		{"NAT64 64:ff9b::/96", "64:ff9b::808:808", "", false},
+		{"local-use NAT64 64:ff9b:1::/48", "64:ff9b:1::1", "", false},
+		{"6to4 2002::/16", "2002:808:808::1", "", false},
+		{"Teredo 2001::/32", "2001::1", "", false},
+
+		// IPv4-mapped forms are unmapped before the IPv4 checks run.
+		{"mapped private ::ffff:10.0.0.1", "::ffff:10.0.0.1", "", false},
+		{"mapped loopback ::ffff:127.0.0.1", "::ffff:127.0.0.1", "", false},
+		{"mapped public ::ffff:8.8.8.8", "::ffff:8.8.8.8", "", true},
+
+		// Zoned addresses are refused even when the address is public.
+		{"zoned public IPv6", "2606:4700:4700::1111", "eth0", false},
+
+		// Public addresses stay allowed.
+		{"public 8.8.8.8", "8.8.8.8", "", true},
+		{"public 1.1.1.1", "1.1.1.1", "", true},
+		{"public 2606:4700:4700::1111", "2606:4700:4700::1111", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lookup := func(context.Context, string) ([]net.IPAddr, error) {
+				return []net.IPAddr{{IP: net.ParseIP(tt.ip), Zone: tt.zone}}, nil
+			}
+			_, err := publicAddresses(context.Background(), "image.test", lookup)
+			if got := err == nil; got != tt.want {
+				t.Fatalf("%s: allowed = %v, want %v (err %v)", tt.ip, got, tt.want, err)
+			}
+		})
+	}
+}
+
 func TestPrivateImageAndRedirectBlocked(t *testing.T) {
 	f := &Fetcher{}
 	if _, err := f.fetch(context.Background(), "http://127.0.0.1:1/action", "https://example.com"); err == nil {
