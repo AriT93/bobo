@@ -21,7 +21,7 @@ import (
 type Filler interface {
 	FormFields(ctx context.Context) ([]browser.Field, error)
 	FillField(ctx context.Context, origin string, f browser.Field, text string) error
-	Submit(ctx context.Context, selector string) error
+	Submit(ctx context.Context, origin string, f browser.Field) error
 	Snapshot(ctx context.Context, timeout, settle time.Duration) (*browser.Page, error)
 	CurrentURL(ctx context.Context) (string, error)
 }
@@ -40,7 +40,9 @@ func (l BrowserLoader) FormFields(ctx context.Context) ([]browser.Field, error) 
 func (l BrowserLoader) FillField(ctx context.Context, origin string, f browser.Field, text string) error {
 	return l.B.FillField(ctx, origin, f, text)
 }
-func (l BrowserLoader) Submit(ctx context.Context, sel string) error { return l.B.Submit(ctx, sel) }
+func (l BrowserLoader) Submit(ctx context.Context, origin string, f browser.Field) error {
+	return l.B.Submit(ctx, origin, f)
+}
 func (l BrowserLoader) CurrentURL(ctx context.Context) (string, error) {
 	return l.B.CurrentURL(ctx)
 }
@@ -424,7 +426,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 		timeout = 30 * time.Second
 	}
 	return func() tea.Msg {
-		var submitSel string
+		var submitField browser.Field
 		switch plan.Kind {
 		case planOTP:
 			code, err := vault.OTP(ctx, item.ID)
@@ -437,7 +439,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 			if err := filler.FillField(ctx, origin, *plan.OTP, code.Reveal()); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
-			submitSel = plan.OTP.Selector
+			submitField = *plan.OTP
 		case planUserOnly:
 			cr, err := vault.Credentials(ctx, item.ID)
 			if err != nil && !errors.Is(err, secrets.ErrNoPassword) {
@@ -452,7 +454,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 			if err := filler.FillField(ctx, origin, *plan.User, cr.Username); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
-			submitSel = plan.User.Selector
+			submitField = *plan.User
 		default:
 			cr, err := vault.Credentials(ctx, item.ID)
 			if err != nil {
@@ -472,9 +474,9 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 			if err := filler.FillField(ctx, origin, *plan.Pass, cr.Password.Reveal()); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
-			submitSel = plan.Pass.Selector
+			submitField = *plan.Pass
 		}
-		if err := filler.Submit(ctx, submitSel); err != nil {
+		if err := filler.Submit(ctx, origin, submitField); err != nil {
 			return loadedMsg{seq: seq, err: err}
 		}
 		page, err := filler.Snapshot(ctx, timeout, settle)

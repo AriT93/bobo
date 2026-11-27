@@ -166,59 +166,44 @@ func (b *Browser) FillField(ctx context.Context, origin string, f Field, text st
 	return fmt.Errorf("fill %s: could not focus the field", f.Selector)
 }
 
-// Submit submits the form that owns the control selected by selector. It
-// clicks the form's submit button when there is one, otherwise it presses
-// Enter in the control. A control outside any form gets Enter as well.
-func (b *Browser) Submit(ctx context.Context, selector string) error {
+// Submit submits the form owning f only in the scanned document. The
+// identity check and click/requestSubmit run in one JavaScript task, so a
+// navigation cannot redirect the action after validation. For controls
+// outside forms, dispatch Enter to the validated element.
+func (b *Browser) Submit(ctx context.Context, origin string, f Field) error {
+	if origin == "" || f.Origin != origin || f.Doc == "" {
+		return ErrFillAborted
+	}
 	runCtx, cancel := b.opCtx(ctx, 10*time.Second)
 	defer cancel()
+	args, _ := json.Marshal([]string{origin, f.Doc, f.Selector})
 	b.nav.markAction()
-	// Tag the submit button, if any, so the click is a real mouse event.
-	tagged, err := chromedp.Run(runCtx, chromedp.Evaluate[bool](fmt.Sprintf(`(() => {
-	  const el = document.querySelector(%q);
-	  if (!el || !el.form) return false;
-	  document.querySelectorAll("[data-bobo-submit]").forEach(e => e.removeAttribute("data-bobo-submit"));
-	  const btn = el.form.querySelector('button[type=submit], input[type=submit], button:not([type])');
-	  if (!btn) return false;
-	  btn.setAttribute("data-bobo-submit", "1");
-	  return true;
-	})()`, selector)))
+	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](`((args) => {
+ const [origin, doc, sel] = args;
+ if (location.origin !== origin || window.__boboDoc !== doc) return "stale";
+ const el = document.querySelector(sel);
+ if (!el || el.matches(":disabled")) return "stale";
+ if (el.form) {
+   // form.elements also includes submitters associated by a form attribute.
+   const btn = Array.from(el.form.elements).find(e =>
+     (e.tagName === "BUTTON" || e.tagName === "INPUT") && e.type === "submit" && !e.matches(":disabled"));
+   if (btn) btn.click();
+   else HTMLFormElement.prototype.requestSubmit.call(el.form);
+ } else {
+   el.focus();
+   for (const type of ["keydown", "keypress", "keyup"]) {
+     el.dispatchEvent(new KeyboardEvent(type, {key:"Enter", code:"Enter", keyCode:13, which:13, bubbles:true, cancelable:true}));
+   }
+ }
+ return "ok";
+})(`+string(args)+`)`))
 	if err != nil {
-		return fmt.Errorf("submit: %w", err)
+		return errors.New("submit failed")
 	}
-	if tagged {
-		defer b.clearSubmitMark(ctx, runCtx)
-		if err := chromedp.Do(runCtx, chromedp.Click(`[data-bobo-submit]`)); err != nil {
-			return fmt.Errorf("submit: click: %w", err)
-		}
-		return nil
-	}
-	err = chromedp.Do(runCtx,
-		chromedp.Focus(selector),
-		chromedp.KeyEvent("\r"),
-	)
-	if err != nil {
-		return fmt.Errorf("submit: %w", err)
+	if result != "ok" {
+		return ErrFillAborted
 	}
 	return nil
-}
-
-// cleanupTimeout bounds the best-effort removal of the submit marker.
-const cleanupTimeout = 2 * time.Second
-
-// clearSubmitMark removes the temporary submit-button marker. It is best
-// effort: it is skipped when the caller cancelled or the operation's own
-// deadline passed (the page is likely wedged or gone), and otherwise gets a
-// short deadline of its own so an unresponsive page cannot hold Submit
-// open. A marker left behind is cleared by the next Submit before it tags
-// a button, so skipping is safe.
-func (b *Browser) clearSubmitMark(ctx, runCtx context.Context) {
-	if ctx.Err() != nil || runCtx.Err() != nil {
-		return
-	}
-	cleanCtx, cancel := b.opCtx(ctx, cleanupTimeout)
-	defer cancel()
-	_ = chromedp.Do(cleanCtx, chromedp.Evaluate[chromedp.Void](`document.querySelectorAll("[data-bobo-submit]").forEach(e => e.removeAttribute("data-bobo-submit"))`))
 }
 
 // CurrentURL returns the live tab's URL. It can differ from the last

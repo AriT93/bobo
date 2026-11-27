@@ -214,7 +214,7 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 			return fail()
 		}
 		if submit {
-			if err = f.Submit(ctx, field.Selector); err != nil {
+			if err = f.Submit(ctx, field.Origin, field); err != nil {
 				return fail()
 			}
 		}

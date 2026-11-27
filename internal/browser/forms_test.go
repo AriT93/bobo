@@ -128,7 +128,7 @@ func TestFormFieldsFillSubmit(t *testing.T) {
 	if err := b.FillField(ctx, pass.Origin, *pass, "fake-pw-123"); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.Submit(ctx, pass.Selector); err != nil {
+	if err := b.Submit(ctx, pass.Origin, *pass); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -157,7 +157,7 @@ func TestFormFieldsFillSubmit(t *testing.T) {
 		t.Fatal(err)
 	}
 	mu.Unlock()
-	if err := b.Submit(ctx, q.Selector); err != nil {
+	if err := b.Submit(ctx, q.Origin, q); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond)
@@ -211,7 +211,7 @@ func TestSnapshotAfterSubmitNavigation(t *testing.T) {
 	if err := b.FillField(ctx, fields[1].Origin, fields[1], "fake-pw"); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.Submit(ctx, fields[1].Selector); err != nil {
+	if err := b.Submit(ctx, fields[1].Origin, fields[1]); err != nil {
 		t.Fatal(err)
 	}
 	p, err := b.Snapshot(ctx, 15*time.Second, time.Second)
@@ -399,7 +399,7 @@ func TestSnapshotWaitsForSlowSubmission(t *testing.T) {
 	if err != nil || len(fields) != 1 {
 		t.Fatalf("fields %+v err %v", fields, err)
 	}
-	if err := b.Submit(ctx, fields[0].Selector); err != nil {
+	if err := b.Submit(ctx, fields[0].Origin, fields[0]); err != nil {
 		t.Fatal(err)
 	}
 	p, err := b.Snapshot(ctx, 20*time.Second, 200*time.Millisecond)
@@ -422,7 +422,7 @@ func TestSnapshotNonNavigatingFormFallsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	fields, _ := b.FormFields(ctx)
-	if err := b.Submit(ctx, fields[0].Selector); err != nil {
+	if err := b.Submit(ctx, fields[0].Origin, fields[0]); err != nil {
 		t.Fatal(err)
 	}
 	start := time.Now()
@@ -452,7 +452,7 @@ func TestSubmitReturnsWhenCancelledOnHungPage(t *testing.T) {
 	go func() { time.Sleep(time.Second); cancel() }()
 	start := time.Now()
 	done := make(chan error, 1)
-	go func() { done <- b.Submit(cctx, fields[0].Selector) }()
+	go func() { done <- b.Submit(cctx, fields[0].Origin, fields[0]) }()
 	select {
 	case <-done:
 	case <-time.After(6 * time.Second):
@@ -473,7 +473,7 @@ func TestSubmitClearsStaleMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	fields, _ := b.FormFields(ctx)
-	if err := b.Submit(ctx, fields[0].Selector); err != nil {
+	if err := b.Submit(ctx, fields[0].Origin, fields[0]); err != nil {
 		t.Fatal(err)
 	}
 	if title, _ := chromedp.Run(b.tab, chromedp.Title()); title != "b" {
@@ -526,5 +526,108 @@ func TestInteractiveControls(t *testing.T) {
 	page, err = b.Snapshot(ctx, 10*time.Second, 100*time.Millisecond)
 	if err != nil || page.Title != "submitted" {
 		t.Fatalf("snapshot=%+v err=%v", page, err)
+	}
+}
+
+// Reloads and cross-origin navigation reuse selectors, but must not reuse
+// the authority to submit. Cover both submit-button and no-button forms.
+func TestSubmitRefusesReplacedDocument(t *testing.T) {
+	for _, button := range []bool{false, true} {
+		for _, crossOrigin := range []bool{false, true} {
+			name := "no-button"
+			if button {
+				name = "button"
+			}
+			if crossOrigin {
+				name += "/other-origin"
+			} else {
+				name += "/same-origin"
+			}
+			t.Run(name, func(t *testing.T) {
+				markup := `<form onsubmit="event.preventDefault();window.actions++"><input id="q">`
+				if button {
+					markup += `<button onclick="window.actions++">Go</button>`
+				}
+				markup += `</form><script>window.actions=0</script>`
+				a := htmlServer(markup)
+				defer a.Close()
+				dest := a.URL
+				if crossOrigin {
+					other := htmlServer(markup)
+					defer other.Close()
+					dest = other.URL
+				}
+				b := newTestBrowser(t)
+				ctx := context.Background()
+				if _, err := b.Load(ctx, a.URL, 20*time.Second, 100*time.Millisecond); err != nil {
+					t.Fatal(err)
+				}
+				fields, err := b.FormFields(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				f := fields[0]
+				if err := b.FillField(ctx, f.Origin, f, "search"); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := b.Load(ctx, dest, 20*time.Second, 100*time.Millisecond); err != nil {
+					t.Fatal(err)
+				}
+				if err := b.Submit(ctx, f.Origin, f); !errors.Is(err, ErrFillAborted) {
+					t.Fatalf("stale Submit=%v", err)
+				}
+				actions, err := chromedp.Run(b.tab, chromedp.Evaluate[int](`window.actions`))
+				if err != nil || actions != 0 {
+					t.Fatalf("replacement document was acted on: actions=%d err=%v", actions, err)
+				}
+				// A new scan grants authority only to the current document.
+				fields, err = b.FormFields(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				f = fields[0]
+				if err := b.Submit(ctx, f.Origin, f); err != nil {
+					t.Fatal(err)
+				}
+				actions, err = chromedp.Run(b.tab, chromedp.Evaluate[int](`window.actions`))
+				if err != nil || actions == 0 {
+					t.Fatalf("fresh Submit did not act: %d %v", actions, err)
+				}
+			})
+		}
+	}
+}
+func TestSubmitRefusesInvalidIdentity(t *testing.T) {
+	srv := htmlServer(`<input id="q" onkeydown="window.actions++"><script>window.actions=0</script>`)
+	defer srv.Close()
+	b := newTestBrowser(t)
+	ctx := context.Background()
+	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	fields, err := b.FormFields(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*Field){func(f *Field) { f.Doc = "" }, func(f *Field) { f.Doc = "stale" }, func(f *Field) { f.Origin = "https://other.example" }} {
+		f := fields[0]
+		change(&f)
+		if err := b.Submit(ctx, f.Origin, f); !errors.Is(err, ErrFillAborted) {
+			t.Fatalf("invalid identity accepted: %v", err)
+		}
+	}
+	if err := b.Submit(ctx, "https://other.example", fields[0]); !errors.Is(err, ErrFillAborted) {
+		t.Fatalf("caller origin ignored: %v", err)
+	}
+	actions, err := chromedp.Run(b.tab, chromedp.Evaluate[int](`window.actions`))
+	if err != nil || actions != 0 {
+		t.Fatalf("invalid identity dispatched Enter: %d %v", actions, err)
+	}
+	if err := b.Submit(ctx, fields[0].Origin, fields[0]); err != nil {
+		t.Fatal(err)
+	}
+	actions, err = chromedp.Run(b.tab, chromedp.Evaluate[int](`window.actions`))
+	if err != nil || actions != 1 {
+		t.Fatalf("fresh identity did not dispatch Enter: %d %v", actions, err)
 	}
 }
