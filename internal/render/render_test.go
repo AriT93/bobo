@@ -49,3 +49,35 @@ func TestLinks(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestLinkMarkerNeedsVisibleText(t *testing.T) {
+	cases := []struct{ name, input, want string }{
+		{"icon link without alt", `<a href="/x"><img src="i.png"></a> <a href="/x">Title</a>`, "Title[1]"},
+		{"whitespace-only anchor", `<a href="/x">  </a>Text`, "Text"},
+		{"anchor with text", `<a href="/x">Go</a>`, "Go[1]"},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			d := Render(parse(t, tt.input), Options{Width: 20})
+			if got := strings.Join(d.Plain, "\n"); got != tt.want {
+				t.Errorf("got %q; want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLinkWithoutVisibleTextKeepsLink(t *testing.T) {
+	d := Render(parse(t, `<a href="/x"><img src="i.png"></a> <a href="/x">Title</a>`), Options{Width: 20})
+	if len(d.Links) != 1 || d.Links[0].N != 1 || d.Links[0].Line != 0 {
+		t.Fatalf("links: %#v", d.Links)
+	}
+}
+
+func TestLinkedImageBlockKeepsMarker(t *testing.T) {
+	img := func(string, int) ([]string, bool) { return []string{"IMG"}, true }
+	base, _ := url.Parse("https://ex.test/")
+	d := Render(parse(t, `<a href="/x"><img src="i.png"></a>`), Options{Width: 20, Base: base, Image: img})
+	if got := strings.Join(d.Lines, "\n"); got != "IMG\n[1]" {
+		t.Fatalf("got %q; want %q", got, "IMG\n[1]")
+	}
+}
