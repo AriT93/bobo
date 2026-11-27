@@ -64,7 +64,7 @@ func TestFillDoesNotLeakToLogOrListing(t *testing.T) {
 		t.Fatal(err)
 	}
 	fields, _ := b.FormFields(ctx)
-	if err := b.FillField(ctx, fields[0].Selector, secret); err != nil {
+	if err := b.FillField(ctx, fields[0].Origin, fields[0], secret); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := b.FormFields(ctx)
@@ -72,7 +72,9 @@ func TestFillDoesNotLeakToLogOrListing(t *testing.T) {
 		t.Error("secret leaked to log or field listing")
 	}
 	// An error path (no such element) must not echo the secret either.
-	err = b.FillField(ctx, "#missing", secret)
+	missing := fields[0]
+	missing.Selector = "#missing"
+	err = b.FillField(ctx, missing.Origin, missing, secret)
 	if err == nil || strings.Contains(err.Error(), secret) {
 		t.Errorf("err = %v", err)
 	}

@@ -43,13 +43,24 @@ func (f *fakeBrowser) Load(ctx context.Context, url string) (*browser.Page, erro
 	return page("https://example.com/login", "<html><body><p>login</p></body></html>"), nil
 }
 func (f *fakeBrowser) FormFields(context.Context) ([]browser.Field, error) {
-	return f.fields, f.fieldsE
+	out := make([]browser.Field, len(f.fields))
+	copy(out, f.fields)
+	for i := range out {
+		if out[i].Origin == "" {
+			out[i].Origin = "https://example.com"
+		}
+		out[i].Doc = "doc1"
+	}
+	return out, f.fieldsE
 }
-func (f *fakeBrowser) FillField(_ context.Context, sel, text string) error {
+func (f *fakeBrowser) FillField(_ context.Context, origin string, fld browser.Field, text string) error {
+	if fld.Origin != origin {
+		return browser.ErrFillAborted
+	}
 	if f.filled == nil {
 		f.filled = map[string]string{}
 	}
-	f.filled[sel] = text
+	f.filled[fld.Selector] = text
 	return nil
 }
 func (f *fakeBrowser) Submit(_ context.Context, sel string) error { f.submit = sel; return nil }
@@ -169,7 +180,7 @@ func TestLoginSingleItem(t *testing.T) {
 	if m.cur.url != "https://example.com/home" {
 		t.Errorf("did not show post-login page: %s", m.cur.url)
 	}
-	if m.lastItem["example.com"] != "aaa111" {
+	if m.lastItem["https://example.com"] != "aaa111" {
 		t.Error("item not remembered")
 	}
 	screen := m.View().Content
@@ -206,7 +217,7 @@ func TestLoginPicker(t *testing.T) {
 	}
 	mm, cmd = m.Update(key("enter"))
 	m = run(mm.(Model), cmd)
-	if m.pick != nil || fb.submit != "#p" || m.lastItem["example.com"] != "bbb222" {
+	if m.pick != nil || fb.submit != "#p" || m.lastItem["https://example.com"] != "bbb222" {
 		t.Errorf("pick=%v submit=%q last=%v", m.pick, fb.submit, m.lastItem)
 	}
 }
@@ -329,5 +340,82 @@ func TestLoginSameSiteMatchNeedsConfirmation(t *testing.T) {
 	}
 	if m.pick == nil {
 		t.Fatal("picker not shown")
+	}
+}
+
+func TestOriginOfURL(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://Example.com/x":      "https://example.com",
+		"https://example.com:443/x":  "https://example.com",
+		"https://example.com:8443/x": "https://example.com:8443",
+		"http://example.com:80/":     "http://example.com",
+		"http://localhost:8080/":     "http://localhost:8080",
+		"http://[::1]:9/":            "http://[::1]:9",
+		"about:blank":                "",
+		"file:///etc/passwd":         "",
+		"https:///nohost":            "",
+	} {
+		if got := originOfURL(in); got != want {
+			t.Errorf("originOfURL(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Same host, different port is a different party: the tab moving from
+// :443 to :8443 between lookup and fill must not receive credentials.
+func TestLoginStopsOnPortChangeBeforeFill(t *testing.T) {
+	fb := &fakeBrowser{fields: loginFields, liveSeq: []string{
+		"https://example.com/login", "https://example.com/login", "https://example.com:8443/login"}}
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{exampleItem(0)}})
+	m = run(m, (&m).startLogin())
+	if len(fb.filled) != 0 || fb.submit != "" {
+		t.Fatalf("filled after port change: %v", fb.filled)
+	}
+	if !strings.Contains(m.status, "page moved") || !strings.Contains(m.status, ":8443") {
+		t.Errorf("status: %q", m.status)
+	}
+}
+
+// A tab already on another port than the page shown is refused outright.
+func TestLoginRefusesWhenLiveTabOnOtherPort(t *testing.T) {
+	fb := &fakeBrowser{fields: loginFields, live: "https://example.com:8443/login"}
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{exampleItem(0)}})
+	m = run(m, (&m).startLogin())
+	if len(fb.filled) != 0 {
+		t.Fatalf("filled despite port mismatch: %v", fb.filled)
+	}
+	if !strings.Contains(m.status, ":8443") {
+		t.Errorf("status: %q", m.status)
+	}
+}
+
+// A scheme change on the same host (https -> http on loopback is still
+// "secure" for testing) is a different origin and must be refused.
+func TestLoginStopsOnSchemeChange(t *testing.T) {
+	fb := &fakeBrowser{fields: loginFields, liveSeq: []string{
+		"https://localhost/login", "https://localhost/login", "http://localhost/login"}}
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{exampleItem(0)}})
+	m.cur.url = "https://localhost/login"
+	m = run(m, (&m).startLogin())
+	if len(fb.filled) != 0 {
+		t.Fatalf("filled after scheme change: %v", fb.filled)
+	}
+}
+
+// Fields scanned in a different origin than the one the tab reported must
+// never be filled.
+func TestLoginRefusesFieldsFromOtherOrigin(t *testing.T) {
+	flds := append([]browser.Field(nil), loginFields...)
+	for i := range flds {
+		flds[i].Origin = "https://example.com:8443"
+	}
+	fb := &fakeBrowser{fields: flds}
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{exampleItem(0)}})
+	m = run(m, (&m).startLogin())
+	if len(fb.filled) != 0 {
+		t.Fatalf("filled fields from another origin: %v", fb.filled)
+	}
+	if !strings.Contains(m.status, ":8443") {
+		t.Errorf("status: %q", m.status)
 	}
 }

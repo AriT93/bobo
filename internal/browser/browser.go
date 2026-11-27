@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
 
@@ -51,6 +53,71 @@ type Browser struct {
 	cancelTab   context.CancelFunc
 	cancelAlloc context.CancelFunc
 	closeOnce   sync.Once
+	nav         navState
+}
+
+// navState follows main-frame navigation so Snapshot can tell a result
+// page from the document that was on screen when a form was submitted.
+type navState struct {
+	mu      sync.Mutex
+	starts  int  // navigations started since the browser opened
+	loading bool // a main-frame load is in flight
+	base    int  // starts when the last action (Submit) began; -1 when unset
+}
+
+func (n *navState) snapshot() (starts int, loading bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.starts, n.loading
+}
+
+// markAction remembers the navigation count before an action that may
+// navigate (a form submission).
+func (n *navState) markAction() {
+	n.mu.Lock()
+	n.base = n.starts
+	n.mu.Unlock()
+}
+
+// takeBase returns the count recorded by markAction, or the current count
+// when no action was marked, and clears the mark.
+func (n *navState) takeBase() int {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	base := n.base
+	if base < 0 {
+		base = n.starts
+	}
+	n.base = -1
+	return base
+}
+
+func (b *Browser) watchNavigation() error {
+	target := chromedp.FromContext(b.tab).Target
+	return chromedp.Listen(b.tab, func(ev any) {
+		isMain := func(id cdp.FrameID) bool { return target == nil || string(id) == string(target.TargetID) }
+		b.nav.mu.Lock()
+		defer b.nav.mu.Unlock()
+		switch e := ev.(type) {
+		case *page.EventFrameStartedNavigating:
+			if isMain(e.FrameID) {
+				b.nav.starts++
+				b.nav.loading = true
+			}
+		case *page.EventFrameStartedLoading:
+			if isMain(e.FrameID) {
+				b.nav.loading = true
+			}
+		case *page.EventFrameNavigated:
+			if e.Frame != nil && e.Frame.ParentID == "" {
+				b.nav.starts++
+			}
+		case *page.EventFrameStoppedLoading:
+			if isMain(e.FrameID) {
+				b.nav.loading = false
+			}
+		}
+	})
 }
 
 // DefaultUserAgent avoids the "HeadlessChrome" token, which some sites
@@ -137,7 +204,14 @@ func New(opts Options) (*Browser, error) {
 		}
 		return nil, fmt.Errorf("start chromium %s: %w", execPath, err)
 	}
-	return &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc}, nil
+	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc}
+	b.nav.base = -1
+	if err := b.watchNavigation(); err != nil {
+		cancelTab()
+		cancelAlloc()
+		return nil, fmt.Errorf("watch navigation: %w", err)
+	}
+	return b, nil
 }
 
 // Close shuts down the tab and the Chromium process.
@@ -180,22 +254,63 @@ func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Dur
 	return b.capture(url, start)
 }
 
+// navStartWait bounds how long Snapshot waits for a navigation to begin
+// after an action. Forms that never navigate (script-handled) fall back to
+// the settle heuristic after this long.
+const navStartWait = 1500 * time.Millisecond
+
 // Snapshot waits for the current page to settle and captures it without
 // navigating. Use it after an action (such as submitting a form) that
-// changes the page. A short pause first lets a pending navigation begin so
-// the old document is not mistaken for the result.
+// changes the page. It first waits for a navigation that began after the
+// action (Submit marks the starting point) and for that load to finish, so
+// a slow response does not leave the old document mistaken for the result;
+// when no navigation begins within navStartWait it falls back to settling
+// the current document.
 func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (*Page, error) {
 	start := time.Now()
 	runCtx, cancel := context.WithTimeout(b.tab, timeout)
 	defer cancel()
 	stop := context.AfterFunc(ctx, cancel)
 	defer stop()
-	select {
-	case <-runCtx.Done():
-	case <-time.After(500 * time.Millisecond):
-	}
+	b.waitNavigation(runCtx, b.nav.takeBase())
 	waitSettled(runCtx, max(settle, 600*time.Millisecond))
 	return b.capture("", start)
+}
+
+// waitNavigation waits up to navStartWait for a main-frame navigation
+// newer than base, then for its load to finish (bounded by ctx).
+func (b *Browser) waitNavigation(ctx context.Context, base int) {
+	const tick = 25 * time.Millisecond
+	deadline := time.Now().Add(navStartWait)
+	for {
+		starts, _ := b.nav.snapshot()
+		if starts > base {
+			break
+		}
+		if time.Now().After(deadline) {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(tick):
+		}
+	}
+	// Redirects can leave brief gaps between loads; require the loading
+	// flag to stay clear for a few consecutive polls.
+	idle := 0
+	for idle < 4 {
+		if _, loading := b.nav.snapshot(); loading {
+			idle = 0
+		} else {
+			idle++
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(tick):
+		}
+	}
 }
 
 // capture reads the DOM with a fresh short deadline so a slow page still
