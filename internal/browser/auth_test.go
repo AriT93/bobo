@@ -9,6 +9,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/chromedp/cdproto/fetch"
+	"github.com/chromedp/cdproto/network"
 )
 
 const authUser, authPass = "alice", "FAKE-PW-do-not-leak"
@@ -160,5 +163,82 @@ func TestBasicAuthPasswordNotLogged(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), authPass) {
 		t.Error("password reached the diagnostics log")
+	}
+}
+
+// A page on origin A that embeds resources from origin B demanding basic
+// auth must not be able to raise a prompt: the challenge is cancelled, the
+// handler is never asked, and the block is reported (#28).
+func TestBasicAuthCrossOriginSubresourcesAreBlocked(t *testing.T) {
+	var mu sync.Mutex
+	var gotCreds bool
+	hits := 0
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		hits++
+		if _, _, ok := r.BasicAuth(); ok {
+			gotCreds = true
+		}
+		w.Header().Set("WWW-Authenticate", `Basic realm="Your bank"`)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer other.Close()
+	top := htmlServer(`<html><title>top</title><body><p>top page text</p>
+<img src="` + other.URL + `/a.png"><script src="` + other.URL + `/a.js"></script>
+<iframe src="` + other.URL + `/frame"></iframe></body></html>`)
+	defer top.Close()
+
+	b := newTestBrowser(t)
+	var ac authCalls
+	var bmu sync.Mutex
+	var blocked []AuthChallenge
+	b.OnAuthBlocked(func(c AuthChallenge) { bmu.Lock(); blocked = append(blocked, c); bmu.Unlock() })
+	if err := b.SetAuthHandler(ac.handler(AuthResponse{Username: authUser, Password: authPass})); err != nil {
+		t.Fatal(err)
+	}
+	p, err := b.Load(context.Background(), top.URL, 20*time.Second, 500*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Title != "top" {
+		t.Fatalf("title %q", p.Title)
+	}
+	if ac.n() != 0 {
+		t.Fatalf("handler asked %d time(s) for cross-origin subresources: %+v", ac.n(), ac.calls)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if hits == 0 {
+		t.Skip("embedded resources were never requested")
+	}
+	if gotCreds {
+		t.Error("credentials were sent to the cross-origin server")
+	}
+	bmu.Lock()
+	defer bmu.Unlock()
+	if len(blocked) == 0 || blocked[0].Origin != other.URL || blocked[0].Realm != "Your bank" {
+		t.Errorf("block not reported: %+v", blocked)
+	}
+}
+
+func TestMayPromptOnlyMainFrameDocumentOfChallengerOrigin(t *testing.T) {
+	b := newNavBrowser()
+	b.tab = context.Background() // no target: frame check is skipped
+	mk := func(rt network.ResourceType, url string) *fetch.EventAuthRequired {
+		return &fetch.EventAuthRequired{ResourceType: rt, Request: &network.Request{URL: url}}
+	}
+	c := AuthChallenge{Origin: "https://Wall.test:443"}
+	if !b.mayPrompt(mk(network.ResourceTypeDocument, "https://wall.test/x"), c) {
+		t.Error("main document of the challenger refused")
+	}
+	for name, e := range map[string]*fetch.EventAuthRequired{
+		"image":        mk(network.ResourceTypeImage, "https://wall.test/x.png"),
+		"script":       mk(network.ResourceTypeScript, "https://wall.test/x.js"),
+		"other origin": mk(network.ResourceTypeDocument, "https://evil.test/x"),
+	} {
+		if b.mayPrompt(e, c) {
+			t.Errorf("%s challenge allowed", name)
+		}
 	}
 }

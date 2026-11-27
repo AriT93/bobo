@@ -73,8 +73,9 @@ const (
 	inputOpen
 	inputFind
 	inputFollow
-	inputAuthUser // HTTP auth username prompt
-	inputAuthPass // HTTP auth password prompt (masked)
+	inputAuthUser    // HTTP auth username prompt
+	inputAuthPass    // HTTP auth password prompt (masked)
+	inputAuthConfirm // confirm sending a password over plain http
 )
 
 const maxHistory = 50
@@ -132,6 +133,8 @@ type Model struct {
 	authReq   *AuthRequest   // challenge being answered
 	authQueue []*AuthRequest // challenges waiting behind it
 	authUser  string         // username typed so far (password prompt)
+	authPass  string         // password held while awaiting http confirmation
+	authNote  string         // blocked-challenge note to show once a load settles
 }
 
 var (
@@ -218,6 +221,7 @@ func (m *Model) load(url string, reload bool) tea.Cmd {
 	seq := m.seq
 	m.loading = true
 	m.loadingTo = url
+	m.authNote = ""
 	m.setStatus("", false)
 	loader := m.loader
 	start := m.cfg.StartLoader
@@ -497,6 +501,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		default:
 			m.setStatus(fmt.Sprintf("loaded in %s", msg.entry.page.Elapsed.Round(10*time.Millisecond)), false)
 		}
+		if m.authNote != "" {
+			m.setStatus(m.status+"; "+m.authNote, true)
+			m.authNote = ""
+		}
 		return m, nil
 
 	case tea.MouseWheelMsg:
@@ -546,7 +554,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if m.inputKind == inputAuthUser || m.inputKind == inputAuthPass {
+	if m.inputKind == inputAuthUser || m.inputKind == inputAuthPass || m.inputKind == inputAuthConfirm {
 		if mm, cmd, handled := m.updateAuthInput(msg); handled {
 			return mm, cmd
 		}

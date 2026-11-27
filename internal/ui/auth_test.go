@@ -251,3 +251,86 @@ func dropWait(cmd tea.Cmd) tea.Cmd {
 		return msg
 	}
 }
+
+// Typing a password for a plain-http origin shows a warning and needs an
+// explicit y before anything is sent (#28).
+func TestAuthHTTPWarnsAndRequiresConfirmation(t *testing.T) {
+	m, _ := newAuthModel(t, nil)
+	req := newReq(browser.AuthChallenge{Origin: "http://wall.test", Realm: "vault"})
+	mm, _ := m.Update(authRequestMsg{req})
+	m = mm.(Model)
+	if !strings.Contains(m.input.Prompt, "unencrypted") {
+		t.Fatalf("no warning in username prompt: %q", m.input.Prompt)
+	}
+	m = typeText(m, "alice")
+	m, _ = press(m, "enter")
+	m = typeText(m, fakePW)
+	m, _ = press(m, "enter")
+	if m.inputKind != inputAuthConfirm || !strings.Contains(m.View().Content, "send password in clear") {
+		t.Fatalf("no confirmation asked: kind=%v", m.inputKind)
+	}
+	select {
+	case r := <-req.reply:
+		t.Fatalf("answered before confirmation: %+v", r)
+	default:
+	}
+	if strings.Contains(m.View().Content+m.status, fakePW) {
+		t.Fatal("password on screen")
+	}
+	m, _ = press(m, "y")
+	got := reply(t, req)
+	if got.Cancel || got.Username != "alice" || got.Password != fakePW {
+		t.Fatalf("response %+v", got)
+	}
+	if m.authPass != "" || m.authReq != nil {
+		t.Error("password retained after sending")
+	}
+}
+
+func TestAuthHTTPConfirmationDeclinedCancels(t *testing.T) {
+	for _, k := range []string{"n", "esc", "enter"} {
+		m, _ := newAuthModel(t, nil)
+		req := newReq(browser.AuthChallenge{Origin: "http://wall.test"})
+		mm, _ := m.Update(authRequestMsg{req})
+		m = typeText(mm.(Model), "alice")
+		m, _ = press(m, "enter")
+		m = typeText(m, fakePW)
+		m, _ = press(m, "enter")
+		m, _ = press(m, k)
+		if got := reply(t, req); !got.Cancel || got.Password != "" {
+			t.Fatalf("key %q did not cancel: %+v", k, got)
+		}
+		if m.authPass != "" {
+			t.Errorf("key %q: password retained", k)
+		}
+	}
+}
+
+func TestAuthLoopbackHTTPNeedsNoWarning(t *testing.T) {
+	m, _ := newAuthModel(t, nil)
+	req := newReq(browser.AuthChallenge{Origin: "http://127.0.0.1:8080"})
+	mm, _ := m.Update(authRequestMsg{req})
+	m = mm.(Model)
+	if strings.Contains(m.input.Prompt, "unencrypted") {
+		t.Errorf("loopback warned: %q", m.input.Prompt)
+	}
+	m = typeText(m, "a")
+	m, _ = press(m, "enter")
+	m = typeText(m, "b")
+	m, _ = press(m, "enter")
+	if got := reply(t, req); got.Cancel || got.Password != "b" {
+		t.Fatalf("response %+v", got)
+	}
+}
+
+func TestAuthBlockedChallengeOnlyReports(t *testing.T) {
+	m, _ := newAuthModel(t, nil)
+	mm, _ := m.Update(authRequestMsg{&AuthRequest{Challenge: basicChallenge, blocked: true}})
+	m = mm.(Model)
+	if m.inputKind != inputNone || m.authReq != nil {
+		t.Fatal("blocked challenge opened a prompt")
+	}
+	if !strings.Contains(m.status, "blocked sign-in request") || !strings.Contains(m.status, "wall.test") {
+		t.Errorf("status %q", m.status)
+	}
+}

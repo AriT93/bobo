@@ -2,11 +2,13 @@ package browser
 
 import (
 	"context"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/chromedp/cdproto/fetch"
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -42,12 +44,22 @@ type AuthHandler func(ctx context.Context, c AuthChallenge) AuthResponse
 type authState struct {
 	mu       sync.Mutex
 	handler  AuthHandler
+	blocked  func(AuthChallenge)
 	creds    map[string]AuthResponse // origin -> accepted-so-far credentials
 	answered map[fetch.RequestID]bool
 	clock    *opClock
 }
 
 const maxAnswered = 512
+
+// OnAuthBlocked registers f, called (from another goroutine) for each
+// challenge that was refused without asking because it did not come from the
+// top-level page's own document request.
+func (b *Browser) OnAuthBlocked(f func(AuthChallenge)) {
+	b.auth.mu.Lock()
+	b.auth.blocked = f
+	b.auth.mu.Unlock()
+}
 
 // SetAuthHandler enables the CDP Fetch domain with handleAuthRequests and
 // answers challenges from h. Credentials are cached per origin for the life
@@ -93,7 +105,18 @@ func (b *Browser) answerAuth(e *fetch.EventAuthRequired) {
 		c = AuthChallenge{Origin: e.AuthChallenge.Origin, Realm: e.AuthChallenge.Realm,
 			Scheme: e.AuthChallenge.Scheme, Proxy: e.AuthChallenge.Source == fetch.AuthChallengeSourceProxy}
 	}
-	resp := b.decideAuth(e.RequestID, c)
+	var resp AuthResponse
+	if b.mayPrompt(e, c) {
+		resp = b.decideAuth(e.RequestID, c)
+	} else {
+		resp = AuthResponse{Cancel: true}
+		b.auth.mu.Lock()
+		blocked := b.auth.blocked
+		b.auth.mu.Unlock()
+		if blocked != nil {
+			blocked(c)
+		}
+	}
 	params := &fetch.AuthChallengeResponse{Response: fetch.AuthChallengeResponseResponseCancelAuth}
 	if !resp.Cancel {
 		params = &fetch.AuthChallengeResponse{Response: fetch.AuthChallengeResponseResponseProvideCredentials,
@@ -103,6 +126,51 @@ func (b *Browser) answerAuth(e *fetch.EventAuthRequired) {
 	// the params must never reach a log.
 	_, _ = chromedp.Call(b.tab, fetch.ContinueWithAuth,
 		fetch.ContinueWithAuthParams{RequestID: e.RequestID, AuthChallengeResponse: params})
+}
+
+// mayPrompt reports whether a challenge may reach the user or the credential
+// cache: only the main frame's own document request, and for servers (not
+// proxies) only when the challenger is the origin being loaded. Subresources
+// and subframes, which a page can point at any origin, are refused so a page
+// cannot raise a login prompt for an origin and realm of its choosing.
+func (b *Browser) mayPrompt(e *fetch.EventAuthRequired, c AuthChallenge) bool {
+	if e.ResourceType != network.ResourceTypeDocument {
+		return false
+	}
+	if cc := chromedp.FromContext(b.tab); cc != nil && cc.Target != nil && string(e.FrameID) != string(cc.Target.TargetID) {
+		return false
+	}
+	if c.Proxy {
+		return true
+	}
+	if e.Request == nil {
+		return false
+	}
+	o := normOrigin(c.Origin)
+	return o != "" && o == normOrigin(e.Request.URL)
+}
+
+// normOrigin returns scheme://host[:port] lower-cased with default ports
+// dropped, or "" for anything but a well-formed http(s) URL.
+func normOrigin(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	scheme, host, port := strings.ToLower(u.Scheme), strings.ToLower(u.Hostname()), u.Port()
+	if (scheme != "http" && scheme != "https") || host == "" {
+		return ""
+	}
+	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
+		port = ""
+	}
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	if port != "" {
+		host += ":" + port
+	}
+	return scheme + "://" + host
 }
 
 func (b *Browser) decideAuth(id fetch.RequestID, c AuthChallenge) AuthResponse {

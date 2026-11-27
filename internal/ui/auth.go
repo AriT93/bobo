@@ -18,6 +18,9 @@ import (
 type AuthRequest struct {
 	Challenge browser.AuthChallenge
 	reply     chan browser.AuthResponse // buffered; answered at most once
+	// blocked marks a challenge that was refused without a prompt; the
+	// model only reports it.
+	blocked bool
 }
 
 func (r *AuthRequest) answer(resp browser.AuthResponse) {
@@ -52,6 +55,17 @@ func (b *AuthBroker) Handle(ctx context.Context, c browser.AuthChallenge) browse
 	case <-ctx.Done():
 		return cancelled
 	}
+}
+
+// Blocked is the browser.Options.AuthBlocked hook: it tells the UI that a
+// challenge was cancelled automatically so it can say so in the status line.
+func (b *AuthBroker) Blocked(c browser.AuthChallenge) {
+	go func() {
+		select {
+		case b.ch <- &AuthRequest{Challenge: c, blocked: true}:
+		case <-time.After(5 * time.Second):
+		}
+	}()
 }
 
 type authRequestMsg struct{ req *AuthRequest }
@@ -109,6 +123,14 @@ func authLabel(c browser.AuthChallenge) string {
 
 // enqueueAuth adds a challenge and starts it when no other is active.
 func (m *Model) enqueueAuth(req *AuthRequest) tea.Cmd {
+	if req.blocked {
+		m.authNote = "blocked sign-in request from " + authLabel(req.Challenge) + " (not the page you opened)"
+		if !m.loading {
+			m.setStatus(m.authNote, true)
+			m.authNote = ""
+		}
+		return nil
+	}
 	m.authQueue = append(m.authQueue, req)
 	return m.beginAuth()
 }
@@ -180,12 +202,28 @@ func (m *Model) fetchAuthCreds(req *AuthRequest, item secrets.Item) tea.Cmd {
 func (m *Model) promptAuthUser() tea.Cmd {
 	m.authUser = ""
 	prompt := "user for " + authLabel(m.authReq.Challenge) + ": "
+	if m.authInsecure() {
+		prompt = "WARNING: unencrypted http, password is sent in clear. " + prompt
+	}
 	if m.authReq.Challenge.Retry {
 		prompt = "rejected, try again. " + prompt
 	}
 	cmd := m.startInput(inputAuthUser, prompt, "")
 	m.input.EchoMode = textinput.EchoNormal
 	return cmd
+}
+
+// authInsecure reports whether the active challenge is for plain http to a
+// non-loopback host, where a typed password crosses the network in clear.
+func (m *Model) authInsecure() bool {
+	return m.authReq != nil && !secureForCredentials(m.authReq.Challenge.Origin)
+}
+
+// promptAuthConfirm holds the typed password and asks for an explicit key
+// before it is sent unencrypted.
+func (m *Model) promptAuthConfirm() tea.Cmd {
+	m.authPass = m.input.Value()
+	return m.startInput(inputAuthConfirm, "UNENCRYPTED http to "+cleanText(m.authReq.Challenge.Origin, 60)+": send password in clear? y = send, any other key cancels ", "")
 }
 
 func (m *Model) promptAuthPass() tea.Cmd {
@@ -200,7 +238,7 @@ func (m *Model) finishAuth(resp browser.AuthResponse) tea.Cmd {
 	if m.authReq != nil {
 		m.authReq.answer(resp)
 	}
-	m.authReq, m.authUser = nil, ""
+	m.authReq, m.authUser, m.authPass = nil, "", ""
 	m.input.SetValue("")
 	m.input.EchoMode = textinput.EchoNormal
 	m.inputKind = inputNone
@@ -210,6 +248,14 @@ func (m *Model) finishAuth(resp browser.AuthResponse) tea.Cmd {
 
 // updateAuthInput handles enter and esc in the credential prompts.
 func (m Model) updateAuthInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
+	if m.inputKind == inputAuthConfirm {
+		if msg.String() == "y" {
+			return m, m.finishAuth(browser.AuthResponse{Username: m.authUser, Password: m.authPass}), true
+		}
+		cmd := m.finishAuth(browser.AuthResponse{Cancel: true})
+		m.setStatus("authentication cancelled", false)
+		return m, cmd, true
+	}
 	switch msg.String() {
 	case "esc", "ctrl+g", "ctrl+c":
 		cmd := m.finishAuth(browser.AuthResponse{Cancel: true})
@@ -219,6 +265,9 @@ func (m Model) updateAuthInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 		if m.inputKind == inputAuthUser {
 			m.authUser = m.input.Value()
 			return m, m.promptAuthPass(), true
+		}
+		if m.authInsecure() {
+			return m, m.promptAuthConfirm(), true
 		}
 		resp := browser.AuthResponse{Username: m.authUser, Password: m.input.Value()}
 		return m, m.finishAuth(resp), true
