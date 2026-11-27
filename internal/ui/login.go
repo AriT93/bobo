@@ -23,6 +23,7 @@ type Filler interface {
 	FillField(ctx context.Context, selector, text string) error
 	Submit(ctx context.Context, selector string) error
 	Snapshot(ctx context.Context, timeout, settle time.Duration) (*browser.Page, error)
+	CurrentURL(ctx context.Context) (string, error)
 }
 
 // Vault looks up logins. *secrets.Client satisfies it.
@@ -40,6 +41,9 @@ func (l BrowserLoader) FillField(ctx context.Context, sel, text string) error {
 	return l.B.FillField(ctx, sel, text)
 }
 func (l BrowserLoader) Submit(ctx context.Context, sel string) error { return l.B.Submit(ctx, sel) }
+func (l BrowserLoader) CurrentURL(ctx context.Context) (string, error) {
+	return l.B.CurrentURL(ctx)
+}
 func (l BrowserLoader) Snapshot(ctx context.Context, timeout, settle time.Duration) (*browser.Page, error) {
 	return l.B.Snapshot(ctx, timeout, l.Settle)
 }
@@ -188,7 +192,41 @@ func hostOfURL(raw string) string {
 	if err != nil {
 		return ""
 	}
-	return u.Hostname()
+	return strings.ToLower(u.Hostname())
+}
+
+// secureForCredentials reports whether credentials may be sent to raw:
+// https, or http to a loopback host for local testing.
+func secureForCredentials(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	switch u.Scheme {
+	case "https":
+		return true
+	case "http":
+		h := u.Hostname()
+		return h == "localhost" || h == "127.0.0.1" || h == "::1"
+	}
+	return false
+}
+
+// checkOrigin re-reads the live tab URL and refuses to continue unless it
+// is still on host over a secure connection. It runs before every fill so
+// a redirect between lookup and fill cannot receive the credentials.
+func checkOrigin(ctx context.Context, f Filler, host string) error {
+	live, err := f.CurrentURL(ctx)
+	if err != nil {
+		return fmt.Errorf("check page origin: %w", err)
+	}
+	if h := hostOfURL(live); h != host {
+		return fmt.Errorf("page moved to %s; not filling credentials for %s", h, host)
+	}
+	if !secureForCredentials(live) {
+		return errors.New("refusing to fill credentials over an insecure connection")
+	}
+	return nil
 }
 
 // startLogin handles P: scan the page, find matching items, then either
@@ -216,9 +254,21 @@ func (m *Model) startLogin() tea.Cmd {
 	seq := m.seq
 	m.loading, m.loadingTo = true, "1Password"
 	m.setStatus("", false)
-	vault, pageURL := m.cfg.Vault, m.cur.url
-	host := hostOfURL(pageURL)
+	vault, shown := m.cfg.Vault, m.cur.url
 	return func() tea.Msg {
+		// Match against the live tab, not the page on screen: they differ
+		// after going back to a cached page or after a late redirect.
+		pageURL, err := filler.CurrentURL(ctx)
+		if err != nil {
+			return loginLookupMsg{seq: seq, err: err}
+		}
+		host := hostOfURL(pageURL)
+		if host != hostOfURL(shown) {
+			return loginLookupMsg{seq: seq, err: fmt.Errorf("the browser tab is on %s, not this page; reload (R) first", host)}
+		}
+		if !secureForCredentials(pageURL) {
+			return loginLookupMsg{seq: seq, err: errors.New("refusing to fill credentials over an insecure connection")}
+		}
 		fields, err := filler.FormFields(ctx)
 		if err != nil {
 			return loginLookupMsg{seq: seq, err: err}
@@ -252,7 +302,9 @@ func (m *Model) handleLookup(msg loginLookupMsg) tea.Cmd {
 			}
 		}
 	}
-	if len(msg.items) == 1 {
+	// Auto-fill only an exact host match; a same-site match (another
+	// subdomain) goes through the picker so the user confirms it.
+	if len(msg.items) == 1 && msg.items[0].Rank == 0 {
 		return m.runLogin(msg.plan, msg.items[0], msg.host)
 	}
 	m.pick = &picker{plan: msg.plan, items: msg.items}
@@ -336,6 +388,9 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, host string) tea.Cmd
 			if err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
+			if err := checkOrigin(ctx, filler, host); err != nil {
+				return loadedMsg{seq: seq, err: err}
+			}
 			if err := filler.FillField(ctx, plan.OTP.Selector, code.Reveal()); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
@@ -348,6 +403,9 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, host string) tea.Cmd
 			if cr.Username == "" {
 				return loadedMsg{seq: seq, err: errors.New("item has no username")}
 			}
+			if err := checkOrigin(ctx, filler, host); err != nil {
+				return loadedMsg{seq: seq, err: err}
+			}
 			if err := filler.FillField(ctx, plan.User.Selector, cr.Username); err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
@@ -358,9 +416,15 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, host string) tea.Cmd
 				return loadedMsg{seq: seq, err: err}
 			}
 			if plan.User != nil && cr.Username != "" {
+				if err := checkOrigin(ctx, filler, host); err != nil {
+					return loadedMsg{seq: seq, err: err}
+				}
 				if err := filler.FillField(ctx, plan.User.Selector, cr.Username); err != nil {
 					return loadedMsg{seq: seq, err: err}
 				}
+			}
+			if err := checkOrigin(ctx, filler, host); err != nil {
+				return loadedMsg{seq: seq, err: err}
 			}
 			if err := filler.FillField(ctx, plan.Pass.Selector, cr.Password.Reveal()); err != nil {
 				return loadedMsg{seq: seq, err: err}

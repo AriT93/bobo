@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/chromedp/chromedp"
@@ -49,6 +50,7 @@ type Browser struct {
 	tab         context.Context
 	cancelTab   context.CancelFunc
 	cancelAlloc context.CancelFunc
+	closeOnce   sync.Once
 }
 
 // DefaultUserAgent avoids the "HeadlessChrome" token, which some sites
@@ -143,8 +145,16 @@ func (b *Browser) Close() {
 	if b == nil {
 		return
 	}
-	b.cancelTab()
-	b.cancelAlloc()
+	// Close gracefully so Chromium flushes cookies and storage to a
+	// persistent profile; a plain cancel kills the process first, which
+	// loses recent cookies on macOS. Bound the wait, then force it.
+	b.closeOnce.Do(func() {
+		ctx, cancel := context.WithTimeout(b.tab, 5*time.Second)
+		_ = chromedp.Cancel(ctx)
+		cancel()
+		b.cancelTab()
+		b.cancelAlloc()
+	})
 }
 
 // Load navigates to url, waits for the load event, then gives late

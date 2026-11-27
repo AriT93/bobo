@@ -21,6 +21,22 @@ type fakeBrowser struct {
 	submit  string
 	after   *browser.Page
 	fieldsE error
+	live    string   // live tab URL; defaults to the login page
+	liveSeq []string // successive live URLs, last one repeats; overrides live
+}
+
+func (f *fakeBrowser) CurrentURL(context.Context) (string, error) {
+	if len(f.liveSeq) > 0 {
+		u := f.liveSeq[0]
+		if len(f.liveSeq) > 1 {
+			f.liveSeq = f.liveSeq[1:]
+		}
+		return u, nil
+	}
+	if f.live != "" {
+		return f.live, nil
+	}
+	return "https://example.com/login", nil
 }
 
 func (f *fakeBrowser) Load(ctx context.Context, url string) (*browser.Page, error) {
@@ -250,5 +266,68 @@ func TestLoginWithoutVault(t *testing.T) {
 	mm, cmd := m.Update(key("P"))
 	if cmd != nil || !strings.Contains(mm.(Model).status, "not configured") {
 		t.Errorf("status %q", mm.(Model).status)
+	}
+}
+
+func exampleItem(rank int) secrets.Item {
+	return secrets.Item{ID: "abc123", Title: "Example", Rank: rank}
+}
+
+// The live tab is not on the page shown (e.g. after going back to a
+// cached page): nothing may be looked up or filled.
+func TestLoginRefusesWhenLiveTabElsewhere(t *testing.T) {
+	fb := &fakeBrowser{fields: loginFields, live: "https://evil.test/login"}
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{exampleItem(0)}})
+	m = run(m, (&m).startLogin())
+	if len(fb.filled) != 0 {
+		t.Fatalf("filled despite origin mismatch: %v", fb.filled)
+	}
+	if !strings.Contains(m.status, "evil.test") {
+		t.Errorf("status should name the live host: %q", m.status)
+	}
+}
+
+// A redirect between lookup and fill must stop before any secret is typed.
+func TestLoginStopsOnRedirectBeforeFill(t *testing.T) {
+	fb := &fakeBrowser{fields: loginFields, liveSeq: []string{"https://example.com/login", "https://evil.test/phish"}}
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{exampleItem(0)}})
+	m = run(m, (&m).startLogin())
+	if len(fb.filled) != 0 {
+		t.Fatalf("filled after redirect: %v", fb.filled)
+	}
+	if !strings.Contains(m.status, "page moved") {
+		t.Errorf("status: %q", m.status)
+	}
+}
+
+func TestLoginRefusesInsecureHTTP(t *testing.T) {
+	fb := &fakeBrowser{fields: loginFields, live: "http://example.com/login"}
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{exampleItem(0)}})
+	m.cur.url = "http://example.com/login"
+	m = run(m, (&m).startLogin())
+	if len(fb.filled) != 0 {
+		t.Fatalf("filled over http: %v", fb.filled)
+	}
+	if !strings.Contains(m.status, "insecure") {
+		t.Errorf("status: %q", m.status)
+	}
+	for _, u := range []string{"https://a.test", "http://localhost:8080/x", "http://127.0.0.1/"} {
+		if !secureForCredentials(u) {
+			t.Errorf("%s should be allowed", u)
+		}
+	}
+}
+
+// A single same-site (other subdomain) match opens the picker instead of
+// filling straight away.
+func TestLoginSameSiteMatchNeedsConfirmation(t *testing.T) {
+	fb := &fakeBrowser{fields: loginFields}
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{exampleItem(1)}})
+	m = run(m, (&m).startLogin())
+	if len(fb.filled) != 0 {
+		t.Fatalf("auto-filled a same-site match: %v", fb.filled)
+	}
+	if m.pick == nil {
+		t.Fatal("picker not shown")
 	}
 }

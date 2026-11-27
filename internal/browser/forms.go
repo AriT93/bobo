@@ -136,6 +136,14 @@ func (b *Browser) Submit(ctx context.Context, selector string) error {
 	return nil
 }
 
+// CurrentURL returns the live tab's URL. It can differ from the last
+// captured Page after a script redirect or when the UI shows a cached page.
+func (b *Browser) CurrentURL(ctx context.Context) (string, error) {
+	runCtx, cancel := b.opCtx(ctx, 5*time.Second)
+	defer cancel()
+	return chromedp.Run(runCtx, chromedp.Location())
+}
+
 // opCtx derives a context bound to the tab that also honors ctx.
 func (b *Browser) opCtx(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
 	runCtx, cancel := context.WithTimeout(b.tab, timeout)
