@@ -251,7 +251,7 @@ func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Dur
 	}
 
 	waitSettled(runCtx, settle)
-	return b.capture(url, start)
+	return b.capture(ctx, url, start)
 }
 
 // navStartWait bounds how long Snapshot waits for a navigation to begin
@@ -274,7 +274,7 @@ func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (
 	defer stop()
 	b.waitNavigation(runCtx, b.nav.takeBase())
 	waitSettled(runCtx, max(settle, 600*time.Millisecond))
-	return b.capture("", start)
+	return b.capture(ctx, "", start)
 }
 
 // waitNavigation waits up to navStartWait for a main-frame navigation
@@ -314,13 +314,26 @@ func (b *Browser) waitNavigation(ctx context.Context, base int) {
 }
 
 // capture reads the DOM with a fresh short deadline so a slow page still
-// yields whatever DOM it has.
-func (b *Browser) capture(url string, start time.Time) (*Page, error) {
+// yields whatever DOM it has. The operation's own timeout does not stop it,
+// but cancellation of the caller's ctx does: a cancelled load must not go on
+// to capture and report success.
+func (b *Browser) capture(ctx context.Context, url string, start time.Time) (*Page, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	capCtx, capCancel := context.WithTimeout(b.tab, 5*time.Second)
 	defer capCancel()
+	stop := context.AfterFunc(ctx, capCancel)
+	defer stop()
 	html, err := chromedp.Run(capCtx, chromedp.Evaluate[string](`document.documentElement ? document.documentElement.outerHTML : ""`))
 	if err != nil {
+		if cerr := ctx.Err(); cerr != nil {
+			return nil, cerr
+		}
 		return nil, fmt.Errorf("capture DOM: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	loc, _ := chromedp.Run(capCtx, chromedp.Location())
 	title, _ := chromedp.Run(capCtx, chromedp.Title())
