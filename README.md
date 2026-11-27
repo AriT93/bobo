@@ -31,6 +31,12 @@ Smoke test that JavaScript runs (prints `JS_OK`):
 ```
 
 Run as root (e.g. in a container) with `-no-sandbox`.
+
+On Ubuntu 23.10 and later, install Chrome or Chromium from a package
+(`google-chrome-stable` .deb, or the `chromium` snap). A Chrome for Testing or
+Headless Shell build unpacked into your home directory has no AppArmor profile
+and fails with "No usable sandbox!". Measured deck performance is in
+`docs/linux-checks.md`; `scripts/measure.sh` reproduces it.
 Browser diagnostics go to `-log FILE` or `$BOBO_LOG`; they are
 discarded otherwise so they cannot corrupt the screen.
 
