@@ -55,3 +55,11 @@ func TestUsage(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestFormatUsage(t *testing.T) {
+	for _, args := range [][]string{{"-format", "org"}, {"-dump", "-format", "bogus", "example.org"}, {"-dump", "-json", "-format", "org", "example.org"}, {"-dump", "-json", "-format", "plain", "example.org"}} {
+		if got := exitCode(run(args)); got != 2 {
+			t.Errorf("%v: code %d", args, got)
+		}
+	}
+}

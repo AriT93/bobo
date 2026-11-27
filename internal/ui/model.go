@@ -4,6 +4,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
 )
@@ -139,6 +141,10 @@ func (m Model) Init() tea.Cmd {
 }
 
 type startMsg struct{}
+type exportedMsg struct {
+	path string
+	err  error
+}
 
 func (m *Model) textWidth() int {
 	w := m.width - 2*marginLeft
@@ -337,6 +343,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case exportedMsg:
+		if msg.err != nil {
+			m.setStatus("export failed: "+msg.err.Error(), true)
+		} else {
+			m.setStatus("exported "+msg.path, false)
+		}
+		return m, nil
 	case startMsg:
 		return m, m.load(m.cfg.StartURL, false)
 
@@ -494,6 +507,15 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.setStatus(m.cur.mode.String()+" view", false)
 			}
 		}
+
+	case "E", "shift+e":
+		if m.cur == nil {
+			m.setStatus("no page to export", true)
+			return m, nil
+		}
+		content := export.Org(m.cur.parsed.RenderOrg(m.cur.mode), m.cur.url, time.Now())
+		dir := os.Getenv("BOBO_EXPORT_DIR")
+		return m, func() tea.Msg { path, err := export.SaveOrg(dir, content); return exportedMsg{path, err} }
 
 	// Links.
 	case "tab", "]":
@@ -737,6 +759,7 @@ const helpText = `Keys
   o / O / ctrl+l   open URL (O and ctrl+l prefill the current URL)
   H  backspace     back            L   forward
   R                reload          r   toggle reader / page view
+  E                export current view as Org
   esc              cancel load, clear selection
 
   j k  ↑ ↓         scroll a line

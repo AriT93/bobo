@@ -42,6 +42,7 @@ discarded otherwise so they cannot corrupt the screen.
 | `tab` / `shift+tab` (`]` `[`) | Select next / previous link |
 | enter | Follow the selected link |
 | `f` or a digit | Follow a link by number |
+| `E` | Export current view as Org |
 | `y` | Copy selected link or page URL (OSC 52) |
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
@@ -89,3 +90,24 @@ JSON has no ANSI styling or appended link list. Errors go to stderr.
 
 Interactive navigation errors are displayed in the TUI; quitting normally
 still exits with `0`.
+
+## Org export
+
+Press `E` in the TUI to export the current reader/page view (including
+reader fallback). The status line reports the saved path or an error.
+
+`bobo -dump -format org URL` prints the Org document to stdout and also
+saves it to a file; the saved path is reported on stderr. Both export paths
+write a unique `bobo-*.org` file under `$BOBO_EXPORT_DIR`, or the current
+directory when unset. Missing export directories are created. Files are
+private to the current user and existing exports are never overwritten.
+
+The document includes `#+title:`, `#+source:` (final URL), `#+date:`
+(local export date, YYYY-MM-DD), the selected body, and inline Org links
+with resolved URLs. Headings and lists use Org syntax; preformatted text
+uses example blocks. Org body text is not wrapped to terminal width.
+
+`-format plain` explicitly selects the existing plain dump format.
+`-format` requires `-dump`, accepts only `plain` or `org`, and cannot be
+combined with `-json` (usage error, exit `2`). `-links` applies only to
+plain dumps. Export file/output errors exit `3`; empty dumps exit `4`.

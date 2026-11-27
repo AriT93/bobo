@@ -34,6 +34,7 @@ type Options struct {
 	Width int      // total line width including indentation
 	Base  *url.URL // resolves relative links; may be nil
 	Color bool
+	Org   bool // emit Org headings, lists, blocks, and inline links
 }
 
 type kind int
@@ -179,7 +180,13 @@ func (b *builder) walk(n *html.Node) {
 	case atom.Pre:
 		b.blank()
 		b.pre++
+		if b.opts.Org {
+			b.emit("#+begin_example", styleCode)
+		}
 		b.preBlock(textContent(n))
+		if b.opts.Org {
+			b.emit("#+end_example", styleCode)
+		}
 		b.pre--
 		b.blank()
 		return
@@ -198,7 +205,11 @@ func (b *builder) walk(n *html.Node) {
 	case atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
 		level := int(n.Data[1] - '0')
 		b.heading++
-		b.add(strings.Repeat("#", level), kHeading, true)
+		marker := "#"
+		if b.opts.Org {
+			marker = "*"
+		}
+		b.add(strings.Repeat(marker, level), kHeading, true)
 		b.space = true
 		defer func() { b.heading-- }()
 	case atom.B, atom.Strong, atom.Th, atom.Dt, atom.Summary:
@@ -218,6 +229,9 @@ func (b *builder) walk(n *html.Node) {
 		pushed++
 	case atom.Li:
 		bullet := "• "
+		if b.opts.Org {
+			bullet = "- "
+		}
 		if p := n.Parent; p != nil && p.DataAtom == atom.Ol {
 			bullet = strconv.Itoa(listIndex(n)) + ". "
 		}
@@ -240,6 +254,16 @@ func (b *builder) walk(n *html.Node) {
 			return
 		}
 		if href := b.resolve(attr(n, "href")); href != "" {
+			if b.opts.Org {
+				label := strings.Join(strings.Fields(textContent(n)), " ")
+				if label == "" {
+					label = href
+				}
+				href = strings.NewReplacer("[", "%5B", "]", "%5D", "\n", "%0A", "\r", "%0D").Replace(href)
+				label = strings.NewReplacer("[", "\\[", "]", "\\]").Replace(label)
+				b.add("[["+href+"]["+label+"]]", kPlain, b.space)
+				return
+			}
 			prev := b.linkN
 			b.linkN = b.linkNumber(href, textContent(n))
 			b.children(n)

@@ -16,6 +16,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/ui"
 )
@@ -33,6 +34,7 @@ func run(args []string) error {
 	flag := flagpkg.NewFlagSet("bobo", flagpkg.ContinueOnError)
 	var (
 		jsonOut   = flag.Bool("json", false, "with -dump, emit one JSON object")
+		format    = flag.String("format", "plain", "with -dump, output format: plain or org (org also saves a file)")
 		dump      = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
 		links     = flag.Bool("links", false, "with -dump, append the numbered link list")
 		page      = flag.Bool("page", false, "start in page view instead of reader view")
@@ -63,6 +65,15 @@ func run(args []string) error {
 		return cliError{2, fmt.Errorf("-json requires -dump")}
 	}
 
+	formatSet := false
+	flag.Visit(func(f *flagpkg.Flag) {
+		if f.Name == "format" {
+			formatSet = true
+		}
+	})
+	if (*format != "plain" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
+		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain or org, and cannot be combined with -json")}
+	}
 	target := strings.Join(flag.Args(), " ")
 	if *dump && strings.TrimSpace(target) == "" {
 		return cliError{2, fmt.Errorf("-dump needs a URL")}
@@ -87,7 +98,7 @@ func run(args []string) error {
 	bopts := browser.Options{ExecPath: *chrome, NoSandbox: *noSandbox, Log: logw}
 
 	if *dump {
-		if err := runDump(bopts, ui.Normalize(target), mode, *width, *links, *jsonOut, *timeout, *settle); err != nil {
+		if err := runDump(bopts, ui.Normalize(target), mode, *width, *links, *jsonOut, *format, *timeout, *settle); err != nil {
 			return err
 		}
 		return nil
@@ -110,7 +121,7 @@ func run(args []string) error {
 	return err
 }
 
-func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks, jsonOut bool, timeout, settle time.Duration) error {
+func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks, jsonOut bool, format string, timeout, settle time.Duration) error {
 	b, err := browser.New(bopts)
 	if err != nil {
 		return err
@@ -127,6 +138,16 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, wit
 	res := parsed.Render(mode, width, false)
 	if strings.TrimSpace(strings.Join(res.Plain, "\n")) == "" {
 		return cliError{4, fmt.Errorf("no content")}
+	}
+	if format == "org" {
+		content := export.Org(parsed.RenderOrg(mode), p.URL, time.Now())
+		path, err := export.SaveOrg(os.Getenv("BOBO_EXPORT_DIR"), content)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, "bobo: exported", path)
+		_, err = io.WriteString(os.Stdout, content)
+		return err
 	}
 	if jsonOut {
 		return writeJSON(os.Stdout, url, p.URL, res, p.Elapsed)

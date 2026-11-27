@@ -86,7 +86,15 @@ func (p *Parsed) extract() *readability.Article {
 
 // Render renders in mode at the given width.
 func (p *Parsed) Render(mode Mode, width int, color bool) *Result {
-	opts := render.Options{Width: width, Base: p.base, Color: color}
+	return p.render(mode, render.Options{Width: width, Base: p.base, Color: color})
+}
+
+// RenderOrg renders the selected view without terminal wrapping or styling.
+func (p *Parsed) RenderOrg(mode Mode) *Result {
+	return p.render(mode, render.Options{Width: int(^uint(0) >> 1), Base: p.base, Org: true})
+}
+
+func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 	if mode == Reader {
 		if art := p.extract(); art != nil {
 			title := firstNonEmpty(art.Title(), p.title)
