@@ -79,6 +79,7 @@ type builder struct {
 	opts      Options
 	doc       *Doc
 	words     []word
+	emitted   int // words added and image lines emitted so far
 	space     bool
 	bold      int
 	italic    int
@@ -291,8 +292,10 @@ func (b *builder) walk(n *html.Node) {
 			}
 			prev := b.linkN
 			b.linkN = b.linkNumber(href, textContent(n))
+			before := b.emitted
 			b.children(n)
-			if b.linkN != 0 {
+			// Anchors with no visible output (icon links, whitespace) get no marker.
+			if b.linkN != 0 && b.emitted > before {
 				b.add(RefMarker(b.linkN), kRef, false)
 			}
 			b.linkN = prev
@@ -365,6 +368,7 @@ func (b *builder) add(text string, k kind, space bool) {
 	}
 	link := b.linkN
 	b.words = append(b.words, word{text: text, k: k, link: link, space: space})
+	b.emitted++
 	b.space = false
 }
 
@@ -737,6 +741,7 @@ func (b *builder) imageSource(n *html.Node) string {
 // text carries the alt text on the first line so search still finds it.
 func (b *builder) imageBlock(lines []string, alt string) {
 	b.flush()
+	b.emitted += len(lines)
 	for i, l := range lines {
 		plain := ""
 		if i == 0 && alt != "" {
