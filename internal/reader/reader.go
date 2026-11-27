@@ -67,7 +67,7 @@ func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
 			base = u
 		}
 	}
-	return &Parsed{doc: doc, base: base, title: title}, nil
+	return &Parsed{doc: doc, base: base, title: render.Sanitize(title)}, nil
 }
 
 func (p *Parsed) extract() *readability.Article {
@@ -102,11 +102,11 @@ func (p *Parsed) RenderOrg(mode Mode) *Result {
 func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 	if mode == Reader {
 		if art := p.extract(); art != nil {
-			title := firstNonEmpty(art.Title(), p.title)
+			title := firstNonEmpty(render.Sanitize(art.Title()), p.title)
 			return &Result{
 				Doc:    render.Render(art.Node, opts),
 				Title:  title,
-				Byline: strings.TrimSpace(art.Byline()),
+				Byline: strings.TrimSpace(render.Sanitize(art.Byline())),
 				Mode:   Reader,
 			}
 		}
@@ -143,7 +143,7 @@ func baseHref(doc *html.Node) string {
 
 func docTitle(doc *html.Node) string {
 	if t := find(doc, atom.Title); t != nil && t.FirstChild != nil {
-		return strings.TrimSpace(t.FirstChild.Data)
+		return strings.TrimSpace(render.Sanitize(t.FirstChild.Data))
 	}
 	return ""
 }

@@ -155,7 +155,7 @@ func (b *builder) walk(n *html.Node) {
 		if b.pre > 0 {
 			return // handled by the <pre> case
 		}
-		b.text(n.Data)
+		b.text(Sanitize(n.Data))
 		return
 	case html.DocumentNode:
 		b.children(n)
@@ -598,7 +598,7 @@ func (b *builder) resolve(href string) string {
 func attr(n *html.Node, key string) string {
 	for _, a := range n.Attr {
 		if a.Key == key {
-			return a.Val
+			return Sanitize(a.Val)
 		}
 	}
 	return ""
@@ -628,7 +628,7 @@ func textContent(n *html.Node) string {
 	var f func(*html.Node)
 	f = func(n *html.Node) {
 		if n.Type == html.TextNode {
-			sb.WriteString(n.Data)
+			sb.WriteString(Sanitize(n.Data))
 		}
 		if n.Type == html.ElementNode && n.DataAtom == atom.Br {
 			sb.WriteByte('\n')

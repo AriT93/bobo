@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"git.turetzky.org/ari/bobo/internal/reader"
+	"strings"
 	"testing"
 	"time"
 )
@@ -60,6 +61,31 @@ func TestFormatUsage(t *testing.T) {
 	for _, args := range [][]string{{"-format", "org"}, {"-dump", "-format", "bogus", "example.org"}, {"-dump", "-json", "-format", "org", "example.org"}, {"-dump", "-json", "-format", "plain", "example.org"}} {
 		if got := exitCode(run(args)); got != 2 {
 			t.Errorf("%v: code %d", args, got)
+		}
+	}
+}
+
+func TestSanitizedTitleBylineAndJSON(t *testing.T) {
+	evil := "\x1b]52;c;ZXZpbA==\x07"
+	page := `<html><head><title>T` + evil + `</title></head><body><p>Body` + evil + "\u009b2J" + `<a href="/n` + evil + `">link</a></p></body></html>`
+	p, err := reader.Parse(page, "https://example.org/", "Page"+evil+"\u009b2J")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []reader.Mode{reader.Reader, reader.Page} {
+		res := p.Render(mode, 80, false)
+		var b bytes.Buffer
+		if err := writeJSON(&b, "u", "u", res, 0); err != nil {
+			t.Fatal(err)
+		}
+		out := res.Title + res.Byline + strings.Join(res.Plain, "\n") + b.String()
+		if res.Title != "Page" {
+			t.Errorf("title %q", res.Title)
+		}
+		for _, bad := range []string{"\x1b", "\\u001b", "\a", "\\u0007", "\u009b", "\\u009b", "52;c"} {
+			if strings.Contains(out, bad) {
+				t.Errorf("%v: %q survived: %s", mode, bad, out)
+			}
 		}
 	}
 }
