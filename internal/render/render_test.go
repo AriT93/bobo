@@ -1,0 +1,51 @@
+package render
+
+import (
+	"net/url"
+	"reflect"
+	"strings"
+	"testing"
+
+	"golang.org/x/net/html"
+)
+
+func TestRender(t *testing.T) {
+	cases := []struct{ name, input, want string }{
+		{"headings", `<h1>One</h1><h2>Two</h2><h6>Six</h6>`, "# One\n\n## Two\n\n###### Six"},
+		{"lists", `<ul><li>One</li><li>Two</li></ul><ol start="3"><li>Three</li><li>Four</li></ol>`, "• One\n• Two\n\n3. Three\n4. Four"},
+		{"nested lists", `<ul><li>Parent<ul><li>Child</li></ul>After</li><li>Next</li></ul>`, "• Parent\n\n    • Child\n\n  After\n• Next"},
+		{"pre", "<pre>\n a\t b\n  c\n</pre>", "   a     b\n    c"},
+		{"permalinks", `<h2>Heading<a href="#h">¶</a><a href="#h">#</a></h2><a href="#h">Section</a>`, "## Heading\n\nSection"},
+		{"table", `<table><tr><th>Name</th><th>Value</th></tr><tr><td>A</td><td>B</td></tr></table>`, "Name │Value\nA │B"},
+		{"hidden", `<p>Shown<span hidden>secret</span><span aria-hidden="true">secret</span><i style="display: none">secret</i><b style="visibility: hidden">secret</b></p><script>secret</script><style>secret</style><template>secret</template>`, "Shown"},
+		{"marker wrapping", `<p>123456789012345 <a href="/a">word</a>!</p>`, "123456789012345\nword[1]!"},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			n, err := html.Parse(strings.NewReader(tt.input))
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := Render(n, Options{Width: 20})
+			if got := strings.Join(d.Plain, "\n"); got != tt.want {
+				t.Errorf("got %q; want %q", got, tt.want)
+			}
+			if !reflect.DeepEqual(d.Plain, d.Lines) {
+				t.Error("plain rendering differs")
+			}
+		})
+	}
+}
+
+func TestLinks(t *testing.T) {
+	base, _ := url.Parse("https://example.org/path/")
+	n, _ := html.Parse(strings.NewReader(`<a href="next">First link</a> <a href="next">Again</a> <a href="/other">Other</a> <a href="javascript:bad()">Bad</a> <a href="data:text/plain,x">Data</a>`))
+	d := Render(n, Options{Width: 20, Base: base})
+	want := []Link{{N: 1, URL: "https://example.org/path/next", Text: "First link", Line: 0}, {N: 2, URL: "https://example.org/other", Text: "Other", Line: 1}}
+	if !reflect.DeepEqual(d.Links, want) {
+		t.Fatalf("links: %#v", d.Links)
+	}
+	if got := strings.Join(d.Plain, "\n"); got != "First link[1]\nAgain[1] Other[2]\nBad Data" {
+		t.Fatal(got)
+	}
+}
