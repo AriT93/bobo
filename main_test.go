@@ -177,3 +177,21 @@ func TestBrowserOwnerRetriesAfterOpenFailure(t *testing.T) {
 		t.Fatal("not closed once")
 	}
 }
+
+func TestSearchUsage(t *testing.T) {
+	for _, args := range [][]string{
+		{"-search", "https://example.org/?q="}, {"-search", "ftp://example.org/?q=%s"},
+		{"-search", ""}, {"-search", "https://example.org/?q=%s&r=%s", "-dump", "x"},
+	} {
+		if got := exitCode(run(args)); got != 2 {
+			t.Errorf("%v: code %d", args, got)
+		}
+	}
+	t.Setenv("BOBO_SEARCH", "not a url")
+	if got := exitCode(run([]string{"-version"})); got != 0 {
+		t.Errorf("version with bad env: %d", got)
+	}
+	if got := exitCode(run([]string{"-dump", "x"})); got != 2 {
+		t.Errorf("bad BOBO_SEARCH: code %d", got)
+	}
+}
