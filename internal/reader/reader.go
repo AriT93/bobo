@@ -53,6 +53,7 @@ type Parsed struct {
 	title   string
 	article *readability.Article
 	tried   bool
+	posts   *html.Node
 }
 
 // Parse parses captured HTML. pageURL is the final URL and resolves
@@ -74,6 +75,10 @@ func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
 func (p *Parsed) extract() *readability.Article {
 	if !p.tried {
 		p.tried = true
+		p.posts = p.extractPosts()
+		if p.posts != nil {
+			return nil
+		}
 		parser := readability.NewParser()
 		if art, err := parser.ParseDocument(p.doc, p.base); err == nil && art.Node != nil {
 			var sb strings.Builder
@@ -102,7 +107,11 @@ func (p *Parsed) RenderOrg(mode Mode) *Result {
 
 func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 	if mode == Reader {
-		if art := p.extract(); art != nil {
+		art := p.extract()
+		if p.posts != nil {
+			return &Result{Doc: render.Render(p.posts, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Reader}
+		}
+		if art != nil {
 			title := firstNonEmpty(render.Sanitize(art.Title()), p.title)
 			return &Result{
 				Doc:    render.Render(art.Node, opts),

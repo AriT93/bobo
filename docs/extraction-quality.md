@@ -9,7 +9,7 @@ Scale. Good: main content complete and readable, with headings, code and
 lists intact. Ok: main content present, with clutter or small losses. Bad:
 wrong or missing content, or a fallback that is useless.
 
-## Summary
+## Baseline summary
 
 12 good (60%), 3 ok (15%), 5 bad (25%). Total 100%.
 
@@ -55,7 +55,7 @@ Elapsed time is bobo's own page load time. Lines counts lines of dumped text.
 ## Issue #46 rescore (2026-11-27)
 
 Ran `BOBO=/tmp/bobo-46 scripts/extraction-score.sh --out .extraction/46`
-with the title/list sanity check. Current counts: **11 good (55%), 3 ok
+with the title/list sanity check. That run’s counts: **11 good (55%), 3 ok
 (15%), 6 bad (30%)** across all 20 URLs, counting fetch failures as bad.
 The completed article/document dumps retain the baseline content and scores.
 Fountain Pen Network failed DOM capture with `context deadline exceeded`
@@ -66,7 +66,51 @@ not measure extraction quality. The sidebar rejection is covered by an
 offline regression fixture, but the live FPN acceptance check could not be
 verified in this run. Baseline results above are retained for comparison.
 
-## Failure patterns
+## Issue #47 rescore (2026-11-27)
+
+Ran `BOBO=/tmp/bobo-47-checked scripts/extraction-score.sh --out .extraction/47-checked`
+after the post extraction changes. **12 good (60%), 4 ok (20%), 4 bad
+(20%)**. Completed blog/article/docs dumps retain their baseline content;
+Medium also retains its original article presentation after restricting the
+sibling heuristic to block containers rather than paragraphs. The FTC page
+now includes twenty notices instead of just its introduction (ok, since
+search/filter controls are omitted). The dev.to fetch recovered.
+
+The four forum/Q&A URLs still cannot demonstrate the requested two-site
+improvement: FPN times out during DOM capture, Stack Overflow and Ask Ubuntu
+return empty captures, and Reddit serves a bot challenge. No claim of live
+forum improvement is made. Offline fixtures verify all posts in document
+order for Discourse, Invision, phpBB and StackExchange-style HTML, including
+short replies, nested microdata without duplication, author/date metadata,
+separators, links, Org rendering and unchanged page-mode DOM. Ordinary
+articles, repeated paragraphs, hidden content and sidebar cards are covered
+by negative fixtures. Browser capture and bot-check changes remain out of
+scope.
+
+| URL | Mode | Lines | Links | Elapsed ms | Exit | Score | Note |
+|---|---|---|---|---|---|---|---|
+| https://en.wikipedia.org/wiki/Third_man_factor | reader | 93 | 58 | 634 | 0 | good | Article, quote block and references complete |
+| https://github.com/langchain-ai/langchain-mcp-adapters | reader | 315 | 10 | 1617 | 0 | good | README with code blocks intact |
+| https://stackoverflow.com/questions/66216033/compiling-js-via-webpacker-results-in-sasserror-expected/66252220#66252220 | - | - | - | - | 4 | bad | exit 4 no content, also empty in page view |
+| https://www.reddit.com/r/emacs/comments/icjaie/orgprotocol_users_is_there_a_way_to_disable/ | page | 7 | 6 | 1223 | 0 | bad | "Prove your humanity" bot challenge captured, page-mode fallback useless |
+| https://www.fountainpennetwork.com/forum/topic/372733-pilot-823-and-wing-sung-699-compatibility/ | - | - | - | - | 3 | bad | DOM capture timed out (exit 3); extraction could not be evaluated |
+| https://martinfowler.com/articles/2025-nature-abstraction.html | reader | 54 | 2 | 996 | 0 | good | Complete essay with figure caption |
+| https://oremacs.com/2015/01/27/my-refactoring-workflow/ | reader | 122 | 5 | 1210 | 0 | good | Headings and code intact; title is truncated |
+| https://irreal.org/blog/?p=3638 | reader | 32 | 6 | 1141 | 0 | good | Complete post; byline reads "Posted on" |
+| https://shopify.engineering/improving-the-developer-experience-with-ruby-lsp | reader | 431 | 26 | 1599 | 0 | good | Complete with headings and lists |
+| https://code.claude.com/docs/en/slash-commands | reader | 1924 | 123 | 1545 | 0 | good | Redirected to /skills; long doc complete with headings |
+| https://orgmode.org/manual/Template-elements.html | reader | 240 | 0 | 1252 | 0 | good | Definition lists readable; no links kept |
+| https://backstage.io/docs/features/software-catalog/software-catalog-api/ | reader | 839 | 7 | 1664 | 0 | good | Complete API doc with code |
+| https://developer.harness.io/docs/platform/templates/use-a-template/ | reader | 203 | 3 | 2976 | 0 | ok | Body present; the "Before you begin" list is empty |
+| https://docs.langchain.com/oss/javascript/langgraph/streaming | reader | 977 | 8 | 2019 | 0 | ok | Prose and code fine; the stream-modes table loses its structure |
+| https://langchain-ai.github.io/langgraphjs/ | reader | 82 | 18 | 796 | 0 | good | Redirected to docs overview; complete |
+| https://www.tomshardware.com/desktops/mini-pcs/gmktec-evo-x2-ai-mini-pc-review | reader | 143 | 5 | 30127 | 0 | ok | Review present with video player text and comments; load took 30s |
+| https://dev.to/st0012/from-byebug-to-rubydebug-339g | reader | 244 | 10 | 1431 | 0 | good | Complete post; transient #46 load failure did not recur |
+| https://zephoria.medium.com/what-if-failure-is-the-plan-2f219ea1cd62 | reader | 346 | 15 | 1489 | 0 | good | Complete essay with image placeholders |
+| https://askubuntu.com/questions/1493528/ubuntu-always-restarts-on-shutdown | - | - | - | - | 4 | bad | exit 4 no content, also empty in page view |
+| https://www.ftc.gov/legal-library/browse/early-termination-notices | reader | 304 | 21 | 1435 | 0 | ok | Twenty notices now present in order; search/filter controls omitted |
+
+## Baseline failure patterns
 
 1. Bot challenges and empty captures (3 bad: Stack Overflow, Ask
    Ubuntu, Reddit). Stack
@@ -92,10 +136,11 @@ the oremacs title is cut at "(or emacs", Tom's Hardware keeps video-player
 shortcut text and the comment thread, and the Tom's Hardware load took 30
 seconds (the default timeout).
 
-## Follow-up suggestions
+## Original follow-up suggestions
 
-Per the issue, none of these are fixed here. Open one issue per repeated
-cause.
+The title/list sanity check (#46) and post extraction (#47) are now
+implemented. The original suggestions below are retained as context; live
+verification remains limited by the capture failures described above.
 
 - Detect challenge pages. Match known titles and text ("Prove your humanity",
   "Just a moment", "Verify you are human") and exit with a distinct code and
