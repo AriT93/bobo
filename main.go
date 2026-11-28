@@ -57,6 +57,7 @@ func run(args []string) error {
 		settle         = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM")
 		logPath        = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
 		profile        = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
+		urlsFrom       = flag.String("urls-from", "", "with -dump, read URLs (one per line, blank lines ignored) from this file, or - for stdin; output is one JSON object per URL with -json")
 		waitFor        = flag.String("wait-for", "", "with -dump, wait until an element matching this CSS selector exists (up to -timeout), then capture")
 		showVer        = flag.Bool("version", false, "print version and exit")
 	)
@@ -111,9 +112,30 @@ func run(args []string) error {
 		}
 		sel = &cs
 	}
+	if *urlsFrom != "" && !*dump {
+		return cliError{2, fmt.Errorf("-urls-from requires -dump")}
+	}
+	if *urlsFrom != "" && flag.NArg() > 0 {
+		return cliError{2, fmt.Errorf("-urls-from cannot be combined with URL arguments")}
+	}
 	target := strings.Join(flag.Args(), " ")
-	if *dump && strings.TrimSpace(target) == "" {
-		return cliError{2, fmt.Errorf("-dump needs a URL")}
+	var batch []string
+	if *dump {
+		var err error
+		if batch, err = dumpTargets(flag.Args(), *urlsFrom, os.Stdin); err != nil {
+			return err
+		}
+		if len(batch) == 0 && *urlsFrom == "" && strings.TrimSpace(target) == "" {
+			return cliError{2, fmt.Errorf("-dump needs a URL")}
+		}
+		if *format == "org" {
+			if len(batch) > 1 {
+				return cliError{2, fmt.Errorf("-format org accepts one URL, got %d", len(batch))}
+			}
+			if len(batch) == 1 {
+				target, batch = batch[0], nil
+			}
+		}
 	}
 	if *width <= 0 || *timeout <= 0 || *settle < 0 {
 		return cliError{2, fmt.Errorf("width and timeout must be positive; settle must be nonnegative")}
@@ -149,6 +171,14 @@ func run(args []string) error {
 	}
 	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw}
 
+	if *dump && batch != nil {
+		da := newDumpAuth("")
+		bopts.Auth = da.handle
+		bopts.AuthBlocked = func(c browser.AuthChallenge) {
+			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
+		}
+		return runDumpBatch(bopts, batch, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel}, *jsonOut, *timeout, *settle, *waitFor, da)
+	}
 	if *dump {
 		target := ui.Normalize(target)
 		da := newDumpAuth(target)
@@ -278,27 +308,38 @@ type dumpOpts struct {
 	sel       *reader.Selector // nil: the whole page or article
 }
 
+// loadRender loads url in b and renders it for -dump. It returns the page
+// and parsed document along with the result. A refused sign-in takes
+// precedence over the load error it caused.
+func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string) (*browser.Page, *reader.Parsed, *reader.Result, error) {
+	p, err := b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
+	if aerr := da.err(); aerr != nil {
+		return nil, nil, nil, aerr
+	}
+	if errors.Is(err, browser.ErrBadSelector) {
+		return nil, nil, nil, cliError{2, fmt.Errorf("-wait-for: %w", err)}
+	}
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	parsed, err := reader.Parse(p.HTML, p.URL, p.Title)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	res, err := renderDump(parsed, mode, width, do)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return p, parsed, res, nil
+}
+
 func runDump(bopts browser.Options, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, format string, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
 	b, err := browser.New(bopts)
 	if err != nil {
 		return err
 	}
 	defer b.Close()
-	p, err := b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
-	if aerr := da.err(); aerr != nil {
-		return aerr
-	}
-	if errors.Is(err, browser.ErrBadSelector) {
-		return cliError{2, fmt.Errorf("-wait-for: %w", err)}
-	}
-	if err != nil {
-		return err
-	}
-	parsed, err := reader.Parse(p.HTML, p.URL, p.Title)
-	if err != nil {
-		return err
-	}
-	res, err := renderDump(parsed, mode, width, do)
+	p, parsed, res, err := loadRender(b, da, url, mode, width, do, timeout, settle, waitFor)
 	if err != nil {
 		return err
 	}
@@ -323,6 +364,120 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, do 
 		return cliError{3, fmt.Errorf("write output: %w", err)}
 	}
 	fmt.Fprintf(os.Stderr, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
+	return nil
+}
+
+// dumpTargets returns the normalized URLs for a batch -dump, or nil when the
+// run is a single target that keeps the original behavior. Several arguments
+// are a batch only when every one is a URL, file or host. Otherwise they are
+// words of one search, as before. -urls-from always makes a batch.
+func dumpTargets(args []string, urlsFrom string, stdin io.Reader) ([]string, error) {
+	if urlsFrom != "" {
+		var r io.Reader = stdin
+		if urlsFrom != "-" {
+			f, err := os.Open(urlsFrom)
+			if err != nil {
+				return nil, cliError{2, fmt.Errorf("-urls-from: %w", err)}
+			}
+			defer f.Close()
+			r = f
+		}
+		data, err := io.ReadAll(r)
+		if err != nil {
+			return nil, cliError{2, fmt.Errorf("-urls-from: %w", err)}
+		}
+		urls := []string{}
+		for _, line := range strings.Split(string(data), "\n") {
+			if line = strings.TrimSpace(line); line != "" {
+				urls = append(urls, ui.Normalize(line))
+			}
+		}
+		if len(urls) == 0 {
+			return nil, cliError{2, fmt.Errorf("-urls-from: no URLs")}
+		}
+		return urls, nil
+	}
+	if len(args) < 2 {
+		return nil, nil
+	}
+	// Normalize turns anything that is not a URL, file or host into a search
+	// URL. Learn that prefix from a probe so the check follows the engine.
+	probe := ui.Normalize("zq zq")
+	i := strings.Index(probe, "zq+zq")
+	urls := make([]string, 0, len(args))
+	for _, a := range args {
+		n := ui.Normalize(a)
+		if n == "" || (i > 0 && strings.HasPrefix(n, probe[:i])) {
+			return nil, nil
+		}
+		urls = append(urls, n)
+	}
+	return urls, nil
+}
+
+// dumpErrJSON is the JSON Lines record for a URL that failed in a batch.
+type dumpErrJSON struct {
+	URL   string `json:"url"`
+	Error string `json:"error"`
+}
+
+// runDumpBatch dumps each URL in order, reusing one browser and tab. A
+// failing URL is reported (a JSON error line, or stderr in plain mode) and
+// the rest still run. The result is exit 3 if any URL failed to load or
+// otherwise errored, else 4 if any had no content, else success. A usage
+// error such as an invalid -wait-for selector ends the run at once.
+func runDumpBatch(bopts browser.Options, urls []string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
+	b, err := browser.New(bopts)
+	if err != nil {
+		return err
+	}
+	defer b.Close()
+	worst, failed := 0, 0
+	for i, u := range urls {
+		da.begin(u)
+		p, _, res, err := loadRender(b, da, u, mode, width, do, timeout, settle, waitFor)
+		if err != nil {
+			code := exitCode(err)
+			if code == 2 {
+				return err
+			}
+			failed++
+			if code == 3 || worst == 0 {
+				worst = code
+			}
+			fmt.Fprintf(os.Stderr, "bobo: %s: %v\n", u, err)
+			if jsonOut {
+				if werr := json.NewEncoder(os.Stdout).Encode(dumpErrJSON{URL: u, Error: err.Error()}); werr != nil {
+					return cliError{3, fmt.Errorf("write output: %w", werr)}
+				}
+			}
+			continue
+		}
+		var werr error
+		switch {
+		case jsonOut:
+			werr = writeJSONOpts(os.Stdout, u, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
+		default:
+			sep := "=== " + u + " ===\n"
+			if i > 0 {
+				sep = "\n" + sep
+			}
+			if _, werr = io.WriteString(os.Stdout, sep); werr == nil {
+				if do.linksOnly {
+					werr = writeLinksOnly(os.Stdout, res)
+				} else {
+					werr = writePlain(os.Stdout, res, do.links)
+				}
+			}
+			fmt.Fprintf(os.Stderr, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
+		}
+		if werr != nil {
+			return cliError{3, fmt.Errorf("write output: %w", werr)}
+		}
+	}
+	if worst != 0 {
+		return cliError{worst, fmt.Errorf("%d of %d URLs did not produce content", failed, len(urls))}
+	}
 	return nil
 }
 
@@ -436,6 +591,14 @@ type dumpAuth struct {
 }
 
 func newDumpAuth(target string) *dumpAuth { return &dumpAuth{origin: originOf(target)} }
+
+// begin points the handler at the origin of the next URL in a batch and
+// clears any refusal recorded for the previous one.
+func (d *dumpAuth) begin(target string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.origin, d.failed = originOf(target), nil
+}
 
 func (d *dumpAuth) handle(_ context.Context, c browser.AuthChallenge) browser.AuthResponse {
 	d.mu.Lock()

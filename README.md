@@ -221,7 +221,8 @@ Design notes: `docs/PLAN.md`.
 
 ## JSON dumps
 
-`bobo -dump -json URL` emits one JSON object to stdout. `-json` requires
+`bobo -dump -json URL` emits one JSON object to stdout (one per URL when
+given several). `-json` requires
 `-dump`; `-links` is unnecessary because JSON always includes links.
 Plain `-dump` output is unchanged.
 
@@ -240,6 +241,31 @@ Plain `-dump` output is unchanged.
 `http_status` and `settled` are appended after the original fields.
 
 JSON has no ANSI styling or appended link list. Errors go to stderr.
+
+## Several URLs in one run
+
+`bobo -dump URL1 URL2 ...` or `bobo -dump -urls-from FILE` loads the pages
+one after another in a single browser and tab. This saves the browser
+start (about 0.5 s) for every page after the first. `-urls-from` takes a
+path or `-` for stdin, one URL per line, blank lines ignored. It cannot be
+combined with URL arguments.
+
+Several arguments form a batch only when each is a URL, file or host.
+Otherwise they stay the words of one search, as before. One URL behaves
+exactly as before.
+
+- With `-json`, output is JSON Lines: one object per URL, in input order.
+  A URL that fails emits `{"url": "...", "error": "..."}` and the run
+  continues.
+- Without `-json`, each page is preceded by a `=== URL ===` line.
+  Failures are reported on stderr.
+- `-select`, `-links-only`, `-links` and `-wait-for` apply to every URL.
+- `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` are sent only to the origin of the
+  URL being loaded, never to another URL's origin.
+- `-format org` accepts one URL. With more it exits `2`.
+
+Exit code: `3` if any URL failed to load or errored, else `4` if any had no
+content, else `0`.
 
 ## Narrowing a dump
 
