@@ -170,6 +170,11 @@ terminal; if it does not answer, or under tmux, zellij, or screen, images
 fall back to `[img: alt]` text. Override with `-images on|off` or
 `$BOBO_IMAGES`.
 
+Chromium image, media and font requests are blocked by default to reduce
+load time and memory use. Use `-block-resources=false` to allow them.
+Stylesheets, scripts and page fetch requests still load normally.
+This does not affect inline images:
+
 Images are fetched by bobo itself (not through Chromium), downscaled to
 the text width, and capped at 40 per page and 40 rows tall. Icons and
 tracking pixels under 24 px are skipped. Images are freed from the

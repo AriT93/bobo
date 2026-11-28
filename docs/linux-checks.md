@@ -125,3 +125,39 @@ Budget from #31: page in under 2 s, PSS under 500 MiB, Emacs stays responsive.
 
 - **Ubuntu 23.10+ AppArmor:** Chrome for Testing / Chrome Headless Shell unpacked into the home directory fails with "No usable sandbox!", because unprivileged user namespaces need an AppArmor profile. The `google-chrome-stable` .deb (or the `chromium` snap) installs one. Do not use `-no-sandbox` to work around this.
 - No display server is needed. The Chrome package pulls in GTK/X11 libraries, but nothing starts X or Wayland, and kmscon is unaffected.
+
+## Resource blocking comparison (#33, logen)
+
+Measured 2026-11-27 on **logen**, Darwin 27.2.0 arm64, Go 1.27.4,
+Google Chrome 158.0.8127.88. This is the available development Mac,
+not the writerdeck. The same binary was run with
+`-dump -json -block-resources=false` (before) and
+`-dump -json -block-resources=true` (after), alternating three pairs
+of fresh Chromium processes. The default settle window was unchanged.
+
+The image-heavy page was served over loopback with Python's
+ThreadingHTTPServer: one paragraph and 40 eager `img` elements with
+distinct URLs, each returning the same 1024×768 RGB PNG of seeded random
+pixels (Python Random(33), zlib compression), about 90 MiB of total image
+responses. All responses used `Cache-Control: no-store`. No external
+network or image service was involved. Load is the JSON `elapsed_ms`.
+Memory is the peak sum of RSS for bobo and its descendants, sampled with
+`ps -axo pid=,ppid=,rss=` approximately every 50 ms.
+
+| Blocking | Load ms (3 runs) | Peak RSS MiB (3 runs) | Peak PSS MiB |
+|---|---|---|---|
+| Off (before) | 516, 433, 460 | 1081.5, 1146.6, 1075.5 | unavailable |
+| On (after, default) | 420, 329, 358 | 964.6, 926.7, 946.9 | unavailable |
+
+Median load decreased from 460 to 358 ms (22%); median peak RSS decreased
+from 1081.5 to 946.9 MiB (12%). RSS double-counts shared pages and is
+**not PSS**. macOS does not provide the Linux `smaps_rollup` PSS metric
+used by `scripts/measure.sh`, and the local Docker daemon was unavailable.
+Consequently the requested before/after PSS measurement remains unverified;
+these RSS results cannot establish the deck's 500 MiB PSS budget.
+
+Human follow-up on the writerdeck: run
+`scripts/measure.sh -n 3 https://en.wikipedia.org/wiki/Typewriter`
+with the new default, then compare against a wrapper executable passed
+via `-b` that invokes the same bobo binary with
+`-block-resources=false "$@"`. Record peak PSS and load time for both.

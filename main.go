@@ -37,21 +37,22 @@ func main() {
 func run(args []string) error {
 	flag := flagpkg.NewFlagSet("bobo", flagpkg.ContinueOnError)
 	var (
-		jsonOut   = flag.Bool("json", false, "with -dump, emit one JSON object")
-		format    = flag.String("format", "plain", "with -dump, output format: plain or org (org also saves a file)")
-		dump      = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
-		links     = flag.Bool("links", false, "with -dump, append the numbered link list")
-		page      = flag.Bool("page", false, "start in page view instead of reader view")
-		width     = flag.Int("width", 80, "maximum text width")
-		chrome    = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
-		search    = flag.String("search", os.Getenv("BOBO_SEARCH"), "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
-		noSandbox = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
-		imagesArg = flag.String("images", firstNonEmpty(os.Getenv("BOBO_IMAGES"), "auto"), "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
-		timeout   = flag.Duration("timeout", 30*time.Second, "page load timeout")
-		settle    = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM")
-		logPath   = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
-		profile   = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
-		showVer   = flag.Bool("version", false, "print version and exit")
+		blockResources = flag.Bool("block-resources", true, "block Chromium image, media and font requests")
+		jsonOut        = flag.Bool("json", false, "with -dump, emit one JSON object")
+		format         = flag.String("format", "plain", "with -dump, output format: plain or org (org also saves a file)")
+		dump           = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
+		links          = flag.Bool("links", false, "with -dump, append the numbered link list")
+		page           = flag.Bool("page", false, "start in page view instead of reader view")
+		width          = flag.Int("width", 80, "maximum text width")
+		chrome         = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
+		search         = flag.String("search", os.Getenv("BOBO_SEARCH"), "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
+		noSandbox      = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
+		imagesArg      = flag.String("images", firstNonEmpty(os.Getenv("BOBO_IMAGES"), "auto"), "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
+		timeout        = flag.Duration("timeout", 30*time.Second, "page load timeout")
+		settle         = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM")
+		logPath        = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
+		profile        = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
+		showVer        = flag.Bool("version", false, "print version and exit")
 	)
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "usage: bobo [flags] [url | file | search terms]\n\n")
@@ -116,7 +117,7 @@ func run(args []string) error {
 	if err != nil {
 		return cliError{2, err}
 	}
-	bopts := browser.Options{ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw}
+	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw}
 
 	if *dump {
 		target := ui.Normalize(target)

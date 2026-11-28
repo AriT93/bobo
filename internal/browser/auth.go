@@ -67,35 +67,47 @@ func (b *Browser) OnAuthBlocked(f func(AuthChallenge)) {
 // rejected cached answer is dropped and h is asked with Retry set.
 func (b *Browser) SetAuthHandler(h AuthHandler) error {
 	b.auth.mu.Lock()
-	first := b.auth.handler == nil
 	b.auth.handler = h
 	if b.auth.creds == nil {
 		b.auth.creds = map[string]AuthResponse{}
 		b.auth.answered = map[fetch.RequestID]bool{}
 	}
 	b.auth.mu.Unlock()
-	if !first {
-		return nil
-	}
-	if err := chromedp.Listen(b.tab, func(ev any) {
-		switch e := ev.(type) {
-		case *fetch.EventAuthRequired:
-			// Never block the listener: chromedp delivers events serially.
-			go b.answerAuth(e)
-		case *fetch.EventRequestPaused:
-			go b.resume(e)
-		}
-	}); err != nil {
-		return err
-	}
-	yes := true
-	_, err := chromedp.Call(b.tab, fetch.Enable, fetch.EnableParams{HandleAuthRequests: &yes})
-	return err
+	return b.enableFetch()
 }
 
-// resume lets a request that Fetch paused go on unchanged. With
-// handleAuthRequests every request is paused until answered.
+// enableFetch installs one listener and enables Fetch once, independently of
+// whether a caller has supplied an authentication handler.
+func (b *Browser) enableFetch() error {
+	b.fetchOnce.Do(func() {
+		b.fetchErr = chromedp.Listen(b.tab, func(ev any) {
+			switch e := ev.(type) {
+			case *fetch.EventAuthRequired:
+				// Never block the listener: chromedp delivers events serially.
+				go b.answerAuth(e)
+			case *fetch.EventRequestPaused:
+				go b.resume(e)
+			}
+		})
+		if b.fetchErr != nil {
+			return
+		}
+		yes := true
+		_, b.fetchErr = chromedp.Call(b.tab, fetch.Enable, fetch.EnableParams{HandleAuthRequests: &yes})
+	})
+	return b.fetchErr
+}
+
+// resume fails heavy resources before network access and continues everything
+// else, including documents, stylesheets, scripts and XHR/fetch.
 func (b *Browser) resume(e *fetch.EventRequestPaused) {
+	if b.blockResources {
+		switch e.ResourceType {
+		case network.ResourceTypeImage, network.ResourceTypeMedia, network.ResourceTypeFont:
+			_, _ = chromedp.Call(b.tab, fetch.FailRequest, fetch.FailRequestParams{RequestID: e.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
+			return
+		}
+	}
 	_, _ = chromedp.Call(b.tab, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: e.RequestID})
 }
 
@@ -178,6 +190,10 @@ func (b *Browser) decideAuth(id fetch.RequestID, c AuthChallenge) AuthResponse {
 	key := strings.ToLower(c.Origin)
 	a.mu.Lock()
 	h := a.handler
+	if h == nil {
+		a.mu.Unlock()
+		return AuthResponse{Cancel: true}
+	}
 	retry := a.answered[id]
 	if retry {
 		delete(a.creds, key) // the server rejected what we sent
