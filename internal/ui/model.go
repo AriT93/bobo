@@ -69,7 +69,8 @@ type Config struct {
 	// session when copying under tmux. Nil runs tmux show -gv set-clipboard.
 	TmuxClipboard func() (string, error)
 	// RunClient runs the emacsclient argv for C. Nil runs it directly.
-	RunClient Runner
+	RunClient   Runner
+	YankMarkers bool // retain numbered link markers in visual yanks
 }
 
 type inputKind int
@@ -142,7 +143,8 @@ type Model struct {
 	authPass  string         // password held while awaiting http confirmation
 	authNote  string         // blocked-challenge note to show once a load settles
 
-	clip *clipCheck // tmux clipboard check, made on the first copy under tmux
+	visual visualSelection
+	clip   *clipCheck // tmux clipboard check, made on the first copy under tmux
 }
 
 var (
@@ -272,6 +274,7 @@ func (m *Model) load(url string, reload bool) tea.Cmd {
 
 // rerender renders the current entry at the current width and mode.
 func (m *Model) rerender() {
+	m.visual = visualSelection{}
 	if m.cur == nil {
 		m.refresh()
 		return
@@ -322,6 +325,9 @@ func (m *Model) refresh() {
 		}
 		if m.selected > 0 && res.Links[m.selected-1].Line == i {
 			l = strings.Replace(l, render.StyledRef(m.selected), styleSel.Render(render.RefMarker(m.selected)), 1)
+		}
+		if m.visual.active {
+			l = m.visualLine(i, l)
 		}
 		lines = append(lines, l)
 	}
@@ -540,17 +546,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case tea.PasteMsg:
-		if m.form != nil {
-			var cmd tea.Cmd
-			if m.form.field.Type == "textarea" {
-				m.form.area, cmd = m.form.area.Update(msg)
-			} else if m.form.field.Type != "select" {
-				m.form.text, cmd = m.form.text.Update(msg)
-			}
-			m.refresh()
-			return m, cmd
-		}
-		return m, nil
+		return m.paste(msg)
 
 	case controlReadyMsg:
 		return m, m.controlReady(msg)
@@ -621,6 +617,9 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
+	if m.visual.active {
+		return m.updateVisual(key)
+	}
 	if m.showHelp {
 		switch key {
 		case "?", "q", "esc", "enter":
@@ -630,6 +629,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch key {
+	case "v", "V", "shift+v":
+		if !m.showHelp {
+			m.startVisual(key != "v")
+		}
 	case "q", "ctrl+c":
 		if m.cancel != nil {
 			m.cancel()
@@ -911,6 +914,15 @@ func (m *Model) findNext(dir int, fromTop bool) {
 		idx := ((start+dir*i)%len(plain) + len(plain)) % len(plain)
 		if strings.Contains(strings.ToLower(plain[idx]), term) {
 			m.matchLine = idx
+			if m.visual.active {
+				m.visual.cursor = textPoint{idx, 0}
+				for pos := range plain[idx] {
+					if _, ok := foldMatchAt(plain[idx], pos, m.findTerm); ok {
+						m.visual.cursor.col = utf8.RuneCountInString(plain[idx][:pos])
+						break
+					}
+				}
+			}
 			m.refresh()
 			m.vp.SetYOffset(max(idx+hdr-m.vp.Height()/3, 0))
 			m.setStatus(fmt.Sprintf("/%s  line %d", m.findTerm, idx+1), false)
@@ -1002,6 +1014,12 @@ const helpText = `Keys
   enter            open the selected link or control
   f  or a digit    open a link or control by number
   y                copy the selected link, or the page URL
+  v / V            visual character / whole-line selection; repeat or esc cancels
+  h j k l          move visual cursor; w b e words; 0 $ line edges
+  gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find
+  y / Y / M        yank selection as text / Org quote / Markdown quote
+                   strips link markers unless -yank-markers is set
+  paste            insert into prompt; without a prompt, open an http(s) URL
   ctrl+s           fill only in form editor (enter submits)
   ctrl+enter       submit textarea (enter adds newline)
   P                log in with 1Password (fills and submits the form)

@@ -53,6 +53,7 @@ func run(args []string) error {
 		chrome         = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
 		search         = flag.String("search", os.Getenv("BOBO_SEARCH"), "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
 		noSandbox      = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
+		yankMarkers    = flag.Bool("yank-markers", false, "keep numbered link markers when yanking a visual selection")
 		imagesArg      = flag.String("images", firstNonEmpty(os.Getenv("BOBO_IMAGES"), "auto"), "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
 		colorsArg      = flag.String("colors", firstNonEmpty(os.Getenv("BOBO_COLORS"), "auto"), "color depth: auto, truecolor, 256, 16, or none (none keeps bold and reverse); $BOBO_COLORS")
 		timeout        = flag.Duration("timeout", 30*time.Second, "page load timeout")
@@ -247,7 +248,7 @@ func run(args []string) error {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
-		Auth: broker, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
+		Auth: broker, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))
