@@ -88,6 +88,22 @@ the `org.turetzky.bobo` receipt.
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
 
+## SSH and tmux
+
+bobo works over SSH with no display. It does not need `DISPLAY` or
+`WAYLAND_DISPLAY`.
+
+`y` copies with OSC 52, so the text goes to the clipboard of the terminal
+you connect from. Inside tmux, tmux must pass the sequence on. Add this to
+`tmux.conf`:
+
+```
+set -g set-clipboard on
+```
+
+Without it, the status line warns that the copy may not reach your
+terminal. bobo checks the setting once, on the first copy in a session.
+
 ## Page forms
 
 In page view (`r`), controls share the link numbering. Select one with
