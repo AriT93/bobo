@@ -25,6 +25,9 @@ import (
 
 // Options configures the Chromium process.
 type Options struct {
+	// AllowHeavyResources disables default blocking of Chromium image, media
+	// and font requests. It does not affect bobo's own inline image fetching.
+	AllowHeavyResources bool
 	// ExecPath is the Chromium/Chrome binary. Empty means auto-detect.
 	ExecPath string
 	// NoSandbox passes --no-sandbox (needed when running as root).
@@ -37,8 +40,7 @@ type Options struct {
 	// Log receives chromedp diagnostics. Nil discards them, which keeps
 	// stray output from corrupting the terminal UI.
 	Log io.Writer
-	// Auth answers HTTP authentication challenges. Nil leaves them to
-	// Chromium, which fails the request in headless mode.
+	// Auth answers HTTP authentication challenges. Nil cancels them.
 	Auth AuthHandler
 	// AuthBlocked is told about challenges refused without a prompt (see
 	// OnAuthBlocked). Only used together with Auth.
@@ -57,12 +59,15 @@ type Page struct {
 
 // Browser is a live headless Chromium with one reusable tab.
 type Browser struct {
-	tab         context.Context
-	cancelTab   context.CancelFunc
-	cancelAlloc context.CancelFunc
-	closeOnce   sync.Once
-	nav         navState
-	auth        authState
+	tab            context.Context
+	cancelTab      context.CancelFunc
+	cancelAlloc    context.CancelFunc
+	closeOnce      sync.Once
+	nav            navState
+	auth           authState
+	blockResources bool
+	fetchOnce      sync.Once
+	fetchErr       error
 }
 
 // navState follows main-frame navigation so Snapshot can tell a result
@@ -213,7 +218,7 @@ func New(opts Options) (*Browser, error) {
 		}
 		return nil, fmt.Errorf("start chromium %s: %w", execPath, err)
 	}
-	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc}
+	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources}
 	b.nav.base = -1
 	if err := b.watchNavigation(); err != nil {
 		cancelTab()
@@ -227,6 +232,10 @@ func New(opts Options) (*Browser, error) {
 			cancelAlloc()
 			return nil, fmt.Errorf("enable authentication: %w", err)
 		}
+	}
+	if err := b.enableFetch(); err != nil {
+		b.Close()
+		return nil, fmt.Errorf("enable request interception: %w", err)
 	}
 	return b, nil
 }

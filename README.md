@@ -196,6 +196,11 @@ with `-colors auto|truecolor|256|16|none` or `$BOBO_COLORS`. `none` drops
 color but keeps bold and reverse, so the selected link stays visible. Find
 matches are marked by background color only, so `none` does not mark them.
 
+Chromium image, media and font requests are blocked by default to reduce
+load time and memory use. Use `-block-resources=false` to allow them.
+Stylesheets, scripts and page fetch requests still load normally.
+This does not affect inline images:
+
 Images are fetched by bobo itself (not through Chromium), downscaled to
 the text width, and capped at 40 per page and 40 rows tall. Icons and
 tracking pixels under 24 px are skipped. Images are freed from the
