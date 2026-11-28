@@ -83,6 +83,7 @@ the `org.turetzky.bobo` receipt.
 | enter | Open the selected link or control |
 | `f` or a digit | Open a link or control by number |
 | `E` | Export current view as Org |
+| `C` | Export as Org and open it in Emacs (needs `BOBO_EMACSCLIENT`) |
 | `y` | Copy selected link or page URL (OSC 52) |
 | `P` | Log in with 1Password (see below) |
 | `/`, `n`, `N` | Find, next, previous |
@@ -303,10 +304,12 @@ network idle.
 - `2`: usage error: unknown/invalid flags, missing dump target, `-json`
   without `-dump`, `-select` or `-links-only` without `-dump` or with an
   invalid selector, `-wait-for` without `-dump` or with an invalid CSS
-  selector, nonpositive width/timeout, or negative settle duration.
+  selector, nonpositive width/timeout, or negative settle duration. `-capture`
+  without `-dump -format org`, or without `BOBO_EMACSCLIENT` set.
 - `3`: load failure, a `-wait-for` selector that never appeared, or other
   operational error (browser startup, parsing,
-  logging, output, or TUI failure).
+  logging, output, or TUI failure). A failed `-capture` client run also
+  exits `3`, after the document has been written to stdout.
 - `4`: dump has no visible body content after rendering (a title alone
   does not count), including a `-select` that matches nothing. Nothing is
   written to stdout.
@@ -358,6 +361,30 @@ Headings and lists use Org syntax; preformatted text uses example blocks. Org bo
 `-format` requires `-dump`, accepts only `plain` or `org`, and cannot be
 combined with `-json` (usage error, exit `2`). `-links` applies only to
 plain dumps. Export file/output errors exit `3`; empty dumps exit `4`.
+
+## Opening in Emacs
+
+Set `BOBO_EMACSCLIENT` to your emacsclient command. It is split on
+whitespace into arguments and run without a shell, so `emacsclient -s deck`
+works. A path with spaces or `;` is passed intact.
+
+Press `C` in the TUI to export the current view and open the file in Emacs.
+The file goes under `$BOBO_EXPORT_DIR`, as with `E`. bobo runs
+`<client> -n <path>` in the background, so the TUI does not wait for it.
+The status line shows `sent to Emacs` with the path on success. On failure
+it shows the saved path and the reason, such as a missing program or a
+nonzero exit. With the variable unset, `C` explains how to set it and
+exports nothing.
+
+```sh
+BOBO_EMACSCLIENT='emacsclient -s deck' ./bobo URL   # then press C
+```
+
+`bobo -dump -format org -capture URL` does the same after the export.
+Stdout is unchanged. `-capture` needs `-dump -format org` and the variable.
+
+Not included: org-protocol, capture templates, remote Emacs over TRAMP,
+and exporting only a selection.
 
 ## Packages
 

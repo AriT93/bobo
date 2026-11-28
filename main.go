@@ -60,6 +60,7 @@ func run(args []string) error {
 		profile        = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
 		urlsFrom       = flag.String("urls-from", "", "with -dump, read URLs (one per line, blank lines ignored) from this file, or - for stdin; output is one JSON object per URL with -json")
 		waitFor        = flag.String("wait-for", "", "with -dump, wait until an element matching this CSS selector exists (up to -timeout), then capture")
+		capture        = flag.Bool("capture", false, "with -dump -format org, also open the saved file in Emacs via $BOBO_EMACSCLIENT")
 		showVer        = flag.Bool("version", false, "print version and exit")
 	)
 	flag.Usage = func() {
@@ -104,6 +105,15 @@ func run(args []string) error {
 	}
 	if (*linksOnly || selectSet) && *format == "org" {
 		return cliError{2, fmt.Errorf("-links-only and -select cannot be combined with -format org")}
+	}
+	var client []string
+	if *capture {
+		if !*dump || *format != "org" {
+			return cliError{2, fmt.Errorf("-capture requires -dump -format org")}
+		}
+		if client = ui.ClientArgv(os.Getenv("BOBO_EMACSCLIENT")); len(client) == 0 {
+			return cliError{2, fmt.Errorf("-capture needs BOBO_EMACSCLIENT set to the emacsclient command")}
+		}
 	}
 	var sel *reader.Selector
 	if selectSet {
@@ -187,7 +197,7 @@ func run(args []string) error {
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		if err := runDump(bopts, target, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel}, *jsonOut, *format, *timeout, *settle, *waitFor, da); err != nil {
+		if err := runDump(bopts, target, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client}, *jsonOut, *format, *timeout, *settle, *waitFor, da); err != nil {
 			return err
 		}
 		return nil
@@ -314,6 +324,21 @@ type dumpOpts struct {
 	links     bool
 	linksOnly bool
 	sel       *reader.Selector // nil: the whole page or article
+	capture   []string         // with -capture: emacsclient argv; nil: no capture
+	run       ui.Runner        // runs capture; nil: ui.ExecRunner
+}
+
+// openCaptured sends the saved Org file at path to Emacs when -capture is
+// set. A failure exits 3; stdout has already been written by then.
+func openCaptured(do dumpOpts, path string) error {
+	if do.capture == nil {
+		return nil
+	}
+	if err := ui.Capture(do.run, do.capture, path); err != nil {
+		return cliError{3, err}
+	}
+	fmt.Fprintln(os.Stderr, "bobo: sent to Emacs", path)
+	return nil
 }
 
 // loadRender loads url in b and renders it for -dump. It returns the page
@@ -370,7 +395,10 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, do 
 		}
 		fmt.Fprintln(os.Stderr, "bobo: exported", path)
 		_, err = io.WriteString(os.Stdout, content)
-		return err
+		if err != nil {
+			return err
+		}
+		return openCaptured(do, path)
 	}
 	if jsonOut {
 		return writeJSONOpts(os.Stdout, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)

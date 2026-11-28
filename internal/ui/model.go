@@ -68,6 +68,8 @@ type Config struct {
 	// TmuxClipboard returns tmux's set-clipboard option, queried once per
 	// session when copying under tmux. Nil runs tmux show -gv set-clipboard.
 	TmuxClipboard func() (string, error)
+	// RunClient runs the emacsclient argv for C. Nil runs it directly.
+	RunClient Runner
 }
 
 type inputKind int
@@ -188,6 +190,13 @@ func (m Model) Init() tea.Cmd {
 
 type startMsg struct{}
 type exportedMsg struct {
+	path string
+	err  error
+}
+
+// capturedMsg reports a C run. The file at path was saved; err is the
+// emacsclient failure, if any.
+type capturedMsg struct {
 	path string
 	err  error
 }
@@ -382,6 +391,11 @@ func (m *Model) setStatus(s string, isErr bool) {
 	m.status, m.statusErr = s, isErr
 }
 
+// orgContent returns the Org document for the current view.
+func (m *Model) orgContent() string {
+	return export.Org(m.cur.parsed.RenderOrg(m.cur.mode), m.cur.url, time.Now(), export.OptionsFromEnv(os.Getenv))
+}
+
 func (m *Model) pushHistory(e *entry) {
 	if m.cur != nil {
 		m.cur.y = m.vp.YOffset()
@@ -469,6 +483,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("export failed: "+msg.err.Error(), true)
 		} else {
 			m.setStatus("exported "+msg.path, false)
+		}
+		return m, nil
+	case capturedMsg:
+		if msg.err != nil {
+			m.setStatus("saved "+msg.path+"; "+msg.err.Error(), true)
+		} else {
+			m.setStatus("sent to Emacs: "+msg.path, false)
 		}
 		return m, nil
 	case startMsg:
@@ -685,9 +706,30 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.setStatus("no page to export", true)
 			return m, nil
 		}
-		content := export.Org(m.cur.parsed.RenderOrg(m.cur.mode), m.cur.url, time.Now(), export.OptionsFromEnv(os.Getenv))
+		content := m.orgContent()
 		dir := os.Getenv("BOBO_EXPORT_DIR")
 		return m, func() tea.Msg { path, err := export.SaveOrg(dir, content); return exportedMsg{path, err} }
+
+	case "C", "shift+c":
+		client := ClientArgv(os.Getenv("BOBO_EMACSCLIENT"))
+		if len(client) == 0 {
+			m.setStatus("set BOBO_EMACSCLIENT to your emacsclient command, e.g. emacsclient, then press C", true)
+			return m, nil
+		}
+		if m.cur == nil {
+			m.setStatus("no page to export", true)
+			return m, nil
+		}
+		content := m.orgContent()
+		dir := os.Getenv("BOBO_EXPORT_DIR")
+		run := m.cfg.RunClient
+		return m, func() tea.Msg {
+			path, err := export.SaveOrg(dir, content)
+			if err != nil {
+				return exportedMsg{path, err}
+			}
+			return capturedMsg{path, Capture(run, client, path)}
+		}
 
 	// Links.
 	case "tab", "]":
@@ -949,6 +991,7 @@ const helpText = `Keys
   H  backspace     back            L   forward
   R                reload          r   toggle reader / page view
   E                export current view as Org
+  C                export and open in Emacs (BOBO_EMACSCLIENT)
   esc              cancel load, clear selection
 
   j k  ↑ ↓         scroll a line
