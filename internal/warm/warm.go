@@ -1,0 +1,94 @@
+// Package warm lets short-lived bobo processes share one warm Chromium.
+//
+// A daemon (bobo -serve) owns the browser and listens on a Unix socket in a
+// per-user 0700 directory. A -dump client sends one size-limited JSON
+// Request and reads one JSON Response. The daemon runs every request in a
+// fresh browser context and keeps nothing from it, including credentials.
+// Chromium's DevTools port is never exposed.
+package warm
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+const (
+	// MaxRequest caps the bytes the daemon reads for one request.
+	MaxRequest = 1 << 20
+	// MaxResponse caps the bytes a client reads for one response.
+	MaxResponse = 256 << 20
+	// DefaultIdle is how long the daemon waits with no requests before it exits.
+	DefaultIdle = 10 * time.Minute
+
+	socketName = "bobo.sock"
+	lockName   = "bobo.lock"
+)
+
+// ErrNoDaemon means no usable daemon answered. The caller should fall back
+// to a private browser.
+var ErrNoDaemon = errors.New("no warm browser daemon")
+
+// Request is one dump. Credentials are present only when the client
+// process has them in its environment, and apply only to that request.
+type Request struct {
+	URLs        []string      `json:"urls"`
+	Batch       bool          `json:"batch"`
+	Page        bool          `json:"page"`
+	Width       int           `json:"width"`
+	Timeout     time.Duration `json:"timeout"`
+	Settle      time.Duration `json:"settle"`
+	WaitFor     string        `json:"wait_for,omitempty"`
+	Links       bool          `json:"links"`
+	LinksOnly   bool          `json:"links_only"`
+	HasSelect   bool          `json:"has_select"`
+	Select      string        `json:"select,omitempty"`
+	JSON        bool          `json:"json"`
+	AllowHeavy  bool          `json:"allow_heavy"`
+	AuthUser    *string       `json:"auth_user,omitempty"`
+	AuthPass    *string       `json:"auth_pass,omitempty"`
+	ProtocolVer int           `json:"v"`
+}
+
+// ProtocolVersion is bumped when Request or Response change shape.
+const ProtocolVersion = 1
+
+// Response carries what the dump would have written, and how it ended.
+type Response struct {
+	Stdout   []byte `json:"stdout"`
+	Stderr   []byte `json:"stderr"`
+	ExitCode int    `json:"exit_code"`
+	// Error is the message main prints after "bobo:" when ExitCode is not 0.
+	Error string `json:"error,omitempty"`
+}
+
+// Handler runs one request. It must not retain req after returning.
+type Handler func(ctx context.Context, req Request) Response
+
+// Dir returns the per-user runtime directory for the socket:
+// $XDG_RUNTIME_DIR/bobo, else $XDG_STATE_HOME/bobo/run, else
+// ~/.local/state/bobo/run.
+func Dir() (string, error) {
+	if x := os.Getenv("XDG_RUNTIME_DIR"); x != "" {
+		return filepath.Join(x, "bobo"), nil
+	}
+	base := os.Getenv("XDG_STATE_HOME")
+	if base == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		base = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(base, "bobo", "run"), nil
+}
+
+// SocketPath is the daemon socket inside dir.
+func SocketPath(dir string) string { return filepath.Join(dir, socketName) }
+
+func errInsecure(path, why string) error {
+	return fmt.Errorf("%s is not private (%s)", path, why)
+}

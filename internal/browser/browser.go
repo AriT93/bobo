@@ -189,14 +189,18 @@ func FindChrome() string {
 	return ""
 }
 
-// New starts Chromium and opens the tab. It blocks until the browser is up.
-func New(opts Options) (*Browser, error) {
+// newLogger returns the chromedp logger for opts.
+func newLogger(opts Options) *log.Logger {
 	logw := opts.Log
 	if logw == nil {
 		logw = io.Discard
 	}
-	logger := log.New(logw, "chromedp: ", log.LstdFlags)
+	return log.New(logw, "chromedp: ", log.LstdFlags)
+}
 
+// execAllocatorOptions builds the Chromium launch options for opts and
+// returns them with the binary path that will be used ("" if none found).
+func execAllocatorOptions(opts Options) ([]chromedp.ExecAllocatorOption, string) {
 	execPath := opts.ExecPath
 	if execPath == "" {
 		execPath = FindChrome()
@@ -221,6 +225,13 @@ func New(opts Options) (*Browser, error) {
 	if opts.NoSandbox {
 		allocOpts = append(allocOpts, chromedp.NoSandbox)
 	}
+	return allocOpts, execPath
+}
+
+// New starts Chromium and opens the tab. It blocks until the browser is up.
+func New(opts Options) (*Browser, error) {
+	logger := newLogger(opts)
+	allocOpts, execPath := execAllocatorOptions(opts)
 
 	allocCtx, cancelAlloc := chromedp.NewExecAllocator(context.Background(), allocOpts...)
 	tab, cancelTab := chromedp.NewContext(allocCtx,
