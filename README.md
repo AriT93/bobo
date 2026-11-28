@@ -68,6 +68,11 @@ To uninstall an installed copy, run
 `sudo ./packaging/macos/uninstall.sh`. This removes the binary and forgets
 the `org.turetzky.bobo` receipt.
 
+## Agents
+
+Coding agents can use bobo. [docs/agents.md](docs/agents.md) has command
+patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
+
 ## Keys
 
 | Key | Action |
