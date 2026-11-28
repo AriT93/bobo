@@ -679,7 +679,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.setStatus("no page to export", true)
 			return m, nil
 		}
-		content := export.Org(m.cur.parsed.RenderOrg(m.cur.mode), m.cur.url, time.Now())
+		content := export.Org(m.cur.parsed.RenderOrg(m.cur.mode), m.cur.url, time.Now(), export.OptionsFromEnv(os.Getenv))
 		dir := os.Getenv("BOBO_EXPORT_DIR")
 		return m, func() tea.Msg { path, err := export.SaveOrg(dir, content); return exportedMsg{path, err} }
 

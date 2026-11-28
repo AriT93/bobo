@@ -216,7 +216,7 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, wit
 		return cliError{4, fmt.Errorf("no content")}
 	}
 	if format == "org" {
-		content := export.Org(parsed.RenderOrg(mode), p.URL, time.Now())
+		content := export.Org(parsed.RenderOrg(mode), p.URL, time.Now(), export.OptionsFromEnv(os.Getenv))
 		path, err := export.SaveOrg(os.Getenv("BOBO_EXPORT_DIR"), content)
 		if err != nil {
 			return err
