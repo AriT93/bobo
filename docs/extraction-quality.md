@@ -52,6 +52,20 @@ blogs. It fails for forums, Q&A sites and database-style index pages.
 
 Elapsed time is bobo's own page load time. Lines counts lines of dumped text.
 
+## Issue #46 rescore (2026-11-27)
+
+Ran `BOBO=/tmp/bobo-46 scripts/extraction-score.sh --out .extraction/46`
+with the title/list sanity check. Current counts: **11 good (55%), 3 ok
+(15%), 6 bad (30%)** across all 20 URLs, counting fetch failures as bad.
+The completed article/document dumps retain the baseline content and scores.
+Fountain Pen Network failed DOM capture with `context deadline exceeded`
+(exit 3), and dev.to also failed to load (exit 3); the latter accounts for
+the one-good-to-bad change. Stack Overflow and Ask Ubuntu remain empty
+(exit 4), and Reddit still serves a bot challenge. These live failures do
+not measure extraction quality. The sidebar rejection is covered by an
+offline regression fixture, but the live FPN acceptance check could not be
+verified in this run. Baseline results above are retained for comparison.
+
 ## Failure patterns
 
 1. Bot challenges and empty captures (3 bad: Stack Overflow, Ask

@@ -77,7 +77,7 @@ func (p *Parsed) extract() *readability.Article {
 		parser := readability.NewParser()
 		if art, err := parser.ParseDocument(p.doc, p.base); err == nil && art.Node != nil {
 			var sb strings.Builder
-			if art.RenderText(&sb) == nil && utf8.RuneCountInString(strings.TrimSpace(sb.String())) >= minArticleRunes {
+			if art.RenderText(&sb) == nil && utf8.RuneCountInString(strings.TrimSpace(sb.String())) >= minArticleRunes && p.plausibleArticle(art.Node, sb.String()) {
 				p.article = &art
 			}
 		}
