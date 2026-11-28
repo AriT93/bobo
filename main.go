@@ -16,10 +16,12 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/images"
+	"git.turetzky.org/ari/bobo/internal/kitty"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/ui"
@@ -47,6 +49,7 @@ func run(args []string) error {
 		search    = flag.String("search", os.Getenv("BOBO_SEARCH"), "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
 		noSandbox = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
 		imagesArg = flag.String("images", firstNonEmpty(os.Getenv("BOBO_IMAGES"), "auto"), "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
+		colorsArg = flag.String("colors", firstNonEmpty(os.Getenv("BOBO_COLORS"), "auto"), "color depth: auto, truecolor, 256, 16, or none (none keeps bold and reverse); $BOBO_COLORS")
 		timeout   = flag.Duration("timeout", 30*time.Second, "page load timeout")
 		settle    = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM")
 		logPath   = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
@@ -98,6 +101,10 @@ func run(args []string) error {
 			return cliError{2, fmt.Errorf("-search / BOBO_SEARCH: %w", err)}
 		}
 	}
+	colors, ok := colorProfile(*colorsArg, os.Getenv("TERM"))
+	if !ok {
+		return cliError{2, fmt.Errorf("-colors accepts auto, truecolor, 256, 16, or none")}
+	}
 	mode := reader.Reader
 	if *page {
 		mode = reader.Page
@@ -147,9 +154,38 @@ func run(args []string) error {
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
 		Auth: broker, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
-	_, err = tea.NewProgram(m).Run()
+	var popts []tea.ProgramOption
+	if colors != nil {
+		popts = append(popts, tea.WithColorProfile(*colors))
+	}
+	_, err = tea.NewProgram(m, popts...).Run()
 	owner.Close()
 	return err
+}
+
+// colorProfile maps a -colors value to the profile Bubble Tea renders with.
+// It returns nil for auto, which leaves detection to Bubble Tea, except on
+// the Linux console, which gets 16 colors. ok is false for unknown values.
+func colorProfile(v, term string) (p *colorprofile.Profile, ok bool) {
+	var cp colorprofile.Profile
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", "auto":
+		if !kitty.IsLinuxConsole(term) {
+			return nil, true
+		}
+		cp = colorprofile.ANSI
+	case "truecolor":
+		cp = colorprofile.TrueColor
+	case "256":
+		cp = colorprofile.ANSI256
+	case "16":
+		cp = colorprofile.ANSI
+	case "none":
+		cp = colorprofile.ASCII
+	default:
+		return nil, false
+	}
+	return &cp, true
 }
 
 // browserOwner is the single owner of the browser started lazily from a

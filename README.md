@@ -166,9 +166,17 @@ them, with rejected ones, or from another origin exits `3` with a message.
 
 Images show inline on terminals that support Kitty graphics with
 Unicode placeholders (kitty 0.28+, Ghostty). On start, bobo queries the
-terminal; if it does not answer, or under tmux, zellij, or screen, images
-fall back to `[img: alt]` text. Override with `-images on|off` or
-`$BOBO_IMAGES`.
+terminal; if it does not answer, or under tmux, zellij, screen, or the Linux
+console, images fall back to `[img: alt]` text. Override with
+`-images on|off` or `$BOBO_IMAGES`.
+
+## Console (kmscon, Linux VT)
+
+On the Linux console and kmscon (`TERM=linux`) bobo sends no graphics
+query, so images show as alt text. Colors default to 16. Choose the depth
+with `-colors auto|truecolor|256|16|none` or `$BOBO_COLORS`. `none` drops
+color but keeps bold and reverse, so the selected link stays visible. Find
+matches are marked by background color only, so `none` does not mark them.
 
 Images are fetched by bobo itself (not through Chromium), downscaled to
 the text width, and capped at 40 per page and 40 rows tall. Icons and
