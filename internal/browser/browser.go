@@ -53,6 +53,25 @@ type Page struct {
 	HTML   string // serialized DOM after scripts ran
 	// Elapsed is the time from navigation start to DOM capture.
 	Elapsed time.Duration
+	// HTTPStatus is the status of the main document response; 0 if unknown.
+	HTTPStatus int
+	// Settled reports that the DOM-stability wait ended because the DOM was
+	// stable, not because the settle window expired. True when a WaitFor
+	// selector matched.
+	Settled bool
+}
+
+// ErrBadSelector marks a WaitFor selector that is not valid CSS.
+var ErrBadSelector = errors.New("invalid CSS selector")
+
+// WaitForError reports that the WaitFor selector never matched.
+type WaitForError struct {
+	Selector string
+	Timeout  time.Duration
+}
+
+func (e *WaitForError) Error() string {
+	return fmt.Sprintf("selector %q did not appear within %s", e.Selector, e.Timeout)
 }
 
 // Browser is a live headless Chromium with one reusable tab.
@@ -252,7 +271,20 @@ func (b *Browser) Close() {
 // scripts up to settle to finish changing the DOM. timeout bounds the
 // whole operation.
 func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Duration) (*Page, error) {
+	return b.LoadWaitFor(ctx, url, timeout, settle, "")
+}
+
+// LoadWaitFor is Load with an optional CSS selector. When waitFor is set it
+// replaces the settle heuristic: the page is captured once an element
+// matching it exists. If none appears within timeout the error is a
+// *WaitForError; a selector that is not valid CSS gives ErrBadSelector.
+func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle time.Duration, waitFor string) (*Page, error) {
 	start := time.Now()
+	if waitFor != "" {
+		if err := b.checkSelector(ctx, waitFor); err != nil {
+			return nil, err
+		}
+	}
 	// Derive from the tab context so actions target this tab, but honor
 	// cancellation from the caller as well. Time spent at an authentication
 	// prompt does not count against timeout.
@@ -266,8 +298,73 @@ func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Dur
 		}
 	}
 
-	waitSettled(runCtx, settle)
-	return b.capture(ctx, url, start)
+	settled := false
+	if waitFor != "" {
+		if !b.waitForSelector(runCtx, waitFor) {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			return nil, &WaitForError{Selector: waitFor, Timeout: timeout}
+		}
+		settled = true
+	} else {
+		settled = waitSettled(runCtx, settle)
+	}
+	p, err := b.capture(ctx, url, start)
+	if p != nil {
+		p.Settled = settled
+	}
+	return p, err
+}
+
+// checkSelector rejects a selector the page's CSS parser does not accept,
+// before any navigation starts.
+func (b *Browser) checkSelector(ctx context.Context, sel string) error {
+	ectx, cancel := context.WithTimeout(b.tab, 5*time.Second)
+	defer cancel()
+	stop := context.AfterFunc(ctx, cancel)
+	defer stop()
+	ok, err := chromedp.Run(ectx, chromedp.Evaluate[bool](
+		`(() => { try { document.querySelector(`+jsString(sel)+`); return true } catch (e) { return false } })()`))
+	if err != nil {
+		if cerr := ctx.Err(); cerr != nil {
+			return cerr
+		}
+		return fmt.Errorf("check selector: %w", err)
+	}
+	if !ok {
+		return fmt.Errorf("%w %q", ErrBadSelector, sel)
+	}
+	return nil
+}
+
+func jsString(s string) string {
+	j, _ := json.Marshal(s)
+	return string(j)
+}
+
+// waitForSelector polls until an element matching sel exists or ctx ends.
+// After ctx ends it checks once more with a short fresh deadline, so a
+// match that arrived during a slow navigation still counts.
+func (b *Browser) waitForSelector(ctx context.Context, sel string) bool {
+	probe := `document.querySelector(` + jsString(sel) + `) !== null`
+	const tick = 100 * time.Millisecond
+	for {
+		if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](probe)); err == nil && ok {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			if ctx.Err() != context.DeadlineExceeded && !timedOut(ctx) {
+				return false
+			}
+			fctx, cancel := context.WithTimeout(b.tab, 2*time.Second)
+			defer cancel()
+			ok, err := chromedp.Run(fctx, chromedp.Evaluate[bool](probe))
+			return err == nil && ok
+		case <-time.After(tick):
+		}
+	}
 }
 
 // navStartWait bounds how long Snapshot waits for a navigation to begin
@@ -287,8 +384,12 @@ func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (
 	runCtx, done := b.opContext(ctx, timeout)
 	defer done()
 	b.waitNavigation(runCtx, b.nav.takeBase())
-	waitSettled(runCtx, max(settle, 600*time.Millisecond))
-	return b.capture(ctx, "", start)
+	settled := waitSettled(runCtx, max(settle, 600*time.Millisecond))
+	p, err := b.capture(ctx, "", start)
+	if p != nil {
+		p.Settled = settled
+	}
+	return p, err
 }
 
 // waitNavigation waits up to navStartWait for a main-frame navigation
@@ -345,7 +446,8 @@ func (b *Browser) capture(ctx context.Context, url string, start time.Time) (*Pa
  const root = document.documentElement;
  const clone = root ? root.cloneNode(true) : null;
  if (clone) clone.querySelectorAll('input[type="password" i]').forEach(el => el.removeAttribute("value"));
- return JSON.stringify({Fields:fields, HTML:clone ? clone.outerHTML : "", URL:location.href, Title:document.title});
+ const nav = performance.getEntriesByType("navigation")[0];
+ return JSON.stringify({Fields:fields, HTML:clone ? clone.outerHTML : "", URL:location.href, Title:document.title, HTTPStatus:(nav && nav.responseStatus) || 0});
  })()`))
 	if err != nil {
 		if cerr := ctx.Err(); cerr != nil {
@@ -369,10 +471,11 @@ func (b *Browser) capture(ctx context.Context, url string, start time.Time) (*Pa
 }
 
 // waitSettled polls the DOM size until it stops changing for two
-// consecutive samples or the settle window ends.
-func waitSettled(ctx context.Context, settle time.Duration) {
+// consecutive samples or the settle window ends. It reports whether the
+// DOM was seen stable; a zero window, an error or cancellation is false.
+func waitSettled(ctx context.Context, settle time.Duration) bool {
 	if settle <= 0 {
-		return
+		return false
 	}
 	deadline := time.Now().Add(settle)
 	const tick = 150 * time.Millisecond
@@ -381,12 +484,12 @@ func waitSettled(ctx context.Context, settle time.Duration) {
 		n, err := chromedp.Run(ctx, chromedp.Evaluate[int](
 			`document.readyState === "complete" && document.body ? document.body.innerHTML.length : -1`))
 		if err != nil {
-			return
+			return false
 		}
 		if n >= 0 && n == last {
 			stable++
 			if stable >= 2 {
-				return
+				return true
 			}
 		} else {
 			stable = 0
@@ -394,10 +497,11 @@ func waitSettled(ctx context.Context, settle time.Duration) {
 		last = n
 		select {
 		case <-ctx.Done():
-			return
+			return false
 		case <-time.After(tick):
 		}
 	}
+	return false
 }
 
 // DefaultProfileDir is where "-profile default" keeps the profile:

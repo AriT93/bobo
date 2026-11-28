@@ -51,6 +51,7 @@ func run(args []string) error {
 		settle    = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM")
 		logPath   = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
 		profile   = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
+		waitFor   = flag.String("wait-for", "", "with -dump, wait until an element matching this CSS selector exists (up to -timeout), then capture")
 		showVer   = flag.Bool("version", false, "print version and exit")
 	)
 	flag.Usage = func() {
@@ -70,6 +71,10 @@ func run(args []string) error {
 
 	if *jsonOut && !*dump {
 		return cliError{2, fmt.Errorf("-json requires -dump")}
+	}
+
+	if *waitFor != "" && !*dump {
+		return cliError{2, fmt.Errorf("-wait-for requires -dump")}
 	}
 
 	formatSet, searchSet := false, false
@@ -125,7 +130,7 @@ func run(args []string) error {
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		if err := runDump(bopts, target, mode, *width, *links, *jsonOut, *format, *timeout, *settle, da); err != nil {
+		if err := runDump(bopts, target, mode, *width, *links, *jsonOut, *format, *timeout, *settle, *waitFor, da); err != nil {
 			return err
 		}
 		return nil
@@ -194,15 +199,18 @@ func (o *browserOwner) Close() {
 	}
 }
 
-func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks, jsonOut bool, format string, timeout, settle time.Duration, da *dumpAuth) error {
+func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks, jsonOut bool, format string, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
 	b, err := browser.New(bopts)
 	if err != nil {
 		return err
 	}
 	defer b.Close()
-	p, err := b.Load(context.Background(), url, timeout, settle)
+	p, err := b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
 	if aerr := da.err(); aerr != nil {
 		return aerr
+	}
+	if errors.Is(err, browser.ErrBadSelector) {
+		return cliError{2, fmt.Errorf("-wait-for: %w", err)}
 	}
 	if err != nil {
 		return err
@@ -226,7 +234,7 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, wit
 		return err
 	}
 	if jsonOut {
-		return writeJSON(os.Stdout, url, p.URL, res, p.Elapsed)
+		return writeJSON(os.Stdout, url, p.URL, res, p.Elapsed, p.HTTPStatus, p.Settled)
 	}
 	if err := writePlain(os.Stdout, res, withLinks); err != nil {
 		return cliError{3, fmt.Errorf("write output: %w", err)}
@@ -285,6 +293,9 @@ type dumpJSON struct {
 	Text      string     `json:"text"`
 	Links     []dumpLink `json:"links"`
 	ElapsedMS int64      `json:"elapsed_ms"`
+	// Appended after the original fields; do not reorder.
+	HTTPStatus int  `json:"http_status"`
+	Settled    bool `json:"settled"`
 }
 type dumpLink struct {
 	N    int    `json:"n"`
@@ -292,9 +303,10 @@ type dumpLink struct {
 	Text string `json:"text"`
 }
 
-func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration) error {
+func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, httpStatus int, settled bool) error {
 	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
-		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds()}
+		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds(),
+		HTTPStatus: httpStatus, Settled: settled}
 	for _, l := range res.Links {
 		out.Links = append(out.Links, dumpLink{l.N, l.URL, l.Text})
 	}

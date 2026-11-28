@@ -23,7 +23,7 @@ func TestJSONDump(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	if err := writeJSON(&b, "https://example.org", "https://example.org/final", p.Render(reader.Reader, 80, false), 1250*time.Millisecond); err != nil {
+	if err := writeJSON(&b, "https://example.org", "https://example.org/final", p.Render(reader.Reader, 80, false), 1250*time.Millisecond, 0, false); err != nil {
 		t.Fatal(err)
 	}
 	var got dumpJSON
@@ -35,20 +35,30 @@ func TestJSONDump(t *testing.T) {
 	}
 	b.Reset()
 	p, _ = reader.Parse(`<p>Text</p>`, "https://example.org", "")
-	if err := writeJSON(&b, "", "", p.Render(reader.Page, 80, false), 0); err != nil {
+	if err := writeJSON(&b, "", "", p.Render(reader.Page, 80, false), 0, 0, false); err != nil {
 		t.Fatal(err)
 	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(b.Bytes(), &fields); err != nil {
 		t.Fatal(err)
 	}
-	if len(fields) != 8 || string(fields["links"]) != "[]" {
+	if len(fields) != 10 || string(fields["links"]) != "[]" {
 		t.Fatalf("schema: %s", b.String())
+	}
+	// Existing fields keep their names and order; the new ones are appended.
+	want := []string{"url", "final_url", "title", "byline", "mode", "text", "links", "elapsed_ms", "http_status", "settled"}
+	pos := -1
+	for _, k := range want {
+		i := strings.Index(b.String(), `"`+k+`":`)
+		if i <= pos {
+			t.Fatalf("field %q missing or out of order: %s", k, b.String())
+		}
+		pos = i
 	}
 }
 
 func TestUsage(t *testing.T) {
-	for _, args := range [][]string{{"-dump"}, {"-json"}, {"-unknown"}, {"-width", "0"}, {"-timeout", "0s"}, {"-settle", "-1s"}} {
+	for _, args := range [][]string{{"-dump"}, {"-json"}, {"-unknown"}, {"-width", "0"}, {"-timeout", "0s"}, {"-settle", "-1s"}, {"-wait-for", "#x"}} {
 		if got := exitCode(run(args)); got != 2 {
 			t.Errorf("%v: code %d", args, got)
 		}
@@ -82,7 +92,7 @@ func TestSanitizedTitleBylineAndJSON(t *testing.T) {
 	for _, mode := range []reader.Mode{reader.Reader, reader.Page} {
 		res := p.Render(mode, 80, false)
 		var b bytes.Buffer
-		if err := writeJSON(&b, "u", "u", res, 0); err != nil {
+		if err := writeJSON(&b, "u", "u", res, 0, 0, false); err != nil {
 			t.Fatal(err)
 		}
 		out := res.Title + res.Byline + strings.Join(res.Plain, "\n") + b.String()
@@ -202,7 +212,7 @@ func TestJSONDumpPasswordControl(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := writeJSON(&out, "https://example.org", "https://example.org", p.Render(reader.Page, 80, false), 0); err != nil {
+	if err := writeJSON(&out, "https://example.org", "https://example.org", p.Render(reader.Page, 80, false), 0, 0, false); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(out.String(), "never-in-json") {
