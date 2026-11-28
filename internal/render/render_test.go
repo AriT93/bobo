@@ -16,7 +16,7 @@ func TestRender(t *testing.T) {
 		{"nested lists", `<ul><li>Parent<ul><li>Child</li></ul>After</li><li>Next</li></ul>`, "• Parent\n\n    • Child\n\n  After\n• Next"},
 		{"pre", "<pre>\n a\t b\n  c\n</pre>", "   a     b\n    c"},
 		{"permalinks", `<h2>Heading<a href="#h">¶</a><a href="#h">#</a></h2><a href="#h">Section</a>`, "## Heading\n\nSection"},
-		{"table", `<table><tr><th>Name</th><th>Value</th></tr><tr><td>A</td><td>B</td></tr></table>`, "Name │Value\nA │B"},
+		{"table", `<table><tr><th>Name</th><th>Value</th></tr><tr><td>A</td><td>B</td></tr></table>`, "Name │ Value\n─────┼──────\nA    │ B"},
 		{"hidden", `<p>Shown<span hidden>secret</span><span aria-hidden="true">secret</span><i style="display: none">secret</i><b style="visibility: hidden">secret</b></p><script>secret</script><style>secret</style><template>secret</template>`, "Shown"},
 		{"marker wrapping", `<p>123456789012345 <a href="/a">word</a>!</p>`, "123456789012345\nword[1]!"},
 	}
