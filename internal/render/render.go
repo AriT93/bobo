@@ -259,6 +259,10 @@ func (b *builder) walkNode(n *html.Node) {
 		}
 		b.linkN = prev
 		return
+	case atom.Table:
+		if b.table(n) {
+			return
+		}
 	case atom.Pre:
 		b.blank()
 		b.pre++
@@ -337,13 +341,7 @@ func (b *builder) walkNode(n *html.Node) {
 		}
 		if href := b.resolve(attr(n, "href")); href != "" {
 			if b.opts.Org {
-				label := strings.Join(strings.Fields(textContent(n)), " ")
-				if label == "" {
-					label = href
-				}
-				href = strings.NewReplacer("[", "%5B", "]", "%5D", "\n", "%0A", "\r", "%0D").Replace(href)
-				label = strings.NewReplacer("[", "\\[", "]", "\\]").Replace(label)
-				b.add("[["+href+"]["+label+"]]", kPlain, b.space)
+				b.add(orgLink(href, textContent(n)), kPlain, b.space)
 				return
 			}
 			prev := b.linkN
