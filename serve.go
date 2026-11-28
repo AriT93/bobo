@@ -1,0 +1,102 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/ari/bobo/internal/warm"
+)
+
+// runServe is bobo -serve. It starts Chromium once and serves dump requests
+// until the idle timeout or a signal.
+func runServe(bopts browser.Options, idle time.Duration) error {
+	dir, err := warm.Dir()
+	if err != nil {
+		return err
+	}
+	host, err := browser.NewHost(bopts)
+	if err != nil {
+		return err
+	}
+	defer host.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	fmt.Fprintf(os.Stderr, "bobo: serving on %s, exits after %s idle\n", warm.SocketPath(dir), idle)
+	return warm.Serve(ctx, warm.Config{Dir: dir, Idle: idle, Handler: warmHandler(host)})
+}
+
+// warmHandler runs one request in a fresh browser context. It uses the
+// request's credentials for that request only and keeps nothing after it.
+func warmHandler(host *browser.Host) warm.Handler {
+	return func(ctx context.Context, req warm.Request) warm.Response {
+		var out, errb bytes.Buffer
+		err := warmDump(host, req, &out, &errb)
+		resp := warm.Response{Stdout: out.Bytes(), Stderr: errb.Bytes()}
+		if err != nil {
+			resp.ExitCode, resp.Error = exitCode(err), err.Error()
+		}
+		return resp
+	}
+}
+
+func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer) error {
+	if len(req.URLs) == 0 || req.Width <= 0 || req.Timeout <= 0 || req.Settle < 0 {
+		return cliError{2, errors.New("bad dump request")}
+	}
+	if !host.Alive() {
+		return errors.New("warm browser is gone; start bobo -serve again")
+	}
+	var sel *reader.Selector
+	if req.HasSelect {
+		cs, err := reader.CompileSelector(req.Select)
+		if err != nil {
+			return cliError{2, fmt.Errorf("-select: invalid CSS selector: %w", err)}
+		}
+		sel = &cs
+	}
+	mode := reader.Reader
+	if req.Page {
+		mode = reader.Page
+	}
+	// The credentials live only in this closure.
+	creds := map[string]string{}
+	if req.AuthUser != nil {
+		creds["BOBO_AUTH_USER"] = *req.AuthUser
+	}
+	if req.AuthPass != nil {
+		creds["BOBO_AUTH_PASS"] = *req.AuthPass
+	}
+	da := newDumpAuth(req.URLs[0])
+	da.lookup = func(k string) (string, bool) { v, ok := creds[k]; return v, ok }
+	env := dumpIO{out: out, errw: errw, open: func() (*browser.Browser, error) {
+		return host.NewSession(browser.Options{AllowHeavyResources: req.AllowHeavy, Auth: da.handle, AuthBlocked: func(c browser.AuthChallenge) {
+			fmt.Fprintf(errw, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
+		}})
+	}}
+	do := dumpOpts{links: req.Links, linksOnly: req.LinksOnly, sel: sel}
+	if req.Batch {
+		return runDumpBatch(env, req.URLs, mode, req.Width, do, req.JSON, req.Timeout, req.Settle, req.WaitFor, da)
+	}
+	return runDump(env, req.URLs[0], mode, req.Width, do, req.JSON, "plain", req.Timeout, req.Settle, req.WaitFor, da)
+}
+
+// replayWarm writes a daemon's result the way a private dump would have.
+func replayWarm(resp *warm.Response) error {
+	if _, err := os.Stdout.Write(resp.Stdout); err != nil {
+		return cliError{3, fmt.Errorf("write output: %w", err)}
+	}
+	os.Stderr.Write(resp.Stderr)
+	if resp.ExitCode != 0 {
+		return cliError{resp.ExitCode, errors.New(resp.Error)}
+	}
+	return nil
+}

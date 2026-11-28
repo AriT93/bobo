@@ -25,6 +25,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/ui"
+	"git.turetzky.org/ari/bobo/internal/warm"
 )
 
 var version = "dev"
@@ -59,6 +60,9 @@ func run(args []string) error {
 		profile        = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
 		urlsFrom       = flag.String("urls-from", "", "with -dump, read URLs (one per line, blank lines ignored) from this file, or - for stdin; output is one JSON object per URL with -json")
 		waitFor        = flag.String("wait-for", "", "with -dump, wait until an element matching this CSS selector exists (up to -timeout), then capture")
+		serve          = flag.Bool("serve", false, "run a warm browser daemon that -dump reuses (Unix socket in a per-user 0700 directory)")
+		serveIdle      = flag.Duration("serve-idle", warm.DefaultIdle, "with -serve, exit after this long with no requests")
+		noServe        = flag.Bool("no-serve", false, "with -dump, do not use the warm browser daemon")
 		showVer        = flag.Bool("version", false, "print version and exit")
 	)
 	flag.Usage = func() {
@@ -78,6 +82,9 @@ func run(args []string) error {
 
 	if *jsonOut && !*dump {
 		return cliError{2, fmt.Errorf("-json requires -dump")}
+	}
+	if (*serve && (*dump || flag.NArg() > 0 || *profile != "" || *urlsFrom != "")) || (*noServe && !*dump) {
+		return cliError{2, fmt.Errorf("-serve takes no URL, -dump or -profile; -no-serve requires -dump")}
 	}
 
 	if *waitFor != "" && !*dump {
@@ -171,13 +178,35 @@ func run(args []string) error {
 	}
 	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw}
 
+	if *serve {
+		return runServe(bopts, *serveIdle)
+	}
+	if *dump && !*noServe && *format == "plain" && profileDir == "" {
+		urls := batch
+		if urls == nil {
+			urls = []string{ui.Normalize(target)}
+		}
+		req := warm.Request{URLs: urls, Batch: batch != nil, Page: *page, Width: *width, Timeout: *timeout, Settle: *settle,
+			WaitFor: *waitFor, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources}
+		if u, ok := os.LookupEnv("BOBO_AUTH_USER"); ok {
+			req.AuthUser = &u
+		}
+		if p, ok := os.LookupEnv("BOBO_AUTH_PASS"); ok {
+			req.AuthPass = &p
+		}
+		if resp, err := warm.Do(req); err == nil {
+			return replayWarm(resp)
+		}
+	}
+	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, open: func() (*browser.Browser, error) { return browser.New(bopts) }}
+
 	if *dump && batch != nil {
 		da := newDumpAuth("")
 		bopts.Auth = da.handle
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		return runDumpBatch(bopts, batch, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel}, *jsonOut, *timeout, *settle, *waitFor, da)
+		return runDumpBatch(stdio, batch, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel}, *jsonOut, *timeout, *settle, *waitFor, da)
 	}
 	if *dump {
 		target := ui.Normalize(target)
@@ -186,7 +215,7 @@ func run(args []string) error {
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		if err := runDump(bopts, target, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel}, *jsonOut, *format, *timeout, *settle, *waitFor, da); err != nil {
+		if err := runDump(stdio, target, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel}, *jsonOut, *format, *timeout, *settle, *waitFor, da); err != nil {
 			return err
 		}
 		return nil
@@ -301,6 +330,13 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 	return res, nil
 }
 
+// dumpIO is where a dump writes and how it gets its browser: the process's
+// stdio and a private Chromium, or buffers and a warm daemon's session.
+type dumpIO struct {
+	out, errw io.Writer
+	open      func() (*browser.Browser, error)
+}
+
 // dumpOpts narrows what -dump prints.
 type dumpOpts struct {
 	links     bool
@@ -333,8 +369,8 @@ func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, 
 	return p, parsed, res, nil
 }
 
-func runDump(bopts browser.Options, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, format string, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
-	b, err := browser.New(bopts)
+func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, format string, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
+	b, err := env.open()
 	if err != nil {
 		return err
 	}
@@ -349,21 +385,21 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, do 
 		if err != nil {
 			return err
 		}
-		fmt.Fprintln(os.Stderr, "bobo: exported", path)
-		_, err = io.WriteString(os.Stdout, content)
+		fmt.Fprintln(env.errw, "bobo: exported", path)
+		_, err = io.WriteString(env.out, content)
 		return err
 	}
 	if jsonOut {
-		return writeJSONOpts(os.Stdout, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
+		return writeJSONOpts(env.out, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
 	}
-	write := func() error { return writePlain(os.Stdout, res, do.links) }
+	write := func() error { return writePlain(env.out, res, do.links) }
 	if do.linksOnly {
-		write = func() error { return writeLinksOnly(os.Stdout, res) }
+		write = func() error { return writeLinksOnly(env.out, res) }
 	}
 	if err := write(); err != nil {
 		return cliError{3, fmt.Errorf("write output: %w", err)}
 	}
-	fmt.Fprintf(os.Stderr, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
+	fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 	return nil
 }
 
@@ -426,8 +462,8 @@ type dumpErrJSON struct {
 // the rest still run. The result is exit 3 if any URL failed to load or
 // otherwise errored, else 4 if any had no content, else success. A usage
 // error such as an invalid -wait-for selector ends the run at once.
-func runDumpBatch(bopts browser.Options, urls []string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
-	b, err := browser.New(bopts)
+func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
+	b, err := env.open()
 	if err != nil {
 		return err
 	}
@@ -445,9 +481,9 @@ func runDumpBatch(bopts browser.Options, urls []string, mode reader.Mode, width 
 			if code == 3 || worst == 0 {
 				worst = code
 			}
-			fmt.Fprintf(os.Stderr, "bobo: %s: %v\n", u, err)
+			fmt.Fprintf(env.errw, "bobo: %s: %v\n", u, err)
 			if jsonOut {
-				if werr := json.NewEncoder(os.Stdout).Encode(dumpErrJSON{URL: u, Error: err.Error()}); werr != nil {
+				if werr := json.NewEncoder(env.out).Encode(dumpErrJSON{URL: u, Error: err.Error()}); werr != nil {
 					return cliError{3, fmt.Errorf("write output: %w", werr)}
 				}
 			}
@@ -456,20 +492,20 @@ func runDumpBatch(bopts browser.Options, urls []string, mode reader.Mode, width 
 		var werr error
 		switch {
 		case jsonOut:
-			werr = writeJSONOpts(os.Stdout, u, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
+			werr = writeJSONOpts(env.out, u, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
 		default:
 			sep := "=== " + u + " ===\n"
 			if i > 0 {
 				sep = "\n" + sep
 			}
-			if _, werr = io.WriteString(os.Stdout, sep); werr == nil {
+			if _, werr = io.WriteString(env.out, sep); werr == nil {
 				if do.linksOnly {
-					werr = writeLinksOnly(os.Stdout, res)
+					werr = writeLinksOnly(env.out, res)
 				} else {
-					werr = writePlain(os.Stdout, res, do.links)
+					werr = writePlain(env.out, res, do.links)
 				}
 			}
-			fmt.Fprintf(os.Stderr, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
+			fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 		}
 		if werr != nil {
 			return cliError{3, fmt.Errorf("write output: %w", werr)}
@@ -585,12 +621,15 @@ type closer interface{ Close() }
 // credentials stay in the process environment; they are never printed.
 type dumpAuth struct {
 	origin string
+	lookup func(string) (string, bool) // os.LookupEnv, or a request's credentials in the daemon
 
 	mu     sync.Mutex
 	failed error
 }
 
-func newDumpAuth(target string) *dumpAuth { return &dumpAuth{origin: originOf(target)} }
+func newDumpAuth(target string) *dumpAuth {
+	return &dumpAuth{origin: originOf(target), lookup: os.LookupEnv}
+}
 
 // begin points the handler at the origin of the next URL in a batch and
 // clears any refusal recorded for the previous one.
@@ -609,8 +648,8 @@ func (d *dumpAuth) handle(_ context.Context, c browser.AuthChallenge) browser.Au
 		}
 		return browser.AuthResponse{Cancel: true}
 	}
-	user, haveUser := os.LookupEnv("BOBO_AUTH_USER")
-	pass, havePass := os.LookupEnv("BOBO_AUTH_PASS")
+	user, haveUser := d.lookup("BOBO_AUTH_USER")
+	pass, havePass := d.lookup("BOBO_AUTH_PASS")
 	switch {
 	case !haveUser || !havePass || user == "":
 		return refuse("%s requires authentication; set BOBO_AUTH_USER and BOBO_AUTH_PASS", c.Origin)

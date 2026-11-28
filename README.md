@@ -267,6 +267,58 @@ exactly as before.
 Exit code: `3` if any URL failed to load or errored, else `4` if any had no
 content, else `0`.
 
+## Warm browser daemon
+
+`bobo -serve` starts Chromium once and answers `-dump` requests over a
+Unix socket. Each `-dump` call then costs the page load, not the browser
+start. `-dump` uses the daemon when its socket answers. With no daemon it
+runs exactly as before. `-no-serve` skips the daemon.
+
+```
+bobo -serve &                  # exits after 10 minutes with no requests
+bobo -dump -json URL           # served by the daemon
+bobo -dump -no-serve -json URL # private browser
+bobo -serve -serve-idle 30m
+```
+
+Measured on the dev Mac (M4, local test page, `-dump -json -settle 200ms`,
+5 sequential calls, wall time per call):
+
+| Mode | Calls (ms) | Mean (ms) |
+| --- | --- | --- |
+| Private browser (`-no-serve`) | 1364 1338 1264 1175 1065 | 1241 |
+| Daemon | 508 523 487 546 578 | 528 |
+
+Output and exit codes match the private browser. The daemon runs the same
+dump code and returns its stdout, stderr and exit code.
+
+Security:
+
+- The socket is `$XDG_RUNTIME_DIR/bobo/bobo.sock`, or
+  `$XDG_STATE_HOME/bobo/run/bobo.sock` (default `~/.local/state/bobo/run`)
+  when that is unset. The directory is mode 0700 and the socket 0600.
+  Both sides refuse a directory or socket that is not owned by you or is
+  open to group or others.
+- The daemon refuses connections from another UID (`SO_PEERCRED` on Linux,
+  `LOCAL_PEERCRED` on macOS). The client checks the daemon's UID too
+  before it sends anything.
+- Requests are JSON, at most 1 MiB, with unknown fields rejected.
+- Every request gets a fresh browser context. Cookies, storage and cache
+  are not shared between calls. Chromium's DevTools port is never exposed.
+- `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` come from the `-dump` process's
+  environment and travel in that one request. The daemon does not keep
+  them. They apply only to the origin of the requested URL, as without the
+  daemon.
+- One daemon runs per user. A stale socket is replaced on start.
+
+Limits:
+
+- `-chrome`, `-no-sandbox` and `-log` apply to `-serve`, not to `-dump`
+  calls it serves.
+- `-profile` and `-format org` do not use the daemon. A profile is shared
+  state, and org export writes a file.
+- `-dump` does not start the daemon. Start it yourself.
+
 ## Narrowing a dump
 
 Both flags require `-dump`. They save tokens when an agent needs only part

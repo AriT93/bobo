@@ -1,0 +1,198 @@
+package main
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/warm"
+)
+
+// startDaemon runs an in-process daemon on a short socket path and points
+// XDG_RUNTIME_DIR at it. It returns a stop function.
+func startDaemon(t *testing.T) (stop func()) {
+	t.Helper()
+	chrome := dumpChrome(t)
+	rt, err := os.MkdirTemp("/tmp", "bw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_RUNTIME_DIR", rt)
+	host, err := browser.NewHost(browser.Options{ExecPath: chrome, NoSandbox: os.Getuid() == 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := warm.Dir()
+	ctx, cancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		warm.Serve(ctx, warm.Config{Dir: dir, Idle: time.Minute, Handler: warmHandler(host)})
+	}()
+	for i := 0; i < 100; i++ {
+		if _, err := os.Stat(warm.SocketPath(dir)); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return func() {
+		cancel()
+		wg.Wait()
+		host.Close()
+		os.RemoveAll(rt)
+	}
+}
+
+// dumpBoth runs bobo with args and returns stdout, stderr and the error.
+func dumpBoth(t *testing.T, args ...string) (string, string, error) {
+	t.Helper()
+	oldOut, oldErr := os.Stdout, os.Stderr
+	ro, wo, _ := os.Pipe()
+	re, we, _ := os.Pipe()
+	os.Stdout, os.Stderr = wo, we
+	defer func() { os.Stdout, os.Stderr = oldOut, oldErr }()
+	outc, errc := make(chan string), make(chan string)
+	go func() { b, _ := io.ReadAll(ro); outc <- string(b) }()
+	go func() { b, _ := io.ReadAll(re); errc <- string(b) }()
+	base := []string{"-dump", "-settle", "100ms", "-chrome", dumpChrome(t)}
+	if os.Getuid() == 0 {
+		base = append(base, "-no-sandbox")
+	}
+	err := run(append(base, args...))
+	wo.Close()
+	we.Close()
+	return <-outc, <-errc, err
+}
+
+var elapsedRE = regexp.MustCompile(`"elapsed_ms":\d+|\b\d+(\.\d+)?m?s\b`)
+
+func norm(s string) string { return elapsedRE.ReplaceAllString(s, "T") }
+
+func TestWarmDumpMatchesPrivateBrowser(t *testing.T) {
+	srv := batchServer()
+	defer srv.Close()
+	stop := startDaemon(t)
+	defer stop()
+	cases := [][]string{
+		{srv.URL + "/one"},
+		{"-json", srv.URL + "/two"},
+		{"-links", "-page", srv.URL + "/three"},
+		{"-links-only", srv.URL + "/one"},
+		{"-select", "p", srv.URL + "/one"},
+		{srv.URL + "/one", srv.URL + "/two"},
+		{"-json", srv.URL + "/one", deadURL(t), srv.URL + "/empty"},
+		{srv.URL + "/empty"},
+		{"-select", "h9", srv.URL + "/one"},
+		{"-wait-for", "p[", srv.URL + "/one"},
+	}
+	for _, c := range cases {
+		wOut, wErr, wE := dumpBoth(t, c...)
+		pOut, pErr, pE := dumpBoth(t, append([]string{"-no-serve"}, c...)...)
+		if norm(wOut) != norm(pOut) || norm(wErr) != norm(pErr) || exitCode(wE) != exitCode(pE) || (wE == nil) != (pE == nil) {
+			t.Errorf("%v differs\nwarm: %q %q %v\nprivate: %q %q %v", c, wOut, wErr, wE, pOut, pErr, pE)
+		}
+		if wE != nil && pE != nil && wE.Error() != pE.Error() {
+			t.Errorf("%v error text: %q vs %q", c, wE, pE)
+		}
+	}
+}
+
+// The daemon must really be the one answering: stopped, the same call still
+// works through a private browser.
+func TestWarmDumpUsesDaemonAndFallsBack(t *testing.T) {
+	srv := batchServer()
+	defer srv.Close()
+	stop := startDaemon(t)
+	// A request only the daemon can answer without -chrome: pass a bogus
+	// -chrome so a private browser would fail.
+	out, _, err := dumpBoth(t, "-chrome", "/nonexistent/chrome", srv.URL+"/one")
+	if err != nil || !strings.Contains(out, "Page one") {
+		t.Fatalf("daemon did not serve: %v %q", err, out)
+	}
+	stop()
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	out, _, err = dumpBoth(t, srv.URL+"/one")
+	if err != nil || !strings.Contains(out, "Page one") {
+		t.Fatalf("fallback failed: %v %q", err, out)
+	}
+}
+
+func cookieServer() *httptest.Server {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/set", func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "sid", Value: "SECRET1", Path: "/"})
+		w.Header().Set("Content-Type", "text/html")
+		io.WriteString(w, `<html><title>set</title><body><p>cookie set here, enough body text to count</p><script>localStorage.setItem("k","v")</script></body></html>`)
+	})
+	mux.HandleFunc("/show", func(w http.ResponseWriter, r *http.Request) {
+		c := "none"
+		if ck, err := r.Cookie("sid"); err == nil {
+			c = ck.Value
+		}
+		w.Header().Set("Content-Type", "text/html")
+		io.WriteString(w, `<html><title>show</title><body><p>server saw cookie `+c+`</p><p id=ls></p><script>document.getElementById("ls").textContent="storage "+(localStorage.getItem("k")||"empty")+" jscookie "+(document.cookie||"empty")</script></body></html>`)
+	})
+	return httptest.NewServer(mux)
+}
+
+func TestWarmCookiesAndStorageNotShared(t *testing.T) {
+	srv := cookieServer()
+	defer srv.Close()
+	stop := startDaemon(t)
+	defer stop()
+	if _, _, err := dumpBoth(t, srv.URL+"/set"); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := dumpBoth(t, srv.URL+"/show")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "server saw cookie none") || !strings.Contains(out, "storage empty jscookie empty") {
+		t.Fatalf("state leaked between daemon calls:\n%s", out)
+	}
+	if strings.Contains(out, "SECRET1") {
+		t.Fatalf("cookie leaked:\n%s", out)
+	}
+}
+
+func TestWarmCredentialsPerRequestOnly(t *testing.T) {
+	srv := authPage()
+	defer srv.Close()
+	stop := startDaemon(t)
+	defer stop()
+	t.Setenv("BOBO_AUTH_USER", dumpUser)
+	t.Setenv("BOBO_AUTH_PASS", dumpPass)
+	out, _, err := dumpBoth(t, srv.URL)
+	if err != nil || !strings.Contains(out, "secret paragraph") {
+		t.Fatalf("daemon dump with credentials: %v\n%s", err, out)
+	}
+	// The next call has no credentials in its environment. The daemon
+	// must not remember the earlier ones, and the browser context is new.
+	unsetEnv(t)
+	out, _, err = dumpBoth(t, srv.URL)
+	if err == nil || exitCode(err) != 3 || strings.Contains(out, "secret paragraph") || !strings.Contains(err.Error(), "BOBO_AUTH_USER") {
+		t.Fatalf("credentials survived across requests: %v\n%s", err, out)
+	}
+	// Credentials are never sent for another origin.
+	other := authPage()
+	defer other.Close()
+	t.Setenv("BOBO_AUTH_USER", dumpUser)
+	t.Setenv("BOBO_AUTH_PASS", dumpPass)
+	redir := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL, http.StatusFound)
+	}))
+	defer redir.Close()
+	_, _, err = dumpBoth(t, redir.URL)
+	if err == nil || exitCode(err) != 3 || !strings.Contains(err.Error(), "refusing to send") {
+		t.Fatalf("credentials went to another origin: %v", err)
+	}
+}
