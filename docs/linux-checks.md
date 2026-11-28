@@ -182,3 +182,53 @@ Five sequential `bobo -dump -json https://go.dev/blog/go1.22`, wall ms:
 | with `bobo -serve` running | 1506, 1540, 1431, 1447, 1421 | 1469 |
 
 About 370 ms (20%) saved per call on the deck (about 700 ms on the M4 Mac), past the 300 ms gate in #41. The socket was `srw-------` in `$XDG_RUNTIME_DIR/bobo`. The remaining ~1.4 s is page load and settle; `-wait-for` or a shorter `-settle` is the next lever for agents.
+
+
+## Narrow Fetch patterns (#49, tyrion)
+
+Measured 2026-11-27 on tyrion (Linux 7.0.0-44, 8 CPUs, Chrome 158.0.8127.88) with `scripts/measure.sh -n 3`; **no code change is shipped** because the experiment failed on both counts below. The deck (ethel) still needs a rerun by the maintainer; the "narrow" binary for it can be rebuilt from the notes below.
+
+### Finding 1: Chrome needs the catch-all for auth
+
+Chromium raises auth challenges only for requests that Fetch pauses, and fixes the handling mode when Fetch is first enabled.
+
+- `Fetch.enable{handleAuthRequests:true, patterns:[Image,Media,Font]}`: main-document auth never fires (`net::ERR_INVALID_AUTH_CREDENTIALS`); prompt, retry, timeout, password-not-logged and cancel tests fail.
+- Adding `Document` fixes main-document auth, but a cross-origin script or stylesheet answering 401 is then never paused, so no challenge event arrives. `TestBasicAuthCrossOriginSubresourcesAreBlocked` hangs 20 s and the "blocked" report (#28) is lost. Adding `Script` passes that test but still leaves stylesheets, XHR and fetch able to hang the same way.
+- `handleAuthRequests:false` with typed patterns: a 401 document fails with `ERR_INVALID_AUTH_CREDENTIALS` instead of showing the 401 page (`TestAuthWithoutHandler`).
+- Lazy escalation (start narrow, re-enable Fetch catch-all with `handleAuthRequests:true` after the first `ERR_INVALID_AUTH_CREDENTIALS`, reload): `EventAuthRequired` never fires after the second `Fetch.enable`, with or without `Fetch.disable` in between or an `about:blank` hop. Only a new tab/target would probably work.
+
+### Finding 2: narrow patterns do not measurably help
+
+Narrow = Fetch enabled with only Image/Media/Font patterns (auth broken, measurement only). Before = current main behaviour (catch-all).
+
+Before (catch-all), bobo built from `feat/49-fetch-patterns` base `4e30cfc`:
+
+| URL | Run | Wall ms | Load ms | Peak PSS MiB | Peak RSS MiB | Max emacsclient ms | Exit |
+|---|---|---|---|---|---|---|---|
+| https://go.dev/blog/go1.22 | 1 | 1960 | 1233 | 453 | 1387 | n/a | 0 |
+| https://go.dev/blog/go1.22 | 2 | 1960 | 1215 | 459 | 1387 | n/a | 0 |
+| https://go.dev/blog/go1.22 | 3 | 1950 | 1191 | 463 | 1392 | n/a | 0 |
+| https://en.wikipedia.org/wiki/Typewriter | 1 | 2460 | 1595 | 502 | 1440 | n/a | 0 |
+| https://en.wikipedia.org/wiki/Typewriter | 2 | 2360 | 1543 | 519 | 1456 | n/a | 0 |
+| https://en.wikipedia.org/wiki/Typewriter | 3 | 2330 | 1535 | 509 | 1449 | n/a | 0 |
+| https://pkg.go.dev/net/http | 1 | 2510 | 1655 | 500 | 1441 | n/a | 0 |
+| https://pkg.go.dev/net/http | 2 | 2440 | 1621 | 495 | 1441 | n/a | 0 |
+| https://pkg.go.dev/net/http | 3 | 2310 | 1505 | 493 | 1435 | n/a | 0 |
+
+After (narrow patterns, no auth handling; not shippable):
+
+| URL | Run | Wall ms | Load ms | Peak PSS MiB | Peak RSS MiB | Max emacsclient ms | Exit |
+|---|---|---|---|---|---|---|---|
+| https://go.dev/blog/go1.22 | 1 | 2010 | 1237 | 457 | 1396 | n/a | 0 |
+| https://go.dev/blog/go1.22 | 2 | 1880 | 1165 | 453 | 1387 | n/a | 0 |
+| https://go.dev/blog/go1.22 | 3 | 1980 | 1203 | 474 | 1394 | n/a | 0 |
+| https://en.wikipedia.org/wiki/Typewriter | 1 | 2300 | 1459 | 503 | 1440 | n/a | 0 |
+| https://en.wikipedia.org/wiki/Typewriter | 2 | 2360 | 1521 | 519 | 1456 | n/a | 0 |
+| https://en.wikipedia.org/wiki/Typewriter | 3 | 2300 | 1463 | 523 | 1464 | n/a | 0 |
+| https://pkg.go.dev/net/http | 1 | 2560 | 1720 | 508 | 1457 | n/a | 0 |
+| https://pkg.go.dev/net/http | 2 | 2400 | 1580 | 492 | 1431 | n/a | 0 |
+| https://pkg.go.dev/net/http | 3 | 2630 | 1808 | 498 | 1445 | n/a | 0 |
+
+Load and PSS are within run-to-run noise on all three pages (go.dev load 1191-1233 vs 1165-1237 ms; Wikipedia 1535-1595 vs 1459-1521 ms; pkg.go.dev 1505-1655 vs 1580-1808 ms, PSS 493-500 vs 492-508 MiB). The per-request round trip is therefore not the main cost on tyrion; the #33 "no win" result is not explained by catch-all pausing. Acceptance needs a measured win on at least two pages, and there is none even in the best case, so the catch-all stays.
+
+Suggested next steps if the deck still looks different: rerun both designs on ethel (the narrow variant is only about 10 lines: `Patterns` on `fetch.Enable` in `enableFetch`), and look elsewhere for the Wikipedia memory (e.g. `--blink-settings=imagesEnabled=false`, `--disable-features`, fewer renderer processes).
