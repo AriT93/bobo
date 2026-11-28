@@ -212,8 +212,10 @@ terminal on quit.
 - `internal/browser` – one Chromium process and one reused tab via
   chromedp. `Load` navigates, then waits until the DOM stops changing
   or the settle window ends.
-- `internal/reader` – parses the captured DOM once; renders as a
-  Readability article or falls back to the page body.
+- `internal/reader` – parses the captured DOM once; prefers repeated forum
+  and Q&A posts in document order, with separators and available author/date
+  metadata. Otherwise uses Readability, rejecting candidates unrelated to the
+  title or dominated by short list items before falling back to the page body.
 - `internal/render` – HTML node tree to wrapped terminal lines with
   numbered link markers.
 - `internal/ui` – Bubble Tea v2 model.
