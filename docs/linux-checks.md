@@ -171,3 +171,14 @@ via `-b` that invokes the same bobo binary with
 | pkg.go.dev net/http | 2190, 2270, 2140 | 1527, 1666, 1502 | 486, 500, 486 | 1406, 1422, 1409 | 10 |
 
 No meaningful win on the deck: RSS fell 5-7%, load time is within noise, PSS is mixed (pkg.go.dev up ~18%). Blocking pauses every request through the Fetch domain to decide, which costs a DevTools round trip per script and stylesheet. Follow-up: intercept only Image/Media/Font requests (Fetch request patterns by resource type) and measure again.
+
+### Warm browser daemon (#41) on ethel, bobo `0.0.0-91-g77c9048`
+
+Five sequential `bobo -dump -json https://go.dev/blog/go1.22`, wall ms:
+
+| Mode | Calls | Mean |
+|---|---|---|
+| `-no-serve` (Chromium per call) | 1917, 1804, 1929, 1856, 1694 | 1840 |
+| with `bobo -serve` running | 1506, 1540, 1431, 1447, 1421 | 1469 |
+
+About 370 ms (20%) saved per call on the deck (about 700 ms on the M4 Mac), past the 300 ms gate in #41. The socket was `srw-------` in `$XDG_RUNTIME_DIR/bobo`. The remaining ~1.4 s is page load and settle; `-wait-for` or a shorter `-settle` is the next lever for agents.
