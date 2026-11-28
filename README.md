@@ -42,6 +42,12 @@ and fails with "No usable sandbox!". Measured deck performance is in
 Browser diagnostics go to `-log FILE` or `$BOBO_LOG`; they are
 discarded otherwise so they cannot corrupt the screen.
 
+## Emacs
+
+`contrib/emacs/bobo.el` reads pages in an Emacs buffer (`M-x bobo`), with
+link buttons, history, `browse-url` integration and org-roam capture. It
+calls `bobo -dump -json` and needs Emacs 29+. See `contrib/emacs/README.md`.
+
 ## Packages
 
 On macOS, run `./packaging/macos/build-pkg.sh` with Go 1.26+ and the
