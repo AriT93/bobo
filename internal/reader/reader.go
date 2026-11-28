@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"codeberg.org/readeck/go-readability/v2"
+	"github.com/andybalholm/cascadia"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
@@ -115,6 +116,31 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 	if root == nil {
 		root = p.doc
 	}
+	return &Result{Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
+}
+
+// Selector is a compiled CSS selector for RenderSelect.
+type Selector struct{ sel cascadia.Matcher }
+
+// CompileSelector parses a CSS selector group such as "main h2, main h2 + p".
+func CompileSelector(css string) (Selector, error) {
+	sel, err := cascadia.ParseGroup(css)
+	if err != nil {
+		return Selector{}, err
+	}
+	return Selector{sel: sel}, nil
+}
+
+// RenderSelect renders only the elements matching sel, in page mode. Link
+// numbers equal those of Render(Page, ...) on the same page; links outside
+// the selection are absent, so numbers can have gaps.
+func (p *Parsed) RenderSelect(sel Selector, width int, color bool) *Result {
+	root := find(p.doc, atom.Body)
+	if root == nil {
+		root = p.doc
+	}
+	opts := render.Options{Width: width, Base: p.base, Color: color,
+		Keep: func(n *html.Node) bool { return sel.sel.Match(n) }}
 	return &Result{Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
 }
 

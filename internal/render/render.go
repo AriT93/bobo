@@ -50,6 +50,11 @@ type Options struct {
 	Org   bool // emit Org headings, lists, blocks, and inline links
 	// Image, when set, draws images inline (e.g. Kitty placeholders).
 	Image ImageFunc
+	// Keep, when set, limits output to the subtrees of elements it
+	// accepts. The whole tree is still walked, so link numbers equal
+	// those of an unfiltered render. Doc.Links then holds only links
+	// that appear in kept output, so Links[i].N == i+1 no longer holds.
+	Keep func(*html.Node) bool
 }
 
 type kind int
@@ -91,6 +96,7 @@ type builder struct {
 	linkByURL map[string]int
 	pre       int
 	cell      int // cells already emitted in the current table row
+	kept      int // depth of Options.Keep matches currently open
 }
 
 // Styles used for rendering; exported so the UI can match markers.
@@ -118,6 +124,15 @@ func Render(n *html.Node, opts Options) *Doc {
 	b := &builder{opts: opts, doc: &Doc{}, linkByURL: map[string]int{}}
 	b.walk(n)
 	b.flush()
+	if opts.Keep != nil {
+		links := b.doc.Links[:0:0]
+		for _, l := range b.doc.Links {
+			if l.Line >= 0 {
+				links = append(links, l)
+			}
+		}
+		b.doc.Links = links
+	}
 	// Trim trailing blank lines.
 	for len(b.doc.Plain) > 0 && strings.TrimSpace(b.doc.Plain[len(b.doc.Plain)-1]) == "" {
 		b.doc.Plain = b.doc.Plain[:len(b.doc.Plain)-1]
@@ -151,7 +166,22 @@ var lineBlocks = map[atom.Atom]bool{
 	atom.Thead: true, atom.Tfoot: true,
 }
 
+// muted reports whether output is currently outside every Keep match.
+func (b *builder) muted() bool { return b.opts.Keep != nil && b.kept == 0 }
+
 func (b *builder) walk(n *html.Node) {
+	if b.opts.Keep != nil && n.Type == html.ElementNode && b.opts.Keep(n) {
+		b.flush()
+		b.kept++
+		defer func() {
+			b.flush()
+			b.kept--
+		}()
+	}
+	b.walkNode(n)
+}
+
+func (b *builder) walkNode(n *html.Node) {
 	switch n.Type {
 	case html.TextNode:
 		if b.pre > 0 {
@@ -183,7 +213,9 @@ func (b *builder) walk(n *html.Node) {
 		alt := strings.TrimSpace(attr(n, "alt"))
 		src := b.imageSource(n)
 		if src != "" {
-			b.doc.Images = append(b.doc.Images, ImageRef{URL: src, Alt: alt})
+			if !b.muted() {
+				b.doc.Images = append(b.doc.Images, ImageRef{URL: src, Alt: alt})
+			}
 			if b.opts.Image != nil && b.pre == 0 {
 				if lines, ok := b.opts.Image(src, b.avail()); ok {
 					b.imageBlock(lines, alt)
@@ -545,6 +577,9 @@ func (b *builder) style(s string, k kind) string {
 
 // emitRaw appends one line with the current prefix.
 func (b *builder) emitRaw(plain, styled string, links []int) {
+	if b.muted() {
+		return
+	}
 	p := b.prefix(true)
 	sp := p
 	if b.opts.Color && strings.Contains(p, "│") {
@@ -572,6 +607,9 @@ func (b *builder) emit(s string, st lipgloss.Style) {
 // blank ensures the output ends with exactly one blank line.
 func (b *builder) blank() {
 	b.flush()
+	if b.muted() {
+		return
+	}
 	if n := len(b.doc.Plain); n == 0 || strings.TrimSpace(b.doc.Plain[n-1]) == "" {
 		return
 	}
@@ -765,6 +803,9 @@ func (b *builder) imageSource(n *html.Node) string {
 // text carries the alt text on the first line so search still finds it.
 func (b *builder) imageBlock(lines []string, alt string) {
 	b.flush()
+	if b.muted() {
+		return
+	}
 	b.emitted += len(lines)
 	for i, l := range lines {
 		plain := ""
