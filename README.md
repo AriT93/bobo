@@ -230,10 +230,28 @@ write a unique `bobo-*.org` file under `$BOBO_EXPORT_DIR`, or the current
 directory when unset. Missing export directories are created. Files are
 private to the current user and existing exports are never overwritten.
 
-The document includes `#+title:`, `#+source:` (final URL), `#+date:`
-(local export date as an Org timestamp, e.g. `[2026-11-27 Fri]`), the selected body, and inline Org links
-with resolved URLs. Headings and lists use Org syntax; preformatted text
-uses example blocks. Org body text is not wrapped to terminal width.
+Every Org export starts with a `:PROPERTIES:` drawer. It holds `:ID:`, a
+new random UUID for each export, and `:ROAM_REFS:` with the final URL for
+http and https pages (omitted for other sources such as `data:` URLs). The
+keywords follow: `#+title:`, `#+source:` (final URL), `#+date:` (local
+export date as an Org timestamp, e.g. `[2026-11-27 Fri]`), `#+filetags:`,
+and `#+SETUPFILE:` only when set. The body comes next. Inline links use
+resolved URLs.
+
+The header is set by two environment variables:
+
+- `BOBO_ORG_FILETAGS`: tags for `#+filetags:`. Accepts `web,research` or
+  `:web:research:` and writes `:web:research:`. Unset or empty gives `:web:`.
+- `BOBO_ORG_SETUPFILE`: path for `#+SETUPFILE:`, e.g.
+  `pdf-export-template.setup`. Unset or empty omits the line.
+
+```sh
+BOBO_ORG_FILETAGS=web,research BOBO_ORG_SETUPFILE=pdf-export-template.setup ./bobo -dump -format org URL
+```
+
+Plain `-dump` output has no header and is unchanged.
+
+Headings and lists use Org syntax; preformatted text uses example blocks. Org body text is not wrapped to terminal width.
 
 `-format plain` explicitly selects the existing plain dump format.
 `-format` requires `-dump`, accepts only `plain` or `org`, and cannot be
