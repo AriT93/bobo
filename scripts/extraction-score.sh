@@ -44,6 +44,9 @@ while IFS= read -r line; do
 	fi
 	if [ "$code" = 0 ] && jq -e . "$f" >/dev/null 2>&1; then
 		row=$(jq -r '[.mode, (.text | split("\n") | length), (.links | length), .elapsed_ms] | map(tostring) | join(" | ")' "$f")
+	elif [ "$code" = 5 ]; then
+		# Bot check (exit 5): no article to score.
+		row="blocked | - | - | -"
 	else
 		row="- | - | - | -"
 	fi

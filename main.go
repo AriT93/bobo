@@ -18,6 +18,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
 
+	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/images"
@@ -254,13 +255,20 @@ func (o *browserOwner) Close() {
 	}
 }
 
-// renderDump renders parsed for -dump. Empty output is exit 4.
+// errBotCheck marks a dump of a bot or human-verification page (exit 5).
+var errBotCheck = errors.New("blocked by a bot check")
+
+// renderDump renders parsed for -dump. A bot-check page is exit 5 and returns
+// its result so -json can still report it. Empty output is exit 4.
 func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts) (*reader.Result, error) {
 	var res *reader.Result
 	if do.sel != nil {
 		res = parsed.RenderSelect(*do.sel, width, false)
 	} else {
 		res = parsed.Render(mode, width, false)
+	}
+	if botcheck.Looks(res.Title, res.Plain) {
+		return res, cliError{5, errBotCheck}
 	}
 	if strings.TrimSpace(strings.Join(res.Plain, "\n")) == "" {
 		if do.sel != nil {
@@ -299,6 +307,14 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, do 
 		return err
 	}
 	res, err := renderDump(parsed, mode, width, do)
+	if exitCode(err) == 5 {
+		if jsonOut {
+			if werr := writeJSONOpts(os.Stdout, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled); werr != nil {
+				return werr
+			}
+		}
+		return blockedError(p.URL)
+	}
 	if err != nil {
 		return err
 	}
@@ -365,6 +381,16 @@ type cliError struct {
 
 func (e cliError) Error() string { return e.err.Error() }
 func (e cliError) Unwrap() error { return e.err }
+
+// blockedError is the exit-5 message. It names only the host of the page.
+func blockedError(pageURL string) error {
+	host := pageURL
+	if u, err := url.Parse(pageURL); err == nil && u.Host != "" {
+		host = u.Host
+	}
+	return cliError{5, fmt.Errorf("blocked by a bot check on %s", host)}
+}
+
 func exitCode(err error) int {
 	if err == nil {
 		return 0
@@ -389,6 +415,8 @@ type dumpJSON struct {
 	// Appended after the original fields; do not reorder.
 	HTTPStatus int  `json:"http_status"`
 	Settled    bool `json:"settled"`
+	// Present only as true, on a bot-check page (exit 5).
+	Blocked bool `json:"blocked,omitempty"`
 }
 type dumpLink struct {
 	N    int    `json:"n"`
@@ -403,7 +431,7 @@ func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed
 func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool) error {
 	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds(),
-		HTTPStatus: httpStatus, Settled: settled}
+		HTTPStatus: httpStatus, Settled: settled, Blocked: botcheck.Looks(res.Title, res.Plain)}
 	if linksOnly {
 		out.Text = ""
 	}

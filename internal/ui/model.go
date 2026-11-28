@@ -18,6 +18,7 @@ import (
 	"charm.land/lipgloss/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 
+	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/images"
@@ -499,7 +500,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.show(msg.entry, y)
 		switch {
-		case LooksLikeBotCheck(msg.entry.page.Title, msg.entry.res.Plain):
+		case botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
 			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
 		case msg.entry.res.Mode != msg.entry.mode:
 			m.setStatus("no article found; showing page view", false)
