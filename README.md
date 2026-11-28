@@ -22,6 +22,8 @@ go build -o bobo .
 ./bobo                       # start empty, press o to open
 ./bobo rust borrow checker   # anything that isn't a URL or file is a search
 ./bobo -dump -links URL      # render to stdout, no TUI
+./bobo -dump -links-only URL # only the numbered links
+./bobo -dump -select 'main h2' URL  # only matching elements
 ```
 
 Smoke test that JavaScript runs (prints `JS_OK`):
@@ -200,21 +202,41 @@ Plain `-dump` output is unchanged.
 | `final_url` | string: URL after navigation/redirects |
 | `title`, `byline` | strings; empty when unavailable |
 | `mode` | `"reader"` or `"page"`, including reader fallback |
-| `text` | string: plain rendered lines joined by `\n`, at `-width` |
+| `text` | string: plain rendered lines joined by `\n`, at `-width`; empty with `-links-only` |
 | `links` | array (empty `[]` if none) of `{ "n": 1, "url": "…", "text": "…" }`; numbered in render order |
 | `elapsed_ms` | integer: browser load duration in milliseconds |
 
 JSON has no ANSI styling or appended link list. Errors go to stderr.
 
+## Narrowing a dump
+
+Both flags require `-dump`. They save tokens when an agent needs only part
+of a page. Without them the output is unchanged.
+
+- `-links-only` prints one `N URL text` line per link and nothing else. It
+  uses the same view (reader or page) the full dump would. With `-json`,
+  `text` is empty and `links` is still filled. Link numbers equal those of
+  the full dump in that view.
+- `-select CSS` renders only elements matching the selector, for example
+  `-select 'main h2, main h2 + p'`. It always uses the page view, so JSON
+  `mode` is `page`. Link numbers equal those of `-dump -page` on the same
+  page, so they can have gaps. Only links inside the selection are listed.
+- The two flags combine. Neither works with `-format org`.
+
+An invalid selector, or either flag without `-dump`, exits `2`. A selector
+that matches no visible content exits `4` with nothing on stdout.
+
 ## Exit codes
 
 - `0`: success (also `-help` and `-version`).
 - `2`: usage error: unknown/invalid flags, missing dump target, `-json`
-  without `-dump`, nonpositive width/timeout, or negative settle duration.
+  without `-dump`, `-select` or `-links-only` without `-dump` or with an
+  invalid selector, nonpositive width/timeout, or negative settle duration.
 - `3`: load failure or other operational error (browser startup, parsing,
   logging, output, or TUI failure).
 - `4`: dump has no visible body content after rendering (a title alone
-  does not count). Nothing is written to stdout.
+  does not count), including a `-select` that matches nothing. Nothing is
+  written to stdout.
 
 Interactive navigation errors are displayed in the TUI; quitting normally
 still exits with `0`.

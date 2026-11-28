@@ -41,6 +41,8 @@ func run(args []string) error {
 		format    = flag.String("format", "plain", "with -dump, output format: plain or org (org also saves a file)")
 		dump      = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
 		links     = flag.Bool("links", false, "with -dump, append the numbered link list")
+		linksOnly = flag.Bool("links-only", false, "with -dump, print only the numbered links (\"N URL text\"); JSON omits text")
+		selectCSS = flag.String("select", "", "with -dump, render only elements matching this CSS selector (page view)")
 		page      = flag.Bool("page", false, "start in page view instead of reader view")
 		width     = flag.Int("width", 80, "maximum text width")
 		chrome    = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
@@ -72,9 +74,11 @@ func run(args []string) error {
 		return cliError{2, fmt.Errorf("-json requires -dump")}
 	}
 
-	formatSet, searchSet := false, false
+	formatSet, searchSet, selectSet := false, false, false
 	flag.Visit(func(f *flagpkg.Flag) {
 		switch f.Name {
+		case "select":
+			selectSet = true
 		case "format":
 			formatSet = true
 		case "search":
@@ -83,6 +87,20 @@ func run(args []string) error {
 	})
 	if (*format != "plain" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
 		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain or org, and cannot be combined with -json")}
+	}
+	if (*linksOnly || selectSet) && !*dump {
+		return cliError{2, fmt.Errorf("-links-only and -select require -dump")}
+	}
+	if (*linksOnly || selectSet) && *format == "org" {
+		return cliError{2, fmt.Errorf("-links-only and -select cannot be combined with -format org")}
+	}
+	var sel *reader.Selector
+	if selectSet {
+		cs, err := reader.CompileSelector(*selectCSS)
+		if err != nil {
+			return cliError{2, fmt.Errorf("-select: invalid CSS selector: %w", err)}
+		}
+		sel = &cs
 	}
 	target := strings.Join(flag.Args(), " ")
 	if *dump && strings.TrimSpace(target) == "" {
@@ -125,7 +143,7 @@ func run(args []string) error {
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		if err := runDump(bopts, target, mode, *width, *links, *jsonOut, *format, *timeout, *settle, da); err != nil {
+		if err := runDump(bopts, target, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel}, *jsonOut, *format, *timeout, *settle, da); err != nil {
 			return err
 		}
 		return nil
@@ -194,7 +212,31 @@ func (o *browserOwner) Close() {
 	}
 }
 
-func runDump(bopts browser.Options, url string, mode reader.Mode, width int, withLinks, jsonOut bool, format string, timeout, settle time.Duration, da *dumpAuth) error {
+// renderDump renders parsed for -dump. Empty output is exit 4.
+func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts) (*reader.Result, error) {
+	var res *reader.Result
+	if do.sel != nil {
+		res = parsed.RenderSelect(*do.sel, width, false)
+	} else {
+		res = parsed.Render(mode, width, false)
+	}
+	if strings.TrimSpace(strings.Join(res.Plain, "\n")) == "" {
+		if do.sel != nil {
+			return nil, cliError{4, fmt.Errorf("-select matched no visible content")}
+		}
+		return nil, cliError{4, fmt.Errorf("no content")}
+	}
+	return res, nil
+}
+
+// dumpOpts narrows what -dump prints.
+type dumpOpts struct {
+	links     bool
+	linksOnly bool
+	sel       *reader.Selector // nil: the whole page or article
+}
+
+func runDump(bopts browser.Options, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, format string, timeout, settle time.Duration, da *dumpAuth) error {
 	b, err := browser.New(bopts)
 	if err != nil {
 		return err
@@ -211,9 +253,9 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, wit
 	if err != nil {
 		return err
 	}
-	res := parsed.Render(mode, width, false)
-	if strings.TrimSpace(strings.Join(res.Plain, "\n")) == "" {
-		return cliError{4, fmt.Errorf("no content")}
+	res, err := renderDump(parsed, mode, width, do)
+	if err != nil {
+		return err
 	}
 	if format == "org" {
 		content := export.Org(parsed.RenderOrg(mode), p.URL, time.Now())
@@ -226,9 +268,13 @@ func runDump(bopts browser.Options, url string, mode reader.Mode, width int, wit
 		return err
 	}
 	if jsonOut {
-		return writeJSON(os.Stdout, url, p.URL, res, p.Elapsed)
+		return writeJSONOpts(os.Stdout, url, p.URL, res, p.Elapsed, do.linksOnly)
 	}
-	if err := writePlain(os.Stdout, res, withLinks); err != nil {
+	write := func() error { return writePlain(os.Stdout, res, do.links) }
+	if do.linksOnly {
+		write = func() error { return writeLinksOnly(os.Stdout, res) }
+	}
+	if err := write(); err != nil {
 		return cliError{3, fmt.Errorf("write output: %w", err)}
 	}
 	fmt.Fprintf(os.Stderr, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
@@ -252,6 +298,16 @@ func writePlain(w io.Writer, res *reader.Result, withLinks bool) error {
 		for _, l := range res.Links {
 			fmt.Fprintf(&sb, "[%d] %s\n", l.N, l.URL)
 		}
+	}
+	_, err := io.WriteString(w, sb.String())
+	return err
+}
+
+// writeLinksOnly prints one "N URL text" line per link.
+func writeLinksOnly(w io.Writer, res *reader.Result) error {
+	var sb strings.Builder
+	for _, l := range res.Links {
+		sb.WriteString(strings.TrimRight(fmt.Sprintf("%d %s %s", l.N, l.URL, l.Text), " ") + "\n")
 	}
 	_, err := io.WriteString(w, sb.String())
 	return err
@@ -293,8 +349,15 @@ type dumpLink struct {
 }
 
 func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration) error {
+	return writeJSONOpts(w, requested, final, res, elapsed, false)
+}
+
+func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool) error {
 	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds()}
+	if linksOnly {
+		out.Text = ""
+	}
 	for _, l := range res.Links {
 		out.Links = append(out.Links, dumpLink{l.N, l.URL, l.Text})
 	}
