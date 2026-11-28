@@ -234,6 +234,10 @@ Plain `-dump` output is unchanged.
 | `text` | string: plain rendered lines joined by `\n`, at `-width`; empty with `-links-only` |
 | `links` | array (empty `[]` if none) of `{ "n": 1, "url": "…", "text": "…" }`; numbered in render order |
 | `elapsed_ms` | integer: browser load duration in milliseconds |
+| `http_status` | integer: status of the main document response (e.g. `200`, `404`); `0` if unknown |
+| `settled` | boolean: `true` if the DOM-stability wait ended because the DOM was stable, `false` if the `-settle` window expired first (or `-settle 0`); `true` when `-wait-for` matched |
+
+`http_status` and `settled` are appended after the original fields.
 
 JSON has no ANSI styling or appended link list. Errors go to stderr.
 
@@ -255,13 +259,25 @@ of a page. Without them the output is unchanged.
 An invalid selector, or either flag without `-dump`, exits `2`. A selector
 that matches no visible content exits `4` with nothing on stdout.
 
+## Late-rendering pages (`-wait-for`)
+
+`bobo -dump -wait-for CSS URL` polls until an element matching the
+selector exists, then captures the page. This replaces the DOM-stability
+heuristic for that run, so `settled` is `true`. If nothing matches within
+`-timeout`, bobo exits `3` with a stderr message naming the selector
+(`selector "#late" did not appear within 30s`). A selector that is not
+valid CSS exits `2`. `-wait-for` requires `-dump`. It does not wait for
+network idle.
+
 ## Exit codes
 
 - `0`: success (also `-help` and `-version`).
 - `2`: usage error: unknown/invalid flags, missing dump target, `-json`
   without `-dump`, `-select` or `-links-only` without `-dump` or with an
-  invalid selector, nonpositive width/timeout, or negative settle duration.
-- `3`: load failure or other operational error (browser startup, parsing,
+  invalid selector, `-wait-for` without `-dump` or with an invalid CSS
+  selector, nonpositive width/timeout, or negative settle duration.
+- `3`: load failure, a `-wait-for` selector that never appeared, or other
+  operational error (browser startup, parsing,
   logging, output, or TUI failure).
 - `4`: dump has no visible body content after rendering (a title alone
   does not count), including a `-select` that matches nothing. Nothing is
