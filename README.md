@@ -238,7 +238,9 @@ Plain `-dump` output is unchanged.
 | `http_status` | integer: status of the main document response (e.g. `200`, `404`); `0` if unknown |
 | `settled` | boolean: `true` if the DOM-stability wait ended because the DOM was stable, `false` if the `-settle` window expired first (or `-settle 0`); `true` when `-wait-for` matched |
 
-`http_status` and `settled` are appended after the original fields.
+`http_status` and `settled` are appended after the original fields. `blocked`
+is appended after them and appears only as `true` on a bot-check page
+(exit `5`); normal pages have no `blocked` key.
 
 JSON has no ANSI styling or appended link list. Errors go to stderr.
 
@@ -308,6 +310,12 @@ network idle.
 - `4`: dump has no visible body content after rendering (a title alone
   does not count), including a `-select` that matches nothing. Nothing is
   written to stdout.
+- `5`: blocked by a bot check. The page's title or first lines match a
+  human-verification phrase (for example "prove your humanity", "just a
+  moment", "unusual traffic", "captcha"). Stderr names the host, for example
+  `bobo: blocked by a bot check on www.reddit.com`. With `-json`, stdout
+  still gets the object with `"blocked": true`. bobo does not try to get
+  past the check.
 
 Interactive navigation errors are displayed in the TUI; quitting normally
 still exits with `0`.
