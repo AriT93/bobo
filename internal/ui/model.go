@@ -1014,6 +1014,12 @@ const helpText = `Keys
   enter            open the selected link or control
   f  or a digit    open a link or control by number
   y                copy the selected link, or the page URL
+  v / V            visual character / whole-line selection; repeat or esc cancels
+  h j k l          move visual cursor; w b e words; 0 $ line edges
+  gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find
+  y / Y / M        yank selection as text / Org quote / Markdown quote
+                   strips link markers unless -yank-markers is set
+  paste            insert into prompt; without a prompt, open an http(s) URL
   ctrl+s           fill only in form editor (enter submits)
   ctrl+enter       submit textarea (enter adds newline)
   P                log in with 1Password (fills and submits the form)

@@ -90,9 +90,31 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `E` | Export current view as Org |
 | `C` | Export as Org and open it in Emacs (needs `BOBO_EMACSCLIENT`) |
 | `y` | Copy selected link or page URL (OSC 52) |
+| `v` / `V` | Start character / whole-line visual selection; repeat or Esc cancels |
+| `h j k l`, `w b e`, `0 $` | Move visual cursor by character, line, word, or to line edges |
+| `gg` / `G`, `ctrl+d/u`, `/` | Extend selection to top/bottom, by half page, or via find |
+| `y` / `Y` / `M` in visual mode | Yank text / Org quote / Markdown quote (OSC 52) |
 | `P` | Log in with 1Password (see below) |
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
+
+## Selecting and pasting text
+
+`v` or `V` starts at the first character of the first visible body line.
+The highlighted selection includes the cursor character; the cursor is
+underlined. Move backward or forward with the visual keys above. `y`, `Y`,
+or `M` copies and exits visual mode, reporting the format and character
+count. Org and Markdown quotes include the page title and source URL.
+Copies use the document's plain text, with its displayed line breaks and
+no terminal escape codes. Numbered link markers are removed by default;
+start bobo with `-yank-markers` to retain them. A document rerender (such
+as a resize or view change) clears the selection.
+
+Bracketed paste inserts at the cursor in URL, find, form, and authentication
+text prompts. Newlines become spaces in single-line fields; textareas keep
+newlines. With no prompt open, pasting an absolute `http://` or `https://`
+URL opens it and reports the URL in the status line. Other text produces a
+hint to open a text prompt first.
 
 ## SSH and tmux
 
