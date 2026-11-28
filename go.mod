@@ -15,7 +15,7 @@ require (
 	github.com/chromedp/chromedp v0.24.0
 	github.com/mattn/go-runewidth v0.0.31
 	golang.org/x/image v0.48.0
-	golang.org/x/net v0.55.0
+	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0
 )
 
