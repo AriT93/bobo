@@ -1,0 +1,20 @@
+https://en.wikipedia.org/wiki/Third_man_factor # encyclopedia article
+https://github.com/langchain-ai/langchain-mcp-adapters # GitHub repo page with README
+https://stackoverflow.com/questions/66216033/compiling-js-via-webpacker-results-in-sasserror-expected/66252220#66252220 # Q&A thread with code
+https://www.reddit.com/r/emacs/comments/icjaie/orgprotocol_users_is_there_a_way_to_disable/ # forum thread (Reddit)
+https://www.fountainpennetwork.com/forum/topic/372733-pilot-823-and-wing-sung-699-compatibility/ # classic forum thread
+https://martinfowler.com/articles/2025-nature-abstraction.html # long essay
+https://oremacs.com/2015/01/27/my-refactoring-workflow/ # short blog post with code
+https://irreal.org/blog/?p=3638 # short blog post with links
+https://shopify.engineering/improving-the-developer-experience-with-ruby-lsp # engineering blog
+https://code.claude.com/docs/en/slash-commands # product docs, tables and code
+https://orgmode.org/manual/Template-elements.html # manual page
+https://backstage.io/docs/features/software-catalog/software-catalog-api/ # API docs with code
+https://developer.harness.io/docs/platform/templates/use-a-template/ # docs with images and tabs
+https://docs.langchain.com/oss/javascript/langgraph/streaming # JS-rendered docs site
+https://langchain-ai.github.io/langgraphjs/ # docs landing/index page
+https://www.tomshardware.com/desktops/mini-pcs/gmktec-evo-x2-ai-mini-pc-review # hardware review, ads and pagination
+https://dev.to/st0012/from-byebug-to-rubydebug-339g # community blog post
+https://zephoria.medium.com/what-if-failure-is-the-plan-2f219ea1cd62 # Medium article
+https://askubuntu.com/questions/1493528/ubuntu-always-restarts-on-shutdown # Q&A thread
+https://www.ftc.gov/legal-library/browse/early-termination-notices # government listing/index page
