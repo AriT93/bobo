@@ -64,6 +64,9 @@ type Config struct {
 	// Auth delivers HTTP authentication challenges from the browser. When
 	// nil, challenges are not prompted for.
 	Auth *AuthBroker
+	// TmuxClipboard returns tmux's set-clipboard option, queried once per
+	// session when copying under tmux. Nil runs tmux show -gv set-clipboard.
+	TmuxClipboard func() (string, error)
 }
 
 type inputKind int
@@ -135,6 +138,8 @@ type Model struct {
 	authUser  string         // username typed so far (password prompt)
 	authPass  string         // password held while awaiting http confirmation
 	authNote  string         // blocked-challenge note to show once a load settles
+
+	clip *clipCheck // tmux clipboard check, made on the first copy under tmux
 }
 
 var (
@@ -700,7 +705,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.startLogin()
 	case "y":
 		if u := m.yankTarget(); u != "" {
-			m.setStatus("copied "+u, false)
+			m.setStatus(m.copyStatus(u))
 			return m, tea.SetClipboard(u)
 		}
 
