@@ -12,6 +12,10 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
+
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/ui"
@@ -210,5 +214,142 @@ func TestJSONDumpPasswordControl(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "[password][1]") {
 		t.Fatalf("missing numbered control: %s", out.String())
+	}
+}
+
+func TestColorsUsage(t *testing.T) {
+	for _, args := range [][]string{{"-colors", "bogus"}, {"-colors", "true"}, {"-colors", "24bit"}, {"-colors", "bogus", "-dump", "example.org"}} {
+		if got := exitCode(run(args)); got != 2 {
+			t.Errorf("%v: code %d", args, got)
+		}
+	}
+	if got := exitCode(run([]string{"-colors", "256", "-version"})); got != 0 {
+		t.Errorf("valid -colors with -version: %d", got)
+	}
+	t.Setenv("BOBO_COLORS", "bogus")
+	if got := exitCode(run([]string{"-version"})); got != 0 {
+		t.Errorf("version with bad BOBO_COLORS: %d", got)
+	}
+	if got := exitCode(run([]string{"-dump", "example.org"})); got != 2 {
+		t.Errorf("bad BOBO_COLORS: code %d", got)
+	}
+}
+
+func TestColorProfileChoice(t *testing.T) {
+	cases := []struct {
+		value, term string
+		want        colorprofile.Profile
+		forced      bool
+	}{
+		{"", "xterm-256color", 0, false},
+		{"auto", "xterm-256color", 0, false},
+		{"auto", "linux", colorprofile.ANSI, true},
+		{"", "linux", colorprofile.ANSI, true},
+		{"AUTO", "linux-16color", colorprofile.ANSI, true},
+		{"256", "linux", colorprofile.ANSI256, true},
+		{"truecolor", "xterm", colorprofile.TrueColor, true},
+		{"16", "xterm", colorprofile.ANSI, true},
+		{"none", "linux", colorprofile.ASCII, true},
+	}
+	for _, c := range cases {
+		p, ok := colorProfile(c.value, c.term)
+		if !ok {
+			t.Errorf("%q/%q: rejected", c.value, c.term)
+			continue
+		}
+		if (p != nil) != c.forced || (c.forced && *p != c.want) {
+			t.Errorf("%q/%q: got %v, want forced=%v %v", c.value, c.term, p, c.forced, c.want)
+		}
+	}
+	for _, bad := range []string{"bogus", "true", "24bit", "256color"} {
+		if _, ok := colorProfile(bad, "xterm"); ok {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+// syncBuf collects program output written from the renderer goroutine.
+type syncBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuf) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuf) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+// colorTestModel draws a selection (bold, reverse) and a link (hex color,
+// underline) and quits on the first key press.
+type colorTestModel struct{}
+
+func (colorTestModel) Init() tea.Cmd { return nil }
+
+func (m colorTestModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if _, ok := msg.(tea.KeyPressMsg); ok {
+		return m, tea.Quit
+	}
+	return m, nil
+}
+
+func (colorTestModel) View() tea.View {
+	sel := lipgloss.NewStyle().Reverse(true).Bold(true).Render("SEL")
+	link := lipgloss.NewStyle().Foreground(lipgloss.Color("#8ac6f2")).Underline(true).Render("LNK")
+	return tea.NewView(sel + " " + link + "\n")
+}
+
+// TestColorsRenderedByBubbleTea runs a real Bubble Tea program per -colors
+// value. It checks the escape codes Bubble Tea actually writes: each depth
+// downsamples the hex color, and none drops color but keeps bold and reverse.
+func TestColorsRenderedByBubbleTea(t *testing.T) {
+	cases := []struct {
+		value string
+		sgr   string // escape that must appear for the link
+		noClr bool
+	}{
+		{"truecolor", "\x1b[38;2;138;198;242;4mLNK", false},
+		{"256", "\x1b[38;5;117;4mLNK", false},
+		{"16", "\x1b[94;4mLNK", false},
+		{"none", "\x1b[4mLNK", true},
+	}
+	for _, c := range cases {
+		t.Run(c.value, func(t *testing.T) {
+			p, ok := colorProfile(c.value, "")
+			if !ok || p == nil {
+				t.Fatalf("no forced profile for %q", c.value)
+			}
+			out := &syncBuf{}
+			prog := tea.NewProgram(colorTestModel{}, tea.WithOutput(out), tea.WithInput(nil),
+				tea.WithColorProfile(*p), tea.WithWindowSize(40, 5))
+			done := make(chan error, 1)
+			go func() { _, err := prog.Run(); done <- err }()
+			for deadline := time.Now().Add(5 * time.Second); !strings.Contains(out.String(), "SEL") && time.Now().Before(deadline); {
+				time.Sleep(10 * time.Millisecond)
+			}
+			prog.Send(tea.KeyPressMsg{})
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+				prog.Kill()
+				t.Fatal("program did not quit")
+			}
+			got := out.String()
+			if !strings.Contains(got, "\x1b[1;7mSEL") {
+				t.Errorf("selection lost bold or reverse: %q", got)
+			}
+			if !strings.Contains(got, c.sgr) {
+				t.Errorf("link escape %q missing: %q", c.sgr, got)
+			}
+			if c.noClr && strings.Contains(got, "38;") {
+				t.Errorf("none still emitted a color: %q", got)
+			}
+		})
 	}
 }

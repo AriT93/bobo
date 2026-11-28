@@ -147,7 +147,7 @@ var (
 	styleErr     = lipgloss.NewStyle().Foreground(lipgloss.Color("#e5786d"))
 	styleDim     = lipgloss.NewStyle().Foreground(lipgloss.Color("#857b6f"))
 	styleSel     = lipgloss.NewStyle().Reverse(true).Bold(true)
-	styleMatch   = lipgloss.NewStyle().Background(lipgloss.Color("#cae682")).Foreground(lipgloss.Color("#242424"))
+	styleMatch   = lipgloss.NewStyle().Background(lipgloss.Color("#cae682")).Foreground(lipgloss.Color("#242424")).Bold(true).Underline(true) // bold+underline keep matches visible with -colors none
 	marginLeft   = 1
 	defaultWidth = 80
 )

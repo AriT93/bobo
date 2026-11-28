@@ -137,6 +137,21 @@ func TestImagesExcludedUnderTmux(t *testing.T) {
 	}
 }
 
+func TestImagesExcludedOnLinuxConsole(t *testing.T) {
+	// kmscon and the Linux VT answer no graphics query, so auto mode must not
+	// send one: no session means no probe bytes and alt text only.
+	for _, k := range []string{"TMUX", "ZELLIJ", "STY", "TERM_PROGRAM", "KONSOLE_VERSION"} {
+		t.Setenv(k, "") // only TERM may explain the exclusion
+	}
+	t.Setenv("TERM", "linux")
+	if s := newImageState(ImagesAuto, nil); s != nil {
+		t.Error("auto mode should be off on the Linux console")
+	}
+	if s := newImageState(ImagesOn, nil); s == nil || !s.on() {
+		t.Error("on mode should force images on the Linux console")
+	}
+}
+
 func TestQuitDeletesImages(t *testing.T) {
 	html := `<html><body><img src="` + dataPNG(t, 160, 80) + `" alt="pic"></body></html>`
 	m := newImageModel(t, ImagesOn, html)

@@ -77,4 +77,12 @@ func TestExcluded(t *testing.T) {
 	if ex, _ := Excluded(env(map[string]string{"TERM_PROGRAM": "ghostty"})); ex {
 		t.Error("ghostty should not be excluded")
 	}
+	for _, term := range []string{"linux", "linux-16color"} {
+		if ex, _ := Excluded(env(map[string]string{"TERM": term})); !ex {
+			t.Errorf("TERM=%s should be excluded", term)
+		}
+	}
+	if ex, _ := Excluded(env(map[string]string{"TERM": "xterm-256color"})); ex {
+		t.Error("xterm-256color should not be excluded")
+	}
 }
