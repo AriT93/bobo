@@ -414,7 +414,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 	p, parsed, res, err := loadRender(b, da, url, mode, width, do, timeout, settle, waitFor)
 	if exitCode(err) == 5 && p != nil && res != nil {
 		if jsonOut {
-			if werr := writeJSONOpts(os.Stdout, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled); werr != nil {
+			if werr := writeJSONOpts(env.out, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled); werr != nil {
 				return werr
 			}
 		}

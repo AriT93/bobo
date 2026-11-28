@@ -80,10 +80,19 @@ func norm(s string) string { return elapsedRE.ReplaceAllString(s, "T") }
 func TestWarmDumpMatchesPrivateBrowser(t *testing.T) {
 	srv := batchServer()
 	defer srv.Close()
+	bot := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		io.WriteString(w, redditChallenge)
+	}))
+	defer bot.Close()
 	stop := startDaemon(t)
 	defer stop()
 	cases := [][]string{
 		{srv.URL + "/one"},
+		{"-json", bot.URL},
+		{bot.URL},
+		{"-json", srv.URL + "/one", bot.URL, srv.URL + "/two"},
+		{srv.URL + "/one", bot.URL},
 		{"-json", srv.URL + "/two"},
 		{"-links", "-page", srv.URL + "/three"},
 		{"-links-only", srv.URL + "/one"},
@@ -194,5 +203,50 @@ func TestWarmCredentialsPerRequestOnly(t *testing.T) {
 	_, _, err = dumpBoth(t, redir.URL)
 	if err == nil || exitCode(err) != 3 || !strings.Contains(err.Error(), "refusing to send") {
 		t.Fatalf("credentials went to another origin: %v", err)
+	}
+}
+
+// The parity test above reads stdout through the test process, and the
+// in-process daemon writes to that same stdout. This test reads the daemon's
+// Response instead, which is the only thing the client replays.
+func TestWarmBotCheckResponseMatchesPrivate(t *testing.T) {
+	srv := batchServer()
+	defer srv.Close()
+	bot := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		io.WriteString(w, redditChallenge)
+	}))
+	defer bot.Close()
+	host, err := browser.NewHost(browser.Options{ExecPath: dumpChrome(t), NoSandbox: os.Getuid() == 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer host.Close()
+	handler := warmHandler(host)
+	base := warm.Request{Width: 80, Timeout: 10 * time.Second, Settle: 100 * time.Millisecond}
+	cases := []struct {
+		name string
+		args []string
+		req  warm.Request
+	}{
+		{"json", []string{"-json", bot.URL}, warm.Request{URLs: []string{bot.URL}, JSON: true}},
+		{"plain", []string{bot.URL}, warm.Request{URLs: []string{bot.URL}}},
+		{"batch json", []string{"-json", srv.URL + "/one", bot.URL, srv.URL + "/two"},
+			warm.Request{URLs: []string{srv.URL + "/one", bot.URL, srv.URL + "/two"}, Batch: true, JSON: true}},
+	}
+	for _, c := range cases {
+		req := base
+		req.URLs, req.Batch, req.JSON = c.req.URLs, c.req.Batch, c.req.JSON
+		resp := handler(context.Background(), req)
+		pOut, pErr, pE := dumpBoth(t, append([]string{"-no-serve"}, c.args...)...)
+		if resp.ExitCode != exitCode(pE) {
+			t.Errorf("%s: daemon exit %d, private %d (%v)", c.name, resp.ExitCode, exitCode(pE), pE)
+		}
+		if norm(string(resp.Stdout)) != norm(pOut) {
+			t.Errorf("%s: daemon stdout %q, private %q", c.name, resp.Stdout, pOut)
+		}
+		if norm(string(resp.Stderr)) != norm(pErr) {
+			t.Errorf("%s: daemon stderr %q, private %q", c.name, resp.Stderr, pErr)
+		}
 	}
 }
