@@ -161,3 +161,13 @@ Human follow-up on the writerdeck: run
 with the new default, then compare against a wrapper executable passed
 via `-b` that invokes the same bobo binary with
 `-block-resources=false "$@"`. Record peak PSS and load time for both.
+
+### After #33 (resource blocking), same pages, bobo `0.0.0-73-gb892e38`
+
+| Page | Wall ms | Load ms | Peak PSS MiB | Peak RSS MiB | Max emacsclient ms |
+|---|---|---|---|---|---|
+| go.dev blog | 2060, 1910, 1880 | 1318, 1162, 1193 | 451, 451, 451 | 1363, 1362, 1370 | 10 |
+| Wikipedia Typewriter | 2570, 2410, 2110 | 1835, 1759, 1463 | 541, 557, 514 | 1466, 1484, 1434 | 10 |
+| pkg.go.dev net/http | 2190, 2270, 2140 | 1527, 1666, 1502 | 486, 500, 486 | 1406, 1422, 1409 | 10 |
+
+No meaningful win on the deck: RSS fell 5-7%, load time is within noise, PSS is mixed (pkg.go.dev up ~18%). Blocking pauses every request through the Fetch domain to decide, which costs a DevTools round trip per script and stylesheet. Follow-up: intercept only Image/Media/Font requests (Fetch request patterns by resource type) and measure again.
