@@ -1,5 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "PRs that pass the required test check merge themselves (test.yml + branch protection)",
-  "automerge": true
+  "automerge": true,
+  "packageRules": [
+    {
+      "description": "Keep the artifact uploader compatible with Forgejo",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["actions/upload-artifact"],
+      "enabled": false
+    }
+  ]
 }
