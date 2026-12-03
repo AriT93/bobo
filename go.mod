@@ -12,7 +12,7 @@ require (
 	github.com/charmbracelet/ultraviolet v0.0.0-20261125122737-8ed499892fb4
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/chromedp/cdproto v0.160.13
-	github.com/chromedp/chromedp v0.24.1
+	github.com/chromedp/chromedp v0.24.3
 	github.com/mattn/go-runewidth v0.0.31
 	golang.org/x/image v0.48.0
 	golang.org/x/net v0.63.0
