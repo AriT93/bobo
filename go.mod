@@ -9,7 +9,7 @@ require (
 	codeberg.org/readeck/go-readability/v2 v2.1.3
 	github.com/andybalholm/cascadia v1.3.5
 	github.com/charmbracelet/colorprofile v0.4.3
-	github.com/charmbracelet/ultraviolet v0.0.0-20261125122737-8ed499892fb4
+	github.com/charmbracelet/ultraviolet v0.0.0-20261203123114-9eea7fdaf975
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/chromedp/cdproto v0.160.13
 	github.com/chromedp/chromedp v0.24.3
