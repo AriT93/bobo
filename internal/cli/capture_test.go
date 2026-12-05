@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -21,12 +21,12 @@ func TestCaptureUsage(t *testing.T) {
 		{"-capture", "-dump", "-format", "plain", "example.org"},
 		{"-capture", "-dump", "-format", "org", "-json", "example.org"},
 	} {
-		if got := exitCode(run(args)); got != 2 {
+		if got := exitCode(runTest(args)); got != 2 {
 			t.Errorf("%v: code %d, want 2", args, got)
 		}
 	}
 	t.Setenv("BOBO_EMACSCLIENT", " ")
-	if got := exitCode(run([]string{"-capture", "-dump", "-format", "org", "example.org"})); got != 2 {
+	if got := exitCode(runTest([]string{"-capture", "-dump", "-format", "org", "example.org"})); got != 2 {
 		t.Errorf("unset BOBO_EMACSCLIENT: code %d, want 2", got)
 	}
 }
@@ -83,7 +83,7 @@ func TestCaptureDumpEndToEnd(t *testing.T) {
 	if os.Getuid() == 0 {
 		args = append([]string{"-no-sandbox"}, args...)
 	}
-	err := run(args)
+	err := runTest(args)
 	w.Close()
 	os.Stdout = old
 	stdout := <-done

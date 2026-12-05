@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -80,7 +80,7 @@ func dump(t *testing.T, url string) (string, error) {
 	if os.Getuid() == 0 {
 		args = append([]string{"-no-sandbox"}, args...)
 	}
-	err := run(args)
+	err := runTest(args)
 	w.Close()
 	return <-done, err
 }

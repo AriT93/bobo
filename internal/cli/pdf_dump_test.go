@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"net/http"
@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const pdfFixture = "internal/pdf/testdata/sample.pdf"
+const pdfFixture = repoRoot + "/internal/pdf/testdata/sample.pdf"
 
 func requirePoppler(t *testing.T) {
 	t.Helper()
@@ -118,7 +118,7 @@ func TestPDFDumpPageRangeUsage(t *testing.T) {
 		{"-config", "none", "-pages", "1", pdfFixture},
 		{"-config", "none", "-dump", "-pages", "3-2", pdfFixture},
 	} {
-		if err := run(args); exitCode(err) != 2 {
+		if err := runTest(args); exitCode(err) != 2 {
 			t.Fatalf("%v: expected exit 2, got %v", args, err)
 		}
 	}
@@ -139,7 +139,7 @@ func TestPDFDumpPageRangeUsage(t *testing.T) {
 
 func TestPDFPagesRejectsSearchBeforeLoading(t *testing.T) {
 	// A missing Chrome makes any load fail with exit 3.
-	err := run([]string{"-config", "none", "-dump", "-no-serve", "-chrome", "/nonexistent/chrome", "-pages", "2", "some/rel/path/doc.pdf"})
+	err := runTest([]string{"-config", "none", "-dump", "-no-serve", "-chrome", "/nonexistent/chrome", "-pages", "2", "some/rel/path/doc.pdf"})
 	if exitCode(err) != 2 || !strings.Contains(err.Error(), "-pages requires a PDF") {
 		t.Fatalf("expected exit 2 before loading, got %v", err)
 	}

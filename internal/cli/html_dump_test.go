@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"fmt"
@@ -110,7 +110,7 @@ func TestHTMLFormatFlagErrors(t *testing.T) {
 		{"-dump", "-format", "html", "-links-only", "http://x"},
 		{"-format", "html", "http://x"},
 	} {
-		if err := run(args); exitCode(err) != 2 {
+		if err := runTest(args); exitCode(err) != 2 {
 			t.Errorf("%v: exit %d (%v), want 2", args, exitCode(err), err)
 		}
 	}

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"os"
@@ -14,7 +14,7 @@ var userDocs = []string{"docs/guide.md", "docs/agents.md", "docs/config.md", "do
 
 func readDoc(t *testing.T, path string) string {
 	t.Helper()
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(filepath.Join(repoRoot, path))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,20 +64,25 @@ func TestFlagsDocumented(t *testing.T) {
 // TestEnvDocumented fails when a BOBO_ variable that the code reads is
 // missing from the man page or docs/config.md.
 func TestEnvDocumented(t *testing.T) {
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
+	var files []string
+	for _, pattern := range []string{"cmd/*/*.go", "internal/*/*.go"} {
+		matches, err := filepath.Glob(filepath.Join(repoRoot, pattern))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, matches...)
 	}
-	sub, err := filepath.Glob("internal/*/*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
+	envName := regexp.MustCompile(`"(BOBO_[A-Z_]+)[="]`)
 	vars := map[string]bool{}
-	for _, f := range append(files, sub...) {
+	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
 			continue
 		}
-		for _, m := range regexp.MustCompile(`"(BOBO_[A-Z_]+)[="]`).FindAllStringSubmatch(readDoc(t, f), -1) {
+		source, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range envName.FindAllStringSubmatch(string(source), -1) {
 			vars[m[1]] = true
 		}
 	}

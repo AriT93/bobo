@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -20,6 +20,10 @@ import (
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/ui"
 )
+
+func runTest(args []string) error {
+	return run(args, "dev")
+}
 
 func TestJSONDump(t *testing.T) {
 	p, err := reader.Parse(`<p>Hello <a href="/next">next</a></p>`, "https://example.org/final", "Title")
@@ -86,11 +90,11 @@ func TestJSONFeedsGolden(t *testing.T) {
 
 func TestUsage(t *testing.T) {
 	for _, args := range [][]string{{"-dump"}, {"-json"}, {"-unknown"}, {"-width", "0"}, {"-timeout", "0s"}, {"-settle", "-1s"}, {"-wait-for", "#x"}} {
-		if got := exitCode(run(args)); got != 2 {
+		if got := exitCode(runTest(args)); got != 2 {
 			t.Errorf("%v: code %d", args, got)
 		}
 	}
-	if got := exitCode(run([]string{"-version"})); got != 0 {
+	if got := exitCode(runTest([]string{"-version"})); got != 0 {
 		t.Errorf("version: %d", got)
 	}
 	if got := exitCode(cliError{4, fmt.Errorf("empty")}); got != 4 {
@@ -108,7 +112,7 @@ func TestFormatUsage(t *testing.T) {
 		{"-dump", "-max-chars", "0", "example.org"}, {"-dump", "-offset", "-1", "example.org"},
 		{"-dump", "-format", "org", "-max-chars", "10", "example.org"},
 	} {
-		if got := exitCode(run(args)); got != 2 {
+		if got := exitCode(runTest(args)); got != 2 {
 			t.Errorf("%v: code %d", args, got)
 		}
 	}
@@ -225,15 +229,15 @@ func TestSearchUsage(t *testing.T) {
 		{"-search", "https://example.org/?q="}, {"-search", "ftp://example.org/?q=%s"},
 		{"-search", ""}, {"-search", "https://example.org/?q=%s&r=%s", "-dump", "x"},
 	} {
-		if got := exitCode(run(args)); got != 2 {
+		if got := exitCode(runTest(args)); got != 2 {
 			t.Errorf("%v: code %d", args, got)
 		}
 	}
 	t.Setenv("BOBO_SEARCH", "not a url")
-	if got := exitCode(run([]string{"-version"})); got != 0 {
+	if got := exitCode(runTest([]string{"-version"})); got != 0 {
 		t.Errorf("version with bad env: %d", got)
 	}
-	if got := exitCode(run([]string{"-dump", "x"})); got != 2 {
+	if got := exitCode(runTest([]string{"-dump", "x"})); got != 2 {
 		t.Errorf("bad BOBO_SEARCH: code %d", got)
 	}
 }
@@ -257,18 +261,18 @@ func TestJSONDumpPasswordControl(t *testing.T) {
 
 func TestColorsUsage(t *testing.T) {
 	for _, args := range [][]string{{"-colors", "bogus"}, {"-colors", "true"}, {"-colors", "24bit"}, {"-colors", "bogus", "-dump", "example.org"}} {
-		if got := exitCode(run(args)); got != 2 {
+		if got := exitCode(runTest(args)); got != 2 {
 			t.Errorf("%v: code %d", args, got)
 		}
 	}
-	if got := exitCode(run([]string{"-colors", "256", "-version"})); got != 0 {
+	if got := exitCode(runTest([]string{"-colors", "256", "-version"})); got != 0 {
 		t.Errorf("valid -colors with -version: %d", got)
 	}
 	t.Setenv("BOBO_COLORS", "bogus")
-	if got := exitCode(run([]string{"-version"})); got != 0 {
+	if got := exitCode(runTest([]string{"-version"})); got != 0 {
 		t.Errorf("version with bad BOBO_COLORS: %d", got)
 	}
-	if got := exitCode(run([]string{"-dump", "example.org"})); got != 2 {
+	if got := exitCode(runTest([]string{"-dump", "example.org"})); got != 2 {
 		t.Errorf("bad BOBO_COLORS: code %d", got)
 	}
 }

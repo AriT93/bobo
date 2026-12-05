@@ -1,6 +1,5 @@
-// Command bobo is a keyboard-driven, reader-mode terminal browser that
-// executes JavaScript in headless Chromium.
-package main
+// Package cli implements the bobo command.
+package cli
 
 import (
 	"context"
@@ -40,16 +39,16 @@ import (
 	"git.turetzky.org/ari/bobo/internal/warm"
 )
 
-var version = "dev"
-
-func main() {
-	if err := run(os.Args[1:]); err != nil {
+// Main runs the command and returns its process exit code.
+func Main(args []string, version string) int {
+	err := run(args, version)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "bobo:", err)
-		os.Exit(exitCode(err))
 	}
+	return exitCode(err)
 }
 
-func run(args []string) error {
+func run(args []string, version string) error {
 	flag := flagpkg.NewFlagSet("bobo", flagpkg.ContinueOnError)
 	var (
 		blockResources = flag.Bool("block-resources", true, "block Chromium image, media and font requests")
@@ -363,7 +362,7 @@ func run(args []string) error {
 		LocalAccess: cfg.localAccess}
 
 	if *serve {
-		return runServe(bopts, *serveIdle)
+		return runServe(bopts, *serveIdle, version)
 	}
 	// Profile sessions never read or write the disk cache.
 	policy, err := cachePolicy(*dump, *offline, *noCache || profileArg != "", cfg.cacheMaxAge, cfg.cacheMaxSize)

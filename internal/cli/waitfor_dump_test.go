@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -45,7 +45,7 @@ func dumpArgs(t *testing.T, extra ...string) (string, error) {
 	if os.Getuid() == 0 {
 		args = append(args, "-no-sandbox")
 	}
-	err := run(append(args, extra...))
+	err := runTest(append(args, extra...))
 	w.Close()
 	return <-done, err
 }

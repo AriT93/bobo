@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -12,6 +12,8 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/ui"
 )
+
+const repoRoot = "../.."
 
 // TestMain keeps the developer's own config file and cache out of the tests.
 func TestMain(m *testing.M) {
@@ -58,7 +60,7 @@ func runCapture(t *testing.T, args ...string) (string, string, error) {
 	outc, errc := make(chan string), make(chan string)
 	go func() { b, _ := io.ReadAll(ro); outc <- string(b) }()
 	go func() { b, _ := io.ReadAll(re); errc <- string(b) }()
-	err := run(args)
+	err := runTest(args)
 	wo.Close()
 	we.Close()
 	return <-outc, <-errc, err
@@ -388,18 +390,18 @@ func TestWarmDumpKeyword(t *testing.T) {
 // The example config loads cleanly and matches the copy in docs/config.md.
 func TestConfigExample(t *testing.T) {
 	resetUI(t)
-	example, err := os.ReadFile("contrib/config.example.toml")
+	example, err := os.ReadFile(repoRoot + "/contrib/config.example.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	readme, err := os.ReadFile("docs/config.md")
+	readme, err := os.ReadFile(repoRoot + "/docs/config.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(readme), "```toml\n"+string(example)+"```\n") {
 		t.Error("docs/config.md example differs from contrib/config.example.toml")
 	}
-	_, stderr, err := runCapture(t, "-config", "contrib/config.example.toml", "-print-config")
+	_, stderr, err := runCapture(t, "-config", repoRoot+"/contrib/config.example.toml", "-print-config")
 	if err != nil || stderr != "" {
 		t.Errorf("example config: %v %q", err, stderr)
 	}

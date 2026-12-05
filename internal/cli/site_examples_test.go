@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"os"
@@ -12,7 +12,7 @@ import (
 )
 
 func TestSiteRuleExamples(t *testing.T) {
-	f, warnings, err := config.Load("contrib/sites.example.toml", true)
+	f, warnings, err := config.Load(repoRoot+"/contrib/sites.example.toml", true)
 	if err != nil || len(warnings) != 0 {
 		t.Fatalf("example config: %v, %v", err, warnings)
 	}
@@ -55,11 +55,11 @@ func TestSiteRuleExamples(t *testing.T) {
 }
 
 func TestPrintConfigPreservesSiteRulesAndCommands(t *testing.T) {
-	general, err := os.ReadFile("contrib/config.example.toml")
+	general, err := os.ReadFile(repoRoot + "/contrib/config.example.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	sites, err := os.ReadFile("contrib/sites.example.toml")
+	sites, err := os.ReadFile(repoRoot + "/contrib/sites.example.toml")
 	if err != nil {
 		t.Fatal(err)
 	}

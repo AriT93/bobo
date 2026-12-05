@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -117,9 +117,9 @@ func TestSelectFlagUsageErrors(t *testing.T) {
 		{"-dump", "-select", "", "https://example.org"},
 		{"-dump", "-select", "h2", "-format", "org", "https://example.org"},
 	} {
-		err := run(args)
+		err := runTest(args)
 		if exitCode(err) != 2 {
-			t.Errorf("run(%v) = %v (exit %d), want exit 2", args, err, exitCode(err))
+			t.Errorf("runTest(%v) = %v (exit %d), want exit 2", args, err, exitCode(err))
 		}
 	}
 }

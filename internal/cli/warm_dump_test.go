@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -149,7 +149,7 @@ func TestWarmDocumentDumpsMatchPrivate(t *testing.T) {
 	defer stop()
 
 	for _, fixture := range []string{"sample.md", "vault/sample.org"} {
-		path := filepath.Join("internal", "docs", "testdata", fixture)
+		path := filepath.Join(repoRoot, "internal", "docs", "testdata", fixture)
 		for _, flags := range [][]string{
 			{"-width", "40", "-links", "-colors", "truecolor"},
 			{"-width", "80", "-json"},

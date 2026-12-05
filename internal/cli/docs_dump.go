@@ -1,4 +1,4 @@
-package main
+package cli
 
 import "git.turetzky.org/ari/bobo/internal/browser"
 

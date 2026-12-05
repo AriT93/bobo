@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -14,12 +14,12 @@ func TestLaterListClear(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", dir)
 	path := filepath.Join(dir, "bobo", "tour.tsv")
 
-	if err := run([]string{"-later", "https://a.test/", "b.test"}); err != nil {
+	if err := runTest([]string{"-later", "https://a.test/", "b.test"}); err != nil {
 		t.Fatal(err)
 	}
 	list := filepath.Join(t.TempDir(), "urls.txt")
 	os.WriteFile(list, []byte("https://c.test/\n\nhttps://a.test/\n"), 0o600)
-	if err := run([]string{"-later", "-urls-from", list}); err != nil {
+	if err := runTest([]string{"-later", "-urls-from", list}); err != nil {
 		t.Fatal(err)
 	}
 	store := tour.New(path)
@@ -37,7 +37,7 @@ func TestLaterListClear(t *testing.T) {
 		t.Fatalf("tour file %v %v", fi, err)
 	}
 
-	if err := run([]string{"-tour-clear"}); err != nil {
+	if err := runTest([]string{"-tour-clear"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -71,7 +71,7 @@ func TestTourUsage(t *testing.T) {
 		{"-later", "-urls-from", "x", "https://a.test/"},
 		{"-later", "-history"},
 	} {
-		if got := exitCode(run(args)); got != 2 {
+		if got := exitCode(runTest(args)); got != 2 {
 			t.Errorf("%v: code %d", args, got)
 		}
 	}

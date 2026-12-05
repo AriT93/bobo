@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -134,8 +134,8 @@ func TestArchiveFlagThroughWarmDaemon(t *testing.T) {
 
 func TestArchiveFlagUsage(t *testing.T) {
 	for _, args := range [][]string{{"-archive", "off"}, {"-dump", "-archive", "other", "example.org"}} {
-		if err := run(args); exitCode(err) != 2 {
-			t.Errorf("run(%v) = %v, want usage error", args, err)
+		if err := runTest(args); exitCode(err) != 2 {
+			t.Errorf("runTest(%v) = %v, want usage error", args, err)
 		}
 	}
 }

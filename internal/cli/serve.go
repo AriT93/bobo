@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -22,7 +22,7 @@ import (
 
 // runServe is bobo -serve. It starts Chromium once and serves dump requests
 // until the idle timeout or a signal.
-func runServe(bopts browser.Options, idle time.Duration) error {
+func runServe(bopts browser.Options, idle time.Duration, version string) error {
 	dir, err := warm.Dir()
 	if err != nil {
 		return err

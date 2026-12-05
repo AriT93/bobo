@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -188,27 +188,27 @@ func TestDumpAuthBeginSwitchesOrigin(t *testing.T) {
 }
 
 func TestBatchOrgWithSeveralURLsIsUsageError(t *testing.T) {
-	err := run([]string{"-dump", "-format", "org", "https://example.com/a", "https://example.com/b"})
+	err := runTest([]string{"-dump", "-format", "org", "https://example.com/a", "https://example.com/b"})
 	if exitCode(err) != 2 {
 		t.Fatalf("err = %v, want exit 2", err)
 	}
 	f := filepath.Join(t.TempDir(), "u")
 	os.WriteFile(f, []byte("https://example.com/a\nhttps://example.com/b\n"), 0o600)
-	if err := run([]string{"-dump", "-format", "org", "-urls-from", f}); exitCode(err) != 2 {
+	if err := runTest([]string{"-dump", "-format", "org", "-urls-from", f}); exitCode(err) != 2 {
 		t.Fatalf("urls-from: err = %v, want exit 2", err)
 	}
 }
 
 func TestUrlsFromUsage(t *testing.T) {
-	if err := run([]string{"-urls-from", "x"}); exitCode(err) != 2 {
+	if err := runTest([]string{"-urls-from", "x"}); exitCode(err) != 2 {
 		t.Fatalf("without -dump: %v", err)
 	}
-	if err := run([]string{"-dump", "-urls-from", "x", "https://example.com"}); exitCode(err) != 2 {
+	if err := runTest([]string{"-dump", "-urls-from", "x", "https://example.com"}); exitCode(err) != 2 {
 		t.Fatalf("with args: %v", err)
 	}
 	empty := filepath.Join(t.TempDir(), "e")
 	os.WriteFile(empty, []byte("\n \n"), 0o600)
-	if err := run([]string{"-dump", "-urls-from", empty}); exitCode(err) != 2 {
+	if err := runTest([]string{"-dump", "-urls-from", empty}); exitCode(err) != 2 {
 		t.Fatalf("empty list: %v", err)
 	}
 }

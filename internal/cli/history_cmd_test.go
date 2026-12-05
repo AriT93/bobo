@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -47,16 +47,16 @@ func TestHistoryUsage(t *testing.T) {
 		{"-history", "-private"},
 		{"-history-clear", "-private"},
 	} {
-		if got := exitCode(run(args)); got != 2 {
+		if got := exitCode(runTest(args)); got != 2 {
 			t.Errorf("%v: code %d", args, got)
 		}
 	}
 	t.Setenv("BOBO_PRIVATE", "1")
-	if got := exitCode(run([]string{"-history"})); got != 2 {
+	if got := exitCode(runTest([]string{"-history"})); got != 2 {
 		t.Errorf("BOBO_PRIVATE=1 -history: code %d", got)
 	}
 	// The flag wins over the environment.
-	if got := exitCode(run([]string{"-private=false", "-history-clear"})); got != 0 {
+	if got := exitCode(runTest([]string{"-private=false", "-history-clear"})); got != 0 {
 		t.Errorf("-private=false over BOBO_PRIVATE: code %d", got)
 	}
 }

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ import (
 
 func TestLoginCLIUsage(t *testing.T) {
 	t.Setenv("BOBO_PRIVATE", "true")
-	if err := run([]string{"-login"}); exitCode(err) != 2 || !strings.Contains(err.Error(), "-private") {
+	if err := runTest([]string{"-login"}); exitCode(err) != 2 || !strings.Contains(err.Error(), "-private") {
 		t.Fatalf("private login: %v", err)
 	}
 	for _, args := range [][]string{
@@ -26,7 +26,7 @@ func TestLoginCLIUsage(t *testing.T) {
 		{"-login", "-private=false", "https://login.test", "https://other.test"},
 		{"-login", "-private=false", "--", "--incognito"},
 	} {
-		if err := run(args); exitCode(err) != 2 {
+		if err := runTest(args); exitCode(err) != 2 {
 			t.Errorf("%v: %v", args, err)
 		}
 	}

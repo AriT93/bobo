@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"os"
@@ -16,7 +16,7 @@ import (
 // in docs/agents.md.
 func documentedExitCodes(t *testing.T) []int {
 	t.Helper()
-	raw, err := os.ReadFile("docs/agents.md")
+	raw, err := os.ReadFile(repoRoot + "/docs/agents.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,8 +48,8 @@ func TestAgentsDocExitCodes(t *testing.T) {
 		code int
 		run  func(t *testing.T) error
 	}{
-		{0, func(t *testing.T) error { return run([]string{"-version"}) }},
-		{2, func(t *testing.T) error { return run([]string{"-json", "example.org"}) }},
+		{0, func(t *testing.T) error { return runTest([]string{"-version"}) }},
+		{2, func(t *testing.T) error { return runTest([]string{"-json", "example.org"}) }},
 		{3, func(t *testing.T) error {
 			path := filepath.Join(t.TempDir(), "page.html")
 			if err := os.WriteFile(path, []byte("<html><title>T</title><body><p>Some page text.</p></body></html>"), 0o600); err != nil {
@@ -59,7 +59,7 @@ func TestAgentsDocExitCodes(t *testing.T) {
 			if os.Getuid() == 0 {
 				args = append(args, "-no-sandbox")
 			}
-			return run(args)
+			return runTest(args)
 		}},
 		{4, func(t *testing.T) error {
 			p, err := reader.Parse(`<html><head><title>x</title></head><body></body></html>`, "https://example.org/", "")
