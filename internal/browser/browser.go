@@ -114,6 +114,7 @@ type Browser struct {
 	blockResources bool
 	private        atomic.Bool
 	reloadMu       sync.Mutex
+	loadMu         sync.Mutex
 	fetchOnce      sync.Once
 	fetchErr       error
 	parent         *Browser // the opener, for a popup
@@ -415,6 +416,11 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	if a := b.active(); a != b {
 		return a.LoadWaitFor(ctx, url, timeout, settle, waitFor)
 	}
+	b.loadMu.Lock()
+	defer b.loadMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if b.parent == nil {
 		// A popup that opens during a plain load is not followed.
 		b.popups.mu.Lock()
@@ -482,12 +488,39 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	} else {
 		settled = waitSettled(runCtx, settle)
 	}
+	if err := ctx.Err(); err != nil {
+		// Cancelling the operation interrupts Chrome's navigation asynchronously.
+		// Do not let the next Load start while that aborted navigation is still
+		// reporting events against the shared tab.
+		b.waitNavigationStopped()
+		return nil, err
+	}
 	p, err := b.capture(ctx, url, start)
 	if p != nil {
 		p.Settled = settled
 		return b.convertDocument(ctx, p)
 	}
 	return p, err
+}
+
+func (b *Browser) waitNavigationStopped() {
+	const tick = 25 * time.Millisecond
+	deadline := time.Now().Add(2 * time.Second)
+	// Run a command on the tab context after the cancelled operation's
+	// commands. This drains chromedp's task queue before trusting the event
+	// tracker; the abort event can arrive after the operation context ends.
+	barrierCtx, cancel := context.WithDeadline(b.tab, deadline)
+	_, _ = chromedp.Run(barrierCtx, chromedp.Evaluate[bool]("true"))
+	cancel()
+	idle := 0
+	for idle < 4 && time.Now().Before(deadline) {
+		if _, loading := b.nav.snapshot(); loading {
+			idle = 0
+		} else {
+			idle++
+		}
+		time.Sleep(tick)
+	}
 }
 
 // checkSelector rejects a selector the page's CSS parser does not accept,
