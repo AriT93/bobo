@@ -22,6 +22,7 @@ go build -o bobo .
 ./bobo                       # start empty, press o to open
 ./bobo rust borrow checker   # anything that isn't a URL or file is a search
 ./bobo -dump -links URL      # render to stdout, no TUI
+./bobo -dump -format md URL  # unwrapped Markdown with numbered link references
 ./bobo -dump -links-only URL # only the numbered links
 ./bobo -dump -select 'main h2' URL  # only matching elements
 ```
@@ -93,7 +94,7 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `tab` / `shift+tab` (`]` `[`) | Select next / previous link or control |
 | enter | Open the selected link or control |
 | `f` or a digit | Open a link or control by number |
-| `E` | Export current view as Org |
+| `E` | Export current view as Org, with publication date and site when known |
 | `C` | Export as Org and open it in Emacs (needs `BOBO_EMACSCLIENT`) |
 | `y` | Copy selected link or page URL (OSC 52) |
 | `v` / `V` | Start character / whole-line visual selection; repeat or Esc cancels |
@@ -273,6 +274,14 @@ Plain `-dump` output is unchanged.
 | `elapsed_ms` | integer: browser load duration in milliseconds |
 | `http_status` | integer: status of the main document response (e.g. `200`, `404`); `0` if unknown |
 | `settled` | boolean: `true` if the DOM-stability wait ended because the DOM was stable, `false` if the `-settle` window expired first (or `-settle 0`); `true` when `-wait-for` matched |
+| `markdown` | string: same unwrapped Markdown as `-format md`, including numbered link definitions |
+| `excerpt`, `site_name`, `lang` | strings from Readability, empty when unavailable |
+| `published_time` | RFC 3339 timestamp from Readability, empty when unavailable |
+| `word_count` | count of whitespace-separated words in the full rendered text |
+| `est_tokens` | estimate for the full Markdown, computed as its UTF-8 byte length divided by four, rounded down |
+| `truncated` | boolean, present only as `true` when either body has more lines |
+| `total_chars` | character count of the full Markdown |
+| `next_offset`, `text_next_offset` | offset for the next Markdown or plain-text page, present for each body that has more lines |
 
 `http_status` and `settled` are appended after the original fields. `blocked`
 is appended after them and appears only as `true` on a bot-check page
@@ -301,6 +310,7 @@ exactly as before.
 - `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` are sent only to the origin of the
   URL being loaded, never to another URL's origin.
 - `-format org` accepts one URL. With more it exits `2`.
+- Markdown and paging flags apply to each URL independently.
 
 Exit code: `3` if any URL failed to load or errored, else `4` if any had no
 content, else `0`.
@@ -364,7 +374,7 @@ of a page. Without them the output is unchanged.
 
 - `-links-only` prints one `N URL text` line per link and nothing else. It
   uses the same view (reader or page) the full dump would. With `-json`,
-  `text` is empty and `links` is still filled. Link numbers equal those of
+  `text` is empty and `markdown` and `links` are still filled. Link numbers equal those of
   the full dump in that view.
 - `-select CSS` renders only elements matching the selector, for example
   `-select 'main h2, main h2 + p'`. It always uses the page view, so JSON
@@ -374,6 +384,35 @@ of a page. Without them the output is unchanged.
 
 An invalid selector, or either flag without `-dump`, exits `2`. A selector
 that matches no visible content exits `4` with nothing on stdout.
+
+## Markdown and output paging
+
+`bobo -dump -format md URL` prints unwrapped Markdown with ATX headings,
+lists, block quotes, fenced code, and GitHub Flavored Markdown tables for
+simple tables. Links such as `[label][2]` use the same numbers as JSON
+`links`. Definitions appear at the end.
+
+Use `-max-chars N` to keep up to N characters per body, through the last
+complete line that fits. Use `-offset K` to start at character K, rounded
+down to the beginning of its line. Characters are Unicode code points,
+including line endings. Plain and Markdown dumps print a continuation
+line when there is more output. N on that line is the size of the current
+chunk, M is the full size, and K is the next offset.
+
+```sh
+bobo -dump -format md -max-chars 4000 URL
+# [truncated: N of M chars; next -offset K]
+bobo -dump -format md -max-chars 4000 -offset K URL
+```
+
+In JSON, `text` and `markdown` are paged independently from the supplied
+offset. Follow `next_offset` for Markdown or `text_next_offset` for text.
+Concatenate the chosen field from each response. The link array and page
+metadata cover the full selection. If a continuation offset does not
+advance, increase the cap to fit the next line.
+
+Both paging flags require `-dump`. The cap must be positive and the offset
+nonnegative. Paging applies to plain, Markdown, and JSON dumps.
 
 ## Late-rendering pages (`-wait-for`)
 
@@ -425,8 +464,9 @@ Every Org export starts with a `:PROPERTIES:` drawer. It holds `:ID:`, a
 new random UUID for each export, and `:ROAM_REFS:` with the final URL for
 http and https pages (omitted for other sources such as `data:` URLs). The
 keywords follow: `#+title:`, `#+source:` (final URL), `#+date:` (local
-export date as an Org timestamp, e.g. `[2026-11-27 Fri]`), `#+filetags:`,
-and `#+SETUPFILE:` only when set. The body comes next. Inline links use
+export date as an Org timestamp, e.g. `[2026-11-27 Fri]`), `#+date_published:`
+and `#+site:` when known, `#+filetags:`, and `#+SETUPFILE:` only when set.
+The body comes next. Inline links use
 resolved URLs.
 
 The header is set by two environment variables:
@@ -445,7 +485,7 @@ Plain `-dump` output has no header and is unchanged.
 Headings and lists use Org syntax; preformatted text uses example blocks. Org body text is not wrapped to terminal width.
 
 `-format plain` explicitly selects the existing plain dump format.
-`-format` requires `-dump`, accepts only `plain` or `org`, and cannot be
+`-format` requires `-dump`, accepts `plain`, `md`, or `org`, and cannot be
 combined with `-json` (usage error, exit `2`). `-links` applies only to
 plain dumps. Export file/output errors exit `3`; empty dumps exit `4`.
 

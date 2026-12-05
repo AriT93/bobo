@@ -1002,7 +1002,7 @@ const helpText = `Keys
   o / O / ctrl+l   open URL (O and ctrl+l prefill the current URL)
   H  backspace     back            L   forward
   R                reload          r   toggle reader / page view
-  E                export current view as Org
+  E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)
   esc              cancel load, clear selection
 
@@ -1027,4 +1027,10 @@ const helpText = `Keys
   /                find on page    n  N   next / previous match
   ?                toggle help     q      quit
 
-Input that is not a URL or file opens a web search.`
+Input that is not a URL or file opens a web search.
+
+CLI dumps
+  -dump -format md    unwrapped Markdown with numbered link references
+  -dump -json         Markdown, plain text, links, and page metadata
+  -max-chars N        cap each dump body at a line boundary
+  -offset K           resume at a character offset`

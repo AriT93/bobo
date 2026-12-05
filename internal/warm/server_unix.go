@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -225,7 +226,7 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 		return req, fmt.Errorf("bad request (limit %d bytes): %v", MaxRequest, err)
 	}
 	c.SetReadDeadline(time.Time{})
-	if req.ProtocolVer != ProtocolVersion {
+	if req.ProtocolVer != ProtocolVersion && req.ProtocolVer != 1 {
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -271,6 +272,11 @@ func Do(req Request) (*Response, error) {
 	if err := json.NewDecoder(io.LimitReader(conn, MaxResponse)).Decode(&resp); err != nil {
 		// Nothing was written to the caller's stdout yet, so a private
 		// browser can safely redo the dump.
+		return nil, ErrNoDaemon
+	}
+	if resp.ExitCode == 2 && (strings.HasPrefix(resp.Error, "protocol version ") ||
+		strings.Contains(resp.Error, "json: unknown field ")) {
+		// A daemon from an older install cannot produce the current dump.
 		return nil, ErrNoDaemon
 	}
 	return &resp, nil

@@ -1,4 +1,4 @@
-// Package export writes captured pages as Org documents.
+// Package export writes captured pages as Org or Markdown documents.
 package export
 
 import (
@@ -52,6 +52,13 @@ func Org(res *reader.Result, source string, now time.Time, opts Options) string 
 	fmt.Fprintf(&b, "#+title: %s\n", line(res.Title))
 	fmt.Fprintf(&b, "#+source: %s\n", src)
 	fmt.Fprintf(&b, "#+date: %s\n", now.Format("[2006-01-02 Mon]"))
+	meta := res.Metadata()
+	if meta.PublishedTime != "" {
+		fmt.Fprintf(&b, "#+date_published: %s\n", meta.PublishedTime)
+	}
+	if meta.SiteName != "" {
+		fmt.Fprintf(&b, "#+site: %s\n", line(meta.SiteName))
+	}
 	fmt.Fprintf(&b, "#+filetags: %s\n", filetags(opts.Filetags))
 	if sf := setupfile(opts.Setupfile); sf != "" {
 		fmt.Fprintf(&b, "#+SETUPFILE: %s\n", sf)

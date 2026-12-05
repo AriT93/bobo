@@ -43,8 +43,10 @@ func run(args []string) error {
 	var (
 		blockResources = flag.Bool("block-resources", true, "block Chromium image, media and font requests")
 		jsonOut        = flag.Bool("json", false, "with -dump, emit one JSON object")
-		format         = flag.String("format", "plain", "with -dump, output format: plain or org (org also saves a file)")
+		format         = flag.String("format", "plain", "with -dump, output format: plain, md, or org (org also saves a file)")
 		dump           = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
+		maxChars       = flag.Int("max-chars", 0, "with -dump, limit each text or Markdown body to N characters at a line boundary")
+		offset         = flag.Int("offset", 0, "with -dump, start at character K, rounded down to the start of its line")
 		links          = flag.Bool("links", false, "with -dump, append the numbered link list")
 		linksOnly      = flag.Bool("links-only", false, "with -dump, print only the numbered links (\"N URL text\"); JSON omits text")
 		selectCSS      = flag.String("select", "", "with -dump, render only elements matching this CSS selector (page view)")
@@ -95,6 +97,7 @@ func run(args []string) error {
 	}
 
 	formatSet, searchSet, selectSet := false, false, false
+	pagingSet, maxCharsSet := false, false
 	flag.Visit(func(f *flagpkg.Flag) {
 		switch f.Name {
 		case "select":
@@ -103,10 +106,17 @@ func run(args []string) error {
 			formatSet = true
 		case "search":
 			searchSet = true
+		case "max-chars":
+			pagingSet, maxCharsSet = true, true
+		case "offset":
+			pagingSet = true
 		}
 	})
-	if (*format != "plain" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
-		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain or org, and cannot be combined with -json")}
+	if (*format != "plain" && *format != "md" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
+		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain, md, or org, and cannot be combined with -json")}
+	}
+	if pagingSet && (!*dump || *format == "org" || (maxCharsSet && *maxChars <= 0) || *offset < 0) {
+		return cliError{2, fmt.Errorf("-max-chars and -offset require a plain, Markdown, or JSON dump; -max-chars must be positive and -offset nonnegative")}
 	}
 	if (*linksOnly || selectSet) && !*dump {
 		return cliError{2, fmt.Errorf("-links-only and -select require -dump")}
@@ -193,13 +203,16 @@ func run(args []string) error {
 	if *serve {
 		return runServe(bopts, *serveIdle)
 	}
-	if *dump && !*noServe && *format == "plain" && profileDir == "" {
+	do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, format: *format,
+		paging: dumpPaging{limit: *maxChars, offset: *offset}}
+	if *dump && !*noServe && *format != "org" && profileDir == "" {
 		urls := batch
 		if urls == nil {
 			urls = []string{ui.Normalize(target)}
 		}
 		req := warm.Request{URLs: urls, Batch: batch != nil, Page: *page, Width: *width, Timeout: *timeout, Settle: *settle,
-			WaitFor: *waitFor, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources}
+			WaitFor: *waitFor, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources,
+			Markdown: do.format == "md", MaxChars: do.paging.limit, Offset: do.paging.offset}
 		if u, ok := os.LookupEnv("BOBO_AUTH_USER"); ok {
 			req.AuthUser = &u
 		}
@@ -218,7 +231,7 @@ func run(args []string) error {
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		return runDumpBatch(stdio, batch, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel}, *jsonOut, *timeout, *settle, *waitFor, da)
+		return runDumpBatch(stdio, batch, mode, *width, do, *jsonOut, *timeout, *settle, *waitFor, da)
 	}
 	if *dump {
 		target := ui.Normalize(target)
@@ -227,7 +240,7 @@ func run(args []string) error {
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		if err := runDump(stdio, target, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client}, *jsonOut, *format, *timeout, *settle, *waitFor, da); err != nil {
+		if err := runDump(stdio, target, mode, *width, do, *jsonOut, *timeout, *settle, *waitFor, da); err != nil {
 			return err
 		}
 		return nil
@@ -363,6 +376,8 @@ type dumpOpts struct {
 	sel       *reader.Selector // nil: the whole page or article
 	capture   []string         // with -capture: emacsclient argv; nil: no capture
 	run       ui.Runner        // runs capture; nil: ui.ExecRunner
+	format    string
+	paging    dumpPaging
 }
 
 // openCaptured sends the saved Org file at path to Emacs when -capture is
@@ -406,7 +421,7 @@ func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, 
 	return p, parsed, res, nil
 }
 
-func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, format string, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
+func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
 	b, err := env.open()
 	if err != nil {
 		return err
@@ -415,7 +430,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 	p, parsed, res, err := loadRender(b, da, url, mode, width, do, timeout, settle, waitFor)
 	if exitCode(err) == 5 && p != nil && res != nil {
 		if jsonOut {
-			if werr := writeJSONOpts(env.out, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled); werr != nil {
+			if werr := do.writeJSON(env.out, url, p.URL, res, p.Elapsed, p.HTTPStatus, p.Settled); werr != nil {
 				return werr
 			}
 		}
@@ -424,7 +439,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 	if err != nil {
 		return err
 	}
-	if format == "org" {
+	if do.format == "org" {
 		content := export.Org(parsed.RenderOrg(mode), p.URL, time.Now(), export.OptionsFromEnv(os.Getenv))
 		path, err := export.SaveOrg(os.Getenv("BOBO_EXPORT_DIR"), content)
 		if err != nil {
@@ -438,13 +453,9 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		return openCaptured(do, path)
 	}
 	if jsonOut {
-		return writeJSONOpts(env.out, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
+		return do.writeJSON(env.out, url, p.URL, res, p.Elapsed, p.HTTPStatus, p.Settled)
 	}
-	write := func() error { return writePlain(env.out, res, do.links) }
-	if do.linksOnly {
-		write = func() error { return writeLinksOnly(env.out, res) }
-	}
-	if err := write(); err != nil {
+	if err := do.writeBody(env.out, res); err != nil {
 		return cliError{3, fmt.Errorf("write output: %w", err)}
 	}
 	fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
@@ -540,18 +551,14 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 		var werr error
 		switch {
 		case jsonOut:
-			werr = writeJSONOpts(env.out, u, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
+			werr = do.writeJSON(env.out, u, p.URL, res, p.Elapsed, p.HTTPStatus, p.Settled)
 		default:
 			sep := "=== " + u + " ===\n"
 			if i > 0 {
 				sep = "\n" + sep
 			}
 			if _, werr = io.WriteString(env.out, sep); werr == nil {
-				if do.linksOnly {
-					werr = writeLinksOnly(env.out, res)
-				} else {
-					werr = writePlain(env.out, res, do.links)
-				}
+				werr = do.writeBody(env.out, res)
 			}
 			fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 		}
@@ -568,6 +575,11 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 // writePlain writes the plain-text dump. It builds the whole output first so
 // a write failure is returned once, not dropped line by line.
 func writePlain(w io.Writer, res *reader.Result, withLinks bool) error {
+	_, err := io.WriteString(w, plainDump(res, withLinks))
+	return err
+}
+
+func plainDump(res *reader.Result, withLinks bool) string {
 	var sb strings.Builder
 	sb.WriteString(res.Title + "\n")
 	if res.Byline != "" {
@@ -583,18 +595,42 @@ func writePlain(w io.Writer, res *reader.Result, withLinks bool) error {
 			fmt.Fprintf(&sb, "[%d] %s\n", l.N, l.URL)
 		}
 	}
-	_, err := io.WriteString(w, sb.String())
-	return err
+	return sb.String()
 }
 
-// writeLinksOnly prints one "N URL text" line per link.
-func writeLinksOnly(w io.Writer, res *reader.Result) error {
+// linksDump renders one "N URL text" line per link.
+func linksDump(res *reader.Result) string {
 	var sb strings.Builder
 	for _, l := range res.Links {
 		sb.WriteString(strings.TrimRight(fmt.Sprintf("%d %s %s", l.N, l.URL, l.Text), " ") + "\n")
 	}
-	_, err := io.WriteString(w, sb.String())
+	return sb.String()
+}
+
+func writeLinksOnly(w io.Writer, res *reader.Result) error {
+	_, err := io.WriteString(w, linksDump(res))
 	return err
+}
+
+func (do dumpOpts) writeBody(w io.Writer, res *reader.Result) error {
+	if do.paging == (dumpPaging{}) {
+		if do.linksOnly {
+			return writeLinksOnly(w, res)
+		}
+		if do.format != "md" {
+			return writePlain(w, res, do.links)
+		}
+	}
+	var body string
+	switch {
+	case do.linksOnly:
+		body = linksDump(res)
+	case do.format == "md":
+		body = export.Markdown(res)
+	default:
+		body = plainDump(res, do.links)
+	}
+	return do.paging.write(w, body)
 }
 
 type cliError struct {
@@ -639,7 +675,18 @@ type dumpJSON struct {
 	HTTPStatus int  `json:"http_status"`
 	Settled    bool `json:"settled"`
 	// Present only as true, on a bot-check page (exit 5).
-	Blocked bool `json:"blocked,omitempty"`
+	Blocked        bool   `json:"blocked,omitempty"`
+	Markdown       string `json:"markdown"`
+	Excerpt        string `json:"excerpt"`
+	SiteName       string `json:"site_name"`
+	Lang           string `json:"lang"`
+	PublishedTime  string `json:"published_time"`
+	WordCount      int    `json:"word_count"`
+	EstTokens      int    `json:"est_tokens"`
+	Truncated      bool   `json:"truncated,omitempty"`
+	TotalChars     int    `json:"total_chars"`
+	NextOffset     *int   `json:"next_offset,omitempty"`
+	TextNextOffset *int   `json:"text_next_offset,omitempty"`
 }
 type dumpLink struct {
 	N    int    `json:"n"`
@@ -652,11 +699,31 @@ func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed
 }
 
 func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool) error {
+	return (dumpOpts{linksOnly: linksOnly}).writeJSON(w, requested, final, res, elapsed, httpStatus, settled)
+}
+
+func (do dumpOpts) writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, httpStatus int, settled bool) error {
 	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds(),
 		HTTPStatus: httpStatus, Settled: settled, Blocked: botcheck.Blocked(res.Title, res.Plain)}
-	if linksOnly {
+	out.WordCount = len(strings.Fields(out.Text))
+	if do.linksOnly {
 		out.Text = ""
+	}
+	meta := res.Metadata()
+	out.Excerpt, out.SiteName, out.Lang, out.PublishedTime = meta.Excerpt, meta.SiteName, meta.Lang, meta.PublishedTime
+	md := export.Markdown(res)
+	out.EstTokens = len(md) / 4
+	m := pageLines(md, do.paging.offset, do.paging.limit)
+	t := pageLines(out.Text, do.paging.offset, do.paging.limit)
+	out.Markdown, out.Text = m.body, t.body
+	out.TotalChars = m.total
+	out.Truncated = m.end < m.total || t.end < t.total
+	if m.end < m.total {
+		out.NextOffset = &m.end
+	}
+	if t.end < t.total {
+		out.TextNextOffset = &t.end
 	}
 	for _, l := range res.Links {
 		out.Links = append(out.Links, dumpLink{l.N, l.URL, l.Text})

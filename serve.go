@@ -49,7 +49,8 @@ func warmHandler(host *browser.Host) warm.Handler {
 }
 
 func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer) error {
-	if len(req.URLs) == 0 || req.Width <= 0 || req.Timeout <= 0 || req.Settle < 0 {
+	if len(req.URLs) == 0 || req.Width <= 0 || req.Timeout <= 0 || req.Settle < 0 ||
+		req.MaxChars < 0 || req.Offset < 0 || (req.Markdown && req.JSON) {
 		return cliError{2, errors.New("bad dump request")}
 	}
 	if !host.Alive() {
@@ -82,11 +83,15 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer) error {
 			fmt.Fprintf(errw, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}})
 	}}
-	do := dumpOpts{links: req.Links, linksOnly: req.LinksOnly, sel: sel}
+	do := dumpOpts{links: req.Links, linksOnly: req.LinksOnly, sel: sel,
+		paging: dumpPaging{limit: req.MaxChars, offset: req.Offset}}
+	if req.Markdown {
+		do.format = "md"
+	}
 	if req.Batch {
 		return runDumpBatch(env, req.URLs, mode, req.Width, do, req.JSON, req.Timeout, req.Settle, req.WaitFor, da)
 	}
-	return runDump(env, req.URLs[0], mode, req.Width, do, req.JSON, "plain", req.Timeout, req.Settle, req.WaitFor, da)
+	return runDump(env, req.URLs[0], mode, req.Width, do, req.JSON, req.Timeout, req.Settle, req.WaitFor, da)
 }
 
 // replayWarm writes a daemon's result the way a private dump would have.

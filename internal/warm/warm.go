@@ -47,6 +47,9 @@ type Request struct {
 	HasSelect   bool          `json:"has_select"`
 	Select      string        `json:"select,omitempty"`
 	JSON        bool          `json:"json"`
+	Markdown    bool          `json:"markdown,omitempty"`
+	MaxChars    int           `json:"max_chars,omitempty"`
+	Offset      int           `json:"offset,omitempty"`
 	AllowHeavy  bool          `json:"allow_heavy"`
 	AuthUser    *string       `json:"auth_user,omitempty"`
 	AuthPass    *string       `json:"auth_pass,omitempty"`
@@ -54,7 +57,7 @@ type Request struct {
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 1
+const ProtocolVersion = 2
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {
