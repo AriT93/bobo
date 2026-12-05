@@ -106,6 +106,15 @@ With \-dump, append the numbered link list.
 .B \-links\-only
 With \-dump, print only the numbered links ("N URL text").
 .TP
+.B \-controls
+With \-dump, list the numbered links and form controls of page view, with
+type, label and value. JSON adds controls.
+.TP
+.BI \-do " ACTIONS"
+With \-dump, run actions separated by ";" on the page, then dump the result:
+fill N=TEXT, select N=VALUE, check N, uncheck N, click N, submit N, wait CSS.
+Password fields refuse fill. A bad action or unknown number exits 2.
+.TP
 .BI \-select " CSS"
 With \-dump, render only elements matching the selector, in page view.
 .TP

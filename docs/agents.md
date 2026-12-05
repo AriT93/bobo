@@ -21,6 +21,8 @@ bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 bobo -dump -json -pages 3-5 manual.pdf    # original pages 3 through 5
 bobo -dump -json -max-age 1h URL          # reuse a recent disk snapshot
 bobo -dump -json -offline URL             # read a disk snapshot of any age
+bobo -dump -controls URL                  # numbered links and form controls
+bobo -dump -json -do 'fill 2=rust; submit 2' URL  # fill a form, dump the result
 ```
 
 ## Output formats
@@ -55,6 +57,46 @@ ran. Read it to choose a `-select` selector. JSON has no HTML field.
   invalid selector exits `2`. For a PDF, bobo checks the converted text.
 
 Neither `-links-only` nor `-select` works with `-format org`.
+
+## Forms and controls
+
+`-controls` lists the page's links and form controls with page view's
+numbers. It uses page view. It reads the live page, never the cache.
+
+```
+[1] link "About this site" https://example.com/about
+[2] text "Search" value="old"
+[3] select "Lang" value="en" options=en,de
+[4] checkbox "Agree" unchecked
+[5] password "Secret"
+[6] submit "Go"
+```
+
+The type is the input type, `select`, `textarea`, `button` or `link`.
+Password values are never shown. `hidden` ends the line of a control with
+no visible box. With `-json`, the object gains `controls`.
+
+`-do 'ACTIONS'` loads the page, runs the actions in order in one browser
+session, then dumps the final page with the other flags. Separate actions
+with `;`. Write `\;` for a literal semicolon.
+
+| Action | Effect |
+|---|---|
+| `fill N=TEXT` | Replace the text of field N. Password fields refuse. |
+| `select N=VALUE` | Choose an option by value, else by label. |
+| `check N`, `uncheck N` | Set a checkbox. `check` also picks a radio button. |
+| `click N` | Click control N, or open link N. |
+| `submit N` | Submit the form that owns control N. |
+| `wait CSS` | Wait up to `-timeout` for a selector. |
+
+Each number refers to the page as it is when its action runs. After a
+click or submit that opens a new page, use that page's numbers. A
+malformed action, an unknown number or a wrong control type exits `2`,
+and the error quotes the action. A `wait` timeout exits `3`.
+
+Nothing carries over between calls. Each `-do` starts with a fresh page,
+without cookies unless you pass `-profile`. `-do` takes one URL. It
+cannot be combined with `-offline`, `-archive` or `-format org`.
 
 ## JSON fields
 
@@ -92,6 +134,7 @@ per line, in input order.
 | `pages` | Total page count of a PDF, even with `-pages`. |
 | `cached` | Present only as `true` on a disk cache hit. |
 | `fetched_at` | Original capture time, UTC, RFC 3339. |
+| `controls` | With `-controls`: array of `{"n", "type", "label"}`, plus `url` for links, `value`, `checked`, `options` (`{"value", "label"}`) and `hidden` when they apply. |
 
 Pagination, the canonical URL and feeds come from the full document. They
 are available with `-select` and `-links-only`. For a document, `-page`
@@ -239,6 +282,7 @@ Use `bobo` for pages that need JavaScript. For static pages, use `curl`.
 - For PDFs, use `-pages N-M` for a range and `-pdf-layout` to keep columns.
 - Use `markdown` for page structure. Limit it with `-max-chars N` and resume with `-offset` set to `next_offset`.
 - Shorten output with `-select CSS` or `-links-only`. Use `-wait-for CSS` for late content.
+- Forms: list controls with `-controls`, then run `-do 'fill N=TEXT; submit N'` in one call.
 - Exit 4: retry once with `-wait-for CSS` or `-page`.
 - Exit 5: stop. Do not get around the check.
 - Exit 3: read stderr. Exit 2: fix the flags.

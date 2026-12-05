@@ -227,7 +227,7 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 	}
 	c.SetReadDeadline(time.Time{})
 	if req.ProtocolVer < 1 || req.ProtocolVer > ProtocolVersion || (req.Site != nil && req.ProtocolVer < 4) ||
-		(req.usesCache() && req.ProtocolVer < 5) {
+		(req.usesCache() && req.ProtocolVer < 5) || ((req.Controls || req.Do != "") && req.ProtocolVer < 7) {
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -265,8 +265,10 @@ func Do(req Request) (*Response, error) {
 		req.Archive = ""
 	}
 	switch {
+	case req.Controls || req.Do != "":
+		req.ProtocolVer = 7
 	case req.PDFLayout || req.Pages != nil || req.PDFToText != nil:
-		req.ProtocolVer = ProtocolVersion
+		req.ProtocolVer = 6
 	case req.usesCache():
 		req.ProtocolVer = 5
 	case req.Site != nil || req.HTML:

@@ -497,6 +497,40 @@ func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (
 	return p, err
 }
 
+// WaitFor waits on the current page, without navigating, until an element
+// matches sel or timeout passes. An invalid selector gives ErrBadSelector, a
+// timeout a *WaitForError.
+func (b *Browser) WaitFor(ctx context.Context, sel string, timeout time.Duration) error {
+	if err := b.checkSelector(ctx, sel); err != nil {
+		return err
+	}
+	runCtx, done := b.opContext(ctx, timeout)
+	defer done()
+	if !b.waitForSelector(runCtx, sel) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return &WaitForError{Selector: sel, Timeout: timeout}
+	}
+	return nil
+}
+
+// Capture gives late scripts up to settle to finish, then captures the
+// current page without navigating or waiting for a navigation. Use
+// Snapshot after an action that may navigate.
+func (b *Browser) Capture(ctx context.Context, settle time.Duration) (*Page, error) {
+	b.private.Store(true)
+	start := time.Now()
+	runCtx, done := b.opContext(ctx, settle+5*time.Second)
+	settled := waitSettled(runCtx, settle)
+	done()
+	p, err := b.capture(ctx, "", start)
+	if p != nil {
+		p.Settled = settled
+	}
+	return p, err
+}
+
 // waitNavigation waits up to navStartWait for a main-frame navigation
 // newer than base, then for its load to finish (bounded by ctx).
 func (b *Browser) waitNavigation(ctx context.Context, base int) {

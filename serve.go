@@ -99,7 +99,18 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archive
 		}})
 	}}
 	do := dumpOpts{links: req.Links, linksOnly: req.LinksOnly, sel: sel, archiveMode: archiveMode,
-		paging: dumpPaging{limit: req.MaxChars, offset: req.Offset}, requirePDF: req.Pages != nil}
+		paging: dumpPaging{limit: req.MaxChars, offset: req.Offset}, requirePDF: req.Pages != nil, controls: req.Controls}
+	if req.Do != "" {
+		if req.Batch || req.Offline || archiveMode != "off" {
+			return cliError{2, errors.New("-do needs one live page")}
+		}
+		if do.actions, err = parseActions(req.Do); err != nil {
+			return err
+		}
+	}
+	if req.Controls && (req.Links || req.LinksOnly || req.Markdown || req.HTML || req.Offline) {
+		return cliError{2, errors.New("bad dump request")}
+	}
 	if req.Markdown {
 		do.format = "md"
 	}

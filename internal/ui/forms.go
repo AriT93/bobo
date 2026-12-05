@@ -13,9 +13,47 @@ import (
 	"git.turetzky.org/ari/bobo/internal/render"
 )
 
-type controlBrowser interface {
+// ControlBrowser drives page controls. *browser.Browser and BrowserLoader
+// satisfy it.
+type ControlBrowser interface {
 	Filler
 	Activate(context.Context, browser.Field, *string) error
+}
+
+// ErrControlGone reports that a control is no longer usable in the
+// document it was captured in.
+var ErrControlGone = errors.New("page changed; reload (R) first")
+
+// LiveControl scans the live page again and returns the control with
+// selector, with its current value. It accepts only the captured document
+// (doc and origin from the captured field) and a visible, enabled control.
+func LiveControl(ctx context.Context, f ControlBrowser, captured browser.Field) (browser.Field, error) {
+	fields, err := f.FormFields(ctx)
+	if err == nil {
+		for _, c := range fields {
+			if c.Selector == captured.Selector && c.Doc == captured.Doc && c.Origin == captured.Origin && c.Visible && !c.Disabled {
+				return c, nil
+			}
+		}
+	}
+	return browser.Field{}, ErrControlGone
+}
+
+// ApplyControl changes a live control the way page view does. activate
+// clicks it, or picks option for a select; otherwise value replaces its
+// text. submit then submits the owning form. Errors never quote value.
+// Capture the result with Snapshot.
+func ApplyControl(ctx context.Context, f ControlBrowser, field browser.Field, value string, submit, activate bool, option *string) error {
+	var err error
+	if activate {
+		err = f.Activate(ctx, field, option)
+	} else {
+		err = f.FillField(ctx, field.Origin, field, value)
+	}
+	if err == nil && submit {
+		err = f.Submit(ctx, field.Origin, field)
+	}
+	return err
 }
 
 func (l BrowserLoader) Activate(ctx context.Context, f browser.Field, option *string) error {
@@ -40,7 +78,7 @@ func (m *Model) openControl(selector string) tea.Cmd {
 		m.setStatus("reload (R) before using this control", true)
 		return nil
 	}
-	f, ok := m.loader.(controlBrowser)
+	f, ok := m.loader.(ControlBrowser)
 	if !ok {
 		m.setStatus("no browser session", true)
 		return nil
@@ -69,15 +107,8 @@ func (m *Model) openControl(selector string) tea.Cmd {
 		if live != shown {
 			return controlReadyMsg{seq: seq, err: errors.New("browser is on another page; reload (R) first")}
 		}
-		fields, err := f.FormFields(ctx)
-		if err == nil {
-			for _, c := range fields {
-				if c.Selector == selector && c.Doc == captured.Doc && c.Origin == captured.Origin && c.Visible && !c.Disabled {
-					return controlReadyMsg{seq: seq, field: c}
-				}
-			}
-		}
-		return controlReadyMsg{seq: seq, err: errors.New("page changed; reload (R) first")}
+		c, err := LiveControl(ctx, f, captured)
+		return controlReadyMsg{seq: seq, field: c, err: err}
 	}
 }
 func (m *Model) controlReady(msg controlReadyMsg) tea.Cmd {
@@ -193,7 +224,7 @@ func (e *formEditor) lines() []string {
 	return lines
 }
 func (m *Model) actControl(field browser.Field, value string, submit, activate bool, option *string) tea.Cmd {
-	f := m.loader.(controlBrowser)
+	f := m.loader.(ControlBrowser)
 	m.cancelPending()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	m.cancel = cancel
@@ -209,18 +240,8 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 		if err != nil || live != shown {
 			return fail()
 		}
-		if activate {
-			err = f.Activate(ctx, field, option)
-		} else {
-			err = f.FillField(ctx, field.Origin, field, value)
-		}
-		if err != nil {
+		if err = ApplyControl(ctx, f, field, value, submit, activate, option); err != nil {
 			return fail()
-		}
-		if submit {
-			if err = f.Submit(ctx, field.Origin, field); err != nil {
-				return fail()
-			}
 		}
 		page, err := f.Snapshot(ctx, 30*time.Second, 300*time.Millisecond)
 		if err != nil {

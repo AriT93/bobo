@@ -58,6 +58,8 @@ func run(args []string) error {
 		links          = flag.Bool("links", false, "with -dump, append the numbered link list")
 		linksOnly      = flag.Bool("links-only", false, "with -dump, print only the numbered links (\"N URL text\"); JSON omits text")
 		selectCSS      = flag.String("select", "", "with -dump, render only elements matching this CSS selector (page view; overrides site selection)")
+		controls       = flag.Bool("controls", false, "with -dump, list numbered links and form controls (page view); JSON adds controls")
+		doArg          = flag.String("do", "", "with -dump, run ';'-separated actions (fill N=TEXT, select N=VALUE, check N, uncheck N, click N, submit N, wait CSS), then dump the result")
 		page           = flag.Bool("page", false, "start in page view (overrides the site rule’s view)")
 		center         = flag.Bool("center", false, "center the text column in the interactive reader; $BOBO_CENTER")
 		pdfLayout      = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
@@ -216,6 +218,30 @@ func run(args []string) error {
 	if (*linksOnly || selectSet) && *format == "org" {
 		return cliError{2, fmt.Errorf("-links-only and -select cannot be combined with -format org")}
 	}
+	var actions []doAction
+	if set["do"] {
+		if !*dump {
+			return cliError{2, fmt.Errorf("-do requires -dump")}
+		}
+		if *offline || *archiveMode != "off" || *format == "org" || *urlsFrom != "" {
+			return cliError{2, fmt.Errorf("-do needs a live page and cannot be combined with -offline, -archive, -format org or -urls-from")}
+		}
+		var err error
+		if actions, err = parseActions(*doArg); err != nil {
+			return err
+		}
+	}
+	if *controls {
+		if !*dump {
+			return cliError{2, fmt.Errorf("-controls requires -dump")}
+		}
+		if *offline || *links || *linksOnly || formatSet {
+			return cliError{2, fmt.Errorf("-controls needs a live page and cannot be combined with -offline, -links, -links-only or -format")}
+		}
+		// Numbers match page view.
+		*page = true
+		set["page"] = true
+	}
 	var client []string
 	if *capture {
 		if !*dump || *format != "org" {
@@ -248,6 +274,12 @@ func run(args []string) error {
 		}
 		if len(batch) == 0 && *urlsFrom == "" && strings.TrimSpace(target) == "" {
 			return cliError{2, fmt.Errorf("-dump needs a URL")}
+		}
+		if actions != nil && len(batch) > 1 {
+			return cliError{2, fmt.Errorf("-do takes one URL, got %d", len(batch))}
+		}
+		if actions != nil && len(batch) == 1 {
+			target, batch = batch[0], nil
 		}
 		if *format == "org" {
 			if len(batch) > 1 {
@@ -303,7 +335,7 @@ func run(args []string) error {
 		return cliError{2, err}
 	}
 	do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, format: *format, archiveMode: *archiveMode, exportDir: cfg.exportDir.value, siteRules: cfg.siteRules, siteOverrides: siteOverrides,
-		paging: dumpPaging{limit: *maxChars, offset: *offset}, requirePDF: pages != nil}
+		paging: dumpPaging{limit: *maxChars, offset: *offset}, requirePDF: pages != nil, controls: *controls, actions: actions}
 	if *dump && !*noServe && *format != "org" && profileArg == "" {
 		urls := batch
 		if urls == nil {
@@ -312,7 +344,8 @@ func run(args []string) error {
 		req := warm.Request{URLs: urls, Batch: batch != nil, Page: *page, Width: *width, Timeout: *timeout, Settle: *settle,
 			WaitFor: *waitFor, Archive: *archiveMode, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources,
 			Markdown: do.format == "md", HTML: do.format == "html", MaxChars: do.paging.limit, Offset: do.paging.offset,
-			MaxAge: policy.MaxAge, Offline: policy.Offline, CacheDir: policy.Dir, CacheMaxBytes: policy.MaxBytes}
+			MaxAge: policy.MaxAge, Offline: policy.Offline, CacheDir: policy.Dir, CacheMaxBytes: policy.MaxBytes,
+			Controls: *controls, Do: *doArg}
 		if len(cfg.siteSpecs) > 0 {
 			req.Site = &warm.SiteOptions{Rules: cfg.siteSpecs, Overrides: siteOverrides}
 		}
@@ -628,15 +661,18 @@ func (d *dumpIO) close() {
 // is the effective selector after site rules, so a cache hit matches what
 // a fresh load would wait for. A refused sign-in takes precedence over the
 // load error it caused.
-func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule) (*browser.Page, error) {
+func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live bool) (*browser.Page, error) {
 	if p, local, err := browser.LocalDocumentWithOptions(context.Background(), url, d.documents); local {
 		return p, err
 	}
 	if d.lb == nil {
 		d.lb = &lazyBrowser{open: d.open}
 	}
-	if p, err := d.cache.Lookup(url, waitFor, d.lb.b != nil && d.lb.b.Private()); p != nil || err != nil {
-		return p, err
+	// -controls and -do need the live DOM: a snapshot has no field state.
+	if !live {
+		if p, err := d.cache.Lookup(url, waitFor, d.lb.b != nil && d.lb.b.Private()); p != nil || err != nil {
+			return p, err
+		}
 	}
 	b, err := d.lb.get()
 	if err != nil {
@@ -672,6 +708,8 @@ type dumpOpts struct {
 	siteRules     siterules.Rules
 	siteOverrides siterules.Overrides
 	requirePDF    bool
+	controls      bool       // -controls: list links and controls
+	actions       []doAction // -do: run on the live page before rendering
 }
 
 // openCaptured sends the saved Org file at path to Emacs when -capture is
@@ -690,7 +728,13 @@ func openCaptured(do dumpOpts, path string) error {
 // loadRender loads url and renders it for -dump. It returns the page and
 // parsed document along with the result.
 func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, error) {
-	p, err := d.load(url, waitFor, timeout, settle, da, rule)
+	p, err := d.load(url, waitFor, timeout, settle, da, rule, do.controls || do.actions != nil)
+	if err == nil && do.actions != nil {
+		if p.Doc.Kind != docs.HTML || d.lb == nil || d.lb.b == nil {
+			return nil, nil, nil, cliError{2, fmt.Errorf("-do needs a web page, not a document")}
+		}
+		p, err = runActions(d.lb.b, p, do.actions, width, timeout, settle, rule, da)
+	}
 	if errors.Is(err, pdf.ErrPageRange) {
 		return nil, nil, nil, cliError{2, fmt.Errorf("-pages: %w", err)}
 	}
@@ -757,7 +801,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 	if jsonOut {
 		return do.writeJSON(env.out, url, p, res, snapshot.timestamp, rule.ID)
 	}
-	if err := do.writeBody(env.out, parsed, res); err != nil {
+	if err := do.writeBody(env.out, p, parsed, res); err != nil {
 		return cliError{3, fmt.Errorf("write output: %w", err)}
 	}
 	fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
@@ -868,7 +912,7 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 				sep = "\n" + sep
 			}
 			if _, werr = io.WriteString(env.out, sep); werr == nil {
-				werr = do.writeBody(env.out, parsed, res)
+				werr = do.writeBody(env.out, p, parsed, res)
 			}
 			fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 		}
@@ -922,7 +966,10 @@ func writeLinksOnly(w io.Writer, res *reader.Result) error {
 	return err
 }
 
-func (do dumpOpts) writeBody(w io.Writer, parsed *reader.Parsed, res *reader.Result) error {
+func (do dumpOpts) writeBody(w io.Writer, p *browser.Page, parsed *reader.Parsed, res *reader.Result) error {
+	if do.controls {
+		return do.paging.write(w, controlsDump(pageControls(res, p.Fields)))
+	}
 	if do.paging == (dumpPaging{}) {
 		if do.linksOnly {
 			return writeLinksOnly(w, res)
@@ -1033,6 +1080,8 @@ type dumpJSON struct {
 	// Present only on a disk cache hit; fetched_at is the original capture.
 	Cached    bool      `json:"cached,omitempty"`
 	FetchedAt time.Time `json:"fetched_at,omitzero"`
+	// Present only with -controls.
+	Controls *[]dumpControl `json:"controls,omitempty"`
 }
 type dumpFeed struct {
 	URL   string `json:"url"`
@@ -1091,6 +1140,10 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 	}
 	for _, l := range res.Links {
 		out.Links = append(out.Links, dumpLink{l.N, l.URL, l.Text})
+	}
+	if do.controls {
+		cs := pageControls(res, page.Fields)
+		out.Controls = &cs
 	}
 	return json.NewEncoder(w).Encode(out)
 }

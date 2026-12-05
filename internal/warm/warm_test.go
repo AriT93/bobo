@@ -310,8 +310,10 @@ func TestProtocolVersions(t *testing.T) {
 		{URLs: a, HTML: true, MaxAge: time.Minute},
 		{URLs: a, Pages: &pages},
 		{URLs: a, PDFLayout: true, Offline: true},
+		{URLs: a, Controls: true},
+		{URLs: a, Do: "click 1", Pages: &pages},
 	}
-	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6}
+	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6, 7, 7}
 	for i, req := range reqs {
 		if _, err := Do(req); err != nil {
 			t.Fatal(err)
@@ -320,7 +322,7 @@ func TestProtocolVersions(t *testing.T) {
 			t.Errorf("request %d: version %d, want %d", i, got, want[i])
 		}
 	}
-	if ProtocolVersion != 6 {
+	if ProtocolVersion != 7 {
 		t.Fatalf("ProtocolVersion = %d", ProtocolVersion)
 	}
 }
