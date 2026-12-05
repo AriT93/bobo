@@ -104,7 +104,7 @@ func convert(ctx context.Context, input io.Reader, opts Options, timeout time.Du
 		pages = PageRange{First: 1, Last: doc.Pages}
 	}
 	if pages.First < 1 || pages.Last < pages.First || pages.Last > doc.Pages {
-		return Document{}, fmt.Errorf("%w %d-%d for a %d-page PDF", ErrPageRange, pages.First, pages.Last, doc.Pages)
+		return Document{}, pageRangeError(pages, doc.Pages)
 	}
 	args := []string{"-enc", "UTF-8", "-f", strconv.Itoa(pages.First), "-l", strconv.Itoa(pages.Last)}
 	if opts.Layout {
@@ -208,4 +208,17 @@ func writeLinks(out *strings.Builder, input string) {
 		start = index[0] + len(raw)
 	}
 	out.WriteString(html.EscapeString(input[start:]))
+}
+
+// pageRangeError reports a range outside a PDF of n pages.
+func pageRangeError(r PageRange, n int) error {
+	pages := strconv.Itoa(r.First)
+	if r.Last != r.First {
+		pages += "-" + strconv.Itoa(r.Last)
+	}
+	unit := "pages"
+	if n == 1 {
+		unit = "page"
+	}
+	return fmt.Errorf("%w %s: the PDF has %d %s", ErrPageRange, pages, n, unit)
 }

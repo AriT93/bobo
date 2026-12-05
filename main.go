@@ -321,6 +321,10 @@ func run(args []string) error {
 			}
 		}
 	}
+	// A web search never returns a PDF, so fail before loading it.
+	if *dump && pages != nil && batch == nil && ui.IsSearch(target) {
+		return cliError{2, fmt.Errorf("-pages requires a PDF; %q is not a URL or an existing file", strings.TrimSpace(target))}
+	}
 	if *width <= 0 || *timeout <= 0 || *settle < 0 {
 		return cliError{2, fmt.Errorf("width and timeout must be positive; settle must be nonnegative")}
 	}

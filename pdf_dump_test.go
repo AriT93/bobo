@@ -132,3 +132,11 @@ func TestPDFDumpPageRangeUsage(t *testing.T) {
 		}
 	}
 }
+
+func TestPDFPagesRejectsSearchBeforeLoading(t *testing.T) {
+	// A missing Chrome makes any load fail with exit 3.
+	err := run([]string{"-config", "none", "-dump", "-no-serve", "-chrome", "/nonexistent/chrome", "-pages", "2", "some/rel/path/doc.pdf"})
+	if exitCode(err) != 2 || !strings.Contains(err.Error(), "-pages requires a PDF") {
+		t.Fatalf("expected exit 2 before loading, got %v", err)
+	}
+}
