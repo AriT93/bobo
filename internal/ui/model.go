@@ -117,6 +117,7 @@ const (
 	inputAuthConfirm // confirm sending a password over plain http
 	inputTour        // t: link numbers to queue
 	inputPipe        // | shell command
+	inputSaveSource  // S: path for the captured DOM
 )
 
 const maxHistory = 50
@@ -131,6 +132,7 @@ type entry struct {
 	snapshot  archivedPage
 	requested string // original target of a navigation with an active rule
 	rule      siterules.Rule
+	source    bool // \ shows the captured DOM instead of the rendered view
 }
 
 type loadedMsg struct {
@@ -202,6 +204,8 @@ type Model struct {
 	cmdPrefix bool        // ! was pressed; a digit runs a command
 	cmdRun    *runningCmd // non-interactive command in flight
 	cmdSeq    int
+
+	pendingSource string // DOM source S will save, held while its prompt is open
 }
 
 var (
@@ -380,7 +384,9 @@ func (m *Model) rerender() {
 		m.refresh()
 		return
 	}
-	if m.img.on() {
+	if m.cur.source {
+		m.cur.res = m.cur.parsed.RenderSource(m.cur.mode, m.textWidth())
+	} else if m.img.on() {
 		maxRows := min(max(m.vp.Height()-2, 4), 40)
 		m.cur.res = m.cur.parsed.RenderImages(m.cur.mode, m.textWidth(), m.img.fn(maxRows, m.cur.url))
 	} else {
@@ -603,6 +609,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case sourceSavedMsg:
+		if msg.err != nil {
+			m.setStatus("save failed: "+msg.err.Error(), true)
+		} else {
+			m.setStatus("saved source to "+msg.path, false)
+		}
+		return m, nil
 	case exportedMsg:
 		if msg.err != nil {
 			m.setStatus("export failed: "+msg.err.Error(), true)
@@ -766,6 +779,7 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "esc", "ctrl+g", "ctrl+c":
 		m.inputKind = inputNone
 		m.compl = completion{}
+		m.pendingSource = ""
 		m.input.Blur()
 		return m, nil
 	case "enter":
@@ -788,6 +802,8 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.queueLinks(val)
 		case inputPipe:
 			return m, m.runPipe(val)
+		case inputSaveSource:
+			return m, m.saveSource(val)
 		}
 		return m, nil
 	}
@@ -912,6 +928,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "A", "shift+a":
 		return m, m.openArchive()
+	case "\\":
+		m.toggleSource()
+	case "S", "shift+s":
+		return m, m.startSaveSource()
 	case "r":
 		if m.cur != nil {
 			if m.cur.rule.Extraction.Select != nil {
@@ -1202,7 +1222,11 @@ func (m Model) View() tea.View {
 	}
 	title := "bobo"
 	if m.cur != nil && m.cur.res != nil {
-		title = fmt.Sprintf("bobo · %s%s · %s", m.cur.res.Mode, m.cur.snapshot.label(), m.cur.url)
+		view := m.cur.res.Mode.String()
+		if m.cur.source {
+			view = "source"
+		}
+		title = fmt.Sprintf("bobo · %s%s · %s", view, m.cur.snapshot.label(), m.cur.url)
 	}
 	bar := styleBar.Width(m.width).Render(truncate(" "+title, m.width))
 
@@ -1288,6 +1312,8 @@ const helpText = `Keys
   A                open Wayback copy of selected link or current page
   E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)
+  \                toggle the source view of the captured DOM (search with /)
+  S                save the captured DOM as HTML (asks for the path)
   esc              cancel load, clear selection
 
   j k  ↑ ↓         scroll a line
@@ -1328,6 +1354,7 @@ A [rule: …] label shows the matching [[site]] rule from config.toml.
 
 CLI dumps
   -dump -format md    unwrapped Markdown with numbered link references
+  -dump -format html  the captured DOM after scripts; -select limits it
   -dump -json         Markdown, plain text, links, and page metadata
   -max-chars N        cap each dump body at a line boundary
   -offset K           resume at a character offset`

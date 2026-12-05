@@ -264,7 +264,7 @@ func Do(req Request) (*Response, error) {
 	if req.Archive == "off" {
 		req.Archive = ""
 	}
-	if req.Site == nil {
+	if req.Site == nil && !req.HTML {
 		req.ProtocolVer = 2
 		if req.Archive == "" {
 			req.ProtocolVer = 1

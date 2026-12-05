@@ -52,7 +52,8 @@ func warmHandler(host *browser.Host, archives archive.Client) warm.Handler {
 
 func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archives archive.Client) error {
 	if len(req.URLs) == 0 || req.Width <= 0 || req.Timeout <= 0 || req.Settle < 0 ||
-		req.MaxChars < 0 || req.Offset < 0 || (req.Markdown && req.JSON) {
+		req.MaxChars < 0 || req.Offset < 0 || (req.Markdown && req.JSON) ||
+		(req.HTML && (req.JSON || req.Markdown || req.Links || req.LinksOnly)) {
 		return cliError{2, errors.New("bad dump request")}
 	}
 	archiveMode := firstNonEmpty(req.Archive, "off")
@@ -100,6 +101,9 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archive
 			return cliError{2, err}
 		}
 		do.siteRules, do.siteOverrides = rules, req.Site.Overrides
+	}
+	if req.HTML {
+		do.format = "html"
 	}
 	if req.Batch {
 		return runDumpBatch(env, req.URLs, mode, req.Width, do, req.JSON, req.Timeout, req.Settle, req.WaitFor, da)

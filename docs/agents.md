@@ -9,6 +9,7 @@ the output. `-page` shows the page view.
 ```sh
 bobo -dump -json URL                      # one page, one JSON object
 bobo -dump -format md URL                 # unwrapped Markdown with numbered links
+bobo -dump -format html -select main URL  # the DOM after scripts, as HTML
 bobo -dump -json -max-chars 4000 URL       # bound each body at a line boundary
 bobo -dump -json -select 'main h2' URL    # only matching elements
 bobo -dump -links-only URL                # numbered links: "N URL text"
@@ -17,6 +18,10 @@ bobo -dump -json -archive auto URL       # try Wayback for failed or empty pages
 bobo -dump -json URL1 URL2                # several URLs, one object per line
 bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 ```
+
+When the text is empty or wrong, `-format html` shows the DOM after scripts
+ran. Read it to choose a `-select` selector. With `-select`, it prints the
+outerHTML of each match, and no match exits 4. JSON has no HTML field.
 
 ## JSON fields
 

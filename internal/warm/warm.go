@@ -51,6 +51,7 @@ type Request struct {
 	Select      string        `json:"select,omitempty"`
 	JSON        bool          `json:"json"`
 	Markdown    bool          `json:"markdown,omitempty"`
+	HTML        bool          `json:"html,omitempty"`
 	MaxChars    int           `json:"max_chars,omitempty"`
 	Offset      int           `json:"offset,omitempty"`
 	AllowHeavy  bool          `json:"allow_heavy"`
