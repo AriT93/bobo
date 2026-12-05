@@ -35,6 +35,14 @@ URL gives `{"url", "error"}`.
 
 A multi-URL run exits `3` if any URL failed, else `4` if any had no content.
 
+## Config file and search keywords
+
+`bobo -dump -json 'wk: typewriter'` searches Wikipedia. Built-in keywords
+are `ddg`, `wk`, `gh`, and `go` (pkg.go.dev). The user's config file
+(`~/.config/bobo/config.toml`) can add keywords and change defaults such
+as `width`. Flags always win. Add `-config none` for output that does not
+depend on that file. `bobo -print-config` shows the values in use.
+
 ## Sign-in, secrets, and containers
 
 For HTTP basic auth, set `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` in the

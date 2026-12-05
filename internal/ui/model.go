@@ -1030,7 +1030,8 @@ const helpText = `Keys
   /                find on page    n  N   next / previous match
   ?                toggle help     q      quit
 
-Input that is not a URL or file opens a web search.`
+Input that is not a URL or file opens a web search.
+"wk: typewriter" searches with a keyword (ddg wk gh go, or your config).`
 
 // firstSet returns a if it is not empty, else b.
 func firstSet(a, b string) string {

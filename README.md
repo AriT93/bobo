@@ -155,7 +155,8 @@ before using controls on a cached history page or a replaced document.
 
 Input that is not a URL, file, or host becomes a search. The default
 engine is the DuckDuckGo HTML endpoint, which works without JavaScript.
-Pick another engine with `-search URL` or `$BOBO_SEARCH`. The value must
+Pick another engine with `-search URL`, `$BOBO_SEARCH`, or `default`
+under `[search]` in the config file (see Configuration). The value must
 be an absolute `http` or `https` URL with exactly one `%s`, which is
 replaced by the URL-escaped query. An invalid value is a usage error
 (exit `2`).
@@ -175,6 +176,73 @@ Google search does not work from headless Chromium. Google returns an
 "unusual traffic" check page to automated browsers. bobo does not try to
 get around that check. If a page looks like a bot check, bobo shows a
 status hint suggesting another engine.
+
+## Search keywords
+
+Type `NAME: query` to search one site. `wk: typewriter` searches
+Wikipedia. `wk:` alone opens the site. This works in the `o` prompt, on
+the command line, and with `-dump`. The space after the colon is
+required, so `wk:typewriter` is a normal search.
+
+| Keyword | Searches |
+|---|---|
+| `ddg` | DuckDuckGo (HTML) |
+| `wk` | English Wikipedia |
+| `gh` | GitHub |
+| `go` | pkg.go.dev |
+
+Only configured names are keywords, so `http:`, `mailto:` and
+`host:port` are never taken as keywords. Add, change or remove keywords
+in the config file.
+
+```sh
+./bobo wk: typewriter
+./bobo -dump -json 'go: chromedp'
+```
+
+## Configuration
+
+bobo reads `$XDG_CONFIG_HOME/bobo/config.toml`
+(`~/.config/bobo/config.toml` by default). The file is optional. Pick
+another file with `-config PATH` or `$BOBO_CONFIG`. `-config none`
+turns the file off.
+
+A flag beats an environment variable, which beats the config file,
+which beats the default. `bobo -print-config` prints the values in use
+and where each came from, then exits.
+
+An invalid value in the file is a usage error (exit `2`); the message
+names the file and the key. An unknown key prints a warning and is
+ignored. A leading `~/` in `profile` and `export_dir` means your home
+directory.
+
+Full example (also in `contrib/config.example.toml`):
+
+```toml
+# bobo config file. Copy to ~/.config/bobo/config.toml
+# ($XDG_CONFIG_HOME/bobo/config.toml). Every key is optional.
+# A flag beats an environment variable, which beats this file.
+# Run `bobo -print-config` to see the values in use and where each came from.
+
+[general]
+images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
+colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
+width = 80             # maximum text width; -width
+profile = ""           # cookie directory, "default", or "" for none; -profile
+export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
+emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+
+[search]
+# Input that is not a URL, file, or host. One %s gets the query.
+default = "https://html.duckduckgo.com/html/?q=%s"   # -search, $BOBO_SEARCH
+
+[search.keywords]
+# Type "wk: typewriter" to search Wikipedia. "wk:" alone opens the site.
+# Built in: ddg, wk, gh, go. Set one to "" to remove it.
+so = "https://stackoverflow.com/search?q=%s"
+mdn = "https://developer.mozilla.org/en-US/search?q=%s"
+gh = ""
+```
 
 ## 1Password
 
@@ -220,13 +288,14 @@ Images show inline on terminals that support Kitty graphics with
 Unicode placeholders (kitty 0.28+, Ghostty). On start, bobo queries the
 terminal; if it does not answer, or under tmux, zellij, screen, or the Linux
 console, images fall back to `[img: alt]` text. Override with
-`-images on|off` or `$BOBO_IMAGES`.
+`-images on|off`, `$BOBO_IMAGES`, or `images` in the config file.
 
 ## Console (kmscon, Linux VT)
 
 On the Linux console and kmscon (`TERM=linux`) bobo sends no graphics
 query, so images show as alt text. Colors default to 16. Choose the depth
-with `-colors auto|truecolor|256|16|none` or `$BOBO_COLORS`. `none` drops
+with `-colors auto|truecolor|256|16|none`, `$BOBO_COLORS`, or `colors` in the
+config file. `none` drops
 color but keeps bold and reverse, so the selected link stays visible. Find
 matches are marked by background color only, so `none` does not mark them.
 

@@ -1,0 +1,23 @@
+# bobo config file. Copy to ~/.config/bobo/config.toml
+# ($XDG_CONFIG_HOME/bobo/config.toml). Every key is optional.
+# A flag beats an environment variable, which beats this file.
+# Run `bobo -print-config` to see the values in use and where each came from.
+
+[general]
+images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
+colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
+width = 80             # maximum text width; -width
+profile = ""           # cookie directory, "default", or "" for none; -profile
+export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
+emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+
+[search]
+# Input that is not a URL, file, or host. One %s gets the query.
+default = "https://html.duckduckgo.com/html/?q=%s"   # -search, $BOBO_SEARCH
+
+[search.keywords]
+# Type "wk: typewriter" to search Wikipedia. "wk:" alone opens the site.
+# Built in: ddg, wk, gh, go. Set one to "" to remove it.
+so = "https://stackoverflow.com/search?q=%s"
+mdn = "https://developer.mozilla.org/en-US/search?q=%s"
+gh = ""
