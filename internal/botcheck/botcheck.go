@@ -60,3 +60,31 @@ func Blocked(title string, lines []string) bool {
 	}
 	return true
 }
+
+// BlockedHTML also recognizes challenge bootstraps whose CAPTCHA frame has
+// no readable text in the captured page. The DataDome combination below is
+// specific to the full-page bootstrap; an embedded CAPTCHA widget alone is
+// not enough. Keep the visible-text bound so article content is not refused.
+func BlockedHTML(title string, lines []string, source string) bool {
+	if Blocked(title, lines) {
+		return true
+	}
+	if visibleRunes(title, lines) > maxChallengeRunes {
+		return false
+	}
+	source = strings.ToLower(source)
+	return strings.Contains(source, "ct.captcha-delivery.com/") &&
+		strings.Contains(source, "geo.captcha-delivery.com/") &&
+		(strings.Contains(source, `title="datadome captcha"`) || strings.Contains(source, `title="datadome device check"`))
+}
+
+func visibleRunes(title string, lines []string) int {
+	n := utf8.RuneCountInString(title)
+	for _, line := range lines {
+		n += utf8.RuneCountInString(line)
+		if n > maxChallengeRunes {
+			return n
+		}
+	}
+	return n
+}

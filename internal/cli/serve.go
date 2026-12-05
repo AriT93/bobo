@@ -49,7 +49,7 @@ func warmHandler(host *browser.Host, archives archive.Client) warm.Handler {
 			return warm.Response{}
 		}
 		var out, errb bytes.Buffer
-		err := warmDump(host, req, &out, &errb, archives)
+		err := warmDump(ctx, host, req, &out, &errb, archives)
 		resp := warm.Response{Stdout: out.Bytes(), Stderr: errb.Bytes()}
 		if err != nil {
 			resp.ExitCode, resp.Error = exitCode(err), err.Error()
@@ -58,7 +58,7 @@ func warmHandler(host *browser.Host, archives archive.Client) warm.Handler {
 	}
 }
 
-func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archives archive.Client) error {
+func warmDump(ctx context.Context, host *browser.Host, req warm.Request, out, errw io.Writer, archives archive.Client) error {
 	if len(req.URLs) == 0 || req.Width <= 0 || req.Timeout <= 0 || req.Settle < 0 ||
 		req.MaxChars < 0 || req.Offset < 0 || (req.Markdown && req.JSON) || req.WaitLogin < 0 ||
 		(req.HTML && (req.JSON || req.Markdown || req.Links || req.LinksOnly)) || req.MaxAge < 0 ||
@@ -102,7 +102,7 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archive
 	da := newDumpAuth(req.URLs[0])
 	da.lookup = func(k string) (string, bool) { v, ok := creds[k]; return v, ok }
 	policy := pagecache.Policy{Dir: req.CacheDir, MaxAge: req.MaxAge, MaxBytes: req.CacheMaxBytes, Offline: req.Offline}
-	env := dumpIO{out: out, errw: errw, cache: policy, archive: archives, documents: docOpts, open: func() (*browser.Browser, error) {
+	env := dumpIO{ctx: ctx, out: out, errw: errw, cache: policy, archive: archives, documents: docOpts, open: func() (*browser.Browser, error) {
 		if !host.Alive() {
 			return nil, errors.New("warm browser is gone; start bobo -serve again")
 		}
