@@ -310,6 +310,7 @@ func run(args []string) error {
 		History:   openHistory(*private),
 		Archive:   (archive.Client{Version: version}).Closest,
 		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value,
+		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: *tourStart})
 	var popts []tea.ProgramOption
 	if colors != nil {

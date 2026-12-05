@@ -30,6 +30,9 @@ type General struct {
 	Profile     *string `toml:"profile"`
 	ExportDir   *string `toml:"export_dir"`
 	EmacsClient *string `toml:"emacsclient"`
+	Inbox       *string `toml:"inbox"`
+	// InboxViaEmacs appends to the inbox through emacsclient --eval.
+	InboxViaEmacs *bool `toml:"inbox_via_emacs"`
 }
 
 // Search holds the default search template and the search keywords. An
