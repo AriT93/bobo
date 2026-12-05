@@ -20,6 +20,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
@@ -70,6 +71,9 @@ type Config struct {
 	// RunClient runs the emacsclient argv for C. Nil runs it directly.
 	RunClient   Runner
 	YankMarkers bool // retain numbered link markers in visual yanks
+	// History records visits and reading positions across runs and feeds
+	// open-prompt completion. Nil (private mode) disables both.
+	History *history.Store
 }
 
 type inputKind int
@@ -149,6 +153,8 @@ type Model struct {
 
 	visual visualSelection
 	clip   *clipCheck // tmux clipboard check, made on the first copy under tmux
+
+	compl completion // open-prompt history completion
 }
 
 var (
@@ -409,6 +415,7 @@ func (m *Model) orgContent() string {
 
 func (m *Model) pushHistory(e *entry) {
 	if m.cur != nil {
+		m.savePosition()
 		m.cur.y = m.vp.YOffset()
 		m.back = append(m.back, m.cur)
 		if len(m.back) > maxHistory {
@@ -528,14 +535,17 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		y := 0
+		resumed := ""
 		if msg.reload && m.cur != nil {
 			y = m.vp.YOffset()
 			msg.entry.mode = m.cur.mode
 			m.cur = msg.entry
+			m.show(msg.entry, y)
 		} else {
 			m.pushHistory(msg.entry)
+			m.show(msg.entry, y)
+			resumed = m.resume()
 		}
-		m.show(msg.entry, y)
 		switch {
 		case botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
 			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
@@ -543,6 +553,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("no article found; showing page view", false)
 		default:
 			m.setStatus(fmt.Sprintf("loaded in %s", msg.entry.page.Elapsed.Round(10*time.Millisecond)), false)
+			if resumed != "" {
+				m.setStatus(resumed, false)
+				resumed = ""
+			}
+		}
+		if resumed != "" {
+			m.setStatus(m.status+"; "+resumed, m.statusErr)
 		}
 		if m.followedPage != "" {
 			m.setStatus("followed "+m.followedPage+" · "+m.status, m.statusErr)
@@ -606,13 +623,25 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.input, cmd = m.input.Update(msg)
 		return m, cmd
 	}
+	if m.inputKind == inputOpen {
+		if m.completionKey(msg.String()) {
+			return m, nil
+		}
+	}
 	switch msg.String() {
 	case "esc", "ctrl+g", "ctrl+c":
 		m.inputKind = inputNone
+		m.compl = completion{}
 		m.input.Blur()
 		return m, nil
 	case "enter":
 		kind, val := m.inputKind, strings.TrimSpace(m.input.Value())
+		if kind == inputOpen {
+			if u := m.compl.chosen(); u != "" {
+				val = u
+			}
+			m.compl = completion{}
+		}
 		m.inputKind = inputNone
 		m.input.Blur()
 		switch kind {
@@ -625,7 +654,11 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	var cmd tea.Cmd
+	before := m.input.Value()
 	m.input, cmd = m.input.Update(msg)
+	if m.inputKind == inputOpen && m.input.Value() != before {
+		m.compl.update(m.input.Value())
+	}
 	return m, cmd
 }
 
@@ -654,6 +687,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.cancel != nil {
 			m.cancel()
 		}
+		m.savePosition()
 		m.img.deleteAll()
 		return m, tea.Quit
 	case "?":
@@ -688,12 +722,14 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	// Navigation.
 	case "o":
+		m.compl = m.newCompletion()
 		return m, m.startInput(inputOpen, "open: ", "")
 	case "O", "shift+o", "ctrl+l":
 		cur := ""
 		if m.cur != nil {
 			cur = m.cur.url
 		}
+		m.compl = m.newCompletion()
 		return m, m.startInput(inputOpen, "open: ", cur)
 	case "H", "shift+h", "backspace", "alt+left":
 		m.goBack()
@@ -824,6 +860,7 @@ func (m *Model) goBack() {
 	prev := m.back[len(m.back)-1]
 	m.back = m.back[:len(m.back)-1]
 	if m.cur != nil {
+		m.savePosition()
 		m.cur.y = m.vp.YOffset()
 		m.fwd = append(m.fwd, m.cur)
 	}
@@ -840,6 +877,7 @@ func (m *Model) goForward() {
 	next := m.fwd[len(m.fwd)-1]
 	m.fwd = m.fwd[:len(m.fwd)-1]
 	if m.cur != nil {
+		m.savePosition()
 		m.cur.y = m.vp.YOffset()
 		m.back = append(m.back, m.cur)
 	}
@@ -977,9 +1015,16 @@ func (m Model) View() tea.View {
 	bar := styleBar.Width(m.width).Render(truncate(" "+title, m.width))
 
 	var bottom string
+	vp := m.vp
 	switch {
 	case m.inputKind != inputNone:
 		bottom = m.input.View()
+		if m.inputKind == inputOpen {
+			if list := m.compl.lines(m.width); len(list) > 0 {
+				vp.SetHeight(max(vp.Height()-len(list), 1))
+				bottom = lipgloss.JoinVertical(lipgloss.Left, append([]string{bottom}, list...)...)
+			}
+		}
 	case m.loading:
 		target := m.loadingTo
 		if m.followedPage != "" {
@@ -1009,7 +1054,7 @@ func (m Model) View() tea.View {
 	if m.inputKind == inputFollow {
 		body = m.followView()
 	} else {
-		body = m.vp.View()
+		body = vp.View()
 	}
 	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, bar, body, bottom))
 	v.AltScreen = true
@@ -1039,6 +1084,7 @@ Press ? for keys, q to quit.`
 const helpText = `Keys
 
   o / O / ctrl+l   open URL (O and ctrl+l prefill the current URL)
+                   up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward
   R                reload          r   toggle reader / page view
   E                export current view as Org
@@ -1068,4 +1114,5 @@ const helpText = `Keys
   /                find on page    n  N   next / previous match
   ?                toggle help     q      quit
 
-Input that is not a URL or file opens a web search.`
+Input that is not a URL or file opens a web search.
+Reopened pages resume where you stopped; -private turns history off.`

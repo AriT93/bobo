@@ -43,6 +43,8 @@ For HTTP basic auth, set `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` in the
 environment, never as arguments. bobo sends them only to the URL's origin
 and never prints them. Missing or rejected credentials exit `3`.
 
+`-dump` never reads or writes the TUI's history file.
+
 As root, add `-no-sandbox`. `bobo -serve &` keeps a browser warm for `-dump`
 calls and exits after 10 idle minutes. `-no-serve` forces a private browser.
 
