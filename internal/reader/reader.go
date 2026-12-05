@@ -66,6 +66,7 @@ type Parsed struct {
 	tried      bool
 	posts      *html.Node
 	metadata   *Metadata
+	raw        string // the captured HTML, for the source view
 }
 
 // Parse parses captured HTML. pageURL is the final URL and resolves
@@ -82,7 +83,7 @@ func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
 			base = u
 		}
 	}
-	return &Parsed{doc: doc, base: base, title: render.Sanitize(title), pagination: detectPagination(doc, page, base)}, nil
+	return &Parsed{raw: rawHTML, doc: doc, base: base, title: render.Sanitize(title), pagination: detectPagination(doc, page, base)}, nil
 }
 
 func (p *Parsed) extract() *readability.Article {
