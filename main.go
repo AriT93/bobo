@@ -22,6 +22,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
@@ -551,7 +552,7 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 	} else {
 		res = parsed.Render(mode, width, false)
 	}
-	if botcheck.Blocked(res.Title, res.Plain) {
+	if res.DocType == docs.HTML && botcheck.Blocked(res.Title, res.Plain) {
 		return res, cliError{5, errBotCheck}
 	}
 	if do.format == "html" {
@@ -609,8 +610,15 @@ func openCaptured(do dumpOpts, path string) error {
 // loadRender loads url in b and renders it for -dump. It returns the page
 // and parsed document along with the result. A refused sign-in takes
 // precedence over the load error it caused.
-func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, error) {
-	p, err := b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
+func loadRender(lb *lazyBrowser, da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, error) {
+	p, local, err := browser.LocalDocument(url)
+	if !local {
+		b, berr := lb.get()
+		if berr != nil {
+			return nil, nil, nil, berr
+		}
+		p, err = b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
+	}
 	if aerr := da.err(); aerr != nil {
 		return nil, nil, nil, aerr
 	}
@@ -623,7 +631,11 @@ func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, 
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	parsed, err := reader.ParseWithExtraction(p.HTML, p.URL, p.Title, rule.Extraction)
+	// Site rules (view, extraction) apply to web pages, not to documents.
+	if p.Doc.Kind == docs.HTML {
+		mode = rule.Mode(mode)
+	}
+	parsed, err := reader.ParsePage(p.HTML, p.URL, p.Title, p.Doc, rule.Extraction)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -632,10 +644,7 @@ func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, 
 }
 
 func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
-	b, err := env.open()
-	if err != nil {
-		return err
-	}
+	b := &lazyBrowser{open: env.open}
 	defer b.Close()
 	rule := do.siteRules.Match(url).WithOverrides(do.siteOverrides)
 	p, parsed, res, snapshot, err := loadDumpPage(env, b, da, url, mode, width, do, timeout, settle, waitFor, rule)
@@ -749,10 +758,7 @@ type dumpErrJSON struct {
 // otherwise errored, else 4 if any had no content, else success. A usage
 // error such as an invalid -wait-for selector ends the run at once.
 func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
-	b, err := env.open()
-	if err != nil {
-		return err
-	}
+	b := &lazyBrowser{open: env.open}
 	defer b.Close()
 	worst, failed := 0, 0
 	for i, u := range urls {
@@ -854,7 +860,7 @@ func (do dumpOpts) writeBody(w io.Writer, parsed *reader.Parsed, res *reader.Res
 	case do.linksOnly:
 		body = linksDump(res)
 	case do.format == "md":
-		body = export.Markdown(res)
+		body = markdownDump(res)
 	case do.format == "html":
 		body = htmlDump(parsed, do.sel)
 	default:
@@ -870,6 +876,18 @@ func htmlDump(parsed *reader.Parsed, sel *reader.Selector) string {
 		return parsed.SourceSelect(*sel)
 	}
 	return parsed.Source()
+}
+
+// markdownDump is the -format md body: the original source for a Markdown
+// document, else the rendered page as Markdown.
+func markdownDump(res *reader.Result) string {
+	if src := res.Source(); res.DocType == docs.Markdown && src != "" {
+		if !strings.HasSuffix(src, "\n") {
+			src += "\n"
+		}
+		return src
+	}
+	return export.Markdown(res)
 }
 
 type cliError struct {
@@ -933,6 +951,8 @@ type dumpJSON struct {
 	TextNextOffset   *int       `json:"text_next_offset,omitempty"`
 	CanonicalURL     string     `json:"canonical_url,omitempty"`
 	Feeds            []dumpFeed `json:"feeds"`
+	// "markdown", "org" or another converted type; omitted for HTML.
+	DocType string `json:"doc_type,omitempty"`
 }
 type dumpFeed struct {
 	URL   string `json:"url"`
@@ -956,10 +976,14 @@ func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, ela
 func (do dumpOpts) writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, httpStatus int, settled bool, archiveTimestamp, siteRule string) error {
 	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds(),
-		HTTPStatus: httpStatus, Settled: settled, Blocked: botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL, SiteRule: siteRule,
+		HTTPStatus: httpStatus, Settled: settled, Blocked: res.DocType == docs.HTML && botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL, SiteRule: siteRule,
 		CanonicalURL: res.Canonical, Feeds: make([]dumpFeed, 0, len(res.Feeds))}
 	for _, f := range res.Feeds {
 		out.Feeds = append(out.Feeds, dumpFeed(f))
+	}
+	if res.DocType != docs.HTML {
+		out.SiteRule = "" // site rules do not apply to documents
+		out.DocType = res.DocType.String()
 	}
 	if archiveTimestamp != "" {
 		out.ArchivedFrom, out.ArchiveTimestamp = requested, archiveTimestamp
@@ -970,7 +994,7 @@ func (do dumpOpts) writeJSON(w io.Writer, requested, final string, res *reader.R
 	}
 	meta := res.Metadata()
 	out.Excerpt, out.SiteName, out.Lang, out.PublishedTime = meta.Excerpt, meta.SiteName, meta.Lang, meta.PublishedTime
-	md := export.Markdown(res)
+	md := markdownDump(res)
 	out.EstTokens = len(md) / 4
 	m := pageLines(md, do.paging.offset, do.paging.limit)
 	t := pageLines(out.Text, do.paging.offset, do.paging.limit)

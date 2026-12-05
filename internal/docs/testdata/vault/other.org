@@ -1,0 +1,6 @@
+:PROPERTIES:
+:ID:       33333333-aaaa-bbbb-cccc-000000000003
+:END:
+#+title: Other Note
+
+Back to [[file:sample.org][the sample]].

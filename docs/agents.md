@@ -3,8 +3,9 @@
 bobo renders a page as text in headless Chromium. Use it for pages that need
 JavaScript. For static pages, `curl` is faster (see `docs/agent-eval.md`).
 
-Prefer `-json`. `URL` can be a local file. `-select` and `-links-only` shorten
-the output. `-page` shows the page view.
+Prefer `-json`. `URL` can be a local file. Markdown and Org files and
+URLs are converted to formatted text; JSON then has `doc_type`.
+`-select` and `-links-only` shorten the output. `-page` shows the page view.
 
 ```sh
 bobo -dump -json URL                      # one page, one JSON object
@@ -31,8 +32,9 @@ outerHTML of each match, and no match exits 4. JSON has no HTML field.
 wait), `blocked` (`true` only on a bot check), and `next_url` and `prev_url`
 (resolved pagination URLs, omitted individually when absent),
 `canonical_url` (resolved `<link rel="canonical">`, omitted when absent),
-and `feeds` (`{"url", "title", "type"}` for each RSS, Atom or JSON Feed
-link, `[]` when none). Pagination, the canonical URL and feeds come from
+`feeds` (`{"url", "title", "type"}` for each RSS, Atom or JSON Feed
+link, `[]` when none), and `doc_type` (`markdown` or `org`; omitted for
+HTML). For a document, `-page` returns the source text. Pagination, the canonical URL and feeds come from
 the full document and are available with `-select` and `-links-only`.
 In a multi-URL run, a failed URL gives `{"url", "error"}`.
 
@@ -46,6 +48,8 @@ reflects any rewrite and redirects.
 
 `markdown` contains the same body as `-format md`. A reference such as
 `[text][2]` uses `n: 2` from `links`. Link definitions are at the end.
+For a Markdown document, `markdown` and `-format md` are its original
+source.
 `excerpt`, `site_name`, `lang`, and `published_time` come from Readability
 and are empty when unknown. The publication timestamp uses RFC 3339.
 `word_count` counts whitespace-separated words in the full rendered text.

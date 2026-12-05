@@ -13,6 +13,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/render"
 )
 
@@ -46,9 +47,11 @@ type Result struct {
 	Title  string
 	Byline string
 	Mode   Mode // the mode actually used, after any fallback
-	parsed *Parsed
-	root   *html.Node
-	keep   func(*html.Node) bool
+	// DocType is the source document type; docs.HTML for web pages.
+	DocType docs.Kind
+	parsed  *Parsed
+	root    *html.Node
+	keep    func(*html.Node) bool
 }
 
 // Metadata describes the source page, regardless of the rendered view.
@@ -68,6 +71,8 @@ type Parsed struct {
 	article    *readability.Article
 	tried      bool
 	posts      *html.Node
+	info       docs.Info  // non-HTML document, rendered whole
+	source     *html.Node // info.Source as a <pre>, parsed on first use
 	metadata   *Metadata
 	raw        string // the captured HTML, for the source view
 }
@@ -108,6 +113,60 @@ func ParseWithExtraction(rawHTML, pageURL, title string, extraction Extraction) 
 		}
 	}
 	return &Parsed{raw: rawHTML, doc: doc, base: base, selection: extraction.Select, title: render.Sanitize(title), pagination: detectPagination(doc, page, base), headLinks: detectHeadLinks(doc, page, base)}, nil
+}
+
+// ParseDocument parses the HTML converted from a Markdown, Org or other
+// non-HTML document. Reader mode shows the whole document without
+// Readability; page mode shows the original source text when there is
+// one. An HTML info is the same as Parse.
+func ParseDocument(rawHTML, pageURL, title string, info docs.Info) (*Parsed, error) {
+	p, err := Parse(rawHTML, pageURL, title)
+	if err != nil || info.Kind == docs.HTML {
+		return p, err
+	}
+	p.info = info
+	p.pagination = Pagination{}
+	return p, nil
+}
+
+// ParsePage parses a loaded page. A non-HTML document (info.Kind is not
+// docs.HTML) goes through ParseDocument and ignores extraction; site rules
+// apply to web pages only. A web page goes through ParseWithExtraction.
+func ParsePage(rawHTML, pageURL, title string, info docs.Info, extraction Extraction) (*Parsed, error) {
+	if info.Kind != docs.HTML {
+		return ParseDocument(rawHTML, pageURL, title, info)
+	}
+	return ParseWithExtraction(rawHTML, pageURL, title, extraction)
+}
+
+// DocType returns the source document type.
+func (p *Parsed) DocType() docs.Kind { return p.info.Kind }
+
+// renderDocument renders a non-HTML document: formatted in reader mode,
+// source text in page mode.
+func (p *Parsed) renderDocument(mode Mode, opts render.Options) *Result {
+	title, byline := firstNonEmpty(p.title, docTitle(p.doc)), render.Sanitize(p.info.Meta.Byline)
+	if mode == Page && p.info.Source != "" {
+		if p.source == nil {
+			doc := &html.Node{Type: html.ElementNode, Data: "pre", DataAtom: atom.Pre}
+			doc.AppendChild(&html.Node{Type: html.TextNode, Data: p.info.Source})
+			p.source = doc
+		}
+		return p.result(p.source, opts, title, byline, Page)
+	}
+	root := find(p.doc, atom.Body)
+	if root == nil {
+		root = p.doc
+	}
+	return p.result(root, opts, title, byline, Reader)
+}
+
+// Source returns the original text of a Markdown or Org document, or "".
+func (r *Result) Source() string {
+	if r.parsed == nil {
+		return ""
+	}
+	return r.parsed.info.Source
 }
 
 func (p *Parsed) extract() *readability.Article {
@@ -180,6 +239,9 @@ func (p *Parsed) RenderOrg(mode Mode) *Result {
 }
 
 func (p *Parsed) render(mode Mode, opts render.Options) *Result {
+	if p.info.Kind != docs.HTML {
+		return p.renderDocument(mode, opts)
+	}
 	if p.selection != nil {
 		return p.renderSelect(*p.selection, opts)
 	}
@@ -201,7 +263,7 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 }
 
 func (p *Parsed) result(root *html.Node, opts render.Options, title, byline string, mode Mode) *Result {
-	return &Result{Doc: render.Render(root, opts), Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep}
+	return &Result{Doc: render.Render(root, opts), Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep, DocType: p.info.Kind}
 }
 
 // Selector is a compiled CSS selector for RenderSelect.

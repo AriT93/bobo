@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/siterules"
 )
@@ -34,8 +35,14 @@ func loadWithSiteRule(ctx context.Context, loader Loader, url string, rule siter
 	return loader.Load(ctx, url)
 }
 
+// siteEntry parses a loaded page with its site rule. Site rules apply to
+// web pages only: a Markdown or Org document ignores the rule and opens
+// formatted (r shows the source).
 func siteEntry(page *browser.Page, mode reader.Mode, rule siterules.Rule) (*entry, error) {
-	parsed, err := reader.ParseWithExtraction(page.HTML, page.URL, page.Title, rule.Extraction)
+	if page.Doc.Kind != docs.HTML {
+		rule, mode = siterules.Rule{}, reader.Reader
+	}
+	parsed, err := reader.ParsePage(page.HTML, page.URL, page.Title, page.Doc, rule.Extraction)
 	if err != nil {
 		return nil, err
 	}
