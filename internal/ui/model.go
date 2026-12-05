@@ -81,6 +81,12 @@ type Config struct {
 	// ExportDir and EmacsClient override $BOBO_EXPORT_DIR and
 	// $BOBO_EMACSCLIENT when non-empty. main resolves env and config.
 	ExportDir, EmacsClient string
+	// Commands are the [commands] entries, keyed 1 to 9.
+	Commands map[int]Command
+	// Opener is the x command; empty falls back to $BOBO_OPENER.
+	Opener string
+	// StartOpener starts the opener argv. Nil uses StartDetached.
+	StartOpener func(argv []string) error
 }
 
 type inputKind int
@@ -93,6 +99,7 @@ const (
 	inputAuthUser    // HTTP auth username prompt
 	inputAuthPass    // HTTP auth password prompt (masked)
 	inputAuthConfirm // confirm sending a password over plain http
+	inputPipe        // | shell command
 )
 
 const maxHistory = 50
@@ -166,6 +173,10 @@ type Model struct {
 	clip   *clipCheck // tmux clipboard check, made on the first copy under tmux
 
 	compl completion // open-prompt history completion
+
+	cmdPrefix bool        // ! was pressed; a digit runs a command
+	cmdRun    *runningCmd // non-interactive command in flight
+	cmdSeq    int
 }
 
 var (
@@ -353,7 +364,7 @@ func (m *Model) refresh() {
 		return
 	}
 	if m.showHelp {
-		m.vp.SetContentLines(indent(strings.Split(helpText, "\n")))
+		m.vp.SetContentLines(indent(strings.Split(helpText+m.commandHelp(), "\n")))
 		return
 	}
 	if m.cur == nil || m.cur.res == nil {
@@ -559,6 +570,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("sent to Emacs: "+msg.path, false)
 		}
 		return m, nil
+	case cmdDoneMsg:
+		m.commandDone(msg)
+		return m, nil
+	case openedMsg:
+		if msg.err != nil {
+			m.setStatus("opener: "+msg.err.Error(), true)
+		} else {
+			m.setStatus("opened "+msg.url, false)
+		}
+		return m, nil
 	case startMsg:
 		return m, m.load(m.cfg.StartURL, false)
 
@@ -710,6 +731,8 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case inputFind:
 			m.findTerm = val
 			m.findNext(1, true)
+		case inputPipe:
+			return m, m.runPipe(val)
 		}
 		return m, nil
 	}
@@ -727,6 +750,31 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	now := time.Now()
 	doubleBracket := m.bracketKey != "" && key == m.bracketKey && now.Before(m.bracketUntil)
 	m.bracketKey = ""
+	if key == "ctrl+c" && m.cancelCommand() {
+		return m, nil
+	}
+	if m.cmdPrefix {
+		m.cmdPrefix = false
+		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+			return m, m.runSlot(int(key[0] - '0'))
+		}
+		m.setStatus("", false)
+		return m, nil
+	}
+	if !m.showHelp {
+		switch key {
+		case "|":
+			return m, m.startPipe()
+		case "!":
+			if len(m.cfg.Commands) == 0 {
+				m.setStatus("no [commands] in the config file", true)
+				return m, nil
+			}
+			m.cmdPrefix = true
+			m.setStatus("! 1-9 runs a command (? lists them)", false)
+			return m, nil
+		}
+	}
 	if m.visual.active {
 		return m.updateVisual(key)
 	}
@@ -746,6 +794,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "q", "ctrl+c":
 		if m.cancel != nil {
 			m.cancel()
+		}
+		if m.cmdRun != nil {
+			m.cmdRun.cancel()
 		}
 		m.savePosition()
 		m.img.deleteAll()
@@ -876,6 +927,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.startInput(inputFollow, "follow: ", key)
 	case "P", "shift+p":
 		return m, m.startLogin()
+	case "x":
+		return m, m.openTarget()
 	case "y":
 		if u := m.yankTarget(); u != "" {
 			m.setStatus(m.copyStatus(u))
@@ -1164,6 +1217,9 @@ const helpText = `Keys
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
   y                copy the selected link, or the page URL
+  x                open the selected link or page URL with BOBO_OPENER
+  |                pipe the view (or visual selection) to a shell command
+  ! then 1-9       run a command from [commands]; ctrl+c cancels one
   v / V            visual character / whole-line selection; repeat or esc cancels
   h j k l          move visual cursor; w b e words; 0 $ line edges
   gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find

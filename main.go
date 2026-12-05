@@ -272,7 +272,8 @@ func run(args []string) error {
 		Auth: broker, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
 		History:   openHistory(*private),
 		Archive:   (archive.Client{Version: version}).Closest,
-		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value})
+		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value,
+		Commands: cfg.commands, Opener: cfg.opener.value})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))

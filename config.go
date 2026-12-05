@@ -27,9 +27,11 @@ type settings struct {
 	missing                   bool   // the default config file does not exist
 	images, colors, width     setting
 	profile, exportDir, emacs setting
+	opener                    setting
 	search                    setting
-	keywords                  map[string]string // effective table, after validation
-	keywordSource             map[string]string // "default" or "config"
+	keywords                  map[string]string  // effective table, after validation
+	keywordSource             map[string]string  // "default" or "config"
+	commands                  map[int]ui.Command // [commands], keyed 1 to 9
 	warnings                  []string
 }
 
@@ -100,6 +102,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.profile = pick(set["profile"], fv.profile, "", getenv, g.Profile, "")
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
+	s.opener = pick(false, "", "BOBO_OPENER", getenv, g.Opener, "")
 	// The shell expands ~ in flags and env vars; do the same for the file.
 	for _, st := range []*setting{&s.profile, &s.exportDir} {
 		if st.source == "config" && strings.HasPrefix(st.value, "~/") {
@@ -127,6 +130,18 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	}
 	if err := ui.SetKeywords(f.Search.Keywords); err != nil {
 		return nil, bad("search.keywords", "%v", err)
+	}
+	s.commands = map[int]ui.Command{}
+	for _, k := range slices.Sorted(maps.Keys(f.Commands)) {
+		c := f.Commands[k]
+		uc := ui.Command{Name: c.Name, Run: c.Run, Input: c.Input, Interactive: c.Interactive}
+		if err := ui.ValidateCommand(k, uc); err != nil {
+			return nil, bad("commands."+k, "%v", err)
+		}
+		if uc.Input == "" {
+			uc.Input = ui.InputText
+		}
+		s.commands[int(k[0]-'0')] = uc
 	}
 	s.keywords = ui.Keywords()
 	s.keywordSource = map[string]string{}
@@ -170,11 +185,20 @@ func printConfig(w io.Writer, s *settings) error {
 	str("profile", s.profile)
 	str("export_dir", s.exportDir)
 	str("emacsclient", s.emacs)
+	str("opener", s.opener)
 	b.WriteString("\n[search]\n")
 	str("default", s.search)
 	b.WriteString("\n[search.keywords]\n")
 	for _, name := range slices.Sorted(maps.Keys(s.keywords)) {
 		str(name, setting{s.keywords[name], s.keywordSource[name]})
+	}
+	if len(s.commands) > 0 {
+		b.WriteString("\n[commands]\n")
+		for _, d := range slices.Sorted(maps.Keys(s.commands)) {
+			c := s.commands[d]
+			line(strconv.Quote(strconv.Itoa(d)), fmt.Sprintf("{ name = %s, run = %s, input = %s, interactive = %t }",
+				strconv.Quote(c.Name), strconv.Quote(c.Run), strconv.Quote(c.Input), c.Interactive), "config")
+		}
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
