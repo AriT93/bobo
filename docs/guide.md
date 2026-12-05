@@ -246,8 +246,10 @@ bobo -dump -pages 3-5 https://example.com/manual.pdf
   `application/pdf`.
 - Chromium still loads the URL. Cookies, `-profile` and basic auth apply.
 - The size limit is 100 MiB. Extraction stops after 30 seconds.
-- `]]` and `[[` jump between page headings. The status line shows the
-  page count.
+- The header shows the PDF's title and author. Without a title, it
+  shows the file name.
+- Each page starts with a `Page N` heading. `]]` and `[[` jump between
+  page headings. The status line shows the page count.
 - Text reflows by default. `-pdf-layout`, `BOBO_PDF_LAYOUT=true` or
   `pdf_layout = true` keeps columns and tables.
 - `-pages N` or `-pages N-M` limits a dump to those pages.

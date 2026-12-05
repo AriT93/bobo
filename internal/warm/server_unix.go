@@ -261,18 +261,20 @@ func Do(req Request) (*Response, error) {
 	if uid, err := peerUID(uc); err == nil && uid != uint32(os.Geteuid()) {
 		return nil, ErrNoDaemon
 	}
-	req.ProtocolVer = ProtocolVersion
 	if req.Archive == "off" {
 		req.Archive = ""
 	}
-	if !req.usesCache() {
+	switch {
+	case req.PDFLayout || req.Pages != nil || req.PDFToText != nil:
+		req.ProtocolVer = ProtocolVersion
+	case req.usesCache():
+		req.ProtocolVer = 5
+	case req.Site != nil || req.HTML:
 		req.ProtocolVer = 4
-		if req.Site == nil && !req.HTML {
-			req.ProtocolVer = 2
-			if req.Archive == "" {
-				req.ProtocolVer = 1
-			}
-		}
+	case req.Archive != "":
+		req.ProtocolVer = 2
+	default:
+		req.ProtocolVer = 1
 	}
 	b, err := json.Marshal(req)
 	if err != nil || len(b) > MaxRequest {

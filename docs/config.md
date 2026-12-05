@@ -30,6 +30,7 @@ center = false         # center the interactive text column; -center / BOBO_CENT
 profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+pdf_layout = false     # keep PDF columns; -pdf-layout, $BOBO_PDF_LAYOUT
 opener = "xdg-open"    # command for x; $BOBO_OPENER
 subscribe = ""         # command for s in page info, feed URL in $1; $BOBO_SUBSCRIBE_CMD
 inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX

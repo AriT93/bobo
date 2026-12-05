@@ -44,6 +44,7 @@ type General struct {
 	Profile     *string `toml:"profile"`
 	ExportDir   *string `toml:"export_dir"`
 	EmacsClient *string `toml:"emacsclient"`
+	PDFLayout   *bool   `toml:"pdf_layout"`
 	Opener      *string `toml:"opener"`
 	Subscribe   *string `toml:"subscribe"`
 	Inbox       *string `toml:"inbox"`

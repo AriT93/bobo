@@ -61,6 +61,7 @@ type Config struct {
 	Center        bool
 	SiteRules     siterules.Rules
 	SiteOverrides siterules.Overrides
+	Documents     docs.Options
 	// StartLoader, when set, creates the Loader in the background on the
 	// first load so the UI appears before Chromium has started.
 	StartLoader func() (Loader, error)
@@ -170,6 +171,7 @@ type Model struct {
 
 	bracketKey   string
 	bracketUntil time.Time
+	bracketY     int
 	followedPage string // pagination target of the current load
 
 	selected  int // selected link number, 0 for none
@@ -349,8 +351,8 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 				return msg
 			}
 		}
-		// Local Markdown and Org files need no browser and are never cached.
-		page, local, err := browser.LocalDocument(destination)
+		// Local documents need no browser and are never cached.
+		page, local, err := browser.LocalDocumentWithOptions(ctx, destination, m.cfg.Documents)
 		if !local {
 			live, isBrowser := loader.(BrowserLoader)
 			bypass := reload || (isBrowser && live.B.Private())
@@ -449,6 +451,7 @@ func (m *Model) refresh() {
 		lines = append(lines, styleDim.Render(res.Byline))
 	}
 	lines = append(lines, "")
+	header := len(lines)
 	for i, l := range res.Lines {
 		if m.selected > 0 && res.Links[m.selected-1].Line == i {
 			l = strings.Replace(l, render.StyledRef(m.selected), styleSel.Render(render.RefMarker(m.selected)), 1)
@@ -464,6 +467,12 @@ func (m *Model) refresh() {
 			}
 		}
 		lines = append(lines, l)
+	}
+	if headings := res.PageHeadings; len(headings) > 0 {
+		last := header + headings[len(headings)-1]
+		for len(lines) < last+m.vp.Height() {
+			lines = append(lines, "")
+		}
 	}
 	m.vp.SetContentLines(indentBy(lines, m.textLeft()))
 }
@@ -719,6 +728,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			resumed = m.resume()
 		}
 		switch {
+		case msg.entry.page.Doc.Kind == docs.PDF:
+			m.setStatus(resumed, false)
+			resumed = ""
 		case msg.entry.page.Doc.Kind == docs.HTML && botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
 			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
 		case m.cfg.Archive != nil && msg.entry.snapshot.source == "" && archive.Eligible(msg.entry.url) &&
@@ -1039,6 +1051,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				return m, m.followPage(key)
 			}
 			m.bracketKey, m.bracketUntil = key, now.Add(bracketWindow)
+			m.bracketY = m.vp.YOffset()
 		}
 		if key == "]" {
 			m.selectLink(1)
@@ -1304,6 +1317,13 @@ func (m Model) View() tea.View {
 			right += fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
 		}
 		left := m.status
+		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.PDF && !m.statusErr {
+			pages := fmt.Sprintf("PDF · %d pages", m.cur.res.Pages)
+			if left != "" {
+				pages += " · " + left
+			}
+			left = pages
+		}
 		if m.cur != nil && m.cur.page != nil && m.cur.page.Cached {
 			age := max(0, time.Since(m.cur.page.FetchedAt)).Truncate(time.Second)
 			ageText := age.String()
@@ -1389,6 +1409,7 @@ const helpText = `Keys
 
   tab  shift+tab   select next / previous link or control (also ] and [)
   ]] / [[          next / previous page (repeat the bracket within 500 ms)
+                   in PDFs, jump to the next / previous page heading
   enter            open the selected link or control
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
@@ -1416,6 +1437,7 @@ const helpText = `Keys
 
 Input that is not a URL or file opens a web search.
 "wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
+PDFs need Poppler. Use -pdf-layout to keep columns.
 Reopened pages resume where you stopped; -private turns history off.
 A [rule: …] label shows the matching [[site]] rule from config.toml.
 

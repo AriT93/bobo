@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -21,9 +22,14 @@ import (
 var ErrTooLarge = errors.New("document too large")
 
 // LocalDocument reads a file:// URL whose extension names a document type
-// with a converter (Markdown, Org) and converts it without Chromium. ok
+// with a converter and converts it without Chromium. ok
 // is false when the URL is not such a file; then Chromium loads it.
-func LocalDocument(rawURL string) (p *Page, ok bool, err error) {
+func LocalDocument(rawURL string) (*Page, bool, error) {
+	return LocalDocumentWithOptions(context.Background(), rawURL, docs.Options{})
+}
+
+// LocalDocumentWithOptions also supplies cancellation and converter options.
+func LocalDocumentWithOptions(ctx context.Context, rawURL string, opts docs.Options) (p *Page, ok bool, err error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || !strings.EqualFold(u.Scheme, "file") || u.Path == "" {
 		return nil, false, nil
@@ -33,6 +39,11 @@ func LocalDocument(rawURL string) (p *Page, ok bool, err error) {
 		return nil, false, nil
 	}
 	start := time.Now()
+	u.Fragment = ""
+	if kind == docs.PDF {
+		p, err := loadLocalPDF(ctx, u, opts, start)
+		return p, true, err
+	}
 	f, err := os.Open(filepath.FromSlash(u.Path))
 	if err != nil {
 		return nil, true, err
@@ -45,7 +56,6 @@ func LocalDocument(rawURL string) (p *Page, ok bool, err error) {
 	if err != nil {
 		return nil, true, fmt.Errorf("%s: %w", u.Path, err)
 	}
-	u.Fragment = ""
 	p, err = convertPage(kind, body, u)
 	if err != nil {
 		return nil, true, err
@@ -133,7 +143,12 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	conv, err := convertPage(kind, body, u)
+	var conv *Page
+	if kind == docs.PDF {
+		conv, err = convertPDF(ctx, u, bytes.NewReader(body), b.documents, time.Now(), p.HTTPStatus)
+	} else {
+		conv, err = convertPage(kind, body, u)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -25,9 +25,10 @@ type Link struct {
 
 // Doc is a rendered page.
 type Doc struct {
-	Lines []string // styled lines (ANSI when Options.Color)
-	Plain []string // the same lines without styling, for search
-	Links []Link   // Links[i].N == i+1
+	Lines        []string // styled lines (ANSI when Options.Color)
+	Plain        []string // the same lines without styling, for search
+	Links        []Link   // Links[i].N == i+1
+	PageHeadings []int    // PDF page heading line indexes
 	// Images lists every <img> with a usable source, in document order.
 	Images []ImageRef
 }
@@ -51,6 +52,7 @@ type Options struct {
 	// column. Zero keeps tables within Width and allows the per-row fallback.
 	TableWidth int
 	Org        bool // emit Org headings, lists, blocks, and inline links
+	PDF        bool // preserve PDF page headings and links in layout blocks
 	// A non-nil map selects Markdown and supplies link numbers from the plain view.
 	MarkdownLinks map[string]int
 	// Image, when set, draws images inline (e.g. Kitty placeholders).
@@ -287,7 +289,11 @@ func (b *builder) walkNode(n *html.Node) {
 		if b.opts.Org {
 			b.emit("#+begin_example", styleCode)
 		}
-		b.preBlock(textContent(n))
+		if b.opts.PDF {
+			b.pdfLayoutBlock(n)
+		} else {
+			b.preBlock(textContent(n))
+		}
 		if b.opts.Org {
 			b.emit("#+end_example", styleCode)
 		}
@@ -317,6 +323,9 @@ func (b *builder) walkNode(n *html.Node) {
 	pushed := 0
 	switch n.DataAtom {
 	case atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
+		if b.opts.PDF && n.DataAtom == atom.H2 && !b.muted() {
+			b.doc.PageHeadings = append(b.doc.PageHeadings, len(b.doc.Plain))
+		}
 		level := int(n.Data[1] - '0')
 		b.heading++
 		marker := "#"

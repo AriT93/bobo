@@ -4,6 +4,7 @@
 package browser
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,6 +31,7 @@ import (
 
 // Options configures the Chromium process.
 type Options struct {
+	Documents docs.Options
 	// AllowHeavyResources disables default blocking of Chromium image, media
 	// and font requests. It does not affect bobo's own inline image fetching.
 	AllowHeavyResources bool
@@ -91,6 +93,8 @@ func (e *WaitForError) Error() string {
 
 // Browser is a live headless Chromium with one reusable tab.
 type Browser struct {
+	documents      docs.Options
+	pdfNav         atomic.Pointer[pdfNavigation]
 	tab            context.Context
 	cancelTab      context.CancelFunc
 	cancelAlloc    context.CancelFunc
@@ -268,7 +272,7 @@ func New(opts Options) (*Browser, error) {
 		}
 		return nil, fmt.Errorf("start chromium %s: %w", execPath, err)
 	}
-	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources}
+	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources, documents: opts.Documents}
 	b.private.Store(opts.ProfileDir != "")
 	b.nav.base = -1
 	if err := b.watchNavigation(); err != nil {
@@ -351,7 +355,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	if u, err := neturl.Parse(url); err == nil && u.User != nil {
 		b.private.Store(true)
 	}
-	if p, ok, err := LocalDocument(url); ok {
+	if p, ok, err := LocalDocumentWithOptions(ctx, url, b.documents); ok {
 		return p, err
 	}
 	start := time.Now()
@@ -367,10 +371,33 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	runCtx, done := b.opContext(ctx, timeout)
 	defer done()
 
-	if _, err := chromedp.Run(runCtx, chromedp.Navigate(url)); err != nil {
+	pdfNav := &pdfNavigation{ctx: runCtx, result: make(chan pdfResponse, 1)}
+	b.pdfNav.Store(pdfNav)
+	defer b.pdfNav.CompareAndSwap(pdfNav, nil)
+	_, navErr := chromedp.Run(runCtx, chromedp.Navigate(url))
+	if pdfNav.receiving.Load() {
+		select {
+		case r := <-pdfNav.result:
+			if r.err != nil {
+				return nil, r.err
+			}
+			u, err := neturl.Parse(r.url)
+			if err != nil {
+				return nil, err
+			}
+			p, err := convertPDF(ctx, u, bytes.NewReader(r.body), b.documents, start, r.status)
+			if p != nil {
+				p.CacheExcluded = b.Private() || u.User != nil
+			}
+			return p, err
+		case <-runCtx.Done():
+			return nil, fmt.Errorf("download PDF: %w", context.Cause(runCtx))
+		}
+	}
+	if navErr != nil {
 		// A navigation that timed out may still have produced a usable DOM.
-		if !errors.Is(err, context.DeadlineExceeded) && !timedOut(runCtx) {
-			return nil, err
+		if !errors.Is(navErr, context.DeadlineExceeded) && !timedOut(runCtx) {
+			return nil, navErr
 		}
 	}
 
