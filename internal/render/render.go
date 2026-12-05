@@ -196,7 +196,7 @@ func (b *builder) walkNode(n *html.Node) {
 	default:
 		return
 	}
-	if skip[n.DataAtom] || hidden(n) {
+	if skip[n.DataAtom] || Hidden(n) {
 		return
 	}
 
@@ -668,7 +668,8 @@ func attr(n *html.Node, key string) string {
 	return ""
 }
 
-func hidden(n *html.Node) bool {
+// Hidden reports whether markup or inline styles hide the node.
+func Hidden(n *html.Node) bool {
 	for _, a := range n.Attr {
 		switch a.Key {
 		case "hidden":

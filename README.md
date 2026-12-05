@@ -91,8 +91,9 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `ctrl+d` / `ctrl+u` | Half page |
 | `g` / `G` | Top / bottom |
 | `tab` / `shift+tab` (`]` `[`) | Select next / previous link or control |
+| `]]` / `[[` | Follow the document’s next / previous page |
 | enter | Open the selected link or control |
-| `f` or a digit | Open a link or control by number |
+| `f` or a digit | Follow by number or filter by link text or URL |
 | `E` | Export current view as Org |
 | `C` | Export as Org and open it in Emacs (needs `BOBO_EMACSCLIENT`) |
 | `y` | Copy selected link or page URL (OSC 52) |
@@ -103,6 +104,19 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `P` | Log in with 1Password (see below) |
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
+
+## Pagination and link filtering
+
+A single `]` or `[` selects a link immediately. Repeat the same bracket
+within 500 ms to follow the document’s next or previous page. bobo looks
+for head link relations, then anchor relations, class or ID, and finally
+labels such as “Next page” or “Previous”. Within each step it prefers a
+URL on the same origin. Pagination works in reader and page views.
+
+Press `f` and type a link or control number, or type text to filter the
+list by a case-insensitive substring of the label or URL. Tab and Down
+select the next match. Shift+Tab and Up select the previous match.
+Enter opens the selected match, even when only one matches. Esc cancels.
 
 ## Selecting and pasting text
 
@@ -273,10 +287,11 @@ Plain `-dump` output is unchanged.
 | `elapsed_ms` | integer: browser load duration in milliseconds |
 | `http_status` | integer: status of the main document response (e.g. `200`, `404`); `0` if unknown |
 | `settled` | boolean: `true` if the DOM-stability wait ended because the DOM was stable, `false` if the `-settle` window expired first (or `-settle 0`); `true` when `-wait-for` matched |
+| `next_url`, `prev_url` | strings: resolved pagination URLs from the full document, omitted individually when absent |
 
 `http_status` and `settled` are appended after the original fields. `blocked`
 is appended after them and appears only as `true` on a bot-check page
-(exit `5`); normal pages have no `blocked` key.
+(exit `5`); normal pages have no `blocked` key. Pagination URLs follow it when found.
 
 JSON has no ANSI styling or appended link list. Errors go to stderr.
 

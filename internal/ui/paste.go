@@ -17,7 +17,7 @@ func (m Model) paste(msg tea.PasteMsg) (tea.Model, tea.Cmd) {
 	if m.inputKind != inputNone {
 		if m.inputKind != inputAuthConfirm {
 			msg.Content = singleLine(msg.Content)
-			m.input, cmd = m.input.Update(msg)
+			cmd = m.editInput(msg)
 		}
 		return m, cmd
 	}
