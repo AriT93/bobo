@@ -226,11 +226,7 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 		return req, fmt.Errorf("bad request (limit %d bytes): %v", MaxRequest, err)
 	}
 	c.SetReadDeadline(time.Time{})
-	switch {
-	case req.ProtocolVer == ProtocolVersion,
-		req.ProtocolVer == 2 && req.Site == nil,
-		req.ProtocolVer == 1 && req.Site == nil && req.Archive == "":
-	default:
+	if req.ProtocolVer < 1 || req.ProtocolVer > ProtocolVersion || (req.Site != nil && req.ProtocolVer < 4) {
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -287,9 +283,9 @@ func Do(req Request) (*Response, error) {
 		// browser can safely redo the dump.
 		return nil, ErrNoDaemon
 	}
-	// Older daemons reject newer fields before starting the dump.
-	if resp.ExitCode == 2 && ((req.Archive != "" && strings.HasSuffix(resp.Error, `json: unknown field "archive"`)) ||
-		(req.Site != nil && strings.HasSuffix(resp.Error, `json: unknown field "site"`))) {
+	if resp.ExitCode == 2 && (strings.HasPrefix(resp.Error, "protocol version ") ||
+		strings.Contains(resp.Error, "json: unknown field ")) {
+		// A daemon from an older install cannot produce the current dump.
 		return nil, ErrNoDaemon
 	}
 	return &resp, nil

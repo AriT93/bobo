@@ -182,7 +182,7 @@ func TestOversizeRequestRejected(t *testing.T) {
 func TestUnknownFieldAndVersionRejected(t *testing.T) {
 	dir := shortDir(t)
 	start(t, Config{Dir: dir})
-	for _, body := range []string{`{"urls":["a"],"v":1,"extra":1}`, `{"urls":["a"],"v":99}`, `not json`} {
+	for _, body := range []string{`{"urls":["a"],"v":1,"extra":1}`, `{"urls":["a"],"v":99}`, `{"urls":["a"],"v":3,"site":{"rules":[]}}`, `not json`} {
 		c, err := net.Dial("unix", SocketPath(dir))
 		if err != nil {
 			t.Fatal(err)
