@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
 	"git.turetzky.org/ari/bobo/internal/reader"
@@ -67,6 +69,9 @@ func run(args []string) error {
 		serveIdle      = flag.Duration("serve-idle", warm.DefaultIdle, "with -serve, exit after this long with no requests")
 		noServe        = flag.Bool("no-serve", false, "with -dump, do not use the warm browser daemon")
 		showVer        = flag.Bool("version", false, "print version and exit")
+		private        = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
+		historyList    = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
+		historyClear   = flag.Bool("history-clear", false, "delete the history file and exit")
 	)
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "usage: bobo [flags] [url | file | search terms]\n\n")
@@ -81,6 +86,19 @@ func run(args []string) error {
 	if *showVer {
 		fmt.Println("bobo", version)
 		return nil
+	}
+	if *historyList || *historyClear {
+		if (*historyList && *historyClear) || *dump || *serve || flag.NArg() > 0 {
+			return cliError{2, fmt.Errorf("-history and -history-clear take no URL and no other mode")}
+		}
+		if *private {
+			return cliError{2, fmt.Errorf("history is off with -private or BOBO_PRIVATE")}
+		}
+		path, err := history.DefaultPath()
+		if err != nil {
+			return err
+		}
+		return historyCmd(os.Stdout, os.Stderr, history.New(path, false), *historyClear)
 	}
 
 	if *jsonOut && !*dump {
@@ -248,7 +266,8 @@ func run(args []string) error {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
-		Auth: broker, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
+		Auth: broker, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
+		History: openHistory(*private)})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))
@@ -256,6 +275,53 @@ func run(args []string) error {
 	_, err = tea.NewProgram(m, popts...).Run()
 	owner.Close()
 	return err
+}
+
+// openHistory returns the TUI's history store, compacted, or nil when
+// history is off or has no home.
+func openHistory(private bool) *history.Store {
+	if private {
+		return nil
+	}
+	path, err := history.DefaultPath()
+	if err != nil {
+		return nil
+	}
+	h := history.New(path, false)
+	_ = h.Compact() // a failed compaction leaves the file as it was
+	return h
+}
+
+// historyCmd prints the history, newest first and one line per URL, or
+// deletes it when clear is set.
+func historyCmd(out, errw io.Writer, h *history.Store, clear bool) error {
+	if clear {
+		if err := h.Clear(); err != nil {
+			return err
+		}
+		fmt.Fprintln(errw, "bobo: cleared", h.Path())
+		return nil
+	}
+	entries, err := h.Latest()
+	if err != nil {
+		return err
+	}
+	var sb strings.Builder
+	for _, e := range entries {
+		line := e.Time.Format(time.RFC3339) + " " + e.URL
+		if t := strings.Join(strings.Fields(e.Title), " "); t != "" {
+			line += " " + t
+		}
+		sb.WriteString(line + "\n")
+	}
+	_, err = io.WriteString(out, sb.String())
+	return err
+}
+
+// envBool reports whether the environment variable is set to a true value.
+func envBool(name string) bool {
+	v, err := strconv.ParseBool(os.Getenv(name))
+	return err == nil && v
 }
 
 // colorProfile maps a -colors value to the profile Bubble Tea renders with.

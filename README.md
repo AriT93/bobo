@@ -83,7 +83,7 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 
 | Key | Action |
 |---|---|
-| `o` / `O` / `ctrl+l` | Open URL (`O`, `ctrl+l` prefill the current URL) |
+| `o` / `O` / `ctrl+l` | Open URL (`O`, `ctrl+l` prefill the current URL); up/down or tab pick a history match |
 | `H`, backspace / `L` | Back / forward (cached, no reload) |
 | `R` / `r` | Reload / toggle reader and page view |
 | `j k`, arrows | Scroll a line |
@@ -103,6 +103,32 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `P` | Log in with 1Password (see below) |
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
+
+## History
+
+bobo remembers the pages you open in the TUI and where you stopped
+reading. The file is `$XDG_STATE_HOME/bobo/history.tsv` (default
+`~/.local/state/bobo/history.tsv`), mode 0600 in a 0700 directory. Each
+line is `unix_ts<TAB>url<TAB>title<TAB>line<TAB>anchor`. Past 5000 lines,
+bobo keeps only the newest line per URL when it starts.
+
+- `o`: as you type, up to 8 history matches appear below the prompt,
+  newest first. Every word must appear in the title or URL. Up/down or
+  tab select one; enter opens it, or the typed text when none is selected.
+- Reopening a page jumps to where you left it. The status line shows
+  `resumed at 42%`. The position is found by its text, so it survives a
+  change of width. `g` goes to the top.
+- `bobo -history` prints `time URL title`, newest first. `bobo -history-clear`
+  deletes the file.
+
+Privacy:
+
+- Only pages opened in the TUI are recorded. `-dump` never reads or writes
+  history.
+- URLs with a user name or password (`https://user:pw@host/`) are never
+  recorded.
+- `-private` or `BOBO_PRIVATE=1` turns history off: nothing is read or
+  written. `-private=false` overrides the variable.
 
 ## Selecting and pasting text
 
