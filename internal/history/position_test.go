@@ -83,3 +83,16 @@ func TestLocateFallbacks(t *testing.T) {
 		t.Errorf("nearest occurrence: %d, want 2", got)
 	}
 }
+
+func TestLocateHardWrappedAnchor(t *testing.T) {
+	wide := []string{"heading", "", "前文日本語表示幅を変更して読み続ける", "段落"}
+	narrow := []string{"heading", "", "前文日", "本語表", "示幅を", "変更し", "て読み", "続ける", "段落"}
+	line, anchor := Anchor(wide, 2)
+	if got := Locate(narrow, line, anchor); got != 2 {
+		t.Fatalf("wide anchor found at %d, want 2", got)
+	}
+	line, anchor = Anchor(narrow, 5)
+	if got := Locate(wide, line, anchor); got != 2 {
+		t.Fatalf("narrow anchor found at %d, want 2", got)
+	}
+}

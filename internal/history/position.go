@@ -40,14 +40,31 @@ func Locate(plain []string, line int, anchor string) int {
 	if anchor == "" {
 		return clamped
 	}
-	starts := make([]int, len(plain))
+	if match := locate(plain, line, anchor, " "); match >= 0 {
+		return match
+	}
+	// Hard-wrapped words, including unspaced CJK, can gain a space
+	// at a different point in the new render. Try again without spaces.
+	if match := locate(plain, line, strings.ReplaceAll(anchor, " ", ""), ""); match >= 0 {
+		return match
+	}
+	return clamped
+}
+
+func locate(plain []string, line int, anchor, separator string) int {
+	starts := make([]int, 0, len(plain))
+	lines := make([]int, 0, len(plain))
 	var sb strings.Builder
 	for i, l := range plain {
-		l = norm(l)
-		if l != "" && sb.Len() > 0 {
-			sb.WriteByte(' ')
+		l = strings.Join(strings.Fields(l), separator)
+		if l == "" {
+			continue
 		}
-		starts[i] = sb.Len()
+		if sb.Len() > 0 {
+			sb.WriteString(separator)
+		}
+		starts = append(starts, sb.Len())
+		lines = append(lines, i)
 		sb.WriteString(l)
 	}
 	text := sb.String()
@@ -59,17 +76,11 @@ func Locate(plain []string, line int, anchor string) int {
 		}
 		at := off + i
 		// The line holding at is the last one starting at or before it.
-		n := sort.Search(len(starts), func(k int) bool { return starts[k] > at }) - 1
-		for n > 0 && norm(plain[n]) == "" {
-			n-- // a blank line shares its offset with the text before it
-		}
+		n := lines[sort.Search(len(starts), func(k int) bool { return starts[k] > at })-1]
 		if d := abs(n - line); best < 0 || d < bestDist {
 			best, bestDist = n, d
 		}
 		off = at + 1
-	}
-	if best < 0 {
-		return clamped
 	}
 	return best
 }

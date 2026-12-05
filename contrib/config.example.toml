@@ -7,6 +7,7 @@
 images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
 colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
 width = 80             # maximum text width; -width
+center = false         # center the interactive text column; -center / BOBO_CENTER
 profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT

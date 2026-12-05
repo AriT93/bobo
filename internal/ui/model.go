@@ -17,6 +17,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/charmbracelet/x/ansi"
 
 	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
@@ -25,6 +26,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
+	"git.turetzky.org/ari/bobo/internal/kitty"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
@@ -55,7 +57,8 @@ type Config struct {
 	Loader        Loader
 	StartURL      string
 	Mode          reader.Mode
-	MaxWidth      int // readable line length cap
+	MaxWidth      int // startup reading width
+	Center        bool
 	SiteRules     siterules.Rules
 	SiteOverrides siterules.Overrides
 	// StartLoader, when set, creates the Loader in the background on the
@@ -154,6 +157,8 @@ type Model struct {
 	loader Loader
 
 	width, height int
+	readingWidth  int
+	centered      bool
 	vp            viewport.Model
 	input         textinput.Model
 	inputKind     inputKind
@@ -173,6 +178,7 @@ type Model struct {
 
 	status              string
 	statusErr           bool
+	statusVersion       uint64
 	loading             bool
 	loadingTo           string
 	failedArchiveTarget string
@@ -234,15 +240,17 @@ func New(cfg Config) Model {
 	ti := textinput.New()
 	ti.Prompt = ""
 	m := Model{
-		cfg:       cfg,
-		loader:    cfg.Loader,
-		vp:        viewport.New(),
-		input:     ti,
-		mode:      cfg.Mode,
-		matchLine: -1,
-		lastItem:  map[string]string{},
-		img:       newImageState(cfg.Images, cfg.ImageFetcher),
-		tourLen:   cfg.Tour.Len(),
+		cfg:          cfg,
+		readingWidth: cfg.MaxWidth,
+		centered:     cfg.Center,
+		loader:       cfg.Loader,
+		vp:           viewport.New(),
+		input:        ti,
+		mode:         cfg.Mode,
+		matchLine:    -1,
+		lastItem:     map[string]string{},
+		img:          newImageState(cfg.Images, cfg.ImageFetcher),
+		tourLen:      cfg.Tour.Len(),
 	}
 	m.vp.MouseWheelEnabled = true
 	return m
@@ -274,17 +282,6 @@ type exportedMsg struct {
 type capturedMsg struct {
 	path string
 	err  error
-}
-
-func (m *Model) textWidth() int {
-	w := m.width - 2*marginLeft
-	if w > m.cfg.MaxWidth {
-		w = m.cfg.MaxWidth
-	}
-	if w < 20 {
-		w = 20
-	}
-	return w
 }
 
 func (m *Model) layout() {
@@ -406,11 +403,14 @@ func (m *Model) rerender() {
 	}
 	if m.cur.source {
 		m.cur.res = m.cur.parsed.RenderSource(m.cur.mode, m.textWidth())
-	} else if m.img.on() {
-		maxRows := min(max(m.vp.Height()-2, 4), 40)
-		m.cur.res = m.cur.parsed.RenderImages(m.cur.mode, m.textWidth(), m.img.fn(maxRows, m.cur.url))
 	} else {
-		m.cur.res = m.cur.parsed.Render(m.cur.mode, m.textWidth(), true)
+		var drawImage render.ImageFunc
+		if m.img.on() {
+			maxRows := min(max(m.vp.Height()-2, 4), 40)
+			drawImage = m.img.fn(maxRows, m.cur.url)
+		}
+		width := m.textWidth()
+		m.cur.res = m.cur.parsed.RenderView(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage)
 	}
 	if m.selected > len(m.cur.res.Links) {
 		m.selected = 0
@@ -449,21 +449,23 @@ func (m *Model) refresh() {
 		lines = append(lines, styleDim.Render(res.Byline))
 	}
 	lines = append(lines, "")
-	header := len(lines)
 	for i, l := range res.Lines {
-		if i == m.matchLine && m.findTerm != "" {
-			l = highlight(res.Plain[i], m.findTerm)
-		}
 		if m.selected > 0 && res.Links[m.selected-1].Line == i {
 			l = strings.Replace(l, render.StyledRef(m.selected), styleSel.Render(render.RefMarker(m.selected)), 1)
 		}
-		if m.visual.active {
-			l = m.visualLine(i, l)
+		// The plain text for a Kitty row is its alt text. Styling it would
+		// replace the placeholder cells that display the image.
+		if !strings.ContainsRune(l, kitty.Placeholder) {
+			if i == m.matchLine && m.findTerm != "" {
+				l = highlight(l, res.Plain[i], m.findTerm)
+			}
+			if m.visual.active {
+				l = m.visualLine(i, l)
+			}
 		}
 		lines = append(lines, l)
 	}
-	m.vp.SetContentLines(indent(lines))
-	_ = header
+	m.vp.SetContentLines(indentBy(lines, m.textLeft()))
 }
 
 // headerLines is the number of lines refresh prepends before the document.
@@ -480,7 +482,11 @@ func (m *Model) headerLines() int {
 func styleBold(s string) string { return lipgloss.NewStyle().Bold(true).Render(s) }
 
 func indent(lines []string) []string {
-	pad := strings.Repeat(" ", marginLeft)
+	return indentBy(lines, marginLeft)
+}
+
+func indentBy(lines []string, left int) []string {
+	pad := strings.Repeat(" ", left)
 	out := make([]string, len(lines))
 	for i, l := range lines {
 		out[i] = pad + l
@@ -490,22 +496,21 @@ func indent(lines []string) []string {
 
 // highlight marks each case-insensitive match of term in plain. Offsets come
 // from plain itself, so case mappings that change byte length cannot shift them.
-func highlight(plain, term string) string {
+func highlight(styled, plain, term string) string {
 	if term == "" {
-		return plain
+		return styled
 	}
-	var sb strings.Builder
+	var ranges []lipgloss.Range
 	for i := 0; i < len(plain); {
 		if end, ok := foldMatchAt(plain, i, term); ok {
-			sb.WriteString(styleMatch.Render(plain[i:end]))
+			ranges = append(ranges, lipgloss.NewRange(ansi.StringWidth(plain[:i]), ansi.StringWidth(plain[:end]), styleMatch))
 			i = end
 			continue
 		}
 		_, size := utf8.DecodeRuneInString(plain[i:])
-		sb.WriteString(plain[i : i+size])
 		i += size
 	}
-	return sb.String()
+	return lipgloss.StyleRanges(styled, ranges...)
 }
 
 // foldMatchAt reports whether term matches plain starting at byte offset i,
@@ -525,6 +530,7 @@ func foldMatchAt(plain string, i int, term string) (int, bool) {
 }
 
 func (m *Model) setStatus(s string, isErr bool) {
+	m.statusVersion++
 	m.status, m.statusErr = s, isErr
 }
 
@@ -584,7 +590,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	res, cmd := m.update(msg)
 	mm := res.(Model)
 	if mm.img.on() && mm.cur != nil && mm.cur.res != nil {
-		if f := mm.img.fetches(mm.cur.res.Images, mm.cur.url, mm.cfg.MaxWidth*mm.img.cellW); f != nil {
+		if f := mm.img.fetches(mm.cur.res.Images, mm.cur.url, max(mm.textWidth(), mm.width)*mm.img.cellW); f != nil {
 			cmd = tea.Batch(cmd, f)
 		}
 	}
@@ -620,12 +626,15 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.WindowSizeMsg:
+		pos := m.readingPosition()
 		m.width, m.height = msg.Width, msg.Height
 		m.layout()
-		pct := m.vp.ScrollPercent()
-		m.rerender()
-		if m.cur != nil {
-			m.vp.SetYOffset(int(pct * float64(max(m.vp.TotalLineCount()-m.vp.Height(), 0))))
+		m.reflow(pos)
+		return m, nil
+
+	case widthStatusExpired:
+		if uint64(msg) == m.statusVersion {
+			m.setStatus("", false)
 		}
 		return m, nil
 
@@ -867,6 +876,13 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.cmdPrefix = true
 			m.setStatus("! 1-9 runs a command (? lists them)", false)
 			return m, nil
+		}
+	}
+	if !m.showHelp {
+		switch key {
+		case "+", "-", "=", "c":
+			cmd := m.changeReadingLayout(key)
+			return m, cmd
 		}
 	}
 	if m.visual.active {
@@ -1368,6 +1384,8 @@ const helpText = `Keys
   j k  ↑ ↓         scroll a line
   space  b         page down / up   ctrl+d ctrl+u   half page
   g  G             top / bottom
+  +  -  =          widen / narrow by 4 columns / reset width
+  c                toggle centered text (-center, BOBO_CENTER, general.center)
 
   tab  shift+tab   select next / previous link or control (also ] and [)
   ]] / [[          next / previous page (repeat the bracket within 500 ms)

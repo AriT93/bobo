@@ -30,6 +30,7 @@ type settings struct {
 	path                      string // config file; "" when disabled
 	missing                   bool   // the default config file does not exist
 	images, colors, width     setting
+	center                    setting
 	profile, exportDir, emacs setting
 	opener, subscribe         setting
 	cacheMaxAge, cacheMaxSize setting // cacheMaxAge "" means the mode's default
@@ -48,6 +49,7 @@ type flagValues struct {
 	config, images, colors, profile, search string
 	width                                   int
 	maxAge                                  time.Duration
+	center                                  bool
 }
 
 // pick applies flag > env > config > default. An empty env var counts as
@@ -112,6 +114,17 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		cfgWidth = &w
 	}
 	s.width = pick(set["width"], strconv.Itoa(fv.width), "", getenv, cfgWidth, "80")
+	var cfgCenter *string
+	if g.Center != nil {
+		value := strconv.FormatBool(*g.Center)
+		cfgCenter = &value
+	}
+	s.center = pick(set["center"], strconv.FormatBool(fv.center), "BOBO_CENTER", getenv, cfgCenter, "false")
+	center, err := strconv.ParseBool(s.center.value)
+	if err != nil {
+		return nil, cliError{2, fmt.Errorf("BOBO_CENTER: expected a boolean, got %q", s.center.value)}
+	}
+	s.center.value = strconv.FormatBool(center)
 	s.profile = pick(set["profile"], fv.profile, "", getenv, g.Profile, "")
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
@@ -216,6 +229,7 @@ func printConfig(w io.Writer, s *settings) error {
 	str("images", s.images)
 	str("colors", s.colors)
 	line("width", s.width.value, s.width.source)
+	line("center", s.center.value, s.center.source)
 	str("profile", s.profile)
 	str("export_dir", s.exportDir)
 	str("emacsclient", s.emacs)

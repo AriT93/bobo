@@ -129,6 +129,8 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | space / `b` | Page down / up |
 | `ctrl+d` / `ctrl+u` | Half page |
 | `g` / `G` | Top / bottom |
+| `+` / `-` / `=` | Widen / narrow by four columns / reset to the startup width |
+| `c` | Toggle the centered text column |
 | `tab` / `shift+tab` (`]` `[`) | Select next / previous link or control |
 | `]]` / `[[` | Follow the document’s next / previous page |
 | enter | Open the selected link or control |
@@ -152,6 +154,19 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `P` | Log in with 1Password (see below) |
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
+
+## Reading width
+
+The interactive text column starts at `-width` (80 by default).
+Use `+` and `-` to adjust it between 40 columns and the pane width.
+Narrower panes use their full width. `=` restores the startup width.
+bobo keeps your place when the text reflows and clears any visual selection.
+Wide tables can extend past the text column to the right.
+
+Use `-center`, `BOBO_CENTER=1`, or `center = true` under
+`[general]` to start with centered text. `c` toggles it while reading.
+`-center=false` overrides the environment and config. Centering applies
+to the interactive view.
 
 ## Pagination and link filtering
 
@@ -338,6 +353,7 @@ Full example (also in `contrib/config.example.toml`):
 images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
 colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
 width = 80             # maximum text width; -width
+center = false         # center the interactive text column; -center / BOBO_CENTER
 profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
