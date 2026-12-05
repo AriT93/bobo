@@ -1,0 +1,378 @@
+# bobo user guide
+
+This guide covers everyday use of the interactive reader. For every key,
+see [keys.md](keys.md). For the config file, see [config.md](config.md).
+For scripts and coding agents, see [agents.md](agents.md).
+
+## Open a page
+
+```sh
+bobo https://go.dev/blog/go1.22   # a URL
+bobo notes/today.md               # a local file
+bobo rust borrow checker          # anything else is a search
+bobo                              # start empty
+```
+
+Press `o` to open a URL, file or search. `O` and `ctrl+l` fill in the
+current URL. Paste an `http` or `https` URL with no prompt open, and bobo
+opens it.
+
+bobo loads the page in headless Chromium, so JavaScript runs. Then
+Readability extracts the article. This is the reader view. Press `r` for
+the page view. The page view keeps navigation and link lists. Use it for
+search results and index pages.
+
+`-page` starts in page view. `-timeout` limits the page load (default
+`30s`). `-settle` gives late scripts extra time to change the page
+(default `2s`). `esc` cancels a load.
+
+## Move around
+
+`j` and `k` scroll a line. `space` and `b` scroll a page. `g` and `G` go
+to the top and bottom. `/` finds text. `n` and `N` move between matches.
+
+Links have numbers. Type a number, or press `f` and type part of the link
+text or URL. `tab` and `shift+tab` select links one by one. `enter`
+opens the selected link. `H` goes back and `L` goes forward. Both use the
+copy in memory. `R` fetches a fresh copy.
+
+Press `]]` for the next page of a multi-page article. Press `[[` for the
+previous page. Press the bracket twice within 500 ms. bobo looks for
+`rel="next"` links first, then classes, IDs and labels such as "Next
+page". It prefers a link on the same origin.
+
+`i` shows page info. It lists the final URL, the canonical URL, title,
+byline, date, language, word count and HTTP status. It also says whether
+the page is live, cached or archived.
+
+## Reading width
+
+The text column starts at `-width` columns (default 80). `+` and `-`
+change it by 4 columns. The column stays between 40 columns and the pane
+width. `=` resets it. bobo keeps your place when the text reflows.
+
+`c` centers the text column. To start centered, use `-center`,
+`BOBO_CENTER=1`, or `center = true` under `[general]`. `-center=false`
+overrides the variable and the file.
+
+## Search
+
+Input that is not a URL, file or host becomes a search. The default
+engine is DuckDuckGo's HTML page. It works without JavaScript.
+
+Pick another engine with `-search URL`, `BOBO_SEARCH`, or `default` under
+`[search]`. The URL must contain one `%s`.
+
+```sh
+bobo -search 'https://search.brave.com/search?q=%s' rust borrow checker
+```
+
+Keywords search one site. `wk: typewriter` searches Wikipedia. `wk:`
+alone opens Wikipedia. The space after the colon is required. Built-in
+keywords are `ddg`, `wk`, `gh` and `go`. Add your own under
+`[search.keywords]`.
+
+Google returns a bot check to headless Chromium. bobo does not try to get
+past it. When a page looks like a bot check, bobo suggests another
+engine.
+
+## History and resume
+
+bobo records each page you open in the TUI. It also records where you
+stopped reading. The file is `$XDG_STATE_HOME/bobo/history.tsv`.
+
+- In the `o` prompt, up to 8 history matches appear as you type. Each
+  word must match the title or URL. `↑`, `↓` or `tab` pick one.
+- When you reopen a page, bobo returns to your place. The status line
+  shows `resumed at 42%`. This works after a width change.
+- `bobo -history` prints `time URL title`, newest first.
+- `bobo -history-clear` deletes the file.
+
+History skips `-dump` runs and URLs with a user name or password.
+`-private` or `BOBO_PRIVATE=1` turns history off. Then bobo reads and
+writes nothing.
+
+## The tour
+
+The tour is a read-later queue. You read it oldest first. The file is
+`$XDG_STATE_HOME/bobo/tour.tsv`.
+
+- Press `t` and enter link numbers: `3`, `3-5`, `3,7` or `*`.
+- Press `.` to open the next item. bobo removes it from the tour.
+- `bobo -later URL...` adds URLs and exits. `-later -urls-from FILE` reads
+  one URL per line. Use `-` for stdin.
+- `bobo -tour` starts at the next item.
+- `bobo -tour-list` prints the tour. `bobo -tour-clear` deletes it.
+
+The status bar shows `tour 7` while the tour has items. `-private` does
+not affect the tour.
+
+## Capture to Org
+
+### Export a page
+
+`E` exports the current view as an Org file. The file is a new
+`bobo-*.org` in the export directory. Set it with `BOBO_EXPORT_DIR` or
+`export_dir`. The default is the current directory.
+
+Each export starts with a property drawer. It holds a new `:ID:` and
+`:ROAM_REFS:` with the page URL. Then come `#+title:`, `#+source:`,
+`#+date:`, and `#+date_published:` and `#+site:` when known. Then come
+`#+filetags:` and an optional `#+SETUPFILE:`. Set these with
+`BOBO_ORG_FILETAGS` and `BOBO_ORG_SETUPFILE`.
+
+`C` exports and opens the file in Emacs. Set `BOBO_EMACSCLIENT`, or
+`emacsclient` under `[general]`. bobo runs `<client> -n <path>` and does
+not wait.
+
+### Copy quotes
+
+`v` starts a character selection. `V` starts a line selection. Move with
+`h j k l`, `w b e` and `0 $`. Then:
+
+- `y` copies plain text.
+- `Y` copies an Org quote with the title and source URL.
+- `M` copies a Markdown quote.
+
+Copies go to the clipboard through OSC 52. Link markers are removed
+unless you start bobo with `-yank-markers`.
+
+### Append to the inbox
+
+In visual mode, `a` appends the selection to one Org file. The file is
+`BOBO_INBOX`, else `inbox` in the config, else `inbox.org` in the export
+directory. Each entry is a heading with the page title, `:ROAM_REFS:`,
+`:CAPTURED:` and the quote.
+
+If Emacs has the inbox open, set `inbox_via_emacs = true`. bobo then
+appends through `emacsclient --eval`. Emacs keeps the buffer current.
+
+### Save the page source
+
+`\` shows the captured DOM as text. `S` saves it as HTML. The default
+path is `<slug>.html` in the export directory.
+
+## Shell commands and feeds
+
+`|` pipes the view to a shell command. With a visual selection, it pipes
+the selection. The command gets `BOBO_URL` and `BOBO_TITLE`. It runs in
+the background. `ctrl+c` stops it.
+
+```
+| wc -w
+| wallabag add "$BOBO_URL"
+```
+
+`[commands]` binds `!1` to `!9` to saved commands. See
+[config.md](config.md#commands).
+
+`x` opens the selected link with `BOBO_OPENER`, such as `xdg-open` or
+`open`.
+
+Page info (`i`) lists the page's RSS, Atom and JSON feeds. Press `y` and
+a number to copy one. Press `s` and a number to run `BOBO_SUBSCRIBE_CMD`
+with the feed URL as `$1`.
+
+## Forms and login
+
+### Page forms
+
+Switch to page view with `r`. Form controls share the link numbers.
+Select one and press `enter`.
+
+- Text fields open an editor. `enter` fills and submits. `ctrl+s` fills
+  only.
+- Textareas take newlines. `ctrl+enter` submits.
+- Select boxes open a picker.
+- Checkboxes, radio buttons and buttons act on `enter`.
+
+Press `R` before you use a form on a page from history or the cache.
+
+### 1Password
+
+Install the 1Password CLI (`op`) and sign in. Press `P` on a login page.
+bobo finds Login items for the page host, fills the form and submits it.
+For a two-step login, press `P` on each step. A one-time code comes from
+`op item get --otp`.
+
+Secrets go from `op` to the browser only. bobo never prints or logs them.
+
+### HTTP authentication
+
+A page behind HTTP basic auth opens a prompt for the user name and the
+password. `esc` refuses. On plain `http`, bobo warns first and needs `y`.
+Credentials stay in memory for the session, per origin.
+
+### Keep a session
+
+`-profile DIR` keeps cookies between runs. `-profile default` uses
+`$XDG_STATE_HOME/bobo/profile`. Without it, each run starts with a fresh
+profile.
+
+## Markdown, Org and PDF documents
+
+bobo shows Markdown and Org files as formatted pages. It shows the whole
+document, without Readability. `r` toggles the source text.
+
+```sh
+bobo README.md
+bobo ~/org-roam/some-note.org
+```
+
+- A local `.md`, `.markdown`, `.mdown` or `.org` file is read directly.
+  The limit is 20 MiB.
+- A remote page is a document when the server sends `text/markdown`,
+  `text/x-markdown`, `text/org` or `text/x-org`. `text/plain` with a
+  matching extension also counts.
+- Markdown follows GitHub rules. YAML front matter is hidden. Its `title`
+  and `author` become the title and byline.
+- In Org, `#+title`, `#+author` and `#+filetags` set the header. `file:`
+  links open in bobo. `id:` links in a local file open the `.org` file
+  with that `:ID:`. bobo scans the first 5000 files.
+
+### PDFs
+
+bobo opens local PDF files and PDF URLs. It needs Poppler: `pdftotext`
+and `pdfinfo` on `PATH`. Install `poppler-utils` on Debian or Ubuntu.
+Run `brew install poppler` on macOS. `BOBO_PDFTOTEXT` picks another
+`pdftotext`.
+
+```sh
+bobo manual.pdf
+bobo -dump -pages 3-5 https://example.com/manual.pdf
+```
+
+- A URL counts as a PDF when its path ends in `.pdf` or the server sends
+  `application/pdf`.
+- Chromium still loads the URL. Cookies, `-profile` and basic auth apply.
+- The size limit is 100 MiB. Extraction stops after 30 seconds.
+- The header shows the PDF's title and author. Without a title, it
+  shows the file name.
+- Each page starts with a `Page N` heading. `]]` and `[[` jump between
+  page headings. The status line shows the page count.
+- Text reflows by default. `-pdf-layout`, `BOBO_PDF_LAYOUT=true` or
+  `pdf_layout = true` keeps columns and tables.
+- `-pages N` or `-pages N-M` limits a dump to those pages.
+- Scanned PDFs without a text layer show no text. They need OCR first.
+
+## Site rules
+
+A `[[site]]` table in the config file changes how one site loads. It can
+rewrite the URL, pick the view, wait for an element, and keep or remove
+elements. The status line shows `[rule: …]` when a rule matches. See
+[config.md](config.md#site).
+
+## Wayback fallback
+
+`A` opens the closest Wayback Machine copy of the selected link or the
+current page. After a failed load, a 404 or 410, or an empty page, bobo
+offers `A` in the status line. The status bar shows the capture date.
+
+These lookups send the URL to the Wayback Machine.
+
+## Cache and offline
+
+bobo saves each page after JavaScript runs. The cache is
+`$XDG_CACHE_HOME/bobo/pages`. The TUI reuses a page for one hour. `-dump`
+fetches fresh pages by default. Both save new captures.
+
+- `-max-age 30m` sets how long to reuse a page. `-max-age 0` always
+  fetches.
+- `-offline` reads cached pages of any age. bobo starts no browser and
+  makes no requests. Images show as alt text.
+- `-no-cache` turns the cache off.
+- The status line shows the age of a cached page.
+
+bobo caches only `200` responses. It skips profile sessions, URLs with
+credentials, HTTP auth and form results. Local files and PDFs are never
+cached. The cache keeps the newest pages up to 200 MB. Set
+`max_size` under `[cache]` to change it.
+
+## Images and colors
+
+Images show inline on terminals with Kitty graphics and Unicode
+placeholders, such as kitty 0.28+ and Ghostty. bobo probes the terminal
+at start. Under tmux, zellij, screen or the Linux console, images show as
+`[img: alt]`. Override with `-images on|off`.
+
+bobo fetches images itself, at most 40 per page. It skips images under
+24 pixels. `-block-resources` (on by default) stops Chromium from loading
+images, media and fonts. `-block-resources=false` allows them.
+
+`-colors` sets the color depth: `auto`, `truecolor`, `256`, `16` or
+`none`. `none` keeps bold and reverse, so the selected link stays
+visible.
+
+## SSH, tmux and kmscon
+
+bobo needs no display server. It runs over SSH and on the Linux console.
+
+`y` copies with OSC 52. The text reaches the terminal you connect from.
+In tmux, add this to `tmux.conf`:
+
+```
+set -g set-clipboard on
+```
+
+Without it, bobo warns on the first copy.
+
+On kmscon and the Linux console (`TERM=linux`), bobo sends no graphics
+query. Colors default to 16.
+
+As root, for example in a container, add `-no-sandbox`. Browser
+diagnostics go to `-log FILE` or `BOBO_LOG`. Otherwise bobo discards
+them, so they cannot corrupt the screen. `-chrome PATH` or `BOBO_CHROME`
+picks the browser.
+
+On Ubuntu 23.10 and later, install Chrome or Chromium from a package. A
+browser unpacked into your home directory has no AppArmor profile. It
+fails with "No usable sandbox!".
+
+## Flags
+
+| Flag | Meaning | More |
+|---|---|---|
+| `-archive off\|auto\|always` | With `-dump`, use Wayback snapshots. | [agents.md](agents.md#cached-and-offline-dumps) |
+| `-block-resources` | Block Chromium image, media and font requests. On by default. | [Images and colors](#images-and-colors) |
+| `-capture` | With `-dump -format org`, open the file in Emacs. | [agents.md](agents.md) |
+| `-center` | Center the text column. | [Reading width](#reading-width) |
+| `-chrome PATH` | Chromium or Chrome binary. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
+| `-colors DEPTH` | Color depth. | [Images and colors](#images-and-colors) |
+| `-config PATH` | Config file, or `none`. | [config.md](config.md) |
+| `-dump` | Print the page to stdout. No TUI. | [agents.md](agents.md) |
+| `-format plain\|md\|html\|org` | With `-dump`, the output format. | [agents.md](agents.md) |
+| `-history` | Print history and exit. | [History](#history-and-resume) |
+| `-history-clear` | Delete history and exit. | [History](#history-and-resume) |
+| `-images auto\|on\|off` | Inline images. | [Images and colors](#images-and-colors) |
+| `-json` | With `-dump`, print JSON. | [agents.md](agents.md) |
+| `-later` | Add URLs to the tour and exit. | [The tour](#the-tour) |
+| `-links` | With `-dump`, append the link list. | [agents.md](agents.md) |
+| `-links-only` | With `-dump`, print only the links. | [agents.md](agents.md) |
+| `-log FILE` | Write browser diagnostics to FILE. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
+| `-max-age DUR` | Reuse cached pages up to this age. | [Cache and offline](#cache-and-offline) |
+| `-max-chars N` | With `-dump`, cap each body at N characters. | [agents.md](agents.md#page-through-long-output) |
+| `-no-cache` | Turn the disk cache off. | [Cache and offline](#cache-and-offline) |
+| `-no-sandbox` | Run Chromium without its sandbox. Needed as root. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
+| `-no-serve` | With `-dump`, skip the warm daemon. | [agents.md](agents.md#warm-browser-daemon) |
+| `-offline` | Read only from the cache. | [Cache and offline](#cache-and-offline) |
+| `-offset K` | With `-dump`, start at character K. | [agents.md](agents.md#page-through-long-output) |
+| `-page` | Start in page view. | [Open a page](#open-a-page) |
+| `-pages N\|N-M` | With `-dump` on a PDF, extract these pages. | [PDFs](#pdfs) |
+| `-pdf-layout` | Keep PDF columns and tables. | [PDFs](#pdfs) |
+| `-print-config` | Print the config in use and exit. | [config.md](config.md) |
+| `-private` | Do not read or write history. | [History](#history-and-resume) |
+| `-profile DIR` | Keep cookies in DIR. | [Keep a session](#keep-a-session) |
+| `-search URL` | Search URL with one `%s`. | [Search](#search) |
+| `-select CSS` | With `-dump`, render only matching elements. | [agents.md](agents.md) |
+| `-serve` | Run the warm browser daemon. | [agents.md](agents.md#warm-browser-daemon) |
+| `-serve-idle DUR` | With `-serve`, exit after this idle time. Default `10m`. | [agents.md](agents.md#warm-browser-daemon) |
+| `-settle DUR` | Extra time for late scripts. Default `2s`. | [Open a page](#open-a-page) |
+| `-timeout DUR` | Page load timeout. Default `30s`. | [Open a page](#open-a-page) |
+| `-tour` | Start at the next tour item. | [The tour](#the-tour) |
+| `-tour-clear` | Delete the tour and exit. | [The tour](#the-tour) |
+| `-tour-list` | Print the tour and exit. | [The tour](#the-tour) |
+| `-urls-from FILE` | Read URLs from FILE, or `-` for stdin. | [agents.md](agents.md) |
+| `-version` | Print the version and exit. | |
+| `-wait-for CSS` | With `-dump`, wait for a selector. | [agents.md](agents.md) |
+| `-width N` | Maximum text width. Default 80. | [Reading width](#reading-width) |
+| `-yank-markers` | Keep link markers in copies. | [Copy quotes](#copy-quotes) |

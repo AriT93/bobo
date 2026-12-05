@@ -1,0 +1,233 @@
+# Configuration
+
+bobo reads an optional TOML file. Flags and environment variables can
+set most of the same values.
+
+## File location
+
+The default file is `$XDG_CONFIG_HOME/bobo/config.toml`. When
+`XDG_CONFIG_HOME` is unset or relative, it is `~/.config/bobo/config.toml`.
+
+- `-config PATH` or `BOBO_CONFIG=PATH` picks another file. That file
+  must exist.
+- `-config none` or `BOBO_CONFIG=none` turns the file off.
+- A missing default file is not an error.
+
+`contrib/config.example.toml` lists the keys with a comment. A test
+keeps this copy of it in sync:
+
+```toml
+# bobo config file. Copy to ~/.config/bobo/config.toml
+# ($XDG_CONFIG_HOME/bobo/config.toml). Every key is optional.
+# A flag beats an environment variable, which beats this file.
+# Run `bobo -print-config` to see the values in use and where each came from.
+
+[general]
+images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
+colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
+width = 80             # maximum text width; -width
+center = false         # center the interactive text column; -center / BOBO_CENTER
+profile = ""           # cookie directory, "default", or "" for none; -profile
+export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
+emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+pdf_layout = false     # keep PDF columns; -pdf-layout, $BOBO_PDF_LAYOUT
+opener = "xdg-open"    # command for x; $BOBO_OPENER
+subscribe = ""         # command for s in page info, feed URL in $1; $BOBO_SUBSCRIBE_CMD
+inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
+inbox_via_emacs = false     # append through emacsclient --eval
+
+[search]
+# Input that is not a URL, file, or host. One %s gets the query.
+default = "https://html.duckduckgo.com/html/?q=%s"   # -search, $BOBO_SEARCH
+
+[search.keywords]
+# Type "wk: typewriter" to search Wikipedia. "wk:" alone opens the site.
+# Built in: ddg, wk, gh, go. Set one to "" to remove it.
+so = "https://stackoverflow.com/search?q=%s"
+mdn = "https://developer.mozilla.org/en-US/search?q=%s"
+gh = ""
+
+[cache]
+max_age = "30m"        # reuse disk snapshots this long (default 1h in the TUI, 0 for -dump); -max-age, $BOBO_MAX_AGE
+max_size = "200MB"     # evict the oldest snapshots above this size; $BOBO_CACHE_MAX_SIZE
+
+[commands]
+# Press ! and the digit. input is text (the view), selection, or none.
+# {url}, {title}, and {file} (a temp file with the input) are quoted for sh.
+1 = { name = "speak", run = "piper -m en_US-amy-medium --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
+2 = { name = "mpv", run = "mpv {url}", input = "none" }
+3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
+```
+
+## Precedence
+
+A flag beats an environment variable. An environment variable beats the
+file. The file beats the default. An empty environment variable counts
+as unset.
+
+`bobo -print-config` prints the values in use as TOML. A comment after
+each value names its source: `flag`, `env NAME`, `config` or `default`.
+Then bobo exits.
+
+## Errors
+
+An invalid value is a usage error and exits `2`. The message names the
+file and the key, such as `general.width`. An unknown key prints a
+warning and is ignored.
+
+In `profile`, `export_dir` and `inbox`, a leading `~/` means your home
+directory.
+
+## `[general]`
+
+| Key | Type | Default | Flag | Environment | Meaning |
+|---|---|---|---|---|---|
+| `images` | string | `"auto"` | `-images` | `BOBO_IMAGES` | Inline images: `auto`, `on` or `off`. `auto` probes for Kitty graphics. |
+| `colors` | string | `"auto"` | `-colors` | `BOBO_COLORS` | Color depth: `auto`, `truecolor`, `256`, `16` or `none`. |
+| `width` | integer | `80` | `-width` | none | Maximum text width. Must be positive. |
+| `center` | boolean | `false` | `-center` | `BOBO_CENTER` | Center the text column in the interactive reader. |
+| `profile` | string | `""` | `-profile` | none | Cookie directory. `"default"` is `$XDG_STATE_HOME/bobo/profile`. Empty is a fresh profile per run. |
+| `export_dir` | string | `""` | none | `BOBO_EXPORT_DIR` | Where `E`, `C`, `S` and `-format org` save. Empty is the current directory. |
+| `emacsclient` | string | `""` | none | `BOBO_EMACSCLIENT` | The emacsclient command for `C` and `-capture`. |
+| `pdf_layout` | boolean | `false` | `-pdf-layout` | `BOBO_PDF_LAYOUT` | Keep PDF columns and tables. By default PDF text reflows. |
+| `opener` | string | `""` | none | `BOBO_OPENER` | Command that `x` runs with the URL as the last argument. |
+| `subscribe` | string | `""` | none | `BOBO_SUBSCRIBE_CMD` | Shell command for `s` in page info. The feed URL is `$1`. |
+| `inbox` | string | `inbox.org` in `export_dir` | none | `BOBO_INBOX` | Org file that visual-mode `a` appends to. |
+| `inbox_via_emacs` | boolean | `false` | none | none | Append to the inbox through `emacsclient --eval`. |
+
+`emacsclient` is split on whitespace and run without a shell. So
+`emacsclient -s deck` works.
+
+## `[search]`
+
+| Key | Default | Flag | Environment | Meaning |
+|---|---|---|---|---|
+| `default` | `https://html.duckduckgo.com/html/?q=%s` | `-search` | `BOBO_SEARCH` | Search URL for input that is not a URL, file or host. |
+
+The value must be an absolute `http` or `https` URL with exactly one
+`%s`. bobo replaces `%s` with the escaped query.
+
+## `[search.keywords]`
+
+Each key is a keyword name. Each value is a search URL with one `%s`.
+Type `NAME: query` to use it. `NAME:` alone opens the site.
+
+Built-in keywords:
+
+| Name | URL |
+|---|---|
+| `ddg` | `https://html.duckduckgo.com/html/?q=%s` |
+| `wk` | `https://en.wikipedia.org/w/index.php?search=%s` |
+| `gh` | `https://github.com/search?q=%s` |
+| `go` | `https://pkg.go.dev/search?q=%s` |
+
+A config entry adds a keyword or replaces a built-in one. An empty value
+removes a built-in keyword. Names use letters, digits, `-` and `_`.
+Names ignore case.
+
+```toml
+[search.keywords]
+so = "https://stackoverflow.com/search?q=%s"
+gh = ""
+```
+
+## `[cache]`
+
+| Key | Default | Flag | Environment | Meaning |
+|---|---|---|---|---|
+| `max_age` | `1h` in the TUI, `0s` with `-dump` | `-max-age` | `BOBO_MAX_AGE` | Reuse disk snapshots up to this age. A Go duration such as `30m`. |
+| `max_size` | `200MB` | none | `BOBO_CACHE_MAX_SIZE` | Evict the oldest snapshots above this size. |
+
+Sizes take a number of bytes, or a number with `KB`, `MB`, `GB`, `KiB`,
+`MiB` or `GiB`.
+
+## `[commands]`
+
+Keys `"1"` to `"9"` bind `!1` to `!9`. Each value is an inline table.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `name` | none | Label shown in `?` help. |
+| `run` | required | Shell command, run with `sh -c`. |
+| `input` | `"text"` | What goes to stdin: `text` (the view), `selection` or `none`. |
+| `interactive` | `false` | Give the terminal to the command, then redraw bobo. |
+
+In `run`, bobo replaces `{url}`, `{title}` and `{file}` with values
+quoted for `sh`. Do not add quotes around them. `{file}` is a temporary
+file with the input. bobo removes it when the command ends.
+
+```toml
+[commands]
+1 = { name = "speak", run = "piper -m en_US-amy-medium --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
+2 = { name = "mpv", run = "mpv {url}", input = "none" }
+3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
+```
+
+## `[[site]]`
+
+Each `[[site]]` table is a rule for one site. The first match wins.
+Rules apply to web pages only. They do not apply to Markdown, Org or PDF
+documents.
+
+| Key | Meaning |
+|---|---|
+| `match` | A hostname. It also matches subdomains. Case and port are ignored. |
+| `match_url` | A Go regular expression on the full URL. |
+| `rewrite` | Two strings: a regular expression and its replacement. Use `$1` or `${name}` for captures. |
+| `view` | Start in `reader` or `page` view. |
+| `wait_for` | Wait for a CSS selector, up to `-timeout`. This replaces the DOM stability wait. |
+| `settle` | The stability window when there is no `wait_for`. `0s` is allowed. |
+| `select` | Keep only matching elements, in page view. |
+| `strip` | A list of CSS selectors to remove before extraction. |
+
+Set exactly one of `match` and `match_url`. A `rewrite` result must be
+an absolute `http` or `https` URL without credentials. bobo applies it
+once, before redirects.
+
+`-page`, `-select`, `-wait-for` and `-settle` override the matching rule
+keys. `-settle` also overrides a rule's `wait_for`. `-wait-for=` clears
+the rule's selector.
+
+```toml
+[[site]]
+match = "reddit.com"
+rewrite = ['^https://(www\.)?reddit\.com/(.*)$', 'https://old.reddit.com/$2']
+view = "page"
+select = "div.sitetable"
+strip = [".promoted", "#sidebar"]
+```
+
+More examples are in `contrib/sites.example.toml`.
+
+## Environment variables
+
+| Variable | Meaning |
+|---|---|
+| `BOBO_AUTH_PASS` | Password for HTTP basic auth in `-dump`. Sent only to the requested URL's origin. |
+| `BOBO_AUTH_USER` | User name for HTTP basic auth in `-dump`. |
+| `BOBO_CACHE_MAX_SIZE` | Disk cache size limit. See `[cache]`. |
+| `BOBO_CENTER` | `1` or `true` centers the text. See `[general]`. |
+| `BOBO_CHROME` | Chromium or Chrome binary. `-chrome` overrides it. |
+| `BOBO_COLORS` | Color depth. See `[general]`. |
+| `BOBO_CONFIG` | Config file path, or `none`. |
+| `BOBO_EMACSCLIENT` | emacsclient command. See `[general]`. |
+| `BOBO_EXPORT_DIR` | Export directory. See `[general]`. |
+| `BOBO_IMAGES` | Inline images. See `[general]`. |
+| `BOBO_INBOX` | Inbox file. See `[general]`. |
+| `BOBO_LOG` | File for browser diagnostics. `-log` overrides it. |
+| `BOBO_MAX_AGE` | Cache age. See `[cache]`. |
+| `BOBO_OPENER` | Command for `x`. See `[general]`. |
+| `BOBO_ORG_FILETAGS` | Tags for `#+filetags:` in Org exports, such as `web,research`. Default `:web:`. |
+| `BOBO_ORG_SETUPFILE` | Path for `#+SETUPFILE:` in Org exports. Unset omits the line. |
+| `BOBO_PDF_LAYOUT` | `true` keeps PDF columns. See `[general]`. |
+| `BOBO_PDFTOTEXT` | The `pdftotext` program to run. Default `pdftotext` on `PATH`. |
+| `BOBO_PRIVATE` | `1` or `true` turns history off. `-private=false` overrides it. |
+| `BOBO_SEARCH` | Search URL. See `[search]`. |
+| `BOBO_SUBSCRIBE_CMD` | Feed subscribe command. See `[general]`. |
+| `XDG_CACHE_HOME` | Base of the disk cache. Default `~/.cache`. |
+| `XDG_CONFIG_HOME` | Base of the config file. Default `~/.config`. |
+| `XDG_RUNTIME_DIR` | Base of the warm daemon socket. |
+| `XDG_STATE_HOME` | Base of history, tour, profile and fallback socket. Default `~/.local/state`. |
+
+bobo sets two variables for `|` and `[commands]`: `BOBO_URL` is the page
+URL and `BOBO_TITLE` is the page title.

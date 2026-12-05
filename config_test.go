@@ -384,19 +384,19 @@ func TestWarmDumpKeyword(t *testing.T) {
 	}
 }
 
-// The example config loads cleanly and matches the copy in the README.
+// The example config loads cleanly and matches the copy in docs/config.md.
 func TestConfigExample(t *testing.T) {
 	resetUI(t)
 	example, err := os.ReadFile("contrib/config.example.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	readme, err := os.ReadFile("README.md")
+	readme, err := os.ReadFile("docs/config.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(readme), "```toml\n"+string(example)+"```\n") {
-		t.Error("README.md Configuration example differs from contrib/config.example.toml")
+		t.Error("docs/config.md example differs from contrib/config.example.toml")
 	}
 	_, stderr, err := runCapture(t, "-config", "contrib/config.example.toml", "-print-config")
 	if err != nil || stderr != "" {
