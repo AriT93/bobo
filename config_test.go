@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -187,6 +188,9 @@ func TestConfigErrorsExit2(t *testing.T) {
 		{"width", "[general]\nwidth = 0\n", []string{"general.width"}},
 		{"type", "[general]\nwidth = \"wide\"\n", []string{"width"}},
 		{"syntax", "[general\n", []string{"config"}},
+		{"command key", "[commands]\n0 = { run = \"cat\" }\n", []string{"commands.0", "1 to 9"}},
+		{"command run", "[commands]\n1 = { name = \"x\" }\n", []string{"commands.1", "run"}},
+		{"command input", "[commands]\n2 = { run = \"cat\", input = \"all\" }\n", []string{"commands.2", "input"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			resetUI(t)
@@ -367,5 +371,59 @@ func TestConfigExample(t *testing.T) {
 	_, stderr, err := runCapture(t, "-config", "contrib/config.example.toml", "-print-config")
 	if err != nil || stderr != "" {
 		t.Errorf("example config: %v %q", err, stderr)
+	}
+}
+
+func TestConfigCommands(t *testing.T) {
+	resetUI(t)
+	path := writeConfig(t, `
+[general]
+opener = "xdg-open"
+
+[commands]
+1 = { name = "speak", run = "piper --output-raw | aplay", input = "selection" }
+3 = { run = "$EDITOR {file}", interactive = true }
+`)
+	s, err := loadSettings(map[string]bool{"config": true}, flagValues{config: path}, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]ui.Command{
+		1: {Name: "speak", Run: "piper --output-raw | aplay", Input: ui.InputSelection},
+		3: {Run: "$EDITOR {file}", Input: ui.InputText, Interactive: true},
+	}
+	if !reflect.DeepEqual(s.commands, want) {
+		t.Errorf("commands = %+v", s.commands)
+	}
+	if s.opener != (setting{"xdg-open", "config"}) {
+		t.Errorf("opener = %+v", s.opener)
+	}
+	s, err = loadSettings(map[string]bool{"config": true}, flagValues{config: path}, func(k string) string {
+		if k == "BOBO_OPENER" {
+			return "open"
+		}
+		return ""
+	})
+	if err != nil || s.opener != (setting{"open", "env BOBO_OPENER"}) {
+		t.Errorf("env opener = %+v %v", s.opener, err)
+	}
+
+	out, _, err := runCapture(t, "-config", path, "-print-config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{
+		`opener = "xdg-open"  # config`,
+		"[commands]\n",
+		`"1" = { name = "speak", run = "piper --output-raw | aplay", input = "selection", interactive = false }  # config`,
+		`"3" = { name = "", run = "$EDITOR {file}", input = "text", interactive = true }  # config`,
+	} {
+		if !strings.Contains(out, w) {
+			t.Errorf("output lacks %q:\n%s", w, out)
+		}
+	}
+	again := writeConfig(t, out)
+	if second, _, err := runCapture(t, "-config", again, "-print-config"); err != nil || !strings.Contains(second, `"1" = { name = "speak"`) {
+		t.Errorf("round trip: %v\n%s", err, second)
 	}
 }

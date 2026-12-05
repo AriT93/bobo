@@ -310,7 +310,8 @@ func run(args []string) error {
 		History:   openHistory(*private),
 		Archive:   (archive.Client{Version: version}).Closest,
 		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value,
-		Tour: openTour(), StartTour: *tourStart})
+		Tour: openTour(), StartTour: *tourStart,
+		Commands: cfg.commands, Opener: cfg.opener.value})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))
