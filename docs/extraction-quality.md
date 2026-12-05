@@ -110,6 +110,34 @@ scope.
 | https://askubuntu.com/questions/1493528/ubuntu-always-restarts-on-shutdown | - | - | - | - | 4 | bad | exit 4 no content, also empty in page view |
 | https://www.ftc.gov/legal-library/browse/early-termination-notices | reader | 304 | 21 | 1435 | 0 | ok | Twenty notices now present in order; search/filter controls omitted |
 
+## Issue #47 live recheck (2026-12-05)
+
+Ran `BOBO=/tmp/bobo-wrapper scripts/extraction-score.sh --out
+/tmp/score47-nosandbox --scores testdata/extraction-scores.txt` with the
+current branch build and Chrome `-no-sandbox`. The wrapper only supplies
+that flag; the script's URL list and scoring notes are unchanged. The
+result is **12 good, 4 ok, 4 bad** (60% / 20% / 20%), the same counts as
+the 2026-11-27 run. Counts are not directly comparable row by row because
+the sites have changed. Wikipedia, GitHub, Stack Overflow, Reddit, FTC,
+and several other pages changed length or challenge state. Stack
+Overflow, Reddit and Ask Ubuntu now report bot-check exit 5; FPN timed
+out (exit 3). FTC again showed only the introduction. The full table and
+raw dumps are in `/tmp/score47-nosandbox.md` and `/tmp/score47-nosandbox/`
+on the research machine; they are intentionally not committed.
+
+Live post-order checks used a fresh headless Chrome on December 5:
+
+| Site | URL | Result |
+|---|---|---|
+| Discourse Meta | `https://meta.discourse.org/t/welcome-to-meta-discourse/1` (redirected to `/t/new-to-discourse-start-here/1`) | Reader mode, exit 0, 3,314 ms, 1,958 characters; welcome-topic prose and sections rendered. This is a single post, so it does not prove multi-post ordering. |
+| Python Discourse | `https://discuss.python.org/` | Homepage loads, but prior candidate topic `/t/welcome-to-discourse-python-org/12` is missing/private and renders a 404 page. No thread order verified. |
+| phpBB community | `https://www.phpbb.com/community/viewtopic.php?t=2638371` | Cloudflare “Just a moment...” challenge; exit 5. No thread order verified. |
+
+The recheck does not meet #47's requirement for two live forum/Q&A
+improvements and ordered posts. Discourse was readable, but only one
+post; Python's candidate was stale and phpBB blocked headless capture.
+Keep #47 open pending a live multi-post thread on at least two sites.
+
 ## Baseline failure patterns
 
 1. Bot challenges and empty captures (3 bad: Stack Overflow, Ask
