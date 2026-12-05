@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"io"
 	"log"
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/chromedp/cdproto/cdp"
@@ -67,6 +69,11 @@ type Page struct {
 	// Doc describes a Markdown, Org or other converted document; HTML holds
 	// the converted page. The zero value is a web page.
 	Doc docs.Info
+	// FetchedAt records the time of the capture, even when read from disk.
+	FetchedAt time.Time
+	Cached    bool
+	// CacheExcluded marks captures from private sessions or browser actions.
+	CacheExcluded bool
 }
 
 // ErrBadSelector marks a WaitFor selector that is not valid CSS.
@@ -91,6 +98,8 @@ type Browser struct {
 	nav            navState
 	auth           authState
 	blockResources bool
+	private        atomic.Bool
+	reloadMu       sync.Mutex
 	fetchOnce      sync.Once
 	fetchErr       error
 }
@@ -260,6 +269,7 @@ func New(opts Options) (*Browser, error) {
 		return nil, fmt.Errorf("start chromium %s: %w", execPath, err)
 	}
 	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources}
+	b.private.Store(opts.ProfileDir != "")
 	b.nav.base = -1
 	if err := b.watchNavigation(); err != nil {
 		cancelTab()
@@ -298,6 +308,12 @@ func (b *Browser) Close() {
 	})
 }
 
+// Private reports whether the tab may carry state from a profile, sign-in,
+// or form interaction.
+func (b *Browser) Private() bool {
+	return b.private.Load()
+}
+
 // Load navigates to url, waits for the load event, then gives late
 // scripts up to settle to finish changing the DOM. timeout bounds the
 // whole operation.
@@ -305,11 +321,36 @@ func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Dur
 	return b.LoadWaitFor(ctx, url, timeout, settle, "")
 }
 
+// LoadFresh navigates to the displayed URL, bypassing Chromium's caches.
+// The live tab may be on a different URL when the displayed page came from disk.
+func (b *Browser) LoadFresh(ctx context.Context, url string, timeout, settle time.Duration, waitFor string) (*Page, error) {
+	b.reloadMu.Lock()
+	defer b.reloadMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	setFresh := func(on bool) error {
+		tab, cancel := context.WithTimeout(b.tab, 5*time.Second)
+		defer cancel()
+		_, cacheErr := chromedp.Call(tab, network.SetCacheDisabled, network.SetCacheDisabledParams{CacheDisabled: on})
+		_, workerErr := chromedp.Call(tab, network.SetBypassServiceWorker, network.SetBypassServiceWorkerParams{Bypass: on})
+		return errors.Join(cacheErr, workerErr)
+	}
+	defer setFresh(false)
+	if err := setFresh(true); err != nil {
+		return nil, fmt.Errorf("bypass browser cache: %w", err)
+	}
+	return b.LoadWaitFor(ctx, url, timeout, settle, waitFor)
+}
+
 // LoadWaitFor is Load with an optional CSS selector. When waitFor is set it
 // replaces the settle heuristic: the page is captured once an element
 // matching it exists. If none appears within timeout the error is a
 // *WaitForError; a selector that is not valid CSS gives ErrBadSelector.
 func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle time.Duration, waitFor string) (*Page, error) {
+	if u, err := neturl.Parse(url); err == nil && u.User != nil {
+		b.private.Store(true)
+	}
 	if p, ok, err := LocalDocument(url); ok {
 		return p, err
 	}
@@ -416,6 +457,7 @@ const navStartWait = 1500 * time.Millisecond
 // when no navigation begins within navStartWait it falls back to settling
 // the current document.
 func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (*Page, error) {
+	b.private.Store(true)
 	start := time.Now()
 	runCtx, done := b.opContext(ctx, timeout)
 	defer done()
@@ -518,7 +560,14 @@ func (b *Browser) capture(ctx context.Context, url string, start time.Time) (*Pa
 		captured.URL = url
 	}
 	captured.Title = strings.TrimSpace(captured.Title)
-	captured.Elapsed = time.Since(start)
+	end := time.Now()
+	captured.FetchedAt = end.UTC()
+	captured.Elapsed = end.Sub(start)
+	captured.CacheExcluded = b.private.Load()
+	if u, err := neturl.Parse(captured.URL); err == nil && u.User != nil {
+		b.private.Store(true)
+		captured.CacheExcluded = true
+	}
 	return &captured, nil
 }
 

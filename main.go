@@ -27,6 +27,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
+	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
@@ -75,6 +76,9 @@ func run(args []string) error {
 		serve          = flag.Bool("serve", false, "run a warm browser daemon that -dump reuses (Unix socket in a per-user 0700 directory)")
 		serveIdle      = flag.Duration("serve-idle", warm.DefaultIdle, "with -serve, exit after this long with no requests")
 		noServe        = flag.Bool("no-serve", false, "with -dump, do not use the warm browser daemon")
+		maxAge         = flag.Duration("max-age", 0, "reuse disk snapshots up to this age (default: 0 for dumps, 1h in the TUI); $BOBO_MAX_AGE")
+		offline        = flag.Bool("offline", false, "read pages only from disk cache, regardless of age")
+		noCache        = flag.Bool("no-cache", false, "disable disk cache reads and writes")
 		showVer        = flag.Bool("version", false, "print version and exit")
 		private        = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
 		historyList    = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
@@ -116,7 +120,7 @@ func run(args []string) error {
 	set := map[string]bool{}
 	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
 	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
-		profile: *profile, search: *search, width: *width}, os.Getenv)
+		profile: *profile, search: *search, width: *width, maxAge: *maxAge}, os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -163,8 +167,8 @@ func run(args []string) error {
 	if *jsonOut && !*dump {
 		return cliError{2, fmt.Errorf("-json requires -dump")}
 	}
-	if (*serve && (*dump || flag.NArg() > 0 || *profile != "" || *urlsFrom != "")) || (*noServe && !*dump) {
-		return cliError{2, fmt.Errorf("-serve takes no URL, -dump or -profile; -no-serve requires -dump")}
+	if (*serve && (*offline || *dump || flag.NArg() > 0 || *profile != "" || *urlsFrom != "")) || (*noServe && !*dump) {
+		return cliError{2, fmt.Errorf("-serve takes no URL, -offline, -dump or -profile; -no-serve requires -dump")}
 	}
 
 	if *waitFor != "" && !*dump {
@@ -176,6 +180,9 @@ func run(args []string) error {
 	pagingSet := maxCharsSet || set["offset"]
 	if (archiveSet && !*dump) || !validArchiveMode(*archiveMode) {
 		return cliError{2, fmt.Errorf("-archive requires -dump and accepts off, auto, or always")}
+	}
+	if *offline && *archiveMode != "off" {
+		return cliError{2, fmt.Errorf("-archive needs the network and cannot be combined with -offline")}
 	}
 	if (*format != "plain" && *format != "md" && *format != "html" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
 		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain, md, html, or org, and cannot be combined with -json")}
@@ -261,25 +268,34 @@ func run(args []string) error {
 	if *serve {
 		profileArg = ""
 	}
-	profileDir, err := browser.ResolveProfile(profileArg)
-	if err != nil {
-		return cliError{2, err}
+	var profileDir string
+	if !*offline {
+		profileDir, err = browser.ResolveProfile(profileArg)
+		if err != nil {
+			return cliError{2, err}
+		}
 	}
 	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw}
 
 	if *serve {
 		return runServe(bopts, *serveIdle)
 	}
+	// Profile sessions never read or write the disk cache.
+	policy, err := cachePolicy(*dump, *offline, *noCache || profileArg != "", cfg.cacheMaxAge, cfg.cacheMaxSize)
+	if err != nil {
+		return cliError{2, err}
+	}
 	do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, format: *format, archiveMode: *archiveMode, exportDir: cfg.exportDir.value, siteRules: cfg.siteRules, siteOverrides: siteOverrides,
 		paging: dumpPaging{limit: *maxChars, offset: *offset}}
-	if *dump && !*noServe && *format != "org" && profileDir == "" {
+	if *dump && !*noServe && *format != "org" && profileArg == "" {
 		urls := batch
 		if urls == nil {
 			urls = []string{ui.Normalize(target)}
 		}
 		req := warm.Request{URLs: urls, Batch: batch != nil, Page: *page, Width: *width, Timeout: *timeout, Settle: *settle,
 			WaitFor: *waitFor, Archive: *archiveMode, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources,
-			Markdown: do.format == "md", HTML: do.format == "html", MaxChars: do.paging.limit, Offset: do.paging.offset}
+			Markdown: do.format == "md", HTML: do.format == "html", MaxChars: do.paging.limit, Offset: do.paging.offset,
+			MaxAge: policy.MaxAge, Offline: policy.Offline, CacheDir: policy.Dir, CacheMaxBytes: policy.MaxBytes}
 		if len(cfg.siteSpecs) > 0 {
 			req.Site = &warm.SiteOptions{Rules: cfg.siteSpecs, Overrides: siteOverrides}
 		}
@@ -293,7 +309,7 @@ func run(args []string) error {
 			return replayWarm(resp)
 		}
 	}
-	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, open: func() (*browser.Browser, error) { return browser.New(bopts) },
+	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, cache: policy, open: func() (*browser.Browser, error) { return browser.New(bopts) },
 		archive: archive.Client{Version: version}}
 
 	if *dump {
@@ -325,7 +341,7 @@ func run(args []string) error {
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
 		SiteRules: cfg.siteRules, SiteOverrides: siteOverrides,
-		Auth: broker, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
+		Auth: broker, Cache: policy, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
 		History:   openHistory(*private),
 		Archive:   (archive.Client{Version: version}).Closest,
 		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value,
@@ -577,6 +593,49 @@ type dumpIO struct {
 	out, errw io.Writer
 	open      func() (*browser.Browser, error)
 	archive   archive.Client
+	cache     pagecache.Policy
+	lb        *lazyBrowser
+}
+
+func (d *dumpIO) close() {
+	if d.lb != nil {
+		d.lb.Close()
+	}
+}
+
+// load returns url's page: a local document read from disk (never cached),
+// else a disk cache hit, else a live capture that is then cached. waitFor
+// is the effective selector after site rules, so a cache hit matches what
+// a fresh load would wait for. A refused sign-in takes precedence over the
+// load error it caused.
+func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule) (*browser.Page, error) {
+	if p, local, err := browser.LocalDocument(url); local {
+		return p, err
+	}
+	if d.lb == nil {
+		d.lb = &lazyBrowser{open: d.open}
+	}
+	if p, err := d.cache.Lookup(url, waitFor, d.lb.b != nil && d.lb.b.Private()); p != nil || err != nil {
+		return p, err
+	}
+	b, err := d.lb.get()
+	if err != nil {
+		return nil, err
+	}
+	p, err := b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
+	if aerr := da.err(); aerr != nil {
+		return nil, aerr
+	}
+	if errors.Is(err, browser.ErrBadSelector) {
+		if rule.WaitFor != "" {
+			return nil, cliError{2, fmt.Errorf("site rule %q wait_for: %w", rule.ID, err)}
+		}
+		return nil, cliError{2, fmt.Errorf("-wait-for: %w", err)}
+	}
+	if err == nil {
+		d.cache.Save(url, waitFor, p)
+	}
+	return p, err
 }
 
 // dumpOpts narrows what -dump prints.
@@ -607,27 +666,10 @@ func openCaptured(do dumpOpts, path string) error {
 	return nil
 }
 
-// loadRender loads url in b and renders it for -dump. It returns the page
-// and parsed document along with the result. A refused sign-in takes
-// precedence over the load error it caused.
-func loadRender(lb *lazyBrowser, da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, error) {
-	p, local, err := browser.LocalDocument(url)
-	if !local {
-		b, berr := lb.get()
-		if berr != nil {
-			return nil, nil, nil, berr
-		}
-		p, err = b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
-	}
-	if aerr := da.err(); aerr != nil {
-		return nil, nil, nil, aerr
-	}
-	if errors.Is(err, browser.ErrBadSelector) {
-		if rule.WaitFor != "" {
-			return nil, nil, nil, cliError{2, fmt.Errorf("site rule %q wait_for: %w", rule.ID, err)}
-		}
-		return nil, nil, nil, cliError{2, fmt.Errorf("-wait-for: %w", err)}
-	}
+// loadRender loads url and renders it for -dump. It returns the page and
+// parsed document along with the result.
+func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, error) {
+	p, err := d.load(url, waitFor, timeout, settle, da, rule)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -644,13 +686,12 @@ func loadRender(lb *lazyBrowser, da *dumpAuth, url string, mode reader.Mode, wid
 }
 
 func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
-	b := &lazyBrowser{open: env.open}
-	defer b.Close()
+	defer env.close()
 	rule := do.siteRules.Match(url).WithOverrides(do.siteOverrides)
-	p, parsed, res, snapshot, err := loadDumpPage(env, b, da, url, mode, width, do, timeout, settle, waitFor, rule)
+	p, parsed, res, snapshot, err := loadDumpPage(&env, da, url, mode, width, do, timeout, settle, waitFor, rule)
 	if exitCode(err) == 5 && p != nil && res != nil {
 		if jsonOut {
-			if werr := do.writeJSON(env.out, url, p.URL, res, p.Elapsed, p.HTTPStatus, p.Settled, snapshot.timestamp, rule.ID); werr != nil {
+			if werr := do.writeJSON(env.out, url, p, res, snapshot.timestamp, rule.ID); werr != nil {
 				return werr
 			}
 		}
@@ -678,7 +719,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		return openCaptured(do, path)
 	}
 	if jsonOut {
-		return do.writeJSON(env.out, url, p.URL, res, p.Elapsed, p.HTTPStatus, p.Settled, snapshot.timestamp, rule.ID)
+		return do.writeJSON(env.out, url, p, res, snapshot.timestamp, rule.ID)
 	}
 	if err := do.writeBody(env.out, parsed, res); err != nil {
 		return cliError{3, fmt.Errorf("write output: %w", err)}
@@ -758,13 +799,12 @@ type dumpErrJSON struct {
 // otherwise errored, else 4 if any had no content, else success. A usage
 // error such as an invalid -wait-for selector ends the run at once.
 func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
-	b := &lazyBrowser{open: env.open}
-	defer b.Close()
+	defer env.close()
 	worst, failed := 0, 0
 	for i, u := range urls {
 		da.begin(u)
 		rule := do.siteRules.Match(u).WithOverrides(do.siteOverrides)
-		p, parsed, res, snapshot, err := loadDumpPage(env, b, da, u, mode, width, do, timeout, settle, waitFor, rule)
+		p, parsed, res, snapshot, err := loadDumpPage(&env, da, u, mode, width, do, timeout, settle, waitFor, rule)
 		if err != nil {
 			code := exitCode(err)
 			if code == 2 {
@@ -785,7 +825,7 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 		var werr error
 		switch {
 		case jsonOut:
-			werr = do.writeJSON(env.out, u, p.URL, res, p.Elapsed, p.HTTPStatus, p.Settled, snapshot.timestamp, rule.ID)
+			werr = do.writeJSON(env.out, u, p, res, snapshot.timestamp, rule.ID)
 		default:
 			sep := "=== " + u + " ===\n"
 			if i > 0 {
@@ -953,6 +993,9 @@ type dumpJSON struct {
 	Feeds            []dumpFeed `json:"feeds"`
 	// "markdown", "org" or another converted type; omitted for HTML.
 	DocType string `json:"doc_type,omitempty"`
+	// Present only on a disk cache hit; fetched_at is the original capture.
+	Cached    bool      `json:"cached,omitempty"`
+	FetchedAt time.Time `json:"fetched_at,omitzero"`
 }
 type dumpFeed struct {
 	URL   string `json:"url"`
@@ -970,14 +1013,16 @@ func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed
 }
 
 func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool, archiveTimestamp, siteRule string) error {
-	return (dumpOpts{linksOnly: linksOnly}).writeJSON(w, requested, final, res, elapsed, httpStatus, settled, archiveTimestamp, siteRule)
+	p := &browser.Page{URL: final, Elapsed: elapsed, HTTPStatus: httpStatus, Settled: settled}
+	return (dumpOpts{linksOnly: linksOnly}).writeJSON(w, requested, p, res, archiveTimestamp, siteRule)
 }
 
-func (do dumpOpts) writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, httpStatus int, settled bool, archiveTimestamp, siteRule string) error {
-	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
-		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds(),
-		HTTPStatus: httpStatus, Settled: settled, Blocked: res.DocType == docs.HTML && botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL, SiteRule: siteRule,
-		CanonicalURL: res.Canonical, Feeds: make([]dumpFeed, 0, len(res.Feeds))}
+func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, res *reader.Result, archiveTimestamp, siteRule string) error {
+	out := dumpJSON{URL: requested, FinalURL: page.URL, Title: res.Title, Byline: res.Byline,
+		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: page.Elapsed.Milliseconds(),
+		HTTPStatus: page.HTTPStatus, Settled: page.Settled, Blocked: res.DocType == docs.HTML && botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL, SiteRule: siteRule,
+		CanonicalURL: res.Canonical, Feeds: make([]dumpFeed, 0, len(res.Feeds)),
+		Cached: page.Cached, FetchedAt: page.FetchedAt}
 	for _, f := range res.Feeds {
 		out.Feeds = append(out.Feeds, dumpFeed(f))
 	}

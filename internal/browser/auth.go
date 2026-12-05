@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
@@ -101,6 +102,14 @@ func (b *Browser) enableFetch() error {
 // resume fails heavy resources before network access and continues everything
 // else, including documents, stylesheets, scripts and XHR/fetch.
 func (b *Browser) resume(e *fetch.EventRequestPaused) {
+	if e.ResourceType == network.ResourceTypeDocument && b.isMainFrame(e.FrameID) && e.Request != nil {
+		// A script can submit a form during a normal navigation. A redirect
+		// back to a GET still belongs to that private browser session.
+		u, _ := url.Parse(e.Request.URL)
+		if e.Request.Method != "GET" || (u != nil && u.User != nil) {
+			b.private.Store(true)
+		}
+	}
 	if b.blockResources {
 		switch e.ResourceType {
 		case network.ResourceTypeImage, network.ResourceTypeMedia, network.ResourceTypeFont:
@@ -131,6 +140,9 @@ func (b *Browser) answerAuth(e *fetch.EventAuthRequired) {
 	}
 	params := &fetch.AuthChallengeResponse{Response: fetch.AuthChallengeResponseResponseCancelAuth}
 	if !resp.Cancel {
+		// Chromium can reuse these credentials on later navigations without
+		// delivering a new challenge.
+		b.private.Store(true)
 		params = &fetch.AuthChallengeResponse{Response: fetch.AuthChallengeResponseResponseProvideCredentials,
 			Username: resp.Username, Password: resp.Password}
 	}
@@ -149,7 +161,7 @@ func (b *Browser) mayPrompt(e *fetch.EventAuthRequired, c AuthChallenge) bool {
 	if e.ResourceType != network.ResourceTypeDocument {
 		return false
 	}
-	if cc := chromedp.FromContext(b.tab); cc != nil && cc.Target != nil && string(e.FrameID) != string(cc.Target.TargetID) {
+	if !b.isMainFrame(e.FrameID) {
 		return false
 	}
 	if c.Proxy {
@@ -160,6 +172,11 @@ func (b *Browser) mayPrompt(e *fetch.EventAuthRequired, c AuthChallenge) bool {
 	}
 	o := normOrigin(c.Origin)
 	return o != "" && o == normOrigin(e.Request.URL)
+}
+
+func (b *Browser) isMainFrame(frame cdp.FrameID) bool {
+	cc := chromedp.FromContext(b.tab)
+	return cc == nil || cc.Target == nil || string(frame) == string(cc.Target.TargetID)
 }
 
 // normOrigin returns scheme://host[:port] lower-cased with default ports

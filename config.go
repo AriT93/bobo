@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/BurntSushi/toml"
 
@@ -31,6 +32,7 @@ type settings struct {
 	images, colors, width     setting
 	profile, exportDir, emacs setting
 	opener, subscribe         setting
+	cacheMaxAge, cacheMaxSize setting // cacheMaxAge "" means the mode's default
 	search                    setting
 	inbox, inboxViaEmacs      setting
 	keywords                  map[string]string  // effective table, after validation
@@ -45,6 +47,7 @@ type settings struct {
 type flagValues struct {
 	config, images, colors, profile, search string
 	width                                   int
+	maxAge                                  time.Duration
 }
 
 // pick applies flag > env > config > default. An empty env var counts as
@@ -114,6 +117,18 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
 	s.opener = pick(false, "", "BOBO_OPENER", getenv, g.Opener, "")
 	s.subscribe = pick(false, "", "BOBO_SUBSCRIBE_CMD", getenv, g.Subscribe, "")
+	s.cacheMaxAge = pick(set["max-age"], fv.maxAge.String(), "BOBO_MAX_AGE", getenv, f.Cache.MaxAge, "")
+	if c := f.Cache.MaxAge; c != nil {
+		if d, err := time.ParseDuration(*c); err != nil || d < 0 {
+			return nil, bad("cache.max_age", "use a nonnegative duration such as 30m")
+		}
+	}
+	s.cacheMaxSize = pick(false, "", "BOBO_CACHE_MAX_SIZE", getenv, f.Cache.MaxSize, defaultCacheSize)
+	if c := f.Cache.MaxSize; c != nil {
+		if _, err := parseCacheSize(*c); err != nil {
+			return nil, bad("cache.max_size", "use a positive size such as 200MB")
+		}
+	}
 	// The shell expands ~ in flags and env vars; do the same for the file.
 	s.inbox = pick(false, "", "BOBO_INBOX", getenv, g.Inbox, "")
 	for _, st := range []*setting{&s.profile, &s.exportDir, &s.inbox} {
@@ -208,6 +223,13 @@ func printConfig(w io.Writer, s *settings) error {
 	str("subscribe", s.subscribe)
 	str("inbox", s.inbox)
 	line("inbox_via_emacs", s.inboxViaEmacs.value, s.inboxViaEmacs.source)
+	b.WriteString("\n[cache]\n")
+	if s.cacheMaxAge.value == "" {
+		b.WriteString(`# max_age = "1h"  # default; "0s" with -dump` + "\n")
+	} else {
+		str("max_age", s.cacheMaxAge)
+	}
+	str("max_size", s.cacheMaxSize)
 	b.WriteString("\n[search]\n")
 	str("default", s.search)
 	b.WriteString("\n[search.keywords]\n")

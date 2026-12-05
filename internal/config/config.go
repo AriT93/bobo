@@ -22,6 +22,7 @@ const None = "none"
 type File struct {
 	General  General            `toml:"general"`
 	Search   Search             `toml:"search"`
+	Cache    Cache              `toml:"cache"`
 	Commands map[string]Command `toml:"commands"`
 	Site     []siterules.Spec   `toml:"site"`
 }
@@ -47,6 +48,12 @@ type General struct {
 	Inbox       *string `toml:"inbox"`
 	// InboxViaEmacs appends to the inbox through emacsclient --eval.
 	InboxViaEmacs *bool `toml:"inbox_via_emacs"`
+}
+
+// Cache holds the disk cache settings.
+type Cache struct {
+	MaxAge  *string `toml:"max_age"`  // a Go duration such as "30m"
+	MaxSize *string `toml:"max_size"` // bytes, or a size such as "200MB"
 }
 
 // Search holds the default search template and the search keywords. An

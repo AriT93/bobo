@@ -25,6 +25,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
+	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
 	"git.turetzky.org/ari/bobo/internal/secrets"
@@ -71,7 +72,8 @@ type Config struct {
 	ImageFetcher *images.Fetcher
 	// Auth delivers HTTP authentication challenges from the browser. When
 	// nil, challenges are not prompted for.
-	Auth *AuthBroker
+	Auth  *AuthBroker
+	Cache pagecache.Policy
 	// TmuxClipboard returns tmux's set-clipboard option, queried once per
 	// session when copying under tmux. Nil runs tmux show -gv set-clipboard.
 	TmuxClipboard func() (string, error)
@@ -224,6 +226,11 @@ func New(cfg Config) Model {
 	if cfg.MaxWidth <= 0 {
 		cfg.MaxWidth = defaultWidth
 	}
+	if cfg.Cache.Offline {
+		// Offline mode makes no network requests: no images, no Wayback.
+		cfg.Images = ImagesOff
+		cfg.Archive = nil
+	}
 	ti := textinput.New()
 	ti.Prompt = ""
 	m := Model{
@@ -313,7 +320,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	m.setStatus("", false)
 	loader := m.loader
 	start := m.cfg.StartLoader
-	mode := m.mode
+	mode, cache := m.mode, m.cfg.Cache
 	closest := m.cfg.Archive
 	var snapshot archivedPage
 	ruleTarget := url
@@ -345,9 +352,14 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 				return msg
 			}
 		}
-		// Local Markdown and Org files need no browser.
+		// Local Markdown and Org files need no browser and are never cached.
 		page, local, err := browser.LocalDocument(destination)
 		if !local {
+			live, isBrowser := loader.(BrowserLoader)
+			bypass := reload || (isBrowser && live.B.Private())
+			page, err = cache.Lookup(destination, rule.WaitFor, bypass)
+		}
+		if !local && page == nil && err == nil {
 			activeLoader := loader
 			if loader == nil {
 				if start == nil {
@@ -361,7 +373,10 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 				}
 				activeLoader, msg.loader = l, l
 			}
-			page, err = loadWithSiteRule(ctx, activeLoader, destination, rule)
+			page, err = loadWithSiteRule(ctx, activeLoader, destination, rule, reload)
+			if err == nil && ctx.Err() == nil {
+				cache.Save(destination, rule.WaitFor, page)
+			}
 		}
 		if err != nil {
 			msg.err = err
@@ -703,7 +718,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("A: archived copy", false)
 		case msg.entry.rule.Extraction.Select == nil && msg.entry.res.Mode != msg.entry.mode:
 			m.setStatus("no article found; showing page view", false)
-		default:
+		case !msg.entry.page.Cached:
 			m.setStatus(fmt.Sprintf("loaded in %s", msg.entry.page.Elapsed.Round(10*time.Millisecond)), false)
 			if resumed != "" {
 				m.setStatus(resumed, false)
@@ -928,6 +943,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "L", "shift+l", "alt+right":
 		m.goForward()
 	case "R", "shift+r", "ctrl+r":
+		if m.cfg.Cache.Offline {
+			m.setStatus("reload unavailable in offline mode", true)
+			return m, nil
+		}
 		if m.cur != nil {
 			return m, m.load(m.cur.url, true)
 		}
@@ -1269,6 +1288,22 @@ func (m Model) View() tea.View {
 			right += fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
 		}
 		left := m.status
+		if m.cur != nil && m.cur.page != nil && m.cur.page.Cached {
+			age := max(0, time.Since(m.cur.page.FetchedAt)).Truncate(time.Second)
+			ageText := age.String()
+			switch {
+			case age >= time.Hour:
+				ageText = fmt.Sprintf("%dh", age/time.Hour)
+			case age >= time.Minute:
+				ageText = fmt.Sprintf("%dm", age/time.Minute)
+			}
+			badge := "cached " + ageText + " ago"
+			if left != "" {
+				left = badge + " · " + left
+			} else {
+				left = badge
+			}
+		}
 		if left == "" {
 			left = "? help"
 		}
@@ -1321,8 +1356,8 @@ const helpText = `Keys
   o / O / ctrl+l   open URL (O and ctrl+l prefill the current URL)
                    up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward
-  R                reload          r   toggle reader / page view
-                                   (Markdown, Org: formatted / source)
+  R                fetch fresh     r   toggle reader / page view
+                   (online only)   (Markdown, Org: formatted / source)
   A                open Wayback copy of selected link or current page
   E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)

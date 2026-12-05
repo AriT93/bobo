@@ -12,10 +12,20 @@ import (
 	"git.turetzky.org/ari/bobo/internal/ui"
 )
 
-// TestMain keeps the developer's own config file out of the tests.
+// TestMain keeps the developer's own config file and cache out of the tests.
 func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "bobo-tests-")
+	if err != nil {
+		panic(err)
+	}
 	os.Setenv("BOBO_CONFIG", "none")
-	os.Exit(m.Run())
+	os.Setenv("XDG_CACHE_HOME", filepath.Join(dir, "cache"))
+	os.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+	os.Unsetenv("BOBO_MAX_AGE")
+	os.Unsetenv("BOBO_CACHE_MAX_SIZE")
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 // writeConfig writes a config file and returns its path.

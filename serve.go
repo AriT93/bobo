@@ -8,11 +8,13 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/warm"
@@ -36,8 +38,8 @@ func runServe(bopts browser.Options, idle time.Duration) error {
 	return warm.Serve(ctx, warm.Config{Dir: dir, Idle: idle, Handler: warmHandler(host, archive.Client{Version: version})})
 }
 
-// warmHandler runs one request in a fresh browser context. It uses the
-// request's credentials for that request only and keeps nothing after it.
+// warmHandler serves disk snapshots and opens an isolated browser context
+// for live loads. The request's credentials last only for that request.
 func warmHandler(host *browser.Host, archives archive.Client) warm.Handler {
 	return func(ctx context.Context, req warm.Request) warm.Response {
 		var out, errb bytes.Buffer
@@ -53,15 +55,13 @@ func warmHandler(host *browser.Host, archives archive.Client) warm.Handler {
 func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archives archive.Client) error {
 	if len(req.URLs) == 0 || req.Width <= 0 || req.Timeout <= 0 || req.Settle < 0 ||
 		req.MaxChars < 0 || req.Offset < 0 || (req.Markdown && req.JSON) ||
-		(req.HTML && (req.JSON || req.Markdown || req.Links || req.LinksOnly)) {
+		(req.HTML && (req.JSON || req.Markdown || req.Links || req.LinksOnly)) || req.MaxAge < 0 ||
+		(req.CacheDir != "" && (!filepath.IsAbs(req.CacheDir) || req.CacheMaxBytes <= 0)) {
 		return cliError{2, errors.New("bad dump request")}
 	}
 	archiveMode := firstNonEmpty(req.Archive, "off")
 	if !validArchiveMode(archiveMode) {
 		return cliError{2, errors.New("-archive accepts off, auto, or always")}
-	}
-	if !host.Alive() {
-		return errors.New("warm browser is gone; start bobo -serve again")
 	}
 	var sel *reader.Selector
 	if req.HasSelect {
@@ -85,7 +85,11 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archive
 	}
 	da := newDumpAuth(req.URLs[0])
 	da.lookup = func(k string) (string, bool) { v, ok := creds[k]; return v, ok }
-	env := dumpIO{out: out, errw: errw, archive: archives, open: func() (*browser.Browser, error) {
+	policy := pagecache.Policy{Dir: req.CacheDir, MaxAge: req.MaxAge, MaxBytes: req.CacheMaxBytes, Offline: req.Offline}
+	env := dumpIO{out: out, errw: errw, cache: policy, archive: archives, open: func() (*browser.Browser, error) {
+		if !host.Alive() {
+			return nil, errors.New("warm browser is gone; start bobo -serve again")
+		}
 		return host.NewSession(browser.Options{AllowHeavyResources: req.AllowHeavy, Auth: da.handle, AuthBlocked: func(c browser.AuthChallenge) {
 			fmt.Fprintf(errw, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}})

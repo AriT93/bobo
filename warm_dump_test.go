@@ -78,9 +78,9 @@ func dumpBoth(t *testing.T, args ...string) (string, string, error) {
 	return <-outc, <-errc, err
 }
 
-var elapsedRE = regexp.MustCompile(`"elapsed_ms":\d+|\b\d+(\.\d+)?m?s\b`)
+var timingRE = regexp.MustCompile(`"fetched_at":"[^"]+"|"elapsed_ms":\d+|\b\d+(\.\d+)?m?s\b`)
 
-func norm(s string) string { return elapsedRE.ReplaceAllString(s, "T") }
+func norm(s string) string { return timingRE.ReplaceAllString(s, "T") }
 
 func TestWarmDumpMatchesPrivateBrowser(t *testing.T) {
 	srv := batchServer()

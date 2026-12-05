@@ -1,0 +1,217 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"git.turetzky.org/ari/bobo/internal/archive"
+	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/pagecache"
+	"git.turetzky.org/ari/bobo/internal/warm"
+)
+
+func TestOfflineDumpUsesCapturedDOM(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/start" {
+			http.Redirect(w, r, "/end", http.StatusFound)
+			return
+		}
+		io.WriteString(w, `<title>Cache test</title><p id="result">Before JS</p><script>document.querySelector("p").textContent = "After JS"</script>`)
+	}))
+	defer srv.Close()
+	args := []string{"-json", "-page", srv.URL + "/start"}
+	fresh, _, err := dumpBoth(t, append([]string{"-no-serve"}, args...)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.Close()
+	for _, target := range []string{srv.URL + "/start", srv.URL + "/end"} {
+		out, _, err := dumpBoth(t, "-no-serve", "-chrome", "/missing/chrome", "-offline", "-max-age", "0s", "-json", "-page", target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, c := jsonLines(t, fresh)[0], jsonLines(t, out)[0]
+		if f["cached"] != nil || c["cached"] != true || f["fetched_at"] == nil || c["url"] != target {
+			t.Fatalf("unexpected cache metadata: fresh %s; cached %s", fresh, out)
+		}
+		if !strings.Contains(c["text"].(string), "After JS") {
+			t.Fatalf("missing JavaScript output: %s", out)
+		}
+		for _, field := range []string{"final_url", "text", "title", "mode", "http_status", "settled", "elapsed_ms", "fetched_at"} {
+			if f[field] != c[field] {
+				t.Errorf("%s differs: %v vs %v", field, f[field], c[field])
+			}
+		}
+	}
+	out, _, err := dumpBoth(t, "-no-serve", "-offline", "-chrome", "/missing/chrome", srv.URL+"/missing")
+	if exitCode(err) != 3 || !strings.Contains(err.Error(), "not in cache") || out != "" {
+		t.Fatalf("offline miss: %q %v", out, err)
+	}
+}
+
+func TestDumpCacheExclusions(t *testing.T) {
+	unsetEnv(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth":
+			user, pass, _ := r.BasicAuth()
+			if user != dumpUser || pass != dumpPass {
+				w.Header().Set("WWW-Authenticate", `Basic realm="Cache test"`)
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+		case "/not-found":
+			w.WriteHeader(http.StatusNotFound)
+		}
+		io.WriteString(w, "<p>Content for the cache exclusion test.</p>")
+	}))
+	defer srv.Close()
+	t.Setenv("BOBO_AUTH_USER", dumpUser)
+	t.Setenv("BOBO_AUTH_PASS", dumpPass)
+	for _, tc := range []struct {
+		path string
+		opts []string
+	}{
+		{"/auth", nil},
+		{"/profile", []string{"-profile", t.TempDir()}},
+		{"/not-found", nil},
+		{"/disabled", []string{"-no-cache"}},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			target := srv.URL + tc.path
+			args := append([]string{"-no-serve"}, tc.opts...)
+			if out, _, err := dumpBoth(t, append(args, target)...); err != nil || !strings.Contains(out, "Content for the cache exclusion test") {
+				t.Fatalf("fresh dump: %q %v", out, err)
+			}
+			if _, _, err := dumpBoth(t, "-no-serve", "-offline", target); exitCode(err) != 3 || !strings.Contains(err.Error(), "not in cache") {
+				t.Fatalf("excluded capture was saved: %v", err)
+			}
+		})
+	}
+}
+
+func TestWarmCacheMatchesPrivate(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	srv := batchServer()
+	defer srv.Close()
+	stop := startDaemon(t)
+	defer stop()
+
+	url := srv.URL + "/one"
+	if _, _, err := dumpBoth(t, "-chrome", "/missing/chrome", url); err != nil {
+		t.Fatalf("warm capture: %v", err)
+	}
+	srv.Close()
+	for _, flags := range [][]string{{"-offline"}, {"-max-age", "1h"}, {"-offline", "-no-cache"}, {"-max-age", "1ns"}} {
+		args := append([]string{"-json", "-chrome", "/missing/chrome"}, flags...)
+		args = append(args, url)
+		wOut, _, wErr := dumpBoth(t, args...)
+		pOut, _, pErr := dumpBoth(t, append([]string{"-no-serve"}, args...)...)
+		miss := len(flags) > 1 && (flags[1] == "-no-cache" || flags[1] == "1ns")
+		if miss {
+			if exitCode(wErr) != 3 || exitCode(pErr) != 3 || wOut != "" || pOut != "" {
+				t.Fatalf("%v should miss: warm %q %v; private %q %v", flags, wOut, wErr, pOut, pErr)
+			}
+		} else if wErr != nil || pErr != nil || wOut != pOut || jsonLines(t, wOut)[0]["cached"] != true {
+			t.Fatalf("%v should hit: warm %q %v; private %q %v", flags, wOut, wErr, pOut, pErr)
+		}
+	}
+}
+
+func TestWarmHitDoesNotNeedBrowserContext(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "bobo")
+	url := "https://example.test/"
+	pagecache.Policy{Dir: dir, MaxBytes: 64 << 10}.Save(url, "", &browser.Page{
+		URL: url, HTML: "<p>Cached page with no browser running.</p>", FetchedAt: time.Now(), HTTPStatus: 200,
+	})
+	req := warm.Request{URLs: []string{url}, Width: 80, Timeout: time.Second, Offline: true,
+		CacheDir: dir, CacheMaxBytes: 64 << 10}
+	resp := warmHandler(nil, archive.Client{})(context.Background(), req)
+	if resp.ExitCode != 0 || !strings.Contains(string(resp.Stdout), "Cached page with no browser running.") {
+		t.Fatalf("cache hit needs browser: %+v", resp)
+	}
+}
+
+// A cache hit goes through Markdown output and paging exactly like a fresh
+// load, privately and through the warm daemon.
+func TestCacheHitMarkdownAndPaging(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	var body strings.Builder
+	body.WriteString("<title>Paged</title><article><h1>Paged</h1>")
+	for i := range 40 {
+		fmt.Fprintf(&body, "<p>Paragraph %d of the cached article, long enough to count as content.</p>", i)
+	}
+	body.WriteString("</article>")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, body.String())
+	}))
+	defer srv.Close()
+	url := srv.URL + "/a"
+	cases := [][]string{{"-format", "md", "-max-chars", "300"}, {"-json", "-max-chars", "300", "-offset", "100"}}
+	var fresh []string
+	for _, flags := range cases {
+		out, _, err := dumpBoth(t, append(append([]string{"-no-serve"}, flags...), url)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fresh = append(fresh, out)
+	}
+	srv.Close()
+	stop := startDaemon(t)
+	defer stop()
+	for i, flags := range cases {
+		for _, mode := range [][]string{{"-no-serve"}, nil} {
+			args := append(append(append(mode, "-offline"), flags...), url)
+			out, _, err := dumpBoth(t, args...)
+			if err != nil {
+				t.Fatalf("%v: %v", args, err)
+			}
+			if flags[0] == "-json" {
+				f, c := jsonLines(t, fresh[i])[0], jsonLines(t, out)[0]
+				if c["cached"] != true || f["markdown"] != c["markdown"] || f["next_offset"] != c["next_offset"] || f["truncated"] != true {
+					t.Fatalf("%v: fresh %s; cached %s", args, fresh[i], out)
+				}
+			} else if out != fresh[i] || !strings.Contains(out, "# Paged") {
+				t.Fatalf("%v: fresh %q; cached %q", args, fresh[i], out)
+			}
+		}
+	}
+}
+
+func TestOfflineArchiveIsUsageError(t *testing.T) {
+	for _, mode := range []string{"auto", "always"} {
+		_, _, err := dumpBoth(t, "-offline", "-archive", mode, "https://example.test/")
+		if exitCode(err) != 2 {
+			t.Errorf("-archive %s -offline: %v", mode, err)
+		}
+	}
+}
+
+func TestPrintConfigCache(t *testing.T) {
+	resetUI(t)
+	path := writeConfig(t, "[cache]\nmax_size = '5MB'\n")
+	out, _, err := runCapture(t, "-config", path, "-print-config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"[cache]\n", `# max_age = "1h"  # default`, `max_size = "5MB"  # config`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	t.Setenv("BOBO_MAX_AGE", "10m")
+	if out, _, _ = runCapture(t, "-config", path, "-print-config"); !strings.Contains(out, `max_age = "10m"  # env BOBO_MAX_AGE`) {
+		t.Errorf("env max_age not shown:\n%s", out)
+	}
+}

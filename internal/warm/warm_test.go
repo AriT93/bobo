@@ -272,3 +272,84 @@ func TestSecondDaemonRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The daemon accepts every protocol version up to 5. The client sends the
+// lowest version that fits the request: 1 by default, 2 with an archive
+// mode, 4 with site rules or -format html, and 5 with any cache field.
+func TestProtocolVersions(t *testing.T) {
+	dir := shortDir(t)
+	seen := make(chan int, 16)
+	start(t, Config{Dir: dir, Handler: func(_ context.Context, r Request) Response {
+		seen <- r.ProtocolVer
+		return Response{}
+	}})
+	for v := 1; v <= 5; v++ {
+		c, err := net.Dial("unix", SocketPath(dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(Request{URLs: []string{"a"}, ProtocolVer: v})
+		c.Write(b)
+		var resp Response
+		if err := json.NewDecoder(c).Decode(&resp); err != nil || resp.ExitCode != 0 {
+			t.Fatalf("v%d: %v %+v", v, err, resp)
+		}
+		c.Close()
+		<-seen
+	}
+	a := []string{"a"}
+	reqs := []Request{
+		{URLs: a},
+		{URLs: a, Archive: "off"},
+		{URLs: a, Archive: "auto"},
+		{URLs: a, HTML: true},
+		{URLs: a, Site: &SiteOptions{}},
+		{URLs: a, Offline: true},
+		{URLs: a, CacheDir: "/c", CacheMaxBytes: 1},
+		{URLs: a, HTML: true, MaxAge: time.Minute},
+	}
+	want := []int{1, 1, 2, 4, 4, 5, 5, 5}
+	for i, req := range reqs {
+		if _, err := Do(req); err != nil {
+			t.Fatal(err)
+		}
+		if got := <-seen; got != want[i] {
+			t.Errorf("request %d: version %d, want %d", i, got, want[i])
+		}
+	}
+	if ProtocolVersion != 5 {
+		t.Fatalf("ProtocolVersion = %d", ProtocolVersion)
+	}
+}
+
+// A daemon refuses cache fields below protocol 5.
+func TestCacheFieldsNeedVersion5(t *testing.T) {
+	dir := shortDir(t)
+	start(t, Config{Dir: dir})
+	c, err := net.Dial("unix", SocketPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.Write([]byte(`{"urls":["a"],"v":4,"offline":true}`))
+	var resp Response
+	if err := json.NewDecoder(c).Decode(&resp); err != nil || resp.ExitCode != 2 {
+		t.Fatalf("%v %+v", err, resp)
+	}
+}
+
+// Cache fields follow main's fields, in main's order, in the JSON encoding.
+func TestRequestFieldOrder(t *testing.T) {
+	b, _ := json.Marshal(Request{URLs: []string{"a"}, Archive: "auto", Markdown: true, HTML: true, MaxChars: 1, Offset: 1,
+		Site: &SiteOptions{}, MaxAge: 1, Offline: true, CacheDir: "/c", CacheMaxBytes: 1, ProtocolVer: 5})
+	s := string(b)
+	order := []string{`"archive"`, `"markdown"`, `"html"`, `"max_chars"`, `"offset"`, `"allow_heavy"`, `"v"`, `"site"`, `"max_age"`, `"offline"`, `"cache_dir"`, `"cache_max_bytes"`}
+	last := -1
+	for _, k := range order {
+		i := strings.Index(s, k)
+		if i <= last {
+			t.Fatalf("%s out of order in %s", k, s)
+		}
+		last = i
+	}
+}
