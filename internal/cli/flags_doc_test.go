@@ -61,7 +61,7 @@ func TestFlagsDocumented(t *testing.T) {
 	}
 }
 
-// TestEnvDocumented fails when a BOBO_ variable that the code reads is
+// TestEnvDocumented fails when a BOBO_ variable that the program reads is
 // missing from the man page or docs/config.md.
 func TestEnvDocumented(t *testing.T) {
 	var files []string
@@ -75,7 +75,7 @@ func TestEnvDocumented(t *testing.T) {
 	envName := regexp.MustCompile(`"(BOBO_[A-Z_]+)[="]`)
 	vars := map[string]bool{}
 	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
+		if strings.HasSuffix(f, "_test.go") || filepath.Base(filepath.Dir(f)) == "chrometest" {
 			continue
 		}
 		source, err := os.ReadFile(f)
