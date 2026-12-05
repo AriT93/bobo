@@ -83,3 +83,29 @@ func TestLinkedImageBlockKeepsMarker(t *testing.T) {
 		t.Fatalf("got %q; want %q", got, "IMG\n[1]")
 	}
 }
+
+func TestRenderKeepFiltersTextAndLinks(t *testing.T) {
+	base, _ := url.Parse("https://example.org/")
+	d := Render(parse(t, `<main><p>Keep <a href="/keep">this</a></p></main><aside><p>Drop <a href="/drop">that</a></p></aside>`), Options{
+		Width: 40, Base: base, Keep: func(n *html.Node) bool { return n.Type == html.ElementNode && n.Data == "main" },
+	})
+	if got := strings.Join(d.Plain, "\n"); got != "Keep this[1]" {
+		t.Fatalf("plain = %q", got)
+	}
+	want := []Link{{N: 1, URL: "https://example.org/keep", Text: "this", Line: 0}}
+	if !reflect.DeepEqual(d.Links, want) {
+		t.Fatalf("links = %#v, want %#v", d.Links, want)
+	}
+}
+
+func TestRenderOrgDocumentAndMarkdownLinks(t *testing.T) {
+	d := Render(parse(t, `<h2>Heading</h2><p>Read <a href="https://example.org/x">this</a><br>next</p><hr>`), Options{
+		Width: 40, Org: true, MarkdownLinks: map[string]int{"https://example.org/x": 7},
+	})
+	got := strings.Join(d.Plain, "\n")
+	for _, want := range []string{"** Heading", "Read [this][7]", "next", "---"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("rendered %q does not contain %q", got, want)
+		}
+	}
+}
