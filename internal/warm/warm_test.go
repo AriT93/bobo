@@ -359,3 +359,22 @@ func TestRequestFieldOrder(t *testing.T) {
 		last = i
 	}
 }
+
+func TestReadyOnlyWhenServing(t *testing.T) {
+	dir := shortDir(t)
+	ready := make(chan string, 1)
+	start(t, Config{Dir: dir, Ready: func(path string) { ready <- path }})
+	select {
+	case p := <-ready:
+		if p != SocketPath(dir) {
+			t.Errorf("Ready got %q, want %q", p, SocketPath(dir))
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Ready was not called")
+	}
+	called := false
+	err := Serve(context.Background(), Config{Dir: dir, Handler: echo, Ready: func(string) { called = true }})
+	if err == nil || called {
+		t.Fatalf("second daemon: err %v, Ready called %v", err, called)
+	}
+}

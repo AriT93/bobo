@@ -25,6 +25,9 @@ type Config struct {
 	// returns. Zero or negative means DefaultIdle.
 	Idle    time.Duration
 	Handler Handler
+	// Ready, if set, is called with the socket path once Serve listens.
+	// It is not called when another daemon is running.
+	Ready func(path string)
 	// AllowUID is the only peer UID served. Nil means this process's
 	// effective UID. Tests set it to prove other UIDs are refused.
 	AllowUID *uint32
@@ -119,6 +122,9 @@ func Serve(ctx context.Context, cfg Config) error {
 	if err := os.Chmod(path, 0o600); err != nil {
 		ln.Close()
 		return err
+	}
+	if cfg.Ready != nil {
+		cfg.Ready(path)
 	}
 
 	var (

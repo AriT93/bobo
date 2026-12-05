@@ -15,6 +15,7 @@ type Config struct {
 	Dir     string
 	Idle    time.Duration
 	Handler Handler
+	Ready   func(path string)
 }
 
 // Serve is unsupported here.
