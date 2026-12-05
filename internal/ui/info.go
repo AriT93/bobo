@@ -17,6 +17,7 @@ func (m *Model) openInfo() {
 		m.setStatus("no page", true)
 		return
 	}
+	m.saveOverlayY()
 	m.showHelp = false
 	m.showInfo = true
 	m.infoPrefix = ""
@@ -35,6 +36,14 @@ func (m *Model) closeInfo() {
 	m.infoPrefix = ""
 	m.infoLines = nil
 	m.refresh()
+	m.vp.SetYOffset(m.overlayY)
+}
+
+// saveOverlayY remembers the page offset before ? or i covers the page.
+func (m *Model) saveOverlayY() {
+	if !m.showHelp && !m.showInfo {
+		m.overlayY = m.vp.YOffset()
+	}
 }
 
 // pageInfo builds the overlay lines.

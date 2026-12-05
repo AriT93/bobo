@@ -132,3 +132,23 @@ func TestInfoSubscribeUnset(t *testing.T) {
 		t.Errorf("env command not used: %q", m.status)
 	}
 }
+
+func TestClosingOverlayKeepsPosition(t *testing.T) {
+	var body strings.Builder
+	for i := range 80 {
+		body.WriteString("<p>Paragraph " + strings.Repeat("x", i%7) + " of a long page.</p>")
+	}
+	for _, ks := range [][]string{{"?", "?"}, {"?", "esc"}, {"i", "i"}, {"i", "esc"}, {"i", "q"}, {"?", "i", "i"}} {
+		m := New(Config{Mode: reader.Page, Images: ImagesOff})
+		m = resizeReadingModel(m, 100)
+		m = showReadingHTML(t, m, body.String())
+		m.vp.SetYOffset(40)
+		m = keys(m, ks...)
+		if m.showHelp || m.showInfo {
+			t.Fatalf("%v: overlay still open", ks)
+		}
+		if got := m.vp.YOffset(); got != 40 {
+			t.Errorf("%v: offset %d after closing, want 40", ks, got)
+		}
+	}
+}

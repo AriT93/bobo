@@ -188,6 +188,7 @@ type Model struct {
 	cancel              context.CancelFunc
 	showHelp            bool
 	showInfo            bool     // i: page info overlay
+	overlayY            int      // page offset to restore when ? or i closes
 	infoLines           []string // overlay content, built when it opens
 	infoPrefix          string   // "y" or "s" pressed in the overlay; a digit picks a feed
 	fromCache           bool     // the page came from back/forward, not a load
@@ -579,6 +580,7 @@ func (m *Model) show(e *entry, y int) {
 	m.findTerm = ""
 	m.rerender()
 	m.vp.SetYOffset(y)
+	m.overlayY = y
 }
 
 func (m *Model) startInput(k inputKind, prompt, value string) tea.Cmd {
@@ -905,6 +907,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "?", "q", "esc", "enter":
 			m.showHelp = false
 			m.refresh()
+			m.vp.SetYOffset(m.overlayY)
 			return m, nil
 		}
 	}
@@ -926,6 +929,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "i":
 		m.openInfo()
 	case "?":
+		m.saveOverlayY()
 		m.showHelp = true
 		m.refresh()
 		m.vp.GotoTop()
