@@ -67,6 +67,7 @@ emacsclient = "emacsclient -s cfg"
 default = "https://cfg.example.org/?q=%s"
 `)
 	type want struct{ value, source string }
+	home, _ := os.UserHomeDir()
 	for _, tt := range []struct {
 		name   string
 		set    map[string]bool
@@ -104,6 +105,12 @@ default = "https://cfg.example.org/?q=%s"
 			func(s *settings) setting { return s.profile }, want{"/cfg/profile", "config"}},
 		{"export_dir env", nil, flagValues{}, map[string]string{"BOBO_EXPORT_DIR": "/env"}, full,
 			func(s *settings) setting { return s.exportDir }, want{"/env", "env BOBO_EXPORT_DIR"}},
+		{"export_dir tilde", nil, flagValues{}, nil, writeConfig(t, "[general]\nexport_dir = \"~/org\"\nprofile = \"~/p\"\n"),
+			func(s *settings) setting { return s.exportDir }, want{filepath.Join(home, "org"), "config"}},
+		{"profile tilde", nil, flagValues{}, nil, writeConfig(t, "[general]\nprofile = \"~/p\"\n"),
+			func(s *settings) setting { return s.profile }, want{filepath.Join(home, "p"), "config"}},
+		{"export_dir env tilde kept", nil, flagValues{}, map[string]string{"BOBO_EXPORT_DIR": "~/x"}, full,
+			func(s *settings) setting { return s.exportDir }, want{"~/x", "env BOBO_EXPORT_DIR"}},
 		{"export_dir config", nil, flagValues{}, nil, full,
 			func(s *settings) setting { return s.exportDir }, want{"/cfg/export", "config"}},
 		{"emacsclient env", nil, flagValues{}, map[string]string{"BOBO_EMACSCLIENT": "ec"}, full,
@@ -340,5 +347,25 @@ func TestWarmDumpKeyword(t *testing.T) {
 	out, _, err := dumpBoth(t, "-config", path, "-chrome", "/nonexistent/chrome", "loc: words")
 	if err != nil || !strings.Contains(out, "Page one") {
 		t.Fatalf("daemon did not serve the keyword: %v %q", err, out)
+	}
+}
+
+// The example config loads cleanly and matches the copy in the README.
+func TestConfigExample(t *testing.T) {
+	resetUI(t)
+	example, err := os.ReadFile("contrib/config.example.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readme), "```toml\n"+string(example)+"```\n") {
+		t.Error("README.md Configuration example differs from contrib/config.example.toml")
+	}
+	_, stderr, err := runCapture(t, "-config", "contrib/config.example.toml", "-print-config")
+	if err != nil || stderr != "" {
+		t.Errorf("example config: %v %q", err, stderr)
 	}
 }

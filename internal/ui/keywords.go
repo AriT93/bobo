@@ -31,21 +31,29 @@ func SetKeywords(m map[string]string) error {
 	next := maps.Clone(DefaultKeywords)
 	for _, name := range slices.Sorted(maps.Keys(m)) {
 		tmpl := m[name]
-		if !keywordName.MatchString(name) {
-			return fmt.Errorf("keyword %q: name may only use letters, digits, - and _", name)
-		}
-		key := strings.ToLower(name)
-		if tmpl == "" {
-			delete(next, key)
-			continue
-		}
-		if err := ValidateSearchEngine(tmpl); err != nil {
+		if err := ValidateKeyword(name, tmpl); err != nil {
 			return fmt.Errorf("keyword %q: %w", name, err)
 		}
-		next[key] = tmpl
+		if key := strings.ToLower(name); tmpl == "" {
+			delete(next, key)
+		} else {
+			next[key] = tmpl
+		}
 	}
 	keywords = next
 	return nil
+}
+
+// ValidateKeyword reports whether name and tmpl make a usable keyword. An
+// empty tmpl is valid: it removes the keyword.
+func ValidateKeyword(name, tmpl string) error {
+	if !keywordName.MatchString(name) {
+		return fmt.Errorf("name may only use letters, digits, - and _")
+	}
+	if tmpl == "" {
+		return nil
+	}
+	return ValidateSearchEngine(tmpl)
 }
 
 // Keywords returns a copy of the keyword table in use.

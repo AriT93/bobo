@@ -5,6 +5,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -99,6 +100,16 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.profile = pick(set["profile"], fv.profile, "", getenv, g.Profile, "")
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
+	// The shell expands ~ in flags and env vars; do the same for the file.
+	for _, st := range []*setting{&s.profile, &s.exportDir} {
+		if st.source == "config" && strings.HasPrefix(st.value, "~/") {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return nil, cliError{2, fmt.Errorf("config %s: %w", path, err)}
+			}
+			st.value = filepath.Join(home, st.value[2:])
+		}
+	}
 	s.search = pick(set["search"], fv.search, "BOBO_SEARCH", getenv, f.Search.Default, ui.SearchURL)
 
 	// An explicit -search is validated even when empty. An empty
