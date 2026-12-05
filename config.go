@@ -1,0 +1,170 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+
+	"git.turetzky.org/ari/bobo/internal/config"
+	"git.turetzky.org/ari/bobo/internal/ui"
+)
+
+// setting is one effective value and where it came from: "flag",
+// "env NAME", "config", or "default".
+type setting struct {
+	value, source string
+}
+
+// settings is the effective configuration after applying the precedence
+// flag > env var > config file > default.
+type settings struct {
+	path                      string // config file; "" when disabled
+	missing                   bool   // the default config file does not exist
+	images, colors, width     setting
+	profile, exportDir, emacs setting
+	search                    setting
+	keywords                  map[string]string // effective table, after validation
+	keywordSource             map[string]string // "default" or "config"
+	warnings                  []string
+}
+
+// flagValues are the flag values that the config file can also set.
+type flagValues struct {
+	config, images, colors, profile, search string
+	width                                   int
+}
+
+// pick applies flag > env > config > default. An empty env var counts as
+// unset, as before the config file existed.
+func pick(flagSet bool, flagVal, envKey string, getenv func(string) string, cfg *string, def string) setting {
+	switch {
+	case flagSet:
+		return setting{flagVal, "flag"}
+	case envKey != "" && getenv(envKey) != "":
+		return setting{getenv(envKey), "env " + envKey}
+	case cfg != nil:
+		return setting{*cfg, "config"}
+	}
+	return setting{def, "default"}
+}
+
+// loadSettings reads the config file and resolves every setting it can
+// hold. Every error is a usage error (exit 2) that names the file and key.
+// It also installs the search engine and keywords in package ui.
+func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string) (*settings, error) {
+	path, explicit, err := config.Path(fv.config, set["config"], getenv)
+	if err != nil {
+		return nil, cliError{2, err}
+	}
+	f, warnings, err := config.Load(path, explicit)
+	if err != nil {
+		return nil, cliError{2, err}
+	}
+	g := f.General
+	s := &settings{path: path, warnings: warnings}
+	if path != "" && !explicit {
+		if _, err := os.Stat(path); err != nil {
+			s.missing = true
+		}
+	}
+	bad := func(key, format string, a ...any) error {
+		return cliError{2, fmt.Errorf("config %s: %s: %s", path, key, fmt.Sprintf(format, a...))}
+	}
+
+	s.images = pick(set["images"], fv.images, "BOBO_IMAGES", getenv, g.Images, "auto")
+	if g.Images != nil {
+		if _, ok := ui.ParseImageMode(*g.Images); !ok {
+			return nil, bad("general.images", "accepts auto, on, or off")
+		}
+	}
+	s.colors = pick(set["colors"], fv.colors, "BOBO_COLORS", getenv, g.Colors, "auto")
+	if g.Colors != nil {
+		if _, ok := colorProfile(*g.Colors, ""); !ok {
+			return nil, bad("general.colors", "accepts auto, truecolor, 256, 16, or none")
+		}
+	}
+	var cfgWidth *string
+	if g.Width != nil {
+		if *g.Width <= 0 {
+			return nil, bad("general.width", "must be positive")
+		}
+		w := strconv.Itoa(*g.Width)
+		cfgWidth = &w
+	}
+	s.width = pick(set["width"], strconv.Itoa(fv.width), "", getenv, cfgWidth, "80")
+	s.profile = pick(set["profile"], fv.profile, "", getenv, g.Profile, "")
+	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
+	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
+	s.search = pick(set["search"], fv.search, "BOBO_SEARCH", getenv, f.Search.Default, ui.SearchURL)
+
+	// An explicit -search is validated even when empty. An empty
+	// $BOBO_SEARCH falls through to the config file or the default.
+	if err := ui.SetSearchEngine(s.search.value); err != nil {
+		if s.search.source == "config" {
+			return nil, bad("search.default", "%v", err)
+		}
+		return nil, cliError{2, fmt.Errorf("-search / BOBO_SEARCH: %w", err)}
+	}
+	for _, name := range slices.Sorted(maps.Keys(f.Search.Keywords)) {
+		if err := ui.ValidateKeyword(name, f.Search.Keywords[name]); err != nil {
+			return nil, bad("search.keywords."+name, "%v", err)
+		}
+	}
+	if err := ui.SetKeywords(f.Search.Keywords); err != nil {
+		return nil, bad("search.keywords", "%v", err)
+	}
+	s.keywords = ui.Keywords()
+	s.keywordSource = map[string]string{}
+	for name := range s.keywords {
+		s.keywordSource[name] = "default"
+		if hasKeyFold(f.Search.Keywords, name) {
+			s.keywordSource[name] = "config"
+		}
+	}
+	return s, nil
+}
+
+func hasKeyFold(m map[string]string, name string) bool {
+	for k := range m {
+		if strings.EqualFold(k, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// printConfig writes the effective configuration as TOML, with each
+// value's source in a trailing comment.
+func printConfig(w io.Writer, s *settings) error {
+	var b strings.Builder
+	if s.path == "" {
+		b.WriteString("# config file: none\n")
+	} else if s.missing {
+		fmt.Fprintf(&b, "# config file: %s (not found)\n", s.path)
+	} else {
+		fmt.Fprintf(&b, "# config file: %s\n", s.path)
+	}
+	line := func(key, value, source string) {
+		fmt.Fprintf(&b, "%s = %s  # %s\n", key, value, source)
+	}
+	str := func(key string, st setting) { line(key, strconv.Quote(st.value), st.source) }
+	b.WriteString("\n[general]\n")
+	str("images", s.images)
+	str("colors", s.colors)
+	line("width", s.width.value, s.width.source)
+	str("profile", s.profile)
+	str("export_dir", s.exportDir)
+	str("emacsclient", s.emacs)
+	b.WriteString("\n[search]\n")
+	str("default", s.search)
+	b.WriteString("\n[search.keywords]\n")
+	for _, name := range slices.Sorted(maps.Keys(s.keywords)) {
+		str(name, setting{s.keywords[name], s.keywordSource[name]})
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
+}
