@@ -129,6 +129,7 @@ type, label and value. JSON adds controls.
 With \-dump, run actions separated by ";" on the page, then dump the result:
 fill N=TEXT, select N=VALUE, check N, uncheck N, click N, submit N, wait CSS,
 waitnav [DURATION].
+Write \e; for a literal ";" in a value, as in fill 1=a\e;b.
 Password fields refuse fill. A bad action or unknown number exits 2.
 Actions apply to a sign-in popup until it closes. App links and refused
 local network access are reported on stderr.

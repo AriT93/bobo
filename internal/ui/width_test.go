@@ -154,3 +154,42 @@ func TestCenteredTableClipsAtPaneEdge(t *testing.T) {
 		}
 	}
 }
+
+func TestNarrowingKeepsTopLine(t *testing.T) {
+	m := New(Config{MaxWidth: 96, Mode: reader.Page, Images: ImagesOff})
+	m = resizeReadingModel(m, 100)
+	var body strings.Builder
+	for i := range 60 {
+		fmt.Fprintf(&body, "<p>Section %02d. %s</p>", i, strings.Repeat("The same sentence comes back in every section of this long page. ", 5))
+	}
+	m = showReadingHTML(t, m, body.String())
+	top := -1
+	for i, line := range m.cur.res.Plain {
+		if strings.HasPrefix(line, "Section 36") {
+			top = i + 2 // inside the paragraph
+			break
+		}
+	}
+	m.vp.SetYOffset(top + m.headerLines())
+	want := m.cur.res.Plain[top]
+	section := func() string {
+		for i := m.vp.YOffset() - m.headerLines(); i >= 0; i-- {
+			if l := m.cur.res.Plain[i]; strings.HasPrefix(l, "Section ") {
+				return l[:10]
+			}
+		}
+		return ""
+	}
+	for range 5 {
+		m, _ = press(m, "-")
+		if got := section(); got != "Section 36" {
+			t.Fatalf("width %d: top line is in %q, want Section 36", m.textWidth(), got)
+		}
+	}
+	for range 5 {
+		m, _ = press(m, "+")
+	}
+	if got := m.cur.res.Plain[m.vp.YOffset()-m.headerLines()]; got != want {
+		t.Errorf("after - x5 and + x5 the top line is\n%q\nwant\n%q", got, want)
+	}
+}

@@ -106,3 +106,26 @@ func TestMarkdownTitleFallbacks(t *testing.T) {
 		t.Error("unterminated front matter used")
 	}
 }
+
+func TestMarkdownTitleHeadingNotRepeated(t *testing.T) {
+	base, _ := url.Parse("https://example.com/doc.md")
+	for _, tc := range []struct{ src, title string }{
+		{"# Markdown Doc\n\ntext", "Markdown Doc"},
+		{"---\ntitle: Markdown Doc\n---\n# Markdown Doc\n\ntext", "Markdown Doc"},
+	} {
+		out, m, err := convertMarkdown([]byte(tc.src), base)
+		if err != nil || m.Title != tc.title {
+			t.Fatalf("%q: title %q, err %v", tc.src, m.Title, err)
+		}
+		if strings.Contains(out, "<h1>") {
+			t.Errorf("%q: title heading repeated in body:\n%s", tc.src, out)
+		}
+	}
+	// A heading that is not the first block, or differs from the front
+	// matter title, stays.
+	for _, src := range []string{"intro\n\n# Later\n", "---\ntitle: Other\n---\n# Heading\n"} {
+		if out, _, _ := convertMarkdown([]byte(src), base); !strings.Contains(out, "<h1>") {
+			t.Errorf("%q: heading dropped:\n%s", src, out)
+		}
+	}
+}

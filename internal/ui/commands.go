@@ -353,7 +353,7 @@ func (m *Model) openTarget() tea.Cmd {
 // does not wait for it. A GUI browser can keep running after bobo exits.
 func StartDetached(argv []string) error {
 	cmd := exec.Command(argv[0], argv[1:]...)
-	setProcessGroup(cmd)
+	newProcessGroup(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}

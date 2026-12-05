@@ -34,8 +34,10 @@ func runServe(bopts browser.Options, idle time.Duration) error {
 	defer host.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	fmt.Fprintf(os.Stderr, "bobo: serving on %s, exits after %s idle\n", warm.SocketPath(dir), idle)
-	return warm.Serve(ctx, warm.Config{Dir: dir, Idle: idle, Handler: warmHandler(host, archive.Client{Version: version})})
+	ready := func(path string) {
+		fmt.Fprintf(os.Stderr, "bobo: serving on %s, exits after %s idle\n", path, idle)
+	}
+	return warm.Serve(ctx, warm.Config{Dir: dir, Idle: idle, Handler: warmHandler(host, archive.Client{Version: version}), Ready: ready})
 }
 
 // warmHandler serves disk snapshots and opens an isolated browser context

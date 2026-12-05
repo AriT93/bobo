@@ -97,7 +97,12 @@ func TestDumpPagingReassemblesOutput(t *testing.T) {
 					assembled.WriteString(out)
 					break
 				}
-				assembled.WriteString(out[:start])
+				// The trailer is on its own line after a line break that
+				// bobo adds.
+				if start == 0 || out[start-1] != '\n' {
+					t.Fatalf("trailer shares a line with content: %q", out)
+				}
+				assembled.WriteString(out[:start-1])
 				var size, total, next int
 				if _, err := fmt.Sscanf(out[start:], "[truncated: %d of %d chars; next -offset %d]", &size, &total, &next); err != nil ||
 					next <= offset || next-offset != size || size > 90 || total != len([]rune(full)) {

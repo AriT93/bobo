@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/reader"
@@ -130,5 +131,35 @@ func TestInfoSubscribeUnset(t *testing.T) {
 	t.Setenv("BOBO_SUBSCRIBE_CMD", "true")
 	if m, _ = press(m, "s"); m.infoPrefix != "s" {
 		t.Errorf("env command not used: %q", m.status)
+	}
+}
+
+func TestClosingOverlayKeepsPosition(t *testing.T) {
+	var body strings.Builder
+	for i := range 80 {
+		body.WriteString("<p>Paragraph " + strings.Repeat("x", i%7) + " of a long page.</p>")
+	}
+	for _, ks := range [][]string{{"?", "?"}, {"?", "esc"}, {"i", "i"}, {"i", "esc"}, {"i", "q"}, {"?", "i", "i"}} {
+		m := New(Config{Mode: reader.Page, Images: ImagesOff})
+		m = resizeReadingModel(m, 100)
+		m = showReadingHTML(t, m, body.String())
+		m.vp.SetYOffset(40)
+		m = keys(m, ks...)
+		if m.showHelp || m.showInfo {
+			t.Fatalf("%v: overlay still open", ks)
+		}
+		if got := m.vp.YOffset(); got != 40 {
+			t.Errorf("%v: offset %d after closing, want 40", ks, got)
+		}
+	}
+}
+
+func TestInfoSourceDiskCache(t *testing.T) {
+	m := infoModel(t, Config{})
+	m.cur.page.Cached = true
+	m.cur.page.FetchedAt = time.Now().Add(-90 * time.Second)
+	m, _ = press(m, "i")
+	if text := viewText(m); !strings.Contains(text, "Source     disk cache, captured 1m ago") {
+		t.Errorf("overlay lacks the disk cache source:\n%s", text)
 	}
 }

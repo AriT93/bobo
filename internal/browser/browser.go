@@ -675,6 +675,16 @@ func (b *Browser) capture(ctx context.Context, url string, start time.Time) (*Pa
  const clone = root ? root.cloneNode(true) : null;
  if (clone) {
    clone.querySelectorAll('input[type="password" i]').forEach(el => el.removeAttribute("value"));
+   // Copy typed and chosen values into the snapshot so page view shows
+   // them. fields already blanks credential values.
+   for (const f of fields) {
+     const live = document.querySelector(f.selector), copy = clone.querySelector(f.selector);
+     if (!live || !copy) continue;
+     if (f.type === "checkbox" || f.type === "radio") copy.toggleAttribute("checked", f.checked);
+     else if (f.type === "select") copy.querySelectorAll("option").forEach((o, i) => { if (live.options[i] && live.options[i].selected !== live.options[i].defaultSelected) o.toggleAttribute("selected", live.options[i].selected); });
+     else if (f.type === "textarea") { if (copy.textContent !== f.value) copy.textContent = f.value; }
+     else if (!["password","submit","button","reset","image"].includes(f.type) && (copy.getAttribute("value") || "") !== f.value) copy.setAttribute("value", f.value);
+   }
    // Keep rendered anchor labels for pagination. innerText alone falls
    // back to textContent on elements with display:none.
    const anchors = root.querySelectorAll("a[href]");

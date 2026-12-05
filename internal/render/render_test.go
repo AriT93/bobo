@@ -13,7 +13,9 @@ func TestRender(t *testing.T) {
 	cases := []struct{ name, input, want string }{
 		{"headings", `<h1>One</h1><h2>Two</h2><h6>Six</h6>`, "# One\n\n## Two\n\n###### Six"},
 		{"lists", `<ul><li>One</li><li>Two</li></ul><ol start="3"><li>Three</li><li>Four</li></ol>`, "• One\n• Two\n\n3. Three\n4. Four"},
-		{"nested lists", `<ul><li>Parent<ul><li>Child</li></ul>After</li><li>Next</li></ul>`, "• Parent\n\n    • Child\n\n  After\n• Next"},
+		{"nested lists", `<ul><li>Parent<ul><li>Child</li></ul>After</li><li>Next</li></ul>`, "• Parent\n    • Child\n  After\n• Next"},
+		{"blockquote", "<blockquote>\n<p>A blockquote.</p>\n</blockquote><p>After</p>", "│ A blockquote.\n\nAfter"},
+		{"blockquote paragraphs", "<blockquote><p>One</p><p>Two</p></blockquote>", "│ One\n│\n│ Two"},
 		{"pre", "<pre>\n a\t b\n  c\n</pre>", "   a     b\n    c"},
 		{"permalinks", `<h2>Heading<a href="#h">¶</a><a href="#h">#</a></h2><a href="#h">Section</a>`, "## Heading\n\nSection"},
 		{"table", `<table><tr><th>Name</th><th>Value</th></tr><tr><td>A</td><td>B</td></tr></table>`, "Name │ Value\n─────┼──────\nA    │ B"},

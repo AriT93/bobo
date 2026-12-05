@@ -94,3 +94,19 @@ func TestEnvDocumented(t *testing.T) {
 		}
 	}
 }
+
+// TestDoEscapeDocumented checks that -help and the man page say how to
+// put a ";" in a -do value.
+func TestDoEscapeDocumented(t *testing.T) {
+	_, usage, err := runCapture(t, "-help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(usage, `\;`) {
+		t.Error(`-help does not say that \; is a literal ";" in -do`)
+	}
+	// roff writes a backslash as \e.
+	if !strings.Contains(manText(t), `\e;`) {
+		t.Error(`packaging/deb/bobo.1 does not say that \; is a literal ";" in -do`)
+	}
+}

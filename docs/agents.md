@@ -167,7 +167,9 @@ or at N when it has none. For the next call, use the same URL and flags with
 inside a line longer than N, where it is used as is.
 
 - For plain or Markdown output, take K from the final `[truncated: N of M chars; next -offset K]`
-  line. Remove that line before concatenating output.
+  line. bobo adds a line break before that line, so it is always on its
+  own line. Remove the line and the line break before it, then
+  concatenate.
 - For JSON, follow `next_offset` for `markdown` or `text_next_offset` for
   `text`. Each field has its own cursor. `truncated` appears when either
   field has more lines. `total_chars` is the full Markdown character count.

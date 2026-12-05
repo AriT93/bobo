@@ -160,6 +160,7 @@ type loadedMsg struct {
 	loader        Loader
 	target        string // requested live URL for a navigation that failed
 	archiveLookup bool
+	fill          bool // a form value changed in place; nothing was submitted
 	action        bool // the result of a form action: watch the page next
 }
 
@@ -200,6 +201,8 @@ type Model struct {
 	cancel              context.CancelFunc
 	showHelp            bool
 	showInfo            bool     // i: page info overlay
+	overlayY            int      // page offset to restore when ? or i closes
+	reflowOff           int      // text offset kept across width changes
 	infoLines           []string // overlay content, built when it opens
 	infoPrefix          string   // "y" or "s" pressed in the overlay; a digit picks a feed
 	fromCache           bool     // the page came from back/forward, not a load
@@ -600,6 +603,7 @@ func (m *Model) show(e *entry, y int) {
 	m.findTerm = ""
 	m.rerender()
 	m.vp.SetYOffset(y)
+	m.overlayY = y
 }
 
 func (m *Model) startInput(k inputKind, prompt, value string) tea.Cmd {
@@ -740,15 +744,23 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		resumed := ""
 		if msg.reload && m.cur != nil {
 			y = m.vp.YOffset()
+			sel := m.selected
 			msg.entry.mode = m.cur.mode
 			m.cur = msg.entry
 			m.show(msg.entry, y)
+			if msg.fill && sel <= len(msg.entry.res.Links) {
+				m.selected = sel
+				m.refresh()
+				m.vp.SetYOffset(y)
+			}
 		} else {
 			m.pushHistory(msg.entry)
 			m.show(msg.entry, y)
 			resumed = m.resume()
 		}
 		switch {
+		case msg.fill && msg.reload:
+			m.setStatus("form updated, not submitted", false)
 		case msg.entry.page.Doc.Kind == docs.PDF:
 			m.setStatus(resumed, false)
 			resumed = ""
@@ -968,6 +980,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "?", "q", "esc", "enter":
 			m.showHelp = false
 			m.refresh()
+			m.vp.SetYOffset(m.overlayY)
 			return m, nil
 		}
 	}
@@ -989,6 +1002,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "i":
 		m.openInfo()
 	case "?":
+		m.saveOverlayY()
 		m.showHelp = true
 		m.refresh()
 		m.vp.GotoTop()
@@ -1382,7 +1396,11 @@ func (m Model) View() tea.View {
 		if m.followedPage != "" {
 			target = m.followedPage
 		}
-		bottom = styleDim.Render(truncate("loading "+target+" … (esc cancels)", m.width))
+		text := "loading " + target
+		if target == formUpdate {
+			text = "updating form"
+		}
+		bottom = styleDim.Render(truncate(text+" … (esc cancels)", m.width))
 	default:
 		right := ""
 		if m.tourLen > 0 {
@@ -1400,15 +1418,7 @@ func (m Model) View() tea.View {
 			left = pages
 		}
 		if m.cur != nil && m.cur.page != nil && m.cur.page.Cached {
-			age := max(0, time.Since(m.cur.page.FetchedAt)).Truncate(time.Second)
-			ageText := age.String()
-			switch {
-			case age >= time.Hour:
-				ageText = fmt.Sprintf("%dh", age/time.Hour)
-			case age >= time.Minute:
-				ageText = fmt.Sprintf("%dm", age/time.Minute)
-			}
-			badge := "cached " + ageText + " ago"
+			badge := "cached " + cacheAge(m.cur.page.FetchedAt) + " ago"
 			if left != "" {
 				left = badge + " · " + left
 			} else {

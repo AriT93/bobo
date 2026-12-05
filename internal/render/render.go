@@ -260,6 +260,10 @@ func (b *builder) walkNode(n *html.Node) {
 		if typ == "checkbox" || typ == "radio" {
 			label = typ + " " + label
 		}
+		shown := label
+		if v, ok := controlValue(n, typ); ok {
+			shown += ": " + v
+		}
 		prev := b.linkN
 		if id := attr(n, "data-bobo-id"); id != "" && attr(n, "disabled") == "" && !hasAttr(n, "disabled") {
 			num := len(b.doc.Links) + 1
@@ -268,7 +272,7 @@ func (b *builder) walkNode(n *html.Node) {
 		} else {
 			b.linkN = 0
 		}
-		b.add("["+Sanitize(label)+"]", kItalic, true)
+		b.add("["+Sanitize(shown)+"]", kItalic, true)
 		if b.linkN != 0 {
 			b.add(RefMarker(b.linkN), kRef, false)
 		}
@@ -310,8 +314,9 @@ func (b *builder) walkNode(n *html.Node) {
 	}
 
 	para, line := paraBlocks[n.DataAtom], lineBlocks[n.DataAtom]
-	if b.opts.MarkdownLinks != nil && (n.DataAtom == atom.Ul || n.DataAtom == atom.Ol) && nestedList(n) {
-		para = false
+	if (n.DataAtom == atom.Ul || n.DataAtom == atom.Ol) && nestedList(n) {
+		// A nested list starts on the line after its parent item.
+		para, line = false, b.opts.MarkdownLinks == nil
 	}
 	switch {
 	case para:
@@ -418,8 +423,9 @@ func (b *builder) walkNode(n *html.Node) {
 
 	b.children(n)
 
-	if b.opts.MarkdownLinks != nil && n.DataAtom == atom.Blockquote {
+	if n.DataAtom == atom.Blockquote {
 		b.flush()
+		// Drop the quote's trailing blank line, which still has the bar.
 		if last := len(b.doc.Plain) - 1; last >= 0 && b.doc.Plain[last] == strings.TrimRight(b.prefix(false), " ") {
 			b.doc.Plain = b.doc.Plain[:last]
 			b.doc.Lines = b.doc.Lines[:last]
@@ -678,7 +684,7 @@ func (b *builder) blank() {
 		return
 	}
 	p := strings.TrimRight(b.prefix(false), " ")
-	if b.opts.MarkdownLinks != nil && b.doc.Plain[len(b.doc.Plain)-1] == p {
+	if b.doc.Plain[len(b.doc.Plain)-1] == p {
 		return
 	}
 	if b.opts.Color && p != "" {
@@ -893,4 +899,73 @@ func hasAttr(n *html.Node, key string) bool {
 		}
 	}
 	return false
+}
+
+// controlValueLen caps a value shown inside a form control's brackets.
+const controlValueLen = 30
+
+// controlValue returns the state a form control shows after its label:
+// on or off for a checkbox or radio button, the chosen option of a
+// select, or the text of a field. Password values never show.
+func controlValue(n *html.Node, typ string) (string, bool) {
+	switch {
+	case n.DataAtom == atom.Button:
+		return "", false
+	case typ == "checkbox" || typ == "radio":
+		if hasAttr(n, "checked") {
+			return "on", true
+		}
+		return "off", true
+	case n.DataAtom == atom.Select:
+		var first, chosen *html.Node
+		var walk func(*html.Node)
+		walk = func(c *html.Node) {
+			for c = c.FirstChild; c != nil; c = c.NextSibling {
+				if c.Type == html.ElementNode && c.DataAtom == atom.Option {
+					if first == nil {
+						first = c
+					}
+					if hasAttr(c, "selected") {
+						chosen = c
+					}
+				} else {
+					walk(c)
+				}
+			}
+		}
+		walk(n)
+		if chosen == nil {
+			chosen = first
+		}
+		if chosen == nil {
+			return "", false
+		}
+		return shortValue(firstNonEmpty(attr(chosen, "label"), strings.TrimSpace(textContent(chosen))))
+	case n.DataAtom == atom.Textarea:
+		text := strings.TrimSpace(textContent(n))
+		first, rest, _ := strings.Cut(text, "\n")
+		v, ok := shortValue(first)
+		if ok && strings.TrimSpace(rest) != "" && !strings.HasSuffix(v, "…") {
+			v += " …"
+		}
+		return v, ok
+	}
+	switch typ {
+	case "password", "submit", "button", "reset", "image", "file", "range", "color":
+		return "", false
+	}
+	return shortValue(attr(n, "value"))
+}
+
+// shortValue folds whitespace and keeps the first controlValueLen
+// characters. An empty value shows nothing.
+func shortValue(v string) (string, bool) {
+	r := []rune(strings.Join(strings.Fields(v), " "))
+	if len(r) == 0 {
+		return "", false
+	}
+	if len(r) > controlValueLen {
+		return string(r[:controlValueLen]) + "…", true
+	}
+	return string(r), true
 }

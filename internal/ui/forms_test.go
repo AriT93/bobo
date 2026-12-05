@@ -118,3 +118,32 @@ func TestControlTextareaAndSelect(t *testing.T) {
 		t.Fatal("wrong option activated")
 	}
 }
+
+func TestControlFillKeepsSelection(t *testing.T) {
+	m, fb := formModel(t, "text")
+	fb.after = page("https://example.com/login", `<p><a href="/a">a</a> <input data-bobo-id="1" name="q"> <input type="submit" data-bobo-id="2"></p>`)
+	fb.after.Fields = m.cur.page.Fields
+	fill := func(m Model) Model {
+		m = run(m, m.openControl(fb.fields[0].Selector))
+		m.form.text.SetValue("words")
+		mm, cmd := m.Update(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
+		m = mm.(Model)
+		if strings.Contains(m.View().Content, "form action") || strings.Contains(m.View().Content, "loading") {
+			t.Errorf("ctrl+s status reads like a load or submit:\n%s", m.View().Content)
+		}
+		return run(m, cmd)
+	}
+	m = fill(m) // now the page shows the control as [2]
+	m.selected = 2
+	m.refresh()
+	m = fill(m)
+	if m.selected != 2 {
+		t.Errorf("selection %d after ctrl+s, want 2", m.selected)
+	}
+	if fb.submit != "" {
+		t.Error("ctrl+s submitted the form")
+	}
+	if !strings.Contains(m.status, "not submitted") {
+		t.Errorf("status %q does not say the form was not submitted", m.status)
+	}
+}

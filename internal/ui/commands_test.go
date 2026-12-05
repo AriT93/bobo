@@ -236,3 +236,25 @@ func TestOpener(t *testing.T) {
 		t.Errorf("env opener: %q", got)
 	}
 }
+
+func TestStartDetachedRunsCommand(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "opened")
+	script := filepath.Join(t.TempDir(), "opener.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s' \"$1\" > \""+out+"\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := StartDetached([]string{script, "https://example.com/"}); err != nil {
+		t.Fatalf("StartDetached: %v", err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		b, err := os.ReadFile(out)
+		if err == nil && string(b) == "https://example.com/" {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("opener did not run: %q, %v", b, err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}

@@ -69,6 +69,13 @@ func Normalize(in string) string {
 	return strings.Replace(searchEngine, "%s", url.QueryEscape(in), 1)
 }
 
+// IsSearch reports whether Normalize turns in into a web search: it is
+// not a keyword, URL, existing file or host name.
+func IsSearch(in string) bool {
+	in = strings.TrimSpace(in)
+	return in != "" && Normalize(in) == strings.Replace(searchEngine, "%s", url.QueryEscape(in), 1)
+}
+
 func looksLikeHost(s string) bool {
 	host := s
 	if i := strings.IndexAny(host, "/?#"); i >= 0 {

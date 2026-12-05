@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -56,8 +57,15 @@ func TestConvert(t *testing.T) {
 func TestMissingPoppler(t *testing.T) {
 	t.Setenv("BOBO_PDFTOTEXT", filepath.Join(t.TempDir(), "not-installed"))
 	_, err := Convert(context.Background(), strings.NewReader(""), Options{})
-	if err == nil || !strings.Contains(err.Error(), "poppler-utils") {
-		t.Fatalf("expected dependency error, got %v", err)
+	want := "PDF conversion requires Poppler"
+	switch runtime.GOOS {
+	case "linux":
+		want += " (apt install poppler-utils)"
+	case "darwin":
+		want += " (brew install poppler)"
+	}
+	if !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), want) {
+		t.Fatalf("expected missing dependency error with %q, got %v", want, err)
 	}
 }
 
@@ -88,5 +96,23 @@ func TestRenderJoinsHyphenatedLineBreak(t *testing.T) {
 	want := "<main><h2>Page 1</h2><p>An example continues.</p><p>Next paragraph.</p></main>"
 	if got != want {
 		t.Fatalf("rendered %q, want %q", got, want)
+	}
+}
+
+func TestPageRangeError(t *testing.T) {
+	for _, tc := range []struct {
+		r    PageRange
+		want string
+	}{
+		{PageRange{5, 5}, "invalid PDF page range 5: the PDF has 4 pages"},
+		{PageRange{3, 6}, "invalid PDF page range 3-6: the PDF has 4 pages"},
+	} {
+		err := pageRangeError(tc.r, 4)
+		if !errors.Is(err, ErrPageRange) || err.Error() != tc.want {
+			t.Errorf("%v: got %v, want %q", tc.r, err, tc.want)
+		}
+	}
+	if got := pageRangeError(PageRange{2, 2}, 1).Error(); got != "invalid PDF page range 2: the PDF has 1 page" {
+		t.Errorf("one page: %q", got)
 	}
 }

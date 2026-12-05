@@ -2,6 +2,7 @@ package browser
 
 import (
 	"context"
+	"reflect"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -520,6 +521,18 @@ func TestInteractiveControls(t *testing.T) {
 	if err != nil || got != `["two\nlines","b",true,true,true]` {
 		t.Fatalf("state=%s err=%v", got, err)
 	}
+	page, err = b.Snapshot(ctx, 10*time.Second, 100*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`<option value="b" selected="">`, `id="check" type="checkbox" data-bobo-id="3" checked=""`, ">two\nlines</textarea>"} {
+		if !strings.Contains(page.HTML, want) {
+			t.Errorf("snapshot lacks live state %q:\n%s", want, page.HTML)
+		}
+	}
+	if strings.Contains(page.HTML, "never-export-this") {
+		t.Fatal("password value in snapshot")
+	}
 	if err := b.Activate(ctx, fields["go"], nil); err != nil {
 		t.Fatal(err)
 	}
@@ -629,5 +642,25 @@ func TestSubmitRefusesInvalidIdentity(t *testing.T) {
 	actions, err = chromedp.Run(b.tab, chromedp.Evaluate[int](`window.actions`))
 	if err != nil || actions != 1 {
 		t.Fatalf("fresh identity did not dispatch Enter: %d %v", actions, err)
+	}
+}
+
+func TestFieldLabelsSkipControlText(t *testing.T) {
+	srv := htmlServer(`<form><label>Lang <select name="lang"><option value="en">en</option><option value="de">Deutsch</option></select></label>
+ <label>Note <textarea name="note">draft text</textarea></label>
+ <label>Search <input name="q"></label></form>`)
+	defer srv.Close()
+	b := newTestBrowser(t)
+	page, err := b.Load(context.Background(), srv.URL, 20*time.Second, 100*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range page.Fields {
+		got[f.Name] = f.Label
+	}
+	want := map[string]string{"lang": "Lang", "note": "Note", "q": "Search"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("labels %v, want %v", got, want)
 	}
 }

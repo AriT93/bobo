@@ -11,10 +11,8 @@ autolink: https://example.com/page[2].
 ## Lists
 
 • one
-
     • nested a
     • nested b
-
 • two
 
 1. first

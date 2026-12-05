@@ -25,6 +25,9 @@ type Config struct {
 	// returns. Zero or negative means DefaultIdle.
 	Idle    time.Duration
 	Handler Handler
+	// Ready, if set, is called with the socket path once Serve listens.
+	// It is not called when another daemon is running.
+	Ready func(path string)
 	// AllowUID is the only peer UID served. Nil means this process's
 	// effective UID. Tests set it to prove other UIDs are refused.
 	AllowUID *uint32
@@ -72,6 +75,12 @@ func Serve(ctx context.Context, cfg Config) error {
 	if cfg.Handler == nil {
 		return errors.New("warm: no handler")
 	}
+	path := SocketPath(cfg.Dir)
+	// Filesystem socket addresses reserve one byte for the terminating NUL.
+	limit := len(syscall.RawSockaddrUnix{}.Path) - 1
+	if len(path) > limit {
+		return fmt.Errorf("unix socket path too long (%d bytes, limit %d): %q", len(path), limit, path)
+	}
 	idle := cfg.Idle
 	if idle <= 0 {
 		idle = DefaultIdle
@@ -100,7 +109,6 @@ func Serve(ctx context.Context, cfg Config) error {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return errors.New("a bobo daemon is already running")
 	}
-	path := SocketPath(cfg.Dir)
 	if c, err := net.DialTimeout("unix", path, time.Second); err == nil {
 		c.Close()
 		return errors.New("a bobo daemon is already running")
@@ -119,6 +127,9 @@ func Serve(ctx context.Context, cfg Config) error {
 	if err := os.Chmod(path, 0o600); err != nil {
 		ln.Close()
 		return err
+	}
+	if cfg.Ready != nil {
+		cfg.Ready(path)
 	}
 
 	var (
