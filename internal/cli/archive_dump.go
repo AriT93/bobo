@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -49,7 +48,7 @@ func loadDumpPage(env *dumpIO, da *dumpAuth, target string, mode reader.Mode, wi
 		}
 	}
 
-	snapshotURL, timestamp, err := env.archive.Closest(context.Background(), target, "")
+	snapshotURL, timestamp, err := env.archive.Closest(env.context(), target, "")
 	if err == nil {
 		// The credentials belong to the live origin, never to the archive.
 		da.begin("")

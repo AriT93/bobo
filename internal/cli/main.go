@@ -113,6 +113,8 @@ func runBrowserCommand(opts options, archives archive.Client) error {
 }
 
 func runDumpCommand(opts options, bopts browser.Options, archives archive.Client) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	if opts.warm != nil {
 		req := *opts.warm
 		req.URLs = opts.batch
@@ -134,7 +136,7 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 
 	events := newDumpEvents(os.Stderr)
 	defer events.close()
-	stdio := dumpIO{out: os.Stdout, errw: events, cache: opts.cache, documents: bopts.Documents,
+	stdio := dumpIO{ctx: ctx, out: os.Stdout, errw: events, cache: opts.cache, documents: bopts.Documents,
 		open: func() (*browser.Browser, error) { return browser.New(bopts) }, archive: archives}
 
 	target := ui.Normalize(opts.target)
@@ -447,12 +449,20 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 // dumpIO is where a dump writes and how it gets its browser: the process's
 // stdio and a private Chromium, or buffers and a warm daemon's session.
 type dumpIO struct {
+	ctx       context.Context
 	out, errw io.Writer
 	open      func() (*browser.Browser, error)
 	archive   archive.Client
 	cache     pagecache.Policy
 	documents docs.Options
 	lb        *lazyBrowser
+}
+
+func (d *dumpIO) context() context.Context {
+	if d.ctx == nil {
+		return context.Background()
+	}
+	return d.ctx
 }
 
 func (d *dumpIO) close() {
@@ -467,7 +477,7 @@ func (d *dumpIO) close() {
 // a fresh load would wait for. A refused sign-in takes precedence over the
 // load error it caused.
 func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live bool) (*browser.Page, error) {
-	if p, local, err := browser.LocalDocumentWithOptions(context.Background(), url, d.documents); local {
+	if p, local, err := browser.LocalDocumentWithOptions(d.context(), url, d.documents); local {
 		return p, err
 	}
 	if d.lb == nil {
@@ -483,7 +493,7 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 	if err != nil {
 		return nil, err
 	}
-	p, err := b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
+	p, err := b.LoadWaitFor(d.context(), url, timeout, settle, waitFor)
 	if aerr := da.err(); aerr != nil {
 		return nil, aerr
 	}
@@ -539,7 +549,7 @@ func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width in
 		if p.Doc.Kind != docs.HTML || d.lb == nil || d.lb.b == nil {
 			return nil, nil, nil, cliError{2, fmt.Errorf("-do needs a web page, not a document")}
 		}
-		p, err = runActions(d.lb.b, p, do.actions, width, timeout, settle, do.waitLogin, rule, da)
+		p, err = runActions(d.context(), d.lb.b, p, do.actions, width, timeout, settle, do.waitLogin, rule, da)
 	}
 	if errors.Is(err, pdf.ErrPageRange) {
 		return nil, nil, nil, cliError{2, fmt.Errorf("-pages: %w", err)}
@@ -604,11 +614,28 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		}
 		return openCaptured(do, path)
 	}
+	if err := writeDumpOutput(&env, url, p, parsed, res, snapshot, rule.ID, do, jsonOut, false); err != nil {
+		if jsonOut {
+			return err
+		}
+		return cliError{3, fmt.Errorf("write output: %w", err)}
+	}
+	return nil
+}
+
+// writeDumpOutput applies the output decisions shared by a single dump and a
+// batch item. batchItem adds the URL heading used by plain multi-URL output.
+func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Parsed, res *reader.Result, snapshot dumpSnapshot, siteRule string, do dumpOpts, jsonOut, batchItem bool) error {
 	if jsonOut {
-		return do.writeJSON(env.out, url, p, res, snapshot.timestamp, rule.ID)
+		return do.writeJSON(env.out, url, p, res, snapshot.timestamp, siteRule)
+	}
+	if batchItem {
+		if _, err := fmt.Fprintf(env.out, "=== %s ===\n", url); err != nil {
+			return err
+		}
 	}
 	if err := do.writeBody(env.out, p, parsed, res); err != nil {
-		return cliError{3, fmt.Errorf("write output: %w", err)}
+		return err
 	}
 	fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 	return nil
@@ -709,18 +736,11 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 			continue
 		}
 		var werr error
-		switch {
-		case jsonOut:
-			werr = do.writeJSON(env.out, u, p, res, snapshot.timestamp, rule.ID)
-		default:
-			sep := "=== " + u + " ===\n"
-			if i > 0 {
-				sep = "\n" + sep
-			}
-			if _, werr = io.WriteString(env.out, sep); werr == nil {
-				werr = do.writeBody(env.out, p, parsed, res)
-			}
-			fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
+		if !jsonOut && i > 0 {
+			_, werr = io.WriteString(env.out, "\n")
+		}
+		if werr == nil {
+			werr = writeDumpOutput(&env, u, p, parsed, res, snapshot, rule.ID, do, jsonOut, !jsonOut)
 		}
 		if werr != nil {
 			return cliError{3, fmt.Errorf("write output: %w", werr)}

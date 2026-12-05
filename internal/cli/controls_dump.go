@@ -233,8 +233,7 @@ func actionErr(code int, a doAction, format string, args ...any) error {
 // runActions applies acts to the live page p, which b loaded, and returns
 // the page after the last one. Numbers refer to page view of the page as it
 // is when each action runs, the same numbers -controls prints.
-func runActions(b *browser.Browser, p *browser.Page, acts []doAction, width int, timeout, settle, waitLogin time.Duration, rule siterules.Rule, da *dumpAuth) (*browser.Page, error) {
-	ctx := context.Background()
+func runActions(ctx context.Context, b *browser.Browser, p *browser.Page, acts []doAction, width int, timeout, settle, waitLogin time.Duration, rule siterules.Rule, da *dumpAuth) (*browser.Page, error) {
 	fresh := true // p reflects the live page
 	var controls []dumpControl
 	view := func() error {
