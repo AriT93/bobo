@@ -424,7 +424,7 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 	} else {
 		res = parsed.Render(mode, width, false)
 	}
-	if res.DocType == docs.HTML && botcheck.Blocked(res.Title, res.Plain) {
+	if res.DocType == docs.HTML && botcheck.BlockedHTML(res.Title, res.Plain, parsed.Source()) {
 		return res, cliError{5, errBotCheck}
 	}
 	if do.format == "html" {
@@ -933,7 +933,7 @@ func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, ela
 func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, res *reader.Result, archiveTimestamp, siteRule string) error {
 	out := dumpJSON{URL: requested, FinalURL: page.URL, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: page.Elapsed.Milliseconds(),
-		HTTPStatus: page.HTTPStatus, Settled: page.Settled, Blocked: res.DocType == docs.HTML && botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL, SiteRule: siteRule,
+		HTTPStatus: page.HTTPStatus, Settled: page.Settled, Blocked: res.DocType == docs.HTML && botcheck.BlockedHTML(res.Title, res.Plain, page.HTML), NextURL: res.NextURL, PrevURL: res.PrevURL, SiteRule: siteRule,
 		CanonicalURL: res.Canonical, Feeds: make([]dumpFeed, 0, len(res.Feeds)),
 		Cached: page.Cached, FetchedAt: page.FetchedAt}
 	for _, f := range res.Feeds {

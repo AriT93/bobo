@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 )
 
@@ -19,6 +21,11 @@ const redditChallenge = `<html><head><title>Reddit</title></head><body>
 // emptyChallenge is an interstitial with a title and no body text, as some
 // Stack Overflow challenge pages render.
 const emptyChallenge = `<html><head><title>Just a moment...</title></head><body></body></html>`
+
+const dataDomeChallenge = `<html><head><title>nytimes.com</title></head><body>
+<script src="https://ct.captcha-delivery.com/c.js"></script>
+<iframe src="https://geo.captcha-delivery.com/captcha/" title="DataDome CAPTCHA" style="height:100vh"></iframe>
+</body></html>`
 
 func TestRedditChallengeExits5(t *testing.T) {
 	p, err := reader.Parse(redditChallenge, "https://www.reddit.com/r/golang/", "")
@@ -71,5 +78,37 @@ func TestNormalJSONOmitsBlocked(t *testing.T) {
 	}
 	if strings.Contains(b.String(), "blocked") {
 		t.Fatalf("normal page has a blocked field: %s", b.String())
+	}
+}
+
+func TestOfflineDataDomeChallengeExits5AndWidgetDoesNot(t *testing.T) {
+	cacheDir := t.TempDir() + "/cache"
+	cache := pagecache.Policy{Dir: cacheDir, MaxBytes: 1 << 20}
+	targets := []struct {
+		url, title, html string
+		blocked          bool
+	}{
+		{"https://news.test/challenge", "nytimes.com", dataDomeChallenge, true},
+		{"https://news.test/article", "Product review", `<html><head><title>Product review</title></head><body><article><p>` + strings.Repeat("A detailed paragraph about this product and how it performed in ordinary use. ", 60) + `</p></article><iframe title="reCAPTCHA" src="https://www.google.com/recaptcha/api2/anchor"></iframe></body></html>`, false},
+	}
+	for _, tc := range targets {
+		cache.Save(tc.url, "", &browser.Page{URL: tc.url, Title: tc.title, HTML: tc.html, HTTPStatus: 200, FetchedAt: time.Now()})
+	}
+	for _, tc := range targets {
+		t.Run(tc.url, func(t *testing.T) {
+			var out, errout bytes.Buffer
+			env := dumpIO{out: &out, errw: &errout, cache: pagecache.Policy{Dir: cacheDir, Offline: true}, open: func() (*browser.Browser, error) {
+				t.Fatal("offline cache miss opened a browser")
+				return nil, nil
+			}}
+			err := runDump(env, tc.url, reader.Page, 80, dumpOpts{}, true, time.Second, 0, "", newDumpAuth(tc.url))
+			if tc.blocked {
+				if exitCode(err) != 5 || !strings.Contains(out.String(), `"blocked":true`) {
+					t.Fatalf("challenge: output %s, err %v", out.String(), err)
+				}
+			} else if err != nil || strings.Contains(out.String(), `"blocked":true`) {
+				t.Fatalf("ordinary widget: output %s, err %v", out.String(), err)
+			}
+		})
 	}
 }
