@@ -53,10 +53,11 @@ func (m *Model) pageInfo() []string {
 	}
 	row("Title", res.Title)
 	row("Byline", res.Byline)
-	if m.cur.parsed != nil {
-		row("Published", m.cur.parsed.Published())
+	meta := res.Metadata()
+	if t, err := time.Parse(time.RFC3339Nano, meta.PublishedTime); err == nil {
+		row("Published", t.Format(time.DateOnly))
 	}
-	row("Language", res.Lang)
+	row("Language", meta.Lang)
 	row("Words", fmt.Sprint(len(strings.Fields(m.pageText()))))
 	if m.cur.page != nil && m.cur.page.HTTPStatus != 0 {
 		row("HTTP", fmt.Sprint(m.cur.page.HTTPStatus))

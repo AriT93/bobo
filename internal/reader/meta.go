@@ -17,10 +17,10 @@ type Feed struct {
 	Type  string // MIME type, lower case, without parameters
 }
 
-// Meta is document metadata that does not depend on the view.
-type Meta struct {
+// HeadLinks are the canonical URL and the feeds a page links to. They do
+// not depend on the view.
+type HeadLinks struct {
 	Canonical string // resolved <link rel="canonical">; empty when absent
-	Lang      string // <html lang>
 	Feeds     []Feed // in document order, without duplicates; nil when none
 }
 
@@ -31,11 +31,8 @@ var feedTypes = map[string]bool{
 	"application/feed+json": true,
 }
 
-func detectMeta(doc *html.Node, page, base *url.URL) Meta {
-	var m Meta
-	if root := find(doc, atom.Html); root != nil {
-		m.Lang = strings.TrimSpace(render.Sanitize(attr(root, "lang")))
-	}
+func detectHeadLinks(doc *html.Node, page, base *url.URL) HeadLinks {
+	var m HeadLinks
 	if base == nil {
 		return m
 	}

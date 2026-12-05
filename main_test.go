@@ -46,11 +46,12 @@ func TestJSONDump(t *testing.T) {
 	if err := json.Unmarshal(b.Bytes(), &fields); err != nil {
 		t.Fatal(err)
 	}
-	if len(fields) != 11 || string(fields["links"]) != "[]" || string(fields["feeds"]) != "[]" {
+	if len(fields) != 19 || string(fields["links"]) != "[]" || string(fields["feeds"]) != "[]" {
 		t.Fatalf("schema: %s", b.String())
 	}
 	// Existing fields keep their names and order; the new ones are appended.
-	want := []string{"url", "final_url", "title", "byline", "mode", "text", "links", "elapsed_ms", "http_status", "settled", "feeds"}
+	want := []string{"url", "final_url", "title", "byline", "mode", "text", "links", "elapsed_ms", "http_status", "settled",
+		"markdown", "excerpt", "site_name", "lang", "published_time", "word_count", "est_tokens", "total_chars", "feeds"}
 	pos := -1
 	for _, k := range want {
 		i := strings.Index(b.String(), `"`+k+`":`)
@@ -76,6 +77,7 @@ func TestJSONFeedsGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `{"url":"https://example.org/p","final_url":"https://example.org/blog/post","title":"Post","byline":"","mode":"page","text":"Hello","links":[],"elapsed_ms":7,"http_status":200,"settled":true,` +
+		`"markdown":"Hello\n","excerpt":"Hello","site_name":"","lang":"","published_time":"","word_count":1,"est_tokens":1,"total_chars":6,` +
 		`"canonical_url":"https://example.org/post","feeds":[{"url":"https://example.org/feed.xml","title":"All posts","type":"application/rss+xml"},{"url":"https://example.org/blog/atom.xml","title":"","type":"application/atom+xml"}]}` + "\n"
 	if b.String() != want {
 		t.Fatalf("JSON:\n got %s\nwant %s", b.String(), want)
@@ -100,7 +102,12 @@ func TestUsage(t *testing.T) {
 }
 
 func TestFormatUsage(t *testing.T) {
-	for _, args := range [][]string{{"-format", "org"}, {"-dump", "-format", "bogus", "example.org"}, {"-dump", "-json", "-format", "org", "example.org"}, {"-dump", "-json", "-format", "plain", "example.org"}} {
+	for _, args := range [][]string{
+		{"-format", "org"}, {"-dump", "-format", "bogus", "example.org"}, {"-dump", "-json", "-format", "org", "example.org"},
+		{"-dump", "-json", "-format", "plain", "example.org"}, {"-max-chars", "10"}, {"-offset", "0"},
+		{"-dump", "-max-chars", "0", "example.org"}, {"-dump", "-offset", "-1", "example.org"},
+		{"-dump", "-format", "org", "-max-chars", "10", "example.org"},
+	} {
 		if got := exitCode(run(args)); got != 2 {
 			t.Errorf("%v: code %d", args, got)
 		}

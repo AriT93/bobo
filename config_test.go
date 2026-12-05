@@ -63,6 +63,8 @@ width = 100
 profile = "/cfg/profile"
 export_dir = "/cfg/export"
 emacsclient = "emacsclient -s cfg"
+inbox = "/cfg/inbox.org"
+inbox_via_emacs = true
 
 [search]
 default = "https://cfg.example.org/?q=%s"
@@ -118,6 +120,20 @@ default = "https://cfg.example.org/?q=%s"
 			func(s *settings) setting { return s.emacs }, want{"ec", "env BOBO_EMACSCLIENT"}},
 		{"emacsclient config", nil, flagValues{}, nil, full,
 			func(s *settings) setting { return s.emacs }, want{"emacsclient -s cfg", "config"}},
+		{"inbox env", nil, flagValues{}, map[string]string{"BOBO_INBOX": "/env/in.org"}, full,
+			func(s *settings) setting { return s.inbox }, want{"/env/in.org", "env BOBO_INBOX"}},
+		{"inbox config", nil, flagValues{}, nil, full,
+			func(s *settings) setting { return s.inbox }, want{"/cfg/inbox.org", "config"}},
+		{"inbox tilde", nil, flagValues{}, nil, writeConfig(t, "[general]\ninbox = \"~/org/in.org\"\n"),
+			func(s *settings) setting { return s.inbox }, want{filepath.Join(home, "org/in.org"), "config"}},
+		{"inbox default follows export_dir", nil, flagValues{}, map[string]string{"BOBO_EXPORT_DIR": "/env"}, writeConfig(t, "[general]\n"),
+			func(s *settings) setting { return s.inbox }, want{"/env/inbox.org", "default"}},
+		{"inbox default", nil, flagValues{}, nil, "",
+			func(s *settings) setting { return s.inbox }, want{"inbox.org", "default"}},
+		{"inbox_via_emacs config", nil, flagValues{}, nil, full,
+			func(s *settings) setting { return s.inboxViaEmacs }, want{"true", "config"}},
+		{"inbox_via_emacs default", nil, flagValues{}, nil, "",
+			func(s *settings) setting { return s.inboxViaEmacs }, want{"false", "default"}},
 		{"search flag", map[string]bool{"search": true}, flagValues{search: "https://flag.example.org/?q=%s"}, map[string]string{"BOBO_SEARCH": "https://env.example.org/?q=%s"}, full,
 			func(s *settings) setting { return s.search }, want{"https://flag.example.org/?q=%s", "flag"}},
 		{"search env", nil, flagValues{}, map[string]string{"BOBO_SEARCH": "https://env.example.org/?q=%s"}, full,
@@ -231,6 +247,8 @@ func TestConfigUnknownKeyWarns(t *testing.T) {
 func TestPrintConfig(t *testing.T) {
 	resetUI(t)
 	t.Setenv("BOBO_IMAGES", "off")
+	t.Setenv("BOBO_EXPORT_DIR", "")
+	t.Setenv("BOBO_INBOX", "")
 	path := writeConfig(t, `
 [general]
 width = 72
@@ -249,6 +267,8 @@ wk = ""
 		`colors = "16"  # flag` + "\n",
 		"width = 72  # config\n",
 		`profile = ""  # default` + "\n",
+		`inbox = "inbox.org"  # default` + "\n",
+		"inbox_via_emacs = false  # default\n",
 		"[search]\n",
 		`default = "` + ui.SearchURL + `"  # default` + "\n",
 		"[search.keywords]\n",

@@ -82,6 +82,11 @@ type Config struct {
 	// ExportDir and EmacsClient override $BOBO_EXPORT_DIR and
 	// $BOBO_EMACSCLIENT when non-empty. main resolves env and config.
 	ExportDir, EmacsClient string
+	// Inbox is the file for visual-mode a; empty means $BOBO_INBOX, else
+	// inbox.org in the export directory. InboxViaEmacs appends through
+	// emacsclient --eval when an emacsclient command is set.
+	Inbox         string
+	InboxViaEmacs bool
 	// Tour is the read-later queue for t and the . key. Nil disables both.
 	Tour *tour.Store
 	// StartTour opens the head of the tour on start (-tour).
@@ -587,6 +592,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.setStatus("exported "+msg.path, false)
 		}
+		return m, nil
+	case inboxMsg:
+		m.inboxStatus(msg)
 		return m, nil
 	case capturedMsg:
 		if msg.err != nil {
@@ -1247,7 +1255,7 @@ const helpText = `Keys
   H  backspace     back            L   forward
   R                reload          r   toggle reader / page view
   A                open Wayback copy of selected link or current page
-  E                export current view as Org
+  E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)
   esc              cancel load, clear selection
 
@@ -1273,6 +1281,7 @@ const helpText = `Keys
   gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set
+  a                append selection as an Org quote to the inbox file
   paste            insert into prompt; without a prompt, open an http(s) URL
   ctrl+s           fill only in form editor (enter submits)
   ctrl+enter       submit textarea (enter adds newline)
@@ -1283,7 +1292,13 @@ const helpText = `Keys
 
 Input that is not a URL or file opens a web search.
 "wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
-Reopened pages resume where you stopped; -private turns history off.`
+Reopened pages resume where you stopped; -private turns history off.
+
+CLI dumps
+  -dump -format md    unwrapped Markdown with numbered link references
+  -dump -json         Markdown, plain text, links, and page metadata
+  -max-chars N        cap each dump body at a line boundary
+  -offset K           resume at a character offset`
 
 // firstSet returns a if it is not empty, else b.
 func firstSet(a, b string) string {
