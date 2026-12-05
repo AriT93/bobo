@@ -24,6 +24,7 @@ func VisibleLogin(ctx context.Context, opts Options, destination string) error {
 	}
 	path := chromeExecPath(opts)
 	if path == "" {
+		//lint:ignore ST1005 Chrome is a proper name.
 		return errors.New("Chrome or Chromium is required for visible sign-in; set -chrome or BOBO_CHROME")
 	}
 	path, err := exec.LookPath(path)

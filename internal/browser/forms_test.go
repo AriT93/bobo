@@ -2,11 +2,11 @@ package browser
 
 import (
 	"context"
-	"reflect"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"

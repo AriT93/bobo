@@ -207,6 +207,7 @@ func (f *Fetcher) safeClient() (*http.Client, error) {
 	}
 	transport.Proxy = nil
 	transport.DialContext = publicDialContext
+	//lint:ignore SA1019 Clear legacy caller hooks so HTTPS uses publicDialContext.
 	transport.DialTLS = nil
 	transport.DialTLSContext = nil
 	client.Transport = transport

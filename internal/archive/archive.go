@@ -74,6 +74,7 @@ func (c Client) Closest(ctx context.Context, target, ts string) (snapURL, timest
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		//lint:ignore ST1005 Wayback is a proper name.
 		return "", "", fmt.Errorf("Wayback availability: HTTP %d", resp.StatusCode)
 	}
 	const maxResponse = 64 << 10
@@ -82,6 +83,7 @@ func (c Client) Closest(ctx context.Context, target, ts string) (snapURL, timest
 		return "", "", err
 	}
 	if len(body) > maxResponse {
+		//lint:ignore ST1005 Wayback is a proper name.
 		return "", "", errors.New("Wayback availability response too large")
 	}
 	var result struct {

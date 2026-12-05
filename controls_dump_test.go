@@ -117,11 +117,11 @@ func TestControlsJSON(t *testing.T) {
 func TestDoFillsAndSubmitsForm(t *testing.T) {
 	srv := formServer()
 	defer srv.Close()
-	out, _, err := noServe(t, "-do", "fill 2=rust; lang; select 3=Deutsch; check 4; submit 2", srv.URL+"/form")
+	_, _, err := noServe(t, "-do", "fill 2=rust; lang; select 3=Deutsch; check 4; submit 2", srv.URL+"/form")
 	if err == nil || exitCode(err) != 2 || !strings.Contains(err.Error(), `"lang"`) {
 		t.Fatalf("bad action: %v", err)
 	}
-	out, _, err = noServe(t, "-json", "-do", `fill 2=rust\; go; select 3=de; check 4; uncheck 4; check 4; submit 2`, srv.URL+"/form")
+	out, _, err := noServe(t, "-json", "-do", `fill 2=rust\; go; select 3=de; check 4; uncheck 4; check 4; submit 2`, srv.URL+"/form")
 	if err != nil {
 		t.Fatal(err)
 	}

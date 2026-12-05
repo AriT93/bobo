@@ -196,14 +196,6 @@ type loginLookupMsg struct {
 	err    error
 }
 
-func hostOfURL(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return ""
-	}
-	return strings.ToLower(u.Hostname())
-}
-
 // originOfURL returns the normalized web origin of raw: lower-case scheme,
 // lower-case host and the effective port (omitted when it is the scheme's
 // default), e.g. "https://example.com" or "https://example.com:8443". It
