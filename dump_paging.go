@@ -17,7 +17,10 @@ type linePage struct {
 }
 
 // pageLines keeps complete lines, including their original line endings. An
-// offset inside a line selects that line. A zero limit means unlimited.
+// offset inside a line selects that line, unless the line is longer than
+// limit: such a line is split after its last space within limit (or at
+// limit when it has none), and an offset inside it is used as is, so every
+// page makes progress. A zero limit means unlimited.
 func pageLines(body string, offset, limit int) linePage {
 	total := utf8.RuneCountInString(body)
 	if offset >= total {
@@ -32,6 +35,10 @@ func pageLines(body string, offset, limit int) linePage {
 		lineBytes := lineSize(body[startByte:])
 		lineEnd := start + utf8.RuneCountInString(body[startByte:startByte+lineBytes])
 		if lineEnd > offset {
+			if limit > 0 && lineEnd-start > limit {
+				startByte += len(string([]rune(body[startByte : startByte+lineBytes])[:offset-start]))
+				start = offset
+			}
 			break
 		}
 		startByte += lineBytes
@@ -51,7 +58,32 @@ func pageLines(body string, offset, limit int) linePage {
 		endByte += lineBytes
 		end += chars
 	}
+	if end == start {
+		endByte, end = splitLine(body[startByte:startByte+lineSize(body[startByte:])], limit)
+		endByte += startByte
+		end += start
+	}
 	return linePage{body: body[startByte:endByte], start: start, end: end, total: total}
+}
+
+// splitLine cuts the first limit runes of an over-long line after its last
+// space, or at limit when there is none. It returns the cut in bytes and
+// runes.
+func splitLine(line string, limit int) (int, int) {
+	cut, runes, space, spaceRunes := 0, 0, 0, 0
+	for i, r := range line {
+		if runes == limit {
+			break
+		}
+		cut, runes = i+utf8.RuneLen(r), runes+1
+		if r == ' ' {
+			space, spaceRunes = cut, runes
+		}
+	}
+	if space > 0 {
+		return space, spaceRunes
+	}
+	return cut, runes
 }
 
 func lineSize(s string) int {

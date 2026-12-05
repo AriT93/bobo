@@ -146,8 +146,10 @@ In a multi-URL run, a failed URL gives `{"url", "error"}`, plus
 ## Page through long output
 
 Use `-max-chars N` to keep complete lines within N Unicode code points per
-body. For the next call, use the same URL and flags with `-offset K`. An
-offset inside a line rounds down to that line's start.
+body. A single line longer than N is split after its last space within N,
+or at N when it has none. For the next call, use the same URL and flags with
+`-offset K`. An offset inside a line rounds down to that line's start, except
+inside a line longer than N, where it is used as is.
 
 - For plain or Markdown output, take K from the final `[truncated: N of M chars; next -offset K]`
   line. Remove that line before concatenating output.

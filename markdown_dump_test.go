@@ -159,6 +159,27 @@ func TestDumpPagingReassemblesOutput(t *testing.T) {
 	})
 }
 
+func TestLinePageLongLineProgresses(t *testing.T) {
+	const text = "one two three four\nnext"
+	for _, limit := range []int{1, 5, 8, 18} {
+		var got strings.Builder
+		for offset, n := 0, 0; offset < len(text); n++ {
+			p := pageLines(text, offset, limit)
+			if p.end <= offset || p.end-p.start > limit || n > 100 {
+				t.Fatalf("limit %d offset %d: no progress or over limit: %+v", limit, offset, p)
+			}
+			got.WriteString(p.body)
+			offset = p.end
+		}
+		if got.String() != text {
+			t.Errorf("limit %d: reassembled %q", limit, got.String())
+		}
+	}
+	if p := pageLines(text, 0, 8); p.body != "one two " {
+		t.Errorf("want a cut after the last space, got %q", p.body)
+	}
+}
+
 func TestLinePageBoundaries(t *testing.T) {
 	const text = "é\nabc\nlast"
 	for _, tc := range []struct {
@@ -167,7 +188,8 @@ func TestLinePageBoundaries(t *testing.T) {
 		next          int
 	}{
 		{1, 2, "é\n", 2},
-		{2, 3, "", 2},
+		{2, 3, "abc", 5},
+		{5, 3, "\n", 6},
 		{2, 4, "abc\n", 6},
 		{7, 4, "last", 10},
 		{100, 1, "", 10},
