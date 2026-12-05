@@ -520,6 +520,18 @@ func TestInteractiveControls(t *testing.T) {
 	if err != nil || got != `["two\nlines","b",true,true,true]` {
 		t.Fatalf("state=%s err=%v", got, err)
 	}
+	page, err = b.Snapshot(ctx, 10*time.Second, 100*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`<option value="b" selected="">`, `id="check" type="checkbox" data-bobo-id="3" checked=""`, ">two\nlines</textarea>"} {
+		if !strings.Contains(page.HTML, want) {
+			t.Errorf("snapshot lacks live state %q:\n%s", want, page.HTML)
+		}
+	}
+	if strings.Contains(page.HTML, "never-export-this") {
+		t.Fatal("password value in snapshot")
+	}
 	if err := b.Activate(ctx, fields["go"], nil); err != nil {
 		t.Fatal(err)
 	}

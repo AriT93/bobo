@@ -223,6 +223,10 @@ func (e *formEditor) lines() []string {
 	}
 	return lines
 }
+
+// formUpdate is the loading target while a form value changes in place.
+const formUpdate = "form update"
+
 func (m *Model) actControl(field browser.Field, value string, submit, activate bool, option *string) tea.Cmd {
 	f := m.loader.(ControlBrowser)
 	m.cancelPending()
@@ -231,6 +235,10 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 	seq, shown, mode := m.seq, m.cur.url, m.cur.mode
 	site := m.siteSnapshot()
 	m.loading, m.loadingTo = true, "form action"
+	fill := !submit && (!activate || option != nil || field.Type == "checkbox" || field.Type == "radio")
+	if fill {
+		m.loadingTo = formUpdate
+	}
 	return func() tea.Msg {
 		// Do not relay browser/page errors: they may quote a typed secret.
 		fail := func() tea.Msg {
@@ -251,6 +259,6 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 		if err != nil {
 			return fail()
 		}
-		return loadedMsg{seq: seq, entry: entry, reload: page.URL == shown}
+		return loadedMsg{seq: seq, entry: entry, reload: page.URL == shown, fill: fill}
 	}
 }

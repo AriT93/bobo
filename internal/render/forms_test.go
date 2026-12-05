@@ -27,3 +27,35 @@ func TestNumberedControlsHidePasswords(t *testing.T) {
 		t.Fatal("password rendered")
 	}
 }
+
+func TestControlsShowValues(t *testing.T) {
+	node, err := html.Parse(strings.NewReader(`<body>
+<p><input data-bobo-id="1" name="name" value="Ari Test"></p>
+<p><input data-bobo-id="2" name="empty"></p>
+<p><select data-bobo-id="3" name="color"><option value="r">Red</option><optgroup label="g"><option value="b" selected>Blue</option></optgroup></select></p>
+<p><select data-bobo-id="4" name="size"><option>Small</option><option>Large</option></select></p>
+<p><input data-bobo-id="5" type="checkbox" name="agree" checked></p>
+<p><input data-bobo-id="6" type="checkbox" name="news"></p>
+<p><textarea data-bobo-id="7" name="msg">first line
+second line</textarea></p>
+<p><input data-bobo-id="8" type="password" name="pw" value="secret"></p>
+<p><input data-bobo-id="9" name="long" value="` + strings.Repeat("a", 60) + `"></p>
+</body>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := Render(node, Options{Width: 100})
+	text := strings.Join(doc.Plain, "\n")
+	for _, want := range []string{
+		"[name: Ari Test][1]", "[empty][2]", "[color: Blue][3]", "[size: Small][4]",
+		"[checkbox agree: on][5]", "[checkbox news: off][6]", "[msg: first line …][7]",
+		"[password][8]", "[long: " + strings.Repeat("a", 30) + "…][9]",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in\n%s", want, text)
+		}
+	}
+	if doc.Links[0].Text != "name" {
+		t.Errorf("link text %q, want the label without the value", doc.Links[0].Text)
+	}
+}
