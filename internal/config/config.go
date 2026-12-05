@@ -18,8 +18,17 @@ const None = "none"
 
 // File is the parsed config file. A nil pointer means the key is not set.
 type File struct {
-	General General `toml:"general"`
-	Search  Search  `toml:"search"`
+	General  General            `toml:"general"`
+	Search   Search             `toml:"search"`
+	Commands map[string]Command `toml:"commands"`
+}
+
+// Command is one entry of the [commands] table, keyed "1" to "9".
+type Command struct {
+	Name        string `toml:"name"`
+	Run         string `toml:"run"`
+	Input       string `toml:"input"` // text, selection, or none; empty means text
+	Interactive bool   `toml:"interactive"`
 }
 
 // General holds settings that also have a flag or environment variable.
@@ -30,6 +39,10 @@ type General struct {
 	Profile     *string `toml:"profile"`
 	ExportDir   *string `toml:"export_dir"`
 	EmacsClient *string `toml:"emacsclient"`
+	Opener      *string `toml:"opener"`
+	Inbox       *string `toml:"inbox"`
+	// InboxViaEmacs appends to the inbox through emacsclient --eval.
+	InboxViaEmacs *bool `toml:"inbox_via_emacs"`
 }
 
 // Search holds the default search template and the search keywords. An

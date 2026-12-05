@@ -28,6 +28,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
 	"git.turetzky.org/ari/bobo/internal/secrets"
+	"git.turetzky.org/ari/bobo/internal/tour"
 )
 
 // Loader fetches a page with scripts executed. *browser.Browser satisfies
@@ -82,6 +83,21 @@ type Config struct {
 	// ExportDir and EmacsClient override $BOBO_EXPORT_DIR and
 	// $BOBO_EMACSCLIENT when non-empty. main resolves env and config.
 	ExportDir, EmacsClient string
+	// Inbox is the file for visual-mode a; empty means $BOBO_INBOX, else
+	// inbox.org in the export directory. InboxViaEmacs appends through
+	// emacsclient --eval when an emacsclient command is set.
+	Inbox         string
+	InboxViaEmacs bool
+	// Tour is the read-later queue for t and the . key. Nil disables both.
+	Tour *tour.Store
+	// StartTour opens the head of the tour on start (-tour).
+	StartTour bool
+	// Commands are the [commands] entries, keyed 1 to 9.
+	Commands map[int]Command
+	// Opener is the x command; empty falls back to $BOBO_OPENER.
+	Opener string
+	// StartOpener starts the opener argv. Nil uses StartDetached.
+	StartOpener func(argv []string) error
 }
 
 type inputKind int
@@ -94,6 +110,8 @@ const (
 	inputAuthUser    // HTTP auth username prompt
 	inputAuthPass    // HTTP auth password prompt (masked)
 	inputAuthConfirm // confirm sending a password over plain http
+	inputTour        // t: link numbers to queue
+	inputPipe        // | shell command
 )
 
 const maxHistory = 50
@@ -167,6 +185,12 @@ type Model struct {
 	clip   *clipCheck // tmux clipboard check, made on the first copy under tmux
 
 	compl completion // open-prompt history completion
+
+	tourLen int // queued tour items, as of the last read
+
+	cmdPrefix bool        // ! was pressed; a digit runs a command
+	cmdRun    *runningCmd // non-interactive command in flight
+	cmdSeq    int
 }
 
 var (
@@ -195,6 +219,7 @@ func New(cfg Config) Model {
 		matchLine: -1,
 		lastItem:  map[string]string{},
 		img:       newImageState(cfg.Images, cfg.ImageFetcher),
+		tourLen:   cfg.Tour.Len(),
 	}
 	m.vp.MouseWheelEnabled = true
 	return m
@@ -205,6 +230,9 @@ func (m Model) Init() tea.Cmd {
 	probe := m.img.probe()
 	if m.cfg.Auth != nil {
 		probe = tea.Batch(probe, m.cfg.Auth.wait())
+	}
+	if m.cfg.StartTour {
+		return tea.Batch(probe, func() tea.Msg { return tourStartMsg{} })
 	}
 	if m.cfg.StartURL == "" {
 		return probe
@@ -361,7 +389,7 @@ func (m *Model) refresh() {
 		return
 	}
 	if m.showHelp {
-		m.vp.SetContentLines(indent(strings.Split(helpText, "\n")))
+		m.vp.SetContentLines(indent(strings.Split(helpText+m.commandHelp(), "\n")))
 		return
 	}
 	if m.cur == nil || m.cur.res == nil {
@@ -560,6 +588,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("exported "+msg.path, false)
 		}
 		return m, nil
+	case inboxMsg:
+		m.inboxStatus(msg)
+		return m, nil
 	case capturedMsg:
 		if msg.err != nil {
 			m.setStatus("saved "+msg.path+"; "+msg.err.Error(), true)
@@ -567,8 +598,20 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("sent to Emacs: "+msg.path, false)
 		}
 		return m, nil
+	case cmdDoneMsg:
+		m.commandDone(msg)
+		return m, nil
+	case openedMsg:
+		if msg.err != nil {
+			m.setStatus("opener: "+msg.err.Error(), true)
+		} else {
+			m.setStatus("opened "+msg.url, false)
+		}
+		return m, nil
 	case startMsg:
 		return m, m.load(m.cfg.StartURL, false)
+	case tourStartMsg:
+		return m, m.tourNext()
 
 	case loadedMsg:
 		if msg.loader != nil && m.loader == nil {
@@ -578,6 +621,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil // superseded
 		}
 		m.loading = false
+		m.tourLen = m.cfg.Tour.Len() // -later may have added items
 		if msg.archiveLookup {
 			m.failedArchiveTarget = msg.target
 			m.setStatus(msg.err.Error(), true)
@@ -718,6 +762,10 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case inputFind:
 			m.findTerm = val
 			m.findNext(1, true)
+		case inputTour:
+			m.queueLinks(val)
+		case inputPipe:
+			return m, m.runPipe(val)
 		}
 		return m, nil
 	}
@@ -735,6 +783,31 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	now := time.Now()
 	doubleBracket := m.bracketKey != "" && key == m.bracketKey && now.Before(m.bracketUntil)
 	m.bracketKey = ""
+	if key == "ctrl+c" && m.cancelCommand() {
+		return m, nil
+	}
+	if m.cmdPrefix {
+		m.cmdPrefix = false
+		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+			return m, m.runSlot(int(key[0] - '0'))
+		}
+		m.setStatus("", false)
+		return m, nil
+	}
+	if !m.showHelp {
+		switch key {
+		case "|":
+			return m, m.startPipe()
+		case "!":
+			if len(m.cfg.Commands) == 0 {
+				m.setStatus("no [commands] in the config file", true)
+				return m, nil
+			}
+			m.cmdPrefix = true
+			m.setStatus("! 1-9 runs a command (? lists them)", false)
+			return m, nil
+		}
+	}
 	if m.visual.active {
 		return m.updateVisual(key)
 	}
@@ -754,6 +827,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "q", "ctrl+c":
 		if m.cancel != nil {
 			m.cancel()
+		}
+		if m.cmdRun != nil {
+			m.cmdRun.cancel()
 		}
 		m.savePosition()
 		m.img.deleteAll()
@@ -892,6 +968,12 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.startInput(inputFollow, "follow: ", key)
 	case "P", "shift+p":
 		return m, m.startLogin()
+	case "t":
+		return m, m.startTour()
+	case ".":
+		return m, m.tourNext()
+	case "x":
+		return m, m.openTarget()
 	case "y":
 		if u := m.yankTarget(); u != "" {
 			m.setStatus(m.copyStatus(u))
@@ -1111,8 +1193,11 @@ func (m Model) View() tea.View {
 		bottom = styleDim.Render(truncate("loading "+target+" … (esc cancels)", m.width))
 	default:
 		right := ""
+		if m.tourLen > 0 {
+			right = fmt.Sprintf(" tour %d", m.tourLen)
+		}
 		if m.cur != nil {
-			right = fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
+			right += fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
 		}
 		left := m.status
 		if left == "" {
@@ -1167,7 +1252,7 @@ const helpText = `Keys
   R                reload          r   toggle reader / page view
                                    (Markdown, Org: formatted / source)
   A                open Wayback copy of selected link or current page
-  E                export current view as Org
+  E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)
   esc              cancel load, clear selection
 
@@ -1181,11 +1266,17 @@ const helpText = `Keys
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
   y                copy the selected link, or the page URL
+  t                queue links to read later: 3, 3-5, 3,7 or * for all
+  .                open the next queued link and remove it from the tour
+  x                open the selected link or page URL with BOBO_OPENER
+  |                pipe the view (or visual selection) to a shell command
+  ! then 1-9       run a command from [commands]; ctrl+c cancels one
   v / V            visual character / whole-line selection; repeat or esc cancels
   h j k l          move visual cursor; w b e words; 0 $ line edges
   gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set
+  a                append selection as an Org quote to the inbox file
   paste            insert into prompt; without a prompt, open an http(s) URL
   ctrl+s           fill only in form editor (enter submits)
   ctrl+enter       submit textarea (enter adds newline)
@@ -1196,7 +1287,13 @@ const helpText = `Keys
 
 Input that is not a URL or file opens a web search.
 "wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
-Reopened pages resume where you stopped; -private turns history off.`
+Reopened pages resume where you stopped; -private turns history off.
+
+CLI dumps
+  -dump -format md    unwrapped Markdown with numbered link references
+  -dump -json         Markdown, plain text, links, and page metadata
+  -max-chars N        cap each dump body at a line boundary
+  -offset K           resume at a character offset`
 
 // firstSet returns a if it is not empty, else b.
 func firstSet(a, b string) string {

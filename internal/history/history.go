@@ -48,18 +48,27 @@ func New(path string, private bool) *Store {
 	return &Store{path: path, private: private}
 }
 
-// DefaultPath is $XDG_STATE_HOME/bobo/history.tsv, or
-// ~/.local/state/bobo/history.tsv.
-func DefaultPath() (string, error) {
+// StateDir is bobo's state directory: $XDG_STATE_HOME/bobo, or
+// ~/.local/state/bobo. Files in it are 0600 in a 0700 directory.
+func StateDir() (string, error) {
 	base := os.Getenv("XDG_STATE_HOME")
 	if base == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", fmt.Errorf("history: %w", err)
+			return "", fmt.Errorf("state dir: %w", err)
 		}
 		base = filepath.Join(home, ".local", "state")
 	}
-	return filepath.Join(base, "bobo", "history.tsv"), nil
+	return filepath.Join(base, "bobo"), nil
+}
+
+// DefaultPath is history.tsv in StateDir.
+func DefaultPath() (string, error) {
+	dir, err := StateDir()
+	if err != nil {
+		return "", fmt.Errorf("history: %w", err)
+	}
+	return filepath.Join(dir, "history.tsv"), nil
 }
 
 func (s *Store) off() bool { return s == nil || s.private || s.path == "" }

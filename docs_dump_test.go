@@ -22,7 +22,7 @@ func TestDumpJSONMarkdownFile(t *testing.T) {
 	}}
 	out := env.out.(*strings.Builder)
 	target := "file://" + filepath.ToSlash(path)
-	if err := runDump(env, target, 0, 80, dumpOpts{}, true, "plain", 0, 0, "", newDumpAuth(target)); err != nil {
+	if err := runDump(env, target, 0, 80, dumpOpts{}, true, 0, 0, "", newDumpAuth(target)); err != nil {
 		t.Fatal(err)
 	}
 	if opened {
@@ -63,6 +63,28 @@ func TestDumpOrgFileSourceWithPage(t *testing.T) {
 	var got map[string]any
 	json.Unmarshal([]byte(out), &got)
 	if got["doc_type"] != "org" || got["mode"] != "page" || !strings.Contains(got["text"].(string), ":PROPERTIES:") {
+		t.Fatalf("json = %v", got)
+	}
+}
+
+func TestDumpFormatMdReturnsMarkdownSource(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.md")
+	src := "---\ntitle: X\n---\n# Head\n\n* item [link](y.md)\n"
+	os.WriteFile(path, []byte(src), 0o644)
+	out, err := dumpArgs(t, "-format", "md", "-no-serve", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != src {
+		t.Fatalf("got %q, want the source", out)
+	}
+	out, err = dumpArgs(t, "-json", "-no-serve", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	json.Unmarshal([]byte(out), &got)
+	if got["markdown"] != src || got["doc_type"] != "markdown" {
 		t.Fatalf("json = %v", got)
 	}
 }

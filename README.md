@@ -22,6 +22,7 @@ go build -o bobo .
 ./bobo                       # start empty, press o to open
 ./bobo rust borrow checker   # anything that isn't a URL or file is a search
 ./bobo -dump -links URL      # render to stdout, no TUI
+./bobo -dump -format md URL  # unwrapped Markdown with numbered link references
 ./bobo -dump -links-only URL # only the numbered links
 ./bobo -dump -select 'main h2' URL  # only matching elements
 ```
@@ -63,6 +64,7 @@ HTML, such as a README on github.com.
 
 Documents skip Readability: the whole document is shown. `r` switches
 to the source text and back. `-dump -page` prints the source.
+`-dump -format md` of a Markdown document prints its original source.
 
 Markdown follows GitHub rules: tables, task lists, strikethrough and
 autolinks. YAML front matter is hidden; its `title` and `author` become
@@ -129,13 +131,19 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `]]` / `[[` | Follow the document’s next / previous page |
 | enter | Open the selected link or control |
 | `f` or a digit | Follow by number or filter by link text or URL |
-| `E` | Export current view as Org |
+| `E` | Export current view as Org, with publication date and site when known |
 | `C` | Export as Org and open it in Emacs (needs `BOBO_EMACSCLIENT`) |
 | `y` | Copy selected link or page URL (OSC 52) |
+| `t` | Queue links to read later: `3`, `3-5`, `3,7` or `*` (see Tour) |
+| `.` | Open the next tour item and remove it from the tour |
+| `x` | Open selected link or page URL with `$BOBO_OPENER` (see below) |
+| `\|` | Pipe the view, or the visual selection, to a shell command |
+| `!` then `1`–`9` | Run a command from `[commands]` in the config file |
 | `v` / `V` | Start character / whole-line visual selection; repeat or Esc cancels |
 | `h j k l`, `w b e`, `0 $` | Move visual cursor by character, line, word, or to line edges |
 | `gg` / `G`, `ctrl+d/u`, `/` | Extend selection to top/bottom, by half page, or via find |
 | `y` / `Y` / `M` in visual mode | Yank text / Org quote / Markdown quote (OSC 52) |
+| `a` in visual mode | Append the selection as an Org quote to the inbox file (see Org inbox) |
 | `P` | Log in with 1Password (see below) |
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
@@ -178,6 +186,28 @@ Privacy:
   recorded.
 - `-private` or `BOBO_PRIVATE=1` turns history off: nothing is read or
   written. `-private=false` overrides the variable.
+
+## Tour
+
+The tour is a read-later queue. Queue links now and read them one by one
+later, oldest first. The file is `$XDG_STATE_HOME/bobo/tour.tsv` (default
+`~/.local/state/bobo/tour.tsv`), mode 0600 in a 0700 directory.
+
+- `t` asks for links: a number (`3`), a range (`3-5`), a list (`3,7` or
+  `1 4-6`), or `*` for every link on the page. The status line shows
+  `queued 3 (tour: 7)`. A URL already in the tour is not added again.
+  Form controls are skipped.
+- `.` opens the next item and removes it from the tour. The status bar
+  shows `tour 7` while the tour is not empty.
+- `bobo -later URL...` adds URLs and exits. `bobo -later -urls-from FILE`
+  reads one URL per line (`-` for stdin).
+- `bobo -tour` starts the TUI at the next item.
+- `bobo -tour-list` prints `URL title`, next first. `bobo -tour-clear`
+  deletes the file.
+
+Each change is one appended line, so `-later` can add items while the TUI
+runs. URLs with a user name or password are not queued. `-private` does
+not affect the tour: you add to it on purpose.
 
 ## Selecting and pasting text
 
@@ -288,7 +318,7 @@ and where each came from, then exits.
 
 An invalid value in the file is a usage error (exit `2`); the message
 names the file and the key. An unknown key prints a warning and is
-ignored. A leading `~/` in `profile` and `export_dir` means your home
+ignored. A leading `~/` in `profile`, `export_dir` and `inbox` means your home
 directory.
 
 Full example (also in `contrib/config.example.toml`):
@@ -306,6 +336,9 @@ width = 80             # maximum text width; -width
 profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+opener = "xdg-open"    # command for x; $BOBO_OPENER
+inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
+inbox_via_emacs = false     # append through emacsclient --eval
 
 [search]
 # Input that is not a URL, file, or host. One %s gets the query.
@@ -317,7 +350,55 @@ default = "https://html.duckduckgo.com/html/?q=%s"   # -search, $BOBO_SEARCH
 so = "https://stackoverflow.com/search?q=%s"
 mdn = "https://developer.mozilla.org/en-US/search?q=%s"
 gh = ""
+
+[commands]
+# Press ! and the digit. input is text (the view), selection, or none.
+# {url}, {title}, and {file} (a temp file with the input) are quoted for sh.
+1 = { name = "speak", run = "piper -m en_US-amy-medium --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
+2 = { name = "mpv", run = "mpv {url}", input = "none" }
+3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
 ```
+
+## Shell commands
+
+`|` asks for a command and runs it with `sh -c`. The command gets the
+view's plain text on stdin, or the visual selection when one is active.
+`$BOBO_URL` and `$BOBO_TITLE` hold the page URL and title. The command
+runs in the background, so you can keep scrolling. `ctrl+c` stops it.
+When it ends, the status line shows the exit status and the last line
+of its output.
+
+```
+| wc -w
+| espeak-ng
+| wallabag add "$BOBO_URL"
+```
+
+The `[commands]` table in the config file binds `!1` to `!9`. `?` lists
+them by name.
+
+```toml
+[commands]
+1 = { name = "speak", run = "piper -m en_US-amy-medium --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
+2 = { name = "mpv", run = "mpv {url}", input = "none" }
+3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
+```
+
+- `input` is `text` (the default, the whole view), `selection` (needs
+  `v` or `V` first), or `none`.
+- `{url}`, `{title}`, and `{file}` are replaced with values quoted for
+  `sh`. Do not add quotes around them. `{file}` is a temporary file
+  (mode 0600) with the input text, removed when the command ends.
+- `interactive = true` gives the terminal to the command, as for an
+  editor or another browser, and redraws bobo when it exits. Such a
+  command reads the terminal, not the page text; use `{file}`.
+
+Only one background command runs at a time. Form fields show their
+labels, never their values, so typed passwords do not reach a command.
+
+`x` opens the selected link, or the page URL, with `$BOBO_OPENER` or
+`general.opener` (for example `xdg-open`, `open`, or `firefox`). The URL
+is the last argument; no shell is involved. bobo does not wait for it.
 
 ## 1Password
 
@@ -420,6 +501,14 @@ Plain `-dump` output is unchanged.
 | `next_url`, `prev_url` | strings: resolved pagination URLs from the full document, omitted individually when absent |
 | `archived_from` | string: original URL, present when a Wayback snapshot was used |
 | `archive_timestamp` | string: Wayback capture time in UTC (`YYYYMMDDhhmmss`), present when a snapshot was used |
+| `markdown` | string: same unwrapped Markdown as `-format md`, including numbered link definitions |
+| `excerpt`, `site_name`, `lang` | strings from Readability, empty when unavailable |
+| `published_time` | RFC 3339 timestamp from Readability, empty when unavailable |
+| `word_count` | count of whitespace-separated words in the full rendered text |
+| `est_tokens` | estimate for the full Markdown, computed as its UTF-8 byte length divided by four, rounded down |
+| `truncated` | boolean, present only as `true` when either body has more lines |
+| `total_chars` | character count of the full Markdown |
+| `next_offset`, `text_next_offset` | offset for the next Markdown or plain-text page, present for each body that has more lines |
 | `doc_type` | string: `"markdown"` or `"org"` for a converted document; omitted for HTML |
 
 `http_status` and `settled` are appended after the original fields. `blocked`
@@ -461,6 +550,7 @@ exactly as before.
 - `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` are sent only to the origin of the
   URL being loaded, never to another URL's origin.
 - `-format org` accepts one URL. With more it exits `2`.
+- Markdown and paging flags apply to each URL independently.
 
 Exit code: `3` if any URL failed to load or errored, else `4` if any had no
 content, else `0`.
@@ -524,7 +614,7 @@ of a page. Without them the output is unchanged.
 
 - `-links-only` prints one `N URL text` line per link and nothing else. It
   uses the same view (reader or page) the full dump would. With `-json`,
-  `text` is empty and `links` is still filled. Link numbers equal those of
+  `text` is empty and `markdown` and `links` are still filled. Link numbers equal those of
   the full dump in that view.
 - `-select CSS` renders only elements matching the selector, for example
   `-select 'main h2, main h2 + p'`. It always uses the page view, so JSON
@@ -534,6 +624,35 @@ of a page. Without them the output is unchanged.
 
 An invalid selector, or either flag without `-dump`, exits `2`. A selector
 that matches no visible content exits `4` with nothing on stdout.
+
+## Markdown and output paging
+
+`bobo -dump -format md URL` prints unwrapped Markdown with ATX headings,
+lists, block quotes, fenced code, and GitHub Flavored Markdown tables for
+simple tables. Links such as `[label][2]` use the same numbers as JSON
+`links`. Definitions appear at the end.
+
+Use `-max-chars N` to keep up to N characters per body, through the last
+complete line that fits. Use `-offset K` to start at character K, rounded
+down to the beginning of its line. Characters are Unicode code points,
+including line endings. Plain and Markdown dumps print a continuation
+line when there is more output. N on that line is the size of the current
+chunk, M is the full size, and K is the next offset.
+
+```sh
+bobo -dump -format md -max-chars 4000 URL
+# [truncated: N of M chars; next -offset K]
+bobo -dump -format md -max-chars 4000 -offset K URL
+```
+
+In JSON, `text` and `markdown` are paged independently from the supplied
+offset. Follow `next_offset` for Markdown or `text_next_offset` for text.
+Concatenate the chosen field from each response. The link array and page
+metadata cover the full selection. If a continuation offset does not
+advance, increase the cap to fit the next line.
+
+Both paging flags require `-dump`. The cap must be positive and the offset
+nonnegative. Paging applies to plain, Markdown, and JSON dumps.
 
 ## Late-rendering pages (`-wait-for`)
 
@@ -585,8 +704,9 @@ Every Org export starts with a `:PROPERTIES:` drawer. It holds `:ID:`, a
 new random UUID for each export, and `:ROAM_REFS:` with the final URL for
 http and https pages (omitted for other sources such as `data:` URLs). The
 keywords follow: `#+title:`, `#+source:` (final URL), `#+date:` (local
-export date as an Org timestamp, e.g. `[2026-11-27 Fri]`), `#+filetags:`,
-and `#+SETUPFILE:` only when set. The body comes next. Inline links use
+export date as an Org timestamp, e.g. `[2026-11-27 Fri]`), `#+date_published:`
+and `#+site:` when known, `#+filetags:`, and `#+SETUPFILE:` only when set.
+The body comes next. Inline links use
 resolved URLs.
 
 For a Wayback snapshot, `#+source:` and `:ROAM_REFS:` use the original URL.
@@ -608,7 +728,7 @@ Plain `-dump` output has no header and is unchanged.
 Headings and lists use Org syntax; preformatted text uses example blocks. Org body text is not wrapped to terminal width.
 
 `-format plain` explicitly selects the existing plain dump format.
-`-format` requires `-dump`, accepts only `plain` or `org`, and cannot be
+`-format` requires `-dump`, accepts `plain`, `md`, or `org`, and cannot be
 combined with `-json` (usage error, exit `2`). `-links` applies only to
 plain dumps. Export file/output errors exit `3`; empty dumps exit `4`.
 
@@ -633,8 +753,40 @@ BOBO_EMACSCLIENT='emacsclient -s deck' ./bobo URL   # then press C
 `bobo -dump -format org -capture URL` does the same after the export.
 Stdout is unchanged. `-capture` needs `-dump -format org` and the variable.
 
-Not included: org-protocol, capture templates, remote Emacs over TRAMP,
-and exporting only a selection.
+Not included: org-protocol, capture templates, and remote Emacs over TRAMP.
+
+## Org inbox
+
+In visual mode, press `a` to append the selection to one Org file. The
+file is `$BOBO_INBOX`, else `inbox` from the config file, else
+`inbox.org` in `$BOBO_EXPORT_DIR`. bobo creates it, private to you, with a
+`#+title: bobo inbox` line.
+
+Each entry is a heading with the page title, a property drawer, and the
+quote that `Y` copies:
+
+```org
+* Page title
+:PROPERTIES:
+:ROAM_REFS: https://example.org/a
+:CAPTURED: [2026-12-04 Fri 14:03]
+:END:
+#+begin_quote
+Selected text.
+,* A line that starts with a star.
+#+end_quote
+[[https://example.org/a][Page title]]
+```
+
+Lines that start with `*` or `#+` get a leading comma, as Org does in
+blocks, so they cannot end the quote or start a heading. `:ROAM_REFS:` is
+only set for http and https pages. Each entry is one append write, so two
+bobo windows do not mix their entries. The status line shows
+`appended 412 chars to inbox.org`.
+
+If Emacs has the inbox open, set `inbox_via_emacs = true` in the config
+file. With `BOBO_EMACSCLIENT` set, bobo then appends through
+`emacsclient --eval`, and Emacs saves the buffer, so it does not go stale.
 
 ## Packages
 

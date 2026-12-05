@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
+	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/render"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -23,7 +24,7 @@ func (m *Model) startVisual(linewise bool) {
 	}
 	p := textPoint{line: min(max(m.vp.YOffset()-m.headerLines(), 0), len(m.cur.res.Plain)-1)}
 	m.visual = visualSelection{active: true, linewise: linewise, anchor: p, cursor: p}
-	m.setStatus("visual: y text · Y Org · M Markdown · esc cancels", false)
+	m.setStatus("visual: y text · Y Org · M Markdown · a inbox · esc cancels", false)
 	m.refresh()
 }
 
@@ -124,7 +125,7 @@ func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
 		switch key {
 		case "Y", "shift+y":
 			kind = "Org"
-			text = "#+begin_quote\n" + text + "\n#+end_quote\n[[" + m.cur.url + "][" + m.cur.res.Title + "]]"
+			text = export.OrgQuote(text, m.cur.url, m.cur.res.Title)
 		case "M", "shift+m":
 			kind = "Markdown"
 			text = "> " + strings.ReplaceAll(text, "\n", "\n> ") + "\n\n[" + m.cur.res.Title + "](" + m.cur.url + ")"
@@ -133,6 +134,12 @@ func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
 		m.visual = visualSelection{}
 		m.refresh()
 		return m, tea.SetClipboard(text)
+	case "a":
+		cmd := m.appendInbox()
+		m.visual = visualSelection{}
+		m.setStatus("appending to inbox…", false)
+		m.refresh()
+		return m, cmd
 	case "h", "left":
 		p.col = max(0, p.col-1)
 	case "l", "right":

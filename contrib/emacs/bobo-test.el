@@ -14,6 +14,11 @@
 for a; do url=$a; done
 fmt=json
 for a; do [ \"$a\" = org ] && fmt=org; done
+if [ \"$1\" = -later ]; then
+  echo \"$url\" >> \"$(dirname \"$0\")/later\"
+  echo 'bobo: queued 1 (tour: 1)' >&2
+  exit 0
+fi
 case $url in
   *fail3*) echo 'net::ERR_FAILED' >&2; exit 3;;
   *empty4*) exit 4;;
@@ -141,6 +146,36 @@ esac
                             (directory-files org-roam-directory nil "\\.org\\'"))))
            (should-not (file-directory-p bobo-capture-directory)))
        (setq features (delq 'org-roam features))))))
+
+(ert-deftest bobo-test-later ()
+  (bobo-test--with-env
+   (let ((log (expand-file-name "later" bobo-test--dir))
+         (msgs nil))
+     (cl-letf (((symbol-function 'message)
+                (lambda (fmt &rest args) (push (apply #'format fmt args) msgs))))
+       ;; The link at point wins over the page.
+       (bobo "https://example.com/one")
+       (bobo-test--wait (lambda () (bobo-test--loaded-p "Page One")))
+       (with-current-buffer bobo-buffer-name
+         (goto-char (point-min))
+         (search-forward "[2]")
+         (goto-char (match-beginning 0))
+         (call-interactively #'bobo-later)
+         (bobo-test--wait (lambda () (member "bobo: queued 1 (tour: 1)" msgs)))
+         ;; Off a link, the page itself is queued.
+         (goto-char (point-min))
+         (setq msgs nil)
+         (call-interactively #'bobo-later)
+         (bobo-test--wait (lambda () msgs)))
+       ;; In another buffer, the URL at point.
+       (with-temp-buffer
+         (insert "see https://example.org/later for more")
+         (goto-char 10)
+         (setq msgs nil)
+         (call-interactively #'bobo-later)
+         (bobo-test--wait (lambda () msgs))))
+     (should (equal (with-temp-buffer (insert-file-contents log) (buffer-string))
+                    "https://example.com/three\nhttps://example.com/one/\nhttps://example.org/later\n")))))
 
 (ert-deftest bobo-test-browse-url ()
   (bobo-test--with-env

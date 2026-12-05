@@ -79,7 +79,7 @@ func TestArchiveDump(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		target := srv.URL + path
-		return runDump(env, target, reader.Page, 80, dumpOpts{archiveMode: archiveMode}, format == "plain", format,
+		return runDump(env, target, reader.Page, 80, dumpOpts{archiveMode: archiveMode, format: format}, format == "plain",
 			10*time.Second, 100*time.Millisecond, "", newDumpAuth(target))
 	}
 	if err := dump("/gone", "off", "plain"); err != nil || lookups.Load() != 0 ||
