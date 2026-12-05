@@ -98,6 +98,8 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `E` | Export current view as Org |
 | `C` | Export as Org and open it in Emacs (needs `BOBO_EMACSCLIENT`) |
 | `y` | Copy selected link or page URL (OSC 52) |
+| `t` | Queue links to read later: `3`, `3-5`, `3,7` or `*` (see Tour) |
+| `.` | Open the next tour item and remove it from the tour |
 | `v` / `V` | Start character / whole-line visual selection; repeat or Esc cancels |
 | `h j k l`, `w b e`, `0 $` | Move visual cursor by character, line, word, or to line edges |
 | `gg` / `G`, `ctrl+d/u`, `/` | Extend selection to top/bottom, by half page, or via find |
@@ -144,6 +146,28 @@ Privacy:
   recorded.
 - `-private` or `BOBO_PRIVATE=1` turns history off: nothing is read or
   written. `-private=false` overrides the variable.
+
+## Tour
+
+The tour is a read-later queue. Queue links now and read them one by one
+later, oldest first. The file is `$XDG_STATE_HOME/bobo/tour.tsv` (default
+`~/.local/state/bobo/tour.tsv`), mode 0600 in a 0700 directory.
+
+- `t` asks for links: a number (`3`), a range (`3-5`), a list (`3,7` or
+  `1 4-6`), or `*` for every link on the page. The status line shows
+  `queued 3 (tour: 7)`. A URL already in the tour is not added again.
+  Form controls are skipped.
+- `.` opens the next item and removes it from the tour. The status bar
+  shows `tour 7` while the tour is not empty.
+- `bobo -later URL...` adds URLs and exits. `bobo -later -urls-from FILE`
+  reads one URL per line (`-` for stdin).
+- `bobo -tour` starts the TUI at the next item.
+- `bobo -tour-list` prints `URL title`, next first. `bobo -tour-clear`
+  deletes the file.
+
+Each change is one appended line, so `-later` can add items while the TUI
+runs. URLs with a user name or password are not queued. `-private` does
+not affect the tour: you add to it on purpose.
 
 ## Selecting and pasting text
 
