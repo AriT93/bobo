@@ -27,6 +27,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
 	"git.turetzky.org/ari/bobo/internal/secrets"
+	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/tour"
 )
 
@@ -49,10 +50,12 @@ func (l BrowserLoader) Load(ctx context.Context, url string) (*browser.Page, err
 
 // Config holds startup options.
 type Config struct {
-	Loader   Loader
-	StartURL string
-	Mode     reader.Mode
-	MaxWidth int // readable line length cap
+	Loader        Loader
+	StartURL      string
+	Mode          reader.Mode
+	MaxWidth      int // readable line length cap
+	SiteRules     siterules.Rules
+	SiteOverrides siterules.Overrides
 	// StartLoader, when set, creates the Loader in the background on the
 	// first load so the UI appears before Chromium has started.
 	StartLoader func() (Loader, error)
@@ -116,13 +119,15 @@ const (
 const maxHistory = 50
 
 type entry struct {
-	url      string
-	page     *browser.Page
-	parsed   *reader.Parsed
-	res      *reader.Result
-	y        int
-	mode     reader.Mode
-	snapshot archivedPage
+	url       string
+	page      *browser.Page
+	parsed    *reader.Parsed
+	res       *reader.Result
+	y         int
+	mode      reader.Mode
+	snapshot  archivedPage
+	requested string // original target of a navigation with an active rule
+	rule      siterules.Rule
 }
 
 type loadedMsg struct {
@@ -299,9 +304,14 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	mode := m.mode
 	closest := m.cfg.Archive
 	var snapshot archivedPage
+	ruleTarget := url
 	if reload && m.cur != nil {
 		snapshot = m.cur.snapshot
+		if m.cur.requested != "" {
+			ruleTarget = m.cur.requested
+		}
 	}
+	rule := m.cfg.SiteRules.Match(ruleTarget).WithOverrides(m.cfg.SiteOverrides)
 	return func() tea.Msg {
 		msg := loadedMsg{seq: seq, reload: reload}
 		destination := url
@@ -315,7 +325,13 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			destination = replay
 		}
 		if snapshot.source == "" {
-			msg.target = url
+			msg.target = ruleTarget
+			var err error
+			destination, err = rule.Destination(ruleTarget)
+			if err != nil {
+				msg.err = err
+				return msg
+			}
 		}
 		activeLoader := loader
 		if loader == nil {
@@ -330,7 +346,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			}
 			activeLoader, msg.loader = l, l
 		}
-		page, err := activeLoader.Load(ctx, destination)
+		page, err := loadWithSiteRule(ctx, activeLoader, destination, rule)
 		if err != nil {
 			msg.err = err
 			return msg
@@ -339,12 +355,13 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			msg.err = fmt.Errorf("archived copy returned HTTP %d", page.HTTPStatus)
 			return msg
 		}
-		parsed, err := reader.Parse(page.HTML, page.URL, page.Title)
-		if err != nil {
-			msg.err = err
-			return msg
+		msg.entry, msg.err = siteEntry(page, mode, rule)
+		if msg.entry != nil {
+			msg.entry.snapshot = snapshot
+			if rule.ID != "" {
+				msg.entry.requested = ruleTarget
+			}
 		}
-		msg.entry = &entry{url: page.URL, page: page, parsed: parsed, mode: mode, snapshot: snapshot}
 		return msg
 	}
 }
@@ -653,7 +670,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			(msg.entry.page.HTTPStatus == http.StatusNotFound || msg.entry.page.HTTPStatus == http.StatusGone ||
 				strings.TrimSpace(strings.Join(msg.entry.res.Plain, "\n")) == ""):
 			m.setStatus("A: archived copy", false)
-		case msg.entry.res.Mode != msg.entry.mode:
+		case msg.entry.rule.Extraction.Select == nil && msg.entry.res.Mode != msg.entry.mode:
 			m.setStatus("no article found; showing page view", false)
 		default:
 			m.setStatus(fmt.Sprintf("loaded in %s", msg.entry.page.Elapsed.Round(10*time.Millisecond)), false)
@@ -879,6 +896,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.openArchive()
 	case "r":
 		if m.cur != nil {
+			if m.cur.rule.Extraction.Select != nil {
+				m.setStatus("showing the site rule’s selection", false)
+				break
+			}
 			if m.cur.mode == reader.Reader {
 				m.cur.mode = reader.Page
 			} else {
@@ -944,7 +965,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.selectLink(-1)
 	case "enter":
 		if m.selected > 0 {
-			return m, m.follow(m.selected)
+			return m, m.openLink(m.cur.res.Links[m.selected-1])
 		}
 	case "f":
 		return m, m.startInput(inputFollow, "follow: ", "")
@@ -1030,14 +1051,21 @@ func (m *Model) goForward() {
 }
 
 func (m *Model) follow(n int) tea.Cmd {
-	if m.cur == nil || n < 1 || n > len(m.cur.res.Links) {
-		m.setStatus(fmt.Sprintf("no link %d", n), true)
-		return nil
+	if m.cur != nil {
+		links := m.cur.res.Links
+		if i := linkIndex(links, n); i >= 0 {
+			return m.openLink(links[i])
+		}
 	}
-	if sel := m.cur.res.Links[n-1].Selector; sel != "" {
-		return m.openControl(sel)
+	m.setStatus(fmt.Sprintf("no link %d", n), true)
+	return nil
+}
+
+func (m *Model) openLink(link render.Link) tea.Cmd {
+	if link.Selector != "" {
+		return m.openControl(link.Selector)
 	}
-	return m.load(m.cur.res.Links[n-1].URL, false)
+	return m.load(link.URL, false)
 }
 
 // selectLink moves the selection to the next/previous emitted link,
@@ -1050,10 +1078,10 @@ func (m *Model) selectLink(dir int) {
 	hdr := m.headerLines()
 	top := m.vp.YOffset() - hdr
 	bottom := top + m.vp.Height()
-	var order []int // link numbers sorted by line
-	for _, l := range links {
+	var order []int // one-based link positions sorted by line
+	for i, l := range links {
 		if l.Line >= 0 {
-			order = append(order, l.N)
+			order = append(order, i+1)
 		}
 	}
 	if len(order) == 0 {
@@ -1095,7 +1123,7 @@ func (m *Model) selectLink(dir int) {
 }
 
 func sortByLine(order []int, links []render.Link) {
-	// Insertion sort: link numbers are mostly in line order already.
+	// Insertion sort: links are mostly in line order already.
 	for i := 1; i < len(order); i++ {
 		for j := i; j > 0 && links[order[j]-1].Line < links[order[j-1]-1].Line; j-- {
 			order[j], order[j-1] = order[j-1], order[j]
@@ -1187,6 +1215,9 @@ func (m Model) View() tea.View {
 		if left == "" {
 			left = "? help"
 		}
+		if m.cur != nil && m.cur.rule.ID != "" {
+			left = "[rule: " + render.Sanitize(m.cur.rule.ID) + "] " + left
+		}
 		left = truncate(left, max(m.width-len(right), 0))
 		if m.statusErr {
 			left = styleErr.Render(left)
@@ -1271,6 +1302,7 @@ const helpText = `Keys
 Input that is not a URL or file opens a web search.
 "wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
 Reopened pages resume where you stopped; -private turns history off.
+A [rule: …] label shows the matching [[site]] rule from config.toml.
 
 CLI dumps
   -dump -format md    unwrapped Markdown with numbered link references

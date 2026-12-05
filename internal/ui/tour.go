@@ -8,23 +8,19 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"git.turetzky.org/ari/bobo/internal/render"
 	"git.turetzky.org/ari/bobo/internal/tour"
 )
 
 // tourStartMsg opens the head of the tour once the program runs (-tour).
 type tourStartMsg struct{}
 
-// parseLinkSpec turns a t prompt answer into link numbers in order, without
-// repeats. It accepts numbers, ranges ("3-5") and lists ("3,7", "1 4-6"),
-// or "*" for every link. n is the number of links on the page.
-func parseLinkSpec(spec string, n int) ([]int, error) {
+// parseLinkSpec selects links by their displayed numbers and skips any
+// gaps within a range. It also accepts lists and "*" for every link.
+func parseLinkSpec(spec string, links []render.Link) ([]render.Link, error) {
 	spec = strings.TrimSpace(spec)
 	if spec == "*" {
-		out := make([]int, n)
-		for i := range out {
-			out[i] = i + 1
-		}
-		return out, nil
+		return links, nil
 	}
 	fields := strings.FieldsFunc(spec, func(r rune) bool { return r == ',' || r == ' ' })
 	if len(fields) == 0 {
@@ -35,12 +31,13 @@ func parseLinkSpec(spec string, n int) ([]int, error) {
 		if err != nil {
 			return 0, fmt.Errorf("not a link number: %q", s)
 		}
-		if v < 1 || v > n {
+		i := linkIndex(links, v)
+		if i < 0 {
 			return 0, fmt.Errorf("no link %d", v)
 		}
-		return v, nil
+		return i, nil
 	}
-	var out []int
+	var out []render.Link
 	seen := map[int]bool{}
 	for _, f := range fields {
 		lo, hi := f, f
@@ -58,10 +55,10 @@ func parseLinkSpec(spec string, n int) ([]int, error) {
 		if a > b {
 			return nil, fmt.Errorf("range %s runs backwards", f)
 		}
-		for v := a; v <= b; v++ {
-			if !seen[v] {
-				seen[v] = true
-				out = append(out, v)
+		for _, link := range links[a : b+1] {
+			if !seen[link.N] {
+				seen[link.N] = true
+				out = append(out, link)
 			}
 		}
 	}
@@ -84,16 +81,15 @@ func (m *Model) startTour() tea.Cmd {
 // queueLinks adds the links named by spec to the tour. Form controls have
 // no URL to read later and are skipped.
 func (m *Model) queueLinks(spec string) {
-	links := m.cur.res.Links
-	nums, err := parseLinkSpec(spec, len(links))
+	links, err := parseLinkSpec(spec, m.cur.res.Links)
 	if err != nil {
 		m.setStatus(err.Error(), true)
 		return
 	}
 	now := time.Now()
 	var items []tour.Item
-	for _, n := range nums {
-		if l := links[n-1]; l.Selector == "" && l.URL != "" {
+	for _, l := range links {
+		if l.Selector == "" && l.URL != "" {
 			items = append(items, tour.Item{Time: now, URL: l.URL, Title: l.Text})
 		}
 	}

@@ -59,6 +59,7 @@ type Metadata struct {
 // re-parsing the HTML.
 type Parsed struct {
 	pagination Pagination
+	selection  *Selector
 	doc        *html.Node
 	base       *url.URL
 	title      string
@@ -71,6 +72,16 @@ type Parsed struct {
 // Parse parses captured HTML. pageURL is the final URL and resolves
 // relative links.
 func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
+	return ParseWithExtraction(rawHTML, pageURL, title, Extraction{})
+}
+
+// Extraction applies site-specific DOM filtering to all rendered formats.
+type Extraction struct {
+	Select *Selector
+	Strip  []Selector
+}
+
+func ParseWithExtraction(rawHTML, pageURL, title string, extraction Extraction) (*Parsed, error) {
 	doc, err := html.Parse(strings.NewReader(rawHTML))
 	if err != nil {
 		return nil, err
@@ -82,7 +93,18 @@ func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
 			base = u
 		}
 	}
-	return &Parsed{doc: doc, base: base, title: render.Sanitize(title), pagination: detectPagination(doc, page, base)}, nil
+	// Collect matches before changing the tree so selectors involving
+	// siblings or positions all see the same DOM.
+	var remove []*html.Node
+	for _, sel := range extraction.Strip {
+		remove = append(remove, cascadia.QueryAll(doc, sel.sel)...)
+	}
+	for _, n := range remove {
+		if n.Parent != nil {
+			n.Parent.RemoveChild(n)
+		}
+	}
+	return &Parsed{doc: doc, base: base, selection: extraction.Select, title: render.Sanitize(title), pagination: detectPagination(doc, page, base)}, nil
 }
 
 func (p *Parsed) extract() *readability.Article {
@@ -155,6 +177,9 @@ func (p *Parsed) RenderOrg(mode Mode) *Result {
 }
 
 func (p *Parsed) render(mode Mode, opts render.Options) *Result {
+	if p.selection != nil {
+		return p.renderSelect(*p.selection, opts)
+	}
 	if mode == Reader {
 		art := p.extract()
 		if p.posts != nil {
@@ -192,12 +217,15 @@ func CompileSelector(css string) (Selector, error) {
 // numbers equal those of Render(Page, ...) on the same page; links outside
 // the selection are absent, so numbers can have gaps.
 func (p *Parsed) RenderSelect(sel Selector, width int, color bool) *Result {
+	return p.renderSelect(sel, render.Options{Width: width, Base: p.base, Color: color})
+}
+
+func (p *Parsed) renderSelect(sel Selector, opts render.Options) *Result {
 	root := find(p.doc, atom.Body)
 	if root == nil {
 		root = p.doc
 	}
-	opts := render.Options{Width: width, Base: p.base, Color: color,
-		Keep: func(n *html.Node) bool { return sel.sel.Match(n) }}
+	opts.Keep = sel.sel.Match
 	return p.result(root, opts, firstNonEmpty(p.title, docTitle(p.doc)), "", Page)
 }
 
