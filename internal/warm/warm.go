@@ -69,6 +69,10 @@ type Request struct {
 	PDFLayout bool    `json:"pdf_layout,omitempty"`
 	Pages     *string `json:"pages,omitempty"`
 	PDFToText *string `json:"pdftotext,omitempty"`
+
+	// Control fields (protocol 7).
+	Controls bool   `json:"controls,omitempty"`
+	Do       string `json:"do,omitempty"`
 }
 
 // SiteOptions carries the client configuration and flag precedence.
@@ -84,7 +88,7 @@ func (r Request) usesCache() bool {
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 6
+const ProtocolVersion = 7
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {

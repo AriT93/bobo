@@ -24,6 +24,7 @@ type Field struct {
 	Options      []Option `json:"options,omitempty"`
 	Disabled     bool     `json:"disabled"`
 	Visible      bool     `json:"visible"` // rendered with a non-empty box
+	Checked      bool     `json:"checked"` // checkbox or radio state
 	// Origin and Doc identify the document the scan ran in: its
 	// location.origin and a random per-document token. FillField only
 	// writes into a document that still has both, so a navigation after
@@ -66,6 +67,7 @@ const listFieldsJS = `(() => {
     let label = "";
     if (el.labels && el.labels.length) label = el.labels[0].textContent;
     if (!label) label = el.getAttribute("aria-label") || el.getAttribute("placeholder") || "";
+    if (!label && ["submit","button","reset","image"].includes(type)) label = el.tagName === "BUTTON" ? el.textContent : (el.value || el.getAttribute("alt") || "");
     const autocomplete = (el.getAttribute("autocomplete") || "").toLowerCase();
     const credential = type === "password" || /(?:^|\s)(?:username|current-password|new-password|one-time-code)(?:$|\s)/.test(autocomplete) || /pass(?:word|wd)?|otp|totp|token|secret|user(?:name)?|login|auth.?code/i.test(el.name + " " + el.id);
     out.push({
@@ -78,6 +80,7 @@ const listFieldsJS = `(() => {
       autocomplete: (el.getAttribute("autocomplete") || "").toLowerCase(),
       visible: visible,
       disabled: el.matches(":disabled"),
+      checked: el.checked === true,
       value: credential ? "" : el.value,
       options: !credential && el.tagName === "SELECT" ? Array.from(el.options, o => ({label:o.label, value:o.value, disabled:o.disabled || (o.parentElement.tagName === "OPTGROUP" && o.parentElement.disabled), selected:o.selected})) : [],
       origin: origin,
