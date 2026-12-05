@@ -12,6 +12,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/render"
 )
 
@@ -44,6 +45,8 @@ type Result struct {
 	Title  string
 	Byline string
 	Mode   Mode // the mode actually used, after any fallback
+	// DocType is the source document type; docs.HTML for web pages.
+	DocType docs.Kind
 }
 
 // Parsed holds a parsed DOM so re-renders (resize, mode toggle) skip
@@ -56,6 +59,8 @@ type Parsed struct {
 	article    *readability.Article
 	tried      bool
 	posts      *html.Node
+	info       docs.Info  // non-HTML document, rendered whole
+	source     *html.Node // info.Source as a <pre>, parsed on first use
 }
 
 // Parse parses captured HTML. pageURL is the final URL and resolves
@@ -73,6 +78,44 @@ func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
 		}
 	}
 	return &Parsed{doc: doc, base: base, title: render.Sanitize(title), pagination: detectPagination(doc, page, base)}, nil
+}
+
+// ParseDocument parses the HTML converted from a Markdown, Org or other
+// non-HTML document. Reader mode shows the whole document without
+// Readability; page mode shows the original source text when there is
+// one. An HTML info is the same as Parse.
+func ParseDocument(rawHTML, pageURL, title string, info docs.Info) (*Parsed, error) {
+	p, err := Parse(rawHTML, pageURL, title)
+	if err != nil || info.Kind == docs.HTML {
+		return p, err
+	}
+	p.info = info
+	p.pagination = Pagination{}
+	return p, nil
+}
+
+// DocType returns the source document type.
+func (p *Parsed) DocType() docs.Kind { return p.info.Kind }
+
+// renderDocument renders a non-HTML document: formatted in reader mode,
+// source text in page mode.
+func (p *Parsed) renderDocument(mode Mode, opts render.Options) *Result {
+	res := &Result{Title: firstNonEmpty(p.title, docTitle(p.doc)), Byline: render.Sanitize(p.info.Meta.Byline), Mode: Reader, DocType: p.info.Kind}
+	if mode == Page && p.info.Source != "" {
+		if p.source == nil {
+			doc := &html.Node{Type: html.ElementNode, Data: "pre", DataAtom: atom.Pre}
+			doc.AppendChild(&html.Node{Type: html.TextNode, Data: p.info.Source})
+			p.source = doc
+		}
+		res.Doc, res.Mode = render.Render(p.source, opts), Page
+		return res
+	}
+	root := find(p.doc, atom.Body)
+	if root == nil {
+		root = p.doc
+	}
+	res.Doc = render.Render(root, opts)
+	return res
 }
 
 func (p *Parsed) extract() *readability.Article {
@@ -109,6 +152,9 @@ func (p *Parsed) RenderOrg(mode Mode) *Result {
 }
 
 func (p *Parsed) render(mode Mode, opts render.Options) *Result {
+	if p.info.Kind != docs.HTML {
+		return p.renderDocument(mode, opts)
+	}
 	if mode == Reader {
 		art := p.extract()
 		if p.posts != nil {
@@ -154,7 +200,7 @@ func (p *Parsed) RenderSelect(sel Selector, width int, color bool) *Result {
 	}
 	opts := render.Options{Width: width, Base: p.base, Color: color,
 		Keep: func(n *html.Node) bool { return sel.sel.Match(n) }}
-	return &Result{Pagination: p.pagination, Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
+	return &Result{Pagination: p.pagination, Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page, DocType: p.info.Kind}
 }
 
 func find(n *html.Node, a atom.Atom) *html.Node {

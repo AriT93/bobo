@@ -123,3 +123,23 @@ func Convert(kind Kind, body []byte, base *url.URL) (string, Meta, error) {
 	}
 	return c(body, base)
 }
+
+// Info describes a converted document. The zero value is an HTML page.
+type Info struct {
+	Kind   Kind
+	Meta   Meta
+	Source string // original text of a Markdown or Org document
+}
+
+// Load converts body of the given kind to an HTML page and describes it.
+func Load(kind Kind, body []byte, base *url.URL) (string, Info, error) {
+	html, meta, err := Convert(kind, body, base)
+	if err != nil {
+		return "", Info{}, err
+	}
+	info := Info{Kind: kind, Meta: meta}
+	if kind == Markdown || kind == Org {
+		info.Source = string(body)
+	}
+	return html, info, nil
+}

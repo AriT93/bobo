@@ -1,0 +1,39 @@
+title: Sample Org Note
+byline: Ann Writer
+mode: reader
+doc_type: org
+
+Tags: project, notes
+
+## Overview
+
+Text with italic, bold and verbatim. See the other note[1], a deep
+section[2], by id[2], missing id and Some Page. A footnote1.
+
+### TODO Checklist [1/2]
+
+• [X] written
+• [ ] reviewed
+
+## Code
+
+  print("hello <world>")
+
+  <script>alert(1)</script>
+
+## Table
+
+Name  │ Value
+──────┼──────
+alpha │ 1
+beta  │ 22
+
+────────────────────────────────────────
+
+1
+
+The footnote text.
+
+Links:
+[1] file://TESTDATA/vault/other.org
+[2] file://TESTDATA/vault/sub/deep.org
