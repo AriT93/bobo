@@ -22,6 +22,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
@@ -408,7 +409,7 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 	} else {
 		res = parsed.Render(mode, width, false)
 	}
-	if botcheck.Blocked(res.Title, res.Plain) {
+	if res.DocType == docs.HTML && botcheck.Blocked(res.Title, res.Plain) {
 		return res, cliError{5, errBotCheck}
 	}
 	if strings.TrimSpace(strings.Join(res.Plain, "\n")) == "" {
@@ -455,8 +456,15 @@ func openCaptured(do dumpOpts, path string) error {
 // loadRender loads url in b and renders it for -dump. It returns the page
 // and parsed document along with the result. A refused sign-in takes
 // precedence over the load error it caused.
-func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string) (*browser.Page, *reader.Parsed, *reader.Result, error) {
-	p, err := b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
+func loadRender(lb *lazyBrowser, da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string) (*browser.Page, *reader.Parsed, *reader.Result, error) {
+	p, local, err := browser.LocalDocument(url)
+	if !local {
+		b, berr := lb.get()
+		if berr != nil {
+			return nil, nil, nil, berr
+		}
+		p, err = b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
+	}
 	if aerr := da.err(); aerr != nil {
 		return nil, nil, nil, aerr
 	}
@@ -466,7 +474,7 @@ func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, 
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	parsed, err := reader.Parse(p.HTML, p.URL, p.Title)
+	parsed, err := reader.ParseDocument(p.HTML, p.URL, p.Title, p.Doc)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -475,10 +483,7 @@ func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, 
 }
 
 func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, format string, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
-	b, err := env.open()
-	if err != nil {
-		return err
-	}
+	b := &lazyBrowser{open: env.open}
 	defer b.Close()
 	p, parsed, res, snapshot, err := loadDumpPage(env, b, da, url, mode, width, do, timeout, settle, waitFor)
 	if exitCode(err) == 5 && p != nil && res != nil {
@@ -588,10 +593,7 @@ type dumpErrJSON struct {
 // otherwise errored, else 4 if any had no content, else success. A usage
 // error such as an invalid -wait-for selector ends the run at once.
 func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
-	b, err := env.open()
-	if err != nil {
-		return err
-	}
+	b := &lazyBrowser{open: env.open}
 	defer b.Close()
 	worst, failed := 0, 0
 	for i, u := range urls {
@@ -721,6 +723,8 @@ type dumpJSON struct {
 	PrevURL          string `json:"prev_url,omitempty"`
 	ArchivedFrom     string `json:"archived_from,omitempty"`
 	ArchiveTimestamp string `json:"archive_timestamp,omitempty"`
+	// "markdown", "org" or another converted type; omitted for HTML.
+	DocType string `json:"doc_type,omitempty"`
 }
 type dumpLink struct {
 	N    int    `json:"n"`
@@ -735,7 +739,10 @@ func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed
 func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool, archiveTimestamp string) error {
 	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds(),
-		HTTPStatus: httpStatus, Settled: settled, Blocked: botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL}
+		HTTPStatus: httpStatus, Settled: settled, Blocked: res.DocType == docs.HTML && botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL}
+	if res.DocType != docs.HTML {
+		out.DocType = res.DocType.String()
+	}
 	if archiveTimestamp != "" {
 		out.ArchivedFrom, out.ArchiveTimestamp = requested, archiveTimestamp
 	}

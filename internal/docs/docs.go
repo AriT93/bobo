@@ -35,8 +35,14 @@ func (k Kind) String() string {
 	return "html"
 }
 
-// MaxLocalSize caps how much of a local Markdown or Org file is read.
-const MaxLocalSize = 20 << 20
+// MaxSize is the largest document body of kind that bobo converts:
+// 100 MiB for PDF, 20 MiB otherwise.
+func MaxSize(kind Kind) int64 {
+	if kind == PDF {
+		return 100 << 20
+	}
+	return 20 << 20
+}
 
 // Detect returns the document kind for a URL (or local path) and the
 // response MIME type. An explicit Markdown, Org or PDF MIME type wins.

@@ -21,6 +21,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
@@ -289,20 +290,24 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		if snapshot.source == "" {
 			msg.target = url
 		}
-		activeLoader := loader
-		if loader == nil {
-			if start == nil {
-				msg.err = errors.New("no browser configured")
-				return msg
+		// Local Markdown and Org files need no browser.
+		page, local, err := browser.LocalDocument(destination)
+		if !local {
+			activeLoader := loader
+			if loader == nil {
+				if start == nil {
+					msg.err = errors.New("no browser configured")
+					return msg
+				}
+				l, err := start()
+				if err != nil {
+					msg.err = err
+					return msg
+				}
+				activeLoader, msg.loader = l, l
 			}
-			l, err := start()
-			if err != nil {
-				msg.err = err
-				return msg
-			}
-			activeLoader, msg.loader = l, l
+			page, err = activeLoader.Load(ctx, destination)
 		}
-		page, err := activeLoader.Load(ctx, destination)
 		if err != nil {
 			msg.err = err
 			return msg
@@ -311,10 +316,13 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			msg.err = fmt.Errorf("archived copy returned HTTP %d", page.HTTPStatus)
 			return msg
 		}
-		parsed, err := reader.Parse(page.HTML, page.URL, page.Title)
+		parsed, err := reader.ParseDocument(page.HTML, page.URL, page.Title, page.Doc)
 		if err != nil {
 			msg.err = err
 			return msg
+		}
+		if page.Doc.Kind != docs.HTML {
+			mode = reader.Reader // documents open formatted; r shows the source
 		}
 		msg.entry = &entry{url: page.URL, page: page, parsed: parsed, mode: mode, snapshot: snapshot}
 		return msg
@@ -603,7 +611,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			resumed = m.resume()
 		}
 		switch {
-		case botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
+		case msg.entry.page.Doc.Kind == docs.HTML && botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
 			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
 		case m.cfg.Archive != nil && msg.entry.snapshot.source == "" && archive.Eligible(msg.entry.url) &&
 			(msg.entry.page.HTTPStatus == http.StatusNotFound || msg.entry.page.HTTPStatus == http.StatusGone ||
@@ -808,11 +816,19 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			} else {
 				m.cur.mode = reader.Reader
 			}
-			m.mode = m.cur.mode
+			if m.cur.page == nil || m.cur.page.Doc.Kind == docs.HTML {
+				m.mode = m.cur.mode // the source view of a document is not a page-view preference
+			}
 			m.selected = 0
 			m.rerender()
 			m.vp.GotoTop()
-			if m.cur.res.Mode != m.cur.mode {
+			if m.cur.res.DocType != docs.HTML {
+				if m.cur.res.Mode == reader.Page {
+					m.setStatus("source view", false)
+				} else {
+					m.setStatus("formatted view", false)
+				}
+			} else if m.cur.res.Mode != m.cur.mode {
 				m.setStatus("no article found; showing page view", false)
 			} else {
 				m.setStatus(m.cur.mode.String()+" view", false)
@@ -1149,6 +1165,7 @@ const helpText = `Keys
                    up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward
   R                reload          r   toggle reader / page view
+                                   (Markdown, Org: formatted / source)
   A                open Wayback copy of selected link or current page
   E                export current view as Org
   C                export and open in Emacs (BOBO_EMACSCLIENT)
