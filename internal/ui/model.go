@@ -21,11 +21,11 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/history"
-	"git.turetzky.org/ari/bobo/internal/tour"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
 	"git.turetzky.org/ari/bobo/internal/secrets"
+	"git.turetzky.org/ari/bobo/internal/tour"
 )
 
 // Loader fetches a page with scripts executed. *browser.Browser satisfies

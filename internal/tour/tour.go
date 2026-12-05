@@ -3,10 +3,9 @@
 //
 // The queue lives in an append-only TSV log so that several bobo processes
 // can change it at once. Each change is one line written with a single
-// O_APPEND write:
-//
-//	+	unix_ts	url	title	(queue url at the tail, unless already queued)
-//	-	unix_ts	url		(remove url from the queue)
+// O_APPEND write, with four tab-separated fields: op, unix_ts, url, title.
+// Op "+" queues url at the tail unless it is already queued. Op "-"
+// removes url from the queue; its title is empty.
 //
 // Replaying the log in order gives the queue. A process never rewrites
 // lines it did not read, so an append from `bobo -later` while the TUI pops
