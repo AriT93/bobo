@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/reader"
@@ -150,5 +151,15 @@ func TestClosingOverlayKeepsPosition(t *testing.T) {
 		if got := m.vp.YOffset(); got != 40 {
 			t.Errorf("%v: offset %d after closing, want 40", ks, got)
 		}
+	}
+}
+
+func TestInfoSourceDiskCache(t *testing.T) {
+	m := infoModel(t, Config{})
+	m.cur.page.Cached = true
+	m.cur.page.FetchedAt = time.Now().Add(-90 * time.Second)
+	m, _ = press(m, "i")
+	if text := viewText(m); !strings.Contains(text, "Source     disk cache, captured 1m ago") {
+		t.Errorf("overlay lacks the disk cache source:\n%s", text)
 	}
 }

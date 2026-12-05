@@ -1330,15 +1330,7 @@ func (m Model) View() tea.View {
 			left = pages
 		}
 		if m.cur != nil && m.cur.page != nil && m.cur.page.Cached {
-			age := max(0, time.Since(m.cur.page.FetchedAt)).Truncate(time.Second)
-			ageText := age.String()
-			switch {
-			case age >= time.Hour:
-				ageText = fmt.Sprintf("%dh", age/time.Hour)
-			case age >= time.Minute:
-				ageText = fmt.Sprintf("%dm", age/time.Minute)
-			}
-			badge := "cached " + ageText + " ago"
+			badge := "cached " + cacheAge(m.cur.page.FetchedAt) + " ago"
 			if left != "" {
 				left = badge + " · " + left
 			} else {

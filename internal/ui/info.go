@@ -102,10 +102,25 @@ func (m *Model) sourceInfo() string {
 			s += ", captured " + t.Format("2006-01-02 15:04 UTC")
 		}
 		return s
+	case m.cur.page != nil && m.cur.page.Cached:
+		return "disk cache, captured " + cacheAge(m.cur.page.FetchedAt) + " ago"
 	case m.fromCache:
 		return "cached (back/forward, not reloaded; R reloads)"
 	}
 	return "live"
+}
+
+// cacheAge says how long ago a cached page was captured, in whole
+// seconds, minutes or hours.
+func cacheAge(fetched time.Time) string {
+	age := max(0, time.Since(fetched)).Truncate(time.Second)
+	switch {
+	case age >= time.Hour:
+		return fmt.Sprintf("%dh", age/time.Hour)
+	case age >= time.Minute:
+		return fmt.Sprintf("%dm", age/time.Minute)
+	}
+	return age.String()
 }
 
 func feedKind(typ string) string {
