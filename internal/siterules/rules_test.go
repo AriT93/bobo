@@ -1,6 +1,10 @@
 package siterules
 
-import "testing"
+import (
+	"testing"
+
+	"git.turetzky.org/ari/bobo/internal/reader"
+)
 
 func TestMatchAndRewrite(t *testing.T) {
 	rules, err := Compile([]Spec{
@@ -27,6 +31,49 @@ func TestMatchAndRewrite(t *testing.T) {
 		if rule.ID != tc.id || dest != tc.dest || err != nil {
 			t.Errorf("%s: got %q, %q, %v; want %q, %q", tc.url, rule.ID, dest, err, tc.id, tc.dest)
 		}
+	}
+}
+
+func TestRuleMatchingAndPrecedence(t *testing.T) {
+	rules, err := Compile([]Spec{
+		{Match: "example.com", View: "page", WaitFor: "#host"},
+		{MatchURL: `^https://example\.com/private`, View: "reader", WaitFor: "#private"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first matching entry wins, including over a later, more specific regex.
+	rule := rules.Match("https://example.com/private/post")
+	if rule.ID != "example.com" || rule.Mode(reader.Reader) != reader.Page || rule.WaitFor != "#host" {
+		t.Fatalf("first match = %#v", rule)
+	}
+	// Reversing file order gives the regex precedence.
+	reversed, err := Compile([]Spec{
+		{MatchURL: `^https://example\.com/private`, View: "reader", WaitFor: "#private"},
+		{Match: "example.com", View: "page"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reversed.Match("https://example.com/private/post"); got.ID != `^https://example\.com/private` || got.WaitFor != "#private" {
+		t.Fatalf("ordered regex match = %#v", got)
+	}
+}
+
+func TestRuleMatchURLAndRewriteRejection(t *testing.T) {
+	rules, err := Compile([]Spec{{MatchURL: `example\.org/path`, Rewrite: []string{`example\.org/path`, `javascript:alert(1)`}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := "https://example.org/path"
+	if got := rules.Match(raw).ID; got != `example\.org/path` {
+		t.Fatalf("match id = %q", got)
+	}
+	if _, err := rules.Match(raw).Destination(raw); err == nil {
+		t.Fatal("unsafe rewrite accepted")
+	}
+	if got := rules.Match("not a URL").ID; got != "" {
+		t.Fatalf("invalid URL matched host rule: %q", got)
 	}
 }
 
