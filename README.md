@@ -23,6 +23,7 @@ go build -o bobo .
 ./bobo rust borrow checker   # anything that isn't a URL or file is a search
 ./bobo -dump -links URL      # render to stdout, no TUI
 ./bobo -dump -format md URL  # unwrapped Markdown with numbered link references
+./bobo -dump -format html URL  # the DOM after scripts, as HTML
 ./bobo -dump -links-only URL # only the numbered links
 ./bobo -dump -select 'main h2' URL  # only matching elements
 ```
@@ -98,6 +99,8 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `f` or a digit | Follow by number or filter by link text or URL |
 | `E` | Export current view as Org, with publication date and site when known |
 | `C` | Export as Org and open it in Emacs (needs `BOBO_EMACSCLIENT`) |
+| `\` | Toggle the source view of the captured DOM (see Page source) |
+| `S` | Save the captured DOM as HTML; asks for the path |
 | `y` | Copy selected link or page URL (OSC 52) |
 | `t` | Queue links to read later: `3`, `3-5`, `3,7` or `*` (see Tour) |
 | `.` | Open the next tour item and remove it from the tour |
@@ -616,7 +619,31 @@ metadata cover the full selection. If a continuation offset does not
 advance, increase the cap to fit the next line.
 
 Both paging flags require `-dump`. The cap must be positive and the offset
-nonnegative. Paging applies to plain, Markdown, and JSON dumps.
+nonnegative. Paging applies to plain, Markdown, HTML, and JSON dumps.
+
+## Page source
+
+`bobo -dump -format html URL` prints the DOM as it was captured: after
+scripts ran, before Readability. Use it when the reader output is empty or
+cluttered and you need to write a `-select` or a site rule. The output is
+UTF-8 and is not pretty-printed.
+
+- `-select CSS` prints the outerHTML of each matching element, one per
+  line. A match inside another match is not repeated. No match exits `4`.
+- A page with no visible text still dumps; only a bot check (`5`) or a
+  load failure (`3`) stops it.
+- Batch runs keep the `=== URL ===` lines. The warm daemon gives the same
+  output as a private browser.
+- `-links` and `-links-only` do not apply and exit `2`. JSON has no HTML
+  field.
+
+In the TUI, `\` shows the same DOM as plain text. Escape sequences and
+control characters are removed, and long lines wrap before a tag where
+they can. `/`, `n` and `N` search it, and visual mode can copy from it.
+Press `\` again to return. `S` asks where to save the DOM. The default is
+`<slug>.html` in the export directory, where the slug comes from the page
+title. The file has mode `0600`, and an existing file at that path is
+replaced.
 
 ## Late-rendering pages (`-wait-for`)
 
@@ -635,14 +662,16 @@ network idle.
   without `-dump`, `-select` or `-links-only` without `-dump` or with an
   invalid selector, `-wait-for` without `-dump` or with an invalid CSS
   selector, nonpositive width/timeout, or negative settle duration. `-capture`
-  without `-dump -format org`, or without `BOBO_EMACSCLIENT` set.
+  without `-dump -format org`, or without `BOBO_EMACSCLIENT` set. `-links`
+  or `-links-only` with `-format html`.
 - `3`: load failure, a `-wait-for` selector that never appeared, or other
   operational error (browser startup, parsing,
   logging, output, or TUI failure). A failed `-capture` client run also
   exits `3`, after the document has been written to stdout.
 - `4`: dump has no visible body content after rendering (a title alone
   does not count), including a `-select` that matches nothing. Nothing is
-  written to stdout.
+  written to stdout. `-format html` exits `4` only when `-select` matches
+  no element.
 - `5`: blocked by a bot check. The page's title or first lines match a
   human-verification phrase (for example "prove your humanity", "just a
   moment", "unusual traffic", "captcha"). Stderr names the host, for example
@@ -692,7 +721,7 @@ Plain `-dump` output has no header and is unchanged.
 Headings and lists use Org syntax; preformatted text uses example blocks. Org body text is not wrapped to terminal width.
 
 `-format plain` explicitly selects the existing plain dump format.
-`-format` requires `-dump`, accepts `plain`, `md`, or `org`, and cannot be
+`-format` requires `-dump`, accepts `plain`, `md`, `html`, or `org`, and cannot be
 combined with `-json` (usage error, exit `2`). `-links` applies only to
 plain dumps. Export file/output errors exit `3`; empty dumps exit `4`.
 
