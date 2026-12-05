@@ -1227,7 +1227,7 @@ const helpText = `Keys
   H  backspace     back            L   forward
   R                reload          r   toggle reader / page view
   A                open Wayback copy of selected link or current page
-  E                export current view as Org
+  E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)
   esc              cancel load, clear selection
 
@@ -1261,7 +1261,13 @@ const helpText = `Keys
 
 Input that is not a URL or file opens a web search.
 "wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
-Reopened pages resume where you stopped; -private turns history off.`
+Reopened pages resume where you stopped; -private turns history off.
+
+CLI dumps
+  -dump -format md    unwrapped Markdown with numbered link references
+  -dump -json         Markdown, plain text, links, and page metadata
+  -max-chars N        cap each dump body at a line boundary
+  -offset K           resume at a character offset`
 
 // firstSet returns a if it is not empty, else b.
 func firstSet(a, b string) string {

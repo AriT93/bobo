@@ -46,11 +46,12 @@ func TestJSONDump(t *testing.T) {
 	if err := json.Unmarshal(b.Bytes(), &fields); err != nil {
 		t.Fatal(err)
 	}
-	if len(fields) != 10 || string(fields["links"]) != "[]" {
+	if len(fields) != 18 || string(fields["links"]) != "[]" {
 		t.Fatalf("schema: %s", b.String())
 	}
 	// Existing fields keep their names and order; the new ones are appended.
-	want := []string{"url", "final_url", "title", "byline", "mode", "text", "links", "elapsed_ms", "http_status", "settled"}
+	want := []string{"url", "final_url", "title", "byline", "mode", "text", "links", "elapsed_ms", "http_status", "settled",
+		"markdown", "excerpt", "site_name", "lang", "published_time", "word_count", "est_tokens", "total_chars"}
 	pos := -1
 	for _, k := range want {
 		i := strings.Index(b.String(), `"`+k+`":`)
@@ -79,7 +80,12 @@ func TestUsage(t *testing.T) {
 }
 
 func TestFormatUsage(t *testing.T) {
-	for _, args := range [][]string{{"-format", "org"}, {"-dump", "-format", "bogus", "example.org"}, {"-dump", "-json", "-format", "org", "example.org"}, {"-dump", "-json", "-format", "plain", "example.org"}} {
+	for _, args := range [][]string{
+		{"-format", "org"}, {"-dump", "-format", "bogus", "example.org"}, {"-dump", "-json", "-format", "org", "example.org"},
+		{"-dump", "-json", "-format", "plain", "example.org"}, {"-max-chars", "10"}, {"-offset", "0"},
+		{"-dump", "-max-chars", "0", "example.org"}, {"-dump", "-offset", "-1", "example.org"},
+		{"-dump", "-format", "org", "-max-chars", "10", "example.org"},
+	} {
 		if got := exitCode(run(args)); got != 2 {
 			t.Errorf("%v: code %d", args, got)
 		}
