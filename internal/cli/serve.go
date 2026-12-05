@@ -22,7 +22,7 @@ import (
 
 // runServe is bobo -serve. It starts Chromium once and serves dump requests
 // until the idle timeout or a signal.
-func runServe(bopts browser.Options, idle time.Duration, version string) error {
+func runServe(bopts browser.Options, idle time.Duration, archives archive.Client) error {
 	dir, err := warm.Dir()
 	if err != nil {
 		return err
@@ -37,7 +37,7 @@ func runServe(bopts browser.Options, idle time.Duration, version string) error {
 	ready := func(path string) {
 		fmt.Fprintf(os.Stderr, "bobo: serving on %s, exits after %s idle\n", path, idle)
 	}
-	return warm.Serve(ctx, warm.Config{Dir: dir, Idle: idle, Handler: warmHandler(host, archive.Client{Version: version}), Ready: ready})
+	return warm.Serve(ctx, warm.Config{Dir: dir, Idle: idle, Handler: warmHandler(host, archives), Ready: ready})
 }
 
 // warmHandler serves disk snapshots and opens an isolated browser context

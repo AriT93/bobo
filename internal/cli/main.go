@@ -5,13 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	flagpkg "flag"
 	"fmt"
 	"io"
 	"net/url"
 	"os"
 	"os/signal"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,348 +47,80 @@ func Main(args []string, version string) int {
 }
 
 func run(args []string, version string) error {
-	flag := flagpkg.NewFlagSet("bobo", flagpkg.ContinueOnError)
-	var (
-		blockResources = flag.Bool("block-resources", true, "block Chromium image, media and font requests")
-		jsonOut        = flag.Bool("json", false, "with -dump, emit one JSON object")
-		format         = flag.String("format", "plain", "with -dump, output format: plain, md, html, or org (org also saves a file)")
-		dump           = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
-		login          = flag.Bool("login", false, "sign in with visible Chrome on a persistent profile")
-		maxChars       = flag.Int("max-chars", 0, "with -dump, limit each text or Markdown body to N characters, cut at a line boundary where possible")
-		offset         = flag.Int("offset", 0, "with -dump, start at character K, rounded down to the start of its line")
-		links          = flag.Bool("links", false, "with -dump, append the numbered link list")
-		linksOnly      = flag.Bool("links-only", false, "with -dump, print only the numbered links (\"N URL text\"); JSON omits text")
-		selectCSS      = flag.String("select", "", "with -dump, render only elements matching this CSS selector (page view; overrides site selection)")
-		controls       = flag.Bool("controls", false, "with -dump, list numbered links and form controls (page view); JSON adds controls")
-		doArg          = flag.String("do", "", "with -dump, run ';'-separated actions (fill N=TEXT, select N=VALUE, check N, uncheck N, click N, submit N, wait CSS, waitnav [DURATION]), then dump the result; write \\; for a literal ';'")
-
-		waitLogin    = flag.Duration("wait-login", defaultWaitLogin, "watch a sign-in page this long for script navigations (TUI), and the default for -do waitnav; $BOBO_WAIT_LOGIN")
-		page         = flag.Bool("page", false, "start in page view (overrides the site rule’s view)")
-		center       = flag.Bool("center", false, "center the text column in the interactive reader; $BOBO_CENTER")
-		pdfLayout    = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
-		pagesArg     = flag.String("pages", "", "with -dump on a PDF, extract pages N or N-M")
-		width        = flag.Int("width", 80, "maximum text width")
-		chrome       = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
-		search       = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
-		noSandbox    = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
-		yankMarkers  = flag.Bool("yank-markers", false, "keep numbered link markers when yanking a visual selection")
-		imagesArg    = flag.String("images", "auto", "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
-		colorsArg    = flag.String("colors", "auto", "color depth: auto, truecolor, 256, 16, or none (none keeps bold and reverse); $BOBO_COLORS")
-		timeout      = flag.Duration("timeout", 30*time.Second, "page load timeout")
-		settle       = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM (overrides site timing)")
-		logPath      = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
-		profile      = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
-		urlsFrom     = flag.String("urls-from", "", "with -dump, read URLs (one per line, blank lines ignored) from this file, or - for stdin; output is one JSON object per URL with -json")
-		waitFor      = flag.String("wait-for", "", "with -dump, wait for a CSS selector up to -timeout; an empty value clears a site wait selector")
-		archiveMode  = flag.String("archive", "off", "with -dump, use Wayback snapshots: off, auto, or always")
-		capture      = flag.Bool("capture", false, "with -dump -format org, also open the saved file in Emacs via $BOBO_EMACSCLIENT")
-		serve        = flag.Bool("serve", false, "run a warm browser daemon that -dump reuses (Unix socket in a per-user 0700 directory)")
-		serveIdle    = flag.Duration("serve-idle", warm.DefaultIdle, "with -serve, exit after this long with no requests")
-		noServe      = flag.Bool("no-serve", false, "with -dump, do not use the warm browser daemon")
-		maxAge       = flag.Duration("max-age", 0, "reuse disk snapshots up to this age (default: 0 for dumps, 1h in the TUI); $BOBO_MAX_AGE")
-		offline      = flag.Bool("offline", false, "read pages only from disk cache, regardless of age")
-		noCache      = flag.Bool("no-cache", false, "disable disk cache reads and writes")
-		showVer      = flag.Bool("version", false, "print version and exit")
-		private      = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
-		historyList  = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
-		historyClear = flag.Bool("history-clear", false, "delete the history file and exit")
-		configPath   = flag.String("config", "", "config file (default $XDG_CONFIG_HOME/bobo/config.toml; none disables it); $BOBO_CONFIG")
-		printCfg     = flag.Bool("print-config", false, "print the effective config with the source of each value, then exit")
-		later        = flag.Bool("later", false, "add the URLs (or -urls-from) to the read-later tour and exit")
-		tourStart    = flag.Bool("tour", false, "start the TUI at the next tour item, removing it from the tour")
-		tourList     = flag.Bool("tour-list", false, "print the tour (URL title), next first, and exit")
-		tourClear    = flag.Bool("tour-clear", false, "delete the tour file and exit")
-	)
-	secretsProvider := flag.String("secrets-provider", secrets.ProviderAuto, "interactive password manager: 1password, keepassxc, or auto; $BOBO_SECRETS_PROVIDER")
-	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "usage: bobo [flags] [url | file | search terms]\n\n")
-		flag.PrintDefaults()
+	opts, err := parseOptions(args)
+	if err != nil {
+		return err
 	}
-	if err := flag.Parse(args); err != nil {
-		if errors.Is(err, flagpkg.ErrHelp) {
-			return nil
-		}
-		return cliError{2, err}
-	}
-	set := map[string]bool{}
-	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
-	var loginURL string
-	if *login {
-		if *private {
-			return cliError{2, errors.New("-login cannot be combined with -private or BOBO_PRIVATE")}
-		}
-		for name := range set {
-			switch name {
-			case "login", "private", "profile", "chrome", "config", "no-sandbox":
-			default:
-				return cliError{2, fmt.Errorf("-login cannot be combined with -%s", name)}
-			}
-		}
-		var err error
-		loginURL, err = loginTarget(flag.Args())
-		if err != nil {
-			return err
-		}
-		if err := checkLoginDisplay(runtime.GOOS, os.Getenv); err != nil {
-			return cliError{2, err}
-		}
-	}
-	if *showVer {
+	switch opts.command {
+	case commandHelp:
+		return nil
+	case commandVersion:
 		fmt.Println("bobo", version)
 		return nil
-	}
-	if *historyList || *historyClear {
-		if (*historyList && *historyClear) || *dump || *serve || flag.NArg() > 0 || *later || *tourStart || *tourList || *tourClear {
-			return cliError{2, fmt.Errorf("-history and -history-clear take no URL and no other mode")}
-		}
-		if *private {
-			return cliError{2, fmt.Errorf("history is off with -private or BOBO_PRIVATE")}
-		}
-		path, err := history.DefaultPath()
-		if err != nil {
-			return err
-		}
-		return historyCmd(os.Stdout, os.Stderr, history.New(path, false), *historyClear)
-	}
-	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
-		profile: *profile, search: *search, secretsProvider: *secretsProvider, width: *width, maxAge: *maxAge, center: *center, pdfLayout: *pdfLayout, waitLogin: *waitLogin}, os.Getenv)
-	if err != nil {
-		return err
-	}
-	for _, w := range cfg.warnings {
-		fmt.Fprintln(os.Stderr, "bobo:", w)
-	}
-	if *login {
+	case commandHistory:
+		return historyCmd(os.Stdout, os.Stderr, history.New(opts.statePath, false), opts.clearHistory)
+	case commandLogin:
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		return loginCommand(ctx, loginURL, cfg.profile.value, browser.Options{ExecPath: *chrome, NoSandbox: *noSandbox},
-			os.Stdout, browser.VisibleLogin)
-	}
-	if *printCfg {
-		return printConfig(os.Stdout, cfg)
-	}
-	*width, _ = strconv.Atoi(cfg.width.value)
-	*center, _ = strconv.ParseBool(cfg.center.value)
-	*pdfLayout = cfg.pdfLayout.value == "true"
-	*waitLogin, _ = time.ParseDuration(cfg.waitLogin.value)
-	if set["pages"] && !*dump {
-		return cliError{2, fmt.Errorf("-pages requires -dump on a PDF")}
-	}
-	var pages *string
-	if set["pages"] {
-		pages = pagesArg
-	}
-	docOpts, err := pdfOptions(*pdfLayout, pages, nil)
-	if err != nil {
-		return err
-	}
-
-	if n := countTrue(*later, *tourStart, *tourList, *tourClear); n > 0 {
-		if n > 1 || *dump || *serve || *historyList || *historyClear {
-			return cliError{2, fmt.Errorf("-later, -tour, -tour-list and -tour-clear do not combine with each other or another mode")}
-		}
-		if (*tourStart || *tourList || *tourClear) && (flag.NArg() > 0 || *urlsFrom != "") {
-			return cliError{2, fmt.Errorf("-tour, -tour-list and -tour-clear take no URL")}
-		}
-		if !*tourStart {
-			path, err := tour.DefaultPath()
-			if err != nil {
-				return err
-			}
-			store := tour.New(path)
-			switch {
-			case *later:
-				urls, err := laterTargets(flag.Args(), *urlsFrom, os.Stdin)
-				if err != nil {
-					return err
-				}
-				return laterCmd(os.Stderr, store, urls)
-			case *tourList:
-				return tourListCmd(os.Stdout, store)
-			default:
-				if err := store.Clear(); err != nil {
-					return err
-				}
-				fmt.Fprintln(os.Stderr, "bobo: cleared", store.Path())
-				return nil
-			}
-		}
-	}
-
-	if *jsonOut && !*dump {
-		return cliError{2, fmt.Errorf("-json requires -dump")}
-	}
-	if (*serve && (*offline || *dump || flag.NArg() > 0 || *profile != "" || *urlsFrom != "")) || (*noServe && !*dump) {
-		return cliError{2, fmt.Errorf("-serve takes no URL, -offline, -dump or -profile; -no-serve requires -dump")}
-	}
-
-	if *waitFor != "" && !*dump {
-		return cliError{2, fmt.Errorf("-wait-for requires -dump")}
-	}
-
-	formatSet, selectSet, archiveSet := set["format"], set["select"], set["archive"]
-	maxCharsSet := set["max-chars"]
-	pagingSet := maxCharsSet || set["offset"]
-	if (archiveSet && !*dump) || !validArchiveMode(*archiveMode) {
-		return cliError{2, fmt.Errorf("-archive requires -dump and accepts off, auto, or always")}
-	}
-	if *offline && *archiveMode != "off" {
-		return cliError{2, fmt.Errorf("-archive needs the network and cannot be combined with -offline")}
-	}
-	if (*format != "plain" && *format != "md" && *format != "html" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
-		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain, md, html, or org, and cannot be combined with -json")}
-	}
-	if pagingSet && (!*dump || *format == "org" || (maxCharsSet && *maxChars <= 0) || *offset < 0) {
-		return cliError{2, fmt.Errorf("-max-chars and -offset require a plain, Markdown, HTML, or JSON dump; -max-chars must be positive and -offset nonnegative")}
-	}
-	if (*links || *linksOnly) && *format == "html" {
-		return cliError{2, fmt.Errorf("-links and -links-only cannot be combined with -format html")}
-	}
-	if (*linksOnly || selectSet) && !*dump {
-		return cliError{2, fmt.Errorf("-links-only and -select require -dump")}
-	}
-	if (*linksOnly || selectSet) && *format == "org" {
-		return cliError{2, fmt.Errorf("-links-only and -select cannot be combined with -format org")}
-	}
-	var actions []doAction
-	if set["do"] {
-		if !*dump {
-			return cliError{2, fmt.Errorf("-do requires -dump")}
-		}
-		if *offline || *archiveMode != "off" || *format == "org" || *urlsFrom != "" {
-			return cliError{2, fmt.Errorf("-do needs a live page and cannot be combined with -offline, -archive, -format org or -urls-from")}
-		}
-		var err error
-		if actions, err = parseActions(*doArg); err != nil {
+		return loginCommand(ctx, opts.target, opts.cfg.profile.value, opts.browser, os.Stdout, browser.VisibleLogin)
+	case commandConfig:
+		return printConfig(os.Stdout, opts.cfg)
+	case commandLater:
+		return laterCmd(os.Stderr, tour.New(opts.statePath), opts.batch)
+	case commandTourList:
+		return tourListCmd(os.Stdout, tour.New(opts.statePath))
+	case commandTourClear:
+		store := tour.New(opts.statePath)
+		if err := store.Clear(); err != nil {
 			return err
 		}
+		fmt.Fprintln(os.Stderr, "bobo: cleared", store.Path())
+		return nil
+	default:
+		return runBrowserCommand(opts, archive.Client{Version: version})
 	}
-	if *controls {
-		if !*dump {
-			return cliError{2, fmt.Errorf("-controls requires -dump")}
-		}
-		if *offline || *links || *linksOnly || formatSet {
-			return cliError{2, fmt.Errorf("-controls needs a live page and cannot be combined with -offline, -links, -links-only or -format")}
-		}
-		// Numbers match page view.
-		*page = true
-		set["page"] = true
-	}
-	var client []string
-	if *capture {
-		if !*dump || *format != "org" {
-			return cliError{2, fmt.Errorf("-capture requires -dump -format org")}
-		}
-		if client = ui.ClientArgv(cfg.emacs.value); len(client) == 0 {
-			return cliError{2, fmt.Errorf("-capture needs BOBO_EMACSCLIENT set to the emacsclient command")}
-		}
-	}
-	sel, err := dumpSelector(selectSet, *selectCSS)
-	if err != nil {
-		return err
-	}
-	if *urlsFrom != "" && !*dump {
-		return cliError{2, fmt.Errorf("-urls-from requires -dump")}
-	}
-	if *urlsFrom != "" && flag.NArg() > 0 {
-		return cliError{2, fmt.Errorf("-urls-from cannot be combined with URL arguments")}
-	}
-	target := strings.Join(flag.Args(), " ")
-	var batch []string
-	if *dump {
-		var err error
-		if batch, err = dumpTargets(flag.Args(), *urlsFrom, os.Stdin); err != nil {
-			return err
-		}
-		if len(batch) == 0 && *urlsFrom == "" && strings.TrimSpace(target) == "" {
-			return cliError{2, fmt.Errorf("-dump needs a URL")}
-		}
-		if actions != nil && len(batch) > 1 {
-			return cliError{2, fmt.Errorf("-do takes one URL, got %d", len(batch))}
-		}
-		if actions != nil && len(batch) == 1 {
-			target, batch = batch[0], nil
-		}
-		if *format == "org" {
-			if len(batch) > 1 {
-				return cliError{2, fmt.Errorf("-format org accepts one URL, got %d", len(batch))}
-			}
-			if len(batch) == 1 {
-				target, batch = batch[0], nil
-			}
-		}
-	}
-	// A web search never returns a PDF, so fail before loading it.
-	if *dump && pages != nil && batch == nil && ui.IsSearch(target) {
-		return cliError{2, fmt.Errorf("-pages requires a PDF; %q is not a URL or an existing file", strings.TrimSpace(target))}
-	}
-	if *width <= 0 || *timeout <= 0 || *settle < 0 {
-		return cliError{2, fmt.Errorf("width and timeout must be positive; settle must be nonnegative")}
-	}
-	colors, ok := colorProfile(cfg.colors.value, os.Getenv("TERM"))
-	if !ok {
-		return cliError{2, fmt.Errorf("-colors accepts auto, truecolor, 256, 16, or none")}
-	}
-	siteOverrides := siterules.Overrides{View: set["page"], WaitFor: set["wait-for"], Settle: set["settle"], Select: selectSet}
-	mode := reader.Reader
-	if *page {
-		mode = reader.Page
-	}
+}
 
-	var logw io.Writer
-	if *logPath != "" {
-		f, err := os.OpenFile(*logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+func runBrowserCommand(opts options, archives archive.Client) error {
+	bopts := opts.browser
+	if opts.logPath != "" {
+		f, err := os.OpenFile(opts.logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 		if err != nil {
 			return err
 		}
 		defer f.Close()
-		logw = f
+		bopts.Log = f
 	}
-	// The daemon has no profile, so -serve ignores one from the config file.
-	profileArg := cfg.profile.value
-	if *serve {
-		profileArg = ""
-	}
-	var profileDir string
-	if !*offline {
-		profileDir, err = browser.ResolveProfile(profileArg)
+	if !opts.offline {
+		dir, err := browser.ResolveProfile(opts.profile)
 		if err != nil {
 			return cliError{2, err}
 		}
+		bopts.ProfileDir = dir
 	}
-	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw, Documents: docOpts,
-		LocalAccess: cfg.localAccess}
+	if opts.startupErr != nil {
+		return opts.startupErr
+	}
 
-	if *serve {
-		return runServe(bopts, *serveIdle, version)
+	switch opts.command {
+	case commandServe:
+		return runServe(bopts, opts.serveIdle, archives)
+	case commandDump:
+		return runDumpCommand(opts, bopts, archives)
+	default:
+		return runTUI(opts, bopts, archives)
 	}
-	// Profile sessions never read or write the disk cache.
-	policy, err := cachePolicy(*dump, *offline, *noCache || profileArg != "", cfg.cacheMaxAge, cfg.cacheMaxSize)
-	if err != nil {
-		return cliError{2, err}
-	}
-	do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, format: *format, archiveMode: *archiveMode, exportDir: cfg.exportDir.value, siteRules: cfg.siteRules, siteOverrides: siteOverrides,
-		paging: dumpPaging{limit: *maxChars, offset: *offset}, requirePDF: pages != nil, controls: *controls, actions: actions, waitLogin: *waitLogin}
-	if *dump && !*noServe && *format != "org" && profileArg == "" {
-		urls := batch
-		if urls == nil {
-			urls = []string{ui.Normalize(target)}
-		}
-		req := warm.Request{URLs: urls, Batch: batch != nil, Page: *page, Width: *width, Timeout: *timeout, Settle: *settle,
-			WaitFor: *waitFor, Archive: *archiveMode, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources,
-			Markdown: do.format == "md", HTML: do.format == "html", MaxChars: do.paging.limit, Offset: do.paging.offset,
-			MaxAge: policy.MaxAge, Offline: policy.Offline, CacheDir: policy.Dir, CacheMaxBytes: policy.MaxBytes,
-			Controls: *controls, Do: *doArg}
-		// Unset, these keep the older protocol for an older daemon.
-		req.LocalAccess = cfg.localAccess
-		if set["do"] {
-			req.WaitLogin = *waitLogin
-		}
-		if len(cfg.siteSpecs) > 0 {
-			req.Site = &warm.SiteOptions{Rules: cfg.siteSpecs, Overrides: siteOverrides}
+}
+
+func runDumpCommand(opts options, bopts browser.Options, archives archive.Client) error {
+	if opts.warm != nil {
+		req := *opts.warm
+		req.URLs = opts.batch
+		if req.URLs == nil {
+			req.URLs = []string{ui.Normalize(opts.target)}
 		}
 		pdftotext := os.Getenv("BOBO_PDFTOTEXT")
-		req.PDFLayout, req.Pages, req.PDFToText = *pdfLayout, pages, &pdftotext
+		req.PDFToText = &pdftotext
 		if u, ok := os.LookupEnv("BOBO_AUTH_USER"); ok {
 			req.AuthUser = &u
 		}
@@ -401,24 +131,27 @@ func run(args []string, version string) error {
 			return replayWarm(resp)
 		}
 	}
+
 	events := newDumpEvents(os.Stderr)
 	defer events.close()
-	stdio := dumpIO{out: os.Stdout, errw: events, cache: policy, documents: docOpts, open: func() (*browser.Browser, error) { return browser.New(bopts) },
-		archive: archive.Client{Version: version}}
+	stdio := dumpIO{out: os.Stdout, errw: events, cache: opts.cache, documents: bopts.Documents,
+		open: func() (*browser.Browser, error) { return browser.New(bopts) }, archive: archives}
 
-	if *dump {
-		target := ui.Normalize(target)
-		da := newDumpAuth(target)
-		bopts.Auth = da.handle
-		bopts.OnEvent = events.handle
-		bopts.AuthBlocked = func(c browser.AuthChallenge) {
-			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
-		}
-		if batch != nil {
-			return runDumpBatch(stdio, batch, mode, *width, do, *jsonOut, *timeout, *settle, *waitFor, da)
-		}
-		return runDump(stdio, target, mode, *width, do, *jsonOut, *timeout, *settle, *waitFor, da)
+	target := ui.Normalize(opts.target)
+	da := newDumpAuth(target)
+	bopts.Auth = da.handle
+	bopts.OnEvent = events.handle
+	bopts.AuthBlocked = func(c browser.AuthChallenge) {
+		fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 	}
+	if opts.batch != nil {
+		return runDumpBatch(stdio, opts.batch, opts.view, opts.width, opts.dump, opts.json, opts.timeout, opts.settle, opts.waitFor, da)
+	}
+	return runDump(stdio, target, opts.view, opts.width, opts.dump, opts.json, opts.timeout, opts.settle, opts.waitFor, da)
+}
+
+func runTUI(opts options, bopts browser.Options, archives archive.Client) error {
+	cfg := opts.cfg
 	broker := ui.NewAuthBroker()
 	bopts.Auth, bopts.AuthBlocked = broker.Handle, broker.Blocked
 	uiEvents := ui.NewEventBroker()
@@ -429,12 +162,12 @@ func run(args []string, version string) error {
 		if err != nil {
 			return nil, nil, err
 		}
-		return ui.BrowserLoader{B: br, Timeout: *timeout, Settle: *settle}, br, nil
+		return ui.BrowserLoader{B: br, Timeout: opts.timeout, Settle: opts.settle}, br, nil
 	}}
 	start := owner.Start
 	loginCtx, cancelLogin := context.WithCancel(context.Background())
 	defer cancelLogin()
-	loginErr := visibleLoginAvailability(*private, *offline, profileDir)
+	loginErr := visibleLoginAvailability(opts.private, opts.offline, bopts.ProfileDir)
 	var visibleLogin func(string) error
 	if loginErr == nil {
 		visibleLogin = func(target string) error {
@@ -443,26 +176,22 @@ func run(args []string, version string) error {
 			})
 		}
 	}
-	imgMode, ok := ui.ParseImageMode(cfg.images.value)
-	if !ok {
-		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
-	}
-	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, Center: *center, StartLoader: start, Documents: docOpts, Vault: secrets.NewVault(cfg.secretsProvider.value),
+	m := ui.New(ui.Config{StartURL: opts.target, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value),
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
-		SiteRules: cfg.siteRules, SiteOverrides: siteOverrides,
-		Auth: broker, Cache: policy, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
-		History:   openHistory(*private),
-		Archive:   (archive.Client{Version: version}).Closest,
+		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
+		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
+		History:   openHistory(opts.private),
+		Archive:   archives.Closest,
 		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value,
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
-		Tour: openTour(), StartTour: *tourStart,
+		Tour: openTour(), StartTour: opts.startTour,
 		Commands: cfg.commands, Opener: cfg.opener.value,
-		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: *waitLogin})
+		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: opts.waitLogin})
 	var popts []tea.ProgramOption
-	if colors != nil {
-		popts = append(popts, tea.WithColorProfile(*colors))
+	if opts.colors != nil {
+		popts = append(popts, tea.WithColorProfile(*opts.colors))
 	}
-	_, err = tea.NewProgram(m, popts...).Run()
+	_, err := tea.NewProgram(m, popts...).Run()
 	cancelLogin()
 	owner.Close()
 	return err
