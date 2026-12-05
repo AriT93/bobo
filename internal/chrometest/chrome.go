@@ -10,13 +10,13 @@ import (
 	"testing"
 )
 
-// RequirePath returns the browser path or skips the test if Chrome cannot run.
+// RequirePath returns the browser path or reports that Chrome is unavailable.
 func RequirePath(t *testing.T, find func() string) string {
 	t.Helper()
 	RequireLaunch(t)
 	path := find()
 	if path == "" {
-		t.Skip("no Chrome/Chromium available")
+		unavailable(t, "no Chrome/Chromium available")
 	}
 	return path
 }
@@ -34,5 +34,21 @@ func RequireLaunch(t *testing.T) {
 			return
 		}
 	}
-	t.Skip("Chrome cannot start in the Codex sandbox (no window server); run browser tests outside it")
+	unavailable(t, "Chrome cannot start in the Codex sandbox (no window server); run browser tests outside it")
+}
+
+// RequireStarted reports a Chrome startup error as a skip or failure.
+func RequireStarted(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		unavailable(t, "cannot start Chrome:", err)
+	}
+}
+
+func unavailable(t *testing.T, message ...any) {
+	t.Helper()
+	if os.Getenv("BOBO_TEST_REQUIRE_CHROME") == "1" {
+		t.Fatal(message...)
+	}
+	t.Skip(message...)
 }

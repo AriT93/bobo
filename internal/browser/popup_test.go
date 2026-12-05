@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"git.turetzky.org/ari/bobo/internal/chrometest"
 	"git.turetzky.org/ari/bobo/internal/idptest"
 )
 
@@ -52,9 +53,7 @@ func newEventBrowser(t *testing.T) (*Browser, *eventLog) {
 	path := testChrome(t)
 	log := &eventLog{}
 	b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, OnEvent: log.add})
-	if err != nil {
-		t.Skipf("cannot start Chrome: %v", err)
-	}
+	chrometest.RequireStarted(t, err)
 	t.Cleanup(b.Close)
 	return b, log
 }

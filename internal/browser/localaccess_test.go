@@ -10,6 +10,7 @@ import (
 
 	"github.com/chromedp/chromedp"
 
+	"git.turetzky.org/ari/bobo/internal/chrometest"
 	"git.turetzky.org/ari/bobo/internal/idptest"
 )
 
@@ -23,9 +24,7 @@ func newLNABrowser(t *testing.T, pageURL string, allow []string) (*Browser, *eve
 	log := &eventLog{}
 	b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, OnEvent: log.add, LocalAccess: allow,
 		extraFlags: []chromedp.ExecAllocatorOption{chromedp.Flag("ip-address-space-overrides", "127.0.0.1:"+port+"=public")}})
-	if err != nil {
-		t.Skipf("cannot start Chrome: %v", err)
-	}
+	chrometest.RequireStarted(t, err)
 	t.Cleanup(b.Close)
 	return b, log
 }

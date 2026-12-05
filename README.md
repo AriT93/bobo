@@ -147,15 +147,25 @@ It calls `bobo -dump -json` and needs Emacs 29+. See
 - `internal/docs`: Markdown and Org conversion.
 - `internal/ui`: the Bubble Tea v2 model.
 
-## CI
+## Testing
 
-`.forgejo/workflows/build.yml` runs on every push to `main`. It runs the
-tests and builds both `.deb` packages on a `linux-amd64` runner. It
-builds the macOS `.pkg` on a `macos-arm64` runner. Packages are attached
-to the run as artifacts.
+Install Chrome or Chromium and Poppler, then run the full suite:
 
-On macOS, browser tests skip inside the Codex sandbox unless `BOBO_CHROME`
-points to a standalone `chrome-headless-shell` executable.
+```sh
+BOBO_TEST_REQUIRE_CHROME=1 go test ./...
+```
+
+Tests find Chrome automatically. Set `BOBO_CHROME` to use a specific
+executable. With `BOBO_TEST_REQUIRE_CHROME=1`, a missing or unavailable
+browser fails the tests. Otherwise browser tests can skip. On macOS,
+run browser tests outside the Codex sandbox or point `BOBO_CHROME` to a
+standalone `chrome-headless-shell` executable.
+
+[Forgejo CI](.forgejo/workflows/test.yml) runs the full Linux suite, race
+tests, and lint on every branch push and pull request. The Linux job
+uploads the coverage profile. Pushes to `main` and manual runs also build
+both Debian packages and run the full macOS suite before building the
+macOS package.
 
 ## License
 

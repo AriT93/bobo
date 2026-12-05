@@ -22,7 +22,8 @@ const AppLink = "com-okta-authenticator:/deviceChallenge?x=1"
 // IdP is a running mock identity provider.
 type IdP struct {
 	*httptest.Server
-	approved atomic.Bool
+	approved        atomic.Bool
+	pollsToApproval atomic.Int32
 }
 
 // New starts the server. Close it when done.
@@ -88,6 +89,9 @@ setInterval(async () => {
 }, 150);
 </script></body></html>`))
 	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
+		if idp.pollsToApproval.Load() > 0 && idp.pollsToApproval.Add(-1) == 0 {
+			idp.Approve()
+		}
 		if idp.approved.Load() {
 			fmt.Fprint(w, "yes")
 		} else {
@@ -147,5 +151,8 @@ func Headers() *httptest.Server {
 	}))
 }
 
-// Reset makes the push and number pages wait again.
-func (i *IdP) Reset() { i.approved.Store(false) }
+// ApproveOnPoll resets approval and grants it after the given number of polls.
+func (i *IdP) ApproveOnPoll(polls int32) {
+	i.approved.Store(false)
+	i.pollsToApproval.Store(polls)
+}
