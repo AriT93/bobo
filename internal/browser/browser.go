@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 
@@ -55,8 +56,6 @@ type Options struct {
 
 // Page is the post-script state of a loaded page.
 type Page struct {
-	Kind   docs.Kind
-	Meta   docs.Meta
 	Fields []Field // Controls bound to the captured document; passwords carry no value.
 	URL    string  // final URL after redirects
 	Title  string
@@ -69,6 +68,9 @@ type Page struct {
 	// stable, not because the settle window expired. True when a WaitFor
 	// selector matched.
 	Settled bool
+	// Doc describes a Markdown, Org or other converted document; HTML holds
+	// the converted page. The zero value is a web page.
+	Doc docs.Info
 }
 
 // ErrBadSelector marks a WaitFor selector that is not valid CSS.
@@ -106,6 +108,7 @@ type navState struct {
 	starts  int  // navigations started since the browser opened
 	loading bool // a main-frame load is in flight
 	base    int  // starts when the last action (Submit) began; -1 when unset
+	resp    mainResponse
 }
 
 func (n *navState) snapshot() (starts int, loading bool) {
@@ -158,6 +161,10 @@ func (b *Browser) watchNavigation() error {
 		case *page.EventFrameStoppedLoading:
 			if isMain(e.FrameID) {
 				b.nav.loading = false
+			}
+		case *network.EventResponseReceived:
+			if e.Type == network.ResourceTypeDocument && e.Response != nil && isMain(e.FrameID) {
+				b.nav.resp = mainResponse{id: e.RequestID, url: e.Response.URL, mime: e.Response.MimeType}
 			}
 		}
 	})
@@ -309,14 +316,15 @@ func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Dur
 // matching it exists. If none appears within timeout the error is a
 // *WaitForError; a selector that is not valid CSS gives ErrBadSelector.
 func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle time.Duration, waitFor string) (*Page, error) {
+	if p, ok, err := LocalDocumentWithOptions(ctx, url, b.documents); ok {
+		return p, err
+	}
 	start := time.Now()
+	b.nav.setResponse(mainResponse{})
 	if waitFor != "" {
 		if err := b.checkSelector(ctx, waitFor); err != nil {
 			return nil, err
 		}
-	}
-	if u, err := neturl.Parse(url); err == nil && u.Scheme == "file" && docs.ByExtension(url) == docs.PDF {
-		return loadLocalPDF(ctx, u, b.documents, start)
 	}
 	// Derive from the tab context so actions target this tab, but honor
 	// cancellation from the caller as well. Time spent at an authentication
@@ -365,6 +373,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	p, err := b.capture(ctx, url, start)
 	if p != nil {
 		p.Settled = settled
+		return b.convertDocument(ctx, p)
 	}
 	return p, err
 }

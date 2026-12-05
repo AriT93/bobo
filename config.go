@@ -10,7 +10,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BurntSushi/toml"
+
 	"git.turetzky.org/ari/bobo/internal/config"
+	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/ui"
 )
 
@@ -27,11 +30,16 @@ type settings struct {
 	missing                   bool   // the default config file does not exist
 	images, colors, width     setting
 	profile, exportDir, emacs setting
+	opener, subscribe         setting
 	search                    setting
 	pdfLayout                 setting
-	keywords                  map[string]string // effective table, after validation
-	keywordSource             map[string]string // "default" or "config"
+	inbox, inboxViaEmacs      setting
+	keywords                  map[string]string  // effective table, after validation
+	keywordSource             map[string]string  // "default" or "config"
+	commands                  map[int]ui.Command // [commands], keyed 1 to 9
 	warnings                  []string
+	siteSpecs                 []siterules.Spec
+	siteRules                 siterules.Rules
 }
 
 // flagValues are the flag values that the config file can also set.
@@ -67,8 +75,12 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	if err != nil {
 		return nil, cliError{2, err}
 	}
+	rules, err := siterules.Compile(f.Site)
+	if err != nil {
+		return nil, cliError{2, fmt.Errorf("config %s: %w", path, err)}
+	}
 	g := f.General
-	s := &settings{path: path, warnings: warnings}
+	s := &settings{path: path, warnings: warnings, siteSpecs: f.Site, siteRules: rules}
 	if path != "" && !explicit {
 		if _, err := os.Stat(path); err != nil {
 			s.missing = true
@@ -113,8 +125,11 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		return nil, cliError{2, fmt.Errorf("-pdf-layout / BOBO_PDF_LAYOUT expects a boolean")}
 	}
 	s.pdfLayout.value = strconv.FormatBool(layout)
+	s.opener = pick(false, "", "BOBO_OPENER", getenv, g.Opener, "")
+	s.subscribe = pick(false, "", "BOBO_SUBSCRIBE_CMD", getenv, g.Subscribe, "")
 	// The shell expands ~ in flags and env vars; do the same for the file.
-	for _, st := range []*setting{&s.profile, &s.exportDir} {
+	s.inbox = pick(false, "", "BOBO_INBOX", getenv, g.Inbox, "")
+	for _, st := range []*setting{&s.profile, &s.exportDir, &s.inbox} {
 		if st.source == "config" && strings.HasPrefix(st.value, "~/") {
 			home, err := os.UserHomeDir()
 			if err != nil {
@@ -122,6 +137,13 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 			}
 			st.value = filepath.Join(home, st.value[2:])
 		}
+	}
+	if s.inbox.source == "default" {
+		s.inbox.value = filepath.Join(s.exportDir.value, "inbox.org")
+	}
+	s.inboxViaEmacs = setting{"false", "default"}
+	if g.InboxViaEmacs != nil {
+		s.inboxViaEmacs = setting{strconv.FormatBool(*g.InboxViaEmacs), "config"}
 	}
 	s.search = pick(set["search"], fv.search, "BOBO_SEARCH", getenv, f.Search.Default, ui.SearchURL)
 
@@ -140,6 +162,18 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	}
 	if err := ui.SetKeywords(f.Search.Keywords); err != nil {
 		return nil, bad("search.keywords", "%v", err)
+	}
+	s.commands = map[int]ui.Command{}
+	for _, k := range slices.Sorted(maps.Keys(f.Commands)) {
+		c := f.Commands[k]
+		uc := ui.Command{Name: c.Name, Run: c.Run, Input: c.Input, Interactive: c.Interactive}
+		if err := ui.ValidateCommand(k, uc); err != nil {
+			return nil, bad("commands."+k, "%v", err)
+		}
+		if uc.Input == "" {
+			uc.Input = ui.InputText
+		}
+		s.commands[int(k[0]-'0')] = uc
 	}
 	s.keywords = ui.Keywords()
 	s.keywordSource = map[string]string{}
@@ -184,11 +218,31 @@ func printConfig(w io.Writer, s *settings) error {
 	str("export_dir", s.exportDir)
 	str("emacsclient", s.emacs)
 	line("pdf_layout", s.pdfLayout.value, s.pdfLayout.source)
+	str("opener", s.opener)
+	str("subscribe", s.subscribe)
+	str("inbox", s.inbox)
+	line("inbox_via_emacs", s.inboxViaEmacs.value, s.inboxViaEmacs.source)
 	b.WriteString("\n[search]\n")
 	str("default", s.search)
 	b.WriteString("\n[search.keywords]\n")
 	for _, name := range slices.Sorted(maps.Keys(s.keywords)) {
 		str(name, setting{s.keywords[name], s.keywordSource[name]})
+	}
+	if len(s.commands) > 0 {
+		b.WriteString("\n[commands]\n")
+		for _, d := range slices.Sorted(maps.Keys(s.commands)) {
+			c := s.commands[d]
+			line(strconv.Quote(strconv.Itoa(d)), fmt.Sprintf("{ name = %s, run = %s, input = %s, interactive = %t }",
+				strconv.Quote(c.Name), strconv.Quote(c.Run), strconv.Quote(c.Input), c.Interactive), "config")
+		}
+	}
+	if len(s.siteSpecs) > 0 {
+		b.WriteString("\n# Per-site rules from config, in matching order.\n")
+		if err := toml.NewEncoder(&b).Encode(struct {
+			Site []siterules.Spec `toml:"site"`
+		}{s.siteSpecs}); err != nil {
+			return err
+		}
 	}
 	_, err := io.WriteString(w, b.String())
 	return err

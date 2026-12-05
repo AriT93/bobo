@@ -79,7 +79,7 @@ func TestPDFPaginationKeys(t *testing.T) {
 	const addr = "file:///book.pdf"
 	const raw = `<h2>Page 1</h2><p>one</p><h2>Page 2</h2><p>two</p>
 		<h2>Page 3</h2><p><a href="https://example.com/">three</a></p>`
-	parsed, err := reader.ParseDocument(raw, addr, "Book", docs.PDF, docs.Meta{Pages: 3})
+	parsed, err := reader.ParseDocument(raw, addr, "Book", docs.Info{Kind: docs.PDF, Meta: docs.Meta{Pages: 3}})
 	if err != nil {
 		t.Fatal(err)
 	}

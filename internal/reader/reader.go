@@ -5,6 +5,7 @@ package reader
 import (
 	"net/url"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"codeberg.org/readeck/go-readability/v2"
@@ -42,35 +43,54 @@ const minArticleRunes = 250
 type Result struct {
 	*render.Doc
 	Pagination
+	HeadLinks
 	Title  string
 	Byline string
 	Mode   Mode // the mode actually used, after any fallback
-	Kind   docs.Kind
-	Pages  int
+	// DocType is the source document type; docs.HTML for web pages.
+	DocType docs.Kind
+	Pages   int // total pages for a PDF
+	parsed  *Parsed
+	root    *html.Node
+	keep    func(*html.Node) bool
+}
+
+// Metadata describes the source page, regardless of the rendered view.
+type Metadata struct {
+	Excerpt, SiteName, Lang, PublishedTime string
 }
 
 // Parsed holds a parsed DOM so re-renders (resize, mode toggle) skip
 // re-parsing the HTML.
 type Parsed struct {
 	pagination Pagination
+	selection  *Selector
+	headLinks  HeadLinks
 	doc        *html.Node
 	base       *url.URL
 	title      string
 	article    *readability.Article
 	tried      bool
 	posts      *html.Node
-	kind       docs.Kind
-	meta       docs.Meta
+	info       docs.Info  // non-HTML document, rendered whole
+	source     *html.Node // info.Source as a <pre>, parsed on first use
+	metadata   *Metadata
+	raw        string // the captured HTML, for the source view
 }
 
 // Parse parses captured HTML. pageURL is the final URL and resolves
 // relative links.
 func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
-	return ParseDocument(rawHTML, pageURL, title, docs.HTML, docs.Meta{})
+	return ParseWithExtraction(rawHTML, pageURL, title, Extraction{})
 }
 
-// ParseDocument preserves the converter's metadata and document structure.
-func ParseDocument(rawHTML, pageURL, title string, kind docs.Kind, meta docs.Meta) (*Parsed, error) {
+// Extraction applies site-specific DOM filtering to all rendered formats.
+type Extraction struct {
+	Select *Selector
+	Strip  []Selector
+}
+
+func ParseWithExtraction(rawHTML, pageURL, title string, extraction Extraction) (*Parsed, error) {
 	doc, err := html.Parse(strings.NewReader(rawHTML))
 	if err != nil {
 		return nil, err
@@ -82,11 +102,72 @@ func ParseDocument(rawHTML, pageURL, title string, kind docs.Kind, meta docs.Met
 			base = u
 		}
 	}
-	p := &Parsed{doc: doc, base: base, title: render.Sanitize(title), kind: kind, meta: meta}
-	if kind == docs.HTML {
-		p.pagination = detectPagination(doc, page, base)
+	// Collect matches before changing the tree so selectors involving
+	// siblings or positions all see the same DOM.
+	var remove []*html.Node
+	for _, sel := range extraction.Strip {
+		remove = append(remove, cascadia.QueryAll(doc, sel.sel)...)
 	}
+	for _, n := range remove {
+		if n.Parent != nil {
+			n.Parent.RemoveChild(n)
+		}
+	}
+	return &Parsed{raw: rawHTML, doc: doc, base: base, selection: extraction.Select, title: render.Sanitize(title), pagination: detectPagination(doc, page, base), headLinks: detectHeadLinks(doc, page, base)}, nil
+}
+
+// ParseDocument parses the HTML converted from a Markdown, Org or other
+// non-HTML document. Reader mode shows the whole document without
+// Readability; page mode shows the original source text when there is
+// one. An HTML info is the same as Parse.
+func ParseDocument(rawHTML, pageURL, title string, info docs.Info) (*Parsed, error) {
+	p, err := Parse(rawHTML, pageURL, title)
+	if err != nil || info.Kind == docs.HTML {
+		return p, err
+	}
+	p.info = info
+	p.pagination = Pagination{}
 	return p, nil
+}
+
+// ParsePage parses a loaded page. A non-HTML document (info.Kind is not
+// docs.HTML) goes through ParseDocument and ignores extraction; site rules
+// apply to web pages only. A web page goes through ParseWithExtraction.
+func ParsePage(rawHTML, pageURL, title string, info docs.Info, extraction Extraction) (*Parsed, error) {
+	if info.Kind != docs.HTML {
+		return ParseDocument(rawHTML, pageURL, title, info)
+	}
+	return ParseWithExtraction(rawHTML, pageURL, title, extraction)
+}
+
+// DocType returns the source document type.
+func (p *Parsed) DocType() docs.Kind { return p.info.Kind }
+
+// renderDocument renders a non-HTML document: formatted in reader mode,
+// source text in page mode.
+func (p *Parsed) renderDocument(mode Mode, opts render.Options) *Result {
+	title, byline := firstNonEmpty(p.title, docTitle(p.doc)), render.Sanitize(p.info.Meta.Byline)
+	if mode == Page && p.info.Source != "" {
+		if p.source == nil {
+			doc := &html.Node{Type: html.ElementNode, Data: "pre", DataAtom: atom.Pre}
+			doc.AppendChild(&html.Node{Type: html.TextNode, Data: p.info.Source})
+			p.source = doc
+		}
+		return p.result(p.source, opts, title, byline, Page)
+	}
+	root := find(p.doc, atom.Body)
+	if root == nil {
+		root = p.doc
+	}
+	return p.result(root, opts, title, byline, Reader)
+}
+
+// Source returns the original text of a Markdown or Org document, or "".
+func (r *Result) Source() string {
+	if r.parsed == nil {
+		return ""
+	}
+	return r.parsed.info.Source
 }
 
 func (p *Parsed) extract() *readability.Article {
@@ -96,8 +177,7 @@ func (p *Parsed) extract() *readability.Article {
 		if p.posts != nil {
 			return nil
 		}
-		parser := readability.NewParser()
-		if art, err := parser.ParseDocument(p.doc, p.base); err == nil && art.Node != nil {
+		if art := p.readability(); art.Node != nil {
 			var sb strings.Builder
 			if art.RenderText(&sb) == nil && utf8.RuneCountInString(strings.TrimSpace(sb.String())) >= minArticleRunes && p.plausibleArticle(art.Node, sb.String()) {
 				p.article = &art
@@ -105,6 +185,43 @@ func (p *Parsed) extract() *readability.Article {
 		}
 	}
 	return p.article
+}
+
+func (p *Parsed) readability() readability.Article {
+	parser := readability.NewParser()
+	art, _ := parser.ParseDocument(p.doc, p.base)
+	if p.metadata == nil {
+		m := Metadata{Excerpt: render.Sanitize(art.Excerpt()), SiteName: render.Sanitize(art.SiteName()), Lang: render.Sanitize(art.Language())}
+		if t, err := art.PublishedTime(); err == nil {
+			m.PublishedTime = t.Format(time.RFC3339Nano)
+		}
+		p.metadata = &m
+	}
+	return art
+}
+
+func (r *Result) Metadata() Metadata {
+	if r.parsed == nil {
+		return Metadata{}
+	}
+	if r.parsed.metadata == nil {
+		r.parsed.readability()
+	}
+	return *r.parsed.metadata
+}
+
+// MarkdownLines renders the same subtree and selection with the same link numbers.
+func (r *Result) MarkdownLines() []string {
+	if r.root == nil {
+		return r.Plain
+	}
+	links := make(map[string]int, len(r.Links))
+	for _, l := range r.Links {
+		if l.URL != "" {
+			links[l.URL] = l.N
+		}
+	}
+	return render.Render(r.root, render.Options{Base: r.parsed.base, Keep: r.keep, MarkdownLinks: links}).Plain
 }
 
 // Render renders in mode at the given width.
@@ -123,26 +240,32 @@ func (p *Parsed) RenderOrg(mode Mode) *Result {
 }
 
 func (p *Parsed) render(mode Mode, opts render.Options) *Result {
-	if p.kind != docs.HTML {
-		return p.renderBody(mode, opts)
+	if p.info.Kind != docs.HTML {
+		return p.renderDocument(mode, opts)
+	}
+	if p.selection != nil {
+		return p.renderSelect(*p.selection, opts)
 	}
 	if mode == Reader {
 		art := p.extract()
 		if p.posts != nil {
-			return &Result{Pagination: p.pagination, Doc: render.Render(p.posts, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Reader}
+			return p.result(p.posts, opts, firstNonEmpty(p.title, docTitle(p.doc)), "", Reader)
 		}
 		if art != nil {
 			title := firstNonEmpty(render.Sanitize(art.Title()), p.title)
-			return &Result{
-				Doc:        render.Render(art.Node, opts),
-				Pagination: p.pagination,
-				Title:      title,
-				Byline:     strings.TrimSpace(render.Sanitize(art.Byline())),
-				Mode:       Reader,
-			}
+			return p.result(art.Node, opts, title, strings.TrimSpace(render.Sanitize(art.Byline())), Reader)
 		}
 	}
-	return p.renderBody(Page, opts)
+	root := find(p.doc, atom.Body)
+	if root == nil {
+		root = p.doc
+	}
+	return p.result(root, opts, firstNonEmpty(p.title, docTitle(p.doc)), "", Page)
+}
+
+func (p *Parsed) result(root *html.Node, opts render.Options, title, byline string, mode Mode) *Result {
+	opts.PDF = p.info.Kind == docs.PDF
+	return &Result{Doc: render.Render(root, opts), Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep, DocType: p.info.Kind, Pages: p.info.Meta.Pages}
 }
 
 // Selector is a compiled CSS selector for RenderSelect.
@@ -166,22 +289,16 @@ func (p *Parsed) Matches(sel Selector) bool {
 // numbers equal those of Render(Page, ...) on the same page; links outside
 // the selection are absent, so numbers can have gaps.
 func (p *Parsed) RenderSelect(sel Selector, width int, color bool) *Result {
-	opts := render.Options{Width: width, Base: p.base, Color: color,
-		Keep: func(n *html.Node) bool { return sel.sel.Match(n) }}
-	return p.renderBody(Page, opts)
+	return p.renderSelect(sel, render.Options{Width: width, Base: p.base, Color: color})
 }
 
-func (p *Parsed) renderBody(mode Mode, opts render.Options) *Result {
+func (p *Parsed) renderSelect(sel Selector, opts render.Options) *Result {
 	root := find(p.doc, atom.Body)
 	if root == nil {
 		root = p.doc
 	}
-	opts.PDF = p.kind == docs.PDF
-	return &Result{
-		Pagination: p.pagination, Doc: render.Render(root, opts),
-		Title: firstNonEmpty(p.title, docTitle(p.doc)), Byline: strings.TrimSpace(render.Sanitize(p.meta.Byline)),
-		Mode: mode, Kind: p.kind, Pages: p.meta.Pages,
-	}
+	opts.Keep = sel.sel.Match
+	return p.result(root, opts, firstNonEmpty(p.title, docTitle(p.doc)), "", Page)
 }
 
 func find(n *html.Node, a atom.Atom) *html.Node {

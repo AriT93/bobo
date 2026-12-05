@@ -1,0 +1,30 @@
+# Copy any entry into your bobo config.toml. First match wins.
+# These examples are tested against local HTML fixtures.
+
+# Read Reddit's classic layout and remove sidebar and promoted posts.
+[[site]]
+match = "reddit.com"
+rewrite = ['^https://(www\.)?reddit\.com($|[/?#].*)', 'https://old.reddit.com$2']
+view = "page"
+wait_for = "div.thing"
+select = "div.sitetable"
+strip = [".promoted", ".side"]
+
+# Keep the Hacker News comment thread and remove reply actions.
+[[site]]
+match_url = '^https://news\.ycombinator\.com/item\?'
+select = "table.comment-tree"
+strip = [".reply"]
+
+# Read the main content on MDN once it is present.
+[[site]]
+match = "developer.mozilla.org"
+wait_for = "main"
+select = "main"
+
+# Keep the package documentation on pkg.go.dev.
+[[site]]
+match = "pkg.go.dev"
+view = "page"
+select = ".Documentation"
+settle = "0s"

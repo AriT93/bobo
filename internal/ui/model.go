@@ -28,6 +28,8 @@ import (
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
 	"git.turetzky.org/ari/bobo/internal/secrets"
+	"git.turetzky.org/ari/bobo/internal/siterules"
+	"git.turetzky.org/ari/bobo/internal/tour"
 )
 
 // Loader fetches a page with scripts executed. *browser.Browser satisfies
@@ -49,10 +51,13 @@ func (l BrowserLoader) Load(ctx context.Context, url string) (*browser.Page, err
 
 // Config holds startup options.
 type Config struct {
-	Loader   Loader
-	StartURL string
-	Mode     reader.Mode
-	MaxWidth int // readable line length cap
+	Loader        Loader
+	StartURL      string
+	Mode          reader.Mode
+	MaxWidth      int // readable line length cap
+	SiteRules     siterules.Rules
+	SiteOverrides siterules.Overrides
+	Documents     docs.Options
 	// StartLoader, when set, creates the Loader in the background on the
 	// first load so the UI appears before Chromium has started.
 	StartLoader func() (Loader, error)
@@ -82,6 +87,24 @@ type Config struct {
 	// ExportDir and EmacsClient override $BOBO_EXPORT_DIR and
 	// $BOBO_EMACSCLIENT when non-empty. main resolves env and config.
 	ExportDir, EmacsClient string
+	// Inbox is the file for visual-mode a; empty means $BOBO_INBOX, else
+	// inbox.org in the export directory. InboxViaEmacs appends through
+	// emacsclient --eval when an emacsclient command is set.
+	Inbox         string
+	InboxViaEmacs bool
+	// Tour is the read-later queue for t and the . key. Nil disables both.
+	Tour *tour.Store
+	// StartTour opens the head of the tour on start (-tour).
+	StartTour bool
+	// Commands are the [commands] entries, keyed 1 to 9.
+	Commands map[int]Command
+	// Opener is the x command; empty falls back to $BOBO_OPENER.
+	Opener string
+	// StartOpener starts the opener argv. Nil uses StartDetached.
+	StartOpener func(argv []string) error
+	// Subscribe is the s command in the info overlay, run with sh -c and
+	// the feed URL as $1; empty falls back to $BOBO_SUBSCRIBE_CMD.
+	Subscribe string
 }
 
 type inputKind int
@@ -94,18 +117,24 @@ const (
 	inputAuthUser    // HTTP auth username prompt
 	inputAuthPass    // HTTP auth password prompt (masked)
 	inputAuthConfirm // confirm sending a password over plain http
+	inputTour        // t: link numbers to queue
+	inputPipe        // | shell command
+	inputSaveSource  // S: path for the captured DOM
 )
 
 const maxHistory = 50
 
 type entry struct {
-	url      string
-	page     *browser.Page
-	parsed   *reader.Parsed
-	res      *reader.Result
-	y        int
-	mode     reader.Mode
-	snapshot archivedPage
+	url       string
+	page      *browser.Page
+	parsed    *reader.Parsed
+	res       *reader.Result
+	y         int
+	mode      reader.Mode
+	snapshot  archivedPage
+	requested string // original target of a navigation with an active rule
+	rule      siterules.Rule
+	source    bool // \ shows the captured DOM instead of the rendered view
 }
 
 type loadedMsg struct {
@@ -150,6 +179,10 @@ type Model struct {
 	seq                 int
 	cancel              context.CancelFunc
 	showHelp            bool
+	showInfo            bool     // i: page info overlay
+	infoLines           []string // overlay content, built when it opens
+	infoPrefix          string   // "y" or "s" pressed in the overlay; a digit picks a feed
+	fromCache           bool     // the page came from back/forward, not a load
 
 	form       *formEditor
 	pick       *picker           // open login picker, if any
@@ -168,6 +201,14 @@ type Model struct {
 	clip   *clipCheck // tmux clipboard check, made on the first copy under tmux
 
 	compl completion // open-prompt history completion
+
+	tourLen int // queued tour items, as of the last read
+
+	cmdPrefix bool        // ! was pressed; a digit runs a command
+	cmdRun    *runningCmd // non-interactive command in flight
+	cmdSeq    int
+
+	pendingSource string // DOM source S will save, held while its prompt is open
 }
 
 var (
@@ -196,6 +237,7 @@ func New(cfg Config) Model {
 		matchLine: -1,
 		lastItem:  map[string]string{},
 		img:       newImageState(cfg.Images, cfg.ImageFetcher),
+		tourLen:   cfg.Tour.Len(),
 	}
 	m.vp.MouseWheelEnabled = true
 	return m
@@ -206,6 +248,9 @@ func (m Model) Init() tea.Cmd {
 	probe := m.img.probe()
 	if m.cfg.Auth != nil {
 		probe = tea.Batch(probe, m.cfg.Auth.wait())
+	}
+	if m.cfg.StartTour {
+		return tea.Batch(probe, func() tea.Msg { return tourStartMsg{} })
 	}
 	if m.cfg.StartURL == "" {
 		return probe
@@ -273,9 +318,14 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	mode := m.mode
 	closest := m.cfg.Archive
 	var snapshot archivedPage
+	ruleTarget := url
 	if reload && m.cur != nil {
 		snapshot = m.cur.snapshot
+		if m.cur.requested != "" {
+			ruleTarget = m.cur.requested
+		}
 	}
+	rule := m.cfg.SiteRules.Match(ruleTarget).WithOverrides(m.cfg.SiteOverrides)
 	return func() tea.Msg {
 		msg := loadedMsg{seq: seq, reload: reload}
 		destination := url
@@ -289,22 +339,32 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			destination = replay
 		}
 		if snapshot.source == "" {
-			msg.target = url
-		}
-		activeLoader := loader
-		if loader == nil {
-			if start == nil {
-				msg.err = errors.New("no browser configured")
-				return msg
-			}
-			l, err := start()
+			msg.target = ruleTarget
+			var err error
+			destination, err = rule.Destination(ruleTarget)
 			if err != nil {
 				msg.err = err
 				return msg
 			}
-			activeLoader, msg.loader = l, l
 		}
-		page, err := activeLoader.Load(ctx, destination)
+		// Local documents need no browser.
+		page, local, err := browser.LocalDocumentWithOptions(ctx, destination, m.cfg.Documents)
+		if !local {
+			activeLoader := loader
+			if loader == nil {
+				if start == nil {
+					msg.err = errors.New("no browser configured")
+					return msg
+				}
+				l, err := start()
+				if err != nil {
+					msg.err = err
+					return msg
+				}
+				activeLoader, msg.loader = l, l
+			}
+			page, err = loadWithSiteRule(ctx, activeLoader, destination, rule)
+		}
 		if err != nil {
 			msg.err = err
 			return msg
@@ -313,12 +373,13 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			msg.err = fmt.Errorf("archived copy returned HTTP %d", page.HTTPStatus)
 			return msg
 		}
-		parsed, err := reader.ParseDocument(page.HTML, page.URL, page.Title, page.Kind, page.Meta)
-		if err != nil {
-			msg.err = err
-			return msg
+		msg.entry, msg.err = siteEntry(page, mode, rule)
+		if msg.entry != nil {
+			msg.entry.snapshot = snapshot
+			if msg.entry.rule.ID != "" {
+				msg.entry.requested = ruleTarget
+			}
 		}
-		msg.entry = &entry{url: page.URL, page: page, parsed: parsed, mode: mode, snapshot: snapshot}
 		return msg
 	}
 }
@@ -330,7 +391,9 @@ func (m *Model) rerender() {
 		m.refresh()
 		return
 	}
-	if m.img.on() {
+	if m.cur.source {
+		m.cur.res = m.cur.parsed.RenderSource(m.cur.mode, m.textWidth())
+	} else if m.img.on() {
 		maxRows := min(max(m.vp.Height()-2, 4), 40)
 		m.cur.res = m.cur.parsed.RenderImages(m.cur.mode, m.textWidth(), m.img.fn(maxRows, m.cur.url))
 	} else {
@@ -355,7 +418,11 @@ func (m *Model) refresh() {
 		return
 	}
 	if m.showHelp {
-		m.vp.SetContentLines(indent(strings.Split(helpText, "\n")))
+		m.vp.SetContentLines(indent(strings.Split(helpText+m.commandHelp(), "\n")))
+		return
+	}
+	if m.showInfo {
+		m.vp.SetContentLines(indent(m.infoLines))
 		return
 	}
 	if m.cur == nil || m.cur.res == nil {
@@ -478,6 +545,8 @@ func (m *Model) pushHistory(e *entry) {
 
 func (m *Model) show(e *entry, y int) {
 	m.cur = e
+	m.showInfo, m.infoPrefix, m.infoLines = false, "", nil
+	m.fromCache = false
 	m.bracketKey = ""
 	if m.inputKind == inputFollow {
 		m.closeFollow()
@@ -552,12 +621,22 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case sourceSavedMsg:
+		if msg.err != nil {
+			m.setStatus("save failed: "+msg.err.Error(), true)
+		} else {
+			m.setStatus("saved source to "+msg.path, false)
+		}
+		return m, nil
 	case exportedMsg:
 		if msg.err != nil {
 			m.setStatus("export failed: "+msg.err.Error(), true)
 		} else {
 			m.setStatus("exported "+msg.path, false)
 		}
+		return m, nil
+	case inboxMsg:
+		m.inboxStatus(msg)
 		return m, nil
 	case capturedMsg:
 		if msg.err != nil {
@@ -566,8 +645,20 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("sent to Emacs: "+msg.path, false)
 		}
 		return m, nil
+	case cmdDoneMsg:
+		m.commandDone(msg)
+		return m, nil
+	case openedMsg:
+		if msg.err != nil {
+			m.setStatus("opener: "+msg.err.Error(), true)
+		} else {
+			m.setStatus("opened "+msg.url, false)
+		}
+		return m, nil
 	case startMsg:
 		return m, m.load(m.cfg.StartURL, false)
+	case tourStartMsg:
+		return m, m.tourNext()
 
 	case loadedMsg:
 		if msg.loader != nil && m.loader == nil {
@@ -577,6 +668,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil // superseded
 		}
 		m.loading = false
+		m.tourLen = m.cfg.Tour.Len() // -later may have added items
 		if msg.archiveLookup {
 			m.failedArchiveTarget = msg.target
 			m.setStatus(msg.err.Error(), true)
@@ -610,15 +702,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			resumed = m.resume()
 		}
 		switch {
-		case msg.entry.page.Kind == docs.PDF:
+		case msg.entry.page.Doc.Kind == docs.PDF:
 			m.setStatus(resumed, false)
-		case botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
+			resumed = ""
+		case msg.entry.page.Doc.Kind == docs.HTML && botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
 			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
 		case m.cfg.Archive != nil && msg.entry.snapshot.source == "" && archive.Eligible(msg.entry.url) &&
 			(msg.entry.page.HTTPStatus == http.StatusNotFound || msg.entry.page.HTTPStatus == http.StatusGone ||
 				strings.TrimSpace(strings.Join(msg.entry.res.Plain, "\n")) == ""):
 			m.setStatus("A: archived copy", false)
-		case msg.entry.res.Mode != msg.entry.mode:
+		case msg.entry.rule.Extraction.Select == nil && msg.entry.res.Mode != msg.entry.mode:
 			m.setStatus("no article found; showing page view", false)
 		default:
 			m.setStatus(fmt.Sprintf("loaded in %s", msg.entry.page.Elapsed.Round(10*time.Millisecond)), false)
@@ -701,6 +794,7 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "esc", "ctrl+g", "ctrl+c":
 		m.inputKind = inputNone
 		m.compl = completion{}
+		m.pendingSource = ""
 		m.input.Blur()
 		return m, nil
 	case "enter":
@@ -719,6 +813,12 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case inputFind:
 			m.findTerm = val
 			m.findNext(1, true)
+		case inputTour:
+			m.queueLinks(val)
+		case inputPipe:
+			return m, m.runPipe(val)
+		case inputSaveSource:
+			return m, m.saveSource(val)
 		}
 		return m, nil
 	}
@@ -736,6 +836,34 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	now := time.Now()
 	doubleBracket := m.bracketKey != "" && key == m.bracketKey && now.Before(m.bracketUntil)
 	m.bracketKey = ""
+	if key == "ctrl+c" && m.cancelCommand() {
+		return m, nil
+	}
+	if m.cmdPrefix {
+		m.cmdPrefix = false
+		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+			return m, m.runSlot(int(key[0] - '0'))
+		}
+		m.setStatus("", false)
+		return m, nil
+	}
+	if m.showInfo && key != "ctrl+c" {
+		return m.updateInfo(key)
+	}
+	if !m.showHelp {
+		switch key {
+		case "|":
+			return m, m.startPipe()
+		case "!":
+			if len(m.cfg.Commands) == 0 {
+				m.setStatus("no [commands] in the config file", true)
+				return m, nil
+			}
+			m.cmdPrefix = true
+			m.setStatus("! 1-9 runs a command (? lists them)", false)
+			return m, nil
+		}
+	}
 	if m.visual.active {
 		return m.updateVisual(key)
 	}
@@ -756,9 +884,14 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.cancel != nil {
 			m.cancel()
 		}
+		if m.cmdRun != nil {
+			m.cmdRun.cancel()
+		}
 		m.savePosition()
 		m.img.deleteAll()
 		return m, tea.Quit
+	case "i":
+		m.openInfo()
 	case "?":
 		m.showHelp = true
 		m.refresh()
@@ -810,18 +943,34 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "A", "shift+a":
 		return m, m.openArchive()
+	case "\\":
+		m.toggleSource()
+	case "S", "shift+s":
+		return m, m.startSaveSource()
 	case "r":
 		if m.cur != nil {
+			if m.cur.rule.Extraction.Select != nil {
+				m.setStatus("showing the site rule’s selection", false)
+				break
+			}
 			if m.cur.mode == reader.Reader {
 				m.cur.mode = reader.Page
 			} else {
 				m.cur.mode = reader.Reader
 			}
-			m.mode = m.cur.mode
+			if m.cur.page == nil || m.cur.page.Doc.Kind == docs.HTML {
+				m.mode = m.cur.mode // the source view of a document is not a page-view preference
+			}
 			m.selected = 0
 			m.rerender()
 			m.vp.GotoTop()
-			if m.cur.res.Mode != m.cur.mode {
+			if m.cur.res.DocType != docs.HTML {
+				if m.cur.res.Mode == reader.Page {
+					m.setStatus("source view", false)
+				} else {
+					m.setStatus("formatted view", false)
+				}
+			} else if m.cur.res.Mode != m.cur.mode {
 				m.setStatus("no article found; showing page view", false)
 			} else {
 				m.setStatus(m.cur.mode.String()+" view", false)
@@ -878,7 +1027,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.selectLink(-1)
 	case "enter":
 		if m.selected > 0 {
-			return m, m.follow(m.selected)
+			return m, m.openLink(m.cur.res.Links[m.selected-1])
 		}
 	case "f":
 		return m, m.startInput(inputFollow, "follow: ", "")
@@ -886,6 +1035,12 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.startInput(inputFollow, "follow: ", key)
 	case "P", "shift+p":
 		return m, m.startLogin()
+	case "t":
+		return m, m.startTour()
+	case ".":
+		return m, m.tourNext()
+	case "x":
+		return m, m.openTarget()
 	case "y":
 		if u := m.yankTarget(); u != "" {
 			m.setStatus(m.copyStatus(u))
@@ -937,6 +1092,7 @@ func (m *Model) goBack() {
 		m.fwd = append(m.fwd, m.cur)
 	}
 	m.show(prev, prev.y)
+	m.fromCache = true
 	m.setStatus("", false)
 }
 
@@ -954,18 +1110,26 @@ func (m *Model) goForward() {
 		m.back = append(m.back, m.cur)
 	}
 	m.show(next, next.y)
+	m.fromCache = true
 	m.setStatus("", false)
 }
 
 func (m *Model) follow(n int) tea.Cmd {
-	if m.cur == nil || n < 1 || n > len(m.cur.res.Links) {
-		m.setStatus(fmt.Sprintf("no link %d", n), true)
-		return nil
+	if m.cur != nil {
+		links := m.cur.res.Links
+		if i := linkIndex(links, n); i >= 0 {
+			return m.openLink(links[i])
+		}
 	}
-	if sel := m.cur.res.Links[n-1].Selector; sel != "" {
-		return m.openControl(sel)
+	m.setStatus(fmt.Sprintf("no link %d", n), true)
+	return nil
+}
+
+func (m *Model) openLink(link render.Link) tea.Cmd {
+	if link.Selector != "" {
+		return m.openControl(link.Selector)
 	}
-	return m.load(m.cur.res.Links[n-1].URL, false)
+	return m.load(link.URL, false)
 }
 
 // selectLink moves the selection to the next/previous emitted link,
@@ -978,10 +1142,10 @@ func (m *Model) selectLink(dir int) {
 	hdr := m.headerLines()
 	top := m.vp.YOffset() - hdr
 	bottom := top + m.vp.Height()
-	var order []int // link numbers sorted by line
-	for _, l := range links {
+	var order []int // one-based link positions sorted by line
+	for i, l := range links {
 		if l.Line >= 0 {
-			order = append(order, l.N)
+			order = append(order, i+1)
 		}
 	}
 	if len(order) == 0 {
@@ -1023,7 +1187,7 @@ func (m *Model) selectLink(dir int) {
 }
 
 func sortByLine(order []int, links []render.Link) {
-	// Insertion sort: link numbers are mostly in line order already.
+	// Insertion sort: links are mostly in line order already.
 	for i := 1; i < len(order); i++ {
 		for j := i; j > 0 && links[order[j]-1].Line < links[order[j-1]-1].Line; j-- {
 			order[j], order[j-1] = order[j-1], order[j]
@@ -1082,7 +1246,11 @@ func (m Model) View() tea.View {
 	}
 	title := "bobo"
 	if m.cur != nil && m.cur.res != nil {
-		title = fmt.Sprintf("bobo · %s%s · %s", m.cur.res.Mode, m.cur.snapshot.label(), m.cur.url)
+		view := m.cur.res.Mode.String()
+		if m.cur.source {
+			view = "source"
+		}
+		title = fmt.Sprintf("bobo · %s%s · %s", view, m.cur.snapshot.label(), m.cur.url)
 	}
 	bar := styleBar.Width(m.width).Render(truncate(" "+title, m.width))
 
@@ -1105,11 +1273,14 @@ func (m Model) View() tea.View {
 		bottom = styleDim.Render(truncate("loading "+target+" … (esc cancels)", m.width))
 	default:
 		right := ""
+		if m.tourLen > 0 {
+			right = fmt.Sprintf(" tour %d", m.tourLen)
+		}
 		if m.cur != nil {
-			right = fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
+			right += fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
 		}
 		left := m.status
-		if m.cur != nil && m.cur.res != nil && m.cur.res.Kind == docs.PDF && !m.statusErr {
+		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.PDF && !m.statusErr {
 			pages := fmt.Sprintf("PDF · %d pages", m.cur.res.Pages)
 			if left != "" {
 				pages += " · " + left
@@ -1118,6 +1289,9 @@ func (m Model) View() tea.View {
 		}
 		if left == "" {
 			left = "? help"
+		}
+		if m.cur != nil && m.cur.rule.ID != "" {
+			left = "[rule: " + render.Sanitize(m.cur.rule.ID) + "] " + left
 		}
 		left = truncate(left, max(m.width-len(right), 0))
 		if m.statusErr {
@@ -1166,9 +1340,12 @@ const helpText = `Keys
                    up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward
   R                reload          r   toggle reader / page view
+                                   (Markdown, Org: formatted / source)
   A                open Wayback copy of selected link or current page
-  E                export current view as Org
+  E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)
+  \                toggle the source view of the captured DOM (search with /)
+  S                save the captured DOM as HTML (asks for the path)
   esc              cancel load, clear selection
 
   j k  ↑ ↓         scroll a line
@@ -1182,11 +1359,19 @@ const helpText = `Keys
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
   y                copy the selected link, or the page URL
+  i                page info: URL, canonical, date, words, status, feeds
+                   in it, y or s then a number copies or subscribes to a feed
+  t                queue links to read later: 3, 3-5, 3,7 or * for all
+  .                open the next queued link and remove it from the tour
+  x                open the selected link or page URL with BOBO_OPENER
+  |                pipe the view (or visual selection) to a shell command
+  ! then 1-9       run a command from [commands]; ctrl+c cancels one
   v / V            visual character / whole-line selection; repeat or esc cancels
   h j k l          move visual cursor; w b e words; 0 $ line edges
   gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set
+  a                append selection as an Org quote to the inbox file
   paste            insert into prompt; without a prompt, open an http(s) URL
   ctrl+s           fill only in form editor (enter submits)
   ctrl+enter       submit textarea (enter adds newline)
@@ -1198,7 +1383,15 @@ const helpText = `Keys
 Input that is not a URL or file opens a web search.
 "wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
 PDFs need Poppler. Use -pdf-layout to keep columns.
-Reopened pages resume where you stopped; -private turns history off.`
+Reopened pages resume where you stopped; -private turns history off.
+A [rule: …] label shows the matching [[site]] rule from config.toml.
+
+CLI dumps
+  -dump -format md    unwrapped Markdown with numbered link references
+  -dump -format html  the captured DOM after scripts; -select limits it
+  -dump -json         Markdown, plain text, links, and page metadata
+  -max-chars N        cap each dump body at a line boundary
+  -offset K           resume at a character offset`
 
 // firstSet returns a if it is not empty, else b.
 func firstSet(a, b string) string {

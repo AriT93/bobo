@@ -33,6 +33,9 @@ func (b *builder) table(n *html.Node) bool {
 			if containsTable(c) {
 				return false
 			}
+			if b.opts.MarkdownLinks != nil && (spansCells(c, "colspan") || spansCells(c, "rowspan")) {
+				return false
+			}
 			cellNodes[ri] = append(cellNodes[ri], c)
 			if ri == 0 && c.DataAtom == atom.Th {
 				hdr = true
@@ -53,6 +56,10 @@ func (b *builder) table(n *html.Node) bool {
 		}
 	}
 
+	if b.opts.MarkdownLinks != nil {
+		b.markdownTable(cells, ncols, hdr)
+		return true
+	}
 	if b.opts.Org {
 		b.orgTable(cells, hdr)
 		return true
@@ -215,6 +222,11 @@ func (b *builder) cellSegs(cell *html.Node) []word {
 	var segs []word
 	pending := false
 	add := func(text string, k kind, link int) {
+		if b.opts.MarkdownLinks != nil {
+			segs = append(segs, word{text: text, k: k, link: link, space: pending && len(segs) > 0})
+			pending = false
+			return
+		}
 		if pending && len(segs) > 0 {
 			segs = append(segs, word{text: " ", k: k})
 		}
@@ -269,10 +281,22 @@ func (b *builder) cellSegs(cell *html.Node) []word {
 		case atom.I, atom.Em, atom.Cite:
 			k = kItalic
 		case atom.Code, atom.Kbd, atom.Samp, atom.Tt:
+			if b.opts.MarkdownLinks != nil {
+				if s := strings.Join(strings.Fields(textContent(n)), " "); s != "" {
+					add(markdownCodeSpan(s), kMarkdown, link)
+				}
+				return
+			}
 			k = kCode
 		case atom.A:
 			href := b.resolve(attr(n, "href"))
 			if href != "" && !isPermalink(n) {
+				if b.opts.MarkdownLinks != nil {
+					for c := n.FirstChild; c != nil; c = c.NextSibling {
+						walk(c, kLink, b.opts.MarkdownLinks[href])
+					}
+					return
+				}
 				if b.opts.Org {
 					add(orgLink(href, textContent(n)), kPlain, link)
 					return

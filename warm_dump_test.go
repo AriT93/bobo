@@ -100,6 +100,10 @@ func TestWarmDumpMatchesPrivateBrowser(t *testing.T) {
 		{srv.URL + "/one", bot.URL},
 		{"-json", srv.URL + "/two"},
 		{"-links", "-page", srv.URL + "/three"},
+		{"-format", "md", srv.URL + "/one"},
+		{"-format", "md", "-max-chars", "18", "-offset", "4", srv.URL + "/one", srv.URL + "/two"},
+		{"-json", "-max-chars", "18", "-offset", "4", srv.URL + "/one"},
+		{"-max-chars", "18", "-offset", "4", srv.URL + "/one"},
 		{"-links-only", srv.URL + "/one"},
 		{"-select", "p", srv.URL + "/one"},
 		{srv.URL + "/one", srv.URL + "/two"},
@@ -284,5 +288,35 @@ func TestWarmDumpPagination(t *testing.T) {
 	row := jsonLines(t, warmOut)[0]
 	if row["next_url"] != srv.URL+"/two" || row["prev_url"] != srv.URL+"/zero" {
 		t.Fatalf("missing pagination: %s", warmOut)
+	}
+}
+
+// Feeds and the canonical URL come from the page, so the daemon must
+// report them exactly as a private browser does.
+func TestWarmDumpFeeds(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<head><link rel="canonical" href="/canon">
+			<link rel="alternate" type="application/atom+xml" title="Atom" href="feed.atom"></head>
+			<body><p>Feed page.</p></body>`)
+	}))
+	defer srv.Close()
+	stop := startDaemon(t)
+	defer stop()
+
+	args := []string{"-json", srv.URL + "/dir/page"}
+	warmOut, stderr, err := dumpBoth(t, append([]string{"-chrome", "/missing/chrome"}, args...)...)
+	if err != nil {
+		t.Fatalf("warm dump: %v (%s)", err, stderr)
+	}
+	privateOut, stderr, err := dumpBoth(t, append([]string{"-no-serve"}, args...)...)
+	if err != nil {
+		t.Fatalf("private dump: %v (%s)", err, stderr)
+	}
+	if norm(warmOut) != norm(privateOut) {
+		t.Fatalf("warm dump differs: %s\nprivate dump: %s", warmOut, privateOut)
+	}
+	want := `"canonical_url":"` + srv.URL + `/canon","feeds":[{"url":"` + srv.URL + `/dir/feed.atom","title":"Atom","type":"application/atom+xml"}]`
+	if !strings.Contains(warmOut, want) {
+		t.Fatalf("missing feeds: %s", warmOut)
 	}
 }

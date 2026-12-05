@@ -62,15 +62,15 @@ func loadLocalPDF(ctx context.Context, u *url.URL, opts docs.Options, start time
 }
 
 func convertPDF(ctx context.Context, u *url.URL, body io.Reader, opts docs.Options, start time.Time, status int) (*Page, error) {
-	content, meta, err := docs.ConvertStream(ctx, docs.PDF, body, u, opts)
+	content, info, err := docs.LoadStream(ctx, docs.PDF, body, u, opts)
 	if err != nil {
 		return nil, err
 	}
-	if meta.Title == "" {
-		meta.Title = path.Base(u.Path)
+	if info.Meta.Title == "" {
+		info.Meta.Title = path.Base(u.Path)
 	}
 	return &Page{
-		URL: u.String(), Title: meta.Title, HTML: content, Kind: docs.PDF, Meta: meta,
+		URL: u.String(), Title: info.Meta.Title, HTML: content, Doc: info,
 		HTTPStatus: status, Settled: true, Elapsed: time.Since(start),
 	}, nil
 }

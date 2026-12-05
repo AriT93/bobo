@@ -38,8 +38,14 @@ func (k Kind) String() string {
 	return "html"
 }
 
-// MaxLocalSize caps how much of a local Markdown or Org file is read.
-const MaxLocalSize = 20 << 20
+// MaxSize is the largest document body of kind that bobo converts:
+// 100 MiB for PDF, 20 MiB otherwise.
+func MaxSize(kind Kind) int64 {
+	if kind == PDF {
+		return 100 << 20
+	}
+	return 20 << 20
+}
 
 // Detect returns the document kind for a URL (or local path) and the
 // response MIME type. An explicit Markdown, Org or PDF MIME type wins.
@@ -151,13 +157,37 @@ func Convert(kind Kind, body []byte, base *url.URL) (string, Meta, error) {
 	return c(body, base)
 }
 
-// ConvertStream runs the streaming converter registered for kind.
-func ConvertStream(ctx context.Context, kind Kind, body io.Reader, base *url.URL, opts Options) (string, Meta, error) {
+// LoadStream runs a streaming converter and describes the converted document.
+func LoadStream(ctx context.Context, kind Kind, body io.Reader, base *url.URL, opts Options) (string, Info, error) {
 	mu.RLock()
 	c := streams[kind]
 	mu.RUnlock()
 	if c == nil {
-		return "", Meta{}, fmt.Errorf("%w: %s", ErrNoConverter, kind)
+		return "", Info{}, fmt.Errorf("%w: %s", ErrNoConverter, kind)
 	}
-	return c(ctx, body, base, opts)
+	html, meta, err := c(ctx, body, base, opts)
+	if err != nil {
+		return "", Info{}, err
+	}
+	return html, Info{Kind: kind, Meta: meta}, nil
+}
+
+// Info describes a converted document. The zero value is an HTML page.
+type Info struct {
+	Kind   Kind
+	Meta   Meta
+	Source string // original text of a Markdown or Org document
+}
+
+// Load converts body of the given kind to an HTML page and describes it.
+func Load(kind Kind, body []byte, base *url.URL) (string, Info, error) {
+	html, meta, err := Convert(kind, body, base)
+	if err != nil {
+		return "", Info{}, err
+	}
+	info := Info{Kind: kind, Meta: meta}
+	if kind == Markdown || kind == Org {
+		info.Source = string(body)
+	}
+	return html, info, nil
 }

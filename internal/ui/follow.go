@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,7 +16,7 @@ import (
 const bracketWindow = 500 * time.Millisecond
 
 func (m *Model) followPage(key string) tea.Cmd {
-	if m.cur != nil && m.cur.res.Kind == docs.PDF {
+	if m.cur != nil && m.cur.res.DocType == docs.PDF {
 		m.jumpPDFPage(key)
 		return nil
 	}
@@ -72,8 +73,8 @@ func (m Model) followMatches() []render.Link {
 		return links
 	}
 	if n, err := strconv.Atoi(query); err == nil {
-		if n >= 1 && n <= len(links) {
-			return links[n-1 : n]
+		if i := linkIndex(links, n); i >= 0 {
+			return links[i : i+1]
 		}
 		return nil
 	}
@@ -155,4 +156,9 @@ func (m Model) followView() string {
 		rows[i] = row
 	}
 	return strings.Join(rows, "\n")
+}
+
+// linkIndex finds the displayed link number, which can have gaps after selection.
+func linkIndex(links []render.Link, n int) int {
+	return slices.IndexFunc(links, func(link render.Link) bool { return link.N == n })
 }

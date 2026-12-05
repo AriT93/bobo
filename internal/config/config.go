@@ -11,6 +11,8 @@ import (
 	"slices"
 
 	"github.com/BurntSushi/toml"
+
+	"git.turetzky.org/ari/bobo/internal/siterules"
 )
 
 // None as the config path disables the config file.
@@ -18,8 +20,18 @@ const None = "none"
 
 // File is the parsed config file. A nil pointer means the key is not set.
 type File struct {
-	General General `toml:"general"`
-	Search  Search  `toml:"search"`
+	General  General            `toml:"general"`
+	Search   Search             `toml:"search"`
+	Commands map[string]Command `toml:"commands"`
+	Site     []siterules.Spec   `toml:"site"`
+}
+
+// Command is one entry of the [commands] table, keyed "1" to "9".
+type Command struct {
+	Name        string `toml:"name"`
+	Run         string `toml:"run"`
+	Input       string `toml:"input"` // text, selection, or none; empty means text
+	Interactive bool   `toml:"interactive"`
 }
 
 // General holds settings that also have a flag or environment variable.
@@ -31,6 +43,11 @@ type General struct {
 	ExportDir   *string `toml:"export_dir"`
 	EmacsClient *string `toml:"emacsclient"`
 	PDFLayout   *bool   `toml:"pdf_layout"`
+	Opener      *string `toml:"opener"`
+	Subscribe   *string `toml:"subscribe"`
+	Inbox       *string `toml:"inbox"`
+	// InboxViaEmacs appends to the inbox through emacsclient --eval.
+	InboxViaEmacs *bool `toml:"inbox_via_emacs"`
 }
 
 // Search holds the default search template and the search keywords. An

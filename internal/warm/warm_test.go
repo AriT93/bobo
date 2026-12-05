@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -67,6 +68,29 @@ func TestRoundTrip(t *testing.T) {
 	resp, err := Do(Request{URLs: []string{"a", "b"}})
 	if err != nil || string(resp.Stdout) != "a,b" {
 		t.Fatalf("%v %+v", err, resp)
+	}
+}
+
+func TestPDFOptionsUseCurrentProtocol(t *testing.T) {
+	dir := shortDir(t)
+	start(t, Config{Dir: dir, Handler: func(_ context.Context, req Request) Response {
+		return Response{Stdout: []byte(strconv.Itoa(req.ProtocolVer))}
+	}})
+	pages := "2-2"
+	for _, tc := range []struct {
+		req  Request
+		want int
+	}{
+		{Request{}, 1},
+		{Request{Archive: "auto"}, 2},
+		{Request{HTML: true}, 4},
+		{Request{Pages: &pages}, 5},
+	} {
+		tc.req.URLs = []string{"a"}
+		resp, err := Do(tc.req)
+		if err != nil || string(resp.Stdout) != strconv.Itoa(tc.want) {
+			t.Fatalf("request %+v: got %+v, %v; want protocol %d", tc.req, resp, err, tc.want)
+		}
 	}
 }
 
@@ -182,7 +206,7 @@ func TestOversizeRequestRejected(t *testing.T) {
 func TestUnknownFieldAndVersionRejected(t *testing.T) {
 	dir := shortDir(t)
 	start(t, Config{Dir: dir})
-	for _, body := range []string{`{"urls":["a"],"v":1,"extra":1}`, `{"urls":["a"],"v":99}`, `not json`} {
+	for _, body := range []string{`{"urls":["a"],"v":1,"extra":1}`, `{"urls":["a"],"v":99}`, `{"urls":["a"],"v":3,"site":{"rules":[]}}`, `not json`} {
 		c, err := net.Dial("unix", SocketPath(dir))
 		if err != nil {
 			t.Fatal(err)
