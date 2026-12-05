@@ -94,6 +94,7 @@ func TestWarmDumpMatchesPrivateBrowser(t *testing.T) {
 	defer stop()
 	cases := [][]string{
 		{srv.URL + "/one"},
+		{"-center", "-width", "52", srv.URL + "/one"},
 		{"-json", bot.URL},
 		{bot.URL},
 		{"-json", srv.URL + "/one", bot.URL, srv.URL + "/two"},

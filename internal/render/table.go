@@ -15,8 +15,9 @@ const minCol = 4
 
 // table renders n as aligned columns. It returns false, without emitting
 // anything, when the table is nested, has no cells, or cannot fit the text
-// width even at minCol per column. The caller then renders the table with
-// the per-row fallback.
+// width even at minCol per column in a dump. The caller then uses the
+// per-row fallback. In the interactive view, overwide rows can be clipped
+// by the viewport while keeping their columns aligned.
 func (b *builder) table(n *html.Node) bool {
 	rows := tableRows(n)
 	if len(rows) == 0 {
@@ -76,10 +77,14 @@ func (b *builder) table(n *html.Node) bool {
 	}
 	avail := b.avail()
 	total := sumWidths(widths) + 3*(ncols-1)
+	if b.opts.TableWidth > 0 {
+		// Let the table extend right. Keep enough room for usable cells
+		// even when the viewport has to clip the end of each row.
+		avail = max(avail, b.opts.TableWidth-runewidth.StringWidth(b.prefix(false)), min(total, ncols*minCol+3*(ncols-1)))
+	} else if total > avail && ncols*minCol+3*(ncols-1) > avail {
+		return false
+	}
 	if total > avail {
-		if ncols*minCol+3*(ncols-1) > avail {
-			return false
-		}
 		for total > avail {
 			mi := 0
 			for i := range widths {

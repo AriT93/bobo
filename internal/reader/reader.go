@@ -228,9 +228,9 @@ func (p *Parsed) Render(mode Mode, width int, color bool) *Result {
 	return p.render(mode, render.Options{Width: width, Base: p.base, Color: color})
 }
 
-// RenderImages is Render with inline images drawn by img.
-func (p *Parsed) RenderImages(mode Mode, width int, img render.ImageFunc) *Result {
-	return p.render(mode, render.Options{Width: width, Base: p.base, Color: true, Image: img})
+// RenderView renders the interactive view with optional images and room for wide tables.
+func (p *Parsed) RenderView(mode Mode, width, tableWidth int, img render.ImageFunc) *Result {
+	return p.render(mode, render.Options{Width: width, TableWidth: tableWidth, Base: p.base, Color: true, Image: img})
 }
 
 // RenderOrg renders the selected view without terminal wrapping or styling.

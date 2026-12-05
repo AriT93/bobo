@@ -39,6 +39,7 @@ type General struct {
 	Images      *string `toml:"images"`
 	Colors      *string `toml:"colors"`
 	Width       *int    `toml:"width"`
+	Center      *bool   `toml:"center"`
 	Profile     *string `toml:"profile"`
 	ExportDir   *string `toml:"export_dir"`
 	EmacsClient *string `toml:"emacsclient"`

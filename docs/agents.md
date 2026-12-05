@@ -92,6 +92,9 @@ are `ddg`, `wk`, `gh`, and `go` (pkg.go.dev). The user's config file
 as `width`. Flags always win. Add `-config none` for output that does not
 depend on that file. `bobo -print-config` shows the values in use.
 
+`-center`, `BOBO_CENTER`, and `general.center` apply to interactive reading.
+Dump text uses `-width`.
+
 The first matching `[[site]]` entry can rewrite the URL, change the view
 or wait, and filter content. Explicit `-page`, `-select`, `-wait-for`,
 and `-settle` override the corresponding settings. To use the DOM

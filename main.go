@@ -57,6 +57,7 @@ func run(args []string) error {
 		linksOnly      = flag.Bool("links-only", false, "with -dump, print only the numbered links (\"N URL text\"); JSON omits text")
 		selectCSS      = flag.String("select", "", "with -dump, render only elements matching this CSS selector (page view; overrides site selection)")
 		page           = flag.Bool("page", false, "start in page view (overrides the site rule’s view)")
+		center         = flag.Bool("center", false, "center the text column in the interactive reader; $BOBO_CENTER")
 		width          = flag.Int("width", 80, "maximum text width")
 		chrome         = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
 		search         = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
@@ -116,7 +117,7 @@ func run(args []string) error {
 	set := map[string]bool{}
 	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
 	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
-		profile: *profile, search: *search, width: *width}, os.Getenv)
+		profile: *profile, search: *search, width: *width, center: *center}, os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -127,6 +128,7 @@ func run(args []string) error {
 		return printConfig(os.Stdout, cfg)
 	}
 	*width, _ = strconv.Atoi(cfg.width.value)
+	*center, _ = strconv.ParseBool(cfg.center.value)
 
 	if n := countTrue(*later, *tourStart, *tourList, *tourClear); n > 0 {
 		if n > 1 || *dump || *serve || *historyList || *historyClear {
@@ -323,7 +325,7 @@ func run(args []string) error {
 	if !ok {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 	}
-	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
+	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, Center: *center, StartLoader: start, Vault: &secrets.Client{},
 		SiteRules: cfg.siteRules, SiteOverrides: siteOverrides,
 		Auth: broker, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
 		History:   openHistory(*private),

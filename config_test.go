@@ -458,3 +458,26 @@ subscribe = "newsboat-add"
 		t.Errorf("round trip: %v\n%s", err, second)
 	}
 }
+
+func TestCenterPrecedence(t *testing.T) {
+	path := writeConfig(t, "[general]\ncenter = true\n")
+	for _, tt := range []struct {
+		name, env, want string
+		flags           []string
+	}{
+		{"default", "", "center = false  # default", []string{"-config", "none"}},
+		{"config", "", "center = true  # config", []string{"-config", path}},
+		{"env on", "1", "center = true  # env BOBO_CENTER", []string{"-config", "none"}},
+		{"env off", "0", "center = false  # env BOBO_CENTER", []string{"-config", path}},
+		{"flag on", "0", "center = true  # flag", []string{"-config", path, "-center"}},
+		{"flag off", "1", "center = false  # flag", []string{"-config", path, "-center=false"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("BOBO_CENTER", tt.env)
+			out, _, err := runCapture(t, append(tt.flags, "-print-config")...)
+			if err != nil || !strings.Contains(out, tt.want+"\n") {
+				t.Fatalf("wanted %q, got %v\n%s", tt.want, err, out)
+			}
+		})
+	}
+}

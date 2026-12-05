@@ -47,7 +47,10 @@ type Options struct {
 	Width int      // total line width including indentation
 	Base  *url.URL // resolves relative links; may be nil
 	Color bool
-	Org   bool // emit Org headings, lists, blocks, and inline links
+	// TableWidth lets interactive tables use space to the right of the text
+	// column. Zero keeps tables within Width and allows the per-row fallback.
+	TableWidth int
+	Org        bool // emit Org headings, lists, blocks, and inline links
 	// A non-nil map selects Markdown and supplies link numbers from the plain view.
 	MarkdownLinks map[string]int
 	// Image, when set, draws images inline (e.g. Kitty placeholders).
