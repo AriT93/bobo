@@ -189,6 +189,7 @@ type Model struct {
 	showHelp            bool
 	showInfo            bool     // i: page info overlay
 	overlayY            int      // page offset to restore when ? or i closes
+	reflowOff           int      // text offset kept across width changes
 	infoLines           []string // overlay content, built when it opens
 	infoPrefix          string   // "y" or "s" pressed in the overlay; a digit picks a feed
 	fromCache           bool     // the page came from back/forward, not a load

@@ -96,3 +96,19 @@ func TestLocateHardWrappedAnchor(t *testing.T) {
 		t.Fatalf("narrow anchor found at %d, want 2", got)
 	}
 }
+
+func TestLocateOffsetPicksNearestCopy(t *testing.T) {
+	old := []string{"a repeated sentence here", "one", "a repeated sentence here", "two"}
+	off := TextOffset(old, 2)
+	anchor := TextAt(old, off)
+	narrow := []string{"a repeated", "sentence here", "one a", "repeated", "sentence here", "two"}
+	if line, at := LocateOffset(narrow, off, anchor); line != 2 || at != off {
+		t.Errorf("LocateOffset = %d, %d; want 2, %d", line, at, off)
+	}
+	if !InLine(narrow, 2, off) || InLine(narrow, 3, off) {
+		t.Errorf("InLine disagrees with LocateOffset")
+	}
+	if line, _ := LocateOffset(narrow, off, "missing"); line != -1 {
+		t.Errorf("missing anchor: line %d, want -1", line)
+	}
+}

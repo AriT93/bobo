@@ -1,6 +1,7 @@
 package history
 
 import (
+	"math"
 	"sort"
 	"strings"
 )
@@ -52,8 +53,29 @@ func Locate(plain []string, line int, anchor string) int {
 }
 
 func locate(plain []string, line int, anchor, separator string) int {
-	starts := make([]int, 0, len(plain))
-	lines := make([]int, 0, len(plain))
+	text, starts, lines := joinLines(plain, separator)
+	best, bestDist := -1, 0
+	for off := 0; ; {
+		i := strings.Index(text[off:], anchor)
+		if i < 0 {
+			break
+		}
+		at := off + i
+		n := lineAt(starts, lines, at)
+		if d := abs(n - line); best < 0 || d < bestDist {
+			best, bestDist = n, d
+		}
+		off = at + 1
+	}
+	return best
+}
+
+// joinLines joins the nonblank lines of plain, each with its whitespace
+// folded, using separator. starts[k] is the byte offset in text where
+// plain[lines[k]] begins.
+func joinLines(plain []string, separator string) (text string, starts, lines []int) {
+	starts = make([]int, 0, len(plain))
+	lines = make([]int, 0, len(plain))
 	var sb strings.Builder
 	for i, l := range plain {
 		l = strings.Join(strings.Fields(l), separator)
@@ -67,22 +89,81 @@ func locate(plain []string, line int, anchor, separator string) int {
 		lines = append(lines, i)
 		sb.WriteString(l)
 	}
-	text := sb.String()
+	return sb.String(), starts, lines
+}
+
+// lineAt returns the line holding byte at: the last one starting at or
+// before it.
+func lineAt(starts, lines []int, at int) int {
+	return lines[max(sort.Search(len(starts), func(k int) bool { return starts[k] > at })-1, 0)]
+}
+
+// TextOffset returns the byte offset where the first nonblank line at or
+// after line begins in the page text with line breaks folded to spaces.
+// It is the same at any wrap width, so it marks a place across reflows.
+func TextOffset(plain []string, line int) int {
+	text, starts, lines := joinLines(plain, " ")
+	for k, n := range lines {
+		if n >= line {
+			return starts[k]
+		}
+	}
+	return len(text)
+}
+
+// InLine reports whether text offset off falls inside plain[line].
+func InLine(plain []string, line, off int) bool {
+	_, starts, lines := joinLines(plain, " ")
+	for k, n := range lines {
+		if n == line {
+			end := math.MaxInt
+			if k+1 < len(starts) {
+				end = starts[k+1]
+			}
+			return starts[k] <= off && off < end
+		}
+	}
+	return false
+}
+
+// TextAt returns the anchor text that starts at text offset off.
+func TextAt(plain []string, off int) string {
+	text, _, _ := joinLines(plain, " ")
+	if off < 0 || off >= len(text) {
+		return ""
+	}
+	r := []rune(text[off:])
+	if len(r) > AnchorLen {
+		r = r[:AnchorLen]
+	}
+	return strings.TrimRight(string(r), " ")
+}
+
+// LocateOffset finds anchor in a new render of the same text, choosing
+// the occurrence nearest to text offset off. It returns the line holding
+// that occurrence and the occurrence's offset, or -1, -1 without a match.
+func LocateOffset(plain []string, off int, anchor string) (line, at int) {
+	anchor = norm(anchor)
+	if anchor == "" {
+		return -1, -1
+	}
+	text, starts, lines := joinLines(plain, " ")
 	best, bestDist := -1, 0
-	for off := 0; ; {
-		i := strings.Index(text[off:], anchor)
+	for from := 0; ; {
+		i := strings.Index(text[from:], anchor)
 		if i < 0 {
 			break
 		}
-		at := off + i
-		// The line holding at is the last one starting at or before it.
-		n := lines[sort.Search(len(starts), func(k int) bool { return starts[k] > at })-1]
-		if d := abs(n - line); best < 0 || d < bestDist {
-			best, bestDist = n, d
+		a := from + i
+		if d := abs(a - off); best < 0 || d < bestDist {
+			best, bestDist = a, d
 		}
-		off = at + 1
+		from = a + 1
 	}
-	return best
+	if best < 0 {
+		return -1, -1
+	}
+	return lineAt(starts, lines, best), best
 }
 
 func norm(s string) string { return strings.Join(strings.Fields(s), " ") }
