@@ -15,7 +15,7 @@ A test checks that every key in that help screen appears here.
 | `R` | Fetch a fresh copy. Works only online. |
 | `r` | Toggle reader and page view. For Markdown and Org, toggle formatted text and source. |
 | `A` | Open the Wayback copy of the selected link or the current page. |
-| `esc` | Cancel a load. Clear the selection. |
+| `esc` | Cancel a load. Stop waiting for sign-in. Clear the selection. |
 | `]]`, `[[` | Follow the next or previous page. Press the bracket twice within 500 ms. In a PDF, jump to the next or previous page heading. |
 
 ## Scroll
@@ -92,6 +92,7 @@ Copies drop link markers unless bobo started with `-yank-markers`.
 | `ctrl+s` | Fill the field without submitting. |
 | `ctrl+enter` | Submit a textarea. |
 | `P` | Log in with 1Password. bobo fills and submits the form. |
+| `ctrl+w` | Switch between a sign-in popup and the page that opened it. `[popup]` in the status line marks the popup. |
 
 ## Help and quit
 

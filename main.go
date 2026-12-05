@@ -389,6 +389,8 @@ func run(args []string) error {
 	}
 	broker := ui.NewAuthBroker()
 	bopts.Auth, bopts.AuthBlocked = broker.Handle, broker.Blocked
+	uiEvents := ui.NewEventBroker()
+	bopts.OnEvent = uiEvents.Handle
 
 	owner := &browserOwner{open: func() (ui.Loader, closer, error) {
 		br, err := browser.New(bopts)
@@ -411,7 +413,7 @@ func run(args []string) error {
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: *tourStart,
 		Commands: cfg.commands, Opener: cfg.opener.value,
-		Subscribe: cfg.subscribe.value})
+		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: *waitLogin})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))

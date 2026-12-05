@@ -16,6 +16,10 @@ opener = "xdg-open"    # command for x; $BOBO_OPENER
 subscribe = ""         # command for s in page info, feed URL in $1; $BOBO_SUBSCRIBE_CMD
 inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
 inbox_via_emacs = false     # append through emacsclient --eval
+wait_login = "2m"      # watch a sign-in page this long; -wait-login, $BOBO_WAIT_LOGIN
+
+[sso]
+local_access = []      # origins that may reach apps on this computer, e.g. ["https://*.okta.com"]
 
 [search]
 # Input that is not a URL, file, or host. One %s gets the query.

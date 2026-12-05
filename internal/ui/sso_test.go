@@ -1,0 +1,300 @@
+package ui
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"git.turetzky.org/ari/bobo/internal/browser"
+)
+
+// ssoBrowser is a fake browser with popups and a scripted watch.
+type ssoBrowser struct {
+	formBrowser
+	changes   chan browser.Change
+	pages     chan *browser.Page
+	textAfter []time.Time
+	popup     bool // a popup is open
+	inPopup   bool
+	allowed   []string
+	snapshots int
+}
+
+func newSSOBrowser() *ssoBrowser {
+	return &ssoBrowser{changes: make(chan browser.Change, 8), pages: make(chan *browser.Page, 8)}
+}
+
+func (f *ssoBrowser) WaitChange(ctx context.Context, textAfter time.Time) (browser.Change, error) {
+	f.textAfter = append(f.textAfter, textAfter)
+	select {
+	case c := <-f.changes:
+		return c, nil
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+}
+func (f *ssoBrowser) next() (*browser.Page, error) {
+	select {
+	case p := <-f.pages:
+		return p, nil
+	default:
+		return f.after, nil
+	}
+}
+func (f *ssoBrowser) Capture(context.Context, time.Duration) (*browser.Page, error) { return f.next() }
+func (f *ssoBrowser) Snapshot(context.Context, time.Duration, time.Duration) (*browser.Page, error) {
+	f.snapshots++
+	return f.next()
+}
+func (f *ssoBrowser) InPopup() bool  { return f.inPopup }
+func (f *ssoBrowser) HasPopup() bool { return f.popup }
+func (f *ssoBrowser) TogglePopup() bool {
+	if f.popup {
+		f.inPopup = !f.inPopup
+	}
+	return f.inPopup
+}
+func (f *ssoBrowser) AllowLocalAccess(origin string) error {
+	f.allowed = append(f.allowed, origin)
+	return nil
+}
+
+func ssoModel(t *testing.T) (Model, *ssoBrowser) {
+	t.Helper()
+	fb := newSSOBrowser()
+	fb.fields = []browser.Field{{Selector: `[data-bobo-id="1"]`, Type: "submit", Visible: true, Origin: "https://example.com", Doc: "doc1"}}
+	fb.after = page("https://example.com/login", `<h1>Push sent</h1><p>Approve on your phone.</p>`)
+	m := newLoggedModel(t, &fb.fakeBrowser, fakeVault{})
+	m.loader = fb
+	m.cfg.Events = NewEventBroker()
+	return m, fb
+}
+
+// step runs cmd and feeds its message to the model. Batches run in order;
+// spinner ticks are dropped. It returns the commands still to run.
+func step(t *testing.T, m Model, cmd tea.Cmd) (Model, []tea.Cmd) {
+	t.Helper()
+	var rest []tea.Cmd
+	queue := []tea.Cmd{cmd}
+	for len(queue) > 0 {
+		c := queue[0]
+		queue = queue[1:]
+		if c == nil {
+			continue
+		}
+		// Drop commands that wait for the next browser event.
+		got := make(chan tea.Msg, 1)
+		go func() { got <- c() }()
+		var msg tea.Msg
+		select {
+		case msg = <-got:
+		case <-time.After(time.Second):
+			continue
+		}
+		switch msg := msg.(type) {
+		case tea.BatchMsg:
+			queue = append(queue, msg...)
+			continue
+		case watchTickMsg:
+			continue
+		}
+		mm, next := m.Update(msg)
+		m = mm.(Model)
+		if next != nil {
+			rest = append(rest, next)
+		}
+	}
+	return m, rest
+}
+
+// startAction submits the form, which starts a watch.
+func startAction(t *testing.T, m Model) (Model, tea.Cmd) {
+	t.Helper()
+	cmd := m.actControl(m.loader.(*ssoBrowser).fields[0], "", false, true, nil)
+	mm, next := m.Update(cmd())
+	m = mm.(Model)
+	if m.watch == nil {
+		t.Fatal("no watch after a form action")
+	}
+	return m, next
+}
+
+func TestWatchFollowsNavigationAfterAction(t *testing.T) {
+	m, fb := ssoModel(t)
+	m, next := startAction(t, m)
+	if !strings.Contains(m.View().Content, "waiting for sign-in") {
+		t.Fatalf("no waiting status:\n%s", m.View().Content)
+	}
+	fb.pages <- page("https://example.com/done", `<h1>Signed in</h1>`)
+	fb.changes <- browser.Navigated
+	// The first command is the watch step and the spinner.
+	m, rest := stepFirst(t, m, next)
+	if m.cur.url != "https://example.com/done" || !strings.Contains(strings.Join(m.cur.res.Plain, "\n"), "Signed in") {
+		t.Fatalf("watch did not show the new page: %s", m.cur.url)
+	}
+	if m.watch == nil || len(rest) == 0 {
+		t.Fatal("watch ended after one change")
+	}
+	// The next wait limits text re-captures to one per watchTextGap.
+	m, _ = stepFirstAsync(t, m, rest[0], fb)
+	if got := fb.textAfter[len(fb.textAfter)-1]; time.Until(got) < watchTextGap-time.Second {
+		t.Errorf("text changes not limited: textAfter in %v", time.Until(got))
+	}
+	m, _ = press(m, "esc")
+	if m.watch != nil || !strings.Contains(m.status, "stopped waiting") {
+		t.Fatalf("esc did not stop the watch: %q", m.status)
+	}
+}
+
+// stepFirst runs the watch step out of a batch (dropping the spinner).
+func stepFirst(t *testing.T, m Model, cmd tea.Cmd) (Model, []tea.Cmd) {
+	t.Helper()
+	return step(t, m, cmd)
+}
+
+// stepFirstAsync starts cmd, waits until it blocks in WaitChange, and
+// leaves it running.
+func stepFirstAsync(t *testing.T, m Model, cmd tea.Cmd, fb *ssoBrowser) (Model, []tea.Cmd) {
+	t.Helper()
+	n := len(fb.textAfter)
+	go cmd()
+	deadline := time.Now().Add(2 * time.Second)
+	for len(fb.textAfter) == n && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return m, nil
+}
+
+func TestWatchTextChangeKeepsPosition(t *testing.T) {
+	m, fb := ssoModel(t)
+	long := "<h1>Number challenge</h1>" + strings.Repeat("<p>line</p>", 80) + "<p>Loading</p>"
+	fb.after = page("https://example.com/login", long)
+	m, next := startAction(t, m)
+	m.vp.SetYOffset(20)
+	fb.pages <- page("https://example.com/login", strings.Replace(long, "Loading", "Tap 42", 1))
+	fb.changes <- browser.TextChanged
+	backBefore := len(m.back)
+	m, _ = step(t, m, next)
+	if !strings.Contains(strings.Join(m.cur.res.Plain, "\n"), "Tap 42") {
+		t.Fatal("number not shown")
+	}
+	if m.vp.YOffset() != 20 || len(m.back) != backBefore {
+		t.Errorf("text change moved the view: y=%d back=%d", m.vp.YOffset(), len(m.back))
+	}
+}
+
+func TestWatchEndsAtWaitLogin(t *testing.T) {
+	m, _ := ssoModel(t)
+	m.cfg.WaitLogin = 50 * time.Millisecond
+	m, next := startAction(t, m)
+	m, _ = step(t, m, next)
+	if m.watch != nil || !strings.Contains(m.status, "stopped waiting") {
+		t.Fatalf("watch still running: %q", m.status)
+	}
+}
+
+func ctrlW(m Model) Model {
+	mm, _ := m.Update(tea.KeyPressMsg{Code: 'w', Mod: tea.ModCtrl})
+	return mm.(Model)
+}
+
+func TestPopupStatusAndToggle(t *testing.T) {
+	m, fb := ssoModel(t)
+	m = ctrlW(m)
+	if m.status != "no popup open" {
+		t.Fatalf("status %q", m.status)
+	}
+	fb.popup, fb.inPopup = true, true
+	fb.pages <- page("https://idp.example.com/popup", `<h1>Identity provider</h1>`)
+	mm, cmd := m.Update(browserEventMsg{browser.Event{Kind: browser.EventPopupOpened}})
+	m = mm.(Model)
+	m, _ = step(t, m, cmd)
+	if m.cur.url != "https://idp.example.com/popup" || !strings.Contains(m.View().Content, "[popup]") {
+		t.Fatalf("popup not shown: %s\n%s", m.cur.url, m.View().Content)
+	}
+	m.stopWatch()
+	fb.pages <- page("https://example.com/login", `<h1>Opener</h1>`)
+	mm2, cmd := m.Update(tea.KeyPressMsg{Code: 'w', Mod: tea.ModCtrl})
+	m = mm2.(Model)
+	m, _ = step(t, m, cmd)
+	if fb.inPopup || strings.Contains(m.View().Content, "[popup]") || m.cur.url != "https://example.com/login" {
+		t.Fatalf("ctrl+w did not switch back: %s", m.cur.url)
+	}
+}
+
+func TestPopupEventDuringActionLeavesItAlone(t *testing.T) {
+	m, fb := ssoModel(t)
+	m.loading = true
+	mm, cmd := m.Update(browserEventMsg{browser.Event{Kind: browser.EventPopupOpened}})
+	m = mm.(Model)
+	if m.loading != true || fb.snapshots != 0 {
+		t.Fatal("popup event cancelled the action in flight")
+	}
+	_ = cmd
+}
+
+func TestAppLinkPrompt(t *testing.T) {
+	for _, answer := range []string{"y", "n"} {
+		m, _ := ssoModel(t)
+		var got []string
+		m.cfg.StartOpener = func(argv []string) error { got = argv; return nil }
+		link := "com-okta-authenticator:/deviceChallenge?challenge=SECRET"
+		mm, _ := m.Update(browserEventMsg{browser.Event{Kind: browser.EventAppLink, URL: link}})
+		m = mm.(Model)
+		view := m.View().Content
+		if !strings.Contains(view, "open com-okta-authenticator link in another app? y/n") || strings.Contains(view, "SECRET") {
+			t.Fatalf("prompt:\n%s", view)
+		}
+		m, _ = press(m, answer)
+		if answer == "y" {
+			if len(got) != 2 || got[1] != link || (got[0] != "open" && got[0] != "xdg-open") {
+				t.Fatalf("opener argv %q", got)
+			}
+			if m.watch == nil {
+				t.Error("no watch after handing off the link")
+			}
+		} else if got != nil {
+			t.Fatal("opened without confirmation")
+		}
+		m.stopWatch()
+	}
+}
+
+func TestLocalAccessPrompt(t *testing.T) {
+	for _, answer := range []string{"y", "n"} {
+		m, fb := ssoModel(t)
+		mm, _ := m.Update(browserEventMsg{browser.Event{Kind: browser.EventLocalAccess, URL: "https://acme.example.com"}})
+		m = mm.(Model)
+		want := "https://acme.example.com wants to reach apps on this computer (Okta FastPass). allow for this session? y/n"
+		if !strings.Contains(m.View().Content, want) {
+			t.Fatalf("prompt:\n%s", m.View().Content)
+		}
+		m, cmd := press(m, answer)
+		if answer == "y" {
+			if len(fb.allowed) != 1 || fb.allowed[0] != "https://acme.example.com" || !m.loading {
+				t.Fatalf("allowed %v, reloading %v", fb.allowed, m.loading)
+			}
+			_ = cmd
+		} else if len(fb.allowed) != 0 {
+			t.Fatal("allowed without confirmation")
+		}
+	}
+}
+
+func TestPromptsQueue(t *testing.T) {
+	m, _ := ssoModel(t)
+	for _, u := range []string{"msauth://a", "okta-verify://b"} {
+		mm, _ := m.Update(browserEventMsg{browser.Event{Kind: browser.EventAppLink, URL: u}})
+		m = mm.(Model)
+	}
+	if !strings.Contains(m.View().Content, "open msauth link") {
+		t.Fatal("first prompt not shown")
+	}
+	m, _ = press(m, "n")
+	if !strings.Contains(m.View().Content, "open okta-verify link") {
+		t.Fatalf("second prompt not shown:\n%s", m.View().Content)
+	}
+}
