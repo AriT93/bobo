@@ -225,10 +225,7 @@ func newLogger(opts Options) *log.Logger {
 // execAllocatorOptions builds the Chromium launch options for opts and
 // returns them with the binary path that will be used ("" if none found).
 func execAllocatorOptions(opts Options) ([]chromedp.ExecAllocatorOption, string) {
-	execPath := opts.ExecPath
-	if execPath == "" {
-		execPath = FindChrome()
-	}
+	execPath := chromeExecPath(opts)
 	ua := opts.UserAgent
 	if ua == "" {
 		ua = DefaultUserAgent()
@@ -250,6 +247,13 @@ func execAllocatorOptions(opts Options) ([]chromedp.ExecAllocatorOption, string)
 		allocOpts = append(allocOpts, chromedp.NoSandbox)
 	}
 	return allocOpts, execPath
+}
+
+func chromeExecPath(opts Options) string {
+	if opts.ExecPath != "" {
+		return opts.ExecPath
+	}
+	return FindChrome()
 }
 
 // New starts Chromium and opens the tab. It blocks until the browser is up.

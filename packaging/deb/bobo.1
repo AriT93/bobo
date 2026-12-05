@@ -7,6 +7,9 @@ bobo \- reader-mode terminal browser using headless Chromium
 .br
 .B bobo \-dump
 [\fIOPTIONS\fR] \fIURL\fR...
+.br
+.B bobo \-login
+[\fIOPTIONS\fR] [\fIURL\fR]
 .SH DESCRIPTION
 bobo opens pages in reader mode in the terminal. JavaScript runs in headless
 Chromium. Readability extracts the article. With no argument, bobo starts
@@ -75,6 +78,13 @@ Use \-block\-resources=false to allow them.
 .BI \-profile " DIR"
 Keep cookies and sessions in DIR between runs. "default" means
 $XDG_STATE_HOME/bobo/profile. Empty is a fresh profile per run.
+.TP
+.B \-login
+Open visible Chrome on the persistent profile and exit when the window
+closes. An omitted URL opens a blank tab. Uses the default profile
+if none is configured. Requires a display on Linux. Refuses \-private.
+In the reader, press B with a persistent profile to sign in on the
+current page and reload it after Chrome closes.
 .TP
 .BI \-log " FILE"
 Write browser diagnostics to FILE.

@@ -182,7 +182,7 @@ func TestOversizeRequestRejected(t *testing.T) {
 func TestUnknownFieldAndVersionRejected(t *testing.T) {
 	dir := shortDir(t)
 	start(t, Config{Dir: dir})
-	for _, body := range []string{`{"urls":["a"],"v":1,"extra":1}`, `{"urls":["a"],"v":99}`, `{"urls":["a"],"v":3,"site":{"rules":[]}}`, `not json`} {
+	for _, body := range []string{`{"urls":["a"],"v":1,"extra":1}`, `{"urls":["a"],"v":99}`, `{"urls":["a"],"v":3,"site":{"rules":[]}}`, `{"release_profile":true,"v":7}`, `not json`} {
 		c, err := net.Dial("unix", SocketPath(dir))
 		if err != nil {
 			t.Fatal(err)
@@ -312,8 +312,9 @@ func TestProtocolVersions(t *testing.T) {
 		{URLs: a, PDFLayout: true, Offline: true},
 		{URLs: a, Controls: true},
 		{URLs: a, Do: "click 1", Pages: &pages},
+		{ReleaseProfile: true},
 	}
-	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6, 7, 7}
+	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8}
 	for i, req := range reqs {
 		if _, err := Do(req); err != nil {
 			t.Fatal(err)
@@ -322,7 +323,7 @@ func TestProtocolVersions(t *testing.T) {
 			t.Errorf("request %d: version %d, want %d", i, got, want[i])
 		}
 	}
-	if ProtocolVersion != 7 {
+	if ProtocolVersion != 8 {
 		t.Fatalf("ProtocolVersion = %d", ProtocolVersion)
 	}
 }
