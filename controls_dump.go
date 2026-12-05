@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -141,9 +142,10 @@ func quoteIfNeeded(s string) string {
 // doAction is one step of -do.
 type doAction struct {
 	src  string // as written, for error messages
-	verb string // fill, select, check, uncheck, click, submit, wait
+	verb string // fill, select, check, uncheck, click, submit, wait, waitnav
 	n    int
-	arg  string // text for fill, value for select, CSS for wait
+	arg  string        // text for fill, value for select, CSS for wait
+	dur  time.Duration // waitnav: 0 means -wait-login
 }
 
 // parseActions splits a -do list on ";" (write "\;" for a literal one) and
@@ -209,8 +211,16 @@ func parseAction(p string) (doAction, error) {
 			return a, errors.New("want wait CSS")
 		}
 		a.arg = rest
+	case "waitnav":
+		if rest = strings.TrimSpace(rest); rest != "" {
+			d, derr := time.ParseDuration(rest)
+			if derr != nil || d <= 0 {
+				return a, errors.New("want waitnav or waitnav DURATION, such as 2m")
+			}
+			a.dur = d
+		}
 	default:
-		return a, errors.New("unknown action; use fill, select, check, uncheck, click, submit or wait")
+		return a, errors.New("unknown action; use fill, select, check, uncheck, click, submit, wait or waitnav")
 	}
 	return a, err
 }
@@ -223,7 +233,7 @@ func actionErr(code int, a doAction, format string, args ...any) error {
 // runActions applies acts to the live page p, which b loaded, and returns
 // the page after the last one. Numbers refer to page view of the page as it
 // is when each action runs, the same numbers -controls prints.
-func runActions(b *browser.Browser, p *browser.Page, acts []doAction, width int, timeout, settle time.Duration, rule siterules.Rule, da *dumpAuth) (*browser.Page, error) {
+func runActions(b *browser.Browser, p *browser.Page, acts []doAction, width int, timeout, settle, waitLogin time.Duration, rule siterules.Rule, da *dumpAuth) (*browser.Page, error) {
 	ctx := context.Background()
 	fresh := true // p reflects the live page
 	var controls []dumpControl
@@ -254,6 +264,32 @@ func runActions(b *browser.Browser, p *browser.Page, acts []doAction, width int,
 				return nil, actionErr(3, a, "%v", err)
 			}
 			fresh = false
+			continue
+		}
+		if a.verb == "waitnav" {
+			// Wait for a sign-in page to go on by itself, such as an Okta
+			// push page after approval, or for a popup to open or close.
+			d := cmp.Or(a.dur, waitLogin, defaultWaitLogin)
+			change, err := b.WaitNavigation(ctx, d)
+			if err != nil {
+				return nil, actionErr(3, a, "%v", err)
+			}
+			var np *browser.Page
+			if change == browser.TabChanged {
+				np, err = b.Snapshot(ctx, timeout, settle)
+			} else {
+				np, err = b.Capture(ctx, settle)
+			}
+			if aerr := da.err(); aerr != nil {
+				return nil, aerr
+			}
+			if err != nil {
+				return nil, actionErr(3, a, "%v", err)
+			}
+			p, fresh = np, true
+			if err := view(); err != nil {
+				return nil, actionErr(3, a, "%v", err)
+			}
 			continue
 		}
 		if !fresh {

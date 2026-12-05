@@ -13,6 +13,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/config"
 	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/ui"
@@ -37,6 +38,8 @@ type settings struct {
 	search                    setting
 	pdfLayout                 setting
 	inbox, inboxViaEmacs      setting
+	waitLogin                 setting
+	localAccess               []string           // [sso] local_access
 	keywords                  map[string]string  // effective table, after validation
 	keywordSource             map[string]string  // "default" or "config"
 	commands                  map[int]ui.Command // [commands], keyed 1 to 9
@@ -52,7 +55,11 @@ type flagValues struct {
 	pdfLayout                               bool
 	maxAge                                  time.Duration
 	center                                  bool
+	waitLogin                               time.Duration
 }
+
+// defaultWaitLogin is how long bobo watches a sign-in page for changes.
+const defaultWaitLogin = 2 * time.Minute
 
 // pick applies flag > env > config > default. An empty env var counts as
 // unset, as before the config file existed.
@@ -173,6 +180,21 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	if g.InboxViaEmacs != nil {
 		s.inboxViaEmacs = setting{strconv.FormatBool(*g.InboxViaEmacs), "config"}
 	}
+	s.waitLogin = pick(set["wait-login"], fv.waitLogin.String(), "BOBO_WAIT_LOGIN", getenv, g.WaitLogin, defaultWaitLogin.String())
+	if c := g.WaitLogin; c != nil {
+		if d, err := time.ParseDuration(*c); err != nil || d <= 0 {
+			return nil, bad("general.wait_login", "use a positive duration such as 2m")
+		}
+	}
+	if d, err := time.ParseDuration(s.waitLogin.value); err != nil || d <= 0 {
+		return nil, cliError{2, fmt.Errorf("-wait-login / BOBO_WAIT_LOGIN: use a positive duration such as 2m")}
+	}
+	for i, p := range f.SSO.LocalAccess {
+		if err := browser.ValidOriginPattern(p); err != nil {
+			return nil, bad(fmt.Sprintf("sso.local_access[%d]", i), "%q: %v", p, err)
+		}
+	}
+	s.localAccess = f.SSO.LocalAccess
 	s.search = pick(set["search"], fv.search, "BOBO_SEARCH", getenv, f.Search.Default, ui.SearchURL)
 
 	// An explicit -search is validated even when empty. An empty
@@ -251,6 +273,7 @@ func printConfig(w io.Writer, s *settings) error {
 	str("subscribe", s.subscribe)
 	str("inbox", s.inbox)
 	line("inbox_via_emacs", s.inboxViaEmacs.value, s.inboxViaEmacs.source)
+	str("wait_login", s.waitLogin)
 	b.WriteString("\n[cache]\n")
 	if s.cacheMaxAge.value == "" {
 		b.WriteString(`# max_age = "1h"  # default; "0s" with -dump` + "\n")
@@ -258,6 +281,14 @@ func printConfig(w io.Writer, s *settings) error {
 		str("max_age", s.cacheMaxAge)
 	}
 	str("max_size", s.cacheMaxSize)
+	if len(s.localAccess) > 0 {
+		b.WriteString("\n[sso]\n")
+		quoted := make([]string, len(s.localAccess))
+		for i, p := range s.localAccess {
+			quoted[i] = strconv.Quote(p)
+		}
+		line("local_access", "["+strings.Join(quoted, ", ")+"]", "config")
+	}
 	b.WriteString("\n[search]\n")
 	str("default", s.search)
 	b.WriteString("\n[search.keywords]\n")

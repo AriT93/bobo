@@ -251,6 +251,6 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 		if err != nil {
 			return fail()
 		}
-		return loadedMsg{seq: seq, entry: entry, reload: page.URL == shown}
+		return loadedMsg{seq: seq, entry: entry, reload: page.URL == shown, action: true}
 	}
 }

@@ -35,6 +35,10 @@ opener = "xdg-open"    # command for x; $BOBO_OPENER
 subscribe = ""         # command for s in page info, feed URL in $1; $BOBO_SUBSCRIBE_CMD
 inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
 inbox_via_emacs = false     # append through emacsclient --eval
+wait_login = "2m"      # watch a sign-in page this long; -wait-login, $BOBO_WAIT_LOGIN
+
+[sso]
+local_access = []      # origins that may reach apps on this computer, e.g. ["https://*.okta.com"]
 
 [search]
 # Input that is not a URL, file, or host. One %s gets the query.
@@ -94,6 +98,7 @@ directory.
 | `subscribe` | string | `""` | none | `BOBO_SUBSCRIBE_CMD` | Shell command for `s` in page info. The feed URL is `$1`. |
 | `inbox` | string | `inbox.org` in `export_dir` | none | `BOBO_INBOX` | Org file that visual-mode `a` appends to. |
 | `inbox_via_emacs` | boolean | `false` | none | none | Append to the inbox through `emacsclient --eval`. |
+| `wait_login` | string | `"2m"` | `-wait-login` | `BOBO_WAIT_LOGIN` | How long the TUI watches a page after a form action for navigations and text changes. Also the default for the `-do` action `waitnav`. A positive Go duration. |
 
 `emacsclient` is split on whitespace and run without a shell. So
 `emacsclient -s deck` works.
@@ -140,6 +145,21 @@ gh = ""
 
 Sizes take a number of bytes, or a number with `KB`, `MB`, `GB`, `KiB`,
 `MiB` or `GiB`.
+
+## `[sso]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `local_access` | list of strings | `[]` | Origins that may reach apps on this computer, such as Okta Verify for FastPass. |
+
+Each entry is an origin: `https://*.okta.com` matches every subdomain of
+`okta.com`, and `https://sso.example.com` matches only that host. Add your
+company's custom Okta domain too. No path. No flag or environment
+variable sets this list.
+
+The permission lets a site probe services on your computer. Grant it only
+to your identity provider. See
+[guide.md](guide.md#okta-fastpass).
 
 ## `[commands]`
 
@@ -224,6 +244,7 @@ More examples are in `contrib/sites.example.toml`.
 | `BOBO_PRIVATE` | `1` or `true` turns history off. `-private=false` overrides it. |
 | `BOBO_SEARCH` | Search URL. See `[search]`. |
 | `BOBO_SUBSCRIBE_CMD` | Feed subscribe command. See `[general]`. |
+| `BOBO_WAIT_LOGIN` | How long to watch a sign-in page. See `[general]`. |
 | `XDG_CACHE_HOME` | Base of the disk cache. Default `~/.cache`. |
 | `XDG_CONFIG_HOME` | Base of the config file. Default `~/.config`. |
 | `XDG_RUNTIME_DIR` | Base of the warm daemon socket. |

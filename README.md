@@ -98,6 +98,8 @@ As root, for example in a container, add `-no-sandbox`.
 - Org export, Org and Markdown quotes, and an Org inbox for org-roam.
 - Markdown, Org and PDF documents, local or remote.
 - Page forms, 1Password login and HTTP basic auth.
+- Single sign-on: popups, push and number challenges, app links and
+  Okta FastPass.
 - Per-site rules for rewrites, views, waits and filters.
 - Wayback Machine fallback for dead pages.
 - A disk cache and an offline mode.

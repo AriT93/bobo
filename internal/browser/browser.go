@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
@@ -52,6 +53,15 @@ type Options struct {
 	// AuthBlocked is told about challenges refused without a prompt (see
 	// OnAuthBlocked). Only used together with Auth.
 	AuthBlocked func(AuthChallenge)
+	// LocalAccess lists origin patterns, such as "https://*.okta.com",
+	// that may reach services on this computer (Okta FastPass). Empty
+	// allows none unless the user approves one (AllowLocalAccess).
+	LocalAccess []string
+	// OnEvent is told about popups, app links and blocked local access. It is called from a
+	// browser goroutine and must not block for long. Nil drops events.
+	OnEvent func(Event)
+
+	extraFlags []chromedp.ExecAllocatorOption // tests only
 }
 
 // Page is the post-script state of a loaded page.
@@ -106,6 +116,10 @@ type Browser struct {
 	reloadMu       sync.Mutex
 	fetchOnce      sync.Once
 	fetchErr       error
+	parent         *Browser // the opener, for a popup
+	popups         popupState
+	local          localAccess
+	hints          *emulation.SetUserAgentOverrideParams
 }
 
 // navState follows main-frame navigation so Snapshot can tell a result
@@ -152,8 +166,13 @@ func (b *Browser) watchNavigation() error {
 		b.nav.mu.Lock()
 		defer b.nav.mu.Unlock()
 		switch e := ev.(type) {
+		case *page.EventFrameRequestedNavigation:
+			// Headless Chromium drops links to other apps. Report them.
+			if isMain(e.FrameID) && appScheme(e.URL) {
+				go b.emit(Event{Kind: EventAppLink, URL: e.URL})
+			}
 		case *page.EventFrameStartedNavigating:
-			if isMain(e.FrameID) {
+			if isMain(e.FrameID) && !appScheme(e.URL) {
 				b.nav.starts++
 				b.nav.loading = true
 			}
@@ -173,6 +192,34 @@ func (b *Browser) watchNavigation() error {
 			if e.Type == network.ResourceTypeDocument && e.Response != nil && isMain(e.FrameID) {
 				b.nav.resp = mainResponse{id: e.RequestID, url: e.Response.URL, mime: e.Response.MimeType}
 			}
+		}
+	})
+}
+
+// watchSession sets up what a top-level tab needs beyond navigation:
+// client hints, local network access, and popups.
+func (b *Browser) watchSession(opts Options) error {
+	b.local.init(opts.LocalAccess)
+	if err := b.watchLocal(); err != nil {
+		return fmt.Errorf("watch local access: %w", err)
+	}
+	b.hints = clientHints(b.tab)
+	b.applyClientHints(b.hints)
+	if err := b.watchPopups(opts.OnEvent); err != nil {
+		return fmt.Errorf("watch popups: %w", err)
+	}
+	return nil
+}
+
+// watchLocal follows requests to this computer, to report the ones that
+// Chromium refuses for lack of the local network permission.
+func (b *Browser) watchLocal() error {
+	return chromedp.Listen(b.tab, func(ev any) {
+		switch e := ev.(type) {
+		case *network.EventRequestWillBeSent:
+			b.noteLocalRequest(e)
+		case *network.EventLoadingFailed:
+			b.noteLocalFailure(e)
 		}
 	})
 }
@@ -246,6 +293,7 @@ func execAllocatorOptions(opts Options) ([]chromedp.ExecAllocatorOption, string)
 	if opts.NoSandbox {
 		allocOpts = append(allocOpts, chromedp.NoSandbox)
 	}
+	allocOpts = append(allocOpts, opts.extraFlags...)
 	return allocOpts, execPath
 }
 
@@ -283,6 +331,11 @@ func New(opts Options) (*Browser, error) {
 		cancelTab()
 		cancelAlloc()
 		return nil, fmt.Errorf("watch navigation: %w", err)
+	}
+	if err := b.watchSession(opts); err != nil {
+		cancelTab()
+		cancelAlloc()
+		return nil, err
 	}
 	if opts.Auth != nil {
 		b.OnAuthBlocked(opts.AuthBlocked)
@@ -332,6 +385,9 @@ func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Dur
 // LoadFresh navigates to the displayed URL, bypassing Chromium's caches.
 // The live tab may be on a different URL when the displayed page came from disk.
 func (b *Browser) LoadFresh(ctx context.Context, url string, timeout, settle time.Duration, waitFor string) (*Page, error) {
+	if a := b.active(); a != b {
+		return a.LoadFresh(ctx, url, timeout, settle, waitFor)
+	}
 	b.reloadMu.Lock()
 	defer b.reloadMu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -356,6 +412,15 @@ func (b *Browser) LoadFresh(ctx context.Context, url string, timeout, settle tim
 // matching it exists. If none appears within timeout the error is a
 // *WaitForError; a selector that is not valid CSS gives ErrBadSelector.
 func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle time.Duration, waitFor string) (*Page, error) {
+	if a := b.active(); a != b {
+		return a.LoadWaitFor(ctx, url, timeout, settle, waitFor)
+	}
+	if b.parent == nil {
+		// A popup that opens during a plain load is not followed.
+		b.popups.mu.Lock()
+		b.popups.acted = false
+		b.popups.mu.Unlock()
+	}
 	if u, err := neturl.Parse(url); err == nil && u.User != nil {
 		b.private.Store(true)
 	}
@@ -481,18 +546,32 @@ func (b *Browser) waitForSelector(ctx context.Context, sel string) bool {
 const navStartWait = 1500 * time.Millisecond
 
 // Snapshot waits for the current page to settle and captures it without
-// navigating. Use it after an action (such as submitting a form) that
+// navigating. When an action opened a popup, it captures the popup; when
+// the popup closed, it captures the opener. Use it after an action (such as submitting a form) that
 // changes the page. It first waits for a navigation that began after the
 // action (Submit marks the starting point) and for that load to finish, so
 // a slow response does not leave the old document mistaken for the result;
 // when no navigation begins within navStartWait it falls back to settling
 // the current document.
 func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (*Page, error) {
+	if a := b.active(); a != b {
+		p, err := a.Snapshot(ctx, timeout, settle)
+		if err != nil && ctx.Err() == nil && b.active() != a {
+			// The popup closed during the wait. Show the opener.
+			return b.Snapshot(ctx, timeout, settle)
+		}
+		return p, err
+	}
 	b.private.Store(true)
 	start := time.Now()
 	runCtx, done := b.opContext(ctx, timeout)
 	defer done()
 	b.waitNavigation(runCtx, b.nav.takeBase())
+	if a := b.active(); a != b {
+		// The action opened a popup. Show it.
+		done()
+		return b.Snapshot(ctx, timeout, settle)
+	}
 	settled := waitSettled(runCtx, max(settle, 600*time.Millisecond))
 	p, err := b.capture(ctx, "", start)
 	if p != nil {
@@ -505,6 +584,9 @@ func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (
 // matches sel or timeout passes. An invalid selector gives ErrBadSelector, a
 // timeout a *WaitForError.
 func (b *Browser) WaitFor(ctx context.Context, sel string, timeout time.Duration) error {
+	if a := b.active(); a != b {
+		return a.WaitFor(ctx, sel, timeout)
+	}
 	if err := b.checkSelector(ctx, sel); err != nil {
 		return err
 	}
@@ -523,6 +605,9 @@ func (b *Browser) WaitFor(ctx context.Context, sel string, timeout time.Duration
 // current page without navigating or waiting for a navigation. Use
 // Snapshot after an action that may navigate.
 func (b *Browser) Capture(ctx context.Context, settle time.Duration) (*Page, error) {
+	if a := b.active(); a != b {
+		return a.Capture(ctx, settle)
+	}
 	b.private.Store(true)
 	start := time.Now()
 	runCtx, done := b.opContext(ctx, settle+5*time.Second)

@@ -110,6 +110,10 @@ func (b *Browser) resume(e *fetch.EventRequestPaused) {
 			b.private.Store(true)
 		}
 	}
+	if e.ResourceType == network.ResourceTypeDocument && e.Request != nil {
+		// Grant before the document loads, so its first probe works.
+		b.grantLocal(normOrigin(e.Request.URL))
+	}
 	if b.blockResources {
 		switch e.ResourceType {
 		case network.ResourceTypeImage, network.ResourceTypeMedia, network.ResourceTypeFont:
