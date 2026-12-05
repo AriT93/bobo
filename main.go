@@ -27,6 +27,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/kitty"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
+	"git.turetzky.org/ari/bobo/internal/tour"
 	"git.turetzky.org/ari/bobo/internal/ui"
 	"git.turetzky.org/ari/bobo/internal/warm"
 )
@@ -72,6 +73,10 @@ func run(args []string) error {
 		private        = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
 		historyList    = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
 		historyClear   = flag.Bool("history-clear", false, "delete the history file and exit")
+		later          = flag.Bool("later", false, "add the URLs (or -urls-from) to the read-later tour and exit")
+		tourStart      = flag.Bool("tour", false, "start the TUI at the next tour item, removing it from the tour")
+		tourList       = flag.Bool("tour-list", false, "print the tour (URL title), next first, and exit")
+		tourClear      = flag.Bool("tour-clear", false, "delete the tour file and exit")
 	)
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "usage: bobo [flags] [url | file | search terms]\n\n")
@@ -88,7 +93,7 @@ func run(args []string) error {
 		return nil
 	}
 	if *historyList || *historyClear {
-		if (*historyList && *historyClear) || *dump || *serve || flag.NArg() > 0 {
+		if (*historyList && *historyClear) || *dump || *serve || flag.NArg() > 0 || *later || *tourStart || *tourList || *tourClear {
 			return cliError{2, fmt.Errorf("-history and -history-clear take no URL and no other mode")}
 		}
 		if *private {
@@ -99,6 +104,38 @@ func run(args []string) error {
 			return err
 		}
 		return historyCmd(os.Stdout, os.Stderr, history.New(path, false), *historyClear)
+	}
+
+	if n := countTrue(*later, *tourStart, *tourList, *tourClear); n > 0 {
+		if n > 1 || *dump || *serve || *historyList || *historyClear {
+			return cliError{2, fmt.Errorf("-later, -tour, -tour-list and -tour-clear do not combine with each other or another mode")}
+		}
+		if (*tourStart || *tourList || *tourClear) && (flag.NArg() > 0 || *urlsFrom != "") {
+			return cliError{2, fmt.Errorf("-tour, -tour-list and -tour-clear take no URL")}
+		}
+		if !*tourStart {
+			path, err := tour.DefaultPath()
+			if err != nil {
+				return err
+			}
+			store := tour.New(path)
+			switch {
+			case *later:
+				urls, err := laterTargets(flag.Args(), *urlsFrom, os.Stdin)
+				if err != nil {
+					return err
+				}
+				return laterCmd(os.Stderr, store, urls)
+			case *tourList:
+				return tourListCmd(os.Stdout, store)
+			default:
+				if err := store.Clear(); err != nil {
+					return err
+				}
+				fmt.Fprintln(os.Stderr, "bobo: cleared", store.Path())
+				return nil
+			}
+		}
 	}
 
 	if *jsonOut && !*dump {
@@ -267,7 +304,7 @@ func run(args []string) error {
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
 		Auth: broker, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
-		History: openHistory(*private)})
+		History: openHistory(*private), Tour: openTour(), StartTour: *tourStart})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))
@@ -290,6 +327,90 @@ func openHistory(private bool) *history.Store {
 	h := history.New(path, false)
 	_ = h.Compact() // a failed compaction leaves the file as it was
 	return h
+}
+
+// openTour returns the TUI's tour store, compacted, or nil when there is
+// no state directory.
+func openTour() *tour.Store {
+	path, err := tour.DefaultPath()
+	if err != nil {
+		return nil
+	}
+	t := tour.New(path)
+	_ = t.Compact() // a failed compaction leaves the file as it was
+	return t
+}
+
+// laterTargets returns the URLs for -later: the arguments, each of which
+// must be a URL, file or host, or the lines of -urls-from.
+func laterTargets(args []string, urlsFrom string, stdin io.Reader) ([]string, error) {
+	if urlsFrom != "" {
+		if len(args) > 0 {
+			return nil, cliError{2, fmt.Errorf("-urls-from cannot be combined with URL arguments")}
+		}
+		return dumpTargets(nil, urlsFrom, stdin)
+	}
+	if len(args) == 0 {
+		return nil, cliError{2, fmt.Errorf("-later needs a URL")}
+	}
+	urls := normalizeURLs(args)
+	if urls == nil {
+		return nil, cliError{2, fmt.Errorf("-later takes URLs, files or hosts, not search words")}
+	}
+	return urls, nil
+}
+
+// laterCmd queues urls at the tail of the tour.
+func laterCmd(errw io.Writer, store *tour.Store, urls []string) error {
+	now := time.Now()
+	items := make([]tour.Item, 0, len(urls))
+	for _, u := range urls {
+		if !tour.Queueable(u) {
+			fmt.Fprintf(errw, "bobo: not queued (credentials in URL): %s\n", redactUserinfo(u))
+			continue
+		}
+		items = append(items, tour.Item{Time: now, URL: u})
+	}
+	added, total, err := store.Add(items)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(errw, "bobo: queued %d (tour: %d)\n", added, total)
+	return nil
+}
+
+// tourListCmd prints the tour, next first, one "URL title" line per item.
+func tourListCmd(out io.Writer, store *tour.Store) error {
+	items, err := store.List()
+	if err != nil {
+		return err
+	}
+	var sb strings.Builder
+	for _, it := range items {
+		sb.WriteString(strings.TrimRight(it.URL+" "+it.Title, " ") + "\n")
+	}
+	_, err = io.WriteString(out, sb.String())
+	return err
+}
+
+// redactUserinfo drops the user name and password from a URL for display.
+func redactUserinfo(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.User == nil {
+		return raw
+	}
+	u.User = nil
+	return u.String()
+}
+
+func countTrue(bs ...bool) int {
+	n := 0
+	for _, b := range bs {
+		if b {
+			n++
+		}
+	}
+	return n
 }
 
 // historyCmd prints the history, newest first and one line per URL, or
@@ -550,6 +671,12 @@ func dumpTargets(args []string, urlsFrom string, stdin io.Reader) ([]string, err
 	if len(args) < 2 {
 		return nil, nil
 	}
+	return normalizeURLs(args), nil
+}
+
+// normalizeURLs normalizes each argument, or returns nil when any of them
+// is not a URL, file or host.
+func normalizeURLs(args []string) []string {
 	// Normalize turns anything that is not a URL, file or host into a search
 	// URL. Learn that prefix from a probe so the check follows the engine.
 	probe := ui.Normalize("zq zq")
@@ -558,11 +685,11 @@ func dumpTargets(args []string, urlsFrom string, stdin io.Reader) ([]string, err
 	for _, a := range args {
 		n := ui.Normalize(a)
 		if n == "" || (i > 0 && strings.HasPrefix(n, probe[:i])) {
-			return nil, nil
+			return nil
 		}
 		urls = append(urls, n)
 	}
-	return urls, nil
+	return urls
 }
 
 // dumpErrJSON is the JSON Lines record for a URL that failed in a batch.
