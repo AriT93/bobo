@@ -285,13 +285,9 @@ func run(args []string) error {
 			return cliError{2, fmt.Errorf("-capture needs BOBO_EMACSCLIENT set to the emacsclient command")}
 		}
 	}
-	var sel *reader.Selector
-	if selectSet {
-		cs, err := reader.CompileSelector(*selectCSS)
-		if err != nil {
-			return cliError{2, fmt.Errorf("-select: invalid CSS selector: %w", err)}
-		}
-		sel = &cs
+	sel, err := dumpSelector(selectSet, *selectCSS)
+	if err != nil {
+		return err
 	}
 	if *urlsFrom != "" && !*dump {
 		return cliError{2, fmt.Errorf("-urls-from requires -dump")}
@@ -676,6 +672,17 @@ func (o *browserOwner) closeBrowser() {
 
 // errBotCheck marks a dump of a bot or human-verification page (exit 5).
 var errBotCheck = errors.New("blocked by a bot check")
+
+func dumpSelector(selected bool, css string) (*reader.Selector, error) {
+	if !selected {
+		return nil, nil
+	}
+	sel, err := reader.CompileSelector(css)
+	if err != nil {
+		return nil, cliError{2, fmt.Errorf("-select: invalid CSS selector: %w", err)}
+	}
+	return &sel, nil
+}
 
 // renderDump renders parsed for -dump. A bot-check page is exit 5 and returns
 // its result so -json can still report it. Empty output is exit 4.

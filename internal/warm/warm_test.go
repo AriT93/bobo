@@ -46,21 +46,24 @@ func start(t *testing.T, cfg Config) *daemon {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	d := &daemon{cancel: cancel, done: make(chan struct{})}
+	ready := make(chan struct{})
+	onReady := cfg.Ready
+	cfg.Ready = func(path string) {
+		if onReady != nil {
+			onReady(path)
+		}
+		close(ready)
+	}
 	go func() { d.err = Serve(ctx, cfg); close(d.done) }()
 	t.Cleanup(func() { cancel(); <-d.done })
-	for i := 0; i < 200; i++ {
-		select {
-		case <-d.done:
-			return d
-		default:
-		}
-		if c, err := net.Dial("unix", SocketPath(cfg.Dir)); err == nil {
-			c.Close()
-			return d
-		}
-		time.Sleep(10 * time.Millisecond)
+	select {
+	case <-ready:
+		return d
+	case <-d.done:
+		t.Fatalf("daemon exited before ready: %v", d.err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("daemon did not become ready")
 	}
-	t.Fatal("daemon did not come up")
 	return d
 }
 

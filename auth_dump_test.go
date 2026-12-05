@@ -64,12 +64,7 @@ func authPage() *httptest.Server {
 
 func dumpChrome(t *testing.T) string {
 	t.Helper()
-	chrometest.RequireLaunch(t)
-	p := browser.FindChrome()
-	if p == "" {
-		t.Skip("no Chrome/Chromium available")
-	}
-	return p
+	return chrometest.RequirePath(t, browser.FindChrome)
 }
 
 // dump runs bobo -dump and returns stdout and the error.

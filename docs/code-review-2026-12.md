@@ -24,7 +24,7 @@ is available inside the existing package. [Go module layout](https://go.dev/doc/
 
 ## Fix now
 
-- `internal/browser/forms_test.go`, `go.sum:9`, `go.sum:23`.
+- `internal/browser/forms_test.go:5`, `go.sum:9`, `go.sum:23`.
   Apply gofmt to the test and drop the stale sums.
 - `controls_dump_test.go:120`, `internal/ui/commands_test.go:101`,
   `internal/ui/commands_test.go:171`, `internal/ui/login.go:199`,
@@ -101,3 +101,17 @@ is available inside the existing package. [Go module layout](https://go.dev/doc/
 - `internal/warm/warm_test.go:218`, `internal/browser/auth_test.go:127`.
   These tests deliberately cross real deadlines to check idle and auth
   behavior. Keep the delay while the behavior uses the production clock.
+
+## Verification after cleanup
+
+Vet, the test suite, and Staticcheck passed. The formatting and module
+tidy checks produced no diff. Govulncheck again reported no vulnerabilities.
+
+Pre- and post-cleanup binaries produced identical stdout, stderr and exit
+codes in 14 plain and JSON cases using `testdata/agent-dump.md`. The
+cached-page selector test also matched the CLI and daemon handler
+byte for byte.
+
+The macOS Codex sandbox skipped 56 CLI cases and 45 browser cases that
+launch Chromium, including the live daemon parity tests. The Unix
+socket tests and the cached-page parity test ran in the sandbox.

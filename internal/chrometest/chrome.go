@@ -10,6 +10,17 @@ import (
 	"testing"
 )
 
+// RequirePath returns the browser path or skips the test if Chrome cannot run.
+func RequirePath(t *testing.T, find func() string) string {
+	t.Helper()
+	RequireLaunch(t)
+	path := find()
+	if path == "" {
+		t.Skip("no Chrome/Chromium available")
+	}
+	return path
+}
+
 // RequireLaunch checks whether the current environment permits a browser test.
 func RequireLaunch(t *testing.T) {
 	t.Helper()

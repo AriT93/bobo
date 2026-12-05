@@ -40,12 +40,7 @@ document.getElementById("f").addEventListener("submit", e => {
 
 func testChrome(t *testing.T) string {
 	t.Helper()
-	chrometest.RequireLaunch(t)
-	path := FindChrome()
-	if path == "" {
-		t.Skip("no Chrome/Chromium available")
-	}
-	return path
+	return chrometest.RequirePath(t, FindChrome)
 }
 
 func newTestBrowser(t *testing.T) *Browser {

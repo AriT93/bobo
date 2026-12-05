@@ -30,31 +30,43 @@ func startDaemonWithArchive(t *testing.T, archives archive.Client) (stop func())
 	if err != nil {
 		t.Fatal(err)
 	}
+	removeDir := sync.OnceFunc(func() { os.RemoveAll(rt) })
+	t.Cleanup(removeDir)
 	t.Setenv("XDG_RUNTIME_DIR", rt)
+	dir, err := warm.Dir()
+	if err != nil {
+		t.Fatal(err)
+	}
 	host, err := browser.NewHost(browser.Options{ExecPath: chrome, NoSandbox: os.Getuid() == 0})
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir, _ := warm.Dir()
 	ctx, cancel := context.WithCancel(context.Background())
-	var wg sync.WaitGroup
-	wg.Add(1)
+	ready, done := make(chan struct{}), make(chan struct{})
+	var serveErr error
 	go func() {
-		defer wg.Done()
-		warm.Serve(ctx, warm.Config{Dir: dir, Idle: time.Minute, Handler: warmHandler(host, archives)})
+		defer close(done)
+		serveErr = warm.Serve(ctx, warm.Config{
+			Dir: dir, Idle: time.Minute, Handler: warmHandler(host, archives),
+			Ready: func(string) { close(ready) },
+		})
 	}()
-	for i := 0; i < 100; i++ {
-		if _, err := os.Stat(warm.SocketPath(dir)); err == nil {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	return func() {
+	stop = sync.OnceFunc(func() {
 		cancel()
-		wg.Wait()
+		<-done
 		host.Close()
-		os.RemoveAll(rt)
+		removeDir()
+	})
+	t.Cleanup(stop)
+	select {
+	case <-ready:
+		return stop
+	case <-done:
+		t.Fatalf("daemon exited before ready: %v", serveErr)
+	case <-time.After(5 * time.Second):
+		t.Fatal("daemon did not become ready")
 	}
+	return stop
 }
 
 // dumpBoth runs bobo with args and returns stdout, stderr and the error.
