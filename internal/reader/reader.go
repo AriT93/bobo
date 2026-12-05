@@ -12,6 +12,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/render"
 )
 
@@ -44,6 +45,8 @@ type Result struct {
 	Title  string
 	Byline string
 	Mode   Mode // the mode actually used, after any fallback
+	Kind   docs.Kind
+	Pages  int
 }
 
 // Parsed holds a parsed DOM so re-renders (resize, mode toggle) skip
@@ -56,11 +59,18 @@ type Parsed struct {
 	article    *readability.Article
 	tried      bool
 	posts      *html.Node
+	kind       docs.Kind
+	meta       docs.Meta
 }
 
 // Parse parses captured HTML. pageURL is the final URL and resolves
 // relative links.
 func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
+	return ParseDocument(rawHTML, pageURL, title, docs.HTML, docs.Meta{})
+}
+
+// ParseDocument preserves the converter's metadata and document structure.
+func ParseDocument(rawHTML, pageURL, title string, kind docs.Kind, meta docs.Meta) (*Parsed, error) {
 	doc, err := html.Parse(strings.NewReader(rawHTML))
 	if err != nil {
 		return nil, err
@@ -72,7 +82,11 @@ func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
 			base = u
 		}
 	}
-	return &Parsed{doc: doc, base: base, title: render.Sanitize(title), pagination: detectPagination(doc, page, base)}, nil
+	p := &Parsed{doc: doc, base: base, title: render.Sanitize(title), kind: kind, meta: meta}
+	if kind == docs.HTML {
+		p.pagination = detectPagination(doc, page, base)
+	}
+	return p, nil
 }
 
 func (p *Parsed) extract() *readability.Article {
@@ -109,6 +123,9 @@ func (p *Parsed) RenderOrg(mode Mode) *Result {
 }
 
 func (p *Parsed) render(mode Mode, opts render.Options) *Result {
+	if p.kind != docs.HTML {
+		return p.renderBody(mode, opts)
+	}
 	if mode == Reader {
 		art := p.extract()
 		if p.posts != nil {
@@ -125,11 +142,7 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 			}
 		}
 	}
-	root := find(p.doc, atom.Body)
-	if root == nil {
-		root = p.doc
-	}
-	return &Result{Pagination: p.pagination, Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
+	return p.renderBody(Page, opts)
 }
 
 // Selector is a compiled CSS selector for RenderSelect.
@@ -144,17 +157,31 @@ func CompileSelector(css string) (Selector, error) {
 	return Selector{sel: sel}, nil
 }
 
+// Matches reports whether the selector matches an element in the document.
+func (p *Parsed) Matches(sel Selector) bool {
+	return cascadia.Query(p.doc, sel.sel) != nil
+}
+
 // RenderSelect renders only the elements matching sel, in page mode. Link
 // numbers equal those of Render(Page, ...) on the same page; links outside
 // the selection are absent, so numbers can have gaps.
 func (p *Parsed) RenderSelect(sel Selector, width int, color bool) *Result {
+	opts := render.Options{Width: width, Base: p.base, Color: color,
+		Keep: func(n *html.Node) bool { return sel.sel.Match(n) }}
+	return p.renderBody(Page, opts)
+}
+
+func (p *Parsed) renderBody(mode Mode, opts render.Options) *Result {
 	root := find(p.doc, atom.Body)
 	if root == nil {
 		root = p.doc
 	}
-	opts := render.Options{Width: width, Base: p.base, Color: color,
-		Keep: func(n *html.Node) bool { return sel.sel.Match(n) }}
-	return &Result{Pagination: p.pagination, Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
+	opts.PDF = p.kind == docs.PDF
+	return &Result{
+		Pagination: p.pagination, Doc: render.Render(root, opts),
+		Title: firstNonEmpty(p.title, docTitle(p.doc)), Byline: strings.TrimSpace(render.Sanitize(p.meta.Byline)),
+		Mode: mode, Kind: p.kind, Pages: p.meta.Pages,
+	}
 }
 
 func find(n *html.Node, a atom.Atom) *html.Node {

@@ -22,10 +22,12 @@ import (
 	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
+	"git.turetzky.org/ari/bobo/internal/pdf"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/ui"
@@ -52,6 +54,8 @@ func run(args []string) error {
 		linksOnly      = flag.Bool("links-only", false, "with -dump, print only the numbered links (\"N URL text\"); JSON omits text")
 		selectCSS      = flag.String("select", "", "with -dump, render only elements matching this CSS selector (page view)")
 		page           = flag.Bool("page", false, "start in page view instead of reader view")
+		pdfLayout      = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
+		pagesArg       = flag.String("pages", "", "with -dump on a PDF, extract pages N or N-M")
 		width          = flag.Int("width", 80, "maximum text width")
 		chrome         = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
 		search         = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
@@ -107,7 +111,7 @@ func run(args []string) error {
 	set := map[string]bool{}
 	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
 	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
-		profile: *profile, search: *search, width: *width}, os.Getenv)
+		profile: *profile, search: *search, width: *width, pdfLayout: *pdfLayout}, os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -118,6 +122,18 @@ func run(args []string) error {
 		return printConfig(os.Stdout, cfg)
 	}
 	*width, _ = strconv.Atoi(cfg.width.value)
+	*pdfLayout = cfg.pdfLayout.value == "true"
+	if set["pages"] && !*dump {
+		return cliError{2, fmt.Errorf("-pages requires -dump on a PDF")}
+	}
+	var pages *string
+	if set["pages"] {
+		pages = pagesArg
+	}
+	docOpts, err := pdfOptions(*pdfLayout, pages, nil)
+	if err != nil {
+		return err
+	}
 
 	if *jsonOut && !*dump {
 		return cliError{2, fmt.Errorf("-json requires -dump")}
@@ -215,7 +231,7 @@ func run(args []string) error {
 	if err != nil {
 		return cliError{2, err}
 	}
-	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw}
+	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw, Documents: docOpts}
 
 	if *serve {
 		return runServe(bopts, *serveIdle)
@@ -227,6 +243,8 @@ func run(args []string) error {
 		}
 		req := warm.Request{URLs: urls, Batch: batch != nil, Page: *page, Width: *width, Timeout: *timeout, Settle: *settle,
 			WaitFor: *waitFor, Archive: *archiveMode, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources}
+		pdftotext := os.Getenv("BOBO_PDFTOTEXT")
+		req.PDFLayout, req.Pages, req.PDFToText = *pdfLayout, pages, &pdftotext
 		if u, ok := os.LookupEnv("BOBO_AUTH_USER"); ok {
 			req.AuthUser = &u
 		}
@@ -247,7 +265,7 @@ func run(args []string) error {
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, archiveMode: *archiveMode, exportDir: cfg.exportDir.value}
+		do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, archiveMode: *archiveMode, exportDir: cfg.exportDir.value, requirePDF: set["pages"]}
 		if batch != nil {
 			return runDumpBatch(stdio, batch, mode, *width, do, *jsonOut, *timeout, *settle, *waitFor, da)
 		}
@@ -408,7 +426,7 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 	} else {
 		res = parsed.Render(mode, width, false)
 	}
-	if botcheck.Blocked(res.Title, res.Plain) {
+	if res.Kind != docs.PDF && botcheck.Blocked(res.Title, res.Plain) {
 		return res, cliError{5, errBotCheck}
 	}
 	if strings.TrimSpace(strings.Join(res.Plain, "\n")) == "" {
@@ -437,6 +455,7 @@ type dumpOpts struct {
 	run         ui.Runner        // runs capture; nil: ui.ExecRunner
 	archiveMode string
 	exportDir   string // with -format org: where to save; "" uses $BOBO_EXPORT_DIR
+	requirePDF  bool
 }
 
 // openCaptured sends the saved Org file at path to Emacs when -capture is
@@ -463,12 +482,27 @@ func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, 
 	if errors.Is(err, browser.ErrBadSelector) {
 		return nil, nil, nil, cliError{2, fmt.Errorf("-wait-for: %w", err)}
 	}
+	if errors.Is(err, pdf.ErrPageRange) {
+		return nil, nil, nil, cliError{2, fmt.Errorf("-pages: %w", err)}
+	}
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	parsed, err := reader.Parse(p.HTML, p.URL, p.Title)
+	if do.requirePDF && p.Kind != docs.PDF {
+		return nil, nil, nil, cliError{2, fmt.Errorf("-pages requires a PDF")}
+	}
+	parsed, err := reader.ParseDocument(p.HTML, p.URL, p.Title, p.Kind, p.Meta)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	if p.Kind == docs.PDF && waitFor != "" {
+		sel, err := reader.CompileSelector(waitFor)
+		if err != nil {
+			return nil, nil, nil, cliError{2, fmt.Errorf("-wait-for: %w", err)}
+		}
+		if !parsed.Matches(sel) {
+			return nil, nil, nil, fmt.Errorf("selector %q did not match the PDF text", waitFor)
+		}
 	}
 	res, err := renderDump(parsed, mode, width, do)
 	return p, parsed, res, err
@@ -721,6 +755,8 @@ type dumpJSON struct {
 	PrevURL          string `json:"prev_url,omitempty"`
 	ArchivedFrom     string `json:"archived_from,omitempty"`
 	ArchiveTimestamp string `json:"archive_timestamp,omitempty"`
+	DocType          string `json:"doc_type,omitempty"`
+	Pages            int    `json:"pages,omitempty"`
 }
 type dumpLink struct {
 	N    int    `json:"n"`
@@ -735,7 +771,10 @@ func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed
 func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool, archiveTimestamp string) error {
 	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds(),
-		HTTPStatus: httpStatus, Settled: settled, Blocked: botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL}
+		HTTPStatus: httpStatus, Settled: settled, Blocked: res.Kind != docs.PDF && botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL}
+	if res.Kind != docs.HTML {
+		out.DocType, out.Pages = res.Kind.String(), res.Pages
+	}
 	if archiveTimestamp != "" {
 		out.ArchivedFrom, out.ArchiveTimestamp = requested, archiveTimestamp
 	}

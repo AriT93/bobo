@@ -51,11 +51,14 @@ type Request struct {
 	AllowHeavy  bool          `json:"allow_heavy"`
 	AuthUser    *string       `json:"auth_user,omitempty"`
 	AuthPass    *string       `json:"auth_pass,omitempty"`
+	PDFLayout   bool          `json:"pdf_layout,omitempty"`
+	Pages       *string       `json:"pages,omitempty"`
+	PDFToText   *string       `json:"pdftotext,omitempty"`
 	ProtocolVer int           `json:"v"`
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 2
+const ProtocolVersion = 3
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {

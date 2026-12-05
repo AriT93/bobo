@@ -44,6 +44,7 @@ func ParsePageRange(value string) (PageRange, error) {
 type Options struct {
 	Layout bool
 	Pages  PageRange
+	ToText *string // nil uses BOBO_PDFTOTEXT from the environment
 }
 
 type Document struct {
@@ -59,6 +60,9 @@ func Convert(ctx context.Context, input io.Reader, opts Options) (Document, erro
 
 func convert(ctx context.Context, input io.Reader, opts Options, timeout time.Duration, limit int64) (Document, error) {
 	extractor := os.Getenv("BOBO_PDFTOTEXT")
+	if opts.ToText != nil {
+		extractor = *opts.ToText
+	}
 	if extractor == "" {
 		extractor = "pdftotext"
 	}
@@ -110,7 +114,11 @@ func convert(ctx context.Context, input io.Reader, opts Options, timeout time.Du
 	if err != nil {
 		return Document{}, err
 	}
-	doc.HTML = doc.render(extracted, pages.First, pages.Last-pages.First+1, opts.Layout)
+	count := pages.Last - pages.First + 1
+	if got := strings.Count(extracted, "\f"); got != count {
+		return Document{}, fmt.Errorf("pdftotext returned %d page breaks for %d pages", got, count)
+	}
+	doc.HTML = doc.render(extracted, pages.First, count, opts.Layout)
 	return doc, nil
 }
 
@@ -171,9 +179,6 @@ func (doc Document) render(extracted string, first, count int, layout bool) stri
 	pages := strings.Split(strings.ReplaceAll(extracted, "\r\n", "\n"), "\f")
 	for i := 0; i < count; i++ {
 		fmt.Fprintf(&out, "<h2>Page %d</h2>", first+i)
-		if i >= len(pages) {
-			continue
-		}
 		if layout {
 			out.WriteString("<pre>")
 			writeLinks(&out, strings.TrimRight(pages[i], "\n"))

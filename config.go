@@ -28,6 +28,7 @@ type settings struct {
 	images, colors, width     setting
 	profile, exportDir, emacs setting
 	search                    setting
+	pdfLayout                 setting
 	keywords                  map[string]string // effective table, after validation
 	keywordSource             map[string]string // "default" or "config"
 	warnings                  []string
@@ -37,6 +38,7 @@ type settings struct {
 type flagValues struct {
 	config, images, colors, profile, search string
 	width                                   int
+	pdfLayout                               bool
 }
 
 // pick applies flag > env > config > default. An empty env var counts as
@@ -100,6 +102,17 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.profile = pick(set["profile"], fv.profile, "", getenv, g.Profile, "")
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
+	var cfgPDFLayout *string
+	if g.PDFLayout != nil {
+		v := strconv.FormatBool(*g.PDFLayout)
+		cfgPDFLayout = &v
+	}
+	s.pdfLayout = pick(set["pdf-layout"], strconv.FormatBool(fv.pdfLayout), "BOBO_PDF_LAYOUT", getenv, cfgPDFLayout, "false")
+	layout, err := strconv.ParseBool(s.pdfLayout.value)
+	if err != nil {
+		return nil, cliError{2, fmt.Errorf("-pdf-layout / BOBO_PDF_LAYOUT expects a boolean")}
+	}
+	s.pdfLayout.value = strconv.FormatBool(layout)
 	// The shell expands ~ in flags and env vars; do the same for the file.
 	for _, st := range []*setting{&s.profile, &s.exportDir} {
 		if st.source == "config" && strings.HasPrefix(st.value, "~/") {
@@ -170,6 +183,7 @@ func printConfig(w io.Writer, s *settings) error {
 	str("profile", s.profile)
 	str("export_dir", s.exportDir)
 	str("emacsclient", s.emacs)
+	line("pdf_layout", s.pdfLayout.value, s.pdfLayout.source)
 	b.WriteString("\n[search]\n")
 	str("default", s.search)
 	b.WriteString("\n[search.keywords]\n")

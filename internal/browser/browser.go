@@ -4,27 +4,33 @@
 package browser
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log"
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
+
+	"git.turetzky.org/ari/bobo/internal/docs"
 )
 
 // Options configures the Chromium process.
 type Options struct {
+	Documents docs.Options
 	// AllowHeavyResources disables default blocking of Chromium image, media
 	// and font requests. It does not affect bobo's own inline image fetching.
 	AllowHeavyResources bool
@@ -49,6 +55,8 @@ type Options struct {
 
 // Page is the post-script state of a loaded page.
 type Page struct {
+	Kind   docs.Kind
+	Meta   docs.Meta
 	Fields []Field // Controls bound to the captured document; passwords carry no value.
 	URL    string  // final URL after redirects
 	Title  string
@@ -78,6 +86,8 @@ func (e *WaitForError) Error() string {
 
 // Browser is a live headless Chromium with one reusable tab.
 type Browser struct {
+	documents      docs.Options
+	pdfNav         atomic.Pointer[pdfNavigation]
 	tab            context.Context
 	cancelTab      context.CancelFunc
 	cancelAlloc    context.CancelFunc
@@ -248,7 +258,7 @@ func New(opts Options) (*Browser, error) {
 		}
 		return nil, fmt.Errorf("start chromium %s: %w", execPath, err)
 	}
-	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources}
+	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources, documents: opts.Documents}
 	b.nav.base = -1
 	if err := b.watchNavigation(); err != nil {
 		cancelTab()
@@ -305,16 +315,38 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 			return nil, err
 		}
 	}
+	if u, err := neturl.Parse(url); err == nil && u.Scheme == "file" && docs.ByExtension(url) == docs.PDF {
+		return loadLocalPDF(ctx, u, b.documents, start)
+	}
 	// Derive from the tab context so actions target this tab, but honor
 	// cancellation from the caller as well. Time spent at an authentication
 	// prompt does not count against timeout.
 	runCtx, done := b.opContext(ctx, timeout)
 	defer done()
 
-	if _, err := chromedp.Run(runCtx, chromedp.Navigate(url)); err != nil {
+	pdfNav := &pdfNavigation{ctx: runCtx, result: make(chan pdfResponse, 1)}
+	b.pdfNav.Store(pdfNav)
+	defer b.pdfNav.CompareAndSwap(pdfNav, nil)
+	_, navErr := chromedp.Run(runCtx, chromedp.Navigate(url))
+	if pdfNav.receiving.Load() {
+		select {
+		case r := <-pdfNav.result:
+			if r.err != nil {
+				return nil, r.err
+			}
+			u, err := neturl.Parse(r.url)
+			if err != nil {
+				return nil, err
+			}
+			return convertPDF(ctx, u, bytes.NewReader(r.body), b.documents, start, r.status)
+		case <-runCtx.Done():
+			return nil, fmt.Errorf("download PDF: %w", context.Cause(runCtx))
+		}
+	}
+	if navErr != nil {
 		// A navigation that timed out may still have produced a usable DOM.
-		if !errors.Is(err, context.DeadlineExceeded) && !timedOut(runCtx) {
-			return nil, err
+		if !errors.Is(navErr, context.DeadlineExceeded) && !timedOut(runCtx) {
+			return nil, navErr
 		}
 	}
 

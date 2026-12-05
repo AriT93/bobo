@@ -57,6 +57,10 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archive
 	if !validArchiveMode(archiveMode) {
 		return cliError{2, errors.New("-archive accepts off, auto, or always")}
 	}
+	docOpts, err := pdfOptions(req.PDFLayout, req.Pages, req.PDFToText)
+	if err != nil {
+		return err
+	}
 	if !host.Alive() {
 		return errors.New("warm browser is gone; start bobo -serve again")
 	}
@@ -83,11 +87,11 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archive
 	da := newDumpAuth(req.URLs[0])
 	da.lookup = func(k string) (string, bool) { v, ok := creds[k]; return v, ok }
 	env := dumpIO{out: out, errw: errw, archive: archives, open: func() (*browser.Browser, error) {
-		return host.NewSession(browser.Options{AllowHeavyResources: req.AllowHeavy, Auth: da.handle, AuthBlocked: func(c browser.AuthChallenge) {
+		return host.NewSession(browser.Options{AllowHeavyResources: req.AllowHeavy, Documents: docOpts, Auth: da.handle, AuthBlocked: func(c browser.AuthChallenge) {
 			fmt.Fprintf(errw, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}})
 	}}
-	do := dumpOpts{links: req.Links, linksOnly: req.LinksOnly, sel: sel, archiveMode: archiveMode}
+	do := dumpOpts{links: req.Links, linksOnly: req.LinksOnly, sel: sel, archiveMode: archiveMode, requirePDF: req.Pages != nil}
 	if req.Batch {
 		return runDumpBatch(env, req.URLs, mode, req.Width, do, req.JSON, req.Timeout, req.Settle, req.WaitFor, da)
 	}

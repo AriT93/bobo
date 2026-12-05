@@ -222,7 +222,7 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 		if err != nil {
 			return fail()
 		}
-		parsed, err := reader.Parse(page.HTML, page.URL, page.Title)
+		parsed, err := reader.ParseDocument(page.HTML, page.URL, page.Title, page.Kind, page.Meta)
 		if err != nil {
 			return fail()
 		}

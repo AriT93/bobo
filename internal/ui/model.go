@@ -21,6 +21,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
@@ -134,6 +135,7 @@ type Model struct {
 
 	bracketKey   string
 	bracketUntil time.Time
+	bracketY     int
 	followedPage string // pagination target of the current load
 
 	selected  int // selected link number, 0 for none
@@ -311,7 +313,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			msg.err = fmt.Errorf("archived copy returned HTTP %d", page.HTTPStatus)
 			return msg
 		}
-		parsed, err := reader.Parse(page.HTML, page.URL, page.Title)
+		parsed, err := reader.ParseDocument(page.HTML, page.URL, page.Title, page.Kind, page.Meta)
 		if err != nil {
 			msg.err = err
 			return msg
@@ -380,8 +382,13 @@ func (m *Model) refresh() {
 		}
 		lines = append(lines, l)
 	}
+	if headings := res.PageHeadings; len(headings) > 0 {
+		last := header + headings[len(headings)-1]
+		for len(lines) < last+m.vp.Height() {
+			lines = append(lines, "")
+		}
+	}
 	m.vp.SetContentLines(indent(lines))
-	_ = header
 }
 
 // headerLines is the number of lines refresh prepends before the document.
@@ -603,6 +610,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			resumed = m.resume()
 		}
 		switch {
+		case msg.entry.page.Kind == docs.PDF:
+			m.setStatus(resumed, false)
 		case botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
 			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
 		case m.cfg.Archive != nil && msg.entry.snapshot.source == "" && archive.Eligible(msg.entry.url) &&
@@ -856,6 +865,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				return m, m.followPage(key)
 			}
 			m.bracketKey, m.bracketUntil = key, now.Add(bracketWindow)
+			m.bracketY = m.vp.YOffset()
 		}
 		if key == "]" {
 			m.selectLink(1)
@@ -1099,6 +1109,13 @@ func (m Model) View() tea.View {
 			right = fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
 		}
 		left := m.status
+		if m.cur != nil && m.cur.res != nil && m.cur.res.Kind == docs.PDF && !m.statusErr {
+			pages := fmt.Sprintf("PDF · %d pages", m.cur.res.Pages)
+			if left != "" {
+				pages += " · " + left
+			}
+			left = pages
+		}
 		if left == "" {
 			left = "? help"
 		}
@@ -1160,6 +1177,7 @@ const helpText = `Keys
 
   tab  shift+tab   select next / previous link or control (also ] and [)
   ]] / [[          next / previous page (repeat the bracket within 500 ms)
+                   in PDFs, jump to the next / previous page heading
   enter            open the selected link or control
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
@@ -1179,6 +1197,7 @@ const helpText = `Keys
 
 Input that is not a URL or file opens a web search.
 "wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
+PDFs need Poppler. Use -pdf-layout to keep columns.
 Reopened pages resume where you stopped; -private turns history off.`
 
 // firstSet returns a if it is not empty, else b.

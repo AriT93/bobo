@@ -13,6 +13,8 @@ multiplexer panes and SSH sessions. No display server is needed.
 - Go 1.26+
 - Chromium or Google Chrome. Auto-detected, or set `BOBO_CHROME`, or
   pass `-chrome PATH`. Chrome Headless Shell also works.
+- For PDF support on the Linux deck, install `poppler-utils`
+  (`sudo apt install poppler-utils`). On macOS, run `brew install poppler`.
 
 ## Build and run
 
@@ -92,7 +94,7 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `ctrl+d` / `ctrl+u` | Half page |
 | `g` / `G` | Top / bottom |
 | `tab` / `shift+tab` (`]` `[`) | Select next / previous link or control |
-| `]]` / `[[` | Follow the document’s next / previous page |
+| `]]` / `[[` | Follow the document’s next / previous page or jump to a PDF page heading |
 | enter | Open the selected link or control |
 | `f` or a digit | Follow by number or filter by link text or URL |
 | `E` | Export current view as Org |
@@ -113,6 +115,9 @@ within 500 ms to follow the document’s next or previous page. bobo looks
 for head link relations, then anchor relations, class or ID, and finally
 labels such as “Next page” or “Previous”. Within each step it prefers a
 URL on the same origin. Pagination works in reader and page views.
+
+For PDFs, `]]` and `[[` jump between page headings. The status line shows
+the document's page count.
 
 Press `f` and type a link or control number, or type text to filter the
 list by a case-insensitive substring of the label or URL. Tab and Down
@@ -272,6 +277,7 @@ width = 80             # maximum text width; -width
 profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+pdf_layout = false     # keep PDF columns; -pdf-layout, $BOBO_PDF_LAYOUT
 
 [search]
 # Input that is not a URL, file, or host. One %s gets the query.
@@ -365,6 +371,30 @@ terminal on quit.
 
 Design notes: `docs/PLAN.md`.
 
+## PDFs
+
+Open a local `.pdf` file or a PDF URL in the TUI or with `-dump`. bobo
+reads local files directly. For HTTP(S), it intercepts the main response
+when the URL path ends in `.pdf` or the server sends `application/pdf`.
+Chromium handles redirects, profile cookies, and HTTP authentication.
+[Chrome DevTools Fetch documentation](https://chromedevtools.github.io/devtools-protocol/tot/Fetch/)
+
+Poppler extracts text and metadata from a private temporary file. The PDF
+size limit is 100 MiB and extraction has a 30-second timeout. Both
+`pdftotext` and `pdfinfo` must be on `PATH`. Use `BOBO_PDFTOTEXT` to select a
+different `pdftotext` executable. Image-only PDFs need OCR to produce text.
+
+```sh
+bobo manual.pdf
+bobo -dump -json -pages 3-5 https://example.com/manual.pdf
+bobo -dump -pdf-layout manual.pdf
+```
+
+`-pages` accepts a page number or an inclusive range and requires a PDF
+dump. Page markers use the original page numbers. Text reflows by default.
+Set `-pdf-layout`, `BOBO_PDF_LAYOUT=true`, or `general.pdf_layout = true` to
+keep columns. `-pdf-layout=false` selects reflow.
+
 ## JSON dumps
 
 `bobo -dump -json URL` emits one JSON object to stdout (one per URL when
@@ -386,6 +416,7 @@ Plain `-dump` output is unchanged.
 | `next_url`, `prev_url` | strings: resolved pagination URLs from the full document, omitted individually when absent |
 | `archived_from` | string: original URL, present when a Wayback snapshot was used |
 | `archive_timestamp` | string: Wayback capture time in UTC (`YYYYMMDDhhmmss`), present when a snapshot was used |
+| `doc_type`, `pages` | `"pdf"` and the full page count for a PDF, even with `-pages` |
 
 `http_status` and `settled` are appended after the original fields. `blocked`
 is appended after them and appears only as `true` on a bot-check page
@@ -508,7 +539,7 @@ heuristic for that run, so `settled` is `true`. If nothing matches within
 `-timeout`, bobo exits `3` with a stderr message naming the selector
 (`selector "#late" did not appear within 30s`). A selector that is not
 valid CSS exits `2`. `-wait-for` requires `-dump`. It does not wait for
-network idle.
+network idle. For PDFs, it checks the converted document after extraction.
 
 ## Exit codes
 
@@ -517,7 +548,8 @@ network idle.
   without `-dump`, `-select` or `-links-only` without `-dump` or with an
   invalid selector, `-wait-for` without `-dump` or with an invalid CSS
   selector, nonpositive width/timeout, or negative settle duration. `-capture`
-  without `-dump -format org`, or without `BOBO_EMACSCLIENT` set.
+  without `-dump -format org`, or without `BOBO_EMACSCLIENT` set. Invalid
+  PDF page range, or `-pages` used without a PDF dump.
 - `3`: load failure, a `-wait-for` selector that never appeared, or other
   operational error (browser startup, parsing,
   logging, output, or TUI failure). A failed `-capture` client run also

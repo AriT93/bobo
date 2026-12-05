@@ -43,7 +43,7 @@ func NewHost(opts Options) (*Host, error) {
 func (h *Host) Alive() bool { return h.ctx.Err() == nil }
 
 // NewSession opens a fresh browser context with one tab. opts supplies the
-// per-session settings: AllowHeavyResources, Auth and AuthBlocked. Close
+// per-session settings: AllowHeavyResources, Auth, AuthBlocked and Documents. Close
 // the result to dispose the context.
 func (h *Host) NewSession(opts Options) (*Browser, error) {
 	// Logging options belong to the browser connection, which sessions share.
@@ -52,7 +52,7 @@ func (h *Host) NewSession(opts Options) (*Browser, error) {
 		cancelTab()
 		return nil, fmt.Errorf("open browser context: %w", err)
 	}
-	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: func() {}, blockResources: !opts.AllowHeavyResources}
+	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: func() {}, blockResources: !opts.AllowHeavyResources, documents: opts.Documents}
 	b.nav.base = -1
 	if err := b.watchNavigation(); err != nil {
 		b.Close()

@@ -17,6 +17,7 @@ func TestConvert(t *testing.T) {
 			t.Skipf("%s is unavailable", name)
 		}
 	}
+	t.Setenv("BOBO_PDFTOTEXT", "")
 	for _, tc := range []struct {
 		name   string
 		opts   Options

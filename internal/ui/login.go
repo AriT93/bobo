@@ -497,7 +497,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 		if err != nil {
 			return loadedMsg{seq: seq, err: err}
 		}
-		parsed, err := reader.Parse(page.HTML, page.URL, page.Title)
+		parsed, err := reader.ParseDocument(page.HTML, page.URL, page.Title, page.Kind, page.Meta)
 		if err != nil {
 			return loadedMsg{seq: seq, err: err}
 		}

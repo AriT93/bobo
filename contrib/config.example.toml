@@ -10,6 +10,7 @@ width = 80             # maximum text width; -width
 profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+pdf_layout = false     # keep PDF columns; -pdf-layout, $BOBO_PDF_LAYOUT
 
 [search]
 # Input that is not a URL, file, or host. One %s gets the query.

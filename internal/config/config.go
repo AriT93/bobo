@@ -30,6 +30,7 @@ type General struct {
 	Profile     *string `toml:"profile"`
 	ExportDir   *string `toml:"export_dir"`
 	EmacsClient *string `toml:"emacsclient"`
+	PDFLayout   *bool   `toml:"pdf_layout"`
 }
 
 // Search holds the default search template and the search keywords. An

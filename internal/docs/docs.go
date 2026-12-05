@@ -3,8 +3,11 @@
 package docs
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/url"
 	"path"
@@ -90,12 +93,23 @@ type Meta struct {
 // and resolves relative links; it may be nil.
 type Converter func(body []byte, base *url.URL) (html string, meta Meta, err error)
 
+// Options controls how a document is converted.
+type Options struct {
+	PDFLayout           bool
+	FirstPage, LastPage int
+	PDFToText           *string // nil uses the converter's environment
+}
+
+// StreamConverter reads a document with cancellation and per-load options.
+type StreamConverter func(ctx context.Context, body io.Reader, base *url.URL, opts Options) (string, Meta, error)
+
 // ErrNoConverter is returned by Convert when no converter is registered.
 var ErrNoConverter = errors.New("no converter for document type")
 
 var (
 	mu         sync.RWMutex
 	converters = map[Kind]Converter{}
+	streams    = map[Kind]StreamConverter{}
 )
 
 // Register sets the converter for kind, replacing any earlier one.
@@ -103,6 +117,15 @@ func Register(kind Kind, c Converter) {
 	mu.Lock()
 	defer mu.Unlock()
 	converters[kind] = c
+	delete(streams, kind)
+}
+
+// RegisterStream sets a streaming converter for kind.
+func RegisterStream(kind Kind, c StreamConverter) {
+	mu.Lock()
+	defer mu.Unlock()
+	streams[kind] = c
+	delete(converters, kind)
 }
 
 // Registered reports whether kind has a converter.
@@ -110,16 +133,31 @@ func Registered(kind Kind) bool {
 	mu.RLock()
 	defer mu.RUnlock()
 	_, ok := converters[kind]
-	return ok && kind != HTML
+	return (ok || streams[kind] != nil) && kind != HTML
 }
 
 // Convert converts body with the converter registered for kind.
 func Convert(kind Kind, body []byte, base *url.URL) (string, Meta, error) {
 	mu.RLock()
 	c, ok := converters[kind]
+	stream := streams[kind]
 	mu.RUnlock()
+	if stream != nil {
+		return stream(context.Background(), bytes.NewReader(body), base, Options{})
+	}
 	if !ok {
 		return "", Meta{}, fmt.Errorf("%w: %s", ErrNoConverter, kind)
 	}
 	return c(body, base)
+}
+
+// ConvertStream runs the streaming converter registered for kind.
+func ConvertStream(ctx context.Context, kind Kind, body io.Reader, base *url.URL, opts Options) (string, Meta, error) {
+	mu.RLock()
+	c := streams[kind]
+	mu.RUnlock()
+	if c == nil {
+		return "", Meta{}, fmt.Errorf("%w: %s", ErrNoConverter, kind)
+	}
+	return c(ctx, body, base, opts)
 }

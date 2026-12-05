@@ -108,7 +108,10 @@ func (b *Browser) resume(e *fetch.EventRequestPaused) {
 			return
 		}
 	}
-	_, _ = chromedp.Call(b.tab, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: e.RequestID})
+	params := fetch.ContinueRequestParams{RequestID: e.RequestID}
+	if !b.pdfPause(e, &params) {
+		_, _ = chromedp.Call(b.tab, fetch.ContinueRequest, params)
+	}
 }
 
 func (b *Browser) answerAuth(e *fetch.EventAuthRequired) {
