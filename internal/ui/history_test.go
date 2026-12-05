@@ -202,3 +202,21 @@ func TestPrefillKeepsValue(t *testing.T) {
 		t.Fatalf("O prefill = %q, %d matches", m.input.Value(), len(m.compl.matches))
 	}
 }
+
+func TestOpenCompletionEmptyPrompt(t *testing.T) {
+	for _, k := range []tea.KeyPressMsg{{Code: tea.KeyUp}, {Code: tea.KeyDown}, {Code: tea.KeyTab}} {
+		m := newHistModel(t, seeded(t), 100)
+		m, _ = press(m, "o")
+		mm, _ := m.Update(k)
+		m = mm.(Model)
+		if len(m.compl.matches) == 0 {
+			t.Fatalf("%s on an empty prompt lists no history", k)
+		}
+		if m.compl.chosen() == "" {
+			t.Errorf("%s on an empty prompt selects nothing", k)
+		}
+		if len(m.compl.matches) > maxCompletions {
+			t.Errorf("%d matches, want at most %d", len(m.compl.matches), maxCompletions)
+		}
+	}
+}

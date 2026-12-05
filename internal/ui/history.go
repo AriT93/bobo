@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"git.turetzky.org/ari/bobo/internal/history"
@@ -66,6 +67,14 @@ func (c *completion) lines(width int) []string {
 // completionKey handles selection keys while the open prompt lists
 // matches. It reports whether the key was used.
 func (m *Model) completionKey(key string) bool {
+	switch key {
+	case "down", "tab", "ctrl+n", "up", "shift+tab", "ctrl+p":
+		// An empty prompt lists the newest pages.
+		if len(m.compl.matches) == 0 && strings.TrimSpace(m.input.Value()) == "" {
+			m.compl.matches = m.compl.all[:min(len(m.compl.all), maxCompletions)]
+			m.compl.sel = -1
+		}
+	}
 	if len(m.compl.matches) == 0 {
 		return false
 	}
