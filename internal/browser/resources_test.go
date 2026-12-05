@@ -18,10 +18,7 @@ func TestResourceBlocking(t *testing.T) {
 	for _, allow := range []bool{false, true} {
 		for _, auth := range []bool{false, true} {
 			t.Run(fmt.Sprintf("allow=%t/auth=%t", allow, auth), func(t *testing.T) {
-				path := FindChrome()
-				if path == "" {
-					t.Skip("no Chrome/Chromium available")
-				}
+				path := testChrome(t)
 				var mu sync.Mutex
 				hits := map[string]int{}
 				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -18,10 +18,7 @@ import (
 // permission, as an Okta page's requests to Okta Verify do.
 func newLNABrowser(t *testing.T, pageURL string, allow []string) (*Browser, *eventLog) {
 	t.Helper()
-	path := FindChrome()
-	if path == "" {
-		t.Skip("no Chrome/Chromium available")
-	}
+	path := testChrome(t)
 	port := pageURL[strings.LastIndex(pageURL, ":")+1:]
 	log := &eventLog{}
 	b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, OnEvent: log.add, LocalAccess: allow,

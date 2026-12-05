@@ -56,7 +56,7 @@ func TestDumpJSONHTMLOmitsDocType(t *testing.T) {
 func TestDumpOrgFileSourceWithPage(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "n.org")
 	os.WriteFile(path, []byte("#+title: N\n* Head\n:PROPERTIES:\n:ID: x\n:END:\n"), 0o644)
-	out, err := dumpArgs(t, "-json", "-no-serve", "-page", path)
+	out, _, err := runCapture(t, "-dump", "-chrome", "/missing/chrome", "-json", "-no-serve", "-page", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,14 +71,14 @@ func TestDumpFormatMdReturnsMarkdownSource(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x.md")
 	src := "---\ntitle: X\n---\n# Head\n\n* item [link](y.md)\n"
 	os.WriteFile(path, []byte(src), 0o644)
-	out, err := dumpArgs(t, "-format", "md", "-no-serve", path)
+	out, _, err := runCapture(t, "-dump", "-chrome", "/missing/chrome", "-format", "md", "-no-serve", path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if out != src {
 		t.Fatalf("got %q, want the source", out)
 	}
-	out, err = dumpArgs(t, "-json", "-no-serve", path)
+	out, _, err = runCapture(t, "-dump", "-chrome", "/missing/chrome", "-json", "-no-serve", path)
 	if err != nil {
 		t.Fatal(err)
 	}

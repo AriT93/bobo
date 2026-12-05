@@ -7,13 +7,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/chromedp/chromedp"
+
+	"git.turetzky.org/ari/bobo/internal/chrometest"
 )
 
 const loginPage = `<!doctype html><html><body>
@@ -37,18 +38,19 @@ document.getElementById("f").addEventListener("submit", e => {
 });
 </script></body></html>`
 
-func newTestBrowser(t *testing.T) *Browser {
+func testChrome(t *testing.T) string {
 	t.Helper()
+	chrometest.RequireLaunch(t)
 	path := FindChrome()
-	if path == "" {
-		if p, err := exec.LookPath("google-chrome"); err == nil {
-			path = p
-		}
-	}
 	if path == "" {
 		t.Skip("no Chrome/Chromium available")
 	}
-	b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0})
+	return path
+}
+
+func newTestBrowser(t *testing.T) *Browser {
+	t.Helper()
+	b, err := New(Options{ExecPath: testChrome(t), NoSandbox: os.Getuid() == 0})
 	if err != nil {
 		t.Skipf("cannot start Chrome: %v", err)
 	}

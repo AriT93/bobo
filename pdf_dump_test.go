@@ -122,15 +122,19 @@ func TestPDFDumpPageRangeUsage(t *testing.T) {
 			t.Fatalf("%v: expected exit 2, got %v", args, err)
 		}
 	}
-	for _, target := range []string{"data:text/html,<p>ordinary document</p>", pdfFixture} {
-		if target == pdfFixture {
-			requirePoppler(t)
-		}
-		_, _, err := dumpBoth(t, "-config", "none", "-no-serve", "-pages", "4", target)
+	t.Run("HTML", func(t *testing.T) {
+		_, _, err := dumpBoth(t, "-config", "none", "-no-serve", "-pages", "4", "data:text/html,<p>ordinary document</p>")
 		if exitCode(err) != 2 {
-			t.Fatalf("%s: expected exit 2, got %v", target, err)
+			t.Fatalf("HTML: expected exit 2, got %v", err)
 		}
-	}
+	})
+	t.Run("PDF", func(t *testing.T) {
+		requirePoppler(t)
+		_, _, err := runCapture(t, "-dump", "-chrome", "/missing/chrome", "-config", "none", "-no-serve", "-pages", "4", pdfFixture)
+		if exitCode(err) != 2 {
+			t.Fatalf("PDF: expected exit 2, got %v", err)
+		}
+	})
 }
 
 func TestPDFPagesRejectsSearchBeforeLoading(t *testing.T) {
