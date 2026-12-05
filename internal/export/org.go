@@ -20,6 +20,7 @@ const defaultFiletags = ":web:"
 type Options struct {
 	Filetags  string        // raw tags, e.g. "web,research"; empty means ":web:"
 	Setupfile string        // #+SETUPFILE path; empty omits the line
+	Archived  string        // replay URL; empty omits #+archived
 	NewID     func() string // ID source; nil means a random UUID v4
 }
 
@@ -51,6 +52,9 @@ func Org(res *reader.Result, source string, now time.Time, opts Options) string 
 	b.WriteString(":END:\n")
 	fmt.Fprintf(&b, "#+title: %s\n", line(res.Title))
 	fmt.Fprintf(&b, "#+source: %s\n", src)
+	if opts.Archived != "" {
+		fmt.Fprintf(&b, "#+archived: %s\n", line(opts.Archived))
+	}
 	fmt.Fprintf(&b, "#+date: %s\n", now.Format("[2006-01-02 Mon]"))
 	fmt.Fprintf(&b, "#+filetags: %s\n", filetags(opts.Filetags))
 	if sf := setupfile(opts.Setupfile); sf != "" {

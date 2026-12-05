@@ -11,6 +11,7 @@ bobo -dump -json URL                      # one page, one JSON object
 bobo -dump -json -select 'main h2' URL    # only matching elements
 bobo -dump -links-only URL                # numbered links: "N URL text"
 bobo -dump -json -wait-for '#result' URL  # page that renders late
+bobo -dump -json -archive auto URL       # try Wayback for failed or empty pages
 bobo -dump -json URL1 URL2                # several URLs, one object per line
 bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 ```
@@ -22,6 +23,12 @@ bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 `http_status`, `settled` (`false` if the page still changed at the end of the
 wait), and `blocked` (`true` only on a bot check). In a multi-URL run, a failed
 URL gives `{"url", "error"}`.
+
+`-archive auto` also tries Wayback after HTTP 404 or 410. `-archive always`
+goes directly to Wayback. The default is `off`. A snapshot adds
+`archived_from` (original URL) and `archive_timestamp` (UTC capture time)
+to the JSON. If auto finds no snapshot, stderr reports `no archived copy`
+and the live result or error stands.
 
 ## Exit codes
 

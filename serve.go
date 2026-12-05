@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/warm"
@@ -31,15 +32,15 @@ func runServe(bopts browser.Options, idle time.Duration) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	fmt.Fprintf(os.Stderr, "bobo: serving on %s, exits after %s idle\n", warm.SocketPath(dir), idle)
-	return warm.Serve(ctx, warm.Config{Dir: dir, Idle: idle, Handler: warmHandler(host)})
+	return warm.Serve(ctx, warm.Config{Dir: dir, Idle: idle, Handler: warmHandler(host, archive.Client{Version: version})})
 }
 
 // warmHandler runs one request in a fresh browser context. It uses the
 // request's credentials for that request only and keeps nothing after it.
-func warmHandler(host *browser.Host) warm.Handler {
+func warmHandler(host *browser.Host, archives archive.Client) warm.Handler {
 	return func(ctx context.Context, req warm.Request) warm.Response {
 		var out, errb bytes.Buffer
-		err := warmDump(host, req, &out, &errb)
+		err := warmDump(host, req, &out, &errb, archives)
 		resp := warm.Response{Stdout: out.Bytes(), Stderr: errb.Bytes()}
 		if err != nil {
 			resp.ExitCode, resp.Error = exitCode(err), err.Error()
@@ -48,9 +49,13 @@ func warmHandler(host *browser.Host) warm.Handler {
 	}
 }
 
-func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer) error {
+func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archives archive.Client) error {
 	if len(req.URLs) == 0 || req.Width <= 0 || req.Timeout <= 0 || req.Settle < 0 {
 		return cliError{2, errors.New("bad dump request")}
+	}
+	archiveMode := firstNonEmpty(req.Archive, "off")
+	if !validArchiveMode(archiveMode) {
+		return cliError{2, errors.New("-archive accepts off, auto, or always")}
 	}
 	if !host.Alive() {
 		return errors.New("warm browser is gone; start bobo -serve again")
@@ -77,12 +82,12 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer) error {
 	}
 	da := newDumpAuth(req.URLs[0])
 	da.lookup = func(k string) (string, bool) { v, ok := creds[k]; return v, ok }
-	env := dumpIO{out: out, errw: errw, open: func() (*browser.Browser, error) {
+	env := dumpIO{out: out, errw: errw, archive: archives, open: func() (*browser.Browser, error) {
 		return host.NewSession(browser.Options{AllowHeavyResources: req.AllowHeavy, Auth: da.handle, AuthBlocked: func(c browser.AuthChallenge) {
 			fmt.Fprintf(errw, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}})
 	}}
-	do := dumpOpts{links: req.Links, linksOnly: req.LinksOnly, sel: sel}
+	do := dumpOpts{links: req.Links, linksOnly: req.LinksOnly, sel: sel, archiveMode: archiveMode}
 	if req.Batch {
 		return runDumpBatch(env, req.URLs, mode, req.Width, do, req.JSON, req.Timeout, req.Settle, req.WaitFor, da)
 	}
