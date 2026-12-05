@@ -60,22 +60,11 @@ func startDaemonWithArchive(t *testing.T, archives archive.Client) (stop func())
 // dumpBoth runs bobo with args and returns stdout, stderr and the error.
 func dumpBoth(t *testing.T, args ...string) (string, string, error) {
 	t.Helper()
-	oldOut, oldErr := os.Stdout, os.Stderr
-	ro, wo, _ := os.Pipe()
-	re, we, _ := os.Pipe()
-	os.Stdout, os.Stderr = wo, we
-	defer func() { os.Stdout, os.Stderr = oldOut, oldErr }()
-	outc, errc := make(chan string), make(chan string)
-	go func() { b, _ := io.ReadAll(ro); outc <- string(b) }()
-	go func() { b, _ := io.ReadAll(re); errc <- string(b) }()
 	base := []string{"-dump", "-settle", "100ms", "-chrome", dumpChrome(t)}
 	if os.Getuid() == 0 {
 		base = append(base, "-no-sandbox")
 	}
-	err := run(append(base, args...))
-	wo.Close()
-	we.Close()
-	return <-outc, <-errc, err
+	return runCapture(t, append(base, args...)...)
 }
 
 var timingRE = regexp.MustCompile(`"fetched_at":"[^"]+"|"elapsed_ms":\d+|\b\d+(\.\d+)?m?s\b`)

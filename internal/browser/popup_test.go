@@ -49,10 +49,7 @@ func (l *eventLog) wait(t *testing.T, k EventKind) Event {
 
 func newEventBrowser(t *testing.T) (*Browser, *eventLog) {
 	t.Helper()
-	path := FindChrome()
-	if path == "" {
-		t.Skip("no Chrome/Chromium available")
-	}
+	path := testChrome(t)
 	log := &eventLog{}
 	b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, OnEvent: log.add})
 	if err != nil {

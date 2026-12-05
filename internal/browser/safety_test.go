@@ -101,10 +101,7 @@ func TestFillDoesNotLeakToLogOrListing(t *testing.T) {
 
 	probe := newTestBrowser(t) // skip when Chrome is missing
 	probe.Close()
-	path := FindChrome()
-	if path == "" {
-		path = "/usr/bin/google-chrome"
-	}
+	path := testChrome(t)
 	logs := &lockedBuf{}
 	b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, Log: logs})
 	if err != nil {

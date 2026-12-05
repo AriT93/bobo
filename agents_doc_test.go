@@ -91,8 +91,10 @@ func TestAgentsDocExitCodes(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		if got := exitCode(c.run(t)); got != c.code {
-			t.Errorf("exit code %d: program returned %d", c.code, got)
-		}
+		t.Run(strconv.Itoa(c.code), func(t *testing.T) {
+			if got := exitCode(c.run(t)); got != c.code {
+				t.Errorf("exit code %d: program returned %d", c.code, got)
+			}
+		})
 	}
 }

@@ -147,6 +147,9 @@ tests and builds both `.deb` packages on a `linux-amd64` runner. It
 builds the macOS `.pkg` on a `macos-arm64` runner. Packages are attached
 to the run as artifacts.
 
+On macOS, browser tests skip inside the Codex sandbox unless `BOBO_CHROME`
+points to a standalone `chrome-headless-shell` executable.
+
 ## License
 
 MIT. See `LICENSE`.

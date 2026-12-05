@@ -191,7 +191,7 @@ func TestCacheHitMarkdownAndPaging(t *testing.T) {
 
 func TestOfflineArchiveIsUsageError(t *testing.T) {
 	for _, mode := range []string{"auto", "always"} {
-		_, _, err := dumpBoth(t, "-offline", "-archive", mode, "https://example.test/")
+		_, _, err := runCapture(t, "-dump", "-offline", "-archive", mode, "https://example.test/")
 		if exitCode(err) != 2 {
 			t.Errorf("-archive %s -offline: %v", mode, err)
 		}

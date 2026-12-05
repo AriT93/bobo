@@ -49,10 +49,7 @@ func TestProfilePersistsCookies(t *testing.T) {
 
 	chrome := newTestBrowser(t) // skips when Chrome is missing
 	chrome.Close()
-	path := FindChrome()
-	if path == "" {
-		path = "/usr/bin/google-chrome"
-	}
+	path := testChrome(t)
 
 	visit := func(profile, route string) string {
 		b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, ProfileDir: profile})

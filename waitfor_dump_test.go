@@ -35,13 +35,13 @@ func waitForServer() *httptest.Server {
 // dumpArgs runs bobo with the given flags and returns stdout and the error.
 func dumpArgs(t *testing.T, extra ...string) (string, error) {
 	t.Helper()
+	args := []string{"-dump", "-chrome", dumpChrome(t)}
 	old := os.Stdout
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 	defer func() { os.Stdout = old }()
 	done := make(chan string)
 	go func() { b, _ := io.ReadAll(r); done <- string(b) }()
-	args := []string{"-dump", "-chrome", dumpChrome(t)}
 	if os.Getuid() == 0 {
 		args = append(args, "-no-sandbox")
 	}

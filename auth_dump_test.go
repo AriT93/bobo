@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/chrometest"
 )
 
 const dumpUser, dumpPass = "alice", "FAKE-PW-do-not-leak"
@@ -64,10 +64,8 @@ func authPage() *httptest.Server {
 
 func dumpChrome(t *testing.T) string {
 	t.Helper()
+	chrometest.RequireLaunch(t)
 	p := browser.FindChrome()
-	if p == "" {
-		p, _ = exec.LookPath("google-chrome")
-	}
 	if p == "" {
 		t.Skip("no Chrome/Chromium available")
 	}
@@ -77,13 +75,13 @@ func dumpChrome(t *testing.T) string {
 // dump runs bobo -dump and returns stdout and the error.
 func dump(t *testing.T, url string) (string, error) {
 	t.Helper()
+	args := []string{"-dump", "-settle", "100ms", "-chrome", dumpChrome(t), url}
 	old := os.Stdout
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 	defer func() { os.Stdout = old }()
 	done := make(chan string)
 	go func() { b, _ := io.ReadAll(r); done <- string(b) }()
-	args := []string{"-dump", "-settle", "100ms", "-chrome", dumpChrome(t), url}
 	if os.Getuid() == 0 {
 		args = append([]string{"-no-sandbox"}, args...)
 	}
