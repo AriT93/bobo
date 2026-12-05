@@ -14,13 +14,13 @@ import (
 // ssoBrowser is a fake browser with popups and a scripted watch.
 type ssoBrowser struct {
 	formBrowser
-	changes   chan browser.Change
-	pages     chan *browser.Page
-	textAfter []time.Time
-	popup     bool // a popup is open
-	inPopup   bool
-	allowed   []string
-	snapshots int
+	changes     chan browser.Change
+	pages       chan *browser.Page
+	waitStarted chan time.Time
+	popup       bool // a popup is open
+	inPopup     bool
+	allowed     []string
+	snapshots   int
 }
 
 func newSSOBrowser() *ssoBrowser {
@@ -28,7 +28,9 @@ func newSSOBrowser() *ssoBrowser {
 }
 
 func (f *ssoBrowser) WaitChange(ctx context.Context, textAfter time.Time) (browser.Change, error) {
-	f.textAfter = append(f.textAfter, textAfter)
+	if f.waitStarted != nil {
+		f.waitStarted <- textAfter
+	}
 	select {
 	case c := <-f.changes:
 		return c, nil
@@ -139,13 +141,29 @@ func TestWatchFollowsNavigationAfterAction(t *testing.T) {
 		t.Fatal("watch ended after one change")
 	}
 	// The next wait limits text re-captures to one per watchTextGap.
-	m, _ = stepFirstAsync(t, m, rest[0], fb)
-	if got := fb.textAfter[len(fb.textAfter)-1]; time.Until(got) < watchTextGap-time.Second {
-		t.Errorf("text changes not limited: textAfter in %v", time.Until(got))
+	fb.waitStarted = make(chan time.Time, 1)
+	defer m.stopWatch()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		rest[0]()
+	}()
+	select {
+	case textAfter := <-fb.waitStarted:
+		if time.Until(textAfter) < watchTextGap-time.Second {
+			t.Errorf("text changes not limited: textAfter in %v", time.Until(textAfter))
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("watch did not start another wait")
 	}
 	m, _ = press(m, "esc")
 	if m.watch != nil || !strings.Contains(m.status, "stopped waiting") {
 		t.Fatalf("esc did not stop the watch: %q", m.status)
+	}
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("watch did not exit after Escape")
 	}
 }
 
@@ -153,19 +171,6 @@ func TestWatchFollowsNavigationAfterAction(t *testing.T) {
 func stepFirst(t *testing.T, m Model, cmd tea.Cmd) (Model, []tea.Cmd) {
 	t.Helper()
 	return step(t, m, cmd)
-}
-
-// stepFirstAsync starts cmd, waits until it blocks in WaitChange, and
-// leaves it running.
-func stepFirstAsync(t *testing.T, m Model, cmd tea.Cmd, fb *ssoBrowser) (Model, []tea.Cmd) {
-	t.Helper()
-	n := len(fb.textAfter)
-	go cmd()
-	deadline := time.Now().Add(2 * time.Second)
-	for len(fb.textAfter) == n && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	return m, nil
 }
 
 func TestWatchTextChangeKeepsPosition(t *testing.T) {
