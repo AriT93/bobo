@@ -11,6 +11,7 @@ profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
 opener = "xdg-open"    # command for x; $BOBO_OPENER
+subscribe = ""         # command for s in page info, feed URL in $1; $BOBO_SUBSCRIBE_CMD
 
 [search]
 # Input that is not a URL, file, or host. One %s gets the query.
