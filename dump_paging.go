@@ -103,7 +103,9 @@ func (p dumpPaging) write(w io.Writer, body string) error {
 		return err
 	}
 	if page.end < page.total {
-		_, err := fmt.Fprintf(w, "[truncated: %d of %d chars; next -offset %d]\n", page.end-page.start, page.total, page.end)
+		// One added line break puts the trailer on its own line, even when
+		// the chunk ends inside a split line. Readers remove both.
+		_, err := fmt.Fprintf(w, "\n[truncated: %d of %d chars; next -offset %d]\n", page.end-page.start, page.total, page.end)
 		return err
 	}
 	return nil
