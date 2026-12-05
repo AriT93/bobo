@@ -1,0 +1,101 @@
+# Keys
+
+Press `?` in bobo to see this list. Press `?` again to close it.
+A test checks that every key in that help screen appears here.
+
+## Open and move between pages
+
+| Key | Action |
+|---|---|
+| `o` | Open a URL, file or search. |
+| `O`, `ctrl+l` | Open, with the current URL filled in. |
+| `↑` `↓`, `tab` in the `o` prompt | Pick a history match. `enter` opens it. |
+| `H`, `backspace` | Back. The page comes from memory. |
+| `L` | Forward. |
+| `R` | Fetch a fresh copy. Works only online. |
+| `r` | Toggle reader and page view. For Markdown and Org, toggle formatted text and source. |
+| `A` | Open the Wayback copy of the selected link or the current page. |
+| `esc` | Cancel a load. Clear the selection. |
+| `]]`, `[[` | Follow the next or previous page. Press the bracket twice within 500 ms. In a PDF, jump to the next or previous page heading. |
+
+## Scroll
+
+| Key | Action |
+|---|---|
+| `j` `k`, `↑` `↓` | Scroll one line. |
+| `space`, `b` | Page down, page up. |
+| `ctrl+d`, `ctrl+u` | Half a page down, up. |
+| `g`, `G` | Top, bottom. |
+| `+`, `-` | Widen or narrow the text by 4 columns. |
+| `=` | Reset to the startup width. |
+| `c` | Toggle centered text. |
+
+## Links and controls
+
+| Key | Action |
+|---|---|
+| `tab`, `shift+tab` | Select the next or previous link or control. |
+| `]`, `[` | Same as `tab` and `shift+tab`. |
+| `enter` | Open the selected link or activate the control. |
+| `f`, or a digit | Follow by number, or filter links by text or URL. |
+| `tab`, `↑` `↓` in the `f` prompt | Select a match. `enter` opens it. `esc` cancels. |
+| `y` | Copy the selected link, or the page URL. |
+| `x` | Open the selected link or page URL with `BOBO_OPENER`. |
+| `t` | Queue links for the tour: `3`, `3-5`, `3,7`, or `*` for all. |
+| `.` | Open the next tour item and remove it from the tour. |
+
+## Find
+
+| Key | Action |
+|---|---|
+| `/` | Find on the page. |
+| `n`, `N` | Next and previous match. |
+
+## Capture and save
+
+| Key | Action |
+|---|---|
+| `E` | Export the view as Org. |
+| `C` | Export as Org and open it in Emacs. Needs `BOBO_EMACSCLIENT`. |
+| `\` | Toggle the source view of the captured DOM. `/` searches it. |
+| `S` | Save the captured DOM as HTML. bobo asks for the path. |
+| `i` | Page info: URL, canonical URL, date, word count, status and feeds. |
+| `y` or `s`, then a number, in page info | Copy the feed URL, or run the subscribe command. |
+| `\|` | Pipe the view, or the visual selection, to a shell command. |
+| `!` then `1-9` | Run a command from `[commands]`. `ctrl+c` stops a running command. |
+
+## Visual mode
+
+| Key | Action |
+|---|---|
+| `v` | Start a character selection. Press `v` again or `esc` to cancel. |
+| `V` | Start a whole-line selection. |
+| `h` `j` `k` `l` | Move the cursor by character or line. |
+| `w` `b` `e` | Move by word. |
+| `0` `$` | Move to the start or end of the line. |
+| `gg`, `G` | Extend to the top or bottom. |
+| `ctrl+d`, `ctrl+u` | Extend by half a page. |
+| `/` | Extend to a find match. |
+| `y` | Copy the selection as text. |
+| `Y` | Copy it as an Org quote. |
+| `M` | Copy it as a Markdown quote. |
+| `a` | Append it as an Org quote to the inbox file. |
+
+Copies drop link markers unless bobo started with `-yank-markers`.
+
+## Prompts and forms
+
+| Key | Action |
+|---|---|
+| `paste` | Insert into the open prompt. With no prompt open, an `http` or `https` URL opens. |
+| `enter` | Fill and submit a form field. In a textarea, add a newline. |
+| `ctrl+s` | Fill the field without submitting. |
+| `ctrl+enter` | Submit a textarea. |
+| `P` | Log in with 1Password. bobo fills and submits the form. |
+
+## Help and quit
+
+| Key | Action |
+|---|---|
+| `?` | Toggle this help. |
+| `q` | Quit. |
