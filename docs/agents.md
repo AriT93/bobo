@@ -3,75 +3,102 @@
 bobo renders a page as text in headless Chromium. Use it for pages that need
 JavaScript. For static pages, `curl` is faster (see `docs/agent-eval.md`).
 
-Prefer `-json`. `URL` can be a local file. Markdown and Org files and
-URLs are converted to formatted text; JSON then has `doc_type`.
+Prefer `-json`. `URL` can be a local file. Markdown, Org and PDF files and
+URLs are converted to formatted text. JSON then has `doc_type`.
 `-select` and `-links-only` shorten the output. `-page` shows the page view.
 
 ```sh
 bobo -dump -json URL                      # one page, one JSON object
 bobo -dump -format md URL                 # unwrapped Markdown with numbered links
 bobo -dump -format html -select main URL  # the DOM after scripts, as HTML
-bobo -dump -json -max-chars 4000 URL       # bound each body at a line boundary
+bobo -dump -json -max-chars 4000 URL      # bound each body at a line boundary
 bobo -dump -json -select 'main h2' URL    # only matching elements
 bobo -dump -links-only URL                # numbered links: "N URL text"
 bobo -dump -json -wait-for '#result' URL  # page that renders late
-bobo -dump -json -archive auto URL       # try Wayback for failed or empty pages
+bobo -dump -json -archive auto URL        # try Wayback for failed or empty pages
 bobo -dump -json URL1 URL2                # several URLs, one object per line
 bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
+bobo -dump -json -pages 3-5 manual.pdf    # original pages 3 through 5
 bobo -dump -json -max-age 1h URL          # reuse a recent disk snapshot
 bobo -dump -json -offline URL             # read a disk snapshot of any age
 ```
 
+## Output formats
+
+`-format` requires `-dump`. It cannot be combined with `-json`.
+
+- `plain` is the default. Text is wrapped at `-width`. `-links` appends
+  the numbered link list.
+- `md` prints unwrapped Markdown. Links such as `[label][2]` use the
+  numbers in JSON `links`. The definitions come at the end. For a
+  Markdown document, it prints the original source.
+- `html` prints the DOM after scripts ran, before Readability. It is not
+  pretty-printed. With `-select`, it prints the outerHTML of each match,
+  one per line. No match exits `4`. `-links` and `-links-only` exit `2`.
+- `org` prints an Org document and saves it under `BOBO_EXPORT_DIR`. The
+  saved path goes to stderr. It takes one URL. `-capture` also opens the
+  file with `BOBO_EMACSCLIENT`.
+
 When the text is empty or wrong, `-format html` shows the DOM after scripts
-ran. Read it to choose a `-select` selector. With `-select`, it prints the
-outerHTML of each match, and no match exits 4. JSON has no HTML field.
+ran. Read it to choose a `-select` selector. JSON has no HTML field.
+
+## Narrow the output
+
+- `-links-only` prints one `N URL text` line per link. With `-json`,
+  `text` is empty. `markdown` and `links` are still filled. Link numbers
+  match the full dump in the same view.
+- `-select CSS` renders only matching elements. It always uses page view,
+  so `mode` is `page`. Link numbers match `-dump -page`, so they can have
+  gaps.
+- `-wait-for CSS` waits for a selector, up to `-timeout`. It replaces the
+  DOM stability wait, so `settled` is `true`. A timeout exits `3`. An
+  invalid selector exits `2`. For a PDF, bobo checks the converted text.
+
+Neither `-links-only` nor `-select` works with `-format org`.
 
 ## JSON fields
 
-`url` (as asked), `final_url`, `title`, `byline`, `mode` (`reader` or `page`),
-`text` (lines joined by `\n`), `links` (`{"n", "url", "text"}`), `elapsed_ms`,
-`http_status`, `settled` (`false` if the page still changed at the end of the
-wait), `blocked` (`true` only on a bot check), and `next_url` and `prev_url`
-(resolved pagination URLs, omitted individually when absent),
-`canonical_url` (resolved `<link rel="canonical">`, omitted when absent),
-`feeds` (`{"url", "title", "type"}` for each RSS, Atom or JSON Feed
-link, `[]` when none), and `doc_type` (`markdown` or `org`; omitted for
-HTML). For a document, `-page` returns the source text. Pagination, the canonical URL and feeds come from
-the full document and are available with `-select` and `-links-only`.
-`cached` appears only as `true` on a disk cache hit. `fetched_at` is the
-original capture time (UTC, RFC 3339).
-In a multi-URL run, a failed URL gives `{"url", "error"}`.
+`-dump -json` prints one object. With several URLs, it prints one object
+per line, in input order.
 
-## Cached and offline dumps
+| Field | Meaning |
+|---|---|
+| `url` | The URL as asked, after input normalization. |
+| `final_url` | The URL after rewrites and redirects. |
+| `title`, `byline` | Strings. Empty when unknown. |
+| `mode` | `reader` or `page`. |
+| `text` | Plain lines joined by `\n`, at `-width`. Empty with `-links-only`. |
+| `links` | Array of `{"n", "url", "text"}` in render order. `[]` when none. |
+| `elapsed_ms` | Browser load time in milliseconds. |
+| `http_status` | Status of the main response. `0` when unknown. |
+| `settled` | `false` if the page still changed at the end of the wait. |
+| `blocked` | Present only as `true` on a bot check. |
+| `next_url`, `prev_url` | Resolved pagination URLs. Each is omitted when absent. |
+| `archived_from` | The original URL, when a Wayback snapshot was used. |
+| `archive_timestamp` | The snapshot time in UTC, `YYYYMMDDhhmmss`. |
+| `site_rule` | The matching rule's `match` or `match_url`. Omitted when no rule matched. |
+| `markdown` | The same body as `-format md`. |
+| `excerpt`, `site_name`, `lang` | From Readability. Empty when unknown. |
+| `published_time` | RFC 3339 time from Readability. Empty when unknown. |
+| `word_count` | Words in the full rendered text. |
+| `est_tokens` | UTF-8 bytes of the full Markdown divided by four, rounded down. |
+| `truncated` | Present only as `true` when either body has more lines. |
+| `total_chars` | Characters in the full Markdown. |
+| `next_offset` | Offset of the next Markdown chunk. Present when there is more. |
+| `text_next_offset` | Offset of the next text chunk. Present when there is more. |
+| `canonical_url` | Resolved `<link rel="canonical">`. Omitted when absent. |
+| `feeds` | Array of `{"url", "title", "type"}` for RSS, Atom and JSON Feed links. `[]` when none. |
+| `doc_type` | `markdown`, `org` or `pdf` for a converted document. Omitted for HTML. |
+| `pages` | Total page count of a PDF, even with `-pages`. |
+| `cached` | Present only as `true` on a disk cache hit. |
+| `fetched_at` | Original capture time, UTC, RFC 3339. |
 
-A normal dump fetches the page and saves eligible captures. Use `-max-age`
-to reuse recent captures, or `-offline` for a cache-only dump. A cache hit
-renders the saved page without opening a Chromium context, through the
-same site rules, archive fallback, `-format` and paging as a fresh load.
-HTML pages are cached as the captured DOM; Markdown and Org documents
-fetched over http(s) are cached as source text and converted again. PDFs
-and local files are never cached. An offline miss exits `3` with
-`not in cache`. Use `-no-cache` to disable reads and writes. Profile
-sessions and HTTP-authenticated pages are excluded. The daemon applies
-these flags per request.
+Pagination, the canonical URL and feeds come from the full document. They
+are available with `-select` and `-links-only`. For a document, `-page`
+returns the source text.
 
-`-archive auto` also tries Wayback after HTTP 404 or 410. `-archive always`
-goes directly to Wayback. The default is `off`. A snapshot adds
-`archived_from` (original URL) and `archive_timestamp` (UTC capture time)
-to the JSON. If auto finds no snapshot, stderr reports `no archived copy`
-and the live result or error stands. The optional `site_rule` field names
-the matching `[[site]]` rule. `url` keeps the requested URL and `final_url`
-reflects any rewrite and redirects.
-
-`markdown` contains the same body as `-format md`. A reference such as
-`[text][2]` uses `n: 2` from `links`. Link definitions are at the end.
-For a Markdown document, `markdown` and `-format md` are its original
-source.
-`excerpt`, `site_name`, `lang`, and `published_time` come from Readability
-and are empty when unknown. The publication timestamp uses RFC 3339.
-`word_count` counts whitespace-separated words in the full rendered text.
-`est_tokens` estimates the full Markdown token count by dividing its UTF-8
-byte length by four and rounding down.
+In a multi-URL run, a failed URL gives `{"url", "error"}`, plus
+`site_rule` when a rule matched. The run continues.
 
 ## Page through long output
 
@@ -88,6 +115,77 @@ offset inside a line rounds down to that line's start.
 Increase the cap if the cursor stays at the same offset. The next line is
 longer than the cap. Links and metadata describe the full page or
 selection, so a Markdown chunk can be resolved using the JSON links.
+
+Paging works for plain, Markdown, HTML and JSON dumps. The cap must be
+positive and the offset nonnegative.
+
+## Documents and PDFs
+
+A local `.md`, `.markdown`, `.mdown` or `.org` file is read without
+Chromium. A remote document is detected by its content type. Site rules
+do not apply to documents.
+
+PDFs add `doc_type: "pdf"` and `pages`, the total number of pages. Use
+`-pages N` or `-pages N-M` to limit extraction. Page markers keep the
+original page numbers. A bad range or `-pages` on a non-PDF exits `2`.
+Install Poppler (`poppler-utils` on Linux or `brew install poppler` on
+macOS). Missing Poppler exits `3`. Use `-pdf-layout` to keep columns in
+tables. The size limit is 100 MiB.
+
+## Cached and offline dumps
+
+A normal dump fetches the page and saves eligible captures. Use `-max-age`
+to reuse recent captures, or `-offline` for a cache-only dump. A cache hit
+renders the saved page without opening a Chromium context. It goes through
+the same site rules, archive fallback, `-format` and paging as a fresh
+load.
+
+HTML pages are cached as the captured DOM. Markdown and Org documents
+fetched over http(s) are cached as source text and converted again. PDFs
+and local files are never cached. An offline miss exits `3` with
+`not in cache`. Use `-no-cache` to turn off reads and writes. Profile
+sessions and HTTP-authenticated pages are excluded. A `-wait-for` reuses
+only a snapshot taken with the same selector.
+
+## Wayback fallback
+
+`-archive auto` tries Wayback after a failed load, HTTP 404 or 410, or an
+empty render. `-archive always` goes straight to Wayback. The default is
+`off`. `-archive` cannot be combined with `-offline`.
+
+A snapshot adds `archived_from` and `archive_timestamp` to the JSON. If
+auto finds no snapshot, stderr reports `no archived copy`. The live
+result or error stands. These lookups send the URL to the Wayback Machine.
+
+## Several URLs
+
+`bobo -dump URL1 URL2` or `-urls-from FILE` loads pages one after another
+in one browser. `-urls-from -` reads stdin, one URL per line. Blank lines
+are ignored. It cannot be combined with URL arguments.
+
+Arguments form a batch only when each is a URL, file or host. Otherwise
+they are the words of one search. Without `-json`, a `=== URL ===` line
+comes before each page.
+
+## Warm browser daemon
+
+`bobo -serve &` starts Chromium once and answers `-dump` calls over a Unix
+socket. Each call then costs the page load, not the browser start.
+`-dump` uses the daemon when its socket answers. `-no-serve` skips it.
+The daemon exits after `-serve-idle` with no requests (default `10m`).
+
+- The socket is `$XDG_RUNTIME_DIR/bobo/bobo.sock`, else
+  `$XDG_STATE_HOME/bobo/run/bobo.sock`. The directory is mode 0700.
+- The daemon refuses other users. The client checks the daemon's user too.
+- Each live fetch gets a fresh browser context.
+- `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` travel with one request. The
+  daemon does not keep them.
+- `-chrome`, `-no-sandbox` and `-log` apply to `-serve`, not to the calls
+  it serves.
+- `-profile` and `-format org` never use the daemon.
+- `-dump` does not start the daemon.
+
+Output and exit codes match a private browser.
 
 ## Exit codes
 
@@ -107,7 +205,8 @@ A multi-URL run exits `3` if any URL failed, else `4` if any had no content.
 are `ddg`, `wk`, `gh`, and `go` (pkg.go.dev). The user's config file
 (`~/.config/bobo/config.toml`) can add keywords and change defaults such
 as `width`. Flags always win. Add `-config none` for output that does not
-depend on that file. `bobo -print-config` shows the values in use.
+depend on that file. `bobo -print-config` shows the values in use. See
+[config.md](config.md).
 
 `-center`, `BOBO_CENTER`, and `general.center` apply to interactive reading.
 Dump text uses `-width`.
@@ -129,8 +228,7 @@ and never prints them. Missing or rejected credentials exit `3`.
 To leave pages for a person to read later, run `bobo -later URL...`. It
 adds them to the TUI's tour and exits 0. It loads nothing.
 
-As root, add `-no-sandbox`. `bobo -serve &` keeps a browser warm for `-dump`
-calls and exits after 10 idle minutes. `-no-serve` forces a private browser.
+As root, add `-no-sandbox`.
 
 ## Paste into AGENTS.md or CLAUDE.md
 
@@ -138,6 +236,7 @@ calls and exits after 10 idle minutes. `-no-serve` forces a private browser.
 ## Reading web pages
 Use `bobo` for pages that need JavaScript. For static pages, use `curl`.
 - Run `bobo -dump -json URL` and parse the JSON.
+- For PDFs, use `-pages N-M` for a range and `-pdf-layout` to keep columns.
 - Use `markdown` for page structure. Limit it with `-max-chars N` and resume with `-offset` set to `next_offset`.
 - Shorten output with `-select CSS` or `-links-only`. Use `-wait-for CSS` for late content.
 - Exit 4: retry once with `-wait-for CSS` or `-page`.
