@@ -27,7 +27,7 @@ type settings struct {
 	missing                   bool   // the default config file does not exist
 	images, colors, width     setting
 	profile, exportDir, emacs setting
-	opener                    setting
+	opener, subscribe         setting
 	search                    setting
 	keywords                  map[string]string  // effective table, after validation
 	keywordSource             map[string]string  // "default" or "config"
@@ -103,6 +103,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
 	s.opener = pick(false, "", "BOBO_OPENER", getenv, g.Opener, "")
+	s.subscribe = pick(false, "", "BOBO_SUBSCRIBE_CMD", getenv, g.Subscribe, "")
 	// The shell expands ~ in flags and env vars; do the same for the file.
 	for _, st := range []*setting{&s.profile, &s.exportDir} {
 		if st.source == "config" && strings.HasPrefix(st.value, "~/") {
@@ -186,6 +187,7 @@ func printConfig(w io.Writer, s *settings) error {
 	str("export_dir", s.exportDir)
 	str("emacsclient", s.emacs)
 	str("opener", s.opener)
+	str("subscribe", s.subscribe)
 	b.WriteString("\n[search]\n")
 	str("default", s.search)
 	b.WriteString("\n[search.keywords]\n")

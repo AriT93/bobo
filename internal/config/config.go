@@ -40,6 +40,7 @@ type General struct {
 	ExportDir   *string `toml:"export_dir"`
 	EmacsClient *string `toml:"emacsclient"`
 	Opener      *string `toml:"opener"`
+	Subscribe   *string `toml:"subscribe"`
 }
 
 // Search holds the default search template and the search keywords. An
