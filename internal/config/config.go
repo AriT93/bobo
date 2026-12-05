@@ -11,6 +11,8 @@ import (
 	"slices"
 
 	"github.com/BurntSushi/toml"
+
+	"git.turetzky.org/ari/bobo/internal/siterules"
 )
 
 // None as the config path disables the config file.
@@ -21,6 +23,7 @@ type File struct {
 	General  General            `toml:"general"`
 	Search   Search             `toml:"search"`
 	Commands map[string]Command `toml:"commands"`
+	Site     []siterules.Spec   `toml:"site"`
 }
 
 // Command is one entry of the [commands] table, keyed "1" to "9".

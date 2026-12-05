@@ -14,6 +14,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/warm"
 )
 
@@ -92,6 +93,13 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archive
 		paging: dumpPaging{limit: req.MaxChars, offset: req.Offset}}
 	if req.Markdown {
 		do.format = "md"
+	}
+	if req.Site != nil {
+		rules, err := siterules.Compile(req.Site.Rules)
+		if err != nil {
+			return cliError{2, err}
+		}
+		do.siteRules, do.siteOverrides = rules, req.Site.Overrides
 	}
 	if req.Batch {
 		return runDumpBatch(env, req.URLs, mode, req.Width, do, req.JSON, req.Timeout, req.Settle, req.WaitFor, da)

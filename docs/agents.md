@@ -35,7 +35,9 @@ comes from the full document and is available with `-select` and
 goes directly to Wayback. The default is `off`. A snapshot adds
 `archived_from` (original URL) and `archive_timestamp` (UTC capture time)
 to the JSON. If auto finds no snapshot, stderr reports `no archived copy`
-and the live result or error stands.
+and the live result or error stands. The optional `site_rule` field names
+the matching `[[site]]` rule. `url` keeps the requested URL and `final_url`
+reflects any rewrite and redirects.
 
 `markdown` contains the same body as `-format md`. A reference such as
 `[text][2]` uses `n: 2` from `links`. Link definitions are at the end.
@@ -82,6 +84,12 @@ are `ddg`, `wk`, `gh`, and `go` (pkg.go.dev). The user's config file
 (`~/.config/bobo/config.toml`) can add keywords and change defaults such
 as `width`. Flags always win. Add `-config none` for output that does not
 depend on that file. `bobo -print-config` shows the values in use.
+
+The first matching `[[site]]` entry can rewrite the URL, change the view
+or wait, and filter content. Explicit `-page`, `-select`, `-wait-for`,
+and `-settle` override the corresponding settings. To use the DOM
+stability wait for a site with `wait_for`, pass `-wait-for=` or an
+explicit `-settle`.
 
 ## Sign-in, secrets, and containers
 
