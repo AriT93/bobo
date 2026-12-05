@@ -3,7 +3,6 @@ package cli
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"git.turetzky.org/ari/bobo/internal/idptest"
 )
@@ -74,10 +73,8 @@ func TestDoNestedPopupReported(t *testing.T) {
 func TestDoWaitnavAfterPushApproval(t *testing.T) {
 	idp := idptest.New()
 	defer idp.Close()
-	approve := func() {
-		idp.Reset()
-		go func() { time.Sleep(700 * time.Millisecond); idp.Approve() }()
-	}
+	// Count browser polls so approval cannot race with Chrome startup.
+	approve := func() { idp.ApproveOnPoll(5) }
 	out, errOut, err := ssoBoth(t, approve, "-do", "waitnav 10s", idp.URL+"/push")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, errOut)
