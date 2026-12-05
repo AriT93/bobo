@@ -86,6 +86,7 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `o` / `O` / `ctrl+l` | Open URL (`O`, `ctrl+l` prefill the current URL); up/down or tab pick a history match |
 | `H`, backspace / `L` | Back / forward (cached, no reload) |
 | `R` / `r` | Reload / toggle reader and page view |
+| `A` | Open the closest Wayback copy of the selected link or current page |
 | `j k`, arrows | Scroll a line |
 | space / `b` | Page down / up |
 | `ctrl+d` / `ctrl+u` | Half page |
@@ -314,12 +315,26 @@ Plain `-dump` output is unchanged.
 | `http_status` | integer: status of the main document response (e.g. `200`, `404`); `0` if unknown |
 | `settled` | boolean: `true` if the DOM-stability wait ended because the DOM was stable, `false` if the `-settle` window expired first (or `-settle 0`); `true` when `-wait-for` matched |
 | `next_url`, `prev_url` | strings: resolved pagination URLs from the full document, omitted individually when absent |
+| `archived_from` | string: original URL, present when a Wayback snapshot was used |
+| `archive_timestamp` | string: Wayback capture time in UTC (`YYYYMMDDhhmmss`), present when a snapshot was used |
 
 `http_status` and `settled` are appended after the original fields. `blocked`
 is appended after them and appears only as `true` on a bot-check page
 (exit `5`); normal pages have no `blocked` key. Pagination URLs follow it when found.
 
 JSON has no ANSI styling or appended link list. Errors go to stderr.
+
+## Wayback Machine
+
+Press `A` to look up the selected link or current page. A failed load, a
+404 or 410 response, or an empty page offers the same key for that URL.
+An archived page shows its capture date in the status bar.
+
+Use `-dump -archive auto URL` to try a snapshot after a failed load, a
+404 or 410 response, or an empty render. When Wayback has no snapshot,
+bobo reports `no archived copy` and keeps the live result or error.
+`-archive always` goes directly to Wayback. The default is `off`.
+These lookups send the URL to the Wayback Machine.
 
 ## Several URLs in one run
 
@@ -469,6 +484,9 @@ keywords follow: `#+title:`, `#+source:` (final URL), `#+date:` (local
 export date as an Org timestamp, e.g. `[2026-11-27 Fri]`), `#+filetags:`,
 and `#+SETUPFILE:` only when set. The body comes next. Inline links use
 resolved URLs.
+
+For a Wayback snapshot, `#+source:` and `:ROAM_REFS:` use the original URL.
+`#+archived:` records the snapshot URL.
 
 The header is set by two environment variables:
 

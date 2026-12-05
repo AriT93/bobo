@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -225,7 +226,7 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 		return req, fmt.Errorf("bad request (limit %d bytes): %v", MaxRequest, err)
 	}
 	c.SetReadDeadline(time.Time{})
-	if req.ProtocolVer != ProtocolVersion {
+	if req.ProtocolVer != ProtocolVersion && (req.ProtocolVer != 1 || req.Archive != "") {
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -260,6 +261,10 @@ func Do(req Request) (*Response, error) {
 		return nil, ErrNoDaemon
 	}
 	req.ProtocolVer = ProtocolVersion
+	if req.Archive == "" || req.Archive == "off" {
+		// The default request still fits version 1.
+		req.ProtocolVer, req.Archive = 1, ""
+	}
 	b, err := json.Marshal(req)
 	if err != nil || len(b) > MaxRequest {
 		return nil, fmt.Errorf("request too large for the daemon (limit %d bytes)", MaxRequest)
@@ -271,6 +276,10 @@ func Do(req Request) (*Response, error) {
 	if err := json.NewDecoder(io.LimitReader(conn, MaxResponse)).Decode(&resp); err != nil {
 		// Nothing was written to the caller's stdout yet, so a private
 		// browser can safely redo the dump.
+		return nil, ErrNoDaemon
+	}
+	// A version 1 daemon rejects the new field before starting the dump.
+	if req.Archive != "" && resp.ExitCode == 2 && strings.HasSuffix(resp.Error, `json: unknown field "archive"`) {
 		return nil, ErrNoDaemon
 	}
 	return &resp, nil

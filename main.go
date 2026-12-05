@@ -19,6 +19,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
 
+	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
@@ -64,6 +65,7 @@ func run(args []string) error {
 		profile        = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
 		urlsFrom       = flag.String("urls-from", "", "with -dump, read URLs (one per line, blank lines ignored) from this file, or - for stdin; output is one JSON object per URL with -json")
 		waitFor        = flag.String("wait-for", "", "with -dump, wait until an element matching this CSS selector exists (up to -timeout), then capture")
+		archiveMode    = flag.String("archive", "off", "with -dump, use Wayback snapshots: off, auto, or always")
 		capture        = flag.Bool("capture", false, "with -dump -format org, also open the saved file in Emacs via $BOBO_EMACSCLIENT")
 		serve          = flag.Bool("serve", false, "run a warm browser daemon that -dump reuses (Unix socket in a per-user 0700 directory)")
 		serveIdle      = flag.Duration("serve-idle", warm.DefaultIdle, "with -serve, exit after this long with no requests")
@@ -112,7 +114,7 @@ func run(args []string) error {
 		return cliError{2, fmt.Errorf("-wait-for requires -dump")}
 	}
 
-	formatSet, searchSet, selectSet := false, false, false
+	formatSet, searchSet, selectSet, archiveSet := false, false, false, false
 	flag.Visit(func(f *flagpkg.Flag) {
 		switch f.Name {
 		case "select":
@@ -121,8 +123,13 @@ func run(args []string) error {
 			formatSet = true
 		case "search":
 			searchSet = true
+		case "archive":
+			archiveSet = true
 		}
 	})
+	if (archiveSet && !*dump) || !validArchiveMode(*archiveMode) {
+		return cliError{2, fmt.Errorf("-archive requires -dump and accepts off, auto, or always")}
+	}
 	if (*format != "plain" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
 		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain or org, and cannot be combined with -json")}
 	}
@@ -217,7 +224,7 @@ func run(args []string) error {
 			urls = []string{ui.Normalize(target)}
 		}
 		req := warm.Request{URLs: urls, Batch: batch != nil, Page: *page, Width: *width, Timeout: *timeout, Settle: *settle,
-			WaitFor: *waitFor, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources}
+			WaitFor: *waitFor, Archive: *archiveMode, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources}
 		if u, ok := os.LookupEnv("BOBO_AUTH_USER"); ok {
 			req.AuthUser = &u
 		}
@@ -228,16 +235,9 @@ func run(args []string) error {
 			return replayWarm(resp)
 		}
 	}
-	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, open: func() (*browser.Browser, error) { return browser.New(bopts) }}
+	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, open: func() (*browser.Browser, error) { return browser.New(bopts) },
+		archive: archive.Client{Version: version}}
 
-	if *dump && batch != nil {
-		da := newDumpAuth("")
-		bopts.Auth = da.handle
-		bopts.AuthBlocked = func(c browser.AuthChallenge) {
-			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
-		}
-		return runDumpBatch(stdio, batch, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel}, *jsonOut, *timeout, *settle, *waitFor, da)
-	}
 	if *dump {
 		target := ui.Normalize(target)
 		da := newDumpAuth(target)
@@ -245,10 +245,11 @@ func run(args []string) error {
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		if err := runDump(stdio, target, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client}, *jsonOut, *format, *timeout, *settle, *waitFor, da); err != nil {
-			return err
+		do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, archiveMode: *archiveMode}
+		if batch != nil {
+			return runDumpBatch(stdio, batch, mode, *width, do, *jsonOut, *timeout, *settle, *waitFor, da)
 		}
-		return nil
+		return runDump(stdio, target, mode, *width, do, *jsonOut, *format, *timeout, *settle, *waitFor, da)
 	}
 	broker := ui.NewAuthBroker()
 	bopts.Auth, bopts.AuthBlocked = broker.Handle, broker.Blocked
@@ -267,7 +268,8 @@ func run(args []string) error {
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
 		Auth: broker, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
-		History: openHistory(*private)})
+		History: openHistory(*private),
+		Archive: (archive.Client{Version: version}).Closest})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))
@@ -420,15 +422,17 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 type dumpIO struct {
 	out, errw io.Writer
 	open      func() (*browser.Browser, error)
+	archive   archive.Client
 }
 
 // dumpOpts narrows what -dump prints.
 type dumpOpts struct {
-	links     bool
-	linksOnly bool
-	sel       *reader.Selector // nil: the whole page or article
-	capture   []string         // with -capture: emacsclient argv; nil: no capture
-	run       ui.Runner        // runs capture; nil: ui.ExecRunner
+	links       bool
+	linksOnly   bool
+	sel         *reader.Selector // nil: the whole page or article
+	capture     []string         // with -capture: emacsclient argv; nil: no capture
+	run         ui.Runner        // runs capture; nil: ui.ExecRunner
+	archiveMode string
 }
 
 // openCaptured sends the saved Org file at path to Emacs when -capture is
@@ -463,13 +467,7 @@ func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, 
 		return nil, nil, nil, err
 	}
 	res, err := renderDump(parsed, mode, width, do)
-	if err != nil {
-		if exitCode(err) == 5 { // a bot check: keep the page so -json can still report it
-			return p, parsed, res, err
-		}
-		return nil, nil, nil, err
-	}
-	return p, parsed, res, nil
+	return p, parsed, res, err
 }
 
 func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, format string, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
@@ -478,10 +476,10 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		return err
 	}
 	defer b.Close()
-	p, parsed, res, err := loadRender(b, da, url, mode, width, do, timeout, settle, waitFor)
+	p, parsed, res, snapshot, err := loadDumpPage(env, b, da, url, mode, width, do, timeout, settle, waitFor)
 	if exitCode(err) == 5 && p != nil && res != nil {
 		if jsonOut {
-			if werr := writeJSONOpts(env.out, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled); werr != nil {
+			if werr := writeJSONOpts(env.out, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled, snapshot.timestamp); werr != nil {
 				return werr
 			}
 		}
@@ -491,7 +489,12 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		return err
 	}
 	if format == "org" {
-		content := export.Org(parsed.RenderOrg(mode), p.URL, time.Now(), export.OptionsFromEnv(os.Getenv))
+		opts := export.OptionsFromEnv(os.Getenv)
+		source := p.URL
+		if snapshot.url != "" {
+			source, opts.Archived = url, snapshot.url
+		}
+		content := export.Org(parsed.RenderOrg(mode), source, time.Now(), opts)
 		path, err := export.SaveOrg(os.Getenv("BOBO_EXPORT_DIR"), content)
 		if err != nil {
 			return err
@@ -504,7 +507,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		return openCaptured(do, path)
 	}
 	if jsonOut {
-		return writeJSONOpts(env.out, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
+		return writeJSONOpts(env.out, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled, snapshot.timestamp)
 	}
 	write := func() error { return writePlain(env.out, res, do.links) }
 	if do.linksOnly {
@@ -585,7 +588,7 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 	worst, failed := 0, 0
 	for i, u := range urls {
 		da.begin(u)
-		p, _, res, err := loadRender(b, da, u, mode, width, do, timeout, settle, waitFor)
+		p, _, res, snapshot, err := loadDumpPage(env, b, da, u, mode, width, do, timeout, settle, waitFor)
 		if err != nil {
 			code := exitCode(err)
 			if code == 2 {
@@ -606,7 +609,7 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 		var werr error
 		switch {
 		case jsonOut:
-			werr = writeJSONOpts(env.out, u, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
+			werr = writeJSONOpts(env.out, u, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled, snapshot.timestamp)
 		default:
 			sep := "=== " + u + " ===\n"
 			if i > 0 {
@@ -705,9 +708,11 @@ type dumpJSON struct {
 	HTTPStatus int  `json:"http_status"`
 	Settled    bool `json:"settled"`
 	// Present only as true, on a bot-check page (exit 5).
-	Blocked bool   `json:"blocked,omitempty"`
-	NextURL string `json:"next_url,omitempty"`
-	PrevURL string `json:"prev_url,omitempty"`
+	Blocked          bool   `json:"blocked,omitempty"`
+	NextURL          string `json:"next_url,omitempty"`
+	PrevURL          string `json:"prev_url,omitempty"`
+	ArchivedFrom     string `json:"archived_from,omitempty"`
+	ArchiveTimestamp string `json:"archive_timestamp,omitempty"`
 }
 type dumpLink struct {
 	N    int    `json:"n"`
@@ -716,13 +721,16 @@ type dumpLink struct {
 }
 
 func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, httpStatus int, settled bool) error {
-	return writeJSONOpts(w, requested, final, res, elapsed, false, httpStatus, settled)
+	return writeJSONOpts(w, requested, final, res, elapsed, false, httpStatus, settled, "")
 }
 
-func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool) error {
+func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool, archiveTimestamp string) error {
 	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds(),
 		HTTPStatus: httpStatus, Settled: settled, Blocked: botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL}
+	if archiveTimestamp != "" {
+		out.ArchivedFrom, out.ArchiveTimestamp = requested, archiveTimestamp
+	}
 	if linksOnly {
 		out.Text = ""
 	}

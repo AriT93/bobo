@@ -42,6 +42,7 @@ type Request struct {
 	Timeout     time.Duration `json:"timeout"`
 	Settle      time.Duration `json:"settle"`
 	WaitFor     string        `json:"wait_for,omitempty"`
+	Archive     string        `json:"archive,omitempty"`
 	Links       bool          `json:"links"`
 	LinksOnly   bool          `json:"links_only"`
 	HasSelect   bool          `json:"has_select"`
@@ -54,7 +55,7 @@ type Request struct {
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 1
+const ProtocolVersion = 2
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {
