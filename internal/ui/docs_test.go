@@ -27,7 +27,9 @@ func plainView(m Model) string {
 	return m.cur.res.Title + "\n" + strings.Join(m.cur.res.Plain, "\n")
 }
 
-func fileURL(path string) string { return (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String() }
+func fileURL(path string) string {
+	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String()
+}
 
 // Local Org notes load without any browser, r toggles formatted and
 // source views, and a file: link opens the linked note in bobo.

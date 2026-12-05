@@ -3,8 +3,9 @@
 bobo renders a page as text in headless Chromium. Use it for pages that need
 JavaScript. For static pages, `curl` is faster (see `docs/agent-eval.md`).
 
-Prefer `-json`. `URL` can be a local file. `-select` and `-links-only` shorten
-the output. `-page` shows the page view.
+Prefer `-json`. `URL` can be a local file. Markdown and Org files and
+URLs are converted to formatted text; JSON then has `doc_type`.
+`-select` and `-links-only` shorten the output. `-page` shows the page view.
 
 ```sh
 bobo -dump -json URL                      # one page, one JSON object
@@ -22,7 +23,9 @@ bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 `text` (lines joined by `\n`), `links` (`{"n", "url", "text"}`), `elapsed_ms`,
 `http_status`, `settled` (`false` if the page still changed at the end of the
 wait), `blocked` (`true` only on a bot check), and `next_url` and `prev_url`
-(resolved pagination URLs, omitted individually when absent). Pagination
+(resolved pagination URLs, omitted individually when absent), and
+`doc_type` (`markdown` or `org`; omitted for HTML). For a document,
+`-page` returns the source text. Pagination
 comes from the full document and is available with `-select` and
 `-links-only`. In a multi-URL run, a failed URL gives `{"url", "error"}`.
 

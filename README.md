@@ -42,6 +42,40 @@ and fails with "No usable sandbox!". Measured deck performance is in
 Browser diagnostics go to `-log FILE` or `$BOBO_LOG`; they are
 discarded otherwise so they cannot corrupt the screen.
 
+## Markdown and Org
+
+bobo renders Markdown and Org documents as formatted pages, with
+headings, lists, tables, code blocks and numbered links.
+
+```sh
+./bobo README.md
+./bobo ~/Documents/org-roam/some-note.org
+./bobo -dump -json https://raw.githubusercontent.com/OWNER/REPO/main/README.md
+```
+
+A local `.md`, `.markdown`, `.mdown` or `.org` file is read directly,
+up to 20 MiB, without Chromium. A remote page is a document when its
+response is `text/markdown`, `text/x-markdown`, `text/x-org` or
+`text/org`, or `text/plain` with one of those extensions. Chromium
+still loads it, so cookies, `-profile` and basic auth apply. bobo
+takes the response body from Chromium. A page served as HTML stays
+HTML, such as a README on github.com.
+
+Documents skip Readability: the whole document is shown. `r` switches
+to the source text and back. `-dump -page` prints the source.
+
+Markdown follows GitHub rules: tables, task lists, strikethrough and
+autolinks. YAML front matter is hidden; its `title` and `author` become
+the title and byline. Raw HTML is shown as text.
+
+In Org, `#+title` is the title, `#+author` the byline, and `#+filetags`
+appear under the title. Property drawers are hidden. `#+INCLUDE` does
+not read files. `file:` links open the linked file in bobo, so you can
+browse a notes folder. An `id:` link in a local file opens the `.org`
+file under the same directory that has that `:ID:` property (first 5000
+files, scanned once per run). Unresolved `id:` and `roam:` links show
+as text. LaTeX shows as source.
+
 ## Emacs
 
 `contrib/emacs/bobo.el` reads pages in an Emacs buffer (`M-x bobo`), with
@@ -85,7 +119,7 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 |---|---|
 | `o` / `O` / `ctrl+l` | Open URL (`O`, `ctrl+l` prefill the current URL); up/down or tab pick a history match |
 | `H`, backspace / `L` | Back / forward (cached, no reload) |
-| `R` / `r` | Reload / toggle reader and page view |
+| `R` / `r` | Reload / toggle reader and page view (Markdown, Org: formatted and source) |
 | `A` | Open the closest Wayback copy of the selected link or current page |
 | `j k`, arrows | Scroll a line |
 | space / `b` | Page down / up |
@@ -386,6 +420,7 @@ Plain `-dump` output is unchanged.
 | `next_url`, `prev_url` | strings: resolved pagination URLs from the full document, omitted individually when absent |
 | `archived_from` | string: original URL, present when a Wayback snapshot was used |
 | `archive_timestamp` | string: Wayback capture time in UTC (`YYYYMMDDhhmmss`), present when a snapshot was used |
+| `doc_type` | string: `"markdown"` or `"org"` for a converted document; omitted for HTML |
 
 `http_status` and `settled` are appended after the original fields. `blocked`
 is appended after them and appears only as `true` on a bot-check page
