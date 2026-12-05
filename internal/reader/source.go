@@ -88,21 +88,41 @@ func (p *Parsed) RenderSource(mode Mode, width int) *Result {
 		Mode: mode, Pagination: p.pagination, parsed: p}
 }
 
-// wrapRunes cuts s into pieces of at most width display cells. Source has
-// no natural break points, so it cuts mid-word.
+// breakAt returns the last index in the second half of cur where ok holds,
+// or 0.
+func breakAt(cur []rune, ok func(int) bool) int {
+	for i := len(cur) - 1; i > len(cur)/2; i-- {
+		if ok(i) {
+			return i
+		}
+	}
+	return 0
+}
+
+// wrapRunes cuts s into pieces of at most width display cells. It breaks
+// before a tag, else after a space, when one falls in the second half of the
+// piece, so tags and attributes stay whole for search, and mid-word
+// otherwise.
 func wrapRunes(s string, width int) []string {
 	var out []string
-	var cur strings.Builder
+	var cur []rune
 	w := 0
 	for _, r := range s {
 		rw := runewidth.RuneWidth(r)
 		if w+rw > width && w > 0 {
-			out = append(out, cur.String())
-			cur.Reset()
-			w = 0
+			cut := breakAt(cur, func(i int) bool { return cur[i] == '<' })
+			if cut == 0 {
+				cut = breakAt(cur, func(i int) bool { return cur[i-1] == ' ' })
+			}
+			if cut == 0 {
+				cut = len(cur)
+			}
+			out = append(out, string(cur[:cut]))
+			cur = append([]rune(nil), cur[cut:]...)
+			w = runewidth.StringWidth(string(cur))
 		}
-		cur.WriteRune(r)
+		cur = append(cur, r)
 		w += rw
 	}
-	return append(out, cur.String())
+	return append(out, string(cur))
 }

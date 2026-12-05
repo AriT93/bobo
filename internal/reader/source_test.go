@@ -59,3 +59,15 @@ func TestRenderSourceWraps(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderSourceWrapsAtTags(t *testing.T) {
+	p, _ := Parse(`<body><p class="lede">Hello <a href="/x">link</a></p><div id="evil">abc</div></body>`, "https://example.com/", "")
+	lines := p.RenderSource(Page, 80).Lines
+	found := false
+	for _, l := range lines {
+		found = found || strings.Contains(l, `<div id="evil">`)
+	}
+	if !found || strings.Join(lines, "") != strings.TrimSuffix(p.Source(), "\n") {
+		t.Errorf("wrap split a tag or lost text: %q", lines)
+	}
+}
