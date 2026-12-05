@@ -78,6 +78,9 @@ type Config struct {
 	History *history.Store
 	// Archive looks up a Wayback snapshot for the A key.
 	Archive func(context.Context, string, string) (string, string, error)
+	// ExportDir and EmacsClient override $BOBO_EXPORT_DIR and
+	// $BOBO_EMACSCLIENT when non-empty. main resolves env and config.
+	ExportDir, EmacsClient string
 }
 
 type inputKind int
@@ -822,11 +825,11 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		content := m.orgContent()
-		dir := os.Getenv("BOBO_EXPORT_DIR")
+		dir := firstSet(m.cfg.ExportDir, os.Getenv("BOBO_EXPORT_DIR"))
 		return m, func() tea.Msg { path, err := export.SaveOrg(dir, content); return exportedMsg{path, err} }
 
 	case "C", "shift+c":
-		client := ClientArgv(os.Getenv("BOBO_EMACSCLIENT"))
+		client := ClientArgv(firstSet(m.cfg.EmacsClient, os.Getenv("BOBO_EMACSCLIENT")))
 		if len(client) == 0 {
 			m.setStatus("set BOBO_EMACSCLIENT to your emacsclient command, e.g. emacsclient, then press C", true)
 			return m, nil
@@ -836,7 +839,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		content := m.orgContent()
-		dir := os.Getenv("BOBO_EXPORT_DIR")
+		dir := firstSet(m.cfg.ExportDir, os.Getenv("BOBO_EXPORT_DIR"))
 		run := m.cfg.RunClient
 		return m, func() tea.Msg {
 			path, err := export.SaveOrg(dir, content)
@@ -1175,4 +1178,13 @@ const helpText = `Keys
   ?                toggle help     q      quit
 
 Input that is not a URL or file opens a web search.
+"wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
 Reopened pages resume where you stopped; -private turns history off.`
+
+// firstSet returns a if it is not empty, else b.
+func firstSet(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}

@@ -54,11 +54,11 @@ func run(args []string) error {
 		page           = flag.Bool("page", false, "start in page view instead of reader view")
 		width          = flag.Int("width", 80, "maximum text width")
 		chrome         = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
-		search         = flag.String("search", os.Getenv("BOBO_SEARCH"), "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
+		search         = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
 		noSandbox      = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
 		yankMarkers    = flag.Bool("yank-markers", false, "keep numbered link markers when yanking a visual selection")
-		imagesArg      = flag.String("images", firstNonEmpty(os.Getenv("BOBO_IMAGES"), "auto"), "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
-		colorsArg      = flag.String("colors", firstNonEmpty(os.Getenv("BOBO_COLORS"), "auto"), "color depth: auto, truecolor, 256, 16, or none (none keeps bold and reverse); $BOBO_COLORS")
+		imagesArg      = flag.String("images", "auto", "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
+		colorsArg      = flag.String("colors", "auto", "color depth: auto, truecolor, 256, 16, or none (none keeps bold and reverse); $BOBO_COLORS")
 		timeout        = flag.Duration("timeout", 30*time.Second, "page load timeout")
 		settle         = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM")
 		logPath        = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
@@ -74,6 +74,8 @@ func run(args []string) error {
 		private        = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
 		historyList    = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
 		historyClear   = flag.Bool("history-clear", false, "delete the history file and exit")
+		configPath     = flag.String("config", "", "config file (default $XDG_CONFIG_HOME/bobo/config.toml; none disables it); $BOBO_CONFIG")
+		printCfg       = flag.Bool("print-config", false, "print the effective config with the source of each value, then exit")
 	)
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "usage: bobo [flags] [url | file | search terms]\n\n")
@@ -102,6 +104,20 @@ func run(args []string) error {
 		}
 		return historyCmd(os.Stdout, os.Stderr, history.New(path, false), *historyClear)
 	}
+	set := map[string]bool{}
+	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
+	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
+		profile: *profile, search: *search, width: *width}, os.Getenv)
+	if err != nil {
+		return err
+	}
+	for _, w := range cfg.warnings {
+		fmt.Fprintln(os.Stderr, "bobo:", w)
+	}
+	if *printCfg {
+		return printConfig(os.Stdout, cfg)
+	}
+	*width, _ = strconv.Atoi(cfg.width.value)
 
 	if *jsonOut && !*dump {
 		return cliError{2, fmt.Errorf("-json requires -dump")}
@@ -114,19 +130,7 @@ func run(args []string) error {
 		return cliError{2, fmt.Errorf("-wait-for requires -dump")}
 	}
 
-	formatSet, searchSet, selectSet, archiveSet := false, false, false, false
-	flag.Visit(func(f *flagpkg.Flag) {
-		switch f.Name {
-		case "select":
-			selectSet = true
-		case "format":
-			formatSet = true
-		case "search":
-			searchSet = true
-		case "archive":
-			archiveSet = true
-		}
-	})
+	formatSet, selectSet, archiveSet := set["format"], set["select"], set["archive"]
 	if (archiveSet && !*dump) || !validArchiveMode(*archiveMode) {
 		return cliError{2, fmt.Errorf("-archive requires -dump and accepts off, auto, or always")}
 	}
@@ -144,7 +148,7 @@ func run(args []string) error {
 		if !*dump || *format != "org" {
 			return cliError{2, fmt.Errorf("-capture requires -dump -format org")}
 		}
-		if client = ui.ClientArgv(os.Getenv("BOBO_EMACSCLIENT")); len(client) == 0 {
+		if client = ui.ClientArgv(cfg.emacs.value); len(client) == 0 {
 			return cliError{2, fmt.Errorf("-capture needs BOBO_EMACSCLIENT set to the emacsclient command")}
 		}
 	}
@@ -184,14 +188,7 @@ func run(args []string) error {
 	if *width <= 0 || *timeout <= 0 || *settle < 0 {
 		return cliError{2, fmt.Errorf("width and timeout must be positive; settle must be nonnegative")}
 	}
-	// An explicit -search is validated even when empty. An unset flag with
-	// an empty $BOBO_SEARCH keeps the default engine.
-	if searchSet || *search != "" {
-		if err := ui.SetSearchEngine(*search); err != nil {
-			return cliError{2, fmt.Errorf("-search / BOBO_SEARCH: %w", err)}
-		}
-	}
-	colors, ok := colorProfile(*colorsArg, os.Getenv("TERM"))
+	colors, ok := colorProfile(cfg.colors.value, os.Getenv("TERM"))
 	if !ok {
 		return cliError{2, fmt.Errorf("-colors accepts auto, truecolor, 256, 16, or none")}
 	}
@@ -209,7 +206,12 @@ func run(args []string) error {
 		defer f.Close()
 		logw = f
 	}
-	profileDir, err := browser.ResolveProfile(*profile)
+	// The daemon has no profile, so -serve ignores one from the config file.
+	profileArg := cfg.profile.value
+	if *serve {
+		profileArg = ""
+	}
+	profileDir, err := browser.ResolveProfile(profileArg)
 	if err != nil {
 		return cliError{2, err}
 	}
@@ -245,7 +247,7 @@ func run(args []string) error {
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, archiveMode: *archiveMode}
+		do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, archiveMode: *archiveMode, exportDir: cfg.exportDir.value}
 		if batch != nil {
 			return runDumpBatch(stdio, batch, mode, *width, do, *jsonOut, *timeout, *settle, *waitFor, da)
 		}
@@ -262,14 +264,15 @@ func run(args []string) error {
 		return ui.BrowserLoader{B: br, Timeout: *timeout, Settle: *settle}, br, nil
 	}}
 	start := owner.Start
-	imgMode, ok := ui.ParseImageMode(*imagesArg)
+	imgMode, ok := ui.ParseImageMode(cfg.images.value)
 	if !ok {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
 		Auth: broker, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
-		History: openHistory(*private),
-		Archive: (archive.Client{Version: version}).Closest})
+		History:   openHistory(*private),
+		Archive:   (archive.Client{Version: version}).Closest,
+		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))
@@ -433,6 +436,7 @@ type dumpOpts struct {
 	capture     []string         // with -capture: emacsclient argv; nil: no capture
 	run         ui.Runner        // runs capture; nil: ui.ExecRunner
 	archiveMode string
+	exportDir   string // with -format org: where to save; "" uses $BOBO_EXPORT_DIR
 }
 
 // openCaptured sends the saved Org file at path to Emacs when -capture is
@@ -495,7 +499,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 			source, opts.Archived = url, snapshot.url
 		}
 		content := export.Org(parsed.RenderOrg(mode), source, time.Now(), opts)
-		path, err := export.SaveOrg(os.Getenv("BOBO_EXPORT_DIR"), content)
+		path, err := export.SaveOrg(firstNonEmpty(do.exportDir, os.Getenv("BOBO_EXPORT_DIR")), content)
 		if err != nil {
 			return err
 		}
@@ -551,6 +555,10 @@ func dumpTargets(args []string, urlsFrom string, stdin io.Reader) ([]string, err
 		return urls, nil
 	}
 	if len(args) < 2 {
+		return nil, nil
+	}
+	// "wk: typewriter" is one keyword search, not a batch.
+	if _, ok := ui.ExpandKeyword(args[0]); ok {
 		return nil, nil
 	}
 	// Normalize turns anything that is not a URL, file or host into a search

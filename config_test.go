@@ -1,0 +1,371 @@
+package main
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"git.turetzky.org/ari/bobo/internal/ui"
+)
+
+// TestMain keeps the developer's own config file out of the tests.
+func TestMain(m *testing.M) {
+	os.Setenv("BOBO_CONFIG", "none")
+	os.Exit(m.Run())
+}
+
+// writeConfig writes a config file and returns its path.
+func writeConfig(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// resetUI restores the search engine and keywords that loadSettings sets.
+func resetUI(t *testing.T) {
+	t.Cleanup(func() {
+		ui.SetSearchEngine(ui.SearchURL)
+		ui.SetKeywords(nil)
+	})
+}
+
+// runCapture runs bobo and returns stdout, stderr and the error.
+func runCapture(t *testing.T, args ...string) (string, string, error) {
+	t.Helper()
+	oldOut, oldErr := os.Stdout, os.Stderr
+	ro, wo, _ := os.Pipe()
+	re, we, _ := os.Pipe()
+	os.Stdout, os.Stderr = wo, we
+	defer func() { os.Stdout, os.Stderr = oldOut, oldErr }()
+	outc, errc := make(chan string), make(chan string)
+	go func() { b, _ := io.ReadAll(ro); outc <- string(b) }()
+	go func() { b, _ := io.ReadAll(re); errc <- string(b) }()
+	err := run(args)
+	wo.Close()
+	we.Close()
+	return <-outc, <-errc, err
+}
+
+func TestSettingsPrecedence(t *testing.T) {
+	resetUI(t)
+	full := writeConfig(t, `
+[general]
+images = "on"
+colors = "256"
+width = 100
+profile = "/cfg/profile"
+export_dir = "/cfg/export"
+emacsclient = "emacsclient -s cfg"
+
+[search]
+default = "https://cfg.example.org/?q=%s"
+`)
+	type want struct{ value, source string }
+	home, _ := os.UserHomeDir()
+	for _, tt := range []struct {
+		name   string
+		set    map[string]bool
+		fv     flagValues
+		env    map[string]string
+		config string
+		get    func(*settings) setting
+		want   want
+	}{
+		{"images flag", map[string]bool{"images": true}, flagValues{images: "off"}, map[string]string{"BOBO_IMAGES": "auto"}, full,
+			func(s *settings) setting { return s.images }, want{"off", "flag"}},
+		{"images env", nil, flagValues{}, map[string]string{"BOBO_IMAGES": "off"}, full,
+			func(s *settings) setting { return s.images }, want{"off", "env BOBO_IMAGES"}},
+		{"images config", nil, flagValues{}, nil, full,
+			func(s *settings) setting { return s.images }, want{"on", "config"}},
+		{"images default", nil, flagValues{}, nil, "",
+			func(s *settings) setting { return s.images }, want{"auto", "default"}},
+		{"images empty env", nil, flagValues{}, map[string]string{"BOBO_IMAGES": ""}, full,
+			func(s *settings) setting { return s.images }, want{"on", "config"}},
+		{"colors flag", map[string]bool{"colors": true}, flagValues{colors: "16"}, map[string]string{"BOBO_COLORS": "none"}, full,
+			func(s *settings) setting { return s.colors }, want{"16", "flag"}},
+		{"colors env", nil, flagValues{}, map[string]string{"BOBO_COLORS": "none"}, full,
+			func(s *settings) setting { return s.colors }, want{"none", "env BOBO_COLORS"}},
+		{"colors config", nil, flagValues{}, nil, full,
+			func(s *settings) setting { return s.colors }, want{"256", "config"}},
+		{"width flag", map[string]bool{"width": true}, flagValues{width: 60}, nil, full,
+			func(s *settings) setting { return s.width }, want{"60", "flag"}},
+		{"width config", nil, flagValues{width: 80}, nil, full,
+			func(s *settings) setting { return s.width }, want{"100", "config"}},
+		{"width default", nil, flagValues{width: 80}, nil, "",
+			func(s *settings) setting { return s.width }, want{"80", "default"}},
+		{"profile flag", map[string]bool{"profile": true}, flagValues{profile: "/flag"}, nil, full,
+			func(s *settings) setting { return s.profile }, want{"/flag", "flag"}},
+		{"profile config", nil, flagValues{}, nil, full,
+			func(s *settings) setting { return s.profile }, want{"/cfg/profile", "config"}},
+		{"export_dir env", nil, flagValues{}, map[string]string{"BOBO_EXPORT_DIR": "/env"}, full,
+			func(s *settings) setting { return s.exportDir }, want{"/env", "env BOBO_EXPORT_DIR"}},
+		{"export_dir tilde", nil, flagValues{}, nil, writeConfig(t, "[general]\nexport_dir = \"~/org\"\nprofile = \"~/p\"\n"),
+			func(s *settings) setting { return s.exportDir }, want{filepath.Join(home, "org"), "config"}},
+		{"profile tilde", nil, flagValues{}, nil, writeConfig(t, "[general]\nprofile = \"~/p\"\n"),
+			func(s *settings) setting { return s.profile }, want{filepath.Join(home, "p"), "config"}},
+		{"export_dir env tilde kept", nil, flagValues{}, map[string]string{"BOBO_EXPORT_DIR": "~/x"}, full,
+			func(s *settings) setting { return s.exportDir }, want{"~/x", "env BOBO_EXPORT_DIR"}},
+		{"export_dir config", nil, flagValues{}, nil, full,
+			func(s *settings) setting { return s.exportDir }, want{"/cfg/export", "config"}},
+		{"emacsclient env", nil, flagValues{}, map[string]string{"BOBO_EMACSCLIENT": "ec"}, full,
+			func(s *settings) setting { return s.emacs }, want{"ec", "env BOBO_EMACSCLIENT"}},
+		{"emacsclient config", nil, flagValues{}, nil, full,
+			func(s *settings) setting { return s.emacs }, want{"emacsclient -s cfg", "config"}},
+		{"search flag", map[string]bool{"search": true}, flagValues{search: "https://flag.example.org/?q=%s"}, map[string]string{"BOBO_SEARCH": "https://env.example.org/?q=%s"}, full,
+			func(s *settings) setting { return s.search }, want{"https://flag.example.org/?q=%s", "flag"}},
+		{"search env", nil, flagValues{}, map[string]string{"BOBO_SEARCH": "https://env.example.org/?q=%s"}, full,
+			func(s *settings) setting { return s.search }, want{"https://env.example.org/?q=%s", "env BOBO_SEARCH"}},
+		{"search config", nil, flagValues{}, nil, full,
+			func(s *settings) setting { return s.search }, want{"https://cfg.example.org/?q=%s", "config"}},
+		{"search default", nil, flagValues{}, nil, "",
+			func(s *settings) setting { return s.search }, want{ui.SearchURL, "default"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			env := map[string]string{"BOBO_CONFIG": "none"}
+			if tt.config != "" {
+				env["BOBO_CONFIG"] = tt.config
+			}
+			for k, v := range tt.env {
+				env[k] = v
+			}
+			s, err := loadSettings(tt.set, tt.fv, func(k string) string { return env[k] })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := tt.get(s); got.value != tt.want.value || got.source != tt.want.source {
+				t.Errorf("got %q (%s), want %q (%s)", got.value, got.source, tt.want.value, tt.want.source)
+			}
+		})
+	}
+}
+
+// The search engine and keywords from the config reach Normalize.
+func TestConfigSearchApplied(t *testing.T) {
+	resetUI(t)
+	path := writeConfig(t, `
+[search]
+default = "https://cfg.example.org/?q=%s"
+[search.keywords]
+so = "https://stackoverflow.com/search?q=%s"
+wk = ""
+`)
+	if _, _, err := runCapture(t, "-config", path, "-print-config"); err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		"two words":    "https://cfg.example.org/?q=two+words",
+		"so: go maps":  "https://stackoverflow.com/search?q=go+maps",
+		"wk: x":        "https://cfg.example.org/?q=wk%3A+x",
+		"gh: bobo":     "https://github.com/search?q=bobo",
+		"so:":          "https://stackoverflow.com/",
+		"example.org":  "https://example.org",
+		"http://a.org": "http://a.org",
+	} {
+		if got := ui.Normalize(in); got != want {
+			t.Errorf("Normalize(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestConfigErrorsExit2(t *testing.T) {
+	for _, tt := range []struct {
+		name, body string
+		want       []string
+	}{
+		{"keyword template", "[search.keywords]\nwk = \"https://en.wikipedia.org/\"\n", []string{"search.keywords.wk", "%s"}},
+		{"keyword scheme", "[search.keywords]\nx = \"ftp://example.org/?q=%s\"\n", []string{"search.keywords.x", "http"}},
+		{"keyword name", "[search.keywords]\n\"a b\" = \"https://example.org/?q=%s\"\n", []string{"search.keywords.a b"}},
+		{"default", "[search]\ndefault = \"https://example.org/\"\n", []string{"search.default", "%s"}},
+		{"images", "[general]\nimages = \"maybe\"\n", []string{"general.images"}},
+		{"colors", "[general]\ncolors = \"lots\"\n", []string{"general.colors"}},
+		{"width", "[general]\nwidth = 0\n", []string{"general.width"}},
+		{"type", "[general]\nwidth = \"wide\"\n", []string{"width"}},
+		{"syntax", "[general\n", []string{"config"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			resetUI(t)
+			path := writeConfig(t, tt.body)
+			_, _, err := runCapture(t, "-config", path, "-print-config")
+			if exitCode(err) != 2 {
+				t.Fatalf("exit %d (%v), want 2", exitCode(err), err)
+			}
+			for _, w := range append(tt.want, path) {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q does not mention %q", err, w)
+				}
+			}
+		})
+	}
+	t.Run("missing explicit file", func(t *testing.T) {
+		missing := filepath.Join(t.TempDir(), "nope.toml")
+		t.Setenv("BOBO_CONFIG", missing)
+		_, _, err := runCapture(t, "-print-config")
+		if exitCode(err) != 2 || !strings.Contains(err.Error(), missing) {
+			t.Errorf("err = %v", err)
+		}
+	})
+}
+
+func TestConfigUnknownKeyWarns(t *testing.T) {
+	resetUI(t)
+	path := writeConfig(t, "[general]\nwidht = 90\n[sites]\n")
+	_, stderr, err := runCapture(t, "-config", path, "-print-config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stderr, "unknown key general.widht") || !strings.Contains(stderr, path) {
+		t.Errorf("stderr = %q", stderr)
+	}
+}
+
+func TestPrintConfig(t *testing.T) {
+	resetUI(t)
+	t.Setenv("BOBO_IMAGES", "off")
+	path := writeConfig(t, `
+[general]
+width = 72
+[search.keywords]
+so = "https://stackoverflow.com/search?q=%s"
+wk = ""
+`)
+	out, _, err := runCapture(t, "-config", path, "-colors", "16", "-print-config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"# config file: " + path + "\n",
+		"[general]\n",
+		`images = "off"  # env BOBO_IMAGES` + "\n",
+		`colors = "16"  # flag` + "\n",
+		"width = 72  # config\n",
+		`profile = ""  # default` + "\n",
+		"[search]\n",
+		`default = "` + ui.SearchURL + `"  # default` + "\n",
+		"[search.keywords]\n",
+		`so = "https://stackoverflow.com/search?q=%s"  # config` + "\n",
+		`gh = "https://github.com/search?q=%s"  # default` + "\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "wk =") {
+		t.Errorf("removed keyword printed:\n%s", out)
+	}
+
+	out, _, err = runCapture(t, "-config", "none", "-print-config")
+	if err != nil || !strings.HasPrefix(out, "# config file: none\n") {
+		t.Errorf("-config none: %v %q", err, out)
+	}
+
+	t.Setenv("BOBO_CONFIG", "")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	out, _, err = runCapture(t, "-print-config")
+	if err != nil || !strings.Contains(out, "(not found)") {
+		t.Errorf("missing default file: %v %q", err, out)
+	}
+}
+
+// -print-config output parses as a config file and gives the same values.
+func TestPrintConfigRoundTrip(t *testing.T) {
+	resetUI(t)
+	path := writeConfig(t, "[general]\nwidth = 72\nimages = \"on\"\n[search.keywords]\nso = \"https://stackoverflow.com/search?q=%s\"\n")
+	first, _, err := runCapture(t, "-config", path, "-print-config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := writeConfig(t, first)
+	second, _, err := runCapture(t, "-config", again, "-print-config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	strip := func(s string) string {
+		var b bytes.Buffer
+		for _, l := range strings.Split(s, "\n") {
+			if i := strings.Index(l, "  # "); i >= 0 {
+				l = l[:i]
+			}
+			if !strings.HasPrefix(l, "# config file") {
+				b.WriteString(l + "\n")
+			}
+		}
+		return b.String()
+	}
+	if strip(first) != strip(second) {
+		t.Errorf("round trip differs:\n%s\n---\n%s", first, second)
+	}
+}
+
+func TestDumpTargetsKeyword(t *testing.T) {
+	for _, args := range [][]string{
+		{"wk:", "typewriter"},
+		{"gh:", "example.org", "bobo"},
+	} {
+		got, err := dumpTargets(args, "", nil)
+		if err != nil || got != nil {
+			t.Errorf("dumpTargets(%q) = %v, %v; want a single target", args, got, err)
+		}
+	}
+	got, err := dumpTargets([]string{"example.org", "example.com"}, "", nil)
+	if err != nil || len(got) != 2 {
+		t.Errorf("batch broken: %v %v", got, err)
+	}
+}
+
+// A keyword search from the config file reaches the daemon as a URL, so
+// warm and private dumps print the same thing.
+func TestWarmDumpKeyword(t *testing.T) {
+	resetUI(t)
+	srv := batchServer()
+	defer srv.Close()
+	path := writeConfig(t, "[search.keywords]\nloc = \""+srv.URL+"/one?q=%s\"\n")
+	stop := startDaemon(t)
+	defer stop()
+	for _, c := range [][]string{
+		{"-config", path, "loc:", "some", "words"},
+		{"-config", path, "-json", "loc: words"},
+	} {
+		wOut, wErr, wE := dumpBoth(t, c...)
+		pOut, pErr, pE := dumpBoth(t, append([]string{"-no-serve"}, c...)...)
+		if wE != nil || pE != nil {
+			t.Fatalf("%v: %v / %v", c, wE, pE)
+		}
+		if !strings.Contains(wOut, "Page one") {
+			t.Errorf("%v: keyword did not load the page: %q", c, wOut)
+		}
+		if norm(wOut) != norm(pOut) || norm(wErr) != norm(pErr) {
+			t.Errorf("%v differs\nwarm: %q %q\nprivate: %q %q", c, wOut, wErr, pOut, pErr)
+		}
+	}
+	// Without -no-serve and with a bogus -chrome only the daemon can answer.
+	out, _, err := dumpBoth(t, "-config", path, "-chrome", "/nonexistent/chrome", "loc: words")
+	if err != nil || !strings.Contains(out, "Page one") {
+		t.Fatalf("daemon did not serve the keyword: %v %q", err, out)
+	}
+}
+
+// The example config loads cleanly and matches the copy in the README.
+func TestConfigExample(t *testing.T) {
+	resetUI(t)
+	example, err := os.ReadFile("contrib/config.example.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readme), "```toml\n"+string(example)+"```\n") {
+		t.Error("README.md Configuration example differs from contrib/config.example.toml")
+	}
+	_, stderr, err := runCapture(t, "-config", "contrib/config.example.toml", "-print-config")
+	if err != nil || stderr != "" {
+		t.Errorf("example config: %v %q", err, stderr)
+	}
+}
