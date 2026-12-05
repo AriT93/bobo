@@ -88,11 +88,26 @@ with `;`. Write `\;` for a literal semicolon.
 | `click N` | Click control N, or open link N. |
 | `submit N` | Submit the form that owns control N. |
 | `wait CSS` | Wait up to `-timeout` for a selector. |
+| `waitnav [DURATION]` | Wait for the next main-frame navigation, or for a popup to open or close. The default is `-wait-login` (`2m`). |
 
 Each number refers to the page as it is when its action runs. After a
 click or submit that opens a new page, use that page's numbers. A
 malformed action, an unknown number or a wrong control type exits `2`,
 and the error quotes the action. A `wait` timeout exits `3`.
+
+`waitnav` is for sign-in pages that go on by themselves, such as an Okta
+push page after approval. A timeout exits `3`.
+
+When a `click` or `submit` opens a popup, the next actions apply to the
+popup until it closes. Then they apply to the page that opened it. bobo
+follows one popup level. A nested popup prints
+`bobo: popup ignored: a popup opened another popup` to stderr.
+
+Links to other apps (`com-okta-authenticator:`, `msauth:` and so on) are
+not followed. stderr gets `bobo: app link: SCHEME:...` with the scheme and
+host or the first 40 characters, never the query. A page that is refused
+access to this computer prints `bobo: ORIGIN wants to reach apps on this
+computer (Okta FastPass); add it to [sso] local_access to allow it`.
 
 Nothing carries over between calls. Each `-do` starts with a fresh page,
 without cookies unless you pass `-profile`. `-do` takes one URL. It

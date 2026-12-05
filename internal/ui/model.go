@@ -113,6 +113,12 @@ type Config struct {
 	// Subscribe is the s command in the info overlay, run with sh -c and
 	// the feed URL as $1; empty falls back to $BOBO_SUBSCRIBE_CMD.
 	Subscribe string
+	// Events delivers popup, app link and local access events from the
+	// browser. Nil ignores them.
+	Events *EventBroker
+	// WaitLogin is how long bobo watches a page after a form action for
+	// navigations and text changes it makes by itself. Zero means 2m.
+	WaitLogin time.Duration
 }
 
 type inputKind int
@@ -128,6 +134,7 @@ const (
 	inputTour        // t: link numbers to queue
 	inputPipe        // | shell command
 	inputSaveSource  // S: path for the captured DOM
+	inputConfirm     // y/n question about an app link or local access
 )
 
 const maxHistory = 50
@@ -154,6 +161,7 @@ type loadedMsg struct {
 	target        string // requested live URL for a navigation that failed
 	archiveLookup bool
 	fill          bool // a form value changed in place; nothing was submitted
+	action        bool // the result of a form action: watch the page next
 }
 
 // Model is the root Bubble Tea model.
@@ -224,6 +232,11 @@ type Model struct {
 	cmdSeq    int
 
 	pendingSource string // DOM source S will save, held while its prompt is open
+
+	watch    *loginWatch     // watching a sign-in page; nil when not
+	watchSeq int             // identifies the current watch
+	prompts  []pendingPrompt // app link and local access questions waiting
+	prompt   *pendingPrompt  // the question being asked
 }
 
 var (
@@ -271,6 +284,9 @@ func (m Model) Init() tea.Cmd {
 	if m.cfg.Auth != nil {
 		probe = tea.Batch(probe, m.cfg.Auth.wait())
 	}
+	if m.cfg.Events != nil {
+		probe = tea.Batch(probe, m.cfg.Events.wait())
+	}
 	if m.cfg.StartTour {
 		return tea.Batch(probe, func() tea.Msg { return tourStartMsg{} })
 	}
@@ -314,6 +330,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	if m.cancel != nil {
 		m.cancel()
 	}
+	m.stopWatch()
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
 	m.seq++
@@ -773,7 +790,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus(m.status+"; "+m.authNote, true)
 			m.authNote = ""
 		}
-		return m, nil
+		if msg.action {
+			// Sign-in pages go on by themselves: push approval, number
+			// challenges, popups.
+			return m, tea.Batch(m.startWatch(), m.nextPrompt())
+		}
+		return m, m.nextPrompt()
 
 	case tea.MouseWheelMsg:
 		var cmd tea.Cmd
@@ -800,6 +822,17 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m, m.load(msg.url, true)
+
+	case browserEventMsg:
+		return m, tea.Batch(m.browserEvent(msg.ev), m.cfg.Events.wait())
+	case watchMsg:
+		return m, m.watched(msg)
+	case watchTickMsg:
+		if m.watch == nil || msg.seq != m.watch.seq {
+			return m, nil
+		}
+		m.watch.frame++
+		return m, m.watchTick()
 
 	case authRequestMsg:
 		if m.signingIn {
@@ -839,6 +872,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.inputKind == inputConfirm {
+		return m.updateConfirm(msg)
+	}
 	if m.inputKind == inputFollow {
 		return m.updateFollow(msg)
 	}
@@ -974,6 +1010,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.loading {
 			m.cancelPending()
 			m.setStatus("cancelled", false)
+		} else if m.watch != nil {
+			m.stopWatch()
+			m.setStatus("stopped waiting for sign-in", false)
 		}
 		m.selected = 0
 		m.refresh()
@@ -1117,6 +1156,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.startInput(inputFollow, "follow: ", key)
 	case "P", "shift+p":
 		return m, m.startLogin()
+	case "ctrl+w":
+		return m, m.togglePopup()
 	case "t":
 		return m, m.startTour()
 	case ".":
@@ -1156,6 +1197,7 @@ func (m *Model) cancelPending() {
 	if m.cancel != nil {
 		m.cancel()
 	}
+	m.stopWatch()
 	m.seq++
 	m.loading = false
 }
@@ -1386,6 +1428,10 @@ func (m Model) View() tea.View {
 		if left == "" {
 			left = "? help"
 		}
+		if m.watch != nil {
+			left = spinnerFrames[m.watch.frame%len(spinnerFrames)] + " waiting for sign-in… (esc stops) · " + left
+		}
+		left = m.popupLabel() + left
 		if m.cur != nil && m.cur.rule.ID != "" {
 			left = "[rule: " + render.Sanitize(m.cur.rule.ID) + "] " + left
 		}
@@ -1442,7 +1488,7 @@ const helpText = `Keys
   C                export and open in Emacs (BOBO_EMACSCLIENT)
   \                toggle the source view of the captured DOM (search with /)
   S                save the captured DOM as HTML (asks for the path)
-  esc              cancel load, clear selection
+  esc              cancel load, stop waiting for sign-in, clear selection
 
   j k  ↑ ↓         scroll a line
   space  b         page down / up   ctrl+d ctrl+u   half page
@@ -1475,6 +1521,8 @@ const helpText = `Keys
   ctrl+enter       submit textarea (enter adds newline)
   P                log in with 1Password (fills and submits the form)
   B                sign in in visible Chrome with a persistent profile
+  ctrl+w           switch between a sign-in popup and the page that opened it
+                   [popup] in the status line marks the popup
 
   /                find on page    n  N   next / previous match
   ?                toggle help     q      quit

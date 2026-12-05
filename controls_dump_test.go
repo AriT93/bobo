@@ -196,12 +196,12 @@ func TestControlsAndDoUsage(t *testing.T) {
 }
 
 func TestParseActions(t *testing.T) {
-	acts, err := parseActions(`fill 12=a\;b = c; select 3=de;check 4 ;uncheck 4; click 1; submit 2; wait main p;`)
+	acts, err := parseActions(`fill 12=a\;b = c; select 3=de;check 4 ;uncheck 4; click 1; submit 2; wait main p; waitnav; waitnav 90s;`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := fmt.Sprint(acts)
-	want := `[{fill 12=a;b = c fill 12 a;b = c} {select 3=de select 3 de} {check 4 check 4 } {uncheck 4 uncheck 4 } {click 1 click 1 } {submit 2 submit 2 } {wait main p wait 0 main p}]`
+	want := `[{fill 12=a;b = c fill 12 a;b = c 0} {select 3=de select 3 de 0} {check 4 check 4  0} {uncheck 4 uncheck 4  0} {click 1 click 1  0} {submit 2 submit 2  0} {wait main p wait 0 main p 0} {waitnav waitnav 0  0} {waitnav 90s waitnav 0  90000000000}]`
 	if got != want {
 		t.Errorf("got %s\nwant %s", got, want)
 	}

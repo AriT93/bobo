@@ -505,6 +505,6 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 		if err != nil {
 			return loadedMsg{seq: seq, err: err}
 		}
-		return loadedMsg{seq: seq, entry: entry}
+		return loadedMsg{seq: seq, entry: entry, action: true}
 	}
 }

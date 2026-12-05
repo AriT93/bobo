@@ -234,7 +234,8 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 	c.SetReadDeadline(time.Time{})
 	if req.ProtocolVer < 1 || req.ProtocolVer > ProtocolVersion || (req.Site != nil && req.ProtocolVer < 4) ||
 		(req.usesCache() && req.ProtocolVer < 5) || ((req.Controls || req.Do != "") && req.ProtocolVer < 7) ||
-		(req.ReleaseProfile && req.ProtocolVer < 8) {
+		(req.ReleaseProfile && req.ProtocolVer < 8) ||
+		(req.usesSignIn() && req.ProtocolVer < 9) {
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -277,6 +278,8 @@ func Do(req Request) (*Response, error) {
 		// A release check should not delay an interactive login if the
 		// daemon is busy or from an older install.
 		conn.SetDeadline(time.Now().Add(time.Second))
+	case req.usesSignIn():
+		req.ProtocolVer = 9
 	case req.Controls || req.Do != "":
 		req.ProtocolVer = 7
 	case req.PDFLayout || req.Pages != nil || req.PDFToText != nil:

@@ -60,7 +60,7 @@ func warmHandler(host *browser.Host, archives archive.Client) warm.Handler {
 
 func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archives archive.Client) error {
 	if len(req.URLs) == 0 || req.Width <= 0 || req.Timeout <= 0 || req.Settle < 0 ||
-		req.MaxChars < 0 || req.Offset < 0 || (req.Markdown && req.JSON) ||
+		req.MaxChars < 0 || req.Offset < 0 || (req.Markdown && req.JSON) || req.WaitLogin < 0 ||
 		(req.HTML && (req.JSON || req.Markdown || req.Links || req.LinksOnly)) || req.MaxAge < 0 ||
 		(req.CacheDir != "" && (!filepath.IsAbs(req.CacheDir) || req.CacheMaxBytes <= 0)) {
 		return cliError{2, errors.New("bad dump request")}
@@ -93,6 +93,16 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archive
 	if req.AuthPass != nil {
 		creds["BOBO_AUTH_PASS"] = *req.AuthPass
 	}
+	for _, p := range req.LocalAccess {
+		if browser.ValidOriginPattern(p) != nil {
+			return cliError{2, errors.New("bad dump request")}
+		}
+	}
+	// Browser events arrive on other goroutines; stop them before the
+	// response is sent.
+	events := newDumpEvents(errw)
+	defer events.close()
+	errw = events
 	da := newDumpAuth(req.URLs[0])
 	da.lookup = func(k string) (string, bool) { v, ok := creds[k]; return v, ok }
 	policy := pagecache.Policy{Dir: req.CacheDir, MaxAge: req.MaxAge, MaxBytes: req.CacheMaxBytes, Offline: req.Offline}
@@ -100,12 +110,13 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archive
 		if !host.Alive() {
 			return nil, errors.New("warm browser is gone; start bobo -serve again")
 		}
-		return host.NewSession(browser.Options{AllowHeavyResources: req.AllowHeavy, Documents: docOpts, Auth: da.handle, AuthBlocked: func(c browser.AuthChallenge) {
-			fmt.Fprintf(errw, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
-		}})
+		return host.NewSession(browser.Options{AllowHeavyResources: req.AllowHeavy, Documents: docOpts, Auth: da.handle,
+			LocalAccess: req.LocalAccess, OnEvent: events.handle, AuthBlocked: func(c browser.AuthChallenge) {
+				fmt.Fprintf(errw, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
+			}})
 	}}
 	do := dumpOpts{links: req.Links, linksOnly: req.LinksOnly, sel: sel, archiveMode: archiveMode,
-		paging: dumpPaging{limit: req.MaxChars, offset: req.Offset}, requirePDF: req.Pages != nil, controls: req.Controls}
+		paging: dumpPaging{limit: req.MaxChars, offset: req.Offset}, requirePDF: req.Pages != nil, controls: req.Controls, waitLogin: req.WaitLogin}
 	if req.Do != "" {
 		if req.Batch || req.Offline || archiveMode != "off" {
 			return cliError{2, errors.New("-do needs one live page")}

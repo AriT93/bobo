@@ -77,6 +77,12 @@ type Request struct {
 	// ReleaseProfile (protocol 8) asks the daemon to release any held
 	// persistent profile before the client starts visible Chrome.
 	ReleaseProfile bool `json:"release_profile,omitempty"`
+
+	// Sign-in fields (protocol 9). WaitLogin is the default for the -do
+	// action waitnav; 0 means the built-in default. LocalAccess lists the
+	// origins that may reach apps on this computer.
+	WaitLogin   time.Duration `json:"wait_login,omitempty"`
+	LocalAccess []string      `json:"local_access,omitempty"`
 }
 
 // SiteOptions carries the client configuration and flag precedence.
@@ -91,8 +97,14 @@ func (r Request) usesCache() bool {
 	return r.MaxAge != 0 || r.Offline || r.CacheDir != "" || r.CacheMaxBytes != 0
 }
 
+// usesSignIn reports whether any sign-in field is set; those need
+// protocol 8.
+func (r Request) usesSignIn() bool {
+	return r.WaitLogin != 0 || len(r.LocalAccess) > 0
+}
+
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 8
+const ProtocolVersion = 9
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {

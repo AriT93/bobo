@@ -23,6 +23,7 @@ type File struct {
 	General  General            `toml:"general"`
 	Search   Search             `toml:"search"`
 	Cache    Cache              `toml:"cache"`
+	SSO      SSO                `toml:"sso"`
 	Commands map[string]Command `toml:"commands"`
 	Site     []siterules.Spec   `toml:"site"`
 }
@@ -50,6 +51,15 @@ type General struct {
 	Inbox       *string `toml:"inbox"`
 	// InboxViaEmacs appends to the inbox through emacsclient --eval.
 	InboxViaEmacs *bool `toml:"inbox_via_emacs"`
+	// WaitLogin is how long bobo watches a sign-in page, a Go duration.
+	WaitLogin *string `toml:"wait_login"`
+}
+
+// SSO holds single sign-on settings.
+type SSO struct {
+	// LocalAccess lists origins, such as "https://*.okta.com", that may
+	// reach apps on this computer (Okta FastPass).
+	LocalAccess []string `toml:"local_access"`
 }
 
 // Cache holds the disk cache settings.

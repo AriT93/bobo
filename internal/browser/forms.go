@@ -99,6 +99,9 @@ const listFieldsJS = `(() => {
 
 // FormFields lists the fillable controls on the current page.
 func (b *Browser) FormFields(ctx context.Context) ([]Field, error) {
+	if a := b.active(); a != b {
+		return a.FormFields(ctx)
+	}
 	runCtx, cancel := b.opCtx(ctx, 10*time.Second)
 	defer cancel()
 	raw, err := chromedp.Run(runCtx, chromedp.Evaluate[string](listFieldsJS))
@@ -149,6 +152,9 @@ var ErrFillAborted = errors.New("page changed since the form was scanned; nothin
 // in a single page task, so navigation between them cannot redirect the
 // text. text is never included in returned errors.
 func (b *Browser) FillField(ctx context.Context, origin string, f Field, text string) error {
+	if a := b.active(); a != b {
+		return a.FillField(ctx, origin, f, text)
+	}
 	if origin == "" || f.Origin != origin || f.Doc == "" {
 		return fmt.Errorf("fill %s: %w", f.Selector, ErrFillAborted)
 	}
@@ -181,6 +187,9 @@ func (b *Browser) FillField(ctx context.Context, origin string, f Field, text st
 // navigation cannot redirect the action after validation. For controls
 // outside forms, dispatch Enter to the validated element.
 func (b *Browser) Submit(ctx context.Context, origin string, f Field) error {
+	if a := b.active(); a != b {
+		return a.Submit(ctx, origin, f)
+	}
 	if origin == "" || f.Origin != origin || f.Doc == "" {
 		return ErrFillAborted
 	}
@@ -189,6 +198,7 @@ func (b *Browser) Submit(ctx context.Context, origin string, f Field) error {
 	args, _ := json.Marshal([]string{origin, f.Doc, f.Selector})
 	b.private.Store(true)
 	b.nav.markAction()
+	b.noteAction()
 	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](`((args) => {
  const [origin, doc, sel] = args;
  if (location.origin !== origin || window.__boboDoc !== doc) return "stale";
@@ -220,6 +230,9 @@ func (b *Browser) Submit(ctx context.Context, origin string, f Field) error {
 // CurrentURL returns the live tab's URL. It can differ from the last
 // captured Page after a script redirect or when the UI shows a cached page.
 func (b *Browser) CurrentURL(ctx context.Context) (string, error) {
+	if a := b.active(); a != b {
+		return a.CurrentURL(ctx)
+	}
 	runCtx, cancel := b.opCtx(ctx, 5*time.Second)
 	defer cancel()
 	return chromedp.Run(runCtx, chromedp.Location())
@@ -247,11 +260,15 @@ func redact(err error, secret string) error {
 
 // Activate clicks a control or selects an option in the scanned document.
 func (b *Browser) Activate(ctx context.Context, f Field, option *string) error {
+	if a := b.active(); a != b {
+		return a.Activate(ctx, f, option)
+	}
 	runCtx, cancel := b.opCtx(ctx, 10*time.Second)
 	defer cancel()
 	args, _ := json.Marshal([]any{f.Origin, f.Doc, f.Selector, option})
 	b.private.Store(true)
 	b.nav.markAction()
+	b.noteAction()
 	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](`((a) => {
  const [origin, doc, sel, value] = a;
  if (!doc || location.origin !== origin || window.__boboDoc !== doc) return "stale";

@@ -208,6 +208,72 @@ A page behind HTTP basic auth opens a prompt for the user name and the
 password. `esc` refuses. On plain `http`, bobo warns first and needs `y`.
 Credentials stay in memory for the session, per origin.
 
+### Single sign-on
+
+Sign-in pages from Okta, Microsoft and Google often change by
+themselves. bobo follows them.
+
+- **Waiting pages.** After a form action or a 1Password login, bobo
+  watches the page. The status line shows a spinner and
+  `waiting for sign-in…`. When you approve a push on your phone, the page
+  navigates and bobo shows the result. A number challenge updates in
+  place and stays in view. bobo re-captures at most every 2 seconds while
+  the text changes. The watch ends after `-wait-login` (default `2m`).
+  `esc` stops it.
+- **Popups.** "Sign in with ..." buttons often open a popup. bobo shows the
+  popup and marks it `[popup]` in the status line. Fill it as usual. When
+  it closes, bobo shows the page that opened it. `ctrl+w` switches between
+  the two. bobo follows one popup level. A popup that a popup opens is
+  reported, not shown. A popup that a page opens by itself, without a form
+  action, is ignored.
+- **App links.** Some steps hand off to an app with a link such as
+  `com-okta-authenticator:` or `msauth:`. bobo asks
+  `open <scheme> link in another app? y/n`. `y` runs `open` on macOS or
+  `xdg-open` on Linux, then keeps watching the page. bobo never opens one
+  without asking.
+
+Passkeys, security keys (WebAuthn) and device trust do not work headless.
+
+#### Okta FastPass
+
+FastPass needs Okta Verify on the same computer. The sign-in page reaches
+it in one of three ways. Your organization picks which.
+
+1. **Loopback.** The page sends requests to Okta Verify on
+   `localhost` or `127.0.0.1`. Chrome asks before a site may reach apps on
+   your computer (local network access). Headless Chrome cannot ask, so the
+   request fails. List your Okta domains in the config file:
+
+   ```toml
+   [sso]
+   local_access = ["https://*.okta.com", "https://*.oktapreview.com", "https://sso.example.com"]
+   ```
+
+   For another site, bobo asks once per origin:
+   `<origin> wants to reach apps on this computer (Okta FastPass). allow for this session? y/n`.
+   `y` allows it until bobo exits and reloads the page. The permission lets
+   a site probe services on your computer, so bobo never gives it by
+   default.
+2. **App link.** The page opens `com-okta-authenticator:/deviceChallenge?...`.
+   Answer `y` at the prompt. Okta Verify opens, and the page polls until
+   it answers.
+3. **Universal link.** An https link that macOS hands to Okta Verify. A
+   headless browser cannot hand it off. Okta then falls back to loopback or
+   an app link.
+
+Chrome Enterprise device trust connectors (managed browser profiles) are
+not supported.
+
+To test FastPass, use a free Okta Integrator org, Okta Verify on your
+phone and on the computer, and an app that requires push or FastPass.
+Start `bobo -profile default` on the app's URL, sign in with the form,
+and check each step above: the push approval, the number challenge, the
+app link prompt, and the local access prompt for a custom domain.
+
+With `-dump`, bobo prints `bobo: app link: SCHEME:...` and refused local
+access to stderr and keeps going. The `-do` action `waitnav` waits for the
+next navigation. See [agents.md](agents.md#forms-and-controls).
+
 ### Keep a session
 
 `-profile DIR` keeps cookies between runs. `-profile default` uses
@@ -408,6 +474,7 @@ fails with "No usable sandbox!".
 | `-tour-list` | Print the tour and exit. | [The tour](#the-tour) |
 | `-urls-from FILE` | Read URLs from FILE, or `-` for stdin. | [agents.md](agents.md) |
 | `-version` | Print the version and exit. | |
+| `-wait-login DUR` | Watch a sign-in page this long. Default `2m`. | [Single sign-on](#single-sign-on) |
 | `-wait-for CSS` | With `-dump`, wait for a selector. | [agents.md](agents.md) |
 | `-width N` | Maximum text width. Default 80. | [Reading width](#reading-width) |
 | `-yank-markers` | Keep link markers in copies. | [Copy quotes](#copy-quotes) |
