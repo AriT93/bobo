@@ -5,7 +5,7 @@
 #   --out DIR      where dumps are saved (default .extraction/, gitignored)
 #   --scores FILE  lines of "url score note..." merged into the Score and Note columns
 #   --no-fetch     reuse saved dumps in DIR instead of running bobo
-# BOBO overrides the command (default: "go run .").
+# BOBO overrides the command (default: "go run ./cmd/bobo").
 # Needs POSIX sh and jq. Prints a Markdown table on stdout.
 urls=testdata/extraction-urls.txt
 out=.extraction
@@ -23,7 +23,7 @@ while [ $# -gt 0 ]; do
 done
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 2; }
 [ -f "$urls" ] || { echo "no such file: $urls" >&2; exit 2; }
-bobo=${BOBO:-go run .}
+bobo=${BOBO:-go run ./cmd/bobo}
 mkdir -p "$out"
 
 echo "| URL | Mode | Lines | Links | Elapsed ms | Exit | Score | Note |"

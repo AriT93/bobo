@@ -31,7 +31,7 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/root/usr/local/bin" "$WORK/packages"
 for arch in arm64 amd64; do
     CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
-        -ldflags "-X main.version=$VERSION" -o "$WORK/bobo-$arch" .
+        -ldflags "-X main.version=$VERSION" -o "$WORK/bobo-$arch" ./cmd/bobo
 done
 BINARY="$WORK/root/usr/local/bin/bobo"
 lipo -create "$WORK/bobo-arm64" "$WORK/bobo-amd64" -output "$BINARY"

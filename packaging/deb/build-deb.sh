@@ -33,7 +33,7 @@ install -d -m 0755 "$stage/DEBIAN" "$stage/usr/bin" \
 
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch \
   go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
-  -o "$stage/usr/bin/bobo" .
+  -o "$stage/usr/bin/bobo" ./cmd/bobo
 chmod 0755 "$stage/usr/bin/bobo"
 
 install -m 0644 README.md "$stage/usr/share/doc/bobo/README"
