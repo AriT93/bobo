@@ -13,7 +13,50 @@ The default file is `$XDG_CONFIG_HOME/bobo/config.toml`. When
 - `-config none` or `BOBO_CONFIG=none` turns the file off.
 - A missing default file is not an error.
 
-`contrib/config.example.toml` lists every key with a comment.
+`contrib/config.example.toml` lists the keys with a comment. A test
+keeps this copy of it in sync:
+
+```toml
+# bobo config file. Copy to ~/.config/bobo/config.toml
+# ($XDG_CONFIG_HOME/bobo/config.toml). Every key is optional.
+# A flag beats an environment variable, which beats this file.
+# Run `bobo -print-config` to see the values in use and where each came from.
+
+[general]
+images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
+colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
+width = 80             # maximum text width; -width
+center = false         # center the interactive text column; -center / BOBO_CENTER
+profile = ""           # cookie directory, "default", or "" for none; -profile
+export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
+emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+opener = "xdg-open"    # command for x; $BOBO_OPENER
+subscribe = ""         # command for s in page info, feed URL in $1; $BOBO_SUBSCRIBE_CMD
+inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
+inbox_via_emacs = false     # append through emacsclient --eval
+
+[search]
+# Input that is not a URL, file, or host. One %s gets the query.
+default = "https://html.duckduckgo.com/html/?q=%s"   # -search, $BOBO_SEARCH
+
+[search.keywords]
+# Type "wk: typewriter" to search Wikipedia. "wk:" alone opens the site.
+# Built in: ddg, wk, gh, go. Set one to "" to remove it.
+so = "https://stackoverflow.com/search?q=%s"
+mdn = "https://developer.mozilla.org/en-US/search?q=%s"
+gh = ""
+
+[cache]
+max_age = "30m"        # reuse disk snapshots this long (default 1h in the TUI, 0 for -dump); -max-age, $BOBO_MAX_AGE
+max_size = "200MB"     # evict the oldest snapshots above this size; $BOBO_CACHE_MAX_SIZE
+
+[commands]
+# Press ! and the digit. input is text (the view), selection, or none.
+# {url}, {title}, and {file} (a temp file with the input) are quoted for sh.
+1 = { name = "speak", run = "piper -m en_US-amy-medium --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
+2 = { name = "mpv", run = "mpv {url}", input = "none" }
+3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
+```
 
 ## Precedence
 
