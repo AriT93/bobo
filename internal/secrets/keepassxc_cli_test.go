@@ -46,7 +46,7 @@ esac`)
 		t.Fatalf("password not sent on stdin: %q", input)
 	}
 	args, _ := os.ReadFile(argsPath)
-	if strings.Contains(string(args), "master") || strings.Contains(string(args), "pw") {
+	if strings.Contains(string(args), "master") || strings.Contains(string(args), "fixture-password") {
 		t.Fatalf("secret in argv: %s", args)
 	}
 }

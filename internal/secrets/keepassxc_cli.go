@@ -70,7 +70,11 @@ func (c *KeePassXCCLI) run(ctx context.Context, args ...string) ([]byte, error) 
 	if c.Database == "" {
 		return nil, errors.New("KeePassXC database path is not configured (BOBO_KEEPASSXC_DATABASE)")
 	}
-	args = append(args, "--pw-stdin", "--key-file", c.KeyFile, c.Database)
+	args = append(args, "--pw-stdin")
+	if c.KeyFile != "" {
+		args = append(args, "--key-file", c.KeyFile)
+	}
+	args = append(args, c.Database)
 	args = compactArgs(args)
 	timeout := c.Timeout
 	if timeout <= 0 {
