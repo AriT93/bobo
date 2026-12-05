@@ -43,8 +43,8 @@ func NewHost(opts Options) (*Host, error) {
 func (h *Host) Alive() bool { return h.ctx.Err() == nil }
 
 // NewSession opens a fresh browser context with one tab. opts supplies the
-// per-session settings: AllowHeavyResources, Auth, AuthBlocked and Documents. Close
-// the result to dispose the context.
+// per-session settings: AllowHeavyResources, Auth, AuthBlocked, LocalAccess,
+// OnEvent and Documents. Close the result to dispose the context.
 func (h *Host) NewSession(opts Options) (*Browser, error) {
 	// Logging options belong to the browser connection, which sessions share.
 	tab, cancelTab := chromedp.NewContext(h.ctx, chromedp.WithNewBrowserContext())
@@ -57,6 +57,10 @@ func (h *Host) NewSession(opts Options) (*Browser, error) {
 	if err := b.watchNavigation(); err != nil {
 		b.Close()
 		return nil, fmt.Errorf("watch navigation: %w", err)
+	}
+	if err := b.watchSession(opts); err != nil {
+		b.Close()
+		return nil, err
 	}
 	if opts.Auth != nil {
 		b.OnAuthBlocked(opts.AuthBlocked)
