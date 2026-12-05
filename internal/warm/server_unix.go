@@ -261,9 +261,12 @@ func Do(req Request) (*Response, error) {
 		return nil, ErrNoDaemon
 	}
 	req.ProtocolVer = ProtocolVersion
-	if req.Archive == "" || req.Archive == "off" {
+	if req.Archive == "off" {
+		req.Archive = ""
+	}
+	if req.Archive == "" && !req.HTML {
 		// The default request still fits version 1.
-		req.ProtocolVer, req.Archive = 1, ""
+		req.ProtocolVer = 1
 	}
 	b, err := json.Marshal(req)
 	if err != nil || len(b) > MaxRequest {

@@ -47,7 +47,7 @@ func run(args []string) error {
 	var (
 		blockResources = flag.Bool("block-resources", true, "block Chromium image, media and font requests")
 		jsonOut        = flag.Bool("json", false, "with -dump, emit one JSON object")
-		format         = flag.String("format", "plain", "with -dump, output format: plain, md, or org (org also saves a file)")
+		format         = flag.String("format", "plain", "with -dump, output format: plain, md, html, or org (org also saves a file)")
 		dump           = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
 		maxChars       = flag.Int("max-chars", 0, "with -dump, limit each text or Markdown body to N characters at a line boundary")
 		offset         = flag.Int("offset", 0, "with -dump, start at character K, rounded down to the start of its line")
@@ -175,11 +175,14 @@ func run(args []string) error {
 	if (archiveSet && !*dump) || !validArchiveMode(*archiveMode) {
 		return cliError{2, fmt.Errorf("-archive requires -dump and accepts off, auto, or always")}
 	}
-	if (*format != "plain" && *format != "md" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
-		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain, md, or org, and cannot be combined with -json")}
+	if (*format != "plain" && *format != "md" && *format != "html" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
+		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain, md, html, or org, and cannot be combined with -json")}
 	}
 	if pagingSet && (!*dump || *format == "org" || (maxCharsSet && *maxChars <= 0) || *offset < 0) {
-		return cliError{2, fmt.Errorf("-max-chars and -offset require a plain, Markdown, or JSON dump; -max-chars must be positive and -offset nonnegative")}
+		return cliError{2, fmt.Errorf("-max-chars and -offset require a plain, Markdown, HTML, or JSON dump; -max-chars must be positive and -offset nonnegative")}
+	}
+	if (*links || *linksOnly) && *format == "html" {
+		return cliError{2, fmt.Errorf("-links and -links-only cannot be combined with -format html")}
 	}
 	if (*linksOnly || selectSet) && !*dump {
 		return cliError{2, fmt.Errorf("-links-only and -select require -dump")}
@@ -273,7 +276,7 @@ func run(args []string) error {
 		}
 		req := warm.Request{URLs: urls, Batch: batch != nil, Page: *page, Width: *width, Timeout: *timeout, Settle: *settle,
 			WaitFor: *waitFor, Archive: *archiveMode, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources,
-			Markdown: do.format == "md", MaxChars: do.paging.limit, Offset: do.paging.offset}
+			Markdown: do.format == "md", HTML: do.format == "html", MaxChars: do.paging.limit, Offset: do.paging.offset}
 		if u, ok := os.LookupEnv("BOBO_AUTH_USER"); ok {
 			req.AuthUser = &u
 		}
@@ -544,6 +547,13 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 	if botcheck.Blocked(res.Title, res.Plain) {
 		return res, cliError{5, errBotCheck}
 	}
+	if do.format == "html" {
+		// The source is wanted most when the rendered text is empty.
+		if do.sel != nil && parsed.SourceSelect(*do.sel) == "" {
+			return nil, cliError{4, fmt.Errorf("-select matched no elements")}
+		}
+		return res, nil
+	}
 	if strings.TrimSpace(strings.Join(res.Plain, "\n")) == "" {
 		if do.sel != nil {
 			return nil, cliError{4, fmt.Errorf("-select matched no visible content")}
@@ -648,7 +658,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 	if jsonOut {
 		return do.writeJSON(env.out, url, p.URL, res, p.Elapsed, p.HTTPStatus, p.Settled, snapshot.timestamp)
 	}
-	if err := do.writeBody(env.out, res); err != nil {
+	if err := do.writeBody(env.out, parsed, res); err != nil {
 		return cliError{3, fmt.Errorf("write output: %w", err)}
 	}
 	fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
@@ -733,7 +743,7 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 	worst, failed := 0, 0
 	for i, u := range urls {
 		da.begin(u)
-		p, _, res, snapshot, err := loadDumpPage(env, b, da, u, mode, width, do, timeout, settle, waitFor)
+		p, parsed, res, snapshot, err := loadDumpPage(env, b, da, u, mode, width, do, timeout, settle, waitFor)
 		if err != nil {
 			code := exitCode(err)
 			if code == 2 {
@@ -761,7 +771,7 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 				sep = "\n" + sep
 			}
 			if _, werr = io.WriteString(env.out, sep); werr == nil {
-				werr = do.writeBody(env.out, res)
+				werr = do.writeBody(env.out, parsed, res)
 			}
 			fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 		}
@@ -815,12 +825,12 @@ func writeLinksOnly(w io.Writer, res *reader.Result) error {
 	return err
 }
 
-func (do dumpOpts) writeBody(w io.Writer, res *reader.Result) error {
+func (do dumpOpts) writeBody(w io.Writer, parsed *reader.Parsed, res *reader.Result) error {
 	if do.paging == (dumpPaging{}) {
 		if do.linksOnly {
 			return writeLinksOnly(w, res)
 		}
-		if do.format != "md" {
+		if do.format != "md" && do.format != "html" {
 			return writePlain(w, res, do.links)
 		}
 	}
@@ -830,10 +840,21 @@ func (do dumpOpts) writeBody(w io.Writer, res *reader.Result) error {
 		body = linksDump(res)
 	case do.format == "md":
 		body = export.Markdown(res)
+	case do.format == "html":
+		body = htmlDump(parsed, do.sel)
 	default:
 		body = plainDump(res, do.links)
 	}
 	return do.paging.write(w, body)
+}
+
+// htmlDump is the -format html body: the captured DOM, or with -select the
+// outerHTML of each match.
+func htmlDump(parsed *reader.Parsed, sel *reader.Selector) string {
+	if sel != nil {
+		return parsed.SourceSelect(*sel)
+	}
+	return parsed.Source()
 }
 
 type cliError struct {
