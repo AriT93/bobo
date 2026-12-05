@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -53,8 +54,17 @@ func TestSiteRuleExamples(t *testing.T) {
 	}
 }
 
-func TestPrintConfigPreservesSiteRules(t *testing.T) {
-	const path = "contrib/sites.example.toml"
+func TestPrintConfigPreservesSiteRulesAndCommands(t *testing.T) {
+	general, err := os.ReadFile("contrib/config.example.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sites, err := os.ReadFile("contrib/sites.example.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("BOBO_OPENER", "")
+	path := writeConfig(t, string(general)+"\n"+string(sites))
 	want, _, err := config.Load(path, true)
 	if err != nil {
 		t.Fatal(err)
@@ -68,6 +78,18 @@ func TestPrintConfigPreservesSiteRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(got.Site, want.Site) {
-		t.Fatalf("round trip: got %#v, want %#v", got.Site, want.Site)
+		t.Errorf("site rules: got %#v, want %#v", got.Site, want.Site)
+	}
+	for key, command := range want.Commands {
+		if command.Input == "" {
+			command.Input = "text"
+			want.Commands[key] = command
+		}
+	}
+	if !reflect.DeepEqual(got.Commands, want.Commands) {
+		t.Errorf("commands: got %#v, want %#v", got.Commands, want.Commands)
+	}
+	if !reflect.DeepEqual(got.General.Opener, want.General.Opener) {
+		t.Errorf("opener: got %v, want %v", got.General.Opener, want.General.Opener)
 	}
 }

@@ -15,11 +15,13 @@
 ;; Commands:
 ;;   M-x bobo         read a URL or search in the *bobo* buffer
 ;;   M-x bobo-serve   start the warm browser daemon
+;;   M-x bobo-later   add the URL at point, or the page, to the tour
 ;;   `bobo-browse-url' can be used as `browse-url-browser-function'.
 ;;
 ;; In the buffer: RET follows a link, TAB/S-TAB move between links,
 ;; l/r go back/forward, g reloads, o opens a URL, & opens externally,
-;; c captures the page as an Org file (org-roam compatible).
+;; c captures the page as an Org file (org-roam compatible), t adds the
+;; link at point or the page to the bobo TUI's read-later tour.
 
 ;;; Code:
 
@@ -28,6 +30,7 @@
 (require 'cl-lib)
 (require 'seq)
 (require 'browse-url)
+(require 'thingatpt)
 
 (declare-function org-roam-db-update-file "org-roam-db")
 (defvar org-roam-directory)
@@ -112,7 +115,8 @@ list of VAR=VALUE strings added to the environment."
   "g" #'bobo-reload
   "o" #'bobo-open
   "&" #'bobo-open-external
-  "c" #'bobo-capture)
+  "c" #'bobo-capture
+  "t" #'bobo-later)
 
 (define-derived-mode bobo-mode special-mode "bobo"
   "Major mode for reading pages fetched by bobo.
@@ -268,6 +272,27 @@ MODE is nil for a new page (pushes history), `back', `forward' or
   (let ((url (or (bobo--link-at-point) bobo--final-url bobo--url)))
     (unless url (user-error "No URL"))
     (browse-url-default-browser url)))
+
+;;;###autoload
+(defun bobo-later (url)
+  "Add URL to the bobo read-later tour with `bobo -later'.
+Interactively, URL is the bobo link at point, else the URL at point,
+else the page shown in a bobo buffer.  Read it later in the bobo TUI
+with `.' or `bobo -tour'."
+  (interactive
+   (list (or (bobo--link-at-point)
+             (thing-at-point 'url t)
+             (and (derived-mode-p 'bobo-mode) (or bobo--final-url bobo--url))
+             (read-string "bobo later URL: "))))
+  (when (string-empty-p (string-trim (or url "")))
+    (user-error "No URL"))
+  (bobo--run
+   (list "-later" (string-trim url))
+   (lambda (code _so se)
+     (message "%s"
+              (if (= code 0)
+                  (string-trim se)
+                (bobo--error-message code se))))))
 
 ;;;###autoload
 (defun bobo-serve ()

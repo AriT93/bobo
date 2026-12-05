@@ -98,6 +98,11 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `E` | Export current view as Org |
 | `C` | Export as Org and open it in Emacs (needs `BOBO_EMACSCLIENT`) |
 | `y` | Copy selected link or page URL (OSC 52) |
+| `t` | Queue links to read later: `3`, `3-5`, `3,7` or `*` (see Tour) |
+| `.` | Open the next tour item and remove it from the tour |
+| `x` | Open selected link or page URL with `$BOBO_OPENER` (see below) |
+| `\|` | Pipe the view, or the visual selection, to a shell command |
+| `!` then `1`–`9` | Run a command from `[commands]` in the config file |
 | `v` / `V` | Start character / whole-line visual selection; repeat or Esc cancels |
 | `h j k l`, `w b e`, `0 $` | Move visual cursor by character, line, word, or to line edges |
 | `gg` / `G`, `ctrl+d/u`, `/` | Extend selection to top/bottom, by half page, or via find |
@@ -144,6 +149,28 @@ Privacy:
   recorded.
 - `-private` or `BOBO_PRIVATE=1` turns history off: nothing is read or
   written. `-private=false` overrides the variable.
+
+## Tour
+
+The tour is a read-later queue. Queue links now and read them one by one
+later, oldest first. The file is `$XDG_STATE_HOME/bobo/tour.tsv` (default
+`~/.local/state/bobo/tour.tsv`), mode 0600 in a 0700 directory.
+
+- `t` asks for links: a number (`3`), a range (`3-5`), a list (`3,7` or
+  `1 4-6`), or `*` for every link on the page. The status line shows
+  `queued 3 (tour: 7)`. A URL already in the tour is not added again.
+  Form controls are skipped.
+- `.` opens the next item and removes it from the tour. The status bar
+  shows `tour 7` while the tour is not empty.
+- `bobo -later URL...` adds URLs and exits. `bobo -later -urls-from FILE`
+  reads one URL per line (`-` for stdin).
+- `bobo -tour` starts the TUI at the next item.
+- `bobo -tour-list` prints `URL title`, next first. `bobo -tour-clear`
+  deletes the file.
+
+Each change is one appended line, so `-later` can add items while the TUI
+runs. URLs with a user name or password are not queued. `-private` does
+not affect the tour: you add to it on purpose.
 
 ## Selecting and pasting text
 
@@ -272,6 +299,7 @@ width = 80             # maximum text width; -width
 profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+opener = "xdg-open"    # command for x; $BOBO_OPENER
 
 [search]
 # Input that is not a URL, file, or host. One %s gets the query.
@@ -283,6 +311,13 @@ default = "https://html.duckduckgo.com/html/?q=%s"   # -search, $BOBO_SEARCH
 so = "https://stackoverflow.com/search?q=%s"
 mdn = "https://developer.mozilla.org/en-US/search?q=%s"
 gh = ""
+
+[commands]
+# Press ! and the digit. input is text (the view), selection, or none.
+# {url}, {title}, and {file} (a temp file with the input) are quoted for sh.
+1 = { name = "speak", run = "piper -m en_US-amy-medium --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
+2 = { name = "mpv", run = "mpv {url}", input = "none" }
+3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
 ```
 
 ### Per-site rules
@@ -321,6 +356,47 @@ Explicit `-page` (including `-page=false`), `-select`, `-wait-for`, and
 The TUI shows `[rule: …]` in the status line. Dumps and the warm daemon
 apply the same rules. Copy entries from
 [contrib/sites.example.toml](contrib/sites.example.toml) to opt in.
+
+## Shell commands
+
+`|` asks for a command and runs it with `sh -c`. The command gets the
+view's plain text on stdin, or the visual selection when one is active.
+`$BOBO_URL` and `$BOBO_TITLE` hold the page URL and title. The command
+runs in the background, so you can keep scrolling. `ctrl+c` stops it.
+When it ends, the status line shows the exit status and the last line
+of its output.
+
+```
+| wc -w
+| espeak-ng
+| wallabag add "$BOBO_URL"
+```
+
+The `[commands]` table in the config file binds `!1` to `!9`. `?` lists
+them by name.
+
+```toml
+[commands]
+1 = { name = "speak", run = "piper -m en_US-amy-medium --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
+2 = { name = "mpv", run = "mpv {url}", input = "none" }
+3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
+```
+
+- `input` is `text` (the default, the whole view), `selection` (needs
+  `v` or `V` first), or `none`.
+- `{url}`, `{title}`, and `{file}` are replaced with values quoted for
+  `sh`. Do not add quotes around them. `{file}` is a temporary file
+  (mode 0600) with the input text, removed when the command ends.
+- `interactive = true` gives the terminal to the command, as for an
+  editor or another browser, and redraws bobo when it exits. Such a
+  command reads the terminal, not the page text; use `{file}`.
+
+Only one background command runs at a time. Form fields show their
+labels, never their values, so typed passwords do not reach a command.
+
+`x` opens the selected link, or the page URL, with `$BOBO_OPENER` or
+`general.opener` (for example `xdg-open`, `open`, or `firefox`). The URL
+is the last argument; no shell is involved. bobo does not wait for it.
 
 ## 1Password
 

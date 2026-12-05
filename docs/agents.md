@@ -68,6 +68,9 @@ and never prints them. Missing or rejected credentials exit `3`.
 
 `-dump` never reads or writes the TUI's history file.
 
+To leave pages for a person to read later, run `bobo -later URL...`. It
+adds them to the TUI's tour and exits 0. It loads nothing.
+
 As root, add `-no-sandbox`. `bobo -serve &` keeps a browser warm for `-dump`
 calls and exits after 10 idle minutes. `-no-serve` forces a private browser.
 
