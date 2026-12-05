@@ -123,6 +123,7 @@ As root, for example in a container, add `-no-sandbox`.
   variables.
 - [docs/agents.md](docs/agents.md): `-dump`, JSON fields and exit codes
   for scripts and coding agents.
+- [docs/release.md](docs/release.md): release steps and Homebrew tap notes.
 - `man bobo` after installing the Debian package, or
   `man packaging/deb/bobo.1`.
 - [docs/linux-checks.md](docs/linux-checks.md): measured performance on
