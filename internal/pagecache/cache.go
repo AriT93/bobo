@@ -353,11 +353,7 @@ func (p Policy) withCache(write bool, fn func(*os.Root) error) error {
 	}
 	defer root.Close()
 	// Closing the file releases the advisory lock across processes.
-	flags := os.O_RDONLY
-	if write {
-		flags = os.O_CREATE | os.O_RDWR
-	}
-	lock, err := root.OpenFile(".lock", flags, 0o600)
+	lock, err := openLock(root, write)
 	if err != nil {
 		return err
 	}
@@ -366,6 +362,22 @@ func (p Policy) withCache(write bool, fn func(*os.Root) error) error {
 		return err
 	}
 	return fn(root)
+}
+
+// openLock opens the lock file, creating it for writers. On macOS, when
+// several openat(O_CREAT) calls race to create the same file, the losers can
+// fail with ENOENT although the directory exists. The file exists by then,
+// so a writer retries.
+func openLock(root *os.Root, write bool) (*os.File, error) {
+	if !write {
+		return root.OpenFile(".lock", os.O_RDONLY, 0)
+	}
+	for i := 0; ; i++ {
+		f, err := root.OpenFile(".lock", os.O_CREATE|os.O_RDWR, 0o600)
+		if err == nil || !errors.Is(err, fs.ErrNotExist) || i == 10 {
+			return f, err
+		}
+	}
 }
 
 func mkdir(root *os.Root, dir string) error {
