@@ -10,7 +10,6 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
 )
 
@@ -195,6 +194,7 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	m.cancel = cancel
 	seq, shown, mode := m.seq, m.cur.url, m.cur.mode
+	site := m.siteSnapshot()
 	m.loading, m.loadingTo = true, "form action"
 	return func() tea.Msg {
 		// Do not relay browser/page errors: they may quote a typed secret.
@@ -222,10 +222,10 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 		if err != nil {
 			return fail()
 		}
-		parsed, err := reader.Parse(page.HTML, page.URL, page.Title)
+		entry, err := site.entry(page, mode)
 		if err != nil {
 			return fail()
 		}
-		return loadedMsg{seq: seq, entry: &entry{url: page.URL, page: page, parsed: parsed, mode: mode}, reload: page.URL == shown}
+		return loadedMsg{seq: seq, entry: entry, reload: page.URL == shown}
 	}
 }

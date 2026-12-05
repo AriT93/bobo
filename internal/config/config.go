@@ -11,6 +11,8 @@ import (
 	"slices"
 
 	"github.com/BurntSushi/toml"
+
+	"git.turetzky.org/ari/bobo/internal/siterules"
 )
 
 // None as the config path disables the config file.
@@ -18,8 +20,9 @@ const None = "none"
 
 // File is the parsed config file. A nil pointer means the key is not set.
 type File struct {
-	General General `toml:"general"`
-	Search  Search  `toml:"search"`
+	General General          `toml:"general"`
+	Search  Search           `toml:"search"`
+	Site    []siterules.Spec `toml:"site"`
 }
 
 // General holds settings that also have a flag or environment variable.

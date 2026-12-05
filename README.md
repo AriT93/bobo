@@ -85,7 +85,7 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 |---|---|
 | `o` / `O` / `ctrl+l` | Open URL (`O`, `ctrl+l` prefill the current URL); up/down or tab pick a history match |
 | `H`, backspace / `L` | Back / forward (cached, no reload) |
-| `R` / `r` | Reload / toggle reader and page view |
+| `R` / `r` | Reload / toggle reader and page view (a site rule can limit the view to selected elements) |
 | `A` | Open the closest Wayback copy of the selected link or current page |
 | `j k`, arrows | Scroll a line |
 | space / `b` | Page down / up |
@@ -285,6 +285,43 @@ mdn = "https://developer.mozilla.org/en-US/search?q=%s"
 gh = ""
 ```
 
+### Per-site rules
+
+Add `[[site]]` tables to `config.toml` to set how a site loads and renders.
+The first matching table wins. Use `match` for a hostname and its
+subdomains, or `match_url` for a Go regular expression on the full URL.
+Host matching ignores case and port.
+
+```toml
+[[site]]
+match = "reddit.com"
+rewrite = ['^https://(www\.)?reddit\.com/(.*)$', 'https://old.reddit.com/$2']
+view = "page"
+wait_for = "div.thing"
+settle = "500ms"
+select = "div.sitetable"
+strip = [".promoted", "#sidebar"]
+```
+
+- `rewrite` replaces the first regex match. Use `$1` or `${name}` for
+  captures. The result must be an absolute HTTP or HTTPS URL without
+  credentials. bobo evaluates the rule once, before redirects.
+- `view` starts the page in `reader` or `page` view. `select` keeps only
+  matching CSS elements in page view, as `-select` does.
+- `strip` removes matching elements before extraction and pagination.
+- `wait_for` waits for a CSS selector in the loaded page, up to
+  `-timeout`. It replaces the DOM stability wait. `settle` sets the
+  stability window when there is no wait selector and accepts `0s`.
+
+Explicit `-page` (including `-page=false`), `-select`, `-wait-for`, and
+`-settle` take precedence over the corresponding rule settings.
+`-settle` also takes precedence over a rule's `wait_for`. With
+`-wait-for=`, bobo uses the stability wait.
+
+The TUI shows `[rule: …]` in the status line. Dumps and the warm daemon
+apply the same rules. Copy entries from
+[contrib/sites.example.toml](contrib/sites.example.toml) to opt in.
+
 ## 1Password
 
 Needs the 1Password CLI (`op`), signed in (desktop-app integration or
@@ -386,6 +423,7 @@ Plain `-dump` output is unchanged.
 | `next_url`, `prev_url` | strings: resolved pagination URLs from the full document, omitted individually when absent |
 | `archived_from` | string: original URL, present when a Wayback snapshot was used |
 | `archive_timestamp` | string: Wayback capture time in UTC (`YYYYMMDDhhmmss`), present when a snapshot was used |
+| `site_rule` | string: the matched rule’s `match` or `match_url` value, present when a rule matched |
 
 `http_status` and `settled` are appended after the original fields. `blocked`
 is appended after them and appears only as `true` on a bot-check page

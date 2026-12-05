@@ -226,7 +226,11 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 		return req, fmt.Errorf("bad request (limit %d bytes): %v", MaxRequest, err)
 	}
 	c.SetReadDeadline(time.Time{})
-	if req.ProtocolVer != ProtocolVersion && (req.ProtocolVer != 1 || req.Archive != "") {
+	switch {
+	case req.ProtocolVer == ProtocolVersion,
+		req.ProtocolVer == 2 && req.Site == nil,
+		req.ProtocolVer == 1 && req.Site == nil && req.Archive == "":
+	default:
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -261,9 +265,14 @@ func Do(req Request) (*Response, error) {
 		return nil, ErrNoDaemon
 	}
 	req.ProtocolVer = ProtocolVersion
-	if req.Archive == "" || req.Archive == "off" {
-		// The default request still fits version 1.
-		req.ProtocolVer, req.Archive = 1, ""
+	if req.Archive == "off" {
+		req.Archive = ""
+	}
+	if req.Site == nil {
+		req.ProtocolVer = 2
+		if req.Archive == "" {
+			req.ProtocolVer = 1
+		}
 	}
 	b, err := json.Marshal(req)
 	if err != nil || len(b) > MaxRequest {
@@ -278,8 +287,9 @@ func Do(req Request) (*Response, error) {
 		// browser can safely redo the dump.
 		return nil, ErrNoDaemon
 	}
-	// A version 1 daemon rejects the new field before starting the dump.
-	if req.Archive != "" && resp.ExitCode == 2 && strings.HasSuffix(resp.Error, `json: unknown field "archive"`) {
+	// Older daemons reject newer fields before starting the dump.
+	if resp.ExitCode == 2 && ((req.Archive != "" && strings.HasSuffix(resp.Error, `json: unknown field "archive"`)) ||
+		(req.Site != nil && strings.HasSuffix(resp.Error, `json: unknown field "site"`))) {
 		return nil, ErrNoDaemon
 	}
 	return &resp, nil

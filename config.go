@@ -10,7 +10,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BurntSushi/toml"
+
 	"git.turetzky.org/ari/bobo/internal/config"
+	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/ui"
 )
 
@@ -31,6 +34,8 @@ type settings struct {
 	keywords                  map[string]string // effective table, after validation
 	keywordSource             map[string]string // "default" or "config"
 	warnings                  []string
+	siteSpecs                 []siterules.Spec
+	siteRules                 siterules.Rules
 }
 
 // flagValues are the flag values that the config file can also set.
@@ -65,8 +70,12 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	if err != nil {
 		return nil, cliError{2, err}
 	}
+	rules, err := siterules.Compile(f.Site)
+	if err != nil {
+		return nil, cliError{2, fmt.Errorf("config %s: %w", path, err)}
+	}
 	g := f.General
-	s := &settings{path: path, warnings: warnings}
+	s := &settings{path: path, warnings: warnings, siteSpecs: f.Site, siteRules: rules}
 	if path != "" && !explicit {
 		if _, err := os.Stat(path); err != nil {
 			s.missing = true
@@ -175,6 +184,14 @@ func printConfig(w io.Writer, s *settings) error {
 	b.WriteString("\n[search.keywords]\n")
 	for _, name := range slices.Sorted(maps.Keys(s.keywords)) {
 		str(name, setting{s.keywords[name], s.keywordSource[name]})
+	}
+	if len(s.siteSpecs) > 0 {
+		b.WriteString("\n# Per-site rules from config, in matching order.\n")
+		if err := toml.NewEncoder(&b).Encode(struct {
+			Site []siterules.Spec `toml:"site"`
+		}{s.siteSpecs}); err != nil {
+			return err
+		}
 	}
 	_, err := io.WriteString(w, b.String())
 	return err

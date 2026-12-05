@@ -14,6 +14,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"git.turetzky.org/ari/bobo/internal/siterules"
 )
 
 const (
@@ -52,10 +54,17 @@ type Request struct {
 	AuthUser    *string       `json:"auth_user,omitempty"`
 	AuthPass    *string       `json:"auth_pass,omitempty"`
 	ProtocolVer int           `json:"v"`
+	Site        *SiteOptions  `json:"site,omitempty"`
+}
+
+// SiteOptions carries the client configuration and flag precedence.
+type SiteOptions struct {
+	Rules     []siterules.Spec    `json:"rules"`
+	Overrides siterules.Overrides `json:"overrides"`
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 2
+const ProtocolVersion = 3
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {
