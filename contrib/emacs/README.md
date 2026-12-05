@@ -44,6 +44,7 @@ To open `browse-url` and Org links in bobo:
 | `o` | `bobo-open` | Open another URL or search. |
 | `&` | `bobo-open-external` | Open the link at point, or the page, with `browse-url-default-browser`. |
 | `c` | `bobo-capture` | Save the page as an Org file. |
+| `t`, `M-x bobo-later` | `bobo-later` | Add the link at point, the URL at point, or the page to the bobo TUI's tour (`bobo -later`). |
 | `M-x bobo-serve` | `bobo-serve` | Start the warm browser daemon. |
 
 Fetches use the daemon when one is running.
