@@ -82,8 +82,10 @@ settle = '0s'
 	warm := check("/missing/chrome", source, srv.URL+"/view", srv.URL+"/unmatched")
 	private := check(dumpChrome(t), "-no-serve", source, srv.URL+"/view", srv.URL+"/unmatched")
 	for i, row := range warm {
-		delete(row, "elapsed_ms")
-		delete(private[i], "elapsed_ms")
+		for _, k := range []string{"elapsed_ms", "fetched_at"} {
+			delete(row, k)
+			delete(private[i], k)
+		}
 		if !reflect.DeepEqual(row, private[i]) {
 			t.Fatalf("warm %v differs from private %v", row, private[i])
 		}

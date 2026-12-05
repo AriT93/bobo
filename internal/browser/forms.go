@@ -153,6 +153,7 @@ func (b *Browser) FillField(ctx context.Context, origin string, f Field, text st
 		}
 		args = append(args, string(j))
 	}
+	b.private.Store(true)
 	res, err := chromedp.Run(runCtx, chromedp.Evaluate[string](fillJS+"("+strings.Join(args, ",")+")"))
 	if err != nil {
 		return fmt.Errorf("fill %s: %w", f.Selector, redact(err, text))
@@ -177,6 +178,7 @@ func (b *Browser) Submit(ctx context.Context, origin string, f Field) error {
 	runCtx, cancel := b.opCtx(ctx, 10*time.Second)
 	defer cancel()
 	args, _ := json.Marshal([]string{origin, f.Doc, f.Selector})
+	b.private.Store(true)
 	b.nav.markAction()
 	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](`((args) => {
  const [origin, doc, sel] = args;
@@ -239,6 +241,7 @@ func (b *Browser) Activate(ctx context.Context, f Field, option *string) error {
 	runCtx, cancel := b.opCtx(ctx, 10*time.Second)
 	defer cancel()
 	args, _ := json.Marshal([]any{f.Origin, f.Doc, f.Selector, option})
+	b.private.Store(true)
 	b.nav.markAction()
 	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](`((a) => {
  const [origin, doc, sel, value] = a;

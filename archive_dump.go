@@ -21,7 +21,7 @@ func validArchiveMode(mode string) bool {
 	return mode == "off" || mode == "auto" || mode == "always"
 }
 
-func loadDumpPage(env dumpIO, b *lazyBrowser, da *dumpAuth, target string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, dumpSnapshot, error) {
+func loadDumpPage(env *dumpIO, da *dumpAuth, target string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, dumpSnapshot, error) {
 	if rule.Settle != nil {
 		settle = *rule.Settle
 	}
@@ -29,7 +29,7 @@ func loadDumpPage(env dumpIO, b *lazyBrowser, da *dumpAuth, target string, mode 
 		waitFor = rule.WaitFor
 	}
 	load := func(u string) (*browser.Page, *reader.Parsed, *reader.Result, error) {
-		return loadRender(b, da, u, mode, width, do, timeout, settle, waitFor, rule)
+		return env.loadRender(da, u, mode, width, do, timeout, settle, waitFor, rule)
 	}
 	var livePage *browser.Page
 	var liveParsed *reader.Parsed

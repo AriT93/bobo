@@ -20,7 +20,20 @@ func (l BrowserLoader) loadSite(ctx context.Context, url string, settle *time.Du
 	return l.B.LoadWaitFor(ctx, url, l.Timeout, window, waitFor)
 }
 
-func loadWithSiteRule(ctx context.Context, loader Loader, url string, rule siterules.Rule) (*browser.Page, error) {
+// loadWithSiteRule loads url with the rule's settle and wait_for. fresh
+// (R) bypasses Chromium's own caches as well.
+func loadWithSiteRule(ctx context.Context, loader Loader, url string, rule siterules.Rule, fresh bool) (*browser.Page, error) {
+	if l, ok := loader.(BrowserLoader); ok && fresh {
+		window := l.Settle
+		if rule.Settle != nil {
+			window = *rule.Settle
+		}
+		page, err := l.B.LoadFresh(ctx, url, l.Timeout, window, rule.WaitFor)
+		if errors.Is(err, browser.ErrBadSelector) && rule.WaitFor != "" {
+			return nil, fmt.Errorf("site rule %q wait_for: %w", rule.ID, err)
+		}
+		return page, err
+	}
 	if rule.Settle != nil || rule.WaitFor != "" {
 		if l, ok := loader.(interface {
 			loadSite(context.Context, string, *time.Duration, string) (*browser.Page, error)

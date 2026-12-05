@@ -2,9 +2,9 @@
 //
 // A daemon (bobo -serve) owns the browser and listens on a Unix socket in a
 // per-user 0700 directory. A -dump client sends one size-limited JSON
-// Request and reads one JSON Response. The daemon runs every request in a
-// fresh browser context and keeps nothing from it, including credentials.
-// Chromium's DevTools port is never exposed.
+// Request and reads one JSON Response. Live loads use a fresh browser
+// context per request, with no retained credentials. Chromium's DevTools
+// port is never exposed.
 package warm
 
 import (
@@ -57,11 +57,18 @@ type Request struct {
 	AllowHeavy  bool          `json:"allow_heavy"`
 	AuthUser    *string       `json:"auth_user,omitempty"`
 	AuthPass    *string       `json:"auth_pass,omitempty"`
-	PDFLayout   bool          `json:"pdf_layout,omitempty"`
-	Pages       *string       `json:"pages,omitempty"`
-	PDFToText   *string       `json:"pdftotext,omitempty"`
 	ProtocolVer int           `json:"v"`
 	Site        *SiteOptions  `json:"site,omitempty"`
+	// Disk cache fields (protocol 5).
+	MaxAge        time.Duration `json:"max_age,omitempty"`
+	Offline       bool          `json:"offline,omitempty"`
+	CacheDir      string        `json:"cache_dir,omitempty"`
+	CacheMaxBytes int64         `json:"cache_max_bytes,omitempty"`
+
+	// PDF conversion fields (protocol 6).
+	PDFLayout bool    `json:"pdf_layout,omitempty"`
+	Pages     *string `json:"pages,omitempty"`
+	PDFToText *string `json:"pdftotext,omitempty"`
 }
 
 // SiteOptions carries the client configuration and flag precedence.
@@ -70,8 +77,14 @@ type SiteOptions struct {
 	Overrides siterules.Overrides `json:"overrides"`
 }
 
+// usesCache reports whether any disk cache field is set; those need
+// protocol 5.
+func (r Request) usesCache() bool {
+	return r.MaxAge != 0 || r.Offline || r.CacheDir != "" || r.CacheMaxBytes != 0
+}
+
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 5
+const ProtocolVersion = 6
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {

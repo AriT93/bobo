@@ -19,6 +19,8 @@ bobo -dump -json -archive auto URL       # try Wayback for failed or empty pages
 bobo -dump -json URL1 URL2                # several URLs, one object per line
 bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 bobo -dump -json -pages 3-5 manual.pdf    # original pages 3 through 5
+bobo -dump -json -max-age 1h URL          # reuse a recent disk snapshot
+bobo -dump -json -offline URL             # read a disk snapshot of any age
 ```
 
 When the text is empty or wrong, `-format html` shows the DOM after scripts
@@ -37,6 +39,8 @@ wait), `blocked` (`true` only on a bot check), and `next_url` and `prev_url`
 link, `[]` when none), and `doc_type` (`markdown` or `org`; omitted for
 HTML). For a document, `-page` returns the source text. Pagination, the canonical URL and feeds come from
 the full document and are available with `-select` and `-links-only`.
+`cached` appears only as `true` on a disk cache hit. `fetched_at` is the
+original capture time (UTC, RFC 3339).
 In a multi-URL run, a failed URL gives `{"url", "error"}`.
 
 PDFs add `doc_type: "pdf"` and `pages`, the total number of pages. Use
@@ -44,6 +48,19 @@ PDFs add `doc_type: "pdf"` and `pages`, the total number of pages. Use
 non-PDF exits `2`. Install Poppler (`poppler-utils` on Linux or
 `brew install poppler` on macOS). Missing Poppler exits `3`. Use
 `-pdf-layout` to preserve columns in tables.
+
+## Cached and offline dumps
+
+A normal dump fetches the page and saves eligible captures. Use `-max-age`
+to reuse recent captures, or `-offline` for a cache-only dump. A cache hit
+renders the saved page without opening a Chromium context, through the
+same site rules, archive fallback, `-format` and paging as a fresh load.
+HTML pages are cached as the captured DOM; Markdown and Org documents
+fetched over http(s) are cached as source text and converted again. PDFs
+and local files are never cached. An offline miss exits `3` with
+`not in cache`. Use `-no-cache` to disable reads and writes. Profile
+sessions and HTTP-authenticated pages are excluded. The daemon applies
+these flags per request.
 
 `-archive auto` also tries Wayback after HTTP 404 or 410. `-archive always`
 goes directly to Wayback. The default is `off`. A snapshot adds
@@ -85,7 +102,7 @@ selection, so a Markdown chunk can be resolved using the JSON links.
 |---|---|---|
 | 0 | Success | Use the output. |
 | 2 | Usage error | Fix the flags. The same call fails again. |
-| 3 | Load failure, `-wait-for` timeout, or other error | Read stderr. Retry once with a longer `-timeout`. |
+| 3 | Load failure, `-wait-for` timeout, offline cache miss, or other error | Read stderr. For a timeout, retry once with a longer `-timeout`. |
 | 4 | No visible content | Retry once with `-wait-for CSS` or `-page`. Then treat the page as empty. |
 | 5 | Bot check | Stop. Do not retry or work around it. |
 

@@ -226,7 +226,8 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 		return req, fmt.Errorf("bad request (limit %d bytes): %v", MaxRequest, err)
 	}
 	c.SetReadDeadline(time.Time{})
-	if req.ProtocolVer < 1 || req.ProtocolVer > ProtocolVersion || (req.Site != nil && req.ProtocolVer < 4) {
+	if req.ProtocolVer < 1 || req.ProtocolVer > ProtocolVersion || (req.Site != nil && req.ProtocolVer < 4) ||
+		(req.usesCache() && req.ProtocolVer < 5) {
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -260,17 +261,20 @@ func Do(req Request) (*Response, error) {
 	if uid, err := peerUID(uc); err == nil && uid != uint32(os.Geteuid()) {
 		return nil, ErrNoDaemon
 	}
-	req.ProtocolVer = 4
 	if req.Archive == "off" {
 		req.Archive = ""
 	}
-	if req.PDFLayout || req.Pages != nil || req.PDFToText != nil {
+	switch {
+	case req.PDFLayout || req.Pages != nil || req.PDFToText != nil:
 		req.ProtocolVer = ProtocolVersion
-	} else if req.Site == nil && !req.HTML {
+	case req.usesCache():
+		req.ProtocolVer = 5
+	case req.Site != nil || req.HTML:
+		req.ProtocolVer = 4
+	case req.Archive != "":
 		req.ProtocolVer = 2
-		if req.Archive == "" {
-			req.ProtocolVer = 1
-		}
+	default:
+		req.ProtocolVer = 1
 	}
 	b, err := json.Marshal(req)
 	if err != nil || len(b) > MaxRequest {

@@ -27,6 +27,10 @@ so = "https://stackoverflow.com/search?q=%s"
 mdn = "https://developer.mozilla.org/en-US/search?q=%s"
 gh = ""
 
+[cache]
+max_age = "30m"        # reuse disk snapshots this long (default 1h in the TUI, 0 for -dump); -max-age, $BOBO_MAX_AGE
+max_size = "200MB"     # evict the oldest snapshots above this size; $BOBO_CACHE_MAX_SIZE
+
 [commands]
 # Press ! and the digit. input is text (the view), selection, or none.
 # {url}, {title}, and {file} (a temp file with the input) are quoted for sh.

@@ -61,6 +61,15 @@ Write browser diagnostics to FILE (default $BOBO_LOG).
 Keep cookies and sessions in DIR between runs; "default" means
 $XDG_STATE_HOME/bobo/profile. The default is an ephemeral profile.
 .TP
+.BI \-max\-age " DURATION"
+Reuse disk snapshots up to this age (default 0 for dumps, 1h in the TUI).
+.TP
+.B \-offline
+Read pages only from the disk cache, regardless of age.
+.TP
+.B \-no\-cache
+Disable disk cache reads and writes.
+.TP
 .BI \-config " PATH"
 Config file (default $XDG_CONFIG_HOME/bobo/config.toml, or $BOBO_CONFIG).
 "none" turns it off.

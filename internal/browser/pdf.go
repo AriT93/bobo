@@ -69,9 +69,10 @@ func convertPDF(ctx context.Context, u *url.URL, body io.Reader, opts docs.Optio
 	if info.Meta.Title == "" {
 		info.Meta.Title = path.Base(u.Path)
 	}
+	end := time.Now()
 	return &Page{
 		URL: u.String(), Title: info.Meta.Title, HTML: content, Doc: info,
-		HTTPStatus: status, Settled: true, Elapsed: time.Since(start),
+		HTTPStatus: status, Settled: true, Elapsed: end.Sub(start), FetchedAt: end.UTC(),
 	}, nil
 }
 
