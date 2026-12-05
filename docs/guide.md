@@ -193,14 +193,40 @@ lists them. `bobo -dump -do 'fill 2=rust; submit 2' URL` fills and submits
 a form, then prints the result. See
 [agents.md](agents.md#forms-and-controls).
 
-### 1Password
+### Password managers
 
-Install the 1Password CLI (`op`) and sign in. Press `P` on a login page.
-bobo finds Login items for the page host, fills the form and submits it.
-For a two-step login, press `P` on each step. A one-time code comes from
-`op item get --otp`.
+Press `P` on a live login page. bobo fills and submits the form. When
+several saved logins match, pick one. On a multi-step login, press `P` on
+each step, including the one-time code page.
 
-Secrets go from `op` to the browser only. bobo never prints or logs them.
+Set `-secrets-provider`, `BOBO_SECRETS_PROVIDER`, or `provider` under
+`[secrets]`. The default, `auto`, uses 1Password if `op` is on PATH and
+KeePassXC otherwise.
+
+- **1Password.** Install `op` and sign in.
+- **KeePassXC.** Enable Browser Integration in KeePassXC and unlock the
+  database there. Use `-secrets-provider keepassxc` to select it explicitly.
+  The first `P` asks you to associate bobo in KeePassXC. Approve it and enter
+  a name such as `bobo`. Approve entry access if KeePassXC asks. KeePassXC
+  can ask again when bobo fetches the chosen login.
+
+bobo sends passwords and one-time codes to the browser without printing or
+logging them. KeePassXC handles its master password. bobo saves the
+association ID and identification key in
+`$XDG_STATE_HOME/bobo/keepassxc.json` with mode 0600.
+
+To check KeePassXC on Linux or macOS:
+
+1. Save two logins for an HTTPS test site in KeePassXC. Set up a TOTP on
+   one login if the site has a one-time code step.
+2. Run `bobo -secrets-provider keepassxc URL`, press `P`, and approve
+   the association and entry access in KeePassXC. Pick a login and check
+   that the form submits. Press `P` on the one-time code step.
+3. Restart bobo and check that the association is reused. Lock the
+   database and press `P` again to check the unlock message. Unlock it
+   and retry. Deny an entry access prompt and check that no form is filled.
+
+Bitwarden and pass/gopass are planned providers.
 
 ### HTTP authentication
 
@@ -213,7 +239,7 @@ Credentials stay in memory for the session, per origin.
 Sign-in pages from Okta, Microsoft and Google often change by
 themselves. bobo follows them.
 
-- **Waiting pages.** After a form action or a 1Password login, bobo
+- **Waiting pages.** After a form action or a saved login, bobo
   watches the page. The status line shows a spinner and
   `waiting for sign-in…`. When you approve a push on your phone, the page
   navigates and bobo shows the result. A number challenge updates in
@@ -464,6 +490,7 @@ fails with "No usable sandbox!".
 | `-profile DIR` | Keep cookies in DIR. | [Keep a session](#keep-a-session) |
 | `-login [URL]` | Sign in in visible Chrome, then exit when it closes. | [Sign in in a Chrome window](#sign-in-in-a-chrome-window) |
 | `-search URL` | Search URL with one `%s`. | [Search](#search) |
+| `-secrets-provider 1password\|keepassxc\|auto` | Pick the interactive password manager. | [Password managers](#password-managers) |
 | `-select CSS` | With `-dump`, render only matching elements. | [agents.md](agents.md) |
 | `-serve` | Run the warm browser daemon. | [agents.md](agents.md#warm-browser-daemon) |
 | `-serve-idle DUR` | With `-serve`, exit after this idle time. Default `10m`. | [agents.md](agents.md#warm-browser-daemon) |

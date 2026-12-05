@@ -13,7 +13,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/secrets"
 )
 
-func newAuthModel(t *testing.T, v Vault) (Model, *AuthBroker) {
+func newAuthModel(t *testing.T, v secrets.Vault) (Model, *AuthBroker) {
 	t.Helper()
 	b := NewAuthBroker()
 	m := New(Config{Loader: urlLoader{}, Vault: v, Auth: b})

@@ -92,7 +92,7 @@ Copies drop link markers unless bobo started with `-yank-markers`.
 | `enter` | Fill and submit a form field. In a textarea, add a newline. |
 | `ctrl+s` | Fill the field without submitting. |
 | `ctrl+enter` | Submit a textarea. |
-| `P` | Log in with 1Password. bobo fills and submits the form. |
+| `P` | Log in with the configured password manager. bobo fills and submits the form. |
 | `ctrl+w` | Switch between a sign-in popup and the page that opened it. `[popup]` in the status line marks the popup. |
 
 ## Help and quit

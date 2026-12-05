@@ -18,6 +18,9 @@ inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
 inbox_via_emacs = false     # append through emacsclient --eval
 wait_login = "2m"      # watch a sign-in page this long; -wait-login, $BOBO_WAIT_LOGIN
 
+[secrets]
+provider = "auto"      # -secrets-provider, $BOBO_SECRETS_PROVIDER
+
 [sso]
 local_access = []      # origins that may reach apps on this computer, e.g. ["https://*.okta.com"]
 

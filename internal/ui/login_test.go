@@ -84,11 +84,13 @@ type fakeVault struct {
 	otp   bool
 }
 
-func (v fakeVault) Find(context.Context, string) ([]secrets.Item, error) { return v.items, v.err }
-func (v fakeVault) Credentials(_ context.Context, id string) (secrets.Credentials, error) {
+func (v fakeVault) Find(context.Context, secrets.Lookup) ([]secrets.Item, error) {
+	return v.items, v.err
+}
+func (v fakeVault) Credentials(context.Context, secrets.Item) (secrets.Credentials, error) {
 	return secrets.Credentials{Username: "alice@example.test", Password: secrets.Secret(fakePW)}, nil
 }
-func (v fakeVault) OTP(context.Context, string) (secrets.Secret, error) { return "654321", nil }
+func (v fakeVault) OTP(context.Context, secrets.Item) (secrets.Secret, error) { return "654321", nil }
 
 var loginFields = []browser.Field{
 	{Form: 0, Selector: "#u", Type: "text", Name: "user", Autocomplete: "username", Visible: true},
@@ -263,7 +265,7 @@ func TestLoginStatuses(t *testing.T) {
 	}{
 		{"not signed in", &fakeBrowser{fields: loginFields}, fakeVault{err: secrets.ErrNotSignedIn}, "not signed in"},
 		{"not installed", &fakeBrowser{fields: loginFields}, fakeVault{err: secrets.ErrNotInstalled}, "not installed"},
-		{"no match", &fakeBrowser{fields: loginFields}, fakeVault{}, "no 1Password login matches"},
+		{"no match", &fakeBrowser{fields: loginFields}, fakeVault{}, "no saved login matches"},
 		{"no form", &fakeBrowser{}, fakeVault{items: []secrets.Item{{ID: "a"}}}, "no login form"},
 		{"scan error", &fakeBrowser{fieldsE: errors.New("boom")}, fakeVault{}, "boom"},
 	}

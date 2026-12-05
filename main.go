@@ -102,6 +102,7 @@ func run(args []string) error {
 		tourList     = flag.Bool("tour-list", false, "print the tour (URL title), next first, and exit")
 		tourClear    = flag.Bool("tour-clear", false, "delete the tour file and exit")
 	)
+	secretsProvider := flag.String("secrets-provider", secrets.ProviderAuto, "interactive password manager: 1password, keepassxc, or auto; $BOBO_SECRETS_PROVIDER")
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "usage: bobo [flags] [url | file | search terms]\n\n")
 		flag.PrintDefaults()
@@ -153,7 +154,7 @@ func run(args []string) error {
 		return historyCmd(os.Stdout, os.Stderr, history.New(path, false), *historyClear)
 	}
 	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
-		profile: *profile, search: *search, width: *width, maxAge: *maxAge, center: *center, pdfLayout: *pdfLayout, waitLogin: *waitLogin}, os.Getenv)
+		profile: *profile, search: *search, secretsProvider: *secretsProvider, width: *width, maxAge: *maxAge, center: *center, pdfLayout: *pdfLayout, waitLogin: *waitLogin}, os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -451,7 +452,7 @@ func run(args []string) error {
 	if !ok {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 	}
-	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, Center: *center, StartLoader: start, Documents: docOpts, Vault: &secrets.Client{},
+	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, Center: *center, StartLoader: start, Documents: docOpts, Vault: secrets.NewVault(cfg.secretsProvider.value),
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: siteOverrides,
 		Auth: broker, Cache: policy, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},

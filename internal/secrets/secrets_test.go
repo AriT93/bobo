@@ -30,7 +30,7 @@ locked)
   echo "[ERROR] 2026/11/27 11:51:45 connecting to desktop app: cannot connect to 1Password app, make sure it is running" >&2
   exit 1;;
 broken)
-  echo "[ERROR] 2026/11/27 11:51:45 something odd" >&2
+  echo "[ERROR] 2026/11/27 11:51:45 something odd: ` + fakePW + `" >&2
   echo "` + fakePW + `"
   exit 1;;
 esac
@@ -75,7 +75,7 @@ func TestSecretNeverPrints(t *testing.T) {
 
 func TestFindMatchesAndRanks(t *testing.T) {
 	fakeOp(t, "ok")
-	items, err := (&Client{}).Find(context.Background(), "https://www.example.com/signin?x=1")
+	items, err := (&Client{}).Find(context.Background(), Lookup{URL: "https://www.example.com/signin?x=1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,10 +91,10 @@ func TestFindMatchesAndRanks(t *testing.T) {
 	if items[0].Rank != 0 || items[1].Rank != 1 {
 		t.Errorf("ranks: %+v", items)
 	}
-	if none, _ := (&Client{}).Find(context.Background(), "https://nothing.test/"); len(none) != 0 {
+	if none, _ := (&Client{}).Find(context.Background(), Lookup{URL: "https://nothing.test/"}); len(none) != 0 {
 		t.Errorf("unexpected matches: %+v", none)
 	}
-	if none, _ := (&Client{}).Find(context.Background(), "file:///tmp/x.html"); len(none) != 0 {
+	if none, _ := (&Client{}).Find(context.Background(), Lookup{URL: "file:///tmp/x.html"}); len(none) != 0 {
 		t.Errorf("file URL matched: %+v", none)
 	}
 }
@@ -102,21 +102,21 @@ func TestFindMatchesAndRanks(t *testing.T) {
 func TestCredentialsAndArgv(t *testing.T) {
 	argv := fakeOp(t, "ok")
 	c := &Client{}
-	cr, err := c.Credentials(context.Background(), "aaa111")
+	cr, err := c.Credentials(context.Background(), Item{ID: "aaa111"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cr.Username != "alice@example.test" || cr.Password.Reveal() != fakePW {
 		t.Errorf("bad creds: %v", cr)
 	}
-	if _, err := c.OTP(context.Background(), "aaa111"); err != nil {
+	if _, err := c.OTP(context.Background(), Item{ID: "aaa111"}); err != nil {
 		t.Fatal(err)
 	}
 	log, _ := os.ReadFile(argv)
 	if strings.Contains(string(log), fakePW) || strings.Contains(string(log), "123456") {
 		t.Errorf("secret in argv: %s", log)
 	}
-	if _, err := c.Credentials(context.Background(), "--reveal"); err == nil {
+	if _, err := c.Credentials(context.Background(), Item{ID: "--reveal"}); err == nil {
 		t.Error("option-like id accepted")
 	}
 }
@@ -136,24 +136,24 @@ func TestNotSignedIn(t *testing.T) {
 		if st.SignedIn || st.Detail == "" {
 			t.Errorf("%s: status %+v", mode, st)
 		}
-		if _, err := c.Find(context.Background(), "https://example.com"); !errors.Is(err, ErrNotSignedIn) {
+		if _, err := c.Find(context.Background(), Lookup{URL: "https://example.com"}); !errors.Is(err, ErrNotSignedIn) {
 			t.Errorf("%s: Find err = %v", mode, err)
 		}
-		_, err := c.Credentials(context.Background(), "aaa111")
+		_, err := c.Credentials(context.Background(), Item{ID: "aaa111"})
 		if !errors.Is(err, ErrNotSignedIn) || strings.Contains(err.Error(), fakePW) {
 			t.Errorf("%s: Credentials err = %v", mode, err)
 		}
 	}
 }
 
-func TestErrorNeverIncludesStdout(t *testing.T) {
+func TestItemErrorNeverIncludesCommandOutput(t *testing.T) {
 	fakeOp(t, "broken")
-	_, err := (&Client{}).Credentials(context.Background(), "aaa111")
+	_, err := (&Client{}).Credentials(context.Background(), Item{ID: "aaa111"})
 	if err == nil || strings.Contains(err.Error(), fakePW) {
 		t.Errorf("err = %v", err)
 	}
-	if !strings.Contains(err.Error(), "something odd") {
-		t.Errorf("stderr missing: %v", err)
+	if !strings.Contains(err.Error(), "op item get failed") || strings.Contains(err.Error(), "something odd") {
+		t.Errorf("unsafe diagnostic: %v", err)
 	}
 }
 
@@ -168,7 +168,7 @@ func TestCheckSignedIn(t *testing.T) {
 func TestNotInstalled(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	c := &Client{}
-	if _, err := c.Find(context.Background(), "https://a.test"); !errors.Is(err, ErrNotInstalled) {
+	if _, err := c.Find(context.Background(), Lookup{URL: "https://a.test"}); !errors.Is(err, ErrNotInstalled) {
 		t.Errorf("err = %v", err)
 	}
 	if st := c.Check(context.Background()); st.SignedIn || st.Detail == "" {
@@ -184,7 +184,7 @@ func TestNoPasswordKeepsUsername(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
-	cr, err := (&Client{}).Credentials(context.Background(), "aaa111")
+	cr, err := (&Client{}).Credentials(context.Background(), Item{ID: "aaa111"})
 	if !errors.Is(err, ErrNoPassword) || cr.Username != "alice" {
 		t.Errorf("cr=%v err=%v", cr, err)
 	}

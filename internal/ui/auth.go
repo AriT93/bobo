@@ -75,7 +75,7 @@ func (b *AuthBroker) wait() tea.Cmd {
 	return func() tea.Msg { return authRequestMsg{<-b.ch} }
 }
 
-// authLookupMsg carries the 1Password search for a challenge's origin.
+// authLookupMsg carries the password manager search for a challenge's origin.
 type authLookupMsg struct {
 	req    *AuthRequest
 	origin string
@@ -135,7 +135,7 @@ func (m *Model) enqueueAuth(req *AuthRequest) tea.Cmd {
 	return m.beginAuth()
 }
 
-// beginAuth starts the next queued challenge: offer 1Password first, then
+// beginAuth starts the next queued challenge: offer saved logins first, then
 // fall back to the username/password prompts.
 func (m *Model) beginAuth() tea.Cmd {
 	if m.authReq != nil || len(m.authQueue) == 0 {
@@ -154,7 +154,7 @@ func (m *Model) beginAuth() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		items, err := vault.Find(ctx, origin)
+		items, err := vault.Find(ctx, secrets.Lookup{URL: origin, HTTPAuth: true})
 		return authLookupMsg{req: req, origin: origin, items: items, err: err}
 	}
 }
@@ -181,7 +181,7 @@ func (m *Model) handleAuthCreds(msg authCredsMsg) tea.Cmd {
 		if errors.Is(msg.err, secrets.ErrNotInstalled) || errors.Is(msg.err, secrets.ErrNotSignedIn) {
 			m.setStatus(loginErrText(msg.err), true)
 		} else {
-			m.setStatus("1Password item unusable; enter credentials", true)
+			m.setStatus("saved login unavailable; enter credentials", true)
 		}
 		return m.promptAuthUser()
 	}
@@ -194,7 +194,7 @@ func (m *Model) fetchAuthCreds(req *AuthRequest, item secrets.Item) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		cr, err := vault.Credentials(ctx, item.ID)
+		cr, err := vault.Credentials(ctx, item)
 		return authCredsMsg{req: req, user: cr.Username, pass: cr.Password, err: err}
 	}
 }

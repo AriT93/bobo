@@ -25,13 +25,6 @@ type Filler interface {
 	CurrentURL(ctx context.Context) (string, error)
 }
 
-// Vault looks up logins. *secrets.Client satisfies it.
-type Vault interface {
-	Find(ctx context.Context, pageURL string) ([]secrets.Item, error)
-	Credentials(ctx context.Context, id string) (secrets.Credentials, error)
-	OTP(ctx context.Context, id string) (secrets.Secret, error)
-}
-
 // Fill/Submit/FormFields/Snapshot let BrowserLoader act as a Filler.
 func (l BrowserLoader) FormFields(ctx context.Context) ([]browser.Field, error) {
 	return l.B.FormFields(ctx)
@@ -152,9 +145,9 @@ func (p *picker) visible() []secrets.Item {
 }
 
 func (p *picker) lines(origin string) []string {
-	title, hint := "1Password logins for "+origin, "type to filter · ↑/↓ or ctrl+n/p move · enter fills and submits · esc cancels"
+	title, hint := "Saved logins for "+origin, "type to filter · ↑/↓ or ctrl+n/p move · enter fills and submits · esc cancels"
 	if p.auth != nil {
-		title = "1Password logins for HTTP authentication at " + authLabel(p.auth.Challenge)
+		title = "Saved logins for HTTP authentication at " + authLabel(p.auth.Challenge)
 		hint = "type to filter · ↑/↓ or ctrl+n/p move · enter signs in · esc types credentials instead"
 	}
 	lines := []string{
@@ -279,11 +272,11 @@ func (m *Model) startLogin() tea.Cmd {
 		return nil
 	}
 	if m.cur.page != nil && m.cur.page.Cached {
-		m.setStatus("reload (R) before using 1Password", true)
+		m.setStatus("reload (R) before using a saved login", true)
 		return nil
 	}
 	if m.cfg.Vault == nil {
-		m.setStatus("1Password support is not configured", true)
+		m.setStatus("password manager is not configured", true)
 		return nil
 	}
 	filler, ok := m.loader.(Filler)
@@ -298,7 +291,7 @@ func (m *Model) startLogin() tea.Cmd {
 	m.cancel = cancel
 	m.seq++
 	seq := m.seq
-	m.loading, m.loadingTo = true, "1Password"
+	m.loading, m.loadingTo = true, "looking up saved logins"
 	m.setStatus("", false)
 	vault, shown := m.cfg.Vault, m.cur.url
 	return func() tea.Msg {
@@ -333,7 +326,7 @@ func (m *Model) startLogin() tea.Cmd {
 		if plan.Kind == planNone {
 			return loginLookupMsg{seq: seq, err: errors.New("no login form found on this page")}
 		}
-		items, err := vault.Find(ctx, pageURL)
+		items, err := vault.Find(ctx, secrets.Lookup{URL: pageURL})
 		return loginLookupMsg{seq: seq, plan: plan, items: items, origin: origin, err: err}
 	}
 }
@@ -348,7 +341,7 @@ func (m *Model) handleLookup(msg loginLookupMsg) tea.Cmd {
 		return nil
 	}
 	if len(msg.items) == 0 {
-		m.setStatus("no 1Password login matches "+msg.origin, true)
+		m.setStatus("no saved login matches "+msg.origin, true)
 		return nil
 	}
 	if last := m.lastItem[msg.origin]; last != "" {
@@ -435,7 +428,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 	m.cancel = cancel
 	m.seq++
 	seq := m.seq
-	m.loading, m.loadingTo = true, "1Password login: "+item.Title
+	m.loading, m.loadingTo = true, "signing in"
 	m.lastItem[origin] = item.ID
 	mode := m.mode
 	site := m.siteSnapshot()
@@ -447,7 +440,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 		var submitField browser.Field
 		switch plan.Kind {
 		case planOTP:
-			code, err := vault.OTP(ctx, item.ID)
+			code, err := vault.OTP(ctx, item)
 			if err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
@@ -459,7 +452,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 			}
 			submitField = *plan.OTP
 		case planUserOnly:
-			cr, err := vault.Credentials(ctx, item.ID)
+			cr, err := vault.Credentials(ctx, item)
 			if err != nil && !errors.Is(err, secrets.ErrNoPassword) {
 				return loadedMsg{seq: seq, err: err}
 			}
@@ -474,7 +467,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 			}
 			submitField = *plan.User
 		default:
-			cr, err := vault.Credentials(ctx, item.ID)
+			cr, err := vault.Credentials(ctx, item)
 			if err != nil {
 				return loadedMsg{seq: seq, err: err}
 			}
