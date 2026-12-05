@@ -4,56 +4,81 @@ bobo \- reader-mode terminal browser using headless Chromium
 .SH SYNOPSIS
 .B bobo
 [\fIOPTIONS\fR] [\fIURL\fR | \fIFILE\fR | \fISEARCH TERMS\fR...]
+.br
+.B bobo \-dump
+[\fIOPTIONS\fR] \fIURL\fR...
 .SH DESCRIPTION
 bobo opens pages in reader mode in the terminal. JavaScript runs in headless
-Chromium and Readability extracts the article. With no argument it starts
-empty; press
+Chromium. Readability extracts the article. With no argument, bobo starts
+empty. Press
 .B o
-to open a URL. Anything that is not a URL or file is treated as a search.
-Press
+to open a URL. Anything that is not a URL, file or host is a search.
+"wk: typewriter" searches with a keyword. Press
 .B ?
-for key help and
+for keys and
 .B q
 to quit.
+.PP
+bobo also reads Markdown, Org and PDF files and URLs. PDFs need
+.BR pdftotext (1)
+and
+.BR pdfinfo (1)
+from Poppler.
 .SH OPTIONS
-.TP
-.B \-dump
-Render the page to stdout and exit (no TUI).
-.TP
-.B \-links
-With \-dump, append the numbered link list.
-.TP
-.B \-json
-With \-dump, emit one JSON object.
-.TP
-.BI \-format " plain|org"
-With \-dump, output format. org also saves a file under $BOBO_EXPORT_DIR
-(default: current directory).
+.SS Reading
 .TP
 .B \-page
-Start in page view instead of reader view.
+Start in page view instead of reader view. Overrides a site rule's view.
 .TP
 .BI \-width " N"
 Maximum text width (default 80).
 .TP
+.B \-center
+Center the text column in the interactive reader.
+.TP
+.BI \-images " auto|on|off"
+Inline images. auto probes for Kitty graphics (default auto).
+.TP
+.BI \-colors " auto|truecolor|256|16|none"
+Color depth. none keeps bold and reverse (default auto).
+.TP
+.BI \-search " URL"
+Search URL with one %s for the query (default DuckDuckGo HTML).
+.TP
+.B \-yank\-markers
+Keep numbered link markers when copying a visual selection.
+.TP
+.B \-pdf\-layout
+Keep PDF columns and tables. By default PDF text reflows.
+.TP
+.B \-private
+Do not read or write history.
+.SS Browser
+.TP
 .BI \-chrome " PATH"
-Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME).
+Chromium or Chrome binary (default: auto-detect).
 .TP
 .B \-no\-sandbox
-Pass \-\-no\-sandbox to Chromium (needed as root).
+Pass \-\-no\-sandbox to Chromium. Needed as root.
 .TP
 .BI \-timeout " DURATION"
 Page load timeout (default 30s).
 .TP
 .BI \-settle " DURATION"
-Extra time for late scripts to change the DOM (default 2s).
+Extra time for late scripts to change the DOM (default 2s). Overrides
+site rule timing.
 .TP
-.BI \-log " FILE"
-Write browser diagnostics to FILE (default $BOBO_LOG).
+.B \-block\-resources
+Block Chromium image, media and font requests (default true).
+Use \-block\-resources=false to allow them.
 .TP
 .BI \-profile " DIR"
-Keep cookies and sessions in DIR between runs; "default" means
-$XDG_STATE_HOME/bobo/profile. The default is an ephemeral profile.
+Keep cookies and sessions in DIR between runs. "default" means
+$XDG_STATE_HOME/bobo/profile. Empty is a fresh profile per run.
+.TP
+.BI \-log " FILE"
+Write browser diagnostics to FILE.
+.SS Cache
 .TP
 .BI \-max\-age " DURATION"
 Reuse disk snapshots up to this age (default 0 for dumps, 1h in the TUI).
@@ -63,44 +88,210 @@ Read pages only from the disk cache, regardless of age.
 .TP
 .B \-no\-cache
 Disable disk cache reads and writes.
+.SS Dump
+.TP
+.B \-dump
+Render the page to stdout and exit. No TUI.
+.TP
+.BI \-format " plain|md|html|org"
+With \-dump, the output format (default plain). md is unwrapped Markdown.
+html is the DOM after scripts. org also saves a file under $BOBO_EXPORT_DIR.
+.TP
+.B \-json
+With \-dump, print one JSON object per URL.
+.TP
+.B \-links
+With \-dump, append the numbered link list.
+.TP
+.B \-links\-only
+With \-dump, print only the numbered links ("N URL text").
+.TP
+.BI \-select " CSS"
+With \-dump, render only elements matching the selector, in page view.
+.TP
+.BI \-wait\-for " CSS"
+With \-dump, wait for the selector up to \-timeout. An empty value clears
+a site rule's selector.
+.TP
+.BI \-max\-chars " N"
+With \-dump, limit each text or Markdown body to N characters at a line
+boundary.
+.TP
+.BI \-offset " K"
+With \-dump, start at character K, rounded down to the start of its line.
+.TP
+.BI \-pages " N|N-M"
+With \-dump on a PDF, extract one page or an inclusive range.
+.TP
+.BI \-archive " off|auto|always"
+With \-dump, use Wayback Machine snapshots (default off). auto tries one
+after a failed load, a 404 or 410, or an empty page.
+.TP
+.BI \-urls\-from " FILE"
+With \-dump or \-later, read URLs from FILE, one per line. \- is stdin.
+.TP
+.B \-capture
+With \-dump \-format org, also open the saved file in Emacs.
+.TP
+.B \-serve
+Run a warm browser daemon that \-dump reuses.
+.TP
+.BI \-serve\-idle " DURATION"
+With \-serve, exit after this long with no requests (default 10m).
+.TP
+.B \-no\-serve
+With \-dump, do not use the warm browser daemon.
+.SS History and tour
+.TP
+.B \-history
+Print visited pages (time URL title), newest first, and exit.
+.TP
+.B \-history\-clear
+Delete the history file and exit.
+.TP
+.B \-later
+Add the URLs to the read-later tour and exit.
+.TP
+.B \-tour
+Start at the next tour item and remove it from the tour.
+.TP
+.B \-tour\-list
+Print the tour (URL title), next first, and exit.
+.TP
+.B \-tour\-clear
+Delete the tour file and exit.
+.SS Other
 .TP
 .BI \-config " PATH"
-Config file (default $XDG_CONFIG_HOME/bobo/config.toml, or $BOBO_CONFIG).
-"none" turns it off.
+Config file. "none" turns it off.
 .TP
 .B \-print\-config
 Print the effective config with the source of each value, then exit.
 .TP
 .B \-version
-Print version and exit.
+Print the version and exit.
+.TP
+.B \-help
+Print the flags and exit.
 .SH EXIT STATUS
-0 success; 2 usage error; 3 load or other operational error; 4 dump has no
-visible body content.
+.TP
+.B 0
+Success, including \-help and \-version.
+.TP
+.B 2
+Usage error: a bad flag, value or combination. The same call fails again.
+.TP
+.B 3
+Load failure, \-wait\-for timeout, offline cache miss, or other error.
+.TP
+.B 4
+The dump has no visible content, or \-select matched nothing.
+.TP
+.B 5
+The page is a bot check. bobo does not try to get past it.
+.PP
+A run with several URLs exits 3 if any failed, else 4 if any had no content.
 .SH ENVIRONMENT
+A flag beats an environment variable. An environment variable beats the
+config file. An empty variable counts as unset.
+.TP
+.BR BOBO_AUTH_USER ", " BOBO_AUTH_PASS
+HTTP basic auth for \-dump. Sent only to the requested URL's origin.
+.TP
+.B BOBO_CACHE_MAX_SIZE
+Disk cache size limit, such as 200MB (default 200MB).
+.TP
+.B BOBO_CENTER
+Set to 1 to center the text column.
 .TP
 .B BOBO_CHROME
 Browser binary.
 .TP
-.B BOBO_LOG
-Diagnostics log file.
-.TP
-.B BOBO_EXPORT_DIR
-Directory for Org exports.
-.TP
-.B BOBO_INBOX
-Org file that visual-mode a appends selections to. Default:
-inbox.org in BOBO_EXPORT_DIR.
+.B BOBO_COLORS
+Color depth.
 .TP
 .B BOBO_CONFIG
 Config file path, or "none".
+.TP
+.B BOBO_EMACSCLIENT
+emacsclient command for C and \-capture. Split on whitespace, run without
+a shell.
+.TP
+.B BOBO_EXPORT_DIR
+Directory for Org and HTML exports (default: current directory).
+.TP
+.B BOBO_IMAGES
+Inline images: auto, on or off.
+.TP
+.B BOBO_INBOX
+Org file that visual-mode a appends to (default: inbox.org in
+BOBO_EXPORT_DIR).
+.TP
+.B BOBO_LOG
+Diagnostics log file.
+.TP
+.B BOBO_MAX_AGE
+Disk cache age.
+.TP
+.B BOBO_OPENER
+Command that x runs with the URL as its last argument.
+.TP
+.B BOBO_ORG_FILETAGS
+Tags for #+filetags: in Org exports (default :web:).
+.TP
+.B BOBO_ORG_SETUPFILE
+Path for #+SETUPFILE: in Org exports.
+.TP
+.B BOBO_PDF_LAYOUT
+Set to true to keep PDF columns.
+.TP
+.B BOBO_PDFTOTEXT
+pdftotext executable for PDF text extraction.
+.TP
+.B BOBO_PRIVATE
+Set to 1 to turn history off.
+.TP
+.B BOBO_SEARCH
+Search URL with one %s.
+.TP
+.B BOBO_SUBSCRIBE_CMD
+Shell command for s in page info. The feed URL is $1.
+.TP
+.BR XDG_CACHE_HOME ", " XDG_CONFIG_HOME ", " XDG_RUNTIME_DIR ", " XDG_STATE_HOME
+Base directories for the files below.
+.PP
+bobo sets
+.B BOBO_URL
+and
+.B BOBO_TITLE
+for commands run with | and !.
 .SH FILES
 .TP
-.I ~/.config/bobo/config.toml
-Config file ($XDG_CONFIG_HOME/bobo/config.toml). Sets search keywords such
-as "wk: typewriter" and defaults for some flags. A flag beats an
-environment variable, which beats the file.
+.I $XDG_CONFIG_HOME/bobo/config.toml
+Config file (default ~/.config/bobo/config.toml).
+.TP
+.I $XDG_STATE_HOME/bobo/history.tsv
+History (default ~/.local/state/bobo/history.tsv).
+.TP
+.I $XDG_STATE_HOME/bobo/tour.tsv
+Read-later tour.
+.TP
+.I $XDG_STATE_HOME/bobo/profile
+Profile for \-profile default.
+.TP
+.I $XDG_CACHE_HOME/bobo/pages
+Disk cache (default ~/.cache/bobo/pages).
+.TP
+.I $XDG_RUNTIME_DIR/bobo/bobo.sock
+Warm daemon socket. Without XDG_RUNTIME_DIR it is
+$XDG_STATE_HOME/bobo/run/bobo.sock.
 .SH SEE ALSO
 .BR chromium (1),
-.BR op (1)
+.BR op (1),
+.BR pdftotext (1),
+.BR emacsclient (1)
+.PP
+The user guide, key and config references are in the docs/ directory of
+the source tree.
 .SH AUTHOR
 Ari Turetzky <ari@turetzky.org>
