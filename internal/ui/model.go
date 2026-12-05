@@ -65,6 +65,9 @@ type Config struct {
 	// StartLoader, when set, creates the Loader in the background on the
 	// first load so the UI appears before Chromium has started.
 	StartLoader func() (Loader, error)
+	// VisibleLogin releases the current loader and waits for Chrome to close.
+	VisibleLogin      func(string) error
+	VisibleLoginError error
 	// Vault enables the P (1Password login) key when non-nil.
 	Vault Vault
 	// LoginTimeout and LoginSettle bound the wait for the page after a
@@ -183,6 +186,7 @@ type Model struct {
 	statusErr           bool
 	statusVersion       uint64
 	loading             bool
+	signingIn           bool
 	loadingTo           string
 	failedArchiveTarget string
 	seq                 int
@@ -691,11 +695,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.tourNext()
 
 	case loadedMsg:
-		if msg.loader != nil && m.loader == nil {
-			m.loader = msg.loader
-		}
 		if msg.seq != m.seq {
 			return m, nil // superseded
+		}
+		if msg.loader != nil && m.loader == nil {
+			m.loader = msg.loader
 		}
 		m.loading = false
 		m.tourLen = m.cfg.Tour.Len() // -later may have added items
@@ -777,6 +781,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case tea.PasteMsg:
+		if m.signingIn {
+			return m, nil
+		}
 		m.bracketKey = ""
 		return m.paste(msg)
 
@@ -786,7 +793,19 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case loginLookupMsg:
 		return m, m.handleLookup(msg)
 
+	case visibleLoginMsg:
+		m.signingIn = false
+		if msg.err != nil {
+			m.setStatus(msg.err.Error(), true)
+			return m, nil
+		}
+		return m, m.load(msg.url, true)
+
 	case authRequestMsg:
+		if m.signingIn {
+			msg.req.answer(browser.AuthResponse{Cancel: true})
+			return m, m.cfg.Auth.wait()
+		}
 		return m, tea.Batch(m.enqueueAuth(msg.req), m.cfg.Auth.wait())
 	case authLookupMsg:
 		return m, m.handleAuthLookup(msg)
@@ -794,6 +813,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handleAuthCreds(msg)
 
 	case tea.KeyPressMsg:
+		if m.signingIn {
+			switch msg.String() {
+			case "q", "ctrl+c":
+				return m.updateKey(msg)
+			default:
+				return m, nil
+			}
+		}
 		if m.form != nil || m.pick != nil || m.inputKind != inputNone {
 			m.bracketKey = ""
 		}
@@ -984,6 +1011,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.goBack()
 	case "L", "shift+l", "alt+right":
 		m.goForward()
+	case "B", "shift+b":
+		if !m.showHelp {
+			return m, m.startVisibleLogin()
+		}
 	case "R", "shift+r", "ctrl+r":
 		if m.cfg.Cache.Offline {
 			m.setStatus("reload unavailable in offline mode", true)
@@ -1308,6 +1339,8 @@ func (m Model) View() tea.View {
 	var bottom string
 	vp := m.vp
 	switch {
+	case m.signingIn:
+		bottom = styleDim.Render(truncate("signing in in Chrome window…", m.width))
 	case m.inputKind != inputNone:
 		bottom = m.input.View()
 		if m.inputKind == inputOpen {
@@ -1441,6 +1474,7 @@ const helpText = `Keys
   ctrl+s           fill only in form editor (enter submits)
   ctrl+enter       submit textarea (enter adds newline)
   P                log in with 1Password (fills and submits the form)
+  B                sign in in visible Chrome with a persistent profile
 
   /                find on page    n  N   next / previous match
   ?                toggle help     q      quit

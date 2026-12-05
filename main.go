@@ -11,9 +11,12 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"os/signal"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -53,6 +56,7 @@ func run(args []string) error {
 		jsonOut        = flag.Bool("json", false, "with -dump, emit one JSON object")
 		format         = flag.String("format", "plain", "with -dump, output format: plain, md, html, or org (org also saves a file)")
 		dump           = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
+		login          = flag.Bool("login", false, "sign in with visible Chrome on a persistent profile")
 		maxChars       = flag.Int("max-chars", 0, "with -dump, limit each text or Markdown body to N characters, cut at a line boundary where possible")
 		offset         = flag.Int("offset", 0, "with -dump, start at character K, rounded down to the start of its line")
 		links          = flag.Bool("links", false, "with -dump, append the numbered link list")
@@ -106,6 +110,29 @@ func run(args []string) error {
 		}
 		return cliError{2, err}
 	}
+	set := map[string]bool{}
+	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
+	var loginURL string
+	if *login {
+		if *private {
+			return cliError{2, errors.New("-login cannot be combined with -private or BOBO_PRIVATE")}
+		}
+		for name := range set {
+			switch name {
+			case "login", "private", "profile", "chrome", "config", "no-sandbox":
+			default:
+				return cliError{2, fmt.Errorf("-login cannot be combined with -%s", name)}
+			}
+		}
+		var err error
+		loginURL, err = loginTarget(flag.Args())
+		if err != nil {
+			return err
+		}
+		if err := checkLoginDisplay(runtime.GOOS, os.Getenv); err != nil {
+			return cliError{2, err}
+		}
+	}
 	if *showVer {
 		fmt.Println("bobo", version)
 		return nil
@@ -123,8 +150,6 @@ func run(args []string) error {
 		}
 		return historyCmd(os.Stdout, os.Stderr, history.New(path, false), *historyClear)
 	}
-	set := map[string]bool{}
-	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
 	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
 		profile: *profile, search: *search, width: *width, maxAge: *maxAge, center: *center, pdfLayout: *pdfLayout}, os.Getenv)
 	if err != nil {
@@ -132,6 +157,12 @@ func run(args []string) error {
 	}
 	for _, w := range cfg.warnings {
 		fmt.Fprintln(os.Stderr, "bobo:", w)
+	}
+	if *login {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return loginCommand(ctx, loginURL, cfg.profile.value, browser.Options{ExecPath: *chrome, NoSandbox: *noSandbox},
+			os.Stdout, browser.VisibleLogin)
 	}
 	if *printCfg {
 		return printConfig(os.Stdout, cfg)
@@ -387,11 +418,23 @@ func run(args []string) error {
 		return ui.BrowserLoader{B: br, Timeout: *timeout, Settle: *settle}, br, nil
 	}}
 	start := owner.Start
+	loginCtx, cancelLogin := context.WithCancel(context.Background())
+	defer cancelLogin()
+	loginErr := visibleLoginAvailability(*private, *offline, profileDir)
+	var visibleLogin func(string) error
+	if loginErr == nil {
+		visibleLogin = func(target string) error {
+			return owner.signIn(loginCtx, func() error {
+				return browser.VisibleLogin(loginCtx, bopts, target)
+			})
+		}
+	}
 	imgMode, ok := ui.ParseImageMode(cfg.images.value)
 	if !ok {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, Center: *center, StartLoader: start, Documents: docOpts, Vault: &secrets.Client{},
+		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: siteOverrides,
 		Auth: broker, Cache: policy, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
 		History:   openHistory(*private),
@@ -406,6 +449,7 @@ func run(args []string) error {
 		popts = append(popts, tea.WithColorProfile(*colors))
 	}
 	_, err = tea.NewProgram(m, popts...).Run()
+	cancelLogin()
 	owner.Close()
 	return err
 }
@@ -602,6 +646,10 @@ func (o *browserOwner) Close() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.closed = true
+	o.closeBrowser()
+}
+
+func (o *browserOwner) closeBrowser() {
 	if o.closer != nil {
 		o.closer.Close()
 		o.closer, o.loader = nil, nil

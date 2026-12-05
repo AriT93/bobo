@@ -34,7 +34,7 @@ const (
 // to a private browser.
 var ErrNoDaemon = errors.New("no warm browser daemon")
 
-// Request is one dump. Credentials are present only when the client
+// Request is one dump or a profile release check. Credentials are present only when the client
 // process has them in its environment, and apply only to that request.
 type Request struct {
 	URLs        []string      `json:"urls"`
@@ -73,6 +73,10 @@ type Request struct {
 	// Control fields (protocol 7).
 	Controls bool   `json:"controls,omitempty"`
 	Do       string `json:"do,omitempty"`
+
+	// ReleaseProfile (protocol 8) asks the daemon to release any held
+	// persistent profile before the client starts visible Chrome.
+	ReleaseProfile bool `json:"release_profile,omitempty"`
 }
 
 // SiteOptions carries the client configuration and flag precedence.
@@ -88,7 +92,7 @@ func (r Request) usesCache() bool {
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 7
+const ProtocolVersion = 8
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {
