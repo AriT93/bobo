@@ -53,7 +53,7 @@ func run(args []string) error {
 		jsonOut        = flag.Bool("json", false, "with -dump, emit one JSON object")
 		format         = flag.String("format", "plain", "with -dump, output format: plain, md, html, or org (org also saves a file)")
 		dump           = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
-		maxChars       = flag.Int("max-chars", 0, "with -dump, limit each text or Markdown body to N characters at a line boundary")
+		maxChars       = flag.Int("max-chars", 0, "with -dump, limit each text or Markdown body to N characters, cut at a line boundary where possible")
 		offset         = flag.Int("offset", 0, "with -dump, start at character K, rounded down to the start of its line")
 		links          = flag.Bool("links", false, "with -dump, append the numbered link list")
 		linksOnly      = flag.Bool("links-only", false, "with -dump, print only the numbered links (\"N URL text\"); JSON omits text")
