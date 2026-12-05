@@ -2,19 +2,20 @@ package docs
 
 import (
 	"bytes"
+	"fmt"
 	"html"
+	"io"
 	"net/url"
 	"path"
 	"regexp"
 	"strings"
 
 	"github.com/BurntSushi/toml"
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/extension"
-	"github.com/yuin/goldmark/renderer"
-	"github.com/yuin/goldmark/text"
-	"github.com/yuin/goldmark/util"
+	"github.com/yuin/goldmark/v2/ast"
+	"github.com/yuin/goldmark/v2/extension"
+	"github.com/yuin/goldmark/v2/parser"
+	"github.com/yuin/goldmark/v2/renderer"
+	markdownHTML "github.com/yuin/goldmark/v2/renderer/html"
 )
 
 func init() {
@@ -22,9 +23,14 @@ func init() {
 	Register(Org, convertOrg)
 }
 
-var markdown = goldmark.New(
-	goldmark.WithExtensions(extension.GFM, extension.Footnote),
-	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(escapeRawHTML{}, 100))),
+var markdownParser = parser.New(
+	parser.WithExtensions(extension.NewGFMParser(), extension.NewFootnoteParser()),
+)
+
+var markdownRenderer = markdownHTML.New(
+	markdownHTML.WithExtensions(extension.NewGFMHTMLRenderer(), extension.NewFootnoteHTMLRenderer()),
+	markdownHTML.WithNodeRenderer(ast.KindHTMLBlock, markdownHTML.NodeRendererFunc(escapeHTMLBlock)),
+	markdownHTML.WithNodeRenderer(ast.KindRawHTML, markdownHTML.NodeRendererFunc(escapeInlineHTML)),
 )
 
 // convertMarkdown renders GitHub-flavored Markdown. A YAML front matter
@@ -33,7 +39,7 @@ var markdown = goldmark.New(
 func convertMarkdown(body []byte, base *url.URL) (string, Meta, error) {
 	fm, rest := splitFrontMatter(body)
 	meta := Meta{Title: fm["title"], Byline: fm["author"]}
-	doc := markdown.Parser().Parse(text.NewReader(rest))
+	doc := markdownParser.Parse(rest)
 	if meta.Title == "" {
 		meta.Title = firstHeading(doc, rest)
 	}
@@ -41,7 +47,7 @@ func convertMarkdown(body []byte, base *url.URL) (string, Meta, error) {
 		meta.TitleInBody = strings.TrimSpace(nodeText(h, rest)) == meta.Title
 	}
 	var buf bytes.Buffer
-	if err := markdown.Renderer().Render(&buf, rest, doc); err != nil {
+	if err := markdownRenderer.Render(&buf, rest, doc); err != nil {
 		return "", Meta{}, err
 	}
 	out := githubAlerts(taskBoxes(buf.String()))
@@ -108,12 +114,12 @@ func nodeText(n ast.Node, src []byte) string {
 		if entering {
 			switch t := c.(type) {
 			case *ast.Text:
-				sb.Write(t.Segment.Value(src))
+				sb.WriteString(t.Value.Str(src))
 				if t.SoftLineBreak() {
 					sb.WriteByte(' ')
 				}
-			case *ast.String:
-				sb.Write(t.Value)
+			case *ast.CodeSpan:
+				sb.WriteString(t.Value.Value(src))
 			}
 		}
 		return ast.WalkContinue, nil
@@ -141,36 +147,22 @@ func githubAlerts(s string) string {
 	return alertOpen.ReplaceAllString(s, "<blockquote data-bobo-alert=\"$1\">\n<p>$2")
 }
 
-// escapeRawHTML renders raw HTML blocks and inline tags as escaped text.
-type escapeRawHTML struct{}
-
-func (escapeRawHTML) RegisterFuncs(r renderer.NodeRendererFuncRegisterer) {
-	r.Register(ast.KindHTMLBlock, func(w util.BufWriter, src []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
-		b := n.(*ast.HTMLBlock)
-		if entering {
-			_, _ = w.WriteString("<pre>")
-			for i := 0; i < b.Lines().Len(); i++ {
-				seg := b.Lines().At(i)
-				_, _ = w.WriteString(html.EscapeString(string(seg.Value(src))))
-			}
-			if b.HasClosure() {
-				closure := b.ClosureLine
-				_, _ = w.WriteString(html.EscapeString(string(closure.Value(src))))
-			}
-			_, _ = w.WriteString("</pre>\n")
-		}
+func escapeHTMLBlock(w io.Writer, src []byte, n ast.Node, entering bool, _ renderer.Context) (ast.WalkStatus, error) {
+	if !entering {
 		return ast.WalkContinue, nil
-	})
-	r.Register(ast.KindRawHTML, func(w util.BufWriter, src []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if entering {
-			segs := n.(*ast.RawHTML).Segments
-			for i := 0; i < segs.Len(); i++ {
-				seg := segs.At(i)
-				_, _ = w.WriteString(html.EscapeString(string(seg.Value(src))))
-			}
-		}
+	}
+	b := n.(*ast.HTMLBlock)
+	_, err := fmt.Fprintf(w, "<pre>%s</pre>\n", html.EscapeString(b.Value.Str(src)))
+	return ast.WalkContinue, err
+}
+
+func escapeInlineHTML(w io.Writer, src []byte, n ast.Node, entering bool, _ renderer.Context) (ast.WalkStatus, error) {
+	if !entering {
 		return ast.WalkSkipChildren, nil
-	})
+	}
+	raw := n.(*ast.RawHTML)
+	_, err := io.WriteString(w, html.EscapeString(raw.Value.Str(src)))
+	return ast.WalkSkipChildren, err
 }
 
 // page wraps a converted body in a document with a title.

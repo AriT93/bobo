@@ -3,6 +3,7 @@ package docs
 import (
 	"errors"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -60,5 +61,25 @@ func TestRegistry(t *testing.T) {
 	html, meta, err := Convert(k, []byte("hi"), nil)
 	if err != nil || html != "<p>hi</p>" || meta.Title != "t" {
 		t.Fatalf("%q %+v %v", html, meta, err)
+	}
+}
+
+func TestMarkdownHeadingAndRawHTML(t *testing.T) {
+	source := "# Run `bobo -dump` from **the terminal**\n\n" +
+		"Inline <span>markup</span>.\n\n<script>\nexample()\n</script>\n"
+	doc, meta, err := Convert(Markdown, []byte(source), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if meta.Title != "Run bobo -dump from the terminal" || !meta.TitleInBody {
+		t.Errorf("unexpected heading metadata: %+v", meta)
+	}
+	for _, want := range []string{
+		"Inline &lt;span&gt;markup&lt;/span&gt;.",
+		"<pre>&lt;script&gt;\nexample()\n&lt;/script&gt;\n</pre>",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("missing escaped HTML %q in %s", want, doc)
+		}
 	}
 }
