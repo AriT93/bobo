@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to bobo are documented here.
+
+This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Read web pages in a keyboard-driven terminal reader with JavaScript support.
+- Export pages and quotes to Org, Markdown, and an org-roam inbox.
+- Use numbered links, search, pagination, history, and read-later tours.
+- Read Markdown, Org, and PDF documents, with optional PDF layout support.
+- Fill forms and sign in with 1Password, KeePassXC, and other password providers.
+- Use site rules, a disk cache, offline snapshots, and Wayback Machine fallback.
+- Dump pages as plain text, Markdown, HTML, or JSON for scripts and agents.
+- Run a warm browser daemon and package bobo for Debian and macOS.
+
+### Changed
+
+- Improve article extraction, page navigation, rendering, and terminal support.
+- Add safeguards for browser access, secrets, and sign-in flows.
+- Expand automated tests, coverage reporting, and lint checks.
