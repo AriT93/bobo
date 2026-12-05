@@ -2,6 +2,7 @@ package browser
 
 import (
 	"context"
+	"reflect"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -641,5 +642,25 @@ func TestSubmitRefusesInvalidIdentity(t *testing.T) {
 	actions, err = chromedp.Run(b.tab, chromedp.Evaluate[int](`window.actions`))
 	if err != nil || actions != 1 {
 		t.Fatalf("fresh identity did not dispatch Enter: %d %v", actions, err)
+	}
+}
+
+func TestFieldLabelsSkipControlText(t *testing.T) {
+	srv := htmlServer(`<form><label>Lang <select name="lang"><option value="en">en</option><option value="de">Deutsch</option></select></label>
+ <label>Note <textarea name="note">draft text</textarea></label>
+ <label>Search <input name="q"></label></form>`)
+	defer srv.Close()
+	b := newTestBrowser(t)
+	page, err := b.Load(context.Background(), srv.URL, 20*time.Second, 100*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range page.Fields {
+		got[f.Name] = f.Label
+	}
+	want := map[string]string{"lang": "Lang", "note": "Note", "q": "Search"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("labels %v, want %v", got, want)
 	}
 }

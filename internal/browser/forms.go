@@ -65,7 +65,13 @@ const listFieldsJS = `(() => {
     const cs = getComputedStyle(el);
     const visible = r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
     let label = "";
-    if (el.labels && el.labels.length) label = el.labels[0].textContent;
+    if (el.labels && el.labels.length) {
+      // A wrapping label also holds the control's own text: options or
+      // a textarea's value. Leave those out.
+      const copy = el.labels[0].cloneNode(true);
+      copy.querySelectorAll("select, textarea, datalist, script, style").forEach(c => c.remove());
+      label = copy.textContent;
+    }
     if (!label) label = el.getAttribute("aria-label") || el.getAttribute("placeholder") || "";
     if (!label && ["submit","button","reset","image"].includes(type)) label = el.tagName === "BUTTON" ? el.textContent : (el.value || el.getAttribute("alt") || "");
     const autocomplete = (el.getAttribute("autocomplete") || "").toLowerCase();
