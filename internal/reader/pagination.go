@@ -47,7 +47,7 @@ func detectPagination(doc *html.Node, page, base *url.URL) Pagination {
 			switch rel {
 			case "next":
 				nextRank = rank
-			case "prev":
+			case "prev", "previous":
 				prevRank = rank
 			}
 		}
