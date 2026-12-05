@@ -46,9 +46,7 @@ func testChrome(t *testing.T) string {
 func newTestBrowser(t *testing.T) *Browser {
 	t.Helper()
 	b, err := New(Options{ExecPath: testChrome(t), NoSandbox: os.Getuid() == 0})
-	if err != nil {
-		t.Skipf("cannot start Chrome: %v", err)
-	}
+	chrometest.RequireStarted(t, err)
 	t.Cleanup(b.Close)
 	return b
 }
