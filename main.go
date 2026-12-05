@@ -59,7 +59,8 @@ func run(args []string) error {
 		linksOnly      = flag.Bool("links-only", false, "with -dump, print only the numbered links (\"N URL text\"); JSON omits text")
 		selectCSS      = flag.String("select", "", "with -dump, render only elements matching this CSS selector (page view; overrides site selection)")
 		controls       = flag.Bool("controls", false, "with -dump, list numbered links and form controls (page view); JSON adds controls")
-		doArg          = flag.String("do", "", "with -dump, run ';'-separated actions (fill N=TEXT, select N=VALUE, check N, uncheck N, click N, submit N, wait CSS), then dump the result")
+		doArg          = flag.String("do", "", "with -dump, run ';'-separated actions (fill N=TEXT, select N=VALUE, check N, uncheck N, click N, submit N, wait CSS, waitnav [DURATION]), then dump the result")
+		waitLogin      = flag.Duration("wait-login", defaultWaitLogin, "watch a sign-in page this long for script navigations (TUI), and the default for -do waitnav; $BOBO_WAIT_LOGIN")
 		page           = flag.Bool("page", false, "start in page view (overrides the site rule’s view)")
 		center         = flag.Bool("center", false, "center the text column in the interactive reader; $BOBO_CENTER")
 		pdfLayout      = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
@@ -126,7 +127,7 @@ func run(args []string) error {
 	set := map[string]bool{}
 	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
 	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
-		profile: *profile, search: *search, width: *width, maxAge: *maxAge, center: *center, pdfLayout: *pdfLayout}, os.Getenv)
+		profile: *profile, search: *search, width: *width, maxAge: *maxAge, center: *center, pdfLayout: *pdfLayout, waitLogin: *waitLogin}, os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -139,6 +140,7 @@ func run(args []string) error {
 	*width, _ = strconv.Atoi(cfg.width.value)
 	*center, _ = strconv.ParseBool(cfg.center.value)
 	*pdfLayout = cfg.pdfLayout.value == "true"
+	*waitLogin, _ = time.ParseDuration(cfg.waitLogin.value)
 	if set["pages"] && !*dump {
 		return cliError{2, fmt.Errorf("-pages requires -dump on a PDF")}
 	}
@@ -324,7 +326,8 @@ func run(args []string) error {
 			return cliError{2, err}
 		}
 	}
-	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw, Documents: docOpts}
+	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw, Documents: docOpts,
+		LocalAccess: cfg.localAccess}
 
 	if *serve {
 		return runServe(bopts, *serveIdle)
@@ -335,7 +338,7 @@ func run(args []string) error {
 		return cliError{2, err}
 	}
 	do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, format: *format, archiveMode: *archiveMode, exportDir: cfg.exportDir.value, siteRules: cfg.siteRules, siteOverrides: siteOverrides,
-		paging: dumpPaging{limit: *maxChars, offset: *offset}, requirePDF: pages != nil, controls: *controls, actions: actions}
+		paging: dumpPaging{limit: *maxChars, offset: *offset}, requirePDF: pages != nil, controls: *controls, actions: actions, waitLogin: *waitLogin}
 	if *dump && !*noServe && *format != "org" && profileArg == "" {
 		urls := batch
 		if urls == nil {
@@ -346,6 +349,11 @@ func run(args []string) error {
 			Markdown: do.format == "md", HTML: do.format == "html", MaxChars: do.paging.limit, Offset: do.paging.offset,
 			MaxAge: policy.MaxAge, Offline: policy.Offline, CacheDir: policy.Dir, CacheMaxBytes: policy.MaxBytes,
 			Controls: *controls, Do: *doArg}
+		// Unset, these keep the older protocol for an older daemon.
+		req.LocalAccess = cfg.localAccess
+		if set["do"] {
+			req.WaitLogin = *waitLogin
+		}
 		if len(cfg.siteSpecs) > 0 {
 			req.Site = &warm.SiteOptions{Rules: cfg.siteSpecs, Overrides: siteOverrides}
 		}
@@ -361,13 +369,16 @@ func run(args []string) error {
 			return replayWarm(resp)
 		}
 	}
-	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, cache: policy, documents: docOpts, open: func() (*browser.Browser, error) { return browser.New(bopts) },
+	events := newDumpEvents(os.Stderr)
+	defer events.close()
+	stdio := dumpIO{out: os.Stdout, errw: events, cache: policy, documents: docOpts, open: func() (*browser.Browser, error) { return browser.New(bopts) },
 		archive: archive.Client{Version: version}}
 
 	if *dump {
 		target := ui.Normalize(target)
 		da := newDumpAuth(target)
 		bopts.Auth = da.handle
+		bopts.OnEvent = events.handle
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
@@ -708,8 +719,9 @@ type dumpOpts struct {
 	siteRules     siterules.Rules
 	siteOverrides siterules.Overrides
 	requirePDF    bool
-	controls      bool       // -controls: list links and controls
-	actions       []doAction // -do: run on the live page before rendering
+	controls      bool          // -controls: list links and controls
+	actions       []doAction    // -do: run on the live page before rendering
+	waitLogin     time.Duration // -do waitnav without a duration
 }
 
 // openCaptured sends the saved Org file at path to Emacs when -capture is
@@ -733,7 +745,7 @@ func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width in
 		if p.Doc.Kind != docs.HTML || d.lb == nil || d.lb.b == nil {
 			return nil, nil, nil, cliError{2, fmt.Errorf("-do needs a web page, not a document")}
 		}
-		p, err = runActions(d.lb.b, p, do.actions, width, timeout, settle, rule, da)
+		p, err = runActions(d.lb.b, p, do.actions, width, timeout, settle, do.waitLogin, rule, da)
 	}
 	if errors.Is(err, pdf.ErrPageRange) {
 		return nil, nil, nil, cliError{2, fmt.Errorf("-pages: %w", err)}

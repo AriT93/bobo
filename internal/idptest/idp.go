@@ -146,3 +146,6 @@ func Headers() *httptest.Server {
 			html.EscapeString(r.Header.Get("User-Agent")), html.EscapeString(r.Header.Get("Sec-CH-UA")))
 	}))
 }
+
+// Reset makes the push and number pages wait again.
+func (i *IdP) Reset() { i.approved.Store(false) }

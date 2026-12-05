@@ -73,6 +73,12 @@ type Request struct {
 	// Control fields (protocol 7).
 	Controls bool   `json:"controls,omitempty"`
 	Do       string `json:"do,omitempty"`
+
+	// Sign-in fields (protocol 8). WaitLogin is the default for the -do
+	// action waitnav; 0 means the built-in default. LocalAccess lists the
+	// origins that may reach apps on this computer.
+	WaitLogin   time.Duration `json:"wait_login,omitempty"`
+	LocalAccess []string      `json:"local_access,omitempty"`
 }
 
 // SiteOptions carries the client configuration and flag precedence.
@@ -87,8 +93,14 @@ func (r Request) usesCache() bool {
 	return r.MaxAge != 0 || r.Offline || r.CacheDir != "" || r.CacheMaxBytes != 0
 }
 
+// usesSignIn reports whether any sign-in field is set; those need
+// protocol 8.
+func (r Request) usesSignIn() bool {
+	return r.WaitLogin != 0 || len(r.LocalAccess) > 0
+}
+
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 7
+const ProtocolVersion = 8
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {

@@ -312,8 +312,10 @@ func TestProtocolVersions(t *testing.T) {
 		{URLs: a, PDFLayout: true, Offline: true},
 		{URLs: a, Controls: true},
 		{URLs: a, Do: "click 1", Pages: &pages},
+		{URLs: a, Do: "waitnav", WaitLogin: time.Minute},
+		{URLs: a, LocalAccess: []string{"https://*.okta.com"}},
 	}
-	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6, 7, 7}
+	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 8}
 	for i, req := range reqs {
 		if _, err := Do(req); err != nil {
 			t.Fatal(err)
@@ -322,7 +324,7 @@ func TestProtocolVersions(t *testing.T) {
 			t.Errorf("request %d: version %d, want %d", i, got, want[i])
 		}
 	}
-	if ProtocolVersion != 7 {
+	if ProtocolVersion != 8 {
 		t.Fatalf("ProtocolVersion = %d", ProtocolVersion)
 	}
 }
@@ -340,6 +342,28 @@ func TestCacheFieldsNeedVersion5(t *testing.T) {
 	var resp Response
 	if err := json.NewDecoder(c).Decode(&resp); err != nil || resp.ExitCode != 2 {
 		t.Fatalf("%v %+v", err, resp)
+	}
+}
+
+// A daemon refuses sign-in fields below protocol 8, so an old client's
+// request cannot carry them unchecked.
+func TestSignInFieldsNeedVersion8(t *testing.T) {
+	dir := shortDir(t)
+	start(t, Config{Dir: dir})
+	for _, body := range []string{
+		`{"urls":["a"],"v":7,"do":"waitnav","wait_login":60000000000}`,
+		`{"urls":["a"],"v":7,"local_access":["https://*.okta.com"]}`,
+	} {
+		c, err := net.Dial("unix", SocketPath(dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Write([]byte(body))
+		var resp Response
+		if err := json.NewDecoder(c).Decode(&resp); err != nil || resp.ExitCode != 2 {
+			t.Errorf("%s: %v %+v", body, err, resp)
+		}
+		c.Close()
 	}
 }
 
