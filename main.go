@@ -327,7 +327,8 @@ func run(args []string) error {
 		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value,
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: *tourStart,
-		Commands: cfg.commands, Opener: cfg.opener.value})
+		Commands: cfg.commands, Opener: cfg.opener.value,
+		Subscribe: cfg.subscribe.value})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))
@@ -892,23 +893,30 @@ type dumpJSON struct {
 	HTTPStatus int  `json:"http_status"`
 	Settled    bool `json:"settled"`
 	// Present only as true, on a bot-check page (exit 5).
-	Blocked          bool   `json:"blocked,omitempty"`
-	NextURL          string `json:"next_url,omitempty"`
-	PrevURL          string `json:"prev_url,omitempty"`
-	ArchivedFrom     string `json:"archived_from,omitempty"`
-	ArchiveTimestamp string `json:"archive_timestamp,omitempty"`
-	SiteRule         string `json:"site_rule,omitempty"`
-	Markdown         string `json:"markdown"`
-	Excerpt          string `json:"excerpt"`
-	SiteName         string `json:"site_name"`
-	Lang             string `json:"lang"`
-	PublishedTime    string `json:"published_time"`
-	WordCount        int    `json:"word_count"`
-	EstTokens        int    `json:"est_tokens"`
-	Truncated        bool   `json:"truncated,omitempty"`
-	TotalChars       int    `json:"total_chars"`
-	NextOffset       *int   `json:"next_offset,omitempty"`
-	TextNextOffset   *int   `json:"text_next_offset,omitempty"`
+	Blocked          bool       `json:"blocked,omitempty"`
+	NextURL          string     `json:"next_url,omitempty"`
+	PrevURL          string     `json:"prev_url,omitempty"`
+	ArchivedFrom     string     `json:"archived_from,omitempty"`
+	ArchiveTimestamp string     `json:"archive_timestamp,omitempty"`
+	SiteRule         string     `json:"site_rule,omitempty"`
+	Markdown         string     `json:"markdown"`
+	Excerpt          string     `json:"excerpt"`
+	SiteName         string     `json:"site_name"`
+	Lang             string     `json:"lang"`
+	PublishedTime    string     `json:"published_time"`
+	WordCount        int        `json:"word_count"`
+	EstTokens        int        `json:"est_tokens"`
+	Truncated        bool       `json:"truncated,omitempty"`
+	TotalChars       int        `json:"total_chars"`
+	NextOffset       *int       `json:"next_offset,omitempty"`
+	TextNextOffset   *int       `json:"text_next_offset,omitempty"`
+	CanonicalURL     string     `json:"canonical_url,omitempty"`
+	Feeds            []dumpFeed `json:"feeds"`
+}
+type dumpFeed struct {
+	URL   string `json:"url"`
+	Title string `json:"title"`
+	Type  string `json:"type"`
 }
 type dumpLink struct {
 	N    int    `json:"n"`
@@ -927,7 +935,11 @@ func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, ela
 func (do dumpOpts) writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, httpStatus int, settled bool, archiveTimestamp, siteRule string) error {
 	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds(),
-		HTTPStatus: httpStatus, Settled: settled, Blocked: botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL, SiteRule: siteRule}
+		HTTPStatus: httpStatus, Settled: settled, Blocked: botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL, SiteRule: siteRule,
+		CanonicalURL: res.Canonical, Feeds: make([]dumpFeed, 0, len(res.Feeds))}
+	for _, f := range res.Feeds {
+		out.Feeds = append(out.Feeds, dumpFeed(f))
+	}
 	if archiveTimestamp != "" {
 		out.ArchivedFrom, out.ArchiveTimestamp = requested, archiveTimestamp
 	}

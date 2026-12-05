@@ -100,6 +100,9 @@ type Config struct {
 	Opener string
 	// StartOpener starts the opener argv. Nil uses StartDetached.
 	StartOpener func(argv []string) error
+	// Subscribe is the s command in the info overlay, run with sh -c and
+	// the feed URL as $1; empty falls back to $BOBO_SUBSCRIBE_CMD.
+	Subscribe string
 }
 
 type inputKind int
@@ -171,6 +174,10 @@ type Model struct {
 	seq                 int
 	cancel              context.CancelFunc
 	showHelp            bool
+	showInfo            bool     // i: page info overlay
+	infoLines           []string // overlay content, built when it opens
+	infoPrefix          string   // "y" or "s" pressed in the overlay; a digit picks a feed
+	fromCache           bool     // the page came from back/forward, not a load
 
 	form       *formEditor
 	pick       *picker           // open login picker, if any
@@ -401,6 +408,10 @@ func (m *Model) refresh() {
 		m.vp.SetContentLines(indent(strings.Split(helpText+m.commandHelp(), "\n")))
 		return
 	}
+	if m.showInfo {
+		m.vp.SetContentLines(indent(m.infoLines))
+		return
+	}
 	if m.cur == nil || m.cur.res == nil {
 		m.vp.SetContentLines(indent(strings.Split(welcomeText, "\n")))
 		return
@@ -516,6 +527,8 @@ func (m *Model) pushHistory(e *entry) {
 
 func (m *Model) show(e *entry, y int) {
 	m.cur = e
+	m.showInfo, m.infoPrefix, m.infoLines = false, "", nil
+	m.fromCache = false
 	m.bracketKey = ""
 	if m.inputKind == inputFollow {
 		m.closeFollow()
@@ -803,6 +816,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.setStatus("", false)
 		return m, nil
 	}
+	if m.showInfo && key != "ctrl+c" {
+		return m.updateInfo(key)
+	}
 	if !m.showHelp {
 		switch key {
 		case "|":
@@ -843,6 +859,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.savePosition()
 		m.img.deleteAll()
 		return m, tea.Quit
+	case "i":
+		m.openInfo()
 	case "?":
 		m.showHelp = true
 		m.refresh()
@@ -1030,6 +1048,7 @@ func (m *Model) goBack() {
 		m.fwd = append(m.fwd, m.cur)
 	}
 	m.show(prev, prev.y)
+	m.fromCache = true
 	m.setStatus("", false)
 }
 
@@ -1047,6 +1066,7 @@ func (m *Model) goForward() {
 		m.back = append(m.back, m.cur)
 	}
 	m.show(next, next.y)
+	m.fromCache = true
 	m.setStatus("", false)
 }
 
@@ -1280,6 +1300,8 @@ const helpText = `Keys
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
   y                copy the selected link, or the page URL
+  i                page info: URL, canonical, date, words, status, feeds
+                   in it, y or s then a number copies or subscribes to a feed
   t                queue links to read later: 3, 3-5, 3,7 or * for all
   .                open the next queued link and remove it from the tour
   x                open the selected link or page URL with BOBO_OPENER

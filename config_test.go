@@ -399,6 +399,7 @@ func TestConfigCommands(t *testing.T) {
 	path := writeConfig(t, `
 [general]
 opener = "xdg-open"
+subscribe = "newsboat-add"
 
 [commands]
 1 = { name = "speak", run = "piper --output-raw | aplay", input = "selection" }
@@ -418,14 +419,23 @@ opener = "xdg-open"
 	if s.opener != (setting{"xdg-open", "config"}) {
 		t.Errorf("opener = %+v", s.opener)
 	}
+	if s.subscribe != (setting{"newsboat-add", "config"}) {
+		t.Errorf("subscribe = %+v", s.subscribe)
+	}
 	s, err = loadSettings(map[string]bool{"config": true}, flagValues{config: path}, func(k string) string {
-		if k == "BOBO_OPENER" {
+		switch k {
+		case "BOBO_OPENER":
 			return "open"
+		case "BOBO_SUBSCRIBE_CMD":
+			return "echo"
 		}
 		return ""
 	})
 	if err != nil || s.opener != (setting{"open", "env BOBO_OPENER"}) {
 		t.Errorf("env opener = %+v %v", s.opener, err)
+	}
+	if s.subscribe != (setting{"echo", "env BOBO_SUBSCRIBE_CMD"}) {
+		t.Errorf("env subscribe = %+v", s.subscribe)
 	}
 
 	out, _, err := runCapture(t, "-config", path, "-print-config")
@@ -434,6 +444,7 @@ opener = "xdg-open"
 	}
 	for _, w := range []string{
 		`opener = "xdg-open"  # config`,
+		`subscribe = "newsboat-add"  # config`,
 		"[commands]\n",
 		`"1" = { name = "speak", run = "piper --output-raw | aplay", input = "selection", interactive = false }  # config`,
 		`"3" = { name = "", run = "$EDITOR {file}", input = "text", interactive = true }  # config`,

@@ -1,0 +1,203 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+// openInfo shows the page info overlay for the current page.
+func (m *Model) openInfo() {
+	if m.cur == nil || m.cur.res == nil {
+		m.setStatus("no page", true)
+		return
+	}
+	m.showHelp = false
+	m.showInfo = true
+	m.infoPrefix = ""
+	m.infoLines = m.pageInfo()
+	m.refresh()
+	m.vp.GotoTop()
+	if len(m.cur.res.Feeds) > 0 {
+		m.setStatus("y or s then a feed number: copy or subscribe · i closes", false)
+	} else {
+		m.setStatus("i closes", false)
+	}
+}
+
+func (m *Model) closeInfo() {
+	m.showInfo = false
+	m.infoPrefix = ""
+	m.infoLines = nil
+	m.refresh()
+}
+
+// pageInfo builds the overlay lines.
+func (m *Model) pageInfo() []string {
+	res := m.cur.res
+	var b strings.Builder
+	row := func(label, value string) {
+		if value != "" {
+			fmt.Fprintf(&b, "  %-10s %s\n", label, value)
+		}
+	}
+	b.WriteString(styleBold("Page info") + "\n\n")
+	row("URL", m.cur.url)
+	if res.Canonical != "" && res.Canonical != m.cur.url {
+		row("Canonical", res.Canonical)
+	}
+	row("Title", res.Title)
+	row("Byline", res.Byline)
+	meta := res.Metadata()
+	if t, err := time.Parse(time.RFC3339Nano, meta.PublishedTime); err == nil {
+		row("Published", t.Format(time.DateOnly))
+	}
+	row("Language", meta.Lang)
+	row("Words", fmt.Sprint(len(strings.Fields(m.pageText()))))
+	if m.cur.page != nil && m.cur.page.HTTPStatus != 0 {
+		row("HTTP", fmt.Sprint(m.cur.page.HTTPStatus))
+	}
+	row("View", res.Mode.String())
+	row("Source", m.sourceInfo())
+
+	b.WriteString("\n" + styleBold("Feeds") + "\n\n")
+	if len(res.Feeds) == 0 {
+		b.WriteString("  none found\n")
+	}
+	for i, f := range res.Feeds {
+		label := f.Title
+		if label == "" {
+			label = "(untitled)"
+		}
+		fmt.Fprintf(&b, "  [%d] %s  %s\n      %s\n", i+1, label, styleDim.Render(feedKind(f.Type)), f.URL)
+	}
+	if len(res.Feeds) > 0 {
+		b.WriteString("\n" + styleDim.Render("  y then a number copies a feed URL; s then a number subscribes") + "\n")
+	}
+	b.WriteString("\n" + styleDim.Render("  i, q or esc closes"))
+	return strings.Split(b.String(), "\n")
+}
+
+// sourceInfo says where the page on screen came from.
+func (m *Model) sourceInfo() string {
+	snap := m.cur.snapshot
+	switch {
+	case snap.source != "":
+		s := "archived copy of " + snap.source
+		if t, err := time.Parse("20060102150405", snap.timestamp); err == nil {
+			s += ", captured " + t.Format("2006-01-02 15:04 UTC")
+		}
+		return s
+	case m.fromCache:
+		return "cached (back/forward, not reloaded; R reloads)"
+	}
+	return "live"
+}
+
+func feedKind(typ string) string {
+	switch typ {
+	case "application/rss+xml":
+		return "RSS"
+	case "application/atom+xml":
+		return "Atom"
+	case "application/feed+json":
+		return "JSON Feed"
+	}
+	return typ
+}
+
+// updateInfo handles keys while the info overlay is open.
+func (m Model) updateInfo(key string) (tea.Model, tea.Cmd) {
+	feeds := m.cur.res.Feeds
+	if p := m.infoPrefix; p != "" {
+		m.infoPrefix = ""
+		if len(key) != 1 || key[0] < '1' || key[0] > '9' {
+			m.setStatus("", false)
+			return m, nil
+		}
+		n := int(key[0] - '0')
+		if n > len(feeds) {
+			m.setStatus(fmt.Sprintf("no feed %d", n), true)
+			return m, nil
+		}
+		u := feeds[n-1].URL
+		if p == "y" {
+			m.setStatus(m.copyStatus(u))
+			return m, tea.SetClipboard(u)
+		}
+		return m, m.subscribe(u)
+	}
+	switch key {
+	case "i", "q", "esc", "enter":
+		m.closeInfo()
+		m.setStatus("", false)
+	case "y", "s":
+		if len(feeds) == 0 {
+			m.setStatus("this page lists no feeds", true)
+			return m, nil
+		}
+		if key == "s" && m.subscribeCmd() == "" {
+			m.setStatus("set BOBO_SUBSCRIBE_CMD or general.subscribe (the feed URL is $1), then press s", true)
+			return m, nil
+		}
+		m.infoPrefix = key
+		verb := "copies"
+		if key == "s" {
+			verb = "subscribes to"
+		}
+		m.setStatus(fmt.Sprintf("%s then 1-%d %s a feed", key, min(len(feeds), 9), verb), false)
+	case "j", "down":
+		m.vp.ScrollDown(1)
+	case "k", "up":
+		m.vp.ScrollUp(1)
+	case "space", " ", "pgdown":
+		m.vp.PageDown()
+	case "b", "pgup":
+		m.vp.PageUp()
+	case "g", "home":
+		m.vp.GotoTop()
+	case "G", "shift+g", "end":
+		m.vp.GotoBottom()
+	}
+	return m, nil
+}
+
+func (m *Model) subscribeCmd() string {
+	return strings.TrimSpace(firstSet(m.cfg.Subscribe, os.Getenv("BOBO_SUBSCRIBE_CMD")))
+}
+
+// subscribe runs the subscribe command with sh -c, the feed URL as $1.
+// It runs in the background like a | command; the status line shows the
+// exit status and the last line of output.
+func (m *Model) subscribe(feed string) tea.Cmd {
+	script := m.subscribeCmd()
+	if script == "" {
+		m.setStatus("set BOBO_SUBSCRIBE_CMD or general.subscribe (the feed URL is $1), then press s", true)
+		return nil
+	}
+	if m.cmdRun != nil {
+		m.setStatus(m.cmdRun.name+" is still running; ctrl+c cancels it", true)
+		return nil
+	}
+	url, title := m.cur.url, m.cur.res.Title
+	m.cmdSeq++
+	seq, name := m.cmdSeq, "subscribe"
+	ctx, cancel := context.WithCancel(context.Background())
+	m.cmdRun = &runningCmd{seq: seq, name: name, cancel: cancel}
+	m.setStatus("subscribing to "+feed+" … (ctrl+c cancels)", false)
+	return func() tea.Msg {
+		defer cancel()
+		cmd := shellCmd(ctx, script, url, title)
+		cmd.Args = append(cmd.Args, "bobo", feed) // $0 and $1
+		last, code, err := runShell(ctx, cmd, nil)
+		if errors.Is(err, context.Canceled) {
+			return cmdDoneMsg{seq: seq, name: name, cancelled: true}
+		}
+		return cmdDoneMsg{seq: seq, name: name, last: last, code: code, err: err}
+	}
+}

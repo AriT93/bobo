@@ -42,6 +42,7 @@ const minArticleRunes = 250
 type Result struct {
 	*render.Doc
 	Pagination
+	HeadLinks
 	Title  string
 	Byline string
 	Mode   Mode // the mode actually used, after any fallback
@@ -60,6 +61,7 @@ type Metadata struct {
 type Parsed struct {
 	pagination Pagination
 	selection  *Selector
+	headLinks  HeadLinks
 	doc        *html.Node
 	base       *url.URL
 	title      string
@@ -104,7 +106,7 @@ func ParseWithExtraction(rawHTML, pageURL, title string, extraction Extraction) 
 			n.Parent.RemoveChild(n)
 		}
 	}
-	return &Parsed{doc: doc, base: base, selection: extraction.Select, title: render.Sanitize(title), pagination: detectPagination(doc, page, base)}, nil
+	return &Parsed{doc: doc, base: base, selection: extraction.Select, title: render.Sanitize(title), pagination: detectPagination(doc, page, base), headLinks: detectHeadLinks(doc, page, base)}, nil
 }
 
 func (p *Parsed) extract() *readability.Article {
@@ -198,7 +200,7 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 }
 
 func (p *Parsed) result(root *html.Node, opts render.Options, title, byline string, mode Mode) *Result {
-	return &Result{Doc: render.Render(root, opts), Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, parsed: p, root: root, keep: opts.Keep}
+	return &Result{Doc: render.Render(root, opts), Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep}
 }
 
 // Selector is a compiled CSS selector for RenderSelect.

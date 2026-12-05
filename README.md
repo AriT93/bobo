@@ -99,6 +99,7 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `E` | Export current view as Org, with publication date and site when known |
 | `C` | Export as Org and open it in Emacs (needs `BOBO_EMACSCLIENT`) |
 | `y` | Copy selected link or page URL (OSC 52) |
+| `i` | Page info and feeds; in it, `y` or `s` then a number copies or subscribes to a feed |
 | `t` | Queue links to read later: `3`, `3-5`, `3,7` or `*` (see Tour) |
 | `.` | Open the next tour item and remove it from the tour |
 | `x` | Open selected link or page URL with `$BOBO_OPENER` (see below) |
@@ -302,6 +303,7 @@ profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
 opener = "xdg-open"    # command for x; $BOBO_OPENER
+subscribe = ""         # command for s in page info, feed URL in $1; $BOBO_SUBSCRIBE_CMD
 inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
 inbox_via_emacs = false     # append through emacsclient --eval
 
@@ -401,6 +403,33 @@ labels, never their values, so typed passwords do not reach a command.
 `x` opens the selected link, or the page URL, with `$BOBO_OPENER` or
 `general.opener` (for example `xdg-open`, `open`, or `firefox`). The URL
 is the last argument; no shell is involved. bobo does not wait for it.
+
+## Page info and feeds
+
+`i` shows what bobo knows about the page: the final URL, the canonical
+URL when it differs, title, byline, published date, language, word
+count of the current view, HTTP status, and whether the page is live,
+cached (from back or forward, not reloaded) or an archived copy. `i`,
+`q` or esc closes it.
+
+It also lists the feeds the page advertises with
+`<link rel="alternate">` (RSS, Atom and JSON Feed), numbered. Relative
+URLs are resolved against the page. bobo does not fetch or show feeds;
+it hands them to your feed reader.
+
+- `y` then a number copies that feed URL (OSC 52).
+- `s` then a number runs `$BOBO_SUBSCRIBE_CMD`, or `subscribe` under
+  `[general]` in the config file, with `sh -c` and the feed URL as `$1`.
+  It runs in the background; the status line shows the exit status and
+  the last line of output.
+
+```toml
+[general]
+subscribe = 'echo "$1" >> ~/.newsboat/urls'
+```
+
+`-dump -json` reports the same feeds in `feeds` and the canonical URL in
+`canonical_url`.
 
 ## 1Password
 
@@ -504,6 +533,8 @@ Plain `-dump` output is unchanged.
 | `archived_from` | string: original URL, present when a Wayback snapshot was used |
 | `archive_timestamp` | string: Wayback capture time in UTC (`YYYYMMDDhhmmss`), present when a snapshot was used |
 | `site_rule` | string: the matched rule’s `match` or `match_url` value, present when a rule matched |
+| `canonical_url` | string: resolved `<link rel="canonical">` from the document head, omitted when absent |
+| `feeds` | array (empty `[]` if none) of `{ "url": "…", "title": "…", "type": "application/rss+xml" }` from `<link rel="alternate">`; RSS, Atom and JSON Feed; URLs absolute, no duplicates |
 | `markdown` | string: same unwrapped Markdown as `-format md`, including numbered link definitions |
 | `excerpt`, `site_name`, `lang` | strings from Readability, empty when unavailable |
 | `published_time` | RFC 3339 timestamp from Readability, empty when unavailable |
@@ -516,6 +547,7 @@ Plain `-dump` output is unchanged.
 `http_status` and `settled` are appended after the original fields. `blocked`
 is appended after them and appears only as `true` on a bot-check page
 (exit `5`); normal pages have no `blocked` key. Pagination URLs follow it when found.
+`canonical_url` and `feeds` come last; `feeds` is always present.
 
 JSON has no ANSI styling or appended link list. Errors go to stderr.
 

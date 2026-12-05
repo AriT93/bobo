@@ -24,9 +24,12 @@ bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 `text` (lines joined by `\n`), `links` (`{"n", "url", "text"}`), `elapsed_ms`,
 `http_status`, `settled` (`false` if the page still changed at the end of the
 wait), `blocked` (`true` only on a bot check), and `next_url` and `prev_url`
-(resolved pagination URLs, omitted individually when absent). Pagination
-comes from the full document and is available with `-select` and
-`-links-only`. In a multi-URL run, a failed URL gives `{"url", "error"}`.
+(resolved pagination URLs, omitted individually when absent),
+`canonical_url` (resolved `<link rel="canonical">`, omitted when absent),
+and `feeds` (`{"url", "title", "type"}` for each RSS, Atom or JSON Feed
+link, `[]` when none). Pagination, the canonical URL and feeds come from
+the full document and are available with `-select` and `-links-only`.
+In a multi-URL run, a failed URL gives `{"url", "error"}`.
 
 `-archive auto` also tries Wayback after HTTP 404 or 410. `-archive always`
 goes directly to Wayback. The default is `off`. A snapshot adds

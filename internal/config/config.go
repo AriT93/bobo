@@ -43,6 +43,7 @@ type General struct {
 	ExportDir   *string `toml:"export_dir"`
 	EmacsClient *string `toml:"emacsclient"`
 	Opener      *string `toml:"opener"`
+	Subscribe   *string `toml:"subscribe"`
 	Inbox       *string `toml:"inbox"`
 	// InboxViaEmacs appends to the inbox through emacsclient --eval.
 	InboxViaEmacs *bool `toml:"inbox_via_emacs"`
