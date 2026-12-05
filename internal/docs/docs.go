@@ -1,0 +1,125 @@
+// Package docs detects non-HTML documents (Markdown, Org, PDF) and converts
+// them to HTML for the reader pipeline. Converters register per Kind.
+package docs
+
+import (
+	"errors"
+	"fmt"
+	"mime"
+	"net/url"
+	"path"
+	"strings"
+	"sync"
+)
+
+// Kind is a document type.
+type Kind int
+
+const (
+	HTML Kind = iota
+	Markdown
+	Org
+	PDF
+)
+
+// String returns the JSON name: "html", "markdown", "org" or "pdf".
+func (k Kind) String() string {
+	switch k {
+	case Markdown:
+		return "markdown"
+	case Org:
+		return "org"
+	case PDF:
+		return "pdf"
+	}
+	return "html"
+}
+
+// MaxLocalSize caps how much of a local Markdown or Org file is read.
+const MaxLocalSize = 20 << 20
+
+// Detect returns the document kind for a URL (or local path) and the
+// response MIME type. An explicit Markdown, Org or PDF MIME type wins.
+// With no MIME type, text/plain or application/octet-stream, the path
+// extension decides. Any other MIME type (text/html) is HTML.
+func Detect(rawURL, mimeType string) Kind {
+	mt := strings.ToLower(strings.TrimSpace(mimeType))
+	if m, _, err := mime.ParseMediaType(mt); err == nil {
+		mt = m
+	}
+	switch mt {
+	case "text/markdown", "text/x-markdown":
+		return Markdown
+	case "text/x-org", "text/org":
+		return Org
+	case "application/pdf", "application/x-pdf":
+		return PDF
+	case "", "text/plain", "application/octet-stream", "binary/octet-stream":
+		return ByExtension(rawURL)
+	}
+	return HTML
+}
+
+// ByExtension returns the kind implied by the path extension of rawURL,
+// which may be a URL or a local path.
+func ByExtension(rawURL string) Kind {
+	p := rawURL
+	if u, err := url.Parse(rawURL); err == nil && u.Scheme != "" && len(u.Scheme) > 1 {
+		p = u.Path
+	}
+	switch strings.ToLower(path.Ext(p)) {
+	case ".md", ".markdown", ".mdown":
+		return Markdown
+	case ".org":
+		return Org
+	case ".pdf":
+		return PDF
+	}
+	return HTML
+}
+
+// Meta is document metadata found by a converter.
+type Meta struct {
+	Title  string
+	Byline string
+	Tags   []string // Org #+filetags
+	Pages  int      // PDF page count
+}
+
+// Converter turns a document body into HTML. base is the document's URL
+// and resolves relative links; it may be nil.
+type Converter func(body []byte, base *url.URL) (html string, meta Meta, err error)
+
+// ErrNoConverter is returned by Convert when no converter is registered.
+var ErrNoConverter = errors.New("no converter for document type")
+
+var (
+	mu         sync.RWMutex
+	converters = map[Kind]Converter{}
+)
+
+// Register sets the converter for kind, replacing any earlier one.
+func Register(kind Kind, c Converter) {
+	mu.Lock()
+	defer mu.Unlock()
+	converters[kind] = c
+}
+
+// Registered reports whether kind has a converter.
+func Registered(kind Kind) bool {
+	mu.RLock()
+	defer mu.RUnlock()
+	_, ok := converters[kind]
+	return ok && kind != HTML
+}
+
+// Convert converts body with the converter registered for kind.
+func Convert(kind Kind, body []byte, base *url.URL) (string, Meta, error) {
+	mu.RLock()
+	c, ok := converters[kind]
+	mu.RUnlock()
+	if !ok {
+		return "", Meta{}, fmt.Errorf("%w: %s", ErrNoConverter, kind)
+	}
+	return c(body, base)
+}
