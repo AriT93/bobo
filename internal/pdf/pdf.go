@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -125,7 +126,14 @@ func convert(ctx context.Context, input io.Reader, opts Options, timeout time.Du
 func findTool(name string) (string, error) {
 	path, err := exec.LookPath(name)
 	if err != nil {
-		return "", fmt.Errorf("PDF conversion requires poppler-utils (brew install poppler): %w", err)
+		hint := "PDF conversion requires Poppler"
+		switch runtime.GOOS {
+		case "linux":
+			hint += " (apt install poppler-utils)"
+		case "darwin":
+			hint += " (brew install poppler)"
+		}
+		return "", fmt.Errorf("%s: %w", hint, err)
 	}
 	return path, nil
 }

@@ -6,9 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -400,5 +403,22 @@ func TestReadyOnlyWhenServing(t *testing.T) {
 	err := Serve(context.Background(), Config{Dir: dir, Handler: echo, Ready: func(string) { called = true }})
 	if err == nil || called {
 		t.Fatalf("second daemon: err %v, Ready called %v", err, called)
+	}
+}
+
+func TestServeSocketPathTooLong(t *testing.T) {
+	limit := len(syscall.RawSockaddrUnix{}.Path) - 1
+	dir := filepath.Join(shortDir(t), strings.Repeat("é", limit/2))
+	err := Serve(context.Background(), Config{
+		Dir:     dir,
+		Handler: echo,
+		Ready:   func(string) { t.Error("daemon announced a socket with an overlong path") },
+	})
+	if err == nil || !strings.Contains(err.Error(), "socket path too long") ||
+		!strings.Contains(err.Error(), fmt.Sprintf("%d bytes, limit %d", len(SocketPath(dir)), limit)) {
+		t.Fatalf("expected socket path length error, got %v", err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("invalid socket directory was touched, stat error: %v", err)
 	}
 }

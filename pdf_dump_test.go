@@ -108,7 +108,7 @@ func TestPDFDumpWarmOptions(t *testing.T) {
 	}
 	t.Setenv("BOBO_PDFTOTEXT", filepath.Join(t.TempDir(), "missing"))
 	_, _, err := dumpBoth(t, append(args, pdfFixture)...)
-	if exitCode(err) != 3 || !strings.Contains(err.Error(), "poppler-utils") {
+	if exitCode(err) != 3 || !strings.Contains(err.Error(), "PDF conversion requires Poppler") {
 		t.Fatalf("expected missing Poppler via daemon, got %v", err)
 	}
 }
