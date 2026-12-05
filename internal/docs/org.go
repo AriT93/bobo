@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/niklasfasching/go-org/org"
@@ -36,17 +37,25 @@ func convertOrg(body []byte, base *url.URL) (string, Meta, error) {
 		Byline: strings.TrimSpace(orgText(doc.Get("AUTHOR"))),
 		Tags:   splitTags(doc.Get("FILETAGS")),
 	}
+	meta.TitleInBody = meta.Title != ""
 	if meta.Title == "" {
 		meta.Title = baseName(base)
 	}
 	w := &orgHTML{HTMLWriter: org.NewHTMLWriter(), base: base}
 	w.HTMLWriter.ExtendingWriter = w
+	w.HighlightCodeBlock = func(source, lang string, inline bool, _ map[string]string) string {
+		code := `<code class="language-` + html.EscapeString(lang) + `">` + html.EscapeString(source) + "</code>"
+		if inline {
+			return code
+		}
+		return "<pre>" + code + "</pre>"
+	}
 	out, err := doc.Write(w)
 	if err != nil {
 		return "", Meta{}, err
 	}
-	if len(meta.Tags) > 0 {
-		out = "<p><em>Tags: " + html.EscapeString(strings.Join(meta.Tags, ", ")) + "</em></p>\n" + out
+	if meta.TitleInBody {
+		out = "<h1>" + html.EscapeString(meta.Title) + "</h1>\n" + out
 	}
 	return page(meta, out), meta, nil
 }
@@ -62,17 +71,16 @@ func splitTags(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return r == ':' || r == ' ' || r == '\t' })
 }
 
-// orgHTML adjusts go-org's HTML for bobo: no title heading (the reader
-// prints the title), links that keep .org targets, id: links resolved in
-// the document's directory tree, checkbox text, and no raw HTML.
+// orgHTML keeps local Org links and hides metadata and raw export markup.
 type orgHTML struct {
 	*org.HTMLWriter
-	base *url.URL
+	base    *url.URL
+	literal bool
 }
 
 func (w *orgHTML) Before(d *org.Document) {
 	w.HTMLWriter.Before(d)
-	w.HTMLWriter.Builder.Reset() // drop the <h1 class="title">
+	w.HTMLWriter.Builder.Reset() // convertOrg adds the escaped title
 }
 
 func (w *orgHTML) WriteRegularLink(l org.RegularLink) {
@@ -87,7 +95,8 @@ func (w *orgHTML) WriteRegularLink(l org.RegularLink) {
 			w.link((&url.URL{Scheme: "file", Path: p}).String(), desc, l.URL)
 			return
 		}
-		w.text(desc, target)
+		w.text(desc, l.URL)
+		w.WriteString(` <span class="bobo-unresolved">[unresolved id]</span>`)
 		return
 	case "roam":
 		w.text(desc, target)
@@ -136,10 +145,10 @@ func (w *orgHTML) resolveID(id string) string {
 	return ids.lookup(filepath.Dir(filepath.FromSlash(w.base.Path)), id)
 }
 
-// WriteListItem shows a checkbox state as "[X] ", "[ ] " or "[-] " text.
+// WriteListItem adds a terminal checkbox glyph.
 func (w *orgHTML) WriteListItem(li org.ListItem) {
-	if li.Status != "" {
-		box := org.Text{Content: "[" + li.Status + "] "}
+	if mark := orgCheckboxes[strings.ToUpper(li.Status)]; mark != "" {
+		box := org.Text{Content: mark + " "}
 		if p, ok := firstParagraph(li.Children); ok {
 			li.Children = append([]org.Node{org.Paragraph{Children: append([]org.Node{box}, p.Children...)}}, li.Children[1:]...)
 		} else {
@@ -150,6 +159,8 @@ func (w *orgHTML) WriteListItem(li org.ListItem) {
 	w.HTMLWriter.WriteListItem(li)
 }
 
+var orgCheckboxes = map[string]string{"X": "☑", " ": "☐", "-": "◩"}
+
 func firstParagraph(nodes []org.Node) (org.Paragraph, bool) {
 	if len(nodes) == 0 {
 		return org.Paragraph{}, false
@@ -158,22 +169,70 @@ func firstParagraph(nodes []org.Node) (org.Paragraph, bool) {
 	return p, ok
 }
 
-// WriteKeyword shows #+HTML: lines as text instead of raw HTML.
-func (w *orgHTML) WriteKeyword(k org.Keyword) {
-	if k.Key == "HTML" {
-		w.WriteString("<pre>" + html.EscapeString(k.Value) + "</pre>\n")
+func (w *orgHTML) WriteKeyword(org.Keyword) {}
+
+func (w *orgHTML) WriteDrawer(d org.Drawer) {
+	if !strings.EqualFold(d.Name, "LOGBOOK") {
+		w.HTMLWriter.WriteDrawer(d)
+	}
+}
+
+// go-org recognizes angle-bracket timestamps. Square-bracket timestamps
+// arrive as plain text, so mark them here and leave literal examples alone.
+var inactiveTimestamp = regexp.MustCompile(`\[\d{4}-\d{2}-\d{2}(?: [A-Za-z]+)?(?: \d{2}:\d{2}(?:-\d{2}:\d{2})?)?(?: [+.\-]+\d+[hdwmy])?\]`)
+
+func (w *orgHTML) WriteText(t org.Text) {
+	if w.literal {
+		w.HTMLWriter.WriteText(t)
 		return
 	}
-	w.HTMLWriter.WriteKeyword(k)
+	matches := inactiveTimestamp.FindAllStringIndex(t.Content, -1)
+	last := 0
+	for _, m := range matches {
+		w.HTMLWriter.WriteText(org.Text{Content: t.Content[last:m[0]]})
+		w.WriteString(`<span class="timestamp">` + t.Content[m[0]:m[1]] + "</span>")
+		last = m[1]
+	}
+	w.HTMLWriter.WriteText(org.Text{Content: t.Content[last:]})
 }
+
+func (w *orgHTML) WriteEmphasis(e org.Emphasis) {
+	if e.Kind == "=" || e.Kind == "~" {
+		prev := w.literal
+		w.literal = true
+		defer func() { w.literal = prev }()
+	}
+	if e.Kind != "_" {
+		w.HTMLWriter.WriteEmphasis(e)
+		return
+	}
+	w.WriteString("<u>")
+	org.WriteNodes(w, e.Content...)
+	w.WriteString("</u>")
+}
+
+var orgLanguage = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_+.#-]*$`)
 
 // WriteBlock shows #+begin_export html blocks as text.
 func (w *orgHTML) WriteBlock(b org.Block) {
+	if b.Name == "VERSE" {
+		w.WriteString(`<pre class="bobo-verse">` + html.EscapeString(strings.TrimRight(org.String(b.Children...), "\r\n")) + "</pre>\n")
+		return
+	}
 	if b.Name == "EXPORT" {
 		if len(b.Parameters) >= 1 && strings.EqualFold(b.Parameters[0], "html") {
 			w.WriteString("<pre>" + html.EscapeString(org.String(b.Children...)) + "</pre>\n")
 		}
 		return
+	}
+	// go-org uses the language in the enclosing HTML class.
+	if b.Name == "SRC" && len(b.Parameters) > 0 && !orgLanguage.MatchString(b.Parameters[0]) {
+		b.Parameters = append([]string{"text"}, b.Parameters[1:]...)
+	}
+	if b.Name == "SRC" || b.Name == "EXAMPLE" {
+		prev := w.literal
+		w.literal = true
+		defer func() { w.literal = prev }()
 	}
 	w.HTMLWriter.WriteBlock(b)
 }
@@ -183,6 +242,14 @@ func (w *orgHTML) WriteInlineBlock(b org.InlineBlock) {
 	if b.Name == "export" {
 		w.WriteString("<code>" + html.EscapeString(org.String(b.Children...)) + "</code>")
 		return
+	}
+	if b.Name == "src" && (len(b.Parameters) == 0 || !orgLanguage.MatchString(b.Parameters[0])) {
+		b.Parameters = []string{"text"}
+	}
+	if b.Name == "src" {
+		prev := w.literal
+		w.literal = true
+		defer func() { w.literal = prev }()
 	}
 	w.HTMLWriter.WriteInlineBlock(b)
 }

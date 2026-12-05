@@ -1,0 +1,49 @@
+=== 40 columns ===
+title: TOML title
+byline: Ann Writer
+mode: reader
+doc_type: markdown
+
+TOML title
+────────────────────────────────────────
+
+An unrecognized lexer keeps the code
+plain.
+
+┌─ unknown-lexer ─┐
+│ raw content     │
+└─────────────────┘
+
+Links:
+=== 80 columns ===
+title: TOML title
+byline: Ann Writer
+mode: reader
+doc_type: markdown
+
+TOML title
+────────────────────────────────────────────────────────────────────────────────
+
+An unrecognized lexer keeps the code plain.
+
+┌─ unknown-lexer ─┐
+│ raw content     │
+└─────────────────┘
+
+Links:
+=== 120 columns ===
+title: TOML title
+byline: Ann Writer
+mode: reader
+doc_type: markdown
+
+TOML title
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+An unrecognized lexer keeps the code plain.
+
+┌─ unknown-lexer ─┐
+│ raw content     │
+└─────────────────┘
+
+Links:

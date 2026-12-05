@@ -89,10 +89,11 @@ func ByExtension(rawURL string) Kind {
 
 // Meta is document metadata found by a converter.
 type Meta struct {
-	Title  string
-	Byline string
-	Tags   []string // Org #+filetags
-	Pages  int      // PDF page count
+	Title       string
+	TitleInBody bool // leading heading repeats Title
+	Byline      string
+	Tags        []string // Org #+filetags
+	Pages       int      // PDF page count
 }
 
 // Converter turns a document body into HTML. base is the document's URL

@@ -44,7 +44,7 @@ func (b *builder) table(n *html.Node) bool {
 		}
 		ncols = max(ncols, len(cellNodes[ri]))
 	}
-	if ncols == 0 {
+	if ncols == 0 || (b.opts.Document && ncols*5+1 > b.avail()) {
 		return false
 	}
 
@@ -59,6 +59,10 @@ func (b *builder) table(n *html.Node) bool {
 
 	if b.opts.MarkdownLinks != nil {
 		b.markdownTable(cells, ncols, hdr)
+		return true
+	}
+	if b.opts.Document {
+		b.documentTable(cellNodes, cells, ncols, hdr)
 		return true
 	}
 	if b.opts.Org {
@@ -227,7 +231,7 @@ func (b *builder) cellSegs(cell *html.Node) []word {
 	var segs []word
 	pending := false
 	add := func(text string, k kind, link int) {
-		if b.opts.MarkdownLinks != nil {
+		if b.opts.MarkdownLinks != nil || b.opts.Document {
 			segs = append(segs, word{text: text, k: k, link: link, space: pending && len(segs) > 0})
 			pending = false
 			return
@@ -272,19 +276,37 @@ func (b *builder) cellSegs(cell *html.Node) []word {
 		if skip[n.DataAtom] || Hidden(n) {
 			return
 		}
+		if b.opts.Document {
+			k |= documentInlineKind(n)
+		}
+		setKind := func(next kind) {
+			if b.opts.Document {
+				k |= next
+			} else {
+				k = next
+			}
+		}
 		switch n.DataAtom {
 		case atom.Br:
 			pending = true
 			return
 		case atom.Img:
+			if b.opts.Document {
+				src, alt := b.imageSource(n), strings.TrimSpace(attr(n, "alt"))
+				if src != "" && !b.muted() {
+					b.doc.Images = append(b.doc.Images, ImageRef{URL: src, Alt: alt})
+				}
+				b.documentImage(src, alt, link, add)
+				return
+			}
 			if alt := strings.TrimSpace(attr(n, "alt")); alt != "" {
 				add("[img: "+alt+"]", kItalic, link)
 			}
 			return
 		case atom.B, atom.Strong, atom.Th:
-			k = kBold
+			setKind(kBold)
 		case atom.I, atom.Em, atom.Cite:
-			k = kItalic
+			setKind(kItalic)
 		case atom.Code, atom.Kbd, atom.Samp, atom.Tt:
 			if b.opts.MarkdownLinks != nil {
 				if s := strings.Join(strings.Fields(textContent(n)), " "); s != "" {
@@ -292,7 +314,7 @@ func (b *builder) cellSegs(cell *html.Node) []word {
 				}
 				return
 			}
-			k = kCode
+			setKind(kCode)
 		case atom.A:
 			href := b.resolve(attr(n, "href"))
 			if href != "" && !isPermalink(n) {
@@ -309,7 +331,11 @@ func (b *builder) cellSegs(cell *html.Node) []word {
 				num := b.linkNumber(href, textContent(n))
 				before := len(segs)
 				for c := n.FirstChild; c != nil; c = c.NextSibling {
-					walk(c, kLink, num)
+					linkKind := kLink
+					if b.opts.Document {
+						linkKind |= k
+					}
+					walk(c, linkKind, num)
 				}
 				if len(segs) > before {
 					pending = false

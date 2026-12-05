@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BurntSushi/toml"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
@@ -22,7 +23,7 @@ func init() {
 }
 
 var markdown = goldmark.New(
-	goldmark.WithExtensions(extension.GFM),
+	goldmark.WithExtensions(extension.GFM, extension.Footnote),
 	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(escapeRawHTML{}, 100))),
 )
 
@@ -36,46 +37,57 @@ func convertMarkdown(body []byte, base *url.URL) (string, Meta, error) {
 	if meta.Title == "" {
 		meta.Title = firstHeading(doc, rest)
 	}
-	// The page shows the title above the body, so a leading level 1
-	// heading with the same text would show it twice.
-	if h, ok := doc.FirstChild().(*ast.Heading); ok && h.Level == 1 && strings.TrimSpace(nodeText(h, rest)) == meta.Title {
-		doc.RemoveChild(doc, h)
+	if h, ok := doc.FirstChild().(*ast.Heading); ok && h.Level == 1 {
+		meta.TitleInBody = strings.TrimSpace(nodeText(h, rest)) == meta.Title
 	}
 	var buf bytes.Buffer
 	if err := markdown.Renderer().Render(&buf, rest, doc); err != nil {
 		return "", Meta{}, err
 	}
-	out := taskBoxes(buf.String())
+	out := githubAlerts(taskBoxes(buf.String()))
 	if meta.Title == "" {
 		meta.Title = baseName(base)
 	}
 	return page(meta, out), meta, nil
 }
 
-// splitFrontMatter removes a leading "---" YAML block and returns its
-// top-level scalar keys (quotes stripped).
+// splitFrontMatter removes a leading YAML or TOML block. Only title and
+// author are used as metadata.
 func splitFrontMatter(b []byte) (map[string]string, []byte) {
 	fm := map[string]string{}
-	s := strings.TrimPrefix(string(b), bom)
-	if !strings.HasPrefix(s, "---\n") && !strings.HasPrefix(s, "---\r\n") {
+	first, rest, ok := strings.Cut(strings.TrimPrefix(string(b), bom), "\n")
+	fence := strings.TrimSuffix(first, "\r")
+	if !ok || (fence != "---" && fence != "+++") {
 		return fm, b
 	}
-	_, s, _ = strings.Cut(s, "\n")
-	lines := strings.SplitAfter(s, "\n")
+	lines := strings.SplitAfter(rest, "\n")
 	for i, line := range lines {
-		t := strings.TrimRight(line, "\r\n")
-		if t == "---" || t == "..." {
-			return fm, []byte(strings.Join(lines[i+1:], ""))
+		line = strings.TrimRight(line, "\r\n")
+		if line != fence && (fence != "---" || line != "...") {
+			continue
 		}
-		if k, v, ok := strings.Cut(t, ":"); ok && k != "" && k[0] != ' ' && k[0] != '\t' && k[0] != '#' {
-			v = strings.TrimSpace(v)
-			if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
-				v = v[1 : len(v)-1]
+		if fence == "+++" {
+			var header struct{ Title, Author string }
+			if _, err := toml.Decode(strings.Join(lines[:i], ""), &header); err != nil {
+				return fm, b
 			}
-			fm[strings.ToLower(strings.TrimSpace(k))] = v
+			fm["title"], fm["author"] = header.Title, header.Author
+		} else {
+			for _, field := range lines[:i] {
+				k, v, ok := strings.Cut(field, ":")
+				if !ok || k == "" || strings.HasPrefix(k, "#") || k != strings.TrimLeft(k, " \t") {
+					continue
+				}
+				v = strings.TrimSpace(v)
+				if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
+					v = v[1 : len(v)-1]
+				}
+				fm[strings.ToLower(strings.TrimSpace(k))] = v
+			}
 		}
+		return fm, []byte(strings.Join(lines[i+1:], ""))
 	}
-	return map[string]string{}, b // no closing line: not front matter
+	return fm, b
 }
 
 func firstHeading(doc ast.Node, src []byte) string {
@@ -113,15 +125,20 @@ const bom = "\uFEFF"
 
 var taskBox = regexp.MustCompile(`<input (checked="" )?disabled="" type="checkbox">\s?`)
 
-// taskBoxes replaces GFM task list inputs with "[x] " and "[ ] " text, so
-// they do not render as form controls.
+// taskBoxes replaces disabled GFM checkboxes with terminal glyphs.
 func taskBoxes(s string) string {
 	return taskBox.ReplaceAllStringFunc(s, func(m string) string {
 		if strings.Contains(m, "checked") {
-			return "[x] "
+			return "☑ "
 		}
-		return "[ ] "
+		return "☐ "
 	})
+}
+
+var alertOpen = regexp.MustCompile(`<blockquote>\n<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:[ \t]*\r?\n|[ \t]*<br>\n|[ \t]*(</p>))`)
+
+func githubAlerts(s string) string {
+	return alertOpen.ReplaceAllString(s, "<blockquote data-bobo-alert=\"$1\">\n<p>$2")
 }
 
 // escapeRawHTML renders raw HTML blocks and inline tags as escaped text.

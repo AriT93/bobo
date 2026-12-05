@@ -45,7 +45,7 @@ func TestOrgNoteToggleAndFollow(t *testing.T) {
 		t.Fatalf("load failed: %q", m.status)
 	}
 	view := plainView(m)
-	if m.cur.res.Mode != reader.Reader || !strings.Contains(view, "Note A") || !strings.Contains(view, "## Heading") || strings.Contains(view, "#+title") {
+	if m.cur.res.Mode != reader.Reader || !strings.Contains(view, "Note A") || !strings.Contains(view, "Heading\n──") || strings.Contains(view, "#+title") {
 		t.Fatalf("want formatted view despite -page, got mode %v:\n%s", m.cur.res.Mode, view)
 	}
 

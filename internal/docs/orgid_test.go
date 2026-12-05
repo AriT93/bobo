@@ -107,7 +107,7 @@ func TestMarkdownTitleFallbacks(t *testing.T) {
 	}
 }
 
-func TestMarkdownTitleHeadingNotRepeated(t *testing.T) {
+func TestMarkdownTitleHeadingInBody(t *testing.T) {
 	base, _ := url.Parse("https://example.com/doc.md")
 	for _, tc := range []struct{ src, title string }{
 		{"# Markdown Doc\n\ntext", "Markdown Doc"},
@@ -117,15 +117,15 @@ func TestMarkdownTitleHeadingNotRepeated(t *testing.T) {
 		if err != nil || m.Title != tc.title {
 			t.Fatalf("%q: title %q, err %v", tc.src, m.Title, err)
 		}
-		if strings.Contains(out, "<h1>") {
-			t.Errorf("%q: title heading repeated in body:\n%s", tc.src, out)
+		if !m.TitleInBody || strings.Count(out, "<h1>") != 1 {
+			t.Errorf("%q: expected one title heading in the body:\n%s", tc.src, out)
 		}
 	}
 	// A heading that is not the first block, or differs from the front
 	// matter title, stays.
 	for _, src := range []string{"intro\n\n# Later\n", "---\ntitle: Other\n---\n# Heading\n"} {
-		if out, _, _ := convertMarkdown([]byte(src), base); !strings.Contains(out, "<h1>") {
-			t.Errorf("%q: heading dropped:\n%s", src, out)
+		if out, m, _ := convertMarkdown([]byte(src), base); m.TitleInBody || !strings.Contains(out, "<h1>") {
+			t.Errorf("%q: expected a heading distinct from the title:\n%s", src, out)
 		}
 	}
 }

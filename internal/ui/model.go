@@ -16,6 +16,7 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 
@@ -170,6 +171,7 @@ type Model struct {
 	loader Loader
 
 	width, height int
+	profile       colorprofile.Profile
 	readingWidth  int
 	centered      bool
 	vp            viewport.Model
@@ -436,7 +438,7 @@ func (m *Model) rerender() {
 			drawImage = m.img.fn(maxRows, m.cur.url)
 		}
 		width := m.textWidth()
-		m.cur.res = m.cur.parsed.RenderView(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage)
+		m.cur.res = m.cur.parsed.RenderView(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage, m.profile)
 	}
 	if m.selected > len(m.cur.res.Links) {
 		m.selected = 0
@@ -470,11 +472,15 @@ func (m *Model) refresh() {
 	}
 	res := m.cur.res
 	lines := make([]string, 0, len(res.Lines)+3)
-	lines = append(lines, styleBold(res.Title))
+	if !res.TitleInBody() {
+		lines = append(lines, styleBold(res.Title))
+	}
 	if res.Byline != "" {
 		lines = append(lines, styleDim.Render(res.Byline))
 	}
-	lines = append(lines, "")
+	if len(lines) > 0 {
+		lines = append(lines, "")
+	}
 	header := len(lines)
 	for i, l := range res.Lines {
 		if m.selected > 0 && res.Links[m.selected-1].Line == i {
@@ -506,10 +512,17 @@ func (m *Model) headerLines() int {
 	if m.cur == nil || m.cur.res == nil {
 		return 0
 	}
-	if m.cur.res.Byline != "" {
-		return 3
+	n := 0
+	if !m.cur.res.TitleInBody() {
+		n++
 	}
-	return 2
+	if m.cur.res.Byline != "" {
+		n++
+	}
+	if n > 0 {
+		n++ // blank line
+	}
+	return n
 }
 
 func styleBold(s string) string { return lipgloss.NewStyle().Bold(true).Render(s) }
@@ -655,6 +668,15 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.vp.SetYOffset(y)
 					break
 				}
+			}
+		}
+		return m, nil
+
+	case tea.ColorProfileMsg:
+		if m.profile != msg.Profile {
+			m.profile = msg.Profile
+			if m.cur != nil && m.cur.res != nil && (m.cur.res.DocType == docs.Markdown || m.cur.res.DocType == docs.Org) {
+				m.reflow(m.readingPosition())
 			}
 		}
 		return m, nil
@@ -1529,6 +1551,7 @@ const helpText = `Keys
 
 Input that is not a URL or file opens a web search.
 "wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
+Markdown and Org format headings, tables and code. -colors controls highlighting.
 PDFs need Poppler. Use -pdf-layout to keep columns.
 Reopened pages resume where you stopped; -private turns history off.
 A [rule: …] label shows the matching [[site]] rule from config.toml.

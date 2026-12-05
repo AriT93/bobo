@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,25 +25,34 @@ func startDaemon(t *testing.T) (stop func()) {
 	return startDaemonWithArchive(t, archive.Client{})
 }
 
-func startDaemonWithArchive(t *testing.T, archives archive.Client) (stop func()) {
+func startDaemonWithArchive(t *testing.T, archives archive.Client) func() {
 	t.Helper()
 	chrome := dumpChrome(t)
+	host, err := browser.NewHost(browser.Options{ExecPath: chrome, NoSandbox: os.Getuid() == 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop := startDumpHandler(t, warmHandler(host, archives))
+	return func() {
+		stop()
+		host.Close()
+	}
+}
+
+func startDumpHandler(t *testing.T, handler warm.Handler) (stop func()) {
+	t.Helper()
 	rt, err := os.MkdirTemp("/tmp", "bw")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("XDG_RUNTIME_DIR", rt)
-	host, err := browser.NewHost(browser.Options{ExecPath: chrome, NoSandbox: os.Getuid() == 0})
-	if err != nil {
-		t.Fatal(err)
-	}
 	dir, _ := warm.Dir()
 	ctx, cancel := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		warm.Serve(ctx, warm.Config{Dir: dir, Idle: time.Minute, Handler: warmHandler(host, archives)})
+		warm.Serve(ctx, warm.Config{Dir: dir, Idle: time.Minute, Handler: handler})
 	}()
 	for i := 0; i < 100; i++ {
 		if _, err := os.Stat(warm.SocketPath(dir)); err == nil {
@@ -52,7 +63,6 @@ func startDaemonWithArchive(t *testing.T, archives archive.Client) (stop func())
 	return func() {
 		cancel()
 		wg.Wait()
-		host.Close()
 		os.RemoveAll(rt)
 	}
 }
@@ -111,6 +121,39 @@ func TestWarmDumpMatchesPrivateBrowser(t *testing.T) {
 		if wE != nil && pE != nil && wE.Error() != pE.Error() {
 			t.Errorf("%v error text: %q vs %q", c, wE, pE)
 		}
+	}
+}
+
+func TestWarmDocumentDumpsMatchPrivate(t *testing.T) {
+	// Local documents go through the real socket and daemon handler without
+	// needing a Chromium process.
+	var calls atomic.Int32
+	handle := warmHandler(nil, archive.Client{})
+	stop := startDumpHandler(t, func(ctx context.Context, req warm.Request) warm.Response {
+		calls.Add(1)
+		return handle(ctx, req)
+	})
+	defer stop()
+
+	for _, fixture := range []string{"sample.md", "vault/sample.org"} {
+		path := filepath.Join("internal", "docs", "testdata", fixture)
+		for _, flags := range [][]string{
+			{"-width", "40", "-links", "-colors", "truecolor"},
+			{"-width", "80", "-json"},
+			{"-width", "120", "-format", "md"},
+			{"-width", "80", "-page"},
+		} {
+			args := append([]string{"-dump", "-config", "none"}, flags...)
+			args = append(args, path)
+			wOut, wErr, warmErr := runCapture(t, args...)
+			pOut, pErr, privateErr := runCapture(t, append([]string{"-no-serve"}, args...)...)
+			if warmErr != nil || privateErr != nil || norm(wOut) != norm(pOut) || norm(wErr) != norm(pErr) || strings.ContainsRune(wOut, '\x1b') {
+				t.Errorf("%s %v: warm/private mismatch\nwarm: %q %q %v\nprivate: %q %q %v", fixture, flags, wOut, wErr, warmErr, pOut, pErr, privateErr)
+			}
+		}
+	}
+	if got := calls.Load(); got != 8 {
+		t.Errorf("daemon handled %d/8 requests", got)
 	}
 }
 

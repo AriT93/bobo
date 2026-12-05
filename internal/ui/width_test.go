@@ -96,7 +96,7 @@ func TestCenteredReadingRender(t *testing.T) {
 					t.Errorf("image width = %d, want %d", cols, width)
 				}
 				return kitty.Lines(1, 4, 1), true
-			})
+			}, m.profile)
 			m.refresh()
 			view = ansi.Strip(m.View().Content)
 			for _, want := range []string{"• 日本語[1] text", "名前 │ Value", "漢字 │ abcdefghijklmnopqrstuvwxyz0123456789", string(kitty.Placeholder)} {

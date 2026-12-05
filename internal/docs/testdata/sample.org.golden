@@ -1,38 +1,201 @@
+=== 40 columns ===
 title: Sample Org Note
 byline: Ann Writer
 mode: reader
 doc_type: org
 
-Tags: project, notes
-
-## Overview
-
-Text with italic, bold and verbatim. See the other note[1], a deep
-section[2], by id[2], missing id and Some Page. A footnote1.
-
-### TODO Checklist [1/2]
-
-• [X] written
-• [ ] reviewed
-
-## Code
-
-  print("hello <world>")
-
-  <script>alert(1)</script>
-
-## Table
-
-Name  │ Value
-──────┼──────
-alpha │ 1
-beta  │ 22
-
+Sample Org Note
 ────────────────────────────────────────
 
-1
+Overview                      work notes
+────────────────────────────────────────
 
-The footnote text.
+Text with italic, bold, underline,
+verbatim, code and strike. See the other
+note[1], a deep section[2], by id[2],
+missing id [unresolved id] and Some
+Page. A footnote[^1].
+
+TODO Checklist [1/2]               today
+
+• ☑ written
+• ☐ reviewed
+
+DONE Code
+────────────────────────────────────────
+
+┌─ python ───────────────┐
+│ print("hello <world>") │
+└────────────────────────┘
+
+┌─ Code ────────────────────┐
+│ <script>alert(1)</script> │
+└───────────────────────────┘
+
+Table
+────────────────────────────────────────
+
+┌───────┬──────────────────────────────┐
+│ Name  │ Value                        │
+╞═══════╪══════════════════════════════╡
+│ alpha │ A table value long enough    │
+│       │ for a narrow column to wrap  │
+│       │ cleanly                      │
+├───────┼──────────────────────────────┤
+│ beta  │ 22                           │
+└───────┴──────────────────────────────┘
+
+Blocks
+────────────────────────────────────────
+
+│ Ordinary Org quotation.
+
+┌─ Example ──────────────────┐
+│   example with indentation │
+└────────────────────────────┘
+
+First line
+  Second line, indented
+
+Fourth line
+
+Visit on <2026-12-05 Sat 12:00>. Logged
+on [2026-12-05 Sat].
+
+Footnotes
+
+[^1] The footnote text.
+
+Links:
+[1] file://TESTDATA/vault/other.org
+[2] file://TESTDATA/vault/sub/deep.org
+=== 80 columns ===
+title: Sample Org Note
+byline: Ann Writer
+mode: reader
+doc_type: org
+
+Sample Org Note
+────────────────────────────────────────────────────────────────────────────────
+
+Overview                                                              work notes
+────────────────────────────────────────────────────────────────────────────────
+
+Text with italic, bold, underline, verbatim, code and strike. See the other
+note[1], a deep section[2], by id[2], missing id [unresolved id] and Some Page.
+A footnote[^1].
+
+TODO Checklist [1/2]                                                       today
+
+• ☑ written
+• ☐ reviewed
+
+DONE Code
+────────────────────────────────────────────────────────────────────────────────
+
+┌─ python ───────────────┐
+│ print("hello <world>") │
+└────────────────────────┘
+
+┌─ Code ────────────────────┐
+│ <script>alert(1)</script> │
+└───────────────────────────┘
+
+Table
+────────────────────────────────────────────────────────────────────────────────
+
+┌───────┬───────────────────────────────────────────────────────────────┐
+│ Name  │ Value                                                         │
+╞═══════╪═══════════════════════════════════════════════════════════════╡
+│ alpha │ A table value long enough for a narrow column to wrap cleanly │
+├───────┼───────────────────────────────────────────────────────────────┤
+│ beta  │ 22                                                            │
+└───────┴───────────────────────────────────────────────────────────────┘
+
+Blocks
+────────────────────────────────────────────────────────────────────────────────
+
+│ Ordinary Org quotation.
+
+┌─ Example ──────────────────┐
+│   example with indentation │
+└────────────────────────────┘
+
+First line
+  Second line, indented
+
+Fourth line
+
+Visit on <2026-12-05 Sat 12:00>. Logged on [2026-12-05 Sat].
+
+Footnotes
+
+[^1] The footnote text.
+
+Links:
+[1] file://TESTDATA/vault/other.org
+[2] file://TESTDATA/vault/sub/deep.org
+=== 120 columns ===
+title: Sample Org Note
+byline: Ann Writer
+mode: reader
+doc_type: org
+
+Sample Org Note
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Overview                                                                                                      work notes
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Text with italic, bold, underline, verbatim, code and strike. See the other note[1], a deep section[2], by id[2],
+missing id [unresolved id] and Some Page. A footnote[^1].
+
+TODO Checklist [1/2]                                                                                               today
+
+• ☑ written
+• ☐ reviewed
+
+DONE Code
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+┌─ python ───────────────┐
+│ print("hello <world>") │
+└────────────────────────┘
+
+┌─ Code ────────────────────┐
+│ <script>alert(1)</script> │
+└───────────────────────────┘
+
+Table
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+┌───────┬───────────────────────────────────────────────────────────────┐
+│ Name  │ Value                                                         │
+╞═══════╪═══════════════════════════════════════════════════════════════╡
+│ alpha │ A table value long enough for a narrow column to wrap cleanly │
+├───────┼───────────────────────────────────────────────────────────────┤
+│ beta  │ 22                                                            │
+└───────┴───────────────────────────────────────────────────────────────┘
+
+Blocks
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+│ Ordinary Org quotation.
+
+┌─ Example ──────────────────┐
+│   example with indentation │
+└────────────────────────────┘
+
+First line
+  Second line, indented
+
+Fourth line
+
+Visit on <2026-12-05 Sat 12:00>. Logged on [2026-12-05 Sat].
+
+Footnotes
+
+[^1] The footnote text.
 
 Links:
 [1] file://TESTDATA/vault/other.org

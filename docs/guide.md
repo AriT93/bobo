@@ -322,11 +322,17 @@ bobo ~/org-roam/some-note.org
 - A remote page is a document when the server sends `text/markdown`,
   `text/x-markdown`, `text/org` or `text/x-org`. `text/plain` with a
   matching extension also counts.
-- Markdown follows GitHub rules. YAML front matter is hidden. Its `title`
-  and `author` become the title and byline.
-- In Org, `#+title`, `#+author` and `#+filetags` set the header. `file:`
-  links open in bobo. `id:` links in a local file open the `.org` file
-  with that `:ID:`. bobo scans the first 5000 files.
+- Markdown supports GitHub-style alerts, task lists and footnotes. YAML
+  and TOML front matter are hidden. Their `title` and `author` set the
+  title and byline.
+- Org shows `#+title` as a heading. Headings show TODO states and tags.
+  Property and logbook drawers are hidden. `file:` links open in bobo.
+  Local `id:` links open the `.org` file with that `:ID:` when found.
+  bobo scans the first 5000 files.
+- Tables wrap at the reading width. Fenced Markdown code and Org source
+  blocks show a language label and use the terminal's color depth.
+  `-colors none` turns syntax highlighting off. Image captions can be
+  followed by link number.
 
 ### PDFs
 

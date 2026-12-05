@@ -3,22 +3,25 @@
 #+filetags: :project:notes:
 #+include: "/etc/passwd"
 
-* Overview
+* Overview :work:notes:
 :PROPERTIES:
 :ID:       11111111-aaaa-bbbb-cccc-000000000001
 :CUSTOM:   hidden value
 :END:
 
-Text with /italic/, *bold* and =verbatim=. See [[file:other.org][the other note]],
+Text with /italic/, *bold*, _underline_, =verbatim=, ~code~ and +strike+. See [[file:other.org][the other note]],
 [[file:sub/deep.org::*Section][a deep section]], [[id:22222222-aaaa-bbbb-cccc-000000000002][by id]],
 [[id:99999999-0000-0000-0000-000000000000][missing id]] and [[roam:Some Page]].
 A footnote[fn:1].
 
-** TODO Checklist [1/2]
+** TODO Checklist [1/2] :today:
+:LOGBOOK:
+CLOCK: [2026-12-05 Sat 12:00]--[2026-12-05 Sat 12:30] =>  0:30
+:END:
 - [X] written
 - [ ] reviewed
 
-* Code
+* DONE Code
 #+begin_src python
 print("hello <world>")
 #+end_src
@@ -30,7 +33,25 @@ print("hello <world>")
 * Table
 | Name  | Value |
 |-------+-------|
-| alpha |     1 |
+| alpha | A table value long enough for a narrow column to wrap cleanly |
 | beta  |    22 |
+
+* Blocks
+#+begin_quote
+Ordinary Org quotation.
+#+end_quote
+
+#+begin_example
+  example with indentation
+#+end_example
+
+#+begin_verse
+First line
+  Second line, indented
+
+Fourth line
+#+end_verse
+
+Visit on <2026-12-05 Sat 12:00>. Logged on [2026-12-05 Sat].
 
 [fn:1] The footnote text.

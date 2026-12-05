@@ -185,7 +185,9 @@ positive and the offset nonnegative.
 
 A local `.md`, `.markdown`, `.mdown` or `.org` file is read without
 Chromium. A remote document is detected by its content type. Site rules
-do not apply to documents.
+do not apply to documents. Plain and JSON text show formatted Markdown and
+Org at `-width`, without ANSI escapes. For Markdown files, `-format md`
+returns the original source.
 
 PDFs add `doc_type: "pdf"` and `pages`, the total number of pages. Use
 `-pages N` or `-pages N-M` to limit extraction. Page markers keep the

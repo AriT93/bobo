@@ -22,7 +22,14 @@ for keys and
 .B q
 to quit.
 .PP
-bobo also reads Markdown, Org and PDF files and URLs. PDFs need
+bobo reads Markdown and Org with wrapped tables, numbered links and
+syntax-highlighted code. Press
+.B r
+to toggle source. Dumps use plain text.
+.B "\-format md"
+prints the original source of a Markdown document.
+.PP
+PDFs need
 .BR pdftotext (1)
 and
 .BR pdfinfo (1)
