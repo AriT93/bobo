@@ -73,13 +73,9 @@ func warmDump(host *browser.Host, req warm.Request, out, errw io.Writer, archive
 	if err != nil {
 		return err
 	}
-	var sel *reader.Selector
-	if req.HasSelect {
-		cs, err := reader.CompileSelector(req.Select)
-		if err != nil {
-			return cliError{2, fmt.Errorf("-select: invalid CSS selector: %w", err)}
-		}
-		sel = &cs
+	sel, err := dumpSelector(req.HasSelect, req.Select)
+	if err != nil {
+		return err
 	}
 	mode := reader.Reader
 	if req.Page {

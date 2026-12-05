@@ -81,7 +81,6 @@ func page(url, html string) *browser.Page {
 type fakeVault struct {
 	items []secrets.Item
 	err   error
-	otp   bool
 }
 
 func (v fakeVault) Find(context.Context, secrets.Lookup) ([]secrets.Item, error) {
@@ -250,7 +249,7 @@ func TestLoginOTP(t *testing.T) {
 	}
 	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{{ID: "a1", Title: "A"}}})
 	mm, cmd := m.Update(key("P"))
-	m = run(mm.(Model), cmd)
+	run(mm.(Model), cmd)
 	if fb.filled["#c"] != "654321" || fb.submit != "#c" {
 		t.Errorf("otp: %v %q", fb.filled, fb.submit)
 	}

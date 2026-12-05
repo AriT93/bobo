@@ -98,7 +98,7 @@ func (r Request) usesCache() bool {
 }
 
 // usesSignIn reports whether any sign-in field is set; those need
-// protocol 8.
+// protocol 9.
 func (r Request) usesSignIn() bool {
 	return r.WaitLogin != 0 || len(r.LocalAccess) > 0
 }

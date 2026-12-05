@@ -92,6 +92,7 @@ type Extraction struct {
 	Strip  []Selector
 }
 
+// ParseWithExtraction parses a web page and applies site-specific DOM filters.
 func ParseWithExtraction(rawHTML, pageURL, title string, extraction Extraction) (*Parsed, error) {
 	doc, err := html.Parse(strings.NewReader(rawHTML))
 	if err != nil {

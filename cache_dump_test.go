@@ -143,6 +143,56 @@ func TestWarmHitDoesNotNeedBrowserContext(t *testing.T) {
 	}
 }
 
+func TestCachedDumpSelectorParity(t *testing.T) {
+	cacheHome := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cacheHome)
+	const target = "https://example.test/"
+	policy := pagecache.Policy{Dir: filepath.Join(cacheHome, "bobo"), MaxBytes: 64 << 10}
+	policy.Save(target, "", &browser.Page{
+		URL: target, HTML: `<p id="result">Kept paragraph.</p><p>Omitted paragraph.</p>`,
+		FetchedAt: time.Unix(1700000000, 0), HTTPStatus: 200,
+	})
+	handler := warmHandler(nil, archive.Client{})
+	for _, tc := range []struct {
+		name     string
+		args     []string
+		selected bool
+		css      string
+		json     bool
+		code     int
+	}{
+		{name: "omitted"},
+		{name: "plain", args: []string{"-select", "#result"}, selected: true, css: "#result"},
+		{name: "json", args: []string{"-select", "#result", "-json"}, selected: true, css: "#result", json: true},
+		{name: "explicit empty", args: []string{"-select="}, selected: true, code: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := append([]string{"-config", "none", "-dump", "-no-serve", "-offline"}, tc.args...)
+			out, stderr, err := runCapture(t, append(args, target)...)
+			resp := handler(t.Context(), warm.Request{
+				URLs: []string{target}, Width: 80, Timeout: time.Second, Offline: true,
+				CacheDir: policy.Dir, CacheMaxBytes: policy.MaxBytes,
+				HasSelect: tc.selected, Select: tc.css, JSON: tc.json,
+			})
+			if exitCode(err) != tc.code || resp.ExitCode != tc.code {
+				t.Fatalf("expected exit %d, private error %v, warm error %q", tc.code, err, resp.Error)
+			}
+			if out != string(resp.Stdout) || stderr != string(resp.Stderr) {
+				t.Fatalf("private output %q %q differs from warm %q %q", out, stderr, resp.Stdout, resp.Stderr)
+			}
+			if err != nil {
+				if err.Error() != resp.Error {
+					t.Fatalf("private error %q differs from warm %q", err, resp.Error)
+				}
+				return
+			}
+			if !strings.Contains(out, "Kept paragraph.") || strings.Contains(out, "Omitted paragraph.") == tc.selected {
+				t.Fatalf("unexpected selector output: %q", out)
+			}
+		})
+	}
+}
+
 // A cache hit goes through Markdown output and paging exactly like a fresh
 // load, privately and through the warm daemon.
 func TestCacheHitMarkdownAndPaging(t *testing.T) {

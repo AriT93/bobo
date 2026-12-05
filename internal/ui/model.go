@@ -49,6 +49,7 @@ type BrowserLoader struct {
 	Settle  time.Duration
 }
 
+// Load opens url with the loader's timeout and settle time.
 func (l BrowserLoader) Load(ctx context.Context, url string) (*browser.Page, error) {
 	return l.B.Load(ctx, url, l.Timeout, l.Settle)
 }

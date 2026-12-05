@@ -98,8 +98,8 @@ func TestCommandAsyncAndCancel(t *testing.T) {
 
 	// Scrolling still works while the command runs.
 	m, _ = press(m, "j")
-	m, again := press(m, "!")
-	m, again = press(m, "1")
+	m, _ = press(m, "!")
+	m, again := press(m, "1")
 	if again != nil || !strings.Contains(m.status, "still running") {
 		t.Errorf("second run: %q", m.status)
 	}
@@ -168,7 +168,7 @@ func TestPipeOmitsPasswordValues(t *testing.T) {
 	m, _ = press(m, "|")
 	m = typeText(m, "cat > "+out)
 	m, cmd := press(m, "enter")
-	m = runCmd(t, m, cmd)
+	runCmd(t, m, cmd)
 	got, _ := os.ReadFile(out)
 	if !strings.Contains(string(got), "Sign in") {
 		t.Fatalf("page text missing: %q", got)
