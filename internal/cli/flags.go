@@ -124,7 +124,7 @@ func parseOptions(args []string) (options, error) {
 		tourList     = flag.Bool("tour-list", false, "print the tour (URL title), next first, and exit")
 		tourClear    = flag.Bool("tour-clear", false, "delete the tour file and exit")
 	)
-	secretsProvider := flag.String("secrets-provider", secrets.ProviderAuto, "interactive password manager: 1password, keepassxc, or auto; $BOBO_SECRETS_PROVIDER")
+	secretsProvider := flag.String("secrets-provider", secrets.ProviderAuto, "interactive password manager: 1password, keepassxc, keepassxc-cli, bitwarden, pass, gopass, or auto; $BOBO_SECRETS_PROVIDER")
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "usage: bobo [flags] [url | file | search terms]\n\n")
 		flag.PrintDefaults()

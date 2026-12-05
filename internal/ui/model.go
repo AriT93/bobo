@@ -132,6 +132,7 @@ const (
 	inputFollow
 	inputAuthUser    // HTTP auth username prompt
 	inputAuthPass    // HTTP auth password prompt (masked)
+	inputVaultPass   // password manager master password (masked)
 	inputAuthConfirm // confirm sending a password over plain http
 	inputTour        // t: link numbers to queue
 	inputPipe        // | shell command
@@ -904,6 +905,27 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.inputKind == inputAuthUser || m.inputKind == inputAuthPass || m.inputKind == inputAuthConfirm {
 		if mm, cmd, handled := m.updateAuthInput(msg); handled {
 			return mm, cmd
+		}
+		var cmd tea.Cmd
+		m.input, cmd = m.input.Update(msg)
+		return m, cmd
+	}
+	if m.inputKind == inputVaultPass {
+		switch msg.String() {
+		case "esc", "ctrl+g", "ctrl+c":
+			m.input.SetValue("")
+			m.inputKind = inputNone
+			m.input.Blur()
+			return m, nil
+		case "enter":
+			password := m.input.Value()
+			m.input.SetValue("")
+			m.inputKind = inputNone
+			m.input.Blur()
+			if vault, ok := m.cfg.Vault.(secrets.PasswordPromptVault); ok {
+				vault.SetPassword(password)
+			}
+			return m, m.startLogin()
 		}
 		var cmd tea.Cmd
 		m.input, cmd = m.input.Update(msg)

@@ -205,11 +205,19 @@ Set `-secrets-provider`, `BOBO_SECRETS_PROVIDER`, or `provider` under
 KeePassXC otherwise.
 
 - **1Password.** Install `op` and sign in.
-- **KeePassXC.** Enable Browser Integration in KeePassXC and unlock the
+- **KeePassXC Browser Integration.** Enable Browser Integration in KeePassXC and unlock the
   database there. Use `-secrets-provider keepassxc` to select it explicitly.
   The first `P` asks you to associate bobo in KeePassXC. Approve it and enter
   a name such as `bobo`. Approve entry access if KeePassXC asks. KeePassXC
   can ask again when bobo fetches the chosen login.
+- **KeePassXC CLI.** Set `BOBO_KEEPASSXC_DATABASE` to the database path and
+  optionally `BOBO_KEEPASSXC_KEY_FILE`. Select `keepassxc-cli`; bobo asks for
+  the master password with masked input and keeps it in memory for the session.
+- **Bitwarden.** Install `bw`, sign in, unlock the vault, and export
+  `BW_SESSION` in the environment before starting bobo. Select `bitwarden`.
+- **pass or gopass.** Select `pass` or `gopass`. Store login metadata such as
+  `user: alice` and `url: https://example.test` after the first password line.
+  Both providers use their `otp` command for one-time codes.
 
 bobo sends passwords and one-time codes to the browser without printing or
 logging them. KeePassXC handles its master password. bobo saves the
@@ -226,8 +234,6 @@ To check KeePassXC on Linux or macOS:
 3. Restart bobo and check that the association is reused. Lock the
    database and press `P` again to check the unlock message. Unlock it
    and retry. Deny an entry access prompt and check that no form is filled.
-
-Bitwarden and pass/gopass are planned providers.
 
 ### HTTP authentication
 

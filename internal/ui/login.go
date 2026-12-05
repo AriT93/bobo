@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
@@ -270,6 +271,11 @@ func (m *Model) startLogin() tea.Cmd {
 	if m.cfg.Vault == nil {
 		m.setStatus("password manager is not configured", true)
 		return nil
+	}
+	if vault, ok := m.cfg.Vault.(secrets.PasswordPromptVault); ok && vault.NeedsPassword() {
+		cmd := m.startInput(inputVaultPass, "KeePassXC master password: ", "")
+		m.input.EchoMode = textinput.EchoPassword
+		return cmd
 	}
 	filler, ok := m.loader.(Filler)
 	if !ok {

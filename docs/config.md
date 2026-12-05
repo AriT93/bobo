@@ -153,10 +153,14 @@ Sizes take a number of bytes, or a number with `KB`, `MB`, `GB`, `KiB`,
 
 | Key | Default | Flag | Env | Meaning |
 |---|---|---|---|---|
-| `provider` | `"auto"` | `-secrets-provider` | `BOBO_SECRETS_PROVIDER` | Password manager for interactive logins. Use `1password`, `keepassxc`, or `auto`. |
+| `provider` | `"auto"` | `-secrets-provider` | `BOBO_SECRETS_PROVIDER` | Password manager for interactive logins. Use `1password`, `keepassxc`, `keepassxc-cli`, `bitwarden`, `pass`, `gopass`, or `auto`. |
 
-`auto` uses 1Password if `op` is on PATH. Otherwise it uses KeePassXC.
+`auto` uses 1Password if `op` is on PATH. Otherwise it uses KeePassXC Browser Integration.
 See [Password managers](guide.md#password-managers) for setup.
+
+Set `BOBO_KEEPASSXC_DATABASE` and optionally `BOBO_KEEPASSXC_KEY_FILE` to
+use the `keepassxc-cli` provider. The master password is requested in the
+TUI and held in memory for that session.
 
 ## `[sso]`
 
