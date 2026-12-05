@@ -314,8 +314,9 @@ func (b *builder) walkNode(n *html.Node) {
 	}
 
 	para, line := paraBlocks[n.DataAtom], lineBlocks[n.DataAtom]
-	if b.opts.MarkdownLinks != nil && (n.DataAtom == atom.Ul || n.DataAtom == atom.Ol) && nestedList(n) {
-		para = false
+	if (n.DataAtom == atom.Ul || n.DataAtom == atom.Ol) && nestedList(n) {
+		// A nested list starts on the line after its parent item.
+		para, line = false, b.opts.MarkdownLinks == nil
 	}
 	switch {
 	case para:
@@ -422,8 +423,9 @@ func (b *builder) walkNode(n *html.Node) {
 
 	b.children(n)
 
-	if b.opts.MarkdownLinks != nil && n.DataAtom == atom.Blockquote {
+	if n.DataAtom == atom.Blockquote {
 		b.flush()
+		// Drop the quote's trailing blank line, which still has the bar.
 		if last := len(b.doc.Plain) - 1; last >= 0 && b.doc.Plain[last] == strings.TrimRight(b.prefix(false), " ") {
 			b.doc.Plain = b.doc.Plain[:last]
 			b.doc.Lines = b.doc.Lines[:last]
@@ -682,7 +684,7 @@ func (b *builder) blank() {
 		return
 	}
 	p := strings.TrimRight(b.prefix(false), " ")
-	if b.opts.MarkdownLinks != nil && b.doc.Plain[len(b.doc.Plain)-1] == p {
+	if b.doc.Plain[len(b.doc.Plain)-1] == p {
 		return
 	}
 	if b.opts.Color && p != "" {

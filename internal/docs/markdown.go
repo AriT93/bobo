@@ -32,14 +32,20 @@ var markdown = goldmark.New(
 func convertMarkdown(body []byte, base *url.URL) (string, Meta, error) {
 	fm, rest := splitFrontMatter(body)
 	meta := Meta{Title: fm["title"], Byline: fm["author"]}
+	doc := markdown.Parser().Parse(text.NewReader(rest))
+	if meta.Title == "" {
+		meta.Title = firstHeading(doc, rest)
+	}
+	// The page shows the title above the body, so a leading level 1
+	// heading with the same text would show it twice.
+	if h, ok := doc.FirstChild().(*ast.Heading); ok && h.Level == 1 && strings.TrimSpace(nodeText(h, rest)) == meta.Title {
+		doc.RemoveChild(doc, h)
+	}
 	var buf bytes.Buffer
-	if err := markdown.Convert(rest, &buf); err != nil {
+	if err := markdown.Renderer().Render(&buf, rest, doc); err != nil {
 		return "", Meta{}, err
 	}
 	out := taskBoxes(buf.String())
-	if meta.Title == "" {
-		meta.Title = firstHeading(markdown.Parser().Parse(text.NewReader(rest)), rest)
-	}
 	if meta.Title == "" {
 		meta.Title = baseName(base)
 	}
