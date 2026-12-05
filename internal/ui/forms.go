@@ -37,6 +37,10 @@ type controlReadyMsg struct {
 
 // Scan again for current values, but accept only the captured document.
 func (m *Model) openControl(selector string) tea.Cmd {
+	if m.cur.page != nil && m.cur.page.Cached {
+		m.setStatus("reload (R) before using this control", true)
+		return nil
+	}
 	f, ok := m.loader.(controlBrowser)
 	if !ok {
 		m.setStatus("no browser session", true)

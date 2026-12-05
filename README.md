@@ -85,7 +85,7 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 |---|---|
 | `o` / `O` / `ctrl+l` | Open URL (`O`, `ctrl+l` prefill the current URL) |
 | `H`, backspace / `L` | Back / forward (cached, no reload) |
-| `R` / `r` | Reload / toggle reader and page view |
+| `R` / `r` | Fetch a fresh copy (online) / toggle reader and page view |
 | `j k`, arrows | Scroll a line |
 | space / `b` | Page down / up |
 | `ctrl+d` / `ctrl+u` | Half page |
@@ -288,6 +288,8 @@ Plain `-dump` output is unchanged.
 | `http_status` | integer: status of the main document response (e.g. `200`, `404`); `0` if unknown |
 | `settled` | boolean: `true` if the DOM-stability wait ended because the DOM was stable, `false` if the `-settle` window expired first (or `-settle 0`); `true` when `-wait-for` matched |
 | `next_url`, `prev_url` | strings: resolved pagination URLs from the full document, omitted individually when absent |
+| `cached` | boolean: present only as `true` when served from the disk cache |
+| `fetched_at` | RFC 3339 timestamp of the original DOM capture, in UTC |
 
 `http_status` and `settled` are appended after the original fields. `blocked`
 is appended after them and appears only as `true` on a bot-check page
@@ -319,6 +321,43 @@ exactly as before.
 
 Exit code: `3` if any URL failed to load or errored, else `4` if any had no
 content, else `0`.
+
+## Disk cache and offline mode
+
+bobo saves the HTML captured after JavaScript runs. The disk cache is
+`$XDG_CACHE_HOME/bobo/pages/<host>/<sha256(final URL)>/`, or
+`~/.cache/bobo/pages/` when `XDG_CACHE_HOME` is unset. Each entry contains
+`page.html` and `meta.json` in a private directory. You can reopen a
+redirected page by either the requested or the final URL.
+
+- `-max-age DUR` reuses cached pages up to that age. By default, the TUI
+  reuses pages for one hour and `-dump` fetches fresh HTML. Both save eligible
+  captures. Set `-max-age 0` to fetch fresh HTML and still save it.
+- `-offline` uses cached pages of any age without starting Chromium or
+  making network requests. A dump miss exits `3` with `not in cache`.
+  Images show as alt text in the offline TUI.
+- `-no-cache` disables disk cache reads and writes.
+- The TUI shows the age of a cached page. Press `R` while online to fetch
+  a fresh copy before using a page's forms.
+
+The cache stores HTTP(S) responses with status 200. Profile sessions, URL
+credentials, HTTP authentication, and form submissions are excluded.
+Images are not cached on disk. An explicit `-wait-for` reuses a snapshot
+only when it was captured with the same selector.
+
+Set defaults in `$XDG_CONFIG_HOME/bobo/config.toml` (usually
+`~/.config/bobo/config.toml`). The cache evicts the oldest captures when
+it exceeds the size limit, which defaults to 200 MB.
+
+```toml
+[cache]
+max_age = "30m"
+max_size = "200MB"
+```
+
+`-max-age` overrides `BOBO_MAX_AGE`, which overrides `max_age`. Set
+`BOBO_CACHE_MAX_SIZE` to override `max_size`. Sizes accept bytes and the
+suffixes `KB`, `MB`, `GB`, `KiB`, `MiB`, or `GiB`.
 
 ## Warm browser daemon
 
@@ -356,8 +395,10 @@ Security:
   `LOCAL_PEERCRED` on macOS). The client checks the daemon's UID too
   before it sends anything.
 - Requests are JSON, at most 1 MiB, with unknown fields rejected.
-- Every request gets a fresh browser context. Cookies, storage and cache
-  are not shared between calls. Chromium's DevTools port is never exposed.
+- A request opens a fresh browser context only if it needs a live fetch.
+  Browser cookies, storage and HTTP cache are isolated per request.
+  Disk snapshots follow the same cache flags as a private dump.
+  Chromium's DevTools port is never exposed.
 - `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` come from the `-dump` process's
   environment and travel in that one request. The daemon does not keep
   them. They apply only to the origin of the requested URL, as without the
@@ -408,7 +449,7 @@ network idle.
   invalid selector, `-wait-for` without `-dump` or with an invalid CSS
   selector, nonpositive width/timeout, or negative settle duration. `-capture`
   without `-dump -format org`, or without `BOBO_EMACSCLIENT` set.
-- `3`: load failure, a `-wait-for` selector that never appeared, or other
+- `3`: load failure, offline cache miss, a `-wait-for` selector that never appeared, or other
   operational error (browser startup, parsing,
   logging, output, or TUI failure). A failed `-capture` client run also
   exits `3`, after the document has been written to stdout.

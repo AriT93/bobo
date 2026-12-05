@@ -23,6 +23,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
+	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/ui"
@@ -66,6 +67,9 @@ func run(args []string) error {
 		serve          = flag.Bool("serve", false, "run a warm browser daemon that -dump reuses (Unix socket in a per-user 0700 directory)")
 		serveIdle      = flag.Duration("serve-idle", warm.DefaultIdle, "with -serve, exit after this long with no requests")
 		noServe        = flag.Bool("no-serve", false, "with -dump, do not use the warm browser daemon")
+		maxAge         = flag.Duration("max-age", 0, "reuse disk snapshots up to this age (default: 0 for dumps, 1h in the TUI)")
+		offline        = flag.Bool("offline", false, "read pages only from disk cache, regardless of age")
+		noCache        = flag.Bool("no-cache", false, "disable disk cache reads and writes")
 		showVer        = flag.Bool("version", false, "print version and exit")
 	)
 	flag.Usage = func() {
@@ -86,15 +90,15 @@ func run(args []string) error {
 	if *jsonOut && !*dump {
 		return cliError{2, fmt.Errorf("-json requires -dump")}
 	}
-	if (*serve && (*dump || flag.NArg() > 0 || *profile != "" || *urlsFrom != "")) || (*noServe && !*dump) {
-		return cliError{2, fmt.Errorf("-serve takes no URL, -dump or -profile; -no-serve requires -dump")}
+	if (*serve && (*offline || *dump || flag.NArg() > 0 || *profile != "" || *urlsFrom != "")) || (*noServe && !*dump) {
+		return cliError{2, fmt.Errorf("-serve takes no URL, -offline, -dump or -profile; -no-serve requires -dump")}
 	}
 
 	if *waitFor != "" && !*dump {
 		return cliError{2, fmt.Errorf("-wait-for requires -dump")}
 	}
 
-	formatSet, searchSet, selectSet := false, false, false
+	var formatSet, searchSet, selectSet, maxAgeSet bool
 	flag.Visit(func(f *flagpkg.Flag) {
 		switch f.Name {
 		case "select":
@@ -103,6 +107,8 @@ func run(args []string) error {
 			formatSet = true
 		case "search":
 			searchSet = true
+		case "max-age":
+			maxAgeSet = true
 		}
 	})
 	if (*format != "plain" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
@@ -184,21 +190,30 @@ func run(args []string) error {
 		defer f.Close()
 		logw = f
 	}
-	profileDir, err := browser.ResolveProfile(*profile)
-	if err != nil {
-		return cliError{2, err}
+	var profileDir string
+	if !*offline {
+		var err error
+		profileDir, err = browser.ResolveProfile(*profile)
+		if err != nil {
+			return cliError{2, err}
+		}
 	}
 	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw}
 
 	if *serve {
 		return runServe(bopts, *serveIdle)
 	}
-	if *dump && !*noServe && *format == "plain" && profileDir == "" {
+	policy, err := cachePolicy(*dump, *offline, *noCache || *profile != "", maxAgeSet, *maxAge)
+	if err != nil {
+		return cliError{2, err}
+	}
+	if *dump && !*noServe && *format == "plain" && *profile == "" {
 		urls := batch
 		if urls == nil {
 			urls = []string{ui.Normalize(target)}
 		}
 		req := warm.Request{URLs: urls, Batch: batch != nil, Page: *page, Width: *width, Timeout: *timeout, Settle: *settle,
+			MaxAge: policy.MaxAge, Offline: policy.Offline, CacheDir: policy.Dir, CacheMaxBytes: policy.MaxBytes,
 			WaitFor: *waitFor, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources}
 		if u, ok := os.LookupEnv("BOBO_AUTH_USER"); ok {
 			req.AuthUser = &u
@@ -210,7 +225,7 @@ func run(args []string) error {
 			return replayWarm(resp)
 		}
 	}
-	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, open: func() (*browser.Browser, error) { return browser.New(bopts) }}
+	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, cache: policy, open: func() (*browser.Browser, error) { return browser.New(bopts) }}
 
 	if *dump && batch != nil {
 		da := newDumpAuth("")
@@ -248,7 +263,7 @@ func run(args []string) error {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
-		Auth: broker, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
+		Auth: broker, Cache: policy, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))
@@ -354,6 +369,38 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 type dumpIO struct {
 	out, errw io.Writer
 	open      func() (*browser.Browser, error)
+	cache     pagecache.Policy
+	tab       *browser.Browser
+	openErr   error
+}
+
+func (d *dumpIO) close() {
+	if d.tab != nil {
+		d.tab.Close()
+	}
+}
+
+func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth) (*browser.Page, error) {
+	if p, err := d.cache.Lookup(url, waitFor, d.tab != nil && d.tab.Private()); p != nil || err != nil {
+		return p, err
+	}
+	if d.tab == nil && d.openErr == nil {
+		d.tab, d.openErr = d.open()
+	}
+	if d.openErr != nil {
+		return nil, d.openErr
+	}
+	p, err := d.tab.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
+	if aerr := da.err(); aerr != nil {
+		return nil, aerr
+	}
+	if errors.Is(err, browser.ErrBadSelector) {
+		return nil, cliError{2, fmt.Errorf("-wait-for: %w", err)}
+	}
+	if err == nil {
+		d.cache.Save(url, waitFor, p)
+	}
+	return p, err
 }
 
 // dumpOpts narrows what -dump prints.
@@ -378,17 +425,9 @@ func openCaptured(do dumpOpts, path string) error {
 	return nil
 }
 
-// loadRender loads url in b and renders it for -dump. It returns the page
-// and parsed document along with the result. A refused sign-in takes
-// precedence over the load error it caused.
-func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string) (*browser.Page, *reader.Parsed, *reader.Result, error) {
-	p, err := b.LoadWaitFor(context.Background(), url, timeout, settle, waitFor)
-	if aerr := da.err(); aerr != nil {
-		return nil, nil, nil, aerr
-	}
-	if errors.Is(err, browser.ErrBadSelector) {
-		return nil, nil, nil, cliError{2, fmt.Errorf("-wait-for: %w", err)}
-	}
+// loadRender returns the captured page and parsed document with the dump result.
+func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string) (*browser.Page, *reader.Parsed, *reader.Result, error) {
+	p, err := d.load(url, waitFor, timeout, settle, da)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -407,15 +446,11 @@ func loadRender(b *browser.Browser, da *dumpAuth, url string, mode reader.Mode, 
 }
 
 func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, format string, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
-	b, err := env.open()
-	if err != nil {
-		return err
-	}
-	defer b.Close()
-	p, parsed, res, err := loadRender(b, da, url, mode, width, do, timeout, settle, waitFor)
+	defer env.close()
+	p, parsed, res, err := env.loadRender(da, url, mode, width, do, timeout, settle, waitFor)
 	if exitCode(err) == 5 && p != nil && res != nil {
 		if jsonOut {
-			if werr := writeJSONOpts(env.out, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled); werr != nil {
+			if werr := writePageJSON(env.out, url, p, res, do.linksOnly); werr != nil {
 				return werr
 			}
 		}
@@ -438,7 +473,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		return openCaptured(do, path)
 	}
 	if jsonOut {
-		return writeJSONOpts(env.out, url, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
+		return writePageJSON(env.out, url, p, res, do.linksOnly)
 	}
 	write := func() error { return writePlain(env.out, res, do.links) }
 	if do.linksOnly {
@@ -511,15 +546,11 @@ type dumpErrJSON struct {
 // otherwise errored, else 4 if any had no content, else success. A usage
 // error such as an invalid -wait-for selector ends the run at once.
 func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
-	b, err := env.open()
-	if err != nil {
-		return err
-	}
-	defer b.Close()
+	defer env.close()
 	worst, failed := 0, 0
 	for i, u := range urls {
 		da.begin(u)
-		p, _, res, err := loadRender(b, da, u, mode, width, do, timeout, settle, waitFor)
+		p, _, res, err := env.loadRender(da, u, mode, width, do, timeout, settle, waitFor)
 		if err != nil {
 			code := exitCode(err)
 			if code == 2 {
@@ -540,7 +571,7 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 		var werr error
 		switch {
 		case jsonOut:
-			werr = writeJSONOpts(env.out, u, p.URL, res, p.Elapsed, do.linksOnly, p.HTTPStatus, p.Settled)
+			werr = writePageJSON(env.out, u, p, res, do.linksOnly)
 		default:
 			sep := "=== " + u + " ===\n"
 			if i > 0 {
@@ -639,9 +670,11 @@ type dumpJSON struct {
 	HTTPStatus int  `json:"http_status"`
 	Settled    bool `json:"settled"`
 	// Present only as true, on a bot-check page (exit 5).
-	Blocked bool   `json:"blocked,omitempty"`
-	NextURL string `json:"next_url,omitempty"`
-	PrevURL string `json:"prev_url,omitempty"`
+	Blocked   bool      `json:"blocked,omitempty"`
+	NextURL   string    `json:"next_url,omitempty"`
+	PrevURL   string    `json:"prev_url,omitempty"`
+	Cached    bool      `json:"cached,omitempty"`
+	FetchedAt time.Time `json:"fetched_at,omitzero"`
 }
 type dumpLink struct {
 	N    int    `json:"n"`
@@ -654,9 +687,14 @@ func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed
 }
 
 func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool) error {
-	out := dumpJSON{URL: requested, FinalURL: final, Title: res.Title, Byline: res.Byline,
-		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: elapsed.Milliseconds(),
-		HTTPStatus: httpStatus, Settled: settled, Blocked: botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL}
+	return writePageJSON(w, requested, &browser.Page{URL: final, Elapsed: elapsed, HTTPStatus: httpStatus, Settled: settled}, res, linksOnly)
+}
+
+func writePageJSON(w io.Writer, requested string, page *browser.Page, res *reader.Result, linksOnly bool) error {
+	out := dumpJSON{URL: requested, FinalURL: page.URL, Title: res.Title, Byline: res.Byline,
+		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: page.Elapsed.Milliseconds(),
+		HTTPStatus: page.HTTPStatus, Settled: page.Settled, Blocked: botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL,
+		Cached: page.Cached, FetchedAt: page.FetchedAt}
 	if linksOnly {
 		out.Text = ""
 	}

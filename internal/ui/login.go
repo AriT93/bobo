@@ -279,6 +279,10 @@ func (m *Model) startLogin() tea.Cmd {
 		m.setStatus("no page to log in to", true)
 		return nil
 	}
+	if m.cur.page != nil && m.cur.page.Cached {
+		m.setStatus("reload (R) before using 1Password", true)
+		return nil
+	}
 	if m.cfg.Vault == nil {
 		m.setStatus("1Password support is not configured", true)
 		return nil

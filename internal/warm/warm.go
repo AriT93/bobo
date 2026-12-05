@@ -2,9 +2,9 @@
 //
 // A daemon (bobo -serve) owns the browser and listens on a Unix socket in a
 // per-user 0700 directory. A -dump client sends one size-limited JSON
-// Request and reads one JSON Response. The daemon runs every request in a
-// fresh browser context and keeps nothing from it, including credentials.
-// Chromium's DevTools port is never exposed.
+// Request and reads one JSON Response. Live loads use a fresh browser
+// context per request, with no retained credentials. Chromium's DevTools
+// port is never exposed.
 package warm
 
 import (
@@ -35,26 +35,30 @@ var ErrNoDaemon = errors.New("no warm browser daemon")
 // Request is one dump. Credentials are present only when the client
 // process has them in its environment, and apply only to that request.
 type Request struct {
-	URLs        []string      `json:"urls"`
-	Batch       bool          `json:"batch"`
-	Page        bool          `json:"page"`
-	Width       int           `json:"width"`
-	Timeout     time.Duration `json:"timeout"`
-	Settle      time.Duration `json:"settle"`
-	WaitFor     string        `json:"wait_for,omitempty"`
-	Links       bool          `json:"links"`
-	LinksOnly   bool          `json:"links_only"`
-	HasSelect   bool          `json:"has_select"`
-	Select      string        `json:"select,omitempty"`
-	JSON        bool          `json:"json"`
-	AllowHeavy  bool          `json:"allow_heavy"`
-	AuthUser    *string       `json:"auth_user,omitempty"`
-	AuthPass    *string       `json:"auth_pass,omitempty"`
-	ProtocolVer int           `json:"v"`
+	URLs          []string      `json:"urls"`
+	Batch         bool          `json:"batch"`
+	Page          bool          `json:"page"`
+	Width         int           `json:"width"`
+	Timeout       time.Duration `json:"timeout"`
+	Settle        time.Duration `json:"settle"`
+	WaitFor       string        `json:"wait_for,omitempty"`
+	Links         bool          `json:"links"`
+	LinksOnly     bool          `json:"links_only"`
+	HasSelect     bool          `json:"has_select"`
+	Select        string        `json:"select,omitempty"`
+	JSON          bool          `json:"json"`
+	AllowHeavy    bool          `json:"allow_heavy"`
+	AuthUser      *string       `json:"auth_user,omitempty"`
+	AuthPass      *string       `json:"auth_pass,omitempty"`
+	MaxAge        time.Duration `json:"max_age,omitempty"`
+	Offline       bool          `json:"offline,omitempty"`
+	CacheDir      string        `json:"cache_dir,omitempty"`
+	CacheMaxBytes int64         `json:"cache_max_bytes,omitempty"`
+	ProtocolVer   int           `json:"v"`
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 1
+const ProtocolVersion = 2
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {

@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -271,6 +272,12 @@ func Do(req Request) (*Response, error) {
 	if err := json.NewDecoder(io.LimitReader(conn, MaxResponse)).Decode(&resp); err != nil {
 		// Nothing was written to the caller's stdout yet, so a private
 		// browser can safely redo the dump.
+		return nil, ErrNoDaemon
+	}
+	// Older daemons reject the new request before opening a browser
+	// context. Fall back so cache flags retain their client semantics.
+	if resp.ExitCode == 2 && (strings.HasPrefix(resp.Error, "protocol version ") ||
+		strings.HasPrefix(resp.Error, fmt.Sprintf("bad request (limit %d bytes): json: unknown field ", MaxRequest))) {
 		return nil, ErrNoDaemon
 	}
 	return &resp, nil

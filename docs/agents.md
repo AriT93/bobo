@@ -13,6 +13,8 @@ bobo -dump -links-only URL                # numbered links: "N URL text"
 bobo -dump -json -wait-for '#result' URL  # page that renders late
 bobo -dump -json URL1 URL2                # several URLs, one object per line
 bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
+bobo -dump -json -max-age 1h URL          # reuse a recent disk snapshot
+bobo -dump -json -offline URL             # read a disk snapshot of any age
 ```
 
 ## JSON fields
@@ -23,7 +25,18 @@ bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 wait), `blocked` (`true` only on a bot check), and `next_url` and `prev_url`
 (resolved pagination URLs, omitted individually when absent). Pagination
 comes from the full document and is available with `-select` and
-`-links-only`. In a multi-URL run, a failed URL gives `{"url", "error"}`.
+`-links-only`. `cached` appears only as `true` on a disk cache hit.
+`fetched_at` is the original DOM capture time (UTC, RFC 3339).
+In a multi-URL run, a failed URL gives `{"url", "error"}`.
+
+## Cached and offline dumps
+
+A normal dump fetches the page and saves eligible captures. Use `-max-age`
+to reuse recent captures, or `-offline` for a cache-only dump. A cache hit
+renders the saved HTML without opening a Chromium context. An offline
+miss exits `3` with `not in cache`. Use `-no-cache` to disable reads and
+writes. Profile sessions and HTTP-authenticated pages are excluded.
+The daemon applies these flags per request.
 
 ## Exit codes
 
@@ -31,7 +44,7 @@ comes from the full document and is available with `-select` and
 |---|---|---|
 | 0 | Success | Use the output. |
 | 2 | Usage error | Fix the flags. The same call fails again. |
-| 3 | Load failure, `-wait-for` timeout, or other error | Read stderr. Retry once with a longer `-timeout`. |
+| 3 | Load failure, `-wait-for` timeout, offline cache miss, or other error | Read stderr. For a timeout, retry once with a longer `-timeout`. |
 | 4 | No visible content | Retry once with `-wait-for CSS` or `-page`. Then treat the page as empty. |
 | 5 | Bot check | Stop. Do not retry or work around it. |
 

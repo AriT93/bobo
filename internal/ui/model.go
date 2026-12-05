@@ -21,6 +21,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/images"
+	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
 	"git.turetzky.org/ari/bobo/internal/secrets"
@@ -43,6 +44,10 @@ func (l BrowserLoader) Load(ctx context.Context, url string) (*browser.Page, err
 	return l.B.Load(ctx, url, l.Timeout, l.Settle)
 }
 
+func (l BrowserLoader) LoadFresh(ctx context.Context, url string) (*browser.Page, error) {
+	return l.B.LoadFresh(ctx, url, l.Timeout, l.Settle)
+}
+
 // Config holds startup options.
 type Config struct {
 	Loader   Loader
@@ -63,7 +68,8 @@ type Config struct {
 	ImageFetcher *images.Fetcher
 	// Auth delivers HTTP authentication challenges from the browser. When
 	// nil, challenges are not prompted for.
-	Auth *AuthBroker
+	Auth  *AuthBroker
+	Cache pagecache.Policy
 	// TmuxClipboard returns tmux's set-clipboard option, queried once per
 	// session when copying under tmux. Nil runs tmux show -gv set-clipboard.
 	TmuxClipboard func() (string, error)
@@ -166,6 +172,9 @@ func New(cfg Config) Model {
 	if cfg.MaxWidth <= 0 {
 		cfg.MaxWidth = defaultWidth
 	}
+	if cfg.Cache.Offline {
+		cfg.Images = ImagesOff
+	}
 	ti := textinput.New()
 	ti.Prompt = ""
 	m := Model{
@@ -247,10 +256,16 @@ func (m *Model) load(url string, reload bool) tea.Cmd {
 	m.setStatus("", false)
 	loader := m.loader
 	start := m.cfg.StartLoader
-	mode := m.mode
+	mode, cache := m.mode, m.cfg.Cache
 	return func() tea.Msg {
+		live, isBrowser := loader.(BrowserLoader)
+		bypass := reload || (isBrowser && live.B.Private())
+		page, err := cache.Lookup(url, "", bypass)
+		if err != nil {
+			return loadedMsg{seq: seq, err: err}
+		}
 		var started Loader
-		if loader == nil {
+		if page == nil && loader == nil {
 			if start == nil {
 				return loadedMsg{seq: seq, err: fmt.Errorf("no browser configured")}
 			}
@@ -260,9 +275,18 @@ func (m *Model) load(url string, reload bool) tea.Cmd {
 			}
 			loader, started = l, l
 		}
-		page, err := loader.Load(ctx, url)
-		if err != nil {
-			return loadedMsg{seq: seq, err: err, loader: started}
+		if page == nil {
+			load := loader.Load
+			if live, ok := loader.(BrowserLoader); reload && ok {
+				load = live.LoadFresh
+			}
+			page, err = load(ctx, url)
+			if err != nil {
+				return loadedMsg{seq: seq, err: err, loader: started}
+			}
+			if ctx.Err() == nil {
+				cache.Save(url, "", page)
+			}
 		}
 		parsed, err := reader.Parse(page.HTML, page.URL, page.Title)
 		if err != nil {
@@ -541,7 +565,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
 		case msg.entry.res.Mode != msg.entry.mode:
 			m.setStatus("no article found; showing page view", false)
-		default:
+		case !msg.entry.page.Cached:
 			m.setStatus(fmt.Sprintf("loaded in %s", msg.entry.page.Elapsed.Round(10*time.Millisecond)), false)
 		}
 		if m.followedPage != "" {
@@ -700,6 +724,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "L", "shift+l", "alt+right":
 		m.goForward()
 	case "R", "shift+r", "ctrl+r":
+		if m.cfg.Cache.Offline {
+			m.setStatus("reload unavailable in offline mode", true)
+			return m, nil
+		}
 		if m.cur != nil {
 			return m, m.load(m.cur.url, true)
 		}
@@ -992,6 +1020,22 @@ func (m Model) View() tea.View {
 			right = fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
 		}
 		left := m.status
+		if m.cur != nil && m.cur.page != nil && m.cur.page.Cached {
+			age := max(0, time.Since(m.cur.page.FetchedAt)).Truncate(time.Second)
+			ageText := age.String()
+			switch {
+			case age >= time.Hour:
+				ageText = fmt.Sprintf("%dh", age/time.Hour)
+			case age >= time.Minute:
+				ageText = fmt.Sprintf("%dm", age/time.Minute)
+			}
+			badge := "cached " + ageText + " ago"
+			if left != "" {
+				left = badge + " · " + left
+			} else {
+				left = badge
+			}
+		}
 		if left == "" {
 			left = "? help"
 		}
@@ -1040,7 +1084,8 @@ const helpText = `Keys
 
   o / O / ctrl+l   open URL (O and ctrl+l prefill the current URL)
   H  backspace     back            L   forward
-  R                reload          r   toggle reader / page view
+  R                fetch fresh    r   toggle reader / page view
+                   (online only)
   E                export current view as Org
   C                export and open in Emacs (BOBO_EMACSCLIENT)
   esc              cancel load, clear selection
