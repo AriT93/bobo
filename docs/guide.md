@@ -188,6 +188,11 @@ Select one and press `enter`.
 
 Press `R` before you use a form on a page from history or the cache.
 
+Scripts use the same numbers without the TUI. `bobo -dump -controls URL`
+lists them. `bobo -dump -do 'fill 2=rust; submit 2' URL` fills and submits
+a form, then prints the result. See
+[agents.md](agents.md#forms-and-controls).
+
 ### 1Password
 
 Install the 1Password CLI (`op`) and sign in. Press `P` on a login page.
@@ -339,6 +344,8 @@ fails with "No usable sandbox!".
 | `-chrome PATH` | Chromium or Chrome binary. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
 | `-colors DEPTH` | Color depth. | [Images and colors](#images-and-colors) |
 | `-config PATH` | Config file, or `none`. | [config.md](config.md) |
+| `-controls` | With `-dump`, list numbered links and form controls. | [agents.md](agents.md#forms-and-controls) |
+| `-do ACTIONS` | With `-dump`, run actions on the page, then print it. | [agents.md](agents.md#forms-and-controls) |
 | `-dump` | Print the page to stdout. No TUI. | [agents.md](agents.md) |
 | `-format plain\|md\|html\|org` | With `-dump`, the output format. | [agents.md](agents.md) |
 | `-history` | Print history and exit. | [History](#history-and-resume) |
