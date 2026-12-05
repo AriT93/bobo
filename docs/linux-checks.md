@@ -1,6 +1,74 @@
 # Linux checks (tyrion)
 
-Run 2026-11-27 on branch `onepassword` (commit f2542d3 plus this file).
+## Run 2026-12-05
+
+Branch `chore/linux-checks-dec` at origin/main `d28b9fa` (merge of #89). The Nov 27 run is below.
+
+### Environment
+
+| | |
+|---|---|
+| Host | tyrion, Linux 7.0.0-44-generic x86_64 |
+| Go | go1.26.8 linux/amd64 |
+| Chrome | Google Chrome 158.0.8127.88 (new headless) |
+| Poppler | `pdftotext` and `pdfinfo` from `/usr/bin` |
+| Display | none: `DISPLAY` and `WAYLAND_DISPLAY` unset for the TUI checks |
+| Test pages | local `python3 -m http.server` on 127.0.0.1, plus local files |
+
+### Results
+
+| Feature | Result | Note |
+|---|---|---|
+| `go vet ./...` | pass | clean |
+| `go test ./...` | pass | all packages, 3m46s |
+| `go test -race ./...` | pass | all packages, 3m51s. No failure, so no 20x rerun was needed. |
+| XDG state, config, cache paths | pass | History, tour and `profile` are under `$XDG_STATE_HOME/bobo`. Config is read from `$XDG_CONFIG_HOME/bobo/config.toml`. Pages are under `$XDG_CACHE_HOME/bobo/pages`. Also correct with only `HOME` set. |
+| File modes | pass | Directories 0700. `history.tsv`, `tour.tsv`, `.lock`, `meta.json`, `page.html`, Org exports and `inbox.org` are 0600. Chrome itself writes `fontconfig/` (0664 files) in the cache dir and `google-chrome/Crash Reports` in the config dir. That is Chrome, not bobo. |
+| Disk cache, `-max-age` | pass | Hit reports the original load time. `cached` and `fetched_at` are set. |
+| `-offline` | pass | Cached page renders. A miss exits 3 with `not in cache`. |
+| Concurrent dumps of one URL (#85) | pass | 10 rounds of two parallel `-dump -json` on a cold cache. Both exit 0, outputs identical, offline read afterwards succeeds, no stray files. |
+| Warm daemon | pass | Socket `bobo.sock` is 0600 in a 0700 dir. Falls back to `$XDG_STATE_HOME/bobo/run/` without `XDG_RUNTIME_DIR`. Plain, `-json`, `-format md`, `-format html`, `-links-only`, `-max-chars` and `-page` output is identical to `-no-serve`. Exits after `-serve-idle`. A socket path over 108 bytes fails, see #104. |
+| PDF via pdftotext | pass | `-pages 2-3` keeps original page numbers. `-pdf-layout` keeps the two columns. Bad range and `-pages` on a non-PDF exit 2. Remote PDF works. Missing pdftotext exits 3 (the hint says `brew`, see #104). |
+| Markdown and Org files | pass | Title and author from front matter or `#+` keywords. Links numbered. `-format md` prints the source. |
+| `-controls` | pass with a nit | Numbers match page view. JSON has `controls`. A select label includes its option text, see #103. |
+| `-do` | pass | `fill`, `select`, `check` and `submit` produced `?q=rust&lang=de&agree=on`. `click` on a link works. Unknown number and unknown action exit 2. `wait` timeout exits 3. `-offline` is refused with exit 2. |
+| `-max-chars` with a long line (#89) | pass with a nit | Followed `next_offset` to the end for JSON (cap 500, 1000, 4000), and the trailer cursor for plain, md and html. Every case reassembles the full body exactly. A 5000-char line splits correctly. The trailer sits on the same line as content when a line is split, see #102. |
+| TUI: `!1`, `!2` | pass | `{url}` quoting and stdin text work. |
+| TUI: `\|` pipe | pass | `wc -w` received the view. |
+| TUI: `x` | **fail** | Every use shows `opener: exec: command with a non-nil Cancel was not created with CommandContext`. Already filed as #92. The no-display error could not be checked until that is fixed. For reference, `xdg-open` with no display starts a console browser on the tty here. |
+| TUI: Org export and inbox | pass | `E` writes a 0600 `bobo-*.org`. Visual `a` appended to `inbox.org`. `C` without `BOBO_EMACSCLIENT` shows a clear status message. |
+| TUI: clipboard keys, no display | pass | `y`, `Y`, `M` use OSC 52. Under tmux with `set-clipboard external` bobo shows `copy may not reach the terminal` and does not crash. No display tool is needed. |
+| TUI: history, tour | pass | Pages recorded in `history.tsv`. `t` queued a link. Tour file written. |
+
+### Timings
+
+Six consecutive `-dump -no-cache -no-serve` runs of the `JS_OK` data URL from the Nov 27 run. `JS_OK` appeared in all runs.
+
+| Run | Wall | Load (reported) |
+|---|---|---|
+| 1 | 1.08 s | 359 ms |
+| 2 | 1.04 s | 352 ms |
+| 3 | 1.02 s | 349 ms |
+| 4 | 1.08 s | 357 ms |
+| 5 | 1.06 s | 348 ms |
+| 6 | 1.07 s | 355 ms |
+
+Same as Nov 27 (1.01 to 1.07 s). With the warm daemon, a dump of a local page took 0.57 s against 1.11 s without it.
+
+### Bugs
+
+- #92 `x` (opener) never runs. Found earlier by another agent. Confirmed on Linux.
+- #102 `-max-chars`: the truncation trailer shares a line with content when a long line is split.
+- #103 `-controls`: a select label includes the text of every option.
+- #104 Message nits: the PDF hint says `brew` on Linux, and `-serve` gives an unclear error for a long socket path.
+
+Not run: 1Password (not signed in on tyrion, as before) and remote sites.
+
+---
+
+## Run 2026-11-27
+
+Branch `onepassword` (commit f2542d3 plus this file).
 
 ## Environment
 
