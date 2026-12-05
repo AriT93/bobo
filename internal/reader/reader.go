@@ -67,6 +67,7 @@ type Parsed struct {
 	selection  *Selector
 	headLinks  HeadLinks
 	doc        *html.Node
+	pageURL    *url.URL
 	base       *url.URL
 	title      string
 	article    *readability.Article
@@ -113,7 +114,7 @@ func ParseWithExtraction(rawHTML, pageURL, title string, extraction Extraction) 
 			n.Parent.RemoveChild(n)
 		}
 	}
-	return &Parsed{raw: rawHTML, doc: doc, base: base, selection: extraction.Select, title: render.Sanitize(title), pagination: detectPagination(doc, page, base), headLinks: detectHeadLinks(doc, page, base)}, nil
+	return &Parsed{raw: rawHTML, doc: doc, pageURL: page, base: base, selection: extraction.Select, title: render.Sanitize(title), pagination: detectPagination(doc, page, base), headLinks: detectHeadLinks(doc, page, base)}, nil
 }
 
 // ParseDocument parses the HTML converted from a Markdown, Org or other
@@ -174,7 +175,7 @@ func (p *Parsed) extract() *readability.Article {
 	if !p.tried {
 		p.tried = true
 		p.posts = p.extractPosts()
-		if p.posts != nil {
+		if p.posts != nil || declaresCollection(p.doc, p.pageURL) {
 			return nil
 		}
 		if art := p.readability(); art.Node != nil {
