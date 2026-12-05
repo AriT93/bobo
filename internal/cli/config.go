@@ -200,7 +200,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.localAccess = f.SSO.LocalAccess
 	s.secretsProvider = pick(set["secrets-provider"], fv.secretsProvider, "BOBO_SECRETS_PROVIDER", getenv, f.Secrets.Provider, secrets.ProviderAuto)
 	if !secrets.ValidProvider(s.secretsProvider.value) {
-		const choices = "accepts 1password, keepassxc, or auto"
+		const choices = "accepts 1password, keepassxc, keepassxc-cli, bitwarden, pass, gopass, or auto"
 		if s.secretsProvider.source == "config" {
 			return nil, bad("secrets.provider", choices)
 		}

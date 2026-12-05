@@ -50,6 +50,13 @@ type Vault interface {
 	OTP(context.Context, Item) (Secret, error)
 }
 
+// PasswordPromptVault asks the UI for a master password before its first lookup.
+// The UI masks input and hands it directly to this session-scoped provider.
+type PasswordPromptVault interface {
+	NeedsPassword() bool
+	SetPassword(string)
+}
+
 // Lookup describes the live page or HTTP authentication origin.
 type Lookup struct {
 	URL      string
