@@ -10,6 +10,7 @@ import (
 
 	"codeberg.org/readeck/go-readability/v2"
 	"github.com/andybalholm/cascadia"
+	"github.com/charmbracelet/colorprofile"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
@@ -160,6 +161,7 @@ func (p *Parsed) renderDocument(mode Mode, opts render.Options) *Result {
 	if root == nil {
 		root = p.doc
 	}
+	opts.Document = !opts.Org && (p.info.Kind == docs.Markdown || p.info.Kind == docs.Org)
 	return p.result(root, opts, title, byline, Reader)
 }
 
@@ -169,6 +171,11 @@ func (r *Result) Source() string {
 		return ""
 	}
 	return r.parsed.info.Source
+}
+
+// TitleInBody reports whether a leading heading already displays the title.
+func (r *Result) TitleInBody() bool {
+	return r.Mode == Reader && r.parsed != nil && r.parsed.info.Meta.TitleInBody
 }
 
 func (p *Parsed) extract() *readability.Article {
@@ -231,8 +238,8 @@ func (p *Parsed) Render(mode Mode, width int, color bool) *Result {
 }
 
 // RenderView renders the interactive view with optional images and room for wide tables.
-func (p *Parsed) RenderView(mode Mode, width, tableWidth int, img render.ImageFunc) *Result {
-	return p.render(mode, render.Options{Width: width, TableWidth: tableWidth, Base: p.base, Color: true, Image: img})
+func (p *Parsed) RenderView(mode Mode, width, tableWidth int, img render.ImageFunc, profile colorprofile.Profile) *Result {
+	return p.render(mode, render.Options{Width: width, TableWidth: tableWidth, Base: p.base, Color: true, Image: img, Profile: profile})
 }
 
 // RenderOrg renders the selected view without terminal wrapping or styling.

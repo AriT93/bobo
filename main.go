@@ -697,6 +697,9 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 		}
 		return res, nil
 	}
+	if do.format == "md" && res.DocType == docs.Markdown && res.Source() != "" {
+		return res, nil
+	}
 	if strings.TrimSpace(strings.Join(res.Plain, "\n")) == "" {
 		if do.sel != nil {
 			return nil, cliError{4, fmt.Errorf("-select matched no visible content")}
@@ -1003,11 +1006,15 @@ func writePlain(w io.Writer, res *reader.Result, withLinks bool) error {
 
 func plainDump(res *reader.Result, withLinks bool) string {
 	var sb strings.Builder
-	sb.WriteString(res.Title + "\n")
+	if !res.TitleInBody() {
+		sb.WriteString(res.Title + "\n")
+	}
 	if res.Byline != "" {
 		sb.WriteString(res.Byline + "\n")
 	}
-	sb.WriteString("\n")
+	if sb.Len() > 0 {
+		sb.WriteString("\n")
+	}
 	for _, l := range res.Plain {
 		sb.WriteString(l + "\n")
 	}
@@ -1073,9 +1080,6 @@ func htmlDump(parsed *reader.Parsed, sel *reader.Selector) string {
 // document, else the rendered page as Markdown.
 func markdownDump(res *reader.Result) string {
 	if src := res.Source(); res.DocType == docs.Markdown && src != "" {
-		if !strings.HasSuffix(src, "\n") {
-			src += "\n"
-		}
 		return src
 	}
 	return export.Markdown(res)

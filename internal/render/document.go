@@ -1,0 +1,315 @@
+package render
+
+import (
+	"strings"
+
+	"charm.land/lipgloss/v2"
+	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v2/formatters"
+	"github.com/alecthomas/chroma/v2/lexers"
+	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/mattn/go-runewidth"
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
+)
+
+func hasClass(n *html.Node, class string) bool {
+	for _, c := range strings.Fields(attr(n, "class")) {
+		if c == class {
+			return true
+		}
+	}
+	return false
+}
+
+// documentNode handles markup specific to the Markdown and Org converters.
+func (b *builder) documentNode(n *html.Node) bool {
+	switch n.DataAtom {
+	case atom.Span:
+		if b.heading > 0 && hasClass(n, "tags") {
+			b.headingTags(strings.Join(strings.Fields(textContent(n)), " "))
+			return true
+		}
+	case atom.A:
+		href := attr(n, "href")
+		switch {
+		case hasClass(n, "footnote-backref"):
+			return true
+		case strings.HasPrefix(href, "#fn:"), strings.HasPrefix(href, "#footnote-"):
+			if n.Parent != nil && n.Parent.DataAtom == atom.Sup {
+				b.add("[^"+textContent(n)+"]", kDim, b.space)
+				return true
+			}
+		}
+	case atom.Div:
+		if hasClass(n, "footnote-definition") {
+			b.orgFootnote(n)
+			return true
+		}
+		if hasClass(n, "footnote") || hasClass(n, "footnotes") {
+			b.blank()
+			b.emit("Footnotes", styleBold)
+		}
+	case atom.Hr:
+		if n.Parent != nil && (hasClass(n.Parent, "footnote") || hasClass(n.Parent, "footnotes")) {
+			return true
+		}
+	}
+	if k := documentInlineKind(n); k != 0 {
+		prev := b.docStyle
+		b.docStyle |= k
+		b.children(n)
+		b.docStyle = prev
+		return true
+	}
+	return false
+}
+
+func (b *builder) orgFootnote(n *html.Node) {
+	b.blank()
+	for child := n.FirstChild; child != nil; child = child.NextSibling {
+		if child.DataAtom != atom.Sup {
+			b.walk(child)
+			continue
+		}
+		marker := "[^" + strings.TrimSpace(textContent(child)) + "] "
+		b.push(marker, strings.Repeat(" ", runewidth.StringWidth(marker)))
+		defer b.pop()
+	}
+}
+
+func documentInlineKind(n *html.Node) kind {
+	switch n.DataAtom {
+	case atom.S, atom.Del, atom.Strike:
+		return kStrike
+	case atom.U:
+		return kUnderline
+	case atom.Span:
+		switch {
+		case hasClass(n, "timestamp"), hasClass(n, "bobo-unresolved"):
+			return kDim
+		case hasClass(n, "todo"):
+			if hasClass(n, "status-done") {
+				return kDone
+			}
+			return kTodo
+		}
+	}
+	return 0
+}
+
+func (b *builder) documentStyle() kind {
+	k := b.docStyle
+	if b.heading > 0 {
+		k |= kHeading
+	}
+	if b.bold > 0 {
+		k |= kBold
+	}
+	if b.italic > 0 {
+		k |= kItalic
+	}
+	if b.code > 0 {
+		k |= kCode
+	}
+	if b.linkN != 0 {
+		k |= kLink
+	}
+	return k
+}
+
+func documentStyle(s string, k kind) string {
+	st := lipgloss.NewStyle()
+	switch {
+	case k&kLink != 0:
+		st = styleLink
+	case k&kTodo != 0:
+		st = st.Foreground(lipgloss.Color("#e3b341"))
+	case k&kDone != 0:
+		st = st.Foreground(lipgloss.Color("#3fb950"))
+	case k&kCode != 0:
+		st = styleCode
+	case k&kHeading != 0:
+		st = styleHeading
+	}
+	return st.Bold(k&(kHeading|kBold|kTodo|kDone) != 0).
+		Italic(k&kItalic != 0).Underline(k&(kLink|kUnderline) != 0).
+		Strikethrough(k&kStrike != 0).Faint(k&kDim != 0).Render(s)
+}
+
+func (b *builder) headingTags(tags string) {
+	b.flush()
+	if b.muted() || tags == "" {
+		return
+	}
+	i := len(b.doc.Plain) - 1
+	width := runewidth.StringWidth(tags)
+	if i >= 0 && b.opts.Width-runewidth.StringWidth(b.doc.Plain[i])-width >= 2 {
+		pad := strings.Repeat(" ", b.opts.Width-runewidth.StringWidth(b.doc.Plain[i])-width)
+		b.doc.Plain[i] += pad + tags
+		b.doc.Lines[i] += pad + b.style(tags, kDim)
+		return
+	}
+	if pad := b.avail() - width; pad >= 0 {
+		b.emitRaw(strings.Repeat(" ", pad)+tags, strings.Repeat(" ", pad)+b.style(tags, kDim), nil)
+		return
+	}
+	for i, tag := range strings.Fields(tags) {
+		b.add(tag, kDim, i > 0)
+	}
+}
+
+var alertStyles = map[string]struct {
+	label string
+	color string
+}{
+	"NOTE":      {"Note", "#58a6ff"},
+	"TIP":       {"Tip", "#3fb950"},
+	"IMPORTANT": {"Important", "#a371f7"},
+	"WARNING":   {"Warning", "#e3b341"},
+	"CAUTION":   {"Caution", "#f85149"},
+}
+
+func (b *builder) documentAlert(alert string) {
+	if style, ok := alertStyles[alert]; ok {
+		b.emit(style.label, styleBold.Foreground(lipgloss.Color(style.color)))
+	}
+}
+
+func (b *builder) documentImage(src, alt string, link int, add func(string, kind, int)) {
+	label := "[image: " + firstNonEmpty(alt, "image") + "]"
+	if link == 0 && src != "" {
+		link = b.linkNumber(src, firstNonEmpty(alt, "image"))
+		add(label, kLink, link)
+		add(RefMarker(link), kRef, link)
+		return
+	}
+	add(label, kItalic, link)
+}
+
+func (b *builder) documentPre(n *html.Node) {
+	source := strings.TrimSuffix(strings.ReplaceAll(textContent(n), "\r\n", "\n"), "\n")
+	source = strings.ReplaceAll(source, "\t", "    ")
+	lines := strings.Split(source, "\n")
+	if hasClass(n, "bobo-verse") {
+		for _, line := range lines {
+			b.emitRaw(line, line, nil)
+		}
+		return
+	}
+	lang := ""
+	if c := n.FirstChild; c != nil && c.DataAtom == atom.Code {
+		for _, class := range strings.Fields(attr(c, "class")) {
+			if s, ok := strings.CutPrefix(class, "language-"); ok {
+				lang = s
+				break
+			}
+		}
+	}
+
+	label := firstNonEmpty(lang, "Code")
+	if hasClass(n, "example") {
+		label = "Example"
+	}
+	width := ansi.StringWidthWc(label) + 2
+	for _, line := range lines {
+		width = max(width, ansi.StringWidthWc(line))
+	}
+	width = min(width, b.avail()-4)
+	label = ansi.TruncateWc(label, width-1, "…")
+	b.emit("┌─ "+label+" "+strings.Repeat("─", width-1-ansi.StringWidthWc(label))+"┐", styleQuote)
+	var formatter chroma.Formatter
+	var tokens [][]chroma.Token
+	if b.opts.Color {
+		formatter = codeFormatter(b.opts.Profile)
+		if formatter != nil {
+			tokens = codeTokens(lang, source)
+		}
+	}
+	for i, line := range lines {
+		var lineTokens []chroma.Token
+		if i < len(tokens) {
+			lineTokens = tokens[i]
+		}
+		b.codeRows(line, width, formatter, lineTokens)
+	}
+	b.emit("└"+strings.Repeat("─", width+2)+"┘", styleQuote)
+}
+
+func (b *builder) codeRows(line string, width int, formatter chroma.Formatter, tokens []chroma.Token) {
+	for {
+		head := ansi.TruncateWc(line, width, "")
+		pad := strings.Repeat(" ", width-ansi.StringWidthWc(head))
+		styled := head
+		if len(tokens) > 0 && head != "" {
+			styled = formatCodeRow(head, formatter, &tokens)
+		}
+		b.emitRaw("│ "+head+pad+" │", b.style("│ ", kDim)+styled+pad+b.style(" │", kDim), nil)
+		if len(head) == len(line) {
+			return
+		}
+		line = line[len(head):]
+	}
+}
+
+func codeFormatter(profile colorprofile.Profile) chroma.Formatter {
+	switch profile {
+	case colorprofile.TrueColor:
+		return formatters.TTY16m
+	case colorprofile.ANSI256:
+		return formatters.TTY256
+	case colorprofile.ANSI:
+		return formatters.TTY16
+	default:
+		return nil
+	}
+}
+
+func codeTokens(lang, source string) [][]chroma.Token {
+	if lang == "" || source == "" {
+		return nil
+	}
+	lexer := lexers.Get(lang)
+	if lexer == nil {
+		return nil
+	}
+	it, err := lexer.Tokenise(nil, source)
+	if err != nil {
+		return nil
+	}
+	return chroma.SplitTokensIntoLines(it.Tokens())
+}
+
+var codeTheme = styles.Get("github-dark")
+
+// formatCodeRow consumes exactly the source bytes in a wrapped row so the
+// lexer can keep its state across both source lines and display wraps.
+func formatCodeRow(row string, formatter chroma.Formatter, tokens *[]chroma.Token) string {
+	rest := row
+	next := func() chroma.Token {
+		for len(*tokens) > 0 && rest != "" {
+			token := &(*tokens)[0]
+			piece := chroma.Token{Type: token.Type, Value: token.Value[:min(len(rest), len(token.Value))]}
+			if !strings.HasPrefix(rest, piece.Value) {
+				return chroma.EOF
+			}
+			rest = rest[len(piece.Value):]
+			token.Value = token.Value[len(piece.Value):]
+			if token.Value == "" {
+				*tokens = (*tokens)[1:]
+			}
+			if piece.Value != "" {
+				return piece
+			}
+		}
+		return chroma.EOF
+	}
+	var buf strings.Builder
+	if err := formatter.Format(&buf, codeTheme, next); err != nil || rest != "" {
+		*tokens = nil
+		return row
+	}
+	return buf.String()
+}

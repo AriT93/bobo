@@ -58,7 +58,7 @@ func TestRemoteDocuments(t *testing.T) {
 	}
 
 	p = load("/notes/plan.org")
-	if p.Doc.Kind != docs.Org || p.Title != "Remote Plan" || !strings.Contains(p.HTML, `href="other.org"`) || !strings.Contains(p.HTML, "[X] done") {
+	if p.Doc.Kind != docs.Org || p.Title != "Remote Plan" || !strings.Contains(p.HTML, `href="other.org"`) || !strings.Contains(p.HTML, "☑ done") {
 		t.Errorf("text/plain .org: kind %v title %q html %s", p.Doc.Kind, p.Title, p.HTML)
 	}
 

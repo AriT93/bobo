@@ -1,45 +1,290 @@
+=== 40 columns ===
 title: Sample Notes
 byline: Ann Writer
 mode: reader
 doc_type: markdown
 
-# Introduction
+Introduction
+────────────────────────────────────────
 
-Some emphasis, bold, struck and code. A relative link[1] and an
-autolink: https://example.com/page[2].
+Some emphasis, bold, struck and code. A
+relative link[1] and an autolink:
+https://example.com/page[2].
 
-## Lists
+Lists
+────────────────────────────────────────
 
 • one
-    • nested a
-    • nested b
+  • nested a
+  • nested b
 • two
 
 1. first
 2. second
 
-## Tasks
+Tasks
+────────────────────────────────────────
 
-• [x] done task
-• [ ] open task
+• ☑ done task
+• ☐ open task
 
-## Table
+Table
+────────────────────────────────────────
 
-Name  │ Value
-──────┼──────
-alpha │ 1
-beta  │ 22
+┌───────┬───────┬──────────────────────┐
+│ Name  │ Value │     Description      │
+╞═══════╪═══════╪══════════════════════╡
+│ alpha │     1 │ A long cell label[3] │
+│       │       │   that wraps at 40   │
+│       │       │       columns        │
+├───────┼───────┼──────────────────────┤
+│ beta  │    22 │       centered       │
+└───────┴───────┴──────────────────────┘
 
-## Code
+Code
+────────────────────────────────────────
 
-  func main() {
-      fmt.Println("<hi>")
-  }
+┌─ go ─────────────────────────────────┐
+│ func main() {                        │
+│     fmt.Println("<hi>")              │
+│     fmt.Println("a long line that wr │
+│ aps at the narrow reading width: 世  │
+│ 界世界")                             │
+│ }                                    │
+└──────────────────────────────────────┘
 
-  <div class="raw">raw html</div>
+┌─ Code ──────────────────────────┐
+│ <div class="raw">raw html</div> │
+└─────────────────────────────────┘
 
 Inline <b>tag</b> stays text.
+
+│ An ordinary quotation wraps its
+│ continuation beneath the quote bar.
+
+│ Note
+│
+│ Notes have a blue label.
+
+│ Tip
+│
+│ Tips have a green label.
+
+│ Important
+│
+│ Important information has a purple
+│ label.
+
+│ Warning
+│
+│ Warnings have an amber label.
+
+│ Caution
+│
+│ Cautions have a red label.
+
+────────────────────────────────────────
+
+[image: A small diagram][4]
+
+A footnote[^1] and its repeated
+reference[^1].
+
+Footnotes
+
+1. A footnote with a link[5].
 
 Links:
 [1] file://TESTDATA/other.md
 [2] https://example.com/page
+[3] file://TESTDATA/table.md
+[4] file://TESTDATA/diagram.png
+[5] file://TESTDATA/footnote.md
+=== 80 columns ===
+title: Sample Notes
+byline: Ann Writer
+mode: reader
+doc_type: markdown
+
+Introduction
+────────────────────────────────────────────────────────────────────────────────
+
+Some emphasis, bold, struck and code. A relative link[1] and an autolink:
+https://example.com/page[2].
+
+Lists
+────────────────────────────────────────────────────────────────────────────────
+
+• one
+  • nested a
+  • nested b
+• two
+
+1. first
+2. second
+
+Tasks
+────────────────────────────────────────────────────────────────────────────────
+
+• ☑ done task
+• ☐ open task
+
+Table
+────────────────────────────────────────────────────────────────────────────────
+
+┌───────┬───────┬───────────────────────────────────────────────┐
+│ Name  │ Value │                  Description                  │
+╞═══════╪═══════╪═══════════════════════════════════════════════╡
+│ alpha │     1 │ A long cell label[3] that wraps at 40 columns │
+├───────┼───────┼───────────────────────────────────────────────┤
+│ beta  │    22 │                   centered                    │
+└───────┴───────┴───────────────────────────────────────────────┘
+
+Code
+────────────────────────────────────────────────────────────────────────────────
+
+┌─ go ─────────────────────────────────────────────────────────────────────────┐
+│ func main() {                                                                │
+│     fmt.Println("<hi>")                                                      │
+│     fmt.Println("a long line that wraps at the narrow reading width: 世界世  │
+│ 界")                                                                         │
+│ }                                                                            │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ Code ──────────────────────────┐
+│ <div class="raw">raw html</div> │
+└─────────────────────────────────┘
+
+Inline <b>tag</b> stays text.
+
+│ An ordinary quotation wraps its continuation beneath the quote bar.
+
+│ Note
+│
+│ Notes have a blue label.
+
+│ Tip
+│
+│ Tips have a green label.
+
+│ Important
+│
+│ Important information has a purple label.
+
+│ Warning
+│
+│ Warnings have an amber label.
+
+│ Caution
+│
+│ Cautions have a red label.
+
+────────────────────────────────────────
+
+[image: A small diagram][4]
+
+A footnote[^1] and its repeated reference[^1].
+
+Footnotes
+
+1. A footnote with a link[5].
+
+Links:
+[1] file://TESTDATA/other.md
+[2] https://example.com/page
+[3] file://TESTDATA/table.md
+[4] file://TESTDATA/diagram.png
+[5] file://TESTDATA/footnote.md
+=== 120 columns ===
+title: Sample Notes
+byline: Ann Writer
+mode: reader
+doc_type: markdown
+
+Introduction
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Some emphasis, bold, struck and code. A relative link[1] and an autolink: https://example.com/page[2].
+
+Lists
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+• one
+  • nested a
+  • nested b
+• two
+
+1. first
+2. second
+
+Tasks
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+• ☑ done task
+• ☐ open task
+
+Table
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+┌───────┬───────┬───────────────────────────────────────────────┐
+│ Name  │ Value │                  Description                  │
+╞═══════╪═══════╪═══════════════════════════════════════════════╡
+│ alpha │     1 │ A long cell label[3] that wraps at 40 columns │
+├───────┼───────┼───────────────────────────────────────────────┤
+│ beta  │    22 │                   centered                    │
+└───────┴───────┴───────────────────────────────────────────────┘
+
+Code
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+┌─ go ────────────────────────────────────────────────────────────────────────────┐
+│ func main() {                                                                   │
+│     fmt.Println("<hi>")                                                         │
+│     fmt.Println("a long line that wraps at the narrow reading width: 世界世界") │
+│ }                                                                               │
+└─────────────────────────────────────────────────────────────────────────────────┘
+
+┌─ Code ──────────────────────────┐
+│ <div class="raw">raw html</div> │
+└─────────────────────────────────┘
+
+Inline <b>tag</b> stays text.
+
+│ An ordinary quotation wraps its continuation beneath the quote bar.
+
+│ Note
+│
+│ Notes have a blue label.
+
+│ Tip
+│
+│ Tips have a green label.
+
+│ Important
+│
+│ Important information has a purple label.
+
+│ Warning
+│
+│ Warnings have an amber label.
+
+│ Caution
+│
+│ Cautions have a red label.
+
+────────────────────────────────────────
+
+[image: A small diagram][4]
+
+A footnote[^1] and its repeated reference[^1].
+
+Footnotes
+
+1. A footnote with a link[5].
+
+Links:
+[1] file://TESTDATA/other.md
+[2] https://example.com/page
+[3] file://TESTDATA/table.md
+[4] file://TESTDATA/diagram.png
+[5] file://TESTDATA/footnote.md

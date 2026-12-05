@@ -32,7 +32,7 @@ func TestDumpJSONMarkdownFile(t *testing.T) {
 	if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["doc_type"] != "markdown" || got["title"] != "Read Me" || got["mode"] != "reader" || !strings.Contains(got["text"].(string), "# Install") {
+	if got["doc_type"] != "markdown" || got["title"] != "Read Me" || got["mode"] != "reader" || !strings.Contains(got["text"].(string), "Install\n──") {
 		t.Fatalf("json = %v", got)
 	}
 	links := got["links"].([]any)
@@ -69,7 +69,7 @@ func TestDumpOrgFileSourceWithPage(t *testing.T) {
 
 func TestDumpFormatMdReturnsMarkdownSource(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x.md")
-	src := "---\ntitle: X\n---\n# Head\n\n* item [link](y.md)\n"
+	src := "---\ntitle: X\n---\n# Head\n\n* item [link](y.md)"
 	os.WriteFile(path, []byte(src), 0o644)
 	out, _, err := runCapture(t, "-dump", "-chrome", "/missing/chrome", "-format", "md", "-no-serve", path)
 	if err != nil {

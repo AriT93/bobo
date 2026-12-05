@@ -9,15 +9,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/ansi"
+
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/reader"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
 
-// renderFixture converts a fixture and renders it at width 72 the way
-// -dump does. Absolute testdata paths in links become TESTDATA.
-func renderFixture(t *testing.T, rel string, mode reader.Mode) string {
+func parseFixture(t *testing.T, rel string) *reader.Parsed {
 	t.Helper()
 	abs, err := filepath.Abs(filepath.Join("testdata", rel))
 	if err != nil {
@@ -37,7 +38,23 @@ func renderFixture(t *testing.T, rel string, mode reader.Mode) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res := parsed.Render(mode, 72, false)
+	return parsed
+}
+
+// Absolute testdata paths in links become TESTDATA.
+func renderFixture(t *testing.T, parsed *reader.Parsed, mode reader.Mode, width int) string {
+	t.Helper()
+	res := parsed.Render(mode, width, false)
+	for _, line := range res.Plain {
+		if strings.ContainsRune(line, '\x1b') || (mode == reader.Reader && ansi.StringWidth(line) > width) {
+			t.Errorf("invalid line at width %d: %q", width, line)
+		}
+	}
+	for _, link := range res.Links {
+		if link.Line < 0 || !strings.Contains(res.Plain[link.Line], link.Text) && !strings.Contains(strings.Join(res.Plain, "\n"), fmt.Sprintf("[%d]", link.N)) {
+			t.Errorf("link %d has no visible text or marker: %+v", link.N, link)
+		}
+	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "title: %s\nbyline: %s\nmode: %s\ndoc_type: %s\n\n", res.Title, res.Byline, res.Mode, res.DocType)
 	for _, l := range res.Plain {
@@ -68,43 +85,62 @@ func checkGolden(t *testing.T, name, got string) {
 	}
 }
 
-func TestGoldenMarkdown(t *testing.T) {
-	got := renderFixture(t, "sample.md", reader.Reader)
-	checkGolden(t, "sample.md.golden", got)
-	for _, want := range []string{"title: Sample Notes", "byline: Ann Writer", "[x] done task", "[ ] open task", "nested a", "<div class=\"raw\">raw html</div>", "Inline <b>tag</b> stays text.", "fmt.Println(\"<hi>\")", "alpha", "TESTDATA/other.md", "https://example.com/page"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("missing %q", want)
-		}
-	}
-	if strings.Contains(got, "tags: [a, b]") {
-		t.Error("front matter shown")
+func TestGoldenDocuments(t *testing.T) {
+	for _, fixture := range []string{"sample.md", "vault/sample.org", "toml.md"} {
+		t.Run(fixture, func(t *testing.T) {
+			parsed := parseFixture(t, fixture)
+			var snapshot strings.Builder
+			for _, width := range []int{40, 80, 120} {
+				fmt.Fprintf(&snapshot, "=== %d columns ===\n", width)
+				snapshot.WriteString(renderFixture(t, parsed, reader.Reader, width))
+			}
+			checkGolden(t, filepath.Base(fixture)+".golden", snapshot.String())
+		})
 	}
 }
 
-func TestGoldenOrg(t *testing.T) {
-	got := renderFixture(t, "vault/sample.org", reader.Reader)
-	checkGolden(t, "sample.org.golden", got)
-	for _, want := range []string{"title: Sample Org Note", "byline: Ann Writer", "Tags: project, notes", "[X] written", "[ ] reviewed",
-		`print("hello <world>")`, "<script>alert(1)</script>", "beta", "The footnote text.", "missing id", "Some Page",
-		"TESTDATA/vault/other.org", "TESTDATA/vault/sub/deep.org"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("missing %q", want)
-		}
-	}
-	for _, bad := range []string{"hidden value", ":PROPERTIES:", "root:", "Sample Org Note\n\n* Sample Org Note"} {
-		if strings.Contains(got, bad) {
-			t.Errorf("unexpected %q", bad)
-		}
-	}
-	// file: and id: links both reach deep.org, so they share link [2].
-	if !strings.Contains(got, "a deep\nsection[2], by id[2]") || !strings.Contains(got, "[2] file://TESTDATA/vault/sub/deep.org") {
-		t.Error("want file: and id: links both resolved to deep.org")
+func TestDocumentColorProfiles(t *testing.T) {
+	for _, fixture := range []string{"sample.md", "vault/sample.org", "toml.md"} {
+		t.Run(fixture, func(t *testing.T) {
+			parsed := parseFixture(t, fixture)
+			for _, profile := range []colorprofile.Profile{colorprofile.ASCII, colorprofile.ANSI, colorprofile.ANSI256, colorprofile.TrueColor} {
+				t.Run(profile.String(), func(t *testing.T) {
+					res := parsed.RenderView(reader.Reader, 40, 80, nil, profile)
+					for i, line := range res.Lines {
+						if got := ansi.Strip(line); got != res.Plain[i] {
+							t.Errorf("styled line differs: %q, want %q", got, res.Plain[i])
+						}
+					}
+					for i, line := range res.Plain {
+						if !strings.Contains(line, "fmt.Println") && !strings.Contains(line, "print(\"hello") && !strings.Contains(line, "raw content") {
+							continue
+						}
+						got := res.Lines[i]
+						switch {
+						case profile == colorprofile.ASCII || fixture == "toml.md":
+							// The frame may have styling. The code itself is plain.
+							if !strings.Contains(got, strings.TrimSpace(strings.Trim(line, "│"))) {
+								t.Errorf("plain code missing in %q", got)
+							}
+						case profile == colorprofile.ANSI256:
+							if !strings.Contains(got, "\x1b[38;5;") {
+								t.Errorf("missing 256-color syntax in %q", got)
+							}
+						case profile == colorprofile.TrueColor:
+							if !strings.Contains(got, "\x1b[38;2;") {
+								t.Errorf("missing truecolor syntax in %q", got)
+							}
+						}
+					}
+				})
+			}
+		})
 	}
 }
 
 func TestSourceView(t *testing.T) {
-	got := renderFixture(t, "sample.md", reader.Page)
-	if !strings.Contains(got, "mode: page") || !strings.Contains(got, "title: \"Sample Notes\"") || !strings.Contains(got, "| alpha | 1 |") {
+	got := renderFixture(t, parseFixture(t, "sample.md"), reader.Page, 80)
+	if !strings.Contains(got, "mode: page") || !strings.Contains(got, "title: \"Sample Notes\"") || !strings.Contains(got, "| alpha | 1 | A long") {
 		t.Errorf("source view:\n%s", got)
 	}
 }
