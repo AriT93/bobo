@@ -273,7 +273,7 @@ func TestSecondDaemonRefused(t *testing.T) {
 	}
 }
 
-// The daemon accepts every protocol version up to 5. The client sends the
+// The daemon accepts every protocol version up to the current one. The client sends the
 // lowest version that fits the request: 1 by default, 2 with an archive
 // mode, 4 with site rules or -format html, and 5 with any cache field.
 func TestProtocolVersions(t *testing.T) {
@@ -283,7 +283,7 @@ func TestProtocolVersions(t *testing.T) {
 		seen <- r.ProtocolVer
 		return Response{}
 	}})
-	for v := 1; v <= 5; v++ {
+	for v := 1; v <= ProtocolVersion; v++ {
 		c, err := net.Dial("unix", SocketPath(dir))
 		if err != nil {
 			t.Fatal(err)
@@ -298,6 +298,7 @@ func TestProtocolVersions(t *testing.T) {
 		<-seen
 	}
 	a := []string{"a"}
+	pages := "2-2"
 	reqs := []Request{
 		{URLs: a},
 		{URLs: a, Archive: "off"},
@@ -307,8 +308,10 @@ func TestProtocolVersions(t *testing.T) {
 		{URLs: a, Offline: true},
 		{URLs: a, CacheDir: "/c", CacheMaxBytes: 1},
 		{URLs: a, HTML: true, MaxAge: time.Minute},
+		{URLs: a, Pages: &pages},
+		{URLs: a, PDFLayout: true, Offline: true},
 	}
-	want := []int{1, 1, 2, 4, 4, 5, 5, 5}
+	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6}
 	for i, req := range reqs {
 		if _, err := Do(req); err != nil {
 			t.Fatal(err)
@@ -317,7 +320,7 @@ func TestProtocolVersions(t *testing.T) {
 			t.Errorf("request %d: version %d, want %d", i, got, want[i])
 		}
 	}
-	if ProtocolVersion != 5 {
+	if ProtocolVersion != 6 {
 		t.Fatalf("ProtocolVersion = %d", ProtocolVersion)
 	}
 }

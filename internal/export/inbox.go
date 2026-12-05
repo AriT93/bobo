@@ -53,21 +53,31 @@ func InboxEntry(text, url, title string, now time.Time) string {
 // EnsureInbox creates the inbox file with InboxHeader, mode 0600, when it
 // does not exist. Missing parent directories are created with mode 0700.
 func EnsureInbox(path string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if errors.Is(err, fs.ErrExist) {
-		return nil
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
 	}
+	f, err := os.CreateTemp(dir, ".bobo-inbox-*")
 	if err != nil {
 		return err
 	}
+	defer os.Remove(f.Name())
 	if _, err := f.WriteString(InboxHeader); err != nil {
 		f.Close()
 		return err
 	}
-	return f.Close()
+	if err := f.Close(); err != nil {
+		return err
+	}
+	// Publish the complete header without replacing an inbox another writer created.
+	err = os.Link(f.Name(), path)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	return err
 }
 
 // AppendInbox adds entry to the inbox at path in one O_APPEND write, so

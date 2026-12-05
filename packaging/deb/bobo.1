@@ -33,6 +33,12 @@ With \-dump, output format. org also saves a file under $BOBO_EXPORT_DIR
 .B \-page
 Start in page view instead of reader view.
 .TP
+.BI \-pages " N|N-M"
+With \-dump on a PDF, extract a page or an inclusive range.
+.TP
+.B \-pdf\-layout
+Preserve PDF columns and tables. By default PDF text reflows.
+.TP
 .BI \-width " N"
 Maximum text width (default 80).
 .TP
@@ -93,6 +99,12 @@ inbox.org in BOBO_EXPORT_DIR.
 .TP
 .B BOBO_CONFIG
 Config file path, or "none".
+.TP
+.B BOBO_PDF_LAYOUT
+Set to true to preserve PDF columns.
+.TP
+.B BOBO_PDFTOTEXT
+Executable for PDF text extraction. Also needs pdfinfo from poppler-utils.
 .SH FILES
 .TP
 .I ~/.config/bobo/config.toml

@@ -49,6 +49,7 @@ type Result struct {
 	Mode   Mode // the mode actually used, after any fallback
 	// DocType is the source document type; docs.HTML for web pages.
 	DocType docs.Kind
+	Pages   int // total pages for a PDF
 	parsed  *Parsed
 	root    *html.Node
 	keep    func(*html.Node) bool
@@ -263,7 +264,8 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 }
 
 func (p *Parsed) result(root *html.Node, opts render.Options, title, byline string, mode Mode) *Result {
-	return &Result{Doc: render.Render(root, opts), Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep, DocType: p.info.Kind}
+	opts.PDF = p.info.Kind == docs.PDF
+	return &Result{Doc: render.Render(root, opts), Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep, DocType: p.info.Kind, Pages: p.info.Meta.Pages}
 }
 
 // Selector is a compiled CSS selector for RenderSelect.
@@ -276,6 +278,11 @@ func CompileSelector(css string) (Selector, error) {
 		return Selector{}, err
 	}
 	return Selector{sel: sel}, nil
+}
+
+// Matches reports whether the selector matches an element in the document.
+func (p *Parsed) Matches(sel Selector) bool {
+	return cascadia.Query(p.doc, sel.sel) != nil
 }
 
 // RenderSelect renders only the elements matching sel, in page mode. Link

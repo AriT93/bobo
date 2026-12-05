@@ -35,6 +35,7 @@ type settings struct {
 	opener, subscribe         setting
 	cacheMaxAge, cacheMaxSize setting // cacheMaxAge "" means the mode's default
 	search                    setting
+	pdfLayout                 setting
 	inbox, inboxViaEmacs      setting
 	keywords                  map[string]string  // effective table, after validation
 	keywordSource             map[string]string  // "default" or "config"
@@ -48,6 +49,7 @@ type settings struct {
 type flagValues struct {
 	config, images, colors, profile, search string
 	width                                   int
+	pdfLayout                               bool
 	maxAge                                  time.Duration
 	center                                  bool
 }
@@ -128,6 +130,17 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.profile = pick(set["profile"], fv.profile, "", getenv, g.Profile, "")
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
+	var cfgPDFLayout *string
+	if g.PDFLayout != nil {
+		v := strconv.FormatBool(*g.PDFLayout)
+		cfgPDFLayout = &v
+	}
+	s.pdfLayout = pick(set["pdf-layout"], strconv.FormatBool(fv.pdfLayout), "BOBO_PDF_LAYOUT", getenv, cfgPDFLayout, "false")
+	layout, err := strconv.ParseBool(s.pdfLayout.value)
+	if err != nil {
+		return nil, cliError{2, fmt.Errorf("-pdf-layout / BOBO_PDF_LAYOUT expects a boolean")}
+	}
+	s.pdfLayout.value = strconv.FormatBool(layout)
 	s.opener = pick(false, "", "BOBO_OPENER", getenv, g.Opener, "")
 	s.subscribe = pick(false, "", "BOBO_SUBSCRIBE_CMD", getenv, g.Subscribe, "")
 	s.cacheMaxAge = pick(set["max-age"], fv.maxAge.String(), "BOBO_MAX_AGE", getenv, f.Cache.MaxAge, "")
@@ -233,6 +246,7 @@ func printConfig(w io.Writer, s *settings) error {
 	str("profile", s.profile)
 	str("export_dir", s.exportDir)
 	str("emacsclient", s.emacs)
+	line("pdf_layout", s.pdfLayout.value, s.pdfLayout.source)
 	str("opener", s.opener)
 	str("subscribe", s.subscribe)
 	str("inbox", s.inbox)

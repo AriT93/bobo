@@ -9,12 +9,17 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/render"
 )
 
 const bracketWindow = 500 * time.Millisecond
 
 func (m *Model) followPage(key string) tea.Cmd {
+	if m.cur != nil && m.cur.res.DocType == docs.PDF {
+		m.jumpPDFPage(key)
+		return nil
+	}
 	label := "next page"
 	if key == "[" {
 		label = "previous page"
@@ -33,6 +38,29 @@ func (m *Model) followPage(key string) tea.Cmd {
 	cmd := m.load(url, false)
 	m.followedPage = label + " " + url
 	return cmd
+}
+
+func (m *Model) jumpPDFPage(key string) {
+	headings := m.cur.res.PageHeadings
+	header := m.headerLines()
+	y := m.bracketY - header
+	next := -1
+	for _, line := range headings {
+		if key == "]" && line > y {
+			next = line
+			break
+		}
+		if key == "[" && line < y {
+			next = line
+		}
+	}
+	if next < 0 {
+		next = y
+	}
+	m.selected = 0
+	m.matchLine = -1
+	m.refresh()
+	m.vp.SetYOffset(next + header)
 }
 
 func (m Model) followMatches() []render.Link {

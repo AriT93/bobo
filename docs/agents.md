@@ -18,6 +18,7 @@ bobo -dump -json -wait-for '#result' URL  # page that renders late
 bobo -dump -json -archive auto URL       # try Wayback for failed or empty pages
 bobo -dump -json URL1 URL2                # several URLs, one object per line
 bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
+bobo -dump -json -pages 3-5 manual.pdf    # original pages 3 through 5
 bobo -dump -json -max-age 1h URL          # reuse a recent disk snapshot
 bobo -dump -json -offline URL             # read a disk snapshot of any age
 ```
@@ -41,6 +42,12 @@ the full document and are available with `-select` and `-links-only`.
 `cached` appears only as `true` on a disk cache hit. `fetched_at` is the
 original capture time (UTC, RFC 3339).
 In a multi-URL run, a failed URL gives `{"url", "error"}`.
+
+PDFs add `doc_type: "pdf"` and `pages`, the total number of pages. Use
+`-pages N` or `-pages N-M` to limit extraction. A bad range or `-pages` on a
+non-PDF exits `2`. Install Poppler (`poppler-utils` on Linux or
+`brew install poppler` on macOS). Missing Poppler exits `3`. Use
+`-pdf-layout` to preserve columns in tables.
 
 ## Cached and offline dumps
 
@@ -138,6 +145,7 @@ calls and exits after 10 idle minutes. `-no-serve` forces a private browser.
 ## Reading web pages
 Use `bobo` for pages that need JavaScript. For static pages, use `curl`.
 - Run `bobo -dump -json URL` and parse the JSON.
+- For PDFs, use `-pages N-M` for a range and `-pdf-layout` to keep columns.
 - Use `markdown` for page structure. Limit it with `-max-chars N` and resume with `-offset` set to `next_offset`.
 - Shorten output with `-select CSS` or `-links-only`. Use `-wait-for CSS` for late content.
 - Exit 4: retry once with `-wait-for CSS` or `-page`.

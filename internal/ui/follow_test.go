@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/reader"
 )
 
@@ -68,6 +69,33 @@ func TestPaginationKeyExpiresAndClears(t *testing.T) {
 	m, cmd = sendFollowKey(m, key("]"))
 	if cmd != nil || m.status != "no next page" {
 		t.Fatalf("status = %q", m.status)
+	}
+}
+
+func TestPDFPaginationKeys(t *testing.T) {
+	m := New(Config{Loader: &fakeBrowser{}})
+	resized, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
+	m = resized.(Model)
+	const addr = "file:///book.pdf"
+	const raw = `<h2>Page 1</h2><p>one</p><h2>Page 2</h2><p>two</p>
+		<h2>Page 3</h2><p><a href="https://example.com/">three</a></p>`
+	parsed, err := reader.ParseDocument(raw, addr, "Book", docs.Info{Kind: docs.PDF, Meta: docs.Meta{Pages: 3}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.show(&entry{url: addr, page: page(addr, raw), parsed: parsed}, 0)
+	var cmd tea.Cmd
+	for i, bracket := range []string{"]", "]", "]", "[", "["} {
+		m, _ = sendFollowKey(m, key(bracket))
+		m, cmd = sendFollowKey(m, key(bracket))
+		want := []string{"Page 1", "Page 2", "Page 3", "Page 2", "Page 1"}[i]
+		top := m.vp.YOffset() - m.headerLines()
+		if cmd != nil || top < 0 || m.cur.res.Plain[top] != "## "+want {
+			t.Fatalf("step %d: viewport at %d, want %s", i, top, want)
+		}
+		if !strings.Contains(m.View().Content, "PDF · 3 pages") {
+			t.Fatal("PDF page count missing from status")
+		}
 	}
 }
 

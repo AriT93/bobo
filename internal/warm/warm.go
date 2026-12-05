@@ -64,6 +64,11 @@ type Request struct {
 	Offline       bool          `json:"offline,omitempty"`
 	CacheDir      string        `json:"cache_dir,omitempty"`
 	CacheMaxBytes int64         `json:"cache_max_bytes,omitempty"`
+
+	// PDF conversion fields (protocol 6).
+	PDFLayout bool    `json:"pdf_layout,omitempty"`
+	Pages     *string `json:"pages,omitempty"`
+	PDFToText *string `json:"pdftotext,omitempty"`
 }
 
 // SiteOptions carries the client configuration and flag precedence.
@@ -79,7 +84,7 @@ func (r Request) usesCache() bool {
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 5
+const ProtocolVersion = 6
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {

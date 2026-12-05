@@ -28,6 +28,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
+	"git.turetzky.org/ari/bobo/internal/pdf"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
@@ -59,6 +60,8 @@ func run(args []string) error {
 		selectCSS      = flag.String("select", "", "with -dump, render only elements matching this CSS selector (page view; overrides site selection)")
 		page           = flag.Bool("page", false, "start in page view (overrides the site rule’s view)")
 		center         = flag.Bool("center", false, "center the text column in the interactive reader; $BOBO_CENTER")
+		pdfLayout      = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
+		pagesArg       = flag.String("pages", "", "with -dump on a PDF, extract pages N or N-M")
 		width          = flag.Int("width", 80, "maximum text width")
 		chrome         = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
 		search         = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
@@ -121,7 +124,7 @@ func run(args []string) error {
 	set := map[string]bool{}
 	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
 	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
-		profile: *profile, search: *search, width: *width, maxAge: *maxAge, center: *center}, os.Getenv)
+		profile: *profile, search: *search, width: *width, maxAge: *maxAge, center: *center, pdfLayout: *pdfLayout}, os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -133,6 +136,18 @@ func run(args []string) error {
 	}
 	*width, _ = strconv.Atoi(cfg.width.value)
 	*center, _ = strconv.ParseBool(cfg.center.value)
+	*pdfLayout = cfg.pdfLayout.value == "true"
+	if set["pages"] && !*dump {
+		return cliError{2, fmt.Errorf("-pages requires -dump on a PDF")}
+	}
+	var pages *string
+	if set["pages"] {
+		pages = pagesArg
+	}
+	docOpts, err := pdfOptions(*pdfLayout, pages, nil)
+	if err != nil {
+		return err
+	}
 
 	if n := countTrue(*later, *tourStart, *tourList, *tourClear); n > 0 {
 		if n > 1 || *dump || *serve || *historyList || *historyClear {
@@ -277,7 +292,7 @@ func run(args []string) error {
 			return cliError{2, err}
 		}
 	}
-	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw}
+	bopts := browser.Options{AllowHeavyResources: !*blockResources, ExecPath: *chrome, NoSandbox: *noSandbox, ProfileDir: profileDir, Log: logw, Documents: docOpts}
 
 	if *serve {
 		return runServe(bopts, *serveIdle)
@@ -288,7 +303,7 @@ func run(args []string) error {
 		return cliError{2, err}
 	}
 	do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, format: *format, archiveMode: *archiveMode, exportDir: cfg.exportDir.value, siteRules: cfg.siteRules, siteOverrides: siteOverrides,
-		paging: dumpPaging{limit: *maxChars, offset: *offset}}
+		paging: dumpPaging{limit: *maxChars, offset: *offset}, requirePDF: pages != nil}
 	if *dump && !*noServe && *format != "org" && profileArg == "" {
 		urls := batch
 		if urls == nil {
@@ -301,6 +316,8 @@ func run(args []string) error {
 		if len(cfg.siteSpecs) > 0 {
 			req.Site = &warm.SiteOptions{Rules: cfg.siteSpecs, Overrides: siteOverrides}
 		}
+		pdftotext := os.Getenv("BOBO_PDFTOTEXT")
+		req.PDFLayout, req.Pages, req.PDFToText = *pdfLayout, pages, &pdftotext
 		if u, ok := os.LookupEnv("BOBO_AUTH_USER"); ok {
 			req.AuthUser = &u
 		}
@@ -311,7 +328,7 @@ func run(args []string) error {
 			return replayWarm(resp)
 		}
 	}
-	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, cache: policy, open: func() (*browser.Browser, error) { return browser.New(bopts) },
+	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, cache: policy, documents: docOpts, open: func() (*browser.Browser, error) { return browser.New(bopts) },
 		archive: archive.Client{Version: version}}
 
 	if *dump {
@@ -341,7 +358,7 @@ func run(args []string) error {
 	if !ok {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 	}
-	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, Center: *center, StartLoader: start, Vault: &secrets.Client{},
+	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, Center: *center, StartLoader: start, Documents: docOpts, Vault: &secrets.Client{},
 		SiteRules: cfg.siteRules, SiteOverrides: siteOverrides,
 		Auth: broker, Cache: policy, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
 		History:   openHistory(*private),
@@ -596,6 +613,7 @@ type dumpIO struct {
 	open      func() (*browser.Browser, error)
 	archive   archive.Client
 	cache     pagecache.Policy
+	documents docs.Options
 	lb        *lazyBrowser
 }
 
@@ -611,7 +629,7 @@ func (d *dumpIO) close() {
 // a fresh load would wait for. A refused sign-in takes precedence over the
 // load error it caused.
 func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule) (*browser.Page, error) {
-	if p, local, err := browser.LocalDocument(url); local {
+	if p, local, err := browser.LocalDocumentWithOptions(context.Background(), url, d.documents); local {
 		return p, err
 	}
 	if d.lb == nil {
@@ -653,6 +671,7 @@ type dumpOpts struct {
 	paging        dumpPaging
 	siteRules     siterules.Rules
 	siteOverrides siterules.Overrides
+	requirePDF    bool
 }
 
 // openCaptured sends the saved Org file at path to Emacs when -capture is
@@ -672,8 +691,14 @@ func openCaptured(do dumpOpts, path string) error {
 // parsed document along with the result.
 func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, error) {
 	p, err := d.load(url, waitFor, timeout, settle, da, rule)
+	if errors.Is(err, pdf.ErrPageRange) {
+		return nil, nil, nil, cliError{2, fmt.Errorf("-pages: %w", err)}
+	}
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	if do.requirePDF && p.Doc.Kind != docs.PDF {
+		return nil, nil, nil, cliError{2, fmt.Errorf("-pages requires a PDF")}
 	}
 	// Site rules (view, extraction) apply to web pages, not to documents.
 	if p.Doc.Kind == docs.HTML {
@@ -682,6 +707,15 @@ func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width in
 	parsed, err := reader.ParsePage(p.HTML, p.URL, p.Title, p.Doc, rule.Extraction)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	if p.Doc.Kind == docs.PDF && waitFor != "" {
+		sel, err := reader.CompileSelector(waitFor)
+		if err != nil {
+			return nil, nil, nil, cliError{2, fmt.Errorf("-wait-for: %w", err)}
+		}
+		if !parsed.Matches(sel) {
+			return nil, nil, nil, fmt.Errorf("selector %q did not match the PDF text", waitFor)
+		}
 	}
 	res, err := renderDump(parsed, mode, width, do)
 	return p, parsed, res, err
@@ -995,6 +1029,7 @@ type dumpJSON struct {
 	Feeds            []dumpFeed `json:"feeds"`
 	// "markdown", "org" or another converted type; omitted for HTML.
 	DocType string `json:"doc_type,omitempty"`
+	Pages   int    `json:"pages,omitempty"`
 	// Present only on a disk cache hit; fetched_at is the original capture.
 	Cached    bool      `json:"cached,omitempty"`
 	FetchedAt time.Time `json:"fetched_at,omitzero"`
@@ -1030,7 +1065,7 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 	}
 	if res.DocType != docs.HTML {
 		out.SiteRule = "" // site rules do not apply to documents
-		out.DocType = res.DocType.String()
+		out.DocType, out.Pages = res.DocType.String(), res.Pages
 	}
 	if archiveTimestamp != "" {
 		out.ArchivedFrom, out.ArchiveTimestamp = requested, archiveTimestamp

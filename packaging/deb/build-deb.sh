@@ -52,6 +52,7 @@ Architecture: $arch
 Installed-Size: $size
 Maintainer: Ari Turetzky <ari@turetzky.org>
 Depends: chromium | chromium-browser | google-chrome-stable | chrome-headless-shell
+Recommends: poppler-utils
 Suggests: 1password-cli
 Homepage: https://git.turetzky.org/ari/bobo
 Description: reader-mode terminal browser using headless Chromium
