@@ -1,0 +1,7 @@
+:PROPERTIES:
+:ID:       22222222-AAAA-bbbb-cccc-000000000002
+:END:
+#+title: Deep Note
+
+* Section
+Deep text.

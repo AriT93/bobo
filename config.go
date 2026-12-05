@@ -11,7 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BurntSushi/toml"
+
 	"git.turetzky.org/ari/bobo/internal/config"
+	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/ui"
 )
 
@@ -28,13 +31,16 @@ type settings struct {
 	missing                   bool   // the default config file does not exist
 	images, colors, width     setting
 	profile, exportDir, emacs setting
-	opener                    setting
+	opener, subscribe         setting
 	cacheMaxAge, cacheMaxSize setting // cacheMaxAge "" means the mode's default
 	search                    setting
+	inbox, inboxViaEmacs      setting
 	keywords                  map[string]string  // effective table, after validation
 	keywordSource             map[string]string  // "default" or "config"
 	commands                  map[int]ui.Command // [commands], keyed 1 to 9
 	warnings                  []string
+	siteSpecs                 []siterules.Spec
+	siteRules                 siterules.Rules
 }
 
 // flagValues are the flag values that the config file can also set.
@@ -70,8 +76,12 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	if err != nil {
 		return nil, cliError{2, err}
 	}
+	rules, err := siterules.Compile(f.Site)
+	if err != nil {
+		return nil, cliError{2, fmt.Errorf("config %s: %w", path, err)}
+	}
 	g := f.General
-	s := &settings{path: path, warnings: warnings}
+	s := &settings{path: path, warnings: warnings, siteSpecs: f.Site, siteRules: rules}
 	if path != "" && !explicit {
 		if _, err := os.Stat(path); err != nil {
 			s.missing = true
@@ -106,6 +116,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
 	s.opener = pick(false, "", "BOBO_OPENER", getenv, g.Opener, "")
+	s.subscribe = pick(false, "", "BOBO_SUBSCRIBE_CMD", getenv, g.Subscribe, "")
 	s.cacheMaxAge = pick(set["max-age"], fv.maxAge.String(), "BOBO_MAX_AGE", getenv, f.Cache.MaxAge, "")
 	if c := f.Cache.MaxAge; c != nil {
 		if d, err := time.ParseDuration(*c); err != nil || d < 0 {
@@ -119,7 +130,8 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		}
 	}
 	// The shell expands ~ in flags and env vars; do the same for the file.
-	for _, st := range []*setting{&s.profile, &s.exportDir} {
+	s.inbox = pick(false, "", "BOBO_INBOX", getenv, g.Inbox, "")
+	for _, st := range []*setting{&s.profile, &s.exportDir, &s.inbox} {
 		if st.source == "config" && strings.HasPrefix(st.value, "~/") {
 			home, err := os.UserHomeDir()
 			if err != nil {
@@ -127,6 +139,13 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 			}
 			st.value = filepath.Join(home, st.value[2:])
 		}
+	}
+	if s.inbox.source == "default" {
+		s.inbox.value = filepath.Join(s.exportDir.value, "inbox.org")
+	}
+	s.inboxViaEmacs = setting{"false", "default"}
+	if g.InboxViaEmacs != nil {
+		s.inboxViaEmacs = setting{strconv.FormatBool(*g.InboxViaEmacs), "config"}
 	}
 	s.search = pick(set["search"], fv.search, "BOBO_SEARCH", getenv, f.Search.Default, ui.SearchURL)
 
@@ -201,6 +220,9 @@ func printConfig(w io.Writer, s *settings) error {
 	str("export_dir", s.exportDir)
 	str("emacsclient", s.emacs)
 	str("opener", s.opener)
+	str("subscribe", s.subscribe)
+	str("inbox", s.inbox)
+	line("inbox_via_emacs", s.inboxViaEmacs.value, s.inboxViaEmacs.source)
 	b.WriteString("\n[cache]\n")
 	if s.cacheMaxAge.value == "" {
 		b.WriteString(`# max_age = "1h"  # default; "0s" with -dump` + "\n")
@@ -220,6 +242,14 @@ func printConfig(w io.Writer, s *settings) error {
 			c := s.commands[d]
 			line(strconv.Quote(strconv.Itoa(d)), fmt.Sprintf("{ name = %s, run = %s, input = %s, interactive = %t }",
 				strconv.Quote(c.Name), strconv.Quote(c.Run), strconv.Quote(c.Input), c.Interactive), "config")
+		}
+	}
+	if len(s.siteSpecs) > 0 {
+		b.WriteString("\n# Per-site rules from config, in matching order.\n")
+		if err := toml.NewEncoder(&b).Encode(struct {
+			Site []siterules.Spec `toml:"site"`
+		}{s.siteSpecs}); err != nil {
+			return err
 		}
 	}
 	_, err := io.WriteString(w, b.String())

@@ -29,7 +29,7 @@ func TestLoadFreshBypassesChromiumCache(t *testing.T) {
 	if err != nil || !strings.Contains(page.HTML, "Document request 1") {
 		t.Fatalf("initial page: %v %v", page, err)
 	}
-	page, err = b.LoadFresh(ctx, target, 5*time.Second, 0)
+	page, err = b.LoadFresh(ctx, target, 5*time.Second, 0, "")
 	if err != nil || !strings.Contains(page.HTML, "Document request 2") {
 		t.Fatalf("reload reused Chromium's cache: %v %v", page, err)
 	}

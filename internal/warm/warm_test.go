@@ -182,7 +182,7 @@ func TestOversizeRequestRejected(t *testing.T) {
 func TestUnknownFieldAndVersionRejected(t *testing.T) {
 	dir := shortDir(t)
 	start(t, Config{Dir: dir})
-	for _, body := range []string{`{"urls":["a"],"v":1,"extra":1}`, `{"urls":["a"],"v":99}`, `not json`} {
+	for _, body := range []string{`{"urls":["a"],"v":1,"extra":1}`, `{"urls":["a"],"v":99}`, `{"urls":["a"],"v":3,"site":{"rules":[]}}`, `not json`} {
 		c, err := net.Dial("unix", SocketPath(dir))
 		if err != nil {
 			t.Fatal(err)
@@ -273,8 +273,9 @@ func TestSecondDaemonRefused(t *testing.T) {
 	}
 }
 
-// The daemon accepts every protocol version up to 4. The client sends
-// version 1 for a request without archive or cache fields, else 4.
+// The daemon accepts every protocol version up to 5. The client sends the
+// lowest version that fits the request: 1 by default, 2 with an archive
+// mode, 4 with site rules or -format html, and 5 with any cache field.
 func TestProtocolVersions(t *testing.T) {
 	dir := shortDir(t)
 	seen := make(chan int, 16)
@@ -282,12 +283,12 @@ func TestProtocolVersions(t *testing.T) {
 		seen <- r.ProtocolVer
 		return Response{}
 	}})
-	for v := 1; v <= 4; v++ {
+	for v := 1; v <= 5; v++ {
 		c, err := net.Dial("unix", SocketPath(dir))
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, _ := json.Marshal(Request{URLs: []string{"a"}, MaxAge: time.Minute, CacheDir: "/c", CacheMaxBytes: 1, ProtocolVer: v})
+		b, _ := json.Marshal(Request{URLs: []string{"a"}, ProtocolVer: v})
 		c.Write(b)
 		var resp Response
 		if err := json.NewDecoder(c).Decode(&resp); err != nil || resp.ExitCode != 0 {
@@ -296,27 +297,53 @@ func TestProtocolVersions(t *testing.T) {
 		c.Close()
 		<-seen
 	}
-	var got []int
-	for _, req := range []Request{{URLs: []string{"a"}}, {URLs: []string{"a"}, Archive: "off"}, {URLs: []string{"a"}, Offline: true}, {URLs: []string{"a"}, CacheDir: "/c", CacheMaxBytes: 1}} {
+	a := []string{"a"}
+	reqs := []Request{
+		{URLs: a},
+		{URLs: a, Archive: "off"},
+		{URLs: a, Archive: "auto"},
+		{URLs: a, HTML: true},
+		{URLs: a, Site: &SiteOptions{}},
+		{URLs: a, Offline: true},
+		{URLs: a, CacheDir: "/c", CacheMaxBytes: 1},
+		{URLs: a, HTML: true, MaxAge: time.Minute},
+	}
+	want := []int{1, 1, 2, 4, 4, 5, 5, 5}
+	for i, req := range reqs {
 		if _, err := Do(req); err != nil {
 			t.Fatal(err)
 		}
-		got = append(got, <-seen)
+		if got := <-seen; got != want[i] {
+			t.Errorf("request %d: version %d, want %d", i, got, want[i])
+		}
 	}
-	if want := []int{1, 1, 4, 4}; len(got) != len(want) || got[0] != 1 || got[1] != 1 || got[2] != 4 || got[3] != 4 {
-		t.Fatalf("versions sent = %v, want %v", got, want)
-	}
-	if ProtocolVersion != 4 {
+	if ProtocolVersion != 5 {
 		t.Fatalf("ProtocolVersion = %d", ProtocolVersion)
 	}
 }
 
-// Cache fields follow main's fields in the JSON encoding.
+// A daemon refuses cache fields below protocol 5.
+func TestCacheFieldsNeedVersion5(t *testing.T) {
+	dir := shortDir(t)
+	start(t, Config{Dir: dir})
+	c, err := net.Dial("unix", SocketPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.Write([]byte(`{"urls":["a"],"v":4,"offline":true}`))
+	var resp Response
+	if err := json.NewDecoder(c).Decode(&resp); err != nil || resp.ExitCode != 2 {
+		t.Fatalf("%v %+v", err, resp)
+	}
+}
+
+// Cache fields follow main's fields, in main's order, in the JSON encoding.
 func TestRequestFieldOrder(t *testing.T) {
-	b, _ := json.Marshal(Request{URLs: []string{"a"}, Archive: "auto", Markdown: true, MaxChars: 1, Offset: 1,
-		MaxAge: 1, Offline: true, CacheDir: "/c", CacheMaxBytes: 1, ProtocolVer: 4})
+	b, _ := json.Marshal(Request{URLs: []string{"a"}, Archive: "auto", Markdown: true, HTML: true, MaxChars: 1, Offset: 1,
+		Site: &SiteOptions{}, MaxAge: 1, Offline: true, CacheDir: "/c", CacheMaxBytes: 1, ProtocolVer: 5})
 	s := string(b)
-	order := []string{`"archive"`, `"markdown"`, `"max_chars"`, `"offset"`, `"allow_heavy"`, `"max_age"`, `"offline"`, `"cache_dir"`, `"cache_max_bytes"`, `"v"`}
+	order := []string{`"archive"`, `"markdown"`, `"html"`, `"max_chars"`, `"offset"`, `"allow_heavy"`, `"v"`, `"site"`, `"max_age"`, `"offline"`, `"cache_dir"`, `"cache_max_bytes"`}
 	last := -1
 	for _, k := range order {
 		i := strings.Index(s, k)

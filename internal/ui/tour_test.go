@@ -12,10 +12,16 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/ari/bobo/internal/render"
+	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/tour"
 )
 
 func TestParseLinkSpec(t *testing.T) {
+	links := make([]render.Link, 8)
+	for i := range links {
+		links[i].N = i + 1
+	}
 	for _, c := range []struct {
 		spec string
 		want []int
@@ -33,7 +39,11 @@ func TestParseLinkSpec(t *testing.T) {
 		{"2-", nil, "not a link number"},
 		{"", nil, "give a link number"},
 	} {
-		got, err := parseLinkSpec(c.spec, 8)
+		parsed, err := parseLinkSpec(c.spec, links)
+		var got []int
+		for _, l := range parsed {
+			got = append(got, l.N)
+		}
 		if c.err != "" {
 			if err == nil || !strings.Contains(err.Error(), c.err) {
 				t.Errorf("%q: err %v, want %q", c.spec, err, c.err)
@@ -163,6 +173,56 @@ func TestTourQueueAll(t *testing.T) {
 	m = queue(t, m, "*")
 	if m.status != "queued 5 (tour: 5)" {
 		t.Fatalf("status %q", m.status)
+	}
+}
+
+func TestSiteSelectionWithFollowAndTour(t *testing.T) {
+	rules, err := siterules.Compile([]siterules.Spec{{Match: "l.test", Select: "a:nth-of-type(even)"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := tour.New(filepath.Join(t.TempDir(), "bobo", "tour.tsv"))
+	m := New(Config{Loader: linksLoader{}, Tour: store, SiteRules: rules})
+	mm, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m = visit(mm.(Model), "https://l.test/")
+	links := m.cur.res.Links
+	if len(links) != 2 || links[0].N != 2 || links[1].N != 4 {
+		t.Fatalf("expected displayed links 2 and 4, got %v", links)
+	}
+
+	m = queue(t, m, "2-4")
+	if got := queued(store); !slices.Equal(got, []string{"https://l.test/p2", "https://l.test/p4"}) {
+		t.Fatalf("tour queued %v", got)
+	}
+
+	m, _ = press(m, "4")
+	matches := m.followMatches()
+	if len(matches) != 1 || matches[0].N != 4 {
+		t.Fatalf("numbered follow matched %v", matches)
+	}
+	m, cmd := press(m, "enter")
+	if cmd == nil || m.loadingTo != "https://l.test/p4" {
+		t.Fatalf("numbered follow opens %q", m.loadingTo)
+	}
+	mm, _ = m.Update(cmd())
+	m = mm.(Model)
+
+	m, _ = press(m, "]")
+	m, cmd = press(m, "enter")
+	if cmd == nil || m.loadingTo != "https://l.test/p2" {
+		t.Fatalf("selected link opens %q", m.loadingTo)
+	}
+	mm, _ = m.Update(cmd())
+	m = mm.(Model)
+
+	m, cmd = press(m, ".")
+	if cmd == nil || m.loadingTo != "https://l.test/p2" || m.tourLen != 1 {
+		t.Fatalf("next tour item opens %q with %d remaining", m.loadingTo, m.tourLen)
+	}
+	mm, _ = m.Update(cmd())
+	m = mm.(Model)
+	if m.cur.rule.ID != "l.test" {
+		t.Fatalf("tour navigation lost its site rule: %q", m.cur.rule.ID)
 	}
 }
 

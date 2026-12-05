@@ -226,7 +226,8 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 		return req, fmt.Errorf("bad request (limit %d bytes): %v", MaxRequest, err)
 	}
 	c.SetReadDeadline(time.Time{})
-	if req.ProtocolVer < 1 || req.ProtocolVer > ProtocolVersion {
+	if req.ProtocolVer < 1 || req.ProtocolVer > ProtocolVersion || (req.Site != nil && req.ProtocolVer < 4) ||
+		(req.usesCache() && req.ProtocolVer < 5) {
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -264,9 +265,14 @@ func Do(req Request) (*Response, error) {
 	if req.Archive == "off" {
 		req.Archive = ""
 	}
-	if req.Archive == "" && req.MaxAge == 0 && !req.Offline && req.CacheDir == "" && req.CacheMaxBytes == 0 {
-		// A request without archive or cache fields still fits version 1.
-		req.ProtocolVer = 1
+	if !req.usesCache() {
+		req.ProtocolVer = 4
+		if req.Site == nil && !req.HTML {
+			req.ProtocolVer = 2
+			if req.Archive == "" {
+				req.ProtocolVer = 1
+			}
+		}
 	}
 	b, err := json.Marshal(req)
 	if err != nil || len(b) > MaxRequest {

@@ -11,6 +11,8 @@ import (
 	"slices"
 
 	"github.com/BurntSushi/toml"
+
+	"git.turetzky.org/ari/bobo/internal/siterules"
 )
 
 // None as the config path disables the config file.
@@ -22,6 +24,7 @@ type File struct {
 	Search   Search             `toml:"search"`
 	Cache    Cache              `toml:"cache"`
 	Commands map[string]Command `toml:"commands"`
+	Site     []siterules.Spec   `toml:"site"`
 }
 
 // Command is one entry of the [commands] table, keyed "1" to "9".
@@ -41,6 +44,10 @@ type General struct {
 	ExportDir   *string `toml:"export_dir"`
 	EmacsClient *string `toml:"emacsclient"`
 	Opener      *string `toml:"opener"`
+	Subscribe   *string `toml:"subscribe"`
+	Inbox       *string `toml:"inbox"`
+	// InboxViaEmacs appends to the inbox through emacsclient --eval.
+	InboxViaEmacs *bool `toml:"inbox_via_emacs"`
 }
 
 // Cache holds the disk cache settings.

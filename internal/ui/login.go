@@ -12,7 +12,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 )
 
@@ -439,6 +438,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 	m.loading, m.loadingTo = true, "1Password login: "+item.Title
 	m.lastItem[origin] = item.ID
 	mode := m.mode
+	site := m.siteSnapshot()
 	timeout, settle := m.cfg.LoginTimeout, m.cfg.LoginSettle
 	if timeout <= 0 {
 		timeout = 30 * time.Second
@@ -501,10 +501,10 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 		if err != nil {
 			return loadedMsg{seq: seq, err: err}
 		}
-		parsed, err := reader.Parse(page.HTML, page.URL, page.Title)
+		entry, err := site.entry(page, mode)
 		if err != nil {
 			return loadedMsg{seq: seq, err: err}
 		}
-		return loadedMsg{seq: seq, entry: &entry{url: page.URL, page: page, parsed: parsed, mode: mode}}
+		return loadedMsg{seq: seq, entry: entry}
 	}
 }

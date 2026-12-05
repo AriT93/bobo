@@ -93,7 +93,7 @@ func (m *Model) position() (int, string) {
 // is left. Overlays (help, forms, the login picker) hide the page, so
 // their scroll offset is not a reading position.
 func (m *Model) savePosition() {
-	if m.cfg.History == nil || m.cur == nil || m.cur.res == nil || m.showHelp || m.form != nil || m.pick != nil {
+	if m.cfg.History == nil || m.cur == nil || m.cur.res == nil || m.cur.source || m.showHelp || m.form != nil || m.pick != nil {
 		return
 	}
 	line, anchor := m.position()

@@ -1,0 +1,36 @@
+#+title: Sample Org Note
+#+author: Ann Writer
+#+filetags: :project:notes:
+#+include: "/etc/passwd"
+
+* Overview
+:PROPERTIES:
+:ID:       11111111-aaaa-bbbb-cccc-000000000001
+:CUSTOM:   hidden value
+:END:
+
+Text with /italic/, *bold* and =verbatim=. See [[file:other.org][the other note]],
+[[file:sub/deep.org::*Section][a deep section]], [[id:22222222-aaaa-bbbb-cccc-000000000002][by id]],
+[[id:99999999-0000-0000-0000-000000000000][missing id]] and [[roam:Some Page]].
+A footnote[fn:1].
+
+** TODO Checklist [1/2]
+- [X] written
+- [ ] reviewed
+
+* Code
+#+begin_src python
+print("hello <world>")
+#+end_src
+
+#+begin_export html
+<script>alert(1)</script>
+#+end_export
+
+* Table
+| Name  | Value |
+|-------+-------|
+| alpha |     1 |
+| beta  |    22 |
+
+[fn:1] The footnote text.

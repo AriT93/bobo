@@ -1,4 +1,8 @@
-// Package pagecache stores captured HTML for rendering without a browser.
+// Package pagecache stores captured pages for rendering without a browser.
+//
+// HTML pages are stored as the captured DOM. Markdown and Org documents
+// fetched over http(s) are stored as their source text with the document
+// kind, and converted again on a hit. PDFs and local files are never cached.
 package pagecache
 
 import (
@@ -16,6 +20,7 @@ import (
 	"time"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/docs"
 )
 
 var ErrMiss = errors.New("not in cache")
@@ -39,6 +44,25 @@ type metadata struct {
 	Elapsed      time.Duration `json:"elapsed_ns"`
 	WaitFor      string        `json:"wait_for,omitempty"`
 	HTMLHash     string        `json:"html_sha256"`
+	// DocKind is "markdown" or "org" when the body file holds a document's
+	// source; empty for a captured HTML DOM.
+	DocKind string `json:"doc_kind,omitempty"`
+}
+
+const (
+	htmlFile   = "page.html"
+	sourceFile = "source.txt"
+)
+
+// docKinds are the document kinds stored as source text.
+var docKinds = map[string]docs.Kind{docs.Markdown.String(): docs.Markdown, docs.Org.String(): docs.Org}
+
+// bodyFile names the file holding the page body for m.
+func (m metadata) bodyFile() string {
+	if m.DocKind != "" {
+		return sourceFile
+	}
+	return htmlFile
 }
 
 type redirect struct {
@@ -85,11 +109,23 @@ func (p Policy) Lookup(requested, waitFor string, reload bool) (*browser.Page, e
 				(!p.Offline && time.Since(m.FetchedAt) > p.MaxAge) {
 				return nil
 			}
-			html, err := readFile(root, filepath.Join(path, "page.html"))
-			if err == nil && key(string(html)) == m.HTMLHash {
-				hit = &browser.Page{URL: m.FinalURL, HTML: string(html), Title: m.Title, FetchedAt: m.FetchedAt,
-					Elapsed: m.Elapsed, HTTPStatus: m.HTTPStatus, Settled: m.Settled, Cached: true}
+			body, err := readFile(root, filepath.Join(path, m.bodyFile()))
+			if err != nil || key(string(body)) != m.HTMLHash {
+				return nil
 			}
+			page := &browser.Page{URL: m.FinalURL, HTML: string(body), Title: m.Title}
+			if m.DocKind != "" {
+				kind, ok := docKinds[m.DocKind]
+				if !ok {
+					return nil
+				}
+				if page, err = browser.ConvertSource(kind, body, m.FinalURL); err != nil {
+					return nil
+				}
+				page.URL = m.FinalURL
+			}
+			page.FetchedAt, page.Elapsed, page.HTTPStatus, page.Settled, page.Cached = m.FetchedAt, m.Elapsed, m.HTTPStatus, m.Settled, true
+			hit = page
 			return nil
 		})
 		if hit != nil {
@@ -109,12 +145,22 @@ func (p Policy) Save(requested, waitFor string, page *browser.Page) {
 		return
 	}
 	path := pagePath(page.URL)
-	if path == "" || int64(len(page.HTML)) >= p.MaxBytes {
+	body, kind := page.HTML, ""
+	switch page.Doc.Kind {
+	case docs.HTML:
+	case docs.Markdown, docs.Org:
+		// Store the source; the converted page is rebuilt on a hit.
+		body, kind = page.Doc.Source, page.Doc.Kind.String()
+	default:
+		// PDFs and other converted documents are not cached.
+		return
+	}
+	if path == "" || int64(len(body)) >= p.MaxBytes {
 		return
 	}
 	m := metadata{RequestedURL: requested, FinalURL: page.URL, FetchedAt: page.FetchedAt,
 		HTTPStatus: page.HTTPStatus, Title: page.Title, Settled: page.Settled, Elapsed: page.Elapsed, WaitFor: waitFor,
-		HTMLHash: key(page.HTML)}
+		HTMLHash: key(body), DocKind: kind}
 	meta, err := json.Marshal(m)
 	if err != nil {
 		return
@@ -126,7 +172,7 @@ func (p Policy) Save(requested, waitFor string, page *browser.Page) {
 			return
 		}
 	}
-	if int64(len(meta)+len(page.HTML)+len(aliasData)) > p.MaxBytes {
+	if int64(len(meta)+len(body)+len(aliasData)) > p.MaxBytes {
 		return
 	}
 	_ = p.withCache(true, func(root *os.Root) error {
@@ -136,8 +182,14 @@ func (p Policy) Save(requested, waitFor string, page *browser.Page) {
 					return err
 				}
 			}
-			if err := writeFile(root, filepath.Join(path, "page.html"), []byte(page.HTML)); err != nil {
+			if err := writeFile(root, filepath.Join(path, m.bodyFile()), []byte(body)); err != nil {
 				return err
+			}
+			// Drop a body of the other form left by an earlier capture.
+			for _, name := range []string{htmlFile, sourceFile} {
+				if name != m.bodyFile() {
+					_ = root.Remove(filepath.Join(path, name))
+				}
 			}
 			if err := writeFile(root, filepath.Join(path, "meta.json"), meta); err != nil {
 				return err
@@ -186,7 +238,7 @@ func (p Policy) evict(root *os.Root) error {
 			path := filepath.Join(parent, dir.Name())
 			removeTemps(root, path)
 			m, ok := readMeta(root, path)
-			html := fileSize(root, filepath.Join(path, "page.html"))
+			html := fileSize(root, filepath.Join(path, m.bodyFile()))
 			if !ok || html < 0 {
 				if err := root.RemoveAll(path); err != nil {
 					return err

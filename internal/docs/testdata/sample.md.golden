@@ -1,0 +1,47 @@
+title: Sample Notes
+byline: Ann Writer
+mode: reader
+doc_type: markdown
+
+# Introduction
+
+Some emphasis, bold, struck and code. A relative link[1] and an
+autolink: https://example.com/page[2].
+
+## Lists
+
+• one
+
+    • nested a
+    • nested b
+
+• two
+
+1. first
+2. second
+
+## Tasks
+
+• [x] done task
+• [ ] open task
+
+## Table
+
+Name  │ Value
+──────┼──────
+alpha │ 1
+beta  │ 22
+
+## Code
+
+  func main() {
+      fmt.Println("<hi>")
+  }
+
+  <div class="raw">raw html</div>
+
+Inline <b>tag</b> stays text.
+
+Links:
+[1] file://TESTDATA/other.md
+[2] https://example.com/page

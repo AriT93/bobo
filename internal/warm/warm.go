@@ -14,6 +14,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"git.turetzky.org/ari/bobo/internal/siterules"
 )
 
 const (
@@ -35,34 +37,49 @@ var ErrNoDaemon = errors.New("no warm browser daemon")
 // Request is one dump. Credentials are present only when the client
 // process has them in its environment, and apply only to that request.
 type Request struct {
-	URLs          []string      `json:"urls"`
-	Batch         bool          `json:"batch"`
-	Page          bool          `json:"page"`
-	Width         int           `json:"width"`
-	Timeout       time.Duration `json:"timeout"`
-	Settle        time.Duration `json:"settle"`
-	WaitFor       string        `json:"wait_for,omitempty"`
-	Archive       string        `json:"archive,omitempty"`
-	Links         bool          `json:"links"`
-	LinksOnly     bool          `json:"links_only"`
-	HasSelect     bool          `json:"has_select"`
-	Select        string        `json:"select,omitempty"`
-	JSON          bool          `json:"json"`
-	Markdown      bool          `json:"markdown,omitempty"`
-	MaxChars      int           `json:"max_chars,omitempty"`
-	Offset        int           `json:"offset,omitempty"`
-	AllowHeavy    bool          `json:"allow_heavy"`
-	AuthUser      *string       `json:"auth_user,omitempty"`
-	AuthPass      *string       `json:"auth_pass,omitempty"`
+	URLs        []string      `json:"urls"`
+	Batch       bool          `json:"batch"`
+	Page        bool          `json:"page"`
+	Width       int           `json:"width"`
+	Timeout     time.Duration `json:"timeout"`
+	Settle      time.Duration `json:"settle"`
+	WaitFor     string        `json:"wait_for,omitempty"`
+	Archive     string        `json:"archive,omitempty"`
+	Links       bool          `json:"links"`
+	LinksOnly   bool          `json:"links_only"`
+	HasSelect   bool          `json:"has_select"`
+	Select      string        `json:"select,omitempty"`
+	JSON        bool          `json:"json"`
+	Markdown    bool          `json:"markdown,omitempty"`
+	HTML        bool          `json:"html,omitempty"`
+	MaxChars    int           `json:"max_chars,omitempty"`
+	Offset      int           `json:"offset,omitempty"`
+	AllowHeavy  bool          `json:"allow_heavy"`
+	AuthUser    *string       `json:"auth_user,omitempty"`
+	AuthPass    *string       `json:"auth_pass,omitempty"`
+	ProtocolVer int           `json:"v"`
+	Site        *SiteOptions  `json:"site,omitempty"`
+	// Disk cache fields (protocol 5).
 	MaxAge        time.Duration `json:"max_age,omitempty"`
 	Offline       bool          `json:"offline,omitempty"`
 	CacheDir      string        `json:"cache_dir,omitempty"`
 	CacheMaxBytes int64         `json:"cache_max_bytes,omitempty"`
-	ProtocolVer   int           `json:"v"`
+}
+
+// SiteOptions carries the client configuration and flag precedence.
+type SiteOptions struct {
+	Rules     []siterules.Spec    `json:"rules"`
+	Overrides siterules.Overrides `json:"overrides"`
+}
+
+// usesCache reports whether any disk cache field is set; those need
+// protocol 5.
+func (r Request) usesCache() bool {
+	return r.MaxAge != 0 || r.Offline || r.CacheDir != "" || r.CacheMaxBytes != 0
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 4
+const ProtocolVersion = 5
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {

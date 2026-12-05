@@ -24,6 +24,8 @@ import (
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
+
+	"git.turetzky.org/ari/bobo/internal/docs"
 )
 
 // Options configures the Chromium process.
@@ -64,6 +66,9 @@ type Page struct {
 	// stable, not because the settle window expired. True when a WaitFor
 	// selector matched.
 	Settled bool
+	// Doc describes a Markdown, Org or other converted document; HTML holds
+	// the converted page. The zero value is a web page.
+	Doc docs.Info
 	// FetchedAt records the time of the capture, even when read from disk.
 	FetchedAt time.Time
 	Cached    bool
@@ -106,6 +111,7 @@ type navState struct {
 	starts  int  // navigations started since the browser opened
 	loading bool // a main-frame load is in flight
 	base    int  // starts when the last action (Submit) began; -1 when unset
+	resp    mainResponse
 }
 
 func (n *navState) snapshot() (starts int, loading bool) {
@@ -158,6 +164,10 @@ func (b *Browser) watchNavigation() error {
 		case *page.EventFrameStoppedLoading:
 			if isMain(e.FrameID) {
 				b.nav.loading = false
+			}
+		case *network.EventResponseReceived:
+			if e.Type == network.ResourceTypeDocument && e.Response != nil && isMain(e.FrameID) {
+				b.nav.resp = mainResponse{id: e.RequestID, url: e.Response.URL, mime: e.Response.MimeType}
 			}
 		}
 	})
@@ -313,7 +323,7 @@ func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Dur
 
 // LoadFresh navigates to the displayed URL, bypassing Chromium's caches.
 // The live tab may be on a different URL when the displayed page came from disk.
-func (b *Browser) LoadFresh(ctx context.Context, url string, timeout, settle time.Duration) (*Page, error) {
+func (b *Browser) LoadFresh(ctx context.Context, url string, timeout, settle time.Duration, waitFor string) (*Page, error) {
 	b.reloadMu.Lock()
 	defer b.reloadMu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -330,7 +340,7 @@ func (b *Browser) LoadFresh(ctx context.Context, url string, timeout, settle tim
 	if err := setFresh(true); err != nil {
 		return nil, fmt.Errorf("bypass browser cache: %w", err)
 	}
-	return b.Load(ctx, url, timeout, settle)
+	return b.LoadWaitFor(ctx, url, timeout, settle, waitFor)
 }
 
 // LoadWaitFor is Load with an optional CSS selector. When waitFor is set it
@@ -341,7 +351,11 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	if u, err := neturl.Parse(url); err == nil && u.User != nil {
 		b.private.Store(true)
 	}
+	if p, ok, err := LocalDocument(url); ok {
+		return p, err
+	}
 	start := time.Now()
+	b.nav.setResponse(mainResponse{})
 	if waitFor != "" {
 		if err := b.checkSelector(ctx, waitFor); err != nil {
 			return nil, err
@@ -375,6 +389,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	p, err := b.capture(ctx, url, start)
 	if p != nil {
 		p.Settled = settled
+		return b.convertDocument(ctx, p)
 	}
 	return p, err
 }

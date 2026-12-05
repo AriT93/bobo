@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/docs"
 )
 
 func capture(final string, at time.Time) *browser.Page {
@@ -124,5 +125,56 @@ func TestOlderRedirectDoesNotReplaceNewerRoute(t *testing.T) {
 	hit, err = p.Lookup(start, "", false)
 	if err != nil || hit == nil || hit.URL != start {
 		t.Fatalf("new direct URL lost to older redirect: %v %v", hit, err)
+	}
+}
+
+// Markdown fetched over HTTP is cached as source and converted again on a
+// hit; PDFs are skipped; a later HTML capture replaces the source file.
+func TestDocumentsCachedAsSource(t *testing.T) {
+	p := Policy{Dir: filepath.Join(t.TempDir(), "bobo"), MaxAge: time.Hour, MaxBytes: 1 << 20}
+	u := "https://docs.test/readme.md"
+	live, err := browser.ConvertSource(docs.Markdown, []byte("# Heading\n\nBody text.\n"), u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live.HTTPStatus, live.FetchedAt = 200, time.Now()
+	p.Save(u, "", live)
+	hit, err := p.Lookup(u, "", false)
+	if err != nil || hit == nil {
+		t.Fatalf("document miss: %v %v", hit, err)
+	}
+	if !hit.Cached || hit.Doc.Kind != docs.Markdown || hit.Doc.Source != live.Doc.Source || hit.HTML != live.HTML || hit.URL != u {
+		t.Fatalf("hit = %+v", hit)
+	}
+	dir := filepath.Join(p.Dir, pagePath(u))
+	if _, err := os.Stat(filepath.Join(dir, sourceFile)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, htmlFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("converted HTML stored: %v", err)
+	}
+	p.Save(u, "", capture(u, time.Now().Add(time.Second)))
+	if _, err := os.Stat(filepath.Join(dir, sourceFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale source kept: %v", err)
+	}
+	if hit, _ := p.Lookup(u, "", false); hit == nil || hit.Doc.Kind != docs.HTML {
+		t.Fatalf("html recapture: %+v", hit)
+	}
+
+	pdf := "https://docs.test/paper.pdf"
+	page := capture(pdf, time.Now())
+	page.Doc.Kind = docs.PDF
+	p.Save(pdf, "", page)
+	if hit, err := p.Lookup(pdf, "", false); hit != nil || err != nil {
+		t.Fatalf("pdf cached: %v %v", hit, err)
+	}
+}
+
+func TestLocalFilesNeverCached(t *testing.T) {
+	p := Policy{Dir: filepath.Join(t.TempDir(), "bobo"), MaxAge: time.Hour, MaxBytes: 1 << 20}
+	u := "file:///tmp/notes.md"
+	p.Save(u, "", capture(u, time.Now()))
+	if _, err := os.Stat(p.Dir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("cache written for a local file: %v", err)
 	}
 }
