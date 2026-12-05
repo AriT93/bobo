@@ -41,6 +41,7 @@ const minArticleRunes = 250
 type Result struct {
 	*render.Doc
 	Pagination
+	Meta
 	Title  string
 	Byline string
 	Mode   Mode // the mode actually used, after any fallback
@@ -50,6 +51,7 @@ type Result struct {
 // re-parsing the HTML.
 type Parsed struct {
 	pagination Pagination
+	meta       Meta
 	doc        *html.Node
 	base       *url.URL
 	title      string
@@ -72,7 +74,7 @@ func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
 			base = u
 		}
 	}
-	return &Parsed{doc: doc, base: base, title: render.Sanitize(title), pagination: detectPagination(doc, page, base)}, nil
+	return &Parsed{doc: doc, base: base, title: render.Sanitize(title), pagination: detectPagination(doc, page, base), meta: detectMeta(doc, page, base)}, nil
 }
 
 func (p *Parsed) extract() *readability.Article {
@@ -112,13 +114,14 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 	if mode == Reader {
 		art := p.extract()
 		if p.posts != nil {
-			return &Result{Pagination: p.pagination, Doc: render.Render(p.posts, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Reader}
+			return &Result{Pagination: p.pagination, Meta: p.meta, Doc: render.Render(p.posts, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Reader}
 		}
 		if art != nil {
 			title := firstNonEmpty(render.Sanitize(art.Title()), p.title)
 			return &Result{
 				Doc:        render.Render(art.Node, opts),
 				Pagination: p.pagination,
+				Meta:       p.meta,
 				Title:      title,
 				Byline:     strings.TrimSpace(render.Sanitize(art.Byline())),
 				Mode:       Reader,
@@ -129,7 +132,21 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 	if root == nil {
 		root = p.doc
 	}
-	return &Result{Pagination: p.pagination, Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
+	return &Result{Pagination: p.pagination, Meta: p.meta, Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
+}
+
+// Published returns the article's publication date as YYYY-MM-DD, or ""
+// when the page has no article or no date. It may run the extractor.
+func (p *Parsed) Published() string {
+	art := p.extract()
+	if art == nil {
+		return ""
+	}
+	t, err := art.PublishedTime()
+	if err != nil || t.IsZero() {
+		return ""
+	}
+	return t.Format("2006-01-02")
 }
 
 // Selector is a compiled CSS selector for RenderSelect.
@@ -154,7 +171,7 @@ func (p *Parsed) RenderSelect(sel Selector, width int, color bool) *Result {
 	}
 	opts := render.Options{Width: width, Base: p.base, Color: color,
 		Keep: func(n *html.Node) bool { return sel.sel.Match(n) }}
-	return &Result{Pagination: p.pagination, Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
+	return &Result{Pagination: p.pagination, Meta: p.meta, Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
 }
 
 func find(n *html.Node, a atom.Atom) *html.Node {
