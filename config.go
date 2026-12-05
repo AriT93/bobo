@@ -15,6 +15,7 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/config"
+	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/ui"
 )
@@ -39,6 +40,7 @@ type settings struct {
 	pdfLayout                 setting
 	inbox, inboxViaEmacs      setting
 	waitLogin                 setting
+	secretsProvider           setting
 	localAccess               []string           // [sso] local_access
 	keywords                  map[string]string  // effective table, after validation
 	keywordSource             map[string]string  // "default" or "config"
@@ -51,6 +53,7 @@ type settings struct {
 // flagValues are the flag values that the config file can also set.
 type flagValues struct {
 	config, images, colors, profile, search string
+	secretsProvider                         string
 	width                                   int
 	pdfLayout                               bool
 	maxAge                                  time.Duration
@@ -195,6 +198,14 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		}
 	}
 	s.localAccess = f.SSO.LocalAccess
+	s.secretsProvider = pick(set["secrets-provider"], fv.secretsProvider, "BOBO_SECRETS_PROVIDER", getenv, f.Secrets.Provider, secrets.ProviderAuto)
+	if !secrets.ValidProvider(s.secretsProvider.value) {
+		const choices = "accepts 1password, keepassxc, or auto"
+		if s.secretsProvider.source == "config" {
+			return nil, bad("secrets.provider", choices)
+		}
+		return nil, cliError{2, fmt.Errorf("-secrets-provider / BOBO_SECRETS_PROVIDER: %s", choices)}
+	}
 	s.search = pick(set["search"], fv.search, "BOBO_SEARCH", getenv, f.Search.Default, ui.SearchURL)
 
 	// An explicit -search is validated even when empty. An empty
@@ -274,6 +285,8 @@ func printConfig(w io.Writer, s *settings) error {
 	str("inbox", s.inbox)
 	line("inbox_via_emacs", s.inboxViaEmacs.value, s.inboxViaEmacs.source)
 	str("wait_login", s.waitLogin)
+	b.WriteString("\n[secrets]\n")
+	str("provider", s.secretsProvider)
 	b.WriteString("\n[cache]\n")
 	if s.cacheMaxAge.value == "" {
 		b.WriteString(`# max_age = "1h"  # default; "0s" with -dump` + "\n")

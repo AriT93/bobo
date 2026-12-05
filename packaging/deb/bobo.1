@@ -193,6 +193,11 @@ Delete the tour file and exit.
 .BI \-config " PATH"
 Config file. "none" turns it off.
 .TP
+.BI \-secrets\-provider " 1password|keepassxc|auto"
+Choose the interactive password manager for the P key. The default, auto,
+uses 1Password if op is on PATH and KeePassXC otherwise. Enable Browser
+Integration and unlock the database in KeePassXC before using it.
+.TP
 .B \-print\-config
 Print the effective config with the source of each value, then exit.
 .TP
@@ -282,6 +287,9 @@ Set to 1 to turn history off.
 .B BOBO_SEARCH
 Search URL with one %s.
 .TP
+.B BOBO_SECRETS_PROVIDER
+Interactive password manager. See \-secrets\-provider.
+.TP
 .B BOBO_SUBSCRIBE_CMD
 Shell command for s in page info. The feed URL is $1.
 .TP
@@ -306,6 +314,9 @@ History (default ~/.local/state/bobo/history.tsv).
 .TP
 .I $XDG_STATE_HOME/bobo/tour.tsv
 Read-later tour.
+.TP
+.I $XDG_STATE_HOME/bobo/keepassxc.json
+KeePassXC association ID and identification key. Mode 0600.
 .TP
 .I $XDG_STATE_HOME/bobo/profile
 Profile for \-profile default.

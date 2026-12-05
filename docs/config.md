@@ -37,6 +37,9 @@ inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
 inbox_via_emacs = false     # append through emacsclient --eval
 wait_login = "2m"      # watch a sign-in page this long; -wait-login, $BOBO_WAIT_LOGIN
 
+[secrets]
+provider = "auto"      # -secrets-provider, $BOBO_SECRETS_PROVIDER
+
 [sso]
 local_access = []      # origins that may reach apps on this computer, e.g. ["https://*.okta.com"]
 
@@ -146,6 +149,15 @@ gh = ""
 Sizes take a number of bytes, or a number with `KB`, `MB`, `GB`, `KiB`,
 `MiB` or `GiB`.
 
+## `[secrets]`
+
+| Key | Default | Flag | Env | Meaning |
+|---|---|---|---|---|
+| `provider` | `"auto"` | `-secrets-provider` | `BOBO_SECRETS_PROVIDER` | Password manager for interactive logins. Use `1password`, `keepassxc`, or `auto`. |
+
+`auto` uses 1Password if `op` is on PATH. Otherwise it uses KeePassXC.
+See [Password managers](guide.md#password-managers) for setup.
+
 ## `[sso]`
 
 | Key | Type | Default | Meaning |
@@ -243,6 +255,7 @@ More examples are in `contrib/sites.example.toml`.
 | `BOBO_PDFTOTEXT` | The `pdftotext` program to run. Default `pdftotext` on `PATH`. |
 | `BOBO_PRIVATE` | `1` or `true` turns history off. `-private=false` overrides it. |
 | `BOBO_SEARCH` | Search URL. See `[search]`. |
+| `BOBO_SECRETS_PROVIDER` | Interactive password manager. See `[secrets]`. |
 | `BOBO_SUBSCRIBE_CMD` | Feed subscribe command. See `[general]`. |
 | `BOBO_WAIT_LOGIN` | How long to watch a sign-in page. See `[general]`. |
 | `XDG_CACHE_HOME` | Base of the disk cache. Default `~/.cache`. |

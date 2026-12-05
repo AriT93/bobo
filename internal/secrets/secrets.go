@@ -1,8 +1,4 @@
-// Package secrets wraps the 1Password CLI (`op`) for logging in to sites.
-//
-// Secret values only ever travel op's stdout to memory, then to the
-// browser. They never appear in argv, in logs, in error strings, or when a
-// value is printed with fmt (see Secret).
+// Package secrets provides password managers for browser login.
 package secrets
 
 import (
@@ -47,15 +43,29 @@ func (s Secret) Format(f fmt.State, _ rune) { fmt.Fprint(f, "[redacted]") }
 // Reveal returns the underlying value.
 func (s Secret) Reveal() string { return string(s) }
 
-// Item is a Login item as listed by op. It holds no secret material.
+// Vault finds and fetches credentials from a password manager.
+type Vault interface {
+	Find(context.Context, Lookup) ([]Item, error)
+	Credentials(context.Context, Item) (Credentials, error)
+	OTP(context.Context, Item) (Secret, error)
+}
+
+// Lookup describes the live page or HTTP authentication origin.
+type Lookup struct {
+	URL      string
+	HTTPAuth bool
+}
+
+// Item holds the metadata needed to pick a login.
 type Item struct {
 	ID       string
 	Title    string
 	Username string // op's additional_information; usually the username, shown to pick between items
 	Vault    string
 	URLs     []string
-	// Rank orders matches: 0 is an exact host match, 1 a same-site match.
-	Rank int
+	// Rank is zero for a provider-approved automatic match.
+	lookup Lookup // search scope for providers that fetch by URL
+	Rank   int
 }
 
 // Credentials are the sign-in values of one item.
@@ -94,8 +104,8 @@ func (c *Client) timeout() time.Duration {
 	return 30 * time.Second
 }
 
-// run executes op and returns stdout. Errors carry op's stderr, never its
-// stdout, because stdout may hold revealed secrets.
+// run executes op and returns stdout. Item commands may reveal secrets,
+// so their error messages use only bobo's own text.
 func (c *Client) run(ctx context.Context, args ...string) ([]byte, error) {
 	path, err := exec.LookPath(c.bin())
 	if err != nil {
@@ -110,7 +120,14 @@ func (c *Client) run(ctx context.Context, args ...string) ([]byte, error) {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("op %s: %w", args[0], ctx.Err())
 		}
-		return nil, classify(args[0], stderr.String(), err)
+		classified := classify(args[0], stderr.String(), err)
+		if args[0] != "item" {
+			return nil, classified
+		}
+		if errors.Is(classified, ErrNotSignedIn) {
+			return nil, ErrNotSignedIn
+		}
+		return nil, fmt.Errorf("op item %s failed: %w", args[1], err)
 	}
 	return stdout.Bytes(), nil
 }
@@ -190,12 +207,12 @@ type listedItem struct {
 }
 
 // Find returns Login items whose URLs match pageURL, best match first.
-func (c *Client) Find(ctx context.Context, pageURL string) ([]Item, error) {
+func (c *Client) Find(ctx context.Context, lookup Lookup) ([]Item, error) {
 	out, err := c.run(ctx, "item", "list", "--categories", "Login", "--format", "json")
 	if err != nil {
 		return nil, err
 	}
-	return matchItems(out, pageURL)
+	return matchItems(out, lookup.URL)
 }
 
 func matchItems(listJSON []byte, pageURL string) ([]Item, error) {
@@ -274,7 +291,8 @@ type fieldJSON struct {
 
 // Credentials fetches the username and password of one item. The value
 // reaches this process only through op's stdout.
-func (c *Client) Credentials(ctx context.Context, id string) (Credentials, error) {
+func (c *Client) Credentials(ctx context.Context, item Item) (Credentials, error) {
+	id := item.ID
 	if !idRe.MatchString(id) {
 		return Credentials{}, errors.New("invalid item id")
 	}
@@ -320,7 +338,8 @@ func parseFields(out []byte) ([]fieldJSON, error) {
 }
 
 // OTP returns the current one-time password of an item.
-func (c *Client) OTP(ctx context.Context, id string) (Secret, error) {
+func (c *Client) OTP(ctx context.Context, item Item) (Secret, error) {
+	id := item.ID
 	if !idRe.MatchString(id) {
 		return "", errors.New("invalid item id")
 	}

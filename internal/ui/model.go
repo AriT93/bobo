@@ -68,8 +68,8 @@ type Config struct {
 	// VisibleLogin releases the current loader and waits for Chrome to close.
 	VisibleLogin      func(string) error
 	VisibleLoginError error
-	// Vault enables the P (1Password login) key when non-nil.
-	Vault Vault
+	// Vault enables saved logins when non-nil.
+	Vault secrets.Vault
 	// LoginTimeout and LoginSettle bound the wait for the page after a
 	// login is submitted. Zero means 30s and the loader's settle time.
 	LoginTimeout, LoginSettle time.Duration
@@ -210,7 +210,7 @@ type Model struct {
 	form       *formEditor
 	pick       *picker           // open login picker, if any
 	pickOrigin string            // origin the picker is for
-	lastItem   map[string]string // origin -> 1Password item last used there
+	lastItem   map[string]string // origin -> login item last used there
 
 	img *imageState // nil when images are off
 
@@ -1519,7 +1519,7 @@ const helpText = `Keys
   paste            insert into prompt; without a prompt, open an http(s) URL
   ctrl+s           fill only in form editor (enter submits)
   ctrl+enter       submit textarea (enter adds newline)
-  P                log in with 1Password (fills and submits the form)
+  P                log in with a password manager (fills and submits the form)
   B                sign in in visible Chrome with a persistent profile
   ctrl+w           switch between a sign-in popup and the page that opened it
                    [popup] in the status line marks the popup

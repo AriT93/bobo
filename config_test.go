@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -489,5 +490,34 @@ func TestCenterPrecedence(t *testing.T) {
 				t.Fatalf("wanted %q, got %v\n%s", tt.want, err, out)
 			}
 		})
+	}
+}
+
+func TestSecretsProviderPrecedence(t *testing.T) {
+	resetUI(t)
+	path := writeConfig(t, "[secrets]\nprovider = \"keepassxc\"\n")
+	for _, tc := range []struct {
+		name, file, env string
+		flag            []string
+		want            string
+	}{
+		{"default", "none", "", nil, `provider = "auto"  # default`},
+		{"config", path, "", nil, `provider = "keepassxc"  # config`},
+		{"env", path, "1password", nil, `provider = "1password"  # env BOBO_SECRETS_PROVIDER`},
+		{"flag", path, "1password", []string{"-secrets-provider", "auto"}, `provider = "auto"  # flag`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("BOBO_SECRETS_PROVIDER", tc.env)
+			args := append([]string{"-config", tc.file, "-print-config"}, tc.flag...)
+			out, _, err := runCapture(t, args...)
+			if err != nil || !strings.Contains(out, tc.want) {
+				t.Fatalf("want %s, got %s (%v)", tc.want, out, err)
+			}
+		})
+	}
+	_, _, err := runCapture(t, "-config", path, "-secrets-provider", "", "-print-config")
+	var cli cliError
+	if !errors.As(err, &cli) || cli.code != 2 || !strings.Contains(err.Error(), "-secrets-provider") {
+		t.Fatalf("empty provider flag: %v", err)
 	}
 }

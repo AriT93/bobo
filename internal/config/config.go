@@ -23,6 +23,7 @@ type File struct {
 	General  General            `toml:"general"`
 	Search   Search             `toml:"search"`
 	Cache    Cache              `toml:"cache"`
+	Secrets  Secrets            `toml:"secrets"`
 	SSO      SSO                `toml:"sso"`
 	Commands map[string]Command `toml:"commands"`
 	Site     []siterules.Spec   `toml:"site"`
@@ -53,6 +54,11 @@ type General struct {
 	InboxViaEmacs *bool `toml:"inbox_via_emacs"`
 	// WaitLogin is how long bobo watches a sign-in page, a Go duration.
 	WaitLogin *string `toml:"wait_login"`
+}
+
+// Secrets holds the password manager preference.
+type Secrets struct {
+	Provider *string `toml:"provider"`
 }
 
 // SSO holds single sign-on settings.
