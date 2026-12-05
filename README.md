@@ -22,10 +22,16 @@ fails with "No usable sandbox!".
 
 ## Install
 
-From source:
+Install with Go:
 
 ```sh
-go build -o bobo .
+go install git.turetzky.org/ari/bobo/cmd/bobo@latest
+```
+
+Build from a checkout:
+
+```sh
+go build -o bobo ./cmd/bobo
 ```
 
 Debian package, for amd64 or arm64 (default: the host architecture):
@@ -132,6 +138,7 @@ It calls `bobo -dump -json` and needs Emacs 29+. See
 
 ## Layout
 
+- `cmd/bobo` and `internal/cli`: the command entry point, flags, and mode dispatch.
 - `internal/browser`: one Chromium process and one reused tab, through
   chromedp.
 - `internal/reader`: parses the captured DOM. It prefers forum posts,

@@ -83,7 +83,7 @@ Branch `onepassword` (commit f2542d3 plus this file).
 ## Build
 
 ```sh
-go build -o bobo .      # ok
+go build -o bobo ./cmd/bobo
 go vet ./...            # clean
 go test ./...           # all pass (browser tests use headless Chrome; secrets/ui use fakes)
 ```

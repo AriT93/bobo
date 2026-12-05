@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: go vet ./... && go test ./internal/render ./internal/ui ./internal/kitty ./internal/images ./internal/export ./internal/secrets .
+      - run: go vet ./... && go test ./internal/render ./internal/ui ./internal/kitty ./internal/images ./internal/export ./internal/secrets ./internal/cli
       - run: ./packaging/macos/build-pkg.sh
       - uses: actions/upload-artifact@v3
         with:

@@ -8,9 +8,10 @@ Keep the single command at the module root. Go's layout guide shows this
 structure for one command with supporting packages under `internal/`.
 The 39 root Go files include CLI tests. Browser, rendering, document
 conversion, UI and socket transport already have package boundaries.
-Moving the command would change the documented `go build -o bobo .`
-entry point and the packaging and CI targets. The main readability gain
-is available inside the existing package. [Go module layout](https://go.dev/doc/modules/layout#package-or-command-with-supporting-packages)
+The main readability gain was available inside the existing package.
+[Go module layout](https://go.dev/doc/modules/layout#package-or-command-with-supporting-packages)
+
+Issue #116 later moved the command to `cmd/bobo` and updated packaging and CI.
 
 ## Baseline checks
 
@@ -108,7 +109,7 @@ Vet, the test suite, and Staticcheck passed. The formatting and module
 tidy checks produced no diff. Govulncheck again reported no vulnerabilities.
 
 Pre- and post-cleanup binaries produced identical stdout, stderr and exit
-codes in 14 plain and JSON cases using `testdata/agent-dump.md`. The
+codes in 14 plain and JSON cases using the `agent-dump.md` fixture. The
 cached-page selector test also matched the CLI and daemon handler
 byte for byte.
 
