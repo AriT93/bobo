@@ -29,6 +29,7 @@ type settings struct {
 	profile, exportDir, emacs setting
 	opener                    setting
 	search                    setting
+	inbox, inboxViaEmacs      setting
 	keywords                  map[string]string  // effective table, after validation
 	keywordSource             map[string]string  // "default" or "config"
 	commands                  map[int]ui.Command // [commands], keyed 1 to 9
@@ -104,7 +105,8 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
 	s.opener = pick(false, "", "BOBO_OPENER", getenv, g.Opener, "")
 	// The shell expands ~ in flags and env vars; do the same for the file.
-	for _, st := range []*setting{&s.profile, &s.exportDir} {
+	s.inbox = pick(false, "", "BOBO_INBOX", getenv, g.Inbox, "")
+	for _, st := range []*setting{&s.profile, &s.exportDir, &s.inbox} {
 		if st.source == "config" && strings.HasPrefix(st.value, "~/") {
 			home, err := os.UserHomeDir()
 			if err != nil {
@@ -112,6 +114,13 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 			}
 			st.value = filepath.Join(home, st.value[2:])
 		}
+	}
+	if s.inbox.source == "default" {
+		s.inbox.value = filepath.Join(s.exportDir.value, "inbox.org")
+	}
+	s.inboxViaEmacs = setting{"false", "default"}
+	if g.InboxViaEmacs != nil {
+		s.inboxViaEmacs = setting{strconv.FormatBool(*g.InboxViaEmacs), "config"}
 	}
 	s.search = pick(set["search"], fv.search, "BOBO_SEARCH", getenv, f.Search.Default, ui.SearchURL)
 
@@ -186,6 +195,8 @@ func printConfig(w io.Writer, s *settings) error {
 	str("export_dir", s.exportDir)
 	str("emacsclient", s.emacs)
 	str("opener", s.opener)
+	str("inbox", s.inbox)
+	line("inbox_via_emacs", s.inboxViaEmacs.value, s.inboxViaEmacs.source)
 	b.WriteString("\n[search]\n")
 	str("default", s.search)
 	b.WriteString("\n[search.keywords]\n")

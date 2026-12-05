@@ -82,6 +82,11 @@ type Config struct {
 	// ExportDir and EmacsClient override $BOBO_EXPORT_DIR and
 	// $BOBO_EMACSCLIENT when non-empty. main resolves env and config.
 	ExportDir, EmacsClient string
+	// Inbox is the file for visual-mode a; empty means $BOBO_INBOX, else
+	// inbox.org in the export directory. InboxViaEmacs appends through
+	// emacsclient --eval when an emacsclient command is set.
+	Inbox         string
+	InboxViaEmacs bool
 	// Tour is the read-later queue for t and the . key. Nil disables both.
 	Tour *tour.Store
 	// StartTour opens the head of the tour on start (-tour).
@@ -574,6 +579,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.setStatus("exported "+msg.path, false)
 		}
+		return m, nil
+	case inboxMsg:
+		m.inboxStatus(msg)
 		return m, nil
 	case capturedMsg:
 		if msg.err != nil {
@@ -1251,6 +1259,7 @@ const helpText = `Keys
   gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set
+  a                append selection as an Org quote to the inbox file
   paste            insert into prompt; without a prompt, open an http(s) URL
   ctrl+s           fill only in form editor (enter submits)
   ctrl+enter       submit textarea (enter adds newline)

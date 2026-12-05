@@ -108,6 +108,7 @@ patterns, exit codes, and a block for AGENTS.md or CLAUDE.md.
 | `h j k l`, `w b e`, `0 $` | Move visual cursor by character, line, word, or to line edges |
 | `gg` / `G`, `ctrl+d/u`, `/` | Extend selection to top/bottom, by half page, or via find |
 | `y` / `Y` / `M` in visual mode | Yank text / Org quote / Markdown quote (OSC 52) |
+| `a` in visual mode | Append the selection as an Org quote to the inbox file (see Org inbox) |
 | `P` | Log in with 1Password (see below) |
 | `/`, `n`, `N` | Find, next, previous |
 | `?` / `q` | Help / quit |
@@ -282,7 +283,7 @@ and where each came from, then exits.
 
 An invalid value in the file is a usage error (exit `2`); the message
 names the file and the key. An unknown key prints a warning and is
-ignored. A leading `~/` in `profile` and `export_dir` means your home
+ignored. A leading `~/` in `profile`, `export_dir` and `inbox` means your home
 directory.
 
 Full example (also in `contrib/config.example.toml`):
@@ -301,6 +302,8 @@ profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
 opener = "xdg-open"    # command for x; $BOBO_OPENER
+inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
+inbox_via_emacs = false     # append through emacsclient --eval
 
 [search]
 # Input that is not a URL, file, or host. One %s gets the query.
@@ -714,8 +717,40 @@ BOBO_EMACSCLIENT='emacsclient -s deck' ./bobo URL   # then press C
 `bobo -dump -format org -capture URL` does the same after the export.
 Stdout is unchanged. `-capture` needs `-dump -format org` and the variable.
 
-Not included: org-protocol, capture templates, remote Emacs over TRAMP,
-and exporting only a selection.
+Not included: org-protocol, capture templates, and remote Emacs over TRAMP.
+
+## Org inbox
+
+In visual mode, press `a` to append the selection to one Org file. The
+file is `$BOBO_INBOX`, else `inbox` from the config file, else
+`inbox.org` in `$BOBO_EXPORT_DIR`. bobo creates it, private to you, with a
+`#+title: bobo inbox` line.
+
+Each entry is a heading with the page title, a property drawer, and the
+quote that `Y` copies:
+
+```org
+* Page title
+:PROPERTIES:
+:ROAM_REFS: https://example.org/a
+:CAPTURED: [2026-12-04 Fri 14:03]
+:END:
+#+begin_quote
+Selected text.
+,* A line that starts with a star.
+#+end_quote
+[[https://example.org/a][Page title]]
+```
+
+Lines that start with `*` or `#+` get a leading comma, as Org does in
+blocks, so they cannot end the quote or start a heading. `:ROAM_REFS:` is
+only set for http and https pages. Each entry is one append write, so two
+bobo windows do not mix their entries. The status line shows
+`appended 412 chars to inbox.org`.
+
+If Emacs has the inbox open, set `inbox_via_emacs = true` in the config
+file. With `BOBO_EMACSCLIENT` set, bobo then appends through
+`emacsclient --eval`, and Emacs saves the buffer, so it does not go stale.
 
 ## Packages
 
