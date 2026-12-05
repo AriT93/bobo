@@ -40,6 +40,7 @@ const minArticleRunes = 250
 // Result is a rendered page.
 type Result struct {
 	*render.Doc
+	Pagination
 	Title  string
 	Byline string
 	Mode   Mode // the mode actually used, after any fallback
@@ -48,12 +49,13 @@ type Result struct {
 // Parsed holds a parsed DOM so re-renders (resize, mode toggle) skip
 // re-parsing the HTML.
 type Parsed struct {
-	doc     *html.Node
-	base    *url.URL
-	title   string
-	article *readability.Article
-	tried   bool
-	posts   *html.Node
+	pagination Pagination
+	doc        *html.Node
+	base       *url.URL
+	title      string
+	article    *readability.Article
+	tried      bool
+	posts      *html.Node
 }
 
 // Parse parses captured HTML. pageURL is the final URL and resolves
@@ -63,13 +65,14 @@ func Parse(rawHTML, pageURL, title string) (*Parsed, error) {
 	if err != nil {
 		return nil, err
 	}
-	base, _ := url.Parse(pageURL)
+	page, _ := url.Parse(pageURL)
+	base := page
 	if b := baseHref(doc); b != "" && base != nil {
 		if u, err := base.Parse(b); err == nil {
 			base = u
 		}
 	}
-	return &Parsed{doc: doc, base: base, title: render.Sanitize(title)}, nil
+	return &Parsed{doc: doc, base: base, title: render.Sanitize(title), pagination: detectPagination(doc, page, base)}, nil
 }
 
 func (p *Parsed) extract() *readability.Article {
@@ -109,15 +112,16 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 	if mode == Reader {
 		art := p.extract()
 		if p.posts != nil {
-			return &Result{Doc: render.Render(p.posts, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Reader}
+			return &Result{Pagination: p.pagination, Doc: render.Render(p.posts, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Reader}
 		}
 		if art != nil {
 			title := firstNonEmpty(render.Sanitize(art.Title()), p.title)
 			return &Result{
-				Doc:    render.Render(art.Node, opts),
-				Title:  title,
-				Byline: strings.TrimSpace(render.Sanitize(art.Byline())),
-				Mode:   Reader,
+				Doc:        render.Render(art.Node, opts),
+				Pagination: p.pagination,
+				Title:      title,
+				Byline:     strings.TrimSpace(render.Sanitize(art.Byline())),
+				Mode:       Reader,
 			}
 		}
 	}
@@ -125,7 +129,7 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 	if root == nil {
 		root = p.doc
 	}
-	return &Result{Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
+	return &Result{Pagination: p.pagination, Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
 }
 
 // Selector is a compiled CSS selector for RenderSelect.
@@ -150,7 +154,7 @@ func (p *Parsed) RenderSelect(sel Selector, width int, color bool) *Result {
 	}
 	opts := render.Options{Width: width, Base: p.base, Color: color,
 		Keep: func(n *html.Node) bool { return sel.sel.Match(n) }}
-	return &Result{Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
+	return &Result{Pagination: p.pagination, Doc: render.Render(root, opts), Title: firstNonEmpty(p.title, docTitle(p.doc)), Mode: Page}
 }
 
 func find(n *html.Node, a atom.Atom) *html.Node {

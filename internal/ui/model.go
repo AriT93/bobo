@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -113,10 +112,15 @@ type Model struct {
 	vp            viewport.Model
 	input         textinput.Model
 	inputKind     inputKind
+	followCursor  int
 
 	cur       *entry
 	back, fwd []*entry
 	mode      reader.Mode
+
+	bracketKey   string
+	bracketUntil time.Time
+	followedPage string // pagination target of the current load
 
 	selected  int // selected link number, 0 for none
 	findTerm  string
@@ -238,6 +242,7 @@ func (m *Model) load(url string, reload bool) tea.Cmd {
 	seq := m.seq
 	m.loading = true
 	m.loadingTo = url
+	m.followedPage = ""
 	m.authNote = ""
 	m.setStatus("", false)
 	loader := m.loader
@@ -416,6 +421,10 @@ func (m *Model) pushHistory(e *entry) {
 
 func (m *Model) show(e *entry, y int) {
 	m.cur = e
+	m.bracketKey = ""
+	if m.inputKind == inputFollow {
+		m.closeFollow()
+	}
 	m.selected = 0
 	m.findTerm = ""
 	m.rerender()
@@ -424,6 +433,7 @@ func (m *Model) show(e *entry, y int) {
 
 func (m *Model) startInput(k inputKind, prompt, value string) tea.Cmd {
 	m.inputKind = k
+	m.followCursor = 0
 	m.input.EchoMode = textinput.EchoNormal
 	m.input.Prompt = prompt
 	m.input.SetValue(value)
@@ -534,6 +544,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		default:
 			m.setStatus(fmt.Sprintf("loaded in %s", msg.entry.page.Elapsed.Round(10*time.Millisecond)), false)
 		}
+		if m.followedPage != "" {
+			m.setStatus("followed "+m.followedPage+" · "+m.status, m.statusErr)
+			m.followedPage = ""
+		}
 		if m.authNote != "" {
 			m.setStatus(m.status+"; "+m.authNote, true)
 			m.authNote = ""
@@ -546,6 +560,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case tea.PasteMsg:
+		m.bracketKey = ""
 		return m.paste(msg)
 
 	case controlReadyMsg:
@@ -562,6 +577,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handleAuthCreds(msg)
 
 	case tea.KeyPressMsg:
+		if m.form != nil || m.pick != nil || m.inputKind != inputNone {
+			m.bracketKey = ""
+		}
 		if m.form != nil {
 			return m.updateForm(msg)
 		}
@@ -577,6 +595,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.inputKind == inputFollow {
+		return m.updateFollow(msg)
+	}
 	if m.inputKind == inputAuthUser || m.inputKind == inputAuthPass || m.inputKind == inputAuthConfirm {
 		if mm, cmd, handled := m.updateAuthInput(msg); handled {
 			return mm, cmd
@@ -600,13 +621,6 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case inputFind:
 			m.findTerm = val
 			m.findNext(1, true)
-		case inputFollow:
-			n, err := strconv.Atoi(val)
-			if err != nil {
-				m.setStatus("not a link number: "+val, true)
-				return m, nil
-			}
-			return m, m.follow(n)
 		}
 		return m, nil
 	}
@@ -617,6 +631,9 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
+	now := time.Now()
+	doubleBracket := m.bracketKey != "" && key == m.bracketKey && now.Before(m.bracketUntil)
+	m.bracketKey = ""
 	if m.visual.active {
 		return m.updateVisual(key)
 	}
@@ -735,18 +752,30 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 
 	// Links.
-	case "tab", "]":
+	case "]", "[":
+		if !m.showHelp {
+			if doubleBracket {
+				return m, m.followPage(key)
+			}
+			m.bracketKey, m.bracketUntil = key, now.Add(bracketWindow)
+		}
+		if key == "]" {
+			m.selectLink(1)
+		} else {
+			m.selectLink(-1)
+		}
+	case "tab":
 		m.selectLink(1)
-	case "shift+tab", "[":
+	case "shift+tab":
 		m.selectLink(-1)
 	case "enter":
 		if m.selected > 0 {
 			return m, m.follow(m.selected)
 		}
 	case "f":
-		return m, m.startInput(inputFollow, "open entry #: ", "")
+		return m, m.startInput(inputFollow, "follow: ", "")
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
-		return m, m.startInput(inputFollow, "open entry #: ", key)
+		return m, m.startInput(inputFollow, "follow: ", key)
 	case "P", "shift+p":
 		return m, m.startLogin()
 	case "y":
@@ -952,7 +981,11 @@ func (m Model) View() tea.View {
 	case m.inputKind != inputNone:
 		bottom = m.input.View()
 	case m.loading:
-		bottom = styleDim.Render(truncate("loading "+m.loadingTo+" … (esc cancels)", m.width))
+		target := m.loadingTo
+		if m.followedPage != "" {
+			target = m.followedPage
+		}
+		bottom = styleDim.Render(truncate("loading "+target+" … (esc cancels)", m.width))
 	default:
 		right := ""
 		if m.cur != nil {
@@ -972,7 +1005,13 @@ func (m Model) View() tea.View {
 		bottom = left + strings.Repeat(" ", gap) + styleDim.Render(right)
 	}
 
-	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, bar, m.vp.View(), bottom))
+	var body string
+	if m.inputKind == inputFollow {
+		body = m.followView()
+	} else {
+		body = m.vp.View()
+	}
+	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, bar, body, bottom))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	if m.cur != nil && m.cur.res != nil {
@@ -1011,8 +1050,10 @@ const helpText = `Keys
   g  G             top / bottom
 
   tab  shift+tab   select next / previous link or control (also ] and [)
+  ]] / [[          next / previous page (repeat the bracket within 500 ms)
   enter            open the selected link or control
-  f  or a digit    open a link or control by number
+  f  or a digit    follow by number or filter by link text or URL
+                   tab or up/down selects a match; enter opens; esc cancels
   y                copy the selected link, or the page URL
   v / V            visual character / whole-line selection; repeat or esc cancels
   h j k l          move visual cursor; w b e words; 0 $ line edges

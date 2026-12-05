@@ -1,0 +1,130 @@
+package ui
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"git.turetzky.org/ari/bobo/internal/render"
+)
+
+const bracketWindow = 500 * time.Millisecond
+
+func (m *Model) followPage(key string) tea.Cmd {
+	label := "next page"
+	if key == "[" {
+		label = "previous page"
+	}
+	var url string
+	if m.cur != nil {
+		url = m.cur.res.NextURL
+		if key == "[" {
+			url = m.cur.res.PrevURL
+		}
+	}
+	if url == "" {
+		m.setStatus("no "+label, false)
+		return nil
+	}
+	cmd := m.load(url, false)
+	m.followedPage = label + " " + url
+	return cmd
+}
+
+func (m Model) followMatches() []render.Link {
+	if m.cur == nil || m.cur.res == nil {
+		return nil
+	}
+	links := m.cur.res.Links
+	query := strings.ToLower(strings.TrimSpace(m.input.Value()))
+	if query == "" {
+		return links
+	}
+	if n, err := strconv.Atoi(query); err == nil {
+		if n >= 1 && n <= len(links) {
+			return links[n-1 : n]
+		}
+		return nil
+	}
+	var matches []render.Link
+	for _, link := range links {
+		if strings.Contains(strings.ToLower(link.Text), query) || strings.Contains(strings.ToLower(link.URL), query) {
+			matches = append(matches, link)
+		}
+	}
+	return matches
+}
+
+func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc", "ctrl+g", "ctrl+c":
+		m.closeFollow()
+		return m, nil
+	case "enter":
+		if n, err := strconv.Atoi(strings.TrimSpace(m.input.Value())); err == nil {
+			m.closeFollow()
+			return m, m.follow(n)
+		}
+		matches := m.followMatches()
+		if len(matches) == 0 {
+			return m, nil
+		}
+		n := matches[min(m.followCursor, len(matches)-1)].N
+		m.closeFollow()
+		return m, m.follow(n)
+	case "tab", "down", "shift+tab", "up":
+		count := len(m.followMatches())
+		if count > 0 {
+			delta := 1
+			if msg.String() == "shift+tab" || msg.String() == "up" {
+				delta = -1
+			}
+			m.followCursor = (m.followCursor + delta + count) % count
+		}
+		return m, nil
+	}
+	return m, m.editInput(msg)
+}
+
+func (m *Model) editInput(msg tea.Msg) tea.Cmd {
+	before := m.input.Value()
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(msg)
+	if m.inputKind == inputFollow && m.input.Value() != before {
+		m.followCursor = 0
+	}
+	return cmd
+}
+
+func (m *Model) closeFollow() {
+	m.inputKind = inputNone
+	m.input.Blur()
+}
+
+func (m Model) followView() string {
+	height := m.vp.Height()
+	rows := make([]string, height)
+	matches := m.followMatches()
+	if len(matches) == 0 {
+		rows[0] = styleDim.Render(truncate(" no matches", m.width))
+		return strings.Join(rows, "\n")
+	}
+	cursor := min(m.followCursor, len(matches)-1)
+	start := cursor / height * height
+	for i, link := range matches[start:min(start+height, len(matches))] {
+		row := fmt.Sprintf("  %d %s", link.N, link.Text)
+		if link.URL != "" {
+			row += "  " + link.URL
+		}
+		if start+i == cursor {
+			row = styleSel.Render(truncate(">"+row[1:], m.width))
+		} else {
+			row = truncate(row, m.width)
+		}
+		rows[i] = row
+	}
+	return strings.Join(rows, "\n")
+}

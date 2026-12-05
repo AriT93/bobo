@@ -27,7 +27,7 @@ func (b *builder) table(n *html.Node) bool {
 	hdr := false
 	for ri, tr := range rows {
 		for c := tr.FirstChild; c != nil; c = c.NextSibling {
-			if c.Type != html.ElementNode || (c.DataAtom != atom.Td && c.DataAtom != atom.Th) || hidden(c) {
+			if c.Type != html.ElementNode || (c.DataAtom != atom.Td && c.DataAtom != atom.Th) || Hidden(c) {
 				continue
 			}
 			if containsTable(c) {
@@ -252,7 +252,7 @@ func (b *builder) cellSegs(cell *html.Node) []word {
 		default:
 			return
 		}
-		if skip[n.DataAtom] || hidden(n) {
+		if skip[n.DataAtom] || Hidden(n) {
 			return
 		}
 		switch n.DataAtom {
@@ -318,7 +318,7 @@ func tableRows(n *html.Node) []*html.Node {
 	var f func(*html.Node)
 	f = func(p *html.Node) {
 		for c := p.FirstChild; c != nil; c = c.NextSibling {
-			if c.Type != html.ElementNode || skip[c.DataAtom] || hidden(c) {
+			if c.Type != html.ElementNode || skip[c.DataAtom] || Hidden(c) {
 				continue
 			}
 			switch c.DataAtom {

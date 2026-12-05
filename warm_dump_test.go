@@ -250,3 +250,34 @@ func TestWarmBotCheckResponseMatchesPrivate(t *testing.T) {
 		}
 	}
 }
+
+func TestWarmDumpPagination(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<head><link rel="next" href="/two"><style>.hide {display: none}</style></head>
+			<body><p>Selected content.</p><nav><a class="hide" href="/hidden">Previous</a>
+			<a href="/zero"><span class="hide">Go to the </span>Previous</a></nav></body>`)
+	}))
+	defer srv.Close()
+	stop := startDaemon(t)
+	defer stop()
+
+	args := []string{"-json", "-select", "p", srv.URL + "/one"}
+	warmArgs := append([]string{"-chrome", "/missing/chrome"}, args...)
+	// dumpBoth sets a valid -chrome before these args. The later override
+	// requires a warm response, since a private browser would fail to start.
+	warmOut, stderr, err := dumpBoth(t, warmArgs...)
+	if err != nil {
+		t.Fatalf("warm dump: %v (%s)", err, stderr)
+	}
+	privateOut, stderr, err := dumpBoth(t, append([]string{"-no-serve"}, args...)...)
+	if err != nil {
+		t.Fatalf("private dump: %v (%s)", err, stderr)
+	}
+	if norm(warmOut) != norm(privateOut) {
+		t.Fatalf("warm dump differs: %s\nprivate dump: %s", warmOut, privateOut)
+	}
+	row := jsonLines(t, warmOut)[0]
+	if row["next_url"] != srv.URL+"/two" || row["prev_url"] != srv.URL+"/zero" {
+		t.Fatalf("missing pagination: %s", warmOut)
+	}
+}

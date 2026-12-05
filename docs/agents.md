@@ -20,8 +20,10 @@ bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 `url` (as asked), `final_url`, `title`, `byline`, `mode` (`reader` or `page`),
 `text` (lines joined by `\n`), `links` (`{"n", "url", "text"}`), `elapsed_ms`,
 `http_status`, `settled` (`false` if the page still changed at the end of the
-wait), and `blocked` (`true` only on a bot check). In a multi-URL run, a failed
-URL gives `{"url", "error"}`.
+wait), `blocked` (`true` only on a bot check), and `next_url` and `prev_url`
+(resolved pagination URLs, omitted individually when absent). Pagination
+comes from the full document and is available with `-select` and
+`-links-only`. In a multi-URL run, a failed URL gives `{"url", "error"}`.
 
 ## Exit codes
 

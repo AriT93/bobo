@@ -465,7 +465,23 @@ func (b *Browser) capture(ctx context.Context, url string, start time.Time) (*Pa
  const fields = JSON.parse(`+listFieldsJS+`);
  const root = document.documentElement;
  const clone = root ? root.cloneNode(true) : null;
- if (clone) clone.querySelectorAll('input[type="password" i]').forEach(el => el.removeAttribute("value"));
+ if (clone) {
+   clone.querySelectorAll('input[type="password" i]').forEach(el => el.removeAttribute("value"));
+   // Keep rendered anchor labels for pagination. innerText alone falls
+   // back to textContent on elements with display:none.
+   const anchors = root.querySelectorAll("a[href]");
+   clone.querySelectorAll("a[href]").forEach((copy, i) => {
+     const anchor = anchors[i];
+     if (typeof anchor.innerText !== "string") {
+       copy.removeAttribute("data-bobo-link-label");
+       return;
+     }
+     const rendered = anchor.getClientRects().length > 0 || getComputedStyle(anchor).display === "contents";
+     const label = rendered ? anchor.innerText : "";
+     if (label === anchor.textContent) copy.removeAttribute("data-bobo-link-label");
+     else copy.setAttribute("data-bobo-link-label", label);
+   });
+ }
  const nav = performance.getEntriesByType("navigation")[0];
  return JSON.stringify({Fields:fields, HTML:clone ? clone.outerHTML : "", URL:location.href, Title:document.title, HTTPStatus:(nav && nav.responseStatus) || 0});
  })()`))

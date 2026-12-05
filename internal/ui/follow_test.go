@@ -1,0 +1,117 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"git.turetzky.org/ari/bobo/internal/reader"
+)
+
+func followModel(t *testing.T) Model {
+	t.Helper()
+	m := New(Config{Mode: reader.Page, Loader: &fakeBrowser{}})
+	mm, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 4})
+	m = mm.(Model)
+	const addr = "https://example.com/start"
+	raw := `<head><link rel="next" href="/next"><link rel="prev" href="/prev"></head>
+		<body><p><a href="/alpha">Alpha</a> <a href="/beta">Alpha Two</a> <a href="/third">Alpha Three</a></p></body>`
+	p, err := reader.Parse(raw, addr, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.show(&entry{url: addr, page: page(addr, raw), parsed: p, mode: reader.Page}, 0)
+	return m
+}
+
+func sendFollowKey(m Model, k tea.KeyPressMsg) (Model, tea.Cmd) {
+	next, cmd := m.Update(k)
+	return next.(Model), cmd
+}
+
+func TestPaginationKeys(t *testing.T) {
+	for _, tt := range []struct{ bracket, path, status string }{
+		{"]", "/next", "next page"}, {"[", "/prev", "previous page"},
+	} {
+		t.Run(tt.path, func(t *testing.T) {
+			m, cmd := sendFollowKey(followModel(t), key(tt.bracket))
+			if cmd != nil || m.selected == 0 || m.loading {
+				t.Fatal("single bracket should select a link")
+			}
+			m, cmd = sendFollowKey(m, key(tt.bracket))
+			if cmd == nil || m.loadingTo != "https://example.com"+tt.path {
+				t.Fatalf("double bracket target = %q", m.loadingTo)
+			}
+			m = run(m, cmd)
+			if !strings.Contains(m.status, tt.status) || !strings.Contains(m.status, tt.path) {
+				t.Fatalf("status = %q", m.status)
+			}
+		})
+	}
+}
+
+func TestPaginationKeyExpiresAndClears(t *testing.T) {
+	m, _ := sendFollowKey(followModel(t), key("]"))
+	m.bracketUntil = time.Now().Add(-time.Second)
+	m, cmd := sendFollowKey(m, key("]"))
+	if cmd != nil || m.selected != 2 {
+		t.Fatalf("expired sequence should select link 2, got %d", m.selected)
+	}
+	m, _ = sendFollowKey(m, key("j"))
+	m, cmd = sendFollowKey(m, key("]"))
+	if cmd != nil || m.selected != 3 {
+		t.Fatalf("interrupted sequence should select link 3, got %d", m.selected)
+	}
+	m.cur.res.NextURL = ""
+	m, cmd = sendFollowKey(m, key("]"))
+	if cmd != nil || m.status != "no next page" {
+		t.Fatalf("status = %q", m.status)
+	}
+}
+
+func TestFollowPrompt(t *testing.T) {
+	m, _ := sendFollowKey(followModel(t), key("f"))
+	for _, c := range "aLpHa" {
+		m, _ = sendFollowKey(m, key(string(c)))
+	}
+	if view := m.View().Content; !strings.Contains(view, "1 Alpha") || !strings.Contains(view, "2 Alpha Two") || strings.Contains(view, "3 Alpha Three") {
+		t.Fatalf("initial results = %q", view)
+	}
+	m, _ = sendFollowKey(m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m, _ = sendFollowKey(m, key("down"))
+	if view := m.View().Content; !strings.Contains(view, "3 Alpha Three") || strings.Contains(view, "1 Alpha") {
+		t.Fatalf("scrolled results = %q", view)
+	}
+	m, cmd := sendFollowKey(m, key("enter"))
+	if cmd == nil || m.loadingTo != "https://example.com/third" {
+		t.Fatalf("selected target = %q", m.loadingTo)
+	}
+}
+
+func TestFollowPromptURLAndNumber(t *testing.T) {
+	m, _ := sendFollowKey(followModel(t), key("f"))
+	for _, c := range "/BETA" {
+		m, _ = sendFollowKey(m, key(string(c)))
+	}
+	if m.loading || !strings.Contains(m.View().Content, "2 Alpha Two") {
+		t.Fatal("unique URL match should be displayed until confirmed")
+	}
+	m, cmd := sendFollowKey(m, key("enter"))
+	if cmd == nil || m.loadingTo != "https://example.com/beta" {
+		t.Fatalf("URL match target = %q", m.loadingTo)
+	}
+
+	m, _ = sendFollowKey(followModel(t), key("f"))
+	m, _ = sendFollowKey(m, key("z"))
+	m, cmd = sendFollowKey(m, key("esc"))
+	if cmd != nil || m.loading || m.inputKind != inputNone {
+		t.Fatal("Escape should close the follow prompt")
+	}
+	m, _ = sendFollowKey(m, key("2"))
+	m, cmd = sendFollowKey(m, key("enter"))
+	if cmd == nil || m.loadingTo != "https://example.com/beta" {
+		t.Fatalf("numeric target = %q", m.loadingTo)
+	}
+}
