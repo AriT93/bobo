@@ -63,7 +63,7 @@ func run(args []string) error {
 		linksOnly      = flag.Bool("links-only", false, "with -dump, print only the numbered links (\"N URL text\"); JSON omits text")
 		selectCSS      = flag.String("select", "", "with -dump, render only elements matching this CSS selector (page view; overrides site selection)")
 		controls       = flag.Bool("controls", false, "with -dump, list numbered links and form controls (page view); JSON adds controls")
-		doArg          = flag.String("do", "", "with -dump, run ';'-separated actions (fill N=TEXT, select N=VALUE, check N, uncheck N, click N, submit N, wait CSS), then dump the result")
+		doArg          = flag.String("do", "", "with -dump, run ';'-separated actions (fill N=TEXT, select N=VALUE, check N, uncheck N, click N, submit N, wait CSS), then dump the result; write \\; for a literal ';'")
 		page           = flag.Bool("page", false, "start in page view (overrides the site rule’s view)")
 		center         = flag.Bool("center", false, "center the text column in the interactive reader; $BOBO_CENTER")
 		pdfLayout      = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
