@@ -46,11 +46,11 @@ func TestJSONDump(t *testing.T) {
 	if err := json.Unmarshal(b.Bytes(), &fields); err != nil {
 		t.Fatal(err)
 	}
-	if len(fields) != 10 || string(fields["links"]) != "[]" {
+	if len(fields) != 11 || string(fields["links"]) != "[]" || string(fields["feeds"]) != "[]" {
 		t.Fatalf("schema: %s", b.String())
 	}
 	// Existing fields keep their names and order; the new ones are appended.
-	want := []string{"url", "final_url", "title", "byline", "mode", "text", "links", "elapsed_ms", "http_status", "settled"}
+	want := []string{"url", "final_url", "title", "byline", "mode", "text", "links", "elapsed_ms", "http_status", "settled", "feeds"}
 	pos := -1
 	for _, k := range want {
 		i := strings.Index(b.String(), `"`+k+`":`)
@@ -58,6 +58,27 @@ func TestJSONDump(t *testing.T) {
 			t.Fatalf("field %q missing or out of order: %s", k, b.String())
 		}
 		pos = i
+	}
+}
+
+// TestJSONFeedsGolden pins the exact bytes of canonical_url and feeds.
+func TestJSONFeedsGolden(t *testing.T) {
+	p, err := reader.Parse(`<head><link rel="canonical" href="/post">
+<link rel="alternate" type="application/rss+xml" title="All posts" href="/feed.xml">
+<link rel="alternate" type="application/atom+xml" href="atom.xml">
+<link rel="alternate" type="application/rss+xml" title="Same" href="https://example.org/feed.xml">
+</head><body><p>Hello</p></body>`, "https://example.org/blog/post", "Post")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if err := writeJSON(&b, "https://example.org/p", "https://example.org/blog/post", p.Render(reader.Page, 80, false), 7*time.Millisecond, 200, true); err != nil {
+		t.Fatal(err)
+	}
+	want := `{"url":"https://example.org/p","final_url":"https://example.org/blog/post","title":"Post","byline":"","mode":"page","text":"Hello","links":[],"elapsed_ms":7,"http_status":200,"settled":true,` +
+		`"canonical_url":"https://example.org/post","feeds":[{"url":"https://example.org/feed.xml","title":"All posts","type":"application/rss+xml"},{"url":"https://example.org/blog/atom.xml","title":"","type":"application/atom+xml"}]}` + "\n"
+	if b.String() != want {
+		t.Fatalf("JSON:\n got %s\nwant %s", b.String(), want)
 	}
 }
 
