@@ -20,7 +20,8 @@ opens it.
 bobo loads the page in headless Chromium, so JavaScript runs. Then
 Readability extracts the article. This is the reader view. Press `r` for
 the page view. The page view keeps navigation and link lists. Use it for
-search results and index pages.
+search results and index pages. Reader view also uses it for pages that
+identify themselves as collections in their structured data.
 
 `-page` starts in page view. `-timeout` limits the page load (default
 `30s`). `-settle` gives late scripts extra time to change the page
