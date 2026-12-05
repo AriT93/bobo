@@ -8,9 +8,12 @@ the output. `-page` shows the page view.
 
 ```sh
 bobo -dump -json URL                      # one page, one JSON object
+bobo -dump -format md URL                 # unwrapped Markdown with numbered links
+bobo -dump -json -max-chars 4000 URL       # bound each body at a line boundary
 bobo -dump -json -select 'main h2' URL    # only matching elements
 bobo -dump -links-only URL                # numbered links: "N URL text"
 bobo -dump -json -wait-for '#result' URL  # page that renders late
+bobo -dump -json -archive auto URL       # try Wayback for failed or empty pages
 bobo -dump -json URL1 URL2                # several URLs, one object per line
 bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 bobo -dump -json -max-age 1h URL          # reuse a recent disk snapshot
@@ -38,6 +41,36 @@ miss exits `3` with `not in cache`. Use `-no-cache` to disable reads and
 writes. Profile sessions and HTTP-authenticated pages are excluded.
 The daemon applies these flags per request.
 
+`-archive auto` also tries Wayback after HTTP 404 or 410. `-archive always`
+goes directly to Wayback. The default is `off`. A snapshot adds
+`archived_from` (original URL) and `archive_timestamp` (UTC capture time)
+to the JSON. If auto finds no snapshot, stderr reports `no archived copy`
+and the live result or error stands.
+
+`markdown` contains the same body as `-format md`. A reference such as
+`[text][2]` uses `n: 2` from `links`. Link definitions are at the end.
+`excerpt`, `site_name`, `lang`, and `published_time` come from Readability
+and are empty when unknown. The publication timestamp uses RFC 3339.
+`word_count` counts whitespace-separated words in the full rendered text.
+`est_tokens` estimates the full Markdown token count by dividing its UTF-8
+byte length by four and rounding down.
+
+## Page through long output
+
+Use `-max-chars N` to keep complete lines within N Unicode code points per
+body. For the next call, use the same URL and flags with `-offset K`. An
+offset inside a line rounds down to that line's start.
+
+- For plain or Markdown output, take K from the final `[truncated: N of M chars; next -offset K]`
+  line. Remove that line before concatenating output.
+- For JSON, follow `next_offset` for `markdown` or `text_next_offset` for
+  `text`. Each field has its own cursor. `truncated` appears when either
+  field has more lines. `total_chars` is the full Markdown character count.
+
+Increase the cap if the cursor stays at the same offset. The next line is
+longer than the cap. Links and metadata describe the full page or
+selection, so a Markdown chunk can be resolved using the JSON links.
+
 ## Exit codes
 
 | Code | Meaning | Reaction |
@@ -50,11 +83,24 @@ The daemon applies these flags per request.
 
 A multi-URL run exits `3` if any URL failed, else `4` if any had no content.
 
+## Config file and search keywords
+
+`bobo -dump -json 'wk: typewriter'` searches Wikipedia. Built-in keywords
+are `ddg`, `wk`, `gh`, and `go` (pkg.go.dev). The user's config file
+(`~/.config/bobo/config.toml`) can add keywords and change defaults such
+as `width`. Flags always win. Add `-config none` for output that does not
+depend on that file. `bobo -print-config` shows the values in use.
+
 ## Sign-in, secrets, and containers
 
 For HTTP basic auth, set `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` in the
 environment, never as arguments. bobo sends them only to the URL's origin
 and never prints them. Missing or rejected credentials exit `3`.
+
+`-dump` never reads or writes the TUI's history file.
+
+To leave pages for a person to read later, run `bobo -later URL...`. It
+adds them to the TUI's tour and exits 0. It loads nothing.
 
 As root, add `-no-sandbox`. `bobo -serve &` keeps a browser warm for `-dump`
 calls and exits after 10 idle minutes. `-no-serve` forces a private browser.
@@ -65,6 +111,7 @@ calls and exits after 10 idle minutes. `-no-serve` forces a private browser.
 ## Reading web pages
 Use `bobo` for pages that need JavaScript. For static pages, use `curl`.
 - Run `bobo -dump -json URL` and parse the JSON.
+- Use `markdown` for page structure. Limit it with `-max-chars N` and resume with `-offset` set to `next_offset`.
 - Shorten output with `-select CSS` or `-links-only`. Use `-wait-for CSS` for late content.
 - Exit 4: retry once with `-wait-for CSS` or `-page`.
 - Exit 5: stop. Do not get around the check.

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -17,14 +18,17 @@ import (
 	"charm.land/lipgloss/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 
+	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
 	"git.turetzky.org/ari/bobo/internal/secrets"
+	"git.turetzky.org/ari/bobo/internal/tour"
 )
 
 // Loader fetches a page with scripts executed. *browser.Browser satisfies
@@ -76,6 +80,24 @@ type Config struct {
 	// RunClient runs the emacsclient argv for C. Nil runs it directly.
 	RunClient   Runner
 	YankMarkers bool // retain numbered link markers in visual yanks
+	// History records visits and reading positions across runs and feeds
+	// open-prompt completion. Nil (private mode) disables both.
+	History *history.Store
+	// Archive looks up a Wayback snapshot for the A key.
+	Archive func(context.Context, string, string) (string, string, error)
+	// ExportDir and EmacsClient override $BOBO_EXPORT_DIR and
+	// $BOBO_EMACSCLIENT when non-empty. main resolves env and config.
+	ExportDir, EmacsClient string
+	// Tour is the read-later queue for t and the . key. Nil disables both.
+	Tour *tour.Store
+	// StartTour opens the head of the tour on start (-tour).
+	StartTour bool
+	// Commands are the [commands] entries, keyed 1 to 9.
+	Commands map[int]Command
+	// Opener is the x command; empty falls back to $BOBO_OPENER.
+	Opener string
+	// StartOpener starts the opener argv. Nil uses StartDetached.
+	StartOpener func(argv []string) error
 }
 
 type inputKind int
@@ -88,25 +110,30 @@ const (
 	inputAuthUser    // HTTP auth username prompt
 	inputAuthPass    // HTTP auth password prompt (masked)
 	inputAuthConfirm // confirm sending a password over plain http
+	inputTour        // t: link numbers to queue
+	inputPipe        // | shell command
 )
 
 const maxHistory = 50
 
 type entry struct {
-	url    string
-	page   *browser.Page
-	parsed *reader.Parsed
-	res    *reader.Result
-	y      int
-	mode   reader.Mode
+	url      string
+	page     *browser.Page
+	parsed   *reader.Parsed
+	res      *reader.Result
+	y        int
+	mode     reader.Mode
+	snapshot archivedPage
 }
 
 type loadedMsg struct {
-	seq    int
-	entry  *entry
-	err    error
-	reload bool
-	loader Loader
+	seq           int
+	entry         *entry
+	err           error
+	reload        bool
+	loader        Loader
+	target        string // requested live URL for a navigation that failed
+	archiveLookup bool
 }
 
 // Model is the root Bubble Tea model.
@@ -132,13 +159,14 @@ type Model struct {
 	findTerm  string
 	matchLine int
 
-	status    string
-	statusErr bool
-	loading   bool
-	loadingTo string
-	seq       int
-	cancel    context.CancelFunc
-	showHelp  bool
+	status              string
+	statusErr           bool
+	loading             bool
+	loadingTo           string
+	failedArchiveTarget string
+	seq                 int
+	cancel              context.CancelFunc
+	showHelp            bool
 
 	form       *formEditor
 	pick       *picker           // open login picker, if any
@@ -155,6 +183,14 @@ type Model struct {
 
 	visual visualSelection
 	clip   *clipCheck // tmux clipboard check, made on the first copy under tmux
+
+	compl completion // open-prompt history completion
+
+	tourLen int // queued tour items, as of the last read
+
+	cmdPrefix bool        // ! was pressed; a digit runs a command
+	cmdRun    *runningCmd // non-interactive command in flight
+	cmdSeq    int
 }
 
 var (
@@ -173,7 +209,9 @@ func New(cfg Config) Model {
 		cfg.MaxWidth = defaultWidth
 	}
 	if cfg.Cache.Offline {
+		// Offline mode makes no network requests: no images, no Wayback.
 		cfg.Images = ImagesOff
+		cfg.Archive = nil
 	}
 	ti := textinput.New()
 	ti.Prompt = ""
@@ -186,6 +224,7 @@ func New(cfg Config) Model {
 		matchLine: -1,
 		lastItem:  map[string]string{},
 		img:       newImageState(cfg.Images, cfg.ImageFetcher),
+		tourLen:   cfg.Tour.Len(),
 	}
 	m.vp.MouseWheelEnabled = true
 	return m
@@ -196,6 +235,9 @@ func (m Model) Init() tea.Cmd {
 	probe := m.img.probe()
 	if m.cfg.Auth != nil {
 		probe = tea.Batch(probe, m.cfg.Auth.wait())
+	}
+	if m.cfg.StartTour {
+		return tea.Batch(probe, func() tea.Msg { return tourStartMsg{} })
 	}
 	if m.cfg.StartURL == "" {
 		return probe
@@ -238,7 +280,10 @@ func (m *Model) layout() {
 
 // load starts an asynchronous navigation to url.
 func (m *Model) load(url string, reload bool) tea.Cmd {
-	url = Normalize(url)
+	return m.navigate(Normalize(url), reload, false)
+}
+
+func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	if url == "" {
 		return nil
 	}
@@ -252,52 +297,77 @@ func (m *Model) load(url string, reload bool) tea.Cmd {
 	m.loading = true
 	m.loadingTo = url
 	m.followedPage = ""
+	m.failedArchiveTarget = ""
 	m.authNote = ""
 	m.setStatus("", false)
 	loader := m.loader
 	start := m.cfg.StartLoader
 	mode, cache := m.mode, m.cfg.Cache
+	closest := m.cfg.Archive
+	var snapshot archivedPage
+	if reload && m.cur != nil {
+		snapshot = m.cur.snapshot
+	}
 	return func() tea.Msg {
+		msg := loadedMsg{seq: seq, reload: reload}
+		destination := url
+		if lookup {
+			replay, timestamp, err := closest(ctx, url, "")
+			if err != nil {
+				msg.err, msg.target, msg.archiveLookup = err, url, true
+				return msg
+			}
+			snapshot = archivedPage{source: url, url: replay, timestamp: timestamp}
+			destination = replay
+		}
+		if snapshot.source == "" {
+			msg.target = url
+		}
 		live, isBrowser := loader.(BrowserLoader)
 		bypass := reload || (isBrowser && live.B.Private())
-		page, err := cache.Lookup(url, "", bypass)
+		page, err := cache.Lookup(destination, "", bypass)
 		if err != nil {
-			return loadedMsg{seq: seq, err: err}
+			msg.err = err
+			return msg
 		}
-		var started Loader
+		activeLoader := loader
 		if page == nil && loader == nil {
 			if start == nil {
-				return loadedMsg{seq: seq, err: fmt.Errorf("no browser configured")}
+				msg.err = errors.New("no browser configured")
+				return msg
 			}
 			l, err := start()
 			if err != nil {
-				return loadedMsg{seq: seq, err: err}
+				msg.err = err
+				return msg
 			}
-			loader, started = l, l
+			activeLoader, msg.loader = l, l
 		}
 		if page == nil {
-			load := loader.Load
-			if live, ok := loader.(BrowserLoader); reload && ok {
+			load := activeLoader.Load
+			if live, ok := activeLoader.(BrowserLoader); reload && ok {
 				load = live.LoadFresh
 			}
-			page, err = load(ctx, url)
+			page, err = load(ctx, destination)
 			if err != nil {
-				return loadedMsg{seq: seq, err: err, loader: started}
+				msg.err = err
+				return msg
 			}
 			if ctx.Err() == nil {
-				cache.Save(url, "", page)
+				cache.Save(destination, "", page)
 			}
+		}
+		if snapshot.source != "" && page.HTTPStatus >= 400 {
+			msg.err = fmt.Errorf("archived copy returned HTTP %d", page.HTTPStatus)
+			return msg
 		}
 		parsed, err := reader.Parse(page.HTML, page.URL, page.Title)
 		if err != nil {
-			return loadedMsg{seq: seq, err: err, loader: started}
+			msg.err = err
+			return msg
 		}
-		return loadedMsg{
-			seq:    seq,
-			entry:  &entry{url: page.URL, page: page, parsed: parsed, mode: mode},
-			reload: reload,
-			loader: started,
-		}
+		msg.entry = &entry{url: page.URL, page: page, parsed: parsed, mode: mode, snapshot: snapshot}
+		return msg
 	}
 }
 
@@ -333,7 +403,7 @@ func (m *Model) refresh() {
 		return
 	}
 	if m.showHelp {
-		m.vp.SetContentLines(indent(strings.Split(helpText, "\n")))
+		m.vp.SetContentLines(indent(strings.Split(helpText+m.commandHelp(), "\n")))
 		return
 	}
 	if m.cur == nil || m.cur.res == nil {
@@ -428,11 +498,17 @@ func (m *Model) setStatus(s string, isErr bool) {
 
 // orgContent returns the Org document for the current view.
 func (m *Model) orgContent() string {
-	return export.Org(m.cur.parsed.RenderOrg(m.cur.mode), m.cur.url, time.Now(), export.OptionsFromEnv(os.Getenv))
+	opts := export.OptionsFromEnv(os.Getenv)
+	source := m.cur.url
+	if snap := m.cur.snapshot; snap.source != "" {
+		source, opts.Archived = snap.source, snap.url
+	}
+	return export.Org(m.cur.parsed.RenderOrg(m.cur.mode), source, time.Now(), opts)
 }
 
 func (m *Model) pushHistory(e *entry) {
 	if m.cur != nil {
+		m.savePosition()
 		m.cur.y = m.vp.YOffset()
 		m.back = append(m.back, m.cur)
 		if len(m.back) > maxHistory {
@@ -449,6 +525,7 @@ func (m *Model) show(e *entry, y int) {
 	if m.inputKind == inputFollow {
 		m.closeFollow()
 	}
+	m.failedArchiveTarget = ""
 	m.selected = 0
 	m.findTerm = ""
 	m.rerender()
@@ -532,8 +609,20 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("sent to Emacs: "+msg.path, false)
 		}
 		return m, nil
+	case cmdDoneMsg:
+		m.commandDone(msg)
+		return m, nil
+	case openedMsg:
+		if msg.err != nil {
+			m.setStatus("opener: "+msg.err.Error(), true)
+		} else {
+			m.setStatus("opened "+msg.url, false)
+		}
+		return m, nil
 	case startMsg:
 		return m, m.load(m.cfg.StartURL, false)
+	case tourStartMsg:
+		return m, m.tourNext()
 
 	case loadedMsg:
 		if msg.loader != nil && m.loader == nil {
@@ -543,30 +632,57 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil // superseded
 		}
 		m.loading = false
+		m.tourLen = m.cfg.Tour.Len() // -later may have added items
+		if msg.archiveLookup {
+			m.failedArchiveTarget = msg.target
+			m.setStatus(msg.err.Error(), true)
+			return m, nil
+		}
 		if msg.err != nil {
 			if errors.Is(msg.err, secrets.ErrNotInstalled) || errors.Is(msg.err, secrets.ErrNotSignedIn) {
 				m.setStatus(loginErrText(msg.err), true)
 				return m, nil
 			}
-			m.setStatus("load failed: "+msg.err.Error(), true)
+			status := "load failed: " + msg.err.Error()
+			if m.cfg.Archive != nil && archive.Eligible(msg.target) {
+				m.failedArchiveTarget = msg.target
+				m.selected = 0
+				m.refresh()
+				status = "A: archived copy · " + status
+			}
+			m.setStatus(status, true)
 			return m, nil
 		}
 		y := 0
+		resumed := ""
 		if msg.reload && m.cur != nil {
 			y = m.vp.YOffset()
 			msg.entry.mode = m.cur.mode
 			m.cur = msg.entry
+			m.show(msg.entry, y)
 		} else {
 			m.pushHistory(msg.entry)
+			m.show(msg.entry, y)
+			resumed = m.resume()
 		}
-		m.show(msg.entry, y)
 		switch {
 		case botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
 			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
+		case m.cfg.Archive != nil && msg.entry.snapshot.source == "" && archive.Eligible(msg.entry.url) &&
+			(msg.entry.page.HTTPStatus == http.StatusNotFound || msg.entry.page.HTTPStatus == http.StatusGone ||
+				strings.TrimSpace(strings.Join(msg.entry.res.Plain, "\n")) == ""):
+			m.setStatus("A: archived copy", false)
 		case msg.entry.res.Mode != msg.entry.mode:
 			m.setStatus("no article found; showing page view", false)
 		case !msg.entry.page.Cached:
 			m.setStatus(fmt.Sprintf("loaded in %s", msg.entry.page.Elapsed.Round(10*time.Millisecond)), false)
+			if resumed != "" {
+				m.setStatus(resumed, false)
+				resumed = ""
+			}
+		}
+		if resumed != "" {
+			m.setStatus(m.status+"; "+resumed, m.statusErr)
 		}
 		if m.followedPage != "" {
 			m.setStatus("followed "+m.followedPage+" · "+m.status, m.statusErr)
@@ -630,13 +746,25 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.input, cmd = m.input.Update(msg)
 		return m, cmd
 	}
+	if m.inputKind == inputOpen {
+		if m.completionKey(msg.String()) {
+			return m, nil
+		}
+	}
 	switch msg.String() {
 	case "esc", "ctrl+g", "ctrl+c":
 		m.inputKind = inputNone
+		m.compl = completion{}
 		m.input.Blur()
 		return m, nil
 	case "enter":
 		kind, val := m.inputKind, strings.TrimSpace(m.input.Value())
+		if kind == inputOpen {
+			if u := m.compl.chosen(); u != "" {
+				val = u
+			}
+			m.compl = completion{}
+		}
 		m.inputKind = inputNone
 		m.input.Blur()
 		switch kind {
@@ -645,11 +773,19 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case inputFind:
 			m.findTerm = val
 			m.findNext(1, true)
+		case inputTour:
+			m.queueLinks(val)
+		case inputPipe:
+			return m, m.runPipe(val)
 		}
 		return m, nil
 	}
 	var cmd tea.Cmd
+	before := m.input.Value()
 	m.input, cmd = m.input.Update(msg)
+	if m.inputKind == inputOpen && m.input.Value() != before {
+		m.compl.update(m.input.Value())
+	}
 	return m, cmd
 }
 
@@ -658,6 +794,31 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	now := time.Now()
 	doubleBracket := m.bracketKey != "" && key == m.bracketKey && now.Before(m.bracketUntil)
 	m.bracketKey = ""
+	if key == "ctrl+c" && m.cancelCommand() {
+		return m, nil
+	}
+	if m.cmdPrefix {
+		m.cmdPrefix = false
+		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+			return m, m.runSlot(int(key[0] - '0'))
+		}
+		m.setStatus("", false)
+		return m, nil
+	}
+	if !m.showHelp {
+		switch key {
+		case "|":
+			return m, m.startPipe()
+		case "!":
+			if len(m.cfg.Commands) == 0 {
+				m.setStatus("no [commands] in the config file", true)
+				return m, nil
+			}
+			m.cmdPrefix = true
+			m.setStatus("! 1-9 runs a command (? lists them)", false)
+			return m, nil
+		}
+	}
 	if m.visual.active {
 		return m.updateVisual(key)
 	}
@@ -678,6 +839,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.cancel != nil {
 			m.cancel()
 		}
+		if m.cmdRun != nil {
+			m.cmdRun.cancel()
+		}
+		m.savePosition()
 		m.img.deleteAll()
 		return m, tea.Quit
 	case "?":
@@ -712,12 +877,14 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	// Navigation.
 	case "o":
+		m.compl = m.newCompletion()
 		return m, m.startInput(inputOpen, "open: ", "")
 	case "O", "shift+o", "ctrl+l":
 		cur := ""
 		if m.cur != nil {
 			cur = m.cur.url
 		}
+		m.compl = m.newCompletion()
 		return m, m.startInput(inputOpen, "open: ", cur)
 	case "H", "shift+h", "backspace", "alt+left":
 		m.goBack()
@@ -731,6 +898,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.cur != nil {
 			return m, m.load(m.cur.url, true)
 		}
+	case "A", "shift+a":
+		return m, m.openArchive()
 	case "r":
 		if m.cur != nil {
 			if m.cur.mode == reader.Reader {
@@ -755,11 +924,11 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		content := m.orgContent()
-		dir := os.Getenv("BOBO_EXPORT_DIR")
+		dir := firstSet(m.cfg.ExportDir, os.Getenv("BOBO_EXPORT_DIR"))
 		return m, func() tea.Msg { path, err := export.SaveOrg(dir, content); return exportedMsg{path, err} }
 
 	case "C", "shift+c":
-		client := ClientArgv(os.Getenv("BOBO_EMACSCLIENT"))
+		client := ClientArgv(firstSet(m.cfg.EmacsClient, os.Getenv("BOBO_EMACSCLIENT")))
 		if len(client) == 0 {
 			m.setStatus("set BOBO_EMACSCLIENT to your emacsclient command, e.g. emacsclient, then press C", true)
 			return m, nil
@@ -769,7 +938,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		content := m.orgContent()
-		dir := os.Getenv("BOBO_EXPORT_DIR")
+		dir := firstSet(m.cfg.ExportDir, os.Getenv("BOBO_EXPORT_DIR"))
 		run := m.cfg.RunClient
 		return m, func() tea.Msg {
 			path, err := export.SaveOrg(dir, content)
@@ -806,6 +975,12 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.startInput(inputFollow, "follow: ", key)
 	case "P", "shift+p":
 		return m, m.startLogin()
+	case "t":
+		return m, m.startTour()
+	case ".":
+		return m, m.tourNext()
+	case "x":
+		return m, m.openTarget()
 	case "y":
 		if u := m.yankTarget(); u != "" {
 			m.setStatus(m.copyStatus(u))
@@ -852,6 +1027,7 @@ func (m *Model) goBack() {
 	prev := m.back[len(m.back)-1]
 	m.back = m.back[:len(m.back)-1]
 	if m.cur != nil {
+		m.savePosition()
 		m.cur.y = m.vp.YOffset()
 		m.fwd = append(m.fwd, m.cur)
 	}
@@ -868,6 +1044,7 @@ func (m *Model) goForward() {
 	next := m.fwd[len(m.fwd)-1]
 	m.fwd = m.fwd[:len(m.fwd)-1]
 	if m.cur != nil {
+		m.savePosition()
 		m.cur.y = m.vp.YOffset()
 		m.back = append(m.back, m.cur)
 	}
@@ -1000,14 +1177,21 @@ func (m Model) View() tea.View {
 	}
 	title := "bobo"
 	if m.cur != nil && m.cur.res != nil {
-		title = fmt.Sprintf("bobo · %s · %s", m.cur.res.Mode, m.cur.url)
+		title = fmt.Sprintf("bobo · %s%s · %s", m.cur.res.Mode, m.cur.snapshot.label(), m.cur.url)
 	}
 	bar := styleBar.Width(m.width).Render(truncate(" "+title, m.width))
 
 	var bottom string
+	vp := m.vp
 	switch {
 	case m.inputKind != inputNone:
 		bottom = m.input.View()
+		if m.inputKind == inputOpen {
+			if list := m.compl.lines(m.width); len(list) > 0 {
+				vp.SetHeight(max(vp.Height()-len(list), 1))
+				bottom = lipgloss.JoinVertical(lipgloss.Left, append([]string{bottom}, list...)...)
+			}
+		}
 	case m.loading:
 		target := m.loadingTo
 		if m.followedPage != "" {
@@ -1016,8 +1200,11 @@ func (m Model) View() tea.View {
 		bottom = styleDim.Render(truncate("loading "+target+" … (esc cancels)", m.width))
 	default:
 		right := ""
+		if m.tourLen > 0 {
+			right = fmt.Sprintf(" tour %d", m.tourLen)
+		}
 		if m.cur != nil {
-			right = fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
+			right += fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
 		}
 		left := m.status
 		if m.cur != nil && m.cur.page != nil && m.cur.page.Cached {
@@ -1053,7 +1240,7 @@ func (m Model) View() tea.View {
 	if m.inputKind == inputFollow {
 		body = m.followView()
 	} else {
-		body = m.vp.View()
+		body = vp.View()
 	}
 	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, bar, body, bottom))
 	v.AltScreen = true
@@ -1083,10 +1270,12 @@ Press ? for keys, q to quit.`
 const helpText = `Keys
 
   o / O / ctrl+l   open URL (O and ctrl+l prefill the current URL)
+                   up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward
-  R                fetch fresh    r   toggle reader / page view
+  R                fetch fresh     r   toggle reader / page view
                    (online only)
-  E                export current view as Org
+  A                open Wayback copy of selected link or current page
+  E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)
   esc              cancel load, clear selection
 
@@ -1100,6 +1289,11 @@ const helpText = `Keys
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
   y                copy the selected link, or the page URL
+  t                queue links to read later: 3, 3-5, 3,7 or * for all
+  .                open the next queued link and remove it from the tour
+  x                open the selected link or page URL with BOBO_OPENER
+  |                pipe the view (or visual selection) to a shell command
+  ! then 1-9       run a command from [commands]; ctrl+c cancels one
   v / V            visual character / whole-line selection; repeat or esc cancels
   h j k l          move visual cursor; w b e words; 0 $ line edges
   gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find
@@ -1113,4 +1307,20 @@ const helpText = `Keys
   /                find on page    n  N   next / previous match
   ?                toggle help     q      quit
 
-Input that is not a URL or file opens a web search.`
+Input that is not a URL or file opens a web search.
+"wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
+Reopened pages resume where you stopped; -private turns history off.
+
+CLI dumps
+  -dump -format md    unwrapped Markdown with numbered link references
+  -dump -json         Markdown, plain text, links, and page metadata
+  -max-chars N        cap each dump body at a line boundary
+  -offset K           resume at a character offset`
+
+// firstSet returns a if it is not empty, else b.
+func firstSet(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}

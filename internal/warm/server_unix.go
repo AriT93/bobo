@@ -226,7 +226,7 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 		return req, fmt.Errorf("bad request (limit %d bytes): %v", MaxRequest, err)
 	}
 	c.SetReadDeadline(time.Time{})
-	if req.ProtocolVer != ProtocolVersion {
+	if req.ProtocolVer < 1 || req.ProtocolVer > ProtocolVersion {
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -261,6 +261,13 @@ func Do(req Request) (*Response, error) {
 		return nil, ErrNoDaemon
 	}
 	req.ProtocolVer = ProtocolVersion
+	if req.Archive == "off" {
+		req.Archive = ""
+	}
+	if req.Archive == "" && req.MaxAge == 0 && !req.Offline && req.CacheDir == "" && req.CacheMaxBytes == 0 {
+		// A request without archive or cache fields still fits version 1.
+		req.ProtocolVer = 1
+	}
 	b, err := json.Marshal(req)
 	if err != nil || len(b) > MaxRequest {
 		return nil, fmt.Errorf("request too large for the daemon (limit %d bytes)", MaxRequest)
@@ -274,10 +281,9 @@ func Do(req Request) (*Response, error) {
 		// browser can safely redo the dump.
 		return nil, ErrNoDaemon
 	}
-	// Older daemons reject the new request before opening a browser
-	// context. Fall back so cache flags retain their client semantics.
 	if resp.ExitCode == 2 && (strings.HasPrefix(resp.Error, "protocol version ") ||
-		strings.HasPrefix(resp.Error, fmt.Sprintf("bad request (limit %d bytes): json: unknown field ", MaxRequest))) {
+		strings.Contains(resp.Error, "json: unknown field ")) {
+		// A daemon from an older install cannot produce the current dump.
 		return nil, ErrNoDaemon
 	}
 	return &resp, nil

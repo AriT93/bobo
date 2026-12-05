@@ -42,11 +42,15 @@ type Request struct {
 	Timeout       time.Duration `json:"timeout"`
 	Settle        time.Duration `json:"settle"`
 	WaitFor       string        `json:"wait_for,omitempty"`
+	Archive       string        `json:"archive,omitempty"`
 	Links         bool          `json:"links"`
 	LinksOnly     bool          `json:"links_only"`
 	HasSelect     bool          `json:"has_select"`
 	Select        string        `json:"select,omitempty"`
 	JSON          bool          `json:"json"`
+	Markdown      bool          `json:"markdown,omitempty"`
+	MaxChars      int           `json:"max_chars,omitempty"`
+	Offset        int           `json:"offset,omitempty"`
 	AllowHeavy    bool          `json:"allow_heavy"`
 	AuthUser      *string       `json:"auth_user,omitempty"`
 	AuthPass      *string       `json:"auth_pass,omitempty"`
@@ -58,7 +62,7 @@ type Request struct {
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 2
+const ProtocolVersion = 4
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {

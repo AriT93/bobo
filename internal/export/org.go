@@ -1,4 +1,4 @@
-// Package export writes captured pages as Org documents.
+// Package export writes captured pages as Org or Markdown documents.
 package export
 
 import (
@@ -20,6 +20,7 @@ const defaultFiletags = ":web:"
 type Options struct {
 	Filetags  string        // raw tags, e.g. "web,research"; empty means ":web:"
 	Setupfile string        // #+SETUPFILE path; empty omits the line
+	Archived  string        // replay URL; empty omits #+archived
 	NewID     func() string // ID source; nil means a random UUID v4
 }
 
@@ -51,7 +52,17 @@ func Org(res *reader.Result, source string, now time.Time, opts Options) string 
 	b.WriteString(":END:\n")
 	fmt.Fprintf(&b, "#+title: %s\n", line(res.Title))
 	fmt.Fprintf(&b, "#+source: %s\n", src)
+	if opts.Archived != "" {
+		fmt.Fprintf(&b, "#+archived: %s\n", line(opts.Archived))
+	}
 	fmt.Fprintf(&b, "#+date: %s\n", now.Format("[2006-01-02 Mon]"))
+	meta := res.Metadata()
+	if meta.PublishedTime != "" {
+		fmt.Fprintf(&b, "#+date_published: %s\n", meta.PublishedTime)
+	}
+	if meta.SiteName != "" {
+		fmt.Fprintf(&b, "#+site: %s\n", line(meta.SiteName))
+	}
 	fmt.Fprintf(&b, "#+filetags: %s\n", filetags(opts.Filetags))
 	if sf := setupfile(opts.Setupfile); sf != "" {
 		fmt.Fprintf(&b, "#+SETUPFILE: %s\n", sf)

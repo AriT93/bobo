@@ -38,13 +38,17 @@ func ValidateSearchEngine(tmpl string) error {
 	return nil
 }
 
-// Normalize turns user input into a URL: an absolute URL is kept, an
-// existing file becomes file://, a bare host gets https://, and anything
-// else becomes a web search.
+// Normalize turns user input into a URL: a search keyword such as
+// "wk: query" expands first, an absolute URL is kept, an existing file
+// becomes file://, a bare host gets https://, and anything else becomes a
+// web search.
 func Normalize(in string) string {
 	in = strings.TrimSpace(in)
 	if in == "" {
 		return ""
+	}
+	if u, ok := ExpandKeyword(in); ok {
+		return u
 	}
 	if u, err := url.Parse(in); err == nil && u.Scheme != "" && u.Opaque == "" && u.Host != "" {
 		return in

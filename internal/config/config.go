@@ -1,0 +1,109 @@
+// Package config reads bobo's TOML configuration file,
+// $XDG_CONFIG_HOME/bobo/config.toml by default.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/BurntSushi/toml"
+)
+
+// None as the config path disables the config file.
+const None = "none"
+
+// File is the parsed config file. A nil pointer means the key is not set.
+type File struct {
+	General  General            `toml:"general"`
+	Search   Search             `toml:"search"`
+	Cache    Cache              `toml:"cache"`
+	Commands map[string]Command `toml:"commands"`
+}
+
+// Command is one entry of the [commands] table, keyed "1" to "9".
+type Command struct {
+	Name        string `toml:"name"`
+	Run         string `toml:"run"`
+	Input       string `toml:"input"` // text, selection, or none; empty means text
+	Interactive bool   `toml:"interactive"`
+}
+
+// General holds settings that also have a flag or environment variable.
+type General struct {
+	Images      *string `toml:"images"`
+	Colors      *string `toml:"colors"`
+	Width       *int    `toml:"width"`
+	Profile     *string `toml:"profile"`
+	ExportDir   *string `toml:"export_dir"`
+	EmacsClient *string `toml:"emacsclient"`
+	Opener      *string `toml:"opener"`
+}
+
+// Cache holds the disk cache settings.
+type Cache struct {
+	MaxAge  *string `toml:"max_age"`  // a Go duration such as "30m"
+	MaxSize *string `toml:"max_size"` // bytes, or a size such as "200MB"
+}
+
+// Search holds the default search template and the search keywords. An
+// empty keyword template removes a built-in keyword.
+type Search struct {
+	Default  *string           `toml:"default"`
+	Keywords map[string]string `toml:"keywords"`
+}
+
+// Path returns the config file to read and whether it was named explicitly
+// (by -config or $BOBO_CONFIG). An explicit file must exist. The path is
+// empty when the config file is disabled with "none".
+func Path(flagVal string, flagSet bool, getenv func(string) string) (path string, explicit bool, err error) {
+	switch {
+	case flagSet:
+		path, explicit = flagVal, true
+	case getenv("BOBO_CONFIG") != "":
+		path, explicit = getenv("BOBO_CONFIG"), true
+	default:
+		base := getenv("XDG_CONFIG_HOME")
+		if base == "" || !filepath.IsAbs(base) {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return "", false, nil
+			}
+			base = filepath.Join(home, ".config")
+		}
+		return filepath.Join(base, "bobo", "config.toml"), false, nil
+	}
+	if path == None {
+		return "", true, nil
+	}
+	if path == "" {
+		return "", true, errors.New("-config / BOBO_CONFIG: empty path (use none to disable the config file)")
+	}
+	return path, explicit, nil
+}
+
+// Load reads the config file at path. An empty path, or a missing file that
+// was not named explicitly, gives an empty File. Unknown keys are returned
+// as warnings, not errors.
+func Load(path string, explicit bool) (*File, []string, error) {
+	var f File
+	if path == "" {
+		return &f, nil, nil
+	}
+	md, err := toml.DecodeFile(path, &f)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) && !explicit {
+			return &File{}, nil, nil
+		}
+		return nil, nil, fmt.Errorf("config %s: %w", path, err)
+	}
+	var warnings []string
+	for _, k := range md.Undecoded() {
+		warnings = append(warnings, fmt.Sprintf("config %s: unknown key %s", path, k))
+	}
+	slices.Sort(warnings)
+	return &f, warnings, nil
+}

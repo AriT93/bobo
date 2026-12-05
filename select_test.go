@@ -47,7 +47,7 @@ func TestLinksOnlyJSONOmitsText(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	if err := writeJSONOpts(&b, "u", "u", res, time.Second, true, 0, false); err != nil {
+	if err := writeJSONOpts(&b, "u", "u", res, time.Second, true, 0, false, ""); err != nil {
 		t.Fatal(err)
 	}
 	var got dumpJSON
@@ -69,7 +69,7 @@ func TestSelectJSONKeepsFullNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	if err := writeJSONOpts(&b, "u", "u", res, 0, false, 0, false); err != nil {
+	if err := writeJSONOpts(&b, "u", "u", res, 0, false, 0, false, ""); err != nil {
 		t.Fatal(err)
 	}
 	var got dumpJSON

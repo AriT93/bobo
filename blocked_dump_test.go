@@ -55,7 +55,7 @@ func TestBotCheckJSONSetsBlocked(t *testing.T) {
 	}
 	res, _ := renderDump(p, reader.Page, 80, dumpOpts{})
 	var b bytes.Buffer
-	if err := writeJSONOpts(&b, "https://www.reddit.com/", "https://www.reddit.com/", res, time.Second, false, 200, true); err != nil {
+	if err := writeJSONOpts(&b, "https://www.reddit.com/", "https://www.reddit.com/", res, time.Second, false, 200, true, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(b.String(), `"blocked":true`) {
@@ -66,7 +66,7 @@ func TestBotCheckJSONSetsBlocked(t *testing.T) {
 func TestNormalJSONOmitsBlocked(t *testing.T) {
 	res := fixtureParsed(t).Render(reader.Page, 80, false)
 	var b bytes.Buffer
-	if err := writeJSONOpts(&b, "u", "u", res, 0, false, 200, true); err != nil {
+	if err := writeJSONOpts(&b, "u", "u", res, 0, false, 200, true, ""); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(b.String(), "blocked") {

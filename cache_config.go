@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BurntSushi/toml"
-
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 )
+
+const defaultCacheSize = "200MB"
 
 func xdgDir(env, fallback string) (string, error) {
 	if dir := os.Getenv(env); filepath.IsAbs(dir) {
@@ -22,40 +22,30 @@ func xdgDir(env, fallback string) (string, error) {
 	return filepath.Join(home, fallback), err
 }
 
-func cachePolicy(dump, offline, disabled, maxAgeSet bool, maxAge time.Duration) (pagecache.Policy, error) {
+// cachePolicy resolves the disk cache policy from the effective max_age and
+// max_size settings (flag > env > config > default). An unset max_age is 0
+// for dumps and one hour in the TUI.
+func cachePolicy(dump, offline, disabled bool, maxAge, maxSize setting) (pagecache.Policy, error) {
 	p := pagecache.Policy{Offline: offline}
-	if maxAge < 0 {
-		return p, errors.New("-max-age must be nonnegative")
-	}
 	if disabled {
 		return p, nil
 	}
-	configDir, err := xdgDir("XDG_CONFIG_HOME", ".config")
-	if err != nil {
-		return p, err
-	}
-	var cfg struct {
-		Cache struct {
-			MaxAge  string `toml:"max_age"`
-			MaxSize string `toml:"max_size"`
+	if maxAge.value == "" {
+		if !dump {
+			p.MaxAge = time.Hour
 		}
-	}
-	if _, err := toml.DecodeFile(filepath.Join(configDir, "bobo", "config.toml"), &cfg); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return p, fmt.Errorf("read bobo config: %w", err)
-	}
-	if !maxAgeSet {
-		if value := firstNonEmpty(os.Getenv("BOBO_MAX_AGE"), cfg.Cache.MaxAge); value != "" {
-			maxAge, err = time.ParseDuration(value)
-			if err != nil || maxAge < 0 {
-				return p, fmt.Errorf("invalid cache max_age %q: use a nonnegative duration", value)
+	} else {
+		d, err := time.ParseDuration(maxAge.value)
+		if err != nil || d < 0 {
+			if maxAge.source == "flag" {
+				return p, errors.New("-max-age must be nonnegative")
 			}
-		} else if !dump {
-			maxAge = time.Hour
+			return p, fmt.Errorf("invalid cache max_age %q (%s): use a nonnegative duration", maxAge.value, maxAge.source)
 		}
+		p.MaxAge = d
 	}
-	p.MaxAge = maxAge
-	value := firstNonEmpty(os.Getenv("BOBO_CACHE_MAX_SIZE"), cfg.Cache.MaxSize, "200MB")
-	p.MaxBytes, err = parseCacheSize(value)
+	var err error
+	p.MaxBytes, err = parseCacheSize(firstNonEmpty(maxSize.value, defaultCacheSize))
 	if err != nil {
 		return p, err
 	}

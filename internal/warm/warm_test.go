@@ -272,3 +272,57 @@ func TestSecondDaemonRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The daemon accepts every protocol version up to 4. The client sends
+// version 1 for a request without archive or cache fields, else 4.
+func TestProtocolVersions(t *testing.T) {
+	dir := shortDir(t)
+	seen := make(chan int, 16)
+	start(t, Config{Dir: dir, Handler: func(_ context.Context, r Request) Response {
+		seen <- r.ProtocolVer
+		return Response{}
+	}})
+	for v := 1; v <= 4; v++ {
+		c, err := net.Dial("unix", SocketPath(dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(Request{URLs: []string{"a"}, MaxAge: time.Minute, CacheDir: "/c", CacheMaxBytes: 1, ProtocolVer: v})
+		c.Write(b)
+		var resp Response
+		if err := json.NewDecoder(c).Decode(&resp); err != nil || resp.ExitCode != 0 {
+			t.Fatalf("v%d: %v %+v", v, err, resp)
+		}
+		c.Close()
+		<-seen
+	}
+	var got []int
+	for _, req := range []Request{{URLs: []string{"a"}}, {URLs: []string{"a"}, Archive: "off"}, {URLs: []string{"a"}, Offline: true}, {URLs: []string{"a"}, CacheDir: "/c", CacheMaxBytes: 1}} {
+		if _, err := Do(req); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, <-seen)
+	}
+	if want := []int{1, 1, 4, 4}; len(got) != len(want) || got[0] != 1 || got[1] != 1 || got[2] != 4 || got[3] != 4 {
+		t.Fatalf("versions sent = %v, want %v", got, want)
+	}
+	if ProtocolVersion != 4 {
+		t.Fatalf("ProtocolVersion = %d", ProtocolVersion)
+	}
+}
+
+// Cache fields follow main's fields in the JSON encoding.
+func TestRequestFieldOrder(t *testing.T) {
+	b, _ := json.Marshal(Request{URLs: []string{"a"}, Archive: "auto", Markdown: true, MaxChars: 1, Offset: 1,
+		MaxAge: 1, Offline: true, CacheDir: "/c", CacheMaxBytes: 1, ProtocolVer: 4})
+	s := string(b)
+	order := []string{`"archive"`, `"markdown"`, `"max_chars"`, `"offset"`, `"allow_heavy"`, `"max_age"`, `"offline"`, `"cache_dir"`, `"cache_max_bytes"`, `"v"`}
+	last := -1
+	for _, k := range order {
+		i := strings.Index(s, k)
+		if i <= last {
+			t.Fatalf("%s out of order in %s", k, s)
+		}
+		last = i
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/warm"
 )
@@ -19,6 +20,10 @@ import (
 // startDaemon runs an in-process daemon on a short socket path and points
 // XDG_RUNTIME_DIR at it. It returns a stop function.
 func startDaemon(t *testing.T) (stop func()) {
+	return startDaemonWithArchive(t, archive.Client{})
+}
+
+func startDaemonWithArchive(t *testing.T, archives archive.Client) (stop func()) {
 	t.Helper()
 	chrome := dumpChrome(t)
 	rt, err := os.MkdirTemp("/tmp", "bw")
@@ -36,7 +41,7 @@ func startDaemon(t *testing.T) (stop func()) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		warm.Serve(ctx, warm.Config{Dir: dir, Idle: time.Minute, Handler: warmHandler(host)})
+		warm.Serve(ctx, warm.Config{Dir: dir, Idle: time.Minute, Handler: warmHandler(host, archives)})
 	}()
 	for i := 0; i < 100; i++ {
 		if _, err := os.Stat(warm.SocketPath(dir)); err == nil {
@@ -95,6 +100,10 @@ func TestWarmDumpMatchesPrivateBrowser(t *testing.T) {
 		{srv.URL + "/one", bot.URL},
 		{"-json", srv.URL + "/two"},
 		{"-links", "-page", srv.URL + "/three"},
+		{"-format", "md", srv.URL + "/one"},
+		{"-format", "md", "-max-chars", "18", "-offset", "4", srv.URL + "/one", srv.URL + "/two"},
+		{"-json", "-max-chars", "18", "-offset", "4", srv.URL + "/one"},
+		{"-max-chars", "18", "-offset", "4", srv.URL + "/one"},
 		{"-links-only", srv.URL + "/one"},
 		{"-select", "p", srv.URL + "/one"},
 		{srv.URL + "/one", srv.URL + "/two"},
@@ -222,7 +231,7 @@ func TestWarmBotCheckResponseMatchesPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer host.Close()
-	handler := warmHandler(host)
+	handler := warmHandler(host, archive.Client{})
 	base := warm.Request{Width: 80, Timeout: 10 * time.Second, Settle: 100 * time.Millisecond}
 	cases := []struct {
 		name string

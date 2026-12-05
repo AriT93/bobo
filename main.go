@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,14 +19,17 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
 
+	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
+	"git.turetzky.org/ari/bobo/internal/tour"
 	"git.turetzky.org/ari/bobo/internal/ui"
 	"git.turetzky.org/ari/bobo/internal/warm"
 )
@@ -44,33 +48,45 @@ func run(args []string) error {
 	var (
 		blockResources = flag.Bool("block-resources", true, "block Chromium image, media and font requests")
 		jsonOut        = flag.Bool("json", false, "with -dump, emit one JSON object")
-		format         = flag.String("format", "plain", "with -dump, output format: plain or org (org also saves a file)")
+		format         = flag.String("format", "plain", "with -dump, output format: plain, md, or org (org also saves a file)")
 		dump           = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
+		maxChars       = flag.Int("max-chars", 0, "with -dump, limit each text or Markdown body to N characters at a line boundary")
+		offset         = flag.Int("offset", 0, "with -dump, start at character K, rounded down to the start of its line")
 		links          = flag.Bool("links", false, "with -dump, append the numbered link list")
 		linksOnly      = flag.Bool("links-only", false, "with -dump, print only the numbered links (\"N URL text\"); JSON omits text")
 		selectCSS      = flag.String("select", "", "with -dump, render only elements matching this CSS selector (page view)")
 		page           = flag.Bool("page", false, "start in page view instead of reader view")
 		width          = flag.Int("width", 80, "maximum text width")
 		chrome         = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
-		search         = flag.String("search", os.Getenv("BOBO_SEARCH"), "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
+		search         = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
 		noSandbox      = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
 		yankMarkers    = flag.Bool("yank-markers", false, "keep numbered link markers when yanking a visual selection")
-		imagesArg      = flag.String("images", firstNonEmpty(os.Getenv("BOBO_IMAGES"), "auto"), "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
-		colorsArg      = flag.String("colors", firstNonEmpty(os.Getenv("BOBO_COLORS"), "auto"), "color depth: auto, truecolor, 256, 16, or none (none keeps bold and reverse); $BOBO_COLORS")
+		imagesArg      = flag.String("images", "auto", "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
+		colorsArg      = flag.String("colors", "auto", "color depth: auto, truecolor, 256, 16, or none (none keeps bold and reverse); $BOBO_COLORS")
 		timeout        = flag.Duration("timeout", 30*time.Second, "page load timeout")
 		settle         = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM")
 		logPath        = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
 		profile        = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
 		urlsFrom       = flag.String("urls-from", "", "with -dump, read URLs (one per line, blank lines ignored) from this file, or - for stdin; output is one JSON object per URL with -json")
 		waitFor        = flag.String("wait-for", "", "with -dump, wait until an element matching this CSS selector exists (up to -timeout), then capture")
+		archiveMode    = flag.String("archive", "off", "with -dump, use Wayback snapshots: off, auto, or always")
 		capture        = flag.Bool("capture", false, "with -dump -format org, also open the saved file in Emacs via $BOBO_EMACSCLIENT")
 		serve          = flag.Bool("serve", false, "run a warm browser daemon that -dump reuses (Unix socket in a per-user 0700 directory)")
 		serveIdle      = flag.Duration("serve-idle", warm.DefaultIdle, "with -serve, exit after this long with no requests")
 		noServe        = flag.Bool("no-serve", false, "with -dump, do not use the warm browser daemon")
-		maxAge         = flag.Duration("max-age", 0, "reuse disk snapshots up to this age (default: 0 for dumps, 1h in the TUI)")
+		maxAge         = flag.Duration("max-age", 0, "reuse disk snapshots up to this age (default: 0 for dumps, 1h in the TUI); $BOBO_MAX_AGE")
 		offline        = flag.Bool("offline", false, "read pages only from disk cache, regardless of age")
 		noCache        = flag.Bool("no-cache", false, "disable disk cache reads and writes")
 		showVer        = flag.Bool("version", false, "print version and exit")
+		private        = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
+		historyList    = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
+		historyClear   = flag.Bool("history-clear", false, "delete the history file and exit")
+		configPath     = flag.String("config", "", "config file (default $XDG_CONFIG_HOME/bobo/config.toml; none disables it); $BOBO_CONFIG")
+		printCfg       = flag.Bool("print-config", false, "print the effective config with the source of each value, then exit")
+		later          = flag.Bool("later", false, "add the URLs (or -urls-from) to the read-later tour and exit")
+		tourStart      = flag.Bool("tour", false, "start the TUI at the next tour item, removing it from the tour")
+		tourList       = flag.Bool("tour-list", false, "print the tour (URL title), next first, and exit")
+		tourClear      = flag.Bool("tour-clear", false, "delete the tour file and exit")
 	)
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "usage: bobo [flags] [url | file | search terms]\n\n")
@@ -86,6 +102,65 @@ func run(args []string) error {
 		fmt.Println("bobo", version)
 		return nil
 	}
+	if *historyList || *historyClear {
+		if (*historyList && *historyClear) || *dump || *serve || flag.NArg() > 0 || *later || *tourStart || *tourList || *tourClear {
+			return cliError{2, fmt.Errorf("-history and -history-clear take no URL and no other mode")}
+		}
+		if *private {
+			return cliError{2, fmt.Errorf("history is off with -private or BOBO_PRIVATE")}
+		}
+		path, err := history.DefaultPath()
+		if err != nil {
+			return err
+		}
+		return historyCmd(os.Stdout, os.Stderr, history.New(path, false), *historyClear)
+	}
+	set := map[string]bool{}
+	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
+	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
+		profile: *profile, search: *search, width: *width, maxAge: *maxAge}, os.Getenv)
+	if err != nil {
+		return err
+	}
+	for _, w := range cfg.warnings {
+		fmt.Fprintln(os.Stderr, "bobo:", w)
+	}
+	if *printCfg {
+		return printConfig(os.Stdout, cfg)
+	}
+	*width, _ = strconv.Atoi(cfg.width.value)
+
+	if n := countTrue(*later, *tourStart, *tourList, *tourClear); n > 0 {
+		if n > 1 || *dump || *serve || *historyList || *historyClear {
+			return cliError{2, fmt.Errorf("-later, -tour, -tour-list and -tour-clear do not combine with each other or another mode")}
+		}
+		if (*tourStart || *tourList || *tourClear) && (flag.NArg() > 0 || *urlsFrom != "") {
+			return cliError{2, fmt.Errorf("-tour, -tour-list and -tour-clear take no URL")}
+		}
+		if !*tourStart {
+			path, err := tour.DefaultPath()
+			if err != nil {
+				return err
+			}
+			store := tour.New(path)
+			switch {
+			case *later:
+				urls, err := laterTargets(flag.Args(), *urlsFrom, os.Stdin)
+				if err != nil {
+					return err
+				}
+				return laterCmd(os.Stderr, store, urls)
+			case *tourList:
+				return tourListCmd(os.Stdout, store)
+			default:
+				if err := store.Clear(); err != nil {
+					return err
+				}
+				fmt.Fprintln(os.Stderr, "bobo: cleared", store.Path())
+				return nil
+			}
+		}
+	}
 
 	if *jsonOut && !*dump {
 		return cliError{2, fmt.Errorf("-json requires -dump")}
@@ -98,21 +173,20 @@ func run(args []string) error {
 		return cliError{2, fmt.Errorf("-wait-for requires -dump")}
 	}
 
-	var formatSet, searchSet, selectSet, maxAgeSet bool
-	flag.Visit(func(f *flagpkg.Flag) {
-		switch f.Name {
-		case "select":
-			selectSet = true
-		case "format":
-			formatSet = true
-		case "search":
-			searchSet = true
-		case "max-age":
-			maxAgeSet = true
-		}
-	})
-	if (*format != "plain" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
-		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain or org, and cannot be combined with -json")}
+	formatSet, selectSet, archiveSet := set["format"], set["select"], set["archive"]
+	maxCharsSet := set["max-chars"]
+	pagingSet := maxCharsSet || set["offset"]
+	if (archiveSet && !*dump) || !validArchiveMode(*archiveMode) {
+		return cliError{2, fmt.Errorf("-archive requires -dump and accepts off, auto, or always")}
+	}
+	if *offline && *archiveMode != "off" {
+		return cliError{2, fmt.Errorf("-archive needs the network and cannot be combined with -offline")}
+	}
+	if (*format != "plain" && *format != "md" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
+		return cliError{2, fmt.Errorf("-format requires -dump, accepts plain, md, or org, and cannot be combined with -json")}
+	}
+	if pagingSet && (!*dump || *format == "org" || (maxCharsSet && *maxChars <= 0) || *offset < 0) {
+		return cliError{2, fmt.Errorf("-max-chars and -offset require a plain, Markdown, or JSON dump; -max-chars must be positive and -offset nonnegative")}
 	}
 	if (*linksOnly || selectSet) && !*dump {
 		return cliError{2, fmt.Errorf("-links-only and -select require -dump")}
@@ -125,7 +199,7 @@ func run(args []string) error {
 		if !*dump || *format != "org" {
 			return cliError{2, fmt.Errorf("-capture requires -dump -format org")}
 		}
-		if client = ui.ClientArgv(os.Getenv("BOBO_EMACSCLIENT")); len(client) == 0 {
+		if client = ui.ClientArgv(cfg.emacs.value); len(client) == 0 {
 			return cliError{2, fmt.Errorf("-capture needs BOBO_EMACSCLIENT set to the emacsclient command")}
 		}
 	}
@@ -165,14 +239,7 @@ func run(args []string) error {
 	if *width <= 0 || *timeout <= 0 || *settle < 0 {
 		return cliError{2, fmt.Errorf("width and timeout must be positive; settle must be nonnegative")}
 	}
-	// An explicit -search is validated even when empty. An unset flag with
-	// an empty $BOBO_SEARCH keeps the default engine.
-	if searchSet || *search != "" {
-		if err := ui.SetSearchEngine(*search); err != nil {
-			return cliError{2, fmt.Errorf("-search / BOBO_SEARCH: %w", err)}
-		}
-	}
-	colors, ok := colorProfile(*colorsArg, os.Getenv("TERM"))
+	colors, ok := colorProfile(cfg.colors.value, os.Getenv("TERM"))
 	if !ok {
 		return cliError{2, fmt.Errorf("-colors accepts auto, truecolor, 256, 16, or none")}
 	}
@@ -190,10 +257,14 @@ func run(args []string) error {
 		defer f.Close()
 		logw = f
 	}
+	// The daemon has no profile, so -serve ignores one from the config file.
+	profileArg := cfg.profile.value
+	if *serve {
+		profileArg = ""
+	}
 	var profileDir string
 	if !*offline {
-		var err error
-		profileDir, err = browser.ResolveProfile(*profile)
+		profileDir, err = browser.ResolveProfile(profileArg)
 		if err != nil {
 			return cliError{2, err}
 		}
@@ -203,18 +274,22 @@ func run(args []string) error {
 	if *serve {
 		return runServe(bopts, *serveIdle)
 	}
-	policy, err := cachePolicy(*dump, *offline, *noCache || *profile != "", maxAgeSet, *maxAge)
+	// Profile sessions never read or write the disk cache.
+	policy, err := cachePolicy(*dump, *offline, *noCache || profileArg != "", cfg.cacheMaxAge, cfg.cacheMaxSize)
 	if err != nil {
 		return cliError{2, err}
 	}
-	if *dump && !*noServe && *format == "plain" && *profile == "" {
+	do := dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client, format: *format, archiveMode: *archiveMode, exportDir: cfg.exportDir.value,
+		paging: dumpPaging{limit: *maxChars, offset: *offset}}
+	if *dump && !*noServe && *format != "org" && profileArg == "" {
 		urls := batch
 		if urls == nil {
 			urls = []string{ui.Normalize(target)}
 		}
 		req := warm.Request{URLs: urls, Batch: batch != nil, Page: *page, Width: *width, Timeout: *timeout, Settle: *settle,
-			MaxAge: policy.MaxAge, Offline: policy.Offline, CacheDir: policy.Dir, CacheMaxBytes: policy.MaxBytes,
-			WaitFor: *waitFor, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources}
+			WaitFor: *waitFor, Archive: *archiveMode, Links: *links, LinksOnly: *linksOnly, HasSelect: selectSet, Select: *selectCSS, JSON: *jsonOut, AllowHeavy: !*blockResources,
+			Markdown: do.format == "md", MaxChars: do.paging.limit, Offset: do.paging.offset,
+			MaxAge: policy.MaxAge, Offline: policy.Offline, CacheDir: policy.Dir, CacheMaxBytes: policy.MaxBytes}
 		if u, ok := os.LookupEnv("BOBO_AUTH_USER"); ok {
 			req.AuthUser = &u
 		}
@@ -225,16 +300,9 @@ func run(args []string) error {
 			return replayWarm(resp)
 		}
 	}
-	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, cache: policy, open: func() (*browser.Browser, error) { return browser.New(bopts) }}
+	stdio := dumpIO{out: os.Stdout, errw: os.Stderr, cache: policy, open: func() (*browser.Browser, error) { return browser.New(bopts) },
+		archive: archive.Client{Version: version}}
 
-	if *dump && batch != nil {
-		da := newDumpAuth("")
-		bopts.Auth = da.handle
-		bopts.AuthBlocked = func(c browser.AuthChallenge) {
-			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
-		}
-		return runDumpBatch(stdio, batch, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel}, *jsonOut, *timeout, *settle, *waitFor, da)
-	}
 	if *dump {
 		target := ui.Normalize(target)
 		da := newDumpAuth(target)
@@ -242,10 +310,10 @@ func run(args []string) error {
 		bopts.AuthBlocked = func(c browser.AuthChallenge) {
 			fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 		}
-		if err := runDump(stdio, target, mode, *width, dumpOpts{links: *links, linksOnly: *linksOnly, sel: sel, capture: client}, *jsonOut, *format, *timeout, *settle, *waitFor, da); err != nil {
-			return err
+		if batch != nil {
+			return runDumpBatch(stdio, batch, mode, *width, do, *jsonOut, *timeout, *settle, *waitFor, da)
 		}
-		return nil
+		return runDump(stdio, target, mode, *width, do, *jsonOut, *timeout, *settle, *waitFor, da)
 	}
 	broker := ui.NewAuthBroker()
 	bopts.Auth, bopts.AuthBlocked = broker.Handle, broker.Blocked
@@ -258,12 +326,17 @@ func run(args []string) error {
 		return ui.BrowserLoader{B: br, Timeout: *timeout, Settle: *settle}, br, nil
 	}}
 	start := owner.Start
-	imgMode, ok := ui.ParseImageMode(*imagesArg)
+	imgMode, ok := ui.ParseImageMode(cfg.images.value)
 	if !ok {
 		return cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 	}
 	m := ui.New(ui.Config{StartURL: target, Mode: mode, MaxWidth: *width, StartLoader: start, Vault: &secrets.Client{},
-		Auth: broker, Cache: policy, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()}})
+		Auth: broker, Cache: policy, YankMarkers: *yankMarkers, Images: imgMode, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
+		History:   openHistory(*private),
+		Archive:   (archive.Client{Version: version}).Closest,
+		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value,
+		Tour: openTour(), StartTour: *tourStart,
+		Commands: cfg.commands, Opener: cfg.opener.value})
 	var popts []tea.ProgramOption
 	if colors != nil {
 		popts = append(popts, tea.WithColorProfile(*colors))
@@ -271,6 +344,137 @@ func run(args []string) error {
 	_, err = tea.NewProgram(m, popts...).Run()
 	owner.Close()
 	return err
+}
+
+// openHistory returns the TUI's history store, compacted, or nil when
+// history is off or has no home.
+func openHistory(private bool) *history.Store {
+	if private {
+		return nil
+	}
+	path, err := history.DefaultPath()
+	if err != nil {
+		return nil
+	}
+	h := history.New(path, false)
+	_ = h.Compact() // a failed compaction leaves the file as it was
+	return h
+}
+
+// openTour returns the TUI's tour store, compacted, or nil when there is
+// no state directory.
+func openTour() *tour.Store {
+	path, err := tour.DefaultPath()
+	if err != nil {
+		return nil
+	}
+	t := tour.New(path)
+	_ = t.Compact() // a failed compaction leaves the file as it was
+	return t
+}
+
+// laterTargets returns the URLs for -later: the arguments, each of which
+// must be a URL, file or host, or the lines of -urls-from.
+func laterTargets(args []string, urlsFrom string, stdin io.Reader) ([]string, error) {
+	if urlsFrom != "" {
+		if len(args) > 0 {
+			return nil, cliError{2, fmt.Errorf("-urls-from cannot be combined with URL arguments")}
+		}
+		return dumpTargets(nil, urlsFrom, stdin)
+	}
+	if len(args) == 0 {
+		return nil, cliError{2, fmt.Errorf("-later needs a URL")}
+	}
+	urls := normalizeURLs(args)
+	if urls == nil {
+		return nil, cliError{2, fmt.Errorf("-later takes URLs, files or hosts, not search words")}
+	}
+	return urls, nil
+}
+
+// laterCmd queues urls at the tail of the tour.
+func laterCmd(errw io.Writer, store *tour.Store, urls []string) error {
+	now := time.Now()
+	items := make([]tour.Item, 0, len(urls))
+	for _, u := range urls {
+		if !tour.Queueable(u) {
+			fmt.Fprintf(errw, "bobo: not queued (credentials in URL): %s\n", redactUserinfo(u))
+			continue
+		}
+		items = append(items, tour.Item{Time: now, URL: u})
+	}
+	added, total, err := store.Add(items)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(errw, "bobo: queued %d (tour: %d)\n", added, total)
+	return nil
+}
+
+// tourListCmd prints the tour, next first, one "URL title" line per item.
+func tourListCmd(out io.Writer, store *tour.Store) error {
+	items, err := store.List()
+	if err != nil {
+		return err
+	}
+	var sb strings.Builder
+	for _, it := range items {
+		sb.WriteString(strings.TrimRight(it.URL+" "+it.Title, " ") + "\n")
+	}
+	_, err = io.WriteString(out, sb.String())
+	return err
+}
+
+// redactUserinfo drops the user name and password from a URL for display.
+func redactUserinfo(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.User == nil {
+		return raw
+	}
+	u.User = nil
+	return u.String()
+}
+
+func countTrue(bs ...bool) int {
+	n := 0
+	for _, b := range bs {
+		if b {
+			n++
+		}
+	}
+	return n
+}
+
+// historyCmd prints the history, newest first and one line per URL, or
+// deletes it when clear is set.
+func historyCmd(out, errw io.Writer, h *history.Store, clear bool) error {
+	if clear {
+		if err := h.Clear(); err != nil {
+			return err
+		}
+		fmt.Fprintln(errw, "bobo: cleared", h.Path())
+		return nil
+	}
+	entries, err := h.Latest()
+	if err != nil {
+		return err
+	}
+	var sb strings.Builder
+	for _, e := range entries {
+		line := e.Time.Format(time.RFC3339) + " " + e.URL
+		if t := strings.Join(strings.Fields(e.Title), " "); t != "" {
+			line += " " + t
+		}
+		sb.WriteString(line + "\n")
+	}
+	_, err = io.WriteString(out, sb.String())
+	return err
+}
+
+// envBool reports whether the environment variable is set to a true value.
+func envBool(name string) bool {
+	v, err := strconv.ParseBool(os.Getenv(name))
+	return err == nil && v
 }
 
 // colorProfile maps a -colors value to the profile Bubble Tea renders with.
@@ -369,6 +573,7 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 type dumpIO struct {
 	out, errw io.Writer
 	open      func() (*browser.Browser, error)
+	archive   archive.Client
 	cache     pagecache.Policy
 	tab       *browser.Browser
 	openErr   error
@@ -405,11 +610,15 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 
 // dumpOpts narrows what -dump prints.
 type dumpOpts struct {
-	links     bool
-	linksOnly bool
-	sel       *reader.Selector // nil: the whole page or article
-	capture   []string         // with -capture: emacsclient argv; nil: no capture
-	run       ui.Runner        // runs capture; nil: ui.ExecRunner
+	links       bool
+	linksOnly   bool
+	sel         *reader.Selector // nil: the whole page or article
+	capture     []string         // with -capture: emacsclient argv; nil: no capture
+	run         ui.Runner        // runs capture; nil: ui.ExecRunner
+	archiveMode string
+	exportDir   string // with -format org: where to save; "" uses $BOBO_EXPORT_DIR
+	format      string
+	paging      dumpPaging
 }
 
 // openCaptured sends the saved Org file at path to Emacs when -capture is
@@ -436,21 +645,15 @@ func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width in
 		return nil, nil, nil, err
 	}
 	res, err := renderDump(parsed, mode, width, do)
-	if err != nil {
-		if exitCode(err) == 5 { // a bot check: keep the page so -json can still report it
-			return p, parsed, res, err
-		}
-		return nil, nil, nil, err
-	}
-	return p, parsed, res, nil
+	return p, parsed, res, err
 }
 
-func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, format string, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
+func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
 	defer env.close()
-	p, parsed, res, err := env.loadRender(da, url, mode, width, do, timeout, settle, waitFor)
+	p, parsed, res, snapshot, err := loadDumpPage(&env, da, url, mode, width, do, timeout, settle, waitFor)
 	if exitCode(err) == 5 && p != nil && res != nil {
 		if jsonOut {
-			if werr := writePageJSON(env.out, url, p, res, do.linksOnly); werr != nil {
+			if werr := do.writeJSON(env.out, url, p, res, snapshot.timestamp); werr != nil {
 				return werr
 			}
 		}
@@ -459,9 +662,14 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 	if err != nil {
 		return err
 	}
-	if format == "org" {
-		content := export.Org(parsed.RenderOrg(mode), p.URL, time.Now(), export.OptionsFromEnv(os.Getenv))
-		path, err := export.SaveOrg(os.Getenv("BOBO_EXPORT_DIR"), content)
+	if do.format == "org" {
+		opts := export.OptionsFromEnv(os.Getenv)
+		source := p.URL
+		if snapshot.url != "" {
+			source, opts.Archived = url, snapshot.url
+		}
+		content := export.Org(parsed.RenderOrg(mode), source, time.Now(), opts)
+		path, err := export.SaveOrg(firstNonEmpty(do.exportDir, os.Getenv("BOBO_EXPORT_DIR")), content)
 		if err != nil {
 			return err
 		}
@@ -473,13 +681,9 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		return openCaptured(do, path)
 	}
 	if jsonOut {
-		return writePageJSON(env.out, url, p, res, do.linksOnly)
+		return do.writeJSON(env.out, url, p, res, snapshot.timestamp)
 	}
-	write := func() error { return writePlain(env.out, res, do.links) }
-	if do.linksOnly {
-		write = func() error { return writeLinksOnly(env.out, res) }
-	}
-	if err := write(); err != nil {
+	if err := do.writeBody(env.out, res); err != nil {
 		return cliError{3, fmt.Errorf("write output: %w", err)}
 	}
 	fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
@@ -519,6 +723,16 @@ func dumpTargets(args []string, urlsFrom string, stdin io.Reader) ([]string, err
 	if len(args) < 2 {
 		return nil, nil
 	}
+	// "wk: typewriter" is one keyword search, not a batch.
+	if _, ok := ui.ExpandKeyword(args[0]); ok {
+		return nil, nil
+	}
+	return normalizeURLs(args), nil
+}
+
+// normalizeURLs normalizes each argument, or returns nil when any of them
+// is not a URL, file or host.
+func normalizeURLs(args []string) []string {
 	// Normalize turns anything that is not a URL, file or host into a search
 	// URL. Learn that prefix from a probe so the check follows the engine.
 	probe := ui.Normalize("zq zq")
@@ -527,11 +741,11 @@ func dumpTargets(args []string, urlsFrom string, stdin io.Reader) ([]string, err
 	for _, a := range args {
 		n := ui.Normalize(a)
 		if n == "" || (i > 0 && strings.HasPrefix(n, probe[:i])) {
-			return nil, nil
+			return nil
 		}
 		urls = append(urls, n)
 	}
-	return urls, nil
+	return urls
 }
 
 // dumpErrJSON is the JSON Lines record for a URL that failed in a batch.
@@ -550,7 +764,7 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 	worst, failed := 0, 0
 	for i, u := range urls {
 		da.begin(u)
-		p, _, res, err := env.loadRender(da, u, mode, width, do, timeout, settle, waitFor)
+		p, _, res, snapshot, err := loadDumpPage(&env, da, u, mode, width, do, timeout, settle, waitFor)
 		if err != nil {
 			code := exitCode(err)
 			if code == 2 {
@@ -571,18 +785,14 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 		var werr error
 		switch {
 		case jsonOut:
-			werr = writePageJSON(env.out, u, p, res, do.linksOnly)
+			werr = do.writeJSON(env.out, u, p, res, snapshot.timestamp)
 		default:
 			sep := "=== " + u + " ===\n"
 			if i > 0 {
 				sep = "\n" + sep
 			}
 			if _, werr = io.WriteString(env.out, sep); werr == nil {
-				if do.linksOnly {
-					werr = writeLinksOnly(env.out, res)
-				} else {
-					werr = writePlain(env.out, res, do.links)
-				}
+				werr = do.writeBody(env.out, res)
 			}
 			fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 		}
@@ -599,6 +809,11 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 // writePlain writes the plain-text dump. It builds the whole output first so
 // a write failure is returned once, not dropped line by line.
 func writePlain(w io.Writer, res *reader.Result, withLinks bool) error {
+	_, err := io.WriteString(w, plainDump(res, withLinks))
+	return err
+}
+
+func plainDump(res *reader.Result, withLinks bool) string {
 	var sb strings.Builder
 	sb.WriteString(res.Title + "\n")
 	if res.Byline != "" {
@@ -614,18 +829,42 @@ func writePlain(w io.Writer, res *reader.Result, withLinks bool) error {
 			fmt.Fprintf(&sb, "[%d] %s\n", l.N, l.URL)
 		}
 	}
-	_, err := io.WriteString(w, sb.String())
-	return err
+	return sb.String()
 }
 
-// writeLinksOnly prints one "N URL text" line per link.
-func writeLinksOnly(w io.Writer, res *reader.Result) error {
+// linksDump renders one "N URL text" line per link.
+func linksDump(res *reader.Result) string {
 	var sb strings.Builder
 	for _, l := range res.Links {
 		sb.WriteString(strings.TrimRight(fmt.Sprintf("%d %s %s", l.N, l.URL, l.Text), " ") + "\n")
 	}
-	_, err := io.WriteString(w, sb.String())
+	return sb.String()
+}
+
+func writeLinksOnly(w io.Writer, res *reader.Result) error {
+	_, err := io.WriteString(w, linksDump(res))
 	return err
+}
+
+func (do dumpOpts) writeBody(w io.Writer, res *reader.Result) error {
+	if do.paging == (dumpPaging{}) {
+		if do.linksOnly {
+			return writeLinksOnly(w, res)
+		}
+		if do.format != "md" {
+			return writePlain(w, res, do.links)
+		}
+	}
+	var body string
+	switch {
+	case do.linksOnly:
+		body = linksDump(res)
+	case do.format == "md":
+		body = export.Markdown(res)
+	default:
+		body = plainDump(res, do.links)
+	}
+	return do.paging.write(w, body)
 }
 
 type cliError struct {
@@ -670,9 +909,23 @@ type dumpJSON struct {
 	HTTPStatus int  `json:"http_status"`
 	Settled    bool `json:"settled"`
 	// Present only as true, on a bot-check page (exit 5).
-	Blocked   bool      `json:"blocked,omitempty"`
-	NextURL   string    `json:"next_url,omitempty"`
-	PrevURL   string    `json:"prev_url,omitempty"`
+	Blocked          bool   `json:"blocked,omitempty"`
+	NextURL          string `json:"next_url,omitempty"`
+	PrevURL          string `json:"prev_url,omitempty"`
+	ArchivedFrom     string `json:"archived_from,omitempty"`
+	ArchiveTimestamp string `json:"archive_timestamp,omitempty"`
+	Markdown         string `json:"markdown"`
+	Excerpt          string `json:"excerpt"`
+	SiteName         string `json:"site_name"`
+	Lang             string `json:"lang"`
+	PublishedTime    string `json:"published_time"`
+	WordCount        int    `json:"word_count"`
+	EstTokens        int    `json:"est_tokens"`
+	Truncated        bool   `json:"truncated,omitempty"`
+	TotalChars       int    `json:"total_chars"`
+	NextOffset       *int   `json:"next_offset,omitempty"`
+	TextNextOffset   *int   `json:"text_next_offset,omitempty"`
+	// Present only on a disk cache hit; fetched_at is the original capture.
 	Cached    bool      `json:"cached,omitempty"`
 	FetchedAt time.Time `json:"fetched_at,omitzero"`
 }
@@ -683,20 +936,40 @@ type dumpLink struct {
 }
 
 func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, httpStatus int, settled bool) error {
-	return writeJSONOpts(w, requested, final, res, elapsed, false, httpStatus, settled)
+	return writeJSONOpts(w, requested, final, res, elapsed, false, httpStatus, settled, "")
 }
 
-func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool) error {
-	return writePageJSON(w, requested, &browser.Page{URL: final, Elapsed: elapsed, HTTPStatus: httpStatus, Settled: settled}, res, linksOnly)
+func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool, archiveTimestamp string) error {
+	p := &browser.Page{URL: final, Elapsed: elapsed, HTTPStatus: httpStatus, Settled: settled}
+	return (dumpOpts{linksOnly: linksOnly}).writeJSON(w, requested, p, res, archiveTimestamp)
 }
 
-func writePageJSON(w io.Writer, requested string, page *browser.Page, res *reader.Result, linksOnly bool) error {
+func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, res *reader.Result, archiveTimestamp string) error {
 	out := dumpJSON{URL: requested, FinalURL: page.URL, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: page.Elapsed.Milliseconds(),
 		HTTPStatus: page.HTTPStatus, Settled: page.Settled, Blocked: botcheck.Blocked(res.Title, res.Plain), NextURL: res.NextURL, PrevURL: res.PrevURL,
 		Cached: page.Cached, FetchedAt: page.FetchedAt}
-	if linksOnly {
+	if archiveTimestamp != "" {
+		out.ArchivedFrom, out.ArchiveTimestamp = requested, archiveTimestamp
+	}
+	out.WordCount = len(strings.Fields(out.Text))
+	if do.linksOnly {
 		out.Text = ""
+	}
+	meta := res.Metadata()
+	out.Excerpt, out.SiteName, out.Lang, out.PublishedTime = meta.Excerpt, meta.SiteName, meta.Lang, meta.PublishedTime
+	md := export.Markdown(res)
+	out.EstTokens = len(md) / 4
+	m := pageLines(md, do.paging.offset, do.paging.limit)
+	t := pageLines(out.Text, do.paging.offset, do.paging.limit)
+	out.Markdown, out.Text = m.body, t.body
+	out.TotalChars = m.total
+	out.Truncated = m.end < m.total || t.end < t.total
+	if m.end < m.total {
+		out.NextOffset = &m.end
+	}
+	if t.end < t.total {
+		out.TextNextOffset = &t.end
 	}
 	for _, l := range res.Links {
 		out.Links = append(out.Links, dumpLink{l.N, l.URL, l.Text})
