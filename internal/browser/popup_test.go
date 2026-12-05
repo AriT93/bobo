@@ -255,17 +255,17 @@ func TestAppLinkReported(t *testing.T) {
 func TestAppScheme(t *testing.T) {
 	for raw, want := range map[string]bool{
 		"com-okta-authenticator:/deviceChallenge?x=1": true,
-		"okta-verify://x":                             true,
-		"msauth://code":                               true,
-		"https://example.com":                         false,
-		"HTTP://example.com":                          false,
-		"data:text/html,x":                            false,
-		"about:blank":                                 false,
-		"javascript:void(0)":                          false,
-		"blob:https://x/1":                            false,
-		"chrome-error://chromewebdata/":               false,
-		"/relative":                                   false,
-		"1bad:x":                                      false,
+		"okta-verify://x":               true,
+		"msauth://code":                 true,
+		"https://example.com":           false,
+		"HTTP://example.com":            false,
+		"data:text/html,x":              false,
+		"about:blank":                   false,
+		"javascript:void(0)":            false,
+		"blob:https://x/1":              false,
+		"chrome-error://chromewebdata/": false,
+		"/relative":                     false,
+		"1bad:x":                        false,
 	} {
 		if got := appScheme(raw); got != want {
 			t.Errorf("appScheme(%q) = %v", raw, got)
