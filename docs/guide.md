@@ -214,6 +214,33 @@ Credentials stay in memory for the session, per origin.
 `$XDG_STATE_HOME/bobo/profile`. Without it, each run starts with a fresh
 profile.
 
+### Sign in in a Chrome window
+
+Use visible Chrome for an SSO or passkey sign-in that needs a desktop.
+
+```sh
+bobo -login https://example.org/
+bobo -profile default https://example.org/
+```
+
+Sign in and close the Chrome window before starting the second command.
+`-login` opens a blank tab when you omit the URL. It uses the default
+profile unless you set `-profile DIR` or `general.profile`. It refuses
+`-private`, including `BOBO_PRIVATE=1`. A full Chrome or Chromium binary
+is required. Use `-chrome PATH` to override detection.
+
+In bobo, press `B` on a web page while using a persistent profile. bobo
+stops headless Chromium, opens the page in visible Chrome, and reloads it
+in bobo after you close Chrome.
+
+On Linux, visible sign-in needs `DISPLAY` or `WAYLAND_DISPLAY`. For a
+machine without a display, sign in on another machine with `-login`,
+close Chrome and stop bobo on both machines, then copy
+`~/.local/state/bobo/profile` to the destination's bobo state directory.
+Use `$XDG_STATE_HOME/bobo/profile` if set. Keep the profile directory
+private. It contains session cookies. Sites may require a new sign-in
+after a move.
+
 ## Markdown, Org and PDF documents
 
 bobo shows Markdown and Org files as formatted pages. It shows the whole
@@ -369,6 +396,7 @@ fails with "No usable sandbox!".
 | `-print-config` | Print the config in use and exit. | [config.md](config.md) |
 | `-private` | Do not read or write history. | [History](#history-and-resume) |
 | `-profile DIR` | Keep cookies in DIR. | [Keep a session](#keep-a-session) |
+| `-login [URL]` | Sign in in visible Chrome, then exit when it closes. | [Sign in in a Chrome window](#sign-in-in-a-chrome-window) |
 | `-search URL` | Search URL with one `%s`. | [Search](#search) |
 | `-select CSS` | With `-dump`, render only matching elements. | [agents.md](agents.md) |
 | `-serve` | Run the warm browser daemon. | [agents.md](agents.md#warm-browser-daemon) |

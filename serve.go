@@ -42,6 +42,10 @@ func runServe(bopts browser.Options, idle time.Duration) error {
 // for live loads. The request's credentials last only for that request.
 func warmHandler(host *browser.Host, archives archive.Client) warm.Handler {
 	return func(ctx context.Context, req warm.Request) warm.Response {
+		if req.ReleaseProfile {
+			// NewHost always uses an ephemeral profile. No release is needed.
+			return warm.Response{}
+		}
 		var out, errb bytes.Buffer
 		err := warmDump(host, req, &out, &errb, archives)
 		resp := warm.Response{Stdout: out.Bytes(), Stderr: errb.Bytes()}

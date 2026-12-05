@@ -12,6 +12,7 @@ A test checks that every key in that help screen appears here.
 | `↑` `↓`, `tab` in the `o` prompt | Pick a history match. `enter` opens it. |
 | `H`, `backspace` | Back. The page comes from memory. |
 | `L` | Forward. |
+| `B` | Sign in on the current page in visible Chrome. Requires a persistent profile. Closing Chrome reloads the page in bobo. |
 | `R` | Fetch a fresh copy. Works only online. |
 | `r` | Toggle reader and page view. For Markdown and Org, toggle formatted text and source. |
 | `A` | Open the Wayback copy of the selected link or the current page. |
