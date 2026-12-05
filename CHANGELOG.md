@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
+First tagged release.
+
 ### Added
 
 - Read web pages in a keyboard-driven terminal reader with JavaScript support.

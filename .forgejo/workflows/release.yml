@@ -23,7 +23,7 @@ jobs:
           fi
           version="${TAG#v}"
           awk -v version="$version" \
-            '$0 == "## [" version "]" { found=1; next } found && /^## / { exit } found { print }' \
+            'index($0, "## [" version "]") == 1 { found=1; next } found && /^## / { exit } found { print }' \
             CHANGELOG.md > /tmp/release-notes
           if [ ! -s /tmp/release-notes ]; then
             echo "CHANGELOG.md has no section for $version" >&2
@@ -168,7 +168,7 @@ jobs:
           version="${TAG#v}"
           notes_file="$(mktemp)"
           awk -v version="$version" \
-            '$0 == "## [" version "]" { found=1; next } found && /^## / { exit } found { print }' \
+            'index($0, "## [" version "]") == 1 { found=1; next } found && /^## / { exit } found { print }' \
             CHANGELOG.md > "$notes_file"
           if [ ! -s "$notes_file" ]; then
             echo "CHANGELOG.md has no section for $version" >&2
