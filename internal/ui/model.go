@@ -21,6 +21,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/history"
+	"git.turetzky.org/ari/bobo/internal/tour"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
@@ -74,6 +75,10 @@ type Config struct {
 	// History records visits and reading positions across runs and feeds
 	// open-prompt completion. Nil (private mode) disables both.
 	History *history.Store
+	// Tour is the read-later queue for t and the . key. Nil disables both.
+	Tour *tour.Store
+	// StartTour opens the head of the tour on start (-tour).
+	StartTour bool
 }
 
 type inputKind int
@@ -86,6 +91,7 @@ const (
 	inputAuthUser    // HTTP auth username prompt
 	inputAuthPass    // HTTP auth password prompt (masked)
 	inputAuthConfirm // confirm sending a password over plain http
+	inputTour        // t: link numbers to queue
 )
 
 const maxHistory = 50
@@ -155,6 +161,8 @@ type Model struct {
 	clip   *clipCheck // tmux clipboard check, made on the first copy under tmux
 
 	compl completion // open-prompt history completion
+
+	tourLen int // queued tour items, as of the last read
 }
 
 var (
@@ -183,6 +191,7 @@ func New(cfg Config) Model {
 		matchLine: -1,
 		lastItem:  map[string]string{},
 		img:       newImageState(cfg.Images, cfg.ImageFetcher),
+		tourLen:   cfg.Tour.Len(),
 	}
 	m.vp.MouseWheelEnabled = true
 	return m
@@ -193,6 +202,9 @@ func (m Model) Init() tea.Cmd {
 	probe := m.img.probe()
 	if m.cfg.Auth != nil {
 		probe = tea.Batch(probe, m.cfg.Auth.wait())
+	}
+	if m.cfg.StartTour {
+		return tea.Batch(probe, func() tea.Msg { return tourStartMsg{} })
 	}
 	if m.cfg.StartURL == "" {
 		return probe
@@ -517,6 +529,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case startMsg:
 		return m, m.load(m.cfg.StartURL, false)
+	case tourStartMsg:
+		return m, m.tourNext()
 
 	case loadedMsg:
 		if msg.loader != nil && m.loader == nil {
@@ -526,6 +540,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil // superseded
 		}
 		m.loading = false
+		m.tourLen = m.cfg.Tour.Len() // -later may have added items
 		if msg.err != nil {
 			if errors.Is(msg.err, secrets.ErrNotInstalled) || errors.Is(msg.err, secrets.ErrNotSignedIn) {
 				m.setStatus(loginErrText(msg.err), true)
@@ -650,6 +665,8 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case inputFind:
 			m.findTerm = val
 			m.findNext(1, true)
+		case inputTour:
+			m.queueLinks(val)
 		}
 		return m, nil
 	}
@@ -814,6 +831,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.startInput(inputFollow, "follow: ", key)
 	case "P", "shift+p":
 		return m, m.startLogin()
+	case "t":
+		return m, m.startTour()
+	case ".":
+		return m, m.tourNext()
 	case "y":
 		if u := m.yankTarget(); u != "" {
 			m.setStatus(m.copyStatus(u))
@@ -1033,8 +1054,11 @@ func (m Model) View() tea.View {
 		bottom = styleDim.Render(truncate("loading "+target+" … (esc cancels)", m.width))
 	default:
 		right := ""
+		if m.tourLen > 0 {
+			right = fmt.Sprintf(" tour %d", m.tourLen)
+		}
 		if m.cur != nil {
-			right = fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
+			right += fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
 		}
 		left := m.status
 		if left == "" {
@@ -1101,6 +1125,8 @@ const helpText = `Keys
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
   y                copy the selected link, or the page URL
+  t                queue links to read later: 3, 3-5, 3,7 or * for all
+  .                open the next queued link and remove it from the tour
   v / V            visual character / whole-line selection; repeat or esc cancels
   h j k l          move visual cursor; w b e words; 0 $ line edges
   gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find
