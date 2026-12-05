@@ -10,6 +10,7 @@ width = 80             # maximum text width; -width
 profile = ""           # cookie directory, "default", or "" for none; -profile
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+opener = "xdg-open"    # command for x; $BOBO_OPENER
 
 [search]
 # Input that is not a URL, file, or host. One %s gets the query.
@@ -21,3 +22,10 @@ default = "https://html.duckduckgo.com/html/?q=%s"   # -search, $BOBO_SEARCH
 so = "https://stackoverflow.com/search?q=%s"
 mdn = "https://developer.mozilla.org/en-US/search?q=%s"
 gh = ""
+
+[commands]
+# Press ! and the digit. input is text (the view), selection, or none.
+# {url}, {title}, and {file} (a temp file with the input) are quoted for sh.
+1 = { name = "speak", run = "piper -m en_US-amy-medium --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
+2 = { name = "mpv", run = "mpv {url}", input = "none" }
+3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
