@@ -2,6 +2,7 @@ package pagecache
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -176,5 +177,28 @@ func TestLocalFilesNeverCached(t *testing.T) {
 	p.Save(u, "", capture(u, time.Now()))
 	if _, err := os.Stat(p.Dir); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("cache written for a local file: %v", err)
+	}
+}
+
+// The first saves into a new cache race to create the lock file. On macOS,
+// openat(O_CREAT) can fail with ENOENT for the losers of that race.
+func TestConcurrentFirstSavesAllLand(t *testing.T) {
+	now := time.Now()
+	for round := range 10 {
+		p := Policy{Dir: filepath.Join(t.TempDir(), "bobo"), MaxAge: time.Hour, MaxBytes: 64 << 10}
+		var wg sync.WaitGroup
+		for i := range 12 {
+			wg.Go(func() {
+				u := fmt.Sprintf("https://example.test/%d", i)
+				p.Save(u, "", capture(u, now))
+			})
+		}
+		wg.Wait()
+		for i := range 12 {
+			u := fmt.Sprintf("https://example.test/%d", i)
+			if hit, err := p.Lookup(u, "", false); hit == nil || err != nil {
+				t.Fatalf("round %d: save of %s lost: %v %v", round, u, hit, err)
+			}
+		}
 	}
 }
