@@ -48,7 +48,7 @@ func runCmd(t *testing.T, m Model, cmd tea.Cmd) Model {
 
 func TestPipeSelection(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out")
-	m := keys(visualModel("alpha beta", "gamma"), "v", "e")
+	m := keys(visualModel("alpha beta", "gamma"), "v", "v", "e")
 	m, _ = press(m, "|")
 	if m.inputKind != inputPipe || !strings.Contains(m.input.Prompt, "selection") {
 		t.Fatalf("pipe prompt not open: %v %q", m.inputKind, m.input.Prompt)

@@ -15,6 +15,7 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/config"
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/lsp"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
@@ -239,18 +240,25 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		s.commands[int(k[0]-'0')] = uc
 	}
 	s.lsp = map[string]lsp.Server{}
-	for _, lang := range slices.Sorted(maps.Keys(f.LSP)) {
-		c := f.LSP[lang]
+	for _, name := range slices.Sorted(maps.Keys(f.LSP)) {
+		c := f.LSP[name]
+		lang := docs.LangKey(name) // [lsp.ruby] and [lsp.rb] are one language
+		if _, dup := s.lsp[lang]; dup {
+			return nil, bad("lsp."+name, "names the same language as another [lsp] entry")
+		}
 		srv := lsp.Defaults[lang]
 		srv.Command = c.Command
 		if len(c.Markers) > 0 {
 			srv.Markers = c.Markers
 		}
+		if c.LanguageID != "" {
+			srv.LanguageID = c.LanguageID
+		}
 		if srv.LanguageID == "" {
-			srv.LanguageID = lang
+			srv.LanguageID = docs.LangName(lang)
 		}
 		if len(c.Command) > 0 && strings.TrimSpace(c.Command[0]) == "" {
-			return nil, bad("lsp."+lang+".command", "the first word names the server program")
+			return nil, bad("lsp."+name+".command", "the first word names the server program")
 		}
 		s.lsp[lang] = srv
 	}

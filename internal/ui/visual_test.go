@@ -35,11 +35,11 @@ func TestVisualMotions(t *testing.T) {
 		keys []string
 		want string
 	}{
-		{[]string{"v", "l", "j"}, "abc\nde"},
+		{[]string{"v", "v", "l", "j"}, "abc\nde"},
 		{[]string{"V", "j"}, "abc\ndef"},
-		{[]string{"v", "G", "0"}, "abc\nd"},
-		{[]string{"v", "j", "l", "g", "g"}, "a"},
-		{[]string{"v", "$"}, "abc"},
+		{[]string{"v", "v", "G", "0"}, "abc\nd"},
+		{[]string{"v", "v", "j", "l", "g", "g"}, "a"},
+		{[]string{"v", "v", "$"}, "abc"},
 	} {
 		m := keys(visualModel("abc", "def"), tc.keys...)
 		if got := m.selectionText(); got != tc.want {
@@ -50,7 +50,7 @@ func TestVisualMotions(t *testing.T) {
 		k    string
 		want string
 	}{{"w", "one t"}, {"e", "one"}} {
-		m := keys(visualModel("one two"), "v", tc.k)
+		m := keys(visualModel("one two"), "v", "v", tc.k)
 		if got := m.selectionText(); got != tc.want {
 			t.Errorf("%s: %q", tc.k, got)
 		}
@@ -108,7 +108,7 @@ func TestVisualStyledCJK(t *testing.T) {
 	}
 }
 func TestVisualFind(t *testing.T) {
-	m := keys(visualModel("abc", "target"), "v", "/")
+	m := keys(visualModel("abc", "target"), "v", "v", "/")
 	mm, _ := m.Update(tea.PasteMsg{Content: "target"})
 	m = keys(mm.(Model), "enter")
 	if m.selectionText() != "abc\nt" {
@@ -129,8 +129,48 @@ func TestVisualViewportAndReverse(t *testing.T) {
 	}
 	m = keys(m, "esc")
 	m.vp.SetYOffset(4)
-	m = keys(m, "v", "k", "0")
+	m = keys(m, "v", "v", "k", "0")
 	if m.selectionText() != "b\nc" {
 		t.Fatal(m.selectionText())
+	}
+}
+
+// v alone is a cursor: moving and finding select nothing until v or V
+// anchors a selection at the cursor. esc drops a selection, then exits.
+func TestVisualCursorMode(t *testing.T) {
+	m := keys(visualModel("abc", "def", "target here"), "v", "/")
+	mm, _ := m.Update(tea.PasteMsg{Content: "here"})
+	m = keys(mm.(Model), "enter")
+	if m.hasSelection() || m.visual.cursor != (textPoint{2, 7}) {
+		t.Fatalf("cursor mode selected or missed the match: %v %+v", m.hasSelection(), m.visual.cursor)
+	}
+	if got := m.visualLine(0, "abc"); got != "abc" {
+		t.Errorf("a line away from the cursor is styled: %q", got)
+	}
+	if got := ansi.Strip(m.visualLine(2, "target here")); got != "target here" {
+		t.Errorf("cursor line text changed: %q", got)
+	}
+	m, cmd := press(m, "y")
+	if cmd != nil || !m.statusErr || !strings.Contains(m.status, "nothing selected") {
+		t.Fatalf("y without a selection: %q", m.status)
+	}
+	m = keys(m, "v", "e")
+	if got := m.selectionText(); got != "here" {
+		t.Fatalf("selection from the cursor = %q", got)
+	}
+	m = keys(m, "V")
+	if got := m.selectionText(); got != "target here" || !m.visual.linewise {
+		t.Fatalf("V should switch to lines: %q", got)
+	}
+	m = keys(m, "esc")
+	if !m.visual.active || m.hasSelection() || m.visual.cursor != (textPoint{2, 10}) {
+		t.Fatalf("esc should keep the cursor: %+v", m.visual)
+	}
+	m = keys(m, "esc")
+	if m.visual.active {
+		t.Fatal("second esc did not exit")
+	}
+	if m = keys(m, "V"); !m.hasSelection() || m.selectionText() != "abc" {
+		t.Fatalf("V from reading selects the top line: %q", m.selectionText())
 	}
 }

@@ -167,7 +167,7 @@ func (m *Model) pageText() string {
 		return strings.Join(m.cur.res.Plain, "\n")
 	}
 	saved := m.visual
-	m.visual = visualSelection{active: true, linewise: true, cursor: textPoint{line: len(m.cur.res.Plain) - 1}}
+	m.visual = visualSelection{active: true, selecting: true, linewise: true, cursor: textPoint{line: len(m.cur.res.Plain) - 1}}
 	text := m.selectionText()
 	m.visual = saved
 	return text
@@ -180,7 +180,7 @@ func (m *Model) startPipe() tea.Cmd {
 		return nil
 	}
 	prompt := "| "
-	if m.visual.active {
+	if m.hasSelection() {
 		prompt = "| (selection) "
 	}
 	return m.startInput(inputPipe, prompt, "")
@@ -193,7 +193,7 @@ func (m *Model) runPipe(script string) tea.Cmd {
 		return nil
 	}
 	text := m.pageText()
-	if m.visual.active {
+	if m.hasSelection() {
 		text = m.selectionText()
 		m.visual = visualSelection{}
 		m.refresh()
@@ -214,8 +214,8 @@ func (m *Model) runSlot(d int) tea.Cmd {
 	var text string
 	switch c.Input {
 	case InputSelection:
-		if !m.visual.active {
-			m.setStatus(c.Name+": select text with v first", true)
+		if !m.hasSelection() {
+			m.setStatus(c.Name+": select text with v v first", true)
 			return nil
 		}
 		text = m.selectionText()

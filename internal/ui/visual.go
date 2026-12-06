@@ -14,28 +14,55 @@ import (
 )
 
 type textPoint struct{ line, col int }
+
+// visualSelection is the cursor mode that v starts. The cursor moves
+// without selecting; selecting is set once v or V marks an anchor.
 type visualSelection struct {
-	active, linewise, pendingG bool
-	anchor, cursor             textPoint
+	active, selecting, linewise, pendingG bool
+	anchor, cursor                        textPoint
 }
 
-func (m *Model) startVisual(linewise bool) {
+// hasSelection reports whether text is selected, not just a cursor shown.
+func (m *Model) hasSelection() bool { return m.visual.active && m.visual.selecting }
+
+// startVisual starts cursor mode at the top of the view. selectLines
+// (V) also selects the cursor's line at once.
+func (m *Model) startVisual(selectLines bool) {
 	if m.cur == nil || m.cur.res == nil || len(m.cur.res.Plain) == 0 {
 		return
 	}
 	p := textPoint{line: min(max(m.vp.YOffset()-m.headerLines(), 0), len(m.cur.res.Plain)-1)}
-	m.visual = visualSelection{active: true, linewise: linewise, anchor: p, cursor: p}
 	if m.cur.res.DocType == docs.Source {
 		p.col = m.cur.res.SourceGutter
-		m.visual.anchor, m.visual.cursor = p, p
-		m.setStatus("visual: gd definition · y text · esc cancels", false)
-	} else {
-		m.setStatus("visual: y text · Y Org · M Markdown · a inbox · esc cancels", false)
 	}
+	m.visual = visualSelection{active: true, anchor: p, cursor: p}
+	if selectLines {
+		m.startSelection(true)
+		return
+	}
+	m.cursorStatus()
 	m.refresh()
 }
 
+// startSelection anchors a selection at the cursor.
+func (m *Model) startSelection(linewise bool) {
+	m.visual.selecting, m.visual.linewise, m.visual.anchor = true, linewise, m.visual.cursor
+	m.setStatus("select: y text · Y Org · M Markdown · a inbox · | pipe · esc cursor", false)
+	m.refresh()
+}
+
+func (m *Model) cursorStatus() {
+	if m.cur.res.DocType == docs.Source {
+		m.setStatus("cursor: gd definition · v select · V lines · esc exits", false)
+	} else {
+		m.setStatus("cursor: v select · V lines · esc exits", false)
+	}
+}
+
 func (m *Model) visualBounds(line int) (int, int) {
+	if !m.visual.selecting {
+		return 0, 0
+	}
 	a, b := m.visual.anchor, m.visual.cursor
 	if a.line > b.line || a.line == b.line && a.col > b.col {
 		a, b = b, a
@@ -61,8 +88,16 @@ func (m *Model) visualLine(line int, styled string) string {
 	lo, hi := m.visualBounds(line)
 	r := []rune(m.cur.res.Plain[line])
 	if lo == hi {
-		if line == m.visual.cursor.line && len(r) == 0 {
+		c := m.visual.cursor.col
+		switch {
+		case line != m.visual.cursor.line:
+			return styled
+		case len(r) == 0:
 			return styleSel.Underline(true).Render(" ")
+		case c < len(r):
+			// Cursor only: mark the one cell under it.
+			left, right := ansi.StringWidth(string(r[:c])), ansi.StringWidth(string(r[:c+1]))
+			return ansi.Cut(styled, 0, left) + styleSel.Underline(true).Render(string(r[c:c+1])) + ansi.Cut(styled, right, ansi.StringWidth(styled))
 		}
 		return styled
 	}
@@ -125,11 +160,39 @@ func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
 		v.pendingG = false
 	}
 	switch key {
-	case "esc", "ctrl+g", "v", "V", "shift+v":
-		m.visual = visualSelection{}
-		m.setStatus("", false)
+	case "esc", "ctrl+g":
+		if v.selecting {
+			v.selecting = false
+			m.cursorStatus()
+		} else {
+			m.visual = visualSelection{}
+			m.setStatus("", false)
+		}
 		m.refresh()
 		return m, nil
+	case "v", "V", "shift+v":
+		// v and V start a selection; the same key again drops it, the
+		// other one switches between characters and lines.
+		lines := key != "v"
+		switch {
+		case !v.selecting:
+			m.startSelection(lines)
+		case v.linewise == lines:
+			v.selecting = false
+			m.cursorStatus()
+			m.refresh()
+		default:
+			v.linewise = lines
+			m.refresh()
+		}
+		return m, nil
+	case "y", "Y", "shift+y", "M", "shift+m", "a":
+		if !v.selecting {
+			m.setStatus("nothing selected: v starts a selection", true)
+			return m, nil
+		}
+	}
+	switch key {
 	case "y", "Y", "shift+y", "M", "shift+m":
 		text := m.selectionText()
 		kind := "text"

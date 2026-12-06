@@ -523,3 +523,44 @@ func TestSecretsProviderPrecedence(t *testing.T) {
 		t.Fatalf("empty provider flag: %v", err)
 	}
 }
+
+// [lsp] keys may be any chroma name or alias. They map to the key a
+// source file reports, and an unknown language gets its own languageId.
+func TestConfigLSP(t *testing.T) {
+	resetUI(t)
+	path := writeConfig(t, `
+[lsp.ruby]
+command = ["ruby-lsp"]
+
+[lsp.TypeScript]
+command = ["deno", "lsp"]
+markers = ["deno.json"]
+
+[lsp.kotlin]
+command = ["kotlin-language-server"]
+
+[lsp.c]
+command = []
+`)
+	s, err := loadSettings(map[string]bool{"config": true}, flagValues{config: path}, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.lsp["rb"]; !reflect.DeepEqual(got.Command, []string{"ruby-lsp"}) || got.LanguageID != "ruby" || got.Markers[0] != "Gemfile" {
+		t.Errorf("ruby = %+v", got)
+	}
+	if got := s.lsp["ts"]; got.Command[0] != "deno" || got.LanguageID != "typescript" || !reflect.DeepEqual(got.Markers, []string{"deno.json"}) {
+		t.Errorf("typescript = %+v", got)
+	}
+	if got := s.lsp["kotlin"]; got.LanguageID != "kotlin" {
+		t.Errorf("kotlin = %+v", got)
+	}
+	if got, ok := s.lsp["c"]; !ok || len(got.Command) != 0 {
+		t.Errorf("c should be off: %+v", got)
+	}
+
+	dup := writeConfig(t, "[lsp.ruby]\ncommand = [\"a\"]\n[lsp.rb]\ncommand = [\"b\"]\n")
+	if _, err := loadSettings(map[string]bool{"config": true}, flagValues{config: dup}, func(string) string { return "" }); err == nil {
+		t.Error("[lsp.ruby] and [lsp.rb] together should fail")
+	}
+}

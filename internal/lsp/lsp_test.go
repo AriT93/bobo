@@ -180,3 +180,42 @@ func TestGopls(t *testing.T) {
 		t.Fatalf("locs = %+v", locs)
 	}
 }
+
+// TestInstalledServers runs Ruby and TypeScript servers when installed.
+func TestInstalledServers(t *testing.T) {
+	if testing.Short() {
+		t.Skip("short")
+	}
+	cases := []struct {
+		lang, server, file, text string
+		pos                      Position
+		target                   string
+		line                     int
+	}{
+		{"rb", "solargraph", "a.rb", "def helper\n  1\nend\n\nhelper\n", Position{Line: 4, Character: 2}, "a.rb", 0},
+		{"ts", "typescript-language-server", "a.ts", "export function helper(): number { return 1 }\n\nhelper()\n", Position{Line: 2, Character: 2}, "a.ts", 0},
+	}
+	for _, c := range cases {
+		t.Run(c.lang, func(t *testing.T) {
+			if _, err := exec.LookPath(c.server); err != nil {
+				t.Skip(c.server + " not installed")
+			}
+			dir := t.TempDir()
+			path := filepath.Join(dir, c.file)
+			if err := os.WriteFile(path, []byte(c.text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			m := &Manager{}
+			defer m.Close()
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			locs, err := m.Definition(ctx, c.lang, path, c.text, c.pos)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(locs) == 0 || filepath.Base(URIPath(locs[0].URI)) != c.target || locs[0].Range.Start.Line != c.line {
+				t.Fatalf("locs = %+v", locs)
+			}
+		})
+	}
+}

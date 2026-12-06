@@ -67,18 +67,22 @@ A test checks that every key in that help screen appears here.
 
 ## Visual mode
 
+`v` shows a cursor. Moving it selects nothing until you press `v` or `V`
+again, which anchors a selection at the cursor.
+
 | Key | Action |
 |---|---|
-| `v` | Start a character selection. Press `v` again or `esc` to cancel. |
-| `V` | Start a whole-line selection. |
+| `v` | Show a cursor. In cursor mode, start a character selection at the cursor. In a character selection, drop it. |
+| `V` | Start a whole-line selection, from reading or from the cursor. In a line selection, drop it. |
+| `esc` | Drop the selection and keep the cursor. With no selection, leave cursor mode. |
 | `h` `j` `k` `l` | Move the cursor by character or line. |
 | `w` `b` `e` | Move by word. |
 | `0` `$` | Move to the start or end of the line. |
-| `gg`, `G` | Extend to the top or bottom. |
-| `ctrl+d`, `ctrl+u` | Extend by half a page. |
-| `/` | Extend to a find match. |
+| `gg`, `G` | Move to the top or bottom. |
+| `ctrl+d`, `ctrl+u` | Move by half a page. |
+| `/` | Move to a find match. |
 | `gd` | In source code, go to the definition of the symbol under the cursor. Needs a language server (see the guide). `H` returns. |
-| `y` | Copy the selection as text. |
+| `y` | Copy the selection as text. Needs a selection. |
 | `Y` | Copy it as an Org quote. |
 | `M` | Copy it as a Markdown quote. |
 | `a` | Append it as an Org quote to the inbox file. |

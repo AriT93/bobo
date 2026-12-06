@@ -201,22 +201,34 @@ file with the input. bobo removes it when the command ends.
 
 ## `[lsp]`
 
-Language servers for `gd` in source files. Keys are language names:
-`go`, `c`, `cpp`, `rust`, `python`, `ts`, `js`, `zig` or `lua`. Another
-name, such as `java` or `kotlin`, adds a language. `bobo -dump -json
-FILE` shows the name bobo uses for a file as `source_lang`.
+Language servers for `gd` in source files. A key is any name or alias
+the highlighter knows for the language: `ruby` and `rb` are the same,
+as are `typescript` and `ts`. The guide lists the languages with a
+default server. Another language, such as `java` or `kotlin`, needs only
+a `command`. `bobo -dump -json FILE` shows the name bobo uses for a file
+as `source_lang`.
 
 | Field | Default | Meaning |
 |---|---|---|
 | `command` | see the guide | The server and its arguments. `[]` turns the language off. |
 | `markers` | see the guide | Files that mark the workspace root, nearest first. |
+| `language_id` | from the language | The LSP `languageId` sent with the file, if the server expects another one. |
+
+The server must speak LSP over stdin and stdout. Many need an argument
+for that, such as `stdio` or `--stdio`.
 
 ```toml
+[lsp.ruby]
+command = ["ruby-lsp"]        # instead of solargraph
+
 [lsp.python]
 command = ["basedpyright-langserver", "--stdio"]
 
+[lsp.kotlin]
+command = ["kotlin-language-server"]
+
 [lsp.c]
-command = []   # no clangd for C
+command = []                  # no clangd for C
 ```
 
 ## `[[site]]`
