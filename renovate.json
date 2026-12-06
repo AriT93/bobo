@@ -4,9 +4,14 @@
   "automerge": true,
   "packageRules": [
     {
-      "description": "Keep the artifact uploader compatible with Forgejo",
-      "matchManagers": ["github-actions"],
-      "matchPackageNames": ["actions/upload-artifact"],
+      "description": "Keep the artifact actions compatible with Forgejo: v4+ use a backend Forgejo lacks, and download must match upload",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "actions/upload-artifact",
+        "actions/download-artifact"
+      ],
       "enabled": false
     }
   ]
