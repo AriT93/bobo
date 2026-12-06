@@ -28,6 +28,7 @@ type commandMode int
 const (
 	commandHelp commandMode = iota
 	commandVersion
+	commandCompletion
 	commandHistory
 	commandLogin
 	commandConfig
@@ -43,6 +44,8 @@ const (
 type options struct {
 	command commandMode
 	cfg     *settings
+
+	completion string // the spec -completion prints
 
 	statePath        string
 	clearHistory     bool
@@ -114,6 +117,7 @@ func parseOptions(args []string) (options, error) {
 		offline      = flag.Bool("offline", false, "read pages only from disk cache, regardless of age")
 		noCache      = flag.Bool("no-cache", false, "disable disk cache reads and writes")
 		showVer      = flag.Bool("version", false, "print version and exit")
+		completion   = flag.String("completion", "", "print a shell completion spec and exit: carapace")
 		private      = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
 		historyList  = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
 		historyClear = flag.Bool("history-clear", false, "delete the history file and exit")
@@ -160,6 +164,12 @@ func parseOptions(args []string) (options, error) {
 	}
 	if *showVer {
 		return options{command: commandVersion}, nil
+	}
+	if set["completion"] {
+		if *completion != "carapace" {
+			return options{}, cliError{2, fmt.Errorf("-completion %q: supported shells are %s", *completion, strings.Join(completionShells, ", "))}
+		}
+		return options{command: commandCompletion, completion: carapaceSpec(flag)}, nil
 	}
 	if *historyList || *historyClear {
 		if (*historyList && *historyClear) || *dump || *serve || flag.NArg() > 0 || *later || *tourStart || *tourList || *tourClear {

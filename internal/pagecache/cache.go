@@ -55,7 +55,7 @@ const (
 )
 
 // docKinds are the document kinds stored as source text.
-var docKinds = map[string]docs.Kind{docs.Markdown.String(): docs.Markdown, docs.Org.String(): docs.Org, docs.Source.String(): docs.Source}
+var docKinds = map[string]docs.Kind{docs.Markdown.String(): docs.Markdown, docs.Org.String(): docs.Org, docs.Source.String(): docs.Source, docs.Man.String(): docs.Man}
 
 // bodyFile names the file holding the page body for m.
 func (m metadata) bodyFile() string {
@@ -148,7 +148,7 @@ func (p Policy) Save(requested, waitFor string, page *browser.Page) {
 	body, kind := page.HTML, ""
 	switch page.Doc.Kind {
 	case docs.HTML:
-	case docs.Markdown, docs.Org, docs.Source:
+	case docs.Markdown, docs.Org, docs.Source, docs.Man:
 		// Store the source; the converted page is rebuilt on a hit.
 		body, kind = page.Doc.Source, page.Doc.Kind.String()
 	default:

@@ -342,7 +342,7 @@ Use `$XDG_STATE_HOME/bobo/profile` if set. Keep the profile directory
 private. It contains session cookies. Sites may require a new sign-in
 after a move.
 
-## Markdown, Org, source and PDF documents
+## Markdown, Org, source, man page and PDF documents
 
 bobo shows Markdown and Org files as formatted pages. It shows the whole
 document, without Readability. `r` toggles the source text.
@@ -434,6 +434,25 @@ off a server. Remote files have no definitions. A language server
 loads the project's build setup: gopls runs `go list`, which can
 download the Go toolchain that `go.mod` names. Use `gd` in code you
 trust.
+
+### Man pages
+
+`man:NAME` or `man:NAME(SECTION)` opens the page `man` finds. A local man
+page file opens the same way: `.1` to `.9` with an optional suffix
+(`.3p`), `.n`, `.l`, `.man`, and any of them gzip-compressed.
+
+```sh
+bobo man:ls
+bobo 'man:printf(3)'
+bobo /usr/share/man/man1/ls.1
+```
+
+`mandoc` formats the page. References to other pages, such as `ctype(3)`
+or `git-add(1)`, are numbered links. Without `mandoc`, `groff` formats
+plain text with no links. macOS ships `mandoc`. On Debian, install the
+`mandoc` package for links. `r` shows the roff source. Remote files with
+a man page extension, or the `application/x-troff-man` content type, open
+the same way.
 
 ### PDFs
 
@@ -543,6 +562,7 @@ fails with "No usable sandbox!".
 | `-center` | Center the text column. | [Reading width](#reading-width) |
 | `-chrome PATH` | Chromium or Chrome binary. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
 | `-colors DEPTH` | Color depth. | [Images and colors](#images-and-colors) |
+| `-completion carapace` | Print a carapace spec and exit. | [README](../README.md#shell-completion) |
 | `-config PATH` | Config file, or `none`. | [config.md](config.md) |
 | `-controls` | With `-dump`, list numbered links and form controls. | [agents.md](agents.md#forms-and-controls) |
 | `-do ACTIONS` | With `-dump`, run actions on the page, then print it. | [agents.md](agents.md#forms-and-controls) |

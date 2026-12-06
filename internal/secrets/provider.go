@@ -1,6 +1,9 @@
 package secrets
 
-import "os/exec"
+import (
+	"os/exec"
+	"slices"
+)
 
 const (
 	ProviderAuto         = "auto"
@@ -12,13 +15,12 @@ const (
 	ProviderKeePassXCCLI = "keepassxc-cli"
 )
 
+// Providers lists the named providers, without ProviderAuto.
+var Providers = []string{Provider1Password, ProviderKeePassXC, ProviderKeePassXCCLI, ProviderBitwarden, ProviderPass, ProviderGopass}
+
 // ValidProvider reports whether name is a supported provider preference.
 func ValidProvider(name string) bool {
-	switch name {
-	case ProviderAuto, Provider1Password, ProviderKeePassXC, ProviderKeePassXCCLI, ProviderBitwarden, ProviderPass, ProviderGopass:
-		return true
-	}
-	return false
+	return name == ProviderAuto || slices.Contains(Providers, name)
 }
 
 // NewVault selects the provider for this TUI session. Auto keeps 1Password

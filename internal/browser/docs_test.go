@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -89,5 +90,27 @@ func TestLocalDocument(t *testing.T) {
 	f.Close()
 	if _, ok, err := LocalDocument("file://" + filepath.ToSlash(big)); !ok || !errors.Is(err, ErrTooLarge) {
 		t.Fatalf("size cap: %v %v", ok, err)
+	}
+}
+
+func TestLocalManPage(t *testing.T) {
+	if _, err := exec.LookPath("mandoc"); err != nil {
+		t.Skip("mandoc not installed")
+	}
+	if _, err := docs.FindManPage(context.Background(), "ls", "1"); err != nil {
+		t.Skip("no ls(1) man page:", err)
+	}
+	p, ok, err := LocalDocument("man:ls(1)#DESCRIPTION")
+	if !ok || err != nil {
+		t.Fatalf("%v %v", ok, err)
+	}
+	if p.Doc.Kind != docs.Man || p.URL != "man:ls(1)" || p.Title != "ls(1)" || !strings.Contains(p.HTML, `id="DESCRIPTION"`) {
+		t.Errorf("page = %q %q %s", p.URL, p.Title, p.Doc.Kind)
+	}
+	if _, ok, err := LocalDocument("man:no-such-page-bobo"); !ok || err == nil || !strings.Contains(err.Error(), "no manual entry") {
+		t.Errorf("missing page: %v %v", ok, err)
+	}
+	if _, ok, err := LocalDocument("man:-k"); !ok || err == nil {
+		t.Errorf("bad URL: %v %v", ok, err)
 	}
 }

@@ -52,11 +52,26 @@ macOS installer, with Go and the Xcode Command Line Tools:
 ```
 
 The package is a universal binary for Apple Silicon and Intel. It needs
-macOS 12 or later and installs `/usr/local/bin/bobo`. Install Chrome or
+macOS 12 or later and installs `/usr/local/bin/bobo` and the `bobo(1)`
+man page. Install Chrome or
 Chromium separately. To sign it, set `BIN_SIGN_IDENTITY` and
 `PKG_SIGN_IDENTITY`. `sudo ./packaging/macos/uninstall.sh` removes it.
 
 The version comes from `git describe --tags --always --dirty`.
+
+### Shell completion
+
+bobo prints a [carapace](https://carapace.sh) spec. Carapace loads specs
+from its user config directory:
+
+```sh
+# macOS
+bobo -completion carapace > ~/Library/Application\ Support/carapace/specs/bobo.yaml
+# Linux
+bobo -completion carapace > "${XDG_CONFIG_HOME:-$HOME/.config}/carapace/specs/bobo.yaml"
+```
+
+Rerun it after upgrading so new flags complete.
 
 ## Quick start
 
@@ -67,6 +82,7 @@ bobo rust borrow checker          # search
 bobo wk: typewriter               # search Wikipedia
 bobo README.md                    # read a Markdown file
 bobo manual.pdf                   # read a PDF
+bobo man:ls                       # read a man page
 ```
 
 In the reader:
@@ -125,8 +141,9 @@ As root, for example in a container, add `-no-sandbox`.
 - [docs/agents.md](docs/agents.md): `-dump`, JSON fields and exit codes
   for scripts and coding agents.
 - [docs/release.md](docs/release.md): release steps and Homebrew tap notes.
-- `man bobo` after installing the Debian package, or
-  `man packaging/deb/bobo.1`.
+- `man bobo` after installing the Debian package or the macOS installer.
+  The tarballs carry `bobo.1`. In a checkout, `man packaging/deb/bobo.1`
+  or `bobo packaging/deb/bobo.1`.
 - [docs/linux-checks.md](docs/linux-checks.md): measured performance on
   the deck. `scripts/measure.sh` reproduces it.
 - [docs/PLAN.md](docs/PLAN.md): design notes.
