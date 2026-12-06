@@ -128,8 +128,10 @@ not wait.
 
 ### Copy quotes
 
-`v` starts a character selection. `V` starts a line selection. Move with
-`h j k l`, `w b e` and `0 $`. Then:
+`v` shows a cursor. Move it to where the quote starts with `h j k l`,
+`w b e`, `0 $` or `/`. Nothing is selected yet. Press `v` to start a
+character selection there, or `V` for whole lines, and move to the end.
+`V` from the page selects the top line at once. Then:
 
 - `y` copies plain text.
 - `Y` copies an Org quote with the title and source URL.
@@ -408,8 +410,8 @@ A link to another fragment of the same page moves without a reload.
 
 #### Go to definition
 
-In a local source file, press `v`, move the cursor onto a name, and
-press `gd`. bobo asks a language server where it is defined and opens
+In a local source file, press `v` for a cursor, move it onto a name
+(`/name` is quickest), and press `gd`. Nothing gets selected on the way. bobo asks a language server where it is defined and opens
 that file at the line. It works on `#include` and `import` lines too,
 when the server supports it. `H` comes back.
 

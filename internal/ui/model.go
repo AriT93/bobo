@@ -1576,9 +1576,10 @@ const helpText = `Keys
   x                open the selected link or page URL with BOBO_OPENER
   |                pipe the view (or visual selection) to a shell command
   ! then 1-9       run a command from [commands]; ctrl+c cancels one
-  v / V            visual character / whole-line selection; repeat or esc cancels
-  h j k l          move visual cursor; w b e words; 0 $ line edges
-  gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find
+  v                cursor: move without selecting; v again selects text, V lines
+  V                select whole lines; esc drops a selection, esc again exits
+  h j k l          move the cursor; w b e words; 0 $ line edges
+  gg G             cursor to top / bottom; ctrl+d ctrl+u half page; / moves to a find
   gd               in source code, go to the definition under the visual cursor
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set

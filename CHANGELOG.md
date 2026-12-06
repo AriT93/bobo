@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Visual mode starts as a cursor: `v` shows it and moving selects nothing. `v` or `V` again starts a selection at the cursor, and `esc` drops the selection before leaving. `gd` and `/` work from the cursor without selecting the text in between.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
