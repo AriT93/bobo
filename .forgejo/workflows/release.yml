@@ -157,6 +157,11 @@ jobs:
       - uses: actions/download-artifact@v3
         with:
           path: dist
+      - name: Install jq
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq jq >/dev/null
+          jq --version
       - name: Checksum assets and create Forgejo release
         env:
           API_URL: ${{ github.api_url }}
