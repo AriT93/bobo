@@ -23,6 +23,35 @@ Verify a downloaded asset from the directory containing `SHA256SUMS`:
 sha256sum --check SHA256SUMS
 ```
 
+## Signing
+
+Releases are signed by the owner with the "bobo release signing" SSH key (ed25519, kept in 1Password).
+The public key is in `packaging/allowed_signers`. The agent identity never signs releases.
+
+Tag (from the owner's shell, 1Password asks for Touch ID):
+
+```sh
+git -c user.name=AriT93 -c user.email=arit93@gmail.com -c gpg.format=ssh \
+    -c user.signingkey="$HOME/.ssh/bobo-release.pub" \
+    -c gpg.ssh.program=/Applications/1Password.app/Contents/MacOS/op-ssh-sign \
+    tag -s vX.Y.Z -m "bobo X.Y.Z"
+git push origin vX.Y.Z
+```
+
+After the release publishes, sign the checksums and attach `SHA256SUMS.sig` to the release:
+
+```sh
+ssh-keygen -Y sign -n file -f ~/.ssh/bobo-release.pub SHA256SUMS   # writes SHA256SUMS.sig
+```
+
+## Verify a download
+
+```sh
+ssh-keygen -Y verify -f packaging/allowed_signers -I arit93@gmail.com -n file -s SHA256SUMS.sig < SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS        # macOS: shasum -a 256 -c --ignore-missing SHA256SUMS
+git tag -v vX.Y.Z                                # with gpg.ssh.allowedSignersFile=packaging/allowed_signers
+```
+
 ## Homebrew tap
 
 Start with a separate `homebrew-tap` repository and a `Formula/bobo.rb` file.

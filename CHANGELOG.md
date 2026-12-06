@@ -7,6 +7,12 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-05
+
+### Added
+
+- Signed releases: the tag and SHA256SUMS are signed with the owner's release key (`packaging/allowed_signers`); `docs/release.md` explains how to verify.
+
 ## [0.1.1] - 2026-12-05
 
 First published release. Same code as 0.1.0, whose release publishing failed.
