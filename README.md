@@ -103,6 +103,7 @@ As root, for example in a container, add `-no-sandbox`.
 - A read-later tour.
 - Org export, Org and Markdown quotes, and an Org inbox for org-roam.
 - Markdown, Org and PDF documents, local or remote.
+- Source code files with line numbers and syntax highlighting.
 - Page forms, 1Password and KeePassXC logins, and HTTP basic auth.
 - Single sign-on: popups, push and number challenges, app links and
   Okta FastPass.
@@ -145,7 +146,7 @@ It calls `bobo -dump -json` and needs Emacs 29+. See
 - `internal/reader`: parses the captured DOM. It prefers forum posts,
   else Readability, else the page body.
 - `internal/render`: HTML to wrapped terminal lines with numbered links.
-- `internal/docs`: Markdown and Org conversion.
+- `internal/docs`: Markdown, Org and source code conversion.
 - `internal/ui`: the Bubble Tea v2 model.
 
 ## Testing

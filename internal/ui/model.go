@@ -28,6 +28,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
+	"git.turetzky.org/ari/bobo/internal/lsp"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
@@ -57,6 +58,7 @@ func (l BrowserLoader) Load(ctx context.Context, url string) (*browser.Page, err
 // Config holds startup options.
 type Config struct {
 	Loader        Loader
+	LSP           *lsp.Manager // language servers for gd in source files; nil turns gd off
 	StartURL      string
 	Mode          reader.Mode
 	MaxWidth      int // startup reading width
@@ -152,7 +154,8 @@ type entry struct {
 	snapshot  archivedPage
 	requested string // original target of a navigation with an active rule
 	rule      siterules.Rule
-	source    bool // \ shows the captured DOM instead of the rendered view
+	source    bool   // \ shows the captured DOM instead of the rendered view
+	fragment  string // URL fragment to show: an element id, or L42 / L42-L50 in source
 }
 
 type loadedMsg struct {
@@ -163,8 +166,9 @@ type loadedMsg struct {
 	loader        Loader
 	target        string // requested live URL for a navigation that failed
 	archiveLookup bool
-	fill          bool // a form value changed in place; nothing was submitted
-	action        bool // the result of a form action: watch the page next
+	fill          bool   // a form value changed in place; nothing was submitted
+	action        bool   // the result of a form action: watch the page next
+	fragment      string // fragment of the requested URL
 }
 
 // Model is the root Bubble Tea model.
@@ -358,8 +362,9 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		}
 	}
 	rule := m.cfg.SiteRules.Match(ruleTarget).WithOverrides(m.cfg.SiteOverrides)
+	_, fragment := splitFragment(url)
 	return func() tea.Msg {
-		msg := loadedMsg{seq: seq, reload: reload}
+		msg := loadedMsg{seq: seq, reload: reload, fragment: fragment}
 		destination := url
 		if lookup {
 			replay, timestamp, err := closest(ctx, url, "")
@@ -484,7 +489,11 @@ func (m *Model) refresh() {
 		lines = append(lines, "")
 	}
 	header := len(lines)
+	markFrom, markTo := m.markedLines()
 	for i, l := range res.Lines {
+		if i >= markFrom && i <= markTo {
+			l = markGutter(l)
+		}
 		if m.selected > 0 && res.Links[m.selected-1].Line == i {
 			l = strings.Replace(l, render.StyledRef(m.selected), styleSel.Render(render.RefMarker(m.selected)), 1)
 		}
@@ -677,7 +686,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.ColorProfileMsg:
 		if m.profile != msg.Profile {
 			m.profile = msg.Profile
-			if m.cur != nil && m.cur.res != nil && (m.cur.res.DocType == docs.Markdown || m.cur.res.DocType == docs.Org) {
+			if m.cur != nil && m.cur.res != nil && (m.cur.res.DocType == docs.Markdown || m.cur.res.DocType == docs.Org || m.cur.res.DocType == docs.Source) {
 				m.reflow(m.readingPosition())
 			}
 		}
@@ -770,6 +779,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			y = m.vp.YOffset()
 			sel := m.selected
 			msg.entry.mode = m.cur.mode
+			msg.entry.fragment = m.cur.fragment
 			m.cur = msg.entry
 			m.show(msg.entry, y)
 			if msg.fill && sel <= len(msg.entry.res.Links) {
@@ -778,6 +788,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.vp.SetYOffset(y)
 			}
 		} else {
+			msg.entry.fragment = msg.fragment
 			m.pushHistory(msg.entry)
 			m.show(msg.entry, y)
 			resumed = m.resume()
@@ -814,12 +825,18 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus(m.status+"; "+m.authNote, true)
 			m.authNote = ""
 		}
+		m.jumpFragment()
 		if msg.action {
 			// Sign-in pages go on by themselves: push approval, number
 			// challenges, popups.
 			return m, tea.Batch(m.startWatch(), m.nextPrompt())
 		}
 		return m, m.nextPrompt()
+
+	case definitionMsg:
+		cmd := m.showDefinition(msg)
+		m.refresh()
+		return m, cmd
 
 	case tea.MouseWheelMsg:
 		var cmd tea.Cmd
@@ -1298,6 +1315,10 @@ func (m *Model) openLink(link render.Link) tea.Cmd {
 	if link.Selector != "" {
 		return m.openControl(link.Selector)
 	}
+	if frag, ok := m.sameDocument(link.URL); ok {
+		m.jumpWithin(frag)
+		return nil
+	}
 	return m.load(link.URL, false)
 }
 
@@ -1558,6 +1579,7 @@ const helpText = `Keys
   v / V            visual character / whole-line selection; repeat or esc cancels
   h j k l          move visual cursor; w b e words; 0 $ line edges
   gg G             visual top / bottom; ctrl+d ctrl+u half page; / extends via find
+  gd               in source code, go to the definition under the visual cursor
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set
   a                append selection as an Org quote to the inbox file

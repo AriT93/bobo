@@ -1,0 +1,98 @@
+package ui
+
+import (
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+
+	"git.turetzky.org/ari/bobo/internal/lsp"
+)
+
+func TestSourcePositionTabsAndWrap(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.go")
+	long := "\tx := \"" + strings.Repeat("é", 150) + "\" + y"
+	writeFile(t, path, "package a\n\nfunc f() {\n"+long+"\n}\n")
+	m := codeModel(t, fileURL(path))
+	res := m.cur.res
+	row := res.Anchors["L4"]
+	g := res.SourceGutter
+	// "x" is shown after the tab's four spaces.
+	if pos, err := m.sourcePosition(row, g+4); err != nil || pos != (lsp.Position{Line: 3, Character: 1}) {
+		t.Fatalf("x: %+v %v", pos, err)
+	}
+	// The tab itself maps to column 0 from any of its four cells.
+	if pos, _ := m.sourcePosition(row, g+2); pos.Character != 0 {
+		t.Errorf("inside tab: %+v", pos)
+	}
+	// "y" is on the wrapped continuation row.
+	last := row
+	for last+1 < len(res.SourceRows) && res.SourceRows[last+1].Line == 4 {
+		last++
+	}
+	if last == row {
+		t.Fatal("line 4 did not wrap")
+	}
+	yCol := len([]rune(res.Plain[last])) - 1
+	if pos, err := m.sourcePosition(last, yCol); err != nil || pos.Character != len([]rune(long))-1 {
+		t.Fatalf("y: %+v %v, want character %d", pos, err, len([]rune(long))-1)
+	}
+	if _, err := m.sourcePosition(len(res.Plain)+5, 0); err == nil {
+		t.Error("want an error past the end")
+	}
+}
+
+func TestShowDefinition(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.go"), filepath.Join(dir, "b.go")
+	writeFile(t, a, strings.Repeat("// a\n", 100))
+	writeFile(t, b, "package b\n")
+	m := codeModel(t, fileURL(a))
+
+	// Same file: an in-page jump, no load.
+	loc := lsp.Location{URI: lsp.FileURI(a), Range: lsp.Range{Start: lsp.Position{Line: 79}}}
+	if cmd := m.showDefinition(definitionMsg{seq: m.seq, from: m.cur.url, locs: []lsp.Location{loc, loc}}); cmd != nil {
+		t.Fatal("same-file definition started a load")
+	}
+	if m.cur.fragment != "L80" || m.status != "line 80 (1 of 2)" {
+		t.Fatalf("fragment %q status %q", m.cur.fragment, m.status)
+	}
+
+	// Another file loads it at the line.
+	loc = lsp.Location{URI: lsp.FileURI(b), Range: lsp.Range{Start: lsp.Position{Line: 0}}}
+	cmd := m.showDefinition(definitionMsg{seq: m.seq, from: m.cur.url, locs: []lsp.Location{loc}})
+	if cmd == nil {
+		t.Fatal("no load for another file")
+	}
+	mm, _ := m.Update(cmd())
+	m = mm.(Model)
+	if !strings.HasSuffix(m.cur.url, "/b.go") || m.cur.fragment != "L1" {
+		t.Fatalf("url %q fragment %q", m.cur.url, m.cur.fragment)
+	}
+
+	// Stale and failed answers.
+	if cmd := m.showDefinition(definitionMsg{seq: m.seq - 1, from: m.cur.url, locs: []lsp.Location{loc}}); cmd != nil {
+		t.Error("stale answer acted")
+	}
+	m.showDefinition(definitionMsg{seq: m.seq, from: m.cur.url, err: errors.New("boom")})
+	if !m.statusErr || m.status != "definition: boom" {
+		t.Errorf("status %q", m.status)
+	}
+}
+
+func TestGotoDefinitionNeedsServer(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.go")
+	writeFile(t, path, "package a\n")
+	m := codeModel(t, fileURL(path))
+	m, _ = press(m, "v")
+	mm, _ := m.Update(key("g"))
+	mm, cmd := mm.Update(key("d"))
+	m = mm.(Model)
+	if cmd != nil || m.status != "no language servers configured" {
+		t.Fatalf("cmd %v status %q", cmd != nil, m.status)
+	}
+}
+
+var _ tea.Msg = definitionMsg{}

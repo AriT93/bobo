@@ -395,3 +395,12 @@ func TestColorsRenderedByBubbleTea(t *testing.T) {
 		})
 	}
 }
+
+func TestFence(t *testing.T) {
+	if got := fence("go", "package a\n"); got != "```go\npackage a\n```\n" {
+		t.Errorf("fence = %q", got)
+	}
+	if got := fence("md", "a ```` b"); got != "`````md\na ```` b\n`````\n" {
+		t.Errorf("fence with backticks = %q", got)
+	}
+}

@@ -1,7 +1,10 @@
 package render
 
 import (
+	"fmt"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
 	"github.com/alecthomas/chroma/v2"
@@ -193,6 +196,10 @@ func (b *builder) documentPre(n *html.Node) {
 	source := strings.TrimSuffix(strings.ReplaceAll(textContent(n), "\r\n", "\n"), "\n")
 	source = strings.ReplaceAll(source, "\t", "    ")
 	lines := strings.Split(source, "\n")
+	if hasClass(n, "bobo-source") {
+		b.sourceListing(attr(n, "data-lang"), source, lines)
+		return
+	}
 	if hasClass(n, "bobo-verse") {
 		for _, line := range lines {
 			b.emitRaw(line, line, nil)
@@ -312,4 +319,68 @@ func formatCodeRow(row string, formatter chroma.Formatter, tokens *[]chroma.Toke
 		return row
 	}
 	return buf.String()
+}
+
+// maxHighlight is the largest source listing that is colored; a larger one
+// is shown with line numbers only, since lexing it would stall the UI.
+const maxHighlight = 2 << 20
+
+// sourceListing shows a whole source file: a line-number gutter, then each
+// line wrapped to the width, colored when the terminal has color. A
+// wrapped continuation gets a blank gutter so numbers match the file.
+func (b *builder) sourceListing(lang, source string, lines []string) {
+	digits := len(strconv.Itoa(len(lines)))
+	gutter := digits + 3 // "NNN │ "
+	width := max(b.avail()-gutter, 10)
+	b.doc.SourceGutter = gutter
+	var formatter chroma.Formatter
+	var tokens [][]chroma.Token
+	if b.opts.Color && len(source) <= maxHighlight {
+		formatter = codeFormatter(b.opts.Profile)
+		if formatter != nil {
+			tokens = codeTokens(lang, source)
+		}
+	}
+	for i, line := range lines {
+		var lineTokens []chroma.Token
+		if i < len(tokens) {
+			lineTokens = tokens[i]
+		}
+		b.anchor("L" + strconv.Itoa(i+1))
+		num := fmt.Sprintf("%*d │ ", digits, i+1)
+		cont := strings.Repeat(" ", digits) + " ┆ "
+		first, col := true, 0
+		for {
+			head := ansi.TruncateWc(line, width, "")
+			styled := head
+			if len(lineTokens) > 0 && head != "" {
+				styled = formatCodeRow(head, formatter, &lineTokens)
+			}
+			g := num
+			if !first {
+				g = cont
+			}
+			if line == "" {
+				g = strings.TrimRight(g, " ")
+			}
+			b.sourceRow(SourcePos{Line: i + 1, Col: col})
+			b.emitRaw(g+head, b.style(g, kDim)+styled, nil)
+			if len(head) == len(line) || head == "" {
+				break
+			}
+			line, first = line[len(head):], false
+			col += utf8.RuneCountInString(head)
+		}
+	}
+}
+
+// sourceRow records the file position of the next emitted line.
+func (b *builder) sourceRow(pos SourcePos) {
+	if b.muted() {
+		return
+	}
+	for len(b.doc.SourceRows) < len(b.doc.Plain) {
+		b.doc.SourceRows = append(b.doc.SourceRows, SourcePos{})
+	}
+	b.doc.SourceRows = append(b.doc.SourceRows, pos)
 }

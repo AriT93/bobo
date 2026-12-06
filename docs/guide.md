@@ -340,7 +340,7 @@ Use `$XDG_STATE_HOME/bobo/profile` if set. Keep the profile directory
 private. It contains session cookies. Sites may require a new sign-in
 after a move.
 
-## Markdown, Org and PDF documents
+## Markdown, Org, source and PDF documents
 
 bobo shows Markdown and Org files as formatted pages. It shows the whole
 document, without Readability. `r` toggles the source text.
@@ -366,6 +366,71 @@ bobo ~/org-roam/some-note.org
   blocks show a language label and use the terminal's color depth.
   `-colors none` turns syntax highlighting off. Image captions can be
   followed by link number.
+
+### Source code
+
+bobo shows program source files with line numbers and syntax
+highlighting. It is a read-only viewer.
+
+```sh
+bobo internal/ui/model.go
+bobo https://raw.githubusercontent.com/owner/repo/main/main.go
+```
+
+- A local file is source when its name matches a highlighter language:
+  `.go`, `.py`, `.c`, `.rs`, `Makefile`, `Dockerfile` and about 200
+  more. `.txt`, `.html`, `.xml` and `.svg` are not source.
+- A remote page is source when the server sends a program MIME type,
+  such as `text/javascript`, `application/json` or `text/x-python`.
+  `text/plain` with a source extension also counts. A GitHub `blob/`
+  page is HTML; open its raw URL to highlight it.
+- Lines wrap at the reading width. A wrapped line continues after `┆`,
+  so the numbers match the file.
+- Files over 2 MiB show line numbers without color. Files with NUL bytes
+  are refused as binary.
+- `r` shows the plain text without line numbers. Dumps print plain text
+  with line numbers.
+
+#### Line links
+
+Add a line or a range to open a file there. bobo marks the lines in the
+gutter with `┃`.
+
+```sh
+bobo internal/ui/model.go:330        # as compilers and grep print it
+bobo internal/ui/model.go:330-340
+bobo 'file:///src/bobo/main.go#L42'  # L42 or L42-L50, as on GitHub
+```
+
+A `#name` fragment on any page scrolls to the element with that `id`.
+A link to another fragment of the same page moves without a reload.
+`H` goes back.
+
+#### Go to definition
+
+In a local source file, press `v`, move the cursor onto a name, and
+press `gd`. bobo asks a language server where it is defined and opens
+that file at the line. It works on `#include` and `import` lines too,
+when the server supports it. `H` comes back.
+
+bobo starts the server on the first `gd` and stops it on exit. The first
+answer can take several seconds while the server loads the project.
+
+| Language | Server | Workspace root |
+|---|---|---|
+| Go | `gopls` | `go.work`, `go.mod` |
+| C, C++ | `clangd` | `compile_commands.json`, `compile_flags.txt`, `.clangd`, `.git` |
+| Rust | `rust-analyzer` | `Cargo.toml` |
+| Python | `pyright-langserver --stdio` | `pyproject.toml`, `setup.py`, `setup.cfg`, `.git` |
+| TypeScript, JavaScript | `typescript-language-server --stdio` | `tsconfig.json` or `jsconfig.json`, `package.json`, `.git` |
+| Zig | `zls` | `build.zig` |
+| Lua | `lua-language-server` | `.luarc.json`, `.git` |
+
+The server must be on `PATH`. `[lsp]` in the config file changes or turns
+off a server. Remote files have no definitions. A language server
+loads the project's build setup: gopls runs `go list`, which can
+download the Go toolchain that `go.mod` names. Use `gd` in code you
+trust.
 
 ### PDFs
 
