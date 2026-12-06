@@ -7,6 +7,12 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-05
+
+### Fixed
+
+- Release workflow: re-running it for a tag that already has a release reuses that release and uploads only missing files instead of failing with HTTP 409.
+
 ## [0.1.2] - 2026-12-05
 
 ### Added

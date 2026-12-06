@@ -186,12 +186,26 @@ jobs:
           body="$(cat "$notes_file")"
           release_json="$(jq -n --arg tag "$TAG" --arg body "$body" \
             '{tag_name:$tag,name:$tag,body:$body,draft:false,prerelease:false}')"
-          release="$(curl --fail --silent --show-error \
-            -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' \
-            -d "$release_json" "$API_URL/repos/$REPOSITORY/releases")"
-          release_id="$(printf '%s' "$release" | jq -er '.id')"
+          # A re-run (or a re-pushed tag) reuses the existing release and uploads only
+          # missing files, so published assets and their SHA256SUMS never change.
+          existing="$(curl --silent --show-error -H "Authorization: token $TOKEN" \
+            "$API_URL/repos/$REPOSITORY/releases/tags/$TAG")"
+          if release_id="$(printf '%s' "$existing" | jq -er '.id' 2>/dev/null)"; then
+            echo "Release $TAG exists (id $release_id); uploading only missing assets"
+            have="$(printf '%s' "$existing" | jq -r '.assets[].name')"
+          else
+            release="$(curl --fail --silent --show-error \
+              -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' \
+              -d "$release_json" "$API_URL/repos/$REPOSITORY/releases")"
+            release_id="$(printf '%s' "$release" | jq -er '.id')"
+            have=""
+          fi
           find . -maxdepth 1 -type f -print0 | sort -z | while IFS= read -r -d '' asset; do
             name="$(basename "$asset")"
+            if printf '%s\n' "$have" | grep -qxF "$name"; then
+              echo "skip $name (already attached)"
+              continue
+            fi
             curl --fail --silent --show-error --request POST \
               -H "Authorization: token $TOKEN" \
               -H 'Content-Type: application/octet-stream' \
