@@ -677,7 +677,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.ColorProfileMsg:
 		if m.profile != msg.Profile {
 			m.profile = msg.Profile
-			if m.cur != nil && m.cur.res != nil && (m.cur.res.DocType == docs.Markdown || m.cur.res.DocType == docs.Org) {
+			if m.cur != nil && m.cur.res != nil && (m.cur.res.DocType == docs.Markdown || m.cur.res.DocType == docs.Org || m.cur.res.DocType == docs.Source) {
 				m.reflow(m.readingPosition())
 			}
 		}

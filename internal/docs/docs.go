@@ -1,5 +1,6 @@
-// Package docs detects non-HTML documents (Markdown, Org, PDF) and converts
-// them to HTML for the reader pipeline. Converters register per Kind.
+// Package docs detects non-HTML documents (Markdown, Org, PDF, program
+// source) and converts them to HTML for the reader pipeline. Converters
+// register per Kind.
 package docs
 
 import (
@@ -23,9 +24,10 @@ const (
 	Markdown
 	Org
 	PDF
+	Source // program source, shown with syntax highlighting
 )
 
-// String returns the JSON name: "html", "markdown", "org" or "pdf".
+// String returns the JSON name: "html", "markdown", "org", "pdf" or "source".
 func (k Kind) String() string {
 	switch k {
 	case Markdown:
@@ -34,6 +36,8 @@ func (k Kind) String() string {
 		return "org"
 	case PDF:
 		return "pdf"
+	case Source:
+		return "source"
 	}
 	return "html"
 }
@@ -50,7 +54,8 @@ func MaxSize(kind Kind) int64 {
 // Detect returns the document kind for a URL (or local path) and the
 // response MIME type. An explicit Markdown, Org or PDF MIME type wins.
 // With no MIME type, text/plain or application/octet-stream, the path
-// extension decides. Any other MIME type (text/html) is HTML.
+// extension decides. A program source MIME type (text/x-python,
+// application/javascript) is Source. Any other MIME type (text/html) is HTML.
 func Detect(rawURL, mimeType string) Kind {
 	mt := strings.ToLower(strings.TrimSpace(mimeType))
 	if m, _, err := mime.ParseMediaType(mt); err == nil {
@@ -66,11 +71,15 @@ func Detect(rawURL, mimeType string) Kind {
 	case "", "text/plain", "application/octet-stream", "binary/octet-stream":
 		return ByExtension(rawURL)
 	}
+	if sourceMIME(mt) {
+		return Source
+	}
 	return HTML
 }
 
 // ByExtension returns the kind implied by the path extension of rawURL,
-// which may be a URL or a local path.
+// which may be a URL or a local path. A file name that a syntax
+// highlighter recognizes (main.go, Makefile) is Source.
 func ByExtension(rawURL string) Kind {
 	p := rawURL
 	if u, err := url.Parse(rawURL); err == nil && u.Scheme != "" && len(u.Scheme) > 1 {
@@ -84,6 +93,9 @@ func ByExtension(rawURL string) Kind {
 	case ".pdf":
 		return PDF
 	}
+	if sourceLexer(p) != nil {
+		return Source
+	}
 	return HTML
 }
 
@@ -94,6 +106,7 @@ type Meta struct {
 	Byline      string
 	Tags        []string // Org #+filetags
 	Pages       int      // PDF page count
+	Lang        string   // source code language alias, such as "go"
 }
 
 // Converter turns a document body into HTML. base is the document's URL
@@ -177,7 +190,7 @@ func LoadStream(ctx context.Context, kind Kind, body io.Reader, base *url.URL, o
 type Info struct {
 	Kind   Kind
 	Meta   Meta
-	Source string // original text of a Markdown or Org document
+	Source string // original text of a Markdown, Org or source document
 }
 
 // Load converts body of the given kind to an HTML page and describes it.
@@ -187,7 +200,7 @@ func Load(kind Kind, body []byte, base *url.URL) (string, Info, error) {
 		return "", Info{}, err
 	}
 	info := Info{Kind: kind, Meta: meta}
-	if kind == Markdown || kind == Org {
+	if kind == Markdown || kind == Org || kind == Source {
 		info.Source = string(body)
 	}
 	return html, info, nil

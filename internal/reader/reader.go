@@ -162,16 +162,24 @@ func (p *Parsed) renderDocument(mode Mode, opts render.Options) *Result {
 	if root == nil {
 		root = p.doc
 	}
-	opts.Document = !opts.Org && (p.info.Kind == docs.Markdown || p.info.Kind == docs.Org)
+	opts.Document = !opts.Org && (p.info.Kind == docs.Markdown || p.info.Kind == docs.Org || p.info.Kind == docs.Source)
 	return p.result(root, opts, title, byline, Reader)
 }
 
-// Source returns the original text of a Markdown or Org document, or "".
+// Source returns the original text of a Markdown, Org or source document, or "".
 func (r *Result) Source() string {
 	if r.parsed == nil {
 		return ""
 	}
 	return r.parsed.info.Source
+}
+
+// Lang returns the language alias of a source document, such as "go", or "".
+func (r *Result) Lang() string {
+	if r.parsed == nil {
+		return ""
+	}
+	return r.parsed.info.Meta.Lang
 }
 
 // TitleInBody reports whether a leading heading already displays the title.

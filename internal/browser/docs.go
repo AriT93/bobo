@@ -157,10 +157,10 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 	return conv, nil
 }
 
-// ConvertSource rebuilds the page for a Markdown or Org document from its
+// ConvertSource rebuilds the page for a Markdown, Org or source document from its
 // source text, as the disk cache stores it.
 func ConvertSource(kind docs.Kind, source []byte, rawURL string) (*Page, error) {
-	if kind != docs.Markdown && kind != docs.Org {
+	if kind != docs.Markdown && kind != docs.Org && kind != docs.Source {
 		return nil, fmt.Errorf("cannot rebuild a %s document from source", kind)
 	}
 	u, err := url.Parse(rawURL)

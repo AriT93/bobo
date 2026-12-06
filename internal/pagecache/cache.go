@@ -1,6 +1,6 @@
 // Package pagecache stores captured pages for rendering without a browser.
 //
-// HTML pages are stored as the captured DOM. Markdown and Org documents
+// HTML pages are stored as the captured DOM. Markdown, Org and source documents
 // fetched over http(s) are stored as their source text with the document
 // kind, and converted again on a hit. PDFs and local files are never cached.
 package pagecache
@@ -55,7 +55,7 @@ const (
 )
 
 // docKinds are the document kinds stored as source text.
-var docKinds = map[string]docs.Kind{docs.Markdown.String(): docs.Markdown, docs.Org.String(): docs.Org}
+var docKinds = map[string]docs.Kind{docs.Markdown.String(): docs.Markdown, docs.Org.String(): docs.Org, docs.Source.String(): docs.Source}
 
 // bodyFile names the file holding the page body for m.
 func (m metadata) bodyFile() string {
@@ -148,7 +148,7 @@ func (p Policy) Save(requested, waitFor string, page *browser.Page) {
 	body, kind := page.HTML, ""
 	switch page.Doc.Kind {
 	case docs.HTML:
-	case docs.Markdown, docs.Org:
+	case docs.Markdown, docs.Org, docs.Source:
 		// Store the source; the converted page is rebuilt on a hit.
 		body, kind = page.Doc.Source, page.Doc.Kind.String()
 	default:

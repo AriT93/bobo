@@ -31,6 +31,20 @@ func TestDetect(t *testing.T) {
 		{"https://github.com/a/b/blob/main/README.md", "text/html; charset=utf-8", HTML},
 		{"https://e.com/", "", HTML},
 		{`C:\notes\a.org`, "", Org},
+		{"/src/bobo/main.go", "", Source},
+		{"file:///src/x/Makefile", "", Source},
+		{"file:///src/x/Dockerfile", "", Source},
+		{"https://raw.example.com/a/lib.py", "text/plain; charset=utf-8", Source},
+		{"https://e.com/app.js", "text/javascript", Source},
+		{"https://e.com/x", "application/json", Source},
+		{"https://e.com/x", "text/x-python", Source},
+		{"https://e.com/x", "text/x-gosrc", Source},
+		{"https://e.com/feed", "application/rss+xml", HTML},
+		{"https://e.com/x", "application/xhtml+xml", HTML},
+		{"file:///tmp/logo.svg", "", HTML},
+		{"file:///tmp/a.xml", "", HTML},
+		{"file:///tmp/notes.txt", "", HTML},
+		{"https://github.com/a/b/blob/main/main.go", "text/html; charset=utf-8", HTML},
 	}
 	for _, c := range cases {
 		if got := Detect(c.url, c.mime); got != c.want {

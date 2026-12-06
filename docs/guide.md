@@ -340,7 +340,7 @@ Use `$XDG_STATE_HOME/bobo/profile` if set. Keep the profile directory
 private. It contains session cookies. Sites may require a new sign-in
 after a move.
 
-## Markdown, Org and PDF documents
+## Markdown, Org, source and PDF documents
 
 bobo shows Markdown and Org files as formatted pages. It shows the whole
 document, without Readability. `r` toggles the source text.
@@ -366,6 +366,30 @@ bobo ~/org-roam/some-note.org
   blocks show a language label and use the terminal's color depth.
   `-colors none` turns syntax highlighting off. Image captions can be
   followed by link number.
+
+### Source code
+
+bobo shows program source files with line numbers and syntax
+highlighting. It is a read-only viewer.
+
+```sh
+bobo internal/ui/model.go
+bobo https://raw.githubusercontent.com/owner/repo/main/main.go
+```
+
+- A local file is source when its name matches a highlighter language:
+  `.go`, `.py`, `.c`, `.rs`, `Makefile`, `Dockerfile` and about 200
+  more. `.txt`, `.html`, `.xml` and `.svg` are not source.
+- A remote page is source when the server sends a program MIME type,
+  such as `text/javascript`, `application/json` or `text/x-python`.
+  `text/plain` with a source extension also counts. A GitHub `blob/`
+  page is HTML; open its raw URL to highlight it.
+- Lines wrap at the reading width. A wrapped line continues after `┆`,
+  so the numbers match the file.
+- Files over 2 MiB show line numbers without color. Files with NUL bytes
+  are refused as binary.
+- `r` shows the plain text without line numbers. Dumps print plain text
+  with line numbers.
 
 ### PDFs
 

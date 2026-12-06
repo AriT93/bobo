@@ -3,7 +3,7 @@
 bobo renders a page as text in headless Chromium. Use it for pages that need
 JavaScript. For static pages, `curl` is faster (see `docs/agent-eval.md`).
 
-Prefer `-json`. `URL` can be a local file. Markdown, Org and PDF files and
+Prefer `-json`. `URL` can be a local file. Markdown, Org, PDF and source files and
 URLs are converted to formatted text. JSON then has `doc_type`.
 `-select` and `-links-only` shorten the output. `-page` shows the page view.
 
@@ -145,7 +145,7 @@ per line, in input order.
 | `text_next_offset` | Offset of the next text chunk. Present when there is more. |
 | `canonical_url` | Resolved `<link rel="canonical">`. Omitted when absent. |
 | `feeds` | Array of `{"url", "title", "type"}` for RSS, Atom and JSON Feed links. `[]` when none. |
-| `doc_type` | `markdown`, `org` or `pdf` for a converted document. Omitted for HTML. |
+| `doc_type` | `markdown`, `org`, `pdf` or `source` for a converted document. Omitted for HTML. |
 | `pages` | Total page count of a PDF, even with `-pages`. |
 | `cached` | Present only as `true` on a disk cache hit. |
 | `fetched_at` | Original capture time, UTC, RFC 3339. |
@@ -204,8 +204,9 @@ renders the saved page without opening a Chromium context. It goes through
 the same site rules, archive fallback, `-format` and paging as a fresh
 load.
 
-HTML pages are cached as the captured DOM. Markdown and Org documents
-fetched over http(s) are cached as source text and converted again. PDFs
+HTML pages are cached as the captured DOM. Markdown, Org and source code
+documents fetched over http(s) are cached as source text and converted
+again. PDFs
 and local files are never cached. An offline miss exits `3` with
 `not in cache`. Use `-no-cache` to turn off reads and writes. Profile
 sessions and HTTP-authenticated pages are excluded. A `-wait-for` reuses

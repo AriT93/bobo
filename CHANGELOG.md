@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Source code view: program files (`.go`, `.py`, `Makefile` and others chroma knows) open with line numbers and syntax highlighting, locally or over http(s) by MIME type or extension. `r` shows the plain text.
+
 ## [0.1.3] - 2026-12-05
 
 ### Fixed

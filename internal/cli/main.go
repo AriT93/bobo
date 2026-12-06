@@ -434,7 +434,7 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 		}
 		return res, nil
 	}
-	if do.format == "md" && res.DocType == docs.Markdown && res.Source() != "" {
+	if do.format == "md" && (res.DocType == docs.Markdown || res.DocType == docs.Source) && res.Source() != "" {
 		return res, nil
 	}
 	if strings.TrimSpace(strings.Join(res.Plain, "\n")) == "" {
@@ -832,10 +832,14 @@ func htmlDump(parsed *reader.Parsed, sel *reader.Selector) string {
 }
 
 // markdownDump is the -format md body: the original source for a Markdown
-// document, else the rendered page as Markdown.
+// document, a fenced code block for a source file, else the rendered page
+// as Markdown.
 func markdownDump(res *reader.Result) string {
 	if src := res.Source(); res.DocType == docs.Markdown && src != "" {
 		return src
+	}
+	if src := res.Source(); res.DocType == docs.Source && src != "" {
+		return fence(res.Lang(), src)
 	}
 	return export.Markdown(res)
 }
@@ -1059,4 +1063,20 @@ func originOf(raw string) string {
 		host += ":" + port
 	}
 	return scheme + "://" + host
+}
+
+// fence wraps src in a Markdown code fence longer than any backtick run in
+// it, so the block cannot end early.
+func fence(lang, src string) string {
+	n, run := 3, 0
+	for _, c := range src {
+		if c == '`' {
+			run++
+			n = max(n, run+1)
+		} else {
+			run = 0
+		}
+	}
+	f := strings.Repeat("`", n)
+	return f + lang + "\n" + strings.TrimSuffix(src, "\n") + "\n" + f + "\n"
 }
