@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -40,8 +41,9 @@ func ValidateSearchEngine(tmpl string) error {
 
 // Normalize turns user input into a URL: a search keyword such as
 // "wk: query" expands first, an absolute URL is kept, an existing file
-// becomes file://, a bare host gets https://, and anything else becomes a
-// web search.
+// becomes file:// (main.go#L42 and main.go:42 keep the line as a
+// fragment), a bare host gets https://, and anything else becomes a web
+// search.
 func Normalize(in string) string {
 	in = strings.TrimSpace(in)
 	if in == "" {
@@ -61,6 +63,11 @@ func Normalize(in string) string {
 	if p := expandHome(in); fileExists(p) {
 		if abs, err := filepath.Abs(p); err == nil {
 			return (&url.URL{Scheme: "file", Path: abs}).String()
+		}
+	}
+	if p, frag, ok := fileWithLine(expandHome(in)); ok {
+		if abs, err := filepath.Abs(p); err == nil {
+			return (&url.URL{Scheme: "file", Path: abs, Fragment: frag}).String()
 		}
 	}
 	if !strings.ContainsAny(in, " \t") && looksLikeHost(in) {
@@ -99,4 +106,23 @@ func expandHome(p string) string {
 func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
+}
+
+// fileLine matches "path:42" and "path:42-50" as compilers and grep print them.
+var fileLine = regexp.MustCompile(`^(.+):(\d+)(?:-(\d+))?:?$`)
+
+// fileWithLine splits an existing file from a "#fragment" or ":line"
+// suffix, returning the file and the fragment to open.
+func fileWithLine(in string) (string, string, bool) {
+	if p, frag, ok := strings.Cut(in, "#"); ok && frag != "" && fileExists(p) {
+		return p, frag, true
+	}
+	if m := fileLine.FindStringSubmatch(in); m != nil && fileExists(m[1]) {
+		frag := "L" + m[2]
+		if m[3] != "" {
+			frag += "-L" + m[3]
+		}
+		return m[1], frag, true
+	}
+	return "", "", false
 }

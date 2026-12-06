@@ -15,6 +15,7 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/config"
+	"git.turetzky.org/ari/bobo/internal/lsp"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/ui"
@@ -41,10 +42,11 @@ type settings struct {
 	inbox, inboxViaEmacs      setting
 	waitLogin                 setting
 	secretsProvider           setting
-	localAccess               []string           // [sso] local_access
-	keywords                  map[string]string  // effective table, after validation
-	keywordSource             map[string]string  // "default" or "config"
-	commands                  map[int]ui.Command // [commands], keyed 1 to 9
+	localAccess               []string              // [sso] local_access
+	keywords                  map[string]string     // effective table, after validation
+	keywordSource             map[string]string     // "default" or "config"
+	commands                  map[int]ui.Command    // [commands], keyed 1 to 9
+	lsp                       map[string]lsp.Server // [lsp], by language
 	warnings                  []string
 	siteSpecs                 []siterules.Spec
 	siteRules                 siterules.Rules
@@ -236,6 +238,22 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		}
 		s.commands[int(k[0]-'0')] = uc
 	}
+	s.lsp = map[string]lsp.Server{}
+	for _, lang := range slices.Sorted(maps.Keys(f.LSP)) {
+		c := f.LSP[lang]
+		srv := lsp.Defaults[lang]
+		srv.Command = c.Command
+		if len(c.Markers) > 0 {
+			srv.Markers = c.Markers
+		}
+		if srv.LanguageID == "" {
+			srv.LanguageID = lang
+		}
+		if len(c.Command) > 0 && strings.TrimSpace(c.Command[0]) == "" {
+			return nil, bad("lsp."+lang+".command", "the first word names the server program")
+		}
+		s.lsp[lang] = srv
+	}
 	s.keywords = ui.Keywords()
 	s.keywordSource = map[string]string{}
 	for name := range s.keywords {
@@ -315,6 +333,15 @@ func printConfig(w io.Writer, s *settings) error {
 			line(strconv.Quote(strconv.Itoa(d)), fmt.Sprintf("{ name = %s, run = %s, input = %s, interactive = %t }",
 				strconv.Quote(c.Name), strconv.Quote(c.Run), strconv.Quote(c.Input), c.Interactive), "config")
 		}
+	}
+	for _, lang := range slices.Sorted(maps.Keys(s.lsp)) {
+		srv := s.lsp[lang]
+		quoted := make([]string, len(srv.Command))
+		for i, w := range srv.Command {
+			quoted[i] = strconv.Quote(w)
+		}
+		fmt.Fprintf(&b, "\n[lsp.%s]\n", lang)
+		line("command", "["+strings.Join(quoted, ", ")+"]", "config")
 	}
 	if len(s.siteSpecs) > 0 {
 		b.WriteString("\n# Per-site rules from config, in matching order.\n")

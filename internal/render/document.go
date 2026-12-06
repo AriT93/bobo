@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
 	"github.com/alecthomas/chroma/v2"
@@ -331,6 +332,7 @@ func (b *builder) sourceListing(lang, source string, lines []string) {
 	digits := len(strconv.Itoa(len(lines)))
 	gutter := digits + 3 // "NNN │ "
 	width := max(b.avail()-gutter, 10)
+	b.doc.SourceGutter = gutter
 	var formatter chroma.Formatter
 	var tokens [][]chroma.Token
 	if b.opts.Color && len(source) <= maxHighlight {
@@ -344,9 +346,10 @@ func (b *builder) sourceListing(lang, source string, lines []string) {
 		if i < len(tokens) {
 			lineTokens = tokens[i]
 		}
+		b.anchor("L" + strconv.Itoa(i+1))
 		num := fmt.Sprintf("%*d │ ", digits, i+1)
 		cont := strings.Repeat(" ", digits) + " ┆ "
-		first := true
+		first, col := true, 0
 		for {
 			head := ansi.TruncateWc(line, width, "")
 			styled := head
@@ -360,11 +363,24 @@ func (b *builder) sourceListing(lang, source string, lines []string) {
 			if line == "" {
 				g = strings.TrimRight(g, " ")
 			}
+			b.sourceRow(SourcePos{Line: i + 1, Col: col})
 			b.emitRaw(g+head, b.style(g, kDim)+styled, nil)
 			if len(head) == len(line) || head == "" {
 				break
 			}
 			line, first = line[len(head):], false
+			col += utf8.RuneCountInString(head)
 		}
 	}
+}
+
+// sourceRow records the file position of the next emitted line.
+func (b *builder) sourceRow(pos SourcePos) {
+	if b.muted() {
+		return
+	}
+	for len(b.doc.SourceRows) < len(b.doc.Plain) {
+		b.doc.SourceRows = append(b.doc.SourceRows, SourcePos{})
+	}
+	b.doc.SourceRows = append(b.doc.SourceRows, pos)
 }

@@ -26,7 +26,16 @@ type File struct {
 	Secrets  Secrets            `toml:"secrets"`
 	SSO      SSO                `toml:"sso"`
 	Commands map[string]Command `toml:"commands"`
+	LSP      map[string]LSP     `toml:"lsp"`
 	Site     []siterules.Spec   `toml:"site"`
+}
+
+// LSP is one entry of the [lsp] table, keyed by language ("go", "c",
+// "cpp", "rust", "python", "ts", "js"). An empty command turns the
+// language's server off.
+type LSP struct {
+	Command []string `toml:"command"`
+	Markers []string `toml:"markers"` // workspace root marker files, nearest first
 }
 
 // Command is one entry of the [commands] table, keyed "1" to "9".

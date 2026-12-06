@@ -27,6 +27,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
+	"git.turetzky.org/ari/bobo/internal/lsp"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/pdf"
 	"git.turetzky.org/ari/bobo/internal/reader"
@@ -178,7 +179,9 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 			})
 		}
 	}
-	m := ui.New(ui.Config{StartURL: opts.target, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value),
+	servers := &lsp.Manager{Servers: cfg.lsp, Log: bopts.Log}
+	defer servers.Close()
+	m := ui.New(ui.Config{LSP: servers, StartURL: opts.target, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value),
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
@@ -908,6 +911,8 @@ type dumpJSON struct {
 	// "markdown", "org" or another converted type; omitted for HTML.
 	DocType string `json:"doc_type,omitempty"`
 	Pages   int    `json:"pages,omitempty"`
+	// Programming language of a source document, as [lsp] keys name it.
+	SourceLang string `json:"source_lang,omitempty"`
 	// Present only on a disk cache hit; fetched_at is the original capture.
 	Cached    bool      `json:"cached,omitempty"`
 	FetchedAt time.Time `json:"fetched_at,omitzero"`
@@ -945,7 +950,7 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 	}
 	if res.DocType != docs.HTML {
 		out.SiteRule = "" // site rules do not apply to documents
-		out.DocType, out.Pages = res.DocType.String(), res.Pages
+		out.DocType, out.Pages, out.SourceLang = res.DocType.String(), res.Pages, res.Lang()
 	}
 	if archiveTimestamp != "" {
 		out.ArchivedFrom, out.ArchiveTimestamp = requested, archiveTimestamp

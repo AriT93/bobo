@@ -30,9 +30,22 @@ type Doc struct {
 	Plain        []string // the same lines without styling, for search
 	Links        []Link   // Links[i].N == i+1
 	PageHeadings []int    // PDF page heading line indexes
+	// Anchors maps a fragment name to the first line at or after its
+	// target: element ids and <a name>, and L1, L2... for source lines.
+	Anchors map[string]int
+	// SourceRows maps each line of a source listing to the file position
+	// it shows; zero for other lines. SourceGutter is the gutter width in
+	// runes, the same on every row.
+	SourceRows   []SourcePos
+	SourceGutter int
 	// Images lists every <img> with a usable source, in document order.
 	Images []ImageRef
 }
+
+// SourcePos is the start of a displayed row in a source file: a 1-based
+// line, and the rune offset in that line with tabs expanded to four
+// spaces, as displayed.
+type SourcePos struct{ Line, Col int }
 
 // ImageRef is an image found while rendering.
 type ImageRef struct {
@@ -183,6 +196,20 @@ var lineBlocks = map[atom.Atom]bool{
 	atom.Thead: true, atom.Tfoot: true,
 }
 
+// anchor records that fragment name targets the next line. The first
+// target of a name wins, as in a browser.
+func (b *builder) anchor(name string) {
+	if b.muted() {
+		return
+	}
+	if b.doc.Anchors == nil {
+		b.doc.Anchors = map[string]int{}
+	}
+	if _, ok := b.doc.Anchors[name]; !ok {
+		b.doc.Anchors[name] = len(b.doc.Plain)
+	}
+}
+
 // muted reports whether output is currently outside every Keep match.
 func (b *builder) muted() bool { return b.opts.Keep != nil && b.kept == 0 }
 
@@ -215,6 +242,14 @@ func (b *builder) walkNode(n *html.Node) {
 	}
 	if skip[n.DataAtom] || Hidden(n) {
 		return
+	}
+	if id := attr(n, "id"); id != "" {
+		b.anchor(id)
+	}
+	if n.DataAtom == atom.A {
+		if name := attr(n, "name"); name != "" {
+			b.anchor(name)
+		}
 	}
 
 	if b.opts.Document && b.documentNode(n) {

@@ -199,6 +199,26 @@ file with the input. bobo removes it when the command ends.
 3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
 ```
 
+## `[lsp]`
+
+Language servers for `gd` in source files. Keys are language names:
+`go`, `c`, `cpp`, `rust`, `python`, `ts`, `js`, `zig` or `lua`. Another
+name, such as `java` or `kotlin`, adds a language. `bobo -dump -json
+FILE` shows the name bobo uses for a file as `source_lang`.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `command` | see the guide | The server and its arguments. `[]` turns the language off. |
+| `markers` | see the guide | Files that mark the workspace root, nearest first. |
+
+```toml
+[lsp.python]
+command = ["basedpyright-langserver", "--stdio"]
+
+[lsp.c]
+command = []   # no clangd for C
+```
+
 ## `[[site]]`
 
 Each `[[site]]` table is a rule for one site. The first match wins.

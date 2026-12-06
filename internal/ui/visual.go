@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
 	"git.turetzky.org/ari/bobo/internal/render"
 	"github.com/charmbracelet/x/ansi"
@@ -24,7 +25,13 @@ func (m *Model) startVisual(linewise bool) {
 	}
 	p := textPoint{line: min(max(m.vp.YOffset()-m.headerLines(), 0), len(m.cur.res.Plain)-1)}
 	m.visual = visualSelection{active: true, linewise: linewise, anchor: p, cursor: p}
-	m.setStatus("visual: y text · Y Org · M Markdown · a inbox · esc cancels", false)
+	if m.cur.res.DocType == docs.Source {
+		p.col = m.cur.res.SourceGutter
+		m.visual.anchor, m.visual.cursor = p, p
+		m.setStatus("visual: gd definition · y text · esc cancels", false)
+	} else {
+		m.setStatus("visual: y text · Y Org · M Markdown · a inbox · esc cancels", false)
+	}
 	m.refresh()
 }
 
@@ -110,6 +117,10 @@ func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
 	v := &m.visual
 	p := &v.cursor
 	plain := m.cur.res.Plain
+	if key == "d" && v.pendingG {
+		v.pendingG = false
+		return m, m.gotoDefinition()
+	}
 	if key != "g" {
 		v.pendingG = false
 	}

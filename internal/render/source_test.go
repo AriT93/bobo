@@ -52,3 +52,18 @@ func TestSourceListingColor(t *testing.T) {
 		}
 	}
 }
+
+func TestAnchors(t *testing.T) {
+	doc := renderSource(t, "a\n"+strings.Repeat("x", 40)+"\nc\n", Options{Width: 24})
+	if doc.Anchors["L1"] != 0 || doc.Anchors["L2"] != 1 || doc.Anchors["L3"] != 3 {
+		t.Errorf("source anchors = %v (wrapped line 2 takes two rows)", doc.Anchors)
+	}
+	n, _ := html.Parse(strings.NewReader(`<p>one</p><h2 id="usage">Usage</h2><p><a name="old">two</a></p><p id="usage">dup</p>`))
+	doc = Render(n, Options{Width: 40})
+	if got := doc.Plain[doc.Anchors["usage"]]; !strings.Contains(got, "Usage") {
+		t.Errorf("#usage line = %q, anchors %v", got, doc.Anchors)
+	}
+	if got := doc.Plain[doc.Anchors["old"]]; got != "two" {
+		t.Errorf("#old line = %q", got)
+	}
+}

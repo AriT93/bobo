@@ -146,6 +146,7 @@ per line, in input order.
 | `canonical_url` | Resolved `<link rel="canonical">`. Omitted when absent. |
 | `feeds` | Array of `{"url", "title", "type"}` for RSS, Atom and JSON Feed links. `[]` when none. |
 | `doc_type` | `markdown`, `org`, `pdf` or `source` for a converted document. Omitted for HTML. |
+| `source_lang` | Language of a source document, such as `go`. |
 | `pages` | Total page count of a PDF, even with `-pages`. |
 | `cached` | Present only as `true` on a disk cache hit. |
 | `fetched_at` | Original capture time, UTC, RFC 3339. |

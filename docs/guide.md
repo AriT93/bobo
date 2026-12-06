@@ -391,6 +391,47 @@ bobo https://raw.githubusercontent.com/owner/repo/main/main.go
 - `r` shows the plain text without line numbers. Dumps print plain text
   with line numbers.
 
+#### Line links
+
+Add a line or a range to open a file there. bobo marks the lines in the
+gutter with `┃`.
+
+```sh
+bobo internal/ui/model.go:330        # as compilers and grep print it
+bobo internal/ui/model.go:330-340
+bobo 'file:///src/bobo/main.go#L42'  # L42 or L42-L50, as on GitHub
+```
+
+A `#name` fragment on any page scrolls to the element with that `id`.
+A link to another fragment of the same page moves without a reload.
+`H` goes back.
+
+#### Go to definition
+
+In a local source file, press `v`, move the cursor onto a name, and
+press `gd`. bobo asks a language server where it is defined and opens
+that file at the line. It works on `#include` and `import` lines too,
+when the server supports it. `H` comes back.
+
+bobo starts the server on the first `gd` and stops it on exit. The first
+answer can take several seconds while the server loads the project.
+
+| Language | Server | Workspace root |
+|---|---|---|
+| Go | `gopls` | `go.work`, `go.mod` |
+| C, C++ | `clangd` | `compile_commands.json`, `compile_flags.txt`, `.clangd`, `.git` |
+| Rust | `rust-analyzer` | `Cargo.toml` |
+| Python | `pyright-langserver --stdio` | `pyproject.toml`, `setup.py`, `setup.cfg`, `.git` |
+| TypeScript, JavaScript | `typescript-language-server --stdio` | `tsconfig.json` or `jsconfig.json`, `package.json`, `.git` |
+| Zig | `zls` | `build.zig` |
+| Lua | `lua-language-server` | `.luarc.json`, `.git` |
+
+The server must be on `PATH`. `[lsp]` in the config file changes or turns
+off a server. Remote files have no definitions. A language server
+loads the project's build setup: gopls runs `go list`, which can
+download the Go toolchain that `go.mod` names. Use `gd` in code you
+trust.
+
 ### PDFs
 
 bobo opens local PDF files and PDF URLs. It needs Poppler: `pdftotext`

@@ -77,6 +77,7 @@ A test checks that every key in that help screen appears here.
 | `gg`, `G` | Extend to the top or bottom. |
 | `ctrl+d`, `ctrl+u` | Extend by half a page. |
 | `/` | Extend to a find match. |
+| `gd` | In source code, go to the definition of the symbol under the cursor. Needs a language server (see the guide). `H` returns. |
 | `y` | Copy the selection as text. |
 | `Y` | Copy it as an Org quote. |
 | `M` | Copy it as a Markdown quote. |
