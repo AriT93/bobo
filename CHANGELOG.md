@@ -7,6 +7,14 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-05
+
+First published release. Same code as 0.1.0, whose release publishing failed.
+
+### Fixed
+
+- Release workflow: install jq in the publish job.
+
 ## [0.1.0] - 2026-12-05
 
 First tagged release.
