@@ -7,11 +7,18 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Added
 
 - Source code view: program files (`.go`, `.py`, `Makefile` and others chroma knows) open with line numbers and syntax highlighting, locally or over http(s) by MIME type or extension. `r` shows the plain text.
 - Line links: `file.go:42`, `file.go:42-50` and `#L42`/`#L42-L50` fragments open a source file at the line and mark it. `#id` fragments scroll any page. Links within the same page move without a reload.
 - Go to definition: `gd` in visual mode asks a language server (gopls, clangd, rust-analyzer, pyright, typescript-language-server, zls, lua-language-server) where the name under the cursor is defined and opens it there. `[lsp]` in the config file changes or turns off servers.
+- `-dump -json` reports `doc_type: "source"` and `source_lang` for source files. `-format md` prints a source file as a fenced code block.
+
+### Changed
+
+- Syntax highlighting uses chroma v3.
 
 ## [0.1.3] - 2026-12-05
 
