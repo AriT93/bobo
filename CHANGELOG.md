@@ -19,6 +19,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Syntax highlighting uses chroma v3.
+- Update chromedp to v0.24.6.
 
 ## [0.1.3] - 2026-12-05
 
