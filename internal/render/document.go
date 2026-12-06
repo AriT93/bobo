@@ -1,13 +1,14 @@
 package render
 
 import (
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/formatters"
-	"github.com/alecthomas/chroma/v2/lexers"
-	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
@@ -275,11 +276,11 @@ func codeTokens(lang, source string) [][]chroma.Token {
 	if lexer == nil {
 		return nil
 	}
-	it, err := lexer.Tokenise(nil, source)
+	it, err := lexer.Tokenise(source)
 	if err != nil {
 		return nil
 	}
-	return chroma.SplitTokensIntoLines(it.Tokens())
+	return slices.Collect(chroma.SplitTokensIntoLines(it))
 }
 
 var codeTheme = styles.Get("github-dark")
@@ -288,26 +289,25 @@ var codeTheme = styles.Get("github-dark")
 // lexer can keep its state across both source lines and display wraps.
 func formatCodeRow(row string, formatter chroma.Formatter, tokens *[]chroma.Token) string {
 	rest := row
-	next := func() chroma.Token {
+	pieces := func(yield func(chroma.Token) bool) {
 		for len(*tokens) > 0 && rest != "" {
 			token := &(*tokens)[0]
 			piece := chroma.Token{Type: token.Type, Value: token.Value[:min(len(rest), len(token.Value))]}
 			if !strings.HasPrefix(rest, piece.Value) {
-				return chroma.EOF
+				return
 			}
 			rest = rest[len(piece.Value):]
 			token.Value = token.Value[len(piece.Value):]
 			if token.Value == "" {
 				*tokens = (*tokens)[1:]
 			}
-			if piece.Value != "" {
-				return piece
+			if piece.Value != "" && !yield(piece) {
+				return
 			}
 		}
-		return chroma.EOF
 	}
 	var buf strings.Builder
-	if err := formatter.Format(&buf, codeTheme, next); err != nil || rest != "" {
+	if err := formatter.Format(&buf, codeTheme, pieces); err != nil || rest != "" {
 		*tokens = nil
 		return row
 	}
