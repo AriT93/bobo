@@ -42,8 +42,8 @@ func ValidateSearchEngine(tmpl string) error {
 // Normalize turns user input into a URL: a search keyword such as
 // "wk: query" expands first, an absolute URL is kept, an existing file
 // becomes file:// (main.go#L42 and main.go:42 keep the line as a
-// fragment), a bare host gets https://, and anything else becomes a web
-// search.
+// fragment), man:NAME(SECTION) is kept, a bare host gets https://, and
+// anything else becomes a web search.
 func Normalize(in string) string {
 	in = strings.TrimSpace(in)
 	if in == "" {
@@ -55,7 +55,7 @@ func Normalize(in string) string {
 	if u, err := url.Parse(in); err == nil && u.Scheme != "" && u.Opaque == "" && u.Host != "" {
 		return in
 	}
-	for _, scheme := range []string{"about:", "data:", "file:"} {
+	for _, scheme := range []string{"about:", "data:", "file:", "man:"} {
 		if strings.HasPrefix(strings.ToLower(in), scheme) {
 			return in
 		}

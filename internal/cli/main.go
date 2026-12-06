@@ -58,6 +58,9 @@ func run(args []string, version string) error {
 	case commandVersion:
 		fmt.Println("bobo", version)
 		return nil
+	case commandCompletion:
+		fmt.Print(opts.completion)
+		return nil
 	case commandHistory:
 		return historyCmd(os.Stdout, os.Stderr, history.New(opts.statePath, false), opts.clearHistory)
 	case commandLogin:

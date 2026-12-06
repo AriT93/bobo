@@ -1,5 +1,5 @@
 // Package docs detects non-HTML documents (Markdown, Org, PDF, program
-// source) and converts them to HTML for the reader pipeline. Converters
+// source, man pages) and converts them to HTML for the reader pipeline. Converters
 // register per Kind.
 package docs
 
@@ -25,9 +25,11 @@ const (
 	Org
 	PDF
 	Source // program source, shown with syntax highlighting
+	Man    // roff man page, formatted by mandoc or groff
 )
 
-// String returns the JSON name: "html", "markdown", "org", "pdf" or "source".
+// String returns the JSON name: "html", "markdown", "org", "pdf", "source"
+// or "man".
 func (k Kind) String() string {
 	switch k {
 	case Markdown:
@@ -38,6 +40,8 @@ func (k Kind) String() string {
 		return "pdf"
 	case Source:
 		return "source"
+	case Man:
+		return "man"
 	}
 	return "html"
 }
@@ -68,6 +72,8 @@ func Detect(rawURL, mimeType string) Kind {
 		return Org
 	case "application/pdf", "application/x-pdf":
 		return PDF
+	case "application/x-troff-man", "text/troff", "text/x-troff-man":
+		return Man
 	case "", "text/plain", "application/octet-stream", "binary/octet-stream":
 		return ByExtension(rawURL)
 	}
@@ -79,7 +85,8 @@ func Detect(rawURL, mimeType string) Kind {
 
 // ByExtension returns the kind implied by the path extension of rawURL,
 // which may be a URL or a local path. A file name that a syntax
-// highlighter recognizes (main.go, Makefile) is Source.
+// highlighter recognizes (main.go, Makefile) is Source. A man page
+// extension (ls.1, printf.3p, ls.1.gz) is Man.
 func ByExtension(rawURL string) Kind {
 	p := rawURL
 	if u, err := url.Parse(rawURL); err == nil && u.Scheme != "" && len(u.Scheme) > 1 {
@@ -92,6 +99,9 @@ func ByExtension(rawURL string) Kind {
 		return Org
 	case ".pdf":
 		return PDF
+	}
+	if isManPath(p) {
+		return Man
 	}
 	if sourceLexer(p) != nil {
 		return Source
@@ -186,11 +196,17 @@ func LoadStream(ctx context.Context, kind Kind, body io.Reader, base *url.URL, o
 	return html, Info{Kind: kind, Meta: meta}, nil
 }
 
+// HasSource reports whether a document of kind keeps its original text in
+// Info.Source: Markdown, Org, program source and man pages.
+func HasSource(kind Kind) bool {
+	return kind == Markdown || kind == Org || kind == Source || kind == Man
+}
+
 // Info describes a converted document. The zero value is an HTML page.
 type Info struct {
 	Kind   Kind
 	Meta   Meta
-	Source string // original text of a Markdown, Org or source document
+	Source string // original text of a Markdown, Org, source or man page document
 }
 
 // Load converts body of the given kind to an HTML page and describes it.
@@ -200,7 +216,13 @@ func Load(kind Kind, body []byte, base *url.URL) (string, Info, error) {
 		return "", Info{}, err
 	}
 	info := Info{Kind: kind, Meta: meta}
-	if kind == Markdown || kind == Org || kind == Source {
+	if kind == Man {
+		// The page view and the disk cache keep the roff, not gzip.
+		if body, err = ManBody(body); err != nil {
+			return "", Info{}, err
+		}
+	}
+	if HasSource(kind) {
 		info.Source = string(body)
 	}
 	return html, info, nil

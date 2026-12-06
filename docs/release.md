@@ -88,6 +88,7 @@ class Bobo < Formula
 
   def install
     bin.install "bobo"
+    man1.install "bobo.1"
   end
 
   test do

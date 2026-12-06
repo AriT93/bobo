@@ -22,8 +22,9 @@ import (
 var ErrTooLarge = errors.New("document too large")
 
 // LocalDocument reads a file:// URL whose extension names a document type
-// with a converter and converts it without Chromium. ok
-// is false when the URL is not such a file; then Chromium loads it.
+// with a converter and converts it without Chromium. A man:NAME or
+// man:NAME(SECTION) URL reads the page man(1) finds. ok is false when the
+// URL is neither; then Chromium loads it.
 func LocalDocument(rawURL string) (*Page, bool, error) {
 	return LocalDocumentWithOptions(context.Background(), rawURL, docs.Options{})
 }
@@ -31,6 +32,10 @@ func LocalDocument(rawURL string) (*Page, bool, error) {
 // LocalDocumentWithOptions also supplies cancellation and converter options.
 func LocalDocumentWithOptions(ctx context.Context, rawURL string, opts docs.Options) (p *Page, ok bool, err error) {
 	u, err := url.Parse(rawURL)
+	if err == nil && strings.EqualFold(u.Scheme, "man") {
+		p, err := loadManPage(ctx, rawURL)
+		return p, true, err
+	}
 	if err != nil || !strings.EqualFold(u.Scheme, "file") || u.Path == "" {
 		return nil, false, nil
 	}
@@ -62,6 +67,46 @@ func LocalDocumentWithOptions(ctx context.Context, rawURL string, opts docs.Opti
 	}
 	p.Elapsed = time.Since(start)
 	return p, true, nil
+}
+
+// loadManPage finds and formats the page a man: URL names. The page keeps
+// the man: URL, so history and links show "man:ls(1)", not a file path.
+func loadManPage(ctx context.Context, rawURL string) (*Page, error) {
+	start := time.Now()
+	name, section, ok := docs.ParseManURL(rawURL)
+	if !ok {
+		return nil, fmt.Errorf("bad man page URL %q (use man:NAME or man:NAME(SECTION))", rawURL)
+	}
+	path, err := docs.FindManPage(ctx, name, section)
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	body, err := readCapped(f, docs.MaxSize(docs.Man))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	u.Fragment = ""
+	p, err := convertPage(docs.Man, body, u)
+	if err != nil {
+		return nil, err
+	}
+	if p.Title == "" {
+		p.Title = name
+		if section != "" {
+			p.Title += "(" + section + ")"
+		}
+	}
+	p.Elapsed = time.Since(start)
+	return p, nil
 }
 
 func readCapped(r io.Reader, max int64) ([]byte, error) {
@@ -157,10 +202,10 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 	return conv, nil
 }
 
-// ConvertSource rebuilds the page for a Markdown, Org or source document from its
-// source text, as the disk cache stores it.
+// ConvertSource rebuilds the page for a Markdown, Org, source or man page
+// document from its source text, as the disk cache stores it.
 func ConvertSource(kind docs.Kind, source []byte, rawURL string) (*Page, error) {
-	if kind != docs.Markdown && kind != docs.Org && kind != docs.Source {
+	if !docs.HasSource(kind) {
 		return nil, fmt.Errorf("cannot rebuild a %s document from source", kind)
 	}
 	u, err := url.Parse(rawURL)

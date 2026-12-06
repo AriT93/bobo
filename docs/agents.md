@@ -145,7 +145,7 @@ per line, in input order.
 | `text_next_offset` | Offset of the next text chunk. Present when there is more. |
 | `canonical_url` | Resolved `<link rel="canonical">`. Omitted when absent. |
 | `feeds` | Array of `{"url", "title", "type"}` for RSS, Atom and JSON Feed links. `[]` when none. |
-| `doc_type` | `markdown`, `org`, `pdf` or `source` for a converted document. Omitted for HTML. |
+| `doc_type` | `markdown`, `org`, `pdf`, `source` or `man` for a converted document. Omitted for HTML. |
 | `source_lang` | Language of a source document, such as `go`. |
 | `pages` | Total page count of a PDF, even with `-pages`. |
 | `cached` | Present only as `true` on a disk cache hit. |
@@ -189,6 +189,9 @@ Chromium. A remote document is detected by its content type. Site rules
 do not apply to documents. Plain and JSON text show formatted Markdown and
 Org at `-width`, without ANSI escapes. For Markdown files, `-format md`
 returns the original source.
+
+`man:NAME` and `man:NAME(SECTION)` dump a man page, as do local man page
+files. They need `mandoc` or `groff`; without either the dump exits `3`.
 
 PDFs add `doc_type: "pdf"` and `pages`, the total number of pages. Use
 `-pages N` or `-pages N-M` to limit extraction. Page markers keep the

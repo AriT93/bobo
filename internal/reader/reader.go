@@ -162,7 +162,7 @@ func (p *Parsed) renderDocument(mode Mode, opts render.Options) *Result {
 	if root == nil {
 		root = p.doc
 	}
-	opts.Document = !opts.Org && (p.info.Kind == docs.Markdown || p.info.Kind == docs.Org || p.info.Kind == docs.Source)
+	opts.Document = !opts.Org && docs.HasSource(p.info.Kind)
 	return p.result(root, opts, title, byline, Reader)
 }
 

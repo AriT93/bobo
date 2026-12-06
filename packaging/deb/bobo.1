@@ -30,6 +30,19 @@ to toggle source. Dumps use plain text.
 .B "\-format md"
 prints the original source of a Markdown document.
 .PP
+.B "bobo man:ls"
+or
+.B "bobo man:printf(3)"
+reads the page
+.BR man (1)
+finds. A local man page file
+.RI ( ls.1 ", " ls.1.gz )
+opens the same way.
+.BR mandoc (1)
+formats it with links to other pages. Without mandoc,
+.BR groff (1)
+formats plain text.
+.PP
 PDFs need
 .BR pdftotext (1)
 and
@@ -213,6 +226,17 @@ Print the effective config with the source of each value, then exit.
 .TP
 .B \-version
 Print the version and exit.
+.TP
+.BI \-completion " carapace"
+Print a
+.BR carapace (1)
+spec for bobo's flags and exit. Save it as
+.I bobo.yaml
+in carapace's specs directory, such as
+.I ~/.config/carapace/specs
+on Linux or
+.I "~/Library/Application Support/carapace/specs"
+on macOS.
 .TP
 .B \-help
 Print the flags and exit.

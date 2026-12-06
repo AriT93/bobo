@@ -10,6 +10,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Ruby (`solargraph stdio`) and JSX (`typescript-language-server`) language servers for `gd`.
+- Man pages: `bobo man:ls`, `man:printf(3)` and local `.1`–`.9` files (also gzip-compressed) are formatted by mandoc, with cross-references as links. Without mandoc, groff formats plain text. `-dump -json` reports `doc_type: "man"`.
+- `-completion carapace` prints a carapace spec for shell completion of every flag and its values.
+- The macOS installer installs the `bobo(1)` man page to `/usr/local/share/man/man1`, and the uninstaller removes it.
 
 ### Changed
 
