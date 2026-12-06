@@ -7,9 +7,14 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Ruby (`solargraph stdio`) and JSX (`typescript-language-server`) language servers for `gd`.
+
 ### Changed
 
 - Visual mode starts as a cursor: `v` shows it and moving selects nothing. `v` or `V` again starts a selection at the cursor, and `esc` drops the selection before leaving. `gd` and `/` work from the cursor without selecting the text in between.
+- `[lsp]` keys accept any language name or alias (`ruby` or `rb`, `typescript` or `ts`), and a new `language_id` field sets the LSP languageId.
 
 ## [0.2.0] - 2026-12-06
 

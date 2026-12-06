@@ -46,6 +46,27 @@ func sourceLexer(name string) chroma.Lexer {
 	return l
 }
 
+// LangKey returns the language key bobo uses for a chroma language name
+// or alias ("ruby", "rb", "TypeScript"): the lexer's first alias, as in
+// Meta.Lang. An unknown name is returned lowercased.
+func LangKey(name string) string {
+	if l := lexers.Get(name); l != nil {
+		if a := l.Config().Aliases; len(a) > 0 {
+			return a[0]
+		}
+	}
+	return strings.ToLower(name)
+}
+
+// LangName returns chroma's display name for a language key, lowercased
+// ("ruby" for "rb"), or the key when chroma does not know it.
+func LangName(key string) string {
+	if l := lexers.Get(key); l != nil {
+		return strings.ToLower(l.Config().Name)
+	}
+	return key
+}
+
 // sourceMIME reports whether a response MIME type is program source. Only
 // text/x-* types and script or data types are, never HTML or XML, so
 // web pages served as XHTML keep loading as pages.

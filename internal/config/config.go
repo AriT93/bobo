@@ -30,12 +30,13 @@ type File struct {
 	Site     []siterules.Spec   `toml:"site"`
 }
 
-// LSP is one entry of the [lsp] table, keyed by language ("go", "c",
-// "cpp", "rust", "python", "ts", "js"). An empty command turns the
+// LSP is one entry of the [lsp] table, keyed by a language name or alias
+// ("go", "ruby", "rb", "typescript"). An empty command turns the
 // language's server off.
 type LSP struct {
-	Command []string `toml:"command"`
-	Markers []string `toml:"markers"` // workspace root marker files, nearest first
+	Command    []string `toml:"command"`
+	Markers    []string `toml:"markers"`     // workspace root marker files, nearest first
+	LanguageID string   `toml:"language_id"` // LSP languageId; default from the language
 }
 
 // Command is one entry of the [commands] table, keyed "1" to "9".

@@ -424,7 +424,8 @@ answer can take several seconds while the server loads the project.
 | C, C++ | `clangd` | `compile_commands.json`, `compile_flags.txt`, `.clangd`, `.git` |
 | Rust | `rust-analyzer` | `Cargo.toml` |
 | Python | `pyright-langserver --stdio` | `pyproject.toml`, `setup.py`, `setup.cfg`, `.git` |
-| TypeScript, JavaScript | `typescript-language-server --stdio` | `tsconfig.json` or `jsconfig.json`, `package.json`, `.git` |
+| TypeScript, JavaScript, JSX | `typescript-language-server --stdio` | `tsconfig.json` or `jsconfig.json`, `package.json`, `.git` |
+| Ruby | `solargraph stdio` | `Gemfile`, `.solargraph.yml`, `.git` |
 | Zig | `zls` | `build.zig` |
 | Lua | `lua-language-server` | `.luarc.json`, `.git` |
 

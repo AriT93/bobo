@@ -42,6 +42,8 @@ var Defaults = map[string]Server{
 	"python": {Command: []string{"pyright-langserver", "--stdio"}, LanguageID: "python", Markers: []string{"pyproject.toml", "setup.py", "setup.cfg", ".git"}},
 	"ts":     {Command: []string{"typescript-language-server", "--stdio"}, LanguageID: "typescript", Markers: []string{"tsconfig.json", "package.json", ".git"}},
 	"js":     {Command: []string{"typescript-language-server", "--stdio"}, LanguageID: "javascript", Markers: []string{"jsconfig.json", "package.json", ".git"}},
+	"jsx":    {Command: []string{"typescript-language-server", "--stdio"}, LanguageID: "javascriptreact", Markers: []string{"jsconfig.json", "package.json", ".git"}},
+	"rb":     {Command: []string{"solargraph", "stdio"}, LanguageID: "ruby", Markers: []string{"Gemfile", ".solargraph.yml", ".git"}},
 	"zig":    {Command: []string{"zls"}, LanguageID: "zig", Markers: []string{"build.zig"}},
 	"lua":    {Command: []string{"lua-language-server"}, LanguageID: "lua", Markers: []string{".luarc.json", ".git"}},
 }
