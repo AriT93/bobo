@@ -87,6 +87,19 @@ func TestLocalGitDocument(t *testing.T) {
 	if !ok || err != nil || p.Doc.Meta.CommitIndex != 0 || len(p.Doc.Meta.Commits) != 1 {
 		t.Fatalf("commit nav: ok=%v err=%v meta=%+v", ok, err, p.Doc.Meta)
 	}
+	short := commitURL[:7]
+	for _, want := range []string{"<h1>Commit 1/1 · " + short + " · second</h1>", "Test · 2020-01-01", "<pre>second</pre>"} {
+		if !strings.Contains(p.HTML, want) {
+			t.Errorf("ranged commit page missing %q: %s", want, p.HTML)
+		}
+	}
+	p, ok, err = LocalDocument("git:" + commitURL + repoQuery)
+	if !ok || err != nil {
+		t.Fatalf("commit page: ok=%v err=%v", ok, err)
+	}
+	if want := "<h1>Commit " + short + " · second</h1>"; !strings.Contains(p.HTML, want) {
+		t.Fatalf("standalone commit header missing %q: %s", want, p.HTML)
+	}
 	if _, ok, err := LocalDocument("git:HEAD?repo=" + url.QueryEscape(t.TempDir())); !ok || err == nil {
 		t.Fatalf("outside repository: ok=%v err=%v", ok, err)
 	}

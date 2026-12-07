@@ -303,6 +303,22 @@ func parseCommits(data []byte) []Commit {
 	return out
 }
 
+// Commit returns metadata for one revision.
+func (r *Repo) Commit(ctx context.Context, rev string) (Commit, error) {
+	if err := checkRevision(rev); err != nil {
+		return Commit{}, err
+	}
+	out, err := r.run(ctx, "log", "-1", "--no-show-signature", "--no-ext-diff", "--no-textconv", "--format="+commitFormat, rev)
+	if err != nil {
+		return Commit{}, err
+	}
+	commits := parseCommits(out)
+	if len(commits) == 0 {
+		return Commit{}, fmt.Errorf("no commit found for %q", rev)
+	}
+	return commits[0], nil
+}
+
 // Commits returns B's ancestry after A, oldest first.
 func (r *Repo) Commits(ctx context.Context, a, b string) ([]Commit, error) {
 	if err := checkRevision(a); err != nil {
