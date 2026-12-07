@@ -22,6 +22,7 @@ type Ref struct {
 	Path  string
 	Repo  string
 	Range string
+	Rev   string
 	Line  int
 }
 
@@ -51,6 +52,11 @@ func ParseURL(raw string) (Ref, bool) {
 	} else if len(query["range"]) > 0 {
 		return Ref{}, false
 	}
+	if values := query["rev"]; len(values) == 1 && values[0] != "" && !strings.HasPrefix(values[0], "-") {
+		ref.Rev = values[0]
+	} else if len(query["rev"]) > 0 {
+		return Ref{}, false
+	}
 	if values := query["line"]; len(values) == 1 {
 		ref.Line, _ = strconv.Atoi(values[0])
 		if ref.Line < 1 {
@@ -60,7 +66,7 @@ func ParseURL(raw string) (Ref, bool) {
 		return Ref{}, false
 	}
 	for key := range query {
-		if key != "repo" && key != "path" && key != "range" && key != "line" {
+		if key != "repo" && key != "path" && key != "range" && key != "line" && key != "rev" {
 			return Ref{}, false
 		}
 	}
@@ -78,15 +84,15 @@ func ParseURL(raw string) (Ref, bool) {
 		if ref.Path == "" {
 			return Ref{}, false
 		}
-		if i := strings.LastIndex(ref.Path, "@"); i >= 0 {
-			ref.A, ref.Path = ref.Path[i+1:], ref.Path[:i]
-			if ref.A == "" || ref.Path == "" {
-				return Ref{}, false
-			}
-		}
 	case strings.HasPrefix(opaque, "range-diff/"):
-		parts := strings.Split(strings.TrimPrefix(opaque, "range-diff/"), "/")
-		if len(parts) != 2 || !strings.Contains(parts[0], "..") || !strings.Contains(parts[1], "..") {
+		value := strings.TrimPrefix(opaque, "range-diff/")
+		var parts []string
+		if strings.Contains(value, "///") {
+			parts = strings.Split(value, "///")
+		} else {
+			parts = strings.Split(value, "/") // legacy form for refs without slashes
+		}
+		if len(parts) != 2 || strings.Count(parts[0], "..") != 1 || strings.Count(parts[1], "..") != 1 {
 			return Ref{}, false
 		}
 		ref.Kind, ref.A, ref.B = "range-diff", parts[0], parts[1]
@@ -118,6 +124,20 @@ var ErrNotRepository = errors.New("not a git repository")
 
 var allowed = map[string]bool{"log": true, "show": true, "diff": true, "blame": true, "rev-parse": true, "range-diff": true, "cat-file": true}
 
+// fixedGitConfig keeps output stable even when a user's global Git config
+// enables signatures, colors, path prefixes, decorations, external tools or
+// an interactive pager.
+var fixedGitConfig = []string{
+	"log.showSignature=false",
+	"color.ui=never",
+	"diff.noprefix=false",
+	"diff.mnemonicPrefix=false",
+	"diff.external=",
+	"core.quotePath=false",
+	"log.decorate=false",
+	"core.pager=cat",
+}
+
 // ReadOnlyCommand runs only commands permitted by this package's read-only policy.
 func ReadOnlyCommand(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	if len(args) == 0 || !allowed[args[0]] {
@@ -128,7 +148,13 @@ func ReadOnlyCommand(ctx context.Context, dir string, args ...string) ([]byte, e
 			return nil, fmt.Errorf("git option %q is not allowed", arg)
 		}
 	}
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	gitArgs := make([]string, 0, 2*len(fixedGitConfig)+len(args)+2)
+	for _, setting := range fixedGitConfig {
+		gitArgs = append(gitArgs, "-c", setting)
+	}
+	gitArgs = append(gitArgs, "-C", dir)
+	gitArgs = append(gitArgs, args...)
+	cmd := exec.CommandContext(ctx, "git", gitArgs...)
 	out, err := cmd.Output()
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
@@ -219,7 +245,7 @@ func (r *Repo) DiffCommitPath(ctx context.Context, rev, path string) ([]byte, er
 	if strings.HasPrefix(path, "-") {
 		return nil, fmt.Errorf("invalid path %q", path)
 	}
-	return r.run(ctx, "show", "--no-ext-diff", "--no-textconv", "--format=fuller", "--patch", rev, "--", path)
+	return r.run(ctx, "show", "--no-show-signature", "--no-ext-diff", "--no-textconv", "--format=fuller", "--patch", rev, "--", path)
 }
 
 func checkRevision(rev string) error {
@@ -234,7 +260,7 @@ func (r *Repo) DiffCommit(ctx context.Context, rev string) ([]byte, error) {
 	if err := checkRevision(rev); err != nil {
 		return nil, err
 	}
-	return r.run(ctx, "show", "--no-ext-diff", "--no-textconv", "--format=fuller", "--patch", rev, "--")
+	return r.run(ctx, "show", "--no-show-signature", "--no-ext-diff", "--no-textconv", "--format=fuller", "--patch", rev, "--")
 }
 
 // DiffRange returns changes introduced by B after A.
@@ -285,7 +311,7 @@ func (r *Repo) Commits(ctx context.Context, a, b string) ([]Commit, error) {
 	if err := checkRevision(b); err != nil {
 		return nil, err
 	}
-	out, err := r.run(ctx, "log", "--no-ext-diff", "--no-textconv", "--reverse", "--format="+commitFormat, a+".."+b)
+	out, err := r.run(ctx, "log", "--no-show-signature", "--no-ext-diff", "--no-textconv", "--reverse", "--format="+commitFormat, a+".."+b)
 	return parseCommits(out), err
 }
 
@@ -294,7 +320,7 @@ func (r *Repo) FileHistory(ctx context.Context, path string) ([]Commit, error) {
 	if strings.HasPrefix(path, "-") {
 		return nil, fmt.Errorf("invalid path %q", path)
 	}
-	out, err := r.run(ctx, "log", "--no-ext-diff", "--no-textconv", "--follow", "--format="+commitFormat, "--", path)
+	out, err := r.run(ctx, "log", "--no-show-signature", "--no-ext-diff", "--no-textconv", "--follow", "--format="+commitFormat, "--", path)
 	return parseCommits(out), err
 }
 
@@ -306,7 +332,7 @@ func (r *Repo) FileHistoryAt(ctx context.Context, rev, path string) ([]Commit, e
 	if strings.HasPrefix(path, "-") {
 		return nil, fmt.Errorf("invalid path %q", path)
 	}
-	out, err := r.run(ctx, "log", "--no-ext-diff", "--no-textconv", "--follow", "--format="+commitFormat, rev, "--", path)
+	out, err := r.run(ctx, "log", "--no-show-signature", "--no-ext-diff", "--no-textconv", "--follow", "--format="+commitFormat, rev, "--", path)
 	return parseCommits(out), err
 }
 
@@ -351,7 +377,7 @@ func (r *Repo) BlameLine(ctx context.Context, rev, path string, line int) (Blame
 // BlameParent resolves the same line one commit earlier.
 func (r *Repo) BlameParent(ctx context.Context, b Blame) (Blame, error) {
 	// Resolve a rename in the blamed commit: its parent has the old pathname.
-	out, err := r.run(ctx, "show", "--format=", "--name-status", "-M", b.SHA)
+	out, err := r.run(ctx, "show", "--no-show-signature", "--format=", "--name-status", "-M", b.SHA)
 	if err != nil {
 		return Blame{}, err
 	}
@@ -382,7 +408,7 @@ func (r *Repo) RangeDiff(ctx context.Context, oldRange, newRange string) ([]Rang
 	if err := checkRevision(newRange); err != nil {
 		return nil, err
 	}
-	out, err := r.run(ctx, "range-diff", "--no-color", oldRange, newRange)
+	out, err := r.run(ctx, "range-diff", "--no-color", "--no-ext-diff", "--no-textconv", oldRange, newRange)
 	if err != nil {
 		return nil, err
 	}

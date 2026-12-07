@@ -149,10 +149,10 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 	case "log":
 		kind = docs.Markdown
 		var commits []localgit.Commit
-		if ref.A == "" {
+		if ref.Rev == "" {
 			commits, err = repo.FileHistory(ctx, ref.Path)
 		} else {
-			commits, err = repo.FileHistoryAt(ctx, ref.A, ref.Path)
+			commits, err = repo.FileHistoryAt(ctx, ref.Rev, ref.Path)
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "# History: %s\n\n", ref.Path)

@@ -38,7 +38,11 @@ func TestLocalGitDocument(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("one\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "module@2.go"), []byte("package sample\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	run("add", "--", "file.txt")
+	run("add", "--", "module@2.go")
 	run("commit", "-m", "first")
 	shaCmd := exec.Command("git", "-C", dir, "rev-parse", "HEAD")
 	sha, err := shaCmd.Output()
@@ -51,9 +55,14 @@ func TestLocalGitDocument(t *testing.T) {
 	}
 	run("add", "--", "file.txt")
 	run("commit", "-m", "second")
+	run("branch", "feature/base", rev)
+	run("branch", "feature/head", "HEAD")
+	run("branch", "release/base", rev)
+	run("branch", "topic/new", "HEAD")
 	repoQuery := "?repo=" + url.QueryEscape(dir)
 	rangeURL := "git:" + rev + "..HEAD" + repoQuery
-	for _, raw := range []string{"git:HEAD" + repoQuery, "git:" + rev + repoQuery, "git:" + rev + "?path=file.txt&repo=" + url.QueryEscape(dir), rangeURL, "git:log/file.txt" + repoQuery, "git:" + rev + "...HEAD" + repoQuery} {
+	branchRangeDiff := "git:range-diff/feature/base..feature/head///release/base..topic/new" + repoQuery
+	for _, raw := range []string{"git:HEAD" + repoQuery, "git:" + rev + repoQuery, "git:" + rev + "?path=file.txt&repo=" + url.QueryEscape(dir), rangeURL, "git:log/file.txt" + repoQuery, "git:log/module@2.go" + repoQuery, "git:log/module@2.go?rev=HEAD&repo=" + url.QueryEscape(dir), "git:" + rev + "...HEAD" + repoQuery, branchRangeDiff} {
 		p, ok, err := LocalDocument(raw)
 		if !ok || err != nil {
 			t.Fatalf("LocalDocument(%q): ok=%v err=%v", raw, ok, err)
@@ -63,6 +72,9 @@ func TestLocalGitDocument(t *testing.T) {
 		}
 		if raw == rangeURL && (len(p.Doc.Meta.Commits) != 1 || p.Doc.Meta.CommitIndex != -1 || !strings.Contains(p.Doc.Meta.Commits[0].URL, "range=")) {
 			t.Fatalf("range metadata: %+v", p.Doc.Meta)
+		}
+		if strings.Contains(raw, "module@2.go") && !strings.Contains(p.Doc.Source, "first") {
+			t.Fatalf("filename @ was misparsed as a revision: %s", p.Doc.Source)
 		}
 	}
 	headCmd := exec.Command("git", "-C", dir, "rev-parse", "HEAD")
