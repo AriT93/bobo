@@ -118,7 +118,7 @@ func documentInlineKind(n *html.Node) kind {
 		return kStrike | kDiffDel
 	case atom.Span:
 		switch {
-		case hasClass(n, "timestamp"), hasClass(n, "bobo-unresolved"):
+		case hasClass(n, "timestamp"), hasClass(n, "bobo-unresolved"), hasClass(n, "bobo-diff-paragraph-label"):
 			return kDim
 		case hasClass(n, "todo"):
 			if hasClass(n, "status-done") {

@@ -2,6 +2,7 @@ package docs
 
 import (
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
@@ -67,6 +68,18 @@ func TestProseBeforeAfterAndThreshold(t *testing.T) {
 	}
 }
 
+func TestAdjacentInsertionRunSpansInlineCode(t *testing.T) {
+	got := markParagraph("Go installs tool.", "Go installs and the `bobo(1)` man page.")
+	want := "Go installs " + insOpen + "and the `bobo(1)` man page" + insClose + ". " + delOpen + "tool" + delClose
+	if got != want {
+		t.Fatalf("insertion source = %q, want %q", got, want)
+	}
+	html := renderParagraph(got, "note.md")
+	if !strings.Contains(html, "<ins>and the <code>bobo(1)</code> man page</ins>") {
+		t.Fatalf("inserted phrase not one HTML run: %s", html)
+	}
+}
+
 func TestProseMarkdownHTMLGolden(t *testing.T) {
 	got, ok := renderProseHunk([]diff.Line{{Op: "del", Text: "# Old heading"}, {Op: "add", Text: "# New heading"}}, "note.md")
 	if !ok {
@@ -102,15 +115,31 @@ func TestProseMarkdownAndOrgFormatting(t *testing.T) {
 
 func TestProseWholeParagraphsAndFenceFallback(t *testing.T) {
 	got, ok := renderProseHunk([]diff.Line{{Op: "context", Text: "kept"}, {Op: "add", Text: ""}, {Op: "add", Text: "new paragraph"}}, "note.md")
-	if !ok || !strings.Contains(got, "new paragraph") || !strings.Contains(got, "<ins>") {
+	if !ok || !strings.Contains(got, "[new]") || !strings.Contains(got, "<ins>") || strings.Contains(got, "<p class=\"bobo-diff-new-label\">") {
 		t.Fatalf("new paragraph markup: %v %s", ok, got)
 	}
 	removed, ok := renderProseHunk([]diff.Line{{Op: "del", Text: "gone paragraph"}}, "note.txt")
-	if !ok || !strings.Contains(removed, "removed paragraph") || !strings.Contains(removed, "<del>") {
+	if !ok || !strings.Contains(removed, "[removed]") || !strings.Contains(removed, "<del>") || strings.Contains(removed, "<p class=\"bobo-diff-removed-label\">") {
 		t.Fatalf("removed paragraph markup: %v %s", ok, removed)
 	}
 	_, ok = renderProseHunk([]diff.Line{{Op: "context", Text: "```"}, {Op: "add", Text: "inside"}}, "note.md")
 	if ok {
 		t.Fatal("unclosed fence should fall back")
+	}
+}
+
+func TestProseSampleFenceHunkFallsBack(t *testing.T) {
+	body, err := os.ReadFile("testdata/prose-sample.diff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := diff.Parse(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := p.Files[0].Hunks[0]
+	_, ok := renderProseHunk(h.Lines, p.Files[0].NewPath)
+	if ok {
+		t.Fatal("sample hunk crosses a fenced block but did not fall back")
 	}
 }

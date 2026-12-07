@@ -30,7 +30,7 @@ func convertDiff(body []byte, base *url.URL) (string, Meta, error) {
 		if diffProse && diffFileIsDocument(p.Files[i]) {
 			for hi := range p.Files[i].Hunks {
 				h := &p.Files[i].Hunks[hi]
-				if prose, ok := renderProseHunk(h.Lines, p.Files[i].NewPath); ok {
+				if prose, ok := renderProseHunk(h.Lines, p.Files[i].NewPath); ok && !startsInsideIndentedCode(h.Lines, h.OldStart, h.NewStart) {
 					h.ProseHTML = prose
 				}
 			}
@@ -63,8 +63,16 @@ func diffFileIsDocument(f diff.File) bool {
 	return false
 }
 
-var fenceLine = regexp.MustCompile(`^ {0,3}(` + "`" + `{3,}|~{3,})`)
+var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
 var urlRange = regexp.MustCompile(`https?://[^\s)\]]+`)
+var wordToken = regexp.MustCompile(`^[\p{L}\p{N}_]+$`)
+
+const (
+	insOpen  = "\ue000"
+	insClose = "\ue001"
+	delOpen  = "\ue002"
+	delClose = "\ue003"
+)
 
 func renderProseHunk(lines []diff.Line, name string) (string, bool) {
 	var oldLines, newLines []string
@@ -80,16 +88,11 @@ func renderProseHunk(lines []diff.Line, name string) (string, bool) {
 	if strings.ContainsRune(oldText+newText, '\x00') {
 		return "", false
 	}
-	// An odd fence count means the hunk edge cuts through a code block.
+	// Fenced code is kept in line view because paragraph splitting can separate
+	// a fence from its content or its matching closing fence.
 	if strings.EqualFold(path.Ext(name), ".md") || strings.EqualFold(path.Ext(name), ".markdown") {
-		for _, text := range []string{oldText, newText} {
-			open := false
-			for _, line := range strings.Split(text, "\n") {
-				if fenceLine.MatchString(line) {
-					open = !open
-				}
-			}
-			if open {
+		for _, line := range append(strings.Split(oldText, "\n"), strings.Split(newText, "\n")...) {
+			if fenceLine.MatchString(line) {
 				return "", false
 			}
 		}
@@ -104,13 +107,11 @@ func renderProseHunk(lines []diff.Line, name string) (string, bool) {
 	oi, ni := 0, 0
 	for _, pair := range pairs {
 		for oi < pair[0] {
-			out.WriteString(`<p class="bobo-diff-removed-label">removed paragraph</p>`)
-			out.WriteString(renderParagraph(wrapParagraph(oldParas[oi], "del"), name))
+			out.WriteString(labelProseParagraph(renderParagraph(wrapParagraph(oldParas[oi], "del"), name), "[removed]"))
 			oi++
 		}
 		for ni < pair[1] {
-			out.WriteString(`<p class="bobo-diff-new-label">new paragraph</p>`)
-			out.WriteString(renderParagraph(wrapParagraph(newParas[ni], "ins"), name))
+			out.WriteString(labelProseParagraph(renderParagraph(wrapParagraph(newParas[ni], "ins"), name), "[new]"))
 			ni++
 		}
 		if oldParas[pair[0]] == newParas[pair[1]] {
@@ -130,25 +131,54 @@ func renderProseHunk(lines []diff.Line, name string) (string, bool) {
 		oi, ni = pair[0]+1, pair[1]+1
 	}
 	for oi < len(oldParas) {
-		out.WriteString(`<p class="bobo-diff-removed-label">removed paragraph</p>`)
-		out.WriteString(renderParagraph(wrapParagraph(oldParas[oi], "del"), name))
+		out.WriteString(labelProseParagraph(renderParagraph(wrapParagraph(oldParas[oi], "del"), name), "[removed]"))
 		oi++
 	}
 	for ni < len(newParas) {
-		out.WriteString(`<p class="bobo-diff-new-label">new paragraph</p>`)
-		out.WriteString(renderParagraph(wrapParagraph(newParas[ni], "ins"), name))
+		out.WriteString(labelProseParagraph(renderParagraph(wrapParagraph(newParas[ni], "ins"), name), "[new]"))
 		ni++
 	}
 	return out.String(), true
 }
 
 var blockPrefix = regexp.MustCompile(`^(\s*(?:#{1,6}|\*{1,6}|[-+*]|[0-9]+[.)])\s+)`)
+var labelBlock = regexp.MustCompile(`<(?:p|li|h[1-6])(?:\s[^>]*)?>`)
+
+func labelProseParagraph(source, label string) string {
+	loc := labelBlock.FindStringIndex(source)
+	if loc == nil {
+		return source
+	}
+	marker := `<span class="bobo-diff-paragraph-label">` + label + `</span> `
+	return source[:loc[1]] + marker + source[loc[1]:]
+}
+
+func startsInsideIndentedCode(lines []diff.Line, oldStart, newStart int) bool {
+	if oldStart <= 1 && newStart <= 1 {
+		return false
+	}
+	for _, line := range lines {
+		if strings.TrimSpace(line.Text) == "" {
+			continue
+		}
+		return strings.HasPrefix(line.Text, "    ") || strings.HasPrefix(line.Text, "\t")
+	}
+	return false
+}
 
 func wrapParagraph(source, tag string) string {
+	open, close := diffMarkers(tag)
 	if match := blockPrefix.FindStringIndex(source); match != nil {
-		return source[:match[1]] + "<" + tag + ">" + source[match[1]:] + "</" + tag + ">"
+		return source[:match[1]] + open + source[match[1]:] + close
 	}
-	return "<" + tag + ">" + source + "</" + tag + ">"
+	return open + source + close
+}
+
+func diffMarkers(tag string) (string, string) {
+	if tag == "ins" {
+		return insOpen, insClose
+	}
+	return delOpen, delClose
 }
 
 func shortReplacement(oldText, newText string) (string, bool) {
@@ -180,7 +210,7 @@ func shortReplacement(oldText, newText string) (string, bool) {
 	if strings.ContainsAny(oldRest+newRest, "[]()_*~`") {
 		return "", false
 	}
-	return prefix + `<del>` + oldRest + `</del> → <ins>` + newRest + `</ins>`, true
+	return prefix + delOpen + oldRest + delClose + " → " + insOpen + newRest + insClose, true
 }
 
 func paragraphPairs(oldParas, newParas []string) [][2]int {
@@ -245,21 +275,20 @@ func splitParagraphs(text string) []string {
 
 func renderParagraph(source, name string) string {
 	if strings.EqualFold(path.Ext(name), ".org") {
-		source = strings.ReplaceAll(source, "<ins>", "@@html:<ins>@@")
-		source = strings.ReplaceAll(source, "</ins>", "@@html:</ins>@@")
-		source = strings.ReplaceAll(source, "<del>", "@@html:<del>@@")
-		source = strings.ReplaceAll(source, "</del>", "@@html:</del>@@")
 		h, _, err := convertOrg([]byte(source), nil)
 		if err == nil {
-			h = strings.NewReplacer(`<code>&lt;ins&gt;</code>`, `<ins>`, `<code>&lt;/ins&gt;</code>`, `</ins>`, `<code>&lt;del&gt;</code>`, `<del>`, `<code>&lt;/del&gt;</code>`, `</del>`).Replace(h)
-			return innerArticle(h)
+			return replaceDiffMarkers(innerArticle(h))
 		}
 	}
 	h, _, err := convertMarkdown([]byte(source), nil)
 	if err == nil {
-		return innerArticle(h)
+		return replaceDiffMarkers(innerArticle(h))
 	}
-	return `<p>` + html.EscapeString(source) + `</p>`
+	return replaceDiffMarkers(`<p>` + html.EscapeString(source) + `</p>`)
+}
+
+func replaceDiffMarkers(s string) string {
+	return strings.NewReplacer(insOpen, `<ins>`, insClose, `</ins>`, delOpen, `<del>`, delClose, `</del>`).Replace(s)
 }
 
 func innerArticle(doc string) string {
@@ -274,45 +303,96 @@ func innerArticle(doc string) string {
 
 func markParagraph(oldText, newText string) string {
 	oldSpans, newSpans := diff.WordSpans(oldText, newText)
-	var out strings.Builder
-	// Insert deletion labels before the next corresponding new token; additions wrap
-	// their token directly so Markdown structure around it remains intact.
 	newURLs, oldURLs := urlRange.FindAllStringIndex(newText, -1), urlRange.FindAllStringIndex(oldText, -1)
+	markedNew := markChangedSpans(newSpans, newURLs, false)
+	markedOld := markChangedSpans(oldSpans, oldURLs, true)
+	if markedOld != "" {
+		return markedNew + " " + delOpen + markedOld + delClose
+	}
+	return markedNew
+}
+
+func markChangedSpans(spans []diff.Span, urls [][]int, onlyChanges bool) string {
+	var out strings.Builder
 	offset := 0
-	for _, span := range newSpans {
-		inURL := false
-		for _, rg := range newURLs {
-			if offset >= rg[0] && offset < rg[1] {
-				inURL = true
-				break
+	for i := 0; i < len(spans); {
+		inURL := spanInURL(offset, urls)
+		if spans[i].Op != "change" || inURL || !markableDiffToken(spans[i].Text) {
+			if !onlyChanges {
+				out.WriteString(spans[i].Text)
 			}
+			offset += len(spans[i].Text)
+			i++
+			continue
 		}
-		if span.Op == "change" && !inURL {
-			out.WriteString(`<ins>` + span.Text + `</ins>`)
+		var run strings.Builder
+		j := i
+		for j < len(spans) {
+			if spans[j].Op == "change" && !spanInURL(offset, urls) && (markableDiffToken(spans[j].Text) || (structuralDiffToken(spans[j].Text) && nextChangedWord(spans, j+1, offset+len(spans[j].Text), urls))) {
+				run.WriteString(spans[j].Text)
+				offset += len(spans[j].Text)
+				j++
+				continue
+			}
+			if strings.TrimSpace(spans[j].Text) == "" && nextChangedWord(spans, j+1, offset+len(spans[j].Text), urls) {
+				run.WriteString(spans[j].Text)
+				offset += len(spans[j].Text)
+				j++
+				continue
+			}
+			break
+		}
+		if onlyChanges {
+			out.WriteString(run.String())
+		} else if run.Len() > 0 {
+			out.WriteString(insOpen + run.String() + insClose)
 		} else {
-			out.WriteString(span.Text)
+			out.WriteString(spans[j].Text)
+			offset += len(spans[j].Text)
+			j++
 		}
-		offset += len(span.Text)
-	}
-	var removed strings.Builder
-	offset = 0
-	for _, span := range oldSpans {
-		inURL := false
-		for _, rg := range oldURLs {
-			if offset >= rg[0] && offset < rg[1] {
-				inURL = true
-				break
-			}
-		}
-		if span.Op == "change" && !inURL {
-			removed.WriteString(span.Text)
-		}
-		offset += len(span.Text)
-	}
-	if removed.Len() > 0 {
-		return out.String() + ` <del>` + removed.String() + `</del>`
+		i = j
 	}
 	return out.String()
+}
+
+func spanInURL(offset int, urls [][]int) bool {
+	for _, rg := range urls {
+		if offset >= rg[0] && offset < rg[1] {
+			return true
+		}
+	}
+	return false
+}
+
+func markableDiffToken(token string) bool {
+	if strings.TrimSpace(token) == "" || wordToken.MatchString(token) {
+		return true
+	}
+	return !structuralDiffToken(token)
+}
+
+func structuralDiffToken(token string) bool { return strings.ContainsAny(token, "`*_[]!#") }
+
+func nextChangedWord(spans []diff.Span, start, offset int, urls [][]int) bool {
+	for i := start; i < len(spans); i++ {
+		if spans[i].Op == "change" {
+			if spanInURL(offset, urls) {
+				return false
+			}
+			if wordToken.MatchString(spans[i].Text) {
+				return true
+			}
+			offset += len(spans[i].Text)
+			continue
+		}
+		if strings.TrimSpace(spans[i].Text) == "" {
+			offset += len(spans[i].Text)
+			continue
+		}
+		return false
+	}
+	return false
 }
 
 func containsGeneratedHeader(f diff.File) bool {
