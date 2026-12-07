@@ -293,6 +293,10 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 		oldDigits = max(oldDigits, len(attr(row, "data-old")))
 		newDigits = max(newDigits, len(attr(row, "data-new")))
 	}
+	if b.opts.DiffSplit {
+		b.diffSplitListing(rows, lines, lang, tokens, formatter, oldDigits, newDigits)
+		return
+	}
 	for i, line := range lines {
 		if b.opts.HideWhitespace && i < len(rows) && hasClass(rows[i], "whitespace-only") {
 			if hasClass(rows[i], "add") {
@@ -304,10 +308,6 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 				b.emitRaw(g+textContent(rows[i]), b.style(g, kDim)+textContent(rows[i]), nil)
 				continue
 			}
-		}
-		if b.opts.DiffSplit {
-			b.diffSplitListing(rows, lines, lang, tokens, formatter, oldDigits, newDigits)
-			return
 		}
 		op, mark, style := "context", " ", kind(0)
 		if i < len(rows) && hasClass(rows[i], "add") || strings.HasPrefix(line, "+") {
@@ -401,7 +401,33 @@ func (b *builder) diffSyntax(text, lang string, formatter chroma.Formatter, styl
 			text = formatCodeRow(text, formatter, &tokens)
 		}
 	}
+	if !b.opts.Color && style&(kStrike|kUnderline|kBold) != 0 {
+		st := lipgloss.NewStyle().Strikethrough(style&kStrike != 0).Underline(style&kUnderline != 0).Bold(style&kBold != 0)
+		return st.Render(text)
+	}
 	return b.style(text, style)
+}
+
+func (b *builder) diffRowContent(row *html.Node, lang string, formatter chroma.Formatter, style kind) string {
+	if row == nil {
+		return ""
+	}
+	var out strings.Builder
+	for c := row.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.TextNode {
+			out.WriteString(b.diffSyntax(c.Data, lang, formatter, style))
+			continue
+		}
+		k := style
+		if hasClass(c, "removed-word") {
+			k |= kStrike
+		}
+		if hasClass(c, "added-word") {
+			k |= kUnderline | kBold
+		}
+		out.WriteString(b.diffSyntax(textContent(c), lang, formatter, k))
+	}
+	return out.String()
 }
 
 func (b *builder) diffSplitListing(rows []*html.Node, lines []string, lang string, tokens [][]chroma.Token, formatter chroma.Formatter, oldDigits, newDigits int) {
@@ -433,36 +459,37 @@ func (b *builder) diffSplitListing(rows []*html.Node, lines []string, lang strin
 			rightNo = attr(right, "data-new")
 		}
 		oldMark, newMark := " ", " "
-		if left != nil && hasClass(left, "del") {
+		white := left != nil && right != nil && hasClass(left, "whitespace-only") && hasClass(right, "whitespace-only") && b.opts.HideWhitespace
+		if white {
+			op = "context"
+		}
+		if left != nil && hasClass(left, "del") && !white {
 			oldMark = "−"
 		}
-		if right != nil && hasClass(right, "add") {
+		if right != nil && hasClass(right, "add") && !white {
 			newMark = "+"
 		}
 		leftPlain := fmt.Sprintf("%*s %s %s", oldDigits, leftNo, oldMark, ansi.TruncateWc(leftText, max(0, cell-oldDigits-3), "…"))
 		rightPlain := fmt.Sprintf("%*s %s %s", newDigits, rightNo, newMark, ansi.TruncateWc(rightText, max(0, cell-newDigits-3), "…"))
+		leftCode, rightCode := b.diffRowContent(left, lang, formatter, kTodo), b.diffRowContent(right, lang, formatter, kDone)
+		leftPrefix := fmt.Sprintf("%*s %s ", oldDigits, leftNo, oldMark)
+		rightPrefix := fmt.Sprintf("%*s %s ", newDigits, rightNo, newMark)
+		leftStyled, rightStyled := b.style(leftPrefix, kDim)+leftCode, b.style(rightPrefix, kDim)+rightCode
+		if left != nil && op == "del" && b.opts.Color {
+			bg := "#482126"
+			if b.opts.DiffPalette == "blue-orange" {
+				bg = "#49321d"
+			}
+			leftStyled = lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(leftStyled)
+		}
+		if right != nil && op == "add" && b.opts.Color {
+			bg := "#183b25"
+			if b.opts.DiffPalette == "blue-orange" {
+				bg = "#15344a"
+			}
+			rightStyled = lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(rightStyled)
+		}
 		pad := strings.Repeat(" ", max(0, cell-runewidth.StringWidth(leftPlain)))
-		leftStyled, rightStyled := leftPlain, rightPlain
-		if left != nil && op == "del" {
-			leftStyled = b.style(leftPlain, kTodo)
-			if b.opts.Color {
-				bg := "#482126"
-				if b.opts.DiffPalette == "blue-orange" {
-					bg = "#49321d"
-				}
-				leftStyled = lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(leftStyled)
-			}
-		}
-		if right != nil && op == "add" {
-			rightStyled = b.style(rightPlain, kDone)
-			if b.opts.Color {
-				bg := "#183b25"
-				if b.opts.DiffPalette == "blue-orange" {
-					bg = "#15344a"
-				}
-				rightStyled = lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(rightStyled)
-			}
-		}
 		b.emitRaw(leftPlain+pad+" │ "+rightPlain, leftStyled+pad+b.style(" │ ", kDim)+rightStyled, nil)
 		i++
 	}

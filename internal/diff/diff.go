@@ -176,6 +176,12 @@ func convertFile(f *gitdiff.File) File {
 	old, new := f.OldName, f.NewName
 	old = strings.TrimPrefix(old, "a/")
 	new = strings.TrimPrefix(new, "b/")
+	if old == "/dev/null" {
+		old = ""
+	}
+	if new == "/dev/null" {
+		new = ""
+	}
 	item := File{OldPath: old, NewPath: new, Status: status, Generated: isGenerated(new), Commit: -1}
 	for _, frag := range f.TextFragments {
 		h := Hunk{OldStart: int(frag.OldPosition), OldLines: int(frag.OldLines), NewStart: int(frag.NewPosition), NewLines: int(frag.NewLines), Section: strings.TrimSpace(frag.Comment)}
@@ -268,7 +274,7 @@ func (p *Patch) HTML() string {
 		for _, i := range groups[kind] {
 			f := p.Files[i]
 			name := firstNonEmpty(f.NewPath, f.OldPath)
-			fmt.Fprintf(&b, "<li><a href=\"#diff-file-%d\">%s</a> · %s · +%d −%d</li>", i, html.EscapeString(name), html.EscapeString(f.Status), f.Added, f.Deleted)
+			fmt.Fprintf(&b, "<li><a href=\"bobo-diff-file:%d\">%s</a> · %s · +%d −%d</li>", i, html.EscapeString(name), html.EscapeString(f.Status), f.Added, f.Deleted)
 		}
 		b.WriteString("</ul>")
 	}

@@ -227,6 +227,13 @@ func Load(kind Kind, body []byte, base *url.URL) (string, Info, error) {
 	info := Info{Kind: kind, Meta: meta}
 	if kind == Diff {
 		info.Diff, _ = diffdoc.Parse(body)
+		if info.Diff != nil {
+			for i := range info.Diff.Files {
+				if containsGeneratedHeader(info.Diff.Files[i]) {
+					info.Diff.Files[i].Generated = true
+				}
+			}
+		}
 	}
 	if kind == Man {
 		// The page view and the disk cache keep the roff, not gzip.

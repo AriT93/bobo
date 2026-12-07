@@ -1,0 +1,74 @@
+package ui
+
+import (
+	"net/url"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/ari/bobo/internal/reader"
+)
+
+func diffTestModel(t *testing.T, width int) Model {
+	t.Helper()
+	body := []byte("diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-old\n+new\ndiff --git a/b.go b/b.go\n--- a/b.go\n+++ b/b.go\n@@ -1 +1 @@\n-before\n+after\n")
+	html, info, err := docs.Load(docs.Diff, body, &url.URL{Scheme: "file", Path: "stdin.diff"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := reader.ParseDocument(html, "file:///stdin.diff", "stdin", info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := New(Config{MaxWidth: width})
+	m.width = width
+	m.height = 24
+	m.layout()
+	m.cur = &entry{parsed: p, res: p.Render(reader.Reader, width, false), mode: reader.Reader, url: "file:///stdin.diff"}
+	m.refresh()
+	return m
+}
+
+func TestDiffKeys(t *testing.T) {
+	m := diffTestModel(t, 160)
+	m, _ = sendFollowKey(m, tea.KeyPressMsg{Code: 'F', Text: "F"})
+	if m.inputKind != inputFollow {
+		t.Fatal("F did not open file picker")
+	}
+	m.closeFollow()
+	m.diffUnified = false
+	m = diffKey(m, 's')
+	if !m.diffUnified {
+		t.Fatal("s did not toggle to unified")
+	}
+	m = diffKey(m, 'W')
+	if !m.diffHideWhitespace {
+		t.Fatal("W did not toggle whitespace filtering")
+	}
+	m = diffTestModel(t, 100)
+	m = diffKey(m, 's')
+	if m.diffUnified || m.status != "split view needs at least 140 columns" {
+		t.Fatalf("narrow split request: unified=%v status=%q", m.diffUnified, m.status)
+	}
+}
+
+func diffKey(m Model, key rune) Model {
+	next, _ := m.Update(tea.KeyPressMsg{Code: key, Text: string(key)})
+	return next.(Model)
+}
+
+func TestDiffHunkJumpKey(t *testing.T) {
+	m := diffTestModel(t, 100)
+	m = diffKey(m, '}')
+	if m.vp.YOffset() == 0 {
+		t.Fatal("} did not jump to a hunk")
+	}
+	m = diffTestModel(t, 100)
+	m.bracketKey = "]"
+	m.bracketUntil = time.Now().Add(time.Second)
+	m = diffKey(m, ']')
+	if m.vp.YOffset() == 0 {
+		t.Fatal("]] did not jump to a file")
+	}
+}

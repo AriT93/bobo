@@ -1356,6 +1356,16 @@ func (m *Model) follow(n int) tea.Cmd {
 }
 
 func (m *Model) openLink(link render.Link) tea.Cmd {
+	if strings.HasPrefix(link.URL, "bobo-diff-file:") {
+		idx, _ := strconv.Atoi(strings.TrimPrefix(link.URL, "bobo-diff-file:"))
+		if m.cur != nil && m.cur.res != nil && idx >= 0 && idx < len(m.cur.res.FileLines) {
+			y := m.headerLines() + m.cur.res.FileLines[idx]
+			m.selected = 0
+			m.refresh()
+			m.vp.SetYOffset(y)
+		}
+		return nil
+	}
 	if strings.HasPrefix(link.URL, "bobo-diff-expand:") {
 		idx, _ := strconv.Atoi(strings.TrimPrefix(link.URL, "bobo-diff-expand:"))
 		if m.diffExpanded == nil {
