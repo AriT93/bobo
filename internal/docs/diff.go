@@ -6,6 +6,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"git.turetzky.org/ari/bobo/internal/diff"
@@ -123,20 +124,11 @@ func renderProseHunk(lines []diff.Line, name string) (string, bool) {
 		if oldParas[pair[0]] == newParas[pair[1]] {
 			out.WriteString(renderParagraph(newParas[pair[1]], name))
 		} else {
-			oldWords, newWords := strings.Fields(oldParas[pair[0]]), strings.Fields(newParas[pair[1]])
-			if len(oldWords) <= 6 && len(newWords) <= 6 {
-				if replacement, ok := shortReplacement(oldParas[pair[0]], newParas[pair[1]]); ok {
-					if extractNewSource(replacement) != newParas[pair[1]] {
-						return "", false
-					}
-					out.WriteString(renderParagraph(replacement, name))
-				} else {
-					marked, safe := markParagraph(oldParas[pair[0]], newParas[pair[1]])
-					if !safe || extractNewSource(marked) != newParas[pair[1]] {
-						return "", false
-					}
-					out.WriteString(renderParagraph(marked, name))
+			if replacement, ok := shortReplacement(oldParas[pair[0]], newParas[pair[1]]); ok {
+				if extractNewSource(replacement) != newParas[pair[1]] {
+					return "", false
 				}
+				out.WriteString(renderParagraph(replacement, name))
 			} else {
 				marked, safe := markParagraph(oldParas[pair[0]], newParas[pair[1]])
 				if !safe || extractNewSource(marked) != newParas[pair[1]] {
@@ -200,34 +192,55 @@ func diffMarkers(tag string) (string, string) {
 
 func shortReplacement(oldText, newText string) (string, bool) {
 	oldSpans, newSpans := diff.WordSpans(oldText, newText)
-	var oldChanged, newChanged strings.Builder
-	for _, s := range oldSpans {
-		if s.Op == "change" {
-			oldChanged.WriteString(s.Text)
-		}
-	}
-	for _, s := range newSpans {
-		if s.Op == "change" {
-			newChanged.WriteString(s.Text)
-		}
-	}
-	if oldChanged.Len() == 0 || newChanged.Len() == 0 {
+	oldGroups, newGroups := changedTokenGroups(oldSpans), changedTokenGroups(newSpans)
+	if len(oldGroups) == 0 || len(oldGroups) != len(newGroups) {
 		return "", false
 	}
-	oldTokens, newTokens := regexp.MustCompile(`\s+|[^\s]+`).FindAllString(oldText, -1), regexp.MustCompile(`\s+|[^\s]+`).FindAllString(newText, -1)
-	// Retain common Markdown/Org block markers such as heading and list prefixes.
-	prefix := ""
-	if len(oldTokens) > 0 && len(newTokens) > 0 && oldTokens[0] == newTokens[0] && regexp.MustCompile(`^[#*+-]+$`).MatchString(strings.TrimSpace(oldTokens[0])) {
-		prefix = oldTokens[0]
-		if len(oldTokens) > 1 && len(newTokens) > 1 && strings.TrimSpace(oldTokens[1]) == "" && strings.TrimSpace(newTokens[1]) == "" {
-			prefix += oldTokens[1]
+	for i := range oldGroups {
+		oldRun := strings.TrimSpace(spanSource(oldSpans[oldGroups[i][0]:oldGroups[i][1]]))
+		newRun := strings.TrimSpace(spanSource(newSpans[newGroups[i][0]:newGroups[i][1]]))
+		if countWords(oldRun) > 6 || countWords(newRun) > 6 || strings.ContainsAny(oldRun+newRun, "[]()_*~`#") {
+			return "", false
 		}
 	}
-	oldRest, newRest := strings.TrimPrefix(oldText, prefix), strings.TrimPrefix(newText, prefix)
-	if strings.ContainsAny(oldRest+newRest, "[]()_*~`") {
-		return "", false
+	var out strings.Builder
+	group := 0
+	for i := 0; i < len(newSpans); {
+		if newSpans[i].Op != "change" {
+			out.WriteString(newSpans[i].Text)
+			i++
+			continue
+		}
+		oldGroup, newGroup := oldGroups[group], newGroups[group]
+		prefix, newRun, suffix := trimSurroundingSpace(spanSource(newSpans[newGroup[0]:newGroup[1]]))
+		oldRun := strings.TrimSpace(spanSource(oldSpans[oldGroup[0]:oldGroup[1]]))
+		out.WriteString(prefix + delOpen + oldRun + delClose + " → ")
+		out.WriteString(insOpen + newRun + insClose + suffix)
+		i = newGroup[1]
+		group++
 	}
-	return prefix + delOpen + oldRest + delClose + " → " + insOpen + newRest + insClose, true
+	return out.String(), true
+}
+
+var wordCountRE = regexp.MustCompile(`[\p{L}\p{N}_]+`)
+
+func countWords(text string) int { return len(wordCountRE.FindAllString(text, -1)) }
+
+func trimSurroundingSpace(text string) (prefix, core, suffix string) {
+	left := strings.TrimLeftFunc(text, unicode.IsSpace)
+	core = strings.TrimFunc(text, unicode.IsSpace)
+	if core == "" {
+		return "", text, ""
+	}
+	return text[:len(text)-len(left)], core, text[len(strings.TrimRightFunc(text, unicode.IsSpace)):]
+}
+
+func spanSource(spans []diff.Span) string {
+	var out strings.Builder
+	for _, span := range spans {
+		out.WriteString(span.Text)
+	}
+	return out.String()
 }
 
 func paragraphPairs(oldParas, newParas []string) [][2]int {
@@ -345,6 +358,58 @@ func markParagraph(oldText, newText string) (string, bool) {
 	oldSpans, newSpans := diff.TokenSpans(oldKeys, newKeys)
 	oldGroups := changedTokenGroups(oldSpans)
 	newGroups := changedTokenGroups(newSpans)
+	if len(oldGroups) == 0 && len(newGroups) > 0 {
+		var inserted strings.Builder
+		for i := 0; i < len(newTokens); {
+			if newSpans[i].Op != "change" {
+				inserted.WriteString(newTokens[i].source)
+				i++
+				continue
+			}
+			start, end := newGroups[0][0], newGroups[0][1]
+			if hasUnsafeChangedSyntax(newTokens[start:end]) {
+				return "", false
+			}
+			prefix, core, suffix := trimSurroundingSpace(joinTokenSource(newTokens[start:end]))
+			inserted.WriteString(prefix + insOpen + core + insClose + suffix)
+			i = end
+			newGroups = newGroups[1:]
+		}
+		return inserted.String(), true
+	}
+	if len(oldGroups) > 0 && len(newGroups) == 0 {
+		deletions := make(map[int][]string)
+		newPos := 0
+		for i := 0; i < len(oldTokens); {
+			if oldSpans[i].Op == "change" {
+				start, end := oldGroups[0][0], oldGroups[0][1]
+				if hasUnsafeChangedSyntax(oldTokens[start:end]) {
+					return "", false
+				}
+				anchor := newPos
+				if anchor > len(newTokens) {
+					anchor = len(newTokens)
+				}
+				rawOld := joinTokenSource(oldTokens[start:end])
+				deletion := delOpen + strings.TrimSpace(rawOld) + delClose
+				if strings.TrimRightFunc(rawOld, unicode.IsSpace) != rawOld || end < len(oldTokens) && strings.TrimSpace(oldTokens[end].source) == "" {
+					deletion += " "
+				}
+				deletions[anchor] = append(deletions[anchor], deletion)
+				i = end
+				oldGroups = oldGroups[1:]
+				continue
+			}
+			for newPos < len(newTokens) && newTokens[newPos].key != oldTokens[i].key {
+				newPos++
+			}
+			if newPos < len(newTokens) {
+				newPos++
+			}
+			i++
+		}
+		return placeProseDeletions(newTokens, deletions), true
+	}
 	if len(oldGroups) != len(newGroups) {
 		return "", false
 	}
@@ -358,7 +423,8 @@ func markParagraph(oldText, newText string) (string, bool) {
 		}
 		start, end := newGroups[group][0], newGroups[group][1]
 		oldStart, oldEnd := oldGroups[group][0], oldGroups[group][1]
-		oldRun, newRun := joinTokenSource(oldTokens[oldStart:oldEnd]), joinTokenSource(newTokens[start:end])
+		oldRun := strings.TrimSpace(joinTokenSource(oldTokens[oldStart:oldEnd]))
+		prefix, newRun, suffix := trimSurroundingSpace(joinTokenSource(newTokens[start:end]))
 		if hasUnsafeChangedSyntax(oldTokens[oldStart:oldEnd]) || hasUnsafeChangedSyntax(newTokens[start:end]) {
 			return "", false
 		}
@@ -366,13 +432,28 @@ func markParagraph(oldText, newText string) (string, bool) {
 			out.WriteString(delOpen + oldRun + delClose)
 			if allCodeTokens(oldTokens[oldStart:oldEnd]) && allCodeTokens(newTokens[start:end]) {
 				out.WriteString(" → ")
+			} else {
+				out.WriteByte(' ')
 			}
 		}
-		out.WriteString(insOpen + newRun + insClose)
+		out.WriteString(prefix + insOpen + newRun + insClose + suffix)
 		i = end
 		group++
 	}
 	return out.String(), true
+}
+
+func placeProseDeletions(tokens []proseToken, groups map[int][]string) string {
+	var out strings.Builder
+	for i := 0; i <= len(tokens); i++ {
+		for _, deletion := range groups[i] {
+			out.WriteString(deletion)
+		}
+		if i < len(tokens) {
+			out.WriteString(tokens[i].source)
+		}
+	}
+	return out.String()
 }
 
 func changedTokenGroups(spans []diff.Span) [][2]int {
@@ -385,6 +466,19 @@ func changedTokenGroups(spans []diff.Span) [][2]int {
 		start := i
 		for i < len(spans) && spans[i].Op == "change" {
 			i++
+		}
+		for i < len(spans) && spans[i].Op != "change" && strings.TrimSpace(spans[i].Text) == "" {
+			gapEnd := i + 1
+			for gapEnd < len(spans) && spans[gapEnd].Op != "change" && strings.TrimSpace(spans[gapEnd].Text) == "" {
+				gapEnd++
+			}
+			if gapEnd >= len(spans) || spans[gapEnd].Op != "change" {
+				break
+			}
+			i = gapEnd
+			for i < len(spans) && spans[i].Op == "change" {
+				i++
+			}
 		}
 		groups = append(groups, [2]int{start, i})
 	}
@@ -476,6 +570,7 @@ func extractNewSource(marked string) string {
 				marked = marked[end+len(delClose):]
 			}
 			marked = strings.TrimPrefix(marked, " → ")
+			marked = strings.TrimPrefix(marked, " ")
 			continue
 		}
 		if strings.HasPrefix(marked, insOpen) {

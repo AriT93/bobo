@@ -92,14 +92,14 @@ docs/guide.md · modified · +241 words −70 words
 
 @@ -340,7 +342,7 @@ Use `$XDG_STATE_HOME/bobo/profile` if set. Keep the profile directory
 
-340 342 │   private. It contains session cookies. Sites may require a new sign-in
-341 343 │   after a move.
-342 344 │
-343     │ − ## Markdown, Org, source and PDF documents
-    345 │ + ## Markdown, Org, source, man page and PDF documents
-344 346 │
-345 347 │   bobo shows Markdown and Org files as formatted pages. It shows the whole
-346 348 │   document, without Readability. `r` toggles the source text.
+private. It contains session cookies. Sites may require a new sign-in after a
+move.
+
+Markdown, Org, source{+, man page+} and PDF documents
+────────────────────────────────────────────────────────────────────────────────
+
+bobo shows Markdown and Org files as formatted pages. It shows the whole
+document, without Readability. r toggles the source text.
 
 @@ -408,8 +410,8 @@ A link to another fragment of the same page moves without a reload.
 

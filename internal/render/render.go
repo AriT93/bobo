@@ -104,6 +104,7 @@ const (
 	kDone
 	kDiffAdd
 	kDiffDel
+	kDiffProse
 )
 
 type word struct {
@@ -704,16 +705,41 @@ func wrapWords(words []word, available func() int, emit func([]word)) {
 func (b *builder) renderWords(words []word) (string, string, []int) {
 	var plain, styled strings.Builder
 	var links []int
-	for _, w := range words {
+	for i := 0; i < len(words); {
+		w := words[i]
 		if w.space {
 			plain.WriteByte(' ')
 			styled.WriteByte(' ')
+		}
+		change := w.k & (kDiffAdd | kDiffDel)
+		if change != 0 {
+			var phrase strings.Builder
+			j := i
+			for j < len(words) && words[j].k&(kDiffAdd|kDiffDel) == change {
+				if j > i && words[j].space {
+					phrase.WriteByte(' ')
+				}
+				phrase.WriteString(words[j].text)
+				styled.WriteString(b.style(words[j].text, words[j].k))
+				if words[j].link != 0 {
+					links = append(links, words[j].link)
+				}
+				j++
+			}
+			if change&kDiffAdd != 0 {
+				plain.WriteString("{+" + phrase.String() + "+}")
+			} else {
+				plain.WriteString("[-" + phrase.String() + "-]")
+			}
+			i = j
+			continue
 		}
 		plain.WriteString(w.text)
 		styled.WriteString(b.style(w.text, w.k))
 		if w.link != 0 {
 			links = append(links, w.link)
 		}
+		i++
 	}
 	return plain.String(), styled.String(), links
 }

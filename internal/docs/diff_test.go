@@ -62,9 +62,34 @@ func TestProseBeforeAfterAndThreshold(t *testing.T) {
 	if !ok || !strings.Contains(short, "→") || !strings.Contains(short, "<del>") || !strings.Contains(short, "<ins>") {
 		t.Fatalf("short replacement: %v %s", ok, short)
 	}
-	long, ok := renderProseHunk([]diff.Line{{Op: "del", Text: "one two three four five six seven"}, {Op: "add", Text: "one two three four five six eight"}}, "note.md")
+	long, ok := renderProseHunk([]diff.Line{{Op: "del", Text: "one two three four five six seven"}, {Op: "add", Text: "alpha beta gamma delta epsilon zeta eta"}}, "note.md")
 	if !ok || strings.Contains(long, "→") {
 		t.Fatalf("long replacement used margin form: %s", long)
+	}
+	sentence, ok := renderProseHunk([]diff.Line{
+		{Op: "del", Text: "The quick brown fox jumps over the lazy dog."},
+		{Op: "add", Text: "The quick red fox leaps over the sleepy dog."},
+	}, "note.txt")
+	if !ok {
+		t.Fatal("sentence replacement fell back")
+	}
+	want := "<p>The quick <del>brown</del> → <ins>red</ins> fox <del>jumps</del> → <ins>leaps</ins> over the <del>lazy</del> → <ins>sleepy</ins> dog.</p>\n"
+	if sentence != want {
+		t.Fatalf("sentence HTML:\n%s\nwant:\n%s", sentence, want)
+	}
+	inserted, ok := renderProseHunk([]diff.Line{
+		{Op: "del", Text: "The fox jumps."},
+		{Op: "add", Text: "The quick fox jumps."},
+	}, "note.txt")
+	if !ok || inserted != "<p>The <ins>quick</ins> fox jumps.</p>\n" {
+		t.Fatalf("insertion HTML = %q", inserted)
+	}
+	removed, ok := renderProseHunk([]diff.Line{
+		{Op: "del", Text: "The quick fox jumps."},
+		{Op: "add", Text: "The fox jumps."},
+	}, "note.txt")
+	if !ok || removed != "<p>The <del>quick</del> fox jumps.</p>\n" {
+		t.Fatalf("deletion HTML = %q", removed)
 	}
 }
 
@@ -131,7 +156,7 @@ func TestProseMarkdownHTMLGolden(t *testing.T) {
 	if !ok {
 		t.Fatal("prose rendering fell back")
 	}
-	want := "<h1><del>Old heading</del> → <ins>New heading</ins></h1>\n"
+	want := "<h1><del>Old</del> → <ins>New</ins> heading</h1>\n"
 	if got != want {
 		t.Fatalf("HTML:\n%s\nwant:\n%s", got, want)
 	}

@@ -54,6 +54,13 @@ func (b *builder) documentNode(n *html.Node) bool {
 			}
 		}
 	case atom.Div:
+		if hasClass(n, "bobo-diff-prose") {
+			prev := b.docStyle
+			b.docStyle |= kDiffProse
+			b.children(n)
+			b.docStyle = prev
+			return true
+		}
 		if hasClass(n, "bobo-diff-generated") {
 			idx, _ := strconv.Atoi(attr(n, "data-file"))
 			if !b.opts.DiffExpanded[idx] {
@@ -83,7 +90,7 @@ func (b *builder) documentNode(n *html.Node) bool {
 			return true
 		}
 	}
-	if k := documentInlineKind(n); k != 0 {
+	if k := documentInlineKindWithDiff(n, b.docStyle&kDiffProse != 0); k != 0 {
 		prev := b.docStyle
 		b.docStyle |= k
 		b.children(n)
@@ -107,15 +114,25 @@ func (b *builder) orgFootnote(n *html.Node) {
 }
 
 func documentInlineKind(n *html.Node) kind {
+	return documentInlineKindWithDiff(n, false)
+}
+
+func documentInlineKindWithDiff(n *html.Node, inDiffProse bool) kind {
 	switch n.DataAtom {
 	case atom.S, atom.Strike:
 		return kStrike
 	case atom.U:
 		return kUnderline
 	case atom.Ins:
-		return kUnderline | kBold | kDiffAdd
+		if inDiffProse {
+			return kUnderline | kBold | kDiffAdd
+		}
+		return kUnderline
 	case atom.Del:
-		return kStrike | kDiffDel
+		if inDiffProse {
+			return kStrike | kDiffDel
+		}
+		return kStrike
 	case atom.Span:
 		switch {
 		case hasClass(n, "timestamp"), hasClass(n, "bobo-unresolved"), hasClass(n, "bobo-diff-paragraph-label"):
