@@ -864,14 +864,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		if resumed != "" {
-			m.setStatus(m.status+"; "+resumed, m.statusErr)
+			m.setStatus(joinStatus(m.status, resumed), m.statusErr)
 		}
 		if m.followedPage != "" {
 			m.setStatus("followed "+m.followedPage+" · "+m.status, m.statusErr)
 			m.followedPage = ""
 		}
 		if m.authNote != "" {
-			m.setStatus(m.status+"; "+m.authNote, true)
+			m.setStatus(joinStatus(m.status, m.authNote), true)
 			m.authNote = ""
 		}
 		m.jumpFragment()
@@ -959,6 +959,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateKey(msg)
 	}
 	return m, nil
+}
+
+func joinStatus(current, addition string) string {
+	if current == "" {
+		return addition
+	}
+	if addition == "" {
+		return current
+	}
+	return current + "; " + addition
 }
 
 func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
