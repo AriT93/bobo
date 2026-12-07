@@ -14,9 +14,9 @@ import (
 type Kind int
 
 const (
-	PR      Kind = iota // a pull request, with its files, or its commit list
-	Commit              // one commit, alone or inside a pull request
-	Compare             // the changes from Base to Head
+	KindPR      Kind = iota // a pull request, with its files, or its commit list
+	KindCommit              // one commit, alone or inside a pull request
+	KindCompare             // the changes from Base to Head
 )
 
 // Ref names a pull request, commit or compare on one host.
@@ -49,7 +49,7 @@ func ParseURL(raw string) (Ref, bool) {
 		if err != nil || n < 1 {
 			return Ref{}, false
 		}
-		return Ref{Host: "github.com", Owner: m[1], Repo: m[2], Kind: PR, Number: n}, true
+		return Ref{Host: "github.com", Owner: m[1], Repo: m[2], Kind: KindPR, Number: n}, true
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
@@ -68,11 +68,11 @@ func ParseURL(raw string) (Ref, bool) {
 			return Ref{}, false
 		}
 		r.Number, _ = strconv.Atoi(rest[0])
-		r.Kind = PR
+		r.Kind = KindPR
 		switch {
 		case len(rest) == 1, len(rest) == 2 && rest[1] == "files", len(rest) == 2 && rest[1] == "commits":
 		case len(rest) == 3 && rest[1] == "commits" && shaRE.MatchString(rest[2]):
-			r.Kind, r.SHA = Commit, strings.ToLower(rest[2])
+			r.Kind, r.SHA = KindCommit, strings.ToLower(rest[2])
 		default:
 			return Ref{}, false
 		}
@@ -80,7 +80,7 @@ func ParseURL(raw string) (Ref, bool) {
 		if len(rest) != 1 || !shaRE.MatchString(rest[0]) {
 			return Ref{}, false
 		}
-		r.Kind, r.SHA = Commit, strings.ToLower(rest[0])
+		r.Kind, r.SHA = KindCommit, strings.ToLower(rest[0])
 	case "compare":
 		if len(rest) == 0 {
 			return Ref{}, false
@@ -90,7 +90,7 @@ func ParseURL(raw string) (Ref, bool) {
 		if base == "" || head == "" {
 			return Ref{}, false
 		}
-		r.Kind, r.Base, r.Head, r.ThreeDot = Compare, base, head, three
+		r.Kind, r.Base, r.Head, r.ThreeDot = KindCompare, base, head, three
 	default:
 		return Ref{}, false
 	}
