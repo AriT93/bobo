@@ -198,7 +198,7 @@ func (b *builder) documentPre(n *html.Node) {
 	source = strings.ReplaceAll(source, "\t", "    ")
 	lines := strings.Split(source, "\n")
 	if hasClass(n, "bobo-diff") {
-		b.diffListing(lines)
+		b.diffListingNode(n, lines)
 		return
 	}
 	if hasClass(n, "bobo-source") {
@@ -250,18 +250,57 @@ func (b *builder) documentPre(n *html.Node) {
 	b.emit("└"+strings.Repeat("─", width+2)+"┘", styleQuote)
 }
 
-func (b *builder) diffListing(lines []string) {
-	for _, line := range lines {
+func (b *builder) diffListingNode(n *html.Node, lines []string) {
+	rows := []*html.Node{}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && hasClass(c, "bobo-diff-line") {
+			rows = append(rows, c)
+		}
+	}
+	oldDigits, newDigits := 1, 1
+	for _, row := range rows {
+		oldDigits = max(oldDigits, len(attr(row, "data-old")))
+		newDigits = max(newDigits, len(attr(row, "data-new")))
+	}
+	for i, line := range lines {
 		op, mark, style := "context", " ", kind(0)
-		if strings.HasPrefix(line, "+") {
+		if i < len(rows) && hasClass(rows[i], "add") || strings.HasPrefix(line, "+") {
 			op, mark, style = "add", "+", kDone
 		}
-		if strings.HasPrefix(line, "-") {
+		if i < len(rows) && hasClass(rows[i], "del") || strings.HasPrefix(line, "-") {
 			op, mark, style = "del", "−", kTodo
 		}
 		_ = op
-		gutter := "     │ " + mark + " "
-		b.emitRaw(gutter+line, b.style("     │ ", kDim)+b.style(mark, style)+" "+b.style(line, style), nil)
+		oldNo, newNo := "", ""
+		if i < len(rows) {
+			oldNo, newNo = attr(rows[i], "data-old"), attr(rows[i], "data-new")
+		}
+		oldNo = strings.Repeat(" ", max(0, oldDigits-len(oldNo))) + oldNo
+		newNo = strings.Repeat(" ", max(0, newDigits-len(newNo))) + newNo
+		gutter := oldNo + " " + newNo + " │ " + mark + " "
+		text := line
+		var styled strings.Builder
+		if i < len(rows) {
+			text = textContent(rows[i])
+			for c := rows[i].FirstChild; c != nil; c = c.NextSibling {
+				if c.Type == html.TextNode {
+					styled.WriteString(b.style(c.Data, style))
+					continue
+				}
+				k := style
+				if hasClass(c, "removed-word") {
+					k |= kStrike
+				}
+				if hasClass(c, "added-word") {
+					k |= kUnderline | kBold
+				}
+				styled.WriteString(b.style(textContent(c), k))
+			}
+		}
+		if styled.Len() == 0 {
+			styled.WriteString(b.style(text, style))
+		}
+		b.emitRaw(gutter+text, b.style(oldNo+" "+newNo+" │ ", kDim)+b.style(mark, style)+" "+styled.String(), nil)
 	}
 }
 

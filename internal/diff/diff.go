@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"path"
+	"regexp"
 	"strings"
 
 	"github.com/bluekeyes/go-gitdiff/gitdiff"
@@ -37,6 +38,67 @@ type Line struct {
 type Span struct {
 	Text string
 	Op   string
+}
+
+var wordRE = regexp.MustCompile(`\s+|[[:alnum:]_]+|[^[:alnum:]_\s]+`)
+
+// pairWords annotates changed runs with word-level spans when both sides
+// contain the same number of lines. The line model remains intact for callers.
+func pairWords(lines []Line) {
+	for i := 0; i < len(lines); {
+		if lines[i].Op != "del" {
+			i++
+			continue
+		}
+		start := i
+		for i < len(lines) && lines[i].Op == "del" {
+			i++
+		}
+		delEnd := i
+		for i < len(lines) && lines[i].Op == "add" {
+			i++
+		}
+		if delEnd-start != i-delEnd {
+			continue
+		}
+		for j := 0; j < delEnd-start; j++ {
+			oldWords, newWords := wordRE.FindAllString(lines[start+j].Text, -1), wordRE.FindAllString(lines[delEnd+j].Text, -1)
+			if strings.Join(oldWords, "") == strings.Join(newWords, "") {
+				lines[start+j].Op = "context"
+				lines[delEnd+j].Op = "context"
+				continue
+			}
+			common := make(map[string]int)
+			for _, w := range newWords {
+				common[w]++
+			}
+			for _, w := range oldWords {
+				if common[w] > 0 {
+					common[w]--
+				}
+			}
+			lines[start+j].Spans = markWords(oldWords, newWords)
+			lines[delEnd+j].Spans = markWords(newWords, oldWords)
+		}
+	}
+}
+
+func markWords(words, other []string) []Span {
+	counts := map[string]int{}
+	for _, w := range other {
+		counts[w]++
+	}
+	var spans []Span
+	for _, w := range words {
+		op := ""
+		if counts[w] > 0 {
+			counts[w]--
+		} else {
+			op = "change"
+		}
+		spans = append(spans, Span{Text: w, Op: op})
+	}
+	return spans
 }
 
 // Parse converts unified diff bytes to a model. A malformed or empty patch is an error.
@@ -97,6 +159,7 @@ func Parse(data []byte) (*Patch, error) {
 				h.Lines = append(h.Lines, line)
 			}
 			item.Hunks = append(item.Hunks, h)
+			pairWords(h.Lines)
 		}
 		p.Files = append(p.Files, item)
 	}
@@ -138,7 +201,19 @@ func (p *Patch) HTML() string {
 		for _, h := range f.Hunks {
 			fmt.Fprintf(&b, "<p class=\"bobo-diff-context\">@@ -%d,%d +%d,%d @@ %s</p><pre class=\"bobo-diff\" data-lang=\"%s\">", h.OldStart, h.OldLines, h.NewStart, h.NewLines, html.EscapeString(h.Section), html.EscapeString(f.Lang))
 			for _, l := range h.Lines {
-				fmt.Fprintf(&b, "<span class=\"bobo-diff-line %s\" data-old=\"%d\" data-new=\"%d\">%s</span>\n", l.Op, l.OldNo, l.NewNo, html.EscapeString(l.Text))
+				fmt.Fprintf(&b, "<span class=\"bobo-diff-line %s\" data-old=\"%d\" data-new=\"%d\">", l.Op, l.OldNo, l.NewNo)
+				if len(l.Spans) == 0 {
+					b.WriteString(html.EscapeString(l.Text))
+				} else {
+					for _, sp := range l.Spans {
+						cl := ""
+						if sp.Op == "change" {
+							cl = map[bool]string{true: "added-word", false: "removed-word"}[l.Op == "add"]
+						}
+						fmt.Fprintf(&b, "<span class=\"%s\">%s</span>", cl, html.EscapeString(sp.Text))
+					}
+				}
+				b.WriteString("</span>\n")
 			}
 			b.WriteString("</pre>")
 		}

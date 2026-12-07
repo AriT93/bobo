@@ -17,3 +17,11 @@ func TestGenerated(t *testing.T) {
 		t.Fatal("generated detection")
 	}
 }
+
+func TestPairWords(t *testing.T) {
+	lines := []Line{{Op: "del", Text: "alpha old value"}, {Op: "add", Text: "alpha new value"}}
+	pairWords(lines)
+	if len(lines[0].Spans) != 5 || lines[0].Spans[2].Op != "change" || len(lines[1].Spans) != 5 || lines[1].Spans[2].Op != "change" {
+		t.Fatalf("word spans: %#v", lines)
+	}
+}
