@@ -142,7 +142,7 @@ type ghRef struct {
 	SHA string `json:"sha"`
 }
 
-func (g ghRef) branch() Branch { return Branch{Ref: g.Ref, SHA: g.SHA} }
+func (g ghRef) branch() Branch { return Branch(g) }
 
 // Commits returns the commits of a pull request, oldest first, at most 250.
 func (c *githubClient) Commits(ctx context.Context, r Ref) ([]Commit, error) {

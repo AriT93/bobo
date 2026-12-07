@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,6 +39,58 @@ func TestDumpJSONMarkdownFile(t *testing.T) {
 	links := got["links"].([]any)
 	if len(links) != 1 || links[0].(map[string]any)["url"] != "file://"+filepath.ToSlash(filepath.Join(dir, "install.md")) {
 		t.Fatalf("links = %v", links)
+	}
+}
+
+func TestDumpLocalGitURLsThroughNormalize(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	run := func(args ...string) {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	run("config", "user.name", "Test Author")
+	run("config", "user.email", "test@example.org")
+	run("config", "commit.gpgsign", "false")
+	path := filepath.Join(dir, "file.txt")
+	if err := os.WriteFile(path, []byte("first line\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	run("add", "--", "file.txt")
+	run("commit", "-m", "first commit")
+	if err := os.WriteFile(path, []byte("first line\nsecond line\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	run("add", "--", "file.txt")
+	run("commit", "-m", "second commit")
+	if err := os.WriteFile(path, []byte("first line\nworking change\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ url, want string }{{"git:HEAD", "second line"}, {"git:HEAD~1..HEAD", "second commit"}, {"git:log/file.txt", "first commit"}, {"git:diff", "working change"}} {
+		t.Run(tc.url, func(t *testing.T) {
+			out, _, err := runCapture(t, "-dump", "-json", "-no-serve", "-chrome", "/missing/chrome", tc.url)
+			if err != nil {
+				t.Fatalf("dump %s: %v", tc.url, err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal([]byte(out), &got); err != nil {
+				t.Fatalf("invalid JSON: %v: %s", err, out)
+			}
+			if got["doc_type"] != "diff" && got["doc_type"] != "markdown" {
+				t.Fatalf("unexpected document type %v for %s", got["doc_type"], tc.url)
+			}
+			if !strings.Contains(got["text"].(string), tc.want) {
+				t.Fatalf("%s dump missing %q:\n%s", tc.url, tc.want, got["text"])
+			}
+		})
 	}
 }
 

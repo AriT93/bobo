@@ -3,10 +3,15 @@ package forge
 import (
 	"context"
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"git.turetzky.org/ari/bobo/internal/docs"
 )
 
 type documentClient struct {
@@ -85,6 +90,50 @@ func TestDocumentForgejoSinceVersionURL(t *testing.T) {
 	}
 	if !strings.Contains(p.Doc.Meta.Versions[0].URL, "/pulls/7/files?bobo-since=deadbeef") {
 		t.Fatalf("version URL: %s", p.Doc.Meta.Versions[0].URL)
+	}
+}
+
+func TestDocumentUsesLocalRangeDiffForPRVersionWhenAvailable(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is missing")
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	run := func(args ...string) string {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		b, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, b)
+		}
+		return strings.TrimSpace(string(b))
+	}
+	run("init", "-q")
+	run("config", "user.name", "Test")
+	run("config", "user.email", "test@example.org")
+	run("config", "commit.gpgsign", "false")
+	commit := func(body, msg string) string {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		run("add", "--", "a.txt")
+		run("commit", "-m", msg)
+		return run("rev-parse", "HEAD")
+	}
+	base := commit("base\n", "base")
+	old := commit("old\n", "old version")
+	run("checkout", "--detach", base)
+	head := commit("new\n", "new version")
+	client := documentClient{pr: &PR{Title: "Local", Base: Branch{Ref: "main", SHA: base}, Head: Branch{Ref: "topic", SHA: head}}, versions: []Version{{Before: old}}, rangeErr: ErrNoRangeDiff}
+	raw := "https://git.example.org/o/r/pulls/1/files?bobo-since=" + old
+	page, ok, err := Document(context.Background(), raw, Config{}, client)
+	if err != nil || !ok {
+		t.Fatalf("Document: ok=%v err=%v", ok, err)
+	}
+	if page.Doc.Kind != docs.Markdown || page.Title != "PR changes since version" || !strings.Contains(page.Doc.Source, "new") {
+		t.Fatalf("expected local range-diff page: title=%q kind=%s source=%q", page.Title, page.Doc.Kind, page.Doc.Source)
 	}
 }
 

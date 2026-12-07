@@ -53,7 +53,7 @@ func (m *Model) startSelection(linewise bool) {
 
 func (m *Model) cursorStatus() {
 	if m.cur.res.DocType == docs.Source {
-		m.setStatus("cursor: gd definition · v select · V lines · esc exits", false)
+		m.setStatus("cursor: gd definition · gb blame · v select · V lines · esc exits", false)
 	} else {
 		m.setStatus("cursor: v select · V lines · esc exits", false)
 	}
@@ -152,9 +152,12 @@ func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
 	v := &m.visual
 	p := &v.cursor
 	plain := m.cur.res.Plain
-	if key == "d" && v.pendingG {
+	if (key == "d" || key == "b") && v.pendingG {
 		v.pendingG = false
-		return m, m.gotoDefinition()
+		if key == "d" {
+			return m, m.gotoDefinition()
+		}
+		return m, m.blameCursor()
 	}
 	if key != "g" {
 		v.pendingG = false

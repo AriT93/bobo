@@ -21,6 +21,7 @@ func TestNormalize(t *testing.T) {
 		{"127.0.0.1:8080/x", "https://127.0.0.1:8080/x"},
 		{"about:blank", "about:blank"}, {"data:text/html,hi", "data:text/html,hi"}, {"file:///tmp/a", "file:///tmp/a"},
 		{"man:ls", "man:ls"}, {"man:printf(3)", "man:printf(3)"},
+		{"git:HEAD", "git:HEAD"}, {"git:HEAD~3..HEAD", "git:HEAD~3..HEAD"}, {"git:log/internal/docs/man.go", "git:log/internal/docs/man.go"}, {"git:diff", "git:diff"},
 		{"two search words", "https://html.duckduckgo.com/html/?q=two+search+words"}, {"missing", "https://html.duckduckgo.com/html/?q=missing"},
 		{file, (&url.URL{Scheme: "file", Path: file}).String()}, {"~/a file.html", (&url.URL{Scheme: "file", Path: file}).String()},
 	} {

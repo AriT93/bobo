@@ -50,6 +50,25 @@ to toggle split layout, and
 .B W
 to hide whitespace-only changes.
 .PP
+Local repositories can be inspected with
+.B git:HEAD
+or
+.BR git:SHA ,
+and ranges with
+.BR git:BASE..HEAD .
+Use
+.B J
+and
+.B K
+to step through range commits. The
+.B D
+key opens local working changes, while
+.B gl
+opens file history and
+.B gb
+opens the commit that last changed a source line. These views use read-only
+Git commands and do not change the worktree or refs.
+.PP
 GitHub, GitHub Enterprise, and Forgejo pull-request, commit, and compare
 URLs open as diffs. Pull requests show an overview with commit and pushed
 version navigation. Press

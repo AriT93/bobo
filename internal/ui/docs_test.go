@@ -3,6 +3,7 @@ package ui
 import (
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -79,5 +80,43 @@ func TestMissingLocalNoteFails(t *testing.T) {
 	m = visit(mm.(Model), fileURL(filepath.Join(t.TempDir(), "gone.md")))
 	if !m.statusErr || !strings.Contains(m.status, "gone.md") {
 		t.Fatalf("status %q", m.status)
+	}
+}
+
+func TestOpenPromptLoadsGitURL(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	run := func(args ...string) {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	run("config", "user.name", "Test")
+	run("config", "user.email", "test@example.org")
+	run("config", "commit.gpgsign", "false")
+	writeFile(t, filepath.Join(dir, "file.txt"), "one\n")
+	run("add", "--", "file.txt")
+	run("commit", "-m", "first")
+	m := New(Config{})
+	mm, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m = mm.(Model)
+	m, _ = press(m, "o")
+	m = typeText(m, "git:HEAD")
+	mm, cmd := press(m, "enter")
+	if cmd == nil {
+		t.Fatal("enter started no git URL load")
+	}
+	msg := cmd()
+	mm, _ = mm.Update(msg)
+	m = mm.(Model)
+	if m.cur == nil || m.cur.url != "git:HEAD" || m.statusErr || !strings.Contains(plainView(m), "file.txt") {
+		t.Fatalf("git URL prompt load: url=%v status=%q view=%s", m.cur, m.status, plainView(m))
 	}
 }

@@ -16,9 +16,13 @@ func TestParseURL(t *testing.T) {
 		{"git:main..HEAD", "range", "main", "HEAD", "", ""},
 		{"git:A...B", "triple", "A", "B", "", ""},
 		{"git:log/src/a.go", "log", "", "", "src/a.go", ""},
-		{"git:log/src/a.go@main", "log", "main", "", "src/a.go", ""},
+		{"git:log/src/a.go@main", "log", "", "", "src/a.go@main", ""},
+		{"git:log/src/a.go?rev=main", "log", "", "", "src/a.go", ""},
+		{"git:log/module@2.go", "log", "", "", "module@2.go", ""},
+		{"git:log/module@2.go?rev=main", "log", "", "", "module@2.go", ""},
 		{"git:abc?path=src/a.go", "commit", "abc", "", "src/a.go", ""},
 		{"git:range-diff/main..old/main..new", "range-diff", "main..old", "main..new", "", ""},
+		{"git:range-diff/feature/old..feature/topic///release/base..topic/new", "range-diff", "feature/old..feature/topic", "release/base..topic/new", "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.raw, func(t *testing.T) {
@@ -29,12 +33,89 @@ func TestParseURL(t *testing.T) {
 			if got.Kind != tt.kind || got.A != tt.a || got.B != tt.b || got.Path != tt.path || got.Repo != tt.repo {
 				t.Fatalf("got %+v", got)
 			}
+			if (tt.raw == "git:log/module@2.go?rev=main" || tt.raw == "git:log/src/a.go?rev=main") && got.Rev != "main" {
+				t.Fatalf("rev = %q", got.Rev)
+			}
 		})
 	}
 	for _, raw := range []string{"git:", "http:HEAD", "git:main..", "git:HEAD?bogus=x", "git:HEAD?repo=relative"} {
 		if _, ok := ParseURL(raw); ok {
 			t.Errorf("accepted %q", raw)
 		}
+	}
+}
+
+func TestHostileGlobalConfigDoesNotCorruptOutput(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is missing")
+	}
+	dir := t.TempDir()
+	runGit(t, dir, "init", "-q")
+	runGit(t, dir, "config", "user.name", "Test Author")
+	runGit(t, dir, "config", "user.email", "test@example.org")
+	runGit(t, dir, "config", "commit.gpgsign", "false")
+	write := func(body, msg string) string {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, "file@2.txt"), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		runGit(t, dir, "add", "--", "file@2.txt")
+		runGit(t, dir, "commit", "-m", msg)
+		return strings.TrimSpace(string(runGit(t, dir, "rev-parse", "HEAD")))
+	}
+	base := write("one\n", "base")
+	old := write("one\ntwo\n", "old change")
+	head := write("one\nthree\n", "new change")
+	// Give HEAD a syntactically present signature header. With hostile config,
+	// log.showSignature would invoke the deliberately failing verifier and
+	// contaminate formatted output with its status text.
+	commit := string(runGit(t, dir, "cat-file", "commit", head))
+	commit = strings.Replace(commit, "\n\n", "\ngpgsig -----BEGIN PGP SIGNATURE-----\n failed-signature\n -----END PGP SIGNATURE-----\n\n", 1)
+	c := exec.Command("git", "-C", dir, "hash-object", "-t", "commit", "-w", "--stdin")
+	c.Stdin = strings.NewReader(commit)
+	object, err := c.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed := strings.TrimSpace(string(object))
+	runGit(t, dir, "update-ref", "HEAD", signed, head)
+	head = signed
+	global := filepath.Join(t.TempDir(), "hostile.gitconfig")
+	config := "[log]\n\tshowSignature = true\n\tdecorate = full\n[color]\n\tui = always\n[diff]\n\tnoprefix = true\n\tmnemonicPrefix = true\n\texternal = /bin/false\n[gpg]\n\tprogram = /bin/false\n"
+	if err := os.WriteFile(global, []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	r, err := Open(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commits, err := r.Commits(context.Background(), base, head)
+	if err != nil || len(commits) != 2 || commits[1].Subject != "new change" {
+		t.Fatalf("commits=%+v err=%v", commits, err)
+	}
+	history, err := r.FileHistory(context.Background(), "file@2.txt")
+	if err != nil || len(history) != 3 || history[0].Subject != "new change" {
+		t.Fatalf("history=%+v err=%v", history, err)
+	}
+	if _, err := r.FileHistoryAt(context.Background(), head, "file@2.txt"); err != nil {
+		t.Fatal(err)
+	}
+	patch, err := r.DiffRange(context.Background(), base, head)
+	if err != nil || !strings.Contains(string(patch), "--- a/file@2.txt") || strings.Contains(string(patch), "diff --git a/") == false {
+		t.Fatalf("diff=%q err=%v", patch, err)
+	}
+	shown, err := r.DiffCommit(context.Background(), head)
+	if err != nil || strings.Contains(string(shown), "signature for") || strings.Contains(string(shown), "Good ") {
+		t.Fatalf("show output contaminated: %q err=%v", shown, err)
+	}
+	blame, err := r.BlameLine(context.Background(), "HEAD", "file@2.txt", 2)
+	if err != nil || blame.SHA != head || blame.Line != 2 {
+		t.Fatalf("blame=%+v err=%v", blame, err)
+	}
+	entries, err := r.RangeDiff(context.Background(), base+".."+old, base+".."+head)
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("range-diff=%+v err=%v", entries, err)
 	}
 }
 
