@@ -45,4 +45,11 @@ func TestDiffDumpJSON(t *testing.T) {
 	if !strings.Contains(out.String(), "old_start") || !strings.Contains(out.String(), "@@ -2,1 +2,2 @@ func f") {
 		t.Fatalf("hunk range/header missing: %s", out.String())
 	}
+	if strings.Contains(out.String(), "bobo-diff-") {
+		t.Fatalf("internal diff target leaked in JSON: %s", out.String())
+	}
+	plain := plainDump(res, true)
+	if strings.Contains(plain, "bobo-diff-") {
+		t.Fatalf("internal diff target leaked in plain dump: %s", plain)
+	}
 }

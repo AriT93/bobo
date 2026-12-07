@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -109,5 +110,19 @@ func TestDiffPageScrollingKeys(t *testing.T) {
 	m = diffKey(m, ' ')
 	if m.vp.YOffset() == 0 {
 		t.Fatal("space did not page down")
+	}
+}
+
+func TestDiffLinkSelectionUsesFilePath(t *testing.T) {
+	m := diffTestModel(t, 100)
+	if len(m.cur.res.Links) == 0 {
+		t.Fatal("diff has no file links")
+	}
+	m.selectLink(1)
+	if strings.Contains(m.status, "bobo-diff-") {
+		t.Fatalf("internal link target in status: %q", m.status)
+	}
+	if got := m.yankTarget(); strings.Contains(got, "bobo-diff-") || !strings.Contains(got, ".go") {
+		t.Fatalf("copy target = %q", got)
 	}
 }

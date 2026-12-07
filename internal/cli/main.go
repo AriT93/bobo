@@ -1022,6 +1022,11 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 	meta := res.Metadata()
 	out.Excerpt, out.SiteName, out.Lang, out.PublishedTime = meta.Excerpt, meta.SiteName, meta.Lang, meta.PublishedTime
 	md := markdownDump(res)
+	for _, l := range res.Links {
+		if strings.HasPrefix(l.URL, "bobo-diff-file:") || strings.HasPrefix(l.URL, "bobo-diff-expand:") {
+			md = strings.ReplaceAll(md, l.URL, dumpLinkTarget(res, l.URL, l.Text))
+		}
+	}
 	out.EstTokens = len(md) / 4
 	m := pageLines(md, do.paging.offset, do.paging.limit)
 	t := pageLines(out.Text, do.paging.offset, do.paging.limit)
