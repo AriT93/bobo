@@ -181,7 +181,10 @@ func (m Model) followView() string {
 	for i, link := range matches[start:min(start+height, len(matches))] {
 		row := fmt.Sprintf("  %d %s", link.N, link.Text)
 		if link.URL != "" {
-			row += "  " + link.URL
+			target := m.linkLabel(link)
+			if target != link.Text {
+				row += "  " + target
+			}
 		}
 		if start+i == cursor {
 			row = styleSel.Render(truncate(">"+row[1:], m.width))

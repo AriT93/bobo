@@ -786,7 +786,7 @@ func plainDump(res *reader.Result, withLinks bool) string {
 	if withLinks && len(res.Links) > 0 {
 		sb.WriteString("\nLinks:\n")
 		for _, l := range res.Links {
-			fmt.Fprintf(&sb, "[%d] %s\n", l.N, l.URL)
+			fmt.Fprintf(&sb, "[%d] %s\n", l.N, dumpLinkTarget(res, l.URL, l.Text))
 		}
 	}
 	return sb.String()
