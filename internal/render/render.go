@@ -64,12 +64,13 @@ type Options struct {
 	Color bool
 	// TableWidth lets interactive tables use space to the right of the text
 	// column. Zero keeps tables within Width and allows the per-row fallback.
-	TableWidth  int
-	Org         bool                 // emit Org headings, lists, blocks, and inline links
-	PDF         bool                 // preserve PDF page headings and links in layout blocks
-	Document    bool                 // rich Markdown or Org reader view
-	Profile     colorprofile.Profile // syntax highlighting palette
-	DiffPalette string               // red-green or blue-orange
+	TableWidth   int
+	Org          bool                 // emit Org headings, lists, blocks, and inline links
+	PDF          bool                 // preserve PDF page headings and links in layout blocks
+	Document     bool                 // rich Markdown or Org reader view
+	Profile      colorprofile.Profile // syntax highlighting palette
+	DiffPalette  string               // red-green or blue-orange
+	DiffExpanded map[int]bool
 	// A non-nil map selects Markdown and supplies link numbers from the plain view.
 	MarkdownLinks map[string]int
 	// Image, when set, draws images inline (e.g. Kitty placeholders).

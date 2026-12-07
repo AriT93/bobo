@@ -48,6 +48,22 @@ func (b *builder) documentNode(n *html.Node) bool {
 			}
 		}
 	case atom.Div:
+		if hasClass(n, "bobo-diff-generated") {
+			idx, _ := strconv.Atoi(attr(n, "data-file"))
+			if !b.opts.DiffExpanded[idx] {
+				lines, _ := strconv.Atoi(attr(n, "data-lines"))
+				b.emit(fmt.Sprintf("generated · %d lines hidden", lines), styleQuote)
+				href := "bobo-diff-expand:" + strconv.Itoa(idx)
+				link := b.linkNumber(href, "expand generated file")
+				b.linkN = link
+				b.add("expand generated file", kLink, true)
+				b.add(RefMarker(link), kRef, true)
+				b.linkN = 0
+				return true
+			}
+			b.children(n)
+			return true
+		}
 		if hasClass(n, "footnote-definition") {
 			b.orgFootnote(n)
 			return true

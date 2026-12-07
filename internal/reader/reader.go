@@ -255,8 +255,8 @@ func (p *Parsed) RenderView(mode Mode, width, tableWidth int, img render.ImageFu
 	return p.render(mode, render.Options{Width: width, TableWidth: tableWidth, Base: p.base, Color: true, Image: img, Profile: profile})
 }
 
-func (p *Parsed) RenderViewPalette(mode Mode, width, tableWidth int, img render.ImageFunc, profile colorprofile.Profile, palette string) *Result {
-	return p.render(mode, render.Options{Width: width, TableWidth: tableWidth, Base: p.base, Color: true, Image: img, Profile: profile, DiffPalette: palette})
+func (p *Parsed) RenderViewPalette(mode Mode, width, tableWidth int, img render.ImageFunc, profile colorprofile.Profile, palette string, expanded map[int]bool) *Result {
+	return p.render(mode, render.Options{Width: width, TableWidth: tableWidth, Base: p.base, Color: true, Image: img, Profile: profile, DiffPalette: palette, DiffExpanded: expanded})
 }
 
 // RenderOrg renders the selected view without terminal wrapping or styling.

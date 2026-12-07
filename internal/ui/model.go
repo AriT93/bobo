@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -181,6 +182,7 @@ type Model struct {
 	profile       colorprofile.Profile
 	readingWidth  int
 	centered      bool
+	diffExpanded  map[int]bool
 	vp            viewport.Model
 	input         textinput.Model
 	inputKind     inputKind
@@ -446,7 +448,7 @@ func (m *Model) rerender() {
 			drawImage = m.img.fn(maxRows, m.cur.url)
 		}
 		width := m.textWidth()
-		m.cur.res = m.cur.parsed.RenderViewPalette(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage, m.profile, m.cfg.DiffPalette)
+		m.cur.res = m.cur.parsed.RenderViewPalette(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage, m.profile, m.cfg.DiffPalette, m.diffExpanded)
 	}
 	if m.selected > len(m.cur.res.Links) {
 		m.selected = 0
@@ -1313,6 +1315,19 @@ func (m *Model) follow(n int) tea.Cmd {
 }
 
 func (m *Model) openLink(link render.Link) tea.Cmd {
+	if strings.HasPrefix(link.URL, "bobo-diff-expand:") {
+		idx, _ := strconv.Atoi(strings.TrimPrefix(link.URL, "bobo-diff-expand:"))
+		if m.diffExpanded == nil {
+			m.diffExpanded = map[int]bool{}
+		}
+		m.diffExpanded[idx] = true
+		y := m.vp.YOffset()
+		m.rerender()
+		m.refresh()
+		m.vp.SetYOffset(y)
+		m.setStatus("expanded generated file", false)
+		return nil
+	}
 	if link.Selector != "" {
 		return m.openControl(link.Selector)
 	}
