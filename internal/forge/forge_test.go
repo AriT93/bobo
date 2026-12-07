@@ -1,0 +1,307 @@
+package forge
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// fakeRun replaces runCmd. A key is the command and its arguments joined by
+// spaces. A value that starts with "!" makes the command fail. It returns
+// the keys that ran, in order.
+func fakeRun(t *testing.T, out map[string]string) *[]string {
+	t.Helper()
+	var calls []string
+	orig := runCmd
+	t.Cleanup(func() { runCmd = orig })
+	runCmd = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		key := strings.Join(append([]string{name}, args...), " ")
+		calls = append(calls, key)
+		v, ok := out[key]
+		if !ok {
+			return nil, errors.New("not found: " + name)
+		}
+		if strings.HasPrefix(v, "!") {
+			return nil, errors.New("exit status 1")
+		}
+		return []byte(v + "\n"), nil
+	}
+	return &calls
+}
+
+// clearTokenEnv unsets the token variables for the test.
+func clearTokenEnv(t *testing.T) {
+	t.Helper()
+	for _, n := range []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "FORGEJO_TOKEN", "BOBO_TEST_TOKEN_ENV"} {
+		t.Setenv(n, "")
+	}
+}
+
+func TestGitHubTokenOrder(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		host string
+		env  map[string]string
+		hc   HostConfig
+		cmds map[string]string
+		want string
+		ran  []string
+	}{
+		{"github.com env", "github.com", map[string]string{"GITHUB_TOKEN": "t-gitub", "GH_TOKEN": "t-gh"}, HostConfig{}, nil, "t-gh", nil},
+		{"github.com second env", "github.com", map[string]string{"GITHUB_TOKEN": "t-gitub"}, HostConfig{}, nil, "t-gitub", nil},
+		{"github.com gh", "github.com", nil, HostConfig{}, map[string]string{"gh auth token --hostname github.com": "t-cli"}, "t-cli", []string{"gh auth token --hostname github.com"}},
+		{"github.com anonymous", "github.com", nil, HostConfig{}, map[string]string{"gh auth token --hostname github.com": "!"}, "", []string{"gh auth token --hostname github.com"}},
+		{"ghe enterprise env", "ghe.example.com", map[string]string{"GH_ENTERPRISE_TOKEN": "t-ent", "GH_TOKEN": "t-wrong"}, HostConfig{}, nil, "t-ent", nil},
+		{"ghe token_env beats gh", "ghe.example.com", map[string]string{"BOBO_TEST_TOKEN_ENV": "t-cfg"}, HostConfig{TokenEnv: "BOBO_TEST_TOKEN_ENV"}, map[string]string{"gh auth token --hostname ghe.example.com": "t-cli"}, "t-cfg", nil},
+		{"ghe token_command", "ghe.example.com", nil, HostConfig{TokenCommand: []string{"pass", "show", "ghe"}}, map[string]string{"pass show ghe": "t-pass"}, "t-pass", []string{"pass show ghe"}},
+		{"ghe token_command fails", "ghe.example.com", nil, HostConfig{TokenCommand: []string{"pass", "show", "ghe"}}, map[string]string{"pass show ghe": "!"}, "", []string{"pass show ghe"}},
+		{"ghe gh", "ghe.example.com", nil, HostConfig{}, map[string]string{"gh auth token --hostname ghe.example.com": "t-cli"}, "t-cli", []string{"gh auth token --hostname ghe.example.com"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			clearTokenEnv(t)
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			calls := fakeRun(t, tt.cmds)
+			tok, err := gitHubToken(context.Background(), tt.host, tt.hc)
+			if tt.name == "ghe token_command fails" {
+				if err == nil || strings.Contains(err.Error(), "t-") {
+					t.Fatalf("err = %v; want a token_command error without output", err)
+				}
+				return
+			}
+			if err != nil || tok != tt.want {
+				t.Errorf("token = %q, %v; want %q", tok, err, tt.want)
+			}
+			if strings.Join(*calls, "|") != strings.Join(tt.ran, "|") {
+				t.Errorf("commands run = %v; want %v", *calls, tt.ran)
+			}
+		})
+	}
+}
+
+func TestForgejoTokenOrder(t *testing.T) {
+	clearTokenEnv(t)
+	calls := fakeRun(t, map[string]string{"pass show fj": "t-pass"})
+	t.Setenv("FORGEJO_TOKEN", "t-env")
+	t.Setenv("BOBO_TEST_TOKEN_ENV", "t-cfg")
+	tok, _ := forgejoToken(context.Background(), HostConfig{TokenEnv: "BOBO_TEST_TOKEN_ENV", TokenCommand: []string{"pass", "show", "fj"}})
+	if tok != "t-cfg" || len(*calls) != 0 {
+		t.Errorf("token_env should win: %q, commands %v", tok, *calls)
+	}
+	tok, _ = forgejoToken(context.Background(), HostConfig{TokenCommand: []string{"pass", "show", "fj"}})
+	if tok != "t-pass" {
+		t.Errorf("token_command = %q", tok)
+	}
+	tok, _ = forgejoToken(context.Background(), HostConfig{})
+	if tok != "t-env" {
+		t.Errorf("FORGEJO_TOKEN = %q", tok)
+	}
+	t.Setenv("FORGEJO_TOKEN", "")
+	if tok, _ := forgejoToken(context.Background(), HostConfig{}); tok != "" {
+		t.Errorf("anonymous = %q", tok)
+	}
+	if len(*calls) != 1 {
+		t.Errorf("gh must never run for Forgejo: %v", *calls)
+	}
+}
+
+func TestInGHHosts(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "hosts.yml")
+	if err := os.WriteFile(path, []byte(`# gh config
+github.com:
+    user: someone
+    oauth_token: not-printed
+ghe.example.com:
+    user: someone
+    git_protocol: https
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GH_CONFIG_DIR", dir)
+	for host, want := range map[string]bool{
+		"ghe.example.com": true,
+		"github.com":      true,
+		"git.example.org": false,
+		"ghe.example":     false,
+		"oauth_token":     false,
+	} {
+		if got := inGHHosts(host); got != want {
+			t.Errorf("inGHHosts(%q) = %v; want %v", host, got, want)
+		}
+	}
+	t.Setenv("GH_CONFIG_DIR", filepath.Join(dir, "missing"))
+	if inGHHosts("ghe.example.com") {
+		t.Error("missing hosts.yml must not match")
+	}
+}
+
+func TestForTyped(t *testing.T) {
+	clearTokenEnv(t)
+	fakeRun(t, nil) // no real gh or token command runs
+	t.Setenv("FORGEJO_TOKEN", "t-fj")
+	t.Setenv("GH_ENTERPRISE_TOKEN", "t-ghe")
+	cfg := Config{Hosts: map[string]HostConfig{
+		"git.example.org": {Type: "forgejo"},
+		"ghe.example.com": {Type: "github"},
+		"github.com":      {Type: "github", TokenEnv: "BOBO_TEST_TOKEN_ENV"},
+	}}
+	ctx := context.Background()
+
+	c, err := For(ctx, "git.example.org", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fj, ok := c.(*forgejoClient)
+	if !ok || fj.api != "https://git.example.org/api/v1" || fj.token != "t-fj" {
+		t.Errorf("forgejo client = %#v", c)
+	}
+
+	c, err = For(ctx, "GHE.example.com", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gh, ok := c.(*githubClient)
+	if !ok || gh.ep.api != "https://ghe.example.com/api/v3" || gh.ep.graphql != "https://ghe.example.com/api/graphql" || gh.token != "t-ghe" {
+		t.Errorf("ghe client = %#v", c)
+	}
+
+	c, err = For(ctx, "github.com", Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gh, ok = c.(*githubClient)
+	if !ok || gh.ep.api != "https://api.github.com" || gh.ep.graphql != "https://api.github.com/graphql" {
+		t.Errorf("github client = %#v", c)
+	}
+}
+
+func TestForUnknownHost(t *testing.T) {
+	clearTokenEnv(t)
+	t.Setenv("GH_CONFIG_DIR", t.TempDir())
+	// A closed local port: the probe fails at once, with no outside traffic.
+	srv := httptest.NewServer(http.NotFoundHandler())
+	host := strings.TrimPrefix(srv.URL, "http://")
+	srv.Close()
+	if _, err := For(context.Background(), host, Config{}); !errors.Is(err, ErrNotForge) {
+		t.Errorf("err = %v; want ErrNotForge", err)
+	}
+	if _, err := For(context.Background(), "", Config{}); !errors.Is(err, ErrNotForge) {
+		t.Errorf("empty host: %v", err)
+	}
+}
+
+func TestProbeForgejo(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		want   bool
+	}{
+		{"forgejo", http.StatusOK, `{"version":"17.0.0"}`, true},
+		{"not json", http.StatusOK, `<html>`, false},
+		{"json without version", http.StatusOK, `{"name":"x"}`, false},
+		{"json array", http.StatusOK, `[]`, false},
+		{"not found", http.StatusNotFound, `{"version":"x"}`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var hits int
+			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				hits++
+				if r.URL.Path != "/api/v1/version" {
+					t.Errorf("probe path = %s", r.URL.Path)
+				}
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			defer srv.Close()
+			// A base no other test uses, so the cache starts empty.
+			if got := probeForgejo(context.Background(), srv.Client(), srv.URL); got != tt.want {
+				t.Errorf("probe = %v; want %v", got, tt.want)
+			}
+			if probeForgejo(context.Background(), srv.Client(), srv.URL) != tt.want || hits != 1 {
+				t.Errorf("second probe must use the cache: hits = %d", hits)
+			}
+		})
+	}
+}
+
+func TestProbeForgejoCanceled(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"version":"1"}`))
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if probeForgejo(ctx, srv.Client(), srv.URL) {
+		t.Error("canceled probe must not succeed")
+	}
+	// Not cached: a live context gets the real answer.
+	if !probeForgejo(context.Background(), srv.Client(), srv.URL) {
+		t.Error("canceled probe was cached")
+	}
+}
+
+func TestStatusErr(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		r      reply
+		authed bool
+		kind   error
+		msg    string
+	}{
+		{"rate limit anonymous", reply{status: 403, header: http.Header{"X-Ratelimit-Remaining": {"0"}}}, false, ErrRateLimit, "GitHub rate limit; sign in with gh auth login"},
+		{"rate limit signed in", reply{status: 429}, true, ErrRateLimit, "GitHub rate limit; try again later"},
+		{"forbidden is no access", reply{status: 403, header: http.Header{}}, true, ErrNoAccess, "not found or no access"},
+		{"not found anonymous", reply{status: 404}, false, ErrNoAccess, "not found or no access; sign in with gh auth login"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := statusErr(tt.r, "GitHub", "sign in with gh auth login", tt.authed)
+			if !errors.Is(err, tt.kind) || err.Error() != tt.msg {
+				t.Errorf("err = %v; want %v with %q", err, tt.kind, tt.msg)
+			}
+		})
+	}
+	if err := statusErr(reply{status: 500}, "Forgejo", "", false); errors.Is(err, ErrNoAccess) || err == nil {
+		t.Errorf("500 = %v", err)
+	}
+}
+
+func TestWebURL(t *testing.T) {
+	c := newGitHub(gitHubEndpoints("github.com"), "", httpClient)
+	for _, tt := range []struct {
+		raw, want string
+	}{
+		{"https://github.com/o/r/pull/3/files", "https://github.com/o/r/pull/3"},
+		{"https://github.com/o/r/pull/3/commits/abcdef1", "https://github.com/o/r/pull/3/commits/abcdef1"},
+		{"https://github.com/o/r/commit/abcdef1", "https://github.com/o/r/commit/abcdef1"},
+		{"https://github.com/o/r/compare/a...feat/x", "https://github.com/o/r/compare/a...feat/x"},
+		{"https://github.com/o/r/compare/a..b", "https://github.com/o/r/compare/a..b"},
+	} {
+		r, ok := ParseURL(tt.raw)
+		if !ok {
+			t.Fatalf("ParseURL(%q) failed", tt.raw)
+		}
+		if got := c.WebURL(r); got != tt.want {
+			t.Errorf("WebURL = %q; want %q", got, tt.want)
+		}
+	}
+	fj := newForgejo("https://git.example.org/api/v1", "https://git.example.org", "", httpClient)
+	r, _ := ParseURL("https://git.example.org/o/r/pulls/3/commits/abcdef1")
+	if got := fj.WebURL(r); got != "https://git.example.org/o/r/pulls/3/commits/abcdef1" {
+		t.Errorf("forgejo WebURL = %q", got)
+	}
+}
+
+func TestNewCommit(t *testing.T) {
+	c := newCommit("0123456789abcdef", "u", "Fix the thing\r\n\nLong body", "Ada", ghTestTime)
+	if c.Short != "0123456" || c.Subject != "Fix the thing" || c.Message != "Fix the thing\r\n\nLong body" {
+		t.Errorf("commit = %+v", c)
+	}
+}
