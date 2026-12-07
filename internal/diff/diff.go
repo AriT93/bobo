@@ -55,6 +55,13 @@ const maxWordSpanTokens = 512
 // WordSpans returns LCS-aligned token spans for a prose replacement.
 func WordSpans(oldText, newText string) ([]Span, []Span) { return lcsSpans(oldText, newText) }
 
+// TokenSpans aligns caller-supplied tokens with LCS. It is useful when a
+// format has atomic constructs, such as Markdown code spans, that must not be
+// split into word tokens.
+func TokenSpans(oldTokens, newTokens []string) ([]Span, []Span) {
+	return lcsTokenSpans(oldTokens, newTokens)
+}
+
 // pairWords annotates changed runs with token-level LCS spans and pairs lines
 // by similarity, allowing blocks with different line counts.
 func pairWords(lines []Line) {
@@ -138,16 +145,16 @@ func tokenSimilarity(x, y []string) int {
 
 func lcsSpans(oldText, newText string) ([]Span, []Span) {
 	a, b := wordRE.FindAllString(oldText, -1), wordRE.FindAllString(newText, -1)
+	if len(oldText) > maxWordSpanBytes || len(newText) > maxWordSpanBytes {
+		return changedTokenSpans(a, b)
+	}
+	return lcsTokenSpans(a, b)
+}
+
+func lcsTokenSpans(a, b []string) ([]Span, []Span) {
 	m, n := len(a), len(b)
-	if len(oldText) > maxWordSpanBytes || len(newText) > maxWordSpanBytes || m > maxWordSpanTokens || n > maxWordSpanTokens {
-		left, right := make([]Span, m), make([]Span, n)
-		for i, token := range a {
-			left[i] = Span{Text: token, Op: "change"}
-		}
-		for i, token := range b {
-			right[i] = Span{Text: token, Op: "change"}
-		}
-		return left, right
+	if m > maxWordSpanTokens || n > maxWordSpanTokens {
+		return changedTokenSpans(a, b)
 	}
 	dp := make([][]int, m+1)
 	for i := range dp {
@@ -188,6 +195,17 @@ func lcsSpans(oldText, newText string) ([]Span, []Span) {
 			op = ""
 		}
 		right[j] = Span{w, op}
+	}
+	return left, right
+}
+
+func changedTokenSpans(a, b []string) ([]Span, []Span) {
+	left, right := make([]Span, len(a)), make([]Span, len(b))
+	for i, token := range a {
+		left[i] = Span{Text: token, Op: "change"}
+	}
+	for i, token := range b {
+		right[i] = Span{Text: token, Op: "change"}
 	}
 	return left, right
 }

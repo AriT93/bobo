@@ -6,6 +6,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"git.turetzky.org/ari/bobo/internal/diff"
 )
@@ -64,8 +65,8 @@ func diffFileIsDocument(f diff.File) bool {
 }
 
 var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
-var urlRange = regexp.MustCompile(`https?://[^\s)\]]+`)
-var wordToken = regexp.MustCompile(`^[\p{L}\p{N}_]+$`)
+var proseTokenRE = regexp.MustCompile(`[\p{Z}\s]+|[\p{L}\p{N}_]+|[^\p{L}\p{N}_\p{Z}\s]+`)
+var inlineHTMLRE = regexp.MustCompile(`(?s)<!--|<\s*/?\s*[A-Za-z][^>]*>`)
 
 const (
 	insOpen  = "\ue000"
@@ -101,6 +102,11 @@ func renderProseHunk(lines []diff.Line, name string) (string, bool) {
 	if len(oldParas)+len(newParas) == 0 {
 		return "", false
 	}
+	for _, paragraph := range append(append([]string{}, oldParas...), newParas...) {
+		if unsafeProseParagraph(paragraph) {
+			return "", false
+		}
+	}
 	var out strings.Builder
 	// Align paragraphs with LCS so insertions do not displace later matches.
 	pairs := paragraphPairs(oldParas, newParas)
@@ -120,12 +126,23 @@ func renderProseHunk(lines []diff.Line, name string) (string, bool) {
 			oldWords, newWords := strings.Fields(oldParas[pair[0]]), strings.Fields(newParas[pair[1]])
 			if len(oldWords) <= 6 && len(newWords) <= 6 {
 				if replacement, ok := shortReplacement(oldParas[pair[0]], newParas[pair[1]]); ok {
+					if extractNewSource(replacement) != newParas[pair[1]] {
+						return "", false
+					}
 					out.WriteString(renderParagraph(replacement, name))
 				} else {
-					out.WriteString(renderParagraph(markParagraph(oldParas[pair[0]], newParas[pair[1]]), name))
+					marked, safe := markParagraph(oldParas[pair[0]], newParas[pair[1]])
+					if !safe || extractNewSource(marked) != newParas[pair[1]] {
+						return "", false
+					}
+					out.WriteString(renderParagraph(marked, name))
 				}
 			} else {
-				out.WriteString(renderParagraph(markParagraph(oldParas[pair[0]], newParas[pair[1]]), name))
+				marked, safe := markParagraph(oldParas[pair[0]], newParas[pair[1]])
+				if !safe || extractNewSource(marked) != newParas[pair[1]] {
+					return "", false
+				}
+				out.WriteString(renderParagraph(marked, name))
 			}
 		}
 		oi, ni = pair[0]+1, pair[1]+1
@@ -273,6 +290,18 @@ func splitParagraphs(text string) []string {
 	return paras
 }
 
+func unsafeProseParagraph(paragraph string) bool {
+	if inlineHTMLRE.MatchString(paragraph) {
+		return true
+	}
+	for _, line := range strings.Split(paragraph, "\n") {
+		if strings.HasPrefix(strings.TrimLeft(line, " \t"), "|") {
+			return true
+		}
+	}
+	return false
+}
+
 func renderParagraph(source, name string) string {
 	if strings.EqualFold(path.Ext(name), ".org") {
 		h, _, err := convertOrg([]byte(source), nil)
@@ -301,98 +330,171 @@ func innerArticle(doc string) string {
 	return doc
 }
 
-func markParagraph(oldText, newText string) string {
-	oldSpans, newSpans := diff.WordSpans(oldText, newText)
-	newURLs, oldURLs := urlRange.FindAllStringIndex(newText, -1), urlRange.FindAllStringIndex(oldText, -1)
-	markedNew := markChangedSpans(newSpans, newURLs, false)
-	markedOld := markChangedSpans(oldSpans, oldURLs, true)
-	if markedOld != "" {
-		return markedNew + " " + delOpen + markedOld + delClose
-	}
-	return markedNew
+type proseToken struct {
+	key, source string
+	code        bool
 }
 
-func markChangedSpans(spans []diff.Span, urls [][]int, onlyChanges bool) string {
+func markParagraph(oldText, newText string) (string, bool) {
+	oldTokens, oldOK := tokenizeProse(oldText)
+	newTokens, newOK := tokenizeProse(newText)
+	if !oldOK || !newOK || len(oldTokens) > 512 || len(newTokens) > 512 {
+		return "", false
+	}
+	oldKeys, newKeys := tokenKeys(oldTokens), tokenKeys(newTokens)
+	oldSpans, newSpans := diff.TokenSpans(oldKeys, newKeys)
+	oldGroups := changedTokenGroups(oldSpans)
+	newGroups := changedTokenGroups(newSpans)
+	if len(oldGroups) != len(newGroups) {
+		return "", false
+	}
 	var out strings.Builder
-	offset := 0
-	for i := 0; i < len(spans); {
-		inURL := spanInURL(offset, urls)
-		if spans[i].Op != "change" || inURL || !markableDiffToken(spans[i].Text) {
-			if !onlyChanges {
-				out.WriteString(spans[i].Text)
-			}
-			offset += len(spans[i].Text)
+	group := 0
+	for i := 0; i < len(newTokens); {
+		if newSpans[i].Op != "change" {
+			out.WriteString(newTokens[i].source)
 			i++
 			continue
 		}
-		var run strings.Builder
-		j := i
-		for j < len(spans) {
-			if spans[j].Op == "change" && !spanInURL(offset, urls) && (markableDiffToken(spans[j].Text) || (structuralDiffToken(spans[j].Text) && nextChangedWord(spans, j+1, offset+len(spans[j].Text), urls))) {
-				run.WriteString(spans[j].Text)
-				offset += len(spans[j].Text)
-				j++
-				continue
-			}
-			if strings.TrimSpace(spans[j].Text) == "" && nextChangedWord(spans, j+1, offset+len(spans[j].Text), urls) {
-				run.WriteString(spans[j].Text)
-				offset += len(spans[j].Text)
-				j++
-				continue
-			}
-			break
+		start, end := newGroups[group][0], newGroups[group][1]
+		oldStart, oldEnd := oldGroups[group][0], oldGroups[group][1]
+		oldRun, newRun := joinTokenSource(oldTokens[oldStart:oldEnd]), joinTokenSource(newTokens[start:end])
+		if hasUnsafeChangedSyntax(oldTokens[oldStart:oldEnd]) || hasUnsafeChangedSyntax(newTokens[start:end]) {
+			return "", false
 		}
-		if onlyChanges {
-			out.WriteString(run.String())
-		} else if run.Len() > 0 {
-			out.WriteString(insOpen + run.String() + insClose)
-		} else {
-			out.WriteString(spans[j].Text)
-			offset += len(spans[j].Text)
-			j++
+		if oldRun != "" {
+			out.WriteString(delOpen + oldRun + delClose)
+			if allCodeTokens(oldTokens[oldStart:oldEnd]) && allCodeTokens(newTokens[start:end]) {
+				out.WriteString(" → ")
+			}
 		}
-		i = j
+		out.WriteString(insOpen + newRun + insClose)
+		i = end
+		group++
+	}
+	return out.String(), true
+}
+
+func changedTokenGroups(spans []diff.Span) [][2]int {
+	var groups [][2]int
+	for i := 0; i < len(spans); {
+		if spans[i].Op != "change" {
+			i++
+			continue
+		}
+		start := i
+		for i < len(spans) && spans[i].Op == "change" {
+			i++
+		}
+		groups = append(groups, [2]int{start, i})
+	}
+	return groups
+}
+
+func joinTokenSource(tokens []proseToken) string {
+	var out strings.Builder
+	for _, token := range tokens {
+		out.WriteString(token.source)
 	}
 	return out.String()
 }
 
-func spanInURL(offset int, urls [][]int) bool {
-	for _, rg := range urls {
-		if offset >= rg[0] && offset < rg[1] {
+func allCodeTokens(tokens []proseToken) bool {
+	if len(tokens) == 0 {
+		return false
+	}
+	for _, token := range tokens {
+		if !token.code {
+			return false
+		}
+	}
+	return true
+}
+
+func hasUnsafeChangedSyntax(tokens []proseToken) bool {
+	for _, token := range tokens {
+		if !token.code && structuralSource(token.source) {
 			return true
 		}
 	}
 	return false
 }
 
-func markableDiffToken(token string) bool {
-	if strings.TrimSpace(token) == "" || wordToken.MatchString(token) {
-		return true
+func tokenKeys(tokens []proseToken) []string {
+	keys := make([]string, len(tokens))
+	for i, token := range tokens {
+		if token.code {
+			keys[i] = "\x00code:" + token.source
+		} else {
+			keys[i] = token.source
+		}
 	}
-	return !structuralDiffToken(token)
+	return keys
 }
 
-func structuralDiffToken(token string) bool { return strings.ContainsAny(token, "`*_[]!#") }
-
-func nextChangedWord(spans []diff.Span, start, offset int, urls [][]int) bool {
-	for i := start; i < len(spans); i++ {
-		if spans[i].Op == "change" {
-			if spanInURL(offset, urls) {
-				return false
+func tokenizeProse(source string) ([]proseToken, bool) {
+	var tokens []proseToken
+	for len(source) > 0 {
+		if source[0] == '`' {
+			run := 1
+			for run < len(source) && source[run] == '`' {
+				run++
 			}
-			if wordToken.MatchString(spans[i].Text) {
-				return true
+			needle := strings.Repeat("`", run)
+			rest := source[run:]
+			at := strings.Index(rest, needle)
+			if at < 0 {
+				return nil, false
 			}
-			offset += len(spans[i].Text)
+			end := run + at + run
+			span := source[:end]
+			tokens = append(tokens, proseToken{key: "", source: span, code: true})
+			source = source[end:]
 			continue
 		}
-		if strings.TrimSpace(spans[i].Text) == "" {
-			offset += len(spans[i].Text)
-			continue
+		next := strings.IndexByte(source, '`')
+		if next < 0 {
+			next = len(source)
 		}
-		return false
+		part := source[:next]
+		for _, token := range proseTokenRE.FindAllString(part, -1) {
+			tokens = append(tokens, proseToken{key: token, source: token})
+		}
+		source = source[next:]
 	}
-	return false
+	return tokens, true
+}
+
+func structuralSource(source string) bool { return strings.ContainsAny(source, "`*_[]!#<>|") }
+
+func extractNewSource(marked string) string {
+	var out strings.Builder
+	for len(marked) > 0 {
+		if strings.HasPrefix(marked, delOpen) {
+			marked = strings.TrimPrefix(marked, delOpen)
+			if end := strings.Index(marked, delClose); end >= 0 {
+				marked = marked[end+len(delClose):]
+			}
+			marked = strings.TrimPrefix(marked, " → ")
+			continue
+		}
+		if strings.HasPrefix(marked, insOpen) {
+			marked = strings.TrimPrefix(marked, insOpen)
+			continue
+		}
+		if strings.HasPrefix(marked, insClose) {
+			marked = strings.TrimPrefix(marked, insClose)
+			continue
+		}
+		if strings.HasPrefix(marked, delClose) {
+			marked = strings.TrimPrefix(marked, delClose)
+			continue
+		}
+		_, size := utf8.DecodeRuneInString(marked)
+		out.WriteString(marked[:size])
+		marked = marked[size:]
+	}
+	return out.String()
 }
 
 func containsGeneratedHeader(f diff.File) bool {

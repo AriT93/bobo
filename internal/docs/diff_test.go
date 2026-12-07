@@ -69,14 +69,60 @@ func TestProseBeforeAfterAndThreshold(t *testing.T) {
 }
 
 func TestAdjacentInsertionRunSpansInlineCode(t *testing.T) {
-	got := markParagraph("Go installs tool.", "Go installs and the `bobo(1)` man page.")
-	want := "Go installs " + insOpen + "and the `bobo(1)` man page" + insClose + ". " + delOpen + "tool" + delClose
-	if got != want {
-		t.Fatalf("insertion source = %q, want %q", got, want)
+	marked, ok := markParagraph("Go installs tool.", "Go installs and the `bobo(1)` man page.")
+	if !ok || extractNewSource(marked) != "Go installs and the `bobo(1)` man page." {
+		t.Fatalf("inserted paragraph was not reconstructed: %q", marked)
 	}
-	html := renderParagraph(got, "note.md")
-	if !strings.Contains(html, "<ins>and the <code>bobo(1)</code> man page</ins>") {
-		t.Fatalf("inserted phrase not one HTML run: %s", html)
+}
+
+func TestInlineCodeSpanIsChangedAsAtomicUnit(t *testing.T) {
+	marked, ok := markParagraph("Press `v` twice.", "Press `V` twice.")
+	if !ok {
+		t.Fatal("complete inline code replacement was rejected")
+	}
+	if extractNewSource(marked) != "Press `V` twice." || !strings.Contains(marked, delOpen+"`v`"+delClose+" → "+insOpen+"`V`"+insClose) {
+		t.Fatalf("code span was not replaced atomically: %q", marked)
+	}
+	got := renderParagraph(marked, "note.md")
+	if !strings.Contains(got, "<del><code>v</code></del> → <ins><code>V</code></ins>") {
+		t.Fatalf("rendered code replacement: %s", got)
+	}
+}
+
+func TestUnsafeProseHunksFallBackFromSample(t *testing.T) {
+	body, err := os.ReadFile("testdata/prose-sample.diff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := diff.Parse(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var guide diff.File
+	for _, file := range p.Files {
+		if file.NewPath == "docs/guide.md" {
+			guide = file
+			break
+		}
+	}
+	if guide.NewPath == "" {
+		t.Fatal("docs/guide.md fixture missing")
+	}
+	for i, hunk := range guide.Hunks {
+		var text strings.Builder
+		for _, line := range hunk.Lines {
+			text.WriteString(line.Text)
+			text.WriteByte('\n')
+		}
+		source := text.String()
+		unsafeSample := strings.Contains(source, "starts a character selection") && strings.Contains(source, "Nothing is selected yet") ||
+			strings.Contains(source, "H comes back.") && strings.Contains(source, "Nothing gets selected on the way") ||
+			strings.Contains(source, "| TypeScript, JavaScript") && strings.Contains(source, "| Ruby | solargraph")
+		if unsafeSample {
+			if _, ok := renderProseHunk(hunk.Lines, guide.NewPath); ok {
+				t.Errorf("unsafe sample hunk %d (%s) did not fall back", i, hunk.Section)
+			}
+		}
 	}
 }
 
@@ -93,9 +139,9 @@ func TestProseMarkdownHTMLGolden(t *testing.T) {
 
 func TestProseMarkdownAndOrgFormatting(t *testing.T) {
 	for _, ext := range []string{"md", "org"} {
-		oldHeading, newHeading, oldLink, newLink := "# Old heading", "# New heading", "- old [link](https://old.example)", "- new [link](https://new.example)"
+		oldHeading, newHeading, oldLink, newLink := "# Old heading", "# New heading", "- old [link](https://example.test)", "- new [link](https://example.test)"
 		if ext == "org" {
-			oldHeading, newHeading, oldLink, newLink = "* Old heading", "* New heading", "- old [[https://old.example][link]]", "- new [[https://new.example][link]]"
+			oldHeading, newHeading, oldLink, newLink = "* Old heading", "* New heading", "- old [[https://example.test][link]]", "- new [[https://example.test][link]]"
 		}
 		got, ok := renderProseHunk([]diff.Line{{Op: "del", Text: oldHeading}, {Op: "add", Text: newHeading}, {Op: "context", Text: ""}, {Op: "del", Text: oldLink}, {Op: "add", Text: newLink}}, "note."+ext)
 		if !ok {

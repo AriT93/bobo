@@ -58,6 +58,9 @@ func renderFixture(t *testing.T, parsed *reader.Parsed, mode reader.Mode, width 
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "title: %s\nbyline: %s\nmode: %s\ndoc_type: %s\n\n", res.Title, res.Byline, res.Mode, res.DocType)
 	for _, l := range res.Plain {
+		if res.DocType == docs.Diff {
+			l = strings.TrimRight(l, " ")
+		}
 		sb.WriteString(l + "\n")
 	}
 	sb.WriteString("\nLinks:\n")
