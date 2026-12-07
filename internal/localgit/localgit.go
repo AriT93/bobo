@@ -22,6 +22,7 @@ type Ref struct {
 	Path  string
 	Repo  string
 	Range string
+	Line  int
 }
 
 // ParseURL parses the supported git: URL forms.
@@ -50,8 +51,16 @@ func ParseURL(raw string) (Ref, bool) {
 	} else if len(query["range"]) > 0 {
 		return Ref{}, false
 	}
+	if values := query["line"]; len(values) == 1 {
+		ref.Line, _ = strconv.Atoi(values[0])
+		if ref.Line < 1 {
+			return Ref{}, false
+		}
+	} else if len(query["line"]) > 0 {
+		return Ref{}, false
+	}
 	for key := range query {
-		if key != "repo" && key != "path" && key != "range" {
+		if key != "repo" && key != "path" && key != "range" && key != "line" {
 			return Ref{}, false
 		}
 	}
