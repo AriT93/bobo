@@ -35,6 +35,10 @@ var (
 	ErrNoAccess = errors.New("not found or no access")
 	// ErrNotForge means the host is neither GitHub nor Forgejo.
 	ErrNotForge = errors.New("not a GitHub or Forgejo host")
+	// ErrNoRangeDiff means the forge cannot diff two arbitrary commits.
+	// Forgejo's API has no compare diff, so changes since a force-pushed
+	// version need a local checkout.
+	ErrNoRangeDiff = errors.New("this forge cannot diff two versions; open the PR in a local checkout")
 )
 
 // apiError is an error with a specific message. It matches one of the
@@ -108,6 +112,7 @@ type Client interface {
 	// commit, or a compare.
 	Diff(ctx context.Context, r Ref) ([]byte, error)
 	// DiffRange returns the unified diff between two commits of the repo.
+	// Forgejo returns ErrNoRangeDiff.
 	DiffRange(ctx context.Context, r Ref, base, head string) ([]byte, error)
 	// WebURL returns the web page for a Ref on the forge.
 	WebURL(r Ref) string

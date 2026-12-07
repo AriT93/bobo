@@ -219,12 +219,18 @@ func (c *forgejoClient) Diff(ctx context.Context, r Ref) ([]byte, error) {
 // DiffRange returns the diff between two commits. It is built from the
 // commits that head has and base does not, so it is only right when base
 // is an ancestor of head.
-func (c *forgejoClient) DiffRange(ctx context.Context, r Ref, base, head string) ([]byte, error) {
-	return c.compareDiff(ctx, r, compareSpec(base, head, false))
+//
+// Forgejo's API has no diff between two commits (the web compare .diff
+// needs a browser login). Joining per-commit diffs is wrong when head does
+// not descend from base, which is the force-push case, so this refuses.
+func (c *forgejoClient) DiffRange(_ context.Context, _ Ref, _, _ string) ([]byte, error) {
+	return nil, ErrNoRangeDiff
 }
 
-// compareDiff joins the diffs of the commits in a compare, oldest first.
-// Forgejo lists them newest first.
+// compareDiff returns the commits of a compare as format-patch text,
+// oldest first, so the diff view shows them commit by commit with their
+// messages. It is not one combined diff: Forgejo's API has none. Forgejo
+// lists the commits newest first.
 func (c *forgejoClient) compareDiff(ctx context.Context, r Ref, spec string) ([]byte, error) {
 	rep, err := c.do(ctx, r, c.api+repoPath(r)+"/compare/"+spec, "application/json", false)
 	if err != nil {
@@ -240,7 +246,7 @@ func (c *forgejoClient) compareDiff(ctx context.Context, r Ref, spec string) ([]
 	}
 	var out []byte
 	for i := len(cmp.Commits) - 1; i >= 0; i-- {
-		d, err := c.do(ctx, r, c.api+repoPath(r)+"/git/commits/"+cmp.Commits[i].SHA+".diff", fjText, true)
+		d, err := c.do(ctx, r, c.api+repoPath(r)+"/git/commits/"+cmp.Commits[i].SHA+".patch", fjText, true)
 		if err != nil {
 			return nil, err
 		}

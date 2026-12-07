@@ -156,8 +156,8 @@ func TestForgejoDiff(t *testing.T) {
 		"/api/v1/repos/o/r/pulls/7.diff":             writeText("pr diff"),
 		"/api/v1/repos/o/r/git/commits/abcdef1.diff": writeText("commit diff"),
 		"/api/v1/repos/o/r/compare/a...feat/x":       writeJSON(map[string]any{"commits": []map[string]any{{"sha": "n2"}, {"sha": "n1"}}}),
-		"/api/v1/repos/o/r/git/commits/n1.diff":      writeText("[1]"),
-		"/api/v1/repos/o/r/git/commits/n2.diff":      writeText("[2]"),
+		"/api/v1/repos/o/r/git/commits/n1.patch":     writeText("[1]"),
+		"/api/v1/repos/o/r/git/commits/n2.patch":     writeText("[2]"),
 		"/api/v1/repos/o/r/compare/a..b":             writeJSON(map[string]any{"commits": []map[string]any{}}),
 	})
 	ctx := context.Background()
@@ -173,9 +173,8 @@ func TestForgejoDiff(t *testing.T) {
 			t.Errorf("Diff(%s) = %q, %v; want %q", raw, got, err, want)
 		}
 	}
-	got, err := c.DiffRange(ctx, mustRef(t, "https://git.example.org/o/r/pulls/7"), "a", "b")
-	if err != nil || len(got) != 0 {
-		t.Errorf("DiffRange = %q, %v", got, err)
+	if _, err := c.DiffRange(ctx, mustRef(t, "https://git.example.org/o/r/pulls/7"), "a", "b"); !errors.Is(err, ErrNoRangeDiff) {
+		t.Errorf("DiffRange err = %v, want ErrNoRangeDiff", err)
 	}
 }
 
