@@ -17,6 +17,9 @@ func convertDiff(body []byte, base *url.URL) (string, Meta, error) {
 	}
 	for i := range p.Files {
 		p.Files[i].Lang = strings.ToLower(pathLang(p.Files[i].NewPath))
+		if containsGeneratedHeader(p.Files[i]) {
+			p.Files[i].Generated = true
+		}
 	}
 	title := "Diff"
 	stdin := base != nil && strings.TrimSuffix(path.Base(base.Path), path.Ext(base.Path)) == "stdin"
@@ -27,6 +30,17 @@ func convertDiff(body []byte, base *url.URL) (string, Meta, error) {
 		title = strings.TrimSpace(firstLine(p.Commits[0]))
 	}
 	return page(Meta{Title: title}, p.HTML()), Meta{Title: title}, nil
+}
+
+func containsGeneratedHeader(f diff.File) bool {
+	for _, h := range f.Hunks {
+		for _, line := range h.Lines {
+			if strings.Contains(line.Text, "Code generated") && strings.Contains(line.Text, "DO NOT EDIT") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func pathLang(name string) string {

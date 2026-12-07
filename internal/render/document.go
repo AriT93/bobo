@@ -31,6 +31,12 @@ func hasClass(n *html.Node, class string) bool {
 // documentNode handles markup specific to the Markdown and Org converters.
 func (b *builder) documentNode(n *html.Node) bool {
 	switch n.DataAtom {
+	case atom.P:
+		if hasClass(n, "bobo-diff-context") {
+			s := textContent(n)
+			b.emitRaw(s, b.style(s, kDim), nil)
+			return true
+		}
 	case atom.Span:
 		if b.heading > 0 && hasClass(n, "tags") {
 			b.headingTags(strings.Join(strings.Fields(textContent(n)), " "))
@@ -324,7 +330,7 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 			text = textContent(rows[i])
 			for c := rows[i].FirstChild; c != nil; c = c.NextSibling {
 				if c.Type == html.TextNode {
-					styled.WriteString(b.style(c.Data, style))
+					styled.WriteString(b.diffSyntax(c.Data, lang, formatter, style))
 					continue
 				}
 				k := style
@@ -334,7 +340,7 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 				if hasClass(c, "added-word") {
 					k |= kUnderline | kBold
 				}
-				styled.WriteString(b.style(textContent(c), k))
+				styled.WriteString(b.diffSyntax(textContent(c), lang, formatter, k))
 			}
 		}
 		if styled.Len() == 0 {
@@ -359,6 +365,20 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 				styled.WriteString(colored)
 			}
 		}
+		rowStyled := styled.String()
+		if b.opts.Color && style != 0 {
+			bg := "#183b25"
+			if style == kTodo {
+				bg = "#482126"
+			}
+			if b.opts.DiffPalette == "blue-orange" {
+				bg = "#15344a"
+				if style == kTodo {
+					bg = "#49321d"
+				}
+			}
+			rowStyled = lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(rowStyled)
+		}
 		marker := b.style(mark, style)
 		if b.opts.DiffPalette == "blue-orange" {
 			c := "#58a6ff"
@@ -369,8 +389,19 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 				marker = lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render(mark)
 			}
 		}
-		b.emitRaw(gutter+text, b.style(oldNo+" "+newNo+" │ ", kDim)+marker+" "+styled.String(), nil)
+		b.emitRaw(gutter+text, b.style(oldNo+" "+newNo+" │ ", kDim)+marker+" "+rowStyled, nil)
 	}
+}
+
+func (b *builder) diffSyntax(text, lang string, formatter chroma.Formatter, style kind) string {
+	if formatter != nil && text != "" {
+		rows := codeTokens(lang, text)
+		if len(rows) > 0 {
+			tokens := rows[0]
+			text = formatCodeRow(text, formatter, &tokens)
+		}
+	}
+	return b.style(text, style)
 }
 
 func (b *builder) diffSplitListing(rows []*html.Node, lines []string, lang string, tokens [][]chroma.Token, formatter chroma.Formatter, oldDigits, newDigits int) {

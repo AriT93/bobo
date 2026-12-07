@@ -282,6 +282,9 @@ func (p *Patch) HTML() string {
 		if f.Status == "binary" {
 			b.WriteString("<p>binary file changed</p>")
 		}
+		if f.Status == "mode" {
+			b.WriteString("<p>file mode changed</p>")
+		}
 		if f.Generated {
 			lines := 0
 			for _, h := range f.Hunks {
