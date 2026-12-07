@@ -52,6 +52,9 @@ func run(args []string, version string) error {
 	if err != nil {
 		return err
 	}
+	if opts.stdinDir != "" {
+		defer os.RemoveAll(opts.stdinDir)
+	}
 	switch opts.command {
 	case commandHelp:
 		return nil

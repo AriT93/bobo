@@ -2,6 +2,7 @@ package docs
 
 import (
 	"net/url"
+	"path"
 	"strings"
 
 	"git.turetzky.org/ari/bobo/internal/diff"
@@ -18,7 +19,11 @@ func convertDiff(body []byte, base *url.URL) (string, Meta, error) {
 		p.Files[i].Lang = strings.ToLower(pathLang(p.Files[i].NewPath))
 	}
 	title := "Diff"
-	if len(p.Commits) > 0 {
+	stdin := base != nil && strings.TrimSuffix(path.Base(base.Path), path.Ext(base.Path)) == "stdin"
+	if stdin {
+		title = "stdin"
+	}
+	if !stdin && len(p.Commits) > 0 {
 		title = strings.TrimSpace(firstLine(p.Commits[0]))
 	}
 	return page(Meta{Title: title}, p.HTML()), Meta{Title: title}, nil

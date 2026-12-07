@@ -4,7 +4,10 @@ import (
 	"errors"
 	flagpkg "flag"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -13,6 +16,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
@@ -54,6 +58,7 @@ type options struct {
 	serveIdle        time.Duration
 	cache            pagecache.Policy
 	startupErr       error
+	stdinDir         string
 
 	target                     string
 	batch                      []string
@@ -72,6 +77,19 @@ type options struct {
 	private, center, yankMarkers, startTour bool
 	colors                                  *colorprofile.Profile
 	images                                  ui.ImageMode
+}
+
+func stdinIsPipe(f *os.File) bool {
+	st, err := f.Stat()
+	return err == nil && st.Mode()&os.ModeCharDevice == 0
+}
+
+func looksLikeDiff(body []byte) bool {
+	s := string(body[:min(len(body), 64<<10)])
+	if strings.Contains(s, "diff --git ") || regexp.MustCompile(`(?m)^From [0-9a-fA-F]{7,40}(?: |$)`).MatchString(s) {
+		return true
+	}
+	return strings.Contains(s, "--- ") && strings.Contains(s, "+++ ") && strings.Contains(s, "@@")
 }
 
 func parseOptions(args []string) (options, error) {
@@ -322,6 +340,29 @@ func parseOptions(args []string) (options, error) {
 	}
 	target := strings.Join(flag.Args(), " ")
 	var batch []string
+	stdinDir := ""
+	if flag.NArg() == 0 && *urlsFrom == "" && !*serve && stdinIsPipe(os.Stdin) {
+		body, err := io.ReadAll(io.LimitReader(os.Stdin, docs.MaxSize(docs.Diff)+1))
+		if err != nil {
+			return options{}, err
+		}
+		if int64(len(body)) > docs.MaxSize(docs.Diff) {
+			return options{}, fmt.Errorf("stdin over %d MiB", docs.MaxSize(docs.Diff)>>20)
+		}
+		stdinDir, err = os.MkdirTemp("", "bobo-stdin-")
+		if err != nil {
+			return options{}, err
+		}
+		ext := ".txt"
+		if looksLikeDiff(body) {
+			ext = ".diff"
+		}
+		if err = os.WriteFile(filepath.Join(stdinDir, "stdin"+ext), body, 0600); err != nil {
+			_ = os.RemoveAll(stdinDir)
+			return options{}, err
+		}
+		target = filepath.Join(stdinDir, "stdin"+ext)
+	}
 	if *dump {
 		var err error
 		if batch, err = dumpTargets(flag.Args(), *urlsFrom, os.Stdin); err != nil {
@@ -371,6 +412,7 @@ func parseOptions(args []string) (options, error) {
 		timeout: *timeout, settle: *settle, waitFor: *waitFor, waitLogin: *waitLogin,
 		private: *private, offline: *offline, center: *center, colors: colors,
 		yankMarkers: *yankMarkers, startTour: *tourStart, siteOverrides: siteOverrides,
+		stdinDir: stdinDir,
 	}
 	if *serve {
 		// The daemon uses an ephemeral profile, even when the config has one.
