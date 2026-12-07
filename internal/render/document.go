@@ -251,6 +251,15 @@ func (b *builder) documentPre(n *html.Node) {
 }
 
 func (b *builder) diffListingNode(n *html.Node, lines []string) {
+	lang := attr(n, "data-lang")
+	var formatter chroma.Formatter
+	var tokens [][]chroma.Token
+	if b.opts.Color && len(strings.Join(lines, "\n")) <= maxHighlight {
+		formatter = codeFormatter(b.opts.Profile)
+		if formatter != nil {
+			tokens = codeTokens(lang, strings.Join(lines, "\n"))
+		}
+	}
 	rows := []*html.Node{}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		if c.Type == html.ElementNode && hasClass(c, "bobo-diff-line") {
@@ -298,7 +307,20 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 			}
 		}
 		if styled.Len() == 0 {
-			styled.WriteString(b.style(text, style))
+			colored := text
+			if i < len(tokens) && formatter != nil && text != "" {
+				rowTokens := tokens[i]
+				colored = formatCodeRow(text, formatter, &rowTokens)
+			}
+			if b.opts.Color && style != 0 {
+				bg := "#183b25"
+				if style == kTodo {
+					bg = "#482126"
+				}
+				styled.WriteString(lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(colored))
+			} else {
+				styled.WriteString(colored)
+			}
 		}
 		b.emitRaw(gutter+text, b.style(oldNo+" "+newNo+" │ ", kDim)+b.style(mark, style)+" "+styled.String(), nil)
 	}
