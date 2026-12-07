@@ -44,6 +44,22 @@ func TestAgeAndReload(t *testing.T) {
 	}
 }
 
+func TestDiffCachePreservesForgeOverview(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cache")
+	p := Policy{Dir: dir, MaxAge: time.Hour, MaxBytes: 1 << 20}
+	raw := "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n"
+	meta := docs.Meta{Title: "PR title", CommitIndex: -1, PR: &docs.PRMeta{Title: "PR title", State: "open"}, Commits: []docs.CommitNav{{URL: "https://github.com/o/r/pull/1/commits/abc", Label: "abc change"}}}
+	at := time.Now()
+	p.Save("https://github.com/o/r/pull/1", "", &browser.Page{URL: "https://github.com/o/r/pull/1", Title: "PR title", HTML: "<h1>PR overview</h1><p>summary</p>", HTTPStatus: 200, FetchedAt: at, Doc: docs.Info{Kind: docs.Diff, Source: raw, Meta: meta}})
+	hit, err := p.Lookup("https://github.com/o/r/pull/1", "", false)
+	if err != nil || hit == nil {
+		t.Fatalf("cache lookup: %v %v", hit, err)
+	}
+	if hit.HTML != "<h1>PR overview</h1><p>summary</p>" || hit.Doc.Meta.PR == nil || hit.Doc.Meta.Commits[0].Label != "abc change" {
+		t.Fatalf("cached forge page: %+v", hit)
+	}
+}
+
 func TestFilesPrivateAndOldestEvicted(t *testing.T) {
 	p := Policy{Dir: filepath.Join(t.TempDir(), "bobo"), MaxBytes: 500}
 	now := time.Now()

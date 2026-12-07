@@ -73,6 +73,8 @@ func ParseURL(raw string) (Ref, bool) {
 		case len(rest) == 1, len(rest) == 2 && rest[1] == "files", len(rest) == 2 && rest[1] == "commits":
 		case len(rest) == 3 && rest[1] == "commits" && shaRE.MatchString(rest[2]):
 			r.Kind, r.SHA = KindCommit, strings.ToLower(rest[2])
+		case len(rest) == 3 && rest[1] == "files" && strings.Contains(rest[2], ".."):
+			r.Base, r.Head, _ = strings.Cut(rest[2], "..")
 		default:
 			return Ref{}, false
 		}

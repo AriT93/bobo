@@ -128,12 +128,25 @@ type Meta struct {
 	Commits     []CommitNav // commit navigation entries, oldest first
 	CommitIndex int         // selected commit index, or -1 on an overview
 	Versions    []CommitNav // pushed versions available for comparison
+	PR          *PRMeta
+}
+
+// PRMeta is the public pull-request summary attached to forge documents.
+type PRMeta struct {
+	URL      string      `json:"url"`
+	Title    string      `json:"title"`
+	State    string      `json:"state"`
+	Author   string      `json:"author"`
+	Base     string      `json:"base"`
+	Head     string      `json:"head"`
+	Commits  []CommitNav `json:"commits"`
+	Versions []CommitNav `json:"versions"`
 }
 
 // CommitNav is a navigable commit or version entry associated with a page.
 type CommitNav struct {
-	URL   string
-	Label string
+	URL   string `json:"url"`
+	Label string `json:"label"`
 }
 
 // Converter turns a document body into HTML. base is the document's URL

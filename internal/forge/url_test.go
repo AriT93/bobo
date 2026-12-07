@@ -15,6 +15,7 @@ func TestParseURL(t *testing.T) {
 		{"gh pr trailing slash", "https://github.com/octo/repo/pull/12/", gh(Ref{Kind: KindPR, Number: 12}), true},
 		{"gh pr diff suffix", "https://github.com/octo/repo/pull/12.diff", gh(Ref{Kind: KindPR, Number: 12}), true},
 		{"gh pr files", "https://github.com/octo/repo/pull/12/files", gh(Ref{Kind: KindPR, Number: 12}), true},
+		{"gh version range", "https://github.com/octo/repo/pull/12/files/abc..HEAD", gh(Ref{Kind: KindPR, Number: 12, Base: "abc", Head: "HEAD"}), true},
 		{"gh pr files fragment", "https://github.com/octo/repo/pull/12/files#diff-abc", gh(Ref{Kind: KindPR, Number: 12, Fragment: "diff-abc"}), true},
 		{"gh pr commits", "https://github.com/octo/repo/pull/12/commits", gh(Ref{Kind: KindPR, Number: 12}), true},
 		{"gh pr commit", "https://github.com/octo/repo/pull/12/commits/" + sha, gh(Ref{Kind: KindCommit, Number: 12, SHA: sha}), true},

@@ -38,7 +38,7 @@ var (
 	// ErrNoRangeDiff means the forge cannot diff two arbitrary commits.
 	// Forgejo's API has no compare diff, so changes since a force-pushed
 	// version need a local checkout.
-	ErrNoRangeDiff = errors.New("this forge cannot diff two versions; open the PR in a local checkout")
+	ErrNoRangeDiff = errors.New("changes since this version need a local checkout")
 )
 
 // apiError is an error with a specific message. It matches one of the
@@ -184,6 +184,20 @@ func For(ctx context.Context, host string, cfg Config) (Client, error) {
 		return newForgejo("https://"+host+"/api/v1", "https://"+host, tok, httpClient), nil
 	}
 	return nil, fmt.Errorf("%s: unknown forge type %q", host, hc.Type)
+}
+
+// IsGitHub reports whether host is configured or discoverable as GitHub/GHE.
+func IsGitHub(ctx context.Context, host string, cfg Config) bool {
+	host = strings.ToLower(host)
+	if hc, ok := cfg.Hosts[host]; ok {
+		if hc.Type != "" {
+			return hc.Type == "github"
+		}
+	}
+	if host == "github.com" || inGHHosts(host) {
+		return true
+	}
+	return !probeForgejo(ctx, httpClient, "https://"+host)
 }
 
 // gitHubToken finds a GitHub token. The order is the environment, then
