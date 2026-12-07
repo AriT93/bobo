@@ -72,3 +72,23 @@ func TestParseFileStatusesAndGNU(t *testing.T) {
 		})
 	}
 }
+
+// TestIndexLineIsNotModeChange covers the usual git diff header: the
+// "index a..b 100644" line names one mode, which is not a mode change.
+func TestIndexLineIsNotModeChange(t *testing.T) {
+	in := "diff --git a/x.go b/x.go\nindex 1111111..2222222 100644\n--- a/x.go\n+++ b/x.go\n@@ -1,2 +1,2 @@\n package x\n-var a = 1\n+var a = 2\n"
+	p, err := Parse([]byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Files[0].Status; got != "modified" {
+		t.Errorf("status = %q, want modified", got)
+	}
+	mode := "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n"
+	if p, err = Parse([]byte(mode)); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Files[0].Status; got != "mode" {
+		t.Errorf("mode-only status = %q, want mode", got)
+	}
+}

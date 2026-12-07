@@ -201,7 +201,9 @@ func convertFile(f *gitdiff.File) File {
 		status = "copied"
 	case f.IsBinary:
 		status = "binary"
-	case f.OldMode != f.NewMode:
+	case f.OldMode != 0 && f.NewMode != 0 && f.OldMode != f.NewMode && len(f.TextFragments) == 0:
+		// git's "index a..b 100644" line sets only OldMode; a real mode
+		// change has "old mode" and "new mode" lines.
 		status = "mode"
 	}
 	old, new := f.OldName, f.NewName
