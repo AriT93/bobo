@@ -18,9 +18,11 @@ commits and ranges. Range pages list commits first and then their changes;
 `J` and `K` step through the commits. `git:log/PATH` opens a file's history;
 add `?rev=REV` to limit it to a revision (an `@` in the path stays literal).
 Select a commit to see its patch. `git:SHA?path=PATH` limits a commit to one
-file. `D` opens uncommitted changes for a local file, or all repository
-changes from a directory page; on a GitHub or Forgejo file page, `D` opens the
-forge history for that file. `gl` opens local file history. In cursor mode,
+file. `D` opens uncommitted changes for a local file, or the last commit that
+changed it when there are none. From there, `K` steps back through the file's
+commits and `J` forward, ending at the uncommitted changes. On a directory page
+`D` opens all repository changes; on a GitHub or Forgejo file page, `D` opens
+the forge history for that file. `gl` opens local file history. In cursor mode,
 `gb` opens the commit that last changed a source line in a local or forge file.
 Local PR branches can be
 compared with `git:range-diff/OLD_BASE..OLD_HEAD///NEW_BASE..NEW_HEAD`.

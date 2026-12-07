@@ -26,7 +26,7 @@ A test checks that every key in that help screen appears here.
 | `F` in a diff | Pick a file by typing to filter, then press `enter`. |
 | `s` in a diff | Toggle split and unified layout. |
 | `W` in a diff | Hide or show whitespace-only changes. |
-| `J`, `K` | Next or previous commit in a local git range. |
+| `J`, `K` | Next or previous commit in a local git range, or in a file's history after `D`. |
 | `p` | Pick a commit or version when available. |
 | `D` | Show local file or repository changes, or forge history on a forge file page. |
 | `gl` | Open local file history. |

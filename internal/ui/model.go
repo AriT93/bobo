@@ -1852,7 +1852,7 @@ const helpText = `Keys
   F                filter and jump to a file in a diff
   s                toggle split / unified diff view (split needs 140 columns)
   W                hide / show whitespace-only diff changes
-  J / K            next / previous commit in a local git range
+  J / K            next / previous commit in a git range or file history
   p                pick a local commit or PR version
   D                show local changes or forge file history; gl opens local file history
   enter            open the selected link or control

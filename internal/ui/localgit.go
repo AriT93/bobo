@@ -61,14 +61,14 @@ func (m *Model) localGitURL(history bool) tea.Cmd {
 	}
 	changed, _ := repo.WorkDiff(context.Background(), rel)
 	if len(changed) > 0 {
-		return m.load("git:diff/"+url.PathEscape(filepath.ToSlash(rel)), false)
+		return m.load("git:diff/"+url.PathEscape(filepath.ToSlash(rel))+"?repo="+url.QueryEscape(repo.Root), false)
 	}
 	commits, e := repo.FileHistory(context.Background(), rel)
 	if e != nil || len(commits) == 0 {
 		m.setStatus("no file history", true)
 		return nil
 	}
-	return m.load("git:"+commits[0].SHA+"?path="+url.QueryEscape(filepath.ToSlash(rel)), false)
+	return m.load("git:"+commits[0].SHA+"?path="+url.QueryEscape(filepath.ToSlash(rel))+"&repo="+url.QueryEscape(repo.Root), false)
 }
 
 func (m *Model) blameCursor() tea.Cmd {

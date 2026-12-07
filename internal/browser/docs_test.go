@@ -100,6 +100,32 @@ func TestLocalGitDocument(t *testing.T) {
 	if want := "<h1>Commit " + short + " · second</h1>"; !strings.Contains(p.HTML, want) {
 		t.Fatalf("standalone commit header missing %q: %s", want, p.HTML)
 	}
+	// A file's commit page steps through that file's history, oldest first,
+	// and ends at the working tree changes when the file has any.
+	pathQuery := "&path=file.txt"
+	p, ok, err = LocalDocument("git:" + commitURL + repoQuery + pathQuery)
+	if !ok || err != nil || len(p.Doc.Meta.Commits) != 2 || p.Doc.Meta.CommitIndex != 1 {
+		t.Fatalf("file history nav: ok=%v err=%v meta=%+v", ok, err, p.Doc.Meta)
+	}
+	if !strings.HasPrefix(p.Doc.Meta.Commits[0].URL, "git:"+rev+"?") || !strings.Contains(p.Doc.Meta.Commits[0].URL, "path=file.txt") || !strings.Contains(p.Doc.Meta.Commits[0].URL, "repo=") {
+		t.Fatalf("oldest file commit URL: %+v", p.Doc.Meta.Commits)
+	}
+	if want := "<h1>Commit 2/2 · " + short + " · second</h1>"; !strings.Contains(p.HTML, want) {
+		t.Fatalf("file history header missing %q: %s", want, p.HTML)
+	}
+	if p, _, _ = LocalDocument("git:" + rev + repoQuery + pathQuery); p == nil || p.Doc.Meta.CommitIndex != 0 {
+		t.Fatalf("oldest file commit index: %+v", p)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("three\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p, ok, err = LocalDocument("git:diff/file.txt" + repoQuery)
+	if !ok || err != nil || len(p.Doc.Meta.Commits) != 3 || p.Doc.Meta.CommitIndex != 2 || !strings.HasPrefix(p.Doc.Meta.Commits[2].URL, "git:diff/file.txt?") {
+		t.Fatalf("working changes nav: ok=%v err=%v meta=%+v", ok, err, p.Doc.Meta)
+	}
+	if p, _, _ = LocalDocument("git:" + commitURL + repoQuery + pathQuery); p == nil || len(p.Doc.Meta.Commits) != 3 || p.Doc.Meta.CommitIndex != 1 {
+		t.Fatalf("newest commit with working changes: %+v", p)
+	}
 	if _, ok, err := LocalDocument("git:HEAD?repo=" + url.QueryEscape(t.TempDir())); !ok || err == nil {
 		t.Fatalf("outside repository: ok=%v err=%v", ok, err)
 	}
