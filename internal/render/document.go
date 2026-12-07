@@ -108,10 +108,14 @@ func (b *builder) orgFootnote(n *html.Node) {
 
 func documentInlineKind(n *html.Node) kind {
 	switch n.DataAtom {
-	case atom.S, atom.Del, atom.Strike:
+	case atom.S, atom.Strike:
 		return kStrike
 	case atom.U:
 		return kUnderline
+	case atom.Ins:
+		return kUnderline | kBold | kDiffAdd
+	case atom.Del:
+		return kStrike | kDiffDel
 	case atom.Span:
 		switch {
 		case hasClass(n, "timestamp"), hasClass(n, "bobo-unresolved"):
@@ -146,21 +150,37 @@ func (b *builder) documentStyle() kind {
 	return k
 }
 
-func documentStyle(s string, k kind) string {
+func documentStyle(s string, k kind, color bool, palette string) string {
 	st := lipgloss.NewStyle()
-	switch {
-	case k&kLink != 0:
-		st = styleLink
-	case k&kTodo != 0:
-		st = st.Foreground(lipgloss.Color("#e3b341"))
-	case k&kDone != 0:
-		st = st.Foreground(lipgloss.Color("#3fb950"))
-	case k&kCode != 0:
-		st = styleCode
-	case k&kHeading != 0:
-		st = styleHeading
+	if color {
+		switch {
+		case k&kLink != 0:
+			st = styleLink
+		case k&kTodo != 0:
+			st = st.Foreground(lipgloss.Color("#e3b341"))
+		case k&kDone != 0:
+			st = st.Foreground(lipgloss.Color("#3fb950"))
+		case k&kCode != 0:
+			st = styleCode
+		case k&kHeading != 0:
+			st = styleHeading
+		}
 	}
-	return st.Bold(k&(kHeading|kBold|kTodo|kDone) != 0).
+	if k&kDiffAdd != 0 && color {
+		fg, bg := "#2ea043", "#183b25"
+		if palette == "blue-orange" {
+			fg, bg = "#58a6ff", "#15344a"
+		}
+		st = st.Foreground(lipgloss.Color(fg)).Background(lipgloss.Color(bg))
+	}
+	if k&kDiffDel != 0 && color {
+		fg, bg := "#f85149", "#482126"
+		if palette == "blue-orange" {
+			fg, bg = "#e3a64b", "#49321d"
+		}
+		st = st.Foreground(lipgloss.Color(fg)).Background(lipgloss.Color(bg))
+	}
+	return st.Bold(k&(kHeading|kBold|kTodo|kDone|kDiffAdd) != 0).
 		Italic(k&kItalic != 0).Underline(k&(kLink|kUnderline) != 0).
 		Strikethrough(k&kStrike != 0).Faint(k&kDim != 0).Render(s)
 }

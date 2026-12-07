@@ -43,7 +43,7 @@ type settings struct {
 	inbox, inboxViaEmacs      setting
 	waitLogin                 setting
 	secretsProvider           setting
-	diffPalette               setting
+	diffPalette, diffProse    setting
 	localAccess               []string              // [sso] local_access
 	keywords                  map[string]string     // effective table, after validation
 	keywordSource             map[string]string     // "default" or "config"
@@ -112,6 +112,15 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	if s.diffPalette.value != "red-green" && s.diffPalette.value != "blue-orange" {
 		return nil, bad("diff.palette", "accepts red-green or blue-orange")
 	}
+	proseDefault := "true"
+	if f.Diff.Prose != nil {
+		proseDefault = strconv.FormatBool(*f.Diff.Prose)
+	}
+	s.diffProse = setting{proseDefault, "default"}
+	if f.Diff.Prose != nil {
+		s.diffProse.source = "config"
+	}
+	docs.SetDiffProse(s.diffProse.value == "true")
 
 	s.images = pick(set["images"], fv.images, "BOBO_IMAGES", getenv, g.Images, "auto")
 	if g.Images != nil {
@@ -318,6 +327,7 @@ func printConfig(w io.Writer, s *settings) error {
 	str("wait_login", s.waitLogin)
 	b.WriteString("\n[diff]\n")
 	str("palette", s.diffPalette)
+	line("prose", s.diffProse.value, s.diffProse.source)
 	b.WriteString("\n[secrets]\n")
 	str("provider", s.secretsProvider)
 	b.WriteString("\n[cache]\n")

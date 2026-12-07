@@ -951,13 +951,15 @@ type dumpDiff struct {
 	Files []dumpDiffFile `json:"files"`
 }
 type dumpDiffFile struct {
-	OldPath   string         `json:"old_path"`
-	NewPath   string         `json:"new_path"`
-	Status    string         `json:"status"`
-	Added     int            `json:"added"`
-	Deleted   int            `json:"deleted"`
-	Generated bool           `json:"generated"`
-	Hunks     []dumpDiffHunk `json:"hunks"`
+	OldPath      string         `json:"old_path"`
+	NewPath      string         `json:"new_path"`
+	Status       string         `json:"status"`
+	Added        int            `json:"added"`
+	Deleted      int            `json:"deleted"`
+	AddedWords   int            `json:"added_words"`
+	DeletedWords int            `json:"deleted_words"`
+	Generated    bool           `json:"generated"`
+	Hunks        []dumpDiffHunk `json:"hunks"`
 }
 type dumpDiffHunk struct {
 	Header   string `json:"header"`
@@ -1003,7 +1005,7 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 		if p := res.Diff(); p != nil {
 			d := &dumpDiff{}
 			for _, f := range p.Files {
-				jf := dumpDiffFile{OldPath: f.OldPath, NewPath: f.NewPath, Status: f.Status, Added: f.Added, Deleted: f.Deleted, Generated: f.Generated}
+				jf := dumpDiffFile{OldPath: f.OldPath, NewPath: f.NewPath, Status: f.Status, Added: f.Added, Deleted: f.Deleted, AddedWords: f.AddedWords, DeletedWords: f.DeletedWords, Generated: f.Generated}
 				for _, h := range f.Hunks {
 					jf.Hunks = append(jf.Hunks, dumpDiffHunk{Header: fmt.Sprintf("@@ -%d,%d +%d,%d @@ %s", h.OldStart, h.OldLines, h.NewStart, h.NewLines, h.Section), OldStart: h.OldStart, OldLines: h.OldLines, NewStart: h.NewStart, NewLines: h.NewLines})
 				}

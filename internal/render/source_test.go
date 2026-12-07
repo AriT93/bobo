@@ -78,6 +78,22 @@ func TestDiffMarkersAttrsAndWhitespace(t *testing.T) {
 	}
 }
 
+func TestProseDiffAttributesWithoutColor(t *testing.T) {
+	n, err := html.Parse(strings.NewReader(`<div class="bobo-diff-prose"><h1>Title <del>old</del> <ins>new</ins></h1><p><del>gone</del> <ins>added</ins></p></div>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := Render(n, Options{Width: 80, Document: true, Color: false})
+	plain := strings.Join(doc.Plain, "\n")
+	styled := strings.Join(doc.Lines, "\n")
+	if !strings.Contains(plain, "old") || !strings.Contains(plain, "added") {
+		t.Fatalf("prose content: %q", plain)
+	}
+	if !strings.Contains(styled, "\x1b[9m") || !strings.Contains(styled, "\x1b[1;4") {
+		t.Fatalf("ins/del attributes absent with colors disabled: %q", styled)
+	}
+}
+
 func TestDiffMissingLineNumbersAreBlank(t *testing.T) {
 	markup := `<pre class="bobo-diff"><span class="bobo-diff-line add" data-old="0" data-new="8" data-pair="0">new</span>
 <span class="bobo-diff-line del" data-old="4" data-new="0" data-pair="0">old</span></pre>`

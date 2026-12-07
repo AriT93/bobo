@@ -2,7 +2,8 @@
 
 ### Diffs and patches
 
-Open `.diff` and `.patch` files to read file summaries, hunks, and change lines.
+Open `.diff` and `.patch` files to read file summaries and hunks. Documents
+show as prose with word-level changes; code files keep line diffs.
 Pipe `git diff` or `gh pr diff` into `bobo` to read a diff from stdin. The `r`
 key toggles between the formatted view and raw patch text. Use `]]` and `[[`
 to move between files, `}` and `{` between hunks, and `F` to filter the file

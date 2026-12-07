@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/ui"
 )
 
@@ -172,6 +173,34 @@ default = "https://cfg.example.org/?q=%s"
 				t.Errorf("got %q (%s), want %q (%s)", got.value, got.source, tt.want.value, tt.want.source)
 			}
 		})
+	}
+}
+
+func TestDiffProseSetting(t *testing.T) {
+	t.Cleanup(func() { docs.SetDiffProse(true) })
+	for _, tc := range []struct{ body, want, source string }{
+		{"", "true", "default"},
+		{"[diff]\nprose = false\n", "false", "config"},
+	} {
+		cfg := ""
+		if tc.body != "" {
+			cfg = writeConfig(t, tc.body)
+		}
+		s, err := loadSettings(nil, flagValues{}, func(k string) string {
+			if k == "BOBO_CONFIG" {
+				if cfg == "" {
+					return "none"
+				}
+				return cfg
+			}
+			return ""
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.diffProse.value != tc.want || s.diffProse.source != tc.source {
+			t.Errorf("diff prose = %#v, want %s (%s)", s.diffProse, tc.want, tc.source)
+		}
 	}
 }
 

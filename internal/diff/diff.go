@@ -21,6 +21,7 @@ type Patch struct {
 type File struct {
 	OldPath, NewPath, Status string
 	Added, Deleted           int
+	AddedWords, DeletedWords int
 	Hunks                    []Hunk
 	Generated                bool
 	Lang                     string
@@ -30,6 +31,7 @@ type Hunk struct {
 	OldStart, OldLines, NewStart, NewLines int
 	Section                                string
 	Lines                                  []Line
+	ProseHTML                              string
 }
 type Line struct {
 	Op             string
@@ -45,6 +47,9 @@ type Span struct {
 }
 
 var wordRE = regexp.MustCompile(`\s+|[[:alnum:]_]+|[^[:alnum:]_\s]+`)
+
+// WordSpans returns LCS-aligned token spans for a prose replacement.
+func WordSpans(oldText, newText string) ([]Span, []Span) { return lcsSpans(oldText, newText) }
 
 // pairWords annotates changed runs with token-level LCS spans and pairs lines
 // by similarity, allowing blocks with different line counts.
@@ -279,9 +284,11 @@ func convertFile(f *gitdiff.File) File {
 			case gitdiff.OpAdd:
 				op = "add"
 				item.Added++
+				item.AddedWords += len(strings.Fields(ln.Line))
 			case gitdiff.OpDelete:
 				op = "del"
 				item.Deleted++
+				item.DeletedWords += len(strings.Fields(ln.Line))
 			}
 			line := Line{Op: op, Text: strings.TrimSuffix(ln.Line, "\n")}
 			if op != "add" {
@@ -347,16 +354,35 @@ func (p *Patch) HTML() string {
 		groups[fileKind(f)] = append(groups[fileKind(f)], i)
 	}
 	parts := []string{}
+	docCount, codeCount, docAdd, docDel, codeAdd, codeDel := 0, 0, 0, 0, 0, 0
 	for _, kind := range []string{"documents", "code", "tests", "config", "generated"} {
 		if n := len(groups[kind]); n > 0 {
-			parts = append(parts, fmt.Sprintf("%d %s", n, kind))
+			if kind == "documents" {
+				docCount += n
+				for _, i := range groups[kind] {
+					docAdd += p.Files[i].AddedWords
+					docDel += p.Files[i].DeletedWords
+				}
+			} else {
+				codeCount += n
+				for _, i := range groups[kind] {
+					codeAdd += p.Files[i].Added
+					codeDel += p.Files[i].Deleted
+				}
+			}
 		}
+	}
+	if docCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d documents (+%d words −%d words)", docCount, docAdd, docDel))
+	}
+	if codeCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d code files (+%d −%d lines)", codeCount, codeAdd, codeDel))
 	}
 	fileWord := "files"
 	if len(p.Files) == 1 {
 		fileWord = "file"
 	}
-	fmt.Fprintf(&b, "<h1>%s</h1><p>%d %s changed: %s · +%d −%d</p><div class=\"bobo-diff-files\">", html.EscapeString(title), len(p.Files), fileWord, strings.Join(parts, ", "), sum(p.Files, true), sum(p.Files, false))
+	fmt.Fprintf(&b, "<h1>%s</h1><p>%d %s changed: %s</p><div class=\"bobo-diff-files\">", html.EscapeString(title), len(p.Files), fileWord, strings.Join(parts, ", "))
 	for _, kind := range []string{"documents", "code", "tests", "config", "generated"} {
 		if len(groups[kind]) == 0 {
 			continue
@@ -365,7 +391,11 @@ func (p *Patch) HTML() string {
 		for _, i := range groups[kind] {
 			f := p.Files[i]
 			name := firstNonEmpty(f.NewPath, f.OldPath)
-			fmt.Fprintf(&b, "<li><a href=\"bobo-diff-file:%d\">%s</a> · %s · +%d −%d</li>", i, html.EscapeString(name), html.EscapeString(f.Status), f.Added, f.Deleted)
+			if kind == "documents" {
+				fmt.Fprintf(&b, "<li><a href=\"bobo-diff-file:%d\">%s</a> · %s · +%d words −%d words</li>", i, html.EscapeString(name), html.EscapeString(f.Status), f.AddedWords, f.DeletedWords)
+			} else {
+				fmt.Fprintf(&b, "<li><a href=\"bobo-diff-file:%d\">%s</a> · %s · +%d −%d</li>", i, html.EscapeString(name), html.EscapeString(f.Status), f.Added, f.Deleted)
+			}
 		}
 		b.WriteString("</ul>")
 	}
@@ -375,7 +405,11 @@ func (p *Patch) HTML() string {
 		if f.Status == "renamed" {
 			name = f.OldPath + " → " + f.NewPath
 		}
-		fmt.Fprintf(&b, "<section id=\"diff-file-%d\"><h2>%s · %s · +%d −%d</h2>", i, html.EscapeString(name), html.EscapeString(f.Status), f.Added, f.Deleted)
+		if fileKind(f) == "documents" {
+			fmt.Fprintf(&b, "<section id=\"diff-file-%d\"><h2>%s · %s · +%d words −%d words</h2>", i, html.EscapeString(name), html.EscapeString(f.Status), f.AddedWords, f.DeletedWords)
+		} else {
+			fmt.Fprintf(&b, "<section id=\"diff-file-%d\"><h2>%s · %s · +%d −%d</h2>", i, html.EscapeString(name), html.EscapeString(f.Status), f.Added, f.Deleted)
+		}
 		if f.Status == "binary" {
 			b.WriteString("<p>binary file changed</p>")
 		}
@@ -390,7 +424,12 @@ func (p *Patch) HTML() string {
 			fmt.Fprintf(&b, "<div class=\"bobo-diff-generated\" data-file=\"%d\" data-lines=\"%d\">", i, lines)
 		}
 		for hi, h := range f.Hunks {
-			fmt.Fprintf(&b, "<p id=\"diff-hunk-%d-%d\" class=\"bobo-diff-context\">@@ -%d,%d +%d,%d @@ %s</p><pre class=\"bobo-diff\" data-lang=\"%s\">", i, hi, h.OldStart, h.OldLines, h.NewStart, h.NewLines, html.EscapeString(h.Section), html.EscapeString(f.Lang))
+			fmt.Fprintf(&b, "<p id=\"diff-hunk-%d-%d\" class=\"bobo-diff-context\">@@ -%d,%d +%d,%d @@ %s</p>", i, hi, h.OldStart, h.OldLines, h.NewStart, h.NewLines, html.EscapeString(h.Section))
+			if h.ProseHTML != "" {
+				b.WriteString(`<div class="bobo-diff-prose">` + h.ProseHTML + `</div>`)
+				continue
+			}
+			fmt.Fprintf(&b, `<pre class="bobo-diff" data-lang="%s">`, html.EscapeString(f.Lang))
 			for _, l := range h.Lines {
 				cl := l.Op
 				if l.WhitespaceOnly {

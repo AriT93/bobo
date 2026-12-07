@@ -45,6 +45,21 @@ func TestParseUnified(t *testing.T) {
 	}
 }
 
+func TestDocumentWordCountsAndSummary(t *testing.T) {
+	patch, err := Parse([]byte("diff --git a/guide.md b/guide.md\n--- a/guide.md\n+++ b/guide.md\n@@ -1 +1 @@\n-old words here\n+new prose now\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := patch.Files[0]
+	if f.Added != 1 || f.Deleted != 1 || f.AddedWords != 3 || f.DeletedWords != 3 {
+		t.Fatalf("file counts: %#v", f)
+	}
+	html := patch.HTML()
+	if !strings.Contains(html, "+3 words −3 words") || !strings.Contains(html, "documents (+3 words −3 words)") {
+		t.Fatalf("word counts missing from summary: %s", html)
+	}
+}
+
 func TestGenerated(t *testing.T) {
 	if !isGenerated("package-lock.json") || !isGenerated("x.pb.go") || isGenerated("main.go") {
 		t.Fatal("generated detection")

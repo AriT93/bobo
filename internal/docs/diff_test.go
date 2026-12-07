@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"git.turetzky.org/ari/bobo/internal/diff"
 )
 
 func TestGeneratedHeaderIsCollapsedInDiffHTML(t *testing.T) {
@@ -14,5 +16,84 @@ func TestGeneratedHeaderIsCollapsedInDiffHTML(t *testing.T) {
 	}
 	if meta.Title != "Diff" || !strings.Contains(html, "bobo-diff-generated") || !strings.Contains(html, "DO NOT EDIT") {
 		t.Fatalf("generated diff HTML missing collapse or content: %s", html)
+	}
+}
+
+func TestProseSettingDisablesDocumentProseView(t *testing.T) {
+	SetDiffProse(false)
+	t.Cleanup(func() { SetDiffProse(true) })
+	body := []byte("diff --git a/note.md b/note.md\n--- a/note.md\n+++ b/note.md\n@@ -1 +1 @@\n-old words\n+new words\n")
+	page, _, err := convertDiff(body, &url.URL{Path: "note.diff"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(page, "bobo-diff-prose") || !strings.Contains(page, "bobo-diff-line") {
+		t.Fatalf("prose=false view mismatch: %s", page)
+	}
+}
+
+func TestProseParagraphSplitting(t *testing.T) {
+	got := splitParagraphs("one\ncontinued\n\n two \n\n")
+	if len(got) != 2 || got[0] != "one\ncontinued" || got[1] != "two" {
+		t.Fatalf("paragraphs: %#v", got)
+	}
+}
+
+func TestProseBeforeAfterAndThreshold(t *testing.T) {
+	short, ok := renderProseHunk([]diff.Line{{Op: "del", Text: "old phrase"}, {Op: "add", Text: "new words"}}, "note.md")
+	if !ok || !strings.Contains(short, "→") || !strings.Contains(short, "<del>") || !strings.Contains(short, "<ins>") {
+		t.Fatalf("short replacement: %v %s", ok, short)
+	}
+	long, ok := renderProseHunk([]diff.Line{{Op: "del", Text: "one two three four five six seven"}, {Op: "add", Text: "one two three four five six eight"}}, "note.md")
+	if !ok || strings.Contains(long, "→") {
+		t.Fatalf("long replacement used margin form: %s", long)
+	}
+}
+
+func TestProseMarkdownHTMLGolden(t *testing.T) {
+	got, ok := renderProseHunk([]diff.Line{{Op: "del", Text: "# Old heading"}, {Op: "add", Text: "# New heading"}}, "note.md")
+	if !ok {
+		t.Fatal("prose rendering fell back")
+	}
+	want := "<h1><del>Old heading</del> → <ins>New heading</ins></h1>\n"
+	if got != want {
+		t.Fatalf("HTML:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestProseMarkdownAndOrgFormatting(t *testing.T) {
+	for _, ext := range []string{"md", "org"} {
+		oldHeading, newHeading, oldLink, newLink := "# Old heading", "# New heading", "- old [link](https://old.example)", "- new [link](https://new.example)"
+		if ext == "org" {
+			oldHeading, newHeading, oldLink, newLink = "* Old heading", "* New heading", "- old [[https://old.example][link]]", "- new [[https://new.example][link]]"
+		}
+		got, ok := renderProseHunk([]diff.Line{{Op: "del", Text: oldHeading}, {Op: "add", Text: newHeading}, {Op: "context", Text: ""}, {Op: "del", Text: oldLink}, {Op: "add", Text: newLink}}, "note."+ext)
+		if !ok {
+			t.Fatalf("%s fell back", ext)
+		}
+		if !strings.Contains(got, "<h1") && ext == "md" {
+			t.Errorf("markdown heading missing: %s", got)
+		}
+		if !strings.Contains(got, "<a href=") {
+			t.Errorf("%s link missing: %s", ext, got)
+		}
+		if !strings.Contains(got, "<ins>") || !strings.Contains(got, "<del>") {
+			t.Errorf("%s word markers missing: %s", ext, got)
+		}
+	}
+}
+
+func TestProseWholeParagraphsAndFenceFallback(t *testing.T) {
+	got, ok := renderProseHunk([]diff.Line{{Op: "context", Text: "kept"}, {Op: "add", Text: ""}, {Op: "add", Text: "new paragraph"}}, "note.md")
+	if !ok || !strings.Contains(got, "new paragraph") || !strings.Contains(got, "<ins>") {
+		t.Fatalf("new paragraph markup: %v %s", ok, got)
+	}
+	removed, ok := renderProseHunk([]diff.Line{{Op: "del", Text: "gone paragraph"}}, "note.txt")
+	if !ok || !strings.Contains(removed, "removed paragraph") || !strings.Contains(removed, "<del>") {
+		t.Fatalf("removed paragraph markup: %v %s", ok, removed)
+	}
+	_, ok = renderProseHunk([]diff.Line{{Op: "context", Text: "```"}, {Op: "add", Text: "inside"}}, "note.md")
+	if ok {
+		t.Fatal("unclosed fence should fall back")
 	}
 }

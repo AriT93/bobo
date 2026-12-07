@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/reader"
 )
 
@@ -24,6 +26,35 @@ func fixtureParsed(t *testing.T) *reader.Parsed {
 		t.Fatal(err)
 	}
 	return p
+}
+
+func TestDiffJSONKeepsLineAndWordCounts(t *testing.T) {
+	docs.SetDiffProse(true)
+	body := []byte("diff --git a/note.md b/note.md\n--- a/note.md\n+++ b/note.md\n@@ -1 +1 @@\n-old words\n+new words\n")
+	htmlDoc, info, err := docs.Load(docs.Diff, body, &url.URL{Path: "note.diff"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := reader.ParseDocument(htmlDoc, "file:///note.diff", info.Meta.Title, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := renderDump(p, reader.Reader, 80, dumpOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if err := writeJSONOpts(&b, "u", "u", res, 0, false, 0, false, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(b.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	file := got["diff"].(map[string]any)["files"].([]any)[0].(map[string]any)
+	if file["added"] != float64(1) || file["deleted"] != float64(1) || file["added_words"] != float64(2) || file["deleted_words"] != float64(2) {
+		t.Fatalf("diff file json: %#v", file)
+	}
 }
 
 func TestLinksOnlyPlain(t *testing.T) {

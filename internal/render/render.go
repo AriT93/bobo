@@ -102,6 +102,8 @@ const (
 	kDim
 	kTodo
 	kDone
+	kDiffAdd
+	kDiffDel
 )
 
 type word struct {
@@ -717,11 +719,11 @@ func (b *builder) renderWords(words []word) (string, string, []int) {
 }
 
 func (b *builder) style(s string, k kind) string {
+	if b.opts.Document && k != kRef {
+		return documentStyle(s, k, b.opts.Color, b.opts.DiffPalette)
+	}
 	if !b.opts.Color {
 		return s
-	}
-	if b.opts.Document && k != kRef {
-		return documentStyle(s, k)
 	}
 	switch k {
 	case kHeading:
