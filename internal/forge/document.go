@@ -5,12 +5,10 @@ import (
 	"fmt"
 	"html"
 	"net/url"
-	"path"
 	"strings"
 	"time"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
-	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
 	"git.turetzky.org/ari/bobo/internal/docs"
 )
 
@@ -79,7 +77,6 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 				prefix += markdownBody(md)
 			}
 		}
-		prefix += "<h2>Summary</h2>"
 		switch r.Kind {
 		case KindCommit:
 			body, err = client.Diff(ctx, r)
@@ -99,37 +96,6 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 		}
 		if r.Base != "" || u.Query().Get("bobo-since") != "" {
 			prefix += "<p>Changes since this pushed version. A rebase can make this include changes from the base branch.</p>"
-		}
-		_, patch, _ := docs.Load(docs.Diff, body, u)
-		if patch.Diff != nil {
-			groups := map[string][]diffdoc.File{}
-			var order []string
-			adds, dels := 0, 0
-			for _, f := range patch.Diff.Files {
-				name := f.NewPath
-				if name == "" {
-					name = f.OldPath
-				}
-				dir := path.Dir(name)
-				if dir == "." {
-					dir = "Files"
-				}
-				if _, ok := groups[dir]; !ok {
-					order = append(order, dir)
-				}
-				f.NewPath = name
-				groups[dir] = append(groups[dir], f)
-				adds += f.Added
-				dels += f.Deleted
-			}
-			prefix += fmt.Sprintf("<p>%d files changed · %d additions · %d deletions</p><h2>Files</h2>", len(patch.Diff.Files), adds, dels)
-			for _, dir := range order {
-				prefix += "<h3>" + html.EscapeString(dir) + "</h3><ul>"
-				for _, f := range groups[dir] {
-					prefix += fmt.Sprintf("<li>%s · +%d −%d</li>", html.EscapeString(f.NewPath), f.Added, f.Deleted)
-				}
-				prefix += "</ul>"
-			}
 		}
 		prefix += "<h2>Commits</h2><ul>"
 		for i, cm := range commits {
@@ -160,18 +126,23 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 	if err != nil {
 		return nil, true, err
 	}
-	if r.Kind == KindCommit && r.Number > 0 && meta.PR != nil {
+	isPRCommit := r.Kind == KindCommit && r.Number > 0 && meta.PR != nil
+	if isPRCommit {
 		for i, c := range commits {
 			if strings.EqualFold(c.SHA, r.SHA) || strings.HasPrefix(strings.ToLower(c.SHA), strings.ToLower(r.SHA)) {
 				meta.CommitIndex = i
-				prefix = fmt.Sprintf("<h1>Commit %d/%d · %s · %s</h1><p>%s · %s</p><pre>%s</pre>", i+1, len(commits), html.EscapeString(c.Short), html.EscapeString(c.Subject), html.EscapeString(c.Author), dateText(c.Date), html.EscapeString(c.Message))
+				meta.Title = fmt.Sprintf("Commit %d/%d · %s · %s", i+1, len(commits), c.Short, c.Subject)
+				meta.TitleInBody = true
+				prefix = fmt.Sprintf("<h1>%s</h1><p>%s · %s</p><pre>%s</pre>", html.EscapeString(meta.Title), html.EscapeString(c.Author), dateText(c.Date), html.EscapeString(c.Message))
 				break
 			}
 		}
 	}
-	meta.Title = info.Meta.Title
 	if r.Kind == KindPR {
 		meta.Title = meta.PR.Title
+		meta.TitleInBody = true
+	} else if !isPRCommit || meta.CommitIndex < 0 {
+		meta.Title = info.Meta.Title
 	}
 	info.Meta = meta
 	info.Source = string(body)
@@ -182,16 +153,39 @@ func dateText(t time.Time) string {
 	if t.IsZero() {
 		return "date unknown"
 	}
-	days := int(time.Since(t).Hours() / 24)
-	rel := "today"
-	if days == 1 {
-		rel = "yesterday"
-	} else if days > 1 {
-		rel = fmt.Sprintf("%d days ago", days)
-	} else if days < 0 {
-		rel = fmt.Sprintf("in %d days", -days)
+	delta := time.Since(t)
+	future := delta < 0
+	if future {
+		delta = -delta
+	}
+	var rel string
+	switch {
+	case delta < time.Hour:
+		n := max(1, int(delta.Minutes()))
+		rel = relativeN(n, "minute", future)
+	case delta < 24*time.Hour:
+		rel = relativeN(int(delta.Hours()), "hour", future)
+	case delta < 30*24*time.Hour:
+		rel = relativeN(int(delta.Hours()/24), "day", future)
+	case delta < 365*24*time.Hour:
+		rel = relativeN(int(delta.Hours()/(24*30.4375)), "month", future)
+	default:
+		rel = relativeN(int(delta.Hours()/(24*365.2425)), "year", future)
 	}
 	return fmt.Sprintf("%s (%s)", rel, t.Format("2006-01-02"))
+}
+
+func relativeN(n int, unit string, future bool) string {
+	if n < 1 {
+		n = 1
+	}
+	if n != 1 {
+		unit += "s"
+	}
+	if future {
+		return fmt.Sprintf("in %d %s", n, unit)
+	}
+	return fmt.Sprintf("%d %s ago", n, unit)
 }
 func stateWord(s string, draft bool) string {
 	if draft {

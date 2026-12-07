@@ -50,12 +50,30 @@ func TestDocumentPROverviewAndCommitNavigation(t *testing.T) {
 			t.Errorf("overview missing %q", s)
 		}
 	}
+	if strings.Contains(page.HTML, "<h2>Summary</h2>") || strings.Contains(page.HTML, "<h2>Files</h2>") || !strings.Contains(page.HTML, "<h2>documents</h2>") {
+		t.Fatalf("overview should use only the grouped diff summary: %s", page.HTML)
+	}
+	if !page.Doc.Meta.TitleInBody {
+		t.Fatal("overview title should not be duplicated by the reader header")
+	}
 	commit, ok, err := Document(context.Background(), cm[1].URL, Config{}, client)
 	if err != nil || !ok {
 		t.Fatalf("commit: %v %v", ok, err)
 	}
-	if commit.Doc.Meta.CommitIndex != 1 || len(commit.Doc.Meta.Commits) != 2 || !strings.Contains(commit.HTML, "Commit 2/2 · 2222222 · Second change") || !strings.Contains(commit.HTML, "Second change") {
+	if commit.Doc.Meta.CommitIndex != 1 || len(commit.Doc.Meta.Commits) != 2 || !strings.Contains(commit.HTML, "Commit 2/2 · 2222222 · Second change") || !strings.Contains(commit.HTML, "Second change") || !commit.Doc.Meta.TitleInBody || commit.Title != "Commit 2/2 · 2222222 · Second change" {
 		t.Fatalf("commit page: %+v %s", commit.Doc.Meta, commit.HTML)
+	}
+}
+
+func TestDateTextScalesForOldDates(t *testing.T) {
+	for _, tc := range []struct {
+		delta  time.Duration
+		prefix string
+	}{{5 * time.Minute, "5 minutes ago ("}, {3 * time.Hour, "3 hours ago ("}, {12 * 24 * time.Hour, "12 days ago ("}, {90 * 24 * time.Hour, "2 months ago ("}, {2501 * 24 * time.Hour, "6 years ago ("}} {
+		got := dateText(time.Now().Add(-tc.delta))
+		if !strings.HasPrefix(got, tc.prefix) {
+			t.Errorf("dateText(%s)=%q want prefix %q", tc.delta, got, tc.prefix)
+		}
 	}
 }
 
