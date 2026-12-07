@@ -5,9 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	neturl "net/url"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -67,6 +70,8 @@ type Config struct {
 	Loader        Loader
 	LSP           *lsp.Manager // language servers for gd in source files; nil turns gd off
 	StartURL      string
+	StdinReader   io.ReadCloser // redirected stdin document, read asynchronously
+	StdinDir      string        // temporary directory owned by the CLI
 	Mode          reader.Mode
 	MaxWidth      int // startup reading width
 	Center        bool
@@ -180,6 +185,11 @@ type loadedMsg struct {
 	fragment      string // fragment of the requested URL
 }
 
+type stdinReadMsg struct {
+	body []byte
+	err  error
+}
+
 // Model is the root Bubble Tea model.
 type Model struct {
 	cfg    Config
@@ -216,6 +226,9 @@ type Model struct {
 	loading             bool
 	signingIn           bool
 	loadingTo           string
+	stdinReader         io.ReadCloser
+	stdinDir            string
+	stdinPending        bool
 	failedArchiveTarget string
 	seq                 int
 	cancel              context.CancelFunc
@@ -295,6 +308,10 @@ func New(cfg Config) Model {
 		img:          newImageState(cfg.Images, cfg.ImageFetcher),
 		tourLen:      cfg.Tour.Len(),
 	}
+	if cfg.StdinReader != nil {
+		m.stdinReader, m.stdinDir, m.stdinPending = cfg.StdinReader, cfg.StdinDir, true
+		m.loading, m.loadingTo = true, "reading from stdin"
+	}
 	m.vp.MouseWheelEnabled = true
 	return m
 }
@@ -311,10 +328,24 @@ func (m Model) Init() tea.Cmd {
 	if m.cfg.StartTour {
 		return tea.Batch(probe, func() tea.Msg { return tourStartMsg{} })
 	}
+	if m.stdinPending {
+		return tea.Batch(probe, m.readStdin())
+	}
 	if m.cfg.StartURL == "" {
 		return probe
 	}
 	return tea.Batch(probe, func() tea.Msg { return startMsg{} })
+}
+
+func (m Model) readStdin() tea.Cmd {
+	return func() tea.Msg {
+		defer m.stdinReader.Close()
+		body, err := io.ReadAll(io.LimitReader(m.stdinReader, docs.MaxSize(docs.Diff)+1))
+		if err == nil && int64(len(body)) > docs.MaxSize(docs.Diff) {
+			err = fmt.Errorf("stdin over %d MiB", docs.MaxSize(docs.Diff)>>20)
+		}
+		return stdinReadMsg{body: body, err: err}
+	}
 }
 
 type startMsg struct{}
@@ -348,6 +379,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	if url == "" {
 		return nil
 	}
+	m.stopStdin()
 	if m.cancel != nil {
 		m.cancel()
 	}
@@ -791,6 +823,28 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case startMsg:
 		return m, m.load(m.cfg.StartURL, false)
+	case stdinReadMsg:
+		if !m.stdinPending {
+			return m, nil
+		}
+		m.stdinPending = false
+		m.stdinReader = nil // the read command closed it
+		if msg.err != nil {
+			m.loading = false
+			m.setStatus("stdin: "+msg.err.Error(), true)
+			return m, nil
+		}
+		ext := ".txt"
+		if stdinLooksLikeDiff(msg.body) {
+			ext = ".diff"
+		}
+		path := filepath.Join(m.stdinDir, "stdin"+ext)
+		if err := os.WriteFile(path, msg.body, 0600); err != nil {
+			m.loading = false
+			m.setStatus("stdin: "+err.Error(), true)
+			return m, nil
+		}
+		return m, m.load((&neturl.URL{Scheme: "file", Path: path}).String(), false)
 	case tourStartMsg:
 		return m, m.tourNext()
 
@@ -1146,6 +1200,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.startVisual(key != "v")
 		}
 	case "q", "ctrl+c":
+		m.stopStdin()
 		if m.cancel != nil {
 			m.cancel()
 		}
@@ -1395,12 +1450,32 @@ func (m *Model) yankTarget() string {
 // cancelPending cancels the in-flight operation and advances seq so any
 // result it already queued is rejected as superseded.
 func (m *Model) cancelPending() {
+	m.stopStdin()
 	if m.cancel != nil {
 		m.cancel()
 	}
 	m.stopWatch()
 	m.seq++
 	m.loading = false
+}
+
+func (m *Model) stopStdin() {
+	if !m.stdinPending {
+		return
+	}
+	m.stdinPending = false
+	if m.stdinReader != nil {
+		_ = m.stdinReader.Close()
+		m.stdinReader = nil
+	}
+}
+
+func stdinLooksLikeDiff(body []byte) bool {
+	s := string(body[:min(len(body), 64<<10)])
+	if strings.Contains(s, "diff --git ") || regexp.MustCompile(`(?m)^From [0-9a-fA-F]{7,40}(?: |$)`).MatchString(s) {
+		return true
+	}
+	return strings.Contains(s, "--- ") && strings.Contains(s, "+++ ") && strings.Contains(s, "@@")
 }
 
 func (m *Model) goBack() {
@@ -1696,7 +1771,9 @@ func (m Model) View() tea.View {
 	}
 
 	var body string
-	if m.inputKind == inputFollow || m.inputKind == inputDiffFiles {
+	if m.stdinPending && m.cur == nil {
+		body = styleDim.Render("reading from stdin…")
+	} else if m.inputKind == inputFollow || m.inputKind == inputDiffFiles {
 		body = m.followView()
 	} else {
 		body = vp.View()

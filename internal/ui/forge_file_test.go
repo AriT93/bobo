@@ -2,11 +2,15 @@ package ui
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"git.turetzky.org/ari/bobo/internal/browser"
+	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
 	"git.turetzky.org/ari/bobo/internal/forge"
 	"git.turetzky.org/ari/bobo/internal/reader"
 )
@@ -69,4 +73,91 @@ func TestChangesViewShowsForgeFileHistory(t *testing.T) {
 	if m.cur == nil || m.cur.page == nil || !strings.Contains(m.cur.page.HTML, "Fix docs") || !strings.Contains(m.cur.page.HTML, "path=docs%2Fa.md") {
 		t.Fatalf("history page not loaded: %#v", m.cur)
 	}
+}
+
+func TestStdinPipeLoadsAfterSlowAndTricklingWrites(t *testing.T) {
+	lines := []string{"diff --git a/out.txt b/out.txt", "index 1111111..2222222 100644", "--- a/out.txt", "+++ b/out.txt", "@@ -1,158 +1,158 @@", "-old", "+new"}
+	for i := 1; i <= 157; i++ {
+		lines = append(lines, fmt.Sprintf(" line %03d", i))
+	}
+	if _, err := diffdoc.Parse([]byte(strings.Join(lines, "\n") + "\n")); err != nil {
+		t.Fatalf("invalid test diff: %v", err)
+	}
+	for _, tc := range []struct {
+		name  string
+		first int
+		delay time.Duration
+	}{{"slow start", 0, 100 * time.Millisecond}, {"trickle", 20, 10 * time.Millisecond}} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			m := New(Config{StdinReader: r, StdinDir: dir})
+			m.width, m.height = 100, 20
+			if screen := m.View().Content; !strings.Contains(screen, "reading from stdin…") {
+				t.Fatalf("initial screen lacks loading page: %s", screen)
+			}
+			read := m.readStdin()
+			go func() {
+				for i := 0; i < tc.first; i++ {
+					_, _ = fmt.Fprintln(w, lines[i])
+				}
+				time.Sleep(tc.delay)
+				for i := tc.first; i < len(lines); i++ {
+					_, _ = fmt.Fprintln(w, lines[i])
+					if tc.name == "trickle" {
+						time.Sleep(tc.delay)
+					}
+				}
+				_ = w.Close()
+			}()
+			readMsg := read()
+			mm, load := m.Update(readMsg)
+			m = mm.(Model)
+			if load == nil {
+				t.Fatal("stdin document did not start loading")
+			}
+			loaded := load()
+			mm, _ = m.Update(loaded)
+			m = mm.(Model)
+			if m.cur == nil || m.cur.page == nil || m.cur.page.Doc.Diff == nil || len(m.cur.page.Doc.Diff.Files) != 1 || len(m.cur.page.Doc.Diff.Files[0].Hunks[0].Lines) != 159 || m.cur.page.Doc.Diff.Files[0].Hunks[0].Lines[158].Text != "line 157" {
+				got := 0
+				last := ""
+				if m.cur != nil && m.cur.page != nil && m.cur.page.Doc.Diff != nil && len(m.cur.page.Doc.Diff.Files) > 0 && len(m.cur.page.Doc.Diff.Files[0].Hunks) > 0 {
+					ls := m.cur.page.Doc.Diff.Files[0].Hunks[0].Lines
+					got = len(ls)
+					if got > 0 {
+						last = ls[len(ls)-1].Text
+					}
+				}
+				t.Fatalf("document was truncated: kind=%v info=%+v lines=%d last=%q status=%q", m.cur.page.Doc.Kind, m.cur.page.Doc, got, last, m.status)
+			}
+			_ = r.Close()
+		})
+	}
+}
+
+func TestIdleStdinPipeCanBeCancelled(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := New(Config{StdinReader: r, StdinDir: t.TempDir()})
+	m.width, m.height = 100, 20
+	read := m.readStdin()
+	done := make(chan tea.Msg, 1)
+	go func() { done <- read() }()
+	mm, _ := m.Update(key("esc"))
+	m = mm.(Model)
+	if m.loading || m.status != "cancelled" {
+		t.Fatalf("cancel state: loading=%v status=%q", m.loading, m.status)
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("closing stdin did not unblock reader")
+	}
+	_ = w.Close()
 }

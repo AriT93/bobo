@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,15 +31,13 @@ func TestParseOptionsIdlePipeDoesNotBlock(t *testing.T) {
 	old := os.Stdin
 	os.Stdin = r
 	defer func() { os.Stdin = old; r.Close(); w.Close() }()
-	done := make(chan error, 1)
-	go func() { _, err := parseOptions(nil); done <- err }()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("parseOptions blocked on an idle pipe")
+	opts, err := parseOptions(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(opts.stdinDir)
+	if !opts.stdinPending || opts.stdinDir == "" {
+		t.Fatalf("interactive stdin state: pending=%v dir=%q", opts.stdinPending, opts.stdinDir)
 	}
 }
 
@@ -93,5 +92,66 @@ func TestParseOptionsReadsPipedDiffAsDocument(t *testing.T) {
 	b, err := os.ReadFile(opts.target)
 	if err != nil || !strings.HasPrefix(string(b), "diff --git") {
 		t.Fatalf("stdin content: %q, %v", b, err)
+	}
+}
+
+func TestDumpReadsSlowAndTricklingPipeToEOF(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		initial int
+		delay   time.Duration
+	}{{"slow start", 0, 100 * time.Millisecond}, {"trickle", 20, 25 * time.Millisecond}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("BOBO_CONFIG", "none")
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			old := os.Stdin
+			os.Stdin = r
+			defer func() { os.Stdin = old; r.Close(); w.Close() }()
+			go func() {
+				if tc.initial > 0 {
+					for i := 1; i <= tc.initial; i++ {
+						_, _ = fmt.Fprintf(w, "line %03d\n", i)
+					}
+				}
+				time.Sleep(tc.delay)
+				start := tc.initial + 1
+				for i := start; i <= 162; i++ {
+					_, _ = fmt.Fprintf(w, "line %03d\n", i)
+					if tc.name == "trickle" {
+						time.Sleep(tc.delay)
+					}
+				}
+				_ = w.Close()
+			}()
+			opts, err := parseOptions([]string{"-dump", "-no-serve"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer os.RemoveAll(opts.stdinDir)
+			b, err := os.ReadFile(opts.target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if lines := strings.Split(strings.TrimSpace(string(b)), "\n"); len(lines) != 162 || lines[len(lines)-1] != "line 162" {
+				t.Fatalf("read %d lines; last=%q", len(lines), lines[len(lines)-1])
+			}
+		})
+	}
+}
+
+func TestDevNullIsNotStdinDocument(t *testing.T) {
+	t.Setenv("BOBO_CONFIG", "none")
+	f, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stdin
+	os.Stdin = f
+	defer func() { os.Stdin = old; f.Close() }()
+	if _, err := parseOptions([]string{"-dump", "-no-serve"}); err == nil || !strings.Contains(err.Error(), "-dump needs a URL") {
+		t.Fatalf("/dev/null stdin: %v", err)
 	}
 }
