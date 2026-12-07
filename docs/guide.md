@@ -18,8 +18,10 @@ commits and ranges. Range pages list commits first and then their changes;
 add `?rev=REV` to limit it to a revision (an `@` in the path stays literal).
 Select a commit to see its patch. `git:SHA?path=PATH` limits a commit to one
 file. `D` opens uncommitted changes for a local file, or all repository
-changes from a directory page; `gl` opens file history. In cursor mode, `gb`
-opens the commit that last changed a source line. Local PR branches can be
+changes from a directory page; on a GitHub or Forgejo file page, `D` opens the
+forge history for that file. `gl` opens local file history. In cursor mode,
+`gb` opens the commit that last changed a source line in a local or forge file.
+Local PR branches can be
 compared with `git:range-diff/OLD_BASE..OLD_HEAD///NEW_BASE..NEW_HEAD`.
 These views read the repository without changing refs or the worktree. `r`
 shows the raw patch text.

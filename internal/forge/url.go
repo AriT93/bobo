@@ -17,6 +17,7 @@ const (
 	KindPR      Kind = iota // a pull request, with its files, or its commit list
 	KindCommit              // one commit, alone or inside a pull request
 	KindCompare             // the changes from Base to Head
+	KindFile                // a repository file, for D: file history
 )
 
 // Ref names a pull request, commit or compare on one host.
@@ -26,6 +27,7 @@ type Ref struct {
 	Number            int    // PR; also set for a commit inside a PR
 	SHA               string // Commit, or a single commit inside a PR (…/pull/N/commits/SHA)
 	Base, Head        string // Compare (A...B or A..B, keep which)
+	Ref, Path         string // File URL revision and repository path
 	ThreeDot          bool   // Compare: true for A...B, false for A..B
 	Fragment          string // the URL fragment without "#"
 }
@@ -61,6 +63,12 @@ func ParseURL(raw string) (Ref, bool) {
 		return Ref{}, false
 	}
 	r := Ref{Host: strings.ToLower(u.Host), Owner: parts[0], Repo: parts[1], Fragment: u.Fragment}
+	if values, present := u.Query()["path"]; present {
+		if len(values) != 1 || values[0] == "" {
+			return Ref{}, false
+		}
+		r.Path = values[0]
+	}
 	rest := parts[3:]
 	switch parts[2] {
 	case "pull", "pulls":
@@ -83,6 +91,16 @@ func ParseURL(raw string) (Ref, bool) {
 			return Ref{}, false
 		}
 		r.Kind, r.SHA = KindCommit, strings.ToLower(rest[0])
+	case "blob":
+		if len(rest) < 2 || rest[0] == "" {
+			return Ref{}, false
+		}
+		r.Kind, r.Ref, r.Path = KindFile, rest[0], strings.Join(rest[1:], "/")
+	case "src":
+		if len(rest) < 3 || (rest[0] != "branch" && rest[0] != "commit" && rest[0] != "tag") || rest[1] == "" {
+			return Ref{}, false
+		}
+		r.Kind, r.Ref, r.Path = KindFile, rest[1], strings.Join(rest[2:], "/")
 	case "compare":
 		if len(rest) == 0 {
 			return Ref{}, false

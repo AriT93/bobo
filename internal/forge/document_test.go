@@ -23,14 +23,18 @@ type documentClient struct {
 	rangeErr error
 }
 
-func (c documentClient) PR(context.Context, Ref) (*PR, error)             { return c.pr, nil }
-func (c documentClient) Commits(context.Context, Ref) ([]Commit, error)   { return c.commits, nil }
-func (c documentClient) Versions(context.Context, Ref) ([]Version, error) { return c.versions, nil }
-func (c documentClient) Diff(context.Context, Ref) ([]byte, error)        { return c.diff, c.diffErr }
+func (c documentClient) PR(context.Context, Ref) (*PR, error)               { return c.pr, nil }
+func (c documentClient) Commits(context.Context, Ref) ([]Commit, error)     { return c.commits, nil }
+func (c documentClient) FileCommits(context.Context, Ref) ([]Commit, error) { return c.commits, nil }
+func (c documentClient) Versions(context.Context, Ref) ([]Version, error)   { return c.versions, nil }
+func (c documentClient) Diff(context.Context, Ref) ([]byte, error)          { return c.diff, c.diffErr }
 func (c documentClient) DiffRange(context.Context, Ref, string, string) ([]byte, error) {
 	return c.diff, c.rangeErr
 }
 func (c documentClient) WebURL(r Ref) string {
+	if r.Kind == KindCommit {
+		return "https://" + r.Host + "/" + r.Owner + "/" + r.Repo + "/commit/" + r.SHA
+	}
 	seg := "pull"
 	if r.Host == "git.example.org" {
 		seg = "pulls"
@@ -110,6 +114,30 @@ func TestDocumentRendersPRDetailsDescription(t *testing.T) {
 	}
 	if strings.Contains(page.HTML, "&lt;details") || strings.Contains(page.HTML, "&lt;summary") {
 		t.Fatalf("raw disclosure was rendered as code: %s", page.HTML)
+	}
+}
+
+func TestCommitPathQueryShowsOnlyThatFile(t *testing.T) {
+	diff := "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+A\ndiff --git a/b.txt b/b.txt\n--- a/b.txt\n+++ b/b.txt\n@@ -1 +1 @@\n-b\n+B\n"
+	c := documentClient{diff: []byte(diff)}
+	p, ok, err := Document(context.Background(), "https://github.com/o/r/commit/0123456789abcdef?path=b.txt", Config{}, c)
+	if err != nil || !ok {
+		t.Fatalf("Document: ok=%v err=%v", ok, err)
+	}
+	if p.Doc.Diff == nil || len(p.Doc.Diff.Files) != 1 || p.Doc.Diff.Files[0].NewPath != "b.txt" || strings.Contains(p.HTML, "a.txt") || !strings.Contains(p.HTML, "b.txt") {
+		t.Fatalf("path-filtered commit: files=%+v html=%s", p.Doc.Diff, p.HTML)
+	}
+}
+
+func TestFileHistoryDocumentNavigation(t *testing.T) {
+	c := documentClient{}
+	commits := []Commit{{SHA: "aaaaaaaa1111", Short: "aaaaaaa", Subject: "Newer", Author: "Bea", Date: time.Now()}, {SHA: "bbbbbbbb2222", Short: "bbbbbbb", Subject: "Older", Author: "Ari", Date: time.Now(), More: true}}
+	p := FileHistoryDocument("https://github.com/o/r/blob/main/docs/a.md#bobo-history", Ref{Host: "github.com", Owner: "o", Repo: "r", Ref: "main", Path: "docs/a.md"}, commits, c)
+	if len(p.Doc.Meta.Commits) != 2 || !strings.Contains(p.HTML, "Newer") || !strings.Contains(p.HTML, "Older") || !strings.Contains(p.HTML, "more history is available") {
+		t.Fatalf("history page: %+v %s", p.Doc.Meta, p.HTML)
+	}
+	if !strings.Contains(p.Doc.Meta.Commits[0].URL, "path=docs%2Fa.md") || !strings.Contains(p.Doc.Meta.Commits[0].Label, "Older") {
+		t.Fatalf("oldest-first navigation: %+v", p.Doc.Meta.Commits)
 	}
 }
 

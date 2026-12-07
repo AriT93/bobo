@@ -59,6 +59,7 @@ type options struct {
 	cache            pagecache.Policy
 	startupErr       error
 	stdinDir         string
+	stdinPending     bool
 
 	target                     string
 	batch                      []string
@@ -77,11 +78,6 @@ type options struct {
 	private, center, yankMarkers, startTour bool
 	colors                                  *colorprofile.Profile
 	images                                  ui.ImageMode
-}
-
-func stdinIsPipe(f *os.File) bool {
-	st, err := f.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice == 0
 }
 
 func looksLikeDiff(body []byte) bool {
@@ -341,27 +337,40 @@ func parseOptions(args []string) (options, error) {
 	target := strings.Join(flag.Args(), " ")
 	var batch []string
 	stdinDir := ""
-	if flag.NArg() == 0 && *urlsFrom == "" && !*serve && stdinIsPipe(os.Stdin) {
-		body, err := io.ReadAll(io.LimitReader(os.Stdin, docs.MaxSize(docs.Diff)+1))
-		if err != nil {
-			return options{}, err
+	keepStdinDir := false
+	defer func() {
+		if stdinDir != "" && !keepStdinDir {
+			_ = os.RemoveAll(stdinDir)
 		}
-		if int64(len(body)) > docs.MaxSize(docs.Diff) {
-			return options{}, fmt.Errorf("stdin over %d MiB", docs.MaxSize(docs.Diff)>>20)
-		}
+	}()
+	stdinPending := false
+	// An explicit target always wins. In particular, never inspect stdin for
+	// a terminal or character device when a URL/file argument is present.
+	if strings.TrimSpace(target) == "" && flag.NArg() == 0 && *urlsFrom == "" && !*serve && stdinDocumentFile(os.Stdin) {
 		stdinDir, err = os.MkdirTemp("", "bobo-stdin-")
 		if err != nil {
 			return options{}, err
 		}
-		ext := ".txt"
-		if looksLikeDiff(body) {
-			ext = ".diff"
+		if *dump {
+			body, readErr := io.ReadAll(io.LimitReader(os.Stdin, docs.MaxSize(docs.Diff)+1))
+			if readErr != nil {
+				return options{}, readErr
+			}
+			if int64(len(body)) > docs.MaxSize(docs.Diff) {
+				return options{}, fmt.Errorf("stdin over %d MiB", docs.MaxSize(docs.Diff)>>20)
+			}
+			ext := ".txt"
+			if looksLikeDiff(body) {
+				ext = ".diff"
+			}
+			path := filepath.Join(stdinDir, "stdin"+ext)
+			if err = os.WriteFile(path, body, 0600); err != nil {
+				return options{}, err
+			}
+			target = path
+		} else {
+			stdinPending = true
 		}
-		if err = os.WriteFile(filepath.Join(stdinDir, "stdin"+ext), body, 0600); err != nil {
-			_ = os.RemoveAll(stdinDir)
-			return options{}, err
-		}
-		target = filepath.Join(stdinDir, "stdin"+ext)
 	}
 	if *dump {
 		var err error
@@ -412,11 +421,13 @@ func parseOptions(args []string) (options, error) {
 		timeout: *timeout, settle: *settle, waitFor: *waitFor, waitLogin: *waitLogin,
 		private: *private, offline: *offline, center: *center, colors: colors,
 		yankMarkers: *yankMarkers, startTour: *tourStart, siteOverrides: siteOverrides,
-		stdinDir: stdinDir,
+		stdinDir:     stdinDir,
+		stdinPending: stdinPending,
 	}
 	if *serve {
 		// The daemon uses an ephemeral profile, even when the config has one.
 		opts.command, opts.serveIdle = commandServe, *serveIdle
+		keepStdinDir = true
 		return opts, nil
 	}
 
@@ -433,6 +444,7 @@ func parseOptions(args []string) (options, error) {
 			opts.startupErr = cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 		}
 		opts.images = images
+		keepStdinDir = true
 		return opts, nil
 	}
 
@@ -465,5 +477,6 @@ func parseOptions(args []string) (options, error) {
 		}
 		opts.warm = req
 	}
+	keepStdinDir = true
 	return opts, nil
 }

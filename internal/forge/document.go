@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
+	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/localgit"
 )
@@ -19,6 +20,9 @@ import (
 func Document(ctx context.Context, raw string, cfg Config, client Client) (*browser.Page, bool, error) {
 	r, ok := ParseURL(raw)
 	if !ok {
+		return nil, false, nil
+	}
+	if r.Kind == KindFile {
 		return nil, false, nil
 	}
 	if u, _ := url.Parse(raw); u != nil && u.Fragment == "bobo-web" {
@@ -144,6 +148,22 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 	if err != nil {
 		return nil, true, err
 	}
+	if r.Kind == KindCommit && r.Path != "" && info.Diff != nil {
+		var selected *diffdoc.File
+		for i := range info.Diff.Files {
+			f := &info.Diff.Files[i]
+			if f.NewPath == r.Path || f.OldPath == r.Path {
+				selected = f
+				break
+			}
+		}
+		if selected == nil {
+			return nil, true, fmt.Errorf("commit %s does not change %s", r.SHA, r.Path)
+		}
+		filtered := *info.Diff
+		filtered.Files = []diffdoc.File{*selected}
+		info.Diff = &filtered
+	}
 	isPRCommit := r.Kind == KindCommit && r.Number > 0 && meta.PR != nil
 	if isPRCommit {
 		for i, c := range commits {
@@ -165,6 +185,9 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 	info.Meta = meta
 	info.Source = string(body)
 	content, _, _ := docs.Convert(docs.Diff, body, u)
+	if info.Diff != nil && r.Kind == KindCommit && r.Path != "" {
+		content = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" + html.EscapeString(info.Meta.Title) + "</title></head><body><article>\n" + info.Diff.HTML() + "</article></body></html>"
+	}
 	return &browser.Page{URL: raw, Title: meta.Title, HTML: prefix + markdownBody(content), Doc: info, Settled: true, Elapsed: time.Since(start)}, true, nil
 }
 

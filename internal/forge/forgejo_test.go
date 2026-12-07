@@ -70,6 +70,23 @@ func TestForgejoPRMerged(t *testing.T) {
 	}
 }
 
+func TestForgejoFileCommits(t *testing.T) {
+	sawAuth := false
+	c := newTestForgejo(t, "tok", map[string]http.HandlerFunc{"/api/v1/repos/o/r/commits": func(w http.ResponseWriter, r *http.Request) {
+		sawAuth = r.Header.Get("Authorization") == "token tok"
+		q := r.URL.Query()
+		if q.Get("sha") != "v1.2" || q.Get("path") != "docs/a.md" || q.Get("limit") != "50" {
+			t.Errorf("query=%v", q)
+		}
+		w.Header().Set("Link", "</api/v1/repos/o/r/commits?page=2>; rel=\"next\"")
+		writeJSON([]map[string]any{{"sha": "abcdef0123456789", "html_url": "https://git.example.org/o/r/commit/abcdef0123456789", "commit": map[string]any{"message": "Docs", "author": map[string]any{"name": "Bea", "date": ghTestTime}}}})(w, r)
+	}})
+	cs, err := c.FileCommits(context.Background(), Ref{Host: "git.example.org", Owner: "o", Repo: "r", Kind: KindFile, Ref: "v1.2", Path: "docs/a.md"})
+	if err != nil || len(cs) != 1 || cs[0].Subject != "Docs" || cs[0].Author != "Bea" || !cs[0].More || !sawAuth {
+		t.Fatalf("commits=%+v auth=%v err=%v", cs, sawAuth, err)
+	}
+}
+
 func TestForgejoCommitsPaginate(t *testing.T) {
 	item := func(i int) map[string]any {
 		return map[string]any{

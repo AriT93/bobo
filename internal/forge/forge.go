@@ -88,6 +88,7 @@ type Commit struct {
 	Author  string
 	Date    time.Time
 	URL     string
+	More    bool // FileCommits: the forge reports commits beyond the first page.
 }
 
 // Version is one force push to a pull request's head branch. Before and
@@ -106,6 +107,9 @@ type Client interface {
 	// Commits returns the commits of a pull request, oldest first. GitHub
 	// returns at most 250.
 	Commits(ctx context.Context, r Ref) ([]Commit, error)
+	// FileCommits returns the newest commits that touched a file. It reads
+	// one page; More is set on the final returned commit when more exist.
+	FileCommits(ctx context.Context, r Ref) ([]Commit, error)
 	// Versions returns the force pushes to a pull request, oldest first.
 	// It returns none, and no error, when there were none.
 	Versions(ctx context.Context, r Ref) ([]Version, error)

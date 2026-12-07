@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -141,6 +143,41 @@ func (c *forgejoClient) Commits(ctx context.Context, r Ref) ([]Commit, error) {
 		for _, it := range items {
 			out = append(out, newCommit(it.SHA, it.HTMLURL, it.Commit.Message, it.Commit.Author.Name, it.Commit.Author.Date))
 		}
+	}
+	return out, nil
+}
+
+// FileCommits returns the newest commits touching a file. It reads one
+// Forgejo page of 50 and marks the last result when a next page is linked.
+func (c *forgejoClient) FileCommits(ctx context.Context, r Ref) ([]Commit, error) {
+	if r.Path == "" {
+		return nil, fmt.Errorf("file path is required")
+	}
+	q := url.Values{"sha": {r.Ref}, "path": {r.Path}, "limit": {strconv.Itoa(fjPageSize)}}
+	rep, err := c.do(ctx, r, c.api+repoPath(r)+"/commits?"+q.Encode(), "application/json", false)
+	if err != nil {
+		return nil, err
+	}
+	var items []struct {
+		SHA     string `json:"sha"`
+		HTMLURL string `json:"html_url"`
+		Commit  struct {
+			Message string `json:"message"`
+			Author  struct {
+				Name string    `json:"name"`
+				Date time.Time `json:"date"`
+			} `json:"author"`
+		} `json:"commit"`
+	}
+	if err := decodeJSON(rep, &items); err != nil {
+		return nil, err
+	}
+	out := make([]Commit, 0, len(items))
+	for _, item := range items {
+		out = append(out, newCommit(item.SHA, item.HTMLURL, item.Commit.Message, item.Commit.Author.Name, item.Commit.Author.Date))
+	}
+	if len(out) > 0 && strings.Contains(rep.header.Get("Link"), `rel="next"`) {
+		out[len(out)-1].More = true
 	}
 	return out, nil
 }

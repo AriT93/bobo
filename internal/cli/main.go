@@ -193,7 +193,11 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	servers := &lsp.Manager{Servers: cfg.lsp, Log: bopts.Log}
 	defer servers.Close()
 	forgeCfg := forge.Config{Hosts: cfg.Forge}
-	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value),
+	var stdinReader *os.File
+	if opts.stdinPending && opts.target == "" {
+		stdinReader = os.Stdin
+	}
+	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value),
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
@@ -494,7 +498,7 @@ func (d *dumpIO) close() {
 // a fresh load would wait for. A refused sign-in takes precedence over the
 // load error it caused.
 func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live bool) (*browser.Page, error) {
-	if _, ok := forge.ParseURL(url); ok {
+	if r, ok := forge.ParseURL(url); ok && r.Kind != forge.KindFile {
 		if !live {
 			if p, err := d.cache.Lookup(url, waitFor, false); p != nil || err != nil {
 				return p, err

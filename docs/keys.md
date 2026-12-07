@@ -28,7 +28,7 @@ A test checks that every key in that help screen appears here.
 | `W` in a diff | Hide or show whitespace-only changes. |
 | `J`, `K` | Next or previous commit in a local git range. |
 | `p` | Pick a commit or version when available. |
-| `D` | Show local file or repository changes. |
+| `D` | Show local file or repository changes, or forge history on a forge file page. |
 | `gl` | Open local file history. |
 
 ## Scroll
@@ -94,7 +94,7 @@ again, which anchors a selection at the cursor.
 | `ctrl+d`, `ctrl+u` | Move by half a page. |
 | `/` | Move to a find match. |
 | `gd` | In source code, go to the definition of the symbol under the cursor. Needs a language server (see the guide). `H` returns. |
-| `gb` | In a local source file, open the commit that last changed the line. |
+| `gb` | In a local source file or local git diff, open the commit that last changed the line. |
 | `y` | Copy the selection as text. Needs a selection. |
 | `Y` | Copy it as an Org quote. |
 | `M` | Copy it as a Markdown quote. |

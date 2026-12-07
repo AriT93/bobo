@@ -183,6 +183,41 @@ func (c *githubClient) Commits(ctx context.Context, r Ref) ([]Commit, error) {
 	return out, nil
 }
 
+// FileCommits returns the newest commits touching a file. It reads the first
+// page of 100 and marks the last result when GitHub reports a next page.
+func (c *githubClient) FileCommits(ctx context.Context, r Ref) ([]Commit, error) {
+	if r.Path == "" {
+		return nil, fmt.Errorf("file path is required")
+	}
+	q := url.Values{"sha": {r.Ref}, "path": {r.Path}, "per_page": {"100"}}
+	rep, err := c.do(ctx, r, c.ep.api+repoPath(r)+"/commits?"+q.Encode(), ghJSON, false)
+	if err != nil {
+		return nil, err
+	}
+	var items []struct {
+		SHA     string `json:"sha"`
+		HTMLURL string `json:"html_url"`
+		Commit  struct {
+			Message string `json:"message"`
+			Author  struct {
+				Name string    `json:"name"`
+				Date time.Time `json:"date"`
+			} `json:"author"`
+		} `json:"commit"`
+	}
+	if err := decodeJSON(rep, &items); err != nil {
+		return nil, err
+	}
+	out := make([]Commit, 0, len(items))
+	for _, item := range items {
+		out = append(out, newCommit(item.SHA, item.HTMLURL, item.Commit.Message, item.Commit.Author.Name, item.Commit.Author.Date))
+	}
+	if len(out) > 0 && strings.Contains(rep.header.Get("Link"), `rel="next"`) {
+		out[len(out)-1].More = true
+	}
+	return out, nil
+}
+
 // newCommit builds a Commit. The subject is the first line of the message.
 func newCommit(sha, webURL, message, author string, date time.Time) Commit {
 	subject, _, _ := strings.Cut(message, "\n")
