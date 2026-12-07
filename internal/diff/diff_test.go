@@ -29,6 +29,17 @@ func TestPairWords(t *testing.T) {
 	}
 }
 
+func TestPairWordsUsesLCSAndBestMatch(t *testing.T) {
+	lines := []Line{{Op: "del", Text: "alpha keep keep old"}, {Op: "del", Text: "obsolete line"}, {Op: "add", Text: "alpha keep keep new"}}
+	pairWords(lines)
+	if lines[0].Pair != 3 || lines[2].Pair != 1 || lines[1].Pair != 0 {
+		t.Fatalf("unexpected best-match pairs: %#v", lines)
+	}
+	if lines[0].Spans[0].Op != "" || lines[0].Spans[2].Op != "" || lines[0].Spans[4].Op != "" || lines[0].Spans[6].Op != "change" {
+		t.Fatalf("LCS marked shared repeated words: %#v", lines[0].Spans)
+	}
+}
+
 func TestFileKind(t *testing.T) {
 	for _, tc := range []struct{ path, want string }{{"README.md", "documents"}, {"pkg_test.go", "tests"}, {"go.mod", "config"}, {"main.go", "code"}, {"go.sum", "generated"}} {
 		if got := fileKind(File{NewPath: tc.path}); got != tc.want {

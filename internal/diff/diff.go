@@ -46,8 +46,8 @@ type Span struct {
 
 var wordRE = regexp.MustCompile(`\s+|[[:alnum:]_]+|[^[:alnum:]_\s]+`)
 
-// pairWords annotates changed runs with word-level spans when both sides
-// contain the same number of lines. The line model remains intact for callers.
+// pairWords annotates changed runs with token-level LCS spans and pairs lines
+// by similarity, allowing blocks with different line counts.
 func pairWords(lines []Line) {
 	for i := 0; i < len(lines); {
 		if lines[i].Op != "del" {
@@ -62,50 +62,103 @@ func pairWords(lines []Line) {
 		for i < len(lines) && lines[i].Op == "add" {
 			i++
 		}
-		if delEnd-start != i-delEnd {
-			continue
-		}
-		for j := 0; j < delEnd-start; j++ {
-			lines[start+j].Pair = delEnd + j + 1
-			lines[delEnd+j].Pair = start + j + 1
-			if removeWhitespace(lines[start+j].Text) == removeWhitespace(lines[delEnd+j].Text) {
-				lines[start+j].WhitespaceOnly = true
-				lines[delEnd+j].WhitespaceOnly = true
-			}
-			oldWords, newWords := wordRE.FindAllString(lines[start+j].Text, -1), wordRE.FindAllString(lines[delEnd+j].Text, -1)
-			common := make(map[string]int)
-			for _, w := range newWords {
-				common[w]++
-			}
-			for _, w := range oldWords {
-				if common[w] > 0 {
-					common[w]--
+		adds := i - delEnd
+		used := make([]bool, adds)
+		for old := start; old < delEnd; old++ {
+			best, score := -1, -1
+			for j := 0; j < adds; j++ {
+				if !used[j] {
+					s := similarity(lines[old].Text, lines[delEnd+j].Text)
+					if s > score {
+						best, score = j, s
+					}
 				}
 			}
-			lines[start+j].Spans = markWords(oldWords, newWords)
-			lines[delEnd+j].Spans = markWords(newWords, oldWords)
+			if best < 0 {
+				continue
+			}
+			used[best] = true
+			new := delEnd + best
+			lines[old].Pair, lines[new].Pair = new+1, old+1
+			if removeWhitespace(lines[old].Text) == removeWhitespace(lines[new].Text) {
+				lines[old].WhitespaceOnly, lines[new].WhitespaceOnly = true, true
+			}
+			lines[old].Spans, lines[new].Spans = lcsSpans(lines[old].Text, lines[new].Text)
 		}
 	}
 }
 
 func removeWhitespace(s string) string { return strings.Join(strings.Fields(s), "") }
 
-func markWords(words, other []string) []Span {
-	counts := map[string]int{}
-	for _, w := range other {
-		counts[w]++
+func similarity(a, b string) int {
+	x, y := wordRE.FindAllString(a, -1), wordRE.FindAllString(b, -1)
+	if len(x) == 0 || len(y) == 0 {
+		return 0
 	}
-	var spans []Span
-	for _, w := range words {
-		op := ""
-		if counts[w] > 0 {
-			counts[w]--
-		} else {
-			op = "change"
+	return lcsLen(x, y) * 1000 / max(len(x), len(y))
+}
+
+func lcsLen(a, b []string) int {
+	dp := make([]int, len(b)+1)
+	for _, x := range a {
+		prev := 0
+		for j, y := range b {
+			old := dp[j+1]
+			if x == y {
+				dp[j+1] = prev + 1
+			} else if dp[j] > dp[j+1] {
+				dp[j+1] = dp[j]
+			}
+			prev = old
 		}
-		spans = append(spans, Span{Text: w, Op: op})
 	}
-	return spans
+	return dp[len(b)]
+}
+
+func lcsSpans(oldText, newText string) ([]Span, []Span) {
+	a, b := wordRE.FindAllString(oldText, -1), wordRE.FindAllString(newText, -1)
+	m, n := len(a), len(b)
+	dp := make([][]int, m+1)
+	for i := range dp {
+		dp[i] = make([]int, n+1)
+	}
+	for i := m - 1; i >= 0; i-- {
+		for j := n - 1; j >= 0; j-- {
+			if a[i] == b[j] {
+				dp[i][j] = dp[i+1][j+1] + 1
+			} else {
+				dp[i][j] = max(dp[i+1][j], dp[i][j+1])
+			}
+		}
+	}
+	ma, mb := make([]bool, m), make([]bool, n)
+	for i, j := 0, 0; i < m && j < n; {
+		if a[i] == b[j] {
+			ma[i], mb[j] = true, true
+			i++
+			j++
+		} else if dp[i+1][j] >= dp[i][j+1] {
+			i++
+		} else {
+			j++
+		}
+	}
+	left, right := make([]Span, m), make([]Span, n)
+	for i, w := range a {
+		op := "change"
+		if ma[i] {
+			op = ""
+		}
+		left[i] = Span{w, op}
+	}
+	for j, w := range b {
+		op := "change"
+		if mb[j] {
+			op = ""
+		}
+		right[j] = Span{w, op}
+	}
+	return left, right
 }
 
 // Parse converts unified diff bytes to a model. A malformed or empty patch is an error.
