@@ -1,9 +1,39 @@
 package diff
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
+
+func TestRealGitReviewFixture(t *testing.T) {
+	body, err := os.ReadFile("testdata/review.diff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Parse(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Files) != 2 {
+		t.Fatalf("got %d files", len(p.Files))
+	}
+	goFile, lock := p.Files[0], p.Files[1]
+	if goFile.NewPath != "internal/diff/sample.go" || goFile.Added <= goFile.Deleted {
+		t.Fatalf("unequal change block missing: %#v", goFile)
+	}
+	if !lock.Generated || lock.NewPath != "package-lock.json" {
+		t.Fatalf("lockfile not detected as generated: %#v", lock)
+	}
+	for _, line := range goFile.Hunks[0].Lines {
+		if line.Op == "add" && (line.OldNo != 0 || line.NewNo == 0) {
+			t.Fatalf("bad added line numbers: %#v", line)
+		}
+		if line.Op == "del" && (line.NewNo != 0 || line.OldNo == 0) {
+			t.Fatalf("bad removed line numbers: %#v", line)
+		}
+	}
+}
 
 func TestParseUnified(t *testing.T) {
 	got, err := Parse([]byte("diff --git a/a.go b/a.go\nindex 1..2 100644\n--- a/a.go\n+++ b/a.go\n@@ -1,2 +1,2 @@ func f\n old\n-removed\n+added\n"))

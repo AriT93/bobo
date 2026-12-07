@@ -1,0 +1,29 @@
+diff --git a/internal/diff/sample.go b/internal/diff/sample.go
+index 0f00e4d..62eacc5 100644
+--- a/internal/diff/sample.go
++++ b/internal/diff/sample.go
+@@ -1,5 +1,7 @@
+ package sample
+ 
+ func Value() string {
+-	return "old"
++	return "new value"
++	// explanatory note
++	return "fallback"
+ }
+diff --git a/package-lock.json b/package-lock.json
+index 3a8d7af..2351775 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,7 +1,9 @@
+ {
+   "name": "fixture",
+-  "lockfileVersion": 1,
++  "lockfileVersion": 2,
++  "packages": {},
+   "dependencies": {
+-    "alpha": { "version": "1.0.0" }
++    "alpha": { "version": "2.0.0" },
++    "beta": { "version": "1.0.0" }
+   }
+ }
