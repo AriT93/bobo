@@ -25,3 +25,11 @@ func TestPairWords(t *testing.T) {
 		t.Fatalf("word spans: %#v", lines)
 	}
 }
+
+func TestFileKind(t *testing.T) {
+	for _, tc := range []struct{ path, want string }{{"README.md", "documents"}, {"pkg_test.go", "tests"}, {"go.mod", "config"}, {"main.go", "code"}, {"go.sum", "generated"}} {
+		if got := fileKind(File{NewPath: tc.path}); got != tc.want {
+			t.Errorf("%s: got %s, want %s", tc.path, got, tc.want)
+		}
+	}
+}

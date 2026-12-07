@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -183,12 +184,30 @@ func (p *Patch) HTML() string {
 	if len(p.Commits) > 0 {
 		title = firstLine(p.Commits[0])
 	}
-	fmt.Fprintf(&b, "<h1>%s</h1><p>%d files changed · +%d −%d</p><ul class=\"bobo-diff-files\">", html.EscapeString(title), len(p.Files), sum(p.Files, true), sum(p.Files, false))
+	groups := map[string][]int{"documents": {}, "code": {}, "tests": {}, "config": {}, "generated": {}}
 	for i, f := range p.Files {
-		name := firstNonEmpty(f.NewPath, f.OldPath)
-		fmt.Fprintf(&b, "<li><a href=\"#diff-file-%d\">%s</a> · %s · +%d −%d</li>", i, html.EscapeString(name), html.EscapeString(f.Status), f.Added, f.Deleted)
+		groups[fileKind(f)] = append(groups[fileKind(f)], i)
 	}
-	b.WriteString("</ul>")
+	parts := []string{}
+	for _, kind := range []string{"documents", "code", "tests", "config", "generated"} {
+		if n := len(groups[kind]); n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n, kind))
+		}
+	}
+	fmt.Fprintf(&b, "<h1>%s</h1><p>%d files changed: %s · +%d −%d</p><div class=\"bobo-diff-files\">", html.EscapeString(title), len(p.Files), strings.Join(parts, ", "), sum(p.Files, true), sum(p.Files, false))
+	for _, kind := range []string{"documents", "code", "tests", "config", "generated"} {
+		if len(groups[kind]) == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, "<h2>%s</h2><ul>", kind)
+		for _, i := range groups[kind] {
+			f := p.Files[i]
+			name := firstNonEmpty(f.NewPath, f.OldPath)
+			fmt.Fprintf(&b, "<li><a href=\"#diff-file-%d\">%s</a> · %s · +%d −%d</li>", i, html.EscapeString(name), html.EscapeString(f.Status), f.Added, f.Deleted)
+		}
+		b.WriteString("</ul>")
+	}
+	b.WriteString("</div>")
 	for i, f := range p.Files {
 		name := firstNonEmpty(f.NewPath, f.OldPath)
 		if f.Status == "renamed" {
@@ -220,6 +239,34 @@ func (p *Patch) HTML() string {
 		b.WriteString("</section>")
 	}
 	return b.String()
+}
+
+func fileKind(f File) string {
+	name := strings.ToLower(firstNonEmpty(f.NewPath, f.OldPath))
+	base := filepath.Base(name)
+	ext := filepath.Ext(base)
+	if f.Generated || isGenerated(name) {
+		return "generated"
+	}
+	if strings.Contains(name, "test") || strings.Contains(name, "spec") || strings.Contains(base, "_test.") {
+		return "tests"
+	}
+	switch ext {
+	case ".md", ".org", ".txt", ".rst", ".adoc", ".1", ".2", ".3", ".4", ".5", ".6", ".7", ".8", ".9":
+		return "documents"
+	}
+	switch base {
+	case "dockerfile", "makefile", "go.mod", "go.sum":
+		return "config"
+	}
+	if strings.HasPrefix(name, ".github/") || strings.HasPrefix(name, ".forgejo/") {
+		return "config"
+	}
+	switch ext {
+	case ".yaml", ".yml", ".toml", ".json", ".ini", ".conf", ".cfg":
+		return "config"
+	}
+	return "code"
 }
 func sum(fs []File, add bool) (n int) {
 	for _, f := range fs {
