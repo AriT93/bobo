@@ -90,11 +90,6 @@ directory.
 
 ## `[general]`
 
-## `[diff]`
-
-`palette` selects the added and removed line colors. Use `red-green` (the
-default) or `blue-orange` for an alternate palette.
-
 | Key | Type | Default | Flag | Environment | Meaning |
 |---|---|---|---|---|---|
 | `images` | string | `"auto"` | `-images` | `BOBO_IMAGES` | Inline images: `auto`, `on` or `off`. `auto` probes for Kitty graphics. |
@@ -113,6 +108,11 @@ default) or `blue-orange` for an alternate palette.
 
 `emacsclient` is split on whitespace and run without a shell. So
 `emacsclient -s deck` works.
+
+## `[diff]`
+
+`palette` selects the added and removed line colors. Use `red-green` (the
+default) or `blue-orange` for an alternate palette.
 
 ## `[search]`
 

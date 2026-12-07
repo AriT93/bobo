@@ -145,12 +145,13 @@ per line, in input order.
 | `text_next_offset` | Offset of the next text chunk. Present when there is more. |
 | `canonical_url` | Resolved `<link rel="canonical">`. Omitted when absent. |
 | `feeds` | Array of `{"url", "title", "type"}` for RSS, Atom and JSON Feed links. `[]` when none. |
-| `doc_type` | `markdown`, `org`, `pdf`, `source` or `man` for a converted document. Omitted for HTML. |
+| `doc_type` | `markdown`, `org`, `pdf`, `source`, `man` or `diff` for a converted document. Omitted for HTML. |
 | `source_lang` | Language of a source document, such as `go`. |
 | `pages` | Total page count of a PDF, even with `-pages`. |
 | `cached` | Present only as `true` on a disk cache hit. |
 | `fetched_at` | Original capture time, UTC, RFC 3339. |
 | `controls` | With `-controls`: array of `{"n", "type", "label"}`, plus `url` for links, `value`, `checked`, `options` (`{"value", "label"}`) and `hidden` when they apply. |
+| `diff` | For `doc_type: "diff"`, an object with `files`. Each file has `old_path`, `new_path`, `status`, `added`, `deleted`, `generated`, and `hunks`; each hunk has `header`, `old_start`, `old_lines`, `new_start`, and `new_lines`. |
 
 Pagination, the canonical URL and feeds come from the full document. They
 are available with `-select` and `-links-only`. For a document, `-page`
@@ -199,6 +200,14 @@ original page numbers. A bad range or `-pages` on a non-PDF exits `2`.
 Install Poppler (`poppler-utils` on Linux or `brew install poppler` on
 macOS). Missing Poppler exits `3`. Use `-pdf-layout` to keep columns in
 tables. The size limit is 100 MiB.
+
+Diff and patch files (`.diff`, `.patch`) render file and hunk summaries with
+added and removed line markers. `-dump` prints the readable view, and
+`-dump -json` includes the structured `diff.files` data above. A diff piped
+to `bobo -dump` works as stdin input. In the interactive view, `]]` and `[[`
+move between files, `}` and `{` between hunks, `F` filters the file list,
+`s` toggles split/unified layout, and `W` hides or shows whitespace-only
+changes. `[diff] palette = "blue-orange"` selects the alternate colors.
 
 ## Cached and offline dumps
 

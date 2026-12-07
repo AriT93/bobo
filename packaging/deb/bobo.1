@@ -30,6 +30,35 @@ to toggle source. Dumps use plain text.
 .B "\-format md"
 prints the original source of a Markdown document.
 .PP
+Files ending in
+.B .diff
+or
+.B .patch
+open as readable diffs. Added and removed lines have separate line numbers
+and explicit markers. Press
+.B r
+to toggle formatted and raw patch text. Piped diff text is read from stdin;
+interactive keys continue to come from the terminal. In a diff, use
+.B ]] / [[
+to move between files,
+.B } / {
+between hunks,
+.B F
+to pick a file,
+.B s
+to toggle split layout, and
+.B W
+to hide whitespace-only changes.
+.PP
+The
+.B [diff]
+config table accepts
+.B palette
+set to
+.B red-green
+or
+.BR blue-orange .
+.PP
 .B "bobo man:ls"
 or
 .B "bobo man:printf(3)"
