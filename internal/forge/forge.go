@@ -38,7 +38,8 @@ var (
 	// ErrNoRangeDiff means the forge cannot diff two arbitrary commits.
 	// Forgejo's API has no compare diff, so changes since a force-pushed
 	// version need a local checkout.
-	ErrNoRangeDiff = errors.New("this forge cannot diff two versions; open the PR in a local checkout")
+	ErrNoRangeDiff = errors.New("changes since this version need a local checkout")
+	ErrBadRef      = errors.New("invalid compare ref")
 )
 
 // apiError is an error with a specific message. It matches one of the
@@ -149,24 +150,28 @@ func For(ctx context.Context, host string, cfg Config) (Client, error) {
 	if host == "" {
 		return nil, ErrNotForge
 	}
-	hc := cfg.Hosts[host]
-	if hc.Type == "" {
-		for name, c := range cfg.Hosts {
-			if strings.EqualFold(name, host) {
-				hc = c
-				break
-			}
-		}
-	}
+	hc, configured := configuredHost(cfg, host)
 	kind := hc.Type
+	var fjToken string
+	fjTokenResolved := false
 	if kind == "" {
 		switch {
 		case host == "github.com", inGHHosts(host):
 			kind = "github"
-		case probeForgejo(ctx, httpClient, "https://"+host):
-			kind = "forgejo"
 		default:
-			return nil, &apiError{ErrNotForge, host + " is not a GitHub or Forgejo host"}
+			if configured {
+				var err error
+				fjToken, err = forgejoToken(ctx, hc)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", host, err)
+				}
+			}
+			fjTokenResolved = true
+			if probeForgejo(ctx, httpClient, "https://"+host, fjToken) {
+				kind = "forgejo"
+			} else {
+				return nil, &apiError{ErrNotForge, host + " is not a GitHub or Forgejo host"}
+			}
 		}
 	}
 	switch kind {
@@ -177,13 +182,44 @@ func For(ctx context.Context, host string, cfg Config) (Client, error) {
 		}
 		return newGitHub(gitHubEndpoints(host), tok, httpClient), nil
 	case "forgejo":
-		tok, err := forgejoToken(ctx, hc)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", host, err)
+		if !fjTokenResolved {
+			var err error
+			fjToken, err = forgejoToken(ctx, hc)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", host, err)
+			}
 		}
-		return newForgejo("https://"+host+"/api/v1", "https://"+host, tok, httpClient), nil
+		return newForgejo("https://"+host+"/api/v1", "https://"+host, fjToken, httpClient), nil
 	}
 	return nil, fmt.Errorf("%s: unknown forge type %q", host, hc.Type)
+}
+
+// IsGitHub reports whether host is configured or discoverable as GitHub/GHE.
+func IsGitHub(ctx context.Context, host string, cfg Config) bool {
+	host = strings.ToLower(host)
+	hc, configured := configuredHost(cfg, host)
+	if configured {
+		if hc.Type != "" {
+			return hc.Type == "github"
+		}
+	}
+	if host == "github.com" || inGHHosts(host) {
+		return true
+	}
+	tok := ""
+	if configured {
+		tok, _ = forgejoToken(ctx, hc)
+	}
+	return !probeForgejo(ctx, httpClient, "https://"+host, tok)
+}
+
+func configuredHost(cfg Config, host string) (HostConfig, bool) {
+	for name, hc := range cfg.Hosts {
+		if strings.EqualFold(name, host) {
+			return hc, true
+		}
+	}
+	return HostConfig{}, false
 }
 
 // gitHubToken finds a GitHub token. The order is the environment, then
@@ -288,9 +324,14 @@ var probeResults = struct {
 // probeForgejo reports whether base answers GET /api/v1/version with JSON
 // that has a "version" key. The result is cached per base. A failed probe
 // with a canceled parent context is not cached.
-func probeForgejo(ctx context.Context, hc *http.Client, base string) bool {
+
+func probeForgejo(ctx context.Context, hc *http.Client, base, token string) bool {
+	cacheKey := base
+	if token != "" {
+		cacheKey += "|authenticated"
+	}
 	probeResults.Lock()
-	ok, known := probeResults.m[base]
+	ok, known := probeResults.m[cacheKey]
 	probeResults.Unlock()
 	if known {
 		return ok
@@ -298,7 +339,11 @@ func probeForgejo(ctx context.Context, hc *http.Client, base string) bool {
 	parent := ctx
 	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
 	defer cancel()
-	r, err := fetch(ctx, hc, http.MethodGet, base+"/api/v1/version", http.Header{"Accept": {"application/json"}}, nil)
+	headers := http.Header{"Accept": {"application/json"}}
+	if token != "" {
+		headers.Set("Authorization", "token "+token)
+	}
+	r, err := fetch(ctx, hc, http.MethodGet, base+"/api/v1/version", headers, nil)
 	if err != nil && parent.Err() != nil {
 		return false
 	}
@@ -306,9 +351,23 @@ func probeForgejo(ctx context.Context, hc *http.Client, base string) bool {
 	if err == nil && r.status == http.StatusOK {
 		var v map[string]json.RawMessage
 		ok = json.Unmarshal(r.body, &v) == nil && v["version"] != nil
+	} else if err == nil && (r.status == http.StatusUnauthorized || r.status == http.StatusForbidden) {
+		swagger, e := fetch(ctx, hc, http.MethodGet, base+"/swagger.v1.json", http.Header{"Accept": {"application/json"}}, nil)
+		if e == nil && swagger.status == http.StatusOK {
+			var spec struct {
+				Info struct {
+					Title   string `json:"title"`
+					Version string `json:"version"`
+				} `json:"info"`
+			}
+			if json.Unmarshal(swagger.body, &spec) == nil {
+				description := strings.ToLower(spec.Info.Title + " " + spec.Info.Version)
+				ok = strings.Contains(description, "gitea") || strings.Contains(description, "forgejo")
+			}
+		}
 	}
 	probeResults.Lock()
-	probeResults.m[base] = ok
+	probeResults.m[cacheKey] = ok
 	probeResults.Unlock()
 	return ok
 }
@@ -346,8 +405,10 @@ func fetch(ctx context.Context, hc *http.Client, method, u string, hdr http.Head
 // statusErr turns a failed status into an error. hint tells the user how
 // to fix a missing token. authed reports whether a token was sent.
 func statusErr(r reply, name, hint string, authed bool) error {
+	bodyText := strings.ToLower(string(r.body))
+	rateHint := strings.Contains(bodyText, "rate limit") || strings.Contains(bodyText, "rate-limit") || r.header.Get("Retry-After") != ""
 	rate := r.status == http.StatusTooManyRequests ||
-		(r.status == http.StatusForbidden && r.header.Get("X-RateLimit-Remaining") == "0")
+		(r.status == http.StatusForbidden && (r.header.Get("X-RateLimit-Remaining") == "0" || rateHint))
 	switch {
 	case rate && authed:
 		return &apiError{ErrRateLimit, name + " rate limit; try again later"}
@@ -393,9 +454,35 @@ func webURL(base, prSeg string, r Ref) string {
 // compareSpec returns "A..B" or "A...B" for a compare, escaped for a URL
 // path. Slashes in branch names stay as they are.
 func compareSpec(base, head string, three bool) string {
+	if validateCompareRefs(base, head) != nil {
+		return ""
+	}
 	sep := ".."
 	if three {
 		sep = "..."
 	}
-	return (&url.URL{Path: base + sep + head}).EscapedPath()
+	return url.PathEscape(base) + sep + url.PathEscape(head)
+}
+
+func validateCompareRefs(base, head string) error {
+	if !validGitRef(base) || !validGitRef(head) {
+		return ErrBadRef
+	}
+	return nil
+}
+func validGitRef(ref string) bool {
+	if ref == "" || strings.HasPrefix(ref, "/") || strings.HasSuffix(ref, "/") || strings.Contains(ref, "//") || strings.Contains(ref, "..") || strings.Contains(ref, "@{") {
+		return false
+	}
+	for _, seg := range strings.Split(ref, "/") {
+		if seg == "" || seg == "." || seg == ".." || strings.HasPrefix(seg, ".") || strings.HasSuffix(seg, ".") || strings.HasSuffix(seg, ".lock") {
+			return false
+		}
+	}
+	for _, r := range ref {
+		if r <= 0x20 || r == 0x7f || strings.ContainsRune("~^:?*[\\#%;", r) {
+			return false
+		}
+	}
+	return true
 }

@@ -10,6 +10,29 @@ list. At 140 columns or wider, bobo uses a split view; `s` toggles it, and `W`
 hides or shows whitespace-only changes. Generated files start collapsed and
 expand when you select the expand link and press `enter`.
 
+### Pull requests and commits
+
+Open a GitHub, GitHub Enterprise, or Forgejo pull request, commit, or compare URL
+directly in bobo. Pull requests start with a readable overview and the full diff.
+Use `J` and `K` to read commits in order, `p` to choose all changes, one commit,
+or changes since a pushed version, and `r` to open the forge page and toggle back.
+`X` hands review off to `gh pr review` when GitHub CLI is available; otherwise
+it opens the PR files page. bobo reads changes and never posts reviews or comments.
+
+GitHub Enterprise can use `gh auth login --hostname HOST`. Forgejo tokens can
+be configured without exposing a token in the config file:
+
+```toml
+[forge."git.example.org"]
+type = "forgejo"
+token_env = "FORGEJO_TOKEN"
+```
+
+For a force-pushed PR, version links compare the previous head with the current
+head. A rebase can make that comparison include changes from the base branch.
+Forgejo does not provide arbitrary range diffs, so its version link explains that
+a local checkout is needed.
+
 This guide covers everyday use of the interactive reader. For every key,
 see [keys.md](keys.md). For the config file, see [config.md](config.md).
 For scripts and coding agents, see [agents.md](agents.md).

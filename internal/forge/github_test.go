@@ -281,6 +281,30 @@ func TestGitHubDiffRange(t *testing.T) {
 	}
 }
 
+func TestGitHubCompareRefPathEscapingAndRejection(t *testing.T) {
+	var uri string
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		uri = r.RequestURI
+		_, _ = io.WriteString(w, "range")
+	}))
+	defer srv.Close()
+	c := newGitHub(gitHubEP{api: srv.URL}, "secret", srv.Client())
+	if _, err := c.Diff(context.Background(), Ref{Kind: KindCompare, Owner: "o", Repo: "r", Base: "main", Head: "feature/topic", ThreeDot: true}); err != nil {
+		t.Fatal(err)
+	}
+	if uri != "/repos/o/r/compare/main...feature%2Ftopic" {
+		t.Fatalf("request URI=%q", uri)
+	}
+	if _, err := c.Diff(context.Background(), Ref{Kind: KindCompare, Owner: "o", Repo: "r", Base: "main", Head: "../../user"}); !errors.Is(err, ErrBadRef) {
+		t.Fatalf("unsafe ref error=%v", err)
+	}
+	if hits != 1 {
+		t.Fatalf("unsafe compare made a request; hits=%d", hits)
+	}
+}
+
 func TestGitHubGoneSHA(t *testing.T) {
 	c := newTestGitHub(t, "", route(t, map[string]func(http.ResponseWriter, *http.Request){
 		"GET /repos/o/r/commits/abcdef1 diff":   status(422),

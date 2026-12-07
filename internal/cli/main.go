@@ -24,6 +24,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/forge"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
@@ -143,7 +144,11 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 
 	events := newDumpEvents(os.Stderr)
 	defer events.close()
-	stdio := dumpIO{ctx: ctx, out: os.Stdout, errw: events, cache: opts.cache, documents: bopts.Documents,
+	forgeHosts := map[string]forge.HostConfig{}
+	for host, hc := range opts.cfg.Forge {
+		forgeHosts[host] = forge.HostConfig{Type: hc.Type, TokenEnv: hc.TokenEnv, TokenCommand: hc.TokenCommand}
+	}
+	stdio := dumpIO{ctx: ctx, out: os.Stdout, errw: events, cache: opts.cache, documents: bopts.Documents, forge: forge.Config{Hosts: forgeHosts},
 		open: func() (*browser.Browser, error) { return browser.New(bopts) }, archive: archives}
 
 	target := ui.Normalize(opts.target)
@@ -187,7 +192,8 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	}
 	servers := &lsp.Manager{Servers: cfg.lsp, Log: bopts.Log}
 	defer servers.Close()
-	m := ui.New(ui.Config{LSP: servers, StartURL: opts.target, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value),
+	forgeCfg := forge.Config{Hosts: cfg.Forge}
+	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value),
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
@@ -458,13 +464,15 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 // dumpIO is where a dump writes and how it gets its browser: the process's
 // stdio and a private Chromium, or buffers and a warm daemon's session.
 type dumpIO struct {
-	ctx       context.Context
-	out, errw io.Writer
-	open      func() (*browser.Browser, error)
-	archive   archive.Client
-	cache     pagecache.Policy
-	documents docs.Options
-	lb        *lazyBrowser
+	ctx         context.Context
+	out, errw   io.Writer
+	open        func() (*browser.Browser, error)
+	archive     archive.Client
+	cache       pagecache.Policy
+	documents   docs.Options
+	forge       forge.Config
+	forgeClient forge.Client
+	lb          *lazyBrowser
 }
 
 func (d *dumpIO) context() context.Context {
@@ -486,6 +494,26 @@ func (d *dumpIO) close() {
 // a fresh load would wait for. A refused sign-in takes precedence over the
 // load error it caused.
 func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live bool) (*browser.Page, error) {
+	if _, ok := forge.ParseURL(url); ok {
+		if !live {
+			if p, err := d.cache.Lookup(url, waitFor, false); p != nil || err != nil {
+				return p, err
+			}
+		}
+		p, _, err := forge.Document(d.context(), url, d.forge, d.forgeClient)
+		if err == nil && p != nil {
+			p.FetchedAt = time.Now()
+			p.HTTPStatus = 200
+			d.cache.Save(url, waitFor, p)
+		}
+		return p, err
+	}
+	if p, ok, err := forge.Document(d.context(), url, d.forge, nil); ok {
+		if err == nil {
+			d.cache.Save(url, waitFor, p)
+		}
+		return p, err
+	}
 	if p, local, err := browser.LocalDocumentWithOptions(d.context(), url, d.documents); local {
 		return p, err
 	}
@@ -939,8 +967,9 @@ type dumpJSON struct {
 	DocType string `json:"doc_type,omitempty"`
 	Pages   int    `json:"pages,omitempty"`
 	// Programming language of a source document, as [lsp] keys name it.
-	SourceLang string    `json:"source_lang,omitempty"`
-	Diff       *dumpDiff `json:"diff,omitempty"`
+	SourceLang string       `json:"source_lang,omitempty"`
+	Diff       *dumpDiff    `json:"diff,omitempty"`
+	PR         *docs.PRMeta `json:"pr,omitempty"`
 	// Present only on a disk cache hit; fetched_at is the original capture.
 	Cached    bool      `json:"cached,omitempty"`
 	FetchedAt time.Time `json:"fetched_at,omitzero"`
@@ -1000,6 +1029,7 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 		out.DocType, out.Pages, out.SourceLang = res.DocType.String(), res.Pages, res.Lang()
 	}
 	if res.DocType == docs.Diff {
+		out.PR = page.Doc.Meta.PR
 		if p := res.Diff(); p != nil {
 			d := &dumpDiff{}
 			for _, f := range p.Files {

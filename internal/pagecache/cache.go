@@ -46,7 +46,9 @@ type metadata struct {
 	HTMLHash     string        `json:"html_sha256"`
 	// DocKind is "markdown" or "org" when the body file holds a document's
 	// source; empty for a captured HTML DOM.
-	DocKind string `json:"doc_kind,omitempty"`
+	DocKind string    `json:"doc_kind,omitempty"`
+	DocMeta docs.Meta `json:"doc_meta,omitempty"`
+	DocHTML string    `json:"doc_html,omitempty"`
 }
 
 const (
@@ -55,7 +57,7 @@ const (
 )
 
 // docKinds are the document kinds stored as source text.
-var docKinds = map[string]docs.Kind{docs.Markdown.String(): docs.Markdown, docs.Org.String(): docs.Org, docs.Source.String(): docs.Source, docs.Man.String(): docs.Man}
+var docKinds = map[string]docs.Kind{docs.Markdown.String(): docs.Markdown, docs.Org.String(): docs.Org, docs.Source.String(): docs.Source, docs.Man.String(): docs.Man, docs.Diff.String(): docs.Diff}
 
 // bodyFile names the file holding the page body for m.
 func (m metadata) bodyFile() string {
@@ -123,6 +125,10 @@ func (p Policy) Lookup(requested, waitFor string, reload bool) (*browser.Page, e
 					return nil
 				}
 				page.URL = m.FinalURL
+				page.Doc.Meta = m.DocMeta
+				if m.DocHTML != "" {
+					page.HTML = m.DocHTML
+				}
 			}
 			page.FetchedAt, page.Elapsed, page.HTTPStatus, page.Settled, page.Cached = m.FetchedAt, m.Elapsed, m.HTTPStatus, m.Settled, true
 			hit = page
@@ -148,7 +154,7 @@ func (p Policy) Save(requested, waitFor string, page *browser.Page) {
 	body, kind := page.HTML, ""
 	switch page.Doc.Kind {
 	case docs.HTML:
-	case docs.Markdown, docs.Org, docs.Source, docs.Man:
+	case docs.Markdown, docs.Org, docs.Source, docs.Man, docs.Diff:
 		// Store the source; the converted page is rebuilt on a hit.
 		body, kind = page.Doc.Source, page.Doc.Kind.String()
 	default:
@@ -160,7 +166,10 @@ func (p Policy) Save(requested, waitFor string, page *browser.Page) {
 	}
 	m := metadata{RequestedURL: requested, FinalURL: page.URL, FetchedAt: page.FetchedAt,
 		HTTPStatus: page.HTTPStatus, Title: page.Title, Settled: page.Settled, Elapsed: page.Elapsed, WaitFor: waitFor,
-		HTMLHash: key(body), DocKind: kind}
+		HTMLHash: key(body), DocKind: kind, DocMeta: page.Doc.Meta}
+	if page.Doc.Kind == docs.Diff {
+		m.DocHTML = page.HTML
+	}
 	meta, err := json.Marshal(m)
 	if err != nil {
 		return

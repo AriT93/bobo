@@ -222,10 +222,10 @@ func TestProbeForgejo(t *testing.T) {
 			}))
 			defer srv.Close()
 			// A base no other test uses, so the cache starts empty.
-			if got := probeForgejo(context.Background(), srv.Client(), srv.URL); got != tt.want {
+			if got := probeForgejo(context.Background(), srv.Client(), srv.URL, ""); got != tt.want {
 				t.Errorf("probe = %v; want %v", got, tt.want)
 			}
-			if probeForgejo(context.Background(), srv.Client(), srv.URL) != tt.want || hits != 1 {
+			if probeForgejo(context.Background(), srv.Client(), srv.URL, "") != tt.want || hits != 1 {
 				t.Errorf("second probe must use the cache: hits = %d", hits)
 			}
 		})
@@ -239,12 +239,124 @@ func TestProbeForgejoCanceled(t *testing.T) {
 	defer srv.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if probeForgejo(ctx, srv.Client(), srv.URL) {
+	if probeForgejo(ctx, srv.Client(), srv.URL, "") {
 		t.Error("canceled probe must not succeed")
 	}
 	// Not cached: a live context gets the real answer.
-	if !probeForgejo(context.Background(), srv.Client(), srv.URL) {
+	if !probeForgejo(context.Background(), srv.Client(), srv.URL, "") {
 		t.Error("canceled probe was cached")
+	}
+}
+
+func TestProbeForgejoUsesTokenOnVersion(t *testing.T) {
+	var auth string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/version" {
+			t.Errorf("path=%s", r.URL.Path)
+		}
+		auth = r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"version":"17.0.2+gitea-1.22.0"}`))
+	}))
+	defer srv.Close()
+	if !probeForgejo(context.Background(), srv.Client(), srv.URL, "secret-token") {
+		t.Fatal("authenticated version response was not recognized")
+	}
+	if auth != "token secret-token" {
+		t.Fatalf("authorization=%q", auth)
+	}
+}
+
+func TestProbeForgejoFallsBackToSwaggerAfterForbidden(t *testing.T) {
+	var versionAuth, swaggerAuth string
+	var versionHits, swaggerHits int
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/version":
+			versionHits++
+			versionAuth = r.Header.Get("Authorization")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"message":"Only signed in user is allowed to call APIs."}`))
+		case "/swagger.v1.json":
+			swaggerHits++
+			swaggerAuth = r.Header.Get("Authorization")
+			_, _ = w.Write([]byte(`{"info":{"title":"Gitea API","version":"17.0.2+gitea-1.22.0"}}`))
+		default:
+			t.Errorf("unexpected probe path %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	if !probeForgejo(context.Background(), srv.Client(), srv.URL, "secret-token") {
+		t.Fatal("swagger Gitea identity was not recognized")
+	}
+	if versionAuth != "token secret-token" || swaggerAuth != "" || versionHits != 1 || swaggerHits != 1 {
+		t.Fatalf("version auth %q swagger auth %q hits %d/%d", versionAuth, swaggerAuth, versionHits, swaggerHits)
+	}
+}
+
+func TestForDoesNotSendGlobalForgejoTokenToUnlistedHost(t *testing.T) {
+	t.Setenv("FORGEJO_TOKEN", "test-secret")
+	t.Setenv("GH_ENTERPRISE_TOKEN", "gh-secret")
+	var apiAuth, probeAuth string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/version":
+			probeAuth = r.Header.Get("Authorization")
+			_, _ = w.Write([]byte(`{"version":"17.0.2"}`))
+		case "/api/v1/repos/o/r/pulls/1":
+			apiAuth = r.Header.Get("Authorization")
+			_, _ = w.Write([]byte(`{"title":"private PR"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	old := httpClient
+	httpClient = srv.Client()
+	defer func() { httpClient = old }()
+	c, err := For(context.Background(), strings.TrimPrefix(srv.URL, "https://"), Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.PR(context.Background(), Ref{Host: strings.TrimPrefix(srv.URL, "https://"), Owner: "o", Repo: "r", Kind: KindPR, Number: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if apiAuth != "" || probeAuth != "" {
+		t.Fatalf("unlisted host received Authorization probe=%q api=%q", probeAuth, apiAuth)
+	}
+}
+
+func TestForUsesConfiguredForgejoTokenAfterSwaggerFallback(t *testing.T) {
+	t.Setenv("FORGEJO_TOKEN", "test-secret")
+	var versionAuth, apiAuth string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/version":
+			versionAuth = r.Header.Get("Authorization")
+			w.WriteHeader(http.StatusForbidden)
+		case "/swagger.v1.json":
+			_, _ = w.Write([]byte(`{"info":{"title":"Gitea API","version":"17.0.2+gitea-1.22.0"}}`))
+		case "/api/v1/repos/o/r/pulls/1":
+			apiAuth = r.Header.Get("Authorization")
+			_, _ = w.Write([]byte(`{"title":"private PR"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	old := httpClient
+	httpClient = srv.Client()
+	defer func() { httpClient = old }()
+	host := strings.TrimPrefix(srv.URL, "https://")
+	c, err := For(context.Background(), host, Config{Hosts: map[string]HostConfig{host: {}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.PR(context.Background(), Ref{Host: host, Owner: "o", Repo: "r", Kind: KindPR, Number: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if versionAuth != "token test-secret" || apiAuth != "token test-secret" {
+		t.Fatalf("auth headers probe=%q api=%q", versionAuth, apiAuth)
 	}
 }
 
@@ -259,6 +371,8 @@ func TestStatusErr(t *testing.T) {
 		{"rate limit anonymous", reply{status: 403, header: http.Header{"X-Ratelimit-Remaining": {"0"}}}, false, ErrRateLimit, "GitHub rate limit; sign in with gh auth login"},
 		{"rate limit signed in", reply{status: 429}, true, ErrRateLimit, "GitHub rate limit; try again later"},
 		{"forbidden is no access", reply{status: 403, header: http.Header{}}, true, ErrNoAccess, "not found or no access"},
+		{"secondary rate limit body", reply{status: 403, body: []byte(`{"message":"You have exceeded a secondary rate limit."}`)}, true, ErrRateLimit, "GitHub rate limit; try again later"},
+		{"retry after", reply{status: 403, header: http.Header{"Retry-After": {"30"}}}, false, ErrRateLimit, "GitHub rate limit; sign in with gh auth login"},
 		{"not found anonymous", reply{status: 404}, false, ErrNoAccess, "not found or no access; sign in with gh auth login"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -273,6 +387,23 @@ func TestStatusErr(t *testing.T) {
 	}
 }
 
+func TestCompareRefValidationAndEscaping(t *testing.T) {
+	for _, bad := range []string{".", "..", "main/../admin", "main/./feature", "/leading", "trailing/", "double//slash", "bad ref", "x?y", "x#y", "x\\y"} {
+		if validGitRef(bad) {
+			t.Errorf("accepted unsafe ref %q", bad)
+		}
+	}
+	if !validGitRef("feature/topic-v2") {
+		t.Fatal("rejected ordinary slash branch")
+	}
+	if got := compareSpec("main", "feature/topic-v2", true); got != "main...feature%2Ftopic-v2" {
+		t.Fatalf("compareSpec = %q", got)
+	}
+	if !errors.Is(validateCompareRefs("main", "../../user"), ErrBadRef) {
+		t.Fatal("unsafe compare was not rejected")
+	}
+}
+
 func TestWebURL(t *testing.T) {
 	c := newGitHub(gitHubEndpoints("github.com"), "", httpClient)
 	for _, tt := range []struct {
@@ -281,7 +412,7 @@ func TestWebURL(t *testing.T) {
 		{"https://github.com/o/r/pull/3/files", "https://github.com/o/r/pull/3"},
 		{"https://github.com/o/r/pull/3/commits/abcdef1", "https://github.com/o/r/pull/3/commits/abcdef1"},
 		{"https://github.com/o/r/commit/abcdef1", "https://github.com/o/r/commit/abcdef1"},
-		{"https://github.com/o/r/compare/a...feat/x", "https://github.com/o/r/compare/a...feat/x"},
+		{"https://github.com/o/r/compare/a...feat/x", "https://github.com/o/r/compare/a...feat%2Fx"},
 		{"https://github.com/o/r/compare/a..b", "https://github.com/o/r/compare/a..b"},
 	} {
 		r, ok := ParseURL(tt.raw)

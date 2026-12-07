@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -26,6 +27,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/forge"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
@@ -58,6 +60,10 @@ func (l BrowserLoader) Load(ctx context.Context, url string) (*browser.Page, err
 
 // Config holds startup options.
 type Config struct {
+	Forge         forge.Config
+	ForgeClient   forge.Client                 // test seam; nil uses configured host discovery
+	LookPath      func(string) (string, error) // test seam for review handoff
+	ReviewCommand func([]string) tea.Cmd       // test seam for interactive gh review
 	Loader        Loader
 	LSP           *lsp.Manager // language servers for gd in source files; nil turns gd off
 	StartURL      string
@@ -390,8 +396,43 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 				return msg
 			}
 		}
-		// Local documents need no browser and are never cached.
-		page, local, err := browser.LocalDocumentWithOptions(ctx, destination, m.cfg.Documents)
+		// Forge documents are converted before Chromium, like local documents.
+		_, isForge := forge.ParseURL(destination)
+		if u, e := neturl.Parse(destination); e == nil && u.Fragment == "bobo-web" {
+			isForge = false
+		}
+		var page *browser.Page
+		var local bool
+		var err error
+		if isForge {
+			local = true
+			if u, e := neturl.Parse(destination); e == nil && strings.HasSuffix(strings.TrimSuffix(u.Path, "/"), "/files") {
+				msg.fragment = "diff-file-0"
+			}
+			if !reload {
+				page, err = cache.Lookup(destination, rule.WaitFor, false)
+			}
+			if page == nil && err == nil {
+				page, _, err = forge.Document(ctx, destination, m.cfg.Forge, m.cfg.ForgeClient)
+				if err == nil && page != nil {
+					page.FetchedAt = time.Now()
+					page.HTTPStatus = 200
+					cache.Save(destination, rule.WaitFor, page)
+				}
+			}
+			if err != nil {
+				page = forgeErrorPage(destination, err)
+				err = nil
+			}
+		} else {
+			page, local, err = browser.LocalDocumentWithOptions(ctx, destination, m.cfg.Documents)
+		}
+		if !local {
+			// Forge URLs above are already resolved; other URLs may be local docs.
+			if !isForge {
+				page, local, err = browser.LocalDocumentWithOptions(ctx, destination, m.cfg.Documents)
+			}
+		}
 		if !local {
 			live, isBrowser := loader.(BrowserLoader)
 			bypass := reload || (isBrowser && live.B.Private())
@@ -1054,6 +1095,33 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch key {
+	case "J", "K":
+		if m.cur != nil && m.cur.page != nil {
+			nav := m.cur.page.Doc.Meta
+			if len(nav.Commits) > 0 {
+				idx := nav.CommitIndex
+				if idx < 0 {
+					if key == "J" {
+						idx = 0
+					} else {
+						idx = len(nav.Commits) - 1
+					}
+				} else if key == "J" {
+					idx++
+				} else {
+					idx--
+				}
+				if idx < 0 || idx >= len(nav.Commits) {
+					m.setStatus("no more commits", false)
+					return m, nil
+				}
+				return m, m.load(nav.Commits[idx].URL, false)
+			}
+		}
+	case "p":
+		if m.cur != nil && m.cur.page != nil && len(m.cur.page.Doc.Meta.Commits) > 0 {
+			return m, m.startInput(inputFollow, "commit: ", "")
+		}
 	case "v", "V", "shift+v":
 		if !m.showHelp {
 			m.startVisual(key != "v")
@@ -1173,6 +1241,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.startSaveSource()
 	case "r":
 		if m.cur != nil {
+			if target, ok := toggleForgeURL(m.cur.url); ok {
+				return m, m.load(target, false)
+			}
 			if m.cur.rule.Extraction.Select != nil {
 				m.setStatus("showing the site rule’s selection", false)
 				break
@@ -1271,6 +1342,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.tourNext()
 	case "x":
 		return m, m.openTarget()
+	case "X":
+		return m, m.reviewHandoff()
 	case "y":
 		if u := m.yankTarget(); u != "" {
 			m.setStatus(m.copyStatus(u))
@@ -1635,7 +1708,10 @@ const helpText = `Keys
                    up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward
   R                fetch fresh     r   toggle reader / page view
-                   (online only)   (Markdown, Org, source, diff: formatted / raw)
+                   (online only)   (Markdown, Org, source, diff: formatted / raw; forge URLs toggle to web)
+  J / K            next / previous commit in a pull request
+  p                pick all changes, a commit, or changes since a version
+  X                hand off a pull request review to gh or the web page
   A                open Wayback copy of selected link or current page
   E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)

@@ -1,0 +1,215 @@
+package forge
+
+import (
+	"context"
+	"fmt"
+	"html"
+	"net/url"
+	"strings"
+	"time"
+
+	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/docs"
+)
+
+// Document loads and converts a forge URL. A supplied client seam keeps callers and tests independent of networking.
+func Document(ctx context.Context, raw string, cfg Config, client Client) (*browser.Page, bool, error) {
+	r, ok := ParseURL(raw)
+	if !ok {
+		return nil, false, nil
+	}
+	if u, _ := url.Parse(raw); u != nil && u.Fragment == "bobo-web" {
+		return nil, false, nil
+	}
+	if client == nil {
+		var err error
+		client, err = For(ctx, r.Host, cfg)
+		if err != nil {
+			return nil, true, err
+		}
+	}
+	start := time.Now()
+	u, _ := url.Parse(raw)
+	var body []byte
+	prefix := ""
+	meta := docs.Meta{CommitIndex: -1}
+	var commits []Commit
+	if r.Kind == KindPR || r.Number > 0 {
+		pr, err := client.PR(ctx, r)
+		if err != nil {
+			return nil, true, err
+		}
+		commits, err = client.Commits(ctx, r)
+		if err != nil {
+			return nil, true, err
+		}
+		versions, err := client.Versions(ctx, r)
+		if err != nil {
+			return nil, true, err
+		}
+		meta.Title = pr.Title
+		pm := &docs.PRMeta{URL: client.WebURL(Ref{Host: r.Host, Owner: r.Owner, Repo: r.Repo, Kind: KindPR, Number: r.Number}), Title: pr.Title, State: pr.State, Author: pr.Author, Base: pr.Base.Ref, Head: pr.Head.Ref}
+		root := strings.TrimSuffix(client.WebURL(Ref{Host: r.Host, Owner: r.Owner, Repo: r.Repo, Kind: KindPR, Number: r.Number}), "/")
+		for _, cm := range commits {
+			cmURL := root + "/commits/" + cm.SHA
+			label := cm.Short + " " + cm.Subject
+			nav := docs.CommitNav{URL: cmURL, Label: label}
+			meta.Commits = append(meta.Commits, nav)
+			pm.Commits = append(pm.Commits, nav)
+		}
+		for i, v := range versions {
+			before := v.Before
+			if before == "" {
+				continue
+			}
+			target := root + "/files/" + url.PathEscape(before) + "..HEAD"
+			if strings.Contains(root, "/pulls/") {
+				target = root + "/files?bobo-since=" + url.QueryEscape(before)
+			}
+			nav := docs.CommitNav{URL: target, Label: fmt.Sprintf("Since version %d (pushed %s)", i+2, dateText(v.Time))}
+			meta.Versions = append(meta.Versions, nav)
+			pm.Versions = append(pm.Versions, nav)
+		}
+		meta.PR = pm
+		prefix = fmt.Sprintf("<h1>%s</h1><p>%s · %s · %s ← %s</p><p>Created %s · updated %s</p>", html.EscapeString(pr.Title), html.EscapeString(stateWord(pr.State, pr.Draft)), html.EscapeString(pr.Author), html.EscapeString(pr.Base.Ref), html.EscapeString(pr.Head.Ref), dateText(pr.Created), dateText(pr.Updated))
+		if pr.Body != "" {
+			if md, _, e := docs.Convert(docs.Markdown, []byte(pr.Body), u); e == nil {
+				prefix += markdownBody(md)
+			}
+		}
+		switch r.Kind {
+		case KindCommit:
+			body, err = client.Diff(ctx, r)
+		case KindPR:
+			if r.Base != "" {
+				body, err = client.DiffRange(ctx, r, r.Base, "HEAD")
+			} else if q := u.Query().Get("bobo-since"); q != "" {
+				body, err = client.DiffRange(ctx, r, q, "HEAD")
+			} else {
+				body, err = client.Diff(ctx, r)
+			}
+		default:
+			body, err = client.Diff(ctx, r)
+		}
+		if err != nil {
+			return nil, true, err
+		}
+		if r.Base != "" || u.Query().Get("bobo-since") != "" {
+			prefix += "<p>Changes since this pushed version. A rebase can make this include changes from the base branch.</p>"
+		}
+		prefix += "<h2>Commits</h2><ul>"
+		for i, cm := range commits {
+			cmURL := root + "/commits/" + cm.SHA
+			prefix += fmt.Sprintf("<li><a href=%q>%d. %s %s</a> — %s · %s</li>", html.EscapeString(cmURL), i+1, html.EscapeString(cm.Short), html.EscapeString(cm.Subject), html.EscapeString(cm.Author), dateText(cm.Date))
+		}
+		prefix += "</ul>"
+		if len(versions) > 0 {
+			prefix += "<h2>Versions</h2><ul>"
+			for i, v := range versions {
+				if i < len(meta.Versions) {
+					prefix += fmt.Sprintf("<li>Version %d · pushed %s by %s · <a href=%q>changes since this version</a></li>", i+2, dateText(v.Time), html.EscapeString(v.Actor), html.EscapeString(meta.Versions[i].URL))
+				}
+			}
+			prefix += "</ul>"
+		}
+		if r.Kind == KindPR {
+			prefix += `<p><a href="` + html.EscapeString(root) + `/commits/` + firstSHA(commits) + `">Read commit by commit</a></p>`
+		}
+	} else {
+		var e error
+		body, e = client.Diff(ctx, r)
+		if e != nil {
+			return nil, true, e
+		}
+	}
+	_, info, err := docs.Load(docs.Diff, body, u)
+	if err != nil {
+		return nil, true, err
+	}
+	isPRCommit := r.Kind == KindCommit && r.Number > 0 && meta.PR != nil
+	if isPRCommit {
+		for i, c := range commits {
+			if strings.EqualFold(c.SHA, r.SHA) || strings.HasPrefix(strings.ToLower(c.SHA), strings.ToLower(r.SHA)) {
+				meta.CommitIndex = i
+				meta.Title = fmt.Sprintf("Commit %d/%d · %s · %s", i+1, len(commits), c.Short, c.Subject)
+				meta.TitleInBody = true
+				prefix = fmt.Sprintf("<h1>%s</h1><p>%s · %s</p><pre>%s</pre>", html.EscapeString(meta.Title), html.EscapeString(c.Author), dateText(c.Date), html.EscapeString(c.Message))
+				break
+			}
+		}
+	}
+	if r.Kind == KindPR {
+		meta.Title = meta.PR.Title
+		meta.TitleInBody = true
+	} else if !isPRCommit || meta.CommitIndex < 0 {
+		meta.Title = info.Meta.Title
+	}
+	info.Meta = meta
+	info.Source = string(body)
+	content, _, _ := docs.Convert(docs.Diff, body, u)
+	return &browser.Page{URL: raw, Title: meta.Title, HTML: prefix + markdownBody(content), Doc: info, Settled: true, Elapsed: time.Since(start)}, true, nil
+}
+func dateText(t time.Time) string {
+	if t.IsZero() {
+		return "date unknown"
+	}
+	delta := time.Since(t)
+	future := delta < 0
+	if future {
+		delta = -delta
+	}
+	var rel string
+	switch {
+	case delta < time.Hour:
+		n := max(1, int(delta.Minutes()))
+		rel = relativeN(n, "minute", future)
+	case delta < 24*time.Hour:
+		rel = relativeN(int(delta.Hours()), "hour", future)
+	case delta < 30*24*time.Hour:
+		rel = relativeN(int(delta.Hours()/24), "day", future)
+	case delta < 365*24*time.Hour:
+		rel = relativeN(int(delta.Hours()/(24*30.4375)), "month", future)
+	default:
+		rel = relativeN(int(delta.Hours()/(24*365.2425)), "year", future)
+	}
+	return fmt.Sprintf("%s (%s)", rel, t.Format("2006-01-02"))
+}
+
+func relativeN(n int, unit string, future bool) string {
+	if n < 1 {
+		n = 1
+	}
+	if n != 1 {
+		unit += "s"
+	}
+	if future {
+		return fmt.Sprintf("in %d %s", n, unit)
+	}
+	return fmt.Sprintf("%d %s ago", n, unit)
+}
+func stateWord(s string, draft bool) string {
+	if draft {
+		return "draft"
+	}
+	switch strings.ToLower(s) {
+	case "merged", "closed", "open":
+		return strings.ToLower(s)
+	}
+	return s
+}
+func firstSHA(cs []Commit) string {
+	if len(cs) == 0 {
+		return ""
+	}
+	return cs[0].SHA
+}
+
+func markdownBody(s string) string {
+	if i := strings.Index(s, "<article>"); i >= 0 {
+		s = s[i+len("<article>"):]
+		if j := strings.LastIndex(s, "</article>"); j >= 0 {
+			s = s[:j]
+		}
+	}
+	return s
+}

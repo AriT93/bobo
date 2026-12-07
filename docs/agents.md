@@ -152,6 +152,7 @@ per line, in input order.
 | `fetched_at` | Original capture time, UTC, RFC 3339. |
 | `controls` | With `-controls`: array of `{"n", "type", "label"}`, plus `url` for links, `value`, `checked`, `options` (`{"value", "label"}`) and `hidden` when they apply. |
 | `diff` | For `doc_type: "diff"`, an object with `files`. Each file has `old_path`, `new_path`, `status`, `added`, `deleted`, `generated`, and `hunks`; each hunk has `header`, `old_start`, `old_lines`, `new_start`, and `new_lines`. |
+| `pr` | Present for pull request dumps: `title`, `state`, `author`, `base`, `head`, `commits`, and `versions`. Commit and version entries contain a forge `url` and readable `label`. |
 
 Pagination, the canonical URL and feeds come from the full document. They
 are available with `-select` and `-links-only`. For a document, `-page`
