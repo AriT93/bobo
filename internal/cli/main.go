@@ -796,9 +796,29 @@ func plainDump(res *reader.Result, withLinks bool) string {
 func linksDump(res *reader.Result) string {
 	var sb strings.Builder
 	for _, l := range res.Links {
-		sb.WriteString(strings.TrimRight(fmt.Sprintf("%d %s %s", l.N, l.URL, l.Text), " ") + "\n")
+		target := dumpLinkTarget(res, l.URL, l.Text)
+		sb.WriteString(strings.TrimRight(fmt.Sprintf("%d %s %s", l.N, target, l.Text), " ") + "\n")
 	}
 	return sb.String()
+}
+
+func dumpLinkTarget(res *reader.Result, target, text string) string {
+	for _, prefix := range []string{"bobo-diff-file:", "bobo-diff-expand:"} {
+		if strings.HasPrefix(target, prefix) {
+			idx, err := strconv.Atoi(strings.TrimPrefix(target, prefix))
+			if err == nil && res != nil {
+				if p := res.Diff(); p != nil && idx >= 0 && idx < len(p.Files) {
+					f := p.Files[idx]
+					if f.NewPath != "" {
+						return f.NewPath
+					}
+					return f.OldPath
+				}
+			}
+			return text
+		}
+	}
+	return target
 }
 
 func writeLinksOnly(w io.Writer, res *reader.Result) error {
@@ -1015,7 +1035,7 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 		out.TextNextOffset = &t.end
 	}
 	for _, l := range res.Links {
-		out.Links = append(out.Links, dumpLink{l.N, l.URL, l.Text})
+		out.Links = append(out.Links, dumpLink{l.N, dumpLinkTarget(res, l.URL, l.Text), l.Text})
 	}
 	if do.controls {
 		cs := pageControls(res, page.Fields)

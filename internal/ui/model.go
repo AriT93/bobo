@@ -1293,7 +1293,7 @@ func (m *Model) yankTarget() string {
 		return ""
 	}
 	if m.selected > 0 {
-		return m.cur.res.Links[m.selected-1].URL
+		return m.linkLabel(m.cur.res.Links[m.selected-1])
 	}
 	return m.cur.url
 }
@@ -1441,7 +1441,26 @@ func (m *Model) selectLink(dir int) {
 		m.vp.SetYOffset(max(l.Line+hdr-m.vp.Height()/3, 0))
 	}
 	m.refresh()
-	m.setStatus(fmt.Sprintf("[%d] %s", l.N, l.URL), false)
+	m.setStatus(fmt.Sprintf("[%d] %s", l.N, m.linkLabel(l)), false)
+}
+
+func (m *Model) linkLabel(l render.Link) string {
+	for _, prefix := range []string{"bobo-diff-file:", "bobo-diff-expand:"} {
+		if strings.HasPrefix(l.URL, prefix) {
+			idx, err := strconv.Atoi(strings.TrimPrefix(l.URL, prefix))
+			if err == nil && m.cur != nil && m.cur.res != nil {
+				if p := m.cur.res.Diff(); p != nil && idx >= 0 && idx < len(p.Files) {
+					f := p.Files[idx]
+					if f.NewPath != "" {
+						return f.NewPath
+					}
+					return f.OldPath
+				}
+			}
+			return l.Text
+		}
+	}
+	return l.URL
 }
 
 func sortByLine(order []int, links []render.Link) {
