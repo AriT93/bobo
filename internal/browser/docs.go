@@ -103,6 +103,9 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 	case "workdiff":
 		body, err = repo.DiffWorktreePath(ctx, ref.Path)
 		title = "Working changes"
+		if ref.Path != "" {
+			meta.Commits, meta.CommitIndex = fileNav(ctx, repo, ref.Path, "")
+		}
 	case "commit":
 		commit, commitErr := repo.Commit(ctx, ref.A)
 		if commitErr != nil {
@@ -127,6 +130,9 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 					}
 				}
 			}
+		}
+		if ref.Path != "" && ref.Range == "" {
+			meta.Commits, meta.CommitIndex = fileNav(ctx, repo, ref.Path, commit.SHA)
 		}
 		if meta.CommitIndex >= 0 {
 			title = commitTitle(commit, meta.CommitIndex+1, len(meta.Commits))
@@ -207,6 +213,37 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 		html = summary + html
 	}
 	return &Page{URL: rawURL, Title: title, HTML: html, Doc: info, Settled: true}, nil
+}
+
+// fileNav lists a file's commits oldest first for J and K, followed by the
+// working tree changes when the file has any. current is the SHA on screen;
+// empty means the working tree changes. The index is -1 when current is not
+// in the list.
+func fileNav(ctx context.Context, repo *localgit.Repo, path, current string) ([]docs.CommitNav, int) {
+	commits, err := repo.FileHistory(ctx, path)
+	if err != nil {
+		return nil, -1
+	}
+	root := url.QueryEscape(repo.Root)
+	var nav []docs.CommitNav
+	index := -1
+	for i := len(commits) - 1; i >= 0; i-- {
+		c := commits[i]
+		if current != "" && c.SHA == current {
+			index = len(nav)
+		}
+		nav = append(nav, docs.CommitNav{URL: "git:" + c.SHA + "?path=" + url.QueryEscape(path) + "&repo=" + root, Label: c.SHA[:min(12, len(c.SHA))]})
+	}
+	if changed, e := repo.WorkDiff(ctx, path); e == nil && len(changed) > 0 {
+		if current == "" {
+			index = len(nav)
+		}
+		nav = append(nav, docs.CommitNav{URL: "git:diff/" + url.PathEscape(path) + "?repo=" + root, Label: "working changes"})
+	}
+	if len(nav) == 0 {
+		return nil, -1
+	}
+	return nav, index
 }
 
 func commitTitle(c localgit.Commit, index, total int) string {

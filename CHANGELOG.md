@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- After `D` on a local file, `J` and `K` step through that file's commits, ending at its uncommitted changes. `D` also works when bobo was started outside the repository.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added
