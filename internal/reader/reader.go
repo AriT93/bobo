@@ -4,6 +4,7 @@ package reader
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -290,7 +291,20 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 
 func (p *Parsed) result(root *html.Node, opts render.Options, title, byline string, mode Mode) *Result {
 	opts.PDF = p.info.Kind == docs.PDF
-	return &Result{Doc: render.Render(root, opts), Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep, DocType: p.info.Kind, Pages: p.info.Meta.Pages}
+	doc := render.Render(root, opts)
+	if p.info.Kind == docs.Diff {
+		for k, v := range doc.Anchors {
+			if strings.HasPrefix(k, "diff-file-") {
+				doc.FileLines = append(doc.FileLines, v)
+			}
+			if strings.HasPrefix(k, "diff-hunk-") {
+				doc.HunkLines = append(doc.HunkLines, v)
+			}
+		}
+		slices.Sort(doc.FileLines)
+		slices.Sort(doc.HunkLines)
+	}
+	return &Result{Doc: doc, Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep, DocType: p.info.Kind, Pages: p.info.Meta.Pages}
 }
 
 // Selector is a compiled CSS selector for RenderSelect.

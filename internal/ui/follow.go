@@ -20,6 +20,10 @@ func (m *Model) followPage(key string) tea.Cmd {
 		m.jumpPDFPage(key)
 		return nil
 	}
+	if m.cur != nil && m.cur.res.DocType == docs.Diff {
+		m.jumpDiff(key, "file")
+		return nil
+	}
 	label := "next page"
 	if key == "[" {
 		label = "previous page"
@@ -38,6 +42,34 @@ func (m *Model) followPage(key string) tea.Cmd {
 	cmd := m.load(url, false)
 	m.followedPage = label + " " + url
 	return cmd
+}
+
+func (m *Model) jumpDiff(key, kind string) {
+	lines := m.cur.res.FileLines
+	label := "file"
+	if kind == "hunk" {
+		lines = m.cur.res.HunkLines
+		label = "change"
+	}
+	header := m.headerLines()
+	y := m.vp.YOffset() - header
+	next := -1
+	for _, line := range lines {
+		if (key == "]" || key == "}") && line > y {
+			next = line
+			break
+		}
+		if (key == "[" || key == "{") && line < y {
+			next = line
+		}
+	}
+	if next < 0 {
+		m.setStatus("no next "+label, false)
+		return
+	}
+	m.selected = 0
+	m.refresh()
+	m.vp.SetYOffset(next + header)
 }
 
 func (m *Model) jumpPDFPage(key string) {

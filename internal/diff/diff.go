@@ -285,8 +285,8 @@ func (p *Patch) HTML() string {
 			}
 			fmt.Fprintf(&b, "<div class=\"bobo-diff-generated\" data-file=\"%d\" data-lines=\"%d\">", i, lines)
 		}
-		for _, h := range f.Hunks {
-			fmt.Fprintf(&b, "<p class=\"bobo-diff-context\">@@ -%d,%d +%d,%d @@ %s</p><pre class=\"bobo-diff\" data-lang=\"%s\">", h.OldStart, h.OldLines, h.NewStart, h.NewLines, html.EscapeString(h.Section), html.EscapeString(f.Lang))
+		for hi, h := range f.Hunks {
+			fmt.Fprintf(&b, "<p id=\"diff-hunk-%d-%d\" class=\"bobo-diff-context\">@@ -%d,%d +%d,%d @@ %s</p><pre class=\"bobo-diff\" data-lang=\"%s\">", i, hi, h.OldStart, h.OldLines, h.NewStart, h.NewLines, html.EscapeString(h.Section), html.EscapeString(f.Lang))
 			for _, l := range h.Lines {
 				fmt.Fprintf(&b, "<span class=\"bobo-diff-line %s\" data-old=\"%d\" data-new=\"%d\">", l.Op, l.OldNo, l.NewNo)
 				if len(l.Spans) == 0 {

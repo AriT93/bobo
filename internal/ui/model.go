@@ -1066,6 +1066,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case "i":
 		m.openInfo()
+	case "}", "{":
+		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
+			m.jumpDiff(key, "hunk")
+		}
 	case "?":
 		m.saveOverlayY()
 		m.showHelp = true
@@ -1217,6 +1221,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "f":
 		return m, m.startInput(inputFollow, "follow: ", "")
+	case "F":
+		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
+			return m, m.startInput(inputFollow, "file: ", "")
+		}
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
 		return m, m.startInput(inputFollow, "follow: ", key)
 	case "P", "shift+p":
@@ -1581,6 +1589,9 @@ const helpText = `Keys
   tab  shift+tab   select next / previous link or control (also ] and [)
   ]] / [[          next / previous page (repeat the bracket within 500 ms)
                    in PDFs, jump to the next / previous page heading
+                   in diffs, jump to the next / previous file
+  } / {            next / previous change hunk in a diff
+  F                filter and jump to a file in a diff
   enter            open the selected link or control
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels

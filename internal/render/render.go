@@ -30,6 +30,8 @@ type Doc struct {
 	Plain        []string // the same lines without styling, for search
 	Links        []Link   // Links[i].N == i+1
 	PageHeadings []int    // PDF page heading line indexes
+	FileLines    []int
+	HunkLines    []int
 	// Anchors maps a fragment name to the first line at or after its
 	// target: element ids and <a name>, and L1, L2... for source lines.
 	Anchors map[string]int
