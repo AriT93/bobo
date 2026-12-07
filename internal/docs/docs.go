@@ -122,9 +122,18 @@ type Meta struct {
 	Title       string
 	TitleInBody bool // leading heading repeats Title
 	Byline      string
-	Tags        []string // Org #+filetags
-	Pages       int      // PDF page count
-	Lang        string   // source code language alias, such as "go"
+	Tags        []string    // Org #+filetags
+	Pages       int         // PDF page count
+	Lang        string      // source code language alias, such as "go"
+	Commits     []CommitNav // commit navigation entries, oldest first
+	CommitIndex int         // selected commit index, or -1 on an overview
+	Versions    []CommitNav // pushed versions available for comparison
+}
+
+// CommitNav is a navigable commit or version entry associated with a page.
+type CommitNav struct {
+	URL   string
+	Label string
 }
 
 // Converter turns a document body into HTML. base is the document's URL
