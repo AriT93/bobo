@@ -562,16 +562,6 @@ func isTestPath(name, base string) bool {
 	}
 	return strings.HasPrefix(base, "test_") || strings.Contains(base, "_test.") || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.")
 }
-func sum(fs []File, add bool) (n int) {
-	for _, f := range fs {
-		if add {
-			n += f.Added
-		} else {
-			n += f.Deleted
-		}
-	}
-	return
-}
 func firstLine(s string) string { l, _, _ := strings.Cut(s, "\n"); return strings.TrimSpace(l) }
 func firstNonEmpty(s ...string) string {
 	for _, v := range s {
