@@ -47,7 +47,7 @@ func pageControls(res *reader.Result, fields []browser.Field) []dumpControl {
 	for _, l := range res.Links {
 		c := dumpControl{N: l.N, Label: render.Sanitize(l.Text)}
 		if l.Selector == "" {
-			c.Type, c.URL = "link", l.URL
+			c.Type, c.URL = "link", dumpLinkTarget(res, l.URL, l.Text)
 			out = append(out, c)
 			continue
 		}

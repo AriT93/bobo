@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -63,6 +64,7 @@ type Config struct {
 	Mode          reader.Mode
 	MaxWidth      int // startup reading width
 	Center        bool
+	DiffPalette   string
 	SiteRules     siterules.Rules
 	SiteOverrides siterules.Overrides
 	Documents     docs.Options
@@ -132,6 +134,7 @@ const (
 	inputOpen
 	inputFind
 	inputFollow
+	inputDiffFiles
 	inputAuthUser    // HTTP auth username prompt
 	inputAuthPass    // HTTP auth password prompt (masked)
 	inputVaultPass   // password manager master password (masked)
@@ -176,14 +179,17 @@ type Model struct {
 	cfg    Config
 	loader Loader
 
-	width, height int
-	profile       colorprofile.Profile
-	readingWidth  int
-	centered      bool
-	vp            viewport.Model
-	input         textinput.Model
-	inputKind     inputKind
-	followCursor  int
+	width, height      int
+	profile            colorprofile.Profile
+	readingWidth       int
+	centered           bool
+	diffExpanded       map[int]bool
+	diffUnified        bool
+	diffHideWhitespace bool
+	vp                 viewport.Model
+	input              textinput.Model
+	inputKind          inputKind
+	followCursor       int
 
 	cur       *entry
 	back, fwd []*entry
@@ -445,7 +451,8 @@ func (m *Model) rerender() {
 			drawImage = m.img.fn(maxRows, m.cur.url)
 		}
 		width := m.textWidth()
-		m.cur.res = m.cur.parsed.RenderView(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage, m.profile)
+		split := m.cur.parsed.DocType() == docs.Diff && !m.diffUnified && width >= 140
+		m.cur.res = m.cur.parsed.RenderViewDiff(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage, m.profile, m.cfg.DiffPalette, m.diffExpanded, split, m.diffHideWhitespace)
 	}
 	if m.selected > len(m.cur.res.Links) {
 		m.selected = 0
@@ -619,7 +626,7 @@ func (m *Model) show(e *entry, y int) {
 	m.showInfo, m.infoPrefix, m.infoLines = false, "", nil
 	m.fromCache = false
 	m.bracketKey = ""
-	if m.inputKind == inputFollow {
+	if m.inputKind == inputFollow || m.inputKind == inputDiffFiles {
 		m.closeFollow()
 	}
 	m.failedArchiveTarget = ""
@@ -916,7 +923,7 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.inputKind == inputConfirm {
 		return m.updateConfirm(msg)
 	}
-	if m.inputKind == inputFollow {
+	if m.inputKind == inputFollow || m.inputKind == inputDiffFiles {
 		return m.updateFollow(msg)
 	}
 	if m.inputKind == inputAuthUser || m.inputKind == inputAuthPass || m.inputKind == inputAuthConfirm {
@@ -1063,6 +1070,40 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case "i":
 		m.openInfo()
+	case "s":
+		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
+			if m.textWidth() < 140 {
+				m.setStatus("split view needs at least 140 columns", false)
+			} else {
+				m.diffUnified = !m.diffUnified
+				y := m.vp.YOffset()
+				m.rerender()
+				m.refresh()
+				m.vp.SetYOffset(y)
+				if m.diffUnified {
+					m.setStatus("unified diff view", false)
+				} else {
+					m.setStatus("split diff view", false)
+				}
+			}
+		}
+	case "W":
+		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
+			m.diffHideWhitespace = !m.diffHideWhitespace
+			y := m.vp.YOffset()
+			m.rerender()
+			m.refresh()
+			m.vp.SetYOffset(y)
+			if m.diffHideWhitespace {
+				m.setStatus("whitespace-only changes hidden", false)
+			} else {
+				m.setStatus("whitespace-only changes shown", false)
+			}
+		}
+	case "}", "{":
+		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
+			m.jumpDiff(key, "hunk")
+		}
 	case "?":
 		m.saveOverlayY()
 		m.showHelp = true
@@ -1214,6 +1255,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "f":
 		return m, m.startInput(inputFollow, "follow: ", "")
+	case "F":
+		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
+			return m, m.startInput(inputDiffFiles, "file: ", "")
+		}
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
 		return m, m.startInput(inputFollow, "follow: ", key)
 	case "P", "shift+p":
@@ -1248,7 +1293,7 @@ func (m *Model) yankTarget() string {
 		return ""
 	}
 	if m.selected > 0 {
-		return m.cur.res.Links[m.selected-1].URL
+		return m.linkLabel(m.cur.res.Links[m.selected-1])
 	}
 	return m.cur.url
 }
@@ -1312,6 +1357,29 @@ func (m *Model) follow(n int) tea.Cmd {
 }
 
 func (m *Model) openLink(link render.Link) tea.Cmd {
+	if strings.HasPrefix(link.URL, "bobo-diff-file:") {
+		idx, _ := strconv.Atoi(strings.TrimPrefix(link.URL, "bobo-diff-file:"))
+		if m.cur != nil && m.cur.res != nil && idx >= 0 && idx < len(m.cur.res.FileLines) {
+			y := m.headerLines() + m.cur.res.FileLines[idx]
+			m.selected = 0
+			m.refresh()
+			m.vp.SetYOffset(y)
+		}
+		return nil
+	}
+	if strings.HasPrefix(link.URL, "bobo-diff-expand:") {
+		idx, _ := strconv.Atoi(strings.TrimPrefix(link.URL, "bobo-diff-expand:"))
+		if m.diffExpanded == nil {
+			m.diffExpanded = map[int]bool{}
+		}
+		m.diffExpanded[idx] = true
+		y := m.vp.YOffset()
+		m.rerender()
+		m.refresh()
+		m.vp.SetYOffset(y)
+		m.setStatus("expanded generated file", false)
+		return nil
+	}
 	if link.Selector != "" {
 		return m.openControl(link.Selector)
 	}
@@ -1373,7 +1441,26 @@ func (m *Model) selectLink(dir int) {
 		m.vp.SetYOffset(max(l.Line+hdr-m.vp.Height()/3, 0))
 	}
 	m.refresh()
-	m.setStatus(fmt.Sprintf("[%d] %s", l.N, l.URL), false)
+	m.setStatus(fmt.Sprintf("[%d] %s", l.N, m.linkLabel(l)), false)
+}
+
+func (m *Model) linkLabel(l render.Link) string {
+	for _, prefix := range []string{"bobo-diff-file:", "bobo-diff-expand:"} {
+		if strings.HasPrefix(l.URL, prefix) {
+			idx, err := strconv.Atoi(strings.TrimPrefix(l.URL, prefix))
+			if err == nil && m.cur != nil && m.cur.res != nil {
+				if p := m.cur.res.Diff(); p != nil && idx >= 0 && idx < len(p.Files) {
+					f := p.Files[idx]
+					if f.NewPath != "" {
+						return f.NewPath
+					}
+					return f.OldPath
+				}
+			}
+			return l.Text
+		}
+	}
+	return l.URL
 }
 
 func sortByLine(order []int, links []render.Link) {
@@ -1512,7 +1599,7 @@ func (m Model) View() tea.View {
 	}
 
 	var body string
-	if m.inputKind == inputFollow {
+	if m.inputKind == inputFollow || m.inputKind == inputDiffFiles {
 		body = m.followView()
 	} else {
 		body = vp.View()
@@ -1548,7 +1635,7 @@ const helpText = `Keys
                    up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward
   R                fetch fresh     r   toggle reader / page view
-                   (online only)   (Markdown, Org: formatted / source)
+                   (online only)   (Markdown, Org, source, diff: formatted / raw)
   A                open Wayback copy of selected link or current page
   E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)
@@ -1565,6 +1652,11 @@ const helpText = `Keys
   tab  shift+tab   select next / previous link or control (also ] and [)
   ]] / [[          next / previous page (repeat the bracket within 500 ms)
                    in PDFs, jump to the next / previous page heading
+                   in diffs, jump to the next / previous file
+  } / {            next / previous change hunk in a diff
+  F                filter and jump to a file in a diff
+  s                toggle split / unified diff view (split needs 140 columns)
+  W                hide / show whitespace-only diff changes
   enter            open the selected link or control
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels

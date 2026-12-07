@@ -81,6 +81,7 @@ bobo                              # start empty; press o to open
 bobo rust borrow checker          # search
 bobo wk: typewriter               # search Wikipedia
 bobo README.md                    # read a Markdown file
+bobo change.patch                 # read a diff or patch
 bobo manual.pdf                   # read a PDF
 bobo man:ls                       # read a man page
 ```

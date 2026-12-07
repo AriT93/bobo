@@ -31,6 +31,12 @@ func hasClass(n *html.Node, class string) bool {
 // documentNode handles markup specific to the Markdown and Org converters.
 func (b *builder) documentNode(n *html.Node) bool {
 	switch n.DataAtom {
+	case atom.P:
+		if hasClass(n, "bobo-diff-context") {
+			s := textContent(n)
+			b.emitRaw(s, b.style(s, kDim), nil)
+			return true
+		}
 	case atom.Span:
 		if b.heading > 0 && hasClass(n, "tags") {
 			b.headingTags(strings.Join(strings.Fields(textContent(n)), " "))
@@ -48,6 +54,22 @@ func (b *builder) documentNode(n *html.Node) bool {
 			}
 		}
 	case atom.Div:
+		if hasClass(n, "bobo-diff-generated") {
+			idx, _ := strconv.Atoi(attr(n, "data-file"))
+			if !b.opts.DiffExpanded[idx] {
+				lines, _ := strconv.Atoi(attr(n, "data-lines"))
+				b.emit(fmt.Sprintf("generated · %d lines hidden", lines), styleQuote)
+				href := "bobo-diff-expand:" + strconv.Itoa(idx)
+				link := b.linkNumber(href, "expand generated file")
+				b.linkN = link
+				b.add("expand generated file", kLink, true)
+				b.add(RefMarker(link), kRef, true)
+				b.linkN = 0
+				return true
+			}
+			b.children(n)
+			return true
+		}
 		if hasClass(n, "footnote-definition") {
 			b.orgFootnote(n)
 			return true
@@ -197,6 +219,10 @@ func (b *builder) documentPre(n *html.Node) {
 	source := strings.TrimSuffix(strings.ReplaceAll(textContent(n), "\r\n", "\n"), "\n")
 	source = strings.ReplaceAll(source, "\t", "    ")
 	lines := strings.Split(source, "\n")
+	if hasClass(n, "bobo-diff") {
+		b.diffListingNode(n, lines)
+		return
+	}
 	if hasClass(n, "bobo-source") {
 		b.sourceListing(attr(n, "data-lang"), source, lines)
 		return
@@ -244,6 +270,252 @@ func (b *builder) documentPre(n *html.Node) {
 		b.codeRows(line, width, formatter, lineTokens)
 	}
 	b.emit("└"+strings.Repeat("─", width+2)+"┘", styleQuote)
+}
+
+func (b *builder) diffListingNode(n *html.Node, lines []string) {
+	lang := attr(n, "data-lang")
+	var formatter chroma.Formatter
+	var tokens [][]chroma.Token
+	if b.opts.Color && len(strings.Join(lines, "\n")) <= maxHighlight {
+		formatter = codeFormatter(b.opts.Profile)
+		if formatter != nil {
+			tokens = codeTokens(lang, strings.Join(lines, "\n"))
+		}
+	}
+	rows := []*html.Node{}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && hasClass(c, "bobo-diff-line") {
+			rows = append(rows, c)
+		}
+	}
+	oldDigits, newDigits := 1, 1
+	for _, row := range rows {
+		oldDigits = max(oldDigits, len(attr(row, "data-old")))
+		newDigits = max(newDigits, len(attr(row, "data-new")))
+	}
+	if b.opts.DiffSplit {
+		b.diffSplitListing(rows, lines, lang, tokens, formatter, oldDigits, newDigits)
+		return
+	}
+	for i, line := range lines {
+		if b.opts.HideWhitespace && i < len(rows) && hasClass(rows[i], "whitespace-only") {
+			if hasClass(rows[i], "add") {
+				continue
+			}
+			if i+1 < len(rows) && hasClass(rows[i+1], "add") {
+				oldNo, newNo := attr(rows[i], "data-old"), attr(rows[i], "data-new")
+				g := fmt.Sprintf("%*s %*s │   ", oldDigits, oldNo, newDigits, newNo)
+				b.emitRaw(g+textContent(rows[i]), b.style(g, kDim)+textContent(rows[i]), nil)
+				continue
+			}
+		}
+		op, mark, style := "context", " ", kind(0)
+		if i < len(rows) && hasClass(rows[i], "add") || strings.HasPrefix(line, "+") {
+			op, mark, style = "add", "+", kDone
+		}
+		if i < len(rows) && hasClass(rows[i], "del") || strings.HasPrefix(line, "-") {
+			op, mark, style = "del", "−", kTodo
+		}
+		_ = op
+		oldNo, newNo := "", ""
+		if i < len(rows) {
+			oldNo, newNo = attr(rows[i], "data-old"), attr(rows[i], "data-new")
+		}
+		oldNo, newNo = blankZero(oldNo), blankZero(newNo)
+		oldNo = strings.Repeat(" ", max(0, oldDigits-len(oldNo))) + oldNo
+		newNo = strings.Repeat(" ", max(0, newDigits-len(newNo))) + newNo
+		gutter := oldNo + " " + newNo + " │ " + mark + " "
+		text := line
+		var styled strings.Builder
+		if i < len(rows) {
+			text = textContent(rows[i])
+			for c := rows[i].FirstChild; c != nil; c = c.NextSibling {
+				if c.Type == html.TextNode {
+					styled.WriteString(b.diffSyntax(c.Data, lang, formatter, style))
+					continue
+				}
+				k := style
+				if hasClass(c, "removed-word") {
+					k |= kStrike
+				}
+				if hasClass(c, "added-word") {
+					k |= kUnderline | kBold
+				}
+				styled.WriteString(b.diffSyntax(textContent(c), lang, formatter, k))
+			}
+		}
+		if styled.Len() == 0 {
+			colored := text
+			if i < len(tokens) && formatter != nil && text != "" {
+				rowTokens := tokens[i]
+				colored = formatCodeRow(text, formatter, &rowTokens)
+			}
+			if b.opts.Color && style != 0 {
+				bg := "#183b25"
+				if style == kTodo {
+					bg = "#482126"
+				}
+				if b.opts.DiffPalette == "blue-orange" {
+					bg = "#15344a"
+					if style == kTodo {
+						bg = "#49321d"
+					}
+				}
+				styled.WriteString(lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(colored))
+			} else {
+				styled.WriteString(colored)
+			}
+		}
+		rowStyled := styled.String()
+		if b.opts.Color && style != 0 {
+			bg := "#183b25"
+			if style == kTodo {
+				bg = "#482126"
+			}
+			if b.opts.DiffPalette == "blue-orange" {
+				bg = "#15344a"
+				if style == kTodo {
+					bg = "#49321d"
+				}
+			}
+			rowStyled = lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(rowStyled)
+		}
+		marker := b.style(mark, style)
+		if b.opts.DiffPalette == "blue-orange" {
+			c := "#58a6ff"
+			if style == kTodo {
+				c = "#e3a64b"
+			}
+			if b.opts.Color {
+				marker = lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render(mark)
+			}
+		}
+		b.emitRaw(gutter+text, b.style(oldNo+" "+newNo+" │ ", kDim)+marker+" "+rowStyled, nil)
+	}
+}
+
+func (b *builder) diffSyntax(text, lang string, formatter chroma.Formatter, style kind) string {
+	if formatter != nil && text != "" {
+		rows := codeTokens(lang, text)
+		if len(rows) > 0 {
+			tokens := rows[0]
+			text = formatCodeRow(text, formatter, &tokens)
+		}
+	}
+	if !b.opts.Color && style&(kStrike|kUnderline|kBold) != 0 {
+		st := lipgloss.NewStyle().Strikethrough(style&kStrike != 0).Underline(style&kUnderline != 0).Bold(style&kBold != 0)
+		return st.Render(text)
+	}
+	return b.style(text, style)
+}
+
+func (b *builder) diffRowContent(row *html.Node, lang string, formatter chroma.Formatter, style kind) string {
+	if row == nil {
+		return ""
+	}
+	var out strings.Builder
+	for c := row.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.TextNode {
+			out.WriteString(b.diffSyntax(c.Data, lang, formatter, style))
+			continue
+		}
+		k := style
+		if hasClass(c, "removed-word") {
+			k |= kStrike
+		}
+		if hasClass(c, "added-word") {
+			k |= kUnderline | kBold
+		}
+		out.WriteString(b.diffSyntax(textContent(c), lang, formatter, k))
+	}
+	return out.String()
+}
+
+func (b *builder) diffSplitListing(rows []*html.Node, lines []string, lang string, tokens [][]chroma.Token, formatter chroma.Formatter, oldDigits, newDigits int) {
+	cell := max(20, (b.avail()-3)/2)
+	pairedAdds := make(map[int]bool)
+	for i := 0; i < len(rows); {
+		op := "context"
+		left, right := rows[i], rows[i]
+		if hasClass(rows[i], "add") && pairedAdds[i] {
+			i++
+			continue
+		}
+		if hasClass(rows[i], "del") {
+			op = "del"
+			right = nil
+			if pair, err := strconv.Atoi(attr(rows[i], "data-pair")); err == nil && pair > 0 && pair-1 < len(rows) && hasClass(rows[pair-1], "add") {
+				right = rows[pair-1]
+				pairedAdds[pair-1] = true
+			}
+		}
+		if left != nil && hasClass(left, "add") {
+			op = "add"
+			left = nil
+			right = rows[i]
+		}
+		leftText, leftNo := "", ""
+		rightText, rightNo := "", ""
+		if left != nil {
+			leftText = textContent(left)
+			leftNo = attr(left, "data-old")
+		}
+		if right != nil {
+			rightText = textContent(right)
+			rightNo = attr(right, "data-new")
+		}
+		leftNo, rightNo = blankZero(leftNo), blankZero(rightNo)
+		oldMark, newMark := " ", " "
+		white := left != nil && right != nil && hasClass(left, "whitespace-only") && hasClass(right, "whitespace-only") && b.opts.HideWhitespace
+		if white {
+			op = "context"
+		}
+		if left != nil && hasClass(left, "del") && !white {
+			oldMark = "−"
+		}
+		if right != nil && hasClass(right, "add") && !white {
+			newMark = "+"
+		}
+		leftPlain := fmt.Sprintf("%*s %s %s", oldDigits, leftNo, oldMark, ansi.TruncateWc(leftText, max(0, cell-oldDigits-3), "…"))
+		rightPlain := fmt.Sprintf("%*s %s %s", newDigits, rightNo, newMark, ansi.TruncateWc(rightText, max(0, cell-newDigits-3), "…"))
+		leftKind, rightKind := kind(0), kind(0)
+		if left != nil && hasClass(left, "del") && !white {
+			leftKind = kTodo
+		}
+		if right != nil && hasClass(right, "add") && !white {
+			rightKind = kDone
+		}
+		leftCode, rightCode := b.diffRowContent(left, lang, formatter, leftKind), b.diffRowContent(right, lang, formatter, rightKind)
+		leftPrefix := fmt.Sprintf("%*s %s ", oldDigits, leftNo, oldMark)
+		rightPrefix := fmt.Sprintf("%*s %s ", newDigits, rightNo, newMark)
+		leftStyled, rightStyled := b.style(leftPrefix, kDim)+leftCode, b.style(rightPrefix, kDim)+rightCode
+		leftStyled = ansi.TruncateWc(leftStyled, cell, "")
+		rightStyled = ansi.TruncateWc(rightStyled, cell, "")
+		if left != nil && op == "del" && b.opts.Color {
+			bg := "#482126"
+			if b.opts.DiffPalette == "blue-orange" {
+				bg = "#49321d"
+			}
+			leftStyled = lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(leftStyled)
+		}
+		if right != nil && op == "add" && b.opts.Color {
+			bg := "#183b25"
+			if b.opts.DiffPalette == "blue-orange" {
+				bg = "#15344a"
+			}
+			rightStyled = lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(rightStyled)
+		}
+		pad := strings.Repeat(" ", max(0, cell-runewidth.StringWidth(leftPlain)))
+		b.emitRaw(leftPlain+pad+" │ "+rightPlain, leftStyled+pad+b.style(" │ ", kDim)+rightStyled, nil)
+		i++
+	}
+}
+
+func blankZero(s string) string {
+	if s == "0" {
+		return ""
+	}
+	return s
 }
 
 func (b *builder) codeRows(line string, width int, formatter chroma.Formatter, tokens []chroma.Token) {

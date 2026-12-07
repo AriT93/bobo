@@ -37,6 +37,9 @@ inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
 inbox_via_emacs = false     # append through emacsclient --eval
 wait_login = "2m"      # watch a sign-in page this long; -wait-login, $BOBO_WAIT_LOGIN
 
+[diff]
+palette = "red-green" # red-green or blue-orange
+
 [secrets]
 provider = "auto"      # -secrets-provider, $BOBO_SECRETS_PROVIDER
 
@@ -105,6 +108,11 @@ directory.
 
 `emacsclient` is split on whitespace and run without a shell. So
 `emacsclient -s deck` works.
+
+## `[diff]`
+
+`palette` selects the added and removed line colors. Use `red-green` (the
+default) or `blue-orange` for an alternate palette.
 
 ## `[search]`
 

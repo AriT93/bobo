@@ -1,5 +1,15 @@
 # bobo user guide
 
+### Diffs and patches
+
+Open `.diff` and `.patch` files to read file summaries, hunks, and change lines.
+Pipe `git diff` or `gh pr diff` into `bobo` to read a diff from stdin. The `r`
+key toggles between the formatted view and raw patch text. Use `]]` and `[[`
+to move between files, `}` and `{` between hunks, and `F` to filter the file
+list. At 140 columns or wider, bobo uses a split view; `s` toggles it, and `W`
+hides or shows whitespace-only changes. Generated files start collapsed and
+expand when you select the expand link and press `enter`.
+
 This guide covers everyday use of the interactive reader. For every key,
 see [keys.md](keys.md). For the config file, see [config.md](config.md).
 For scripts and coding agents, see [agents.md](agents.md).

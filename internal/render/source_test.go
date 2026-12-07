@@ -53,6 +53,48 @@ func TestSourceListingColor(t *testing.T) {
 	}
 }
 
+func TestDiffMarkersAttrsAndWhitespace(t *testing.T) {
+	markup := `<pre class="bobo-diff" data-lang="plaintext"><span class="bobo-diff-line del" data-old="1" data-new="1"><span class="removed-word">x</span></span>
+<span class="bobo-diff-line add" data-old="1" data-new="1"><span class="added-word">y</span></span></pre>`
+	n, err := html.Parse(strings.NewReader(markup))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := Render(n, Options{Width: 80, Document: true})
+	plain := strings.Join(doc.Plain, "\n")
+	if !strings.Contains(plain, "−") || !strings.Contains(plain, "+") {
+		t.Fatalf("change markers missing: %q", plain)
+	}
+	ansi := strings.Join(doc.Lines, "\n")
+	if !strings.Contains(ansi, "\x1b[9m") || !strings.Contains(ansi, "\x1b[1;4") {
+		t.Fatalf("strike/underline missing with color disabled: %q", ansi)
+	}
+	markup = `<pre class="bobo-diff"><span class="bobo-diff-line del whitespace-only" data-old="1" data-new="1">a  b</span>
+<span class="bobo-diff-line add whitespace-only" data-old="1" data-new="1">a b</span></pre>`
+	n, _ = html.Parse(strings.NewReader(markup))
+	hidden := Render(n, Options{Width: 80, Document: true, HideWhitespace: true})
+	if strings.Contains(strings.Join(hidden.Plain, "\n"), "−") || strings.Contains(strings.Join(hidden.Plain, "\n"), "+") {
+		t.Fatalf("whitespace pair markers remained: %q", hidden.Plain)
+	}
+}
+
+func TestDiffMissingLineNumbersAreBlank(t *testing.T) {
+	markup := `<pre class="bobo-diff"><span class="bobo-diff-line add" data-old="0" data-new="8" data-pair="0">new</span>
+<span class="bobo-diff-line del" data-old="4" data-new="0" data-pair="0">old</span></pre>`
+	for _, split := range []bool{false, true} {
+		n, err := html.Parse(strings.NewReader(markup))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := Render(n, Options{Width: 160, Document: true, DiffSplit: split})
+		for _, line := range d.Plain {
+			if strings.Contains(line, "0") {
+				t.Fatalf("split=%v rendered missing line number: %q", split, line)
+			}
+		}
+	}
+}
+
 func TestAnchors(t *testing.T) {
 	doc := renderSource(t, "a\n"+strings.Repeat("x", 40)+"\nc\n", Options{Width: 24})
 	if doc.Anchors["L1"] != 0 || doc.Anchors["L2"] != 1 || doc.Anchors["L3"] != 3 {

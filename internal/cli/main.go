@@ -52,6 +52,9 @@ func run(args []string, version string) error {
 	if err != nil {
 		return err
 	}
+	if opts.stdinDir != "" {
+		defer os.RemoveAll(opts.stdinDir)
+	}
 	switch opts.command {
 	case commandHelp:
 		return nil
@@ -190,7 +193,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
 		History:   openHistory(opts.private),
 		Archive:   archives.Closest,
-		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value,
+		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value, DiffPalette: cfg.diffPalette.value,
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: opts.startTour,
 		Commands: cfg.commands, Opener: cfg.opener.value,
@@ -428,7 +431,7 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 	if do.sel != nil {
 		res = parsed.RenderSelect(*do.sel, width, false)
 	} else {
-		res = parsed.Render(mode, width, false)
+		res = parsed.RenderPalette(mode, width, false, do.diffPalette)
 	}
 	if res.DocType == docs.HTML && botcheck.BlockedHTML(res.Title, res.Plain, parsed.Source()) {
 		return res, cliError{5, errBotCheck}
@@ -517,6 +520,7 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 
 // dumpOpts narrows what -dump prints.
 type dumpOpts struct {
+	diffPalette   string
 	links         bool
 	linksOnly     bool
 	sel           *reader.Selector // nil: the whole page or article
@@ -782,7 +786,7 @@ func plainDump(res *reader.Result, withLinks bool) string {
 	if withLinks && len(res.Links) > 0 {
 		sb.WriteString("\nLinks:\n")
 		for _, l := range res.Links {
-			fmt.Fprintf(&sb, "[%d] %s\n", l.N, l.URL)
+			fmt.Fprintf(&sb, "[%d] %s\n", l.N, dumpLinkTarget(res, l.URL, l.Text))
 		}
 	}
 	return sb.String()
@@ -792,9 +796,29 @@ func plainDump(res *reader.Result, withLinks bool) string {
 func linksDump(res *reader.Result) string {
 	var sb strings.Builder
 	for _, l := range res.Links {
-		sb.WriteString(strings.TrimRight(fmt.Sprintf("%d %s %s", l.N, l.URL, l.Text), " ") + "\n")
+		target := dumpLinkTarget(res, l.URL, l.Text)
+		sb.WriteString(strings.TrimRight(fmt.Sprintf("%d %s %s", l.N, target, l.Text), " ") + "\n")
 	}
 	return sb.String()
+}
+
+func dumpLinkTarget(res *reader.Result, target, text string) string {
+	for _, prefix := range []string{"bobo-diff-file:", "bobo-diff-expand:"} {
+		if strings.HasPrefix(target, prefix) {
+			idx, err := strconv.Atoi(strings.TrimPrefix(target, prefix))
+			if err == nil && res != nil {
+				if p := res.Diff(); p != nil && idx >= 0 && idx < len(p.Files) {
+					f := p.Files[idx]
+					if f.NewPath != "" {
+						return f.NewPath
+					}
+					return f.OldPath
+				}
+			}
+			return text
+		}
+	}
+	return target
 }
 
 func writeLinksOnly(w io.Writer, res *reader.Result) error {
@@ -915,12 +939,32 @@ type dumpJSON struct {
 	DocType string `json:"doc_type,omitempty"`
 	Pages   int    `json:"pages,omitempty"`
 	// Programming language of a source document, as [lsp] keys name it.
-	SourceLang string `json:"source_lang,omitempty"`
+	SourceLang string    `json:"source_lang,omitempty"`
+	Diff       *dumpDiff `json:"diff,omitempty"`
 	// Present only on a disk cache hit; fetched_at is the original capture.
 	Cached    bool      `json:"cached,omitempty"`
 	FetchedAt time.Time `json:"fetched_at,omitzero"`
 	// Present only with -controls.
 	Controls *[]dumpControl `json:"controls,omitempty"`
+}
+type dumpDiff struct {
+	Files []dumpDiffFile `json:"files"`
+}
+type dumpDiffFile struct {
+	OldPath   string         `json:"old_path"`
+	NewPath   string         `json:"new_path"`
+	Status    string         `json:"status"`
+	Added     int            `json:"added"`
+	Deleted   int            `json:"deleted"`
+	Generated bool           `json:"generated"`
+	Hunks     []dumpDiffHunk `json:"hunks"`
+}
+type dumpDiffHunk struct {
+	Header   string `json:"header"`
+	OldStart int    `json:"old_start"`
+	OldLines int    `json:"old_lines"`
+	NewStart int    `json:"new_start"`
+	NewLines int    `json:"new_lines"`
 }
 type dumpFeed struct {
 	URL   string `json:"url"`
@@ -955,6 +999,19 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 		out.SiteRule = "" // site rules do not apply to documents
 		out.DocType, out.Pages, out.SourceLang = res.DocType.String(), res.Pages, res.Lang()
 	}
+	if res.DocType == docs.Diff {
+		if p := res.Diff(); p != nil {
+			d := &dumpDiff{}
+			for _, f := range p.Files {
+				jf := dumpDiffFile{OldPath: f.OldPath, NewPath: f.NewPath, Status: f.Status, Added: f.Added, Deleted: f.Deleted, Generated: f.Generated}
+				for _, h := range f.Hunks {
+					jf.Hunks = append(jf.Hunks, dumpDiffHunk{Header: fmt.Sprintf("@@ -%d,%d +%d,%d @@ %s", h.OldStart, h.OldLines, h.NewStart, h.NewLines, h.Section), OldStart: h.OldStart, OldLines: h.OldLines, NewStart: h.NewStart, NewLines: h.NewLines})
+				}
+				d.Files = append(d.Files, jf)
+			}
+			out.Diff = d
+		}
+	}
 	if archiveTimestamp != "" {
 		out.ArchivedFrom, out.ArchiveTimestamp = requested, archiveTimestamp
 	}
@@ -965,6 +1022,11 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 	meta := res.Metadata()
 	out.Excerpt, out.SiteName, out.Lang, out.PublishedTime = meta.Excerpt, meta.SiteName, meta.Lang, meta.PublishedTime
 	md := markdownDump(res)
+	for _, l := range res.Links {
+		if strings.HasPrefix(l.URL, "bobo-diff-file:") || strings.HasPrefix(l.URL, "bobo-diff-expand:") {
+			md = strings.ReplaceAll(md, l.URL, dumpLinkTarget(res, l.URL, l.Text))
+		}
+	}
 	out.EstTokens = len(md) / 4
 	m := pageLines(md, do.paging.offset, do.paging.limit)
 	t := pageLines(out.Text, do.paging.offset, do.paging.limit)
@@ -978,7 +1040,7 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 		out.TextNextOffset = &t.end
 	}
 	for _, l := range res.Links {
-		out.Links = append(out.Links, dumpLink{l.N, l.URL, l.Text})
+		out.Links = append(out.Links, dumpLink{l.N, dumpLinkTarget(res, l.URL, l.Text), l.Text})
 	}
 	if do.controls {
 		cs := pageControls(res, page.Fields)

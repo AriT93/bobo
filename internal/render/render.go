@@ -30,6 +30,8 @@ type Doc struct {
 	Plain        []string // the same lines without styling, for search
 	Links        []Link   // Links[i].N == i+1
 	PageHeadings []int    // PDF page heading line indexes
+	FileLines    []int
+	HunkLines    []int
 	// Anchors maps a fragment name to the first line at or after its
 	// target: element ids and <a name>, and L1, L2... for source lines.
 	Anchors map[string]int
@@ -64,11 +66,15 @@ type Options struct {
 	Color bool
 	// TableWidth lets interactive tables use space to the right of the text
 	// column. Zero keeps tables within Width and allows the per-row fallback.
-	TableWidth int
-	Org        bool                 // emit Org headings, lists, blocks, and inline links
-	PDF        bool                 // preserve PDF page headings and links in layout blocks
-	Document   bool                 // rich Markdown or Org reader view
-	Profile    colorprofile.Profile // syntax highlighting palette
+	TableWidth     int
+	Org            bool                 // emit Org headings, lists, blocks, and inline links
+	PDF            bool                 // preserve PDF page headings and links in layout blocks
+	Document       bool                 // rich Markdown or Org reader view
+	Profile        colorprofile.Profile // syntax highlighting palette
+	DiffPalette    string               // red-green or blue-orange
+	DiffExpanded   map[int]bool
+	DiffSplit      bool
+	HideWhitespace bool
 	// A non-nil map selects Markdown and supplies link numbers from the plain view.
 	MarkdownLinks map[string]int
 	// Image, when set, draws images inline (e.g. Kitty placeholders).

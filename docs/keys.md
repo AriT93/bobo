@@ -14,10 +14,15 @@ A test checks that every key in that help screen appears here.
 | `L` | Forward. |
 | `B` | Sign in on the current page in visible Chrome. Requires a persistent profile. Closing Chrome reloads the page in bobo. |
 | `R` | Fetch a fresh copy. Works only online. |
-| `r` | Toggle reader and page view. For Markdown, Org and source code, toggle the formatted document and its plain source. |
+| `r` | Toggle reader and page view. For Markdown, Org, source code and diffs, toggle formatted content and raw text. |
 | `A` | Open the Wayback copy of the selected link or the current page. |
 | `esc` | Cancel a load. Stop waiting for sign-in. Clear the selection. |
 | `]]`, `[[` | Follow the next or previous page. Press the bracket twice within 500 ms. In a PDF, jump to the next or previous page heading. |
+| `]]`, `[[` in a diff | Jump to the next or previous file. |
+| `}`, `{` in a diff | Jump to the next or previous change hunk. |
+| `F` in a diff | Pick a file by typing to filter, then press `enter`. |
+| `s` in a diff | Toggle split and unified layout. |
+| `W` in a diff | Hide or show whitespace-only changes. |
 
 ## Scroll
 

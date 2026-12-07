@@ -4,6 +4,7 @@ package reader
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,6 +15,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/render"
 )
@@ -174,6 +176,13 @@ func (r *Result) Source() string {
 	return r.parsed.info.Source
 }
 
+func (r *Result) Diff() *diffdoc.Patch {
+	if r.parsed == nil {
+		return nil
+	}
+	return r.parsed.info.Diff
+}
+
 // Lang returns the language alias of a source document, such as "go", or "".
 func (r *Result) Lang() string {
 	if r.parsed == nil {
@@ -246,9 +255,17 @@ func (p *Parsed) Render(mode Mode, width int, color bool) *Result {
 	return p.render(mode, render.Options{Width: width, Base: p.base, Color: color})
 }
 
+func (p *Parsed) RenderPalette(mode Mode, width int, color bool, palette string) *Result {
+	return p.render(mode, render.Options{Width: width, Base: p.base, Color: color, DiffPalette: palette})
+}
+
 // RenderView renders the interactive view with optional images and room for wide tables.
 func (p *Parsed) RenderView(mode Mode, width, tableWidth int, img render.ImageFunc, profile colorprofile.Profile) *Result {
 	return p.render(mode, render.Options{Width: width, TableWidth: tableWidth, Base: p.base, Color: true, Image: img, Profile: profile})
+}
+
+func (p *Parsed) RenderViewDiff(mode Mode, width, tableWidth int, img render.ImageFunc, profile colorprofile.Profile, palette string, expanded map[int]bool, split, hideWhitespace bool) *Result {
+	return p.render(mode, render.Options{Width: width, TableWidth: tableWidth, Base: p.base, Color: true, Image: img, Profile: profile, DiffPalette: palette, DiffExpanded: expanded, DiffSplit: split, HideWhitespace: hideWhitespace})
 }
 
 // RenderOrg renders the selected view without terminal wrapping or styling.
@@ -282,7 +299,20 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 
 func (p *Parsed) result(root *html.Node, opts render.Options, title, byline string, mode Mode) *Result {
 	opts.PDF = p.info.Kind == docs.PDF
-	return &Result{Doc: render.Render(root, opts), Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep, DocType: p.info.Kind, Pages: p.info.Meta.Pages}
+	doc := render.Render(root, opts)
+	if p.info.Kind == docs.Diff {
+		for k, v := range doc.Anchors {
+			if strings.HasPrefix(k, "diff-file-") {
+				doc.FileLines = append(doc.FileLines, v)
+			}
+			if strings.HasPrefix(k, "diff-hunk-") {
+				doc.HunkLines = append(doc.HunkLines, v)
+			}
+		}
+		slices.Sort(doc.FileLines)
+		slices.Sort(doc.HunkLines)
+	}
+	return &Result{Doc: doc, Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep, DocType: p.info.Kind, Pages: p.info.Meta.Pages}
 }
 
 // Selector is a compiled CSS selector for RenderSelect.

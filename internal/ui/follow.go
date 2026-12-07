@@ -20,6 +20,10 @@ func (m *Model) followPage(key string) tea.Cmd {
 		m.jumpPDFPage(key)
 		return nil
 	}
+	if m.cur != nil && m.cur.res.DocType == docs.Diff {
+		m.jumpDiff(key, "file")
+		return nil
+	}
 	label := "next page"
 	if key == "[" {
 		label = "previous page"
@@ -38,6 +42,34 @@ func (m *Model) followPage(key string) tea.Cmd {
 	cmd := m.load(url, false)
 	m.followedPage = label + " " + url
 	return cmd
+}
+
+func (m *Model) jumpDiff(key, kind string) {
+	lines := m.cur.res.FileLines
+	label := "file"
+	if kind == "hunk" {
+		lines = m.cur.res.HunkLines
+		label = "change"
+	}
+	header := m.headerLines()
+	y := m.vp.YOffset() - header
+	next := -1
+	for _, line := range lines {
+		if (key == "]" || key == "}") && line > y {
+			next = line
+			break
+		}
+		if (key == "[" || key == "{") && line < y {
+			next = line
+		}
+	}
+	if next < 0 {
+		m.setStatus("no next "+label, false)
+		return
+	}
+	m.selected = 0
+	m.refresh()
+	m.vp.SetYOffset(next + header)
 }
 
 func (m *Model) jumpPDFPage(key string) {
@@ -68,6 +100,9 @@ func (m Model) followMatches() []render.Link {
 		return nil
 	}
 	links := m.cur.res.Links
+	if m.inputKind == inputDiffFiles {
+		links = slices.DeleteFunc(slices.Clone(links), func(l render.Link) bool { return !strings.HasPrefix(l.URL, "bobo-diff-file:") })
+	}
 	query := strings.ToLower(strings.TrimSpace(m.input.Value()))
 	if query == "" {
 		return links
@@ -122,7 +157,7 @@ func (m *Model) editInput(msg tea.Msg) tea.Cmd {
 	before := m.input.Value()
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
-	if m.inputKind == inputFollow && m.input.Value() != before {
+	if (m.inputKind == inputFollow || m.inputKind == inputDiffFiles) && m.input.Value() != before {
 		m.followCursor = 0
 	}
 	return cmd
@@ -146,7 +181,10 @@ func (m Model) followView() string {
 	for i, link := range matches[start:min(start+height, len(matches))] {
 		row := fmt.Sprintf("  %d %s", link.N, link.Text)
 		if link.URL != "" {
-			row += "  " + link.URL
+			target := m.linkLabel(link)
+			if target != link.Text {
+				row += "  " + target
+			}
 		}
 		if start+i == cursor {
 			row = styleSel.Render(truncate(">"+row[1:], m.width))

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
 	"io"
 	"mime"
 	"net/url"
@@ -26,6 +27,7 @@ const (
 	PDF
 	Source // program source, shown with syntax highlighting
 	Man    // roff man page, formatted by mandoc or groff
+	Diff   // unified diff or patch
 )
 
 // String returns the JSON name: "html", "markdown", "org", "pdf", "source"
@@ -42,6 +44,8 @@ func (k Kind) String() string {
 		return "source"
 	case Man:
 		return "man"
+	case Diff:
+		return "diff"
 	}
 	return "html"
 }
@@ -74,6 +78,8 @@ func Detect(rawURL, mimeType string) Kind {
 		return PDF
 	case "application/x-troff-man", "text/troff", "text/x-troff-man":
 		return Man
+	case "text/x-diff", "text/x-patch":
+		return Diff
 	case "", "text/plain", "application/octet-stream", "binary/octet-stream":
 		return ByExtension(rawURL)
 	}
@@ -99,6 +105,8 @@ func ByExtension(rawURL string) Kind {
 		return Org
 	case ".pdf":
 		return PDF
+	case ".diff", ".patch":
+		return Diff
 	}
 	if isManPath(p) {
 		return Man
@@ -199,7 +207,7 @@ func LoadStream(ctx context.Context, kind Kind, body io.Reader, base *url.URL, o
 // HasSource reports whether a document of kind keeps its original text in
 // Info.Source: Markdown, Org, program source and man pages.
 func HasSource(kind Kind) bool {
-	return kind == Markdown || kind == Org || kind == Source || kind == Man
+	return kind == Markdown || kind == Org || kind == Source || kind == Man || kind == Diff
 }
 
 // Info describes a converted document. The zero value is an HTML page.
@@ -207,6 +215,7 @@ type Info struct {
 	Kind   Kind
 	Meta   Meta
 	Source string // original text of a Markdown, Org, source or man page document
+	Diff   *diffdoc.Patch
 }
 
 // Load converts body of the given kind to an HTML page and describes it.
@@ -216,6 +225,16 @@ func Load(kind Kind, body []byte, base *url.URL) (string, Info, error) {
 		return "", Info{}, err
 	}
 	info := Info{Kind: kind, Meta: meta}
+	if kind == Diff {
+		info.Diff, _ = diffdoc.Parse(body)
+		if info.Diff != nil {
+			for i := range info.Diff.Files {
+				if containsGeneratedHeader(info.Diff.Files[i]) {
+					info.Diff.Files[i].Generated = true
+				}
+			}
+		}
+	}
 	if kind == Man {
 		// The page view and the disk cache keep the roff, not gzip.
 		if body, err = ManBody(body); err != nil {
