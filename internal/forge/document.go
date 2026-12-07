@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"time"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/ari/bobo/internal/localgit"
 )
 
 // Document loads and converts a forge URL. A supplied client seam keeps callers and tests independent of networking.
@@ -47,6 +49,20 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 		versions, err := client.Versions(ctx, r)
 		if err != nil {
 			return nil, true, err
+		}
+		if since := u.Query().Get("bobo-since"); since != "" {
+			for _, v := range versions {
+				if v.Before != since {
+					continue
+				}
+				dir, _ := os.Getwd()
+				if repo, openErr := localgit.Open(ctx, dir); openErr == nil && repo.HasCommit(ctx, pr.Base.SHA) && repo.HasCommit(ctx, v.Before) && repo.HasCommit(ctx, pr.Head.SHA) {
+					entries, rangeErr := repo.RangeDiff(ctx, pr.Base.SHA+".."+v.Before, pr.Base.SHA+".."+pr.Head.SHA)
+					if rangeErr == nil {
+						return localRangeDiffPage(raw, entries), true, nil
+					}
+				}
+			}
 		}
 		meta.Title = pr.Title
 		pm := &docs.PRMeta{URL: client.WebURL(Ref{Host: r.Host, Owner: r.Owner, Repo: r.Repo, Kind: KindPR, Number: r.Number}), Title: pr.Title, State: pr.State, Author: pr.Author, Base: pr.Base.Ref, Head: pr.Head.Ref}
@@ -151,6 +167,22 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 	content, _, _ := docs.Convert(docs.Diff, body, u)
 	return &browser.Page{URL: raw, Title: meta.Title, HTML: prefix + markdownBody(content), Doc: info, Settled: true, Elapsed: time.Since(start)}, true, nil
 }
+
+func localRangeDiffPage(raw string, entries []localgit.RangeDiffEntry) *browser.Page {
+	var b strings.Builder
+	b.WriteString("# Changes since this PR version\n\n")
+	for _, e := range entries {
+		fmt.Fprintf(&b, "## %s: %s\n\n", e.Status, e.Subject)
+		if e.Interdiff != "" {
+			b.WriteString("```diff\n" + e.Interdiff + "```\n\n")
+		}
+	}
+	u, _ := url.Parse(raw)
+	htmlText, info, _ := docs.Load(docs.Markdown, []byte(b.String()), u)
+	info.Meta.Title = "PR changes since version"
+	return &browser.Page{URL: raw, Title: info.Meta.Title, HTML: htmlText, Doc: info, Settled: true}
+}
+
 func dateText(t time.Time) string {
 	if t.IsZero() {
 		return "date unknown"

@@ -248,6 +248,7 @@ type Model struct {
 	tourLen int // queued tour items, as of the last read
 
 	cmdPrefix bool        // ! was pressed; a digit runs a command
+	gitPrefix bool        // g was pressed for a local-git key sequence
 	cmdRun    *runningCmd // non-interactive command in flight
 	cmdSeq    int
 
@@ -1050,6 +1051,23 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if key == "ctrl+c" && m.cancelCommand() {
 		return m, nil
 	}
+	if m.gitPrefix {
+		m.gitPrefix = false
+		if key == "l" {
+			return m, m.localGitURL(true)
+		}
+		if key == "g" {
+			m.vp.GotoTop()
+			return m, nil
+		}
+		m.setStatus("", false)
+		return m.updateKey(msg)
+	}
+	if key == "g" && !m.visual.active {
+		m.gitPrefix = true
+		m.vp.GotoTop()
+		return m, nil
+	}
 	if m.cmdPrefix {
 		m.cmdPrefix = false
 		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
@@ -1146,6 +1164,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case "i":
 		m.openInfo()
+	case "D":
+		return m, m.localGitURL(false)
 	case "s":
 		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
 			if m.textWidth() < 140 {
@@ -1644,6 +1664,9 @@ func (m Model) View() tea.View {
 			right += fmt.Sprintf(" %3.0f%%", m.vp.ScrollPercent()*100)
 		}
 		left := m.status
+		if repo := m.localGitStatus(); repo != "" {
+			left = repo + " · " + left
+		}
 		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.PDF && !m.statusErr {
 			pages := fmt.Sprintf("PDF · %d pages", m.cur.res.Pages)
 			if left != "" {
@@ -1741,6 +1764,9 @@ const helpText = `Keys
   F                filter and jump to a file in a diff
   s                toggle split / unified diff view (split needs 140 columns)
   W                hide / show whitespace-only diff changes
+  J / K            next / previous commit in a local git range
+  p                pick a local commit or PR version
+  D                show local file or repository changes; gl opens file history
   enter            open the selected link or control
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
@@ -1757,6 +1783,7 @@ const helpText = `Keys
   h j k l          move the cursor; w b e words; 0 $ line edges
   gg G             cursor to top / bottom; ctrl+d ctrl+u half page; / moves to a find
   gd               in source code, go to the definition under the visual cursor
+  gb               open the commit that last changed a local source line
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set
   a                append selection as an Org quote to the inbox file

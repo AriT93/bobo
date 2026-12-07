@@ -10,6 +10,20 @@ list. At 140 columns or wider, bobo uses a split view; `s` toggles it, and `W`
 hides or shows whitespace-only changes. Generated files start collapsed and
 expand when you select the expand link and press `enter`.
 
+### Local git
+
+Open `git:HEAD`, `git:SHA`, `git:main..HEAD` or `git:A...B` to review local
+commits and ranges. Range pages list commits first and then their changes;
+`J` and `K` step through the commits. `git:log/PATH` opens a file's history;
+add `?rev=REV` to limit it to a revision (an `@` in the path stays literal).
+Select a commit to see its patch. `git:SHA?path=PATH` limits a commit to one
+file. `D` opens uncommitted changes for a local file, or all repository
+changes from a directory page; `gl` opens file history. In cursor mode, `gb`
+opens the commit that last changed a source line. Local PR branches can be
+compared with `git:range-diff/OLD_BASE..OLD_HEAD///NEW_BASE..NEW_HEAD`.
+These views read the repository without changing refs or the worktree. `r`
+shows the raw patch text.
+
 ### Pull requests and commits
 
 Open a GitHub, GitHub Enterprise, or Forgejo pull request, commit, or compare URL
@@ -30,8 +44,9 @@ token_env = "FORGEJO_TOKEN"
 
 For a force-pushed PR, version links compare the previous head with the current
 head. A rebase can make that comparison include changes from the base branch.
-Forgejo does not provide arbitrary range diffs, so its version link explains that
-a local checkout is needed.
+When the PR base and both heads are present in the current checkout, bobo uses
+local range-diff. Otherwise it uses the forge's range diff, or explains when
+the forge cannot provide one.
 
 This guide covers everyday use of the interactive reader. For every key,
 see [keys.md](keys.md). For the config file, see [config.md](config.md).

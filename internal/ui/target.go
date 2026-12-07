@@ -55,7 +55,7 @@ func Normalize(in string) string {
 	if u, err := url.Parse(in); err == nil && u.Scheme != "" && u.Opaque == "" && u.Host != "" {
 		return in
 	}
-	for _, scheme := range []string{"about:", "data:", "file:", "man:"} {
+	for _, scheme := range []string{"about:", "data:", "file:", "man:", "git:"} {
 		if strings.HasPrefix(strings.ToLower(in), scheme) {
 			return in
 		}

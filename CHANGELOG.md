@@ -11,6 +11,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Forge pull request overviews and diffs for GitHub, GitHub Enterprise and Forgejo, with commit/version navigation and read-only review handoff.
 - Structured readable views for `.diff` and `.patch` files, unified diffs piped on stdin, generated-file expansion, file/hunk navigation, split and unified layouts, whitespace filtering, and `-dump -json` diff details. The `[diff] palette` setting supports red/green and blue/orange colors.
+- Local `git:` commit, range, file-history, and range-diff views; repository status and working-tree diffs.
 
 ## [0.3.0] - 2026-12-06
 

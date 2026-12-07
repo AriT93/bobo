@@ -16,6 +16,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/ari/bobo/internal/localgit"
 )
 
 // ErrTooLarge marks a document over docs.MaxSize.
@@ -32,6 +33,10 @@ func LocalDocument(rawURL string) (*Page, bool, error) {
 // LocalDocumentWithOptions also supplies cancellation and converter options.
 func LocalDocumentWithOptions(ctx context.Context, rawURL string, opts docs.Options) (p *Page, ok bool, err error) {
 	u, err := url.Parse(rawURL)
+	if err == nil && strings.EqualFold(u.Scheme, "git") {
+		p, err := loadGitPage(ctx, rawURL)
+		return p, true, err
+	}
 	if err == nil && strings.EqualFold(u.Scheme, "man") {
 		p, err := loadManPage(ctx, rawURL)
 		return p, true, err
@@ -67,6 +72,123 @@ func LocalDocumentWithOptions(ctx context.Context, rawURL string, opts docs.Opti
 	}
 	p.Elapsed = time.Since(start)
 	return p, true, nil
+}
+
+func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
+	ref, ok := localgit.ParseURL(rawURL)
+	if !ok {
+		return nil, fmt.Errorf("invalid git URL")
+	}
+	dir := ref.Repo
+	if dir == "" {
+		var err error
+		dir, err = os.Getwd()
+		if err != nil {
+			return nil, err
+		}
+	}
+	repo, err := localgit.Open(ctx, dir)
+	if err != nil {
+		return nil, fmt.Errorf("not a git repository")
+	}
+	var body []byte
+	title := ""
+	meta := docs.Meta{CommitIndex: -1}
+	kind := docs.Diff
+	repoQuery := "?repo=" + url.QueryEscape(repo.Root)
+	overview := ""
+	switch ref.Kind {
+	case "workdiff":
+		body, err = repo.DiffWorktreePath(ctx, ref.Path)
+		title = "Working changes"
+	case "commit":
+		if ref.Path != "" {
+			body, err = repo.DiffCommitPath(ctx, ref.A, ref.Path)
+		} else {
+			body, err = repo.DiffCommit(ctx, ref.A)
+		}
+		title = "Commit " + ref.A
+		if ref.Range != "" {
+			parts := strings.SplitN(ref.Range, "..", 2)
+			if len(parts) == 2 {
+				if commits, e := repo.Commits(ctx, parts[0], parts[1]); e == nil {
+					for i, c := range commits {
+						meta.Commits = append(meta.Commits, docs.CommitNav{URL: "git:" + c.SHA + "?repo=" + url.QueryEscape(repo.Root) + "&range=" + url.QueryEscape(ref.Range), Label: c.SHA[:min(12, len(c.SHA))]})
+						if c.SHA == ref.A {
+							meta.CommitIndex = i
+						}
+					}
+				}
+			}
+		}
+	case "range":
+		var commits []localgit.Commit
+		commits, err = repo.Commits(ctx, ref.A, ref.B)
+		if err == nil {
+			var b, patches strings.Builder
+			b.WriteString("# " + ref.A + ".." + ref.B + "\n\n")
+			for _, c := range commits {
+				commitURL := "git:" + c.SHA + repoQuery + "&range=" + url.QueryEscape(ref.A+".."+ref.B)
+				meta.Commits = append(meta.Commits, docs.CommitNav{URL: commitURL, Label: c.SHA[:min(12, len(c.SHA))]})
+				fmt.Fprintf(&b, "- [%s](%s) %s — %s\n", c.SHA[:min(12, len(c.SHA))], commitURL, c.Subject, c.Author)
+			}
+			for _, c := range commits {
+				patch, e := repo.DiffCommit(ctx, c.SHA)
+				if e != nil {
+					err = e
+					break
+				}
+				patches.Write(patch)
+			}
+			overview, body = b.String(), []byte(patches.String())
+		}
+		title = "Range " + ref.A + ".." + ref.B
+	case "triple":
+		body, err = repo.DiffTriple(ctx, ref.A, ref.B)
+		title = "Diff " + ref.A + "..." + ref.B
+	case "log":
+		kind = docs.Markdown
+		var commits []localgit.Commit
+		if ref.Rev == "" {
+			commits, err = repo.FileHistory(ctx, ref.Path)
+		} else {
+			commits, err = repo.FileHistoryAt(ctx, ref.Rev, ref.Path)
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "# History: %s\n\n", ref.Path)
+		for _, c := range commits {
+			fmt.Fprintf(&b, "- [%s](git:%s?path=%s&repo=%s) %s — %s (%s)\n", c.SHA[:min(12, len(c.SHA))], c.SHA, url.QueryEscape(ref.Path), url.QueryEscape(repo.Root), c.Subject, c.Author, c.Date.Format("2006-01-02"))
+		}
+		body = []byte(b.String())
+		title = "History: " + ref.Path
+	case "range-diff":
+		kind = docs.Markdown
+		var entries []localgit.RangeDiffEntry
+		entries, err = repo.RangeDiff(ctx, ref.A, ref.B)
+		var b strings.Builder
+		b.WriteString("# Range diff\n\n")
+		for _, e := range entries {
+			fmt.Fprintf(&b, "## %s: %s\n\n%s\n", e.Status, e.Subject, e.Interdiff)
+		}
+		body = []byte(b.String())
+		title = "Range diff"
+	default:
+		err = fmt.Errorf("unsupported git URL")
+	}
+	if err != nil {
+		return nil, err
+	}
+	u, _ := url.Parse(rawURL)
+	html, info, err := docs.Load(kind, body, u)
+	if err != nil {
+		return nil, err
+	}
+	info.Meta.Title, info.Meta.Commits, info.Meta.CommitIndex = title, meta.Commits, meta.CommitIndex
+	if overview != "" {
+		summary, _, _ := docs.Convert(docs.Markdown, []byte(overview), u)
+		html = summary + html
+	}
+	return &Page{URL: rawURL, Title: title, HTML: html, Doc: info, Settled: true}, nil
 }
 
 // loadManPage finds and formats the page a man: URL names. The page keeps
