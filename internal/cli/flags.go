@@ -396,7 +396,8 @@ func parseOptions(args []string) (options, error) {
 
 	opts.command, opts.json = commandDump, *jsonOut
 	opts.dump = dumpOpts{
-		links: *links, linksOnly: *linksOnly, sel: sel, capture: client,
+		diffPalette: cfg.diffPalette.value,
+		links:       *links, linksOnly: *linksOnly, sel: sel, capture: client,
 		format: *format, archiveMode: *archiveMode, exportDir: cfg.exportDir.value,
 		siteRules: cfg.siteRules, siteOverrides: siteOverrides,
 		paging: dumpPaging{limit: *maxChars, offset: *offset}, requirePDF: pages != nil,

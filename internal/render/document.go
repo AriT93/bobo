@@ -317,12 +317,28 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 				if style == kTodo {
 					bg = "#482126"
 				}
+				if b.opts.DiffPalette == "blue-orange" {
+					bg = "#15344a"
+					if style == kTodo {
+						bg = "#49321d"
+					}
+				}
 				styled.WriteString(lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(colored))
 			} else {
 				styled.WriteString(colored)
 			}
 		}
-		b.emitRaw(gutter+text, b.style(oldNo+" "+newNo+" │ ", kDim)+b.style(mark, style)+" "+styled.String(), nil)
+		marker := b.style(mark, style)
+		if b.opts.DiffPalette == "blue-orange" {
+			c := "#58a6ff"
+			if style == kTodo {
+				c = "#e3a64b"
+			}
+			if b.opts.Color {
+				marker = lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render(mark)
+			}
+		}
+		b.emitRaw(gutter+text, b.style(oldNo+" "+newNo+" │ ", kDim)+marker+" "+styled.String(), nil)
 	}
 }
 

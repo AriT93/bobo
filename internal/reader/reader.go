@@ -246,9 +246,17 @@ func (p *Parsed) Render(mode Mode, width int, color bool) *Result {
 	return p.render(mode, render.Options{Width: width, Base: p.base, Color: color})
 }
 
+func (p *Parsed) RenderPalette(mode Mode, width int, color bool, palette string) *Result {
+	return p.render(mode, render.Options{Width: width, Base: p.base, Color: color, DiffPalette: palette})
+}
+
 // RenderView renders the interactive view with optional images and room for wide tables.
 func (p *Parsed) RenderView(mode Mode, width, tableWidth int, img render.ImageFunc, profile colorprofile.Profile) *Result {
 	return p.render(mode, render.Options{Width: width, TableWidth: tableWidth, Base: p.base, Color: true, Image: img, Profile: profile})
+}
+
+func (p *Parsed) RenderViewPalette(mode Mode, width, tableWidth int, img render.ImageFunc, profile colorprofile.Profile, palette string) *Result {
+	return p.render(mode, render.Options{Width: width, TableWidth: tableWidth, Base: p.base, Color: true, Image: img, Profile: profile, DiffPalette: palette})
 }
 
 // RenderOrg renders the selected view without terminal wrapping or styling.

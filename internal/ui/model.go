@@ -63,6 +63,7 @@ type Config struct {
 	Mode          reader.Mode
 	MaxWidth      int // startup reading width
 	Center        bool
+	DiffPalette   string
 	SiteRules     siterules.Rules
 	SiteOverrides siterules.Overrides
 	Documents     docs.Options
@@ -445,7 +446,7 @@ func (m *Model) rerender() {
 			drawImage = m.img.fn(maxRows, m.cur.url)
 		}
 		width := m.textWidth()
-		m.cur.res = m.cur.parsed.RenderView(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage, m.profile)
+		m.cur.res = m.cur.parsed.RenderViewPalette(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage, m.profile, m.cfg.DiffPalette)
 	}
 	if m.selected > len(m.cur.res.Links) {
 		m.selected = 0

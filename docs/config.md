@@ -37,6 +37,9 @@ inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
 inbox_via_emacs = false     # append through emacsclient --eval
 wait_login = "2m"      # watch a sign-in page this long; -wait-login, $BOBO_WAIT_LOGIN
 
+[diff]
+palette = "red-green" # red-green or blue-orange
+
 [secrets]
 provider = "auto"      # -secrets-provider, $BOBO_SECRETS_PROVIDER
 
@@ -86,6 +89,11 @@ In `profile`, `export_dir` and `inbox`, a leading `~/` means your home
 directory.
 
 ## `[general]`
+
+## `[diff]`
+
+`palette` selects the added and removed line colors. Use `red-green` (the
+default) or `blue-orange` for an alternate palette.
 
 | Key | Type | Default | Flag | Environment | Meaning |
 |---|---|---|---|---|---|

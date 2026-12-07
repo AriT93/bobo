@@ -190,7 +190,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
 		History:   openHistory(opts.private),
 		Archive:   archives.Closest,
-		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value,
+		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value, DiffPalette: cfg.diffPalette.value,
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: opts.startTour,
 		Commands: cfg.commands, Opener: cfg.opener.value,
@@ -428,7 +428,7 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 	if do.sel != nil {
 		res = parsed.RenderSelect(*do.sel, width, false)
 	} else {
-		res = parsed.Render(mode, width, false)
+		res = parsed.RenderPalette(mode, width, false, do.diffPalette)
 	}
 	if res.DocType == docs.HTML && botcheck.BlockedHTML(res.Title, res.Plain, parsed.Source()) {
 		return res, cliError{5, errBotCheck}
@@ -517,6 +517,7 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 
 // dumpOpts narrows what -dump prints.
 type dumpOpts struct {
+	diffPalette   string
 	links         bool
 	linksOnly     bool
 	sel           *reader.Selector // nil: the whole page or article
