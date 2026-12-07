@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,55 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/docs"
 )
+
+func TestLocalGitDocument(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "commit.gpgsign")
+	t.Setenv("GIT_CONFIG_VALUE_0", "false")
+	dir := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		c.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.org", "GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.org", "GIT_AUTHOR_DATE=2020-01-01T00:00:00Z", "GIT_COMMITTER_DATE=2020-01-01T00:00:00Z")
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	run("init")
+	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("one\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	run("add", "--", "file.txt")
+	run("commit", "-m", "first")
+	shaCmd := exec.Command("git", "-C", dir, "rev-parse", "HEAD")
+	sha, err := shaCmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rev := strings.TrimSpace(string(sha))
+	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("two\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	run("add", "--", "file.txt")
+	run("commit", "-m", "second")
+	repoQuery := "?repo=" + url.QueryEscape(dir)
+	for _, raw := range []string{"git:HEAD" + repoQuery, "git:" + rev + repoQuery, "git:" + rev + "?path=file.txt&repo=" + url.QueryEscape(dir), "git:" + rev + "..HEAD" + repoQuery, "git:log/file.txt" + repoQuery, "git:" + rev + "...HEAD" + repoQuery} {
+		p, ok, err := LocalDocument(raw)
+		if !ok || err != nil {
+			t.Fatalf("LocalDocument(%q): ok=%v err=%v", raw, ok, err)
+		}
+		if (p.Doc.Kind != docs.Diff && p.Doc.Kind != docs.Markdown) || p.HTML == "" {
+			t.Fatalf("bad page for %s: %+v", raw, p)
+		}
+	}
+	if _, ok, err := LocalDocument("git:HEAD?repo=" + url.QueryEscape(t.TempDir())); !ok || err == nil {
+		t.Fatalf("outside repository: ok=%v err=%v", ok, err)
+	}
+}
 
 func docServer() *httptest.Server {
 	mux := http.NewServeMux()

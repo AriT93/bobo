@@ -3,7 +3,7 @@
 bobo renders a page as text in headless Chromium. Use it for pages that need
 JavaScript. For static pages, `curl` is faster (see `docs/agent-eval.md`).
 
-Prefer `-json`. `URL` can be a local file. Markdown, Org, PDF and source files and
+`git:` URLs can inspect local commits, ranges, file history and diffs in read-only mode. Prefer `-json`. `URL` can be a local file. Markdown, Org, PDF and source files and
 URLs are converted to formatted text. JSON then has `doc_type`.
 `-select` and `-links-only` shorten the output. `-page` shows the page view.
 
