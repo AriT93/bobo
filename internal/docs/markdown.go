@@ -161,7 +161,13 @@ func escapeInlineHTML(w io.Writer, src []byte, n ast.Node, entering bool, _ rend
 		return ast.WalkSkipChildren, nil
 	}
 	raw := n.(*ast.RawHTML)
-	_, err := io.WriteString(w, html.EscapeString(raw.Value.Str(src)))
+	value := raw.Value.Str(src)
+	trimmed := strings.ToLower(strings.TrimSpace(value))
+	if trimmed == "<ins>" || trimmed == "</ins>" || trimmed == "<del>" || trimmed == "</del>" {
+		_, err := io.WriteString(w, trimmed)
+		return ast.WalkSkipChildren, err
+	}
+	_, err := io.WriteString(w, html.EscapeString(value))
 	return ast.WalkSkipChildren, err
 }
 

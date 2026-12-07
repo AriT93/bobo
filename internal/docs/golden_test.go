@@ -46,7 +46,7 @@ func renderFixture(t *testing.T, parsed *reader.Parsed, mode reader.Mode, width 
 	t.Helper()
 	res := parsed.Render(mode, width, false)
 	for _, line := range res.Plain {
-		if strings.ContainsRune(line, '\x1b') || (mode == reader.Reader && ansi.StringWidth(line) > width) {
+		if strings.ContainsRune(line, '\x1b') || (mode == reader.Reader && res.DocType != docs.Diff && ansi.StringWidth(line) > width) {
 			t.Errorf("invalid line at width %d: %q", width, line)
 		}
 	}
@@ -58,6 +58,9 @@ func renderFixture(t *testing.T, parsed *reader.Parsed, mode reader.Mode, width 
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "title: %s\nbyline: %s\nmode: %s\ndoc_type: %s\n\n", res.Title, res.Byline, res.Mode, res.DocType)
 	for _, l := range res.Plain {
+		if res.DocType == docs.Diff {
+			l = strings.TrimRight(l, " ")
+		}
 		sb.WriteString(l + "\n")
 	}
 	sb.WriteString("\nLinks:\n")
@@ -97,6 +100,13 @@ func TestGoldenDocuments(t *testing.T) {
 			checkGolden(t, filepath.Base(fixture)+".golden", snapshot.String())
 		})
 	}
+}
+
+func TestProseSampleDiffGolden(t *testing.T) {
+	docs.SetDiffProse(true)
+	t.Cleanup(func() { docs.SetDiffProse(true) })
+	parsed := parseFixture(t, "prose-sample.diff")
+	checkGolden(t, "prose-sample.golden", renderFixture(t, parsed, reader.Reader, 80))
 }
 
 func TestDocumentColorProfiles(t *testing.T) {

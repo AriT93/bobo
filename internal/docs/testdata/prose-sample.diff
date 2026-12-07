@@ -1,0 +1,134 @@
+diff --git a/README.md b/README.md
+index 4bb4da4..7352c2b 100644
+--- a/README.md
++++ b/README.md
+@@ -52,12 +52,27 @@ macOS installer, with Go and the Xcode Command Line Tools:
+ ```
+ 
+ The package is a universal binary for Apple Silicon and Intel. It needs
+-macOS 12 or later and installs `/usr/local/bin/bobo`. Install Chrome or
++macOS 12 or later and installs `/usr/local/bin/bobo` and the `bobo(1)`
++man page. Install Chrome or
+ Chromium separately. To sign it, set `BIN_SIGN_IDENTITY` and
+ `PKG_SIGN_IDENTITY`. `sudo ./packaging/macos/uninstall.sh` removes it.
+ 
+ The version comes from `git describe --tags --always --dirty`.
+ 
++### Shell completion
++
++bobo prints a [carapace](https://carapace.sh) spec. Carapace loads specs
++from its user config directory:
++
++```sh
++# macOS
++bobo -completion carapace > ~/Library/Application\ Support/carapace/specs/bobo.yaml
++# Linux
++bobo -completion carapace > "${XDG_CONFIG_HOME:-$HOME/.config}/carapace/specs/bobo.yaml"
++```
++
++Rerun it after upgrading so new flags complete.
++
+ ## Quick start
+ 
+ ```sh
+@@ -67,6 +82,7 @@ bobo rust borrow checker          # search
+ bobo wk: typewriter               # search Wikipedia
+ bobo README.md                    # read a Markdown file
+ bobo manual.pdf                   # read a PDF
++bobo man:ls                       # read a man page
+ ```
+ 
+ In the reader:
+@@ -125,8 +141,9 @@ As root, for example in a container, add `-no-sandbox`.
+ - [docs/agents.md](docs/agents.md): `-dump`, JSON fields and exit codes
+   for scripts and coding agents.
+ - [docs/release.md](docs/release.md): release steps and Homebrew tap notes.
+-- `man bobo` after installing the Debian package, or
+-  `man packaging/deb/bobo.1`.
++- `man bobo` after installing the Debian package or the macOS installer.
++  The tarballs carry `bobo.1`. In a checkout, `man packaging/deb/bobo.1`
++  or `bobo packaging/deb/bobo.1`.
+ - [docs/linux-checks.md](docs/linux-checks.md): measured performance on
+   the deck. `scripts/measure.sh` reproduces it.
+ - [docs/PLAN.md](docs/PLAN.md): design notes.
+diff --git a/docs/guide.md b/docs/guide.md
+index bed977e..1ac2d86 100644
+--- a/docs/guide.md
++++ b/docs/guide.md
+@@ -128,8 +128,10 @@ not wait.
+ 
+ ### Copy quotes
+ 
+-`v` starts a character selection. `V` starts a line selection. Move with
+-`h j k l`, `w b e` and `0 $`. Then:
++`v` shows a cursor. Move it to where the quote starts with `h j k l`,
++`w b e`, `0 $` or `/`. Nothing is selected yet. Press `v` to start a
++character selection there, or `V` for whole lines, and move to the end.
++`V` from the page selects the top line at once. Then:
+ 
+ - `y` copies plain text.
+ - `Y` copies an Org quote with the title and source URL.
+@@ -340,7 +342,7 @@ Use `$XDG_STATE_HOME/bobo/profile` if set. Keep the profile directory
+ private. It contains session cookies. Sites may require a new sign-in
+ after a move.
+ 
+-## Markdown, Org, source and PDF documents
++## Markdown, Org, source, man page and PDF documents
+ 
+ bobo shows Markdown and Org files as formatted pages. It shows the whole
+ document, without Readability. `r` toggles the source text.
+@@ -408,8 +410,8 @@ A link to another fragment of the same page moves without a reload.
+ 
+ #### Go to definition
+ 
+-In a local source file, press `v`, move the cursor onto a name, and
+-press `gd`. bobo asks a language server where it is defined and opens
++In a local source file, press `v` for a cursor, move it onto a name
++(`/name` is quickest), and press `gd`. Nothing gets selected on the way. bobo asks a language server where it is defined and opens
+ that file at the line. It works on `#include` and `import` lines too,
+ when the server supports it. `H` comes back.
+ 
+@@ -422,7 +424,8 @@ answer can take several seconds while the server loads the project.
+ | C, C++ | `clangd` | `compile_commands.json`, `compile_flags.txt`, `.clangd`, `.git` |
+ | Rust | `rust-analyzer` | `Cargo.toml` |
+ | Python | `pyright-langserver --stdio` | `pyproject.toml`, `setup.py`, `setup.cfg`, `.git` |
+-| TypeScript, JavaScript | `typescript-language-server --stdio` | `tsconfig.json` or `jsconfig.json`, `package.json`, `.git` |
++| TypeScript, JavaScript, JSX | `typescript-language-server --stdio` | `tsconfig.json` or `jsconfig.json`, `package.json`, `.git` |
++| Ruby | `solargraph stdio` | `Gemfile`, `.solargraph.yml`, `.git` |
+ | Zig | `zls` | `build.zig` |
+ | Lua | `lua-language-server` | `.luarc.json`, `.git` |
+ 
+@@ -432,6 +435,25 @@ loads the project's build setup: gopls runs `go list`, which can
+ download the Go toolchain that `go.mod` names. Use `gd` in code you
+ trust.
+ 
++### Man pages
++
++`man:NAME` or `man:NAME(SECTION)` opens the page `man` finds. A local man
++page file opens the same way: `.1` to `.9` with an optional suffix
++(`.3p`), `.n`, `.l`, `.man`, and any of them gzip-compressed.
++
++```sh
++bobo man:ls
++bobo 'man:printf(3)'
++bobo /usr/share/man/man1/ls.1
++```
++
++`mandoc` formats the page. References to other pages, such as `ctype(3)`
++or `git-add(1)`, are numbered links. Without `mandoc`, `groff` formats
++plain text with no links. macOS ships `mandoc`. On Debian, install the
++`mandoc` package for links. `r` shows the roff source. Remote files with
++a man page extension, or the `application/x-troff-man` content type, open
++the same way.
++
+ ### PDFs
+ 
+ bobo opens local PDF files and PDF URLs. It needs Poppler: `pdftotext`
+@@ -540,6 +562,7 @@ fails with "No usable sandbox!".
+ | `-center` | Center the text column. | [Reading width](#reading-width) |
+ | `-chrome PATH` | Chromium or Chrome binary. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
+ | `-colors DEPTH` | Color depth. | [Images and colors](#images-and-colors) |
++| `-completion carapace` | Print a carapace spec and exit. | [README](../README.md#shell-completion) |
+ | `-config PATH` | Config file, or `none`. | [config.md](config.md) |
+ | `-controls` | With `-dump`, list numbered links and form controls. | [agents.md](agents.md#forms-and-controls) |
+ | `-do ACTIONS` | With `-dump`, run actions on the page, then print it. | [agents.md](agents.md#forms-and-controls) |

@@ -1,0 +1,169 @@
+title: Diff
+byline: 
+mode: reader
+doc_type: diff
+
+Diff
+────────────────────────────────────────────────────────────────────────────────
+
+2 files changed: 2 documents (+328 words −91 words)
+
+documents
+────────────────────────────────────────────────────────────────────────────────
+
+• README.md[1] · modified · +87 words −21 words
+• docs/guide.md[2] · modified · +241 words −70 words
+
+README.md · modified · +87 words −21 words
+────────────────────────────────────────────────────────────────────────────────
+
+@@ -52,12 +52,27 @@ macOS installer, with Go and the Xcode Command Line Tools:
+
+52 52 │   ```
+53 53 │
+54 54 │   The package is a universal binary for Apple Silicon and Intel. It needs
+55    │ − macOS 12 or later and installs `/usr/local/bin/bobo`. Install Chrome or
+   55 │ + macOS 12 or later and installs `/usr/local/bin/bobo` and the `bobo(1)`
+   56 │ + man page. Install Chrome or
+56 57 │   Chromium separately. To sign it, set `BIN_SIGN_IDENTITY` and
+57 58 │   `PKG_SIGN_IDENTITY`. `sudo ./packaging/macos/uninstall.sh` removes it.
+58 59 │
+59 60 │   The version comes from `git describe --tags --always --dirty`.
+60 61 │
+   62 │ + ### Shell completion
+   63 │ +
+   64 │ + bobo prints a [carapace](https://carapace.sh) spec. Carapace loads specs
+   65 │ + from its user config directory:
+   66 │ +
+   67 │ + ```sh
+   68 │ + # macOS
+   69 │ + bobo -completion carapace > ~/Library/Application\ Support/carapace/specs/bobo.yaml
+   70 │ + # Linux
+   71 │ + bobo -completion carapace > "${XDG_CONFIG_HOME:-$HOME/.config}/carapace/specs/bobo.yaml"
+   72 │ + ```
+   73 │ +
+   74 │ + Rerun it after upgrading so new flags complete.
+   75 │ +
+61 76 │   ## Quick start
+62 77 │
+63 78 │   ```sh
+
+@@ -67,6 +82,7 @@ bobo rust borrow checker          # search
+
+67 82 │   bobo wk: typewriter               # search Wikipedia
+68 83 │   bobo README.md                    # read a Markdown file
+69 84 │   bobo manual.pdf                   # read a PDF
+   85 │ + bobo man:ls                       # read a man page
+70 86 │   ```
+71 87 │
+72 88 │   In the reader:
+
+@@ -125,8 +141,9 @@ As root, for example in a container, add `-no-sandbox`.
+
+125 141 │ − - [docs/agents.md](docs/agents.md): `-dump`, JSON fields and exit codes
+126 142 │     for scripts and coding agents.
+127 143 │ − - [docs/release.md](docs/release.md): release steps and Homebrew tap notes.
+128     │ − - `man bobo` after installing the Debian package, or
+129     │ −   `man packaging/deb/bobo.1`.
+    144 │ − - `man bobo` after installing the Debian package or the macOS installer.
+    145 │ +   The tarballs carry `bobo.1`. In a checkout, `man packaging/deb/bobo.1`
+    146 │ +   or `bobo packaging/deb/bobo.1`.
+130 147 │ − - [docs/linux-checks.md](docs/linux-checks.md): measured performance on
+131 148 │     the deck. `scripts/measure.sh` reproduces it.
+132 149 │ − - [docs/PLAN.md](docs/PLAN.md): design notes.
+
+docs/guide.md · modified · +241 words −70 words
+────────────────────────────────────────────────────────────────────────────────
+
+@@ -128,8 +128,10 @@ not wait.
+
+128 128 │
+129 129 │   ### Copy quotes
+130 130 │
+131     │ − `v` starts a character selection. `V` starts a line selection. Move with
+132     │ − `h j k l`, `w b e` and `0 $`. Then:
+    131 │ + `v` shows a cursor. Move it to where the quote starts with `h j k l`,
+    132 │ + `w b e`, `0 $` or `/`. Nothing is selected yet. Press `v` to start a
+    133 │ + character selection there, or `V` for whole lines, and move to the end.
+    134 │ + `V` from the page selects the top line at once. Then:
+133 135 │
+134 136 │ − - `y` copies plain text.
+135 137 │ − - `Y` copies an Org quote with the title and source URL.
+
+@@ -340,7 +342,7 @@ Use `$XDG_STATE_HOME/bobo/profile` if set. Keep the profile directory
+
+private. It contains session cookies. Sites may require a new sign-in after a
+move.
+
+Markdown, Org, source{+, man page+} and PDF documents
+────────────────────────────────────────────────────────────────────────────────
+
+bobo shows Markdown and Org files as formatted pages. It shows the whole
+document, without Readability. r toggles the source text.
+
+@@ -408,8 +410,8 @@ A link to another fragment of the same page moves without a reload.
+
+408 410 │
+409 411 │   #### Go to definition
+410 412 │
+411     │ − In a local source file, press `v`, move the cursor onto a name, and
+412     │ − press `gd`. bobo asks a language server where it is defined and opens
+    413 │ + In a local source file, press `v` for a cursor, move it onto a name
+    414 │ + (`/name` is quickest), and press `gd`. Nothing gets selected on the way. bobo asks a language server where it is defined and opens
+413 415 │   that file at the line. It works on `#include` and `import` lines too,
+414 416 │   when the server supports it. `H` comes back.
+415 417 │
+
+@@ -422,7 +424,8 @@ answer can take several seconds while the server loads the project.
+
+422 424 │   | C, C++ | `clangd` | `compile_commands.json`, `compile_flags.txt`, `.clangd`, `.git` |
+423 425 │   | Rust | `rust-analyzer` | `Cargo.toml` |
+424 426 │   | Python | `pyright-langserver --stdio` | `pyproject.toml`, `setup.py`, `setup.cfg`, `.git` |
+425     │ − | TypeScript, JavaScript | `typescript-language-server --stdio` | `tsconfig.json` or `jsconfig.json`, `package.json`, `.git` |
+    427 │ + | TypeScript, JavaScript, JSX | `typescript-language-server --stdio` | `tsconfig.json` or `jsconfig.json`, `package.json`, `.git` |
+    428 │ + | Ruby | `solargraph stdio` | `Gemfile`, `.solargraph.yml`, `.git` |
+426 429 │   | Zig | `zls` | `build.zig` |
+427 430 │   | Lua | `lua-language-server` | `.luarc.json`, `.git` |
+428 431 │
+
+@@ -432,6 +435,25 @@ loads the project's build setup: gopls runs `go list`, which can
+
+432 435 │   download the Go toolchain that `go.mod` names. Use `gd` in code you
+433 436 │   trust.
+434 437 │
+    438 │ + ### Man pages
+    439 │ +
+    440 │ + `man:NAME` or `man:NAME(SECTION)` opens the page `man` finds. A local man
+    441 │ + page file opens the same way: `.1` to `.9` with an optional suffix
+    442 │ + (`.3p`), `.n`, `.l`, `.man`, and any of them gzip-compressed.
+    443 │ +
+    444 │ + ```sh
+    445 │ + bobo man:ls
+    446 │ + bobo 'man:printf(3)'
+    447 │ + bobo /usr/share/man/man1/ls.1
+    448 │ + ```
+    449 │ +
+    450 │ + `mandoc` formats the page. References to other pages, such as `ctype(3)`
+    451 │ + or `git-add(1)`, are numbered links. Without `mandoc`, `groff` formats
+    452 │ + plain text with no links. macOS ships `mandoc`. On Debian, install the
+    453 │ + `mandoc` package for links. `r` shows the roff source. Remote files with
+    454 │ + a man page extension, or the `application/x-troff-man` content type, open
+    455 │ + the same way.
+    456 │ +
+435 457 │   ### PDFs
+436 458 │
+437 459 │   bobo opens local PDF files and PDF URLs. It needs Poppler: `pdftotext`
+
+@@ -540,6 +562,7 @@ fails with "No usable sandbox!".
+
+540 562 │   | `-center` | Center the text column. | [Reading width](#reading-width) |
+541 563 │   | `-chrome PATH` | Chromium or Chrome binary. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
+542 564 │   | `-colors DEPTH` | Color depth. | [Images and colors](#images-and-colors) |
+    565 │ + | `-completion carapace` | Print a carapace spec and exit. | [README](../README.md#shell-completion) |
+543 566 │   | `-config PATH` | Config file, or `none`. | [config.md](config.md) |
+544 567 │   | `-controls` | With `-dump`, list numbered links and form controls. | [agents.md](agents.md#forms-and-controls) |
+545 568 │   | `-do ACTIONS` | With `-dump`, run actions on the page, then print it. | [agents.md](agents.md#forms-and-controls) |
+
+Links:
+[1] bobo-diff-file:0
+[2] bobo-diff-file:1

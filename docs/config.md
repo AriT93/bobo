@@ -39,6 +39,7 @@ wait_login = "2m"      # watch a sign-in page this long; -wait-login, $BOBO_WAIT
 
 [diff]
 palette = "red-green" # red-green or blue-orange
+prose = true           # render document diffs as prose
 
 [secrets]
 provider = "auto"      # -secrets-provider, $BOBO_SECRETS_PROVIDER
@@ -113,6 +114,10 @@ directory.
 
 `palette` selects the added and removed line colors. Use `red-green` (the
 default) or `blue-orange` for an alternate palette.
+
+`prose` renders Markdown, Org, plain text, reStructuredText and AsciiDoc
+changes as formatted prose with word-level changes. It defaults to `true`;
+set it to `false` to use line diffs for documents.
 
 ## `[search]`
 

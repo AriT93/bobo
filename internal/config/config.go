@@ -80,9 +80,10 @@ type General struct {
 	WaitLogin *string `toml:"wait_login"`
 }
 
-// Diff controls the colors used for added and removed lines.
+// Diff controls how diff views are rendered.
 type Diff struct {
 	Palette *string `toml:"palette"`
+	Prose   *bool   `toml:"prose"`
 }
 
 // Secrets holds the password manager preference.

@@ -202,13 +202,17 @@ Install Poppler (`poppler-utils` on Linux or `brew install poppler` on
 macOS). Missing Poppler exits `3`. Use `-pdf-layout` to keep columns in
 tables. The size limit is 100 MiB.
 
-Diff and patch files (`.diff`, `.patch`) render file and hunk summaries with
-added and removed line markers. `-dump` prints the readable view, and
+Diff and patch files (`.diff`, `.patch`) render document changes as prose
+with word-level markers and code changes with added and removed line markers.
+`-dump` prints the readable view, and
 `-dump -json` includes the structured `diff.files` data above. A diff piped
 to `bobo -dump` works as stdin input. In the interactive view, `]]` and `[[`
 move between files, `}` and `{` between hunks, `F` filters the file list,
 `s` toggles split/unified layout, and `W` hides or shows whitespace-only
-changes. `[diff] palette = "blue-orange"` selects the alternate colors.
+changes. Document files retain `added` and `deleted` line counts and also
+include `added_words` and `deleted_words` in `diff.files`. `[diff] palette =
+"blue-orange"` selects the alternate colors; `[diff] prose = false` restores
+line diffs for documents.
 
 ## Cached and offline dumps
 
