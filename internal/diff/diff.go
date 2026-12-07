@@ -32,10 +32,11 @@ type Hunk struct {
 	Lines                                  []Line
 }
 type Line struct {
-	Op           string
-	Text         string
-	OldNo, NewNo int
-	Spans        []Span
+	Op             string
+	Text           string
+	OldNo, NewNo   int
+	Spans          []Span
+	WhitespaceOnly bool
 }
 type Span struct {
 	Text string
@@ -64,12 +65,13 @@ func pairWords(lines []Line) {
 			continue
 		}
 		for j := 0; j < delEnd-start; j++ {
-			oldWords, newWords := wordRE.FindAllString(lines[start+j].Text, -1), wordRE.FindAllString(lines[delEnd+j].Text, -1)
-			if strings.Join(oldWords, "") == strings.Join(newWords, "") {
-				lines[start+j].Op = "context"
-				lines[delEnd+j].Op = "context"
-				continue
+			lines[start+j].NewNo = lines[delEnd+j].NewNo
+			lines[delEnd+j].OldNo = lines[start+j].OldNo
+			if removeWhitespace(lines[start+j].Text) == removeWhitespace(lines[delEnd+j].Text) {
+				lines[start+j].WhitespaceOnly = true
+				lines[delEnd+j].WhitespaceOnly = true
 			}
+			oldWords, newWords := wordRE.FindAllString(lines[start+j].Text, -1), wordRE.FindAllString(lines[delEnd+j].Text, -1)
 			common := make(map[string]int)
 			for _, w := range newWords {
 				common[w]++
@@ -84,6 +86,8 @@ func pairWords(lines []Line) {
 		}
 	}
 }
+
+func removeWhitespace(s string) string { return strings.Join(strings.Fields(s), "") }
 
 func markWords(words, other []string) []Span {
 	counts := map[string]int{}
@@ -288,7 +292,11 @@ func (p *Patch) HTML() string {
 		for hi, h := range f.Hunks {
 			fmt.Fprintf(&b, "<p id=\"diff-hunk-%d-%d\" class=\"bobo-diff-context\">@@ -%d,%d +%d,%d @@ %s</p><pre class=\"bobo-diff\" data-lang=\"%s\">", i, hi, h.OldStart, h.OldLines, h.NewStart, h.NewLines, html.EscapeString(h.Section), html.EscapeString(f.Lang))
 			for _, l := range h.Lines {
-				fmt.Fprintf(&b, "<span class=\"bobo-diff-line %s\" data-old=\"%d\" data-new=\"%d\">", l.Op, l.OldNo, l.NewNo)
+				cl := l.Op
+				if l.WhitespaceOnly {
+					cl += " whitespace-only"
+				}
+				fmt.Fprintf(&b, "<span class=\"bobo-diff-line %s\" data-old=\"%d\" data-new=\"%d\">", cl, l.OldNo, l.NewNo)
 				if len(l.Spans) == 0 {
 					b.WriteString(html.EscapeString(l.Text))
 				} else {

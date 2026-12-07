@@ -288,6 +288,21 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 		newDigits = max(newDigits, len(attr(row, "data-new")))
 	}
 	for i, line := range lines {
+		if b.opts.HideWhitespace && i < len(rows) && hasClass(rows[i], "whitespace-only") {
+			if hasClass(rows[i], "add") {
+				continue
+			}
+			if i+1 < len(rows) && hasClass(rows[i+1], "add") {
+				oldNo, newNo := attr(rows[i], "data-old"), attr(rows[i], "data-new")
+				g := fmt.Sprintf("%*s %*s │   ", oldDigits, oldNo, newDigits, newNo)
+				b.emitRaw(g+textContent(rows[i]), b.style(g, kDim)+textContent(rows[i]), nil)
+				continue
+			}
+		}
+		if b.opts.DiffSplit {
+			b.diffSplitListing(rows, lines, lang, tokens, formatter, oldDigits, newDigits)
+			return
+		}
 		op, mark, style := "context", " ", kind(0)
 		if i < len(rows) && hasClass(rows[i], "add") || strings.HasPrefix(line, "+") {
 			op, mark, style = "add", "+", kDone
@@ -355,6 +370,70 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 			}
 		}
 		b.emitRaw(gutter+text, b.style(oldNo+" "+newNo+" │ ", kDim)+marker+" "+styled.String(), nil)
+	}
+}
+
+func (b *builder) diffSplitListing(rows []*html.Node, lines []string, lang string, tokens [][]chroma.Token, formatter chroma.Formatter, oldDigits, newDigits int) {
+	cell := max(20, (b.avail()-3)/2)
+	for i := 0; i < len(rows); {
+		op := "context"
+		left, right := rows[i], rows[i]
+		if hasClass(rows[i], "del") {
+			op = "del"
+			right = nil
+			if i+1 < len(rows) && hasClass(rows[i+1], "add") {
+				right = rows[i+1]
+				i++
+			}
+		}
+		if left != nil && hasClass(left, "add") {
+			op = "add"
+			left = nil
+			right = rows[i]
+		}
+		leftText, leftNo := "", ""
+		rightText, rightNo := "", ""
+		if left != nil {
+			leftText = textContent(left)
+			leftNo = attr(left, "data-old")
+		}
+		if right != nil {
+			rightText = textContent(right)
+			rightNo = attr(right, "data-new")
+		}
+		oldMark, newMark := " ", " "
+		if left != nil && hasClass(left, "del") {
+			oldMark = "−"
+		}
+		if right != nil && hasClass(right, "add") {
+			newMark = "+"
+		}
+		leftPlain := fmt.Sprintf("%*s %s %s", oldDigits, leftNo, oldMark, ansi.TruncateWc(leftText, max(0, cell-oldDigits-3), "…"))
+		rightPlain := fmt.Sprintf("%*s %s %s", newDigits, rightNo, newMark, ansi.TruncateWc(rightText, max(0, cell-newDigits-3), "…"))
+		pad := strings.Repeat(" ", max(0, cell-runewidth.StringWidth(leftPlain)))
+		leftStyled, rightStyled := leftPlain, rightPlain
+		if left != nil && op == "del" {
+			leftStyled = b.style(leftPlain, kTodo)
+			if b.opts.Color {
+				bg := "#482126"
+				if b.opts.DiffPalette == "blue-orange" {
+					bg = "#49321d"
+				}
+				leftStyled = lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(leftStyled)
+			}
+		}
+		if right != nil && op == "add" {
+			rightStyled = b.style(rightPlain, kDone)
+			if b.opts.Color {
+				bg := "#183b25"
+				if b.opts.DiffPalette == "blue-orange" {
+					bg = "#15344a"
+				}
+				rightStyled = lipgloss.NewStyle().Background(lipgloss.Color(bg)).Render(rightStyled)
+			}
+		}
+		b.emitRaw(leftPlain+pad+" │ "+rightPlain, leftStyled+pad+b.style(" │ ", kDim)+rightStyled, nil)
+		i++
 	}
 }
 

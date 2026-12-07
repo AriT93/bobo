@@ -178,15 +178,17 @@ type Model struct {
 	cfg    Config
 	loader Loader
 
-	width, height int
-	profile       colorprofile.Profile
-	readingWidth  int
-	centered      bool
-	diffExpanded  map[int]bool
-	vp            viewport.Model
-	input         textinput.Model
-	inputKind     inputKind
-	followCursor  int
+	width, height      int
+	profile            colorprofile.Profile
+	readingWidth       int
+	centered           bool
+	diffExpanded       map[int]bool
+	diffUnified        bool
+	diffHideWhitespace bool
+	vp                 viewport.Model
+	input              textinput.Model
+	inputKind          inputKind
+	followCursor       int
 
 	cur       *entry
 	back, fwd []*entry
@@ -448,7 +450,8 @@ func (m *Model) rerender() {
 			drawImage = m.img.fn(maxRows, m.cur.url)
 		}
 		width := m.textWidth()
-		m.cur.res = m.cur.parsed.RenderViewPalette(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage, m.profile, m.cfg.DiffPalette, m.diffExpanded)
+		split := m.cur.parsed.DocType() == docs.Diff && !m.diffUnified && width >= 140
+		m.cur.res = m.cur.parsed.RenderViewDiff(m.cur.mode, width, max(width, m.width-m.textLeft()), drawImage, m.profile, m.cfg.DiffPalette, m.diffExpanded, split, m.diffHideWhitespace)
 	}
 	if m.selected > len(m.cur.res.Links) {
 		m.selected = 0
@@ -1066,6 +1069,36 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case "i":
 		m.openInfo()
+	case "s":
+		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
+			if m.textWidth() < 140 {
+				m.setStatus("split view needs at least 140 columns", false)
+			} else {
+				m.diffUnified = !m.diffUnified
+				y := m.vp.YOffset()
+				m.rerender()
+				m.refresh()
+				m.vp.SetYOffset(y)
+				if m.diffUnified {
+					m.setStatus("unified diff view", false)
+				} else {
+					m.setStatus("split diff view", false)
+				}
+			}
+		}
+	case "W":
+		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
+			m.diffHideWhitespace = !m.diffHideWhitespace
+			y := m.vp.YOffset()
+			m.rerender()
+			m.refresh()
+			m.vp.SetYOffset(y)
+			if m.diffHideWhitespace {
+				m.setStatus("whitespace-only changes hidden", false)
+			} else {
+				m.setStatus("whitespace-only changes shown", false)
+			}
+		}
 	case "}", "{":
 		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
 			m.jumpDiff(key, "hunk")
@@ -1592,6 +1625,8 @@ const helpText = `Keys
                    in diffs, jump to the next / previous file
   } / {            next / previous change hunk in a diff
   F                filter and jump to a file in a diff
+  s                toggle split / unified diff view (split needs 140 columns)
+  W                hide / show whitespace-only diff changes
   enter            open the selected link or control
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
