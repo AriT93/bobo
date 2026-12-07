@@ -41,8 +41,13 @@ git push origin vX.Y.Z
 After the release publishes, sign the checksums and attach `SHA256SUMS.sig` to the release:
 
 ```sh
-ssh-keygen -Y sign -n file -f ~/.ssh/bobo-release.pub SHA256SUMS   # writes SHA256SUMS.sig
+SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" \
+  ssh-keygen -Y sign -n file -f ~/.ssh/bobo-release.pub SHA256SUMS   # writes SHA256SUMS.sig
 ```
+
+`ssh-keygen` needs the private key from the 1Password SSH agent. Without
+`SSH_AUTH_SOCK` pointing at it, it fails with "No private key found for public
+key".
 
 ## Verify a download
 
