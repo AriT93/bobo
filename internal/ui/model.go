@@ -26,6 +26,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/forge"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
@@ -58,6 +59,7 @@ func (l BrowserLoader) Load(ctx context.Context, url string) (*browser.Page, err
 
 // Config holds startup options.
 type Config struct {
+	Forge         forge.Config
 	Loader        Loader
 	LSP           *lsp.Manager // language servers for gd in source files; nil turns gd off
 	StartURL      string
@@ -391,8 +393,11 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 				return msg
 			}
 		}
-		// Local documents need no browser and are never cached.
-		page, local, err := browser.LocalDocumentWithOptions(ctx, destination, m.cfg.Documents)
+		// Forge documents are converted before Chromium, like local documents.
+		page, local, err := m.loadForgePage(ctx, destination)
+		if !local {
+			page, local, err = browser.LocalDocumentWithOptions(ctx, destination, m.cfg.Documents)
+		}
 		if !local {
 			live, isBrowser := loader.(BrowserLoader)
 			bypass := reload || (isBrowser && live.B.Private())
@@ -1072,6 +1077,33 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch key {
+	case "J", "K":
+		if m.cur != nil && m.cur.page != nil {
+			nav := m.cur.page.Doc.Meta
+			if len(nav.Commits) > 0 {
+				idx := nav.CommitIndex
+				if idx < 0 {
+					if key == "J" {
+						idx = 0
+					} else {
+						idx = len(nav.Commits) - 1
+					}
+				} else if key == "J" {
+					idx++
+				} else {
+					idx--
+				}
+				if idx < 0 || idx >= len(nav.Commits) {
+					m.setStatus("no more commits", false)
+					return m, nil
+				}
+				return m, m.load(nav.Commits[idx].URL, false)
+			}
+		}
+	case "p":
+		if m.cur != nil && m.cur.page != nil && len(m.cur.page.Doc.Meta.Commits) > 0 {
+			m.setStatus("commit picker is unavailable for this page", false)
+		}
 	case "v", "V", "shift+v":
 		if !m.showHelp {
 			m.startVisual(key != "v")

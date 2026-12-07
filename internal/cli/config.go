@@ -16,6 +16,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/config"
 	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/ari/bobo/internal/forge"
 	"git.turetzky.org/ari/bobo/internal/lsp"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
@@ -31,6 +32,7 @@ type setting struct {
 // settings is the effective configuration after applying the precedence
 // flag > env var > config file > default.
 type settings struct {
+	Forge                     map[string]forge.HostConfig
 	path                      string // config file; "" when disabled
 	missing                   bool   // the default config file does not exist
 	images, colors, width     setting
@@ -99,7 +101,11 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		return nil, cliError{2, fmt.Errorf("config %s: %w", path, err)}
 	}
 	g := f.General
-	s := &settings{path: path, warnings: warnings, siteSpecs: f.Site, siteRules: rules}
+	forgeHosts := map[string]forge.HostConfig{}
+	for host, hc := range f.Forge {
+		forgeHosts[host] = forge.HostConfig{Type: hc.Type, TokenEnv: hc.TokenEnv, TokenCommand: hc.TokenCommand}
+	}
+	s := &settings{path: path, warnings: warnings, siteSpecs: f.Site, siteRules: rules, Forge: forgeHosts}
 	if path != "" && !explicit {
 		if _, err := os.Stat(path); err != nil {
 			s.missing = true
