@@ -147,7 +147,7 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 	info.Meta = meta
 	info.Source = string(body)
 	content, _, _ := docs.Convert(docs.Diff, body, u)
-	return &browser.Page{URL: raw, Title: meta.Title, HTML: prefix + content, Doc: info, Settled: true, Elapsed: time.Since(start)}, true, nil
+	return &browser.Page{URL: raw, Title: meta.Title, HTML: prefix + markdownBody(content), Doc: info, Settled: true, Elapsed: time.Since(start)}, true, nil
 }
 func dateText(t time.Time) string {
 	if t.IsZero() {

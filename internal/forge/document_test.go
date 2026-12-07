@@ -50,7 +50,7 @@ func TestDocumentPROverviewAndCommitNavigation(t *testing.T) {
 			t.Errorf("overview missing %q", s)
 		}
 	}
-	if strings.Contains(page.HTML, "<h2>Summary</h2>") || strings.Contains(page.HTML, "<h2>Files</h2>") || !strings.Contains(page.HTML, "<h2>documents</h2>") {
+	if strings.Contains(page.HTML, "<h2>Summary</h2>") || strings.Contains(page.HTML, "<h2>Files</h2>") || !strings.Contains(page.HTML, "<h2>documents</h2>") || strings.Contains(page.HTML, "<title>") || strings.Count(page.HTML, "<h1>Diff</h1>") != 1 {
 		t.Fatalf("overview should use only the grouped diff summary: %s", page.HTML)
 	}
 	if !page.Doc.Meta.TitleInBody {
