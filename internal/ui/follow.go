@@ -100,6 +100,23 @@ func (m Model) followMatches() []render.Link {
 		return nil
 	}
 	links := m.cur.res.Links
+	if m.inputKind == inputFollow && m.input.Prompt == "commit: " && m.cur.page != nil {
+		meta := m.cur.page.Doc.Meta
+		allURL := m.cur.url
+		if meta.PR != nil && meta.PR.URL != "" {
+			allURL = meta.PR.URL
+		}
+		links = []render.Link{{N: 1, URL: allURL, Text: "All changes"}}
+		for _, c := range meta.Commits {
+			links = append(links, render.Link{N: len(links) + 1, URL: c.URL, Text: c.Label})
+		}
+		for _, v := range meta.Versions {
+			links = append(links, render.Link{N: len(links) + 1, URL: v.URL, Text: v.Label})
+		}
+		if m.input.Value() == "" {
+			return links
+		}
+	}
 	if m.inputKind == inputDiffFiles {
 		links = slices.DeleteFunc(slices.Clone(links), func(l render.Link) bool { return !strings.HasPrefix(l.URL, "bobo-diff-file:") })
 	}
@@ -129,6 +146,15 @@ func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "enter":
 		if n, err := strconv.Atoi(strings.TrimSpace(m.input.Value())); err == nil {
+			if m.input.Prompt == "commit: " {
+				matches := m.followMatches()
+				i := linkIndex(matches, n)
+				m.closeFollow()
+				if i >= 0 {
+					return m, m.openLink(matches[i])
+				}
+				return m, nil
+			}
 			m.closeFollow()
 			return m, m.follow(n)
 		}
@@ -137,6 +163,11 @@ func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		n := matches[min(m.followCursor, len(matches)-1)].N
+		if m.input.Prompt == "commit: " {
+			link := matches[min(m.followCursor, len(matches)-1)]
+			m.closeFollow()
+			return m, m.openLink(link)
+		}
 		m.closeFollow()
 		return m, m.follow(n)
 	case "tab", "down", "shift+tab", "up":

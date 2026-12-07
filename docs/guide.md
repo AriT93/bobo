@@ -16,13 +16,37 @@ Open `git:HEAD`, `git:SHA`, `git:main..HEAD` or `git:A...B` to review local
 commits and ranges. Range pages list commits first and then their changes;
 `J` and `K` step through the commits. `git:log/PATH` opens a file's history;
 add `?rev=REV` to limit it to a revision (an `@` in the path stays literal).
-select a commit to see its patch. `git:SHA?path=PATH` limits a commit to one
+Select a commit to see its patch. `git:SHA?path=PATH` limits a commit to one
 file. `D` opens uncommitted changes for a local file, or all repository
 changes from a directory page; `gl` opens file history. In cursor mode, `gb`
 opens the commit that last changed a source line. Local PR branches can be
 compared with `git:range-diff/OLD_BASE..OLD_HEAD///NEW_BASE..NEW_HEAD`.
 These views read the repository without changing refs or the worktree. `r`
 shows the raw patch text.
+
+### Pull requests and commits
+
+Open a GitHub, GitHub Enterprise, or Forgejo pull request, commit, or compare URL
+directly in bobo. Pull requests start with a readable overview and the full diff.
+Use `J` and `K` to read commits in order, `p` to choose all changes, one commit,
+or changes since a pushed version, and `r` to open the forge page and toggle back.
+`X` hands review off to `gh pr review` when GitHub CLI is available; otherwise
+it opens the PR files page. bobo reads changes and never posts reviews or comments.
+
+GitHub Enterprise can use `gh auth login --hostname HOST`. Forgejo tokens can
+be configured without exposing a token in the config file:
+
+```toml
+[forge."git.example.org"]
+type = "forgejo"
+token_env = "FORGEJO_TOKEN"
+```
+
+For a force-pushed PR, version links compare the previous head with the current
+head. A rebase can make that comparison include changes from the base branch.
+When the PR base and both heads are present in the current checkout, bobo uses
+local range-diff. Otherwise it uses the forge's range diff, or explains when
+the forge cannot provide one.
 
 This guide covers everyday use of the interactive reader. For every key,
 see [keys.md](keys.md). For the config file, see [config.md](config.md).
