@@ -134,6 +134,7 @@ const (
 	inputOpen
 	inputFind
 	inputFollow
+	inputDiffFiles
 	inputAuthUser    // HTTP auth username prompt
 	inputAuthPass    // HTTP auth password prompt (masked)
 	inputVaultPass   // password manager master password (masked)
@@ -625,7 +626,7 @@ func (m *Model) show(e *entry, y int) {
 	m.showInfo, m.infoPrefix, m.infoLines = false, "", nil
 	m.fromCache = false
 	m.bracketKey = ""
-	if m.inputKind == inputFollow {
+	if m.inputKind == inputFollow || m.inputKind == inputDiffFiles {
 		m.closeFollow()
 	}
 	m.failedArchiveTarget = ""
@@ -922,7 +923,7 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.inputKind == inputConfirm {
 		return m.updateConfirm(msg)
 	}
-	if m.inputKind == inputFollow {
+	if m.inputKind == inputFollow || m.inputKind == inputDiffFiles {
 		return m.updateFollow(msg)
 	}
 	if m.inputKind == inputAuthUser || m.inputKind == inputAuthPass || m.inputKind == inputAuthConfirm {
@@ -1256,7 +1257,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.startInput(inputFollow, "follow: ", "")
 	case "F":
 		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
-			return m, m.startInput(inputFollow, "file: ", "")
+			return m, m.startInput(inputDiffFiles, "file: ", "")
 		}
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
 		return m, m.startInput(inputFollow, "follow: ", key)
@@ -1579,7 +1580,7 @@ func (m Model) View() tea.View {
 	}
 
 	var body string
-	if m.inputKind == inputFollow {
+	if m.inputKind == inputFollow || m.inputKind == inputDiffFiles {
 		body = m.followView()
 	} else {
 		body = vp.View()
@@ -1615,7 +1616,7 @@ const helpText = `Keys
                    up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward
   R                fetch fresh     r   toggle reader / page view
-                   (online only)   (Markdown, Org: formatted / source)
+                   (online only)   (Markdown, Org, source, diff: formatted / raw)
   A                open Wayback copy of selected link or current page
   E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)

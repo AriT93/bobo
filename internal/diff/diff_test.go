@@ -49,3 +49,26 @@ func TestFormatPatchMultipleCommits(t *testing.T) {
 		t.Fatalf("parsed commits: %#v", got)
 	}
 }
+
+func TestParseFileStatusesAndGNU(t *testing.T) {
+	cases := []struct{ name, body, status, oldPath, newPath string }{
+		{"new", "diff --git a/new.txt b/new.txt\nnew file mode 100644\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1 @@\n+x\n", "added", "", "new.txt"},
+		{"deleted", "diff --git a/gone.txt b/gone.txt\ndeleted file mode 100644\n--- a/gone.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n", "deleted", "gone.txt", ""},
+		{"rename", "diff --git a/old b/new\nsimilarity index 100%\nrename from old\nrename to new\n", "renamed", "old", "new"},
+		{"mode", "diff --git a/run b/run\nold mode 100644\nnew mode 100755\n", "mode", "run", "run"},
+		{"binary", "diff --git a/image.bin b/image.bin\nindex 1..2 100644\nBinary files a/image.bin and b/image.bin differ\n", "binary", "image.bin", "image.bin"},
+		{"gnu", "--- old.txt\n+++ new.txt\n@@ -1 +1 @@\n-old\n+new\n", "modified", "old.txt", "new.txt"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p, err := Parse([]byte(tc.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := p.Files[0]
+			if f.Status != tc.status || f.OldPath != tc.oldPath || f.NewPath != tc.newPath {
+				t.Fatalf("file = %#v", f)
+			}
+		})
+	}
+}

@@ -100,6 +100,9 @@ func (m Model) followMatches() []render.Link {
 		return nil
 	}
 	links := m.cur.res.Links
+	if m.inputKind == inputDiffFiles {
+		links = slices.DeleteFunc(slices.Clone(links), func(l render.Link) bool { return !strings.HasPrefix(l.URL, "bobo-diff-file:") })
+	}
 	query := strings.ToLower(strings.TrimSpace(m.input.Value()))
 	if query == "" {
 		return links
@@ -154,7 +157,7 @@ func (m *Model) editInput(msg tea.Msg) tea.Cmd {
 	before := m.input.Value()
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
-	if m.inputKind == inputFollow && m.input.Value() != before {
+	if (m.inputKind == inputFollow || m.inputKind == inputDiffFiles) && m.input.Value() != before {
 		m.followCursor = 0
 	}
 	return cmd

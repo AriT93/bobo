@@ -33,8 +33,16 @@ func diffTestModel(t *testing.T, width int) Model {
 func TestDiffKeys(t *testing.T) {
 	m := diffTestModel(t, 160)
 	m, _ = sendFollowKey(m, tea.KeyPressMsg{Code: 'F', Text: "F"})
-	if m.inputKind != inputFollow {
+	if m.inputKind != inputDiffFiles {
 		t.Fatal("F did not open file picker")
+	}
+	if len(m.followMatches()) != 2 {
+		t.Fatalf("file picker did not restrict the list: %#v", m.followMatches())
+	}
+	m.input.SetValue("b.go")
+	matches := m.followMatches()
+	if len(matches) != 1 || matches[0].Text != "b.go" {
+		t.Fatalf("file filter: %#v", matches)
 	}
 	m.closeFollow()
 	m.diffUnified = false

@@ -475,6 +475,8 @@ func (b *builder) diffSplitListing(rows []*html.Node, lines []string, lang strin
 		leftPrefix := fmt.Sprintf("%*s %s ", oldDigits, leftNo, oldMark)
 		rightPrefix := fmt.Sprintf("%*s %s ", newDigits, rightNo, newMark)
 		leftStyled, rightStyled := b.style(leftPrefix, kDim)+leftCode, b.style(rightPrefix, kDim)+rightCode
+		leftStyled = ansi.TruncateWc(leftStyled, cell, "")
+		rightStyled = ansi.TruncateWc(rightStyled, cell, "")
 		if left != nil && op == "del" && b.opts.Color {
 			bg := "#482126"
 			if b.opts.DiffPalette == "blue-orange" {

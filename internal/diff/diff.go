@@ -154,7 +154,38 @@ func Parse(data []byte) (*Patch, error) {
 		}
 		p.Files = append(p.Files, item)
 	}
+	if !bytes.Contains(data, []byte("diff --git ")) {
+		for i, pair := range gnuPathPairs(data) {
+			if i < len(p.Files) {
+				p.Files[i].OldPath = pair[0]
+				p.Files[i].NewPath = pair[1]
+			}
+		}
+	}
 	return p, nil
+}
+
+func gnuPathPairs(data []byte) [][2]string {
+	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+	var pairs [][2]string
+	for i := 0; i+1 < len(lines); i++ {
+		if !strings.HasPrefix(lines[i], "--- ") || !strings.HasPrefix(lines[i+1], "+++ ") {
+			continue
+		}
+		old := strings.Fields(strings.TrimPrefix(lines[i], "--- "))[0]
+		new := strings.Fields(strings.TrimPrefix(lines[i+1], "+++ "))[0]
+		old = strings.Trim(old, `"`)
+		new = strings.Trim(new, `"`)
+		if old == "/dev/null" {
+			old = ""
+		}
+		if new == "/dev/null" {
+			new = ""
+		}
+		pairs = append(pairs, [2]string{old, new})
+		i++
+	}
+	return pairs
 }
 
 func convertFile(f *gitdiff.File) File {
@@ -265,7 +296,11 @@ func (p *Patch) HTML() string {
 			parts = append(parts, fmt.Sprintf("%d %s", n, kind))
 		}
 	}
-	fmt.Fprintf(&b, "<h1>%s</h1><p>%d files changed: %s · +%d −%d</p><div class=\"bobo-diff-files\">", html.EscapeString(title), len(p.Files), strings.Join(parts, ", "), sum(p.Files, true), sum(p.Files, false))
+	fileWord := "files"
+	if len(p.Files) == 1 {
+		fileWord = "file"
+	}
+	fmt.Fprintf(&b, "<h1>%s</h1><p>%d %s changed: %s · +%d −%d</p><div class=\"bobo-diff-files\">", html.EscapeString(title), len(p.Files), fileWord, strings.Join(parts, ", "), sum(p.Files, true), sum(p.Files, false))
 	for _, kind := range []string{"documents", "code", "tests", "config", "generated"} {
 		if len(groups[kind]) == 0 {
 			continue
