@@ -77,6 +77,18 @@ func TestDateTextScalesForOldDates(t *testing.T) {
 	}
 }
 
+func TestPRDescriptionDetailsAndRawHTML(t *testing.T) {
+	got := sanitizePRMarkdown("Intro <p>plain &amp; safe</p>\n\n<details><summary>Release notes</summary>\n\n- One\n- Two <em>items</em>\n</details>")
+	for _, want := range []string{"Intro plain &amp; safe", "### Release notes", "- Two items"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("sanitized description missing %q: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "<details") || strings.Contains(got, "<summary") || strings.Contains(got, "<em>") {
+		t.Fatalf("raw HTML remained: %q", got)
+	}
+}
+
 func TestDocumentForgejoSinceVersionURL(t *testing.T) {
 	c := documentClient{pr: &PR{Title: "PR"}, diff: []byte("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n"), versions: []Version{{Before: "deadbeef"}}}
 	p, _, e := Document(context.Background(), "https://git.example.org/o/r/pulls/7", Config{}, c)

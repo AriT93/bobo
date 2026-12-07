@@ -1104,15 +1104,23 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 					if key == "J" {
 						idx = 0
 					} else {
-						idx = len(nav.Commits) - 1
+						m.setStatus("first page", false)
+						return m, nil
 					}
 				} else if key == "J" {
 					idx++
 				} else {
 					idx--
 				}
-				if idx < 0 || idx >= len(nav.Commits) {
-					m.setStatus("no more commits", false)
+				if idx >= len(nav.Commits) {
+					m.setStatus("last commit", false)
+					return m, nil
+				}
+				if idx < 0 {
+					if nav.OverviewURL != "" {
+						return m, m.load(nav.OverviewURL, false)
+					}
+					m.setStatus("first page", false)
 					return m, nil
 				}
 				return m, m.load(nav.Commits[idx].URL, false)
