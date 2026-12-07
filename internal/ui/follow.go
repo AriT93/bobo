@@ -105,6 +105,8 @@ func (m Model) followMatches() []render.Link {
 		allURL := m.cur.url
 		if meta.PR != nil && meta.PR.URL != "" {
 			allURL = meta.PR.URL
+		} else if meta.OverviewURL != "" {
+			allURL = meta.OverviewURL
 		}
 		links = []render.Link{{N: 1, URL: allURL, Text: "All changes"}}
 		for _, c := range meta.Commits {

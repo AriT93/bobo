@@ -89,6 +89,18 @@ func TestNoResumeAtTop(t *testing.T) {
 	}
 }
 
+func TestJoinStatusOmitsSeparatorForEmptySide(t *testing.T) {
+	for _, tc := range []struct{ current, addition, want string }{
+		{"", "resumed at 2%", "resumed at 2%"},
+		{"cached 14s ago", "resumed at 2%", "cached 14s ago; resumed at 2%"},
+		{"loaded", "", "loaded"},
+	} {
+		if got := joinStatus(tc.current, tc.addition); got != tc.want {
+			t.Errorf("joinStatus(%q, %q) = %q, want %q", tc.current, tc.addition, got, tc.want)
+		}
+	}
+}
+
 func TestNilHistoryRecordsNothing(t *testing.T) {
 	m := newHistModel(t, nil, 100)
 	m = visit(m, "https://a.test/long")

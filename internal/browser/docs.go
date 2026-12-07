@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	stdhtml "html"
 	"io"
 	"net/url"
 	"os"
@@ -97,17 +98,23 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 	kind := docs.Diff
 	repoQuery := "?repo=" + url.QueryEscape(repo.Root)
 	overview := ""
+	var commitInfo *localgit.Commit
 	switch ref.Kind {
 	case "workdiff":
 		body, err = repo.DiffWorktreePath(ctx, ref.Path)
 		title = "Working changes"
 	case "commit":
+		commit, commitErr := repo.Commit(ctx, ref.A)
+		if commitErr != nil {
+			return nil, commitErr
+		}
+		commitInfo = &commit
 		if ref.Path != "" {
 			body, err = repo.DiffCommitPath(ctx, ref.A, ref.Path)
 		} else {
 			body, err = repo.DiffCommit(ctx, ref.A)
 		}
-		title = "Commit " + ref.A
+		title = commitTitle(commit, 0, 0)
 		if ref.Range != "" {
 			parts := strings.SplitN(ref.Range, "..", 2)
 			if len(parts) == 2 {
@@ -120,6 +127,9 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 					}
 				}
 			}
+		}
+		if meta.CommitIndex >= 0 {
+			title = commitTitle(commit, meta.CommitIndex+1, len(meta.Commits))
 		}
 	case "range":
 		var commits []localgit.Commit
@@ -184,11 +194,28 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 		return nil, err
 	}
 	info.Meta.Title, info.Meta.Commits, info.Meta.CommitIndex = title, meta.Commits, meta.CommitIndex
+	if commitInfo != nil {
+		info.Meta.TitleInBody = true
+		header := fmt.Sprintf("<h1>%s</h1><p>%s · %s</p><pre>%s</pre>", stdhtml.EscapeString(title), stdhtml.EscapeString(commitInfo.Author), commitInfo.Date.Format("2006-01-02"), stdhtml.EscapeString(commitInfo.Message))
+		if i := strings.Index(html, "<article>"); i >= 0 {
+			i += len("<article>")
+			html = html[:i] + header + html[i:]
+		}
+	}
 	if overview != "" {
 		summary, _, _ := docs.Convert(docs.Markdown, []byte(overview), u)
 		html = summary + html
 	}
 	return &Page{URL: rawURL, Title: title, HTML: html, Doc: info, Settled: true}, nil
+}
+
+func commitTitle(c localgit.Commit, index, total int) string {
+	short := c.SHA[:min(7, len(c.SHA))]
+	label := short + " · " + c.Subject
+	if index > 0 && total > 0 {
+		return fmt.Sprintf("Commit %d/%d · %s", index, total, label)
+	}
+	return "Commit " + label
 }
 
 // loadManPage finds and formats the page a man: URL names. The page keeps

@@ -53,26 +53,26 @@ func TestPRCommitNavigationBoundsAndPicker(t *testing.T) {
 	m.cur.page.Doc.Meta.CommitIndex = 1
 	mm, cmd = m.Update(tea.KeyPressMsg{Code: 'J', Text: "J"})
 	m = mm.(Model)
-	if cmd != nil || m.status != "no more commits" {
+	if cmd != nil || m.status != "last commit" {
 		t.Fatalf("last J: cmd=%v status=%q", cmd, m.status)
 	}
 	m.cur.page.Doc.Meta.CommitIndex = 0
 	mm, cmd = m.Update(tea.KeyPressMsg{Code: 'K', Text: "K"})
 	m = mm.(Model)
-	if cmd != nil || m.status != "no more commits" {
+	if cmd != nil || m.status != "first page" {
 		t.Fatalf("first K: cmd=%v status=%q", cmd, m.status)
 	}
 }
 
 func TestPRCommitNavigationOpensFirstAndLast(t *testing.T) {
 	client := &navForgeClient{commits: []forge.Commit{{SHA: "aaaaaaa", Short: "aaaaaaa", Subject: "First"}, {SHA: "bbbbbbb", Short: "bbbbbbb", Subject: "Last"}}, diff: []byte("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n")}
-	for _, tc := range []struct{ key, want string }{{"J", "aaaaaaa"}, {"K", "bbbbbbb"}} {
+	for _, tc := range []struct{ key, want string }{{"J", "aaaaaaa"}} {
 		m := New(Config{ForgeClient: client})
 		m.width = 90
 		m.height = 20
 		m.cur = mustEntry(t, "https://github.com/o/r/pull/3", "<h1>PR</h1>")
 		m.cur.res = m.cur.parsed.Render(reader.Reader, 90, false)
-		m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: -1, Commits: []docs.CommitNav{{URL: "https://github.com/o/r/pull/3/commits/aaaaaaa"}, {URL: "https://github.com/o/r/pull/3/commits/bbbbbbb"}}}}}
+		m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: -1, OverviewURL: "https://github.com/o/r/pull/3", Commits: []docs.CommitNav{{URL: "https://github.com/o/r/pull/3/commits/aaaaaaa"}, {URL: "https://github.com/o/r/pull/3/commits/bbbbbbb"}}}}}
 		_, cmd := m.updateKey(tea.KeyPressMsg{Code: rune(tc.key[0]), Text: tc.key})
 		if cmd == nil {
 			t.Fatalf("%s returned no command", tc.key)
@@ -85,6 +85,49 @@ func TestPRCommitNavigationOpensFirstAndLast(t *testing.T) {
 		if ref.SHA != tc.want {
 			t.Fatalf("%s opened %s, want %s", tc.key, ref.SHA, tc.want)
 		}
+	}
+}
+
+func TestCommitNavigationLinearSequenceWithSingleCommit(t *testing.T) {
+	const overview = "https://github.com/charmbracelet/bubbletea/pull/1"
+	const commitURL = overview + "/commits/abc1234"
+	client := &navForgeClient{commits: []forge.Commit{{SHA: "abc1234", Short: "abc1234", Subject: "First"}}, diff: []byte("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n")}
+	m := New(Config{ForgeClient: client})
+	m.width, m.height = 90, 20
+	m.cur = mustEntry(t, commitURL, "<h1>Commit 1/1</h1>")
+	m.cur.res = m.cur.parsed.Render(reader.Reader, 90, false)
+	m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: 0, OverviewURL: overview, Commits: []docs.CommitNav{{URL: commitURL, Label: "abc1234 First"}}}}}
+	_, cmd := m.updateKey(tea.KeyPressMsg{Code: 'K', Text: "K"})
+	if cmd == nil {
+		t.Fatal("K on first commit should load the overview")
+	}
+	loaded, ok := cmd().(loadedMsg)
+	if !ok || loaded.err != nil || loaded.entry == nil || loaded.entry.url != overview {
+		t.Fatalf("K on first commit loaded %#v", loaded)
+	}
+	m.cur = mustEntry(t, overview, "<h1>PR</h1>")
+	m.cur.res = m.cur.parsed.Render(reader.Reader, 90, false)
+	m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: -1, OverviewURL: overview, Commits: []docs.CommitNav{{URL: commitURL, Label: "abc1234 First"}}}}}
+	mm, cmd := m.updateKey(tea.KeyPressMsg{Code: 'K', Text: "K"})
+	m = mm.(Model)
+	if cmd != nil || m.status != "first page" {
+		t.Fatalf("K on overview: cmd=%v status=%q", cmd, m.status)
+	}
+	_, cmd = m.updateKey(tea.KeyPressMsg{Code: 'J', Text: "J"})
+	if cmd == nil {
+		t.Fatal("J on overview should open commit 1")
+	}
+	loaded, ok = cmd().(loadedMsg)
+	if !ok || loaded.err != nil || loaded.entry == nil || loaded.entry.url != commitURL {
+		t.Fatalf("J on overview loaded %#v", loaded)
+	}
+	m.cur = mustEntry(t, commitURL, "<h1>Commit 1/1</h1>")
+	m.cur.res = m.cur.parsed.Render(reader.Reader, 90, false)
+	m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: 0, OverviewURL: overview, Commits: []docs.CommitNav{{URL: commitURL, Label: "abc1234 First"}}}}}
+	mm, cmd = m.updateKey(tea.KeyPressMsg{Code: 'J', Text: "J"})
+	m = mm.(Model)
+	if cmd != nil || m.status != "last commit" {
+		t.Fatalf("J on last commit: cmd=%v status=%q", cmd, m.status)
 	}
 }
 

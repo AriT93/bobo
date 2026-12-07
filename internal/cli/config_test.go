@@ -339,6 +339,24 @@ func TestPrintConfigRoundTrip(t *testing.T) {
 	}
 }
 
+func TestPrintConfigIncludesForgeHostsWithoutTokens(t *testing.T) {
+	resetUI(t)
+	t.Setenv("BOBO_TEST_FORGE_TOKEN", "secret-token-must-not-print")
+	path := writeConfig(t, "[forge.\"forge.example.org\"]\ntype = \"forgejo\"\ntoken_env = \"BOBO_TEST_FORGE_TOKEN\"\ntoken_command = [\"op\", \"read\", \"op://vault/token\"]\n")
+	out, _, err := runCapture(t, "-config", path, "-print-config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"[forge.\"forge.example.org\"]", `type = "forgejo"`, `token_env = "BOBO_TEST_FORGE_TOKEN"`, `token_command = ["op", "read", "op://vault/token"]`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("print-config missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "secret-token-must-not-print") {
+		t.Fatal("print-config exposed the token value")
+	}
+}
+
 func TestDumpTargetsKeyword(t *testing.T) {
 	for _, args := range [][]string{
 		{"wk:", "typewriter"},

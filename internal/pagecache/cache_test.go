@@ -1,6 +1,7 @@
 package pagecache
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -57,6 +58,43 @@ func TestDiffCachePreservesForgeOverview(t *testing.T) {
 	}
 	if hit.HTML != "<h1>PR overview</h1><p>summary</p>" || hit.Doc.Meta.PR == nil || hit.Doc.Meta.Commits[0].Label != "abc change" {
 		t.Fatalf("cached forge page: %+v", hit)
+	}
+	metaBytes, err := os.ReadFile(filepath.Join(p.Dir, pagePath("https://github.com/o/r/pull/1"), "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored metadata
+	if err := json.Unmarshal(metaBytes, &stored); err != nil || stored.FormatVersion != diffFormatVersion {
+		t.Fatalf("diff cache format version = %d, err=%v", stored.FormatVersion, err)
+	}
+}
+
+func TestOlderDiffCacheEntryIsMiss(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cache")
+	p := Policy{Dir: dir, MaxAge: time.Hour, MaxBytes: 1 << 20}
+	raw := "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n"
+	pageURL := "https://github.com/o/r/pull/1"
+	p.Save(pageURL, "", &browser.Page{URL: pageURL, HTML: "<h1>old metadata</h1>", HTTPStatus: 200, FetchedAt: time.Now(), Doc: docs.Info{Kind: docs.Diff, Source: raw, Meta: docs.Meta{CommitIndex: -1}}})
+	path := filepath.Join(dir, pagePath(pageURL), "meta.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m metadata
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	m.FormatVersion = 0 // the pre-navigation cache format
+	data, err = json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	p.Offline = true
+	if hit, err := p.Lookup(pageURL, "", false); hit != nil || !errors.Is(err, ErrMiss) {
+		t.Fatalf("old diff entry = %v, %v; want cache miss", hit, err)
 	}
 }
 

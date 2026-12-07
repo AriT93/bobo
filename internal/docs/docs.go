@@ -127,6 +127,7 @@ type Meta struct {
 	Lang        string      // source code language alias, such as "go"
 	Commits     []CommitNav // commit navigation entries, oldest first
 	CommitIndex int         // selected commit index, or -1 on an overview
+	OverviewURL string      // URL preceding Commits in linear navigation, if any
 	Versions    []CommitNav // pushed versions available for comparison
 	PR          *PRMeta
 }

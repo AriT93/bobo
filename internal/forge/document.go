@@ -6,6 +6,7 @@ import (
 	"html"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -66,6 +67,7 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 		meta.Title = pr.Title
 		pm := &docs.PRMeta{URL: client.WebURL(Ref{Host: r.Host, Owner: r.Owner, Repo: r.Repo, Kind: KindPR, Number: r.Number}), Title: pr.Title, State: pr.State, Author: pr.Author, Base: pr.Base.Ref, Head: pr.Head.Ref}
 		root := strings.TrimSuffix(client.WebURL(Ref{Host: r.Host, Owner: r.Owner, Repo: r.Repo, Kind: KindPR, Number: r.Number}), "/")
+		meta.OverviewURL = root
 		for _, cm := range commits {
 			cmURL := root + "/commits/" + cm.SHA
 			label := cm.Short + " " + cm.Subject
@@ -89,7 +91,7 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 		meta.PR = pm
 		prefix = fmt.Sprintf("<h1>%s</h1><p>%s · %s · %s ← %s</p><p>Created %s · updated %s</p>", html.EscapeString(pr.Title), html.EscapeString(stateWord(pr.State, pr.Draft)), html.EscapeString(pr.Author), html.EscapeString(pr.Base.Ref), html.EscapeString(pr.Head.Ref), dateText(pr.Created), dateText(pr.Updated))
 		if pr.Body != "" {
-			if md, _, e := docs.Convert(docs.Markdown, []byte(pr.Body), u); e == nil {
+			if md, _, e := docs.Convert(docs.Markdown, []byte(sanitizePRMarkdown(pr.Body)), u); e == nil {
 				prefix += markdownBody(md)
 			}
 		}
@@ -244,4 +246,26 @@ func markdownBody(s string) string {
 		}
 	}
 	return s
+}
+
+var (
+	prDetails = regexp.MustCompile(`(?is)<details\b[^>]*>(.*?)</details\s*>`)
+	prSummary = regexp.MustCompile(`(?is)<summary\b[^>]*>(.*?)</summary\s*>`)
+	prTags    = regexp.MustCompile(`(?s)<[^>]*>`)
+)
+
+// sanitizePRMarkdown turns forge-specific details disclosures into readable
+// Markdown and strips other raw HTML tags while preserving their text.
+func sanitizePRMarkdown(source string) string {
+	source = prDetails.ReplaceAllStringFunc(source, func(block string) string {
+		inside := prDetails.FindStringSubmatch(block)[1]
+		title := "Details"
+		if match := prSummary.FindStringSubmatch(inside); len(match) > 1 {
+			title = strings.TrimSpace(prTags.ReplaceAllString(match[1], ""))
+			inside = prSummary.ReplaceAllString(inside, "")
+		}
+		inside = strings.TrimSpace(prTags.ReplaceAllString(inside, ""))
+		return "\n### " + title + "\n\n" + inside + "\n\n"
+	})
+	return prTags.ReplaceAllString(source, "")
 }

@@ -82,6 +82,37 @@ func TestDateTextScalesForOldDates(t *testing.T) {
 	}
 }
 
+func TestPRDescriptionDetailsAndRawHTML(t *testing.T) {
+	got := sanitizePRMarkdown("Intro <p>plain &amp; safe</p>\n\n<details><summary>Release notes</summary>\n\n- One\n- Two <em>items</em>\n</details>")
+	for _, want := range []string{"Intro plain &amp; safe", "### Release notes", "- Two items"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("sanitized description missing %q: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "<details") || strings.Contains(got, "<summary") || strings.Contains(got, "<em>") {
+		t.Fatalf("raw HTML remained: %q", got)
+	}
+}
+
+func TestDocumentRendersPRDetailsDescription(t *testing.T) {
+	client := documentClient{
+		pr:   &PR{Title: "Renovate", Body: "<details><summary>Dependency updates</summary>\n\n- Updated package\n</details>\n\n<p>Plain text</p>", Author: "bot", State: "open", Base: Branch{Ref: "main"}, Head: Branch{Ref: "renovate"}},
+		diff: []byte("diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\n"),
+	}
+	page, ok, err := Document(context.Background(), "https://github.com/o/r/pull/9", Config{}, client)
+	if err != nil || !ok {
+		t.Fatalf("Document: ok=%v err=%v", ok, err)
+	}
+	for _, want := range []string{"<h3>Dependency updates</h3>", "Updated package", "Plain text"} {
+		if !strings.Contains(page.HTML, want) {
+			t.Errorf("rendered PR description missing %q: %s", want, page.HTML)
+		}
+	}
+	if strings.Contains(page.HTML, "&lt;details") || strings.Contains(page.HTML, "&lt;summary") {
+		t.Fatalf("raw disclosure was rendered as code: %s", page.HTML)
+	}
+}
+
 func TestDocumentForgejoSinceVersionURL(t *testing.T) {
 	c := documentClient{pr: &PR{Title: "PR"}, diff: []byte("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n"), versions: []Version{{Before: "deadbeef"}}}
 	p, _, e := Document(context.Background(), "https://git.example.org/o/r/pulls/7", Config{}, c)

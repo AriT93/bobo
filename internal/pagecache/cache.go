@@ -35,15 +35,16 @@ type Policy struct {
 }
 
 type metadata struct {
-	RequestedURL string        `json:"requested_url"`
-	FinalURL     string        `json:"final_url"`
-	FetchedAt    time.Time     `json:"fetched_at"`
-	HTTPStatus   int           `json:"http_status"`
-	Title        string        `json:"title"`
-	Settled      bool          `json:"settled"`
-	Elapsed      time.Duration `json:"elapsed_ns"`
-	WaitFor      string        `json:"wait_for,omitempty"`
-	HTMLHash     string        `json:"html_sha256"`
+	FormatVersion int           `json:"format_version,omitempty"`
+	RequestedURL  string        `json:"requested_url"`
+	FinalURL      string        `json:"final_url"`
+	FetchedAt     time.Time     `json:"fetched_at"`
+	HTTPStatus    int           `json:"http_status"`
+	Title         string        `json:"title"`
+	Settled       bool          `json:"settled"`
+	Elapsed       time.Duration `json:"elapsed_ns"`
+	WaitFor       string        `json:"wait_for,omitempty"`
+	HTMLHash      string        `json:"html_sha256"`
 	// DocKind is "markdown" or "org" when the body file holds a document's
 	// source; empty for a captured HTML DOM.
 	DocKind string    `json:"doc_kind,omitempty"`
@@ -52,8 +53,9 @@ type metadata struct {
 }
 
 const (
-	htmlFile   = "page.html"
-	sourceFile = "source.txt"
+	htmlFile          = "page.html"
+	sourceFile        = "source.txt"
+	diffFormatVersion = 1
 )
 
 // docKinds are the document kinds stored as source text.
@@ -107,7 +109,8 @@ func (p Policy) Lookup(requested, waitFor string, reload bool) (*browser.Page, e
 				path = pagePath(alias.FinalURL)
 				m, ok = readMeta(root, path)
 			}
-			if !ok || (waitFor != "" && m.WaitFor != waitFor) ||
+			if !ok || (m.DocKind == docs.Diff.String() && m.FormatVersion != diffFormatVersion) ||
+				(waitFor != "" && m.WaitFor != waitFor) ||
 				(!p.Offline && time.Since(m.FetchedAt) > p.MaxAge) {
 				return nil
 			}
@@ -168,6 +171,7 @@ func (p Policy) Save(requested, waitFor string, page *browser.Page) {
 		HTTPStatus: page.HTTPStatus, Title: page.Title, Settled: page.Settled, Elapsed: page.Elapsed, WaitFor: waitFor,
 		HTMLHash: key(body), DocKind: kind, DocMeta: page.Doc.Meta}
 	if page.Doc.Kind == docs.Diff {
+		m.FormatVersion = diffFormatVersion
 		m.DocHTML = page.HTML
 	}
 	meta, err := json.Marshal(m)
