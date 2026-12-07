@@ -15,6 +15,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/render"
 )
@@ -173,6 +174,13 @@ func (r *Result) Source() string {
 		return ""
 	}
 	return r.parsed.info.Source
+}
+
+func (r *Result) Diff() *diffdoc.Patch {
+	if r.parsed == nil {
+		return nil
+	}
+	return r.parsed.info.Diff
 }
 
 // Lang returns the language alias of a source document, such as "go", or "".

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
 	"io"
 	"mime"
 	"net/url"
@@ -214,6 +215,7 @@ type Info struct {
 	Kind   Kind
 	Meta   Meta
 	Source string // original text of a Markdown, Org, source or man page document
+	Diff   *diffdoc.Patch
 }
 
 // Load converts body of the given kind to an HTML page and describes it.
@@ -223,6 +225,9 @@ func Load(kind Kind, body []byte, base *url.URL) (string, Info, error) {
 		return "", Info{}, err
 	}
 	info := Info{Kind: kind, Meta: meta}
+	if kind == Diff {
+		info.Diff, _ = diffdoc.Parse(body)
+	}
 	if kind == Man {
 		// The page view and the disk cache keep the roff, not gzip.
 		if body, err = ManBody(body); err != nil {

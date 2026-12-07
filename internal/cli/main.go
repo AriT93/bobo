@@ -919,12 +919,32 @@ type dumpJSON struct {
 	DocType string `json:"doc_type,omitempty"`
 	Pages   int    `json:"pages,omitempty"`
 	// Programming language of a source document, as [lsp] keys name it.
-	SourceLang string `json:"source_lang,omitempty"`
+	SourceLang string    `json:"source_lang,omitempty"`
+	Diff       *dumpDiff `json:"diff,omitempty"`
 	// Present only on a disk cache hit; fetched_at is the original capture.
 	Cached    bool      `json:"cached,omitempty"`
 	FetchedAt time.Time `json:"fetched_at,omitzero"`
 	// Present only with -controls.
 	Controls *[]dumpControl `json:"controls,omitempty"`
+}
+type dumpDiff struct {
+	Files []dumpDiffFile `json:"files"`
+}
+type dumpDiffFile struct {
+	OldPath   string         `json:"old_path"`
+	NewPath   string         `json:"new_path"`
+	Status    string         `json:"status"`
+	Added     int            `json:"added"`
+	Deleted   int            `json:"deleted"`
+	Generated bool           `json:"generated"`
+	Hunks     []dumpDiffHunk `json:"hunks"`
+}
+type dumpDiffHunk struct {
+	Header   string `json:"header"`
+	OldStart int    `json:"old_start"`
+	OldLines int    `json:"old_lines"`
+	NewStart int    `json:"new_start"`
+	NewLines int    `json:"new_lines"`
 }
 type dumpFeed struct {
 	URL   string `json:"url"`
@@ -958,6 +978,19 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 	if res.DocType != docs.HTML {
 		out.SiteRule = "" // site rules do not apply to documents
 		out.DocType, out.Pages, out.SourceLang = res.DocType.String(), res.Pages, res.Lang()
+	}
+	if res.DocType == docs.Diff {
+		if p := res.Diff(); p != nil {
+			d := &dumpDiff{}
+			for _, f := range p.Files {
+				jf := dumpDiffFile{OldPath: f.OldPath, NewPath: f.NewPath, Status: f.Status, Added: f.Added, Deleted: f.Deleted, Generated: f.Generated}
+				for _, h := range f.Hunks {
+					jf.Hunks = append(jf.Hunks, dumpDiffHunk{Header: fmt.Sprintf("@@ -%d,%d +%d,%d @@ %s", h.OldStart, h.OldLines, h.NewStart, h.NewLines, h.Section), OldStart: h.OldStart, OldLines: h.OldLines, NewStart: h.NewStart, NewLines: h.NewLines})
+				}
+				d.Files = append(d.Files, jf)
+			}
+			out.Diff = d
+		}
 	}
 	if archiveTimestamp != "" {
 		out.ArchivedFrom, out.ArchiveTimestamp = requested, archiveTimestamp
