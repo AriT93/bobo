@@ -194,7 +194,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	defer servers.Close()
 	forgeCfg := forge.Config{Hosts: cfg.Forge}
 	var stdinReader *os.File
-	if opts.stdinPending {
+	if opts.stdinPending && opts.target == "" {
 		stdinReader = os.Stdin
 	}
 	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value),

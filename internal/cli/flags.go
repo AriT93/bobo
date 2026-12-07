@@ -344,7 +344,9 @@ func parseOptions(args []string) (options, error) {
 		}
 	}()
 	stdinPending := false
-	if flag.NArg() == 0 && *urlsFrom == "" && !*serve && stdinDocumentFile(os.Stdin) {
+	// An explicit target always wins. In particular, never inspect stdin for
+	// a terminal or character device when a URL/file argument is present.
+	if strings.TrimSpace(target) == "" && flag.NArg() == 0 && *urlsFrom == "" && !*serve && stdinDocumentFile(os.Stdin) {
 		stdinDir, err = os.MkdirTemp("", "bobo-stdin-")
 		if err != nil {
 			return options{}, err

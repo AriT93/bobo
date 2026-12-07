@@ -2,9 +2,11 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -153,5 +155,67 @@ func TestDevNullIsNotStdinDocument(t *testing.T) {
 	defer func() { os.Stdin = old; f.Close() }()
 	if _, err := parseOptions([]string{"-dump", "-no-serve"}); err == nil || !strings.Contains(err.Error(), "-dump needs a URL") {
 		t.Fatalf("/dev/null stdin: %v", err)
+	}
+}
+
+func TestURLArgumentSkipsTTYLikeStdinStat(t *testing.T) {
+	t.Setenv("BOBO_CONFIG", "none")
+	oldStat := stdinStat
+	called := false
+	stdinStat = func(*os.File) (os.FileInfo, error) { called = true; return nil, syscall.EINVAL }
+	t.Cleanup(func() { stdinStat = oldStat })
+	const target = "https://github.com/charmbracelet/bubbletea/blob/master/tea.go"
+	opts, err := parseOptions([]string{target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.target != target || opts.stdinPending || opts.stdinDir != "" || called {
+		t.Fatalf("argument target=%q stdinPending=%v stdinDir=%q statCalled=%v", opts.target, opts.stdinPending, opts.stdinDir, called)
+	}
+}
+
+func TestURLArgumentWinsOverDevNullStdin(t *testing.T) {
+	t.Setenv("BOBO_CONFIG", "none")
+	f, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stdin
+	os.Stdin = f
+	defer func() { os.Stdin = old; f.Close() }()
+	const target = "https://example.com/"
+	opts, err := parseOptions([]string{target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.target != target || opts.stdinPending || opts.stdinDir != "" {
+		t.Fatalf("options: target=%q pending=%v dir=%q", opts.target, opts.stdinPending, opts.stdinDir)
+	}
+}
+
+func TestURLArgumentDoesNotConsumePipeStdin(t *testing.T) {
+	t.Setenv("BOBO_CONFIG", "none")
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = w.WriteString("keep this input\n"); err != nil {
+		t.Fatal(err)
+	}
+	_ = w.Close()
+	old := os.Stdin
+	os.Stdin = r
+	defer func() { os.Stdin = old; r.Close() }()
+	const target = "https://example.com/"
+	opts, err := parseOptions([]string{target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	remaining, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.target != target || opts.stdinPending || string(remaining) != "keep this input\n" {
+		t.Fatalf("target=%q pending=%v remaining=%q", opts.target, opts.stdinPending, remaining)
 	}
 }
