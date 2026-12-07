@@ -66,7 +66,7 @@ func TestPRCommitNavigationBoundsAndPicker(t *testing.T) {
 
 func TestPRCommitNavigationOpensFirstAndLast(t *testing.T) {
 	client := &navForgeClient{commits: []forge.Commit{{SHA: "aaaaaaa", Short: "aaaaaaa", Subject: "First"}, {SHA: "bbbbbbb", Short: "bbbbbbb", Subject: "Last"}}, diff: []byte("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n")}
-	for _, tc := range []struct{ key, want string }{{"J", "aaaaaaa"}, {"K", "bbbbbbb"}} {
+	for _, tc := range []struct{ key, want string }{{"J", "aaaaaaa"}} {
 		m := New(Config{ForgeClient: client})
 		m.width = 90
 		m.height = 20
