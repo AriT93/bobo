@@ -4,7 +4,6 @@ import (
 	"errors"
 	flagpkg "flag"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -341,8 +340,14 @@ func parseOptions(args []string) (options, error) {
 	target := strings.Join(flag.Args(), " ")
 	var batch []string
 	stdinDir := ""
+	keepStdinDir := false
+	defer func() {
+		if stdinDir != "" && !keepStdinDir {
+			_ = os.RemoveAll(stdinDir)
+		}
+	}()
 	if flag.NArg() == 0 && *urlsFrom == "" && !*serve && stdinIsPipe(os.Stdin) {
-		body, err := io.ReadAll(io.LimitReader(os.Stdin, docs.MaxSize(docs.Diff)+1))
+		body, err := readReadyStdin(os.Stdin, docs.MaxSize(docs.Diff)+1)
 		if err != nil {
 			return options{}, err
 		}
@@ -358,7 +363,6 @@ func parseOptions(args []string) (options, error) {
 			ext = ".diff"
 		}
 		if err = os.WriteFile(filepath.Join(stdinDir, "stdin"+ext), body, 0600); err != nil {
-			_ = os.RemoveAll(stdinDir)
 			return options{}, err
 		}
 		target = filepath.Join(stdinDir, "stdin"+ext)
@@ -417,6 +421,7 @@ func parseOptions(args []string) (options, error) {
 	if *serve {
 		// The daemon uses an ephemeral profile, even when the config has one.
 		opts.command, opts.serveIdle = commandServe, *serveIdle
+		keepStdinDir = true
 		return opts, nil
 	}
 
@@ -433,6 +438,7 @@ func parseOptions(args []string) (options, error) {
 			opts.startupErr = cliError{2, fmt.Errorf("-images accepts auto, on, or off")}
 		}
 		opts.images = images
+		keepStdinDir = true
 		return opts, nil
 	}
 
@@ -465,5 +471,6 @@ func parseOptions(args []string) (options, error) {
 		}
 		opts.warm = req
 	}
+	keepStdinDir = true
 	return opts, nil
 }
