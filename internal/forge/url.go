@@ -89,7 +89,7 @@ func ParseURL(raw string) (Ref, bool) {
 		}
 		spec := strings.Join(rest, "/")
 		base, head, three := splitCompare(spec)
-		if base == "" || head == "" {
+		if validateCompareRefs(base, head) != nil {
 			return Ref{}, false
 		}
 		r.Kind, r.Base, r.Head, r.ThreeDot = KindCompare, base, head, three

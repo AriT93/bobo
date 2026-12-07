@@ -178,6 +178,30 @@ func TestForgejoDiff(t *testing.T) {
 	}
 }
 
+func TestForgejoCompareRefPathEscapingAndRejection(t *testing.T) {
+	var uri string
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		uri = r.RequestURI
+		_, _ = io.WriteString(w, `{"commits":[]}`)
+	}))
+	defer srv.Close()
+	c := newForgejo(srv.URL+"/api/v1", srv.URL, "secret", srv.Client())
+	if _, err := c.Diff(context.Background(), Ref{Kind: KindCompare, Owner: "o", Repo: "r", Base: "main", Head: "feature/topic", ThreeDot: true}); err != nil {
+		t.Fatal(err)
+	}
+	if uri != "/api/v1/repos/o/r/compare/main...feature%2Ftopic" {
+		t.Fatalf("request URI=%q", uri)
+	}
+	if _, err := c.Diff(context.Background(), Ref{Kind: KindCompare, Owner: "o", Repo: "r", Base: "main", Head: "../../user"}); !errors.Is(err, ErrBadRef) {
+		t.Fatalf("unsafe ref error=%v", err)
+	}
+	if hits != 1 {
+		t.Fatalf("unsafe compare made a request; hits=%d", hits)
+	}
+}
+
 func TestForgejoGoneSHA(t *testing.T) {
 	c := newTestForgejo(t, "", map[string]http.HandlerFunc{
 		"/api/v1/repos/o/r/git/commits/abcdef1.diff":    status(404),

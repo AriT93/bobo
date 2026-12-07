@@ -198,6 +198,9 @@ func (c *forgejoClient) Versions(ctx context.Context, r Ref) ([]Version, error) 
 func (c *forgejoClient) Diff(ctx context.Context, r Ref) ([]byte, error) {
 	switch r.Kind {
 	case KindCompare:
+		if err := validateCompareRefs(r.Base, r.Head); err != nil {
+			return nil, err
+		}
 		return c.compareDiff(ctx, r, compareSpec(r.Base, r.Head, r.ThreeDot))
 	case KindCommit:
 		rep, err := c.do(ctx, r, c.api+repoPath(r)+"/git/commits/"+r.SHA+".diff", fjText, true)

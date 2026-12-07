@@ -292,6 +292,9 @@ func (c *githubClient) Diff(ctx context.Context, r Ref) ([]byte, error) {
 	sha := false
 	switch r.Kind {
 	case KindCompare:
+		if err := validateCompareRefs(r.Base, r.Head); err != nil {
+			return nil, err
+		}
 		u = c.ep.api + repoPath(r) + "/compare/" + compareSpec(r.Base, r.Head, r.ThreeDot)
 	case KindCommit:
 		u, sha = c.ep.api+repoPath(r)+"/commits/"+r.SHA, true
@@ -310,6 +313,9 @@ func (c *githubClient) Diff(ctx context.Context, r Ref) ([]byte, error) {
 
 // DiffRange returns the diff between two commits of the repository.
 func (c *githubClient) DiffRange(ctx context.Context, r Ref, base, head string) ([]byte, error) {
+	if err := validateCompareRefs(base, head); err != nil {
+		return nil, err
+	}
 	u := c.ep.api + repoPath(r) + "/compare/" + compareSpec(base, head, false)
 	rep, err := c.do(ctx, r, u, ghDiff, true)
 	if err != nil {
