@@ -1,0 +1,338 @@
+// Package localgit provides read-only access to the current Git repository.
+package localgit
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Ref describes a parsed git: URL. Kind is one of commit, range, triple,
+// log, or range-diff.
+type Ref struct {
+	Kind string
+	A, B string
+	Path string
+	Repo string
+}
+
+// ParseURL parses the supported git: URL forms.
+func ParseURL(raw string) (Ref, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Scheme, "git") || u.Opaque == "" {
+		return Ref{}, false
+	}
+	ref := Ref{}
+	query, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return Ref{}, false
+	}
+	if values := query["repo"]; len(values) == 1 && filepath.IsAbs(values[0]) {
+		ref.Repo = filepath.Clean(values[0])
+	} else if len(query["repo"]) > 0 {
+		return Ref{}, false
+	}
+	if values := query["path"]; len(values) == 1 {
+		ref.Path = values[0]
+	} else if len(query["path"]) > 0 {
+		return Ref{}, false
+	}
+	for key := range query {
+		if key != "repo" && key != "path" {
+			return Ref{}, false
+		}
+	}
+	opaque, err := url.PathUnescape(u.Opaque)
+	if err != nil {
+		return Ref{}, false
+	}
+	switch {
+	case strings.HasPrefix(opaque, "log/"):
+		ref.Kind, ref.Path = "log", strings.TrimPrefix(opaque, "log/")
+		if ref.Path == "" {
+			return Ref{}, false
+		}
+		if i := strings.LastIndex(ref.Path, "@"); i >= 0 {
+			ref.A, ref.Path = ref.Path[i+1:], ref.Path[:i]
+			if ref.A == "" || ref.Path == "" {
+				return Ref{}, false
+			}
+		}
+	case strings.HasPrefix(opaque, "range-diff/"):
+		parts := strings.Split(strings.TrimPrefix(opaque, "range-diff/"), "/")
+		if len(parts) != 2 || !strings.Contains(parts[0], "..") || !strings.Contains(parts[1], "..") {
+			return Ref{}, false
+		}
+		ref.Kind, ref.A, ref.B = "range-diff", parts[0], parts[1]
+	case strings.Contains(opaque, "..."):
+		parts := strings.Split(opaque, "...")
+		if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+			return Ref{}, false
+		}
+		ref.Kind, ref.A, ref.B = "triple", parts[0], parts[1]
+	case strings.Contains(opaque, ".."):
+		parts := strings.Split(opaque, "..")
+		if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+			return Ref{}, false
+		}
+		ref.Kind, ref.A, ref.B = "range", parts[0], parts[1]
+	case opaque != "":
+		ref.Kind, ref.A = "commit", opaque
+	default:
+		return Ref{}, false
+	}
+	return ref, true
+}
+
+// CommandRunner executes a Git command in a directory.
+type CommandRunner func(context.Context, string, ...string) ([]byte, error)
+
+// ErrNotRepository means the directory is not in a Git worktree.
+var ErrNotRepository = errors.New("not a git repository")
+
+var allowed = map[string]bool{"log": true, "show": true, "diff": true, "blame": true, "rev-parse": true, "range-diff": true, "cat-file": true}
+
+// ReadOnlyCommand runs only commands permitted by this package's read-only policy.
+func ReadOnlyCommand(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	if len(args) == 0 || !allowed[args[0]] {
+		return nil, fmt.Errorf("git command %q is not allowed", first(args))
+	}
+	for _, arg := range args[1:] {
+		if arg == "--output" || strings.HasPrefix(arg, "--output=") || arg == "--ext-diff" || arg == "--textconv" {
+			return nil, fmt.Errorf("git option %q is not allowed", arg)
+		}
+	}
+	return exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).Output()
+}
+func first(s []string) string {
+	if len(s) == 0 {
+		return ""
+	}
+	return s[0]
+}
+
+// Repo identifies a repository and its injectable command runner.
+type Repo struct {
+	Root string
+	Run  CommandRunner
+}
+
+// Open finds the worktree containing dir.
+func Open(ctx context.Context, dir string) (*Repo, error) {
+	out, err := ReadOnlyCommand(ctx, dir, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return nil, ErrNotRepository
+	}
+	root := strings.TrimSpace(string(out))
+	if root == "" {
+		return nil, ErrNotRepository
+	}
+	return &Repo{Root: root, Run: ReadOnlyCommand}, nil
+}
+
+func (r *Repo) run(ctx context.Context, args ...string) ([]byte, error) {
+	runner := r.Run
+	if runner == nil {
+		runner = ReadOnlyCommand
+	}
+	if len(args) == 0 || !allowed[args[0]] {
+		return nil, fmt.Errorf("git command %q is not allowed", first(args))
+	}
+	return runner(ctx, r.Root, args...)
+}
+
+func checkRevision(rev string) error {
+	if rev == "" || strings.HasPrefix(rev, "-") {
+		return fmt.Errorf("invalid revision %q", rev)
+	}
+	return nil
+}
+
+// DiffCommit returns a commit's patch.
+func (r *Repo) DiffCommit(ctx context.Context, rev string) ([]byte, error) {
+	if err := checkRevision(rev); err != nil {
+		return nil, err
+	}
+	return r.run(ctx, "show", "--format=fuller", "--patch", rev, "--")
+}
+
+// DiffRange returns changes introduced by B after A.
+func (r *Repo) DiffRange(ctx context.Context, a, b string) ([]byte, error) {
+	if err := checkRevision(a); err != nil {
+		return nil, err
+	}
+	if err := checkRevision(b); err != nil {
+		return nil, err
+	}
+	return r.run(ctx, "diff", a+".."+b)
+}
+
+// DiffTriple returns the merge-base diff between A and B.
+func (r *Repo) DiffTriple(ctx context.Context, a, b string) ([]byte, error) {
+	if err := checkRevision(a); err != nil {
+		return nil, err
+	}
+	if err := checkRevision(b); err != nil {
+		return nil, err
+	}
+	return r.run(ctx, "diff", a+"..."+b)
+}
+
+// Commit is a commit in a range or file history.
+type Commit struct {
+	SHA, Subject, Message, Author string
+	Date                          time.Time
+}
+
+const commitFormat = "%H%x00%s%x00%B%x00%an%x00%aI%x00"
+
+func parseCommits(data []byte) []Commit {
+	fields := strings.Split(string(data), "\x00")
+	out := make([]Commit, 0)
+	for i := 0; i+4 < len(fields); i += 5 {
+		d, _ := time.Parse(time.RFC3339, strings.TrimSpace(fields[i+4]))
+		out = append(out, Commit{SHA: strings.TrimSpace(fields[i]), Subject: strings.TrimSpace(fields[i+1]), Message: strings.TrimSpace(fields[i+2]), Author: strings.TrimSpace(fields[i+3]), Date: d})
+	}
+	return out
+}
+
+// Commits returns B's ancestry after A, oldest first.
+func (r *Repo) Commits(ctx context.Context, a, b string) ([]Commit, error) {
+	if err := checkRevision(a); err != nil {
+		return nil, err
+	}
+	if err := checkRevision(b); err != nil {
+		return nil, err
+	}
+	out, err := r.run(ctx, "log", "--reverse", "--format="+commitFormat, a+".."+b)
+	return parseCommits(out), err
+}
+
+// FileHistory returns commits that touched path, following renames.
+func (r *Repo) FileHistory(ctx context.Context, path string) ([]Commit, error) {
+	out, err := r.run(ctx, "log", "--follow", "--format="+commitFormat, "--", path)
+	return parseCommits(out), err
+}
+
+// FileHistoryAt returns a file's history as of rev, following renames.
+func (r *Repo) FileHistoryAt(ctx context.Context, rev, path string) ([]Commit, error) {
+	if err := checkRevision(rev); err != nil {
+		return nil, err
+	}
+	out, err := r.run(ctx, "log", "--follow", "--format="+commitFormat, rev, "--", path)
+	return parseCommits(out), err
+}
+
+// Blame identifies the commit and original line for a line in path at rev.
+type Blame struct {
+	SHA, Path string
+	Line      int
+}
+
+var blameHeader = regexp.MustCompile(`^([0-9a-f]{40,64}) \d+ (\d+)`)
+
+func (r *Repo) BlameLine(ctx context.Context, rev, path string, line int) (Blame, error) {
+	if err := checkRevision(rev); err != nil {
+		return Blame{}, err
+	}
+	if line < 1 {
+		return Blame{}, fmt.Errorf("line must be positive")
+	}
+	out, err := r.run(ctx, "blame", "-L", fmt.Sprintf("%d,%d", line, line), "--porcelain", rev, "--", path)
+	if err != nil {
+		return Blame{}, err
+	}
+	var b Blame
+	for _, s := range strings.Split(string(out), "\n") {
+		if m := blameHeader.FindStringSubmatch(s); m != nil {
+			b.SHA = m[1]
+			b.Line, _ = strconv.Atoi(m[2])
+		}
+		if strings.HasPrefix(s, "filename ") {
+			b.Path = strings.TrimPrefix(s, "filename ")
+		}
+	}
+	if b.SHA == "" {
+		return Blame{}, fmt.Errorf("could not parse git blame output")
+	}
+	if b.Path == "" {
+		b.Path = path
+	}
+	return b, nil
+}
+
+// BlameParent resolves the same line one commit earlier.
+func (r *Repo) BlameParent(ctx context.Context, b Blame) (Blame, error) {
+	// Resolve a rename in the blamed commit: its parent has the old pathname.
+	out, err := r.run(ctx, "show", "--format=", "--name-status", "-M", b.SHA)
+	if err != nil {
+		return Blame{}, err
+	}
+	path := b.Path
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Split(line, "\t")
+		if len(fields) == 3 && strings.HasPrefix(fields[0], "R") && fields[2] == path {
+			path = fields[1]
+			break
+		}
+	}
+	return r.BlameLine(ctx, b.SHA+"^", path, b.Line)
+}
+
+// RangeDiffEntry is one parsed git range-diff mapping.
+type RangeDiffEntry struct {
+	OldIndex, NewIndex                         int
+	OldSHA, NewSHA, Status, Subject, Interdiff string
+}
+
+var rangeLine = regexp.MustCompile(`^\s*(?:(\d+):\s*([0-9a-f]+)|-:\s*[-]+) ([=!<>])\s*(?:(\d+):\s*([0-9a-f]+)|-:\s*[-]+)\s*(.*)$`)
+
+// RangeDiff runs git range-diff and parses its commit mapping and patch sections.
+func (r *Repo) RangeDiff(ctx context.Context, oldRange, newRange string) ([]RangeDiffEntry, error) {
+	if err := checkRevision(oldRange); err != nil {
+		return nil, err
+	}
+	if err := checkRevision(newRange); err != nil {
+		return nil, err
+	}
+	out, err := r.run(ctx, "range-diff", "--no-color", oldRange, newRange)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRangeDiff(string(out)), nil
+}
+
+// ParseRangeDiff parses the standard --no-color output of git range-diff.
+func ParseRangeDiff(s string) []RangeDiffEntry {
+	var entries []RangeDiffEntry
+	for _, line := range strings.Split(s, "\n") {
+		m := rangeLine.FindStringSubmatch(line)
+		if m == nil {
+			if len(entries) > 0 {
+				entries[len(entries)-1].Interdiff += line + "\n"
+			}
+			continue
+		}
+		e := RangeDiffEntry{OldIndex: atoi(m[1]), OldSHA: m[2], NewIndex: atoi(m[4]), NewSHA: m[5], Subject: strings.TrimSpace(m[6])}
+		switch m[3] {
+		case "=":
+			e.Status = "unchanged"
+		case "!":
+			e.Status = "changed"
+		case "<":
+			e.Status = "removed"
+		case ">":
+			e.Status = "new"
+		}
+		entries = append(entries, e)
+	}
+	return entries
+}
+func atoi(s string) int { n, _ := strconv.Atoi(s); return n }
