@@ -26,6 +26,7 @@ const (
 	PDF
 	Source // program source, shown with syntax highlighting
 	Man    // roff man page, formatted by mandoc or groff
+	Diff   // unified diff or patch
 )
 
 // String returns the JSON name: "html", "markdown", "org", "pdf", "source"
@@ -42,6 +43,8 @@ func (k Kind) String() string {
 		return "source"
 	case Man:
 		return "man"
+	case Diff:
+		return "diff"
 	}
 	return "html"
 }
@@ -74,6 +77,8 @@ func Detect(rawURL, mimeType string) Kind {
 		return PDF
 	case "application/x-troff-man", "text/troff", "text/x-troff-man":
 		return Man
+	case "text/x-diff", "text/x-patch":
+		return Diff
 	case "", "text/plain", "application/octet-stream", "binary/octet-stream":
 		return ByExtension(rawURL)
 	}
@@ -99,6 +104,8 @@ func ByExtension(rawURL string) Kind {
 		return Org
 	case ".pdf":
 		return PDF
+	case ".diff", ".patch":
+		return Diff
 	}
 	if isManPath(p) {
 		return Man
@@ -199,7 +206,7 @@ func LoadStream(ctx context.Context, kind Kind, body io.Reader, base *url.URL, o
 // HasSource reports whether a document of kind keeps its original text in
 // Info.Source: Markdown, Org, program source and man pages.
 func HasSource(kind Kind) bool {
-	return kind == Markdown || kind == Org || kind == Source || kind == Man
+	return kind == Markdown || kind == Org || kind == Source || kind == Man || kind == Diff
 }
 
 // Info describes a converted document. The zero value is an HTML page.

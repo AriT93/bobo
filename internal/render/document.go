@@ -197,6 +197,10 @@ func (b *builder) documentPre(n *html.Node) {
 	source := strings.TrimSuffix(strings.ReplaceAll(textContent(n), "\r\n", "\n"), "\n")
 	source = strings.ReplaceAll(source, "\t", "    ")
 	lines := strings.Split(source, "\n")
+	if hasClass(n, "bobo-diff") {
+		b.diffListing(lines)
+		return
+	}
 	if hasClass(n, "bobo-source") {
 		b.sourceListing(attr(n, "data-lang"), source, lines)
 		return
@@ -244,6 +248,21 @@ func (b *builder) documentPre(n *html.Node) {
 		b.codeRows(line, width, formatter, lineTokens)
 	}
 	b.emit("└"+strings.Repeat("─", width+2)+"┘", styleQuote)
+}
+
+func (b *builder) diffListing(lines []string) {
+	for _, line := range lines {
+		op, mark, style := "context", " ", kind(0)
+		if strings.HasPrefix(line, "+") {
+			op, mark, style = "add", "+", kDone
+		}
+		if strings.HasPrefix(line, "-") {
+			op, mark, style = "del", "−", kTodo
+		}
+		_ = op
+		gutter := "     │ " + mark + " "
+		b.emitRaw(gutter+line, b.style("     │ ", kDim)+b.style(mark, style)+" "+b.style(line, style), nil)
+	}
 }
 
 func (b *builder) codeRows(line string, width int, formatter chroma.Formatter, tokens []chroma.Token) {

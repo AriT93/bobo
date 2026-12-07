@@ -1,5 +1,10 @@
 # bobo user guide
 
+### Diffs and patches
+
+Open `.diff` and `.patch` files to read file summaries, hunks, and change lines.
+The `r` key toggles between the formatted view and the raw patch text.
+
 This guide covers everyday use of the interactive reader. For every key,
 see [keys.md](keys.md). For the config file, see [config.md](config.md).
 For scripts and coding agents, see [agents.md](agents.md).

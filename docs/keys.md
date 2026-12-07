@@ -18,6 +18,11 @@ A test checks that every key in that help screen appears here.
 | `A` | Open the Wayback copy of the selected link or the current page. |
 | `esc` | Cancel a load. Stop waiting for sign-in. Clear the selection. |
 | `]]`, `[[` | Follow the next or previous page. Press the bracket twice within 500 ms. In a PDF, jump to the next or previous page heading. |
+| `]]`, `[[` in a diff | Jump to the next or previous file. |
+| `}`, `{` in a diff | Jump to the next or previous change hunk. |
+| `F` in a diff | Pick a file by typing to filter, then press `enter`. |
+| `s` in a diff | Toggle split and unified layout. |
+| `W` in a diff | Hide or show whitespace-only changes. |
 
 ## Scroll
 
