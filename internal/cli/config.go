@@ -364,6 +364,17 @@ func printConfig(w io.Writer, s *settings) error {
 		fmt.Fprintf(&b, "\n[lsp.%s]\n", lang)
 		line("command", "["+strings.Join(quoted, ", ")+"]", "config")
 	}
+	for _, host := range slices.Sorted(maps.Keys(s.Forge)) {
+		hc := s.Forge[host]
+		fmt.Fprintf(&b, "\n[forge.%s]\n", strconv.Quote(host))
+		line("type", strconv.Quote(hc.Type), "config")
+		line("token_env", strconv.Quote(hc.TokenEnv), "config")
+		quoted := make([]string, len(hc.TokenCommand))
+		for i, arg := range hc.TokenCommand {
+			quoted[i] = strconv.Quote(arg)
+		}
+		line("token_command", "["+strings.Join(quoted, ", ")+"]", "config")
+	}
 	if len(s.siteSpecs) > 0 {
 		b.WriteString("\n# Per-site rules from config, in matching order.\n")
 		if err := toml.NewEncoder(&b).Encode(struct {
