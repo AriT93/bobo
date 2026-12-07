@@ -190,6 +190,24 @@ func TestGitHubCommitsCapAt250(t *testing.T) {
 	}
 }
 
+func TestGitHubFileCommits(t *testing.T) {
+	c := newTestGitHub(t, "tok", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/o/r/commits" || r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer tok" {
+			t.Errorf("request %s %s auth=%q", r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"))
+		}
+		q := r.URL.Query()
+		if q.Get("sha") != "feature/topic" || q.Get("path") != "src/main.go" || q.Get("per_page") != "100" {
+			t.Errorf("query=%v", q)
+		}
+		w.Header().Set("Link", "<https://api.github.com/repos/o/r/commits?page=2>; rel=\"next\"")
+		writeJSON([]map[string]any{{"sha": "1234567890123456", "html_url": "https://github.com/o/r/commit/1234567890123456", "commit": map[string]any{"message": "Fix file\n\nDetails", "author": map[string]any{"name": "Ada", "date": ghTestTime}}}})(w, r)
+	})
+	cs, err := c.FileCommits(context.Background(), Ref{Host: "github.com", Owner: "o", Repo: "r", Kind: KindFile, Ref: "feature/topic", Path: "src/main.go"})
+	if err != nil || len(cs) != 1 || cs[0].Subject != "Fix file" || cs[0].Author != "Ada" || !cs[0].More {
+		t.Fatalf("commits=%+v err=%v", cs, err)
+	}
+}
+
 func TestGitHubVersions(t *testing.T) {
 	var body map[string]any
 	c := newTestGitHub(t, "tok", func(w http.ResponseWriter, r *http.Request) {

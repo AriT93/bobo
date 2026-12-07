@@ -25,6 +25,9 @@ func (c *navForgeClient) PR(context.Context, forge.Ref) (*forge.PR, error) {
 func (c *navForgeClient) Commits(_ context.Context, r forge.Ref) ([]forge.Commit, error) {
 	return c.commits, nil
 }
+func (c *navForgeClient) FileCommits(context.Context, forge.Ref) ([]forge.Commit, error) {
+	return nil, nil
+}
 func (c *navForgeClient) Versions(context.Context, forge.Ref) ([]forge.Version, error) {
 	return nil, nil
 }

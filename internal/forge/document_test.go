@@ -23,10 +23,11 @@ type documentClient struct {
 	rangeErr error
 }
 
-func (c documentClient) PR(context.Context, Ref) (*PR, error)             { return c.pr, nil }
-func (c documentClient) Commits(context.Context, Ref) ([]Commit, error)   { return c.commits, nil }
-func (c documentClient) Versions(context.Context, Ref) ([]Version, error) { return c.versions, nil }
-func (c documentClient) Diff(context.Context, Ref) ([]byte, error)        { return c.diff, c.diffErr }
+func (c documentClient) PR(context.Context, Ref) (*PR, error)               { return c.pr, nil }
+func (c documentClient) Commits(context.Context, Ref) ([]Commit, error)     { return c.commits, nil }
+func (c documentClient) FileCommits(context.Context, Ref) ([]Commit, error) { return c.commits, nil }
+func (c documentClient) Versions(context.Context, Ref) ([]Version, error)   { return c.versions, nil }
+func (c documentClient) Diff(context.Context, Ref) ([]byte, error)          { return c.diff, c.diffErr }
 func (c documentClient) DiffRange(context.Context, Ref, string, string) ([]byte, error) {
 	return c.diff, c.rangeErr
 }
