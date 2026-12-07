@@ -78,6 +78,23 @@ func TestDiffMarkersAttrsAndWhitespace(t *testing.T) {
 	}
 }
 
+func TestDiffMissingLineNumbersAreBlank(t *testing.T) {
+	markup := `<pre class="bobo-diff"><span class="bobo-diff-line add" data-old="0" data-new="8" data-pair="0">new</span>
+<span class="bobo-diff-line del" data-old="4" data-new="0" data-pair="0">old</span></pre>`
+	for _, split := range []bool{false, true} {
+		n, err := html.Parse(strings.NewReader(markup))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := Render(n, Options{Width: 160, Document: true, DiffSplit: split})
+		for _, line := range d.Plain {
+			if strings.Contains(line, "0") {
+				t.Fatalf("split=%v rendered missing line number: %q", split, line)
+			}
+		}
+	}
+}
+
 func TestAnchors(t *testing.T) {
 	doc := renderSource(t, "a\n"+strings.Repeat("x", 40)+"\nc\n", Options{Width: 24})
 	if doc.Anchors["L1"] != 0 || doc.Anchors["L2"] != 1 || doc.Anchors["L3"] != 3 {

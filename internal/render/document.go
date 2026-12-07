@@ -321,6 +321,7 @@ func (b *builder) diffListingNode(n *html.Node, lines []string) {
 		if i < len(rows) {
 			oldNo, newNo = attr(rows[i], "data-old"), attr(rows[i], "data-new")
 		}
+		oldNo, newNo = blankZero(oldNo), blankZero(newNo)
 		oldNo = strings.Repeat(" ", max(0, oldDigits-len(oldNo))) + oldNo
 		newNo = strings.Repeat(" ", max(0, newDigits-len(newNo))) + newNo
 		gutter := oldNo + " " + newNo + " │ " + mark + " "
@@ -432,15 +433,20 @@ func (b *builder) diffRowContent(row *html.Node, lang string, formatter chroma.F
 
 func (b *builder) diffSplitListing(rows []*html.Node, lines []string, lang string, tokens [][]chroma.Token, formatter chroma.Formatter, oldDigits, newDigits int) {
 	cell := max(20, (b.avail()-3)/2)
+	pairedAdds := make(map[int]bool)
 	for i := 0; i < len(rows); {
 		op := "context"
 		left, right := rows[i], rows[i]
+		if hasClass(rows[i], "add") && pairedAdds[i] {
+			i++
+			continue
+		}
 		if hasClass(rows[i], "del") {
 			op = "del"
 			right = nil
-			if i+1 < len(rows) && hasClass(rows[i+1], "add") {
-				right = rows[i+1]
-				i++
+			if pair, err := strconv.Atoi(attr(rows[i], "data-pair")); err == nil && pair > 0 && pair-1 < len(rows) && hasClass(rows[pair-1], "add") {
+				right = rows[pair-1]
+				pairedAdds[pair-1] = true
 			}
 		}
 		if left != nil && hasClass(left, "add") {
@@ -458,6 +464,7 @@ func (b *builder) diffSplitListing(rows []*html.Node, lines []string, lang strin
 			rightText = textContent(right)
 			rightNo = attr(right, "data-new")
 		}
+		leftNo, rightNo = blankZero(leftNo), blankZero(rightNo)
 		oldMark, newMark := " ", " "
 		white := left != nil && right != nil && hasClass(left, "whitespace-only") && hasClass(right, "whitespace-only") && b.opts.HideWhitespace
 		if white {
@@ -502,6 +509,13 @@ func (b *builder) diffSplitListing(rows []*html.Node, lines []string, lang strin
 		b.emitRaw(leftPlain+pad+" │ "+rightPlain, leftStyled+pad+b.style(" │ ", kDim)+rightStyled, nil)
 		i++
 	}
+}
+
+func blankZero(s string) string {
+	if s == "0" {
+		return ""
+	}
+	return s
 }
 
 func (b *builder) codeRows(line string, width int, formatter chroma.Formatter, tokens []chroma.Token) {

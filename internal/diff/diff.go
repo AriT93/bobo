@@ -35,6 +35,7 @@ type Line struct {
 	Op             string
 	Text           string
 	OldNo, NewNo   int
+	Pair           int // 1-based index of its paired line in the hunk; zero when unpaired
 	Spans          []Span
 	WhitespaceOnly bool
 }
@@ -65,8 +66,8 @@ func pairWords(lines []Line) {
 			continue
 		}
 		for j := 0; j < delEnd-start; j++ {
-			lines[start+j].NewNo = lines[delEnd+j].NewNo
-			lines[delEnd+j].OldNo = lines[start+j].OldNo
+			lines[start+j].Pair = delEnd + j + 1
+			lines[delEnd+j].Pair = start + j + 1
 			if removeWhitespace(lines[start+j].Text) == removeWhitespace(lines[delEnd+j].Text) {
 				lines[start+j].WhitespaceOnly = true
 				lines[delEnd+j].WhitespaceOnly = true
@@ -342,7 +343,7 @@ func (p *Patch) HTML() string {
 				if l.WhitespaceOnly {
 					cl += " whitespace-only"
 				}
-				fmt.Fprintf(&b, "<span class=\"bobo-diff-line %s\" data-old=\"%d\" data-new=\"%d\">", cl, l.OldNo, l.NewNo)
+				fmt.Fprintf(&b, "<span class=\"bobo-diff-line %s\" data-old=\"%d\" data-new=\"%d\" data-pair=\"%d\">", cl, l.OldNo, l.NewNo, l.Pair)
 				if len(l.Spans) == 0 {
 					b.WriteString(html.EscapeString(l.Text))
 				} else {
