@@ -471,7 +471,14 @@ func (b *builder) diffSplitListing(rows []*html.Node, lines []string, lang strin
 		}
 		leftPlain := fmt.Sprintf("%*s %s %s", oldDigits, leftNo, oldMark, ansi.TruncateWc(leftText, max(0, cell-oldDigits-3), "…"))
 		rightPlain := fmt.Sprintf("%*s %s %s", newDigits, rightNo, newMark, ansi.TruncateWc(rightText, max(0, cell-newDigits-3), "…"))
-		leftCode, rightCode := b.diffRowContent(left, lang, formatter, kTodo), b.diffRowContent(right, lang, formatter, kDone)
+		leftKind, rightKind := kind(0), kind(0)
+		if left != nil && hasClass(left, "del") && !white {
+			leftKind = kTodo
+		}
+		if right != nil && hasClass(right, "add") && !white {
+			rightKind = kDone
+		}
+		leftCode, rightCode := b.diffRowContent(left, lang, formatter, leftKind), b.diffRowContent(right, lang, formatter, rightKind)
 		leftPrefix := fmt.Sprintf("%*s %s ", oldDigits, leftNo, oldMark)
 		rightPrefix := fmt.Sprintf("%*s %s ", newDigits, rightNo, newMark)
 		leftStyled, rightStyled := b.style(leftPrefix, kDim)+leftCode, b.style(rightPrefix, kDim)+rightCode
