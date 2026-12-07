@@ -115,6 +115,7 @@ As root, for example in a container, add `-no-sandbox`.
 
 - Reader view through Readability, and a page view for link lists.
 - Forum and Q&A threads shown as posts, in order.
+- GitHub, GitHub Enterprise and Forgejo pull request overviews and commit diffs.
 - Numbered links, link filtering, and next and previous page.
 - History that reopens pages where you stopped reading.
 - A read-later tour.
