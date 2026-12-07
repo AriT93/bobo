@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,6 +28,7 @@ type File struct {
 	SSO      SSO                `toml:"sso"`
 	Commands map[string]Command `toml:"commands"`
 	LSP      map[string]LSP     `toml:"lsp"`
+	Forge    map[string]Forge   `toml:"forge"`
 	Site     []siterules.Spec   `toml:"site"`
 }
 
@@ -37,6 +39,17 @@ type LSP struct {
 	Command    []string `toml:"command"`
 	Markers    []string `toml:"markers"`     // workspace root marker files, nearest first
 	LanguageID string   `toml:"language_id"` // LSP languageId; default from the language
+}
+
+// Forge is one entry of the [forge] table, keyed by a host name such as
+// "git.example.org". Type is "github" (GitHub Enterprise) or "forgejo"
+// (Forgejo and Gitea). Empty means bobo detects the forge from the host.
+// TokenEnv names an environment variable that holds the token. TokenCommand
+// is run without a shell, and its standard output is the token.
+type Forge struct {
+	Type         string   `toml:"type"`
+	TokenEnv     string   `toml:"token_env"`
+	TokenCommand []string `toml:"token_command"`
 }
 
 // Command is one entry of the [commands] table, keyed "1" to "9".
@@ -138,6 +151,13 @@ func Load(path string, explicit bool) (*File, []string, error) {
 	var warnings []string
 	for _, k := range md.Undecoded() {
 		warnings = append(warnings, fmt.Sprintf("config %s: unknown key %s", path, k))
+	}
+	for _, host := range slices.Sorted(maps.Keys(f.Forge)) {
+		switch t := f.Forge[host].Type; t {
+		case "", "github", "forgejo":
+		default:
+			return nil, nil, fmt.Errorf("config %s: [forge.%q] type %q: want github or forgejo", path, host, t)
+		}
 	}
 	slices.Sort(warnings)
 	return &f, warnings, nil

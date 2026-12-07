@@ -105,3 +105,49 @@ func TestLoadSyntaxError(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestLoadForge(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte(`
+[forge."git.example.org"]
+type = "forgejo"
+token_env = "EXAMPLE_TOKEN"
+
+[forge."ghe.example.com"]
+type = "github"
+token_command = ["pass", "show", "ghe"]
+
+[forge."github.com"]
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, warns, err := Load(path, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(warns) != 0 {
+		t.Errorf("warnings = %v", warns)
+	}
+	fj := f.Forge["git.example.org"]
+	if fj.Type != "forgejo" || fj.TokenEnv != "EXAMPLE_TOKEN" || fj.TokenCommand != nil {
+		t.Errorf("forgejo = %+v", fj)
+	}
+	ghe := f.Forge["ghe.example.com"]
+	if ghe.Type != "github" || strings.Join(ghe.TokenCommand, " ") != "pass show ghe" {
+		t.Errorf("github = %+v", ghe)
+	}
+	if _, ok := f.Forge["github.com"]; !ok {
+		t.Error("github.com entry missing")
+	}
+}
+
+func TestLoadForgeBadType(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[forge.\"git.example.org\"]\ntype = \"gitlab\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := Load(path, true)
+	if err == nil || !strings.Contains(err.Error(), "git.example.org") || !strings.Contains(err.Error(), "gitlab") {
+		t.Errorf("err = %v", err)
+	}
+}

@@ -231,6 +231,37 @@ command = ["kotlin-language-server"]
 command = []                  # no clangd for C
 ```
 
+## `[forge]`
+
+Pull requests, commits and compares on a forge, read as diffs. The key
+is the host name. bobo finds the forge by itself for `github.com` and for
+any other host that `gh` knows (in `hosts.yml`). Other hosts are probed
+once for a Forgejo or Gitea API. Set `type` when the probe cannot tell,
+or when the host is GitHub Enterprise and `gh` is not set up for it.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `type` | detected | `github` (GitHub Enterprise) or `forgejo` (Forgejo and Gitea). |
+| `token_env` | none | Name of an environment variable that holds the token. |
+| `token_command` | none | A command and its arguments, run without a shell. Its standard output is the token. |
+
+Tokens are read in this order. GitHub: `GH_TOKEN` or `GITHUB_TOKEN` on
+github.com, `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN` on other
+hosts, then `token_env` and `token_command`, then `gh auth token` for the
+host. Forgejo: `token_env` and `token_command`, then `FORGEJO_TOKEN`.
+Without a token, bobo sends anonymous requests, which work for public
+repositories on github.com.
+
+```toml
+[forge."git.example.org"]
+type = "forgejo"
+token_env = "EXAMPLE_FORGEJO_TOKEN"
+
+[forge."ghe.example.com"]
+type = "github"
+token_command = ["pass", "show", "ghe/token"]
+```
+
 ## `[[site]]`
 
 Each `[[site]]` table is a rule for one site. The first match wins.
