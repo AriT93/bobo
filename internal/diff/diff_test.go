@@ -1,6 +1,9 @@
 package diff
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseUnified(t *testing.T) {
 	got, err := Parse([]byte("diff --git a/a.go b/a.go\nindex 1..2 100644\n--- a/a.go\n+++ b/a.go\n@@ -1,2 +1,2 @@ func f\n old\n-removed\n+added\n"))
@@ -31,5 +34,18 @@ func TestFileKind(t *testing.T) {
 		if got := fileKind(File{NewPath: tc.path}); got != tc.want {
 			t.Errorf("%s: got %s, want %s", tc.path, got, tc.want)
 		}
+	}
+}
+
+func TestFormatPatchMultipleCommits(t *testing.T) {
+	part := func(id, subject, name string) string {
+		return "From " + id + strings.Repeat("0", 40-len(id)) + " Mon Sep 17 00:00:00 2001\nFrom: A <a@b>\nSubject: [PATCH] " + subject + "\n\nCommit body\n\ndiff --git a/" + name + " b/" + name + "\n--- a/" + name + "\n+++ b/" + name + "\n@@ -1 +1 @@\n-old\n+new\n"
+	}
+	got, err := Parse([]byte(part("1111111", "first", "a.txt") + part("2222222", "second", "b.txt")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Commits) != 2 || len(got.Files) != 2 || got.Files[0].Commit != 0 || got.Files[1].Commit != 1 || firstLine(got.Commits[1]) != "[PATCH] second" {
+		t.Fatalf("parsed commits: %#v", got)
 	}
 }

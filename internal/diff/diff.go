@@ -24,6 +24,7 @@ type File struct {
 	Hunks                    []Hunk
 	Generated                bool
 	Lang                     string
+	Commit                   int
 }
 type Hunk struct {
 	OldStart, OldLines, NewStart, NewLines int
@@ -104,6 +105,33 @@ func markWords(words, other []string) []Span {
 
 // Parse converts unified diff bytes to a model. A malformed or empty patch is an error.
 func Parse(data []byte) (*Patch, error) {
+	starts := regexp.MustCompile(`(?m)^From [0-9a-fA-F]{7,40}(?: [^\r\n]*)?$`).FindAllIndex(data, -1)
+	if len(starts) > 1 {
+		p := &Patch{}
+		for i, loc := range starts {
+			end := len(data)
+			if i+1 < len(starts) {
+				end = starts[i+1][0]
+			}
+			files, pre, err := gitdiff.Parse(bytes.NewReader(data[loc[0]:end]))
+			if err != nil {
+				return nil, err
+			}
+			if len(files) == 0 {
+				continue
+			}
+			p.Commits = append(p.Commits, commitMessage(pre))
+			for _, raw := range files {
+				f := convertFile(raw)
+				f.Commit = len(p.Commits) - 1
+				p.Files = append(p.Files, f)
+			}
+		}
+		if len(p.Files) == 0 {
+			return nil, fmt.Errorf("no diff files")
+		}
+		return p, nil
+	}
 	files, pre, err := gitdiff.Parse(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
@@ -113,58 +141,84 @@ func Parse(data []byte) (*Patch, error) {
 	}
 	p := &Patch{Preamble: strings.TrimSpace(pre)}
 	if strings.HasPrefix(p.Preamble, "From ") {
-		p.Commits = append(p.Commits, p.Preamble)
+		p.Commits = append(p.Commits, commitMessage(p.Preamble))
 	}
 	for _, f := range files {
-		status := "modified"
-		switch {
-		case f.IsNew:
-			status = "added"
-		case f.IsDelete:
-			status = "deleted"
-		case f.IsRename:
-			status = "renamed"
-		case f.IsCopy:
-			status = "copied"
-		case f.IsBinary:
-			status = "binary"
-		case f.OldMode != f.NewMode:
-			status = "mode"
-		}
-		old, new := f.OldName, f.NewName
-		old = strings.TrimPrefix(old, "a/")
-		new = strings.TrimPrefix(new, "b/")
-		item := File{OldPath: old, NewPath: new, Status: status, Generated: isGenerated(new)}
-		for _, frag := range f.TextFragments {
-			h := Hunk{OldStart: int(frag.OldPosition), OldLines: int(frag.OldLines), NewStart: int(frag.NewPosition), NewLines: int(frag.NewLines), Section: strings.TrimSpace(frag.Comment)}
-			oldNo, newNo := h.OldStart, h.NewStart
-			for _, ln := range frag.Lines {
-				op := "context"
-				switch ln.Op {
-				case gitdiff.OpAdd:
-					op = "add"
-					item.Added++
-				case gitdiff.OpDelete:
-					op = "del"
-					item.Deleted++
-				}
-				line := Line{Op: op, Text: strings.TrimSuffix(ln.Line, "\n")}
-				if op != "add" {
-					line.OldNo = oldNo
-					oldNo++
-				}
-				if op != "del" {
-					line.NewNo = newNo
-					newNo++
-				}
-				h.Lines = append(h.Lines, line)
-			}
-			item.Hunks = append(item.Hunks, h)
-			pairWords(h.Lines)
+		item := convertFile(f)
+		if len(p.Commits) > 0 {
+			item.Commit = 0
 		}
 		p.Files = append(p.Files, item)
 	}
 	return p, nil
+}
+
+func convertFile(f *gitdiff.File) File {
+	status := "modified"
+	switch {
+	case f.IsNew:
+		status = "added"
+	case f.IsDelete:
+		status = "deleted"
+	case f.IsRename:
+		status = "renamed"
+	case f.IsCopy:
+		status = "copied"
+	case f.IsBinary:
+		status = "binary"
+	case f.OldMode != f.NewMode:
+		status = "mode"
+	}
+	old, new := f.OldName, f.NewName
+	old = strings.TrimPrefix(old, "a/")
+	new = strings.TrimPrefix(new, "b/")
+	item := File{OldPath: old, NewPath: new, Status: status, Generated: isGenerated(new), Commit: -1}
+	for _, frag := range f.TextFragments {
+		h := Hunk{OldStart: int(frag.OldPosition), OldLines: int(frag.OldLines), NewStart: int(frag.NewPosition), NewLines: int(frag.NewLines), Section: strings.TrimSpace(frag.Comment)}
+		oldNo, newNo := h.OldStart, h.NewStart
+		for _, ln := range frag.Lines {
+			op := "context"
+			switch ln.Op {
+			case gitdiff.OpAdd:
+				op = "add"
+				item.Added++
+			case gitdiff.OpDelete:
+				op = "del"
+				item.Deleted++
+			}
+			line := Line{Op: op, Text: strings.TrimSuffix(ln.Line, "\n")}
+			if op != "add" {
+				line.OldNo = oldNo
+				oldNo++
+			}
+			if op != "del" {
+				line.NewNo = newNo
+				newNo++
+			}
+			h.Lines = append(h.Lines, line)
+		}
+		item.Hunks = append(item.Hunks, h)
+		pairWords(h.Lines)
+	}
+	return item
+}
+
+func commitMessage(pre string) string {
+	lines := strings.Split(pre, "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(line, "Subject: ") {
+			subject := strings.TrimPrefix(line, "Subject: ")
+			body := ""
+			for j := i + 1; j < len(lines); j++ {
+				if strings.TrimSpace(lines[j]) == "" {
+					body = strings.TrimSpace(strings.Join(lines[j+1:], "\n"))
+					break
+				}
+			}
+			return subject + "\n" + body
+		}
+	}
+	return strings.TrimSpace(pre)
 }
 
 func isGenerated(p string) bool {
@@ -186,6 +240,13 @@ func (p *Patch) HTML() string {
 	}
 	groups := map[string][]int{"documents": {}, "code": {}, "tests": {}, "config": {}, "generated": {}}
 	for i, f := range p.Files {
+		if f.Commit >= 0 && (i == 0 || p.Files[i-1].Commit != f.Commit) && f.Commit < len(p.Commits) {
+			msg := strings.SplitN(p.Commits[f.Commit], "\n", 2)
+			fmt.Fprintf(&b, "<h2 class=\"bobo-diff-commit\">%s</h2>", html.EscapeString(msg[0]))
+			if len(msg) > 1 && strings.TrimSpace(msg[1]) != "" {
+				fmt.Fprintf(&b, "<p class=\"bobo-diff-message\">%s</p>", strings.ReplaceAll(html.EscapeString(msg[1]), "\n", "<br>"))
+			}
+		}
 		groups[fileKind(f)] = append(groups[fileKind(f)], i)
 	}
 	parts := []string{}
