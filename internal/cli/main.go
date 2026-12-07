@@ -494,7 +494,7 @@ func (d *dumpIO) close() {
 // a fresh load would wait for. A refused sign-in takes precedence over the
 // load error it caused.
 func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live bool) (*browser.Page, error) {
-	if _, ok := forge.ParseURL(url); ok {
+	if r, ok := forge.ParseURL(url); ok && r.Kind != forge.KindFile {
 		if !live {
 			if p, err := d.cache.Lookup(url, waitFor, false); p != nil || err != nil {
 				return p, err

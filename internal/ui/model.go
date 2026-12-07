@@ -398,7 +398,8 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			}
 		}
 		// Forge documents are converted before Chromium, like local documents.
-		_, isForge := forge.ParseURL(destination)
+		parsedForge, isForge := forge.ParseURL(destination)
+		isForge = isForge && parsedForge.Kind != forge.KindFile
 		if u, e := neturl.Parse(destination); e == nil && u.Fragment == "bobo-web" {
 			isForge = false
 		}
@@ -1157,7 +1158,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "i":
 		m.openInfo()
 	case "D":
-		return m, m.localGitURL(false)
+		return m, m.changesView()
 	case "s":
 		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
 			if m.textWidth() < 140 {
@@ -1758,7 +1759,7 @@ const helpText = `Keys
   W                hide / show whitespace-only diff changes
   J / K            next / previous commit in a local git range
   p                pick a local commit or PR version
-  D                show local file or repository changes; gl opens file history
+  D                show local changes or forge file history; gl opens local file history
   enter            open the selected link or control
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
