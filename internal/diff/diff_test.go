@@ -1,9 +1,11 @@
 package diff
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRealGitReviewFixture(t *testing.T) {
@@ -57,6 +59,102 @@ func TestDocumentWordCountsAndSummary(t *testing.T) {
 	html := patch.HTML()
 	if !strings.Contains(html, "+3 words −3 words") || !strings.Contains(html, "documents (+3 words −3 words)") {
 		t.Fatalf("word counts missing from summary: %s", html)
+	}
+}
+
+func TestCRLFHunkLinesLoseCarriageReturn(t *testing.T) {
+	p, err := Parse([]byte("diff --git a/a.txt b/a.txt\r\n--- a/a.txt\r\n+++ b/a.txt\r\n@@ -1 +1 @@\r\n-old\r\n+new\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range p.Files[0].Hunks[0].Lines {
+		if strings.ContainsRune(line.Text, '\r') {
+			t.Fatalf("CR retained: %#v", line)
+		}
+	}
+	if html := p.HTML(); strings.ContainsRune(html, '\r') {
+		t.Fatalf("HTML retained carriage return: %q", html)
+	}
+}
+
+func TestWordSpanLimitFallsBackToWholeLine(t *testing.T) {
+	long := strings.Repeat("word ", 1000)
+	lines := []Line{{Op: "del", Text: long}, {Op: "add", Text: long + "new"}}
+	pairWords(lines)
+	if lines[0].Pair != 0 || len(lines[0].Spans) != 0 || len(lines[1].Spans) != 0 {
+		t.Fatalf("oversize line was word-paired: %#v", lines)
+	}
+}
+
+func TestLargeRewriteSkipsQuadraticPairing(t *testing.T) {
+	lines := make([]Line, 0, 2000)
+	for i := 0; i < 1000; i++ {
+		lines = append(lines, Line{Op: "del", Text: fmt.Sprintf("old line %d", i)})
+	}
+	for i := 0; i < 1000; i++ {
+		lines = append(lines, Line{Op: "add", Text: fmt.Sprintf("new line %d", i)})
+	}
+	start := time.Now()
+	pairWords(lines)
+	if time.Since(start) > time.Second {
+		t.Fatal("large rewrite pairing exceeded one second")
+	}
+	for _, line := range lines {
+		if line.Pair != 0 {
+			t.Fatal("large rewrite should remain unpaired")
+		}
+	}
+}
+
+func TestGitPathsWithTopLevelABDirectories(t *testing.T) {
+	for _, in := range []struct{ body, old, new string }{
+		{"diff --git a/a/x.go b/a/x.go\n--- a/a/x.go\n+++ b/a/x.go\n@@ -1 +1 @@\n-old\n+new\n", "a/x.go", "a/x.go"},
+		{"diff --git a/b/old.go b/b/new.go\nsimilarity index 50%\nrename from b/old.go\nrename to b/new.go\n", "b/old.go", "b/new.go"},
+	} {
+		p, err := Parse([]byte(in.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Files[0].OldPath != in.old || p.Files[0].NewPath != in.new {
+			t.Errorf("paths = %q -> %q, want %q -> %q", p.Files[0].OldPath, p.Files[0].NewPath, in.old, in.new)
+		}
+	}
+}
+
+func TestPlainDiffHeaderRecoverySkipsHunkBodies(t *testing.T) {
+	body := "--- a/old note.md\tdate\n+++ b/new note.md\tdate\n@@ -1 +1 @@\n--- body header\n+++ body header\n"
+	p, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Files) != 1 || p.Files[0].OldPath != "old note.md" || p.Files[0].NewPath != "new note.md" {
+		t.Fatalf("plain paths: %#v", p.Files)
+	}
+	panicBody := "--- old.txt\n+++ new.txt\n@@ -1 +1 @@\n--- \n+++ \n"
+	if _, err := Parse([]byte(panicBody)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTestFileGroupingUsesPathPatterns(t *testing.T) {
+	for _, tc := range []struct{ path, want string }{
+		{"latest.md", "documents"}, {"pkg/attestation.go", "code"}, {"contest/main.go", "code"}, {"inspector.go", "code"},
+		{"tests/pkg.go", "tests"}, {"pkg/value_test.go", "tests"}, {"src/foo.spec.ts", "tests"}, {"ui/__tests__/view.js", "tests"},
+	} {
+		if got := fileKind(File{NewPath: tc.path}); got != tc.want {
+			t.Errorf("%s: got %s want %s", tc.path, got, tc.want)
+		}
+	}
+}
+
+func TestUnicodeWordTokens(t *testing.T) {
+	left, right := lcsSpans("café 世界", "café 世界")
+	if len(left) != len(right) || len(left) != 3 || left[1].Op != "" || left[2].Op != "" {
+		t.Fatalf("unicode tokens: %#v %#v", left, right)
+	}
+	left, right = lcsSpans("café", "cafè")
+	if len(left) != 1 || len(right) != 1 || left[0].Op != "change" || right[0].Op != "change" {
+		t.Fatalf("accent change: %#v %#v", left, right)
 	}
 }
 

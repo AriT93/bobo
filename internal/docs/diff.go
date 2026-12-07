@@ -318,7 +318,12 @@ func markParagraph(oldText, newText string) string {
 func containsGeneratedHeader(f diff.File) bool {
 	for _, h := range f.Hunks {
 		for _, line := range h.Lines {
-			if strings.Contains(line.Text, "Code generated") && strings.Contains(line.Text, "DO NOT EDIT") {
+			if line.Op == "del" || line.NewNo == 0 || line.NewNo > 10 {
+				continue
+			}
+			text := strings.TrimSpace(line.Text)
+			comment := strings.HasPrefix(text, "//") || strings.HasPrefix(text, "#") || strings.HasPrefix(text, "/*") || strings.HasPrefix(text, "*")
+			if comment && strings.Contains(text, "Code generated") && strings.Contains(text, "DO NOT EDIT") {
 				return true
 			}
 		}

@@ -1026,7 +1026,9 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 	md := markdownDump(res)
 	for _, l := range res.Links {
 		if strings.HasPrefix(l.URL, "bobo-diff-file:") || strings.HasPrefix(l.URL, "bobo-diff-expand:") {
-			md = strings.ReplaceAll(md, l.URL, dumpLinkTarget(res, l.URL, l.Text))
+			from := fmt.Sprintf("[%d]: %s\n", l.N, l.URL)
+			to := fmt.Sprintf("[%d]: %s\n", l.N, dumpLinkTarget(res, l.URL, l.Text))
+			md = strings.Replace(md, from, to, 1)
 		}
 	}
 	out.EstTokens = len(md) / 4

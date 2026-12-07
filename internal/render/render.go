@@ -720,7 +720,14 @@ func (b *builder) renderWords(words []word) (string, string, []int) {
 
 func (b *builder) style(s string, k kind) string {
 	if b.opts.Document && k != kRef {
-		return documentStyle(s, k, b.opts.Color, b.opts.DiffPalette)
+		if b.opts.Color {
+			return documentStyle(s, k, true, b.opts.DiffPalette)
+		}
+		decorations := k & (kBold | kStrike | kUnderline | kDiffAdd | kDiffDel)
+		if decorations != 0 {
+			return documentStyle(s, decorations, false, b.opts.DiffPalette)
+		}
+		return s
 	}
 	if !b.opts.Color {
 		return s

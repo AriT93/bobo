@@ -1,8 +1,11 @@
 package reader
 
 import (
+	"net/url"
 	"strings"
 	"testing"
+
+	"git.turetzky.org/ari/bobo/internal/docs"
 )
 
 func TestSourceIsCapturedDOM(t *testing.T) {
@@ -15,6 +18,24 @@ func TestSourceIsCapturedDOM(t *testing.T) {
 	want := `<html><head><title>T</title></head><body><main><p id="x">made by <b>script</b></p><a href="/a">a</a></main></body></html>` + "\n"
 	if got != want {
 		t.Errorf("Source() =\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestCRLFDiffRenderHasNoExtraRows(t *testing.T) {
+	docs.SetDiffProse(false)
+	t.Cleanup(func() { docs.SetDiffProse(true) })
+	body := []byte("diff --git a/a.go b/a.go\r\n--- a/a.go\r\n+++ b/a.go\r\n@@ -1,2 +1,2 @@\r\n package x\r\n-ONE\r\n+two\r\n")
+	htmlDoc, info, err := docs.Load(docs.Diff, body, &url.URL{Path: "change.diff"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := ParseDocument(htmlDoc, "file:///change.diff", info.Meta.Title, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := strings.Join(p.Render(Reader, 100, false).Plain, "\n")
+	if strings.Count(plain, "ONE") != 1 || strings.Count(plain, "two") != 1 {
+		t.Fatalf("diff rows duplicated or split: %q", plain)
 	}
 }
 

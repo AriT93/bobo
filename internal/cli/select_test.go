@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -54,6 +55,40 @@ func TestDiffJSONKeepsLineAndWordCounts(t *testing.T) {
 	file := got["diff"].(map[string]any)["files"].([]any)[0].(map[string]any)
 	if file["added"] != float64(1) || file["deleted"] != float64(1) || file["added_words"] != float64(2) || file["deleted_words"] != float64(2) {
 		t.Fatalf("diff file json: %#v", file)
+	}
+}
+
+func TestDiffJSONMarkdownKeepsFileLinksAboveTen(t *testing.T) {
+	docs.SetDiffProse(true)
+	var body strings.Builder
+	for i := 0; i < 12; i++ {
+		fmt.Fprintf(&body, "diff --git a/note-%02d.md b/note-%02d.md\n--- a/note-%02d.md\n+++ b/note-%02d.md\n@@ -1 +1 @@\n-old\n+new\n", i, i, i, i)
+	}
+	htmlDoc, info, err := docs.Load(docs.Diff, []byte(body.String()), &url.URL{Path: "many.diff"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := reader.ParseDocument(htmlDoc, "file:///many.diff", info.Meta.Title, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := renderDump(p, reader.Reader, 120, dumpOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if err := writeJSONOpts(&b, "u", "u", res, 0, false, 0, false, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	var got dumpJSON
+	if err := json.Unmarshal(b.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Diff.Files) != 12 {
+		t.Fatalf("JSON contains %d files", len(got.Diff.Files))
+	}
+	if !strings.Contains(got.Markdown, "note-10.md") || strings.Contains(got.Markdown, "note-1.md0") {
+		t.Fatalf("link refs corrupted: %s", got.Markdown)
 	}
 }
 
