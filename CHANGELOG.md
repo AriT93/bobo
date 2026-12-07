@@ -7,6 +7,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
 ### Added
 
 - Forge pull request overviews and diffs for GitHub, GitHub Enterprise and Forgejo, with commit/version navigation and read-only review handoff.
@@ -14,6 +16,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Structured readable views for `.diff` and `.patch` files, unified diffs piped on stdin, generated-file expansion, file/hunk navigation, split and unified layouts, whitespace filtering, and `-dump -json` diff details. The `[diff] palette` setting supports red/green and blue/orange colors.
 - Local `git:` commit, range, file-history, and range-diff views; repository status and working-tree diffs.
 - `D` opens file history from GitHub and Forgejo file pages.
+
+### Fixed
+
+- `bobo` no longer hangs when stdin is a pipe that stays open. Piped input loads in the background behind a "reading from stdin" page that `esc` cancels, and slow producers such as `gh pr diff` arrive in full.
+- The temporary directory for piped input is removed when a later option check fails.
 
 ## [0.3.0] - 2026-12-06
 
