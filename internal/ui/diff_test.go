@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"net/url"
 	"testing"
 	"time"
@@ -78,5 +79,35 @@ func TestDiffHunkJumpKey(t *testing.T) {
 	m = diffKey(m, ']')
 	if m.vp.YOffset() == 0 {
 		t.Fatal("]] did not jump to a file")
+	}
+}
+
+func TestDiffPageScrollingKeys(t *testing.T) {
+	body := "diff --git a/long.go b/long.go\n--- a/long.go\n+++ b/long.go\n@@ -1,80 +1,80 @@\n"
+	for i := 1; i <= 80; i++ {
+		body += fmt.Sprintf(" line %d\n", i)
+	}
+	m := diffTestModel(t, 100)
+	html, info, err := docs.Load(docs.Diff, []byte(body), &url.URL{Scheme: "file", Path: "long.diff"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := reader.ParseDocument(html, "file:///long.diff", "long", info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.cur = &entry{parsed: p, res: p.Render(reader.Reader, 100, false), mode: reader.Reader, url: "file:///long.diff"}
+	m.refresh()
+	m = diffKey(m, 'G')
+	if m.vp.YOffset() == 0 {
+		t.Fatal("G did not scroll to the bottom")
+	}
+	m = diffKey(m, 'g')
+	if m.vp.YOffset() != 0 {
+		t.Fatalf("g offset = %d", m.vp.YOffset())
+	}
+	m = diffKey(m, ' ')
+	if m.vp.YOffset() == 0 {
+		t.Fatal("space did not page down")
 	}
 }
