@@ -52,7 +52,8 @@ func TestLocalGitDocument(t *testing.T) {
 	run("add", "--", "file.txt")
 	run("commit", "-m", "second")
 	repoQuery := "?repo=" + url.QueryEscape(dir)
-	for _, raw := range []string{"git:HEAD" + repoQuery, "git:" + rev + repoQuery, "git:" + rev + "?path=file.txt&repo=" + url.QueryEscape(dir), "git:" + rev + "..HEAD" + repoQuery, "git:log/file.txt" + repoQuery, "git:" + rev + "...HEAD" + repoQuery} {
+	rangeURL := "git:" + rev + "..HEAD" + repoQuery
+	for _, raw := range []string{"git:HEAD" + repoQuery, "git:" + rev + repoQuery, "git:" + rev + "?path=file.txt&repo=" + url.QueryEscape(dir), rangeURL, "git:log/file.txt" + repoQuery, "git:" + rev + "...HEAD" + repoQuery} {
 		p, ok, err := LocalDocument(raw)
 		if !ok || err != nil {
 			t.Fatalf("LocalDocument(%q): ok=%v err=%v", raw, ok, err)
@@ -60,6 +61,19 @@ func TestLocalGitDocument(t *testing.T) {
 		if (p.Doc.Kind != docs.Diff && p.Doc.Kind != docs.Markdown) || p.HTML == "" {
 			t.Fatalf("bad page for %s: %+v", raw, p)
 		}
+		if raw == rangeURL && (len(p.Doc.Meta.Commits) != 1 || p.Doc.Meta.CommitIndex != -1 || !strings.Contains(p.Doc.Meta.Commits[0].URL, "range=")) {
+			t.Fatalf("range metadata: %+v", p.Doc.Meta)
+		}
+	}
+	headCmd := exec.Command("git", "-C", dir, "rev-parse", "HEAD")
+	headBytes, err := headCmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitURL := strings.TrimSpace(string(headBytes))
+	p, ok, err := LocalDocument("git:" + commitURL + repoQuery + "&range=" + url.QueryEscape(rev+"..HEAD"))
+	if !ok || err != nil || p.Doc.Meta.CommitIndex != 0 || len(p.Doc.Meta.Commits) != 1 {
+		t.Fatalf("commit nav: ok=%v err=%v meta=%+v", ok, err, p.Doc.Meta)
 	}
 	if _, ok, err := LocalDocument("git:HEAD?repo=" + url.QueryEscape(t.TempDir())); !ok || err == nil {
 		t.Fatalf("outside repository: ok=%v err=%v", ok, err)

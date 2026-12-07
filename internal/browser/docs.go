@@ -96,6 +96,7 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 	meta := docs.Meta{CommitIndex: -1}
 	kind := docs.Diff
 	repoQuery := "?repo=" + url.QueryEscape(repo.Root)
+	overview := ""
 	switch ref.Kind {
 	case "workdiff":
 		body, err = repo.DiffWorktreePath(ctx, ref.Path)
@@ -107,16 +108,29 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 			body, err = repo.DiffCommit(ctx, ref.A)
 		}
 		title = "Commit " + ref.A
+		if ref.Range != "" {
+			parts := strings.SplitN(ref.Range, "..", 2)
+			if len(parts) == 2 {
+				if commits, e := repo.Commits(ctx, parts[0], parts[1]); e == nil {
+					for i, c := range commits {
+						meta.Commits = append(meta.Commits, docs.CommitNav{URL: "git:" + c.SHA + "?repo=" + url.QueryEscape(repo.Root) + "&range=" + url.QueryEscape(ref.Range), Label: c.SHA[:min(12, len(c.SHA))]})
+						if c.SHA == ref.A {
+							meta.CommitIndex = i
+						}
+					}
+				}
+			}
+		}
 	case "range":
-		kind = docs.Markdown
 		var commits []localgit.Commit
 		commits, err = repo.Commits(ctx, ref.A, ref.B)
 		if err == nil {
-			var b strings.Builder
+			var b, patches strings.Builder
 			b.WriteString("# " + ref.A + ".." + ref.B + "\n\n")
 			for _, c := range commits {
-				meta.Commits = append(meta.Commits, docs.CommitNav{URL: "git:" + c.SHA + repoQuery, Label: c.SHA[:min(12, len(c.SHA))]})
-				fmt.Fprintf(&b, "- [%s](git:%s%s) %s — %s\n", c.SHA[:min(12, len(c.SHA))], c.SHA, repoQuery, c.Subject, c.Author)
+				commitURL := "git:" + c.SHA + repoQuery + "&range=" + url.QueryEscape(ref.A+".."+ref.B)
+				meta.Commits = append(meta.Commits, docs.CommitNav{URL: commitURL, Label: c.SHA[:min(12, len(c.SHA))]})
+				fmt.Fprintf(&b, "- [%s](%s) %s — %s\n", c.SHA[:min(12, len(c.SHA))], commitURL, c.Subject, c.Author)
 			}
 			for _, c := range commits {
 				patch, e := repo.DiffCommit(ctx, c.SHA)
@@ -124,9 +138,9 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 					err = e
 					break
 				}
-				b.WriteString("\n```diff\n" + string(patch) + "\n```\n")
+				patches.Write(patch)
 			}
-			body = []byte(b.String())
+			overview, body = b.String(), []byte(patches.String())
 		}
 		title = "Range " + ref.A + ".." + ref.B
 	case "triple":
@@ -170,6 +184,10 @@ func loadGitPage(ctx context.Context, rawURL string) (*Page, error) {
 		return nil, err
 	}
 	info.Meta.Title, info.Meta.Commits, info.Meta.CommitIndex = title, meta.Commits, meta.CommitIndex
+	if overview != "" {
+		summary, _, _ := docs.Convert(docs.Markdown, []byte(overview), u)
+		html = summary + html
+	}
 	return &Page{URL: rawURL, Title: title, HTML: html, Doc: info, Settled: true}, nil
 }
 

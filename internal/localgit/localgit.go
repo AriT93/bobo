@@ -17,10 +17,11 @@ import (
 // Ref describes a parsed git: URL. Kind is one of commit, range, triple,
 // log, or range-diff.
 type Ref struct {
-	Kind string
-	A, B string
-	Path string
-	Repo string
+	Kind  string
+	A, B  string
+	Path  string
+	Repo  string
+	Range string
 }
 
 // ParseURL parses the supported git: URL forms.
@@ -44,8 +45,13 @@ func ParseURL(raw string) (Ref, bool) {
 	} else if len(query["path"]) > 0 {
 		return Ref{}, false
 	}
+	if values := query["range"]; len(values) == 1 && strings.Count(values[0], "..") == 1 {
+		ref.Range = values[0]
+	} else if len(query["range"]) > 0 {
+		return Ref{}, false
+	}
 	for key := range query {
-		if key != "repo" && key != "path" {
+		if key != "repo" && key != "path" && key != "range" {
 			return Ref{}, false
 		}
 	}
@@ -167,6 +173,15 @@ func (r *Repo) RootStatus(ctx context.Context) (string, string, error) {
 	}
 	branch, err := r.run(ctx, "rev-parse", "--abbrev-ref", "HEAD")
 	return filepath.Base(strings.TrimSpace(string(name))), strings.TrimSpace(string(branch)), err
+}
+
+// HasCommit reports whether rev names a commit object in this checkout.
+func (r *Repo) HasCommit(ctx context.Context, rev string) bool {
+	if checkRevision(rev) != nil {
+		return false
+	}
+	_, err := r.run(ctx, "cat-file", "-e", rev+"^{commit}")
+	return err == nil
 }
 
 // WorkDiff returns changes against HEAD, optionally limited to a path.
