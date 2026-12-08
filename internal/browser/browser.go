@@ -104,6 +104,7 @@ func (e *WaitForError) Error() string {
 // Browser is a live headless Chromium with one reusable tab.
 type Browser struct {
 	documents      docs.Options
+	pdfLayout      atomic.Bool // overrides documents.PDFLayout; see SetPDFLayout
 	pdfNav         atomic.Pointer[pdfNavigation]
 	tab            context.Context
 	cancelTab      context.CancelFunc
@@ -326,6 +327,7 @@ func New(opts Options) (*Browser, error) {
 		return nil, fmt.Errorf("start chromium %s: %w", execPath, err)
 	}
 	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources, documents: opts.Documents}
+	b.pdfLayout.Store(opts.Documents.PDFLayout)
 	b.private.Store(opts.ProfileDir != "")
 	b.nav.base = -1
 	if err := b.watchNavigation(); err != nil {
@@ -430,7 +432,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	if u, err := neturl.Parse(url); err == nil && u.User != nil {
 		b.private.Store(true)
 	}
-	if p, ok, err := LocalDocumentWithOptions(ctx, url, b.documents); ok {
+	if p, ok, err := LocalDocumentWithOptions(ctx, url, b.docOptions()); ok {
 		return p, err
 	}
 	start := time.Now()
@@ -460,7 +462,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 			if err != nil {
 				return nil, err
 			}
-			p, err := convertPDF(ctx, u, bytes.NewReader(r.body), b.documents, start, r.status)
+			p, err := convertPDF(ctx, u, bytes.NewReader(r.body), b.docOptions(), start, r.status)
 			if p != nil {
 				p.CacheExcluded = b.Private() || u.User != nil
 			}
@@ -830,4 +832,15 @@ func ResolveProfile(v string) (string, error) {
 		return "", fmt.Errorf("profile dir: %w", err)
 	}
 	return dir, nil
+}
+
+// SetPDFLayout chooses, for later loads, whether PDFs keep their columns and
+// tables (true) or reflow as text (false).
+func (b *Browser) SetPDFLayout(on bool) { b.pdfLayout.Store(on) }
+
+// docOptions returns the converter options with the current PDF layout.
+func (b *Browser) docOptions() docs.Options {
+	o := b.documents
+	o.PDFLayout = b.pdfLayout.Load()
+	return o
 }

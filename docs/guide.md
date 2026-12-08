@@ -528,7 +528,10 @@ bobo -dump -pages 3-5 https://example.com/manual.pdf
 - Each page starts with a `Page N` heading. `]]` and `[[` jump between
   page headings. The status line shows the page count.
 - Text reflows by default. `-pdf-layout`, `BOBO_PDF_LAYOUT=true` or
-  `pdf_layout = true` keeps columns and tables.
+  `pdf_layout = true` keeps columns and tables. `r` switches between the
+  two while reading and stays at about the same place. The choice lasts
+  until bobo exits. A remote PDF is fetched again, so this needs a
+  connection.
 - `-pages N` or `-pages N-M` limits a dump to those pages.
 - Scanned PDFs without a text layer show no text. They need OCR first.
 
