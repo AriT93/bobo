@@ -194,6 +194,10 @@ if none is configured. Requires a display on Linux. Refuses \-private.
 In the reader, press B with a persistent profile to sign in on the
 current page and reload it after Chrome closes.
 .TP
+.BI \-resume " ID"
+Open the last saved page for a 16-character lowercase hexadecimal ID.
+Rex uses this flag to restore a bobo pane after restart.
+.TP
 .BI \-wait\-login " DURATION"
 After a form action, watch a sign-in page this long for navigations and
 text changes it makes by itself, such as an Okta push approval. Also the
@@ -405,6 +409,9 @@ pdftotext executable for PDF text extraction.
 .B BOBO_PRIVATE
 Set to 1 to turn history off.
 .TP
+.B BOBO_PROFILE
+Cookie directory, overridden by \-profile and otherwise set by general.profile.
+.TP
 .B BOBO_SEARCH
 Search URL with one %s.
 .TP
@@ -429,6 +436,7 @@ for commands run with | and !.
 .TP
 .I $XDG_CONFIG_HOME/bobo/config.toml
 Config file (default ~/.config/bobo/config.toml).
+Set [general] terminal_status = false to disable status and resume reports to supporting terminals. Resume reports require OSC7577_TOKEN.
 .TP
 .I $XDG_STATE_HOME/bobo/history.tsv
 History (default ~/.local/state/bobo/history.tsv).

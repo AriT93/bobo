@@ -12,6 +12,7 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/history"
+	resumestore "git.turetzky.org/ari/bobo/internal/resume"
 )
 
 // longLoader serves a long page at /long and a short one elsewhere.
@@ -75,6 +76,36 @@ func TestQuitSavesPosition(t *testing.T) {
 	e, ok := store.Last("https://a.test/long")
 	if !ok || e.Line != 50-m.headerLines() || e.Anchor == "" || e.Title != "Long" {
 		t.Fatalf("saved %+v %v", e, ok)
+	}
+}
+
+func TestResumeFileTracksNavigationAndIsDeletedOnQuit(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "resume")
+	m := New(Config{Loader: longLoader{}, ResumeID: "0123456789abcdef", ResumeDir: dir})
+	m = visit(m, "https://user:pass@example.com/path?token=secret")
+	got, err := resumestore.New(dir).Load("0123456789abcdef")
+	if err != nil || got != "https://example.com/path" {
+		t.Fatalf("saved URL = %q, %v", got, err)
+	}
+	m, _ = press(m, "q")
+	if _, err := resumestore.New(dir).Load("0123456789abcdef"); err == nil {
+		t.Fatal("resume file survived quit")
+	}
+}
+
+func TestPrivateSessionDoesNotWriteResumeFile(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "resume")
+	m := New(Config{Loader: longLoader{}, ResumeID: "0123456789abcdef", ResumeDir: dir, Private: true})
+	m = visit(m, "https://example.com/private")
+	if _, err := resumestore.New(dir).Load("0123456789abcdef"); err == nil {
+		t.Fatal("private session wrote resume file")
+	}
+}
+
+func TestBadResumeNoticeShowsOnStartPage(t *testing.T) {
+	m := New(Config{ResumeNotice: "resume unavailable: missing file"})
+	if m.cur != nil || !strings.Contains(m.status, "resume unavailable") {
+		t.Fatalf("start page/status = %#v / %q", m.cur, m.status)
 	}
 }
 

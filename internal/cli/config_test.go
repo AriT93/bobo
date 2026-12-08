@@ -176,6 +176,56 @@ default = "https://cfg.example.org/?q=%s"
 	}
 }
 
+func TestTerminalStatusDefaultAndOverride(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want bool
+	}{
+		{"", true},
+		{"[general]\nterminal_status = false\n", false},
+		{"[general]\nterminal_status = true\n", true},
+	} {
+		p := writeConfig(t, tc.body)
+		cfg, err := loadSettings(map[string]bool{"config": true}, flagValues{config: p}, os.Getenv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.terminalStatus != tc.want {
+			t.Errorf("terminal_status for %q = %v", tc.body, cfg.terminalStatus)
+		}
+	}
+}
+
+func TestProfileSettingPrecedenceForResumeArgv(t *testing.T) {
+	path := writeConfig(t, "[general]\nprofile = \"/config/profile\"\n")
+	getenv := func(k string) string {
+		if k == "BOBO_PROFILE" {
+			return "/env/profile"
+		}
+		return ""
+	}
+	for _, tc := range []struct {
+		name string
+		set  map[string]bool
+		fv   flagValues
+		want string
+	}{
+		{"env", map[string]bool{"config": true}, flagValues{config: path}, "/env/profile"},
+		{"flag", map[string]bool{"config": true, "profile": true}, flagValues{config: path, profile: "/flag/profile"}, "/flag/profile"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := loadSettings(tc.set, tc.fv, getenv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := resumeArgv(cfg.profile.value, "0123456789abcdef")
+			if !reflect.DeepEqual(got, []string{"bobo", "-resume", "0123456789abcdef", "-profile", tc.want}) {
+				t.Fatalf("resume argv = %q", got)
+			}
+		})
+	}
+}
+
 func TestDiffProseSetting(t *testing.T) {
 	t.Cleanup(func() { docs.SetDiffProse(true) })
 	for _, tc := range []struct{ body, want, source string }{

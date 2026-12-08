@@ -174,6 +174,23 @@ func TestURLArgumentSkipsTTYLikeStdinStat(t *testing.T) {
 	}
 }
 
+func TestResumeIDSkipsTTYLikeStdinStat(t *testing.T) {
+	t.Setenv("BOBO_CONFIG", "none")
+	oldStat := stdinStat
+	called := false
+	stdinStat = func(*os.File) (os.FileInfo, error) { called = true; return nil, syscall.EINVAL }
+	t.Cleanup(func() { stdinStat = oldStat })
+	for _, id := range []string{"0123456789abcdef", "ffffffffffffffff"} {
+		opts, err := parseOptions([]string{"-resume", id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if opts.stdinPending || opts.stdinDir != "" || called {
+			t.Fatalf("resume %s caused stdin read: pending=%v dir=%q statCalled=%v", id, opts.stdinPending, opts.stdinDir, called)
+		}
+	}
+}
+
 func TestURLArgumentWinsOverDevNullStdin(t *testing.T) {
 	t.Setenv("BOBO_CONFIG", "none")
 	f, err := os.Open(os.DevNull)

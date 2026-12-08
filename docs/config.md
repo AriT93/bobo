@@ -23,11 +23,12 @@ keeps this copy of it in sync:
 # Run `bobo -print-config` to see the values in use and where each came from.
 
 [general]
+terminal_status = true # report load and resume state to supporting terminals
 images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
 colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
 width = 80             # maximum text width; -width
 center = false         # center the interactive text column; -center / BOBO_CENTER
-profile = ""           # cookie directory, "default", or "" for none; -profile
+profile = ""           # cookie directory, "default", or "" for none; -profile, $BOBO_PROFILE
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
 pdf_layout = false     # keep PDF columns; -pdf-layout, $BOBO_PDF_LAYOUT
@@ -70,6 +71,12 @@ max_size = "200MB"     # evict the oldest snapshots above this size; $BOBO_CACHE
 3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
 ```
 
+`terminal_status` defaults to `true`. Set it to `false` to stop reports to
+supporting terminals. Reports require terminal output and a terminal that
+identifies itself as Rex or advertises the `Pst` terminfo capability. Resume
+reports also require `OSC7577_TOKEN` in bobo's environment. bobo removes URL
+credentials and suppresses resume URLs with credential-like query parameters.
+
 ## Precedence
 
 A flag beats an environment variable. An environment variable beats the
@@ -97,7 +104,7 @@ directory.
 | `colors` | string | `"auto"` | `-colors` | `BOBO_COLORS` | Color depth: `auto`, `truecolor`, `256`, `16` or `none`. |
 | `width` | integer | `80` | `-width` | none | Maximum text width. Must be positive. |
 | `center` | boolean | `false` | `-center` | `BOBO_CENTER` | Center the text column in the interactive reader. |
-| `profile` | string | `""` | `-profile` | none | Cookie directory. `"default"` is `$XDG_STATE_HOME/bobo/profile`. An empty value uses the default directory for `-login` and a fresh profile for normal browsing. |
+| `profile` | string | `""` | `-profile` | `BOBO_PROFILE` | Cookie directory. `"default"` is `$XDG_STATE_HOME/bobo/profile`. An empty value uses the default directory for `-login` and a fresh profile for normal browsing. |
 | `export_dir` | string | `""` | none | `BOBO_EXPORT_DIR` | Where `E`, `C`, `S` and `-format org` save. Empty is the current directory. |
 | `emacsclient` | string | `""` | none | `BOBO_EMACSCLIENT` | The emacsclient command for `C` and `-capture`. |
 | `pdf_layout` | boolean | `false` | `-pdf-layout` | `BOBO_PDF_LAYOUT` | Keep PDF columns and tables. By default PDF text reflows. |

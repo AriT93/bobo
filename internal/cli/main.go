@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +19,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/term"
 
 	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
@@ -32,8 +34,10 @@ import (
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/pdf"
 	"git.turetzky.org/ari/bobo/internal/reader"
+	resumestore "git.turetzky.org/ari/bobo/internal/resume"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
+	"git.turetzky.org/ari/bobo/internal/termstatus"
 	"git.turetzky.org/ari/bobo/internal/tour"
 	"git.turetzky.org/ari/bobo/internal/ui"
 	"git.turetzky.org/ari/bobo/internal/warm"
@@ -166,6 +170,27 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 
 func runTUI(opts options, bopts browser.Options, archives archive.Client) error {
 	cfg := opts.cfg
+	resumeDir := ""
+	if !opts.private {
+		stateDir, err := history.StateDir()
+		if err != nil {
+			return err
+		}
+		resumeDir = filepath.Join(stateDir, "resume")
+		store := resumestore.New(resumeDir)
+		if err := store.Prune(time.Now()); err != nil {
+			return err
+		}
+		if opts.resumeID != "" {
+			opts.target, opts.resumeNotice = loadResumeTarget(store, opts.resumeID)
+		}
+		if opts.resumeID == "" {
+			opts.resumeID, err = resumestore.NewID()
+			if err != nil {
+				return err
+			}
+		}
+	}
 	broker := ui.NewAuthBroker()
 	bopts.Auth, bopts.AuthBlocked = broker.Handle, broker.Blocked
 	uiEvents := ui.NewEventBroker()
@@ -199,7 +224,9 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	if opts.stdinPending && opts.target == "" {
 		stdinReader = os.Stdin
 	}
-	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value),
+	resumeArgs := resumeArgv(opts.profile, opts.resumeID)
+	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && termstatus.SupportsStatus()
+	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
@@ -215,9 +242,33 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		popts = append(popts, tea.WithColorProfile(*opts.colors))
 	}
 	_, err := tea.NewProgram(m, popts...).Run()
+	if terminalReports {
+		if writeErr := termstatus.WriteQuit(os.Stdout, os.Getpid(), time.Now(), termstatus.DefaultToken()); err == nil {
+			err = writeErr
+		}
+	}
 	cancelLogin()
 	owner.Close()
 	return err
+}
+
+func loadResumeTarget(store *resumestore.Store, id string) (string, string) {
+	u, err := store.Load(id)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", "no saved page for -resume " + id
+		}
+		return "", "resume unavailable: " + err.Error()
+	}
+	return u, ""
+}
+
+func resumeArgv(profile, id string) []string {
+	argv := []string{"bobo", "-resume", id}
+	if profile != "" {
+		argv = append(argv, "-profile", profile)
+	}
+	return argv
 }
 
 // openHistory returns the TUI's history store, compacted, or nil when

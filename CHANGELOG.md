@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Reports page loading and sanitized resume commands to supporting terminals. Set `[general] terminal_status = false` to disable reports.
 - `r` on a PDF switches between reflowed text and kept columns and tables, at about the same reading position.
 - `gd` works from normal mode on the first visible source line, as well as from the cursor in visual mode.
 - `gr` shows language-server references grouped by file, with links to each source line.

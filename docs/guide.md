@@ -152,6 +152,26 @@ History skips `-dump` runs and URLs with a user name or password.
 `-private` or `BOBO_PRIVATE=1` turns history off. Then bobo reads and
 writes nothing.
 
+## Rex
+
+In Rex, add this rule to `init.lua` to trust bobo's saved resume IDs and keep
+the selected profile when Rex restarts bobo:
+
+```lua
+rex.set("resume.trust.bobo", { command = { "bobo", "-resume", rex.match.id }, flags = { ["-profile"] = { "keep", values = 1 } } })
+```
+
+bobo writes the current safe URL to `$XDG_STATE_HOME/bobo/resume/<id>` so the
+URL never appears in Rex's resume command. Files use a private directory and
+permissions. They expire after 30 days and are removed when bobo quits. Private
+sessions do not create resume files or records.
+
+In a supporting terminal, bobo reports when a page is loading and the last
+page it can reopen after a terminal restart. Resume reports require the
+terminal's `OSC7577_TOKEN`. bobo removes URL credentials and omits query
+strings that contain likely secrets. Set `[general] terminal_status = false`
+to turn both reports off.
+
 ## The tour
 
 The tour is a read-later queue. You read it oldest first. The file is

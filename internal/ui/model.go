@@ -38,8 +38,10 @@ import (
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
+	resumestore "git.turetzky.org/ari/bobo/internal/resume"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
+	"git.turetzky.org/ari/bobo/internal/termstatus"
 	"git.turetzky.org/ari/bobo/internal/tour"
 )
 
@@ -102,8 +104,14 @@ type Config struct {
 	// session when copying under tmux. Nil runs tmux show -gv set-clipboard.
 	TmuxClipboard func() (string, error)
 	// RunClient runs the emacsclient argv for C. Nil runs it directly.
-	RunClient   Runner
-	YankMarkers bool // retain numbered link markers in visual yanks
+	RunClient      Runner
+	YankMarkers    bool // retain numbered link markers in visual yanks
+	TerminalStatus bool
+	ResumeArgs     []string
+	Private        bool
+	ResumeID       string
+	ResumeDir      string
+	ResumeNotice   string
 	// History records visits and reading positions across runs and feeds
 	// open-prompt completion. Nil (private mode) disables both.
 	History *history.Store
@@ -226,6 +234,7 @@ type Model struct {
 	statusErr           bool
 	statusVersion       uint64
 	loading             bool
+	statusReport        bool
 	signingIn           bool
 	loadingTo           string
 	stdinReader         io.ReadCloser
@@ -318,6 +327,9 @@ func New(cfg Config) Model {
 		m.stdinReader, m.stdinDir, m.stdinPending = cfg.StdinReader, cfg.StdinDir, true
 		m.loading, m.loadingTo = true, "reading from stdin"
 	}
+	if cfg.ResumeNotice != "" {
+		m.setStatus(cfg.ResumeNotice, true)
+	}
 	m.vp.MouseWheelEnabled = true
 	return m
 }
@@ -330,6 +342,11 @@ func (m Model) Init() tea.Cmd {
 	}
 	if m.cfg.Events != nil {
 		probe = tea.Batch(probe, m.cfg.Events.wait())
+	}
+	if m.cfg.TerminalStatus && m.cfg.Private {
+		if clear := termstatus.Clear(os.Getpid(), time.Now(), termstatus.DefaultToken()); clear != "" {
+			probe = tea.Batch(tea.Println(clear), probe)
+		}
 	}
 	if m.cfg.StartTour {
 		return tea.Batch(probe, func() tea.Msg { return tourStartMsg{} })
@@ -396,6 +413,9 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	m.seq++
 	seq := m.seq
 	m.loading = true
+	if m.cfg.TerminalStatus {
+		m.statusReport = true
+	}
 	m.loadingTo = url
 	m.followedPage = ""
 	m.failedArchiveTarget = ""
@@ -416,7 +436,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	}
 	rule := m.cfg.SiteRules.Match(ruleTarget).WithOverrides(m.cfg.SiteOverrides)
 	_, fragment := splitFragment(url)
-	return func() tea.Msg {
+	cmd := func() tea.Msg {
 		msg := loadedMsg{seq: seq, reload: reload, fragment: fragment}
 		destination := url
 		if lookup {
@@ -517,6 +537,10 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		}
 		return msg
 	}
+	if m.cfg.TerminalStatus {
+		return tea.Batch(tea.Println(termstatus.Status("working", "loading page")), cmd)
+	}
+	return cmd
 }
 
 // rerender renders the current entry at the current width and mode.
@@ -870,16 +894,24 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.loader = msg.loader
 		}
 		m.loading = false
+		statusCmd := tea.Cmd(nil)
+		if m.cfg.TerminalStatus {
+			state := "idle"
+			if msg.err != nil {
+				state = "error"
+			}
+			statusCmd = tea.Println(termstatus.Status(state, ""))
+		}
 		m.tourLen = m.cfg.Tour.Len() // -later may have added items
 		if msg.archiveLookup {
 			m.failedArchiveTarget = msg.target
 			m.setStatus(msg.err.Error(), true)
-			return m, nil
+			return m, statusCmd
 		}
 		if msg.err != nil {
 			if errors.Is(msg.err, secrets.ErrNotInstalled) || errors.Is(msg.err, secrets.ErrNotSignedIn) {
 				m.setStatus(loginErrText(msg.err), true)
-				return m, nil
+				return m, statusCmd
 			}
 			status := "load failed: " + msg.err.Error()
 			if m.cfg.Archive != nil && archive.Eligible(msg.target) {
@@ -889,7 +921,17 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				status = "A: archived copy · " + status
 			}
 			m.setStatus(status, true)
-			return m, nil
+			return m, statusCmd
+		}
+		if !m.cfg.Private && msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
+			if m.cfg.ResumeDir != "" && m.cfg.ResumeID != "" {
+				_ = resumestore.New(m.cfg.ResumeDir).Save(m.cfg.ResumeID, termstatus.SafeURL(msg.entry.url))
+			}
+		}
+		if m.cfg.TerminalStatus && !m.cfg.Private && msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
+			if report := termstatus.Resume(m.cfg.ResumeArgs, os.Getpid(), time.Now(), termstatus.DefaultToken()); report != "" {
+				statusCmd = tea.Batch(statusCmd, tea.Println(report))
+			}
 		}
 		y := 0
 		resumed, toggleStatus := "", ""
@@ -958,9 +1000,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.action {
 			// Sign-in pages go on by themselves: push approval, number
 			// challenges, popups.
-			return m, tea.Batch(m.startWatch(), m.nextPrompt())
+			return m, tea.Batch(statusCmd, m.startWatch(), m.nextPrompt())
 		}
-		return m, m.nextPrompt()
+		return m, tea.Batch(statusCmd, m.nextPrompt())
 
 	case definitionMsg:
 		cmd := m.showDefinition(msg)
@@ -1269,6 +1311,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		m.savePosition()
 		m.img.deleteAll()
+		if !m.cfg.Private && m.cfg.ResumeDir != "" && m.cfg.ResumeID != "" {
+			_ = resumestore.New(m.cfg.ResumeDir).Delete(m.cfg.ResumeID)
+		}
 		return m, tea.Quit
 	case "i":
 		m.openInfo()
@@ -1965,6 +2010,8 @@ Input that is not a URL or file opens a web search.
 Markdown and Org format headings, tables and code. -colors controls highlighting.
 PDFs need Poppler. Use -pdf-layout to keep columns.
 Reopened pages resume where you stopped; -private turns history off.
+Supporting terminals show page loading and can reopen the last page after restart.
+Set [general] terminal_status = false to turn terminal reports off.
 A [rule: …] label shows the matching [[site]] rule from config.toml.
 
 CLI dumps

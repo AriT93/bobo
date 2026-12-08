@@ -44,6 +44,7 @@ type settings struct {
 	pdfLayout                 setting
 	inbox, inboxViaEmacs      setting
 	waitLogin                 setting
+	terminalStatus            bool
 	secretsProvider           setting
 	diffPalette, diffProse    setting
 	localAccess               []string              // [sso] local_access
@@ -106,6 +107,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		forgeHosts[host] = forge.HostConfig{Type: hc.Type, TokenEnv: hc.TokenEnv, TokenCommand: hc.TokenCommand}
 	}
 	s := &settings{path: path, warnings: warnings, siteSpecs: f.Site, siteRules: rules, Forge: forgeHosts}
+	s.terminalStatus = g.TerminalStatus == nil || *g.TerminalStatus
 	if path != "" && !explicit {
 		if _, err := os.Stat(path); err != nil {
 			s.missing = true
@@ -160,7 +162,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		return nil, cliError{2, fmt.Errorf("BOBO_CENTER: expected a boolean, got %q", s.center.value)}
 	}
 	s.center.value = strconv.FormatBool(center)
-	s.profile = pick(set["profile"], fv.profile, "", getenv, g.Profile, "")
+	s.profile = pick(set["profile"], fv.profile, "BOBO_PROFILE", getenv, g.Profile, "")
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
 	var cfgPDFLayout *string
