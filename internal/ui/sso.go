@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -65,10 +66,12 @@ const watchTextGap = 2 * time.Second
 
 // loginWatch is a running watch of a sign-in page.
 type loginWatch struct {
-	seq    int
-	cancel context.CancelFunc
-	until  time.Time
-	frame  int
+	seq     int
+	cancel  context.CancelFunc
+	until   time.Time
+	frame   int
+	live    bool
+	changed time.Time
 }
 
 type watchMsg struct {
@@ -101,16 +104,48 @@ func (m *Model) startWatch() tea.Cmd {
 	if _, ok := m.signIn(); !ok || m.cur == nil {
 		return nil
 	}
+	return m.startPageWatch(false, time.Now().Add(m.waitLogin()))
+}
+
+func (m *Model) startPageWatch(live bool, until time.Time) tea.Cmd {
 	m.stopWatch()
 	m.watchSeq++
 	ctx, cancel := context.WithCancel(context.Background())
-	m.watch = &loginWatch{seq: m.watchSeq, cancel: cancel, until: time.Now().Add(m.waitLogin())}
+	m.watch = &loginWatch{seq: m.watchSeq, cancel: cancel, until: until, live: live}
 	return tea.Batch(m.watchStep(ctx, time.Now()), m.watchTick())
+}
+
+func (m *Model) toggleLive() tea.Cmd {
+	if m.watch != nil && m.watch.live {
+		m.stopWatch()
+		m.setStatus("live stopped", false)
+		return nil
+	}
+	if m.cur == nil || m.cur.page == nil || m.cfg.Cache.Offline ||
+		!(strings.HasPrefix(m.cur.url, "http://") || strings.HasPrefix(m.cur.url, "https://")) {
+		m.setStatus("live unavailable for offline pages", true)
+		return nil
+	}
+	if m.cur.page.Cached {
+		cmd := m.navigate(m.cur.url, true, false)
+		m.liveReloadSeq = m.seq
+		m.setStatus("loading fresh page for live mode", false)
+		return cmd
+	}
+	if _, ok := m.signIn(); !ok {
+		m.setStatus("live requires an active browser page", true)
+		return nil
+	}
+	m.setStatus("live · waiting for changes", false)
+	return m.startPageWatch(true, time.Time{})
 }
 
 // stopWatch ends the watch, if any.
 func (m *Model) stopWatch() {
 	if m.watch != nil {
+		if m.watch.live && m.cur != nil && m.cur.page != nil && !m.cur.page.CacheExcluded && !m.cfg.Cache.Offline {
+			m.cfg.Cache.Save(m.cur.url, m.cur.rule.WaitFor, m.cur.page)
+		}
 		m.watch.cancel()
 		m.watch = nil
 	}
@@ -127,12 +162,31 @@ func (m *Model) watchStep(ctx context.Context, textAfter time.Time) tea.Cmd {
 	w := m.watch
 	seq, mode := w.seq, m.cur.mode
 	site := m.siteSnapshot()
-	ctx, cancel := context.WithDeadline(ctx, w.until)
+	var cancel context.CancelFunc
+	if !w.until.IsZero() {
+		ctx, cancel = context.WithDeadline(ctx, w.until)
+	} else {
+		ctx, cancel = context.WithCancel(ctx)
+	}
 	return func() tea.Msg {
 		defer cancel()
 		change, err := s.WaitChange(ctx, textAfter)
 		if err != nil {
 			return watchMsg{seq: seq, err: err}
+		}
+		// Navigations are reported immediately by WaitChange, even when its
+		// text-change throttle is in effect. Delay their capture too so a
+		// burst of reloads is coalesced to at most one capture per second.
+		if w.live && !w.changed.IsZero() {
+			if delay := time.Until(w.changed.Add(time.Second)); delay > 0 {
+				timer := time.NewTimer(delay)
+				defer timer.Stop()
+				select {
+				case <-ctx.Done():
+					return watchMsg{seq: seq, err: ctx.Err()}
+				case <-timer.C:
+				}
+			}
 		}
 		cctx, ccancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer ccancel()
@@ -169,11 +223,22 @@ func (m *Model) watched(msg watchMsg) tea.Cmd {
 		m.stopWatch()
 		return nil
 	}
+	if m.watch.live && m.cur != nil && msg.entry.page.URL != m.cur.url {
+		m.stopWatch()
+		m.pushHistory(msg.entry)
+		m.show(msg.entry, 0)
+		return nil
+	}
 	if m.cur != nil && msg.entry.page.URL == m.cur.url && msg.change != browser.TabChanged {
+		wasBottom := m.vp.ScrollPercent() >= 0.999
 		y := m.vp.YOffset()
 		msg.entry.mode = m.cur.mode
+		msg.entry.fragment = m.cur.fragment
 		m.cur = msg.entry
 		m.show(msg.entry, y)
+		if wasBottom {
+			m.vp.GotoBottom()
+		}
 	} else {
 		m.pushHistory(msg.entry)
 		m.show(msg.entry, 0)
@@ -181,14 +246,22 @@ func (m *Model) watched(msg watchMsg) tea.Cmd {
 	if msg.change == browser.ClientNavigated {
 		m.setStatus("client-side navigation captured", false)
 	}
-	if time.Now().After(m.watch.until) {
+	if !m.watch.until.IsZero() && time.Now().After(m.watch.until) {
 		m.stopWatch()
 		return nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m.watch.cancel()
 	m.watch.cancel = cancel
-	return m.watchStep(ctx, time.Now().Add(watchTextGap))
+	gap := watchTextGap
+	if m.watch.live {
+		gap = time.Second
+	}
+	if m.watch.live {
+		m.watch.changed = time.Now()
+		m.setStatus("live · updated just now", false)
+	}
+	return m.watchStep(ctx, time.Now().Add(gap))
 }
 
 // popupState reports the popup marker for the status line.

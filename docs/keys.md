@@ -14,12 +14,13 @@ A test checks that every key in that help screen appears here.
 | `L` | Forward. |
 | `B` | Sign in on the current page in visible Chrome. Requires a persistent profile. Closing Chrome reloads the page in bobo. |
 | `R` | Fetch a fresh copy. Works only online. |
+| `T` | Follow live page changes. Press again or `esc` to stop. |
 | `r` | Toggle reader and page view. For Markdown, Org, source code and diffs, toggle formatted content and raw text; for forge URLs, toggle the forge page and diff view; for PDFs, toggle reflowed text and kept columns. |
 | `J`, `K` | In a pull request, open the next or previous commit. On the overview, `J` starts at the first and `K` at the last. |
 | `p` | Pick all changes, a commit, or changes since a pushed version. Type to filter and press `enter`. |
 | `X` | Hand off a PR review to `gh pr review` on GitHub, or open the PR files page in the browser. bobo does not post reviews or comments. |
 | `A` | Open the Wayback copy of the selected link or the current page. |
-| `esc` | Cancel a load. Stop waiting for sign-in. Clear the selection. |
+| `esc` | Cancel a load or live/sign-in watch. Clear the selection. |
 | `]]`, `[[` | Follow the next or previous page. Press the bracket twice within 500 ms. In a PDF, jump to the next or previous page heading. |
 | `]]`, `[[` in a diff | Jump to the next or previous file. |
 | `}`, `{` in a diff | Jump to the next or previous change hunk. |

@@ -100,6 +100,11 @@ text or URL. `tab` and `shift+tab` select links one by one. `enter`
 opens the selected link. `H` goes back and `L` goes forward. Both use the
 copy in memory. `R` fetches a fresh copy.
 
+Press `T` to follow a page that updates itself. bobo refreshes the view at
+most once a second and keeps your reading position; at the bottom it follows
+new lines. Press `T` or `esc` to stop. Cached and offline pages cannot go live.
+Use a `live = true` site rule to start following a matching page automatically.
+
 Press `]]` for the next page of a multi-page article. Press `[[` for the
 previous page. Press the bracket twice within 500 ms. bobo looks for
 `rel="next"` links first, then classes, IDs and labels such as "Next

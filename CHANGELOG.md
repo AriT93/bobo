@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `T` follows pages that update themselves, with optional `live = true` site rules.
 - Reports page loading and sanitized resume commands to supporting terminals. Set `[general] terminal_status = false` to disable reports.
 - `r` on a PDF switches between reflowed text and kept columns and tables, at about the same reading position.
 - DOM-quiet settling for late JavaScript content, bounded lazy-content scrolling, and recapture of client-side route changes after page controls.
