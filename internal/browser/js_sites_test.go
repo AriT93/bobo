@@ -156,6 +156,62 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textConte
 		}
 	})
 
+	t.Run("render after fetched data", func(t *testing.T) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/data", func(w http.ResponseWriter, r *http.Request) {
+			time.Sleep(900 * time.Millisecond)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"items":["alpha fetched","beta fetched"]}`))
+		})
+		mux.HandleFunc("/xhr", func(w http.ResponseWriter, r *http.Request) {
+			time.Sleep(600 * time.Millisecond)
+			_, _ = w.Write([]byte("xhr fetched"))
+		})
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`<body><div id="root"><p>Loading</p></div><p id="x"></p><script>
+fetch('/data').then(r=>r.json()).then(d=>{root.textContent=d.items.join(' ')});
+const q=new XMLHttpRequest();q.open('GET','/xhr');q.onload=()=>{x.textContent=q.responseText};q.send();
+</script></body>`))
+		})
+		srv := httptest.NewServer(mux)
+		defer srv.Close()
+		b := newTestBrowser(t)
+		p, err := b.Load(context.Background(), srv.URL, 8*time.Second, 3*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"alpha fetched beta fetched", "xhr fetched"} {
+			if !strings.Contains(p.HTML, want) {
+				t.Fatalf("%q missing after fetch: %s", want, p.HTML)
+			}
+		}
+	})
+
+	t.Run("hanging request is bounded by settle", func(t *testing.T) {
+		release := make(chan struct{})
+		mux := http.NewServeMux()
+		mux.HandleFunc("/hang", func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+		})
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`<body><main>Body text</main><script>fetch('/hang')</script></body>`))
+		})
+		srv := httptest.NewServer(mux)
+		defer srv.Close()
+		defer close(release) // runs before Close, which waits for the handler
+		b := newTestBrowser(t)
+		start := time.Now()
+		if _, err := b.Load(context.Background(), srv.URL, 8*time.Second, time.Second); err != nil {
+			t.Fatal(err)
+		}
+		if elapsed := time.Since(start); elapsed > 4*time.Second {
+			t.Fatalf("hanging fetch held the load for %s", elapsed)
+		}
+	})
+
 	t.Run("polling page is bounded", func(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
@@ -185,8 +241,13 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textConte
 			t.Fatal(err)
 		}
 		t.Logf("polling capture in %s (page load %s)", time.Since(captureStart).Round(time.Millisecond), time.Since(start).Round(time.Millisecond))
-		if !strings.Contains(p.HTML, "Waiting for poll") {
-			t.Fatalf("polling page was not captured: %s", p.HTML)
+		// Requests never stop, so the capture runs to the settle limit and
+		// no further; by then the first poll has answered.
+		if elapsed := time.Since(captureStart); elapsed > 3*time.Second {
+			t.Fatalf("polling capture took %s, over the 2s settle limit", elapsed)
+		}
+		if !strings.Contains(p.HTML, "Poll response") {
+			t.Fatalf("polled data missing: %s", p.HTML)
 		}
 	})
 }
