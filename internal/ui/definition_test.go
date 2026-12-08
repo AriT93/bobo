@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/lsp"
 )
 
@@ -92,6 +93,29 @@ func TestGotoDefinitionNeedsServer(t *testing.T) {
 	m = mm.(Model)
 	if cmd != nil || m.status != "no language servers configured" {
 		t.Fatalf("cmd %v status %q", cmd != nil, m.status)
+	}
+}
+
+func TestNormalModeGDUsesVisibleSourceCursor(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.go")
+	writeFile(t, path, "package a\nfunc f() {}\n")
+	m := codeModel(t, fileURL(path))
+	if m.cur.res.DocType != docs.Source {
+		t.Fatalf("type = %v", m.cur.res.DocType)
+	}
+	m.cfg.LSP = &lsp.Manager{Servers: map[string]lsp.Server{"go": {Command: []string{"missing-test-server"}}}}
+	mm, cmd := m.Update(key("g"))
+	m = mm.(Model)
+	if cmd != nil {
+		t.Fatal("prefix should wait for second key")
+	}
+	mm, cmd = m.Update(key("d"))
+	m = mm.(Model)
+	if cmd == nil {
+		t.Fatalf("normal-mode gd did not request a definition: %q", m.status)
+	}
+	if !m.visual.active || m.visual.selecting || m.visual.cursor.line != 0 {
+		t.Fatalf("cursor state = %+v", m.visual)
 	}
 }
 

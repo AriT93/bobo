@@ -124,6 +124,32 @@ func (m *Manager) Definition(ctx context.Context, lang, path, text string, pos P
 	return c.Definition(ctx, uri, pos)
 }
 
+// References asks the server for references to a symbol in path.
+func (m *Manager) References(ctx context.Context, lang, path, text string, pos Position) ([]Location, error) {
+	c, s, err := m.client(ctx, lang, path)
+	if err != nil {
+		return nil, err
+	}
+	uri := FileURI(path)
+	if err := c.Open(uri, s.LanguageID, text); err != nil {
+		return nil, err
+	}
+	return c.References(ctx, uri, pos)
+}
+
+// DocumentLinks asks the server for links in path.
+func (m *Manager) DocumentLinks(ctx context.Context, lang, path, text string) ([]DocumentLink, error) {
+	c, s, err := m.client(ctx, lang, path)
+	if err != nil {
+		return nil, err
+	}
+	uri := FileURI(path)
+	if err := c.Open(uri, s.LanguageID, text); err != nil {
+		return nil, err
+	}
+	return c.DocumentLinks(ctx, uri)
+}
+
 // Close shuts down every server.
 func (m *Manager) Close() {
 	m.mu.Lock()

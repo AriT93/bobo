@@ -1135,6 +1135,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.gitPrefix {
 		m.gitPrefix = false
+		if key == "d" && m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source {
+			m.ensureSourceCursor()
+			return m, m.gotoDefinition()
+		}
 		if key == "l" {
 			return m, m.localGitURL(true)
 		}
@@ -1473,6 +1477,16 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.findNext(-1, false)
 	}
 	return m, nil
+}
+
+// ensureSourceCursor gives normal-mode gd the same cursor position as the
+// first visible source row when cursor mode has not been entered.
+func (m *Model) ensureSourceCursor() {
+	if m.visual.active || m.cur == nil || m.cur.res == nil || m.cur.res.DocType != docs.Source {
+		return
+	}
+	line := min(max(m.vp.YOffset()-m.headerLines(), 0), len(m.cur.res.Plain)-1)
+	m.visual = visualSelection{active: true, cursor: textPoint{line: line, col: m.cur.res.SourceGutter}}
 }
 
 func (m *Model) yankTarget() string {
@@ -1891,7 +1905,7 @@ const helpText = `Keys
   V                select whole lines; esc drops a selection, esc again exits
   h j k l          move the cursor; w b e words; 0 $ line edges
   gg G             cursor to top / bottom; ctrl+d ctrl+u half page; / moves to a find
-  gd               in source code, go to the definition under the visual cursor
+  gd               in source code, go to the definition under the cursor (normal mode uses the first visible line)
   gb               open the commit that last changed a local source line
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set

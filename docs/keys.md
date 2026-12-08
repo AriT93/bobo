@@ -93,7 +93,7 @@ again, which anchors a selection at the cursor.
 | `gg`, `G` | Move to the top or bottom. |
 | `ctrl+d`, `ctrl+u` | Move by half a page. |
 | `/` | Move to a find match. |
-| `gd` | In source code, go to the definition of the symbol under the cursor. Needs a language server (see the guide). `H` returns. |
+| `gd` | In source code, go to the definition of the symbol under the cursor. In normal mode it uses the first visible source line; in cursor mode it uses the cursor. Needs a language server (see the guide). `H` returns. |
 | `gb` | In a local source file or local git diff, open the commit that last changed the line. |
 | `y` | Copy the selection as text. Needs a selection. |
 | `Y` | Copy it as an Org quote. |

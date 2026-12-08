@@ -464,9 +464,10 @@ A link to another fragment of the same page moves without a reload.
 #### Go to definition
 
 In a local source file, press `v` for a cursor, move it onto a name
-(`/name` is quickest), and press `gd`. Nothing gets selected on the way. bobo asks a language server where it is defined and opens
-that file at the line. It works on `#include` and `import` lines too,
-when the server supports it. `H` comes back.
+(`/name` is quickest), and press `gd`. Nothing gets selected on the way.
+bobo asks a language server where it is defined and opens that file at
+the line. `H` comes back. Normal-mode `gd` uses the first visible source
+line.
 
 bobo starts the server on the first `gd` and stops it on exit. The first
 answer can take several seconds while the server loads the project.
