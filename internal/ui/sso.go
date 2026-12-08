@@ -225,7 +225,6 @@ func (m *Model) watched(msg watchMsg) tea.Cmd {
 	}
 	if m.cur != nil && msg.entry.page.URL == m.cur.url && msg.change != browser.TabChanged {
 		wasBottom := m.vp.ScrollPercent() >= 0.999
-		fraction := m.vp.ScrollPercent()
 		y := m.vp.YOffset()
 		msg.entry.mode = m.cur.mode
 		msg.entry.fragment = m.cur.fragment
@@ -233,8 +232,6 @@ func (m *Model) watched(msg watchMsg) tea.Cmd {
 		m.show(msg.entry, y)
 		if wasBottom {
 			m.vp.GotoBottom()
-		} else if m.watch.live {
-			m.vp.SetYOffset(int(fraction * float64(max(0, m.vp.TotalLineCount()-m.vp.Height()))))
 		}
 	} else {
 		m.pushHistory(msg.entry)

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/siterules"
 )
 
 // ssoBrowser is a fake browser with popups and a scripted watch.
@@ -189,6 +191,48 @@ func TestWatchTextChangeKeepsPosition(t *testing.T) {
 	if m.vp.YOffset() != 20 || len(m.back) != backBefore {
 		t.Errorf("text change moved the view: y=%d back=%d", m.vp.YOffset(), len(m.back))
 	}
+}
+
+func TestLiveWatchKeepsAbsoluteLineWhenDocumentGrows(t *testing.T) {
+	m, fb := ssoModel(t)
+	makeHTML := func(lines int) string {
+		var b strings.Builder
+		for i := range lines {
+			fmt.Fprintf(&b, "<p>line %d</p>", i)
+		}
+		return b.String()
+	}
+	initial, err := siteEntry(page("https://example.com/log", makeHTML(160)), m.mode, siterules.Rule{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.show(initial, 0)
+	const top = 50
+	m.vp.SetYOffset(top)
+	lineAtTop := m.cur.res.Plain[top-m.headerLines()]
+	if m.vp.ScrollPercent() >= 0.999 {
+		t.Fatal("test setup is at the bottom")
+	}
+
+	cmd := m.startPageWatch(true, time.Time{})
+	batch, ok := cmd().(tea.BatchMsg)
+	if !ok || len(batch) == 0 {
+		t.Fatal("live watch did not start")
+	}
+	fb.pages <- page("https://example.com/log", makeHTML(210))
+	fb.changes <- browser.TextChanged
+	msg, ok := batch[0]().(watchMsg)
+	if !ok {
+		t.Fatal("watch did not return a capture")
+	}
+	m.watched(msg)
+	if got := m.vp.YOffset(); got != top {
+		t.Fatalf("live update moved absolute viewport line from %d to %d", top, got)
+	}
+	if got := m.cur.res.Plain[m.vp.YOffset()-m.headerLines()]; got != lineAtTop {
+		t.Fatalf("top line changed from %q to %q", lineAtTop, got)
+	}
+	m.stopWatch()
 }
 
 func TestWatchEndsAtWaitLogin(t *testing.T) {
