@@ -41,7 +41,7 @@ func (m *Model) reviewHandoff() tea.Cmd {
 		m.setStatus("not a pull request", false)
 		return nil
 	}
-	r, ok := forge.ParseURL(m.cur.url)
+	r, ok := m.currentForgeRef()
 	if !ok || r.Number == 0 {
 		m.setStatus("not a pull request", false)
 		return nil

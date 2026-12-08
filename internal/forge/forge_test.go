@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeRun replaces runCmd. A key is the command and its arguments joined by
@@ -42,6 +43,20 @@ func clearTokenEnv(t *testing.T) {
 	}
 }
 
+func resetTokenCommands(t *testing.T) {
+	t.Helper()
+	tokenCommands.Lock()
+	oldValues, oldPending := tokenCommands.values, tokenCommands.pending
+	tokenCommands.values = make(map[string]string)
+	tokenCommands.pending = make(map[string]chan struct{})
+	tokenCommands.Unlock()
+	t.Cleanup(func() {
+		tokenCommands.Lock()
+		tokenCommands.values, tokenCommands.pending = oldValues, oldPending
+		tokenCommands.Unlock()
+	})
+}
+
 func TestGitHubTokenOrder(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -63,6 +78,7 @@ func TestGitHubTokenOrder(t *testing.T) {
 		{"ghe gh", "ghe.example.com", nil, HostConfig{}, map[string]string{"gh auth token --hostname ghe.example.com": "t-cli"}, "t-cli", []string{"gh auth token --hostname ghe.example.com"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			resetTokenCommands(t)
 			clearTokenEnv(t)
 			for k, v := range tt.env {
 				t.Setenv(k, v)
@@ -86,28 +102,73 @@ func TestGitHubTokenOrder(t *testing.T) {
 }
 
 func TestForgejoTokenOrder(t *testing.T) {
+	resetTokenCommands(t)
 	clearTokenEnv(t)
 	calls := fakeRun(t, map[string]string{"pass show fj": "t-pass"})
 	t.Setenv("FORGEJO_TOKEN", "t-env")
 	t.Setenv("BOBO_TEST_TOKEN_ENV", "t-cfg")
-	tok, _ := forgejoToken(context.Background(), HostConfig{TokenEnv: "BOBO_TEST_TOKEN_ENV", TokenCommand: []string{"pass", "show", "fj"}})
+	tok, _ := forgejoToken(context.Background(), "fj.example.org", HostConfig{TokenEnv: "BOBO_TEST_TOKEN_ENV", TokenCommand: []string{"pass", "show", "fj"}})
 	if tok != "t-cfg" || len(*calls) != 0 {
 		t.Errorf("token_env should win: %q, commands %v", tok, *calls)
 	}
-	tok, _ = forgejoToken(context.Background(), HostConfig{TokenCommand: []string{"pass", "show", "fj"}})
+	tok, _ = configToken(context.Background(), "fj.example.org", HostConfig{TokenCommand: []string{"pass", "show", "fj"}})
 	if tok != "t-pass" {
 		t.Errorf("token_command = %q", tok)
 	}
-	tok, _ = forgejoToken(context.Background(), HostConfig{})
+	tok, _ = forgejoToken(context.Background(), "fj.example.org", HostConfig{})
 	if tok != "t-env" {
 		t.Errorf("FORGEJO_TOKEN = %q", tok)
 	}
 	t.Setenv("FORGEJO_TOKEN", "")
-	if tok, _ := forgejoToken(context.Background(), HostConfig{}); tok != "" {
+	if tok, _ := forgejoToken(context.Background(), "fj.example.org", HostConfig{}); tok != "" {
 		t.Errorf("anonymous = %q", tok)
 	}
 	if len(*calls) != 1 {
 		t.Errorf("gh must never run for Forgejo: %v", *calls)
+	}
+}
+
+func TestTokenCommandTimeout(t *testing.T) {
+	resetTokenCommands(t)
+	originalTimeout := tokenCommandTimeout
+	tokenCommandTimeout = 20 * time.Millisecond
+	t.Cleanup(func() { tokenCommandTimeout = originalTimeout })
+	originalRun := runCmd
+	t.Cleanup(func() { runCmd = originalRun })
+	var calls int
+	runCmd = func(ctx context.Context, _ string, _ ...string) ([]byte, error) {
+		calls++
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	_, err := configToken(context.Background(), "slow.example.org", HostConfig{TokenCommand: []string{"sleep"}})
+	const want = "token command timed out after 20s: unlock 1Password or check token_command"
+	if err == nil || err.Error() != want {
+		t.Fatalf("configToken error = %v, want %q", err, want)
+	}
+	if calls != 1 {
+		t.Fatalf("token command ran %d times, want 1", calls)
+	}
+}
+
+func TestTokenCommandCachesSuccessfulTokenByHost(t *testing.T) {
+	resetTokenCommands(t)
+	var calls int
+	originalRun := runCmd
+	t.Cleanup(func() { runCmd = originalRun })
+	runCmd = func(context.Context, string, ...string) ([]byte, error) {
+		calls++
+		return []byte("cached-token\n"), nil
+	}
+	hc := HostConfig{TokenCommand: []string{"op", "read", "token"}}
+	for i := 0; i < 2; i++ {
+		token, err := configToken(context.Background(), "vault.example.org", hc)
+		if err != nil || token != "cached-token" {
+			t.Fatalf("configToken = %q, %v", token, err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("token command ran %d times, want 1", calls)
 	}
 }
 

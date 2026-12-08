@@ -123,7 +123,7 @@ set it to `false` to use line diffs for documents.
 
 | Key | Default | Flag | Environment | Meaning |
 |---|---|---|---|---|
-| `default` | `https://html.duckduckgo.com/html/?q=%s` | `-search` | `BOBO_SEARCH` | Search URL for input that is not a URL, file or host. |
+| `default` | `https://html.duckduckgo.com/html/?q=%s` | `-search` | `BOBO_SEARCH` | Search URL for input that is not a URL, existing path or host. |
 
 The value must be an absolute `http` or `https` URL with exactly one
 `%s`. bobo replaces `%s` with the escaped query.

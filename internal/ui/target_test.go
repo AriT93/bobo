@@ -14,6 +14,10 @@ func TestNormalize(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", dir)
+	subdir := filepath.Join(dir, "docs")
+	if err := os.Mkdir(subdir, 0700); err != nil {
+		t.Fatal(err)
+	}
 	for _, tt := range []struct{ in, want string }{
 		{"  ", ""}, {" https://example.org/a?q=x ", "https://example.org/a?q=x"},
 		{"http://localhost:8080/x", "http://localhost:8080/x"},
@@ -35,8 +39,17 @@ func TestNormalize(t *testing.T) {
 	if got := Normalize("a file.html"); got != (&url.URL{Scheme: "file", Path: file}).String() {
 		t.Fatal(got)
 	}
-	if got := Normalize("."); got != "https://html.duckduckgo.com/html/?q=." {
-		t.Fatal(got)
+	for in, want := range map[string]string{
+		".":           (&url.URL{Scheme: "file", Path: dir}).String(),
+		"..":          (&url.URL{Scheme: "file", Path: filepath.Dir(dir)}).String(),
+		"./docs":      (&url.URL{Scheme: "file", Path: subdir}).String(),
+		"docs":        (&url.URL{Scheme: "file", Path: subdir}).String(),
+		"a file.html": (&url.URL{Scheme: "file", Path: file}).String(),
+		"absent":      "https://html.duckduckgo.com/html/?q=absent",
+	} {
+		if got := Normalize(in); got != want {
+			t.Errorf("Normalize(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 

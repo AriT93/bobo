@@ -4,14 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/lsp"
+	"git.turetzky.org/ari/bobo/internal/reader"
 )
 
 // definitionTimeout covers a server's first start, when gopls or clangd
@@ -20,6 +26,13 @@ const definitionTimeout = 60 * time.Second
 
 type definitionMsg struct {
 	seq  int // the load sequence the request was made in
+	from string
+	locs []lsp.Location
+	err  error
+}
+
+type referencesMsg struct {
+	seq  int
 	from string
 	locs []lsp.Location
 	err  error
@@ -85,6 +98,173 @@ func (m *Model) gotoDefinition() tea.Cmd {
 		locs, err := mgr.Definition(ctx, lang, path, text, pos)
 		return definitionMsg{seq: seq, from: from, locs: locs, err: err}
 	}
+}
+
+// gotoReferences asks the language server for references at the cursor.
+func (m *Model) gotoReferences() tea.Cmd {
+	if m.cur == nil || m.cur.res == nil || m.cur.res.DocType != docs.Source {
+		m.setStatus("gr works in source files", true)
+		return nil
+	}
+	if m.cfg.LSP == nil {
+		m.setStatus("no language servers configured", true)
+		return nil
+	}
+	path := lspPath(m.cur.url)
+	if path == "" {
+		m.setStatus("gr needs a local file", true)
+		return nil
+	}
+	pos, err := m.sourcePosition(m.visual.cursor.line, m.visual.cursor.col)
+	if err != nil {
+		m.setStatus(err.Error(), true)
+		return nil
+	}
+	lang, text, mgr, seq, from := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url
+	m.setStatus("finding references…", false)
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), definitionTimeout)
+		defer cancel()
+		locs, err := mgr.References(ctx, lang, path, text, pos)
+		return referencesMsg{seq: seq, from: from, locs: locs, err: err}
+	}
+}
+
+func (m *Model) showReferences(msg referencesMsg) {
+	if m.cur == nil || msg.seq != m.seq || msg.from != m.cur.url {
+		return
+	}
+	if msg.err != nil {
+		m.setStatus("references: "+msg.err.Error(), true)
+		return
+	}
+	if len(msg.locs) == 0 {
+		m.setStatus("no references found", false)
+		return
+	}
+	groups := map[string][]lsp.Location{}
+	var paths []string
+	for _, loc := range msg.locs {
+		path := lsp.URIPath(loc.URI)
+		if path == "" {
+			continue
+		}
+		if _, ok := groups[path]; !ok {
+			paths = append(paths, path)
+		}
+		groups[path] = append(groups[path], loc)
+	}
+	sort.Strings(paths)
+	name := m.sourceNameAtCursor()
+	var body strings.Builder
+	fmt.Fprintf(&body, "# References: %s\n\n", escapeMarkdown(name))
+	root := ""
+	if m.cfg.LSP != nil {
+		root = m.cfg.LSP.WorkspaceRoot(m.cur.res.Lang(), lspPath(m.cur.url))
+	}
+	for _, path := range paths {
+		displayPath := path
+		if rel, err := filepath.Rel(root, path); root != "" && err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			displayPath = filepath.ToSlash(rel)
+		} else {
+			displayPath = filepath.ToSlash(path)
+		}
+		fmt.Fprintf(&body, "## %s\n\n", escapeMarkdown(displayPath))
+		lines := readSourceLines(path)
+		for _, loc := range groups[path] {
+			line := loc.Range.Start.Line + 1
+			text := ""
+			if line > 0 && line <= len(lines) {
+				text = strings.TrimSpace(lines[line-1])
+			}
+			relative, relErr := filepath.Rel(filepath.Dir(lspPath(m.cur.url)), path)
+			if relErr != nil {
+				relative = path
+			}
+			targetPath := (&url.URL{Path: filepath.ToSlash(relative)}).EscapedPath()
+			target := targetPath + "#L" + strconv.Itoa(line)
+			fmt.Fprintf(&body, "- [line %d · %s](%s)\n", line, escapeMarkdown(text), target)
+		}
+		body.WriteByte('\n')
+	}
+	base, _ := url.Parse(m.cur.url)
+	markup, info, err := docs.Load(docs.Markdown, []byte(body.String()), base)
+	if err != nil {
+		m.setStatus("references: "+err.Error(), true)
+		return
+	}
+	parsed, err := reader.ParseDocument(markup, m.cur.url, "References: "+name, info)
+	if err != nil {
+		m.setStatus("references: "+err.Error(), true)
+		return
+	}
+	m.refsPage = parsed.RenderView(reader.Reader, m.textWidth(), m.width-m.textLeft(), nil, m.profile).Doc
+	m.cur.res = &reader.Result{Doc: m.refsPage, Mode: m.cur.mode}
+	m.visual = visualSelection{}
+	m.selected = 0
+	m.refresh()
+	m.vp.GotoTop()
+	m.setStatus("references · H returns", false)
+}
+
+func escapeMarkdown(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if strings.ContainsRune(`\\`+"`*_{}[]()#+-.!|>", r) {
+			b.WriteRune('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func (m *Model) sourceNameAtCursor() string {
+	if m.cur == nil || m.cur.res == nil {
+		return "symbol"
+	}
+	pos, err := m.sourcePosition(m.visual.cursor.line, m.visual.cursor.col)
+	if err != nil {
+		return "symbol"
+	}
+	lines := strings.Split(strings.ReplaceAll(m.cur.res.Source(), "\r\n", "\n"), "\n")
+	if pos.Line < 0 || pos.Line >= len(lines) {
+		return "symbol"
+	}
+	runes := []rune(lines[pos.Line])
+	idx, units := len(runes), 0
+	for i, r := range runes {
+		if units >= pos.Character {
+			idx = i
+			break
+		}
+		units += 1
+		if r > 0xffff {
+			units++
+		}
+	}
+	if idx == len(runes) && len(runes) > 0 {
+		idx--
+	}
+	ident := func(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
+	if len(runes) == 0 || !ident(runes[idx]) {
+		return "symbol"
+	}
+	lo, hi := idx, idx+1
+	for lo > 0 && ident(runes[lo-1]) {
+		lo--
+	}
+	for hi < len(runes) && ident(runes[hi]) {
+		hi++
+	}
+	return string(runes[lo:hi])
+}
+
+func readSourceLines(path string) []string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	return strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 }
 
 // lspPath is the local path of a file:// page URL, or "".

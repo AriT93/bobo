@@ -32,6 +32,13 @@ func (l *recordingLoader) Load(_ context.Context, u string) (*browser.Page, erro
 	return page(u, "<html><body><p>forge source page</p></body></html>"), nil
 }
 
+type redirectingLoader struct{ got string }
+
+func (l *redirectingLoader) Load(_ context.Context, u string) (*browser.Page, error) {
+	l.got = u
+	return page("https://github.com/user/login", "<html><body><p>Sign in</p></body></html>"), nil
+}
+
 func TestOpenPromptLoadsForgeFileURL(t *testing.T) {
 	loader := &recordingLoader{}
 	m := New(Config{Loader: loader})
@@ -72,6 +79,39 @@ func TestChangesViewShowsForgeFileHistory(t *testing.T) {
 	m = mm.(Model)
 	if m.cur == nil || m.cur.page == nil || !strings.Contains(m.cur.page.HTML, "Fix docs") || !strings.Contains(m.cur.page.HTML, "path=docs%2Fa.md") {
 		t.Fatalf("history page not loaded: %#v", m.cur)
+	}
+}
+
+func TestChangesViewUsesRequestedForgeURLAfterLoginRedirect(t *testing.T) {
+	loader := &redirectingLoader{}
+	client := &forgeFileClient{}
+	m := New(Config{Loader: loader, ForgeClient: client, Mode: reader.Reader})
+	m.width, m.height = 100, 30
+	requested := "https://github.com/o/r/blob/main/docs/a.md"
+	mm, cmd := m.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
+	m = mm.(Model)
+	for _, r := range requested {
+		mm, _ = m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+		m = mm.(Model)
+	}
+	mm, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = mm.(Model)
+	if cmd == nil {
+		t.Fatal("open prompt did not start loading")
+	}
+	mm, _ = m.Update(cmd())
+	m = mm.(Model)
+	if m.cur == nil || m.cur.url != "https://github.com/user/login" || m.cur.requested != requested {
+		t.Fatalf("redirect entry: %#v", m.cur)
+	}
+	mm, cmd = m.Update(tea.KeyPressMsg{Code: 'D', Text: "D"})
+	m = mm.(Model)
+	if cmd == nil {
+		t.Fatalf("D did not start forge history: %q", m.status)
+	}
+	cmd()
+	if client.got.Ref != "main" || client.got.Path != "docs/a.md" {
+		t.Fatalf("FileCommits ref: %+v", client.got)
 	}
 }
 

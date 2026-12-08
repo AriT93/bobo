@@ -22,7 +22,8 @@ file. `D` opens uncommitted changes for a local file, or the last commit that
 changed it when there are none. From there, `K` steps back through the file's
 commits and `J` forward, ending at the uncommitted changes. On a directory page
 `D` opens all repository changes; on a GitHub or Forgejo file page, `D` opens
-the forge history for that file. `gl` opens local file history. In cursor mode,
+the forge history for that file. `gl` opens local file or directory history.
+In cursor mode,
 `gb` opens the commit that last changed a source line in a local or forge file.
 Local PR branches can be
 compared with `git:range-diff/OLD_BASE..OLD_HEAD///NEW_BASE..NEW_HEAD`.
@@ -62,6 +63,7 @@ For scripts and coding agents, see [agents.md](agents.md).
 ```sh
 bobo https://go.dev/blog/go1.22   # a URL
 bobo notes/today.md               # a local file
+bobo .                            # the current directory
 bobo rust borrow checker          # anything else is a search
 bobo                              # start empty
 ```
@@ -69,6 +71,10 @@ bobo                              # start empty
 Press `o` to open a URL, file or search. `O` and `ctrl+l` fill in the
 current URL. Paste an `http` or `https` URL with no prompt open, and bobo
 opens it.
+
+An existing file or directory path opens locally, including `.`, `..`,
+`./subdir` and a bare name in the current directory. A name that does not
+exist remains a search.
 
 bobo loads the page in headless Chromium, so JavaScript runs. Then
 Readability extracts the article. This is the reader view. Press `r` for
@@ -115,7 +121,7 @@ overrides the variable and the file.
 
 ## Search
 
-Input that is not a URL, file or host becomes a search. The default
+Input that is not a URL, existing path or host becomes a search. The default
 engine is DuckDuckGo's HTML page. It works without JavaScript.
 
 Pick another engine with `-search URL`, `BOBO_SEARCH`, or `default` under
@@ -449,6 +455,9 @@ bobo https://raw.githubusercontent.com/owner/repo/main/main.go
   are refused as binary.
 - `r` shows the plain text without line numbers. Dumps print plain text
   with line numbers.
+- C and C++ `#include` lines, and Go, Python, JavaScript, TypeScript, and
+  Rust imports have numbered links when their language server can resolve
+  them. Following a link starts the server only when needed.
 
 #### Line links
 
@@ -468,9 +477,14 @@ A link to another fragment of the same page moves without a reload.
 #### Go to definition
 
 In a local source file, press `v` for a cursor, move it onto a name
-(`/name` is quickest), and press `gd`. Nothing gets selected on the way. bobo asks a language server where it is defined and opens
-that file at the line. It works on `#include` and `import` lines too,
-when the server supports it. `H` comes back.
+(`/name` is quickest), and press `gd`. Nothing gets selected on the way.
+bobo asks a language server where it is defined and opens that file at
+the line. `H` comes back. Normal-mode `gd` uses the first visible source
+line.
+
+Press `gr` on a name to show its references grouped by file. Each result
+shows the file path, line number, and source line; follow its numbered link
+to open that line. Press `H` to return from the references page.
 
 bobo starts the server on the first `gd` and stops it on exit. The first
 answer can take several seconds while the server loads the project.
