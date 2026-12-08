@@ -79,9 +79,10 @@ identify themselves as collections in their structured data.
 `-page` starts in page view. `-timeout` limits the page load (default
 `30s`). `-settle` gives late scripts extra time to change the page
 (default `2s`). bobo waits for text-changing DOM activity to go quiet, then
-captures the page. Short pages also get a bounded scroll pass for lazy
-content. Use a site rule's `wait_for` selector when a page needs a specific
-element before capture. `esc` cancels a load.
+captures the page. A short page gets a bounded scroll pass when bobo sees a
+lazy resource, a page-created IntersectionObserver, or document growth after
+a probe scroll. Use a site rule's `wait_for` selector when a page needs a
+specific element before capture. `esc` cancels a load.
 
 ## Move around
 

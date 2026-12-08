@@ -56,6 +56,10 @@ func (h *Host) NewSession(opts Options) (*Browser, error) {
 	b.pdfLayout.Store(opts.Documents.PDFLayout)
 	b.nav.base = -1
 	b.nav.baseLoads = -1
+	if err := installCaptureInstrumentation(tab); err != nil {
+		b.Close()
+		return nil, fmt.Errorf("install capture observer: %w", err)
+	}
 	if err := b.watchNavigation(); err != nil {
 		b.Close()
 		return nil, fmt.Errorf("watch navigation: %w", err)

@@ -2,6 +2,8 @@ package browser
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +14,22 @@ import (
 // These pages use no external requests. They model the timing and loading
 // patterns reported in issues 137 and 115.
 func TestJavaScriptHeavyFixtures(t *testing.T) {
+	t.Run("quiet static page returns immediately", func(t *testing.T) {
+		srv := htmlServer(`<body><main>Static body text</main></body>`)
+		defer srv.Close()
+		b := newTestBrowser(t)
+		if _, err := b.Load(context.Background(), srv.URL, 8*time.Second, 2*time.Second); err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now()
+		if !waitSettled(b.tab, 2*time.Second) {
+			t.Fatal("static page did not settle")
+		}
+		if elapsed := time.Since(start); elapsed > 100*time.Millisecond {
+			t.Fatalf("already-quiet page waited %s", elapsed)
+		}
+	})
+
 	t.Run("hydration and rerender", func(t *testing.T) {
 		srv := htmlServer(`<body><div id="root"></div><script>
 setTimeout(()=>{root.textContent="Hydrated content"},700);
@@ -93,6 +111,21 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){sentinel.textCont
 		}
 	})
 
+	t.Run("probe scroll detects document growth", func(t *testing.T) {
+		srv := htmlServer(`<body style="height:10000px"><main>Short text</main><script>
+addEventListener('scroll', function loadOnce(){removeEventListener('scroll',loadOnce);document.body.style.height='12000px';let p=document.createElement('p');p.textContent='Content after probe';document.body.append(p)});
+</script></body>`)
+		defer srv.Close()
+		b := newTestBrowser(t)
+		p, err := b.Load(context.Background(), srv.URL, 8*time.Second, 300*time.Millisecond)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(p.HTML, `<p>Content after probe</p>`) {
+			t.Fatalf("height-growth content missing: %s", p.HTML)
+		}
+	})
+
 	t.Run("long pages skip automatic scrolling", func(t *testing.T) {
 		srv := htmlServer(`<body><main>` + strings.Repeat("Long article text. ", 100) + `</main><div id="sentinel" style="margin-top:4000px">Loading</div><script>
 new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textContent='Unexpected scroll'}).observe(sentinel);
@@ -124,7 +157,18 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textConte
 	})
 
 	t.Run("polling page is bounded", func(t *testing.T) {
-		srv := htmlServer(`<body><p>Poll target</p><script>setInterval(()=>{document.querySelector('p').textContent='Poll '+Date.now()},500)</script></body>`)
+		mux := http.NewServeMux()
+		mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`<body><p>Waiting for poll</p><script>setInterval(()=>fetch('/poll').then(r=>r.text()).then(t=>document.querySelector('p').textContent='Poll '+t),500)</script></body>`))
+		})
+		mux.HandleFunc("/poll", func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-r.Context().Done():
+			case <-time.After(800 * time.Millisecond):
+				_, _ = w.Write([]byte("response"))
+			}
+		})
+		srv := httptest.NewServer(mux)
 		defer srv.Close()
 		b := newTestBrowser(t)
 		start := time.Now()
@@ -132,9 +176,17 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textConte
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Logf("polling capture in %s", time.Since(start).Round(time.Millisecond))
-		if !strings.Contains(p.HTML, `<p>Poll `) {
-			t.Fatalf("no polling text captured: %s", p.HTML)
+		// Wait until a long-poll request is active, then recapture while the
+		// page continues to make overlapping requests.
+		time.Sleep(600 * time.Millisecond)
+		captureStart := time.Now()
+		p, err = b.Capture(context.Background(), 2*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("polling capture in %s (page load %s)", time.Since(captureStart).Round(time.Millisecond), time.Since(start).Round(time.Millisecond))
+		if !strings.Contains(p.HTML, "Waiting for poll") {
+			t.Fatalf("polling page was not captured: %s", p.HTML)
 		}
 	})
 }

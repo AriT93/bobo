@@ -222,6 +222,39 @@ func (b *Browser) watchNavigation() error {
 	})
 }
 
+const captureInstrumentationJS = `(() => {
+  window.__boboLoadTime = 0;
+  window.__boboTextMutationAt = performance.now();
+  window.__boboIntersectionObserverCreated = false;
+  const observer = new MutationObserver(records => {
+    if (records.some(r => r.type === "characterData" ||
+      [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 3 || (n.textContent || "").trim()))) {
+      window.__boboTextMutationAt = performance.now();
+    }
+  });
+  observer.observe(document, {subtree:true, childList:true, characterData:true});
+  window.addEventListener("load", () => {
+    window.__boboLoadTime = performance.now();
+    const roots = [...document.querySelectorAll('#root,#app,#__next,[data-reactroot]')];
+    window.__boboPendingHydrationRoot = document.scripts.length > 0 && roots.some(r => !r.innerText.trim());
+  }, {once:true});
+  if (window.IntersectionObserver) {
+    const NativeObserver = window.IntersectionObserver;
+    window.IntersectionObserver = new Proxy(NativeObserver, {
+      construct(target, args, newTarget) {
+        window.__boboIntersectionObserverCreated = true;
+        return Reflect.construct(target, args, newTarget);
+      }
+    });
+  }
+})()`
+
+func installCaptureInstrumentation(ctx context.Context) error {
+	_, err := chromedp.Call(ctx, page.AddScriptToEvaluateOnNewDocument,
+		page.AddScriptToEvaluateOnNewDocumentParams{Source: captureInstrumentationJS})
+	return err
+}
+
 // watchSession sets up what a top-level tab needs beyond navigation:
 // client hints, local network access, and popups.
 func (b *Browser) watchSession(opts Options) error {
@@ -359,6 +392,11 @@ func New(opts Options) (*Browser, error) {
 		cancelTab()
 		cancelAlloc()
 		return nil, fmt.Errorf("watch navigation: %w", err)
+	}
+	if err := installCaptureInstrumentation(tab); err != nil {
+		cancelTab()
+		cancelAlloc()
+		return nil, fmt.Errorf("install capture observer: %w", err)
 	}
 	if err := b.watchSession(opts); err != nil {
 		cancelTab()
@@ -525,7 +563,15 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	if waitFor == "" {
 		b.scrollLazyContent(runCtx)
 	}
+	if err := ctx.Err(); err != nil {
+		b.waitNavigationStopped()
+		return nil, err
+	}
 	p, err := b.capture(ctx, url, start)
+	if err := ctx.Err(); err != nil {
+		b.waitNavigationStopped()
+		return nil, err
+	}
 	if p != nil {
 		p.Settled = settled
 		return b.convertDocument(ctx, p)
@@ -812,36 +858,42 @@ func waitSettled(ctx context.Context, settle time.Duration) bool {
 		return false
 	}
 	deadline := time.Now().Add(settle)
-	// Delayed hydration commonly runs from timers after load, with no DOM
-	// activity during the gap. Keep the normal two-second settle window open
-	// long enough to see those first renders.
-	grace := min(1500*time.Millisecond, settle)
-	graceEnd := time.Now().Add(grace)
 	const tick = 50 * time.Millisecond
 	const quiet = 400 * time.Millisecond
-	_, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
- if (!document.body) return false;
- if (!window.__boboQuietObserver) {
-   window.__boboTextMutationAt = performance.now();
-   window.__boboQuietObserver = new MutationObserver(records => {
-     if (records.some(r => r.type === "characterData" || r.addedNodes.length || r.removedNodes.length))
-       window.__boboTextMutationAt = performance.now();
-   });
-   window.__boboQuietObserver.observe(document.body, {subtree:true, childList:true, characterData:true});
- }
- return true;
-})()`))
-	if err != nil {
-		return false
-	}
+	grace := min(1500*time.Millisecond, settle)
 	for time.Now().Before(deadline) {
-		ms, err := chromedp.Run(ctx, chromedp.Evaluate[float64](
-			`document.readyState === "complete" && document.body ? performance.now() - (window.__boboTextMutationAt || 0) : -1`))
+		state, err := chromedp.Run(ctx, chromedp.Evaluate[struct {
+			Ready       bool    `json:"ready"`
+			Load        float64 `json:"load"`
+			Mutation    float64 `json:"mutation"`
+			Now         float64 `json:"now"`
+			PendingRoot bool    `json:"pendingRoot"`
+		}](`(() => {
+ const roots = [...document.querySelectorAll('#root,#app,#__next,[data-reactroot]')];
+ return {
+   ready: document.readyState === 'complete' && !!window.__boboLoadTime,
+   load: window.__boboLoadTime || 0,
+   mutation: window.__boboTextMutationAt || 0,
+   now: performance.now(),
+   pendingRoot: !!window.__boboPendingHydrationRoot || (document.scripts.length > 0 && roots.some(r => !r.innerText.trim()))
+ };
+})()`))
 		if err != nil {
 			return false
 		}
-		if time.Now().After(graceEnd) && ms >= float64(quiet/time.Millisecond) {
-			return true
+		if state.Ready {
+			quietFor := state.Now - state.Mutation
+			if !state.PendingRoot && state.Mutation <= state.Load {
+				return true
+			}
+			loadGraceElapsed := state.Now-state.Load >= float64(grace/time.Millisecond)
+			quietElapsed := quietFor >= float64(quiet/time.Millisecond)
+			if state.PendingRoot && loadGraceElapsed && quietElapsed {
+				return true
+			}
+			if !state.PendingRoot && quietElapsed {
+				return true
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -857,7 +909,7 @@ func waitSettled(ctx context.Context, settle time.Duration) bool {
 func (b *Browser) scrollLazyContent(ctx context.Context) {
 	const maxSteps = 8
 	const budget = 1800 * time.Millisecond
-	const stepWait = 180 * time.Millisecond
+	const stepWait = 80 * time.Millisecond
 	deadline := time.Now().Add(budget)
 	readState := func() (struct {
 		Length int `json:"length"`
@@ -876,9 +928,39 @@ func (b *Browser) scrollLazyContent(ctx context.Context) {
 	if err != nil || state.Length >= 1200 {
 		return
 	}
+	evidence, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
+ const lazy = [...document.querySelectorAll('img[loading="lazy"],iframe[loading="lazy"]')]
+   .some(el => el.getBoundingClientRect().top > innerHeight);
+ return lazy || !!window.__boboIntersectionObserverCreated;
+})()`))
+	if err != nil {
+		return
+	}
+	if !evidence {
+		startHeight := state.Height
+		_, err = chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
+ window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
+ return true;
+})()`))
+		if err != nil {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(50 * time.Millisecond):
+		}
+		state, err = readState()
+		if err != nil || state.Height <= startHeight {
+			_, _ = chromedp.Run(ctx, chromedp.Evaluate[any](`scrollTo(0,0)`))
+			return
+		}
+	}
 	for i := 0; i < maxSteps && time.Now().Before(deadline); i++ {
+		if state.Y+state.View >= state.Height {
+			break
+		}
 		ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
- const text = document.body ? document.body.innerText : "";
  window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
  return true;
 })()`))

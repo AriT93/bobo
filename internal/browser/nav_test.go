@@ -81,7 +81,7 @@ func TestWaitNavigationHonorsCancel(t *testing.T) {
 // A load cancelled while the page is still settling must report the
 // cancellation, not capture the DOM and succeed (#14).
 func TestLoadCancelledDuringSettleDoesNotCapture(t *testing.T) {
-	srv := htmlServer(`<body><script>setInterval(function(){document.body.appendChild(document.createElement("p")).textContent="tick"},50)</script></body>`)
+	srv := htmlServer(`<body><div id="root"></div><script>setInterval(function(){document.body.appendChild(document.createElement("p")).textContent="tick"},50)</script></body>`)
 	defer srv.Close()
 	b := newTestBrowser(t)
 
