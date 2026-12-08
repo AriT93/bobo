@@ -1,0 +1,44 @@
+package termstatus
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestStatusExample(t *testing.T) {
+	got := Status("working", "Installing updates")
+	want := "\x1b]7501;state=working:msg=SW5zdGFsbGluZyB1cGRhdGVz\x1b\\"
+	if got != want {
+		t.Fatalf("%q != %q", got, want)
+	}
+}
+
+func TestResumeExample(t *testing.T) {
+	got := Resume([]string{"nvim", "-S", "/home/user/.local/state/nvim/sessions/8f2c1d.vim"}, 74877, time.Unix(1795543200, 0), "dummy-token-replace-me")
+	want := "\x1b]7577;pid=74877:time=1795543200:argv=bnZpbQ==,LVM=,L2hvbWUvdXNlci8ubG9jYWwvc3RhdGUvbnZpbS9zZXNzaW9ucy84ZjJjMWQudmlt:mac=9dbb99bfb856749a87563839d7ce9062818d78cf25909db93f309e0cd3b1909b\x1b\\"
+	if got != want {
+		t.Fatalf("%q != %q", got, want)
+	}
+}
+
+func TestResumeNoToken(t *testing.T) {
+	if got := Resume([]string{"bobo", "https://example.org"}, 1, time.Unix(1, 0), ""); got != "" {
+		t.Fatal(got)
+	}
+}
+
+func TestSafeURL(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"https://user:pass@example.org/a", "https://example.org/a"},
+		{"https://example.org/a?x=1&token=secret", "https://example.org/a"},
+		{"https://example.org/a?x=1", "https://example.org/a?x=1"},
+	} {
+		if got := SafeURL(tc.in); got != tc.want {
+			t.Errorf("SafeURL(%s)=%s", tc.in, got)
+		}
+	}
+	if strings.Contains(SafeURL("https://example.org/?password=x"), "password") {
+		t.Fatal("secret retained")
+	}
+}
