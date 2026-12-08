@@ -4,6 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	stdhtml "html"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +17,9 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/lsp"
+	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/ari/bobo/internal/render"
+	"golang.org/x/net/html"
 )
 
 // definitionTimeout covers a server's first start, when gopls or clangd
@@ -20,6 +28,13 @@ const definitionTimeout = 60 * time.Second
 
 type definitionMsg struct {
 	seq  int // the load sequence the request was made in
+	from string
+	locs []lsp.Location
+	err  error
+}
+
+type referencesMsg struct {
+	seq  int
 	from string
 	locs []lsp.Location
 	err  error
@@ -85,6 +100,100 @@ func (m *Model) gotoDefinition() tea.Cmd {
 		locs, err := mgr.Definition(ctx, lang, path, text, pos)
 		return definitionMsg{seq: seq, from: from, locs: locs, err: err}
 	}
+}
+
+// gotoReferences asks the language server for references at the cursor.
+func (m *Model) gotoReferences() tea.Cmd {
+	if m.cur == nil || m.cur.res == nil || m.cur.res.DocType != docs.Source {
+		m.setStatus("gr works in source files", true)
+		return nil
+	}
+	if m.cfg.LSP == nil {
+		m.setStatus("no language servers configured", true)
+		return nil
+	}
+	path := lspPath(m.cur.url)
+	if path == "" {
+		m.setStatus("gr needs a local file", true)
+		return nil
+	}
+	pos, err := m.sourcePosition(m.visual.cursor.line, m.visual.cursor.col)
+	if err != nil {
+		m.setStatus(err.Error(), true)
+		return nil
+	}
+	lang, text, mgr, seq, from := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url
+	m.setStatus("finding references…", false)
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), definitionTimeout)
+		defer cancel()
+		locs, err := mgr.References(ctx, lang, path, text, pos)
+		return referencesMsg{seq: seq, from: from, locs: locs, err: err}
+	}
+}
+
+func (m *Model) showReferences(msg referencesMsg) {
+	if m.cur == nil || msg.seq != m.seq || msg.from != m.cur.url {
+		return
+	}
+	if msg.err != nil {
+		m.setStatus("references: "+msg.err.Error(), true)
+		return
+	}
+	if len(msg.locs) == 0 {
+		m.setStatus("no references found", false)
+		return
+	}
+	groups := map[string][]lsp.Location{}
+	var paths []string
+	for _, loc := range msg.locs {
+		path := lsp.URIPath(loc.URI)
+		if path == "" {
+			continue
+		}
+		if _, ok := groups[path]; !ok {
+			paths = append(paths, path)
+		}
+		groups[path] = append(groups[path], loc)
+	}
+	sort.Strings(paths)
+	var body strings.Builder
+	body.WriteString("<h1>References</h1>")
+	for _, path := range paths {
+		body.WriteString("<h2>" + stdhtml.EscapeString(path) + "</h2>")
+		lines := readSourceLines(path)
+		for _, loc := range groups[path] {
+			line := loc.Range.Start.Line + 1
+			text := ""
+			if line > 0 && line <= len(lines) {
+				text = strings.TrimSpace(lines[line-1])
+			}
+			base := (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String()
+			target := base + "#L" + strconv.Itoa(line)
+			label := fmt.Sprintf("%s:%d", filepath.ToSlash(path), line)
+			body.WriteString("<p><a href=\"" + stdhtml.EscapeString(target) + "\">" + stdhtml.EscapeString(label) + "</a> " + stdhtml.EscapeString(text) + "</p>")
+		}
+	}
+	root, err := html.Parse(strings.NewReader(body.String()))
+	if err != nil {
+		m.setStatus("references: "+err.Error(), true)
+		return
+	}
+	m.refsPage = render.Render(root, render.Options{Width: m.textWidth()})
+	m.cur.res = &reader.Result{Doc: m.refsPage, Mode: m.cur.mode}
+	m.visual = visualSelection{}
+	m.selected = 0
+	m.refresh()
+	m.vp.GotoTop()
+	m.setStatus("references · H returns", false)
+}
+
+func readSourceLines(path string) []string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	return strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 }
 
 // lspPath is the local path of a file:// page URL, or "".

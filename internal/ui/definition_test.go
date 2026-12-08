@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -116,6 +117,42 @@ func TestNormalModeGDUsesVisibleSourceCursor(t *testing.T) {
 	}
 	if !m.visual.active || m.visual.selecting || m.visual.cursor.line != 0 {
 		t.Fatalf("cursor state = %+v", m.visual)
+	}
+}
+
+func TestReferencesPageFromFakeLSP(t *testing.T) {
+	t.Setenv("BOBO_UI_FAKE_LSP", "1")
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.go"), filepath.Join(dir, "b.go")
+	writeFile(t, a, "package a\nfunc target() {}\n")
+	writeFile(t, b, "package b\nfunc caller() { target() }\n")
+	m := codeModel(t, fileURL(a))
+	m.cfg.LSP = &lsp.Manager{Servers: map[string]lsp.Server{"go": {Command: []string{os.Args[0]}, LanguageID: "go"}}}
+	m.visual = visualSelection{active: true, cursor: textPoint{line: m.cur.res.Anchors["L2"], col: m.cur.res.SourceGutter + 5}}
+	cmd := m.gotoReferences()
+	if cmd == nil {
+		t.Fatalf("gr did not request references: %q", m.status)
+	}
+	m.showReferences(cmd().(referencesMsg))
+	if m.refsPage == nil {
+		t.Fatalf("references page missing: %q", m.status)
+	}
+	if len(m.cur.res.Links) != 2 {
+		t.Fatalf("links = %+v", m.cur.res.Links)
+	}
+	joined := strings.Join(m.cur.res.Plain, "\n")
+	for _, want := range []string{"a.go:2", "func target() {}", "b.go:1", "package b"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("references page missing %q:\n%s", want, joined)
+		}
+	}
+	if !strings.HasSuffix(m.cur.res.Links[1].URL, "b.go#L1") {
+		t.Errorf("second reference URL = %q", m.cur.res.Links[1].URL)
+	}
+	mm, _ := m.Update(key("H"))
+	m = mm.(Model)
+	if m.refsPage != nil || m.cur.res.DocType != docs.Source {
+		t.Fatal("H did not return to source view")
 	}
 }
 

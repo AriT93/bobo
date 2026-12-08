@@ -255,8 +255,9 @@ type Model struct {
 	authPass  string         // password held while awaiting http confirmation
 	authNote  string         // blocked-challenge note to show once a load settles
 
-	visual visualSelection
-	clip   *clipCheck // tmux clipboard check, made on the first copy under tmux
+	visual   visualSelection
+	refsPage *render.Doc // temporary grouped LSP references listing
+	clip     *clipCheck  // tmux clipboard check, made on the first copy under tmux
 
 	compl completion // open-prompt history completion
 
@@ -523,7 +524,9 @@ func (m *Model) rerender() {
 		m.refresh()
 		return
 	}
-	if m.cur.source {
+	if m.refsPage != nil {
+		m.cur.res = &reader.Result{Doc: m.refsPage, Mode: m.cur.mode}
+	} else if m.cur.source {
 		m.cur.res = m.cur.parsed.RenderSource(m.cur.mode, m.textWidth())
 	} else {
 		var drawImage render.ImageFunc
@@ -959,6 +962,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.refresh()
 		return m, cmd
 
+	case referencesMsg:
+		m.showReferences(msg)
+		return m, nil
+
 	case tea.MouseWheelMsg:
 		var cmd tea.Cmd
 		m.vp, cmd = m.vp.Update(msg)
@@ -1138,6 +1145,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if key == "d" && m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source {
 			m.ensureSourceCursor()
 			return m, m.gotoDefinition()
+		}
+		if key == "r" && m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source {
+			m.ensureSourceCursor()
+			return m, m.gotoReferences()
 		}
 		if key == "l" {
 			return m, m.localGitURL(true)
@@ -1333,6 +1344,12 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.compl = m.newCompletion()
 		return m, m.startInput(inputOpen, "open: ", cur)
 	case "H", "shift+h", "backspace", "alt+left":
+		if m.refsPage != nil {
+			m.refsPage = nil
+			m.rerender()
+			m.setStatus("references closed", false)
+			return m, nil
+		}
 		m.goBack()
 	case "L", "shift+l", "alt+right":
 		m.goForward()
@@ -1578,6 +1595,9 @@ func (m *Model) follow(n int) tea.Cmd {
 }
 
 func (m *Model) openLink(link render.Link) tea.Cmd {
+	if m.refsPage != nil {
+		m.refsPage = nil
+	}
 	if strings.HasPrefix(link.URL, "bobo-diff-file:") {
 		idx, _ := strconv.Atoi(strings.TrimPrefix(link.URL, "bobo-diff-file:"))
 		if m.cur != nil && m.cur.res != nil && idx >= 0 && idx < len(m.cur.res.FileLines) {
@@ -1906,6 +1926,7 @@ const helpText = `Keys
   h j k l          move the cursor; w b e words; 0 $ line edges
   gg G             cursor to top / bottom; ctrl+d ctrl+u half page; / moves to a find
   gd               in source code, go to the definition under the cursor (normal mode uses the first visible line)
+  gr               in source code, show references grouped by file; follow a link, H returns
   gb               open the commit that last changed a local source line
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set

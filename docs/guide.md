@@ -469,6 +469,10 @@ bobo asks a language server where it is defined and opens that file at
 the line. `H` comes back. Normal-mode `gd` uses the first visible source
 line.
 
+Press `gr` on a name to show its references grouped by file. Each result
+shows the file path, line number, and source line; follow its numbered link
+to open that line. Press `H` to return from the references page.
+
 bobo starts the server on the first `gd` and stops it on exit. The first
 answer can take several seconds while the server loads the project.
 
