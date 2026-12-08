@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+
+<html><head><title>Bubble Tea v2</title></head><body><main><h1>Bubble Tea v2</h1><div class="discussion-comments"><div class="timeline-comment unminimized-comment comment previewable-edit js-task-list-container flex-auto box-shadow-none js-comment"><h2 class="timeline-comment-header-text text-normal f5 pb-0 tmp-pb-0 pt-2 tmp-pt-2" data-view-component="true">
+<div class="d-flex flex-items-center Truncate">
+<a class="Truncate Link--primary Link d-flex flex-items-center text-bold" data-hovercard-type="user" data-hovercard-url="/users/meowgorithm/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" data-view-component="true" href="/meowgorithm"><img alt="" aria-hidden="true" class="avatar circle mr-2 tmp-mr-2" data-view-component="true" height="32" size="32" src="https://avatars.githubusercontent.com/u/25087?s=64&amp;v=4" width="32"/>
+<div class="d-flex flex-column Truncate">
+<span class="Truncate-text text-bold" data-view-component="true">meowgorithm</span>
+</div></a>
+<a class="Link--secondary js-timestamp d-inline-block ml-2" href="#discussion-8133186" id="discussion-8133186-permalink">
+<relative-time class="no-wrap" datetime="2025-03-26T19:23:37Z">Mar 26, 2025</relative-time>
+</a>
+<div class="d-none d-sm-inline-flex ml-2">
+<span class="Label py-0 tmp-py-0 ml-1 tmp-ml-1" data-view-component="true" title="This user is a maintainer on this repository.">
+  Maintainer
+</span>
+</div>
+</div>
+</h2><div class="d-block color-fg-default comment-body markdown-body js-comment-body">
+<h1 dir="auto">What's New in Bubble Tea v2</h1>
+<p dir="auto">We're very excited to announce the second major release of Bubble Tea!</p>
+<p dir="auto">If you (or your LLM) are just looking for technical details on migrating from v1, please check out the <a href="https://github.com/charmbracelet/bubbletea/blob/main/UPGRADE_GUIDE_V2.md">Upgrade Guide</a>.</p>
+<div class="markdown-alert markdown-alert-note" dir="auto"><p class="markdown-alert-title" dir="auto"><svg aria-hidden="true" class="octicon octicon-info mr-2" data-component="Octicon" height="16" version="1.1" viewbox="0 0 16 16" width="16"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg>Note</p><p dir="auto">We don't take API changes lightly and strive to make the upgrade process as simple as possible. We believe the changes bring necessary improvements as well as pave the way for the future. If something feels way off, let us know.</p>
+</div>
+<h2 dir="auto">❤️ Charm Land Import Path</h2>
+<p dir="auto">We've updated our import paths to use vanity domains and use our domain to import Go packages.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='// Before
+import tea "github.com/charmbracelet/bubbletea"
+
+// After
+import tea "charm.land/bubbletea/v2"' dir="auto"><pre class="notranslate"><span class="pl-c">// Before</span>
+<span class="pl-k">import</span> tea <span class="pl-s">"github.com/charmbracelet/bubbletea"</span>
+
+<span class="pl-c">// After</span>
+<span class="pl-k">import</span> tea <span class="pl-s">"charm.land/bubbletea/v2"</span></pre></div>
+<p dir="auto">Everything else stays the same 🙂</p>
+<h2 dir="auto">👾 The Cursed Renderer</h2>
+<p dir="auto">Bubble Tea v2 ships with the all-new Cursed Renderer which was built from the ground up. It's based on the ncurses rendering algorithm and is highly optimized for speed, efficiency, and accuracy and is built on an <em>enormous</em> amount of research and development.</p>
+<p dir="auto">Optimized renders also means that <a href="https://charm.land/wish" rel="nofollow">Wish</a> users get big performance benefits and lower bandwidth usage by orders of magnitude.</p>
+<p dir="auto">To take advantage of the new Cursed Renderer you don't need to do anything at all except keep on using the Bubble Tea you know and love.</p>
+<h2 dir="auto">✌️ Key handling is way better now</h2>
+<p dir="auto">Newer terminals can now take advantage of all sorts keyboard input via <a href="https://sw.kovidgoyal.net/kitty/keyboard-protocol/" rel="nofollow">progressive keyboard enhancements</a>. You can now map all sorts of keys and modifiers like <kbd>shift+enter</kbd> and <kbd>super+space</kbd>. You can also detect key releases (we're looking at you, game developers).</p>
+<p dir="auto">It's easy to detect support for supporting terminals and add fallbacks for those that don't. For details, see <a href="#keyboard-enhancements">keyboard enhancements</a> below.</p>
+<h2 dir="auto">🥊 No more fighting</h2>
+<p dir="auto">In the past, Bubble Tea and <a href="https://charm.land/lipgloss" rel="nofollow">Lip Gloss</a> would often fight over i/o. Bubble Tea wanted to read keyboard input and Lip Gloss wanted to query for the background color. This means that things could get messy. Not anymore! In v2, Lip Gloss is now pure, which means, Bubble Tea manages i/o and gives orders to Lip Gloss. In short, we only need one lib to call the shots, and in the context of this relationship, that lib is Bubble Tea.</p>
+<p dir="auto">But what about color downsampling? That's a great question.</p>
+<h2 dir="auto">👨🏻‍🎨 Built-in Color Downsampling</h2>
+<p dir="auto">We sneakily released a little library called <a href="https://charm.land/wish" rel="nofollow">colorprofile</a> that will detect the terminal's color profile and auto-downsample <em>any</em> ANSI styling that flows through it to the best available color profile. This means that color will "just work" (and not misbehave) no matter where the ANSI styling comes from.</p>
+<p dir="auto">Downsampling is built-into Bubble Tea and is automatically enabled.</p>
+<h2 dir="auto">🧘 Declarative, Not Imperative</h2>
+<p dir="auto">This is a big one. In v1, you'd toggle terminal features on and off with commands like <code class="notranslate">tea.EnterAltScreen</code>, <code class="notranslate">tea.EnableMouseCellMotion</code>, <code class="notranslate">tea.EnableReportFocus</code>, and so on. In v2, all of that is gone and replaced by fields on the <code class="notranslate">View</code> struct. You just <em>declare</em> what you want your view to look like and Bubble Tea takes care of the rest.</p>
+<p dir="auto">This means no more fighting over startup options and commands. Just set the fields and forget about it. For example, to enter full screen mode:</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='func (m Model) View() tea.View {
+    v := tea.NewView("Hello, full screen!")
+    v.AltScreen = true
+    return v
+}' dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">View</span>() tea.<span class="pl-smi">View</span> {
+    <span class="pl-s1">v</span> <span class="pl-c1">:=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">NewView</span>(<span class="pl-s">"Hello, full screen!"</span>)
+    <span class="pl-s1">v</span>.<span class="pl-c1">AltScreen</span> <span class="pl-c1">=</span> <span class="pl-c1">true</span>
+    <span class="pl-k">return</span> <span class="pl-s1">v</span>
+}</pre></div>
+<p dir="auto">The same goes for mouse mode, bracketed paste, focus reporting, window title, keyboard enhancements, and more. See <a href="#a-declarative-view">A Declarative View</a> below for the full picture.</p>
+<h2 dir="auto">Keyboard Enhancements</h2>
+<p dir="auto"><a href="https://sw.kovidgoyal.net/kitty/keyboard-protocol/" rel="nofollow">Progressive keyboard enhancements</a> allow you to receive key events not normally possible in traditional terminals. For example, you can now listen for the <kbd>ctrl+m</kbd> key, as well as previously unavailable key combinations like <kbd>shift+enter</kbd>.</p>
+<p dir="auto">Bubble Tea v2 will always try to enable basic keyboard enhancements that disambiguate keys. If your terminal supports it, your program will receive a <code class="notranslate">tea.KeyboardEnhancementsMsg</code> message that indicates support for requested features.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="func (m Model) View() tea.View {
+    var v tea.View
+    // ...
+    v.KeyboardEnhancements.ReportEventTypes = true           // Enable key release events
+    return v
+}" dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">View</span>() tea.<span class="pl-smi">View</span> {
+    <span class="pl-k">var</span> <span class="pl-s1">v</span> tea.<span class="pl-smi">View</span>
+    <span class="pl-c">// ...</span>
+    <span class="pl-s1">v</span>.<span class="pl-c1">KeyboardEnhancements</span>.<span class="pl-c1">ReportEventTypes</span> <span class="pl-c1">=</span> <span class="pl-c1">true</span>           <span class="pl-c">// Enable key release events</span>
+    <span class="pl-k">return</span> <span class="pl-s1">v</span>
+}</pre></div>
+<p dir="auto">Historically, certain key combinations in terminals map to control codes. For example, <kbd>ctrl+h</kbd> outputs a backspace by default, which means you can't normally bind a key event to <kbd>ctrl+h</kbd>. With key disambiguation, you can now actually bind events to those key combinations.</p>
+<p dir="auto">You can detect if a terminal supports keyboard enhancements by listening for <code class="notranslate">tea.KeyboardEnhancementsMsg</code>.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.KeyboardEnhancementsMsg:
+        if msg.SupportsKeyDisambiguation() {
+            // More keys, please!
+        }
+    }
+}" dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">KeyboardEnhancementsMsg</span>:
+        <span class="pl-k">if</span> <span class="pl-s1">msg</span>.<span class="pl-c1">SupportsKeyDisambiguation</span>() {
+            <span class="pl-c">// More keys, please!</span>
+        }
+    }
+}</pre></div>
+<details>
+<summary>Which terminals support progressive enhancement?</summary>
+<ul dir="auto">
+<li><a href="https://mitchellh.com/ghostty" rel="nofollow">Ghostty</a></li>
+<li><a href="https://sw.kovidgoyal.net/kitty/" rel="nofollow">Kitty</a></li>
+<li><a href="https://alacritty.org" rel="nofollow">Alacritty</a></li>
+<li><a href="https://iterm2.com" rel="nofollow">iTerm2</a></li>
+<li><a href="https://codeberg.org/dnkl/foot" rel="nofollow">Foot</a></li>
+<li><a href="https://wezfurlong.org/wezterm/" rel="nofollow">WezTerm</a></li>
+<li><a href="https://raphamorim.io/rio/" rel="nofollow">Rio</a></li>
+<li><a href="https://github.com/contour-terminal/contour">Contour Terminal</a></li>
+</ul>
+</details>
+<h2 dir="auto">Key Messages</h2>
+<p dir="auto">Key messages are now split into <code class="notranslate">tea.KeyPressMsg</code> and <code class="notranslate">tea.KeyReleaseMsg</code>. Use <code class="notranslate">tea.KeyMsg</code> to match against both. We've also replaced <code class="notranslate">key.Type</code> and <code class="notranslate">key.Runes</code> with <code class="notranslate">key.Code</code> and <code class="notranslate">key.Text</code>. Modifiers live in <code class="notranslate">key.Mod</code> now instead of being separate booleans. Oh, and space bar returns <code class="notranslate">"space"</code> instead of <code class="notranslate">" "</code>.</p>
+<p dir="auto">The easiest way to match against key press events is to use <code class="notranslate">msg.String()</code>:</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.KeyPressMsg:
+        switch msg.String() {
+        case "space":
+            // Space bar returns "space" now :D
+            return m, tea.Println("You pressed the space bar!")
+        case "ctrl+c":
+            return m, tea.SetClipboard("Howdy")
+        case "shift+enter":
+            // Awesome, right?
+        case "ctrl+alt+super+enter":
+            // Yes, you can do that now!
+        }
+    }
+}' dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (tea.<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">KeyPressMsg</span>:
+        <span class="pl-k">switch</span> <span class="pl-s1">msg</span>.<span class="pl-c1">String</span>() {
+        <span class="pl-k">case</span> <span class="pl-s">"space"</span>:
+            <span class="pl-c">// Space bar returns "space" now :D</span>
+            <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">Println</span>(<span class="pl-s">"You pressed the space bar!"</span>)
+        <span class="pl-k">case</span> <span class="pl-s">"ctrl+c"</span>:
+            <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">SetClipboard</span>(<span class="pl-s">"Howdy"</span>)
+        <span class="pl-k">case</span> <span class="pl-s">"shift+enter"</span>:
+            <span class="pl-c">// Awesome, right?</span>
+        <span class="pl-k">case</span> <span class="pl-s">"ctrl+alt+super+enter"</span>:
+            <span class="pl-c">// Yes, you can do that now!</span>
+        }
+    }
+}</pre></div>
+<p dir="auto">The <code class="notranslate">Key</code> struct also has some nice new fields:</p>
+<ul dir="auto">
+<li><strong><code class="notranslate">key.BaseCode</code></strong> — the key according to a standard US PC-101 layout. Handy for international keyboards where the physical key might differ.</li>
+<li><strong><code class="notranslate">key.IsRepeat</code></strong> — tells you if the key is being held down and auto-repeating. Only available with the Kitty Keyboard Protocol or Windows Console API.</li>
+<li><strong><code class="notranslate">key.Keystroke()</code></strong> — a new method that returns the keystroke representation (e.g., <code class="notranslate">"ctrl+shift+alt+a"</code>). Unlike <code class="notranslate">String()</code>, it always includes modifier info.</li>
+</ul>
+<p dir="auto">For the full list of changes and before/after code samples, see the <a href="UPGRADE_V2.md#key-messages">Upgrade Guide</a>.</p>
+<h2 dir="auto">Paste Messages</h2>
+<p dir="auto">Paste events used to arrive as <code class="notranslate">tea.KeyMsg</code> with a confusing <code class="notranslate">msg.Paste</code> flag. Now they're their own thing:</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.PasteMsg:
+        // Here comes a paste!
+        m.text += msg.Content
+    case tea.PasteStartMsg:
+        // The user started pasting.
+    case tea.PasteEndMsg:
+        // The user stopped pasting.
+    }
+}" dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (tea.<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">PasteMsg</span>:
+        <span class="pl-c">// Here comes a paste!</span>
+        <span class="pl-s1">m</span>.<span class="pl-c1">text</span> <span class="pl-c1">+=</span> <span class="pl-s1">msg</span>.<span class="pl-c1">Content</span>
+    <span class="pl-k">case</span> tea.<span class="pl-smi">PasteStartMsg</span>:
+        <span class="pl-c">// The user started pasting.</span>
+    <span class="pl-k">case</span> tea.<span class="pl-smi">PasteEndMsg</span>:
+        <span class="pl-c">// The user stopped pasting.</span>
+    }
+}</pre></div>
+<h2 dir="auto">Mouse Messages</h2>
+<p dir="auto">We've improved the mouse API. Mouse messages are now split into <code class="notranslate">tea.MouseClickMsg</code>, <code class="notranslate">tea.MouseReleaseMsg</code>, <code class="notranslate">tea.MouseWheelMsg</code>, and <code class="notranslate">tea.MouseMotionMsg</code>. And mouse mode is set declaratively in your <code class="notranslate">View()</code>:</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.MouseClickMsg:
+        if msg.Button == tea.MouseLeft {
+            // Clickety click
+        }
+    case tea.MouseWheelMsg:
+        // Scroll, scroll, scrollllll
+    }
+    return m, nil
+}
+
+func (m model) View() tea.View {
+    v := tea.NewView("Move that mouse around!")
+    v.MouseMode = tea.MouseModeAllMotion // or tea.MouseModeCellMotion
+    return v
+}' dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (tea.<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">MouseClickMsg</span>:
+        <span class="pl-k">if</span> <span class="pl-s1">msg</span>.<span class="pl-c1">Button</span> <span class="pl-c1">==</span> <span class="pl-s1">tea</span>.<span class="pl-c1">MouseLeft</span> {
+            <span class="pl-c">// Clickety click</span>
+        }
+    <span class="pl-k">case</span> tea.<span class="pl-smi">MouseWheelMsg</span>:
+        <span class="pl-c">// Scroll, scroll, scrollllll</span>
+    }
+    <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-c1">nil</span>
+}
+
+<span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">model</span>) <span class="pl-c1">View</span>() tea.<span class="pl-smi">View</span> {
+    <span class="pl-s1">v</span> <span class="pl-c1">:=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">NewView</span>(<span class="pl-s">"Move that mouse around!"</span>)
+    <span class="pl-s1">v</span>.<span class="pl-c1">MouseMode</span> <span class="pl-c1">=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">MouseModeAllMotion</span> <span class="pl-c">// or tea.MouseModeCellMotion</span>
+    <span class="pl-k">return</span> <span class="pl-s1">v</span>
+}</pre></div>
+<h2 dir="auto">A Declarative View</h2>
+<p dir="auto">In v1, <code class="notranslate">View()</code> returned a <code class="notranslate">string</code>. In v2, it returns a <code class="notranslate">tea.View</code> struct that lets you declare everything about your view — content, cursor, alt screen, mouse mode, colors, window title, progress bar, and more:</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="type View struct {
+	Content                   string
+	OnMouse                   func(msg MouseMsg) Cmd
+	Cursor                    *Cursor
+	BackgroundColor           color.Color
+	ForegroundColor           color.Color
+	WindowTitle               string
+	ProgressBar               *ProgressBar
+	AltScreen                 bool
+	ReportFocus               bool
+	DisableBracketedPasteMode bool
+	MouseMode                 MouseMode
+	KeyboardEnhancements      KeyboardEnhancements
+}" dir="auto"><pre class="notranslate"><span class="pl-k">type</span> <span class="pl-smi">View</span> <span class="pl-k">struct</span> {
+	<span class="pl-c1">Content</span>                   <span class="pl-smi">string</span>
+	<span class="pl-c1">OnMouse</span>                   <span class="pl-k">func</span>(<span class="pl-s1">msg</span> <span class="pl-smi">MouseMsg</span>) <span class="pl-smi">Cmd</span>
+	<span class="pl-c1">Cursor</span>                    <span class="pl-c1">*</span><span class="pl-smi">Cursor</span>
+	<span class="pl-c1">BackgroundColor</span>           color.<span class="pl-smi">Color</span>
+	<span class="pl-c1">ForegroundColor</span>           color.<span class="pl-smi">Color</span>
+	<span class="pl-c1">WindowTitle</span>               <span class="pl-smi">string</span>
+	<span class="pl-c1">ProgressBar</span>               <span class="pl-c1">*</span><span class="pl-smi">ProgressBar</span>
+	<span class="pl-c1">AltScreen</span>                 <span class="pl-smi">bool</span>
+	<span class="pl-c1">ReportFocus</span>               <span class="pl-smi">bool</span>
+	<span class="pl-c1">DisableBracketedPasteMode</span> <span class="pl-smi">bool</span>
+	<span class="pl-c1">MouseMode</span>                 <span class="pl-smi">MouseMode</span>
+	<span class="pl-c1">KeyboardEnhancements</span>      <span class="pl-smi">KeyboardEnhancements</span>
+}</pre></div>
+<p dir="auto">No more fighting over options and commands! Just set the fields:</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='func (m Model) View() tea.View {
+  v := tea.NewView(fmt.Sprintf("Hello, world!"))
+  v.AltScreen = true
+  v.MouseMode = tea.MouseModeCellMotion
+  v.ReportFocus = true
+  v.WindowTitle = "My Awesome App"
+  return v
+}' dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">View</span>() tea.<span class="pl-smi">View</span> {
+  <span class="pl-s1">v</span> <span class="pl-c1">:=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">NewView</span>(<span class="pl-s1">fmt</span>.<span class="pl-c1">Sprintf</span>(<span class="pl-s">"Hello, world!"</span>))
+  <span class="pl-s1">v</span>.<span class="pl-c1">AltScreen</span> <span class="pl-c1">=</span> <span class="pl-c1">true</span>
+  <span class="pl-s1">v</span>.<span class="pl-c1">MouseMode</span> <span class="pl-c1">=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">MouseModeCellMotion</span>
+  <span class="pl-s1">v</span>.<span class="pl-c1">ReportFocus</span> <span class="pl-c1">=</span> <span class="pl-c1">true</span>
+  <span class="pl-s1">v</span>.<span class="pl-c1">WindowTitle</span> <span class="pl-c1">=</span> <span class="pl-s">"My Awesome App"</span>
+  <span class="pl-k">return</span> <span class="pl-s1">v</span>
+}</pre></div>
+<h2 dir="auto">An Actual Cursor</h2>
+<p dir="auto">You can now control the cursor position, color, and shape right from your view function. Want it hidden? Just set <code class="notranslate">view.Cursor = nil</code>.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="func (m Model) View() tea.View {
+	var v tea.View
+	if m.showCursor {
+		v.Cursor = &amp;tea.Cursor{
+			Position: tea.Position{
+				X: 14, // At the 14th column
+				Y: 0,  // On the first row
+			},
+			Shape: tea.CursorBlock, // Just give me a block cursor '█'
+			Blink: true,            // Blink baby, blink!
+			Color: lipgloss.Green,  // Green cursor, because why not?
+		}
+	}
+	v.SetContent(fmt.Sprintf(&quot;Hello, world!&quot;))
+	return v
+}" dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">View</span>() tea.<span class="pl-smi">View</span> {
+	<span class="pl-k">var</span> <span class="pl-s1">v</span> tea.<span class="pl-smi">View</span>
+	<span class="pl-k">if</span> <span class="pl-s1">m</span>.<span class="pl-c1">showCursor</span> {
+		<span class="pl-s1">v</span>.<span class="pl-c1">Cursor</span> <span class="pl-c1">=</span> <span class="pl-c1">&amp;</span>tea.<span class="pl-smi">Cursor</span>{
+			<span class="pl-s1">Position</span>: tea.<span class="pl-smi">Position</span>{
+				<span class="pl-s1">X</span>: <span class="pl-c1">14</span>, <span class="pl-c">// At the 14th column</span>
+				<span class="pl-s1">Y</span>: <span class="pl-c1">0</span>,  <span class="pl-c">// On the first row</span>
+			},
+			<span class="pl-s1">Shape</span>: <span class="pl-s1">tea</span>.<span class="pl-c1">CursorBlock</span>, <span class="pl-c">// Just give me a block cursor '█'</span>
+			<span class="pl-s1">Blink</span>: <span class="pl-c1">true</span>,            <span class="pl-c">// Blink baby, blink!</span>
+			<span class="pl-s1">Color</span>: <span class="pl-s1">lipgloss</span>.<span class="pl-c1">Green</span>,  <span class="pl-c">// Green cursor, because why not?</span>
+		}
+	}
+	<span class="pl-s1">v</span>.<span class="pl-c1">SetContent</span>(<span class="pl-s1">fmt</span>.<span class="pl-c1">Sprintf</span>(<span class="pl-s">"Hello, world!"</span>))
+	<span class="pl-k">return</span> <span class="pl-s1">v</span>
+}</pre></div>
+<p dir="auto">You can also use <code class="notranslate">tea.NewCursor(x, y)</code> for a quick block cursor with default settings.</p>
+<h2 dir="auto">Progress Bar Support</h2>
+<p dir="auto">Now you can ask Bubble Tea to render a native progress bar for your application. Just set the <code class="notranslate">view.ProgressBar</code> field and Bubble Tea will take care of the rest.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='func (m Model) View() tea.View {
+    var v tea.View
+    v.SetContent("Downloading...")
+    v.ProgressBar = tea.NewProgressBar(tea.ProgressBarDefault, m.downloadProgress)
+    return v
+}' dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">View</span>() tea.<span class="pl-smi">View</span> {
+    <span class="pl-k">var</span> <span class="pl-s1">v</span> tea.<span class="pl-smi">View</span>
+    <span class="pl-s1">v</span>.<span class="pl-c1">SetContent</span>(<span class="pl-s">"Downloading..."</span>)
+    <span class="pl-s1">v</span>.<span class="pl-c1">ProgressBar</span> <span class="pl-c1">=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">NewProgressBar</span>(<span class="pl-s1">tea</span>.<span class="pl-c1">ProgressBarDefault</span>, <span class="pl-s1">m</span>.<span class="pl-c1">downloadProgress</span>)
+    <span class="pl-k">return</span> <span class="pl-s1">v</span>
+}</pre></div>
+<h2 dir="auto">Synchronized Updates (Mode 2026)</h2>
+<p dir="auto">Bubble Tea will try and use mode 2026 to push updates to the terminal. This mode helps reduce tearing and cursor flickering by atomically updating the terminal window once all the update sequences are pushed out and read by the terminal. This is enabled by default and there's nothing you need to do.</p>
+<h2 dir="auto">Better Terminal Unicode Support (mode 2027)</h2>
+<p dir="auto">Now Bubble Tea will automatically enable <a href="https://github.com/contour-terminal/terminal-unicode-core">mode 2027</a><br/>
+on terminals that support it. This mode allows the terminal to properly handle wide Unicode<br/>
+characters and emojis without breaking the layout of your app. Again, this is<br/>
+enabled by default and there's nothing you need to do.</p>
+<h2 dir="auto">Native Clipboard Support</h2>
+<p dir="auto">Bubble Tea now supports native clipboard operations, also known as OSC52. <strong>This means you can even copy and paste over SSH!</strong></p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.KeyPressMsg:
+        switch msg.String() {
+        case "ctrl+c":
+            return m, tea.SetClipboard("Howdy")
+        case "ctrl+v":
+            return m, tea.ReadClipboard()
+        }
+    case tea.ClipboardMsg:
+        fmt.Printf("Clipboard contents: %s\n", msg.String())
+    }
+}' dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (tea.<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">KeyPressMsg</span>:
+        <span class="pl-k">switch</span> <span class="pl-s1">msg</span>.<span class="pl-c1">String</span>() {
+        <span class="pl-k">case</span> <span class="pl-s">"ctrl+c"</span>:
+            <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">SetClipboard</span>(<span class="pl-s">"Howdy"</span>)
+        <span class="pl-k">case</span> <span class="pl-s">"ctrl+v"</span>:
+            <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">ReadClipboard</span>()
+        }
+    <span class="pl-k">case</span> tea.<span class="pl-smi">ClipboardMsg</span>:
+        <span class="pl-s1">fmt</span>.<span class="pl-c1">Printf</span>(<span class="pl-s">"Clipboard contents: %s<span class="pl-cce">\n</span>"</span>, <span class="pl-s1">msg</span>.<span class="pl-c1">String</span>())
+    }
+}</pre></div>
+<p dir="auto">X11 and Wayland users can also use <code class="notranslate">tea.SetPrimaryClipboard</code> to set the primary clipboard. Note that this is a very niche sort of thing and may or may not work on macOS, Windows, and other platforms without the notion of more than one clipboard.</p>
+<h2 dir="auto">Terminal Colors</h2>
+<p dir="auto">You can now read and set the terminal's foreground, background, and cursor colors. To change them, set <code class="notranslate">view.ForegroundColor</code>, <code class="notranslate">view.BackgroundColor</code>, and <code class="notranslate">view.Cursor.Color</code> in your <code class="notranslate">View()</code> function.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='func (m Model) Init() tea.Cmd {
+    return tea.Batch(
+        tea.RequestForegroundColor,
+        tea.RequestBackgroundColor,
+        tea.RequestCursorColor,
+    )
+}
+
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.BackgroundColorMsg:
+        return m, tea.Printf("Background color: %s\n", msg)
+    case tea.ForegroundColorMsg:
+        return m, tea.Printf("Foreground color: %s\n", msg)
+    case tea.CursorColorMsg:
+        return m, tea.Printf("Cursor color: %s\n", msg)
+    case tea.KeyPressMsg:
+        switch msg.String() {
+        case "enter":
+            m.fg, m.bg, m.cursor = ansi.Red, ansi.Green, ansi.Blue
+        case "esc":
+            return m, tea.Quit
+        }
+    }
+    return m, nil
+}
+
+func (m Model) View() tea.View {
+    var v tea.View
+    v.SetContent("\nPress Enter to change terminal colors, Esc to quit.")
+    v.ForegroundColor = m.fg
+    v.BackgroundColor = m.bg
+    if m.cursor != nil {
+        v.Cursor = tea.NewCursor(0, 1)
+        v.Cursor.Color = m.cursor
+    }
+    return v
+}' dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">Init</span>() tea.<span class="pl-smi">Cmd</span> {
+    <span class="pl-k">return</span> <span class="pl-s1">tea</span>.<span class="pl-c1">Batch</span>(
+        <span class="pl-s1">tea</span>.<span class="pl-c1">RequestForegroundColor</span>,
+        <span class="pl-s1">tea</span>.<span class="pl-c1">RequestBackgroundColor</span>,
+        <span class="pl-s1">tea</span>.<span class="pl-c1">RequestCursorColor</span>,
+    )
+}
+
+<span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (tea.<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">BackgroundColorMsg</span>:
+        <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">Printf</span>(<span class="pl-s">"Background color: %s<span class="pl-cce">\n</span>"</span>, <span class="pl-s1">msg</span>)
+    <span class="pl-k">case</span> tea.<span class="pl-smi">ForegroundColorMsg</span>:
+        <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">Printf</span>(<span class="pl-s">"Foreground color: %s<span class="pl-cce">\n</span>"</span>, <span class="pl-s1">msg</span>)
+    <span class="pl-k">case</span> tea.<span class="pl-smi">CursorColorMsg</span>:
+        <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">Printf</span>(<span class="pl-s">"Cursor color: %s<span class="pl-cce">\n</span>"</span>, <span class="pl-s1">msg</span>)
+    <span class="pl-k">case</span> tea.<span class="pl-smi">KeyPressMsg</span>:
+        <span class="pl-k">switch</span> <span class="pl-s1">msg</span>.<span class="pl-c1">String</span>() {
+        <span class="pl-k">case</span> <span class="pl-s">"enter"</span>:
+            <span class="pl-s1">m</span>.<span class="pl-c1">fg</span>, <span class="pl-s1">m</span>.<span class="pl-c1">bg</span>, <span class="pl-s1">m</span>.<span class="pl-c1">cursor</span> <span class="pl-c1">=</span> <span class="pl-s1">ansi</span>.<span class="pl-c1">Red</span>, <span class="pl-s1">ansi</span>.<span class="pl-c1">Green</span>, <span class="pl-s1">ansi</span>.<span class="pl-c1">Blue</span>
+        <span class="pl-k">case</span> <span class="pl-s">"esc"</span>:
+            <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">Quit</span>
+        }
+    }
+    <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-c1">nil</span>
+}
+
+<span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">View</span>() tea.<span class="pl-smi">View</span> {
+    <span class="pl-k">var</span> <span class="pl-s1">v</span> tea.<span class="pl-smi">View</span>
+    <span class="pl-s1">v</span>.<span class="pl-c1">SetContent</span>(<span class="pl-s">"<span class="pl-cce">\n</span>Press Enter to change terminal colors, Esc to quit."</span>)
+    <span class="pl-s1">v</span>.<span class="pl-c1">ForegroundColor</span> <span class="pl-c1">=</span> <span class="pl-s1">m</span>.<span class="pl-c1">fg</span>
+    <span class="pl-s1">v</span>.<span class="pl-c1">BackgroundColor</span> <span class="pl-c1">=</span> <span class="pl-s1">m</span>.<span class="pl-c1">bg</span>
+    <span class="pl-k">if</span> <span class="pl-s1">m</span>.<span class="pl-c1">cursor</span> <span class="pl-c1">!=</span> <span class="pl-c1">nil</span> {
+        <span class="pl-s1">v</span>.<span class="pl-c1">Cursor</span> <span class="pl-c1">=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">NewCursor</span>(<span class="pl-c1">0</span>, <span class="pl-c1">1</span>)
+        <span class="pl-s1">v</span>.<span class="pl-c1">Cursor</span>.<span class="pl-c1">Color</span> <span class="pl-c1">=</span> <span class="pl-s1">m</span>.<span class="pl-c1">cursor</span>
+    }
+    <span class="pl-k">return</span> <span class="pl-s1">v</span>
+}</pre></div>
+<h2 dir="auto">🌍 Environment Variables</h2>
+<p dir="auto">Bubble Tea now sends you a <code class="notranslate">tea.EnvMsg</code> at startup with the environment variables. This is especially handy for SSH apps where <code class="notranslate">os.Getenv</code> would give you the <em>server's</em> environment, not the client's.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.EnvMsg:
+        m.term = msg.Getenv(&quot;TERM&quot;) // the client's TERM, not the server's!
+    }
+    return m, nil
+}" dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (tea.<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">EnvMsg</span>:
+        <span class="pl-s1">m</span>.<span class="pl-c1">term</span> <span class="pl-c1">=</span> <span class="pl-s1">msg</span>.<span class="pl-c1">Getenv</span>(<span class="pl-s">"TERM"</span>) <span class="pl-c">// the client's TERM, not the server's!</span>
+    }
+    <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-c1">nil</span>
+}</pre></div>
+<h2 dir="auto">🔮 Raw Escape Sequences</h2>
+<p dir="auto">For the power users out there, you can now send raw escape sequences directly to the terminal with <code class="notranslate">tea.Raw</code>. This is great for querying terminal capabilities or doing things Bubble Tea doesn't have a built-in for (yet).</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="return m, tea.Raw(ansi.RequestPrimaryDeviceAttributes)" dir="auto"><pre class="notranslate"><span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">Raw</span>(<span class="pl-s1">ansi</span>.<span class="pl-c1">RequestPrimaryDeviceAttributes</span>)</pre></div>
+<p dir="auto">Responses from the terminal will come back as messages in <code class="notranslate">Update</code>. Just be sure you know what you're doing — with great power comes great terminal weirdness.</p>
+<h2 dir="auto">📍 Cursor Position Queries</h2>
+<p dir="auto">Need to know where the cursor is? Now you can ask.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="func (m model) Init() tea.Cmd {
+    return tea.RequestCursorPosition
+}
+
+func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.CursorPositionMsg:
+        m.cursorX, m.cursorY = msg.X, msg.Y
+    }
+    return m, nil
+}" dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">model</span>) <span class="pl-c1">Init</span>() tea.<span class="pl-smi">Cmd</span> {
+    <span class="pl-k">return</span> <span class="pl-s1">tea</span>.<span class="pl-c1">RequestCursorPosition</span>
+}
+
+<span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (tea.<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">CursorPositionMsg</span>:
+        <span class="pl-s1">m</span>.<span class="pl-c1">cursorX</span>, <span class="pl-s1">m</span>.<span class="pl-c1">cursorY</span> <span class="pl-c1">=</span> <span class="pl-s1">msg</span>.<span class="pl-c1">X</span>, <span class="pl-s1">msg</span>.<span class="pl-c1">Y</span>
+    }
+    <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-c1">nil</span>
+}</pre></div>
+<h2 dir="auto">📊 Terminal Mode Reports</h2>
+<p dir="auto">You can query whether the terminal supports specific modes (like focus events or synchronized output) using DECRPM mode reports. Send a raw DECRQM request and listen for <code class="notranslate">tea.ModeReportMsg</code>.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="func (m model) Init() tea.Cmd {
+    return tea.Raw(ansi.RequestModeFocusEvent)
+}
+
+func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.ModeReportMsg:
+        if msg.Mode == ansi.ModeFocusEvent &amp;&amp; !msg.Value.IsNotRecognized() {
+            m.supportsFocus = true
+        }
+    }
+    return m, nil
+}" dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">model</span>) <span class="pl-c1">Init</span>() tea.<span class="pl-smi">Cmd</span> {
+    <span class="pl-k">return</span> <span class="pl-s1">tea</span>.<span class="pl-c1">Raw</span>(<span class="pl-s1">ansi</span>.<span class="pl-c1">RequestModeFocusEvent</span>)
+}
+
+<span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (tea.<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">ModeReportMsg</span>:
+        <span class="pl-k">if</span> <span class="pl-s1">msg</span>.<span class="pl-c1">Mode</span> <span class="pl-c1">==</span> <span class="pl-s1">ansi</span>.<span class="pl-c1">ModeFocusEvent</span> <span class="pl-c1">&amp;&amp;</span> <span class="pl-c1">!</span><span class="pl-s1">msg</span>.<span class="pl-c1">Value</span>.<span class="pl-c1">IsNotRecognized</span>() {
+            <span class="pl-s1">m</span>.<span class="pl-c1">supportsFocus</span> <span class="pl-c1">=</span> <span class="pl-c1">true</span>
+        }
+    }
+    <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-c1">nil</span>
+}</pre></div>
+<h2 dir="auto">Terminal Version and Name</h2>
+<p dir="auto">Don't know what terminal you're running in? <code class="notranslate">$TERM</code> is too vague? Bubble Tea now has a <code class="notranslate">tea.RequestTerminalVersion</code> command that queries the terminal for its name and version using the <em>XTVERSION</em> escape sequence.</p>
+<div class="markdown-alert markdown-alert-note" dir="auto"><p class="markdown-alert-title" dir="auto"><svg aria-hidden="true" class="octicon octicon-info mr-2" data-component="Octicon" height="16" version="1.1" viewbox="0 0 16 16" width="16"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg>Note</p><p dir="auto">This feature is not supported by all terminals.</p>
+</div>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='func (m Model) Init() tea.Cmd {
+    return tea.RequestTerminalVersion
+}
+
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.TerminalVersionMsg:
+        fmt.Printf("Terminal: %s\n", string(msg))
+    }
+}' dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">Init</span>() tea.<span class="pl-smi">Cmd</span> {
+    <span class="pl-k">return</span> <span class="pl-s1">tea</span>.<span class="pl-c1">RequestTerminalVersion</span>
+}
+
+<span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (tea.<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">TerminalVersionMsg</span>:
+        <span class="pl-s1">fmt</span>.<span class="pl-c1">Printf</span>(<span class="pl-s">"Terminal: %s<span class="pl-cce">\n</span>"</span>, <span class="pl-s1">string</span>(<span class="pl-s1">msg</span>))
+    }
+}</pre></div>
+<h2 dir="auto">Terminfo and Termcap Capabilities</h2>
+<p dir="auto">Sometimes you need to know what capabilities the terminal has. Bubble Tea now has a <code class="notranslate">tea.RequestCapability</code> command that queries the terminal for a specific terminfo/termcap capability.</p>
+<div class="markdown-alert markdown-alert-note" dir="auto"><p class="markdown-alert-title" dir="auto"><svg aria-hidden="true" class="octicon octicon-info mr-2" data-component="Octicon" height="16" version="1.1" viewbox="0 0 16 16" width="16"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg>Note</p><p dir="auto">This feature is not supported by all terminals.</p>
+</div>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='func (m Model) Init() tea.Cmd {
+    return tea.RequestCapability("RGB") // RGB is the terminfo capability for direct colors
+}' dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">Model</span>) <span class="pl-c1">Init</span>() tea.<span class="pl-smi">Cmd</span> {
+    <span class="pl-k">return</span> <span class="pl-s1">tea</span>.<span class="pl-c1">RequestCapability</span>(<span class="pl-s">"RGB"</span>) <span class="pl-c">// RGB is the terminfo capability for direct colors</span>
+}</pre></div>
+<h2 dir="auto">Detecting the Color Profile</h2>
+<p dir="auto">Need to use the detected color profile in your app? Listen to <code class="notranslate">tea.ColorProfileMsg</code> in <code class="notranslate">Update</code>:</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.ColorProfileMsg:
+        m.colorProfile = msg.Profile // gottem!
+    }
+    return m, nil
+}" dir="auto"><pre class="notranslate"><span class="pl-k">func</span> (<span class="pl-s1">m</span> <span class="pl-smi">model</span>) <span class="pl-c1">Update</span>(<span class="pl-s1">msg</span> tea.<span class="pl-smi">Msg</span>) (tea.<span class="pl-smi">Model</span>, tea.<span class="pl-smi">Cmd</span>) {
+    <span class="pl-k">switch</span> <span class="pl-s1">msg</span> <span class="pl-c1">:=</span> <span class="pl-s1">msg</span>.(<span class="pl-k">type</span>) {
+    <span class="pl-k">case</span> tea.<span class="pl-smi">ColorProfileMsg</span>:
+        <span class="pl-s1">m</span>.<span class="pl-c1">colorProfile</span> <span class="pl-c1">=</span> <span class="pl-s1">msg</span>.<span class="pl-c1">Profile</span> <span class="pl-c">// gottem!</span>
+    }
+    <span class="pl-k">return</span> <span class="pl-s1">m</span>, <span class="pl-c1">nil</span>
+}</pre></div>
+<h2 dir="auto">Manually Applying a Color Profile</h2>
+<p dir="auto">Want to manually set a color profile for testing? Now you can, on the program level.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="import (
+    tea &quot;charm.land/bubbletea/v2&quot;
+    &quot;github.com/charmbracelet/colorprofile&quot;
+)
+
+p := colorprofile.TrueColor // i love colors. lets' use 16,777,216 of 'em
+p = colorprofile.ANSI256    // jk, 256 colors are plenty
+p = colorprofile.ANSI       // actually let's juse use 16 colors
+p = colorprofile.Ascii      // nm, no colors, but keep things like bold, italics, etc.
+p = colorprofile.NoTTY      // lol actually strip all ANSI sequences
+
+prog := tea.NewProgram(model, tea.WithColorProfile(p))" dir="auto"><pre class="notranslate"><span class="pl-k">import</span> (
+    tea <span class="pl-s">"charm.land/bubbletea/v2"</span>
+    <span class="pl-s">"github.com/charmbracelet/colorprofile"</span>
+)
+
+<span class="pl-s1">p</span> <span class="pl-c1">:=</span> <span class="pl-s1">colorprofile</span>.<span class="pl-c1">TrueColor</span> <span class="pl-c">// i love colors. lets' use 16,777,216 of 'em</span>
+<span class="pl-s1">p</span> <span class="pl-c1">=</span> <span class="pl-s1">colorprofile</span>.<span class="pl-c1">ANSI256</span>    <span class="pl-c">// jk, 256 colors are plenty</span>
+<span class="pl-s1">p</span> <span class="pl-c1">=</span> <span class="pl-s1">colorprofile</span>.<span class="pl-c1">ANSI</span>       <span class="pl-c">// actually let's juse use 16 colors</span>
+<span class="pl-s1">p</span> <span class="pl-c1">=</span> <span class="pl-s1">colorprofile</span>.<span class="pl-c1">Ascii</span>      <span class="pl-c">// nm, no colors, but keep things like bold, italics, etc.</span>
+<span class="pl-s1">p</span> <span class="pl-c1">=</span> <span class="pl-s1">colorprofile</span>.<span class="pl-c1">NoTTY</span>      <span class="pl-c">// lol actually strip all ANSI sequences</span>
+
+<span class="pl-s1">prog</span> <span class="pl-c1">:=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">NewProgram</span>(<span class="pl-s1">model</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">WithColorProfile</span>(<span class="pl-s1">p</span>))</pre></div>
+<p dir="auto">Want to hard detect the color profile in <a href="https://charm.land/wish" rel="nofollow">Wish</a>? We bet you do.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='func main() {
+    var s ssh.Session
+    pty, _, _ := s.Pty()
+
+    // Get the environment...
+    envs := append(s.Environ(), "TERM="+pty.Term)
+
+    // ...and give it to Bubble Tea so it can detect the color profile.
+    opt := tea.WithEnvironment(envs)
+
+    p := tea.NewProgram(model,
+        tea.WithInput(pty.Slave),
+        tea.WithOutput(pty.Slave),
+        opt, // wow
+    )
+}' dir="auto"><pre class="notranslate"><span class="pl-k">func</span> <span class="pl-s1">main</span>() {
+    <span class="pl-k">var</span> <span class="pl-s1">s</span> ssh.<span class="pl-smi">Session</span>
+    <span class="pl-s1">pty</span>, <span class="pl-s1">_</span>, <span class="pl-s1">_</span> <span class="pl-c1">:=</span> <span class="pl-s1">s</span>.<span class="pl-c1">Pty</span>()
+
+    <span class="pl-c">// Get the environment...</span>
+    <span class="pl-s1">envs</span> <span class="pl-c1">:=</span> <span class="pl-s1">append</span>(<span class="pl-s1">s</span>.<span class="pl-c1">Environ</span>(), <span class="pl-s">"TERM="</span><span class="pl-c1">+</span><span class="pl-s1">pty</span>.<span class="pl-c1">Term</span>)
+
+    <span class="pl-c">// ...and give it to Bubble Tea so it can detect the color profile.</span>
+    <span class="pl-s1">opt</span> <span class="pl-c1">:=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">WithEnvironment</span>(<span class="pl-s1">envs</span>)
+
+    <span class="pl-s1">p</span> <span class="pl-c1">:=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">NewProgram</span>(<span class="pl-s1">model</span>,
+        <span class="pl-s1">tea</span>.<span class="pl-c1">WithInput</span>(<span class="pl-s1">pty</span>.<span class="pl-c1">Slave</span>),
+        <span class="pl-s1">tea</span>.<span class="pl-c1">WithOutput</span>(<span class="pl-s1">pty</span>.<span class="pl-c1">Slave</span>),
+        <span class="pl-s1">opt</span>, <span class="pl-c">// wow</span>
+    )
+}</pre></div>
+<h2 dir="auto">🪟 Window Size for Testing</h2>
+<p dir="auto">When running tests or in non-interactive environments, you can now set the initial terminal size:</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="p := tea.NewProgram(model, tea.WithWindowSize(80, 24))" dir="auto"><pre class="notranslate"><span class="pl-s1">p</span> <span class="pl-c1">:=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">NewProgram</span>(<span class="pl-s1">model</span>, <span class="pl-s1">tea</span>.<span class="pl-c1">WithWindowSize</span>(<span class="pl-c1">80</span>, <span class="pl-c1">24</span>))</pre></div>
+<p dir="auto">No more mocking terminals just to run your tests. Nice!</p>
+<h2 dir="auto">Use the Terminal's TTY</h2>
+<p dir="auto">Sometimes your program will write to stdout while it's being piped or<br/>
+redirected. In these cases, you might want to write directly to the terminal's<br/>
+TTY instead of stdout because stdout might not be a terminal. Or your program<br/>
+expects to read from stdin but stdin is being piped from another program.</p>
+<p dir="auto">In Bubble Tea v1, there wasn't a good way to do this. In the latter case, you<br/>
+could use the <code class="notranslate">WithInputTTY()</code> option to read from the terminal's TTY instead<br/>
+of stdin. However, there was no easy way to write to the terminal's TTY instead<br/>
+of stdout without fiddling with file descriptors.</p>
+<p dir="auto">In Bubble Tea v2, you can now simply use the global <code class="notranslate">OpenTTY()</code> to open the<br/>
+terminal's TTY for reading and writing. You can then pass the TTY file handles<br/>
+to the <code class="notranslate">WithInput()</code> and <code class="notranslate">WithOutput()</code> options.</p>
+<p dir="auto">Note that Bubble Tea v2 will always use the TTY for input when input is not specified<br/>
+via <code class="notranslate">WithInput(...)</code>.</p>
+<div class="highlight highlight-source-go notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="ttyIn, ttyOut, err := tea.OpenTTY()
+if err != nil {
+    log.Fatal(err)
+}
+
+p := tea.NewProgram(model,
+    tea.WithInput(ttyIn),
+    tea.WithOutput(ttyOut),
+)" dir="auto"><pre class="notranslate"><span class="pl-s1">ttyIn</span>, <span class="pl-s1">ttyOut</span>, <span class="pl-s1">err</span> <span class="pl-c1">:=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">OpenTTY</span>()
+<span class="pl-k">if</span> <span class="pl-s1">err</span> <span class="pl-c1">!=</span> <span class="pl-c1">nil</span> {
+    <span class="pl-s1">log</span>.<span class="pl-c1">Fatal</span>(<span class="pl-s1">err</span>)
+}
+
+<span class="pl-s1">p</span> <span class="pl-c1">:=</span> <span class="pl-s1">tea</span>.<span class="pl-c1">NewProgram</span>(<span class="pl-s1">model</span>,
+    <span class="pl-s1">tea</span>.<span class="pl-c1">WithInput</span>(<span class="pl-s1">ttyIn</span>),
+    <span class="pl-s1">tea</span>.<span class="pl-c1">WithOutput</span>(<span class="pl-s1">ttyOut</span>),
+)</pre></div>
+<h2 dir="auto">🌈 More on Bubble Tea v2</h2>
+<p dir="auto">Ready to migrate? Head over to the <a href="UPGRADE_GUIDE_V2.md">Upgrade Guide</a> for the full migration checklist.</p>
+<h2 dir="auto">Feedback</h2>
+<p dir="auto">Have thoughts on Bubble Tea v2? We'd <em>love</em> to hear about it. Let us know on…</p>
+<ul dir="auto">
+<li><a href="https://charm.land/chat" rel="nofollow">Discord</a></li>
+<li><a href="https://charm.land/matrix" rel="nofollow">Matrix</a></li>
+<li><a href="mailto:vt100@charm.land">Email</a></li>
+</ul>
+<hr/>
+<p dir="auto">Part of <a href="https://charm.land" rel="nofollow">Charm</a>.</p>
+<p dir="auto"><a href="https://charm.land/" rel="nofollow"><img alt="The Charm logo" data-canonical-src="https://stuff.charm.sh/charm-badge.jpg" src="https://camo.githubusercontent.com/124155002cb7dff0414a79f134ccd0831e3520f6d9806c06f4486b533936458b/68747470733a2f2f73747566662e636861726d2e73682f636861726d2d62616467652e6a7067" style="max-width: 100%;" width="400"/></a></p>
+<p dir="auto">Charm热爱开源 • Charm loves open source • نحنُ نحب المصادر المفتوحة</p>
+</div></div><div class="timeline-comment unminimized-comment comment previewable-edit js-task-list-container flex-auto box-shadow-none js-comment"><h3 class="timeline-comment-header-text text-normal f5 pb-0 tmp-pb-0 pt-2 tmp-pt-2" data-view-component="true">
+<div class="d-flex flex-items-center Truncate">
+<a class="Truncate Link--primary Link d-flex flex-items-center text-bold" data-hovercard-type="user" data-hovercard-url="/users/desertwitch/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" data-view-component="true" href="/desertwitch"><img alt="" aria-hidden="true" class="avatar circle mr-2 tmp-mr-2" data-view-component="true" height="32" size="32" src="https://avatars.githubusercontent.com/u/24509509?s=64&amp;v=4" width="32"/>
+<div class="d-flex flex-column Truncate">
+<span class="Truncate-text text-bold" data-view-component="true">desertwitch</span>
+</div></a>
+<a class="Link--secondary js-timestamp d-inline-block ml-2" href="#discussioncomment-12643654" id="discussioncomment-12643654-permalink">
+<relative-time class="no-wrap" datetime="2025-03-27T16:42:32Z">Mar 27, 2025</relative-time>
+</a>
+<div class="d-none d-sm-inline-flex ml-2">
+</div>
+</div>
+</h3><div class="d-block color-fg-default comment-body markdown-body js-comment-body">
+<p dir="auto">Congratulations on the release, just a quick question - are bugfixes for main branch (V1) code still actively wanted or should pull requests be tailored directly to v2-exp branch (V2) code? Just asking for problems that may exist both in V1 and V2 code - would you like respective pull requests for both branches or just V2? Is V1 now EOL or are there still going to be (bugfix) releases? 😉</p>
+</div></div><div class="timeline-comment unminimized-comment comment previewable-edit js-task-list-container flex-auto box-shadow-none js-comment border-0 color-bg-inset nested-discussion-timeline-comment tmp-ml-n3"><h4 class="timeline-comment-header-text text-normal f5 pb-1 tmp-pb-1 pt-0 tmp-pt-0" data-view-component="true">
+<div class="d-flex flex-items-center Truncate">
+<a class="author Truncate-text lh-condensed Link--primary Link text-bold" data-hovercard-type="user" data-hovercard-url="/users/aymanbagabas/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" data-view-component="true" href="/aymanbagabas" width="fit">aymanbagabas</a>
+<a class="Link--secondary js-timestamp d-inline-block ml-2" href="#discussioncomment-12646908" id="discussioncomment-12646908-permalink">
+<relative-time class="no-wrap" datetime="2025-03-27T23:20:25Z">Mar 27, 2025</relative-time>
+</a>
+<div class="d-none d-sm-inline-flex ml-2">
+</div>
+</div>
+</h4><div class="d-block color-fg-default comment-body markdown-body js-comment-body tmp-px-3 pt-0 pb-2">
+<p dir="auto">Hi <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/desertwitch/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/desertwitch">@desertwitch</a>! Thank you for your recent awesome work on Bubble Tea, we look forward to merging them 🙂</p>
+<p dir="auto">As for v2, we are going to push bugfixes and releases to the <code class="notranslate">main</code> branch (v1) until v2 is merged into <code class="notranslate">main</code> and the first stable release is pushed. That being said, we regularly merge <code class="notranslate">main</code> back into <code class="notranslate">v2-exp</code> to keep both branches up-to-date.<br/>
+Feel free to send us a PR merging <code class="notranslate">main</code> into <code class="notranslate">v2-exp</code> once we get both <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-hovercard-type="pull_request" data-hovercard-url="/charmbracelet/bubbletea/pull/1372/hovercard" data-id="2947808834" data-permission-text="Title is private" data-url="https://github.com/charmbracelet/bubbletea/issues/1372" href="https://github.com/charmbracelet/bubbletea/pull/1372">#1372</a> and <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-hovercard-type="pull_request" data-hovercard-url="/charmbracelet/bubbletea/pull/1373/hovercard" data-id="2949859469" data-permission-text="Title is private" data-url="https://github.com/charmbracelet/bubbletea/issues/1373" href="https://github.com/charmbracelet/bubbletea/pull/1373">#1373</a> in.</p>
+</div></div><div class="timeline-comment unminimized-comment comment previewable-edit js-task-list-container flex-auto box-shadow-none js-comment"><h3 class="timeline-comment-header-text text-normal f5 pb-0 tmp-pb-0 pt-2 tmp-pt-2" data-view-component="true">
+<div class="d-flex flex-items-center Truncate">
+<a class="Truncate Link--primary Link d-flex flex-items-center text-bold" data-hovercard-type="user" data-hovercard-url="/users/juanibiapina/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" data-view-component="true" href="/juanibiapina"><img alt="" aria-hidden="true" class="avatar circle mr-2 tmp-mr-2" data-view-component="true" height="32" size="32" src="https://avatars.githubusercontent.com/u/568764?s=64&amp;v=4" width="32"/>
+<div class="d-flex flex-column Truncate">
+<span class="Truncate-text text-bold" data-view-component="true">juanibiapina</span>
+</div></a>
+<a class="Link--secondary js-timestamp d-inline-block ml-2" href="#discussioncomment-12645716" id="discussioncomment-12645716-permalink">
+<relative-time class="no-wrap" datetime="2025-03-27T20:06:15Z">Mar 27, 2025</relative-time>
+</a>
+<div class="d-none d-sm-inline-flex ml-2">
+</div>
+</div>
+</h3><div class="d-block color-fg-default comment-body markdown-body js-comment-body">
+<p dir="auto">Looking forward to upgrade!</p>
+<p dir="auto">But, the link <a href="https://example.com/" rel="nofollow">full v2 release notes and upgrade guide</a>. is pointing to example.com</p>
+</div></div><div class="timeline-comment unminimized-comment comment previewable-edit js-task-list-container flex-auto box-shadow-none js-comment border-0 color-bg-inset nested-discussion-timeline-comment tmp-ml-n3"><h4 class="timeline-comment-header-text text-normal f5 pb-1 tmp-pb-1 pt-0 tmp-pt-0" data-view-component="true">
+<div class="d-flex flex-items-center Truncate">
+<a class="author Truncate-text lh-condensed Link--primary Link text-bold" data-hovercard-type="user" data-hovercard-url="/users/aymanbagabas/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" data-view-component="true" href="/aymanbagabas" width="fit">aymanbagabas</a>
+<a class="Link--secondary js-timestamp d-inline-block ml-2" href="#discussioncomment-12646899" id="discussioncomment-12646899-permalink">
+<relative-time class="no-wrap" datetime="2025-03-27T23:18:23Z">Mar 27, 2025</relative-time>
+</a>
+<div class="d-none d-sm-inline-flex ml-2">
+</div>
+</div>
+</h4><div class="d-block color-fg-default comment-body markdown-body js-comment-body tmp-px-3 pt-0 pb-2">
+<p dir="auto">Thank you, <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/juanibiapina/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/juanibiapina">@juanibiapina</a>, for pointing this out. Actually, this <em>is</em> the upgrade guide 😅, so I updated the link to point to this discussion. Though, we might change that in the future.</p>
+</div></div><div class="timeline-comment unminimized-comment comment previewable-edit js-task-list-container flex-auto box-shadow-none js-comment"><h3 class="timeline-comment-header-text text-normal f5 pb-0 tmp-pb-0 pt-2 tmp-pt-2" data-view-component="true">
+<div class="d-flex flex-items-center Truncate">
+<a class="Truncate Link--primary Link d-flex flex-items-center text-bold" data-hovercard-type="user" data-hovercard-url="/users/mikesmithgh/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" data-view-component="true" href="/mikesmithgh"><img alt="" aria-hidden="true" class="avatar circle mr-2 tmp-mr-2" data-view-component="true" height="32" size="32" src="https://avatars.githubusercontent.com/u/10135646?s=64&amp;v=4" width="32"/>
+<div class="d-flex flex-column Truncate">
+<span class="Truncate-text text-bold" data-view-component="true">mikesmithgh</span>
+</div></a>
+<a class="Link--secondary js-timestamp d-inline-block ml-2" href="#discussioncomment-12729785" id="discussioncomment-12729785-permalink">
+<relative-time class="no-wrap" datetime="2025-04-04T19:12:34Z">Apr 4, 2025</relative-time>
+</a>
+<div class="d-none d-sm-inline-flex ml-2">
+</div>
+</div>
+</h3><div class="d-block color-fg-default comment-body markdown-body js-comment-body">
+<p dir="auto">FYI I tried <code class="notranslate">go get github.com/charmbracelet/bubbletea/v2</code> and receive the following:</p>
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="go: downloading github.com/charmbracelet/bubbletea/v2 v2.0.0-beta.1
+go: github.com/charmbracelet/bubbletea/v2@v2.0.0-beta.1: verifying module: checksum mismatch
+	downloaded: h1:AOXhvsZa/VZhuBbrUR8GWbYloAkMw2OeHWWgFjKYPA0=
+	sum.golang.org: h1:RvpXiXuPAuaKCHPCsE/lK5+zztnNDTSCa0CpeeIKdDU=
+
+SECURITY ERROR
+This download does NOT match the one reported by the checksum server.
+The bits may have been replaced on the origin server, or an attacker may
+have intercepted the download attempt.
+
+For more information, see 'go help module-auth'."><pre class="notranslate"><code class="notranslate">go: downloading github.com/charmbracelet/bubbletea/v2 v2.0.0-beta.1
+go: github.com/charmbracelet/bubbletea/v2@v2.0.0-beta.1: verifying module: checksum mismatch
+	downloaded: h1:AOXhvsZa/VZhuBbrUR8GWbYloAkMw2OeHWWgFjKYPA0=
+	sum.golang.org: h1:RvpXiXuPAuaKCHPCsE/lK5+zztnNDTSCa0CpeeIKdDU=
+
+SECURITY ERROR
+This download does NOT match the one reported by the checksum server.
+The bits may have been replaced on the origin server, or an attacker may
+have intercepted the download attempt.
+
+For more information, see 'go help module-auth'.
+</code></pre></div>
+<p dir="auto">From <code class="notranslate">https://proxy.golang.org/github.com/charmbracelet/bubbletea/v2/@v/v2.0.0-beta.1.info</code> it looks like the go proxy has the second most recent commit cached on that tag.</p>
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content='{
+  "Version": "v2.0.0-beta.1",
+  "Time": "2025-03-26T18:11:28Z",
+  "Origin": {
+    "VCS": "git",
+    "URL": "https://github.com/charmbracelet/bubbletea",
+    "Hash": "9c9f0231712a8254babc5105878f92492f54a1b2",
+    "Ref": "refs/tags/v2.0.0-beta.1"
+  }
+}'><pre class="notranslate"><code class="notranslate">{
+  "Version": "v2.0.0-beta.1",
+  "Time": "2025-03-26T18:11:28Z",
+  "Origin": {
+    "VCS": "git",
+    "URL": "https://github.com/charmbracelet/bubbletea",
+    "Hash": "9c9f0231712a8254babc5105878f92492f54a1b2",
+    "Ref": "refs/tags/v2.0.0-beta.1"
+  }
+}
+</code></pre></div>
+<p dir="auto">The following works without any issues:</p>
+<p dir="auto">by commit:</p>
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="go get github.com/charmbracelet/bubbletea/v2@9c9f023"><pre class="notranslate"><code class="notranslate">go get github.com/charmbracelet/bubbletea/v2@9c9f023
+</code></pre></div>
+<p dir="auto">by branch:</p>
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="go get github.com/charmbracelet/bubbletea/v2@v2-exp"><pre class="notranslate"><code class="notranslate">go get github.com/charmbracelet/bubbletea/v2@v2-exp
+</code></pre></div>
+</div></div></div></main></body></html>
