@@ -87,7 +87,7 @@ func TestResumeFileTracksNavigationAndIsDeletedOnQuit(t *testing.T) {
 	if err != nil || got != "https://example.com/path" {
 		t.Fatalf("saved URL = %q, %v", got, err)
 	}
-	m, _ = press(m, "q")
+	press(m, "q")
 	if _, err := resumestore.New(dir).Load("0123456789abcdef"); err == nil {
 		t.Fatal("resume file survived quit")
 	}
@@ -96,7 +96,7 @@ func TestResumeFileTracksNavigationAndIsDeletedOnQuit(t *testing.T) {
 func TestPrivateSessionDoesNotWriteResumeFile(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "resume")
 	m := New(Config{Loader: longLoader{}, ResumeID: "0123456789abcdef", ResumeDir: dir, Private: true})
-	m = visit(m, "https://example.com/private")
+	visit(m, "https://example.com/private")
 	if _, err := resumestore.New(dir).Load("0123456789abcdef"); err == nil {
 		t.Fatal("private session wrote resume file")
 	}
