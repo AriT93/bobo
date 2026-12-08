@@ -138,6 +138,52 @@ improvements and ordered posts. Discourse was readable, but only one
 post; Python's candidate was stale and phpBB blocked headless capture.
 Keep #47 open pending a live multi-post thread on at least two sites.
 
+## Issue #47 GitHub Discussion update (2026-12-07)
+
+Fetched the public Bubble Tea v2 discussion with `curl`, saved a trimmed
+HTML fixture, and verified a fresh headless Chrome dump. The discussion
+opens in reader mode with its opening post and replies in document order;
+nested replies are indented. The fixture keeps three top-level replies and
+two nested replies. The post detector also handles GitHub issue/PR comment
+containers and repeated comment wrappers under different parents. Existing
+forum fixtures and ordinary article checks still pass.
+
+Ran `BOBO=/tmp/bobo-47 BOBO_CHROME=/tmp/bobo-chrome-no-sandbox
+scripts/extraction-score.sh --out /tmp/bobo-47-extraction
+--scores testdata/extraction-scores.txt`. The scores are **12 good, 3 ok,
+5 bad** (60% / 15% / 25%). This is a live snapshot; site content and
+challenge behavior can change.
+
+Stack Overflow, Reddit and Ask Ubuntu still block headless Chrome on this
+run and were reported as bot-check exit 5. Fountain Pen Network loaded but
+the reader selected its recent-activity sidebar instead of the thread.
+The FTC page showed only its introduction; its table was missing. The
+phpBB community also showed a Cloudflare challenge in the December 5 live
+check above.
+
+| URL | Mode | Lines | Links | Elapsed ms | Exit | Score | Note |
+|---|---|---:|---:|---:|---:|---|---|
+| https://en.wikipedia.org/wiki/Third_man_factor | reader | 91 | 58 | 1393 | 0 | good | Article, quote block and references complete |
+| https://github.com/langchain-ai/langchain-mcp-adapters | reader | 310 | 10 | 2641 | 0 | good | README with code blocks intact |
+| https://stackoverflow.com/questions/66216033/compiling-js-via-webpacker-results-in-sasserror-expected/66252220#66252220 | blocked | - | - | - | 5 | bad | Headless bot check |
+| https://www.reddit.com/r/emacs/comments/icjaie/orgprotocol_users_is_there_a_way_to_disable/ | blocked | - | - | - | 5 | bad | “Prove your humanity” challenge |
+| https://www.fountainpennetwork.com/forum/topic/372733-pilot-823-and-wing-sung-699-compatibility/ | reader | 209 | 50 | 19804 | 0 | bad | Recent-activity sidebar; thread posts missing |
+| https://martinfowler.com/articles/2025-nature-abstraction.html | reader | 54 | 2 | 1147 | 0 | good | Complete essay with figure caption |
+| https://oremacs.com/2015/01/27/my-refactoring-workflow/ | reader | 120 | 5 | 1782 | 0 | good | Headings and code intact; title truncated |
+| https://irreal.org/blog/?p=3638 | reader | 32 | 6 | 1395 | 0 | good | Complete post; byline reads “Posted on” |
+| https://shopify.engineering/improving-the-developer-experience-with-ruby-lsp | reader | 431 | 26 | 3190 | 0 | good | Complete with headings and lists |
+| https://code.claude.com/docs/en/slash-commands | reader | 1592 | 127 | 3043 | 0 | good | Redirected to /skills; long doc complete |
+| https://orgmode.org/manual/Template-elements.html | reader | 240 | 0 | 1332 | 0 | good | Definition lists readable; no links kept |
+| https://backstage.io/docs/features/software-catalog/software-catalog-api/ | reader | 833 | 7 | 2850 | 0 | good | Complete API doc with code |
+| https://developer.harness.io/docs/platform/templates/use-a-template/ | reader | 203 | 3 | 5735 | 0 | ok | “Before you begin” list is empty |
+| https://docs.langchain.com/oss/javascript/langgraph/streaming | reader | 977 | 8 | 2720 | 0 | ok | Stream-modes table loses its structure |
+| https://langchain-ai.github.io/langgraphjs/ | reader | 82 | 18 | 1959 | 0 | good | Redirected to docs overview; complete |
+| https://www.tomshardware.com/desktops/mini-pcs/gmktec-evo-x2-ai-mini-pc-review | reader | 124 | 5 | 9028 | 0 | ok | Review present with video-player text and comments |
+| https://dev.to/st0012/from-byebug-to-rubydebug-339g | reader | 256 | 10 | 1785 | 0 | good | Complete post |
+| https://zephoria.medium.com/what-if-failure-is-the-plan-2f219ea1cd62 | reader | 346 | 15 | 3759 | 0 | good | Complete essay with image placeholders |
+| https://askubuntu.com/questions/1493528/ubuntu-always-restarts-on-shutdown | blocked | - | - | - | 5 | bad | Headless bot check |
+| https://www.ftc.gov/legal-library/browse/early-termination-notices | reader | 331 | 21 | 2354 | 0 | bad | Intro paragraph only; searchable table missing |
+
 ## Baseline failure patterns
 
 1. Bot challenges and empty captures (3 bad: Stack Overflow, Ask

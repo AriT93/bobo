@@ -2,6 +2,8 @@ package reader
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -98,5 +100,61 @@ func TestPostMetadataAttributes(t *testing.T) {
 	text := strings.Join(res.Plain, "\n")
 	if res.Mode != Reader || strings.Count(text, "Writer") != 2 || strings.Count(text, "2026-11-27") != 2 {
 		t.Fatalf("missing per-post metadata: %s", text)
+	}
+}
+
+func TestGitHubDiscussionPosts(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("testdata", "github-discussion.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Parse(string(body), "https://github.com/charmbracelet/bubbletea/discussions/1374", "Bubble Tea v2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := p.Render(Reader, 100, false)
+	text := strings.Join(res.Plain, "\n")
+	markers := []string{
+		"What's New in Bubble Tea v2",
+		"Congratulations on the release",
+		"Hi @desertwitch",
+		"Looking forward to upgrade",
+		"Thank you, @juanibiapina",
+		"FYI I tried go get",
+	}
+	last := -1
+	for _, marker := range markers {
+		pos := strings.Index(text, marker)
+		if pos <= last || strings.Count(text, marker) != 1 {
+			t.Fatalf("missing, duplicated or unordered discussion content %q: %s", marker, text)
+		}
+		last = pos
+	}
+	for _, meta := range []string{"meowgorithm", "Mar 26, 2025", "desertwitch", "Mar 27, 2025", "juanibiapina", "mikesmithgh", "Apr 4, 2025"} {
+		if !strings.Contains(text, meta) {
+			t.Errorf("missing author/date %q: %s", meta, text)
+		}
+	}
+	if !strings.Contains(text, "│ Hi @desertwitch") || !strings.Contains(text, "│ Thank you, @juanibiapina") {
+		t.Fatalf("nested replies are not indented: %s", text)
+	}
+	if strings.Count(text, "────") < 5 && strings.Count(text, "-----") < 5 {
+		t.Fatalf("discussion posts lack separators: %s", text)
+	}
+}
+
+func TestRepeatedCommentContainersNeedNotBeSiblings(t *testing.T) {
+	body := `<main><h1>Thread</h1>
+<div class="reply"><span class="username">A</span><time>2026-01-01</time><div class="comment-body">FIRST: ` + strings.Repeat("Useful explanation with enough substance to be a real comment. ", 3) + `</div></div>
+<section><div class="reply"><span class="username">B</span><time>2026-01-02</time><div class="comment-body">SECOND: ` + strings.Repeat("Useful explanation with enough substance to be a real comment. ", 3) + `</div></div></section>
+<div><aside><div class="reply"><span class="username">C</span><time>2026-01-03</time><div class="comment-body">THIRD: ` + strings.Repeat("Useful explanation with enough substance to be a real comment. ", 3) + `</div></div></aside></div></main>`
+	p, err := Parse(body, "https://example.org/thread", "Thread")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(p.Render(Reader, 80, false).Plain, "\n")
+	first, second, third := strings.Index(text, "FIRST:"), strings.Index(text, "SECOND:"), strings.Index(text, "THIRD:")
+	if first < 0 || second <= first || third <= second || strings.Count(text, "FIRST:") != 1 || strings.Count(text, "SECOND:") != 1 || strings.Count(text, "THIRD:") != 1 {
+		t.Fatalf("repeated comments were not extracted once in order: %s", text)
 	}
 }

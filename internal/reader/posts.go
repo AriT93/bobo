@@ -13,11 +13,16 @@ import (
 var postSelector = cascadia.MustCompile(`article, [itemprop~="text"], [itemtype*="Comment"], [data-role="commentContent"]`)
 var authorSelector = cascadia.MustCompile(`[itemprop~="author"], .author, .username, .post-author`)
 var dateSelector = cascadia.MustCompile(`time, [itemprop~="datePublished"], .date, .postdate`)
+var githubCommentSelector = cascadia.MustCompile(`.timeline-comment.js-comment`)
+var commentBodySelector = cascadia.MustCompile(`.comment-body`)
+var commentHeaderSelector = cascadia.MustCompile(`.timeline-comment-header-text`)
 
 // posts prefers repeated substantive containers, not link cards or a single
-// article with a few tiny comments. The generic sibling fallback additionally
-// requires that the containers hold most of the page's text.
+// article with a few tiny comments.
 func (p *Parsed) extractPosts() *html.Node {
+	if comments := repeatedCommentContainers(p.doc); len(comments) >= 3 {
+		return renderCommentPosts(comments)
+	}
 	var explicit []*html.Node
 	walk(p.doc, func(n *html.Node) {
 		if postSelector.Match(n) && postContent(n) {
@@ -120,6 +125,114 @@ func (p *Parsed) extractPosts() *html.Node {
 		root.AppendChild(copyNode(n))
 	}
 	return root
+}
+
+// repeatedCommentContainers finds comments below the main content even when
+// their wrappers are nested under different parents. GitHub uses a separate
+// class set for nested discussion replies, so its containers are collected as
+// one ordered set before the generic same-class rule is applied.
+func repeatedCommentContainers(doc *html.Node) []*html.Node {
+	main := find(doc, atom.Main)
+	if main == nil {
+		main = find(doc, atom.Body)
+	}
+	if main == nil {
+		main = doc
+	}
+	var github []*html.Node
+	walk(main, func(n *html.Node) {
+		if githubCommentSelector.Match(n) && cascadia.Query(n, commentBodySelector) != nil {
+			github = append(github, n)
+		}
+	})
+	if len(github) >= 3 {
+		return github
+	}
+
+	type candidate struct {
+		n   *html.Node
+		key string
+	}
+	var candidates []candidate
+	counts := map[string]int{}
+	walk(main, func(n *html.Node) {
+		if n.Type != html.ElementNode || (n.DataAtom != atom.Div && n.DataAtom != atom.Section && n.DataAtom != atom.Article) {
+			return
+		}
+		classes := strings.Fields(attr(n, "class"))
+		if len(classes) == 0 {
+			return
+		}
+		body := cascadia.Query(n, commentBodySelector)
+		if body == nil || utf8.RuneCountInString(nodeText(body)) < 20 || nodeDepth(body)-nodeDepth(n) > 5 {
+			return
+		}
+		sort.Strings(classes)
+		key := strings.Join(classes, " ")
+		candidates = append(candidates, candidate{n: n, key: key})
+		counts[key]++
+	})
+	var comments []*html.Node
+	for _, c := range candidates {
+		if counts[c.key] >= 3 {
+			comments = append(comments, c.n)
+		}
+	}
+	return comments
+}
+
+func renderCommentPosts(comments []*html.Node) *html.Node {
+	root := element(atom.Div)
+	for i, n := range comments {
+		if i > 0 {
+			root.AppendChild(element(atom.Hr))
+		}
+		post := element(atom.Div)
+		if hasClassName(n, "nested-discussion-timeline-comment") {
+			post = element(atom.Blockquote)
+		}
+		if header := cascadia.Query(n, commentHeaderSelector); header != nil {
+			post.AppendChild(copyNode(header))
+		} else {
+			for _, selector := range []cascadia.Selector{authorSelector, dateSelector} {
+				if meta := cascadia.Query(n, selector); meta != nil {
+					label := nodeText(meta)
+					if label == "" {
+						label = firstNonEmpty(attr(meta, "content"), attr(meta, "datetime"))
+					}
+					if label != "" {
+						line := element(atom.P)
+						line.AppendChild(&html.Node{Type: html.TextNode, Data: label})
+						post.AppendChild(line)
+					}
+				}
+			}
+		}
+		if body := cascadia.Query(n, commentBodySelector); body != nil {
+			post.AppendChild(copyNode(body))
+		} else {
+			post.AppendChild(copyNode(n))
+		}
+		root.AppendChild(post)
+	}
+	return root
+}
+
+func hasClassName(n *html.Node, name string) bool {
+	for _, class := range strings.Fields(attr(n, "class")) {
+		if class == name {
+			return true
+		}
+	}
+	return false
+}
+
+func nodeDepth(n *html.Node) int {
+	depth := 0
+	for ; n != nil; n = n.Parent {
+		depth++
+	}
+	return depth
 }
 
 func balancedPosts(nodes []*html.Node, minimum int) bool {
