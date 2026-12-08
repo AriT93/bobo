@@ -60,6 +60,13 @@ func uiFakeLSP(in io.Reader, out io.Writer) {
 				map[string]any{"uri": lsp.FileURI(filepath.Join(dir, "a.go")), "range": lsp.Range{Start: lsp.Position{Line: 1}}},
 				map[string]any{"uri": lsp.FileURI(filepath.Join(dir, "b.go")), "range": lsp.Range{Start: lsp.Position{Line: 0}}},
 			}})
+		case "textDocument/documentLink":
+			send(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": []any{}})
+		case "textDocument/definition":
+			dir := filepath.Dir(lsp.URIPath(req.Params.TextDocument.URI))
+			send(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": map[string]any{
+				"uri": lsp.FileURI(filepath.Join(dir, "b.go")), "range": lsp.Range{Start: lsp.Position{Line: 0}},
+			}})
 		case "shutdown":
 			send(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": nil})
 		case "exit":

@@ -445,6 +445,9 @@ bobo https://raw.githubusercontent.com/owner/repo/main/main.go
   are refused as binary.
 - `r` shows the plain text without line numbers. Dumps print plain text
   with line numbers.
+- C and C++ `#include` lines, and Go, Python, JavaScript, TypeScript, and
+  Rust imports have numbered links when their language server can resolve
+  them. Following a link starts the server only when needed.
 
 #### Line links
 

@@ -541,6 +541,9 @@ func (m *Model) rerender() {
 	if m.selected > len(m.cur.res.Links) {
 		m.selected = 0
 	}
+	if m.cur.res.DocType == docs.Source && len(m.cur.res.SourceRows) > 0 {
+		annotateSourceImports(m.cur.res.Doc, m.cur.res.Lang(), m.cur.res.Source())
+	}
 	m.matchLine = -1
 	m.refresh()
 }
@@ -965,6 +968,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case referencesMsg:
 		m.showReferences(msg)
 		return m, nil
+
+	case sourceImportMsg:
+		cmd := m.showSourceImport(msg)
+		m.refresh()
+		return m, cmd
 
 	case tea.MouseWheelMsg:
 		var cmd tea.Cmd
@@ -1595,6 +1603,9 @@ func (m *Model) follow(n int) tea.Cmd {
 }
 
 func (m *Model) openLink(link render.Link) tea.Cmd {
+	if strings.HasPrefix(link.URL, "bobo-lsp-import:") {
+		return m.followSourceImport(link)
+	}
 	if m.refsPage != nil {
 		m.refsPage = nil
 	}
