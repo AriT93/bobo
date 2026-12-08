@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -43,6 +44,12 @@ func Clear(pid int, now time.Time, token string) string {
 	body := fmt.Sprintf("pid=%d:time=%d:clear=1", pid, now.Unix())
 	sum := sha256.Sum256([]byte(body + ":" + token))
 	return "\x1b]7577;" + body + fmt.Sprintf(":mac=%x", sum) + "\x1b\\"
+}
+
+// WriteQuit synchronously sends the final idle state and resume clear report.
+func WriteQuit(w io.Writer, pid int, now time.Time, token string) error {
+	_, err := io.WriteString(w, Status("idle", "")+Clear(pid, now, token))
+	return err
 }
 
 // SessionResume returns a resume report for a normal session or clears an

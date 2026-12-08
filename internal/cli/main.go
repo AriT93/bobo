@@ -182,12 +182,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 			return err
 		}
 		if opts.resumeID != "" {
-			url, err := store.Load(opts.resumeID)
-			if err != nil {
-				opts.resumeNotice = "resume unavailable: " + err.Error()
-			} else {
-				opts.target = url
-			}
+			opts.target, opts.resumeNotice = loadResumeTarget(store, opts.resumeID)
 		}
 		if opts.resumeID == "" {
 			opts.resumeID, err = resumestore.NewID()
@@ -245,9 +240,22 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		popts = append(popts, tea.WithColorProfile(*opts.colors))
 	}
 	_, err := tea.NewProgram(m, popts...).Run()
+	if terminalReports {
+		if writeErr := termstatus.WriteQuit(os.Stdout, os.Getpid(), time.Now(), termstatus.DefaultToken()); err == nil {
+			err = writeErr
+		}
+	}
 	cancelLogin()
 	owner.Close()
 	return err
+}
+
+func loadResumeTarget(store *resumestore.Store, id string) (string, string) {
+	u, err := store.Load(id)
+	if err != nil {
+		return "", "resume unavailable: " + err.Error()
+	}
+	return u, ""
 }
 
 func resumeArgv(profile, id string) []string {

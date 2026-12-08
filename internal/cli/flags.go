@@ -341,7 +341,7 @@ func parseOptions(args []string) (options, error) {
 	target := strings.Join(flag.Args(), " ")
 	if set["resume"] {
 		if !resumestore.ValidID(*resumeID) {
-			return options{}, cliError{2, fmt.Errorf("-resume ID must be 16 lowercase hex characters")}
+			return options{}, cliError{2, fmt.Errorf("invalid -resume id")}
 		}
 		if target != "" {
 			return options{}, cliError{2, fmt.Errorf("-resume cannot be combined with a URL")}
@@ -357,8 +357,8 @@ func parseOptions(args []string) (options, error) {
 	}()
 	stdinPending := false
 	// An explicit target always wins. In particular, never inspect stdin for
-	// a terminal or character device when a URL/file argument is present.
-	if strings.TrimSpace(target) == "" && flag.NArg() == 0 && *urlsFrom == "" && !*serve && stdinDocumentFile(os.Stdin) {
+	// a terminal or character device when a URL/file argument or -resume is present.
+	if strings.TrimSpace(target) == "" && !set["resume"] && flag.NArg() == 0 && *urlsFrom == "" && !*serve && stdinDocumentFile(os.Stdin) {
 		stdinDir, err = os.MkdirTemp("", "bobo-stdin-")
 		if err != nil {
 			return options{}, err

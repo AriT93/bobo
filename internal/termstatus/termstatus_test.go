@@ -1,6 +1,7 @@
 package termstatus
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,17 @@ func TestStatusExample(t *testing.T) {
 	want := "\x1b]7501;state=working:msg=SW5zdGFsbGluZyB1cGRhdGVz\x1b\\"
 	if got != want {
 		t.Fatalf("%q != %q", got, want)
+	}
+}
+
+func TestWriteQuitWritesFinalIdleAndClear(t *testing.T) {
+	var out bytes.Buffer
+	if err := WriteQuit(&out, 123, time.Unix(10, 0), "dummy-token-replace-me"); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	if !strings.HasPrefix(got, "\x1b]7501;state=idle\x1b\\") || !strings.Contains(got, "clear=1") || !strings.HasSuffix(got, "\x1b\\") {
+		t.Fatalf("quit bytes = %q", got)
 	}
 }
 

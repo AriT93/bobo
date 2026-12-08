@@ -1289,9 +1289,6 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if !m.cfg.Private && m.cfg.ResumeDir != "" && m.cfg.ResumeID != "" {
 			_ = resumestore.New(m.cfg.ResumeDir).Delete(m.cfg.ResumeID)
 		}
-		if m.cfg.TerminalStatus {
-			return m, tea.Batch(tea.Println(termstatus.Status("idle", "")+termstatus.Clear(os.Getpid(), time.Now(), termstatus.DefaultToken())), tea.Quit)
-		}
 		return m, tea.Quit
 	case "i":
 		m.openInfo()
