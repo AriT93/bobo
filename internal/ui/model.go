@@ -382,6 +382,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	if url == "" {
 		return nil
 	}
+	m.refsPage = nil
 	m.stopStdin()
 	if m.cancel != nil {
 		m.cancel()
