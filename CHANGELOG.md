@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `r` on a PDF switches between reflowed text and kept columns and tables, at about the same reading position.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

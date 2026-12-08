@@ -376,7 +376,7 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 	}
 	var conv *Page
 	if kind == docs.PDF {
-		conv, err = convertPDF(ctx, u, bytes.NewReader(body), b.documents, time.Now(), p.HTTPStatus)
+		conv, err = convertPDF(ctx, u, bytes.NewReader(body), b.docOptions(), time.Now(), p.HTTPStatus)
 	} else {
 		conv, err = convertPage(kind, body, u)
 	}

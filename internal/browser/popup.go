@@ -208,7 +208,8 @@ func (b *Browser) attachPopup(id target.ID) {
 		pcancel()
 		return
 	}
-	p := &Browser{tab: pctx, cancelTab: pcancel, cancelAlloc: func() {}, blockResources: b.blockResources, documents: b.documents, parent: b}
+	p := &Browser{tab: pctx, cancelTab: pcancel, cancelAlloc: func() {}, blockResources: b.blockResources, documents: b.docOptions(), parent: b}
+	p.pdfLayout.Store(b.pdfLayout.Load())
 	p.private.Store(true)
 	// Any navigation since the popup opened counts for its first Snapshot.
 	p.nav.base = 0

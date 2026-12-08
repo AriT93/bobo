@@ -215,6 +215,8 @@ type Model struct {
 	bracketUntil time.Time
 	bracketY     int
 	followedPage string // pagination target of the current load
+	// pdfToggle carries the reading position across an r layout switch.
+	pdfToggle *pdfToggle
 
 	selected  int // selected link number, 0 for none
 	findTerm  string
@@ -397,6 +399,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	loader := m.loader
 	start := m.cfg.StartLoader
 	mode, cache := m.mode, m.cfg.Cache
+	pdfLayout := m.cfg.Documents.PDFLayout
 	closest := m.cfg.Archive
 	var snapshot archivedPage
 	ruleTarget := url
@@ -485,6 +488,9 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 					return msg
 				}
 				activeLoader, msg.loader = l, l
+				if bl, ok := l.(BrowserLoader); ok && bl.B != nil {
+					bl.B.SetPDFLayout(pdfLayout)
+				}
 			}
 			page, err = loadWithSiteRule(ctx, activeLoader, destination, rule, reload)
 			if err == nil && ctx.Err() == nil {
@@ -878,14 +884,22 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		y := 0
-		resumed := ""
+		resumed, toggleStatus := "", ""
 		if msg.reload && m.cur != nil {
 			y = m.vp.YOffset()
 			sel := m.selected
 			msg.entry.mode = m.cur.mode
 			msg.entry.fragment = m.cur.fragment
 			m.cur = msg.entry
-			m.show(msg.entry, y)
+			if t := m.pdfToggle; t != nil {
+				m.pdfToggle = nil
+				m.show(msg.entry, 0)
+				m.vp.SetYOffset(int(t.frac * float64(max(0, m.vp.TotalLineCount()-m.vp.Height()))))
+				y = m.vp.YOffset()
+				toggleStatus = t.status
+			} else {
+				m.show(msg.entry, y)
+			}
 			if msg.fill && sel <= len(msg.entry.res.Links) {
 				m.selected = sel
 				m.refresh()
@@ -920,6 +934,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if resumed != "" {
 			m.setStatus(joinStatus(m.status, resumed), m.statusErr)
+		}
+		if toggleStatus != "" {
+			m.setStatus(toggleStatus, false)
 		}
 		if m.followedPage != "" {
 			m.setStatus("followed "+m.followedPage+" · "+m.status, m.statusErr)
@@ -1334,6 +1351,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "S", "shift+s":
 		return m, m.startSaveSource()
 	case "r":
+		if m.cur != nil && m.cur.page != nil && m.cur.page.Doc.Kind == docs.PDF && m.cur.snapshot.source == "" {
+			return m, m.togglePDFLayout()
+		}
 		if m.cur != nil {
 			if target, ok := toggleForgeURL(m.cur.url); ok {
 				return m, m.load(target, false)
@@ -1827,7 +1847,8 @@ const helpText = `Keys
                    up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward
   R                fetch fresh     r   toggle reader / page view
-                   (online only)   (Markdown, Org, source, diff: formatted / raw; forge URLs toggle to web)
+                   (online only)   (Markdown, Org, source, diff: formatted / raw; forge URLs toggle to web;
+                                   PDF: reflowed / kept columns)
   J / K            next / previous commit in a pull request
   p                pick all changes, a commit, or changes since a version
   X                hand off a pull request review to gh or the web page
