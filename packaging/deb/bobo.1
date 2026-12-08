@@ -156,8 +156,9 @@ Pass \-\-no\-sandbox to Chromium. Needed as root.
 Page load timeout (default 30s).
 .TP
 .BI \-settle " DURATION"
-Extra time for late scripts to change the DOM (default 2s). Overrides
-site rule timing.
+Maximum DOM quiet wait for late scripts (default 2s). Short pages also get
+a bounded scroll pass for lazy content. A site's wait_for selector replaces
+this behavior.
 .TP
 .B \-block\-resources
 Block Chromium image, media and font requests (default true).

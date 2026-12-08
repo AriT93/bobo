@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/chromedp/chromedp"
@@ -18,6 +19,8 @@ const (
 	TextChanged
 	// TabChanged: a popup opened or closed, or the user switched tabs.
 	TabChanged
+	// ClientNavigated: history changed the URL without a document load.
+	ClientNavigated
 )
 
 func (c Change) String() string {
@@ -28,6 +31,8 @@ func (c Change) String() string {
 		return "text changed"
 	case TabChanged:
 		return "tab changed"
+	case ClientNavigated:
+		return "client navigation"
 	}
 	return "none"
 }
@@ -40,6 +45,8 @@ const textHashJS = `(() => {
  for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0;
  return t.length + ":" + h;
 })()`
+
+const routeAndTextJS = `location.href + "\n" + ` + textHashJS
 
 // changeTick is how often WaitChange looks at the page.
 var changeTick = 250 * time.Millisecond
@@ -60,10 +67,14 @@ func (b *Browser) WaitChange(ctx context.Context, textAfter time.Time) (Change, 
 		defer cancel()
 		stop := context.AfterFunc(ctx, cancel)
 		defer stop()
-		h, err := chromedp.Run(pctx, chromedp.Evaluate[string](textHashJS))
+		h, err := chromedp.Run(pctx, chromedp.Evaluate[string](routeAndTextJS))
 		return h, err == nil
 	}
 	base, baseOK := probe()
+	baseURL := base
+	if i := strings.IndexByte(baseURL, '\n'); i >= 0 {
+		baseURL = baseURL[:i]
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -97,10 +108,19 @@ func (b *Browser) WaitChange(ctx context.Context, textAfter time.Time) (Change, 
 		case !ok:
 		case !baseOK:
 			base, baseOK = h, true
+		case routeURL(h) != baseURL:
+			return ClientNavigated, nil
 		case h != base:
 			return TextChanged, nil
 		}
 	}
+}
+
+func routeURL(v string) string {
+	if i := strings.IndexByte(v, '\n'); i >= 0 {
+		return v[:i]
+	}
+	return v
 }
 
 // NavWaitError reports that no navigation came within the wait.

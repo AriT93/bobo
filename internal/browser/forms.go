@@ -197,7 +197,8 @@ func (b *Browser) Submit(ctx context.Context, origin string, f Field) error {
 	defer cancel()
 	args, _ := json.Marshal([]string{origin, f.Doc, f.Selector})
 	b.private.Store(true)
-	b.nav.markAction()
+	priorURL, _ := chromedp.Run(runCtx, chromedp.Location())
+	b.nav.markActionURL(priorURL)
 	b.noteAction()
 	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](`((args) => {
  const [origin, doc, sel] = args;
@@ -267,7 +268,8 @@ func (b *Browser) Activate(ctx context.Context, f Field, option *string) error {
 	defer cancel()
 	args, _ := json.Marshal([]any{f.Origin, f.Doc, f.Selector, option})
 	b.private.Store(true)
-	b.nav.markAction()
+	priorURL, _ := chromedp.Run(runCtx, chromedp.Location())
+	b.nav.markActionURL(priorURL)
 	b.noteAction()
 	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](`((a) => {
  const [origin, doc, sel, value] = a;

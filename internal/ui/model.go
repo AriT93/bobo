@@ -182,6 +182,7 @@ type loadedMsg struct {
 	archiveLookup bool
 	fill          bool   // a form value changed in place; nothing was submitted
 	action        bool   // the result of a form action: watch the page next
+	clientRoute   bool   // a control changed the live URL without bobo loading a URL
 	fragment      string // fragment of the requested URL
 }
 
@@ -948,6 +949,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.jumpFragment()
 		if msg.action {
+			if msg.clientRoute {
+				m.setStatus("client-side navigation captured", false)
+			}
 			// Sign-in pages go on by themselves: push approval, number
 			// challenges, popups.
 			return m, tea.Batch(m.startWatch(), m.nextPrompt())

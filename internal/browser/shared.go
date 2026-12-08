@@ -55,6 +55,7 @@ func (h *Host) NewSession(opts Options) (*Browser, error) {
 	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: func() {}, blockResources: !opts.AllowHeavyResources, documents: opts.Documents}
 	b.pdfLayout.Store(opts.Documents.PDFLayout)
 	b.nav.base = -1
+	b.nav.baseLoads = -1
 	if err := b.watchNavigation(); err != nil {
 		b.Close()
 		return nil, fmt.Errorf("watch navigation: %w", err)

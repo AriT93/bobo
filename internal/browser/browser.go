@@ -78,6 +78,9 @@ type Page struct {
 	// stable, not because the settle window expired. True when a WaitFor
 	// selector matched.
 	Settled bool
+	// ClientNavigated reports a URL change made through the History API
+	// while Snapshot waited for an action result without a document load.
+	ClientNavigated bool
 	// Doc describes a Markdown, Org or other converted document; HTML holds
 	// the converted page. The zero value is a web page.
 	Doc docs.Info
@@ -127,11 +130,14 @@ type Browser struct {
 // navState follows main-frame navigation so Snapshot can tell a result
 // page from the document that was on screen when a form was submitted.
 type navState struct {
-	mu      sync.Mutex
-	starts  int  // navigations started since the browser opened
-	loading bool // a main-frame load is in flight
-	base    int  // starts when the last action (Submit) began; -1 when unset
-	resp    mainResponse
+	mu        sync.Mutex
+	starts    int  // navigations started since the browser opened
+	loads     int  // main-frame document loads; History API routes do not count
+	loading   bool // a main-frame load is in flight
+	base      int  // starts when the last action (Submit) began; -1 when unset
+	baseLoads int
+	baseURL   string
+	resp      mainResponse
 }
 
 func (n *navState) snapshot() (starts int, loading bool) {
@@ -143,9 +149,26 @@ func (n *navState) snapshot() (starts int, loading bool) {
 // markAction remembers the navigation count before an action that may
 // navigate (a form submission).
 func (n *navState) markAction() {
+	n.markActionURL("")
+}
+
+func (n *navState) markActionURL(url string) {
 	n.mu.Lock()
 	n.base = n.starts
+	n.baseLoads = n.loads
+	n.baseURL = url
 	n.mu.Unlock()
+}
+
+func (n *navState) takeBases() (int, int, string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	starts, loads, url := n.base, n.baseLoads, n.baseURL
+	if starts < 0 {
+		starts, loads, url = n.starts, n.loads, ""
+	}
+	n.base, n.baseLoads, n.baseURL = -1, n.loads, ""
+	return starts, loads, url
 }
 
 // takeBase returns the count recorded by markAction, or the current count
@@ -176,6 +199,7 @@ func (b *Browser) watchNavigation() error {
 		case *page.EventFrameStartedNavigating:
 			if isMain(e.FrameID) && !appScheme(e.URL) {
 				b.nav.starts++
+				b.nav.loads++
 				b.nav.loading = true
 			}
 		case *page.EventFrameStartedLoading:
@@ -330,6 +354,7 @@ func New(opts Options) (*Browser, error) {
 	b.pdfLayout.Store(opts.Documents.PDFLayout)
 	b.private.Store(opts.ProfileDir != "")
 	b.nav.base = -1
+	b.nav.baseLoads = -1
 	if err := b.watchNavigation(); err != nil {
 		cancelTab()
 		cancelAlloc()
@@ -497,6 +522,9 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 		b.waitNavigationStopped()
 		return nil, err
 	}
+	if waitFor == "" {
+		b.scrollLazyContent(runCtx)
+	}
 	p, err := b.capture(ctx, url, start)
 	if p != nil {
 		p.Settled = settled
@@ -601,16 +629,25 @@ func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (
 	start := time.Now()
 	runCtx, done := b.opContext(ctx, timeout)
 	defer done()
-	b.waitNavigation(runCtx, b.nav.takeBase())
+	base, baseLoads, baseURL := b.nav.takeBases()
+	if baseURL == "" {
+		baseURL, _ = chromedp.Run(runCtx, chromedp.Evaluate[string](`location.href`))
+	}
+	b.waitNavigation(runCtx, base)
 	if a := b.active(); a != b {
 		// The action opened a popup. Show it.
 		done()
 		return b.Snapshot(ctx, timeout, settle)
 	}
 	settled := waitSettled(runCtx, max(settle, 600*time.Millisecond))
+	b.scrollLazyContent(runCtx)
 	p, err := b.capture(ctx, "", start)
 	if p != nil {
 		p.Settled = settled
+		b.nav.mu.Lock()
+		documentLoaded := b.nav.loads > baseLoads
+		b.nav.mu.Unlock()
+		p.ClientNavigated = !documentLoaded && baseURL != "" && p.URL != baseURL
 	}
 	return p, err
 }
@@ -647,6 +684,7 @@ func (b *Browser) Capture(ctx context.Context, settle time.Duration) (*Page, err
 	start := time.Now()
 	runCtx, done := b.opContext(ctx, settle+5*time.Second)
 	settled := waitSettled(runCtx, settle)
+	b.scrollLazyContent(runCtx)
 	done()
 	p, err := b.capture(ctx, "", start)
 	if p != nil {
@@ -657,7 +695,7 @@ func (b *Browser) Capture(ctx context.Context, settle time.Duration) (*Page, err
 
 // waitNavigation waits up to navStartWait for a main-frame navigation
 // newer than base, then for its load to finish (bounded by ctx).
-func (b *Browser) waitNavigation(ctx context.Context, base int) {
+func (b *Browser) waitNavigation(ctx context.Context, base int) bool {
 	const tick = 25 * time.Millisecond
 	deadline := time.Now().Add(navStartWait)
 	for {
@@ -666,11 +704,11 @@ func (b *Browser) waitNavigation(ctx context.Context, base int) {
 			break
 		}
 		if time.Now().After(deadline) {
-			return
+			return false
 		}
 		select {
 		case <-ctx.Done():
-			return
+			return false
 		case <-time.After(tick):
 		}
 	}
@@ -685,10 +723,11 @@ func (b *Browser) waitNavigation(ctx context.Context, base int) {
 		}
 		select {
 		case <-ctx.Done():
-			return
+			return true
 		case <-time.After(tick):
 		}
 	}
+	return true
 }
 
 // capture reads the DOM with a fresh short deadline so a slow page still
@@ -766,31 +805,44 @@ func (b *Browser) capture(ctx context.Context, url string, start time.Time) (*Pa
 	return &captured, nil
 }
 
-// waitSettled polls the DOM size until it stops changing for two
-// consecutive samples or the settle window ends. It reports whether the
-// DOM was seen stable; a zero window, an error or cancellation is false.
+// waitSettled observes text-bearing DOM mutations and waits for a quiet
+// period, bounded by the caller's settle window.
 func waitSettled(ctx context.Context, settle time.Duration) bool {
 	if settle <= 0 {
 		return false
 	}
 	deadline := time.Now().Add(settle)
-	const tick = 150 * time.Millisecond
-	last, stable := -1, 0
+	// Delayed hydration commonly runs from timers after load, with no DOM
+	// activity during the gap. Keep the normal two-second settle window open
+	// long enough to see those first renders.
+	grace := min(1500*time.Millisecond, settle)
+	graceEnd := time.Now().Add(grace)
+	const tick = 50 * time.Millisecond
+	const quiet = 400 * time.Millisecond
+	_, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
+ if (!document.body) return false;
+ if (!window.__boboQuietObserver) {
+   window.__boboTextMutationAt = performance.now();
+   window.__boboQuietObserver = new MutationObserver(records => {
+     if (records.some(r => r.type === "characterData" || r.addedNodes.length || r.removedNodes.length))
+       window.__boboTextMutationAt = performance.now();
+   });
+   window.__boboQuietObserver.observe(document.body, {subtree:true, childList:true, characterData:true});
+ }
+ return true;
+})()`))
+	if err != nil {
+		return false
+	}
 	for time.Now().Before(deadline) {
-		n, err := chromedp.Run(ctx, chromedp.Evaluate[int](
-			`document.readyState === "complete" && document.body ? document.body.innerHTML.length : -1`))
+		ms, err := chromedp.Run(ctx, chromedp.Evaluate[float64](
+			`document.readyState === "complete" && document.body ? performance.now() - (window.__boboTextMutationAt || 0) : -1`))
 		if err != nil {
 			return false
 		}
-		if n >= 0 && n == last {
-			stable++
-			if stable >= 2 {
-				return true
-			}
-		} else {
-			stable = 0
+		if time.Now().After(graceEnd) && ms >= float64(quiet/time.Millisecond) {
+			return true
 		}
-		last = n
 		select {
 		case <-ctx.Done():
 			return false
@@ -798,6 +850,56 @@ func waitSettled(ctx context.Context, settle time.Duration) bool {
 		}
 	}
 	return false
+}
+
+// scrollLazyContent gives short pages a small, bounded chance to load content
+// guarded by intersection observers or infinite-scroll handlers.
+func (b *Browser) scrollLazyContent(ctx context.Context) {
+	const maxSteps = 8
+	const budget = 1800 * time.Millisecond
+	const stepWait = 180 * time.Millisecond
+	deadline := time.Now().Add(budget)
+	readState := func() (struct {
+		Length int `json:"length"`
+		Y      int `json:"y"`
+		Height int `json:"height"`
+		View   int `json:"view"`
+	}, error) {
+		return chromedp.Run(ctx, chromedp.Evaluate[struct {
+			Length int `json:"length"`
+			Y      int `json:"y"`
+			Height int `json:"height"`
+			View   int `json:"view"`
+		}](`({length:document.body ? document.body.innerText.length : 0,y:scrollY,height:document.documentElement.scrollHeight,view:innerHeight})`))
+	}
+	state, err := readState()
+	if err != nil || state.Length >= 1200 {
+		return
+	}
+	for i := 0; i < maxSteps && time.Now().Before(deadline); i++ {
+		ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
+ const text = document.body ? document.body.innerText : "";
+ window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
+ return true;
+})()`))
+		if err != nil || !ok {
+			break
+		}
+		state, err = readState()
+		if err != nil {
+			break
+		}
+		if state.Y+state.View >= state.Height {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			_, _ = chromedp.Run(b.tab, chromedp.Evaluate[any](`scrollTo(0,0)`))
+			return
+		case <-time.After(stepWait):
+		}
+	}
+	_, _ = chromedp.Run(ctx, chromedp.Evaluate[any](`scrollTo(0,0)`))
 }
 
 // DefaultProfileDir is where "-profile default" keeps the profile:
