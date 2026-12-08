@@ -1011,6 +1011,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Sign-in pages go on by themselves: push approval, number
 			// challenges, popups.
 			if msg.entry.rule.Live || startLive {
+				if _, ok := m.signIn(); !ok {
+					m.setStatus("live requires an active browser page", true)
+					return m, tea.Batch(statusCmd, m.nextPrompt())
+				}
 				return m, tea.Batch(statusCmd, m.toggleLive(), m.nextPrompt())
 			}
 			return m, tea.Batch(statusCmd, m.startWatch(), m.nextPrompt())

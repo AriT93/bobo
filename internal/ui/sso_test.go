@@ -88,6 +88,11 @@ func ssoModel(t *testing.T) (Model, *ssoBrowser) {
 	return m, fb
 }
 
+func startBrowserOnLoad(m *Model, fb *ssoBrowser) {
+	m.loader = nil
+	m.cfg.StartLoader = func() (Loader, error) { return fb, nil }
+}
+
 // step runs cmd and feeds its message to the model. Batches run in order;
 // spinner ticks are dropped. It returns the commands still to run.
 func step(t *testing.T, m Model, cmd tea.Cmd) (Model, []tea.Cmd) {
@@ -248,6 +253,7 @@ func TestLiveWatchKeepsAbsoluteLineWhenDocumentGrows(t *testing.T) {
 
 func TestLiveOnCachedPageReloadsAndKeepsPositionAndMode(t *testing.T) {
 	m, fb := ssoModel(t)
+	startBrowserOnLoad(&m, fb)
 	var body strings.Builder
 	for i := range 100 {
 		fmt.Fprintf(&body, "<p>line %d</p>", i)
@@ -281,6 +287,7 @@ func TestLiveOnCachedPageReloadsAndKeepsPositionAndMode(t *testing.T) {
 func TestLiveSiteRuleBypassesDiskCache(t *testing.T) {
 	const url = "https://example.com/actions/runs/42"
 	m, fb := ssoModel(t)
+	startBrowserOnLoad(&m, fb)
 	m.cfg.Cache = pagecache.Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxAge: time.Hour, MaxBytes: 1 << 20}
 	m.cfg.Cache.Save(url, "", page(url, "<p>stale cached body</p>"))
 	rules, err := siterules.Compile([]siterules.Spec{{MatchURL: `/actions/runs/`, Live: true}})
