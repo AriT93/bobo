@@ -18,6 +18,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Pages that render after `fetch` or XHR data arrives (React and similar) are captured with that content, not their loading placeholder. Waits stay within `-settle`, and analytics beacons are not waited for.
 - Starting `bobo` without arguments no longer shows "stdin: invalid argument".
 - Existing directory paths, including `.` and `..`, open locally instead of as searches. `D` and `gl` work from a directory page.
 - `D` opens Forgejo file history after a sign-in redirect by using the requested forge URL.
