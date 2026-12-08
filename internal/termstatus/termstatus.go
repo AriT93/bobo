@@ -57,7 +57,6 @@ func SafeURL(raw string) string {
 		case "token", "access_token", "key", "sig", "signature", "password", "code":
 			u.RawQuery = ""
 			u.ForceQuery = false
-			u.Fragment = ""
 			return u.String()
 		}
 	}
@@ -88,6 +87,9 @@ func IsTempFileURL(raw, tempDir string) bool {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "file" {
 		return false
+	}
+	if os.TempDir() != "" {
+		tempDir = os.TempDir()
 	}
 	if tempDir == "" {
 		return false
