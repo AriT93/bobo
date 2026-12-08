@@ -1,5 +1,58 @@
 # Reader-mode extraction quality
 
+## JavaScript-heavy pages
+
+Offline fixtures served by `httptest` model delayed React hydration and a
+second render, a `pushState` route, IntersectionObserver content and an
+infinite list, and a page polling every 500 ms. All captures use local HTML;
+no network requests are made. Timings vary by host.
+
+| Fixture | Before this change | After this change |
+|---|---|---|
+| Static text with no post-load mutations | Fixed wait was about 0.45 s | Returns immediately once load has completed |
+| Hydration at 700 ms, re-render at 1300 ms | Text absent; captured the empty root at about 0.45 s | Second render present at about 1.8 s (2 s settle cap) |
+| `pushState` route after link click | Action snapshot included swapped text and URL after about 2.1 s; no route status | Route change event is recognized, swapped text and URL recaptured, and status says “client-side navigation captured” |
+| IntersectionObserver body and appended list item | Both pieces absent; no scrolling during load | Both pieces present after at most 1.8 s of bounded scrolling |
+| 500 ms overlapping long-poll requests | Text present; fixed settle ended after about 0.45 s | Recapture during an active request completed in 57 ms without network-idle waiting |
+
+The fixture tests pass. The `scripts/extraction-score.sh` live run on
+2026-12-07 returned **12 good, 3 ok, 5 bad** (60% / 15% / 25%), the same
+counts as the original baseline. The pages have changed: Reddit still showed
+a humanity challenge, FPN still selected its recent-activity sidebar, and
+the FTC page still showed only its introduction. Several pages took longer
+than their recorded baseline, so this run does not show a live score change
+from the offline capture improvements.
+
+The mutation observer is installed before page scripts run. A page with no
+text mutation after `load` is already quiet and returns immediately. An empty
+app root with scripts keeps a bounded 1.5 second hydration window so delayed
+React-style renders are not mistaken for a finished page.
+
+The scroll pass runs only when the initial visible text is under 1,200
+characters and there is evidence of lazy content: a below-fold lazy image or
+iframe, a page-created IntersectionObserver, or document height growth after
+one probe scroll. It uses at most eight additional steps and 1.8 seconds,
+then returns to the top. Site `wait_for` rules remain the precise override:
+they wait for the chosen selector instead of DOM quiet or automatic scrolling.
+
+## Ordinary-page timing comparison
+
+Measured with `scripts/compare-main-timings.sh`, three `-private -dump
+-json` runs per URL, reporting the median `elapsed_ms`. Main was built from
+`origin/main`; branch was built from this revision. The output is bobo's page
+load time, not process startup time.
+
+| URL | main median ms | branch median ms | delta ms |
+|---|---:|---:|---:|
+| https://example.com | 547 | 401 | -146 |
+| https://en.wikipedia.org/wiki/Typewriter | 1687 | 1518 | -169 |
+| https://go.dev/blog/go1.22 | 1259 | 1107 | -152 |
+| https://react.dev/learn | 2233 | 1351 | -882 |
+| https://news.ycombinator.com | 594 | 452 | -142 |
+
+These single-session medians show no slowdown on the five sampled pages. Live
+site response times vary, so rerun the script to compare on another machine.
+
 Issue #32. Twenty pages taken from the owner's notes were dumped with
 `scripts/extraction-score.sh` and scored by hand from the saved dumps.
 Scored on 2026-11-27 with the build from this branch. The live web changes,

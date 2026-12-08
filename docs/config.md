@@ -294,8 +294,8 @@ documents.
 | `match_url` | A Go regular expression on the full URL. |
 | `rewrite` | Two strings: a regular expression and its replacement. Use `$1` or `${name}` for captures. |
 | `view` | Start in `reader` or `page` view. |
-| `wait_for` | Wait for a CSS selector, up to `-timeout`. This replaces the DOM stability wait. |
-| `settle` | The stability window when there is no `wait_for`. `0s` is allowed. |
+| `wait_for` | Wait for a CSS selector, up to `-timeout`. This replaces DOM quiet and automatic scrolling. |
+| `settle` | Maximum DOM quiet wait when there is no `wait_for`. `0s` is allowed. |
 | `select` | Keep only matching elements, in page view. |
 | `strip` | A list of CSS selectors to remove before extraction. |
 

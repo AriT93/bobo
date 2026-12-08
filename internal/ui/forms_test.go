@@ -66,6 +66,17 @@ func TestControlEditingAndHistory(t *testing.T) {
 		})
 	}
 }
+
+func TestControlClientSideNavigationStatus(t *testing.T) {
+	m, fb := formModel(t, "button")
+	fb.after.URL = "https://example.com/route"
+	fb.after.ClientNavigated = true
+	m = run(m, m.openControl(fb.fields[0].Selector))
+	if !strings.Contains(m.status, "client-side navigation captured") {
+		t.Fatalf("status %q does not report the client route", m.status)
+	}
+}
+
 func TestControlPasswordMaskAndError(t *testing.T) {
 	m, fb := formModel(t, "password")
 	m = run(m, m.openControl(fb.fields[0].Selector))

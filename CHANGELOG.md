@@ -11,6 +11,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Reports page loading and sanitized resume commands to supporting terminals. Set `[general] terminal_status = false` to disable reports.
 - `r` on a PDF switches between reflowed text and kept columns and tables, at about the same reading position.
+- DOM-quiet settling for late JavaScript content, bounded lazy-content scrolling, and recapture of client-side route changes after page controls.
 - `gd` works from normal mode on the first visible source line, as well as from the cursor in visual mode.
 - `gr` shows language-server references grouped by file, with links to each source line.
 - Source imports and C/C++ includes have numbered links resolved on follow through language-server document links or definitions.
@@ -21,6 +22,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Existing directory paths, including `.` and `..`, open locally instead of as searches. `D` and `gl` work from a directory page.
 - `D` opens Forgejo file history after a sign-in redirect by using the requested forge URL.
 - `D`, `gl` and `gb` found no history for a file opened through a symlinked directory.
+- Script-triggered app links are observed after load, and pages still mutating at the settle cap report `settled=false`.
 
 ## [0.5.0] - 2026-12-07
 

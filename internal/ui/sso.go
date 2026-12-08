@@ -178,6 +178,9 @@ func (m *Model) watched(msg watchMsg) tea.Cmd {
 		m.pushHistory(msg.entry)
 		m.show(msg.entry, 0)
 	}
+	if msg.change == browser.ClientNavigated {
+		m.setStatus("client-side navigation captured", false)
+	}
 	if time.Now().After(m.watch.until) {
 		m.stopWatch()
 		return nil

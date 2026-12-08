@@ -78,6 +78,9 @@ type Page struct {
 	// stable, not because the settle window expired. True when a WaitFor
 	// selector matched.
 	Settled bool
+	// ClientNavigated reports a URL change made through the History API
+	// while Snapshot waited for an action result without a document load.
+	ClientNavigated bool
 	// Doc describes a Markdown, Org or other converted document; HTML holds
 	// the converted page. The zero value is a web page.
 	Doc docs.Info
@@ -127,11 +130,15 @@ type Browser struct {
 // navState follows main-frame navigation so Snapshot can tell a result
 // page from the document that was on screen when a form was submitted.
 type navState struct {
-	mu      sync.Mutex
-	starts  int  // navigations started since the browser opened
-	loading bool // a main-frame load is in flight
-	base    int  // starts when the last action (Submit) began; -1 when unset
-	resp    mainResponse
+	mu             sync.Mutex
+	starts         int  // navigations started since the browser opened
+	loads          int  // main-frame document loads; History API routes do not count
+	loading        bool // a main-frame load is in flight
+	appLinkPending bool // a script requested navigation to an external app
+	base           int  // starts when the last action (Submit) began; -1 when unset
+	baseLoads      int
+	baseURL        string
+	resp           mainResponse
 }
 
 func (n *navState) snapshot() (starts int, loading bool) {
@@ -140,12 +147,41 @@ func (n *navState) snapshot() (starts int, loading bool) {
 	return n.starts, n.loading
 }
 
+func (n *navState) settlingStatus() (loading, appLinkPending bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.loading, n.appLinkPending
+}
+
+func (n *navState) clearAppLinkPending() {
+	n.mu.Lock()
+	n.appLinkPending = false
+	n.mu.Unlock()
+}
+
 // markAction remembers the navigation count before an action that may
 // navigate (a form submission).
 func (n *navState) markAction() {
+	n.markActionURL("")
+}
+
+func (n *navState) markActionURL(url string) {
 	n.mu.Lock()
 	n.base = n.starts
+	n.baseLoads = n.loads
+	n.baseURL = url
 	n.mu.Unlock()
+}
+
+func (n *navState) takeBases() (int, int, string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	starts, loads, url := n.base, n.baseLoads, n.baseURL
+	if starts < 0 {
+		starts, loads, url = n.starts, n.loads, ""
+	}
+	n.base, n.baseLoads, n.baseURL = -1, n.loads, ""
+	return starts, loads, url
 }
 
 // takeBase returns the count recorded by markAction, or the current count
@@ -171,11 +207,13 @@ func (b *Browser) watchNavigation() error {
 		case *page.EventFrameRequestedNavigation:
 			// Headless Chromium drops links to other apps. Report them.
 			if isMain(e.FrameID) && appScheme(e.URL) {
+				b.nav.appLinkPending = true
 				go b.emit(Event{Kind: EventAppLink, URL: e.URL})
 			}
 		case *page.EventFrameStartedNavigating:
 			if isMain(e.FrameID) && !appScheme(e.URL) {
 				b.nav.starts++
+				b.nav.loads++
 				b.nav.loading = true
 			}
 		case *page.EventFrameStartedLoading:
@@ -196,6 +234,39 @@ func (b *Browser) watchNavigation() error {
 			}
 		}
 	})
+}
+
+const captureInstrumentationJS = `(() => {
+  window.__boboLoadTime = 0;
+  window.__boboTextMutationAt = performance.now();
+  window.__boboIntersectionObserverCreated = false;
+  const observer = new MutationObserver(records => {
+    if (records.some(r => r.type === "characterData" ||
+      [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 3 || (n.textContent || "").trim()))) {
+      window.__boboTextMutationAt = performance.now();
+    }
+  });
+  observer.observe(document, {subtree:true, childList:true, characterData:true});
+  window.addEventListener("load", () => {
+    window.__boboLoadTime = performance.now();
+    const roots = [...document.querySelectorAll('#root,#app,#__next,[data-reactroot]')];
+    window.__boboPendingHydrationRoot = document.scripts.length > 0 && roots.some(r => !r.innerText.trim());
+  }, {once:true});
+  if (window.IntersectionObserver) {
+    const NativeObserver = window.IntersectionObserver;
+    window.IntersectionObserver = new Proxy(NativeObserver, {
+      construct(target, args, newTarget) {
+        window.__boboIntersectionObserverCreated = true;
+        return Reflect.construct(target, args, newTarget);
+      }
+    });
+  }
+})()`
+
+func installCaptureInstrumentation(ctx context.Context) error {
+	_, err := chromedp.Call(ctx, page.AddScriptToEvaluateOnNewDocument,
+		page.AddScriptToEvaluateOnNewDocumentParams{Source: captureInstrumentationJS})
+	return err
 }
 
 // watchSession sets up what a top-level tab needs beyond navigation:
@@ -330,10 +401,16 @@ func New(opts Options) (*Browser, error) {
 	b.pdfLayout.Store(opts.Documents.PDFLayout)
 	b.private.Store(opts.ProfileDir != "")
 	b.nav.base = -1
+	b.nav.baseLoads = -1
 	if err := b.watchNavigation(); err != nil {
 		cancelTab()
 		cancelAlloc()
 		return nil, fmt.Errorf("watch navigation: %w", err)
+	}
+	if err := installCaptureInstrumentation(tab); err != nil {
+		cancelTab()
+		cancelAlloc()
+		return nil, fmt.Errorf("install capture observer: %w", err)
 	}
 	if err := b.watchSession(opts); err != nil {
 		cancelTab()
@@ -437,6 +514,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	}
 	start := time.Now()
 	b.nav.setResponse(mainResponse{})
+	b.nav.clearAppLinkPending()
 	if waitFor != "" {
 		if err := b.checkSelector(ctx, waitFor); err != nil {
 			return nil, err
@@ -488,7 +566,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 		}
 		settled = true
 	} else {
-		settled = waitSettled(runCtx, settle)
+		settled = waitSettled(runCtx, settle, &b.nav)
 	}
 	if err := ctx.Err(); err != nil {
 		// Cancelling the operation interrupts Chrome's navigation asynchronously.
@@ -497,7 +575,18 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 		b.waitNavigationStopped()
 		return nil, err
 	}
+	if waitFor == "" {
+		b.scrollLazyContent(runCtx)
+	}
+	if err := ctx.Err(); err != nil {
+		b.waitNavigationStopped()
+		return nil, err
+	}
 	p, err := b.capture(ctx, url, start)
+	if err := ctx.Err(); err != nil {
+		b.waitNavigationStopped()
+		return nil, err
+	}
 	if p != nil {
 		p.Settled = settled
 		return b.convertDocument(ctx, p)
@@ -601,16 +690,25 @@ func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (
 	start := time.Now()
 	runCtx, done := b.opContext(ctx, timeout)
 	defer done()
-	b.waitNavigation(runCtx, b.nav.takeBase())
+	base, baseLoads, baseURL := b.nav.takeBases()
+	if baseURL == "" {
+		baseURL, _ = chromedp.Run(runCtx, chromedp.Evaluate[string](`location.href`))
+	}
+	b.waitNavigation(runCtx, base)
 	if a := b.active(); a != b {
 		// The action opened a popup. Show it.
 		done()
 		return b.Snapshot(ctx, timeout, settle)
 	}
-	settled := waitSettled(runCtx, max(settle, 600*time.Millisecond))
+	settled := waitSettled(runCtx, max(settle, 600*time.Millisecond), &b.nav)
+	b.scrollLazyContent(runCtx)
 	p, err := b.capture(ctx, "", start)
 	if p != nil {
 		p.Settled = settled
+		b.nav.mu.Lock()
+		documentLoaded := b.nav.loads > baseLoads
+		b.nav.mu.Unlock()
+		p.ClientNavigated = !documentLoaded && baseURL != "" && p.URL != baseURL
 	}
 	return p, err
 }
@@ -646,7 +744,8 @@ func (b *Browser) Capture(ctx context.Context, settle time.Duration) (*Page, err
 	b.private.Store(true)
 	start := time.Now()
 	runCtx, done := b.opContext(ctx, settle+5*time.Second)
-	settled := waitSettled(runCtx, settle)
+	settled := waitSettled(runCtx, settle, &b.nav)
+	b.scrollLazyContent(runCtx)
 	done()
 	p, err := b.capture(ctx, "", start)
 	if p != nil {
@@ -657,7 +756,7 @@ func (b *Browser) Capture(ctx context.Context, settle time.Duration) (*Page, err
 
 // waitNavigation waits up to navStartWait for a main-frame navigation
 // newer than base, then for its load to finish (bounded by ctx).
-func (b *Browser) waitNavigation(ctx context.Context, base int) {
+func (b *Browser) waitNavigation(ctx context.Context, base int) bool {
 	const tick = 25 * time.Millisecond
 	deadline := time.Now().Add(navStartWait)
 	for {
@@ -666,11 +765,11 @@ func (b *Browser) waitNavigation(ctx context.Context, base int) {
 			break
 		}
 		if time.Now().After(deadline) {
-			return
+			return false
 		}
 		select {
 		case <-ctx.Done():
-			return
+			return false
 		case <-time.After(tick):
 		}
 	}
@@ -685,10 +784,11 @@ func (b *Browser) waitNavigation(ctx context.Context, base int) {
 		}
 		select {
 		case <-ctx.Done():
-			return
+			return true
 		case <-time.After(tick):
 		}
 	}
+	return true
 }
 
 // capture reads the DOM with a fresh short deadline so a slow page still
@@ -766,31 +866,56 @@ func (b *Browser) capture(ctx context.Context, url string, start time.Time) (*Pa
 	return &captured, nil
 }
 
-// waitSettled polls the DOM size until it stops changing for two
-// consecutive samples or the settle window ends. It reports whether the
-// DOM was seen stable; a zero window, an error or cancellation is false.
-func waitSettled(ctx context.Context, settle time.Duration) bool {
+// waitSettled observes text-bearing DOM mutations and waits for a quiet
+// period, bounded by the caller's settle window.
+func waitSettled(ctx context.Context, settle time.Duration, nav *navState) bool {
 	if settle <= 0 {
 		return false
 	}
 	deadline := time.Now().Add(settle)
-	const tick = 150 * time.Millisecond
-	last, stable := -1, 0
+	const tick = 50 * time.Millisecond
+	const quiet = 400 * time.Millisecond
+	grace := min(1500*time.Millisecond, settle)
+	const navigationWindow = 200 * time.Millisecond
 	for time.Now().Before(deadline) {
-		n, err := chromedp.Run(ctx, chromedp.Evaluate[int](
-			`document.readyState === "complete" && document.body ? document.body.innerHTML.length : -1`))
+		state, err := chromedp.Run(ctx, chromedp.Evaluate[struct {
+			Ready       bool    `json:"ready"`
+			Load        float64 `json:"load"`
+			Mutation    float64 `json:"mutation"`
+			Now         float64 `json:"now"`
+			PendingRoot bool    `json:"pendingRoot"`
+		}](`(() => {
+ const roots = [...document.querySelectorAll('#root,#app,#__next,[data-reactroot]')];
+ return {
+   ready: document.readyState === 'complete' && !!window.__boboLoadTime,
+   load: window.__boboLoadTime || 0,
+   mutation: window.__boboTextMutationAt || 0,
+   now: performance.now(),
+   pendingRoot: !!window.__boboPendingHydrationRoot || (document.scripts.length > 0 && roots.some(r => !r.innerText.trim()))
+ };
+})()`))
 		if err != nil {
 			return false
 		}
-		if n >= 0 && n == last {
-			stable++
-			if stable >= 2 {
+		if state.Ready {
+			quietFor := state.Now - state.Mutation
+			loadGraceElapsed := state.Now-state.Load >= float64(grace/time.Millisecond)
+			quietElapsed := quietFor >= float64(quiet/time.Millisecond)
+			loading, appLinkPending := nav.settlingStatus()
+			if appLinkPending {
+				return false
+			}
+			navigationWindowElapsed := state.Now-state.Load >= float64(navigationWindow/time.Millisecond)
+			if !loading && !state.PendingRoot && state.Mutation <= state.Load && navigationWindowElapsed {
 				return true
 			}
-		} else {
-			stable = 0
+			if !loading && state.PendingRoot && loadGraceElapsed && quietElapsed {
+				return true
+			}
+			if !loading && !state.PendingRoot && quietElapsed && navigationWindowElapsed {
+				return true
+			}
 		}
-		last = n
 		select {
 		case <-ctx.Done():
 			return false
@@ -798,6 +923,86 @@ func waitSettled(ctx context.Context, settle time.Duration) bool {
 		}
 	}
 	return false
+}
+
+// scrollLazyContent gives short pages a small, bounded chance to load content
+// guarded by intersection observers or infinite-scroll handlers.
+func (b *Browser) scrollLazyContent(ctx context.Context) {
+	const maxSteps = 8
+	const budget = 1800 * time.Millisecond
+	const stepWait = 80 * time.Millisecond
+	deadline := time.Now().Add(budget)
+	readState := func() (struct {
+		Length int `json:"length"`
+		Y      int `json:"y"`
+		Height int `json:"height"`
+		View   int `json:"view"`
+	}, error) {
+		return chromedp.Run(ctx, chromedp.Evaluate[struct {
+			Length int `json:"length"`
+			Y      int `json:"y"`
+			Height int `json:"height"`
+			View   int `json:"view"`
+		}](`({length:document.body ? document.body.innerText.length : 0,y:scrollY,height:document.documentElement.scrollHeight,view:innerHeight})`))
+	}
+	state, err := readState()
+	if err != nil || state.Length >= 1200 {
+		return
+	}
+	evidence, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
+ const lazy = [...document.querySelectorAll('img[loading="lazy"],iframe[loading="lazy"]')]
+   .some(el => el.getBoundingClientRect().top > innerHeight);
+ return lazy || !!window.__boboIntersectionObserverCreated;
+})()`))
+	if err != nil {
+		return
+	}
+	if !evidence {
+		startHeight := state.Height
+		_, err = chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
+ window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
+ return true;
+})()`))
+		if err != nil {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(50 * time.Millisecond):
+		}
+		state, err = readState()
+		if err != nil || state.Height <= startHeight {
+			_, _ = chromedp.Run(ctx, chromedp.Evaluate[any](`scrollTo(0,0)`))
+			return
+		}
+	}
+	for i := 0; i < maxSteps && time.Now().Before(deadline); i++ {
+		if state.Y+state.View >= state.Height {
+			break
+		}
+		ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
+ window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
+ return true;
+})()`))
+		if err != nil || !ok {
+			break
+		}
+		state, err = readState()
+		if err != nil {
+			break
+		}
+		if state.Y+state.View >= state.Height {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			_, _ = chromedp.Run(b.tab, chromedp.Evaluate[any](`scrollTo(0,0)`))
+			return
+		case <-time.After(stepWait):
+		}
+	}
+	_, _ = chromedp.Run(ctx, chromedp.Evaluate[any](`scrollTo(0,0)`))
 }
 
 // DefaultProfileDir is where "-profile default" keeps the profile:
