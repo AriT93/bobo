@@ -106,6 +106,7 @@ type Config struct {
 	RunClient      Runner
 	YankMarkers    bool // retain numbered link markers in visual yanks
 	TerminalStatus bool
+	ResumeArgs     []string
 	// History records visits and reading positions across runs and feeds
 	// open-prompt completion. Nil (private mode) disables both.
 	History *history.Store
@@ -900,6 +901,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.setStatus(status, true)
 			return m, statusCmd
+		}
+		if m.cfg.TerminalStatus && msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
+			args := append(append([]string(nil), m.cfg.ResumeArgs...), termstatus.SafeURL(msg.entry.url))
+			if report := termstatus.Resume(args, os.Getpid(), time.Now(), termstatus.DefaultToken()); report != "" {
+				statusCmd = tea.Batch(statusCmd, tea.Println(report))
+			}
 		}
 		y := 0
 		resumed, toggleStatus := "", ""
