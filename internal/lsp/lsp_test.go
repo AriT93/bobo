@@ -63,6 +63,12 @@ func fakeServer(in io.Reader, out io.Writer) {
 				"targetRange":          Range{},
 				"targetSelectionRange": Range{Start: Position{Line: p.Position.Line + 10, Character: p.Position.Character}},
 			}}})
+		case "textDocument/references":
+			dir := filepath.Dir(URIPath(msg.Params.TextDocument.URI))
+			send(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": []any{
+				map[string]any{"uri": FileURI(filepath.Join(dir, "a.go")), "range": Range{Start: Position{Line: 1}}},
+				map[string]any{"uri": FileURI(filepath.Join(dir, "b.go")), "range": Range{Start: Position{Line: 0}}},
+			}})
 		case "shutdown":
 			send(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": nil})
 		case "exit":

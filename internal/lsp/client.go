@@ -101,8 +101,9 @@ func Start(ctx context.Context, argv []string, root string, stderr io.Writer) (*
 		"capabilities": map[string]any{
 			"general": map[string]any{"positionEncodings": []string{"utf-16"}},
 			"textDocument": map[string]any{
-				"definition":  map[string]any{"linkSupport": true},
-				"declaration": map[string]any{"linkSupport": true},
+				"definition":   map[string]any{"linkSupport": true},
+				"declaration":  map[string]any{"linkSupport": true},
+				"documentLink": map[string]any{"dynamicRegistration": false},
 			},
 			"workspace": map[string]any{"workspaceFolders": true, "configuration": true},
 		},
@@ -282,6 +283,31 @@ func (c *Client) Definition(ctx context.Context, uri string, pos Position) ([]Lo
 		return nil, err
 	}
 	return parseLocations(raw)
+}
+
+// References returns locations referring to the symbol at pos in uri.
+func (c *Client) References(ctx context.Context, uri string, pos Position) ([]Location, error) {
+	var raw json.RawMessage
+	params := map[string]any{"textDocument": map[string]string{"uri": uri}, "position": pos, "context": map[string]bool{"includeDeclaration": false}}
+	if err := c.Call(ctx, "textDocument/references", params, &raw); err != nil {
+		return nil, err
+	}
+	return parseLocations(raw)
+}
+
+// DocumentLinks returns links supplied by a server for one open document.
+func (c *Client) DocumentLinks(ctx context.Context, uri string) ([]DocumentLink, error) {
+	var links []DocumentLink
+	if err := c.Call(ctx, "textDocument/documentLink", map[string]any{"textDocument": map[string]string{"uri": uri}}, &links); err != nil {
+		return nil, err
+	}
+	return links, nil
+}
+
+// DocumentLink is an LSP link range and its resolved target.
+type DocumentLink struct {
+	Range  Range  `json:"range"`
+	Target string `json:"target"`
 }
 
 // parseLocations accepts every shape a definition result may take: null,

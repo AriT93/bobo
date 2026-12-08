@@ -2,12 +2,14 @@ package ui
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/lsp"
 )
 
@@ -92,6 +94,81 @@ func TestGotoDefinitionNeedsServer(t *testing.T) {
 	m = mm.(Model)
 	if cmd != nil || m.status != "no language servers configured" {
 		t.Fatalf("cmd %v status %q", cmd != nil, m.status)
+	}
+}
+
+func TestNormalModeGDUsesVisibleSourceCursor(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.go")
+	writeFile(t, path, "package a\nfunc f() {}\n")
+	m := codeModel(t, fileURL(path))
+	if m.cur.res.DocType != docs.Source {
+		t.Fatalf("type = %v", m.cur.res.DocType)
+	}
+	m.cfg.LSP = &lsp.Manager{Servers: map[string]lsp.Server{"go": {Command: []string{"missing-test-server"}}}}
+	mm, cmd := m.Update(key("g"))
+	m = mm.(Model)
+	if cmd != nil {
+		t.Fatal("prefix should wait for second key")
+	}
+	mm, cmd = m.Update(key("d"))
+	m = mm.(Model)
+	if cmd == nil {
+		t.Fatalf("normal-mode gd did not request a definition: %q", m.status)
+	}
+	if !m.visual.active || m.visual.selecting || m.visual.cursor.line != 0 {
+		t.Fatalf("cursor state = %+v", m.visual)
+	}
+}
+
+func TestReferencesPageFromFakeLSP(t *testing.T) {
+	t.Setenv("BOBO_UI_FAKE_LSP", "1")
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.go"), filepath.Join(dir, "b.go")
+	writeFile(t, a, "package a\nfunc target() {}\n")
+	writeFile(t, b, "package b\nfunc caller() { target() }\n")
+	m := codeModel(t, fileURL(a))
+	m.cfg.LSP = &lsp.Manager{Servers: map[string]lsp.Server{"go": {Command: []string{os.Args[0]}, LanguageID: "go"}}}
+	defer m.cfg.LSP.Close()
+	m.visual = visualSelection{active: true, cursor: textPoint{line: m.cur.res.Anchors["L2"], col: m.cur.res.SourceGutter + 5}}
+	cmd := m.gotoReferences()
+	if cmd == nil {
+		t.Fatalf("gr did not request references: %q", m.status)
+	}
+	m.showReferences(cmd().(referencesMsg))
+	if m.refsPage == nil {
+		t.Fatalf("references page missing: %q", m.status)
+	}
+	if len(m.cur.res.Links) != 2 {
+		t.Fatalf("links = %+v; text: %q", m.cur.res.Links, strings.Join(m.cur.res.Plain, "\n"))
+	}
+	joined := strings.Join(m.cur.res.Plain, "\n")
+	for _, want := range []string{"References: target", "a.go", "line 2 · func target() {}", "b.go", "line 1 · package b"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("references page missing %q:\n%s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "# References") || strings.Contains(joined, "##") {
+		t.Errorf("references page contains raw Markdown:\n%s", joined)
+	}
+	if !strings.HasSuffix(m.cur.res.Links[1].URL, "b.go#L1") {
+		t.Errorf("second reference URL = %q", m.cur.res.Links[1].URL)
+	}
+	mm, _ := m.Update(key("H"))
+	m = mm.(Model)
+	if m.refsPage != nil || m.cur.res.DocType != docs.Source {
+		t.Fatal("H did not return to source view")
+	}
+	m.visual = visualSelection{active: true, cursor: textPoint{line: m.cur.res.Anchors["L2"], col: m.cur.res.SourceGutter + 5}}
+	cmd = m.gotoReferences()
+	m.showReferences(cmd().(referencesMsg))
+	linkCmd := m.openLink(m.cur.res.Links[1])
+	if linkCmd == nil {
+		t.Fatal("reference link did not open")
+	}
+	mm, _ = m.Update(linkCmd())
+	m = mm.(Model)
+	if lspPath(m.cur.url) != b || m.cur.fragment != "L1" {
+		t.Fatalf("reference opened %q at %q", m.cur.url, m.cur.fragment)
 	}
 }
 

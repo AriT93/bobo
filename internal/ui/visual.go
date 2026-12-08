@@ -152,10 +152,13 @@ func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
 	v := &m.visual
 	p := &v.cursor
 	plain := m.cur.res.Plain
-	if (key == "d" || key == "b") && v.pendingG {
+	if (key == "d" || key == "b" || key == "r") && v.pendingG {
 		v.pendingG = false
 		if key == "d" {
 			return m, m.gotoDefinition()
+		}
+		if key == "r" {
+			return m, m.gotoReferences()
 		}
 		return m, m.blameCursor()
 	}

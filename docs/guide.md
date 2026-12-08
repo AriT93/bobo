@@ -451,6 +451,9 @@ bobo https://raw.githubusercontent.com/owner/repo/main/main.go
   are refused as binary.
 - `r` shows the plain text without line numbers. Dumps print plain text
   with line numbers.
+- C and C++ `#include` lines, and Go, Python, JavaScript, TypeScript, and
+  Rust imports have numbered links when their language server can resolve
+  them. Following a link starts the server only when needed.
 
 #### Line links
 
@@ -470,9 +473,14 @@ A link to another fragment of the same page moves without a reload.
 #### Go to definition
 
 In a local source file, press `v` for a cursor, move it onto a name
-(`/name` is quickest), and press `gd`. Nothing gets selected on the way. bobo asks a language server where it is defined and opens
-that file at the line. It works on `#include` and `import` lines too,
-when the server supports it. `H` comes back.
+(`/name` is quickest), and press `gd`. Nothing gets selected on the way.
+bobo asks a language server where it is defined and opens that file at
+the line. `H` comes back. Normal-mode `gd` uses the first visible source
+line.
+
+Press `gr` on a name to show its references grouped by file. Each result
+shows the file path, line number, and source line; follow its numbered link
+to open that line. Press `H` to return from the references page.
 
 bobo starts the server on the first `gd` and stops it on exit. The first
 answer can take several seconds while the server loads the project.

@@ -10,6 +10,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `r` on a PDF switches between reflowed text and kept columns and tables, at about the same reading position.
+- `gd` works from normal mode on the first visible source line, as well as from the cursor in visual mode.
+- `gr` shows language-server references grouped by file, with links to each source line.
+- Source imports and C/C++ includes have numbered links resolved on follow through language-server document links or definitions.
 
 ### Fixed
 

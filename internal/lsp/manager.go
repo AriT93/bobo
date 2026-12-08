@@ -72,6 +72,15 @@ func (m *Manager) server(lang string) (Server, bool) {
 	return s, ok
 }
 
+// WorkspaceRoot returns the workspace root configured for lang and path.
+func (m *Manager) WorkspaceRoot(lang, path string) string {
+	s, ok := m.server(lang)
+	if !ok {
+		return filepath.Dir(path)
+	}
+	return Root(path, s.Markers)
+}
+
 // client returns the running server for path, starting it if needed.
 func (m *Manager) client(ctx context.Context, lang, path string) (*Client, Server, error) {
 	s, ok := m.server(lang)
@@ -122,6 +131,32 @@ func (m *Manager) Definition(ctx context.Context, lang, path, text string, pos P
 		return nil, err
 	}
 	return c.Definition(ctx, uri, pos)
+}
+
+// References asks the server for references to a symbol in path.
+func (m *Manager) References(ctx context.Context, lang, path, text string, pos Position) ([]Location, error) {
+	c, s, err := m.client(ctx, lang, path)
+	if err != nil {
+		return nil, err
+	}
+	uri := FileURI(path)
+	if err := c.Open(uri, s.LanguageID, text); err != nil {
+		return nil, err
+	}
+	return c.References(ctx, uri, pos)
+}
+
+// DocumentLinks asks the server for links in path.
+func (m *Manager) DocumentLinks(ctx context.Context, lang, path, text string) ([]DocumentLink, error) {
+	c, s, err := m.client(ctx, lang, path)
+	if err != nil {
+		return nil, err
+	}
+	uri := FileURI(path)
+	if err := c.Open(uri, s.LanguageID, text); err != nil {
+		return nil, err
+	}
+	return c.DocumentLinks(ctx, uri)
 }
 
 // Close shuts down every server.

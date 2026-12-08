@@ -72,6 +72,25 @@ opens file history and
 opens the commit that last changed a source line. These views use read-only
 Git commands and do not change the worktree or refs.
 .PP
+In a local source file,
+.B gd
+asks the configured language server for the definition under the cursor.
+In normal mode it uses the first visible source line; in cursor mode it uses
+the cursor. Press
+.B H
+to return.
+.PP
+In a local source file,
+.B gr
+shows references to the symbol under the cursor, grouped by file. Follow a
+numbered result to open its source line. Press
+.B H
+to return.
+.PP
+Import and include lines in supported languages have numbered links. bobo
+resolves them when followed, using the language server's document links or
+definition request.
+.PP
 GitHub, GitHub Enterprise, and Forgejo pull-request, commit, and compare
 URLs open as diffs. Pull requests show an overview with commit and pushed
 version navigation. Press
