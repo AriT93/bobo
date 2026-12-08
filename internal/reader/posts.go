@@ -16,6 +16,8 @@ var dateSelector = cascadia.MustCompile(`time, [itemprop~="datePublished"], .dat
 var githubCommentSelector = cascadia.MustCompile(`.timeline-comment.js-comment`)
 var commentBodySelector = cascadia.MustCompile(`.comment-body`)
 var commentHeaderSelector = cascadia.MustCompile(`.timeline-comment-header-text`)
+var commentAuthorSelector = cascadia.MustCompile(`.timeline-comment-header-text [data-hovercard-type="user"]`)
+var commentDateSelector = cascadia.MustCompile(`.timeline-comment-header-text relative-time, .timeline-comment-header-text .js-timestamp`)
 
 // posts prefers repeated substantive containers, not link cards or a single
 // article with a few tiny comments.
@@ -187,35 +189,91 @@ func renderCommentPosts(comments []*html.Node) *html.Node {
 		if i > 0 {
 			root.AppendChild(element(atom.Hr))
 		}
+		nested := hasClassName(n, "nested-discussion-timeline-comment")
 		post := element(atom.Div)
-		if hasClassName(n, "nested-discussion-timeline-comment") {
+		if nested {
 			post = element(atom.Blockquote)
 		}
-		if header := cascadia.Query(n, commentHeaderSelector); header != nil {
-			post.AppendChild(copyNode(header))
-		} else {
-			for _, selector := range []cascadia.Selector{authorSelector, dateSelector} {
-				if meta := cascadia.Query(n, selector); meta != nil {
-					label := nodeText(meta)
-					if label == "" {
-						label = firstNonEmpty(attr(meta, "content"), attr(meta, "datetime"))
-					}
-					if label != "" {
-						line := element(atom.P)
-						line.AppendChild(&html.Node{Type: html.TextNode, Data: label})
-						post.AppendChild(line)
-					}
-				}
+		header := commentHeaderText(n)
+		var nestedBody *html.Node
+		if nested {
+			nestedBody = element(atom.P)
+			if header != "" {
+				bold := element(atom.Strong)
+				bold.AppendChild(&html.Node{Type: html.TextNode, Data: header})
+				nestedBody.AppendChild(bold)
+				nestedBody.AppendChild(element(atom.Br))
 			}
+			post.AppendChild(nestedBody)
+		} else if header != "" {
+			line := element(atom.H4)
+			line.AppendChild(&html.Node{Type: html.TextNode, Data: header})
+			post.AppendChild(line)
 		}
 		if body := cascadia.Query(n, commentBodySelector); body != nil {
-			post.AppendChild(copyNode(body))
+			if nested {
+				appendCommentBodyInline(nestedBody, body)
+			} else {
+				for child := body.FirstChild; child != nil; child = child.NextSibling {
+					post.AppendChild(copyNode(child))
+				}
+			}
 		} else {
 			post.AppendChild(copyNode(n))
 		}
 		root.AppendChild(post)
 	}
 	return root
+}
+
+func commentHeaderText(n *html.Node) string {
+	author, date := "", ""
+	if header := cascadia.Query(n, commentHeaderSelector); header != nil {
+		author = strings.TrimSpace(nodeText(cascadia.Query(header, commentAuthorSelector)))
+		date = strings.TrimSpace(nodeText(cascadia.Query(header, commentDateSelector)))
+	}
+	if author == "" {
+		author = strings.TrimSpace(nodeText(cascadia.Query(n, authorSelector)))
+	}
+	if date == "" {
+		date = strings.TrimSpace(nodeText(cascadia.Query(n, dateSelector)))
+	}
+	return strings.Trim(strings.Join([]string{author, date}, " · "), " ·")
+}
+
+func appendCommentBodyInline(dst, body *html.Node) {
+	haveText := false
+	var walkInline func(*html.Node)
+	walkInline = func(n *html.Node) {
+		if n.Type == html.TextNode {
+			dst.AppendChild(&html.Node{Type: html.TextNode, Data: n.Data})
+			haveText = haveText || strings.TrimSpace(n.Data) != ""
+			return
+		}
+		if n.Type != html.ElementNode || !commentBlockElement(n.DataAtom) {
+			dst.AppendChild(copyNode(n))
+			haveText = haveText || strings.TrimSpace(nodeText(n)) != ""
+			return
+		}
+		if haveText && strings.TrimSpace(nodeText(n)) != "" {
+			dst.AppendChild(element(atom.Br))
+		}
+		for child := n.FirstChild; child != nil; child = child.NextSibling {
+			walkInline(child)
+		}
+	}
+	for child := body.FirstChild; child != nil; child = child.NextSibling {
+		walkInline(child)
+	}
+}
+
+func commentBlockElement(a atom.Atom) bool {
+	switch a {
+	case atom.Div, atom.P, atom.Blockquote, atom.Ul, atom.Ol, atom.Li, atom.Pre, atom.Table, atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
+		return true
+	default:
+		return false
+	}
 }
 
 func hasClassName(n *html.Node, name string) bool {

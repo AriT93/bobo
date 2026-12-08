@@ -114,6 +114,14 @@ func TestGitHubDiscussionPosts(t *testing.T) {
 	}
 	res := p.Render(Reader, 100, false)
 	text := strings.Join(res.Plain, "\n")
+	golden := filepath.Join("testdata", "github-discussion.golden")
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text != strings.TrimSuffix(string(want), "\n") {
+		t.Fatalf("rendered discussion differs from golden %s", golden)
+	}
 	markers := []string{
 		"What's New in Bubble Tea v2",
 		"Congratulations on the release",
