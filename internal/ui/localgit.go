@@ -48,7 +48,7 @@ func (m *Model) localGitURL(history bool) tea.Cmd {
 		m.setStatus("not a git repository", true)
 		return nil
 	}
-	rel, err := filepath.Rel(repo.Root, path)
+	rel, err := repo.Rel(path)
 	if err != nil {
 		m.setStatus("not a git repository", true)
 		return nil
@@ -109,7 +109,7 @@ func (m *Model) blameCursor() tea.Cmd {
 	}
 	path = filepath.ToSlash(path)
 	if u.Scheme == "file" {
-		path, err = filepath.Rel(repo.Root, path)
+		path, err = repo.Rel(filepath.FromSlash(path))
 		if err != nil {
 			m.setStatus("not a git repository", true)
 			return nil

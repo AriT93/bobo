@@ -11,6 +11,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `r` on a PDF switches between reflowed text and kept columns and tables, at about the same reading position.
 
+### Fixed
+
+- `D`, `gl` and `gb` found no history for a file opened through a symlinked directory.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

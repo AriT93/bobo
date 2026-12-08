@@ -244,3 +244,38 @@ func runGit(t *testing.T, dir string, args ...string) []byte {
 	}
 	return out
 }
+
+func TestRelResolvesSymlinkedRepository(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is missing")
+	}
+	base := t.TempDir()
+	real := filepath.Join(base, "real")
+	if err := os.MkdirAll(filepath.Join(real, "docs"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, real, "init", "-q")
+	link := filepath.Join(base, "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	repo, err := Open(context.Background(), link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{
+		filepath.Join(link, "docs", "a.md"): filepath.Join("docs", "a.md"), // through the symlink
+		filepath.Join(real, "docs", "a.md"): filepath.Join("docs", "a.md"),
+		filepath.Join(link, "gone.md"):      "gone.md", // a file that does not exist
+	} {
+		if err := os.WriteFile(filepath.Join(real, "docs", "a.md"), []byte("x"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := repo.Rel(path); err != nil || got != want {
+			t.Errorf("Rel(%s) = %q, %v; want %q", path, got, err, want)
+		}
+	}
+	if _, err := repo.Rel(filepath.Join(base, "outside.md")); err == nil {
+		t.Error("a path outside the repository was accepted")
+	}
+}

@@ -319,6 +319,30 @@ func (r *Repo) Commit(ctx context.Context, rev string) (Commit, error) {
 	return commits[0], nil
 }
 
+// Rel returns path relative to the repository root, resolving symlinks on
+// both sides first: git reports the root with symlinks resolved, so a file
+// opened through a symlinked directory would otherwise come out as
+// ../../other/path. Paths outside the repository are an error.
+func (r *Repo) Rel(path string) (string, error) {
+	root := r.Root
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		root = resolved
+	}
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	} else if dir, e := filepath.EvalSymlinks(filepath.Dir(path)); e == nil {
+		path = filepath.Join(dir, filepath.Base(path)) // a deleted file
+	}
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return "", err
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("%s is outside the repository", path)
+	}
+	return rel, nil
+}
+
 // Commits returns B's ancestry after A, oldest first.
 func (r *Repo) Commits(ctx context.Context, a, b string) ([]Commit, error) {
 	if err := checkRevision(a); err != nil {
