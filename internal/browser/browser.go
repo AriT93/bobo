@@ -130,20 +130,33 @@ type Browser struct {
 // navState follows main-frame navigation so Snapshot can tell a result
 // page from the document that was on screen when a form was submitted.
 type navState struct {
-	mu        sync.Mutex
-	starts    int  // navigations started since the browser opened
-	loads     int  // main-frame document loads; History API routes do not count
-	loading   bool // a main-frame load is in flight
-	base      int  // starts when the last action (Submit) began; -1 when unset
-	baseLoads int
-	baseURL   string
-	resp      mainResponse
+	mu             sync.Mutex
+	starts         int  // navigations started since the browser opened
+	loads          int  // main-frame document loads; History API routes do not count
+	loading        bool // a main-frame load is in flight
+	appLinkPending bool // a script requested navigation to an external app
+	base           int  // starts when the last action (Submit) began; -1 when unset
+	baseLoads      int
+	baseURL        string
+	resp           mainResponse
 }
 
 func (n *navState) snapshot() (starts int, loading bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return n.starts, n.loading
+}
+
+func (n *navState) settlingStatus() (loading, appLinkPending bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.loading, n.appLinkPending
+}
+
+func (n *navState) clearAppLinkPending() {
+	n.mu.Lock()
+	n.appLinkPending = false
+	n.mu.Unlock()
 }
 
 // markAction remembers the navigation count before an action that may
@@ -194,6 +207,7 @@ func (b *Browser) watchNavigation() error {
 		case *page.EventFrameRequestedNavigation:
 			// Headless Chromium drops links to other apps. Report them.
 			if isMain(e.FrameID) && appScheme(e.URL) {
+				b.nav.appLinkPending = true
 				go b.emit(Event{Kind: EventAppLink, URL: e.URL})
 			}
 		case *page.EventFrameStartedNavigating:
@@ -500,6 +514,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	}
 	start := time.Now()
 	b.nav.setResponse(mainResponse{})
+	b.nav.clearAppLinkPending()
 	if waitFor != "" {
 		if err := b.checkSelector(ctx, waitFor); err != nil {
 			return nil, err
@@ -551,7 +566,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 		}
 		settled = true
 	} else {
-		settled = waitSettled(runCtx, settle)
+		settled = waitSettled(runCtx, settle, &b.nav)
 	}
 	if err := ctx.Err(); err != nil {
 		// Cancelling the operation interrupts Chrome's navigation asynchronously.
@@ -685,7 +700,7 @@ func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (
 		done()
 		return b.Snapshot(ctx, timeout, settle)
 	}
-	settled := waitSettled(runCtx, max(settle, 600*time.Millisecond))
+	settled := waitSettled(runCtx, max(settle, 600*time.Millisecond), &b.nav)
 	b.scrollLazyContent(runCtx)
 	p, err := b.capture(ctx, "", start)
 	if p != nil {
@@ -729,7 +744,7 @@ func (b *Browser) Capture(ctx context.Context, settle time.Duration) (*Page, err
 	b.private.Store(true)
 	start := time.Now()
 	runCtx, done := b.opContext(ctx, settle+5*time.Second)
-	settled := waitSettled(runCtx, settle)
+	settled := waitSettled(runCtx, settle, &b.nav)
 	b.scrollLazyContent(runCtx)
 	done()
 	p, err := b.capture(ctx, "", start)
@@ -853,7 +868,7 @@ func (b *Browser) capture(ctx context.Context, url string, start time.Time) (*Pa
 
 // waitSettled observes text-bearing DOM mutations and waits for a quiet
 // period, bounded by the caller's settle window.
-func waitSettled(ctx context.Context, settle time.Duration) bool {
+func waitSettled(ctx context.Context, settle time.Duration, nav *navState) bool {
 	if settle <= 0 {
 		return false
 	}
@@ -861,6 +876,7 @@ func waitSettled(ctx context.Context, settle time.Duration) bool {
 	const tick = 50 * time.Millisecond
 	const quiet = 400 * time.Millisecond
 	grace := min(1500*time.Millisecond, settle)
+	const navigationWindow = 200 * time.Millisecond
 	for time.Now().Before(deadline) {
 		state, err := chromedp.Run(ctx, chromedp.Evaluate[struct {
 			Ready       bool    `json:"ready"`
@@ -883,15 +899,20 @@ func waitSettled(ctx context.Context, settle time.Duration) bool {
 		}
 		if state.Ready {
 			quietFor := state.Now - state.Mutation
-			if !state.PendingRoot && state.Mutation <= state.Load {
-				return true
-			}
 			loadGraceElapsed := state.Now-state.Load >= float64(grace/time.Millisecond)
 			quietElapsed := quietFor >= float64(quiet/time.Millisecond)
-			if state.PendingRoot && loadGraceElapsed && quietElapsed {
+			loading, appLinkPending := nav.settlingStatus()
+			if appLinkPending {
+				return false
+			}
+			navigationWindowElapsed := state.Now-state.Load >= float64(navigationWindow/time.Millisecond)
+			if !loading && !state.PendingRoot && state.Mutation <= state.Load && navigationWindowElapsed {
 				return true
 			}
-			if !state.PendingRoot && quietElapsed {
+			if !loading && state.PendingRoot && loadGraceElapsed && quietElapsed {
+				return true
+			}
+			if !loading && !state.PendingRoot && quietElapsed && navigationWindowElapsed {
 				return true
 			}
 		}

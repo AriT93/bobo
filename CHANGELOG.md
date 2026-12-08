@@ -21,6 +21,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Existing directory paths, including `.` and `..`, open locally instead of as searches. `D` and `gl` work from a directory page.
 - `D` opens Forgejo file history after a sign-in redirect by using the requested forge URL.
 - `D`, `gl` and `gb` found no history for a file opened through a symlinked directory.
+- Script-triggered app links are observed after load, and pages still mutating at the settle cap report `settled=false`.
 
 ## [0.5.0] - 2026-12-07
 

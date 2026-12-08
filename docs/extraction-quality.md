@@ -44,11 +44,11 @@ load time, not process startup time.
 
 | URL | main median ms | branch median ms | delta ms |
 |---|---:|---:|---:|
-| https://example.com | 564 | 317 | -247 |
-| https://en.wikipedia.org/wiki/Typewriter | 2223 | 2037 | -186 |
-| https://go.dev/blog/go1.22 | 1381 | 1200 | -181 |
-| https://react.dev/learn | 2377 | 1452 | -925 |
-| https://news.ycombinator.com | 591 | 255 | -336 |
+| https://example.com | 547 | 401 | -146 |
+| https://en.wikipedia.org/wiki/Typewriter | 1687 | 1518 | -169 |
+| https://go.dev/blog/go1.22 | 1259 | 1107 | -152 |
+| https://react.dev/learn | 2233 | 1351 | -882 |
+| https://news.ycombinator.com | 594 | 452 | -142 |
 
 These single-session medians show no slowdown on the five sampled pages. Live
 site response times vary, so rerun the script to compare on another machine.

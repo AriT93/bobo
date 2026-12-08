@@ -22,7 +22,7 @@ func TestJavaScriptHeavyFixtures(t *testing.T) {
 			t.Fatal(err)
 		}
 		start := time.Now()
-		if !waitSettled(b.tab, 2*time.Second) {
+		if !waitSettled(b.tab, 2*time.Second, &b.nav) {
 			t.Fatal("static page did not settle")
 		}
 		if elapsed := time.Since(start); elapsed > 100*time.Millisecond {
