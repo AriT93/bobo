@@ -128,6 +128,7 @@ func TestReferencesPageFromFakeLSP(t *testing.T) {
 	writeFile(t, b, "package b\nfunc caller() { target() }\n")
 	m := codeModel(t, fileURL(a))
 	m.cfg.LSP = &lsp.Manager{Servers: map[string]lsp.Server{"go": {Command: []string{os.Args[0]}, LanguageID: "go"}}}
+	defer m.cfg.LSP.Close()
 	m.visual = visualSelection{active: true, cursor: textPoint{line: m.cur.res.Anchors["L2"], col: m.cur.res.SourceGutter + 5}}
 	cmd := m.gotoReferences()
 	if cmd == nil {
@@ -153,6 +154,18 @@ func TestReferencesPageFromFakeLSP(t *testing.T) {
 	m = mm.(Model)
 	if m.refsPage != nil || m.cur.res.DocType != docs.Source {
 		t.Fatal("H did not return to source view")
+	}
+	m.visual = visualSelection{active: true, cursor: textPoint{line: m.cur.res.Anchors["L2"], col: m.cur.res.SourceGutter + 5}}
+	cmd = m.gotoReferences()
+	m.showReferences(cmd().(referencesMsg))
+	linkCmd := m.openLink(m.cur.res.Links[1])
+	if linkCmd == nil {
+		t.Fatal("reference link did not open")
+	}
+	mm, _ = m.Update(linkCmd())
+	m = mm.(Model)
+	if lspPath(m.cur.url) != b || m.cur.fragment != "L1" {
+		t.Fatalf("reference opened %q at %q", m.cur.url, m.cur.fragment)
 	}
 }
 
