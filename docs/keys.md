@@ -7,7 +7,7 @@ A test checks that every key in that help screen appears here.
 
 | Key | Action |
 |---|---|
-| `o` | Open a URL, file or search. |
+| `o` | Open a URL, existing file or directory, or search. |
 | `O`, `ctrl+l` | Open, with the current URL filled in. |
 | `↑` `↓`, `tab` in the `o` prompt | Pick a history match. `enter` opens it. |
 | `H`, `backspace` | Back. The page comes from memory. |
@@ -28,8 +28,8 @@ A test checks that every key in that help screen appears here.
 | `W` in a diff | Hide or show whitespace-only changes. |
 | `J`, `K` | Next or previous commit in a local git range, or in a file's history after `D`. |
 | `p` | Pick a commit or version when available. |
-| `D` | Show local file or repository changes, or forge history on a forge file page. |
-| `gl` | Open local file history. |
+| `D` | Show local file or repository changes, or forge history on a forge file page. On a directory page, show all repository changes. |
+| `gl` | Open local file history, or history for the current directory. |
 
 ## Scroll
 

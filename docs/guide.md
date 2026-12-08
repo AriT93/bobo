@@ -22,7 +22,8 @@ file. `D` opens uncommitted changes for a local file, or the last commit that
 changed it when there are none. From there, `K` steps back through the file's
 commits and `J` forward, ending at the uncommitted changes. On a directory page
 `D` opens all repository changes; on a GitHub or Forgejo file page, `D` opens
-the forge history for that file. `gl` opens local file history. In cursor mode,
+the forge history for that file. `gl` opens local file or directory history.
+In cursor mode,
 `gb` opens the commit that last changed a source line in a local or forge file.
 Local PR branches can be
 compared with `git:range-diff/OLD_BASE..OLD_HEAD///NEW_BASE..NEW_HEAD`.
@@ -62,6 +63,7 @@ For scripts and coding agents, see [agents.md](agents.md).
 ```sh
 bobo https://go.dev/blog/go1.22   # a URL
 bobo notes/today.md               # a local file
+bobo .                            # the current directory
 bobo rust borrow checker          # anything else is a search
 bobo                              # start empty
 ```
@@ -69,6 +71,10 @@ bobo                              # start empty
 Press `o` to open a URL, file or search. `O` and `ctrl+l` fill in the
 current URL. Paste an `http` or `https` URL with no prompt open, and bobo
 opens it.
+
+An existing file or directory path opens locally, including `.`, `..`,
+`./subdir` and a bare name in the current directory. A name that does not
+exist remains a search.
 
 bobo loads the page in headless Chromium, so JavaScript runs. Then
 Readability extracts the article. This is the reader view. Press `r` for
@@ -111,7 +117,7 @@ overrides the variable and the file.
 
 ## Search
 
-Input that is not a URL, file or host becomes a search. The default
+Input that is not a URL, existing path or host becomes a search. The default
 engine is DuckDuckGo's HTML page. It works without JavaScript.
 
 Pick another engine with `-search URL`, `BOBO_SEARCH`, or `default` under

@@ -13,6 +13,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Existing directory paths, including `.` and `..`, open locally instead of as searches. `D` and `gl` work from a directory page.
+- `D` opens Forgejo file history after a sign-in redirect by using the requested forge URL.
 - `D`, `gl` and `gb` found no history for a file opened through a symlinked directory.
 
 ## [0.5.0] - 2026-12-07
