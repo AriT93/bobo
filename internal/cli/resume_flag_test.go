@@ -58,7 +58,7 @@ func TestLoadResumeTargetAndMissingIDNotice(t *testing.T) {
 		t.Fatalf("resume target = %q, notice=%q", url, notice)
 	}
 	url, notice = loadResumeTarget(store, "fedcba9876543210")
-	if url != "" || notice == "" {
+	if url != "" || notice != "no saved page for -resume fedcba9876543210" {
 		t.Fatalf("missing target = %q, notice=%q", url, notice)
 	}
 }

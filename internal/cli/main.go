@@ -253,6 +253,9 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 func loadResumeTarget(store *resumestore.Store, id string) (string, string) {
 	u, err := store.Load(id)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return "", "no saved page for -resume " + id
+		}
 		return "", "resume unavailable: " + err.Error()
 	}
 	return u, ""

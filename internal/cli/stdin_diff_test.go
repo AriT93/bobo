@@ -180,12 +180,14 @@ func TestResumeIDSkipsTTYLikeStdinStat(t *testing.T) {
 	called := false
 	stdinStat = func(*os.File) (os.FileInfo, error) { called = true; return nil, syscall.EINVAL }
 	t.Cleanup(func() { stdinStat = oldStat })
-	opts, err := parseOptions([]string{"-resume", "0123456789abcdef"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.stdinPending || opts.stdinDir != "" || called {
-		t.Fatalf("resume caused stdin read: pending=%v dir=%q statCalled=%v", opts.stdinPending, opts.stdinDir, called)
+	for _, id := range []string{"0123456789abcdef", "ffffffffffffffff"} {
+		opts, err := parseOptions([]string{"-resume", id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if opts.stdinPending || opts.stdinDir != "" || called {
+			t.Fatalf("resume %s caused stdin read: pending=%v dir=%q statCalled=%v", id, opts.stdinPending, opts.stdinDir, called)
+		}
 	}
 }
 
