@@ -121,14 +121,20 @@ func (m *Model) toggleLive() tea.Cmd {
 		m.setStatus("live stopped", false)
 		return nil
 	}
-	if m.cur == nil || m.cur.page == nil || m.cur.page.Cached || m.cfg.Cache.Offline ||
+	if m.cur == nil || m.cur.page == nil || m.cfg.Cache.Offline ||
 		!(strings.HasPrefix(m.cur.url, "http://") || strings.HasPrefix(m.cur.url, "https://")) {
-		m.setStatus("live unavailable for offline or cached pages", true)
+		m.setStatus("live unavailable for offline pages", true)
 		return nil
 	}
 	if _, ok := m.signIn(); !ok {
 		m.setStatus("live requires an active browser page", true)
 		return nil
+	}
+	if m.cur.page.Cached {
+		cmd := m.navigate(m.cur.url, true, false)
+		m.liveReloadSeq = m.seq
+		m.setStatus("loading fresh page for live mode", false)
+		return cmd
 	}
 	m.setStatus("live · waiting for changes", false)
 	return m.startPageWatch(true, time.Time{})

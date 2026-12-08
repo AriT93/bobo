@@ -243,6 +243,7 @@ type Model struct {
 	stdinPending        bool
 	failedArchiveTarget string
 	seq                 int
+	liveReloadSeq       int
 	cancel              context.CancelFunc
 	showHelp            bool
 	showInfo            bool     // i: page info overlay
@@ -409,6 +410,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		m.cancel()
 	}
 	m.stopWatch()
+	m.liveReloadSeq = 0
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
 	m.seq++
@@ -472,7 +474,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			if u, e := neturl.Parse(destination); e == nil && strings.HasSuffix(strings.TrimSuffix(u.Path, "/"), "/files") {
 				msg.fragment = "diff-file-0"
 			}
-			if !reload {
+			if !reload && !rule.Live {
 				page, err = cache.Lookup(destination, rule.WaitFor, false)
 			}
 			if page == nil && err == nil {
@@ -498,7 +500,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		}
 		if !local {
 			live, isBrowser := loader.(BrowserLoader)
-			bypass := reload || (isBrowser && live.B.Private())
+			bypass := reload || rule.Live || (isBrowser && live.B.Private())
 			page, err = cache.Lookup(destination, rule.WaitFor, bypass)
 		}
 		if !local && page == nil && err == nil {
@@ -518,7 +520,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 					bl.B.SetPDFLayout(pdfLayout)
 				}
 			}
-			page, err = loadWithSiteRule(ctx, activeLoader, destination, rule, reload)
+			page, err = loadWithSiteRule(ctx, activeLoader, destination, rule, reload || rule.Live)
 			if err == nil && ctx.Err() == nil {
 				cache.Save(destination, rule.WaitFor, page)
 			}
@@ -891,6 +893,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.seq != m.seq {
 			return m, nil // superseded
 		}
+		startLive := m.liveReloadSeq != 0 && msg.seq == m.liveReloadSeq
+		if startLive {
+			m.liveReloadSeq = 0
+		}
 		if msg.loader != nil && m.loader == nil {
 			m.loader = msg.loader
 		}
@@ -998,13 +1004,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.authNote = ""
 		}
 		m.jumpFragment()
-		if msg.action || msg.entry.rule.Live {
+		if msg.action || msg.entry.rule.Live || startLive {
 			if msg.clientRoute {
 				m.setStatus("client-side navigation captured", false)
 			}
 			// Sign-in pages go on by themselves: push approval, number
 			// challenges, popups.
-			if msg.entry.rule.Live {
+			if msg.entry.rule.Live || startLive {
 				return m, tea.Batch(statusCmd, m.toggleLive(), m.nextPrompt())
 			}
 			return m, tea.Batch(statusCmd, m.startWatch(), m.nextPrompt())

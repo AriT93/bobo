@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/pagecache"
+	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/siterules"
 )
 
@@ -23,6 +26,7 @@ type ssoBrowser struct {
 	inPopup     bool
 	allowed     []string
 	snapshots   int
+	loads       []string
 }
 
 func newSSOBrowser() *ssoBrowser {
@@ -49,6 +53,13 @@ func (f *ssoBrowser) next() (*browser.Page, error) {
 	}
 }
 func (f *ssoBrowser) Capture(context.Context, time.Duration) (*browser.Page, error) { return f.next() }
+func (f *ssoBrowser) Load(_ context.Context, url string) (*browser.Page, error) {
+	f.loads = append(f.loads, url)
+	p := *f.after
+	p.URL = url
+	p.Cached = false
+	return &p, nil
+}
 func (f *ssoBrowser) Snapshot(context.Context, time.Duration, time.Duration) (*browser.Page, error) {
 	f.snapshots++
 	return f.next()
@@ -231,6 +242,64 @@ func TestLiveWatchKeepsAbsoluteLineWhenDocumentGrows(t *testing.T) {
 	}
 	if got := m.cur.res.Plain[m.vp.YOffset()-m.headerLines()]; got != lineAtTop {
 		t.Fatalf("top line changed from %q to %q", lineAtTop, got)
+	}
+	m.stopWatch()
+}
+
+func TestLiveOnCachedPageReloadsAndKeepsPositionAndMode(t *testing.T) {
+	m, fb := ssoModel(t)
+	var body strings.Builder
+	for i := range 100 {
+		fmt.Fprintf(&body, "<p>line %d</p>", i)
+	}
+	e, err := siteEntry(page("https://example.com/log", body.String()), m.mode, siterules.Rule{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.page.Cached = true
+	e.mode = reader.Page
+	m.show(e, 0)
+	m.vp.SetYOffset(20)
+	fb.after = page(e.url, body.String()+"<p>fresh body</p>")
+
+	mm, cmd := m.Update(key("T"))
+	m = mm.(Model)
+	if !m.loading {
+		t.Fatal("T did not start a live reload")
+	}
+	mm, _ = m.Update(cmd())
+	m = mm.(Model)
+	if len(fb.loads) != 1 || m.cur.page.Cached || m.cur.mode != reader.Page || m.vp.YOffset() != 20 {
+		t.Fatalf("live reload lost fresh page, mode or position: cached=%v mode=%v y=%d", m.cur.page.Cached, m.cur.mode, m.vp.YOffset())
+	}
+	if !strings.Contains(m.cur.res.Plain[len(m.cur.res.Plain)-1], "fresh body") || m.watch == nil || !m.watch.live {
+		t.Fatal("fresh page was not shown in live mode")
+	}
+	m.stopWatch()
+}
+
+func TestLiveSiteRuleBypassesDiskCache(t *testing.T) {
+	const url = "https://example.com/actions/runs/42"
+	m, fb := ssoModel(t)
+	m.cfg.Cache = pagecache.Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxAge: time.Hour, MaxBytes: 1 << 20}
+	m.cfg.Cache.Save(url, "", page(url, "<p>stale cached body</p>"))
+	rules, err := siterules.Compile([]siterules.Spec{{MatchURL: `/actions/runs/`, Live: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.cfg.SiteRules = rules
+	fb.after = page(url, "<p>fresh live body</p>")
+
+	load := m.navigate(url, false, false)
+	mm, cmd := m.Update(load())
+	m = mm.(Model)
+	mm, _ = m.Update(cmd())
+	m = mm.(Model)
+	if len(fb.loads) != 1 || m.cur.page.Cached || m.watch == nil || !m.watch.live {
+		t.Fatalf("live rule used cached page or did not start: loads=%v cached=%v watch=%+v", fb.loads, m.cur.page.Cached, m.watch)
+	}
+	if !strings.Contains(strings.Join(m.cur.res.Plain, "\n"), "fresh live body") {
+		t.Fatal("live rule displayed the stale cache entry")
 	}
 	m.stopWatch()
 }
