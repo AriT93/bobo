@@ -298,10 +298,26 @@ documents.
 | `settle` | Maximum DOM quiet wait when there is no `wait_for`. `0s` is allowed. |
 | `select` | Keep only matching elements, in page view. |
 | `strip` | A list of CSS selectors to remove before extraction. |
+| `live` | Start following text and navigation changes after load. |
 
 Set exactly one of `match` and `match_url`. A `rewrite` result must be
 an absolute `http` or `https` URL without credentials. bobo applies it
 once, before redirects.
+
+Use live rules for pages that update themselves:
+
+```toml
+[[site]]
+match_url = "sidekiq"
+live = true
+
+[[site]]
+match_url = "/actions/runs/"
+live = true
+```
+
+These regular expressions match the URL patterns `*/sidekiq*` and
+`*/actions/runs/*`.
 
 `-page`, `-select`, `-wait-for` and `-settle` override the matching rule
 keys. `-settle` also overrides a rule's `wait_for`. `-wait-for=` clears

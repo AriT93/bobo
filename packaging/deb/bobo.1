@@ -23,6 +23,17 @@ for keys and
 .B q
 to quit.
 .PP
+Press
+.B T
+to follow live page changes. bobo refreshes text changes, reloads and
+client-side navigation at most once a second, keeps the reading position,
+and follows new lines from the bottom. Press T or esc to stop. Cached and
+offline pages cannot go live. A site rule can set
+.B live = true
+to start live mode on matching pages. The
+.B \-dump
+output does not stream updates.
+.PP
 bobo reads Markdown and Org with wrapped tables, numbered links and
 syntax-highlighted code. Source code files open with line numbers and
 syntax highlighting. Press

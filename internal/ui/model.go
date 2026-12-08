@@ -998,12 +998,15 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.authNote = ""
 		}
 		m.jumpFragment()
-		if msg.action {
+		if msg.action || msg.entry.rule.Live {
 			if msg.clientRoute {
 				m.setStatus("client-side navigation captured", false)
 			}
 			// Sign-in pages go on by themselves: push approval, number
 			// challenges, popups.
+			if msg.entry.rule.Live {
+				return m, tea.Batch(statusCmd, m.toggleLive(), m.nextPrompt())
+			}
 			return m, tea.Batch(statusCmd, m.startWatch(), m.nextPrompt())
 		}
 		return m, tea.Batch(statusCmd, m.nextPrompt())
@@ -1057,6 +1060,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.watch.frame++
+		if m.watch.live {
+			label := "waiting for changes"
+			if !m.watch.changed.IsZero() {
+				label = "updated " + time.Since(m.watch.changed).Round(time.Second).String() + " ago"
+			}
+			m.setStatus("live · "+label, false)
+		}
 		return m, m.watchTick()
 
 	case authRequestMsg:
@@ -1266,6 +1276,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch key {
+	case "T":
+		return m, m.toggleLive()
 	case "J", "K":
 		if m.cur != nil && m.cur.page != nil {
 			nav := m.cur.page.Doc.Meta
@@ -1367,8 +1379,13 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.cancelPending()
 			m.setStatus("cancelled", false)
 		} else if m.watch != nil {
+			wasLive := m.watch.live
 			m.stopWatch()
-			m.setStatus("stopped waiting for sign-in", false)
+			if wasLive {
+				m.setStatus("live stopped", false)
+			} else {
+				m.setStatus("stopped waiting for sign-in", false)
+			}
 		}
 		m.selected = 0
 		m.refresh()
@@ -1891,7 +1908,7 @@ func (m Model) View() tea.View {
 		if left == "" {
 			left = "? help"
 		}
-		if m.watch != nil {
+		if m.watch != nil && !m.watch.live {
 			left = spinnerFrames[m.watch.frame%len(spinnerFrames)] + " waiting for sign-in… (esc stops) · " + left
 		}
 		left = m.popupLabel() + left
@@ -1949,6 +1966,7 @@ const helpText = `Keys
   R                fetch fresh     r   toggle reader / page view
                    (online only)   (Markdown, Org, source, diff: formatted / raw; forge URLs toggle to web;
                                    PDF: reflowed / kept columns)
+  T                toggle live updates for this page
   J / K            next / previous commit in a pull request
   p                pick all changes, a commit, or changes since a version
   X                hand off a pull request review to gh or the web page
@@ -1957,7 +1975,7 @@ const helpText = `Keys
   C                export and open in Emacs (BOBO_EMACSCLIENT)
   \                toggle the source view of the captured DOM (search with /)
   S                save the captured DOM as HTML (asks for the path)
-  esc              cancel load, stop waiting for sign-in, clear selection
+  esc              cancel load, stop live updates or sign-in wait, clear selection
 
   j k  ↑ ↓         scroll a line
   space  b         page down / up   ctrl+d ctrl+u   half page

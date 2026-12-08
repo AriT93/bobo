@@ -21,6 +21,7 @@ type Spec struct {
 	WaitFor  string   `toml:"wait_for,omitempty" json:"wait_for,omitempty"`
 	Settle   string   `toml:"settle,omitempty" json:"settle,omitempty"`
 	Select   string   `toml:"select,omitempty" json:"select,omitempty"`
+	Live     bool     `toml:"live,omitempty" json:"live,omitempty"`
 	Strip    []string `toml:"strip,omitempty" json:"strip,omitempty"`
 }
 
@@ -37,6 +38,7 @@ type Rule struct {
 	ID         string
 	View       *reader.Mode
 	WaitFor    string
+	Live       bool
 	Settle     *time.Duration
 	Extraction reader.Extraction
 
@@ -60,7 +62,7 @@ func Compile(specs []Spec) (Rules, error) {
 }
 
 func compile(s Spec) (Rule, error) {
-	r := Rule{WaitFor: s.WaitFor}
+	r := Rule{WaitFor: s.WaitFor, Live: s.Live}
 	if (s.Match == "") == (s.MatchURL == "") {
 		return r, fmt.Errorf("match: set exactly one of match and match_url")
 	}
