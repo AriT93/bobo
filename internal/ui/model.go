@@ -166,7 +166,7 @@ type entry struct {
 	y         int
 	mode      reader.Mode
 	snapshot  archivedPage
-	requested string // original target of a navigation with an active rule
+	requested string // original target before redirects and site rules
 	rule      siterules.Rule
 	source    bool   // \ shows the captured DOM instead of the rendered view
 	fragment  string // URL fragment to show: an element id, or L42 / L42-L50 in source
@@ -508,9 +508,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		msg.entry, msg.err = siteEntry(page, mode, rule)
 		if msg.entry != nil {
 			msg.entry.snapshot = snapshot
-			if msg.entry.rule.ID != "" {
-				msg.entry.requested = ruleTarget
-			}
+			msg.entry.requested = ruleTarget
 		}
 		return msg
 	}
@@ -1355,7 +1353,11 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, m.togglePDFLayout()
 		}
 		if m.cur != nil {
-			if target, ok := toggleForgeURL(m.cur.url); ok {
+			forgeURL := m.cur.url
+			if _, ok := forge.ParseURL(forgeURL); !ok && m.cur.requested != "" {
+				forgeURL = m.cur.requested
+			}
+			if target, ok := toggleForgeURL(forgeURL); ok {
 				return m, m.load(target, false)
 			}
 			if m.cur.rule.Extraction.Select != nil {
@@ -1843,7 +1845,7 @@ Press ? for keys, q to quit.`
 
 const helpText = `Keys
 
-  o / O / ctrl+l   open URL (O and ctrl+l prefill the current URL)
+  o / O / ctrl+l   open URL, existing path or search (O and ctrl+l prefill)
                    up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward
   R                fetch fresh     r   toggle reader / page view
@@ -1875,7 +1877,8 @@ const helpText = `Keys
   W                hide / show whitespace-only diff changes
   J / K            next / previous commit in a git range or file history
   p                pick a local commit or PR version
-  D                show local changes or forge file history; gl opens local file history
+  D                show local changes or forge file history; on directories, all repo changes
+  gl               open local file or directory history
   enter            open the selected link or control
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels

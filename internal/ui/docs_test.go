@@ -120,3 +120,58 @@ func TestOpenPromptLoadsGitURL(t *testing.T) {
 		t.Fatalf("git URL prompt load: url=%v status=%q view=%s", m.cur, m.status, plainView(m))
 	}
 }
+
+func TestDirectoryPageChangesAndHistoryKeys(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	run := func(args ...string) {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	run("config", "user.name", "Test")
+	run("config", "user.email", "test@example.org")
+	run("config", "commit.gpgsign", "false")
+	writeFile(t, filepath.Join(dir, "file.txt"), "one\n")
+	run("add", "--", "file.txt")
+	run("commit", "-m", "first")
+	writeFile(t, filepath.Join(dir, "file.txt"), "two\n")
+
+	for _, tc := range []struct {
+		key, wantURL, wantText string
+	}{
+		{"D", "git:diff", "two"},
+		{"gl", "git:log", "first"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			m := New(Config{})
+			m.cur = mustEntry(t, fileURL(dir), "<p>directory</p>")
+			if tc.key == "D" {
+				mm, cmd := m.Update(tea.KeyPressMsg{Code: 'D', Text: "D"})
+				m = mm.(Model)
+				if cmd == nil {
+					t.Fatalf("D returned no command: %s", m.status)
+				}
+				mm, _ = m.Update(cmd())
+				m = mm.(Model)
+			} else {
+				cmd := m.localGitURL(true)
+				if cmd == nil {
+					t.Fatalf("gl returned no command: %s", m.status)
+				}
+				mm, _ := m.Update(cmd())
+				m = mm.(Model)
+			}
+			if m.cur == nil || !strings.HasPrefix(m.cur.url, tc.wantURL) || !strings.Contains(plainView(m), tc.wantText) {
+				t.Fatalf("page URL=%v view=%s status=%q", m.cur, plainView(m), m.status)
+			}
+		})
+	}
+}

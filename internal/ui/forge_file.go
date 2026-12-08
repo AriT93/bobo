@@ -14,7 +14,7 @@ func (m *Model) changesView() tea.Cmd {
 		m.setStatus("no changes view for this page", false)
 		return nil
 	}
-	if r, ok := forge.ParseURL(m.cur.url); ok && r.Kind == forge.KindFile {
+	if r, ok := m.currentForgeRef(); ok && r.Kind == forge.KindFile {
 		return m.forgeFileHistory(r)
 	}
 	if u, err := url.Parse(m.cur.url); err == nil && u.Scheme == "file" {
@@ -22,6 +22,19 @@ func (m *Model) changesView() tea.Cmd {
 	}
 	m.setStatus("no changes view for this page", false)
 	return nil
+}
+
+func (m *Model) currentForgeRef() (forge.Ref, bool) {
+	if m.cur == nil {
+		return forge.Ref{}, false
+	}
+	if r, ok := forge.ParseURL(m.cur.url); ok {
+		return r, true
+	}
+	if m.cur.requested != "" {
+		return forge.ParseURL(m.cur.requested)
+	}
+	return forge.Ref{}, false
 }
 
 func (m *Model) forgeFileHistory(r forge.Ref) tea.Cmd {
@@ -37,6 +50,11 @@ func (m *Model) forgeFileHistory(r forge.Ref) tea.Cmd {
 	m.loadingTo = "file history"
 	m.setStatus("loading file history…", false)
 	cfg, mode, raw := m.cfg.Forge, m.mode, m.cur.url
+	if requested := m.cur.requested; requested != "" {
+		if _, ok := forge.ParseURL(raw); !ok {
+			raw = requested
+		}
+	}
 	client := m.cfg.ForgeClient
 	return func() tea.Msg {
 		if client == nil {

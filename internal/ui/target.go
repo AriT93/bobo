@@ -60,7 +60,7 @@ func Normalize(in string) string {
 			return in
 		}
 	}
-	if p := expandHome(in); fileExists(p) {
+	if p := expandHome(in); pathExists(p) {
 		if abs, err := filepath.Abs(p); err == nil {
 			return (&url.URL{Scheme: "file", Path: abs}).String()
 		}
@@ -106,6 +106,11 @@ func expandHome(p string) string {
 func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
+}
+
+func pathExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
 }
 
 // fileLine matches "path:42" and "path:42-50" as compilers and grep print them.

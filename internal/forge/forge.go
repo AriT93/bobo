@@ -20,6 +20,8 @@ import (
 // MaxDiff is the largest diff text a call returns: 20 MiB.
 const MaxDiff = 20 << 20
 
+var tokenCommandTimeout = 20 * time.Second
+
 // Errors that callers can test with errors.Is. Each has a short message
 // that is safe to show to the user.
 var (
@@ -165,7 +167,7 @@ func For(ctx context.Context, host string, cfg Config) (Client, error) {
 		default:
 			if configured {
 				var err error
-				fjToken, err = forgejoToken(ctx, hc)
+				fjToken, err = forgejoToken(ctx, host, hc)
 				if err != nil {
 					return nil, fmt.Errorf("%s: %w", host, err)
 				}
@@ -188,7 +190,7 @@ func For(ctx context.Context, host string, cfg Config) (Client, error) {
 	case "forgejo":
 		if !fjTokenResolved {
 			var err error
-			fjToken, err = forgejoToken(ctx, hc)
+			fjToken, err = forgejoToken(ctx, host, hc)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", host, err)
 			}
@@ -212,7 +214,7 @@ func IsGitHub(ctx context.Context, host string, cfg Config) bool {
 	}
 	tok := ""
 	if configured {
-		tok, _ = forgejoToken(ctx, hc)
+		tok, _ = forgejoToken(ctx, host, hc)
 	}
 	return !probeForgejo(ctx, httpClient, "https://"+host, tok)
 }
@@ -236,7 +238,7 @@ func gitHubToken(ctx context.Context, host string, hc HostConfig) (string, error
 	if t := firstEnv(envs...); t != "" {
 		return t, nil
 	}
-	if t, err := configToken(ctx, hc); t != "" || err != nil {
+	if t, err := configToken(ctx, host, hc); t != "" || err != nil {
 		return t, err
 	}
 	if out, err := runCmd(ctx, "gh", "auth", "token", "--hostname", host); err == nil {
@@ -247,8 +249,8 @@ func gitHubToken(ctx context.Context, host string, hc HostConfig) (string, error
 
 // forgejoToken finds a Forgejo token: the host's token_env and
 // token_command, then FORGEJO_TOKEN.
-func forgejoToken(ctx context.Context, hc HostConfig) (string, error) {
-	if t, err := configToken(ctx, hc); t != "" || err != nil {
+func forgejoToken(ctx context.Context, host string, hc HostConfig) (string, error) {
+	if t, err := configToken(ctx, host, hc); t != "" || err != nil {
 		return t, err
 	}
 	return firstEnv("FORGEJO_TOKEN"), nil
@@ -264,20 +266,65 @@ func firstEnv(names ...string) string {
 }
 
 // configToken reads the token from the host's token_env or token_command.
-func configToken(ctx context.Context, hc HostConfig) (string, error) {
+func configToken(ctx context.Context, host string, hc HostConfig) (string, error) {
 	if hc.TokenEnv != "" {
 		if t := strings.TrimSpace(os.Getenv(hc.TokenEnv)); t != "" {
 			return t, nil
 		}
 	}
 	if len(hc.TokenCommand) > 0 {
-		out, err := runCmd(ctx, hc.TokenCommand[0], hc.TokenCommand[1:]...)
-		if err != nil {
-			return "", errors.New("token_command failed")
-		}
-		return strings.TrimSpace(string(out)), nil
+		return configuredTokenCommand(ctx, host, hc.TokenCommand)
 	}
 	return "", nil
+}
+
+var tokenCommands = struct {
+	sync.Mutex
+	values  map[string]string
+	pending map[string]chan struct{}
+}{values: make(map[string]string), pending: make(map[string]chan struct{})}
+
+func configuredTokenCommand(ctx context.Context, host string, command []string) (string, error) {
+	for {
+		tokenCommands.Lock()
+		if token, ok := tokenCommands.values[host]; ok {
+			tokenCommands.Unlock()
+			return token, nil
+		}
+		if wait, ok := tokenCommands.pending[host]; ok {
+			tokenCommands.Unlock()
+			select {
+			case <-wait:
+				continue
+			case <-ctx.Done():
+				return "", errors.New("token_command failed")
+			}
+		}
+		wait := make(chan struct{})
+		tokenCommands.pending[host] = wait
+		tokenCommands.Unlock()
+
+		cmdCtx, cancel := context.WithTimeout(ctx, tokenCommandTimeout)
+		out, err := runCmd(cmdCtx, command[0], command[1:]...)
+		cancel()
+
+		tokenCommands.Lock()
+		delete(tokenCommands.pending, host)
+		token := strings.TrimSpace(string(out))
+		if err == nil && token != "" {
+			tokenCommands.values[host] = token
+		}
+		close(wait)
+		tokenCommands.Unlock()
+
+		if err != nil {
+			if cmdCtx.Err() == context.DeadlineExceeded && ctx.Err() == nil {
+				return "", fmt.Errorf("token command timed out after 20s: unlock 1Password or check token_command")
+			}
+			return "", errors.New("token_command failed")
+		}
+		return token, nil
+	}
 }
 
 // ghHostsFile is the path of gh's hosts.yml. It is a variable so tests can
