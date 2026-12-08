@@ -202,7 +202,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	if opts.profile != "" {
 		resumeArgs = append(resumeArgs, "-profile", opts.profile)
 	}
-	terminalReports := term.IsTerminal(os.Stdout.Fd()) && (os.Getenv("TERM_PROGRAM") == "rex" || os.Getenv("TERMINFO_PST") == "1")
+	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && (os.Getenv("TERM_PROGRAM") == "rex" || os.Getenv("TERMINFO_PST") == "1")
 	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs,
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,

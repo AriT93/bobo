@@ -44,6 +44,7 @@ type settings struct {
 	pdfLayout                 setting
 	inbox, inboxViaEmacs      setting
 	waitLogin                 setting
+	terminalStatus            bool
 	secretsProvider           setting
 	diffPalette, diffProse    setting
 	localAccess               []string              // [sso] local_access
@@ -106,6 +107,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		forgeHosts[host] = forge.HostConfig{Type: hc.Type, TokenEnv: hc.TokenEnv, TokenCommand: hc.TokenCommand}
 	}
 	s := &settings{path: path, warnings: warnings, siteSpecs: f.Site, siteRules: rules, Forge: forgeHosts}
+	s.terminalStatus = g.TerminalStatus == nil || *g.TerminalStatus
 	if path != "" && !explicit {
 		if _, err := os.Stat(path); err != nil {
 			s.missing = true
