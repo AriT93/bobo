@@ -252,6 +252,44 @@ const captureInstrumentationJS = `(() => {
     const roots = [...document.querySelectorAll('#root,#app,#__next,[data-reactroot]')];
     window.__boboPendingHydrationRoot = document.scripts.length > 0 && roots.some(r => !r.innerText.trim());
   }, {once:true});
+  // Count fetch and XHR requests in flight, so a page that renders after
+  // its data arrives is not taken as settled while it shows "Loading".
+  window.__boboPendingRequests = 0;
+  window.__boboRequestDoneAt = 0;
+  const started = () => { window.__boboPendingRequests++; };
+  const finished = () => {
+    window.__boboPendingRequests = Math.max(0, window.__boboPendingRequests - 1);
+    window.__boboRequestDoneAt = performance.now();
+  };
+  if (window.fetch) {
+    const nativeFetch = window.fetch;
+    window.fetch = function(...args) {
+      // keepalive requests are beacons (analytics, logging): they never
+      // change the page, so do not wait for them.
+      const init = args[1] || {};
+      const req = args[0] instanceof Request ? args[0] : null;
+      if (init.keepalive || (req && req.keepalive)) {
+        return nativeFetch.apply(this, args);
+      }
+      started();
+      let p;
+      try { p = nativeFetch.apply(this, args); } catch (e) { finished(); throw e; }
+      // Count until the body is read too: most apps render after .json().
+      return p.then(r => {
+        const clone = r.clone();
+        clone.arrayBuffer().then(finished, finished);
+        return r;
+      }, e => { finished(); throw e; });
+    };
+  }
+  if (window.XMLHttpRequest) {
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function(...args) {
+      started();
+      this.addEventListener("loadend", finished, {once:true});
+      try { return send.apply(this, args); } catch (e) { finished(); throw e; }
+    };
+  }
   if (window.IntersectionObserver) {
     const NativeObserver = window.IntersectionObserver;
     window.IntersectionObserver = new Proxy(NativeObserver, {
@@ -884,6 +922,8 @@ func waitSettled(ctx context.Context, settle time.Duration, nav *navState) bool 
 			Mutation    float64 `json:"mutation"`
 			Now         float64 `json:"now"`
 			PendingRoot bool    `json:"pendingRoot"`
+			Requests    int     `json:"requests"`
+			RequestDone float64 `json:"requestDone"`
 		}](`(() => {
  const roots = [...document.querySelectorAll('#root,#app,#__next,[data-reactroot]')];
  return {
@@ -891,7 +931,9 @@ func waitSettled(ctx context.Context, settle time.Duration, nav *navState) bool 
    load: window.__boboLoadTime || 0,
    mutation: window.__boboTextMutationAt || 0,
    now: performance.now(),
-   pendingRoot: !!window.__boboPendingHydrationRoot || (document.scripts.length > 0 && roots.some(r => !r.innerText.trim()))
+   pendingRoot: !!window.__boboPendingHydrationRoot || (document.scripts.length > 0 && roots.some(r => !r.innerText.trim())),
+   requests: window.__boboPendingRequests || 0,
+   requestDone: window.__boboRequestDoneAt || 0
  };
 })()`))
 		if err != nil {
@@ -906,6 +948,11 @@ func waitSettled(ctx context.Context, settle time.Duration, nav *navState) bool 
 				return false
 			}
 			navigationWindowElapsed := state.Now-state.Load >= float64(navigationWindow/time.Millisecond)
+			// A fetch or XHR in flight, or one that just finished, may still
+			// render: wait for it and for the render that follows.
+			if state.Requests > 0 || (state.RequestDone > 0 && state.Now-state.RequestDone < float64(quiet/time.Millisecond)) {
+				loading = true
+			}
 			if !loading && !state.PendingRoot && state.Mutation <= state.Load && navigationWindowElapsed {
 				return true
 			}
