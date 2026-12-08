@@ -22,6 +22,13 @@ func TestResumeExample(t *testing.T) {
 	}
 }
 
+func TestResumeUsesOpaqueIDNotPageURL(t *testing.T) {
+	got := Resume([]string{"bobo", "-resume", "0123456789abcdef", "-profile", "default"}, 123, time.Unix(10, 0), "dummy-token-replace-me")
+	if strings.Contains(got, "example.com") || !strings.Contains(got, "LXJlc3VtZQ==,MDEyMzQ1Njc4OWFiY2RlZg==") {
+		t.Fatalf("resume report = %q", got)
+	}
+}
+
 func TestResumeNoToken(t *testing.T) {
 	if got := Resume([]string{"bobo", "https://example.org"}, 1, time.Unix(1, 0), ""); got != "" {
 		t.Fatal(got)

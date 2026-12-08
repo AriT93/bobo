@@ -218,8 +218,8 @@ func TestProfileSettingPrecedenceForResumeArgv(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := resumeArgv(cfg.profile.value)
-			if !reflect.DeepEqual(got, []string{"bobo", "-profile", tc.want}) {
+			got := resumeArgv(cfg.profile.value, "0123456789abcdef")
+			if !reflect.DeepEqual(got, []string{"bobo", "-resume", "0123456789abcdef", "-profile", tc.want}) {
 				t.Fatalf("resume argv = %q", got)
 			}
 		})

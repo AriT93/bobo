@@ -20,6 +20,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
+	resumestore "git.turetzky.org/ari/bobo/internal/resume"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/tour"
@@ -52,6 +53,8 @@ type options struct {
 	completion string // the spec -completion prints
 
 	statePath        string
+	resumeID         string
+	resumeNotice     string
 	clearHistory     bool
 	browser          browser.Options
 	logPath, profile string
@@ -106,6 +109,7 @@ func parseOptions(args []string) (options, error) {
 
 		waitLogin    = flag.Duration("wait-login", defaultWaitLogin, "watch a sign-in page this long for script navigations (TUI), and the default for -do waitnav; $BOBO_WAIT_LOGIN")
 		page         = flag.Bool("page", false, "start in page view (overrides the site rule’s view)")
+		resumeID     = flag.String("resume", "", "resume the last bobo page reported under this ID")
 		center       = flag.Bool("center", false, "center the text column in the interactive reader; $BOBO_CENTER")
 		pdfLayout    = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
 		pagesArg     = flag.String("pages", "", "with -dump on a PDF, extract pages N or N-M")
@@ -335,6 +339,14 @@ func parseOptions(args []string) (options, error) {
 		return options{}, cliError{2, fmt.Errorf("-urls-from cannot be combined with URL arguments")}
 	}
 	target := strings.Join(flag.Args(), " ")
+	if set["resume"] {
+		if !resumestore.ValidID(*resumeID) {
+			return options{}, cliError{2, fmt.Errorf("-resume ID must be 16 lowercase hex characters")}
+		}
+		if target != "" {
+			return options{}, cliError{2, fmt.Errorf("-resume cannot be combined with a URL")}
+		}
+	}
 	var batch []string
 	stdinDir := ""
 	keepStdinDir := false
@@ -420,6 +432,7 @@ func parseOptions(args []string) (options, error) {
 		target: target, batch: batch, width: *width, view: mode,
 		timeout: *timeout, settle: *settle, waitFor: *waitFor, waitLogin: *waitLogin,
 		private: *private, offline: *offline, center: *center, colors: colors,
+		resumeID:    *resumeID,
 		yankMarkers: *yankMarkers, startTour: *tourStart, siteOverrides: siteOverrides,
 		stdinDir:     stdinDir,
 		stdinPending: stdinPending,

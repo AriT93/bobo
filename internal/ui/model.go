@@ -38,6 +38,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
+	resumestore "git.turetzky.org/ari/bobo/internal/resume"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/termstatus"
@@ -108,6 +109,9 @@ type Config struct {
 	TerminalStatus bool
 	ResumeArgs     []string
 	Private        bool
+	ResumeID       string
+	ResumeDir      string
+	ResumeNotice   string
 	// History records visits and reading positions across runs and feeds
 	// open-prompt completion. Nil (private mode) disables both.
 	History *history.Store
@@ -318,6 +322,9 @@ func New(cfg Config) Model {
 	if cfg.StdinReader != nil && cfg.StartURL == "" {
 		m.stdinReader, m.stdinDir, m.stdinPending = cfg.StdinReader, cfg.StdinDir, true
 		m.loading, m.loadingTo = true, "reading from stdin"
+	}
+	if cfg.ResumeNotice != "" {
+		m.setStatus(cfg.ResumeNotice, true)
 	}
 	m.vp.MouseWheelEnabled = true
 	return m
@@ -908,9 +915,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus(status, true)
 			return m, statusCmd
 		}
+		if !m.cfg.Private && msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
+			if m.cfg.ResumeDir != "" && m.cfg.ResumeID != "" {
+				_ = resumestore.New(m.cfg.ResumeDir).Save(m.cfg.ResumeID, termstatus.SafeURL(msg.entry.url))
+			}
+		}
 		if m.cfg.TerminalStatus && !m.cfg.Private && msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
-			args := append(append([]string(nil), m.cfg.ResumeArgs...), termstatus.SafeURL(msg.entry.url))
-			if report := termstatus.Resume(args, os.Getpid(), time.Now(), termstatus.DefaultToken()); report != "" {
+			if report := termstatus.Resume(m.cfg.ResumeArgs, os.Getpid(), time.Now(), termstatus.DefaultToken()); report != "" {
 				statusCmd = tea.Batch(statusCmd, tea.Println(report))
 			}
 		}
@@ -1275,6 +1286,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		m.savePosition()
 		m.img.deleteAll()
+		if !m.cfg.Private && m.cfg.ResumeDir != "" && m.cfg.ResumeID != "" {
+			_ = resumestore.New(m.cfg.ResumeDir).Delete(m.cfg.ResumeID)
+		}
 		if m.cfg.TerminalStatus {
 			return m, tea.Batch(tea.Println(termstatus.Status("idle", "")+termstatus.Clear(os.Getpid(), time.Now(), termstatus.DefaultToken())), tea.Quit)
 		}

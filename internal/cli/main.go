@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,6 +34,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/pdf"
 	"git.turetzky.org/ari/bobo/internal/reader"
+	resumestore "git.turetzky.org/ari/bobo/internal/resume"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/termstatus"
@@ -168,6 +170,32 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 
 func runTUI(opts options, bopts browser.Options, archives archive.Client) error {
 	cfg := opts.cfg
+	resumeDir := ""
+	if !opts.private {
+		stateDir, err := history.StateDir()
+		if err != nil {
+			return err
+		}
+		resumeDir = filepath.Join(stateDir, "resume")
+		store := resumestore.New(resumeDir)
+		if err := store.Prune(time.Now()); err != nil {
+			return err
+		}
+		if opts.resumeID != "" {
+			url, err := store.Load(opts.resumeID)
+			if err != nil {
+				opts.resumeNotice = "resume unavailable: " + err.Error()
+			} else {
+				opts.target = url
+			}
+		}
+		if opts.resumeID == "" {
+			opts.resumeID, err = resumestore.NewID()
+			if err != nil {
+				return err
+			}
+		}
+	}
 	broker := ui.NewAuthBroker()
 	bopts.Auth, bopts.AuthBlocked = broker.Handle, broker.Blocked
 	uiEvents := ui.NewEventBroker()
@@ -199,9 +227,9 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	if opts.stdinPending && opts.target == "" {
 		stdinReader = os.Stdin
 	}
-	resumeArgs := resumeArgv(opts.profile)
+	resumeArgs := resumeArgv(opts.profile, opts.resumeID)
 	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && termstatus.SupportsStatus()
-	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, Private: opts.private,
+	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
@@ -222,8 +250,8 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	return err
 }
 
-func resumeArgv(profile string) []string {
-	argv := []string{"bobo"}
+func resumeArgv(profile, id string) []string {
+	argv := []string{"bobo", "-resume", id}
 	if profile != "" {
 		argv = append(argv, "-profile", profile)
 	}
