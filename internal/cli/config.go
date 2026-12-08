@@ -162,7 +162,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		return nil, cliError{2, fmt.Errorf("BOBO_CENTER: expected a boolean, got %q", s.center.value)}
 	}
 	s.center.value = strconv.FormatBool(center)
-	s.profile = pick(set["profile"], fv.profile, "", getenv, g.Profile, "")
+	s.profile = pick(set["profile"], fv.profile, "BOBO_PROFILE", getenv, g.Profile, "")
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
 	var cfgPDFLayout *string

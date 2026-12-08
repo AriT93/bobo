@@ -28,6 +28,16 @@ func TestResumeNoToken(t *testing.T) {
 	}
 }
 
+func TestPrivateSessionClearsAndNeverRegistersResume(t *testing.T) {
+	got := SessionResume(true, []string{"bobo", "https://private.example/"}, 123, time.Unix(10, 0), "dummy-token-replace-me")
+	if !strings.Contains(got, ":clear=1:") || strings.Contains(got, "private.example") || strings.Contains(got, ":argv=") {
+		t.Fatalf("private session report = %q", got)
+	}
+	if got := SessionResume(true, []string{"bobo"}, 123, time.Unix(10, 0), ""); got != "" {
+		t.Fatalf("private clear without token = %q", got)
+	}
+}
+
 func TestSafeURL(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"https://user:pass@example.org/a", "https://example.org/a"},

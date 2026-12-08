@@ -107,6 +107,7 @@ type Config struct {
 	YankMarkers    bool // retain numbered link markers in visual yanks
 	TerminalStatus bool
 	ResumeArgs     []string
+	Private        bool
 	// History records visits and reading positions across runs and feeds
 	// open-prompt completion. Nil (private mode) disables both.
 	History *history.Store
@@ -330,6 +331,11 @@ func (m Model) Init() tea.Cmd {
 	}
 	if m.cfg.Events != nil {
 		probe = tea.Batch(probe, m.cfg.Events.wait())
+	}
+	if m.cfg.TerminalStatus && m.cfg.Private {
+		if clear := termstatus.Clear(os.Getpid(), time.Now(), termstatus.DefaultToken()); clear != "" {
+			probe = tea.Batch(tea.Println(clear), probe)
+		}
 	}
 	if m.cfg.StartTour {
 		return tea.Batch(probe, func() tea.Msg { return tourStartMsg{} })
@@ -902,7 +908,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus(status, true)
 			return m, statusCmd
 		}
-		if m.cfg.TerminalStatus && msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
+		if m.cfg.TerminalStatus && !m.cfg.Private && msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
 			args := append(append([]string(nil), m.cfg.ResumeArgs...), termstatus.SafeURL(msg.entry.url))
 			if report := termstatus.Resume(args, os.Getpid(), time.Now(), termstatus.DefaultToken()); report != "" {
 				statusCmd = tea.Batch(statusCmd, tea.Println(report))

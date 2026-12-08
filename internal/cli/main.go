@@ -199,12 +199,9 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	if opts.stdinPending && opts.target == "" {
 		stdinReader = os.Stdin
 	}
-	resumeArgs := []string{"bobo"}
-	if opts.profile != "" {
-		resumeArgs = append(resumeArgs, "-profile", opts.profile)
-	}
+	resumeArgs := resumeArgv(opts.profile)
 	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && termstatus.SupportsStatus()
-	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs,
+	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, Private: opts.private,
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
@@ -223,6 +220,14 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	cancelLogin()
 	owner.Close()
 	return err
+}
+
+func resumeArgv(profile string) []string {
+	argv := []string{"bobo"}
+	if profile != "" {
+		argv = append(argv, "-profile", profile)
+	}
+	return argv
 }
 
 // openHistory returns the TUI's history store, compacted, or nil when

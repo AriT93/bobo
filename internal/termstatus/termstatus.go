@@ -45,6 +45,15 @@ func Clear(pid int, now time.Time, token string) string {
 	return "\x1b]7577;" + body + fmt.Sprintf(":mac=%x", sum) + "\x1b\\"
 }
 
+// SessionResume returns a resume report for a normal session or clears an
+// earlier report when the current session is private.
+func SessionResume(private bool, argv []string, pid int, now time.Time, token string) string {
+	if private {
+		return Clear(pid, now, token)
+	}
+	return Resume(argv, pid, now, token)
+}
+
 // SafeURL removes credentials and query strings containing credential-like keys.
 func SafeURL(raw string) string {
 	u, err := url.Parse(raw)

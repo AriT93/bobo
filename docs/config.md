@@ -28,7 +28,7 @@ images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
 colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
 width = 80             # maximum text width; -width
 center = false         # center the interactive text column; -center / BOBO_CENTER
-profile = ""           # cookie directory, "default", or "" for none; -profile
+profile = ""           # cookie directory, "default", or "" for none; -profile, $BOBO_PROFILE
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
 pdf_layout = false     # keep PDF columns; -pdf-layout, $BOBO_PDF_LAYOUT
@@ -104,7 +104,7 @@ directory.
 | `colors` | string | `"auto"` | `-colors` | `BOBO_COLORS` | Color depth: `auto`, `truecolor`, `256`, `16` or `none`. |
 | `width` | integer | `80` | `-width` | none | Maximum text width. Must be positive. |
 | `center` | boolean | `false` | `-center` | `BOBO_CENTER` | Center the text column in the interactive reader. |
-| `profile` | string | `""` | `-profile` | none | Cookie directory. `"default"` is `$XDG_STATE_HOME/bobo/profile`. An empty value uses the default directory for `-login` and a fresh profile for normal browsing. |
+| `profile` | string | `""` | `-profile` | `BOBO_PROFILE` | Cookie directory. `"default"` is `$XDG_STATE_HOME/bobo/profile`. An empty value uses the default directory for `-login` and a fresh profile for normal browsing. |
 | `export_dir` | string | `""` | none | `BOBO_EXPORT_DIR` | Where `E`, `C`, `S` and `-format org` save. Empty is the current directory. |
 | `emacsclient` | string | `""` | none | `BOBO_EMACSCLIENT` | The emacsclient command for `C` and `-capture`. |
 | `pdf_layout` | boolean | `false` | `-pdf-layout` | `BOBO_PDF_LAYOUT` | Keep PDF columns and tables. By default PDF text reflows. |
