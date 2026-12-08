@@ -311,6 +311,9 @@ func New(cfg Config) Model {
 		img:          newImageState(cfg.Images, cfg.ImageFetcher),
 		tourLen:      cfg.Tour.Len(),
 	}
+	if f, ok := cfg.StdinReader.(*os.File); ok && f == nil {
+		cfg.StdinReader = nil // a typed nil is not a document
+	}
 	if cfg.StdinReader != nil && cfg.StartURL == "" {
 		m.stdinReader, m.stdinDir, m.stdinPending = cfg.StdinReader, cfg.StdinDir, true
 		m.loading, m.loadingTo = true, "reading from stdin"

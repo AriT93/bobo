@@ -193,7 +193,9 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	servers := &lsp.Manager{Servers: cfg.lsp, Log: bopts.Log}
 	defer servers.Close()
 	forgeCfg := forge.Config{Hosts: cfg.Forge}
-	var stdinReader *os.File
+	// Keep the interface nil unless stdin is the document: a nil *os.File in
+	// an io.ReadCloser is not a nil interface, and the UI would read it.
+	var stdinReader io.ReadCloser
 	if opts.stdinPending && opts.target == "" {
 		stdinReader = os.Stdin
 	}
