@@ -12,14 +12,23 @@ import (
 func TestSourceImportRegexes(t *testing.T) {
 	cases := []struct{ lang, text, want string }{
 		{"go", "import \"net/http\"", "net/http"},
+		{"go", "import tea \"charm.land/bubbletea/v2\"", "charm.land/bubbletea/v2"},
+		{"go", "import . \"x\"", "x"},
+		{"go", "import _ \"x\"", "x"},
 		{"go", "\t\"fmt\"", "fmt"},
 		{"c", "#include <stdio.h>", "stdio.h"},
 		{"cpp", "# include \"local.h\"", "local.h"},
 		{"python", "from package.module import item", "package.module"},
 		{"python", "import os.path", "os.path"},
+		{"python", "import x as y", "x"},
+		{"python", "from a.b import c", "a.b"},
 		{"js", "import value from './value.js'", "./value.js"},
+		{"js", "import * as x from \"y\"", "y"},
+		{"js", "import {a} from \"y\"", "y"},
 		{"ts", "export { value } from './value'", "./value"},
+		{"ts", "import {a} from \"y\"", "y"},
 		{"rust", "use std::io;", "std::io"},
+		{"rust", "use a::b as c;", "a::b"},
 	}
 	for _, tc := range cases {
 		got := sourceImports(tc.lang, tc.text)
@@ -29,6 +38,29 @@ func TestSourceImportRegexes(t *testing.T) {
 	}
 	if got := sourceImports("go", "x := \"not import\""); len(got) != 0 {
 		t.Errorf("non-import matched: %+v", got)
+	}
+}
+
+func TestAliasedImportLinesRenderLinks(t *testing.T) {
+	cases := []struct{ ext, source string }{
+		{".go", "package p\nimport tea \"charm.land/bubbletea/v2\"\n"},
+		{".go", "package p\nimport . \"x\"\n"},
+		{".go", "package p\nimport _ \"x\"\n"},
+		{".py", "import x as y\n"},
+		{".py", "from a.b import c\n"},
+		{".js", "import * as x from \"y\";\n"},
+		{".js", "import {a} from \"y\";\n"},
+		{".ts", "import * as x from \"y\";\n"},
+		{".ts", "import {a} from \"y\";\n"},
+		{".rs", "use a::b as c;\n"},
+	}
+	for i, tc := range cases {
+		path := filepath.Join(t.TempDir(), "source"+tc.ext)
+		writeFile(t, path, tc.source)
+		m := codeModel(t, fileURL(path))
+		if len(m.cur.res.Links) != 1 {
+			t.Errorf("case %d (%s): links = %+v", i, tc.source, m.cur.res.Links)
+		}
 	}
 }
 

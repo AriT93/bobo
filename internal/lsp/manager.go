@@ -72,6 +72,15 @@ func (m *Manager) server(lang string) (Server, bool) {
 	return s, ok
 }
 
+// WorkspaceRoot returns the workspace root configured for lang and path.
+func (m *Manager) WorkspaceRoot(lang, path string) string {
+	s, ok := m.server(lang)
+	if !ok {
+		return filepath.Dir(path)
+	}
+	return Root(path, s.Markers)
+}
+
 // client returns the running server for path, starting it if needed.
 func (m *Manager) client(ctx context.Context, lang, path string) (*Client, Server, error) {
 	s, ok := m.server(lang)

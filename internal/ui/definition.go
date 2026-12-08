@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	stdhtml "html"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,14 +11,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/lsp"
 	"git.turetzky.org/ari/bobo/internal/reader"
-	"git.turetzky.org/ari/bobo/internal/render"
-	"golang.org/x/net/html"
 )
 
 // definitionTimeout covers a server's first start, when gopls or clangd
@@ -157,10 +155,21 @@ func (m *Model) showReferences(msg referencesMsg) {
 		groups[path] = append(groups[path], loc)
 	}
 	sort.Strings(paths)
+	name := m.sourceNameAtCursor()
 	var body strings.Builder
-	body.WriteString("<h1>References</h1>")
+	fmt.Fprintf(&body, "# References: %s\n\n", escapeMarkdown(name))
+	root := ""
+	if m.cfg.LSP != nil {
+		root = m.cfg.LSP.WorkspaceRoot(m.cur.res.Lang(), lspPath(m.cur.url))
+	}
 	for _, path := range paths {
-		body.WriteString("<h2>" + stdhtml.EscapeString(path) + "</h2>")
+		displayPath := path
+		if rel, err := filepath.Rel(root, path); root != "" && err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			displayPath = filepath.ToSlash(rel)
+		} else {
+			displayPath = filepath.ToSlash(path)
+		}
+		fmt.Fprintf(&body, "## %s\n\n", escapeMarkdown(displayPath))
 		lines := readSourceLines(path)
 		for _, loc := range groups[path] {
 			line := loc.Range.Start.Line + 1
@@ -168,24 +177,86 @@ func (m *Model) showReferences(msg referencesMsg) {
 			if line > 0 && line <= len(lines) {
 				text = strings.TrimSpace(lines[line-1])
 			}
-			base := (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String()
-			target := base + "#L" + strconv.Itoa(line)
-			label := fmt.Sprintf("%s:%d", filepath.ToSlash(path), line)
-			body.WriteString("<p><a href=\"" + stdhtml.EscapeString(target) + "\">" + stdhtml.EscapeString(label) + "</a> " + stdhtml.EscapeString(text) + "</p>")
+			relative, relErr := filepath.Rel(filepath.Dir(lspPath(m.cur.url)), path)
+			if relErr != nil {
+				relative = path
+			}
+			targetPath := (&url.URL{Path: filepath.ToSlash(relative)}).EscapedPath()
+			target := targetPath + "#L" + strconv.Itoa(line)
+			fmt.Fprintf(&body, "- [line %d · %s](%s)\n", line, escapeMarkdown(text), target)
 		}
+		body.WriteByte('\n')
 	}
-	root, err := html.Parse(strings.NewReader(body.String()))
+	base, _ := url.Parse(m.cur.url)
+	markup, info, err := docs.Load(docs.Markdown, []byte(body.String()), base)
 	if err != nil {
 		m.setStatus("references: "+err.Error(), true)
 		return
 	}
-	m.refsPage = render.Render(root, render.Options{Width: m.textWidth()})
+	parsed, err := reader.ParseDocument(markup, m.cur.url, "References: "+name, info)
+	if err != nil {
+		m.setStatus("references: "+err.Error(), true)
+		return
+	}
+	m.refsPage = parsed.RenderView(reader.Reader, m.textWidth(), m.width-m.textLeft(), nil, m.profile).Doc
 	m.cur.res = &reader.Result{Doc: m.refsPage, Mode: m.cur.mode}
 	m.visual = visualSelection{}
 	m.selected = 0
 	m.refresh()
 	m.vp.GotoTop()
 	m.setStatus("references · H returns", false)
+}
+
+func escapeMarkdown(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if strings.ContainsRune(`\\`+"`*_{}[]()#+-.!|>", r) {
+			b.WriteRune('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func (m *Model) sourceNameAtCursor() string {
+	if m.cur == nil || m.cur.res == nil {
+		return "symbol"
+	}
+	pos, err := m.sourcePosition(m.visual.cursor.line, m.visual.cursor.col)
+	if err != nil {
+		return "symbol"
+	}
+	lines := strings.Split(strings.ReplaceAll(m.cur.res.Source(), "\r\n", "\n"), "\n")
+	if pos.Line < 0 || pos.Line >= len(lines) {
+		return "symbol"
+	}
+	runes := []rune(lines[pos.Line])
+	idx, units := len(runes), 0
+	for i, r := range runes {
+		if units >= pos.Character {
+			idx = i
+			break
+		}
+		units += 1
+		if r > 0xffff {
+			units++
+		}
+	}
+	if idx == len(runes) && len(runes) > 0 {
+		idx--
+	}
+	ident := func(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
+	if len(runes) == 0 || !ident(runes[idx]) {
+		return "symbol"
+	}
+	lo, hi := idx, idx+1
+	for lo > 0 && ident(runes[lo-1]) {
+		lo--
+	}
+	for hi < len(runes) && ident(runes[hi]) {
+		hi++
+	}
+	return string(runes[lo:hi])
 }
 
 func readSourceLines(path string) []string {

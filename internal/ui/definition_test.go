@@ -139,13 +139,16 @@ func TestReferencesPageFromFakeLSP(t *testing.T) {
 		t.Fatalf("references page missing: %q", m.status)
 	}
 	if len(m.cur.res.Links) != 2 {
-		t.Fatalf("links = %+v", m.cur.res.Links)
+		t.Fatalf("links = %+v; text: %q", m.cur.res.Links, strings.Join(m.cur.res.Plain, "\n"))
 	}
 	joined := strings.Join(m.cur.res.Plain, "\n")
-	for _, want := range []string{"a.go:2", "func target() {}", "b.go:1", "package b"} {
+	for _, want := range []string{"References: target", "a.go", "line 2 · func target() {}", "b.go", "line 1 · package b"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("references page missing %q:\n%s", want, joined)
 		}
+	}
+	if strings.Contains(joined, "# References") || strings.Contains(joined, "##") {
+		t.Errorf("references page contains raw Markdown:\n%s", joined)
 	}
 	if !strings.HasSuffix(m.cur.res.Links[1].URL, "b.go#L1") {
 		t.Errorf("second reference URL = %q", m.cur.res.Links[1].URL)
