@@ -176,6 +176,26 @@ default = "https://cfg.example.org/?q=%s"
 	}
 }
 
+func TestTerminalStatusDefaultAndOverride(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want bool
+	}{
+		{"", true},
+		{"[general]\nterminal_status = false\n", false},
+		{"[general]\nterminal_status = true\n", true},
+	} {
+		p := writeConfig(t, tc.body)
+		cfg, err := loadSettings(map[string]bool{"config": true}, flagValues{config: p}, os.Getenv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.terminalStatus != tc.want {
+			t.Errorf("terminal_status for %q = %v", tc.body, cfg.terminalStatus)
+		}
+	}
+}
+
 func TestDiffProseSetting(t *testing.T) {
 	t.Cleanup(func() { docs.SetDiffProse(true) })
 	for _, tc := range []struct{ body, want, source string }{

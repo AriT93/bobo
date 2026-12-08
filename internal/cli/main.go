@@ -35,6 +35,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
+	"git.turetzky.org/ari/bobo/internal/termstatus"
 	"git.turetzky.org/ari/bobo/internal/tour"
 	"git.turetzky.org/ari/bobo/internal/ui"
 	"git.turetzky.org/ari/bobo/internal/warm"
@@ -202,7 +203,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	if opts.profile != "" {
 		resumeArgs = append(resumeArgs, "-profile", opts.profile)
 	}
-	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && (os.Getenv("TERM_PROGRAM") == "rex" || os.Getenv("TERMINFO_PST") == "1")
+	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && termstatus.SupportsStatus()
 	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs,
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,

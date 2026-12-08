@@ -1269,6 +1269,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		m.savePosition()
 		m.img.deleteAll()
+		if m.cfg.TerminalStatus {
+			return m, tea.Batch(tea.Println(termstatus.Status("idle", "")+termstatus.Clear(os.Getpid(), time.Now(), termstatus.DefaultToken())), tea.Quit)
+		}
 		return m, tea.Quit
 	case "i":
 		m.openInfo()
@@ -1937,6 +1940,8 @@ Input that is not a URL or file opens a web search.
 Markdown and Org format headings, tables and code. -colors controls highlighting.
 PDFs need Poppler. Use -pdf-layout to keep columns.
 Reopened pages resume where you stopped; -private turns history off.
+Supporting terminals show page loading and can reopen the last page after restart.
+Set [general] terminal_status = false to turn terminal reports off.
 A [rule: …] label shows the matching [[site]] rule from config.toml.
 
 CLI dumps

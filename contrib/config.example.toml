@@ -4,6 +4,7 @@
 # Run `bobo -print-config` to see the values in use and where each came from.
 
 [general]
+terminal_status = true # report load and resume state to supporting terminals
 images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
 colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
 width = 80             # maximum text width; -width

@@ -146,6 +146,12 @@ History skips `-dump` runs and URLs with a user name or password.
 `-private` or `BOBO_PRIVATE=1` turns history off. Then bobo reads and
 writes nothing.
 
+In a supporting terminal, bobo reports when a page is loading and the last
+page it can reopen after a terminal restart. Resume reports require the
+terminal's `OSC7577_TOKEN`. bobo removes URL credentials and omits query
+strings that contain likely secrets. Set `[general] terminal_status = false`
+to turn both reports off.
+
 ## The tour
 
 The tour is a read-later queue. You read it oldest first. The file is

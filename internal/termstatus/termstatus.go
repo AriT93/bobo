@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/xo/terminfo"
 )
 
 func Status(state, reason string) string {
@@ -30,6 +32,15 @@ func Resume(argv []string, pid int, now time.Time, token string) string {
 		args[i] = base64.StdEncoding.EncodeToString([]byte(a))
 	}
 	body := fmt.Sprintf("pid=%d:time=%d:argv=%s", pid, now.Unix(), strings.Join(args, ","))
+	sum := sha256.Sum256([]byte(body + ":" + token))
+	return "\x1b]7577;" + body + fmt.Sprintf(":mac=%x", sum) + "\x1b\\"
+}
+
+func Clear(pid int, now time.Time, token string) string {
+	if token == "" || pid <= 0 {
+		return ""
+	}
+	body := fmt.Sprintf("pid=%d:time=%d:clear=1", pid, now.Unix())
 	sum := sha256.Sum256([]byte(body + ":" + token))
 	return "\x1b]7577;" + body + fmt.Sprintf(":mac=%x", sum) + "\x1b\\"
 }
@@ -61,6 +72,17 @@ func Allowed(stdoutIsTerminal bool, enabled bool, mode string, getenv func(strin
 }
 
 func DefaultToken() string { return os.Getenv("OSC7577_TOKEN") }
+
+func SupportsStatus() bool {
+	if os.Getenv("TERM_PROGRAM") == "rex" {
+		return true
+	}
+	ti, err := terminfo.LoadFromEnv()
+	if err != nil {
+		return false
+	}
+	return len(ti.ExtStringCapsShort()["Pst"]) != 0 || len(ti.ExtStringCaps()["Pst"]) != 0
+}
 
 func IsTempFileURL(raw, tempDir string) bool {
 	u, err := url.Parse(raw)

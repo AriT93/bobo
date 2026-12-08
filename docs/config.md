@@ -23,6 +23,7 @@ keeps this copy of it in sync:
 # Run `bobo -print-config` to see the values in use and where each came from.
 
 [general]
+terminal_status = true # report load and resume state to supporting terminals
 images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
 colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
 width = 80             # maximum text width; -width
@@ -69,6 +70,12 @@ max_size = "200MB"     # evict the oldest snapshots above this size; $BOBO_CACHE
 2 = { name = "mpv", run = "mpv {url}", input = "none" }
 3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
 ```
+
+`terminal_status` defaults to `true`. Set it to `false` to stop reports to
+supporting terminals. Reports require terminal output and a terminal that
+identifies itself as Rex or advertises the `Pst` terminfo capability. Resume
+reports also require `OSC7577_TOKEN` in bobo's environment. bobo removes URL
+credentials and suppresses resume URLs with credential-like query parameters.
 
 ## Precedence
 
