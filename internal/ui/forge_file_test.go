@@ -88,13 +88,13 @@ func TestChangesViewUsesRequestedForgeURLAfterLoginRedirect(t *testing.T) {
 	m := New(Config{Loader: loader, ForgeClient: client, Mode: reader.Reader})
 	m.width, m.height = 100, 30
 	requested := "https://github.com/o/r/blob/main/docs/a.md"
-	mm, cmd := m.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
+	mm, _ := m.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
 	m = mm.(Model)
 	for _, r := range requested {
 		mm, _ = m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 		m = mm.(Model)
 	}
-	mm, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	mm, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = mm.(Model)
 	if cmd == nil {
 		t.Fatal("open prompt did not start loading")

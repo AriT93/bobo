@@ -54,7 +54,7 @@ go.addEventListener('click', e=>{e.preventDefault();history.pushState({},'', '/n
 </script></body>`)
 		defer srv.Close()
 		b := newTestBrowser(t)
-		p, err := b.Load(context.Background(), srv.URL, 8*time.Second, 300*time.Millisecond)
+		_, err := b.Load(context.Background(), srv.URL, 8*time.Second, 300*time.Millisecond)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,7 +73,7 @@ go.addEventListener('click', e=>{e.preventDefault();history.pushState({},'', '/n
 		case <-time.After(3 * time.Second):
 			t.Fatal("client navigation was not noticed")
 		}
-		p, err = b.Capture(context.Background(), 500*time.Millisecond)
+		p, err := b.Capture(context.Background(), 500*time.Millisecond)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -228,15 +228,14 @@ const q=new XMLHttpRequest();q.open('GET','/xhr');q.onload=()=>{x.textContent=q.
 		defer srv.Close()
 		b := newTestBrowser(t)
 		start := time.Now()
-		p, err := b.Load(context.Background(), srv.URL, 8*time.Second, 2*time.Second)
-		if err != nil {
+		if _, err := b.Load(context.Background(), srv.URL, 8*time.Second, 2*time.Second); err != nil {
 			t.Fatal(err)
 		}
 		// Wait until a long-poll request is active, then recapture while the
 		// page continues to make overlapping requests.
 		time.Sleep(600 * time.Millisecond)
 		captureStart := time.Now()
-		p, err = b.Capture(context.Background(), 2*time.Second)
+		p, err := b.Capture(context.Background(), 2*time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}
