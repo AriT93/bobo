@@ -64,6 +64,27 @@ func TestAliasedImportLinesRenderLinks(t *testing.T) {
 	}
 }
 
+func TestGoImportBlockLinksPlainAndAliasedEntries(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "imports.go")
+	source := "package p\nimport (\n\t\"net/url\"\n\ttea \"charm.land/bubbletea/v2\"\n\t. \"x\"\n\t_ \"y\"\n)\n"
+	writeFile(t, path, source)
+	m := codeModel(t, fileURL(path))
+	want := []string{"net/url", "charm.land/bubbletea/v2", "x", "y"}
+	if len(m.cur.res.Links) != len(want) {
+		t.Fatalf("links = %+v", m.cur.res.Links)
+	}
+	for i, spec := range want {
+		link := m.cur.res.Links[i]
+		if link.Text != spec {
+			t.Errorf("link %d text = %q, want %q", i+1, link.Text, spec)
+		}
+		row := m.cur.res.SourceRows[link.Line]
+		if row.Line != i+3 {
+			t.Errorf("link %d appears on source line %d, want %d", i+1, row.Line, i+3)
+		}
+	}
+}
+
 func TestImportLinkResolvesOnlyWhenFollowed(t *testing.T) {
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "a.go"), filepath.Join(dir, "b.go")

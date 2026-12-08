@@ -19,7 +19,7 @@ type sourceImport struct {
 }
 
 var importPatterns = map[string]*regexp.Regexp{
-	"go":     regexp.MustCompile(`^\s*import\s+(?:[\w.]+\s+)?"([^"\n]+)"|^\s*"([^"\n]+)"\s*(?://.*)?$`),
+	"go":     regexp.MustCompile(`^\s*import\s+(?:[\w.]+\s+)?"([^"\n]+)"|^\s*(?:[\w.]+\s+)?"([^"\n]+)"\s*(?://.*)?$`),
 	"c":      regexp.MustCompile(`^\s*#\s*include\s*[<"]([^>"]+)[>"]`),
 	"cpp":    regexp.MustCompile(`^\s*#\s*include\s*[<"]([^>"]+)[>"]`),
 	"python": regexp.MustCompile(`^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))`),
