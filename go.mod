@@ -20,7 +20,7 @@ require (
 	github.com/mattn/go-runewidth v0.0.31
 	github.com/niklasfasching/go-org v1.9.1
 	github.com/xo/terminfo v1.3.1
-	github.com/yuin/goldmark/v2 v2.1.16
+	github.com/yuin/goldmark/v2 v2.1.17
 	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.48.0
 	golang.org/x/net v0.63.0
