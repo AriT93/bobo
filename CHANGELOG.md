@@ -21,6 +21,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Pages that render after `fetch` or XHR data arrives (React and similar) are captured with that content, not their loading placeholder. Waits stay within `-settle`, and analytics beacons are not waited for.
 - Starting `bobo` without arguments no longer shows "stdin: invalid argument".
+- In Rex, the screen no longer shifts down a row while pages load. The shift left text from the previous page beside the new one until the window was resized. Terminal status reports are now sent as raw escape sequences instead of printed lines.
 - Existing directory paths, including `.` and `..`, open locally instead of as searches. `D` and `gl` work from a directory page.
 - `D` opens Forgejo file history after a sign-in redirect by using the requested forge URL.
 - `D`, `gl` and `gb` found no history for a file opened through a symlinked directory.
