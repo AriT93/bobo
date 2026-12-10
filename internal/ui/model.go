@@ -347,7 +347,7 @@ func (m Model) Init() tea.Cmd {
 	}
 	if m.cfg.TerminalStatus && m.cfg.Private {
 		if clear := termstatus.Clear(os.Getpid(), time.Now(), termstatus.DefaultToken()); clear != "" {
-			probe = tea.Batch(tea.Println(clear), probe)
+			probe = tea.Batch(tea.Raw(clear), probe)
 		}
 	}
 	if m.cfg.StartTour {
@@ -541,7 +541,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		return msg
 	}
 	if m.cfg.TerminalStatus {
-		return tea.Batch(tea.Println(termstatus.Status("working", "loading page")), cmd)
+		return tea.Batch(tea.Raw(termstatus.Status("working", "loading page")), cmd)
 	}
 	return cmd
 }
@@ -907,7 +907,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.err != nil {
 				state = "error"
 			}
-			statusCmd = tea.Println(termstatus.Status(state, ""))
+			statusCmd = tea.Raw(termstatus.Status(state, ""))
 		}
 		m.tourLen = m.cfg.Tour.Len() // -later may have added items
 		if msg.archiveLookup {
@@ -937,7 +937,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.cfg.TerminalStatus && !m.cfg.Private && msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
 			if report := termstatus.Resume(m.cfg.ResumeArgs, os.Getpid(), time.Now(), termstatus.DefaultToken()); report != "" {
-				statusCmd = tea.Batch(statusCmd, tea.Println(report))
+				statusCmd = tea.Batch(statusCmd, tea.Raw(report))
 			}
 		}
 		y := 0
