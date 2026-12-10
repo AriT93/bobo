@@ -88,6 +88,21 @@ func (p *Parsed) RenderSource(mode Mode, width int) *Result {
 		Mode: mode, Pagination: p.pagination, parsed: p}
 }
 
+// RenderRawSource formats response bytes as source without parsing or
+// serializing the markup first.
+func RenderRawSource(source string, mode Mode, width int, title string) *Result {
+	if width < 1 {
+		width = 1
+	}
+	source = strings.TrimRight(render.Sanitize(source), "\n")
+	source = strings.ReplaceAll(strings.ReplaceAll(source, "\r\n", "\n"), "\t", "    ")
+	var lines []string
+	for _, line := range strings.Split(source, "\n") {
+		lines = append(lines, wrapRunes(line, width)...)
+	}
+	return &Result{Doc: &render.Doc{Lines: lines, Plain: lines}, Title: render.Sanitize(title), Mode: mode}
+}
+
 // breakAt returns the last index in the second half of cur where ok holds,
 // or 0.
 func breakAt(cur []rune, ok func(int) bool) int {

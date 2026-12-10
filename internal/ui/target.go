@@ -49,6 +49,9 @@ func Normalize(in string) string {
 	if in == "" {
 		return ""
 	}
+	if strings.HasPrefix(strings.ToLower(in), "view-source:") {
+		return "view-source:" + Normalize(in[len("view-source:"):])
+	}
 	if u, ok := ExpandKeyword(in); ok {
 		return u
 	}

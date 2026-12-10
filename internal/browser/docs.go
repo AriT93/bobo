@@ -322,9 +322,47 @@ func convertPage(kind docs.Kind, body []byte, u *url.URL) (*Page, error) {
 
 // mainResponse is the last main-frame document response of a navigation.
 type mainResponse struct {
-	id   network.RequestID
-	url  string
-	mime string
+	id      network.RequestID
+	url     string
+	mime    string
+	status  int
+	headers map[string]string
+}
+
+func safeHeaders(src network.Headers) map[string]string {
+	out := make(map[string]string)
+	for k, v := range src {
+		key := strings.ToLower(k)
+		if key == "set-cookie" || key == "set-cookie2" || key == "authorization" || key == "proxy-authorization" {
+			continue
+		}
+		out[k] = fmt.Sprint(v)
+	}
+	return out
+}
+
+func (b *Browser) captureServedSource(ctx context.Context, p *Page) {
+	r := b.nav.response()
+	if r.id == "" {
+		return
+	}
+	p.HTTPStatus, p.ResponseHeaders = r.status, r.headers
+	if r.status == 304 {
+		return
+	}
+	c, cancel := context.WithTimeout(b.tab, 5*time.Second)
+	stop := context.AfterFunc(ctx, cancel)
+	defer func() { stop(); cancel() }()
+	res, err := chromedp.Call(c, network.GetResponseBody, network.GetResponseBodyParams{RequestID: r.id})
+	if err == nil {
+		body := res.Body
+		if len(body) > 2<<20 {
+			p.ServedTruncated = true
+			body = body[:2<<20]
+		}
+		p.ServedSource = string(body)
+		p.ServedCaptured = true
+	}
 }
 
 func (n *navState) setResponse(r mainResponse) {
@@ -404,6 +442,7 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 	}
 	conv.URL, conv.Elapsed, conv.HTTPStatus, conv.Settled = p.URL, p.Elapsed, p.HTTPStatus, p.Settled
 	conv.FetchedAt, conv.CacheExcluded = p.FetchedAt, p.CacheExcluded
+	conv.ServedSource, conv.ServedCaptured, conv.ServedTruncated, conv.ResponseHeaders = p.ServedSource, p.ServedCaptured, p.ServedTruncated, p.ResponseHeaders
 	return conv, nil
 }
 
