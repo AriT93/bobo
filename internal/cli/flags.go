@@ -17,6 +17,7 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/ari/bobo/internal/feeds"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
@@ -42,6 +43,8 @@ const (
 	commandTourClear
 	commandServe
 	commandDump
+	commandFeedsImport
+	commandFeedsExport
 	commandTUI
 )
 
@@ -53,6 +56,7 @@ type options struct {
 	completion string // the spec -completion prints
 
 	statePath        string
+	feedFile         string
 	resumeID         string
 	resumeNotice     string
 	clearHistory     bool
@@ -135,6 +139,9 @@ func parseOptions(args []string) (options, error) {
 		offline      = flag.Bool("offline", false, "read pages only from disk cache, regardless of age")
 		noCache      = flag.Bool("no-cache", false, "disable disk cache reads and writes")
 		showVer      = flag.Bool("version", false, "print version and exit")
+		feedsMode    = flag.Bool("feeds", false, "open the feed reader")
+		feedsImport  = flag.String("feeds-import", "", "import subscriptions from an OPML file")
+		feedsExport  = flag.Bool("feeds-export", false, "export subscriptions as OPML")
 		completion   = flag.String("completion", "", "print a shell completion spec and exit: carapace")
 		private      = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
 		historyList  = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
@@ -156,6 +163,22 @@ func parseOptions(args []string) (options, error) {
 			return options{}, nil
 		}
 		return options{}, cliError{2, err}
+	}
+	if *feedsImport != "" || *feedsExport {
+		if (*feedsImport != "" && *feedsExport) || flag.NArg() > 0 || *dump || *feedsMode {
+			return options{}, cliError{2, fmt.Errorf("-feeds-import and -feeds-export take no URL and cannot be combined")}
+		}
+		path, err := feeds.StatePath()
+		if err != nil {
+			return options{}, err
+		}
+		mode := commandFeedsExport
+		file := ""
+		if *feedsImport != "" {
+			mode = commandFeedsImport
+			file = *feedsImport
+		}
+		return options{command: mode, statePath: path, feedFile: file}, nil
 	}
 	set := map[string]bool{}
 	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
@@ -339,6 +362,12 @@ func parseOptions(args []string) (options, error) {
 		return options{}, cliError{2, fmt.Errorf("-urls-from cannot be combined with URL arguments")}
 	}
 	target := strings.Join(flag.Args(), " ")
+	if *feedsMode {
+		if target != "" {
+			return options{}, cliError{2, fmt.Errorf("-feeds takes no URL")}
+		}
+		target = "feeds:"
+	}
 	if set["resume"] {
 		if !resumestore.ValidID(*resumeID) {
 			return options{}, cliError{2, fmt.Errorf("invalid -resume id")}

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	feedspkg "git.turetzky.org/ari/bobo/internal/feeds"
 )
 
 // openInfo shows the page info overlay for the current page.
@@ -25,7 +27,7 @@ func (m *Model) openInfo() {
 	m.refresh()
 	m.vp.GotoTop()
 	if len(m.cur.res.Feeds) > 0 {
-		m.setStatus("y or s then a feed number: copy or subscribe · i closes", false)
+		m.setStatus("y copies, a subscribes, s runs command · i closes", false)
 	} else {
 		m.setStatus("i closes", false)
 	}
@@ -86,7 +88,7 @@ func (m *Model) pageInfo() []string {
 		fmt.Fprintf(&b, "  [%d] %s  %s\n      %s\n", i+1, label, styleDim.Render(feedKind(f.Type)), f.URL)
 	}
 	if len(res.Feeds) > 0 {
-		b.WriteString("\n" + styleDim.Render("  y then a number copies a feed URL; s then a number subscribes") + "\n")
+		b.WriteString("\n" + styleDim.Render("  y then a number copies a URL; a subscribes; s runs the external command") + "\n")
 	}
 	b.WriteString("\n" + styleDim.Render("  i, q or esc closes"))
 	return strings.Split(b.String(), "\n")
@@ -154,13 +156,22 @@ func (m Model) updateInfo(key string) (tea.Model, tea.Cmd) {
 			m.setStatus(m.copyStatus(u))
 			return m, tea.SetClipboard(u)
 		}
+		if p == "a" {
+			if err := m.subscribeFeed(feedspkg.Feed{URL: u, Title: feeds[n-1].Title}); err != nil {
+				m.setStatus("subscribe: "+err.Error(), true)
+			} else {
+				m.setStatus("subscribed to "+u, false)
+			}
+			m.closeInfo()
+			return m, nil
+		}
 		return m, m.subscribe(u)
 	}
 	switch key {
 	case "i", "q", "esc", "enter":
 		m.closeInfo()
 		m.setStatus("", false)
-	case "y", "s":
+	case "y", "s", "a":
 		if len(feeds) == 0 {
 			m.setStatus("this page lists no feeds", true)
 			return m, nil
@@ -173,6 +184,9 @@ func (m Model) updateInfo(key string) (tea.Model, tea.Cmd) {
 		verb := "copies"
 		if key == "s" {
 			verb = "subscribes to"
+		}
+		if key == "a" {
+			verb = "adds"
 		}
 		m.setStatus(fmt.Sprintf("%s then 1-%d %s a feed", key, min(len(feeds), 9), verb), false)
 	case "j", "down":

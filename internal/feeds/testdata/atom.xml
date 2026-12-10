@@ -1,0 +1,1 @@
+<feed xmlns="http://www.w3.org/2005/Atom" xml:base="../atom/"><title>Atom sample</title><entry xml:base="sub/"><id>tag:example,1</id><title>Atom entry</title><link href="article"/><updated>2025-01-02T03:04:05Z</updated><summary>Summary</summary></entry></feed>

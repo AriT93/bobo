@@ -262,7 +262,17 @@ the background. `ctrl+c` stops it.
 
 Page info (`i`) lists the page's RSS, Atom and JSON feeds. Press `y` and
 a number to copy one. Press `s` and a number to run `BOBO_SUBSCRIBE_CMD`
-with the feed URL as `$1`.
+with the feed URL as `$1`. Press `a` and a number to save the subscription.
+
+Run `bobo -feeds` or open `feeds:` to read saved subscriptions. Entries are
+grouped by day and sorted newest first. `feeds:all` includes entries marked
+read; `feeds:NAME` filters by feed title. Press `m` to toggle the selected
+entry's read state, `M` to mark the shown entries read after confirmation, and
+`R` to refresh. OPML subscriptions can be moved with `bobo -feeds-import FILE`
+and `bobo -feeds-export`. Subscriptions are editable in
+`$XDG_STATE_HOME/bobo/feeds.toml`; read state and cached entries are in
+`$XDG_STATE_HOME/bobo/feeds.json`. `bobo -dump feeds:` prints unread entries;
+add `-json` for machine-readable output.
 
 ## Forms and login
 

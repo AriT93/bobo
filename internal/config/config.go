@@ -25,6 +25,7 @@ type File struct {
 	Diff     Diff               `toml:"diff"`
 	Search   Search             `toml:"search"`
 	Cache    Cache              `toml:"cache"`
+	Feeds    Feeds              `toml:"feeds"`
 	Secrets  Secrets            `toml:"secrets"`
 	SSO      SSO                `toml:"sso"`
 	Commands map[string]Command `toml:"commands"`
@@ -103,6 +104,11 @@ type SSO struct {
 type Cache struct {
 	MaxAge  *string `toml:"max_age"`  // a Go duration such as "30m"
 	MaxSize *string `toml:"max_size"` // bytes, or a size such as "200MB"
+}
+
+// Feeds controls how often the reader refreshes subscriptions.
+type Feeds struct {
+	Refresh *string `toml:"refresh"`
 }
 
 // Search holds the default search template and the search keywords. An

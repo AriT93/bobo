@@ -19,6 +19,8 @@ bobo -dump -json -archive auto URL        # try Wayback for failed or empty page
 bobo -dump -json URL1 URL2                # several URLs, one object per line
 bobo -dump -json -urls-from FILE          # URLs from a file, or - for stdin
 bobo -dump -json -pages 3-5 manual.pdf    # original pages 3 through 5
+bobo -dump -json feeds:                  # unread feed entries
+bobo -feeds                              # open subscriptions in the TUI
 bobo -dump -json -max-age 1h URL          # reuse a recent disk snapshot
 bobo -dump -json -offline URL             # read a disk snapshot of any age
 bobo -dump -controls URL                  # numbered links and form controls
