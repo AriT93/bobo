@@ -295,3 +295,17 @@ func TestLocalManPage(t *testing.T) {
 		t.Errorf("bad URL: %v %v", ok, err)
 	}
 }
+
+func TestCopyServedFeedBody(t *testing.T) {
+	body := []byte(`<rss version="2.0"><channel><title>T</title></channel></rss>`)
+	conv := &Page{}
+	copyServed(conv, &Page{}, body)
+	if !conv.ServedCaptured || conv.ServedSource != string(body) {
+		t.Fatalf("served %v %q", conv.ServedCaptured, conv.ServedSource)
+	}
+	conv = &Page{}
+	copyServed(conv, &Page{ServedCaptured: true, ServedSource: "from chrome"}, body)
+	if conv.ServedSource != "from chrome" {
+		t.Fatalf("served %q", conv.ServedSource)
+	}
+}

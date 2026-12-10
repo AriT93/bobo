@@ -34,7 +34,7 @@ func TestSourceViewToggleAndSearch(t *testing.T) {
 		t.Fatal("source view not shown")
 	}
 	view := m.View().Content
-	if !strings.Contains(view, `<p class="lede">`) || !strings.Contains(view, "· source ·") {
+	if !strings.Contains(view, `<p class="lede">`) || !strings.Contains(view, "source (DOM)") {
 		t.Fatalf("source view missing markup or title:\n%s", view)
 	}
 	for _, l := range m.cur.res.Lines {

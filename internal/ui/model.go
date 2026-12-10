@@ -187,19 +187,24 @@ const maxHistory = 50
 const maxBrowserTargets = 8
 
 type entry struct {
-	url        string
-	page       *browser.Page
-	parsed     *reader.Parsed
-	res        *reader.Result
-	y          int
-	mode       reader.Mode
-	snapshot   archivedPage
-	requested  string // original target before redirects and site rules
-	rule       siterules.Rule
-	source     bool   // \ shows the captured DOM instead of the rendered view
-	fragment   string // URL fragment to show: an element id, or L42 / L42-L50 in source
-	feedSource *feeds.Feed
-	feedParsed *reader.Parsed
+	url           string
+	page          *browser.Page
+	parsed        *reader.Parsed
+	res           *reader.Result
+	y             int
+	mode          reader.Mode
+	snapshot      archivedPage
+	requested     string // original target before redirects and site rules
+	rule          siterules.Rule
+	source        bool // \ shows the captured DOM instead of the rendered view
+	served        bool // U shows the server response body
+	servedView    bool
+	servedMissing bool
+	servedText    string
+	servedLinks   []render.Link
+	fragment      string // URL fragment to show: an element id, or L42 / L42-L50 in source
+	feedSource    *feeds.Feed
+	feedParsed    *reader.Parsed
 }
 
 // tabState keeps the page-specific state while Model's long-standing fields
@@ -741,10 +746,17 @@ func (m *Model) load(url string, reload bool) tea.Cmd {
 		return func() tea.Msg { return feedsOpenMsg{tabID: tabID, filter: filter} }
 	}
 	m.feedPage = false
+	if strings.HasPrefix(strings.ToLower(url), "view-source:") {
+		return m.navigate(url, reload, false)
+	}
 	return m.navigate(Normalize(url), reload, false)
 }
 
 func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
+	servedView := strings.HasPrefix(strings.ToLower(url), "view-source:")
+	if servedView {
+		url = strings.TrimPrefix(url, "view-source:")
+	}
 	if url == "" {
 		return nil
 	}
@@ -855,7 +867,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		}
 		if !local {
 			live, isBrowser := loader.(BrowserLoader)
-			bypass := reload || rule.Live || (isBrowser && live.B.Private())
+			bypass := reload || rule.Live || servedView || (isBrowser && live.B.Private())
 			page, err = cache.Lookup(destination, rule.WaitFor, bypass)
 		}
 		if !local && page == nil && err == nil {
@@ -875,7 +887,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 					bl.B.SetPDFLayout(pdfLayout)
 				}
 			}
-			page, err = loadWithSiteRule(ctx, activeLoader, destination, rule, reload || rule.Live)
+			page, err = loadWithSiteRule(ctx, activeLoader, destination, rule, reload || servedView || rule.Live)
 			if err == nil && ctx.Err() == nil {
 				cache.Save(destination, rule.WaitFor, page)
 			}
@@ -890,6 +902,18 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		}
 		msg.entry, msg.err = siteEntry(page, mode, rule)
 		if msg.entry != nil {
+			if servedView {
+				msg.entry.served = true
+				msg.entry.servedView = true
+				msg.entry.source = true
+				if page.ServedCaptured {
+					msg.entry.servedText = servedSourceText(page)
+					msg.entry.servedLinks = servedSourceLinks(page.ServedSource, page.URL)
+				} else {
+					msg.entry.servedView = false
+					msg.entry.servedMissing = true
+				}
+			}
 			msg.entry.snapshot = snapshot
 			msg.entry.requested = ruleTarget
 			if msg.entry.page.Doc.Kind == docs.Feed {
@@ -918,7 +942,12 @@ func (m *Model) rerender() {
 	if m.refsPage != nil {
 		m.cur.res = &reader.Result{Doc: m.refsPage, Mode: m.cur.mode}
 	} else if m.cur.source {
-		m.cur.res = m.cur.parsed.RenderSource(m.cur.mode, m.textWidth())
+		if m.cur.servedView {
+			m.cur.res = reader.RenderRawSource(m.cur.servedText, m.cur.mode, m.textWidth(), m.cur.page.Title)
+			m.cur.res.Links = m.cur.servedLinks
+		} else {
+			m.cur.res = m.cur.parsed.RenderSource(m.cur.mode, m.textWidth())
+		}
 	} else {
 		var drawImage render.ImageFunc
 		if m.img.on() {
@@ -1499,6 +1528,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.saveResume(m.currentTabID(), msg.entry)
 		}
 		switch {
+		case msg.entry.servedMissing:
+			m.setStatus("served source unavailable; showing captured DOM", true)
 		case msg.fill && msg.reload:
 			m.setStatus("form updated, not submitted", false)
 		case msg.entry.page.Doc.Kind == docs.PDF:
@@ -2084,7 +2115,19 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "A", "shift+a":
 		return m, m.openArchive()
 	case "\\":
-		m.toggleSource()
+		if m.cur != nil && m.cur.served {
+			m.cur.servedView = !m.cur.servedView
+			m.cur.source = true
+			m.rerender()
+			m.refresh()
+			m.vp.GotoTop()
+		} else {
+			m.toggleSource()
+		}
+	case "U", "shift+u":
+		if m.cur != nil {
+			return m, m.load("view-source:"+m.cur.url, false)
+		}
 	case "S", "shift+s":
 		return m, m.startSaveSource()
 	case "r":
@@ -2524,7 +2567,10 @@ func (m Model) View() tea.View {
 	if m.cur != nil && m.cur.res != nil {
 		view := m.cur.res.Mode.String()
 		if m.cur.source {
-			view = "source"
+			view = "source (DOM)"
+			if m.cur.servedView {
+				view = "source (served)"
+			}
 		}
 		title = fmt.Sprintf("bobo · %s%s · %s", view, m.cur.snapshot.label(), m.cur.url)
 		if m.feedPage {
@@ -2674,9 +2720,10 @@ const helpText = `Keys
   p                pick all changes, a commit, or changes since a version
   X                hand off a pull request review to gh or the web page
   A                open Wayback copy of selected link or current page
+  U                open source as served by the server
   E                export current view as Org, with publication date and site when known
   C                export and open in Emacs (BOBO_EMACSCLIENT)
-  \                toggle the source view of the captured DOM (search with /)
+  \                switch between served source and captured DOM (search with /)
   S                save the captured DOM as HTML (asks for the path)
   esc              cancel load, stop live updates or sign-in wait, clear selection
 

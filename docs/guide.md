@@ -1,5 +1,10 @@
 # bobo user guide
 
+Press `U` to open the server's original document source. Use `\\` to switch
+between that response and the captured DOM after scripts run. The source view
+supports search and line fragments. `view-source:URL` works in the open prompt
+and with `bobo -dump`; JSON dumps include redacted response headers.
+
 ### Diffs and patches
 
 Open `.diff` and `.patch` files to read file summaries and hunks. Documents

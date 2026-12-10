@@ -34,7 +34,7 @@ func (m *Model) toggleSource() {
 	}
 }
 
-// startSaveSource prompts for where S saves the captured DOM. The default
+// startSaveSource prompts for where S saves the current source. The default
 // is <slug>.html in the export directory. The source is taken now, so a
 // load that finishes while the prompt is open does not change it.
 func (m *Model) startSaveSource() tea.Cmd {
@@ -48,7 +48,11 @@ func (m *Model) startSaveSource() tea.Cmd {
 	}
 	name := export.Slug(title, m.cur.url) + ".html"
 	dir := firstSet(m.cfg.ExportDir, os.Getenv("BOBO_EXPORT_DIR"))
-	m.pendingSource = m.cur.parsed.Source()
+	if m.cur.servedView && m.cur.page != nil && m.cur.page.ServedCaptured {
+		m.pendingSource = m.cur.page.ServedSource
+	} else {
+		m.pendingSource = m.cur.parsed.Source()
+	}
 	return m.startInput(inputSaveSource, "save source: ", filepath.Join(dir, name))
 }
 
