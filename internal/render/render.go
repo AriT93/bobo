@@ -316,11 +316,8 @@ func (b *builder) walkNode(n *html.Node) {
 			return
 		}
 		label := firstNonEmpty(attr(n, "aria-label"), attr(n, "placeholder"), attr(n, "name"), n.Data)
-		if n.DataAtom == atom.Button {
-			label = firstNonEmpty(textContent(n), "button")
-		}
-		if typ == "submit" || typ == "button" || typ == "reset" {
-			label = firstNonEmpty(attr(n, "value"), typ)
+		if n.DataAtom == atom.Button || typ == "submit" || typ == "button" || typ == "reset" || typ == "image" {
+			label = buttonLabel(n, typ)
 		}
 		if typ == "password" {
 			label = "password"
@@ -891,6 +888,82 @@ func Hidden(n *html.Node) bool {
 		}
 	}
 	return false
+}
+
+// buttonLabel names a button the way a screen reader would: its
+// accessible name first, then its text or value, then the alt text or
+// title of an icon inside it. Only when none of those exist does it fall
+// back to the button's type.
+func buttonLabel(n *html.Node, typ string) string {
+	clean := func(s string) string { return strings.Join(strings.Fields(Sanitize(s)), " ") }
+	label := firstNonEmpty(clean(labelledBy(n)), clean(attr(n, "aria-label")))
+	if label == "" && n.DataAtom == atom.Button {
+		label = clean(textContent(n))
+	}
+	if label == "" {
+		label = firstNonEmpty(clean(attr(n, "value")), clean(attr(n, "alt")), clean(attr(n, "title")), clean(iconLabel(n)))
+	}
+	if label == "" {
+		label = clean(attr(n, "name"))
+	}
+	if label != "" {
+		return label
+	}
+	switch typ {
+	case "submit", "image":
+		return "submit"
+	case "reset":
+		return "reset"
+	}
+	return "button"
+}
+
+// labelledBy joins the text of the elements named by aria-labelledby.
+func labelledBy(n *html.Node) string {
+	ids := strings.Fields(attr(n, "aria-labelledby"))
+	if len(ids) == 0 {
+		return ""
+	}
+	root := n
+	for root.Parent != nil {
+		root = root.Parent
+	}
+	var parts []string
+	for _, id := range ids {
+		if el := findByID(root, id); el != nil {
+			parts = append(parts, firstNonEmpty(strings.TrimSpace(attr(el, "aria-label")), textContent(el)))
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+func findByID(n *html.Node, id string) *html.Node {
+	if n.Type == html.ElementNode && attr(n, "id") == id {
+		return n
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if f := findByID(c, id); f != nil {
+			return f
+		}
+	}
+	return nil
+}
+
+// iconLabel finds a name on an icon inside a button: an image's alt
+// text, or an aria-label or title on any descendant.
+func iconLabel(n *html.Node) string {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode {
+			continue
+		}
+		if v := strings.TrimSpace(firstNonEmpty(attr(c, "aria-label"), attr(c, "alt"), attr(c, "title"))); v != "" {
+			return v
+		}
+		if v := iconLabel(c); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func textContent(n *html.Node) string {

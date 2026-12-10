@@ -25,6 +25,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Buttons show their name instead of `[button]` or `[submit]`: their text, `aria-label`, `aria-labelledby`, `title`, or the alt text or title of an icon inside.
 - Pages that render after `fetch` or XHR data arrives (React and similar) are captured with that content, not their loading placeholder. Waits stay within `-settle`, and analytics beacons are not waited for.
 - Starting `bobo` without arguments no longer shows "stdin: invalid argument".
 - In Rex, the screen no longer shifts down a row while pages load. The shift left text from the previous page beside the new one until the window was resized. Terminal status reports are now sent as raw escape sequences instead of printed lines.
