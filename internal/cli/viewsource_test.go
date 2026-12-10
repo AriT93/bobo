@@ -36,7 +36,7 @@ func TestDumpViewSourceAfterRedirect(t *testing.T) {
 	if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["final_url"] != srv.URL+"/final" || !strings.Contains(got["text"].(string), "<p>served</p>") || strings.Contains(got["text"].(string), "<p>rewritten</p>") {
+	if got["final_url"] != srv.URL+"/final" || got["status"] != float64(http.StatusOK) || !strings.Contains(got["text"].(string), "<p>served</p>") || strings.Contains(got["text"].(string), "<p>rewritten</p>") {
 		t.Fatalf("JSON = %s", out.String())
 	}
 	headers := got["headers"].(map[string]any)

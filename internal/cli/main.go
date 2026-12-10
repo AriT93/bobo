@@ -1027,6 +1027,7 @@ type dumpJSON struct {
 	ElapsedMS int64      `json:"elapsed_ms"`
 	// Appended after the original fields; do not reorder.
 	HTTPStatus int               `json:"http_status"`
+	Status     *int              `json:"status,omitempty"`
 	Headers    map[string]string `json:"headers,omitempty"`
 	Settled    bool              `json:"settled"`
 	// Present only as true, on a bot-check page (exit 5).
@@ -1113,6 +1114,8 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 		out.Feeds = append(out.Feeds, dumpFeed(f))
 	}
 	if page.ViewSource {
+		status := page.HTTPStatus
+		out.Status = &status
 		out.Headers = page.ResponseHeaders
 	}
 	if res.DocType != docs.HTML {

@@ -412,7 +412,6 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	servedView := strings.HasPrefix(strings.ToLower(url), "view-source:")
 	if servedView {
 		url = strings.TrimPrefix(url, "view-source:")
-		reload = true
 	}
 	if url == "" {
 		return nil
