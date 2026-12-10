@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"charm.land/bubbles/v2/textinput"
@@ -68,6 +69,62 @@ func TestLoadedMessageUpdatesBackgroundTab(t *testing.T) {
 	}
 	if m.tabs[0].cur == nil || m.tabs[0].cur.url != background.url {
 		t.Fatalf("background tab did not receive its load: %+v", m.tabs[0].cur)
+	}
+}
+
+func TestHistoryAndScrollPositionArePerTab(t *testing.T) {
+	m := New(Config{})
+	first := mustEntry(t, "https://first.example/", "<html><body>"+strings.Repeat("<p>first line</p>", 80)+"</body></html>")
+	second := mustEntry(t, "https://second.example/", "<html><body>"+strings.Repeat("<p>second line</p>", 80)+"</body></html>")
+	m.show(first, 0)
+	m.vp.SetYOffset(12)
+	m.pushHistory(second)
+	m.show(second, 0)
+	m.vp.SetYOffset(23)
+	m.newTab("")
+	m.inputKind = inputNone
+
+	if len(m.back) != 0 || len(m.fwd) != 0 {
+		t.Fatalf("new tab inherited history: back=%d forward=%d", len(m.back), len(m.fwd))
+	}
+	if got := m.switchTab(0); got != nil {
+		t.Fatal("switch unexpectedly started a load")
+	}
+	if m.cur != second || m.vp.YOffset() != 23 {
+		t.Fatalf("restored tab page=%v y=%d, want second page at 23", m.cur, m.vp.YOffset())
+	}
+	m.goBack()
+	if m.cur != first || m.vp.YOffset() != 12 || len(m.fwd) != 1 {
+		t.Fatalf("back page=%v y=%d forward=%d", m.cur, m.vp.YOffset(), len(m.fwd))
+	}
+	m.goForward()
+	if m.cur != second || m.vp.YOffset() != 23 || len(m.back) != 1 {
+		t.Fatalf("forward page=%v y=%d back=%d", m.cur, m.vp.YOffset(), len(m.back))
+	}
+}
+
+func TestEscapeCancelsOnlyActiveTabLoad(t *testing.T) {
+	m := New(Config{})
+	backgroundCancelled := false
+	m.loading = true
+	m.cancel = func() { backgroundCancelled = true }
+	m.newTab("")
+	m.inputKind = inputNone
+
+	activeCancelled := false
+	m.loading = true
+	m.cancel = func() { activeCancelled = true }
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	m = updated.(Model)
+	if !activeCancelled || backgroundCancelled {
+		t.Fatalf("escape cancellations: active=%v background=%v", activeCancelled, backgroundCancelled)
+	}
+	if !m.tabs[0].loading {
+		t.Fatal("escape cleared the background tab's loading state")
+	}
+	m.restoreTab(0)
+	if !m.loading {
+		t.Fatal("background tab load did not remain in flight")
 	}
 }
 
