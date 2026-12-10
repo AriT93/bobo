@@ -180,6 +180,23 @@ type entry struct {
 	fragment  string // URL fragment to show: an element id, or L42 / L42-L50 in source
 }
 
+// tabState keeps the page-specific state while Model's long-standing fields
+// continue to describe the selected tab.
+type tabState struct {
+	id                     uint64
+	cur                    *entry
+	back, fwd              []*entry
+	mode                   reader.Mode
+	y, selected, matchLine int
+	findTerm               string
+	loading                bool
+	loadingTo              string
+	seq                    int
+	watch                  *loginWatch
+	watchSeq               int
+	changed                bool
+}
+
 type loadedMsg struct {
 	seq           int
 	entry         *entry
@@ -201,8 +218,12 @@ type stdinReadMsg struct {
 
 // Model is the root Bubble Tea model.
 type Model struct {
-	cfg    Config
-	loader Loader
+	cfg        Config
+	loader     Loader
+	tabs       []tabState
+	activeTab  int
+	nextTabID  uint64
+	closedTabs []tabState
 
 	width, height      int
 	profile            colorprofile.Profile
@@ -322,6 +343,8 @@ func New(cfg Config) Model {
 		img:          newImageState(cfg.Images, cfg.ImageFetcher),
 		tourLen:      cfg.Tour.Len(),
 	}
+	m.nextTabID = 1
+	m.tabs = []tabState{{id: 1, mode: cfg.Mode}}
 	if f, ok := cfg.StdinReader.(*os.File); ok && f == nil {
 		cfg.StdinReader = nil // a typed nil is not a document
 	}
@@ -393,6 +416,71 @@ func (m *Model) layout() {
 	}
 	m.vp.SetWidth(m.width)
 	m.vp.SetHeight(h)
+}
+
+func (m *Model) saveTab() {
+	if len(m.tabs) == 0 || m.activeTab < 0 || m.activeTab >= len(m.tabs) {
+		return
+	}
+	t := &m.tabs[m.activeTab]
+	t.cur, t.back, t.fwd, t.mode = m.cur, m.back, m.fwd, m.mode
+	t.y, t.selected, t.matchLine, t.findTerm = m.vp.YOffset(), m.selected, m.matchLine, m.findTerm
+	t.loading, t.loadingTo, t.seq = m.loading, m.loadingTo, m.seq
+	t.watch, t.watchSeq = m.watch, m.watchSeq
+}
+
+func (m *Model) restoreTab(i int) {
+	if i < 0 || i >= len(m.tabs) || i == m.activeTab {
+		return
+	}
+	m.saveTab()
+	m.activeTab = i
+	t := m.tabs[i]
+	m.cur, m.back, m.fwd, m.mode = t.cur, t.back, t.fwd, t.mode
+	m.selected, m.matchLine, m.findTerm = t.selected, t.matchLine, t.findTerm
+	m.loading, m.loadingTo, m.seq = t.loading, t.loadingTo, t.seq
+	m.watch, m.watchSeq = t.watch, t.watchSeq
+	m.cancel = nil
+	m.showInfo, m.showHelp, m.form, m.pick = false, false, nil, nil
+	m.rerender()
+	m.vp.SetYOffset(t.y)
+}
+
+func (m *Model) newTab(url string) tea.Cmd {
+	m.saveTab()
+	m.nextTabID++
+	m.tabs = append(m.tabs, tabState{id: m.nextTabID, mode: m.cfg.Mode})
+	m.activeTab = len(m.tabs) - 1
+	m.cur, m.back, m.fwd = nil, nil, nil
+	m.loading, m.loadingTo, m.cancel, m.watch = false, "", nil, nil
+	m.seq++
+	m.mode, m.selected, m.findTerm, m.matchLine = m.cfg.Mode, 0, "", -1
+	m.rerender()
+	if url != "" {
+		return m.load(url, false)
+	}
+	return m.startInput(inputOpen, "open: ", "")
+}
+
+func (m *Model) closeTab() tea.Cmd {
+	if len(m.tabs) == 1 {
+		m.setStatus("close the last tab? press d again", true)
+		return nil
+	}
+	m.stopWatch()
+	if m.cancel != nil {
+		m.cancel()
+	}
+	m.closedTabs = append(m.closedTabs, m.tabs[m.activeTab])
+	m.tabs = append(m.tabs[:m.activeTab], m.tabs[m.activeTab+1:]...)
+	if m.activeTab >= len(m.tabs) {
+		m.activeTab = len(m.tabs) - 1
+	}
+	m.activeTab = (m.activeTab + 1) % len(m.tabs)
+	i := m.activeTab
+	m.activeTab = -1
+	m.restoreTab(i)
+	return nil
 }
 
 // load starts an asynchronous navigation to url.
@@ -768,8 +856,10 @@ func (m *Model) startInput(k inputKind, prompt, value string) tea.Cmd {
 // the page on screen and to emit pending graphics escape sequences before
 // the next frame.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	m.saveTab()
 	res, cmd := m.update(msg)
 	mm := res.(Model)
+	mm.saveTab()
 	if mm.img.on() && mm.cur != nil && mm.cur.res != nil {
 		if f := mm.img.fetches(mm.cur.res.Images, mm.cur.url, max(mm.textWidth(), mm.width)*mm.img.cellW); f != nil {
 			cmd = tea.Batch(cmd, f)
@@ -1216,6 +1306,47 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if key == "ctrl+c" && m.cancelCommand() {
 		return m, nil
 	}
+	switch key {
+	case "ctrl+t":
+		return m, m.newTab("")
+	case "z":
+		if len(m.tabs) > 1 {
+			m.restoreTab((m.activeTab + 1) % len(m.tabs))
+		}
+		return m, nil
+	case "Z":
+		if len(m.tabs) > 1 {
+			m.restoreTab((m.activeTab + len(m.tabs) - 1) % len(m.tabs))
+		}
+		return m, nil
+	case "d":
+		if len(m.tabs) > 1 {
+			return m, m.closeTab()
+		}
+	case "u":
+		if len(m.closedTabs) > 0 {
+			t := m.closedTabs[len(m.closedTabs)-1]
+			m.closedTabs = m.closedTabs[:len(m.closedTabs)-1]
+			m.saveTab()
+			m.tabs = append(m.tabs, t)
+			m.activeTab = len(m.tabs) - 1
+			m.cur, m.back, m.fwd, m.mode = t.cur, t.back, t.fwd, t.mode
+			m.selected, m.findTerm, m.matchLine = t.selected, t.findTerm, t.matchLine
+			m.rerender()
+			m.vp.SetYOffset(t.y)
+			return m, nil
+		}
+	case "I":
+		if m.cur != nil && m.cur.res != nil && m.selected > 0 && m.selected <= len(m.cur.res.Links) {
+			return m, m.newTab(m.cur.res.Links[m.selected-1].URL)
+		}
+	case "alt+1", "alt+2", "alt+3", "alt+4", "alt+5", "alt+6", "alt+7", "alt+8", "alt+9":
+		i := int(key[len(key)-1] - '1')
+		if i < len(m.tabs) {
+			m.restoreTab(i)
+		}
+		return m, nil
+	}
 	if m.gitPrefix {
 		m.gitPrefix = false
 		if key == "d" && m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source {
@@ -1385,7 +1516,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.refresh()
 		m.vp.GotoTop()
 	case "esc":
-		if m.loading {
+		if len(m.tabs) > 1 && m.cur == nil && !m.loading {
+			return m, m.closeTab()
+		} else if m.loading {
 			m.cancelPending()
 			m.setStatus("cancelled", false)
 		} else if m.watch != nil {
@@ -1863,6 +1996,26 @@ func (m Model) View() tea.View {
 		}
 		title = fmt.Sprintf("bobo · %s%s · %s", view, m.cur.snapshot.label(), m.cur.url)
 	}
+	if len(m.tabs) > 1 {
+		var labels []string
+		for i, tab := range m.tabs {
+			name := fmt.Sprintf("%d:%s", i+1, "new")
+			if tab.cur != nil && tab.cur.res != nil {
+				name = fmt.Sprintf("%d:%s", i+1, singleLine(tab.cur.res.Title))
+				if name == fmt.Sprintf("%d:", i+1) {
+					name = fmt.Sprintf("%d:%s", i+1, tab.cur.url)
+				}
+			}
+			if i == m.activeTab {
+				name = "[" + name + "]"
+			}
+			if tab.changed {
+				name += "•"
+			}
+			labels = append(labels, truncate(name, 18))
+		}
+		title += "   " + strings.Join(labels, "  ")
+	}
 	bar := styleBar.Width(m.width).Render(truncate(" "+title, m.width))
 
 	var bottom string
@@ -1970,6 +2123,11 @@ Press ? for keys, q to quit.`
 
 const helpText = `Keys
 
+  ctrl+t           open a new tab with the URL prompt
+  I                open the selected link in a new background tab
+  d                close tab    u   reopen closed tab
+  z / Z            next / previous tab
+  alt+1 / alt+9    select tab by number
   o / O / ctrl+l   open URL, existing path or search (O and ctrl+l prefill)
                    up/down or tab pick from history; enter opens it
   H  backspace     back            L   forward

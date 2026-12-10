@@ -90,6 +90,10 @@ lazy resource, a page-created IntersectionObserver, or document growth after
 a probe scroll. Use a site rule's `wait_for` selector when a page needs a
 specific element before capture. `esc` cancels a load.
 
+## Tabs
+
+Press `ctrl+t` to open a tab and enter a URL. Press `I` to open the selected link in a background tab. Use `z` and `Z` to move between tabs, or `alt+1` through `alt+9` to select one. Press `d` to close a tab and `u` to reopen the last closed tab. Press `esc` to close an empty tab.
+
 ## Move around
 
 `j` and `k` scroll a line. `space` and `b` scroll a page. `g` and `G` go

@@ -7,6 +7,13 @@ A test checks that every key in that help screen appears here.
 
 | Key | Action |
 |---|---|
+| `ctrl+t` | Open a new tab with the URL prompt. `esc` closes an empty tab. |
+| `I` | Open the selected link in a background tab. |
+| `d` | Close the current tab. |
+| `u` | Reopen the last closed tab. |
+| `z`, `Z` | Move to the next or previous tab. |
+| `alt+1`…`alt+9` | Select a tab by number. |
+| `alt+1-alt+9` | Select a tab by number (range). |
 | `o` | Open a URL, existing file or directory, or search. |
 | `O`, `ctrl+l` | Open, with the current URL filled in. |
 | `↑` `↓`, `tab` in the `o` prompt | Pick a history match. `enter` opens it. |
