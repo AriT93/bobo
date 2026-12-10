@@ -11,7 +11,7 @@ and `-feeds-export` for feed list output and OPML.
 | Key | Action |
 |---|---|
 | `ctrl+t` | Open a new tab with the URL prompt. `esc` closes an empty tab. |
-| `I` | Open the selected link in a background tab. |
+| `I`, `shift+enter` | Open the selected link in a background tab. In the `f` prompt, `shift+enter` opens the selected match in a new tab. |
 | `d` | Close the current tab. |
 | `u` | Reopen the last closed tab. |
 | `z`, `Z` | Move to the next or previous tab. |
