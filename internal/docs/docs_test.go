@@ -39,7 +39,7 @@ func TestDetect(t *testing.T) {
 		{"https://e.com/x", "application/json", Source},
 		{"https://e.com/x", "text/x-python", Source},
 		{"https://e.com/x", "text/x-gosrc", Source},
-		{"https://e.com/feed", "application/rss+xml", HTML},
+		{"https://e.com/feed", "application/rss+xml", Feed},
 		{"https://e.com/x", "application/xhtml+xml", HTML},
 		{"file:///tmp/logo.svg", "", HTML},
 		{"file:///tmp/a.xml", "", HTML},
@@ -54,7 +54,7 @@ func TestDetect(t *testing.T) {
 }
 
 func TestKindString(t *testing.T) {
-	for k, want := range map[Kind]string{HTML: "html", Markdown: "markdown", Org: "org", PDF: "pdf"} {
+	for k, want := range map[Kind]string{HTML: "html", Markdown: "markdown", Org: "org", PDF: "pdf", Feed: "feed"} {
 		if k.String() != want {
 			t.Errorf("%d: %q", k, k.String())
 		}

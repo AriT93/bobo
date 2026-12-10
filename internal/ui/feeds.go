@@ -4,9 +4,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"io"
-	"net/http"
-	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -18,72 +15,11 @@ import (
 	"git.turetzky.org/ari/bobo/internal/reader"
 )
 
-var errNotFeed = fmt.Errorf("not a supported feed")
-
-func looksLikeFeedURL(raw string) bool {
-	u, e := url.Parse(raw)
-	if e != nil || (u.Scheme != "http" && u.Scheme != "https") {
-		return false
-	}
-	p := strings.ToLower(u.Path)
-	return strings.Contains(p, "/feed") || strings.HasSuffix(p, ".rss") || strings.HasSuffix(p, ".atom") || strings.HasSuffix(p, ".xml") || strings.HasSuffix(p, ".json")
-}
-
-func fetchFeedPage(ctx context.Context, raw string) (*browser.Page, *feeds.Feed, error) {
-	req, e := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
-	if e != nil {
-		return nil, nil, e
-	}
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, e := client.Do(req)
-	if e != nil {
-		return nil, nil, e
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, nil, fmt.Errorf("feed HTTP status %s", resp.Status)
-	}
-	body, e := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-	if e != nil {
-		return nil, nil, e
-	}
-	f, e := feeds.Parse(body, raw, time.Now())
-	if e != nil {
-		ct := strings.ToLower(resp.Header.Get("Content-Type"))
-		path := strings.ToLower(uPath(raw))
-		if !strings.Contains(ct, "rss+xml") && !strings.Contains(ct, "atom+xml") && !strings.Contains(ct, "feed+json") && !strings.Contains(path, "/feed") && !strings.HasSuffix(path, ".rss") && !strings.HasSuffix(path, ".atom") {
-			return nil, nil, errNotFeed
-		}
-		return nil, nil, e
-	}
-	f.ETag = resp.Header.Get("ETag")
-	f.Modified = resp.Header.Get("Last-Modified")
-	f.Fetched = time.Now()
-	f.Raw = string(body)
-	var b strings.Builder
-	fmt.Fprintf(&b, "<html><head><title>%s</title></head><body><h1>%s</h1>", html.EscapeString(f.Title), html.EscapeString(f.Title))
-	for _, it := range f.Entries {
-		title := it.Title
-		if title == "" {
-			title = it.URL
-		}
-		fmt.Fprintf(&b, "<article><h2><a href=\"%s\">%s</a></h2><p>%s · %s</p><p>%s</p></article>", html.EscapeString(it.URL), html.EscapeString(title), html.EscapeString(it.Date.Format("2006-01-02 15:04")), html.EscapeString(it.Author), html.EscapeString(feedSummary(it.Summary)))
-	}
-	b.WriteString("</body></html>")
-	return &browser.Page{URL: raw, Title: f.Title, HTML: b.String(), Doc: docs.Info{Kind: docs.HTML}, HTTPStatus: resp.StatusCode}, &f, nil
-}
-
-func uPath(raw string) string {
-	u, _ := url.Parse(raw)
-	if u == nil {
-		return ""
-	}
-	return u.Path
-}
-
 // openFeeds displays saved unread feed entries. Feed downloads are performed
 // by the feed store and never require the browser.
-func (m *Model) openFeeds(filter string) {
+func (m *Model) openFeeds(filter string) { m.renderFeeds(filter, true, 0) }
+
+func (m *Model) renderFeeds(filter string, push bool, y int) {
 	path := m.cfg.FeedPath
 	if path == "" {
 		var err error
@@ -124,7 +60,7 @@ func (m *Model) openFeeds(filter string) {
 		b.WriteString("<p>No unread feed entries.</p>")
 	} else {
 		day := ""
-		for i, e := range list {
+		for _, e := range list {
 			d := e.Date.Format("2006-01-02")
 			if d != day {
 				fmt.Fprintf(&b, "<h2>%s</h2>", html.EscapeString(d))
@@ -134,7 +70,14 @@ func (m *Model) openFeeds(filter string) {
 			if title == "" {
 				title = e.URL
 			}
-			fmt.Fprintf(&b, "<p><a href=\"%s\">%d. %s</a><br><small>%s · %s · %s</small><br>%s</p>", html.EscapeString(e.URL), i+1, html.EscapeString(title), html.EscapeString(e.Feed), html.EscapeString(e.Author), html.EscapeString(e.Date.Format("15:04")), html.EscapeString(feedSummary(e.Summary)))
+			details := []string{e.Feed}
+			if e.Author != "" {
+				details = append(details, e.Author)
+			}
+			if tm := feeds.TimeLabel(e.Date); tm != "" {
+				details = append(details, tm)
+			}
+			fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a><br><small>%s</small><br>%s</p>", html.EscapeString(e.URL), html.EscapeString(title), html.EscapeString(strings.Join(details, " · ")), html.EscapeString(feedSummary(e.Summary)))
 		}
 	}
 	for _, f := range failures {
@@ -147,10 +90,11 @@ func (m *Model) openFeeds(filter string) {
 		return
 	}
 	page := &browser.Page{URL: "feeds:", Title: "Feeds", HTML: raw, Doc: docs.Info{Kind: docs.HTML}}
-	e := &entry{url: "feeds:", page: page, parsed: parsed, mode: reader.Page}
+	feedURL := "feeds:" + filter
+	page.URL = feedURL
+	e := &entry{url: feedURL, page: page, parsed: parsed, mode: reader.Page}
 	e.res = parsed.Render(reader.Page, m.textWidth(), false)
-	m.pushHistory(e)
-	m.show(e, 0)
+	m.openFeedsAt(e, y, push)
 	unread := 0
 	for _, f := range s.Feeds {
 		for _, e := range f.Entries {
@@ -163,24 +107,36 @@ func (m *Model) openFeeds(filter string) {
 	m.setStatus(fmt.Sprintf("%d unread · m marks read · R refreshes", unread), false)
 }
 
+func (m *Model) openFeedsAt(e *entry, y int, push bool) {
+	if push {
+		m.pushHistory(e)
+	} else {
+		m.cur = e
+	}
+	m.show(e, y)
+	m.feedPage = true
+}
+
 type feedsLoadedMsg struct {
 	filter string
+	push   bool
+	y      int
 	err    error
 }
 
-func (m Model) loadFeeds(filter string, force bool) tea.Cmd {
+func (m Model) loadFeeds(filter string, force, push bool, y int) tea.Cmd {
 	return func() tea.Msg {
 		path := m.cfg.FeedPath
 		if path == "" {
 			var err error
 			path, err = feeds.StatePath()
 			if err != nil {
-				return feedsLoadedMsg{filter: filter, err: err}
+				return feedsLoadedMsg{filter: filter, push: push, y: y, err: err}
 			}
 		}
 		s, err := feeds.Load(path)
 		if err != nil {
-			return feedsLoadedMsg{filter: filter, err: err}
+			return feedsLoadedMsg{filter: filter, push: push, y: y, err: err}
 		}
 		stale := force
 		refreshAfter := m.cfg.FeedRefresh
@@ -196,11 +152,11 @@ func (m Model) loadFeeds(filter string, force bool) tea.Cmd {
 			s.Feeds = feeds.RefreshAll(context.Background(), s.Feeds, time.Now())
 			if !m.cfg.Private {
 				if err := feeds.Save(path, s); err != nil {
-					return feedsLoadedMsg{filter: filter, err: err}
+					return feedsLoadedMsg{filter: filter, push: push, y: y, err: err}
 				}
 			}
 		}
-		return feedsLoadedMsg{filter: filter}
+		return feedsLoadedMsg{filter: filter, push: push, y: y}
 	}
 }
 
@@ -287,12 +243,15 @@ func (m *Model) subscribeFeed(f feeds.Feed) error {
 	}
 	for _, old := range s.Feeds {
 		if old.URL == f.URL {
+			if m.cfg.Private {
+				return feeds.SaveSubscriptions(path, s)
+			}
 			return nil
 		}
 	}
 	s.Feeds = append(s.Feeds, f)
 	if m.cfg.Private {
-		return nil
+		return feeds.SaveSubscriptions(path, s)
 	}
 	return feeds.Save(path, s)
 }

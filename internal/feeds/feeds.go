@@ -286,6 +286,14 @@ func sortEntries(es []Entry) {
 		return 0
 	})
 }
+
+// TimeLabel omits a missing or midnight-UTC time component.
+func TimeLabel(t time.Time) string {
+	if t.IsZero() || t.UTC().Format("15:04") == "00:00" {
+		return ""
+	}
+	return t.Format("15:04")
+}
 func resolve(base *url.URL, s string) string {
 	u, e := url.Parse(strings.TrimSpace(s))
 	if e != nil || s == "" {
@@ -512,6 +520,15 @@ func Save(path string, s State) error {
 	}
 	if err := writePrivate(path, b); err != nil {
 		return err
+	}
+	return SaveSubscriptions(path, s)
+}
+
+// SaveSubscriptions writes only the hand-editable subscription list. It is
+// used by explicit subscription actions even during private sessions.
+func SaveSubscriptions(path string, s State) error {
+	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+		return e
 	}
 	sp := filepath.Join(filepath.Dir(path), "feeds.toml")
 	type item struct {

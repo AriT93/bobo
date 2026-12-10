@@ -407,6 +407,10 @@ func (m *Model) layout() {
 
 // load starts an asynchronous navigation to url.
 func (m *Model) load(url string, reload bool) tea.Cmd {
+	if strings.HasPrefix(strings.TrimSpace(url), "feeds:") {
+		filter := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(url), "feeds:"))
+		return func() tea.Msg { return feedsOpenMsg{filter: filter} }
+	}
 	m.feedPage = false
 	return m.navigate(Normalize(url), reload, false)
 }
@@ -480,14 +484,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		var page *browser.Page
 		var local bool
 		var err error
-		var sourceFeed *feeds.Feed
-		if looksLikeFeedURL(destination) {
-			page, sourceFeed, err = fetchFeedPage(ctx, destination)
-			local = !errors.Is(err, errNotFeed)
-			if errors.Is(err, errNotFeed) {
-				err = nil
-			}
-		} else if isForge {
+		if isForge {
 			local = true
 			if u, e := neturl.Parse(destination); e == nil && strings.HasSuffix(strings.TrimSuffix(u.Path, "/"), "/files") {
 				msg.fragment = "diff-file-0"
@@ -555,9 +552,12 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		if msg.entry != nil {
 			msg.entry.snapshot = snapshot
 			msg.entry.requested = ruleTarget
-			msg.entry.feedSource = sourceFeed
-			if sourceFeed != nil {
-				msg.entry.feedParsed = msg.entry.parsed
+			if msg.entry.page.Doc.Kind == docs.Feed {
+				if f, e := feeds.Parse([]byte(msg.entry.page.Doc.Source), msg.entry.page.URL, time.Now()); e == nil {
+					f.Raw = msg.entry.page.Doc.Source
+					msg.entry.feedSource = &f
+					msg.entry.feedParsed = msg.entry.parsed
+				}
 			}
 		}
 		return msg
@@ -890,13 +890,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.load(m.cfg.StartURL, false)
 	case feedsOpenMsg:
-		return m, m.loadFeeds(msg.filter, false)
+		return m, m.loadFeeds(msg.filter, false, true, 0)
 	case feedsLoadedMsg:
 		if msg.err != nil {
 			m.setStatus("feeds: "+msg.err.Error(), true)
 			return m, nil
 		}
-		m.openFeeds(msg.filter)
+		m.renderFeeds(msg.filter, msg.push, msg.y)
 		return m, nil
 	case stdinReadMsg:
 		if !m.stdinPending {
@@ -1259,7 +1259,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				}
 			}
 			m.setStatus("marked shown entries read", false)
-			m.openFeeds("all")
+			m.renderFeeds("all", false, 0)
 		} else {
 			m.setStatus("mark all cancelled", false)
 		}
@@ -1409,7 +1409,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				if err != nil {
 					m.setStatus("feeds: "+err.Error(), true)
 				} else {
-					m.openFeeds("all")
+					m.renderFeeds("all", false, 0)
 				}
 			}
 		}
@@ -1528,12 +1528,12 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, m.startVisibleLogin()
 		}
 	case "R", "shift+r", "ctrl+r":
-		if m.feedPage {
+		if m.feedPage || (m.cur != nil && strings.HasPrefix(m.cur.url, "feeds:")) {
 			filter := ""
 			if m.cur != nil && strings.HasPrefix(m.cur.url, "feeds:") {
 				filter = strings.TrimPrefix(m.cur.url, "feeds:")
 			}
-			return m, m.loadFeeds(filter, true)
+			return m, m.loadFeeds(filter, true, false, m.vp.YOffset())
 		}
 		if m.cfg.Cache.Offline {
 			m.setStatus("reload unavailable in offline mode", true)
@@ -1745,8 +1745,13 @@ func (m *Model) goBack() {
 		m.cur.y = m.vp.YOffset()
 		m.fwd = append(m.fwd, m.cur)
 	}
-	m.show(prev, prev.y)
-	m.fromCache = true
+	if strings.HasPrefix(prev.url, "feeds:") {
+		m.renderFeeds(strings.TrimPrefix(prev.url, "feeds:"), false, prev.y)
+	} else {
+		m.feedPage = false
+		m.show(prev, prev.y)
+		m.fromCache = true
+	}
 	m.setStatus("", false)
 }
 
@@ -1763,8 +1768,13 @@ func (m *Model) goForward() {
 		m.cur.y = m.vp.YOffset()
 		m.back = append(m.back, m.cur)
 	}
-	m.show(next, next.y)
-	m.fromCache = true
+	if strings.HasPrefix(next.url, "feeds:") {
+		m.renderFeeds(strings.TrimPrefix(next.url, "feeds:"), false, next.y)
+	} else {
+		m.feedPage = false
+		m.show(next, next.y)
+		m.fromCache = true
+	}
 	m.setStatus("", false)
 }
 
@@ -1780,6 +1790,7 @@ func (m *Model) follow(n int) tea.Cmd {
 }
 
 func (m *Model) openLink(link render.Link) tea.Cmd {
+	fromFeedList := m.feedPage
 	if m.feedPage && link.URL != "" {
 		for i, e := range m.feedItems {
 			if e.URL == link.URL {
@@ -1826,6 +1837,13 @@ func (m *Model) openLink(link render.Link) tea.Cmd {
 	if frag, ok := m.sameDocument(link.URL); ok {
 		m.jumpWithin(frag)
 		return nil
+	}
+	if fromFeedList {
+		old := m.mode
+		m.mode = reader.Reader
+		cmd := m.load(link.URL, false)
+		m.mode = old
+		return cmd
 	}
 	return m.load(link.URL, false)
 }

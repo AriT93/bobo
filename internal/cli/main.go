@@ -806,6 +806,9 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 // batch item. batchItem adds the URL heading used by plain multi-URL output.
 func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Parsed, res *reader.Result, snapshot dumpSnapshot, siteRule string, do dumpOpts, jsonOut, batchItem bool) error {
 	if jsonOut {
+		if p.Doc.Kind == docs.Feed {
+			return writeFeedDocumentJSON(env.out, p)
+		}
 		return do.writeJSON(env.out, url, p, res, snapshot.timestamp, siteRule)
 	}
 	if batchItem {
@@ -818,6 +821,18 @@ func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Pa
 	}
 	fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 	return nil
+}
+
+func writeFeedDocumentJSON(out io.Writer, p *browser.Page) error {
+	f, err := feeds.Parse([]byte(p.Doc.Source), p.URL, time.Now())
+	if err != nil {
+		return err
+	}
+	items := make([]feedDumpItem, 0, len(f.Entries))
+	for _, e := range f.Entries {
+		items = append(items, feedDumpItem{Feed: f.Title, Title: e.Title, URL: e.URL, Date: e.Date, Read: false})
+	}
+	return json.NewEncoder(out).Encode(items)
 }
 
 // dumpTargets returns the normalized URLs for a batch -dump, or nil when the
