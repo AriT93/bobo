@@ -296,5 +296,3 @@ func (m *Model) subscribeFeed(f feeds.Feed) error {
 	}
 	return feeds.Save(path, s)
 }
-
-func (m *Model) refreshFeeds() { m.openFeeds("") }
