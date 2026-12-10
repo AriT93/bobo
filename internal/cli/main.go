@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,6 +27,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/feeds"
 	"git.turetzky.org/ari/bobo/internal/forge"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
@@ -88,6 +90,41 @@ func run(args []string, version string) error {
 		}
 		fmt.Fprintln(os.Stderr, "bobo: cleared", store.Path())
 		return nil
+	case commandFeedsImport:
+		f, err := os.Open(opts.feedFile)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		imported, err := feeds.ImportOPML(f)
+		if err != nil {
+			return err
+		}
+		state, err := feeds.Load(opts.statePath)
+		if err != nil {
+			return err
+		}
+		seen := map[string]bool{}
+		for _, x := range state.Feeds {
+			seen[x.URL] = true
+		}
+		for _, x := range imported {
+			if !seen[x.URL] {
+				state.Feeds = append(state.Feeds, x)
+				seen[x.URL] = true
+			}
+		}
+		if err := feeds.Save(opts.statePath, state); err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "bobo: imported %d feeds\n", len(imported))
+		return nil
+	case commandFeedsExport:
+		state, err := feeds.Load(opts.statePath)
+		if err != nil {
+			return err
+		}
+		return feeds.ExportOPML(os.Stdout, state.Feeds)
 	default:
 		return runBrowserCommand(opts, archive.Client{Version: version})
 	}
@@ -125,6 +162,13 @@ func runBrowserCommand(opts options, archives archive.Client) error {
 }
 
 func runDumpCommand(opts options, bopts browser.Options, archives archive.Client) error {
+	if strings.HasPrefix(opts.target, "feeds:") {
+		path, err := feeds.StatePath()
+		if err != nil {
+			return err
+		}
+		return dumpFeeds(os.Stdout, path, opts.json, strings.TrimPrefix(opts.target, "feeds:"))
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if opts.warm != nil {
@@ -166,6 +210,46 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 		return runDumpBatch(stdio, opts.batch, opts.view, opts.width, opts.dump, opts.json, opts.timeout, opts.settle, opts.waitFor, da)
 	}
 	return runDump(stdio, target, opts.view, opts.width, opts.dump, opts.json, opts.timeout, opts.settle, opts.waitFor, da)
+}
+
+type feedDumpItem struct {
+	Feed  string    `json:"feed"`
+	Title string    `json:"title"`
+	URL   string    `json:"url"`
+	Date  time.Time `json:"date"`
+	Read  bool      `json:"read"`
+}
+
+func dumpFeeds(out io.Writer, path string, jsonOut bool, filter string) error {
+	state, err := feeds.Load(path)
+	if err != nil {
+		return err
+	}
+	var items []feedDumpItem
+	for _, f := range state.Feeds {
+		if filter != "" && filter != "all" && !strings.EqualFold(filter, f.Title) {
+			continue
+		}
+		for _, e := range f.Entries {
+			if filter != "all" && e.Read {
+				continue
+			}
+			items = append(items, feedDumpItem{f.Title, e.Title, e.URL, e.Date, e.Read})
+		}
+	}
+	sort.SliceStable(items, func(i, j int) bool { return items[i].Date.After(items[j].Date) })
+	if jsonOut {
+		return json.NewEncoder(out).Encode(items)
+	}
+	for _, i := range items {
+		fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", i.Date.Format(time.RFC3339), i.Feed, i.Title, i.URL)
+	}
+	for _, f := range state.Feeds {
+		if f.Error != "" {
+			fmt.Fprintf(out, "%s: %s\n", f.Title, f.Error)
+		}
+	}
+	return nil
 }
 
 func runTUI(opts options, bopts browser.Options, archives archive.Client) error {
@@ -236,7 +320,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: opts.startTour,
 		Commands: cfg.commands, Opener: cfg.opener.value,
-		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: opts.waitLogin})
+		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: opts.waitLogin, FeedRefresh: cfg.feedRefresh})
 	var popts []tea.ProgramOption
 	if opts.colors != nil {
 		popts = append(popts, tea.WithColorProfile(*opts.colors))
@@ -722,6 +806,9 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 // batch item. batchItem adds the URL heading used by plain multi-URL output.
 func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Parsed, res *reader.Result, snapshot dumpSnapshot, siteRule string, do dumpOpts, jsonOut, batchItem bool) error {
 	if jsonOut {
+		if p.Doc.Kind == docs.Feed {
+			return writeFeedDocumentJSON(env.out, p)
+		}
 		return do.writeJSON(env.out, url, p, res, snapshot.timestamp, siteRule)
 	}
 	if batchItem {
@@ -734,6 +821,18 @@ func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Pa
 	}
 	fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 	return nil
+}
+
+func writeFeedDocumentJSON(out io.Writer, p *browser.Page) error {
+	f, err := feeds.Parse([]byte(p.Doc.Source), p.URL, time.Now())
+	if err != nil {
+		return err
+	}
+	items := make([]feedDumpItem, 0, len(f.Entries))
+	for _, e := range f.Entries {
+		items = append(items, feedDumpItem{Feed: f.Title, Title: e.Title, URL: e.URL, Date: e.Date, Read: false})
+	}
+	return json.NewEncoder(out).Encode(items)
 }
 
 // dumpTargets returns the normalized URLs for a batch -dump, or nil when the

@@ -46,7 +46,8 @@ func LocalDocumentWithOptions(ctx context.Context, rawURL string, opts docs.Opti
 		return nil, false, nil
 	}
 	kind := docs.ByExtension(u.Path)
-	if kind == docs.HTML || !docs.Registered(kind) {
+	sniff := docs.NeedsResponseBody(rawURL, "")
+	if (kind == docs.HTML || !docs.Registered(kind)) && !sniff {
 		return nil, false, nil
 	}
 	start := time.Now()
@@ -66,6 +67,10 @@ func LocalDocumentWithOptions(ctx context.Context, rawURL string, opts docs.Opti
 	body, err := readCapped(f, docs.MaxSize(kind))
 	if err != nil {
 		return nil, true, fmt.Errorf("%s: %w", u.Path, err)
+	}
+	kind = docs.DetectResponse(rawURL, "", body)
+	if kind == docs.HTML || !docs.Registered(kind) {
+		return nil, false, nil
 	}
 	p, err = convertPage(kind, body, u)
 	if err != nil {
@@ -346,7 +351,8 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 		return p, nil
 	}
 	kind := docs.Detect(firstNonEmpty(resp.url, p.URL), resp.mime)
-	if kind == docs.HTML || !docs.Registered(kind) {
+	inspect := docs.NeedsResponseBody(firstNonEmpty(resp.url, p.URL), resp.mime)
+	if (kind == docs.HTML || !docs.Registered(kind)) && !inspect {
 		return p, nil
 	}
 	bctx, cancel := context.WithTimeout(b.tab, 10*time.Second)
@@ -367,6 +373,19 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s body: %w", kind, err)
 	}
+	kind = docs.DetectResponse(firstNonEmpty(resp.url, p.URL), resp.mime, body)
+	if kind == docs.HTML || !docs.Registered(kind) {
+		return p, nil
+	}
+	if kind == docs.Feed {
+		conv, _, err := convertFeedResponse(firstNonEmpty(resp.url, p.URL), resp.mime, body)
+		if err != nil {
+			return nil, err
+		}
+		conv.URL, conv.Elapsed, conv.HTTPStatus, conv.Settled = p.URL, p.Elapsed, p.HTTPStatus, p.Settled
+		conv.FetchedAt, conv.CacheExcluded = p.FetchedAt, p.CacheExcluded
+		return conv, nil
+	}
 	if int64(len(body)) > docs.MaxSize(kind) {
 		return nil, fmt.Errorf("%w (over %d MiB)", ErrTooLarge, docs.MaxSize(kind)>>20)
 	}
@@ -386,6 +405,18 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 	conv.URL, conv.Elapsed, conv.HTTPStatus, conv.Settled = p.URL, p.Elapsed, p.HTTPStatus, p.Settled
 	conv.FetchedAt, conv.CacheExcluded = p.FetchedAt, p.CacheExcluded
 	return conv, nil
+}
+
+func convertFeedResponse(rawURL, mimeType string, body []byte) (*Page, bool, error) {
+	if docs.DetectResponse(rawURL, mimeType, body) != docs.Feed {
+		return nil, false, nil
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, true, err
+	}
+	p, err := convertPage(docs.Feed, body, u)
+	return p, true, err
 }
 
 // ConvertSource rebuilds the page for a Markdown, Org, source or man page
