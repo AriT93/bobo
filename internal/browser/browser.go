@@ -32,6 +32,7 @@ import (
 
 // Options configures the Chromium process.
 type Options struct {
+	TabID     uint64
 	Documents docs.Options
 	// AllowHeavyResources disables default blocking of Chromium image, media
 	// and font requests. It does not affect bobo's own inline image fetching.
@@ -106,6 +107,7 @@ func (e *WaitForError) Error() string {
 
 // Browser is a live headless Chromium with one reusable tab.
 type Browser struct {
+	tabID          uint64
 	documents      docs.Options
 	pdfLayout      atomic.Bool // overrides documents.PDFLayout; see SetPDFLayout
 	pdfNav         atomic.Pointer[pdfNavigation]
@@ -125,6 +127,7 @@ type Browser struct {
 	popups         popupState
 	local          localAccess
 	hints          *emulation.SetUserAgentOverrideParams
+	options        Options
 }
 
 // navState follows main-frame navigation so Snapshot can tell a result
@@ -417,6 +420,9 @@ func chromeExecPath(opts Options) string {
 
 // New starts Chromium and opens the tab. It blocks until the browser is up.
 func New(opts Options) (*Browser, error) {
+	if opts.TabID == 0 {
+		opts.TabID = 1
+	}
 	logger := newLogger(opts)
 	allocOpts, execPath := execAllocatorOptions(opts)
 
@@ -435,7 +441,7 @@ func New(opts Options) (*Browser, error) {
 		}
 		return nil, fmt.Errorf("start chromium %s: %w", execPath, err)
 	}
-	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources, documents: opts.Documents}
+	b := &Browser{tabID: opts.TabID, tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources, documents: opts.Documents, options: opts}
 	b.pdfLayout.Store(opts.Documents.PDFLayout)
 	b.private.Store(opts.ProfileDir != "")
 	b.nav.base = -1
@@ -470,6 +476,50 @@ func New(opts Options) (*Browser, error) {
 	return b, nil
 }
 
+// NewTab creates another target in the same Chromium browser context. It
+// shares cookies and storage with b, while keeping navigation and watchers
+// isolated to the new target.
+func (b *Browser) NewTab(tabID uint64) (*Browser, error) {
+	if b == nil || b.tab == nil {
+		return nil, errors.New("browser is closed")
+	}
+	opts := b.options
+	opts.TabID = tabID
+	tab, cancelTab := chromedp.NewContext(b.tab)
+	if _, err := chromedp.Run(tab, chromedp.Evaluate[chromedp.Void]("0")); err != nil {
+		cancelTab()
+		return nil, fmt.Errorf("open browser tab: %w", err)
+	}
+	child := &Browser{tabID: tabID, tab: tab, cancelTab: cancelTab, cancelAlloc: func() {}, blockResources: b.blockResources, documents: b.documents, options: opts}
+	child.private.Store(b.Private())
+	child.pdfLayout.Store(b.pdfLayout.Load())
+	child.nav.base, child.nav.baseLoads = -1, -1
+	if err := installCaptureInstrumentation(tab); err != nil {
+		child.Close()
+		return nil, err
+	}
+	if err := child.watchNavigation(); err != nil {
+		child.Close()
+		return nil, err
+	}
+	if err := child.watchSession(opts); err != nil {
+		child.Close()
+		return nil, err
+	}
+	if opts.Auth != nil {
+		child.OnAuthBlocked(opts.AuthBlocked)
+		if err := child.SetAuthHandler(opts.Auth); err != nil {
+			child.Close()
+			return nil, err
+		}
+	}
+	if err := child.enableFetch(); err != nil {
+		child.Close()
+		return nil, err
+	}
+	return child, nil
+}
+
 // Close shuts down the tab and the Chromium process.
 func (b *Browser) Close() {
 	if b == nil {
@@ -492,6 +542,9 @@ func (b *Browser) Close() {
 func (b *Browser) Private() bool {
 	return b.private.Load()
 }
+
+// SetTabID updates the UI identity attached to events from this target.
+func (b *Browser) SetTabID(id uint64) { b.tabID = id; b.options.TabID = id }
 
 // Load navigates to url, waits for the load event, then gives late
 // scripts up to settle to finish changing the DOM. timeout bounds the

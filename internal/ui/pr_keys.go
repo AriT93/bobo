@@ -47,6 +47,7 @@ func (m *Model) reviewHandoff() tea.Cmd {
 		return nil
 	}
 	web := m.cur.url
+	tabID := m.currentTabID()
 	if u, e := url.Parse(web); e == nil {
 		u.RawQuery = ""
 		u.Fragment = ""
@@ -70,9 +71,9 @@ func (m *Model) reviewHandoff() tea.Cmd {
 			cmd := exec.Command(argv[0], argv[1:]...)
 			return tea.ExecProcess(cmd, func(err error) tea.Msg {
 				if err != nil {
-					return openedMsg{url: web, err: err}
+					return openedMsg{tabID: tabID, url: web, err: err}
 				}
-				return openedMsg{url: web}
+				return openedMsg{tabID: tabID, url: web}
 			})
 		}
 	}
@@ -85,5 +86,5 @@ func (m *Model) reviewHandoff() tea.Cmd {
 	if start == nil {
 		start = StartDetached
 	}
-	return func() tea.Msg { return openedMsg{url: web, err: start(argv)} }
+	return func() tea.Msg { return openedMsg{tabID: tabID, url: web, err: start(argv)} }
 }

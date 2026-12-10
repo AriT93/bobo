@@ -25,17 +25,19 @@ import (
 const definitionTimeout = 60 * time.Second
 
 type definitionMsg struct {
-	seq  int // the load sequence the request was made in
-	from string
-	locs []lsp.Location
-	err  error
+	tabID uint64
+	seq   int // the load sequence the request was made in
+	from  string
+	locs  []lsp.Location
+	err   error
 }
 
 type referencesMsg struct {
-	seq  int
-	from string
-	locs []lsp.Location
-	err  error
+	tabID uint64
+	seq   int
+	from  string
+	locs  []lsp.Location
+	err   error
 }
 
 // sourcePosition maps a display point of a source listing to a zero-based
@@ -90,13 +92,13 @@ func (m *Model) gotoDefinition() tea.Cmd {
 		m.setStatus(err.Error(), true)
 		return nil
 	}
-	lang, text, mgr, seq, from := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url
+	lang, text, mgr, seq, from, tabID := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url, m.currentTabID()
 	m.setStatus("finding definition…", false)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), definitionTimeout)
 		defer cancel()
 		locs, err := mgr.Definition(ctx, lang, path, text, pos)
-		return definitionMsg{seq: seq, from: from, locs: locs, err: err}
+		return definitionMsg{tabID: tabID, seq: seq, from: from, locs: locs, err: err}
 	}
 }
 
@@ -120,13 +122,13 @@ func (m *Model) gotoReferences() tea.Cmd {
 		m.setStatus(err.Error(), true)
 		return nil
 	}
-	lang, text, mgr, seq, from := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url
+	lang, text, mgr, seq, from, tabID := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url, m.currentTabID()
 	m.setStatus("finding references…", false)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), definitionTimeout)
 		defer cancel()
 		locs, err := mgr.References(ctx, lang, path, text, pos)
-		return referencesMsg{seq: seq, from: from, locs: locs, err: err}
+		return referencesMsg{tabID: tabID, seq: seq, from: from, locs: locs, err: err}
 	}
 }
 

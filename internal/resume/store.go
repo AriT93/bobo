@@ -4,6 +4,7 @@ package resume
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -38,6 +39,31 @@ func (s *Store) path(id string) (string, error) {
 }
 
 func (s *Store) Save(id, rawURL string) error {
+	return s.write(id, []byte(rawURL))
+}
+
+// SaveTabs stores every open tab URL. A plain URL remains readable for
+// compatibility with earlier single-page resume files.
+func (s *Store) SaveTabs(id string, urls []string) error {
+	if len(urls) == 0 || len(urls) > 64 {
+		return errors.New("resume needs between one and 64 tabs")
+	}
+	for _, u := range urls {
+		if err := validURL(u); err != nil {
+			return err
+		}
+	}
+	b, err := json.Marshal(struct {
+		Version int      `json:"version"`
+		URLs    []string `json:"urls"`
+	}{1, urls})
+	if err != nil {
+		return err
+	}
+	return s.write(id, b)
+}
+
+func (s *Store) write(id string, body []byte) error {
 	p, err := s.path(id)
 	if err != nil {
 		return err
@@ -48,37 +74,68 @@ func (s *Store) Save(id, rawURL string) error {
 	if err = os.Chmod(s.dir, 0o700); err != nil {
 		return err
 	}
-	if err = os.WriteFile(p, []byte(rawURL), 0o600); err != nil {
+	if err = os.WriteFile(p, body, 0o600); err != nil {
 		return err
 	}
 	return os.Chmod(p, 0o600)
 }
 
-func (s *Store) Load(id string) (string, error) {
+// LoadTabs returns all saved URLs, or one URL for a legacy resume file.
+func (s *Store) LoadTabs(id string) ([]string, error) {
 	p, err := s.path(id)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	info, err := os.Lstat(p)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if !info.Mode().IsRegular() || info.Size() < 1 || info.Size() > 64<<10 {
-		return "", errors.New("invalid resume file")
+		return nil, errors.New("invalid resume file")
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
-		return "", err
+		return nil, err
+	}
+	var session struct {
+		Version int      `json:"version"`
+		URLs    []string `json:"urls"`
+	}
+	if json.Unmarshal(b, &session) == nil && session.Version == 1 {
+		if len(session.URLs) == 0 || len(session.URLs) > 64 {
+			return nil, errors.New("invalid resume tabs")
+		}
+		for _, u := range session.URLs {
+			if err := validURL(u); err != nil {
+				return nil, err
+			}
+		}
+		return session.URLs, nil
 	}
 	u := strings.TrimSpace(string(b))
-	if u == "" || strings.ContainsAny(u, "\x00\r\n") {
-		return "", errors.New("invalid resume URL")
+	if err := validURL(u); err != nil {
+		return nil, err
 	}
-	parsed, err := url.Parse(u)
+	return []string{u}, nil
+}
+
+func validURL(raw string) error {
+	if raw == "" || strings.ContainsAny(raw, "\x00\r\n") {
+		return errors.New("invalid resume URL")
+	}
+	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Scheme == "" {
-		return "", errors.New("invalid resume URL")
+		return errors.New("invalid resume URL")
 	}
-	return u, nil
+	return nil
+}
+
+func (s *Store) Load(id string) (string, error) {
+	urls, err := s.LoadTabs(id)
+	if err != nil {
+		return "", err
+	}
+	return urls[0], nil
 }
 
 func (s *Store) Delete(id string) error {

@@ -52,6 +52,11 @@ type Loader interface {
 	Load(ctx context.Context, url string) (*browser.Page, error)
 }
 
+type TabLoader interface {
+	NewTab(uint64) (Loader, error)
+	Close()
+}
+
 // BrowserLoader adapts *browser.Browser to Loader with fixed timings.
 type BrowserLoader struct {
 	B       *browser.Browser
@@ -63,6 +68,16 @@ type BrowserLoader struct {
 func (l BrowserLoader) Load(ctx context.Context, url string) (*browser.Page, error) {
 	return l.B.Load(ctx, url, l.Timeout, l.Settle)
 }
+
+func (l BrowserLoader) NewTab(tabID uint64) (Loader, error) {
+	b, err := l.B.NewTab(tabID)
+	if err != nil {
+		return nil, err
+	}
+	return BrowserLoader{B: b, Timeout: l.Timeout, Settle: l.Settle}, nil
+}
+
+func (l BrowserLoader) Close() { l.B.Close() }
 
 // Config holds startup options.
 type Config struct {
@@ -111,6 +126,7 @@ type Config struct {
 	ResumeArgs     []string
 	Private        bool
 	ResumeID       string
+	ResumeTabs     []string
 	ResumeDir      string
 	ResumeNotice   string
 	// History records visits and reading positions across runs and feeds
@@ -168,6 +184,7 @@ const (
 )
 
 const maxHistory = 50
+const maxBrowserTargets = 8
 
 type entry struct {
 	url        string
@@ -188,21 +205,66 @@ type entry struct {
 // tabState keeps the page-specific state while Model's long-standing fields
 // continue to describe the selected tab.
 type tabState struct {
-	id                     uint64
-	cur                    *entry
-	back, fwd              []*entry
-	mode                   reader.Mode
-	y, selected, matchLine int
-	findTerm               string
-	loading                bool
-	loadingTo              string
-	seq                    int
-	watch                  *loginWatch
-	watchSeq               int
-	changed                bool
+	id                              uint64
+	used                            uint64
+	rootTarget                      bool
+	pendingURL                      string
+	loader                          Loader
+	cur                             *entry
+	back, fwd                       []*entry
+	mode                            reader.Mode
+	y, selected, matchLine          int
+	findTerm                        string
+	loading                         bool
+	loadingTo                       string
+	seq                             int
+	cancel                          context.CancelFunc
+	watch                           *loginWatch
+	watchSeq                        int
+	changed                         bool
+	bracketKey                      string
+	bracketUntil                    time.Time
+	bracketY                        int
+	followedPage                    string
+	pdfToggle                       *pdfToggle
+	diffExpanded                    map[int]bool
+	diffUnified, diffHideWhitespace bool
+	status                          string
+	statusErr                       bool
+	statusVersion                   uint64
+	failedArchiveTarget             string
+	liveReloadSeq                   int
+	showHelp, showInfo              bool
+	overlayY, reflowOff             int
+	infoLines                       []string
+	infoPrefix                      string
+	fromCache                       bool
+	input                           textinput.Model
+	inputKind                       inputKind
+	followCursor                    int
+	form                            *formEditor
+	pick                            *picker
+	pickOrigin                      string
+	visual                          visualSelection
+	refsPage                        *render.Doc
+	feedItems                       []feeds.Entry
+	feedPage, feedConfirm           bool
+	feedUnread                      int
+	pendingSource                   string
+	prompts                         []pendingPrompt
+	prompt                          *pendingPrompt
+	authReq                         *AuthRequest
+	authQueue                       []*AuthRequest
+	authUser, authPass, authNote    string
+	statusReport                    bool
+	signingIn                       bool
+	completion                      completion
+	cmdPrefix, gitPrefix            bool
+	cmdRun                          *runningCmd
 }
 
 type loadedMsg struct {
+	tabID         uint64
 	seq           int
 	entry         *entry
 	err           error
@@ -223,12 +285,16 @@ type stdinReadMsg struct {
 
 // Model is the root Bubble Tea model.
 type Model struct {
-	cfg        Config
-	loader     Loader
-	tabs       []tabState
-	activeTab  int
-	nextTabID  uint64
-	closedTabs []tabState
+	cfg           Config
+	loader        Loader
+	rootLoader    Loader
+	tabs          []tabState
+	activeTab     int
+	nextTabID     uint64
+	tabClock      uint64
+	closedTabs    []tabState
+	resumeTabs    []string
+	resumeStarted bool
 
 	width, height      int
 	profile            colorprofile.Profile
@@ -344,6 +410,7 @@ func New(cfg Config) Model {
 		readingWidth: cfg.MaxWidth,
 		centered:     cfg.Center,
 		loader:       cfg.Loader,
+		rootLoader:   cfg.Loader,
 		vp:           viewport.New(),
 		input:        ti,
 		mode:         cfg.Mode,
@@ -351,9 +418,23 @@ func New(cfg Config) Model {
 		lastItem:     map[string]string{},
 		img:          newImageState(cfg.Images, cfg.ImageFetcher),
 		tourLen:      cfg.Tour.Len(),
+		resumeTabs:   append([]string(nil), cfg.ResumeTabs...),
 	}
 	m.nextTabID = 1
-	m.tabs = []tabState{{id: 1, mode: cfg.Mode}}
+	_, rootTarget := cfg.Loader.(TabLoader)
+	m.tabs = []tabState{{id: 1, mode: cfg.Mode, loader: cfg.Loader, rootTarget: rootTarget, input: ti}}
+	m.img.setTabID(1)
+	if len(cfg.ResumeTabs) > 0 {
+		m.cfg.StartURL = cfg.ResumeTabs[0]
+		m.tabs[0].pendingURL = cfg.ResumeTabs[0]
+		for i, url := range cfg.ResumeTabs[1:] {
+			id := uint64(i + 2)
+			input := textinput.New()
+			input.Prompt = ""
+			m.tabs = append(m.tabs, tabState{id: id, mode: cfg.Mode, input: input, pendingURL: url})
+			m.nextTabID = id
+		}
+	}
 	if f, ok := cfg.StdinReader.(*os.File); ok && f == nil {
 		cfg.StdinReader = nil // a typed nil is not a document
 	}
@@ -406,17 +487,26 @@ func (m Model) readStdin() tea.Cmd {
 }
 
 type startMsg struct{}
-type feedsOpenMsg struct{ filter string }
+type feedsOpenMsg struct {
+	tabID  uint64
+	filter string
+}
+type resumeStartMsg struct {
+	tabID uint64
+	url   string
+}
 type exportedMsg struct {
-	path string
-	err  error
+	tabID uint64
+	path  string
+	err   error
 }
 
 // capturedMsg reports a C run. The file at path was saved; err is the
 // emacsclient failure, if any.
 type capturedMsg struct {
-	path string
-	err  error
+	tabID uint64
+	path  string
+	err   error
 }
 
 func (m *Model) layout() {
@@ -435,8 +525,24 @@ func (m *Model) saveTab() {
 	t := &m.tabs[m.activeTab]
 	t.cur, t.back, t.fwd, t.mode = m.cur, m.back, m.fwd, m.mode
 	t.y, t.selected, t.matchLine, t.findTerm = m.vp.YOffset(), m.selected, m.matchLine, m.findTerm
-	t.loading, t.loadingTo, t.seq = m.loading, m.loadingTo, m.seq
+	t.loading, t.loadingTo, t.seq, t.cancel = m.loading, m.loadingTo, m.seq, m.cancel
 	t.watch, t.watchSeq = m.watch, m.watchSeq
+	t.bracketKey, t.bracketUntil, t.bracketY = m.bracketKey, m.bracketUntil, m.bracketY
+	t.followedPage, t.pdfToggle = m.followedPage, m.pdfToggle
+	t.diffExpanded, t.diffUnified, t.diffHideWhitespace = m.diffExpanded, m.diffUnified, m.diffHideWhitespace
+	t.status, t.statusErr, t.statusVersion = m.status, m.statusErr, m.statusVersion
+	t.failedArchiveTarget, t.liveReloadSeq = m.failedArchiveTarget, m.liveReloadSeq
+	t.showHelp, t.showInfo, t.overlayY, t.reflowOff = m.showHelp, m.showInfo, m.overlayY, m.reflowOff
+	t.infoLines, t.infoPrefix, t.fromCache = m.infoLines, m.infoPrefix, m.fromCache
+	t.input, t.inputKind, t.followCursor = m.input, m.inputKind, m.followCursor
+	t.form, t.pick, t.pickOrigin = m.form, m.pick, m.pickOrigin
+	t.visual, t.refsPage = m.visual, m.refsPage
+	t.feedItems, t.feedPage, t.feedConfirm, t.feedUnread = m.feedItems, m.feedPage, m.feedConfirm, m.feedUnread
+	t.pendingSource, t.prompts, t.prompt = m.pendingSource, m.prompts, m.prompt
+	t.authReq, t.authQueue, t.authUser, t.authPass, t.authNote = m.authReq, m.authQueue, m.authUser, m.authPass, m.authNote
+	t.statusReport, t.signingIn, t.completion = m.statusReport, m.signingIn, m.compl
+	t.cmdPrefix, t.gitPrefix = m.cmdPrefix, m.gitPrefix
+	t.cmdRun = m.cmdRun
 }
 
 func (m *Model) restoreTab(i int) {
@@ -445,35 +551,154 @@ func (m *Model) restoreTab(i int) {
 	}
 	m.saveTab()
 	m.activeTab = i
+	m.img.setTabID(m.tabs[i].id)
 	t := m.tabs[i]
 	m.cur, m.back, m.fwd, m.mode = t.cur, t.back, t.fwd, t.mode
+	m.loader = t.loader
+	if m.loader == nil {
+		m.loader = m.rootLoader
+	}
 	m.selected, m.matchLine, m.findTerm = t.selected, t.matchLine, t.findTerm
-	m.loading, m.loadingTo, m.seq = t.loading, t.loadingTo, t.seq
+	m.loading, m.loadingTo, m.seq, m.cancel = t.loading, t.loadingTo, t.seq, t.cancel
 	m.watch, m.watchSeq = t.watch, t.watchSeq
-	m.cancel = nil
-	m.showInfo, m.showHelp, m.form, m.pick = false, false, nil, nil
+	m.bracketKey, m.bracketUntil, m.bracketY = t.bracketKey, t.bracketUntil, t.bracketY
+	m.followedPage, m.pdfToggle = t.followedPage, t.pdfToggle
+	m.diffExpanded, m.diffUnified, m.diffHideWhitespace = t.diffExpanded, t.diffUnified, t.diffHideWhitespace
+	m.status, m.statusErr, m.statusVersion = t.status, t.statusErr, t.statusVersion
+	m.failedArchiveTarget, m.liveReloadSeq = t.failedArchiveTarget, t.liveReloadSeq
+	m.showHelp, m.showInfo, m.overlayY, m.reflowOff = t.showHelp, t.showInfo, t.overlayY, t.reflowOff
+	m.infoLines, m.infoPrefix, m.fromCache = t.infoLines, t.infoPrefix, t.fromCache
+	m.input, m.inputKind, m.followCursor = t.input, t.inputKind, t.followCursor
+	m.form, m.pick, m.pickOrigin = t.form, t.pick, t.pickOrigin
+	m.visual, m.refsPage = t.visual, t.refsPage
+	m.feedItems, m.feedPage, m.feedConfirm, m.feedUnread = t.feedItems, t.feedPage, t.feedConfirm, t.feedUnread
+	m.pendingSource, m.prompts, m.prompt = t.pendingSource, t.prompts, t.prompt
+	m.authReq, m.authQueue, m.authUser, m.authPass, m.authNote = t.authReq, t.authQueue, t.authUser, t.authPass, t.authNote
+	m.statusReport, m.signingIn, m.compl = t.statusReport, t.signingIn, t.completion
+	m.cmdPrefix, m.gitPrefix = t.cmdPrefix, t.gitPrefix
+	m.cmdRun = t.cmdRun
 	m.rerender()
 	m.vp.SetYOffset(t.y)
+}
+
+func (m *Model) switchTab(i int) tea.Cmd {
+	if i < 0 || i >= len(m.tabs) || i == m.activeTab {
+		return nil
+	}
+	reload := m.tabs[i].loader == nil && m.tabs[i].cur != nil && m.rootLoader != nil
+	m.tabs[i].changed = false
+	m.restoreTab(i)
+	if reload && m.cur != nil {
+		return m.navigate(m.cur.url, true, false)
+	}
+	return nil
 }
 
 func (m *Model) newTab(url string) tea.Cmd {
 	m.saveTab()
 	m.nextTabID++
-	m.tabs = append(m.tabs, tabState{id: m.nextTabID, mode: m.cfg.Mode})
-	m.activeTab = len(m.tabs) - 1
-	m.cur, m.back, m.fwd = nil, nil, nil
-	m.loading, m.loadingTo, m.cancel, m.watch = false, "", nil, nil
+	newInput := textinput.New()
+	newInput.Prompt = ""
+	m.tabs = append(m.tabs, tabState{id: m.nextTabID, mode: m.cfg.Mode, input: newInput})
+	m.tabClock++
+	m.tabs[len(m.tabs)-1].used = m.tabClock
+	m.restoreTab(len(m.tabs) - 1)
 	m.seq++
-	m.mode, m.selected, m.findTerm, m.matchLine = m.cfg.Mode, 0, "", -1
-	m.rerender()
 	if url != "" {
 		return m.load(url, false)
 	}
 	return m.startInput(inputOpen, "open: ", "")
 }
 
+func (m *Model) ensureTabLoader(index int) error {
+	if index < 0 || index >= len(m.tabs) {
+		return errors.New("invalid tab")
+	}
+	if m.tabs[index].loader != nil {
+		m.loader = m.tabs[index].loader
+		return nil
+	}
+	factory, ok := m.rootLoader.(TabLoader)
+	if !ok {
+		return nil
+	}
+	if m.targetCount() >= maxBrowserTargets && !m.evictLRU(m.tabs[index].id) {
+		return fmt.Errorf("all %d browser targets are in use", maxBrowserTargets)
+	}
+	loader, err := factory.NewTab(m.tabs[index].id)
+	if err != nil {
+		return err
+	}
+	m.tabs[index].loader = loader
+	m.loader = loader
+	return nil
+}
+
+func (m *Model) targetCount() int {
+	n := 0
+	rootInTabs := false
+	for i := range m.tabs {
+		if m.tabs[i].loader != nil {
+			n++
+		}
+		if m.tabs[i].rootTarget {
+			rootInTabs = true
+		}
+	}
+	if !rootInTabs {
+		for i := range m.closedTabs {
+			if m.closedTabs[i].rootTarget {
+				n++
+				break
+			}
+		}
+	}
+	return n
+}
+
+func (m *Model) evictLRU(except uint64) bool {
+	victim, age := -1, ^uint64(0)
+	for i := range m.tabs {
+		t := &m.tabs[i]
+		if t.id == except || t.rootTarget || t.loader == nil {
+			continue
+		}
+		if t.used < age {
+			victim, age = i, t.used
+		}
+	}
+	if victim < 0 {
+		return false
+	}
+	t := &m.tabs[victim]
+	if t.watch != nil {
+		t.watch.cancel()
+		t.watch = nil
+	}
+	if closeable, ok := t.loader.(TabLoader); ok {
+		closeable.Close()
+	}
+	t.loader = nil
+	return true
+}
+
 func (m *Model) closeTab() tea.Cmd {
 	if len(m.tabs) == 1 {
+		if m.status == "close the last tab? press d again" {
+			m.stopStdin()
+			if m.cancel != nil {
+				m.cancel()
+			}
+			if m.cmdRun != nil {
+				m.cmdRun.cancel()
+			}
+			m.savePosition()
+			m.img.deleteAll()
+			if !m.cfg.Private && m.cfg.ResumeDir != "" && m.cfg.ResumeID != "" {
+				_ = resumestore.New(m.cfg.ResumeDir).Delete(m.cfg.ResumeID)
+			}
+			return tea.Quit
+		}
 		m.setStatus("close the last tab? press d again", true)
 		return nil
 	}
@@ -481,7 +706,18 @@ func (m *Model) closeTab() tea.Cmd {
 	if m.cancel != nil {
 		m.cancel()
 	}
-	m.closedTabs = append(m.closedTabs, m.tabs[m.activeTab])
+	closed := m.tabs[m.activeTab]
+	if closed.watch != nil {
+		closed.watch.cancel()
+		closed.watch = nil
+	}
+	if !closed.rootTarget {
+		if closeable, ok := closed.loader.(TabLoader); ok {
+			closeable.Close()
+		}
+		closed.loader = nil
+	}
+	m.closedTabs = append(m.closedTabs, closed)
 	m.tabs = append(m.tabs[:m.activeTab], m.tabs[m.activeTab+1:]...)
 	if m.activeTab >= len(m.tabs) {
 		m.activeTab = len(m.tabs) - 1
@@ -490,6 +726,10 @@ func (m *Model) closeTab() tea.Cmd {
 	i := m.activeTab
 	m.activeTab = -1
 	m.restoreTab(i)
+	m.saveResume(0, nil)
+	if m.tabs[i].loader == nil && m.cur != nil && m.rootLoader != nil {
+		return m.navigate(m.cur.url, true, false)
+	}
 	return nil
 }
 
@@ -497,7 +737,8 @@ func (m *Model) closeTab() tea.Cmd {
 func (m *Model) load(url string, reload bool) tea.Cmd {
 	if strings.HasPrefix(strings.TrimSpace(url), "feeds:") {
 		filter := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(url), "feeds:"))
-		return func() tea.Msg { return feedsOpenMsg{filter: filter} }
+		tabID := m.currentTabID()
+		return func() tea.Msg { return feedsOpenMsg{tabID: tabID, filter: filter} }
 	}
 	m.feedPage = false
 	return m.navigate(Normalize(url), reload, false)
@@ -518,6 +759,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	m.cancel = cancel
 	m.seq++
 	seq := m.seq
+	tabID := m.currentTabID()
 	m.loading = true
 	if m.cfg.TerminalStatus {
 		m.statusReport = true
@@ -528,6 +770,16 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	m.authNote = ""
 	m.setStatus("", false)
 	loader := m.loader
+	if idx := m.activeTab; idx >= 0 && idx < len(m.tabs) {
+		if m.loader != nil && m.rootLoader != nil {
+			if err := m.ensureTabLoader(idx); err != nil {
+				m.loading = false
+				m.setStatus("browser tab: "+err.Error(), true)
+				return nil
+			}
+			loader = m.loader
+		}
+	}
 	start := m.cfg.StartLoader
 	mode, cache := m.mode, m.cfg.Cache
 	pdfLayout := m.cfg.Documents.PDFLayout
@@ -543,7 +795,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	rule := m.cfg.SiteRules.Match(ruleTarget).WithOverrides(m.cfg.SiteOverrides)
 	_, fragment := splitFragment(url)
 	cmd := func() tea.Msg {
-		msg := loadedMsg{seq: seq, reload: reload, fragment: fragment}
+		msg := loadedMsg{tabID: tabID, seq: seq, reload: reload, fragment: fragment}
 		destination := url
 		if lookup {
 			replay, timestamp, err := closest(ctx, url, "")
@@ -849,6 +1101,9 @@ func (m *Model) pushHistory(e *entry) {
 
 func (m *Model) show(e *entry, y int) {
 	m.cur = e
+	if m.activeTab >= 0 && m.activeTab < len(m.tabs) {
+		m.tabs[m.activeTab].pendingURL = ""
+	}
 	m.showInfo, m.infoPrefix, m.infoLines = false, "", nil
 	m.fromCache = false
 	m.bracketKey = ""
@@ -878,12 +1133,46 @@ func (m *Model) startInput(k inputKind, prompt, value string) tea.Cmd {
 // the page on screen and to emit pending graphics escape sequences before
 // the next frame.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	originalTab := m.activeTab
 	m.saveTab()
+	routedTab := false
+	if id := messageTabID(msg); id != 0 {
+		i := m.tabIndex(id)
+		if i < 0 {
+			return m, nil
+		}
+		if i != m.activeTab {
+			m.restoreTab(i)
+			routedTab = true
+		}
+	}
 	res, cmd := m.update(msg)
 	mm := res.(Model)
 	mm.saveTab()
+	if routedTab {
+		if watch, ok := msg.(watchMsg); ok && watch.err == nil && mm.activeTab >= 0 && mm.activeTab < len(mm.tabs) {
+			mm.tabs[mm.activeTab].changed = true
+		}
+	}
+	if _, ok := msg.(tea.KeyPressMsg); ok {
+		mm.tabClock++
+		if mm.activeTab >= 0 && mm.activeTab < len(mm.tabs) {
+			mm.tabs[mm.activeTab].used = mm.tabClock
+		}
+	}
+	if routedTab && originalTab != mm.activeTab && originalTab >= 0 && originalTab < len(mm.tabs) {
+		mm.restoreTab(originalTab)
+	}
+	if routedTab && mm.img.on() {
+		if i := mm.tabIndex(messageTabID(msg)); i >= 0 && mm.tabs[i].cur != nil && mm.tabs[i].cur.res != nil {
+			e := mm.tabs[i].cur
+			if f := mm.img.fetchesForTab(e.res.Images, e.url, max(mm.textWidth(), mm.width)*mm.img.cellW, mm.tabs[i].id); f != nil {
+				cmd = tea.Batch(cmd, f)
+			}
+		}
+	}
 	if mm.img.on() && mm.cur != nil && mm.cur.res != nil {
-		if f := mm.img.fetches(mm.cur.res.Images, mm.cur.url, max(mm.textWidth(), mm.width)*mm.img.cellW); f != nil {
+		if f := mm.img.fetchesForTab(mm.cur.res.Images, mm.cur.url, max(mm.textWidth(), mm.width)*mm.img.cellW, mm.currentTabID()); f != nil {
 			cmd = tea.Batch(cmd, f)
 		}
 	}
@@ -891,6 +1180,114 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = tea.Sequence(tea.Raw(raw), cmd)
 	}
 	return mm, cmd
+}
+
+func (m *Model) currentTabID() uint64 {
+	if m.activeTab < 0 || m.activeTab >= len(m.tabs) {
+		return 0
+	}
+	return m.tabs[m.activeTab].id
+}
+
+func (m *Model) tabIndex(id uint64) int {
+	for i := range m.tabs {
+		if m.tabs[i].id == id {
+			return i
+		}
+	}
+	return -1
+}
+
+func (m *Model) startResumeTabs() tea.Cmd {
+	if m.resumeStarted || len(m.tabs) < 2 || m.rootLoader == nil {
+		return nil
+	}
+	m.resumeStarted = true
+	cmds := make([]tea.Cmd, 0, len(m.tabs)-1)
+	for _, tab := range m.tabs[1:] {
+		id, url := tab.id, tab.pendingURL
+		cmds = append(cmds, func() tea.Msg { return resumeStartMsg{tabID: id, url: url} })
+	}
+	return tea.Batch(cmds...)
+}
+
+func (m *Model) saveResume(currentID uint64, current *entry) {
+	if m.cfg.Private || m.cfg.ResumeDir == "" || m.cfg.ResumeID == "" {
+		return
+	}
+	urls := make([]string, 0, len(m.tabs))
+	for _, tab := range m.tabs {
+		url := tab.pendingURL
+		if tab.id == currentID && current != nil {
+			url = current.url
+		} else if tab.cur != nil {
+			url = tab.cur.url
+		}
+		if url != "" {
+			urls = append(urls, termstatus.SafeURL(url))
+		}
+	}
+	if len(urls) > 0 {
+		_ = resumestore.New(m.cfg.ResumeDir).SaveTabs(m.cfg.ResumeID, urls)
+	}
+}
+
+func messageTabID(msg tea.Msg) uint64 {
+	switch msg := msg.(type) {
+	case resumeStartMsg:
+		return msg.tabID
+	case feedsOpenMsg:
+		return msg.tabID
+	case loadedMsg:
+		return msg.tabID
+	case watchMsg:
+		return msg.tabID
+	case watchTickMsg:
+		return msg.tabID
+	case feedsLoadedMsg:
+		return msg.tabID
+	case imageMsg:
+		return msg.tabID
+	case sourceSavedMsg:
+		return msg.tabID
+	case inboxMsg:
+		return msg.tabID
+	case visibleLoginMsg:
+		return msg.tabID
+	case exportedMsg:
+		return msg.tabID
+	case capturedMsg:
+		return msg.tabID
+	case definitionMsg:
+		return msg.tabID
+	case referencesMsg:
+		return msg.tabID
+	case sourceImportMsg:
+		return msg.tabID
+	case cmdDoneMsg:
+		return msg.tabID
+	case openedMsg:
+		return msg.tabID
+	case loginLookupMsg:
+		return msg.tabID
+	case controlReadyMsg:
+		return msg.tabID
+	case authRequestMsg:
+		if msg.req != nil {
+			return msg.req.Challenge.TabID
+		}
+	case authLookupMsg:
+		if msg.req != nil {
+			return msg.req.Challenge.TabID
+		}
+	case authCredsMsg:
+		if msg.req != nil {
+			return msg.req.Challenge.TabID
+		}
+	case browserEventMsg:
+		return msg.ev.TabID
+	}
+	return 0
 }
 
 func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -902,6 +1299,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.vp.SetYOffset(y)
 		}
 		return m, nil
+	case resumeStartMsg:
+		return m, m.load(msg.url, false)
 
 	case imageMsg:
 		if m.img.loaded(msg) && m.cur != nil && m.cur.res != nil {
@@ -976,7 +1375,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case startMsg:
 		if strings.HasPrefix(m.cfg.StartURL, "feeds:") {
-			return m, func() tea.Msg { return feedsOpenMsg{filter: strings.TrimPrefix(m.cfg.StartURL, "feeds:")} }
+			tabID := m.currentTabID()
+			return m, func() tea.Msg {
+				return feedsOpenMsg{tabID: tabID, filter: strings.TrimPrefix(m.cfg.StartURL, "feeds:")}
+			}
 		}
 		return m, m.load(m.cfg.StartURL, false)
 	case feedsOpenMsg:
@@ -1021,8 +1423,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if startLive {
 			m.liveReloadSeq = 0
 		}
-		if msg.loader != nil && m.loader == nil {
+		if msg.loader != nil {
+			m.rootLoader = msg.loader
 			m.loader = msg.loader
+			if i := m.tabIndex(msg.tabID); i >= 0 {
+				m.tabs[i].loader = msg.loader
+				m.tabs[i].rootTarget = true
+			}
 		}
 		m.loading = false
 		statusCmd := tea.Cmd(nil)
@@ -1033,6 +1440,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			statusCmd = tea.Raw(termstatus.Status(state, ""))
 		}
+		statusCmd = tea.Batch(statusCmd, m.startResumeTabs())
 		m.tourLen = m.cfg.Tour.Len() // -later may have added items
 		if msg.archiveLookup {
 			m.failedArchiveTarget = msg.target
@@ -1053,11 +1461,6 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.setStatus(status, true)
 			return m, statusCmd
-		}
-		if !m.cfg.Private && msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
-			if m.cfg.ResumeDir != "" && m.cfg.ResumeID != "" {
-				_ = resumestore.New(m.cfg.ResumeDir).Save(m.cfg.ResumeID, termstatus.SafeURL(msg.entry.url))
-			}
 		}
 		if m.cfg.TerminalStatus && !m.cfg.Private && msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
 			if report := termstatus.Resume(m.cfg.ResumeArgs, os.Getpid(), time.Now(), termstatus.DefaultToken()); report != "" {
@@ -1091,6 +1494,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.pushHistory(msg.entry)
 			m.show(msg.entry, y)
 			resumed = m.resume()
+		}
+		if msg.entry != nil && !m.stdinPending && !termstatus.IsTempFileURL(msg.entry.url, m.stdinDir) {
+			m.saveResume(m.currentTabID(), msg.entry)
 		}
 		switch {
 		case msg.fill && msg.reload:
@@ -1312,7 +1718,7 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case inputOpen:
 			if strings.HasPrefix(strings.TrimSpace(val), "feeds:") {
 				return m, func() tea.Msg {
-					return feedsOpenMsg{filter: strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(val), "feeds:"))}
+					return feedsOpenMsg{tabID: m.currentTabID(), filter: strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(val), "feeds:"))}
 				}
 			}
 			return m, m.load(val, false)
@@ -1366,39 +1772,36 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.newTab("")
 	case "z":
 		if len(m.tabs) > 1 {
-			m.restoreTab((m.activeTab + 1) % len(m.tabs))
+			return m, m.switchTab((m.activeTab + 1) % len(m.tabs))
 		}
 		return m, nil
 	case "Z":
 		if len(m.tabs) > 1 {
-			m.restoreTab((m.activeTab + len(m.tabs) - 1) % len(m.tabs))
+			return m, m.switchTab((m.activeTab + len(m.tabs) - 1) % len(m.tabs))
 		}
 		return m, nil
-	case "d":
-		if len(m.tabs) > 1 {
-			return m, m.closeTab()
-		}
 	case "u":
 		if len(m.closedTabs) > 0 {
 			t := m.closedTabs[len(m.closedTabs)-1]
 			m.closedTabs = m.closedTabs[:len(m.closedTabs)-1]
 			m.saveTab()
 			m.tabs = append(m.tabs, t)
-			m.activeTab = len(m.tabs) - 1
-			m.cur, m.back, m.fwd, m.mode = t.cur, t.back, t.fwd, t.mode
-			m.selected, m.findTerm, m.matchLine = t.selected, t.findTerm, t.matchLine
-			m.rerender()
-			m.vp.SetYOffset(t.y)
+			i := len(m.tabs) - 1
+			m.restoreTab(i)
+			m.saveResume(0, nil)
+			if m.tabs[i].loader == nil && m.cur != nil && m.rootLoader != nil {
+				return m, m.navigate(m.cur.url, true, false)
+			}
 			return m, nil
 		}
-	case "I":
+	case "I", "shift+enter":
 		if m.cur != nil && m.cur.res != nil && m.selected > 0 && m.selected <= len(m.cur.res.Links) {
 			return m, m.newTab(m.cur.res.Links[m.selected-1].URL)
 		}
 	case "alt+1", "alt+2", "alt+3", "alt+4", "alt+5", "alt+6", "alt+7", "alt+8", "alt+9":
 		i := int(key[len(key)-1] - '1')
 		if i < len(m.tabs) {
-			m.restoreTab(i)
+			return m, m.switchTab(i)
 		}
 		return m, nil
 	}
@@ -1421,6 +1824,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		m.setStatus("", false)
 		return m.updateKey(msg)
+	}
+	if key == "d" && !m.visual.active {
+		return m, m.closeTab()
 	}
 	if key == "g" && !m.visual.active {
 		m.gitPrefix = true
@@ -1732,7 +2138,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		content := m.orgContent()
 		dir := firstSet(m.cfg.ExportDir, os.Getenv("BOBO_EXPORT_DIR"))
-		return m, func() tea.Msg { path, err := export.SaveOrg(dir, content); return exportedMsg{path, err} }
+		tabID := m.currentTabID()
+		return m, func() tea.Msg { path, err := export.SaveOrg(dir, content); return exportedMsg{tabID, path, err} }
 
 	case "C", "shift+c":
 		client := ClientArgv(firstSet(m.cfg.EmacsClient, os.Getenv("BOBO_EMACSCLIENT")))
@@ -1747,12 +2154,13 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		content := m.orgContent()
 		dir := firstSet(m.cfg.ExportDir, os.Getenv("BOBO_EXPORT_DIR"))
 		run := m.cfg.RunClient
+		tabID := m.currentTabID()
 		return m, func() tea.Msg {
 			path, err := export.SaveOrg(dir, content)
 			if err != nil {
-				return exportedMsg{path, err}
+				return exportedMsg{tabID, path, err}
 			}
-			return capturedMsg{path, Capture(run, client, path)}
+			return capturedMsg{tabID, path, Capture(run, client, path)}
 		}
 
 	// Links.
@@ -2251,7 +2659,7 @@ Press ? for keys, q to quit.`
 const helpText = `Keys
 
   ctrl+t           open a new tab with the URL prompt
-  I                open the selected link in a new background tab
+  I / shift+enter  open the selected link in a new background tab
   d                close tab    u   reopen closed tab
   z / Z            next / previous tab
   alt+1 / alt+9    select tab by number

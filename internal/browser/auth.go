@@ -15,6 +15,7 @@ import (
 
 // AuthChallenge describes an HTTP authentication challenge (401 or 407).
 type AuthChallenge struct {
+	TabID uint64
 	// Origin is the challenger's origin, e.g. "https://example.com:8443".
 	Origin string
 	// Realm is the server-supplied realm. It is untrusted text.
@@ -130,7 +131,7 @@ func (b *Browser) resume(e *fetch.EventRequestPaused) {
 func (b *Browser) answerAuth(e *fetch.EventAuthRequired) {
 	var c AuthChallenge
 	if e.AuthChallenge != nil {
-		c = AuthChallenge{Origin: e.AuthChallenge.Origin, Realm: e.AuthChallenge.Realm,
+		c = AuthChallenge{TabID: b.tabID, Origin: e.AuthChallenge.Origin, Realm: e.AuthChallenge.Realm,
 			Scheme: e.AuthChallenge.Scheme, Proxy: e.AuthChallenge.Source == fetch.AuthChallengeSourceProxy}
 	}
 	var resp AuthResponse

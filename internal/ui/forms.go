@@ -67,6 +67,7 @@ type formEditor struct {
 	cursor int
 }
 type controlReadyMsg struct {
+	tabID uint64
 	seq   int
 	field browser.Field
 	err   error
@@ -97,18 +98,18 @@ func (m *Model) openControl(selector string) tea.Cmd {
 	m.cancelPending()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	m.cancel = cancel
-	seq, shown := m.seq, m.cur.url
+	seq, tabID, shown := m.seq, m.currentTabID(), m.cur.url
 	m.loading, m.loadingTo = true, "form control"
 	return func() tea.Msg {
 		live, err := f.CurrentURL(ctx)
 		if err != nil {
-			return controlReadyMsg{seq: seq, err: errors.New("cannot check live page")}
+			return controlReadyMsg{tabID: tabID, seq: seq, err: errors.New("cannot check live page")}
 		}
 		if live != shown {
-			return controlReadyMsg{seq: seq, err: errors.New("browser is on another page; reload (R) first")}
+			return controlReadyMsg{tabID: tabID, seq: seq, err: errors.New("browser is on another page; reload (R) first")}
 		}
 		c, err := LiveControl(ctx, f, captured)
-		return controlReadyMsg{seq: seq, field: c, err: err}
+		return controlReadyMsg{tabID: tabID, seq: seq, field: c, err: err}
 	}
 }
 func (m *Model) controlReady(msg controlReadyMsg) tea.Cmd {
@@ -232,7 +233,7 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 	m.cancelPending()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	m.cancel = cancel
-	seq, shown, mode := m.seq, m.cur.url, m.cur.mode
+	seq, tabID, shown, mode := m.seq, m.currentTabID(), m.cur.url, m.cur.mode
 	site := m.siteSnapshot()
 	m.loading, m.loadingTo = true, "form action"
 	fill := !submit && (!activate || option != nil || field.Type == "checkbox" || field.Type == "radio")
@@ -242,7 +243,7 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 	return func() tea.Msg {
 		// Do not relay browser/page errors: they may quote a typed secret.
 		fail := func() tea.Msg {
-			return loadedMsg{seq: seq, err: errors.New("form action failed; reload (R) and try again")}
+			return loadedMsg{tabID: tabID, seq: seq, err: errors.New("form action failed; reload (R) and try again")}
 		}
 		live, err := f.CurrentURL(ctx)
 		if err != nil || live != shown {
@@ -259,6 +260,6 @@ func (m *Model) actControl(field browser.Field, value string, submit, activate b
 		if err != nil {
 			return fail()
 		}
-		return loadedMsg{seq: seq, entry: entry, reload: page.URL == shown, fill: fill, action: true, clientRoute: page.ClientNavigated}
+		return loadedMsg{tabID: tabID, seq: seq, entry: entry, reload: page.URL == shown, fill: fill, action: true, clientRoute: page.ClientNavigated}
 	}
 }

@@ -183,6 +183,7 @@ func (p *picker) lines(origin string) []string {
 
 // loginLookupMsg carries the result of the field scan and item search.
 type loginLookupMsg struct {
+	tabID  uint64
 	seq    int
 	plan   loginPlan
 	items  []secrets.Item
@@ -288,7 +289,7 @@ func (m *Model) startLogin() tea.Cmd {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	m.cancel = cancel
 	m.seq++
-	seq := m.seq
+	seq, tabID := m.seq, m.currentTabID()
 	m.loading, m.loadingTo = true, "looking up saved logins"
 	m.setStatus("", false)
 	vault, shown := m.cfg.Vault, m.cur.url
@@ -297,35 +298,35 @@ func (m *Model) startLogin() tea.Cmd {
 		// after going back to a cached page or after a late redirect.
 		pageURL, err := filler.CurrentURL(ctx)
 		if err != nil {
-			return loginLookupMsg{seq: seq, err: err}
+			return loginLookupMsg{tabID: tabID, seq: seq, err: err}
 		}
 		origin := originOfURL(pageURL)
 		if origin == "" || origin != originOfURL(shown) {
-			return loginLookupMsg{seq: seq, err: fmt.Errorf("the browser tab is on %s, not this page; reload (R) first", origin)}
+			return loginLookupMsg{tabID: tabID, seq: seq, err: fmt.Errorf("the browser tab is on %s, not this page; reload (R) first", origin)}
 		}
 		if !secureForCredentials(pageURL) {
-			return loginLookupMsg{seq: seq, err: errors.New("refusing to fill credentials over an insecure connection")}
+			return loginLookupMsg{tabID: tabID, seq: seq, err: errors.New("refusing to fill credentials over an insecure connection")}
 		}
 		fields, err := filler.FormFields(ctx)
 		if err != nil {
-			return loginLookupMsg{seq: seq, err: err}
+			return loginLookupMsg{tabID: tabID, seq: seq, err: err}
 		}
 		// The scan ran after the origin check; make sure the tab did not
 		// move in between, or the plan would describe another page.
 		if err := checkOrigin(ctx, filler, origin); err != nil {
-			return loginLookupMsg{seq: seq, err: err}
+			return loginLookupMsg{tabID: tabID, seq: seq, err: err}
 		}
 		for _, f := range fields {
 			if f.Origin != origin {
-				return loginLookupMsg{seq: seq, err: fmt.Errorf("page moved to %s during the scan; not filling credentials for %s", f.Origin, origin)}
+				return loginLookupMsg{tabID: tabID, seq: seq, err: fmt.Errorf("page moved to %s during the scan; not filling credentials for %s", f.Origin, origin)}
 			}
 		}
 		plan := planFor(fields)
 		if plan.Kind == planNone {
-			return loginLookupMsg{seq: seq, err: errors.New("no login form found on this page")}
+			return loginLookupMsg{tabID: tabID, seq: seq, err: errors.New("no login form found on this page")}
 		}
 		items, err := vault.Find(ctx, secrets.Lookup{URL: pageURL})
-		return loginLookupMsg{seq: seq, plan: plan, items: items, origin: origin, err: err}
+		return loginLookupMsg{tabID: tabID, seq: seq, plan: plan, items: items, origin: origin, err: err}
 	}
 }
 
@@ -425,7 +426,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
 	m.seq++
-	seq := m.seq
+	seq, tabID := m.seq, m.currentTabID()
 	m.loading, m.loadingTo = true, "signing in"
 	m.lastItem[origin] = item.ID
 	mode := m.mode
@@ -440,62 +441,62 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 		case planOTP:
 			code, err := vault.OTP(ctx, item)
 			if err != nil {
-				return loadedMsg{seq: seq, err: err}
+				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
 			if err := checkOrigin(ctx, filler, origin); err != nil {
-				return loadedMsg{seq: seq, err: err}
+				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
 			if err := filler.FillField(ctx, origin, *plan.OTP, code.Reveal()); err != nil {
-				return loadedMsg{seq: seq, err: err}
+				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
 			submitField = *plan.OTP
 		case planUserOnly:
 			cr, err := vault.Credentials(ctx, item)
 			if err != nil && !errors.Is(err, secrets.ErrNoPassword) {
-				return loadedMsg{seq: seq, err: err}
+				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
 			if cr.Username == "" {
-				return loadedMsg{seq: seq, err: errors.New("item has no username")}
+				return loadedMsg{tabID: tabID, seq: seq, err: errors.New("item has no username")}
 			}
 			if err := checkOrigin(ctx, filler, origin); err != nil {
-				return loadedMsg{seq: seq, err: err}
+				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
 			if err := filler.FillField(ctx, origin, *plan.User, cr.Username); err != nil {
-				return loadedMsg{seq: seq, err: err}
+				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
 			submitField = *plan.User
 		default:
 			cr, err := vault.Credentials(ctx, item)
 			if err != nil {
-				return loadedMsg{seq: seq, err: err}
+				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
 			if plan.User != nil && cr.Username != "" {
 				if err := checkOrigin(ctx, filler, origin); err != nil {
-					return loadedMsg{seq: seq, err: err}
+					return loadedMsg{tabID: tabID, seq: seq, err: err}
 				}
 				if err := filler.FillField(ctx, origin, *plan.User, cr.Username); err != nil {
-					return loadedMsg{seq: seq, err: err}
+					return loadedMsg{tabID: tabID, seq: seq, err: err}
 				}
 			}
 			if err := checkOrigin(ctx, filler, origin); err != nil {
-				return loadedMsg{seq: seq, err: err}
+				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
 			if err := filler.FillField(ctx, origin, *plan.Pass, cr.Password.Reveal()); err != nil {
-				return loadedMsg{seq: seq, err: err}
+				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
 			submitField = *plan.Pass
 		}
 		if err := filler.Submit(ctx, origin, submitField); err != nil {
-			return loadedMsg{seq: seq, err: err}
+			return loadedMsg{tabID: tabID, seq: seq, err: err}
 		}
 		page, err := filler.Snapshot(ctx, timeout, settle)
 		if err != nil {
-			return loadedMsg{seq: seq, err: err}
+			return loadedMsg{tabID: tabID, seq: seq, err: err}
 		}
 		entry, err := site.entry(page, mode)
 		if err != nil {
-			return loadedMsg{seq: seq, err: err}
+			return loadedMsg{tabID: tabID, seq: seq, err: err}
 		}
-		return loadedMsg{seq: seq, entry: entry, action: true}
+		return loadedMsg{tabID: tabID, seq: seq, entry: entry, action: true}
 	}
 }

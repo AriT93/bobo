@@ -76,6 +76,7 @@ func annotateSourceImports(doc *render.Doc, lang, source string) {
 }
 
 type sourceImportMsg struct {
+	tabID uint64
 	seq   int
 	from  string
 	linkN int
@@ -106,7 +107,7 @@ func (m *Model) followSourceImport(link render.Link) tea.Cmd {
 	if path == "" {
 		return nil
 	}
-	lang, source, mgr, seq, from := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url
+	lang, source, mgr, seq, from, tabID := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url, m.currentTabID()
 	linkN := link.N
 	m.setStatus("resolving import…", false)
 	return func() tea.Msg {
@@ -120,18 +121,18 @@ func (m *Model) followSourceImport(link render.Link) tea.Cmd {
 					continue
 				}
 				if target := lsp.URIPath(item.Target); target != "" {
-					return sourceImportMsg{seq: seq, from: from, linkN: linkN, locs: []lsp.Location{{URI: lsp.FileURI(filepath.Clean(target))}}}
+					return sourceImportMsg{tabID: tabID, seq: seq, from: from, linkN: linkN, locs: []lsp.Location{{URI: lsp.FileURI(filepath.Clean(target))}}}
 				}
 			}
 		}
 		lines := strings.Split(strings.ReplaceAll(source, "\r\n", "\n"), "\n")
 		if line < 0 || line >= len(lines) {
-			return sourceImportMsg{seq: seq, from: from, linkN: linkN}
+			return sourceImportMsg{tabID: tabID, seq: seq, from: from, linkN: linkN}
 		}
 		pos := lsp.Position{Line: line, Character: lsp.UTF16Col(lines[line], len([]rune(lines[line][:min(col, len(lines[line]))])))}
 		_ = spec
 		locs, err := mgr.Definition(ctx, lang, path, source, pos)
-		return sourceImportMsg{seq: seq, from: from, linkN: linkN, locs: locs, err: err}
+		return sourceImportMsg{tabID: tabID, seq: seq, from: from, linkN: linkN, locs: locs, err: err}
 	}
 }
 
@@ -149,7 +150,7 @@ func (m *Model) showSourceImport(msg sourceImportMsg) tea.Cmd {
 		m.setStatus("unresolved import", false)
 		return nil
 	}
-	return m.showDefinition(definitionMsg{seq: msg.seq, from: msg.from, locs: msg.locs})
+	return m.showDefinition(definitionMsg{tabID: msg.tabID, seq: msg.seq, from: msg.from, locs: msg.locs})
 }
 
 func (m *Model) removeSourceImportLink(n int) {

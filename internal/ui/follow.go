@@ -143,6 +143,20 @@ func (m Model) followMatches() []render.Link {
 
 func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
+	case "shift+enter":
+		matches := m.followMatches()
+		if len(matches) == 0 {
+			return m, nil
+		}
+		i := min(m.followCursor, len(matches)-1)
+		if n, err := strconv.Atoi(strings.TrimSpace(m.input.Value())); err == nil {
+			if found := linkIndex(matches, n); found >= 0 {
+				i = found
+			}
+		}
+		link := matches[i]
+		m.closeFollow()
+		return m, m.newTab(link.URL)
 	case "esc", "ctrl+g", "ctrl+c":
 		m.closeFollow()
 		return m, nil

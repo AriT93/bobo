@@ -59,6 +59,7 @@ type runningCmd struct {
 
 // cmdDoneMsg reports the end of a command.
 type cmdDoneMsg struct {
+	tabID     uint64
 	seq       int
 	name      string
 	last      string // last non-empty output line, sanitized
@@ -69,8 +70,9 @@ type cmdDoneMsg struct {
 
 // openedMsg reports an x (opener) run.
 type openedMsg struct {
-	url string
-	err error
+	tabID uint64
+	url   string
+	err   error
 }
 
 // shellQuote quotes s for sh as one word.
@@ -273,13 +275,14 @@ func (m *Model) runCommand(c Command, text string) tea.Cmd {
 	script := expandPlaceholders(c.Run, url, title, file)
 	m.cmdSeq++
 	seq, name := m.cmdSeq, c.Name
+	tabID := m.currentTabID()
 
 	if c.Interactive {
 		cmd := shellCmd(context.Background(), script, url, title)
 		return tea.ExecProcess(cmd, func(err error) tea.Msg {
 			cleanup()
 			code, err := exitStatus(err)
-			return cmdDoneMsg{seq: seq, name: name, code: code, err: err}
+			return cmdDoneMsg{tabID: tabID, seq: seq, name: name, code: code, err: err}
 		})
 	}
 
@@ -295,9 +298,9 @@ func (m *Model) runCommand(c Command, text string) tea.Cmd {
 		defer cleanup()
 		last, code, err := runShell(ctx, shellCmd(ctx, script, url, title), stdin)
 		if errors.Is(err, context.Canceled) {
-			return cmdDoneMsg{seq: seq, name: name, cancelled: true}
+			return cmdDoneMsg{tabID: tabID, seq: seq, name: name, cancelled: true}
 		}
-		return cmdDoneMsg{seq: seq, name: name, last: last, code: code, err: err}
+		return cmdDoneMsg{tabID: tabID, seq: seq, name: name, last: last, code: code, err: err}
 	}
 }
 
@@ -342,11 +345,12 @@ func (m *Model) openTarget() tea.Cmd {
 		return nil
 	}
 	argv := append(slices.Clone(opener), u)
+	tabID := m.currentTabID()
 	start := m.cfg.StartOpener
 	if start == nil {
 		start = StartDetached
 	}
-	return func() tea.Msg { return openedMsg{url: u, err: start(argv)} }
+	return func() tea.Msg { return openedMsg{tabID: tabID, url: u, err: start(argv)} }
 }
 
 // StartDetached starts argv without a shell, with no terminal I/O, and

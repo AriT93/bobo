@@ -225,6 +225,7 @@ func (m *Model) subscribe(feed string) tea.Cmd {
 	url, title := m.cur.url, m.cur.res.Title
 	m.cmdSeq++
 	seq, name := m.cmdSeq, "subscribe"
+	tabID := m.currentTabID()
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cmdRun = &runningCmd{seq: seq, name: name, cancel: cancel}
 	m.setStatus("subscribing to "+feed+" … (ctrl+c cancels)", false)
@@ -234,8 +235,8 @@ func (m *Model) subscribe(feed string) tea.Cmd {
 		cmd.Args = append(cmd.Args, "bobo", feed) // $0 and $1
 		last, code, err := runShell(ctx, cmd, nil)
 		if errors.Is(err, context.Canceled) {
-			return cmdDoneMsg{seq: seq, name: name, cancelled: true}
+			return cmdDoneMsg{tabID: tabID, seq: seq, name: name, cancelled: true}
 		}
-		return cmdDoneMsg{seq: seq, name: name, last: last, code: code, err: err}
+		return cmdDoneMsg{tabID: tabID, seq: seq, name: name, last: last, code: code, err: err}
 	}
 }

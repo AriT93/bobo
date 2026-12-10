@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
 	"git.turetzky.org/ari/bobo/internal/browser"
@@ -66,6 +67,7 @@ const watchTextGap = 2 * time.Second
 
 // loginWatch is a running watch of a sign-in page.
 type loginWatch struct {
+	tabID   uint64
 	seq     int
 	cancel  context.CancelFunc
 	until   time.Time
@@ -75,13 +77,17 @@ type loginWatch struct {
 }
 
 type watchMsg struct {
+	tabID  uint64
 	seq    int
 	entry  *entry
 	change browser.Change
 	err    error
 }
 
-type watchTickMsg struct{ seq int }
+type watchTickMsg struct {
+	tabID uint64
+	seq   int
+}
 
 var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 
@@ -111,7 +117,7 @@ func (m *Model) startPageWatch(live bool, until time.Time) tea.Cmd {
 	m.stopWatch()
 	m.watchSeq++
 	ctx, cancel := context.WithCancel(context.Background())
-	m.watch = &loginWatch{seq: m.watchSeq, cancel: cancel, until: until, live: live}
+	m.watch = &loginWatch{tabID: m.currentTabID(), seq: m.watchSeq, cancel: cancel, until: until, live: live}
 	return tea.Batch(m.watchStep(ctx, time.Now()), m.watchTick())
 }
 
@@ -153,14 +159,15 @@ func (m *Model) stopWatch() {
 
 func (m *Model) watchTick() tea.Cmd {
 	seq := m.watchSeq
-	return tea.Tick(120*time.Millisecond, func(time.Time) tea.Msg { return watchTickMsg{seq} })
+	tabID := m.watch.tabID
+	return tea.Tick(120*time.Millisecond, func(time.Time) tea.Msg { return watchTickMsg{tabID: tabID, seq: seq} })
 }
 
 // watchStep waits for one change and captures the page.
 func (m *Model) watchStep(ctx context.Context, textAfter time.Time) tea.Cmd {
 	s, _ := m.signIn()
 	w := m.watch
-	seq, mode := w.seq, m.cur.mode
+	seq, tabID, mode := w.seq, w.tabID, m.cur.mode
 	site := m.siteSnapshot()
 	var cancel context.CancelFunc
 	if !w.until.IsZero() {
@@ -172,7 +179,7 @@ func (m *Model) watchStep(ctx context.Context, textAfter time.Time) tea.Cmd {
 		defer cancel()
 		change, err := s.WaitChange(ctx, textAfter)
 		if err != nil {
-			return watchMsg{seq: seq, err: err}
+			return watchMsg{tabID: tabID, seq: seq, err: err}
 		}
 		// Navigations are reported immediately by WaitChange, even when its
 		// text-change throttle is in effect. Delay their capture too so a
@@ -183,7 +190,7 @@ func (m *Model) watchStep(ctx context.Context, textAfter time.Time) tea.Cmd {
 				defer timer.Stop()
 				select {
 				case <-ctx.Done():
-					return watchMsg{seq: seq, err: ctx.Err()}
+					return watchMsg{tabID: tabID, seq: seq, err: ctx.Err()}
 				case <-timer.C:
 				}
 			}
@@ -197,10 +204,10 @@ func (m *Model) watchStep(ctx context.Context, textAfter time.Time) tea.Cmd {
 			page, err = s.Capture(cctx, 300*time.Millisecond)
 		}
 		if err != nil {
-			return watchMsg{seq: seq, err: err}
+			return watchMsg{tabID: tabID, seq: seq, err: err}
 		}
 		e, err := site.entry(page, mode)
-		return watchMsg{seq: seq, entry: e, change: change, err: err}
+		return watchMsg{tabID: tabID, seq: seq, entry: e, change: change, err: err}
 	}
 }
 
@@ -297,7 +304,7 @@ func (m *Model) recaptureAndWatch(snapshot bool) tea.Cmd {
 	m.stopWatch()
 	m.cancelPending()
 	m.seq++
-	seq, mode := m.seq, m.mode
+	seq, tabID, mode := m.seq, m.currentTabID(), m.mode
 	if m.cur != nil {
 		mode = m.cur.mode
 	}
@@ -313,10 +320,10 @@ func (m *Model) recaptureAndWatch(snapshot bool) tea.Cmd {
 			page, err = s.Capture(ctx, 300*time.Millisecond)
 		}
 		if err != nil {
-			return loadedMsg{seq: seq, err: err}
+			return loadedMsg{tabID: tabID, seq: seq, err: err}
 		}
 		e, err := site.entry(page, mode)
-		return loadedMsg{seq: seq, entry: e, err: err, action: true}
+		return loadedMsg{tabID: tabID, seq: seq, entry: e, err: err, action: true}
 	}
 }
 
@@ -330,8 +337,22 @@ func (m *Model) browserEvent(ev browser.Event) tea.Cmd {
 	switch ev.Kind {
 	case browser.EventPopupOpened, browser.EventPopupClosed:
 		if ev.Kind == browser.EventPopupOpened {
+			if ev.Browser != nil {
+				return m.openPopupTab(ev.Browser)
+			}
 			m.setStatus("popup opened; ctrl+w switches back", false)
 		} else {
+			if i := m.tabIndex(ev.TabID); i >= 0 && len(m.tabs) > 1 {
+				if i == m.activeTab {
+					return m.closeTab()
+				}
+				m.tabs = append(m.tabs[:i], m.tabs[i+1:]...)
+				if m.activeTab > i {
+					m.activeTab--
+				}
+				m.setStatus("popup tab closed", false)
+				return nil
+			}
 			m.setStatus("popup closed", false)
 		}
 		// A form action in flight, or a running watch, captures the new
@@ -347,6 +368,48 @@ func (m *Model) browserEvent(ev browser.Event) tea.Cmd {
 		return m.nextPrompt()
 	}
 	return nil
+}
+
+func (m *Model) openPopupTab(b *browser.Browser) tea.Cmd {
+	if m.targetCount() >= maxBrowserTargets && !m.evictLRU(0) {
+		b.Close()
+		m.setStatus("browser target limit reached", true)
+		return nil
+	}
+	m.saveTab()
+	m.nextTabID++
+	id := m.nextTabID
+	b.SetTabID(id)
+	loader := BrowserLoader{B: b}
+	if l, ok := m.loader.(BrowserLoader); ok {
+		loader.Timeout, loader.Settle = l.Timeout, l.Settle
+	}
+	input := textinput.New()
+	input.Prompt = ""
+	m.tabs = append(m.tabs, tabState{id: id, mode: m.cfg.Mode, loader: loader, input: input})
+	newIndex := len(m.tabs) - 1
+	m.tabClock++
+	m.tabs[newIndex].used = m.tabClock
+	m.restoreTab(newIndex)
+	m.loader = loader
+	m.seq++
+	seq := m.seq
+	m.loading, m.loadingTo = true, "popup"
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	m.cancel = cancel
+	site, mode := m.siteSnapshot(), m.mode
+	if b.InPopup() {
+		b.TogglePopup()
+	} // let the selected UI tab choose the target
+	return func() tea.Msg {
+		defer cancel()
+		page, err := b.Snapshot(ctx, 30*time.Second, 300*time.Millisecond)
+		if err != nil {
+			return loadedMsg{tabID: id, seq: seq, err: err}
+		}
+		e, err := site.entry(page, mode)
+		return loadedMsg{tabID: id, seq: seq, entry: e, err: err, action: true}
+	}
 }
 
 // nextPrompt opens the next queued question unless another prompt is open.

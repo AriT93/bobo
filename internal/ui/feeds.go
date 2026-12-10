@@ -118,6 +118,7 @@ func (m *Model) openFeedsAt(e *entry, y int, push bool) {
 }
 
 type feedsLoadedMsg struct {
+	tabID  uint64
 	filter string
 	push   bool
 	y      int
@@ -125,18 +126,19 @@ type feedsLoadedMsg struct {
 }
 
 func (m Model) loadFeeds(filter string, force, push bool, y int) tea.Cmd {
+	tabID := m.currentTabID()
 	return func() tea.Msg {
 		path := m.cfg.FeedPath
 		if path == "" {
 			var err error
 			path, err = feeds.StatePath()
 			if err != nil {
-				return feedsLoadedMsg{filter: filter, push: push, y: y, err: err}
+				return feedsLoadedMsg{tabID: tabID, filter: filter, push: push, y: y, err: err}
 			}
 		}
 		s, err := feeds.Load(path)
 		if err != nil {
-			return feedsLoadedMsg{filter: filter, push: push, y: y, err: err}
+			return feedsLoadedMsg{tabID: tabID, filter: filter, push: push, y: y, err: err}
 		}
 		stale := force
 		refreshAfter := m.cfg.FeedRefresh
@@ -152,11 +154,11 @@ func (m Model) loadFeeds(filter string, force, push bool, y int) tea.Cmd {
 			s.Feeds = feeds.RefreshAll(context.Background(), s.Feeds, time.Now())
 			if !m.cfg.Private {
 				if err := feeds.Save(path, s); err != nil {
-					return feedsLoadedMsg{filter: filter, push: push, y: y, err: err}
+					return feedsLoadedMsg{tabID: tabID, filter: filter, push: push, y: y, err: err}
 				}
 			}
 		}
-		return feedsLoadedMsg{filter: filter, push: push, y: y}
+		return feedsLoadedMsg{tabID: tabID, filter: filter, push: push, y: y}
 	}
 }
 

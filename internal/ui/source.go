@@ -11,8 +11,9 @@ import (
 
 // sourceSavedMsg reports an S save.
 type sourceSavedMsg struct {
-	path string
-	err  error
+	tabID uint64
+	path  string
+	err   error
 }
 
 // toggleSource switches the current page between its rendered view and the
@@ -60,5 +61,6 @@ func (m *Model) saveSource(path string) tea.Cmd {
 		return nil
 	}
 	path = expandHome(path)
-	return func() tea.Msg { return sourceSavedMsg{path, export.SaveHTML(path, content)} }
+	tabID := m.currentTabID()
+	return func() tea.Msg { return sourceSavedMsg{tabID: tabID, path: path, err: export.SaveHTML(path, content)} }
 }

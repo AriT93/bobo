@@ -45,7 +45,7 @@ func (m *Model) forgeFileHistory(r forge.Ref) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
 	m.seq++
-	seq := m.seq
+	seq, tabID := m.seq, m.currentTabID()
 	m.loading = true
 	m.loadingTo = "file history"
 	m.setStatus("loading file history…", false)
@@ -61,15 +61,15 @@ func (m *Model) forgeFileHistory(r forge.Ref) tea.Cmd {
 			var err error
 			client, err = forge.For(ctx, r.Host, cfg)
 			if err != nil {
-				return loadedMsg{seq: seq, err: err, target: raw}
+				return loadedMsg{tabID: tabID, seq: seq, err: err, target: raw}
 			}
 		}
 		commits, err := client.FileCommits(ctx, r)
 		if err != nil {
-			return loadedMsg{seq: seq, err: err, target: raw}
+			return loadedMsg{tabID: tabID, seq: seq, err: err, target: raw}
 		}
 		page := forge.FileHistoryDocument(raw+"#bobo-history", r, commits, client)
 		entry, err := siteEntry(page, mode, siterules.Rule{})
-		return loadedMsg{seq: seq, entry: entry, err: err, target: raw}
+		return loadedMsg{tabID: tabID, seq: seq, entry: entry, err: err, target: raw}
 	}
 }

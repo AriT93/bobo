@@ -1,10 +1,30 @@
 package ui
 
 import (
+	"context"
+	"os"
+	"path/filepath"
+	"reflect"
 	"testing"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/reader"
+	resumestore "git.turetzky.org/ari/bobo/internal/resume"
 )
+
+type tabFakeState struct{ live int }
+type tabFakeLoader struct{ state *tabFakeState }
+
+func (l *tabFakeLoader) Load(_ context.Context, url string) (*browser.Page, error) {
+	return &browser.Page{URL: url}, nil
+}
+func (l *tabFakeLoader) NewTab(uint64) (Loader, error) {
+	l.state.live++
+	return &tabFakeLoader{l.state}, nil
+}
+func (l *tabFakeLoader) Close() { l.state.live-- }
 
 func TestTabsOpenSwitchCloseAndReopen(t *testing.T) {
 	m := New(Config{})
@@ -28,5 +48,113 @@ func TestTabsOpenSwitchCloseAndReopen(t *testing.T) {
 	press("u", 'u', 0)
 	if len(m.tabs) != 2 || m.activeTab != 1 {
 		t.Fatalf("reopen: tabs=%d active=%d", len(m.tabs), m.activeTab)
+	}
+}
+
+func TestLoadedMessageUpdatesBackgroundTab(t *testing.T) {
+	m := New(Config{})
+	oldID := m.tabs[0].id
+	m.newTab("")
+	m.inputKind = inputNone
+	m.tabs[0].seq, m.tabs[0].loading = 5, true
+	activeEntry := mustEntry(t, "https://active.example/", "<html><body>active tab</body></html>")
+	mm, _ := m.Update(loadedMsg{seq: m.seq, entry: activeEntry})
+	m = mm.(Model)
+	background := mustEntry(t, "https://background.example/", "<html><body>loaded in background</body></html>")
+	mm, _ = m.Update(loadedMsg{tabID: oldID, seq: 5, entry: background})
+	m = mm.(Model)
+	if m.activeTab != 1 || m.cur.url != activeEntry.url {
+		t.Fatalf("background load changed selected tab: active=%d url=%q", m.activeTab, m.cur.url)
+	}
+	if m.tabs[0].cur == nil || m.tabs[0].cur.url != background.url {
+		t.Fatalf("background tab did not receive its load: %+v", m.tabs[0].cur)
+	}
+}
+
+func TestLiveMessageUpdatesBackgroundTabAndMarksItChanged(t *testing.T) {
+	m := New(Config{})
+	oldID := m.tabs[0].id
+	old := mustEntry(t, "https://live.example/", "<html><body>before</body></html>")
+	m.show(old, 0)
+	m.watch = &loginWatch{seq: 9, live: true, cancel: func() {}}
+	m.newTab("")
+	m.inputKind = inputNone
+	updated := mustEntry(t, old.url, "<html><body>after</body></html>")
+	mm, _ := m.Update(watchMsg{tabID: oldID, seq: 9, entry: updated, change: browser.TextChanged})
+	m = mm.(Model)
+	if m.activeTab != 1 || m.cur != nil {
+		t.Fatalf("background watch changed active display: active=%d cur=%v", m.activeTab, m.cur)
+	}
+	if !m.tabs[0].changed || m.tabs[0].cur == nil || m.tabs[0].cur.page.HTML == old.page.HTML {
+		t.Fatalf("background tab did not update and mark changed: %+v", m.tabs[0])
+	}
+}
+
+func TestResumeStartupQueuesEveryBackgroundTab(t *testing.T) {
+	urls := []string{"https://one.example/", "https://two.example/", "https://three.example/"}
+	root := &tabFakeLoader{state: &tabFakeState{live: 1}}
+	m := New(Config{Loader: root, ResumeTabs: urls})
+	cmd := m.startResumeTabs()
+	batch, ok := cmd().(tea.BatchMsg)
+	if !ok || len(batch) != 2 {
+		t.Fatalf("resume batch=%T %v", cmd(), cmd())
+	}
+	for i, start := range batch {
+		msg, ok := start().(resumeStartMsg)
+		if !ok || msg.url != urls[i+1] || msg.tabID != m.tabs[i+1].id {
+			t.Fatalf("resume start %d = %+v", i, msg)
+		}
+	}
+}
+
+func TestBrowserTargetLimitEvictsLeastRecentlyUsedTarget(t *testing.T) {
+	state := &tabFakeState{live: 1}
+	root := &tabFakeLoader{state}
+	m := New(Config{Loader: root, Mode: reader.Reader})
+	for i := 0; i < 8; i++ {
+		input := textinput.New()
+		input.Prompt = ""
+		m.nextTabID++
+		m.tabs = append(m.tabs, tabState{id: m.nextTabID, mode: reader.Reader, input: input})
+	}
+	for i := 1; i < 8; i++ {
+		if err := m.ensureTabLoader(i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entry := mustEntry(t, "https://kept.example/", "<p>captured</p>")
+	m.tabs[1].cur = entry
+	if err := m.ensureTabLoader(8); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.targetCount(); got > maxBrowserTargets {
+		t.Fatalf("target count %d exceeds cap", got)
+	}
+	if m.tabs[1].loader != nil || m.tabs[1].cur != entry {
+		t.Fatalf("LRU tab was not reduced to its captured entry: %#v", m.tabs[1])
+	}
+	if state.live != maxBrowserTargets {
+		t.Fatalf("live fake targets=%d", state.live)
+	}
+}
+
+func TestResumeRestoresAllTabsAndPrivateDoesNotRecord(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "resume")
+	urls := []string{"https://one.example/", "https://two.example/"}
+	root := &tabFakeLoader{state: &tabFakeState{live: 1}}
+	m := New(Config{Loader: root, ResumeID: "0123456789abcdef", ResumeDir: dir, ResumeTabs: urls})
+	if len(m.tabs) != 2 || m.cur != nil || m.tabs[1].pendingURL != urls[1] {
+		t.Fatalf("resume tabs not restored: %+v", m.tabs)
+	}
+	m.saveResume(0, nil)
+	got, err := resumestore.New(dir).LoadTabs("0123456789abcdef")
+	if err != nil || !reflect.DeepEqual(got, urls) {
+		t.Fatalf("saved resume tabs=%v, %v", got, err)
+	}
+	privateDir := filepath.Join(t.TempDir(), "private")
+	private := New(Config{Private: true, ResumeID: "fedcba9876543210", ResumeDir: privateDir, ResumeTabs: urls})
+	private.saveResume(0, nil)
+	if _, err := os.Stat(privateDir); !os.IsNotExist(err) {
+		t.Fatalf("private resume state exists: %v", err)
 	}
 }

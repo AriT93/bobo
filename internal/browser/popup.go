@@ -32,8 +32,10 @@ const (
 
 // Event is delivered to Options.OnEvent from a browser goroutine.
 type Event struct {
-	Kind EventKind
-	URL  string
+	Kind    EventKind
+	URL     string
+	TabID   uint64
+	Browser *Browser
 }
 
 // popupState tracks the popups of a top-level tab. Only the top-level
@@ -58,6 +60,9 @@ func (b *Browser) root() *Browser {
 }
 
 func (b *Browser) emit(ev Event) {
+	if ev.TabID == 0 {
+		ev.TabID = b.tabID
+	}
 	r := b.root()
 	r.popups.mu.Lock()
 	f := r.popups.onEvent
@@ -194,7 +199,7 @@ func (b *Browser) watchPopups(onEvent func(Event)) error {
 			if closed != nil {
 				go func() {
 					closed.cancelTab()
-					b.emit(Event{Kind: EventPopupClosed})
+					b.emit(Event{Kind: EventPopupClosed, TabID: closed.tabID, Browser: closed})
 				}()
 			}
 		}
@@ -208,7 +213,7 @@ func (b *Browser) attachPopup(id target.ID) {
 		pcancel()
 		return
 	}
-	p := &Browser{tab: pctx, cancelTab: pcancel, cancelAlloc: func() {}, blockResources: b.blockResources, documents: b.docOptions(), parent: b}
+	p := &Browser{tabID: b.tabID, tab: pctx, cancelTab: pcancel, cancelAlloc: func() {}, blockResources: b.blockResources, documents: b.docOptions(), options: b.options, parent: b}
 	p.pdfLayout.Store(b.pdfLayout.Load())
 	p.private.Store(true)
 	// Any navigation since the popup opened counts for its first Snapshot.
@@ -242,7 +247,7 @@ func (b *Browser) attachPopup(id target.ID) {
 	// When the popup closes, the opener usually navigates. Snapshot waits
 	// for a navigation that starts after this point.
 	b.nav.markAction()
-	b.emit(Event{Kind: EventPopupOpened})
+	b.emit(Event{Kind: EventPopupOpened, TabID: p.tabID, Browser: p})
 }
 
 // appScheme reports whether raw navigates outside the browser: anything but
