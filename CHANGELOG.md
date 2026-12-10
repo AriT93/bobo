@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `U` opens the main document source as served; `\\` switches between it and the captured DOM. `view-source:URL` works in the open prompt and `-dump`.
 - `T` follows pages that update themselves, with optional `live = true` site rules.
 - Reports page loading and sanitized resume commands to supporting terminals. Set `[general] terminal_status = false` to disable reports.
 - `r` on a PDF switches between reflowed text and kept columns and tables, at about the same reading position.

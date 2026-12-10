@@ -19,6 +19,7 @@ func TestNormalize(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tt := range []struct{ in, want string }{
+		{"view-source:example.org/x", "view-source:https://example.org/x"},
 		{"  ", ""}, {" https://example.org/a?q=x ", "https://example.org/a?q=x"},
 		{"http://localhost:8080/x", "http://localhost:8080/x"},
 		{"example.org/path", "https://example.org/path"}, {"localhost:8080", "https://localhost:8080"},

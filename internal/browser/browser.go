@@ -66,10 +66,15 @@ type Options struct {
 
 // Page is the post-script state of a loaded page.
 type Page struct {
-	Fields []Field // Controls bound to the captured document; passwords carry no value.
-	URL    string  // final URL after redirects
-	Title  string
-	HTML   string // serialized DOM after scripts ran
+	Fields          []Field // Controls bound to the captured document; passwords carry no value.
+	URL             string  // final URL after redirects
+	Title           string
+	HTML            string // serialized DOM after scripts ran
+	ServedSource    string // main document response body before scripts ran
+	ServedCaptured  bool
+	ServedTruncated bool
+	ResponseHeaders map[string]string // safe main document response headers
+	ViewSource      bool
 	// Elapsed is the time from navigation start to DOM capture.
 	Elapsed time.Duration
 	// HTTPStatus is the status of the main document response; 0 if unknown.
@@ -230,7 +235,7 @@ func (b *Browser) watchNavigation() error {
 			}
 		case *network.EventResponseReceived:
 			if e.Type == network.ResourceTypeDocument && e.Response != nil && isMain(e.FrameID) {
-				b.nav.resp = mainResponse{id: e.RequestID, url: e.Response.URL, mime: e.Response.MimeType}
+				b.nav.resp = mainResponse{id: e.RequestID, url: e.Response.URL, mime: e.Response.MimeType, status: int(e.Response.Status), headers: safeHeaders(e.Response.Headers)}
 			}
 		}
 	})
@@ -581,6 +586,14 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 			p, err := convertPDF(ctx, u, bytes.NewReader(r.body), b.docOptions(), start, r.status)
 			if p != nil {
 				p.CacheExcluded = b.Private() || u.User != nil
+				p.ServedCaptured = true
+				if len(r.body) > 2<<20 {
+					p.ServedTruncated = true
+					p.ServedSource = string(r.body[:2<<20])
+				} else {
+					p.ServedSource = string(r.body)
+				}
+				p.ResponseHeaders = b.nav.response().headers
 			}
 			return p, err
 		case <-runCtx.Done():
@@ -627,6 +640,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	}
 	if p != nil {
 		p.Settled = settled
+		b.captureServedSource(ctx, p)
 		return b.convertDocument(ctx, p)
 	}
 	return p, err

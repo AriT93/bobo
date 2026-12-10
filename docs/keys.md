@@ -71,7 +71,8 @@ A test checks that every key in that help screen appears here.
 |---|---|
 | `E` | Export the view as Org. |
 | `C` | Export as Org and open it in Emacs. Needs `BOBO_EMACSCLIENT`. |
-| `\` | Toggle the source view of the captured DOM. `/` searches it. |
+| `U` | Open the source as served by the server. |
+| `\` | Switch between served source and captured DOM. `/` searches either view. |
 | `S` | Save the captured DOM as HTML. bobo asks for the path. |
 | `i` | Page info: URL, canonical URL, date, word count, status and feeds. |
 | `y` or `s`, then a number, in page info | Copy the feed URL, or run the subscribe command. |

@@ -550,7 +550,7 @@ func (d *dumpIO) close() {
 // is the effective selector after site rules, so a cache hit matches what
 // a fresh load would wait for. A refused sign-in takes precedence over the
 // load error it caused.
-func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live bool) (*browser.Page, error) {
+func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live, fresh bool) (*browser.Page, error) {
 	if r, ok := forge.ParseURL(url); ok && r.Kind != forge.KindFile {
 		if !live {
 			if p, err := d.cache.Lookup(url, waitFor, false); p != nil || err != nil {
@@ -587,7 +587,12 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 	if err != nil {
 		return nil, err
 	}
-	p, err := b.LoadWaitFor(d.context(), url, timeout, settle, waitFor)
+	var p *browser.Page
+	if fresh {
+		p, err = b.LoadFresh(d.context(), url, timeout, settle, waitFor)
+	} else {
+		p, err = b.LoadWaitFor(d.context(), url, timeout, settle, waitFor)
+	}
 	if aerr := da.err(); aerr != nil {
 		return nil, aerr
 	}
@@ -605,6 +610,7 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 
 // dumpOpts narrows what -dump prints.
 type dumpOpts struct {
+	forceLive     bool
 	diffPalette   string
 	links         bool
 	linksOnly     bool
@@ -639,7 +645,7 @@ func openCaptured(do dumpOpts, path string) error {
 // loadRender loads url and renders it for -dump. It returns the page and
 // parsed document along with the result.
 func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, error) {
-	p, err := d.load(url, waitFor, timeout, settle, da, rule, do.controls || do.actions != nil)
+	p, err := d.load(url, waitFor, timeout, settle, da, rule, do.forceLive || do.controls || do.actions != nil, do.forceLive)
 	if err == nil && do.actions != nil {
 		if p.Doc.Kind != docs.HTML || d.lb == nil || d.lb.b == nil {
 			return nil, nil, nil, cliError{2, fmt.Errorf("-do needs a web page, not a document")}
@@ -678,6 +684,11 @@ func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width in
 
 func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
 	defer env.close()
+	served := strings.HasPrefix(strings.ToLower(url), "view-source:")
+	if served {
+		url = strings.TrimPrefix(url, "view-source:")
+		do.forceLive = true
+	}
 	rule := do.siteRules.Match(url).WithOverrides(do.siteOverrides)
 	p, parsed, res, snapshot, err := loadDumpPage(&env, da, url, mode, width, do, timeout, settle, waitFor, rule)
 	if exitCode(err) == 5 && p != nil && res != nil {
@@ -690,6 +701,23 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 	}
 	if err != nil {
 		return err
+	}
+	if served {
+		if !p.ServedCaptured {
+			return fmt.Errorf("served source is unavailable for %s", p.URL)
+		}
+		p.ViewSource = true
+		source := p.ServedSource
+		if p.ServedTruncated {
+			source += "\n[source cut at 2 MB]\n"
+		}
+		if p.Doc.Kind == docs.PDF {
+			source = fmt.Sprintf("[binary PDF response, %d bytes shown at most]", len(source))
+		}
+		res = reader.RenderRawSource(source, mode, width, p.Title)
+		if !jsonOut {
+			do.format = ""
+		}
 	}
 	if do.format == "org" {
 		opts := export.OptionsFromEnv(os.Getenv)
@@ -998,8 +1026,9 @@ type dumpJSON struct {
 	Links     []dumpLink `json:"links"`
 	ElapsedMS int64      `json:"elapsed_ms"`
 	// Appended after the original fields; do not reorder.
-	HTTPStatus int  `json:"http_status"`
-	Settled    bool `json:"settled"`
+	HTTPStatus int               `json:"http_status"`
+	Headers    map[string]string `json:"headers,omitempty"`
+	Settled    bool              `json:"settled"`
 	// Present only as true, on a bot-check page (exit 5).
 	Blocked          bool       `json:"blocked,omitempty"`
 	NextURL          string     `json:"next_url,omitempty"`
@@ -1082,6 +1111,9 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 		Cached: page.Cached, FetchedAt: page.FetchedAt}
 	for _, f := range res.Feeds {
 		out.Feeds = append(out.Feeds, dumpFeed(f))
+	}
+	if page.ViewSource {
+		out.Headers = page.ResponseHeaders
 	}
 	if res.DocType != docs.HTML {
 		out.SiteRule = "" // site rules do not apply to documents
