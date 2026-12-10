@@ -73,7 +73,11 @@ const listFieldsJS = `(() => {
       label = copy.textContent;
     }
     if (!label) label = el.getAttribute("aria-label") || el.getAttribute("placeholder") || "";
-    if (!label && ["submit","button","reset","image"].includes(type)) label = el.tagName === "BUTTON" ? el.textContent : (el.value || el.getAttribute("alt") || "");
+    if (!label && el.getAttribute("aria-labelledby")) label = el.getAttribute("aria-labelledby").split(/\s+/).map(id => { const t = document.getElementById(id); return t ? (t.getAttribute("aria-label") || t.textContent) : ""; }).join(" ");
+    if (!label.trim() && ["submit","button","reset","image"].includes(type)) {
+      const icon = el.querySelector("[aria-label], img[alt], [title], svg title");
+      label = (el.tagName === "BUTTON" ? el.textContent.trim() : "") || el.value || el.getAttribute("alt") || el.getAttribute("title") || (icon ? (icon.getAttribute("aria-label") || icon.getAttribute("alt") || icon.getAttribute("title") || icon.textContent) : "") || "";
+    }
     const autocomplete = (el.getAttribute("autocomplete") || "").toLowerCase();
     const credential = type === "password" || /(?:^|\s)(?:username|current-password|new-password|one-time-code)(?:$|\s)/.test(autocomplete) || /pass(?:word|wd)?|otp|totp|token|secret|user(?:name)?|login|auth.?code/i.test(el.name + " " + el.id);
     out.push({

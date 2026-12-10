@@ -81,7 +81,7 @@ func TestControlsListsNumberedLinksAndControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(links, "\n6  submit\n") || !strings.HasPrefix(links, "1 "+srv.URL+"/about") {
+	if !strings.Contains(links, "\n6  Go\n") || !strings.HasPrefix(links, "1 "+srv.URL+"/about") {
 		t.Errorf("page view numbers differ:\n%s", links)
 	}
 }
