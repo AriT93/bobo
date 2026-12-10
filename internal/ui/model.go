@@ -1849,7 +1849,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
-	case "I", "shift+enter":
+	case "I", "shift+enter", "alt+enter":
 		if m.cur != nil && m.cur.res != nil && m.selected > 0 && m.selected <= len(m.cur.res.Links) {
 			return m, m.newBackgroundTab(m.cur.res.Links[m.selected-1].URL)
 		}
@@ -2798,7 +2798,7 @@ Press ? for keys, q to quit.`
 const helpText = `Keys
 
   ctrl+t           open a new tab with the URL prompt
-  I / shift+enter  open the selected link in a new background tab
+  I / shift+enter  open the selected link in a new background tab (or alt+enter)
   d                close tab    u   reopen closed tab
   z / Z            next / previous tab
   alt+1 / alt+9    select tab by number

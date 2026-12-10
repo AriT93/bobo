@@ -10,6 +10,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Open multiple reading tabs with `ctrl+t`, switch with `z`/`Z`, and reopen a closed tab with `u`.
+- `alt+enter` opens a link in a background tab, like `shift+enter`, for terminals and multiplexers such as zellij that do not pass `shift+enter` through.
 - `-resume` restores every open tab in a session.
 - RSS, Atom, RDF and JSON Feed subscriptions with OPML import/export, read state and a feed list (`bobo -feeds`).
 

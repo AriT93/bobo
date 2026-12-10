@@ -169,3 +169,23 @@ func TestFollowPromptURLAndNumber(t *testing.T) {
 		t.Fatalf("numeric target = %q", m.loadingTo)
 	}
 }
+
+func TestFollowNumberAltEnterOpensInBackground(t *testing.T) {
+	m := followModel(t)
+	m.cfg.Loader = urlLoader{}
+	m.rootLoader = urlLoader{}
+	m.loader = urlLoader{}
+	m.tabs[0].loader = urlLoader{}
+	m, _ = sendFollowKey(m, key("2"))
+	m, cmd := sendFollowKey(m, tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModAlt})
+	if cmd == nil || m.activeTab != 0 || len(m.tabs) != 2 {
+		t.Fatalf("number follow opened in foreground: active=%d tabs=%d cmd=%v", m.activeTab, len(m.tabs), cmd != nil)
+	}
+	if m.status != "opened in tab 2" {
+		t.Fatalf("status = %q, want opened in tab 2", m.status)
+	}
+	m = run(m, cmd)
+	if m.tabs[1].cur == nil || m.tabs[1].cur.url != "https://example.com/beta" {
+		t.Fatalf("background follow result: entry=%v", m.tabs[1].cur)
+	}
+}
