@@ -143,7 +143,7 @@ func (m Model) followMatches() []render.Link {
 
 func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
-	case "shift+enter":
+	case "shift+enter", "alt+enter":
 		matches := m.followMatches()
 		if len(matches) == 0 {
 			return m, nil

@@ -97,7 +97,7 @@ specific element before capture. `esc` cancels a load.
 
 ## Tabs
 
-Press `ctrl+t` to open a tab and enter a URL. Press `I` or `shift+enter` to open the selected link in a background tab. In the `f` prompt, `shift+enter` opens the selected match in a new tab. Use `z` and `Z` to move between tabs, or `alt+1` through `alt+9` to select one. Press `d` to close a tab and `u` to reopen the last closed tab. Press `esc` to close an empty tab.
+Press `ctrl+t` to open a tab and enter a URL. Press `I` or `shift+enter` to open the selected link in a background tab. In the `f` prompt, or after typing a link number, `shift+enter` opens the match in a background tab. Some terminals and multiplexers, such as zellij, do not pass `shift+enter` through. Use `alt+enter` there instead. Use `z` and `Z` to move between tabs, or `alt+1` through `alt+9` to select one. Press `d` to close a tab and `u` to reopen the last closed tab. Press `esc` to close an empty tab.
 
 ## Move around
 
