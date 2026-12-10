@@ -422,6 +422,7 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 		}
 		conv.URL, conv.Elapsed, conv.HTTPStatus, conv.Settled = p.URL, p.Elapsed, p.HTTPStatus, p.Settled
 		conv.FetchedAt, conv.CacheExcluded = p.FetchedAt, p.CacheExcluded
+		copyServed(conv, p, body)
 		return conv, nil
 	}
 	if int64(len(body)) > docs.MaxSize(kind) {
@@ -478,4 +479,19 @@ func firstNonEmpty(s ...string) string {
 		}
 	}
 	return ""
+}
+
+// copyServed carries the served response onto a converted feed page. When
+// Chrome gave no body for the main response, the feed body read for
+// conversion is the served source.
+func copyServed(conv, p *Page, body []byte) {
+	conv.ServedSource, conv.ServedCaptured, conv.ServedTruncated, conv.ResponseHeaders = p.ServedSource, p.ServedCaptured, p.ServedTruncated, p.ResponseHeaders
+	if conv.ServedCaptured {
+		return
+	}
+	if len(body) > 2<<20 {
+		conv.ServedTruncated = true
+		body = body[:2<<20]
+	}
+	conv.ServedSource, conv.ServedCaptured = string(body), true
 }
