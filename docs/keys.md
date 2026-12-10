@@ -3,6 +3,9 @@
 Press `?` in bobo to see this list. Press `?` again to close it.
 A test checks that every key in that help screen appears here.
 
+Open the reader with `-feeds`; use `-dump feeds:`, `-feeds-import FILE`,
+and `-feeds-export` for feed list output and OPML.
+
 ## Open and move between pages
 
 | Key | Action |
@@ -20,7 +23,7 @@ A test checks that every key in that help screen appears here.
 | `H`, `backspace` | Back. The page comes from memory. |
 | `L` | Forward. |
 | `B` | Sign in on the current page in visible Chrome. Requires a persistent profile. Closing Chrome reloads the page in bobo. |
-| `R` | Fetch a fresh copy. Works only online. |
+| `R` | Fetch a fresh copy. In the feed reader, refresh every subscription. |
 | `T` | Follow live page changes. Press again or `esc` to stop. |
 | `r` | Toggle reader and page view. For Markdown, Org, source code and diffs, toggle formatted content and raw text; for forge URLs, toggle the forge page and diff view; for PDFs, toggle reflowed text and kept columns. |
 | `J`, `K` | In a pull request, open the next or previous commit. On the overview, `J` starts at the first and `K` at the last. |
@@ -81,7 +84,9 @@ A test checks that every key in that help screen appears here.
 | `\` | Toggle the source view of the captured DOM. `/` searches it. |
 | `S` | Save the captured DOM as HTML. bobo asks for the path. |
 | `i` | Page info: URL, canonical URL, date, word count, status and feeds. |
-| `y` or `s`, then a number, in page info | Copy the feed URL, or run the subscribe command. |
+| `a`, then a number, in page info | Subscribe to that feed. |
+| `y` or `s`, then a number, in page info | Copy the feed URL, or run the external subscribe command. |
+| `m`, `M` | In the feed reader, toggle the selected entry's read state; `M` asks before marking the shown entries read. |
 | `\|` | Pipe the view, or the visual selection, to a shell command. |
 | `!` then `1-9` | Run a command from `[commands]`. `ctrl+c` stops a running command. |
 

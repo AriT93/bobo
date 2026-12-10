@@ -44,6 +44,7 @@ type settings struct {
 	pdfLayout                 setting
 	inbox, inboxViaEmacs      setting
 	waitLogin                 setting
+	feedRefresh               time.Duration
 	terminalStatus            bool
 	secretsProvider           setting
 	diffPalette, diffProse    setting
@@ -179,6 +180,14 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.opener = pick(false, "", "BOBO_OPENER", getenv, g.Opener, "")
 	s.subscribe = pick(false, "", "BOBO_SUBSCRIBE_CMD", getenv, g.Subscribe, "")
 	s.cacheMaxAge = pick(set["max-age"], fv.maxAge.String(), "BOBO_MAX_AGE", getenv, f.Cache.MaxAge, "")
+	s.feedRefresh = 30 * time.Minute
+	if f.Feeds.Refresh != nil {
+		d, e := time.ParseDuration(*f.Feeds.Refresh)
+		if e != nil || d <= 0 {
+			return nil, bad("feeds.refresh", "use a positive duration such as 30m")
+		}
+		s.feedRefresh = d
+	}
 	if c := f.Cache.MaxAge; c != nil {
 		if d, err := time.ParseDuration(*c); err != nil || d < 0 {
 			return nil, bad("cache.max_age", "use a nonnegative duration such as 30m")

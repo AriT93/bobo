@@ -63,6 +63,9 @@ gh = ""
 max_age = "30m"        # reuse disk snapshots this long (default 1h in the TUI, 0 for -dump); -max-age, $BOBO_MAX_AGE
 max_size = "200MB"     # evict the oldest snapshots above this size; $BOBO_CACHE_MAX_SIZE
 
+[feeds]
+refresh = "30m"        # refresh subscriptions when this old
+
 [commands]
 # Press ! and the digit. input is text (the view), selection, or none.
 # {url}, {title}, and {file} (a temp file with the input) are quoted for sh.
@@ -78,6 +81,9 @@ reports also require `OSC7577_TOKEN` in bobo's environment. bobo removes URL
 credentials and suppresses resume URLs with credential-like query parameters.
 
 ## Precedence
+
+Feed options: `-feeds` opens the reader, `-feeds-import FILE` imports OPML,
+and `-feeds-export` writes OPML. `-dump feeds:` prints unread entries.
 
 A flag beats an environment variable. An environment variable beats the
 file. The file beats the default. An empty environment variable counts

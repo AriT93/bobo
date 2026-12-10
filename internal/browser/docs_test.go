@@ -186,6 +186,72 @@ func TestRemoteDocuments(t *testing.T) {
 	}
 }
 
+func TestFeedDetectionUsesResponseNotPath(t *testing.T) {
+	rss := `<rss version="2.0"><channel><title>RSS</title><item><title>One</title><link>https://example.test/one</link></item></channel></rss>`
+	atom := `<feed xmlns="http://www.w3.org/2005/Atom"><title>Atom</title><entry><id>one</id><title>One</title><link href="https://example.test/one"/></entry></feed>`
+	rdf := `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"><channel><title>RDF</title></channel><item rdf:about="https://example.test/one"><title>One</title></item></rdf:RDF>`
+	jsonFeed := `{"version":"https://jsonfeed.org/version/1.1","title":"JSON","items":[{"id":"one","title":"One","url":"https://example.test/one"}]}`
+	cases := map[string]struct{ mime, body, title string }{
+		"/rss":          {"application/rss+xml", rss, "RSS"},
+		"/atom":         {"application/atom+xml", atom, "Atom"},
+		"/rdf":          {"application/rdf+xml", rdf, "RDF"},
+		"/feed-json":    {"application/feed+json", jsonFeed, "JSON"},
+		"/xml-rss":      {"application/xml", rss, "RSS"},
+		"/text-xml":     {"text/xml", atom, "Atom"},
+		"/generic-json": {"application/json", jsonFeed, "JSON"},
+		"/?feed=rss2":   {"application/xml", rss, "RSS"},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/feed" {
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(w, "<html><head><title>Website</title></head><body><p>HTML page</p></body></html>")
+			return
+		}
+		key := r.URL.Path
+		if r.URL.RawQuery != "" {
+			key += "?" + r.URL.RawQuery
+		}
+		c, ok := cases[key]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", c.mime)
+		_, _ = io.WriteString(w, c.body)
+	}))
+	defer srv.Close()
+	for path, want := range cases {
+		resp, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, ok, err := convertFeedResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body)
+		if err != nil || !ok {
+			t.Fatalf("%s: page=%v ok=%v err=%v", path, page, ok, err)
+		}
+		if page.Doc.Kind != docs.Feed || page.Title != want.title {
+			t.Errorf("%s: kind=%s title=%q", path, page.Doc.Kind, page.Title)
+		}
+	}
+	resp, err := http.Get(srv.URL + "/feed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := convertFeedResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body); err != nil || ok || docs.DetectResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body) != docs.HTML {
+		t.Fatalf("HTML /feed misclassified: ok=%v err=%v", ok, err)
+	}
+}
+
 func TestLocalDocument(t *testing.T) {
 	dir := t.TempDir()
 	md := filepath.Join(dir, "a.md")

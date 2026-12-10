@@ -6,6 +6,8 @@ package docs
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
@@ -28,6 +30,7 @@ const (
 	Source // program source, shown with syntax highlighting
 	Man    // roff man page, formatted by mandoc or groff
 	Diff   // unified diff or patch
+	Feed   // RSS, RDF, Atom or JSON Feed
 )
 
 // String returns the JSON name: "html", "markdown", "org", "pdf", "source"
@@ -46,6 +49,8 @@ func (k Kind) String() string {
 		return "man"
 	case Diff:
 		return "diff"
+	case Feed:
+		return "feed"
 	}
 	return "html"
 }
@@ -70,6 +75,8 @@ func Detect(rawURL, mimeType string) Kind {
 		mt = m
 	}
 	switch mt {
+	case "application/rss+xml", "application/atom+xml", "application/rdf+xml", "application/feed+json":
+		return Feed
 	case "text/markdown", "text/x-markdown":
 		return Markdown
 	case "text/x-org", "text/org":
@@ -87,6 +94,83 @@ func Detect(rawURL, mimeType string) Kind {
 		return Source
 	}
 	return HTML
+}
+
+// NeedsResponseBody reports whether MIME type or URL hints require body
+// inspection before the browser decides how to render a response.
+func NeedsResponseBody(rawURL, mimeType string) bool {
+	mt, _, err := mime.ParseMediaType(strings.ToLower(strings.TrimSpace(mimeType)))
+	if err != nil {
+		mt = strings.ToLower(strings.TrimSpace(mimeType))
+	}
+	switch mt {
+	case "application/rss+xml", "application/atom+xml", "application/rdf+xml", "application/feed+json", "application/xml", "text/xml", "application/json":
+		return true
+	case "text/html", "application/xhtml+xml":
+		return false
+	}
+	u, err := url.Parse(rawURL)
+	p := strings.ToLower(rawURL)
+	if err == nil {
+		p = strings.ToLower(u.Path)
+		if strings.Contains(strings.ToLower(u.Query().Get("feed")), "rss") || strings.Contains(strings.ToLower(u.Query().Get("feed")), "atom") || strings.Contains(strings.ToLower(u.Query().Get("feed")), "json") {
+			return true
+		}
+	}
+	return strings.Contains(p, "/feed") || strings.HasSuffix(p, ".rss") || strings.HasSuffix(p, ".atom") || strings.HasSuffix(p, ".xml") || strings.HasSuffix(p, ".json")
+}
+
+// DetectResponse uses the response media type and document root to identify
+// feeds. A URL hint prompts inspection but cannot turn HTML into a feed.
+func DetectResponse(rawURL, mimeType string, body []byte) Kind {
+	mt, _, err := mime.ParseMediaType(strings.ToLower(strings.TrimSpace(mimeType)))
+	if err != nil {
+		mt = strings.ToLower(strings.TrimSpace(mimeType))
+	}
+	switch mt {
+	case "text/html", "application/xhtml+xml":
+		return HTML
+	case "application/rss+xml", "application/atom+xml", "application/rdf+xml", "application/feed+json":
+		return Feed
+	}
+	if mt == "application/xml" || mt == "text/xml" || mt == "application/json" || NeedsResponseBody(rawURL, mimeType) {
+		if feedRoot(mt, body) {
+			return Feed
+		}
+	}
+	return Detect(rawURL, mimeType)
+}
+
+func feedRoot(mt string, body []byte) bool {
+	trim := bytes.TrimSpace(body)
+	if len(trim) == 0 {
+		return false
+	}
+	if mt == "application/json" || mt == "application/feed+json" || strings.Contains(mt, "json") {
+		var v struct {
+			Version string `json:"version"`
+		}
+		return json.Unmarshal(trim, &v) == nil && strings.Contains(strings.ToLower(v.Version), "jsonfeed.org/version/")
+	}
+	d := xml.NewDecoder(bytes.NewReader(trim))
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return false
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			switch strings.ToLower(t.Name.Local) {
+			case "rss":
+				return true
+			case "feed":
+				return t.Name.Space == "http://www.w3.org/2005/Atom"
+			case "rdf":
+				return t.Name.Space == "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+			}
+			return false
+		}
+	}
 }
 
 // ByExtension returns the kind implied by the path extension of rawURL,
@@ -248,6 +332,9 @@ func Load(kind Kind, body []byte, base *url.URL) (string, Info, error) {
 		return "", Info{}, err
 	}
 	info := Info{Kind: kind, Meta: meta}
+	if kind == Feed {
+		info.Source = string(body)
+	}
 	if kind == Diff {
 		info.Diff, _ = diffdoc.Parse(body)
 		if info.Diff != nil {

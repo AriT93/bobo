@@ -10,6 +10,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Open multiple reading tabs with `ctrl+t`, switch with `z`/`Z`, and reopen a closed tab with `u`.
+- RSS, Atom, RDF and JSON Feed subscriptions with OPML import/export, read state and a feed list (`bobo -feeds`).
+
 - `T` follows pages that update themselves, with optional `live = true` site rules.
 - Reports page loading and sanitized resume commands to supporting terminals. Set `[general] terminal_status = false` to disable reports.
 - `r` on a PDF switches between reflowed text and kept columns and tables, at about the same reading position.

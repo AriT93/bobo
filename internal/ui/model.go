@@ -30,6 +30,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/ari/bobo/internal/feeds"
 	"git.turetzky.org/ari/bobo/internal/forge"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
@@ -126,7 +127,9 @@ type Config struct {
 	Inbox         string
 	InboxViaEmacs bool
 	// Tour is the read-later queue for t and the . key. Nil disables both.
-	Tour *tour.Store
+	Tour        *tour.Store
+	FeedPath    string
+	FeedRefresh time.Duration
 	// StartTour opens the head of the tour on start (-tour).
 	StartTour bool
 	// Commands are the [commands] entries, keyed 1 to 9.
@@ -167,17 +170,19 @@ const (
 const maxHistory = 50
 
 type entry struct {
-	url       string
-	page      *browser.Page
-	parsed    *reader.Parsed
-	res       *reader.Result
-	y         int
-	mode      reader.Mode
-	snapshot  archivedPage
-	requested string // original target before redirects and site rules
-	rule      siterules.Rule
-	source    bool   // \ shows the captured DOM instead of the rendered view
-	fragment  string // URL fragment to show: an element id, or L42 / L42-L50 in source
+	url        string
+	page       *browser.Page
+	parsed     *reader.Parsed
+	res        *reader.Result
+	y          int
+	mode       reader.Mode
+	snapshot   archivedPage
+	requested  string // original target before redirects and site rules
+	rule       siterules.Rule
+	source     bool   // \ shows the captured DOM instead of the rendered view
+	fragment   string // URL fragment to show: an element id, or L42 / L42-L50 in source
+	feedSource *feeds.Feed
+	feedParsed *reader.Parsed
 }
 
 // tabState keeps the page-specific state while Model's long-standing fields
@@ -293,7 +298,11 @@ type Model struct {
 
 	compl completion // open-prompt history completion
 
-	tourLen int // queued tour items, as of the last read
+	tourLen     int // queued tour items, as of the last read
+	feedItems   []feeds.Entry
+	feedPage    bool
+	feedConfirm bool
+	feedUnread  int
 
 	cmdPrefix bool        // ! was pressed; a digit runs a command
 	gitPrefix bool        // g was pressed for a local-git key sequence
@@ -397,6 +406,7 @@ func (m Model) readStdin() tea.Cmd {
 }
 
 type startMsg struct{}
+type feedsOpenMsg struct{ filter string }
 type exportedMsg struct {
 	path string
 	err  error
@@ -485,6 +495,11 @@ func (m *Model) closeTab() tea.Cmd {
 
 // load starts an asynchronous navigation to url.
 func (m *Model) load(url string, reload bool) tea.Cmd {
+	if strings.HasPrefix(strings.TrimSpace(url), "feeds:") {
+		filter := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(url), "feeds:"))
+		return func() tea.Msg { return feedsOpenMsg{filter: filter} }
+	}
+	m.feedPage = false
 	return m.navigate(Normalize(url), reload, false)
 }
 
@@ -625,6 +640,13 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		if msg.entry != nil {
 			msg.entry.snapshot = snapshot
 			msg.entry.requested = ruleTarget
+			if msg.entry.page.Doc.Kind == docs.Feed {
+				if f, e := feeds.Parse([]byte(msg.entry.page.Doc.Source), msg.entry.page.URL, time.Now()); e == nil {
+					f.Raw = msg.entry.page.Doc.Source
+					msg.entry.feedSource = &f
+					msg.entry.feedParsed = msg.entry.parsed
+				}
+			}
 		}
 		return msg
 	}
@@ -953,7 +975,19 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case startMsg:
+		if strings.HasPrefix(m.cfg.StartURL, "feeds:") {
+			return m, func() tea.Msg { return feedsOpenMsg{filter: strings.TrimPrefix(m.cfg.StartURL, "feeds:")} }
+		}
 		return m, m.load(m.cfg.StartURL, false)
+	case feedsOpenMsg:
+		return m, m.loadFeeds(msg.filter, false, true, 0)
+	case feedsLoadedMsg:
+		if msg.err != nil {
+			m.setStatus("feeds: "+msg.err.Error(), true)
+			return m, nil
+		}
+		m.renderFeeds(msg.filter, msg.push, msg.y)
+		return m, nil
 	case stdinReadMsg:
 		if !m.stdinPending {
 			return m, nil
@@ -1276,6 +1310,11 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.input.Blur()
 		switch kind {
 		case inputOpen:
+			if strings.HasPrefix(strings.TrimSpace(val), "feeds:") {
+				return m, func() tea.Msg {
+					return feedsOpenMsg{filter: strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(val), "feeds:"))}
+				}
+			}
 			return m, m.load(val, false)
 		case inputFind:
 			m.findTerm = val
@@ -1300,6 +1339,22 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
+	if m.feedConfirm {
+		m.feedConfirm = false
+		if key == "y" {
+			for i := range m.feedItems {
+				if err := m.markFeedEntry(i, true); err != nil {
+					m.setStatus("feeds: "+err.Error(), true)
+					return m, nil
+				}
+			}
+			m.setStatus("marked shown entries read", false)
+			m.renderFeeds("all", false, 0)
+		} else {
+			m.setStatus("mark all cancelled", false)
+		}
+		return m, nil
+	}
 	now := time.Now()
 	doubleBracket := m.bracketKey != "" && key == m.bracketKey && now.Before(m.bracketUntil)
 	m.bracketKey = ""
@@ -1474,6 +1529,35 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case "i":
 		m.openInfo()
+	case "m":
+		if m.feedPage {
+			idx := m.selected - 1
+			if idx < 0 {
+				idx = 0
+			}
+			if idx < len(m.feedItems) {
+				err := m.markFeedEntry(idx, !m.feedItems[idx].Read)
+				if err != nil {
+					m.setStatus("feeds: "+err.Error(), true)
+				} else {
+					m.renderFeeds("all", false, 0)
+				}
+			}
+		}
+	case "M":
+		if m.feedPage {
+			m.feedConfirm = true
+			m.setStatus("mark all shown entries read? y/n", false)
+		}
+	case "a":
+		if m.cur != nil && m.cur.feedSource != nil {
+			err := m.subscribeFeed(*m.cur.feedSource)
+			if err != nil {
+				m.setStatus("subscribe: "+err.Error(), true)
+			} else {
+				m.setStatus("subscribed to "+m.cur.feedSource.URL, false)
+			}
+		}
 	case "D":
 		return m, m.changesView()
 	case "s":
@@ -1577,6 +1661,13 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, m.startVisibleLogin()
 		}
 	case "R", "shift+r", "ctrl+r":
+		if m.feedPage || (m.cur != nil && strings.HasPrefix(m.cur.url, "feeds:")) {
+			filter := ""
+			if m.cur != nil && strings.HasPrefix(m.cur.url, "feeds:") {
+				filter = strings.TrimPrefix(m.cur.url, "feeds:")
+			}
+			return m, m.loadFeeds(filter, true, false, m.vp.YOffset())
+		}
 		if m.cfg.Cache.Offline {
 			m.setStatus("reload unavailable in offline mode", true)
 			return m, nil
@@ -1591,6 +1682,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "S", "shift+s":
 		return m, m.startSaveSource()
 	case "r":
+		if m.cur != nil && m.cur.feedSource != nil {
+			m.toggleFeedRaw()
+			break
+		}
 		if m.cur != nil && m.cur.page != nil && m.cur.page.Doc.Kind == docs.PDF && m.cur.snapshot.source == "" {
 			return m, m.togglePDFLayout()
 		}
@@ -1783,8 +1878,13 @@ func (m *Model) goBack() {
 		m.cur.y = m.vp.YOffset()
 		m.fwd = append(m.fwd, m.cur)
 	}
-	m.show(prev, prev.y)
-	m.fromCache = true
+	if strings.HasPrefix(prev.url, "feeds:") {
+		m.renderFeeds(strings.TrimPrefix(prev.url, "feeds:"), false, prev.y)
+	} else {
+		m.feedPage = false
+		m.show(prev, prev.y)
+		m.fromCache = true
+	}
 	m.setStatus("", false)
 }
 
@@ -1801,8 +1901,13 @@ func (m *Model) goForward() {
 		m.cur.y = m.vp.YOffset()
 		m.back = append(m.back, m.cur)
 	}
-	m.show(next, next.y)
-	m.fromCache = true
+	if strings.HasPrefix(next.url, "feeds:") {
+		m.renderFeeds(strings.TrimPrefix(next.url, "feeds:"), false, next.y)
+	} else {
+		m.feedPage = false
+		m.show(next, next.y)
+		m.fromCache = true
+	}
 	m.setStatus("", false)
 }
 
@@ -1818,6 +1923,18 @@ func (m *Model) follow(n int) tea.Cmd {
 }
 
 func (m *Model) openLink(link render.Link) tea.Cmd {
+	fromFeedList := m.feedPage
+	if m.feedPage && link.URL != "" {
+		for i, e := range m.feedItems {
+			if e.URL == link.URL {
+				if err := m.markFeedEntry(i, true); err != nil {
+					m.setStatus("feeds: "+err.Error(), true)
+				}
+				break
+			}
+		}
+		m.feedPage = false
+	}
 	if strings.HasPrefix(link.URL, "bobo-lsp-import:") {
 		return m.followSourceImport(link)
 	}
@@ -1853,6 +1970,13 @@ func (m *Model) openLink(link render.Link) tea.Cmd {
 	if frag, ok := m.sameDocument(link.URL); ok {
 		m.jumpWithin(frag)
 		return nil
+	}
+	if fromFeedList {
+		old := m.mode
+		m.mode = reader.Reader
+		cmd := m.load(link.URL, false)
+		m.mode = old
+		return cmd
 	}
 	return m.load(link.URL, false)
 }
@@ -1995,6 +2119,9 @@ func (m Model) View() tea.View {
 			view = "source"
 		}
 		title = fmt.Sprintf("bobo · %s%s · %s", view, m.cur.snapshot.label(), m.cur.url)
+		if m.feedPage {
+			title = fmt.Sprintf("bobo · feeds · %d unread", m.feedUnread)
+		}
 	}
 	if len(m.tabs) > 1 {
 		var labels []string
@@ -2168,7 +2295,10 @@ const helpText = `Keys
                    tab or up/down selects a match; enter opens; esc cancels
   y                copy the selected link, or the page URL
   i                page info: URL, canonical, date, words, status, feeds
-                   in it, y or s then a number copies or subscribes to a feed
+                   in it, a subscribes; y copies; s runs the external command
+  -feeds           open the feed reader; feeds:all includes read entries
+  -feeds-import    import OPML; -feeds-export exports OPML
+  -dump feeds:     print unread entries; -json emits JSON
   t                queue links to read later: 3, 3-5, 3,7 or * for all
   .                open the next queued link and remove it from the tour
   x                open the selected link or page URL with BOBO_OPENER
