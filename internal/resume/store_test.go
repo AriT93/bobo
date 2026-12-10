@@ -3,6 +3,7 @@ package resume
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -31,6 +32,22 @@ func TestStorePermissionsAndRoundTrip(t *testing.T) {
 	}
 	if fi.Mode().Perm() != 0o600 {
 		t.Fatalf("file mode %o", fi.Mode().Perm())
+	}
+}
+
+func TestStoreMultipleTabsRoundTrip(t *testing.T) {
+	s := New(t.TempDir())
+	want := []string{"https://one.example/", "https://two.example/"}
+	if err := s.SaveTabs(testID, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.LoadTabs(testID)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("LoadTabs = %#v, %v", got, err)
+	}
+	first, err := s.Load(testID)
+	if err != nil || first != want[0] {
+		t.Fatalf("legacy Load = %q, %v", first, err)
 	}
 }
 

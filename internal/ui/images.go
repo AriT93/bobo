@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"os"
 	"strings"
 
@@ -46,6 +47,7 @@ const maxImagesPerPage = 40
 const maxImageCacheBytes = 32 << 20
 
 type imageMsg struct {
+	tabID uint64
 	entry *imgEntry
 	url   string
 	img   *images.Image
@@ -53,6 +55,7 @@ type imageMsg struct {
 }
 
 type imgEntry struct {
+	tabID      uint64
 	cancel     context.CancelFunc
 	used       uint64
 	img        *images.Image
@@ -71,7 +74,8 @@ type imageState struct {
 	cellW   int
 	cellH   int
 	cache   map[[32]byte]*imgEntry
-	page    string
+	pages   map[uint64]string
+	tabID   uint64
 	bytes   int
 	clock   uint64
 	owner   [kitty.MaxIDs + 1]*imgEntry
@@ -97,6 +101,7 @@ func newImageState(mode ImageMode, f *images.Fetcher) *imageState {
 		probing: mode == ImagesAuto,
 		fetcher: f,
 		cache:   map[[32]byte]*imgEntry{},
+		pages:   map[uint64]string{},
 		sem:     make(chan struct{}, 4),
 	}
 	s.cellW, s.cellH = kitty.CellSize()
@@ -135,6 +140,22 @@ func (s *imageState) handleTerminalReply(msg tea.Msg) (enabled bool) {
 
 func (s *imageState) on() bool { return s != nil && s.active && !s.closed }
 
+func (s *imageState) setTabID(id uint64) {
+	if s != nil {
+		s.tabID = id
+	}
+}
+
+func imageCacheKey(tabID uint64, rawURL string) [32]byte {
+	if tabID == 0 {
+		return sha256.Sum256([]byte(rawURL))
+	}
+	b := make([]byte, 8+len(rawURL))
+	binary.BigEndian.PutUint64(b, tabID)
+	copy(b[8:], rawURL)
+	return sha256.Sum256(b)
+}
+
 // assign gives e an image id, evicting the id's previous owner.
 func (s *imageState) assign(e *imgEntry) uint32 {
 	s.next = s.next%kitty.MaxIDs + 1
@@ -151,9 +172,10 @@ func (s *imageState) assign(e *imgEntry) uint32 {
 // fn returns the renderer callback. It uploads or resizes placements as a
 // side effect; the sequences are flushed after the update.
 func (s *imageState) fn(maxRows int, page string) render.ImageFunc {
-	s.beginPage(page)
+	tabID := s.tabID
+	s.beginPage(tabID, page)
 	return func(url string, maxCols int) ([]string, bool) {
-		e := s.cache[sha256.Sum256([]byte(url))]
+		e := s.cache[imageCacheKey(tabID, url)]
 		if e == nil || !e.done || e.img == nil {
 			return nil, false
 		}
@@ -177,20 +199,24 @@ func (s *imageState) fn(maxRows int, page string) render.ImageFunc {
 
 // fetches starts downloads for images on the page not yet requested.
 func (s *imageState) fetches(refs []render.ImageRef, referer string, maxPx int) tea.Cmd {
+	return s.fetchesForTab(refs, referer, maxPx, 0)
+}
+
+func (s *imageState) fetchesForTab(refs []render.ImageRef, referer string, maxPx int, tabID uint64) tea.Cmd {
 	if !s.on() {
 		return nil
 	}
 
-	s.beginPage(referer)
+	s.beginPage(tabID, referer)
 	wanted := make(map[[32]byte]bool)
 	for i, ref := range refs {
 		if i >= maxImagesPerPage {
 			break
 		}
-		wanted[sha256.Sum256([]byte(ref.URL))] = true
+		wanted[imageCacheKey(tabID, ref.URL)] = true
 	}
 	for key, e := range s.cache {
-		if !wanted[key] {
+		if e.tabID == tabID && !wanted[key] {
 			s.release(e)
 			delete(s.cache, key)
 		}
@@ -200,28 +226,28 @@ func (s *imageState) fetches(refs []render.ImageRef, referer string, maxPx int) 
 		if i >= maxImagesPerPage {
 			break
 		}
-		key := sha256.Sum256([]byte(ref.URL))
+		key := imageCacheKey(tabID, ref.URL)
 		if _, ok := s.cache[key]; ok {
 			continue
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		e := &imgEntry{cancel: cancel}
+		e := &imgEntry{tabID: tabID, cancel: cancel}
 		s.cache[key] = e
 		url, f, sem := ref.URL, s.fetcher, s.sem
 		cmds = append(cmds, func() tea.Msg {
 			defer cancel()
 			select {
 			case <-ctx.Done():
-				return imageMsg{url: url, entry: e, err: ctx.Err()}
+				return imageMsg{tabID: tabID, url: url, entry: e, err: ctx.Err()}
 			case sem <- struct{}{}:
 			}
 			defer func() { <-sem }()
 			// Cancellation and a semaphore slot can become ready together.
 			if err := ctx.Err(); err != nil {
-				return imageMsg{url: url, entry: e, err: err}
+				return imageMsg{tabID: tabID, url: url, entry: e, err: err}
 			}
 			img, err := f.Get(ctx, url, referer, maxPx)
-			return imageMsg{url: url, entry: e, img: img, err: err}
+			return imageMsg{tabID: tabID, url: url, entry: e, img: img, err: err}
 		})
 	}
 	return tea.Batch(cmds...)
@@ -229,7 +255,7 @@ func (s *imageState) fetches(refs []render.ImageRef, referer string, maxPx int) 
 
 // loaded records a finished download and reports whether it succeeded.
 func (s *imageState) loaded(msg imageMsg) bool {
-	e := s.cache[sha256.Sum256([]byte(msg.url))]
+	e := s.cache[imageCacheKey(msg.tabID, msg.url)]
 	if e == nil || e != msg.entry || e.done {
 		return false
 	}
@@ -283,10 +309,16 @@ func (s *imageState) take() string {
 }
 
 // beginPage also separates local-file cache entries from remote documents.
-func (s *imageState) beginPage(page string) {
-	if s.page != page {
-		s.clearCache()
-		s.page = page
+func (s *imageState) beginPage(tabID uint64, page string) {
+	if s.pages[tabID] == page {
+		return
+	}
+	s.pages[tabID] = page
+	for key, e := range s.cache {
+		if e.tabID == tabID {
+			s.release(e)
+			delete(s.cache, key)
+		}
 	}
 }
 

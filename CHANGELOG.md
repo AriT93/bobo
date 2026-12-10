@@ -9,6 +9,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Open multiple reading tabs with `ctrl+t`, switch with `z`/`Z`, and reopen a closed tab with `u`.
+- `-resume` restores every open tab in a session.
 - RSS, Atom, RDF and JSON Feed subscriptions with OPML import/export, read state and a feed list (`bobo -feeds`).
 
 - `U` opens the main document source as served; `\` switches between it and the captured DOM. `view-source:URL` works in the open prompt and `-dump`.

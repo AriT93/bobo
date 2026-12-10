@@ -46,13 +46,16 @@ func (h *Host) Alive() bool { return h.ctx.Err() == nil }
 // per-session settings: AllowHeavyResources, Auth, AuthBlocked, LocalAccess,
 // OnEvent and Documents. Close the result to dispose the context.
 func (h *Host) NewSession(opts Options) (*Browser, error) {
+	if opts.TabID == 0 {
+		opts.TabID = 1
+	}
 	// Logging options belong to the browser connection, which sessions share.
 	tab, cancelTab := chromedp.NewContext(h.ctx, chromedp.WithNewBrowserContext())
 	if _, err := chromedp.Run(tab, chromedp.Evaluate[chromedp.Void]("0")); err != nil {
 		cancelTab()
 		return nil, fmt.Errorf("open browser context: %w", err)
 	}
-	b := &Browser{tab: tab, cancelTab: cancelTab, cancelAlloc: func() {}, blockResources: !opts.AllowHeavyResources, documents: opts.Documents}
+	b := &Browser{tabID: opts.TabID, tab: tab, cancelTab: cancelTab, cancelAlloc: func() {}, blockResources: !opts.AllowHeavyResources, documents: opts.Documents, options: opts}
 	b.pdfLayout.Store(opts.Documents.PDFLayout)
 	b.nav.base = -1
 	b.nav.baseLoads = -1

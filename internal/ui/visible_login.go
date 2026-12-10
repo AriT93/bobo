@@ -7,8 +7,9 @@ import (
 )
 
 type visibleLoginMsg struct {
-	url string
-	err error
+	tabID uint64
+	url   string
+	err   error
 }
 
 func (m *Model) startVisibleLogin() tea.Cmd {
@@ -39,5 +40,6 @@ func (m *Model) startVisibleLogin() tea.Cmd {
 	m.cancelPending()
 	m.loader = nil
 	m.signingIn = true
-	return func() tea.Msg { return visibleLoginMsg{url: target, err: signIn(target)} }
+	tabID := m.currentTabID()
+	return func() tea.Msg { return visibleLoginMsg{tabID: tabID, url: target, err: signIn(target)} }
 }

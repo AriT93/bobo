@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	resumestore "git.turetzky.org/ari/bobo/internal/resume"
@@ -60,5 +61,17 @@ func TestLoadResumeTargetAndMissingIDNotice(t *testing.T) {
 	url, notice = loadResumeTarget(store, "fedcba9876543210")
 	if url != "" || notice != "no saved page for -resume fedcba9876543210" {
 		t.Fatalf("missing target = %q, notice=%q", url, notice)
+	}
+}
+
+func TestLoadResumeTabs(t *testing.T) {
+	store := resumestore.New(filepath.Join(t.TempDir(), "resume"))
+	want := []string{"https://one.example/", "https://two.example/"}
+	if err := store.SaveTabs("0123456789abcdef", want); err != nil {
+		t.Fatal(err)
+	}
+	got, notice := loadResumeTabs(store, "0123456789abcdef")
+	if notice != "" || !reflect.DeepEqual(got, want) {
+		t.Fatalf("tabs=%v notice=%q", got, notice)
 	}
 }

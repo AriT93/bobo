@@ -61,3 +61,36 @@ func TestServedSourceHistoryBackAndForward(t *testing.T) {
 		t.Fatalf("L did not return to served source: served=%v back=%d", m.cur.servedView, len(m.back))
 	}
 }
+
+func TestServedSourceViewIsPerTab(t *testing.T) {
+	loader := sourceHistoryLoader{}
+	m := New(Config{Loader: loader})
+	mm, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
+	m = mm.(Model)
+	m = visit(m, "https://example.test/served")
+	m, cmd := press(m, "U")
+	m = runCmd(t, m, cmd)
+	if !m.cur.servedView {
+		t.Fatal("U did not show served source")
+	}
+
+	m.newTab("")
+	m.inputKind = inputNone
+	m.tabs[m.activeTab].loader = loader
+	m = runCmd(t, m, m.load("https://example.test/normal", false))
+	if m.cur.served || m.cur.servedView {
+		t.Fatal("normal page inherited served-source state")
+	}
+	if cmd := m.switchTab(0); cmd != nil {
+		t.Fatal("switching to the cached served-source tab unexpectedly reloaded")
+	}
+	if !m.cur.served || !m.cur.servedView {
+		t.Fatal("served-source tab lost its source view after switching")
+	}
+	if cmd := m.switchTab(1); cmd != nil {
+		t.Fatal("switching to the cached normal tab unexpectedly reloaded")
+	}
+	if m.cur.served || m.cur.servedView {
+		t.Fatal("normal tab inherited served-source state after switching")
+	}
+}

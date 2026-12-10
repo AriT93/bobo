@@ -14,6 +14,7 @@ import (
 
 // inboxMsg reports an a (append to inbox) run.
 type inboxMsg struct {
+	tabID uint64
 	path  string
 	chars int
 	err   error
@@ -40,11 +41,12 @@ func (m *Model) appendInbox() tea.Cmd {
 		client = ClientArgv(firstSet(m.cfg.EmacsClient, os.Getenv("BOBO_EMACSCLIENT")))
 	}
 	run := m.cfg.RunClient
+	tabID := m.currentTabID()
 	return func() tea.Msg {
 		if len(client) == 0 {
-			return inboxMsg{path, chars, export.AppendInbox(path, entry)}
+			return inboxMsg{tabID, path, chars, export.AppendInbox(path, entry)}
 		}
-		return inboxMsg{path, chars, appendViaEmacs(run, client, path, entry)}
+		return inboxMsg{tabID, path, chars, appendViaEmacs(run, client, path, entry)}
 	}
 }
 
