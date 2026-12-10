@@ -118,6 +118,32 @@ func TestFollowPrompt(t *testing.T) {
 	}
 }
 
+func TestFollowShiftEnterOpensInBackground(t *testing.T) {
+	m := followModel(t)
+	m.cfg.Loader = urlLoader{}
+	m.rootLoader = urlLoader{}
+	m.loader = urlLoader{}
+	m.tabs[0].loader = urlLoader{}
+	m.newTab("")
+	m.inputKind = inputNone
+	if cmd := m.switchTab(0); cmd != nil {
+		t.Fatal("switching back to the source tab unexpectedly loaded")
+	}
+	m.startInput(inputFollow, "follow: ", "alpha")
+	m.followCursor = 1
+	m, cmd := sendFollowKey(m, tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift})
+	if cmd == nil || m.activeTab != 0 || len(m.tabs) != 3 {
+		t.Fatalf("follow opened in foreground: active=%d tabs=%d cmd=%v", m.activeTab, len(m.tabs), cmd != nil)
+	}
+	if m.status != "opened in tab 3" {
+		t.Fatalf("status = %q, want opened in tab 3", m.status)
+	}
+	m = run(m, cmd)
+	if m.activeTab != 0 || m.tabs[2].cur == nil || m.tabs[2].cur.url != "https://example.com/beta" {
+		t.Fatalf("background follow result: active=%d entry=%v", m.activeTab, m.tabs[2].cur)
+	}
+}
+
 func TestFollowPromptURLAndNumber(t *testing.T) {
 	m, _ := sendFollowKey(followModel(t), key("f"))
 	for _, c := range "/BETA" {

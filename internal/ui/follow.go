@@ -156,7 +156,7 @@ func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		link := matches[i]
 		m.closeFollow()
-		return m, m.newTab(link.URL)
+		return m, m.newBackgroundTab(link.URL)
 	case "esc", "ctrl+g", "ctrl+c":
 		m.closeFollow()
 		return m, nil

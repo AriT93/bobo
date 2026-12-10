@@ -52,6 +52,65 @@ func TestTabsOpenSwitchCloseAndReopen(t *testing.T) {
 	}
 }
 
+func TestTabStripGetsItsOwnLineAndKeepsActiveVisible(t *testing.T) {
+	m := New(Config{})
+	m.tabs = make([]tabState, 4)
+	for i := range m.tabs {
+		title := strings.Repeat("Long tab title ", 4)
+		e := mustEntry(t, "https://tab.example/", "<html><head><title>"+title+"</title></head><body>page</body></html>")
+		e.res = &reader.Result{Title: title, Mode: reader.Reader}
+		m.tabs[i] = tabState{id: uint64(i + 1), cur: e, input: textinput.New(), mode: reader.Reader}
+	}
+	m.activeTab = 3
+	m.cur = m.tabs[3].cur
+	m.tabs[1].changed = true
+	m.width, m.height = 80, 24
+	m.layout()
+	content := m.View().Content
+	lines := strings.Split(content, "\n")
+	if len(lines) < 2 || !strings.Contains(lines[1], "[4:") || !strings.Contains(lines[1], "•") {
+		t.Fatalf("tab strip did not get a visible line with active tab and marker: %q", content)
+	}
+	if m.vp.Height() != 21 {
+		t.Fatalf("viewport height=%d, want 21 with a tab strip", m.vp.Height())
+	}
+
+	m.tabs = make([]tabState, 15)
+	for i := range m.tabs {
+		e := mustEntry(t, "https://tab.example/", "<html><body>page</body></html>")
+		e.res = &reader.Result{Title: "A long title", Mode: reader.Reader}
+		m.tabs[i] = tabState{id: uint64(i + 1), cur: e, input: textinput.New(), mode: reader.Reader}
+	}
+	m.activeTab = 7
+	strip := m.tabStrip(30)
+	if len([]rune(strip)) > 30 || !strings.Contains(strip, "[8:") || !strings.Contains(strip, "‹") || !strings.Contains(strip, "›") {
+		t.Fatalf("scrolled tab strip = %q", strip)
+	}
+}
+
+func TestClosingTabSelectsRightOrLeftNeighbour(t *testing.T) {
+	makeModel := func() Model {
+		m := New(Config{})
+		m.tabs = make([]tabState, 4)
+		for i := range m.tabs {
+			m.tabs[i] = tabState{id: uint64(i + 1), input: textinput.New(), mode: reader.Reader}
+		}
+		return m
+	}
+	m := makeModel()
+	m.activeTab = 1
+	m.closeTab()
+	if got := m.tabs[m.activeTab].id; got != 3 {
+		t.Fatalf("closing middle tab selected tab %d, want right neighbour 3", got)
+	}
+	m = makeModel()
+	m.activeTab = 3
+	m.closeTab()
+	if got := m.tabs[m.activeTab].id; got != 3 {
+		t.Fatalf("closing last tab selected tab %d, want left neighbour 3", got)
+	}
+}
+
 func TestLoadedMessageUpdatesBackgroundTab(t *testing.T) {
 	m := New(Config{})
 	oldID := m.tabs[0].id

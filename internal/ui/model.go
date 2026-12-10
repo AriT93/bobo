@@ -516,6 +516,9 @@ type capturedMsg struct {
 
 func (m *Model) layout() {
 	h := m.height - 2 // title bar + status line
+	if len(m.tabs) > 1 {
+		h-- // tab strip
+	}
 	if h < 1 {
 		h = 1
 	}
@@ -557,6 +560,7 @@ func (m *Model) restoreTab(i int) {
 	m.saveTab()
 	m.activeTab = i
 	m.img.setTabID(m.tabs[i].id)
+	m.layout()
 	t := m.tabs[i]
 	m.cur, m.back, m.fwd, m.mode = t.cur, t.back, t.fwd, t.mode
 	m.loader = t.loader
@@ -613,6 +617,27 @@ func (m *Model) newTab(url string) tea.Cmd {
 		return m.load(url, false)
 	}
 	return m.startInput(inputOpen, "open: ", "")
+}
+
+func (m *Model) newBackgroundTab(url string) tea.Cmd {
+	if url == "" {
+		return nil
+	}
+	active := m.activeTab
+	m.saveTab()
+	m.nextTabID++
+	input := textinput.New()
+	input.Prompt = ""
+	m.tabs = append(m.tabs, tabState{id: m.nextTabID, mode: m.cfg.Mode, input: input})
+	index := len(m.tabs) - 1
+	m.tabClock++
+	m.tabs[index].used = m.tabClock
+	m.restoreTab(index)
+	cmd := m.load(url, false)
+	m.saveTab()
+	m.restoreTab(active)
+	m.setStatus(fmt.Sprintf("opened in tab %d", index+1), false)
+	return cmd
 }
 
 func (m *Model) ensureTabLoader(index int) error {
@@ -727,7 +752,6 @@ func (m *Model) closeTab() tea.Cmd {
 	if m.activeTab >= len(m.tabs) {
 		m.activeTab = len(m.tabs) - 1
 	}
-	m.activeTab = (m.activeTab + 1) % len(m.tabs)
 	i := m.activeTab
 	m.activeTab = -1
 	m.restoreTab(i)
@@ -1827,7 +1851,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "I", "shift+enter":
 		if m.cur != nil && m.cur.res != nil && m.selected > 0 && m.selected <= len(m.cur.res.Links) {
-			return m, m.newTab(m.cur.res.Links[m.selected-1].URL)
+			return m, m.newBackgroundTab(m.cur.res.Links[m.selected-1].URL)
 		}
 	case "alt+1", "alt+2", "alt+3", "alt+4", "alt+5", "alt+6", "alt+7", "alt+8", "alt+9":
 		i := int(key[len(key)-1] - '1')
@@ -2577,27 +2601,11 @@ func (m Model) View() tea.View {
 			title = fmt.Sprintf("bobo · feeds · %d unread", m.feedUnread)
 		}
 	}
-	if len(m.tabs) > 1 {
-		var labels []string
-		for i, tab := range m.tabs {
-			name := fmt.Sprintf("%d:%s", i+1, "new")
-			if tab.cur != nil && tab.cur.res != nil {
-				name = fmt.Sprintf("%d:%s", i+1, singleLine(tab.cur.res.Title))
-				if name == fmt.Sprintf("%d:", i+1) {
-					name = fmt.Sprintf("%d:%s", i+1, tab.cur.url)
-				}
-			}
-			if i == m.activeTab {
-				name = "[" + name + "]"
-			}
-			if tab.changed {
-				name += "•"
-			}
-			labels = append(labels, truncate(name, 18))
-		}
-		title += "   " + strings.Join(labels, "  ")
-	}
 	bar := styleBar.Width(m.width).Render(truncate(" "+title, m.width))
+	rows := []string{bar}
+	if len(m.tabs) > 1 {
+		rows = append(rows, styleBar.Width(m.width).Render(truncate(m.tabStrip(m.width), m.width)))
+	}
 
 	var bottom string
 	vp := m.vp
@@ -2677,13 +2685,98 @@ func (m Model) View() tea.View {
 	} else {
 		body = vp.View()
 	}
-	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, bar, body, bottom))
+	rows = append(rows, body, bottom)
+	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, rows...))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	if m.cur != nil && m.cur.res != nil {
 		v.WindowTitle = "bobo: " + m.cur.res.Title
 	}
 	return v
+}
+
+func (m Model) tabStrip(width int) string {
+	if len(m.tabs) < 2 || width < 1 {
+		return ""
+	}
+	fixed := 2 * (len(m.tabs) - 1)
+	for i, tab := range m.tabs {
+		fixed += lipgloss.Width(fmt.Sprintf("%d:", i+1))
+		if i == m.activeTab {
+			fixed += 2
+		}
+		if tab.changed {
+			fixed += lipgloss.Width("•")
+		}
+	}
+	budget := max((width-fixed)/len(m.tabs), 1)
+	labels := m.tabLabels(budget)
+	if lipgloss.Width(strings.Join(labels, "  ")) <= width {
+		return strings.Join(labels, "  ")
+	}
+
+	labels = m.tabLabels(1)
+	active := m.activeTab
+	if active < 0 || active >= len(labels) {
+		active = 0
+	}
+	start, end := active, active+1
+	windowWidth := func(from, to int) int {
+		parts := make([]string, 0, to-from+2)
+		if from > 0 {
+			parts = append(parts, "‹")
+		}
+		parts = append(parts, labels[from:to]...)
+		if to < len(labels) {
+			parts = append(parts, "›")
+		}
+		return lipgloss.Width(strings.Join(parts, " "))
+	}
+	for {
+		grew := false
+		if start > 0 && windowWidth(start-1, end) <= width {
+			start--
+			grew = true
+		}
+		if end < len(labels) && windowWidth(start, end+1) <= width {
+			end++
+			grew = true
+		}
+		if !grew {
+			break
+		}
+	}
+	parts := make([]string, 0, end-start+2)
+	if start > 0 {
+		parts = append(parts, "‹")
+	}
+	parts = append(parts, labels[start:end]...)
+	if end < len(labels) {
+		parts = append(parts, "›")
+	}
+	return strings.Join(parts, " ")
+}
+
+func (m Model) tabLabels(titleWidth int) []string {
+	labels := make([]string, 0, len(m.tabs))
+	for i, tab := range m.tabs {
+		title := "new"
+		if tab.cur != nil && tab.cur.res != nil {
+			title = singleLine(tab.cur.res.Title)
+			if title == "" {
+				title = tab.cur.url
+			}
+		}
+		label := fmt.Sprintf("%d:%s", i+1, truncate(title, titleWidth))
+		if tab.changed {
+			label += "•"
+		}
+		if i == m.activeTab {
+			label = "[" + label + "]"
+		}
+		labels = append(labels, label)
+	}
+	return labels
 }
 
 func truncate(s string, w int) string {
