@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#2b3a55"/>
+      <stop offset="1" stop-color="#141b2b"/>
+    </radialGradient>
+    <linearGradient id="body" x1="0" x2="1">
+      <stop offset="0" stop-color="#d7262e"/>
+      <stop offset=".55" stop-color="#ef3b3b"/>
+      <stop offset="1" stop-color="#b71c25"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" x2="1">
+      <stop offset="0" stop-color="#f4efe6"/>
+      <stop offset=".5" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e2dbcf"/>
+    </linearGradient>
+    <clipPath id="bodyClip">
+      <path d="M256 165 C 318 165 352 240 360 315 C 368 390 340 452 256 452 C 172 452 144 390 152 315 C 160 240 194 165 256 165 Z"/>
+    </clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- floor shadow -->
+  <ellipse cx="270" cy="462" rx="118" ry="16" fill="#000" opacity=".35"/>
+  <g stroke="#9fb3d9" stroke-width="10" stroke-linecap="round" fill="none" opacity=".7">
+    <path d="M404 190 Q 424 230 412 270"/>
+    <path d="M438 214 Q 452 244 444 274"/>
+  </g>
+  <g transform="rotate(-12 256 450)">
+    <!-- body: weighted, rounded bottom -->
+    <path d="M256 165 C 318 165 352 240 360 315 C 368 390 340 452 256 452 C 172 452 144 390 152 315 C 160 240 194 165 256 165 Z" fill="url(#body)"/>
+    <!-- blue polka band and white belly -->
+    <g clip-path="url(#bodyClip)">
+      <rect x="100" y="372" width="320" height="100" fill="#1f5fbf"/>
+      <circle cx="190" cy="410" r="10" fill="#ffd23f"/>
+      <circle cx="240" cy="424" r="10" fill="#ffd23f"/>
+      <circle cx="292" cy="416" r="10" fill="#ffd23f"/>
+      <circle cx="338" cy="404" r="10" fill="#ffd23f"/>
+      <path d="M156 318 Q 256 346 358 318 L 362 368 Q 256 394 152 368 Z" fill="#fff" opacity=".92"/>
+    </g>
+    <!-- highlight -->
+    <path d="M190 250 C 182 290 180 330 186 360" stroke="#fff" stroke-width="14" stroke-linecap="round" fill="none" opacity=".35"/>
+    <!-- head -->
+    <circle cx="256" cy="158" r="80" fill="url(#face)"/>
+    <!-- hair tufts -->
+    <circle cx="176" cy="118" r="26" fill="#1f5fbf"/>
+    <circle cx="336" cy="118" r="26" fill="#1f5fbf"/>
+    <circle cx="190" cy="92" r="20" fill="#1f5fbf"/>
+    <circle cx="322" cy="92" r="20" fill="#1f5fbf"/>
+    <!-- cone hat -->
+    <path d="M214 76 L 256 8 L 298 76 Z" fill="#ffd23f"/>
+    <circle cx="256" cy="10" r="12" fill="#ef3b3b"/>
+    <!-- eyes -->
+    <ellipse cx="222" cy="138" rx="11" ry="15" fill="#141b2b"/>
+    <ellipse cx="290" cy="138" rx="11" ry="15" fill="#141b2b"/>
+    <circle cx="226" cy="132" r="4" fill="#fff"/>
+    <circle cx="294" cy="132" r="4" fill="#fff"/>
+    <path d="M206 114 Q 222 104 238 114 M274 114 Q 290 104 306 114" stroke="#141b2b" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <!-- nose -->
+    <circle cx="256" cy="166" r="20" fill="#ef3b3b"/>
+    <circle cx="250" cy="159" r="6" fill="#fff" opacity=".6"/>
+    <!-- grin -->
+    <path d="M206 186 Q 256 236 306 186 Q 256 212 206 186 Z" fill="#c4161c"/>
+  </g>
+</svg>
