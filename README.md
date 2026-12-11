@@ -152,7 +152,9 @@ As root, for example in a container, add `-no-sandbox`.
   the deck. `scripts/measure.sh` reproduces it.
 - [docs/PLAN.md](docs/PLAN.md): design notes.
 
-## Emacs
+## Integrations
+
+- [Agent skill](contrib/skill/README.md) for Claude Code, claude.ai and Codex.
 
 `contrib/emacs/bobo.el` reads pages in an Emacs buffer (`M-x bobo`). It
 has link buttons, history, `browse-url` integration and org-roam capture.
