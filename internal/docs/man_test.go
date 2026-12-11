@@ -33,30 +33,80 @@ func TestManKeysCoverKeyReference(t *testing.T) {
 	if b := strings.Index(section, ".SH "); b >= 0 {
 		section = section[:b]
 	}
-	keys := map[string]bool{}
-	re := regexp.MustCompile("`([^`]+)`")
+	code := regexp.MustCompile("`([^`]+)`")
+	cells := func(line string) []string {
+		var fields []string
+		var cell strings.Builder
+		escaped := false
+		for _, r := range line[1:] {
+			if r == '|' && !escaped {
+				fields = append(fields, strings.TrimSpace(cell.String()))
+				cell.Reset()
+			} else {
+				cell.WriteRune(r)
+			}
+			if r == '\\' && !escaped {
+				escaped = true
+			} else {
+				escaped = false
+			}
+		}
+		return fields
+	}
+	var want []string
 	for _, line := range strings.Split(string(doc), "\n") {
 		if !strings.HasPrefix(line, "|") {
 			continue
 		}
-		cols := strings.Split(line, "|")
-		if len(cols) < 3 {
+		cols := cells(line)
+		if len(cols) < 2 {
 			continue
 		}
-		for _, m := range re.FindAllStringSubmatch(cols[1], -1) {
-			for _, key := range strings.Split(m[1], ", ") {
-				keys[strings.Trim(key, " `")] = true
+		matches := code.FindAllStringSubmatch(cols[0], -1)
+		if len(matches) == 0 {
+			continue
+		}
+		var keys []string
+		for _, m := range matches {
+			keys = append(keys, m[1])
+		}
+		var tag []string
+		for _, key := range keys {
+			if key == "." {
+				tag = append(tag, ".\\&")
+				continue
 			}
+			key = strings.ReplaceAll(key, "\\", "\\e")
+			tag = append(tag, strings.ReplaceAll(key, "-", "\\-"))
+		}
+		want = append(want, ".B "+strings.Join(tag, ", "))
+	}
+	var got []string
+	pending := false
+	for _, line := range strings.Split(section, "\n") {
+		if line == ".TP" {
+			pending = true
+			continue
+		}
+		if pending {
+			if strings.HasPrefix(line, ".B ") {
+				got = append(got, line)
+				pending = false
+				continue
+			}
+			t.Errorf(".TP is not followed by a .B key line: %q", line)
+			pending = false
 		}
 	}
-	for key := range keys {
-		roffKey := strings.ReplaceAll(key, "\\", "\\e")
-		roffKey = strings.ReplaceAll(roffKey, "-", "\\-")
-		if key == "." {
-			roffKey = ".\\&"
-		}
-		if !strings.Contains(section, ".B "+roffKey+"\n") {
-			t.Errorf("key %q from docs/keys.md missing from man KEYS", key)
+	if strings.Contains(section, "`") {
+		t.Error("KEYS section contains literal backticks")
+	}
+	if len(got) != len(want) {
+		t.Fatalf("found %d KEYS entries, want %d rows", len(got), len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("KEYS entry %d = %q, want %q", i+1, got[i], want[i])
 		}
 	}
 }

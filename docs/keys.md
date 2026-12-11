@@ -19,7 +19,7 @@ and `-feeds-export` for feed list output and OPML.
 | `o` | Open a URL, existing file or directory, or search. |
 | `gh` | Go to the configured home page (`home:` by default). |
 | `O`, `ctrl+l` | Open, with the current URL filled in. |
-| `↑` `↓`, `tab` in the `o` prompt | Pick a history match. `enter` opens it. |
+| `↑` `↓`, `tab` | In the `o` prompt, pick a history match. `enter` opens it. |
 | `H`, `backspace` | Back. The page comes from memory. |
 | `L` | Forward. |
 | `B` | Sign in on the current page in visible Chrome. Requires a persistent profile. Closing Chrome reloads the page in bobo. |
@@ -63,7 +63,7 @@ and `-feeds-export` for feed list output and OPML.
 | `]`, `[` | Same as `tab` and `shift+tab`. |
 | `enter` | Open the selected link or activate the control. |
 | `f`, or a digit | Follow by number, or filter links by text or URL. |
-| `tab`, `↑` `↓` in the `f` prompt | Select a match. `enter` opens it. `esc` cancels. |
+| `tab`, `↑` `↓` | In the `f` prompt, select a match. `enter` opens it. `esc` cancels. |
 | `y` | Copy the selected link, or the page URL. |
 | `*` | Toggle a bookmark for the current page, or remove the selected bookmark on `home:` or `bookmarks:`. |
 | `x` | Open the selected link or page URL with `BOBO_OPENER`. |
