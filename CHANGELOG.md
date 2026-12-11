@@ -13,6 +13,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `[general] home` configures the start page and `gh` destination.
 - A Bobo doll icon. The Debian package installs it with a desktop entry, and the macOS installer shows it.
 
+### Fixed
+
+- The man page showed a garbled character instead of the `\` key that switches source views.
+
 ## [0.6.0] - 2026-12-10
 
 ### Added
