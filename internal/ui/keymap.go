@@ -441,3 +441,22 @@ CLI dumps
   -dump -json         Markdown, plain text, links, and page metadata
   -max-chars N        cap each dump body at a line boundary
   -offset K           resume at a character offset`
+
+// KeymapEntry describes one command binding for documentation generation.
+type KeymapEntry struct {
+	ID, Desc, Group, Mode string
+	Keys []string
+}
+
+// DefaultKeymapEntries returns the default registry and bindings in stable order.
+func DefaultKeymapEntries() []KeymapEntry {
+	km := currentUIKeymap().mapping
+	commands := make(map[string]keymap.Command)
+	for _, c := range km.Commands() { commands[c.ID] = c }
+	var out []KeymapEntry
+	for _, b := range km.AllBindings() {
+		c := commands[b.Command]
+		out = append(out, KeymapEntry{ID:c.ID, Desc:c.Desc, Group:c.Group, Mode:b.Mode, Keys:append([]string(nil),b.Keys...)})
+	}
+	return out
+}

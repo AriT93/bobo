@@ -296,303 +296,305 @@ PDFs need
 and
 .BR pdfinfo (1)
 from Poppler.
+.\" BEGIN KEYS
 .SH KEYS
-.SS Open and move between pages
+.SS Tabs
 .TP
-.B ctrl+t
-Open a new tab with the URL prompt. \fBesc\fR closes an empty tab.
+.B "I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter"
+open selected link in background tab (tab.background)
 .TP
-.B I, shift+enter, alt+enter
-Open the selected link in a background tab. In the \fBf\fR prompt, or after
-typing a link number, \fBshift+enter\fR or \fBalt+enter\fR opens the match
-in a background tab. Use \fBalt+enter\fR where the terminal or multiplexer
-does not pass \fBshift+enter\fR through.
+.B "d"
+close tab (tab.close)
 .TP
-.B d
-Close the current tab.
+.B "ctrl+t"
+open a new tab (tab.new)
 .TP
-.B u
-Reopen the last closed tab.
+.B "z"
+next tab (tab.next)
 .TP
-.B z, Z
-Move to the next or previous tab.
+.B "Z"
+previous tab (tab.previous)
 .TP
-.B alt+1, alt+9
-Select a tab by number.
+.B "u"
+reopen closed tab (tab.reopen)
 .TP
-.B o
-Open a URL, existing file or directory, or search.
+.B "alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9"
+select tab by number (tab.select)
+.SS Navigation
 .TP
-.B gh
-Go to the configured home page (\fBhome:\fR by default).
+.B "H, alt+left, backspace, shift+h"
+go back (nav.back)
 .TP
-.B O, ctrl+l
-Open, with the current URL filled in.
+.B "G, [page info] G, [page info] end, [page info] shift+g, [visual] G, [visual] shift+g, end, shift+g"
+go to bottom (nav.bottom)
 .TP
-.B ↑, ↓, tab
-In the \fBo\fR prompt, pick a history match. \fBenter\fR opens it.
+.B "L, alt+right, shift+l"
+go forward (nav.forward)
 .TP
-.B H, backspace
-Back. The page comes from memory.
+.B "g h"
+go to home page (nav.home)
 .TP
-.B L
-Forward.
+.B "] ]"
+follow next page (nav.next\-page)
 .TP
-.B B
-Sign in on the current page in visible Chrome. Requires a persistent
-profile. Closing Chrome reloads the page in bobo.
+.B "o"
+open URL, file, or search (nav.open)
 .TP
-.B R
-Fetch a fresh copy. In the feed reader, refresh every subscription.
+.B "O, ctrl+l, shift+o"
+open with current URL (nav.open\-current)
 .TP
-.B T
-Follow live page changes. Press again or \fBesc\fR to stop.
+.B "[ ["
+follow previous page (nav.previous\-page)
 .TP
-.B r
-Toggle reader and page view. For Markdown, Org, source code and diffs,
-toggle formatted content and raw text; for forge URLs, toggle the forge page
-and diff view; for PDFs, toggle reflowed text and kept columns.
+.B "[page info] g, [page info] home, [visual] g g, g, g g, home"
+go to top (nav.top)
+.SS View
 .TP
-.B J, K
-In a pull request, open the next or previous commit. On the overview,
-\fBJ\fR starts at the first and \fBK\fR at the last.
+.B "c"
+toggle centered text (view.center)
 .TP
-.B p
-Pick all changes, a commit, or changes since a pushed version. Type to
-filter and press \fBenter\fR.
+.B "ctrl+d"
+half page down (view.half\-down)
 .TP
-.B X
-Hand off a PR review to \fBgh pr review\fR on GitHub, or open the PR files
-page in the browser. bobo does not post reviews or comments.
+.B "ctrl+u"
+half page up (view.half\-up)
 .TP
-.B A
-Open the Wayback copy of the selected link or the current page.
+.B "T"
+toggle live updates (view.live)
 .TP
-.B esc
-Cancel a load or live/sign\-in watch. Clear the selection.
+.B " , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space"
+page down (view.page\-down)
 .TP
-.B ]], [[
-Follow the next or previous page. Press the bracket twice within 500 ms. In
-a PDF, jump to the next or previous page heading.
+.B "[page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup"
+page up (view.page\-up)
 .TP
-.B ]], [[
-Jump to the next or previous file.
+.B "R"
+fetch fresh page (view.refresh)
 .TP
-.B }, {
-Jump to the next or previous change hunk.
+.B "[feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j"
+scroll down (view.scroll\-down)
 .TP
-.B F
-Pick a file by typing to filter, then press \fBenter\fR.
+.B "[feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up"
+scroll up (view.scroll\-up)
 .TP
-.B s
-Toggle split and unified layout.
+.B "U"
+open served source (view.source)
 .TP
-.B W
-Hide or show whitespace\-only changes.
+.B "\e"
+toggle source view (view.source\-toggle)
 .TP
-.B J, K
-Next or previous commit in a local git range, or in a file's history after
-\fBD\fR.
+.B "r"
+toggle reader and page view (view.toggle)
 .TP
-.B p
-Pick a commit or version when available.
+.B "\-"
+narrow text (view.width\-less)
 .TP
-.B D
-Show local file or repository changes, or forge history on a forge file
-page. On a directory page, show all repository changes.
+.B "+"
+widen text (view.width\-more)
 .TP
-.B gl
-Open local file history, or history for the current directory.
+.B "="
+reset text width (view.width\-reset)
+.SS Links
 .TP
-.B gc
-Send the current web page to an org\-protocol capture template.
-.SS Scroll
+.B "y"
+copy link or page URL (link.copy)
 .TP
-.B j, k, ↑, ↓
-Scroll one line.
+.B "x"
+open with external opener (link.external)
 .TP
-.B space, b
-Page down, page up.
+.B "0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f"
+follow by number or filter (link.follow)
 .TP
-.B ctrl+d, ctrl+u
-Half a page down, up.
+.B "[diff] ], ], tab"
+select next link (link.next)
 .TP
-.B g, G
-Top, bottom.
+.B "[feed reader] enter, [follow prompt] enter, enter"
+open selected link (link.open)
 .TP
-.B +, \-
-Widen or narrow the text by 4 columns.
-.TP
-.B =
-Reset to the startup width.
-.TP
-.B c
-Toggle centered text.
-.SS Links and controls
-.TP
-.B tab, shift+tab
-Select the next or previous link or control.
-.TP
-.B ], [
-Same as \fBtab\fR and \fBshift+tab\fR.
-.TP
-.B enter
-Open the selected link or activate the control.
-.TP
-.B f
-Follow by number, or filter links by text or URL.
-.TP
-.B tab, ↑, ↓
-In the \fBf\fR prompt, select a match. \fBenter\fR opens it. \fBesc\fR
-cancels.
-.TP
-.B y
-Copy the selected link, or the page URL.
-.TP
-.B *
-Toggle a bookmark for the current page, or remove the selected bookmark on
-\fBhome:\fR or \fBbookmarks:\fR.
-.TP
-.B x
-Open the selected link or page URL with \fBBOBO_OPENER\fR.
-.TP
-.B t
-Queue links for the tour: \fB3\fR, \fB3\-5\fR, \fB3,7\fR, or \fB*\fR for
-all.
-.TP
-.B .\&
-Open the next tour item and remove it from the tour.
+.B "[, [diff] [, shift+tab"
+select previous link (link.previous)
 .SS Find
 .TP
-.B /
-Find on the page.
+.B "[visual] n, n"
+next match (find.next)
 .TP
-.B n, N
-Next and previous match.
-.SS Capture and save
+.B "/, [visual] /"
+find on page (find.open)
 .TP
-.B E
-Export the view as Org.
+.B "N, [visual] N, [visual] shift+n"
+previous match (find.previous)
+.SS Org
 .TP
-.B C
-Export as Org and open it in Emacs. Needs \fBBOBO_EMACSCLIENT\fR.
+.B "E"
+export view as Org (org.export)
 .TP
-.B U
-Open the source as served by the server.
+.B "C"
+export and open in Emacs (org.export\-open)
 .TP
-.B \e
-Switch between served source and captured DOM. \fB/\fR searches either view.
+.B "[visual] a"
+append to inbox (org.inbox)
 .TP
-.B S
-Save the captured DOM as HTML. bobo asks for the path.
+.B "[visual] c, g c"
+send to org\-protocol (org.protocol)
+.SS Tour
 .TP
-.B i
-Page info: URL, canonical URL, date, word count, status and feeds.
+.B "\&."
+open next tour item (tour.next)
 .TP
-.B a
-Subscribe to that feed.
+.B "t"
+queue links for later (tour.queue)
+.SS Git
 .TP
-.B y, s
-Copy the feed URL, or run the external subscribe command.
+.B "D"
+show local changes (git.changes)
 .TP
-.B m, M
-In the feed reader, toggle the selected entry's read state; \fBM\fR asks
-before marking the shown entries read.
+.B "g l"
+show local file history (git.history)
+.SS Source
 .TP
-.B \e|
-Pipe the view, or the visual selection, to a shell command.
+.B "[visual] g b"
+show line history (source.blame)
 .TP
-.B !, 1\-9
-Run a command from \fB[commands]\fR. \fBctrl+c\fR stops a running command.
-.SS Visual mode
+.B "[visual] g d, g d"
+go to source definition (source.definition)
 .TP
-.B v
-Show a cursor. In cursor mode, start a character selection at the cursor. In
-a character selection, drop it.
+.B "[visual] g r, g r"
+show source references (source.references)
+.SS Diff
 .TP
-.B V
-Start a whole\-line selection, from reading or from the cursor. In a line
-selection, drop it.
+.B "[diff] F"
+filter files (diff.filter)
 .TP
-.B esc
-Drop the selection and keep the cursor. With no selection, leave cursor
-mode.
+.B "[diff] s"
+toggle split layout (diff.layout)
 .TP
-.B h, j, k, l
-Move the cursor by character or line.
+.B "[diff] ] ]"
+next file (diff.next\-file)
 .TP
-.B w, b, e
-Move by word.
+.B "[diff] }"
+next hunk (diff.next\-hunk)
 .TP
-.B 0, $
-Move to the start or end of the line.
+.B "[diff] [ ["
+previous file (diff.previous\-file)
 .TP
-.B gg, G
-Move to the top or bottom.
+.B "[diff] {"
+previous hunk (diff.previous\-hunk)
 .TP
-.B ctrl+d, ctrl+u
-Move by half a page.
+.B "[diff] W"
+toggle whitespace changes (diff.whitespace)
+.SS Pull requests
 .TP
-.B /
-Move to a find match.
+.B "[PR] J"
+next pull request commit (pr.next\-commit)
 .TP
-.B gd
-In source code, go to the definition of the symbol under the cursor. In
-normal mode it uses the first visible source line; in cursor mode it uses
-the cursor. Needs a language server (see the guide). \fBH\fR returns.
+.B "[PR] p"
+pick changes or version (pr.pick)
 .TP
-.B gr
-In source code, show references to the symbol under the cursor, grouped by
-file. Follow a numbered result to open its line; \fBH\fR returns. Needs a
-language server.
+.B "[PR] K"
+previous pull request commit (pr.previous\-commit)
 .TP
-.B gb
-In a local source file or local git diff, open the commit that last changed
-the line.
+.B "[PR] X"
+hand off pull request review (pr.review)
+.SS Feeds
 .TP
-.B y
-Copy the selection as text. Needs a selection.
+.B "[feed reader] r"
+toggle raw feed source (feed.raw)
 .TP
-.B Y
-Copy it as an Org quote.
+.B "[feed reader] m"
+toggle entry read state (feed.read)
 .TP
-.B M
-Copy it as a Markdown quote.
+.B "[feed reader] M"
+mark shown entries read (feed.read\-all)
 .TP
-.B a
-Append it as an Org quote to the inbox file.
+.B "[feed reader] R"
+refresh subscriptions (feed.refresh)
+.SS Page info
 .TP
-.B c
-Send the selection to an org\-protocol capture template as its body.
-.SS Prompts and forms
+.B "[page info] a"
+subscribe to feed (page.feed\-add)
 .TP
-.B paste
-Insert into the open prompt. With no prompt open, an \fBhttp\fR or
-\fBhttps\fR URL opens.
+.B "[page info] s"
+run subscribe command (page.feed\-command)
 .TP
-.B enter
-Fill and submit a form field. In a textarea, add a newline.
+.B "[page info] y"
+copy feed URL (page.feed\-copy)
 .TP
-.B ctrl+s
-Fill the field without submitting.
+.B "i"
+show page information (page.info)
 .TP
-.B ctrl+enter
-Submit a textarea.
+.B "[page info] enter, [page info] esc, [page info] i, [page info] q"
+close page information (page.info\-close)
+.SS Visual
 .TP
-.B P
-Log in with the configured password manager. bobo fills and submits the
-form.
+.B "[visual] y"
+copy selection (visual.copy)
 .TP
-.B ctrl+w
-Switch between a sign\-in popup and the page that opened it. \fB[popup]\fR
-in the status line marks the popup.
-.SS Help and quit
+.B "[visual] M"
+copy Markdown quote (visual.copy\-markdown)
 .TP
-.B ?
-Toggle this help.
+.B "[visual] Y"
+copy Org quote (visual.copy\-org)
 .TP
-.B q
-Quit.
+.B "[visual] v"
+show visual cursor (visual.cursor)
+.TP
+.B "[visual] $, [visual] 0"
+move to line edge (visual.edge)
+.TP
+.B "[follow prompt] esc, [visual] esc"
+exit visual mode (visual.exit)
+.TP
+.B "[follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j"
+move cursor down (visual.move\-down)
+.TP
+.B "[visual] h, [visual] left"
+move cursor left (visual.move\-left)
+.TP
+.B "[visual] l, [visual] right"
+move cursor right (visual.move\-right)
+.TP
+.B "[follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up"
+move cursor up (visual.move\-up)
+.TP
+.B "[visual] V, [visual] shift+v"
+select whole lines (visual.select\-lines)
+.TP
+.B "[visual] b, [visual] e, [visual] w"
+move by word (visual.word)
+.SS Page
+.TP
+.B "A"
+open Wayback copy (archive.open)
+.TP
+.B "|"
+pipe view to command (page.pipe)
+.TP
+.B "S"
+save captured DOM (page.save\-source)
+.SS Bookmarks
+.TP
+.B "*"
+toggle bookmark (page.bookmark)
+.SS Commands
+.TP
+.B "! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9"
+run configured command slot (command.slot)
+.SS Help
+.TP
+.B "q"
+quit (app.quit)
+.TP
+.B ", ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?"
+toggle key help (help.toggle)
+.SS Login
+.TP
+.B "P"
+sign in with password manager (auth.password\-manager)
+.TP
+.B "B"
+sign in in visible browser (auth.visible\-browser)
+.\" END KEYS
+
 .SH OPTIONS
 .SS Reading
 .TP
