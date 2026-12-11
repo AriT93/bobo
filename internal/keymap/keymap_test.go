@@ -13,7 +13,7 @@ func fixture(t *testing.T) *Map {
 func TestFeedRunAndPrefix(t *testing.T) {
 	m := fixture(t)
 	r := m.Feed("normal", nil, "g")
-	if r.Kind != Run || r.Command != "nav.top" {
+	if r.Kind != Run || r.Command != "nav.top" || !r.More {
 		t.Fatalf("g = %#v", r)
 	}
 	r = m.Feed("normal", []string{"g"}, "l")

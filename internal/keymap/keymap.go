@@ -25,6 +25,7 @@ type Result struct {
 	Kind    ResultKind
 	Command string
 	Prefix  []string
+	More    bool // true when the matched sequence also prefixes longer bindings
 }
 type node struct {
 	children map[string]*node
@@ -44,6 +45,9 @@ func New(commands []Command, modes []string, bindings []Binding, leader string) 
 	for _, mode := range modes {
 		if mode == "" {
 			return nil, fmt.Errorf("empty mode")
+		}
+		if _, exists := m.modes[mode]; exists {
+			return nil, fmt.Errorf("duplicate mode %q", mode)
 		}
 		m.modes[mode] = &node{children: map[string]*node{}}
 	}
@@ -107,7 +111,7 @@ func (m *Map) Feed(mode string, pending []string, key string) Result {
 	}
 	seq := append(append([]string(nil), pending...), key)
 	if n.command != "" {
-		return Result{Kind: Run, Command: n.command, Prefix: seq}
+		return Result{Kind: Run, Command: n.command, Prefix: seq, More: len(n.children) > 0}
 	}
 	return Result{Kind: Pending, Prefix: seq}
 }
