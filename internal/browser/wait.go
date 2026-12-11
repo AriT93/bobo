@@ -46,7 +46,10 @@ const textHashJS = `(() => {
  return t.length + ":" + h;
 })()`
 
-const routeAndTextJS = `location.href + "\n" + ` + textHashJS
+// routeAndTextJS gives the URL, the document's time origin and the text
+// hash, one per line. The time origin is new for every document, so a
+// reload shows up even before its navigation event is seen.
+const routeAndTextJS = `location.href + "\n" + performance.timeOrigin + "\n" + ` + textHashJS
 
 // changeTick is how often WaitChange looks at the page.
 var changeTick = 250 * time.Millisecond
@@ -108,12 +111,27 @@ func (b *Browser) WaitChange(ctx context.Context, textAfter time.Time) (Change, 
 		case !ok:
 		case !baseOK:
 			base, baseOK = h, true
+		case docID(h) != docID(base):
+			a.waitNavigation(ctx, starts)
+			if err := ctx.Err(); err != nil {
+				return 0, err
+			}
+			return Navigated, nil
 		case routeURL(h) != baseURL:
 			return ClientNavigated, nil
 		case h != base:
 			return TextChanged, nil
 		}
 	}
+}
+
+// docID is the time origin line of a routeAndTextJS result.
+func docID(v string) string {
+	parts := strings.SplitN(v, "\n", 3)
+	if len(parts) < 3 {
+		return ""
+	}
+	return parts[1]
 }
 
 func routeURL(v string) string {
