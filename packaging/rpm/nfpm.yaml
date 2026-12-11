@@ -1,0 +1,74 @@
+name: bobo
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: none
+release: 1
+maintainer: Ari Turetzky <ari@turetzky.org>
+vendor: Bobo Project
+homepage: https://git.turetzky.org/ari/bobo
+license: MIT
+description: Reader-mode terminal browser using headless Chromium
+recommends:
+  - chromium
+
+contents:
+  - src: ${STAGE}/usr/bin/bobo
+    dst: /usr/bin/bobo
+    expand: true
+    file_info:
+      mode: 0755
+      owner: root
+      group: root
+  - src: ${STAGE}/usr/share/man/man1/bobo.1.gz
+    dst: /usr/share/man/man1/bobo.1.gz
+    expand: true
+    file_info: &root_readable
+      mode: 0644
+      owner: root
+      group: root
+  - src: ${STAGE}/usr/share/applications/bobo.desktop
+    dst: /usr/share/applications/bobo.desktop
+    expand: true
+    file_info: *root_readable
+  - src: ${STAGE}/usr/share/icons/hicolor/16x16/apps/bobo.png
+    dst: /usr/share/icons/hicolor/16x16/apps/bobo.png
+    expand: true
+    file_info: *root_readable
+  - src: ${STAGE}/usr/share/icons/hicolor/32x32/apps/bobo.png
+    dst: /usr/share/icons/hicolor/32x32/apps/bobo.png
+    expand: true
+    file_info: *root_readable
+  - src: ${STAGE}/usr/share/icons/hicolor/48x48/apps/bobo.png
+    dst: /usr/share/icons/hicolor/48x48/apps/bobo.png
+    expand: true
+    file_info: *root_readable
+  - src: ${STAGE}/usr/share/icons/hicolor/64x64/apps/bobo.png
+    dst: /usr/share/icons/hicolor/64x64/apps/bobo.png
+    expand: true
+    file_info: *root_readable
+  - src: ${STAGE}/usr/share/icons/hicolor/128x128/apps/bobo.png
+    dst: /usr/share/icons/hicolor/128x128/apps/bobo.png
+    expand: true
+    file_info: *root_readable
+  - src: ${STAGE}/usr/share/icons/hicolor/256x256/apps/bobo.png
+    dst: /usr/share/icons/hicolor/256x256/apps/bobo.png
+    expand: true
+    file_info: *root_readable
+  - src: ${STAGE}/usr/share/icons/hicolor/512x512/apps/bobo.png
+    dst: /usr/share/icons/hicolor/512x512/apps/bobo.png
+    expand: true
+    file_info: *root_readable
+  - src: ${STAGE}/usr/share/icons/hicolor/scalable/apps/bobo.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/bobo.svg
+    expand: true
+    file_info: *root_readable
+  - src: ${STAGE}/usr/share/doc/bobo/LICENSE
+    dst: /usr/share/doc/bobo/LICENSE
+    expand: true
+    file_info: *root_readable
+    type: license
+  - src: ${STAGE}/usr/share/doc/bobo/README
+    dst: /usr/share/doc/bobo/README
+    expand: true
+    file_info: *root_readable

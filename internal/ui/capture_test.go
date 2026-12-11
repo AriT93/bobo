@@ -180,3 +180,68 @@ func TestCaptureArgv(t *testing.T) {
 		t.Fatalf("empty client: err %v, calls %d", err, len(fake.calls))
 	}
 }
+
+func TestOrgProtocolURLEncoding(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{{"a b", "a%20b"}, {"&=#?+", "%26%3D%23%3F%2B"}, {"café", "caf%C3%A9"}, {"a\nb", "a%0Ab"}} {
+		if got := OrgProtocolURL("roam-ref", "r", tc.in, "", "", false); !strings.Contains(got, "ref="+tc.want) {
+			t.Errorf("%q: %s", tc.in, got)
+		}
+	}
+	got := OrgProtocolURL("capture", "r", "https://x/?a=b", "a & b", "line1\nline2", true)
+	want := "org-protocol://capture?template=r&url=https%3A%2F%2Fx%2F%3Fa%3Db&title=a%20%26%20b&body=line1%0Aline2"
+	if got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestOrgProtocolKeysRunExpectedArgv(t *testing.T) {
+	for _, protocol := range []string{"roam-ref", "capture"} {
+		t.Run(protocol, func(t *testing.T) {
+			fake := &fakeRunner{}
+			m := captureModel(t, fake.run)
+			m.cfg.OrgProtocol = protocol
+			m.cfg.OrgProtocolTemplate = "x"
+			m.cur.res = m.cur.parsed.Render(reader.Reader, 80, false)
+			m.cfg.EmacsClient = "emacsclient -s deck"
+			m, _ = press(m, "g")
+			t.Logf("after g prefix=%v visual=%+v status=%q", len(m.pendingSeq) > 0 && m.pendingSeq[0] == "g", m.visual, m.status)
+			m, cmd := press(m, "c")
+			if cmd == nil {
+				t.Fatal("gc produced no command")
+			}
+			msg := cmd().(orgProtocolMsg)
+			wantURL := OrgProtocolURL(protocol, "x", "https://example.org/a", "Title", "", false)
+			want := []string{"emacsclient", "-s", "deck", "-n", wantURL}
+			if msg.err != nil || len(fake.calls) != 1 || !reflect.DeepEqual(fake.calls[0], want) {
+				t.Fatalf("msg=%+v calls=%q want=%q", msg, fake.calls, want)
+			}
+			m = captureModel(t, fake.run)
+			m.cfg.OrgProtocol = protocol
+			m.cfg.OrgProtocolTemplate = "x"
+			m.cur.res = m.cur.parsed.Render(reader.Reader, 80, false)
+			m.cfg.EmacsClient = "emacsclient -s deck"
+			m.visual = visualSelection{active: true, selecting: true, anchor: textPoint{0, 0}, cursor: textPoint{0, 7}}
+			m, cmd = press(m, "c")
+			if cmd == nil {
+				t.Fatal("visual c produced no command")
+			}
+			msg = cmd().(orgProtocolMsg)
+			wantURL = OrgProtocolURL(protocol, "x", "https://example.org/a", "Title", "Captured", true)
+			want = []string{"emacsclient", "-s", "deck", "-n", wantURL}
+			if msg.err != nil || !reflect.DeepEqual(fake.calls[1], want) {
+				t.Fatalf("visual argv=%q want=%q err=%v", fake.calls[1], want, msg.err)
+			}
+		})
+	}
+}
+
+func TestOrgProtocolRejectsNonWeb(t *testing.T) {
+	fake := &fakeRunner{}
+	m := captureModel(t, fake.run)
+	m.cur.url = "home:"
+	m, _ = press(m, "g")
+	m, _ = press(m, "c")
+	if !m.statusErr || !strings.Contains(m.status, "needs a web page") || len(fake.calls) != 0 {
+		t.Fatalf("status=%q calls=%v", m.status, fake.calls)
+	}
+}

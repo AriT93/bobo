@@ -90,7 +90,7 @@ func TestBookmarkKeyAndHomeNavigation(t *testing.T) {
 	loader := &homeLoader{}
 	m = New(Config{Home: "https://configured.test/", Loader: loader})
 	m, _ = press(m, "g")
-	if !m.gitPrefix {
+	if len(m.pendingSeq) == 0 || m.pendingSeq[0] != "g" {
 		t.Fatalf("g prefix not active: status=%q", m.status)
 	}
 	m, cmd := press(m, "h")

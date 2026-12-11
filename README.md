@@ -27,7 +27,7 @@ fails with "No usable sandbox!".
 Install with Go:
 
 ```sh
-go install git.turetzky.org/ari/bobo/cmd/bobo@latest
+go install git.turetzky.org/ari/bobo/cmd/bobo@latest && bobo -install-man
 ```
 
 Build from a checkout:
@@ -46,6 +46,18 @@ sudo apt install ./dist/bobo_*_amd64.deb
 The package depends on `chromium`, `chromium-browser`,
 `google-chrome-stable` or `chrome-headless-shell`. It suggests
 `1password-cli`. It installs the `bobo(1)` man page.
+
+Fedora RPM, for x86_64 or aarch64 (build with Go):
+
+```sh
+version=$(packaging/version.sh)
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /tmp/bobo ./cmd/bobo
+./packaging/rpm/build-rpm.sh "$version" amd64 /tmp/bobo
+sudo dnf install ./dist/bobo-*.rpm
+```
+
+The RPM recommends Chromium. Install Chrome or Chromium separately if you
+prefer another browser; bobo needs one at runtime.
 
 macOS installer, with Go and the Xcode Command Line Tools:
 
@@ -146,13 +158,15 @@ As root, for example in a container, add `-no-sandbox`.
   for scripts and coding agents.
 - [docs/release.md](docs/release.md): release steps and Homebrew tap notes.
 - `man bobo` after installing the Debian package or the macOS installer.
-  The tarballs carry `bobo.1`. In a checkout, `man packaging/deb/bobo.1`
-  or `bobo packaging/deb/bobo.1`.
+  The tarballs carry `bobo.1`. In a checkout, `man man/bobo.1`
+  or `bobo man/bobo.1`.
 - [docs/linux-checks.md](docs/linux-checks.md): measured performance on
   the deck. `scripts/measure.sh` reproduces it.
 - [docs/PLAN.md](docs/PLAN.md): design notes.
 
-## Emacs
+## Integrations
+
+- [Agent skill](contrib/skill/README.md) for Claude Code, claude.ai and Codex.
 
 `contrib/emacs/bobo.el` reads pages in an Emacs buffer (`M-x bobo`). It
 has link buttons, history, `browse-url` integration and org-roam capture.

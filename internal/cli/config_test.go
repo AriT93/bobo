@@ -16,6 +16,26 @@ import (
 
 const repoRoot = "../.."
 
+func TestOrgProtocolConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[general]\norg_protocol = \"capture\"\norg_protocol_template = \"q\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := loadSettings(map[string]bool{"config": true}, flagValues{config: path}, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.orgProtocol.value != "capture" || s.orgProtocolTemplate.value != "q" {
+		t.Fatalf("got %q / %q", s.orgProtocol.value, s.orgProtocolTemplate.value)
+	}
+	if err := os.WriteFile(path, []byte("[general]\norg_protocol = \"invalid\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadSettings(map[string]bool{"config": true}, flagValues{config: path}, func(string) string { return "" }); err == nil || !strings.Contains(err.Error(), "roam-ref or capture") {
+		t.Fatalf("invalid protocol error = %v", err)
+	}
+}
+
 // TestMain keeps the developer's own config file and cache out of the tests.
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "bobo-tests-")

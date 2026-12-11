@@ -32,32 +32,33 @@ type setting struct {
 // settings is the effective configuration after applying the precedence
 // flag > env var > config file > default.
 type settings struct {
-	Forge                     map[string]forge.HostConfig
-	path                      string // config file; "" when disabled
-	missing                   bool   // the default config file does not exist
-	images, colors, width     setting
-	center                    setting
-	profile, exportDir, emacs setting
-	opener, subscribe         setting
-	cacheMaxAge, cacheMaxSize setting // cacheMaxAge "" means the mode's default
-	search                    setting
-	pdfLayout                 setting
-	inbox, inboxViaEmacs      setting
-	waitLogin                 setting
-	feedRefresh               time.Duration
-	terminalStatus            bool
-	home                      setting
-	version                   string
-	secretsProvider           setting
-	diffPalette, diffProse    setting
-	localAccess               []string              // [sso] local_access
-	keywords                  map[string]string     // effective table, after validation
-	keywordSource             map[string]string     // "default" or "config"
-	commands                  map[int]ui.Command    // [commands], keyed 1 to 9
-	lsp                       map[string]lsp.Server // [lsp], by language
-	warnings                  []string
-	siteSpecs                 []siterules.Spec
-	siteRules                 siterules.Rules
+	Forge                            map[string]forge.HostConfig
+	path                             string // config file; "" when disabled
+	missing                          bool   // the default config file does not exist
+	images, colors, width            setting
+	center                           setting
+	profile, exportDir, emacs        setting
+	opener, subscribe                setting
+	cacheMaxAge, cacheMaxSize        setting // cacheMaxAge "" means the mode's default
+	search                           setting
+	pdfLayout                        setting
+	inbox, inboxViaEmacs             setting
+	orgProtocol, orgProtocolTemplate setting
+	waitLogin                        setting
+	feedRefresh                      time.Duration
+	terminalStatus                   bool
+	home                             setting
+	version                          string
+	secretsProvider                  setting
+	diffPalette, diffProse           setting
+	localAccess                      []string              // [sso] local_access
+	keywords                         map[string]string     // effective table, after validation
+	keywordSource                    map[string]string     // "default" or "config"
+	commands                         map[int]ui.Command    // [commands], keyed 1 to 9
+	lsp                              map[string]lsp.Server // [lsp], by language
+	warnings                         []string
+	siteSpecs                        []siterules.Spec
+	siteRules                        siterules.Rules
 }
 
 // flagValues are the flag values that the config file can also set.
@@ -169,6 +170,14 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.profile = pick(set["profile"], fv.profile, "BOBO_PROFILE", getenv, g.Profile, "")
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
+	if g.OrgProtocol != nil && *g.OrgProtocol != "roam-ref" && *g.OrgProtocol != "capture" {
+		return nil, bad("general.org_protocol", "accepts roam-ref or capture")
+	}
+	s.orgProtocol = pick(false, "", "BOBO_ORG_PROTOCOL", getenv, g.OrgProtocol, "roam-ref")
+	if s.orgProtocol.value != "roam-ref" && s.orgProtocol.value != "capture" {
+		return nil, bad("general.org_protocol", "accepts roam-ref or capture")
+	}
+	s.orgProtocolTemplate = pick(false, "", "BOBO_ORG_PROTOCOL_TEMPLATE", getenv, g.OrgProtocolTemplate, "r")
 	var cfgPDFLayout *string
 	if g.PDFLayout != nil {
 		v := strconv.FormatBool(*g.PDFLayout)

@@ -1,137 +1,213 @@
 # Keys
 
-Press `?` in bobo to see this list. Press `?` again to close it.
-A test checks that every key in that help screen appears here.
+Press ? in bobo to see this list. Press ? again to close it.
 
-Open the reader with `-feeds`; use `-dump feeds:`, `-feeds-import FILE`,
-and `-feeds-export` for feed list output and OPML.
+The key names are the strings received by bobo. Sequences show keys in order.
 
-## Open and move between pages
+Open the reader with -feeds; use -dump feeds:, -feeds-import FILE,
+and -feeds-export for feed list output and OPML.
 
-| Key | Action |
-|---|---|
-| `ctrl+t` | Open a new tab with the URL prompt. `esc` closes an empty tab. |
-| `I`, `shift+enter`, `alt+enter` | Open the selected link in a background tab. In the `f` prompt, or after typing a link number, `shift+enter` or `alt+enter` opens the match in a background tab. Use `alt+enter` where the terminal or multiplexer does not pass `shift+enter` through. |
-| `d` | Close the current tab. |
-| `u` | Reopen the last closed tab. |
-| `z`, `Z` | Move to the next or previous tab. |
-| `alt+1`…`alt+9` | Select a tab by number. |
-| `o` | Open a URL, existing file or directory, or search. |
-| `gh` | Go to the configured home page (`home:` by default). |
-| `O`, `ctrl+l` | Open, with the current URL filled in. |
-| `↑` `↓`, `tab` in the `o` prompt | Pick a history match. `enter` opens it. |
-| `H`, `backspace` | Back. The page comes from memory. |
-| `L` | Forward. |
-| `B` | Sign in on the current page in visible Chrome. Requires a persistent profile. Closing Chrome reloads the page in bobo. |
-| `R` | Fetch a fresh copy. In the feed reader, refresh every subscription. |
-| `T` | Follow live page changes. Press again or `esc` to stop. |
-| `r` | Toggle reader and page view. For Markdown, Org, source code and diffs, toggle formatted content and raw text; for forge URLs, toggle the forge page and diff view; for PDFs, toggle reflowed text and kept columns. |
-| `J`, `K` | In a pull request, open the next or previous commit. On the overview, `J` starts at the first and `K` at the last. |
-| `p` | Pick all changes, a commit, or changes since a pushed version. Type to filter and press `enter`. |
-| `X` | Hand off a PR review to `gh pr review` on GitHub, or open the PR files page in the browser. bobo does not post reviews or comments. |
-| `A` | Open the Wayback copy of the selected link or the current page. |
-| `esc` | Cancel a load or live/sign-in watch. Clear the selection. |
-| `]]`, `[[` | Follow the next or previous page. Press the bracket twice within 500 ms. In a PDF, jump to the next or previous page heading. |
-| `]]`, `[[` in a diff | Jump to the next or previous file. |
-| `}`, `{` in a diff | Jump to the next or previous change hunk. |
-| `F` in a diff | Pick a file by typing to filter, then press `enter`. |
-| `s` in a diff | Toggle split and unified layout. |
-| `W` in a diff | Hide or show whitespace-only changes. |
-| `J`, `K` | Next or previous commit in a local git range, or in a file's history after `D`. |
-| `p` | Pick a commit or version when available. |
-| `D` | Show local file or repository changes, or forge history on a forge file page. On a directory page, show all repository changes. |
-| `gl` | Open local file history, or history for the current directory. |
-
-## Scroll
+## Help
 
 | Key | Action |
 |---|---|
-| `j` `k`, `↑` `↓` | Scroll one line. |
-| `space`, `b` | Page down, page up. |
-| `ctrl+d`, `ctrl+u` | Half a page down, up. |
-| `g`, `G` | Top, bottom. |
-| `+`, `-` | Widen or narrow the text by 4 columns. |
-| `=` | Reset to the startup width. |
-| `c` | Toggle centered text. |
+| `, ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :` | open command palette (palette.open) |
+| `q` | quit (app.quit) |
+| `, ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?` | toggle key help (help.toggle) |
 
-## Links and controls
+## Diff
 
 | Key | Action |
 |---|---|
-| `tab`, `shift+tab` | Select the next or previous link or control. |
-| `]`, `[` | Same as `tab` and `shift+tab`. |
-| `enter` | Open the selected link or activate the control. |
-| `f`, or a digit | Follow by number, or filter links by text or URL. |
-| `tab`, `↑` `↓` in the `f` prompt | Select a match. `enter` opens it. `esc` cancels. |
-| `y` | Copy the selected link, or the page URL. |
-| `*` | Toggle a bookmark for the current page, or remove the selected bookmark on `home:` or `bookmarks:`. |
-| `x` | Open the selected link or page URL with `BOBO_OPENER`. |
-| `t` | Queue links for the tour: `3`, `3-5`, `3,7`, or `*` for all. |
-| `.` | Open the next tour item and remove it from the tour. |
+| `[diff] F` | filter files (diff.filter) |
+| `[diff] ] ]` | next file (diff.next-file) |
+| `[diff] }` | next hunk (diff.next-hunk) |
+| `[diff] [ [` | previous file (diff.previous-file) |
+| `[diff] {` | previous hunk (diff.previous-hunk) |
+| `[diff] s` | toggle split layout (diff.layout) |
+| `[diff] W` | toggle whitespace changes (diff.whitespace) |
+
+## Links
+
+| Key | Action |
+|---|---|
+| `y` | copy link or page URL (link.copy) |
+| `0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f` | follow by number or filter (link.follow) |
+| `[feed reader] enter, [follow prompt] enter, enter` | open selected link (link.open) |
+| `x` | open with external opener (link.external) |
+| `[diff] ], ], tab` | select next link (link.next) |
+| `[, [diff] [, shift+tab` | select previous link (link.previous) |
+
+## Feeds
+
+| Key | Action |
+|---|---|
+| `[feed reader] M` | mark shown entries read (feed.read-all) |
+| `[feed reader] R` | refresh subscriptions (feed.refresh) |
+| `[feed reader] m` | toggle entry read state (feed.read) |
+| `[feed reader] r` | toggle raw feed source (feed.raw) |
+
+## View
+
+| Key | Action |
+|---|---|
+| `R` | fetch fresh page (view.refresh) |
+| `ctrl+d` | half page down (view.half-down) |
+| `ctrl+u` | half page up (view.half-up) |
+| `-` | narrow text (view.width-less) |
+| `U` | open served source (view.source) |
+| ` , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space` | page down (view.page-down) |
+| `[page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup` | page up (view.page-up) |
+| `=` | reset text width (view.width-reset) |
+| `[feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j` | scroll down (view.scroll-down) |
+| `[feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up` | scroll up (view.scroll-up) |
+| `c` | toggle centered text (view.center) |
+| `T` | toggle live updates (view.live) |
+| `r` | toggle reader and page view (view.toggle) |
+| `\` | toggle source view (view.source-toggle) |
+| `+` | widen text (view.width-more) |
+
+## Tabs
+
+| Key | Action |
+|---|---|
+| `d` | close tab (tab.close) |
+| `z` | next tab (tab.next) |
+| `ctrl+t` | open a new tab (tab.new) |
+| `I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter` | open selected link in background tab (tab.background) |
+| `Z` | previous tab (tab.previous) |
+| `u` | reopen closed tab (tab.reopen) |
+| `alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9` | select tab by number (tab.select) |
+
+## Visual
+
+| Key | Action |
+|---|---|
+| `[visual] M` | copy Markdown quote (visual.copy-markdown) |
+| `[visual] Y` | copy Org quote (visual.copy-org) |
+| `[visual] y` | copy selection (visual.copy) |
+| `[follow prompt] esc, [visual] esc` | exit visual mode (visual.exit) |
+| `[visual] b, [visual] e, [visual] w` | move by word (visual.word) |
+| `[follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j` | move cursor down (visual.move-down) |
+| `[visual] h, [visual] left` | move cursor left (visual.move-left) |
+| `[visual] l, [visual] right` | move cursor right (visual.move-right) |
+| `[follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up` | move cursor up (visual.move-up) |
+| `[visual] $, [visual] 0` | move to line edge (visual.edge) |
+| `[visual] V` | select whole lines (visual.select-lines) |
+| `[visual] v` | show visual cursor (visual.cursor) |
+
+## Navigation
+
+| Key | Action |
+|---|---|
+| `] ]` | follow next page (nav.next-page) |
+| `[ [` | follow previous page (nav.previous-page) |
+| `H, alt+left, backspace` | go back (nav.back) |
+| `L, alt+right` | go forward (nav.forward) |
+| `G, [page info] G, [page info] end, [visual] G, end` | go to bottom (nav.bottom) |
+| `g h` | go to home page (nav.home) |
+| `[page info] g, [page info] home, [visual] g g, g, g g, home` | go to top (nav.top) |
+| `o` | open URL, file, or search (nav.open) |
+| `O, ctrl+l` | open with current URL (nav.open-current) |
+
+## Page info
+
+| Key | Action |
+|---|---|
+| `[page info] enter, [page info] esc, [page info] i, [page info] q` | close page information (page.info-close) |
+| `[page info] y` | copy feed URL (page.feed-copy) |
+| `[page info] s` | run subscribe command (page.feed-command) |
+| `i` | show page information (page.info) |
+| `[page info] a` | subscribe to feed (page.feed-add) |
+
+## Pull requests
+
+| Key | Action |
+|---|---|
+| `[PR] X` | hand off pull request review (pr.review) |
+| `[PR] J` | next pull request commit (pr.next-commit) |
+| `[PR] p` | pick changes or version (pr.pick) |
+| `[PR] K` | previous pull request commit (pr.previous-commit) |
+
+## Commands
+
+| Key | Action |
+|---|---|
+| `! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9` | run configured command slot (command.slot) |
+
+## Bookmarks
+
+| Key | Action |
+|---|---|
+| `*` | toggle bookmark (page.bookmark) |
+
+## Tour
+
+| Key | Action |
+|---|---|
+| `.` | open next tour item (tour.next) |
+| `t` | queue links for later (tour.queue) |
 
 ## Find
 
 | Key | Action |
 |---|---|
-| `/` | Find on the page. |
-| `n`, `N` | Next and previous match. |
+| `/, [visual] /` | find on page (find.open) |
+| `[visual] n, n` | next match (find.next) |
+| `N, [visual] N` | previous match (find.previous) |
 
-## Capture and save
-
-| Key | Action |
-|---|---|
-| `E` | Export the view as Org. |
-| `C` | Export as Org and open it in Emacs. Needs `BOBO_EMACSCLIENT`. |
-| `U` | Open the source as served by the server. |
-| `\` | Switch between served source and captured DOM. `/` searches either view. |
-| `S` | Save the captured DOM as HTML. bobo asks for the path. |
-| `i` | Page info: URL, canonical URL, date, word count, status and feeds. |
-| `a`, then a number, in page info | Subscribe to that feed. |
-| `y` or `s`, then a number, in page info | Copy the feed URL, or run the external subscribe command. |
-| `m`, `M` | In the feed reader, toggle the selected entry's read state; `M` asks before marking the shown entries read. |
-| `\|` | Pipe the view, or the visual selection, to a shell command. |
-| `!` then `1-9` | Run a command from `[commands]`. `ctrl+c` stops a running command. |
-
-## Visual mode
-
-`v` shows a cursor. Moving it selects nothing until you press `v` or `V`
-again, which anchors a selection at the cursor.
+## Page
 
 | Key | Action |
 |---|---|
-| `v` | Show a cursor. In cursor mode, start a character selection at the cursor. In a character selection, drop it. |
-| `V` | Start a whole-line selection, from reading or from the cursor. In a line selection, drop it. |
-| `esc` | Drop the selection and keep the cursor. With no selection, leave cursor mode. |
-| `h` `j` `k` `l` | Move the cursor by character or line. |
-| `w` `b` `e` | Move by word. |
-| `0` `$` | Move to the start or end of the line. |
-| `gg`, `G` | Move to the top or bottom. |
-| `ctrl+d`, `ctrl+u` | Move by half a page. |
-| `/` | Move to a find match. |
-| `gd` | In source code, go to the definition of the symbol under the cursor. In normal mode it uses the first visible source line; in cursor mode it uses the cursor. Needs a language server (see the guide). `H` returns. |
-| `gr` | In source code, show references to the symbol under the cursor, grouped by file. Follow a numbered result to open its line; `H` returns. Needs a language server. |
-| `gb` | In a local source file or local git diff, open the commit that last changed the line. |
-| `y` | Copy the selection as text. Needs a selection. |
-| `Y` | Copy it as an Org quote. |
-| `M` | Copy it as a Markdown quote. |
-| `a` | Append it as an Org quote to the inbox file. |
+| `A` | open Wayback copy (archive.open) |
+| <code>&#124;</code> | pipe view to command (page.pipe) |
+| `S` | save captured DOM (page.save-source) |
 
-Copies drop link markers unless bobo started with `-yank-markers`.
+## Login
+
+| Key | Action |
+|---|---|
+| `B` | sign in in visible browser (auth.visible-browser) |
+| `P` | sign in with password manager (auth.password-manager) |
+
+## Org
+
+| Key | Action |
+|---|---|
+| `[visual] a` | append to inbox (org.inbox) |
+| `C` | export and open in Emacs (org.export-open) |
+| `E` | export view as Org (org.export) |
+| `[visual] c, g c` | send to org-protocol (org.protocol) |
+
+## Git
+
+| Key | Action |
+|---|---|
+| `D` | show local changes (git.changes) |
+| `g l` | show local file history (git.history) |
+
+## Source
+
+| Key | Action |
+|---|---|
+| `[visual] g d, g d` | go to source definition (source.definition) |
+| `[visual] g b` | show line history (source.blame) |
+| `[visual] g r, g r` | show source references (source.references) |
 
 ## Prompts and forms
 
-| Key | Action |
-|---|---|
-| `paste` | Insert into the open prompt. With no prompt open, an `http` or `https` URL opens. |
-| `enter` | Fill and submit a form field. In a textarea, add a newline. |
-| `ctrl+s` | Fill the field without submitting. |
-| `ctrl+enter` | Submit a textarea. |
-| `P` | Log in with the configured password manager. bobo fills and submits the form. |
-| `ctrl+w` | Switch between a sign-in popup and the page that opened it. `[popup]` in the status line marks the popup. |
-
-## Help and quit
+Text entry, forms and password pickers accept raw typing. Their control keys include:
 
 | Key | Action |
 |---|---|
-| `?` | Toggle this help. |
-| `q` | Quit. |
+| <code>paste</code> | Insert into a prompt. With no prompt, an http or https URL opens. |
+| <code>enter</code> | Submit a form field. In a textarea, add a newline. |
+| <code>ctrl+s</code> | Fill a field without submitting. |
+| <code>ctrl+enter</code> | Submit a textarea. |
+| <code>P</code> | Log in with the configured password manager. |
+| <code>ctrl+w</code> | Switch between a sign-in popup and its page. |
+
+In visual cursor mode, press <code>v</code> to start a character selection at the cursor or
+<code>V</code> to select whole lines. Copies drop link markers unless bobo started with
+<code>-yank-markers</code>.

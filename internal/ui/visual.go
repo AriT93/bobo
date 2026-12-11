@@ -149,6 +149,11 @@ func (m *Model) selectionText() string {
 }
 
 func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
+	msg := tea.KeyPressMsg{}
+	return m.dispatchMapped(modeVisual, key, msg, func(mm Model) (tea.Model, tea.Cmd) { return mm.updateVisualLegacy(key) })
+}
+
+func (m Model) updateVisualLegacy(key string) (tea.Model, tea.Cmd) {
 	v := &m.visual
 	p := &v.cursor
 	plain := m.cur.res.Plain
@@ -192,7 +197,7 @@ func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
 			m.refresh()
 		}
 		return m, nil
-	case "y", "Y", "shift+y", "M", "shift+m", "a":
+	case "y", "Y", "shift+y", "M", "shift+m", "a", "c":
 		if !v.selecting {
 			m.setStatus("nothing selected: v starts a selection", true)
 			return m, nil
@@ -218,6 +223,11 @@ func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
 		cmd := m.appendInbox()
 		m.visual = visualSelection{}
 		m.setStatus("appending to inbox…", false)
+		m.refresh()
+		return m, cmd
+	case "c":
+		cmd := m.orgProtocolCapture(m.selectionText(), true)
+		m.visual = visualSelection{}
 		m.refresh()
 		return m, cmd
 	case "h", "left":

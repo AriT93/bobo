@@ -9,9 +9,25 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Fedora RPM packages for x86_64 and aarch64.
+- `bobo -man` prints the embedded manual page, and `bobo -install-man` installs it for `man bobo`.
 - A `home:` start page with bookmarks, unread feeds, queued tour stops and recent history; `bookmarks:` lists saved pages, and `*` toggles bookmarks.
 - `[general] home` configures the start page and `gh` destination.
 - A Bobo doll icon. The Debian package installs it with a desktop entry, and the macOS installer shows it.
+- `gc` and visual-mode `c` send a page or selection to org-protocol.
+- An agent skill (`contrib/skill`) that teaches Claude Code and Codex to read pages with `bobo -dump`.
+- A command palette: `:` or `,,` opens a fuzzy finder over every command that applies to the current view, with its keys, and runs the one you pick.
+- `,` is the leader key; `,?` shows the key help. After `g` or `,` the status bar lists the keys that can follow.
+
+### Changed
+
+- Every key is bound to a named command. The `?` help, `docs/keys.md` and the man page KEYS section are generated from that table (`go generate ./...`).
+- In visual mode, `c` sends the selection to org-protocol; it no longer toggles centered text there.
+- The man page covers the tour, Org export and capture, the inbox, org-roam notes and the Emacs package, lists the bookmarks file, and includes a KEYS section.
+
+### Fixed
+
+- The man page showed a garbled character instead of the `\` key that switches source views.
 
 ## [0.6.0] - 2026-12-10
 

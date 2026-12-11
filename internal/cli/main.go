@@ -44,6 +44,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/tour"
 	"git.turetzky.org/ari/bobo/internal/ui"
 	"git.turetzky.org/ari/bobo/internal/warm"
+	"git.turetzky.org/ari/bobo/man"
 )
 
 // Main runs the command and returns its process exit code.
@@ -68,6 +69,16 @@ func run(args []string, version string) error {
 	}
 	switch opts.command {
 	case commandHelp:
+		return nil
+	case commandMan:
+		_, err := os.Stdout.Write(man.Page)
+		return err
+	case commandInstallMan:
+		path, err := installManPage(opts.feedFile, os.Getenv)
+		if err != nil {
+			return err
+		}
+		fmt.Println(path)
 		return nil
 	case commandVersion:
 		fmt.Println("bobo", version)
@@ -390,7 +401,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
 		History:   openHistory(opts.private),
 		Archive:   archives.Closest,
-		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value, DiffPalette: cfg.diffPalette.value,
+		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value, OrgProtocol: cfg.orgProtocol.value, OrgProtocolTemplate: cfg.orgProtocolTemplate.value, DiffPalette: cfg.diffPalette.value,
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: opts.startTour,
 		Home: cfg.home.value, Version: cfg.version,

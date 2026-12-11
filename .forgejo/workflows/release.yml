@@ -93,7 +93,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
-      - name: Build Linux tarballs and Debian packages
+      - name: Build Linux tarballs, Debian packages and RPMs
         run: |
           set -eu
           version="${GITHUB_REF_NAME#v}"
@@ -102,11 +102,12 @@ jobs:
             stage="$(mktemp -d)"
             CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
               -ldflags "-s -w -X main.version=$version" -o "$stage/bobo" ./cmd/bobo
-            install -m 0644 packaging/deb/bobo.1 "$stage/bobo.1"
+            install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 LICENSE README.md "$stage/"
             tar -C "$stage" -czf "dist/bobo-$version-linux-$arch.tar.gz" bobo bobo.1 LICENSE README.md
-            rm -rf "$stage"
             ./packaging/deb/build-deb.sh "$arch"
+            ./packaging/rpm/build-rpm.sh "$version" "$arch" "$stage/bobo"
+            rm -rf "$stage"
           done
       - uses: actions/upload-artifact@v3
         with:
@@ -137,7 +138,7 @@ jobs:
             stage="$(mktemp -d)"
             CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath \
               -ldflags "-s -w -X main.version=$version" -o "$stage/bobo" ./cmd/bobo
-            install -m 0644 packaging/deb/bobo.1 "$stage/bobo.1"
+            install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 LICENSE README.md "$stage/"
             tar -C "$stage" -czf "dist/bobo-$version-darwin-$arch.tar.gz" bobo bobo.1 LICENSE README.md
             rm -rf "$stage"

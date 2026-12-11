@@ -182,3 +182,16 @@ func TestFindManPage(t *testing.T) {
 		t.Errorf("missing page err = %v", err)
 	}
 }
+
+func TestFindManPageOrBuiltin(t *testing.T) {
+	old := manPathCommand
+	defer func() { manPathCommand = old }()
+	manPathCommand = func(context.Context, ...string) ([]byte, error) { return nil, errors.New("missing") }
+	_, body, builtIn, err := FindManPageOrBuiltin(context.Background(), "bobo", "1")
+	if err != nil || !builtIn || len(body) == 0 {
+		t.Fatalf("fallback = %d bytes, %v, %v", len(body), builtIn, err)
+	}
+	if _, _, _, err := FindManPageOrBuiltin(context.Background(), "other", ""); err == nil {
+		t.Fatal("other page unexpectedly fell back")
+	}
+}

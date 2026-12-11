@@ -42,15 +42,15 @@ to close a tab, and
 to reopen the last closed tab.
 .PP
 Use
-.B \\-feeds
+.B \-feeds
 to open saved RSS, Atom or JSON Feed subscriptions. Use
-.B \\-feeds-import FILE
+.B \-feeds-import FILE
 and
-.B \\-feeds-export
+.B \-feeds-export
 to import and export OPML. With
-.B \\-dump feeds:
+.B \-dump feeds:
 bobo prints unread entries; add
-.B \\-json
+.B \-json
 for JSON output.
 .PP
 Press
@@ -73,14 +73,125 @@ to toggle source. Dumps use plain text.
 Press
 .B U
 to open the main document source as served by the server. Press
-.B \\
+.B \e
 to switch between that response and the captured DOM after scripts run.
 The
 .B view-source:URL
 prefix works in the open prompt and with
-.B \\-dump.
+.B \-dump.
 .B "\-format md"
 prints the original source of a Markdown document.
+.PP
+The tour is a read-later queue, read oldest first. Press
+.B t
+and enter link numbers
+.RB ( 3 ", " 3\-5 ", " 3,7
+or
+.BR * )
+to add links. Press
+.B .\&
+to open the next item and remove it from the tour. The status bar shows
+the number of queued items, and the start page lists them.
+.B \-later
+adds URLs from the command line,
+.B \-tour
+starts at the next item, and
+.B \-private
+does not affect the tour.
+.PP
+.B E
+exports the current view as a new Org file in the export directory.
+.B C
+exports and opens the file in Emacs. It runs the client set by
+.B BOBO_EMACSCLIENT
+or
+.B emacsclient
+under
+.B [general]
+with
+.B \-n
+and does not wait.
+.B "\-dump \-format org"
+writes the same file, and
+.B \-capture
+also opens it. Each export starts with a property drawer holding a new
+.B :ID:
+and, for web pages,
+.B :ROAM_REFS:
+with the page URL, so org-roam indexes it as a note for that page. Then come
+.BR #+title: ,
+.BR #+source: ,
+.BR #+date: ,
+.B #+date_published:
+and
+.B #+site:
+when known,
+.B #+filetags:
+and an optional
+.BR #+SETUPFILE: .
+.PP
+.B v
+shows a cursor. Press
+.B v
+again to start a character selection, or
+.B V
+for whole lines. Then
+.B y
+copies plain text,
+.B Y
+copies an Org quote with the title and source URL,
+.B M
+copies a Markdown quote, and
+.B a
+appends the selection to the Org inbox. Each inbox entry is a heading with
+the page title,
+.BR :ROAM_REFS: ,
+.B :CAPTURED:
+and the quote. With
+.B inbox_via_emacs = true
+under
+.BR [general] ,
+bobo appends through
+.B "emacsclient \-\-eval"
+so an open inbox buffer stays current. Copies go to the clipboard through
+OSC 52.
+.B S
+saves the captured DOM as HTML.
+.PP
+Local
+.B .org
+files open as formatted pages.
+.B file:
+links open in bobo, and
+.B id:
+links open the
+.B .org
+file with that
+.B :ID:
+when one is found in the current file's directory or below it, so an
+org-roam directory can be browsed from its top-level notes. bobo scans up
+to 5000 files and skips hidden directories.
+.B roam:
+links show as plain text.
+.PP
+The Emacs package
+.I contrib/emacs/bobo.el
+in the source tree reads pages in a
+.B *bobo*
+buffer through
+.BR "bobo \-dump \-json" ,
+can be set as
+.BR browse\-url\-browser\-function ,
+and adds the link or page at point to the tour. Its capture command saves
+an Org export to
+.B org\-roam\-directory
+and updates the org-roam database when org-roam is loaded. bobo sends page
+and visual selections to org-protocol through emacsclient;
+see the guide.
+.PP
+The general config keys org_protocol and org_protocol_template choose the
+endpoint and template. BOBO_ORG_PROTOCOL and BOBO_ORG_PROTOCOL_TEMPLATE
+override them.
 .PP
 Files ending in
 .B .diff
@@ -116,7 +227,8 @@ to step through range commits, or through a local file's commits after
 .BR D .
 The
 .B D
-key opens local working changes or file history on a GitHub or Forgejo file page, while
+key opens local working changes or file history on a GitHub or Forgejo file
+page, while
 .B gl
 opens file history and
 .B gb
@@ -184,6 +296,308 @@ PDFs need
 and
 .BR pdfinfo (1)
 from Poppler.
+.\" BEGIN KEYS
+.SH KEYS
+.SS Tabs
+.TP
+.B "I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter"
+open selected link in background tab (tab.background)
+.TP
+.B "d"
+close tab (tab.close)
+.TP
+.B "ctrl+t"
+open a new tab (tab.new)
+.TP
+.B "z"
+next tab (tab.next)
+.TP
+.B "Z"
+previous tab (tab.previous)
+.TP
+.B "u"
+reopen closed tab (tab.reopen)
+.TP
+.B "alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9"
+select tab by number (tab.select)
+.SS Navigation
+.TP
+.B "H, alt+left, backspace"
+go back (nav.back)
+.TP
+.B "G, [page info] G, [page info] end, [visual] G, end"
+go to bottom (nav.bottom)
+.TP
+.B "L, alt+right"
+go forward (nav.forward)
+.TP
+.B "g h"
+go to home page (nav.home)
+.TP
+.B "] ]"
+follow next page (nav.next\-page)
+.TP
+.B "o"
+open URL, file, or search (nav.open)
+.TP
+.B "O, ctrl+l"
+open with current URL (nav.open\-current)
+.TP
+.B "[ ["
+follow previous page (nav.previous\-page)
+.TP
+.B "[page info] g, [page info] home, [visual] g g, g, g g, home"
+go to top (nav.top)
+.SS View
+.TP
+.B "c"
+toggle centered text (view.center)
+.TP
+.B "ctrl+d"
+half page down (view.half\-down)
+.TP
+.B "ctrl+u"
+half page up (view.half\-up)
+.TP
+.B "T"
+toggle live updates (view.live)
+.TP
+.B " , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space"
+page down (view.page\-down)
+.TP
+.B "[page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup"
+page up (view.page\-up)
+.TP
+.B "R"
+fetch fresh page (view.refresh)
+.TP
+.B "[feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j"
+scroll down (view.scroll\-down)
+.TP
+.B "[feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up"
+scroll up (view.scroll\-up)
+.TP
+.B "U"
+open served source (view.source)
+.TP
+.B "\e"
+toggle source view (view.source\-toggle)
+.TP
+.B "r"
+toggle reader and page view (view.toggle)
+.TP
+.B "\-"
+narrow text (view.width\-less)
+.TP
+.B "+"
+widen text (view.width\-more)
+.TP
+.B "="
+reset text width (view.width\-reset)
+.SS Links
+.TP
+.B "y"
+copy link or page URL (link.copy)
+.TP
+.B "x"
+open with external opener (link.external)
+.TP
+.B "0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f"
+follow by number or filter (link.follow)
+.TP
+.B "[diff] ], ], tab"
+select next link (link.next)
+.TP
+.B "[feed reader] enter, [follow prompt] enter, enter"
+open selected link (link.open)
+.TP
+.B "[, [diff] [, shift+tab"
+select previous link (link.previous)
+.SS Find
+.TP
+.B "[visual] n, n"
+next match (find.next)
+.TP
+.B "/, [visual] /"
+find on page (find.open)
+.TP
+.B "N, [visual] N"
+previous match (find.previous)
+.SS Org
+.TP
+.B "E"
+export view as Org (org.export)
+.TP
+.B "C"
+export and open in Emacs (org.export\-open)
+.TP
+.B "[visual] a"
+append to inbox (org.inbox)
+.TP
+.B "[visual] c, g c"
+send to org\-protocol (org.protocol)
+.SS Tour
+.TP
+.B "\&."
+open next tour item (tour.next)
+.TP
+.B "t"
+queue links for later (tour.queue)
+.SS Git
+.TP
+.B "D"
+show local changes (git.changes)
+.TP
+.B "g l"
+show local file history (git.history)
+.SS Source
+.TP
+.B "[visual] g b"
+show line history (source.blame)
+.TP
+.B "[visual] g d, g d"
+go to source definition (source.definition)
+.TP
+.B "[visual] g r, g r"
+show source references (source.references)
+.SS Diff
+.TP
+.B "[diff] F"
+filter files (diff.filter)
+.TP
+.B "[diff] s"
+toggle split layout (diff.layout)
+.TP
+.B "[diff] ] ]"
+next file (diff.next\-file)
+.TP
+.B "[diff] }"
+next hunk (diff.next\-hunk)
+.TP
+.B "[diff] [ ["
+previous file (diff.previous\-file)
+.TP
+.B "[diff] {"
+previous hunk (diff.previous\-hunk)
+.TP
+.B "[diff] W"
+toggle whitespace changes (diff.whitespace)
+.SS Pull requests
+.TP
+.B "[PR] J"
+next pull request commit (pr.next\-commit)
+.TP
+.B "[PR] p"
+pick changes or version (pr.pick)
+.TP
+.B "[PR] K"
+previous pull request commit (pr.previous\-commit)
+.TP
+.B "[PR] X"
+hand off pull request review (pr.review)
+.SS Feeds
+.TP
+.B "[feed reader] r"
+toggle raw feed source (feed.raw)
+.TP
+.B "[feed reader] m"
+toggle entry read state (feed.read)
+.TP
+.B "[feed reader] M"
+mark shown entries read (feed.read\-all)
+.TP
+.B "[feed reader] R"
+refresh subscriptions (feed.refresh)
+.SS Page info
+.TP
+.B "[page info] a"
+subscribe to feed (page.feed\-add)
+.TP
+.B "[page info] s"
+run subscribe command (page.feed\-command)
+.TP
+.B "[page info] y"
+copy feed URL (page.feed\-copy)
+.TP
+.B "i"
+show page information (page.info)
+.TP
+.B "[page info] enter, [page info] esc, [page info] i, [page info] q"
+close page information (page.info\-close)
+.SS Visual
+.TP
+.B "[visual] y"
+copy selection (visual.copy)
+.TP
+.B "[visual] M"
+copy Markdown quote (visual.copy\-markdown)
+.TP
+.B "[visual] Y"
+copy Org quote (visual.copy\-org)
+.TP
+.B "[visual] v"
+show visual cursor (visual.cursor)
+.TP
+.B "[visual] $, [visual] 0"
+move to line edge (visual.edge)
+.TP
+.B "[follow prompt] esc, [visual] esc"
+exit visual mode (visual.exit)
+.TP
+.B "[follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j"
+move cursor down (visual.move\-down)
+.TP
+.B "[visual] h, [visual] left"
+move cursor left (visual.move\-left)
+.TP
+.B "[visual] l, [visual] right"
+move cursor right (visual.move\-right)
+.TP
+.B "[follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up"
+move cursor up (visual.move\-up)
+.TP
+.B "[visual] V"
+select whole lines (visual.select\-lines)
+.TP
+.B "[visual] b, [visual] e, [visual] w"
+move by word (visual.word)
+.SS Page
+.TP
+.B "A"
+open Wayback copy (archive.open)
+.TP
+.B "|"
+pipe view to command (page.pipe)
+.TP
+.B "S"
+save captured DOM (page.save\-source)
+.SS Bookmarks
+.TP
+.B "*"
+toggle bookmark (page.bookmark)
+.SS Commands
+.TP
+.B "! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9"
+run configured command slot (command.slot)
+.SS Help
+.TP
+.B "q"
+quit (app.quit)
+.TP
+.B ", ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?"
+toggle key help (help.toggle)
+.TP
+.B ", ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :"
+open command palette (palette.open)
+.SS Login
+.TP
+.B "P"
+sign in with password manager (auth.password\-manager)
+.TP
+.B "B"
+sign in in visible browser (auth.visible\-browser)
+.\" END KEYS
+
 .SH OPTIONS
 .SS Reading
 .TP
@@ -354,6 +768,15 @@ Print the tour (URL title), next first, and exit.
 Delete the tour file and exit.
 .SS Other
 .TP
+.B \-man
+Print the embedded bobo manual page and exit.
+.TP
+.B \-install-man
+Install the embedded page under $XDG_DATA_HOME/man/man1 and exit.
+.TP
+.BI \-man-dir " DIR"
+Use DIR as the man root with \-install-man.
+.TP
 .BI \-config " PATH"
 Config file. "none" turns it off.
 .TP
@@ -446,6 +869,12 @@ Disk cache age.
 .B BOBO_OPENER
 Command that x runs with the URL as its last argument.
 .TP
+.B BOBO_ORG_PROTOCOL
+Org protocol endpoint: roam-ref or capture (default roam-ref).
+.TP
+.B BOBO_ORG_PROTOCOL_TEMPLATE
+Org protocol template key (default r).
+.TP
 .B BOBO_ORG_FILETAGS
 Tags for #+filetags: in Org exports (default :web:).
 .TP
@@ -496,6 +925,9 @@ History (default ~/.local/state/bobo/history.tsv).
 .I $XDG_STATE_HOME/bobo/tour.tsv
 Read-later tour.
 .TP
+.I $XDG_STATE_HOME/bobo/bookmarks.json
+Bookmarks.
+.TP
 .I $XDG_STATE_HOME/bobo/keepassxc.json
 KeePassXC association ID and identification key. Mode 0600.
 .TP
@@ -508,6 +940,8 @@ Disk cache (default ~/.cache/bobo/pages).
 .I $XDG_RUNTIME_DIR/bobo/bobo.sock
 Warm daemon socket. Without XDG_RUNTIME_DIR it is
 $XDG_STATE_HOME/bobo/run/bobo.sock.
+.I ~/.local/share/man/man1/bobo.1
+Installed page by default (under $XDG_DATA_HOME when set).
 .SH SEE ALSO
 .BR chromium (1),
 .BR op (1),

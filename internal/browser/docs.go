@@ -268,19 +268,22 @@ func loadManPage(ctx context.Context, rawURL string) (*Page, error) {
 	if !ok {
 		return nil, fmt.Errorf("bad man page URL %q (use man:NAME or man:NAME(SECTION))", rawURL)
 	}
-	path, err := docs.FindManPage(ctx, name, section)
+	path, body, builtIn, err := docs.FindManPageOrBuiltin(ctx, name, section)
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
+	if !builtIn {
+		f, e := os.Open(path)
+		if e != nil {
+			return nil, e
+		}
+		defer f.Close()
+		body, err = readCapped(f, docs.MaxSize(docs.Man))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
 	}
-	defer f.Close()
-	body, err := readCapped(f, docs.MaxSize(docs.Man))
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
+
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, err
@@ -295,6 +298,9 @@ func loadManPage(ctx context.Context, rawURL string) (*Page, error) {
 		if section != "" {
 			p.Title += "(" + section + ")"
 		}
+	}
+	if builtIn {
+		p.Title += " · built-in copy"
 	}
 	p.Elapsed = time.Since(start)
 	return p, nil

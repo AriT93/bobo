@@ -193,7 +193,7 @@ func TestCommandHelpAndPrefix(t *testing.T) {
 	}
 	m, _ = press(m, "!")
 	m, cmd := press(m, "j")
-	if cmd != nil || m.cmdPrefix {
+	if cmd != nil || len(m.pendingSeq) > 0 && m.pendingSeq[0] == "!" {
 		t.Error("non-digit after ! did not cancel the prefix")
 	}
 	m, _ = press(m, "!")

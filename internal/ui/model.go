@@ -139,7 +139,8 @@ type Config struct {
 	Archive func(context.Context, string, string) (string, string, error)
 	// ExportDir and EmacsClient override $BOBO_EXPORT_DIR and
 	// $BOBO_EMACSCLIENT when non-empty. main resolves env and config.
-	ExportDir, EmacsClient string
+	ExportDir, EmacsClient           string
+	OrgProtocol, OrgProtocolTemplate string
 	// Inbox is the file for visual-mode a; empty means $BOBO_INBOX, else
 	// inbox.org in the export directory. InboxViaEmacs appends through
 	// emacsclient --eval when an emacsclient command is set.
@@ -184,6 +185,7 @@ const (
 	inputPipe        // | shell command
 	inputSaveSource  // S: path for the captured DOM
 	inputConfirm     // y/n question about an app link or local access
+	inputPalette     // fuzzy command palette
 )
 
 const maxHistory = 50
@@ -252,6 +254,7 @@ type tabState struct {
 	followCursor                    int
 	form                            *formEditor
 	pick                            *picker
+	palette                         *commandPalette
 	pickOrigin                      string
 	visual                          visualSelection
 	refsPage                        *render.Doc
@@ -267,7 +270,7 @@ type tabState struct {
 	statusReport                    bool
 	signingIn                       bool
 	completion                      completion
-	cmdPrefix, gitPrefix            bool
+	pendingSeq                      []string
 	cmdRun                          *runningCmd
 }
 
@@ -355,6 +358,7 @@ type Model struct {
 
 	form       *formEditor
 	pick       *picker           // open login picker, if any
+	palette    *commandPalette   // fuzzy command picker
 	pickOrigin string            // origin the picker is for
 	lastItem   map[string]string // origin -> login item last used there
 
@@ -378,10 +382,9 @@ type Model struct {
 	feedConfirm bool
 	feedUnread  int
 
-	cmdPrefix bool        // ! was pressed; a digit runs a command
-	gitPrefix bool        // g was pressed for a local-git key sequence
-	cmdRun    *runningCmd // non-interactive command in flight
-	cmdSeq    int
+	pendingSeq []string    // pending key sequence, stored per tab
+	cmdRun     *runningCmd // non-interactive command in flight
+	cmdSeq     int
 
 	pendingSource string // DOM source S will save, held while its prompt is open
 
@@ -516,6 +519,11 @@ type capturedMsg struct {
 	path  string
 	err   error
 }
+type orgProtocolMsg struct {
+	tabID    uint64
+	err      error
+	protocol string
+}
 
 func (m *Model) layout() {
 	h := m.height - 2 // title bar + status line
@@ -546,13 +554,13 @@ func (m *Model) saveTab() {
 	t.showHelp, t.showInfo, t.overlayY, t.reflowOff = m.showHelp, m.showInfo, m.overlayY, m.reflowOff
 	t.infoLines, t.infoPrefix, t.fromCache = m.infoLines, m.infoPrefix, m.fromCache
 	t.input, t.inputKind, t.followCursor = m.input, m.inputKind, m.followCursor
-	t.form, t.pick, t.pickOrigin = m.form, m.pick, m.pickOrigin
+	t.form, t.pick, t.palette, t.pickOrigin = m.form, m.pick, m.palette, m.pickOrigin
 	t.visual, t.refsPage = m.visual, m.refsPage
 	t.feedItems, t.feedPage, t.feedConfirm, t.feedUnread = m.feedItems, m.feedPage, m.feedConfirm, m.feedUnread
 	t.pendingSource, t.prompts, t.prompt = m.pendingSource, m.prompts, m.prompt
 	t.authReq, t.authQueue, t.authUser, t.authPass, t.authNote = m.authReq, m.authQueue, m.authUser, m.authPass, m.authNote
 	t.statusReport, t.signingIn, t.completion = m.statusReport, m.signingIn, m.compl
-	t.cmdPrefix, t.gitPrefix = m.cmdPrefix, m.gitPrefix
+	t.pendingSeq = append([]string(nil), m.pendingSeq...)
 	t.cmdRun = m.cmdRun
 }
 
@@ -581,13 +589,13 @@ func (m *Model) restoreTab(i int) {
 	m.showHelp, m.showInfo, m.overlayY, m.reflowOff = t.showHelp, t.showInfo, t.overlayY, t.reflowOff
 	m.infoLines, m.infoPrefix, m.fromCache = t.infoLines, t.infoPrefix, t.fromCache
 	m.input, m.inputKind, m.followCursor = t.input, t.inputKind, t.followCursor
-	m.form, m.pick, m.pickOrigin = t.form, t.pick, t.pickOrigin
+	m.form, m.pick, m.palette, m.pickOrigin = t.form, t.pick, t.palette, t.pickOrigin
 	m.visual, m.refsPage = t.visual, t.refsPage
 	m.feedItems, m.feedPage, m.feedConfirm, m.feedUnread = t.feedItems, t.feedPage, t.feedConfirm, t.feedUnread
 	m.pendingSource, m.prompts, m.prompt = t.pendingSource, t.prompts, t.prompt
 	m.authReq, m.authQueue, m.authUser, m.authPass, m.authNote = t.authReq, t.authQueue, t.authUser, t.authPass, t.authNote
 	m.statusReport, m.signingIn, m.compl = t.statusReport, t.signingIn, t.completion
-	m.cmdPrefix, m.gitPrefix = t.cmdPrefix, t.gitPrefix
+	m.pendingSeq = append([]string(nil), t.pendingSeq...)
 	m.cmdRun = t.cmdRun
 	m.rerender()
 	m.vp.SetYOffset(t.y)
@@ -1015,8 +1023,12 @@ func (m *Model) refresh() {
 		m.vp.SetContentLines(indent(m.pick.lines(m.pickOrigin)))
 		return
 	}
+	if m.palette != nil {
+		m.vp.SetContentLines(indent(m.palette.lines(m.paletteRows(m.input.Value()), m.input.Value())))
+		return
+	}
 	if m.showHelp {
-		m.vp.SetContentLines(indent(strings.Split(helpText+m.commandHelp(), "\n")))
+		m.vp.SetContentLines(indent(strings.Split(m.runtimeHelp()+m.commandHelp(), "\n")))
 		return
 	}
 	if m.showInfo {
@@ -1323,6 +1335,8 @@ func messageTabID(msg tea.Msg) uint64 {
 		return msg.tabID
 	case capturedMsg:
 		return msg.tabID
+	case orgProtocolMsg:
+		return msg.tabID
 	case definitionMsg:
 		return msg.tabID
 	case referencesMsg:
@@ -1426,6 +1440,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("saved "+msg.path+"; "+msg.err.Error(), true)
 		} else {
 			m.setStatus("sent to Emacs: "+msg.path, false)
+		}
+		return m, nil
+	case orgProtocolMsg:
+		if msg.err != nil {
+			m.setStatus(msg.err.Error(), true)
+		} else {
+			m.setStatus("sent to org-protocol ("+msg.protocol+")", false)
 		}
 		return m, nil
 	case cmdDoneMsg:
@@ -1732,6 +1753,9 @@ func joinStatus(current, addition string) string {
 }
 
 func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.inputKind == inputPalette {
+		return m.updatePalette(msg)
+	}
 	if m.inputKind == inputConfirm {
 		return m.updateConfirm(msg)
 	}
@@ -1819,7 +1843,15 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	key := msg.String()
+	mode := m.keyMode()
+	return m.dispatchMapped(mode, msg.String(), msg, func(mm Model) (tea.Model, tea.Cmd) { return mm.updateKeyLegacy(msg) })
+}
+
+func (m Model) updateKeyLegacy(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	return m.updateKeyString(msg.String())
+}
+
+func (m Model) updateKeyString(key string) (tea.Model, tea.Cmd) {
 	if m.feedConfirm {
 		m.feedConfirm = false
 		if key == "y" {
@@ -1880,71 +1912,30 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	if m.gitPrefix {
-		m.gitPrefix = false
-		if key == "h" {
-			return m, m.load(m.cfg.Home, false)
-		}
-		if key == "d" && m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source {
-			m.ensureSourceCursor()
-			return m, m.gotoDefinition()
-		}
-		if key == "r" && m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source {
-			m.ensureSourceCursor()
-			return m, m.gotoReferences()
-		}
-		if key == "l" {
-			return m, m.localGitURL(true)
-		}
-		if key == "g" {
-			m.vp.GotoTop()
-			return m, nil
-		}
-		m.setStatus("", false)
-		return m.updateKey(msg)
-	}
 	if key == "d" && !m.visual.active {
 		return m, m.closeTab()
 	}
-	if key == "g" && !m.visual.active {
-		m.gitPrefix = true
-		m.vp.GotoTop()
-		return m, nil
-	}
-	if m.cmdPrefix {
-		m.cmdPrefix = false
-		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
-			return m, m.runSlot(int(key[0] - '0'))
-		}
-		m.setStatus("", false)
-		return m, nil
-	}
 	if m.showInfo && key != "ctrl+c" {
-		return m.updateInfo(key)
+		return m.updateInfoLegacy(key)
 	}
 	if !m.showHelp {
 		switch key {
 		case "|":
 			return m, m.startPipe()
-		case "!":
-			if len(m.cfg.Commands) == 0 {
-				m.setStatus("no [commands] in the config file", true)
-				return m, nil
-			}
-			m.cmdPrefix = true
-			m.setStatus("! 1-9 runs a command (? lists them)", false)
-			return m, nil
 		}
 	}
 	if !m.showHelp {
 		switch key {
 		case "+", "-", "=", "c":
+			if key == "c" && (m.visual.active || len(m.pendingSeq) > 0 && m.pendingSeq[0] == "g") {
+				break
+			}
 			cmd := m.changeReadingLayout(key)
 			return m, cmd
 		}
 	}
 	if m.visual.active {
-		return m.updateVisual(key)
+		return m.updateVisualLegacy(key)
 	}
 	if m.showHelp {
 		switch key {
@@ -2875,6 +2866,7 @@ const helpText = `Keys
   p                pick a local commit or PR version
   D                show local changes or forge file history; on directories, all repo changes
   gl               open local file or directory history
+  gc               send current web page to org-protocol
   enter            open the selected link or control
   *                toggle current-page bookmark; on home: or bookmarks:, remove selected
   f  or a digit    follow by number or filter by link text or URL
@@ -2901,6 +2893,7 @@ const helpText = `Keys
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set
   a                append selection as an Org quote to the inbox file
+  c                send selection to org-protocol as the body
   paste            insert into prompt; without a prompt, open an http(s) URL
   ctrl+s           fill only in form editor (enter submits)
   ctrl+enter       submit textarea (enter adds newline)

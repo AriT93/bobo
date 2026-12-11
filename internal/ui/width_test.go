@@ -32,12 +32,19 @@ func TestReadingWidthKeys(t *testing.T) {
 		key      string
 		width    int
 		centered bool
-	}{{"-", 72, false}, {"+", 76, false}, {"+", 80, false}, {"=", 76, false}, {"c", 76, true}, {"c", 76, false}} {
+	}{{"-", 72, false}, {"+", 76, false}, {"+", 80, false}, {"=", 76, false}, {"c", 76, false}, {"c", 76, false}} {
 		m, _ = press(m, "v")
 		if !m.visual.active {
 			t.Fatal("visual mode did not start")
 		}
 		m, _ = press(m, step.key)
+		if step.key == "c" {
+			if m.textWidth() != step.width || m.centered != step.centered || !m.visual.active || !strings.Contains(m.status, "nothing selected") {
+				t.Fatalf("after cursor c: width %d centered %v visual %v status %q", m.textWidth(), m.centered, m.visual.active, m.status)
+			}
+			m, _ = press(m, "esc")
+			continue
+		}
 		if m.textWidth() != step.width || m.centered != step.centered || m.visual.active || m.status != fmt.Sprintf("width %d", step.width) {
 			t.Fatalf("after %q: width %d, centered %v, visual %v, status %q", step.key, m.textWidth(), m.centered, m.visual.active, m.status)
 		}
