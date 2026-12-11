@@ -391,13 +391,15 @@ func (m Model) runtimeHelp() string {
 		}
 	}
 	byCommand := make(map[string][]string)
-	for _, binding := range km.AllBindings() {
-		label := strings.Join(binding.Keys, " ")
-		if binding.Mode != modeReading {
-			label = "[" + binding.Mode + "] " + label
-		}
-		if !containsString(byCommand[binding.Command], label) {
-			byCommand[binding.Command] = append(byCommand[binding.Command], label)
+	for _, mode := range km.Modes() {
+		for _, binding := range km.DisplayBindings(mode) {
+			label := strings.Join(binding.Keys, " ")
+			if binding.Mode != modeReading {
+				label = "[" + binding.Mode + "] " + label
+			}
+			if !containsString(byCommand[binding.Command], label) {
+				byCommand[binding.Command] = append(byCommand[binding.Command], label)
+			}
 		}
 	}
 	var b strings.Builder
@@ -459,9 +461,11 @@ func DefaultKeymapEntries() []KeymapEntry {
 		commands[c.ID] = c
 	}
 	var out []KeymapEntry
-	for _, b := range km.AllBindings() {
-		c := commands[b.Command]
-		out = append(out, KeymapEntry{ID: c.ID, Desc: c.Desc, Group: c.Group, Mode: b.Mode, Keys: append([]string(nil), b.Keys...)})
+	for _, mode := range km.Modes() {
+		for _, b := range km.DisplayBindings(mode) {
+			c := commands[b.Command]
+			out = append(out, KeymapEntry{ID: c.ID, Desc: c.Desc, Group: c.Group, Mode: b.Mode, Keys: append([]string(nil), b.Keys...)})
+		}
 	}
 	return out
 }

@@ -128,6 +128,9 @@ func (m *Map) Hints(mode string, pending []string) []Hint {
 	}
 	out := make([]Hint, 0, len(n.children))
 	for key, child := range n.children {
+		if m.suppressShiftAlias(mode, key) {
+			continue
+		}
 		desc := ""
 		if c, ok := m.commands[child.command]; ok {
 			desc = c.Desc
@@ -136,6 +139,43 @@ func (m *Map) Hints(mode string, pending []string) []Hint {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out
+}
+
+// DisplayBindings omits shift+letter spellings when the uppercase key is
+// also bound in the same mode. The underlying Bindings remain unchanged.
+func (m *Map) DisplayBindings(mode string) []Binding {
+	bindings := m.Bindings(mode)
+	var out []Binding
+	for _, b := range bindings {
+		hide := false
+		for _, key := range b.Keys {
+			if m.suppressShiftAlias(mode, key) {
+				hide = true
+				break
+			}
+		}
+		if !hide {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+func (m *Map) suppressShiftAlias(mode, key string) bool {
+	if !strings.HasPrefix(key, "shift+") {
+		return false
+	}
+	letter := strings.TrimPrefix(key, "shift+")
+	if len(letter) != 1 || letter[0] < 'a' || letter[0] > 'z' {
+		return false
+	}
+	upper := strings.ToUpper(letter)
+	for _, b := range m.Bindings(mode) {
+		if len(b.Keys) == 1 && b.Keys[0] == upper {
+			return true
+		}
+	}
+	return false
 }
 
 type Hint struct{ Key, Desc string }

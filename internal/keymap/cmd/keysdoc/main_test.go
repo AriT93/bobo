@@ -50,4 +50,9 @@ func TestGeneratedKeyDocsCurrent(t *testing.T) {
 	if !strings.Contains(string(docs), "<code>&#124;</code>") {
 		t.Error("pipe key must render as a literal pipe")
 	}
+	for _, alias := range []string{"shift+h", "shift+o", "shift+g", "shift+v", "shift+n", "shift+y", "shift+m"} {
+		if strings.Contains(string(docs), alias) || strings.Contains(string(man), alias) {
+			t.Errorf("generated references contain redundant alias %q", alias)
+		}
+	}
 }

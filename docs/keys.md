@@ -93,7 +93,7 @@ and -feeds-export for feed list output and OPML.
 | `[visual] l, [visual] right` | move cursor right (visual.move-right) |
 | `[follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up` | move cursor up (visual.move-up) |
 | `[visual] $, [visual] 0` | move to line edge (visual.edge) |
-| `[visual] V, [visual] shift+v` | select whole lines (visual.select-lines) |
+| `[visual] V` | select whole lines (visual.select-lines) |
 | `[visual] v` | show visual cursor (visual.cursor) |
 
 ## Navigation
@@ -102,13 +102,13 @@ and -feeds-export for feed list output and OPML.
 |---|---|
 | `] ]` | follow next page (nav.next-page) |
 | `[ [` | follow previous page (nav.previous-page) |
-| `H, alt+left, backspace, shift+h` | go back (nav.back) |
-| `L, alt+right, shift+l` | go forward (nav.forward) |
-| `G, [page info] G, [page info] end, [page info] shift+g, [visual] G, [visual] shift+g, end, shift+g` | go to bottom (nav.bottom) |
+| `H, alt+left, backspace` | go back (nav.back) |
+| `L, alt+right` | go forward (nav.forward) |
+| `G, [page info] G, [page info] end, [visual] G, end` | go to bottom (nav.bottom) |
 | `g h` | go to home page (nav.home) |
 | `[page info] g, [page info] home, [visual] g g, g, g g, home` | go to top (nav.top) |
 | `o` | open URL, file, or search (nav.open) |
-| `O, ctrl+l, shift+o` | open with current URL (nav.open-current) |
+| `O, ctrl+l` | open with current URL (nav.open-current) |
 
 ## Page info
 
@@ -154,7 +154,7 @@ and -feeds-export for feed list output and OPML.
 |---|---|
 | `/, [visual] /` | find on page (find.open) |
 | `[visual] n, n` | next match (find.next) |
-| `N, [visual] N, [visual] shift+n` | previous match (find.previous) |
+| `N, [visual] N` | previous match (find.previous) |
 
 ## Page
 

@@ -37,9 +37,9 @@ func (m Model) paletteRows(query string) []paletteRow {
 		return nil
 	}
 	km := currentUIKeymap().mapping
-	bindings := km.Bindings(m.palette.mode)
+	bindings := km.DisplayBindings(m.palette.mode)
 	if m.palette.mode == modeDiff || m.palette.mode == modePR || m.palette.mode == modeFeeds {
-		bindings = append(bindings, km.Bindings(modeReading)...)
+		bindings = append(bindings, km.DisplayBindings(modeReading)...)
 	}
 	keysByID := make(map[string][]string)
 	for _, b := range bindings {

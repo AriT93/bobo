@@ -15,6 +15,35 @@ func TestRuntimeHelpUsesCommandRegistry(t *testing.T) {
 	}
 }
 
+func TestDisplayedAliasesHideShiftLetters(t *testing.T) {
+	for _, entry := range DefaultKeymapEntries() {
+		for _, key := range entry.Keys {
+			if key == "shift+h" || key == "shift+o" || key == "shift+g" || key == "shift+v" || key == "shift+n" || key == "shift+y" || key == "shift+m" {
+				t.Errorf("display bindings include redundant alias %q for %s", key, entry.ID)
+			}
+		}
+	}
+	// These remain valid input bindings; only their displayed spellings are hidden.
+	for _, tc := range []struct{ mode, alias, uppercase string }{{modeReading, "shift+o", "O"}, {modeVisual, "shift+v", "V"}, {modeVisual, "shift+n", "N"}} {
+		foundAlias, foundUpper := false, false
+		for _, b := range currentUIKeymap().mapping.Bindings(tc.mode) {
+			if len(b.Keys) == 1 && b.Keys[0] == tc.alias {
+				foundAlias = true
+			}
+			if len(b.Keys) == 1 && b.Keys[0] == tc.uppercase {
+				foundUpper = true
+			}
+		}
+		if !foundAlias || !foundUpper {
+			t.Errorf("underlying alias %s / uppercase %s missing in %s", tc.alias, tc.uppercase, tc.mode)
+		}
+	}
+	help := mustRuntimeHelp(t)
+	if strings.Contains(help, "shift+o") || strings.Contains(help, "shift+v") || strings.Contains(help, "shift+n") {
+		t.Fatal("runtime help displays redundant shift alias")
+	}
+}
+
 func mustRuntimeHelp(t *testing.T) string {
 	t.Helper()
 	return (Model{}).runtimeHelp()

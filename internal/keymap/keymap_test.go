@@ -51,3 +51,28 @@ func TestValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplayBindingsAndHintsSuppressShiftAliasButKeepBinding(t *testing.T) {
+	m, err := New(
+		[]Command{{ID: "nav.upper", Desc: "Upper", Group: "Navigation"}, {ID: "nav.shift", Desc: "Shift", Group: "Navigation"}},
+		[]string{"normal"},
+		[]Binding{{Mode: "normal", Keys: []string{"G"}, Command: "nav.upper"}, {Mode: "normal", Keys: []string{"shift+g"}, Command: "nav.shift"}},
+		",",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Bindings("normal"); len(got) != 2 {
+		t.Fatalf("underlying bindings = %#v", got)
+	}
+	for _, b := range m.DisplayBindings("normal") {
+		if b.Keys[0] == "shift+g" {
+			t.Fatal("shift alias shown despite uppercase binding")
+		}
+	}
+	for _, h := range m.Hints("normal", nil) {
+		if h.Key == "shift+g" {
+			t.Fatal("shift alias shown in hints")
+		}
+	}
+}
