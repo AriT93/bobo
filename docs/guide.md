@@ -589,6 +589,10 @@ trust.
 
 ### Man pages
 
+`bobo -man` prints its embedded page; `bobo -install-man` installs it under
+`$XDG_DATA_HOME/man/man1` (default `~/.local/share/man/man1`). Pass
+`-man-dir DIR` to choose the man root. When `man`
+cannot find `bobo`, `man:bobo` and `man:bobo(1)` use the built-in copy.
 `man:NAME` or `man:NAME(SECTION)` opens the page `man` finds. A local man
 page file opens the same way: `.1` to `.9` with an optional suffix
 (`.3p`), `.n`, `.l`, `.man`, and any of them gzip-compressed.

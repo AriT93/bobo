@@ -45,6 +45,8 @@ const (
 	commandDump
 	commandFeedsImport
 	commandFeedsExport
+	commandMan
+	commandInstallMan
 	commandTUI
 )
 
@@ -143,6 +145,9 @@ func parseOptions(args []string) (options, error) {
 		feedsImport  = flag.String("feeds-import", "", "import subscriptions from an OPML file")
 		feedsExport  = flag.Bool("feeds-export", false, "export subscriptions as OPML")
 		completion   = flag.String("completion", "", "print a shell completion spec and exit: carapace")
+		showMan      = flag.Bool("man", false, "print the bobo(1) manual page and exit")
+		installMan   = flag.Bool("install-man", false, "install bobo(1) under the user man directory and exit")
+		manDir       = flag.String("man-dir", "", "with -install-man, override the man root directory")
 		private      = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
 		historyList  = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
 		historyClear = flag.Bool("history-clear", false, "delete the history file and exit")
@@ -163,6 +168,18 @@ func parseOptions(args []string) (options, error) {
 			return options{}, nil
 		}
 		return options{}, cliError{2, err}
+	}
+	if *showMan || *installMan {
+		if *showMan && *installMan || (*manDir != "" && !*installMan) || flag.NArg() > 0 {
+			return options{}, cliError{2, errors.New("-man and -install-man take no URL; -man-dir requires -install-man")}
+		}
+		if *showMan {
+			return options{command: commandMan}, nil
+		}
+		return options{command: commandInstallMan, feedFile: *manDir}, nil
+	}
+	if *manDir != "" {
+		return options{}, cliError{2, errors.New("-man-dir requires -install-man")}
 	}
 	if *feedsImport != "" || *feedsExport {
 		if (*feedsImport != "" && *feedsExport) || flag.NArg() > 0 || *dump || *feedsMode {

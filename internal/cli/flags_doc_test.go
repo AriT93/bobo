@@ -23,7 +23,7 @@ func readDoc(t *testing.T, path string) string {
 
 // manText is the man page with roff's escaped hyphens unescaped.
 func manText(t *testing.T) string {
-	return strings.ReplaceAll(readDoc(t, "packaging/deb/bobo.1"), `\-`, "-")
+	return strings.ReplaceAll(readDoc(t, "man/bobo.1"), `\-`, "-")
 }
 
 // mentions reports whether text names flag as a whole word, so -page does
@@ -53,7 +53,7 @@ func TestFlagsDocumented(t *testing.T) {
 	}
 	for _, f := range flags {
 		if !mentions(man, f) {
-			t.Errorf("-%s is missing from packaging/deb/bobo.1", f)
+			t.Errorf("-%s is missing from man/bobo.1", f)
 		}
 		if !slices.ContainsFunc(docs, func(d string) bool { return mentions(d, f) }) {
 			t.Errorf("-%s is missing from %v", f, userDocs)
@@ -92,7 +92,7 @@ func TestEnvDocumented(t *testing.T) {
 	man, cfg := manText(t), readDoc(t, "docs/config.md")
 	for v := range vars {
 		if !strings.Contains(man, v) {
-			t.Errorf("%s is missing from packaging/deb/bobo.1", v)
+			t.Errorf("%s is missing from man/bobo.1", v)
 		}
 		if !strings.Contains(cfg, v) {
 			t.Errorf("%s is missing from docs/config.md", v)
@@ -112,6 +112,6 @@ func TestDoEscapeDocumented(t *testing.T) {
 	}
 	// roff writes a backslash as \e.
 	if !strings.Contains(manText(t), `\e;`) {
-		t.Error(`packaging/deb/bobo.1 does not say that \; is a literal ";" in -do`)
+		t.Error(`man/bobo.1 does not say that \; is a literal ";" in -do`)
 	}
 }

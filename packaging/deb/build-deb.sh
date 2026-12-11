@@ -38,7 +38,7 @@ chmod 0755 "$stage/usr/bin/bobo"
 
 install -m 0644 README.md "$stage/usr/share/doc/bobo/README"
 install -m 0644 "$here/copyright" "$stage/usr/share/doc/bobo/copyright"
-gzip -9n -c "$here/bobo.1" > "$stage/usr/share/man/man1/bobo.1.gz"
+gzip -9n -c "$root/man/bobo.1" > "$stage/usr/share/man/man1/bobo.1.gz"
 chmod 0644 "$stage/usr/share/man/man1/bobo.1.gz"
 
 # Desktop entry and icons, for application menus and launchers.
