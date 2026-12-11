@@ -14,6 +14,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `[general] home` configures the start page and `gh` destination.
 - A Bobo doll icon. The Debian package installs it with a desktop entry, and the macOS installer shows it.
 - `gc` and visual-mode `c` send a page or selection to org-protocol.
+- Add a portable agent skill for reading pages with bobo.
 
 ### Changed
 
