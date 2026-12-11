@@ -137,12 +137,6 @@ func feedKind(typ string) string {
 	return typ
 }
 
-// updateInfo handles keys while the info overlay is open.
-func (m Model) updateInfo(key string) (tea.Model, tea.Cmd) {
-	msg := tea.KeyPressMsg{}
-	return m.dispatchMapped(modeInfo, key, msg, func(mm Model) (tea.Model, tea.Cmd) { return mm.updateInfoLegacy(key) })
-}
-
 func (m Model) updateInfoLegacy(key string) (tea.Model, tea.Cmd) {
 	feeds := m.cur.res.Feeds
 	if p := m.infoPrefix; p != "" {
