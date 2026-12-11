@@ -13,6 +13,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `[general] home` configures the start page and `gh` destination.
 - A Bobo doll icon. The Debian package installs it with a desktop entry, and the macOS installer shows it.
 
+### Changed
+
+- The man page covers the tour, Org export and capture, the inbox, org-roam notes and the Emacs package, and lists the bookmarks file.
+
 ### Fixed
 
 - The man page showed a garbled character instead of the `\` key that switches source views.
