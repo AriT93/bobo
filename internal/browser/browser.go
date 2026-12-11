@@ -1073,17 +1073,19 @@ func (b *Browser) scrollLazyContent(ctx context.Context) {
 	}
 	if !evidence {
 		startHeight := state.Height
-		_, err = chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
+		// Scroll events fire on the next rendering frame, so a fixed short
+		// sleep can read the height before the page's scroll handlers run
+		// (seen on a loaded CI machine). Resolve after our scroll listener,
+		// which runs after the page's, plus one task for their microtasks;
+		// give up after 250ms if no scroll event comes.
+		_, err = chromedp.Run(ctx, chromedp.Evaluate[bool](`new Promise(resolve => {
+ const done = () => setTimeout(() => resolve(true), 0);
+ addEventListener('scroll', done, {once: true});
+ setTimeout(() => resolve(false), 250);
  window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
- return true;
-})()`))
+})`, chromedp.EvalAwaitPromise))
 		if err != nil {
 			return
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(50 * time.Millisecond):
 		}
 		state, err = readState()
 		if err != nil || state.Height <= startHeight {
