@@ -13,7 +13,8 @@
 
 3. The tag workflow runs tests, race tests, lint, and packaging. It creates a
    Forgejo release from the matching changelog section and attaches the
-   platform tarballs, Debian packages, macOS installer, and `SHA256SUMS`.
+   platform tarballs, Debian packages, RPM packages, macOS installer, and
+   `SHA256SUMS`.
 4. Check the workflow and release page. Confirm the assets and notes match the
    tag before announcing the release.
 

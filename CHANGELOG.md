@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Fedora RPM packages for x86_64 and aarch64.
 - `bobo -man` prints the embedded manual page, and `bobo -install-man` installs it for `man bobo`.
 - A `home:` start page with bookmarks, unread feeds, queued tour stops and recent history; `bookmarks:` lists saved pages, and `*` toggles bookmarks.
 - `[general] home` configures the start page and `gh` destination.
