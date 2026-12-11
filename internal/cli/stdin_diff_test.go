@@ -24,6 +24,17 @@ func TestLooksLikeDiff(t *testing.T) {
 	}
 }
 
+func TestParseOptionsStartDefaultsHome(t *testing.T) {
+	t.Setenv("BOBO_CONFIG", "none")
+	opts, err := parseOptions(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.target != "home:" {
+		t.Fatalf("start target = %q, want home:", opts.target)
+	}
+}
+
 func TestParseOptionsIdlePipeDoesNotBlock(t *testing.T) {
 	t.Setenv("BOBO_CONFIG", "none")
 	r, w, err := os.Pipe()

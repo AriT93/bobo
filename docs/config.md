@@ -106,6 +106,7 @@ directory.
 
 | Key | Type | Default | Flag | Environment | Meaning |
 |---|---|---|---|---|---|
+| `home` | string | `"home:"` | none | none | Start page and destination of `gh`. Accepts an internal URL, website, or path. |
 | `images` | string | `"auto"` | `-images` | `BOBO_IMAGES` | Inline images: `auto`, `on` or `off`. `auto` probes for Kitty graphics. |
 | `colors` | string | `"auto"` | `-colors` | `BOBO_COLORS` | Color depth: `auto`, `truecolor`, `256`, `16` or `none`. |
 | `width` | integer | `80` | `-width` | none | Maximum text width. Must be positive. |

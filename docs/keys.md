@@ -17,6 +17,7 @@ and `-feeds-export` for feed list output and OPML.
 | `z`, `Z` | Move to the next or previous tab. |
 | `alt+1`…`alt+9` | Select a tab by number. |
 | `o` | Open a URL, existing file or directory, or search. |
+| `gh` | Go to the configured home page (`home:` by default). |
 | `O`, `ctrl+l` | Open, with the current URL filled in. |
 | `↑` `↓`, `tab` in the `o` prompt | Pick a history match. `enter` opens it. |
 | `H`, `backspace` | Back. The page comes from memory. |
@@ -63,6 +64,7 @@ and `-feeds-export` for feed list output and OPML.
 | `f`, or a digit | Follow by number, or filter links by text or URL. |
 | `tab`, `↑` `↓` in the `f` prompt | Select a match. `enter` opens it. `esc` cancels. |
 | `y` | Copy the selected link, or the page URL. |
+| `*` | Toggle a bookmark for the current page, or remove the selected bookmark on `home:` or `bookmarks:`. |
 | `x` | Open the selected link or page URL with `BOBO_OPENER`. |
 | `t` | Queue links for the tour: `3`, `3-5`, `3,7`, or `*` for all. |
 | `.` | Open the next tour item and remove it from the tour. |

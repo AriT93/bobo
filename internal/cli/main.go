@@ -23,6 +23,7 @@ import (
 	"github.com/charmbracelet/x/term"
 
 	"git.turetzky.org/ari/bobo/internal/archive"
+	"git.turetzky.org/ari/bobo/internal/bookmarks"
 	"git.turetzky.org/ari/bobo/internal/botcheck"
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/docs"
@@ -58,6 +59,9 @@ func run(args []string, version string) error {
 	opts, err := parseOptions(args)
 	if err != nil {
 		return err
+	}
+	if opts.cfg != nil {
+		opts.cfg.version = version
 	}
 	if opts.stdinDir != "" {
 		defer os.RemoveAll(opts.stdinDir)
@@ -162,6 +166,9 @@ func runBrowserCommand(opts options, archives archive.Client) error {
 }
 
 func runDumpCommand(opts options, bopts browser.Options, archives archive.Client) error {
+	if opts.target == "home:" || opts.target == "bookmarks:" {
+		return dumpInternalPage(opts)
+	}
 	if strings.HasPrefix(opts.target, "feeds:") {
 		path, err := feeds.StatePath()
 		if err != nil {
@@ -210,6 +217,69 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 		return runDumpBatch(stdio, opts.batch, opts.view, opts.width, opts.dump, opts.json, opts.timeout, opts.settle, opts.waitFor, da)
 	}
 	return runDump(stdio, target, opts.view, opts.width, opts.dump, opts.json, opts.timeout, opts.settle, opts.waitFor, da)
+}
+
+func dumpInternalPage(opts options) error {
+	bp, err := bookmarks.DefaultPath()
+	if err != nil {
+		return err
+	}
+	bs, err := bookmarks.New(bp, false).List()
+	if err != nil {
+		return err
+	}
+	var fs feeds.State
+	if opts.target == "home:" {
+		fp, e := feeds.StatePath()
+		if e != nil {
+			return e
+		}
+		fs, e = feeds.Load(fp)
+		if e != nil {
+			return e
+		}
+	}
+	var qs []tour.Item
+	if opts.target == "home:" {
+		tp, e := tour.DefaultPath()
+		if e != nil {
+			return e
+		}
+		qs, e = tour.New(tp).List()
+		if e != nil {
+			return e
+		}
+	}
+	var recent []history.Entry
+	if opts.target == "home:" {
+		hp, e := history.DefaultPath()
+		if e != nil {
+			return e
+		}
+		recent, e = history.New(hp, false).Latest()
+		if e != nil {
+			return e
+		}
+	}
+	htmlPage, err := ui.BuildInternalPage(opts.target, opts.cfg.version, bs, fs, qs, recent)
+	if err != nil {
+		return err
+	}
+	title := "Home"
+	if opts.target == "bookmarks:" {
+		title = "Bookmarks"
+	}
+	p := &browser.Page{URL: opts.target, Title: title, HTML: htmlPage, Doc: docs.Info{Kind: docs.HTML}}
+	parsed, err := reader.ParsePage(p.HTML, p.URL, title, p.Doc, reader.Extraction{})
+	if err != nil {
+		return err
+	}
+	res, err := renderDump(parsed, opts.view, opts.width, opts.dump)
+	if err != nil {
+		return err
+	}
+	env := dumpIO{ctx: context.Background(), out: os.Stdout, errw: os.Stderr}
+	return writeDumpOutput(&env, opts.target, p, parsed, res, dumpSnapshot{}, "", opts.dump, opts.json, false)
 }
 
 type feedDumpItem struct {
@@ -323,6 +393,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value, DiffPalette: cfg.diffPalette.value,
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: opts.startTour,
+		Home: cfg.home.value, Version: cfg.version,
 		Commands: cfg.commands, Opener: cfg.opener.value,
 		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: opts.waitLogin, FeedRefresh: cfg.feedRefresh})
 	var popts []tea.ProgramOption
