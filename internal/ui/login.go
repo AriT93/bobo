@@ -151,30 +151,32 @@ func (p *picker) lines(origin string) []string {
 		title = "Saved logins for HTTP authentication at " + authLabel(p.auth.Challenge)
 		hint = "type to filter · ↑/↓ or ctrl+n/p move · enter signs in · esc types credentials instead"
 	}
-	lines := []string{
-		styleBold(title),
-		styleDim.Render(hint),
-		"filter: " + p.filter,
-		"",
-	}
 	vis := p.visible()
-	if len(vis) == 0 {
-		return append(lines, styleDim.Render("no matches"))
-	}
-	for i, it := range vis {
-		mark := "  "
-		if i == p.cursor {
-			mark = "> "
-		}
-		row := fmt.Sprintf("%s%s", mark, it.Title)
+	rows := make([]string, 0, len(vis))
+	for _, it := range vis {
+		row := it.Title
 		if it.Username != "" {
 			row += "  (" + it.Username + ")"
 		}
 		if it.Vault != "" {
 			row += "  " + styleDim.Render("["+it.Vault+"]")
 		}
-		if i == p.cursor {
-			row = styleSel.Render(row)
+		rows = append(rows, row)
+	}
+	return pickerListLines(title, hint, p.filter, rows, p.cursor, "no matches")
+}
+
+// pickerListLines shares the selectable-list layout used by login and command pickers.
+func pickerListLines(title, hint, filter string, rows []string, cursor int, empty string) []string {
+	lines := []string{styleBold(title), styleDim.Render(hint), "filter: " + filter, ""}
+	if len(rows) == 0 {
+		return append(lines, styleDim.Render(empty))
+	}
+	for i, row := range rows {
+		if i == cursor {
+			row = styleSel.Render("> " + row)
+		} else {
+			row = "  " + row
 		}
 		lines = append(lines, row)
 	}

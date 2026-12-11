@@ -1,0 +1,212 @@
+package ui
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"unicode"
+
+	tea "charm.land/bubbletea/v2"
+	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/ari/bobo/internal/keymap"
+)
+
+type commandPalette struct {
+	mode   string
+	cursor int
+}
+
+type paletteRow struct {
+	command keymap.Command
+	keys    []string
+	rank    int
+}
+
+func (m *Model) openPalette(mode string) tea.Cmd {
+	m.palette = &commandPalette{mode: mode}
+	m.showHelp = false
+	m.showInfo = false
+	cmd := m.startInput(inputPalette, ": ", "")
+	m.setStatus("", false)
+	m.refresh()
+	return cmd
+}
+
+func (m Model) paletteRows(query string) []paletteRow {
+	if m.palette == nil {
+		return nil
+	}
+	km := currentUIKeymap().mapping
+	bindings := km.DisplayBindings(m.palette.mode)
+	if m.palette.mode == modeDiff || m.palette.mode == modePR || m.palette.mode == modeFeeds {
+		bindings = append(bindings, km.DisplayBindings(modeReading)...)
+	}
+	keysByID := make(map[string][]string)
+	for _, b := range bindings {
+		sequence := strings.Join(b.Keys, " ")
+		if !containsString(keysByID[b.Command], sequence) {
+			keysByID[b.Command] = append(keysByID[b.Command], sequence)
+		}
+	}
+	query = strings.TrimSpace(query)
+	var rows []paletteRow
+	for _, command := range km.Commands() {
+		if command.ID == "palette.open" || !m.commandAvailable(command.ID) {
+			continue
+		}
+		keys := keysByID[command.ID]
+		if len(keys) == 0 {
+			continue
+		}
+		haystack := strings.Join([]string{command.Desc, command.ID, command.Group}, " ")
+		if query != "" && !fuzzy(haystack, query) {
+			continue
+		}
+		rank := paletteRank(command, query)
+		sort.Strings(keys)
+		rows = append(rows, paletteRow{command: command, keys: keys, rank: rank})
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		if rows[i].rank != rows[j].rank {
+			return rows[i].rank < rows[j].rank
+		}
+		if rows[i].command.Desc != rows[j].command.Desc {
+			return rows[i].command.Desc < rows[j].command.Desc
+		}
+		return rows[i].command.ID < rows[j].command.ID
+	})
+	return rows
+}
+
+func paletteRank(command keymap.Command, query string) int {
+	if query == "" {
+		return 0
+	}
+	q := strings.ToLower(query)
+	fields := []string{strings.ToLower(command.Desc), strings.ToLower(command.ID), strings.ToLower(command.Group)}
+	for _, field := range fields {
+		if field == q {
+			return 0
+		}
+	}
+	for _, field := range fields[:2] {
+		for _, word := range strings.FieldsFunc(field, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+			if strings.HasPrefix(word, q) {
+				return 1
+			}
+		}
+	}
+	for _, field := range fields {
+		if strings.Contains(field, q) {
+			return 2
+		}
+	}
+	return 3
+}
+
+func (m Model) commandAvailable(id string) bool {
+	switch {
+	case strings.HasPrefix(id, "source."):
+		return m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source
+	case strings.HasPrefix(id, "diff."):
+		return m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff
+	case strings.HasPrefix(id, "pr."):
+		return m.cur != nil && m.cur.page != nil && m.cur.page.Doc.Meta.PR != nil
+	case strings.HasPrefix(id, "feed."):
+		return m.feedPage
+	case strings.HasPrefix(id, "page.feed-"):
+		if id == "page.feed-subscribe-source" {
+			return m.cur != nil && m.cur.feedSource != nil
+		}
+		return m.showInfo && m.cur != nil && m.cur.res != nil && len(m.cur.res.Feeds) > 0
+	case id == "command.slot":
+		return len(m.cfg.Commands) > 0
+	case id == "org.protocol":
+		return m.cur != nil && m.cur.res != nil && isWebCaptureURL(m.cur.url) != ""
+	}
+	return true
+}
+
+func (p *commandPalette) lines(rows []paletteRow, filter string) []string {
+	labels := make([]string, 0, len(rows))
+	for _, row := range rows {
+		labels = append(labels, fmt.Sprintf("%-32s %s  %s", row.command.Desc, row.command.ID, strings.Join(row.keys, ", ")))
+	}
+	return pickerListLines("Command palette", "type to filter · ↑/↓ select · enter runs · esc closes", filter, labels, p.cursor, "no matching commands")
+}
+
+func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	p := m.palette
+	switch msg.String() {
+	case "esc", "ctrl+g", "ctrl+c":
+		m.palette = nil
+		m.inputKind = inputNone
+		m.input.Blur()
+		m.input.SetValue("")
+		m.pendingSeq = nil
+		m.refresh()
+		return m, nil
+	case "enter":
+		rows := m.paletteRows(m.input.Value())
+		if len(rows) == 0 {
+			return m, nil
+		}
+		p.cursor = min(p.cursor, len(rows)-1)
+		id, mode := rows[p.cursor].command.ID, p.mode
+		m.palette = nil
+		m.inputKind = inputNone
+		m.input.Blur()
+		m.input.SetValue("")
+		m.pendingSeq = nil
+		return m.runPaletteCommand(mode, id)
+	case "up", "ctrl+p", "shift+tab":
+		p.cursor = max(0, p.cursor-1)
+	case "down", "ctrl+n", "tab":
+		p.cursor = min(p.cursor+1, max(len(m.paletteRows(m.input.Value()))-1, 0))
+	case "backspace":
+		if r := []rune(m.input.Value()); len(r) > 0 {
+			m.input.SetValue(string(r[:len(r)-1]))
+			p.cursor = 0
+		}
+	default:
+		before := m.input.Value()
+		m.input, _ = m.input.Update(msg)
+		if m.input.Value() != before {
+			p.cursor = 0
+		}
+	}
+	rows := m.paletteRows(m.input.Value())
+	if len(rows) == 0 {
+		p.cursor = 0
+	} else if p.cursor >= len(rows) {
+		p.cursor = len(rows) - 1
+	}
+	m.refresh()
+	return m, nil
+}
+
+func (m Model) runPaletteCommand(mode, id string) (tea.Model, tea.Cmd) {
+	km := currentUIKeymap().mapping
+	bindings := km.Bindings(mode)
+	if mode == modeDiff || mode == modePR || mode == modeFeeds {
+		bindings = append(bindings, km.Bindings(modeReading)...)
+	}
+	var sequence []string
+	for _, b := range bindings {
+		if b.Command == id {
+			candidate := strings.Join(b.Keys, " ")
+			if sequence == nil || candidate < strings.Join(sequence, " ") {
+				sequence = b.Keys
+			}
+		}
+	}
+	if len(sequence) == 0 {
+		return m, nil
+	}
+	key := sequence[len(sequence)-1]
+	h := currentUIKeymap().commands[id]
+	if h == nil {
+		return m, nil
+	}
+	return h(m, mode, key)
+}

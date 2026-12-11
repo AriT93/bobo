@@ -204,7 +204,7 @@ func TestOrgProtocolKeysRunExpectedArgv(t *testing.T) {
 			m.cur.res = m.cur.parsed.Render(reader.Reader, 80, false)
 			m.cfg.EmacsClient = "emacsclient -s deck"
 			m, _ = press(m, "g")
-			t.Logf("after g prefix=%v visual=%+v status=%q", m.gitPrefix, m.visual, m.status)
+			t.Logf("after g prefix=%v visual=%+v status=%q", len(m.pendingSeq) > 0 && m.pendingSeq[0] == "g", m.visual, m.status)
 			m, cmd := press(m, "c")
 			if cmd == nil {
 				t.Fatal("gc produced no command")
