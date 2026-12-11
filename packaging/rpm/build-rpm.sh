@@ -33,11 +33,14 @@ install -m 0644 LICENSE "$STAGE/usr/share/doc/bobo/LICENSE"
 install -m 0644 README.md "$STAGE/usr/share/doc/bobo/README"
 gzip -9n -c man/bobo.1 > "$STAGE/usr/share/man/man1/bobo.1.gz"
 install -m 0644 packaging/deb/bobo.desktop "$STAGE/usr/share/applications/bobo.desktop"
+# mkdir + install instead of GNU install -D, so this also runs on macOS.
 for size in 16 32 48 64 128 256 512; do
-  install -D -m 0644 "packaging/icons/bobo-$size.png" \
-    "$STAGE/usr/share/icons/hicolor/${size}x${size}/apps/bobo.png"
+  icons=$STAGE/usr/share/icons/hicolor/${size}x${size}/apps
+  mkdir -p "$icons"
+  install -m 0644 "packaging/icons/bobo-$size.png" "$icons/bobo.png"
 done
-install -D -m 0644 internal/brand/bobo.svg \
+mkdir -p "$STAGE/usr/share/icons/hicolor/scalable/apps"
+install -m 0644 internal/brand/bobo.svg \
   "$STAGE/usr/share/icons/hicolor/scalable/apps/bobo.svg"
 mkdir -p dist
 go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1 package \
