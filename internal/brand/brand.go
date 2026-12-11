@@ -14,3 +14,8 @@ var SVG []byte
 //
 //go:embed bobo-256.png
 var PNG []byte
+
+// SmallPNG is the icon rendered at 128x128, for the start page.
+//
+//go:embed bobo-128.png
+var SmallPNG []byte

@@ -18,8 +18,13 @@ import (
 	"git.turetzky.org/ari/bobo/internal/tour"
 )
 
+// internalHTML wraps an internal page's body in a document with its title.
+func internalHTML(title, body string) string {
+	return fmt.Sprintf("<html><head><title>%s</title></head><body><h1>%s</h1>%s</body></html>", html.EscapeString(title), html.EscapeString(title), body)
+}
+
 func internalPage(url, title, body string) (*entry, error) {
-	raw := fmt.Sprintf("<html><head><title>%s</title></head><body><h1>%s</h1>%s</body></html>", html.EscapeString(title), html.EscapeString(title), body)
+	raw := internalHTML(title, body)
 	p, e := reader.Parse(raw, "https://bobo.invalid/"+url, title)
 	if e != nil {
 		return nil, e
@@ -61,19 +66,7 @@ func (m *Model) renderBookmarks(push bool, y int) {
 		m.setStatus("bookmarks: "+e.Error(), true)
 		return
 	}
-	var b strings.Builder
-	if len(items) == 0 {
-		b.WriteString("<p>No bookmarks yet. Press * on a page to save it.</p>")
-	} else {
-		for _, x := range items {
-			label := x.Title
-			if label == "" {
-				label = x.URL
-			}
-			fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a><br><small>%s · %s</small></p>", html.EscapeString(x.URL), html.EscapeString(label), html.EscapeString(x.URL), html.EscapeString(x.Added.Format("2006-01-02")))
-		}
-	}
-	ent, err := internalPage("bookmarks:", "Bookmarks", b.String())
+	ent, err := internalPage("bookmarks:", "Bookmarks", bookmarksBody(items))
 	if err != nil {
 		m.setStatus("bookmarks: "+err.Error(), true)
 		return
@@ -88,8 +81,8 @@ func (m *Model) renderHome(push bool, y int) {
 		m.setStatus("home: "+e.Error(), true)
 		return
 	}
-	bs, e := bookmarks.New(bp, m.cfg.Private).List()
-	if e != nil {
+	d := homeData{Version: m.cfg.Version, Icon: true}
+	if d.Bookmarks, e = bookmarks.New(bp, m.cfg.Private).List(); e != nil {
 		m.setStatus("home: "+e.Error(), true)
 		return
 	}
@@ -98,82 +91,15 @@ func (m *Model) renderHome(push bool, y int) {
 		m.setStatus("home: "+e.Error(), true)
 		return
 	}
-	var b strings.Builder
-	icon := "data:image/png;base64," + base64.StdEncoding.EncodeToString(brand.PNG)
-	fmt.Fprintf(&b, "<p><img src=\"%s\" alt=\"\" width=\"128\" height=\"128\"> <strong>bobo %s</strong><br><small>o open · ? keys · * bookmark</small></p>", icon, html.EscapeString(m.cfg.Version))
-	b.WriteString("<h2>Bookmarks</h2>")
-	if len(bs) == 0 {
-		b.WriteString("<p>Press * on a page to bookmark it.</p>")
-	} else {
-		for _, x := range bs[:min(12, len(bs))] {
-			label := x.Title
-			if label == "" {
-				label = x.URL
-			}
-			fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a></p>", html.EscapeString(x.URL), html.EscapeString(label))
-		}
-		if len(bs) > 12 {
-			fmt.Fprintf(&b, "<p><a href=\"bookmarks:\">All bookmarks (%d)</a></p>", len(bs))
-		}
-	}
-	var unread []feeds.Entry
-	total := 0
-	for _, f := range fs.Feeds {
-		for _, x := range f.Entries {
-			if !x.Read {
-				x.Feed = f.Title
-				x.FeedURL = f.URL
-				unread = append(unread, x)
-				total++
-			}
-		}
-	}
-	sort.SliceStable(unread, func(i, j int) bool { return unread[i].Date.After(unread[j].Date) })
-	m.feedItems = unread
-	b.WriteString("<h2>Feeds</h2>")
-	if len(unread) == 0 {
-		b.WriteString("<p>No unread feed entries. Press a on a feed page to subscribe, or run bobo -feeds.</p>")
-	} else {
-		for _, x := range unread[:min(8, len(unread))] {
-			title := x.Title
-			if title == "" {
-				title = x.URL
-			}
-			fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a><br><small>%s · %s</small></p>", html.EscapeString(x.URL), html.EscapeString(title), html.EscapeString(x.Feed), html.EscapeString(feeds.TimeLabel(x.Date)))
-		}
-		fmt.Fprintf(&b, "<p><a href=\"feeds:\">All unread (%d)</a></p>", total)
-	}
-	var queued []tour.Item
+	d.Unread = unreadEntries(fs)
+	m.feedItems = d.Unread // opening an entry from home marks it read
 	if m.cfg.Tour != nil {
-		queued, _ = m.cfg.Tour.List()
-	}
-	b.WriteString("<h2>Tour</h2>")
-	if len(queued) == 0 {
-		b.WriteString("<p>No queued stops. Use t to queue links, then . to open the next.</p>")
-	} else {
-		for _, x := range queued[:min(8, len(queued))] {
-			title := x.Title
-			if title == "" {
-				title = x.URL
-			}
-			fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a></p>", html.EscapeString(x.URL), html.EscapeString(title))
-		}
-		b.WriteString("<p>. opens the next stop.</p>")
+		d.Tour, _ = m.cfg.Tour.List()
 	}
 	if m.cfg.History != nil {
-		recent, err := m.cfg.History.Latest()
-		if err == nil && len(recent) > 0 {
-			b.WriteString("<h2>Recent history</h2>")
-			for _, x := range recent[:min(8, len(recent))] {
-				title := x.Title
-				if title == "" {
-					title = x.URL
-				}
-				fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a></p>", html.EscapeString(x.URL), html.EscapeString(title))
-			}
-		}
+		d.Recent, _ = m.cfg.History.Latest()
 	}
-	ent, err := internalPage("home:", "Home", b.String())
+	ent, err := internalPage("home:", "Home", homeBody(d))
 	if err != nil {
 		m.setStatus("home: "+err.Error(), true)
 		return
@@ -265,88 +191,132 @@ func (m *Model) toggleBookmark() {
 	}
 }
 
-// BuildInternalPage is used by CLI dumps and returns the stored internal HTML.
-func BuildInternalPage(url, version string, bs []bookmarks.Item, fs feeds.State, qs []tour.Item, recent []history.Entry) (string, error) {
-	var b strings.Builder
-	if url == "bookmarks:" {
-		if len(bs) == 0 {
-			b.WriteString("<p>No bookmarks yet. Press * on a page to save it.</p>")
-		}
-		for _, x := range bs {
-			label := x.Title
-			if label == "" {
-				label = x.URL
-			}
-			fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a><br><small>%s · %s</small></p>", html.EscapeString(x.URL), html.EscapeString(label), html.EscapeString(x.URL), html.EscapeString(x.Added.Format("2006-01-02")))
-		}
-		return fmt.Sprintf("<html><head><title>Bookmarks</title></head><body><h1>Bookmarks</h1>%s</body></html>", b.String()), nil
-	}
-	if url != "home:" {
-		return "", fmt.Errorf("unsupported internal page %q", url)
-	}
-	fmt.Fprintf(&b, "<p><strong>bobo %s</strong><br><small>o open · ? keys · * bookmark</small></p>", html.EscapeString(version))
-	b.WriteString("<h2>Bookmarks</h2>")
-	if len(bs) == 0 {
-		b.WriteString("<p>Press * on a page to bookmark it.</p>")
-	} else {
-		for _, x := range bs[:min(12, len(bs))] {
-			label := x.Title
-			if label == "" {
-				label = x.URL
-			}
-			fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a></p>", html.EscapeString(x.URL), html.EscapeString(label))
-		}
-		if len(bs) > 12 {
-			fmt.Fprintf(&b, "<p><a href=\"bookmarks:\">All bookmarks (%d)</a></p>", len(bs))
-		}
-	}
+// homeData is what the start page shows.
+type homeData struct {
+	Version   string
+	Icon      bool // show the icon; off for -dump
+	Bookmarks []bookmarks.Item
+	Unread    []feeds.Entry // newest first, from unreadEntries
+	Tour      []tour.Item
+	Recent    []history.Entry
+}
+
+// unreadEntries lists unread feed entries, newest first, with their feed's
+// title and URL filled in.
+func unreadEntries(fs feeds.State) []feeds.Entry {
 	var unread []feeds.Entry
-	total := 0
 	for _, f := range fs.Feeds {
 		for _, x := range f.Entries {
 			if !x.Read {
 				x.Feed = f.Title
+				x.FeedURL = f.URL
 				unread = append(unread, x)
-				total++
 			}
 		}
 	}
 	sort.SliceStable(unread, func(i, j int) bool { return unread[i].Date.After(unread[j].Date) })
+	return unread
+}
+
+// isInternalURL reports whether u is one of bobo's own pages.
+func isInternalURL(u string) bool {
+	for _, p := range []string{"home:", "bookmarks:", "feeds:"} {
+		if strings.HasPrefix(u, p) {
+			return true
+		}
+	}
+	return false
+}
+
+func linkPara(url, label string) string {
+	if label == "" {
+		label = url
+	}
+	return fmt.Sprintf("<p><a href=\"%s\">%s</a></p>", html.EscapeString(url), html.EscapeString(label))
+}
+
+func bookmarksBody(items []bookmarks.Item) string {
+	if len(items) == 0 {
+		return "<p>No bookmarks yet. Press * on a page to save it.</p>"
+	}
+	var b strings.Builder
+	for _, x := range items {
+		label := x.Title
+		if label == "" {
+			label = x.URL
+		}
+		fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a><br><small>%s · %s</small></p>", html.EscapeString(x.URL), html.EscapeString(label), html.EscapeString(x.URL), html.EscapeString(x.Added.Format("2006-01-02")))
+	}
+	return b.String()
+}
+
+func homeBody(d homeData) string {
+	var b strings.Builder
+	b.WriteString("<p>")
+	if d.Icon {
+		icon := "data:image/png;base64," + base64.StdEncoding.EncodeToString(brand.SmallPNG)
+		fmt.Fprintf(&b, "<img src=\"%s\" alt=\"\"> ", icon)
+	}
+	fmt.Fprintf(&b, "<strong>bobo %s</strong><br><small>o open · ? keys · * bookmark</small></p>", html.EscapeString(d.Version))
+
+	b.WriteString("<h2>Bookmarks</h2>")
+	if len(d.Bookmarks) == 0 {
+		b.WriteString("<p>Press * on a page to bookmark it.</p>")
+	}
+	for _, x := range d.Bookmarks[:min(12, len(d.Bookmarks))] {
+		b.WriteString(linkPara(x.URL, x.Title))
+	}
+	if len(d.Bookmarks) > 12 {
+		fmt.Fprintf(&b, "<p><a href=\"bookmarks:\">All bookmarks (%d)</a></p>", len(d.Bookmarks))
+	}
+
 	b.WriteString("<h2>Feeds</h2>")
-	if len(unread) == 0 {
+	if len(d.Unread) == 0 {
 		b.WriteString("<p>No unread feed entries. Press a on a feed page to subscribe, or run bobo -feeds.</p>")
 	} else {
-		for _, x := range unread[:min(8, len(unread))] {
+		for _, x := range d.Unread[:min(8, len(d.Unread))] {
 			label := x.Title
 			if label == "" {
 				label = x.URL
 			}
 			fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a><br><small>%s · %s</small></p>", html.EscapeString(x.URL), html.EscapeString(label), html.EscapeString(x.Feed), html.EscapeString(feeds.TimeLabel(x.Date)))
 		}
-		fmt.Fprintf(&b, "<p><a href=\"feeds:\">All unread (%d)</a></p>", total)
+		fmt.Fprintf(&b, "<p><a href=\"feeds:\">All unread (%d)</a></p>", len(d.Unread))
 	}
+
 	b.WriteString("<h2>Tour</h2>")
-	if len(qs) == 0 {
+	if len(d.Tour) == 0 {
 		b.WriteString("<p>No queued stops. Use t to queue links, then . to open the next.</p>")
 	} else {
-		for _, x := range qs[:min(8, len(qs))] {
-			label := x.Title
-			if label == "" {
-				label = x.URL
-			}
-			fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a></p>", html.EscapeString(x.URL), html.EscapeString(label))
+		for _, x := range d.Tour[:min(8, len(d.Tour))] {
+			b.WriteString(linkPara(x.URL, x.Title))
 		}
 		b.WriteString("<p>. opens the next stop.</p>")
+	}
+
+	var recent []history.Entry
+	for _, x := range d.Recent {
+		if !isInternalURL(x.URL) {
+			recent = append(recent, x)
+		}
 	}
 	if len(recent) > 0 {
 		b.WriteString("<h2>Recent history</h2>")
 		for _, x := range recent[:min(8, len(recent))] {
-			label := x.Title
-			if label == "" {
-				label = x.URL
-			}
-			fmt.Fprintf(&b, "<p><a href=\"%s\">%s</a></p>", html.EscapeString(x.URL), html.EscapeString(label))
+			b.WriteString(linkPara(x.URL, x.Title))
 		}
 	}
-	return fmt.Sprintf("<html><head><title>Home</title></head><body><h1>Home</h1>%s</body></html>", b.String()), nil
+	return b.String()
+}
+
+// BuildInternalPage returns the HTML of home: or bookmarks: for -dump,
+// without the icon.
+func BuildInternalPage(url, version string, bs []bookmarks.Item, fs feeds.State, qs []tour.Item, recent []history.Entry) (string, error) {
+	switch url {
+	case "bookmarks:":
+		return internalHTML("Bookmarks", bookmarksBody(bs)), nil
+	case "home:":
+		return internalHTML("Home", homeBody(homeData{Version: version, Bookmarks: bs, Unread: unreadEntries(fs), Tour: qs, Recent: recent})), nil
+	}
+	return "", fmt.Errorf("unsupported internal page %q", url)
 }
