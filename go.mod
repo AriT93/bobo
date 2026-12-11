@@ -22,7 +22,7 @@ require (
 	github.com/xo/terminfo v1.3.1
 	github.com/yuin/goldmark/v2 v2.1.17
 	golang.org/x/crypto v0.61.0
-	golang.org/x/image v0.48.0
+	golang.org/x/image v0.49.0
 	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.51.0
 )
