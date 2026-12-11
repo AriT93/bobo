@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	"git.turetzky.org/ari/bobo/internal/docs"
@@ -88,12 +89,19 @@ func paletteRank(command keymap.Command, query string) int {
 			return 0
 		}
 	}
-	for _, field := range fields {
-		if strings.HasPrefix(field, q) {
-			return 1
+	for _, field := range fields[:2] {
+		for _, word := range strings.FieldsFunc(field, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+			if strings.HasPrefix(word, q) {
+				return 1
+			}
 		}
 	}
-	return 2
+	for _, field := range fields {
+		if strings.Contains(field, q) {
+			return 2
+		}
+	}
+	return 3
 }
 
 func (m Model) paletteCommandAvailable(id string) bool {

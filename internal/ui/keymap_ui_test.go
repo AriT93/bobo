@@ -36,12 +36,54 @@ func TestCommandPaletteFiltersAndRanks(t *testing.T) {
 			t.Fatalf("rank order = %#v", rows)
 		}
 	}
-	if got := []int{
-		paletteRank(keymap.Command{ID: "nav.top", Desc: "go to top", Group: "Navigation"}, "nav.top"),
-		paletteRank(keymap.Command{ID: "nav.top", Desc: "go to top", Group: "Navigation"}, "nav"),
-		paletteRank(keymap.Command{ID: "nav.top", Desc: "go to top", Group: "Navigation"}, "top"),
-	}; got[0] != 0 || got[1] != 1 || got[2] != 2 {
-		t.Fatalf("exact/prefix/fuzzy ranks = %v", got)
+}
+
+func TestPaletteRankTiers(t *testing.T) {
+	commands := []keymap.Command{
+		{ID: "view.center", Desc: "toggle centered text", Group: "View"},
+		{ID: "nav.open-current", Desc: "open with current URL", Group: "Navigation"},
+		{ID: "tab.new", Desc: "open a new tab", Group: "Tabs"},
+		{ID: "org.export", Desc: "export view as Org", Group: "Org"},
+	}
+	wants := []struct {
+		query, id string
+		rank      int
+	}{
+		{"center", "view.center", 1}, {"center", "nav.open-current", 3},
+		{"ce", "view.center", 1}, {"ce", "nav.open-current", 3},
+		{"tab", "tab.new", 1}, {"org", "org.export", 0},
+	}
+	for _, tc := range wants {
+		t.Run(tc.query+"/"+tc.id, func(t *testing.T) {
+			var c keymap.Command
+			for _, candidate := range commands {
+				if candidate.ID == tc.id {
+					c = candidate
+					break
+				}
+			}
+			if got := paletteRank(c, tc.query); got != tc.rank {
+				t.Fatalf("rank=%d want %d", got, tc.rank)
+			}
+		})
+	}
+}
+
+func TestPaletteCenterOrdering(t *testing.T) {
+	m := New(Config{})
+	m.palette = &commandPalette{mode: modeReading}
+	rows := m.paletteRows("center")
+	index := func(id string) int {
+		for i, row := range rows {
+			if row.command.ID == id {
+				return i
+			}
+		}
+		return -1
+	}
+	center, current := index("view.center"), index("nav.open-current")
+	if center < 0 || current < 0 || center >= current {
+		t.Fatalf("center row %d, open-current row %d", center, current)
 	}
 }
 
