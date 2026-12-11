@@ -43,7 +43,7 @@ func uiKeyCommands() []keymap.Command {
 		{ID: "diff.next-file", Desc: "next file", Group: "Diff"}, {ID: "diff.previous-file", Desc: "previous file", Group: "Diff"}, {ID: "diff.next-hunk", Desc: "next hunk", Group: "Diff"}, {ID: "diff.previous-hunk", Desc: "previous hunk", Group: "Diff"}, {ID: "diff.filter", Desc: "filter files", Group: "Diff"}, {ID: "diff.layout", Desc: "toggle split layout", Group: "Diff"}, {ID: "diff.whitespace", Desc: "toggle whitespace changes", Group: "Diff"}, {ID: "pr.next-commit", Desc: "next pull request commit", Group: "Pull requests"}, {ID: "pr.previous-commit", Desc: "previous pull request commit", Group: "Pull requests"}, {ID: "pr.pick", Desc: "pick changes or version", Group: "Pull requests"}, {ID: "pr.review", Desc: "hand off pull request review", Group: "Pull requests"},
 		{ID: "feed.read", Desc: "toggle entry read state", Group: "Feeds"}, {ID: "feed.read-all", Desc: "mark shown entries read", Group: "Feeds"}, {ID: "feed.refresh", Desc: "refresh subscriptions", Group: "Feeds"}, {ID: "feed.raw", Desc: "toggle raw feed source", Group: "Feeds"}, {ID: "page.info", Desc: "show page information", Group: "Page info"}, {ID: "page.feed-subscribe-source", Desc: "subscribe to the current feed", Group: "Page info"}, {ID: "page.info-close", Desc: "close page information", Group: "Page info"}, {ID: "page.feed-copy", Desc: "copy feed URL", Group: "Page info"}, {ID: "page.feed-add", Desc: "subscribe to feed", Group: "Page info"}, {ID: "page.feed-command", Desc: "run subscribe command", Group: "Page info"},
 		{ID: "visual.cursor", Desc: "show visual cursor", Group: "Visual"}, {ID: "visual.select", Desc: "select text", Group: "Visual"}, {ID: "visual.select-lines", Desc: "select whole lines", Group: "Visual"}, {ID: "visual.exit", Desc: "exit visual mode", Group: "Visual"}, {ID: "visual.move-left", Desc: "move cursor left", Group: "Visual"}, {ID: "visual.move-right", Desc: "move cursor right", Group: "Visual"}, {ID: "visual.move-up", Desc: "move cursor up", Group: "Visual"}, {ID: "visual.move-down", Desc: "move cursor down", Group: "Visual"}, {ID: "visual.word", Desc: "move by word", Group: "Visual"}, {ID: "visual.edge", Desc: "move to line edge", Group: "Visual"}, {ID: "visual.copy", Desc: "copy selection", Group: "Visual"}, {ID: "visual.copy-org", Desc: "copy Org quote", Group: "Visual"}, {ID: "visual.copy-markdown", Desc: "copy Markdown quote", Group: "Visual"},
-		{ID: "archive.open", Desc: "open Wayback copy", Group: "Page"}, {ID: "page.save-source", Desc: "save captured DOM", Group: "Page"}, {ID: "page.bookmark", Desc: "toggle bookmark", Group: "Bookmarks"}, {ID: "page.save", Desc: "save page", Group: "Page"}, {ID: "page.pipe", Desc: "pipe view to command", Group: "Page"}, {ID: "command.slot", Desc: "run configured command slot", Group: "Commands"}, {ID: "help.toggle", Desc: "toggle key help", Group: "Help"}, {ID: "app.quit", Desc: "quit", Group: "Help"}, {ID: "auth.password-manager", Desc: "sign in with password manager", Group: "Login"}, {ID: "auth.visible-browser", Desc: "sign in in visible browser", Group: "Login"},
+		{ID: "archive.open", Desc: "open Wayback copy", Group: "Page"}, {ID: "page.save-source", Desc: "save captured DOM", Group: "Page"}, {ID: "page.bookmark", Desc: "toggle bookmark", Group: "Bookmarks"}, {ID: "page.save", Desc: "save page", Group: "Page"}, {ID: "page.pipe", Desc: "pipe view to command", Group: "Page"}, {ID: "command.slot", Desc: "run configured command slot", Group: "Commands"}, {ID: "help.toggle", Desc: "toggle key help", Group: "Help"}, {ID: "app.quit", Desc: "quit", Group: "Help"}, {ID: "palette.open", Desc: "open command palette", Group: "Help"}, {ID: "auth.password-manager", Desc: "sign in with password manager", Group: "Login"}, {ID: "auth.visible-browser", Desc: "sign in in visible browser", Group: "Login"},
 	}
 }
 
@@ -185,6 +185,9 @@ func buildUIKeymap() *uiKeymap {
 	add(modeHelp, "view.scroll-up", "k", "up")
 	for _, mode := range modes {
 		add(mode, "help.toggle", "<leader> ?")
+		if mode != modeFollow {
+			add(mode, "palette.open", ":", "<leader> <leader>")
+		}
 	}
 	mapping, err := keymap.New(uiKeyCommands(), modes, bs, ",")
 	if err != nil {
@@ -214,7 +217,7 @@ func (m Model) dispatchLegacy(mode, key string, msg tea.KeyPressMsg) (tea.Model,
 	case modeFollow:
 		return m.updateFollowLegacy(msg)
 	default:
-		return m.updateKeyLegacy(msg)
+		return m.updateKeyString(key, msg)
 	}
 }
 
@@ -239,13 +242,10 @@ func (m Model) keyMode() string {
 
 func (m Model) dispatchMapped(mode, key string, msg tea.KeyPressMsg, legacy func(Model) (tea.Model, tea.Cmd)) (tea.Model, tea.Cmd) {
 	km := currentUIKeymap()
-	if m.pendingSeq == nil && mode != modeVisual && key == "," {
-		// Leader itself is a prefix in every mode, with help and palette paths.
-	}
 	if len(m.pendingSeq) > 0 && key == "esc" {
 		m.pendingSeq = nil
 		m.setStatus("", false)
-		return m, nil
+		return legacy(m)
 	}
 	if (mode == modeReading || mode == modeVisual) && key == "!" && len(m.cfg.Commands) == 0 {
 		m.pendingSeq = nil
@@ -316,6 +316,9 @@ func sequenceHint(km *keymap.Map, mode string, pending []string) string {
 
 func (m Model) runMappedCommand(mode, id, key string, msg tea.KeyPressMsg, legacy func(Model) (tea.Model, tea.Cmd)) (tea.Model, tea.Cmd) {
 	switch id {
+	case "palette.open":
+		cmd := m.openPalette(mode)
+		return m, cmd
 	case "nav.home":
 		return m, m.load(m.cfg.Home, false)
 	case "nav.next-page":
@@ -445,18 +448,20 @@ CLI dumps
 // KeymapEntry describes one command binding for documentation generation.
 type KeymapEntry struct {
 	ID, Desc, Group, Mode string
-	Keys []string
+	Keys                  []string
 }
 
 // DefaultKeymapEntries returns the default registry and bindings in stable order.
 func DefaultKeymapEntries() []KeymapEntry {
 	km := currentUIKeymap().mapping
 	commands := make(map[string]keymap.Command)
-	for _, c := range km.Commands() { commands[c.ID] = c }
+	for _, c := range km.Commands() {
+		commands[c.ID] = c
+	}
 	var out []KeymapEntry
 	for _, b := range km.AllBindings() {
 		c := commands[b.Command]
-		out = append(out, KeymapEntry{ID:c.ID, Desc:c.Desc, Group:c.Group, Mode:b.Mode, Keys:append([]string(nil),b.Keys...)})
+		out = append(out, KeymapEntry{ID: c.ID, Desc: c.Desc, Group: c.Group, Mode: b.Mode, Keys: append([]string(nil), b.Keys...)})
 	}
 	return out
 }

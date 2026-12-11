@@ -185,6 +185,7 @@ const (
 	inputPipe        // | shell command
 	inputSaveSource  // S: path for the captured DOM
 	inputConfirm     // y/n question about an app link or local access
+	inputPalette     // fuzzy command palette
 )
 
 const maxHistory = 50
@@ -253,6 +254,7 @@ type tabState struct {
 	followCursor                    int
 	form                            *formEditor
 	pick                            *picker
+	palette                         *commandPalette
 	pickOrigin                      string
 	visual                          visualSelection
 	refsPage                        *render.Doc
@@ -356,6 +358,7 @@ type Model struct {
 
 	form       *formEditor
 	pick       *picker           // open login picker, if any
+	palette    *commandPalette   // fuzzy command picker
 	pickOrigin string            // origin the picker is for
 	lastItem   map[string]string // origin -> login item last used there
 
@@ -551,7 +554,7 @@ func (m *Model) saveTab() {
 	t.showHelp, t.showInfo, t.overlayY, t.reflowOff = m.showHelp, m.showInfo, m.overlayY, m.reflowOff
 	t.infoLines, t.infoPrefix, t.fromCache = m.infoLines, m.infoPrefix, m.fromCache
 	t.input, t.inputKind, t.followCursor = m.input, m.inputKind, m.followCursor
-	t.form, t.pick, t.pickOrigin = m.form, m.pick, m.pickOrigin
+	t.form, t.pick, t.palette, t.pickOrigin = m.form, m.pick, m.palette, m.pickOrigin
 	t.visual, t.refsPage = m.visual, m.refsPage
 	t.feedItems, t.feedPage, t.feedConfirm, t.feedUnread = m.feedItems, m.feedPage, m.feedConfirm, m.feedUnread
 	t.pendingSource, t.prompts, t.prompt = m.pendingSource, m.prompts, m.prompt
@@ -586,7 +589,7 @@ func (m *Model) restoreTab(i int) {
 	m.showHelp, m.showInfo, m.overlayY, m.reflowOff = t.showHelp, t.showInfo, t.overlayY, t.reflowOff
 	m.infoLines, m.infoPrefix, m.fromCache = t.infoLines, t.infoPrefix, t.fromCache
 	m.input, m.inputKind, m.followCursor = t.input, t.inputKind, t.followCursor
-	m.form, m.pick, m.pickOrigin = t.form, t.pick, t.pickOrigin
+	m.form, m.pick, m.palette, m.pickOrigin = t.form, t.pick, t.palette, t.pickOrigin
 	m.visual, m.refsPage = t.visual, t.refsPage
 	m.feedItems, m.feedPage, m.feedConfirm, m.feedUnread = t.feedItems, t.feedPage, t.feedConfirm, t.feedUnread
 	m.pendingSource, m.prompts, m.prompt = t.pendingSource, t.prompts, t.prompt
@@ -1018,6 +1021,10 @@ func (m *Model) refresh() {
 	}
 	if m.pick != nil {
 		m.vp.SetContentLines(indent(m.pick.lines(m.pickOrigin)))
+		return
+	}
+	if m.palette != nil {
+		m.vp.SetContentLines(indent(m.palette.lines(m.paletteRows(m.input.Value()), m.input.Value())))
 		return
 	}
 	if m.showHelp {
@@ -1746,6 +1753,9 @@ func joinStatus(current, addition string) string {
 }
 
 func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.inputKind == inputPalette {
+		return m.updatePalette(msg)
+	}
 	if m.inputKind == inputConfirm {
 		return m.updateConfirm(msg)
 	}
@@ -1838,7 +1848,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateKeyLegacy(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	key := msg.String()
+	return m.updateKeyString(msg.String(), msg)
+}
+
+func (m Model) updateKeyString(key string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.feedConfirm {
 		m.feedConfirm = false
 		if key == "y" {
