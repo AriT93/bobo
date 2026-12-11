@@ -51,7 +51,7 @@ func (m Model) paletteRows(query string) []paletteRow {
 	query = strings.TrimSpace(query)
 	var rows []paletteRow
 	for _, command := range km.Commands() {
-		if command.ID == "palette.open" || !m.paletteCommandAvailable(command.ID) {
+		if command.ID == "palette.open" || !m.commandAvailable(command.ID) {
 			continue
 		}
 		keys := keysByID[command.ID]
@@ -104,7 +104,7 @@ func paletteRank(command keymap.Command, query string) int {
 	return 3
 }
 
-func (m Model) paletteCommandAvailable(id string) bool {
+func (m Model) commandAvailable(id string) bool {
 	switch {
 	case strings.HasPrefix(id, "source."):
 		return m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source
@@ -121,6 +121,8 @@ func (m Model) paletteCommandAvailable(id string) bool {
 		return m.showInfo && m.cur != nil && m.cur.res != nil && len(m.cur.res.Feeds) > 0
 	case id == "command.slot":
 		return len(m.cfg.Commands) > 0
+	case id == "org.protocol":
+		return m.cur != nil && m.cur.res != nil && isWebCaptureURL(m.cur.url) != ""
 	}
 	return true
 }

@@ -271,7 +271,7 @@ func (m Model) dispatchMapped(mode, key string, msg tea.KeyPressMsg, legacy func
 	}
 	if result.Kind == keymap.Pending {
 		m.pendingSeq = result.Prefix
-		m.setStatus(sequenceHint(km.mapping, effectiveMode, m.pendingSeq), false)
+		m.setStatus(m.sequenceHint(effectiveMode, m.pendingSeq), false)
 		return m, nil
 	}
 	m.pendingSeq = nil
@@ -288,17 +288,31 @@ func (m Model) dispatchMapped(mode, key string, msg tea.KeyPressMsg, legacy func
 	}
 	if result.More {
 		if mm, ok := model.(Model); ok {
-			mm.setStatus(sequenceHint(km.mapping, effectiveMode, mm.pendingSeq), false)
+			mm.setStatus(mm.sequenceHint(effectiveMode, mm.pendingSeq), false)
 			model = mm
 		}
 	}
 	return model, cmd
 }
 
-func sequenceHint(km *keymap.Map, mode string, pending []string) string {
-	hints := km.Hints(mode, pending)
+func (m Model) sequenceHint(mode string, pending []string) string {
+	hints := currentUIKeymap().mapping.Hints(mode, pending)
+	filtered := hints[:0]
+	for _, hint := range hints {
+		if len(hint.Commands) == 0 {
+			filtered = append(filtered, hint)
+			continue
+		}
+		for _, id := range hint.Commands {
+			if m.commandAvailable(id) {
+				filtered = append(filtered, hint)
+				break
+			}
+		}
+	}
+	hints = filtered
 	if len(hints) == 0 {
-		return strings.Join(pending, " ") + ": no further keys"
+		return ""
 	}
 	var b strings.Builder
 	b.WriteString(strings.Join(pending, " "))

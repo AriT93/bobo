@@ -131,11 +131,18 @@ func (m *Map) Hints(mode string, pending []string) []Hint {
 		if m.suppressShiftAlias(mode, key) {
 			continue
 		}
-		desc := ""
-		if c, ok := m.commands[child.command]; ok {
-			desc = c.Desc
+		ids := make(map[string]bool)
+		collectCommandIDs(child, ids)
+		commands := make([]string, 0, len(ids))
+		for id := range ids {
+			commands = append(commands, id)
 		}
-		out = append(out, Hint{Key: key, Desc: desc})
+		sort.Strings(commands)
+		desc := ""
+		if len(commands) > 0 {
+			desc = m.commands[commands[0]].Desc
+		}
+		out = append(out, Hint{Key: key, Desc: desc, Commands: commands})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out
@@ -178,7 +185,19 @@ func (m *Map) suppressShiftAlias(mode, key string) bool {
 	return false
 }
 
-type Hint struct{ Key, Desc string }
+type Hint struct {
+	Key, Desc string
+	Commands  []string
+}
+
+func collectCommandIDs(n *node, found map[string]bool) {
+	if n.command != "" {
+		found[n.command] = true
+	}
+	for _, child := range n.children {
+		collectCommandIDs(child, found)
+	}
+}
 
 func (m *Map) Commands() []Command {
 	out := make([]Command, 0, len(m.commands))

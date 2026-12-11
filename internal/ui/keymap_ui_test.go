@@ -4,7 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/keymap"
+	"git.turetzky.org/ari/bobo/internal/reader"
 )
 
 func TestRuntimeHelpUsesCommandRegistry(t *testing.T) {
@@ -122,6 +124,32 @@ func TestCommandPaletteHidesWrongViewRows(t *testing.T) {
 	for _, row := range m.paletteRows("") {
 		if strings.HasPrefix(row.command.ID, "source.") || strings.HasPrefix(row.command.ID, "diff.") || strings.HasPrefix(row.command.ID, "pr.") || strings.HasPrefix(row.command.ID, "feed.") {
 			t.Errorf("wrong-view row visible: %s", row.command.ID)
+		}
+	}
+}
+
+func TestPaletteAndHintsShareViewApplicability(t *testing.T) {
+	m := New(Config{})
+	m.cur = &entry{url: "file:///tmp/readme.md", res: &reader.Result{DocType: docs.Markdown}}
+	m.palette = &commandPalette{mode: modeReading}
+	ids := map[string]bool{}
+	for _, row := range m.paletteRows("") {
+		ids[row.command.ID] = true
+	}
+	for _, id := range []string{"org.protocol", "source.definition", "source.references", "diff.next-file", "pr.next-commit"} {
+		if ids[id] {
+			t.Errorf("inapplicable palette row %s is visible", id)
+		}
+	}
+	m, _ = press(m, "g")
+	for _, key := range []string{"  c ", "  d ", "  r "} {
+		if strings.Contains(m.status, key) {
+			t.Errorf("inapplicable key hint %q in %q", key, m.status)
+		}
+	}
+	for _, key := range []string{"  g go to top", "  h go to home page", "  l show local file history"} {
+		if !strings.Contains(m.status, key) {
+			t.Errorf("applicable key hint %q missing from %q", key, m.status)
 		}
 	}
 }
