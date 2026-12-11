@@ -65,6 +65,7 @@ type Command struct {
 // General holds settings that also have a flag or environment variable.
 type General struct {
 	TerminalStatus *bool   `toml:"terminal_status"`
+	Home           *string `toml:"home"`
 	Images         *string `toml:"images"`
 	Colors         *string `toml:"colors"`
 	Width          *int    `toml:"width"`

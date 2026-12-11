@@ -88,6 +88,9 @@ type Config struct {
 	Loader        Loader
 	LSP           *lsp.Manager // language servers for gd in source files; nil turns gd off
 	StartURL      string
+	Home          string
+	Version       string
+	BookmarkPath  string
 	StdinReader   io.ReadCloser // redirected stdin document, read asynchronously
 	StdinDir      string        // temporary directory owned by the CLI
 	Mode          reader.Mode
@@ -764,6 +767,15 @@ func (m *Model) closeTab() tea.Cmd {
 
 // load starts an asynchronous navigation to url.
 func (m *Model) load(url string, reload bool) tea.Cmd {
+	trimmed := strings.TrimSpace(url)
+	if trimmed == "home:" {
+		m.renderHome(!reload, m.vp.YOffset())
+		return nil
+	}
+	if trimmed == "bookmarks:" {
+		m.renderBookmarks(!reload, m.vp.YOffset())
+		return nil
+	}
 	if strings.HasPrefix(strings.TrimSpace(url), "feeds:") {
 		filter := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(url), "feeds:"))
 		tabID := m.currentTabID()
@@ -1427,6 +1439,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case startMsg:
+		if m.cfg.StartURL == "home:" {
+			m.renderHome(false, 0)
+			return m, nil
+		}
+		if m.cfg.StartURL == "bookmarks:" {
+			m.renderBookmarks(false, 0)
+			return m, nil
+		}
 		if strings.HasPrefix(m.cfg.StartURL, "feeds:") {
 			tabID := m.currentTabID()
 			return m, func() tea.Msg {
@@ -1862,6 +1882,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.gitPrefix {
 		m.gitPrefix = false
+		if key == "h" {
+			return m, m.load(m.cfg.Home, false)
+		}
 		if key == "d" && m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source {
 			m.ensureSourceCursor()
 			return m, m.gotoDefinition()
@@ -2019,6 +2042,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.setStatus("subscribed to "+m.cur.feedSource.URL, false)
 			}
 		}
+	case "*":
+		m.toggleBookmark()
 	case "D":
 		return m, m.changesView()
 	case "s":
@@ -2353,7 +2378,11 @@ func (m *Model) goBack() {
 		m.cur.y = m.vp.YOffset()
 		m.fwd = append(m.fwd, m.cur)
 	}
-	if strings.HasPrefix(prev.url, "feeds:") {
+	if prev.url == "home:" {
+		m.renderHome(false, prev.y)
+	} else if prev.url == "bookmarks:" {
+		m.renderBookmarks(false, prev.y)
+	} else if strings.HasPrefix(prev.url, "feeds:") {
 		m.renderFeeds(strings.TrimPrefix(prev.url, "feeds:"), false, prev.y)
 	} else {
 		m.feedPage = false
@@ -2376,7 +2405,11 @@ func (m *Model) goForward() {
 		m.cur.y = m.vp.YOffset()
 		m.back = append(m.back, m.cur)
 	}
-	if strings.HasPrefix(next.url, "feeds:") {
+	if next.url == "home:" {
+		m.renderHome(false, next.y)
+	} else if next.url == "bookmarks:" {
+		m.renderBookmarks(false, next.y)
+	} else if strings.HasPrefix(next.url, "feeds:") {
 		m.renderFeeds(strings.TrimPrefix(next.url, "feeds:"), false, next.y)
 	} else {
 		m.feedPage = false
@@ -2399,7 +2432,8 @@ func (m *Model) follow(n int) tea.Cmd {
 
 func (m *Model) openLink(link render.Link) tea.Cmd {
 	fromFeedList := m.feedPage
-	if m.feedPage && link.URL != "" {
+	fromHome := m.cur != nil && m.cur.url == "home:"
+	if (m.feedPage || fromHome) && link.URL != "" {
 		for i, e := range m.feedItems {
 			if e.URL == link.URL {
 				if err := m.markFeedEntry(i, true); err != nil {
@@ -2408,7 +2442,9 @@ func (m *Model) openLink(link render.Link) tea.Cmd {
 				break
 			}
 		}
-		m.feedPage = false
+		if m.feedPage {
+			m.feedPage = false
+		}
 	}
 	if strings.HasPrefix(link.URL, "bobo-lsp-import:") {
 		return m.followSourceImport(link)
@@ -2804,6 +2840,7 @@ const helpText = `Keys
   alt+1 / alt+9    select tab by number
   o / O / ctrl+l   open URL, existing path or search (O and ctrl+l prefill)
                    up/down or tab pick from history; enter opens it
+  gh               go to the configured home page (home: by default)
   H  backspace     back            L   forward
   R                fetch fresh     r   toggle reader / page view
                    (online only)   (Markdown, Org, source, diff: formatted / raw; forge URLs toggle to web;
@@ -2839,12 +2876,14 @@ const helpText = `Keys
   D                show local changes or forge file history; on directories, all repo changes
   gl               open local file or directory history
   enter            open the selected link or control
+  *                toggle current-page bookmark; on home: or bookmarks:, remove selected
   f  or a digit    follow by number or filter by link text or URL
                    tab or up/down selects a match; enter opens; esc cancels
   y                copy the selected link, or the page URL
   i                page info: URL, canonical, date, words, status, feeds
                    in it, a subscribes; y copies; s runs the external command
   -feeds           open the feed reader; feeds:all includes read entries
+  home:            start page; bookmarks: lists saved pages
   -feeds-import    import OPML; -feeds-export exports OPML
   -dump feeds:     print unread entries; -json emits JSON
   t                queue links to read later: 3, 3-5, 3,7 or * for all

@@ -70,7 +70,7 @@ bobo https://go.dev/blog/go1.22   # a URL
 bobo notes/today.md               # a local file
 bobo .                            # the current directory
 bobo rust borrow checker          # anything else is a search
-bobo                              # start empty
+bobo                              # open the start page
 ```
 
 Press `o` to open a URL, file or search. `O` and `ctrl+l` fill in the
@@ -94,6 +94,20 @@ captures the page. A short page gets a bounded scroll pass when bobo sees a
 lazy resource, a page-created IntersectionObserver, or document growth after
 a probe scroll. Use a site rule's `wait_for` selector when a page needs a
 specific element before capture. `esc` cancels a load.
+
+## Start page
+
+With no URL, bobo opens `home:`: a dashboard with your bookmarks, unread
+feed entries, queued tour stops and recent history. Press `o` to open a
+page, `?` for keys, and `*` to bookmark the current page. Follow any
+numbered link to open it. `gh` returns to the configured home page.
+
+Open `bookmarks:` to see saved pages. Bookmarks live in
+`$XDG_STATE_HOME/bobo/bookmarks.json` (or `~/.local/state/bobo`) and are
+editable JSON. `[general] home = "home:"` sets the start page and `gh`
+destination; it can also name a website or local path. `-private` does
+not write bookmarks. `-dump home:` and `-dump bookmarks:` render these
+pages without opening a browser.
 
 ## Tabs
 

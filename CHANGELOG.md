@@ -7,6 +7,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A `home:` start page with bookmarks, unread feeds, queued tour stops and recent history; `bookmarks:` lists saved pages, and `*` toggles bookmarks.
+- `[general] home` configures the start page and `gh` destination.
+
 ## [0.6.0] - 2026-12-10
 
 ### Added

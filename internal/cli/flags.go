@@ -413,6 +413,9 @@ func parseOptions(args []string) (options, error) {
 			stdinPending = true
 		}
 	}
+	if !*dump && strings.TrimSpace(target) == "" && !stdinPending && !set["resume"] && !*tourStart {
+		target = cfg.home.value
+	}
 	if *dump {
 		var err error
 		if batch, err = dumpTargets(flag.Args(), *urlsFrom, os.Stdin); err != nil {

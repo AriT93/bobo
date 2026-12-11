@@ -46,6 +46,8 @@ type settings struct {
 	waitLogin                 setting
 	feedRefresh               time.Duration
 	terminalStatus            bool
+	home                      setting
+	version                   string
 	secretsProvider           setting
 	diffPalette, diffProse    setting
 	localAccess               []string              // [sso] local_access
@@ -109,6 +111,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	}
 	s := &settings{path: path, warnings: warnings, siteSpecs: f.Site, siteRules: rules, Forge: forgeHosts}
 	s.terminalStatus = g.TerminalStatus == nil || *g.TerminalStatus
+	s.home = pick(false, "", "", getenv, g.Home, "home:")
 	if path != "" && !explicit {
 		if _, err := os.Stat(path); err != nil {
 			s.missing = true
@@ -201,7 +204,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	}
 	// The shell expands ~ in flags and env vars; do the same for the file.
 	s.inbox = pick(false, "", "BOBO_INBOX", getenv, g.Inbox, "")
-	for _, st := range []*setting{&s.profile, &s.exportDir, &s.inbox} {
+	for _, st := range []*setting{&s.profile, &s.exportDir, &s.inbox, &s.home} {
 		if st.source == "config" && strings.HasPrefix(st.value, "~/") {
 			home, err := os.UserHomeDir()
 			if err != nil {
@@ -329,6 +332,7 @@ func printConfig(w io.Writer, s *settings) error {
 	}
 	str := func(key string, st setting) { line(key, strconv.Quote(st.value), st.source) }
 	b.WriteString("\n[general]\n")
+	str("home", s.home)
 	str("images", s.images)
 	str("colors", s.colors)
 	line("width", s.width.value, s.width.source)
