@@ -192,7 +192,7 @@ func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
 			m.refresh()
 		}
 		return m, nil
-	case "y", "Y", "shift+y", "M", "shift+m", "a":
+	case "y", "Y", "shift+y", "M", "shift+m", "a", "c":
 		if !v.selecting {
 			m.setStatus("nothing selected: v starts a selection", true)
 			return m, nil
@@ -218,6 +218,11 @@ func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
 		cmd := m.appendInbox()
 		m.visual = visualSelection{}
 		m.setStatus("appending to inbox…", false)
+		m.refresh()
+		return m, cmd
+	case "c":
+		cmd := m.orgProtocolCapture(m.selectionText(), true)
+		m.visual = visualSelection{}
 		m.refresh()
 		return m, cmd
 	case "h", "left":

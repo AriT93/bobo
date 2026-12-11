@@ -139,7 +139,8 @@ type Config struct {
 	Archive func(context.Context, string, string) (string, string, error)
 	// ExportDir and EmacsClient override $BOBO_EXPORT_DIR and
 	// $BOBO_EMACSCLIENT when non-empty. main resolves env and config.
-	ExportDir, EmacsClient string
+	ExportDir, EmacsClient           string
+	OrgProtocol, OrgProtocolTemplate string
 	// Inbox is the file for visual-mode a; empty means $BOBO_INBOX, else
 	// inbox.org in the export directory. InboxViaEmacs appends through
 	// emacsclient --eval when an emacsclient command is set.
@@ -515,6 +516,11 @@ type capturedMsg struct {
 	tabID uint64
 	path  string
 	err   error
+}
+type orgProtocolMsg struct {
+	tabID    uint64
+	err      error
+	protocol string
 }
 
 func (m *Model) layout() {
@@ -1323,6 +1329,8 @@ func messageTabID(msg tea.Msg) uint64 {
 		return msg.tabID
 	case capturedMsg:
 		return msg.tabID
+	case orgProtocolMsg:
+		return msg.tabID
 	case definitionMsg:
 		return msg.tabID
 	case referencesMsg:
@@ -1426,6 +1434,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("saved "+msg.path+"; "+msg.err.Error(), true)
 		} else {
 			m.setStatus("sent to Emacs: "+msg.path, false)
+		}
+		return m, nil
+	case orgProtocolMsg:
+		if msg.err != nil {
+			m.setStatus(msg.err.Error(), true)
+		} else {
+			m.setStatus("sent to org-protocol ("+msg.protocol+")", false)
 		}
 		return m, nil
 	case cmdDoneMsg:
@@ -1882,6 +1897,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.gitPrefix {
 		m.gitPrefix = false
+		if key == "c" {
+			return m, m.orgProtocolCapture("", false)
+		}
 		if key == "h" {
 			return m, m.load(m.cfg.Home, false)
 		}
@@ -1939,6 +1957,9 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if !m.showHelp {
 		switch key {
 		case "+", "-", "=", "c":
+			if key == "c" && (m.visual.active || m.gitPrefix) {
+				break
+			}
 			cmd := m.changeReadingLayout(key)
 			return m, cmd
 		}
@@ -2875,6 +2896,7 @@ const helpText = `Keys
   p                pick a local commit or PR version
   D                show local changes or forge file history; on directories, all repo changes
   gl               open local file or directory history
+  gc               send current web page to org-protocol
   enter            open the selected link or control
   *                toggle current-page bookmark; on home: or bookmarks:, remove selected
   f  or a digit    follow by number or filter by link text or URL
@@ -2901,6 +2923,7 @@ const helpText = `Keys
   y / Y / M        yank selection as text / Org quote / Markdown quote
                    strips link markers unless -yank-markers is set
   a                append selection as an Org quote to the inbox file
+  c                send selection to org-protocol as the body
   paste            insert into prompt; without a prompt, open an http(s) URL
   ctrl+s           fill only in form editor (enter submits)
   ctrl+enter       submit textarea (enter adds newline)

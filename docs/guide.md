@@ -251,6 +251,29 @@ character selection there, or `V` for whole lines, and move to the end.
 Copies go to the clipboard through OSC 52. Link markers are removed
 unless you start bobo with `-yank-markers`.
 
+### Send to org-protocol
+
+Press `gc` to send the page URL and title to the configured org-protocol
+template. In visual mode, press `c` to send the selection as the body.
+Set `org_protocol = "capture"` to use org-capture; the default
+`org_protocol = "roam-ref"` uses org-roam. Set
+`org_protocol_template = "r"` to choose the template key.
+
+Emacs must load `(require 'org-protocol)` and have a running server. For
+org-roam, also load `(require 'org-roam-protocol)` and configure
+`org-roam-capture-ref-templates`, for example:
+
+```elisp
+(add-to-list 'org-roam-capture-ref-templates
+             '("r" "web page" entry
+               (file+head "${slug}.org" "#+title: ${title}\n")
+               "* ${title}\n:PROPERTIES:\n:ROAM_REFS: ${ref}\n:END:\n${body}\n"))
+```
+
+The template uses key `"r"` and the `${ref}`, `${title}` and `${body}`
+placeholders. bobo calls `emacsclient` directly, so no OS URL handler
+registration is needed.
+
 ### Append to the inbox
 
 In visual mode, `a` appends the selection to one Org file. The file is

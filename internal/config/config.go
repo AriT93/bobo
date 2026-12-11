@@ -64,19 +64,21 @@ type Command struct {
 
 // General holds settings that also have a flag or environment variable.
 type General struct {
-	TerminalStatus *bool   `toml:"terminal_status"`
-	Home           *string `toml:"home"`
-	Images         *string `toml:"images"`
-	Colors         *string `toml:"colors"`
-	Width          *int    `toml:"width"`
-	Center         *bool   `toml:"center"`
-	Profile        *string `toml:"profile"`
-	ExportDir      *string `toml:"export_dir"`
-	EmacsClient    *string `toml:"emacsclient"`
-	PDFLayout      *bool   `toml:"pdf_layout"`
-	Opener         *string `toml:"opener"`
-	Subscribe      *string `toml:"subscribe"`
-	Inbox          *string `toml:"inbox"`
+	TerminalStatus      *bool   `toml:"terminal_status"`
+	Home                *string `toml:"home"`
+	Images              *string `toml:"images"`
+	Colors              *string `toml:"colors"`
+	Width               *int    `toml:"width"`
+	Center              *bool   `toml:"center"`
+	Profile             *string `toml:"profile"`
+	ExportDir           *string `toml:"export_dir"`
+	EmacsClient         *string `toml:"emacsclient"`
+	OrgProtocol         *string `toml:"org_protocol"`
+	OrgProtocolTemplate *string `toml:"org_protocol_template"`
+	PDFLayout           *bool   `toml:"pdf_layout"`
+	Opener              *string `toml:"opener"`
+	Subscribe           *string `toml:"subscribe"`
+	Inbox               *string `toml:"inbox"`
 	// InboxViaEmacs appends to the inbox through emacsclient --eval.
 	InboxViaEmacs *bool `toml:"inbox_via_emacs"`
 	// WaitLogin is how long bobo watches a sign-in page, a Go duration.

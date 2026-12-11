@@ -390,7 +390,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
 		History:   openHistory(opts.private),
 		Archive:   archives.Closest,
-		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value, DiffPalette: cfg.diffPalette.value,
+		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value, OrgProtocol: cfg.orgProtocol.value, OrgProtocolTemplate: cfg.orgProtocolTemplate.value, DiffPalette: cfg.diffPalette.value,
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: opts.startTour,
 		Home: cfg.home.value, Version: cfg.version,

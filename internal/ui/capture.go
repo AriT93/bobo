@@ -3,9 +3,13 @@ package ui
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 // captureTimeout bounds one emacsclient run. emacsclient -n returns at once
@@ -29,6 +33,89 @@ func ExecRunner(ctx context.Context, argv []string) error {
 		return err
 	}
 	return nil
+}
+
+func OrgProtocolURL(protocol, template, pageURL, title, body string, selection bool) string {
+	enc := func(s string) string {
+		const hex = "0123456789ABCDEF"
+		var b strings.Builder
+		for i := 0; i < len(s); i++ {
+			c := s[i]
+			if c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.ContainsRune("-._~", rune(c)) {
+				b.WriteByte(c)
+			} else {
+				b.WriteByte('%')
+				b.WriteByte(hex[c>>4])
+				b.WriteByte(hex[c&15])
+			}
+		}
+		return b.String()
+	}
+	key := "url"
+	scheme := "capture"
+	if protocol == "roam-ref" {
+		key = "ref"
+		scheme = "roam-ref"
+	}
+	out := "org-protocol://" + scheme + "?template=" + enc(template) + "&" + key + "=" + enc(pageURL) + "&title=" + enc(title)
+	if selection {
+		out += "&body=" + enc(body)
+	}
+	return out
+}
+
+func OrgProtocolCapture(run Runner, client []string, protocolURL string) error {
+	if len(client) == 0 {
+		return fmt.Errorf("BOBO_EMACSCLIENT is not set")
+	}
+	if run == nil {
+		run = ExecRunner
+	}
+	argv := append(append([]string{}, client...), "-n", protocolURL)
+	ctx, cancel := context.WithTimeout(context.Background(), captureTimeout)
+	defer cancel()
+	if err := run(ctx, argv); err != nil {
+		return fmt.Errorf("emacsclient: %w", err)
+	}
+	return nil
+}
+
+func isWebCaptureURL(raw string) string {
+	raw = strings.TrimPrefix(raw, "view-source:")
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return ""
+	}
+	return raw
+}
+
+func (m *Model) orgProtocolCapture(body string, selection bool) tea.Cmd {
+	if m.cur == nil || m.cur.res == nil {
+		m.setStatus("org-protocol capture needs a web page", true)
+		return nil
+	}
+	pageURL := isWebCaptureURL(m.cur.url)
+	if pageURL == "" {
+		m.setStatus("org-protocol capture needs a web page", true)
+		return nil
+	}
+	client := ClientArgv(firstSet(m.cfg.EmacsClient, os.Getenv("BOBO_EMACSCLIENT")))
+	if len(client) == 0 {
+		m.setStatus("set BOBO_EMACSCLIENT to your emacsclient command, e.g. emacsclient", true)
+		return nil
+	}
+	protocol := m.cfg.OrgProtocol
+	if protocol == "" {
+		protocol = "roam-ref"
+	}
+	template := m.cfg.OrgProtocolTemplate
+	if template == "" {
+		template = "r"
+	}
+	arg := OrgProtocolURL(protocol, template, pageURL, m.cur.res.Title, body, selection)
+	run := m.cfg.RunClient
+	tabID := m.currentTabID()
+	return func() tea.Msg { return orgProtocolMsg{tabID, OrgProtocolCapture(run, client, arg), protocol} }
 }
 
 // ClientArgv splits a BOBO_EMACSCLIENT value on whitespace into argv. It

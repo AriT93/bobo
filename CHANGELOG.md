@@ -12,10 +12,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A `home:` start page with bookmarks, unread feeds, queued tour stops and recent history; `bookmarks:` lists saved pages, and `*` toggles bookmarks.
 - `[general] home` configures the start page and `gh` destination.
 - A Bobo doll icon. The Debian package installs it with a desktop entry, and the macOS installer shows it.
+- `gc` and visual-mode `c` send a page or selection to org-protocol.
 
 ### Changed
 
-- The man page covers the tour, Org export and capture, the inbox, org-roam notes and the Emacs package, and lists the bookmarks file.
+- The man page covers the tour, Org export and capture, the inbox, org-roam notes and the Emacs package, lists the bookmarks file, and includes a KEYS section.
 
 ### Fixed
 

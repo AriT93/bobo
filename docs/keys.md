@@ -41,6 +41,7 @@ and `-feeds-export` for feed list output and OPML.
 | `p` | Pick a commit or version when available. |
 | `D` | Show local file or repository changes, or forge history on a forge file page. On a directory page, show all repository changes. |
 | `gl` | Open local file history, or history for the current directory. |
+| `gc` | Send the current web page to an org-protocol capture template. |
 
 ## Scroll
 
@@ -115,6 +116,7 @@ again, which anchors a selection at the cursor.
 | `Y` | Copy it as an Org quote. |
 | `M` | Copy it as a Markdown quote. |
 | `a` | Append it as an Org quote to the inbox file. |
+| `c` | Send the selection to an org-protocol capture template as its body. |
 
 Copies drop link markers unless bobo started with `-yank-markers`.
 

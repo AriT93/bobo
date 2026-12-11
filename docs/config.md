@@ -31,6 +31,8 @@ center = false         # center the interactive text column; -center / BOBO_CENT
 profile = ""           # cookie directory, "default", or "" for none; -profile, $BOBO_PROFILE
 export_dir = "~/org/web"   # where E and -format org save; $BOBO_EXPORT_DIR
 emacsclient = "emacsclient" # command for C and -capture; $BOBO_EMACSCLIENT
+org_protocol = "roam-ref"   # roam-ref or capture; $BOBO_ORG_PROTOCOL
+org_protocol_template = "r" # org-protocol template key; $BOBO_ORG_PROTOCOL_TEMPLATE
 pdf_layout = false     # keep PDF columns; -pdf-layout, $BOBO_PDF_LAYOUT
 opener = "xdg-open"    # command for x; $BOBO_OPENER
 subscribe = ""         # command for s in page info, feed URL in $1; $BOBO_SUBSCRIBE_CMD
@@ -114,6 +116,8 @@ directory.
 | `profile` | string | `""` | `-profile` | `BOBO_PROFILE` | Cookie directory. `"default"` is `$XDG_STATE_HOME/bobo/profile`. An empty value uses the default directory for `-login` and a fresh profile for normal browsing. |
 | `export_dir` | string | `""` | none | `BOBO_EXPORT_DIR` | Where `E`, `C`, `S` and `-format org` save. Empty is the current directory. |
 | `emacsclient` | string | `""` | none | `BOBO_EMACSCLIENT` | The emacsclient command for `C` and `-capture`. |
+| `org_protocol` | string | `roam-ref` | none | `BOBO_ORG_PROTOCOL` | Org protocol endpoint: `roam-ref` or `capture`. |
+| `org_protocol_template` | string | `r` | none | `BOBO_ORG_PROTOCOL_TEMPLATE` | Template key passed to org-protocol. |
 | `pdf_layout` | boolean | `false` | `-pdf-layout` | `BOBO_PDF_LAYOUT` | Keep PDF columns and tables. By default PDF text reflows. |
 | `opener` | string | `""` | none | `BOBO_OPENER` | Command that `x` runs with the URL as the last argument. |
 | `subscribe` | string | `""` | none | `BOBO_SUBSCRIBE_CMD` | Shell command for `s` in page info. The feed URL is `$1`. |
@@ -360,6 +364,8 @@ More examples are in `contrib/sites.example.toml`.
 | `BOBO_MAX_AGE` | Cache age. See `[cache]`. |
 | `BOBO_OPENER` | Command for `x`. See `[general]`. |
 | `BOBO_ORG_FILETAGS` | Tags for `#+filetags:` in Org exports, such as `web,research`. Default `:web:`. |
+| `BOBO_ORG_PROTOCOL` | Org protocol endpoint: `roam-ref` or `capture`. See `[general]`. |
+| `BOBO_ORG_PROTOCOL_TEMPLATE` | Org protocol template key. See `[general]`. |
 | `BOBO_ORG_SETUPFILE` | Path for `#+SETUPFILE:` in Org exports. Unset omits the line. |
 | `BOBO_PDF_LAYOUT` | `true` keeps PDF columns. See `[general]`. |
 | `BOBO_PDFTOTEXT` | The `pdftotext` program to run. Default `pdftotext` on `PATH`. |

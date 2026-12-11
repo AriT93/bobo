@@ -185,8 +185,13 @@ can be set as
 and adds the link or page at point to the tour. Its capture command saves
 an Org export to
 .B org\-roam\-directory
-and updates the org-roam database when org-roam is loaded. bobo does not
-handle org-protocol links.
+and updates the org-roam database when org-roam is loaded. bobo sends page
+and visual selections to org-protocol through emacsclient;
+see the guide.
+.PP
+The general config keys org_protocol and org_protocol_template choose the
+endpoint and template. BOBO_ORG_PROTOCOL and BOBO_ORG_PROTOCOL_TEMPLATE
+override them.
 .PP
 Files ending in
 .B .diff
@@ -222,7 +227,8 @@ to step through range commits, or through a local file's commits after
 .BR D .
 The
 .B D
-key opens local working changes or file history on a GitHub or Forgejo file page, while
+key opens local working changes or file history on a GitHub or Forgejo file
+page, while
 .B gl
 opens file history and
 .B gb
@@ -290,6 +296,422 @@ PDFs need
 and
 .BR pdfinfo (1)
 from Poppler.
+.SH KEYS
+.SS Open and move between pages
+.TP
+.B ctrl+t
+Open a new tab with the URL prompt. `esc` closes an empty tab.
+.TP
+.B I
+Open the selected link in a background tab. In the `f` prompt, or after
+typing a link number, `shift+enter` or `alt+enter` opens the match in a
+background tab. Use `alt+enter` where the terminal or multiplexer does not
+pass `shift+enter` through.
+.TP
+.B shift+enter
+Open the selected link in a background tab. In the `f` prompt, or after
+typing a link number, `shift+enter` or `alt+enter` opens the match in a
+background tab. Use `alt+enter` where the terminal or multiplexer does not
+pass `shift+enter` through.
+.TP
+.B alt+enter
+Open the selected link in a background tab. In the `f` prompt, or after
+typing a link number, `shift+enter` or `alt+enter` opens the match in a
+background tab. Use `alt+enter` where the terminal or multiplexer does not
+pass `shift+enter` through.
+.TP
+.B d
+Close the current tab.
+.TP
+.B u
+Reopen the last closed tab.
+.TP
+.B z
+Move to the next or previous tab.
+.TP
+.B Z
+Move to the next or previous tab.
+.TP
+.B alt+1
+Select a tab by number.
+.TP
+.B alt+9
+Select a tab by number.
+.TP
+.B o
+Open a URL, existing file or directory, or search.
+.TP
+.B gh
+Go to the configured home page (`home:` by default).
+.TP
+.B O
+Open, with the current URL filled in.
+.TP
+.B ctrl+l
+Open, with the current URL filled in.
+.TP
+.B ↑
+Pick a history match. `enter` opens it.
+.TP
+.B ↓
+Pick a history match. `enter` opens it.
+.TP
+.B tab
+Pick a history match. `enter` opens it.
+.TP
+.B o
+Pick a history match. `enter` opens it.
+.TP
+.B H
+Back. The page comes from memory.
+.TP
+.B backspace
+Back. The page comes from memory.
+.TP
+.B L
+Forward.
+.TP
+.B B
+Sign in on the current page in visible Chrome. Requires a persistent
+profile. Closing Chrome reloads the page in bobo.
+.TP
+.B R
+Fetch a fresh copy. In the feed reader, refresh every subscription.
+.TP
+.B T
+Follow live page changes. Press again or `esc` to stop.
+.TP
+.B r
+Toggle reader and page view. For Markdown, Org, source code and diffs,
+toggle formatted content and raw text; for forge URLs, toggle the forge page
+and diff view; for PDFs, toggle reflowed text and kept columns.
+.TP
+.B J
+In a pull request, open the next or previous commit. On the overview, `J`
+starts at the first and `K` at the last.
+.TP
+.B K
+In a pull request, open the next or previous commit. On the overview, `J`
+starts at the first and `K` at the last.
+.TP
+.B p
+Pick all changes, a commit, or changes since a pushed version. Type to
+filter and press `enter`.
+.TP
+.B X
+Hand off a PR review to `gh pr review` on GitHub, or open the PR files page
+in the browser. bobo does not post reviews or comments.
+.TP
+.B A
+Open the Wayback copy of the selected link or the current page.
+.TP
+.B esc
+Cancel a load or live/sign\-in watch. Clear the selection.
+.TP
+.B ]]
+Follow the next or previous page. Press the bracket twice within 500 ms. In
+a PDF, jump to the next or previous page heading.
+.TP
+.B [[
+Follow the next or previous page. Press the bracket twice within 500 ms. In
+a PDF, jump to the next or previous page heading.
+.TP
+.B ]]
+Jump to the next or previous file.
+.TP
+.B [[
+Jump to the next or previous file.
+.TP
+.B }
+Jump to the next or previous change hunk.
+.TP
+.B {
+Jump to the next or previous change hunk.
+.TP
+.B F
+Pick a file by typing to filter, then press `enter`.
+.TP
+.B s
+Toggle split and unified layout.
+.TP
+.B W
+Hide or show whitespace\-only changes.
+.TP
+.B J
+Next or previous commit in a local git range, or in a file's history after
+`D`.
+.TP
+.B K
+Next or previous commit in a local git range, or in a file's history after
+`D`.
+.TP
+.B p
+Pick a commit or version when available.
+.TP
+.B D
+Show local file or repository changes, or forge history on a forge file
+page. On a directory page, show all repository changes.
+.TP
+.B gl
+Open local file history, or history for the current directory.
+.TP
+.B gc
+Send the current web page to an org\-protocol capture template.
+.SS Scroll
+.TP
+.B j
+Scroll one line.
+.TP
+.B k
+Scroll one line.
+.TP
+.B ↑
+Scroll one line.
+.TP
+.B ↓
+Scroll one line.
+.TP
+.B space
+Page down, page up.
+.TP
+.B b
+Page down, page up.
+.TP
+.B ctrl+d
+Half a page down, up.
+.TP
+.B ctrl+u
+Half a page down, up.
+.TP
+.B g
+Top, bottom.
+.TP
+.B G
+Top, bottom.
+.TP
+.B +
+Widen or narrow the text by 4 columns.
+.TP
+.B \-
+Widen or narrow the text by 4 columns.
+.TP
+.B =
+Reset to the startup width.
+.TP
+.B c
+Toggle centered text.
+.SS Links and controls
+.TP
+.B tab
+Select the next or previous link or control.
+.TP
+.B shift+tab
+Select the next or previous link or control.
+.TP
+.B ]
+Same as `tab` and `shift+tab`.
+.TP
+.B [
+Same as `tab` and `shift+tab`.
+.TP
+.B enter
+Open the selected link or activate the control.
+.TP
+.B f
+Follow by number, or filter links by text or URL.
+.TP
+.B tab
+Select a match. `enter` opens it. `esc` cancels.
+.TP
+.B ↑
+Select a match. `enter` opens it. `esc` cancels.
+.TP
+.B ↓
+Select a match. `enter` opens it. `esc` cancels.
+.TP
+.B f
+Select a match. `enter` opens it. `esc` cancels.
+.TP
+.B y
+Copy the selected link, or the page URL.
+.TP
+.B *
+Toggle a bookmark for the current page, or remove the selected bookmark on
+`home:` or `bookmarks:`.
+.TP
+.B x
+Open the selected link or page URL with `BOBO_OPENER`.
+.TP
+.B t
+Queue links for the tour: `3`, `3\-5`, `3,7`, or `*` for all.
+.TP
+.B .\&
+Open the next tour item and remove it from the tour.
+.SS Find
+.TP
+.B /
+Find on the page.
+.TP
+.B n
+Next and previous match.
+.TP
+.B N
+Next and previous match.
+.SS Capture and save
+.TP
+.B E
+Export the view as Org.
+.TP
+.B C
+Export as Org and open it in Emacs. Needs `BOBO_EMACSCLIENT`.
+.TP
+.B U
+Open the source as served by the server.
+.TP
+.B \e
+Switch between served source and captured DOM. `/` searches either view.
+.TP
+.B S
+Save the captured DOM as HTML. bobo asks for the path.
+.TP
+.B i
+Page info: URL, canonical URL, date, word count, status and feeds.
+.TP
+.B a
+Subscribe to that feed.
+.TP
+.B y
+Copy the feed URL, or run the external subscribe command.
+.TP
+.B s
+Copy the feed URL, or run the external subscribe command.
+.TP
+.B m
+In the feed reader, toggle the selected entry's read state; `M` asks before
+marking the shown entries read.
+.TP
+.B M
+In the feed reader, toggle the selected entry's read state; `M` asks before
+marking the shown entries read.
+.TP
+.B !
+Run a command from `[commands]`. `ctrl+c` stops a running command.
+.TP
+.B 1\-9
+Run a command from `[commands]`. `ctrl+c` stops a running command.
+.SS Visual mode
+.TP
+.B v
+Show a cursor. In cursor mode, start a character selection at the cursor. In
+a character selection, drop it.
+.TP
+.B V
+Start a whole\-line selection, from reading or from the cursor. In a line
+selection, drop it.
+.TP
+.B esc
+Drop the selection and keep the cursor. With no selection, leave cursor
+mode.
+.TP
+.B h
+Move the cursor by character or line.
+.TP
+.B j
+Move the cursor by character or line.
+.TP
+.B k
+Move the cursor by character or line.
+.TP
+.B l
+Move the cursor by character or line.
+.TP
+.B w
+Move by word.
+.TP
+.B b
+Move by word.
+.TP
+.B e
+Move by word.
+.TP
+.B 0
+Move to the start or end of the line.
+.TP
+.B $
+Move to the start or end of the line.
+.TP
+.B gg
+Move to the top or bottom.
+.TP
+.B G
+Move to the top or bottom.
+.TP
+.B ctrl+d
+Move by half a page.
+.TP
+.B ctrl+u
+Move by half a page.
+.TP
+.B /
+Move to a find match.
+.TP
+.B gd
+In source code, go to the definition of the symbol under the cursor. In
+normal mode it uses the first visible source line; in cursor mode it uses
+the cursor. Needs a language server (see the guide). `H` returns.
+.TP
+.B gr
+In source code, show references to the symbol under the cursor, grouped by
+file. Follow a numbered result to open its line; `H` returns. Needs a
+language server.
+.TP
+.B gb
+In a local source file or local git diff, open the commit that last changed
+the line.
+.TP
+.B y
+Copy the selection as text. Needs a selection.
+.TP
+.B Y
+Copy it as an Org quote.
+.TP
+.B M
+Copy it as a Markdown quote.
+.TP
+.B a
+Append it as an Org quote to the inbox file.
+.TP
+.B c
+Send the selection to an org\-protocol capture template as its body.
+.SS Prompts and forms
+.TP
+.B paste
+Insert into the open prompt. With no prompt open, an `http` or `https` URL
+opens.
+.TP
+.B enter
+Fill and submit a form field. In a textarea, add a newline.
+.TP
+.B ctrl+s
+Fill the field without submitting.
+.TP
+.B ctrl+enter
+Submit a textarea.
+.TP
+.B P
+Log in with the configured password manager. bobo fills and submits the
+form.
+.TP
+.B ctrl+w
+Switch between a sign\-in popup and the page that opened it. `[popup]` in
+the status line marks the popup.
+.SS Help and quit
+.TP
+.B ?
+Toggle this help.
+.TP
+.B q
+Quit.
 .SH OPTIONS
 .SS Reading
 .TP
@@ -551,6 +973,12 @@ Disk cache age.
 .TP
 .B BOBO_OPENER
 Command that x runs with the URL as its last argument.
+.TP
+.B BOBO_ORG_PROTOCOL
+Org protocol endpoint: roam-ref or capture (default roam-ref).
+.TP
+.B BOBO_ORG_PROTOCOL_TEMPLATE
+Org protocol template key (default r).
 .TP
 .B BOBO_ORG_FILETAGS
 Tags for #+filetags: in Org exports (default :web:).

@@ -6,10 +6,60 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
+
+func TestManKeysCoverKeyReference(t *testing.T) {
+	root := filepath.Join("..", "..")
+	doc, err := os.ReadFile(filepath.Join(root, "docs", "keys.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	man, err := os.ReadFile(filepath.Join(root, "packaging", "deb", "bobo.1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	section := string(man)
+	a := strings.Index(section, ".SH KEYS\n")
+	if a < 0 {
+		t.Fatal("missing .SH KEYS")
+	}
+	section = section[a+len(".SH KEYS\n"):]
+	if b := strings.Index(section, ".SH "); b >= 0 {
+		section = section[:b]
+	}
+	keys := map[string]bool{}
+	re := regexp.MustCompile("`([^`]+)`")
+	for _, line := range strings.Split(string(doc), "\n") {
+		if !strings.HasPrefix(line, "|") {
+			continue
+		}
+		cols := strings.Split(line, "|")
+		if len(cols) < 3 {
+			continue
+		}
+		for _, m := range re.FindAllStringSubmatch(cols[1], -1) {
+			for _, key := range strings.Split(m[1], ", ") {
+				keys[strings.Trim(key, " `")] = true
+			}
+		}
+	}
+	for key := range keys {
+		roffKey := strings.ReplaceAll(key, "\\", "\\e")
+		roffKey = strings.ReplaceAll(roffKey, "-", "\\-")
+		if key == "." {
+			roffKey = ".\\&"
+		}
+		if !strings.Contains(section, ".B "+roffKey+"\n") {
+			t.Errorf("key %q from docs/keys.md missing from man KEYS", key)
+		}
+	}
+}
 
 const lsRoff = `.Dd March 1, 2024
 .Dt LS 1
