@@ -14,7 +14,7 @@ func TestSeparateTargetsKeepIndependentPagesAndLiveChanges(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/root", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "<p>root page</p>") })
 	mux.HandleFunc("/child", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `<p id="state">waiting</p><script>setTimeout(()=>document.querySelector('#state').textContent='background changed',300)</script>`)
+		fmt.Fprint(w, `<p id="state">waiting</p><script>let i=0;setInterval(()=>document.querySelector('#state').textContent='background changed '+(++i),300)</script>`)
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
