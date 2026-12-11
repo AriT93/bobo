@@ -23,12 +23,6 @@ func installManPage(manRoot string, getenv func(string) string) (string, error) 
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	if err := os.Chmod(manRoot, 0o755); err != nil {
-		return "", err
-	}
-	if err := os.Chmod(dir, 0o755); err != nil {
-		return "", err
-	}
 	path := filepath.Join(dir, "bobo.1")
 	f, err := os.CreateTemp(dir, ".bobo.1-*")
 	if err != nil {
