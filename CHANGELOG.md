@@ -10,7 +10,6 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `bobo -man` prints the embedded manual page, and `bobo -install-man` installs it for `man bobo`.
-
 - A `home:` start page with bookmarks, unread feeds, queued tour stops and recent history; `bookmarks:` lists saved pages, and `*` toggles bookmarks.
 - `[general] home` configures the start page and `gh` destination.
 - A Bobo doll icon. The Debian package installs it with a desktop entry, and the macOS installer shows it.

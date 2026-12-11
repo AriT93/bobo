@@ -20,7 +20,7 @@ func TestManKeysCoverKeyReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	man, err := os.ReadFile(filepath.Join(root, "packaging", "deb", "bobo.1"))
+	man, err := os.ReadFile(filepath.Join(root, "man", "bobo.1"))
 	if err != nil {
 		t.Fatal(err)
 	}
