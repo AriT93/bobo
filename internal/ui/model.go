@@ -1833,6 +1833,11 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	mode := m.keyMode()
+	return m.dispatchMapped(mode, msg.String(), msg, func(mm Model) (tea.Model, tea.Cmd) { return mm.updateKeyLegacy(msg) })
+}
+
+func (m Model) updateKeyLegacy(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 	if m.feedConfirm {
 		m.feedConfirm = false
@@ -1894,85 +1899,16 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	if len(m.pendingSeq) > 0 && m.pendingSeq[0] == "," {
-		m.pendingSeq = nil
-		if key == "?" {
-			m.saveOverlayY()
-			m.showHelp = true
-			m.refresh()
-			m.vp.GotoTop()
-			return m, nil
-		}
-		m.setStatus("", false)
-		return m.updateKey(msg)
-	}
-	if key == "," && !m.visual.active {
-		m.pendingSeq = []string{","}
-		m.setStatus(",: ?: help", false)
-		return m, nil
-	}
-	if key == "esc" && len(m.pendingSeq) > 0 {
-		m.pendingSeq = nil
-		m.setStatus("", false)
-		return m, nil
-	}
-	if len(m.pendingSeq) > 0 && m.pendingSeq[0] == "g" {
-		m.pendingSeq = nil
-		if key == "c" {
-			return m, m.orgProtocolCapture("", false)
-		}
-		if key == "h" {
-			return m, m.load(m.cfg.Home, false)
-		}
-		if key == "d" && m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source {
-			m.ensureSourceCursor()
-			return m, m.gotoDefinition()
-		}
-		if key == "r" && m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Source {
-			m.ensureSourceCursor()
-			return m, m.gotoReferences()
-		}
-		if key == "l" {
-			return m, m.localGitURL(true)
-		}
-		if key == "g" {
-			m.vp.GotoTop()
-			return m, nil
-		}
-		m.setStatus("", false)
-		return m.updateKey(msg)
-	}
 	if key == "d" && !m.visual.active {
 		return m, m.closeTab()
 	}
-	if key == "g" && !m.visual.active {
-		m.pendingSeq = []string{"g"}
-		m.vp.GotoTop()
-		return m, nil
-	}
-	if len(m.pendingSeq) > 0 && m.pendingSeq[0] == "!" {
-		m.pendingSeq = nil
-		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
-			return m, m.runSlot(int(key[0] - '0'))
-		}
-		m.setStatus("", false)
-		return m, nil
-	}
 	if m.showInfo && key != "ctrl+c" {
-		return m.updateInfo(key)
+		return m.updateInfoLegacy(key)
 	}
 	if !m.showHelp {
 		switch key {
 		case "|":
 			return m, m.startPipe()
-		case "!":
-			if len(m.cfg.Commands) == 0 {
-				m.setStatus("no [commands] in the config file", true)
-				return m, nil
-			}
-			m.pendingSeq = []string{"!"}
-			m.setStatus("! 1-9 runs a command (? lists them)", false)
-			return m, nil
 		}
 	}
 	if !m.showHelp {
@@ -1986,7 +1922,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	if m.visual.active {
-		return m.updateVisual(key)
+		return m.updateVisualLegacy(key)
 	}
 	if m.showHelp {
 		switch key {

@@ -142,6 +142,10 @@ func (m Model) followMatches() []render.Link {
 }
 
 func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	return m.dispatchMapped(modeFollow, msg.String(), msg, func(mm Model) (tea.Model, tea.Cmd) { return mm.updateFollowLegacy(msg) })
+}
+
+func (m Model) updateFollowLegacy(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "shift+enter", "alt+enter":
 		matches := m.followMatches()

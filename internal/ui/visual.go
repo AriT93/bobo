@@ -149,6 +149,11 @@ func (m *Model) selectionText() string {
 }
 
 func (m Model) updateVisual(key string) (tea.Model, tea.Cmd) {
+	msg := tea.KeyPressMsg{}
+	return m.dispatchMapped(modeVisual, key, msg, func(mm Model) (tea.Model, tea.Cmd) { return mm.updateVisualLegacy(key) })
+}
+
+func (m Model) updateVisualLegacy(key string) (tea.Model, tea.Cmd) {
 	v := &m.visual
 	p := &v.cursor
 	plain := m.cur.res.Plain
