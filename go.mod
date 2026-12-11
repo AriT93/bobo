@@ -16,14 +16,14 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/chromedp/cdproto v0.161.6
-	github.com/chromedp/chromedp v0.24.6
+	github.com/chromedp/chromedp v0.24.8
 	github.com/mattn/go-runewidth v0.0.32
 	github.com/niklasfasching/go-org v1.9.1
 	github.com/xo/terminfo v1.3.1
 	github.com/yuin/goldmark/v2 v2.1.17
 	golang.org/x/crypto v0.61.0
 	golang.org/x/image v0.49.0
-	golang.org/x/net v0.64.0
+	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
 )
 
