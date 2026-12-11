@@ -21,7 +21,7 @@ const (
 	modeHelp    = "help"
 )
 
-type commandHandler func(Model, string, string, tea.KeyPressMsg) (tea.Model, tea.Cmd)
+type commandHandler func(Model, string, string) (tea.Model, tea.Cmd)
 type uiKeymap struct {
 	mapping  *keymap.Map
 	commands map[string]commandHandler
@@ -196,9 +196,9 @@ func buildUIKeymap() *uiKeymap {
 	commands := make(map[string]commandHandler)
 	for _, c := range uiKeyCommands() {
 		id := c.ID
-		commands[id] = func(m Model, mode, key string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-			legacy := func(mm Model) (tea.Model, tea.Cmd) { return mm.dispatchLegacy(mode, key, msg) }
-			return m.runMappedCommand(mode, id, key, msg, legacy)
+		commands[id] = func(m Model, mode, key string) (tea.Model, tea.Cmd) {
+			legacy := func(mm Model) (tea.Model, tea.Cmd) { return mm.dispatchCommand(mode, key) }
+			return m.runMappedCommand(mode, id, key, legacy)
 		}
 	}
 	return &uiKeymap{mapping: mapping, commands: commands}
@@ -208,16 +208,16 @@ func currentUIKeymap() *uiKeymap {
 	return defaultUIKeymap
 }
 
-func (m Model) dispatchLegacy(mode, key string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+func (m Model) dispatchCommand(mode, key string) (tea.Model, tea.Cmd) {
 	switch mode {
 	case modeVisual:
 		return m.updateVisualLegacy(key)
 	case modeInfo:
 		return m.updateInfoLegacy(key)
 	case modeFollow:
-		return m.updateFollowLegacy(msg)
+		return m.updateFollowCommand(key)
 	default:
-		return m.updateKeyString(key, msg)
+		return m.updateKeyString(key)
 	}
 }
 
@@ -284,7 +284,7 @@ func (m Model) dispatchMapped(mode, key string, msg tea.KeyPressMsg, legacy func
 	if h == nil {
 		model, cmd = legacy(m)
 	} else {
-		model, cmd = h(m, effectiveMode, key, msg)
+		model, cmd = h(m, effectiveMode, key)
 	}
 	if result.More {
 		if mm, ok := model.(Model); ok {
@@ -328,7 +328,7 @@ func (m Model) sequenceHint(mode string, pending []string) string {
 	return b.String()
 }
 
-func (m Model) runMappedCommand(mode, id, key string, msg tea.KeyPressMsg, legacy func(Model) (tea.Model, tea.Cmd)) (tea.Model, tea.Cmd) {
+func (m Model) runMappedCommand(mode, id, key string, legacy func(Model) (tea.Model, tea.Cmd)) (tea.Model, tea.Cmd) {
 	switch id {
 	case "palette.open":
 		cmd := m.openPalette(mode)

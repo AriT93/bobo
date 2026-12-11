@@ -1848,10 +1848,10 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateKeyLegacy(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	return m.updateKeyString(msg.String(), msg)
+	return m.updateKeyString(msg.String())
 }
 
-func (m Model) updateKeyString(key string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateKeyString(key string) (tea.Model, tea.Cmd) {
 	if m.feedConfirm {
 		m.feedConfirm = false
 		if key == "y" {

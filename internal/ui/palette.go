@@ -208,5 +208,5 @@ func (m Model) runPaletteCommand(mode, id string) (tea.Model, tea.Cmd) {
 	if h == nil {
 		return m, nil
 	}
-	return h(m, mode, key, tea.KeyPressMsg{})
+	return h(m, mode, key)
 }

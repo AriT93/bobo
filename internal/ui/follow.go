@@ -146,7 +146,15 @@ func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateFollowLegacy(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch msg.String() {
+	return m.updateFollowKey(msg.String(), &msg)
+}
+
+func (m Model) updateFollowCommand(key string) (tea.Model, tea.Cmd) {
+	return m.updateFollowKey(key, nil)
+}
+
+func (m Model) updateFollowKey(key string, msg *tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch key {
 	case "shift+enter", "alt+enter":
 		matches := m.followMatches()
 		if len(matches) == 0 {
@@ -194,14 +202,17 @@ func (m Model) updateFollowLegacy(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		count := len(m.followMatches())
 		if count > 0 {
 			delta := 1
-			if msg.String() == "shift+tab" || msg.String() == "up" {
+			if key == "shift+tab" || key == "up" {
 				delta = -1
 			}
 			m.followCursor = (m.followCursor + delta + count) % count
 		}
 		return m, nil
 	}
-	return m, m.editInput(msg)
+	if msg != nil {
+		return m, m.editInput(*msg)
+	}
+	return m, nil
 }
 
 func (m *Model) editInput(msg tea.Msg) tea.Cmd {
