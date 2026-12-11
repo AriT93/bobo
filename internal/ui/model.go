@@ -1021,7 +1021,7 @@ func (m *Model) refresh() {
 		return
 	}
 	if m.showHelp {
-		m.vp.SetContentLines(indent(strings.Split(helpText+m.commandHelp(), "\n")))
+		m.vp.SetContentLines(indent(strings.Split(m.runtimeHelp()+m.commandHelp(), "\n")))
 		return
 	}
 	if m.showInfo {

@@ -378,3 +378,66 @@ func (m Model) runMappedCommand(mode, id, key string, msg tea.KeyPressMsg, legac
 	}
 	return legacy(m)
 }
+
+func (m Model) runtimeHelp() string {
+	km := currentUIKeymap().mapping
+	groupOrder := make([]string, 0)
+	for _, command := range uiKeyCommands() {
+		if !containsString(groupOrder, command.Group) {
+			groupOrder = append(groupOrder, command.Group)
+		}
+	}
+	byCommand := make(map[string][]string)
+	for _, binding := range km.AllBindings() {
+		label := strings.Join(binding.Keys, " ")
+		if binding.Mode != modeReading {
+			label = "[" + binding.Mode + "] " + label
+		}
+		if !containsString(byCommand[binding.Command], label) {
+			byCommand[binding.Command] = append(byCommand[binding.Command], label)
+		}
+	}
+	var b strings.Builder
+	b.WriteString("Keys\n\n")
+	for _, group := range groupOrder {
+		b.WriteString(group + "\n")
+		for _, command := range uiKeyCommands() {
+			if command.Group != group {
+				continue
+			}
+			keys := byCommand[command.ID]
+			if len(keys) == 0 {
+				continue
+			}
+			b.WriteString("  " + strings.Join(keys, ", ") + "  " + command.Desc + "  [" + command.ID + "]\n")
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString(helpFooter)
+	return b.String()
+}
+
+func containsString(xs []string, want string) bool {
+	for _, x := range xs {
+		if x == want {
+			return true
+		}
+	}
+	return false
+}
+
+const helpFooter = `Input that is not a URL or file opens a web search.
+"wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
+Markdown and Org format headings, tables and code. -colors controls highlighting.
+PDFs need Poppler. Use -pdf-layout to keep columns.
+Reopened pages resume where you stopped; -private turns history off.
+Supporting terminals show page loading and can reopen the last page after restart.
+Set [general] terminal_status = false to turn terminal reports off.
+A [rule: …] label shows the matching [[site]] rule from config.toml.
+
+CLI dumps
+  -dump -format md    unwrapped Markdown with numbered link references
+  -dump -format html  the captured DOM after scripts; -select limits it
+  -dump -json         Markdown, plain text, links, and page metadata
+  -max-chars N        cap each dump body at a line boundary
+  -offset K           resume at a character offset`

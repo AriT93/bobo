@@ -148,3 +148,48 @@ func (m *Map) Commands() []Command {
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
 }
+
+// Modes returns the registered mode names in stable order.
+func (m *Map) Modes() []string {
+	out := make([]string, 0, len(m.modes))
+	for mode := range m.modes {
+		out = append(out, mode)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Bindings returns every fully expanded binding for mode in key-sequence order.
+func (m *Map) Bindings(mode string) []Binding {
+	root := m.modes[mode]
+	if root == nil {
+		return nil
+	}
+	var out []Binding
+	var walk func(*node, []string)
+	walk = func(n *node, prefix []string) {
+		if n.command != "" {
+			out = append(out, Binding{Mode: mode, Keys: append([]string(nil), prefix...), Command: n.command})
+		}
+		keys := make([]string, 0, len(n.children))
+		for key := range n.children {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			walk(n.children[key], append(append([]string(nil), prefix...), key))
+		}
+	}
+	walk(root, nil)
+	sort.Slice(out, func(i, j int) bool { return strings.Join(out[i].Keys, " ") < strings.Join(out[j].Keys, " ") })
+	return out
+}
+
+// AllBindings returns all bindings in stable mode and key-sequence order.
+func (m *Map) AllBindings() []Binding {
+	var out []Binding
+	for _, mode := range m.Modes() {
+		out = append(out, m.Bindings(mode)...)
+	}
+	return out
+}
