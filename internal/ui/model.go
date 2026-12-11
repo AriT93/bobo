@@ -1894,6 +1894,28 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if len(m.pendingSeq) > 0 && m.pendingSeq[0] == "," {
+		m.pendingSeq = nil
+		if key == "?" {
+			m.saveOverlayY()
+			m.showHelp = true
+			m.refresh()
+			m.vp.GotoTop()
+			return m, nil
+		}
+		m.setStatus("", false)
+		return m.updateKey(msg)
+	}
+	if key == "," && !m.visual.active {
+		m.pendingSeq = []string{","}
+		m.setStatus(",: ?: help", false)
+		return m, nil
+	}
+	if key == "esc" && len(m.pendingSeq) > 0 {
+		m.pendingSeq = nil
+		m.setStatus("", false)
+		return m, nil
+	}
 	if len(m.pendingSeq) > 0 && m.pendingSeq[0] == "g" {
 		m.pendingSeq = nil
 		if key == "c" {
