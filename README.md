@@ -1,5 +1,7 @@
 # bobo
 
+<img src="packaging/icons/bobo-128.png" alt="bobo icon: a Bobo doll" width="96" align="right">
+
 A keyboard-driven terminal browser that opens pages in reader mode.
 JavaScript runs in headless Chromium. Readability extracts the article.
 A page view keeps navigation and link lists for search results and

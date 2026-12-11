@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=bobo
+GenericName=Terminal Web Browser
+Comment=Read web pages in the terminal in reader mode
+Exec=bobo %u
+Icon=bobo
+Terminal=true
+Categories=Network;WebBrowser;ConsoleOnly;
+Keywords=browser;web;reader;rss;terminal;
