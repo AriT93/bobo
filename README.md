@@ -47,7 +47,7 @@ The package depends on `chromium`, `chromium-browser`,
 `google-chrome-stable` or `chrome-headless-shell`. It suggests
 `1password-cli`. It installs the `bobo(1)` man page.
 
-Fedora RPM, for x86_64 or aarch64 (build with Go and Docker):
+Fedora RPM, for x86_64 or aarch64 (build with Go):
 
 ```sh
 version=$(packaging/version.sh)
