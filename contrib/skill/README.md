@@ -1,22 +1,23 @@
 # bobo agent skill
 
-This portable skill teaches Claude Code, claude.ai and Codex to use bobo for
-reading web pages and documents. The skill needs `bobo` on `PATH`; see
-[SKILL.md](bobo/SKILL.md) for browser and optional PDF/man-page requirements.
+This skill teaches coding agents such as Claude Code and Codex to use bobo for
+reading web pages and documents. The agent needs a shell with `bobo` on `PATH`
+and Chrome or Chromium installed. PDFs need Poppler, and man pages need mandoc
+or groff.
 
 ## Install
 
 For Claude Code, copy `bobo/` to `~/.claude/skills/bobo/`, or to
-`.claude/skills/bobo/` in a project. For claude.ai, upload the `bobo/`
-directory as a skill.
+`.claude/skills/bobo/` in a project.
 
 For Codex, copy `bobo/` to `~/.agents/skills/bobo/`, or to
 `.agents/skills/bobo/` in a project. Codex discovers skills in those
 locations.
 
-From the repository root, this one-line command symlinks the skill for your
-user Codex installation:
+From the repository root, these commands symlink the skill for your user, so
+it follows the checkout:
 
 ```sh
+mkdir -p ~/.claude/skills && ln -s "$PWD/contrib/skill/bobo" ~/.claude/skills/bobo
 mkdir -p ~/.agents/skills && ln -s "$PWD/contrib/skill/bobo" ~/.agents/skills/bobo
 ```
