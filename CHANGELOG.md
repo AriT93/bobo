@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A Bobo doll icon. The Debian package installs it with a desktop entry, and the macOS installer shows it.
+
 ## [0.6.0] - 2026-12-10
 
 ### Added

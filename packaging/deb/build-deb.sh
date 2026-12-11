@@ -41,6 +41,15 @@ install -m 0644 "$here/copyright" "$stage/usr/share/doc/bobo/copyright"
 gzip -9n -c "$here/bobo.1" > "$stage/usr/share/man/man1/bobo.1.gz"
 chmod 0644 "$stage/usr/share/man/man1/bobo.1.gz"
 
+# Desktop entry and icons, for application menus and launchers.
+install -D -m 0644 "$here/bobo.desktop" "$stage/usr/share/applications/bobo.desktop"
+for size in 16 32 48 64 128 256 512; do
+  install -D -m 0644 "$root/packaging/icons/bobo-$size.png" \
+    "$stage/usr/share/icons/hicolor/${size}x${size}/apps/bobo.png"
+done
+install -D -m 0644 "$root/internal/brand/bobo.svg" \
+  "$stage/usr/share/icons/hicolor/scalable/apps/bobo.svg"
+
 find "$stage" -type d -exec chmod 0755 {} +
 size=$(du -sk --exclude=DEBIAN "$stage" | cut -f1)
 cat > "$stage/DEBIAN/control" <<CTL
