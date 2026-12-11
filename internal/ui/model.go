@@ -268,7 +268,7 @@ type tabState struct {
 	statusReport                    bool
 	signingIn                       bool
 	completion                      completion
-	cmdPrefix, gitPrefix            bool
+	pendingSeq                      []string
 	cmdRun                          *runningCmd
 }
 
@@ -379,10 +379,9 @@ type Model struct {
 	feedConfirm bool
 	feedUnread  int
 
-	cmdPrefix bool        // ! was pressed; a digit runs a command
-	gitPrefix bool        // g was pressed for a local-git key sequence
-	cmdRun    *runningCmd // non-interactive command in flight
-	cmdSeq    int
+	pendingSeq []string    // pending key sequence, stored per tab
+	cmdRun     *runningCmd // non-interactive command in flight
+	cmdSeq     int
 
 	pendingSource string // DOM source S will save, held while its prompt is open
 
@@ -558,7 +557,7 @@ func (m *Model) saveTab() {
 	t.pendingSource, t.prompts, t.prompt = m.pendingSource, m.prompts, m.prompt
 	t.authReq, t.authQueue, t.authUser, t.authPass, t.authNote = m.authReq, m.authQueue, m.authUser, m.authPass, m.authNote
 	t.statusReport, t.signingIn, t.completion = m.statusReport, m.signingIn, m.compl
-	t.cmdPrefix, t.gitPrefix = m.cmdPrefix, m.gitPrefix
+	t.pendingSeq = append([]string(nil), m.pendingSeq...)
 	t.cmdRun = m.cmdRun
 }
 
@@ -593,7 +592,7 @@ func (m *Model) restoreTab(i int) {
 	m.pendingSource, m.prompts, m.prompt = t.pendingSource, t.prompts, t.prompt
 	m.authReq, m.authQueue, m.authUser, m.authPass, m.authNote = t.authReq, t.authQueue, t.authUser, t.authPass, t.authNote
 	m.statusReport, m.signingIn, m.compl = t.statusReport, t.signingIn, t.completion
-	m.cmdPrefix, m.gitPrefix = t.cmdPrefix, t.gitPrefix
+	m.pendingSeq = append([]string(nil), t.pendingSeq...)
 	m.cmdRun = t.cmdRun
 	m.rerender()
 	m.vp.SetYOffset(t.y)
@@ -1895,8 +1894,8 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	if m.gitPrefix {
-		m.gitPrefix = false
+	if len(m.pendingSeq) > 0 && m.pendingSeq[0] == "g" {
+		m.pendingSeq = nil
 		if key == "c" {
 			return m, m.orgProtocolCapture("", false)
 		}
@@ -1925,12 +1924,12 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, m.closeTab()
 	}
 	if key == "g" && !m.visual.active {
-		m.gitPrefix = true
+		m.pendingSeq = []string{"g"}
 		m.vp.GotoTop()
 		return m, nil
 	}
-	if m.cmdPrefix {
-		m.cmdPrefix = false
+	if len(m.pendingSeq) > 0 && m.pendingSeq[0] == "!" {
+		m.pendingSeq = nil
 		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
 			return m, m.runSlot(int(key[0] - '0'))
 		}
@@ -1949,7 +1948,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.setStatus("no [commands] in the config file", true)
 				return m, nil
 			}
-			m.cmdPrefix = true
+			m.pendingSeq = []string{"!"}
 			m.setStatus("! 1-9 runs a command (? lists them)", false)
 			return m, nil
 		}
@@ -1957,7 +1956,7 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if !m.showHelp {
 		switch key {
 		case "+", "-", "=", "c":
-			if key == "c" && (m.visual.active || m.gitPrefix) {
+			if key == "c" && (m.visual.active || len(m.pendingSeq) > 0 && m.pendingSeq[0] == "g") {
 				break
 			}
 			cmd := m.changeReadingLayout(key)
