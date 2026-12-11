@@ -102,7 +102,7 @@ jobs:
             stage="$(mktemp -d)"
             CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
               -ldflags "-s -w -X main.version=$version" -o "$stage/bobo" ./cmd/bobo
-            install -m 0644 packaging/deb/bobo.1 "$stage/bobo.1"
+            install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 LICENSE README.md "$stage/"
             tar -C "$stage" -czf "dist/bobo-$version-linux-$arch.tar.gz" bobo bobo.1 LICENSE README.md
             rm -rf "$stage"
@@ -137,7 +137,7 @@ jobs:
             stage="$(mktemp -d)"
             CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath \
               -ldflags "-s -w -X main.version=$version" -o "$stage/bobo" ./cmd/bobo
-            install -m 0644 packaging/deb/bobo.1 "$stage/bobo.1"
+            install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 LICENSE README.md "$stage/"
             tar -C "$stage" -czf "dist/bobo-$version-darwin-$arch.tar.gz" bobo bobo.1 LICENSE README.md
             rm -rf "$stage"

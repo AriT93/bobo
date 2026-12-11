@@ -27,7 +27,7 @@ fails with "No usable sandbox!".
 Install with Go:
 
 ```sh
-go install git.turetzky.org/ari/bobo/cmd/bobo@latest
+go install git.turetzky.org/ari/bobo/cmd/bobo@latest && bobo -install-man
 ```
 
 Build from a checkout:
@@ -146,8 +146,8 @@ As root, for example in a container, add `-no-sandbox`.
   for scripts and coding agents.
 - [docs/release.md](docs/release.md): release steps and Homebrew tap notes.
 - `man bobo` after installing the Debian package or the macOS installer.
-  The tarballs carry `bobo.1`. In a checkout, `man packaging/deb/bobo.1`
-  or `bobo packaging/deb/bobo.1`.
+  The tarballs carry `bobo.1`. In a checkout, `man man/bobo.1`
+  or `bobo man/bobo.1`.
 - [docs/linux-checks.md](docs/linux-checks.md): measured performance on
   the deck. `scripts/measure.sh` reproduces it.
 - [docs/PLAN.md](docs/PLAN.md): design notes.

@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"git.turetzky.org/ari/bobo/man"
 )
 
 func init() {
@@ -220,4 +222,16 @@ func FindManPage(ctx context.Context, name, section string) (string, error) {
 		return "", fmt.Errorf("no manual entry for %s", ref)
 	}
 	return p, nil
+}
+
+// FindManPageOrBuiltin finds a system page, falling back to bobo's embedded page.
+func FindManPageOrBuiltin(ctx context.Context, name, section string) (path string, body []byte, builtIn bool, err error) {
+	path, err = FindManPage(ctx, name, section)
+	if err == nil {
+		return path, nil, false, nil
+	}
+	if strings.EqualFold(name, "bobo") && (section == "" || section == "1") {
+		return "", man.Page, true, nil
+	}
+	return "", nil, false, err
 }
