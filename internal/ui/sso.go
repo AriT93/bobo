@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"runtime"
 	"strings"
 	"time"
 
@@ -458,7 +457,7 @@ func (m Model) updateConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if start == nil {
 			start = StartDetached
 		}
-		if err := start([]string{appOpener(), p.ev.URL}); err != nil {
+		if err := start(append(externalOpener(m.cfg.Opener, appOpener(), m.cfg.LookPath), p.ev.URL)); err != nil {
 			m.setStatus("could not open the app: "+err.Error(), true)
 		} else {
 			// The page polls until the app answers.
@@ -484,12 +483,4 @@ func (m Model) updateConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.setStatus("local access not allowed", false)
 	}
 	return m, tea.Batch(cmd, m.nextPrompt())
-}
-
-// appOpener is the command that hands a link to the system.
-func appOpener() string {
-	if runtime.GOOS == "darwin" {
-		return "open"
-	}
-	return "xdg-open"
 }

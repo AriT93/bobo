@@ -335,7 +335,7 @@ func (m *Model) commandDone(msg cmdDoneMsg) {
 
 // openTarget runs the opener on the selected link or the page URL.
 func (m *Model) openTarget() tea.Cmd {
-	opener := strings.Fields(firstSet(m.cfg.Opener, os.Getenv("BOBO_OPENER")))
+	opener := externalOpener(m.cfg.Opener, "", m.cfg.LookPath)
 	if len(opener) == 0 {
 		m.setStatus("set BOBO_OPENER or general.opener (e.g. xdg-open or open), then press x", true)
 		return nil
@@ -354,7 +354,7 @@ func (m *Model) openTarget() tea.Cmd {
 }
 
 func (m *Model) runOpener(u string) tea.Cmd {
-	opener := strings.Fields(firstSet(m.cfg.Opener, os.Getenv("BOBO_OPENER")))
+	opener := externalOpener(m.cfg.Opener, "", m.cfg.LookPath)
 	if len(opener) == 0 {
 		m.setStatus("set BOBO_OPENER or general.opener (e.g. xdg-open or open), then press x", true)
 		return nil
