@@ -885,11 +885,24 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			if u, e := neturl.Parse(destination); e == nil && strings.HasSuffix(strings.TrimSuffix(u.Path, "/"), "/files") {
 				msg.fragment = "diff-file-0"
 			}
-			if !reload && !rule.Live {
+			forgeClient := m.cfg.ForgeClient
+			var forgeErr error
+			if forgeClient == nil {
+				forgeClient, forgeErr = forge.For(ctx, parsedForge.Host, m.cfg.Forge)
+			}
+			authenticated := forge.Authenticated(forgeClient) || forgeErr != nil
+			if !authenticated && !reload && !rule.Live {
 				page, err = cache.Lookup(destination, rule.WaitFor, false)
 			}
+			if authenticated {
+				cache.Delete(destination)
+			}
 			if page == nil && err == nil {
-				page, _, err = forge.Document(ctx, destination, m.cfg.Forge, m.cfg.ForgeClient)
+				if forgeErr != nil {
+					err = forgeErr
+				} else {
+					page, _, err = forge.Document(ctx, destination, m.cfg.Forge, forgeClient)
+				}
 				if err == nil && page != nil {
 					page.FetchedAt = time.Now()
 					page.HTTPStatus = 200

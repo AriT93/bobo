@@ -353,6 +353,15 @@ func (b *Browser) captureServedSource(ctx context.Context, p *Page) {
 		return
 	}
 	p.HTTPStatus, p.ResponseHeaders = r.status, r.headers
+	for k, v := range r.headers {
+		if strings.EqualFold(k, "Cache-Control") {
+			for _, directive := range strings.Split(fmt.Sprint(v), ",") {
+				if strings.EqualFold(strings.TrimSpace(strings.SplitN(directive, "=", 2)[0]), "no-store") {
+					p.CacheExcluded = true
+				}
+			}
+		}
+	}
 	if r.status == 304 {
 		return
 	}

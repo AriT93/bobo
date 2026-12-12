@@ -89,6 +89,12 @@ func run(args []string, version string) error {
 		return nil
 	case commandHistory:
 		return historyCmd(os.Stdout, os.Stderr, history.New(opts.statePath, false), opts.clearHistory)
+	case commandCachePurge:
+		if err := opts.cache.Purge(); err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, "bobo: cleared page cache")
+		return nil
 	case commandLogin:
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -727,12 +733,24 @@ func (d *dumpIO) close() {
 // load error it caused.
 func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live, fresh bool) (*browser.Page, error) {
 	if r, ok := forge.ParseURL(url); ok && r.Kind != forge.KindFile {
-		if !live {
+		client := d.forgeClient
+		var clientErr error
+		if client == nil {
+			client, clientErr = forge.For(d.context(), r.Host, d.forge)
+		}
+		authenticated := forge.Authenticated(client) || clientErr != nil
+		if authenticated {
+			d.cache.Delete(url)
+		}
+		if !authenticated && !live {
 			if p, err := d.cache.Lookup(url, waitFor, false); p != nil || err != nil {
 				return p, err
 			}
 		}
-		p, _, err := forge.Document(d.context(), url, d.forge, d.forgeClient)
+		if clientErr != nil {
+			return nil, clientErr
+		}
+		p, _, err := forge.Document(d.context(), url, d.forge, client)
 		if err == nil && p != nil {
 			p.FetchedAt = time.Now()
 			p.HTTPStatus = 200

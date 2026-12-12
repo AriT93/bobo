@@ -45,6 +45,32 @@ func TestAgeAndReload(t *testing.T) {
 	}
 }
 
+func TestExcludedCaptureDeletesExistingSnapshot(t *testing.T) {
+	p := Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxBytes: 1 << 20}
+	u := "https://example.test/private"
+	p.Save(u, "", capture(u, time.Now()))
+	excluded := capture(u, time.Now().Add(time.Second))
+	excluded.CacheExcluded = true
+	p.Save(u, "", excluded)
+	p.Offline = true
+	if _, err := p.Lookup(u, "", false); !errors.Is(err, ErrMiss) {
+		t.Fatalf("excluded stale entry remains: %v", err)
+	}
+}
+
+func TestPurgeRemovesPagesAndRedirects(t *testing.T) {
+	p := Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxBytes: 1 << 20}
+	u := "https://start.test/redirect"
+	p.Save(u, "", capture("https://end.test/page", time.Now()))
+	if err := p.Purge(); err != nil {
+		t.Fatal(err)
+	}
+	p.Offline = true
+	if _, err := p.Lookup(u, "", false); !errors.Is(err, ErrMiss) {
+		t.Fatalf("purged entry remains: %v", err)
+	}
+}
+
 func TestDiffCachePreservesForgeOverview(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "cache")
 	p := Policy{Dir: dir, MaxAge: time.Hour, MaxBytes: 1 << 20}

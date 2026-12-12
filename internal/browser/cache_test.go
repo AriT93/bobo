@@ -34,3 +34,19 @@ func TestLoadFreshBypassesChromiumCache(t *testing.T) {
 		t.Fatalf("reload reused Chromium's cache: %v %v", page, err)
 	}
 }
+
+func TestNoStoreResponseIsCacheExcluded(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, no-store")
+		_, _ = fmt.Fprint(w, "<p>private response</p>")
+	}))
+	defer srv.Close()
+	b := newTestBrowser(t)
+	p, err := b.Load(context.Background(), srv.URL, 5*time.Second, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.CacheExcluded {
+		t.Fatal("no-store response was eligible for cache")
+	}
+}

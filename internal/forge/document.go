@@ -35,6 +35,7 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 			return nil, true, err
 		}
 	}
+	authenticated := Authenticated(client)
 	start := time.Now()
 	u, _ := url.Parse(raw)
 	var body []byte
@@ -63,7 +64,9 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 				if repo, openErr := localgit.Open(ctx, dir); openErr == nil && repo.HasCommit(ctx, pr.Base.SHA) && repo.HasCommit(ctx, v.Before) && repo.HasCommit(ctx, pr.Head.SHA) {
 					entries, rangeErr := repo.RangeDiff(ctx, pr.Base.SHA+".."+v.Before, pr.Base.SHA+".."+pr.Head.SHA)
 					if rangeErr == nil {
-						return localRangeDiffPage(raw, entries), true, nil
+						page := localRangeDiffPage(raw, entries)
+						page.CacheExcluded = authenticated
+						return page, true, nil
 					}
 				}
 			}
@@ -188,7 +191,7 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 	if info.Diff != nil && r.Kind == KindCommit && r.Path != "" {
 		content = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" + html.EscapeString(info.Meta.Title) + "</title></head><body><article>\n" + info.Diff.HTML() + "</article></body></html>"
 	}
-	return &browser.Page{URL: raw, Title: meta.Title, HTML: prefix + markdownBody(content), Doc: info, Settled: true, Elapsed: time.Since(start)}, true, nil
+	return &browser.Page{URL: raw, Title: meta.Title, HTML: prefix + markdownBody(content), Doc: info, Settled: true, Elapsed: time.Since(start), CacheExcluded: authenticated}, true, nil
 }
 
 func localRangeDiffPage(raw string, entries []localgit.RangeDiffEntry) *browser.Page {

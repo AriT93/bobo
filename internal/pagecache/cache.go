@@ -149,7 +149,11 @@ func (p Policy) Lookup(requested, waitFor string, reload bool) (*browser.Page, e
 
 // Save records an eligible live capture. Cache writes are best effort.
 func (p Policy) Save(requested, waitFor string, page *browser.Page) {
-	if p.Dir == "" || p.Offline || p.MaxBytes <= 0 || page.CacheExcluded || page.Cached ||
+	if page.CacheExcluded {
+		p.Delete(requested)
+		return
+	}
+	if p.Dir == "" || p.Offline || p.MaxBytes <= 0 || page.Cached ||
 		page.HTTPStatus != 200 || page.FetchedAt.IsZero() || pagePath(requested) == "" {
 		return
 	}
@@ -224,6 +228,38 @@ func (p Policy) Save(requested, waitFor string, page *browser.Page) {
 			}
 		}
 		return p.evict(root)
+	})
+}
+
+// Delete removes the snapshot addressed by requested and any saved redirect.
+func (p Policy) Delete(requested string) {
+	if p.Dir == "" {
+		return
+	}
+	_ = p.withCache(true, func(root *os.Root) error {
+		if alias, ok := readRedirect(root, aliasPath(requested)); ok {
+			if target := pagePath(alias.FinalURL); target != "" {
+				_ = root.RemoveAll(target)
+			}
+		}
+		_ = root.RemoveAll(pagePath(requested))
+		_ = root.Remove(aliasPath(requested))
+		return nil
+	})
+}
+
+// Purge removes all cached pages and redirects while retaining the cache lock.
+func (p Policy) Purge() error {
+	if p.Dir == "" {
+		return nil
+	}
+	return p.withCache(true, func(root *os.Root) error {
+		for _, dir := range []string{"pages", "redirects"} {
+			if err := root.RemoveAll(dir); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

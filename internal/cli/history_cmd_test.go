@@ -2,12 +2,15 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/history"
+	"git.turetzky.org/ari/bobo/internal/pagecache"
 )
 
 func TestHistoryCmdListAndClear(t *testing.T) {
@@ -72,5 +75,20 @@ func TestPrivateOpensNoHistory(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 		t.Fatalf("opening history wrote %v", entries)
+	}
+}
+
+func TestCachePurgeCommand(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", dir)
+	p := pagecache.Policy{Dir: filepath.Join(dir, "bobo"), MaxBytes: 1 << 20}
+	u := "https://example.test/"
+	p.Save(u, "", &browser.Page{URL: u, HTML: "<p>cached</p>", HTTPStatus: 200, FetchedAt: time.Now()})
+	if got := exitCode(runTest([]string{"-cache-purge"})); got != 0 {
+		t.Fatalf("purge exit = %d", got)
+	}
+	p.Offline = true
+	if _, err := p.Lookup(u, "", false); !errors.Is(err, pagecache.ErrMiss) {
+		t.Fatalf("purged cache lookup: %v", err)
 	}
 }

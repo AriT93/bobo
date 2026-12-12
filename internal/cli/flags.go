@@ -36,6 +36,7 @@ const (
 	commandVersion
 	commandCompletion
 	commandHistory
+	commandCachePurge
 	commandLogin
 	commandConfig
 	commandLater
@@ -151,6 +152,7 @@ func parseOptions(args []string) (options, error) {
 		private      = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
 		historyList  = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
 		historyClear = flag.Bool("history-clear", false, "delete the history file and exit")
+		cachePurge   = flag.Bool("cache-purge", false, "delete all cached pages and exit")
 		configPath   = flag.String("config", "", "config file (default $XDG_CONFIG_HOME/bobo/config.toml; none disables it); $BOBO_CONFIG")
 		printCfg     = flag.Bool("print-config", false, "print the effective config with the source of each value, then exit")
 		later        = flag.Bool("later", false, "add the URLs (or -urls-from) to the read-later tour and exit")
@@ -230,7 +232,7 @@ func parseOptions(args []string) (options, error) {
 		return options{command: commandCompletion, completion: carapaceSpec(flag)}, nil
 	}
 	if *historyList || *historyClear {
-		if (*historyList && *historyClear) || *dump || *serve || flag.NArg() > 0 || *later || *tourStart || *tourList || *tourClear {
+		if (*historyList && *historyClear) || *dump || *serve || *cachePurge || flag.NArg() > 0 || *later || *tourStart || *tourList || *tourClear {
 			return options{}, cliError{2, fmt.Errorf("-history and -history-clear take no URL and no other mode")}
 		}
 		if *private {
@@ -241,6 +243,16 @@ func parseOptions(args []string) (options, error) {
 			return options{}, err
 		}
 		return options{command: commandHistory, statePath: path, clearHistory: *historyClear}, nil
+	}
+	if *cachePurge {
+		if flag.NArg() > 0 || *dump || *serve || *historyList || *historyClear || *later || *tourStart || *tourList || *tourClear {
+			return options{}, cliError{2, errors.New("-cache-purge takes no URL and cannot be combined with another mode")}
+		}
+		dir, err := xdgDir("XDG_CACHE_HOME", ".cache")
+		if err != nil {
+			return options{}, err
+		}
+		return options{command: commandCachePurge, cache: pagecache.Policy{Dir: filepath.Join(dir, "bobo")}}, nil
 	}
 	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
 		profile: *profile, search: *search, secretsProvider: *secretsProvider, width: *width, maxAge: *maxAge, center: *center, pdfLayout: *pdfLayout, waitLogin: *waitLogin}, os.Getenv)

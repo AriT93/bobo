@@ -125,6 +125,18 @@ type Client interface {
 	WebURL(r Ref) string
 }
 
+// Authenticated reports whether API requests use a configured credential.
+func Authenticated(c Client) bool {
+	switch v := c.(type) {
+	case *githubClient:
+		return v.token != ""
+	case *forgejoClient:
+		return v.token != ""
+	default:
+		return false
+	}
+}
+
 // HostConfig is one [forge."HOST"] table.
 type HostConfig struct {
 	Type         string   // "github" or "forgejo"; empty to detect

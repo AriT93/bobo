@@ -12,6 +12,18 @@ import (
 	"time"
 )
 
+func TestAuthenticatedClientDetection(t *testing.T) {
+	if Authenticated(newGitHub(gitHubEndpoints("github.com"), "secret", http.DefaultClient)) != true {
+		t.Fatal("GitHub token was not detected")
+	}
+	if Authenticated(newGitHub(gitHubEndpoints("github.com"), "", http.DefaultClient)) {
+		t.Fatal("anonymous GitHub client reported authenticated")
+	}
+	if !Authenticated(newForgejo("https://git.example.org/api/v1", "https://git.example.org", "secret", http.DefaultClient)) {
+		t.Fatal("Forgejo token was not detected")
+	}
+}
+
 // fakeRun replaces runCmd. A key is the command and its arguments joined by
 // spaces. A value that starts with "!" makes the command fail. It returns
 // the keys that ran, in order.

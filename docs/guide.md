@@ -666,12 +666,21 @@ fetches fresh pages by default. Both save new captures.
 - `-offline` reads cached pages of any age. bobo starts no browser and
   makes no requests. Images show as alt text.
 - `-no-cache` turns the cache off.
+- `-cache-purge` deletes all cached pages and redirects. This is useful after
+  signing out of a forge or changing accounts.
 - The status line shows the age of a cached page.
 
 bobo caches only `200` responses. It skips profile sessions, URLs with
-credentials, HTTP auth and form results. Local files and PDFs are never
-cached. The cache keeps the newest pages up to 200 MB. Set
+credentials, HTTP auth and form results. Forge pages fetched with a configured
+API token bypass cache reads and writes, and any previous snapshot for that URL
+is removed. Responses with `Cache-Control: no-store` are also removed from the
+cache. Local files and PDFs are never cached. The cache keeps the newest pages
+up to 200 MB. Set
 `max_size` under `[cache]` to change it.
+
+`-private` controls history; it does not disable the page cache. Use
+`-no-cache` to disable page cache reads and writes, or `-cache-purge` to remove
+existing page captures.
 
 ## Images and colors
 
