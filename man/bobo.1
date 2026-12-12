@@ -837,7 +837,13 @@ A flag beats an environment variable. An environment variable beats the
 config file. An empty variable counts as unset.
 .TP
 .BR BOBO_AUTH_USER ", " BOBO_AUTH_PASS
-HTTP basic auth for \-dump. Sent only to the requested URL's origin.
+HTTP basic auth for \-dump. Sent only to the requested URL's origin (in a
+batch, the first URL's), and only over HTTPS or to loopback.
+.TP
+.B BOBO_AUTH_ORIGINS
+Comma\-separated extra origins, such as https://b.example, that may also
+receive BOBO_AUTH_USER and BOBO_AUTH_PASS. List a plain http:// origin here to
+allow basic auth to it.
 .TP
 .B BOBO_CACHE_MAX_SIZE
 Disk cache size limit, such as 200MB (default 200MB).
