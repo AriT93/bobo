@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"net/url"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -155,6 +157,7 @@ func ReadOnlyCommand(ctx context.Context, dir string, args ...string) ([]byte, e
 	gitArgs = append(gitArgs, "-C", dir)
 	gitArgs = append(gitArgs, args...)
 	cmd := exec.CommandContext(ctx, "git", gitArgs...)
+	cmd.Env = procenv.WithoutNotionToken(os.Environ())
 	out, err := cmd.Output()
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {

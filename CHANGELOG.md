@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Experimental `-dump -notion` sends a page to a Notion data source after confirmation on the terminal (`-dry-run` prints the request). The token comes only from `BOBO_NOTION_TOKEN` and is removed from every child process.
 - `-dump -format obsidian` prints a Web Clipper-style note; with `[obsidian] vault` (or `-vault`) it also saves the note into the vault folder (default `Clippings`), and `open = "uri"` opens it in Obsidian.
 - A Neovim plugin in `contrib/nvim` (Neovim 0.10+): page buffers with numbered links, history, read-later, Org capture and `:BoboTerm`.
 - Experimental, unsupported Windows/amd64 release zip (build-checked only); CI now builds and vets for `GOOS=windows`.

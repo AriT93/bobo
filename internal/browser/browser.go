@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/network"
@@ -398,6 +399,7 @@ func execAllocatorOptions(opts Options) ([]chromedp.ExecAllocatorOption, string)
 	}
 
 	allocOpts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
+	allocOpts = append(allocOpts, chromedp.Env(procenv.WithoutNotionToken(os.Environ())...))
 	allocOpts = append(allocOpts,
 		chromedp.UserAgent(ua),
 		chromedp.WindowSize(1280, 2000),

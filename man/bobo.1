@@ -766,6 +766,12 @@ With \-dump \-format obsidian, the Obsidian vault to save the note in
 .BI \-vault\-folder " folder"
 With \-vault, the folder inside the vault (default Clippings).
 .TP
+.B \-notion
+With \-dump, send the page to the Notion data source in $BOBO_NOTION_DATA_SOURCE after asking for confirmation on the terminal. Experimental.
+.TP
+.B \-dry\-run
+With \-notion, print the request JSON instead of sending it.
+.TP
 .B \-serve
 Run a warm browser daemon that \-dump reuses.
 .TP
@@ -910,6 +916,18 @@ Comma-separated tags for exported notes (default clippings).
 .TP
 .B BOBO_OBSIDIAN_OPEN
 none or uri. uri opens the saved note with an obsidian:// link through the opener.
+.TP
+.B BOBO_NOTION_TOKEN
+Notion connection token for \-notion. Removed from the environment of every child process.
+.TP
+.B BOBO_NOTION_DATA_SOURCE
+Notion data source ID for \-notion.
+.TP
+.B BOBO_NOTION_TITLE_PROP
+Title property name (default Name).
+.TP
+.B BOBO_NOTION_URL_PROP
+URL property name (default URL).
 .TP
 .B BOBO_OPENER
 Command that x runs with the URL as its last argument.

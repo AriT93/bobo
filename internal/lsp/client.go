@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"io"
 	"net/textproto"
 	"os"
@@ -76,6 +77,7 @@ func Start(ctx context.Context, argv []string, root string, stderr io.Writer) (*
 		return nil, errors.New("no language server command")
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Env = procenv.WithoutNotionToken(os.Environ())
 	cmd.Dir = root
 	cmd.Stderr = stderr
 	in, err := cmd.StdinPipe()

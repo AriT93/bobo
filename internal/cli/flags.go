@@ -103,6 +103,8 @@ func parseOptions(args []string) (options, error) {
 	var (
 		blockResources = flag.Bool("block-resources", true, "block Chromium image, media and font requests")
 		jsonOut        = flag.Bool("json", false, "with -dump, emit one JSON object")
+		notionSend     = flag.Bool("notion", false, "with -dump, confirm and send the page to Notion (experimental)")
+		dryRun         = flag.Bool("dry-run", false, "with -dump -notion, print the Notion request without sending")
 		format         = flag.String("format", "plain", "with -dump, output format: plain, md, html, org, or obsidian")
 		vault          = flag.String("vault", "", "with -format obsidian, Obsidian vault path; $BOBO_OBSIDIAN_VAULT")
 		vaultFolder    = flag.String("vault-folder", "", "with -format obsidian, folder in the vault (default Clippings)")
@@ -316,6 +318,12 @@ func parseOptions(args []string) (options, error) {
 
 	if *jsonOut && !*dump {
 		return options{}, cliError{2, fmt.Errorf("-json requires -dump")}
+	}
+	if (*notionSend || *dryRun) && !*dump {
+		return options{}, cliError{2, fmt.Errorf("-notion and -dry-run require -dump")}
+	}
+	if *notionSend && (*urlsFrom != "" || len(flag.Args()) > 1) {
+		return options{}, cliError{2, fmt.Errorf("-notion accepts one URL")}
 	}
 	if (*serve && (*offline || *dump || flag.NArg() > 0 || *profile != "" || *urlsFrom != "")) || (*noServe && !*dump) {
 		return options{}, cliError{2, fmt.Errorf("-serve takes no URL, -offline, -dump or -profile; -no-serve requires -dump")}
@@ -536,6 +544,7 @@ func parseOptions(args []string) (options, error) {
 		siteRules: cfg.siteRules, siteOverrides: siteOverrides,
 		paging: dumpPaging{limit: *maxChars, offset: *offset}, requirePDF: pages != nil,
 		controls: *controls, actions: actions, waitLogin: *waitLogin,
+		notion: *notionSend, dryRun: *dryRun,
 	}
 	if !*noServe && *format != "org" && opts.profile == "" {
 		req := &warm.Request{

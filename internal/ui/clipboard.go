@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"os"
 	"os/exec"
 	"strings"
@@ -24,7 +25,9 @@ type clipCheck struct {
 func queryTmuxClipboard() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), tmuxClipboardTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "tmux", "show", "-gv", "set-clipboard").Output()
+	cmd := exec.CommandContext(ctx, "tmux", "show", "-gv", "set-clipboard")
+	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	out, err := cmd.Output()
 	return strings.TrimSpace(string(out)), err
 }
 

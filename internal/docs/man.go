@@ -6,9 +6,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"html"
 	"io"
 	"net/url"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -97,6 +99,7 @@ func convertMan(body []byte, _ *url.URL) (string, Meta, error) {
 
 func runFormatter(ctx context.Context, body []byte, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = procenv.WithoutNotionToken(os.Environ())
 	cmd.Stdin = bytes.NewReader(body)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -199,7 +202,9 @@ func ParseManURL(raw string) (name, section string, ok bool) {
 
 // manPathCommand runs man -w; a variable so tests can fake it.
 var manPathCommand = func(ctx context.Context, args ...string) ([]byte, error) {
-	return exec.CommandContext(ctx, "man", args...).Output()
+	cmd := exec.CommandContext(ctx, "man", args...)
+	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	return cmd.Output()
 }
 
 // FindManPage returns the file man(1) would show for name and an optional
