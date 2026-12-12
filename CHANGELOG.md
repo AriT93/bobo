@@ -25,6 +25,28 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - In visual mode, `c` sends the selection to org-protocol; it no longer toggles centered text there.
 - The man page covers the tour, Org export and capture, the inbox, org-roam notes and the Emacs package, lists the bookmarks file, and includes a KEYS section.
 
+### Security
+
+- Plain CLI output (feed lists, dump titles, links, batch headings and
+  errors) no longer passes terminal control sequences from pages and feeds
+  to the terminal. Raw HTML and source output is sanitized on a terminal and
+  stays byte-exact when redirected (#160).
+- `home:` dumps no longer read browsing history, including with `-private`
+  (#162).
+- Forge pages fetched with an API token and responses marked
+  `Cache-Control: no-store` are no longer kept in the page cache, and
+  fetching one removes an earlier copy. New `-cache-purge` clears the page
+  cache (#163).
+- Chromium no longer runs with `--enable-unsafe-swiftshader` (it came with
+  chromedp's `DisableGPU`). As root, bobo refuses to start Chromium without
+  its sandbox unless `-no-sandbox` is given (#164).
+- Persistent profile directories must be owned by you; bobo makes them mode
+  0700 and follows only your own symlinks. The `-log` file must be a regular
+  file owned by you, is kept at 0600 and is capped at 1 MiB per process
+  (#170).
+- Feed, resume and HTML export files are written atomically, and history and
+  inbox appends refuse links you don't own and hard-linked files (#171).
+
 ### Fixed
 
 - The man page showed a garbled character instead of the `\` key that switches source views.
