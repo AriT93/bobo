@@ -321,8 +321,10 @@ func TestProtocolVersions(t *testing.T) {
 		{ReleaseProfile: true},
 		{URLs: a, Do: "waitnav", WaitLogin: time.Minute},
 		{URLs: a, LocalAccess: []string{"https://*.okta.com"}},
+		{URLs: a, AuthUser: &pages},
+		{URLs: a, Do: "waitnav", WaitLogin: time.Minute, AuthOrigins: []string{"https://b.example"}},
 	}
-	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 9, 9}
+	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 9, 9, 10, 10}
 	for i, req := range reqs {
 		if _, err := Do(req); err != nil {
 			t.Fatal(err)
@@ -331,8 +333,27 @@ func TestProtocolVersions(t *testing.T) {
 			t.Errorf("request %d: version %d, want %d", i, got, want[i])
 		}
 	}
-	if ProtocolVersion != 9 {
+	if ProtocolVersion != 10 {
 		t.Fatalf("ProtocolVersion = %d", ProtocolVersion)
+	}
+}
+
+// A daemon refuses credentials below protocol 10, so a newer client never
+// has an older daemon apply looser Basic auth rules.
+func TestAuthFieldsNeedVersion10(t *testing.T) {
+	dir := shortDir(t)
+	start(t, Config{Dir: dir})
+	c, err := net.Dial("unix", SocketPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	user := "u"
+	b, _ := json.Marshal(Request{URLs: []string{"a"}, AuthUser: &user, ProtocolVer: 9})
+	c.Write(append(b, '\n'))
+	var resp Response
+	if err := json.NewDecoder(c).Decode(&resp); err != nil || resp.ExitCode != 2 || !strings.HasPrefix(resp.Error, "protocol version 9") {
+		t.Fatalf("v9 with credentials: %v %+v", err, resp)
 	}
 }
 

@@ -240,7 +240,7 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 	if req.ProtocolVer < 1 || req.ProtocolVer > ProtocolVersion || (req.Site != nil && req.ProtocolVer < 4) ||
 		(req.usesCache() && req.ProtocolVer < 5) || ((req.Controls || req.Do != "") && req.ProtocolVer < 7) ||
 		(req.ReleaseProfile && req.ProtocolVer < 8) ||
-		(req.usesSignIn() && req.ProtocolVer < 9) {
+		(req.usesSignIn() && req.ProtocolVer < 9) || (req.usesAuth() && req.ProtocolVer < 10) {
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -297,6 +297,11 @@ func Do(req Request) (*Response, error) {
 		req.ProtocolVer = 2
 	default:
 		req.ProtocolVer = 1
+	}
+	if req.usesAuth() {
+		// Raise any version above: an older daemon must refuse the request
+		// rather than apply its looser credential rules.
+		req.ProtocolVer = 10
 	}
 	b, err := json.Marshal(req)
 	if err != nil || len(b) > MaxRequest {

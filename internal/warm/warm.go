@@ -37,29 +37,31 @@ var ErrNoDaemon = errors.New("no warm browser daemon")
 // Request is one dump or a profile release check. Credentials are present only when the client
 // process has them in its environment, and apply only to that request.
 type Request struct {
-	URLs        []string      `json:"urls"`
-	Batch       bool          `json:"batch"`
-	Page        bool          `json:"page"`
-	Width       int           `json:"width"`
-	Timeout     time.Duration `json:"timeout"`
-	Settle      time.Duration `json:"settle"`
-	WaitFor     string        `json:"wait_for,omitempty"`
-	Archive     string        `json:"archive,omitempty"`
-	Links       bool          `json:"links"`
-	LinksOnly   bool          `json:"links_only"`
-	HasSelect   bool          `json:"has_select"`
-	Select      string        `json:"select,omitempty"`
-	JSON        bool          `json:"json"`
-	Markdown    bool          `json:"markdown,omitempty"`
-	HTML        bool          `json:"html,omitempty"`
-	MaxChars    int           `json:"max_chars,omitempty"`
-	Offset      int           `json:"offset,omitempty"`
-	AllowHeavy  bool          `json:"allow_heavy"`
-	AuthUser    *string       `json:"auth_user,omitempty"`
-	AuthPass    *string       `json:"auth_pass,omitempty"`
-	AuthOrigins []string      `json:"auth_origins,omitempty"`
-	ProtocolVer int           `json:"v"`
-	Site        *SiteOptions  `json:"site,omitempty"`
+	URLs       []string      `json:"urls"`
+	Batch      bool          `json:"batch"`
+	Page       bool          `json:"page"`
+	Width      int           `json:"width"`
+	Timeout    time.Duration `json:"timeout"`
+	Settle     time.Duration `json:"settle"`
+	WaitFor    string        `json:"wait_for,omitempty"`
+	Archive    string        `json:"archive,omitempty"`
+	Links      bool          `json:"links"`
+	LinksOnly  bool          `json:"links_only"`
+	HasSelect  bool          `json:"has_select"`
+	Select     string        `json:"select,omitempty"`
+	JSON       bool          `json:"json"`
+	Markdown   bool          `json:"markdown,omitempty"`
+	HTML       bool          `json:"html,omitempty"`
+	MaxChars   int           `json:"max_chars,omitempty"`
+	Offset     int           `json:"offset,omitempty"`
+	AllowHeavy bool          `json:"allow_heavy"`
+	AuthUser   *string       `json:"auth_user,omitempty"`
+	AuthPass   *string       `json:"auth_pass,omitempty"`
+	// AuthOrigins (protocol 10) lists extra origins, or plain-HTTP
+	// origins, that may receive AuthUser/AuthPass.
+	AuthOrigins []string     `json:"auth_origins,omitempty"`
+	ProtocolVer int          `json:"v"`
+	Site        *SiteOptions `json:"site,omitempty"`
 	// Disk cache fields (protocol 5).
 	MaxAge        time.Duration `json:"max_age,omitempty"`
 	Offline       bool          `json:"offline,omitempty"`
@@ -104,8 +106,15 @@ func (r Request) usesSignIn() bool {
 	return r.WaitLogin != 0 || len(r.LocalAccess) > 0
 }
 
+// usesAuth reports whether the request carries credentials. Protocol 10
+// daemons refuse Basic auth over plain HTTP and keep it to the batch's first
+// origin, so credentials are never sent to an older daemon.
+func (r Request) usesAuth() bool {
+	return r.AuthUser != nil || r.AuthPass != nil || len(r.AuthOrigins) > 0
+}
+
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 9
+const ProtocolVersion = 10
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {
