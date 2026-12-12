@@ -1878,41 +1878,17 @@ func (m Model) updateKeyString(key string) (tea.Model, tea.Cmd) {
 	}
 	switch key {
 	case "ctrl+t":
-		return m, m.newTab("")
+		return m.cmdNewTab()
 	case "z":
-		if len(m.tabs) > 1 {
-			return m, m.switchTab((m.activeTab + 1) % len(m.tabs))
-		}
-		return m, nil
+		return m.cmdNextTab()
 	case "Z":
-		if len(m.tabs) > 1 {
-			return m, m.switchTab((m.activeTab + len(m.tabs) - 1) % len(m.tabs))
-		}
-		return m, nil
+		return m.cmdPreviousTab()
 	case "u":
-		if len(m.closedTabs) > 0 {
-			t := m.closedTabs[len(m.closedTabs)-1]
-			m.closedTabs = m.closedTabs[:len(m.closedTabs)-1]
-			m.saveTab()
-			m.tabs = append(m.tabs, t)
-			i := len(m.tabs) - 1
-			m.restoreTab(i)
-			m.saveResume(0, nil)
-			if m.tabs[i].loader == nil && m.cur != nil && m.rootLoader != nil {
-				return m, m.navigate(m.cur.url, true, false)
-			}
-			return m, nil
-		}
+		return m.cmdReopenTab()
 	case "I", "shift+enter", "alt+enter":
-		if m.cur != nil && m.cur.res != nil && m.selected > 0 && m.selected <= len(m.cur.res.Links) {
-			return m, m.newBackgroundTab(m.cur.res.Links[m.selected-1].URL)
-		}
+		return m.cmdBackgroundTab()
 	case "alt+1", "alt+2", "alt+3", "alt+4", "alt+5", "alt+6", "alt+7", "alt+8", "alt+9":
-		i := int(key[len(key)-1] - '1')
-		if i < len(m.tabs) {
-			return m, m.switchTab(i)
-		}
-		return m, nil
+		return m.cmdSelectTab(int(key[len(key)-1] - '0'))
 	}
 	if key == "d" && !m.visual.active {
 		return m, m.closeTab()
@@ -1950,303 +1926,91 @@ func (m Model) updateKeyString(key string) (tea.Model, tea.Cmd) {
 	}
 	switch key {
 	case "T":
-		return m, m.toggleLive()
-	case "J", "K":
-		if m.cur != nil && m.cur.page != nil {
-			nav := m.cur.page.Doc.Meta
-			if len(nav.Commits) > 0 {
-				idx := nav.CommitIndex
-				if idx < 0 {
-					if key == "J" {
-						idx = 0
-					} else {
-						m.setStatus("first page", false)
-						return m, nil
-					}
-				} else if key == "J" {
-					idx++
-				} else {
-					idx--
-				}
-				if idx >= len(nav.Commits) {
-					m.setStatus("last commit", false)
-					return m, nil
-				}
-				if idx < 0 {
-					if nav.OverviewURL != "" {
-						return m, m.load(nav.OverviewURL, false)
-					}
-					m.setStatus("first page", false)
-					return m, nil
-				}
-				return m, m.load(nav.Commits[idx].URL, false)
-			}
-		}
+		return m.cmdToggleLive()
+	case "J":
+		return m.cmdStepPRCommit(1)
+	case "K":
+		return m.cmdStepPRCommit(-1)
 	case "p":
-		if m.cur != nil && m.cur.page != nil && len(m.cur.page.Doc.Meta.Commits) > 0 {
-			return m, m.startInput(inputFollow, "commit: ", "")
-		}
+		return m.cmdPickPRCommit()
 	case "v", "V", "shift+v":
 		if !m.showHelp {
 			m.startVisual(key != "v")
 		}
 	case "q", "ctrl+c":
-		m.stopStdin()
-		if m.cancel != nil {
-			m.cancel()
-		}
-		if m.cmdRun != nil {
-			m.cmdRun.cancel()
-		}
-		m.savePosition()
-		m.img.deleteAll()
-		if !m.cfg.Private && m.cfg.ResumeDir != "" && m.cfg.ResumeID != "" {
-			_ = resumestore.New(m.cfg.ResumeDir).Delete(m.cfg.ResumeID)
-		}
-		return m, tea.Quit
+		return m.cmdQuit()
 	case "i":
-		m.openInfo()
+		return m.cmdShowPageInfo()
 	case "m":
-		if m.feedPage {
-			idx := m.selected - 1
-			if idx < 0 {
-				idx = 0
-			}
-			if idx < len(m.feedItems) {
-				err := m.markFeedEntry(idx, !m.feedItems[idx].Read)
-				if err != nil {
-					m.setStatus("feeds: "+err.Error(), true)
-				} else {
-					m.renderFeeds("all", false, 0)
-				}
-			}
-		}
+		return m.cmdToggleFeedRead()
 	case "M":
-		if m.feedPage {
-			m.feedConfirm = true
-			m.setStatus("mark all shown entries read? y/n", false)
-		}
+		return m.cmdConfirmReadAllFeeds()
 	case "a":
-		if m.cur != nil && m.cur.feedSource != nil {
-			err := m.subscribeFeed(*m.cur.feedSource)
-			if err != nil {
-				m.setStatus("subscribe: "+err.Error(), true)
-			} else {
-				m.setStatus("subscribed to "+m.cur.feedSource.URL, false)
-			}
-		}
+		return m.cmdSubscribeCurrentFeed()
 	case "*":
-		m.toggleBookmark()
+		return m.cmdBookmarkPage()
 	case "D":
-		return m, m.changesView()
+		return m.cmdShowGitChanges()
 	case "s":
-		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
-			if m.textWidth() < 140 {
-				m.setStatus("split view needs at least 140 columns", false)
-			} else {
-				m.diffUnified = !m.diffUnified
-				y := m.vp.YOffset()
-				m.rerender()
-				m.refresh()
-				m.vp.SetYOffset(y)
-				if m.diffUnified {
-					m.setStatus("unified diff view", false)
-				} else {
-					m.setStatus("split diff view", false)
-				}
-			}
-		}
+		return m.cmdToggleDiffLayout()
 	case "W":
-		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
-			m.diffHideWhitespace = !m.diffHideWhitespace
-			y := m.vp.YOffset()
-			m.rerender()
-			m.refresh()
-			m.vp.SetYOffset(y)
-			if m.diffHideWhitespace {
-				m.setStatus("whitespace-only changes hidden", false)
-			} else {
-				m.setStatus("whitespace-only changes shown", false)
-			}
-		}
+		return m.cmdToggleDiffWhitespace()
 	case "}", "{":
 		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
 			m.jumpDiff(key, "hunk")
 		}
 	case "?":
-		m.saveOverlayY()
-		m.showHelp = true
-		m.refresh()
-		m.vp.GotoTop()
+		return m.cmdShowKeyHelp()
 	case "esc":
-		if len(m.tabs) > 1 && m.cur == nil && !m.loading {
-			return m, m.closeTab()
-		} else if m.loading {
-			m.cancelPending()
-			m.setStatus("cancelled", false)
-		} else if m.watch != nil {
-			wasLive := m.watch.live
-			m.stopWatch()
-			if wasLive {
-				m.setStatus("live stopped", false)
-			} else {
-				m.setStatus("stopped waiting for sign-in", false)
-			}
-		}
-		m.selected = 0
-		m.refresh()
+		return m.cmdCancelView()
 
 	// Scrolling.
 	case "j", "down", "ctrl+n", "ctrl+e":
-		m.vp.ScrollDown(1)
+		return m.cmdScrollDown()
 	case "k", "up", "ctrl+p", "ctrl+y":
-		m.vp.ScrollUp(1)
+		return m.cmdScrollUp()
 	case "space", " ", "pgdown", "ctrl+f", "ctrl+v":
-		m.vp.PageDown()
+		return m.cmdPageDown()
 	case "b", "pgup", "ctrl+b", "alt+v":
-		m.vp.PageUp()
+		return m.cmdPageUp()
 	case "ctrl+d":
-		m.vp.HalfPageDown()
+		return m.cmdHalfPageDown()
 	case "ctrl+u":
-		m.vp.HalfPageUp()
+		return m.cmdHalfPageUp()
 	case "g", "home":
-		m.vp.GotoTop()
+		return m.cmdViewportTop()
 	case "G", "shift+g", "end":
-		m.vp.GotoBottom()
+		return m.cmdViewportBottom()
 
 	// Navigation.
 	case "o":
-		m.compl = m.newCompletion()
-		return m, m.startInput(inputOpen, "open: ", "")
+		return m.cmdOpenAddress()
 	case "O", "shift+o", "ctrl+l":
-		cur := ""
-		if m.cur != nil {
-			cur = m.cur.url
-		}
-		m.compl = m.newCompletion()
-		return m, m.startInput(inputOpen, "open: ", cur)
+		return m.cmdEditAddress()
 	case "H", "shift+h", "backspace", "alt+left":
-		if m.refsPage != nil {
-			m.refsPage = nil
-			m.rerender()
-			m.setStatus("references closed", false)
-			return m, nil
-		}
-		m.goBack()
+		return m.cmdNavigateBack()
 	case "L", "shift+l", "alt+right":
-		m.goForward()
+		return m.cmdNavigateForward()
 	case "B", "shift+b":
 		if !m.showHelp {
-			return m, m.startVisibleLogin()
+			return m.cmdVisibleBrowserLogin()
 		}
 	case "R", "shift+r", "ctrl+r":
-		if m.feedPage || (m.cur != nil && strings.HasPrefix(m.cur.url, "feeds:")) {
-			filter := ""
-			if m.cur != nil && strings.HasPrefix(m.cur.url, "feeds:") {
-				filter = strings.TrimPrefix(m.cur.url, "feeds:")
-			}
-			return m, m.loadFeeds(filter, true, false, m.vp.YOffset())
-		}
-		if m.cfg.Cache.Offline {
-			m.setStatus("reload unavailable in offline mode", true)
-			return m, nil
-		}
-		if m.cur != nil {
-			return m, m.load(m.cur.url, true)
-		}
+		return m.cmdRefreshPage()
 	case "A", "shift+a":
-		return m, m.openArchive()
+		return m.cmdOpenArchive()
 	case "\\":
-		if m.cur != nil && m.cur.served {
-			m.cur.servedView = !m.cur.servedView
-			m.cur.source = true
-			m.rerender()
-			m.refresh()
-			m.vp.GotoTop()
-		} else {
-			m.toggleSource()
-		}
+		return m.cmdToggleSourceView()
 	case "U", "shift+u":
-		if m.cur != nil {
-			return m, m.load("view-source:"+m.cur.url, false)
-		}
+		return m.cmdOpenServedSource()
 	case "S", "shift+s":
-		return m, m.startSaveSource()
+		return m.cmdSavePageSource()
 	case "r":
-		if m.cur != nil && m.cur.feedSource != nil {
-			m.toggleFeedRaw()
-			break
-		}
-		if m.cur != nil && m.cur.page != nil && m.cur.page.Doc.Kind == docs.PDF && m.cur.snapshot.source == "" {
-			return m, m.togglePDFLayout()
-		}
-		if m.cur != nil {
-			forgeURL := m.cur.url
-			if _, ok := forge.ParseURL(forgeURL); !ok && m.cur.requested != "" {
-				forgeURL = m.cur.requested
-			}
-			if target, ok := toggleForgeURL(forgeURL); ok {
-				return m, m.load(target, false)
-			}
-			if m.cur.rule.Extraction.Select != nil {
-				m.setStatus("showing the site rule’s selection", false)
-				break
-			}
-			if m.cur.mode == reader.Reader {
-				m.cur.mode = reader.Page
-			} else {
-				m.cur.mode = reader.Reader
-			}
-			if m.cur.page == nil || m.cur.page.Doc.Kind == docs.HTML {
-				m.mode = m.cur.mode // the source view of a document is not a page-view preference
-			}
-			m.selected = 0
-			m.rerender()
-			m.vp.GotoTop()
-			if m.cur.res.DocType != docs.HTML {
-				if m.cur.res.Mode == reader.Page {
-					m.setStatus("source view", false)
-				} else {
-					m.setStatus("formatted view", false)
-				}
-			} else if m.cur.res.Mode != m.cur.mode {
-				m.setStatus("no article found; showing page view", false)
-			} else {
-				m.setStatus(m.cur.mode.String()+" view", false)
-			}
-		}
-
+		return m.cmdTogglePageView()
 	case "E", "shift+e":
-		if m.cur == nil {
-			m.setStatus("no page to export", true)
-			return m, nil
-		}
-		content := m.orgContent()
-		dir := firstSet(m.cfg.ExportDir, os.Getenv("BOBO_EXPORT_DIR"))
-		tabID := m.currentTabID()
-		return m, func() tea.Msg { path, err := export.SaveOrg(dir, content); return exportedMsg{tabID, path, err} }
-
+		return m.cmdExportOrg()
 	case "C", "shift+c":
-		client := ClientArgv(firstSet(m.cfg.EmacsClient, os.Getenv("BOBO_EMACSCLIENT")))
-		if len(client) == 0 {
-			m.setStatus("set BOBO_EMACSCLIENT to your emacsclient command, e.g. emacsclient, then press C", true)
-			return m, nil
-		}
-		if m.cur == nil {
-			m.setStatus("no page to export", true)
-			return m, nil
-		}
-		content := m.orgContent()
-		dir := firstSet(m.cfg.ExportDir, os.Getenv("BOBO_EXPORT_DIR"))
-		run := m.cfg.RunClient
-		tabID := m.currentTabID()
-		return m, func() tea.Msg {
-			path, err := export.SaveOrg(dir, content)
-			if err != nil {
-				return exportedMsg{tabID, path, err}
-			}
-			return capturedMsg{tabID, path, Capture(run, client, path)}
-		}
+		return m.cmdExportOrgAndOpen()
 
 	// Links.
 	case "]", "[":
@@ -2263,46 +2027,39 @@ func (m Model) updateKeyString(key string) (tea.Model, tea.Cmd) {
 			m.selectLink(-1)
 		}
 	case "tab":
-		m.selectLink(1)
+		return m.cmdSelectNextLink()
 	case "shift+tab":
-		m.selectLink(-1)
+		return m.cmdSelectPreviousLink()
 	case "enter":
-		if m.selected > 0 {
-			return m, m.openLink(m.cur.res.Links[m.selected-1])
-		}
+		return m.cmdOpenSelectedLink()
 	case "f":
-		return m, m.startInput(inputFollow, "follow: ", "")
+		return m.cmdFollowLink("")
 	case "F":
-		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
-			return m, m.startInput(inputDiffFiles, "file: ", "")
-		}
+		return m.cmdFilterDiffFiles()
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
-		return m, m.startInput(inputFollow, "follow: ", key)
+		return m.cmdFollowLink(key)
 	case "P", "shift+p":
-		return m, m.startLogin()
+		return m.cmdPasswordManagerLogin()
 	case "ctrl+w":
-		return m, m.togglePopup()
+		return m.cmdSwitchPopup()
 	case "t":
-		return m, m.startTour()
+		return m.cmdQueueTour()
 	case ".":
-		return m, m.tourNext()
+		return m.cmdNextTour()
 	case "x":
-		return m, m.openTarget()
+		return m.cmdOpenExternal()
 	case "X":
-		return m, m.reviewHandoff()
+		return m.cmdReviewPR()
 	case "y":
-		if u := m.yankTarget(); u != "" {
-			m.setStatus(m.copyStatus(u))
-			return m, tea.SetClipboard(u)
-		}
+		return m.cmdCopyLink()
 
 	// Search.
 	case "/":
-		return m, m.startInput(inputFind, "/", "")
+		return m.cmdOpenFind()
 	case "n":
-		m.findNext(1, false)
+		return m.cmdNextMatch()
 	case "N", "shift+n":
-		m.findNext(-1, false)
+		return m.cmdPreviousMatch()
 	}
 	return m, nil
 }
