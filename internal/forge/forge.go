@@ -127,6 +127,9 @@ type Client interface {
 
 // Authenticated reports whether API requests use a configured credential.
 func Authenticated(c Client) bool {
+	if v, ok := c.(interface{ CacheAuthenticated() bool }); ok {
+		return v.CacheAuthenticated()
+	}
 	switch v := c.(type) {
 	case *githubClient:
 		return v.token != ""

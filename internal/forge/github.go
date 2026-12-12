@@ -46,6 +46,8 @@ type githubClient struct {
 	hc    *http.Client
 }
 
+func (c *githubClient) CacheAuthenticated() bool { return c.token != "" }
+
 func newGitHub(ep gitHubEP, token string, hc *http.Client) *githubClient {
 	return &githubClient{ep: ep, token: token, hc: hc}
 }

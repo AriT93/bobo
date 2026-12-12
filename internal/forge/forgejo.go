@@ -27,6 +27,8 @@ type forgejoClient struct {
 	hc    *http.Client
 }
 
+func (c *forgejoClient) CacheAuthenticated() bool { return c.token != "" }
+
 func newForgejo(api, web, token string, hc *http.Client) *forgejoClient {
 	return &forgejoClient{api: api, web: web, token: token, hc: hc}
 }

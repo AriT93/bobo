@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,9 +14,59 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/archive"
 	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/ari/bobo/internal/forge"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
+	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/warm"
 )
+
+type authenticatedCacheTestClient struct{ calls int }
+
+func (*authenticatedCacheTestClient) CacheAuthenticated() bool { return true }
+func (*authenticatedCacheTestClient) PR(context.Context, forge.Ref) (*forge.PR, error) {
+	return nil, nil
+}
+func (*authenticatedCacheTestClient) Commits(context.Context, forge.Ref) ([]forge.Commit, error) {
+	return nil, nil
+}
+func (*authenticatedCacheTestClient) FileCommits(context.Context, forge.Ref) ([]forge.Commit, error) {
+	return nil, nil
+}
+func (*authenticatedCacheTestClient) Versions(context.Context, forge.Ref) ([]forge.Version, error) {
+	return nil, nil
+}
+func (c *authenticatedCacheTestClient) Diff(context.Context, forge.Ref) ([]byte, error) {
+	c.calls++
+	return []byte("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-old\n+new\n"), nil
+}
+func (*authenticatedCacheTestClient) DiffRange(context.Context, forge.Ref, string, string) ([]byte, error) {
+	return nil, nil
+}
+func (*authenticatedCacheTestClient) WebURL(r forge.Ref) string {
+	return "https://github.com/o/r/commit/" + r.SHA
+}
+
+func TestAuthenticatedForgeFetchBypassesAndDeletesCache(t *testing.T) {
+	url := "https://github.com/o/r/commit/0123456789abcdef0123456789abcdef01234567"
+	cache := pagecache.Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxAge: time.Hour, MaxBytes: 1 << 20}
+	cache.Save(url, "", &browser.Page{URL: url, HTML: "<p>stale private review</p>", HTTPStatus: 200, FetchedAt: time.Now()})
+	client := &authenticatedCacheTestClient{}
+	d := &dumpIO{cache: cache, forgeClient: client}
+	p, err := d.load(url, "", time.Second, 0, nil, siterules.Rule{}, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.calls != 1 {
+		t.Fatalf("forge diff calls = %d; want a fresh fetch", client.calls)
+	}
+	if !p.CacheExcluded {
+		t.Fatal("authenticated forge page was cacheable")
+	}
+	cache.Offline = true
+	if _, err := cache.Lookup(url, "", false); !errors.Is(err, pagecache.ErrMiss) {
+		t.Fatalf("stale authenticated snapshot remains: %v", err)
+	}
+}
 
 func TestOfflineDumpUsesCapturedDOM(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
