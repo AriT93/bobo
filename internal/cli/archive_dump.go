@@ -65,9 +65,9 @@ func loadDumpPage(env *dumpIO, da *dumpAuth, target string, mode reader.Mode, wi
 		return nil, nil, nil, dumpSnapshot{}, err
 	}
 	if errors.Is(err, archive.ErrNoSnapshot) {
-		fmt.Fprintf(env.errw, "bobo: %s: no archived copy\n", target)
+		fmt.Fprintf(env.errw, "bobo: %s: no archived copy\n", oneLine(target))
 	} else {
-		fmt.Fprintf(env.errw, "bobo: %s: archive fallback: %v\n", target, err)
+		fmt.Fprintf(env.errw, "bobo: %s: archive fallback: %s\n", oneLine(target), oneLine(err.Error()))
 	}
 	return livePage, liveParsed, liveResult, dumpSnapshot{}, liveErr
 }

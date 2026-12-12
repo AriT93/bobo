@@ -33,6 +33,8 @@ bobo -dump -json -do 'fill 2=rust; submit 2' URL  # fill a form, dump the result
 
 - `plain` is the default. Text is wrapped at `-width`. `-links` appends
   the numbered link list.
+- Human-readable terminal output removes terminal controls. Raw HTML and
+  source exports keep their original bytes when stdout is redirected.
 - `md` prints unwrapped Markdown. Links such as `[label][2]` use the
   numbers in JSON `links`. The definitions come at the end. For a
   Markdown document, it prints the original source.

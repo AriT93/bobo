@@ -16,8 +16,10 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/ari/bobo/internal/render"
 	"git.turetzky.org/ari/bobo/internal/siterules"
 	"git.turetzky.org/ari/bobo/internal/warm"
+	"github.com/charmbracelet/x/term"
 )
 
 // runServe is bobo -serve. It starts Chromium once and serves dump requests
@@ -145,10 +147,14 @@ func warmDump(ctx context.Context, host *browser.Host, req warm.Request, out, er
 
 // replayWarm writes a daemon's result the way a private dump would have.
 func replayWarm(resp *warm.Response) error {
-	if _, err := os.Stdout.Write(resp.Stdout); err != nil {
+	stdout := io.Writer(os.Stdout)
+	if term.IsTerminal(os.Stdout.Fd()) {
+		stdout = sanitizedWriter{os.Stdout}
+	}
+	if _, err := stdout.Write(resp.Stdout); err != nil {
 		return cliError{3, fmt.Errorf("write output: %w", err)}
 	}
-	os.Stderr.Write(resp.Stderr)
+	_, _ = io.WriteString(os.Stderr, render.Sanitize(string(resp.Stderr)))
 	if resp.ExitCode != 0 {
 		return cliError{resp.ExitCode, errors.New(resp.Error)}
 	}

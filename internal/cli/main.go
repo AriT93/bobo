@@ -37,6 +37,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/pdf"
 	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/ari/bobo/internal/render"
 	resumestore "git.turetzky.org/ari/bobo/internal/resume"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
@@ -51,7 +52,7 @@ import (
 func Main(args []string, version string) int {
 	err := run(args, version)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "bobo:", err)
+		fmt.Fprintln(os.Stderr, "bobo:", oneLine(err.Error()))
 	}
 	return exitCode(err)
 }
@@ -214,7 +215,7 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 	for host, hc := range opts.cfg.Forge {
 		forgeHosts[host] = forge.HostConfig{Type: hc.Type, TokenEnv: hc.TokenEnv, TokenCommand: hc.TokenCommand}
 	}
-	stdio := dumpIO{ctx: ctx, out: os.Stdout, errw: events, cache: opts.cache, documents: bopts.Documents, forge: forge.Config{Hosts: forgeHosts},
+	stdio := dumpIO{ctx: ctx, out: os.Stdout, errw: events, safeTerminal: term.IsTerminal(os.Stdout.Fd()), cache: opts.cache, documents: bopts.Documents, forge: forge.Config{Hosts: forgeHosts},
 		open: func() (*browser.Browser, error) { return browser.New(bopts) }, archive: archives}
 
 	target := ui.Normalize(opts.target)
@@ -262,16 +263,7 @@ func dumpInternalPage(opts options) error {
 		}
 	}
 	var recent []history.Entry
-	if opts.target == "home:" {
-		hp, e := history.DefaultPath()
-		if e != nil {
-			return e
-		}
-		recent, e = history.New(hp, false).Latest()
-		if e != nil {
-			return e
-		}
-	}
+	// Dumps never inspect history; home: receives no recent entries.
 	htmlPage, err := ui.BuildInternalPage(opts.target, opts.cfg.version, bs, fs, qs, recent)
 	if err != nil {
 		return err
@@ -289,7 +281,7 @@ func dumpInternalPage(opts options) error {
 	if err != nil {
 		return err
 	}
-	env := dumpIO{ctx: context.Background(), out: os.Stdout, errw: os.Stderr}
+	env := dumpIO{ctx: context.Background(), out: os.Stdout, errw: os.Stderr, safeTerminal: term.IsTerminal(os.Stdout.Fd())}
 	return writeDumpOutput(&env, opts.target, p, parsed, res, dumpSnapshot{}, "", opts.dump, opts.json, false)
 }
 
@@ -323,14 +315,18 @@ func dumpFeeds(out io.Writer, path string, jsonOut bool, filter string) error {
 		return json.NewEncoder(out).Encode(items)
 	}
 	for _, i := range items {
-		fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", i.Date.Format(time.RFC3339), i.Feed, i.Title, i.URL)
+		fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", i.Date.Format(time.RFC3339), oneLine(i.Feed), oneLine(i.Title), oneLine(i.URL))
 	}
 	for _, f := range state.Feeds {
 		if f.Error != "" {
-			fmt.Fprintf(out, "%s: %s\n", f.Title, f.Error)
+			fmt.Fprintf(out, "%s: %s\n", oneLine(f.Title), oneLine(f.Error))
 		}
 	}
 	return nil
+}
+
+func oneLine(s string) string {
+	return strings.NewReplacer("\t", " ", "\r", " ", "\n", " ").Replace(render.Sanitize(s))
 }
 
 func runTUI(opts options, bopts browser.Options, archives archive.Client) error {
@@ -699,15 +695,16 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 // dumpIO is where a dump writes and how it gets its browser: the process's
 // stdio and a private Chromium, or buffers and a warm daemon's session.
 type dumpIO struct {
-	ctx         context.Context
-	out, errw   io.Writer
-	open        func() (*browser.Browser, error)
-	archive     archive.Client
-	cache       pagecache.Policy
-	documents   docs.Options
-	forge       forge.Config
-	forgeClient forge.Client
-	lb          *lazyBrowser
+	ctx          context.Context
+	out, errw    io.Writer
+	safeTerminal bool
+	open         func() (*browser.Browser, error)
+	archive      archive.Client
+	cache        pagecache.Policy
+	documents    docs.Options
+	forge        forge.Config
+	forgeClient  forge.Client
+	lb           *lazyBrowser
 }
 
 func (d *dumpIO) context() context.Context {
@@ -926,6 +923,27 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 
 // writeDumpOutput applies the output decisions shared by a single dump and a
 // batch item. batchItem adds the URL heading used by plain multi-URL output.
+type sanitizedWriter struct{ w io.Writer }
+
+func (w sanitizedWriter) Write(p []byte) (int, error) {
+	s := render.Sanitize(string(p))
+	n, err := io.WriteString(w.w, s)
+	if err != nil {
+		return 0, err
+	}
+	if n != len(s) {
+		return 0, io.ErrShortWrite
+	}
+	return len(p), nil
+}
+
+func outputWriter(env *dumpIO, safe bool) io.Writer {
+	if safe {
+		return sanitizedWriter{env.out}
+	}
+	return env.out
+}
+
 func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Parsed, res *reader.Result, snapshot dumpSnapshot, siteRule string, do dumpOpts, jsonOut, batchItem bool) error {
 	if jsonOut {
 		if p.Doc.Kind == docs.Feed {
@@ -934,11 +952,11 @@ func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Pa
 		return do.writeJSON(env.out, url, p, res, snapshot.timestamp, siteRule)
 	}
 	if batchItem {
-		if _, err := fmt.Fprintf(env.out, "=== %s ===\n", url); err != nil {
+		if _, err := fmt.Fprintf(outputWriter(env, env.safeTerminal), "=== %s ===\n", oneLine(url)); err != nil {
 			return err
 		}
 	}
-	if err := do.writeBody(env.out, p, parsed, res); err != nil {
+	if err := do.writeBody(outputWriter(env, env.safeTerminal), p, parsed, res); err != nil {
 		return err
 	}
 	fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
@@ -1043,7 +1061,7 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 			if code == 3 || worst == 0 {
 				worst = code
 			}
-			fmt.Fprintf(env.errw, "bobo: %s: %v\n", u, err)
+			fmt.Fprintf(env.errw, "bobo: %s: %s\n", oneLine(u), oneLine(err.Error()))
 			if jsonOut {
 				if werr := json.NewEncoder(env.out).Encode(dumpErrJSON{URL: u, Error: err.Error(), SiteRule: rule.ID}); werr != nil {
 					return cliError{3, fmt.Errorf("write output: %w", werr)}
@@ -1078,10 +1096,10 @@ func writePlain(w io.Writer, res *reader.Result, withLinks bool) error {
 func plainDump(res *reader.Result, withLinks bool) string {
 	var sb strings.Builder
 	if !res.TitleInBody() {
-		sb.WriteString(res.Title + "\n")
+		sb.WriteString(oneLine(res.Title) + "\n")
 	}
 	if res.Byline != "" {
-		sb.WriteString(res.Byline + "\n")
+		sb.WriteString(oneLine(res.Byline) + "\n")
 	}
 	if sb.Len() > 0 {
 		sb.WriteString("\n")
@@ -1092,7 +1110,7 @@ func plainDump(res *reader.Result, withLinks bool) string {
 	if withLinks && len(res.Links) > 0 {
 		sb.WriteString("\nLinks:\n")
 		for _, l := range res.Links {
-			fmt.Fprintf(&sb, "[%d] %s\n", l.N, dumpLinkTarget(res, l.URL, l.Text))
+			fmt.Fprintf(&sb, "[%d] %s\n", l.N, oneLine(dumpLinkTarget(res, l.URL, l.Text)))
 		}
 	}
 	return sb.String()
