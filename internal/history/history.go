@@ -22,6 +22,7 @@ import (
 	"unicode"
 
 	"git.turetzky.org/ari/bobo/internal/safefile"
+	"git.turetzky.org/ari/bobo/internal/urlpersist"
 )
 
 // CompactAt is the line count above which Compact rewrites the file.
@@ -87,7 +88,7 @@ func (s *Store) Path() string {
 // user name or password.
 func Recordable(u string) bool {
 	p, err := url.Parse(u)
-	return u != "" && err == nil && p.User == nil
+	return u != "" && err == nil && p.User == nil && !urlpersist.Callback(u)
 }
 
 // Append adds e to the file, creating it (0600, in a 0700 directory) when
@@ -96,6 +97,7 @@ func (s *Store) Append(e Entry) error {
 	if s.off() || !Recordable(e.URL) {
 		return nil
 	}
+	e.URL = urlpersist.Safe(e.URL)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"git.turetzky.org/ari/bobo/internal/urlpersist"
 	"github.com/xo/terminfo"
 )
 
@@ -63,20 +64,7 @@ func SessionResume(private bool, argv []string, pid int, now time.Time, token st
 
 // SafeURL removes credentials and query strings containing credential-like keys.
 func SafeURL(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return ""
-	}
-	u.User = nil
-	for k := range u.Query() {
-		switch strings.ToLower(k) {
-		case "token", "access_token", "key", "sig", "signature", "password", "code":
-			u.RawQuery = ""
-			u.ForceQuery = false
-			return u.String()
-		}
-	}
-	return u.String()
+	return urlpersist.Safe(raw)
 }
 
 func Allowed(stdoutIsTerminal bool, enabled bool, mode string, getenv func(string) string) bool {

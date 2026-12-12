@@ -82,6 +82,23 @@ func TestSkipsUserinfo(t *testing.T) {
 	}
 }
 
+func TestPersistenceURLPolicy(t *testing.T) {
+	s := newStore(t)
+	if err := s.Append(Entry{Time: time.Now(), URL: "https://example.test/?q=go&token=secret#section&auth=secret"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(Entry{Time: time.Now(), URL: "https://id.test/callback?code=secret"}); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := s.Load()
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("entries = %#v, %v", entries, err)
+	}
+	if entries[0].URL != "https://example.test/?q=go#section" {
+		t.Fatalf("stored URL = %q", entries[0].URL)
+	}
+}
+
 func TestPermissions(t *testing.T) {
 	s := newStore(t)
 	if err := s.Append(Entry{Time: time.Now(), URL: "https://a.test/"}); err != nil {

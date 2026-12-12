@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"git.turetzky.org/ari/bobo/internal/safefile"
+	"git.turetzky.org/ari/bobo/internal/urlpersist"
 )
 
 var idPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
@@ -42,7 +43,10 @@ func (s *Store) path(id string) (string, error) {
 }
 
 func (s *Store) Save(id, rawURL string) error {
-	return s.write(id, []byte(rawURL))
+	if urlpersist.Callback(rawURL) {
+		return s.Delete(id)
+	}
+	return s.write(id, []byte(urlpersist.Safe(rawURL)))
 }
 
 // SaveTabs stores every open tab URL. A plain URL remains readable for
@@ -51,15 +55,24 @@ func (s *Store) SaveTabs(id string, urls []string) error {
 	if len(urls) == 0 || len(urls) > 64 {
 		return errors.New("resume needs between one and 64 tabs")
 	}
+	safeURLs := make([]string, 0, len(urls))
 	for _, u := range urls {
+		if urlpersist.Callback(u) {
+			continue
+		}
+		u = urlpersist.Safe(u)
 		if err := validURL(u); err != nil {
 			return err
 		}
+		safeURLs = append(safeURLs, u)
+	}
+	if len(safeURLs) == 0 {
+		return s.Delete(id)
 	}
 	b, err := json.Marshal(struct {
 		Version int      `json:"version"`
 		URLs    []string `json:"urls"`
-	}{1, urls})
+	}{1, safeURLs})
 	if err != nil {
 		return err
 	}

@@ -60,7 +60,7 @@ func TestPrivateSessionClearsAndNeverRegistersResume(t *testing.T) {
 func TestSafeURL(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"https://user:pass@example.org/a", "https://example.org/a"},
-		{"https://example.org/a?x=1&token=secret", "https://example.org/a"},
+		{"https://example.org/a?x=1&token=secret", "https://example.org/a?x=1"},
 		{"https://example.org/a?token=secret#part", "https://example.org/a#part"},
 		{"https://example.org/a?x=1", "https://example.org/a?x=1"},
 	} {

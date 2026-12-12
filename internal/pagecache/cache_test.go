@@ -58,6 +58,16 @@ func TestExcludedCaptureDeletesExistingSnapshot(t *testing.T) {
 	}
 }
 
+func TestCallbackIsNotCached(t *testing.T) {
+	p := Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxBytes: 1 << 20}
+	u := "https://id.test/callback?code=secret"
+	p.Save(u, "", capture(u, time.Now()))
+	p.Offline = true
+	if _, err := p.Lookup(u, "", false); !errors.Is(err, ErrMiss) {
+		t.Fatalf("callback cache lookup error = %v", err)
+	}
+}
+
 func TestPurgeRemovesPagesAndRedirects(t *testing.T) {
 	p := Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxBytes: 1 << 20}
 	u := "https://start.test/redirect"

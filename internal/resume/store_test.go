@@ -51,6 +51,17 @@ func TestStoreMultipleTabsRoundTrip(t *testing.T) {
 	}
 }
 
+func TestSaveTabsSanitizesAndSkipsCallbacks(t *testing.T) {
+	s := New(t.TempDir())
+	if err := s.SaveTabs(testID, []string{"https://example.test/?q=go&token=secret#section", "https://id.test/callback?code=secret"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.LoadTabs(testID)
+	if err != nil || !reflect.DeepEqual(got, []string{"https://example.test/?q=go#section"}) {
+		t.Fatalf("LoadTabs = %#v, %v", got, err)
+	}
+}
+
 func TestStoreRejectsBadIDsAndFiles(t *testing.T) {
 	s := New(t.TempDir())
 	if _, err := s.Load(testID); !os.IsNotExist(err) {

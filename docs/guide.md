@@ -180,9 +180,16 @@ stopped reading. The file is `$XDG_STATE_HOME/bobo/history.tsv`.
 - `bobo -history` prints `time URL title`, newest first.
 - `bobo -history-clear` deletes the file.
 
-History skips `-dump` runs and URLs with a user name or password.
+History skips `-dump` runs, URLs with a user name or password, and likely
+OAuth/SSO callback URLs. It removes sensitive query and fragment parameters
+while retaining ordinary search parameters and reading-position fragments.
 `-private` or `BOBO_PRIVATE=1` turns history off. Then bobo reads and
 writes nothing.
+
+Use `bobo -history-clear` to delete history. Use `bobo -cache-purge` to
+delete cached pages. Saved tab URLs are stored under
+`$XDG_STATE_HOME/bobo/resume`; delete the file for a specific resume ID, or
+delete that `resume` directory to clear all saved tabs.
 
 ## Rex
 
@@ -193,16 +200,20 @@ the selected profile when Rex restarts bobo:
 rex.set("resume.trust.bobo", { command = { "bobo", "-resume", rex.match.id }, flags = { ["-profile"] = { "keep", values = 1 } } })
 ```
 
-bobo writes safe URLs for all open tabs to `$XDG_STATE_HOME/bobo/resume/<id>` so the
-URLs never appear in Rex's resume command. Files use a private directory and
-permissions. They expire after 30 days and are removed when bobo quits. Private
-sessions do not create resume files or records.
+bobo writes minimized URLs for open tabs to
+`$XDG_STATE_HOME/bobo/resume/<id>` so the URLs never appear in Rex's resume
+command. It removes credentials and likely sensitive query and fragment
+parameters, and skips likely OAuth/SSO callback URLs. Files use a private
+directory and permissions. They expire after 30 days and are removed when
+bobo quits. Private sessions do not create resume files or records.
 
 In a supporting terminal, bobo reports when a page is loading and the last
 open tabs it can restore after a terminal restart. Resume reports require the
 terminal's `OSC7577_TOKEN`. bobo removes URL credentials and omits query
 strings that contain likely secrets. Set `[general] terminal_status = false`
-to turn both reports off.
+to turn both reports off. This disables terminal status and resume reports;
+it does not disable the local resume store. Use `-private` to disable local
+history and saved tabs.
 
 ## The tour
 

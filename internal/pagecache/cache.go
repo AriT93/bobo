@@ -21,6 +21,7 @@ import (
 
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/ari/bobo/internal/urlpersist"
 )
 
 var ErrMiss = errors.New("not in cache")
@@ -149,6 +150,10 @@ func (p Policy) Lookup(requested, waitFor string, reload bool) (*browser.Page, e
 
 // Save records an eligible live capture. Cache writes are best effort.
 func (p Policy) Save(requested, waitFor string, page *browser.Page) {
+	if urlpersist.Callback(requested) || urlpersist.Callback(page.URL) {
+		p.Delete(requested)
+		return
+	}
 	if page.CacheExcluded {
 		p.Delete(requested)
 		return
