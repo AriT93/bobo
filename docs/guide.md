@@ -198,8 +198,9 @@ somewhere on your `PATH` and set `BROWSER=bobo-pane` in the Rex shell
 environment. It uses the current `$REX_BLOCK` when Rex and `rex` are
 available, and runs bobo directly otherwise. The helper accepts one URL.
 
-You can also add this action to your Rex `init.lua` to enter a URL or search
-and open it in a split. This is user configuration to copy into your own
+You can also add this action to your Rex `init.lua` to enter a URL and open
+it in a split. Run `rex config reload` afterwards, then find "Open URL in bobo"
+in the command palette or bind a key to `bobo_url`. This is user configuration to copy into your own
 `init.lua`:
 
 ```lua
@@ -207,16 +208,16 @@ rex.action{
   name  = "bobo_url",
   title = "Open URL in bobo",
   run   = function(ctx)
-    local url = rex.ui.input{ title = "URL or search" }
-    if not url or url == "" then return end
+    local url = rex.ui.input{ title = "Open in bobo", placeholder = "https://…" }
+    if url == nil or url == "" then return end
 
     local split, err = rex.session.new_split{
-      block_id = ctx.block_id,
+      anchor_id = ctx.block_id,
       direction = "horizontal",
       side = "after",
       layout = rex.layout.block{
         flavor = "com.superlogical.terminal.shell",
-        options = { shell = "none", command = { "bobo", "--", url } },
+        options = { command = { "bobo", "--", url } },
       },
     }
     if err ~= nil then error(err, 0) end
@@ -224,8 +225,8 @@ rex.action{
 }
 ```
 
-Do not configure bobo to print OSC 8 hyperlinks in Rex. Rex opens those links
-on a plain click, so bobo cannot receive the click to route it to an action.
+bobo does not print OSC 8 hyperlinks. Rex opens those on a plain click, even
+when the program has mouse reporting on, so bobo would never see the click.
 
 In Rex, add this rule to `init.lua` to trust bobo's saved resume IDs and keep
 the selected profile when Rex restarts bobo:
