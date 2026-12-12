@@ -3,6 +3,7 @@ package keymap
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -35,14 +36,15 @@ type node struct {
 	argument int
 }
 type Map struct {
-	modes    map[string]*node
-	commands map[string]Command
-	leader   string
+	modes     map[string]*node
+	commands  map[string]Command
+	leader    string
+	overrides map[string]map[string]bool
 }
 
 func New(commands []Command, modes []string, bindings []Binding, leader string) (*Map, error) {
 	if leader == "" {
-		leader = ","
+		leader = DefaultLeader
 	}
 	m := &Map{modes: map[string]*node{}, commands: map[string]Command{}, leader: leader}
 	for _, mode := range modes {
@@ -97,6 +99,15 @@ func New(commands []Command, modes []string, bindings []Binding, leader string) 
 	}
 	return m, nil
 }
+
+// Leader returns the keystroke substituted for <leader>.
+func (m *Map) Leader() string { return m.leader }
+
+// Overridden reports whether the user explicitly bound or unbound this sequence.
+func (m *Map) Overridden(mode string, keys ...string) bool {
+	return m.overrides[mode][strings.Join(keys, " ")]
+}
+
 func (m *Map) Feed(mode string, pending []string, key string) Result {
 	n := m.modes[mode]
 	if n == nil {
@@ -131,7 +142,7 @@ func (m *Map) Hints(mode string, pending []string) []Hint {
 	}
 	out := make([]Hint, 0, len(n.children))
 	for key, child := range n.children {
-		if m.suppressShiftAlias(mode, key) {
+		if !m.Overridden(mode, append(slices.Clone(pending), key)...) && m.suppressShiftAlias(mode, key) {
 			continue
 		}
 		ids := make(map[string]bool)
@@ -159,7 +170,7 @@ func (m *Map) DisplayBindings(mode string) []Binding {
 	for _, b := range bindings {
 		hide := false
 		for _, key := range b.Keys {
-			if m.suppressShiftAlias(mode, key) {
+			if !m.Overridden(mode, b.Keys...) && m.suppressShiftAlias(mode, key) {
 				hide = true
 				break
 			}
@@ -180,12 +191,15 @@ func (m *Map) suppressShiftAlias(mode, key string) bool {
 		return false
 	}
 	upper := strings.ToUpper(letter)
-	for _, b := range m.Bindings(mode) {
-		if len(b.Keys) == 1 && b.Keys[0] == upper {
-			return true
-		}
+	result := m.Feed(mode, nil, upper)
+	if result.Kind != Run {
+		return false
 	}
-	return false
+	if m.Overridden(mode, upper) {
+		alias := m.Feed(mode, nil, key)
+		return alias.Command == result.Command && alias.Argument == result.Argument
+	}
+	return true
 }
 
 type Hint struct {

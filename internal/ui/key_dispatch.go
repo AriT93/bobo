@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -10,17 +11,8 @@ import (
 
 func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
-	if len(m.pendingSeq) > 0 && key == "esc" {
-		m.pendingSeq = nil
-		m.setStatus("", false)
-		return m.handleUnmatchedKey(mode, msg)
-	}
-	if (mode == modeReading || mode == modeVisual) && key == "!" && len(m.cfg.Commands) == 0 {
-		m.pendingSeq = nil
-		m.setStatus("no [commands] in the config file", true)
-		return m, nil
-	}
-	if mode != modeFollow && m.bracketKey != "" && key == m.bracketKey {
+	km := m.keyMapping()
+	if key == m.bracketKey && mode != modeFollow && m.hasDefaultBracketPair(mode, key) {
 		m.pendingSeq = nil
 		if time.Now().Before(m.bracketUntil) && !m.showHelp && !m.showInfo && !m.visual.active {
 			return m.runBracketPair(mode, key)
@@ -28,12 +20,16 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 		return m.handleUnmatchedKey(mode, msg)
 	}
 
-	km := currentUIKeymap().mapping
-	effectiveMode := mode
 	result := km.Feed(mode, m.pendingSeq, key)
-	if result.Kind == keymap.NoMatch && modeInheritsReading(mode) {
-		effectiveMode = modeReading
-		result = km.Feed(effectiveMode, m.pendingSeq, key)
+	if result.Kind == keymap.Pending && len(m.pendingSeq) == 0 && key == "!" &&
+		(mode == modeReading || mode == modeVisual) && len(m.cfg.Commands) == 0 {
+		hints := km.Hints(mode, result.Prefix)
+		if len(hints) > 0 && !slices.ContainsFunc(hints, func(hint keymap.Hint) bool {
+			return len(hint.Commands) != 1 || hint.Commands[0] != "command.slot"
+		}) {
+			m.setStatus("no [commands] in the config file", true)
+			return m, nil
+		}
 	}
 	switch result.Kind {
 	case keymap.NoMatch:
@@ -44,7 +40,7 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 		return m.handleUnmatchedKey(mode, msg)
 	case keymap.Pending:
 		m.pendingSeq = result.Prefix
-		m.setStatus(m.sequenceHint(effectiveMode, m.pendingSeq), false)
+		m.setStatus(m.sequenceHint(mode, m.pendingSeq), false)
 		return m, nil
 	}
 
@@ -52,10 +48,10 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 	if result.More {
 		m.pendingSeq = result.Prefix
 	}
-	model, cmd := m.runKeyCommand(effectiveMode, result, key)
+	model, cmd := m.runKeyCommand(mode, result, key)
 	if result.More {
 		if next, ok := model.(Model); ok {
-			next.setStatus(next.sequenceHint(effectiveMode, next.pendingSeq), false)
+			next.setStatus(next.sequenceHint(mode, next.pendingSeq), false)
 			model = next
 		}
 	}
@@ -63,7 +59,7 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 }
 
 func modeInheritsReading(mode string) bool {
-	return mode == modeDiff || mode == modePR || mode == modeFeeds
+	return readingParents[mode] == modeReading
 }
 
 func (m Model) runKeyCommand(mode string, result keymap.Result, key string) (tea.Model, tea.Cmd) {
@@ -81,7 +77,7 @@ func (m Model) runKeyCommand(mode string, result keymap.Result, key string) (tea
 				return m.invokeCommand(command, commandArgs{mode: modeVisual})
 			}
 		}
-		if mode == modeHelp && key == "esc" {
+		if mode == modeHelp && key == "esc" && !m.keyMapping().Overridden(mode, key) {
 			return m.invokeCommand("visual.exit", commandArgs{mode: modeVisual})
 		}
 	}
@@ -90,7 +86,7 @@ func (m Model) runKeyCommand(mode string, result keymap.Result, key string) (tea
 			return m.answerFeedConfirmation(key == "y")
 		}
 		m.bracketKey = ""
-		if !m.showHelp {
+		if !m.showHelp && len(result.Prefix) == 1 && m.hasDefaultBracketPair(mode, key) {
 			switch {
 			case id == "link.next" && key == "]":
 				m.armBracket(nextPage)
@@ -131,12 +127,14 @@ func inputDigit(key string) int {
 	return 0
 }
 
-func (m Model) runBracketPair(mode, key string) (tea.Model, tea.Cmd) {
-	if m.feedConfirm {
-		return m.answerFeedConfirmation(false)
+func (m Model) hasDefaultBracketPair(mode, key string) bool {
+	if key != "[" && key != "]" {
+		return false
 	}
-	m.bracketKey = ""
-	origin := m.bracketY
+	return m.keyMapping().Feed(mode, []string{key}, key).Command == bracketPairCommand(mode, key)
+}
+
+func bracketPairCommand(mode, key string) string {
 	id := "nav.next-page"
 	if key == "[" {
 		id = "nav.previous-page"
@@ -147,7 +145,16 @@ func (m Model) runBracketPair(mode, key string) (tea.Model, tea.Cmd) {
 			id = "diff.previous-file"
 		}
 	}
-	return m.invokeCommand(id, commandArgs{mode: mode, pageOrigin: &origin})
+	return id
+}
+
+func (m Model) runBracketPair(mode, key string) (tea.Model, tea.Cmd) {
+	if m.feedConfirm {
+		return m.answerFeedConfirmation(false)
+	}
+	m.bracketKey = ""
+	origin := m.bracketY
+	return m.invokeCommand(bracketPairCommand(mode, key), commandArgs{mode: mode, pageOrigin: &origin})
 }
 
 // These single-key shortcuts predate the displayed registry. Keep them in
@@ -170,6 +177,7 @@ var readingInputAliases = map[string]string{
 
 var visualInputAliases = map[string]string{
 	"ctrl+g": "visual.exit", "shift+y": "visual.copy-org", "shift+m": "visual.copy-markdown",
+	"home": "visual.edge", "end": "visual.edge",
 }
 
 func (m *Model) visualPrefixCommand(key string) string {
@@ -178,23 +186,22 @@ func (m *Model) visualPrefixCommand(key string) string {
 	}
 	m.visual.pendingG = false
 	switch key {
-	case "d":
-		return "source.definition"
-	case "b":
-		return "source.blame"
-	case "r":
-		return "source.references"
+	case "d", "b", "r":
+		if result := m.keyMapping().Feed(modeVisual, []string{"g"}, key); strings.HasPrefix(result.Command, "source.") {
+			return result.Command
+		}
 	}
 	return ""
 }
 
 func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
-	km := currentUIKeymap().mapping
+	km := m.keyMapping()
 	local := km.Feed(mode, nil, key)
+	overridden := km.Overridden(mode, key)
 
 	if mode == modeFollow {
-		if key == "ctrl+g" || key == "ctrl+c" {
+		if !overridden && (key == "ctrl+g" || key == "ctrl+c") {
 			return m.invokeCommand("visual.exit", commandArgs{mode: mode})
 		}
 		if local.Kind == keymap.Run {
@@ -206,8 +213,11 @@ func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, 
 		return m.answerFeedConfirmation(key == "y")
 	}
 	m.bracketKey = ""
+	if overridden && local.Kind == keymap.NoMatch {
+		return m, nil
+	}
 
-	if key == "ctrl+c" {
+	if !overridden && key == "ctrl+c" {
 		if m.cancelCommand() {
 			return m, nil
 		}
@@ -217,6 +227,9 @@ func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, 
 	}
 
 	reading := km.Feed(modeReading, nil, key)
+	if overridden || modeInheritsReading(mode) {
+		reading = keymap.Result{}
+	}
 	switch reading.Command {
 	case "tab.new", "tab.next", "tab.previous", "tab.reopen", "tab.select", "tab.background":
 		return m.runKeyCommand(modeReading, reading, key)
@@ -230,7 +243,7 @@ func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, 
 		if m.infoPrefix != "" {
 			return m.pickInfoFeed(inputDigit(key))
 		}
-		if key == " " {
+		if !overridden && key == " " {
 			return m.invokeCommand("view.page-down", commandArgs{mode: modeInfo})
 		}
 		if local.Kind == keymap.Run && local.Command != "palette.open" {
@@ -255,15 +268,13 @@ func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, 
 			return m.invokeCommand(command, commandArgs{mode: modeVisual})
 		}
 		visual := km.Feed(modeVisual, nil, key)
-		if key == "g" {
+		if key == "g" && !m.keyMapping().Overridden(modeVisual, "g", "g") {
 			if m.visual.pendingG {
 				m.visual.cursor = textPoint{}
 			}
 			m.visual.pendingG = !m.visual.pendingG
-		} else if key == "home" || key == "end" {
-			return m.invokeCommand("visual.edge", commandArgs{mode: modeVisual, value: visualEdgeArgument(key)})
-		} else if command := visualInputAliases[key]; command != "" {
-			return m.invokeCommand(command, commandArgs{mode: modeVisual})
+		} else if command := visualInputAliases[key]; command != "" && !km.Overridden(modeVisual, key) {
+			return m.invokeCommand(command, commandArgs{mode: modeVisual, value: visualEdgeArgument(key)})
 		} else if visual.Kind == keymap.Run && visual.Command != "palette.open" {
 			return m.runKeyCommand(modeVisual, visual, key)
 		}
@@ -282,7 +293,7 @@ func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, 
 		}
 		return m.runKeyCommand(modeReading, reading, key)
 	}
-	if id := readingInputAliases[key]; id != "" {
+	if id := readingInputAliases[key]; id != "" && !overridden && !km.Overridden(modeReading, key) {
 		if m.showHelp && (id == "visual.cursor" || id == "visual.select-lines" || id == "auth.visible-browser") {
 			return m, nil
 		}

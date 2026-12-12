@@ -34,6 +34,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/forge"
 	"git.turetzky.org/ari/bobo/internal/history"
 	"git.turetzky.org/ari/bobo/internal/images"
+	"git.turetzky.org/ari/bobo/internal/keymap"
 	"git.turetzky.org/ari/bobo/internal/kitty"
 	"git.turetzky.org/ari/bobo/internal/lsp"
 	"git.turetzky.org/ari/bobo/internal/notion"
@@ -82,6 +83,7 @@ func (l BrowserLoader) Close() { l.B.Close() }
 
 // Config holds startup options.
 type Config struct {
+	Keymap        *keymap.Map
 	Forge         forge.Config
 	ForgeClient   forge.Client                 // test seam; nil uses configured host discovery
 	LookPath      func(string) (string, error) // test seam for review handoff

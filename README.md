@@ -152,6 +152,7 @@ isolated environment.
 - Per-site rules for rewrites, views, waits and filters.
 - Wayback Machine fallback for dead pages.
 - A disk cache and an offline mode.
+- Configurable reader keymaps. Run `bobo -keys` to see your current bindings.
 - Shell pipes and numbered user commands.
 - Inline images on terminals with Kitty graphics, fitted to the pane width
   and capped at 4 MiB per image.
@@ -162,7 +163,7 @@ isolated environment.
 
 - [docs/guide.md](docs/guide.md): the user guide, with a table of every
   flag.
-- [docs/keys.md](docs/keys.md): every key.
+- [docs/keys.md](docs/keys.md): the default key bindings.
 - [docs/config.md](docs/config.md): the config file and environment
   variables.
 - [docs/agents.md](docs/agents.md): `-dump`, JSON fields and exit codes

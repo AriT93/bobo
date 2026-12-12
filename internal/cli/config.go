@@ -17,6 +17,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/config"
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/forge"
+	"git.turetzky.org/ari/bobo/internal/keymap"
 	"git.turetzky.org/ari/bobo/internal/lsp"
 	"git.turetzky.org/ari/bobo/internal/secrets"
 	"git.turetzky.org/ari/bobo/internal/siterules"
@@ -52,9 +53,11 @@ type settings struct {
 	version                                                   string
 	secretsProvider                                           setting
 	diffPalette, diffProse                                    setting
-	localAccess                                               []string              // [sso] local_access
-	keywords                                                  map[string]string     // effective table, after validation
-	keywordSource                                             map[string]string     // "default" or "config"
+	localAccess                                               []string          // [sso] local_access
+	keywords                                                  map[string]string // effective table, after validation
+	keywordSource                                             map[string]string // "default" or "config"
+	keymap                                                    *keymap.Map
+	keys                                                      config.Keys
 	commands                                                  map[int]ui.Command    // [commands], keyed 1 to 9
 	lsp                                                       map[string]lsp.Server // [lsp], by language
 	warnings                                                  []string
@@ -121,6 +124,11 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	}
 	bad := func(key, format string, a ...any) error {
 		return cliError{2, fmt.Errorf("config %s: %s: %s", path, key, fmt.Sprintf(format, a...))}
+	}
+	s.keys = f.Keys
+	s.keymap, err = ui.ConfiguredKeymap(f.Keys.Leader, f.Keys.Modes)
+	if err != nil {
+		return nil, bad("keys", "%v", err)
 	}
 	s.diffPalette = pick(false, "", "", getenv, f.Diff.Palette, "red-green")
 	if s.diffPalette.value != "red-green" && s.diffPalette.value != "blue-orange" {
@@ -393,6 +401,14 @@ func printConfig(w io.Writer, s *settings) error {
 	b.WriteString("\n[search.keywords]\n")
 	for _, name := range slices.Sorted(maps.Keys(s.keywords)) {
 		str(name, setting{s.keywords[name], s.keywordSource[name]})
+	}
+	b.WriteString("\n[keys]\n")
+	str("leader", pick(false, "", "", nil, s.keys.Leader, keymap.DefaultLeader))
+	for _, mode := range slices.Sorted(maps.Keys(s.keys.Modes)) {
+		fmt.Fprintf(&b, "\n[keys.%s]\n", mode)
+		for _, key := range slices.Sorted(maps.Keys(s.keys.Modes[mode])) {
+			str(strconv.Quote(key), setting{s.keys.Modes[mode][key], "config"})
+		}
 	}
 	if len(s.commands) > 0 {
 		b.WriteString("\n[commands]\n")

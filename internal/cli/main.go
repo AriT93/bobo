@@ -101,6 +101,8 @@ func run(args []string, version string) error {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return loginCommand(ctx, opts.target, opts.cfg.profile.value, opts.browser, os.Stdout, browser.VisibleLogin)
+	case commandKeys:
+		return printKeys(os.Stdout, opts.cfg.keymap, opts.json)
 	case commandConfig:
 		return printConfig(os.Stdout, opts.cfg)
 	case commandLater:
@@ -413,7 +415,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: opts.startTour,
 		Home: cfg.home.value, Version: cfg.version,
-		Commands: cfg.commands, Opener: cfg.opener.value,
+		Commands: cfg.commands, Keymap: cfg.keymap, Opener: cfg.opener.value,
 		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: opts.waitLogin, FeedRefresh: cfg.feedRefresh,
 		ObsidianVault: cfg.obsidianVault.value, ObsidianFolder: cfg.obsidianFolder.value, ObsidianTags: cfg.obsidianTags.value, ObsidianOpen: cfg.obsidianOpen.value,
 		NotionToken: notion.NewToken(os.Getenv("BOBO_NOTION_TOKEN")), NotionDataSource: os.Getenv("BOBO_NOTION_DATA_SOURCE"), NotionTitleProp: os.Getenv("BOBO_NOTION_TITLE_PROP"), NotionURLProp: os.Getenv("BOBO_NOTION_URL_PROP")})

@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -11,7 +13,7 @@ import (
 )
 
 const (
-	modeReading = "reading"
+	modeReading = "normal"
 	modeVisual  = "visual"
 	modeFollow  = "follow"
 	modeInfo    = "info"
@@ -29,8 +31,9 @@ type commandArgs struct {
 
 type commandHandler func(Model, commandArgs) (tea.Model, tea.Cmd)
 type uiKeymap struct {
-	mapping  *keymap.Map
-	commands map[string]commandHandler
+	mapping   *keymap.Map
+	effective *keymap.Map
+	commands  map[string]commandHandler
 }
 
 var (
@@ -53,8 +56,11 @@ func uiKeyCommands() []keymap.Command {
 	}
 }
 
-func buildUIKeymap() *uiKeymap {
-	modes := []string{modeReading, modeVisual, modeFollow, modeInfo, modeDiff, modePR, modeFeeds, modeHelp}
+var keyModes = []string{modeReading, modeVisual, modeFollow, modeInfo, modeDiff, modePR, modeFeeds, modeHelp}
+
+var readingParents = map[string]string{modeDiff: modeReading, modePR: modeReading, modeFeeds: modeReading}
+
+func uiKeyBindings() []keymap.Binding {
 	var bs []keymap.Binding
 	addArg := func(mode, id string, arg int, keys ...string) {
 		for _, seq := range keys {
@@ -204,13 +210,17 @@ func buildUIKeymap() *uiKeymap {
 	add(modeHelp, "help.toggle", "?", "q", "esc", "enter")
 	add(modeHelp, "view.scroll-down", "j", "down")
 	add(modeHelp, "view.scroll-up", "k", "up")
-	for _, mode := range modes {
+	for _, mode := range keyModes {
 		add(mode, "help.toggle", "<leader> ?")
 		if mode != modeFollow {
 			add(mode, "palette.open", ":", "<leader> <leader>")
 		}
 	}
-	mapping, err := keymap.New(uiKeyCommands(), modes, bs, ",")
+	return bs
+}
+
+func buildUIKeymap() *uiKeymap {
+	mapping, err := keymap.New(uiKeyCommands(), keyModes, uiKeyBindings(), keymap.DefaultLeader)
 	if err != nil {
 		panic(err)
 	}
@@ -220,12 +230,65 @@ func buildUIKeymap() *uiKeymap {
 			panic("missing command handler: " + c.ID)
 		}
 	}
-	return &uiKeymap{mapping: mapping, commands: commands}
+	effective, err := configuredKeymap(nil, nil)
+	if err != nil {
+		panic(err)
+	}
+	return &uiKeymap{mapping: mapping, effective: effective, commands: commands}
 }
 
 func currentUIKeymap() *uiKeymap {
 	keymapOnce.Do(func() { defaultUIKeymap = buildUIKeymap() })
 	return defaultUIKeymap
+}
+
+// ConfiguredKeymap compiles the effective bindings for a reader.
+func ConfiguredKeymap(leader *string, modes map[string]map[string]string) (*keymap.Map, error) {
+	if leader == nil && len(modes) == 0 {
+		return currentUIKeymap().effective, nil
+	}
+	return configuredKeymap(leader, modes)
+}
+
+func configuredKeymap(leader *string, modes map[string]map[string]string) (*keymap.Map, error) {
+	mapping, err := keymap.Configure(uiKeyCommands(), keyModes, uiKeyBindings(), readingParents, leader, modes)
+	if err != nil {
+		return nil, err
+	}
+	// Check the single-key aliases that are handled outside the registry.
+	for _, mode := range keyModes {
+		var aliases map[string]string
+		switch {
+		case mode == modeReading || modeInheritsReading(mode):
+			aliases = readingInputAliases
+		case mode == modeVisual:
+			aliases = visualInputAliases
+		}
+		for _, key := range slices.Sorted(maps.Keys(aliases)) {
+			// A mode override can replace the alias or free it for use as a prefix.
+			if mapping.Overridden(mode, key) || modeInheritsReading(mode) && mapping.Overridden(modeReading, key) {
+				continue
+			}
+			if key == mapping.Leader() {
+				return nil, fmt.Errorf("leader %q conflicts with single-key binding %s.%q (%s)", key, mode, key, aliases[key])
+			}
+			if mapping.Feed(mode, nil, key).Kind == keymap.Pending {
+				for _, binding := range mapping.Bindings(mode) {
+					if binding.Keys[0] == key {
+						return nil, fmt.Errorf("%s: binding %q is a prefix of %q", mode, key, strings.Join(binding.Keys, " "))
+					}
+				}
+			}
+		}
+	}
+	return mapping, nil
+}
+
+func (m Model) keyMapping() *keymap.Map {
+	if m.cfg.Keymap != nil {
+		return m.cfg.Keymap
+	}
+	return currentUIKeymap().effective
 }
 
 func (m Model) keyMode() string {
@@ -248,7 +311,7 @@ func (m Model) keyMode() string {
 }
 
 func (m Model) sequenceHint(mode string, pending []string) string {
-	hints := currentUIKeymap().mapping.Hints(mode, pending)
+	hints := m.keyMapping().Hints(mode, pending)
 	filtered := hints[:0]
 	for _, hint := range hints {
 		if len(hint.Commands) == 0 {
@@ -288,13 +351,24 @@ func (m Model) invokeCommand(id string, args commandArgs) (tea.Model, tea.Cmd) {
 				args.mode = modeFollow
 			}
 		}
+		// These commands need a visual cursor, except for motion in the follow prompt.
+		switch id {
+		case "visual.move-left", "visual.move-right", "visual.edge", "visual.word":
+			if !m.visual.active {
+				return m, nil
+			}
+		case "visual.move-up", "visual.move-down":
+			if !m.visual.active && args.mode != modeFollow {
+				return m, nil
+			}
+		}
 		return handler(m, args)
 	}
 	return m, nil
 }
 
 func (m Model) runtimeHelp() string {
-	km := currentUIKeymap().mapping
+	km := m.keyMapping()
 	groupOrder := make([]string, 0)
 	for _, command := range uiKeyCommands() {
 		if !containsString(groupOrder, command.Group) {
@@ -302,8 +376,14 @@ func (m Model) runtimeHelp() string {
 		}
 	}
 	byCommand := make(map[string][]string)
+	normalBindings := km.DisplayBindings(modeReading)
 	for _, mode := range km.Modes() {
 		for _, binding := range km.DisplayBindings(mode) {
+			if modeInheritsReading(mode) && slices.ContainsFunc(normalBindings, func(normal keymap.Binding) bool {
+				return binding.Command == normal.Command && binding.Argument == normal.Argument && slices.Equal(binding.Keys, normal.Keys)
+			}) {
+				continue
+			}
 			label := strings.Join(binding.Keys, " ")
 			if binding.Mode != modeReading {
 				label = "[" + binding.Mode + "] " + label
@@ -372,10 +452,19 @@ func DefaultKeymapEntries() []KeymapEntry {
 		commands[c.ID] = c
 	}
 	var out []KeymapEntry
-	for _, mode := range km.Modes() {
+	// Preserve the generated documentation's mode names and ordering.
+	docMode := func(mode string) string {
+		if mode == modeReading {
+			return "reading"
+		}
+		return mode
+	}
+	modes := km.Modes()
+	slices.SortFunc(modes, func(a, b string) int { return strings.Compare(docMode(a), docMode(b)) })
+	for _, mode := range modes {
 		for _, b := range km.DisplayBindings(mode) {
 			c := commands[b.Command]
-			out = append(out, KeymapEntry{ID: c.ID, Desc: c.Desc, Group: c.Group, Mode: b.Mode, Keys: append([]string(nil), b.Keys...)})
+			out = append(out, KeymapEntry{ID: c.ID, Desc: c.Desc, Group: c.Group, Mode: docMode(b.Mode), Keys: append([]string(nil), b.Keys...)})
 		}
 	}
 	return out
