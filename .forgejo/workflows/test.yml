@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 env:
-  GO_VERSION: '1.26.x'
+  GO_VERSION: '1.26.12'
 
 jobs:
   test:
@@ -17,10 +17,11 @@ jobs:
       BOBO_TEST_REQUIRE_CHROME: '1'
       CHROME_VERSION: '158.0.8127.107'
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
+      - run: go version
       - name: Install Chrome Headless Shell and Poppler
         run: |
           apt-get update
@@ -41,7 +42,7 @@ jobs:
         run: |
           go test -count=1 -coverpkg=./... -coverprofile=coverage.out ./...
           go tool cover -func=coverage.out | awk '$1 == "total:"'
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@c6a366c94c3e0affe28c06c8df20a878f24da3cf # v3.2.2
         with:
           name: coverage
           path: coverage.out
@@ -50,10 +51,11 @@ jobs:
   lint:
     runs-on: linux-amd64
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
+      - run: go version
       - name: Check Go formatting
         run: |
           unformatted="$(gofmt -l .)"
@@ -72,16 +74,17 @@ jobs:
     needs: [test, lint]
     runs-on: linux-amd64
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
+      - run: go version
       - run: |
           ./packaging/deb/build-deb.sh amd64
           ./packaging/deb/build-deb.sh arm64
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@c6a366c94c3e0affe28c06c8df20a878f24da3cf # v3.2.2
         with:
           name: deb
           path: dist/*.deb
@@ -90,19 +93,20 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: macos-arm64
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
+      - run: go version
       - name: Test with Chrome
         env:
           BOBO_CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
           BOBO_TEST_REQUIRE_CHROME: '1'
         run: go test -count=1 ./...
       - run: ./packaging/macos/build-pkg.sh
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@c6a366c94c3e0affe28c06c8df20a878f24da3cf # v3.2.2
         with:
           name: pkg
           path: dist/*.pkg
