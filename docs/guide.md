@@ -672,9 +672,9 @@ fetches fresh pages by default. Both save new captures.
 
 bobo caches only `200` responses. It skips profile sessions, URLs with
 credentials, HTTP auth and form results. Forge pages fetched with a configured
-API token bypass cache reads and writes, and any previous snapshot for that URL
-is removed. Responses with `Cache-Control: no-store` are also removed from the
-cache. Local files and PDFs are never cached. The cache keeps the newest pages
+API token are never saved, and fetching one removes any earlier copy of that
+URL. Responses with `Cache-Control: no-store` are not saved either. Pages
+cached by an older bobo can be cleared with `-cache-purge`. Local files and PDFs are never cached. The cache keeps the newest pages
 up to 200 MB. Set
 `max_size` under `[cache]` to change it.
 

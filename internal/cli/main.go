@@ -733,24 +733,15 @@ func (d *dumpIO) close() {
 // load error it caused.
 func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live, fresh bool) (*browser.Page, error) {
 	if r, ok := forge.ParseURL(url); ok && r.Kind != forge.KindFile {
-		client := d.forgeClient
-		var clientErr error
-		if client == nil {
-			client, clientErr = forge.For(d.context(), r.Host, d.forge)
-		}
-		authenticated := forge.Authenticated(client) || clientErr != nil
-		if authenticated {
-			d.cache.Delete(url)
-		}
-		if !authenticated && !live {
+		// Authenticated forge pages are never saved (Document marks them
+		// CacheExcluded and Save deletes any older copy), so a cache hit
+		// here is content fetched without credentials.
+		if !live {
 			if p, err := d.cache.Lookup(url, waitFor, false); p != nil || err != nil {
 				return p, err
 			}
 		}
-		if clientErr != nil {
-			return nil, clientErr
-		}
-		p, _, err := forge.Document(d.context(), url, d.forge, client)
+		p, _, err := forge.Document(d.context(), url, d.forge, d.forgeClient)
 		if err == nil && p != nil {
 			p.FetchedAt = time.Now()
 			p.HTTPStatus = 200

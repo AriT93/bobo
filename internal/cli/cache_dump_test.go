@@ -46,13 +46,15 @@ func (*authenticatedCacheTestClient) WebURL(r forge.Ref) string {
 	return "https://github.com/o/r/commit/" + r.SHA
 }
 
-func TestAuthenticatedForgeFetchBypassesAndDeletesCache(t *testing.T) {
+// An authenticated forge fetch is never saved, and it removes a copy saved
+// earlier, so content seen with credentials does not outlive the session.
+func TestAuthenticatedForgeFetchIsNotCached(t *testing.T) {
 	url := "https://github.com/o/r/commit/0123456789abcdef0123456789abcdef01234567"
 	cache := pagecache.Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxAge: time.Hour, MaxBytes: 1 << 20}
 	cache.Save(url, "", &browser.Page{URL: url, HTML: "<p>stale private review</p>", HTTPStatus: 200, FetchedAt: time.Now()})
 	client := &authenticatedCacheTestClient{}
 	d := &dumpIO{cache: cache, forgeClient: client}
-	p, err := d.load(url, "", time.Second, 0, nil, siterules.Rule{}, false, false)
+	p, err := d.load(url, "", time.Second, 0, nil, siterules.Rule{}, true, false)
 	if err != nil {
 		t.Fatal(err)
 	}
