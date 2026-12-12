@@ -1,0 +1,19 @@
+#!/bin/sh
+
+if [ "$#" -ne 1 ]; then
+	printf '%s\n' 'usage: bobo-pane URL' >&2
+	exit 2
+fi
+
+case $1 in
+-*)
+	printf '%s\n' 'bobo-pane: URL must not start with -' >&2
+	exit 2
+	;;
+esac
+
+if [ -n "${REX_BLOCK:-}" ] && command -v rex >/dev/null 2>&1; then
+	exec rex split -b "$REX_BLOCK" --split=right --ratio 50 --label bobo -- bobo -- "$1"
+fi
+
+exec bobo -- "$1"

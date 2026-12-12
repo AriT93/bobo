@@ -193,6 +193,40 @@ delete that `resume` directory to clear all saved tabs.
 
 ## Rex
 
+To open URLs from CLI tools in a bobo split, install `contrib/rex/bobo-pane`
+somewhere on your `PATH` and set `BROWSER=bobo-pane` in the Rex shell
+environment. It uses the current `$REX_BLOCK` when Rex and `rex` are
+available, and runs bobo directly otherwise. The helper accepts one URL.
+
+You can also add this action to your Rex `init.lua` to enter a URL or search
+and open it in a split. This is user configuration to copy into your own
+`init.lua`:
+
+```lua
+rex.action{
+  name  = "bobo_url",
+  title = "Open URL in bobo",
+  run   = function(ctx)
+    local url = rex.ui.input{ title = "URL or search" }
+    if not url or url == "" then return end
+
+    local split, err = rex.session.new_split{
+      block_id = ctx.block_id,
+      direction = "horizontal",
+      side = "after",
+      layout = rex.layout.block{
+        flavor = "com.superlogical.terminal.shell",
+        options = { shell = "none", command = { "bobo", "--", url } },
+      },
+    }
+    if err ~= nil then error(err, 0) end
+  end,
+}
+```
+
+Do not configure bobo to print OSC 8 hyperlinks in Rex. Rex opens those links
+on a plain click, so bobo cannot receive the click to route it to an action.
+
 In Rex, add this rule to `init.lua` to trust bobo's saved resume IDs and keep
 the selected profile when Rex restarts bobo:
 
