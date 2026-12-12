@@ -429,6 +429,18 @@ func (m *Model) nextPrompt() tea.Cmd {
 
 // updateConfirm answers the open y/n question. Any key but y says no.
 func (m Model) updateConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.notionPending {
+		m.notionPending = false
+		m.inputKind = inputNone
+		m.input.Blur()
+		if msg.String() != "y" {
+			m.setStatus("Notion send cancelled", false)
+			return m, nil
+		}
+		m.setStatus("sending to Notion...", false)
+		cmd := m.sendNotion()
+		return m, cmd
+	}
 	if m.handoffTarget != "" {
 		target := m.handoffTarget
 		opener := m.handoffOpener

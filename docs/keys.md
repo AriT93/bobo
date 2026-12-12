@@ -83,6 +83,7 @@ and -feeds-export for feed list output and OPML.
 
 | Key | Action |
 |---|---|
+| `[visual] g N` | Send selection to Notion (selection.notion) |
 | `[visual] M` | copy Markdown quote (visual.copy-markdown) |
 | `[visual] Y` | copy Org quote (visual.copy-org) |
 | `[visual] y` | copy selection (visual.copy) |
@@ -160,6 +161,8 @@ and -feeds-export for feed list output and OPML.
 
 | Key | Action |
 |---|---|
+| `g O` | Save page to Obsidian (page.obsidian) |
+| `g N` | Send page to Notion (page.notion) |
 | `A` | open Wayback copy (archive.open) |
 | <code>&#124;</code> | pipe view to command (page.pipe) |
 | `S` | save captured DOM (page.save-source) |

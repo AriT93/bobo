@@ -140,6 +140,11 @@ directory.
 | `tags` | string | `"clippings"` | none | `BOBO_OBSIDIAN_TAGS` | Comma separated tags for note front matter. |
 | `open` | string | `"none"` | none | `BOBO_OBSIDIAN_OPEN` | `none` or `uri`; URI opening uses the configured opener. |
 
+The TUI uses the same vault, folder, tags and open settings for `gO`. Notion
+TUI sends use `BOBO_NOTION_DATA_SOURCE` and `BOBO_NOTION_TOKEN`; optional
+`BOBO_NOTION_TITLE_PROP` and `BOBO_NOTION_URL_PROP` select the data source's
+title and URL properties. The token is read from the environment only.
+
 `emacsclient` is split on whitespace and run without a shell. So
 `emacsclient -s deck` works.
 

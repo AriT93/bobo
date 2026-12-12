@@ -63,6 +63,15 @@ This guide covers everyday use of the interactive reader. For every key,
 see [keys.md](keys.md). For the config file, see [config.md](config.md).
 For scripts and coding agents, see [agents.md](agents.md).
 
+Use `gO` to save the current page as a Markdown note in `[obsidian] vault`.
+The note goes under the configured folder (default `Clippings`); set
+`open = "uri"` to open it in Obsidian after saving. Use `gN` to send a page
+to the configured Notion data source, or select text with `v` and press `gN`
+to send only that quote. Both Notion actions ask before sending and show the
+data source in the prompt. Configure `BOBO_NOTION_DATA_SOURCE` and
+`BOBO_NOTION_TOKEN`; private sessions refuse Notion sends. `ctrl+c` cancels
+an active Notion request.
+
 ## Open a page
 
 ```sh
