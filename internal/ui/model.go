@@ -393,6 +393,7 @@ type Model struct {
 	prompts       []pendingPrompt // app link and local access questions waiting
 	prompt        *pendingPrompt  // the question being asked
 	handoffTarget string
+	handoffOpener bool
 }
 
 var (
@@ -2472,6 +2473,7 @@ func (m *Model) openLink(link render.Link) tea.Cmd {
 	}
 	if m.cur != nil && isWebURL(m.cur.url) && isHandoffURL(link.URL) {
 		m.handoffTarget = link.URL
+		m.handoffOpener = false
 		return m.startInput(inputConfirm, "open local or app target "+cleanText(link.URL, 100)+"? y/n ", "")
 	}
 	if frag, ok := m.sameDocument(link.URL); ok {

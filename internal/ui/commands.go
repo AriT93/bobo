@@ -347,7 +347,17 @@ func (m *Model) openTarget() tea.Cmd {
 	}
 	if m.cur != nil && isWebURL(m.cur.url) && isHandoffURL(u) && m.handoffTarget == "" {
 		m.handoffTarget = u
+		m.handoffOpener = true
 		return m.startInput(inputConfirm, "open local or app target "+cleanText(u, 100)+"? y/n ", "")
+	}
+	return m.runOpener(u)
+}
+
+func (m *Model) runOpener(u string) tea.Cmd {
+	opener := strings.Fields(firstSet(m.cfg.Opener, os.Getenv("BOBO_OPENER")))
+	if len(opener) == 0 {
+		m.setStatus("set BOBO_OPENER or general.opener (e.g. xdg-open or open), then press x", true)
+		return nil
 	}
 	if !validHandoffOperand(u) {
 		m.setStatus("invalid opener target", true)
@@ -363,14 +373,35 @@ func (m *Model) openTarget() tea.Cmd {
 }
 
 func validHandoffOperand(raw string) bool {
+	if strings.TrimSpace(raw) != raw || strings.ContainsAny(raw, "\x00\r\n\t ") {
+		return false
+	}
 	u, err := neturl.Parse(raw)
-	if err != nil || u.Scheme == "" {
+	if err != nil || u.Scheme == "" || !validScheme(u.Scheme) {
+		return false
+	}
+	if strings.EqualFold(u.Scheme, "javascript") || strings.EqualFold(u.Scheme, "data") {
 		return false
 	}
 	if u.Scheme == "file" {
 		return u.Path != "" && u.Opaque == ""
 	}
-	return u.Opaque == "" && u.Host != "" && u.User == nil
+	if u.Opaque != "" {
+		return true
+	}
+	return u.Host != "" && u.User == nil
+}
+
+func validScheme(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || i > 0 && (r >= '0' && r <= '9' || r == '+' || r == '-' || r == '.')) {
+			return false
+		}
+	}
+	return true
 }
 
 // StartDetached starts argv without a shell, with no terminal I/O, and

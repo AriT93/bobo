@@ -432,13 +432,17 @@ func (m *Model) nextPrompt() tea.Cmd {
 func (m Model) updateConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.handoffTarget != "" {
 		target := m.handoffTarget
+		opener := m.handoffOpener
 		m.handoffTarget = ""
+		m.handoffOpener = false
 		m.inputKind = inputNone
 		m.input.Blur()
 		if msg.String() == "y" {
+			if opener {
+				return m, m.runOpener(target)
+			}
 			return m, m.load(target, false)
 		}
-		m.setStatus("handoff cancelled", false)
 		return m, nil
 	}
 	p := m.prompt

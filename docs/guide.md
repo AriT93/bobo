@@ -315,7 +315,10 @@ the background. `ctrl+c` stops it.
 [config.md](config.md#commands).
 
 `x` opens the selected link with `BOBO_OPENER`, such as `xdg-open` or
-`open`.
+`open`. When a link on a web page points to a local document or a non-web
+scheme, following it or opening it with `x` first asks for confirmation and
+shows the resolved target. Press `y` to continue; any other answer cancels.
+Typed URLs and targets opened from bookmarks or history remain direct.
 
 Page info (`i`) lists the page's RSS, Atom and JSON feeds. Press `y` and
 a number to copy one. Press `s` and a number to run `BOBO_SUBSCRIBE_CMD`
