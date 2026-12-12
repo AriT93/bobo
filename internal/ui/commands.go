@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"slices"
@@ -344,6 +345,14 @@ func (m *Model) openTarget() tea.Cmd {
 		m.setStatus("no page or link to open", true)
 		return nil
 	}
+	if m.cur != nil && isWebURL(m.cur.url) && isHandoffURL(u) && m.handoffTarget == "" {
+		m.handoffTarget = u
+		return m.startInput(inputConfirm, "open local or app target "+cleanText(u, 100)+"? y/n ", "")
+	}
+	if !validHandoffOperand(u) {
+		m.setStatus("invalid opener target", true)
+		return nil
+	}
 	argv := append(slices.Clone(opener), u)
 	tabID := m.currentTabID()
 	start := m.cfg.StartOpener
@@ -351,6 +360,17 @@ func (m *Model) openTarget() tea.Cmd {
 		start = StartDetached
 	}
 	return func() tea.Msg { return openedMsg{tabID: tabID, url: u, err: start(argv)} }
+}
+
+func validHandoffOperand(raw string) bool {
+	u, err := neturl.Parse(raw)
+	if err != nil || u.Scheme == "" {
+		return false
+	}
+	if u.Scheme == "file" {
+		return u.Path != "" && u.Opaque == ""
+	}
+	return u.Opaque == "" && u.Host != "" && u.User == nil
 }
 
 // StartDetached starts argv without a shell, with no terminal I/O, and

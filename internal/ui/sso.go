@@ -430,6 +430,17 @@ func (m *Model) nextPrompt() tea.Cmd {
 
 // updateConfirm answers the open y/n question. Any key but y says no.
 func (m Model) updateConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.handoffTarget != "" {
+		target := m.handoffTarget
+		m.handoffTarget = ""
+		m.inputKind = inputNone
+		m.input.Blur()
+		if msg.String() == "y" {
+			return m, m.load(target, false)
+		}
+		m.setStatus("handoff cancelled", false)
+		return m, nil
+	}
 	p := m.prompt
 	m.prompt = nil
 	m.inputKind = inputNone

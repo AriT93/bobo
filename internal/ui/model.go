@@ -388,10 +388,11 @@ type Model struct {
 
 	pendingSource string // DOM source S will save, held while its prompt is open
 
-	watch    *loginWatch     // watching a sign-in page; nil when not
-	watchSeq int             // identifies the current watch
-	prompts  []pendingPrompt // app link and local access questions waiting
-	prompt   *pendingPrompt  // the question being asked
+	watch         *loginWatch     // watching a sign-in page; nil when not
+	watchSeq      int             // identifies the current watch
+	prompts       []pendingPrompt // app link and local access questions waiting
+	prompt        *pendingPrompt  // the question being asked
+	handoffTarget string
 }
 
 var (
@@ -2469,6 +2470,10 @@ func (m *Model) openLink(link render.Link) tea.Cmd {
 	if link.Selector != "" {
 		return m.openControl(link.Selector)
 	}
+	if m.cur != nil && isWebURL(m.cur.url) && isHandoffURL(link.URL) {
+		m.handoffTarget = link.URL
+		return m.startInput(inputConfirm, "open local or app target "+cleanText(link.URL, 100)+"? y/n ", "")
+	}
 	if frag, ok := m.sameDocument(link.URL); ok {
 		m.jumpWithin(frag)
 		return nil
@@ -2482,6 +2487,13 @@ func (m *Model) openLink(link render.Link) tea.Cmd {
 	}
 	return m.load(link.URL, false)
 }
+
+func isWebURL(raw string) bool {
+	u, err := neturl.Parse(raw)
+	return err == nil && (strings.EqualFold(u.Scheme, "http") || strings.EqualFold(u.Scheme, "https"))
+}
+
+func isHandoffURL(raw string) bool { return !isWebURL(raw) }
 
 // selectLink moves the selection to the next/previous emitted link,
 // starting from the visible area when nothing is selected.
