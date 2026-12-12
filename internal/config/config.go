@@ -27,11 +27,20 @@ type File struct {
 	Cache    Cache              `toml:"cache"`
 	Feeds    Feeds              `toml:"feeds"`
 	Secrets  Secrets            `toml:"secrets"`
+	Obsidian Obsidian           `toml:"obsidian"`
 	SSO      SSO                `toml:"sso"`
 	Commands map[string]Command `toml:"commands"`
 	LSP      map[string]LSP     `toml:"lsp"`
 	Forge    map[string]Forge   `toml:"forge"`
 	Site     []siterules.Spec   `toml:"site"`
+}
+
+// Obsidian controls page exports into a local vault.
+type Obsidian struct {
+	Vault  *string `toml:"vault"`
+	Folder *string `toml:"folder"`
+	Tags   *string `toml:"tags"`
+	Open   *string `toml:"open"`
 }
 
 // LSP is one entry of the [lsp] table, keyed by a language name or alias

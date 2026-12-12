@@ -32,33 +32,34 @@ type setting struct {
 // settings is the effective configuration after applying the precedence
 // flag > env var > config file > default.
 type settings struct {
-	Forge                            map[string]forge.HostConfig
-	path                             string // config file; "" when disabled
-	missing                          bool   // the default config file does not exist
-	images, colors, width            setting
-	center                           setting
-	profile, exportDir, emacs        setting
-	opener, subscribe                setting
-	cacheMaxAge, cacheMaxSize        setting // cacheMaxAge "" means the mode's default
-	search                           setting
-	pdfLayout                        setting
-	inbox, inboxViaEmacs             setting
-	orgProtocol, orgProtocolTemplate setting
-	waitLogin                        setting
-	feedRefresh                      time.Duration
-	terminalStatus                   bool
-	home                             setting
-	version                          string
-	secretsProvider                  setting
-	diffPalette, diffProse           setting
-	localAccess                      []string              // [sso] local_access
-	keywords                         map[string]string     // effective table, after validation
-	keywordSource                    map[string]string     // "default" or "config"
-	commands                         map[int]ui.Command    // [commands], keyed 1 to 9
-	lsp                              map[string]lsp.Server // [lsp], by language
-	warnings                         []string
-	siteSpecs                        []siterules.Spec
-	siteRules                        siterules.Rules
+	Forge                                                     map[string]forge.HostConfig
+	path                                                      string // config file; "" when disabled
+	missing                                                   bool   // the default config file does not exist
+	images, colors, width                                     setting
+	center                                                    setting
+	profile, exportDir, emacs                                 setting
+	obsidianVault, obsidianFolder, obsidianTags, obsidianOpen setting
+	opener, subscribe                                         setting
+	cacheMaxAge, cacheMaxSize                                 setting // cacheMaxAge "" means the mode's default
+	search                                                    setting
+	pdfLayout                                                 setting
+	inbox, inboxViaEmacs                                      setting
+	orgProtocol, orgProtocolTemplate                          setting
+	waitLogin                                                 setting
+	feedRefresh                                               time.Duration
+	terminalStatus                                            bool
+	home                                                      setting
+	version                                                   string
+	secretsProvider                                           setting
+	diffPalette, diffProse                                    setting
+	localAccess                                               []string              // [sso] local_access
+	keywords                                                  map[string]string     // effective table, after validation
+	keywordSource                                             map[string]string     // "default" or "config"
+	commands                                                  map[int]ui.Command    // [commands], keyed 1 to 9
+	lsp                                                       map[string]lsp.Server // [lsp], by language
+	warnings                                                  []string
+	siteSpecs                                                 []siterules.Spec
+	siteRules                                                 siterules.Rules
 }
 
 // flagValues are the flag values that the config file can also set.
@@ -169,6 +170,13 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	s.center.value = strconv.FormatBool(center)
 	s.profile = pick(set["profile"], fv.profile, "BOBO_PROFILE", getenv, g.Profile, "")
 	s.exportDir = pick(false, "", "BOBO_EXPORT_DIR", getenv, g.ExportDir, "")
+	s.obsidianVault = pick(false, "", "BOBO_OBSIDIAN_VAULT", getenv, f.Obsidian.Vault, "")
+	s.obsidianFolder = pick(false, "", "BOBO_OBSIDIAN_FOLDER", getenv, f.Obsidian.Folder, "Clippings")
+	s.obsidianTags = pick(false, "", "BOBO_OBSIDIAN_TAGS", getenv, f.Obsidian.Tags, "clippings")
+	s.obsidianOpen = pick(false, "", "BOBO_OBSIDIAN_OPEN", getenv, f.Obsidian.Open, "none")
+	if s.obsidianOpen.value != "none" && s.obsidianOpen.value != "uri" {
+		return nil, bad("obsidian.open", "accepts none or uri")
+	}
 	s.emacs = pick(false, "", "BOBO_EMACSCLIENT", getenv, g.EmacsClient, "")
 	if g.OrgProtocol != nil && *g.OrgProtocol != "roam-ref" && *g.OrgProtocol != "capture" {
 		return nil, bad("general.org_protocol", "accepts roam-ref or capture")
@@ -213,7 +221,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	}
 	// The shell expands ~ in flags and env vars; do the same for the file.
 	s.inbox = pick(false, "", "BOBO_INBOX", getenv, g.Inbox, "")
-	for _, st := range []*setting{&s.profile, &s.exportDir, &s.inbox, &s.home} {
+	for _, st := range []*setting{&s.profile, &s.exportDir, &s.inbox, &s.home, &s.obsidianVault} {
 		if st.source == "config" && strings.HasPrefix(st.value, "~/") {
 			home, err := os.UserHomeDir()
 			if err != nil {
@@ -355,6 +363,11 @@ func printConfig(w io.Writer, s *settings) error {
 	str("inbox", s.inbox)
 	line("inbox_via_emacs", s.inboxViaEmacs.value, s.inboxViaEmacs.source)
 	str("wait_login", s.waitLogin)
+	b.WriteString("\n[obsidian]\n")
+	str("vault", s.obsidianVault)
+	str("folder", s.obsidianFolder)
+	str("tags", s.obsidianTags)
+	str("open", s.obsidianOpen)
 	b.WriteString("\n[diff]\n")
 	str("palette", s.diffPalette)
 	line("prose", s.diffProse.value, s.diffProse.source)

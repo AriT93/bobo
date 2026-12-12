@@ -811,6 +811,8 @@ type dumpOpts struct {
 	obsidianVault  string
 	obsidianFolder string
 	opener         string
+	obsidianTags   string
+	obsidianOpen   string
 	format         string
 	paging         dumpPaging
 	siteRules      siterules.Rules
@@ -930,11 +932,11 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		return openCaptured(do, path)
 	}
 	if do.format == "obsidian" {
-		tags := strings.FieldsFunc(os.Getenv("BOBO_OBSIDIAN_TAGS"), func(r rune) bool { return r == ',' })
+		tags := strings.FieldsFunc(do.obsidianTags, func(r rune) bool { return r == ',' })
 		content := export.Obsidian(res, p.URL, time.Now(), export.ObsidianOptions{Tags: tags})
-		folder := firstNonEmpty(do.obsidianFolder, os.Getenv("BOBO_OBSIDIAN_FOLDER"), "Clippings")
-		if do.obsidianVault != "" || os.Getenv("BOBO_OBSIDIAN_VAULT") != "" {
-			vault := firstNonEmpty(do.obsidianVault, os.Getenv("BOBO_OBSIDIAN_VAULT"))
+		folder := do.obsidianFolder
+		if do.obsidianVault != "" {
+			vault := do.obsidianVault
 			folder = filepath.Clean(folder)
 			if filepath.IsAbs(folder) || folder == ".." || strings.HasPrefix(folder, ".."+string(filepath.Separator)) {
 				return cliError{2, fmt.Errorf("Obsidian folder must stay inside the vault")}
@@ -945,7 +947,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 				return err
 			}
 			fmt.Fprintln(env.errw, "bobo: exported", path)
-			if os.Getenv("BOBO_OBSIDIAN_OPEN") == "uri" {
+			if do.obsidianOpen == "uri" {
 				vaultName := filepath.Base(filepath.Clean(vault))
 				rel, _ := filepath.Rel(vault, path)
 				u := "obsidian://open?" + strings.ReplaceAll(neturl.Values{"vault": {vaultName}, "file": {strings.TrimSuffix(filepath.ToSlash(rel), ".md")}}.Encode(), "+", "%20")
