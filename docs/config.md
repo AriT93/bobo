@@ -40,6 +40,12 @@ inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
 inbox_via_emacs = false     # append through emacsclient --eval
 wait_login = "2m"      # watch a sign-in page this long; -wait-login, $BOBO_WAIT_LOGIN
 
+[obsidian]
+vault = ""             # Obsidian vault path; $BOBO_OBSIDIAN_VAULT
+folder = "Clippings"   # page note folder; -vault-folder, $BOBO_OBSIDIAN_FOLDER
+tags = "clippings"     # comma-separated tags; $BOBO_OBSIDIAN_TAGS
+open = "none"          # none or uri; $BOBO_OBSIDIAN_OPEN
+
 [diff]
 palette = "red-green" # red-green or blue-orange
 prose = true           # render document diffs as prose
@@ -124,6 +130,15 @@ directory.
 | `inbox` | string | `inbox.org` in `export_dir` | none | `BOBO_INBOX` | Org file that visual-mode `a` appends to. |
 | `inbox_via_emacs` | boolean | `false` | none | none | Append to the inbox through `emacsclient --eval`. |
 | `wait_login` | string | `"2m"` | `-wait-login` | `BOBO_WAIT_LOGIN` | How long the TUI watches a page after a form action for navigations and text changes. Also the default for the `-do` action `waitnav`. A positive Go duration. |
+
+## `[obsidian]`
+
+| Key | Type | Default | Flag | Environment | Meaning |
+|---|---|---|---|---|---|
+| `vault` | string | `""` | `-vault` | `BOBO_OBSIDIAN_VAULT` | Vault directory. Empty prints note content without saving. |
+| `folder` | string | `"Clippings"` | `-vault-folder` | `BOBO_OBSIDIAN_FOLDER` | Vault relative folder for page notes. |
+| `tags` | string | `"clippings"` | none | `BOBO_OBSIDIAN_TAGS` | Comma separated tags for note front matter. |
+| `open` | string | `"none"` | none | `BOBO_OBSIDIAN_OPEN` | `none` or `uri`; URI opening uses the configured opener. |
 
 `emacsclient` is split on whitespace and run without a shell. So
 `emacsclient -s deck` works.

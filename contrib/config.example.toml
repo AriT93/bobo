@@ -21,6 +21,12 @@ inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
 inbox_via_emacs = false     # append through emacsclient --eval
 wait_login = "2m"      # watch a sign-in page this long; -wait-login, $BOBO_WAIT_LOGIN
 
+[obsidian]
+vault = ""             # Obsidian vault path; $BOBO_OBSIDIAN_VAULT
+folder = "Clippings"   # page note folder; -vault-folder, $BOBO_OBSIDIAN_FOLDER
+tags = "clippings"     # comma-separated tags; $BOBO_OBSIDIAN_TAGS
+open = "none"          # none or uri; $BOBO_OBSIDIAN_OPEN
+
 [diff]
 palette = "red-green" # red-green or blue-orange
 prose = true           # render document diffs as prose

@@ -103,7 +103,9 @@ func parseOptions(args []string) (options, error) {
 	var (
 		blockResources = flag.Bool("block-resources", true, "block Chromium image, media and font requests")
 		jsonOut        = flag.Bool("json", false, "with -dump, emit one JSON object")
-		format         = flag.String("format", "plain", "with -dump, output format: plain, md, html, or org (org also saves a file)")
+		format         = flag.String("format", "plain", "with -dump, output format: plain, md, html, org, or obsidian")
+		vault          = flag.String("vault", "", "with -format obsidian, Obsidian vault path; $BOBO_OBSIDIAN_VAULT")
+		vaultFolder    = flag.String("vault-folder", "", "with -format obsidian, folder in the vault (default Clippings)")
 		dump           = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
 		login          = flag.Bool("login", false, "sign in with visible Chrome on a persistent profile")
 		maxChars       = flag.Int("max-chars", 0, "with -dump, limit each text or Markdown body to N characters, cut at a line boundary where possible")
@@ -332,10 +334,10 @@ func parseOptions(args []string) (options, error) {
 	if *offline && *archiveMode != "off" {
 		return options{}, cliError{2, fmt.Errorf("-archive needs the network and cannot be combined with -offline")}
 	}
-	if (*format != "plain" && *format != "md" && *format != "html" && *format != "org") || (formatSet && !*dump) || (*jsonOut && formatSet) {
-		return options{}, cliError{2, fmt.Errorf("-format requires -dump, accepts plain, md, html, or org, and cannot be combined with -json")}
+	if (*format != "plain" && *format != "md" && *format != "html" && *format != "org" && *format != "obsidian") || (formatSet && !*dump) || (*jsonOut && formatSet) {
+		return options{}, cliError{2, fmt.Errorf("-format requires -dump, accepts plain, md, html, org, or obsidian, and cannot be combined with -json")}
 	}
-	if pagingSet && (!*dump || *format == "org" || (maxCharsSet && *maxChars <= 0) || *offset < 0) {
+	if pagingSet && (!*dump || *format == "org" || *format == "obsidian" || (maxCharsSet && *maxChars <= 0) || *offset < 0) {
 		return options{}, cliError{2, fmt.Errorf("-max-chars and -offset require a plain, Markdown, HTML, or JSON dump; -max-chars must be positive and -offset nonnegative")}
 	}
 	if (*links || *linksOnly) && *format == "html" {
@@ -344,8 +346,8 @@ func parseOptions(args []string) (options, error) {
 	if (*linksOnly || selectSet) && !*dump {
 		return options{}, cliError{2, fmt.Errorf("-links-only and -select require -dump")}
 	}
-	if (*linksOnly || selectSet) && *format == "org" {
-		return options{}, cliError{2, fmt.Errorf("-links-only and -select cannot be combined with -format org")}
+	if (*linksOnly || selectSet) && (*format == "org" || *format == "obsidian") {
+		return options{}, cliError{2, fmt.Errorf("-links-only and -select cannot be combined with -format %s", *format)}
 	}
 	var actions []doAction
 	if set["do"] {
@@ -527,6 +529,10 @@ func parseOptions(args []string) (options, error) {
 		diffPalette: cfg.diffPalette.value,
 		links:       *links, linksOnly: *linksOnly, sel: sel, capture: client,
 		format: *format, archiveMode: *archiveMode, exportDir: cfg.exportDir.value,
+		obsidianVault:  firstNonEmpty(*vault, cfg.obsidianVault.value),
+		obsidianFolder: firstNonEmpty(*vaultFolder, cfg.obsidianFolder.value),
+		obsidianTags:   cfg.obsidianTags.value, obsidianOpen: cfg.obsidianOpen.value,
+		opener:    cfg.opener.value,
 		siteRules: cfg.siteRules, siteOverrides: siteOverrides,
 		paging: dumpPaging{limit: *maxChars, offset: *offset}, requirePDF: pages != nil,
 		controls: *controls, actions: actions, waitLogin: *waitLogin,

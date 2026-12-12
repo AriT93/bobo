@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `-dump -format obsidian` prints a Web Clipper-style note; with `[obsidian] vault` (or `-vault`) it also saves the note into the vault folder (default `Clippings`), and `open = "uri"` opens it in Obsidian.
 - A Neovim plugin in `contrib/nvim` (Neovim 0.10+): page buffers with numbered links, history, read-later, Org capture and `:BoboTerm`.
 - Experimental, unsupported Windows/amd64 release zip (build-checked only); CI now builds and vets for `GOOS=windows`.
 - `contrib/rex/bobo-pane` opens a URL in a bobo split next to the current Rex pane; set it as `$BROWSER` in Rex. `docs/guide.md` has an `init.lua` action example.
