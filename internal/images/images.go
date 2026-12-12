@@ -29,6 +29,9 @@ import (
 // MaxBytes bounds a downloaded image.
 const MaxBytes = 10 << 20
 
+// MaxEncodedBytes keeps each Kitty upload well below clients' 10 MB limit.
+const MaxEncodedBytes = 4 << 20
+
 // Bound decoded allocations before invoking a decoder (up to 8 bytes/pixel).
 const MaxDimension = 8192
 const MaxPixels = 8 << 20
@@ -55,6 +58,12 @@ type Fetcher struct {
 // Get fetches src (http, https, file, or data URL), decodes it, and
 // downscales it to at most maxW pixels wide.
 func (f *Fetcher) Get(ctx context.Context, src, referer string, maxW int) (*Image, error) {
+	return f.GetFit(ctx, src, referer, maxW, 0)
+}
+
+// GetFit fetches and fits an image inside maxW by maxH pixels, then limits
+// the encoded PNG size for Kitty clients with strict graphics limits.
+func (f *Fetcher) GetFit(ctx context.Context, src, referer string, maxW, maxH int) (*Image, error) {
 	raw, err := f.fetch(ctx, src, referer)
 	if err != nil {
 		return nil, err
@@ -70,28 +79,45 @@ func (f *Fetcher) Get(ctx context.Context, src, referer string, maxW int) (*Imag
 	if err != nil {
 		return nil, fmt.Errorf("decode: %w", err)
 	}
-	return Prepare(img, maxW)
+	return PrepareFit(img, maxW, maxH)
 }
 
 // Prepare downscales img to at most maxW pixels wide and encodes PNG.
 func Prepare(img image.Image, maxW int) (*Image, error) {
+	return PrepareFit(img, maxW, 0)
+}
+
+// PrepareFit scales to the target pixel area and progressively reduces the
+// raster until its PNG encoding is under MaxEncodedBytes.
+func PrepareFit(img image.Image, maxW, maxH int) (*Image, error) {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w < MinSide || h < MinSide {
 		return nil, ErrTooSmall
 	}
-	if maxW > 0 && w > maxW {
-		nh := max(h*maxW/w, 1)
-		dst := image.NewRGBA(image.Rect(0, 0, maxW, nh))
-		draw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, b, draw.Src, nil)
-		img, w, h = dst, maxW, nh
+	if maxW > 0 && w > maxW || maxH > 0 && h > maxH {
+		scale := 1.0
+		if maxW > 0 && float64(maxW)/float64(w) < scale {
+			scale = float64(maxW) / float64(w)
+		}
+		if maxH > 0 && float64(maxH)/float64(h) < scale {
+			scale = float64(maxH) / float64(h)
+		}
+		w, h = max(1, int(float64(w)*scale)), max(1, int(float64(h)*scale))
 	}
-	var buf bytes.Buffer
-	enc := png.Encoder{CompressionLevel: png.BestSpeed}
-	if err := enc.Encode(&buf, img); err != nil {
-		return nil, err
+	for {
+		dst := image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, img.Bounds(), draw.Src, nil)
+		var buf bytes.Buffer
+		enc := png.Encoder{CompressionLevel: png.BestSpeed}
+		if err := enc.Encode(&buf, dst); err != nil {
+			return nil, err
+		}
+		if buf.Len() <= MaxEncodedBytes {
+			return &Image{PNG: buf.Bytes(), W: w, H: h}, nil
+		}
+		w, h = max(1, w*3/4), max(1, h*3/4)
 	}
-	return &Image{PNG: buf.Bytes(), W: w, H: h}, nil
 }
 
 func (f *Fetcher) fetch(ctx context.Context, src, referer string) ([]byte, error) {
