@@ -759,6 +759,13 @@ With \-dump or \-later, read URLs from FILE, one per line. \- is stdin.
 .B \-capture
 With \-dump \-format org, also open the saved file in Emacs.
 .TP
+.BI \-vault " path"
+With \-dump \-format obsidian, the Obsidian vault to save the note in
+(default $BOBO_OBSIDIAN_VAULT or [obsidian] vault).
+.TP
+.BI \-vault\-folder " folder"
+With \-vault, the folder inside the vault (default Clippings).
+.TP
 .B \-serve
 Run a warm browser daemon that \-dump reuses.
 .TP
@@ -891,6 +898,18 @@ Diagnostics log file.
 .TP
 .B BOBO_MAX_AGE
 Disk cache age.
+.TP
+.B BOBO_OBSIDIAN_VAULT
+Obsidian vault for \-format obsidian. See \-vault.
+.TP
+.B BOBO_OBSIDIAN_FOLDER
+Folder inside the vault (default Clippings).
+.TP
+.B BOBO_OBSIDIAN_TAGS
+Comma-separated tags for exported notes (default clippings).
+.TP
+.B BOBO_OBSIDIAN_OPEN
+none or uri. uri opens the saved note with an obsidian:// link through the opener.
 .TP
 .B BOBO_OPENER
 Command that x runs with the URL as its last argument.
