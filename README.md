@@ -146,7 +146,7 @@ isolated environment.
 - Wayback Machine fallback for dead pages.
 - A disk cache and an offline mode.
 - Shell pipes and numbered user commands.
-- Inline images on terminals with Kitty graphics, fitted to the display area
+- Inline images on terminals with Kitty graphics, fitted to the pane width
   and capped at 4 MiB per image.
 - OSC 52 copy that works over SSH and tmux.
 - JSON dumps and a warm browser daemon for agents.

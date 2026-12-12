@@ -713,7 +713,7 @@ at start. Under tmux, zellij, screen or the Linux console, images show as
 `[img: alt]`. Override with `-images on|off`.
 
 bobo fetches images itself, at most 40 per page. Each Kitty image is fitted
-to the display area and limited to 4 MiB encoded. It skips images under
+to the pane width and limited to 4 MiB encoded. It skips images under
 24 pixels. For Rex on iOS/iPad over a remote host, use `-images off` because
 Kitty graphics can show artefacts or fail. `-block-resources` (on by default) stops Chromium from loading
 images, media and fonts. `-block-resources=false` allows them.
