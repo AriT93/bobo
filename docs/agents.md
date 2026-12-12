@@ -321,7 +321,12 @@ and never prints them. Missing or rejected credentials exit `3`.
 To leave pages for a person to read later, run `bobo -later URL...`. It
 adds them to the TUI's tour and exits 0. It loads nothing.
 
-As root, add `-no-sandbox`.
+Run bobo as a non-root user so Chromium can use its sandbox. bobo refuses
+to start Chromium as root unless you explicitly pass `-no-sandbox`; that
+flag disables Chromium's sandbox and should only be used in a trusted,
+isolated environment. Persistent profile directories must be owned by the
+current user and private (mode 0700). Diagnostic logs are private files
+(mode 0600) and retain at most 1 MiB per bobo process.
 
 ## Paste into AGENTS.md or CLAUDE.md
 
@@ -337,5 +342,5 @@ Use `bobo` for pages that need JavaScript. For static pages, use `curl`.
 - Exit 5: stop. Do not get around the check.
 - Exit 3: read stderr. Exit 2: fix the flags.
 - Basic auth: use `BOBO_AUTH_USER` and `BOBO_AUTH_PASS`. Never print them.
-- As root, add `-no-sandbox`.
+- Run as a non-root user. As root, bobo refuses to start Chromium unless `-no-sandbox` is explicit; that disables Chromium's sandbox.
 ```

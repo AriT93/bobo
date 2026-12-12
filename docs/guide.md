@@ -455,7 +455,9 @@ next navigation. See [agents.md](agents.md#forms-and-controls).
 
 ### Keep a session
 
-`-profile DIR` keeps cookies between runs. `-profile default` uses
+`-profile DIR` keeps cookies between runs. Existing profile directories
+must be owned by the current user, be real directories, and have no group or
+other permissions; bobo refuses an unsafe directory. `-profile default` uses
 `$XDG_STATE_HOME/bobo/profile`. Without it, each run starts with a fresh
 profile.
 
@@ -702,10 +704,14 @@ Without it, bobo warns on the first copy.
 On kmscon and the Linux console (`TERM=linux`), bobo sends no graphics
 query. Colors default to 16.
 
-As root, for example in a container, add `-no-sandbox`. Browser
-diagnostics go to `-log FILE` or `BOBO_LOG`. Otherwise bobo discards
-them, so they cannot corrupt the screen. `-chrome PATH` or `BOBO_CHROME`
-picks the browser.
+Run bobo as a non-root user so Chromium can use its sandbox. bobo refuses
+to start Chromium as root unless you explicitly pass `-no-sandbox`; that
+flag disables Chromium's sandbox and should only be used in a trusted,
+isolated environment. Browser diagnostics go to `-log FILE` or `BOBO_LOG`.
+The log must be a regular file owned by you, is restricted to mode 0600,
+and receives at most 1 MiB per bobo process. Without a log path bobo
+discards diagnostics, so they cannot corrupt the screen. `-chrome PATH` or
+`BOBO_CHROME` picks the browser.
 
 On Ubuntu 23.10 and later, install Chrome or Chromium from a package. A
 browser unpacked into your home directory has no AppArmor profile. It
@@ -734,11 +740,11 @@ fails with "No usable sandbox!".
 | `-later` | Add URLs to the tour and exit. | [The tour](#the-tour) |
 | `-links` | With `-dump`, append the link list. | [agents.md](agents.md) |
 | `-links-only` | With `-dump`, print only the links. | [agents.md](agents.md) |
-| `-log FILE` | Write browser diagnostics to FILE. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
+| `-log FILE` | Write up to 1 MiB of diagnostics to a private file. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
 | `-max-age DUR` | Reuse cached pages up to this age. | [Cache and offline](#cache-and-offline) |
 | `-max-chars N` | With `-dump`, cap each body at N characters. | [agents.md](agents.md#page-through-long-output) |
 | `-no-cache` | Turn the disk cache off. | [Cache and offline](#cache-and-offline) |
-| `-no-sandbox` | Run Chromium without its sandbox. Needed as root. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
+| `-no-sandbox` | Run Chromium without its sandbox. Required for root; prefer a non-root user. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
 | `-no-serve` | With `-dump`, skip the warm daemon. | [agents.md](agents.md#warm-browser-daemon) |
 | `-offline` | Read only from the cache. | [Cache and offline](#cache-and-offline) |
 | `-offset K` | With `-dump`, start at character K. | [agents.md](agents.md#page-through-long-output) |

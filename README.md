@@ -123,7 +123,10 @@ Check that JavaScript runs. This prints `JS_OK`:
 bobo -dump -page 'data:text/html,<p id=x>before</p><script>document.getElementById("x").textContent="JS_OK"</script>'
 ```
 
-As root, for example in a container, add `-no-sandbox`.
+Run bobo as a non-root user so Chromium can use its sandbox. bobo refuses
+to start Chromium as root unless you explicitly pass `-no-sandbox`; that
+flag disables Chromium's sandbox and should only be used in a trusted,
+isolated environment.
 
 ## Features
 

@@ -148,12 +148,12 @@ func run(args []string, version string) error {
 func runBrowserCommand(opts options, archives archive.Client) error {
 	bopts := opts.browser
 	if opts.logPath != "" {
-		f, err := os.OpenFile(opts.logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		f, err := openDiagnosticLog(opts.logPath)
 		if err != nil {
 			return err
 		}
 		defer f.Close()
-		bopts.Log = f
+		bopts.Log = &limitedLogWriter{w: f, remaining: 1 << 20}
 	}
 	if !opts.offline {
 		dir, err := browser.ResolveProfile(opts.profile)

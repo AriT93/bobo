@@ -39,7 +39,7 @@ func TestVisibleLoginLaunchFlags(t *testing.T) {
 		}
 	}
 	for _, arg := range args {
-		if strings.HasPrefix(arg, "--headless") || strings.HasPrefix(arg, "--user-agent") {
+		if strings.HasPrefix(arg, "--headless") || strings.HasPrefix(arg, "--user-agent") || strings.Contains(arg, "swiftshader") || arg == "--disable-gpu" {
 			t.Errorf("unexpected visible Chrome flag %q", arg)
 		}
 	}

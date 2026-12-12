@@ -16,11 +16,17 @@ import (
 // VisibleLogin opens a normal Chrome window on the supplied persistent
 // profile. The caller must release its headless browser before calling it.
 func VisibleLogin(ctx context.Context, opts Options, destination string) error {
+	if err := checkSandbox(opts); err != nil {
+		return err
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if opts.ProfileDir == "" {
 		return errors.New("visible sign-in needs a persistent profile")
+	}
+	if err := ensurePrivateDir(opts.ProfileDir, "profile dir"); err != nil {
+		return err
 	}
 	path := chromeExecPath(opts)
 	if path == "" {

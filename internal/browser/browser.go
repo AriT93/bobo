@@ -399,7 +399,6 @@ func execAllocatorOptions(opts Options) ([]chromedp.ExecAllocatorOption, string)
 
 	allocOpts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
 	allocOpts = append(allocOpts,
-		chromedp.DisableGPU,
 		chromedp.UserAgent(ua),
 		chromedp.WindowSize(1280, 2000),
 	)
@@ -425,6 +424,14 @@ func chromeExecPath(opts Options) string {
 
 // New starts Chromium and opens the tab. It blocks until the browser is up.
 func New(opts Options) (*Browser, error) {
+	if err := checkSandbox(opts); err != nil {
+		return nil, err
+	}
+	if opts.ProfileDir != "" {
+		if err := ensurePrivateDir(opts.ProfileDir, "profile dir"); err != nil {
+			return nil, err
+		}
+	}
 	if opts.TabID == 0 {
 		opts.TabID = 1
 	}
@@ -1124,15 +1131,11 @@ func (b *Browser) scrollLazyContent(ctx context.Context) {
 // DefaultProfileDir is where "-profile default" keeps the profile:
 // $XDG_STATE_HOME/bobo/profile, or ~/.local/state/bobo/profile.
 func DefaultProfileDir() (string, error) {
-	base := os.Getenv("XDG_STATE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		base = filepath.Join(home, ".local", "state")
+	base, err := defaultProfileBase()
+	if err != nil {
+		return "", err
 	}
-	return filepath.Join(base, "bobo", "profile"), nil
+	return filepath.Join(base, "profile"), nil
 }
 
 // ResolveProfile turns the -profile flag value into a directory that
@@ -1149,8 +1152,8 @@ func ResolveProfile(v string) (string, error) {
 			return "", err
 		}
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("profile dir: %w", err)
+	if err := ensurePrivateDir(dir, "profile dir"); err != nil {
+		return "", err
 	}
 	return dir, nil
 }

@@ -24,9 +24,29 @@ func TestResolveProfile(t *testing.T) {
 	if fi, err := os.Stat(d); err != nil || fi.Mode().Perm() != 0o700 {
 		t.Errorf("dir not created 0700: %v %v", fi, err)
 	}
+	if err := os.Chmod(d, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveProfile(d); err == nil {
+		t.Error("accepted a profile directory readable by other users")
+	}
 	custom := filepath.Join(t.TempDir(), "p")
 	if d, _ := ResolveProfile(custom); d != custom {
 		t.Errorf("custom: %q", d)
+	}
+	link := filepath.Join(t.TempDir(), "profile-link")
+	if err := os.Symlink(custom, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveProfile(link); err == nil {
+		t.Error("accepted a symlink profile")
+	}
+	unsafe := filepath.Join(t.TempDir(), "unsafe")
+	if err := os.Mkdir(unsafe, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(Options{ExecPath: filepath.Join(t.TempDir(), "missing"), ProfileDir: unsafe}); err == nil || !strings.Contains(err.Error(), "profile dir") {
+		t.Errorf("New accepted an unsafe direct profile path: %v", err)
 	}
 }
 

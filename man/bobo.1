@@ -635,7 +635,10 @@ Do not read or write history.
 Chromium or Chrome binary (default: auto-detect).
 .TP
 .B \-no\-sandbox
-Pass \-\-no\-sandbox to Chromium. Needed as root.
+Pass \-\-no\-sandbox to Chromium. bobo refuses to start as root without
+this flag because Chromium disables its sandbox under UID 0 by default.
+Run as a non-root user to keep the sandbox enabled. This flag disables
+the sandbox and should only be used in a trusted, isolated environment.
 .TP
 .BI \-timeout " DURATION"
 Page load timeout (default 30s).
@@ -651,7 +654,8 @@ Use \-block\-resources=false to allow them.
 .TP
 .BI \-profile " DIR"
 Keep cookies and sessions in DIR between runs. "default" means
-$XDG_STATE_HOME/bobo/profile. Empty is a fresh profile per run.
+$XDG_STATE_HOME/bobo/profile. Empty is a fresh profile per run. Existing
+directories must be owned by the current user and private (mode 0700).
 .TP
 .B \-login
 Open visible Chrome on the persistent profile and exit when the window
@@ -670,7 +674,8 @@ text changes it makes by itself, such as an Okta push approval. Also the
 default for the \-do action waitnav. Default 2m.
 .TP
 .BI \-log " FILE"
-Write browser diagnostics to FILE.
+Write at most 1 MiB of diagnostics per process to a regular file owned by
+the current user. The file is restricted to mode 0600.
 .SS Cache
 .TP
 .BI \-max\-age " DURATION"

@@ -22,6 +22,9 @@ type Host struct {
 // opts apply to the process; a persistent ProfileDir is not supported
 // because sessions must not share state.
 func NewHost(opts Options) (*Host, error) {
+	if err := checkSandbox(opts); err != nil {
+		return nil, err
+	}
 	opts.ProfileDir = ""
 	allocOpts, execPath := execAllocatorOptions(opts)
 	logger := newLogger(opts)
