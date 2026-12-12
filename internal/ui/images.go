@@ -246,7 +246,7 @@ func (s *imageState) fetchesForTab(refs []render.ImageRef, referer string, maxPx
 			if err := ctx.Err(); err != nil {
 				return imageMsg{tabID: tabID, url: url, entry: e, err: err}
 			}
-			img, err := f.Get(ctx, url, referer, maxPx)
+			img, err := f.GetFit(ctx, url, referer, maxPx, 40*s.cellH)
 			return imageMsg{tabID: tabID, url: url, entry: e, img: img, err: err}
 		})
 	}

@@ -47,6 +47,35 @@ func TestGetDataURLScales(t *testing.T) {
 	}
 }
 
+func TestPrepareFitCapsDimensionsAndEncodedSize(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 1800, 1800))
+	// Deterministic high entropy pixels keep PNG compression from hiding the cap.
+	x := uint32(1)
+	for y := 0; y < 1800; y++ {
+		for xx := 0; xx < 1800; xx++ {
+			x = x*1664525 + 1013904223
+			img.SetRGBA(xx, y, color.RGBA{uint8(x), uint8(x >> 8), uint8(x >> 16), 255})
+		}
+	}
+	got, err := PrepareFit(img, 900, 700)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.W > 900 || got.H > 700 {
+		t.Fatalf("dimensions %dx%d exceed target", got.W, got.H)
+	}
+	if len(got.PNG) > MaxEncodedBytes {
+		t.Fatalf("encoded PNG is %d bytes", len(got.PNG))
+	}
+	decoded, err := png.Decode(bytes.NewReader(got.PNG))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Bounds().Dx() != got.W || decoded.Bounds().Dy() != got.H {
+		t.Fatal("reported dimensions do not match PNG")
+	}
+}
+
 func TestTinyImagesSkipped(t *testing.T) {
 	src := "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBytes(t, 1, 1))
 	if _, err := (&Fetcher{}).Get(context.Background(), src, "", 100); err != ErrTooSmall {
