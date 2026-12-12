@@ -363,6 +363,10 @@ More examples are in `contrib/sites.example.toml`.
 | `BOBO_INBOX` | Inbox file. See `[general]`. |
 | `BOBO_LOG` | File for browser diagnostics. `-log` overrides it. |
 | `BOBO_MAX_AGE` | Cache age. See `[cache]`. |
+| `BOBO_NOTION_TOKEN` | Notion connection token for `-dump -notion`. Read only from the environment and removed from every child process. Experimental. |
+| `BOBO_NOTION_DATA_SOURCE` | Notion data source ID that `-dump -notion` adds pages to. |
+| `BOBO_NOTION_TITLE_PROP` | Title property name in the data source (default `Name`). |
+| `BOBO_NOTION_URL_PROP` | URL property name in the data source (default `URL`). |
 | `BOBO_OPENER` | Command for `x`. See `[general]`. |
 | `BOBO_ORG_FILETAGS` | Tags for `#+filetags:` in Org exports, such as `web,research`. Default `:web:`. |
 | `BOBO_ORG_PROTOCOL` | Org protocol endpoint: `roam-ref` or `capture`. See `[general]`. |

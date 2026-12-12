@@ -978,6 +978,9 @@ func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Pa
 			_, err = fmt.Fprintln(env.out, string(body))
 			return err
 		}
+		if !term.IsTerminal(os.Stdin.Fd()) {
+			return cliError{2, errors.New("-notion asks for confirmation and needs a terminal on stdin")}
+		}
 		fmt.Fprintf(env.errw, "Send %q to Notion data source %s? [y/N] ", res.Title, ds)
 		var answer string
 		if _, err := fmt.Fscanln(os.Stdin, &answer); err != nil || !strings.EqualFold(answer, "y") {
