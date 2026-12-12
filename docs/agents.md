@@ -325,7 +325,7 @@ Run bobo as a non-root user so Chromium can use its sandbox. bobo refuses
 to start Chromium as root unless you explicitly pass `-no-sandbox`; that
 flag disables Chromium's sandbox and should only be used in a trusted,
 isolated environment. Persistent profile directories must be owned by the
-current user and private (mode 0700). Diagnostic logs are private files
+current user; bobo makes them private (mode 0700). Diagnostic logs are private files
 (mode 0600) and retain at most 1 MiB per bobo process.
 
 ## Paste into AGENTS.md or CLAUDE.md

@@ -456,8 +456,8 @@ next navigation. See [agents.md](agents.md#forms-and-controls).
 ### Keep a session
 
 `-profile DIR` keeps cookies between runs. Existing profile directories
-must be owned by the current user, be real directories, and have no group or
-other permissions; bobo refuses an unsafe directory. `-profile default` uses
+must be owned by the current user and be real directories (or your own
+symlink to one); bobo tightens them to mode 0700 and refuses anything else. `-profile default` uses
 `$XDG_STATE_HOME/bobo/profile`. Without it, each run starts with a fresh
 profile.
 
