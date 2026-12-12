@@ -1395,9 +1395,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case notionSendMsg:
 		m.notionCancel = nil
 		if msg.err != nil {
-			m.setStatus("Notion: "+msg.err.Error(), true)
+			m.setStatus("Notion: "+cleanText(msg.err.Error(), 300), true)
 		} else {
-			m.setStatus("created Notion page "+msg.url, false)
+			m.setStatus("created Notion page "+cleanText(msg.url, 300), false)
 		}
 		return m, nil
 	case resumeStartMsg:

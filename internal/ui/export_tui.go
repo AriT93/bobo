@@ -29,17 +29,17 @@ func (m Model) cmdSaveObsidian() (tea.Model, tea.Cmd) {
 	}
 	folder = filepath.Clean(folder)
 	if filepath.IsAbs(folder) || folder == ".." || strings.HasPrefix(folder, ".."+string(filepath.Separator)) {
-		m.setStatus("Obsidian folder must stay inside vault", true)
+		m.setStatus("folder must stay inside the Obsidian vault", true)
 		return m, nil
 	}
 	tags := strings.FieldsFunc(m.cfg.ObsidianTags, func(r rune) bool { return r == ',' })
 	content := export.Obsidian(m.cur.res, m.cur.url, time.Now(), export.ObsidianOptions{Tags: tags})
 	path, err := export.SaveObsidian(filepath.Join(m.cfg.ObsidianVault, folder), export.ObsidianName(m.cur.res.Title, m.cur.url), content)
 	if err != nil {
-		m.setStatus("Obsidian: "+err.Error(), true)
+		m.setStatus("Obsidian: "+cleanText(err.Error(), 300), true)
 		return m, nil
 	}
-	m.setStatus("saved "+path, false)
+	m.setStatus("saved "+cleanText(path, 300), false)
 	if m.cfg.ObsidianOpen == "uri" {
 		vaultName := filepath.Base(filepath.Clean(m.cfg.ObsidianVault))
 		rel, _ := filepath.Rel(m.cfg.ObsidianVault, path)
