@@ -13,12 +13,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"syscall"
 	"time"
-	"unicode"
 
-	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/crypto/nacl/box"
 
 	"git.turetzky.org/ari/bobo/internal/history"
@@ -77,15 +74,6 @@ func (c *keePassXC) Find(ctx context.Context, lookup Lookup) ([]Item, error) {
 		return nil
 	})
 	return items, err
-}
-
-func pickerLabel(label string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, ansi.Strip(label))
 }
 
 func (c *keePassXC) Credentials(ctx context.Context, item Item) (Credentials, error) {
