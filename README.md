@@ -184,6 +184,9 @@ has link buttons, history, `browse-url` integration and org-roam capture.
 It calls `bobo -dump -json` and needs Emacs 29+. See
 `contrib/emacs/README.md`.
 
+`contrib/nvim` provides a Neovim 0.10+ Lua plugin with searchable page
+buffers and a `:BoboTerm` command. See `contrib/nvim/README.md`.
+
 ## Layout
 
 - `cmd/bobo` and `internal/cli`: the command entry point, flags, and mode dispatch.

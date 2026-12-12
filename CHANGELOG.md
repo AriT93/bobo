@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A Neovim plugin in `contrib/nvim` (Neovim 0.10+): page buffers with numbered links, history, read-later, Org capture and `:BoboTerm`.
 - Experimental, unsupported Windows/amd64 release zip (build-checked only); CI now builds and vets for `GOOS=windows`.
 - `contrib/rex/bobo-pane` opens a URL in a bobo split next to the current Rex pane; set it as `$BROWSER` in Rex. `docs/guide.md` has an `init.lua` action example.
 - Fedora RPM packages for x86_64 and aarch64.

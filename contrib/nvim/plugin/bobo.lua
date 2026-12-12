@@ -1,0 +1,16 @@
+local function call(name, ... ) return require("bobo")[name](...) end
+vim.api.nvim_create_user_command("Bobo", function(o) if o.args=="" then call("prompt") else call("open",o.args) end end,{nargs="?",complete="file"})
+vim.api.nvim_create_user_command("BoboOpen", function(o) if o.args=="" then call("prompt") else call("open",o.args) end end,{nargs="?"})
+vim.api.nvim_create_user_command("BoboFollow", function(o) call("follow",o.args~="" and o.args or nil) end,{nargs="?"})
+vim.api.nvim_create_user_command("BoboBack", function() call("back") end,{})
+vim.api.nvim_create_user_command("BoboForward", function() call("forward") end,{})
+vim.api.nvim_create_user_command("BoboReload", function() call("reload") end,{})
+vim.api.nvim_create_user_command("BoboLater", function(o)
+  if o.range > 0 then call("later",nil,vim.api.nvim_buf_get_lines(0,o.line1-1,o.line2,false))
+  else call("later",o.args~="" and o.args or nil) end
+end,{nargs="?",range=true})
+vim.api.nvim_create_user_command("BoboExternal", function() call("open_external") end,{})
+vim.api.nvim_create_user_command("BoboCapture", function() call("capture") end,{})
+vim.api.nvim_create_user_command("BoboServe", function() call("serve") end,{})
+vim.api.nvim_create_user_command("BoboTerm", function(o) call("term",o.args) end,{nargs="?"})
+vim.api.nvim_create_user_command("BoboCancel", function() call("cancel") end,{})
