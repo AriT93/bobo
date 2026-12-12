@@ -101,7 +101,7 @@ func warmDump(ctx context.Context, host *browser.Host, req warm.Request, out, er
 	events := newDumpEvents(errw)
 	defer events.close()
 	errw = events
-	da := newDumpAuth(req.URLs[0])
+	da := newDumpAuthWithOrigins(req.URLs[0], req.AuthOrigins)
 	da.lookup = func(k string) (string, bool) { v, ok := creds[k]; return v, ok }
 	policy := pagecache.Policy{Dir: req.CacheDir, MaxAge: req.MaxAge, MaxBytes: req.CacheMaxBytes, Offline: req.Offline}
 	env := dumpIO{ctx: ctx, out: out, errw: errw, cache: policy, archive: archives, documents: docOpts, open: func() (*browser.Browser, error) {

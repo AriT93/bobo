@@ -50,6 +50,45 @@ func TestDumpAuthMissingEnv(t *testing.T) {
 	}
 }
 
+func TestDumpAuthRequiresHTTPSOrExplicitOrigin(t *testing.T) {
+	t.Setenv("BOBO_AUTH_USER", dumpUser)
+	t.Setenv("BOBO_AUTH_PASS", dumpPass)
+	for _, tc := range []struct {
+		name, target string
+		approved     []string
+		cancel       bool
+	}{
+		{name: "public HTTP refused", target: "http://example.test/", cancel: true},
+		{name: "loopback HTTP allowed", target: "http://127.0.0.1:8000/"},
+		{name: "explicit HTTP allowed", target: "http://example.test/", approved: []string{"http://example.test"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newDumpAuthWithOrigins(tc.target, tc.approved)
+			r := d.handle(context.Background(), browser.AuthChallenge{Origin: originOf(tc.target)})
+			if r.Cancel != tc.cancel {
+				t.Fatalf("response %+v, want Cancel=%t (err %v)", r, tc.cancel, d.err())
+			}
+		})
+	}
+}
+
+func TestDumpAuthBatchOriginNeedsSeparateApproval(t *testing.T) {
+	t.Setenv("BOBO_AUTH_USER", dumpUser)
+	t.Setenv("BOBO_AUTH_PASS", dumpPass)
+	d := newDumpAuth("https://first.test/")
+	d.begin("https://second.test/")
+	r := d.handle(context.Background(), browser.AuthChallenge{Origin: "https://second.test"})
+	if !r.Cancel || r.Password != "" {
+		t.Fatalf("unapproved batch origin received credentials: %+v", r)
+	}
+	d = newDumpAuthWithOrigins("https://first.test/", []string{"https://second.test"})
+	d.begin("https://second.test/")
+	r = d.handle(context.Background(), browser.AuthChallenge{Origin: "https://second.test"})
+	if r.Cancel || r.Password != dumpPass {
+		t.Fatalf("approved batch origin rejected: %+v", r)
+	}
+}
+
 func authPage() *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u, p, ok := r.BasicAuth(); !ok || u != dumpUser || p != dumpPass {

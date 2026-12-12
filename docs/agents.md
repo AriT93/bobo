@@ -267,6 +267,11 @@ The daemon exits after `-serve-idle` with no requests (default `10m`).
 - Each live fetch gets a fresh browser context.
 - `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` travel with one request. The
   daemon does not keep them.
+- Basic auth credentials require HTTPS except for loopback. `BOBO_AUTH_ORIGINS`
+  is a comma-separated list of exact origins (`https://host[:port]`) that
+  extend credential approval to other batch origins. Listing an exact
+  `http://` origin also permits Basic auth there; use this only when the
+  transport is trusted. Redirects never add an origin to this list.
 - `-chrome`, `-no-sandbox` and `-log` apply to `-serve`, not to the calls
   it serves.
 - `-profile` and `-format org` never use the daemon.
@@ -314,9 +319,13 @@ that session. If `-login` used a custom profile, pass that directory to
 Password manager login is available through `P` in the TUI. See
 [Password managers](guide.md#password-managers).
 
-For HTTP basic auth, set `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` in the
-environment, never as arguments. bobo sends them only to the URL's origin
-and never prints them. Missing or rejected credentials exit `3`.
+For HTTP basic auth in unattended dumps, set `BOBO_AUTH_USER` and
+`BOBO_AUTH_PASS` in the environment, never as arguments. bobo sends them
+only to the requested origin, requires HTTPS outside loopback, and never
+prints them. A batch defaults to its first origin; list other exact origins
+in comma-separated `BOBO_AUTH_ORIGINS` to authorize them. To permit plain
+HTTP, list that exact `http://` origin there. Missing or rejected credentials
+exit `3`.
 
 `-dump` never reads or writes the TUI's history file.
 
@@ -343,6 +352,8 @@ Use `bobo` for pages that need JavaScript. For static pages, use `curl`.
 - Exit 4: retry once with `-wait-for CSS` or `-page`.
 - Exit 5: stop. Do not get around the check.
 - Exit 3: read stderr. Exit 2: fix the flags.
-- Basic auth: use `BOBO_AUTH_USER` and `BOBO_AUTH_PASS`. Never print them.
+- Basic auth: use `BOBO_AUTH_USER` and `BOBO_AUTH_PASS`. HTTPS is required
+  outside loopback; use exact `BOBO_AUTH_ORIGINS` entries for other batch
+  origins or an explicitly approved plain HTTP origin. Never print secrets.
 - Run as a non-root user. As root, bobo refuses to start Chromium unless `-no-sandbox` is explicit; that disables Chromium's sandbox.
 ```

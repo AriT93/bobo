@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"os"
 	"os/signal"
@@ -203,6 +204,7 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 			req.URLs = []string{ui.Normalize(opts.target)}
 		}
 		pdftotext := os.Getenv("BOBO_PDFTOTEXT")
+		req.AuthOrigins = authOriginsFromEnv()
 		req.PDFToText = &pdftotext
 		if u, ok := os.LookupEnv("BOBO_AUTH_USER"); ok {
 			req.AuthUser = &u
@@ -225,6 +227,9 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 		open: func() (*browser.Browser, error) { return browser.New(bopts) }, archive: archives}
 
 	target := ui.Normalize(opts.target)
+	if len(opts.batch) > 0 {
+		target = opts.batch[0]
+	}
 	da := newDumpAuth(target)
 	bopts.Auth = da.handle
 	bopts.OnEvent = events.handle
@@ -1411,23 +1416,44 @@ type closer interface{ Close() }
 // records why it refused so runDump can exit 3 with a clear message. The
 // credentials stay in the process environment; they are never printed.
 type dumpAuth struct {
-	origin string
-	lookup func(string) (string, bool) // os.LookupEnv, or a request's credentials in the daemon
+	origin   string
+	approved map[string]bool
+	lookup   func(string) (string, bool) // os.LookupEnv, or a request's credentials in the daemon
 
 	mu     sync.Mutex
 	failed error
 }
 
 func newDumpAuth(target string) *dumpAuth {
-	return &dumpAuth{origin: originOf(target), lookup: os.LookupEnv}
+	return newDumpAuthWithOrigins(target, authOriginsFromEnv())
 }
 
-// begin points the handler at the origin of the next URL in a batch and
-// clears any refusal recorded for the previous one.
+func authOriginsFromEnv() []string {
+	var origins []string
+	for _, origin := range strings.Split(os.Getenv("BOBO_AUTH_ORIGINS"), ",") {
+		if origin = strings.TrimSpace(origin); origin != "" {
+			origins = append(origins, origin)
+		}
+	}
+	return origins
+}
+
+func newDumpAuthWithOrigins(target string, origins []string) *dumpAuth {
+	d := &dumpAuth{origin: originOf(target), lookup: os.LookupEnv, approved: map[string]bool{}}
+	for _, origin := range origins {
+		if canonical := originOf(origin); canonical != "" && canonical == strings.TrimRight(origin, "/") {
+			d.approved[canonical] = true
+		}
+	}
+	return d
+}
+
+// begin clears any refusal recorded for the previous URL in a batch. The
+// default approved origin remains the batch's first requested origin.
 func (d *dumpAuth) begin(target string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.origin, d.failed = originOf(target), nil
+	d.failed = nil
 }
 
 func (d *dumpAuth) handle(_ context.Context, c browser.AuthChallenge) browser.AuthResponse {
@@ -1446,10 +1472,25 @@ func (d *dumpAuth) handle(_ context.Context, c browser.AuthChallenge) browser.Au
 		return refuse("%s requires authentication; set BOBO_AUTH_USER and BOBO_AUTH_PASS", c.Origin)
 	case c.Retry:
 		return refuse("%s rejected BOBO_AUTH_USER / BOBO_AUTH_PASS", c.Origin)
-	case c.Proxy || originOf(c.Origin) != d.origin:
+	case c.Proxy || (originOf(c.Origin) != d.origin && !d.approved[originOf(c.Origin)]):
 		return refuse("refusing to send BOBO_AUTH_USER / BOBO_AUTH_PASS to %s; they are only used for %s", c.Origin, d.origin)
+	case insecureNonLoopback(c.Origin) && !d.approved[originOf(c.Origin)]:
+		return refuse("refusing Basic auth over plain HTTP to %s; list this exact origin in BOBO_AUTH_ORIGINS to allow it", c.Origin)
 	}
 	return browser.AuthResponse{Username: user, Password: pass}
+}
+
+func insecureNonLoopback(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || strings.ToLower(u.Scheme) != "http" {
+		return false
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if host == "localhost" {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip == nil || !ip.IsLoopback()
 }
 
 func (d *dumpAuth) err() error {

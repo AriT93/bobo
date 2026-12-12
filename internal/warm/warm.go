@@ -57,6 +57,7 @@ type Request struct {
 	AllowHeavy  bool          `json:"allow_heavy"`
 	AuthUser    *string       `json:"auth_user,omitempty"`
 	AuthPass    *string       `json:"auth_pass,omitempty"`
+	AuthOrigins []string      `json:"auth_origins,omitempty"`
 	ProtocolVer int           `json:"v"`
 	Site        *SiteOptions  `json:"site,omitempty"`
 	// Disk cache fields (protocol 5).

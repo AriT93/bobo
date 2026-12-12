@@ -349,8 +349,9 @@ More examples are in `contrib/sites.example.toml`.
 
 | Variable | Meaning |
 |---|---|
-| `BOBO_AUTH_PASS` | Password for HTTP basic auth in `-dump`. Sent only to the requested URL's origin. |
+| `BOBO_AUTH_PASS` | Password for HTTP basic auth in `-dump`. Sent only to an approved origin; HTTPS is required outside loopback. |
 | `BOBO_AUTH_USER` | User name for HTTP basic auth in `-dump`. |
+| `BOBO_AUTH_ORIGINS` | Comma-separated exact origins approved for Basic auth. Also explicitly permits plain HTTP for listed origins. |
 | `BOBO_CACHE_MAX_SIZE` | Disk cache size limit. See `[cache]`. |
 | `BOBO_CENTER` | `1` or `true` centers the text. See `[general]`. |
 | `BOBO_CHROME` | Chromium or Chrome binary. `-chrome` overrides it. |

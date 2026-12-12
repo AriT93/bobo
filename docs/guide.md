@@ -387,6 +387,15 @@ A page behind HTTP basic auth opens a prompt for the user name and the
 password. `esc` refuses. On plain `http`, bobo warns first and needs `y`.
 Credentials stay in memory for the session, per origin.
 
+Unattended `-dump` runs use `BOBO_AUTH_USER` and `BOBO_AUTH_PASS`. Credentials
+are sent only to the requested origin and require HTTPS outside loopback. A
+batch authorizes its first origin by default. Set `BOBO_AUTH_ORIGINS` to a
+comma-separated list of exact origins to authorize additional origins, for
+example `https://reports.example:8443`. Listing an exact `http://` origin
+explicitly permits sending credentials there; use that only on a trusted
+network. Redirects never authorize a new origin. The same rules apply to
+`-serve` requests, which carry credentials only for the duration of one call.
+
 ### Single sign-on
 
 Sign-in pages from Okta, Microsoft and Google often change by
