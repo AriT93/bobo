@@ -1,0 +1,29 @@
+*bobo.nvim*                         Read pages with bobo in Neovim
+
+Install by adding contrib/nvim to 'runtimepath', then:
+    require("bobo").setup({})
+
+Commands:                                                        *bobo-commands*
+  :Bobo [url or search]       Fetch a page; prompts when empty.
+  :BoboOpen [url or search]   Open another page.
+  :BoboFollow [number]        Follow a link.
+  :BoboBack / :BoboForward    Move through history.
+  :BoboReload                 Fetch the current page again.
+  :BoboLater [url]            Add a URL/page to the tour; accepts a range.
+  :BoboExternal               Open the link/page in the external browser.
+  :BoboCapture                Export the page as Org.
+  :BoboServe                  Start the warm daemon.
+  :BoboTerm [url]             Run the full TUI in a terminal split.
+  :BoboCancel                 Cancel the active fetch.
+
+In a page buffer, <CR> and gx follow links; <Tab>/<S-Tab> navigate links;
+f prompts for a link number; H/L navigate history; R reloads; o opens a
+URL/search; & opens externally; t adds to the tour; q closes the window.
+
+Setup options: { executable = "bobo", extra_args = {}, hijack_gx = false }.
+With hijack_gx enabled, gx opens web URLs through bobo and other paths with
+vim.ui.open. The plugin requires Neovim 0.10+ and bobo on PATH.
+
+                                                     *checkhealth-bobo*
+:checkhealth bobo reports the configured executable and version.
+
