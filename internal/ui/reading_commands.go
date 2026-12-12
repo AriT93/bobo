@@ -510,3 +510,18 @@ func (m Model) cmdSelectTab(index int) (tea.Model, tea.Cmd) {
 	}
 	return m, nil
 }
+
+func (m Model) cmdNextDiffHunk() (tea.Model, tea.Cmd) {
+	return m.jumpToDiff(nextPage, diffHunk)
+}
+
+func (m Model) cmdPreviousDiffHunk() (tea.Model, tea.Cmd) {
+	return m.jumpToDiff(previousPage, diffHunk)
+}
+
+func (m Model) jumpToDiff(direction pageDirection, target diffTarget) (tea.Model, tea.Cmd) {
+	if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
+		m.jumpDiff(direction, target)
+	}
+	return m, nil
+}

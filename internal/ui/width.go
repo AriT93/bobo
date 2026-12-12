@@ -93,11 +93,36 @@ func (m *Model) reflow(p readingPosition) {
 	m.vp.SetYOffset(y)
 }
 
-func (m *Model) changeReadingLayout(key string) tea.Cmd {
+type readingLayoutChange int
+
+const (
+	widenView readingLayoutChange = iota
+	narrowView
+	resetWidth
+	centerView
+)
+
+func (m Model) cmdWidenView() (tea.Model, tea.Cmd) {
+	return m, m.changeReadingLayout(widenView)
+}
+
+func (m Model) cmdNarrowView() (tea.Model, tea.Cmd) {
+	return m, m.changeReadingLayout(narrowView)
+}
+
+func (m Model) cmdResetWidth() (tea.Model, tea.Cmd) {
+	return m, m.changeReadingLayout(resetWidth)
+}
+
+func (m Model) cmdCenterView() (tea.Model, tea.Cmd) {
+	return m, m.changeReadingLayout(centerView)
+}
+
+func (m *Model) changeReadingLayout(change readingLayoutChange) tea.Cmd {
 	pos := m.readingPosition()
 	width := m.textWidth()
-	switch key {
-	case "+":
+	switch change {
+	case widenView:
 		next := width + readingWidthStep
 		if m.width > 0 {
 			next = min(next, m.width)
@@ -105,13 +130,13 @@ func (m *Model) changeReadingLayout(key string) tea.Cmd {
 		if next > width {
 			m.readingWidth = next
 		}
-	case "-":
+	case narrowView:
 		if width > minReadingWidth {
 			m.readingWidth = max(width-readingWidthStep, minReadingWidth)
 		}
-	case "=":
+	case resetWidth:
 		m.readingWidth = m.cfg.MaxWidth
-	case "c":
+	case centerView:
 		m.centered = !m.centered
 	}
 	m.reflow(pos)

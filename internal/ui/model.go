@@ -1904,12 +1904,16 @@ func (m Model) updateKeyString(key string) (tea.Model, tea.Cmd) {
 	}
 	if !m.showHelp {
 		switch key {
-		case "+", "-", "=", "c":
-			if key == "c" && (m.visual.active || len(m.pendingSeq) > 0 && m.pendingSeq[0] == "g") {
-				break
+		case "+":
+			return m.cmdWidenView()
+		case "-":
+			return m.cmdNarrowView()
+		case "=":
+			return m.cmdResetWidth()
+		case "c":
+			if !m.visual.active && (len(m.pendingSeq) == 0 || m.pendingSeq[0] != "g") {
+				return m.cmdCenterView()
 			}
-			cmd := m.changeReadingLayout(key)
-			return m, cmd
 		}
 	}
 	if m.visual.active {
@@ -1955,10 +1959,10 @@ func (m Model) updateKeyString(key string) (tea.Model, tea.Cmd) {
 		return m.cmdToggleDiffLayout()
 	case "W":
 		return m.cmdToggleDiffWhitespace()
-	case "}", "{":
-		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
-			m.jumpDiff(key, "hunk")
-		}
+	case "}":
+		return m.cmdNextDiffHunk()
+	case "{":
+		return m.cmdPreviousDiffHunk()
 	case "?":
 		return m.cmdShowKeyHelp()
 	case "esc":
@@ -2014,9 +2018,13 @@ func (m Model) updateKeyString(key string) (tea.Model, tea.Cmd) {
 
 	// Links.
 	case "]", "[":
+		direction := nextPage
+		if key == "[" {
+			direction = previousPage
+		}
 		if !m.showHelp {
 			if doubleBracket {
-				return m, m.followPage(key)
+				return m, m.followPage(direction, m.bracketY)
 			}
 			m.bracketKey, m.bracketUntil = key, now.Add(bracketWindow)
 			m.bracketY = m.vp.YOffset()

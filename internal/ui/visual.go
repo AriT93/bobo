@@ -149,118 +149,247 @@ func (m *Model) selectionText() string {
 }
 
 func (m Model) updateVisualLegacy(key string) (tea.Model, tea.Cmd) {
-	v := &m.visual
-	p := &v.cursor
-	plain := m.cur.res.Plain
-	if (key == "d" || key == "b" || key == "r") && v.pendingG {
-		v.pendingG = false
-		if key == "d" {
-			return m, m.gotoDefinition()
-		}
-		if key == "r" {
-			return m, m.gotoReferences()
-		}
-		return m, m.blameCursor()
-	}
 	if key != "g" {
-		v.pendingG = false
+		pendingG := m.visual.pendingG
+		m.visual.pendingG = false
+		if pendingG {
+			switch key {
+			case "d":
+				return m, m.gotoDefinition()
+			case "r":
+				return m, m.gotoReferences()
+			case "b":
+				return m, m.blameCursor()
+			}
+		}
 	}
 	switch key {
 	case "esc", "ctrl+g":
-		if v.selecting {
-			v.selecting = false
-			m.cursorStatus()
-		} else {
-			m.visual = visualSelection{}
-			m.setStatus("", false)
-		}
-		m.refresh()
-		return m, nil
-	case "v", "V", "shift+v":
-		// v and V start a selection; the same key again drops it, the
-		// other one switches between characters and lines.
-		lines := key != "v"
-		switch {
-		case !v.selecting:
-			m.startSelection(lines)
-		case v.linewise == lines:
-			v.selecting = false
-			m.cursorStatus()
-			m.refresh()
-		default:
-			v.linewise = lines
-			m.refresh()
-		}
-		return m, nil
-	case "y", "Y", "shift+y", "M", "shift+m", "a", "c":
-		if !v.selecting {
-			m.setStatus("nothing selected: v starts a selection", true)
-			return m, nil
-		}
-	}
-	switch key {
-	case "y", "Y", "shift+y", "M", "shift+m":
-		text := m.selectionText()
-		kind := "text"
-		switch key {
-		case "Y", "shift+y":
-			kind = "Org"
-			text = export.OrgQuote(text, m.cur.url, m.cur.res.Title)
-		case "M", "shift+m":
-			kind = "Markdown"
-			text = "> " + strings.ReplaceAll(text, "\n", "\n> ") + "\n\n[" + m.cur.res.Title + "](" + m.cur.url + ")"
-		}
-		m.setStatus(m.copyStatus(fmt.Sprintf("%s (%d characters)", kind, utf8.RuneCountInString(text))))
-		m.visual = visualSelection{}
-		m.refresh()
-		return m, tea.SetClipboard(text)
+		return m.cmdExitVisual()
+	case "v":
+		return m.cmdVisualCursor()
+	case "V", "shift+v":
+		return m.cmdSelectLines()
+	case "y":
+		return m.cmdCopyVisual()
+	case "Y", "shift+y":
+		return m.cmdCopyVisualOrg()
+	case "M", "shift+m":
+		return m.cmdCopyVisualMarkdown()
 	case "a":
-		cmd := m.appendInbox()
-		m.visual = visualSelection{}
-		m.setStatus("appending to inbox…", false)
-		m.refresh()
-		return m, cmd
+		return m.cmdAppendInbox()
 	case "c":
-		cmd := m.orgProtocolCapture(m.selectionText(), true)
-		m.visual = visualSelection{}
-		m.refresh()
-		return m, cmd
+		return m.cmdCaptureOrgProtocol()
 	case "h", "left":
-		p.col = max(0, p.col-1)
+		return m.cmdMoveVisualLeft()
 	case "l", "right":
-		p.col++
+		return m.cmdMoveVisualRight()
 	case "j", "down":
-		p.line++
+		return m.cmdMoveVisualDown(0)
 	case "k", "up":
-		p.line--
+		return m.cmdMoveVisualUp()
 	case "0", "home":
-		p.col = 0
+		return m.cmdVisualEdge(false)
 	case "$", "end":
-		p.col = utf8.RuneCountInString(plain[p.line]) - 1
+		return m.cmdVisualEdge(true)
 	case "g":
-		if v.pendingG {
-			p.line = 0
-			p.col = 0
-			v.pendingG = false
+		if m.visual.pendingG {
+			m.visual.cursor = textPoint{}
+			m.visual.pendingG = false
 		} else {
-			v.pendingG = true
+			m.visual.pendingG = true
 		}
 	case "G", "shift+g":
-		p.line = len(plain) - 1
-		p.col = utf8.RuneCountInString(plain[p.line]) - 1
+		return m.cmdVisualBottom()
 	case "ctrl+d":
-		p.line += max(1, m.vp.Height()/2)
+		return m.cmdMoveVisualDown(1)
 	case "ctrl+u":
-		p.line -= max(1, m.vp.Height()/2)
-	case "w", "b", "e":
-		m.visualWord(key)
+		return m.cmdMoveVisualDown(-1)
+	case "w":
+		return m.cmdVisualWord(nextWord)
+	case "b":
+		return m.cmdVisualWord(previousWord)
+	case "e":
+		return m.cmdVisualWord(endWord)
 	case "/":
-		return m, m.startInput(inputFind, "/", "")
+		return m.cmdOpenFind()
 	case "n":
 		m.findNext(1, false)
 	case "N", "shift+n":
 		m.findNext(-1, false)
 	}
+	return m.finishVisualMotion()
+}
+
+func (m Model) cmdExitVisual() (tea.Model, tea.Cmd) {
+	if m.visual.selecting {
+		m.visual.selecting = false
+		m.cursorStatus()
+	} else {
+		m.visual = visualSelection{}
+		m.setStatus("", false)
+	}
+	m.refresh()
+	return m, nil
+}
+
+func (m Model) cmdVisualCursor() (tea.Model, tea.Cmd) {
+	if !m.visual.active {
+		m.startVisual(false)
+		return m, nil
+	}
+	return m.cmdSelectVisual()
+}
+
+func (m Model) cmdSelectVisual() (tea.Model, tea.Cmd) {
+	if !m.visual.active {
+		m.startVisual(false)
+	}
+	return m.toggleVisualSelection(false)
+}
+
+func (m Model) cmdSelectLines() (tea.Model, tea.Cmd) {
+	if !m.visual.active {
+		m.startVisual(true)
+		return m, nil
+	}
+	return m.toggleVisualSelection(true)
+}
+
+func (m Model) toggleVisualSelection(lines bool) (tea.Model, tea.Cmd) {
+	if !m.visual.active {
+		return m, nil
+	}
+	v := &m.visual
+	switch {
+	case !v.selecting:
+		m.startSelection(lines)
+	case v.linewise == lines:
+		v.selecting = false
+		m.cursorStatus()
+		m.refresh()
+	default:
+		v.linewise = lines
+		m.refresh()
+	}
+	return m, nil
+}
+
+func (m *Model) requireSelection() bool {
+	if m.visual.selecting {
+		return true
+	}
+	m.setStatus("nothing selected: v starts a selection", true)
+	return false
+}
+
+func (m Model) cmdCopyVisual() (tea.Model, tea.Cmd) {
+	if !m.requireSelection() {
+		return m, nil
+	}
+	return m.copyVisualText("text", m.selectionText())
+}
+
+func (m Model) cmdCopyVisualOrg() (tea.Model, tea.Cmd) {
+	if !m.requireSelection() {
+		return m, nil
+	}
+	return m.copyVisualText("Org", export.OrgQuote(m.selectionText(), m.cur.url, m.cur.res.Title))
+}
+
+func (m Model) cmdCopyVisualMarkdown() (tea.Model, tea.Cmd) {
+	if !m.requireSelection() {
+		return m, nil
+	}
+	text := "> " + strings.ReplaceAll(m.selectionText(), "\n", "\n> ") + "\n\n[" + m.cur.res.Title + "](" + m.cur.url + ")"
+	return m.copyVisualText("Markdown", text)
+}
+
+func (m Model) copyVisualText(kind, text string) (tea.Model, tea.Cmd) {
+	m.setStatus(m.copyStatus(fmt.Sprintf("%s (%d characters)", kind, utf8.RuneCountInString(text))))
+	m.visual = visualSelection{}
+	m.refresh()
+	return m, tea.SetClipboard(text)
+}
+
+func (m Model) cmdAppendInbox() (tea.Model, tea.Cmd) {
+	if !m.requireSelection() {
+		return m, nil
+	}
+	cmd := m.appendInbox()
+	m.visual = visualSelection{}
+	m.setStatus("appending to inbox…", false)
+	m.refresh()
+	return m, cmd
+}
+
+func (m Model) cmdCaptureOrgProtocol() (tea.Model, tea.Cmd) {
+	if !m.visual.active {
+		return m, m.orgProtocolCapture("", false)
+	}
+	if !m.requireSelection() {
+		return m, nil
+	}
+	cmd := m.orgProtocolCapture(m.selectionText(), true)
+	m.visual = visualSelection{}
+	m.refresh()
+	return m, cmd
+}
+
+func (m Model) cmdMoveVisualLeft() (tea.Model, tea.Cmd) {
+	m.visual.cursor.col--
+	return m.finishVisualMotion()
+}
+
+func (m Model) cmdMoveVisualRight() (tea.Model, tea.Cmd) {
+	m.visual.cursor.col++
+	return m.finishVisualMotion()
+}
+
+func (m Model) cmdMoveVisualUp() (tea.Model, tea.Cmd) {
+	m.visual.cursor.line--
+	return m.finishVisualMotion()
+}
+
+// halfPages is zero for a one-line move and ±1 for a half-page move.
+func (m Model) cmdMoveVisualDown(halfPages int) (tea.Model, tea.Cmd) {
+	delta := 1
+	if halfPages != 0 {
+		delta = halfPages * max(1, m.vp.Height()/2)
+	}
+	m.visual.cursor.line += delta
+	return m.finishVisualMotion()
+}
+
+func (m Model) cmdVisualEdge(end bool) (tea.Model, tea.Cmd) {
+	m.visual.cursor.col = 0
+	if end {
+		m.visual.cursor.col = utf8.RuneCountInString(m.cur.res.Plain[m.visual.cursor.line]) - 1
+	}
+	return m.finishVisualMotion()
+}
+
+func (m Model) cmdVisualBottom() (tea.Model, tea.Cmd) {
+	m.visual.cursor.line = len(m.cur.res.Plain) - 1
+	return m.cmdVisualEdge(true)
+}
+
+type wordMotion int
+
+const (
+	nextWord wordMotion = iota
+	previousWord
+	endWord
+)
+
+func (m Model) cmdVisualWord(motion wordMotion) (tea.Model, tea.Cmd) {
+	m.visualWord(motion)
+	return m.finishVisualMotion()
+}
+
+func (m Model) finishVisualMotion() (tea.Model, tea.Cmd) {
+	p := &m.visual.cursor
+	plain := m.cur.res.Plain
 	p.line = min(max(p.line, 0), len(plain)-1)
 	p.col = min(max(p.col, 0), max(0, utf8.RuneCountInString(plain[p.line])-1))
 	row := p.line + m.headerLines()
@@ -283,7 +412,7 @@ func wordClass(r rune) int {
 	}
 	return 2
 }
-func (m *Model) visualWord(key string) {
+func (m *Model) visualWord(motion wordMotion) {
 	lines := m.cur.res.Plain
 	r := []rune(strings.Join(lines, "\n"))
 	if len(r) == 0 {
@@ -294,8 +423,8 @@ func (m *Model) visualWord(key string) {
 		pos += utf8.RuneCountInString(lines[i]) + 1
 	}
 	pos = min(pos, len(r)-1)
-	switch key {
-	case "w":
+	switch motion {
+	case nextWord:
 		c := wordClass(r[pos])
 		for pos < len(r)-1 && wordClass(r[pos]) == c {
 			pos++
@@ -303,7 +432,7 @@ func (m *Model) visualWord(key string) {
 		for pos < len(r)-1 && wordClass(r[pos]) == 0 {
 			pos++
 		}
-	case "b":
+	case previousWord:
 		pos = max(0, pos-1)
 		for pos > 0 && wordClass(r[pos]) == 0 {
 			pos--
@@ -312,7 +441,7 @@ func (m *Model) visualWord(key string) {
 		for pos > 0 && wordClass(r[pos-1]) == c {
 			pos--
 		}
-	case "e":
+	case endWord:
 		pos = min(pos+1, len(r)-1)
 		for pos < len(r)-1 && wordClass(r[pos]) == 0 {
 			pos++

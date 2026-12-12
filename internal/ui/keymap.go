@@ -336,9 +336,9 @@ func (m Model) runMappedCommand(mode, id, key string, legacy func(Model) (tea.Mo
 	case "nav.home":
 		return m, m.load(m.cfg.Home, false)
 	case "nav.next-page":
-		return m, m.followPage("]")
+		return m, m.followPage(nextPage, m.bracketY)
 	case "nav.previous-page":
-		return m, m.followPage("[")
+		return m, m.followPage(previousPage, m.bracketY)
 	case "git.history":
 		return m, m.localGitURL(true)
 	case "source.definition":
@@ -356,17 +356,15 @@ func (m Model) runMappedCommand(mode, id, key string, legacy func(Model) (tea.Mo
 	case "source.blame":
 		return m, m.blameCursor()
 	case "diff.next-file":
-		m.jumpDiff("]", "file")
+		m.jumpDiff(nextPage, diffFile)
 		return m, nil
 	case "diff.previous-file":
-		m.jumpDiff("[", "file")
+		m.jumpDiff(previousPage, diffFile)
 		return m, nil
 	case "diff.next-hunk":
-		m.jumpDiff("}", "hunk")
-		return m, nil
+		return m.cmdNextDiffHunk()
 	case "diff.previous-hunk":
-		m.jumpDiff("{", "hunk")
-		return m, nil
+		return m.cmdPreviousDiffHunk()
 	case "org.protocol":
 		if m.visual.active {
 			return m.updateVisualLegacy(key)
