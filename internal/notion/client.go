@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -96,7 +97,7 @@ func (c *Client) Create(ctx context.Context, body []byte) (string, error) {
 			return "", &APIError{resp.StatusCode, code, message}
 		}
 		if out.URL == "" {
-			return "", fmt.Errorf("Notion response missing page URL")
+			return "", errors.New("response from Notion has no page URL")
 		}
 		return out.URL, nil
 	}

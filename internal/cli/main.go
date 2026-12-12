@@ -941,7 +941,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 			vault := do.obsidianVault
 			folder = filepath.Clean(folder)
 			if filepath.IsAbs(folder) || folder == ".." || strings.HasPrefix(folder, ".."+string(filepath.Separator)) {
-				return cliError{2, fmt.Errorf("Obsidian folder must stay inside the vault")}
+				return cliError{2, errors.New("folder must stay inside the Obsidian vault")}
 			}
 			dir := filepath.Join(vault, folder)
 			path, err := export.SaveObsidian(dir, export.ObsidianName(res.Title, p.URL), content)
@@ -1021,7 +1021,7 @@ func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Pa
 		fmt.Fprintf(env.errw, "Send %q to Notion data source %s? [y/N] ", res.Title, ds)
 		var answer string
 		if _, err := fmt.Fscanln(os.Stdin, &answer); err != nil || !strings.EqualFold(answer, "y") {
-			return cliError{3, errors.New("Notion send cancelled")}
+			return cliError{3, errors.New("send to Notion cancelled")}
 		}
 		token := os.Getenv("BOBO_NOTION_TOKEN")
 		if token == "" {
