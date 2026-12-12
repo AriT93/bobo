@@ -6,12 +6,23 @@ import (
 	"path/filepath"
 )
 
+// checkPrivateDir accepts a directory owned by the current user with mode
+// 0700. A symlink is followed only when the link itself is the user's, so a
+// profile kept on another disk still works but a planted link does not.
 func checkPrivateDir(dir, label string) error {
 	fi, err := os.Lstat(dir)
 	if err != nil {
 		return fmt.Errorf("%s: %w", label, err)
 	}
-	if !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+	if fi.Mode()&os.ModeSymlink != 0 {
+		if err := checkOwner(fi, label+" link"); err != nil {
+			return err
+		}
+		if fi, err = os.Stat(dir); err != nil {
+			return fmt.Errorf("%s: %w", label, err)
+		}
+	}
+	if !fi.IsDir() {
 		return fmt.Errorf("%s: not a directory", label)
 	}
 	if err := checkOwner(fi, label); err != nil {

@@ -22,7 +22,7 @@ func openDiagnosticLog(path string) (*os.File, error) {
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !fi.Mode().IsRegular() || !ok || int(st.Uid) != os.Geteuid() || st.Nlink != 1 {
 		f.Close()
-		return nil, fmt.Errorf("diagnostic log must be an unlinked regular file owned by the current user")
+		return nil, fmt.Errorf("diagnostic log %s: must be a regular file owned by you, with no other hard links", path)
 	}
 	if err := f.Chmod(0o600); err != nil {
 		f.Close()

@@ -38,14 +38,21 @@ func TestResolveProfile(t *testing.T) {
 	if err := os.Symlink(custom, link); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ResolveProfile(link); err == nil {
-		t.Error("accepted a symlink profile")
+	if got, err := ResolveProfile(link); err != nil || got != link {
+		t.Errorf("own symlink to a private profile: %q, %v", got, err)
 	}
 	unsafe := filepath.Join(t.TempDir(), "unsafe")
 	if err := os.Mkdir(unsafe, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := New(Options{ExecPath: filepath.Join(t.TempDir(), "missing"), ProfileDir: unsafe}); err == nil || !strings.Contains(err.Error(), "profile dir") {
+	unsafeLink := filepath.Join(t.TempDir(), "unsafe-link")
+	if err := os.Symlink(unsafe, unsafeLink); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveProfile(unsafeLink); err == nil {
+		t.Error("accepted a symlink to a non-private profile")
+	}
+	if _, err := New(Options{ExecPath: filepath.Join(t.TempDir(), "missing"), ProfileDir: unsafe, NoSandbox: os.Getuid() == 0}); err == nil || !strings.Contains(err.Error(), "profile dir") {
 		t.Errorf("New accepted an unsafe direct profile path: %v", err)
 	}
 }
