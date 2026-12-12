@@ -3,14 +3,13 @@
   "extends": [
     "helpers:pinGitHubActionDigests"
   ],
-  "description": "Passing dependency updates may automerge; workflow and Go toolchain updates require human review",
+  "description": "Passing dependency updates may automerge; workflow actions and the Go toolchain require human review",
   "automerge": true,
   "packageRules": [
     {
-      "description": "Require human review for workflow actions, Go modules, and the Go toolchain",
+      "description": "Require human review for workflow actions and the Go toolchain (GO_VERSION)",
       "matchManagers": [
         "github-actions",
-        "gomod",
         "custom.regex"
       ],
       "automerge": false
