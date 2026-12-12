@@ -26,6 +26,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- TUI commands run through their own handlers from both keys and the command palette, so the palette no longer replays default keys. Groundwork for user keymaps.
 - Inside Rex, `x`, `X` and SSO sign-in open links with `rex-open` (on the machine running the Rex app) when no opener is configured. SSO sign-in now also honours `general.opener` / `BOBO_OPENER`.
 - Kitty image uploads are capped at 4 MiB each (Rex drops images of 10 MB or more); docs suggest `-images off` for Rex on iOS/iPad over a remote host.
 - Every key is bound to a named command. The `?` help, `docs/keys.md` and the man page KEYS section are generated from that table (`go generate ./...`).

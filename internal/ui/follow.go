@@ -15,23 +15,37 @@ import (
 
 const bracketWindow = 500 * time.Millisecond
 
-func (m *Model) followPage(key string) tea.Cmd {
+type pageDirection int
+
+const (
+	previousPage pageDirection = -1
+	nextPage     pageDirection = 1
+)
+
+type diffTarget int
+
+const (
+	diffFile diffTarget = iota
+	diffHunk
+)
+
+func (m *Model) followPage(direction pageDirection, origin int) tea.Cmd {
 	if m.cur != nil && m.cur.res.DocType == docs.PDF {
-		m.jumpPDFPage(key)
+		m.jumpPDFPage(direction, origin)
 		return nil
 	}
 	if m.cur != nil && m.cur.res.DocType == docs.Diff {
-		m.jumpDiff(key, "file")
+		m.jumpDiff(direction, diffFile)
 		return nil
 	}
 	label := "next page"
-	if key == "[" {
+	if direction == previousPage {
 		label = "previous page"
 	}
 	var url string
 	if m.cur != nil {
 		url = m.cur.res.NextURL
-		if key == "[" {
+		if direction == previousPage {
 			url = m.cur.res.PrevURL
 		}
 	}
@@ -44,10 +58,10 @@ func (m *Model) followPage(key string) tea.Cmd {
 	return cmd
 }
 
-func (m *Model) jumpDiff(key, kind string) {
+func (m *Model) jumpDiff(direction pageDirection, target diffTarget) {
 	lines := m.cur.res.FileLines
 	label := "file"
-	if kind == "hunk" {
+	if target == diffHunk {
 		lines = m.cur.res.HunkLines
 		label = "change"
 	}
@@ -55,11 +69,11 @@ func (m *Model) jumpDiff(key, kind string) {
 	y := m.vp.YOffset() - header
 	next := -1
 	for _, line := range lines {
-		if (key == "]" || key == "}") && line > y {
+		if direction == nextPage && line > y {
 			next = line
 			break
 		}
-		if (key == "[" || key == "{") && line < y {
+		if direction == previousPage && line < y {
 			next = line
 		}
 	}
@@ -72,17 +86,17 @@ func (m *Model) jumpDiff(key, kind string) {
 	m.vp.SetYOffset(next + header)
 }
 
-func (m *Model) jumpPDFPage(key string) {
+func (m *Model) jumpPDFPage(direction pageDirection, origin int) {
 	headings := m.cur.res.PageHeadings
 	header := m.headerLines()
-	y := m.bracketY - header
+	y := origin - header
 	next := -1
 	for _, line := range headings {
-		if key == "]" && line > y {
+		if direction == nextPage && line > y {
 			next = line
 			break
 		}
-		if key == "[" && line < y {
+		if direction == previousPage && line < y {
 			next = line
 		}
 	}
@@ -142,75 +156,62 @@ func (m Model) followMatches() []render.Link {
 }
 
 func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	return m.dispatchMapped(modeFollow, msg.String(), msg, func(mm Model) (tea.Model, tea.Cmd) { return mm.updateFollowLegacy(msg) })
+	return m.dispatchMapped(modeFollow, msg)
 }
 
-func (m Model) updateFollowLegacy(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	return m.updateFollowKey(msg.String(), &msg)
-}
-
-func (m Model) updateFollowCommand(key string) (tea.Model, tea.Cmd) {
-	return m.updateFollowKey(key, nil)
-}
-
-func (m Model) updateFollowKey(key string, msg *tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch key {
-	case "shift+enter", "alt+enter":
-		matches := m.followMatches()
-		if len(matches) == 0 {
-			return m, nil
-		}
-		i := min(m.followCursor, len(matches)-1)
-		if n, err := strconv.Atoi(strings.TrimSpace(m.input.Value())); err == nil {
-			if found := linkIndex(matches, n); found >= 0 {
-				i = found
-			}
-		}
-		link := matches[i]
-		m.closeFollow()
-		return m, m.newBackgroundTab(link.URL)
-	case "esc", "ctrl+g", "ctrl+c":
-		m.closeFollow()
+func (m Model) cmdFollowBackground() (tea.Model, tea.Cmd) {
+	matches := m.followMatches()
+	if len(matches) == 0 {
 		return m, nil
-	case "enter":
-		if n, err := strconv.Atoi(strings.TrimSpace(m.input.Value())); err == nil {
-			if m.input.Prompt == "commit: " {
-				matches := m.followMatches()
-				i := linkIndex(matches, n)
-				m.closeFollow()
-				if i >= 0 {
-					return m, m.openLink(matches[i])
-				}
-				return m, nil
-			}
-			m.closeFollow()
-			return m, m.follow(n)
+	}
+	i := min(m.followCursor, len(matches)-1)
+	if n, err := strconv.Atoi(strings.TrimSpace(m.input.Value())); err == nil {
+		if found := linkIndex(matches, n); found >= 0 {
+			i = found
 		}
-		matches := m.followMatches()
-		if len(matches) == 0 {
-			return m, nil
-		}
-		n := matches[min(m.followCursor, len(matches)-1)].N
+	}
+	link := matches[i]
+	m.closeFollow()
+	return m, m.newBackgroundTab(link.URL)
+}
+
+func (m Model) cmdOpenFollowMatch() (tea.Model, tea.Cmd) {
+	if n, err := strconv.Atoi(strings.TrimSpace(m.input.Value())); err == nil {
 		if m.input.Prompt == "commit: " {
-			link := matches[min(m.followCursor, len(matches)-1)]
+			matches := m.followMatches()
+			i := linkIndex(matches, n)
 			m.closeFollow()
-			return m, m.openLink(link)
+			if i >= 0 {
+				return m, m.openLink(matches[i])
+			}
+			return m, nil
 		}
 		m.closeFollow()
 		return m, m.follow(n)
-	case "tab", "down", "shift+tab", "up":
-		count := len(m.followMatches())
-		if count > 0 {
-			delta := 1
-			if key == "shift+tab" || key == "up" {
-				delta = -1
-			}
-			m.followCursor = (m.followCursor + delta + count) % count
-		}
+	}
+	matches := m.followMatches()
+	if len(matches) == 0 {
 		return m, nil
 	}
-	if msg != nil {
-		return m, m.editInput(*msg)
+	n := matches[min(m.followCursor, len(matches)-1)].N
+	if m.input.Prompt == "commit: " {
+		link := matches[min(m.followCursor, len(matches)-1)]
+		m.closeFollow()
+		return m, m.openLink(link)
+	}
+	m.closeFollow()
+	return m, m.follow(n)
+}
+
+func (m Model) cmdCloseFollow() (tea.Model, tea.Cmd) {
+	m.closeFollow()
+	return m, nil
+}
+
+func (m Model) cmdMoveFollowCursor(delta int) (tea.Model, tea.Cmd) {
+	count := len(m.followMatches())
+	if count > 0 {
+		m.followCursor = (m.followCursor + delta + count) % count
 	}
 	return m, nil
 }

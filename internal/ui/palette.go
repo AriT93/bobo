@@ -38,7 +38,7 @@ func (m Model) paletteRows(query string) []paletteRow {
 	}
 	km := currentUIKeymap().mapping
 	bindings := km.DisplayBindings(m.palette.mode)
-	if m.palette.mode == modeDiff || m.palette.mode == modePR || m.palette.mode == modeFeeds {
+	if modeInheritsReading(m.palette.mode) {
 		bindings = append(bindings, km.DisplayBindings(modeReading)...)
 	}
 	keysByID := make(map[string][]string)
@@ -186,27 +186,33 @@ func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) runPaletteCommand(mode, id string) (tea.Model, tea.Cmd) {
-	km := currentUIKeymap().mapping
-	bindings := km.Bindings(mode)
-	if mode == modeDiff || mode == modePR || mode == modeFeeds {
-		bindings = append(bindings, km.Bindings(modeReading)...)
+	args := commandArgs{mode: mode}
+	if mode == modeInfo && m.infoPrefix != "" && id != "help.toggle" {
+		return m.pickInfoFeed(0)
 	}
-	var sequence []string
-	for _, b := range bindings {
-		if b.Command == id {
-			candidate := strings.Join(b.Keys, " ")
-			if sequence == nil || candidate < strings.Join(sequence, " ") {
-				sequence = b.Keys
-			}
+	if mode != modeVisual && mode != modeInfo && !directSequenceCommand(id) && (id != "help.toggle" || mode == modeHelp) {
+		if m.feedConfirm {
+			return m.answerFeedConfirmation(id == "link.copy")
 		}
+		m.bracketKey = ""
 	}
-	if len(sequence) == 0 {
-		return m, nil
+
+	// Keep the palette's command variants explicit and independent of bindings.
+	switch id {
+	case "visual.word":
+		args.value = int(previousWord)
+	case "visual.edge":
+		args.value = 1
+	case "visual.move-down":
+		args.value = 1 // half a page
+	case "link.follow":
+		args.value = disabledFollow
+	case "link.next":
+		m.armBracket(nextPage)
+	case "link.previous":
+		m.armBracket(previousPage)
+	case "nav.next-page", "nav.previous-page":
+		args.pageOrigin = &m.bracketY
 	}
-	key := sequence[len(sequence)-1]
-	h := currentUIKeymap().commands[id]
-	if h == nil {
-		return m, nil
-	}
-	return h(m, mode, key)
+	return m.invokeCommand(id, args)
 }

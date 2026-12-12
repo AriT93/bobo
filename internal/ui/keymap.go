@@ -21,7 +21,13 @@ const (
 	modeHelp    = "help"
 )
 
-type commandHandler func(Model, string, string) (tea.Model, tea.Cmd)
+type commandArgs struct {
+	mode       string
+	value      int
+	pageOrigin *int // viewport offset before the first bracket selected a link
+}
+
+type commandHandler func(Model, commandArgs) (tea.Model, tea.Cmd)
 type uiKeymap struct {
 	mapping  *keymap.Map
 	commands map[string]commandHandler
@@ -50,22 +56,23 @@ func uiKeyCommands() []keymap.Command {
 func buildUIKeymap() *uiKeymap {
 	modes := []string{modeReading, modeVisual, modeFollow, modeInfo, modeDiff, modePR, modeFeeds, modeHelp}
 	var bs []keymap.Binding
-	add := func(mode, id string, keys ...string) {
+	addArg := func(mode, id string, arg int, keys ...string) {
 		for _, seq := range keys {
 			parts := strings.Split(seq, " ")
 			if seq == " " {
 				parts = []string{" "}
 			}
-			bs = append(bs, keymap.Binding{Mode: mode, Keys: parts, Command: id})
+			bs = append(bs, keymap.Binding{Mode: mode, Keys: parts, Command: id, Argument: arg})
 		}
 	}
+	add := func(mode, id string, keys ...string) { addArg(mode, id, 0, keys...) }
 	add(modeReading, "tab.new", "ctrl+t")
 	add(modeReading, "tab.close", "d")
 	add(modeReading, "tab.reopen", "u")
 	add(modeReading, "tab.next", "z")
 	add(modeReading, "tab.previous", "Z")
 	for i := 1; i <= 9; i++ {
-		add(modeReading, "tab.select", fmt.Sprintf("alt+%d", i))
+		addArg(modeReading, "tab.select", i, fmt.Sprintf("alt+%d", i))
 	}
 	add(modeReading, "tab.background", "I", "shift+enter", "alt+enter")
 	add(modeReading, "nav.open", "o")
@@ -96,7 +103,10 @@ func buildUIKeymap() *uiKeymap {
 	add(modeReading, "link.previous", "shift+tab", "[")
 	add(modeReading, "link.open", "enter")
 	add(modeReading, "link.follow", "f")
-	add(modeReading, "link.follow", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9")
+	addArg(modeReading, "link.follow", disabledFollow, "0")
+	for i := 1; i <= 9; i++ {
+		addArg(modeReading, "link.follow", i, fmt.Sprint(i))
+	}
 	add(modeReading, "link.copy", "y")
 	add(modeReading, "link.external", "x")
 	add(modeReading, "find.open", "/")
@@ -116,7 +126,9 @@ func buildUIKeymap() *uiKeymap {
 	add(modeReading, "page.info", "i")
 	add(modeReading, "page.bookmark", "*")
 	add(modeReading, "page.pipe", "|")
-	add(modeReading, "command.slot", "! 1", "! 2", "! 3", "! 4", "! 5", "! 6", "! 7", "! 8", "! 9")
+	for i := 1; i <= 9; i++ {
+		addArg(modeReading, "command.slot", i, fmt.Sprintf("! %d", i))
+	}
 	add(modeReading, "auth.password-manager", "P")
 	add(modeReading, "auth.visible-browser", "B")
 	add(modeReading, "help.toggle", "?")
@@ -128,9 +140,13 @@ func buildUIKeymap() *uiKeymap {
 	add(modeVisual, "visual.move-right", "l", "right")
 	add(modeVisual, "visual.move-up", "k", "up")
 	add(modeVisual, "visual.move-down", "j", "down")
-	add(modeVisual, "visual.move-down", "ctrl+d", "ctrl+u")
-	add(modeVisual, "visual.word", "w", "b", "e")
-	add(modeVisual, "visual.edge", "0", "$")
+	addArg(modeVisual, "visual.move-down", 1, "ctrl+d")
+	addArg(modeVisual, "visual.move-down", -1, "ctrl+u")
+	addArg(modeVisual, "visual.word", int(nextWord), "w")
+	addArg(modeVisual, "visual.word", int(previousWord), "b")
+	addArg(modeVisual, "visual.word", int(endWord), "e")
+	add(modeVisual, "visual.edge", "0")
+	addArg(modeVisual, "visual.edge", 1, "$")
 	add(modeVisual, "source.definition", "g d")
 	add(modeVisual, "source.references", "g r")
 	add(modeVisual, "source.blame", "g b")
@@ -141,7 +157,9 @@ func buildUIKeymap() *uiKeymap {
 	add(modeVisual, "visual.copy-markdown", "M")
 	add(modeVisual, "org.inbox", "a")
 	add(modeVisual, "org.protocol", "c")
-	add(modeVisual, "command.slot", "! 1", "! 2", "! 3", "! 4", "! 5", "! 6", "! 7", "! 8", "! 9")
+	for i := 1; i <= 9; i++ {
+		addArg(modeVisual, "command.slot", i, fmt.Sprintf("! %d", i))
+	}
 	add(modeVisual, "find.open", "/")
 	add(modeVisual, "find.next", "n")
 	add(modeVisual, "find.previous", "N", "shift+n")
@@ -193,32 +211,18 @@ func buildUIKeymap() *uiKeymap {
 	if err != nil {
 		panic(err)
 	}
-	commands := make(map[string]commandHandler)
+	commands := uiCommandHandlers()
 	for _, c := range uiKeyCommands() {
-		id := c.ID
-		commands[id] = func(m Model, mode, key string) (tea.Model, tea.Cmd) {
-			legacy := func(mm Model) (tea.Model, tea.Cmd) { return mm.dispatchCommand(mode, key) }
-			return m.runMappedCommand(mode, id, key, legacy)
+		if commands[c.ID] == nil {
+			panic("missing command handler: " + c.ID)
 		}
 	}
 	return &uiKeymap{mapping: mapping, commands: commands}
 }
+
 func currentUIKeymap() *uiKeymap {
 	keymapOnce.Do(func() { defaultUIKeymap = buildUIKeymap() })
 	return defaultUIKeymap
-}
-
-func (m Model) dispatchCommand(mode, key string) (tea.Model, tea.Cmd) {
-	switch mode {
-	case modeVisual:
-		return m.updateVisualLegacy(key)
-	case modeInfo:
-		return m.updateInfoLegacy(key)
-	case modeFollow:
-		return m.updateFollowCommand(key)
-	default:
-		return m.updateKeyString(key)
-	}
 }
 
 func (m Model) keyMode() string {
@@ -238,61 +242,6 @@ func (m Model) keyMode() string {
 	default:
 		return modeReading
 	}
-}
-
-func (m Model) dispatchMapped(mode, key string, msg tea.KeyPressMsg, legacy func(Model) (tea.Model, tea.Cmd)) (tea.Model, tea.Cmd) {
-	km := currentUIKeymap()
-	if len(m.pendingSeq) > 0 && key == "esc" {
-		m.pendingSeq = nil
-		m.setStatus("", false)
-		return legacy(m)
-	}
-	if (mode == modeReading || mode == modeVisual) && key == "!" && len(m.cfg.Commands) == 0 {
-		m.pendingSeq = nil
-		m.setStatus("no [commands] in the config file", true)
-		return m, nil
-	}
-	if m.bracketKey != "" && key == m.bracketKey {
-		m.pendingSeq = nil
-		return legacy(m)
-	}
-	effectiveMode := mode
-	result := km.mapping.Feed(effectiveMode, m.pendingSeq, key)
-	if result.Kind == keymap.NoMatch && (mode == modeDiff || mode == modePR || mode == modeFeeds) {
-		effectiveMode = modeReading
-		result = km.mapping.Feed(effectiveMode, m.pendingSeq, key)
-	}
-	if result.Kind == keymap.NoMatch {
-		if len(m.pendingSeq) > 0 {
-			m.pendingSeq = nil
-			m.setStatus("", false)
-		}
-		return legacy(m)
-	}
-	if result.Kind == keymap.Pending {
-		m.pendingSeq = result.Prefix
-		m.setStatus(m.sequenceHint(effectiveMode, m.pendingSeq), false)
-		return m, nil
-	}
-	m.pendingSeq = nil
-	if result.More {
-		m.pendingSeq = result.Prefix
-	}
-	var model tea.Model
-	var cmd tea.Cmd
-	h := km.commands[result.Command]
-	if h == nil {
-		model, cmd = legacy(m)
-	} else {
-		model, cmd = h(m, effectiveMode, key)
-	}
-	if result.More {
-		if mm, ok := model.(Model); ok {
-			mm.setStatus(mm.sequenceHint(effectiveMode, mm.pendingSeq), false)
-			model = mm
-		}
-	}
-	return model, cmd
 }
 
 func (m Model) sequenceHint(mode string, pending []string) string {
@@ -328,72 +277,17 @@ func (m Model) sequenceHint(mode string, pending []string) string {
 	return b.String()
 }
 
-func (m Model) runMappedCommand(mode, id, key string, legacy func(Model) (tea.Model, tea.Cmd)) (tea.Model, tea.Cmd) {
-	switch id {
-	case "palette.open":
-		cmd := m.openPalette(mode)
-		return m, cmd
-	case "nav.home":
-		return m, m.load(m.cfg.Home, false)
-	case "nav.next-page":
-		return m, m.followPage("]")
-	case "nav.previous-page":
-		return m, m.followPage("[")
-	case "git.history":
-		return m, m.localGitURL(true)
-	case "source.definition":
-		if m.visual.active {
-			return m, m.gotoDefinition()
+func (m Model) invokeCommand(id string, args commandArgs) (tea.Model, tea.Cmd) {
+	if handler := currentUIKeymap().commands[id]; handler != nil {
+		if args.mode == "" {
+			args.mode = m.keyMode()
+			if m.inputKind == inputFollow || m.inputKind == inputDiffFiles {
+				args.mode = modeFollow
+			}
 		}
-		m.ensureSourceCursor()
-		return m, m.gotoDefinition()
-	case "source.references":
-		if m.visual.active {
-			return m, m.gotoReferences()
-		}
-		m.ensureSourceCursor()
-		return m, m.gotoReferences()
-	case "source.blame":
-		return m, m.blameCursor()
-	case "diff.next-file":
-		m.jumpDiff("]", "file")
-		return m, nil
-	case "diff.previous-file":
-		m.jumpDiff("[", "file")
-		return m, nil
-	case "diff.next-hunk":
-		m.jumpDiff("}", "hunk")
-		return m, nil
-	case "diff.previous-hunk":
-		m.jumpDiff("{", "hunk")
-		return m, nil
-	case "org.protocol":
-		if m.visual.active {
-			return m.updateVisualLegacy(key)
-		}
-		return m, m.orgProtocolCapture("", false)
-	case "command.slot":
-		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
-			return m, m.runSlot(int(key[0] - '0'))
-		}
-	case "help.toggle":
-		if mode == modeHelp {
-			return legacy(m)
-		}
-		m.saveOverlayY()
-		m.showHelp = true
-		m.refresh()
-		m.vp.GotoTop()
-		return m, nil
-	case "nav.top":
-		if mode == modeVisual {
-			m.visual.cursor = textPoint{}
-			m.visual.pendingG = false
-			m.refresh()
-			return m, nil
-		}
+		return handler(m, args)
 	}
-	return legacy(m)
+	return m, nil
 }
 
 func (m Model) runtimeHelp() string {

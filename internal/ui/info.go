@@ -137,70 +137,70 @@ func feedKind(typ string) string {
 	return typ
 }
 
-func (m Model) updateInfoLegacy(key string) (tea.Model, tea.Cmd) {
-	feeds := m.cur.res.Feeds
-	if p := m.infoPrefix; p != "" {
-		m.infoPrefix = ""
-		if len(key) != 1 || key[0] < '1' || key[0] > '9' {
-			m.setStatus("", false)
-			return m, nil
-		}
-		n := int(key[0] - '0')
-		if n > len(feeds) {
-			m.setStatus(fmt.Sprintf("no feed %d", n), true)
-			return m, nil
-		}
-		u := feeds[n-1].URL
-		if p == "y" {
-			m.setStatus(m.copyStatus(u))
-			return m, tea.SetClipboard(u)
-		}
-		if p == "a" {
-			if err := m.subscribeFeed(feedspkg.Feed{URL: u, Title: feeds[n-1].Title}); err != nil {
-				m.setStatus("subscribe: "+err.Error(), true)
-			} else {
-				m.setStatus("subscribed to "+u, false)
-			}
-			m.closeInfo()
-			return m, nil
-		}
-		return m, m.subscribe(u)
-	}
-	switch key {
-	case "i", "q", "esc", "enter":
-		m.closeInfo()
+const (
+	infoFeedCopy    = "y"
+	infoFeedAdd     = "a"
+	infoFeedCommand = "s"
+)
+
+func (m Model) pickInfoFeed(n int) (tea.Model, tea.Cmd) {
+	action := m.infoPrefix
+	m.infoPrefix = ""
+	if n < 1 || n > 9 {
 		m.setStatus("", false)
-	case "y", "s", "a":
-		if len(feeds) == 0 {
-			m.setStatus("this page lists no feeds", true)
-			return m, nil
-		}
-		if key == "s" && m.subscribeCmd() == "" {
-			m.setStatus("set BOBO_SUBSCRIBE_CMD or general.subscribe (the feed URL is $1), then press s", true)
-			return m, nil
-		}
-		m.infoPrefix = key
-		verb := "copies"
-		if key == "s" {
-			verb = "subscribes to"
-		}
-		if key == "a" {
-			verb = "adds"
-		}
-		m.setStatus(fmt.Sprintf("%s then 1-%d %s a feed", key, min(len(feeds), 9), verb), false)
-	case "j", "down":
-		m.vp.ScrollDown(1)
-	case "k", "up":
-		m.vp.ScrollUp(1)
-	case "space", " ", "pgdown":
-		m.vp.PageDown()
-	case "b", "pgup":
-		m.vp.PageUp()
-	case "g", "home":
-		m.vp.GotoTop()
-	case "G", "shift+g", "end":
-		m.vp.GotoBottom()
+		return m, nil
 	}
+	feeds := m.cur.res.Feeds
+	if n > len(feeds) {
+		m.setStatus(fmt.Sprintf("no feed %d", n), true)
+		return m, nil
+	}
+	u := feeds[n-1].URL
+	switch action {
+	case infoFeedCopy:
+		m.setStatus(m.copyStatus(u))
+		return m, tea.SetClipboard(u)
+	case infoFeedAdd:
+		if err := m.subscribeFeed(feedspkg.Feed{URL: u, Title: feeds[n-1].Title}); err != nil {
+			m.setStatus("subscribe: "+err.Error(), true)
+		} else {
+			m.setStatus("subscribed to "+u, false)
+		}
+		m.closeInfo()
+		return m, nil
+	}
+	return m, m.subscribe(u)
+}
+
+func (m Model) cmdClosePageInfo() (tea.Model, tea.Cmd) {
+	m.closeInfo()
+	m.setStatus("", false)
+	return m, nil
+}
+
+func (m Model) cmdCopyInfoFeed() (tea.Model, tea.Cmd) {
+	return m.startInfoFeedPick(infoFeedCopy, "copies")
+}
+
+func (m Model) cmdAddInfoFeed() (tea.Model, tea.Cmd) {
+	return m.startInfoFeedPick(infoFeedAdd, "adds")
+}
+
+func (m Model) cmdRunInfoFeedCommand() (tea.Model, tea.Cmd) {
+	return m.startInfoFeedPick(infoFeedCommand, "subscribes to")
+}
+
+func (m Model) startInfoFeedPick(action, verb string) (tea.Model, tea.Cmd) {
+	if m.cur == nil || m.cur.res == nil || len(m.cur.res.Feeds) == 0 {
+		m.setStatus("this page lists no feeds", true)
+		return m, nil
+	}
+	if action == infoFeedCommand && m.subscribeCmd() == "" {
+		m.setStatus("set BOBO_SUBSCRIBE_CMD or general.subscribe (the feed URL is $1), then press s", true)
+		return m, nil
+	}
+	m.infoPrefix = action
+	m.setStatus(fmt.Sprintf("%s then 1-%d %s a feed", action, min(len(m.cur.res.Feeds), 9), verb), false)
 	return m, nil
 }
 
