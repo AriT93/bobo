@@ -36,11 +36,18 @@ func (m Model) paletteRows(query string) []paletteRow {
 	if m.palette == nil {
 		return nil
 	}
-	km := currentUIKeymap().mapping
-	bindings := km.DisplayBindings(m.palette.mode)
-	if modeInheritsReading(m.palette.mode) {
-		bindings = append(bindings, km.DisplayBindings(modeReading)...)
+	km := m.keyMapping()
+	defaults := make(map[string]bool)
+	defaultMap := currentUIKeymap().mapping
+	for _, b := range defaultMap.Bindings(m.palette.mode) {
+		defaults[b.Command] = true
 	}
+	if modeInheritsReading(m.palette.mode) {
+		for _, b := range defaultMap.Bindings(modeReading) {
+			defaults[b.Command] = true
+		}
+	}
+	bindings := km.DisplayBindings(m.palette.mode)
 	keysByID := make(map[string][]string)
 	for _, b := range bindings {
 		sequence := strings.Join(b.Keys, " ")
@@ -55,7 +62,7 @@ func (m Model) paletteRows(query string) []paletteRow {
 			continue
 		}
 		keys := keysByID[command.ID]
-		if len(keys) == 0 {
+		if len(keys) == 0 && !defaults[command.ID] {
 			continue
 		}
 		haystack := strings.Join([]string{command.Desc, command.ID, command.Group}, " ")
@@ -130,7 +137,11 @@ func (m Model) commandAvailable(id string) bool {
 func (p *commandPalette) lines(rows []paletteRow, filter string) []string {
 	labels := make([]string, 0, len(rows))
 	for _, row := range rows {
-		labels = append(labels, fmt.Sprintf("%-32s %s  %s", row.command.Desc, row.command.ID, strings.Join(row.keys, ", ")))
+		label := fmt.Sprintf("%-32s %s", row.command.Desc, row.command.ID)
+		if len(row.keys) > 0 {
+			label += "  " + strings.Join(row.keys, ", ")
+		}
+		labels = append(labels, label)
 	}
 	return pickerListLines("Command palette", "type to filter · ↑/↓ select · enter runs · esc closes", filter, labels, p.cursor, "no matching commands")
 }

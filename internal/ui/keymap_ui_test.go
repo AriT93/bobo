@@ -188,3 +188,67 @@ func TestEscapeClearsSequenceAndKeepsCancelBehavior(t *testing.T) {
 		t.Fatalf("esc state: pending=%v loading=%v status=%q", m.pendingSeq, m.loading, m.status)
 	}
 }
+
+func TestConfiguredKeyDispatchHelpAndPalette(t *testing.T) {
+	defaultModel, _ := press(visualModel("one", "two"), "o")
+	m := visualModel("one", "two")
+	var err error
+	m.cfg.Keymap, err = ConfiguredKeymap(new(";"), map[string]map[string]string{
+		"normal": {"o": "none", "<leader>o": "nav.open", "v": "none", "z": "none"},
+		"visual": {"j": "none", "m": "visual.move-down"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _ = press(m, "o")
+	m, _ = press(m, "v")
+	if m.inputKind != inputNone || m.visual.active {
+		t.Fatal("unbound reading key ran")
+	}
+	m, _ = press(m, ";")
+	if !strings.Contains(m.status, "o open URL") {
+		t.Fatalf("leader hint = %q", m.status)
+	}
+	m, _ = press(m, "o")
+	if m.inputKind != defaultModel.inputKind || m.input.Prompt != defaultModel.input.Prompt {
+		t.Fatalf("new binding opened %v %q, default opened %v %q",
+			m.inputKind, m.input.Prompt, defaultModel.inputKind, defaultModel.input.Prompt)
+	}
+	m, _ = press(m, "esc")
+	m, _ = press(m, ",")
+	m, _ = press(m, ",")
+	if m.palette != nil {
+		t.Fatal("old leader still opened palette")
+	}
+	m, _ = press(m, ";")
+	m, _ = press(m, ";")
+	if m.palette == nil {
+		t.Fatal("new leader did not open palette")
+	}
+	rows := m.paletteRows("nav.open")
+	if len(rows) == 0 || rows[0].command.ID != "nav.open" || strings.Join(rows[0].keys, ", ") != "; o" {
+		t.Fatalf("palette rows = %#v", rows)
+	}
+	rows = m.paletteRows("tab.next")
+	if len(rows) == 0 || rows[0].command.ID != "tab.next" || len(rows[0].keys) != 0 {
+		t.Fatalf("unbound command rows = %#v", rows)
+	}
+	m, _ = press(m, "esc")
+	m, _ = press(m, "?")
+	help := m.runtimeHelp()
+	if !m.showHelp || !strings.Contains(help, "; o  open URL") || !strings.Contains(help, "[visual] down, [visual] m") ||
+		strings.Contains(help, "[visual] j") || strings.Contains(help, "[tab.next]") {
+		t.Fatalf("help did not reflect configured bindings:\n%s", help)
+	}
+
+	m, _ = press(m, "?")
+	m.startVisual(false)
+	m, _ = press(m, "j")
+	if m.visual.cursor.line != 0 {
+		t.Fatal("unbound visual motion ran")
+	}
+	m, _ = press(m, "m")
+	if m.visual.cursor.line != 1 {
+		t.Fatal("rebound visual motion did not run")
+	}
+}

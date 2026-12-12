@@ -805,7 +805,8 @@ fails with "No usable sandbox!".
 | `-history` | Print history and exit. | [History](#history-and-resume) |
 | `-history-clear` | Delete history and exit. | [History](#history-and-resume) |
 | `-images auto\|on\|off` | Inline images. | [Images and colors](#images-and-colors) |
-| `-json` | With `-dump`, print JSON. | [agents.md](agents.md) |
+| `-json` | Print dump output or the effective keymap as JSON. | [agents.md](agents.md), [config.md](config.md#keys) |
+| `-keys` | Print the effective keymap by mode and exit. | [config.md](config.md#keys) |
 | `-later` | Add URLs to the tour and exit. | [The tour](#the-tour) |
 | `-links` | With `-dump`, append the link list. | [agents.md](agents.md) |
 | `-links-only` | With `-dump`, print only the links. | [agents.md](agents.md) |

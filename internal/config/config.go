@@ -29,6 +29,7 @@ type File struct {
 	Secrets  Secrets            `toml:"secrets"`
 	Obsidian Obsidian           `toml:"obsidian"`
 	SSO      SSO                `toml:"sso"`
+	Keys     Keys               `toml:"keys"`
 	Commands map[string]Command `toml:"commands"`
 	LSP      map[string]LSP     `toml:"lsp"`
 	Forge    map[string]Forge   `toml:"forge"`

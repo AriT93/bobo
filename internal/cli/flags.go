@@ -5,10 +5,12 @@ import (
 	flagpkg "flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -39,6 +41,7 @@ const (
 	commandCachePurge
 	commandLogin
 	commandConfig
+	commandKeys
 	commandLater
 	commandTourList
 	commandTourClear
@@ -102,7 +105,7 @@ func parseOptions(args []string) (options, error) {
 	flag := flagpkg.NewFlagSet("bobo", flagpkg.ContinueOnError)
 	var (
 		blockResources = flag.Bool("block-resources", true, "block Chromium image, media and font requests")
-		jsonOut        = flag.Bool("json", false, "with -dump, emit one JSON object")
+		jsonOut        = flag.Bool("json", false, "emit JSON with -dump or -keys")
 		notionSend     = flag.Bool("notion", false, "with -dump, confirm and send the page to Notion (experimental)")
 		dryRun         = flag.Bool("dry-run", false, "with -dump -notion, print the Notion request without sending")
 		format         = flag.String("format", "plain", "with -dump, output format: plain, md, html, org, or obsidian")
@@ -158,6 +161,7 @@ func parseOptions(args []string) (options, error) {
 		historyClear = flag.Bool("history-clear", false, "delete the history file and exit")
 		cachePurge   = flag.Bool("cache-purge", false, "delete all cached pages and exit")
 		configPath   = flag.String("config", "", "config file (default $XDG_CONFIG_HOME/bobo/config.toml; none disables it); $BOBO_CONFIG")
+		showKeys     = flag.Bool("keys", false, "print the effective keymap and exit")
 		printCfg     = flag.Bool("print-config", false, "print the effective config with the source of each value, then exit")
 		later        = flag.Bool("later", false, "add the URLs (or -urls-from) to the read-later tour and exit")
 		tourStart    = flag.Bool("tour", false, "start the TUI at the next tour item, removing it from the tour")
@@ -174,6 +178,20 @@ func parseOptions(args []string) (options, error) {
 			return options{}, nil
 		}
 		return options{}, cliError{2, err}
+	}
+	set := map[string]bool{}
+	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
+	if *showKeys {
+		if flag.NArg() > 0 {
+			return options{}, cliError{2, errors.New("-keys takes no URL")}
+		}
+		for _, name := range slices.Sorted(maps.Keys(set)) {
+			switch name {
+			case "keys", "config", "json":
+			default:
+				return options{}, cliError{2, fmt.Errorf("-keys cannot be combined with -%s", name)}
+			}
+		}
 	}
 	if *showMan || *installMan {
 		if *showMan && *installMan || (*manDir != "" && !*installMan) || flag.NArg() > 0 {
@@ -203,8 +221,6 @@ func parseOptions(args []string) (options, error) {
 		}
 		return options{command: mode, statePath: path, feedFile: file}, nil
 	}
-	set := map[string]bool{}
-	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
 	var loginURL string
 	if *login {
 		if *private {
@@ -270,6 +286,9 @@ func parseOptions(args []string) (options, error) {
 	if *login {
 		return options{command: commandLogin, target: loginURL, cfg: cfg, browser: bopts}, nil
 	}
+	if *showKeys {
+		return options{command: commandKeys, cfg: cfg, json: *jsonOut}, nil
+	}
 	if *printCfg {
 		return options{command: commandConfig, cfg: cfg}, nil
 	}
@@ -317,7 +336,7 @@ func parseOptions(args []string) (options, error) {
 	}
 
 	if *jsonOut && !*dump {
-		return options{}, cliError{2, fmt.Errorf("-json requires -dump")}
+		return options{}, cliError{2, fmt.Errorf("-json requires -dump or -keys")}
 	}
 	if (*notionSend || *dryRun) && !*dump {
 		return options{}, cliError{2, fmt.Errorf("-notion and -dry-run require -dump")}

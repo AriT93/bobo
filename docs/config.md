@@ -80,6 +80,18 @@ refresh = "30m"        # refresh subscriptions when this old
 1 = { name = "speak", run = "piper -m en_US-amy-medium --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
 2 = { name = "mpv", run = "mpv {url}", input = "none" }
 3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
+
+# Customize reader keys with command IDs from bobo -keys.
+# [keys]
+# leader = ","
+#
+# [keys.normal]
+# "<leader>oc" = "org.protocol"
+# "gc" = "none"
+# "ctrl+n" = "tab.next"
+#
+# [keys.visual]
+# "c" = "visual.copy"
 ```
 
 `terminal_status` defaults to `true`. Set it to `false` to stop reports to
@@ -226,6 +238,47 @@ variable sets this list.
 The permission lets a site probe services on your computer. Grant it only
 to your identity provider. See
 [guide.md](guide.md#okta-fastpass).
+
+## `[keys]`
+
+Bind keys to command IDs in the reader. `bobo -keys` lists the effective
+bindings by mode, with IDs and titles. Add `-json` for one object with the
+`leader` and a `modes` object whose entries list the `keys`, `command`,
+and `title` for each binding. The help overlay and command palette show
+the active key assignments. The [default key reference](keys.md) lists
+the built-in bindings.
+
+```toml
+[keys]
+leader = ","
+
+[keys.normal]
+"<leader>oc" = "org.protocol"
+"gc" = "none"
+"ctrl+n" = "tab.next"
+
+[keys.visual]
+"c" = "visual.copy"
+```
+
+The default leader is `,`. Choose a single key and use `<leader>` wherever a
+sequence should follow that setting. Changing it also moves the built-in
+leader shortcuts, including the double leader for the palette. Key names
+use Bubble Tea spellings such as `ctrl+n`, `shift+tab`, `esc`, and `space`.
+Use compact sequences like `gc` or separate strokes with spaces, as in
+`<leader> ctrl+n`. Uppercase letters and `shift+letter` can be distinct
+spellings in terminal input.
+
+A binding replaces the assignment for the same key sequence in that mode.
+Use `"none"` to remove an assignment. The `diff`, `pr`, and `feeds` modes
+inherit `normal` bindings and apply their own assignments on top. The other
+mode tables are `visual`, `follow`, `info`, and `help`.
+
+Unknown mode names or command IDs, malformed key names, and new overlaps
+between a binding and a longer sequence are config errors. Built-in pairs
+such as `g` and `gg` keep their existing behavior. To add another normal-mode sequence
+beginning with `g`, first unbind the single-key `g` assignment. The leader
+must be free of single-key bindings.
 
 ## `[commands]`
 

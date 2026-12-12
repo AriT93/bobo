@@ -101,6 +101,8 @@ func run(args []string, version string) error {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return loginCommand(ctx, opts.target, opts.cfg.profile.value, opts.browser, os.Stdout, browser.VisibleLogin)
+	case commandKeys:
+		return printKeys(os.Stdout, opts.cfg.keymap, opts.json)
 	case commandConfig:
 		return printConfig(os.Stdout, opts.cfg)
 	case commandLater:
@@ -413,7 +415,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		Inbox: cfg.inbox.value, InboxViaEmacs: cfg.inboxViaEmacs.value == "true",
 		Tour: openTour(), StartTour: opts.startTour,
 		Home: cfg.home.value, Version: cfg.version,
-		Commands: cfg.commands, Opener: cfg.opener.value,
+		Commands: cfg.commands, Keymap: cfg.keymap, Opener: cfg.opener.value,
 		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: opts.waitLogin, FeedRefresh: cfg.feedRefresh})
 	var popts []tea.ProgramOption
 	if opts.colors != nil {

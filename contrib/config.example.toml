@@ -61,3 +61,15 @@ refresh = "30m"        # refresh subscriptions when this old
 1 = { name = "speak", run = "piper -m en_US-amy-medium --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
 2 = { name = "mpv", run = "mpv {url}", input = "none" }
 3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
+
+# Customize reader keys with command IDs from bobo -keys.
+# [keys]
+# leader = ","
+#
+# [keys.normal]
+# "<leader>oc" = "org.protocol"
+# "gc" = "none"
+# "ctrl+n" = "tab.next"
+#
+# [keys.visual]
+# "c" = "visual.copy"

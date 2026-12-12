@@ -711,7 +711,7 @@ obsidian prints Web Clipper shaped Markdown and saves a unique note in the
 configured vault when BOBO_OBSIDIAN_VAULT is set.
 .TP
 .B \-json
-With \-dump, print one JSON object per URL.
+With \-dump, print one JSON object per URL. With \-keys, print the keymap as JSON.
 .TP
 .B \-links
 With \-dump, append the numbered link list.
@@ -822,6 +822,11 @@ BOBO_KEEPASSXC_KEY_FILE; bobo prompts for its master password in the TUI.
 .TP
 .B \-print\-config
 Print the effective config with the source of each value, then exit.
+.TP
+.B \-keys
+Print the effective keymap by mode, with command IDs and titles, then exit.
+Set the leader and per-mode bindings in the config file under [keys].
+Use \-json to print the leader and bindings as one JSON object.
 .TP
 .B \-version
 Print the version and exit.
