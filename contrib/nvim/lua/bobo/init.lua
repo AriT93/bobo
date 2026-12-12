@@ -35,7 +35,7 @@ function M.open(input, navigation)
   b.bobo_request = (b.bobo_request or 0) + 1
   local req = b.bobo_request
   if active[buf] then active[buf]:kill(15) end
-  active[buf] = proc.run({ "-dump", "-json", input }, function(code, out, err)
+  active[buf] = proc.run({ "-dump", "-json", "--", input }, function(code, out, err)
     if not vim.api.nvim_buf_is_valid(buf) or vim.b[buf].bobo_request ~= req then return end
     active[buf] = nil
     if code ~= 0 then vim.bo[buf].modifiable=true; vim.api.nvim_buf_set_lines(buf,0,-1,false,{proc.error(code,err)}); vim.bo[buf].modifiable=false; return end
@@ -79,13 +79,13 @@ function M.reload() local s=M.current(); if s then M.open(s.url) end end
 function M.later(url, lines)
   url=url or (M.current() and (M.current().final_url or M.current().url))
   if not url and not lines then return end
-  local args = lines and {"-later","-urls-from","-"} or {"-later",url}
+  local args = lines and {"-later","-urls-from","-"} or {"-later","--",url}
   proc.run(args, function(code,_,err) vim.notify(code==0 and vim.trim(err) or proc.error(code,err)) end, lines and {stdin=table.concat(lines,"\n")} or nil)
 end
 function M.serve() vim.system({M.config.executable,"-serve"},{detach=true}); vim.notify("bobo: daemon started") end
 function M.capture()
   local s=M.current(); if not s then return end
-  proc.run({"-dump","-format","org",s.final_url or s.url},function(code,_,err) vim.notify(code==0 and ("bobo: "..vim.trim(err)) or proc.error(code,err)) end)
+  proc.run({"-dump","-format","org","--",s.final_url or s.url},function(code,_,err) vim.notify(code==0 and ("bobo: "..vim.trim(err)) or proc.error(code,err)) end)
 end
 function M.cancel()
   local buf = vim.api.nvim_get_current_buf()
@@ -96,7 +96,7 @@ function M.cancel()
   end
 end
 function M.term(url)
-  local cmd={M.config.executable,"-images","off"}; if url and url~="" then cmd[#cmd+1]=url end
+  local cmd={M.config.executable,"-images","off"}; if url and url~="" then cmd[#cmd+1]="--"; cmd[#cmd+1]=url end
   vim.cmd("botright split"); vim.fn.termopen(cmd)
 end
 function M.open_external() local u=buffer.current_url(); local s=M.current(); vim.ui.open(u or (s and s.final_url)) end
