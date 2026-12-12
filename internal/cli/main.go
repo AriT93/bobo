@@ -35,6 +35,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
 	"git.turetzky.org/ari/bobo/internal/lsp"
+	"git.turetzky.org/ari/bobo/internal/notion"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/pdf"
 	"git.turetzky.org/ari/bobo/internal/reader"
@@ -799,23 +800,24 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 
 // dumpOpts narrows what -dump prints.
 type dumpOpts struct {
-	forceLive     bool
-	diffPalette   string
-	links         bool
-	linksOnly     bool
-	sel           *reader.Selector // nil: the whole page or article
-	capture       []string         // with -capture: emacsclient argv; nil: no capture
-	run           ui.Runner        // runs capture; nil: ui.ExecRunner
-	archiveMode   string
-	exportDir     string // with -format org: where to save; "" uses $BOBO_EXPORT_DIR
-	format        string
-	paging        dumpPaging
-	siteRules     siterules.Rules
-	siteOverrides siterules.Overrides
-	requirePDF    bool
-	controls      bool          // -controls: list links and controls
-	actions       []doAction    // -do: run on the live page before rendering
-	waitLogin     time.Duration // -do waitnav without a duration
+	notion, dryRun bool
+	forceLive      bool
+	diffPalette    string
+	links          bool
+	linksOnly      bool
+	sel            *reader.Selector // nil: the whole page or article
+	capture        []string         // with -capture: emacsclient argv; nil: no capture
+	run            ui.Runner        // runs capture; nil: ui.ExecRunner
+	archiveMode    string
+	exportDir      string // with -format org: where to save; "" uses $BOBO_EXPORT_DIR
+	format         string
+	paging         dumpPaging
+	siteRules      siterules.Rules
+	siteOverrides  siterules.Overrides
+	requirePDF     bool
+	controls       bool          // -controls: list links and controls
+	actions        []doAction    // -do: run on the live page before rendering
+	waitLogin      time.Duration // -do waitnav without a duration
 }
 
 // openCaptured sends the saved Org file at path to Emacs when -capture is
@@ -959,6 +961,39 @@ func outputWriter(env *dumpIO, safe bool) io.Writer {
 }
 
 func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Parsed, res *reader.Result, snapshot dumpSnapshot, siteRule string, do dumpOpts, jsonOut, batchItem bool) error {
+	if do.notion || do.dryRun {
+		if do.dryRun && !do.notion {
+			return cliError{2, errors.New("-dry-run requires -notion")}
+		}
+		ds := os.Getenv("BOBO_NOTION_DATA_SOURCE")
+		if ds == "" {
+			return cliError{2, errors.New("BOBO_NOTION_DATA_SOURCE is required")}
+		}
+		req := export.Notion(res, p.URL, ds, os.Getenv("BOBO_NOTION_TITLE_PROP"), os.Getenv("BOBO_NOTION_URL_PROP"), 400000)
+		body, err := req.JSON()
+		if err != nil {
+			return err
+		}
+		if do.dryRun {
+			_, err = fmt.Fprintln(env.out, string(body))
+			return err
+		}
+		fmt.Fprintf(env.errw, "Send %q to Notion data source %s? [y/N] ", res.Title, ds)
+		var answer string
+		if _, err := fmt.Fscanln(os.Stdin, &answer); err != nil || !strings.EqualFold(answer, "y") {
+			return cliError{3, errors.New("Notion send cancelled")}
+		}
+		token := os.Getenv("BOBO_NOTION_TOKEN")
+		if token == "" {
+			return cliError{2, errors.New("BOBO_NOTION_TOKEN is required")}
+		}
+		fmt.Fprintln(env.errw, "bobo: sending to Notion...")
+		pageURL, err := notion.New(notion.NewToken(token)).Create(env.ctx, body)
+		if err != nil {
+			return err
+		}
+		return writeNotionURL(env.out, pageURL, jsonOut)
+	}
 	if jsonOut {
 		if p.Doc.Kind == docs.Feed {
 			return writeFeedDocumentJSON(env.out, p)
@@ -975,6 +1010,16 @@ func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Pa
 	}
 	fmt.Fprintf(env.errw, "bobo: %s view, %d lines, %d links, %s\n", res.Mode, len(res.Plain), len(res.Links), p.Elapsed.Round(time.Millisecond))
 	return nil
+}
+
+func writeNotionURL(out io.Writer, pageURL string, jsonOut bool) error {
+	if jsonOut {
+		return json.NewEncoder(out).Encode(struct {
+			NotionURL string `json:"notion_url"`
+		}{pageURL})
+	}
+	_, err := fmt.Fprintln(out, pageURL)
+	return err
 }
 
 func writeFeedDocumentJSON(out io.Writer, p *browser.Page) error {

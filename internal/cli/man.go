@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,7 +47,9 @@ func installManPage(manRoot string, getenv func(string) string) (string, error) 
 	if err = os.Rename(tmp, path); err != nil {
 		return "", err
 	}
-	if out, e := exec.CommandContext(context.Background(), "manpath").Output(); e == nil && !manPathHas(out, manRoot) {
+	cmd := exec.CommandContext(context.Background(), "manpath")
+	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	if out, e := cmd.Output(); e == nil && !manPathHas(out, manRoot) {
 		fmt.Fprintf(os.Stderr, "bobo: %s may not be on manpath; add %s to MANPATH\n", manRoot, manRoot)
 	}
 	return path, nil

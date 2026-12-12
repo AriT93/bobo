@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"net/url"
+	"os"
 	"os/exec"
 	"regexp"
 	"sort"
@@ -121,6 +123,7 @@ func (c *Client) run(ctx context.Context, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout())
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.Env = procenv.WithoutNotionToken(os.Environ())
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

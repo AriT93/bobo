@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"net/url"
+	"os"
 	"os/exec"
 	"sort"
 	"strings"
@@ -36,6 +38,7 @@ func runProvider(ctx context.Context, bin string, timeout time.Duration, args ..
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.Env = procenv.WithoutNotionToken(os.Environ())
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

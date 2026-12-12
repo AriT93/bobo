@@ -13,6 +13,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/browser"
 	"git.turetzky.org/ari/bobo/internal/docs"
 	"git.turetzky.org/ari/bobo/internal/forge"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 )
 
 func forgeErrorPage(raw string, cause error) *browser.Page {
@@ -69,6 +70,7 @@ func (m *Model) reviewHandoff() tea.Cmd {
 				return m.cfg.ReviewCommand(argv)
 			}
 			cmd := exec.Command(argv[0], argv[1:]...)
+			cmd.Env = procenv.WithoutNotionToken(os.Environ())
 			return tea.ExecProcess(cmd, func(err error) tea.Msg {
 				if err != nil {
 					return openedMsg{tabID: tabID, url: web, err: err}

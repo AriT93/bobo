@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"html"
 	"io"
 	"os"
@@ -141,6 +142,7 @@ func findTool(name string) (string, error) {
 func run(ctx context.Context, path string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	cmd.Env = procenv.WithoutNotionToken(cmd.Env)
 	cmd.WaitDelay = time.Second
 	output, err := cmd.Output()
 	if ctx.Err() != nil {

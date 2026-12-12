@@ -29,6 +29,15 @@ bobo -dump -json -do 'fill 2=rust; submit 2' URL  # fill a form, dump the result
 
 ## Output formats
 
+### Experimental Notion export
+
+`bobo -dump -notion URL` can create a page in a Notion data source. Set
+`BOBO_NOTION_DATA_SOURCE` to its ID and `BOBO_NOTION_TOKEN` to an internal
+connection token in the environment. The dump always asks for confirmation
+before sending. `-dry-run` prints the request JSON without sending. The API
+uses Notion-Version `2026-12-01` and server-side Markdown v2. This feature is
+experimental; share only the intended data source with the connection.
+
 `-format` requires `-dump`. It cannot be combined with `-json`.
 
 - `plain` is the default. Text is wrapped at `-width`. `-links` appends

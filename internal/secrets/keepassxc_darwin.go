@@ -2,6 +2,7 @@ package secrets
 
 import (
 	"context"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"net"
 	"os"
 	"os/exec"
@@ -15,7 +16,9 @@ func keePassSocketPaths(ctx context.Context) []string {
 	// Current KeePassXC uses the OS user temp directory. Older releases
 	// can use TMPDIR, so try it too when it differs.
 	path := filepath.Join(os.TempDir(), keePassSocketName)
-	out, err := exec.CommandContext(ctx, "/usr/bin/getconf", "DARWIN_USER_TEMP_DIR").Output()
+	cmd := exec.CommandContext(ctx, "/usr/bin/getconf", "DARWIN_USER_TEMP_DIR")
+	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	out, err := cmd.Output()
 	if dir := strings.TrimSpace(string(out)); err == nil && filepath.IsAbs(dir) {
 		if preferred := filepath.Join(dir, keePassSocketName); preferred != path {
 			return []string{preferred, path}

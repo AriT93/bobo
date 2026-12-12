@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"git.turetzky.org/ari/bobo/internal/procenv"
 	"io"
 	"net/http"
 	"net/url"
@@ -159,7 +160,9 @@ var httpClient = &http.Client{Timeout: 60 * time.Second}
 // so tests can replace gh and token commands. Errors never include the
 // output, so a token cannot leak through them.
 var runCmd = func(ctx context.Context, name string, args ...string) ([]byte, error) {
-	return exec.CommandContext(ctx, name, args...).Output()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	return cmd.Output()
 }
 
 // For returns the client for host. The host is GitHub when it is
