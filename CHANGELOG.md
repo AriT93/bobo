@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Experimental, unsupported Windows/amd64 release zip (build-checked only); CI now builds and vets for `GOOS=windows`.
 - `contrib/rex/bobo-pane` opens a URL in a bobo split next to the current Rex pane; set it as `$BROWSER` in Rex. `docs/guide.md` has an `init.lua` action example.
 - Fedora RPM packages for x86_64 and aarch64.
 - `bobo -man` prints the embedded manual page, and `bobo -install-man` installs it for `man bobo`.

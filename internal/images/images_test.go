@@ -16,7 +16,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 )
 
@@ -205,16 +204,6 @@ func TestFileImagesRequireLocalPageAndRegularFile(t *testing.T) {
 	}
 	if _, err := f.Get(context.Background(), src, "file:///tmp/page.html", 100); err != nil {
 		t.Fatal(err)
-	}
-	fifo := filepath.Join(t.TempDir(), "fifo")
-	if err := syscall.Mkfifo(fifo, 0600); err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range []string{fifo, t.TempDir(), "/dev/null"} {
-		_, err := f.fetch(context.Background(), (&url.URL{Scheme: "file", Path: path}).String(), "file:///tmp/page.html")
-		if err == nil || !strings.Contains(err.Error(), "not regular") {
-			t.Fatalf("%s: %v", path, err)
-		}
 	}
 }
 

@@ -71,6 +71,13 @@ man page. Install Chrome or
 Chromium separately. To sign it, set `BIN_SIGN_IDENTITY` and
 `PKG_SIGN_IDENTITY`. `sudo ./packaging/macos/uninstall.sh` removes it.
 
+An experimental Windows/amd64 zip is attached to releases. It has only been
+build-checked; it has not been run on Windows and is unsupported. Use Windows
+Terminal. Browser launch, terminal input, and command cancellation need
+testing on a real Windows system. Windows builds do not support the warm
+browser daemon; `-dump` uses a private browser and may be slower. Poppler and
+mandoc/groff are optional external tools for PDFs and man pages.
+
 The version comes from `git describe --tags --always --dirty`.
 
 ### Shell completion

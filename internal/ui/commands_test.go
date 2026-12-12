@@ -36,16 +36,6 @@ func TestExpandPlaceholdersQuotes(t *testing.T) {
 	}
 }
 
-// runCmd runs the tea.Cmd and feeds its message back to the model.
-func runCmd(t *testing.T, m Model, cmd tea.Cmd) Model {
-	t.Helper()
-	if cmd == nil {
-		t.Fatalf("no command; status %q", m.status)
-	}
-	mm, _ := m.Update(cmd())
-	return mm.(Model)
-}
-
 func TestPipeSelection(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out")
 	m := keys(visualModel("alpha beta", "gamma"), "v", "v", "e")
