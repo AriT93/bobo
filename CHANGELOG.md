@@ -46,6 +46,22 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (#170).
 - Feed, resume and HTML export files are written atomically, and history and
   inbox appends refuse links you don't own and hard-linked files (#171).
+- Unattended basic auth (`-dump`, batches, `-serve`) is sent only over HTTPS
+  or to loopback, and only to the first URL's origin. `BOBO_AUTH_ORIGINS`
+  lists extra origins, including plain-HTTP ones, that may receive it. The
+  warm daemon protocol is now 10, so an older daemon is not sent credentials
+  (#161).
+- History, saved tabs, terminal resume reports and the page cache drop
+  credentials, tokens and signatures from URLs, and skip OAuth, OIDC and SAML
+  callback pages. Ordinary queries and reading positions are kept as they
+  are (#169).
+- A link on a web page that leads to a local file, man page, local repo or
+  another app now asks before opening, in bobo and through `x`. Typed URLs,
+  bookmarks and history do not ask. The opener only receives a valid URL
+  (#172).
+- CI and release actions are pinned to commit SHAs, Go is 1.26.12 and logged
+  in every job, and Renovate asks for review of action and Go toolchain
+  updates (#168, #165).
 
 ### Fixed
 
