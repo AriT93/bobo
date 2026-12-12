@@ -48,7 +48,7 @@ func TestSaveHTMLIsPrivate(t *testing.T) {
 	}
 }
 
-func TestSaveHTMLReplacesSymlinkWithoutFollowingIt(t *testing.T) {
+func TestSaveHTMLThroughOwnedSymlink(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "target")
 	path := filepath.Join(dir, "export.html")
@@ -61,10 +61,10 @@ func TestSaveHTMLReplacesSymlinkWithoutFollowingIt(t *testing.T) {
 	if err := SaveHTML(path, "new"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := os.ReadFile(target); string(got) != "keep" {
-		t.Fatalf("symlink target changed: %q", got)
+	if got, _ := os.ReadFile(target); string(got) != "new" {
+		t.Fatalf("symlink target not updated: %q", got)
 	}
-	if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink != 0 {
-		t.Fatalf("destination not replaced: %v, %v", fi, err)
+	if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("symlink not preserved: %v, %v", fi, err)
 	}
 }
