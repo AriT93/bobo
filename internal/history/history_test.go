@@ -87,7 +87,7 @@ func TestPersistenceURLPolicy(t *testing.T) {
 	if err := s.Append(Entry{Time: time.Now(), URL: "https://example.test/?q=go&token=secret#section&auth=secret"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Append(Entry{Time: time.Now(), URL: "https://id.test/callback?code=secret"}); err != nil {
+	if err := s.Append(Entry{Time: time.Now(), URL: "https://id.test/callback?code=secret&state=xyz"}); err != nil {
 		t.Fatal(err)
 	}
 	entries, err := s.Load()

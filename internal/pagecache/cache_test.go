@@ -60,7 +60,7 @@ func TestExcludedCaptureDeletesExistingSnapshot(t *testing.T) {
 
 func TestCallbackIsNotCached(t *testing.T) {
 	p := Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxBytes: 1 << 20}
-	u := "https://id.test/callback?code=secret"
+	u := "https://id.test/callback?code=secret&state=xyz"
 	p.Save(u, "", capture(u, time.Now()))
 	p.Offline = true
 	if _, err := p.Lookup(u, "", false); !errors.Is(err, ErrMiss) {

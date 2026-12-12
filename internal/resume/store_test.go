@@ -53,7 +53,7 @@ func TestStoreMultipleTabsRoundTrip(t *testing.T) {
 
 func TestSaveTabsSanitizesAndSkipsCallbacks(t *testing.T) {
 	s := New(t.TempDir())
-	if err := s.SaveTabs(testID, []string{"https://example.test/?q=go&token=secret#section", "https://id.test/callback?code=secret"}); err != nil {
+	if err := s.SaveTabs(testID, []string{"https://example.test/?q=go&token=secret#section", "https://id.test/callback?code=secret&state=xyz"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.LoadTabs(testID)
