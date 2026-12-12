@@ -405,10 +405,6 @@ func (m Model) cmdOpenSelectedLink() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) cmdFollowLink(initial string) (tea.Model, tea.Cmd) {
-	return m, m.startInput(inputFollow, "follow: ", initial)
-}
-
 func (m Model) cmdFilterDiffFiles() (tea.Model, tea.Cmd) {
 	if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.Diff {
 		return m, m.startInput(inputDiffFiles, "file: ", "")
@@ -505,6 +501,9 @@ func (m Model) cmdBackgroundTab() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) cmdSelectTab(index int) (tea.Model, tea.Cmd) {
+	if index == 0 {
+		index = 1
+	}
 	if index >= 1 && index <= len(m.tabs) {
 		return m, m.switchTab(index - 1)
 	}

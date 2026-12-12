@@ -9,9 +9,10 @@ import (
 
 type Command struct{ ID, Desc, Group string }
 type Binding struct {
-	Mode    string
-	Keys    []string
-	Command string
+	Mode     string
+	Keys     []string
+	Command  string
+	Argument int // optional value passed to the command
 }
 type ResultKind uint8
 
@@ -22,14 +23,16 @@ const (
 )
 
 type Result struct {
-	Kind    ResultKind
-	Command string
-	Prefix  []string
-	More    bool // true when the matched sequence also prefixes longer bindings
+	Kind     ResultKind
+	Command  string
+	Argument int
+	Prefix   []string
+	More     bool // true when the matched sequence also prefixes longer bindings
 }
 type node struct {
 	children map[string]*node
 	command  string
+	argument int
 }
 type Map struct {
 	modes    map[string]*node
@@ -90,7 +93,7 @@ func New(commands []Command, modes []string, bindings []Binding, leader string) 
 		if n.command != "" {
 			return nil, fmt.Errorf("duplicate binding %q", strings.Join(keys, " "))
 		}
-		n.command = b.Command
+		n.command, n.argument = b.Command, b.Argument
 	}
 	return m, nil
 }
@@ -111,7 +114,7 @@ func (m *Map) Feed(mode string, pending []string, key string) Result {
 	}
 	seq := append(append([]string(nil), pending...), key)
 	if n.command != "" {
-		return Result{Kind: Run, Command: n.command, Prefix: seq, More: len(n.children) > 0}
+		return Result{Kind: Run, Command: n.command, Argument: n.argument, Prefix: seq, More: len(n.children) > 0}
 	}
 	return Result{Kind: Pending, Prefix: seq}
 }
@@ -228,7 +231,7 @@ func (m *Map) Bindings(mode string) []Binding {
 	var walk func(*node, []string)
 	walk = func(n *node, prefix []string) {
 		if n.command != "" {
-			out = append(out, Binding{Mode: mode, Keys: append([]string(nil), prefix...), Command: n.command})
+			out = append(out, Binding{Mode: mode, Keys: append([]string(nil), prefix...), Command: n.command, Argument: n.argument})
 		}
 		keys := make([]string, 0, len(n.children))
 		for key := range n.children {

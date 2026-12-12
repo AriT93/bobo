@@ -4,7 +4,7 @@ import "testing"
 
 func fixture(t *testing.T) *Map {
 	t.Helper()
-	m, e := New([]Command{{ID: "nav.top", Desc: "Top"}, {ID: "git.history", Desc: "History"}}, []string{"normal"}, []Binding{{"normal", []string{"g"}, "nav.top"}, {"normal", []string{"g", "l"}, "git.history"}, {"normal", []string{"<leader>", "?"}, "nav.top"}}, ",")
+	m, e := New([]Command{{ID: "nav.top", Desc: "Top"}, {ID: "git.history", Desc: "History"}}, []string{"normal"}, []Binding{{Mode: "normal", Keys: []string{"g"}, Command: "nav.top"}, {Mode: "normal", Keys: []string{"g", "l"}, Command: "git.history"}, {Mode: "normal", Keys: []string{"<leader>", "?"}, Command: "nav.top"}}, ",")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -37,7 +37,7 @@ func TestLeaderHints(t *testing.T) {
 }
 func TestValidation(t *testing.T) {
 	cs := []Command{{ID: "nav.top"}}
-	cases := []Binding{{"bad", []string{"x"}, "nav.top"}, {"normal", []string{"x"}, "missing"}, {"normal", []string{"x"}, "nav.top"}, {"normal", []string{"x"}, "nav.top"}}
+	cases := []Binding{{Mode: "bad", Keys: []string{"x"}, Command: "nav.top"}, {Mode: "normal", Keys: []string{"x"}, Command: "missing"}, {Mode: "normal", Keys: []string{"x"}, Command: "nav.top"}, {Mode: "normal", Keys: []string{"x"}, Command: "nav.top"}}
 	for i, b := range cases {
 		bs := []Binding{b}
 		if i == 3 {
@@ -74,5 +74,23 @@ func TestDisplayBindingsAndHintsSuppressShiftAliasButKeepBinding(t *testing.T) {
 		if h.Key == "shift+g" {
 			t.Fatal("shift alias shown in hints")
 		}
+	}
+}
+
+func TestBindingArgumentSurvivesSequenceMatching(t *testing.T) {
+	m, err := New(
+		[]Command{{ID: "tab.select"}}, []string{"normal"},
+		[]Binding{{Mode: "normal", Keys: []string{"<leader>", "t"}, Command: "tab.select", Argument: 3}}, ",",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := m.Feed("normal", nil, ",")
+	result := m.Feed("normal", prefix.Prefix, "t")
+	if result.Kind != Run || result.Command != "tab.select" || result.Argument != 3 {
+		t.Fatalf("sequence result = %#v", result)
+	}
+	if bindings := m.Bindings("normal"); len(bindings) != 1 || bindings[0].Argument != 3 {
+		t.Fatalf("bindings = %#v", bindings)
 	}
 }

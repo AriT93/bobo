@@ -137,49 +137,19 @@ func feedKind(typ string) string {
 	return typ
 }
 
-func (m Model) updateInfoLegacy(key string) (tea.Model, tea.Cmd) {
-	if m.infoPrefix != "" {
-		return m.pickInfoFeed(key)
-	}
-	switch key {
-	case "i", "q", "esc", "enter":
-		return m.cmdClosePageInfo()
-	case "y":
-		return m.cmdCopyInfoFeed()
-	case "a":
-		return m.cmdAddInfoFeed()
-	case "s":
-		return m.cmdRunInfoFeedCommand()
-	case "j", "down":
-		return m.cmdScrollDown()
-	case "k", "up":
-		return m.cmdScrollUp()
-	case "space", " ", "pgdown":
-		return m.cmdPageDown()
-	case "b", "pgup":
-		return m.cmdPageUp()
-	case "g", "home":
-		return m.cmdViewportTop()
-	case "G", "shift+g", "end":
-		return m.cmdViewportBottom()
-	}
-	return m, nil
-}
-
 const (
 	infoFeedCopy    = "y"
 	infoFeedAdd     = "a"
 	infoFeedCommand = "s"
 )
 
-func (m Model) pickInfoFeed(key string) (tea.Model, tea.Cmd) {
+func (m Model) pickInfoFeed(n int) (tea.Model, tea.Cmd) {
 	action := m.infoPrefix
 	m.infoPrefix = ""
-	if len(key) != 1 || key[0] < '1' || key[0] > '9' {
+	if n < 1 || n > 9 {
 		m.setStatus("", false)
 		return m, nil
 	}
-	n := int(key[0] - '0')
 	feeds := m.cur.res.Feeds
 	if n > len(feeds) {
 		m.setStatus(fmt.Sprintf("no feed %d", n), true)

@@ -1,0 +1,299 @@
+package ui
+
+import (
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"git.turetzky.org/ari/bobo/internal/keymap"
+)
+
+func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	key := msg.String()
+	if len(m.pendingSeq) > 0 && key == "esc" {
+		m.pendingSeq = nil
+		m.setStatus("", false)
+		return m.handleUnmatchedKey(mode, msg)
+	}
+	if (mode == modeReading || mode == modeVisual) && key == "!" && len(m.cfg.Commands) == 0 {
+		m.pendingSeq = nil
+		m.setStatus("no [commands] in the config file", true)
+		return m, nil
+	}
+	if mode != modeFollow && m.bracketKey != "" && key == m.bracketKey {
+		m.pendingSeq = nil
+		if time.Now().Before(m.bracketUntil) && !m.showHelp && !m.showInfo && !m.visual.active {
+			return m.runBracketPair(mode, key)
+		}
+		return m.handleUnmatchedKey(mode, msg)
+	}
+
+	km := currentUIKeymap().mapping
+	effectiveMode := mode
+	result := km.Feed(mode, m.pendingSeq, key)
+	if result.Kind == keymap.NoMatch && modeInheritsReading(mode) {
+		effectiveMode = modeReading
+		result = km.Feed(effectiveMode, m.pendingSeq, key)
+	}
+	switch result.Kind {
+	case keymap.NoMatch:
+		if len(m.pendingSeq) > 0 {
+			m.pendingSeq = nil
+			m.setStatus("", false)
+		}
+		return m.handleUnmatchedKey(mode, msg)
+	case keymap.Pending:
+		m.pendingSeq = result.Prefix
+		m.setStatus(m.sequenceHint(effectiveMode, m.pendingSeq), false)
+		return m, nil
+	}
+
+	m.pendingSeq = nil
+	if result.More {
+		m.pendingSeq = result.Prefix
+	}
+	model, cmd := m.runKeyCommand(effectiveMode, result, key)
+	if result.More {
+		if next, ok := model.(Model); ok {
+			next.setStatus(next.sequenceHint(effectiveMode, next.pendingSeq), false)
+			model = next
+		}
+	}
+	return model, cmd
+}
+
+func modeInheritsReading(mode string) bool {
+	return mode == modeDiff || mode == modePR || mode == modeFeeds
+}
+
+func (m Model) runKeyCommand(mode string, result keymap.Result, key string) (tea.Model, tea.Cmd) {
+	id := result.Command
+	args := commandArgs{mode: mode, value: result.Argument}
+	if id == "palette.open" || id == "help.toggle" && mode != modeHelp {
+		return m.invokeCommand(id, args)
+	}
+	if mode == modeInfo && m.infoPrefix != "" {
+		return m.pickInfoFeed(inputDigit(key))
+	}
+	if mode == modeVisual || mode == modeHelp && m.visual.active {
+		if id != "command.slot" && !strings.HasPrefix(id, "source.") {
+			if command := m.visualPrefixCommand(key); command != "" {
+				return m.invokeCommand(command, commandArgs{mode: modeVisual})
+			}
+		}
+		if mode == modeHelp && key == "esc" {
+			return m.invokeCommand("visual.exit", commandArgs{mode: modeVisual})
+		}
+	}
+	if mode != modeVisual && mode != modeInfo && mode != modeFollow && !directSequenceCommand(id) {
+		if m.feedConfirm {
+			return m.answerFeedConfirmation(key == "y")
+		}
+		m.bracketKey = ""
+		if !m.showHelp {
+			switch {
+			case id == "link.next" && key == "]":
+				m.armBracket(nextPage)
+			case id == "link.previous" && key == "[":
+				m.armBracket(previousPage)
+			}
+		}
+	}
+	return m.invokeCommand(id, args)
+}
+
+// These sequence commands have always run independently of the reading
+// view's single-key confirmation and bracket state.
+func directSequenceCommand(id string) bool {
+	switch id {
+	case "nav.home", "nav.next-page", "nav.previous-page", "git.history",
+		"source.definition", "source.references", "source.blame", "org.protocol",
+		"diff.next-file", "diff.previous-file", "diff.next-hunk", "diff.previous-hunk",
+		"command.slot":
+		return true
+	}
+	return false
+}
+
+func (m *Model) armBracket(direction pageDirection) {
+	m.bracketKey = "]"
+	if direction == previousPage {
+		m.bracketKey = "["
+	}
+	m.bracketUntil = time.Now().Add(bracketWindow)
+	m.bracketY = m.vp.YOffset()
+}
+
+func inputDigit(key string) int {
+	if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+		return int(key[0] - '0')
+	}
+	return 0
+}
+
+func (m Model) runBracketPair(mode, key string) (tea.Model, tea.Cmd) {
+	if m.feedConfirm {
+		return m.answerFeedConfirmation(false)
+	}
+	m.bracketKey = ""
+	origin := m.bracketY
+	id := "nav.next-page"
+	if key == "[" {
+		id = "nav.previous-page"
+	}
+	if mode == modeDiff {
+		id = "diff.next-file"
+		if key == "[" {
+			id = "diff.previous-file"
+		}
+	}
+	return m.invokeCommand(id, commandArgs{mode: mode, pageOrigin: &origin})
+}
+
+// These single-key shortcuts predate the displayed registry. Keep them in
+// the input layer so they retain their existing scope and help visibility.
+var readingInputAliases = map[string]string{
+	"esc": "view.cancel",
+	"v":   "visual.cursor", "V": "visual.select-lines", "shift+v": "visual.select-lines",
+	"ctrl+w":  "tab.popup-switch",
+	"a":       "page.feed-subscribe-source",
+	"shift+b": "auth.visible-browser", "shift+p": "auth.password-manager",
+	"shift+r": "view.refresh", "ctrl+r": "view.refresh",
+	"shift+a": "archive.open", "shift+u": "view.source",
+	"shift+s": "page.save-source", "shift+e": "org.export", "shift+c": "org.export-open",
+	"shift+n": "find.previous",
+	"J":       "pr.next-commit", "K": "pr.previous-commit", "p": "pr.pick", "X": "pr.review",
+	"m": "feed.read", "M": "feed.read-all",
+	"s": "diff.layout", "W": "diff.whitespace", "F": "diff.filter",
+	"}": "diff.next-hunk", "{": "diff.previous-hunk",
+}
+
+var visualInputAliases = map[string]string{
+	"ctrl+g": "visual.exit", "shift+y": "visual.copy-org", "shift+m": "visual.copy-markdown",
+}
+
+func (m *Model) visualPrefixCommand(key string) string {
+	if !m.visual.pendingG || key == "g" {
+		return ""
+	}
+	m.visual.pendingG = false
+	switch key {
+	case "d":
+		return "source.definition"
+	case "b":
+		return "source.blame"
+	case "r":
+		return "source.references"
+	}
+	return ""
+}
+
+func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	key := msg.String()
+	km := currentUIKeymap().mapping
+	local := km.Feed(mode, nil, key)
+
+	if mode == modeFollow {
+		if key == "ctrl+g" || key == "ctrl+c" {
+			return m.invokeCommand("visual.exit", commandArgs{mode: mode})
+		}
+		if local.Kind == keymap.Run {
+			return m.runKeyCommand(mode, local, key)
+		}
+		return m, m.editInput(msg)
+	}
+	if m.feedConfirm {
+		return m.answerFeedConfirmation(key == "y")
+	}
+	m.bracketKey = ""
+
+	if key == "ctrl+c" {
+		if m.cancelCommand() {
+			return m, nil
+		}
+		if !m.visual.active {
+			return m.invokeCommand("app.quit", commandArgs{mode: mode})
+		}
+	}
+
+	reading := km.Feed(modeReading, nil, key)
+	switch reading.Command {
+	case "tab.new", "tab.next", "tab.previous", "tab.reopen", "tab.select", "tab.background":
+		return m.runKeyCommand(modeReading, reading, key)
+	case "tab.close":
+		if !m.visual.active {
+			return m.runKeyCommand(modeReading, reading, key)
+		}
+	}
+
+	if m.showInfo && key != "ctrl+c" {
+		if m.infoPrefix != "" {
+			return m.pickInfoFeed(inputDigit(key))
+		}
+		if key == " " {
+			return m.invokeCommand("view.page-down", commandArgs{mode: modeInfo})
+		}
+		if local.Kind == keymap.Run && local.Command != "palette.open" {
+			return m.runKeyCommand(modeInfo, local, key)
+		}
+		return m, nil
+	}
+
+	if !m.showHelp {
+		switch reading.Command {
+		case "page.pipe", "view.width-more", "view.width-less", "view.width-reset":
+			return m.runKeyCommand(modeReading, reading, key)
+		case "view.center":
+			if !m.visual.active {
+				return m.runKeyCommand(modeReading, reading, key)
+			}
+		}
+	}
+
+	if m.visual.active {
+		if command := m.visualPrefixCommand(key); command != "" {
+			return m.invokeCommand(command, commandArgs{mode: modeVisual})
+		}
+		visual := km.Feed(modeVisual, nil, key)
+		if key == "g" {
+			if m.visual.pendingG {
+				m.visual.cursor = textPoint{}
+			}
+			m.visual.pendingG = !m.visual.pendingG
+		} else if key == "home" || key == "end" {
+			return m.invokeCommand("visual.edge", commandArgs{mode: modeVisual, value: visualEdgeArgument(key)})
+		} else if command := visualInputAliases[key]; command != "" {
+			return m.invokeCommand(command, commandArgs{mode: modeVisual})
+		} else if visual.Kind == keymap.Run && visual.Command != "palette.open" {
+			return m.runKeyCommand(modeVisual, visual, key)
+		}
+		return m.finishVisualMotion()
+	}
+
+	if local.Kind == keymap.Run && local.Command != "palette.open" {
+		return m.runKeyCommand(mode, local, key)
+	}
+	if reading.Kind == keymap.Run && reading.Command != "palette.open" {
+		switch reading.Command {
+		case "page.pipe", "view.width-more", "view.width-less", "view.width-reset", "view.center", "auth.visible-browser":
+			if m.showHelp {
+				return m, nil
+			}
+		}
+		return m.runKeyCommand(modeReading, reading, key)
+	}
+	if id := readingInputAliases[key]; id != "" {
+		if m.showHelp && (id == "visual.cursor" || id == "visual.select-lines" || id == "auth.visible-browser") {
+			return m, nil
+		}
+		return m.invokeCommand(id, commandArgs{mode: modeReading})
+	}
+	return m, nil
+}
+
+func visualEdgeArgument(key string) int {
+	if key == "end" {
+		return 1
+	}
+	return 0
+}

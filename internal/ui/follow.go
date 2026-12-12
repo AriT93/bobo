@@ -156,34 +156,7 @@ func (m Model) followMatches() []render.Link {
 }
 
 func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	return m.dispatchMapped(modeFollow, msg.String(), msg, func(mm Model) (tea.Model, tea.Cmd) { return mm.updateFollowLegacy(msg) })
-}
-
-func (m Model) updateFollowLegacy(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	return m.updateFollowKey(msg.String(), &msg)
-}
-
-func (m Model) updateFollowCommand(key string) (tea.Model, tea.Cmd) {
-	return m.updateFollowKey(key, nil)
-}
-
-func (m Model) updateFollowKey(key string, msg *tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch key {
-	case "shift+enter", "alt+enter":
-		return m.cmdFollowBackground()
-	case "esc", "ctrl+g", "ctrl+c":
-		return m.cmdCloseFollow()
-	case "enter":
-		return m.cmdOpenFollowMatch()
-	case "tab", "down":
-		return m.cmdMoveFollowCursor(1)
-	case "shift+tab", "up":
-		return m.cmdMoveFollowCursor(-1)
-	}
-	if msg != nil {
-		return m, m.editInput(*msg)
-	}
-	return m, nil
+	return m.dispatchMapped(modeFollow, msg)
 }
 
 func (m Model) cmdFollowBackground() (tea.Model, tea.Cmd) {
