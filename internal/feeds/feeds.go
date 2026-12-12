@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+
+	"git.turetzky.org/ari/bobo/internal/safefile"
 )
 
 type Entry struct {
@@ -550,19 +552,10 @@ func SaveSubscriptions(path string, s State) error {
 }
 
 func writePrivate(path string, b []byte) error {
-	f, e := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
-	if e != nil {
-		return e
-	}
-	if e = f.Chmod(0600); e != nil {
-		_ = f.Close()
-		return e
-	}
-	if _, e = f.Write(b); e != nil {
-		_ = f.Close()
-		return e
-	}
-	return f.Close()
+	return safefile.Replace(path, func(w io.Writer) error {
+		_, err := w.Write(b)
+		return err
+	})
 }
 
 // ImportOPML reads subscriptions from an OPML outline tree.

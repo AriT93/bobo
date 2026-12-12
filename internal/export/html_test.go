@@ -47,3 +47,24 @@ func TestSaveHTMLIsPrivate(t *testing.T) {
 		t.Errorf("dir mode %v", fi.Mode())
 	}
 }
+
+func TestSaveHTMLReplacesSymlinkWithoutFollowingIt(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	path := filepath.Join(dir, "export.html")
+	if err := os.WriteFile(target, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveHTML(path, "new"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(target); string(got) != "keep" {
+		t.Fatalf("symlink target changed: %q", got)
+	}
+	if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("destination not replaced: %v, %v", fi, err)
+	}
+}

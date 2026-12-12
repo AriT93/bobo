@@ -7,12 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
+
+	"git.turetzky.org/ari/bobo/internal/safefile"
 )
 
 var idPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
@@ -74,10 +77,10 @@ func (s *Store) write(id string, body []byte) error {
 	if err = os.Chmod(s.dir, 0o700); err != nil {
 		return err
 	}
-	if err = os.WriteFile(p, body, 0o600); err != nil {
+	return safefile.Replace(p, func(w io.Writer) error {
+		_, err := w.Write(body)
 		return err
-	}
-	return os.Chmod(p, 0o600)
+	})
 }
 
 // LoadTabs returns all saved URLs, or one URL for a legacy resume file.

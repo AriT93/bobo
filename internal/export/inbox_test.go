@@ -100,6 +100,24 @@ func TestAppendInboxKeepsExistingContent(t *testing.T) {
 	}
 }
 
+func TestAppendInboxRejectsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	path := filepath.Join(dir, "inbox.org")
+	if err := os.WriteFile(target, []byte("safe"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendInbox(path, " unsafe"); err == nil {
+		t.Fatal("AppendInbox followed symbolic link")
+	}
+	if got, _ := os.ReadFile(target); string(got) != "safe" {
+		t.Fatalf("symlink target changed: %q", got)
+	}
+}
+
 func TestAppendInboxConcurrentEntriesStayWhole(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "inbox.org")
 	entry := func(c byte) string { return "\n* " + strings.Repeat(string(c), 4000) + "\n" }

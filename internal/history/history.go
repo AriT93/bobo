@@ -20,6 +20,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"git.turetzky.org/ari/bobo/internal/safefile"
 )
 
 // CompactAt is the line count above which Compact rewrites the file.
@@ -99,19 +101,10 @@ func (s *Store) Append(e Entry) error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return fmt.Errorf("history: %w", err)
 	}
-	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
+	if err := safefile.Append(s.path, []byte(format(e))); err != nil {
 		return fmt.Errorf("history: %w", err)
 	}
-	if err := f.Chmod(0o600); err != nil {
-		f.Close()
-		return fmt.Errorf("history: %w", err)
-	}
-	if _, err := f.WriteString(format(e)); err != nil {
-		f.Close()
-		return fmt.Errorf("history: %w", err)
-	}
-	return f.Close()
+	return nil
 }
 
 // Load returns every entry in file order. A missing file is no entries.

@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"git.turetzky.org/ari/bobo/internal/safefile"
 )
 
 // InboxHeader starts a new inbox file.
@@ -86,15 +88,7 @@ func AppendInbox(path, entry string) error {
 	if err := EnsureInbox(path); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0600)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write([]byte(entry)); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
+	return safefile.Append(path, []byte(entry))
 }
 
 // InboxElisp returns an expression for emacsclient --eval that appends
