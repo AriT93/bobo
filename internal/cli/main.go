@@ -414,7 +414,9 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		Tour: openTour(), StartTour: opts.startTour,
 		Home: cfg.home.value, Version: cfg.version,
 		Commands: cfg.commands, Opener: cfg.opener.value,
-		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: opts.waitLogin, FeedRefresh: cfg.feedRefresh})
+		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: opts.waitLogin, FeedRefresh: cfg.feedRefresh,
+		ObsidianVault: cfg.obsidianVault.value, ObsidianFolder: cfg.obsidianFolder.value, ObsidianTags: cfg.obsidianTags.value, ObsidianOpen: cfg.obsidianOpen.value,
+		NotionToken: notion.NewToken(os.Getenv("BOBO_NOTION_TOKEN")), NotionDataSource: os.Getenv("BOBO_NOTION_DATA_SOURCE"), NotionTitleProp: os.Getenv("BOBO_NOTION_TITLE_PROP"), NotionURLProp: os.Getenv("BOBO_NOTION_URL_PROP")})
 	var popts []tea.ProgramOption
 	if opts.colors != nil {
 		popts = append(popts, tea.WithColorProfile(*opts.colors))

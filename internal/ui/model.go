@@ -36,6 +36,7 @@ import (
 	"git.turetzky.org/ari/bobo/internal/images"
 	"git.turetzky.org/ari/bobo/internal/kitty"
 	"git.turetzky.org/ari/bobo/internal/lsp"
+	"git.turetzky.org/ari/bobo/internal/notion"
 	"git.turetzky.org/ari/bobo/internal/pagecache"
 	"git.turetzky.org/ari/bobo/internal/reader"
 	"git.turetzky.org/ari/bobo/internal/render"
@@ -155,7 +156,11 @@ type Config struct {
 	// Commands are the [commands] entries, keyed 1 to 9.
 	Commands map[int]Command
 	// Opener is the x command; empty falls back to $BOBO_OPENER.
-	Opener string
+	Opener                                                    string
+	ObsidianVault, ObsidianFolder, ObsidianTags, ObsidianOpen string
+	NotionToken                                               notion.Token
+	NotionDataSource, NotionTitleProp, NotionURLProp          string
+	NotionClient                                              *notion.Client
 	// StartOpener starts the opener argv. Nil uses StartDetached.
 	StartOpener func(argv []string) error
 	// Subscribe is the s command in the info overlay, run with sh -c and
@@ -334,27 +339,30 @@ type Model struct {
 	findTerm  string
 	matchLine int
 
-	status              string
-	statusErr           bool
-	statusVersion       uint64
-	loading             bool
-	statusReport        bool
-	signingIn           bool
-	loadingTo           string
-	stdinReader         io.ReadCloser
-	stdinDir            string
-	stdinPending        bool
-	failedArchiveTarget string
-	seq                 int
-	liveReloadSeq       int
-	cancel              context.CancelFunc
-	showHelp            bool
-	showInfo            bool     // i: page info overlay
-	overlayY            int      // page offset to restore when ? or i closes
-	reflowOff           int      // text offset kept across width changes
-	infoLines           []string // overlay content, built when it opens
-	infoPrefix          string   // "y" or "s" pressed in the overlay; a digit picks a feed
-	fromCache           bool     // the page came from back/forward, not a load
+	status                             string
+	statusErr                          bool
+	statusVersion                      uint64
+	loading                            bool
+	statusReport                       bool
+	signingIn                          bool
+	loadingTo                          string
+	stdinReader                        io.ReadCloser
+	stdinDir                           string
+	stdinPending                       bool
+	failedArchiveTarget                string
+	seq                                int
+	liveReloadSeq                      int
+	cancel                             context.CancelFunc
+	notionCancel                       context.CancelFunc
+	notionPending                      bool
+	notionBody, notionTitle, notionURL string
+	showHelp                           bool
+	showInfo                           bool     // i: page info overlay
+	overlayY                           int      // page offset to restore when ? or i closes
+	reflowOff                          int      // text offset kept across width changes
+	infoLines                          []string // overlay content, built when it opens
+	infoPrefix                         string   // "y" or "s" pressed in the overlay; a digit picks a feed
+	fromCache                          bool     // the page came from back/forward, not a load
 
 	form       *formEditor
 	pick       *picker           // open login picker, if any
@@ -525,6 +533,10 @@ type orgProtocolMsg struct {
 	tabID    uint64
 	err      error
 	protocol string
+}
+type notionSendMsg struct {
+	url string
+	err error
 }
 
 func (m *Model) layout() {
@@ -1380,6 +1392,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.vp.SetYOffset(y)
 		}
 		return m, nil
+	case notionSendMsg:
+		m.notionCancel = nil
+		if msg.err != nil {
+			m.setStatus("Notion: "+cleanText(msg.err.Error(), 300), true)
+		} else {
+			m.setStatus("created Notion page "+cleanText(msg.url, 300), false)
+		}
+		return m, nil
 	case resumeStartMsg:
 		return m, m.load(msg.url, false)
 
@@ -1845,6 +1865,12 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if msg.String() == "ctrl+c" && m.notionCancel != nil {
+		m.notionCancel()
+		m.notionCancel = nil
+		m.setStatus("Notion send cancelled", false)
+		return m, nil
+	}
 	return m.dispatchMapped(m.keyMode(), msg)
 }
 

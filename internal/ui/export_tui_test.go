@@ -1,0 +1,113 @@
+package ui
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"git.turetzky.org/ari/bobo/internal/notion"
+	"git.turetzky.org/ari/bobo/internal/reader"
+)
+
+func tuiExportPage(t *testing.T) *entry {
+	t.Helper()
+	p, err := reader.Parse(`<p>body quote</p>`, "https://example.org/article", "Example title")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &entry{url: "https://example.org/article", parsed: p, res: p.Render(reader.Page, 80, false), mode: reader.Page}
+}
+func TestObsidianTUISave(t *testing.T) {
+	vault := t.TempDir()
+	m := New(Config{ObsidianVault: vault, ObsidianFolder: "Clippings"})
+	m.cur = tuiExportPage(t)
+	updated, _ := m.cmdSaveObsidian()
+	m = updated.(Model)
+	if !strings.Contains(m.status, filepathJoin(vault, "Clippings")) {
+		t.Fatalf("saved path status: %q", m.status)
+	}
+	entries, err := os.ReadDir(filepathJoin(vault, "Clippings"))
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("vault files %v, %v", entries, err)
+	}
+}
+func filepathJoin(parts ...string) string { return strings.Join(parts, string(os.PathSeparator)) }
+
+func TestNotionConfirmationAndBackgroundSend(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if r.URL.Path != "/v1/pages" {
+			t.Errorf("path %s", r.URL.Path)
+		}
+		if body["markdown"] != "body quote" {
+			t.Errorf("markdown %v", body["markdown"])
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"url":"https://notion.so/new-page"}`))
+	}))
+	defer srv.Close()
+	client := notion.New(notion.NewToken("test-token"))
+	client.BaseURL = srv.URL
+	m := New(Config{NotionToken: notion.NewToken("test-token"), NotionDataSource: "source-title", NotionClient: client})
+	m.cur = tuiExportPage(t)
+	updated, _ := m.cmdSendPageNotion()
+	m = updated.(Model)
+	if m.inputKind != inputConfirm || !strings.Contains(m.input.Prompt, "source-title") {
+		t.Fatalf("missing confirmation: %q", m.input.Prompt)
+	}
+	updated, cmd := m.updateConfirm(tea.KeyPressMsg{Code: 'n', Text: "n"})
+	m = updated.(Model)
+	if cmd != nil || calls != 0 || !strings.Contains(m.status, "cancelled") {
+		t.Fatalf("no confirmation must not send: %q calls=%d", m.status, calls)
+	}
+	updated, _ = m.cmdSendPageNotion()
+	m = updated.(Model)
+	updated, cmd = m.updateConfirm(tea.KeyPressMsg{Code: tea.KeyEscape})
+	m = updated.(Model)
+	if cmd != nil || calls != 0 || m.notionPending {
+		t.Fatalf("escape confirmation must not send: %q calls=%d", m.status, calls)
+	}
+	updated, _ = m.cmdSendPageNotion()
+	m = updated.(Model)
+	updated, cmd = m.updateConfirm(tea.KeyPressMsg{Code: 'y', Text: "y"})
+	m = updated.(Model)
+	if cmd == nil || !strings.Contains(m.status, "sending to Notion") {
+		t.Fatalf("send did not start: %q", m.status)
+	}
+	msg := cmd().(notionSendMsg)
+	if msg.err != nil || msg.url != "https://notion.so/new-page" || calls != 1 {
+		t.Fatalf("send result %#v calls=%d", msg, calls)
+	}
+}
+
+func TestNotionPrivateModeRefuses(t *testing.T) {
+	m := New(Config{Private: true, NotionToken: notion.NewToken("test-token"), NotionDataSource: "source"})
+	m.cur = tuiExportPage(t)
+	updated, cmd := m.cmdSendPageNotion()
+	m = updated.(Model)
+	if cmd != nil || !strings.Contains(m.status, "private mode") || m.notionPending {
+		t.Fatalf("private Notion send allowed: %q", m.status)
+	}
+}
+
+func TestExportCommandsRegistered(t *testing.T) {
+	want := map[string]string{"page.obsidian": "O", "page.notion": "N", "selection.notion": "N"}
+	for id, key := range want {
+		found := false
+		for _, b := range currentUIKeymap().mapping.AllBindings() {
+			if b.Command == id && b.Keys[len(b.Keys)-1] == key {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("command %s has no expected key ending in %s", id, key)
+		}
+	}
+}
