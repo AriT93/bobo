@@ -28,6 +28,16 @@ func checkPrivateDir(dir, label string) error {
 	if err := checkOwner(fi, label); err != nil {
 		return err
 	}
+	if fi.Mode().Perm() != 0o700 {
+		// The directory is the user's own, so tightening it is safe and
+		// spares people whose mkdir made it 0755.
+		if err := os.Chmod(dir, 0o700); err != nil {
+			return fmt.Errorf("%s: %w", label, err)
+		}
+		if fi, err = os.Stat(dir); err != nil {
+			return fmt.Errorf("%s: %w", label, err)
+		}
+	}
 	if fi.Mode().Perm()&0o700 != 0o700 || fi.Mode().Perm()&0o077 != 0 {
 		return fmt.Errorf("%s: permissions %o are not private and usable (want 700)", label, fi.Mode().Perm())
 	}

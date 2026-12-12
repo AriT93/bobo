@@ -27,8 +27,11 @@ func TestResolveProfile(t *testing.T) {
 	if err := os.Chmod(d, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ResolveProfile(d); err == nil {
-		t.Error("accepted a profile directory readable by other users")
+	if _, err := ResolveProfile(d); err != nil {
+		t.Errorf("own 0755 default profile: %v", err)
+	}
+	if fi, err := os.Stat(d); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Errorf("default profile not tightened to 0700: %v %v", fi, err)
 	}
 	custom := filepath.Join(t.TempDir(), "p")
 	if d, _ := ResolveProfile(custom); d != custom {
@@ -41,19 +44,22 @@ func TestResolveProfile(t *testing.T) {
 	if got, err := ResolveProfile(link); err != nil || got != link {
 		t.Errorf("own symlink to a private profile: %q, %v", got, err)
 	}
-	unsafe := filepath.Join(t.TempDir(), "unsafe")
-	if err := os.Mkdir(unsafe, 0o755); err != nil {
+	loose := filepath.Join(t.TempDir(), "loose")
+	if err := os.Mkdir(loose, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	unsafeLink := filepath.Join(t.TempDir(), "unsafe-link")
-	if err := os.Symlink(unsafe, unsafeLink); err != nil {
+	if _, err := ResolveProfile(loose); err != nil {
+		t.Fatalf("own 0755 profile: %v", err)
+	}
+	if fi, err := os.Stat(loose); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Errorf("own profile not tightened to 0700: %v %v", fi.Mode().Perm(), err)
+	}
+	dangling := filepath.Join(t.TempDir(), "dangling")
+	if err := os.Symlink(filepath.Join(t.TempDir(), "gone", "x"), dangling); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ResolveProfile(unsafeLink); err == nil {
-		t.Error("accepted a symlink to a non-private profile")
-	}
-	if _, err := New(Options{ExecPath: filepath.Join(t.TempDir(), "missing"), ProfileDir: unsafe, NoSandbox: os.Getuid() == 0}); err == nil || !strings.Contains(err.Error(), "profile dir") {
-		t.Errorf("New accepted an unsafe direct profile path: %v", err)
+	if _, err := New(Options{ExecPath: filepath.Join(t.TempDir(), "missing"), ProfileDir: dangling, NoSandbox: os.Getuid() == 0}); err == nil || !strings.Contains(err.Error(), "profile dir") {
+		t.Errorf("New accepted a dangling profile link: %v", err)
 	}
 }
 
