@@ -44,6 +44,10 @@ bobo -dump -json -do 'fill 2=rust; submit 2' URL  # fill a form, dump the result
 - `org` prints an Org document and saves it under `BOBO_EXPORT_DIR`. The
   saved path goes to stderr. It takes one URL. `-capture` also opens the
   file with `BOBO_EMACSCLIENT`.
+- `obsidian` prints a Web Clipper shaped Markdown note. If `-vault` or
+  `BOBO_OBSIDIAN_VAULT` is set, it also creates a note under the vault's
+  `Clippings` folder (override with `-vault-folder` or
+  `BOBO_OBSIDIAN_FOLDER`). Existing notes are never overwritten.
 
 When the text is empty or wrong, `-format html` shows the DOM after scripts
 ran. Read it to choose a `-select` selector. JSON has no HTML field.

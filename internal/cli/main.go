@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/url"
+	neturl "net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -537,7 +537,7 @@ func tourListCmd(out io.Writer, store *tour.Store) error {
 
 // redactUserinfo drops the user name and password from a URL for display.
 func redactUserinfo(raw string) string {
-	u, err := url.Parse(raw)
+	u, err := neturl.Parse(raw)
 	if err != nil || u.User == nil {
 		return raw
 	}
@@ -799,23 +799,26 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 
 // dumpOpts narrows what -dump prints.
 type dumpOpts struct {
-	forceLive     bool
-	diffPalette   string
-	links         bool
-	linksOnly     bool
-	sel           *reader.Selector // nil: the whole page or article
-	capture       []string         // with -capture: emacsclient argv; nil: no capture
-	run           ui.Runner        // runs capture; nil: ui.ExecRunner
-	archiveMode   string
-	exportDir     string // with -format org: where to save; "" uses $BOBO_EXPORT_DIR
-	format        string
-	paging        dumpPaging
-	siteRules     siterules.Rules
-	siteOverrides siterules.Overrides
-	requirePDF    bool
-	controls      bool          // -controls: list links and controls
-	actions       []doAction    // -do: run on the live page before rendering
-	waitLogin     time.Duration // -do waitnav without a duration
+	forceLive      bool
+	diffPalette    string
+	links          bool
+	linksOnly      bool
+	sel            *reader.Selector // nil: the whole page or article
+	capture        []string         // with -capture: emacsclient argv; nil: no capture
+	run            ui.Runner        // runs capture; nil: ui.ExecRunner
+	archiveMode    string
+	exportDir      string // with -format org: where to save; "" uses $BOBO_EXPORT_DIR
+	obsidianVault  string
+	obsidianFolder string
+	opener         string
+	format         string
+	paging         dumpPaging
+	siteRules      siterules.Rules
+	siteOverrides  siterules.Overrides
+	requirePDF     bool
+	controls       bool          // -controls: list links and controls
+	actions        []doAction    // -do: run on the live page before rendering
+	waitLogin      time.Duration // -do waitnav without a duration
 }
 
 // openCaptured sends the saved Org file at path to Emacs when -capture is
@@ -925,6 +928,38 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 			return err
 		}
 		return openCaptured(do, path)
+	}
+	if do.format == "obsidian" {
+		tags := strings.FieldsFunc(os.Getenv("BOBO_OBSIDIAN_TAGS"), func(r rune) bool { return r == ',' })
+		content := export.Obsidian(res, p.URL, time.Now(), export.ObsidianOptions{Tags: tags})
+		folder := firstNonEmpty(do.obsidianFolder, os.Getenv("BOBO_OBSIDIAN_FOLDER"), "Clippings")
+		if do.obsidianVault != "" || os.Getenv("BOBO_OBSIDIAN_VAULT") != "" {
+			vault := firstNonEmpty(do.obsidianVault, os.Getenv("BOBO_OBSIDIAN_VAULT"))
+			folder = filepath.Clean(folder)
+			if filepath.IsAbs(folder) || folder == ".." || strings.HasPrefix(folder, ".."+string(filepath.Separator)) {
+				return cliError{2, fmt.Errorf("Obsidian folder must stay inside the vault")}
+			}
+			dir := filepath.Join(vault, folder)
+			path, err := export.SaveObsidian(dir, export.ObsidianName(res.Title, p.URL), content)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(env.errw, "bobo: exported", path)
+			if os.Getenv("BOBO_OBSIDIAN_OPEN") == "uri" {
+				vaultName := filepath.Base(filepath.Clean(vault))
+				rel, _ := filepath.Rel(vault, path)
+				u := "obsidian://open?" + strings.ReplaceAll(neturl.Values{"vault": {vaultName}, "file": {strings.TrimSuffix(filepath.ToSlash(rel), ".md")}}.Encode(), "+", "%20")
+				opener := firstNonEmpty(do.opener, os.Getenv("BOBO_OPENER"))
+				argv := append(strings.Fields(opener), u)
+				if len(argv) > 1 {
+					if err := ui.ExecRunner(context.Background(), argv); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		_, err := io.WriteString(env.out, content)
+		return err
 	}
 	if err := writeDumpOutput(&env, url, p, parsed, res, snapshot, rule.ID, do, jsonOut, false); err != nil {
 		if jsonOut {
@@ -1223,7 +1258,7 @@ func (e cliError) Unwrap() error { return e.err }
 // blockedError is the exit-5 message. It names only the host of the page.
 func blockedError(pageURL string) error {
 	host := pageURL
-	if u, err := url.Parse(pageURL); err == nil && u.Host != "" {
+	if u, err := neturl.Parse(pageURL); err == nil && u.Host != "" {
 		host = u.Host
 	}
 	return cliError{5, fmt.Errorf("blocked by a bot check on %s", host)}
@@ -1481,7 +1516,7 @@ func (d *dumpAuth) handle(_ context.Context, c browser.AuthChallenge) browser.Au
 }
 
 func insecureNonLoopback(raw string) bool {
-	u, err := url.Parse(raw)
+	u, err := neturl.Parse(raw)
 	if err != nil || strings.ToLower(u.Scheme) != "http" {
 		return false
 	}
@@ -1502,7 +1537,7 @@ func (d *dumpAuth) err() error {
 // originOf returns scheme://host[:port] in lower case with default ports
 // dropped, or "" when raw is not an http(s) URL.
 func originOf(raw string) string {
-	u, err := url.Parse(raw)
+	u, err := neturl.Parse(raw)
 	if err != nil {
 		return ""
 	}

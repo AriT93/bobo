@@ -702,9 +702,11 @@ Delete all cached pages and redirects, then exit.
 .B \-dump
 Render the page to stdout and exit. No TUI.
 .TP
-.BI \-format " plain|md|html|org"
+.BI \-format " plain|md|html|org|obsidian"
 With \-dump, the output format (default plain). md is unwrapped Markdown.
 html is the DOM after scripts. org also saves a file under $BOBO_EXPORT_DIR.
+obsidian prints Web Clipper shaped Markdown and saves a unique note in the
+configured vault when BOBO_OBSIDIAN_VAULT is set.
 .TP
 .B \-json
 With \-dump, print one JSON object per URL.
