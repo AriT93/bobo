@@ -119,7 +119,7 @@ directory.
 | `org_protocol` | string | `roam-ref` | none | `BOBO_ORG_PROTOCOL` | Org protocol endpoint: `roam-ref` or `capture`. |
 | `org_protocol_template` | string | `r` | none | `BOBO_ORG_PROTOCOL_TEMPLATE` | Template key passed to org-protocol. |
 | `pdf_layout` | boolean | `false` | `-pdf-layout` | `BOBO_PDF_LAYOUT` | Keep PDF columns and tables. By default PDF text reflows. |
-| `opener` | string | `""` | none | `BOBO_OPENER` | Command that `x` runs with the URL as the last argument. |
+| `opener` | string | `""` | none | `BOBO_OPENER` | Command used by `x`, `X` and SSO sign-in to open a URL. Inside Rex, bobo uses `rex-open` when available and no opener is configured. |
 | `subscribe` | string | `""` | none | `BOBO_SUBSCRIBE_CMD` | Shell command for `s` in page info. The feed URL is `$1`. |
 | `inbox` | string | `inbox.org` in `export_dir` | none | `BOBO_INBOX` | Org file that visual-mode `a` appends to. |
 | `inbox_via_emacs` | boolean | `false` | none | none | Append to the inbox through `emacsclient --eval`. |
@@ -127,6 +127,10 @@ directory.
 
 `emacsclient` is split on whitespace and run without a shell. So
 `emacsclient -s deck` works.
+
+When no opener is configured, bobo uses `rex-open` inside Rex if it is on
+`PATH`. Elsewhere, SSO sign-in uses the platform opener (`open` on macOS,
+`xdg-open` on other systems); `x` and `X` need an explicit opener.
 
 ## `[diff]`
 

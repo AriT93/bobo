@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"html"
 	"net/url"
-	"os"
 	"os/exec"
 	"strings"
 
@@ -77,11 +76,12 @@ func (m *Model) reviewHandoff() tea.Cmd {
 			})
 		}
 	}
-	if len(m.cfg.Opener) == 0 && os.Getenv("BOBO_OPENER") == "" {
+	opener := externalOpener(m.cfg.Opener, "", m.cfg.LookPath)
+	if len(opener) == 0 {
 		m.setStatus("set BOBO_OPENER or general.opener (e.g. xdg-open or open), then press X", true)
 		return nil
 	}
-	argv := append(strings.Fields(firstSet(m.cfg.Opener, os.Getenv("BOBO_OPENER"))), web)
+	argv := append(opener, web)
 	start := m.cfg.StartOpener
 	if start == nil {
 		start = StartDetached
