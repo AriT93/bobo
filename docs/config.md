@@ -86,12 +86,12 @@ refresh = "30m"        # refresh subscriptions when this old
 # leader = ","
 #
 # [keys.normal]
-# "<leader>oc" = "org.protocol"
-# "gc" = "none"
+# "<leader>n" = "tab.new"
+# "z" = "none"
 # "ctrl+n" = "tab.next"
 #
 # [keys.visual]
-# "c" = "visual.copy"
+# "ctrl+y" = "visual.copy"
 ```
 
 `terminal_status` defaults to `true`. Set it to `false` to stop reports to
