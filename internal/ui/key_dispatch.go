@@ -40,6 +40,21 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 	}
 	switch result.Kind {
 	case keymap.NoMatch:
+		if leaderPending && (mode == modeHelp || mode == modeInfo) {
+			// The overlays bind only their own leader keys. Match a reader
+			// sequence as a whole so it never splits and runs its last key;
+			// a complete one is consumed, since overlays run no integrations.
+			switch reading := km.Feed(modeReading, m.pendingSeq, key); reading.Kind {
+			case keymap.Pending:
+				m.pendingSeq = reading.Prefix
+				m.setStatus(m.sequenceHint(modeReading, m.pendingSeq), false)
+				return m, nil
+			case keymap.Run:
+				m.pendingSeq = nil
+				m.setStatus("", false)
+				return m, nil
+			}
+		}
 		if leaderPending {
 			m.setStatus("unknown sequence: "+strings.Join(m.pendingSeq, " ")+" "+key, false)
 			m.pendingSeq = nil
