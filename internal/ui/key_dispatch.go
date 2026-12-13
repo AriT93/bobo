@@ -197,6 +197,22 @@ var visualInputAliases = map[string]string{
 	"home": "visual.edge", "end": "visual.edge",
 }
 
+// aliasOverridden reports whether a user override governs an input alias.
+// A shift+letter alias follows its uppercase spelling as well, so
+// unbinding "E" also frees "shift+e".
+func aliasOverridden(km *keymap.Map, mode, key string) bool {
+	spellings := []string{key}
+	if r, ok := strings.CutPrefix(key, "shift+"); ok && len(r) == 1 && r[0] >= 'a' && r[0] <= 'z' {
+		spellings = append(spellings, strings.ToUpper(r))
+	}
+	for _, k := range spellings {
+		if km.Overridden(mode, k) || modeInheritsReading(mode) && km.Overridden(modeReading, k) {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *Model) visualPrefixCommand(key string) string {
 	if !m.visual.pendingG || key == "g" {
 		return ""
@@ -290,7 +306,7 @@ func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, 
 				m.visual.cursor = textPoint{}
 			}
 			m.visual.pendingG = !m.visual.pendingG
-		} else if command := visualInputAliases[key]; command != "" && !km.Overridden(modeVisual, key) {
+		} else if command := visualInputAliases[key]; command != "" && !aliasOverridden(km, modeVisual, key) {
 			return m.invokeCommand(command, commandArgs{mode: modeVisual, value: visualEdgeArgument(key)})
 		} else if visual.Kind == keymap.Run && visual.Command != "palette.open" {
 			return m.runKeyCommand(modeVisual, visual, key)
@@ -310,7 +326,7 @@ func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, 
 		}
 		return m.runKeyCommand(modeReading, reading, key)
 	}
-	if id := readingInputAliases[key]; id != "" && !overridden && !km.Overridden(modeReading, key) {
+	if id := readingInputAliases[key]; id != "" && !overridden && !aliasOverridden(km, mode, key) && !aliasOverridden(km, modeReading, key) {
 		if m.showHelp && (id == "visual.cursor" || id == "visual.select-lines" || id == "auth.visible-browser") {
 			return m, nil
 		}

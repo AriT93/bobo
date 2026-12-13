@@ -278,6 +278,9 @@ If a key fails to continue a pending leader sequence, bobo shows an
 `unknown sequence` hint and consumes that key. Press `esc` to clear a
 pending leader sequence.
 
+Unbinding an uppercase key such as `"E" = "none"` also frees its
+`shift+e` spelling. Bind `shift+e` explicitly to keep it.
+
 A binding replaces the assignment for the same key sequence in that mode.
 Use `"none"` to remove an assignment. The `diff`, `pr`, and `feeds` modes
 inherit `normal` bindings and apply their own assignments on top. The other

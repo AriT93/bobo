@@ -266,7 +266,7 @@ func configuredKeymap(leader *string, modes map[string]map[string]string) (*keym
 		}
 		for _, key := range slices.Sorted(maps.Keys(aliases)) {
 			// A mode override can replace the alias or free it for use as a prefix.
-			if mapping.Overridden(mode, key) || modeInheritsReading(mode) && mapping.Overridden(modeReading, key) {
+			if aliasOverridden(mapping, mode, key) {
 				continue
 			}
 			if key == mapping.Leader() {
