@@ -285,7 +285,7 @@ func TestCacheHitMarkdownAndPaging(t *testing.T) {
 				if c["cached"] != true || f["markdown"] != c["markdown"] || f["next_offset"] != c["next_offset"] || f["truncated"] != true {
 					t.Fatalf("%v: fresh %s; cached %s", args, fresh[i], out)
 				}
-			} else if out != fresh[i] || !strings.Contains(out, "# Paged") {
+			} else if out != fresh[i] || !strings.Contains(out, "Paragraph 0 of the cached article") {
 				t.Fatalf("%v: fresh %q; cached %q", args, fresh[i], out)
 			}
 		}

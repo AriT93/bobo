@@ -42,6 +42,10 @@ func (m Mode) String() string {
 // back to the page view (search results and indexes extract badly).
 const minArticleRunes = 250
 
+// minDeclaredArticleRunes is the shortest accepted text when the page
+// declares itself an article or the extracted node is a single <article>.
+const minDeclaredArticleRunes = 40
+
 // Result is a rendered page.
 type Result struct {
 	*render.Doc
@@ -204,8 +208,13 @@ func (p *Parsed) extract() *readability.Article {
 			return nil
 		}
 		if art := p.readability(); art.Node != nil {
+			art.Node = narrowToLandmark(art.Node)
+			min := minArticleRunes
+			if p.declaresArticle() || p.hasHeadedArticle() {
+				min = minDeclaredArticleRunes
+			}
 			var sb strings.Builder
-			if art.RenderText(&sb) == nil && utf8.RuneCountInString(strings.TrimSpace(sb.String())) >= minArticleRunes && p.plausibleArticle(art.Node, sb.String()) {
+			if art.RenderText(&sb) == nil && utf8.RuneCountInString(strings.TrimSpace(sb.String())) >= min && p.plausibleArticle(art.Node, sb.String()) {
 				p.article = &art
 			}
 		}
