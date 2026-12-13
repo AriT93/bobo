@@ -43,5 +43,5 @@ mkdir -p "$STAGE/usr/share/icons/hicolor/scalable/apps"
 install -m 0644 internal/brand/bobo.svg \
   "$STAGE/usr/share/icons/hicolor/scalable/apps/bobo.svg"
 mkdir -p dist
-go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1 package \
+go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.48.0 package \
   --packager rpm --config "$here/nfpm.yaml" --target "$root/dist/"
