@@ -8,6 +8,18 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
+)
+
+// errLinked marks an append destination with more than one hard link.
+var errLinked = errors.New("multiply linked")
+
+// A file created by linking a finished temp file into place (as
+// export.EnsureInbox does) has two links until the temp name is removed.
+// Appends retry for up to linkWait before refusing such a file.
+const (
+	linkWait  = 100 * time.Millisecond
+	linkRetry = 5 * time.Millisecond
 )
 
 func resolveReplace(path string) (string, error) {
@@ -38,6 +50,10 @@ func appendFile(path string, data []byte) error {
 	f, err := openAppend(resolved, flags|syscall.O_CREAT|syscall.O_EXCL)
 	if errors.Is(err, syscall.EEXIST) {
 		f, err = openAppend(resolved, flags)
+		for deadline := time.Now().Add(linkWait); errors.Is(err, errLinked) && time.Now().Before(deadline); {
+			time.Sleep(linkRetry)
+			f, err = openAppend(resolved, flags)
+		}
 	}
 	if err != nil {
 		return err
@@ -90,9 +106,13 @@ func openAppend(path string, flags int) (*os.File, error) {
 		return nil, err
 	}
 	st, ok := info.Sys().(*syscall.Stat_t)
-	if !info.Mode().IsRegular() || !ok || int(st.Uid) != os.Geteuid() || st.Nlink != 1 {
+	if !info.Mode().IsRegular() || !ok || int(st.Uid) != os.Geteuid() {
 		_ = f.Close()
 		return nil, fmt.Errorf("unsafe append destination %q", path)
+	}
+	if st.Nlink != 1 {
+		_ = f.Close()
+		return nil, fmt.Errorf("unsafe append destination %q: %w", path, errLinked)
 	}
 	return f, nil
 }
