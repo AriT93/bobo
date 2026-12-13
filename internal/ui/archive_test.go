@@ -55,14 +55,14 @@ func TestArchiveKey(t *testing.T) {
 			}})
 			mm, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 			m = visit(mm.(Model), "https://example.test/"+tc.path)
-			if got := strings.Contains(m.status, "A: archived copy"); got != tc.hint {
+			if got := strings.Contains(m.status, ", p a: archived copy"); got != tc.hint {
 				t.Errorf("unexpected status %q", m.status)
 			}
 			if tc.selectLink {
 				mm, _ = m.Update(key("]"))
 				m = mm.(Model)
 			}
-			mm, cmd := m.Update(key("A"))
+			mm, cmd := updateSeq(m, ",", "p", "a")
 			if cmd == nil {
 				t.Fatal("archive key started no load")
 			}

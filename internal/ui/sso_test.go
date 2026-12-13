@@ -268,7 +268,7 @@ func TestLiveOnCachedPageReloadsAndKeepsPositionAndMode(t *testing.T) {
 	m.vp.SetYOffset(20)
 	fb.after = page(e.url, body.String()+"<p>fresh body</p>")
 
-	mm, cmd := m.Update(key("T"))
+	mm, cmd := updateSeq(m, ",", "p", "t")
 	m = mm.(Model)
 	if !m.loading {
 		t.Fatal("T did not start a live reload")

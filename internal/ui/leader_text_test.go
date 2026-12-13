@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -86,16 +87,21 @@ func TestLiteralLeaderInPromptsAndForms(t *testing.T) {
 	for _, leader := range []string{",", ";", "é"} {
 		t.Run(leader, func(t *testing.T) {
 			for _, tc := range []struct {
-				open string
+				open []string
 				kind inputKind
 			}{
-				{"o", inputOpen}, {"/", inputFind}, {":", inputPalette},
-				{"S", inputSaveSource}, {"|", inputPipe},
+				{[]string{"o"}, inputOpen}, {[]string{"/"}, inputFind}, {[]string{":"}, inputPalette},
+				{[]string{"<leader>", "p", "s"}, inputSaveSource}, {[]string{"|"}, inputPipe},
 			} {
-				t.Run(tc.open, func(t *testing.T) {
+				t.Run(strings.Join(tc.open, ""), func(t *testing.T) {
 					for _, paste := range []bool{false, true} {
 						m := withTestLeader(t, followModel(t), leader)
-						m, _ = press(m, tc.open)
+						for _, k := range tc.open {
+							if k == "<leader>" {
+								k = leader
+							}
+							m = typeText(m, k)
+						}
 						if m.inputKind != tc.kind {
 							t.Fatalf("input kind=%v, want %v", m.inputKind, tc.kind)
 						}

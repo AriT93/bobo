@@ -86,12 +86,12 @@ refresh = "30m"        # refresh subscriptions when this old
 # leader = ","
 #
 # [keys.normal]
-# "<leader>oc" = "org.protocol"
-# "gc" = "none"
+# "<leader>n" = "tab.new"
+# "z" = "none"
 # "ctrl+n" = "tab.next"
 #
 # [keys.visual]
-# "c" = "visual.copy"
+# "ctrl+y" = "visual.copy"
 ```
 
 `terminal_status` defaults to `true`. Set it to `false` to stop reports to
@@ -132,8 +132,8 @@ directory.
 | `width` | integer | `80` | `-width` | none | Maximum text width. Must be positive. |
 | `center` | boolean | `false` | `-center` | `BOBO_CENTER` | Center the text column in the interactive reader. |
 | `profile` | string | `""` | `-profile` | `BOBO_PROFILE` | Cookie directory. `"default"` is `$XDG_STATE_HOME/bobo/profile`. An empty value uses the default directory for `-login` and a fresh profile for normal browsing. |
-| `export_dir` | string | `""` | none | `BOBO_EXPORT_DIR` | Where `E`, `C`, `S` and `-format org` save. Empty is the current directory. |
-| `emacsclient` | string | `""` | none | `BOBO_EMACSCLIENT` | The emacsclient command for `C` and `-capture`. |
+| `export_dir` | string | `""` | none | `BOBO_EXPORT_DIR` | Where `, o e`, `, o o`, `, p s` and `-format org` save. Empty is the current directory. |
+| `emacsclient` | string | `""` | none | `BOBO_EMACSCLIENT` | The emacsclient command for `, o o` and `-capture`. |
 | `org_protocol` | string | `roam-ref` | none | `BOBO_ORG_PROTOCOL` | Org protocol endpoint: `roam-ref` or `capture`. |
 | `org_protocol_template` | string | `r` | none | `BOBO_ORG_PROTOCOL_TEMPLATE` | Template key passed to org-protocol. |
 | `pdf_layout` | boolean | `false` | `-pdf-layout` | `BOBO_PDF_LAYOUT` | Keep PDF columns and tables. By default PDF text reflows. |
@@ -152,7 +152,7 @@ directory.
 | `tags` | string | `"clippings"` | none | `BOBO_OBSIDIAN_TAGS` | Comma separated tags for note front matter. |
 | `open` | string | `"none"` | none | `BOBO_OBSIDIAN_OPEN` | `none` or `uri`; URI opening uses the configured opener. |
 
-The TUI uses the same vault, folder, tags and open settings for `gO`. Notion
+The TUI uses the same vault, folder, tags and open settings for `, e o`. Notion
 TUI sends use `BOBO_NOTION_DATA_SOURCE` and `BOBO_NOTION_TOKEN`; optional
 `BOBO_NOTION_TITLE_PROP` and `BOBO_NOTION_URL_PROP` select the data source's
 title and URL properties. The token is read from the environment only.
@@ -258,12 +258,12 @@ the built-in bindings.
 leader = ","
 
 [keys.normal]
-"<leader>oc" = "org.protocol"
-"gc" = "none"
+"<leader>n" = "tab.new"
+"z" = "none"
 "ctrl+n" = "tab.next"
 
 [keys.visual]
-"c" = "visual.copy"
+"ctrl+y" = "visual.copy"
 ```
 
 The default leader is `,`. Choose a single key other than `ctrl+c` or
@@ -271,7 +271,7 @@ The default leader is `,`. Choose a single key other than `ctrl+c` or
 sequence should follow that setting. Changing it also moves the built-in
 leader shortcuts, including the double leader for the palette. Key names
 use Bubble Tea spellings such as `ctrl+n`, `shift+tab`, `esc`, and `space`.
-Use compact sequences like `gc` or separate strokes with spaces, as in
+Use compact sequences like `gd` or separate strokes with spaces, as in
 `<leader> ctrl+n`. Uppercase letters and `shift+letter` can be distinct
 spellings in terminal input.
 
@@ -279,8 +279,8 @@ If a key fails to continue a pending leader sequence, bobo shows an
 `unknown sequence` hint and consumes that key. Press `esc` to clear a
 pending leader sequence.
 
-Unbinding an uppercase key such as `"E" = "none"` also frees its
-`shift+e` spelling. Bind `shift+e` explicitly to keep it.
+Unbinding an uppercase key such as `"R" = "none"` also frees its
+`shift+r` spelling. Bind `shift+r` explicitly to keep it.
 
 A binding replaces the assignment for the same key sequence in that mode.
 Use `"none"` to remove an assignment. The `diff`, `pr`, and `feeds` modes
@@ -292,6 +292,77 @@ between a binding and a longer sequence are config errors. Built-in pairs
 such as `g` and `gg` keep their existing behavior. To add another normal-mode sequence
 beginning with `g`, first unbind the single-key `g` assignment. The leader
 must be free of single-key bindings.
+
+### Migrating from the old keys
+
+The specialist integrations moved from single keys to small groups under the
+leader. The old keys are retired and do nothing unless you bind them. With
+the default leader, `, o c` means comma, `o`, then `c`. The group letters
+(`, o`, `, e`, `, g`, `, a`, `, p`) only start a sequence; none runs a command
+by itself, and a key that does not continue the sequence is consumed with an
+`unknown sequence` hint. An old `g` form such as `gO` still jumps to the top
+with `g`, and the second key does nothing. Press `esc` to cancel. Changing `[keys] leader` moves
+every group. Diff, pull request and feed pages use the same sequences as the
+reading view. Visual mode has its own entries, marked below.
+
+| Old key | New sequence | Command |
+|---|---|---|
+| `gc`, visual `c` | `, o c` (also in visual mode) | `org.protocol` |
+| `E` | `, o e` | `org.export` |
+| `C` | `, o o` | `org.export-open` |
+| visual `a` | `, o i` (visual mode only) | `org.inbox` |
+| `gO` | `, e o` | `page.obsidian` |
+| `gN` | `, e n` | `page.notion` |
+| visual `gN` | `, e n` (visual mode only) | `selection.notion` |
+| `D` | `, g d` | `git.changes` |
+| `gl` | `, g l` | `git.history` |
+| `B` | `, a b` | `auth.visible-browser` |
+| `P` | `, a p` | `auth.password-manager` |
+| `A` | `, p a` | `archive.open` |
+| `S` | `, p s` | `page.save-source` |
+| `U` | `, p u` | `view.source` |
+| `T` | `, p t` | `view.live` |
+
+The `shift+letter` spellings of these keys are retired with them. The
+password-manager and visible-browser controls inside an active login form are
+unchanged. Navigation such as `gd`, `gr`, `gg`, `gh`, visual `gb` and `\`, and
+the review keys in diff and pull request pages, keep their keys. Keys that
+these moves freed are not reassigned.
+
+To keep the old keys, paste this into your config. Each line binds an old key
+to its command by ID, and the `, …` sequences keep working beside them. The
+`g` forms need the single `g` unbound, as for any new normal-mode sequence
+that begins with `g`, so bare `g` stops jumping to the top. `gg` still does.
+
+```toml
+[keys.normal]
+"g" = "none"
+"gc" = "org.protocol"
+"E" = "org.export"
+"shift+e" = "org.export"
+"C" = "org.export-open"
+"shift+c" = "org.export-open"
+"gO" = "page.obsidian"
+"gN" = "page.notion"
+"D" = "git.changes"
+"gl" = "git.history"
+"B" = "auth.visible-browser"
+"shift+b" = "auth.visible-browser"
+"P" = "auth.password-manager"
+"shift+p" = "auth.password-manager"
+"A" = "archive.open"
+"shift+a" = "archive.open"
+"S" = "page.save-source"
+"shift+s" = "page.save-source"
+"U" = "view.source"
+"shift+u" = "view.source"
+"T" = "view.live"
+
+[keys.visual]
+"c" = "org.protocol"
+"a" = "org.inbox"
+"gN" = "selection.notion"
+```
 
 ## `[commands]`
 

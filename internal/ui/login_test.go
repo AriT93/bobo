@@ -178,7 +178,7 @@ func TestLoginSingleItem(t *testing.T) {
 	v := fakeVault{items: []secrets.Item{{ID: "aaa111", Title: "Example", Username: "alice"}}}
 	m := newLoggedModel(t, fb, v)
 
-	mm, cmd := m.Update(key("P"))
+	mm, cmd := updateSeq(m, ",", "a", "p")
 	m = run(mm.(Model), cmd)
 
 	if fb.filled["#u"] != "alice@example.test" || fb.filled["#p"] != fakePW || fb.submit != "#p" {
@@ -203,7 +203,7 @@ func TestLoginPicker(t *testing.T) {
 		{ID: "bbb222", Title: "Work", Username: "bob"},
 	}}
 	m := newLoggedModel(t, fb, v)
-	mm, cmd := m.Update(key("P"))
+	mm, cmd := updateSeq(m, ",", "a", "p")
 	m = run(mm.(Model), cmd)
 	if m.pick == nil {
 		t.Fatal("picker not opened for two matches")
@@ -233,7 +233,7 @@ func TestPickerCancel(t *testing.T) {
 	fb := &fakeBrowser{fields: loginFields}
 	v := fakeVault{items: []secrets.Item{{ID: "a1", Title: "A"}, {ID: "b2", Title: "B"}}}
 	m := newLoggedModel(t, fb, v)
-	mm, cmd := m.Update(key("P"))
+	mm, cmd := updateSeq(m, ",", "a", "p")
 	m = run(mm.(Model), cmd)
 	mm, _ = m.Update(key("esc"))
 	m = mm.(Model)
@@ -248,7 +248,7 @@ func TestLoginOTP(t *testing.T) {
 		after:  page("https://example.com/ok", "<html><body><p>otp accepted and welcome</p></body></html>"),
 	}
 	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{{ID: "a1", Title: "A"}}})
-	mm, cmd := m.Update(key("P"))
+	mm, cmd := updateSeq(m, ",", "a", "p")
 	run(mm.(Model), cmd)
 	if fb.filled["#c"] != "654321" || fb.submit != "#c" {
 		t.Errorf("otp: %v %q", fb.filled, fb.submit)
@@ -270,7 +270,7 @@ func TestLoginStatuses(t *testing.T) {
 	}
 	for _, c := range cases {
 		m := newLoggedModel(t, c.fb, c.v)
-		mm, cmd := m.Update(key("P"))
+		mm, cmd := updateSeq(m, ",", "a", "p")
 		m = run(mm.(Model), cmd)
 		if !strings.Contains(m.status, c.expect) || !m.statusErr {
 			t.Errorf("%s: status %q (err=%v)", c.name, m.status, m.statusErr)
@@ -281,7 +281,7 @@ func TestLoginStatuses(t *testing.T) {
 func TestLoginWithoutVault(t *testing.T) {
 	m := New(Config{Loader: &fakeBrowser{}})
 	m.cur = &entry{url: "https://x.test"}
-	mm, cmd := m.Update(key("P"))
+	mm, cmd := updateSeq(m, ",", "a", "p")
 	if cmd != nil || !strings.Contains(mm.(Model).status, "not configured") {
 		t.Errorf("status %q", mm.(Model).status)
 	}

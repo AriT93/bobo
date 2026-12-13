@@ -28,6 +28,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking:** Org, export, Git, sign-in and page tools moved under the leader (default `,`): `, o c`/`, o e`/`, o o` (org-protocol, Org export, export and open), visual `, o i` (inbox), `, e o`/`, e n` (Obsidian, Notion; visual `, e n` sends the selection), `, g d`/`, g l` (local changes, history), `, a b`/`, a p` (visible browser, password manager), `, p a`/`, p s`/`, p u`/`, p t` (Wayback, save source, served source, live updates).
+- **Breaking:** The old keys `gc`, `E`, `C`, `gO`, `gN`, `D`, `gl`, `B`, `P`, `A`, `S`, `U`, `T`, their `shift+letter` spellings, and visual `a`, `c` and `gN` no longer do anything. "Migrating from the old keys" in docs/config.md has a `[keys]` snippet that restores them.
+- A leader pressed after a pending `g` or `]` starts a new sequence.
 - TUI commands run through their own handlers from both keys and the command palette, so the palette no longer replays default keys. Groundwork for user keymaps.
 - Inside Rex, `x`, `X` and SSO sign-in open links with `rex-open` (on the machine running the Rex app) when no opener is configured. SSO sign-in now also honours `general.opener` / `BOBO_OPENER`.
 - Kitty image uploads are capped at 4 MiB each (Rex drops images of 10 MB or more); docs suggest `-images off` for Rex on iOS/iPad over a remote host.
@@ -75,6 +78,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A leader sequence typed in the help or info overlay is matched as a whole instead of splitting and running its last key (`, o d` closed the tab).
 - Key safety: a key that does not continue a leader sequence is consumed with an "unknown sequence" hint instead of running on its own (`,d` no longer closes the tab, `,q` no longer quits); `esc` clears a pending leader. A typed or pasted leader stays literal in follow, diff-file and PR filters. Unbinding an uppercase key also frees its `shift+letter` spelling. `ctrl+c` and `esc` are rejected as the leader.
 - The man page showed a garbled character instead of the `\` key that switches source views.
 

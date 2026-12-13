@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
 	"git.turetzky.org/ari/bobo/internal/reader"
 )
 
@@ -15,8 +14,7 @@ func TestExportKey(t *testing.T) {
 	t.Setenv("BOBO_ORG_FILETAGS", "research")
 	t.Setenv("BOBO_ORG_SETUPFILE", "pdf-export-template.setup")
 	m := New(Config{})
-	key := tea.KeyPressMsg{Code: 'E', Text: "E"}
-	empty, cmd := m.Update(key)
+	empty, cmd := updateSeq(m, ",", "o", "e")
 	if cmd != nil || !empty.(Model).statusErr {
 		t.Fatal("expected no-page status")
 	}
@@ -25,7 +23,7 @@ func TestExportKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.cur = &entry{url: "https://example.org", parsed: parsed, mode: reader.Page}
-	_, cmd = m.Update(key)
+	_, cmd = updateSeq(m, ",", "o", "e")
 	if cmd == nil {
 		t.Fatal("missing export command")
 	}

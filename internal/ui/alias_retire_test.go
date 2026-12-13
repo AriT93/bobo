@@ -6,13 +6,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// Each shift+letter alias here reports a status in the test model, so an
-// inert key leaves the status empty.
+// The migrated actions no longer have shift+letter spellings, so these are
+// the aliases that remain. Each reports a status or starts a command in the
+// test model, so an inert key leaves both empty.
 var shiftAliasProbes = map[rune]string{
-	'a': "archive.open",
-	'b': "auth.visible-browser",
-	'c': "org.export-open",
-	'p': "auth.password-manager",
+	'r': "view.refresh",
 }
 
 func pressShift(t *testing.T, m Model, r rune) (Model, tea.Cmd) {
@@ -25,8 +23,7 @@ func TestUnbindingUppercaseKeyRetiresShiftAlias(t *testing.T) {
 	for r, command := range shiftAliasProbes {
 		upper := string(r - 'a' + 'A')
 		t.Run(upper, func(t *testing.T) {
-			m, _ := pressShift(t, followModel(t), r)
-			if m.status == "" {
+			if m, cmd := pressShift(t, followModel(t), r); m.status == "" && cmd == nil {
 				t.Fatalf("default shift+%c did not reach %s", r, command)
 			}
 
@@ -51,9 +48,9 @@ func TestUnbindingUppercaseKeyRetiresShiftAlias(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			m = followModel(t)
+			m := followModel(t)
 			m.cfg.Keymap = km
-			if m, _ = pressShift(t, m, r); m.status == "" {
+			if m, cmd := pressShift(t, m, r); m.status == "" && cmd == nil {
 				t.Fatalf("explicit shift+%c binding to %s did not run", r, command)
 			}
 		})

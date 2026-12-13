@@ -55,14 +55,14 @@ and -feeds-export for feed list output and OPML.
 | `ctrl+d` | half page down (view.half-down) |
 | `ctrl+u` | half page up (view.half-up) |
 | `-` | narrow text (view.width-less) |
-| `U` | open served source (view.source) |
+| `, p u` | open served source (view.source) |
 | ` , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space` | page down (view.page-down) |
 | `[page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup` | page up (view.page-up) |
 | `=` | reset text width (view.width-reset) |
 | `[feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j` | scroll down (view.scroll-down) |
 | `[feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up` | scroll up (view.scroll-up) |
 | `c` | toggle centered text (view.center) |
-| `T` | toggle live updates (view.live) |
+| `, p t` | toggle live updates (view.live) |
 | `r` | toggle reader and page view (view.toggle) |
 | `\` | toggle source view (view.source-toggle) |
 | `+` | widen text (view.width-more) |
@@ -83,7 +83,7 @@ and -feeds-export for feed list output and OPML.
 
 | Key | Action |
 |---|---|
-| `[visual] g N` | Send selection to Notion (selection.notion) |
+| `[visual] , e n` | Send selection to Notion (selection.notion) |
 | `[visual] M` | copy Markdown quote (visual.copy-markdown) |
 | `[visual] Y` | copy Org quote (visual.copy-org) |
 | `[visual] y` | copy selection (visual.copy) |
@@ -142,6 +142,39 @@ and -feeds-export for feed list output and OPML.
 |---|---|
 | `*` | toggle bookmark (page.bookmark) |
 
+## Login
+
+| Key | Action |
+|---|---|
+| `, a b` | sign in in visible browser (auth.visible-browser) |
+| `, a p` | sign in with password manager (auth.password-manager) |
+
+## Page
+
+| Key | Action |
+|---|---|
+| `, e o` | Save page to Obsidian (page.obsidian) |
+| `, e n` | Send page to Notion (page.notion) |
+| `, p a` | open Wayback copy (archive.open) |
+| <code>&#124;</code> | pipe view to command (page.pipe) |
+| `, p s` | save captured DOM (page.save-source) |
+
+## Git
+
+| Key | Action |
+|---|---|
+| `, g d` | show local changes (git.changes) |
+| `, g l` | show local file history (git.history) |
+
+## Org
+
+| Key | Action |
+|---|---|
+| `[visual] , o i` | append to inbox (org.inbox) |
+| `, o o` | export and open in Emacs (org.export-open) |
+| `, o e` | export view as Org (org.export) |
+| `, o c, [visual] , o c` | send to org-protocol (org.protocol) |
+
 ## Tour
 
 | Key | Action |
@@ -156,39 +189,6 @@ and -feeds-export for feed list output and OPML.
 | `/, [visual] /` | find on page (find.open) |
 | `[visual] n, n` | next match (find.next) |
 | `N, [visual] N` | previous match (find.previous) |
-
-## Page
-
-| Key | Action |
-|---|---|
-| `g O` | Save page to Obsidian (page.obsidian) |
-| `g N` | Send page to Notion (page.notion) |
-| `A` | open Wayback copy (archive.open) |
-| <code>&#124;</code> | pipe view to command (page.pipe) |
-| `S` | save captured DOM (page.save-source) |
-
-## Login
-
-| Key | Action |
-|---|---|
-| `B` | sign in in visible browser (auth.visible-browser) |
-| `P` | sign in with password manager (auth.password-manager) |
-
-## Org
-
-| Key | Action |
-|---|---|
-| `[visual] a` | append to inbox (org.inbox) |
-| `C` | export and open in Emacs (org.export-open) |
-| `E` | export view as Org (org.export) |
-| `[visual] c, g c` | send to org-protocol (org.protocol) |
-
-## Git
-
-| Key | Action |
-|---|---|
-| `D` | show local changes (git.changes) |
-| `g l` | show local file history (git.history) |
 
 ## Source
 

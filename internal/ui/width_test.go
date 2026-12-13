@@ -39,7 +39,7 @@ func TestReadingWidthKeys(t *testing.T) {
 		}
 		m, _ = press(m, step.key)
 		if step.key == "c" {
-			if m.textWidth() != step.width || m.centered != step.centered || !m.visual.active || !strings.Contains(m.status, "nothing selected") {
+			if m.textWidth() != step.width || m.centered != step.centered || !m.visual.active || strings.Contains(m.status, "nothing selected") {
 				t.Fatalf("after cursor c: width %d centered %v visual %v status %q", m.textWidth(), m.centered, m.visual.active, m.status)
 			}
 			m, _ = press(m, "esc")

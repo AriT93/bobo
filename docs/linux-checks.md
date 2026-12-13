@@ -36,7 +36,7 @@ Branch `chore/linux-checks-dec` at origin/main `d28b9fa` (merge of #89). The Nov
 | TUI: `!1`, `!2` | pass | `{url}` quoting and stdin text work. |
 | TUI: `\|` pipe | pass | `wc -w` received the view. |
 | TUI: `x` | **fail** | Every use shows `opener: exec: command with a non-nil Cancel was not created with CommandContext`. Already filed as #92. The no-display error could not be checked until that is fixed. For reference, `xdg-open` with no display starts a console browser on the tty here. |
-| TUI: Org export and inbox | pass | `E` writes a 0600 `bobo-*.org`. Visual `a` appended to `inbox.org`. `C` without `BOBO_EMACSCLIENT` shows a clear status message. |
+| TUI: Org export and inbox | pass | `, o e` writes a 0600 `bobo-*.org`. Visual `, o i` appended to `inbox.org`. `, o o` without `BOBO_EMACSCLIENT` shows a clear status message. |
 | TUI: clipboard keys, no display | pass | `y`, `Y`, `M` use OSC 52. Under tmux with `set-clipboard external` bobo shows `copy may not reach the terminal` and does not crash. No display tool is needed. |
 | TUI: history, tour | pass | Pages recorded in `history.tsv`. `t` queued a link. Tour file written. |
 

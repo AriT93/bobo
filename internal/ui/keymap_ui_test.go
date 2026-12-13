@@ -147,7 +147,14 @@ func TestPaletteAndHintsShareViewApplicability(t *testing.T) {
 			t.Errorf("inapplicable key hint %q in %q", key, m.status)
 		}
 	}
-	for _, key := range []string{"  g go to top", "  h go to home page", "  l show local file history"} {
+	for _, key := range []string{"  g go to top", "  h go to home page"} {
+		if !strings.Contains(m.status, key) {
+			t.Errorf("applicable key hint %q missing from %q", key, m.status)
+		}
+	}
+	m, _ = press(m, "esc")
+	m, _ = pressSeq(m, ",", "g")
+	for _, key := range []string{"  l show local file history", "  d show local changes"} {
 		if !strings.Contains(m.status, key) {
 			t.Errorf("applicable key hint %q missing from %q", key, m.status)
 		}
@@ -194,7 +201,7 @@ func TestConfiguredKeyDispatchHelpAndPalette(t *testing.T) {
 	m := visualModel("one", "two")
 	var err error
 	m.cfg.Keymap, err = ConfiguredKeymap(new(";"), map[string]map[string]string{
-		"normal": {"o": "none", "<leader>o": "nav.open", "v": "none", "z": "none"},
+		"normal": {"o": "none", "<leader>x": "nav.open", "v": "none", "z": "none"},
 		"visual": {"j": "none", "m": "visual.move-down"},
 	})
 	if err != nil {
@@ -206,10 +213,10 @@ func TestConfiguredKeyDispatchHelpAndPalette(t *testing.T) {
 		t.Fatal("unbound reading key ran")
 	}
 	m, _ = press(m, ";")
-	if !strings.Contains(m.status, "o open URL") {
+	if !strings.Contains(m.status, "x open URL") {
 		t.Fatalf("leader hint = %q", m.status)
 	}
-	m, _ = press(m, "o")
+	m, _ = press(m, "x")
 	if m.inputKind != defaultModel.inputKind || m.input.Prompt != defaultModel.input.Prompt {
 		t.Fatalf("new binding opened %v %q, default opened %v %q",
 			m.inputKind, m.input.Prompt, defaultModel.inputKind, defaultModel.input.Prompt)
@@ -226,7 +233,7 @@ func TestConfiguredKeyDispatchHelpAndPalette(t *testing.T) {
 		t.Fatal("new leader did not open palette")
 	}
 	rows := m.paletteRows("nav.open")
-	if len(rows) == 0 || rows[0].command.ID != "nav.open" || strings.Join(rows[0].keys, ", ") != "; o" {
+	if len(rows) == 0 || rows[0].command.ID != "nav.open" || strings.Join(rows[0].keys, ", ") != "; x" {
 		t.Fatalf("palette rows = %#v", rows)
 	}
 	rows = m.paletteRows("tab.next")
@@ -236,7 +243,7 @@ func TestConfiguredKeyDispatchHelpAndPalette(t *testing.T) {
 	m, _ = press(m, "esc")
 	m, _ = press(m, "?")
 	help := m.runtimeHelp()
-	if !m.showHelp || !strings.Contains(help, "; o  open URL") || !strings.Contains(help, "[visual] down, [visual] m") ||
+	if !m.showHelp || !strings.Contains(help, "; x  open URL") || !strings.Contains(help, "[visual] down, [visual] m") ||
 		strings.Contains(help, "[visual] j") || strings.Contains(help, "[tab.next]") {
 		t.Fatalf("help did not reflect configured bindings:\n%s", help)
 	}

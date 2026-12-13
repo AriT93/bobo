@@ -40,6 +40,21 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 	}
 	switch result.Kind {
 	case keymap.NoMatch:
+		if leaderPending && (mode == modeHelp || mode == modeInfo) {
+			// The overlays bind only their own leader keys. Match a reader
+			// sequence as a whole so it never splits and runs its last key;
+			// a complete one is consumed, since overlays run no integrations.
+			switch reading := km.Feed(modeReading, m.pendingSeq, key); reading.Kind {
+			case keymap.Pending:
+				m.pendingSeq = reading.Prefix
+				m.setStatus(m.sequenceHint(modeReading, m.pendingSeq), false)
+				return m, nil
+			case keymap.Run:
+				m.pendingSeq = nil
+				m.setStatus("", false)
+				return m, nil
+			}
+		}
 		if leaderPending {
 			m.setStatus("unknown sequence: "+strings.Join(m.pendingSeq, " ")+" "+key, false)
 			m.pendingSeq = nil
@@ -47,8 +62,17 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 			return m, nil
 		}
 		if len(m.pendingSeq) > 0 {
+			prevPending := m.pendingSeq
 			m.pendingSeq = nil
 			m.setStatus("", false)
+			if retiredGKey(mode, prevPending, key) {
+				return m, nil
+			}
+			// The leader always starts a fresh sequence, even after an
+			// armed bracket or the eager g prefix failed to continue.
+			if key == km.Leader() {
+				return m.dispatchMapped(mode, msg)
+			}
 		}
 		return m.handleUnmatchedKey(mode, msg)
 	case keymap.Pending:
@@ -69,6 +93,23 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 		}
 	}
 	return model, cmd
+}
+
+// retiredGKey reports whether key completes a g-prefixed sequence whose
+// command moved under the leader (gc, gO, gN, gl). Its second stroke is
+// consumed so it cannot fall through to an unrelated single-key action.
+// The eager g has already run.
+func retiredGKey(mode string, pending []string, key string) bool {
+	if len(pending) != 1 || pending[0] != "g" {
+		return false
+	}
+	switch {
+	case mode == modeVisual:
+		return key == "N"
+	case mode == modeReading || modeInheritsReading(mode):
+		return key == "c" || key == "O" || key == "N" || key == "l"
+	}
+	return false
 }
 
 func modeInheritsReading(mode string) bool {
@@ -181,10 +222,7 @@ var readingInputAliases = map[string]string{
 	"v":   "visual.cursor", "V": "visual.select-lines", "shift+v": "visual.select-lines",
 	"ctrl+w":  "tab.popup-switch",
 	"a":       "page.feed-subscribe-source",
-	"shift+b": "auth.visible-browser", "shift+p": "auth.password-manager",
 	"shift+r": "view.refresh", "ctrl+r": "view.refresh",
-	"shift+a": "archive.open", "shift+u": "view.source",
-	"shift+s": "page.save-source", "shift+e": "org.export", "shift+c": "org.export-open",
 	"shift+n": "find.previous",
 	"J":       "pr.next-commit", "K": "pr.previous-commit", "p": "pr.pick", "X": "pr.review",
 	"m": "feed.read", "M": "feed.read-all",

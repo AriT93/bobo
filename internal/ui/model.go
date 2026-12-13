@@ -1575,7 +1575,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.failedArchiveTarget = msg.target
 				m.selected = 0
 				m.refresh()
-				status = "A: archived copy · " + status
+				status = m.leaderSequence("p a") + ": archived copy · " + status
 			}
 			m.setStatus(status, true)
 			return m, statusCmd
@@ -1629,7 +1629,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case m.cfg.Archive != nil && msg.entry.snapshot.source == "" && archive.Eligible(msg.entry.url) &&
 			(msg.entry.page.HTTPStatus == http.StatusNotFound || msg.entry.page.HTTPStatus == http.StatusGone ||
 				strings.TrimSpace(strings.Join(msg.entry.res.Plain, "\n")) == ""):
-			m.setStatus("A: archived copy", false)
+			m.setStatus(m.leaderSequence("p a")+": archived copy", false)
 		case msg.entry.rule.Extraction.Select == nil && msg.entry.res.Mode != msg.entry.mode:
 			m.setStatus("no article found; showing page view", false)
 		case !msg.entry.page.Cached:

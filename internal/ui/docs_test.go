@@ -154,7 +154,7 @@ func TestDirectoryPageChangesAndHistoryKeys(t *testing.T) {
 			m := New(Config{})
 			m.cur = mustEntry(t, fileURL(dir), "<p>directory</p>")
 			if tc.key == "D" {
-				mm, cmd := m.Update(tea.KeyPressMsg{Code: 'D', Text: "D"})
+				mm, cmd := updateSeq(m, ",", "g", "d")
 				m = mm.(Model)
 				if cmd == nil {
 					t.Fatalf("D returned no command: %s", m.status)

@@ -26,7 +26,7 @@ func inboxEnv(t *testing.T) string {
 func TestVisualAppendInbox(t *testing.T) {
 	dir := inboxEnv(t)
 	m := keys(visualModel("* hello", "world"), "V", "j")
-	m, cmd := press(m, "a")
+	m, cmd := pressSeq(m, ",", "o", "i")
 	if cmd == nil {
 		t.Fatal("a returned no command")
 	}
@@ -91,7 +91,7 @@ func TestVisualAppendInboxViaEmacs(t *testing.T) {
 	m.cfg.InboxViaEmacs = true
 	m.cfg.EmacsClient = "emacsclient -s deck"
 	m.cfg.RunClient = fake.run
-	m, cmd := press(keys(m, "V"), "a")
+	m, cmd := pressSeq(keys(m, "V"), ",", "o", "i")
 	msg := cmd().(inboxMsg)
 	if msg.err != nil {
 		t.Fatal(msg.err)
@@ -119,7 +119,7 @@ func TestVisualAppendInboxViaEmacsNeedsClient(t *testing.T) {
 	m := visualModel("quote me")
 	m.cfg.InboxViaEmacs = true
 	m.cfg.RunClient = fake.run
-	_, cmd := press(keys(m, "V"), "a")
+	_, cmd := pressSeq(keys(m, "V"), ",", "o", "i")
 	if msg := cmd().(inboxMsg); msg.err != nil {
 		t.Fatal(msg.err)
 	}
@@ -137,7 +137,7 @@ func TestVisualAppendInboxError(t *testing.T) {
 	os.WriteFile(blocker, nil, 0600)
 	m := visualModel("x")
 	m.cfg.Inbox = filepath.Join(blocker, "inbox.org")
-	m, cmd := press(keys(m, "V"), "a")
+	m, cmd := pressSeq(keys(m, "V"), ",", "o", "i")
 	mm, _ := m.Update(cmd())
 	m = mm.(Model)
 	if !strings.HasPrefix(m.status, "inbox append failed: ") {

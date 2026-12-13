@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -57,7 +58,7 @@ func TestNotionConfirmationAndBackgroundSend(t *testing.T) {
 	client.BaseURL = srv.URL
 	m := New(Config{NotionToken: notion.NewToken("test-token"), NotionDataSource: "source-title", NotionClient: client})
 	m.cur = tuiExportPage(t)
-	updated, _ := m.cmdSendPageNotion()
+	updated, _ := updateSeq(m, ",", "e", "n")
 	m = updated.(Model)
 	if m.inputKind != inputConfirm || !strings.Contains(m.input.Prompt, "source-title") {
 		t.Fatalf("missing confirmation: %q", m.input.Prompt)
@@ -67,14 +68,14 @@ func TestNotionConfirmationAndBackgroundSend(t *testing.T) {
 	if cmd != nil || calls != 0 || !strings.Contains(m.status, "cancelled") {
 		t.Fatalf("no confirmation must not send: %q calls=%d", m.status, calls)
 	}
-	updated, _ = m.cmdSendPageNotion()
+	updated, _ = updateSeq(m, ",", "e", "n")
 	m = updated.(Model)
 	updated, cmd = m.updateConfirm(tea.KeyPressMsg{Code: tea.KeyEscape})
 	m = updated.(Model)
 	if cmd != nil || calls != 0 || m.notionPending {
 		t.Fatalf("escape confirmation must not send: %q calls=%d", m.status, calls)
 	}
-	updated, _ = m.cmdSendPageNotion()
+	updated, _ = updateSeq(m, ",", "e", "n")
 	m = updated.(Model)
 	updated, cmd = m.updateConfirm(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	m = updated.(Model)
@@ -90,7 +91,7 @@ func TestNotionConfirmationAndBackgroundSend(t *testing.T) {
 func TestNotionPrivateModeRefuses(t *testing.T) {
 	m := New(Config{Private: true, NotionToken: notion.NewToken("test-token"), NotionDataSource: "source"})
 	m.cur = tuiExportPage(t)
-	updated, cmd := m.cmdSendPageNotion()
+	updated, cmd := updateSeq(m, ",", "e", "n")
 	m = updated.(Model)
 	if cmd != nil || !strings.Contains(m.status, "private mode") || m.notionPending {
 		t.Fatalf("private Notion send allowed: %q", m.status)
@@ -98,16 +99,22 @@ func TestNotionPrivateModeRefuses(t *testing.T) {
 }
 
 func TestExportCommandsRegistered(t *testing.T) {
-	want := map[string]string{"page.obsidian": "O", "page.notion": "N", "selection.notion": "N"}
-	for id, key := range want {
+	for _, want := range []struct {
+		mode, id string
+		keys     []string
+	}{
+		{modeReading, "page.obsidian", []string{",", "e", "o"}},
+		{modeReading, "page.notion", []string{",", "e", "n"}},
+		{modeVisual, "selection.notion", []string{",", "e", "n"}},
+	} {
 		found := false
 		for _, b := range currentUIKeymap().mapping.AllBindings() {
-			if b.Command == id && b.Keys[len(b.Keys)-1] == key {
+			if b.Mode == want.mode && b.Command == want.id && slices.Equal(b.Keys, want.keys) {
 				found = true
 			}
 		}
 		if !found {
-			t.Errorf("command %s has no expected key ending in %s", id, key)
+			t.Errorf("%s has no %s binding %v", want.id, want.mode, want.keys)
 		}
 	}
 }

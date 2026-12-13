@@ -55,7 +55,7 @@ func TestEscRejectsLateLoginLookup(t *testing.T) {
 	fb := &fakeBrowser{fields: loginFields, after: page("https://example.com/home", "<html><body><p>home page text</p></body></html>")}
 	v := fakeVault{items: []secrets.Item{{ID: "aaa111", Title: "Example", Username: "alice"}}}
 	m := newLoggedModel(t, fb, v)
-	mm, cmd := m.Update(key("P"))
+	mm, cmd := updateSeq(m, ",", "a", "p")
 	m = mm.(Model)
 	late := cmd() // lookup finished just before esc
 	mm, _ = m.Update(key("esc"))

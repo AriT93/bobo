@@ -329,7 +329,7 @@ Chrome, then use `bobo -dump -profile default URL` to load a page with
 that session. If `-login` used a custom profile, pass that directory to
 `-profile` when dumping. The warm daemon keeps its own temporary profile.
 
-Password manager login is available through `P` in the TUI. See
+Password manager login is available through `, a p` in the TUI. See
 [Password managers](guide.md#password-managers).
 
 For HTTP basic auth in unattended dumps, set `BOBO_AUTH_USER` and
