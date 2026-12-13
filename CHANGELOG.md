@@ -7,6 +7,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
 ### Added
 
 - User keymaps: `[keys]` sets the leader, and `[keys.normal]`, `[keys.visual]` and the other modes rebind or unbind (`"none"`) keys by command ID, with validation at load. `bobo -keys` (or `-keys -json`) prints the effective map.
