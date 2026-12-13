@@ -22,6 +22,9 @@ func Configure(commands []Command, modes []string, defaults []Binding, parents m
 		if !validKey(leaderKey) {
 			return nil, fmt.Errorf("leader: expected a single key, got %q", leaderKey)
 		}
+		if leaderKey == "ctrl+c" || leaderKey == "esc" {
+			return nil, fmt.Errorf("leader: %q is reserved for cancel", leaderKey)
+		}
 	}
 
 	known := make(map[string]bool)

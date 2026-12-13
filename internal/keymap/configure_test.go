@@ -66,6 +66,8 @@ func TestConfigureValidation(t *testing.T) {
 		{name: "bad named key", mode: "normal", sequence: "ctrl+wrong", id: "nav.open", want: "invalid key syntax"},
 		{name: "bad leader token", mode: "normal", sequence: "<Leader>x", id: "none", want: "invalid key syntax"},
 		{name: "bad leader", leader: new("gg"), want: "expected a single key"},
+		{name: "ctrl+c leader", leader: new("ctrl+c"), want: "reserved for cancel"},
+		{name: "esc leader", leader: new("esc"), want: "reserved for cancel"},
 		{name: "leader collision", leader: new("o"), want: "conflicts with single-key binding"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

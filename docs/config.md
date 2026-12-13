@@ -266,7 +266,8 @@ leader = ","
 "c" = "visual.copy"
 ```
 
-The default leader is `,`. Choose a single key and use `<leader>` wherever a
+The default leader is `,`. Choose a single key other than `ctrl+c` or
+`esc`, which are reserved for cancel, and use `<leader>` wherever a
 sequence should follow that setting. Changing it also moves the built-in
 leader shortcuts, including the double leader for the palette. Key names
 use Bubble Tea spellings such as `ctrl+n`, `shift+tab`, `esc`, and `space`.
