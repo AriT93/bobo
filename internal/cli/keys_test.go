@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -75,8 +76,66 @@ leader = ";"
 		t.Errorf("default leader = %q", leader)
 	}
 	check(modes, "normal", "z", "tab.next")
-	check(modes, "normal", "g c", "org.protocol")
+	check(modes, "normal", "g c", "")
+	check(modes, "normal", "c", "view.center")
+	check(modes, "normal", ", o c", "org.protocol")
 	check(modes, "normal", ", ,", "palette.open")
+}
+
+// The effective key map lists every migrated command under its full
+// leader sequence, and none under its retired key.
+func TestKeysListGroupedLeaderDefaults(t *testing.T) {
+	resetUI(t)
+	out, stderr, err := runCapture(t, "-config", "none", "-keys", "-json")
+	if err != nil || stderr != "" {
+		t.Fatalf("-keys -json: %v, stderr %q", err, stderr)
+	}
+	var result struct{ Modes map[string][]keyEntry }
+	if err := json.Unmarshal([]byte(out), &result); err != nil {
+		t.Fatal(err)
+	}
+	text, _, err := runCapture(t, "-config", "none", "-keys")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ mode, keys, command string }{
+		{"normal", ", o c", "org.protocol"}, {"normal", ", o e", "org.export"},
+		{"normal", ", o o", "org.export-open"}, {"visual", ", o i", "org.inbox"},
+		{"visual", ", o c", "org.protocol"}, {"normal", ", e o", "page.obsidian"},
+		{"normal", ", e n", "page.notion"}, {"visual", ", e n", "selection.notion"},
+		{"normal", ", g d", "git.changes"}, {"normal", ", g l", "git.history"},
+		{"normal", ", a b", "auth.visible-browser"}, {"normal", ", a p", "auth.password-manager"},
+		{"normal", ", p a", "archive.open"}, {"normal", ", p s", "page.save-source"},
+		{"normal", ", p u", "view.source"}, {"normal", ", p t", "view.live"},
+		{"diff", ", o e", "org.export"}, {"pr", ", g d", "git.changes"}, {"feeds", ", p a", "archive.open"},
+		{"normal", "g d", "source.definition"}, {"normal", "g h", "nav.home"},
+	} {
+		found := slices.ContainsFunc(result.Modes[tc.mode], func(e keyEntry) bool {
+			return strings.Join(e.Keys, " ") == tc.keys && e.Command == tc.command
+		})
+		if !found {
+			t.Errorf("[%s] %s = %s missing from -keys -json", tc.mode, tc.keys, tc.command)
+		}
+		if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(tc.keys) + ` {2,}` + regexp.QuoteMeta(tc.command) + ` `).MatchString(text) {
+			t.Errorf("-keys text lacks %q running %s", tc.keys, tc.command)
+		}
+	}
+	for _, old := range []string{"E", "C", "D", "B", "P", "A", "S", "U", "T", "g c", "g O", "g N", "g l"} {
+		for mode, entries := range result.Modes {
+			for _, e := range entries {
+				if strings.Join(e.Keys, " ") == old {
+					t.Errorf("[%s] retired key %q still bound to %s", mode, old, e.Command)
+				}
+			}
+		}
+	}
+	for _, old := range []string{"c", "a", "g N"} {
+		for _, e := range result.Modes["visual"] {
+			if strings.Join(e.Keys, " ") == old {
+				t.Errorf("[visual] retired key %q still bound to %s", old, e.Command)
+			}
+		}
+	}
 }
 
 func TestKeysConfigValidation(t *testing.T) {
