@@ -200,6 +200,9 @@ func TestWaitChangeSeesNumberChallenge(t *testing.T) {
 	if _, err := b.Load(ctx, idp.URL+"/number", 10*time.Second, 0); err != nil {
 		t.Fatal(err)
 	}
+	// Show the number only after WaitChange has taken its baseline. A
+	// fixed timer in the page can fire before then on a slow runner (#184).
+	go func() { time.Sleep(500 * time.Millisecond); idp.Reveal() }()
 	wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	c, err := b.WaitChange(wctx, time.Time{})

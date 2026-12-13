@@ -3,6 +3,10 @@ package browser
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -102,5 +106,41 @@ func TestLoadCancelledDuringSettleDoesNotCapture(t *testing.T) {
 	// The browser stays usable and an uncancelled load still captures.
 	if _, err := b.Load(context.Background(), srv.URL, 20*time.Second, 200*time.Millisecond); err != nil {
 		t.Fatalf("load after cancel: %v", err)
+	}
+}
+
+// A load cancelled while Chrome is still waiting for the response must not
+// leave that navigation running into the next load of the same URL, even
+// when the server never answers (#184).
+func TestLoadCancelledDuringNavigateThenReload(t *testing.T) {
+	arrived := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var held atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow" && held.CompareAndSwap(false, true) {
+			arrived <- struct{}{}
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+		}
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(`<body><p>ready</p></body>`))
+	}))
+	defer srv.Close()
+	defer close(release)
+	b := newTestBrowser(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { <-arrived; cancel() }()
+	if _, err := b.Load(ctx, srv.URL+"/slow", 20*time.Second, 0); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	p, err := b.Load(context.Background(), srv.URL+"/slow", 20*time.Second, 0)
+	if err != nil {
+		t.Fatalf("load after cancel: %v", err)
+	}
+	if !strings.Contains(p.HTML, "ready") {
+		t.Fatalf("load after cancel captured %q", p.HTML)
 	}
 }

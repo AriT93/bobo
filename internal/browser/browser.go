@@ -663,6 +663,14 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 		}
 	}
 	if navErr != nil {
+		if err := ctx.Err(); err != nil {
+			// Cancelled before the page loaded. Chrome is still navigating;
+			// the next Load would abort that navigation and get
+			// ERR_ABORTED itself (#184). Stop it, so a server that never
+			// answers does not hold the tab either.
+			b.stopNavigation()
+			return nil, err
+		}
 		// A navigation that timed out may still have produced a usable DOM.
 		if !errors.Is(navErr, context.DeadlineExceeded) && !timedOut(runCtx) {
 			return nil, navErr
@@ -706,6 +714,17 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 		return b.convertDocument(ctx, p)
 	}
 	return p, err
+}
+
+// stopNavigation stops a navigation the caller cancelled and waits for
+// Chrome to settle.
+func (b *Browser) stopNavigation() {
+	stopCtx, cancel := context.WithTimeout(b.tab, 2*time.Second)
+	if c := chromedp.FromContext(b.tab); c != nil && c.Target != nil {
+		_, _ = cdp.Call(stopCtx, c.Target, page.StopLoading, cdp.Empty{})
+	}
+	cancel()
+	b.waitNavigationStopped()
 }
 
 func (b *Browser) waitNavigationStopped() {
