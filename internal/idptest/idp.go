@@ -23,6 +23,7 @@ const AppLink = "com-okta-authenticator:/deviceChallenge?x=1"
 type IdP struct {
 	*httptest.Server
 	approved        atomic.Bool
+	revealed        atomic.Bool
 	pollsToApproval atomic.Int32
 }
 
@@ -76,18 +77,31 @@ setInterval(async () => {
   if ((await r.text()) === "yes") location.href = "/done";
 }, 150);
 </script></body></html>`))
-	// The number challenge shows its number in place after a moment, then
-	// navigates on approval like the push page.
+	// The number challenge shows its number in place once the test calls
+	// Reveal, then navigates on approval like the push page.
 	mux.HandleFunc("/number", page(`<!doctype html><html><head><title>Okta Verify</title></head><body>
 <h1>Number challenge</h1>
 <p id="n">Loading the challenge.</p>
 <script>
-setTimeout(() => { document.getElementById("n").textContent = "Tap 42 in Okta Verify."; }, 400);
+const reveal = setInterval(async () => {
+  const r = await fetch("/revealed");
+  if ((await r.text()) === "yes") {
+    clearInterval(reveal);
+    document.getElementById("n").textContent = "Tap 42 in Okta Verify.";
+  }
+}, 100);
 setInterval(async () => {
   const r = await fetch("/status");
   if ((await r.text()) === "yes") location.href = "/done";
 }, 150);
 </script></body></html>`))
+	mux.HandleFunc("/revealed", func(w http.ResponseWriter, r *http.Request) {
+		if idp.revealed.Load() {
+			fmt.Fprint(w, "yes")
+		} else {
+			fmt.Fprint(w, "no")
+		}
+	})
 	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
 		if idp.pollsToApproval.Load() > 0 && idp.pollsToApproval.Add(-1) == 0 {
 			idp.Approve()
@@ -116,6 +130,9 @@ setInterval(async () => {
 
 // Approve lets the push and number pages go on.
 func (i *IdP) Approve() { i.approved.Store(true) }
+
+// Reveal makes the number page show its number.
+func (i *IdP) Reveal() { i.revealed.Store(true) }
 
 // Verify is a fake Okta Verify: a loopback server that answers the
 // FastPass probe.
