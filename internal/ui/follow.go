@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/ari/bobo/internal/keymap"
 	"git.turetzky.org/ari/bobo/internal/render"
 )
 
@@ -156,7 +157,33 @@ func (m Model) followMatches() []render.Link {
 }
 
 func (m Model) updateFollow(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	km := m.keyMapping()
+	key := msg.String()
+	leader := km.Leader()
+	// A printable leader is also filter text. An empty filter can start a
+	// chord, but only a matching continuation takes back the inserted text.
+	if len(m.pendingSeq) == 1 && m.pendingSeq[0] == leader && m.input.Value() != "" && key != "esc" {
+		if km.Feed(modeFollow, m.pendingSeq, key).Kind == keymap.NoMatch {
+			m.clearFollowSequence()
+		} else {
+			m.input.SetValue("")
+		}
+	}
+	if len(m.pendingSeq) == 0 && key == leader && msg.Text != "" && km.Feed(modeFollow, nil, key).Kind == keymap.Pending {
+		if m.input.Value() == "" {
+			m.pendingSeq = []string{leader}
+			m.setStatus(m.sequenceHint(modeFollow, m.pendingSeq), false)
+		}
+		return m, m.editInput(msg)
+	}
 	return m.dispatchMapped(modeFollow, msg)
+}
+
+func (m *Model) clearFollowSequence() {
+	if len(m.pendingSeq) > 0 {
+		m.pendingSeq = nil
+		m.setStatus("", false)
+	}
 }
 
 func (m Model) cmdFollowBackground() (tea.Model, tea.Cmd) {

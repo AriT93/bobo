@@ -178,3 +178,20 @@ func TestForgeWebToggleUsesForgeURL(t *testing.T) {
 		t.Fatal("ordinary URL toggled")
 	}
 }
+
+func prDiffKeyModel(t *testing.T) Model {
+	t.Helper()
+	m := diffTestModel(t, 160)
+	const overview = "https://github.com/o/r/pull/3"
+	m.cur.url = overview
+	m.cur.page = &browser.Page{Doc: docs.Info{Kind: docs.Diff, Meta: docs.Meta{
+		PR:          &docs.PRMeta{URL: overview},
+		OverviewURL: overview,
+		CommitIndex: -1,
+		Commits: []docs.CommitNav{
+			{URL: overview + "/commits/aaaaaaa", Label: "First"},
+			{URL: overview + "/commits/bbbbbbb", Label: "Second"},
+		},
+	}}}
+	return m
+}

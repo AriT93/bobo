@@ -15,6 +15,9 @@ func singleLine(s string) string {
 func (m Model) paste(msg tea.PasteMsg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	if m.inputKind != inputNone {
+		if m.inputKind == inputFollow || m.inputKind == inputDiffFiles {
+			m.clearFollowSequence()
+		}
 		if m.inputKind != inputAuthConfirm {
 			msg.Content = singleLine(msg.Content)
 			cmd = m.editInput(msg)
