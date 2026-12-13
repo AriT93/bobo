@@ -1,6 +1,7 @@
 package reader
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -15,6 +16,9 @@ import (
 func (p *Parsed) plausibleArticle(n *html.Node, text string) bool {
 	if mostlyShortItems(n) {
 		return false
+	}
+	if p.declaresArticle() || p.hasHeadedArticle() {
+		return true
 	}
 	title := firstNonEmpty(nodeText(find(p.doc, atom.H1)), p.title, docTitle(p.doc))
 	site := ""
@@ -109,4 +113,99 @@ func attr(n *html.Node, key string) string {
 		}
 	}
 	return ""
+}
+
+// declaresArticle reports whether the page says it is an article: og:type
+// article, an article:published_time meta, or JSON-LD of an article type.
+func (p *Parsed) declaresArticle() bool {
+	found := false
+	walk(p.doc, func(n *html.Node) {
+		if found || n.Type != html.ElementNode {
+			return
+		}
+		switch n.DataAtom {
+		case atom.Meta:
+			prop := attr(n, "property")
+			if prop == "" {
+				prop = attr(n, "name")
+			}
+			switch strings.ToLower(prop) {
+			case "og:type":
+				found = strings.EqualFold(strings.TrimSpace(attr(n, "content")), "article")
+			case "article:published_time":
+				found = strings.TrimSpace(attr(n, "content")) != ""
+			}
+		case atom.Script:
+			if strings.EqualFold(attr(n, "type"), "application/ld+json") && n.FirstChild != nil {
+				found = jsonLDArticle.MatchString(n.FirstChild.Data)
+			}
+		}
+	})
+	return found
+}
+
+var jsonLDArticle = regexp.MustCompile(`"@type"\s*:\s*(\[[^\]]*)?"(Article|BlogPosting|NewsArticle|TechArticle|ScholarlyArticle|Report)"`)
+
+// hasHeadedArticle reports whether the page has exactly one <article> and
+// it carries its own <h1>: a post with a headline, as opposed to a bare
+// <article> wrapper on an index or results page. Readability drops a headline
+// that repeats the title, so the check looks at the original document.
+func (p *Parsed) hasHeadedArticle() bool {
+	var article *html.Node
+	count := 0
+	walk(p.doc, func(c *html.Node) {
+		if c.DataAtom == atom.Article {
+			count++
+			article = c
+		}
+	})
+	return count == 1 && find(article, atom.H1) != nil
+}
+
+// narrowToLandmark trims site chrome from an extracted node. When the node
+// holds exactly one <main> (or else exactly one <article>) and also a
+// <header>, <nav> or <footer> outside it, only that landmark is kept, so
+// navigation text does not leak into short pages. A node that is itself the
+// landmark, or has several articles (an index), is left alone.
+func narrowToLandmark(n *html.Node) *html.Node {
+	for _, a := range []atom.Atom{atom.Main, atom.Article} {
+		var found []*html.Node
+		walk(n, func(c *html.Node) {
+			if c != n && c.DataAtom == a {
+				found = append(found, c)
+			}
+		})
+		if len(found) != 1 {
+			continue
+		}
+		target := found[0]
+		if !hasChromeOutside(n, target) {
+			return n
+		}
+		if utf8.RuneCountInString(nodeText(target)) < minDeclaredArticleRunes {
+			return n
+		}
+		return target
+	}
+	return n
+}
+
+func hasChromeOutside(root, keep *html.Node) bool {
+	chrome := false
+	var visit func(*html.Node)
+	visit = func(c *html.Node) {
+		if c == keep || chrome {
+			return
+		}
+		switch c.DataAtom {
+		case atom.Header, atom.Nav, atom.Footer:
+			chrome = true
+			return
+		}
+		for ch := c.FirstChild; ch != nil; ch = ch.NextSibling {
+			visit(ch)
+		}
+	}
+	visit(root)
+	return chrome
 }

@@ -78,6 +78,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Reader view no longer rejects real articles: a page that declares itself an article (`og:type`, `article:published_time` or JSON-LD) or has one headed `<article>` skips the title-word check and may be short, and on short pages with site chrome around a `<main>` or single `<article>` the reader text keeps only that landmark instead of the masthead navigation. (#186)
 - Concurrent inbox appends no longer fail while the inbox file is being created; an append waits briefly for the creator's temporary second link to go away.
 - Reloading a page after cancelling its load no longer fails with `ERR_ABORTED`. A cancelled navigation is now stopped before the cancel returns, even when the server never answers (#184).
 - A leader sequence typed in the help or info overlay is matched as a whole instead of splitting and running its last key (`, o d` closed the tab).
