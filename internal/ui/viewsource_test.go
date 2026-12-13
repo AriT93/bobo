@@ -44,7 +44,7 @@ func TestServedSourceHistoryBackAndForward(t *testing.T) {
 	if wantY == 0 {
 		t.Fatal("fixture page did not scroll")
 	}
-	m, cmd := press(m, "U")
+	m, cmd := pressSeq(m, ",", "p", "u")
 	if cmd == nil {
 		t.Fatal("U did not start a source navigation")
 	}
@@ -68,7 +68,7 @@ func TestServedSourceViewIsPerTab(t *testing.T) {
 	mm, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
 	m = mm.(Model)
 	m = visit(m, "https://example.test/served")
-	m, cmd := press(m, "U")
+	m, cmd := pressSeq(m, ",", "p", "u")
 	m = runCmd(t, m, cmd)
 	if !m.cur.servedView {
 		t.Fatal("U did not show served source")

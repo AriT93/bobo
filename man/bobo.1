@@ -367,7 +367,7 @@ half page down (view.half\-down)
 .B "ctrl+u"
 half page up (view.half\-up)
 .TP
-.B "T"
+.B ", p t"
 toggle live updates (view.live)
 .TP
 .B " , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space"
@@ -385,7 +385,7 @@ scroll down (view.scroll\-down)
 .B "[feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up"
 scroll up (view.scroll\-up)
 .TP
-.B "U"
+.B ", p u"
 open served source (view.source)
 .TP
 .B "\e"
@@ -433,16 +433,16 @@ find on page (find.open)
 previous match (find.previous)
 .SS Org
 .TP
-.B "E"
+.B ", o e"
 export view as Org (org.export)
 .TP
-.B "C"
+.B ", o o"
 export and open in Emacs (org.export\-open)
 .TP
-.B "[visual] a"
+.B "[visual] , o i"
 append to inbox (org.inbox)
 .TP
-.B "[visual] c, g c"
+.B ", o c, [visual] , o c"
 send to org\-protocol (org.protocol)
 .SS Tour
 .TP
@@ -453,10 +453,10 @@ open next tour item (tour.next)
 queue links for later (tour.queue)
 .SS Git
 .TP
-.B "D"
+.B ", g d"
 show local changes (git.changes)
 .TP
-.B "g l"
+.B ", g l"
 show local file history (git.history)
 .SS Source
 .TP
@@ -534,7 +534,7 @@ show page information (page.info)
 close page information (page.info\-close)
 .SS Visual
 .TP
-.B "[visual] g N"
+.B "[visual] , e n"
 Send selection to Notion (selection.notion)
 .TP
 .B "[visual] y"
@@ -574,19 +574,19 @@ select whole lines (visual.select\-lines)
 move by word (visual.word)
 .SS Page
 .TP
-.B "A"
+.B ", p a"
 open Wayback copy (archive.open)
 .TP
-.B "g N"
+.B ", e n"
 Send page to Notion (page.notion)
 .TP
-.B "g O"
+.B ", e o"
 Save page to Obsidian (page.obsidian)
 .TP
 .B "|"
 pipe view to command (page.pipe)
 .TP
-.B "S"
+.B ", p s"
 save captured DOM (page.save\-source)
 .SS Bookmarks
 .TP
@@ -608,10 +608,10 @@ toggle key help (help.toggle)
 open command palette (palette.open)
 .SS Login
 .TP
-.B "P"
+.B ", a p"
 sign in with password manager (auth.password\-manager)
 .TP
-.B "B"
+.B ", a b"
 sign in in visible browser (auth.visible\-browser)
 .\" END KEYS
 

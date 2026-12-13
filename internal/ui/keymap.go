@@ -102,9 +102,9 @@ func uiKeyBindings() []keymap.Binding {
 	add(modeReading, "view.center", "c")
 	add(modeReading, "view.toggle", "r")
 	add(modeReading, "view.refresh", "R")
-	add(modeReading, "view.live", "T")
+	add(modeReading, "view.live", "<leader> p t")
 	add(modeReading, "view.source-toggle", "\\")
-	add(modeReading, "view.source", "U")
+	add(modeReading, "view.source", "<leader> p u")
 	add(modeReading, "link.next", "tab", "]")
 	add(modeReading, "link.previous", "shift+tab", "[")
 	add(modeReading, "link.open", "enter")
@@ -120,25 +120,25 @@ func uiKeyBindings() []keymap.Binding {
 	add(modeReading, "find.previous", "N")
 	add(modeReading, "tour.queue", "t")
 	add(modeReading, "tour.next", ".")
-	add(modeReading, "git.history", "g l")
-	add(modeReading, "org.protocol", "g c")
+	add(modeReading, "git.history", "<leader> g l")
+	add(modeReading, "org.protocol", "<leader> o c")
 	add(modeReading, "source.definition", "g d")
 	add(modeReading, "source.references", "g r")
-	add(modeReading, "git.changes", "D")
-	add(modeReading, "archive.open", "A")
-	add(modeReading, "org.export", "E")
-	add(modeReading, "org.export-open", "C")
-	add(modeReading, "page.save-source", "S")
+	add(modeReading, "git.changes", "<leader> g d")
+	add(modeReading, "archive.open", "<leader> p a")
+	add(modeReading, "org.export", "<leader> o e")
+	add(modeReading, "org.export-open", "<leader> o o")
+	add(modeReading, "page.save-source", "<leader> p s")
 	add(modeReading, "page.info", "i")
 	add(modeReading, "page.bookmark", "*")
 	add(modeReading, "page.pipe", "|")
-	add(modeReading, "page.obsidian", "g O")
-	add(modeReading, "page.notion", "g N")
+	add(modeReading, "page.obsidian", "<leader> e o")
+	add(modeReading, "page.notion", "<leader> e n")
 	for i := 1; i <= 9; i++ {
 		addArg(modeReading, "command.slot", i, fmt.Sprintf("! %d", i))
 	}
-	add(modeReading, "auth.password-manager", "P")
-	add(modeReading, "auth.visible-browser", "B")
+	add(modeReading, "auth.password-manager", "<leader> a p")
+	add(modeReading, "auth.visible-browser", "<leader> a b")
 	add(modeReading, "help.toggle", "?")
 	add(modeReading, "app.quit", "q")
 	add(modeVisual, "visual.cursor", "v")
@@ -163,9 +163,9 @@ func uiKeyBindings() []keymap.Binding {
 	add(modeVisual, "visual.copy", "y")
 	add(modeVisual, "visual.copy-org", "Y")
 	add(modeVisual, "visual.copy-markdown", "M")
-	add(modeVisual, "selection.notion", "g N")
-	add(modeVisual, "org.inbox", "a")
-	add(modeVisual, "org.protocol", "c")
+	add(modeVisual, "selection.notion", "<leader> e n")
+	add(modeVisual, "org.inbox", "<leader> o i")
+	add(modeVisual, "org.protocol", "<leader> o c")
 	for i := 1; i <= 9; i++ {
 		addArg(modeVisual, "command.slot", i, fmt.Sprintf("! %d", i))
 	}
@@ -308,6 +308,12 @@ func (m Model) keyMode() string {
 	default:
 		return modeReading
 	}
+}
+
+// leaderSequence spells a default leader sequence such as "p a" with the
+// configured leader for status messages.
+func (m Model) leaderSequence(rest string) string {
+	return m.keyMapping().Leader() + " " + rest
 }
 
 func (m Model) sequenceHint(mode string, pending []string) string {

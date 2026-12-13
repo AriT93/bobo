@@ -41,7 +41,7 @@ func TestCaptureKeyRunsClientOnce(t *testing.T) {
 	t.Setenv("BOBO_EXPORT_DIR", dir)
 	t.Setenv("BOBO_EMACSCLIENT", "emacsclient -s deck")
 	fake := &fakeRunner{}
-	m, cmd := press(captureModel(t, fake.run), "C")
+	m, cmd := pressSeq(captureModel(t, fake.run), ",", "o", "o")
 	if cmd == nil {
 		t.Fatal("C returned no command")
 	}
@@ -77,7 +77,7 @@ func TestCaptureKeyClientFailureStatus(t *testing.T) {
 	t.Setenv("BOBO_EXPORT_DIR", t.TempDir())
 	t.Setenv("BOBO_EMACSCLIENT", "emacsclient")
 	fake := &fakeRunner{err: errors.New("exit status 1: no server")}
-	_, cmd := press(captureModel(t, fake.run), "C")
+	_, cmd := pressSeq(captureModel(t, fake.run), ",", "o", "o")
 	msg := cmd().(capturedMsg)
 	mm, _ := captureModel(t, fake.run).Update(msg)
 	got := mm.(Model)
@@ -94,7 +94,7 @@ func TestCaptureKeyUnsetExplainsAndDoesNotExport(t *testing.T) {
 	t.Setenv("BOBO_EXPORT_DIR", dir)
 	t.Setenv("BOBO_EMACSCLIENT", "   ")
 	fake := &fakeRunner{}
-	m, cmd := press(captureModel(t, fake.run), "C")
+	m, cmd := pressSeq(captureModel(t, fake.run), ",", "o", "o")
 	if cmd != nil {
 		t.Fatal("unset variable returned a command")
 	}
@@ -120,7 +120,7 @@ func TestCaptureKeyRealExecNoShell(t *testing.T) {
 	}
 	t.Setenv("BOBO_EXPORT_DIR", dir)
 	t.Setenv("BOBO_EMACSCLIENT", script+" -s deck")
-	m, cmd := press(captureModel(t, nil), "C")
+	m, cmd := pressSeq(captureModel(t, nil), ",", "o", "o")
 	msg := cmd().(capturedMsg)
 	if msg.err != nil {
 		t.Fatal(msg.err)
@@ -153,7 +153,7 @@ func TestCaptureKeyRealExecFailures(t *testing.T) {
 	for name, client := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("BOBO_EMACSCLIENT", client)
-			m, cmd := press(captureModel(t, nil), "C")
+			m, cmd := pressSeq(captureModel(t, nil), ",", "o", "o")
 			msg := cmd().(capturedMsg)
 			if msg.err == nil {
 				t.Fatal("client failure not reported")
@@ -203,11 +203,9 @@ func TestOrgProtocolKeysRunExpectedArgv(t *testing.T) {
 			m.cfg.OrgProtocolTemplate = "x"
 			m.cur.res = m.cur.parsed.Render(reader.Reader, 80, false)
 			m.cfg.EmacsClient = "emacsclient -s deck"
-			m, _ = press(m, "g")
-			t.Logf("after g prefix=%v visual=%+v status=%q", len(m.pendingSeq) > 0 && m.pendingSeq[0] == "g", m.visual, m.status)
-			m, cmd := press(m, "c")
+			m, cmd := pressSeq(m, ",", "o", "c")
 			if cmd == nil {
-				t.Fatal("gc produced no command")
+				t.Fatal("L o c produced no command")
 			}
 			msg := cmd().(orgProtocolMsg)
 			wantURL := OrgProtocolURL(protocol, "x", "https://example.org/a", "Title", "", false)
@@ -221,9 +219,9 @@ func TestOrgProtocolKeysRunExpectedArgv(t *testing.T) {
 			m.cur.res = m.cur.parsed.Render(reader.Reader, 80, false)
 			m.cfg.EmacsClient = "emacsclient -s deck"
 			m.visual = visualSelection{active: true, selecting: true, anchor: textPoint{0, 0}, cursor: textPoint{0, 7}}
-			m, cmd = press(m, "c")
+			m, cmd = pressSeq(m, ",", "o", "c")
 			if cmd == nil {
-				t.Fatal("visual c produced no command")
+				t.Fatal("visual L o c produced no command")
 			}
 			msg = cmd().(orgProtocolMsg)
 			wantURL = OrgProtocolURL(protocol, "x", "https://example.org/a", "Title", "Captured", true)
@@ -239,8 +237,7 @@ func TestOrgProtocolRejectsNonWeb(t *testing.T) {
 	fake := &fakeRunner{}
 	m := captureModel(t, fake.run)
 	m.cur.url = "home:"
-	m, _ = press(m, "g")
-	m, _ = press(m, "c")
+	m, _ = pressSeq(m, ",", "o", "c")
 	if !m.statusErr || !strings.Contains(m.status, "needs a web page") || len(fake.calls) != 0 {
 		t.Fatalf("status=%q calls=%v", m.status, fake.calls)
 	}

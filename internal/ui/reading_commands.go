@@ -368,7 +368,7 @@ func (m Model) cmdExportOrg() (tea.Model, tea.Cmd) {
 func (m Model) cmdExportOrgAndOpen() (tea.Model, tea.Cmd) {
 	client := ClientArgv(firstSet(m.cfg.EmacsClient, os.Getenv("BOBO_EMACSCLIENT")))
 	if len(client) == 0 {
-		m.setStatus("set BOBO_EMACSCLIENT to your emacsclient command, e.g. emacsclient, then press C", true)
+		m.setStatus("set BOBO_EMACSCLIENT to your emacsclient command, e.g. emacsclient, then press "+m.leaderSequence("o o"), true)
 		return m, nil
 	}
 	if m.cur == nil {

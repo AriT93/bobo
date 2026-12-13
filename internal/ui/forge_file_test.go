@@ -66,7 +66,7 @@ func TestChangesViewShowsForgeFileHistory(t *testing.T) {
 	m := New(Config{ForgeClient: client, Mode: reader.Reader})
 	m.width, m.height = 100, 30
 	m.cur = mustEntry(t, "https://github.com/o/r/blob/main/docs/a.md", "<p>source</p>")
-	mm, cmd := m.Update(tea.KeyPressMsg{Code: 'D', Text: "D"})
+	mm, cmd := updateSeq(m, ",", "g", "d")
 	m = mm.(Model)
 	if cmd == nil {
 		t.Fatal("D returned no history command")
@@ -104,7 +104,7 @@ func TestChangesViewUsesRequestedForgeURLAfterLoginRedirect(t *testing.T) {
 	if m.cur == nil || m.cur.url != "https://github.com/user/login" || m.cur.requested != requested {
 		t.Fatalf("redirect entry: %#v", m.cur)
 	}
-	mm, cmd = m.Update(tea.KeyPressMsg{Code: 'D', Text: "D"})
+	mm, cmd = updateSeq(m, ",", "g", "d")
 	m = mm.(Model)
 	if cmd == nil {
 		t.Fatalf("D did not start forge history: %q", m.status)

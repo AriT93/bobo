@@ -49,6 +49,11 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 		if len(m.pendingSeq) > 0 {
 			m.pendingSeq = nil
 			m.setStatus("", false)
+			// The leader always starts a fresh sequence, even after an
+			// armed bracket or the eager g prefix failed to continue.
+			if key == km.Leader() {
+				return m.dispatchMapped(mode, msg)
+			}
 		}
 		return m.handleUnmatchedKey(mode, msg)
 	case keymap.Pending:
@@ -181,10 +186,7 @@ var readingInputAliases = map[string]string{
 	"v":   "visual.cursor", "V": "visual.select-lines", "shift+v": "visual.select-lines",
 	"ctrl+w":  "tab.popup-switch",
 	"a":       "page.feed-subscribe-source",
-	"shift+b": "auth.visible-browser", "shift+p": "auth.password-manager",
 	"shift+r": "view.refresh", "ctrl+r": "view.refresh",
-	"shift+a": "archive.open", "shift+u": "view.source",
-	"shift+s": "page.save-source", "shift+e": "org.export", "shift+c": "org.export-open",
 	"shift+n": "find.previous",
 	"J":       "pr.next-commit", "K": "pr.previous-commit", "p": "pr.pick", "X": "pr.review",
 	"m": "feed.read", "M": "feed.read-all",

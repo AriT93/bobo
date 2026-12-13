@@ -58,11 +58,11 @@ func TestSaveSourceKey(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("BOBO_EXPORT_DIR", dir)
 	m := New(Config{})
-	if _, cmd := press(m, "S"); cmd != nil {
+	if _, cmd := pressSeq(m, ",", "p", "s"); cmd != nil {
 		t.Fatal("S without a page should not prompt")
 	}
 	m = sourceModel(t, `<body><p>Saved <b>DOM</b></p></body>`)
-	m, _ = press(m, "S")
+	m, _ = pressSeq(m, ",", "p", "s")
 	want := filepath.Join(dir, "a-title.html")
 	if m.inputKind != inputSaveSource || m.input.Value() != want {
 		t.Fatalf("prompt %v %q, want %q", m.inputKind, m.input.Value(), want)
@@ -89,7 +89,7 @@ func TestSaveSourceKey(t *testing.T) {
 
 	// esc cancels without writing.
 	other := filepath.Join(dir, "other.html")
-	m, _ = press(m, "S")
+	m, _ = pressSeq(m, ",", "p", "s")
 	m.input.SetValue(other)
 	m, _ = press(m, "esc")
 	if _, err := os.Stat(other); err == nil || m.pendingSource != "" {

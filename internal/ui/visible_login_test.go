@@ -15,7 +15,7 @@ func TestVisibleLoginReloadsCurrentPage(t *testing.T) {
 		}
 		return nil
 	}
-	mm, signIn := m.Update(key("B"))
+	mm, signIn := updateSeq(m, ",", "a", "b")
 	m = mm.(Model)
 	if signIn == nil || !strings.Contains(m.View().Content, "signing in in Chrome window…") {
 		t.Fatal("no sign-in command or status")
