@@ -1,6 +1,16 @@
 # bobo user guide
 
-Press `U` to open the server's original document source. Use `\\` to switch
+Specialist actions sit in groups under the leader key, comma by default.
+`, o` is Org (`c` org-protocol, `e` export, `o` export and open, `i` inbox in
+visual mode). `, e` sends to Obsidian (`o`) or Notion (`n`), `, g` shows local
+Git changes (`d`) or history (`l`), `, a` signs in with a visible browser (`b`)
+or a password manager (`p`), and `, p` handles the page: `a` Wayback copy, `s`
+save source, `u` served source, `t` live updates. Pressing the leader shows
+what can follow, and `esc` cancels. The list of every key is in
+[keys.md](keys.md). If you used the old single keys, see
+[Migrating from the old keys](config.md#migrating-from-the-old-keys).
+
+Press `, p u` to open the server's original document source. Use `\\` to switch
 between that response and the captured DOM after scripts run. The source view
 supports search and line fragments. `view-source:URL` works in the open prompt
 and with `bobo -dump`; JSON dumps include redacted response headers.
@@ -23,11 +33,11 @@ commits and ranges. Range pages list commits first and then their changes;
 `J` and `K` step through the commits. `git:log/PATH` opens a file's history;
 add `?rev=REV` to limit it to a revision (an `@` in the path stays literal).
 Select a commit to see its patch. `git:SHA?path=PATH` limits a commit to one
-file. `D` opens uncommitted changes for a local file, or the last commit that
+file. `, g d` opens uncommitted changes for a local file, or the last commit that
 changed it when there are none. From there, `K` steps back through the file's
 commits and `J` forward, ending at the uncommitted changes. On a directory page
-`D` opens all repository changes; on a GitHub or Forgejo file page, `D` opens
-the forge history for that file. `gl` opens local file or directory history.
+`, g d` opens all repository changes; on a GitHub or Forgejo file page, `, g d` opens
+the forge history for that file. `, g l` opens local file or directory history.
 In cursor mode,
 `gb` opens the commit that last changed a source line in a local or forge file.
 Local PR branches can be
@@ -63,10 +73,10 @@ This guide covers everyday use of the interactive reader. For every key,
 see [keys.md](keys.md). For the config file, see [config.md](config.md).
 For scripts and coding agents, see [agents.md](agents.md).
 
-Use `gO` to save the current page as a Markdown note in `[obsidian] vault`.
+Use `, e o` to save the current page as a Markdown note in `[obsidian] vault`.
 The note goes under the configured folder (default `Clippings`); set
-`open = "uri"` to open it in Obsidian after saving. Use `gN` to send a page
-to the configured Notion data source, or select text with `v` and press `gN`
+`open = "uri"` to open it in Obsidian after saving. Use `, e n` to send a page
+to the configured Notion data source, or select text with `v` and press `, e n`
 to send only that quote. Both Notion actions ask before sending and show the
 data source in the prompt. Configure `BOBO_NOTION_DATA_SOURCE` and
 `BOBO_NOTION_TOKEN`; private sessions refuse Notion sends. `ctrl+c` cancels
@@ -132,9 +142,9 @@ text or URL. `tab` and `shift+tab` select links one by one. `enter`
 opens the selected link. `H` goes back and `L` goes forward. Both use the
 copy in memory. `R` fetches a fresh copy.
 
-Press `T` to follow a page that updates itself. bobo refreshes the view at
+Press `, p t` to follow a page that updates itself. bobo refreshes the view at
 most once a second and keeps your reading position; at the bottom it follows
-new lines. Press `T` or `esc` to stop. Cached and offline pages cannot go live.
+new lines. Press `, p t` or `esc` to stop. Cached and offline pages cannot go live.
 Use a `live = true` site rule to start following a matching page automatically.
 
 Press `]]` for the next page of a multi-page article. Press `[[` for the
@@ -278,7 +288,7 @@ not affect the tour.
 
 ### Export a page
 
-`E` exports the current view as an Org file. The file is a new
+`, o e` exports the current view as an Org file. The file is a new
 `bobo-*.org` in the export directory. Set it with `BOBO_EXPORT_DIR` or
 `export_dir`. The default is the current directory.
 
@@ -288,7 +298,7 @@ Each export starts with a property drawer. It holds a new `:ID:` and
 `#+filetags:` and an optional `#+SETUPFILE:`. Set these with
 `BOBO_ORG_FILETAGS` and `BOBO_ORG_SETUPFILE`.
 
-`C` exports and opens the file in Emacs. Set `BOBO_EMACSCLIENT`, or
+`, o o` exports and opens the file in Emacs. Set `BOBO_EMACSCLIENT`, or
 `emacsclient` under `[general]`. bobo runs `<client> -n <path>` and does
 not wait.
 
@@ -308,8 +318,8 @@ unless you start bobo with `-yank-markers`.
 
 ### Send to org-protocol
 
-Press `gc` to send the page URL and title to the configured org-protocol
-template. In visual mode, press `c` to send the selection as the body.
+Press `, o c` to send the page URL and title to the configured org-protocol
+template. In visual mode, press `, o c` to send the selection as the body.
 Set `org_protocol = "capture"` to use org-capture; the default
 `org_protocol = "roam-ref"` uses org-roam. Set
 `org_protocol_template = "r"` to choose the template key.
@@ -331,7 +341,7 @@ registration is needed.
 
 ### Append to the inbox
 
-In visual mode, `a` appends the selection to one Org file. The file is
+In visual mode, `, o i` appends the selection to one Org file. The file is
 `BOBO_INBOX`, else `inbox` in the config, else `inbox.org` in the export
 directory. Each entry is a heading with the page title, `:ROAM_REFS:`,
 `:CAPTURED:` and the quote.
@@ -341,7 +351,7 @@ appends through `emacsclient --eval`. Emacs keeps the buffer current.
 
 ### Save the page source
 
-`\` shows the captured DOM as text. `S` saves it as HTML. The default
+`\` shows the captured DOM as text. `, p s` saves it as HTML. The default
 path is `<slug>.html` in the export directory.
 
 ## Shell commands and feeds
@@ -400,8 +410,8 @@ a form, then prints the result. See
 
 ### Password managers
 
-Press `P` on a live login page. bobo fills and submits the form. When
-several saved logins match, pick one. On a multi-step login, press `P` on
+Press `, a p` on a live login page. bobo fills and submits the form. When
+several saved logins match, pick one. On a multi-step login, press `, a p` on
 each step, including the one-time code page.
 
 Set `-secrets-provider`, `BOBO_SECRETS_PROVIDER`, or `provider` under
@@ -411,7 +421,7 @@ KeePassXC otherwise.
 - **1Password.** Install `op` and sign in.
 - **KeePassXC Browser Integration.** Enable Browser Integration in KeePassXC and unlock the
   database there. Use `-secrets-provider keepassxc` to select it explicitly.
-  The first `P` asks you to associate bobo in KeePassXC. Approve it and enter
+  The first `, a p` asks you to associate bobo in KeePassXC. Approve it and enter
   a name such as `bobo`. Approve entry access if KeePassXC asks. KeePassXC
   can ask again when bobo fetches the chosen login.
 - **KeePassXC CLI.** Set `BOBO_KEEPASSXC_DATABASE` to the database path and
@@ -432,11 +442,11 @@ To check KeePassXC on Linux or macOS:
 
 1. Save two logins for an HTTPS test site in KeePassXC. Set up a TOTP on
    one login if the site has a one-time code step.
-2. Run `bobo -secrets-provider keepassxc URL`, press `P`, and approve
+2. Run `bobo -secrets-provider keepassxc URL`, press `, a p`, and approve
    the association and entry access in KeePassXC. Pick a login and check
-   that the form submits. Press `P` on the one-time code step.
+   that the form submits. Press `, a p` on the one-time code step.
 3. Restart bobo and check that the association is reused. Lock the
-   database and press `P` again to check the unlock message. Unlock it
+   database and press `, a p` again to check the unlock message. Unlock it
    and retry. Deny an entry access prompt and check that no form is filled.
 
 ### HTTP authentication
@@ -543,7 +553,7 @@ profile unless you set `-profile DIR` or `general.profile`. It refuses
 `-private`, including `BOBO_PRIVATE=1`. A full Chrome or Chromium binary
 is required. Use `-chrome PATH` to override detection.
 
-In bobo, press `B` on a web page while using a persistent profile. bobo
+In bobo, press `, a b` on a web page while using a persistent profile. bobo
 stops headless Chromium, opens the page in visible Chrome, and reloads it
 in bobo after you close Chrome.
 
@@ -716,9 +726,9 @@ elements. The status line shows `[rule: …]` when a rule matches. See
 
 ## Wayback fallback
 
-`A` opens the closest Wayback Machine copy of the selected link or the
+`, p a` opens the closest Wayback Machine copy of the selected link or the
 current page. After a failed load, a 404 or 410, or an empty page, bobo
-offers `A` in the status line. The status bar shows the capture date.
+offers `, p a` in the status line. The status bar shows the capture date.
 
 These lookups send the URL to the Wayback Machine.
 

@@ -54,10 +54,10 @@ bobo prints unread entries; add
 for JSON output.
 .PP
 Press
-.B T
+.B ", p t"
 to follow live page changes. bobo refreshes text changes, reloads and
 client-side navigation at most once a second, keeps the reading position,
-and follows new lines from the bottom. Press T or esc to stop. Cached and
+and follows new lines from the bottom. Press \fB, p t\fR or esc to stop. Cached and
 offline pages cannot go live. A site rule can set
 .B live = true
 to start live mode on matching pages. The
@@ -232,12 +232,12 @@ Use
 and
 .B K
 to step through range commits, or through a local file's commits after
-.BR D .
+.BR ", g d" .
 The
-.B D
-key opens local working changes or file history on a GitHub or Forgejo file
+.B ", g d"
+sequence opens local working changes or file history on a GitHub or Forgejo file
 page, while
-.B gl
+.B ", g l"
 opens file history and
 .B gb
 opens the commit that last changed a source line. These views use read-only
@@ -680,7 +680,7 @@ directories must be owned by the current user; bobo makes them mode 0700.
 Open visible Chrome on the persistent profile and exit when the window
 closes. An omitted URL opens a blank tab. Uses the default profile
 if none is configured. Requires a display on Linux. Refuses \-private.
-In the reader, press B with a persistent profile to sign in on the
+In the reader, press \fB, a b\fR with a persistent profile to sign in on the
 current page and reload it after Chrome closes.
 .TP
 .BI \-resume " ID"
