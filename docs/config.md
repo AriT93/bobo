@@ -300,8 +300,8 @@ leader. The old keys are retired and do nothing unless you bind them. With
 the default leader, `, o c` means comma, `o`, then `c`. The group letters
 (`, o`, `, e`, `, g`, `, a`, `, p`) only start a sequence; none runs a command
 by itself, and a key that does not continue the sequence is consumed with an
-`unknown sequence` hint. Typing an old `g` form such as `gO` shows a `moved`
-hint with the new sequence. Press `esc` to cancel. Changing `[keys] leader` moves
+`unknown sequence` hint. An old `g` form such as `gO` still jumps to the top
+with `g`, and the second key does nothing. Press `esc` to cancel. Changing `[keys] leader` moves
 every group. Diff, pull request and feed pages use the same sequences as the
 reading view. Visual mode has its own entries, marked below.
 

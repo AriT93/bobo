@@ -541,20 +541,14 @@ func TestLeaderSequencesAgreeAcrossSurfaces(t *testing.T) {
 	}
 }
 
-// A retired g form shows where its command moved. The eager g has already
-// jumped, and the second stroke does nothing else.
-func TestRetiredGFormsShowTheirNewSequence(t *testing.T) {
-	for _, tc := range []struct {
-		keys []string
-		want string
-	}{
-		{[]string{"g", "c"}, "moved: , o c"}, {[]string{"g", "O"}, "moved: , e o"},
-		{[]string{"g", "N"}, "moved: , e n"}, {[]string{"g", "l"}, "moved: , g l"},
-	} {
+// A retired g form is inert. The eager g has already jumped, and the
+// second stroke does nothing else.
+func TestRetiredGFormsAreInert(t *testing.T) {
+	for _, keys := range [][]string{{"g", "c"}, {"g", "O"}, {"g", "N"}, {"g", "l"}} {
 		invoked := recordCommands(t)
-		m := pressNames(followModel(t), tc.keys...)
-		if got := invoked(); !slices.Equal(got, []string{"nav.top"}) || m.status != tc.want || len(m.pendingSeq) != 0 {
-			t.Errorf("%v: ran %v status=%q pending=%v", tc.keys, got, m.status, m.pendingSeq)
+		m := pressNames(followModel(t), keys...)
+		if got := invoked(); !slices.Equal(got, []string{"nav.top"}) || m.status != "" || len(m.pendingSeq) != 0 {
+			t.Errorf("%v: ran %v status=%q pending=%v", keys, got, m.status, m.pendingSeq)
 		}
 	}
 }

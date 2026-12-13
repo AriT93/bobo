@@ -50,8 +50,7 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 			prevPending := m.pendingSeq
 			m.pendingSeq = nil
 			m.setStatus("", false)
-			if hint := retiredGSequence(mode, prevPending, key); hint != "" {
-				m.setStatus("moved: "+m.leaderSequence(hint), false)
+			if retiredGKey(mode, prevPending, key) {
 				return m, nil
 			}
 			// The leader always starts a fresh sequence, even after an
@@ -81,31 +80,21 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 	return model, cmd
 }
 
-// retiredGSequence names the leader sequence that replaced a g-prefixed key
-// whose second stroke would otherwise fall through to an unrelated action.
-// The eager g has already run; only the second stroke is consumed.
-func retiredGSequence(mode string, pending []string, key string) string {
+// retiredGKey reports whether key completes a g-prefixed sequence whose
+// command moved under the leader (gc, gO, gN, gl). Its second stroke is
+// consumed so it cannot fall through to an unrelated single-key action.
+// The eager g has already run.
+func retiredGKey(mode string, pending []string, key string) bool {
 	if len(pending) != 1 || pending[0] != "g" {
-		return ""
+		return false
 	}
 	switch {
 	case mode == modeVisual:
-		if key == "N" {
-			return "e n"
-		}
+		return key == "N"
 	case mode == modeReading || modeInheritsReading(mode):
-		switch key {
-		case "c":
-			return "o c"
-		case "O":
-			return "e o"
-		case "N":
-			return "e n"
-		case "l":
-			return "g l"
-		}
+		return key == "c" || key == "O" || key == "N" || key == "l"
 	}
-	return ""
+	return false
 }
 
 func modeInheritsReading(mode string) bool {
