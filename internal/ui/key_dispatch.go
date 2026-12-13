@@ -12,7 +12,14 @@ import (
 func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 	km := m.keyMapping()
-	if key == m.bracketKey && mode != modeFollow && m.hasDefaultBracketPair(mode, key) {
+	leaderPending := len(m.pendingSeq) > 0 && m.pendingSeq[0] == km.Leader()
+	if leaderPending && key == "esc" {
+		m.pendingSeq = nil
+		m.bracketKey = ""
+		m.setStatus("", false)
+		return m, nil
+	}
+	if !leaderPending && key == m.bracketKey && mode != modeFollow && m.hasDefaultBracketPair(mode, key) {
 		m.pendingSeq = nil
 		if time.Now().Before(m.bracketUntil) && !m.showHelp && !m.showInfo && !m.visual.active {
 			return m.runBracketPair(mode, key)
@@ -33,6 +40,12 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 	}
 	switch result.Kind {
 	case keymap.NoMatch:
+		if leaderPending {
+			m.setStatus("unknown sequence: "+strings.Join(m.pendingSeq, " ")+" "+key, false)
+			m.pendingSeq = nil
+			m.bracketKey = ""
+			return m, nil
+		}
 		if len(m.pendingSeq) > 0 {
 			m.pendingSeq = nil
 			m.setStatus("", false)
@@ -66,6 +79,10 @@ func (m Model) runKeyCommand(mode string, result keymap.Result, key string) (tea
 	id := result.Command
 	args := commandArgs{mode: mode, value: result.Argument}
 	if id == "palette.open" || id == "help.toggle" && mode != modeHelp {
+		if mode == modeFollow && id == "help.toggle" {
+			m.closeFollow()
+			m.setStatus("", false)
+		}
 		return m.invokeCommand(id, args)
 	}
 	if mode == modeInfo && m.infoPrefix != "" {

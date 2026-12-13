@@ -274,6 +274,10 @@ Use compact sequences like `gc` or separate strokes with spaces, as in
 `<leader> ctrl+n`. Uppercase letters and `shift+letter` can be distinct
 spellings in terminal input.
 
+If a key fails to continue a pending leader sequence, bobo shows an
+`unknown sequence` hint and consumes that key. Press `esc` to clear a
+pending leader sequence.
+
 A binding replaces the assignment for the same key sequence in that mode.
 Use `"none"` to remove an assignment. The `diff`, `pr`, and `feeds` modes
 inherit `normal` bindings and apply their own assignments on top. The other
