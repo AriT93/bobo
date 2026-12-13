@@ -12,7 +12,14 @@ import (
 func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 	km := m.keyMapping()
-	if key == m.bracketKey && mode != modeFollow && m.hasDefaultBracketPair(mode, key) {
+	leaderPending := len(m.pendingSeq) > 0 && m.pendingSeq[0] == km.Leader()
+	if leaderPending && key == "esc" {
+		m.pendingSeq = nil
+		m.bracketKey = ""
+		m.setStatus("", false)
+		return m, nil
+	}
+	if !leaderPending && key == m.bracketKey && mode != modeFollow && m.hasDefaultBracketPair(mode, key) {
 		m.pendingSeq = nil
 		if time.Now().Before(m.bracketUntil) && !m.showHelp && !m.showInfo && !m.visual.active {
 			return m.runBracketPair(mode, key)
@@ -33,6 +40,12 @@ func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.
 	}
 	switch result.Kind {
 	case keymap.NoMatch:
+		if leaderPending {
+			m.setStatus("unknown sequence: "+strings.Join(m.pendingSeq, " ")+" "+key, false)
+			m.pendingSeq = nil
+			m.bracketKey = ""
+			return m, nil
+		}
 		if len(m.pendingSeq) > 0 {
 			m.pendingSeq = nil
 			m.setStatus("", false)
@@ -66,6 +79,10 @@ func (m Model) runKeyCommand(mode string, result keymap.Result, key string) (tea
 	id := result.Command
 	args := commandArgs{mode: mode, value: result.Argument}
 	if id == "palette.open" || id == "help.toggle" && mode != modeHelp {
+		if mode == modeFollow && id == "help.toggle" {
+			m.closeFollow()
+			m.setStatus("", false)
+		}
 		return m.invokeCommand(id, args)
 	}
 	if mode == modeInfo && m.infoPrefix != "" {
@@ -180,6 +197,22 @@ var visualInputAliases = map[string]string{
 	"home": "visual.edge", "end": "visual.edge",
 }
 
+// aliasOverridden reports whether a user override governs an input alias.
+// A shift+letter alias follows its uppercase spelling as well, so
+// unbinding "E" also frees "shift+e".
+func aliasOverridden(km *keymap.Map, mode, key string) bool {
+	spellings := []string{key}
+	if r, ok := strings.CutPrefix(key, "shift+"); ok && len(r) == 1 && r[0] >= 'a' && r[0] <= 'z' {
+		spellings = append(spellings, strings.ToUpper(r))
+	}
+	for _, k := range spellings {
+		if km.Overridden(mode, k) || modeInheritsReading(mode) && km.Overridden(modeReading, k) {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *Model) visualPrefixCommand(key string) string {
 	if !m.visual.pendingG || key == "g" {
 		return ""
@@ -273,7 +306,7 @@ func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, 
 				m.visual.cursor = textPoint{}
 			}
 			m.visual.pendingG = !m.visual.pendingG
-		} else if command := visualInputAliases[key]; command != "" && !km.Overridden(modeVisual, key) {
+		} else if command := visualInputAliases[key]; command != "" && !aliasOverridden(km, modeVisual, key) {
 			return m.invokeCommand(command, commandArgs{mode: modeVisual, value: visualEdgeArgument(key)})
 		} else if visual.Kind == keymap.Run && visual.Command != "palette.open" {
 			return m.runKeyCommand(modeVisual, visual, key)
@@ -293,7 +326,7 @@ func (m Model) handleUnmatchedKey(mode string, msg tea.KeyPressMsg) (tea.Model, 
 		}
 		return m.runKeyCommand(modeReading, reading, key)
 	}
-	if id := readingInputAliases[key]; id != "" && !overridden && !km.Overridden(modeReading, key) {
+	if id := readingInputAliases[key]; id != "" && !overridden && !aliasOverridden(km, mode, key) && !aliasOverridden(km, modeReading, key) {
 		if m.showHelp && (id == "visual.cursor" || id == "visual.select-lines" || id == "auth.visible-browser") {
 			return m, nil
 		}

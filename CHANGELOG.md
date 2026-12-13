@@ -75,6 +75,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Key safety: a key that does not continue a leader sequence is consumed with an "unknown sequence" hint instead of running on its own (`,d` no longer closes the tab, `,q` no longer quits); `esc` clears a pending leader. A typed or pasted leader stays literal in follow, diff-file and PR filters. Unbinding an uppercase key also frees its `shift+letter` spelling. `ctrl+c` and `esc` are rejected as the leader.
 - The man page showed a garbled character instead of the `\` key that switches source views.
 
 ## [0.6.0] - 2026-12-10
