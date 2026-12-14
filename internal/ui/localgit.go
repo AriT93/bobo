@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/localgit"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/localgit"
 )
 
 func (m *Model) localGitURL(history bool) tea.Cmd {

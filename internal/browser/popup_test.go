@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/chrometest"
-	"git.turetzky.org/ari/bobo/internal/idptest"
+	"git.turetzky.org/bobo/bobo/internal/chrometest"
+	"git.turetzky.org/bobo/bobo/internal/idptest"
 )
 
 type eventLog struct {

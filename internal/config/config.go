@@ -13,7 +13,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"git.turetzky.org/ari/bobo/internal/siterules"
+	"git.turetzky.org/bobo/bobo/internal/siterules"
 )
 
 // None as the config path disables the config file.

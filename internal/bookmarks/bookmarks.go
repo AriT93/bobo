@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/history"
+	"git.turetzky.org/bobo/bobo/internal/history"
 )
 
 type Item struct {

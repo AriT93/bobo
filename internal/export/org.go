@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode"
 
-	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/reader"
 )
 
 const defaultFiletags = ":web:"

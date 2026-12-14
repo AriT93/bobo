@@ -6,8 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/secrets"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/secrets"
 )
 
 // urlLoader serves a tiny page per URL.

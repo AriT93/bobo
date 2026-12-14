@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/ari/bobo/internal/diff"
+	"git.turetzky.org/bobo/bobo/internal/diff"
 )
 
 func TestGeneratedHeaderIsCollapsedInDiffHTML(t *testing.T) {

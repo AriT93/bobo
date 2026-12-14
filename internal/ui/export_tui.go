@@ -8,10 +8,10 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/export"
-	"git.turetzky.org/ari/bobo/internal/notion"
-	"git.turetzky.org/ari/bobo/internal/reader"
-	"git.turetzky.org/ari/bobo/internal/render"
+	"git.turetzky.org/bobo/bobo/internal/export"
+	"git.turetzky.org/bobo/bobo/internal/notion"
+	"git.turetzky.org/bobo/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/render"
 )
 
 func (m Model) cmdSaveObsidian() (tea.Model, tea.Cmd) {

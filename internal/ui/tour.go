@@ -8,8 +8,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/ari/bobo/internal/render"
-	"git.turetzky.org/ari/bobo/internal/tour"
+	"git.turetzky.org/bobo/bobo/internal/render"
+	"git.turetzky.org/bobo/bobo/internal/tour"
 )
 
 // tourStartMsg opens the head of the tour once the program runs (-tour).

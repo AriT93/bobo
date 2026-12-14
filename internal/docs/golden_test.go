@@ -12,8 +12,8 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/reader"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")

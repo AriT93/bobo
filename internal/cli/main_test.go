@@ -16,9 +16,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/reader"
-	"git.turetzky.org/ari/bobo/internal/ui"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/ui"
 )
 
 func runTest(args []string) error {

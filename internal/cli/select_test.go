@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/reader"
 )
 
 const dumpFixture = `<html><head><title>Docs</title></head><body>

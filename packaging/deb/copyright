@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: bobo
 Upstream-Contact: Ari Turetzky <ari@turetzky.org>
-Source: https://git.turetzky.org/ari/bobo
+Source: https://git.turetzky.org/bobo/bobo
 
 Files: *
 Copyright: 2026 Ari Turetzky <ari@turetzky.org>

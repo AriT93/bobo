@@ -2,7 +2,7 @@ package ui
 
 import (
 	"context"
-	"git.turetzky.org/ari/bobo/internal/procenv"
+	"git.turetzky.org/bobo/bobo/internal/procenv"
 	"os"
 	"os/exec"
 	"strings"

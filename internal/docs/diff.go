@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"git.turetzky.org/ari/bobo/internal/diff"
+	"git.turetzky.org/bobo/bobo/internal/diff"
 )
 
 var diffProse = true

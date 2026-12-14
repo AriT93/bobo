@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/siterules"
+	"git.turetzky.org/bobo/bobo/internal/siterules"
 )
 
 const (

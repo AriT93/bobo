@@ -7,7 +7,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"git.turetzky.org/ari/bobo/internal/render"
+	"git.turetzky.org/bobo/bobo/internal/render"
 )
 
 // Pagination contains the resolved next and previous page URLs, when found.

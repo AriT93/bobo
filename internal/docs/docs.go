@@ -10,7 +10,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
+	diffdoc "git.turetzky.org/bobo/bobo/internal/diff"
 	"io"
 	"mime"
 	"net/url"

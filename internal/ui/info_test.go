@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/reader"
 )
 
 const infoPage = `<html lang="en"><head><title>Feeds</title>

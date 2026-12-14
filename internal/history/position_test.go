@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/reader"
 )
 
 func article() string {

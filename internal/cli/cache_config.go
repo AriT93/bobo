@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/pagecache"
+	"git.turetzky.org/bobo/bobo/internal/pagecache"
 )
 
 const defaultCacheSize = "200MB"

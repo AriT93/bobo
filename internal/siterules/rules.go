@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/reader"
 )
 
 // Spec is one editable rule, shared by TOML and the dump protocol.

@@ -21,14 +21,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/procenv"
+	"git.turetzky.org/bobo/bobo/internal/procenv"
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 
-	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/docs"
 )
 
 // Options configures the Chromium process.

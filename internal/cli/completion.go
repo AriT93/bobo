@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"git.turetzky.org/ari/bobo/internal/secrets"
+	"git.turetzky.org/bobo/bobo/internal/secrets"
 )
 
 // completionShells are the values -completion accepts.

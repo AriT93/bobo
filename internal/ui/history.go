@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/history"
+	"git.turetzky.org/bobo/bobo/internal/history"
 )
 
 // maxCompletions is how many history matches the open prompt lists.

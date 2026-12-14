@@ -6,7 +6,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/keymap"
+	"git.turetzky.org/bobo/bobo/internal/keymap"
 )
 
 func (m Model) dispatchMapped(mode string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {

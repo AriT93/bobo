@@ -14,7 +14,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/browser"
 )
 
 func TestExpandPlaceholdersQuotes(t *testing.T) {

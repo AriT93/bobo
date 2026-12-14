@@ -5,8 +5,8 @@ import (
 	"net/url"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/forge"
-	"git.turetzky.org/ari/bobo/internal/siterules"
+	"git.turetzky.org/bobo/bobo/internal/forge"
+	"git.turetzky.org/bobo/bobo/internal/siterules"
 )
 
 func (m *Model) changesView() tea.Cmd {

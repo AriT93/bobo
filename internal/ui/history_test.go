@@ -10,9 +10,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/history"
-	resumestore "git.turetzky.org/ari/bobo/internal/resume"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/history"
+	resumestore "git.turetzky.org/bobo/bobo/internal/resume"
 )
 
 // longLoader serves a long page at /long and a short one elsewhere.

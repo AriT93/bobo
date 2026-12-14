@@ -5,8 +5,8 @@ import (
 	"io"
 	"sync"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/render"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/render"
 )
 
 // dumpEvents reports browser events on a dump's stderr. Events arrive on

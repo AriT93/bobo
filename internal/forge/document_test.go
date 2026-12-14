@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/docs"
 )
 
 type documentClient struct {

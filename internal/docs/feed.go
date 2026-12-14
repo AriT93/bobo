@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/feeds"
+	"git.turetzky.org/bobo/bobo/internal/feeds"
 )
 
 func init() { Register(Feed, convertFeed) }

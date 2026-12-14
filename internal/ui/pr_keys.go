@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/forge"
-	"git.turetzky.org/ari/bobo/internal/procenv"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/forge"
+	"git.turetzky.org/bobo/bobo/internal/procenv"
 )
 
 func forgeErrorPage(raw string, cause error) *browser.Page {

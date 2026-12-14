@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/docs"
 )
 
 func renderFixture(t *testing.T, name, title string) *Result {

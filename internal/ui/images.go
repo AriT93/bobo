@@ -10,9 +10,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 
-	"git.turetzky.org/ari/bobo/internal/images"
-	"git.turetzky.org/ari/bobo/internal/kitty"
-	"git.turetzky.org/ari/bobo/internal/render"
+	"git.turetzky.org/bobo/bobo/internal/images"
+	"git.turetzky.org/bobo/bobo/internal/kitty"
+	"git.turetzky.org/bobo/bobo/internal/render"
 )
 
 // ImageMode selects inline image display.

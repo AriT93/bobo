@@ -5,7 +5,7 @@ package main
 import (
 	"os"
 
-	"git.turetzky.org/ari/bobo/internal/cli"
+	"git.turetzky.org/bobo/bobo/internal/cli"
 )
 
 var version = "dev"

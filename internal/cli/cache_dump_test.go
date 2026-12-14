@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/archive"
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/forge"
-	"git.turetzky.org/ari/bobo/internal/pagecache"
-	"git.turetzky.org/ari/bobo/internal/siterules"
-	"git.turetzky.org/ari/bobo/internal/warm"
+	"git.turetzky.org/bobo/bobo/internal/archive"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/forge"
+	"git.turetzky.org/bobo/bobo/internal/pagecache"
+	"git.turetzky.org/bobo/bobo/internal/siterules"
+	"git.turetzky.org/bobo/bobo/internal/warm"
 )
 
 type authenticatedCacheTestClient struct{ calls int }

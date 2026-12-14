@@ -27,7 +27,7 @@ import (
 	"time"
 	"unicode"
 
-	"git.turetzky.org/ari/bobo/internal/history"
+	"git.turetzky.org/bobo/bobo/internal/history"
 )
 
 // CompactAt is the line count above which Compact rewrites the log.

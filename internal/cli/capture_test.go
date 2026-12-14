@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/ari/bobo/internal/ui"
+	"git.turetzky.org/bobo/bobo/internal/ui"
 )
 
 func TestCaptureUsage(t *testing.T) {

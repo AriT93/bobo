@@ -21,7 +21,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"git.turetzky.org/ari/bobo/internal/safefile"
+	"git.turetzky.org/bobo/bobo/internal/safefile"
 )
 
 type Entry struct {

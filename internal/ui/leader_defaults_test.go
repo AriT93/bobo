@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/config"
-	"git.turetzky.org/ari/bobo/internal/notion"
+	"git.turetzky.org/bobo/bobo/internal/config"
+	"git.turetzky.org/bobo/bobo/internal/notion"
 )
 
 // This file pins the grouped leader layout with a fixed, reviewed table. It

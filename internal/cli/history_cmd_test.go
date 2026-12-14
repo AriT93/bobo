@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/history"
-	"git.turetzky.org/ari/bobo/internal/pagecache"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/history"
+	"git.turetzky.org/bobo/bobo/internal/pagecache"
 )
 
 func TestHistoryCmdListAndClear(t *testing.T) {

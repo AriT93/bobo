@@ -63,7 +63,7 @@ git tag -v vX.Y.Z                                # with gpg.ssh.allowedSignersFi
 
 Start with a separate `homebrew-tap` repository and a `Formula/bobo.rb` file.
 The formula can download the macOS tarballs from the Forgejo release. The
-`ari/bobo` repository is private, so users need access to the assets. Options
+`bobo/bobo` repository is private, so users need access to the assets. Options
 are to make release assets publicly readable, publish a public mirror, or
 provide a token that can read the repository. A token in a formula is private
 to each user; do not commit a shared token.
@@ -77,17 +77,17 @@ Draft formula (replace every placeholder for each release):
 ```ruby
 class Bobo < Formula
   desc "Reader-mode terminal browser using headless Chromium"
-  homepage "https://git.turetzky.org/ari/bobo"
+  homepage "https://git.turetzky.org/bobo/bobo"
   version "VERSION"
   license "MIT"
 
   on_arm do
-    url "https://git.turetzky.org/ari/bobo/releases/download/vVERSION/bobo-VERSION-darwin-arm64.tar.gz"
+    url "https://git.turetzky.org/bobo/bobo/releases/download/vVERSION/bobo-VERSION-darwin-arm64.tar.gz"
     sha256 "SHA256_ARM64"
   end
 
   on_intel do
-    url "https://git.turetzky.org/ari/bobo/releases/download/vVERSION/bobo-VERSION-darwin-amd64.tar.gz"
+    url "https://git.turetzky.org/bobo/bobo/releases/download/vVERSION/bobo-VERSION-darwin-amd64.tar.gz"
     sha256 "SHA256_AMD64"
   end
 

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"git.turetzky.org/ari/bobo/man"
+	"git.turetzky.org/bobo/bobo/man"
 )
 
 func TestManCommandPrintsEmbeddedPage(t *testing.T) {
