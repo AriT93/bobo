@@ -20,8 +20,8 @@ import (
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/pdf"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/pdf"
 )
 
 type pdfNavigation struct {

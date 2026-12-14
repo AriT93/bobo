@@ -10,10 +10,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/pagecache"
-	"git.turetzky.org/ari/bobo/internal/reader"
-	"git.turetzky.org/ari/bobo/internal/siterules"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/pagecache"
+	"git.turetzky.org/bobo/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/siterules"
 )
 
 // ssoBrowser is a fake browser with popups and a scripted watch.

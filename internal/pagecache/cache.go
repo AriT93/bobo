@@ -19,9 +19,9 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/urlpersist"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/urlpersist"
 )
 
 var ErrMiss = errors.New("not in cache")

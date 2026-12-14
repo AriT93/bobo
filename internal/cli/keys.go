@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"git.turetzky.org/ari/bobo/internal/keymap"
+	"git.turetzky.org/bobo/bobo/internal/keymap"
 )
 
 type keyEntry struct {

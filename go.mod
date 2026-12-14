@@ -1,4 +1,4 @@
-module git.turetzky.org/ari/bobo
+module git.turetzky.org/bobo/bobo
 
 go 1.26.0
 

@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/feeds"
-	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/feeds"
+	"git.turetzky.org/bobo/bobo/internal/reader"
 )
 
 func TestDumpFeeds(t *testing.T) {

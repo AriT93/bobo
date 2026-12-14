@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"git.turetzky.org/ari/bobo/internal/procenv"
+	"git.turetzky.org/bobo/bobo/internal/procenv"
 	"net/url"
 	"os"
 	"os/exec"

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/reader"
 )
 
 var errSink = errors.New("sink closed")

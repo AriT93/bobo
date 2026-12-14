@@ -3,13 +3,13 @@ package cli
 import (
 	"context"
 	"fmt"
-	"git.turetzky.org/ari/bobo/internal/procenv"
+	"git.turetzky.org/bobo/bobo/internal/procenv"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
-	"git.turetzky.org/ari/bobo/man"
+	"git.turetzky.org/bobo/bobo/man"
 )
 
 func installManPage(manRoot string, getenv func(string) string) (string, error) {

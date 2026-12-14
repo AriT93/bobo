@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/localgit"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	diffdoc "git.turetzky.org/bobo/bobo/internal/diff"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/localgit"
 )
 
 // Document loads and converts a forge URL. A supplied client seam keeps callers and tests independent of networking.

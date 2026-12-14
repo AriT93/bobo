@@ -10,8 +10,8 @@ import (
 
 	"github.com/chromedp/chromedp"
 
-	"git.turetzky.org/ari/bobo/internal/chrometest"
-	"git.turetzky.org/ari/bobo/internal/idptest"
+	"git.turetzky.org/bobo/bobo/internal/chrometest"
+	"git.turetzky.org/bobo/bobo/internal/idptest"
 )
 
 // newLNABrowser starts Chromium with the probe page's port treated as a

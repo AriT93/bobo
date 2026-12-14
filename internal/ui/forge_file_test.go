@@ -9,10 +9,10 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/browser"
-	diffdoc "git.turetzky.org/ari/bobo/internal/diff"
-	"git.turetzky.org/ari/bobo/internal/forge"
-	"git.turetzky.org/ari/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	diffdoc "git.turetzky.org/bobo/bobo/internal/diff"
+	"git.turetzky.org/bobo/bobo/internal/forge"
+	"git.turetzky.org/bobo/bobo/internal/reader"
 )
 
 type forgeFileClient struct {

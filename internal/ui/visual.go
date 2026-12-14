@@ -7,9 +7,9 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/export"
-	"git.turetzky.org/ari/bobo/internal/render"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/export"
+	"git.turetzky.org/bobo/bobo/internal/render"
 	"github.com/charmbracelet/x/ansi"
 )
 

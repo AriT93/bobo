@@ -2,7 +2,7 @@ package secrets
 
 import (
 	"context"
-	"git.turetzky.org/ari/bobo/internal/procenv"
+	"git.turetzky.org/bobo/bobo/internal/procenv"
 	"net"
 	"os"
 	"os/exec"

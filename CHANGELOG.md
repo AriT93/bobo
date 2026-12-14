@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The repository moved to the `bobo` organization: the Go module path is now `git.turetzky.org/bobo/bobo`, so install with `go install git.turetzky.org/bobo/bobo/cmd/bobo@latest`. Old `ari/bobo` web and git URLs redirect.
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

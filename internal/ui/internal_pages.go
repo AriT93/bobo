@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/bookmarks"
-	"git.turetzky.org/ari/bobo/internal/brand"
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/feeds"
-	"git.turetzky.org/ari/bobo/internal/history"
-	"git.turetzky.org/ari/bobo/internal/reader"
-	"git.turetzky.org/ari/bobo/internal/tour"
+	"git.turetzky.org/bobo/bobo/internal/bookmarks"
+	"git.turetzky.org/bobo/bobo/internal/brand"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/feeds"
+	"git.turetzky.org/bobo/bobo/internal/history"
+	"git.turetzky.org/bobo/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/tour"
 )
 
 // internalHTML wraps an internal page's body in a document with its title.

@@ -27,7 +27,7 @@ fails with "No usable sandbox!".
 Install with Go:
 
 ```sh
-go install git.turetzky.org/ari/bobo/cmd/bobo@latest && bobo -install-man
+go install git.turetzky.org/bobo/bobo/cmd/bobo@latest && bobo -install-man
 ```
 
 Build from a checkout:

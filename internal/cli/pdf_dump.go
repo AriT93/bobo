@@ -3,8 +3,8 @@ package cli
 import (
 	"fmt"
 
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/pdf"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/pdf"
 )
 
 func pdfOptions(layout bool, pages *string, extractor *string) (docs.Options, error) {

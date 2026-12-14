@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/ari/bobo/internal/archive"
+	"git.turetzky.org/bobo/bobo/internal/archive"
 )
 
 type archivedPage struct {

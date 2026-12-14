@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/keymap"
+	"git.turetzky.org/bobo/bobo/internal/keymap"
 )
 
 func TestCommandRegistryHasHandlers(t *testing.T) {

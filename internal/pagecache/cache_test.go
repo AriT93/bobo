@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/docs"
 )
 
 func capture(final string, at time.Time) *browser.Page {

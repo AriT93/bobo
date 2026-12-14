@@ -7,7 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/ari/bobo/internal/history"
+	"git.turetzky.org/bobo/bobo/internal/history"
 )
 
 const minReadingWidth = 40

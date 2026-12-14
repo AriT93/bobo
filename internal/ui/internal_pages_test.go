@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/bookmarks"
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/feeds"
-	"git.turetzky.org/ari/bobo/internal/history"
-	"git.turetzky.org/ari/bobo/internal/tour"
+	"git.turetzky.org/bobo/bobo/internal/bookmarks"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/feeds"
+	"git.turetzky.org/bobo/bobo/internal/history"
+	"git.turetzky.org/bobo/bobo/internal/tour"
 )
 
 func TestBuildInternalPages(t *testing.T) {

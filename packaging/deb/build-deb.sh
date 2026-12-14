@@ -63,7 +63,7 @@ Maintainer: Ari Turetzky <ari@turetzky.org>
 Depends: chromium | chromium-browser | google-chrome-stable | chrome-headless-shell
 Recommends: poppler-utils
 Suggests: 1password-cli
-Homepage: https://git.turetzky.org/ari/bobo
+Homepage: https://git.turetzky.org/bobo/bobo
 Description: reader-mode terminal browser using headless Chromium
  bobo opens pages in reader mode in the terminal. JavaScript runs in
  headless Chromium and Readability extracts the article. It offers

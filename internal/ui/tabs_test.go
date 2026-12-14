@@ -10,9 +10,9 @@ import (
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/reader"
-	resumestore "git.turetzky.org/ari/bobo/internal/resume"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/reader"
+	resumestore "git.turetzky.org/bobo/bobo/internal/resume"
 )
 
 type tabFakeState struct{ live int }

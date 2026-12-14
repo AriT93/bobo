@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/safefile"
+	"git.turetzky.org/bobo/bobo/internal/safefile"
 )
 
 // InboxHeader starts a new inbox file.

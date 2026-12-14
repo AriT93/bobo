@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/docs"
-	"git.turetzky.org/ari/bobo/internal/reader"
-	"git.turetzky.org/ari/bobo/internal/render"
-	"git.turetzky.org/ari/bobo/internal/siterules"
-	"git.turetzky.org/ari/bobo/internal/ui"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/reader"
+	"git.turetzky.org/bobo/bobo/internal/render"
+	"git.turetzky.org/bobo/bobo/internal/siterules"
+	"git.turetzky.org/bobo/bobo/internal/ui"
 )
 
 // dumpControl is one entry of the JSON "controls" array: a numbered link or

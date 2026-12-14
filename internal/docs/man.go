@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"git.turetzky.org/ari/bobo/internal/procenv"
+	"git.turetzky.org/bobo/bobo/internal/procenv"
 	"html"
 	"io"
 	"net/url"
@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/man"
+	"git.turetzky.org/bobo/bobo/man"
 )
 
 func init() {

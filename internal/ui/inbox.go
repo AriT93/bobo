@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/ari/bobo/internal/export"
+	"git.turetzky.org/bobo/bobo/internal/export"
 )
 
 // inboxMsg reports an a (append to inbox) run.

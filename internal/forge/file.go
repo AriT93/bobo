@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/ari/bobo/internal/browser"
-	"git.turetzky.org/ari/bobo/internal/docs"
+	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/docs"
 )
 
 // FileHistoryDocument builds the readable history listing shown by D on a
