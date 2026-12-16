@@ -15,7 +15,7 @@ require (
 	github.com/charmbracelet/ultraviolet v0.0.0-20261204153200-39a299002c94
 	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/charmbracelet/x/term v0.2.2
-	github.com/chromedp/cdproto v0.161.8
+	github.com/chromedp/cdproto v0.161.9
 	github.com/chromedp/chromedp v0.24.8
 	github.com/mattn/go-runewidth v0.0.33
 	github.com/niklasfasching/go-org v1.9.1
