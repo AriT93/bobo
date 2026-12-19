@@ -159,23 +159,35 @@ provenance. See the
 for checking a single asset.
 NOTES
 
-status=$(github --output "$work/release.json" --write-out '%{http_code}' "$github_repo/releases/tags/$tag")
-case $status in
-    200) ;;
-    404)
-        jq -n --arg tag "$tag" --arg commit "$forgejo_commit" --arg name "bobo $version" \
-            --rawfile body "$work/notes" \
-            '{tag_name:$tag,target_commitish:$commit,name:$name,body:$body,draft:false,prerelease:false,make_latest:"true"}' \
-            > "$work/create.json"
-        github --fail --header 'Content-Type: application/json' --data-binary "@$work/create.json" \
-            --output "$work/release.json" "$github_repo/releases"
-        ;;
-    *) fail "GitHub release lookup for $tag returned HTTP $status" ;;
-esac
+# The by-tag endpoint only finds published releases. List with write access so
+# an interrupted run can reuse a draft and verify its existing assets.
+for ((page = 1; ; page++)); do
+    github --fail --output "$work/releases.json" "$github_repo/releases?per_page=100&page=$page"
+    matches=$(jq -ce --arg tag "$tag" '
+        if type == "array" then map(select(.tag_name == $tag))
+        else error("Expected a GitHub release list") end
+    ' "$work/releases.json")
+    if [[ $matches != '[]' ]]; then
+        jq -ce 'if length == 1 then .[0] else error("Multiple GitHub releases for tag") end' \
+            <<< "$matches" > "$work/release.json"
+        break
+    fi
+    [[ $(jq -r 'length' "$work/releases.json") == 100 ]] || break
+done
+if [[ ! -f "$work/release.json" ]]; then
+    jq -n --arg tag "$tag" --arg commit "$forgejo_commit" --arg name "bobo $version" \
+        --rawfile body "$work/notes" \
+        '{tag_name:$tag,target_commitish:$commit,name:$name,body:$body,draft:true,prerelease:false}' \
+        > "$work/create.json"
+    github --fail --header 'Content-Type: application/json' --data-binary "@$work/create.json" \
+        --output "$work/release.json" "$github_repo/releases"
+    jq -e '.draft == true' "$work/release.json" >/dev/null ||
+        fail "GitHub did not confirm creation of a draft for $tag"
+fi
 release_id=$(jq -er --arg tag "$tag" '
-    select(.tag_name == $tag and .draft == false and .prerelease == false) |
+    select(.tag_name == $tag and (.draft | type) == "boolean" and .prerelease == false) |
     .id | select(type == "number" and . > 0 and floor == .)
-' "$work/release.json") || fail "Expected a published GitHub release for $tag"
+' "$work/release.json") || fail "Expected a stable GitHub release for $tag"
 
 check_asset() {
     local name=$1 id=$2 digest=$3 wanted actual
@@ -228,4 +240,12 @@ for name in "${assets[@]}"; do
     digest=$(jq -er '(.digest // "") | select(type == "string")' "$work/upload.json")
     check_asset "$name" "$id" "$digest"
 done
+
+if jq -e '.draft == true' "$work/release.json" >/dev/null; then
+    github --fail --request PATCH --header 'Content-Type: application/json' \
+        --data '{"draft":false,"make_latest":"true"}' --output "$work/published.json" \
+        "$github_repo/releases/$release_id"
+    jq -e --arg tag "$tag" '.tag_name == $tag and .draft == false and .prerelease == false' \
+        "$work/published.json" >/dev/null || fail "GitHub did not confirm publication of $tag"
+fi
 echo "GitHub release $tag has all verified assets"

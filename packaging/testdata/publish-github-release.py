@@ -52,6 +52,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self.handle_api()
 
+    def do_PATCH(self):
+        self.handle_api()
+
     def handle_api(self):
         state = self.server.state
         request = urlsplit(self.path)
@@ -62,18 +65,29 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(401, {})
             return
         state.calls.append((self.command, path))
-        if self.command == "POST":
+        if self.command in ("POST", "PATCH"):
             data = self.rfile.read(int(self.headers["Content-Length"]))
-            if path == RELEASE and state.release is None:
-                state.release = {**json.loads(data), "id": 7}
+            if self.command == "POST" and path == RELEASE and state.release is None:
+                state.creation = json.loads(data)
+                state.release = {**state.creation, "id": 7}
                 self.reply(201, state.release)
-            elif path == UPLOAD and state.release is not None:
+            elif self.command == "POST" and path == UPLOAD and state.release is not None:
                 name = query["name"][0]
+                if name == state.upload_failure:
+                    self.reply(503, {})
+                    return
                 if name in state.github_assets:
                     self.reply(422, {})
                     return
                 state.github_assets[name] = data
-                self.reply(201, state.asset(name))
+                asset = state.asset(name)
+                if name == state.bad_upload_digest:
+                    asset["digest"] = "sha256:" + "0" * 64
+                self.reply(201, asset)
+            elif self.command == "PATCH" and path == f"{RELEASE}/7" and state.release:
+                state.assets_at_publication = state.github_assets.copy()
+                state.release.update(json.loads(data))
+                self.reply(200, state.release)
             else:
                 self.reply(404, {})
         elif path == FORGEJO:
@@ -106,11 +120,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, {"object": {"type": "tag", "sha": "a" * 40}})
         elif path == f"{GITHUB}/git/tags/{'a' * 40}":
             self.reply(200, {"object": {"type": "commit", "sha": state.github_commit}})
-        elif path == f"{RELEASE}/tags/{TAG}":
-            if state.release is None:
-                self.reply(404, {})
+        elif path == RELEASE:
+            if query == {"per_page": ["100"], "page": ["1"]}:
+                self.reply(200, [{"tag_name": f"v0.0.{i}"} for i in range(100)])
+            elif query == {"per_page": ["100"], "page": ["2"]}:
+                self.reply(200, [] if state.release is None else [state.release])
             else:
-                self.reply(200, state.release)
+                self.reply(400, {})
         elif path == f"{RELEASE}/7/assets":
             self.reply(200, [state.asset(name) for name in state.github_assets])
         elif path.startswith(f"{RELEASE}/assets/"):
@@ -206,7 +222,11 @@ class ReleaseTest(unittest.TestCase):
         self.github_commit = self.commit
         self.github_assets = {}
         self.calls = []
+        self.creation = None
         self.release = None
+        self.assets_at_publication = None
+        self.upload_failure = None
+        self.bad_upload_digest = None
         self.draft = False
         self.prerelease = False
         self.tag_missing = False
@@ -291,6 +311,10 @@ class ReleaseTest(unittest.TestCase):
     def test_create_and_idempotent_rerun(self):
         self.publish()
         self.assertEqual(self.github_assets, self.forgejo_assets)
+        self.assertTrue(self.creation["draft"])
+        self.assertNotIn("make_latest", self.creation)
+        self.assertEqual(self.assets_at_publication, self.forgejo_assets)
+        self.assertEqual(self.calls[-1], ("PATCH", f"{RELEASE}/7"))
         self.assertEqual(self.release["tag_name"], TAG)
         self.assertEqual(self.release["target_commitish"], self.commit)
         self.assertEqual(self.release["name"], "bobo 1.2.3")
@@ -307,7 +331,7 @@ class ReleaseTest(unittest.TestCase):
         self.publish()
         asset_id = self.asset(PAYLOAD)["id"]
         self.assertIn(("GET", f"{RELEASE}/assets/{asset_id}"), self.calls)
-        self.assertFalse(any(method == "POST" for method, _ in self.calls))
+        self.assertTrue(all(method == "GET" for method, _ in self.calls))
 
     def test_resume_partial_release(self):
         self.publish()
@@ -315,7 +339,31 @@ class ReleaseTest(unittest.TestCase):
         self.calls.clear()
         self.publish()
         self.assertEqual(self.github_assets, self.forgejo_assets)
-        self.assertEqual([path for method, path in self.calls if method == "POST"], [UPLOAD])
+        self.assertEqual([call for call in self.calls if call[0] != "GET"], [("POST", UPLOAD)])
+
+    def test_failed_upload_leaves_draft_and_retry_resumes(self):
+        self.upload_failure = PAYLOAD
+        self.publish(success=False)
+        self.assertTrue(self.release["draft"])
+        self.assertTrue(self.github_assets)
+        self.assertNotIn(PAYLOAD, self.github_assets)
+        self.assertIsNone(self.assets_at_publication)
+
+        self.upload_failure = None
+        self.calls.clear()
+        self.publish()
+        self.assertFalse(self.release["draft"])
+        self.assertEqual(self.assets_at_publication, self.forgejo_assets)
+        self.assertEqual(
+            [call for call in self.calls if call[0] != "GET"],
+            [("POST", UPLOAD), ("PATCH", f"{RELEASE}/7")],
+        )
+
+    def test_bad_upload_digest_leaves_draft(self):
+        self.bad_upload_digest = PAYLOAD
+        self.assertIn("SHA-256 mismatch", self.publish(success=False))
+        self.assertTrue(self.release["draft"])
+        self.assertIsNone(self.assets_at_publication)
 
     def test_digest_mismatch_fails_before_upload(self):
         self.publish()

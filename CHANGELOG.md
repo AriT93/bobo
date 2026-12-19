@@ -9,7 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Publish stable Forgejo releases on the GitHub mirror after verifying the signed release assets and matching the mirrored tag.
+- Mirror stable Forgejo releases to GitHub. New GitHub releases stay in draft until every signed release asset is uploaded and verified.
 
 ### Fixed
 

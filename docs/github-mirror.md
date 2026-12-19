@@ -63,6 +63,7 @@ its concurrency group.
 
 The Git push mirror copies tags. After the owner publishes a signed Forgejo
 release, the **GitHub release** workflow verifies the assets and waits for
-the matching tag on GitHub before publishing them. See the
+the matching tag on GitHub. It uploads the files to a GitHub draft and
+publishes it after every asset passes verification. See the
 [release procedure](release.md#cut-a-release) for the `GH_RELEASE_TOKEN` setup
 and manual dispatch instructions.
