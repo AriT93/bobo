@@ -27,6 +27,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Require owner-signed release tags on main and stage packages in Forgejo drafts. Retries verify existing assets by SHA-256, and the owner publishes after the verified checksum signature is attached (#166)
 - Disable shared Go caches in release jobs and credential persistence in CI checkouts, and keep the release API token out of curl arguments (#167)
+- Release jobs run on a dedicated `release-linux-amd64` runner instead of the runner shared with pull requests (#167).
 
 ## [0.7.0] - 2026-12-13
 

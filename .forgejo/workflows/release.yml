@@ -16,7 +16,7 @@ env:
 
 jobs:
   validate-tag:
-    runs-on: linux-amd64
+    runs-on: release-linux-amd64
     outputs:
       commit: ${{ steps.tag.outputs.commit }}
     steps:
@@ -51,7 +51,7 @@ jobs:
 
   test:
     needs: [validate-tag]
-    runs-on: linux-amd64
+    runs-on: release-linux-amd64
     env:
       BOBO_TEST_REQUIRE_CHROME: '1'
       CHROME_VERSION: '158.0.8127.107'
@@ -89,7 +89,7 @@ jobs:
 
   lint:
     needs: [validate-tag]
-    runs-on: linux-amd64
+    runs-on: release-linux-amd64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,7 +118,7 @@ jobs:
 
   linux-packages:
     needs: [validate-tag, test, lint]
-    runs-on: linux-amd64
+    runs-on: release-linux-amd64
     outputs:
       started: ${{ steps.started.outputs.time }}
     steps:
@@ -239,7 +239,7 @@ jobs:
 
   publish:
     needs: [validate-tag, linux-packages, macos-packages]
-    runs-on: linux-amd64
+    runs-on: release-linux-amd64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
