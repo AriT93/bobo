@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"git.turetzky.org/bobo/bobo/internal/procenv"
 )
 
 func checkProfileInUse(dir string) (*ProfileInUseError, error) {
@@ -42,7 +44,9 @@ func checkProfileInUse(dir string) (*ProfileInUseError, error) {
 		return nil, nil
 	}
 	command := ""
-	if out, e := exec.Command("ps", "-o", "comm=", "-p", strconv.Itoa(pid)).Output(); e == nil {
+	cmd := exec.Command("ps", "-o", "comm=", "-p", strconv.Itoa(pid))
+	cmd.Env = procenv.WithoutNotionToken(cmd.Environ())
+	if out, e := cmd.Output(); e == nil {
 		command = filepath.Base(strings.TrimSpace(string(out)))
 	}
 	return &ProfileInUseError{Dir: dir, PID: pid, Command: command}, nil

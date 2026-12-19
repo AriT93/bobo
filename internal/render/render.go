@@ -76,7 +76,9 @@ type Options struct {
 	DiffSplit      bool
 	HideWhitespace bool
 	// A non-nil map selects Markdown and supplies link numbers from the plain view.
-	MarkdownLinks map[string]int
+	MarkdownLinks         map[string]int
+	MarkdownInlineLinks   bool
+	MarkdownCompactFences bool
 	// Image, when set, draws images inline (e.g. Kitty placeholders).
 	Image ImageFunc
 	// Keep, when set, limits output to the subtrees of elements it
@@ -120,22 +122,24 @@ type frame struct {
 }
 
 type builder struct {
-	opts      Options
-	doc       *Doc
-	words     []word
-	emitted   int // words added and image lines emitted so far
-	space     bool
-	bold      int
-	italic    int
-	code      int
-	heading   int
-	docStyle  kind
-	linkN     int
-	frames    []frame
-	linkByURL map[string]int
-	pre       int
-	cell      int // cells already emitted in the current table row
-	kept      int // depth of Options.Keep matches currently open
+	opts          Options
+	doc           *Doc
+	words         []word
+	emitted       int // words added and image lines emitted so far
+	space         bool
+	bold          int
+	italic        int
+	code          int
+	heading       int
+	docStyle      kind
+	linkN         int
+	frames        []frame
+	linkByURL     map[string]int
+	markdownURLs  map[int]string
+	markdownFence int // line count immediately after the last closing fence
+	pre           int
+	cell          int // cells already emitted in the current table row
+	kept          int // depth of Options.Keep matches currently open
 }
 
 // Styles used for rendering; exported so the UI can match markers.
@@ -161,6 +165,12 @@ func Render(n *html.Node, opts Options) *Doc {
 		opts.Width = 20
 	}
 	b := &builder{opts: opts, doc: &Doc{}, linkByURL: map[string]int{}}
+	if opts.MarkdownInlineLinks {
+		b.markdownURLs = make(map[int]string, len(opts.MarkdownLinks))
+		for href, n := range opts.MarkdownLinks {
+			b.markdownURLs[n] = href
+		}
+	}
 	b.walk(n)
 	b.flush()
 	if opts.Keep != nil {
@@ -619,7 +629,7 @@ func (b *builder) flush() {
 	b.words = nil
 	b.space = false
 	if b.opts.MarkdownLinks != nil {
-		line := markdownWords(words, false)
+		line := b.markdownWords(words, false)
 		b.emitRaw(line, line, nil)
 		return
 	}
@@ -810,7 +820,7 @@ func (b *builder) blank() {
 	if b.muted() {
 		return
 	}
-	if n := len(b.doc.Plain); n == 0 || strings.TrimSpace(b.doc.Plain[n-1]) == "" {
+	if n := len(b.doc.Plain); n == 0 || n == b.markdownFence || strings.TrimSpace(b.doc.Plain[n-1]) == "" {
 		return
 	}
 	p := strings.TrimRight(b.prefix(false), " ")

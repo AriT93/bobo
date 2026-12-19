@@ -437,8 +437,8 @@ func notionModel(t *testing.T, private bool) Model {
 	t.Helper()
 	m := visualModel("quote me")
 	m.cfg.Private = private
-	m.cfg.NotionToken = notion.NewToken("test-token")
-	m.cfg.NotionDataSource = "source-title"
+	m.cfg.Notion.Token = notion.NewToken("test-token")
+	m.cfg.Notion.DataSource = "source-title"
 	return m
 }
 

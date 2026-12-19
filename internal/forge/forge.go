@@ -6,22 +6,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"git.turetzky.org/bobo/bobo/internal/procenv"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+
+	"git.turetzky.org/bobo/bobo/internal/procenv"
 )
 
 // MaxDiff is the largest diff text a call returns: 20 MiB.
 const MaxDiff = 20 << 20
 
-var tokenCommandTimeout = 20 * time.Second
+var tokenCommandTimeout = procenv.TokenCommandTimeout
 
 // Errors that callers can test with errors.Is. Each has a short message
 // that is safe to show to the user.
@@ -159,11 +159,7 @@ var httpClient = &http.Client{Timeout: 60 * time.Second}
 // runCmd runs a command and returns its standard output. It is a variable
 // so tests can replace gh and token commands. Errors never include the
 // output, so a token cannot leak through them.
-var runCmd = func(ctx context.Context, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
-	return cmd.Output()
-}
+var runCmd = procenv.CommandOutput
 
 // For returns the client for host. The host is GitHub when it is
 // github.com, when [forge] says github, or when gh knows it as a GitHub
@@ -322,26 +318,17 @@ func configuredTokenCommand(ctx context.Context, host string, command []string) 
 		tokenCommands.pending[host] = wait
 		tokenCommands.Unlock()
 
-		cmdCtx, cancel := context.WithTimeout(ctx, tokenCommandTimeout)
-		out, err := runCmd(cmdCtx, command[0], command[1:]...)
-		cancel()
+		token, err := procenv.TokenCommand(ctx, command, tokenCommandTimeout, runCmd)
 
 		tokenCommands.Lock()
 		delete(tokenCommands.pending, host)
-		token := strings.TrimSpace(string(out))
 		if err == nil && token != "" {
 			tokenCommands.values[host] = token
 		}
 		close(wait)
 		tokenCommands.Unlock()
 
-		if err != nil {
-			if cmdCtx.Err() == context.DeadlineExceeded && ctx.Err() == nil {
-				return "", fmt.Errorf("token command timed out after 20s: unlock 1Password or check token_command")
-			}
-			return "", errors.New("token_command failed")
-		}
-		return token, nil
+		return token, err
 	}
 }
 

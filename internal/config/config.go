@@ -28,6 +28,7 @@ type File struct {
 	Cache    Cache              `toml:"cache"`
 	Feeds    Feeds              `toml:"feeds"`
 	Secrets  Secrets            `toml:"secrets"`
+	Notion   Notion             `toml:"notion"`
 	Obsidian Obsidian           `toml:"obsidian"`
 	SSO      SSO                `toml:"sso"`
 	Keys     Keys               `toml:"keys"`
@@ -35,6 +36,14 @@ type File struct {
 	LSP      map[string]LSP     `toml:"lsp"`
 	Forge    map[string]Forge   `toml:"forge"`
 	Site     []siterules.Spec   `toml:"site"`
+}
+
+// Notion controls the destination and credentials for Notion exports.
+type Notion struct {
+	DataSource   *string  `toml:"data_source"`
+	TitleProp    *string  `toml:"title_prop"`
+	URLProp      *string  `toml:"url_prop"`
+	TokenCommand []string `toml:"token_command"`
 }
 
 // Obsidian controls page exports and quote appends into a local vault.

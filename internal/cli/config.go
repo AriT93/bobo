@@ -20,6 +20,7 @@ import (
 	"git.turetzky.org/bobo/bobo/internal/forge"
 	"git.turetzky.org/bobo/bobo/internal/keymap"
 	"git.turetzky.org/bobo/bobo/internal/lsp"
+	"git.turetzky.org/bobo/bobo/internal/notion"
 	"git.turetzky.org/bobo/bobo/internal/secrets"
 	"git.turetzky.org/bobo/bobo/internal/siterules"
 	"git.turetzky.org/bobo/bobo/internal/ui"
@@ -40,6 +41,8 @@ type settings struct {
 	images, colors, width                                                    setting
 	center                                                                   setting
 	profile, exportDir, emacs                                                setting
+	notionDataSource, notionTitleProp, notionURLProp                         setting
+	notionTokenCommand                                                       []string
 	obsidianVault, obsidianFolder, obsidianTags, obsidianOpen, obsidianInbox setting
 	opener, subscribe, finder                                                setting
 	openFinder                                                               []string
@@ -65,6 +68,13 @@ type settings struct {
 	warnings                                                                 []string
 	siteSpecs                                                                []siterules.Spec
 	siteRules                                                                siterules.Rules
+}
+
+func (s *settings) notionSettings(token notion.Token) notion.Settings {
+	return notion.Settings{
+		DataSource: s.notionDataSource.value, TitleProp: s.notionTitleProp.value, URLProp: s.notionURLProp.value,
+		Token: token, TokenCommand: s.notionTokenCommand,
+	}
 }
 
 // flagValues are the flag values that the config file can also set.
@@ -117,6 +127,10 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		forgeHosts[host] = forge.HostConfig{Type: hc.Type, TokenEnv: hc.TokenEnv, TokenCommand: hc.TokenCommand}
 	}
 	s := &settings{path: path, warnings: warnings, siteSpecs: f.Site, siteRules: rules, Forge: forgeHosts}
+	s.notionDataSource = pick(false, "", "BOBO_NOTION_DATA_SOURCE", getenv, f.Notion.DataSource, "")
+	s.notionTitleProp = pick(false, "", "BOBO_NOTION_TITLE_PROP", getenv, f.Notion.TitleProp, "Name")
+	s.notionURLProp = pick(false, "", "BOBO_NOTION_URL_PROP", getenv, f.Notion.URLProp, "URL")
+	s.notionTokenCommand = f.Notion.TokenCommand
 	s.terminalStatus = g.TerminalStatus == nil || *g.TerminalStatus
 	s.home = pick(false, "", "", getenv, g.Home, "home:")
 	if path != "" && !explicit {
@@ -389,6 +403,17 @@ func printConfig(w io.Writer, s *settings) error {
 	str("tags", s.obsidianTags)
 	str("open", s.obsidianOpen)
 	str("inbox", s.obsidianInbox)
+	b.WriteString("\n[notion]\n")
+	str("data_source", s.notionDataSource)
+	str("title_prop", s.notionTitleProp)
+	str("url_prop", s.notionURLProp)
+	if len(s.notionTokenCommand) > 0 {
+		quoted := make([]string, len(s.notionTokenCommand))
+		for i, arg := range s.notionTokenCommand {
+			quoted[i] = strconv.Quote(arg)
+		}
+		line("token_command", "["+strings.Join(quoted, ", ")+"]", "config")
+	}
 	b.WriteString("\n[diff]\n")
 	str("palette", s.diffPalette)
 	line("prose", s.diffProse.value, s.diffProse.source)

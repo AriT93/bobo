@@ -96,9 +96,17 @@ func TestObsidianTUIAppend(t *testing.T) {
 func filepathJoin(parts ...string) string { return strings.Join(parts, string(os.PathSeparator)) }
 
 func TestNotionConfirmationAndBackgroundSend(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "token-command-ran")
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
+		if r.Header.Get("Authorization") != "Bearer test-token" {
+			t.Error("send did not use the command token")
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/data_sources/source-title" {
+			_, _ = w.Write([]byte(`{"properties":{"Name":{"type":"title"}}}`))
+			return
+		}
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if r.URL.Path != "/v1/pages" {
@@ -113,7 +121,10 @@ func TestNotionConfirmationAndBackgroundSend(t *testing.T) {
 	defer srv.Close()
 	client := notion.New(notion.NewToken("test-token"))
 	client.BaseURL = srv.URL
-	m := New(Config{NotionToken: notion.NewToken("test-token"), NotionDataSource: "source-title", NotionClient: client})
+	m := New(Config{Notion: notion.Settings{
+		DataSource: "source-title", TitleProp: "Name", URLProp: "URL",
+		TokenCommand: []string{"sh", "-c", `: > "$1"; printf '%s\n' test-token`, "sh", marker},
+	}, NotionClient: client})
 	m.cur = tuiExportPage(t)
 	updated, _ := updateSeq(m, ",", "e", "n")
 	m = updated.(Model)
@@ -139,14 +150,24 @@ func TestNotionConfirmationAndBackgroundSend(t *testing.T) {
 	if cmd == nil || !strings.Contains(m.status, "sending to Notion") {
 		t.Fatalf("send did not start: %q", m.status)
 	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("token command ran before the background send: %v", err)
+	}
 	msg := cmd().(notionSendMsg)
-	if msg.err != nil || msg.url != "https://notion.so/new-page" || calls != 1 {
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("token command did not run: %v", err)
+	}
+	if msg.err != nil || msg.url != "https://notion.so/new-page" || !strings.Contains(msg.note, "URL") || calls != 2 {
 		t.Fatalf("send result %#v calls=%d", msg, calls)
+	}
+	updated, _ = m.Update(msg)
+	if status := updated.(Model).status; !strings.Contains(status, "URL") || !strings.Contains(status, msg.url) {
+		t.Fatalf("missing URL-property note or new page URL in status %q", status)
 	}
 }
 
 func TestNotionPrivateModeRefuses(t *testing.T) {
-	m := New(Config{Private: true, NotionToken: notion.NewToken("test-token"), NotionDataSource: "source"})
+	m := New(Config{Private: true, Notion: notion.Settings{Token: notion.NewToken("test-token"), DataSource: "source"}})
 	m.cur = tuiExportPage(t)
 	updated, cmd := updateSeq(m, ",", "e", "n")
 	m = updated.(Model)

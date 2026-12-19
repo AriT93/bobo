@@ -31,6 +31,19 @@ func New(token Token) *Client {
 	return &Client{Token: token, HTTP: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, BaseURL: "https://api.notion.com"}
 }
 func (c *Client) Create(ctx context.Context, body []byte) (string, error) {
+	var out struct {
+		URL string `json:"url"`
+	}
+	if err := c.request(ctx, http.MethodPost, "/v1/pages", body, &out); err != nil {
+		return "", err
+	}
+	if out.URL == "" {
+		return "", errors.New("response from Notion has no page URL")
+	}
+	return scrub(out.URL, c.Token.Reveal()), nil
+}
+
+func (c *Client) request(ctx context.Context, method, path string, body []byte, out any) error {
 	base := c.BaseURL
 	if base == "" {
 		base = "https://api.notion.com"
@@ -40,16 +53,24 @@ func (c *Client) Create(ctx context.Context, body []byte) (string, error) {
 		client = New(c.Token).HTTP
 	}
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/pages", bytes.NewReader(body))
+		req, err := http.NewRequestWithContext(ctx, method, base+path, bytes.NewReader(body))
 		if err != nil {
-			return "", err
+			if safe := scrub(err.Error(), c.Token.Reveal()); safe != err.Error() {
+				return errors.New(safe)
+			}
+			return err
 		}
 		req.Header.Set("Authorization", "Bearer "+c.Token.Reveal())
 		req.Header.Set("Notion-Version", APIVersion)
-		req.Header.Set("Content-Type", "application/json")
+		if method == http.MethodPost {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		resp, err := client.Do(req)
 		if err != nil {
-			return "", err
+			if safe := scrub(err.Error(), c.Token.Reveal()); safe != err.Error() {
+				return errors.New(safe)
+			}
+			return err
 		}
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 		resp.Body.Close()
@@ -59,7 +80,7 @@ func (c *Client) Create(ctx context.Context, body []byte) (string, error) {
 			}
 			_ = json.Unmarshal(data, &api)
 			if resp.StatusCode == 429 && api.Code == "public_api_request_blocked" {
-				return "", &APIError{resp.StatusCode, api.Code, "request blocked"}
+				return &APIError{resp.StatusCode, api.Code, "request blocked"}
 			}
 			d := time.Second
 			if n, e := time.ParseDuration(resp.Header.Get("Retry-After") + "s"); e == nil && resp.Header.Get("Retry-After") != "" {
@@ -75,31 +96,30 @@ func (c *Client) Create(ctx context.Context, body []byte) (string, error) {
 			select {
 			case <-ctx.Done():
 				t.Stop()
-				return "", ctx.Err()
+				return ctx.Err()
 			case <-t.C:
 			}
 			continue
 		}
-		var out struct {
-			URL     string `json:"url"`
-			Code    string `json:"code"`
-			Message string `json:"message"`
-		}
-		_ = json.Unmarshal(data, &out)
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			code, message := scrub(out.Code, c.Token.Reveal()), scrub(out.Message, c.Token.Reveal())
+			var failure struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			}
+			_ = json.Unmarshal(data, &failure)
+			code, message := scrub(failure.Code, c.Token.Reveal()), scrub(failure.Message, c.Token.Reveal())
 			if code == "object_not_found" {
 				message += " (share the page or database with the connection)"
 			}
 			if code == "validation_error" {
-				message += " (check title_property and url_property)"
+				message += " (check the data source and its configured properties)"
 			}
-			return "", &APIError{resp.StatusCode, code, message}
+			return &APIError{resp.StatusCode, code, message}
 		}
-		if out.URL == "" {
-			return "", errors.New("response from Notion has no page URL")
+		if err := json.Unmarshal(data, out); err != nil {
+			return errors.New("invalid JSON response from Notion")
 		}
-		return out.URL, nil
+		return nil
 	}
 }
 

@@ -10,8 +10,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"git.turetzky.org/bobo/bobo/internal/export"
 	"git.turetzky.org/bobo/bobo/internal/notion"
-	"git.turetzky.org/bobo/bobo/internal/reader"
-	"git.turetzky.org/bobo/bobo/internal/render"
 )
 
 func (m Model) cmdSaveObsidian() (tea.Model, tea.Cmd) {
@@ -60,7 +58,7 @@ func (m Model) cmdSendPageNotion() (tea.Model, tea.Cmd) {
 		m.setStatus("no page to send", true)
 		return m, nil
 	}
-	return m.askNotion(m.cur.res.Title, m.cur.url, strings.Join(m.cur.res.MarkdownLines(), "\n"))
+	return m.askNotion(m.cur.res.Title, m.cur.url, strings.Join(m.cur.res.NotionMarkdownLines(), "\n"))
 }
 func (m Model) cmdSendSelectionNotion() (tea.Model, tea.Cmd) {
 	if !m.requireSelection() {
@@ -74,36 +72,39 @@ func (m Model) askNotion(title, source, body string) (tea.Model, tea.Cmd) {
 		m.setStatus("Notion sending unavailable in private mode", true)
 		return m, nil
 	}
-	if m.cfg.NotionToken.Reveal() == "" {
-		m.setStatus("set BOBO_NOTION_TOKEN to send to Notion", true)
+	if !m.cfg.Notion.HasCredentials() {
+		m.setStatus("set BOBO_NOTION_TOKEN or configure [notion] token_command", true)
 		return m, nil
 	}
-	if m.cfg.NotionDataSource == "" {
-		m.setStatus("set BOBO_NOTION_DATA_SOURCE to send to Notion", true)
+	if m.cfg.Notion.DataSource == "" {
+		m.setStatus("set BOBO_NOTION_DATA_SOURCE or configure [notion] data_source", true)
 		return m, nil
 	}
 	m.notionPending = true
 	m.notionTitle, m.notionURL, m.notionBody = title, source, body
-	m.startInput(inputConfirm, "send to Notion data source "+cleanText(m.cfg.NotionDataSource, 80)+"? y/n ", "")
+	m.startInput(inputConfirm, "send to Notion data source "+cleanText(m.cfg.Notion.DataSource, 80)+"? y/n ", "")
 	return m, nil
 }
 
 func (m *Model) sendNotion() tea.Cmd {
-	res := &reader.Result{Title: m.notionTitle, Doc: &render.Doc{Plain: strings.Split(m.notionBody, "\n")}}
-	request := export.Notion(res, m.notionURL, m.cfg.NotionDataSource, m.cfg.NotionTitleProp, m.cfg.NotionURLProp, 400000)
-	body, err := request.JSON()
-	if err != nil {
-		return func() tea.Msg { return notionSendMsg{err: err} }
-	}
+	cfg := m.cfg.Notion
+	request := export.Notion(m.notionTitle, m.notionBody, m.notionURL, cfg.DataSource, cfg.TitleProp, cfg.URLProp, 400000)
 	client := m.cfg.NotionClient
-	if client == nil {
-		client = notion.New(m.cfg.NotionToken)
-	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m.notionCancel = cancel
 	return func() tea.Msg {
 		defer cancel()
-		pageURL, err := client.Create(ctx, body)
-		return notionSendMsg{url: pageURL, err: err}
+		token, err := cfg.ResolveToken(ctx)
+		if err != nil {
+			return notionSendMsg{err: err}
+		}
+		sender := notion.New(token)
+		if client != nil {
+			copy := *client
+			copy.Token = token
+			sender = &copy
+		}
+		pageURL, note, err := sender.Send(ctx, request, cfg.TitleProp, cfg.URLProp)
+		return notionSendMsg{url: pageURL, note: note, err: err}
 	}
 }
