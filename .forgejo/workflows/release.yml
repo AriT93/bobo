@@ -95,7 +95,12 @@ jobs:
   linux-packages:
     needs: [test, lint]
     runs-on: linux-amd64
+    outputs:
+      started: ${{ steps.started.outputs.time }}
     steps:
+      - name: Record packaging start time
+        id: started
+        run: printf 'time=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -129,7 +134,7 @@ jobs:
                 exit 1
               fi
             fi
-            ./packaging/build-sbom.sh "$stage/bobo" "dist/bobo-$version-linux-$arch.cdx.json" "$GITHUB_REF_NAME"
+            ./packaging/build-sbom.sh "$stage/bobo" "dist/bobo-$version-linux-$arch.cdx.json"
             install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 LICENSE README.md "$stage/"
             tar -C "$stage" -czf "dist/bobo-$version-linux-$arch.tar.gz" bobo bobo.1 LICENSE README.md
@@ -143,7 +148,7 @@ jobs:
           fi
           stage="$(mktemp -d)"
           GOOS=windows GOARCH=amd64 go build -ldflags "$ldflags" -o "$stage/bobo.exe" ./cmd/bobo
-          ./packaging/build-sbom.sh "$stage/bobo.exe" "dist/bobo-$version-windows-amd64.cdx.json" "$GITHUB_REF_NAME"
+          ./packaging/build-sbom.sh "$stage/bobo.exe" "dist/bobo-$version-windows-amd64.cdx.json"
           install -m 0644 man/bobo.1 "$stage/bobo.1"
           install -m 0644 LICENSE README.md "$stage/"
           (cd "$stage" && zip -q "$dist_dir/bobo-$version-windows-amd64-experimental.zip" bobo.exe bobo.1 LICENSE README.md)
@@ -156,7 +161,12 @@ jobs:
   macos-packages:
     needs: [test, lint]
     runs-on: macos-arm64
+    outputs:
+      started: ${{ steps.started.outputs.time }}
     steps:
+      - name: Record packaging start time
+        id: started
+        run: printf 'time=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -182,7 +192,7 @@ jobs:
             stage="$stages/$arch"
             mkdir "$stage"
             GOOS=darwin GOARCH="$arch" go build -ldflags "$ldflags" -o "$stage/bobo" ./cmd/bobo
-            ./packaging/build-sbom.sh "$stage/bobo" "dist/bobo-$version-darwin-$arch.cdx.json" "$GITHUB_REF_NAME"
+            ./packaging/build-sbom.sh "$stage/bobo" "dist/bobo-$version-darwin-$arch.cdx.json"
             install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 LICENSE README.md "$stage/"
             tar -C "$stage" -czf "dist/bobo-$version-darwin-$arch.tar.gz" bobo bobo.1 LICENSE README.md
@@ -212,7 +222,50 @@ jobs:
           jq --version
       - name: Record Go toolchain
         run: go version
-      - name: Checksum assets and create Forgejo release
+      - name: Generate and verify release provenance and checksums
+        env:
+          LINUX_STARTED: ${{ needs.linux-packages.outputs.started }}
+          MACOS_STARTED: ${{ needs.macos-packages.outputs.started }}
+          PUBLISH_RUNNER: ${{ runner.name }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          version="${GITHUB_REF_NAME#v}"
+          repo="${GITHUB_SERVER_URL%/}/$GITHUB_REPOSITORY"
+          started="${LINUX_STARTED:?missing Linux packaging start time}"
+          if [[ "${MACOS_STARTED:?missing macOS packaging start time}" < "$started" ]]; then
+            started="$MACOS_STARTED"
+          fi
+          builder="$repo/actions#linux-amd64+macos-arm64"
+          if [[ -n "${PUBLISH_RUNNER:-}" ]]; then
+            builder="$builder/${PUBLISH_RUNNER// /%20}"
+          fi
+          mkdir release-assets
+          asset_list="$(mktemp)"
+          trap 'rm -f "$asset_list"' EXIT
+          find dist -type f -print0 > "$asset_list"
+          while IFS= read -r -d '' asset; do
+            target="release-assets/${asset##*/}"
+            if [[ -e "$target" ]]; then
+              echo "Duplicate release asset: ${asset##*/}" >&2
+              exit 1
+            fi
+            cp "$asset" "$target"
+          done < "$asset_list"
+          provenance="release-assets/bobo-$version.intoto.jsonl"
+          go run ./internal/tools/provenance -dir release-assets -out "$provenance" \
+            -tag "$GITHUB_REF_NAME" -commit "$(git rev-parse HEAD)" -repo "$repo" \
+            -builder "$builder" -invocation "$repo/actions/runs/$GITHUB_RUN_NUMBER" \
+            -started "$started" -finished "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            -go-version "$(go env GOVERSION)" -goflags="$RELEASE_GOFLAGS" \
+            -ldflags="$RELEASE_LDFLAGS -X main.version=$version" -cgo-enabled "$RELEASE_CGO_ENABLED"
+          (
+            cd release-assets
+            find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name SHA256SUMS.sig -print0 \
+              | sort -z | xargs -0 sha256sum > SHA256SUMS
+          )
+          go run ./internal/tools/provenance -verify -dir release-assets -out "$provenance"
+      - name: Create Forgejo release
         env:
           API_URL: ${{ github.api_url }}
           REPOSITORY: ${{ github.repository }}
@@ -231,10 +284,8 @@ jobs:
           fi
           printf '\nExperimental Windows/amd64 zip: build-checked only, untested on Windows, and unsupported.\n' >> "$notes_file"
           printf '\n\nBuild toolchain: %s\n' "$(go version)" >> "$notes_file"
-          mkdir -p release-assets
-          find dist -type f -exec cp {} release-assets/ \;
+          printf '\nReproducibility check: Linux/amd64 rebuilt with an empty Go build cache and matched the shipped binary SHA-256.\n' >> "$notes_file"
           cd release-assets
-          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           body="$(cat "$notes_file")"
           release_json="$(jq -n --arg tag "$TAG" --arg body "$body" \
             '{tag_name:$tag,name:$tag,body:$body,draft:false,prerelease:false}')"

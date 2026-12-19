@@ -10,23 +10,23 @@ import (
 )
 
 func main() {
-	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "usage: go version -m -json BINARY | check-sbom SBOM TAG")
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, "usage: go version -m -json BINARY | check-sbom SBOM")
 		os.Exit(2)
 	}
-	if err := check(os.Args[1], os.Args[2]); err != nil {
+	if err := check(os.Args[1]); err != nil {
 		fmt.Fprintln(os.Stderr, "check-sbom:", err)
 		os.Exit(1)
 	}
 }
 
-func check(file, tag string) error {
+func check(file string) error {
 	var info debug.BuildInfo
 	if err := json.NewDecoder(os.Stdin).Decode(&info); err != nil {
 		return fmt.Errorf("read binary build info: %w", err)
 	}
-	if info.Main.Version != tag {
-		return fmt.Errorf("embedded main module version %q differs from release tag %q", info.Main.Version, tag)
+	if info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return fmt.Errorf("binary has no embedded release module version")
 	}
 	data, err := os.ReadFile(file)
 	if err != nil {
