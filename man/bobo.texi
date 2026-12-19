@@ -19,6 +19,7 @@ configuration.
 * Overview::
 * Installing::
 * Getting started::
+* Opening pages and files::
 * Reading and navigation::
 * Links and following::
 * Tabs::
@@ -29,12 +30,14 @@ configuration.
 * Export and capture::
 * Feeds::
 * Forms::
+* Documents::
 * Source::
 * Site rules::
 * Command line and agents::
 * Configuration::
 * Keymaps::
 * Key index::
+* Emacs integration::
 * Concept index::
 @end menu
 
@@ -42,241 +45,2345 @@ configuration.
 @chapter Overview
 @cindex reader mode
 @cindex terminal browser
-bobo reads web pages in a terminal. It uses Chromium for JavaScript pages,
-then extracts readable text. Page view retains links and controls; source,
-Markdown, Org, PDF, diff and man-page documents have dedicated readers.
+@cindex overview
 
-Use bobo in a terminal or over SSH. It does not need a display for ordinary
-reading. Some features launch visible Chrome, Emacs, password managers or an
-external opener.
+bobo reads web pages in a terminal. It loads each page in headless
+Chromium, so JavaScript runs, and then extracts the readable text with
+Readability. The result is the @dfn{reader view}. A second @dfn{page view}
+keeps navigation, link lists and form controls, which suits search results
+and index pages. Source code, Markdown, Org, PDF, diff and man-page
+documents each have a dedicated reader.
+
+bobo was built for a writerdeck running Ubuntu Server on the Linux console,
+but it works equally well in a terminal multiplexer pane or over SSH. It
+needs no display server for ordinary reading. A few features start visible
+Chrome, Emacs, a password manager or an external opener on request.
+
+The same program also prints pages without the interface. The @option{-dump}
+mode renders a page to standard output as text, Markdown, HTML, Org or JSON,
+which makes bobo useful to scripts and to coding agents.
+@xref{Command line and agents}.
+
+@heading How this manual is organized
+
+The first chapters cover installing and everyday reading: opening pages,
+moving, following links, tabs and history. Later chapters cover saving and
+exporting, forms and sign-in, documents and source code, caching, and the
+command line. The last chapters describe configuration, key bindings and the
+Emacs package. A generated key reference follows (@pxref{Key index}).
+
+@heading Conventions
+
+Keys are written as @kbd{j}, @kbd{ctrl+t} or @kbd{shift+enter}. A sequence
+such as @kbd{, p u} means: press comma, then @kbd{p}, then @kbd{u}. The comma
+is the @dfn{leader key}, which starts a group of less frequent commands. The
+leader can be changed (@pxref{Keymaps}). Command line flags are written as
+@option{-dump}; environment variables as @env{BOBO_PRIVATE}. Configuration
+tables are written as @code{[general]}.
+
+@cindex leader key
+@cindex key help
+Press @kbd{?} at any time to see the keys that apply to the current view.
+Press the leader and wait: bobo lists what can follow it, and @kbd{esc}
+cancels.
 
 @node Installing
 @chapter Installing
 @cindex installation
-Install a release package or build with Go 1.26 or later. Runtime use needs
-Chromium or Chrome. PDF support needs Poppler utilities. Man pages can be
-formatted with mandoc or groff.
 
-After installing the executable, run @command{bobo -install-info} to install
-the Info manual in @file{~/.local/share/info}. Then run @command{info bobo}.
-The man page can be installed with @command{bobo -install-man}.
+@menu
+* Requirements::
+* Packages and building::
+* Installing the manuals::
+* Shell completion::
+* Running as root::
+@end menu
 
-Debian and RPM packages install compressed manuals in the system manual
-directories. macOS installs under @file{/usr/local/share}. Release archives
-include @file{bobo.info} and @file{bobo.1}.
+@node Requirements
+@section Requirements
+@cindex requirements
+@cindex Chromium
+@cindex Poppler
+@cindex mandoc
+
+Building bobo needs Go 1.26 or later. Running it needs Chromium or Google
+Chrome; Chrome Headless Shell also works. bobo finds the browser by itself.
+Set @env{BOBO_CHROME} or pass @option{-chrome PATH} to choose one.
+
+Optional tools extend what bobo can read:
+
+@itemize @bullet
+@item
+Poppler (@command{pdftotext} and @command{pdfinfo}) is required for PDFs.
+Install @samp{poppler-utils} on Debian or Ubuntu, or run
+@command{brew install poppler} on macOS. @env{BOBO_PDFTOTEXT} selects another
+@command{pdftotext}.
+@item
+@command{mandoc} or @command{groff} formats man pages. @command{mandoc}
+also gives numbered links to other pages.
+@item
+Language servers such as @command{gopls} provide go to definition in source
+files (@pxref{Source}).
+@end itemize
+
+On Ubuntu 23.10 and later, install Chrome or Chromium from a package. A
+browser unpacked into your home directory has no AppArmor profile and fails
+with ``No usable sandbox!''.
+
+@node Packages and building
+@section Packages and building
+@cindex Debian package
+@cindex RPM package
+@cindex macOS installer
+@cindex go install
+
+With Go installed, one command builds bobo and installs both manuals:
+
+@example
+go install git.turetzky.org/bobo/bobo/cmd/bobo@@latest && bobo -install-man && bobo -install-info
+@end example
+
+From a checkout, build with @command{go build -o bobo ./cmd/bobo}. The
+version comes from @command{git describe --tags --always --dirty}.
+
+Release packages are built by scripts under @file{packaging/}:
+
+@table @asis
+@item Debian
+@command{packaging/deb/build-deb.sh [amd64|arm64]} writes
+@file{dist/bobo_VERSION_ARCH.deb}. The package depends on @samp{chromium},
+@samp{chromium-browser}, @samp{google-chrome-stable} or
+@samp{chrome-headless-shell}, and suggests @samp{1password-cli}. It installs
+compressed copies of the man page and the Info manual in the system manual
+directories.
+@item Fedora RPM
+@command{packaging/rpm/build-rpm.sh} builds an RPM for x86_64 or aarch64 from
+a Go build. The RPM recommends Chromium.
+@item macOS
+@command{packaging/macos/build-pkg.sh} writes a universal installer for Apple
+Silicon and Intel. It needs macOS 12 or later and installs
+@file{/usr/local/bin/bobo}, the man page and the Info manual. Install Chrome
+or Chromium separately. @command{sudo packaging/macos/uninstall.sh} removes
+it.
+@item Windows
+An experimental Windows/amd64 zip is attached to releases. It has only been
+build-checked and is unsupported. The warm browser daemon is not available
+there, so @option{-dump} uses a private browser.
+@end table
+
+Release archives include @file{bobo.info} and @file{bobo.1}.
+
+@node Installing the manuals
+@section Installing the manuals
+@cindex man page
+@cindex Info manual
+@cindex INFOPATH
+@cindex MANPATH
+
+@table @option
+@item -install-man
+@cindex @option{-install-man}
+Install @file{bobo.1} under @file{$XDG_DATA_HOME/man/man1}, which defaults to
+@file{~/.local/share/man/man1}. @option{-man-dir DIR} chooses a different man
+root. bobo warns when the directory may not be on the manual path; add it to
+@env{MANPATH} in that case.
+@item -install-info
+@cindex @option{-install-info}
+Install @file{bobo.info} in @file{~/.local/share/info} and register it with
+@command{install-info} when that program exists. @option{-info-dir DIR}
+chooses another directory.
+@item -man
+Print the embedded man page and exit.
+@item -info
+Print this manual as plain text and exit. It works without any installation.
+@end table
+
+After @option{-install-info}, run @command{info bobo}. If bobo installed into
+a directory that Info does not search, it prints
+@samp{add DIR to INFOPATH to find this manual}. Add the directory in your
+shell startup file:
+
+@example
+export INFOPATH="$HOME/.local/share/info:$INFOPATH"
+@end example
+
+If @env{INFOPATH} was unset before, end the value with a colon so Info still
+searches its default directories. Emacs users can run @kbd{M-x bobo-info}
+(@pxref{Emacs integration}).
+
+@cindex @code{man:bobo}
+When the system @command{man} cannot find @command{bobo}, the built-in copy
+answers for @code{man:bobo} and @code{man:bobo(1)} in the open prompt
+(@pxref{Documents}). In a checkout, @command{bobo man/bobo.1} reads the page
+directly.
+
+@node Shell completion
+@section Shell completion
+@cindex shell completion
+@cindex carapace
+
+bobo prints a carapace completion spec with @option{-completion carapace}.
+Save it where carapace loads specs, and rerun the command after upgrading so
+new flags complete:
+
+@example
+# macOS
+bobo -completion carapace > ~/Library/Application\ Support/carapace/specs/bobo.yaml
+# Linux
+bobo -completion carapace > "$@{XDG_CONFIG_HOME:-$HOME/.config@}/carapace/specs/bobo.yaml"
+@end example
+
+@node Running as root
+@section Running as root
+@cindex root
+@cindex sandbox
+@cindex @option{-no-sandbox}
+
+Run bobo as a non-root user so Chromium can use its sandbox. bobo refuses to
+start Chromium as root unless you pass @option{-no-sandbox}. That flag
+disables the sandbox and belongs only in a trusted, isolated environment.
+
+Browser diagnostics go to the file named by @option{-log FILE} or
+@env{BOBO_LOG}. The log must be a regular file you own, bobo restricts it to
+mode 0600, and each bobo process writes at most 1 MiB. Without a log path,
+diagnostics are discarded so that they cannot corrupt the screen.
 
 @node Getting started
 @chapter Getting started
-@cindex opening pages
-Run @command{bobo URL} to read a page, @command{bobo README.md} for a local
-document, or @command{bobo rust borrow checker} to search. With no argument,
-bobo opens its home page. Press @kbd{o} to enter a URL, file, host or search.
-Press @kbd{?} to see the current keys and @kbd{q} to quit.
+@cindex getting started
+@cindex quick start
 
-The basic movement keys are @kbd{j} and @kbd{k} to scroll, @kbd{space} and
-@kbd{b} to page, @kbd{H} and @kbd{L} to move through history, and @kbd{/} to
-search the current page.
+Start bobo with a page, a file or a search:
+
+@example
+bobo https://go.dev/blog/go1.22   # a URL
+bobo notes/today.md               # a local file
+bobo .                            # the current directory
+bobo rust borrow checker          # anything else is a search
+bobo wk: typewriter               # search Wikipedia
+bobo change.patch                 # a diff or patch
+bobo manual.pdf                   # a PDF
+bobo man:ls                       # a man page
+bobo                              # the start page
+@end example
+
+Once a page is showing, a handful of keys covers most reading:
+
+@table @kbd
+@item j
+@itemx k
+@kindex j
+@kindex k
+Scroll a line down or up.
+@item space
+@itemx b
+@kindex space
+@kindex b
+Scroll a page down or up.
+@item g
+@itemx G
+@kindex g
+@kindex G
+Go to the top or the bottom.
+@item /
+@kindex /
+Find text on the page. @kbd{n} and @kbd{N} move between matches.
+@item @var{number}
+Type a link number to follow that link.
+@item f
+@kindex f
+Filter links by their text or URL, then choose one.
+@item H
+@itemx L
+@kindex H
+@kindex L
+Go back and forward through history.
+@item r
+@kindex r
+Toggle between reader view and page view.
+@item o
+@kindex o
+Open a URL, file, host or search.
+@item ?
+@kindex ?
+Show every key for the current view.
+@item q
+@kindex q
+Quit.
+@end table
+
+Print a page without the interface by adding @option{-dump}:
+
+@example
+bobo -dump URL                    # plain text
+bobo -dump -format md URL         # Markdown with numbered links
+bobo -dump -json URL              # JSON for scripts and agents
+@end example
+
+To check that JavaScript runs, this command prints @samp{JS_OK}:
+
+@example
+bobo -dump -page 'data:text/html,<p id=x>before</p><script>document.getElementById("x").textContent="JS_OK"</script>'
+@end example
+
+@node Opening pages and files
+@chapter Opening pages and files
+@cindex open prompt
+@cindex opening pages
+
+@menu
+* The open prompt::
+* Path completion::
+* File search::
+* External finder::
+* Loading and timing::
+@end menu
+
+@node The open prompt
+@section The open prompt
+@cindex open prompt
+@cindex fuzzy finder
+@kindex o
+@kindex O
+@kindex ctrl+l
+
+@table @kbd
+@item o
+Open a URL, file, host or search.
+@item O
+@itemx ctrl+l
+Open the prompt filled in with the current URL, ready to edit.
+@end table
+
+@kindex shift+o
+An existing file or directory path opens locally. That includes @file{.},
+@file{..}, @file{./subdir} and a bare name in the current directory. A name
+that does not exist stays a search. Pasting an @code{http} or @code{https}
+URL while no prompt is open opens it directly.
+
+While you type, the prompt acts as a fuzzy finder. Part of a page title or
+URL matches pages from history, bookmarks and other tabs, with the matching
+characters highlighted. The finder ranks match quality first, then visit
+frequency and recency. With an empty prompt, press @key{Down} or @key{Tab}
+to list recent pages and bookmarks. Move through the results with the arrow
+keys or @kbd{ctrl+p} and @kbd{ctrl+n}, and press @kbd{enter} to open the
+selected row.
+
+@cindex private mode, finder
+In a private session (@option{-private}) the finder shows no history, but it
+still offers bookmarks and files (@pxref{History}).
+
+@node Path completion
+@section Path completion
+@cindex path completion
+@cindex tab completion
+
+Start the prompt text with @samp{/}, @samp{./}, @samp{../}, @samp{~/} or
+@samp{~} to complete a local path. @key{Tab} fills a unique match, or the row
+selected with the arrow keys. With several matches it first extends the common
+prefix and then cycles through the rows. Completing a directory adds
+@samp{/} and shows its contents. Begin the current path segment with
+@samp{.} to include hidden entries.
+
+@node File search
+@section File search
+@cindex file search
+@cindex @option{-pick}
+
+Type @samp{@@} first, or press @kbd{ctrl+f} in the prompt, to search files
+using the text already typed. The search starts in the directory bobo was
+started from and lists paths relative to it. By default it lists readable
+documents and source files. Press @kbd{ctrl+a} to toggle between that list
+and all files.
+
+The walk respects ignore rules. When it reaches a depth, file-count or time
+limit, the list is marked @samp{(partial)}.
+
+@example
+bobo -pick           # open the finder in the working directory
+bobo -pick ~/notes   # open the finder in another directory
+@end example
+
+@option{-pick [DIR]} opens this finder as soon as bobo starts.
+
+@node External finder
+@section External finder
+@cindex external finder
+@cindex fzf
+
+Press @kbd{ctrl+o} in the open prompt to suspend bobo and run a finder of your
+choice, configured with @code{finder} in the @code{[open]} table:
+
+@example
+[open]
+finder = "fzf --reverse"
+@end example
+
+The finder receives one candidate per line on standard input: history URLs
+first, then bookmark URLs, then absolute file paths from the search
+directory. Private sessions omit history URLs. The command prints the chosen
+line on standard output; empty output or a nonzero exit cancels. Use quotes or
+backslashes to group arguments. bobo starts the command directly, not through
+a shell, so variable references and shell operators stay literal. An empty
+@code{finder} disables the shortcut.
+
+@node Loading and timing
+@section Loading and timing
+@cindex timeout
+@cindex settle
+@cindex lazy loading
+@cindex @option{-page}
+
+bobo waits for text-changing DOM activity to go quiet and then captures the
+page. A short page gets a bounded scroll pass when bobo sees a lazy resource,
+a page-created IntersectionObserver, or document growth after a probe scroll.
+
+@table @option
+@item -page
+Start in page view instead of reader view. It overrides a site rule's view.
+@item -timeout DURATION
+Limit the page load. The default is @samp{30s}.
+@item -settle DURATION
+Extra time for late scripts to change the DOM. The default is @samp{2s}.
+@end table
+
+When a page needs a specific element before capture, use a site rule's
+@code{wait_for} selector (@pxref{Site rules}). @kbd{esc} cancels a load that
+is in progress.
 
 @node Reading and navigation
 @chapter Reading and navigation
 @cindex reader view
 @cindex page view
-The reader view presents extracted article text. Press @kbd{r} to switch to
-page view, which is useful for search results, indexes and forms. Press
-@kbd{R} to fetch a fresh page. @kbd{c} centers the text column. @kbd{+},
-@kbd{-} and @kbd{=} adjust its width.
 
-@kbd{U} (leader sequence @kbd{, p u}) opens the response source; @kbd{\\}
-toggles between source and the captured DOM. The open prompt accepts
-@code{view-source:URL}. Markdown and Org files are rendered as documents;
-source code has line numbers and syntax highlighting. Press @kbd{r} in source
-to toggle the source view.
+@menu
+* Moving through a page::
+* Reader and page view::
+* Reading width::
+* Page information::
+* Multi-page articles::
+* Live updates::
+* Images and colors::
+@end menu
 
-The status line can show the URL, reading position, queued tour count, and
-page state. @kbd{i} opens page information. @xref{Keymaps}.
+@node Moving through a page
+@section Moving through a page
+@cindex scrolling
+
+@table @kbd
+@item j
+@itemx down
+@itemx ctrl+e
+@itemx ctrl+n
+Scroll down one line.
+@item k
+@itemx up
+@itemx ctrl+y
+@itemx ctrl+p
+Scroll up one line.
+@item space
+@itemx pgdown
+@itemx ctrl+f
+@itemx ctrl+v
+Page down.
+@item b
+@itemx pgup
+@itemx ctrl+b
+@itemx alt+v
+Page up.
+@item ctrl+d
+@itemx ctrl+u
+@kindex ctrl+d
+@kindex ctrl+u
+Half a page down or up.
+@item g
+@itemx g g
+@itemx home
+Go to the top.
+@item G
+@itemx end
+Go to the bottom.
+@end table
+
+@kindex backspace
+@kindex alt+left
+@kindex alt+right
+@kbd{H}, @kbd{backspace} and @kbd{alt+left} go back; @kbd{L} and
+@kbd{alt+right} go forward. Both use the copy of the page held in memory, so
+you return to the same place. @kbd{R} fetches a fresh copy.
+
+@node Reader and page view
+@section Reader and page view
+@cindex reader view
+@cindex page view
+@cindex Readability
+@kindex r
+@kindex R
+
+The reader view shows the article that Readability extracted. Press @kbd{r}
+to switch to page view, which keeps navigation and link lists. Use page view
+for search results, indexes and forms. The reader view uses page view
+automatically for pages whose structured data marks them as collections.
+
+For Markdown, Org and source documents, @kbd{r} toggles between the formatted
+view and the plain text (@pxref{Documents}). @kbd{R} fetches a fresh copy of
+the page, which you need before using a form on a page that came from history
+or the cache.
+
+@kindex \
+Many pages are easier to understand with the markup removed. @kbd{\} toggles
+between the server's response source and the captured DOM after scripts run.
+@xref{Source}.
+
+@node Reading width
+@section Reading width
+@cindex width
+@cindex centered text
+@cindex @option{-width}
+@cindex @option{-center}
+@kindex +
+@kindex -
+@kindex =
+@kindex c
+
+The text column starts at @option{-width} columns, 80 by default.
+
+@table @kbd
+@item +
+@itemx -
+Widen or narrow the column by 4. It stays between 40 columns and the pane
+width.
+@item =
+Reset to the configured width.
+@item c
+Center the text column.
+@end table
+
+bobo keeps your place when the text reflows. To start centered, use
+@option{-center}, @env{BOBO_CENTER=1}, or @code{center = true} under
+@code{[general]}. @option{-center=false} overrides the variable and the file.
+
+@node Page information
+@section Page information
+@cindex page information
+@kindex i
+
+@kbd{i} opens page information: the final URL, canonical URL, title, byline,
+date, language, word count and HTTP status. It also says whether the page is
+live, cached or archived, and lists the page's RSS, Atom and JSON feeds.
+@xref{Feeds}.
+
+@kbd{i}, @kbd{q}, @kbd{esc} or @kbd{enter} close the panel.
+
+@node Multi-page articles
+@section Multi-page articles
+@cindex pagination
+@cindex multi-page articles
+@kindex ] ]
+@kindex [ [
+
+Press @kbd{] ]} for the next page of a multi-page article and @kbd{[ [} for
+the previous page, pressing the bracket twice within 500 ms. bobo looks for
+@code{rel="next"} links first, then classes, IDs and labels such as ``Next
+page'', and prefers a link on the same origin. In PDFs the same keys jump
+between page headings, and in diffs between files (@pxref{Source}).
+
+@node Live updates
+@section Live updates
+@cindex live updates
+@cindex following a page
+@kindex , p t
+
+Press @kbd{, p t} to follow a page that updates itself, such as a build log.
+bobo refreshes the view at most once a second and keeps your reading
+position; at the bottom it follows new lines. Press @kbd{, p t} or @kbd{esc}
+to stop. Cached and offline pages cannot go live. A site rule with
+@code{live = true} starts following automatically (@pxref{Site rules}).
+
+@node Images and colors
+@section Images and colors
+@cindex images
+@cindex Kitty graphics
+@cindex colors
+@cindex OSC 52
+@cindex tmux
+
+Images appear inline on terminals with Kitty graphics and Unicode
+placeholders, such as kitty 0.28 and later and Ghostty. bobo probes the
+terminal at start. Under tmux, zellij, screen or the Linux console, images
+show as @samp{[img: alt]}. Override the probe with @option{-images
+auto|on|off}, @env{BOBO_IMAGES} or @code{images} in @code{[general]}.
+
+bobo fetches at most 40 images per page, fits each to the pane width, caps it
+at 4 MiB encoded and skips images under 24 pixels. For Rex on iOS or iPad over
+a remote host, use @option{-images off} because Kitty graphics can show
+artefacts or fail there. @option{-block-resources}, on by default, stops
+Chromium from loading images, media and fonts itself; use
+@option{-block-resources=false} to allow them.
+
+@option{-colors} sets the color depth to @samp{auto}, @samp{truecolor},
+@samp{256}, @samp{16} or @samp{none}. @samp{none} keeps bold and reverse so
+the selected link stays visible, and it turns syntax highlighting off. On
+kmscon and the Linux console (@env{TERM=linux}) bobo sends no graphics query
+and defaults to 16 colors.
+
+Copying uses OSC 52, so text reaches the terminal you connect from, even over
+SSH. In tmux, add @samp{set -g set-clipboard on} to @file{tmux.conf};
+otherwise bobo warns on the first copy.
 
 @node Links and following
 @chapter Links and following
 @cindex links
-Type a displayed link number to follow it. Press @kbd{f} to filter links by
-text, then select a result. @kbd{enter} follows the selected link. @kbd{y}
-copies a link or page URL, and @kbd{x} opens it with the configured external
-opener.
+@cindex following links
 
-Following a link from a web page to a local file or non-web scheme asks for
-confirmation and shows the resolved destination. Typed targets, bookmarks
-and history entries are opened directly. Internal @code{file:}, @code{id:},
-@code{home:}, @code{bookmarks:} and @code{feeds:} URLs open bobo views.
+Every link on a page has a number. Type the number to follow it; bobo shows
+the digits as you type.
+
+@table @kbd
+@item @var{number}
+@kindex 0
+Follow the link with that number.
+@item f
+@kindex f
+Filter links by part of their text or URL, then pick a result. @kbd{enter}
+follows the selected one.
+@item tab
+@itemx ]
+@kindex tab
+@kindex ]
+Select the next link.
+@item shift+tab
+@itemx [
+@kindex shift+tab
+@kindex [
+Select the previous link.
+@item enter
+@kindex enter
+Follow the selected link.
+@item y
+@kindex y
+Copy the selected link, or the page URL when no link is selected.
+@item x
+@kindex x
+Open the selected link with the external opener (@code{opener} in
+@code{[general]}, or @env{BOBO_OPENER}, such as @command{xdg-open} or
+@command{open}).
+@item I
+@itemx shift+enter
+@itemx alt+enter
+@kindex I
+@kindex shift+enter
+@kindex alt+enter
+Open the selected link in a background tab (@pxref{Tabs}).
+@end table
+
+@cindex confirmation, local and non-web links
+@cindex non-web links
+Following a link from a web page to a local file or to a non-web scheme asks
+for confirmation first and shows the resolved target. Press @kbd{y} to
+continue; any other answer cancels. Opening such a link with @kbd{x} asks the
+same question. Typed targets, bookmarks and history entries open directly.
+
+@cindex internal URLs
+Internal URLs open bobo views: @code{home:}, @code{bookmarks:},
+@code{feeds:}, @code{file:}, @code{id:}, @code{man:} and @code{git:}.
+A @code{#name} fragment scrolls to the element with that @code{id}. A link to
+another fragment of the same page moves without a reload, and @kbd{H} goes
+back.
 
 @node Tabs
 @chapter Tabs
 @cindex tabs
-Press @kbd{ctrl+t} for a tab, @kbd{z} and @kbd{Z} to switch, and @kbd{alt+1}
-through @kbd{alt+9} to select by number. @kbd{I} opens the selected link in a
-background tab. @kbd{d} closes the current tab and @kbd{u} reopens the last
-closed tab.
+@kindex ctrl+t
+
+@table @kbd
+@item ctrl+t
+Open a new tab and enter a URL.
+@item z
+Next tab.
+@item Z
+Previous tab.
+@item alt+1
+@itemx alt+9
+@kindex alt+1
+@kindex alt+9
+Select a tab by number, @kbd{alt+1} through @kbd{alt+9}.
+@item d
+Close the current tab.
+@item u
+Reopen the last closed tab.
+@item esc
+Close an empty tab.
+@item I
+@itemx shift+enter
+@itemx alt+enter
+Open the selected link in a background tab.
+@end table
+
+@kindex z
+@kindex Z
+@kindex d
+@kindex u
+In the @kbd{f} prompt, or after typing a link number, @kbd{shift+enter} opens
+the match in a background tab. Some terminals and multiplexers, such as
+zellij, do not pass @kbd{shift+enter} through; use @kbd{alt+enter} there.
+
+@cindex resume
+@cindex terminal restart
+bobo writes minimized URLs of open tabs to
+@file{$XDG_STATE_HOME/bobo/resume/ID} so a terminal can restore them after a
+restart; @option{-resume ID} resumes the last page reported under that ID.
+URLs have credentials and likely sensitive query parameters removed, and OAuth
+and SSO callback URLs are skipped. The files are private, expire after 30 days
+and are removed when bobo quits. Private sessions create none. In a supporting
+terminal bobo also reports page loading and the last open tabs. Set
+@code{terminal_status = false} under @code{[general]} to turn off both
+reports; that does not disable the local resume store.
 
 @node History
 @chapter History, bookmarks and home
 @cindex history
 @cindex bookmarks
-The home page summarizes bookmarks, unread feeds, tour items and recent
-history. @kbd{gh} returns home. Press @kbd{*} to toggle a bookmark;
-@code{bookmarks:} lists them. History restores pages near where you stopped.
-The @code{-private} flag disables history reads and writes.
+@cindex home page
+@cindex private mode
+
+@menu
+* History and resume position::
+* Bookmarks::
+* The start page::
+* Private mode::
+@end menu
+
+@node History and resume position
+@section History and resume position
+@cindex history file
+@cindex reading position
+
+bobo records each page you open in the interface, and where you stopped
+reading. The file is @file{$XDG_STATE_HOME/bobo/history.tsv}. When you reopen
+a page, bobo returns to your place and the status line shows @samp{resumed at
+42%}, even after a width change.
+
+@table @option
+@item -history
+Print @samp{time URL title}, newest first, and exit.
+@item -history-clear
+Delete the history file and exit.
+@end table
+
+History skips @option{-dump} runs, URLs that carry a user name or password,
+and likely OAuth or SSO callback URLs. It removes sensitive query and fragment
+parameters while retaining ordinary search parameters and reading-position
+fragments.
+
+@kindex H
+@kindex L
+@kindex R
+@kbd{H} and @kbd{L} move back and forward through the pages of the current
+tab, using the copy in memory. @kbd{R} fetches a fresh copy.
+
+Use @option{-history-clear} to delete history and @option{-cache-purge} to
+delete cached pages. To clear saved tab URLs, delete the file for a resume ID
+or the whole @file{$XDG_STATE_HOME/bobo/resume} directory.
+
+@node Bookmarks
+@section Bookmarks
+@cindex bookmarks
+@kindex *
+
+Press @kbd{*} to toggle a bookmark for the current page. Open
+@code{bookmarks:} to list them. Bookmarks live in
+@file{$XDG_STATE_HOME/bobo/bookmarks.json}, or @file{~/.local/state/bobo}, as
+editable JSON. @code{-dump bookmarks:} renders the list without a browser.
+
+@node The start page
+@section The start page
+@cindex start page
+@cindex @code{home:}
+@kindex g h
+
+With no URL, bobo opens @code{home:}, a dashboard of your bookmarks, unread
+feed entries, queued tour stops and recent history. Follow any numbered link
+to open it. @kbd{g h} returns to the configured home page.
+
+@example
+[general]
+home = "home:"      # or a website, or a local path
+@end example
+
+@code{home} sets both the start page and the destination of @kbd{g h}.
+@code{-dump home:} renders the dashboard without a browser.
+
+@node Private mode
+@section Private mode
+@cindex private mode
+@cindex @option{-private}
+
+@option{-private} or @env{BOBO_PRIVATE=1} turns history off: bobo reads and
+writes no history, writes no bookmarks, and creates no resume files. The open
+prompt then shows no history entries, only bookmarks and files, and the
+external finder omits history URLs. Notion sends are refused
+(@pxref{Obsidian and Notion}). @option{-private=false} overrides the
+variable.
+
+@option{-private} does not disable the page cache and does not affect the
+tour. Use @option{-no-cache} to disable cache reads and writes
+(@pxref{Site rules}). @option{-login} refuses private mode
+(@pxref{Forms}).
 
 @node Tour and read later
 @chapter Tour and read later
+@cindex tour
 @cindex read later
-The tour is a read-later queue, oldest first. Press @kbd{t}, then enter link
-numbers or ranges (for example @code{3}, @code{3-5}, @code{3,7}, or @code{*}).
-Press @kbd{.} to open and remove the next item. The @code{-later URL...}
-command adds pages without loading them; @code{-tour} starts at the next item.
+@kindex t
+@kindex .
+
+The tour is a read-later queue that you read oldest first. It is kept in
+@file{$XDG_STATE_HOME/bobo/tour.tsv}.
+
+@table @kbd
+@item t
+Queue links. Enter link numbers or ranges: @samp{3}, @samp{3-5}, @samp{3,7}
+or @samp{*}.
+@item .
+Open the next item and remove it from the tour.
+@end table
+
+@table @option
+@item -later URL@dots{}
+Add the URLs to the tour and exit. Nothing is loaded. With @option{-urls-from
+FILE} the URLs come from a file, or from standard input for @samp{-}.
+@item -tour
+Start the interface at the next tour item, removing it from the tour.
+@item -tour-list
+Print the tour, next first, and exit.
+@item -tour-clear
+Delete the tour and exit.
+@end table
+
+The status bar shows @samp{tour 7} while the tour holds items, and the start
+page lists them. Agents can leave pages for a person with @command{bobo -later
+URL}; it exits 0. The Emacs package offers the same through @code{bobo-later}
+(@pxref{Emacs integration}).
 
 @node Search
 @chapter Search
 @cindex search
-Press @kbd{/} to find text on the page; @kbd{n} and @kbd{N} move between
-matches. The open prompt treats ordinary words as a search. Built-in keyword
-prefixes include @code{ddg:}, @code{wk:}, @code{gh:} and @code{go:}; users can
-configure additional keywords.
+@cindex search keywords
+@cindex DuckDuckGo
+@kindex /
+@kindex n
+@kindex N
+
+Two kinds of search exist. @kbd{/} finds text on the current page, and
+@kbd{n} and @kbd{N} move to the next and previous match. The same keys work
+in visual mode.
+
+Input in the open prompt that is not a URL, an existing path or a host
+becomes a web search. The default engine is DuckDuckGo's HTML page, which
+works without JavaScript. Pick another with @option{-search URL},
+@env{BOBO_SEARCH} or @code{default} under @code{[search]}. The URL must be
+absolute @code{http} or @code{https} and contain exactly one @samp{%s}.
+
+@example
+bobo -search 'https://search.brave.com/search?q=%s' rust borrow checker
+@end example
+
+@cindex keywords
+Keywords search one site. @samp{wk: typewriter} searches Wikipedia, and
+@samp{wk:} alone opens Wikipedia. The space after the colon is required.
+Built in are @code{ddg}, @code{wk}, @code{gh} and @code{go}
+(@samp{pkg.go.dev}). Add your own, or remove a built-in by setting it to an
+empty string:
+
+@example
+[search.keywords]
+so = "https://stackoverflow.com/search?q=%s"
+mdn = "https://developer.mozilla.org/en-US/search?q=%s"
+gh = ""
+@end example
+
+Names use letters, digits, @samp{-} and @samp{_}, and ignore case.
+
+Google returns a bot check to headless Chromium. bobo does not try to get
+past it; when a page looks like a bot check it suggests another engine.
 
 @node Visual mode and copying
 @chapter Visual mode and copying
+@cindex visual mode
 @cindex visual selection
-Press @kbd{v} to show the cursor, then @kbd{v} to begin character selection
-or @kbd{V} to select whole lines. Move with arrows, @kbd{h}/@kbd{j}/@kbd{k}/@kbd{l},
-or word keys. Press @kbd{y} to copy plain text, @kbd{Y} for an Org quote,
-@kbd{M} for Markdown, or @kbd{a} (leader @kbd{, o i}) to append to the Org
-inbox. Copies use OSC 52. Numbered link markers are omitted unless
-@code{-yank-markers} was given.
+@cindex yank
+@cindex clipboard
+@kindex v
+@kindex V
+
+@kbd{v} shows a cursor. Nothing is selected yet. Move the cursor to where the
+quote starts, then press @kbd{v} again to begin a character selection, or
+@kbd{V} to select whole lines, and move to the end. From the page, @kbd{V}
+selects the top line at once. @kbd{esc} leaves visual mode.
+
+@table @kbd
+@item h
+@itemx j
+@itemx k
+@itemx l
+@itemx left
+@itemx down
+@itemx up
+@itemx right
+Move the cursor by character and line.
+@item w
+@itemx b
+@itemx e
+Move by word.
+@item 0
+@itemx $
+@kindex 0
+@kindex $
+Move to the start or end of the line.
+@item /
+@itemx n
+@itemx N
+Find text and jump to matches.
+@item g g
+@itemx G
+Jump to the top or the bottom.
+@item g d
+@itemx g r
+@itemx g b
+@kindex g d
+@kindex g r
+@kindex g b
+Go to a definition, list references, or show the line history, in local
+source (@pxref{Source}).
+@end table
+
+Once something is selected:
+
+@table @kbd
+@item y
+@kindex y
+Copy plain text.
+@item Y
+@kindex Y
+Copy an Org quote with the title and source URL.
+@item M
+@kindex M
+Copy a Markdown quote.
+@item , o c
+@kindex , o c
+Send the selection to org-protocol (@pxref{Org capture}).
+@item , o i
+@kindex , o i
+Append the selection to the Org inbox (@pxref{Org capture}).
+@item , e n
+@kindex , e n
+Send the selection to Notion after confirmation (@pxref{Obsidian and Notion}).
+@end table
+
+Copies go through OSC 52, so they work over SSH. Numbered link markers are
+removed from copies unless bobo was started with @option{-yank-markers}.
+
+@cindex pipe
+@cindex user commands
+@kindex |
+@kindex ! 1
+@kbd{|} pipes the view, or the selection in visual mode, to a shell command.
+The command receives @env{BOBO_URL} and @env{BOBO_TITLE}, runs in the
+background, and @kbd{ctrl+c} stops it. @kbd{! 1} through @kbd{! 9} run saved
+commands configured under @code{[commands]} (@pxref{Configuration}).
+
+@example
+| wc -w
+| wallabag add "$BOBO_URL"
+@end example
 
 @node Export and capture
 @chapter Export and capture
+@cindex export
+@cindex capture
+
+@menu
+* Org export::
+* Org capture::
+* Obsidian and Notion::
+@end menu
+
+@node Org export
+@section Org export
 @cindex Org export
 @cindex org-roam
+@cindex Emacs
+@kindex , o e
+@kindex , o o
+
+@table @kbd
+@item , o e
+Export the current view as an Org file.
+@item , o o
+Export, then open the file in Emacs.
+@end table
+
+The file is a new @file{bobo-*.org} in the export directory, set by
+@code{export_dir} under @code{[general]} or @env{BOBO_EXPORT_DIR}. The default
+is the current directory. Each export starts with a property drawer holding a
+new @code{:ID:} and a @code{:ROAM_REFS:} entry with the page URL, so org-roam
+can associate the note with the page. Then come @code{#+title:},
+@code{#+source:}, @code{#+date:}, and @code{#+date_published:} and
+@code{#+site:} when known, followed by @code{#+filetags:} and an optional
+@code{#+SETUPFILE:}. Set the last two with @env{BOBO_ORG_FILETAGS} (default
+@samp{:web:}) and @env{BOBO_ORG_SETUPFILE}.
+
+@kbd{, o o} runs @samp{CLIENT -n PATH} using @env{BOBO_EMACSCLIENT} or
+@code{emacsclient} under @code{[general]}. It does not wait. The setting is
+split on whitespace and run without a shell, so @samp{emacsclient -s deck}
+works.
+
+From the command line, @option{-dump -format org} prints and saves the same
+document and reports the saved path on standard error. @option{-capture} also
+opens the file in Emacs. @xref{Command line and agents}.
+
+@cindex save source
+@kindex , p s
+@kbd{, p s} saves the captured DOM as HTML, by default to @file{SLUG.html} in
+the export directory.
+
+@node Org capture
+@section Org capture
+@cindex org-protocol
+@cindex Org inbox
+@cindex inbox
+@kindex , o c
+@kindex , o i
+
+@table @kbd
+@item , o c
+Send the page URL and title to the configured org-protocol template. In visual
+mode, send the selection as the body.
+@item , o i
+In visual mode, append the selection to the Org inbox.
+@end table
+
+org-protocol needs a running Emacs server with @code{(require
+'org-protocol)}. Set @code{org_protocol} to @samp{roam-ref} (the default, for
+org-roam) or @samp{capture} for plain org-capture, and
+@code{org_protocol_template} to choose the template key. For org-roam also
+load @code{org-roam-protocol} and define a ref template:
+
+@example
+(add-to-list 'org-roam-capture-ref-templates
+             '("r" "web page" entry
+               (file+head "$@{slug@}.org" "#+title: $@{title@}\n")
+               "* $@{title@}\n:PROPERTIES:\n:ROAM_REFS: $@{ref@}\n:END:\n$@{body@}\n"))
+@end example
+
+bobo calls @command{emacsclient} directly, so no operating system URL handler
+needs to be registered.
+
+The inbox is the file named by @env{BOBO_INBOX}, else @code{inbox} in the
+configuration, else @file{inbox.org} in the export directory. Each entry is a
+heading with the page title, @code{:ROAM_REFS:}, @code{:CAPTURED:} and the
+quote. If Emacs has the inbox open, set @code{inbox_via_emacs = true} so bobo
+appends through @command{emacsclient --eval} and the buffer stays current.
+
+The Emacs package captures into org-roam with the same properties
+(@pxref{Emacs integration}).
+
+@node Obsidian and Notion
+@section Obsidian and Notion
 @cindex Obsidian
 @cindex Notion
-@cindex inbox
-The @kbd{, o e} command exports the current view as an Org file. It includes
-an ID, source URL, title and known page metadata. @kbd{, o o} also opens the
-file in Emacs. @code{-dump -format org} writes an export; @code{-capture}
-opens it.
+@kindex , e o
+@kindex , e n
 
-Exports use the configured export directory. Web exports include
-@code{:ROAM_REFS:}, allowing org-roam to associate notes with pages. The
-Emacs package can capture into org-roam and update its database.
+@table @kbd
+@item , e o
+Save the current page as a Markdown note in the Obsidian vault.
+@item , e n
+Send the page to Notion. In visual mode, send only the selected quote.
+@end table
 
-Visual @kbd{, o i} appends a quote to the Org inbox. Set
-@code{inbox_via_emacs = true} to append through emacsclient so an open buffer
-stays current. @kbd{, e o} saves a Markdown clip to an Obsidian vault. Page
-and selection commands can send content to Notion after confirmation; dump
-mode's experimental @code{-notion} option also requires confirmation.
+For Obsidian, set @code{vault} under @code{[obsidian]}. The note goes in
+@code{folder} (default @samp{Clippings}) with @code{tags} in the front matter
+(default @samp{clippings}); @code{open = "uri"} opens it in Obsidian after
+saving. @code{-dump -format obsidian} prints a Web Clipper shaped note and,
+with @option{-vault} or @env{BOBO_OBSIDIAN_VAULT}, creates it under the vault.
+Existing notes are never overwritten.
+
+@cindex Notion confirmation
+For Notion, set @env{BOBO_NOTION_DATA_SOURCE} to the data source ID and
+@env{BOBO_NOTION_TOKEN} to an internal connection token. The token is read
+only from the environment. @env{BOBO_NOTION_TITLE_PROP} and
+@env{BOBO_NOTION_URL_PROP} name the title and URL properties (defaults
+@samp{Name} and @samp{URL}). Both Notion commands ask before sending and show
+the data source in the prompt: answer @kbd{y} to send, @kbd{n} to cancel.
+@kbd{ctrl+c} cancels a request in flight. Private sessions refuse Notion sends.
+
+@option{-dump -notion URL} is an experimental dump-mode equivalent. It always
+asks for confirmation, and @option{-dry-run} prints the request without
+sending. Share only the intended data source with the connection.
 
 @node Feeds
 @chapter Feeds
+@cindex feeds
 @cindex RSS
 @cindex Atom
 @cindex JSON Feed
-Use @code{-feeds} to open the feed reader. Subscribe from page information,
-or use the configured subscribe command. @code{-feeds-import FILE} and
-@code{-feeds-export} import and export OPML. @code{-dump feeds:} prints unread
-entries and supports @code{-json}.
+@cindex OPML
+
+Page information (@kbd{i}) lists a page's RSS, Atom and JSON feeds. In that
+panel:
+
+@table @kbd
+@item y
+@kindex y
+Copy a feed URL. Press @kbd{y} and then the feed's number.
+@item s
+@kindex s
+Run the subscribe command with the feed URL as @code{$1}. Set it with
+@code{subscribe} under @code{[general]} or @env{BOBO_SUBSCRIBE_CMD}.
+@item a
+@kindex a
+Save the subscription in bobo's own feed list.
+@end table
+
+Open the reader with @option{-feeds} or the @code{feeds:} URL. Entries are
+grouped by day, newest first. @code{feeds:all} includes entries already read,
+and @code{feeds:NAME} filters by feed title.
+
+@table @kbd
+@item m
+Toggle the selected entry's read state.
+@item M
+Mark the shown entries read, after confirmation.
+@item R
+Refresh subscriptions. They also refresh on their own when older than
+@code{refresh} under @code{[feeds]}.
+@item r
+Toggle the raw feed source.
+@end table
+
+@kindex m
+@kindex M
+@kindex r
+Subscriptions are editable in @file{$XDG_STATE_HOME/bobo/feeds.toml}; read
+state and cached entries are in @file{feeds.json} beside it. Move
+subscriptions between readers with @option{-feeds-import FILE} and
+@option{-feeds-export}, which use OPML. @code{-dump feeds:} prints unread
+entries, and adding @option{-json} makes them machine-readable.
 
 @node Forms
 @chapter Forms, sign-in and password managers
 @cindex forms
-@cindex password manager
-Page view exposes numbered links and form controls. In the TUI, prompts accept
-typing and paste; @kbd{enter} submits, and @kbd{ctrl+s} fills without
-submitting. @kbd{, a b} signs in using visible Chrome on the persistent
-profile. @kbd{, a p} uses the configured password manager. Supported
-providers include 1Password, KeePassXC, Bitwarden, pass and gopass.
+@cindex sign-in
+@cindex login
 
-For scripted interaction, @code{-dump -controls} lists controls and
-@code{-do} runs fill, select, check, click, submit and wait actions. Password
-fields refuse ordinary fill actions. Basic-auth credentials belong in the
-environment, not command arguments; HTTPS is required except for loopback.
+@menu
+* Page forms::
+* Password managers::
+* HTTP authentication::
+* Single sign-on::
+* Sessions and visible Chrome::
+@end menu
+
+@node Page forms
+@section Page forms
+@cindex page forms
+@cindex form controls
+
+Switch to page view with @kbd{r}. Form controls share the numbers used for
+links. Select one and press @kbd{enter}.
+
+@itemize @bullet
+@item
+Text fields open an editor. @kbd{enter} fills and submits; @kbd{ctrl+s} fills
+only.
+@item
+Textareas take newlines; @kbd{ctrl+enter} submits.
+@item
+Select boxes open a picker.
+@item
+Checkboxes, radio buttons and buttons act on @kbd{enter}.
+@end itemize
+
+Prompts accept typing and paste. Press @kbd{R} before using a form on a page
+from history or the cache. Scripts use the same numbers without the interface:
+@command{bobo -dump -controls URL} lists them and @option{-do} acts on them
+(@pxref{Forms and controls}).
+
+@node Password managers
+@section Password managers
+@cindex password manager
+@cindex 1Password
+@cindex KeePassXC
+@cindex Bitwarden
+@cindex pass
+@cindex gopass
+@kindex , a p
+
+Press @kbd{, a p} on a live login page. bobo fills and submits the form, and
+asks you to pick when several saved logins match. On a multi-step login,
+press it on each step, including the one-time code page. Choose the provider
+with @option{-secrets-provider}, @env{BOBO_SECRETS_PROVIDER} or
+@code{provider} under @code{[secrets]}.
+
+@table @code
+@item auto
+The default: 1Password if @command{op} is on @env{PATH}, else KeePassXC
+Browser Integration.
+@item 1password
+Install @command{op} and sign in.
+@item keepassxc
+KeePassXC Browser Integration. Enable it in KeePassXC and unlock the
+database. The first @kbd{, a p} asks you to associate bobo in KeePassXC;
+approve it and give it a name such as @samp{bobo}. The association is stored
+in @file{$XDG_STATE_HOME/bobo/keepassxc.json}, mode 0600.
+@item keepassxc-cli
+Set @env{BOBO_KEEPASSXC_DATABASE} and optionally
+@env{BOBO_KEEPASSXC_KEY_FILE}. bobo asks for the master password with masked
+input and keeps it in memory for the session.
+@item bitwarden
+Install @command{bw}, unlock the vault and export @env{BW_SESSION} before
+starting bobo.
+@item pass
+@itemx gopass
+Store metadata such as @samp{user: alice} and @samp{url: https://example.test}
+after the first password line. Both providers use their @command{otp} command
+for one-time codes.
+@end table
+
+bobo sends passwords and one-time codes to the browser without printing or
+logging them.
+
+@node HTTP authentication
+@section HTTP authentication
+@cindex basic auth
+@cindex HTTP authentication
+@cindex BOBO_AUTH_USER
+
+A page behind HTTP basic auth opens a prompt for user name and password;
+@kbd{esc} refuses. On plain @code{http} bobo warns first and needs @kbd{y}.
+Credentials stay in memory for the session, per origin.
+
+Unattended @option{-dump} runs read @env{BOBO_AUTH_USER} and
+@env{BOBO_AUTH_PASS}. Keep credentials in the environment, never in command
+arguments. They go only to the requested origin and need HTTPS except for
+loopback. A batch authorizes its first origin; set @env{BOBO_AUTH_ORIGINS} to
+a comma-separated list of exact origins such as
+@samp{https://reports.example:8443} to authorize more. Listing an exact
+@samp{http://} origin permits plain HTTP there; use that only on a trusted
+network. Redirects never authorize a new origin. The same rules apply to
+@option{-serve} requests, which carry credentials for a single call.
+
+@node Single sign-on
+@section Single sign-on
+@cindex single sign-on
+@cindex SSO
+@cindex Okta
+@cindex FastPass
+@cindex popups
+@cindex app links
+
+Sign-in pages from Okta, Microsoft and Google change by themselves, and bobo
+follows them.
+
+@table @asis
+@item Waiting pages
+After a form action or a saved login bobo watches the page. The status line
+shows @samp{waiting for sign-in@dots{}}. When you approve a push on your phone
+the page navigates and bobo shows the result; a number challenge updates in
+place. bobo re-captures at most every 2 seconds while the text changes, and the
+watch ends after @option{-wait-login} (default @samp{2m}). @kbd{esc} stops it.
+@item Popups
+A ``Sign in with'' popup is shown and marked @samp{[popup]} in the status
+line. @kbd{ctrl+w} switches between it and the page that opened it, and when it
+closes bobo shows that page again. One popup level is followed; a popup opened
+by a popup is reported, and one opened without a form action is ignored.
+@item App links
+Steps may hand off with links such as @code{com-okta-authenticator:} or
+@code{msauth:}. bobo asks @samp{open SCHEME link in another app? y/n}; @kbd{y}
+runs @command{open} on macOS or @command{xdg-open} on Linux and keeps watching.
+It never opens one without asking.
+@end table
+
+Passkeys, security keys (WebAuthn) and device trust do not work headless.
+Chrome Enterprise device trust connectors are not supported.
+
+@subsection Okta FastPass
+
+FastPass needs Okta Verify on the same computer. Your organization decides how
+the sign-in page reaches it:
+
+@enumerate
+@item
+Loopback: the page sends requests to Okta Verify on @samp{localhost}. Chrome
+asks before a site may reach apps on your computer, and headless Chrome cannot
+ask, so list your Okta domains:
+
+@example
+[sso]
+local_access = ["https://*.okta.com", "https://*.oktapreview.com", "https://sso.example.com"]
+@end example
+
+For another site bobo asks once per origin whether to allow it for the
+session. The permission lets a site probe services on your computer, so bobo
+never grants it by default and no flag or variable sets the list.
+@item
+App link: the page opens @code{com-okta-authenticator:/deviceChallenge}.
+Answer @kbd{y}, Okta Verify opens, and the page polls until it answers.
+@item
+Universal link: an https link macOS hands to Okta Verify. A headless browser
+cannot follow it, and Okta falls back to loopback or an app link.
+@end enumerate
+
+With @option{-dump}, bobo prints @samp{bobo: app link: SCHEME:@dots{}} and any
+refused local access to standard error and keeps going. The @option{-do} action
+@code{waitnav} waits for the next navigation.
+
+@node Sessions and visible Chrome
+@section Sessions and visible Chrome
+@cindex profile
+@cindex session
+@cindex visible Chrome
+@cindex @option{-login}
+@kindex , a b
+
+@option{-profile DIR} keeps cookies between runs. @option{-profile default}
+uses @file{$XDG_STATE_HOME/bobo/profile}. Without it, each run starts with a
+fresh profile. Existing profile directories must be owned by you and be real
+directories (or your own symlink to one); bobo tightens them to mode 0700 and
+refuses anything else.
+
+For an SSO or passkey sign-in that needs a desktop, use visible Chrome:
+
+@example
+bobo -login https://example.org/
+bobo -profile default https://example.org/
+@end example
+
+Sign in, close the Chrome window, then start the second command.
+@option{-login} opens a blank tab without a URL, uses the default profile
+unless @option{-profile DIR} or @code{profile} is set, refuses
+@option{-private}, and needs a full Chrome or Chromium (@option{-chrome PATH}
+overrides detection).
+
+Inside bobo, press @kbd{, a b} on a web page while using a persistent profile.
+bobo stops headless Chromium, opens the page in visible Chrome and reloads it
+in bobo after you close Chrome. On Linux this needs @env{DISPLAY} or
+@env{WAYLAND_DISPLAY}. For a machine without a display, sign in elsewhere with
+@option{-login}, stop bobo on both machines, and copy
+@file{~/.local/state/bobo/profile} (or @file{$XDG_STATE_HOME/bobo/profile}) to
+the destination. Keep it private: it holds session cookies, and sites may
+require a new sign-in after a move.
+
+@node Documents
+@chapter Documents
+@cindex documents
+
+@menu
+* Markdown and Org::
+* Man pages::
+* PDFs::
+* Diffs and patches::
+@end menu
+
+@node Markdown and Org
+@section Markdown and Org
+@cindex Markdown
+@cindex Org files
+@cindex front matter
+
+bobo shows Markdown and Org files as formatted pages, in full, without
+Readability. @kbd{r} toggles the source text.
+
+@example
+bobo README.md
+bobo ~/org-roam/some-note.org
+@end example
+
+A local @file{.md}, @file{.markdown}, @file{.mdown} or @file{.org} file is
+read directly, up to 20 MiB. A remote page is a document when the server sends
+@code{text/markdown}, @code{text/x-markdown}, @code{text/org} or
+@code{text/x-org}, or @code{text/plain} with a matching extension.
+
+Markdown supports GitHub-style alerts, task lists and footnotes. YAML and TOML
+front matter are hidden, and their @code{title} and @code{author} set the
+title and byline. Org shows @code{#+title} as a heading, with TODO states and
+tags; property and logbook drawers are hidden. @code{file:} links open in
+bobo, and local @code{id:} links open the @file{.org} file with that
+@code{:ID:}, scanning the first 5000 files. Tables wrap at the reading width,
+code blocks show a language label and use the terminal's color depth, and
+image captions can be followed by link number.
+
+@node Man pages
+@section Man pages
+@cindex man pages
+@cindex mandoc
+@cindex groff
+
+@code{man:NAME} and @code{man:NAME(SECTION)} open the page that @command{man}
+finds. A local man page file opens the same way: @file{.1} to @file{.9} with
+an optional suffix such as @file{.3p}, @file{.n}, @file{.l} or @file{.man},
+gzip-compressed or not. Remote files with a man page extension, or the
+@code{application/x-troff-man} content type, open too.
+
+@example
+bobo man:ls
+bobo 'man:printf(3)'
+bobo /usr/share/man/man1/ls.1
+@end example
+
+@command{mandoc} formats the page and makes references such as @samp{ctype(3)}
+numbered links. Without it, @command{groff} formats plain text with no links.
+@kbd{r} shows the roff source. If neither tool is installed, a dump exits 3.
+@code{man:bobo} falls back to the built-in copy.
+
+@node PDFs
+@section PDFs
+@cindex PDF
+@cindex Poppler
+@cindex @option{-pdf-layout}
+@cindex @option{-pages}
+
+bobo opens local PDFs and PDF URLs, using Poppler's @command{pdftotext} and
+@command{pdfinfo}. A URL counts as a PDF when its path ends in @file{.pdf} or
+the server sends @code{application/pdf}. Chromium still loads the URL, so
+cookies, @option{-profile} and basic auth apply.
+
+@example
+bobo manual.pdf
+bobo -dump -pages 3-5 https://example.com/manual.pdf
+@end example
+
+The size limit is 100 MiB and extraction stops after 30 seconds. The header
+shows the title and author, or the file name. Each page starts with a
+@samp{Page N} heading, and @kbd{] ]} and @kbd{[ [} jump between them. Text
+reflows by default. @option{-pdf-layout}, @env{BOBO_PDF_LAYOUT=true} or
+@code{pdf_layout = true} keeps columns and tables, and @kbd{r} switches
+between the two while reading. @option{-pages N} or @option{-pages N-M} limits
+a dump to those pages. Scanned PDFs without a text layer show no text and need
+OCR first.
+
+@node Diffs and patches
+@section Diffs and patches
+@cindex diff
+@cindex patch
+@cindex split view
+
+Open a @file{.diff} or @file{.patch} file, or pipe @command{git diff} or
+@command{gh pr diff} into bobo, to read file summaries and hunks. Documents
+show as prose with word-level changes and code files keep line diffs.
+@samp{[diff] prose = false} restores line diffs for documents, and
+@samp{[diff] palette = "blue-orange"} selects the alternate colors.
+
+@table @kbd
+@item ] ]
+@itemx [ [
+Next and previous file.
+@item @}
+@itemx @{
+Next and previous hunk.
+@item F
+Filter the file list.
+@item s
+Toggle split and unified layout. At 140 columns or wider bobo uses a split view.
+@item W
+Hide or show whitespace-only changes.
+@item r
+Toggle between the formatted view and the raw patch.
+@end table
+
+@kindex ] ]
+@kindex [ [
+@kindex @}
+@kindex @{
+@kindex F
+@kindex s
+@kindex W
+Generated files start collapsed and expand when you select the expand link and
+press @kbd{enter}.
 
 @node Source
 @chapter Source, Git and forge pages
 @cindex source code
 @cindex Git
+@cindex forge
+
+@menu
+* Source files::
+* Go to definition::
+* Local Git::
+* Pull requests and commits::
+* Serving and saving source::
+@end menu
+
+@node Source files
+@section Source files
+@cindex source files
+@cindex syntax highlighting
+@cindex line links
+
+bobo shows program source with line numbers and syntax highlighting, as a
+read-only viewer.
+
+@example
+bobo internal/ui/model.go
+bobo https://raw.githubusercontent.com/owner/repo/main/main.go
+@end example
+
+A local file is source when its name matches a highlighter language, such as
+@file{.go}, @file{.py}, @file{.c}, @file{.rs}, @file{Makefile} and
+@file{Dockerfile}; @file{.txt}, @file{.html}, @file{.xml} and @file{.svg} are
+not. A remote page is source when the server sends a program MIME type, or
+@code{text/plain} with a source extension. A GitHub @file{blob/} page is HTML;
+open its raw URL to highlight it. Lines wrap at the reading width and a
+wrapped line continues after @samp{┆}, so numbers match the file. Files over
+2 MiB show line numbers without color, and files with NUL bytes are refused.
+@kbd{r} shows the text without line numbers. C, C++, Go, Python, JavaScript,
+TypeScript and Rust imports have numbered links when a language server can
+resolve them.
+
+Add a line or range to open a file there; bobo marks the lines in the gutter
+with @samp{┃}:
+
+@example
+bobo internal/ui/model.go:330
+bobo internal/ui/model.go:330-340
+bobo 'file:///src/bobo/main.go#L42'
+@end example
+
+@node Go to definition
+@section Go to definition
+@cindex language server
+@cindex LSP
+@cindex definition
+@kindex g d
+@kindex g r
+@kindex g b
+
+In a local source file, press @kbd{v} for a cursor, move it onto a name
+(@kbd{/} then the name is quickest) and press @kbd{g d}. bobo asks a language
+server where the name is defined and opens that file at the line. @kbd{H}
+returns. In normal mode, @kbd{g d} uses the first visible source line.
+@kbd{g r} lists references grouped by file with numbered links. In visual mode
+@kbd{g b} opens the commit that last changed a source line, in a local or forge
+file.
+
+bobo starts the server on the first request and stops it on exit; the first
+answer can take several seconds. Servers must be on @env{PATH}:
+
+@multitable @columnfractions .2 .4 .4
+@headitem Language @tab Server @tab Workspace root
+@item Go @tab @command{gopls} @tab @file{go.work}, @file{go.mod}
+@item C, C++ @tab @command{clangd} @tab @file{compile_commands.json}, @file{.git}
+@item Rust @tab @command{rust-analyzer} @tab @file{Cargo.toml}
+@item Python @tab @command{pyright-langserver} @tab @file{pyproject.toml}, @file{.git}
+@item TypeScript, JavaScript @tab @command{typescript-language-server} @tab @file{tsconfig.json}, @file{package.json}
+@item Ruby @tab @command{solargraph} @tab @file{Gemfile}
+@item Zig @tab @command{zls} @tab @file{build.zig}
+@item Lua @tab @command{lua-language-server} @tab @file{.luarc.json}
+@end multitable
+
+Remote files have no definitions. A language server loads the project's build
+setup: gopls runs @command{go list}, which can download the Go toolchain named
+by @file{go.mod}. Use @kbd{g d} only in code you trust. The @code{[lsp]} table
+changes or disables a server:
+
+@example
+[lsp.python]
+command = ["basedpyright-langserver", "--stdio"]
+
+[lsp.kotlin]
+command = ["kotlin-language-server"]
+
+[lsp.c]
+command = []                  # no clangd for C
+@end example
+
+Each language also accepts @code{markers} (root files, nearest first) and
+@code{language_id}.
+
+@node Local Git
+@section Local Git
+@cindex local Git
+@cindex git URLs
+@kindex , g d
+@kindex , g l
+
+bobo reads repositories read-only, without changing refs or the worktree.
+Open @code{git:HEAD}, @code{git:SHA}, @code{git:main..HEAD} or
+@code{git:A...B} to review commits and ranges. Range pages list commits first
+and then their changes. @code{git:log/PATH} opens a file's history (add
+@samp{?rev=REV} to limit it), and @code{git:SHA?path=PATH} limits a commit to
+one file. Compare rebased branches with
+@code{git:range-diff/OLD_BASE..OLD_HEAD///NEW_BASE..NEW_HEAD}.
+
+@table @kbd
+@item , g d
+Open uncommitted changes for a local file, or the last commit that changed it
+when there are none. On a directory page, open all repository changes. On a
+GitHub or Forgejo file page, open the forge history of that file.
+@item , g l
+Open local file or directory history.
+@item J
+@itemx K
+Step through the commits of a range, or a file's commits (@kbd{K} back,
+@kbd{J} forward, ending at the uncommitted changes).
+@item r
+Show the raw patch.
+@end table
+
+@kindex J
+@kindex K
+
+@node Pull requests and commits
+@section Pull requests and commits
 @cindex pull requests
-Source files show line numbers and syntax highlighting. In a local source
-file, @kbd{gd} asks the language server for a definition and @kbd{gr} lists
-references. @kbd{H} returns.
+@cindex GitHub
+@cindex Forgejo
+@cindex review
+@cindex range-diff
+@kindex p
+@kindex X
 
-Use @code{git:HEAD}, @code{git:SHA} or @code{git:BASE..HEAD} to inspect local
-Git commits and ranges. @kbd{, g d} opens working changes or file history;
-@kbd{, g l} opens file history. GitHub and Forgejo pull request, commit and
-compare pages render as diffs. bobo uses read-only Git operations and does
-not post reviews or comments.
+Open a GitHub, GitHub Enterprise or Forgejo pull request, commit or compare
+URL directly. A pull request starts with a readable overview and the full
+diff. @kbd{J} and @kbd{K} read commits in order, @kbd{p} chooses all changes,
+one commit, or changes since a pushed version, and @kbd{r} opens the forge page
+and toggles back. @kbd{X} hands review off to @command{gh pr review} when
+GitHub CLI is available, otherwise it opens the pull request's files page.
+bobo only reads changes: it never posts reviews or comments.
 
-Diff navigation includes @kbd{]]}/@kbd{[[} for files, @kbd{@}}/@kbd{@{} for
-hunks, @kbd{F} to filter files, @kbd{s} to switch layout and @kbd{W} to hide
-whitespace-only changes.
+GitHub Enterprise can use @command{gh auth login --hostname HOST}. Forgejo
+tokens are configured without putting the token in the file:
+
+@example
+[forge."git.example.org"]
+type = "forgejo"
+token_env = "FORGEJO_TOKEN"
+@end example
+
+For a force-pushed pull request, version links compare the previous head with
+the current head, and a rebase can pull in changes from the base branch. When
+the base and both heads exist in the current checkout, bobo uses local
+range-diff; otherwise it uses the forge's range diff, or says that the forge
+cannot provide one. @xref{Configuration}, for the @code{[forge]} table.
+
+@node Serving and saving source
+@section Serving and saving source
+@cindex view-source
+@cindex served source
+@kindex , p u
+@kindex , p s
+@kindex \
+
+@table @kbd
+@item , p u
+Open the server's original document source.
+@item \
+Toggle between that response and the DOM captured after scripts run.
+@item , p s
+Save the captured DOM as HTML.
+@end table
+
+The source view supports search and line fragments. @code{view-source:URL}
+works in the open prompt and with @option{-dump}, and JSON dumps include
+redacted response headers.
 
 @node Site rules
 @chapter Site rules, cache and offline
 @cindex site rules
 @cindex cache
 @cindex offline
-Configuration site rules can rewrite URLs, choose reader or page view, wait
-for a selector, enable live updates and filter content. The first matching
-rule applies; explicit command-line options override matching settings.
+@cindex Wayback Machine
 
-Eligible captured pages are stored on disk. @code{-max-age} reuses recent
-captures; @code{-offline} reads only the cache; @code{-no-cache} disables
-cache access. @code{-archive auto} tries the Wayback Machine after a failed,
-missing or empty page. Profile sessions and authenticated pages are excluded
-from the cache.
+@menu
+* Site rules in the configuration::
+* Cache and offline::
+* Wayback fallback::
+@end menu
+
+@node Site rules in the configuration
+@section Site rules
+@cindex site rules
+@cindex @code{[[site]]}
+
+A @code{[[site]]} table in the configuration file changes how one site loads.
+The first matching rule applies, and the status line shows @samp{[rule: @dots{}]}.
+Rules apply to web pages only, not to Markdown, Org or PDF documents. Set
+exactly one of @code{match} (a hostname, also matching subdomains) and
+@code{match_url} (a Go regular expression on the full URL).
+
+@table @code
+@item rewrite
+Two strings, a regular expression and a replacement using @code{$1} or
+@code{$@{name@}}. The result must be an absolute @code{http} or @code{https}
+URL without credentials, applied once before redirects.
+@item view
+Start in @code{reader} or @code{page} view.
+@item wait_for
+Wait for a CSS selector, up to @option{-timeout}. This replaces the DOM quiet
+wait and automatic scrolling.
+@item settle
+Maximum DOM quiet wait when there is no @code{wait_for}; @samp{0s} is allowed.
+@item select
+Keep only matching elements, in page view.
+@item strip
+A list of CSS selectors to remove before extraction.
+@item live
+Start following text and navigation changes after load.
+@end table
+
+@example
+[[site]]
+match = "reddit.com"
+rewrite = ['^https://(www\.)?reddit\.com/(.*)$', 'https://old.reddit.com/$2']
+view = "page"
+select = "div.sitetable"
+strip = [".promoted", "#sidebar"]
+
+[[site]]
+match_url = "/actions/runs/"
+live = true
+@end example
+
+Explicit @option{-page}, @option{-select}, @option{-wait-for} and
+@option{-settle} override the matching rule; @option{-settle} also overrides a
+rule's @code{wait_for}, and @option{-wait-for=} clears it. More examples are in
+@file{contrib/sites.example.toml}.
+
+@node Cache and offline
+@section Cache and offline
+@cindex disk cache
+@cindex offline mode
+@cindex @option{-max-age}
+@cindex @option{-no-cache}
+
+bobo saves each page after JavaScript has run, in
+@file{$XDG_CACHE_HOME/bobo/pages}. The interface reuses a page for one hour;
+@option{-dump} fetches fresh pages by default. Both save new captures.
+
+@table @option
+@item -max-age DURATION
+Reuse snapshots up to this age. @samp{0} always fetches.
+@item -offline
+Read cached pages of any age. No browser starts and no request is made. Images
+show as alt text.
+@item -no-cache
+Disable cache reads and writes.
+@item -cache-purge
+Delete all cached pages and redirects and exit, useful after changing accounts.
+@end table
+
+Only @code{200} responses are cached. bobo skips profile sessions, URLs with
+credentials, HTTP auth, form results, responses with @code{Cache-Control:
+no-store}, local files and PDFs. Forge pages fetched with an API token are
+never saved, and fetching one removes any earlier copy. The cache keeps the
+newest pages up to @code{max_size} (default 200 MB). The status line shows the
+age of a cached page. @option{-private} does not disable the cache.
+
+@node Wayback fallback
+@section Wayback fallback
+@cindex Wayback Machine
+@cindex archive
+@kindex , p a
+
+@kbd{, p a} opens the closest Wayback Machine copy of the selected link or the
+current page. After a failed load, a 404 or 410, or an empty page, bobo offers
+it in the status line, and the status bar shows the capture date. For dumps,
+@option{-archive auto} tries Wayback after such failures and @option{-archive
+always} goes straight to it; the default is @samp{off}, and it cannot be
+combined with @option{-offline}. These lookups send the URL to the Wayback
+Machine.
 
 @node Command line and agents
 @chapter Command line and agents
 @cindex command line
 @cindex agents
-@code{-dump URL} renders to stdout without the TUI. Formats include plain,
-Markdown, HTML, Org and Obsidian. @code{-json} emits structured metadata;
-@code{-links}, @code{-controls}, @code{-select}, @code{-wait-for},
-@code{-max-chars} and @code{-offset} support focused, paged extraction.
-Multiple URLs can be passed as arguments or read with @code{-urls-from FILE}.
+@cindex @option{-dump}
 
-@code{-serve} starts a warm browser daemon for repeated dumps. Agent-oriented
-flags include @code{-timeout}, @code{-wait-login}, @code{-archive},
-@code{-offline}, @code{-profile} and @code{-no-serve}. Exit status 2 means a
-usage error; 3 means a load error; 4 means no visible content; 5 means a bot
-check, which should not be bypassed.
+@menu
+* Dumping pages::
+* Narrowing and paging output::
+* Forms and controls::
+* JSON output::
+* Batches and the warm daemon::
+* Exit codes::
+* Agent practice::
+@end menu
 
-@code{-info} prints this manual as plain text. @code{-install-info} installs
-the Info file for @command{info bobo}; @code{-info-dir DIR} chooses a custom
-installation directory. @code{-install-man} and @code{-man-dir DIR} install
-the man page.
+@node Dumping pages
+@section Dumping pages
+@cindex dump
+@cindex output formats
+
+@option{-dump URL} renders to standard output without the interface. URL may
+be a local file, @code{git:}, @code{man:}, @code{feeds:}, @code{home:} or
+@code{bookmarks:}. Prefer @option{-json} for programs.
+
+@example
+bobo -dump -json URL                      # one JSON object
+bobo -dump -format md URL                 # unwrapped Markdown
+bobo -dump -format html -select main URL  # DOM after scripts
+bobo -dump -links-only URL                # "N URL text" lines
+bobo -dump -json -pages 3-5 manual.pdf    # PDF pages
+bobo -dump -json -offline URL             # cache only
+@end example
+
+@option{-format} needs @option{-dump} and cannot be combined with
+@option{-json}:
+
+@table @code
+@item plain
+The default, wrapped at @option{-width}. @option{-links} appends the numbered
+link list.
+@item md
+Unwrapped Markdown with reference links numbered as in the JSON @code{links}
+and definitions at the end. A Markdown document prints its original source.
+@item html
+The DOM after scripts and before Readability, not pretty-printed. With
+@option{-select}, the outerHTML of each match, one per line. No match exits 4.
+@item org
+An Org document, also saved under the export directory, with the path on
+standard error. It takes one URL. @option{-capture} also opens it in Emacs.
+@item obsidian
+A Web Clipper shaped note, created in the vault when one is configured.
+@end table
+
+When the text is empty or wrong, @option{-format html} shows the DOM and helps
+choose a selector. Human-readable output removes terminal controls; raw HTML
+and source exports keep their bytes when redirected. Markdown, Org, PDF, man,
+source and diff documents are converted to formatted text and report
+@code{doc_type}.
+
+@node Narrowing and paging output
+@section Narrowing and paging output
+@cindex @option{-select}
+@cindex @option{-links-only}
+@cindex @option{-wait-for}
+@cindex @option{-max-chars}
+@cindex @option{-offset}
+
+@table @option
+@item -links-only
+Print one @samp{N URL text} line per link. With @option{-json}, @code{text} is
+empty. Link numbers match the full dump.
+@item -select CSS
+Render only matching elements, always in page view, so link numbers can have
+gaps.
+@item -wait-for CSS
+Wait for a selector up to @option{-timeout}, replacing the DOM stability wait.
+A timeout exits 3 and an invalid selector exits 2. An empty value clears a
+site rule's selector.
+@item -max-chars N
+Cap each body at N characters, cutting at a line boundary where possible.
+@item -offset K
+Start at character K, rounded down to the start of its line.
+@end table
+
+Neither @option{-links-only} nor @option{-select} works with @option{-format
+org}. For plain or Markdown output take K from the last line
+@samp{[truncated: N of M chars; next -offset K]} and repeat the same call with
+@option{-offset K}. In JSON follow @code{next_offset} for @code{markdown} and
+@code{text_next_offset} for @code{text}. If the cursor does not advance, the
+next line is longer than the cap: raise it.
+
+@node Forms and controls
+@section Forms and controls
+@cindex @option{-controls}
+@cindex @option{-do}
+
+@option{-controls} lists links and form controls with page view's numbers,
+reading the live page and never the cache:
+
+@example
+[1] link "About this site" https://example.com/about
+[2] text "Search" value="old"
+[4] checkbox "Agree" unchecked
+[6] submit "Go"
+@end example
+
+Password values are never shown. @option{-do 'ACTIONS'} loads the page, runs
+actions in order in one browser session, then dumps the final page. Separate
+actions with @samp{;}; write @samp{\;} for a literal semicolon.
+
+@table @code
+@item fill N=TEXT
+Replace the text of field N. Password fields refuse.
+@item select N=VALUE
+Choose an option by value, else by label.
+@item check N
+@itemx uncheck N
+Set a checkbox; @code{check} also picks a radio button.
+@item click N
+Click control N or open link N.
+@item submit N
+Submit the form that owns control N.
+@item wait CSS
+Wait up to @option{-timeout} for a selector.
+@item waitnav [DURATION]
+Wait for the next navigation, or for a popup to open or close. The default is
+@option{-wait-login}.
+@end table
+
+@example
+bobo -dump -json -do 'fill 2=rust; submit 2' URL
+@end example
+
+Numbers refer to the page as it is when each action runs. A malformed action,
+unknown number or wrong control type exits 2, and a @code{wait} timeout exits
+3. Nothing carries over between calls: each @option{-do} starts fresh without
+cookies unless you pass @option{-profile}. It takes one URL and cannot be
+combined with @option{-offline}, @option{-archive} or @option{-format org}.
+
+@node JSON output
+@section JSON output
+@cindex JSON
+
+@option{-dump -json} prints one object, or one per line for several URLs in
+input order. The main fields:
+
+@table @code
+@item url
+@itemx final_url
+The URL as asked and after rewrites and redirects.
+@item title
+@itemx byline
+@itemx excerpt
+@itemx site_name
+@itemx lang
+@itemx published_time
+Metadata; empty when unknown.
+@item mode
+@code{reader} or @code{page}.
+@item text
+@itemx markdown
+The body as plain wrapped lines and as Markdown.
+@item links
+Array of @code{@{n, url, text@}} in render order.
+@item http_status
+@itemx elapsed_ms
+@itemx settled
+@itemx blocked
+Load details. @code{blocked} is present only as @code{true} on a bot check.
+@item next_url
+@itemx prev_url
+@itemx canonical_url
+@itemx feeds
+Pagination, canonical and feed links from the full document.
+@item archived_from
+@itemx archive_timestamp
+Set when a Wayback snapshot was used.
+@item site_rule
+The matching rule, when any.
+@item word_count
+@itemx est_tokens
+@itemx total_chars
+@itemx truncated
+@itemx next_offset
+@itemx text_next_offset
+Size and paging.
+@item doc_type
+@itemx source_lang
+@itemx pages
+For converted documents: @code{markdown}, @code{org}, @code{pdf},
+@code{source}, @code{man} or @code{diff}; the source language; the PDF page
+count.
+@item cached
+@itemx fetched_at
+Present for disk cache hits.
+@item controls
+With @option{-controls}.
+@item diff
+@itemx pr
+Structured data for diffs and pull requests.
+@end table
+
+In a multi-URL run a failed URL yields @code{@{url, error@}} and the run
+continues.
+
+@node Batches and the warm daemon
+@section Batches and the warm daemon
+@cindex batches
+@cindex @option{-urls-from}
+@cindex @option{-serve}
+@cindex warm daemon
+
+@option{bobo -dump URL1 URL2} or @option{-urls-from FILE} loads pages one after
+another in one browser; @samp{-} reads standard input, one URL per line, blank
+lines ignored. It cannot be combined with URL arguments. Arguments form a batch
+only when each is a URL, file or host; otherwise they are the words of one
+search. Without @option{-json}, a @samp{=== URL ===} line precedes each page.
+
+@option{bobo -serve &} starts Chromium once and answers @option{-dump} calls
+over a Unix socket, so each call costs only the page load. @option{-dump} uses
+the daemon when its socket answers; @option{-no-serve} skips it, and
+@option{-dump} never starts one. The daemon exits after @option{-serve-idle}
+without requests (default @samp{10m}).
+
+@itemize @bullet
+@item
+The socket is @file{$XDG_RUNTIME_DIR/bobo/bobo.sock}, else
+@file{$XDG_STATE_HOME/bobo/run/bobo.sock}, in a directory with mode 0700. The
+daemon refuses other users and the client checks the daemon's user.
+@item
+Each live fetch gets a fresh browser context. Basic auth credentials travel
+with one request only.
+@item
+@option{-chrome}, @option{-no-sandbox} and @option{-log} apply to
+@option{-serve}. @option{-profile} and @option{-format org} never use the
+daemon.
+@end itemize
+
+The warm daemon keeps its own temporary profile. If a one-shot @option{-dump}
+finds that another local process holds the configured persistent profile, it
+falls back to a temporary profile and prints a note on standard error; pages
+that need sign-in then load signed out. An explicit @option{-profile DIR} or
+@option{-profile default} fails fast instead. Close the other bobo, or pass
+@option{-profile ""}.
+
+@node Exit codes
+@section Exit codes
+@cindex exit codes
+
+@multitable @columnfractions .1 .4 .5
+@headitem Code @tab Meaning @tab Reaction
+@item 0 @tab Success @tab Use the output.
+@item 2 @tab Usage error @tab Fix the flags; the same call fails again.
+@item 3 @tab Load failure, @option{-wait-for} timeout, offline cache miss @tab Read stderr. Retry a timeout once with a longer @option{-timeout}.
+@item 4 @tab No visible content @tab Retry once with @option{-wait-for} or @option{-page}.
+@item 5 @tab Bot check @tab Stop. Do not retry or work around it.
+@end multitable
+
+A batch exits 3 if any URL failed, else 4 if any had no content.
+@option{-dump} never reads or writes the interface's history file.
+
+@node Agent practice
+@section Agent practice
+@cindex coding agents
+@cindex AGENTS.md
+
+Use bobo for pages that need JavaScript and @command{curl} for static pages.
+Paste this into @file{AGENTS.md} or @file{CLAUDE.md}:
+
+@example
+## Reading web pages
+Use `bobo` for pages that need JavaScript. For static pages, use `curl`.
+- Run `bobo -dump -json URL` and parse the JSON.
+- For PDFs, use `-pages N-M` and `-pdf-layout`.
+- Limit `markdown` with `-max-chars N`; resume with `-offset`.
+- Shorten with `-select CSS` or `-links-only`; `-wait-for CSS`.
+- Forms: `-controls`, then `-do 'fill N=TEXT; submit N'`.
+- Exit 4: retry once. Exit 5: stop. Exit 3: read stderr.
+- Basic auth: `BOBO_AUTH_USER` and `BOBO_AUTH_PASS`; never print them.
+@end example
+
+Sign in for dumps with @command{bobo -login URL}, close Chrome, then
+@command{bobo -dump -profile default URL}. Never pass credentials as
+arguments. Run as a non-root user (@pxref{Running as root}).
 
 @node Configuration
 @chapter Configuration
 @cindex configuration
-The TOML configuration file defaults to
-@file{$XDG_CONFIG_HOME/bobo/config.toml}, usually
-@file{~/.config/bobo/config.toml}. Set @code{-config none} to disable it.
-Environment variables override configuration values; command-line flags
-override both. @code{-print-config} shows effective values and their source.
+@cindex config file
+@cindex @option{-print-config}
 
-The @code{[general]} table covers home, width, opener, export directory,
-Org inbox, Emacs client, colors and behavior. @code{[keys]} and its mode
-tables customize key bindings by command ID. @code{[[site]]} defines site
-rules; @code{[diff]} controls diff rendering; @code{[obsidian]} configures
-vault capture. See @file{docs/config.md} for the complete option tables.
+@menu
+* File and precedence::
+* Configuration tables::
+* Environment variables::
+@end menu
+
+@node File and precedence
+@section File and precedence
+
+The TOML file defaults to @file{$XDG_CONFIG_HOME/bobo/config.toml}, or
+@file{~/.config/bobo/config.toml} when that variable is unset or relative.
+@option{-config PATH} or @env{BOBO_CONFIG} picks another file, which must
+exist; @samp{none} turns the file off. A missing default file is not an error.
+@file{contrib/config.example.toml} lists every key with a comment.
+
+A flag beats an environment variable, which beats the file, which beats the
+default; an empty variable counts as unset. @option{-print-config} prints the
+values in use as TOML with a comment naming the source of each (@samp{flag},
+@samp{env NAME}, @samp{config} or @samp{default}) and exits. An invalid value
+is a usage error (exit 2) naming the file and key, such as
+@code{general.width}; an unknown key warns and is ignored. A leading @samp{~/}
+means your home directory in @code{profile}, @code{export_dir} and
+@code{inbox}.
+
+@node Configuration tables
+@section Configuration tables
+@cindex @code{[general]}
+
+@subsection @code{[general]}
+
+@example
+[general]
+home = "home:"            # start page and g h destination
+images = "auto"           # auto, on, off; -images, BOBO_IMAGES
+colors = "auto"           # auto, truecolor, 256, 16, none
+width = 80                # -width
+center = false            # -center, BOBO_CENTER
+profile = ""              # directory, "default", or "" for none
+export_dir = "~/org/web"  # BOBO_EXPORT_DIR
+emacsclient = "emacsclient"   # BOBO_EMACSCLIENT
+org_protocol = "roam-ref"     # or "capture"
+org_protocol_template = "r"
+pdf_layout = false
+opener = "xdg-open"       # for x; BOBO_OPENER
+subscribe = ""            # BOBO_SUBSCRIBE_CMD
+inbox = "~/org/inbox.org"
+inbox_via_emacs = false
+wait_login = "2m"
+terminal_status = true    # reports to supporting terminals
+@end example
+
+Without an @code{opener}, bobo uses @command{rex-open} inside Rex when present;
+elsewhere SSO sign-in uses @command{open} on macOS or @command{xdg-open}, while
+@kbd{x} needs an explicit opener.
+
+@subsection @code{[open]}, @code{[obsidian]} and @code{[diff]}
+
+@example
+[open]
+finder = "fzf --reverse"      # ctrl+o in the open prompt
+
+[obsidian]
+vault = ""                    # -vault, BOBO_OBSIDIAN_VAULT
+folder = "Clippings"          # -vault-folder
+tags = "clippings"            # BOBO_OBSIDIAN_TAGS
+open = "none"                 # none or uri
+
+[diff]
+palette = "red-green"         # or blue-orange
+prose = true
+@end example
+
+@subsection @code{[search]}, @code{[cache]} and @code{[feeds]}
+
+@example
+[search]
+default = "https://html.duckduckgo.com/html/?q=%s"
+
+[search.keywords]
+so = "https://stackoverflow.com/search?q=%s"
+gh = ""                       # remove a built-in
+
+[cache]
+max_age = "30m"               # 1h in the interface, 0 for -dump
+max_size = "200MB"            # KB, MB, GB, KiB, MiB, GiB
+
+[feeds]
+refresh = "30m"
+@end example
+
+@subsection @code{[secrets]} and @code{[sso]}
+
+@example
+[secrets]
+provider = "auto"    # 1password, keepassxc, keepassxc-cli, bitwarden, pass, gopass
+
+[sso]
+local_access = ["https://*.okta.com"]
+@end example
+
+@subsection @code{[commands]}
+@cindex user commands
+@cindex @code{[commands]}
+
+Keys @samp{1} to @samp{9} bind @kbd{! 1} to @kbd{! 9}. Each value is an inline
+table with @code{name} (label in help), @code{run} (required, run with
+@command{sh -c}), @code{input} (@code{text}, @code{selection} or @code{none})
+and @code{interactive} (give the terminal to the command, then redraw).
+@code{@{url@}}, @code{@{title@}} and @code{@{file@}} in @code{run} are replaced
+with values quoted for @command{sh}; do not add quotes. @code{@{file@}} is a
+temporary file holding the input, removed when the command ends.
+
+@example
+[commands]
+1 = @{ name = "speak", run = "piper --output-raw | aplay -r 22050 -f S16_LE", input = "selection" @}
+2 = @{ name = "mpv", run = "mpv @{url@}", input = "none" @}
+3 = @{ name = "edit", run = "$@{EDITOR:-vi@} @{file@}", interactive = true @}
+@end example
+
+@subsection @code{[lsp]} and @code{[forge]}
+@cindex @code{[forge]}
+
+@code{[lsp.LANG]} is described in @ref{Go to definition}. @code{[forge."HOST"]}
+sets @code{type} (@code{github} or @code{forgejo}), @code{token_env} and
+@code{token_command} (a command run without a shell whose output is the
+token). Tokens are read in this order. GitHub: @env{GH_TOKEN} or
+@env{GITHUB_TOKEN} on github.com, @env{GH_ENTERPRISE_TOKEN} or
+@env{GITHUB_ENTERPRISE_TOKEN} elsewhere, then @code{token_env} and
+@code{token_command}, then @command{gh auth token}. Forgejo: @code{token_env}
+and @code{token_command}, then @env{FORGEJO_TOKEN}. Without a token requests
+are anonymous, which works for public repositories on github.com.
+
+@example
+[forge."ghe.example.com"]
+type = "github"
+token_command = ["pass", "show", "ghe/token"]
+@end example
+
+@subsection @code{[[site]]}
+
+Described in @ref{Site rules in the configuration}.
+
+@node Environment variables
+@section Environment variables
+@cindex environment variables
+
+@multitable @columnfractions .38 .62
+@headitem Variable @tab Meaning
+@item @env{BOBO_AUTH_USER}, @env{BOBO_AUTH_PASS} @tab Basic auth for dumps.
+@item @env{BOBO_AUTH_ORIGINS} @tab Exact origins approved for basic auth.
+@item @env{BOBO_CACHE_MAX_SIZE}, @env{BOBO_MAX_AGE} @tab Cache limits.
+@item @env{BOBO_CENTER}, @env{BOBO_COLORS}, @env{BOBO_IMAGES} @tab Display.
+@item @env{BOBO_CHROME}, @env{BOBO_LOG} @tab Browser binary; diagnostics file.
+@item @env{BOBO_CONFIG} @tab Config file or @samp{none}.
+@item @env{BOBO_EMACSCLIENT}, @env{BOBO_EXPORT_DIR}, @env{BOBO_INBOX} @tab Org capture.
+@item @env{BOBO_ORG_FILETAGS}, @env{BOBO_ORG_SETUPFILE} @tab Org export header.
+@item @env{BOBO_ORG_PROTOCOL}, @env{BOBO_ORG_PROTOCOL_TEMPLATE} @tab org-protocol.
+@item @env{BOBO_OBSIDIAN_VAULT}, @env{BOBO_OBSIDIAN_FOLDER}, @env{BOBO_OBSIDIAN_TAGS}, @env{BOBO_OBSIDIAN_OPEN} @tab Obsidian.
+@item @env{BOBO_NOTION_TOKEN}, @env{BOBO_NOTION_DATA_SOURCE}, @env{BOBO_NOTION_TITLE_PROP}, @env{BOBO_NOTION_URL_PROP} @tab Notion.
+@item @env{BOBO_OPENER}, @env{BOBO_SUBSCRIBE_CMD} @tab External commands.
+@item @env{BOBO_PDF_LAYOUT}, @env{BOBO_PDFTOTEXT} @tab PDFs.
+@item @env{BOBO_PRIVATE} @tab @samp{1} or @samp{true}: no history.
+@item @env{BOBO_SEARCH}, @env{BOBO_SECRETS_PROVIDER}, @env{BOBO_WAIT_LOGIN} @tab Search, passwords, sign-in watch.
+@item @env{XDG_CACHE_HOME}, @env{XDG_CONFIG_HOME}, @env{XDG_RUNTIME_DIR}, @env{XDG_STATE_HOME} @tab Base directories.
+@end multitable
+
+bobo sets @env{BOBO_URL} and @env{BOBO_TITLE} for @kbd{|} and
+@code{[commands]}.
 
 @node Keymaps
 @chapter Keymaps
 @cindex keymaps
+@cindex key bindings
+@cindex leader key
+@cindex @option{-keys}
+
+@menu
+* Customizing keys::
+* Migrating from the old keys::
+@end menu
+
+@node Customizing keys
+@section Customizing keys
+
 Press @kbd{?} for the effective key help. The command palette opens with
-@kbd{:} or @kbd{,,}. Key bindings can be changed in the configuration by
-command ID; @code{-keys} prints the effective bindings and @code{-keys -json}
-prints JSON. The following generated reference documents the default keys.
+@kbd{:} or @kbd{, ,}. @option{bobo -keys} prints the effective bindings by mode
+with command IDs, and @option{-keys -json} prints one object with the
+@code{leader} and a @code{modes} table. Bind keys to command IDs in
+@code{[keys]}:
+
+@example
+[keys]
+leader = ","
+
+[keys.normal]
+"<leader>n" = "tab.new"
+"z" = "none"
+"ctrl+n" = "tab.next"
+
+[keys.visual]
+"ctrl+y" = "visual.copy"
+@end example
+
+The leader is one key other than @kbd{ctrl+c} or @kbd{esc}, which cancel. Use
+@code{<leader>} in sequences; changing it moves the built-in leader groups too,
+including the double leader for the palette. Key names use Bubble Tea
+spellings such as @samp{ctrl+n}, @samp{shift+tab}, @samp{esc} and @samp{space}.
+Write compact sequences like @samp{gd} or separate strokes with spaces.
+Uppercase letters and @samp{shift+letter} can be distinct in terminal input.
+
+A binding replaces the assignment for the same sequence in that mode, and
+@samp{"none"} removes one. Unbinding @samp{"R"} also frees @samp{shift+r}. The
+mode tables are @code{normal}, @code{visual}, @code{follow}, @code{info} and
+@code{help}; @code{diff}, @code{pr} and @code{feeds} inherit @code{normal} and
+add their own. Unknown modes or command IDs, malformed key names, and new
+overlaps between a binding and a longer sequence are configuration errors. To
+add another normal-mode sequence beginning with @kbd{g}, first unbind the
+single @kbd{g}.
+
+If a key does not continue a pending leader sequence, bobo shows an
+@samp{unknown sequence} hint and consumes it. @kbd{esc} clears the sequence.
+
+@node Migrating from the old keys
+@section Migrating from the old keys
+@cindex migrating keys
+@cindex old keys
+
+In 0.7.0 the specialist integrations moved from single keys to groups under
+the leader: @kbd{, o} is Org, @kbd{, e} sends elsewhere, @kbd{, g} is local
+Git, @kbd{, a} is sign-in and @kbd{, p} handles the page. The old single keys
+are retired and do nothing unless you bind them yourself. The mapping from each
+old key to its new sequence, and a block of configuration that restores the old
+keys, are in the ``Migrating from the old keys'' section of
+@file{docs/config.md}.
 
 @include keys.texi
+
+@node Emacs integration
+@chapter Emacs integration
+@cindex Emacs
+@cindex @file{bobo.el}
+@cindex @code{bobo-info}
+@cindex browse-url
+
+@file{contrib/emacs/bobo.el} reads pages in an Emacs buffer. It needs Emacs 29
+or later and works in @command{emacs -nw}. It calls @command{bobo -dump -json}
+asynchronously and shows the @code{text} field in a read-only @file{*bobo*}
+buffer; it does not render HTML.
+
+@example
+(use-package bobo
+  :load-path "~/src/bobo/contrib/emacs"
+  :commands (bobo bobo-serve bobo-browse-url)
+  :custom
+  (bobo-executable "bobo")
+  (bobo-capture-directory "~/notes/web/"))
+
+;; Open browse-url and Org links in bobo:
+(setq browse-url-browser-function #'bobo-browse-url)
+@end example
+
+@table @asis
+@item @kbd{M-x bobo}
+Read a URL or search.
+@item @kbd{RET}, mouse-1
+Follow the link at point (@code{bobo-follow}). @kbd{TAB} and @kbd{S-TAB} move
+between links.
+@item @kbd{l}, @kbd{r}
+History back and forward.
+@item @kbd{g}
+Reload.
+@item @kbd{o}
+Open another URL or search.
+@item @kbd{&}
+Open the link at point, or the page, with @code{browse-url-default-browser}.
+@item @kbd{c}
+Save the page as an Org file (@code{bobo-capture}).
+@item @kbd{t}, @kbd{M-x bobo-later}
+Add the link, URL or page to the interface's tour.
+@item @kbd{M-x bobo-serve}
+Start the warm browser daemon; later fetches use it.
+@item @kbd{M-x bobo-info}
+Open this manual. It adds @file{~/.local/share/info} to
+@code{Info-directory-list} when @file{bobo.info} is there.
+@end table
+
+Capture runs @command{bobo -dump -format org}. The output carries @code{:ID:}
+and @code{:ROAM_REFS:}, and Emacs saves it as @file{YYYYMMDD-slug.org}: in
+@code{org-roam-directory} with the database updated when org-roam is loaded,
+otherwise in @code{bobo-capture-directory}. Set @env{BOBO_ORG_FILETAGS} and
+@env{BOBO_ORG_SETUPFILE} in Emacs's environment to change the header. Exit 3
+shows ``page failed to load'' with stderr, exit 4 ``no visible content'', and
+exit 5 ``bot check''; bobo does not work around the check.
+
+@file{contrib/nvim} provides a Neovim 0.10+ plugin with page buffers and a
+@code{:BoboTerm} command.
 
 @node Concept index
 @unnumbered Concept index
