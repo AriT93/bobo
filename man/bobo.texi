@@ -1,0 +1,286 @@
+\input texinfo
+@setfilename bobo.info
+@settitle bobo manual
+@documentencoding UTF-8
+@dircategory Internet
+@direntry
+* bobo: (bobo).             Read web pages in the terminal.
+@end direntry
+
+@node Top
+@top bobo manual
+
+bobo is a keyboard-driven terminal browser. JavaScript runs in headless
+Chromium, and Readability extracts the article. This manual describes the
+interactive reader, document formats, integrations, command line and
+configuration.
+
+@menu
+* Overview::
+* Installing::
+* Getting started::
+* Reading and navigation::
+* Links and following::
+* Tabs::
+* History::
+* Tour and read later::
+* Search::
+* Visual mode and copying::
+* Export and capture::
+* Feeds::
+* Forms::
+* Source::
+* Site rules::
+* Command line and agents::
+* Configuration::
+* Keymaps::
+* Key index::
+* Concept index::
+@end menu
+
+@node Overview
+@chapter Overview
+@cindex reader mode
+@cindex terminal browser
+bobo reads web pages in a terminal. It uses Chromium for JavaScript pages,
+then extracts readable text. Page view retains links and controls; source,
+Markdown, Org, PDF, diff and man-page documents have dedicated readers.
+
+Use bobo in a terminal or over SSH. It does not need a display for ordinary
+reading. Some features launch visible Chrome, Emacs, password managers or an
+external opener.
+
+@node Installing
+@chapter Installing
+@cindex installation
+Install a release package or build with Go 1.26 or later. Runtime use needs
+Chromium or Chrome. PDF support needs Poppler utilities. Man pages can be
+formatted with mandoc or groff.
+
+After installing the executable, run @command{bobo -install-info} to install
+the Info manual in @file{~/.local/share/info}. Then run @command{info bobo}.
+The man page can be installed with @command{bobo -install-man}.
+
+Debian and RPM packages install compressed manuals in the system manual
+directories. macOS installs under @file{/usr/local/share}. Release archives
+include @file{bobo.info} and @file{bobo.1}.
+
+@node Getting started
+@chapter Getting started
+@cindex opening pages
+Run @command{bobo URL} to read a page, @command{bobo README.md} for a local
+document, or @command{bobo rust borrow checker} to search. With no argument,
+bobo opens its home page. Press @kbd{o} to enter a URL, file, host or search.
+Press @kbd{?} to see the current keys and @kbd{q} to quit.
+
+The basic movement keys are @kbd{j} and @kbd{k} to scroll, @kbd{space} and
+@kbd{b} to page, @kbd{H} and @kbd{L} to move through history, and @kbd{/} to
+search the current page.
+
+@node Reading and navigation
+@chapter Reading and navigation
+@cindex reader view
+@cindex page view
+The reader view presents extracted article text. Press @kbd{r} to switch to
+page view, which is useful for search results, indexes and forms. Press
+@kbd{R} to fetch a fresh page. @kbd{c} centers the text column. @kbd{+},
+@kbd{-} and @kbd{=} adjust its width.
+
+@kbd{U} (leader sequence @kbd{, p u}) opens the response source; @kbd{\\}
+toggles between source and the captured DOM. The open prompt accepts
+@code{view-source:URL}. Markdown and Org files are rendered as documents;
+source code has line numbers and syntax highlighting. Press @kbd{r} in source
+to toggle the source view.
+
+The status line can show the URL, reading position, queued tour count, and
+page state. @kbd{i} opens page information. @xref{Keymaps}.
+
+@node Links and following
+@chapter Links and following
+@cindex links
+Type a displayed link number to follow it. Press @kbd{f} to filter links by
+text, then select a result. @kbd{enter} follows the selected link. @kbd{y}
+copies a link or page URL, and @kbd{x} opens it with the configured external
+opener.
+
+Following a link from a web page to a local file or non-web scheme asks for
+confirmation and shows the resolved destination. Typed targets, bookmarks
+and history entries are opened directly. Internal @code{file:}, @code{id:},
+@code{home:}, @code{bookmarks:} and @code{feeds:} URLs open bobo views.
+
+@node Tabs
+@chapter Tabs
+@cindex tabs
+Press @kbd{ctrl+t} for a tab, @kbd{z} and @kbd{Z} to switch, and @kbd{alt+1}
+through @kbd{alt+9} to select by number. @kbd{I} opens the selected link in a
+background tab. @kbd{d} closes the current tab and @kbd{u} reopens the last
+closed tab.
+
+@node History
+@chapter History, bookmarks and home
+@cindex history
+@cindex bookmarks
+The home page summarizes bookmarks, unread feeds, tour items and recent
+history. @kbd{gh} returns home. Press @kbd{*} to toggle a bookmark;
+@code{bookmarks:} lists them. History restores pages near where you stopped.
+The @code{-private} flag disables history reads and writes.
+
+@node Tour and read later
+@chapter Tour and read later
+@cindex read later
+The tour is a read-later queue, oldest first. Press @kbd{t}, then enter link
+numbers or ranges (for example @code{3}, @code{3-5}, @code{3,7}, or @code{*}).
+Press @kbd{.} to open and remove the next item. The @code{-later URL...}
+command adds pages without loading them; @code{-tour} starts at the next item.
+
+@node Search
+@chapter Search
+@cindex search
+Press @kbd{/} to find text on the page; @kbd{n} and @kbd{N} move between
+matches. The open prompt treats ordinary words as a search. Built-in keyword
+prefixes include @code{ddg:}, @code{wk:}, @code{gh:} and @code{go:}; users can
+configure additional keywords.
+
+@node Visual mode and copying
+@chapter Visual mode and copying
+@cindex visual selection
+Press @kbd{v} to show the cursor, then @kbd{v} to begin character selection
+or @kbd{V} to select whole lines. Move with arrows, @kbd{h}/@kbd{j}/@kbd{k}/@kbd{l},
+or word keys. Press @kbd{y} to copy plain text, @kbd{Y} for an Org quote,
+@kbd{M} for Markdown, or @kbd{a} (leader @kbd{, o i}) to append to the Org
+inbox. Copies use OSC 52. Numbered link markers are omitted unless
+@code{-yank-markers} was given.
+
+@node Export and capture
+@chapter Export and capture
+@cindex Org export
+@cindex org-roam
+@cindex Obsidian
+@cindex Notion
+@cindex inbox
+The @kbd{, o e} command exports the current view as an Org file. It includes
+an ID, source URL, title and known page metadata. @kbd{, o o} also opens the
+file in Emacs. @code{-dump -format org} writes an export; @code{-capture}
+opens it.
+
+Exports use the configured export directory. Web exports include
+@code{:ROAM_REFS:}, allowing org-roam to associate notes with pages. The
+Emacs package can capture into org-roam and update its database.
+
+Visual @kbd{, o i} appends a quote to the Org inbox. Set
+@code{inbox_via_emacs = true} to append through emacsclient so an open buffer
+stays current. @kbd{, e o} saves a Markdown clip to an Obsidian vault. Page
+and selection commands can send content to Notion after confirmation; dump
+mode's experimental @code{-notion} option also requires confirmation.
+
+@node Feeds
+@chapter Feeds
+@cindex RSS
+@cindex Atom
+@cindex JSON Feed
+Use @code{-feeds} to open the feed reader. Subscribe from page information,
+or use the configured subscribe command. @code{-feeds-import FILE} and
+@code{-feeds-export} import and export OPML. @code{-dump feeds:} prints unread
+entries and supports @code{-json}.
+
+@node Forms
+@chapter Forms, sign-in and password managers
+@cindex forms
+@cindex password manager
+Page view exposes numbered links and form controls. In the TUI, prompts accept
+typing and paste; @kbd{enter} submits, and @kbd{ctrl+s} fills without
+submitting. @kbd{, a b} signs in using visible Chrome on the persistent
+profile. @kbd{, a p} uses the configured password manager. Supported
+providers include 1Password, KeePassXC, Bitwarden, pass and gopass.
+
+For scripted interaction, @code{-dump -controls} lists controls and
+@code{-do} runs fill, select, check, click, submit and wait actions. Password
+fields refuse ordinary fill actions. Basic-auth credentials belong in the
+environment, not command arguments; HTTPS is required except for loopback.
+
+@node Source
+@chapter Source, Git and forge pages
+@cindex source code
+@cindex Git
+@cindex pull requests
+Source files show line numbers and syntax highlighting. In a local source
+file, @kbd{gd} asks the language server for a definition and @kbd{gr} lists
+references. @kbd{H} returns.
+
+Use @code{git:HEAD}, @code{git:SHA} or @code{git:BASE..HEAD} to inspect local
+Git commits and ranges. @kbd{, g d} opens working changes or file history;
+@kbd{, g l} opens file history. GitHub and Forgejo pull request, commit and
+compare pages render as diffs. bobo uses read-only Git operations and does
+not post reviews or comments.
+
+Diff navigation includes @kbd{]]}/@kbd{[[} for files, @kbd{@}}/@kbd{@{} for
+hunks, @kbd{F} to filter files, @kbd{s} to switch layout and @kbd{W} to hide
+whitespace-only changes.
+
+@node Site rules
+@chapter Site rules, cache and offline
+@cindex site rules
+@cindex cache
+@cindex offline
+Configuration site rules can rewrite URLs, choose reader or page view, wait
+for a selector, enable live updates and filter content. The first matching
+rule applies; explicit command-line options override matching settings.
+
+Eligible captured pages are stored on disk. @code{-max-age} reuses recent
+captures; @code{-offline} reads only the cache; @code{-no-cache} disables
+cache access. @code{-archive auto} tries the Wayback Machine after a failed,
+missing or empty page. Profile sessions and authenticated pages are excluded
+from the cache.
+
+@node Command line and agents
+@chapter Command line and agents
+@cindex command line
+@cindex agents
+@code{-dump URL} renders to stdout without the TUI. Formats include plain,
+Markdown, HTML, Org and Obsidian. @code{-json} emits structured metadata;
+@code{-links}, @code{-controls}, @code{-select}, @code{-wait-for},
+@code{-max-chars} and @code{-offset} support focused, paged extraction.
+Multiple URLs can be passed as arguments or read with @code{-urls-from FILE}.
+
+@code{-serve} starts a warm browser daemon for repeated dumps. Agent-oriented
+flags include @code{-timeout}, @code{-wait-login}, @code{-archive},
+@code{-offline}, @code{-profile} and @code{-no-serve}. Exit status 2 means a
+usage error; 3 means a load error; 4 means no visible content; 5 means a bot
+check, which should not be bypassed.
+
+@code{-info} prints this manual as plain text. @code{-install-info} installs
+the Info file for @command{info bobo}; @code{-info-dir DIR} chooses a custom
+installation directory. @code{-install-man} and @code{-man-dir DIR} install
+the man page.
+
+@node Configuration
+@chapter Configuration
+@cindex configuration
+The TOML configuration file defaults to
+@file{$XDG_CONFIG_HOME/bobo/config.toml}, usually
+@file{~/.config/bobo/config.toml}. Set @code{-config none} to disable it.
+Environment variables override configuration values; command-line flags
+override both. @code{-print-config} shows effective values and their source.
+
+The @code{[general]} table covers home, width, opener, export directory,
+Org inbox, Emacs client, colors and behavior. @code{[keys]} and its mode
+tables customize key bindings by command ID. @code{[[site]]} defines site
+rules; @code{[diff]} controls diff rendering; @code{[obsidian]} configures
+vault capture. See @file{docs/config.md} for the complete option tables.
+
+@node Keymaps
+@chapter Keymaps
+@cindex keymaps
+Press @kbd{?} for the effective key help. The command palette opens with
+@kbd{:} or @kbd{,,}. Key bindings can be changed in the configuration by
+command ID; @code{-keys} prints the effective bindings and @code{-keys -json}
+prints JSON. The following generated reference documents the default keys.
+
+@include keys.texi
+
+@node Concept index
+@unnumbered Concept index
+@printindex cp
+@printindex fn
+@printindex ky
+@bye

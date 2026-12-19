@@ -1,0 +1,666 @@
+bobo manual
+***********
+
+bobo is a keyboard-driven terminal browser.  JavaScript runs in headless
+Chromium, and Readability extracts the article.  This manual describes
+the interactive reader, document formats, integrations, command line and
+configuration.
+
+1 Overview
+**********
+
+bobo reads web pages in a terminal.  It uses Chromium for JavaScript
+pages, then extracts readable text.  Page view retains links and
+controls; source, Markdown, Org, PDF, diff and man-page documents have
+dedicated readers.
+
+   Use bobo in a terminal or over SSH. It does not need a display for
+ordinary reading.  Some features launch visible Chrome, Emacs, password
+managers or an external opener.
+
+2 Installing
+************
+
+Install a release package or build with Go 1.26 or later.  Runtime use
+needs Chromium or Chrome.  PDF support needs Poppler utilities.  Man
+pages can be formatted with mandoc or groff.
+
+   After installing the executable, run ‘bobo -install-info’ to install
+the Info manual in ‘~/.local/share/info’.  Then run ‘info bobo’.  The
+man page can be installed with ‘bobo -install-man’.
+
+   Debian and RPM packages install compressed manuals in the system
+manual directories.  macOS installs under ‘/usr/local/share’.  Release
+archives include ‘bobo.info’ and ‘bobo.1’.
+
+3 Getting started
+*****************
+
+Run ‘bobo URL’ to read a page, ‘bobo README.md’ for a local document, or
+‘bobo rust borrow checker’ to search.  With no argument, bobo opens its
+home page.  Press ‘o’ to enter a URL, file, host or search.  Press ‘?’
+to see the current keys and ‘q’ to quit.
+
+   The basic movement keys are ‘j’ and ‘k’ to scroll, ‘space’ and ‘b’ to
+page, ‘H’ and ‘L’ to move through history, and ‘/’ to search the current
+page.
+
+4 Reading and navigation
+************************
+
+The reader view presents extracted article text.  Press ‘r’ to switch to
+page view, which is useful for search results, indexes and forms.  Press
+‘R’ to fetch a fresh page.  ‘c’ centers the text column.  ‘+’, ‘-’ and
+‘=’ adjust its width.
+
+   ‘U’ (leader sequence ‘, p u’) opens the response source; ‘\\’ toggles
+between source and the captured DOM. The open prompt accepts
+‘view-source:URL’.  Markdown and Org files are rendered as documents;
+source code has line numbers and syntax highlighting.  Press ‘r’ in
+source to toggle the source view.
+
+   The status line can show the URL, reading position, queued tour
+count, and page state.  ‘i’ opens page information.  See Keymaps.
+
+5 Links and following
+*********************
+
+Type a displayed link number to follow it.  Press ‘f’ to filter links by
+text, then select a result.  ‘enter’ follows the selected link.  ‘y’
+copies a link or page URL, and ‘x’ opens it with the configured external
+opener.
+
+   Following a link from a web page to a local file or non-web scheme
+asks for confirmation and shows the resolved destination.  Typed
+targets, bookmarks and history entries are opened directly.  Internal
+‘file:’, ‘id:’, ‘home:’, ‘bookmarks:’ and ‘feeds:’ URLs open bobo views.
+
+6 Tabs
+******
+
+Press ‘ctrl+t’ for a tab, ‘z’ and ‘Z’ to switch, and ‘alt+1’ through
+‘alt+9’ to select by number.  ‘I’ opens the selected link in a
+background tab.  ‘d’ closes the current tab and ‘u’ reopens the last
+closed tab.
+
+7 History, bookmarks and home
+*****************************
+
+The home page summarizes bookmarks, unread feeds, tour items and recent
+history.  ‘gh’ returns home.  Press ‘*’ to toggle a bookmark;
+‘bookmarks:’ lists them.  History restores pages near where you stopped.
+The ‘-private’ flag disables history reads and writes.
+
+8 Tour and read later
+*********************
+
+The tour is a read-later queue, oldest first.  Press ‘t’, then enter
+link numbers or ranges (for example ‘3’, ‘3-5’, ‘3,7’, or ‘*’).  Press
+‘.’ to open and remove the next item.  The ‘-later URL...’ command adds
+pages without loading them; ‘-tour’ starts at the next item.
+
+9 Search
+********
+
+Press ‘/’ to find text on the page; ‘n’ and ‘N’ move between matches.
+The open prompt treats ordinary words as a search.  Built-in keyword
+prefixes include ‘ddg:’, ‘wk:’, ‘gh:’ and ‘go:’; users can configure
+additional keywords.
+
+10 Visual mode and copying
+**************************
+
+Press ‘v’ to show the cursor, then ‘v’ to begin character selection or
+‘V’ to select whole lines.  Move with arrows, ‘h’/‘j’/‘k’/‘l’, or word
+keys.  Press ‘y’ to copy plain text, ‘Y’ for an Org quote, ‘M’ for
+Markdown, or ‘a’ (leader ‘, o i’) to append to the Org inbox.  Copies
+use OSC 52.  Numbered link markers are omitted unless ‘-yank-markers’
+was given.
+
+11 Export and capture
+*********************
+
+The ‘, o e’ command exports the current view as an Org file.  It
+includes an ID, source URL, title and known page metadata.  ‘, o o’ also
+opens the file in Emacs.  ‘-dump -format org’ writes an export;
+‘-capture’ opens it.
+
+   Exports use the configured export directory.  Web exports include
+‘:ROAM_REFS:’, allowing org-roam to associate notes with pages.  The
+Emacs package can capture into org-roam and update its database.
+
+   Visual ‘, o i’ appends a quote to the Org inbox.  Set
+‘inbox_via_emacs = true’ to append through emacsclient so an open buffer
+stays current.  ‘, e o’ saves a Markdown clip to an Obsidian vault.
+Page and selection commands can send content to Notion after
+confirmation; dump mode's experimental ‘-notion’ option also requires
+confirmation.
+
+12 Feeds
+********
+
+Use ‘-feeds’ to open the feed reader.  Subscribe from page information,
+or use the configured subscribe command.  ‘-feeds-import FILE’ and
+‘-feeds-export’ import and export OPML. ‘-dump feeds:’ prints unread
+entries and supports ‘-json’.
+
+13 Forms, sign-in and password managers
+***************************************
+
+Page view exposes numbered links and form controls.  In the TUI, prompts
+accept typing and paste; ‘enter’ submits, and ‘ctrl+s’ fills without
+submitting.  ‘, a b’ signs in using visible Chrome on the persistent
+profile.  ‘, a p’ uses the configured password manager.  Supported
+providers include 1Password, KeePassXC, Bitwarden, pass and gopass.
+
+   For scripted interaction, ‘-dump -controls’ lists controls and ‘-do’
+runs fill, select, check, click, submit and wait actions.  Password
+fields refuse ordinary fill actions.  Basic-auth credentials belong in
+the environment, not command arguments; HTTPS is required except for
+loopback.
+
+14 Source, Git and forge pages
+******************************
+
+Source files show line numbers and syntax highlighting.  In a local
+source file, ‘gd’ asks the language server for a definition and ‘gr’
+lists references.  ‘H’ returns.
+
+   Use ‘git:HEAD’, ‘git:SHA’ or ‘git:BASE..HEAD’ to inspect local Git
+commits and ranges.  ‘, g d’ opens working changes or file history; ‘, g
+l’ opens file history.  GitHub and Forgejo pull request, commit and
+compare pages render as diffs.  bobo uses read-only Git operations and
+does not post reviews or comments.
+
+   Diff navigation includes ‘]]’/‘[[’ for files, ‘}’/‘{’ for hunks, ‘F’
+to filter files, ‘s’ to switch layout and ‘W’ to hide whitespace-only
+changes.
+
+15 Site rules, cache and offline
+********************************
+
+Configuration site rules can rewrite URLs, choose reader or page view,
+wait for a selector, enable live updates and filter content.  The first
+matching rule applies; explicit command-line options override matching
+settings.
+
+   Eligible captured pages are stored on disk.  ‘-max-age’ reuses recent
+captures; ‘-offline’ reads only the cache; ‘-no-cache’ disables cache
+access.  ‘-archive auto’ tries the Wayback Machine after a failed,
+missing or empty page.  Profile sessions and authenticated pages are
+excluded from the cache.
+
+16 Command line and agents
+**************************
+
+‘-dump URL’ renders to stdout without the TUI. Formats include plain,
+Markdown, HTML, Org and Obsidian.  ‘-json’ emits structured metadata;
+‘-links’, ‘-controls’, ‘-select’, ‘-wait-for’, ‘-max-chars’ and
+‘-offset’ support focused, paged extraction.  Multiple URLs can be
+passed as arguments or read with ‘-urls-from FILE’.
+
+   ‘-serve’ starts a warm browser daemon for repeated dumps.
+Agent-oriented flags include ‘-timeout’, ‘-wait-login’, ‘-archive’,
+‘-offline’, ‘-profile’ and ‘-no-serve’.  Exit status 2 means a usage
+error; 3 means a load error; 4 means no visible content; 5 means a bot
+check, which should not be bypassed.
+
+   ‘-info’ prints this manual as plain text.  ‘-install-info’ installs
+the Info file for ‘info bobo’; ‘-info-dir DIR’ chooses a custom
+installation directory.  ‘-install-man’ and ‘-man-dir DIR’ install the
+man page.
+
+17 Configuration
+****************
+
+The TOML configuration file defaults to
+‘$XDG_CONFIG_HOME/bobo/config.toml’, usually
+‘~/.config/bobo/config.toml’.  Set ‘-config none’ to disable it.
+Environment variables override configuration values; command-line flags
+override both.  ‘-print-config’ shows effective values and their source.
+
+   The ‘[general]’ table covers home, width, opener, export directory,
+Org inbox, Emacs client, colors and behavior.  ‘[keys]’ and its mode
+tables customize key bindings by command ID. ‘[[site]]’ defines site
+rules; ‘[diff]’ controls diff rendering; ‘[obsidian]’ configures vault
+capture.  See ‘docs/config.md’ for the complete option tables.
+
+18 Keymaps
+**********
+
+Press ‘?’ for the effective key help.  The command palette opens with
+‘:’ or ‘,,’.  Key bindings can be changed in the configuration by
+command ID; ‘-keys’ prints the effective bindings and ‘-keys -json’
+prints JSON. The following generated reference documents the default
+keys.
+
+19 Key index
+************
+
+19.1 Help
+=========
+
+, ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :
+     open command palette (palette.open).
+q
+     quit (app.quit).
+, ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?
+     toggle key help (help.toggle).
+
+19.2 Diff
+=========
+
+[diff] F
+     filter files (diff.filter).
+[diff] ] ]
+     next file (diff.next-file).
+[diff] }
+     next hunk (diff.next-hunk).
+[diff] [ [
+     previous file (diff.previous-file).
+[diff] {
+     previous hunk (diff.previous-hunk).
+[diff] s
+     toggle split layout (diff.layout).
+[diff] W
+     toggle whitespace changes (diff.whitespace).
+
+19.3 Links
+==========
+
+y
+     copy link or page URL (link.copy).
+0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f
+     follow by number or filter (link.follow).
+[feed reader] enter, [follow prompt] enter, enter
+     open selected link (link.open).
+x
+     open with external opener (link.external).
+[diff] ], ], tab
+     select next link (link.next).
+[, [diff] [, shift+tab
+     select previous link (link.previous).
+
+19.4 Feeds
+==========
+
+[feed reader] M
+     mark shown entries read (feed.read-all).
+[feed reader] R
+     refresh subscriptions (feed.refresh).
+[feed reader] m
+     toggle entry read state (feed.read).
+[feed reader] r
+     toggle raw feed source (feed.raw).
+
+19.5 View
+=========
+
+R
+     fetch fresh page (view.refresh).
+ctrl+d
+     half page down (view.half-down).
+ctrl+u
+     half page up (view.half-up).
+-
+     narrow text (view.width-less).
+, p u
+     open served source (view.source).
+, [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space
+     page down (view.page-down).
+[page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup
+     page up (view.page-up).
+=
+     reset text width (view.width-reset).
+[feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j
+     scroll down (view.scroll-down).
+[feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up
+     scroll up (view.scroll-up).
+c
+     toggle centered text (view.center).
+, p t
+     toggle live updates (view.live).
+r
+     toggle reader and page view (view.toggle).
+\
+     toggle source view (view.source-toggle).
++
+     widen text (view.width-more).
+
+19.6 Tabs
+=========
+
+d
+     close tab (tab.close).
+z
+     next tab (tab.next).
+ctrl+t
+     open a new tab (tab.new).
+I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter
+     open selected link in background tab (tab.background).
+Z
+     previous tab (tab.previous).
+u
+     reopen closed tab (tab.reopen).
+alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9
+     select tab by number (tab.select).
+
+19.7 Visual
+===========
+
+[visual] , e n
+     Send selection to Notion (selection.notion).
+[visual] M
+     copy Markdown quote (visual.copy-markdown).
+[visual] Y
+     copy Org quote (visual.copy-org).
+[visual] y
+     copy selection (visual.copy).
+[follow prompt] esc, [visual] esc
+     exit visual mode (visual.exit).
+[visual] b, [visual] e, [visual] w
+     move by word (visual.word).
+[follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j
+     move cursor down (visual.move-down).
+[visual] h, [visual] left
+     move cursor left (visual.move-left).
+[visual] l, [visual] right
+     move cursor right (visual.move-right).
+[follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up
+     move cursor up (visual.move-up).
+[visual] $, [visual] 0
+     move to line edge (visual.edge).
+[visual] V
+     select whole lines (visual.select-lines).
+[visual] v
+     show visual cursor (visual.cursor).
+
+19.8 Navigation
+===============
+
+] ]
+     follow next page (nav.next-page).
+[ [
+     follow previous page (nav.previous-page).
+H, alt+left, backspace
+     go back (nav.back).
+L, alt+right
+     go forward (nav.forward).
+G, [page info] G, [page info] end, [visual] G, end
+     go to bottom (nav.bottom).
+g h
+     go to home page (nav.home).
+[page info] g, [page info] home, [visual] g g, g, g g, home
+     go to top (nav.top).
+o
+     open URL, file, or search (nav.open).
+O, ctrl+l
+     open with current URL (nav.open-current).
+
+19.9 Page info
+==============
+
+[page info] enter, [page info] esc, [page info] i, [page info] q
+     close page information (page.info-close).
+[page info] y
+     copy feed URL (page.feed-copy).
+[page info] s
+     run subscribe command (page.feed-command).
+i
+     show page information (page.info).
+[page info] a
+     subscribe to feed (page.feed-add).
+
+19.10 Pull requests
+===================
+
+[PR] X
+     hand off pull request review (pr.review).
+[PR] J
+     next pull request commit (pr.next-commit).
+[PR] p
+     pick changes or version (pr.pick).
+[PR] K
+     previous pull request commit (pr.previous-commit).
+
+19.11 Commands
+==============
+
+! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9
+     run configured command slot (command.slot).
+
+19.12 Bookmarks
+===============
+
+*
+     toggle bookmark (page.bookmark).
+
+19.13 Login
+===========
+
+, a b
+     sign in in visible browser (auth.visible-browser).
+, a p
+     sign in with password manager (auth.password-manager).
+
+19.14 Page
+==========
+
+, e o
+     Save page to Obsidian (page.obsidian).
+, e n
+     Send page to Notion (page.notion).
+, p a
+     open Wayback copy (archive.open).
+|
+     pipe view to command (page.pipe).
+, p s
+     save captured DOM (page.save-source).
+
+19.15 Git
+=========
+
+, g d
+     show local changes (git.changes).
+, g l
+     show local file history (git.history).
+
+19.16 Org
+=========
+
+[visual] , o i
+     append to inbox (org.inbox).
+, o o
+     export and open in Emacs (org.export-open).
+, o e
+     export view as Org (org.export).
+, o c, [visual] , o c
+     send to org-protocol (org.protocol).
+
+19.17 Tour
+==========
+
+.
+     open next tour item (tour.next).
+t
+     queue links for later (tour.queue).
+
+19.18 Find
+==========
+
+/, [visual] /
+     find on page (find.open).
+[visual] n, n
+     next match (find.next).
+N, [visual] N
+     previous match (find.previous).
+
+19.19 Source
+============
+
+[visual] g d, g d
+     go to source definition (source.definition).
+[visual] g b
+     show line history (source.blame).
+[visual] g r, g r
+     show source references (source.references).
+
+Concept index
+*************
+
+* Menu:
+
+* agents:                                Command line and agents.
+                                                              (line 195)
+* Atom:                                  Feeds.               (line 141)
+* bookmarks:                             History.             (line  88)
+* cache:                                 Site rules.          (line 181)
+* command line:                          Command line and agents.
+                                                              (line 195)
+* configuration:                         Configuration.       (line 215)
+* forms:                                 Forms.               (line 149)
+* Git:                                   Source.              (line 164)
+* history:                               History.             (line  88)
+* inbox:                                 Export and capture.  (line 122)
+* installation:                          Installing.          (line  23)
+* JSON Feed:                             Feeds.               (line 141)
+* key index:                             Key index.           (line 239)
+* keymaps:                               Keymaps.             (line 230)
+* links:                                 Links and following. (line  67)
+* Notion:                                Export and capture.  (line 122)
+* Obsidian:                              Export and capture.  (line 122)
+* offline:                               Site rules.          (line 181)
+* opening pages:                         Getting started.     (line  38)
+* Org export:                            Export and capture.  (line 122)
+* org-roam:                              Export and capture.  (line 122)
+* page view:                             Reading and navigation.
+                                                              (line  50)
+* password manager:                      Forms.               (line 149)
+* pull requests:                         Source.              (line 164)
+* read later:                            Tour and read later. (line  96)
+* reader mode:                           Overview.            (line  11)
+* reader view:                           Reading and navigation.
+                                                              (line  50)
+* RSS:                                   Feeds.               (line 141)
+* search:                                Search.              (line 104)
+* site rules:                            Site rules.          (line 181)
+* source code:                           Source.              (line 164)
+* tabs:                                  Tabs.                (line  80)
+* terminal browser:                      Overview.            (line  11)
+* visual selection:                      Visual mode and copying.
+                                                              (line 112)
+
+* Menu:
+
+* -:                                     Key index.           (line 304)
+* , ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :: Key index.
+                                                              (line 242)
+* , ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?: Key index.
+                                                              (line 246)
+* , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space: Key index.
+                                                              (line 308)
+* , a b:                                 Key index.           (line 440)
+* , a p:                                 Key index.           (line 442)
+* , e n:                                 Key index.           (line 450)
+* , e o:                                 Key index.           (line 448)
+* , g d:                                 Key index.           (line 462)
+* , g l:                                 Key index.           (line 464)
+* , o c, [visual] , o c:                 Key index.           (line 476)
+* , o e:                                 Key index.           (line 474)
+* , o o:                                 Key index.           (line 472)
+* , p a:                                 Key index.           (line 452)
+* , p s:                                 Key index.           (line 456)
+* , p t:                                 Key index.           (line 320)
+* , p u:                                 Key index.           (line 306)
+* ! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9: Key index.
+                                                              (line 428)
+* .:                                     Key index.           (line 482)
+* [ [:                                   Key index.           (line 382)
+* [, [diff] [, shift+tab:                Key index.           (line 280)
+* [diff] [ [:                            Key index.           (line 258)
+* [diff] ] ]:                            Key index.           (line 254)
+* [diff] ], ], tab:                      Key index.           (line 278)
+* [diff] {:                              Key index.           (line 260)
+* [diff] }:                              Key index.           (line 256)
+* [diff] F:                              Key index.           (line 252)
+* [diff] s:                              Key index.           (line 262)
+* [diff] W:                              Key index.           (line 264)
+* [feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j: Key index.
+                                                              (line 314)
+* [feed reader] enter, [follow prompt] enter, enter: Key index.
+                                                              (line 274)
+* [feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up: Key index.
+                                                              (line 316)
+* [feed reader] M:                       Key index.           (line 286)
+* [feed reader] m:                       Key index.           (line 290)
+* [feed reader] R:                       Key index.           (line 288)
+* [feed reader] r:                       Key index.           (line 292)
+* [follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j: Key index.
+                                                              (line 362)
+* [follow prompt] esc, [visual] esc:     Key index.           (line 358)
+* [follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up: Key index.
+                                                              (line 368)
+* [page info] a:                         Key index.           (line 410)
+* [page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup: Key index.
+                                                              (line 310)
+* [page info] enter, [page info] esc, [page info] i, [page info] q: Key index.
+                                                              (line 402)
+* [page info] g, [page info] home, [visual] g g, g, g g, home: Key index.
+                                                              (line 392)
+* [page info] s:                         Key index.           (line 406)
+* [page info] y:                         Key index.           (line 404)
+* [PR] J:                                Key index.           (line 418)
+* [PR] K:                                Key index.           (line 422)
+* [PR] p:                                Key index.           (line 420)
+* [PR] X:                                Key index.           (line 416)
+* [visual] , e n:                        Key index.           (line 350)
+* [visual] , o i:                        Key index.           (line 470)
+* [visual] $, [visual] 0:                Key index.           (line 370)
+* [visual] b, [visual] e, [visual] w:    Key index.           (line 360)
+* [visual] g b:                          Key index.           (line 502)
+* [visual] g d, g d:                     Key index.           (line 500)
+* [visual] g r, g r:                     Key index.           (line 504)
+* [visual] h, [visual] left:             Key index.           (line 364)
+* [visual] l, [visual] right:            Key index.           (line 366)
+* [visual] M:                            Key index.           (line 352)
+* [visual] n, n:                         Key index.           (line 492)
+* [visual] V:                            Key index.           (line 372)
+* [visual] v:                            Key index.           (line 374)
+* [visual] Y:                            Key index.           (line 354)
+* [visual] y:                            Key index.           (line 356)
+* ] ]:                                   Key index.           (line 380)
+* *:                                     Key index.           (line 434)
+* /, [visual] /:                         Key index.           (line 490)
+* \:                                     Key index.           (line 324)
+* +:                                     Key index.           (line 326)
+* =:                                     Key index.           (line 312)
+* |:                                     Key index.           (line 454)
+* 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f:       Key index.           (line 272)
+* alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9: Key index.
+                                                              (line 344)
+* c:                                     Key index.           (line 318)
+* ctrl+d:                                Key index.           (line 300)
+* ctrl+t:                                Key index.           (line 336)
+* ctrl+u:                                Key index.           (line 302)
+* d:                                     Key index.           (line 332)
+* g h:                                   Key index.           (line 390)
+* G, [page info] G, [page info] end, [visual] G, end: Key index.
+                                                              (line 388)
+* H, alt+left, backspace:                Key index.           (line 384)
+* i:                                     Key index.           (line 408)
+* I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter: Key index.
+                                                              (line 338)
+* L, alt+right:                          Key index.           (line 386)
+* N, [visual] N:                         Key index.           (line 494)
+* o:                                     Key index.           (line 394)
+* O, ctrl+l:                             Key index.           (line 396)
+* q:                                     Key index.           (line 244)
+* R:                                     Key index.           (line 298)
+* r:                                     Key index.           (line 322)
+* t:                                     Key index.           (line 484)
+* u:                                     Key index.           (line 342)
+* x:                                     Key index.           (line 276)
+* y:                                     Key index.           (line 270)
+* z:                                     Key index.           (line 334)
+* Z:                                     Key index.           (line 340)
+
