@@ -82,7 +82,7 @@ data source in the prompt. Configure `BOBO_NOTION_DATA_SOURCE` and
 `BOBO_NOTION_TOKEN`; private sessions refuse Notion sends. `ctrl+c` cancels
 an active Notion request.
 
-## Open a page
+## Opening pages and files
 
 ```sh
 bobo https://go.dev/blog/go1.22   # a URL
@@ -99,6 +99,27 @@ opens it.
 An existing file or directory path opens locally, including `.`, `..`,
 `./subdir` and a bare name in the current directory. A name that does not
 exist remains a search.
+
+- Type part of a page title or URL in the open prompt. Results include
+  history, bookmarks and other tabs, with matching characters highlighted.
+  The finder ranks match quality first, then visit frequency and recency.
+  With an empty prompt, press Down or Tab to see recent pages and bookmarks.
+  Use Up and Down or `ctrl+p` and `ctrl+n` to select a result, then press Enter.
+  Private sessions still offer bookmarks and files.
+- Start with `/`, `./`, `../`, `~/` or `~` to complete a local path.
+  Tab fills a unique match or a row selected with Up or Down. For multiple
+  matches it first extends a common prefix, then cycles through the rows.
+  Completing a directory adds `/` and shows its contents. Start the current
+  path segment with `.` to include hidden entries.
+- Type `@` first, or press `ctrl+f` to search files using the text already
+  entered. The search starts in bobo's startup directory and shows relative
+  paths. It lists readable documents and source files by default. Press
+  `ctrl+a` to toggle all files. The walk respects ignore rules and displays
+  `(partial)` when it reaches a depth, file-count or time limit. Start bobo
+  with `-pick [DIR]` to open this finder immediately. Omitting DIR uses the
+  working directory.
+- Press `ctrl+o` in the open prompt to launch a configured external finder.
+  [External finder configuration](config.md#external-finder).
 
 bobo loads the page in headless Chromium, so JavaScript runs. Then
 Readability extracts the article. This is the reader view. Press `r` for
@@ -192,8 +213,6 @@ engine.
 bobo records each page you open in the TUI. It also records where you
 stopped reading. The file is `$XDG_STATE_HOME/bobo/history.tsv`.
 
-- In the `o` prompt, up to 8 history matches appear as you type. Each
-  word must match the title or URL. `↑`, `↓` or `tab` pick one.
 - When you reopen a page, bobo returns to your place. The status line
   shows `resumed at 42%`. This works after a width change.
 - `bobo -history` prints `time URL title`, newest first.
@@ -837,8 +856,9 @@ fails with "No usable sandbox!".
 | `-no-serve` | With `-dump`, skip the warm daemon. | [agents.md](agents.md#warm-browser-daemon) |
 | `-offline` | Read only from the cache. | [Cache and offline](#cache-and-offline) |
 | `-offset K` | With `-dump`, start at character K. | [agents.md](agents.md#page-through-long-output) |
-| `-page` | Start in page view. | [Open a page](#open-a-page) |
+| `-page` | Start in page view. | [Open a page](#opening-pages-and-files) |
 | `-pages N\|N-M` | With `-dump` on a PDF, extract these pages. | [PDFs](#pdfs) |
+| `-pick [DIR]` | Start the file finder in DIR or the working directory. | [Opening pages and files](#opening-pages-and-files) |
 | `-pdf-layout` | Keep PDF columns and tables. | [PDFs](#pdfs) |
 | `-print-config` | Print the config in use and exit. | [config.md](config.md) |
 | `-private` | Do not read or write history. | [History](#history-and-resume) |
@@ -849,8 +869,8 @@ fails with "No usable sandbox!".
 | `-select CSS` | With `-dump`, render only matching elements. | [agents.md](agents.md) |
 | `-serve` | Run the warm browser daemon. | [agents.md](agents.md#warm-browser-daemon) |
 | `-serve-idle DUR` | With `-serve`, exit after this idle time. Default `10m`. | [agents.md](agents.md#warm-browser-daemon) |
-| `-settle DUR` | Extra time for late scripts. Default `2s`. | [Open a page](#open-a-page) |
-| `-timeout DUR` | Page load timeout. Default `30s`. | [Open a page](#open-a-page) |
+| `-settle DUR` | Extra time for late scripts. Default `2s`. | [Open a page](#opening-pages-and-files) |
+| `-timeout DUR` | Page load timeout. Default `30s`. | [Open a page](#opening-pages-and-files) |
 | `-tour` | Start at the next tour item. | [The tour](#the-tour) |
 | `-tour-clear` | Delete the tour and exit. | [The tour](#the-tour) |
 | `-tour-list` | Print the tour and exit. | [The tour](#the-tour) |

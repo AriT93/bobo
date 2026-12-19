@@ -250,6 +250,9 @@ func (m *Model) editInput(msg tea.Msg) tea.Cmd {
 	if (m.inputKind == inputFollow || m.inputKind == inputDiffFiles) && m.input.Value() != before {
 		m.followCursor = 0
 	}
+	if m.inputKind == inputOpen && m.input.Value() != before {
+		return tea.Batch(cmd, m.updateOpen())
+	}
 	return cmd
 }
 

@@ -146,6 +146,10 @@ func TestCompact(t *testing.T) {
 			t.Errorf("entry %d line %d, want %d", i, e.Line, want)
 		}
 	}
+	stats, err := s.Stats()
+	if err != nil || len(stats) != 3 || stats[0].Visits+stats[1].Visits+stats[2].Visits != CompactAt+1 {
+		t.Fatalf("compacted Stats = %+v, %v", stats, err)
+	}
 	fi, _ := os.Stat(s.Path())
 	if fi.Mode().Perm() != 0o600 {
 		t.Errorf("compacted file mode %v", fi.Mode().Perm())
@@ -239,5 +243,25 @@ func TestMatch(t *testing.T) {
 	}
 	if got := Match(es, "  ", 8); got != nil {
 		t.Fatalf("empty query matched %d", len(got))
+	}
+}
+
+func TestStats(t *testing.T) {
+	s := newStore(t)
+	for _, u := range []string{"https://a.test/", "https://b.test/", "https://a.test/"} {
+		if err := s.Append(Entry{Time: time.Unix(10, 0), URL: u}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	last := time.Unix(20, 0)
+	if err := s.SavePosition(Entry{Time: last, URL: "https://a.test/", Line: 42}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Stats()
+	if err != nil || len(got) != 2 || got[0].Visits != 2 || !got[0].Time.Equal(last) || got[0].Line != 42 || got[1].Visits != 1 {
+		t.Fatalf("Stats = %+v, %v", got, err)
+	}
+	if got, err := New(s.Path(), true).Stats(); err != nil || len(got) != 0 {
+		t.Fatalf("private Stats = %+v, %v", got, err)
 	}
 }

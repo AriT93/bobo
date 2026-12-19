@@ -23,6 +23,7 @@ const None = "none"
 type File struct {
 	General  General            `toml:"general"`
 	Diff     Diff               `toml:"diff"`
+	Open     Open               `toml:"open"`
 	Search   Search             `toml:"search"`
 	Cache    Cache              `toml:"cache"`
 	Feeds    Feeds              `toml:"feeds"`

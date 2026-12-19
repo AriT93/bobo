@@ -40,6 +40,9 @@ inbox = "~/org/inbox.org"   # where visual-mode a appends; $BOBO_INBOX
 inbox_via_emacs = false     # append through emacsclient --eval
 wait_login = "2m"      # watch a sign-in page this long; -wait-login, $BOBO_WAIT_LOGIN
 
+[open]
+finder = ""            # external open-prompt finder, e.g. "fzf --reverse"
+
 [obsidian]
 vault = ""             # Obsidian vault path; $BOBO_OBSIDIAN_VAULT
 folder = "Clippings"   # page note folder; -vault-folder, $BOBO_OBSIDIAN_FOLDER
@@ -99,6 +102,23 @@ supporting terminals. Reports require terminal output and a terminal that
 identifies itself as Rex or advertises the `Pst` terminfo capability. Resume
 reports also require `OSC7577_TOKEN` in bobo's environment. bobo removes URL
 credentials and suppresses resume URLs with credential-like query parameters.
+
+## External finder
+
+```toml
+[open]
+finder = "fzf --reverse"
+```
+
+Press `ctrl+o` in the open prompt to suspend bobo and run the finder.
+It receives one candidate per line on stdin, with history URLs first,
+then bookmark URLs, then absolute file paths from the recursive search
+directory. Private sessions omit history URLs. The command prints the
+chosen line on stdout. Empty output or a nonzero exit cancels the picker.
+
+Use quotes or backslashes to group arguments. bobo starts the command
+directly, so variable references and shell operators stay literal.
+An empty `finder` disables the shortcut.
 
 ## Precedence
 
