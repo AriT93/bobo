@@ -1,0 +1,57 @@
+name: GitHub release
+
+on:
+  release:
+    # Forgejo 17 matches publication of a draft on an existing tag as "edited".
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Forgejo release tag (vX.Y.Z)
+        required: true
+        type: string
+
+concurrency:
+  group: github-release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event.release.draft == false && github.event.release.prerelease == false)
+    runs-on: release-linux-amd64
+    steps:
+      - name: Check GitHub release secret
+        id: secret
+        env:
+          GH_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+        run: |
+          if [ -z "$GH_RELEASE_TOKEN" ]; then
+            echo "Skipping GitHub release because GH_RELEASE_TOKEN is missing."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.secret.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - if: steps.secret.outputs.ready == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - if: steps.secret.outputs.ready == 'true'
+        name: Install release verification tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends jq openssh-client >/dev/null
+      - if: steps.secret.outputs.ready == 'true'
+        name: Publish verified assets on GitHub
+        env:
+          API_URL: ${{ github.api_url }}
+          REPOSITORY: ${{ github.repository }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: bash packaging/publish-github-release.sh "$TAG"
