@@ -60,7 +60,7 @@ func TestObsidianInboxAppend(t *testing.T) {
 			t.Fatalf("path = %q, %v", path, err)
 		}
 	}
-	assertObsidianContents(t, vault, "Notes/Inbox.md", "\n"+want+"\n"+want)
+	assertObsidianContents(t, vault, "Notes/Inbox.md", want+"\n"+want)
 	if path, err := AppendObsidianInbox(vault, "", quote); err != nil || path != "Inbox.md" {
 		t.Fatalf("default path = %q, %v", path, err)
 	}
@@ -91,7 +91,7 @@ func TestObsidianDailyAppend(t *testing.T) {
 	if path, err := AppendObsidianDaily(vault, entry, now); path != defaultDaily || err != nil {
 		t.Fatalf("default daily = %q, %v", path, err)
 	}
-	assertObsidianContents(t, vault, defaultDaily, "\n"+entry)
+	assertObsidianContents(t, vault, defaultDaily, entry)
 	if err := os.Remove(config); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestObsidianConcurrentAppends(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 12 {
-		if entry := fmt.Sprintf("\n> quote %d\n\n— source %d\n", i, i); strings.Count(string(got), entry) != 1 {
+		if entry := fmt.Sprintf("> quote %d\n\n— source %d\n", i, i); strings.Count(string(got), entry) != 1 {
 			t.Errorf("missing or duplicate %q in %q", entry, got)
 		}
 	}

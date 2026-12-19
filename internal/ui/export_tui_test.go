@@ -83,9 +83,9 @@ func TestObsidianTUIAppend(t *testing.T) {
 				t.Fatalf("status = %q", got)
 			}
 			body, err := os.ReadFile(filepath.Join(vault, filepath.FromSlash(tt.path)))
-			want := "\n> first line\n> second line\n\n— [Title](https://example.org/) · "
+			want := "> first line\n> second line\n\n— [Title](https://example.org/) · "
 			if tt.key == "d" {
-				want = template + want
+				want = template + "\n" + want
 			}
 			if err != nil || !strings.HasPrefix(string(body), want) {
 				t.Fatalf("note = %q, %v", body, err)

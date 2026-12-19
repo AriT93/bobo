@@ -153,7 +153,9 @@ func obsidianEntryPrefix(tail string) string {
 	switch {
 	case strings.HasSuffix(tail, "\n\n"), strings.HasSuffix(tail, "\n\r\n"):
 		return ""
-	case tail == "", strings.HasSuffix(tail, "\n"):
+	case tail == "":
+		return ""
+	case strings.HasSuffix(tail, "\n"):
 		return "\n"
 	default:
 		return "\n\n"
