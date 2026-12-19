@@ -7,7 +7,7 @@ JavaScript runs in headless Chromium. Readability extracts the article.
 A page view keeps navigation and link lists for search results and
 indexes.
 
-bobo is built for the writerdeck (Ubuntu Server and kmscon). It also
+bobo is built for a console laptop (Ubuntu Server and kmscon). It also
 works in multiplexer panes and over SSH. It needs no display server.
 
 ## Where bobo lives

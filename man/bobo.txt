@@ -16,9 +16,9 @@ keeps navigation, link lists and form controls, which suits search
 results and index pages.  Source code, Markdown, Org, PDF, diff and
 man-page documents each have a dedicated reader.
 
-   bobo was built for a writerdeck running Ubuntu Server on the Linux
-console, but it works equally well in a terminal multiplexer pane or
-over SSH. It needs no display server for ordinary reading.  A few
+   bobo was built for a console laptop running Ubuntu Server on the
+Linux console, but it works equally well in a terminal multiplexer pane
+or over SSH. It needs no display server for ordinary reading.  A few
 features start visible Chrome, Emacs, a password manager or an external
 opener on request.
 
