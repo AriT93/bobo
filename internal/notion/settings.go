@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"git.turetzky.org/bobo/bobo/internal/procenv"
+	"github.com/AriT93/bobo/internal/procenv"
 )
 
 type Settings struct {

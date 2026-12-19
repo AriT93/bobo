@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/bobo/bobo/internal/lsp"
-	"git.turetzky.org/bobo/bobo/internal/render"
+	"github.com/AriT93/bobo/internal/lsp"
+	"github.com/AriT93/bobo/internal/render"
 )
 
 type sourceImport struct {

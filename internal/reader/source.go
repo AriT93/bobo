@@ -7,7 +7,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"git.turetzky.org/bobo/bobo/internal/render"
+	"github.com/AriT93/bobo/internal/render"
 )
 
 // captureAttr is the attribute the browser adds to anchors while capturing.

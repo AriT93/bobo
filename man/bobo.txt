@@ -80,7 +80,7 @@ fails with "No usable sandbox!".
 
 With Go installed, one command builds bobo and installs both manuals:
 
-     go install git.turetzky.org/bobo/bobo/cmd/bobo@latest && bobo -install-man && bobo -install-info
+     go install github.com/AriT93/bobo/cmd/bobo@latest && bobo -install-man && bobo -install-info
 
    From a checkout, build with ‘go build -o bobo ./cmd/bobo’.  The
 version comes from ‘git describe --tags --always --dirty’.

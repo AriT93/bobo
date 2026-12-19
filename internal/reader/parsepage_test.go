@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/docs"
 )
 
 func TestParsePageExtractionOnlyForHTML(t *testing.T) {

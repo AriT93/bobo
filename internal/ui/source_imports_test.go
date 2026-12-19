@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/lsp"
+	"github.com/AriT93/bobo/internal/lsp"
 )
 
 func TestSourceImportRegexes(t *testing.T) {

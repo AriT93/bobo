@@ -6,7 +6,7 @@ version_schema: none
 release: 1
 maintainer: Ari Turetzky <ari@turetzky.org>
 vendor: Bobo Project
-homepage: https://git.turetzky.org/bobo/bobo
+homepage: https://github.com/AriT93/bobo
 license: MIT
 description: Reader-mode terminal browser using headless Chromium
 recommends:

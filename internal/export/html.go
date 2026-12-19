@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"git.turetzky.org/bobo/bobo/internal/safefile"
+	"github.com/AriT93/bobo/internal/safefile"
 )
 
 // Slug makes a file name stem from a page title, else the URL's host, else

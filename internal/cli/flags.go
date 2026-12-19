@@ -17,18 +17,18 @@ import (
 
 	"github.com/charmbracelet/colorprofile"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/feeds"
-	"git.turetzky.org/bobo/bobo/internal/history"
-	"git.turetzky.org/bobo/bobo/internal/pagecache"
-	"git.turetzky.org/bobo/bobo/internal/reader"
-	resumestore "git.turetzky.org/bobo/bobo/internal/resume"
-	"git.turetzky.org/bobo/bobo/internal/secrets"
-	"git.turetzky.org/bobo/bobo/internal/siterules"
-	"git.turetzky.org/bobo/bobo/internal/tour"
-	"git.turetzky.org/bobo/bobo/internal/ui"
-	"git.turetzky.org/bobo/bobo/internal/warm"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/feeds"
+	"github.com/AriT93/bobo/internal/history"
+	"github.com/AriT93/bobo/internal/pagecache"
+	"github.com/AriT93/bobo/internal/reader"
+	resumestore "github.com/AriT93/bobo/internal/resume"
+	"github.com/AriT93/bobo/internal/secrets"
+	"github.com/AriT93/bobo/internal/siterules"
+	"github.com/AriT93/bobo/internal/tour"
+	"github.com/AriT93/bobo/internal/ui"
+	"github.com/AriT93/bobo/internal/warm"
 )
 
 type commandMode int

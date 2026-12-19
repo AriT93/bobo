@@ -16,10 +16,10 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/notion"
-	"git.turetzky.org/bobo/bobo/internal/reader"
-	"git.turetzky.org/bobo/bobo/internal/ui"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/notion"
+	"github.com/AriT93/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/ui"
 )
 
 func runTest(args []string) error {

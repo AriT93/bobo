@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"git.turetzky.org/bobo/bobo/internal/export"
+	"github.com/AriT93/bobo/internal/export"
 )
 
 // Send checks the current data source schema before posting the page.

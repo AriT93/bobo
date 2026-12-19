@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/export"
+	"github.com/AriT93/bobo/internal/export"
 )
 
 const testToken = "ntn_sensitive_test_token"

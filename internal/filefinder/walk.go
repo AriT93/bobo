@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/bobo/bobo/internal/procenv"
+	"github.com/AriT93/bobo/internal/procenv"
 )
 
 type Result struct {

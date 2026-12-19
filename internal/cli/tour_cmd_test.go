@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/tour"
+	"github.com/AriT93/bobo/internal/tour"
 )
 
 func TestLaterListClear(t *testing.T) {

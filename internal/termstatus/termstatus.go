@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/bobo/bobo/internal/urlpersist"
+	"github.com/AriT93/bobo/internal/urlpersist"
 	"github.com/xo/terminfo"
 )
 

@@ -4,7 +4,7 @@
 ;; Version: 0.1
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: hypermedia, comm
-;; URL: https://git.turetzky.org/bobo/bobo
+;; URL: https://github.com/AriT93/bobo
 
 ;;; Commentary:
 

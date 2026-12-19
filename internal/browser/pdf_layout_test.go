@@ -3,7 +3,7 @@ package browser
 import (
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/docs"
 )
 
 func TestSetPDFLayoutOverridesStartupOption(t *testing.T) {

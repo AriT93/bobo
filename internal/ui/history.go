@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"git.turetzky.org/bobo/bobo/internal/history"
+	"github.com/AriT93/bobo/internal/history"
 )
 
 // position returns the current page's reading position: the top visible

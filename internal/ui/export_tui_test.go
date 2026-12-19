@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/bobo/bobo/internal/notion"
-	"git.turetzky.org/bobo/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/notion"
+	"github.com/AriT93/bobo/internal/reader"
 )
 
 func tuiExportPage(t *testing.T) *entry {

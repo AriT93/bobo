@@ -10,7 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	feedspkg "git.turetzky.org/bobo/bobo/internal/feeds"
+	feedspkg "github.com/AriT93/bobo/internal/feeds"
 )
 
 // openInfo shows the page info overlay for the current page.

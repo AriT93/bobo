@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/lsp"
+	"github.com/AriT93/bobo/internal/lsp"
 )
 
 func TestMain(m *testing.M) {

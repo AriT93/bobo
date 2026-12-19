@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/chrometest"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/chrometest"
 )
 
 const dumpUser, dumpPass = "alice", "FAKE-PW-do-not-leak"

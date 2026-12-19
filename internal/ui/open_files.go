@@ -7,9 +7,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/filefinder"
-	fuzzymatch "git.turetzky.org/bobo/bobo/internal/fuzzy"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/filefinder"
+	fuzzymatch "github.com/AriT93/bobo/internal/fuzzy"
 )
 
 type openFiles struct {

@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/archive"
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/ui"
-	"git.turetzky.org/bobo/bobo/internal/warm"
+	"github.com/AriT93/bobo/internal/archive"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/ui"
+	"github.com/AriT93/bobo/internal/warm"
 )
 
 func TestLoginCLIUsage(t *testing.T) {

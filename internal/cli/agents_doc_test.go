@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/reader"
 )
 
 // documentedExitCodes returns the codes in the table under "## Exit codes"

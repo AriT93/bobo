@@ -22,8 +22,8 @@ import (
 	"time"
 	"unicode"
 
-	"git.turetzky.org/bobo/bobo/internal/safefile"
-	"git.turetzky.org/bobo/bobo/internal/urlpersist"
+	"github.com/AriT93/bobo/internal/safefile"
+	"github.com/AriT93/bobo/internal/urlpersist"
 )
 
 // CompactAt is the line count above which Compact rewrites the file.

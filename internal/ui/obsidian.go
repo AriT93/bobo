@@ -10,7 +10,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/bobo/bobo/internal/export"
+	"github.com/AriT93/bobo/internal/export"
 )
 
 type obsidianMsg struct {

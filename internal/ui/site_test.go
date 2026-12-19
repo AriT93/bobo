@@ -8,9 +8,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/reader"
-	"git.turetzky.org/bobo/bobo/internal/siterules"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/siterules"
 )
 
 type siteTestLoader struct {

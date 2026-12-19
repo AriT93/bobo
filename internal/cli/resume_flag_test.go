@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	resumestore "git.turetzky.org/bobo/bobo/internal/resume"
+	resumestore "github.com/AriT93/bobo/internal/resume"
 )
 
 func TestResumeFlagValidation(t *testing.T) {
