@@ -47,7 +47,8 @@ finder = ""            # external open-prompt finder, e.g. "fzf --reverse"
 vault = ""             # Obsidian vault path; $BOBO_OBSIDIAN_VAULT
 folder = "Clippings"   # page note folder; -vault-folder, $BOBO_OBSIDIAN_FOLDER
 tags = "clippings"     # comma-separated tags; $BOBO_OBSIDIAN_TAGS
-open = "none"          # none or uri; $BOBO_OBSIDIAN_OPEN
+open = "none"          # none, uri, or cli; $BOBO_OBSIDIAN_OPEN
+inbox = "Inbox.md"     # vault-relative note path; $BOBO_OBSIDIAN_INBOX
 
 [diff]
 palette = "red-green" # red-green or blue-orange
@@ -170,7 +171,24 @@ directory.
 | `vault` | string | `""` | `-vault` | `BOBO_OBSIDIAN_VAULT` | Vault directory. Empty prints note content without saving. |
 | `folder` | string | `"Clippings"` | `-vault-folder` | `BOBO_OBSIDIAN_FOLDER` | Vault relative folder for page notes. |
 | `tags` | string | `"clippings"` | none | `BOBO_OBSIDIAN_TAGS` | Comma separated tags for note front matter. |
-| `open` | string | `"none"` | none | `BOBO_OBSIDIAN_OPEN` | `none` or `uri`; URI opening uses the configured opener. |
+| `open` | string | `"none"` | none | `BOBO_OBSIDIAN_OPEN` | Open saved page notes with the configured opener (`uri`) or the Obsidian CLI (`cli`). |
+| `inbox` | string | `"Inbox.md"` | none | `BOBO_OBSIDIAN_INBOX` | Vault-relative Markdown note path for visual `, e i`. |
+
+Visual `, e d` reads `.obsidian/daily-notes.json` inside the vault. It uses
+the vault root and `YYYY-MM-DD` when the settings file is missing or unreadable.
+Invalid JSON produces an error.
+Set `folder` to choose a vault-relative directory. The `format` uses local
+time and English Moment.js names. It accepts `YYYY`, `YY`, `MMMM`, `MMM`,
+`MM`, `M`, `DDDD`, `DDD`, `DD`, `D`, `Do`, `dddd`, `ddd`, `dd`, `d`,
+`HH`, `H`, `hh`, `h`, `mm`, `ss`, `A`, `a`, `Q`, `W`, `WW`, `gggg`,
+`GGGG`, and `[literal]` text. Use slashes for dated subfolders, as in
+`YYYY/MM/YYYY-MM-DD`. Unsupported tokens produce an error.
+For a new daily note, bobo copies the optional `template` verbatim, without
+expanding variables. Give its vault-relative path without the `.md` extension.
+
+`open = "cli"` uses an `obsidian` executable on PATH, with
+`/Applications/Obsidian.app/Contents/MacOS/obsidian-cli` as the macOS fallback.
+Enable CLI in Obsidian under Settings > General > Advanced and keep the app running.
 
 The TUI uses the same vault, folder, tags and open settings for `, e o`. Notion
 TUI sends use `BOBO_NOTION_DATA_SOURCE` and `BOBO_NOTION_TOKEN`; optional

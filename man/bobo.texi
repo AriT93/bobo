@@ -1094,21 +1094,44 @@ The Emacs package captures into org-roam with the same properties
 @cindex Obsidian
 @cindex Notion
 @kindex , e o
+@kindex , e i
+@kindex , e d
 @kindex , e n
 
 @table @kbd
 @item , e o
 Save the current page as a Markdown note in the Obsidian vault.
+@item , e i
+In visual mode, append the selection to the Obsidian inbox note.
+@item , e d
+In visual mode, append the selection to today's Obsidian daily note.
 @item , e n
 Send the page to Notion. In visual mode, send only the selected quote.
 @end table
 
 For Obsidian, set @code{vault} under @code{[obsidian]}. The note goes in
 @code{folder} (default @samp{Clippings}) with @code{tags} in the front matter
-(default @samp{clippings}); @code{open = "uri"} opens it in Obsidian after
-saving. @code{-dump -format obsidian} prints a Web Clipper shaped note and,
-with @option{-vault} or @env{BOBO_OBSIDIAN_VAULT}, creates it under the vault.
-Existing notes are never overwritten.
+(default @samp{clippings}). @code{-dump -format obsidian} prints a Web
+Clipper shaped note and, with @option{-vault} or @env{BOBO_OBSIDIAN_VAULT},
+creates it under the vault.
+Existing notes are never overwritten. @code{open = "uri"} opens the saved
+page note through the configured opener. @code{open = "cli"} uses
+@command{obsidian} on PATH, or
+@file{/Applications/Obsidian.app/Contents/MacOS/obsidian-cli} on macOS.
+Enable CLI in Obsidian under Settings > General > Advanced and keep the
+app running.
+
+Visual appends write directly to the vault and work in private sessions.
+They create missing folders and notes and include the page link and local
+timestamp. The @code{inbox} setting is a vault-relative note path and
+defaults to @file{Inbox.md}. The daily note uses @code{folder}, @code{format},
+and @code{template} from @file{.obsidian/daily-notes.json}. A missing or
+unreadable settings file means the vault root and @code{YYYY-MM-DD}.
+The format uses local time and English Moment.js names. Use slashes for
+subfolders, as in @code{YYYY/MM/YYYY-MM-DD}, and square brackets for literal
+text. Unsupported tokens produce an error. For a new daily note, bobo
+copies the optional template verbatim, without expanding variables. Give
+its vault-relative path without @file{.md}.
 
 @cindex Notion confirmation
 For Notion, set @env{BOBO_NOTION_DATA_SOURCE} to the data source ID and
@@ -2153,7 +2176,8 @@ finder = "fzf --reverse"      # ctrl+o in the open prompt
 vault = ""                    # -vault, BOBO_OBSIDIAN_VAULT
 folder = "Clippings"          # -vault-folder
 tags = "clippings"            # BOBO_OBSIDIAN_TAGS
-open = "none"                 # none or uri
+open = "none"                 # none, uri, or cli
+inbox = "Inbox.md"             # BOBO_OBSIDIAN_INBOX
 
 [diff]
 palette = "red-green"         # or blue-orange
@@ -2245,7 +2269,7 @@ Described in @ref{Site rules in the configuration}.
 @item @env{BOBO_EMACSCLIENT}, @env{BOBO_EXPORT_DIR}, @env{BOBO_INBOX} @tab Org capture.
 @item @env{BOBO_ORG_FILETAGS}, @env{BOBO_ORG_SETUPFILE} @tab Org export header.
 @item @env{BOBO_ORG_PROTOCOL}, @env{BOBO_ORG_PROTOCOL_TEMPLATE} @tab org-protocol.
-@item @env{BOBO_OBSIDIAN_VAULT}, @env{BOBO_OBSIDIAN_FOLDER}, @env{BOBO_OBSIDIAN_TAGS}, @env{BOBO_OBSIDIAN_OPEN} @tab Obsidian.
+@item @env{BOBO_OBSIDIAN_VAULT}, @env{BOBO_OBSIDIAN_FOLDER}, @env{BOBO_OBSIDIAN_TAGS}, @env{BOBO_OBSIDIAN_OPEN}, @env{BOBO_OBSIDIAN_INBOX} @tab Obsidian.
 @item @env{BOBO_NOTION_TOKEN}, @env{BOBO_NOTION_DATA_SOURCE}, @env{BOBO_NOTION_TITLE_PROP}, @env{BOBO_NOTION_URL_PROP} @tab Notion.
 @item @env{BOBO_OPENER}, @env{BOBO_SUBSCRIBE_CMD} @tab External commands.
 @item @env{BOBO_PDF_LAYOUT}, @env{BOBO_PDFTOTEXT} @tab PDFs.
