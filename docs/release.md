@@ -46,6 +46,19 @@
    through the by-tag API.
 6. The owner confirms the draft matches the signed tag and includes
    `SHA256SUMS.sig`, then clicks **Publish**.
+7. **GitHub release** verifies the signed Forgejo assets and waits up to five
+   minutes for the GitHub tag to resolve to the same commit. It publishes the
+   verified assets on `AriT93/bobo` and uses the tagged changelog section as
+   release notes. If the run fails or the tag takes longer to mirror, open
+   **Actions → GitHub release → Run workflow** in Forgejo, select `main`, and
+   enter `vX.Y.Z` as the `tag` input. A retry uploads missing assets and stops
+   if an existing asset has a different checksum. Use the same dispatch
+   procedure for releases tagged before the GitHub workflow was added.
+
+Set the `GH_RELEASE_TOKEN` repository Actions secret in Forgejo to a GitHub
+fine-grained personal access token restricted to `AriT93/bobo` with
+**Contents: Read and write**. The GitHub release workflow skips publication
+when the secret is unset.
 
 A retry checks every asset already on the draft against the new run before
 uploading any missing files. If the run produces different bytes, it stops
