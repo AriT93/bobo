@@ -62,8 +62,19 @@ jobs:
           set -eu
           makeinfo --no-split -o /tmp/bobo.info man/bobo.texi 2>/tmp/makeinfo.stderr
           test ! -s /tmp/makeinfo.stderr
-          sed -E 's/produced by makeinfo version [^ ]+/produced by makeinfo version VERSION/' man/bobo.info > /tmp/bobo.committed.info
-          sed -E 's/produced by makeinfo version [^ ]+/produced by makeinfo version VERSION/' /tmp/bobo.info > /tmp/bobo.generated.info
+          # makeinfo 6.x (Debian) curls straight quotes in prose and 7.x does not,
+          # which also shifts the byte offsets in the tag table. Compare the
+          # text with quotes folded to ASCII, without the version line and
+          # without the tag table, so the check is about content, not version.
+          normalize() {
+            perl -CSD -0777 -pe '
+              s/produced by makeinfo version \S+/produced by makeinfo version VERSION/;
+              s/\x{1f}\nTag Table:.*?End Tag Table\n//s;
+              tr/\x{2018}\x{2019}\x{201c}\x{201d}/\x27\x27""/;
+            ' "$1"
+          }
+          normalize man/bobo.info > /tmp/bobo.committed.info
+          normalize /tmp/bobo.info > /tmp/bobo.generated.info
           diff -u /tmp/bobo.committed.info /tmp/bobo.generated.info
       - run: go version
       - name: Check Go formatting
