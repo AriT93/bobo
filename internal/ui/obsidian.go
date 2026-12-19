@@ -81,7 +81,7 @@ func OpenObsidianCLI(vault, path string) error {
 	defer cancel()
 	argv := []string{binary, "open", "path=" + filepath.ToSlash(rel), "vault=" + filepath.Base(vault)}
 	if err := ExecRunner(ctx, argv); err != nil {
-		return fmt.Errorf("Obsidian CLI: %w", err)
+		return fmt.Errorf("obsidian CLI: %w", err)
 	}
 	return nil
 }
