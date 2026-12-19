@@ -328,6 +328,11 @@ A person can run `bobo -login URL` to sign in in visible Chrome. Close
 Chrome, then use `bobo -dump -profile default URL` to load a page with
 that session. If `-login` used a custom profile, pass that directory to
 `-profile` when dumping. The warm daemon keeps its own temporary profile.
+If a one-shot `-dump` finds that another local process holds the configured
+persistent profile, bobo uses a temporary profile and prints a stderr note;
+signed-in pages then load signed out. An explicit `-profile DIR` or
+`-profile default` instead fails fast. Close the other bobo or pass
+`-profile ""` to choose a temporary profile yourself.
 
 Password manager login is available through `, a p` in the TUI. See
 [Password managers](guide.md#password-managers).

@@ -694,6 +694,11 @@ Use \-block\-resources=false to allow them.
 Keep cookies and sessions in DIR between runs. "default" means
 $XDG_STATE_HOME/bobo/profile. Empty is a fresh profile per run. Existing
 directories must be owned by the current user; bobo makes them mode 0700.
+If another local process holds the profile, a one-shot B-dumpR that
+gets its profile from config falls back to a temporary profile and prints a
+stderr note; signed-in pages load signed out. An explicit B-profile DIRR
+or B-profile defaultR fails fast. Close the other bobo or pass
+B-profile ""R to use a temporary profile.
 .TP
 .B \-login
 Open visible Chrome on the persistent profile and exit when the window

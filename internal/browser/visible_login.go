@@ -28,6 +28,11 @@ func VisibleLogin(ctx context.Context, opts Options, destination string) error {
 	if err := ensurePrivateDir(opts.ProfileDir, "profile dir"); err != nil {
 		return err
 	}
+	if owner, err := CheckProfileInUse(opts.ProfileDir); err != nil {
+		return err
+	} else if owner != nil {
+		return owner
+	}
 	path := chromeExecPath(opts)
 	if path == "" {
 		//lint:ignore ST1005 Chrome is a proper name.

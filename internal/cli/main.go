@@ -172,6 +172,24 @@ func runBrowserCommand(opts options, archives archive.Client) error {
 			return cliError{2, err}
 		}
 		bopts.ProfileDir = dir
+		if dir != "" {
+			owner, err := browser.CheckProfileInUse(dir)
+			if err != nil {
+				return err
+			}
+			if owner != nil {
+				if opts.command == commandDump && !opts.profileFromFlag {
+					name := owner.Command
+					if name == "" {
+						name = "another process"
+					}
+					fmt.Fprintf(os.Stderr, "bobo: profile in use by %s (pid %d); using a temporary profile, so signed-in pages load signed out. Pass -profile \"\" to skip this check.\n", name, owner.PID)
+					bopts.ProfileDir = ""
+				} else {
+					return cliError{1, owner}
+				}
+			}
+		}
 	}
 	if opts.startupErr != nil {
 		return opts.startupErr
