@@ -10,7 +10,7 @@ import (
 	"text/template"
 	"unicode"
 
-	"git.turetzky.org/bobo/bobo/internal/ui"
+	"github.com/AriT93/bobo/internal/ui"
 )
 
 var intro = `# Keys

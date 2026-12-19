@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/config"
-	"git.turetzky.org/bobo/bobo/internal/reader"
-	"git.turetzky.org/bobo/bobo/internal/siterules"
+	"github.com/AriT93/bobo/internal/config"
+	"github.com/AriT93/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/siterules"
 )
 
 func TestSiteRuleExamples(t *testing.T) {

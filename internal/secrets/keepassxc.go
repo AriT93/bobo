@@ -18,7 +18,7 @@ import (
 
 	"golang.org/x/crypto/nacl/box"
 
-	"git.turetzky.org/bobo/bobo/internal/history"
+	"github.com/AriT93/bobo/internal/history"
 )
 
 const keePassSocketName = "org.keepassxc.KeePassXC.BrowserServer"

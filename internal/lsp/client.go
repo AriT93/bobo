@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"git.turetzky.org/bobo/bobo/internal/procenv"
+	"github.com/AriT93/bobo/internal/procenv"
 	"io"
 	"net/textproto"
 	"os"

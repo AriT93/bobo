@@ -54,8 +54,9 @@ byte-for-byte reproducible between runs, so a run that stopped after uploading
 some assets usually ends this way. Delete the draft in Forgejo, keep the tag,
 and re-run the workflow. Complete CI before editing or signing the draft.
 
-The historical `v0.1.0` tag was signed with an agent key. Current releases use
-the owner key.
+The agent key signed the `v0.1.0` tag, so it fails verification against the
+release key in `packaging/allowed_signers`. Tags from `v0.1.1` onward verify
+against the release key.
 
 ## Verify a release
 
@@ -132,7 +133,7 @@ Draft formula (replace every placeholder for each release):
 ```ruby
 class Bobo < Formula
   desc "Reader-mode terminal browser using headless Chromium"
-  homepage "https://git.turetzky.org/bobo/bobo"
+  homepage "https://github.com/AriT93/bobo"
   version "VERSION"
   license "MIT"
 

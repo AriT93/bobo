@@ -1,7 +1,7 @@
 # bobo work plan
 
-Source design: the org-roam notes "Reader-Mode TUI Browser for the
-Writerdeck" and "TUI Browsers: Chawan, Images, and JavaScript".
+The design comes from an org-roam note on a terminal reader for a console
+laptop and the note "TUI Browsers: Chawan, Images, and JavaScript".
 
 ## Done (v0, commit on main)
 
@@ -34,7 +34,7 @@ Goal: an agent (Claude Code, Codex, scripts) can use bobo without a TTY.
    `#+source:` URL, date, body, links as org links. Writes to
    `$BOBO_EXPORT_DIR` or the current directory.
 
-### B. 1Password integration — branch `onepassword` (tyrion, Claude)
+### B. 1Password integration — branch `onepassword` (Linux desktop, Claude)
 
 Goal: log in to sites from the terminal using the 1Password CLI (`op`)
 without secrets ever appearing on screen, in logs, or in agent output.
@@ -58,7 +58,7 @@ without secrets ever appearing on screen, in logs, or in agent output.
    secret values. Fill must be an explicit user action in the TUI;
    no non-interactive auto-fill flag in this branch.
 
-Linux checks on tyrion (also the writerdeck proxy): build, run
+On the Linux desktop used as a proxy for the console laptop, build, run
 `-dump` against the `JS_OK` data URL from the README, and record cold
 and warm load time and peak RSS of the Chromium process tree.
 

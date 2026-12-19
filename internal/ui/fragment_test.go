@@ -8,7 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/render"
+	"github.com/AriT93/bobo/internal/render"
 )
 
 func sourceFile(t *testing.T, lines int) string {

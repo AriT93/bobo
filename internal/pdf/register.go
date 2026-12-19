@@ -5,7 +5,7 @@ import (
 	"io"
 	"net/url"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/docs"
 )
 
 func init() {

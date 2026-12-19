@@ -13,7 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/bookmarks"
+	"github.com/AriT93/bobo/internal/bookmarks"
 )
 
 func TestOpenFinderInput(t *testing.T) {

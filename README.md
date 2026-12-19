@@ -7,8 +7,15 @@ JavaScript runs in headless Chromium. Readability extracts the article.
 A page view keeps navigation and link lists for search results and
 indexes.
 
-bobo is built for the writerdeck (Ubuntu Server and kmscon). It also
+bobo is built for a console laptop (Ubuntu Server and kmscon). It also
 works in multiplexer panes and over SSH. It needs no display server.
+
+## Where bobo lives
+
+Development happens on Forgejo. GitHub is a read-only mirror for code.
+Issues are welcome on GitHub and are copied to the development tracker.
+To propose a change, open an issue on GitHub. The mirror does not accept
+pull requests.
 
 ## Requirements
 
@@ -27,8 +34,11 @@ fails with "No usable sandbox!".
 Install with Go:
 
 ```sh
-go install git.turetzky.org/bobo/bobo/cmd/bobo@latest && bobo -install-man && bobo -install-info
+go install github.com/AriT93/bobo/cmd/bobo@latest && bobo -install-man && bobo -install-info
 ```
+
+The first release after the module path change is the first one installable
+as `github.com/AriT93/bobo`.
 
 Build from a checkout:
 

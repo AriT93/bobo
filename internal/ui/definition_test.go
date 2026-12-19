@@ -9,8 +9,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/lsp"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/lsp"
 )
 
 func TestSourcePositionTabsAndWrap(t *testing.T) {

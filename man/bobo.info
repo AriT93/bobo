@@ -55,9 +55,9 @@ keeps navigation, link lists and form controls, which suits search
 results and index pages.  Source code, Markdown, Org, PDF, diff and
 man-page documents each have a dedicated reader.
 
-   bobo was built for a writerdeck running Ubuntu Server on the Linux
-console, but it works equally well in a terminal multiplexer pane or
-over SSH. It needs no display server for ordinary reading.  A few
+   bobo was built for a console laptop running Ubuntu Server on the
+Linux console, but it works equally well in a terminal multiplexer pane
+or over SSH. It needs no display server for ordinary reading.  A few
 features start visible Chrome, Emacs, a password manager or an external
 opener on request.
 
@@ -136,7 +136,7 @@ File: bobo.info,  Node: Packages and building,  Next: Installing the manuals,  P
 
 With Go installed, one command builds bobo and installs both manuals:
 
-     go install git.turetzky.org/bobo/bobo/cmd/bobo@latest && bobo -install-man && bobo -install-info
+     go install github.com/AriT93/bobo/cmd/bobo@latest && bobo -install-man && bobo -install-info
 
    From a checkout, build with ‘go build -o bobo ./cmd/bobo’.  The
 version comes from ‘git describe --tags --always --dirty’.
@@ -3038,9 +3038,9 @@ Concept index
 Tag Table:
 Node: Top196
 Node: Overview930
-Node: Installing3012
-Node: Requirements3249
-Node: Packages and building4269
+Node: Installing3016
+Node: Requirements3253
+Node: Packages and building4273
 Node: Installing the manuals5940
 Node: Shell completion7455
 Node: Running as root7994

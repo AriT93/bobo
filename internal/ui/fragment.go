@@ -9,8 +9,8 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/reader"
 )
 
 // fragmentContext is how many lines above a target stay visible.

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/ui"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/ui"
 )
 
 const repoRoot = "../.."

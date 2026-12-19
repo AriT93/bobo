@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/bobo/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/reader"
 )
 
 const testID = "6f1e2d3c-4b5a-4968-8776-655443322110"

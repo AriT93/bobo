@@ -14,8 +14,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/procenv"
-	"git.turetzky.org/bobo/bobo/internal/render"
+	"github.com/AriT93/bobo/internal/procenv"
+	"github.com/AriT93/bobo/internal/render"
 )
 
 // Command inputs: what a command gets on stdin and in {file}.

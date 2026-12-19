@@ -15,9 +15,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/lsp"
-	"git.turetzky.org/bobo/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/lsp"
+	"github.com/AriT93/bobo/internal/reader"
 )
 
 // definitionTimeout covers a server's first start, when gopls or clangd

@@ -12,13 +12,13 @@ import (
 	"syscall"
 	"time"
 
-	"git.turetzky.org/bobo/bobo/internal/archive"
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/pagecache"
-	"git.turetzky.org/bobo/bobo/internal/reader"
-	"git.turetzky.org/bobo/bobo/internal/render"
-	"git.turetzky.org/bobo/bobo/internal/siterules"
-	"git.turetzky.org/bobo/bobo/internal/warm"
+	"github.com/AriT93/bobo/internal/archive"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/pagecache"
+	"github.com/AriT93/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/render"
+	"github.com/AriT93/bobo/internal/siterules"
+	"github.com/AriT93/bobo/internal/warm"
 	"github.com/charmbracelet/x/term"
 )
 

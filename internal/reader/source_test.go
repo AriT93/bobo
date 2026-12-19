@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/docs"
 )
 
 func TestSourceIsCapturedDOM(t *testing.T) {

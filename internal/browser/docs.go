@@ -16,8 +16,8 @@ import (
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/localgit"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/localgit"
 )
 
 // ErrTooLarge marks a document over docs.MaxSize.

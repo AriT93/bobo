@@ -8,8 +8,8 @@ import (
 	"sync"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/keymap"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/keymap"
 )
 
 const (

@@ -19,7 +19,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The history file gains an optional sixth field, a visit count, used to rank the open finder. bobo 0.7.0 and older skip lines that have it, so going back to an older version loses those history entries (#198).
-- The repository moved to the `bobo` organization: the Go module path is now `git.turetzky.org/bobo/bobo`, so install with `go install git.turetzky.org/bobo/bobo/cmd/bobo@latest`. Old `ari/bobo` web and git URLs redirect.
+- The Forgejo repository moved to the `bobo` organization. Old `ari/bobo` web and git URLs redirect.
+- **Breaking:** The Go module moved from `git.turetzky.org/bobo/bobo` to `github.com/AriT93/bobo`. Update imports and use `go install github.com/AriT93/bobo/cmd/bobo@latest` (#173)
 
 ### Fixed
 
@@ -215,6 +216,10 @@ First published release. Same code as 0.1.0, whose release publishing failed.
 ## [0.1.0] - 2026-12-05
 
 First tagged release.
+
+The agent key signed the `v0.1.0` tag, so it fails verification against the
+release key in `packaging/allowed_signers`. Tags from `v0.1.1` onward verify
+against the release key.
 
 ### Added
 

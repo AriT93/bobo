@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/bobo/bobo/internal/reader"
-	"git.turetzky.org/bobo/bobo/internal/render"
+	"github.com/AriT93/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/render"
 	"github.com/charmbracelet/x/ansi"
 )
 

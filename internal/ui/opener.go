@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"strings"
 
-	"git.turetzky.org/bobo/bobo/internal/termstatus"
+	"github.com/AriT93/bobo/internal/termstatus"
 )
 
 // externalOpener resolves the command used to hand a URL to another app.

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"syscall"
 
-	"git.turetzky.org/bobo/bobo/internal/procenv"
+	"github.com/AriT93/bobo/internal/procenv"
 )
 
 func checkProfileInUse(dir string) (*ProfileInUseError, error) {
