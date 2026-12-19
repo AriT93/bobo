@@ -49,8 +49,10 @@
 
 A retry checks every asset already on the draft against the new run before
 uploading any missing files. If the run produces different bytes, it stops
-and leaves the draft for the owner to review. Complete CI before editing or
-signing the draft.
+and leaves the draft for the owner to review. Archives and packages are not
+byte-for-byte reproducible between runs, so a run that stopped after uploading
+some assets usually ends this way. Delete the draft in Forgejo, keep the tag,
+and re-run the workflow. Complete CI before editing or signing the draft.
 
 The historical `v0.1.0` tag was signed with an agent key. Current releases use
 the owner key.
