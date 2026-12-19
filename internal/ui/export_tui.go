@@ -40,7 +40,13 @@ func (m Model) cmdSaveObsidian() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.setStatus("saved "+cleanText(path, 300), false)
-	if m.cfg.ObsidianOpen == "uri" {
+	switch m.cfg.ObsidianOpen {
+	case "cli":
+		vault, tabID := m.cfg.ObsidianVault, m.currentTabID()
+		return m, func() tea.Msg {
+			return obsidianMsg{tabID: tabID, action: "opened", path: path, err: OpenObsidianCLI(vault, path)}
+		}
+	case "uri":
 		vaultName := filepath.Base(filepath.Clean(m.cfg.ObsidianVault))
 		rel, _ := filepath.Rel(m.cfg.ObsidianVault, path)
 		uri := "obsidian://open?" + strings.ReplaceAll(url.Values{"vault": {vaultName}, "file": {strings.TrimSuffix(filepath.ToSlash(rel), ".md")}}.Encode(), "+", "%20")

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -34,6 +35,62 @@ func TestObsidianTUISave(t *testing.T) {
 	entries, err := os.ReadDir(filepathJoin(vault, "Clippings"))
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("vault files %v, %v", entries, err)
+	}
+}
+
+func TestObsidianTUIAppend(t *testing.T) {
+	for _, tt := range []struct {
+		key, command, path string
+		private            bool
+	}{
+		{"i", "selection.obsidian-inbox", "Quotes/Inbox.md", false},
+		{"d", "selection.obsidian-daily", "Journal/today.md", true},
+	} {
+		t.Run(tt.key, func(t *testing.T) {
+			vault := t.TempDir()
+			configDir := filepath.Join(vault, ".obsidian")
+			if err := os.Mkdir(configDir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(configDir, "daily-notes.json"), []byte(`{"folder":"Journal","format":"[today]","template":"Template"}`), 0600); err != nil {
+				t.Fatal(err)
+			}
+			const template = "# {{date}}\n"
+			if err := os.WriteFile(filepath.Join(vault, "Template.md"), []byte(template), 0600); err != nil {
+				t.Fatal(err)
+			}
+
+			m := visualModel("first line", "second line")
+			m.cfg.ObsidianVault, m.cfg.ObsidianInbox = vault, "Quotes/Inbox.md"
+			m.cfg.Private = tt.private
+			m.cfg.ObsidianOpen = "cli"
+			m, cmd := pressSeq(m, ",", "e", tt.key)
+			if cmd != nil {
+				t.Fatal("append available outside visual mode")
+			}
+			m = keys(m, "V", "j")
+			palette := m
+			palette.palette = &commandPalette{mode: modeVisual}
+			if rows := palette.paletteRows(tt.command); len(rows) != 1 || rows[0].command.ID != tt.command {
+				t.Fatalf("palette rows = %v", rows)
+			}
+			m, cmd = pressSeq(m, ",", "e", tt.key)
+			if cmd == nil || m.visual.active {
+				t.Fatal("append did not start and exit visual mode")
+			}
+			updated, _ := m.Update(cmd())
+			if got := updated.(Model).status; got != "appended to "+tt.path {
+				t.Fatalf("status = %q", got)
+			}
+			body, err := os.ReadFile(filepath.Join(vault, filepath.FromSlash(tt.path)))
+			want := "> first line\n> second line\n\n— [Title](https://example.org/) · "
+			if tt.key == "d" {
+				want = template + "\n" + want
+			}
+			if err != nil || !strings.HasPrefix(string(body), want) {
+				t.Fatalf("note = %q, %v", body, err)
+			}
+		})
 	}
 }
 func filepathJoin(parts ...string) string { return strings.Join(parts, string(os.PathSeparator)) }

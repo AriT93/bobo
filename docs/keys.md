@@ -84,6 +84,8 @@ and -feeds-export for feed list output and OPML.
 | Key | Action |
 |---|---|
 | `[visual] , e n` | Send selection to Notion (selection.notion) |
+| `[visual] , e d` | append selection to Obsidian daily note (selection.obsidian-daily) |
+| `[visual] , e i` | append selection to Obsidian inbox (selection.obsidian-inbox) |
 | `[visual] M` | copy Markdown quote (visual.copy-markdown) |
 | `[visual] Y` | copy Org quote (visual.copy-org) |
 | `[visual] y` | copy selection (visual.copy) |

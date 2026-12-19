@@ -2,8 +2,9 @@
 
 Specialist actions sit in groups under the leader key, comma by default.
 `, o` is Org (`c` org-protocol, `e` export, `o` export and open, `i` inbox in
-visual mode). `, e` sends to Obsidian (`o`) or Notion (`n`), `, g` shows local
-Git changes (`d`) or history (`l`), `, a` signs in with a visible browser (`b`)
+visual mode). `, e` saves or appends to Obsidian (`o`, visual `i`/`d`) or
+sends to Notion (`n`). `, g` shows local Git changes (`d`) or history (`l`),
+`, a` signs in with a visible browser (`b`)
 or a password manager (`p`), and `, p` handles the page: `a` Wayback copy, `s`
 save source, `u` served source, `t` live updates. Pressing the leader shows
 what can follow, and `esc` cancels. The list of every key is in
@@ -74,9 +75,20 @@ see [keys.md](keys.md). For the config file, see [config.md](config.md).
 For scripts and coding agents, see [agents.md](agents.md).
 
 Use `, e o` to save the current page as a Markdown note in `[obsidian] vault`.
-The note goes under the configured folder (default `Clippings`); set
-`open = "uri"` to open it in Obsidian after saving. Use `, e n` to send a page
-to the configured Notion data source, or select text with `v` and press `, e n`
+The note goes under the configured folder (default `Clippings`). Set
+`open = "uri"` or `open = "cli"` to open page notes after saving from the
+reader or `-dump -format obsidian`. The CLI requires Obsidian to be running
+with CLI enabled under Settings > General > Advanced.
+
+Select text with `v` or `V`. Press `, e i` to append the quote to the inbox
+(`Inbox.md` by default) or `, e d` to append it to today's daily note.
+Each quote includes its source and local timestamp. Both commands write
+directly to the vault, work in private sessions, and create missing notes
+and folders. The daily note follows the vault's Daily Notes settings. See
+[Obsidian configuration](config.md#obsidian) for formats and templates.
+
+Use `, e n` to send a page to the configured Notion data source, or select
+text with `v` and press `, e n`
 to send only that quote. Both Notion actions ask before sending and show the
 data source in the prompt. Configure `BOBO_NOTION_DATA_SOURCE` and
 `BOBO_NOTION_TOKEN`; private sessions refuse Notion sends. `ctrl+c` cancels

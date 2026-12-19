@@ -556,6 +556,12 @@ close page information (page.info\-close)
 .B "[visual] , e n"
 Send selection to Notion (selection.notion)
 .TP
+.B "[visual] , e d"
+append selection to Obsidian daily note (selection.obsidian\-daily)
+.TP
+.B "[visual] , e i"
+append selection to Obsidian inbox (selection.obsidian\-inbox)
+.TP
 .B "[visual] y"
 copy selection (visual.copy)
 .TP
@@ -966,7 +972,21 @@ Folder inside the vault (default Clippings).
 Comma-separated tags for exported notes (default clippings).
 .TP
 .B BOBO_OBSIDIAN_OPEN
-none or uri. uri opens the saved note with an obsidian:// link through the opener.
+none, uri, or cli. uri uses an obsidian:// link through the configured opener.
+cli runs obsidian on PATH, with
+.I /Applications/Obsidian.app/Contents/MacOS/obsidian-cli
+as the macOS fallback. Enable CLI under Settings > General > Advanced in
+Obsidian and keep the app running.
+.TP
+.B BOBO_OBSIDIAN_INBOX
+Vault-relative Markdown note for visual
+.B ", e i"
+(default Inbox.md). Visual
+.B ", e d"
+uses the vault's .obsidian/daily-notes.json (folder, Moment.js date format,
+and optional template). It defaults to YYYY-MM-DD in the vault root. Quote
+appends write directly to the vault, including in private sessions, and
+copy new daily-note templates without expanding variables.
 .TP
 .B BOBO_NOTION_TOKEN
 Notion connection token for \-notion. Removed from the environment of every child process.

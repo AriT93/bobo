@@ -446,7 +446,8 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		Commands: cfg.commands, Keymap: cfg.keymap, Opener: cfg.opener.value,
 		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: opts.waitLogin, FeedRefresh: cfg.feedRefresh,
 		ObsidianVault: cfg.obsidianVault.value, ObsidianFolder: cfg.obsidianFolder.value, ObsidianTags: cfg.obsidianTags.value, ObsidianOpen: cfg.obsidianOpen.value,
-		NotionToken: notion.NewToken(os.Getenv("BOBO_NOTION_TOKEN")), NotionDataSource: os.Getenv("BOBO_NOTION_DATA_SOURCE"), NotionTitleProp: os.Getenv("BOBO_NOTION_TITLE_PROP"), NotionURLProp: os.Getenv("BOBO_NOTION_URL_PROP")})
+		ObsidianInbox: cfg.obsidianInbox.value,
+		NotionToken:   notion.NewToken(os.Getenv("BOBO_NOTION_TOKEN")), NotionDataSource: os.Getenv("BOBO_NOTION_DATA_SOURCE"), NotionTitleProp: os.Getenv("BOBO_NOTION_TITLE_PROP"), NotionURLProp: os.Getenv("BOBO_NOTION_URL_PROP")})
 	var popts []tea.ProgramOption
 	if opts.colors != nil {
 		popts = append(popts, tea.WithColorProfile(*opts.colors))
@@ -966,36 +967,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		return openCaptured(do, path)
 	}
 	if do.format == "obsidian" {
-		tags := strings.FieldsFunc(do.obsidianTags, func(r rune) bool { return r == ',' })
-		content := export.Obsidian(res, p.URL, time.Now(), export.ObsidianOptions{Tags: tags})
-		folder := do.obsidianFolder
-		if do.obsidianVault != "" {
-			vault := do.obsidianVault
-			folder = filepath.Clean(folder)
-			if filepath.IsAbs(folder) || folder == ".." || strings.HasPrefix(folder, ".."+string(filepath.Separator)) {
-				return cliError{2, errors.New("folder must stay inside the Obsidian vault")}
-			}
-			dir := filepath.Join(vault, folder)
-			path, err := export.SaveObsidian(dir, export.ObsidianName(res.Title, p.URL), content)
-			if err != nil {
-				return err
-			}
-			fmt.Fprintln(env.errw, "bobo: exported", path)
-			if do.obsidianOpen == "uri" {
-				vaultName := filepath.Base(filepath.Clean(vault))
-				rel, _ := filepath.Rel(vault, path)
-				u := "obsidian://open?" + strings.ReplaceAll(neturl.Values{"vault": {vaultName}, "file": {strings.TrimSuffix(filepath.ToSlash(rel), ".md")}}.Encode(), "+", "%20")
-				opener := firstNonEmpty(do.opener, os.Getenv("BOBO_OPENER"))
-				argv := append(strings.Fields(opener), u)
-				if len(argv) > 1 {
-					if err := ui.ExecRunner(context.Background(), argv); err != nil {
-						return err
-					}
-				}
-			}
-		}
-		_, err := io.WriteString(env.out, content)
-		return err
+		return writeObsidianDump(&env, p, res, do)
 	}
 	if err := writeDumpOutput(&env, url, p, parsed, res, snapshot, rule.ID, do, jsonOut, false); err != nil {
 		if jsonOut {
@@ -1004,6 +976,44 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		return cliError{3, fmt.Errorf("write output: %w", err)}
 	}
 	return nil
+}
+
+func writeObsidianDump(env *dumpIO, p *browser.Page, res *reader.Result, do dumpOpts) error {
+	tags := strings.FieldsFunc(do.obsidianTags, func(r rune) bool { return r == ',' })
+	content := export.Obsidian(res, p.URL, time.Now(), export.ObsidianOptions{Tags: tags})
+	folder := do.obsidianFolder
+	if do.obsidianVault != "" {
+		vault := do.obsidianVault
+		folder = filepath.Clean(folder)
+		if filepath.IsAbs(folder) || folder == ".." || strings.HasPrefix(folder, ".."+string(filepath.Separator)) {
+			return cliError{2, errors.New("folder must stay inside the Obsidian vault")}
+		}
+		dir := filepath.Join(vault, folder)
+		path, err := export.SaveObsidian(dir, export.ObsidianName(res.Title, p.URL), content)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(env.errw, "bobo: exported", path)
+		switch do.obsidianOpen {
+		case "cli":
+			if err := ui.OpenObsidianCLI(vault, path); err != nil {
+				return err
+			}
+		case "uri":
+			vaultName := filepath.Base(filepath.Clean(vault))
+			rel, _ := filepath.Rel(vault, path)
+			u := "obsidian://open?" + strings.ReplaceAll(neturl.Values{"vault": {vaultName}, "file": {strings.TrimSuffix(filepath.ToSlash(rel), ".md")}}.Encode(), "+", "%20")
+			opener := firstNonEmpty(do.opener, os.Getenv("BOBO_OPENER"))
+			argv := append(strings.Fields(opener), u)
+			if len(argv) > 1 {
+				if err := ui.ExecRunner(context.Background(), argv); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	_, err := io.WriteString(env.out, content)
+	return err
 }
 
 // writeDumpOutput applies the output decisions shared by a single dump and a
@@ -1203,6 +1213,12 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 		var werr error
 		if !jsonOut && i > 0 {
 			_, werr = io.WriteString(env.out, "\n")
+		}
+		if werr == nil && do.format == "obsidian" {
+			if err := writeObsidianDump(&env, p, res, do); err != nil {
+				return err
+			}
+			continue
 		}
 		if werr == nil {
 			werr = writeDumpOutput(&env, u, p, parsed, res, snapshot, rule.ID, do, jsonOut, !jsonOut)

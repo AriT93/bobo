@@ -381,6 +381,9 @@ func (b *builder) walkNode(n *html.Node) {
 	}
 
 	para, line := paraBlocks[n.DataAtom], lineBlocks[n.DataAtom]
+	if n.DataAtom == atom.Div && b.opts.MarkdownLinks != nil && markdownInlineDiv(n) {
+		line = false
+	}
 	if (n.DataAtom == atom.Ul || n.DataAtom == atom.Ol) && nestedList(n) {
 		// A nested list starts on the line after its parent item.
 		para, line = false, b.opts.MarkdownLinks == nil

@@ -101,6 +101,8 @@ func uiCommandHandlers() map[string]commandHandler {
 		"page.bookmark":              simpleCommand(Model.cmdBookmarkPage),
 		"page.save":                  simpleCommand(Model.cmdSavePage),
 		"page.obsidian":              simpleCommand(Model.cmdSaveObsidian),
+		"selection.obsidian-inbox":   simpleCommand(Model.cmdAppendObsidianInbox),
+		"selection.obsidian-daily":   simpleCommand(Model.cmdAppendObsidianDaily),
 		"page.notion":                simpleCommand(Model.cmdSendPageNotion),
 		"selection.notion":           simpleCommand(Model.cmdSendSelectionNotion),
 		"page.pipe":                  simpleCommand(Model.cmdPipePage),

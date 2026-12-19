@@ -16,6 +16,27 @@ import (
 
 const repoRoot = "../.."
 
+func TestObsidianConfig(t *testing.T) {
+	resetUI(t)
+	t.Setenv("BOBO_OBSIDIAN_INBOX", "")
+	t.Setenv("BOBO_OBSIDIAN_OPEN", "")
+	path := writeConfig(t, "[obsidian]\ninbox = \"Notes/Quotes.md\"\nopen = \"cli\"\n")
+	out, _, err := runCapture(t, "-config", path, "-print-config")
+	if err != nil || !strings.Contains(out, `inbox = "Notes/Quotes.md"`) || !strings.Contains(out, `open = "cli"`) {
+		t.Fatalf("config = %q, %v", out, err)
+	}
+	t.Setenv("BOBO_OBSIDIAN_INBOX", "Other/Inbox.md")
+	out, _, err = runCapture(t, "-config", path, "-print-config")
+	if err != nil || !strings.Contains(out, `inbox = "Other/Inbox.md"`) {
+		t.Fatalf("config with environment override = %q, %v", out, err)
+	}
+	t.Setenv("BOBO_OBSIDIAN_OPEN", "invalid")
+	if _, _, err := runCapture(t, "-config", path, "-print-config"); exitCode(err) != 2 ||
+		!strings.Contains(err.Error(), "accepts none, uri, or cli") {
+		t.Fatalf("invalid open mode = %v", err)
+	}
+}
+
 func TestOrgProtocolConfig(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	if err := os.WriteFile(path, []byte("[general]\norg_protocol = \"capture\"\norg_protocol_template = \"q\"\n"), 0600); err != nil {

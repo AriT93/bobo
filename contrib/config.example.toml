@@ -28,7 +28,8 @@ finder = ""            # external open-prompt finder, e.g. "fzf --reverse"
 vault = ""             # Obsidian vault path; $BOBO_OBSIDIAN_VAULT
 folder = "Clippings"   # page note folder; -vault-folder, $BOBO_OBSIDIAN_FOLDER
 tags = "clippings"     # comma-separated tags; $BOBO_OBSIDIAN_TAGS
-open = "none"          # none or uri; $BOBO_OBSIDIAN_OPEN
+open = "none"          # none, uri, or cli; $BOBO_OBSIDIAN_OPEN
+inbox = "Inbox.md"     # vault-relative note path; $BOBO_OBSIDIAN_INBOX
 
 [diff]
 palette = "red-green" # red-green or blue-orange

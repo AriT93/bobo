@@ -161,11 +161,11 @@ type Config struct {
 	// Commands are the [commands] entries, keyed 1 to 9.
 	Commands map[int]Command
 	// Opener is the x command; empty falls back to $BOBO_OPENER.
-	Opener                                                    string
-	ObsidianVault, ObsidianFolder, ObsidianTags, ObsidianOpen string
-	NotionToken                                               notion.Token
-	NotionDataSource, NotionTitleProp, NotionURLProp          string
-	NotionClient                                              *notion.Client
+	Opener                                                                   string
+	ObsidianVault, ObsidianFolder, ObsidianTags, ObsidianOpen, ObsidianInbox string
+	NotionToken                                                              notion.Token
+	NotionDataSource, NotionTitleProp, NotionURLProp                         string
+	NotionClient                                                             *notion.Client
 	// StartOpener starts the opener argv. Nil uses StartDetached.
 	StartOpener func(argv []string) error
 	// Subscribe is the s command in the info overlay, run with sh -c and
@@ -1367,6 +1367,8 @@ func messageTabID(msg tea.Msg) uint64 {
 		return msg.tabID
 	case inboxMsg:
 		return msg.tabID
+	case obsidianMsg:
+		return msg.tabID
 	case visibleLoginMsg:
 		return msg.tabID
 	case exportedMsg:
@@ -1483,6 +1485,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case inboxMsg:
 		m.inboxStatus(msg)
+		return m, nil
+	case obsidianMsg:
+		if msg.err != nil {
+			m.setStatus("Obsidian: "+cleanText(msg.err.Error(), 300), true)
+		} else {
+			m.setStatus(msg.action+" "+cleanText(msg.path, 300), false)
+		}
 		return m, nil
 	case capturedMsg:
 		if msg.err != nil {

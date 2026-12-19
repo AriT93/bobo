@@ -223,6 +223,16 @@ select tab by number (tab.select).
 @item [visual] , e n
 Send selection to Notion (selection.notion).
 @end table
+@kindex [visual] , e d
+@table @asis
+@item [visual] , e d
+append selection to Obsidian daily note (selection.obsidian-daily).
+@end table
+@kindex [visual] , e i
+@table @asis
+@item [visual] , e i
+append selection to Obsidian inbox (selection.obsidian-inbox).
+@end table
 @kindex [visual] M
 @table @asis
 @item [visual] M

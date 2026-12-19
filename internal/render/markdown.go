@@ -13,6 +13,23 @@ var markdownEscape = strings.NewReplacer(
 	"<", `\<`, ">", `\>`, "~", `\~`, "&", `\&`,
 )
 
+// A div styled as inline can contain the punctuation following an anchor.
+// Keep its children in the current Markdown line.
+func markdownInlineDiv(n *html.Node) bool {
+	display := ""
+	for declaration := range strings.SplitSeq(attr(n, "style"), ";") {
+		if name, value, ok := strings.Cut(declaration, ":"); ok && strings.EqualFold(strings.TrimSpace(name), "display") {
+			value, _, _ = strings.Cut(value, "!")
+			display = strings.ToLower(strings.TrimSpace(value))
+		}
+	}
+	switch display {
+	case "inline", "inline-block", "inline-flex", "inline-grid", "contents":
+		return true
+	}
+	return false
+}
+
 // markdownWords emits links around contiguous runs. An anchor around a block
 // becomes one reference per line, since Markdown link labels are inline.
 func markdownWords(words []word, cell bool) string {
