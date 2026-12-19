@@ -1134,17 +1134,33 @@ copies the optional template verbatim, without expanding variables. Give
 its vault-relative path without @file{.md}.
 
 @cindex Notion confirmation
-For Notion, set @env{BOBO_NOTION_DATA_SOURCE} to the data source ID and
-@env{BOBO_NOTION_TOKEN} to an internal connection token. The token is read
-only from the environment. @env{BOBO_NOTION_TITLE_PROP} and
-@env{BOBO_NOTION_URL_PROP} name the title and URL properties (defaults
-@samp{Name} and @samp{URL}). Both Notion commands ask before sending and show
-the data source in the prompt: answer @kbd{y} to send, @kbd{n} to cancel.
-@kbd{ctrl+c} cancels a request in flight. Private sessions refuse Notion sends.
+Configure the Notion destination and connection in @file{config.toml}.
 
-@option{-dump -notion URL} is an experimental dump-mode equivalent. It always
-asks for confirmation, and @option{-dry-run} prints the request without
-sending. Share only the intended data source with the connection.
+@example
+[notion]
+data_source = "your-notion-data-source-id"
+title_prop = "Name"
+url_prop = "URL"
+token_command = ["op", "read", "op://Private/Notion/credential"]
+@end example
+
+Nonempty @env{BOBO_NOTION_DATA_SOURCE}, @env{BOBO_NOTION_TITLE_PROP} and
+@env{BOBO_NOTION_URL_PROP} override the corresponding keys. A nonempty
+@env{BOBO_NOTION_TOKEN} takes precedence over @code{token_command}.
+The command runs directly with the configured arguments after confirmation
+and supplies the token on standard output. The token stays out of child
+process environments. Share the intended data source with the connection.
+
+Both Notion actions show the data source and ask for confirmation. Answer
+@kbd{y} to send or @kbd{n} to cancel. @kbd{ctrl+c} cancels a request in flight.
+Private sessions refuse Notion sends. Page exports include inline links.
+The title property must exist and have title type. If the URL property
+is missing or has a different type, bobo reports it and sends without it.
+Set @code{url_prop = ""} to omit the property and skip its check.
+
+@option{-dump -notion URL} is an experimental dump-mode equivalent. It needs
+a terminal on stdin for confirmation. @option{-dry-run} prints the request
+without loading the token or checking the data source schema.
 
 @node Feeds
 @chapter Feeds

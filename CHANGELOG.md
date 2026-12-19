@@ -9,6 +9,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Configure Notion exports in `[notion]` and load connection tokens on demand with `token_command` (#201)
+
 - Append visual selections to an Obsidian inbox or daily note and open saved page notes with the Obsidian CLI (#181)
 - Publish CycloneDX SBOMs and SLSA Build L1 provenance for releases, with offline verification and a Linux/amd64 reproducibility check (#188)
 - Fuzzy open finder for history, bookmarks, open tabs and local files, with path completion, `-pick` and optional external finder integration (#198)
@@ -20,6 +22,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The repository moved to the `bobo` organization: the Go module path is now `git.turetzky.org/bobo/bobo`, so install with `go install git.turetzky.org/bobo/bobo/cmd/bobo@latest`. Old `ari/bobo` web and git URLs redirect.
 
 ### Fixed
+
+- Send inline links to Notion, remove blank lines after code fences, and omit missing or wrongly typed URL properties with a note (#201)
 
 - Keep punctuation attached to reference links in Markdown and Obsidian exports (#181)
 - The macOS installer no longer writes AppleDouble `._bobo`, `._bobo.1` and `._bobo.info` files next to the installed files, and `uninstall.sh` removes ones left by older installers (#199).

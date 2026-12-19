@@ -38,6 +38,7 @@ import (
 	"git.turetzky.org/bobo/bobo/internal/notion"
 	"git.turetzky.org/bobo/bobo/internal/pagecache"
 	"git.turetzky.org/bobo/bobo/internal/pdf"
+	"git.turetzky.org/bobo/bobo/internal/procenv"
 	"git.turetzky.org/bobo/bobo/internal/reader"
 	"git.turetzky.org/bobo/bobo/internal/render"
 	resumestore "git.turetzky.org/bobo/bobo/internal/resume"
@@ -52,20 +53,24 @@ import (
 
 // Main runs the command and returns its process exit code.
 func Main(args []string, version string) int {
-	err := run(args, version)
+	token, err := procenv.TakeNotionToken()
+	if err == nil {
+		err = run(args, version, notion.NewToken(token))
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "bobo:", oneLine(err.Error()))
 	}
 	return exitCode(err)
 }
 
-func run(args []string, version string) error {
+func run(args []string, version string, token notion.Token) error {
 	opts, err := parseOptions(args)
 	if err != nil {
 		return err
 	}
 	if opts.cfg != nil {
 		opts.cfg.version = version
+		opts.dump.notionSettings = opts.cfg.notionSettings(token)
 	}
 	if opts.stdinDir != "" {
 		defer os.RemoveAll(opts.stdinDir)
@@ -447,7 +452,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 		Subscribe: cfg.subscribe.value, Events: uiEvents, WaitLogin: opts.waitLogin, FeedRefresh: cfg.feedRefresh,
 		ObsidianVault: cfg.obsidianVault.value, ObsidianFolder: cfg.obsidianFolder.value, ObsidianTags: cfg.obsidianTags.value, ObsidianOpen: cfg.obsidianOpen.value,
 		ObsidianInbox: cfg.obsidianInbox.value,
-		NotionToken:   notion.NewToken(os.Getenv("BOBO_NOTION_TOKEN")), NotionDataSource: os.Getenv("BOBO_NOTION_DATA_SOURCE"), NotionTitleProp: os.Getenv("BOBO_NOTION_TITLE_PROP"), NotionURLProp: os.Getenv("BOBO_NOTION_URL_PROP")})
+		Notion:        opts.dump.notionSettings})
 	var popts []tea.ProgramOption
 	if opts.colors != nil {
 		popts = append(popts, tea.WithColorProfile(*opts.colors))
@@ -834,6 +839,7 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 // dumpOpts narrows what -dump prints.
 type dumpOpts struct {
 	notion, dryRun bool
+	notionSettings notion.Settings
 	forceLive      bool
 	diffPalette    string
 	links          bool
@@ -1044,16 +1050,17 @@ func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Pa
 		if do.dryRun && !do.notion {
 			return cliError{2, errors.New("-dry-run requires -notion")}
 		}
-		ds := os.Getenv("BOBO_NOTION_DATA_SOURCE")
+		cfg := do.notionSettings
+		ds := cfg.DataSource
 		if ds == "" {
-			return cliError{2, errors.New("BOBO_NOTION_DATA_SOURCE is required")}
+			return cliError{2, errors.New("set BOBO_NOTION_DATA_SOURCE or configure [notion] data_source")}
 		}
-		req := export.Notion(res, p.URL, ds, os.Getenv("BOBO_NOTION_TITLE_PROP"), os.Getenv("BOBO_NOTION_URL_PROP"), 400000)
-		body, err := req.JSON()
-		if err != nil {
-			return err
-		}
+		req := export.Notion(res.Title, strings.Join(res.NotionMarkdownLines(), "\n"), p.URL, ds, cfg.TitleProp, cfg.URLProp, 400000)
 		if do.dryRun {
+			body, err := req.JSON()
+			if err != nil {
+				return err
+			}
 			_, err = fmt.Fprintln(env.out, string(body))
 			return err
 		}
@@ -1065,12 +1072,15 @@ func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Pa
 		if _, err := fmt.Fscanln(os.Stdin, &answer); err != nil || !strings.EqualFold(answer, "y") {
 			return cliError{3, errors.New("send to Notion cancelled")}
 		}
-		token := os.Getenv("BOBO_NOTION_TOKEN")
-		if token == "" {
-			return cliError{2, errors.New("BOBO_NOTION_TOKEN is required")}
+		token, err := cfg.ResolveToken(env.ctx)
+		if err != nil {
+			return cliError{2, err}
 		}
 		fmt.Fprintln(env.errw, "bobo: sending to Notion...")
-		pageURL, err := notion.New(notion.NewToken(token)).Create(env.ctx, body)
+		pageURL, note, err := notion.New(token).Send(env.ctx, req, cfg.TitleProp, cfg.URLProp)
+		if note != "" {
+			fmt.Fprintln(env.errw, "bobo:", oneLine(note))
+		}
 		if err != nil {
 			return err
 		}

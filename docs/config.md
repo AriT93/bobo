@@ -190,10 +190,7 @@ expanding variables. Give its vault-relative path without the `.md` extension.
 `/Applications/Obsidian.app/Contents/MacOS/obsidian-cli` as the macOS fallback.
 Enable CLI in Obsidian under Settings > General > Advanced and keep the app running.
 
-The TUI uses the same vault, folder, tags and open settings for `, e o`. Notion
-TUI sends use `BOBO_NOTION_DATA_SOURCE` and `BOBO_NOTION_TOKEN`; optional
-`BOBO_NOTION_TITLE_PROP` and `BOBO_NOTION_URL_PROP` select the data source's
-title and URL properties. The token is read from the environment only.
+The TUI uses the same vault, folder, tags and open settings for `, e o`.
 
 `emacsclient` is split on whitespace and run without a shell. So
 `emacsclient -s deck` works.
@@ -201,6 +198,40 @@ title and URL properties. The token is read from the environment only.
 When no opener is configured, bobo uses `rex-open` inside Rex if it is on
 `PATH`. Elsewhere, SSO sign-in uses the platform opener (`open` on macOS,
 `xdg-open` on other systems); `x` and `X` need an explicit opener.
+
+## `[notion]`
+
+The TUI and `-dump -notion` use the same data source and connection.
+
+```toml
+[notion]
+data_source = "your-notion-data-source-id"
+title_prop = "Name"
+url_prop = "URL"
+token_command = ["op", "read", "op://Private/Notion/credential"]
+```
+
+| Key | Default | Description |
+|---|---|---|
+| `data_source` | none | Data source ID. Share the data source with your Notion connection. |
+| `title_prop` | `Name` | Name of the data source's title property. |
+| `url_prop` | `URL` | Name of the URL property. Set `url_prop = ""` to omit it. |
+| `token_command` | none | Command and arguments, run directly without a shell. Standard output supplies the connection token after you confirm a send. |
+
+Nonempty `BOBO_NOTION_DATA_SOURCE`, `BOBO_NOTION_TITLE_PROP` and
+`BOBO_NOTION_URL_PROP` override their config keys. A nonempty
+`BOBO_NOTION_TOKEN` takes precedence over `token_command` and is removed
+from the environment of child processes. Use a credential reference as
+the command argument, as in the example.
+
+Before creating a page, bobo checks the data source schema. The title
+property must exist and have title type. If the configured URL property
+is missing or has a different type, bobo reports that and sends the page
+without it. An explicit empty `url_prop` skips the URL property check.
+
+`-dump -notion -dry-run URL` prints the request before schema validation
+and requires only a data source ID. A real CLI send needs a terminal on
+stdin and an interactive confirmation.
 
 ## `[diff]`
 
@@ -557,10 +588,10 @@ More examples are in `contrib/sites.example.toml`.
 | `BOBO_INBOX` | Inbox file. See `[general]`. |
 | `BOBO_LOG` | File for browser diagnostics. `-log` overrides it. |
 | `BOBO_MAX_AGE` | Cache age. See `[cache]`. |
-| `BOBO_NOTION_TOKEN` | Notion connection token for `-dump -notion`. Read only from the environment and removed from every child process. Experimental. |
-| `BOBO_NOTION_DATA_SOURCE` | Notion data source ID that `-dump -notion` adds pages to. |
-| `BOBO_NOTION_TITLE_PROP` | Title property name in the data source (default `Name`). |
-| `BOBO_NOTION_URL_PROP` | URL property name in the data source (default `URL`). |
+| `BOBO_NOTION_TOKEN` | Notion connection token. Overrides `[notion] token_command` and is removed from child process environments. |
+| `BOBO_NOTION_DATA_SOURCE` | Overrides `[notion] data_source`. |
+| `BOBO_NOTION_TITLE_PROP` | Overrides `[notion] title_prop` (default `Name`). |
+| `BOBO_NOTION_URL_PROP` | Overrides `[notion] url_prop` (default `URL`). |
 | `BOBO_OPENER` | Command for `x`. See `[general]`. |
 | `BOBO_ORG_FILETAGS` | Tags for `#+filetags:` in Org exports, such as `web,research`. Default `:web:`. |
 | `BOBO_ORG_PROTOCOL` | Org protocol endpoint: `roam-ref` or `capture`. See `[general]`. |

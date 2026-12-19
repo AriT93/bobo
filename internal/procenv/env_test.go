@@ -25,3 +25,14 @@ func TestWithoutNotionToken(t *testing.T) {
 		t.Fatal("child inherited token")
 	}
 }
+
+func TestTakeNotionTokenRemovesItFromInheritedEnvironment(t *testing.T) {
+	t.Setenv("BOBO_NOTION_TOKEN", "must-not-leak")
+	token, err := TakeNotionToken()
+	if err != nil || token != "must-not-leak" {
+		t.Fatal("could not read the token")
+	}
+	if _, ok := os.LookupEnv("BOBO_NOTION_TOKEN"); ok {
+		t.Fatal("token still present in the process environment")
+	}
+}

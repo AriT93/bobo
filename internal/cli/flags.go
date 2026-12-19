@@ -629,7 +629,7 @@ func parseOptions(args []string) (options, error) {
 		controls: *controls, actions: actions, waitLogin: *waitLogin,
 		notion: *notionSend, dryRun: *dryRun,
 	}
-	if !*noServe && *format != "org" && opts.profile == "" {
+	if !*noServe && !*notionSend && *format != "org" && opts.profile == "" {
 		req := &warm.Request{
 			Batch: batch != nil, Page: *page, Width: opts.width, Timeout: opts.timeout, Settle: opts.settle,
 			WaitFor: opts.waitFor, Archive: opts.dump.archiveMode, Links: opts.dump.links, LinksOnly: opts.dump.linksOnly,

@@ -30,14 +30,28 @@ func markdownInlineDiv(n *html.Node) bool {
 	return false
 }
 
+var markdownDestinationEscape = strings.NewReplacer(
+	`\`, `\\`, "(", `\(`, ")", `\)`, "&", `\&`, "|", "%7C",
+)
+
+func (b *builder) closeMarkdownLink(out *strings.Builder, link int) {
+	if b.opts.MarkdownInlineLinks {
+		out.WriteString("](")
+		out.WriteString(markdownDestinationEscape.Replace(b.markdownURLs[link]))
+		out.WriteByte(')')
+		return
+	}
+	fmt.Fprintf(out, "][%d]", link)
+}
+
 // markdownWords emits links around contiguous runs. An anchor around a block
-// becomes one reference per line, since Markdown link labels are inline.
-func markdownWords(words []word, cell bool) string {
+// becomes one link per line, since Markdown link labels are inline.
+func (b *builder) markdownWords(words []word, cell bool) string {
 	var out strings.Builder
 	link := 0
 	for _, w := range words {
 		if link != 0 && link != w.link {
-			fmt.Fprintf(&out, "][%d]", link)
+			b.closeMarkdownLink(&out, link)
 		}
 		if w.space {
 			out.WriteByte(' ')
@@ -56,7 +70,7 @@ func markdownWords(words []word, cell bool) string {
 		out.WriteString(s)
 	}
 	if link != 0 {
-		fmt.Fprintf(&out, "][%d]", link)
+		b.closeMarkdownLink(&out, link)
 	}
 	return out.String()
 }
@@ -103,6 +117,10 @@ func (b *builder) markdownPre(n *html.Node) {
 		b.emit(line, styleCode)
 	}
 	b.emit(fence, styleCode)
+	if b.opts.MarkdownCompactFences && !b.muted() {
+		// A closing fence already separates the code block from what follows.
+		b.markdownFence = len(b.doc.Plain)
+	}
 }
 
 func spansCells(n *html.Node, key string) bool {
@@ -117,7 +135,7 @@ func (b *builder) markdownTable(rows [][][]word, ncols int, header bool) {
 		for i := range ncols {
 			line.WriteByte(' ')
 			if i < len(row) {
-				line.WriteString(markdownWords(row[i], true))
+				line.WriteString(b.markdownWords(row[i], true))
 			}
 			line.WriteString(" |")
 		}

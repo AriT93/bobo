@@ -17,12 +17,13 @@ import (
 	"github.com/charmbracelet/colorprofile"
 
 	"git.turetzky.org/bobo/bobo/internal/browser"
+	"git.turetzky.org/bobo/bobo/internal/notion"
 	"git.turetzky.org/bobo/bobo/internal/reader"
 	"git.turetzky.org/bobo/bobo/internal/ui"
 )
 
 func runTest(args []string) error {
-	return run(args, "dev")
+	return run(args, "dev", notion.Token{})
 }
 
 func TestJSONDump(t *testing.T) {

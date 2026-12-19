@@ -154,7 +154,7 @@ func TestTokenCommandTimeout(t *testing.T) {
 		return nil, ctx.Err()
 	}
 	_, err := configToken(context.Background(), "slow.example.org", HostConfig{TokenCommand: []string{"sleep"}})
-	const want = "token command timed out after 20s: unlock 1Password or check token_command"
+	const want = "token command timed out after 20ms: unlock 1Password or check token_command"
 	if err == nil || err.Error() != want {
 		t.Fatalf("configToken error = %v, want %q", err, want)
 	}

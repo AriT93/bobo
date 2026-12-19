@@ -163,8 +163,7 @@ type Config struct {
 	// Opener is the x command; empty falls back to $BOBO_OPENER.
 	Opener                                                                   string
 	ObsidianVault, ObsidianFolder, ObsidianTags, ObsidianOpen, ObsidianInbox string
-	NotionToken                                                              notion.Token
-	NotionDataSource, NotionTitleProp, NotionURLProp                         string
+	Notion                                                                   notion.Settings
 	NotionClient                                                             *notion.Client
 	// StartOpener starts the opener argv. Nil uses StartDetached.
 	StartOpener func(argv []string) error
@@ -547,8 +546,8 @@ type orgProtocolMsg struct {
 	protocol string
 }
 type notionSendMsg struct {
-	url string
-	err error
+	url, note string
+	err       error
 }
 
 func (m *Model) layout() {
@@ -1420,11 +1419,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case notionSendMsg:
 		m.notionCancel = nil
+		status := "created Notion page " + cleanText(msg.url, 300)
 		if msg.err != nil {
-			m.setStatus("Notion: "+cleanText(msg.err.Error(), 300), true)
-		} else {
-			m.setStatus("created Notion page "+cleanText(msg.url, 300), false)
+			status = "Notion: " + cleanText(msg.err.Error(), 300)
 		}
+		if msg.note != "" {
+			status = cleanText(msg.note, 150) + " " + status
+		}
+		m.setStatus(status, msg.err != nil)
 		return m, nil
 	case resumeStartMsg:
 		return m, m.load(msg.url, false)

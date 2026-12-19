@@ -247,6 +247,15 @@ func (r *Result) Metadata() Metadata {
 
 // MarkdownLines renders the same subtree and selection with the same link numbers.
 func (r *Result) MarkdownLines() []string {
+	return r.markdownLines(false)
+}
+
+// NotionMarkdownLines renders inline links and omits the separator after fenced blocks.
+func (r *Result) NotionMarkdownLines() []string {
+	return r.markdownLines(true)
+}
+
+func (r *Result) markdownLines(notion bool) []string {
 	if r.root == nil {
 		return r.Plain
 	}
@@ -256,7 +265,7 @@ func (r *Result) MarkdownLines() []string {
 			links[l.URL] = l.N
 		}
 	}
-	return render.Render(r.root, render.Options{Base: r.parsed.base, Keep: r.keep, MarkdownLinks: links}).Plain
+	return render.Render(r.root, render.Options{Base: r.parsed.base, Keep: r.keep, MarkdownLinks: links, MarkdownInlineLinks: notion, MarkdownCompactFences: notion}).Plain
 }
 
 // Render renders in mode at the given width.

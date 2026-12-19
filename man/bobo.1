@@ -810,10 +810,17 @@ With \-dump \-format obsidian, the Obsidian vault to save the note in
 With \-vault, the folder inside the vault (default Clippings).
 .TP
 .B \-notion
-With \-dump, send the page to the Notion data source in $BOBO_NOTION_DATA_SOURCE after asking for confirmation on the terminal. Experimental.
+With \-dump, send the page to the [notion] data_source after asking for
+confirmation on a terminal on stdin. The connection token comes from
+[notion] token_command, an argv list run after confirmation, or from the
+overriding $BOBO_NOTION_TOKEN. The data source must have the configured
+title_prop. If the configured url_prop is missing or has the wrong type,
+bobo reports it on stderr and sends without it. Set url_prop to an empty
+string to omit it. Experimental.
 .TP
 .B \-dry\-run
-With \-notion, print the request JSON instead of sending it.
+With \-notion, print the request JSON without loading the token or checking
+the data source schema.
 .TP
 .B \-serve
 Run a warm browser daemon that \-dump reuses.
@@ -989,16 +996,17 @@ appends write directly to the vault, including in private sessions, and
 copy new daily-note templates without expanding variables.
 .TP
 .B BOBO_NOTION_TOKEN
-Notion connection token for \-notion. Removed from the environment of every child process.
+Notion connection token. Overrides [notion] token_command and is removed
+from child process environments.
 .TP
 .B BOBO_NOTION_DATA_SOURCE
-Notion data source ID for \-notion.
+Overrides [notion] data_source.
 .TP
 .B BOBO_NOTION_TITLE_PROP
-Title property name (default Name).
+Overrides [notion] title_prop (default Name).
 .TP
 .B BOBO_NOTION_URL_PROP
-URL property name (default URL).
+Overrides [notion] url_prop (default URL).
 .TP
 .B BOBO_OPENER
 Command that x runs with the URL as its last argument.

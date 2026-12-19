@@ -109,3 +109,20 @@ func TestRenderOrgDocumentAndMarkdownLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkdownInlineLinksInTablesAndCompactFences(t *testing.T) {
+	const href = "https://example.org/read(a)?x=1&y=2"
+	node := parse(t, `<table><tr><td><a href="https://example.org/read(a)?x=1&amp;y=2">a|b</a></td></tr></table><pre><code>x</code></pre><p>next</p>`)
+	opts := Options{MarkdownLinks: map[string]int{href: 5}}
+	references := strings.Join(Render(node, opts).Plain, "\n")
+	if !strings.Contains(references, `[a\|b][5]`) || !strings.Contains(references, "```\n\nnext") {
+		t.Fatalf("reference Markdown = %q", references)
+	}
+	opts.MarkdownInlineLinks = true
+	opts.MarkdownCompactFences = true
+	inline := strings.Join(Render(node, opts).Plain, "\n")
+	if !strings.Contains(inline, `[a\|b](https://example.org/read\(a\)?x=1\&y=2)`) ||
+		!strings.Contains(inline, "```\nnext") {
+		t.Fatalf("inline Markdown = %q", inline)
+	}
+}
