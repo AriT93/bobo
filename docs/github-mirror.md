@@ -1,4 +1,4 @@
-# GitHub issue mirror
+# GitHub mirror
 
 The public GitHub mirror `AriT93/bobo` accepts issues. Forgejo Actions copies
 them and their comments to the private development repository `bobo/bobo` every
@@ -58,3 +58,12 @@ select other API hosts and repositories. Repository names use `owner/repo`.
 The host flags default to HTTPS. Use dry runs alongside the scheduled job,
 and run manual writes through the workflow's dispatch so the jobs share
 its concurrency group.
+
+## Releases
+
+The Git push mirror copies tags. After the owner publishes a signed Forgejo
+release, the **GitHub release** workflow verifies the assets and waits for
+the matching tag on GitHub. It uploads the files to a GitHub draft and
+publishes it after every asset passes verification. See the
+[release procedure](release.md#cut-a-release) for the `GH_RELEASE_TOKEN` setup
+and manual dispatch instructions.

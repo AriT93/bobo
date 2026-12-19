@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Mirror stable Forgejo releases to GitHub. New GitHub releases stay in draft until every signed release asset is uploaded and verified.
+
 ### Fixed
 
 - `go install github.com/AriT93/bobo/cmd/bobo@latest` builds report the module version (for example `0.8.0`) instead of `dev`.
