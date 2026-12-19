@@ -58,6 +58,16 @@ func EnsureInbox(path string) error {
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+	err := createAppendFile(path, InboxHeader)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	return err
+}
+
+// createAppendFile publishes a complete private file without replacing an
+// existing destination. Missing parent directories are private too.
+func createAppendFile(path, content string) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -67,19 +77,14 @@ func EnsureInbox(path string) error {
 		return err
 	}
 	defer os.Remove(f.Name())
-	if _, err := f.WriteString(InboxHeader); err != nil {
+	if _, err := f.WriteString(content); err != nil {
 		f.Close()
 		return err
 	}
 	if err := f.Close(); err != nil {
 		return err
 	}
-	// Publish the complete header without replacing an inbox another writer created.
-	err = os.Link(f.Name(), path)
-	if errors.Is(err, fs.ErrExist) {
-		return nil
-	}
-	return err
+	return os.Link(f.Name(), path)
 }
 
 // AppendInbox adds entry to the inbox at path in one O_APPEND write, so

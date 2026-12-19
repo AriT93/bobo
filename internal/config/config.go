@@ -37,12 +37,13 @@ type File struct {
 	Site     []siterules.Spec   `toml:"site"`
 }
 
-// Obsidian controls page exports into a local vault.
+// Obsidian controls page exports and quote appends into a local vault.
 type Obsidian struct {
 	Vault  *string `toml:"vault"`
 	Folder *string `toml:"folder"`
 	Tags   *string `toml:"tags"`
 	Open   *string `toml:"open"`
+	Inbox  *string `toml:"inbox"`
 }
 
 // LSP is one entry of the [lsp] table, keyed by a language name or alias

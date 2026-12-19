@@ -85,6 +85,8 @@ var leaderManifest = []leaderEntry{
 	{"o i", "", "org.inbox"},
 	{"e o", "page.obsidian", ""},
 	{"e n", "page.notion", "selection.notion"},
+	{"e i", "", "selection.obsidian-inbox"},
+	{"e d", "", "selection.obsidian-daily"},
 	{"g d", "git.changes", ""},
 	{"g l", "git.history", ""},
 	{"a b", "auth.visible-browser", ""},
@@ -112,6 +114,7 @@ var migratedCommands = []string{
 	"page.notion", "selection.notion", "git.changes", "git.history",
 	"auth.visible-browser", "auth.password-manager", "archive.open",
 	"page.save-source", "view.source", "view.live",
+	"selection.obsidian-inbox", "selection.obsidian-daily",
 }
 
 // migratedOnly drops everything but the migrated commands. Overlays without
