@@ -87,12 +87,22 @@ directly to the vault, work in private sessions, and create missing notes
 and folders. The daily note follows the vault's Daily Notes settings. See
 [Obsidian configuration](config.md#obsidian) for formats and templates.
 
-Use `, e n` to send a page to the configured Notion data source, or select
-text with `v` and press `, e n`
-to send only that quote. Both Notion actions ask before sending and show the
-data source in the prompt. Configure `BOBO_NOTION_DATA_SOURCE` and
-`BOBO_NOTION_TOKEN`; private sessions refuse Notion sends. `ctrl+c` cancels
-an active Notion request.
+Use `, e n` to send a page to Notion. In visual mode, the same keys send
+the selected quote. The prompt shows the destination data source. Press
+`y` to send or `n` to cancel. `ctrl+c` cancels an active request, and private
+sessions refuse Notion sends.
+
+Configure the data source and token command in [Notion configuration](config.md#notion).
+Page exports include inline links. If the URL property is unavailable,
+bobo reports it in the status line and still sends the page.
+
+```sh
+bobo -dump -notion -dry-run https://go.dev/blog/go1.22
+bobo -dump -notion https://go.dev/blog/go1.22
+```
+
+The dry run prints the request JSON without loading the token or checking
+the schema. A real send needs a terminal on stdin and asks for confirmation.
 
 ## Opening pages and files
 
