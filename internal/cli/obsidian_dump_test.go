@@ -59,7 +59,7 @@ fi
 
 	t.Setenv("BOBO_TEST_OBSIDIAN_FAIL", "0")
 	out, stderr, err = runCapture(t, append(args, page)...)
-	if err != nil || strings.Count(out, "Page text") != 2 {
+	if err != nil || strings.Count(out, "\nPage text\n") != 2 {
 		t.Fatalf("batch dump = %q, stderr = %q, error = %v", out, stderr, err)
 	}
 	if files, err := os.ReadDir(filepath.Join(vault, "Clippings")); err != nil || len(files) != 4 {
