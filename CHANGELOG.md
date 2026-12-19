@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Publish CycloneDX SBOMs and SLSA Build L1 provenance for releases, with offline verification and a Linux/amd64 reproducibility check (#188)
 - Fuzzy open finder for history, bookmarks, open tabs and local files, with path completion, `-pick` and optional external finder integration (#198)
 - GNU Info manual, `bobo -info` and `bobo -install-info`, with packaged and release copies (#187).
 
