@@ -108,7 +108,7 @@ func TestGitHubDiscussionPosts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := Parse(string(body), "https://github.com/charmbracelet/bubbletea/discussions/1374", "Bubble Tea v2")
+	p, err := Parse(string(body), "https://github.com/example/field-notes/discussions/12", "Field Notes export preview")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,12 +123,12 @@ func TestGitHubDiscussionPosts(t *testing.T) {
 		t.Fatalf("rendered discussion differs from golden %s", golden)
 	}
 	markers := []string{
-		"What's New in Bubble Tea v2",
-		"Congratulations on the release",
-		"Hi @desertwitch",
-		"Looking forward to upgrade",
-		"Thank you, @juanibiapina",
-		"FYI I tried go get",
+		"Previewing an export",
+		"The preview found my notebook",
+		"Thanks, @chalk-moth!",
+		"Could the preview report the number of entries?",
+		"Good idea, @copper-lark.",
+		"I tested a notebook with an empty page.",
 	}
 	last := -1
 	for _, marker := range markers {
@@ -138,12 +138,12 @@ func TestGitHubDiscussionPosts(t *testing.T) {
 		}
 		last = pos
 	}
-	for _, meta := range []string{"meowgorithm", "Mar 26, 2025", "desertwitch", "Mar 27, 2025", "juanibiapina", "mikesmithgh", "Apr 4, 2025"} {
+	for _, meta := range []string{"paper-comet · Feb 3, 2026", "chalk-moth · Feb 4, 2026", "copper-lark · Feb 5, 2026", "quartz-finch · Feb 6, 2026"} {
 		if !strings.Contains(text, meta) {
 			t.Errorf("missing author/date %q: %s", meta, text)
 		}
 	}
-	if !strings.Contains(text, "│ Hi @desertwitch") || !strings.Contains(text, "│ Thank you, @juanibiapina") {
+	if !strings.Contains(text, "│ Thanks, @chalk-moth!") || !strings.Contains(text, "│ Good idea, @copper-lark.") {
 		t.Fatalf("nested replies are not indented: %s", text)
 	}
 	if strings.Count(text, "────") < 5 && strings.Count(text, "-----") < 5 {
