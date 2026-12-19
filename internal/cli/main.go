@@ -83,6 +83,16 @@ func run(args []string, version string) error {
 		}
 		fmt.Println(path)
 		return nil
+	case commandInfo:
+		_, err := os.Stdout.Write(man.PlainInfo)
+		return err
+	case commandInstallInfo:
+		path, err := installInfoPage(opts.feedFile, os.Getenv)
+		if err != nil {
+			return err
+		}
+		fmt.Println(path)
+		return nil
 	case commandVersion:
 		fmt.Println("bobo", version)
 		return nil

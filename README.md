@@ -27,7 +27,7 @@ fails with "No usable sandbox!".
 Install with Go:
 
 ```sh
-go install git.turetzky.org/bobo/bobo/cmd/bobo@latest && bobo -install-man
+go install git.turetzky.org/bobo/bobo/cmd/bobo@latest && bobo -install-man && bobo -install-info
 ```
 
 Build from a checkout:
@@ -45,7 +45,7 @@ sudo apt install ./dist/bobo_*_amd64.deb
 
 The package depends on `chromium`, `chromium-browser`,
 `google-chrome-stable` or `chrome-headless-shell`. It suggests
-`1password-cli`. It installs the `bobo(1)` man page.
+`1password-cli`. It installs the `bobo(1)` man page and GNU Info manual.
 
 Fedora RPM, for x86_64 or aarch64 (build with Go):
 
@@ -67,7 +67,7 @@ macOS installer, with Go and the Xcode Command Line Tools:
 
 The package is a universal binary for Apple Silicon and Intel. It needs
 macOS 12 or later and installs `/usr/local/bin/bobo` and the `bobo(1)`
-man page. Install Chrome or
+man page and Info manual. Install Chrome or
 Chromium separately. To sign it, set `BIN_SIGN_IDENTITY` and
 `PKG_SIGN_IDENTITY`. `sudo ./packaging/macos/uninstall.sh` removes it.
 
@@ -169,8 +169,8 @@ isolated environment.
 - [docs/agents.md](docs/agents.md): `-dump`, JSON fields and exit codes
   for scripts and coding agents.
 - [docs/release.md](docs/release.md): release steps and Homebrew tap notes.
-- `man bobo` after installing the Debian package or the macOS installer.
-  The tarballs carry `bobo.1`. In a checkout, `man man/bobo.1`
+- `man bobo` and `info bobo` after installing the Debian package or the macOS installer.
+  User installs can run `bobo -install-man` and `bobo -install-info`. The tarballs carry `bobo.1` and `bobo.info`. In a checkout, `man man/bobo.1`
   or `bobo man/bobo.1`.
 - [docs/linux-checks.md](docs/linux-checks.md): measured performance on
   the deck. `scripts/measure.sh` reproduces it.

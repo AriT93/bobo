@@ -13,7 +13,7 @@
 
 3. The tag workflow runs tests, race tests, lint, and packaging. It creates a
    Forgejo release from the matching changelog section and attaches the
-   platform tarballs, Debian packages, RPM packages, macOS installer, an
+   platform tarballs (including `bobo.1` and `bobo.info`), Debian packages, RPM packages, macOS installer, an
    experimental Windows/amd64 zip, five CycloneDX JSON SBOMs, an in-toto
    provenance statement, and `SHA256SUMS`. The Windows zip is
    compile-checked only, has not been run on Windows, and is unsupported.

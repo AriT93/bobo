@@ -125,7 +125,28 @@ func generate(root string) error {
 	if err = os.WriteFile(filepath.Join(root, "docs", "keys.md"), []byte(strings.TrimRight(md.String(), "\n")+"\n"), 0644); err != nil {
 		return err
 	}
+	if err = writeTexinfoKeys(filepath.Join(root, "man", "keys.texi"), gs); err != nil {
+		return err
+	}
 	return rewriteMan(filepath.Join(root, "man", "bobo.1"), entries)
+}
+
+func writeTexinfoKeys(path string, groups []group) error {
+	var out strings.Builder
+	out.WriteString("@node Key index\n@chapter Key index\n@cindex key index\n")
+	for _, g := range groups {
+		out.WriteString("@section " + texi(g.Name) + "\n")
+		for _, r := range g.Rows {
+			out.WriteString("@kindex " + texi(r.Keys) + "\n@table @asis\n@item " + texi(r.Keys) + "\n" + texi(r.Desc) + " (" + texi(r.ID) + ").\n@end table\n")
+		}
+	}
+	return os.WriteFile(path, []byte(out.String()), 0644)
+}
+
+func texi(s string) string {
+	s = strings.ReplaceAll(s, "@", "@@")
+	s = strings.ReplaceAll(s, "{", "@{")
+	return strings.ReplaceAll(s, "}", "@}")
 }
 
 func displayMode(mode string) string {

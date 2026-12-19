@@ -1,0 +1,2675 @@
+bobo manual
+***********
+
+bobo is a keyboard-driven terminal browser.  JavaScript runs in headless
+Chromium, and Readability extracts the article.  This manual describes
+the interactive reader, document formats, integrations, command line and
+configuration.
+
+1 Overview
+**********
+
+bobo reads web pages in a terminal.  It loads each page in headless
+Chromium, so JavaScript runs, and then extracts the readable text with
+Readability.  The result is the “reader view”.  A second “page view”
+keeps navigation, link lists and form controls, which suits search
+results and index pages.  Source code, Markdown, Org, PDF, diff and
+man-page documents each have a dedicated reader.
+
+   bobo was built for a writerdeck running Ubuntu Server on the Linux
+console, but it works equally well in a terminal multiplexer pane or
+over SSH. It needs no display server for ordinary reading.  A few
+features start visible Chrome, Emacs, a password manager or an external
+opener on request.
+
+   The same program also prints pages without the interface.  The
+‘-dump’ mode renders a page to standard output as text, Markdown, HTML,
+Org or JSON, which makes bobo useful to scripts and to coding agents.
+See Command line and agents.
+
+How this manual is organized
+============================
+
+The first chapters cover installing and everyday reading: opening pages,
+moving, following links, tabs and history.  Later chapters cover saving
+and exporting, forms and sign-in, documents and source code, caching,
+and the command line.  The last chapters describe configuration, key
+bindings and the Emacs package.  A generated key reference follows (see
+Key index).
+
+Conventions
+===========
+
+Keys are written as ‘j’, ‘ctrl+t’ or ‘shift+enter’.  A sequence such as
+‘, p u’ means: press comma, then ‘p’, then ‘u’.  The comma is the
+“leader key”, which starts a group of less frequent commands.  The
+leader can be changed (see Keymaps).  Command line flags are written as
+‘-dump’; environment variables as ‘BOBO_PRIVATE’.  Configuration tables
+are written as ‘[general]’.
+
+   Press ‘?’ at any time to see the keys that apply to the current view.
+Press the leader and wait: bobo lists what can follow it, and ‘esc’
+cancels.
+
+2 Installing
+************
+
+2.1 Requirements
+================
+
+Building bobo needs Go 1.26 or later.  Running it needs Chromium or
+Google Chrome; Chrome Headless Shell also works.  bobo finds the browser
+by itself.  Set ‘BOBO_CHROME’ or pass ‘-chrome PATH’ to choose one.
+
+   Optional tools extend what bobo can read:
+
+   • Poppler (‘pdftotext’ and ‘pdfinfo’) is required for PDFs.  Install
+     ‘poppler-utils’ on Debian or Ubuntu, or run ‘brew install poppler’
+     on macOS. ‘BOBO_PDFTOTEXT’ selects another ‘pdftotext’.
+   • ‘mandoc’ or ‘groff’ formats man pages.  ‘mandoc’ also gives
+     numbered links to other pages.
+   • Language servers such as ‘gopls’ provide go to definition in source
+     files (see Source).
+
+   On Ubuntu 23.10 and later, install Chrome or Chromium from a package.
+A browser unpacked into your home directory has no AppArmor profile and
+fails with "No usable sandbox!".
+
+2.2 Packages and building
+=========================
+
+With Go installed, one command builds bobo and installs both manuals:
+
+     go install git.turetzky.org/bobo/bobo/cmd/bobo@latest && bobo -install-man && bobo -install-info
+
+   From a checkout, build with ‘go build -o bobo ./cmd/bobo’.  The
+version comes from ‘git describe --tags --always --dirty’.
+
+   Release packages are built by scripts under ‘packaging/’:
+
+Debian
+     ‘packaging/deb/build-deb.sh [amd64|arm64]’ writes
+     ‘dist/bobo_VERSION_ARCH.deb’.  The package depends on ‘chromium’,
+     ‘chromium-browser’, ‘google-chrome-stable’ or
+     ‘chrome-headless-shell’, and suggests ‘1password-cli’.  It installs
+     compressed copies of the man page and the Info manual in the system
+     manual directories.
+Fedora RPM
+     ‘packaging/rpm/build-rpm.sh’ builds an RPM for x86_64 or aarch64
+     from a Go build.  The RPM recommends Chromium.
+macOS
+     ‘packaging/macos/build-pkg.sh’ writes a universal installer for
+     Apple Silicon and Intel.  It needs macOS 12 or later and installs
+     ‘/usr/local/bin/bobo’, the man page and the Info manual.  Install
+     Chrome or Chromium separately.  ‘sudo packaging/macos/uninstall.sh’
+     removes it.
+Windows
+     An experimental Windows/amd64 zip is attached to releases.  It has
+     only been build-checked and is unsupported.  The warm browser
+     daemon is not available there, so ‘-dump’ uses a private browser.
+
+   Release archives include ‘bobo.info’ and ‘bobo.1’.
+
+2.3 Installing the manuals
+==========================
+
+‘-install-man’
+     Install ‘bobo.1’ under ‘$XDG_DATA_HOME/man/man1’, which defaults to
+     ‘~/.local/share/man/man1’.  ‘-man-dir DIR’ chooses a different man
+     root.  bobo warns when the directory may not be on the manual path;
+     add it to ‘MANPATH’ in that case.
+‘-install-info’
+     Install ‘bobo.info’ in ‘~/.local/share/info’ and register it with
+     ‘install-info’ when that program exists.  ‘-info-dir DIR’ chooses
+     another directory.
+‘-man’
+     Print the embedded man page and exit.
+‘-info’
+     Print this manual as plain text and exit.  It works without any
+     installation.
+
+   After ‘-install-info’, run ‘info bobo’.  If bobo installed into a
+directory that Info does not search, it prints ‘add DIR to INFOPATH to
+find this manual’.  Add the directory in your shell startup file:
+
+     export INFOPATH="$HOME/.local/share/info:$INFOPATH"
+
+   If ‘INFOPATH’ was unset before, end the value with a colon so Info
+still searches its default directories.  Emacs users can run ‘M-x
+bobo-info’ (see Emacs integration).
+
+   When the system ‘man’ cannot find ‘bobo’, the built-in copy answers
+for ‘man:bobo’ and ‘man:bobo(1)’ in the open prompt (see Documents).  In
+a checkout, ‘bobo man/bobo.1’ reads the page directly.
+
+2.4 Shell completion
+====================
+
+bobo prints a carapace completion spec with ‘-completion carapace’.
+Save it where carapace loads specs, and rerun the command after
+upgrading so new flags complete:
+
+     # macOS
+     bobo -completion carapace > ~/Library/Application\ Support/carapace/specs/bobo.yaml
+     # Linux
+     bobo -completion carapace > "${XDG_CONFIG_HOME:-$HOME/.config}/carapace/specs/bobo.yaml"
+
+2.5 Running as root
+===================
+
+Run bobo as a non-root user so Chromium can use its sandbox.  bobo
+refuses to start Chromium as root unless you pass ‘-no-sandbox’.  That
+flag disables the sandbox and belongs only in a trusted, isolated
+environment.
+
+   Browser diagnostics go to the file named by ‘-log FILE’ or
+‘BOBO_LOG’.  The log must be a regular file you own, bobo restricts it
+to mode 0600, and each bobo process writes at most 1 MiB. Without a log
+path, diagnostics are discarded so that they cannot corrupt the screen.
+
+3 Getting started
+*****************
+
+Start bobo with a page, a file or a search:
+
+     bobo https://go.dev/blog/go1.22   # a URL
+     bobo notes/today.md               # a local file
+     bobo .                            # the current directory
+     bobo rust borrow checker          # anything else is a search
+     bobo wk: typewriter               # search Wikipedia
+     bobo change.patch                 # a diff or patch
+     bobo manual.pdf                   # a PDF
+     bobo man:ls                       # a man page
+     bobo                              # the start page
+
+   Once a page is showing, a handful of keys covers most reading:
+
+‘j’
+‘k’
+     Scroll a line down or up.
+‘space’
+‘b’
+     Scroll a page down or up.
+‘g’
+‘G’
+     Go to the top or the bottom.
+‘/’
+     Find text on the page.  ‘n’ and ‘N’ move between matches.
+‘NUMBER’
+     Type a link number to follow that link.
+‘f’
+     Filter links by their text or URL, then choose one.
+‘H’
+‘L’
+     Go back and forward through history.
+‘r’
+     Toggle between reader view and page view.
+‘o’
+     Open a URL, file, host or search.
+‘?’
+     Show every key for the current view.
+‘q’
+     Quit.
+
+   Print a page without the interface by adding ‘-dump’:
+
+     bobo -dump URL                    # plain text
+     bobo -dump -format md URL         # Markdown with numbered links
+     bobo -dump -json URL              # JSON for scripts and agents
+
+   To check that JavaScript runs, this command prints ‘JS_OK’:
+
+     bobo -dump -page 'data:text/html,<p id=x>before</p><script>document.getElementById("x").textContent="JS_OK"</script>'
+
+4 Opening pages and files
+*************************
+
+4.1 The open prompt
+===================
+
+‘o’
+     Open a URL, file, host or search.
+‘O’
+‘ctrl+l’
+     Open the prompt filled in with the current URL, ready to edit.
+
+   An existing file or directory path opens locally.  That includes ‘.’,
+‘..’, ‘./subdir’ and a bare name in the current directory.  A name that
+does not exist stays a search.  Pasting an ‘http’ or ‘https’ URL while
+no prompt is open opens it directly.
+
+   While you type, the prompt acts as a fuzzy finder.  Part of a page
+title or URL matches pages from history, bookmarks and other tabs, with
+the matching characters highlighted.  The finder ranks match quality
+first, then visit frequency and recency.  With an empty prompt, press
+<Down> or <Tab> to list recent pages and bookmarks.  Move through the
+results with the arrow keys or ‘ctrl+p’ and ‘ctrl+n’, and press ‘enter’
+to open the selected row.
+
+   In a private session (‘-private’) the finder shows no history, but it
+still offers bookmarks and files (see History).
+
+4.2 Path completion
+===================
+
+Start the prompt text with ‘/’, ‘./’, ‘../’, ‘~/’ or ‘~’ to complete a
+local path.  <Tab> fills a unique match, or the row selected with the
+arrow keys.  With several matches it first extends the common prefix and
+then cycles through the rows.  Completing a directory adds ‘/’ and shows
+its contents.  Begin the current path segment with ‘.’ to include hidden
+entries.
+
+4.3 File search
+===============
+
+Type ‘@’ first, or press ‘ctrl+f’ in the prompt, to search files using
+the text already typed.  The search starts in the directory bobo was
+started from and lists paths relative to it.  By default it lists
+readable documents and source files.  Press ‘ctrl+a’ to toggle between
+that list and all files.
+
+   The walk respects ignore rules.  When it reaches a depth, file-count
+or time limit, the list is marked ‘(partial)’.
+
+     bobo -pick           # open the finder in the working directory
+     bobo -pick ~/notes   # open the finder in another directory
+
+   ‘-pick [DIR]’ opens this finder as soon as bobo starts.
+
+4.4 External finder
+===================
+
+Press ‘ctrl+o’ in the open prompt to suspend bobo and run a finder of
+your choice, configured with ‘finder’ in the ‘[open]’ table:
+
+     [open]
+     finder = "fzf --reverse"
+
+   The finder receives one candidate per line on standard input: history
+URLs first, then bookmark URLs, then absolute file paths from the search
+directory.  Private sessions omit history URLs.  The command prints the
+chosen line on standard output; empty output or a nonzero exit cancels.
+Use quotes or backslashes to group arguments.  bobo starts the command
+directly, not through a shell, so variable references and shell
+operators stay literal.  An empty ‘finder’ disables the shortcut.
+
+4.5 Loading and timing
+======================
+
+bobo waits for text-changing DOM activity to go quiet and then captures
+the page.  A short page gets a bounded scroll pass when bobo sees a lazy
+resource, a page-created IntersectionObserver, or document growth after
+a probe scroll.
+
+‘-page’
+     Start in page view instead of reader view.  It overrides a site
+     rule's view.
+‘-timeout DURATION’
+     Limit the page load.  The default is ‘30s’.
+‘-settle DURATION’
+     Extra time for late scripts to change the DOM. The default is ‘2s’.
+
+   When a page needs a specific element before capture, use a site
+rule's ‘wait_for’ selector (see Site rules).  ‘esc’ cancels a load that
+is in progress.
+
+5 Reading and navigation
+************************
+
+5.1 Moving through a page
+=========================
+
+‘j’
+‘down’
+‘ctrl+e’
+‘ctrl+n’
+     Scroll down one line.
+‘k’
+‘up’
+‘ctrl+y’
+‘ctrl+p’
+     Scroll up one line.
+‘space’
+‘pgdown’
+‘ctrl+f’
+‘ctrl+v’
+     Page down.
+‘b’
+‘pgup’
+‘ctrl+b’
+‘alt+v’
+     Page up.
+‘ctrl+d’
+‘ctrl+u’
+     Half a page down or up.
+‘g’
+‘g g’
+‘home’
+     Go to the top.
+‘G’
+‘end’
+     Go to the bottom.
+
+   ‘H’, ‘backspace’ and ‘alt+left’ go back; ‘L’ and ‘alt+right’ go
+forward.  Both use the copy of the page held in memory, so you return to
+the same place.  ‘R’ fetches a fresh copy.
+
+5.2 Reader and page view
+========================
+
+The reader view shows the article that Readability extracted.  Press ‘r’
+to switch to page view, which keeps navigation and link lists.  Use page
+view for search results, indexes and forms.  The reader view uses page
+view automatically for pages whose structured data marks them as
+collections.
+
+   For Markdown, Org and source documents, ‘r’ toggles between the
+formatted view and the plain text (see Documents).  ‘R’ fetches a fresh
+copy of the page, which you need before using a form on a page that came
+from history or the cache.
+
+   Many pages are easier to understand with the markup removed.  ‘\’
+toggles between the server's response source and the captured DOM after
+scripts run.  See Source.
+
+5.3 Reading width
+=================
+
+The text column starts at ‘-width’ columns, 80 by default.
+
+‘+’
+‘-’
+     Widen or narrow the column by 4.  It stays between 40 columns and
+     the pane width.
+‘=’
+     Reset to the configured width.
+‘c’
+     Center the text column.
+
+   bobo keeps your place when the text reflows.  To start centered, use
+‘-center’, ‘BOBO_CENTER=1’, or ‘center = true’ under ‘[general]’.
+‘-center=false’ overrides the variable and the file.
+
+5.4 Page information
+====================
+
+‘i’ opens page information: the final URL, canonical URL, title, byline,
+date, language, word count and HTTP status.  It also says whether the
+page is live, cached or archived, and lists the page's RSS, Atom and
+JSON feeds.  See Feeds.
+
+   ‘i’, ‘q’, ‘esc’ or ‘enter’ close the panel.
+
+5.5 Multi-page articles
+=======================
+
+Press ‘] ]’ for the next page of a multi-page article and ‘[ [’ for the
+previous page, pressing the bracket twice within 500 ms.  bobo looks for
+‘rel="next"’ links first, then classes, IDs and labels such as "Next
+page", and prefers a link on the same origin.  In PDFs the same keys
+jump between page headings, and in diffs between files (see Source).
+
+5.6 Live updates
+================
+
+Press ‘, p t’ to follow a page that updates itself, such as a build log.
+bobo refreshes the view at most once a second and keeps your reading
+position; at the bottom it follows new lines.  Press ‘, p t’ or ‘esc’ to
+stop.  Cached and offline pages cannot go live.  A site rule with ‘live
+= true’ starts following automatically (see Site rules).
+
+5.7 Images and colors
+=====================
+
+Images appear inline on terminals with Kitty graphics and Unicode
+placeholders, such as kitty 0.28 and later and Ghostty.  bobo probes the
+terminal at start.  Under tmux, zellij, screen or the Linux console,
+images show as ‘[img: alt]’.  Override the probe with ‘-images
+auto|on|off’, ‘BOBO_IMAGES’ or ‘images’ in ‘[general]’.
+
+   bobo fetches at most 40 images per page, fits each to the pane width,
+caps it at 4 MiB encoded and skips images under 24 pixels.  For Rex on
+iOS or iPad over a remote host, use ‘-images off’ because Kitty graphics
+can show artefacts or fail there.  ‘-block-resources’, on by default,
+stops Chromium from loading images, media and fonts itself; use
+‘-block-resources=false’ to allow them.
+
+   ‘-colors’ sets the color depth to ‘auto’, ‘truecolor’, ‘256’, ‘16’ or
+‘none’.  ‘none’ keeps bold and reverse so the selected link stays
+visible, and it turns syntax highlighting off.  On kmscon and the Linux
+console (‘TERM=linux’) bobo sends no graphics query and defaults to 16
+colors.
+
+   Copying uses OSC 52, so text reaches the terminal you connect from,
+even over SSH. In tmux, add ‘set -g set-clipboard on’ to ‘tmux.conf’;
+otherwise bobo warns on the first copy.
+
+6 Links and following
+*********************
+
+Every link on a page has a number.  Type the number to follow it; bobo
+shows the digits as you type.
+
+‘NUMBER’
+     Follow the link with that number.
+‘f’
+     Filter links by part of their text or URL, then pick a result.
+     ‘enter’ follows the selected one.
+‘tab’
+‘]’
+     Select the next link.
+‘shift+tab’
+‘[’
+     Select the previous link.
+‘enter’
+     Follow the selected link.
+‘y’
+     Copy the selected link, or the page URL when no link is selected.
+‘x’
+     Open the selected link with the external opener (‘opener’ in
+     ‘[general]’, or ‘BOBO_OPENER’, such as ‘xdg-open’ or ‘open’).
+‘I’
+‘shift+enter’
+‘alt+enter’
+     Open the selected link in a background tab (see Tabs).
+
+   Following a link from a web page to a local file or to a non-web
+scheme asks for confirmation first and shows the resolved target.  Press
+‘y’ to continue; any other answer cancels.  Opening such a link with ‘x’
+asks the same question.  Typed targets, bookmarks and history entries
+open directly.
+
+   Internal URLs open bobo views: ‘home:’, ‘bookmarks:’, ‘feeds:’,
+‘file:’, ‘id:’, ‘man:’ and ‘git:’.  A ‘#name’ fragment scrolls to the
+element with that ‘id’.  A link to another fragment of the same page
+moves without a reload, and ‘H’ goes back.
+
+7 Tabs
+******
+
+‘ctrl+t’
+     Open a new tab and enter a URL.
+‘z’
+     Next tab.
+‘Z’
+     Previous tab.
+‘alt+1’
+‘alt+9’
+     Select a tab by number, ‘alt+1’ through ‘alt+9’.
+‘d’
+     Close the current tab.
+‘u’
+     Reopen the last closed tab.
+‘esc’
+     Close an empty tab.
+‘I’
+‘shift+enter’
+‘alt+enter’
+     Open the selected link in a background tab.
+
+   In the ‘f’ prompt, or after typing a link number, ‘shift+enter’ opens
+the match in a background tab.  Some terminals and multiplexers, such as
+zellij, do not pass ‘shift+enter’ through; use ‘alt+enter’ there.
+
+   bobo writes minimized URLs of open tabs to
+‘$XDG_STATE_HOME/bobo/resume/ID’ so a terminal can restore them after a
+restart; ‘-resume ID’ resumes the last page reported under that ID. URLs
+have credentials and likely sensitive query parameters removed, and
+OAuth and SSO callback URLs are skipped.  The files are private, expire
+after 30 days and are removed when bobo quits.  Private sessions create
+none.  In a supporting terminal bobo also reports page loading and the
+last open tabs.  Set ‘terminal_status = false’ under ‘[general]’ to turn
+off both reports; that does not disable the local resume store.
+
+8 History, bookmarks and home
+*****************************
+
+8.1 History and resume position
+===============================
+
+bobo records each page you open in the interface, and where you stopped
+reading.  The file is ‘$XDG_STATE_HOME/bobo/history.tsv’.  When you
+reopen a page, bobo returns to your place and the status line shows
+‘resumed at 42%’, even after a width change.
+
+‘-history’
+     Print ‘time URL title’, newest first, and exit.
+‘-history-clear’
+     Delete the history file and exit.
+
+   History skips ‘-dump’ runs, URLs that carry a user name or password,
+and likely OAuth or SSO callback URLs.  It removes sensitive query and
+fragment parameters while retaining ordinary search parameters and
+reading-position fragments.
+
+   ‘H’ and ‘L’ move back and forward through the pages of the current
+tab, using the copy in memory.  ‘R’ fetches a fresh copy.
+
+   Use ‘-history-clear’ to delete history and ‘-cache-purge’ to delete
+cached pages.  To clear saved tab URLs, delete the file for a resume ID
+or the whole ‘$XDG_STATE_HOME/bobo/resume’ directory.
+
+8.2 Bookmarks
+=============
+
+Press ‘*’ to toggle a bookmark for the current page.  Open ‘bookmarks:’
+to list them.  Bookmarks live in ‘$XDG_STATE_HOME/bobo/bookmarks.json’,
+or ‘~/.local/state/bobo’, as editable JSON. ‘-dump bookmarks:’ renders
+the list without a browser.
+
+8.3 The start page
+==================
+
+With no URL, bobo opens ‘home:’, a dashboard of your bookmarks, unread
+feed entries, queued tour stops and recent history.  Follow any numbered
+link to open it.  ‘g h’ returns to the configured home page.
+
+     [general]
+     home = "home:"      # or a website, or a local path
+
+   ‘home’ sets both the start page and the destination of ‘g h’.  ‘-dump
+home:’ renders the dashboard without a browser.
+
+8.4 Private mode
+================
+
+‘-private’ or ‘BOBO_PRIVATE=1’ turns history off: bobo reads and writes
+no history, writes no bookmarks, and creates no resume files.  The open
+prompt then shows no history entries, only bookmarks and files, and the
+external finder omits history URLs.  Notion sends are refused (see
+Obsidian and Notion).  ‘-private=false’ overrides the variable.
+
+   ‘-private’ does not disable the page cache and does not affect the
+tour.  Use ‘-no-cache’ to disable cache reads and writes (see Site
+rules).  ‘-login’ refuses private mode (see Forms).
+
+9 Tour and read later
+*********************
+
+The tour is a read-later queue that you read oldest first.  It is kept
+in ‘$XDG_STATE_HOME/bobo/tour.tsv’.
+
+‘t’
+     Queue links.  Enter link numbers or ranges: ‘3’, ‘3-5’, ‘3,7’ or
+     ‘*’.
+‘.’
+     Open the next item and remove it from the tour.
+
+‘-later URL...’
+     Add the URLs to the tour and exit.  Nothing is loaded.  With
+     ‘-urls-from FILE’ the URLs come from a file, or from standard input
+     for ‘-’.
+‘-tour’
+     Start the interface at the next tour item, removing it from the
+     tour.
+‘-tour-list’
+     Print the tour, next first, and exit.
+‘-tour-clear’
+     Delete the tour and exit.
+
+   The status bar shows ‘tour 7’ while the tour holds items, and the
+start page lists them.  Agents can leave pages for a person with ‘bobo
+-later URL’; it exits 0.  The Emacs package offers the same through
+‘bobo-later’ (see Emacs integration).
+
+10 Search
+*********
+
+Two kinds of search exist.  ‘/’ finds text on the current page, and ‘n’
+and ‘N’ move to the next and previous match.  The same keys work in
+visual mode.
+
+   Input in the open prompt that is not a URL, an existing path or a
+host becomes a web search.  The default engine is DuckDuckGo's HTML
+page, which works without JavaScript.  Pick another with ‘-search URL’,
+‘BOBO_SEARCH’ or ‘default’ under ‘[search]’.  The URL must be absolute
+‘http’ or ‘https’ and contain exactly one ‘%s’.
+
+     bobo -search 'https://search.brave.com/search?q=%s' rust borrow checker
+
+   Keywords search one site.  ‘wk: typewriter’ searches Wikipedia, and
+‘wk:’ alone opens Wikipedia.  The space after the colon is required.
+Built in are ‘ddg’, ‘wk’, ‘gh’ and ‘go’ (‘pkg.go.dev’).  Add your own,
+or remove a built-in by setting it to an empty string:
+
+     [search.keywords]
+     so = "https://stackoverflow.com/search?q=%s"
+     mdn = "https://developer.mozilla.org/en-US/search?q=%s"
+     gh = ""
+
+   Names use letters, digits, ‘-’ and ‘_’, and ignore case.
+
+   Google returns a bot check to headless Chromium.  bobo does not try
+to get past it; when a page looks like a bot check it suggests another
+engine.
+
+11 Visual mode and copying
+**************************
+
+‘v’ shows a cursor.  Nothing is selected yet.  Move the cursor to where
+the quote starts, then press ‘v’ again to begin a character selection,
+or ‘V’ to select whole lines, and move to the end.  From the page, ‘V’
+selects the top line at once.  ‘esc’ leaves visual mode.
+
+‘h’
+‘j’
+‘k’
+‘l’
+‘left’
+‘down’
+‘up’
+‘right’
+     Move the cursor by character and line.
+‘w’
+‘b’
+‘e’
+     Move by word.
+‘0’
+‘$’
+     Move to the start or end of the line.
+‘/’
+‘n’
+‘N’
+     Find text and jump to matches.
+‘g g’
+‘G’
+     Jump to the top or the bottom.
+‘g d’
+‘g r’
+‘g b’
+     Go to a definition, list references, or show the line history, in
+     local source (see Source).
+
+   Once something is selected:
+
+‘y’
+     Copy plain text.
+‘Y’
+     Copy an Org quote with the title and source URL.
+‘M’
+     Copy a Markdown quote.
+‘, o c’
+     Send the selection to org-protocol (see Org capture).
+‘, o i’
+     Append the selection to the Org inbox (see Org capture).
+‘, e n’
+     Send the selection to Notion after confirmation (see Obsidian and
+     Notion).
+
+   Copies go through OSC 52, so they work over SSH. Numbered link
+markers are removed from copies unless bobo was started with
+‘-yank-markers’.
+
+   ‘|’ pipes the view, or the selection in visual mode, to a shell
+command.  The command receives ‘BOBO_URL’ and ‘BOBO_TITLE’, runs in the
+background, and ‘ctrl+c’ stops it.  ‘! 1’ through ‘! 9’ run saved
+commands configured under ‘[commands]’ (see Configuration).
+
+     | wc -w
+     | wallabag add "$BOBO_URL"
+
+12 Export and capture
+*********************
+
+12.1 Org export
+===============
+
+‘, o e’
+     Export the current view as an Org file.
+‘, o o’
+     Export, then open the file in Emacs.
+
+   The file is a new ‘bobo-*.org’ in the export directory, set by
+‘export_dir’ under ‘[general]’ or ‘BOBO_EXPORT_DIR’.  The default is the
+current directory.  Each export starts with a property drawer holding a
+new ‘:ID:’ and a ‘:ROAM_REFS:’ entry with the page URL, so org-roam can
+associate the note with the page.  Then come ‘#+title:’, ‘#+source:’,
+‘#+date:’, and ‘#+date_published:’ and ‘#+site:’ when known, followed by
+‘#+filetags:’ and an optional ‘#+SETUPFILE:’.  Set the last two with
+‘BOBO_ORG_FILETAGS’ (default ‘:web:’) and ‘BOBO_ORG_SETUPFILE’.
+
+   ‘, o o’ runs ‘CLIENT -n PATH’ using ‘BOBO_EMACSCLIENT’ or
+‘emacsclient’ under ‘[general]’.  It does not wait.  The setting is
+split on whitespace and run without a shell, so ‘emacsclient -s deck’
+works.
+
+   From the command line, ‘-dump -format org’ prints and saves the same
+document and reports the saved path on standard error.  ‘-capture’ also
+opens the file in Emacs.  See Command line and agents.
+
+   ‘, p s’ saves the captured DOM as HTML, by default to ‘SLUG.html’ in
+the export directory.
+
+12.2 Org capture
+================
+
+‘, o c’
+     Send the page URL and title to the configured org-protocol
+     template.  In visual mode, send the selection as the body.
+‘, o i’
+     In visual mode, append the selection to the Org inbox.
+
+   org-protocol needs a running Emacs server with ‘(require
+'org-protocol)’.  Set ‘org_protocol’ to ‘roam-ref’ (the default, for
+org-roam) or ‘capture’ for plain org-capture, and
+‘org_protocol_template’ to choose the template key.  For org-roam also
+load ‘org-roam-protocol’ and define a ref template:
+
+     (add-to-list 'org-roam-capture-ref-templates
+                  '("r" "web page" entry
+                    (file+head "${slug}.org" "#+title: ${title}\n")
+                    "* ${title}\n:PROPERTIES:\n:ROAM_REFS: ${ref}\n:END:\n${body}\n"))
+
+   bobo calls ‘emacsclient’ directly, so no operating system URL handler
+needs to be registered.
+
+   The inbox is the file named by ‘BOBO_INBOX’, else ‘inbox’ in the
+configuration, else ‘inbox.org’ in the export directory.  Each entry is
+a heading with the page title, ‘:ROAM_REFS:’, ‘:CAPTURED:’ and the
+quote.  If Emacs has the inbox open, set ‘inbox_via_emacs = true’ so
+bobo appends through ‘emacsclient --eval’ and the buffer stays current.
+
+   The Emacs package captures into org-roam with the same properties
+(see Emacs integration).
+
+12.3 Obsidian and Notion
+========================
+
+‘, e o’
+     Save the current page as a Markdown note in the Obsidian vault.
+‘, e n’
+     Send the page to Notion.  In visual mode, send only the selected
+     quote.
+
+   For Obsidian, set ‘vault’ under ‘[obsidian]’.  The note goes in
+‘folder’ (default ‘Clippings’) with ‘tags’ in the front matter (default
+‘clippings’); ‘open = "uri"’ opens it in Obsidian after saving.  ‘-dump
+-format obsidian’ prints a Web Clipper shaped note and, with ‘-vault’ or
+‘BOBO_OBSIDIAN_VAULT’, creates it under the vault.  Existing notes are
+never overwritten.
+
+   For Notion, set ‘BOBO_NOTION_DATA_SOURCE’ to the data source ID and
+‘BOBO_NOTION_TOKEN’ to an internal connection token.  The token is read
+only from the environment.  ‘BOBO_NOTION_TITLE_PROP’ and
+‘BOBO_NOTION_URL_PROP’ name the title and URL properties (defaults
+‘Name’ and ‘URL’).  Both Notion commands ask before sending and show the
+data source in the prompt: answer ‘y’ to send, ‘n’ to cancel.  ‘ctrl+c’
+cancels a request in flight.  Private sessions refuse Notion sends.
+
+   ‘-dump -notion URL’ is an experimental dump-mode equivalent.  It
+always asks for confirmation, and ‘-dry-run’ prints the request without
+sending.  Share only the intended data source with the connection.
+
+13 Feeds
+********
+
+Page information (‘i’) lists a page's RSS, Atom and JSON feeds.  In that
+panel:
+
+‘y’
+     Copy a feed URL. Press ‘y’ and then the feed's number.
+‘s’
+     Run the subscribe command with the feed URL as ‘$1’.  Set it with
+     ‘subscribe’ under ‘[general]’ or ‘BOBO_SUBSCRIBE_CMD’.
+‘a’
+     Save the subscription in bobo's own feed list.
+
+   Open the reader with ‘-feeds’ or the ‘feeds:’ URL. Entries are
+grouped by day, newest first.  ‘feeds:all’ includes entries already
+read, and ‘feeds:NAME’ filters by feed title.
+
+‘m’
+     Toggle the selected entry's read state.
+‘M’
+     Mark the shown entries read, after confirmation.
+‘R’
+     Refresh subscriptions.  They also refresh on their own when older
+     than ‘refresh’ under ‘[feeds]’.
+‘r’
+     Toggle the raw feed source.
+
+   Subscriptions are editable in ‘$XDG_STATE_HOME/bobo/feeds.toml’; read
+state and cached entries are in ‘feeds.json’ beside it.  Move
+subscriptions between readers with ‘-feeds-import FILE’ and
+‘-feeds-export’, which use OPML. ‘-dump feeds:’ prints unread entries,
+and adding ‘-json’ makes them machine-readable.
+
+14 Forms, sign-in and password managers
+***************************************
+
+14.1 Page forms
+===============
+
+Switch to page view with ‘r’.  Form controls share the numbers used for
+links.  Select one and press ‘enter’.
+
+   • Text fields open an editor.  ‘enter’ fills and submits; ‘ctrl+s’
+     fills only.
+   • Textareas take newlines; ‘ctrl+enter’ submits.
+   • Select boxes open a picker.
+   • Checkboxes, radio buttons and buttons act on ‘enter’.
+
+   Prompts accept typing and paste.  Press ‘R’ before using a form on a
+page from history or the cache.  Scripts use the same numbers without
+the interface: ‘bobo -dump -controls URL’ lists them and ‘-do’ acts on
+them (see Forms and controls).
+
+14.2 Password managers
+======================
+
+Press ‘, a p’ on a live login page.  bobo fills and submits the form,
+and asks you to pick when several saved logins match.  On a multi-step
+login, press it on each step, including the one-time code page.  Choose
+the provider with ‘-secrets-provider’, ‘BOBO_SECRETS_PROVIDER’ or
+‘provider’ under ‘[secrets]’.
+
+‘auto’
+     The default: 1Password if ‘op’ is on ‘PATH’, else KeePassXC Browser
+     Integration.
+‘1password’
+     Install ‘op’ and sign in.
+‘keepassxc’
+     KeePassXC Browser Integration.  Enable it in KeePassXC and unlock
+     the database.  The first ‘, a p’ asks you to associate bobo in
+     KeePassXC; approve it and give it a name such as ‘bobo’.  The
+     association is stored in ‘$XDG_STATE_HOME/bobo/keepassxc.json’,
+     mode 0600.
+‘keepassxc-cli’
+     Set ‘BOBO_KEEPASSXC_DATABASE’ and optionally
+     ‘BOBO_KEEPASSXC_KEY_FILE’.  bobo asks for the master password with
+     masked input and keeps it in memory for the session.
+‘bitwarden’
+     Install ‘bw’, unlock the vault and export ‘BW_SESSION’ before
+     starting bobo.
+‘pass’
+‘gopass’
+     Store metadata such as ‘user: alice’ and ‘url:
+     https://example.test’ after the first password line.  Both
+     providers use their ‘otp’ command for one-time codes.
+
+   bobo sends passwords and one-time codes to the browser without
+printing or logging them.
+
+14.3 HTTP authentication
+========================
+
+A page behind HTTP basic auth opens a prompt for user name and password;
+‘esc’ refuses.  On plain ‘http’ bobo warns first and needs ‘y’.
+Credentials stay in memory for the session, per origin.
+
+   Unattended ‘-dump’ runs read ‘BOBO_AUTH_USER’ and ‘BOBO_AUTH_PASS’.
+Keep credentials in the environment, never in command arguments.  They
+go only to the requested origin and need HTTPS except for loopback.  A
+batch authorizes its first origin; set ‘BOBO_AUTH_ORIGINS’ to a
+comma-separated list of exact origins such as
+‘https://reports.example:8443’ to authorize more.  Listing an exact
+‘http://’ origin permits plain HTTP there; use that only on a trusted
+network.  Redirects never authorize a new origin.  The same rules apply
+to ‘-serve’ requests, which carry credentials for a single call.
+
+14.4 Single sign-on
+===================
+
+Sign-in pages from Okta, Microsoft and Google change by themselves, and
+bobo follows them.
+
+Waiting pages
+     After a form action or a saved login bobo watches the page.  The
+     status line shows ‘waiting for sign-in...’.  When you approve a
+     push on your phone the page navigates and bobo shows the result; a
+     number challenge updates in place.  bobo re-captures at most every
+     2 seconds while the text changes, and the watch ends after
+     ‘-wait-login’ (default ‘2m’).  ‘esc’ stops it.
+Popups
+     A "Sign in with" popup is shown and marked ‘[popup]’ in the status
+     line.  ‘ctrl+w’ switches between it and the page that opened it,
+     and when it closes bobo shows that page again.  One popup level is
+     followed; a popup opened by a popup is reported, and one opened
+     without a form action is ignored.
+App links
+     Steps may hand off with links such as ‘com-okta-authenticator:’ or
+     ‘msauth:’.  bobo asks ‘open SCHEME link in another app? y/n’; ‘y’
+     runs ‘open’ on macOS or ‘xdg-open’ on Linux and keeps watching.  It
+     never opens one without asking.
+
+   Passkeys, security keys (WebAuthn) and device trust do not work
+headless.  Chrome Enterprise device trust connectors are not supported.
+
+14.4.1 Okta FastPass
+--------------------
+
+FastPass needs Okta Verify on the same computer.  Your organization
+decides how the sign-in page reaches it:
+
+  1. Loopback: the page sends requests to Okta Verify on ‘localhost’.
+     Chrome asks before a site may reach apps on your computer, and
+     headless Chrome cannot ask, so list your Okta domains:
+
+          [sso]
+          local_access = ["https://*.okta.com", "https://*.oktapreview.com", "https://sso.example.com"]
+
+     For another site bobo asks once per origin whether to allow it for
+     the session.  The permission lets a site probe services on your
+     computer, so bobo never grants it by default and no flag or
+     variable sets the list.
+  2. App link: the page opens ‘com-okta-authenticator:/deviceChallenge’.
+     Answer ‘y’, Okta Verify opens, and the page polls until it answers.
+  3. Universal link: an https link macOS hands to Okta Verify.  A
+     headless browser cannot follow it, and Okta falls back to loopback
+     or an app link.
+
+   With ‘-dump’, bobo prints ‘bobo: app link: SCHEME:...’ and any
+refused local access to standard error and keeps going.  The ‘-do’
+action ‘waitnav’ waits for the next navigation.
+
+14.5 Sessions and visible Chrome
+================================
+
+‘-profile DIR’ keeps cookies between runs.  ‘-profile default’ uses
+‘$XDG_STATE_HOME/bobo/profile’.  Without it, each run starts with a
+fresh profile.  Existing profile directories must be owned by you and be
+real directories (or your own symlink to one); bobo tightens them to
+mode 0700 and refuses anything else.
+
+   For an SSO or passkey sign-in that needs a desktop, use visible
+Chrome:
+
+     bobo -login https://example.org/
+     bobo -profile default https://example.org/
+
+   Sign in, close the Chrome window, then start the second command.
+‘-login’ opens a blank tab without a URL, uses the default profile
+unless ‘-profile DIR’ or ‘profile’ is set, refuses ‘-private’, and needs
+a full Chrome or Chromium (‘-chrome PATH’ overrides detection).
+
+   Inside bobo, press ‘, a b’ on a web page while using a persistent
+profile.  bobo stops headless Chromium, opens the page in visible Chrome
+and reloads it in bobo after you close Chrome.  On Linux this needs
+‘DISPLAY’ or ‘WAYLAND_DISPLAY’.  For a machine without a display, sign
+in elsewhere with ‘-login’, stop bobo on both machines, and copy
+‘~/.local/state/bobo/profile’ (or ‘$XDG_STATE_HOME/bobo/profile’) to the
+destination.  Keep it private: it holds session cookies, and sites may
+require a new sign-in after a move.
+
+15 Documents
+************
+
+15.1 Markdown and Org
+=====================
+
+bobo shows Markdown and Org files as formatted pages, in full, without
+Readability.  ‘r’ toggles the source text.
+
+     bobo README.md
+     bobo ~/org-roam/some-note.org
+
+   A local ‘.md’, ‘.markdown’, ‘.mdown’ or ‘.org’ file is read directly,
+up to 20 MiB. A remote page is a document when the server sends
+‘text/markdown’, ‘text/x-markdown’, ‘text/org’ or ‘text/x-org’, or
+‘text/plain’ with a matching extension.
+
+   Markdown supports GitHub-style alerts, task lists and footnotes.
+YAML and TOML front matter are hidden, and their ‘title’ and ‘author’
+set the title and byline.  Org shows ‘#+title’ as a heading, with TODO
+states and tags; property and logbook drawers are hidden.  ‘file:’ links
+open in bobo, and local ‘id:’ links open the ‘.org’ file with that
+‘:ID:’, scanning the first 5000 files.  Tables wrap at the reading
+width, code blocks show a language label and use the terminal's color
+depth, and image captions can be followed by link number.
+
+15.2 Man pages
+==============
+
+‘man:NAME’ and ‘man:NAME(SECTION)’ open the page that ‘man’ finds.  A
+local man page file opens the same way: ‘.1’ to ‘.9’ with an optional
+suffix such as ‘.3p’, ‘.n’, ‘.l’ or ‘.man’, gzip-compressed or not.
+Remote files with a man page extension, or the ‘application/x-troff-man’
+content type, open too.
+
+     bobo man:ls
+     bobo 'man:printf(3)'
+     bobo /usr/share/man/man1/ls.1
+
+   ‘mandoc’ formats the page and makes references such as ‘ctype(3)’
+numbered links.  Without it, ‘groff’ formats plain text with no links.
+‘r’ shows the roff source.  If neither tool is installed, a dump exits
+3.  ‘man:bobo’ falls back to the built-in copy.
+
+15.3 PDFs
+=========
+
+bobo opens local PDFs and PDF URLs, using Poppler's ‘pdftotext’ and
+‘pdfinfo’.  A URL counts as a PDF when its path ends in ‘.pdf’ or the
+server sends ‘application/pdf’.  Chromium still loads the URL, so
+cookies, ‘-profile’ and basic auth apply.
+
+     bobo manual.pdf
+     bobo -dump -pages 3-5 https://example.com/manual.pdf
+
+   The size limit is 100 MiB and extraction stops after 30 seconds.  The
+header shows the title and author, or the file name.  Each page starts
+with a ‘Page N’ heading, and ‘] ]’ and ‘[ [’ jump between them.  Text
+reflows by default.  ‘-pdf-layout’, ‘BOBO_PDF_LAYOUT=true’ or
+‘pdf_layout = true’ keeps columns and tables, and ‘r’ switches between
+the two while reading.  ‘-pages N’ or ‘-pages N-M’ limits a dump to
+those pages.  Scanned PDFs without a text layer show no text and need
+OCR first.
+
+15.4 Diffs and patches
+======================
+
+Open a ‘.diff’ or ‘.patch’ file, or pipe ‘git diff’ or ‘gh pr diff’ into
+bobo, to read file summaries and hunks.  Documents show as prose with
+word-level changes and code files keep line diffs.  ‘[diff] prose =
+false’ restores line diffs for documents, and ‘[diff] palette =
+"blue-orange"’ selects the alternate colors.
+
+‘] ]’
+‘[ [’
+     Next and previous file.
+‘}’
+‘{’
+     Next and previous hunk.
+‘F’
+     Filter the file list.
+‘s’
+     Toggle split and unified layout.  At 140 columns or wider bobo uses
+     a split view.
+‘W’
+     Hide or show whitespace-only changes.
+‘r’
+     Toggle between the formatted view and the raw patch.
+
+   Generated files start collapsed and expand when you select the expand
+link and press ‘enter’.
+
+16 Source, Git and forge pages
+******************************
+
+16.1 Source files
+=================
+
+bobo shows program source with line numbers and syntax highlighting, as
+a read-only viewer.
+
+     bobo internal/ui/model.go
+     bobo https://raw.githubusercontent.com/owner/repo/main/main.go
+
+   A local file is source when its name matches a highlighter language,
+such as ‘.go’, ‘.py’, ‘.c’, ‘.rs’, ‘Makefile’ and ‘Dockerfile’; ‘.txt’,
+‘.html’, ‘.xml’ and ‘.svg’ are not.  A remote page is source when the
+server sends a program MIME type, or ‘text/plain’ with a source
+extension.  A GitHub ‘blob/’ page is HTML; open its raw URL to highlight
+it.  Lines wrap at the reading width and a wrapped line continues after
+‘┆’, so numbers match the file.  Files over 2 MiB show line numbers
+without color, and files with NUL bytes are refused.  ‘r’ shows the text
+without line numbers.  C, C++, Go, Python, JavaScript, TypeScript and
+Rust imports have numbered links when a language server can resolve
+them.
+
+   Add a line or range to open a file there; bobo marks the lines in the
+gutter with ‘┃’:
+
+     bobo internal/ui/model.go:330
+     bobo internal/ui/model.go:330-340
+     bobo 'file:///src/bobo/main.go#L42'
+
+16.2 Go to definition
+=====================
+
+In a local source file, press ‘v’ for a cursor, move it onto a name (‘/’
+then the name is quickest) and press ‘g d’.  bobo asks a language server
+where the name is defined and opens that file at the line.  ‘H’ returns.
+In normal mode, ‘g d’ uses the first visible source line.  ‘g r’ lists
+references grouped by file with numbered links.  In visual mode ‘g b’
+opens the commit that last changed a source line, in a local or forge
+file.
+
+   bobo starts the server on the first request and stops it on exit; the
+first answer can take several seconds.  Servers must be on ‘PATH’:
+
+Language       Server                        Workspace root
+---------------------------------------------------------------------------
+Go             ‘gopls’                       ‘go.work’, ‘go.mod’
+C, C++         ‘clangd’                      ‘compile_commands.json’,
+                                             ‘.git’
+Rust           ‘rust-analyzer’               ‘Cargo.toml’
+Python         ‘pyright-langserver’          ‘pyproject.toml’, ‘.git’
+TypeScript,    ‘typescript-language-server’  ‘tsconfig.json’,
+JavaScript                                   ‘package.json’
+Ruby           ‘solargraph’                  ‘Gemfile’
+Zig            ‘zls’                         ‘build.zig’
+Lua            ‘lua-language-server’         ‘.luarc.json’
+
+   Remote files have no definitions.  A language server loads the
+project's build setup: gopls runs ‘go list’, which can download the Go
+toolchain named by ‘go.mod’.  Use ‘g d’ only in code you trust.  The
+‘[lsp]’ table changes or disables a server:
+
+     [lsp.python]
+     command = ["basedpyright-langserver", "--stdio"]
+
+     [lsp.kotlin]
+     command = ["kotlin-language-server"]
+
+     [lsp.c]
+     command = []                  # no clangd for C
+
+   Each language also accepts ‘markers’ (root files, nearest first) and
+‘language_id’.
+
+16.3 Local Git
+==============
+
+bobo reads repositories read-only, without changing refs or the
+worktree.  Open ‘git:HEAD’, ‘git:SHA’, ‘git:main..HEAD’ or ‘git:A...B’
+to review commits and ranges.  Range pages list commits first and then
+their changes.  ‘git:log/PATH’ opens a file's history (add ‘?rev=REV’ to
+limit it), and ‘git:SHA?path=PATH’ limits a commit to one file.  Compare
+rebased branches with
+‘git:range-diff/OLD_BASE..OLD_HEAD///NEW_BASE..NEW_HEAD’.
+
+‘, g d’
+     Open uncommitted changes for a local file, or the last commit that
+     changed it when there are none.  On a directory page, open all
+     repository changes.  On a GitHub or Forgejo file page, open the
+     forge history of that file.
+‘, g l’
+     Open local file or directory history.
+‘J’
+‘K’
+     Step through the commits of a range, or a file's commits (‘K’ back,
+     ‘J’ forward, ending at the uncommitted changes).
+‘r’
+     Show the raw patch.
+
+16.4 Pull requests and commits
+==============================
+
+Open a GitHub, GitHub Enterprise or Forgejo pull request, commit or
+compare URL directly.  A pull request starts with a readable overview
+and the full diff.  ‘J’ and ‘K’ read commits in order, ‘p’ chooses all
+changes, one commit, or changes since a pushed version, and ‘r’ opens
+the forge page and toggles back.  ‘X’ hands review off to ‘gh pr review’
+when GitHub CLI is available, otherwise it opens the pull request's
+files page.  bobo only reads changes: it never posts reviews or
+comments.
+
+   GitHub Enterprise can use ‘gh auth login --hostname HOST’.  Forgejo
+tokens are configured without putting the token in the file:
+
+     [forge."git.example.org"]
+     type = "forgejo"
+     token_env = "FORGEJO_TOKEN"
+
+   For a force-pushed pull request, version links compare the previous
+head with the current head, and a rebase can pull in changes from the
+base branch.  When the base and both heads exist in the current
+checkout, bobo uses local range-diff; otherwise it uses the forge's
+range diff, or says that the forge cannot provide one.  See
+Configuration, for the ‘[forge]’ table.
+
+16.5 Serving and saving source
+==============================
+
+‘, p u’
+     Open the server's original document source.
+‘\’
+     Toggle between that response and the DOM captured after scripts
+     run.
+‘, p s’
+     Save the captured DOM as HTML.
+
+   The source view supports search and line fragments.
+‘view-source:URL’ works in the open prompt and with ‘-dump’, and JSON
+dumps include redacted response headers.
+
+17 Site rules, cache and offline
+********************************
+
+17.1 Site rules
+===============
+
+A ‘[[site]]’ table in the configuration file changes how one site loads.
+The first matching rule applies, and the status line shows ‘[rule:
+...]’.  Rules apply to web pages only, not to Markdown, Org or PDF
+documents.  Set exactly one of ‘match’ (a hostname, also matching
+subdomains) and ‘match_url’ (a Go regular expression on the full URL).
+
+‘rewrite’
+     Two strings, a regular expression and a replacement using ‘$1’ or
+     ‘${name}’.  The result must be an absolute ‘http’ or ‘https’ URL
+     without credentials, applied once before redirects.
+‘view’
+     Start in ‘reader’ or ‘page’ view.
+‘wait_for’
+     Wait for a CSS selector, up to ‘-timeout’.  This replaces the DOM
+     quiet wait and automatic scrolling.
+‘settle’
+     Maximum DOM quiet wait when there is no ‘wait_for’; ‘0s’ is
+     allowed.
+‘select’
+     Keep only matching elements, in page view.
+‘strip’
+     A list of CSS selectors to remove before extraction.
+‘live’
+     Start following text and navigation changes after load.
+
+     [[site]]
+     match = "reddit.com"
+     rewrite = ['^https://(www\.)?reddit\.com/(.*)$', 'https://old.reddit.com/$2']
+     view = "page"
+     select = "div.sitetable"
+     strip = [".promoted", "#sidebar"]
+
+     [[site]]
+     match_url = "/actions/runs/"
+     live = true
+
+   Explicit ‘-page’, ‘-select’, ‘-wait-for’ and ‘-settle’ override the
+matching rule; ‘-settle’ also overrides a rule's ‘wait_for’, and
+‘-wait-for=’ clears it.  More examples are in
+‘contrib/sites.example.toml’.
+
+17.2 Cache and offline
+======================
+
+bobo saves each page after JavaScript has run, in
+‘$XDG_CACHE_HOME/bobo/pages’.  The interface reuses a page for one hour;
+‘-dump’ fetches fresh pages by default.  Both save new captures.
+
+‘-max-age DURATION’
+     Reuse snapshots up to this age.  ‘0’ always fetches.
+‘-offline’
+     Read cached pages of any age.  No browser starts and no request is
+     made.  Images show as alt text.
+‘-no-cache’
+     Disable cache reads and writes.
+‘-cache-purge’
+     Delete all cached pages and redirects and exit, useful after
+     changing accounts.
+
+   Only ‘200’ responses are cached.  bobo skips profile sessions, URLs
+with credentials, HTTP auth, form results, responses with
+‘Cache-Control: no-store’, local files and PDFs.  Forge pages fetched
+with an API token are never saved, and fetching one removes any earlier
+copy.  The cache keeps the newest pages up to ‘max_size’ (default 200
+MB). The status line shows the age of a cached page.  ‘-private’ does
+not disable the cache.
+
+17.3 Wayback fallback
+=====================
+
+‘, p a’ opens the closest Wayback Machine copy of the selected link or
+the current page.  After a failed load, a 404 or 410, or an empty page,
+bobo offers it in the status line, and the status bar shows the capture
+date.  For dumps, ‘-archive auto’ tries Wayback after such failures and
+‘-archive always’ goes straight to it; the default is ‘off’, and it
+cannot be combined with ‘-offline’.  These lookups send the URL to the
+Wayback Machine.
+
+18 Command line and agents
+**************************
+
+18.1 Dumping pages
+==================
+
+‘-dump URL’ renders to standard output without the interface.  URL may
+be a local file, ‘git:’, ‘man:’, ‘feeds:’, ‘home:’ or ‘bookmarks:’.
+Prefer ‘-json’ for programs.
+
+     bobo -dump -json URL                      # one JSON object
+     bobo -dump -format md URL                 # unwrapped Markdown
+     bobo -dump -format html -select main URL  # DOM after scripts
+     bobo -dump -links-only URL                # "N URL text" lines
+     bobo -dump -json -pages 3-5 manual.pdf    # PDF pages
+     bobo -dump -json -offline URL             # cache only
+
+   ‘-format’ needs ‘-dump’ and cannot be combined with ‘-json’:
+
+‘plain’
+     The default, wrapped at ‘-width’.  ‘-links’ appends the numbered
+     link list.
+‘md’
+     Unwrapped Markdown with reference links numbered as in the JSON
+     ‘links’ and definitions at the end.  A Markdown document prints its
+     original source.
+‘html’
+     The DOM after scripts and before Readability, not pretty-printed.
+     With ‘-select’, the outerHTML of each match, one per line.  No
+     match exits 4.
+‘org’
+     An Org document, also saved under the export directory, with the
+     path on standard error.  It takes one URL. ‘-capture’ also opens it
+     in Emacs.
+‘obsidian’
+     A Web Clipper shaped note, created in the vault when one is
+     configured.
+
+   When the text is empty or wrong, ‘-format html’ shows the DOM and
+helps choose a selector.  Human-readable output removes terminal
+controls; raw HTML and source exports keep their bytes when redirected.
+Markdown, Org, PDF, man, source and diff documents are converted to
+formatted text and report ‘doc_type’.
+
+18.2 Narrowing and paging output
+================================
+
+‘-links-only’
+     Print one ‘N URL text’ line per link.  With ‘-json’, ‘text’ is
+     empty.  Link numbers match the full dump.
+‘-select CSS’
+     Render only matching elements, always in page view, so link numbers
+     can have gaps.
+‘-wait-for CSS’
+     Wait for a selector up to ‘-timeout’, replacing the DOM stability
+     wait.  A timeout exits 3 and an invalid selector exits 2.  An empty
+     value clears a site rule's selector.
+‘-max-chars N’
+     Cap each body at N characters, cutting at a line boundary where
+     possible.
+‘-offset K’
+     Start at character K, rounded down to the start of its line.
+
+   Neither ‘-links-only’ nor ‘-select’ works with ‘-format org’.  For
+plain or Markdown output take K from the last line ‘[truncated: N of M
+chars; next -offset K]’ and repeat the same call with ‘-offset K’.  In
+JSON follow ‘next_offset’ for ‘markdown’ and ‘text_next_offset’ for
+‘text’.  If the cursor does not advance, the next line is longer than
+the cap: raise it.
+
+18.3 Forms and controls
+=======================
+
+‘-controls’ lists links and form controls with page view's numbers,
+reading the live page and never the cache:
+
+     [1] link "About this site" https://example.com/about
+     [2] text "Search" value="old"
+     [4] checkbox "Agree" unchecked
+     [6] submit "Go"
+
+   Password values are never shown.  ‘-do 'ACTIONS'’ loads the page,
+runs actions in order in one browser session, then dumps the final page.
+Separate actions with ‘;’; write ‘\;’ for a literal semicolon.
+
+‘fill N=TEXT’
+     Replace the text of field N. Password fields refuse.
+‘select N=VALUE’
+     Choose an option by value, else by label.
+‘check N’
+‘uncheck N’
+     Set a checkbox; ‘check’ also picks a radio button.
+‘click N’
+     Click control N or open link N.
+‘submit N’
+     Submit the form that owns control N.
+‘wait CSS’
+     Wait up to ‘-timeout’ for a selector.
+‘waitnav [DURATION]’
+     Wait for the next navigation, or for a popup to open or close.  The
+     default is ‘-wait-login’.
+
+     bobo -dump -json -do 'fill 2=rust; submit 2' URL
+
+   Numbers refer to the page as it is when each action runs.  A
+malformed action, unknown number or wrong control type exits 2, and a
+‘wait’ timeout exits 3.  Nothing carries over between calls: each ‘-do’
+starts fresh without cookies unless you pass ‘-profile’.  It takes one
+URL and cannot be combined with ‘-offline’, ‘-archive’ or ‘-format org’.
+
+18.4 JSON output
+================
+
+‘-dump -json’ prints one object, or one per line for several URLs in
+input order.  The main fields:
+
+‘url’
+‘final_url’
+     The URL as asked and after rewrites and redirects.
+‘title’
+‘byline’
+‘excerpt’
+‘site_name’
+‘lang’
+‘published_time’
+     Metadata; empty when unknown.
+‘mode’
+     ‘reader’ or ‘page’.
+‘text’
+‘markdown’
+     The body as plain wrapped lines and as Markdown.
+‘links’
+     Array of ‘{n, url, text}’ in render order.
+‘http_status’
+‘elapsed_ms’
+‘settled’
+‘blocked’
+     Load details.  ‘blocked’ is present only as ‘true’ on a bot check.
+‘next_url’
+‘prev_url’
+‘canonical_url’
+‘feeds’
+     Pagination, canonical and feed links from the full document.
+‘archived_from’
+‘archive_timestamp’
+     Set when a Wayback snapshot was used.
+‘site_rule’
+     The matching rule, when any.
+‘word_count’
+‘est_tokens’
+‘total_chars’
+‘truncated’
+‘next_offset’
+‘text_next_offset’
+     Size and paging.
+‘doc_type’
+‘source_lang’
+‘pages’
+     For converted documents: ‘markdown’, ‘org’, ‘pdf’, ‘source’, ‘man’
+     or ‘diff’; the source language; the PDF page count.
+‘cached’
+‘fetched_at’
+     Present for disk cache hits.
+‘controls’
+     With ‘-controls’.
+‘diff’
+‘pr’
+     Structured data for diffs and pull requests.
+
+   In a multi-URL run a failed URL yields ‘{url, error}’ and the run
+continues.
+
+18.5 Batches and the warm daemon
+================================
+
+‘bobo -dump URL1 URL2’ or ‘-urls-from FILE’ loads pages one after
+another in one browser; ‘-’ reads standard input, one URL per line,
+blank lines ignored.  It cannot be combined with URL arguments.
+Arguments form a batch only when each is a URL, file or host; otherwise
+they are the words of one search.  Without ‘-json’, a ‘=== URL ===’ line
+precedes each page.
+
+   ‘bobo -serve &’ starts Chromium once and answers ‘-dump’ calls over a
+Unix socket, so each call costs only the page load.  ‘-dump’ uses the
+daemon when its socket answers; ‘-no-serve’ skips it, and ‘-dump’ never
+starts one.  The daemon exits after ‘-serve-idle’ without requests
+(default ‘10m’).
+
+   • The socket is ‘$XDG_RUNTIME_DIR/bobo/bobo.sock’, else
+     ‘$XDG_STATE_HOME/bobo/run/bobo.sock’, in a directory with mode
+     0700.  The daemon refuses other users and the client checks the
+     daemon's user.
+   • Each live fetch gets a fresh browser context.  Basic auth
+     credentials travel with one request only.
+   • ‘-chrome’, ‘-no-sandbox’ and ‘-log’ apply to ‘-serve’.  ‘-profile’
+     and ‘-format org’ never use the daemon.
+
+   The warm daemon keeps its own temporary profile.  If a one-shot
+‘-dump’ finds that another local process holds the configured persistent
+profile, it falls back to a temporary profile and prints a note on
+standard error; pages that need sign-in then load signed out.  An
+explicit ‘-profile DIR’ or ‘-profile default’ fails fast instead.  Close
+the other bobo, or pass ‘-profile ""’.
+
+18.6 Exit codes
+===============
+
+Code    Meaning                       Reaction
+---------------------------------------------------------------------------
+0       Success                       Use the output.
+2       Usage error                   Fix the flags; the same call fails
+                                      again.
+3       Load failure, ‘-wait-for’     Read stderr.  Retry a timeout once
+        timeout, offline cache miss   with a longer ‘-timeout’.
+4       No visible content            Retry once with ‘-wait-for’ or
+                                      ‘-page’.
+5       Bot check                     Stop.  Do not retry or work around
+                                      it.
+
+   A batch exits 3 if any URL failed, else 4 if any had no content.
+‘-dump’ never reads or writes the interface's history file.
+
+18.7 Agent practice
+===================
+
+Use bobo for pages that need JavaScript and ‘curl’ for static pages.
+Paste this into ‘AGENTS.md’ or ‘CLAUDE.md’:
+
+     ## Reading web pages
+     Use `bobo` for pages that need JavaScript. For static pages, use `curl`.
+     - Run `bobo -dump -json URL` and parse the JSON.
+     - For PDFs, use `-pages N-M` and `-pdf-layout`.
+     - Limit `markdown` with `-max-chars N`; resume with `-offset`.
+     - Shorten with `-select CSS` or `-links-only`; `-wait-for CSS`.
+     - Forms: `-controls`, then `-do 'fill N=TEXT; submit N'`.
+     - Exit 4: retry once. Exit 5: stop. Exit 3: read stderr.
+     - Basic auth: `BOBO_AUTH_USER` and `BOBO_AUTH_PASS`; never print them.
+
+   Sign in for dumps with ‘bobo -login URL’, close Chrome, then ‘bobo
+-dump -profile default URL’.  Never pass credentials as arguments.  Run
+as a non-root user (see Running as root).
+
+19 Configuration
+****************
+
+19.1 File and precedence
+========================
+
+The TOML file defaults to ‘$XDG_CONFIG_HOME/bobo/config.toml’, or
+‘~/.config/bobo/config.toml’ when that variable is unset or relative.
+‘-config PATH’ or ‘BOBO_CONFIG’ picks another file, which must exist;
+‘none’ turns the file off.  A missing default file is not an error.
+‘contrib/config.example.toml’ lists every key with a comment.
+
+   A flag beats an environment variable, which beats the file, which
+beats the default; an empty variable counts as unset.  ‘-print-config’
+prints the values in use as TOML with a comment naming the source of
+each (‘flag’, ‘env NAME’, ‘config’ or ‘default’) and exits.  An invalid
+value is a usage error (exit 2) naming the file and key, such as
+‘general.width’; an unknown key warns and is ignored.  A leading ‘~/’
+means your home directory in ‘profile’, ‘export_dir’ and ‘inbox’.
+
+19.2 Configuration tables
+=========================
+
+19.2.1 ‘[general]’
+------------------
+
+     [general]
+     home = "home:"            # start page and g h destination
+     images = "auto"           # auto, on, off; -images, BOBO_IMAGES
+     colors = "auto"           # auto, truecolor, 256, 16, none
+     width = 80                # -width
+     center = false            # -center, BOBO_CENTER
+     profile = ""              # directory, "default", or "" for none
+     export_dir = "~/org/web"  # BOBO_EXPORT_DIR
+     emacsclient = "emacsclient"   # BOBO_EMACSCLIENT
+     org_protocol = "roam-ref"     # or "capture"
+     org_protocol_template = "r"
+     pdf_layout = false
+     opener = "xdg-open"       # for x; BOBO_OPENER
+     subscribe = ""            # BOBO_SUBSCRIBE_CMD
+     inbox = "~/org/inbox.org"
+     inbox_via_emacs = false
+     wait_login = "2m"
+     terminal_status = true    # reports to supporting terminals
+
+   Without an ‘opener’, bobo uses ‘rex-open’ inside Rex when present;
+elsewhere SSO sign-in uses ‘open’ on macOS or ‘xdg-open’, while ‘x’
+needs an explicit opener.
+
+19.2.2 ‘[open]’, ‘[obsidian]’ and ‘[diff]’
+------------------------------------------
+
+     [open]
+     finder = "fzf --reverse"      # ctrl+o in the open prompt
+
+     [obsidian]
+     vault = ""                    # -vault, BOBO_OBSIDIAN_VAULT
+     folder = "Clippings"          # -vault-folder
+     tags = "clippings"            # BOBO_OBSIDIAN_TAGS
+     open = "none"                 # none or uri
+
+     [diff]
+     palette = "red-green"         # or blue-orange
+     prose = true
+
+19.2.3 ‘[search]’, ‘[cache]’ and ‘[feeds]’
+------------------------------------------
+
+     [search]
+     default = "https://html.duckduckgo.com/html/?q=%s"
+
+     [search.keywords]
+     so = "https://stackoverflow.com/search?q=%s"
+     gh = ""                       # remove a built-in
+
+     [cache]
+     max_age = "30m"               # 1h in the interface, 0 for -dump
+     max_size = "200MB"            # KB, MB, GB, KiB, MiB, GiB
+
+     [feeds]
+     refresh = "30m"
+
+19.2.4 ‘[secrets]’ and ‘[sso]’
+------------------------------
+
+     [secrets]
+     provider = "auto"    # 1password, keepassxc, keepassxc-cli, bitwarden, pass, gopass
+
+     [sso]
+     local_access = ["https://*.okta.com"]
+
+19.2.5 ‘[commands]’
+-------------------
+
+Keys ‘1’ to ‘9’ bind ‘! 1’ to ‘! 9’.  Each value is an inline table with
+‘name’ (label in help), ‘run’ (required, run with ‘sh -c’), ‘input’
+(‘text’, ‘selection’ or ‘none’) and ‘interactive’ (give the terminal to
+the command, then redraw).  ‘{url}’, ‘{title}’ and ‘{file}’ in ‘run’ are
+replaced with values quoted for ‘sh’; do not add quotes.  ‘{file}’ is a
+temporary file holding the input, removed when the command ends.
+
+     [commands]
+     1 = { name = "speak", run = "piper --output-raw | aplay -r 22050 -f S16_LE", input = "selection" }
+     2 = { name = "mpv", run = "mpv {url}", input = "none" }
+     3 = { name = "edit", run = "${EDITOR:-vi} {file}", interactive = true }
+
+19.2.6 ‘[lsp]’ and ‘[forge]’
+----------------------------
+
+‘[lsp.LANG]’ is described in Go to definition.  ‘[forge."HOST"]’ sets
+‘type’ (‘github’ or ‘forgejo’), ‘token_env’ and ‘token_command’ (a
+command run without a shell whose output is the token).  Tokens are read
+in this order.  GitHub: ‘GH_TOKEN’ or ‘GITHUB_TOKEN’ on github.com,
+‘GH_ENTERPRISE_TOKEN’ or ‘GITHUB_ENTERPRISE_TOKEN’ elsewhere, then
+‘token_env’ and ‘token_command’, then ‘gh auth token’.  Forgejo:
+‘token_env’ and ‘token_command’, then ‘FORGEJO_TOKEN’.  Without a token
+requests are anonymous, which works for public repositories on
+github.com.
+
+     [forge."ghe.example.com"]
+     type = "github"
+     token_command = ["pass", "show", "ghe/token"]
+
+19.2.7 ‘[[site]]’
+-----------------
+
+Described in Site rules in the configuration.
+
+19.3 Environment variables
+==========================
+
+Variable                    Meaning
+--------------------------------------------------------------------------
+‘BOBO_AUTH_USER’,           Basic auth for dumps.
+‘BOBO_AUTH_PASS’
+‘BOBO_AUTH_ORIGINS’         Exact origins approved for basic auth.
+‘BOBO_CACHE_MAX_SIZE’,      Cache limits.
+‘BOBO_MAX_AGE’
+‘BOBO_CENTER’,              Display.
+‘BOBO_COLORS’,
+‘BOBO_IMAGES’
+‘BOBO_CHROME’, ‘BOBO_LOG’   Browser binary; diagnostics file.
+‘BOBO_CONFIG’               Config file or ‘none’.
+‘BOBO_EMACSCLIENT’,         Org capture.
+‘BOBO_EXPORT_DIR’,
+‘BOBO_INBOX’
+‘BOBO_ORG_FILETAGS’,        Org export header.
+‘BOBO_ORG_SETUPFILE’
+‘BOBO_ORG_PROTOCOL’,        org-protocol.
+‘BOBO_ORG_PROTOCOL_TEMPLATE’
+‘BOBO_OBSIDIAN_VAULT’,      Obsidian.
+‘BOBO_OBSIDIAN_FOLDER’,
+‘BOBO_OBSIDIAN_TAGS’,
+‘BOBO_OBSIDIAN_OPEN’
+‘BOBO_NOTION_TOKEN’,        Notion.
+‘BOBO_NOTION_DATA_SOURCE’,
+‘BOBO_NOTION_TITLE_PROP’,
+‘BOBO_NOTION_URL_PROP’
+‘BOBO_OPENER’,              External commands.
+‘BOBO_SUBSCRIBE_CMD’
+‘BOBO_PDF_LAYOUT’,          PDFs.
+‘BOBO_PDFTOTEXT’
+‘BOBO_PRIVATE’              ‘1’ or ‘true’: no history.
+‘BOBO_SEARCH’,              Search, passwords, sign-in watch.
+‘BOBO_SECRETS_PROVIDER’,
+‘BOBO_WAIT_LOGIN’
+‘XDG_CACHE_HOME’,           Base directories.
+‘XDG_CONFIG_HOME’,
+‘XDG_RUNTIME_DIR’,
+‘XDG_STATE_HOME’
+
+   bobo sets ‘BOBO_URL’ and ‘BOBO_TITLE’ for ‘|’ and ‘[commands]’.
+
+20 Keymaps
+**********
+
+20.1 Customizing keys
+=====================
+
+Press ‘?’ for the effective key help.  The command palette opens with
+‘:’ or ‘, ,’.  ‘bobo -keys’ prints the effective bindings by mode with
+command IDs, and ‘-keys -json’ prints one object with the ‘leader’ and a
+‘modes’ table.  Bind keys to command IDs in ‘[keys]’:
+
+     [keys]
+     leader = ","
+
+     [keys.normal]
+     "<leader>n" = "tab.new"
+     "z" = "none"
+     "ctrl+n" = "tab.next"
+
+     [keys.visual]
+     "ctrl+y" = "visual.copy"
+
+   The leader is one key other than ‘ctrl+c’ or ‘esc’, which cancel.
+Use ‘<leader>’ in sequences; changing it moves the built-in leader
+groups too, including the double leader for the palette.  Key names use
+Bubble Tea spellings such as ‘ctrl+n’, ‘shift+tab’, ‘esc’ and ‘space’.
+Write compact sequences like ‘gd’ or separate strokes with spaces.
+Uppercase letters and ‘shift+letter’ can be distinct in terminal input.
+
+   A binding replaces the assignment for the same sequence in that mode,
+and ‘"none"’ removes one.  Unbinding ‘"R"’ also frees ‘shift+r’.  The
+mode tables are ‘normal’, ‘visual’, ‘follow’, ‘info’ and ‘help’; ‘diff’,
+‘pr’ and ‘feeds’ inherit ‘normal’ and add their own.  Unknown modes or
+command IDs, malformed key names, and new overlaps between a binding and
+a longer sequence are configuration errors.  To add another normal-mode
+sequence beginning with ‘g’, first unbind the single ‘g’.
+
+   If a key does not continue a pending leader sequence, bobo shows an
+‘unknown sequence’ hint and consumes it.  ‘esc’ clears the sequence.
+
+20.2 Migrating from the old keys
+================================
+
+In 0.7.0 the specialist integrations moved from single keys to groups
+under the leader: ‘, o’ is Org, ‘, e’ sends elsewhere, ‘, g’ is local
+Git, ‘, a’ is sign-in and ‘, p’ handles the page.  The old single keys
+are retired and do nothing unless you bind them yourself.  The mapping
+from each old key to its new sequence, and a block of configuration that
+restores the old keys, are in the "Migrating from the old keys" section
+of ‘docs/config.md’.
+
+21 Key index
+************
+
+21.1 Help
+=========
+
+, ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :
+     open command palette (palette.open).
+q
+     quit (app.quit).
+, ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?
+     toggle key help (help.toggle).
+
+21.2 Diff
+=========
+
+[diff] F
+     filter files (diff.filter).
+[diff] ] ]
+     next file (diff.next-file).
+[diff] }
+     next hunk (diff.next-hunk).
+[diff] [ [
+     previous file (diff.previous-file).
+[diff] {
+     previous hunk (diff.previous-hunk).
+[diff] s
+     toggle split layout (diff.layout).
+[diff] W
+     toggle whitespace changes (diff.whitespace).
+
+21.3 Links
+==========
+
+y
+     copy link or page URL (link.copy).
+0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f
+     follow by number or filter (link.follow).
+[feed reader] enter, [follow prompt] enter, enter
+     open selected link (link.open).
+x
+     open with external opener (link.external).
+[diff] ], ], tab
+     select next link (link.next).
+[, [diff] [, shift+tab
+     select previous link (link.previous).
+
+21.4 Feeds
+==========
+
+[feed reader] M
+     mark shown entries read (feed.read-all).
+[feed reader] R
+     refresh subscriptions (feed.refresh).
+[feed reader] m
+     toggle entry read state (feed.read).
+[feed reader] r
+     toggle raw feed source (feed.raw).
+
+21.5 View
+=========
+
+R
+     fetch fresh page (view.refresh).
+ctrl+d
+     half page down (view.half-down).
+ctrl+u
+     half page up (view.half-up).
+-
+     narrow text (view.width-less).
+, p u
+     open served source (view.source).
+, [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space
+     page down (view.page-down).
+[page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup
+     page up (view.page-up).
+=
+     reset text width (view.width-reset).
+[feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j
+     scroll down (view.scroll-down).
+[feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up
+     scroll up (view.scroll-up).
+c
+     toggle centered text (view.center).
+, p t
+     toggle live updates (view.live).
+r
+     toggle reader and page view (view.toggle).
+\
+     toggle source view (view.source-toggle).
++
+     widen text (view.width-more).
+
+21.6 Tabs
+=========
+
+d
+     close tab (tab.close).
+z
+     next tab (tab.next).
+ctrl+t
+     open a new tab (tab.new).
+I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter
+     open selected link in background tab (tab.background).
+Z
+     previous tab (tab.previous).
+u
+     reopen closed tab (tab.reopen).
+alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9
+     select tab by number (tab.select).
+
+21.7 Visual
+===========
+
+[visual] , e n
+     Send selection to Notion (selection.notion).
+[visual] M
+     copy Markdown quote (visual.copy-markdown).
+[visual] Y
+     copy Org quote (visual.copy-org).
+[visual] y
+     copy selection (visual.copy).
+[follow prompt] esc, [visual] esc
+     exit visual mode (visual.exit).
+[visual] b, [visual] e, [visual] w
+     move by word (visual.word).
+[follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j
+     move cursor down (visual.move-down).
+[visual] h, [visual] left
+     move cursor left (visual.move-left).
+[visual] l, [visual] right
+     move cursor right (visual.move-right).
+[follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up
+     move cursor up (visual.move-up).
+[visual] $, [visual] 0
+     move to line edge (visual.edge).
+[visual] V
+     select whole lines (visual.select-lines).
+[visual] v
+     show visual cursor (visual.cursor).
+
+21.8 Navigation
+===============
+
+] ]
+     follow next page (nav.next-page).
+[ [
+     follow previous page (nav.previous-page).
+H, alt+left, backspace
+     go back (nav.back).
+L, alt+right
+     go forward (nav.forward).
+G, [page info] G, [page info] end, [visual] G, end
+     go to bottom (nav.bottom).
+g h
+     go to home page (nav.home).
+[page info] g, [page info] home, [visual] g g, g, g g, home
+     go to top (nav.top).
+o
+     open URL, file, or search (nav.open).
+O, ctrl+l
+     open with current URL (nav.open-current).
+
+21.9 Page info
+==============
+
+[page info] enter, [page info] esc, [page info] i, [page info] q
+     close page information (page.info-close).
+[page info] y
+     copy feed URL (page.feed-copy).
+[page info] s
+     run subscribe command (page.feed-command).
+i
+     show page information (page.info).
+[page info] a
+     subscribe to feed (page.feed-add).
+
+21.10 Pull requests
+===================
+
+[PR] X
+     hand off pull request review (pr.review).
+[PR] J
+     next pull request commit (pr.next-commit).
+[PR] p
+     pick changes or version (pr.pick).
+[PR] K
+     previous pull request commit (pr.previous-commit).
+
+21.11 Commands
+==============
+
+! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9
+     run configured command slot (command.slot).
+
+21.12 Bookmarks
+===============
+
+*
+     toggle bookmark (page.bookmark).
+
+21.13 Login
+===========
+
+, a b
+     sign in in visible browser (auth.visible-browser).
+, a p
+     sign in with password manager (auth.password-manager).
+
+21.14 Page
+==========
+
+, e o
+     Save page to Obsidian (page.obsidian).
+, e n
+     Send page to Notion (page.notion).
+, p a
+     open Wayback copy (archive.open).
+|
+     pipe view to command (page.pipe).
+, p s
+     save captured DOM (page.save-source).
+
+21.15 Git
+=========
+
+, g d
+     show local changes (git.changes).
+, g l
+     show local file history (git.history).
+
+21.16 Org
+=========
+
+[visual] , o i
+     append to inbox (org.inbox).
+, o o
+     export and open in Emacs (org.export-open).
+, o e
+     export view as Org (org.export).
+, o c, [visual] , o c
+     send to org-protocol (org.protocol).
+
+21.17 Tour
+==========
+
+.
+     open next tour item (tour.next).
+t
+     queue links for later (tour.queue).
+
+21.18 Find
+==========
+
+/, [visual] /
+     find on page (find.open).
+[visual] n, n
+     next match (find.next).
+N, [visual] N
+     previous match (find.previous).
+
+21.19 Source
+============
+
+[visual] g d, g d
+     go to source definition (source.definition).
+[visual] g b
+     show line history (source.blame).
+[visual] g r, g r
+     show source references (source.references).
+
+22 Emacs integration
+********************
+
+‘contrib/emacs/bobo.el’ reads pages in an Emacs buffer.  It needs Emacs
+29 or later and works in ‘emacs -nw’.  It calls ‘bobo -dump -json’
+asynchronously and shows the ‘text’ field in a read-only ‘*bobo*’
+buffer; it does not render HTML.
+
+     (use-package bobo
+       :load-path "~/src/bobo/contrib/emacs"
+       :commands (bobo bobo-serve bobo-browse-url)
+       :custom
+       (bobo-executable "bobo")
+       (bobo-capture-directory "~/notes/web/"))
+
+     ;; Open browse-url and Org links in bobo:
+     (setq browse-url-browser-function #'bobo-browse-url)
+
+‘M-x bobo’
+     Read a URL or search.
+‘RET’, mouse-1
+     Follow the link at point (‘bobo-follow’).  ‘TAB’ and ‘S-TAB’ move
+     between links.
+‘l’, ‘r’
+     History back and forward.
+‘g’
+     Reload.
+‘o’
+     Open another URL or search.
+‘&’
+     Open the link at point, or the page, with
+     ‘browse-url-default-browser’.
+‘c’
+     Save the page as an Org file (‘bobo-capture’).
+‘t’, ‘M-x bobo-later’
+     Add the link, URL or page to the interface's tour.
+‘M-x bobo-serve’
+     Start the warm browser daemon; later fetches use it.
+‘M-x bobo-info’
+     Open this manual.  It adds ‘~/.local/share/info’ to
+     ‘Info-directory-list’ when ‘bobo.info’ is there.
+
+   Capture runs ‘bobo -dump -format org’.  The output carries ‘:ID:’ and
+‘:ROAM_REFS:’, and Emacs saves it as ‘YYYYMMDD-slug.org’: in
+‘org-roam-directory’ with the database updated when org-roam is loaded,
+otherwise in ‘bobo-capture-directory’.  Set ‘BOBO_ORG_FILETAGS’ and
+‘BOBO_ORG_SETUPFILE’ in Emacs's environment to change the header.  Exit
+3 shows "page failed to load" with stderr, exit 4 "no visible content",
+and exit 5 "bot check"; bobo does not work around the check.
+
+   ‘contrib/nvim’ provides a Neovim 0.10+ plugin with page buffers and a
+‘:BoboTerm’ command.
+
+Concept index
+*************
+
+* Menu:
+
+* -center:                               Reading width.      (line  377)
+* -controls:                             Forms and controls. (line 1383)
+* -do:                                   Forms and controls. (line 1383)
+* -dump:                                 Command line and agents.
+                                                             (line 1312)
+* -install-info:                         Installing the manuals.
+                                                             (line  121)
+* -install-man:                          Installing the manuals.
+                                                             (line  116)
+* -keys:                                 Keymaps.            (line 1727)
+* -links-only:                           Narrowing and paging output.
+                                                             (line 1357)
+* -login:                                Sessions and visible Chrome.
+                                                             (line  967)
+* -max-age:                              Cache and offline.  (line 1276)
+* -max-chars:                            Narrowing and paging output.
+                                                             (line 1357)
+* -no-cache:                             Cache and offline.  (line 1276)
+* -no-sandbox:                           Running as root.    (line  159)
+* -offset:                               Narrowing and paging output.
+                                                             (line 1357)
+* -page:                                 Loading and timing. (line  298)
+* -pages:                                PDFs.               (line 1040)
+* -pdf-layout:                           PDFs.               (line 1040)
+* -pick:                                 File search.        (line  264)
+* -print-config:                         Configuration.      (line 1554)
+* -private:                              Private mode.       (line  575)
+* -select:                               Narrowing and paging output.
+                                                             (line 1357)
+* -serve:                                Batches and the warm daemon.
+                                                             (line 1485)
+* -urls-from:                            Batches and the warm daemon.
+                                                             (line 1485)
+* -wait-for:                             Narrowing and paging output.
+                                                             (line 1357)
+* -width:                                Reading width.      (line  377)
+* [[site]]:                              Site rules in the configuration.
+                                                             (line 1232)
+* [commands]:                            Configuration tables.
+                                                             (line 1646)
+* [forge]:                               Configuration tables.
+                                                             (line 1661)
+* [general]:                             Configuration tables.
+                                                             (line 1575)
+* 1Password:                             Password managers.  (line  859)
+* agents:                                Command line and agents.
+                                                             (line 1312)
+* AGENTS.md:                             Agent practice.     (line 1535)
+* app links:                             Single sign-on.     (line  912)
+* archive:                               Wayback fallback.   (line 1302)
+* Atom:                                  Feeds.              (line  805)
+* basic auth:                            HTTP authentication.
+                                                             (line  895)
+* batches:                               Batches and the warm daemon.
+                                                             (line 1485)
+* Bitwarden:                             Password managers.  (line  859)
+* BOBO_AUTH_USER:                        HTTP authentication.
+                                                             (line  895)
+* bobo-info:                             Emacs integration.  (line 2050)
+* bobo.el:                               Emacs integration.  (line 2050)
+* bookmarks:                             History.            (line  525)
+* bookmarks <1>:                         Bookmarks.          (line  554)
+* browse-url:                            Emacs integration.  (line 2050)
+* cache:                                 Site rules.         (line 1228)
+* capture:                               Export and capture. (line  712)
+* carapace:                              Shell completion.   (line  147)
+* centered text:                         Reading width.      (line  377)
+* Chromium:                              Requirements.       (line   59)
+* clipboard:                             Visual mode and copying.
+                                                             (line  648)
+* coding agents:                         Agent practice.     (line 1535)
+* colors:                                Images and colors.  (line  423)
+* command line:                          Command line and agents.
+                                                             (line 1312)
+* config file:                           Configuration.      (line 1554)
+* configuration:                         Configuration.      (line 1554)
+* confirmation, local and non-web links: Links and following.
+                                                             (line  475)
+* Debian package:                        Packages and building.
+                                                             (line   80)
+* definition:                            Go to definition.   (line 1119)
+* diff:                                  Diffs and patches.  (line 1060)
+* disk cache:                            Cache and offline.  (line 1276)
+* documents:                             Documents.          (line  995)
+* DuckDuckGo:                            Search.             (line  617)
+* dump:                                  Dumping pages.      (line 1316)
+* Emacs:                                 Org export.         (line  716)
+* Emacs <1>:                             Emacs integration.  (line 2050)
+* environment variables:                 Environment variables.
+                                                             (line 1683)
+* exit codes:                            Exit codes.         (line 1517)
+* export:                                Export and capture. (line  712)
+* external finder:                       External finder.    (line  281)
+* FastPass:                              Single sign-on.     (line  912)
+* feeds:                                 Feeds.              (line  805)
+* file search:                           File search.        (line  264)
+* following a page:                      Live updates.       (line  414)
+* following links:                       Links and following.
+                                                             (line  449)
+* forge:                                 Source.             (line 1087)
+* Forgejo:                               Pull requests and commits.
+                                                             (line 1188)
+* form controls:                         Page forms.         (line  842)
+* forms:                                 Forms.              (line  838)
+* front matter:                          Markdown and Org.   (line  999)
+* fuzzy finder:                          The open prompt.    (line  229)
+* fzf:                                   External finder.    (line  281)
+* getting started:                       Getting started.    (line  172)
+* Git:                                   Source.             (line 1087)
+* git URLs:                              Local Git.          (line 1163)
+* GitHub:                                Pull requests and commits.
+                                                             (line 1188)
+* go install:                            Packages and building.
+                                                             (line   80)
+* gopass:                                Password managers.  (line  859)
+* groff:                                 Man pages.          (line 1022)
+* history:                               History.            (line  525)
+* history file:                          History and resume position.
+                                                             (line  529)
+* home page:                             History.            (line  525)
+* home::                                 The start page.     (line  562)
+* HTTP authentication:                   HTTP authentication.
+                                                             (line  895)
+* images:                                Images and colors.  (line  423)
+* inbox:                                 Org capture.        (line  745)
+* Info manual:                           Installing the manuals.
+                                                             (line  115)
+* INFOPATH:                              Installing the manuals.
+                                                             (line  115)
+* installation:                          Installing.         (line   55)
+* internal URLs:                         Links and following.
+                                                             (line  481)
+* JSON:                                  JSON output.        (line 1423)
+* JSON Feed:                             Feeds.              (line  805)
+* KeePassXC:                             Password managers.  (line  859)
+* key bindings:                          Keymaps.            (line 1727)
+* key help:                              Overview.           (line   49)
+* key index:                             Key index.          (line 1779)
+* keymaps:                               Keymaps.            (line 1727)
+* keywords:                              Search.             (line  629)
+* Kitty graphics:                        Images and colors.  (line  423)
+* language server:                       Go to definition.   (line 1119)
+* lazy loading:                          Loading and timing. (line  298)
+* leader key:                            Overview.           (line   49)
+* leader key <1>:                        Keymaps.            (line 1727)
+* line links:                            Source files.       (line 1091)
+* links:                                 Links and following.
+                                                             (line  449)
+* live updates:                          Live updates.       (line  414)
+* local Git:                             Local Git.          (line 1163)
+* login:                                 Forms.              (line  838)
+* LSP:                                   Go to definition.   (line 1119)
+* macOS installer:                       Packages and building.
+                                                             (line   80)
+* man page:                              Installing the manuals.
+                                                             (line  115)
+* man pages:                             Man pages.          (line 1022)
+* man:bobo:                              Installing the manuals.
+                                                             (line  140)
+* mandoc:                                Requirements.       (line   59)
+* mandoc <1>:                            Man pages.          (line 1022)
+* MANPATH:                               Installing the manuals.
+                                                             (line  115)
+* Markdown:                              Markdown and Org.   (line  999)
+* migrating keys:                        Migrating from the old keys.
+                                                             (line 1768)
+* multi-page articles:                   Multi-page articles.
+                                                             (line  405)
+* non-web links:                         Links and following.
+                                                             (line  475)
+* Notion:                                Obsidian and Notion.
+                                                             (line  777)
+* Notion confirmation:                   Obsidian and Notion.
+                                                             (line  790)
+* Obsidian:                              Obsidian and Notion.
+                                                             (line  777)
+* offline:                               Site rules.         (line 1228)
+* offline mode:                          Cache and offline.  (line 1276)
+* Okta:                                  Single sign-on.     (line  912)
+* old keys:                              Migrating from the old keys.
+                                                             (line 1768)
+* open prompt:                           Opening pages and files.
+                                                             (line  225)
+* open prompt <1>:                       The open prompt.    (line  229)
+* opening pages:                         Opening pages and files.
+                                                             (line  225)
+* OPML:                                  Feeds.              (line  805)
+* Org export:                            Org export.         (line  716)
+* Org files:                             Markdown and Org.   (line  999)
+* Org inbox:                             Org capture.        (line  745)
+* org-protocol:                          Org capture.        (line  745)
+* org-roam:                              Org export.         (line  716)
+* OSC 52:                                Images and colors.  (line  423)
+* output formats:                        Dumping pages.      (line 1316)
+* overview:                              Overview.           (line   11)
+* page forms:                            Page forms.         (line  842)
+* page information:                      Page information.   (line  395)
+* page view:                             Reading and navigation.
+                                                             (line  317)
+* page view <1>:                         Reader and page view.
+                                                             (line  359)
+* pagination:                            Multi-page articles.
+                                                             (line  405)
+* pass:                                  Password managers.  (line  859)
+* password manager:                      Password managers.  (line  859)
+* patch:                                 Diffs and patches.  (line 1060)
+* path completion:                       Path completion.    (line  254)
+* PDF:                                   PDFs.               (line 1040)
+* pipe:                                  Visual mode and copying.
+                                                             (line  702)
+* Poppler:                               Requirements.       (line   59)
+* Poppler <1>:                           PDFs.               (line 1040)
+* popups:                                Single sign-on.     (line  912)
+* private mode:                          History.            (line  525)
+* private mode <1>:                      Private mode.       (line  575)
+* private mode, finder:                  The open prompt.    (line  248)
+* profile:                               Sessions and visible Chrome.
+                                                             (line  967)
+* pull requests:                         Pull requests and commits.
+                                                             (line 1188)
+* quick start:                           Getting started.    (line  172)
+* range-diff:                            Pull requests and commits.
+                                                             (line 1188)
+* read later:                            Tour and read later.
+                                                             (line  588)
+* Readability:                           Reader and page view.
+                                                             (line  359)
+* reader mode:                           Overview.           (line   11)
+* reader view:                           Reading and navigation.
+                                                             (line  317)
+* reader view <1>:                       Reader and page view.
+                                                             (line  359)
+* reading position:                      History and resume position.
+                                                             (line  529)
+* requirements:                          Requirements.       (line   59)
+* resume:                                Tabs.               (line  513)
+* review:                                Pull requests and commits.
+                                                             (line 1188)
+* root:                                  Running as root.    (line  159)
+* RPM package:                           Packages and building.
+                                                             (line   80)
+* RSS:                                   Feeds.              (line  805)
+* sandbox:                               Running as root.    (line  159)
+* save source:                           Org export.         (line  739)
+* scrolling:                             Moving through a page.
+                                                             (line  321)
+* search:                                Search.             (line  617)
+* search keywords:                       Search.             (line  617)
+* served source:                         Serving and saving source.
+                                                             (line 1214)
+* session:                               Sessions and visible Chrome.
+                                                             (line  967)
+* settle:                                Loading and timing. (line  298)
+* shell completion:                      Shell completion.   (line  147)
+* sign-in:                               Forms.              (line  838)
+* single sign-on:                        Single sign-on.     (line  912)
+* site rules:                            Site rules.         (line 1228)
+* site rules <1>:                        Site rules in the configuration.
+                                                             (line 1232)
+* source code:                           Source.             (line 1087)
+* source files:                          Source files.       (line 1091)
+* split view:                            Diffs and patches.  (line 1060)
+* SSO:                                   Single sign-on.     (line  912)
+* start page:                            The start page.     (line  562)
+* syntax highlighting:                   Source files.       (line 1091)
+* tab completion:                        Path completion.    (line  254)
+* tabs:                                  Tabs.               (line  489)
+* terminal browser:                      Overview.           (line   11)
+* terminal restart:                      Tabs.               (line  513)
+* timeout:                               Loading and timing. (line  298)
+* tmux:                                  Images and colors.  (line  423)
+* tour:                                  Tour and read later.
+                                                             (line  588)
+* user commands:                         Visual mode and copying.
+                                                             (line  702)
+* user commands <1>:                     Configuration tables.
+                                                             (line 1646)
+* view-source:                           Serving and saving source.
+                                                             (line 1214)
+* visible Chrome:                        Sessions and visible Chrome.
+                                                             (line  967)
+* visual mode:                           Visual mode and copying.
+                                                             (line  648)
+* visual selection:                      Visual mode and copying.
+                                                             (line  648)
+* warm daemon:                           Batches and the warm daemon.
+                                                             (line 1485)
+* Wayback Machine:                       Site rules.         (line 1228)
+* Wayback Machine <1>:                   Wayback fallback.   (line 1302)
+* width:                                 Reading width.      (line  377)
+* yank:                                  Visual mode and copying.
+                                                             (line  648)
+
+* Menu:
+
+* -:                                     Reading width.      (line  377)
+* - <1>:                                 Key index.          (line 1844)
+* , ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :: Key index.
+                                                             (line 1782)
+* , ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?: Key index.
+                                                             (line 1786)
+* , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space: Key index.
+                                                             (line 1848)
+* , a b:                                 Sessions and visible Chrome.
+                                                             (line  967)
+* , a b <1>:                             Key index.          (line 1980)
+* , a p:                                 Password managers.  (line  859)
+* , a p <1>:                             Key index.          (line 1982)
+* , e n:                                 Visual mode and copying.
+                                                             (line  695)
+* , e n <1>:                             Obsidian and Notion.
+                                                             (line  777)
+* , e n <2>:                             Key index.          (line 1990)
+* , e o:                                 Obsidian and Notion.
+                                                             (line  777)
+* , e o <1>:                             Key index.          (line 1988)
+* , g d:                                 Local Git.          (line 1163)
+* , g d <1>:                             Key index.          (line 2002)
+* , g l:                                 Local Git.          (line 1163)
+* , g l <1>:                             Key index.          (line 2004)
+* , o c:                                 Visual mode and copying.
+                                                             (line  691)
+* , o c <1>:                             Org capture.        (line  745)
+* , o c, [visual] , o c:                 Key index.          (line 2016)
+* , o e:                                 Org export.         (line  716)
+* , o e <1>:                             Key index.          (line 2014)
+* , o i:                                 Visual mode and copying.
+                                                             (line  693)
+* , o i <1>:                             Org capture.        (line  745)
+* , o o:                                 Org export.         (line  716)
+* , o o <1>:                             Key index.          (line 2012)
+* , p a:                                 Wayback fallback.   (line 1302)
+* , p a <1>:                             Key index.          (line 1992)
+* , p s:                                 Org export.         (line  739)
+* , p s <1>:                             Serving and saving source.
+                                                             (line 1214)
+* , p s <2>:                             Key index.          (line 1996)
+* , p t:                                 Live updates.       (line  414)
+* , p t <1>:                             Key index.          (line 1860)
+* , p u:                                 Serving and saving source.
+                                                             (line 1214)
+* , p u <1>:                             Key index.          (line 1846)
+* ! 1:                                   Visual mode and copying.
+                                                             (line  702)
+* ! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9: Key index.
+                                                             (line 1968)
+* ?:                                     Getting started.    (line  209)
+* .:                                     Tour and read later.
+                                                             (line  588)
+* . <1>:                                 Key index.          (line 2022)
+* [:                                     Links and following.
+                                                             (line  462)
+* [ [:                                   Multi-page articles.
+                                                             (line  405)
+* [ [ <1>:                               Diffs and patches.  (line 1082)
+* [ [ <2>:                               Key index.          (line 1922)
+* [, [diff] [, shift+tab:                Key index.          (line 1820)
+* [diff] [ [:                            Key index.          (line 1798)
+* [diff] ] ]:                            Key index.          (line 1794)
+* [diff] ], ], tab:                      Key index.          (line 1818)
+* [diff] {:                              Key index.          (line 1800)
+* [diff] }:                              Key index.          (line 1796)
+* [diff] F:                              Key index.          (line 1792)
+* [diff] s:                              Key index.          (line 1802)
+* [diff] W:                              Key index.          (line 1804)
+* [feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j: Key index.
+                                                             (line 1854)
+* [feed reader] enter, [follow prompt] enter, enter: Key index.
+                                                             (line 1814)
+* [feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up: Key index.
+                                                             (line 1856)
+* [feed reader] M:                       Key index.          (line 1826)
+* [feed reader] m:                       Key index.          (line 1830)
+* [feed reader] R:                       Key index.          (line 1828)
+* [feed reader] r:                       Key index.          (line 1832)
+* [follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j: Key index.
+                                                             (line 1902)
+* [follow prompt] esc, [visual] esc:     Key index.          (line 1898)
+* [follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up: Key index.
+                                                             (line 1908)
+* [page info] a:                         Key index.          (line 1950)
+* [page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup: Key index.
+                                                             (line 1850)
+* [page info] enter, [page info] esc, [page info] i, [page info] q: Key index.
+                                                             (line 1942)
+* [page info] g, [page info] home, [visual] g g, g, g g, home: Key index.
+                                                             (line 1932)
+* [page info] s:                         Key index.          (line 1946)
+* [page info] y:                         Key index.          (line 1944)
+* [PR] J:                                Key index.          (line 1958)
+* [PR] K:                                Key index.          (line 1962)
+* [PR] p:                                Key index.          (line 1960)
+* [PR] X:                                Key index.          (line 1956)
+* [visual] , e n:                        Key index.          (line 1890)
+* [visual] , o i:                        Key index.          (line 2010)
+* [visual] $, [visual] 0:                Key index.          (line 1910)
+* [visual] b, [visual] e, [visual] w:    Key index.          (line 1900)
+* [visual] g b:                          Key index.          (line 2042)
+* [visual] g d, g d:                     Key index.          (line 2040)
+* [visual] g r, g r:                     Key index.          (line 2044)
+* [visual] h, [visual] left:             Key index.          (line 1904)
+* [visual] l, [visual] right:            Key index.          (line 1906)
+* [visual] M:                            Key index.          (line 1892)
+* [visual] n, n:                         Key index.          (line 2032)
+* [visual] V:                            Key index.          (line 1912)
+* [visual] v:                            Key index.          (line 1914)
+* [visual] Y:                            Key index.          (line 1894)
+* [visual] y:                            Key index.          (line 1896)
+* ]:                                     Links and following.
+                                                             (line  459)
+* ] ]:                                   Multi-page articles.
+                                                             (line  405)
+* ] ] <1>:                               Diffs and patches.  (line 1082)
+* ] ] <2>:                               Key index.          (line 1920)
+* {:                                     Diffs and patches.  (line 1082)
+* }:                                     Diffs and patches.  (line 1082)
+* *:                                     Bookmarks.          (line  554)
+* * <1>:                                 Key index.          (line 1974)
+* /:                                     Getting started.    (line  196)
+* / <1>:                                 Search.             (line  617)
+* /, [visual] /:                         Key index.          (line 2030)
+* \:                                     Reader and page view.
+                                                             (line  370)
+* \ <1>:                                 Serving and saving source.
+                                                             (line 1214)
+* \ <2>:                                 Key index.          (line 1864)
+* +:                                     Reading width.      (line  377)
+* + <1>:                                 Key index.          (line 1866)
+* =:                                     Reading width.      (line  377)
+* = <1>:                                 Key index.          (line 1852)
+* |:                                     Visual mode and copying.
+                                                             (line  702)
+* | <1>:                                 Key index.          (line 1994)
+* $:                                     Visual mode and copying.
+                                                             (line  668)
+* 0:                                     Links and following.
+                                                             (line  453)
+* 0 <1>:                                 Visual mode and copying.
+                                                             (line  668)
+* 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f:       Key index.          (line 1812)
+* a:                                     Feeds.              (line  814)
+* alt+1:                                 Tabs.               (line  497)
+* alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9: Key index.
+                                                             (line 1884)
+* alt+9:                                 Tabs.               (line  497)
+* alt+enter:                             Links and following.
+                                                             (line  473)
+* alt+left:                              Moving through a page.
+                                                             (line  352)
+* alt+right:                             Moving through a page.
+                                                             (line  352)
+* b:                                     Getting started.    (line  191)
+* backspace:                             Moving through a page.
+                                                             (line  352)
+* c:                                     Reading width.      (line  377)
+* c <1>:                                 Key index.          (line 1858)
+* ctrl+d:                                Moving through a page.
+                                                             (line  343)
+* ctrl+d <1>:                            Key index.          (line 1840)
+* ctrl+l:                                The open prompt.    (line  229)
+* ctrl+t:                                Tabs.               (line  489)
+* ctrl+t <1>:                            Key index.          (line 1876)
+* ctrl+u:                                Moving through a page.
+                                                             (line  343)
+* ctrl+u <1>:                            Key index.          (line 1842)
+* d:                                     Tabs.               (line  509)
+* d <1>:                                 Key index.          (line 1872)
+* enter:                                 Links and following.
+                                                             (line  464)
+* f:                                     Getting started.    (line  200)
+* f <1>:                                 Links and following.
+                                                             (line  455)
+* F:                                     Diffs and patches.  (line 1082)
+* g:                                     Getting started.    (line  194)
+* G:                                     Getting started.    (line  194)
+* g b:                                   Visual mode and copying.
+                                                             (line  679)
+* g b <1>:                               Go to definition.   (line 1119)
+* g d:                                   Visual mode and copying.
+                                                             (line  679)
+* g d <1>:                               Go to definition.   (line 1119)
+* g h:                                   The start page.     (line  562)
+* g h <1>:                               Key index.          (line 1930)
+* g r:                                   Visual mode and copying.
+                                                             (line  679)
+* g r <1>:                               Go to definition.   (line 1119)
+* G, [page info] G, [page info] end, [visual] G, end: Key index.
+                                                             (line 1928)
+* H:                                     Getting started.    (line  203)
+* H <1>:                                 History and resume position.
+                                                             (line  544)
+* H, alt+left, backspace:                Key index.          (line 1924)
+* i:                                     Page information.   (line  395)
+* I:                                     Links and following.
+                                                             (line  473)
+* i <1>:                                 Key index.          (line 1948)
+* I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter: Key index.
+                                                             (line 1878)
+* j:                                     Getting started.    (line  188)
+* J:                                     Local Git.          (line 1184)
+* k:                                     Getting started.    (line  188)
+* K:                                     Local Git.          (line 1184)
+* L:                                     Getting started.    (line  203)
+* L <1>:                                 History and resume position.
+                                                             (line  544)
+* L, alt+right:                          Key index.          (line 1926)
+* M:                                     Visual mode and copying.
+                                                             (line  689)
+* m:                                     Feeds.              (line  830)
+* M <1>:                                 Feeds.              (line  830)
+* n:                                     Search.             (line  617)
+* N:                                     Search.             (line  617)
+* N, [visual] N:                         Key index.          (line 2034)
+* o:                                     Getting started.    (line  207)
+* o <1>:                                 The open prompt.    (line  229)
+* O:                                     The open prompt.    (line  229)
+* o <2>:                                 Key index.          (line 1934)
+* O, ctrl+l:                             Key index.          (line 1936)
+* p:                                     Pull requests and commits.
+                                                             (line 1188)
+* q:                                     Getting started.    (line  211)
+* q <1>:                                 Key index.          (line 1784)
+* r:                                     Getting started.    (line  205)
+* r <1>:                                 Reader and page view.
+                                                             (line  359)
+* R:                                     Reader and page view.
+                                                             (line  359)
+* R <1>:                                 History and resume position.
+                                                             (line  544)
+* r <2>:                                 Feeds.              (line  830)
+* R <2>:                                 Key index.          (line 1838)
+* r <3>:                                 Key index.          (line 1862)
+* s:                                     Feeds.              (line  811)
+* s <1>:                                 Diffs and patches.  (line 1082)
+* shift+enter:                           Links and following.
+                                                             (line  473)
+* shift+o:                               The open prompt.    (line  235)
+* shift+tab:                             Links and following.
+                                                             (line  462)
+* space:                                 Getting started.    (line  191)
+* t:                                     Tour and read later.
+                                                             (line  588)
+* t <1>:                                 Key index.          (line 2024)
+* tab:                                   Links and following.
+                                                             (line  459)
+* u:                                     Tabs.               (line  509)
+* u <1>:                                 Key index.          (line 1882)
+* v:                                     Visual mode and copying.
+                                                             (line  648)
+* V:                                     Visual mode and copying.
+                                                             (line  648)
+* W:                                     Diffs and patches.  (line 1082)
+* x:                                     Links and following.
+                                                             (line  468)
+* X:                                     Pull requests and commits.
+                                                             (line 1188)
+* x <1>:                                 Key index.          (line 1816)
+* y:                                     Links and following.
+                                                             (line  466)
+* y <1>:                                 Visual mode and copying.
+                                                             (line  685)
+* Y:                                     Visual mode and copying.
+                                                             (line  687)
+* y <2>:                                 Feeds.              (line  809)
+* y <3>:                                 Key index.          (line 1810)
+* z:                                     Tabs.               (line  509)
+* Z:                                     Tabs.               (line  509)
+* z <1>:                                 Key index.          (line 1874)
+* Z <1>:                                 Key index.          (line 1880)
+

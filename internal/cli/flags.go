@@ -51,6 +51,8 @@ const (
 	commandFeedsExport
 	commandMan
 	commandInstallMan
+	commandInfo
+	commandInstallInfo
 	commandTUI
 )
 
@@ -184,6 +186,9 @@ func parseOptions(args []string) (options, error) {
 		showMan      = flag.Bool("man", false, "print the bobo(1) manual page and exit")
 		installMan   = flag.Bool("install-man", false, "install bobo(1) under the user man directory and exit")
 		manDir       = flag.String("man-dir", "", "with -install-man, override the man root directory")
+		showInfo     = flag.Bool("info", false, "print the GNU Info manual as plain text and exit")
+		installInfo  = flag.Bool("install-info", false, "install the GNU Info manual and exit")
+		infoDir      = flag.String("info-dir", "", "with -install-info, override the Info directory")
 		private      = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
 		historyList  = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
 		historyClear = flag.Bool("history-clear", false, "delete the history file and exit")
@@ -247,6 +252,18 @@ func parseOptions(args []string) (options, error) {
 	}
 	if *manDir != "" {
 		return options{}, cliError{2, errors.New("-man-dir requires -install-man")}
+	}
+	if *showInfo || *installInfo {
+		if *showInfo && *installInfo || (*infoDir != "" && !*installInfo) || flag.NArg() > 0 {
+			return options{}, cliError{2, errors.New("-info and -install-info take no URL; -info-dir requires -install-info")}
+		}
+		if *showInfo {
+			return options{command: commandInfo}, nil
+		}
+		return options{command: commandInstallInfo, feedFile: *infoDir}, nil
+	}
+	if *infoDir != "" {
+		return options{}, cliError{2, errors.New("-info-dir requires -install-info")}
 	}
 	if *feedsImport != "" || *feedsExport {
 		if (*feedsImport != "" && *feedsExport) || flag.NArg() > 0 || *dump || *feedsMode {

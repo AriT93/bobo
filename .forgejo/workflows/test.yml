@@ -55,6 +55,16 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
+      - name: Install Texinfo
+        run: apt-get update && apt-get install -y --no-install-recommends texinfo
+      - name: Check generated Info manual
+        run: |
+          set -eu
+          makeinfo --no-split -o /tmp/bobo.info man/bobo.texi 2>/tmp/makeinfo.stderr
+          test ! -s /tmp/makeinfo.stderr
+          sed -E 's/produced by makeinfo version [^ ]+/produced by makeinfo version VERSION/' man/bobo.info > /tmp/bobo.committed.info
+          sed -E 's/produced by makeinfo version [^ ]+/produced by makeinfo version VERSION/' /tmp/bobo.info > /tmp/bobo.generated.info
+          diff -u /tmp/bobo.committed.info /tmp/bobo.generated.info
       - run: go version
       - name: Check Go formatting
         run: |

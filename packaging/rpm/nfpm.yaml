@@ -27,6 +27,10 @@ contents:
       mode: 0644
       owner: root
       group: root
+  - src: ${STAGE}/usr/share/info/bobo.info.gz
+    dst: /usr/share/info/bobo.info.gz
+    expand: true
+    file_info: *root_readable
   - src: ${STAGE}/usr/share/applications/bobo.desktop
     dst: /usr/share/applications/bobo.desktop
     expand: true

@@ -46,6 +46,7 @@ To open `browse-url` and Org links in bobo:
 | `c` | `bobo-capture` | Save the page as an Org file. |
 | `t`, `M-x bobo-later` | `bobo-later` | Add the link at point, the URL at point, or the page to the bobo TUI's tour (`bobo -later`). |
 | `M-x bobo-serve` | `bobo-serve` | Start the warm browser daemon. |
+| `M-x bobo-info` | `bobo-info` | Open the GNU Info manual. |
 
 Fetches use the daemon when one is running.
 
