@@ -182,6 +182,24 @@ func runBrowserCommand(opts options, archives archive.Client) error {
 			return cliError{2, err}
 		}
 		bopts.ProfileDir = dir
+		if dir != "" {
+			owner, err := browser.CheckProfileInUse(dir)
+			if err != nil {
+				return err
+			}
+			if owner != nil {
+				if opts.command == commandDump && !opts.profileFromFlag {
+					name := owner.Command
+					if name == "" {
+						name = "another process"
+					}
+					fmt.Fprintf(os.Stderr, "bobo: profile in use by %s (pid %d); using a temporary profile, so signed-in pages load signed out. Pass -profile \"\" to skip this check.\n", name, owner.PID)
+					bopts.ProfileDir = ""
+				} else {
+					return cliError{1, owner}
+				}
+			}
+		}
 	}
 	if opts.startupErr != nil {
 		return opts.startupErr
@@ -415,7 +433,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	}
 	resumeArgs := resumeArgv(opts.profile, opts.resumeID)
 	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && termstatus.SupportsStatus()
-	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, ResumeTabs: resumeTabs, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
+	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, PickDir: opts.pickDir, OpenFinder: cfg.openFinder, ResumeTabs: resumeTabs, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},

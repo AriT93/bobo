@@ -70,13 +70,14 @@ type options struct {
 	clearHistory     bool
 	browser          browser.Options
 	logPath, profile string
+	profileFromFlag  bool
 	serveIdle        time.Duration
 	cache            pagecache.Policy
 	startupErr       error
 	stdinDir         string
 	stdinPending     bool
 
-	target                     string
+	target, pickDir            string
 	batch                      []string
 	view                       reader.Mode
 	width                      int
@@ -103,6 +104,32 @@ func looksLikeDiff(body []byte) bool {
 	return strings.Contains(s, "--- ") && strings.Contains(s, "+++ ") && strings.Contains(s, "@@")
 }
 
+func resolvePickDir(args []string) (string, error) {
+	dir := "."
+	switch len(args) {
+	case 0:
+	case 1:
+		dir = args[0]
+		if dir == "" {
+			return "", errors.New("-pick: directory is empty")
+		}
+	default:
+		return "", errors.New("-pick takes at most one directory")
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("-pick: %w", err)
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return "", fmt.Errorf("-pick: %w", err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("-pick: %q is not a directory", dir)
+	}
+	return abs, nil
+}
+
 func parseOptions(args []string) (options, error) {
 	flag := flagpkg.NewFlagSet("bobo", flagpkg.ContinueOnError)
 	var (
@@ -124,6 +151,7 @@ func parseOptions(args []string) (options, error) {
 		doArg          = flag.String("do", "", "with -dump, run ';'-separated actions (fill N=TEXT, select N=VALUE, check N, uncheck N, click N, submit N, wait CSS, waitnav [DURATION]), then dump the result; write \\; for a literal ';'")
 
 		waitLogin    = flag.Duration("wait-login", defaultWaitLogin, "watch a sign-in page this long for script navigations (TUI), and the default for -do waitnav; $BOBO_WAIT_LOGIN")
+		pickFiles    = flag.Bool("pick", false, "open the file finder in optional DIR (default: working directory)")
 		page         = flag.Bool("page", false, "start in page view (overrides the site rule’s view)")
 		resumeID     = flag.String("resume", "", "resume the last bobo page reported under this ID")
 		center       = flag.Bool("center", false, "center the text column in the interactive reader; $BOBO_CENTER")
@@ -186,6 +214,21 @@ func parseOptions(args []string) (options, error) {
 	}
 	set := map[string]bool{}
 	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
+	var pickDir string
+	if *pickFiles {
+		for _, mode := range []string{"dump", "login", "resume", "serve", "feeds", "feeds-import", "feeds-export",
+			"version", "completion", "man", "install-man", "keys", "print-config", "history", "history-clear",
+			"cache-purge", "later", "tour", "tour-list", "tour-clear"} {
+			if set[mode] {
+				return options{}, cliError{2, fmt.Errorf("-pick cannot be combined with -%s", mode)}
+			}
+		}
+		var err error
+		pickDir, err = resolvePickDir(flag.Args())
+		if err != nil {
+			return options{}, cliError{2, err}
+		}
+	}
 	if *showKeys {
 		if flag.NArg() > 0 {
 			return options{}, cliError{2, errors.New("-keys takes no URL")}
@@ -436,7 +479,10 @@ func parseOptions(args []string) (options, error) {
 	if *urlsFrom != "" && flag.NArg() > 0 {
 		return options{}, cliError{2, fmt.Errorf("-urls-from cannot be combined with URL arguments")}
 	}
-	target := strings.Join(flag.Args(), " ")
+	target := ""
+	if !*pickFiles {
+		target = strings.Join(flag.Args(), " ")
+	}
 	if *feedsMode {
 		if target != "" {
 			return options{}, cliError{2, fmt.Errorf("-feeds takes no URL")}
@@ -462,7 +508,7 @@ func parseOptions(args []string) (options, error) {
 	stdinPending := false
 	// An explicit target always wins. In particular, never inspect stdin for
 	// a terminal or character device when a URL/file argument or -resume is present.
-	if strings.TrimSpace(target) == "" && !set["resume"] && flag.NArg() == 0 && *urlsFrom == "" && !*serve && stdinDocumentFile(os.Stdin) {
+	if strings.TrimSpace(target) == "" && !set["resume"] && flag.NArg() == 0 && *urlsFrom == "" && !*serve && !*pickFiles && stdinDocumentFile(os.Stdin) {
 		stdinDir, err = os.MkdirTemp("", "bobo-stdin-")
 		if err != nil {
 			return options{}, err
@@ -488,7 +534,7 @@ func parseOptions(args []string) (options, error) {
 			stdinPending = true
 		}
 	}
-	if !*dump && strings.TrimSpace(target) == "" && !stdinPending && !set["resume"] && !*tourStart {
+	if !*dump && strings.TrimSpace(target) == "" && !stdinPending && !set["resume"] && !*tourStart && !*pickFiles {
 		target = cfg.home.value
 	}
 	if *dump {
@@ -536,7 +582,7 @@ func parseOptions(args []string) (options, error) {
 	bopts.LocalAccess = cfg.localAccess
 	opts := options{
 		command: commandTUI, cfg: cfg, browser: bopts, logPath: *logPath,
-		target: target, batch: batch, width: *width, view: mode,
+		target: target, pickDir: pickDir, batch: batch, width: *width, view: mode,
 		timeout: *timeout, settle: *settle, waitFor: *waitFor, waitLogin: *waitLogin,
 		private: *private, offline: *offline, center: *center, colors: colors,
 		resumeID:    *resumeID,
@@ -552,6 +598,7 @@ func parseOptions(args []string) (options, error) {
 	}
 
 	opts.profile = cfg.profile.value
+	opts.profileFromFlag = set["profile"]
 	// Report cache and image settings errors after opening the log and
 	// resolving the browser profile, in the same order as browser startup.
 	opts.cache, err = cachePolicy(*dump, *offline, *noCache || opts.profile != "", cfg.cacheMaxAge, cfg.cacheMaxSize)

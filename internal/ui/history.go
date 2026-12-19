@@ -2,92 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"git.turetzky.org/bobo/bobo/internal/history"
 )
-
-// maxCompletions is how many history matches the open prompt lists.
-const maxCompletions = 8
-
-// completion is the open prompt's history list. sel is the selected match,
-// or -1 when Enter should open the typed text.
-type completion struct {
-	all     []history.Entry // newest first, one per URL
-	matches []history.Entry
-	sel     int
-}
-
-func (m *Model) newCompletion() completion {
-	c := completion{sel: -1}
-	if m.cfg.History != nil {
-		c.all, _ = m.cfg.History.Latest()
-	}
-	return c
-}
-
-func (c *completion) update(query string) {
-	c.matches = history.Match(c.all, query, maxCompletions)
-	c.sel = -1
-}
-
-// move steps the selection through the matches and back to the typed text.
-func (c *completion) move(dir int) {
-	n := len(c.matches) + 1 // the extra state is "no selection"
-	c.sel = ((c.sel+1+dir)%n+n)%n - 1
-}
-
-// chosen is the URL Enter opens instead of the typed text, if any.
-func (c *completion) chosen() string {
-	if c.sel < 0 || c.sel >= len(c.matches) {
-		return ""
-	}
-	return c.matches[c.sel].URL
-}
-
-// lines renders the match list shown below the prompt.
-func (c *completion) lines(width int) []string {
-	out := make([]string, 0, len(c.matches))
-	for i, e := range c.matches {
-		text := e.URL
-		if e.Title != "" {
-			text = singleLine(e.Title) + " — " + e.URL
-		}
-		text = truncate("  "+text, width)
-		if i == c.sel {
-			out = append(out, styleSel.Render(text))
-		} else {
-			out = append(out, styleDim.Render(text))
-		}
-	}
-	return out
-}
-
-// completionKey handles selection keys while the open prompt lists
-// matches. It reports whether the key was used.
-func (m *Model) completionKey(key string) bool {
-	switch key {
-	case "down", "tab", "ctrl+n", "up", "shift+tab", "ctrl+p":
-		// An empty prompt lists the newest pages.
-		if len(m.compl.matches) == 0 && strings.TrimSpace(m.input.Value()) == "" {
-			m.compl.matches = m.compl.all[:min(len(m.compl.all), maxCompletions)]
-			m.compl.sel = -1
-		}
-	}
-	if len(m.compl.matches) == 0 {
-		return false
-	}
-	switch key {
-	case "down", "tab", "ctrl+n":
-		m.compl.move(1)
-	case "up", "shift+tab", "ctrl+p":
-		m.compl.move(-1)
-	default:
-		return false
-	}
-	return true
-}
 
 // position returns the current page's reading position: the top visible
 // document line and its anchor. At the very top there is no anchor.
@@ -106,7 +24,7 @@ func (m *Model) savePosition() {
 		return
 	}
 	line, anchor := m.position()
-	_ = m.cfg.History.Append(history.Entry{Time: time.Now(), URL: m.cur.url, Title: m.cur.res.Title, Line: line, Anchor: anchor})
+	_ = m.cfg.History.SavePosition(history.Entry{Time: time.Now(), URL: m.cur.url, Title: m.cur.res.Title, Line: line, Anchor: anchor})
 }
 
 // resume records the visit to the page just shown and scrolls to where

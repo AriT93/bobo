@@ -8,6 +8,9 @@ bobo \- reader-mode terminal browser using headless Chromium
 .B bobo \-dump
 [\fIOPTIONS\fR] \fIURL\fR...
 .br
+.B bobo \-pick
+[\fIOPTIONS\fR] [\fIDIR\fR]
+.br
 .B bobo \-login
 [\fIOPTIONS\fR] [\fIURL\fR]
 .SH DESCRIPTION
@@ -22,6 +25,22 @@ not a URL, existing path or host is a search.
 for keys and
 .B q
 to quit.
+.PP
+The open prompt fuzzy-matches history, bookmarks and other tabs. Use
+\fBup\fR, \fBdown\fR, \fBctrl+p\fR or \fBctrl+n\fR to select a row,
+and Enter to open it. Tab cycles through page results. On an empty prompt,
+Down or Tab lists recent pages and bookmarks. Private sessions offer
+bookmarks and files.
+.PP
+Start with /, ./, ../, ~/ or ~ to complete a local path. Tab fills a
+unique match, a selected row or the common prefix, then cycles through
+multiple matches. Completing a directory adds a trailing slash. Start a
+segment with a dot to see hidden entries.
+.PP
+Type \fB@\fR first or press \fBctrl+f\fR to search files under the
+startup working directory. \fBctrl+a\fR toggles all files and readable
+files. Use \fBctrl+o\fR to run the external finder configured by
+\fB[open] finder\fR.
 .PP
 Use
 .B ctrl+t
@@ -675,6 +694,11 @@ Use \-block\-resources=false to allow them.
 Keep cookies and sessions in DIR between runs. "default" means
 $XDG_STATE_HOME/bobo/profile. Empty is a fresh profile per run. Existing
 directories must be owned by the current user; bobo makes them mode 0700.
+If another local process holds the profile, a one-shot B-dumpR that
+gets its profile from config falls back to a temporary profile and prints a
+stderr note; signed-in pages load signed out. An explicit B-profile DIRR
+or B-profile defaultR fails fast. Close the other bobo or pass
+B-profile ""R to use a temporary profile.
 .TP
 .B \-login
 Open visible Chrome on the persistent profile and exit when the window
@@ -682,6 +706,10 @@ closes. An omitted URL opens a blank tab. Uses the default profile
 if none is configured. Requires a display on Linux. Refuses \-private.
 In the reader, press \fB, a b\fR with a persistent profile to sign in on the
 current page and reload it after Chrome closes.
+.TP
+.B \-pick [\fIDIR\fR]
+Start the TUI in the recursive file finder. DIR must be a directory.
+The default is the working directory.
 .TP
 .BI \-resume " ID"
 Restore all saved tabs for a 16-character lowercase hexadecimal ID.

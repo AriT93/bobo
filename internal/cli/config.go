@@ -40,7 +40,8 @@ type settings struct {
 	center                                                    setting
 	profile, exportDir, emacs                                 setting
 	obsidianVault, obsidianFolder, obsidianTags, obsidianOpen setting
-	opener, subscribe                                         setting
+	opener, subscribe, finder                                 setting
+	openFinder                                                []string
 	cacheMaxAge, cacheMaxSize                                 setting // cacheMaxAge "" means the mode's default
 	search                                                    setting
 	pdfLayout                                                 setting
@@ -206,6 +207,11 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	}
 	s.pdfLayout.value = strconv.FormatBool(layout)
 	s.opener = pick(false, "", "BOBO_OPENER", getenv, g.Opener, "")
+	s.finder = pick(false, "", "", getenv, f.Open.Finder, "")
+	s.openFinder, err = config.FinderArgs(s.finder.value)
+	if err != nil {
+		return nil, bad("open.finder", "%v", err)
+	}
 	s.subscribe = pick(false, "", "BOBO_SUBSCRIBE_CMD", getenv, g.Subscribe, "")
 	s.cacheMaxAge = pick(set["max-age"], fv.maxAge.String(), "BOBO_MAX_AGE", getenv, f.Cache.MaxAge, "")
 	s.feedRefresh = 30 * time.Minute
@@ -371,6 +377,8 @@ func printConfig(w io.Writer, s *settings) error {
 	str("inbox", s.inbox)
 	line("inbox_via_emacs", s.inboxViaEmacs.value, s.inboxViaEmacs.source)
 	str("wait_login", s.waitLogin)
+	b.WriteString("\n[open]\n")
+	str("finder", s.finder)
 	b.WriteString("\n[obsidian]\n")
 	str("vault", s.obsidianVault)
 	str("folder", s.obsidianFolder)

@@ -229,7 +229,6 @@ func (m Model) cmdViewportBottom() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) cmdOpenAddress() (tea.Model, tea.Cmd) {
-	m.compl = m.newCompletion()
 	return m, m.startInput(inputOpen, "open: ", "")
 }
 
@@ -238,7 +237,6 @@ func (m Model) cmdEditAddress() (tea.Model, tea.Cmd) {
 	if m.cur != nil {
 		cur = m.cur.url
 	}
-	m.compl = m.newCompletion()
 	return m, m.startInput(inputOpen, "open: ", cur)
 }
 

@@ -3,7 +3,8 @@
 //
 // Each line is "unix_ts\turl\ttitle\tline\tanchor". Backslash, tab, newline
 // and carriage return in a field are escaped as \\, \t, \n and \r. Other
-// control characters are dropped.
+// control characters are dropped. An optional sixth field records the
+// number of visits represented by a position update or compacted entry.
 package history
 
 import (
@@ -35,6 +36,8 @@ type Entry struct {
 	Title  string
 	Line   int    // top visible document line
 	Anchor string // first 40 characters of that line
+
+	visitDelta int // visits minus one; legacy records represent one visit
 }
 
 // Store reads and writes one history file. A nil or private Store does
@@ -107,6 +110,41 @@ func (s *Store) Append(e Entry) error {
 		return fmt.Errorf("history: %w", err)
 	}
 	return nil
+}
+
+// SavePosition records a reading position without counting another visit.
+func (s *Store) SavePosition(e Entry) error {
+	e.visitDelta = -1
+	return s.Append(e)
+}
+
+// Stats is a URL's latest history entry and the visits represented in the file.
+type Stats struct {
+	Entry
+	Visits int
+}
+
+// Stats returns one row per URL, newest first.
+func (s *Store) Stats() ([]Stats, error) {
+	all, err := s.Load()
+	if err != nil {
+		return nil, err
+	}
+	return statsPerURL(all), nil
+}
+
+func statsPerURL(all []Entry) []Stats {
+	visits := make(map[string]int)
+	for _, e := range all {
+		visits[e.URL] += e.visitDelta + 1
+	}
+	latest := latestPerURL(all)
+	out := make([]Stats, 0, len(latest))
+	for i := len(latest) - 1; i >= 0; i-- {
+		e := latest[i]
+		out = append(out, Stats{Entry: e, Visits: visits[e.URL]})
+	}
+	return out
 }
 
 // Load returns every entry in file order. A missing file is no entries.
@@ -185,7 +223,10 @@ func (s *Store) Compact() error {
 		return err
 	}
 	var sb strings.Builder
-	for _, e := range latestPerURL(all) {
+	stats := statsPerURL(all)
+	for i := len(stats) - 1; i >= 0; i-- {
+		e := stats[i].Entry
+		e.visitDelta = stats[i].Visits - 1
 		sb.WriteString(format(e))
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".history-*.tsv")
@@ -276,16 +317,20 @@ func Match(entries []Entry, query string, n int) []Entry {
 }
 
 func format(e Entry) string {
-	return strings.Join([]string{
+	fields := []string{
 		strconv.FormatInt(e.Time.Unix(), 10),
 		escape(e.URL), escape(e.Title),
 		strconv.Itoa(max(e.Line, 0)), escape(e.Anchor),
-	}, "\t") + "\n"
+	}
+	if e.visitDelta != 0 {
+		fields = append(fields, strconv.Itoa(e.visitDelta+1))
+	}
+	return strings.Join(fields, "\t") + "\n"
 }
 
 func parse(line string) (Entry, bool) {
 	f := strings.Split(line, "\t")
-	if len(f) != 5 {
+	if len(f) != 5 && len(f) != 6 {
 		return Entry{}, false
 	}
 	ts, err := strconv.ParseInt(f[0], 10, 64)
@@ -300,7 +345,15 @@ func parse(line string) (Entry, bool) {
 	if u == "" {
 		return Entry{}, false
 	}
-	return Entry{Time: time.Unix(ts, 0), URL: u, Title: unescape(f[2]), Line: n, Anchor: unescape(f[4])}, true
+	e := Entry{Time: time.Unix(ts, 0), URL: u, Title: unescape(f[2]), Line: n, Anchor: unescape(f[4])}
+	if len(f) == 6 {
+		visits, err := strconv.Atoi(f[5])
+		if err != nil || visits < 0 {
+			return Entry{}, false
+		}
+		e.visitDelta = visits - 1
+	}
+	return e, true
 }
 
 // escape encodes the field separators and drops other control characters,

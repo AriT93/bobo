@@ -91,6 +91,9 @@ type Config struct {
 	Loader        Loader
 	LSP           *lsp.Manager // language servers for gd in source files; nil turns gd off
 	StartURL      string
+	WorkingDir    string   // startup directory for the open prompt
+	PickDir       string   // nonempty starts in the recursive file finder
+	OpenFinder    []string // argv for ctrl+o in the open prompt
 	Home          string
 	Version       string
 	BookmarkPath  string
@@ -384,7 +387,8 @@ type Model struct {
 	refsPage *render.Doc // temporary grouped LSP references listing
 	clip     *clipCheck  // tmux clipboard check, made on the first copy under tmux
 
-	compl completion // open-prompt history completion
+	compl        completion // open prompt
+	openPromptID uint64
 
 	tourLen     int // queued tour items, as of the last read
 	feedItems   []feeds.Entry
@@ -418,6 +422,9 @@ var (
 
 // New creates the model.
 func New(cfg Config) Model {
+	if cfg.WorkingDir == "" {
+		cfg.WorkingDir, _ = os.Getwd()
+	}
 	if cfg.MaxWidth <= 0 {
 		cfg.MaxWidth = defaultWidth
 	}
@@ -485,6 +492,9 @@ func (m Model) Init() tea.Cmd {
 		if clear := termstatus.Clear(os.Getpid(), time.Now(), termstatus.DefaultToken()); clear != "" {
 			probe = tea.Batch(tea.Raw(clear), probe)
 		}
+	}
+	if m.cfg.PickDir != "" {
+		return tea.Batch(probe, func() tea.Msg { return startPickMsg{} })
 	}
 	if m.cfg.StartTour {
 		return tea.Batch(probe, func() tea.Msg { return tourStartMsg{} })
@@ -1212,7 +1222,13 @@ func (m *Model) show(e *entry, y int) {
 }
 
 func (m *Model) startInput(k inputKind, prompt, value string) tea.Cmd {
+	if m.inputKind == inputOpen {
+		m.closeCompletion()
+	}
 	m.inputKind = k
+	if k == inputOpen {
+		m.compl = m.newCompletion()
+	}
 	m.followCursor = 0
 	m.input.EchoMode = textinput.EchoNormal
 	m.input.Prompt = prompt
@@ -1329,6 +1345,12 @@ func messageTabID(msg tea.Msg) uint64 {
 	switch msg := msg.(type) {
 	case resumeStartMsg:
 		return msg.tabID
+	case openFilesMsg:
+		return msg.tabID
+	case openRanksMsg:
+		return msg.tabID
+	case openFinderMsg:
+		return msg.tabID
 	case feedsOpenMsg:
 		return msg.tabID
 	case loadedMsg:
@@ -1433,6 +1455,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		pos := m.readingPosition()
 		m.width, m.height = msg.Width, msg.Height
 		m.layout()
+		if m.compl.sel >= m.openLimit() {
+			m.compl.sel = -1
+		}
 		m.reflow(pos)
 		return m, nil
 
@@ -1482,6 +1507,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.setStatus("opened "+msg.url, false)
 		}
+		return m, nil
+	case startPickMsg:
+		focus := m.startInput(inputOpen, "open: ", "@")
+		return m, tea.Batch(focus, m.updateOpen())
+	case openFilesMsg:
+		return m, m.receiveOpenFiles(msg)
+	case openFinderMsg:
+		return m, m.receiveOpenFinder(msg)
+	case openRanksMsg:
+		m.receiveOpenRanks(msg)
 		return m, nil
 	case startMsg:
 		if m.cfg.StartURL == "home:" {
@@ -1816,6 +1851,12 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 	if m.inputKind == inputOpen {
+		if msg.String() == "ctrl+o" {
+			return m, m.externalFinder()
+		}
+		if cmd, handled := m.openFilesKey(msg.String()); handled {
+			return m, cmd
+		}
 		if m.completionKey(msg.String()) {
 			return m, nil
 		}
@@ -1823,17 +1864,28 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "ctrl+g", "ctrl+c":
 		m.inputKind = inputNone
-		m.compl = completion{}
+		m.closeCompletion()
 		m.pendingSource = ""
 		m.input.Blur()
 		return m, nil
 	case "enter":
 		kind, val := m.inputKind, strings.TrimSpace(m.input.Value())
 		if kind == inputOpen {
-			if u := m.compl.chosen(); u != "" {
-				val = u
+			row, selected := m.compl.chosenRow()
+			if m.compl.mode == completeFiles && !selected {
+				if m.openLimit() == 0 || len(m.compl.matches) == 0 {
+					return m, nil
+				}
+				row, selected = m.compl.matches[0], true
 			}
-			m.compl = completion{}
+			if selected {
+				if row.dir {
+					m.fillPath(row)
+					return m, nil
+				}
+				val = row.URL
+			}
+			m.closeCompletion()
 		}
 		m.inputKind = inputNone
 		m.input.Blur()
@@ -1857,12 +1909,7 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	var cmd tea.Cmd
-	before := m.input.Value()
-	m.input, cmd = m.input.Update(msg)
-	if m.inputKind == inputOpen && m.input.Value() != before {
-		m.compl.update(m.input.Value())
-	}
+	cmd := m.editInput(msg)
 	return m, cmd
 }
 
@@ -2242,7 +2289,11 @@ func (m Model) View() tea.View {
 	case m.inputKind != inputNone:
 		bottom = m.input.View()
 		if m.inputKind == inputOpen {
-			if list := m.compl.lines(m.width); len(list) > 0 {
+			list := m.compl.lines(m.width, m.openLimit())
+			if hint := m.compl.hint(); hint != "" && vp.Height() > 1 {
+				list = append([]string{styleDim.Render(truncate(hint, m.width))}, list...)
+			}
+			if len(list) > 0 {
 				vp.SetHeight(max(vp.Height()-len(list), 1))
 				bottom = lipgloss.JoinVertical(lipgloss.Left, append([]string{bottom}, list...)...)
 			}

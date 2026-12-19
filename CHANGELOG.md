@@ -9,11 +9,17 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Fuzzy open finder for history, bookmarks, open tabs and local files, with path completion, `-pick` and optional external finder integration (#198)
 - GNU Info manual, `bobo -info` and `bobo -install-info`, with packaged and release copies (#187).
 
 ### Changed
 
+- The history file gains an optional sixth field, a visit count, used to rank the open finder. bobo 0.7.0 and older skip lines that have it, so going back to an older version loses those history entries (#198).
 - The repository moved to the `bobo` organization: the Go module path is now `git.turetzky.org/bobo/bobo`, so install with `go install git.turetzky.org/bobo/bobo/cmd/bobo@latest`. Old `ari/bobo` web and git URLs redirect.
+
+### Fixed
+
+- `-dump` falls back to a temporary profile when another local process holds the persistent Chrome profile; an explicit `-profile` fails with a clear message (#185).
 
 ## [0.7.0] - 2026-12-13
 
