@@ -51,7 +51,9 @@ jobs:
         env:
           API_URL: ${{ github.api_url }}
           REPOSITORY: ${{ github.repository }}
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The job token cannot download release attachments in a private
+          # repository, so a read-only Forgejo token is used when present.
+          TOKEN: ${{ secrets.FJ_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           GH_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: bash packaging/publish-github-release.sh "$TAG"

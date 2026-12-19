@@ -62,6 +62,12 @@ fine-grained personal access token restricted to `AriT93/bobo` with
 **Contents: Read and write**. The GitHub release workflow skips publication
 when the secret is unset.
 
+Also set `FJ_RELEASE_TOKEN` to a Forgejo token with only the
+`read:repository` scope, from an account that can read `bobo/bobo`. The
+workflow downloads the published assets with it. The Actions job token can
+upload release assets but gets HTTP 404 when downloading them from a private
+repository.
+
 A retry checks every asset already on the draft against the new run before
 uploading any missing files. If the run produces different bytes, it stops
 and leaves the draft for the owner to review. Archives and packages are not

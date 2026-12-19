@@ -85,13 +85,13 @@ while IFS=$'\t' read -r name uuid; do
     [[ -n $name || -n $uuid ]] || continue
     [[ $name =~ ^[[:alnum:]_][[:alnum:]_.-]*$ && ! -e "$work/assets/$name" ]] ||
         fail "Invalid or duplicate Forgejo asset: $name"
-    # Download by attachment UUID. Forgejo accepts the Actions job token on
-    # /attachments/UUID; the /releases/download/TAG/NAME page answers 404 to it
-    # in a private repository.
+    # Download by attachment UUID. In a private repository this needs a user
+    # token with read:repository (FJ_RELEASE_TOKEN); the Actions job token
+    # gets 404 from both /attachments/UUID and /releases/download/TAG/NAME.
     [[ $uuid =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
         fail "Unexpected attachment ID for Forgejo asset $name"
     forgejo --location --proto-redir '=https' --output "$work/assets/$name" "$server/attachments/$uuid" ||
-        fail "Could not download Forgejo asset $name"
+        fail "Could not download Forgejo asset $name (is FJ_RELEASE_TOKEN set with read:repository?)"
     assets+=("$name")
 done <<< "$attached"
 [[ -f "$work/assets/SHA256SUMS.sig" ]] || fail "Forgejo release $tag is missing SHA256SUMS.sig"
