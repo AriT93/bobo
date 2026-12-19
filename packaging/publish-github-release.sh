@@ -72,8 +72,8 @@ jq -e '.draft == false and .prerelease == false' <<< "$release" >/dev/null ||
 attached=$(jq -er '
     .assets | if type != "array" then error("Expected Forgejo release assets") else . end |
     map(
-        if .type == "attachment" and (.name | type) == "string" and (.browser_download_url | type) == "string"
-        then [.name, .browser_download_url] | @tsv
+        if .type == "attachment" and (.name | type) == "string" and (.uuid | type) == "string"
+        then [.name, .uuid] | @tsv
         else error("Invalid Forgejo asset metadata") end
     ) | join("\n")
 ' <<< "$release")
@@ -81,14 +81,17 @@ mkdir "$work/assets"
 assets=()
 server="${API_URL%/}"
 server="${server%/api/v1}"
-while IFS=$'\t' read -r name url; do
-    [[ -n $name || -n $url ]] || continue
+while IFS=$'\t' read -r name uuid; do
+    [[ -n $name || -n $uuid ]] || continue
     [[ $name =~ ^[[:alnum:]_][[:alnum:]_.-]*$ && ! -e "$work/assets/$name" ]] ||
         fail "Invalid or duplicate Forgejo asset: $name"
-    # Forgejo 17 serves release assets at /OWNER/REPO/releases/download/TAG/NAME.
-    [[ $url == "$server/$REPOSITORY/releases/download/$tag/$name" ]] ||
-        fail "Unexpected download URL for Forgejo asset $name"
-    forgejo --location --proto-redir '=https' --output "$work/assets/$name" "$url"
+    # Download by attachment UUID. Forgejo accepts the Actions job token on
+    # /attachments/UUID; the /releases/download/TAG/NAME page answers 404 to it
+    # in a private repository.
+    [[ $uuid =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
+        fail "Unexpected attachment ID for Forgejo asset $name"
+    forgejo --location --proto-redir '=https' --output "$work/assets/$name" "$server/attachments/$uuid" ||
+        fail "Could not download Forgejo asset $name"
     assets+=("$name")
 done <<< "$attached"
 [[ -f "$work/assets/SHA256SUMS.sig" ]] || fail "Forgejo release $tag is missing SHA256SUMS.sig"

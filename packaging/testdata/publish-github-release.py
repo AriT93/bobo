@@ -100,9 +100,9 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "name": name,
                     "type": "attachment",
-                    "browser_download_url": f"{state.url}/forgejo/bobo/bobo/releases/download/{TAG}/{name}",
+                    "uuid": f"00000000-0000-4000-8000-{index:012x}",
                 }
-                for name in names
+                for index, name in enumerate(names)
             ]
             self.reply(200, [{
                 "tag_name": TAG,
@@ -110,12 +110,13 @@ class Handler(BaseHTTPRequestHandler):
                 "prerelease": state.prerelease,
                 "assets": assets,
             }])
-        elif path.startswith(f"/forgejo/bobo/bobo/releases/download/{TAG}/"):
-            name = path.rsplit("/", 1)[1]
-            if name not in state.forgejo_assets:
+        elif path.startswith("/forgejo/attachments/00000000-0000-4000-8000-"):
+            index = int(path.rsplit("-", 1)[1], 16)
+            names = list(state.forgejo_assets)
+            if index >= len(names):
                 self.reply(404, {})
             else:
-                self.reply(200, state.forgejo_assets[name])
+                self.reply(200, state.forgejo_assets[names[index]])
         elif path == f"{GITHUB}/git/ref/tags/{TAG}":
             if state.tag_missing:
                 self.reply(404, {})
