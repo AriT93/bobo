@@ -60,23 +60,40 @@ func TestInstallManPage(t *testing.T) {
 
 func TestInfoCommandPrintsPlainManual(t *testing.T) {
 	out, _, err := runCapture(t, "-info")
-	if err != nil || out != string(man.PlainInfo) { t.Fatalf("-info: err=%v, output matches=%v", err, out == string(man.PlainInfo)) }
+	if err != nil || out != string(man.PlainInfo) {
+		t.Fatalf("-info: err=%v, output matches=%v", err, out == string(man.PlainInfo))
+	}
 }
 
 func TestInstallInfoPageAndDirUpdate(t *testing.T) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "bin")
-	if err := os.Mkdir(bin, 0700); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(bin, 0700); err != nil {
+		t.Fatal(err)
+	}
 	log := filepath.Join(dir, "args")
 	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"" + log + "\"\n"
 	tool := filepath.Join(bin, "install-info")
-	if err := os.WriteFile(tool, []byte(script), 0700); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(tool, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("PATH", bin)
 	t.Setenv("INFOPATH", dir)
-	path, err := installInfoPage(dir, func(k string) string { if k == "INFOPATH" { return dir }; return "" })
-	if err != nil { t.Fatal(err) }
+	path, err := installInfoPage(dir, func(k string) string {
+		if k == "INFOPATH" {
+			return dir
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	b, err := os.ReadFile(path)
-	if err != nil || string(b) != string(man.Info) { t.Fatalf("installed manual mismatch: %v", err) }
+	if err != nil || string(b) != string(man.Info) {
+		t.Fatalf("installed manual mismatch: %v", err)
+	}
 	args, err := os.ReadFile(log)
-	if err != nil || !strings.Contains(string(args), "--info-dir="+dir) || !strings.Contains(string(args), path) { t.Fatalf("install-info args %q, err %v", args, err) }
+	if err != nil || !strings.Contains(string(args), "--info-dir="+dir) || !strings.Contains(string(args), path) {
+		t.Fatalf("install-info args %q, err %v", args, err)
+	}
 }

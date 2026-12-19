@@ -9,9 +9,11 @@ import _ "embed"
 var Page []byte
 
 // Info is the generated GNU Info manual.
+//
 //go:embed bobo.info
 var Info []byte
 
 // PlainInfo is the generated plain text Info manual.
+//
 //go:embed bobo.txt
 var PlainInfo []byte
