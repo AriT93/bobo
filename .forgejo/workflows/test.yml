@@ -60,22 +60,16 @@ jobs:
       - name: Check generated Info manual
         run: |
           set -eu
+          # The manual must build without warnings. The committed bobo.info is
+          # not diffed: makeinfo versions differ in quotes and index order.
+          # Instead, go generate records the sources' SHA-256 when it rebuilds
+          # bobo.info, so a source change without a rebuild fails here.
           makeinfo --no-split -o /tmp/bobo.info man/bobo.texi 2>/tmp/makeinfo.stderr
-          test ! -s /tmp/makeinfo.stderr
-          # makeinfo 6.x (Debian) curls straight quotes in prose and 7.x does not,
-          # which also shifts the byte offsets in the tag table. Compare the
-          # text with quotes folded to ASCII, without the version line and
-          # without the tag table, so the check is about content, not version.
-          normalize() {
-            perl -CSD -0777 -pe '
-              s/produced by makeinfo version \S+/produced by makeinfo version VERSION/;
-              s/\x{1f}\nTag Table:.*?End Tag Table\n//s;
-              tr/\x{2018}\x{2019}\x{201c}\x{201d}/\x27\x27""/;
-            ' "$1"
+          if [ -s /tmp/makeinfo.stderr ]; then cat /tmp/makeinfo.stderr; exit 1; fi
+          (cd man && sha256sum -c bobo.info.sum) || {
+            echo "man/bobo.info is stale: run go generate ./internal/keymap with makeinfo installed" >&2
+            exit 1
           }
-          normalize man/bobo.info > /tmp/bobo.committed.info
-          normalize /tmp/bobo.info > /tmp/bobo.generated.info
-          diff -u /tmp/bobo.committed.info /tmp/bobo.generated.info
       - run: go version
       - name: Check Go formatting
         run: |
