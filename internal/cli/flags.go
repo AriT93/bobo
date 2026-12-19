@@ -68,6 +68,7 @@ type options struct {
 	clearHistory     bool
 	browser          browser.Options
 	logPath, profile string
+	profileFromFlag  bool
 	serveIdle        time.Duration
 	cache            pagecache.Policy
 	startupErr       error
@@ -535,6 +536,7 @@ func parseOptions(args []string) (options, error) {
 	}
 
 	opts.profile = cfg.profile.value
+	opts.profileFromFlag = set["profile"]
 	// Report cache and image settings errors after opening the log and
 	// resolving the browser profile, in the same order as browser startup.
 	opts.cache, err = cachePolicy(*dump, *offline, *noCache || opts.profile != "", cfg.cacheMaxAge, cfg.cacheMaxSize)
