@@ -12,7 +12,7 @@ if [[ $(uname -s) != Darwin ]]; then
     echo "This package must be built on macOS." >&2
     exit 1
 fi
-for tool in go git lipo pkgbuild productbuild pkgutil; do
+for tool in go git lipo pkgbuild productbuild pkgutil lsbom mkbom cpio; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 
@@ -59,6 +59,19 @@ fi
 pkgbuild --root "$WORK/root" --identifier org.turetzky.bobo \
     --version "$PKG_VERSION" --install-location / --ownership recommended \
     "$WORK/packages/bobo-component.pkg"
+# macOS tags every new file with com.apple.provenance, which cannot be removed.
+# pkgbuild stores extended attributes as AppleDouble "._" entries, and the
+# installer writes those next to the real files. Rebuild the component's
+# payload with cpio (the odc format carries no extended attributes) and its
+# Bom from pkgbuild's own listing (same owners and modes) without "._" lines.
+COMPONENT="$WORK/packages/bobo-component.pkg"
+pkgutil --expand "$COMPONENT" "$WORK/component"
+lsbom "$WORK/component/Bom" | grep -v '/\._' > "$WORK/bom.txt"
+rm "$WORK/component/Bom" "$COMPONENT"
+mkbom -i "$WORK/bom.txt" "$WORK/component/Bom"
+(cd "$WORK/root" && find . | LC_ALL=C sort | cpio -o --quiet --format odc -R 0:0 | gzip -9n) \
+    > "$WORK/component/Payload"
+pkgutil --flatten "$WORK/component" "$COMPONENT"
 sed "s/@VERSION@/$PKG_VERSION/g" packaging/macos/distribution.xml > "$WORK/distribution.xml"
 PACKAGE="$ROOT/dist/bobo-$VERSION.pkg"
 productbuild "${PRODUCT_ARGS[@]}" \
@@ -67,7 +80,13 @@ productbuild "${PRODUCT_ARGS[@]}" \
 
 # Inspect the payload without installing anything or requiring sudo.
 lipo -info "$BINARY"
-pkgutil --payload-files "$WORK/bobo.pkg"
+payload=$(pkgutil --payload-files "$WORK/bobo.pkg")
+printf '%s\n' "$payload"
+archived=$(gzip -dc "$WORK/component/Payload" | cpio -it --quiet)
+if grep -q '/\._' <<<"$payload$archived"; then
+    echo "error: the installer payload contains AppleDouble ._ files" >&2
+    exit 1
+fi
 pkgutil --expand "$WORK/bobo.pkg" "$WORK/expanded"
 "$BINARY" -version
 cp "$BINARY" "$ROOT/dist/bobo-$VERSION"

@@ -20,6 +20,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The macOS installer no longer writes AppleDouble `._bobo`, `._bobo.1` and `._bobo.info` files next to the installed files, and `uninstall.sh` removes ones left by older installers (#199).
 - `-dump` falls back to a temporary profile when another local process holds the persistent Chrome profile; an explicit `-profile` fails with a clear message (#185).
 
 ## [0.7.0] - 2026-12-13
