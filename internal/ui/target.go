@@ -65,7 +65,7 @@ func Normalize(in string) string {
 	}
 	if p := expandHome(in); pathExists(p) {
 		if abs, err := filepath.Abs(p); err == nil {
-			return (&url.URL{Scheme: "file", Path: abs}).String()
+			return localFileURL(abs)
 		}
 	}
 	if p, frag, ok := fileWithLine(expandHome(in)); ok {
@@ -98,9 +98,9 @@ func looksLikeHost(s string) bool {
 }
 
 func expandHome(p string) string {
-	if strings.HasPrefix(p, "~/") {
+	if p == "~" || strings.HasPrefix(p, "~/") {
 		if h, err := os.UserHomeDir(); err == nil {
-			return filepath.Join(h, p[2:])
+			return filepath.Join(h, strings.TrimPrefix(strings.TrimPrefix(p, "~"), "/"))
 		}
 	}
 	return p

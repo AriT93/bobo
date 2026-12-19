@@ -91,6 +91,7 @@ type Config struct {
 	Loader        Loader
 	LSP           *lsp.Manager // language servers for gd in source files; nil turns gd off
 	StartURL      string
+	WorkingDir    string // startup directory for the open prompt
 	Home          string
 	Version       string
 	BookmarkPath  string
@@ -384,7 +385,7 @@ type Model struct {
 	refsPage *render.Doc // temporary grouped LSP references listing
 	clip     *clipCheck  // tmux clipboard check, made on the first copy under tmux
 
-	compl completion // open-prompt history completion
+	compl completion // open prompt
 
 	tourLen     int // queued tour items, as of the last read
 	feedItems   []feeds.Entry
@@ -418,6 +419,9 @@ var (
 
 // New creates the model.
 func New(cfg Config) Model {
+	if cfg.WorkingDir == "" {
+		cfg.WorkingDir, _ = os.Getwd()
+	}
 	if cfg.MaxWidth <= 0 {
 		cfg.MaxWidth = defaultWidth
 	}
@@ -1213,6 +1217,9 @@ func (m *Model) show(e *entry, y int) {
 
 func (m *Model) startInput(k inputKind, prompt, value string) tea.Cmd {
 	m.inputKind = k
+	if k == inputOpen {
+		m.compl = m.newCompletion()
+	}
 	m.followCursor = 0
 	m.input.EchoMode = textinput.EchoNormal
 	m.input.Prompt = prompt
@@ -1433,6 +1440,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		pos := m.readingPosition()
 		m.width, m.height = msg.Width, msg.Height
 		m.layout()
+		if m.compl.sel >= m.openLimit() {
+			m.compl.sel = -1
+		}
 		m.reflow(pos)
 		return m, nil
 
@@ -1830,8 +1840,12 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "enter":
 		kind, val := m.inputKind, strings.TrimSpace(m.input.Value())
 		if kind == inputOpen {
-			if u := m.compl.chosen(); u != "" {
-				val = u
+			if row, ok := m.compl.chosenRow(); ok {
+				if row.dir {
+					m.fillPath(row)
+					return m, nil
+				}
+				val = row.URL
 			}
 			m.compl = completion{}
 		}
@@ -1857,12 +1871,7 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	var cmd tea.Cmd
-	before := m.input.Value()
-	m.input, cmd = m.input.Update(msg)
-	if m.inputKind == inputOpen && m.input.Value() != before {
-		m.compl.update(m.input.Value())
-	}
+	cmd := m.editInput(msg)
 	return m, cmd
 }
 
@@ -2242,7 +2251,7 @@ func (m Model) View() tea.View {
 	case m.inputKind != inputNone:
 		bottom = m.input.View()
 		if m.inputKind == inputOpen {
-			if list := m.compl.lines(m.width); len(list) > 0 {
+			if list := m.compl.lines(m.width, m.openLimit()); len(list) > 0 {
 				vp.SetHeight(max(vp.Height()-len(list), 1))
 				bottom = lipgloss.JoinVertical(lipgloss.Left, append([]string{bottom}, list...)...)
 			}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"git.turetzky.org/bobo/bobo/internal/browser"
 	"git.turetzky.org/bobo/bobo/internal/history"
@@ -169,7 +170,7 @@ func TestOpenCompletionList(t *testing.T) {
 	if len(m.compl.matches) != 2 || m.compl.matches[0].Title != "Go 1.22 is released" || m.compl.matches[1].Title != "Documentation" {
 		t.Fatalf("matches = %+v", m.compl.matches)
 	}
-	view := m.View().Content
+	view := ansi.Strip(m.View().Content)
 	lines := strings.Split(view, "\n")
 	if len(lines) != 30 {
 		t.Fatalf("view has %d lines, want 30", len(lines))
@@ -177,7 +178,7 @@ func TestOpenCompletionList(t *testing.T) {
 	if !strings.Contains(lines[27], "go.dev") || !strings.Contains(lines[28], "Go 1.22 is released") || !strings.Contains(lines[29], "Documentation") {
 		t.Fatalf("list not below the prompt:\n%s", strings.Join(lines[26:], "\n"))
 	}
-	m = typeText(m, "/blog")
+	m = typeText(m, "blog")
 	if len(m.compl.matches) != 1 {
 		t.Fatalf("narrowed matches = %d", len(m.compl.matches))
 	}
