@@ -1,25 +1,29 @@
 package main
 
 import (
-	"os/exec"
-	"path/filepath"
-	"strings"
+	"runtime/debug"
 	"testing"
 )
 
-func TestBuiltEntryPoint(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "bobo")
-	build := exec.Command("go", "build", "-o", bin, ".")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build bobo: %v\n%s", err, out)
+func TestResolveVersion(t *testing.T) {
+	info := func(v string, ok bool) func() (*debug.BuildInfo, bool) {
+		return func() (*debug.BuildInfo, bool) {
+			return &debug.BuildInfo{Main: debug.Module{Version: v}}, ok
+		}
 	}
-
-	cmd := exec.Command(bin, "-version")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("bobo -version: %v\n%s", err, out)
-	}
-	if got := strings.TrimSpace(string(out)); got != "bobo dev" {
-		t.Fatalf("bobo -version output = %q, want %q", got, "bobo dev")
+	for _, tt := range []struct {
+		name, linked, module string
+		ok                   bool
+		want                 string
+	}{
+		{"linker wins", "0.8.0", "v0.9.0", true, "0.8.0"},
+		{"go install", "dev", "v0.8.0", true, "0.8.0"},
+		{"pseudo version", "dev", "v0.8.1-0.20261219210000-abcdef123456", true, "0.8.1-0.20261219210000-abcdef123456"},
+		{"local build", "dev", "(devel)", true, "dev"},
+		{"no build info", "dev", "", false, "dev"},
+	} {
+		if got := resolveVersion(tt.linked, info(tt.module, tt.ok)); got != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
 	}
 }

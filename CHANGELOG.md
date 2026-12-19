@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `go install github.com/AriT93/bobo/cmd/bobo@latest` builds report the module version (for example `0.8.0`) instead of `dev`.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added
