@@ -1,6 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
+if [[ $# != 0 && $# != 2 ]]; then
+    echo "Usage: build-pkg.sh [ARM64_BINARY AMD64_BINARY]" >&2
+    exit 2
+fi
+
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 if [[ $(uname -s) != Darwin ]]; then
@@ -30,12 +35,15 @@ WORK=$(mktemp -d "$ROOT/dist/.macos-pkg.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/root/usr/local/bin" "$WORK/root/usr/local/share/man/man1" "$WORK/packages"
 install -m 0644 man/bobo.1 "$WORK/root/usr/local/share/man/man1/bobo.1"
-for arch in arm64 amd64; do
-    CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
-        -ldflags "-X main.version=$VERSION" -o "$WORK/bobo-$arch" ./cmd/bobo
-done
 BINARY="$WORK/root/usr/local/bin/bobo"
-lipo -create "$WORK/bobo-arm64" "$WORK/bobo-amd64" -output "$BINARY"
+if [[ $# == 0 ]]; then
+    for arch in arm64 amd64; do
+        CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
+            -ldflags "-X main.version=$VERSION" -o "$WORK/bobo-$arch" ./cmd/bobo
+    done
+    set -- "$WORK/bobo-arm64" "$WORK/bobo-amd64"
+fi
+lipo -create "$1" "$2" -output "$BINARY"
 chmod 755 "$BINARY"
 PRODUCT_ARGS=(--distribution "$WORK/distribution.xml")
 if [[ -n ${PKG_SIGN_IDENTITY:-} && -n ${BIN_SIGN_IDENTITY:-} ]]; then

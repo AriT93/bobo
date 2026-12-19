@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build dist/bobo_<version>_<arch>.deb. Usage: build-deb.sh [amd64|arm64]
+# Build dist/bobo_<version>_<arch>.deb. Usage: build-deb.sh [amd64|arm64 [BINARY]]
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -31,10 +31,14 @@ rm -rf "$stage"
 install -d -m 0755 "$stage/DEBIAN" "$stage/usr/bin" \
   "$stage/usr/share/doc/bobo" "$stage/usr/share/man/man1"
 
-CGO_ENABLED=0 GOOS=linux GOARCH=$arch \
-  go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
-  -o "$stage/usr/bin/bobo" ./cmd/bobo
-chmod 0755 "$stage/usr/bin/bobo"
+if [ "$#" -ge 2 ]; then
+  install -m 0755 "$2" "$stage/usr/bin/bobo"
+else
+  CGO_ENABLED=0 GOOS=linux GOARCH=$arch \
+    go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
+    -o "$stage/usr/bin/bobo" ./cmd/bobo
+  chmod 0755 "$stage/usr/bin/bobo"
+fi
 
 install -m 0644 README.md "$stage/usr/share/doc/bobo/README"
 install -m 0644 "$here/copyright" "$stage/usr/share/doc/bobo/copyright"

@@ -6,6 +6,9 @@ on:
 
 env:
   GO_VERSION: '1.26.12'
+  RELEASE_GOFLAGS: '-trimpath -buildvcs=true'
+  RELEASE_LDFLAGS: '-s -w'
+  RELEASE_CGO_ENABLED: '0'
 
 jobs:
   validate-tag:
@@ -104,16 +107,33 @@ jobs:
         run: |
           set -eu
           version="${GITHUB_REF_NAME#v}"
+          export GOFLAGS="$RELEASE_GOFLAGS" CGO_ENABLED="$RELEASE_CGO_ENABLED"
+          ldflags="$RELEASE_LDFLAGS -X main.version=$version"
           mkdir -p dist
           dist_dir="$PWD/dist"
           for arch in amd64 arm64; do
             stage="$(mktemp -d)"
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
-              -ldflags "-s -w -X main.version=$version" -o "$stage/bobo" ./cmd/bobo
+            GOOS=linux GOARCH="$arch" go build -ldflags "$ldflags" -o "$stage/bobo" ./cmd/bobo
+            if [ "$arch" = amd64 ]; then
+              rebuild="$(mktemp -d)"
+              # Use an empty Go build cache so the second build recompiles the binary.
+              GOCACHE="$rebuild/cache" GOOS=linux GOARCH="$arch" go build \
+                -ldflags "$ldflags" -o "$rebuild/bobo" ./cmd/bobo
+              shipped="$(sha256sum "$stage/bobo")"
+              rebuilt="$(sha256sum "$rebuild/bobo")"
+              printf 'Shipped Linux/amd64 SHA-256: %s\nRebuilt Linux/amd64 SHA-256: %s\n' \
+                "${shipped%% *}" "${rebuilt%% *}"
+              rm -rf "$rebuild"
+              if [ "${shipped%% *}" != "${rebuilt%% *}" ]; then
+                echo "Linux/amd64 rebuild digest mismatch" >&2
+                exit 1
+              fi
+            fi
+            ./packaging/build-sbom.sh "$stage/bobo" "dist/bobo-$version-linux-$arch.cdx.json" "$GITHUB_REF_NAME"
             install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 LICENSE README.md "$stage/"
             tar -C "$stage" -czf "dist/bobo-$version-linux-$arch.tar.gz" bobo bobo.1 LICENSE README.md
-            ./packaging/deb/build-deb.sh "$arch"
+            ./packaging/deb/build-deb.sh "$arch" "$stage/bobo"
             ./packaging/rpm/build-rpm.sh "$version" "$arch" "$stage/bobo"
             rm -rf "$stage"
           done
@@ -122,8 +142,8 @@ jobs:
             apt-get install -y -qq --no-install-recommends zip >/dev/null
           fi
           stage="$(mktemp -d)"
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
-            -ldflags "-s -w -X main.version=$version" -o "$stage/bobo.exe" ./cmd/bobo
+          GOOS=windows GOARCH=amd64 go build -ldflags "$ldflags" -o "$stage/bobo.exe" ./cmd/bobo
+          ./packaging/build-sbom.sh "$stage/bobo.exe" "dist/bobo-$version-windows-amd64.cdx.json" "$GITHUB_REF_NAME"
           install -m 0644 man/bobo.1 "$stage/bobo.1"
           install -m 0644 LICENSE README.md "$stage/"
           (cd "$stage" && zip -q "$dist_dir/bobo-$version-windows-amd64-experimental.zip" bobo.exe bobo.1 LICENSE README.md)
@@ -153,17 +173,21 @@ jobs:
         run: |
           set -eu
           version="${GITHUB_REF_NAME#v}"
+          export GOFLAGS="$RELEASE_GOFLAGS" CGO_ENABLED="$RELEASE_CGO_ENABLED"
+          ldflags="$RELEASE_LDFLAGS -X main.version=$version"
           mkdir -p dist
+          stages="$(mktemp -d)"
+          trap 'rm -rf "$stages"' EXIT
           for arch in arm64 amd64; do
-            stage="$(mktemp -d)"
-            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath \
-              -ldflags "-s -w -X main.version=$version" -o "$stage/bobo" ./cmd/bobo
+            stage="$stages/$arch"
+            mkdir "$stage"
+            GOOS=darwin GOARCH="$arch" go build -ldflags "$ldflags" -o "$stage/bobo" ./cmd/bobo
+            ./packaging/build-sbom.sh "$stage/bobo" "dist/bobo-$version-darwin-$arch.cdx.json" "$GITHUB_REF_NAME"
             install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 LICENSE README.md "$stage/"
             tar -C "$stage" -czf "dist/bobo-$version-darwin-$arch.tar.gz" bobo bobo.1 LICENSE README.md
-            rm -rf "$stage"
           done
-          ./packaging/macos/build-pkg.sh
+          ./packaging/macos/build-pkg.sh "$stages/arm64/bobo" "$stages/amd64/bobo"
           rm -f "dist/bobo-$version"
       - uses: actions/upload-artifact@c6a366c94c3e0affe28c06c8df20a878f24da3cf # v3.2.2
         with:
