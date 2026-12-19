@@ -79,13 +79,14 @@ attached=$(jq -er '
 ' <<< "$release")
 mkdir "$work/assets"
 assets=()
-prefix="${API_URL%/}"
-prefix="${prefix%/api/v1}/attachments/"
+server="${API_URL%/}"
+server="${server%/api/v1}"
 while IFS=$'\t' read -r name url; do
     [[ -n $name || -n $url ]] || continue
     [[ $name =~ ^[[:alnum:]_][[:alnum:]_.-]*$ && ! -e "$work/assets/$name" ]] ||
         fail "Invalid or duplicate Forgejo asset: $name"
-    [[ $url == "$prefix"* && ${url#"$prefix"} =~ ^[[:alnum:]-]+$ ]] ||
+    # Forgejo 17 serves release assets at /OWNER/REPO/releases/download/TAG/NAME.
+    [[ $url == "$server/$REPOSITORY/releases/download/$tag/$name" ]] ||
         fail "Unexpected download URL for Forgejo asset $name"
     forgejo --location --proto-redir '=https' --output "$work/assets/$name" "$url"
     assets+=("$name")
