@@ -71,10 +71,14 @@ func (m *Model) receiveOpenFiles(msg openFilesMsg) tea.Cmd {
 	c.files.scanCancel()
 	c.files.scanCancel = nil
 	c.files.done, c.files.partial, c.files.rows = true, msg.partial, msg.rows
+	var rank tea.Cmd
 	if c.mode == completeFiles {
-		return m.rankFiles()
+		rank = m.rankFiles()
 	}
-	return nil
+	if c.finderWaiting {
+		return tea.Batch(rank, m.externalFinder())
+	}
+	return rank
 }
 
 func (c *completion) stopRankingFiles() {
@@ -143,7 +147,13 @@ func (m *Model) openFilesKey(key string) (tea.Cmd, bool) {
 	return nil, false
 }
 
-func (c *completion) fileHint() string {
+func (c *completion) hint() string {
+	if c.finderWaiting {
+		return "preparing external finder…"
+	}
+	if c.mode != completeFiles {
+		return ""
+	}
 	hint := "files"
 	switch {
 	case c.files.partial:

@@ -238,25 +238,30 @@ func (rules ignoreRules) ignored(relative string, directory bool) bool {
 }
 
 func matchIgnore(pattern, target []string) bool {
-	for len(pattern) > 0 {
-		if pattern[0] == "**" {
-			if len(pattern) == 1 {
-				return len(target) > 0
+	// If a later component fails, let the last ** consume one more segment.
+	// Other components match exactly one segment.
+	globstar, consumed := -1, 0
+	i, j := 0, 0
+	for j < len(target) {
+		if i < len(pattern) && pattern[i] == "**" {
+			if i == len(pattern)-1 {
+				return true
 			}
-			for i := range len(target) + 1 {
-				if matchIgnore(pattern[1:], target[i:]) {
-					return true
-				}
+			globstar, consumed = i, j
+			i++
+			continue
+		}
+		if i < len(pattern) {
+			if ok, _ := path.Match(pattern[i], target[j]); ok {
+				i, j = i+1, j+1
+				continue
 			}
+		}
+		if globstar < 0 {
 			return false
 		}
-		if len(target) == 0 {
-			return false
-		}
-		if ok, _ := path.Match(pattern[0], target[0]); !ok {
-			return false
-		}
-		pattern, target = pattern[1:], target[1:]
+		consumed++
+		i, j = globstar+1, consumed
 	}
-	return len(target) == 0
+	return i == len(pattern)
 }

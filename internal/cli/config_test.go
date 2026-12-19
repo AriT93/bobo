@@ -681,3 +681,24 @@ command = []
 		t.Error("[lsp.ruby] and [lsp.rb] together should fail")
 	}
 }
+
+func TestOpenFinderConfig(t *testing.T) {
+	resetUI(t)
+	path := writeConfig(t, "[open]\nfinder = 'fzf --prompt \"open file> \"'\n")
+	opts, err := parseOptions([]string{"-config", path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := opts.cfg.openFinder; len(got) != 3 || got[0] != "fzf" || got[1] != "--prompt" || got[2] != "open file> " {
+		t.Fatalf("finder argv = %q", got)
+	}
+	out, stderr, err := runCapture(t, "-config", path, "-print-config")
+	if err != nil || stderr != "" || !strings.Contains(out, "[open]\nfinder = ") {
+		t.Fatalf("effective config output = %q %q, %v", out, stderr, err)
+	}
+	path = writeConfig(t, "[open]\nfinder = 'fzf \"unterminated'\n")
+	_, err = parseOptions([]string{"-config", path})
+	if exitCode(err) != 2 || !strings.Contains(err.Error(), "open.finder") {
+		t.Fatalf("invalid finder config = %v", err)
+	}
+}

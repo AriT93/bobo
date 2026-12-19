@@ -79,7 +79,7 @@ func (m *Model) completePath() {
 	if m.input.Value() == "~" {
 		segment = ""
 	}
-	if len(c.pathCommon) > len(segment) && strings.HasPrefix(c.pathCommon, segment) {
+	if len(c.pathCommon) > len(segment) && strings.HasPrefix(strings.ToLower(c.pathCommon), strings.ToLower(segment)) {
 		m.setPath(c.pathPrefix + c.pathCommon)
 		return
 	}

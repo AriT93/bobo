@@ -56,14 +56,15 @@ func (row openCandidate) label() string {
 }
 
 type completion struct {
-	id      uint64
-	files   openFiles
-	pages   []openCandidate
-	matches []openCandidate
-	mode    completionMode
-	sel     int // -1 leaves the typed text selected
-	query   fuzzymatch.Query
-	now     time.Time
+	finderWaiting bool
+	id            uint64
+	files         openFiles
+	pages         []openCandidate
+	matches       []openCandidate
+	mode          completionMode
+	sel           int // -1 leaves the typed text selected
+	query         fuzzymatch.Query
+	now           time.Time
 
 	pathPrefix  string
 	pathEntries []openCandidate
@@ -82,14 +83,19 @@ func (m *Model) newCompletion() completion {
 			c.pages = append(c.pages, openCandidate{URL: e.URL, Title: e.Title, time: e.Time, visits: e.Visits, source: "hist"})
 		}
 		for i, tab := range m.tabs {
-			if i == m.activeTab || tab.cur == nil || !history.Recordable(tab.cur.url) {
+			if i == m.activeTab {
 				continue
 			}
-			row := openCandidate{URL: tab.cur.url, source: "tab"}
-			if tab.cur.res != nil {
-				row.Title = tab.cur.res.Title
+			row := openCandidate{URL: firstSet(tab.pendingURL, tab.loadingTo), source: "tab"}
+			if tab.cur != nil {
+				row.URL = tab.cur.url
+				if tab.cur.res != nil {
+					row.Title = tab.cur.res.Title
+				}
 			}
-			c.pages = append(c.pages, row)
+			if history.Recordable(row.URL) {
+				c.pages = append(c.pages, row)
+			}
 		}
 	}
 	path := m.cfg.BookmarkPath
@@ -161,19 +167,14 @@ func (c *completion) rank(ctx context.Context, rows []openCandidate, query strin
 		if order := cmp.Compare(b.frecency, a.frecency); order != 0 {
 			return order
 		}
-		if order := cmp.Compare(a.match.Length, b.match.Length); order != 0 && c.mode != completePath {
-			return order
-		}
 		if a.row.dir != b.row.dir {
 			if a.row.dir {
 				return -1
 			}
 			return 1
 		}
-		if c.mode == completePath {
-			if order := cmp.Compare(a.match.Length, b.match.Length); order != 0 {
-				return order
-			}
+		if order := cmp.Compare(a.match.Length, b.match.Length); order != 0 {
+			return order
 		}
 		return strings.Compare(a.row.name, b.row.name)
 	})
@@ -206,7 +207,7 @@ func (m *Model) updateOpen() tea.Cmd {
 
 func (m *Model) openLimit() int {
 	height := m.vp.Height() - 1
-	if m.compl.mode == completeFiles {
+	if m.compl.hint() != "" {
 		height--
 	}
 	return min(maxCompletions, max(0, height))

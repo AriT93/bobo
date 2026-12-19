@@ -91,8 +91,9 @@ type Config struct {
 	Loader        Loader
 	LSP           *lsp.Manager // language servers for gd in source files; nil turns gd off
 	StartURL      string
-	WorkingDir    string // startup directory for the open prompt
-	PickDir       string // nonempty starts in the recursive file finder
+	WorkingDir    string   // startup directory for the open prompt
+	PickDir       string   // nonempty starts in the recursive file finder
+	OpenFinder    []string // argv for ctrl+o in the open prompt
 	Home          string
 	Version       string
 	BookmarkPath  string
@@ -1348,6 +1349,8 @@ func messageTabID(msg tea.Msg) uint64 {
 		return msg.tabID
 	case openRanksMsg:
 		return msg.tabID
+	case openFinderMsg:
+		return msg.tabID
 	case feedsOpenMsg:
 		return msg.tabID
 	case loadedMsg:
@@ -1510,6 +1513,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(focus, m.updateOpen())
 	case openFilesMsg:
 		return m, m.receiveOpenFiles(msg)
+	case openFinderMsg:
+		return m, m.receiveOpenFinder(msg)
 	case openRanksMsg:
 		m.receiveOpenRanks(msg)
 		return m, nil
@@ -1846,6 +1851,9 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 	if m.inputKind == inputOpen {
+		if msg.String() == "ctrl+o" {
+			return m, m.externalFinder()
+		}
 		if cmd, handled := m.openFilesKey(msg.String()); handled {
 			return m, cmd
 		}
@@ -2282,9 +2290,8 @@ func (m Model) View() tea.View {
 		bottom = m.input.View()
 		if m.inputKind == inputOpen {
 			list := m.compl.lines(m.width, m.openLimit())
-			if m.compl.mode == completeFiles && vp.Height() > 1 {
-				hint := styleDim.Render(truncate(m.compl.fileHint(), m.width))
-				list = append([]string{hint}, list...)
+			if hint := m.compl.hint(); hint != "" && vp.Height() > 1 {
+				list = append([]string{styleDim.Render(truncate(hint, m.width))}, list...)
 			}
 			if len(list) > 0 {
 				vp.SetHeight(max(vp.Height()-len(list), 1))

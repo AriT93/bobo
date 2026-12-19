@@ -34,7 +34,7 @@ func (longLoader) Load(_ context.Context, url string) (*browser.Page, error) {
 
 func newHistModel(t *testing.T, store *history.Store, width int) Model {
 	t.Helper()
-	m := New(Config{Loader: longLoader{}, History: store})
+	m := New(Config{Loader: longLoader{}, History: store, BookmarkPath: filepath.Join(t.TempDir(), "bookmarks.json")})
 	mm, _ := tea.Model(m).Update(tea.WindowSizeMsg{Width: width, Height: 30})
 	return mm.(Model)
 }

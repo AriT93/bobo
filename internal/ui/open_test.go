@@ -15,7 +15,11 @@ import (
 	"git.turetzky.org/bobo/bobo/internal/history"
 )
 
-func openTestModel(cfg Config) Model {
+func openTestModel(t *testing.T, cfg Config) Model {
+	t.Helper()
+	if cfg.BookmarkPath == "" {
+		cfg.BookmarkPath = filepath.Join(t.TempDir(), "bookmarks.json")
+	}
 	cfg.Loader = longLoader{}
 	m, _ := New(cfg).Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return m.(Model)
@@ -40,7 +44,7 @@ func TestOpenFuzzyFrecency(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	m := openTestModel(Config{History: store})
+	m := openTestModel(t, Config{History: store})
 	m, _ = press(m, "o")
 	m = typeText(m, "lan go")
 	if len(m.compl.matches) != 3 || m.compl.matches[0].URL != "https://one.test/" || m.compl.matches[1].URL != "https://two.test/" {
@@ -74,7 +78,7 @@ func TestOpenPrivateSources(t *testing.T) {
 	if _, err := bookmarks.New(bp, false).Add(bookmarks.Item{URL: "https://saved.test/", Title: "Saved"}); err != nil {
 		t.Fatal(err)
 	}
-	m := openTestModel(Config{History: store, Private: true, BookmarkPath: bp,
+	m := openTestModel(t, Config{History: store, Private: true, BookmarkPath: bp,
 		ResumeTabs: []string{"https://active.test/", "https://restored.test/"}})
 	m.tabs[1].cur = &entry{url: "https://restored.test/"}
 	m, _ = press(m, "o")
@@ -91,7 +95,7 @@ func TestOpenPrivateSources(t *testing.T) {
 }
 
 func TestOpenTabSource(t *testing.T) {
-	m := openTestModel(Config{ResumeTabs: []string{"https://active.test/", "https://other.test/"}})
+	m := openTestModel(t, Config{ResumeTabs: []string{"https://active.test/", "https://other.test/"}})
 	m.tabs[1].cur = &entry{url: "https://other.test/"}
 	m, _ = press(m, "o")
 	m = typeText(m, "oth")
@@ -117,7 +121,7 @@ func TestOpenPathCompletion(t *testing.T) {
 	file := filepath.Join(root, "Documents", "ré sumé #1.md")
 	makeOpenFile(t, file)
 	makeOpenFile(t, filepath.Join(root, ".hidden.md"))
-	m := openTestModel(Config{WorkingDir: root})
+	m := openTestModel(t, Config{WorkingDir: root})
 	m, _ = press(m, "o")
 	m = typeText(m, "~/Doc")
 	tab := tea.KeyPressMsg{Code: tea.KeyTab}
@@ -165,7 +169,7 @@ func TestOpenPathCompletion(t *testing.T) {
 }
 
 func TestOpenListFitsHeight(t *testing.T) {
-	m := openTestModel(Config{History: seeded(t)})
+	m := openTestModel(t, Config{History: seeded(t)})
 	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 4})
 	m = next.(Model)
 	m, _ = press(m, "o")
@@ -203,7 +207,7 @@ func TestOpenRecursiveFiles(t *testing.T) {
 	makeOpenFile(t, file)
 	makeOpenFile(t, filepath.Join(root, "notes", "roam.unknownextension"))
 	makeOpenFile(t, filepath.Join(root, "notes", "main.go"))
-	m := openTestModel(Config{WorkingDir: root, Private: true, History: seeded(t)})
+	m := openTestModel(t, Config{WorkingDir: root, Private: true, History: seeded(t)})
 	m, _ = press(m, "o")
 	next, walk := m.Update(tea.KeyPressMsg{Code: '@', Text: "@"})
 	m = typeText(next.(Model), "roam nts")
@@ -230,7 +234,7 @@ func TestOpenFileModeCtrlFAndPick(t *testing.T) {
 	cwd, pick := t.TempDir(), t.TempDir()
 	makeOpenFile(t, filepath.Join(cwd, "main.go"))
 	makeOpenFile(t, filepath.Join(pick, "note.txt"))
-	m := openTestModel(Config{WorkingDir: cwd})
+	m := openTestModel(t, Config{WorkingDir: cwd})
 	m, _ = press(m, "o")
 	m = typeText(m, "mn")
 	next, walk := m.Update(tea.KeyPressMsg{Code: 'f', Mod: tea.ModCtrl})
@@ -238,7 +242,7 @@ func TestOpenFileModeCtrlFAndPick(t *testing.T) {
 	if m.input.Value() != "@mn" || len(m.compl.matches) != 1 || m.compl.matches[0].name != "main.go" {
 		t.Fatalf("ctrl+f = %q, %+v", m.input.Value(), m.compl.matches)
 	}
-	m = openTestModel(Config{WorkingDir: cwd, PickDir: pick})
+	m = openTestModel(t, Config{WorkingDir: cwd, PickDir: pick})
 	m = applyOpenCommands(m, m.Init())
 	if m.input.Value() != "@" || len(m.compl.matches) != 1 || m.compl.matches[0].name != "note.txt" {
 		t.Fatalf("-pick startup = %q, %+v", m.input.Value(), m.compl.matches)
@@ -248,7 +252,7 @@ func TestOpenFileModeCtrlFAndPick(t *testing.T) {
 func TestOpenIgnoresStaleFileMessages(t *testing.T) {
 	root := t.TempDir()
 	makeOpenFile(t, filepath.Join(root, "readme.md"))
-	m := openTestModel(Config{WorkingDir: root})
+	m := openTestModel(t, Config{WorkingDir: root})
 	m, _ = press(m, "o")
 	next, walk := m.Update(tea.KeyPressMsg{Code: '@', Text: "@"})
 	m = next.(Model)
