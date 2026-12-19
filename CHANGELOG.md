@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- GNU Info manual, `bobo -info` and `bobo -install-info`, with packaged and release copies (#187).
+
 ### Changed
 
 - The repository moved to the `bobo` organization: the Go module path is now `git.turetzky.org/bobo/bobo`, so install with `go install git.turetzky.org/bobo/bobo/cmd/bobo@latest`. Old `ari/bobo` web and git URLs redirect.

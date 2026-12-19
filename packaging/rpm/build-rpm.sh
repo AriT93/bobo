@@ -27,11 +27,12 @@ STAGE=$(mktemp -d)
 export STAGE
 trap 'rm -rf "$STAGE"' EXIT HUP INT TERM
 install -d -m 0755 "$STAGE/usr/bin" "$STAGE/usr/share/doc/bobo" \
-  "$STAGE/usr/share/man/man1" "$STAGE/usr/share/applications"
+  "$STAGE/usr/share/man/man1" "$STAGE/usr/share/info" "$STAGE/usr/share/applications"
 install -m 0755 "$binary" "$STAGE/usr/bin/bobo"
 install -m 0644 LICENSE "$STAGE/usr/share/doc/bobo/LICENSE"
 install -m 0644 README.md "$STAGE/usr/share/doc/bobo/README"
 gzip -9n -c man/bobo.1 > "$STAGE/usr/share/man/man1/bobo.1.gz"
+gzip -9n -c man/bobo.info > "$STAGE/usr/share/info/bobo.info.gz"
 install -m 0644 packaging/deb/bobo.desktop "$STAGE/usr/share/applications/bobo.desktop"
 # mkdir + install instead of GNU install -D, so this also runs on macOS.
 for size in 16 32 48 64 128 256 512; do
