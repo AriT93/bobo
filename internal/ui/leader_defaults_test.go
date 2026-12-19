@@ -168,7 +168,7 @@ func TestLeaderGroupPrefixesRunNothing(t *testing.T) {
 
 func TestLeaderInvalidGroupContinuationsRunNothing(t *testing.T) {
 	invalid := [][]string{
-		{",", "o", "d"}, {",", "o", "q"}, {",", "e", "x"}, {",", "e", "d"},
+		{",", "o", "d"}, {",", "o", "q"}, {",", "e", "x"}, {",", "e", "q"},
 		{",", "g", "x"}, {",", "g", "q"}, {",", "a", "q"}, {",", "p", "q"}, {",", "p", "d"},
 		{",", "x"},
 	}

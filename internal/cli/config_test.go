@@ -18,6 +18,8 @@ const repoRoot = "../.."
 
 func TestObsidianConfig(t *testing.T) {
 	resetUI(t)
+	t.Setenv("BOBO_OBSIDIAN_INBOX", "")
+	t.Setenv("BOBO_OBSIDIAN_OPEN", "")
 	path := writeConfig(t, "[obsidian]\ninbox = \"Notes/Quotes.md\"\nopen = \"cli\"\n")
 	out, _, err := runCapture(t, "-config", path, "-print-config")
 	if err != nil || !strings.Contains(out, `inbox = "Notes/Quotes.md"`) || !strings.Contains(out, `open = "cli"`) {

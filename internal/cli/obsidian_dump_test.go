@@ -30,6 +30,7 @@ fi
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("BOBO_TEST_OBSIDIAN_ARGS", record)
+	t.Setenv("BOBO_OBSIDIAN_FOLDER", "Clippings")
 	t.Setenv("BOBO_OBSIDIAN_OPEN", "cli")
 	t.Setenv("BOBO_TEST_OBSIDIAN_FAIL", "0")
 
