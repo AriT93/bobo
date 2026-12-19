@@ -40,6 +40,8 @@
   :group 'hypermedia
   :prefix "bobo-")
 
+(defvar Info-directory-list)
+
 (defcustom bobo-executable "bobo"
   "The bobo program, as a name or a path."
   :type 'string)
@@ -305,6 +307,17 @@ Later fetches use it automatically.  It exits after it has been idle."
                                    (list "-serve"))
                   :noquery t)
     (message "bobo: daemon started")))
+
+;;;###autoload
+(defun bobo-info ()
+  "Open the bobo Info manual."
+  (interactive)
+  (require 'info)
+  (let* ((dir (expand-file-name "~/.local/share/info"))
+         (file (expand-file-name "bobo.info" dir)))
+    (when (and (file-readable-p file) (not (member dir Info-directory-list)))
+      (add-to-list 'Info-directory-list dir))
+    (info "bobo")))
 
 ;;;; Capture
 
