@@ -4,6 +4,10 @@ on:
   push:
     tags: ['v*']
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   GO_VERSION: '1.27.5'
   RELEASE_GOFLAGS: '-trimpath -buildvcs=true'
@@ -13,17 +17,26 @@ env:
 jobs:
   validate-tag:
     runs-on: linux-amd64
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check tag and changelog section
+          fetch-depth: 0
+      - name: Verify signed tag and changelog section
+        id: tag
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          set -eu
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Expected a semantic version tag such as v1.2.3, got $TAG" >&2
+          set -euo pipefail
+          trusted="$(mktemp -d)"
+          trap 'rm -rf "$trusted"' EXIT
+          git show origin/main:packaging/allowed_signers > "$trusted/allowed_signers"
+          git show origin/main:packaging/verify-release-tag.sh > "$trusted/verify-release-tag.sh"
+          commit="$(bash "$trusted/verify-release-tag.sh" "$TAG" "$trusted/allowed_signers")"
+          if [[ "$commit" != "$(git rev-parse HEAD)" ]]; then
+            echo "Release tag $TAG does not match the checked-out commit" >&2
             exit 1
           fi
           version="${TAG#v}"
@@ -34,6 +47,7 @@ jobs:
             echo "CHANGELOG.md has no section for $version" >&2
             exit 1
           fi
+          printf 'commit=%s\n' "$commit" >> "$GITHUB_OUTPUT"
 
   test:
     needs: [validate-tag]
@@ -45,6 +59,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.validate-tag.outputs.commit }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -79,6 +94,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.validate-tag.outputs.commit }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -101,7 +117,7 @@ jobs:
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   linux-packages:
-    needs: [test, lint]
+    needs: [validate-tag, test, lint]
     runs-on: linux-amd64
     outputs:
       started: ${{ steps.started.outputs.time }}
@@ -112,6 +128,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.validate-tag.outputs.commit }}
           fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -171,7 +188,7 @@ jobs:
           path: dist/*
 
   macos-packages:
-    needs: [test, lint]
+    needs: [validate-tag, test, lint]
     runs-on: macos-arm64
     outputs:
       started: ${{ steps.started.outputs.time }}
@@ -182,6 +199,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.validate-tag.outputs.commit }}
           fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -220,12 +238,13 @@ jobs:
           path: dist/*
 
   publish:
-    needs: [linux-packages, macos-packages]
+    needs: [validate-tag, linux-packages, macos-packages]
     runs-on: linux-amd64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.validate-tag.outputs.commit }}
       - uses: actions/download-artifact@9bc31d5ccc31df68ecc42ccf4149144866c47d8a # v3.0.2
         with:
           path: dist
@@ -283,7 +302,7 @@ jobs:
               | sort -z | xargs -0 sha256sum > SHA256SUMS
           )
           go run ./internal/tools/provenance -verify -dir release-assets -out "$provenance"
-      - name: Create Forgejo release
+      - name: Stage Forgejo release draft
         env:
           API_URL: ${{ github.api_url }}
           REPOSITORY: ${{ github.repository }}
@@ -293,6 +312,7 @@ jobs:
           set -eu
           version="${TAG#v}"
           notes_file="$(mktemp)"
+          trap 'rm -f "$notes_file"' EXIT
           awk -v version="$version" \
             'index($0, "## [" version "]") == 1 { found=1; next } found && /^## / { exit } found { print }' \
             CHANGELOG.md > "$notes_file"
@@ -303,33 +323,4 @@ jobs:
           printf '\nExperimental Windows/amd64 zip: build-checked only, untested on Windows, and unsupported.\n' >> "$notes_file"
           printf '\n\nBuild toolchain: %s\n' "$(go version)" >> "$notes_file"
           printf '\nReproducibility check: Linux/amd64 rebuilt with an empty Go build cache and matched the shipped binary SHA-256.\n' >> "$notes_file"
-          cd release-assets
-          body="$(cat "$notes_file")"
-          release_json="$(jq -n --arg tag "$TAG" --arg body "$body" \
-            '{tag_name:$tag,name:$tag,body:$body,draft:false,prerelease:false}')"
-          # A re-run (or a re-pushed tag) reuses the existing release and uploads only
-          # missing files, so published assets and their SHA256SUMS never change.
-          existing="$(curl --silent --show-error -H "Authorization: token $TOKEN" \
-            "$API_URL/repos/$REPOSITORY/releases/tags/$TAG")"
-          if release_id="$(printf '%s' "$existing" | jq -er '.id' 2>/dev/null)"; then
-            echo "Release $TAG exists (id $release_id); uploading only missing assets"
-            have="$(printf '%s' "$existing" | jq -r '.assets[].name')"
-          else
-            release="$(curl --fail --silent --show-error \
-              -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' \
-              -d "$release_json" "$API_URL/repos/$REPOSITORY/releases")"
-            release_id="$(printf '%s' "$release" | jq -er '.id')"
-            have=""
-          fi
-          find . -maxdepth 1 -type f -print0 | sort -z | while IFS= read -r -d '' asset; do
-            name="$(basename "$asset")"
-            if printf '%s\n' "$have" | grep -qxF "$name"; then
-              echo "skip $name (already attached)"
-              continue
-            fi
-            curl --fail --silent --show-error --request POST \
-              -H "Authorization: token $TOKEN" \
-              -H 'Content-Type: application/octet-stream' \
-              --data-binary "@$asset" \
-              "$API_URL/repos/$REPOSITORY/releases/$release_id/assets?name=$name" >/dev/null
-          done
+          bash packaging/stage-release.sh "$TAG" "$(git rev-parse HEAD)" release-assets "$notes_file"

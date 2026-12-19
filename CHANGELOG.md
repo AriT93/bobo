@@ -23,6 +23,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The macOS installer no longer writes AppleDouble `._bobo`, `._bobo.1` and `._bobo.info` files next to the installed files, and `uninstall.sh` removes ones left by older installers (#199).
 - `-dump` falls back to a temporary profile when another local process holds the persistent Chrome profile; an explicit `-profile` fails with a clear message (#185).
 
+### Security
+
+- Require owner-signed release tags on main and stage packages in Forgejo drafts. Retries verify existing assets by SHA-256, and the owner publishes after the verified checksum signature is attached (#166)
+- Disable shared Go caches in release jobs and credential persistence in CI checkouts, and keep the release API token out of curl arguments (#167)
+
 ## [0.7.0] - 2026-12-13
 
 ### Added
