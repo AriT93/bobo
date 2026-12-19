@@ -46,7 +46,7 @@ func Obsidian(res *reader.Result, source string, now time.Time, opts ObsidianOpt
 		}
 	}
 	b.WriteString("---\n\n")
-	body := strings.TrimSpace(strings.Join(res.MarkdownLines(), "\n"))
+	body := strings.TrimSpace(Markdown(res))
 	if body != "" {
 		b.WriteString(body)
 		b.WriteByte('\n')
