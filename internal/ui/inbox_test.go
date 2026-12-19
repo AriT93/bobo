@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"git.turetzky.org/bobo/bobo/internal/export"
+	"github.com/AriT93/bobo/internal/export"
 )
 
 func inboxEnv(t *testing.T) string {

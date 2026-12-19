@@ -8,7 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/browser"
 )
 
 type sourceHistoryLoader struct{}

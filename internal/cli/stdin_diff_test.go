@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/docs"
 )
 
 func TestLooksLikeDiff(t *testing.T) {

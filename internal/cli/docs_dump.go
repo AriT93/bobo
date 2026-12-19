@@ -1,6 +1,6 @@
 package cli
 
-import "git.turetzky.org/bobo/bobo/internal/browser"
+import "github.com/AriT93/bobo/internal/browser"
 
 // lazyBrowser opens the dump's browser on first use, so a dump of local
 // Markdown or Org files never starts Chromium. An open error is kept and

@@ -1,4 +1,4 @@
-# Linux checks (tyrion)
+# Linux checks
 
 ## Run 2026-12-05
 
@@ -8,7 +8,7 @@ Branch `chore/linux-checks-dec` at origin/main `d28b9fa` (merge of #89). The Nov
 
 | | |
 |---|---|
-| Host | tyrion, Linux 7.0.0-44-generic x86_64 |
+| Host | Linux desktop, Linux 7.0.0-44-generic x86_64 |
 | Go | go1.26.8 linux/amd64 |
 | Chrome | Google Chrome 158.0.8127.88 (new headless) |
 | Poppler | `pdftotext` and `pdfinfo` from `/usr/bin` |
@@ -62,7 +62,7 @@ Same as Nov 27 (1.01 to 1.07 s). With the warm daemon, a dump of a local page to
 - #103 `-controls`: a select label includes the text of every option.
 - #104 Message nits: the PDF hint says `brew` on Linux, and `-serve` gives an unclear error for a long socket path.
 
-Not run: 1Password (not signed in on tyrion, as before) and remote sites.
+Not run: 1Password (not signed in on the Linux desktop, as before) and remote sites.
 
 ---
 
@@ -74,7 +74,7 @@ Branch `onepassword` (commit f2542d3 plus this file).
 
 | | |
 |---|---|
-| Host | tyrion, Linux 7.0.0-44-generic x86_64, 8 CPUs, 29 GiB RAM |
+| Host | Linux desktop, Linux 7.0.0-44-generic x86_64, 8 CPUs, 29 GiB RAM |
 | Go | go1.26.8 linux/amd64 |
 | Chrome | Google Chrome 158.0.8127.88 (`/usr/bin/google-chrome`, new headless) |
 | op | 2.31.1 |
@@ -135,7 +135,7 @@ Notes:
   300 ms of each load is the settle detector (two stable 150 ms samples).
 - "Cold" per-process runs were not colder than the rest: Chrome binaries
   were already in the OS page cache, and I did not have root to drop
-  caches. A true cold boot on the writerdeck will be slower on first
+  caches. A true cold boot on the console laptop will be slower on first
   start.
 
 ## Peak memory of the Chrome process tree
@@ -150,9 +150,8 @@ processes):
 | Processes in the tree | 16 |
 
 RSS over-counts shared libraries and GPU/zygote mappings; PSS (~405 MiB)
-is the better figure for real memory pressure. The writerdeck proxy
-should treat roughly 400 MiB as the budget for one tab, and more with
-heavy pages.
+is the better figure for real memory pressure. On the Linux desktop used
+as a proxy, budget roughly 400 MiB for one tab and more for heavy pages.
 
 ## 1Password CLI, live
 
@@ -162,13 +161,13 @@ item lookup or fill was exercised live. The `secrets` package and the TUI
 flow are covered with a fake `op` and a fake browser; the form layer is
 covered against live headless Chrome with a local test server.
 
-## Writerdeck (ethel)
+## Ubuntu console laptop
 
 Run 2026-11-27 with `scripts/measure.sh -n 3` (issue #31), bobo `0.0.0-58-g041cf3d`.
 
 | | |
 |---|---|
-| Host | ethel: Intel MacBook, Ubuntu 26.04.1 LTS, 4 CPUs, 7.3 GiB RAM (6.0 GiB available idle), kmscon console, `emacs -nw` server running |
+| Host | Intel MacBook, Ubuntu 26.04.1 LTS, 4 CPUs, 7.3 GiB RAM (6.0 GiB available idle), kmscon console, `emacs -nw` server running |
 | Chrome | Google Chrome 158.0.8127.88 (`google-chrome-stable` .deb, sandbox on) |
 | Display | none: no X11 or Wayland; Chrome's headless Ozone backend |
 
@@ -187,18 +186,17 @@ Budget from #31: page in under 2 s, PSS under 500 MiB, Emacs stays responsive.
 - **Interactive TUI: go.** The browser stays running between pages, so a page costs the load column: 1.2–1.9 s, inside the budget. Emacs answered within 20 ms throughout every load. Peak PSS (0.4–0.55 GiB) fits easily in 6 GiB available.
 - **`-dump` per call: marginal.** Each call starts Chromium, so wall time is 1.8–2.6 s and heavier pages miss the 2 s budget by up to 0.6 s. This supports #33 (block images, fonts and media in Chromium) and #41 (reuse a warm browser).
 - **Memory: slightly over on heavy pages.** Wikipedia peaks at about 550 MiB PSS, over the 500 MiB budget; #33 should bring it under. RSS (1.4–1.5 GiB) double-counts shared pages and overstates real use.
-- Loads are about 1.3x tyrion's on the same pages (go.dev ~0.9 s there).
+- The same pages take about 1.3 times as long to load as on the Linux desktop (go.dev took about 0.9 s there).
 
 ### Setup notes
 
 - **Ubuntu 23.10+ AppArmor:** Chrome for Testing / Chrome Headless Shell unpacked into the home directory fails with "No usable sandbox!", because unprivileged user namespaces need an AppArmor profile. The `google-chrome-stable` .deb (or the `chromium` snap) installs one. Do not use `-no-sandbox` to work around this.
 - No display server is needed. The Chrome package pulls in GTK/X11 libraries, but nothing starts X or Wayland, and kmscon is unaffected.
 
-## Resource blocking comparison (#33, logen)
+## Resource blocking comparison (#33, development Mac)
 
-Measured 2026-11-27 on **logen**, Darwin 27.2.0 arm64, Go 1.27.4,
-Google Chrome 158.0.8127.88. This is the available development Mac,
-not the writerdeck. The same binary was run with
+Measured 2026-11-27 on the development Mac, Darwin 27.2.0 arm64, Go 1.27.4,
+Google Chrome 158.0.8127.88. Both sets of runs used the same binary with
 `-dump -json -block-resources=false` (before) and
 `-dump -json -block-resources=true` (after), alternating three pairs
 of fresh Chromium processes. The default settle window was unchanged.
@@ -222,9 +220,9 @@ from 1081.5 to 946.9 MiB (12%). RSS double-counts shared pages and is
 **not PSS**. macOS does not provide the Linux `smaps_rollup` PSS metric
 used by `scripts/measure.sh`, and the local Docker daemon was unavailable.
 Consequently the requested before/after PSS measurement remains unverified;
-these RSS results cannot establish the deck's 500 MiB PSS budget.
+these RSS results cannot establish the console laptop's 500 MiB PSS budget.
 
-Human follow-up on the writerdeck: run
+Human follow-up on the console laptop: run
 `scripts/measure.sh -n 3 https://en.wikipedia.org/wiki/Typewriter`
 with the new default, then compare against a wrapper executable passed
 via `-b` that invokes the same bobo binary with
@@ -238,9 +236,9 @@ via `-b` that invokes the same bobo binary with
 | Wikipedia Typewriter | 2570, 2410, 2110 | 1835, 1759, 1463 | 541, 557, 514 | 1466, 1484, 1434 | 10 |
 | pkg.go.dev net/http | 2190, 2270, 2140 | 1527, 1666, 1502 | 486, 500, 486 | 1406, 1422, 1409 | 10 |
 
-No meaningful win on the deck: RSS fell 5-7%, load time is within noise, PSS is mixed (pkg.go.dev up ~18%). Blocking pauses every request through the Fetch domain to decide, which costs a DevTools round trip per script and stylesheet. Follow-up: intercept only Image/Media/Font requests (Fetch request patterns by resource type) and measure again.
+No meaningful win on the console laptop: RSS fell 5-7%, load time is within noise, PSS is mixed (pkg.go.dev up ~18%). Blocking pauses every request through the Fetch domain to decide, which costs a DevTools round trip per script and stylesheet. Follow-up: intercept only Image/Media/Font requests (Fetch request patterns by resource type) and measure again.
 
-### Warm browser daemon (#41) on ethel, bobo `0.0.0-91-g77c9048`
+### Warm browser daemon (#41) on the console laptop, bobo `0.0.0-91-g77c9048`
 
 Five sequential `bobo -dump -json https://go.dev/blog/go1.22`, wall ms:
 
@@ -249,12 +247,12 @@ Five sequential `bobo -dump -json https://go.dev/blog/go1.22`, wall ms:
 | `-no-serve` (Chromium per call) | 1917, 1804, 1929, 1856, 1694 | 1840 |
 | with `bobo -serve` running | 1506, 1540, 1431, 1447, 1421 | 1469 |
 
-About 370 ms (20%) saved per call on the deck (about 700 ms on the M4 Mac), past the 300 ms gate in #41. The socket was `srw-------` in `$XDG_RUNTIME_DIR/bobo`. The remaining ~1.4 s is page load and settle; `-wait-for` or a shorter `-settle` is the next lever for agents.
+About 370 ms (20%) saved per call on the console laptop (about 700 ms on the M4 Mac), past the 300 ms gate in #41. The socket was `srw-------` in `$XDG_RUNTIME_DIR/bobo`. The remaining ~1.4 s is page load and settle; `-wait-for` or a shorter `-settle` is the next lever for agents.
 
 
-## Narrow Fetch patterns (#49, tyrion)
+## Narrow Fetch patterns (#49, Linux desktop)
 
-Measured 2026-11-27 on tyrion (Linux 7.0.0-44, 8 CPUs, Chrome 158.0.8127.88) with `scripts/measure.sh -n 3`; **no code change is shipped** because the experiment failed on both counts below. The deck (ethel) still needs a rerun by the maintainer; the "narrow" binary for it can be rebuilt from the notes below.
+Measured 2026-11-27 on the Linux desktop (Linux 7.0.0-44, 8 CPUs, Chrome 158.0.8127.88) with `scripts/measure.sh -n 3`; **no code change is shipped** because the experiment failed on both counts below. The console laptop still needs a rerun by the maintainer; the "narrow" binary for it can be rebuilt from the notes below.
 
 ### Finding 1: Chrome needs the catch-all for auth
 
@@ -297,6 +295,6 @@ After (narrow patterns, no auth handling; not shippable):
 | https://pkg.go.dev/net/http | 2 | 2400 | 1580 | 492 | 1431 | n/a | 0 |
 | https://pkg.go.dev/net/http | 3 | 2630 | 1808 | 498 | 1445 | n/a | 0 |
 
-Load and PSS are within run-to-run noise on all three pages (go.dev load 1191-1233 vs 1165-1237 ms; Wikipedia 1535-1595 vs 1459-1521 ms; pkg.go.dev 1505-1655 vs 1580-1808 ms, PSS 493-500 vs 492-508 MiB). The per-request round trip is therefore not the main cost on tyrion; the #33 "no win" result is not explained by catch-all pausing. Acceptance needs a measured win on at least two pages, and there is none even in the best case, so the catch-all stays.
+Load and PSS are within run-to-run noise on all three pages (go.dev load 1191-1233 vs 1165-1237 ms; Wikipedia 1535-1595 vs 1459-1521 ms; pkg.go.dev 1505-1655 vs 1580-1808 ms, PSS 493-500 vs 492-508 MiB). The per-request round trip is therefore not the main cost on the Linux desktop; the #33 "no win" result is not explained by catch-all pausing. Acceptance needs a measured win on at least two pages, and there is none even in the best case, so the catch-all stays.
 
-Suggested next steps if the deck still looks different: rerun both designs on ethel (the narrow variant is only about 10 lines: `Patterns` on `fetch.Enable` in `enableFetch`), and look elsewhere for the Wikipedia memory (e.g. `--blink-settings=imagesEnabled=false`, `--disable-features`, fewer renderer processes).
+If the console laptop still looks different, rerun both designs there (the narrow variant is only about 10 lines: `Patterns` on `fetch.Enable` in `enableFetch`), and look elsewhere for the Wikipedia memory (e.g. `--blink-settings=imagesEnabled=false`, `--disable-features`, fewer renderer processes).

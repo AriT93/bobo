@@ -12,8 +12,8 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/secrets"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/secrets"
 )
 
 // Filler drives forms on the live page. *browser.Browser satisfies it

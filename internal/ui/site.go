@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/reader"
-	"git.turetzky.org/bobo/bobo/internal/siterules"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/siterules"
 )
 
 func (l BrowserLoader) loadSite(ctx context.Context, url string, settle *time.Duration, waitFor string) (*browser.Page, error) {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/man"
+	"github.com/AriT93/bobo/man"
 )
 
 func TestManCommandPrintsEmbeddedPage(t *testing.T) {

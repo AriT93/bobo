@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"git.turetzky.org/bobo/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/reader"
 )
 
 // Markdown renders the current view and appends its numbered link definitions.

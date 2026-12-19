@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"git.turetzky.org/bobo/bobo/internal/archive"
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/archive"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/reader"
 )
 
 const archiveTestTimestamp = "20190403100405"

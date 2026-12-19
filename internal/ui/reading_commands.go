@@ -6,11 +6,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/export"
-	"git.turetzky.org/bobo/bobo/internal/forge"
-	"git.turetzky.org/bobo/bobo/internal/reader"
-	resumestore "git.turetzky.org/bobo/bobo/internal/resume"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/export"
+	"github.com/AriT93/bobo/internal/forge"
+	"github.com/AriT93/bobo/internal/reader"
+	resumestore "github.com/AriT93/bobo/internal/resume"
 )
 
 func (m Model) cmdToggleLive() (tea.Model, tea.Cmd) {

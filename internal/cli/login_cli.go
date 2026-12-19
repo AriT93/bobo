@@ -9,8 +9,8 @@ import (
 	"os"
 	"runtime"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/warm"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/warm"
 )
 
 func checkLoginDisplay(goos string, getenv func(string) string) error {

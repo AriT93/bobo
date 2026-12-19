@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/browser"
 )
 
 func batchServer() *httptest.Server {

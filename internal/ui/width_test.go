@@ -8,9 +8,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"git.turetzky.org/bobo/bobo/internal/kitty"
-	"git.turetzky.org/bobo/bobo/internal/reader"
-	"git.turetzky.org/bobo/bobo/internal/render"
+	"github.com/AriT93/bobo/internal/kitty"
+	"github.com/AriT93/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/render"
 )
 
 func TestReadingWidthKeys(t *testing.T) {

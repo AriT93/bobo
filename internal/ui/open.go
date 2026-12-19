@@ -12,10 +12,10 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"git.turetzky.org/bobo/bobo/internal/bookmarks"
-	fuzzymatch "git.turetzky.org/bobo/bobo/internal/fuzzy"
-	"git.turetzky.org/bobo/bobo/internal/history"
-	"git.turetzky.org/bobo/bobo/internal/render"
+	"github.com/AriT93/bobo/internal/bookmarks"
+	fuzzymatch "github.com/AriT93/bobo/internal/fuzzy"
+	"github.com/AriT93/bobo/internal/history"
+	"github.com/AriT93/bobo/internal/render"
 )
 
 const maxCompletions = 15

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/reader"
 )
 
 func TestObsidianSaveAndSanitize(t *testing.T) {

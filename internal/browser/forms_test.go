@@ -14,7 +14,7 @@ import (
 
 	"github.com/chromedp/chromedp"
 
-	"git.turetzky.org/bobo/bobo/internal/chrometest"
+	"github.com/AriT93/bobo/internal/chrometest"
 )
 
 const loginPage = `<!doctype html><html><body>

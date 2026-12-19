@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/reader"
 )
 
 // fakeRunner records each argv it is asked to run. It never starts a

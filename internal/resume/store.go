@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"git.turetzky.org/bobo/bobo/internal/safefile"
-	"git.turetzky.org/bobo/bobo/internal/urlpersist"
+	"github.com/AriT93/bobo/internal/safefile"
+	"github.com/AriT93/bobo/internal/urlpersist"
 )
 
 var idPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)

@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"git.turetzky.org/bobo/bobo/internal/procenv"
+	"github.com/AriT93/bobo/internal/procenv"
 )
 
 // MaxDiff is the largest diff text a call returns: 20 MiB.

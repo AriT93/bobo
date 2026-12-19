@@ -13,17 +13,17 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	"git.turetzky.org/bobo/bobo/internal/config"
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/export"
-	"git.turetzky.org/bobo/bobo/internal/forge"
-	"git.turetzky.org/bobo/bobo/internal/keymap"
-	"git.turetzky.org/bobo/bobo/internal/lsp"
-	"git.turetzky.org/bobo/bobo/internal/notion"
-	"git.turetzky.org/bobo/bobo/internal/secrets"
-	"git.turetzky.org/bobo/bobo/internal/siterules"
-	"git.turetzky.org/bobo/bobo/internal/ui"
+	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/config"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/export"
+	"github.com/AriT93/bobo/internal/forge"
+	"github.com/AriT93/bobo/internal/keymap"
+	"github.com/AriT93/bobo/internal/lsp"
+	"github.com/AriT93/bobo/internal/notion"
+	"github.com/AriT93/bobo/internal/secrets"
+	"github.com/AriT93/bobo/internal/siterules"
+	"github.com/AriT93/bobo/internal/ui"
 )
 
 // setting is one effective value and where it came from: "flag",

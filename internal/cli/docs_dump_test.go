@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/browser"
 )
 
 func TestDumpJSONMarkdownFile(t *testing.T) {

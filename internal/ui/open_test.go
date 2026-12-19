@@ -11,8 +11,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"git.turetzky.org/bobo/bobo/internal/bookmarks"
-	"git.turetzky.org/bobo/bobo/internal/history"
+	"github.com/AriT93/bobo/internal/bookmarks"
+	"github.com/AriT93/bobo/internal/history"
 )
 
 func openTestModel(t *testing.T, cfg Config) Model {

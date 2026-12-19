@@ -7,8 +7,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"git.turetzky.org/bobo/bobo/internal/images"
-	"git.turetzky.org/bobo/bobo/internal/render"
+	"github.com/AriT93/bobo/internal/images"
+	"github.com/AriT93/bobo/internal/render"
 	"image"
 	"image/png"
 	"reflect"
@@ -20,9 +20,9 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi/kitty"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
-	bkitty "git.turetzky.org/bobo/bobo/internal/kitty"
-	"git.turetzky.org/bobo/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/browser"
+	bkitty "github.com/AriT93/bobo/internal/kitty"
+	"github.com/AriT93/bobo/internal/reader"
 )
 
 func dataPNG(t *testing.T, w, h int) string {

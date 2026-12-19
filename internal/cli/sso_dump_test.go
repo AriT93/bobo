@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.turetzky.org/bobo/bobo/internal/idptest"
+	"github.com/AriT93/bobo/internal/idptest"
 )
 
 // ssoBoth runs the dump in a private browser and through the daemon, and

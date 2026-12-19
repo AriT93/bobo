@@ -10,7 +10,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"git.turetzky.org/bobo/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/browser"
 )
 
 // SignIn is what the TUI needs for single sign-on: watching a page that

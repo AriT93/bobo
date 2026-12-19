@@ -15,9 +15,9 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	diffdoc "git.turetzky.org/bobo/bobo/internal/diff"
-	"git.turetzky.org/bobo/bobo/internal/docs"
-	"git.turetzky.org/bobo/bobo/internal/render"
+	diffdoc "github.com/AriT93/bobo/internal/diff"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/render"
 )
 
 // Mode selects how a page is presented.
