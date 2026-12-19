@@ -62,7 +62,9 @@ jobs:
           set -eu
           makeinfo --no-split -o /tmp/bobo.info man/bobo.texi 2>/tmp/makeinfo.stderr
           test ! -s /tmp/makeinfo.stderr
-          diff -u man/bobo.info /tmp/bobo.info
+          sed -E 's/produced by makeinfo version [^ ]+/produced by makeinfo version VERSION/' man/bobo.info > /tmp/bobo.committed.info
+          sed -E 's/produced by makeinfo version [^ ]+/produced by makeinfo version VERSION/' /tmp/bobo.info > /tmp/bobo.generated.info
+          diff -u /tmp/bobo.committed.info /tmp/bobo.generated.info
       - run: go version
       - name: Check Go formatting
         run: |
