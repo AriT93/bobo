@@ -5,7 +5,7 @@ on:
     tags: ['v*']
 
 env:
-  GO_VERSION: '1.26.12'
+  GO_VERSION: '1.27.5'
   RELEASE_GOFLAGS: '-trimpath -buildvcs=true'
   RELEASE_LDFLAGS: '-s -w'
   RELEASE_CGO_ENABLED: '0'
