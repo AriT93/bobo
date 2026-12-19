@@ -23,7 +23,7 @@ func (c *Client) Send(ctx context.Context, request export.NotionRequest, titlePr
 		return "", "", fmt.Errorf("check Notion data source schema: %w", err)
 	}
 	if p, ok := schema.Properties[titleProp]; !ok || p.Type != "title" {
-		return "", "", fmt.Errorf("Notion data source needs a title property named %q (check [notion] title_prop)", scrub(titleProp, c.Token.Reveal()))
+		return "", "", fmt.Errorf("notion data source needs a title property named %q (check [notion] title_prop)", scrub(titleProp, c.Token.Reveal()))
 	}
 	if urlProp != "" && schema.Properties[urlProp].Type != "url" {
 		if urlProp != titleProp {
