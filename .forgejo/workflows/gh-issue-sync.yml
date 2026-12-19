@@ -20,7 +20,7 @@ jobs:
         id: secrets
         env:
           GH_SYNC_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
-          FORGEJO_SYNC_TOKEN: ${{ secrets.FORGEJO_SYNC_TOKEN }}
+          FORGEJO_SYNC_TOKEN: ${{ secrets.FJ_SYNC_TOKEN }}
         run: |
           if [ -z "$GH_SYNC_TOKEN" ] || [ -z "$FORGEJO_SYNC_TOKEN" ]; then
             echo "Skipping GitHub issue sync because a sync token is missing."
@@ -39,5 +39,5 @@ jobs:
         name: Sync GitHub issues
         env:
           GH_SYNC_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
-          FORGEJO_SYNC_TOKEN: ${{ secrets.FORGEJO_SYNC_TOKEN }}
+          FORGEJO_SYNC_TOKEN: ${{ secrets.FJ_SYNC_TOKEN }}
         run: go run ./tools/gh-issue-sync

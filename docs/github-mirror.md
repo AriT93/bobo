@@ -19,14 +19,16 @@ on the forge where they occurred.
 
 ## Credentials
 
-Set these repository Actions secrets in Forgejo.
+Set these repository Actions secrets in Forgejo. Forgejo rejects secret names
+that start with `FORGEJO_`, `GITEA_` or `GITHUB_`. The workflow passes
+`FJ_SYNC_TOKEN` to the tool as `FORGEJO_SYNC_TOKEN`.
 
 - `GH_SYNC_TOKEN` is a GitHub fine-grained personal access token with access
   to `AriT93/bobo` only. Grant **Issues: Read and write**. Add **Pull requests:
   Read and write** only when using `-close-prs`. Rotate the token under the
   same GitHub account so the sync can recognize acknowledgments and closing
   comments already sent. [GitHub Issues REST permissions](https://docs.github.com/en/rest/issues/issues)
-- `FORGEJO_SYNC_TOKEN` is a Forgejo bot token restricted to `bobo/bobo` with
+- `FJ_SYNC_TOKEN` is a Forgejo bot token restricted to `bobo/bobo` with
   the `write:issue` scope. Give the bot write access to that repository's
   Issues unit so it can create the label, issues and comments. [Forgejo token scopes](https://forgejo.org/docs/latest/user/authentication/token-scope/)
 
