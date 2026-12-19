@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"context"
 	"math"
 	"slices"
 	"strings"
@@ -34,6 +35,7 @@ type openCandidate struct {
 	visits     int
 	name       string // path segment or relative path
 	dir        bool
+	readable   bool
 }
 
 func openLabel(s string) string {
@@ -54,6 +56,8 @@ func (row openCandidate) label() string {
 }
 
 type completion struct {
+	id      uint64
+	files   openFiles
 	pages   []openCandidate
 	matches []openCandidate
 	mode    completionMode
@@ -68,7 +72,8 @@ type completion struct {
 }
 
 func (m *Model) newCompletion() completion {
-	c := completion{sel: -1, now: time.Now()}
+	m.openPromptID++
+	c := completion{id: m.openPromptID, sel: -1, now: time.Now()}
 	stats := make(map[string]history.Stats)
 	if !m.cfg.Private {
 		recent, _ := m.cfg.History.Stats()
@@ -118,13 +123,19 @@ func frecency(row openCandidate, now time.Time) float64 {
 	return math.Log2(1+float64(row.visits)) + 2/(1+weeks)
 }
 
-func (c *completion) rank(rows []openCandidate, query string) {
+func (c *completion) rank(ctx context.Context, rows []openCandidate, query string) {
 	c.query = fuzzymatch.Compile(query)
 	c.sel = -1
 	c.matches = nil
 	var ranked []rankedCandidate
 	c.pathCommon = ""
 	for _, row := range rows {
+		if ctx.Err() != nil {
+			return
+		}
+		if c.mode == completeFiles && !c.files.all && !row.readable {
+			continue
+		}
 		if c.mode == completePath && strings.HasPrefix(row.name, ".") && !strings.HasPrefix(query, ".") {
 			continue
 		}
@@ -173,6 +184,11 @@ func (c *completion) rank(rows []openCandidate, query string) {
 
 func (m *Model) updateOpen() tea.Cmd {
 	value := m.input.Value()
+	if strings.HasPrefix(value, "@") {
+		m.compl.mode = completeFiles
+		return tea.Batch(m.findFiles(), m.rankFiles())
+	}
+	m.compl.stopRankingFiles()
 	m.compl.pathCycling = false
 	if pathQuery(value) {
 		m.compl.mode = completePath
@@ -182,14 +198,18 @@ func (m *Model) updateOpen() tea.Cmd {
 		if strings.TrimSpace(value) == "" {
 			m.compl.matches, m.compl.sel = nil, -1
 		} else {
-			m.compl.rank(m.compl.pages, value)
+			m.compl.rank(context.Background(), m.compl.pages, value)
 		}
 	}
 	return nil
 }
 
 func (m *Model) openLimit() int {
-	return min(maxCompletions, max(0, m.vp.Height()-1))
+	height := m.vp.Height() - 1
+	if m.compl.mode == completeFiles {
+		height--
+	}
+	return min(maxCompletions, max(0, height))
 }
 
 func (c *completion) move(dir, limit int) {

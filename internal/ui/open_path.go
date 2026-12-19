@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -46,7 +47,7 @@ func (m *Model) updatePath(value string) {
 			c.pathEntries = append(c.pathEntries, openCandidate{name: e.Name(), URL: localFileURL(full), dir: isDir})
 		}
 	}
-	c.rank(c.pathEntries, segment)
+	c.rank(context.Background(), c.pathEntries, segment)
 }
 
 func commonPrefix(a, b string) string {

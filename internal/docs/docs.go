@@ -201,6 +201,15 @@ func ByExtension(rawURL string) Kind {
 	return HTML
 }
 
+// ReadableFilename reports whether the file finder should list a path by default.
+func ReadableFilename(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".txt", ".html", ".htm", ".xhtml":
+		return true
+	}
+	return ByExtension(name) != HTML
+}
+
 // Meta is document metadata found by a converter.
 type Meta struct {
 	Title       string

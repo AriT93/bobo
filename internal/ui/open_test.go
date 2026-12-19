@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,7 +62,7 @@ func TestOpenFuzzyFrecency(t *testing.T) {
 		{Title: "Guide", URL: "https://one.test/", time: now.Add(-time.Hour), visits: 1},
 		{Title: "Guide", URL: "https://two.test/", time: now, visits: 1},
 	}
-	m.compl.rank(rows, "gde")
+	m.compl.rank(context.Background(), rows, "gde")
 	if m.compl.matches[0].URL != rows[1].URL {
 		t.Fatalf("recency order = %+v", m.compl.matches)
 	}
@@ -175,5 +176,87 @@ func TestOpenListFitsHeight(t *testing.T) {
 	m = openTestKey(m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.compl.chosen() != "" {
 		t.Fatalf("selected an invisible row: %s", m.compl.chosen())
+	}
+}
+
+// applyOpenCommands delivers finder messages while leaving unrelated TUI
+// timers and browser commands outside the test.
+func applyOpenCommands(m Model, cmd tea.Cmd) Model {
+	if cmd == nil {
+		return m
+	}
+	switch msg := cmd().(type) {
+	case tea.BatchMsg:
+		for _, sub := range msg {
+			m = applyOpenCommands(m, sub)
+		}
+	case startPickMsg, openFilesMsg, openRanksMsg:
+		next, cmd := m.Update(msg)
+		m = applyOpenCommands(next.(Model), cmd)
+	}
+	return m
+}
+
+func TestOpenRecursiveFiles(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "notes", "roam.org")
+	makeOpenFile(t, file)
+	makeOpenFile(t, filepath.Join(root, "notes", "roam.unknownextension"))
+	makeOpenFile(t, filepath.Join(root, "notes", "main.go"))
+	m := openTestModel(Config{WorkingDir: root, Private: true, History: seeded(t)})
+	m, _ = press(m, "o")
+	next, walk := m.Update(tea.KeyPressMsg{Code: '@', Text: "@"})
+	m = typeText(next.(Model), "roam nts")
+	if m.compl.files.done || !strings.Contains(m.View().Content, "scanning") {
+		t.Fatal("prompt did not stay available during the walk")
+	}
+	m = applyOpenCommands(m, walk)
+	if len(m.compl.matches) != 1 || m.compl.matches[0].name != "notes/roam.org" {
+		t.Fatalf("filtered files = %+v", m.compl.matches)
+	}
+	next, rank := m.Update(tea.KeyPressMsg{Code: 'a', Mod: tea.ModCtrl})
+	m = applyOpenCommands(next.(Model), rank)
+	if len(m.compl.matches) != 2 || m.compl.matches[1].name != "notes/roam.unknownextension" {
+		t.Fatalf("all files = %+v", m.compl.matches)
+	}
+	m = openTestKey(m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m, _ = press(m, "enter")
+	if m.loadingTo != localFileURL(file) {
+		t.Fatalf("Enter opened %q", m.loadingTo)
+	}
+}
+
+func TestOpenFileModeCtrlFAndPick(t *testing.T) {
+	cwd, pick := t.TempDir(), t.TempDir()
+	makeOpenFile(t, filepath.Join(cwd, "main.go"))
+	makeOpenFile(t, filepath.Join(pick, "note.txt"))
+	m := openTestModel(Config{WorkingDir: cwd})
+	m, _ = press(m, "o")
+	m = typeText(m, "mn")
+	next, walk := m.Update(tea.KeyPressMsg{Code: 'f', Mod: tea.ModCtrl})
+	m = applyOpenCommands(next.(Model), walk)
+	if m.input.Value() != "@mn" || len(m.compl.matches) != 1 || m.compl.matches[0].name != "main.go" {
+		t.Fatalf("ctrl+f = %q, %+v", m.input.Value(), m.compl.matches)
+	}
+	m = openTestModel(Config{WorkingDir: cwd, PickDir: pick})
+	m = applyOpenCommands(m, m.Init())
+	if m.input.Value() != "@" || len(m.compl.matches) != 1 || m.compl.matches[0].name != "note.txt" {
+		t.Fatalf("-pick startup = %q, %+v", m.input.Value(), m.compl.matches)
+	}
+}
+
+func TestOpenIgnoresStaleFileMessages(t *testing.T) {
+	root := t.TempDir()
+	makeOpenFile(t, filepath.Join(root, "readme.md"))
+	m := openTestModel(Config{WorkingDir: root})
+	m, _ = press(m, "o")
+	next, walk := m.Update(tea.KeyPressMsg{Code: '@', Text: "@"})
+	m = next.(Model)
+	msg := walk()
+	m, _ = press(m, "esc")
+	m, _ = press(m, "o")
+	next, rank := m.Update(msg)
+	if next.(Model).compl.files.done || rank != nil {
+		t.Fatal("old walk was applied to a new prompt")
 	}
 }
