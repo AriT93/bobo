@@ -433,6 +433,11 @@ func New(opts Options) (*Browser, error) {
 		if err := ensurePrivateDir(opts.ProfileDir, "profile dir"); err != nil {
 			return nil, err
 		}
+		if owner, err := CheckProfileInUse(opts.ProfileDir); err != nil {
+			return nil, err
+		} else if owner != nil {
+			return nil, owner
+		}
 	}
 	if opts.TabID == 0 {
 		opts.TabID = 1
@@ -450,6 +455,11 @@ func New(opts Options) (*Browser, error) {
 	if _, err := chromedp.Run(tab, chromedp.Evaluate[chromedp.Void]("0")); err != nil {
 		cancelTab()
 		cancelAlloc()
+		if opts.ProfileDir != "" && strings.Contains(strings.ToLower(err.Error()), "processsingleton") {
+			if owner, checkErr := CheckProfileInUse(opts.ProfileDir); checkErr == nil && owner != nil {
+				return nil, owner
+			}
+		}
 		if execPath == "" {
 			return nil, fmt.Errorf("start chromium (none found; set BOBO_CHROME): %w", err)
 		}
