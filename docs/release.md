@@ -2,49 +2,60 @@
 
 ## Cut a release
 
-1. Update `CHANGELOG.md`. Move the finished entries from Unreleased into a
-   version section and add its release date.
-2. Check the version and notes, then create and push an annotated tag:
+1. Move the finished entries from Unreleased into a dated version section in
+   `CHANGELOG.md` and land it on `main`. Protect the `v*` tag pattern in Forgejo
+   so only the owner can create or change release tags.
+2. The owner signs the tag with the ed25519 “bobo release signing” key in
+   1Password. Run this from the release commit on `main`. 1Password prompts for
+   Touch ID.
 
    ```sh
-   git tag -a vX.Y.Z -m "bobo X.Y.Z"
+   git -c user.name=AriT93 -c user.email=arit93@gmail.com -c gpg.format=ssh \
+       -c user.signingkey="$HOME/.ssh/bobo-release.pub" \
+       -c gpg.ssh.program=/Applications/1Password.app/Contents/MacOS/op-ssh-sign \
+       tag -s vX.Y.Z -m "bobo X.Y.Z"
    git push origin vX.Y.Z
    ```
 
-3. The tag workflow runs tests, race tests, lint, and packaging. It creates a
-   Forgejo release from the matching changelog section and attaches the
-   platform tarballs (including `bobo.1` and `bobo.info`), Debian packages, RPM packages, macOS installer, an
-   experimental Windows/amd64 zip, five CycloneDX JSON SBOMs, an in-toto
-   provenance statement, and `SHA256SUMS`. The Windows zip is
-   compile-checked only, has not been run on Windows, and is unsupported.
-4. Check the workflow and release page. Confirm the assets and notes match the
-   tag before announcing the release.
+3. CI verifies the annotated tag's SSH signature with
+   `packaging/allowed_signers` from `origin/main` and confirms the tagged commit
+   is an ancestor of `origin/main`. It tests and builds that exact commit, then
+   attaches packages, five CycloneDX SBOMs, an in-toto provenance statement and
+   `SHA256SUMS` to a Forgejo draft. The Windows/amd64 zip is experimental and
+   build-checked only.
+4. After CI succeeds, download the draft's `SHA256SUMS` from Forgejo while signed
+   in with release write access. The owner signs it through the 1Password SSH
+   agent. This writes `SHA256SUMS.sig` alongside the downloaded file.
 
-## Signing
+   ```sh
+   SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" \
+     ssh-keygen -Y sign -n file -f ~/.ssh/bobo-release.pub SHA256SUMS
+   ```
 
-Releases are signed by the owner with the "bobo release signing" SSH key (ed25519, kept in 1Password).
-The public key is in `packaging/allowed_signers`. The agent identity never signs releases.
+5. The agent verifies the signature against the manifest downloaded from the
+   draft and the owner key in a trusted checkout. Run this command where the
+   two downloaded files are located.
 
-Tag (from the owner's shell, 1Password asks for Touch ID):
+   ```sh
+   ssh-keygen -Y verify -f /path/to/trusted/bobo/packaging/allowed_signers \
+     -I arit93@gmail.com -n file -s SHA256SUMS.sig < SHA256SUMS
+   ```
 
-```sh
-git -c user.name=AriT93 -c user.email=arit93@gmail.com -c gpg.format=ssh \
-    -c user.signingkey="$HOME/.ssh/bobo-release.pub" \
-    -c gpg.ssh.program=/Applications/1Password.app/Contents/MacOS/op-ssh-sign \
-    tag -s vX.Y.Z -m "bobo X.Y.Z"
-git push origin vX.Y.Z
-```
+   On success, attach `SHA256SUMS.sig` to that same release and save it as a
+   draft. Use the Forgejo release editor if a helper cannot find the draft
+   through the by-tag API.
+6. The owner confirms the draft matches the signed tag and includes
+   `SHA256SUMS.sig`, then clicks **Publish**.
 
-After the release publishes, sign the checksums and attach `SHA256SUMS.sig` to the release:
+A retry checks every asset already on the draft against the new run before
+uploading any missing files. If the run produces different bytes, it stops
+and leaves the draft for the owner to review. Archives and packages are not
+byte-for-byte reproducible between runs, so a run that stopped after uploading
+some assets usually ends this way. Delete the draft in Forgejo, keep the tag,
+and re-run the workflow. Complete CI before editing or signing the draft.
 
-```sh
-SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" \
-  ssh-keygen -Y sign -n file -f ~/.ssh/bobo-release.pub SHA256SUMS   # writes SHA256SUMS.sig
-```
-
-`ssh-keygen` needs the private key from the 1Password SSH agent. Without
-`SSH_AUTH_SOCK` pointing at it, it fails with "No private key found for public
-key".
+The historical `v0.1.0` tag was signed with an agent key. Current releases use
+the owner key.
 
 ## Verify a release
 
@@ -92,8 +103,7 @@ earliest packaging job through the assembly of the release assets.
 
 The publish job emits one in-toto Statement v1 with a SLSA provenance v1
 predicate. Its subjects cover the archives, packages and SBOMs. `SHA256SUMS`
-also covers the provenance file. The owner signs `SHA256SUMS` after
-publication. This is SLSA Build L1 provenance.
+also covers the provenance file. The owner signs `SHA256SUMS` while the release is a draft. This is SLSA Build L1 provenance.
 
 ## SLSA Build L2
 
