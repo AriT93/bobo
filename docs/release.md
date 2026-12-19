@@ -139,11 +139,8 @@ signed release gate and verification.
 ## Homebrew tap
 
 Start with a separate `homebrew-tap` repository and a `Formula/bobo.rb` file.
-The formula can download the macOS tarballs from the Forgejo release. The
-`bobo/bobo` repository is private, so users need access to the assets. Options
-are to make release assets publicly readable, publish a public mirror, or
-provide a token that can read the repository. A token in a formula is private
-to each user; do not commit a shared token.
+The formula downloads the macOS tarballs from the public GitHub release,
+which the GitHub release workflow publishes with the same files as Forgejo.
 
 The binary has no Homebrew dependencies. Chrome or Chromium is still required
 at runtime and must be installed separately. `poppler` is optional and enables
@@ -159,12 +156,12 @@ class Bobo < Formula
   license "MIT"
 
   on_arm do
-    url "https://git.turetzky.org/bobo/bobo/releases/download/vVERSION/bobo-VERSION-darwin-arm64.tar.gz"
+    url "https://github.com/AriT93/bobo/releases/download/vVERSION/bobo-VERSION-darwin-arm64.tar.gz"
     sha256 "SHA256_ARM64"
   end
 
   on_intel do
-    url "https://git.turetzky.org/bobo/bobo/releases/download/vVERSION/bobo-VERSION-darwin-amd64.tar.gz"
+    url "https://github.com/AriT93/bobo/releases/download/vVERSION/bobo-VERSION-darwin-amd64.tar.gz"
     sha256 "SHA256_AMD64"
   end
 

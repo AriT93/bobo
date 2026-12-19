@@ -37,8 +37,15 @@ Install with Go:
 go install github.com/AriT93/bobo/cmd/bobo@latest && bobo -install-man && bobo -install-info
 ```
 
-The first release after the module path change is the first one installable
-as `github.com/AriT93/bobo`.
+Releases from v0.8.0 on install this way.
+
+Or download a release from
+[GitHub Releases](https://github.com/AriT93/bobo/releases): tarballs for
+Linux and macOS, `.deb` and `.rpm` packages, a macOS installer (`.pkg`) and an
+experimental Windows zip. Each release has a `SHA256SUMS` file signed with the
+release key in `packaging/allowed_signers`. To check a download, put all of a
+release's files in one folder and run `packaging/verify-release.sh FOLDER`
+from a checkout.
 
 Build from a checkout:
 
