@@ -28,8 +28,9 @@ fi
 mkdir -p "$ROOT/dist"
 WORK=$(mktemp -d "$ROOT/dist/.macos-pkg.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/root/usr/local/bin" "$WORK/root/usr/local/share/man/man1" "$WORK/packages"
+mkdir -p "$WORK/root/usr/local/bin" "$WORK/root/usr/local/share/man/man1" "$WORK/root/usr/local/share/info" "$WORK/packages"
 install -m 0644 man/bobo.1 "$WORK/root/usr/local/share/man/man1/bobo.1"
+install -m 0644 man/bobo.info "$WORK/root/usr/local/share/info/bobo.info"
 for arch in arm64 amd64; do
     CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
         -ldflags "-X main.version=$VERSION" -o "$WORK/bobo-$arch" ./cmd/bobo

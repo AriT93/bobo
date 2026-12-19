@@ -29,7 +29,7 @@ pkg=bobo_${dver}_${arch}
 stage=$root/dist/$pkg
 rm -rf "$stage"
 install -d -m 0755 "$stage/DEBIAN" "$stage/usr/bin" \
-  "$stage/usr/share/doc/bobo" "$stage/usr/share/man/man1"
+  "$stage/usr/share/doc/bobo" "$stage/usr/share/man/man1" "$stage/usr/share/info"
 
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch \
   go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
@@ -40,6 +40,8 @@ install -m 0644 README.md "$stage/usr/share/doc/bobo/README"
 install -m 0644 "$here/copyright" "$stage/usr/share/doc/bobo/copyright"
 gzip -9n -c "$root/man/bobo.1" > "$stage/usr/share/man/man1/bobo.1.gz"
 chmod 0644 "$stage/usr/share/man/man1/bobo.1.gz"
+gzip -9n -c "$root/man/bobo.info" > "$stage/usr/share/info/bobo.info.gz"
+chmod 0644 "$stage/usr/share/info/bobo.info.gz"
 
 # Desktop entry and icons, for application menus and launchers.
 install -D -m 0644 "$here/bobo.desktop" "$stage/usr/share/applications/bobo.desktop"

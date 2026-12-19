@@ -695,6 +695,13 @@ cannot find `bobo`, `man:bobo` and `man:bobo(1)` use the built-in copy.
 page file opens the same way: `.1` to `.9` with an optional suffix
 (`.3p`), `.n`, `.l`, `.man`, and any of them gzip-compressed.
 
+The full manual is also a GNU Info document. `bobo -info` prints it as
+plain text; `bobo -install-info` installs `bobo.info` under
+`~/.local/share/info` (pass `-info-dir DIR` to choose the directory) and
+updates that directory's `dir` file when `install-info` is available. Then
+`info bobo`, or `C-h i m bobo` (or `M-x bobo-info`) in Emacs, opens it. If
+the directory is not on `INFOPATH`, bobo prints the line to add.
+
 ```sh
 bobo man:ls
 bobo 'man:printf(3)'

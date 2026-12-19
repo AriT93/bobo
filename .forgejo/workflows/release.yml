@@ -111,8 +111,9 @@ jobs:
             CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
               -ldflags "-s -w -X main.version=$version" -o "$stage/bobo" ./cmd/bobo
             install -m 0644 man/bobo.1 "$stage/bobo.1"
+            install -m 0644 man/bobo.info "$stage/bobo.info"
             install -m 0644 LICENSE README.md "$stage/"
-            tar -C "$stage" -czf "dist/bobo-$version-linux-$arch.tar.gz" bobo bobo.1 LICENSE README.md
+            tar -C "$stage" -czf "dist/bobo-$version-linux-$arch.tar.gz" bobo bobo.1 bobo.info LICENSE README.md
             ./packaging/deb/build-deb.sh "$arch"
             ./packaging/rpm/build-rpm.sh "$version" "$arch" "$stage/bobo"
             rm -rf "$stage"
@@ -125,8 +126,9 @@ jobs:
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
             -ldflags "-s -w -X main.version=$version" -o "$stage/bobo.exe" ./cmd/bobo
           install -m 0644 man/bobo.1 "$stage/bobo.1"
+          install -m 0644 man/bobo.info "$stage/bobo.info"
           install -m 0644 LICENSE README.md "$stage/"
-          (cd "$stage" && zip -q "$dist_dir/bobo-$version-windows-amd64-experimental.zip" bobo.exe bobo.1 LICENSE README.md)
+          (cd "$stage" && zip -q "$dist_dir/bobo-$version-windows-amd64-experimental.zip" bobo.exe bobo.1 bobo.info LICENSE README.md)
           rm -rf "$stage"
       - uses: actions/upload-artifact@c6a366c94c3e0affe28c06c8df20a878f24da3cf # v3.2.2
         with:
@@ -159,8 +161,9 @@ jobs:
             CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath \
               -ldflags "-s -w -X main.version=$version" -o "$stage/bobo" ./cmd/bobo
             install -m 0644 man/bobo.1 "$stage/bobo.1"
+            install -m 0644 man/bobo.info "$stage/bobo.info"
             install -m 0644 LICENSE README.md "$stage/"
-            tar -C "$stage" -czf "dist/bobo-$version-darwin-$arch.tar.gz" bobo bobo.1 LICENSE README.md
+            tar -C "$stage" -czf "dist/bobo-$version-darwin-$arch.tar.gz" bobo bobo.1 bobo.info LICENSE README.md
             rm -rf "$stage"
           done
           ./packaging/macos/build-pkg.sh

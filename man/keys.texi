@@ -1,0 +1,502 @@
+@node Key index
+@chapter Key index
+@cindex key index
+@section Help
+@kindex , ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :
+@table @asis
+@item , ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :
+open command palette (palette.open).
+@end table
+@kindex q
+@table @asis
+@item q
+quit (app.quit).
+@end table
+@kindex , ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?
+@table @asis
+@item , ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?
+toggle key help (help.toggle).
+@end table
+@section Diff
+@kindex [diff] F
+@table @asis
+@item [diff] F
+filter files (diff.filter).
+@end table
+@kindex [diff] ] ]
+@table @asis
+@item [diff] ] ]
+next file (diff.next-file).
+@end table
+@kindex [diff] @}
+@table @asis
+@item [diff] @}
+next hunk (diff.next-hunk).
+@end table
+@kindex [diff] [ [
+@table @asis
+@item [diff] [ [
+previous file (diff.previous-file).
+@end table
+@kindex [diff] @{
+@table @asis
+@item [diff] @{
+previous hunk (diff.previous-hunk).
+@end table
+@kindex [diff] s
+@table @asis
+@item [diff] s
+toggle split layout (diff.layout).
+@end table
+@kindex [diff] W
+@table @asis
+@item [diff] W
+toggle whitespace changes (diff.whitespace).
+@end table
+@section Links
+@kindex y
+@table @asis
+@item y
+copy link or page URL (link.copy).
+@end table
+@kindex 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f
+@table @asis
+@item 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f
+follow by number or filter (link.follow).
+@end table
+@kindex [feed reader] enter, [follow prompt] enter, enter
+@table @asis
+@item [feed reader] enter, [follow prompt] enter, enter
+open selected link (link.open).
+@end table
+@kindex x
+@table @asis
+@item x
+open with external opener (link.external).
+@end table
+@kindex [diff] ], ], tab
+@table @asis
+@item [diff] ], ], tab
+select next link (link.next).
+@end table
+@kindex [, [diff] [, shift+tab
+@table @asis
+@item [, [diff] [, shift+tab
+select previous link (link.previous).
+@end table
+@section Feeds
+@kindex [feed reader] M
+@table @asis
+@item [feed reader] M
+mark shown entries read (feed.read-all).
+@end table
+@kindex [feed reader] R
+@table @asis
+@item [feed reader] R
+refresh subscriptions (feed.refresh).
+@end table
+@kindex [feed reader] m
+@table @asis
+@item [feed reader] m
+toggle entry read state (feed.read).
+@end table
+@kindex [feed reader] r
+@table @asis
+@item [feed reader] r
+toggle raw feed source (feed.raw).
+@end table
+@section View
+@kindex R
+@table @asis
+@item R
+fetch fresh page (view.refresh).
+@end table
+@kindex ctrl+d
+@table @asis
+@item ctrl+d
+half page down (view.half-down).
+@end table
+@kindex ctrl+u
+@table @asis
+@item ctrl+u
+half page up (view.half-up).
+@end table
+@kindex -
+@table @asis
+@item -
+narrow text (view.width-less).
+@end table
+@kindex , p u
+@table @asis
+@item , p u
+open served source (view.source).
+@end table
+@kindex  , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space
+@table @asis
+@item  , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space
+page down (view.page-down).
+@end table
+@kindex [page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup
+@table @asis
+@item [page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup
+page up (view.page-up).
+@end table
+@kindex =
+@table @asis
+@item =
+reset text width (view.width-reset).
+@end table
+@kindex [feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j
+@table @asis
+@item [feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j
+scroll down (view.scroll-down).
+@end table
+@kindex [feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up
+@table @asis
+@item [feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up
+scroll up (view.scroll-up).
+@end table
+@kindex c
+@table @asis
+@item c
+toggle centered text (view.center).
+@end table
+@kindex , p t
+@table @asis
+@item , p t
+toggle live updates (view.live).
+@end table
+@kindex r
+@table @asis
+@item r
+toggle reader and page view (view.toggle).
+@end table
+@kindex \
+@table @asis
+@item \
+toggle source view (view.source-toggle).
+@end table
+@kindex +
+@table @asis
+@item +
+widen text (view.width-more).
+@end table
+@section Tabs
+@kindex d
+@table @asis
+@item d
+close tab (tab.close).
+@end table
+@kindex z
+@table @asis
+@item z
+next tab (tab.next).
+@end table
+@kindex ctrl+t
+@table @asis
+@item ctrl+t
+open a new tab (tab.new).
+@end table
+@kindex I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter
+@table @asis
+@item I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter
+open selected link in background tab (tab.background).
+@end table
+@kindex Z
+@table @asis
+@item Z
+previous tab (tab.previous).
+@end table
+@kindex u
+@table @asis
+@item u
+reopen closed tab (tab.reopen).
+@end table
+@kindex alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9
+@table @asis
+@item alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9
+select tab by number (tab.select).
+@end table
+@section Visual
+@kindex [visual] , e n
+@table @asis
+@item [visual] , e n
+Send selection to Notion (selection.notion).
+@end table
+@kindex [visual] M
+@table @asis
+@item [visual] M
+copy Markdown quote (visual.copy-markdown).
+@end table
+@kindex [visual] Y
+@table @asis
+@item [visual] Y
+copy Org quote (visual.copy-org).
+@end table
+@kindex [visual] y
+@table @asis
+@item [visual] y
+copy selection (visual.copy).
+@end table
+@kindex [follow prompt] esc, [visual] esc
+@table @asis
+@item [follow prompt] esc, [visual] esc
+exit visual mode (visual.exit).
+@end table
+@kindex [visual] b, [visual] e, [visual] w
+@table @asis
+@item [visual] b, [visual] e, [visual] w
+move by word (visual.word).
+@end table
+@kindex [follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j
+@table @asis
+@item [follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j
+move cursor down (visual.move-down).
+@end table
+@kindex [visual] h, [visual] left
+@table @asis
+@item [visual] h, [visual] left
+move cursor left (visual.move-left).
+@end table
+@kindex [visual] l, [visual] right
+@table @asis
+@item [visual] l, [visual] right
+move cursor right (visual.move-right).
+@end table
+@kindex [follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up
+@table @asis
+@item [follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up
+move cursor up (visual.move-up).
+@end table
+@kindex [visual] $, [visual] 0
+@table @asis
+@item [visual] $, [visual] 0
+move to line edge (visual.edge).
+@end table
+@kindex [visual] V
+@table @asis
+@item [visual] V
+select whole lines (visual.select-lines).
+@end table
+@kindex [visual] v
+@table @asis
+@item [visual] v
+show visual cursor (visual.cursor).
+@end table
+@section Navigation
+@kindex ] ]
+@table @asis
+@item ] ]
+follow next page (nav.next-page).
+@end table
+@kindex [ [
+@table @asis
+@item [ [
+follow previous page (nav.previous-page).
+@end table
+@kindex H, alt+left, backspace
+@table @asis
+@item H, alt+left, backspace
+go back (nav.back).
+@end table
+@kindex L, alt+right
+@table @asis
+@item L, alt+right
+go forward (nav.forward).
+@end table
+@kindex G, [page info] G, [page info] end, [visual] G, end
+@table @asis
+@item G, [page info] G, [page info] end, [visual] G, end
+go to bottom (nav.bottom).
+@end table
+@kindex g h
+@table @asis
+@item g h
+go to home page (nav.home).
+@end table
+@kindex [page info] g, [page info] home, [visual] g g, g, g g, home
+@table @asis
+@item [page info] g, [page info] home, [visual] g g, g, g g, home
+go to top (nav.top).
+@end table
+@kindex o
+@table @asis
+@item o
+open URL, file, or search (nav.open).
+@end table
+@kindex O, ctrl+l
+@table @asis
+@item O, ctrl+l
+open with current URL (nav.open-current).
+@end table
+@section Page info
+@kindex [page info] enter, [page info] esc, [page info] i, [page info] q
+@table @asis
+@item [page info] enter, [page info] esc, [page info] i, [page info] q
+close page information (page.info-close).
+@end table
+@kindex [page info] y
+@table @asis
+@item [page info] y
+copy feed URL (page.feed-copy).
+@end table
+@kindex [page info] s
+@table @asis
+@item [page info] s
+run subscribe command (page.feed-command).
+@end table
+@kindex i
+@table @asis
+@item i
+show page information (page.info).
+@end table
+@kindex [page info] a
+@table @asis
+@item [page info] a
+subscribe to feed (page.feed-add).
+@end table
+@section Pull requests
+@kindex [PR] X
+@table @asis
+@item [PR] X
+hand off pull request review (pr.review).
+@end table
+@kindex [PR] J
+@table @asis
+@item [PR] J
+next pull request commit (pr.next-commit).
+@end table
+@kindex [PR] p
+@table @asis
+@item [PR] p
+pick changes or version (pr.pick).
+@end table
+@kindex [PR] K
+@table @asis
+@item [PR] K
+previous pull request commit (pr.previous-commit).
+@end table
+@section Commands
+@kindex ! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9
+@table @asis
+@item ! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9
+run configured command slot (command.slot).
+@end table
+@section Bookmarks
+@kindex *
+@table @asis
+@item *
+toggle bookmark (page.bookmark).
+@end table
+@section Login
+@kindex , a b
+@table @asis
+@item , a b
+sign in in visible browser (auth.visible-browser).
+@end table
+@kindex , a p
+@table @asis
+@item , a p
+sign in with password manager (auth.password-manager).
+@end table
+@section Page
+@kindex , e o
+@table @asis
+@item , e o
+Save page to Obsidian (page.obsidian).
+@end table
+@kindex , e n
+@table @asis
+@item , e n
+Send page to Notion (page.notion).
+@end table
+@kindex , p a
+@table @asis
+@item , p a
+open Wayback copy (archive.open).
+@end table
+@kindex |
+@table @asis
+@item |
+pipe view to command (page.pipe).
+@end table
+@kindex , p s
+@table @asis
+@item , p s
+save captured DOM (page.save-source).
+@end table
+@section Git
+@kindex , g d
+@table @asis
+@item , g d
+show local changes (git.changes).
+@end table
+@kindex , g l
+@table @asis
+@item , g l
+show local file history (git.history).
+@end table
+@section Org
+@kindex [visual] , o i
+@table @asis
+@item [visual] , o i
+append to inbox (org.inbox).
+@end table
+@kindex , o o
+@table @asis
+@item , o o
+export and open in Emacs (org.export-open).
+@end table
+@kindex , o e
+@table @asis
+@item , o e
+export view as Org (org.export).
+@end table
+@kindex , o c, [visual] , o c
+@table @asis
+@item , o c, [visual] , o c
+send to org-protocol (org.protocol).
+@end table
+@section Tour
+@kindex .
+@table @asis
+@item .
+open next tour item (tour.next).
+@end table
+@kindex t
+@table @asis
+@item t
+queue links for later (tour.queue).
+@end table
+@section Find
+@kindex /, [visual] /
+@table @asis
+@item /, [visual] /
+find on page (find.open).
+@end table
+@kindex [visual] n, n
+@table @asis
+@item [visual] n, n
+next match (find.next).
+@end table
+@kindex N, [visual] N
+@table @asis
+@item N, [visual] N
+previous match (find.previous).
+@end table
+@section Source
+@kindex [visual] g d, g d
+@table @asis
+@item [visual] g d, g d
+go to source definition (source.definition).
+@end table
+@kindex [visual] g b
+@table @asis
+@item [visual] g b
+show line history (source.blame).
+@end table
+@kindex [visual] g r, g r
+@table @asis
+@item [visual] g r, g r
+show source references (source.references).
+@end table

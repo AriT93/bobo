@@ -10,6 +10,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Fuzzy open finder for history, bookmarks, open tabs and local files, with path completion, `-pick` and optional external finder integration (#198)
+- GNU Info manual, `bobo -info` and `bobo -install-info`, with packaged and release copies (#187).
 
 ### Changed
 
