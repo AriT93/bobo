@@ -1,8 +1,8 @@
 # GitHub mirror
 
 The public GitHub mirror `AriT93/bobo` accepts issues. Forgejo Actions copies
-them and their comments to the private development repository `bobo/bobo` every
-15 minutes. You can also dispatch **GitHub issue sync** manually. If either
+them and their comments to the private development repository `bobo/bobo` three
+times a day, at 02:07, 16:07 and 21:07 UTC. You can also dispatch **GitHub issue sync** manually. If either
 secret is missing, the job logs a skip and succeeds.
 
 The sync adds the `from-github` label and stores the GitHub issue number and
