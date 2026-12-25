@@ -48,7 +48,7 @@ func TestContents(t *testing.T) {
 	for _, tc := range []struct{ extra, label string }{
 		{ncx + `<item id="nav" properties="nav" href="nav.xhtml"/>`, "Nav"},
 		{ncx, "NCX"},
-		{"", "two.xhtml"},
+		{"", "Two"},
 	} {
 		files := bookFiles(tc.extra)
 		files["OPS/toc.ncx"] = `<ncx><navMap><navPoint><navLabel><text>NCX</text></navLabel><content src="text/two.xhtml"/></navPoint></navMap></ncx>`
