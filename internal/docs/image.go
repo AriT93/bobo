@@ -36,18 +36,19 @@ func ImageDocument(body []byte, base *url.URL, media string) (string, Meta, erro
 	if format == "" {
 		format = "image"
 	}
-	meta := Meta{Title: name}
+	meta := Meta{Title: name, TitleInBody: true}
 	var size string
 	cfg, decoded, err := image.DecodeConfig(bytes.NewReader(body))
 	svg := format == "svg" || format == "svg+xml"
 	if err == nil {
 		format = decoded
 		size = fmt.Sprintf(" · %d × %d px", cfg.Width, cfg.Height)
+	} else if w, h, ok := images.SVGSize(body); ok {
+		svg = true
+		format = "svg"
+		size = fmt.Sprintf(" · %d × %d px", w, h)
 	} else if svg {
 		format = "svg"
-		if w, h, ok := images.SVGSize(body); ok {
-			size = fmt.Sprintf(" · %d × %d px", w, h)
-		}
 	}
 	if len(body) <= images.MaxBytes && (err == nil || svg) {
 		meta.Picture = &images.Picture{Data: body, SVG: svg && err != nil}

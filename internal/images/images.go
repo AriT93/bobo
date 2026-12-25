@@ -79,6 +79,7 @@ type Picture struct {
 	SVG  bool
 }
 
+// Display prepares a direct image at full resolution for resizing by Kitty.
 func (f *Fetcher) Display(ctx context.Context, p Picture) (*Image, error) {
 	return f.prepare(ctx, p, 0, 0, true)
 }

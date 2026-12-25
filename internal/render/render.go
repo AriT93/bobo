@@ -1069,7 +1069,7 @@ func (b *builder) imageSource(n *html.Node) string {
 	}
 	for _, c := range cands {
 		c = strings.TrimSpace(c)
-		if c == "" || (strings.HasPrefix(c, "data:") && len(c) < 200) {
+		if c == "" || (strings.HasPrefix(c, "data:") && len(c) < 200 && !strings.HasPrefix(c, "data:image/svg+xml")) {
 			continue
 		}
 		if strings.HasPrefix(c, "data:image/") {

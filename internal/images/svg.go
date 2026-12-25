@@ -10,7 +10,7 @@ import (
 
 // SVGSize derives a bounded viewport in CSS pixels from the root element.
 func SVGSize(data []byte) (int, int, bool) {
-	if len(data) > MaxBytes {
+	if len(data) > MaxBytes || !bytes.Contains(data, []byte("svg")) {
 		return 0, 0, false
 	}
 	d := xml.NewDecoder(bytes.NewReader(data))

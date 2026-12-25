@@ -1021,6 +1021,9 @@ func (m *Model) rerender() {
 		var drawImage render.ImageFunc
 		if m.img.on() {
 			maxRows := min(max(m.vp.Height()-2, 4), 40)
+			if m.cur.page.Doc.Kind == docs.Image {
+				maxRows = m.vp.Height() - 1
+			}
 			drawImage = m.img.fn(maxRows, m.cur.url)
 		}
 		width := m.textWidth()
@@ -1274,13 +1277,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if routedTab && mm.img.on() {
 		if i := mm.tabIndex(messageTabID(msg)); i >= 0 && mm.tabs[i].cur != nil && mm.tabs[i].cur.res != nil {
 			e := mm.tabs[i].cur
-			if f := mm.img.fetchesForTab(e.res.Images, e.url, max(mm.textWidth(), mm.width)*mm.img.cellW, mm.tabs[i].id); f != nil {
+			if f := mm.fetchImages(e, mm.tabs[i].id); f != nil {
 				cmd = tea.Batch(cmd, f)
 			}
 		}
 	}
 	if mm.img.on() && mm.cur != nil && mm.cur.res != nil {
-		if f := mm.img.fetchesForTab(mm.cur.res.Images, mm.cur.url, max(mm.textWidth(), mm.width)*mm.img.cellW, mm.currentTabID()); f != nil {
+		if f := mm.fetchImages(mm.cur, mm.currentTabID()); f != nil {
 			cmd = tea.Batch(cmd, f)
 		}
 	}
