@@ -1,4 +1,4 @@
-// Package docs detects non-HTML documents (Markdown, Org, PDF, program
+// Package docs detects non-HTML documents (Markdown, Org, PDF, EPUB, program
 // source, man pages) and converts them to HTML for the reader pipeline. Converters
 // register per Kind.
 package docs
@@ -31,6 +31,7 @@ const (
 	Man    // roff man page, formatted by mandoc or groff
 	Diff   // unified diff or patch
 	Feed   // RSS, RDF, Atom or JSON Feed
+	EPUB
 )
 
 // String returns the JSON name: "html", "markdown", "org", "pdf", "source"
@@ -49,6 +50,8 @@ func (k Kind) String() string {
 		return "man"
 	case Diff:
 		return "diff"
+	case EPUB:
+		return "epub"
 	case Feed:
 		return "feed"
 	}
@@ -56,16 +59,16 @@ func (k Kind) String() string {
 }
 
 // MaxSize is the largest document body of kind that bobo converts:
-// 100 MiB for PDF, 20 MiB otherwise.
+// 100 MiB for PDF and EPUB, 20 MiB otherwise.
 func MaxSize(kind Kind) int64 {
-	if kind == PDF {
+	if kind == PDF || kind == EPUB {
 		return 100 << 20
 	}
 	return 20 << 20
 }
 
 // Detect returns the document kind for a URL (or local path) and the
-// response MIME type. An explicit Markdown, Org or PDF MIME type wins.
+// response MIME type. An explicit Markdown, Org, PDF or EPUB MIME type wins.
 // With no MIME type, text/plain or application/octet-stream, the path
 // extension decides. A program source MIME type (text/x-python,
 // application/javascript) is Source. Any other MIME type (text/html) is HTML.
@@ -81,6 +84,8 @@ func Detect(rawURL, mimeType string) Kind {
 		return Markdown
 	case "text/x-org", "text/org":
 		return Org
+	case "application/epub+zip":
+		return EPUB
 	case "application/pdf", "application/x-pdf":
 		return PDF
 	case "application/x-troff-man", "text/troff", "text/x-troff-man":
@@ -187,6 +192,8 @@ func ByExtension(rawURL string) Kind {
 		return Markdown
 	case ".org":
 		return Org
+	case ".epub":
+		return EPUB
 	case ".pdf":
 		return PDF
 	case ".diff", ".patch":
@@ -216,7 +223,9 @@ type Meta struct {
 	TitleInBody bool // leading heading repeats Title
 	Byline      string
 	Tags        []string    // Org #+filetags
+	Chapters    int         // EPUB chapter count
 	Pages       int         // PDF page count
+	Language    string      // EPUB language
 	Lang        string      // source code language alias, such as "go"
 	Commits     []CommitNav // commit navigation entries, oldest first
 	CommitIndex int         // selected commit index, or -1 on an overview

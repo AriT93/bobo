@@ -436,6 +436,7 @@ const helpFooter = `Input that is not a URL or file opens a web search.
 "wk: typewriter" searches with a keyword (ddg wk gh go, or your config).
 Markdown and Org format headings, tables and code. -colors controls highlighting.
 PDFs need Poppler. Use -pdf-layout to keep columns.
+EPUBs have linked contents. Use ]] and [[ to jump between chapters.
 Reopened pages resume where you stopped; -private turns history off.
 Supporting terminals show page loading and can reopen the last page after restart.
 Set [general] terminal_status = false to turn terminal reports off.

@@ -72,14 +72,25 @@ func TestPaginationKeyExpiresAndClears(t *testing.T) {
 	}
 }
 
+func TestEPUBChapterKeys(t *testing.T) {
+	testChapterKeys(t, docs.Info{Kind: docs.EPUB, Meta: docs.Meta{Chapters: 3}}, "EPUB · 3 chapters")
+}
+
 func TestPDFPaginationKeys(t *testing.T) {
+	testChapterKeys(t, docs.Info{Kind: docs.PDF, Meta: docs.Meta{Pages: 3}}, "PDF · 3 pages")
+}
+
+func testChapterKeys(t *testing.T, info docs.Info, status string) {
 	m := New(Config{Loader: &fakeBrowser{}})
 	resized, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
 	m = resized.(Model)
 	const addr = "file:///book.pdf"
-	const raw = `<h2>Page 1</h2><p>one</p><h2>Page 2</h2><p>two</p>
+	raw := `<h2>Page 1</h2><p>one</p><h2>Page 2</h2><p>two</p>
 		<h2>Page 3</h2><p><a href="https://example.com/">three</a></p>`
-	parsed, err := reader.ParseDocument(raw, addr, "Book", docs.Info{Kind: docs.PDF, Meta: docs.Meta{Pages: 3}})
+	if info.Kind == docs.EPUB {
+		raw = strings.ReplaceAll(raw, "<h2>", `<h2 data-chapter="true">`)
+	}
+	parsed, err := reader.ParseDocument(raw, addr, "Book", info)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,8 +104,8 @@ func TestPDFPaginationKeys(t *testing.T) {
 		if cmd != nil || top < 0 || m.cur.res.Plain[top] != "## "+want {
 			t.Fatalf("step %d: viewport at %d, want %s", i, top, want)
 		}
-		if !strings.Contains(m.View().Content, "PDF · 3 pages") {
-			t.Fatal("PDF page count missing from status")
+		if !strings.Contains(m.View().Content, status) {
+			t.Fatal("document count missing from status")
 		}
 	}
 }

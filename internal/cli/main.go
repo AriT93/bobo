@@ -904,13 +904,13 @@ func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width in
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if p.Doc.Kind == docs.PDF && waitFor != "" {
+	if (p.Doc.Kind == docs.PDF || p.Doc.Kind == docs.EPUB) && waitFor != "" {
 		sel, err := reader.CompileSelector(waitFor)
 		if err != nil {
 			return nil, nil, nil, cliError{2, fmt.Errorf("-wait-for: %w", err)}
 		}
 		if !parsed.Matches(sel) {
-			return nil, nil, nil, fmt.Errorf("selector %q did not match the PDF text", waitFor)
+			return nil, nil, nil, fmt.Errorf("selector %q did not match the %s text", waitFor, strings.ToUpper(p.Doc.Kind.String()))
 		}
 	}
 	res, err := renderDump(parsed, mode, width, do)
@@ -946,8 +946,8 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		if p.ServedTruncated {
 			source += "\n[source cut at 2 MB]\n"
 		}
-		if p.Doc.Kind == docs.PDF {
-			source = fmt.Sprintf("[binary PDF response, %d bytes shown at most]", len(source))
+		if p.Doc.Kind == docs.PDF || p.Doc.Kind == docs.EPUB {
+			source = fmt.Sprintf("[binary %s response, %d bytes shown at most]", strings.ToUpper(p.Doc.Kind.String()), len(source))
 		}
 		res = reader.RenderRawSource(source, mode, width, p.Title)
 		if !jsonOut {
@@ -1419,8 +1419,10 @@ type dumpJSON struct {
 	CanonicalURL     string     `json:"canonical_url,omitempty"`
 	Feeds            []dumpFeed `json:"feeds"`
 	// "markdown", "org" or another converted type; omitted for HTML.
-	DocType string `json:"doc_type,omitempty"`
-	Pages   int    `json:"pages,omitempty"`
+	DocType  string `json:"doc_type,omitempty"`
+	Pages    int    `json:"pages,omitempty"`
+	Chapters int    `json:"chapters,omitempty"`
+	Language string `json:"language,omitempty"`
 	// Programming language of a source document, as [lsp] keys name it.
 	SourceLang string       `json:"source_lang,omitempty"`
 	Diff       *dumpDiff    `json:"diff,omitempty"`
@@ -1488,6 +1490,7 @@ func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, 
 	}
 	if res.DocType != docs.HTML {
 		out.SiteRule = "" // site rules do not apply to documents
+		out.Chapters, out.Language = res.Chapters, page.Doc.Meta.Language
 		out.DocType, out.Pages, out.SourceLang = res.DocType.String(), res.Pages, res.Lang()
 	}
 	if res.DocType == docs.Diff {

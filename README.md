@@ -161,7 +161,7 @@ isolated environment.
 - History that reopens pages where you stopped reading.
 - A read-later tour.
 - Org export, Org and Markdown quotes, and an Org inbox for org-roam.
-- Markdown, Org and PDF documents, local or remote.
+- Markdown, Org, PDF and EPUB documents, local or remote.
 - Source code files with line numbers and syntax highlighting.
 - Page forms, 1Password and KeePassXC logins, and HTTP basic auth.
 - Single sign-on: popups, push and number challenges, app links and

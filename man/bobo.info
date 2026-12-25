@@ -1,4 +1,4 @@
-This is bobo.info, produced by makeinfo version 7.3 from bobo.texi.
+This is bobo.info, produced by makeinfo version 7.2 from bobo.texi.
 
 INFO-DIR-SECTION Internet
 START-INFO-DIR-ENTRY
@@ -52,8 +52,8 @@ bobo reads web pages in a terminal.  It loads each page in headless
 Chromium, so JavaScript runs, and then extracts the readable text with
 Readability.  The result is the “reader view”.  A second “page view”
 keeps navigation, link lists and form controls, which suits search
-results and index pages.  Source code, Markdown, Org, PDF, diff and
-man-page documents each have a dedicated reader.
+results and index pages.  Source code, Markdown, Org, PDF, EPUB, diff
+and man-page documents each have a dedicated reader.
 
    bobo was built for a console laptop running Ubuntu Server on the
 Linux console, but it works equally well in a terminal multiplexer pane
@@ -976,7 +976,7 @@ and, with ‘-vault’ or ‘BOBO_OBSIDIAN_VAULT’, creates it under the vault.
 Existing notes are never overwritten.  ‘open = "uri"’ opens the saved
 page note through the configured opener.  ‘open = "cli"’ uses ‘obsidian’
 on PATH, or ‘/Applications/Obsidian.app/Contents/MacOS/obsidian-cli’ on
-macOS. Enable CLI in Obsidian under Settings > General > Advanced and
+macOS.  Enable CLI in Obsidian under Settings > General > Advanced and
 keep the app running.
 
    Visual appends write directly to the vault and work in private
@@ -1250,6 +1250,7 @@ File: bobo.info,  Node: Documents,  Next: Source,  Prev: Forms,  Up: Top
 * Markdown and Org::
 * Man pages::
 * PDFs::
+* EPUBs::
 * Diffs and patches::
 
 
@@ -1300,7 +1301,7 @@ numbered links.  Without it, ‘groff’ formats plain text with no links.
 3.  ‘man:bobo’ falls back to the built-in copy.
 
 
-File: bobo.info,  Node: PDFs,  Next: Diffs and patches,  Prev: Man pages,  Up: Documents
+File: bobo.info,  Node: PDFs,  Next: EPUBs,  Prev: Man pages,  Up: Documents
 
 15.3 PDFs
 =========
@@ -1323,9 +1324,26 @@ those pages.  Scanned PDFs without a text layer show no text and need
 OCR first.
 
 
-File: bobo.info,  Node: Diffs and patches,  Prev: PDFs,  Up: Documents
+File: bobo.info,  Node: EPUBs,  Next: Diffs and patches,  Prev: PDFs,  Up: Documents
 
-15.4 Diffs and patches
+15.4 EPUBs
+==========
+
+Open a local ‘.epub’ file or a URL ending in ‘.epub’ or served as
+‘application/epub+zip’.  Local books resume where you stopped.  The
+reader shows linked contents from the EPUB 3 navigation document, EPUB 2
+NCX or spine.  Use ‘]]’ and ‘[[’ to jump between chapters.  The status
+line shows the chapter count.
+
+   Books have a 100 MiB limit.  Images up to 10 MiB come from the
+archive.  Remote images are skipped.  Font obfuscation is supported, but
+encrypted content requires a DRM-free copy.  All dump formats work with
+EPUBs.
+
+
+File: bobo.info,  Node: Diffs and patches,  Prev: EPUBs,  Up: Documents
+
+15.5 Diffs and patches
 ======================
 
 Open a ‘.diff’ or ‘.patch’ file, or pipe ‘git diff’ or ‘gh pr diff’ into
@@ -1540,7 +1558,7 @@ File: bobo.info,  Node: Site rules in the configuration,  Next: Cache and offlin
 
 A ‘[[site]]’ table in the configuration file changes how one site loads.
 The first matching rule applies, and the status line shows ‘[rule:
-...]’.  Rules apply to web pages only, not to Markdown, Org or PDF
+...]’.  Rules apply to web pages only, not to Markdown, Org, PDF or EPUB
 documents.  Set exactly one of ‘match’ (a hostname, also matching
 subdomains) and ‘match_url’ (a Go regular expression on the full URL).
 
@@ -1602,11 +1620,11 @@ bobo saves each page after JavaScript has run, in
 
    Only ‘200’ responses are cached.  bobo skips profile sessions, URLs
 with credentials, HTTP auth, form results, responses with
-‘Cache-Control: no-store’, local files and PDFs.  Forge pages fetched
-with an API token are never saved, and fetching one removes any earlier
-copy.  The cache keeps the newest pages up to ‘max_size’ (default 200
-MB). The status line shows the age of a cached page.  ‘-private’ does
-not disable the cache.
+‘Cache-Control: no-store’, local files, PDFs and EPUBs.  Forge pages
+fetched with an API token are never saved, and fetching one removes any
+earlier copy.  The cache keeps the newest pages up to ‘max_size’
+(default 200 MB). The status line shows the age of a cached page.
+‘-private’ does not disable the cache.
 
 
 File: bobo.info,  Node: Wayback fallback,  Prev: Cache and offline,  Up: Site rules
@@ -1679,8 +1697,8 @@ Prefer ‘-json’ for programs.
    When the text is empty or wrong, ‘-format html’ shows the DOM and
 helps choose a selector.  Human-readable output removes terminal
 controls; raw HTML and source exports keep their bytes when redirected.
-Markdown, Org, PDF, man, source and diff documents are converted to
-formatted text and report ‘doc_type’.
+Markdown, Org, PDF, EPUB, man, source and diff documents are converted
+to formatted text and report ‘doc_type’.
 
 
 File: bobo.info,  Node: Narrowing and paging output,  Next: Forms and controls,  Prev: Dumping pages,  Up: Command line and agents
@@ -1805,8 +1823,11 @@ input order.  The main fields:
 ‘doc_type’
 ‘source_lang’
 ‘pages’
-     For converted documents: ‘markdown’, ‘org’, ‘pdf’, ‘source’, ‘man’
-     or ‘diff’; the source language; the PDF page count.
+     For converted documents: ‘markdown’, ‘org’, ‘pdf’, ‘epub’,
+     ‘source’, ‘man’ or ‘diff’; the source language; the PDF page count.
+‘chapters’
+‘language’
+     For EPUBs, the chapter count and book language when available.
 ‘cached’
 ‘fetched_at’
      Present for disk cache hits.
@@ -2539,7 +2560,7 @@ Concept index
                                                                (line  6)
 * [commands]:                            Configuration tables. (line 78)
 * [forge]:                               Configuration tables. (line 93)
-* [general]:                             Configuration tables. (line  6)
+* [general]:                             Configuration tables. (line  5)
 * 1Password:                             Password managers.    (line  6)
 * agents:                                Command line and agents.
                                                                (line  6)
@@ -2583,6 +2604,7 @@ Concept index
 * Emacs <1>:                             Emacs integration.    (line  6)
 * environment variables:                 Environment variables.
                                                                (line  6)
+* EPUB:                                  EPUBs.                (line  6)
 * exit codes:                            Exit codes.           (line  6)
 * export:                                Export and capture.   (line  6)
 * external finder:                       External finder.      (line  6)
@@ -2627,7 +2649,7 @@ Concept index
 * KeePassXC:                             Password managers.    (line  6)
 * key bindings:                          Keymaps.              (line  6)
 * key help:                              Overview.             (line 44)
-* key index:                             Key index.            (line  6)
+* key index:                             Key index.            (line  5)
 * keymaps:                               Keymaps.              (line  6)
 * keywords:                              Search.               (line 18)
 * Kitty graphics:                        Images and colors.    (line  6)
@@ -2969,7 +2991,7 @@ Concept index
 * I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter: Key index.
                                                               (line 105)
 * j:                                     Getting started.     (line  22)
-* J:                                     Local Git.           (line  27)
+* J:                                     Local Git.           (line  28)
 * k:                                     Getting started.     (line  22)
 * K:                                     Local Git.           (line  27)
 * L:                                     Getting started.     (line  37)
@@ -3038,81 +3060,82 @@ Concept index
 Tag Table:
 Node: Top196
 Node: Overview930
-Node: Installing3016
-Node: Requirements3253
-Node: Packages and building4273
-Node: Installing the manuals5940
-Node: Shell completion7455
-Node: Running as root7994
-Node: Getting started8628
-Node: Opening pages and files10409
-Node: The open prompt10687
-Node: Path completion11828
-Node: File search12384
-Node: External finder13172
-Node: Loading and timing14016
-Node: Reading and navigation14842
-Node: Moving through a page15176
-Node: Reader and page view15955
-Node: Reading width16863
-Node: Page information17490
-Node: Multi-page articles17965
-Node: Live updates18505
-Node: Images and colors19028
-Node: Links and following20433
-Node: Tabs21940
-Node: History23288
-Node: History and resume position23527
-Node: Bookmarks24668
-Node: The start page25071
-Node: Private mode25626
-Node: Tour and read later26312
-Node: Search27369
-Node: Visual mode and copying28758
-Node: Export and capture30589
-Node: Org export30801
-Node: Org capture32199
-Node: Obsidian and Notion33710
-Node: Feeds36979
-Node: Forms38272
-Node: Page forms38550
-Node: Password managers39295
-Node: HTTP authentication40880
-Node: Single sign-on41872
-Node: Sessions and visible Chrome44541
-Node: Documents46033
-Node: Markdown and Org46212
-Node: Man pages47364
-Node: PDFs48191
-Node: Diffs and patches49184
-Node: Source50099
-Node: Source files50365
-Node: Go to definition51653
-Node: Local Git53793
-Node: Pull requests and commits54892
-Node: Serving and saving source56198
-Node: Site rules56733
-Node: Site rules in the configuration56984
-Node: Cache and offline58724
-Node: Wayback fallback59919
-Node: Command line and agents60515
-Node: Dumping pages60837
-Node: Narrowing and paging output62693
-Node: Forms and controls63952
-Node: JSON output65586
-Node: Batches and the warm daemon67249
-Node: Exit codes69036
-Node: Agent practice70009
-Node: Configuration71014
-Node: File and precedence71233
-Node: Configuration tables72264
-Node: Environment variables76483
-Node: Keymaps78202
-Node: Customizing keys78373
-Node: Migrating from the old keys80139
-Node: Key index80773
-Node: Emacs integration87605
-Node: Concept index89679
+Node: Installing3022
+Node: Requirements3259
+Node: Packages and building4279
+Node: Installing the manuals5946
+Node: Shell completion7461
+Node: Running as root8000
+Node: Getting started8634
+Node: Opening pages and files10415
+Node: The open prompt10693
+Node: Path completion11834
+Node: File search12390
+Node: External finder13178
+Node: Loading and timing14022
+Node: Reading and navigation14848
+Node: Moving through a page15182
+Node: Reader and page view15961
+Node: Reading width16869
+Node: Page information17496
+Node: Multi-page articles17971
+Node: Live updates18511
+Node: Images and colors19034
+Node: Links and following20439
+Node: Tabs21946
+Node: History23294
+Node: History and resume position23533
+Node: Bookmarks24674
+Node: The start page25077
+Node: Private mode25632
+Node: Tour and read later26318
+Node: Search27375
+Node: Visual mode and copying28764
+Node: Export and capture30595
+Node: Org export30807
+Node: Org capture32205
+Node: Obsidian and Notion33716
+Node: Feeds36986
+Node: Forms38279
+Node: Page forms38557
+Node: Password managers39302
+Node: HTTP authentication40887
+Node: Single sign-on41879
+Node: Sessions and visible Chrome44548
+Node: Documents46040
+Node: Markdown and Org46229
+Node: Man pages47381
+Node: PDFs48208
+Node: EPUBs49189
+Node: Diffs and patches49848
+Node: Source50764
+Node: Source files51030
+Node: Go to definition52318
+Node: Local Git54458
+Node: Pull requests and commits55557
+Node: Serving and saving source56863
+Node: Site rules57398
+Node: Site rules in the configuration57649
+Node: Cache and offline59395
+Node: Wayback fallback60596
+Node: Command line and agents61192
+Node: Dumping pages61514
+Node: Narrowing and paging output63376
+Node: Forms and controls64635
+Node: JSON output66269
+Node: Batches and the warm daemon68042
+Node: Exit codes69829
+Node: Agent practice70802
+Node: Configuration71807
+Node: File and precedence72026
+Node: Configuration tables73057
+Node: Environment variables77276
+Node: Keymaps78995
+Node: Customizing keys79166
+Node: Migrating from the old keys80932
+Node: Key index81566
+Node: Emacs integration88398
+Node: Concept index90472
 
 End Tag Table
 

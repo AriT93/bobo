@@ -606,7 +606,7 @@ Use `$XDG_STATE_HOME/bobo/profile` if set. Keep the profile directory
 private. It contains session cookies. Sites may require a new sign-in
 after a move.
 
-## Markdown, Org, source, man page and PDF documents
+## Markdown, Org, source, man page, PDF and EPUB documents
 
 bobo shows Markdown and Org files as formatted pages. It shows the whole
 document, without Readability. `r` toggles the source text.
@@ -737,6 +737,22 @@ plain text with no links. macOS ships `mandoc`. On Debian, install the
 a man page extension, or the `application/x-troff-man` content type, open
 the same way.
 
+### EPUBs
+
+Open a local book with `bobo book.epub` or pass a URL ending in `.epub`
+or served as `application/epub+zip`. The file finder lists EPUBs. Local
+books resume from the last reading position.
+
+The reader shows the title, author and linked contents, then the chapters
+in spine order. It uses the EPUB 3 navigation document, the EPUB 2 NCX
+or the spine itself. Use `]]` and `[[` to jump between chapters. The
+status line shows the chapter count.
+
+bobo embeds archive images up to 10 MiB and skips remote images. Books
+are limited to 100 MiB. Font obfuscation is supported. Encrypted content
+requires a DRM-free copy. Use `-dump` with any output format or `-json`
+for the chapter count and language.
+
 ### PDFs
 
 bobo opens local PDF files and PDF URLs. It needs Poppler: `pdftotext`
@@ -799,7 +815,7 @@ bobo caches only `200` responses. It skips profile sessions, URLs with
 credentials, HTTP auth and form results. Forge pages fetched with a configured
 API token are never saved, and fetching one removes any earlier copy of that
 URL. Responses with `Cache-Control: no-store` are not saved either. Pages
-cached by an older bobo can be cleared with `-cache-purge`. Local files and PDFs are never cached. The cache keeps the newest pages
+cached by an older bobo can be cleared with `-cache-purge`. Local files, PDFs and EPUBs are never cached. The cache keeps the newest pages
 up to 200 MB. Set
 `max_size` under `[cache]` to change it.
 

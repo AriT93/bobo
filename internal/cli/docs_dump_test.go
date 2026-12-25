@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"archive/zip"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -139,5 +140,47 @@ func TestDumpFormatMdReturnsMarkdownSource(t *testing.T) {
 	json.Unmarshal([]byte(out), &got)
 	if got["markdown"] != src || got["doc_type"] != "markdown" {
 		t.Fatalf("json = %v", got)
+	}
+}
+
+func TestEPUBDump(t *testing.T) {
+	t.Setenv("BOBO_EXPORT_DIR", t.TempDir())
+	path := filepath.Join(t.TempDir(), "book.epub")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z := zip.NewWriter(file)
+	for name, data := range map[string]string{
+		"META-INF/container.xml": `<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>`,
+		"book.opf":               `<package><metadata><title>Waves</title><language>en</language></metadata><manifest><item id="a" href="a.xhtml"/></manifest><spine><itemref idref="a"/></spine></package>`,
+		"a.xhtml":                `<html><body><h2>Beach</h2><p>Blue water</p></body></html>`,
+	} {
+		w, err := z.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = w.Write([]byte(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"-json"}, {"-format", "md"}, {"-format", "html"}, {"-format", "plain"}, {"-format", "org"}, {"-format", "obsidian", "-vault", t.TempDir()}} {
+		flags := append([]string{"-dump", "-no-serve", "-chrome", "/missing/chrome"}, args...)
+		out, _, err := runCapture(t, append(flags, path)...)
+		if err != nil || !strings.Contains(out, "Blue water") {
+			t.Fatalf("%v: %v %s", args, err, out)
+		}
+		if args[0] == "-json" {
+			row := jsonLines(t, out)[0]
+			if row["doc_type"] != "epub" || row["chapters"] != float64(1) || row["language"] != "en" || row["title"] != "Waves" {
+				t.Fatal(row)
+			}
+		}
 	}
 }

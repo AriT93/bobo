@@ -116,7 +116,7 @@ type Browser struct {
 	tabID          uint64
 	documents      docs.Options
 	pdfLayout      atomic.Bool // overrides documents.PDFLayout; see SetPDFLayout
-	pdfNav         atomic.Pointer[pdfNavigation]
+	streamNav      atomic.Pointer[streamNavigation]
 	tab            context.Context
 	cancelTab      context.CancelFunc
 	cancelAlloc    context.CancelFunc
@@ -641,13 +641,13 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	runCtx, done := b.opContext(ctx, timeout)
 	defer done()
 
-	pdfNav := &pdfNavigation{ctx: runCtx, result: make(chan pdfResponse, 1)}
-	b.pdfNav.Store(pdfNav)
-	defer b.pdfNav.CompareAndSwap(pdfNav, nil)
+	streamNav := &streamNavigation{ctx: runCtx, result: make(chan streamResponse, 1)}
+	b.streamNav.Store(streamNav)
+	defer b.streamNav.CompareAndSwap(streamNav, nil)
 	_, navErr := chromedp.Run(runCtx, chromedp.Navigate(url))
-	if pdfNav.receiving.Load() {
+	if streamNav.receiving.Load() {
 		select {
-		case r := <-pdfNav.result:
+		case r := <-streamNav.result:
 			if r.err != nil {
 				return nil, r.err
 			}
@@ -655,7 +655,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 			if err != nil {
 				return nil, err
 			}
-			p, err := convertPDF(ctx, u, bytes.NewReader(r.body), b.docOptions(), start, r.status)
+			p, err := convertStream(ctx, r.kind, u, bytes.NewReader(r.body), b.docOptions(), start, r.status)
 			if p != nil {
 				p.CacheExcluded = b.Private() || u.User != nil
 				p.ServedCaptured = true
@@ -669,7 +669,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 			}
 			return p, err
 		case <-runCtx.Done():
-			return nil, fmt.Errorf("download PDF: %w", context.Cause(runCtx))
+			return nil, fmt.Errorf("download document: %w", context.Cause(runCtx))
 		}
 	}
 	if navErr != nil {
