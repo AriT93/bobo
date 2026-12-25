@@ -51,7 +51,7 @@ bobo reads web pages in a terminal. It loads each page in headless
 Chromium, so JavaScript runs, and then extracts the readable text with
 Readability. The result is the @dfn{reader view}. A second @dfn{page view}
 keeps navigation, link lists and form controls, which suits search results
-and index pages. Source code, Markdown, Org, PDF, diff and man-page
+and index pages. Source code, Markdown, Org, PDF, EPUB, diff and man-page
 documents each have a dedicated reader.
 
 bobo was built for a console laptop running Ubuntu Server on the Linux console,
@@ -1423,6 +1423,7 @@ require a new sign-in after a move.
 * Markdown and Org::
 * Man pages::
 * PDFs::
+* EPUBs::
 * Diffs and patches::
 @end menu
 
@@ -1502,6 +1503,20 @@ reflows by default. @option{-pdf-layout}, @env{BOBO_PDF_LAYOUT=true} or
 between the two while reading. @option{-pages N} or @option{-pages N-M} limits
 a dump to those pages. Scanned PDFs without a text layer show no text and need
 OCR first.
+
+@node EPUBs
+@section EPUBs
+@cindex EPUB
+
+Open a local @file{.epub} file or a URL ending in @file{.epub} or served
+as @code{application/epub+zip}. Local books resume where you stopped.
+The reader shows linked contents from the EPUB 3 navigation document,
+EPUB 2 NCX or spine. Use @kbd{]]} and @kbd{[[} to jump between chapters.
+The status line shows the chapter count.
+
+Books have a 100 MiB limit. Images up to 10 MiB come from the archive.
+Remote images are skipped. Font obfuscation is supported, but encrypted
+content requires a DRM-free copy. All dump formats work with EPUBs.
 
 @node Diffs and patches
 @section Diffs and patches
@@ -1749,7 +1764,7 @@ redacted response headers.
 
 A @code{[[site]]} table in the configuration file changes how one site loads.
 The first matching rule applies, and the status line shows @samp{[rule: @dots{}]}.
-Rules apply to web pages only, not to Markdown, Org or PDF documents. Set
+Rules apply to web pages only, not to Markdown, Org, PDF or EPUB documents. Set
 exactly one of @code{match} (a hostname, also matching subdomains) and
 @code{match_url} (a Go regular expression on the full URL).
 
@@ -1816,7 +1831,7 @@ Delete all cached pages and redirects and exit, useful after changing accounts.
 
 Only @code{200} responses are cached. bobo skips profile sessions, URLs with
 credentials, HTTP auth, form results, responses with @code{Cache-Control:
-no-store}, local files and PDFs. Forge pages fetched with an API token are
+no-store}, local files, PDFs and EPUBs. Forge pages fetched with an API token are
 never saved, and fetching one removes any earlier copy. The cache keeps the
 newest pages up to @code{max_size} (default 200 MB). The status line shows the
 age of a cached page. @option{-private} does not disable the cache.
@@ -1891,7 +1906,7 @@ A Web Clipper shaped note, created in the vault when one is configured.
 
 When the text is empty or wrong, @option{-format html} shows the DOM and helps
 choose a selector. Human-readable output removes terminal controls; raw HTML
-and source exports keep their bytes when redirected. Markdown, Org, PDF, man,
+and source exports keep their bytes when redirected. Markdown, Org, PDF, EPUB, man,
 source and diff documents are converted to formatted text and report
 @code{doc_type}.
 
@@ -2026,8 +2041,11 @@ Size and paging.
 @itemx source_lang
 @itemx pages
 For converted documents: @code{markdown}, @code{org}, @code{pdf},
-@code{source}, @code{man} or @code{diff}; the source language; the PDF page
+@code{epub}, @code{source}, @code{man} or @code{diff}; the source language; the PDF page
 count.
+@item chapters
+@itemx language
+For EPUBs, the chapter count and book language when available.
 @item cached
 @itemx fetched_at
 Present for disk cache hits.

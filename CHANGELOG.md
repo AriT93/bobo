@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Read local and remote EPUB books with linked contents, chapter navigation, embedded images and dump exports (#209)
+
 ### Changed
 
 - Mirror stable Forgejo releases to GitHub. New GitHub releases stay in draft until every signed release asset is uploaded and verified.

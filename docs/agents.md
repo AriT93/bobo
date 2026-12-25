@@ -3,7 +3,7 @@
 bobo renders a page as text in headless Chromium. Use it for pages that need
 JavaScript. For static pages, `curl` is faster (see `docs/agent-eval.md`).
 
-`git:` URLs can inspect local commits, ranges, file history and diffs in read-only mode. Prefer `-json`. `URL` can be a local file. Markdown, Org, PDF and source files and
+`git:` URLs can inspect local commits, ranges, file history and diffs in read-only mode. Prefer `-json`. `URL` can be a local file. Markdown, Org, PDF, EPUB and source files and
 URLs are converted to formatted text. JSON then has `doc_type`.
 `-select` and `-links-only` shorten the output. `-page` shows the page view.
 
@@ -71,7 +71,7 @@ ran. Read it to choose a `-select` selector. JSON has no HTML field.
   gaps.
 - `-wait-for CSS` waits for a selector, up to `-timeout`. It replaces the
   DOM stability wait, so `settled` is `true`. A timeout exits `3`. An
-  invalid selector exits `2`. For a PDF, bobo checks the converted text.
+  invalid selector exits `2`. For a PDF or EPUB, bobo checks the converted text.
 
 Neither `-links-only` nor `-select` works with `-format org`.
 
@@ -164,6 +164,8 @@ per line, in input order.
 | `feeds` | Array of `{"url", "title", "type"}` for RSS, Atom and JSON Feed links. `[]` when none. |
 | `doc_type` | `markdown`, `org`, `pdf`, `source`, `man` or `diff` for a converted document. Omitted for HTML. |
 | `source_lang` | Language of a source document, such as `go`. |
+| `chapters` | Number of readable EPUB chapters. |
+| `language` | EPUB language when supplied. |
 | `pages` | Total page count of a PDF, even with `-pages`. |
 | `cached` | Present only as `true` on a disk cache hit. |
 | `fetched_at` | Original capture time, UTC, RFC 3339. |
@@ -201,7 +203,7 @@ selection, so a Markdown chunk can be resolved using the JSON links.
 Paging works for plain, Markdown, HTML and JSON dumps. The cap must be
 positive and the offset nonnegative.
 
-## Documents and PDFs
+## Documents, PDFs and EPUBs
 
 A local `.md`, `.markdown`, `.mdown` or `.org` file is read without
 Chromium. A remote document is detected by its content type. Site rules
@@ -211,6 +213,8 @@ returns the original source.
 
 `man:NAME` and `man:NAME(SECTION)` dump a man page, as do local man page
 files. They need `mandoc` or `groff`; without either the dump exits `3`.
+
+EPUBs report `doc_type: "epub"`, `chapters` and the book language when available.
 
 PDFs add `doc_type: "pdf"` and `pages`, the total number of pages. Use
 `-pages N` or `-pages N-M` to limit extraction. Page markers keep the
@@ -241,8 +245,7 @@ load.
 
 HTML pages are cached as the captured DOM. Markdown, Org and source code
 documents fetched over http(s) are cached as source text and converted
-again. PDFs
-and local files are never cached. An offline miss exits `3` with
+again. PDFs, EPUBs and local files are never cached. An offline miss exits `3` with
 `not in cache`. Use `-no-cache` to turn off reads and writes. Profile
 sessions and HTTP-authenticated pages are excluded. A `-wait-for` reuses
 only a snapshot taken with the same selector.
