@@ -57,7 +57,7 @@ func TestContents(t *testing.T) {
 		if err != nil || m.Title != "Sea & Sky" || m.Byline != "Ada" || m.Language != "en" || m.Chapters != 2 {
 			t.Fatal(m, err)
 		}
-		for _, want := range []string{"<h2>" + tc.label + "</h2>", `id="chapter-1-note"`, `id="chapter-5-note"`, `href="#chapter-5-note"`, "missing or unsafe", "Sea &amp; Sky"} {
+		for _, want := range []string{`<h2 data-chapter="true">` + tc.label + "</h2>", `id="chapter-1-note"`, `id="chapter-5-note"`, `href="#chapter-5-note"`, "missing or unsafe", "Sea &amp; Sky"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("missing %q in %s", want, out)
 			}

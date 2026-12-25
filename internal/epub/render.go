@@ -37,8 +37,7 @@ func (b *book) render(opf string, pkg packageFile, meta docs.Meta) (string, docs
 	}
 	links := b.toc(opf, pkg)
 	for _, l := range links {
-		id, _, _ := strings.Cut(strings.TrimPrefix(l.target, "chapter-"), "-")
-		chapter := "chapter-" + id
+		chapter := l.chapter
 		if b.labels[chapter] == "" {
 			b.labels[chapter] = l.label
 		}
@@ -63,10 +62,10 @@ func (b *book) render(opf string, pkg packageFile, meta docs.Meta) (string, docs
 		if root == nil {
 			continue
 		}
-		heading := false
+		var heading *nethtml.Node
 		for n := range root.Descendants() {
-			if n.Type == nethtml.ElementNode && isHeading(n.Data) && text(n) != "" && !hidden(n) {
-				heading = true
+			if n.Type == nethtml.ElementNode && isHeading(n.Data) && !hidden(n) && text(n) != "" {
+				heading = n
 				if label == "" {
 					label = text(n)
 				}
@@ -76,12 +75,12 @@ func (b *book) render(opf string, pkg packageFile, meta docs.Meta) (string, docs
 		if label == "" {
 			label = path.Base(name)
 		}
-		fallback = append(fallback, link{id, label})
+		fallback = append(fallback, link{target: id, label: label})
 		fmt.Fprintf(&body, "<section id=%q>", id)
-		if !heading {
-			fmt.Fprintf(&body, "<h2>%s</h2>", html.EscapeString(label))
+		if heading == nil {
+			fmt.Fprintf(&body, `<h2 data-chapter="true">%s</h2>`, html.EscapeString(label))
 		}
-		b.content(&body, root, name, id)
+		b.content(&body, root, name, id, heading)
 		body.WriteString("</section>")
 		if body.Len() > maxTotal {
 			return "", meta, fmt.Errorf("EPUB output exceeds size limit")
@@ -116,7 +115,7 @@ func isHeading(tag string) bool {
 	return len(tag) == 2 && tag[0] == 'h' && tag[1] >= '1' && tag[1] <= '6'
 }
 
-func (b *book) content(out *strings.Builder, n *nethtml.Node, name, id string) {
+func (b *book) content(out *strings.Builder, n *nethtml.Node, name, id string, heading *nethtml.Node) {
 	if out.Len() > maxTotal {
 		return
 	}
@@ -141,6 +140,9 @@ func (b *book) content(out *strings.Builder, n *nethtml.Node, name, id string) {
 		tag = "span"
 	}
 	out.WriteString("<" + tag)
+	if n == heading {
+		out.WriteString(` data-chapter="true"`)
+	}
 	if anchor := attr(n, "id"); anchor != "" {
 		fmt.Fprintf(out, ` id="%s-%s"`, id, html.EscapeString(anchor))
 	}
@@ -157,7 +159,7 @@ func (b *book) content(out *strings.Builder, n *nethtml.Node, name, id string) {
 	}
 	out.WriteString(">")
 	for child := range n.ChildNodes() {
-		b.content(out, child, name, id)
+		b.content(out, child, name, id, heading)
 	}
 	if tag != "br" && tag != "hr" {
 		out.WriteString("</" + tag + ">")

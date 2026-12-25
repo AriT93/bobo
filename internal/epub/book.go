@@ -80,7 +80,7 @@ func validPath(name string) bool {
 
 func resolve(base, href string) (string, string) {
 	u, err := url.Parse(href)
-	if href == "" || err != nil || u.Scheme != "" || u.Host != "" || path.IsAbs(u.Path) {
+	if href == "" || strings.HasPrefix(href, "//") || err != nil || u.Scheme != "" || u.Host != "" || path.IsAbs(u.Path) {
 		return "", ""
 	}
 	name := base
@@ -174,13 +174,18 @@ func (b *book) load() (string, packageFile, error) {
 		fonts := map[string]bool{}
 		for _, i := range pkg.Items {
 			name, _ := resolve(opf, i.Href)
-			fonts[name] = strings.HasPrefix(i.Type, "font/") || strings.Contains(i.Type, "font") || strings.Contains(i.Type, "opentype")
+			switch i.Type {
+			case "application/font-sfnt", "application/font-woff", "application/vnd.ms-opentype", "application/x-font-ttf", "application/x-font-opentype":
+				fonts[name] = true
+			default:
+				fonts[name] = strings.HasPrefix(i.Type, "font/")
+			}
 		}
 		for _, e := range list.Entries {
 			name, _ := resolve("", e.Reference.URI)
 			switch e.Method.Algorithm {
 			case "http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC":
-				if name != "" && path.Clean(name) == name && fonts[name] {
+				if name != "" && fonts[name] {
 					continue
 				}
 			}

@@ -55,11 +55,12 @@ type Result struct {
 	Byline string
 	Mode   Mode // the mode actually used, after any fallback
 	// DocType is the source document type; docs.HTML for web pages.
-	DocType docs.Kind
-	Pages   int // total pages for a PDF
-	parsed  *Parsed
-	root    *html.Node
-	keep    func(*html.Node) bool
+	DocType  docs.Kind
+	Pages    int // total pages for a PDF
+	Chapters int // EPUB chapters
+	parsed   *Parsed
+	root     *html.Node
+	keep     func(*html.Node) bool
 }
 
 // Metadata describes the source page, regardless of the rendered view.
@@ -317,6 +318,7 @@ func (p *Parsed) render(mode Mode, opts render.Options) *Result {
 
 func (p *Parsed) result(root *html.Node, opts render.Options, title, byline string, mode Mode) *Result {
 	opts.PDF = p.info.Kind == docs.PDF
+	opts.EPUB = p.info.Kind == docs.EPUB
 	doc := render.Render(root, opts)
 	if p.info.Kind == docs.Diff {
 		for k, v := range doc.Anchors {
@@ -330,7 +332,7 @@ func (p *Parsed) result(root *html.Node, opts render.Options, title, byline stri
 		slices.Sort(doc.FileLines)
 		slices.Sort(doc.HunkLines)
 	}
-	return &Result{Doc: doc, Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep, DocType: p.info.Kind, Pages: p.info.Meta.Pages}
+	return &Result{Doc: doc, Title: title, Byline: byline, Mode: mode, Pagination: p.pagination, HeadLinks: p.headLinks, parsed: p, root: root, keep: opts.Keep, DocType: p.info.Kind, Pages: p.info.Meta.Pages, Chapters: p.info.Meta.Chapters}
 }
 
 // Selector is a compiled CSS selector for RenderSelect.

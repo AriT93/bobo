@@ -52,8 +52,8 @@ func LocalDocumentWithOptions(ctx context.Context, rawURL string, opts docs.Opti
 	}
 	start := time.Now()
 	u.Fragment = ""
-	if kind == docs.PDF {
-		p, err := loadLocalPDF(ctx, u, opts, start)
+	if kind == docs.PDF || kind == docs.EPUB {
+		p, err := loadLocalDocument(ctx, kind, u, opts, start)
 		return p, true, err
 	}
 	f, err := os.Open(filepath.FromSlash(u.Path))
@@ -414,7 +414,7 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 	defer stop()
 	res, err := chromedp.Call(bctx, network.GetResponseBody, network.GetResponseBodyParams{RequestID: resp.id})
 	body := res.Body
-	if (err != nil || len(body) == 0) && kind != docs.PDF {
+	if (err != nil || len(body) == 0) && kind != docs.PDF && kind != docs.EPUB {
 		text, terr := chromedp.Run(bctx, chromedp.Evaluate[string](`(() => { const pre = document.querySelector("body > pre"); return pre ? pre.textContent : (document.body ? document.body.innerText : "") })()`))
 		if terr == nil {
 			body, err = []byte(text), nil
@@ -448,8 +448,8 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 		return nil, err
 	}
 	var conv *Page
-	if kind == docs.PDF {
-		conv, err = convertPDF(ctx, u, bytes.NewReader(body), b.docOptions(), time.Now(), p.HTTPStatus)
+	if kind == docs.PDF || kind == docs.EPUB {
+		conv, err = convertStream(ctx, kind, u, bytes.NewReader(body), b.docOptions(), time.Now(), p.HTTPStatus)
 	} else {
 		conv, err = convertPage(kind, body, u)
 	}

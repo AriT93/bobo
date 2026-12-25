@@ -14,8 +14,8 @@ import (
 )
 
 func servedSourceText(p *browser.Page) string {
-	if p.Doc.Kind == docs.PDF {
-		return fmt.Sprintf("[binary PDF response, %d bytes shown at most]\n", len(p.ServedSource))
+	if p.Doc.Kind == docs.PDF || p.Doc.Kind == docs.EPUB {
+		return fmt.Sprintf("[binary %s response, %d bytes shown at most]\n", strings.ToUpper(p.Doc.Kind.String()), len(p.ServedSource))
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "HTTP %d\n", p.HTTPStatus)

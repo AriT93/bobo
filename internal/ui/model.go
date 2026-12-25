@@ -1667,7 +1667,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus("served source unavailable; showing captured DOM", true)
 		case msg.fill && msg.reload:
 			m.setStatus("form updated, not submitted", false)
-		case msg.entry.page.Doc.Kind == docs.PDF:
+		case msg.entry.page.Doc.Kind == docs.PDF || msg.entry.page.Doc.Kind == docs.EPUB:
 			m.setStatus(resumed, false)
 			resumed = ""
 		case msg.entry.page.Doc.Kind == docs.HTML && botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
@@ -2331,8 +2331,11 @@ func (m Model) View() tea.View {
 		if repo := m.localGitStatus(); repo != "" {
 			left = repo + " · " + left
 		}
-		if m.cur != nil && m.cur.res != nil && m.cur.res.DocType == docs.PDF && !m.statusErr {
+		if m.cur != nil && m.cur.res != nil && (m.cur.res.DocType == docs.PDF || m.cur.res.DocType == docs.EPUB) && !m.statusErr {
 			pages := fmt.Sprintf("PDF · %d pages", m.cur.res.Pages)
+			if m.cur.res.DocType == docs.EPUB {
+				pages = fmt.Sprintf("EPUB · %d chapters", m.cur.res.Chapters)
+			}
 			if left != "" {
 				pages += " · " + left
 			}

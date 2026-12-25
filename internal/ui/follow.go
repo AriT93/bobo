@@ -31,8 +31,8 @@ const (
 )
 
 func (m *Model) followPage(direction pageDirection, origin int) tea.Cmd {
-	if m.cur != nil && m.cur.res.DocType == docs.PDF {
-		m.jumpPDFPage(direction, origin)
+	if m.cur != nil && (m.cur.res.DocType == docs.PDF || m.cur.res.DocType == docs.EPUB) {
+		m.jumpPageHeading(direction, origin)
 		return nil
 	}
 	if m.cur != nil && m.cur.res.DocType == docs.Diff {
@@ -87,7 +87,7 @@ func (m *Model) jumpDiff(direction pageDirection, target diffTarget) {
 	m.vp.SetYOffset(next + header)
 }
 
-func (m *Model) jumpPDFPage(direction pageDirection, origin int) {
+func (m *Model) jumpPageHeading(direction pageDirection, origin int) {
 	headings := m.cur.res.PageHeadings
 	header := m.headerLines()
 	y := origin - header

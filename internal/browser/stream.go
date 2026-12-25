@@ -21,26 +21,28 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/AriT93/bobo/internal/docs"
+	_ "github.com/AriT93/bobo/internal/epub"
 	"github.com/AriT93/bobo/internal/pdf"
 )
 
-type pdfNavigation struct {
+type streamNavigation struct {
 	ctx       context.Context
 	request   atomic.Pointer[fetch.EventRequestPaused]
 	receiving atomic.Bool
-	result    chan pdfResponse
+	result    chan streamResponse
 }
 
-type pdfResponse struct {
+type streamResponse struct {
+	kind   docs.Kind
 	url    string
 	status int
 	body   []byte
 	err    error
 }
 
-func loadLocalPDF(ctx context.Context, u *url.URL, opts docs.Options, start time.Time) (*Page, error) {
+func loadLocalDocument(ctx context.Context, kind docs.Kind, u *url.URL, opts docs.Options, start time.Time) (*Page, error) {
 	if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
-		return nil, fmt.Errorf("PDF file URL must refer to a local path")
+		return nil, fmt.Errorf("%s file URL must refer to a local path", kind)
 	}
 	name := filepath.FromSlash(u.Path)
 	info, err := os.Stat(name)
@@ -48,21 +50,21 @@ func loadLocalPDF(ctx context.Context, u *url.URL, opts docs.Options, start time
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("PDF input is not a regular file")
+		return nil, fmt.Errorf("%s input is not a regular file", kind)
 	}
-	if info.Size() > pdf.MaxBytes {
-		return nil, pdf.ErrTooLarge
+	if info.Size() > docs.MaxSize(kind) {
+		return nil, streamTooLarge(kind)
 	}
 	file, err := os.Open(name)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
-	return convertPDF(ctx, u, file, opts, start, 0)
+	return convertStream(ctx, kind, u, file, opts, start, 0)
 }
 
-func convertPDF(ctx context.Context, u *url.URL, body io.Reader, opts docs.Options, start time.Time, status int) (*Page, error) {
-	content, info, err := docs.LoadStream(ctx, docs.PDF, body, u, opts)
+func convertStream(ctx context.Context, kind docs.Kind, u *url.URL, body io.Reader, opts docs.Options, start time.Time, status int) (*Page, error) {
+	content, info, err := docs.LoadStream(ctx, kind, body, u, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -76,8 +78,8 @@ func convertPDF(ctx context.Context, u *url.URL, body io.Reader, opts docs.Optio
 	}, nil
 }
 
-func (b *Browser) pdfPause(e *fetch.EventRequestPaused, params *fetch.ContinueRequestParams) bool {
-	nav := b.pdfNav.Load()
+func (b *Browser) streamPause(e *fetch.EventRequestPaused, params *fetch.ContinueRequestParams) bool {
+	nav := b.streamNav.Load()
 	if nav == nil || e.Request == nil || e.ResourceType != network.ResourceTypeDocument ||
 		string(e.FrameID) != string(chromedp.FromContext(b.tab).Target.TargetID) ||
 		normOrigin(e.Request.URL) == "" {
@@ -102,14 +104,18 @@ func (b *Browser) pdfPause(e *fetch.EventRequestPaused, params *fetch.ContinueRe
 			break
 		}
 	}
-	if docs.Detect(e.Request.URL, mimeType) != docs.PDF && docs.ByExtension(e.Request.URL) != docs.PDF {
+	kind := docs.Detect(e.Request.URL, mimeType)
+	if kind != docs.PDF && kind != docs.EPUB {
+		kind = docs.ByExtension(e.Request.URL)
+	}
+	if kind != docs.PDF && kind != docs.EPUB {
 		return false
 	}
 	if !nav.receiving.CompareAndSwap(false, true) {
 		return false
 	}
-	body, err := b.readPDFResponse(nav.ctx, e)
-	nav.result <- pdfResponse{url: e.Request.URL, status: int(e.ResponseStatusCode), body: body, err: err}
+	body, err := b.readStreamResponse(nav.ctx, e, kind)
+	nav.result <- streamResponse{kind: kind, url: e.Request.URL, status: int(e.ResponseStatusCode), body: body, err: err}
 	if err != nil {
 		_, _ = chromedp.Call(b.tab, fetch.FailRequest, fetch.FailRequestParams{
 			RequestID: e.RequestID, ErrorReason: network.ErrorReasonAborted,
@@ -117,7 +123,7 @@ func (b *Browser) pdfPause(e *fetch.EventRequestPaused, params *fetch.ContinueRe
 		return true
 	}
 
-	// Chromium keeps the navigation and its cookies. The in-memory PDF goes to
+	// Chromium keeps the navigation and its cookies. The in-memory document goes to
 	// the converter, while an inert document keeps the tab out of download mode.
 	headers := []*fetch.HeaderEntry{
 		{Name: "Content-Type", Value: "text/html; charset=utf-8"},
@@ -135,17 +141,17 @@ func (b *Browser) pdfPause(e *fetch.EventRequestPaused, params *fetch.ContinueRe
 	return true
 }
 
-func (b *Browser) readPDFResponse(ctx context.Context, e *fetch.EventRequestPaused) ([]byte, error) {
+func (b *Browser) readStreamResponse(ctx context.Context, e *fetch.EventRequestPaused, kind docs.Kind) ([]byte, error) {
 	for _, h := range e.ResponseHeaders {
 		if strings.EqualFold(h.Name, "Content-Length") {
-			if n, _ := strconv.ParseInt(h.Value, 10, 64); n > pdf.MaxBytes {
-				return nil, pdf.ErrTooLarge
+			if n, _ := strconv.ParseInt(h.Value, 10, 64); n > docs.MaxSize(kind) {
+				return nil, streamTooLarge(kind)
 			}
 		}
 	}
 	stream, err := chromedp.Call(ctx, fetch.TakeResponseBodyAsStream, fetch.TakeResponseBodyAsStreamParams{RequestID: e.RequestID})
 	if err != nil {
-		return nil, fmt.Errorf("open PDF response stream: %w", err)
+		return nil, fmt.Errorf("open %s response stream: %w", kind, err)
 	}
 	defer func() {
 		closeCtx, cancel := context.WithTimeout(b.tab, time.Second)
@@ -156,14 +162,21 @@ func (b *Browser) readPDFResponse(ctx context.Context, e *fetch.EventRequestPaus
 	for {
 		chunk, err := chromedp.Call(ctx, cdio.Read, cdio.ReadParams{Handle: stream.Stream, Size: 256 << 10})
 		if err != nil {
-			return nil, fmt.Errorf("read PDF response: %w", err)
+			return nil, fmt.Errorf("read %s response: %w", kind, err)
 		}
-		if body.Len()+len(chunk.Data) > pdf.MaxBytes {
-			return nil, pdf.ErrTooLarge
+		if int64(body.Len()+len(chunk.Data)) > docs.MaxSize(kind) {
+			return nil, streamTooLarge(kind)
 		}
 		body.Write(chunk.Data)
 		if chunk.EOF {
 			return body.Bytes(), nil
 		}
 	}
+}
+
+func streamTooLarge(kind docs.Kind) error {
+	if kind == docs.PDF {
+		return pdf.ErrTooLarge
+	}
+	return ErrTooLarge
 }

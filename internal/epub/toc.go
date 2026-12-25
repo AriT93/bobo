@@ -8,7 +8,7 @@ import (
 	"golang.org/x/net/html"
 )
 
-type link struct{ target, label string }
+type link struct{ chapter, target, label string }
 
 func attr(n *html.Node, key string) string {
 	for _, a := range n.Attr {
@@ -38,12 +38,17 @@ func (b *book) document(name string) (*html.Node, error) {
 }
 
 func (b *book) target(base, href string) string {
+	return b.tocLink(base, href, "").target
+}
+
+func (b *book) tocLink(base, href, label string) link {
 	name, fragment := resolve(base, href)
-	id := b.chapters[name]
+	chapter := b.chapters[name]
+	id := chapter
 	if id != "" && fragment != "" {
 		id += "-" + fragment
 	}
-	return id
+	return link{chapter: chapter, target: id, label: label}
 }
 
 func (b *book) nav(name string) []link {
@@ -63,7 +68,7 @@ func (b *book) nav(name string) []link {
 		}
 		for a := range n.Descendants() {
 			if a.Type == html.ElementNode && a.Data == "a" {
-				links = append(links, link{b.target(name, attr(a, "href")), text(a)})
+				links = append(links, b.tocLink(name, attr(a, "href"), text(a)))
 			}
 		}
 		break
@@ -91,7 +96,7 @@ func (b *book) ncx(name string) []link {
 	var walk func([]point)
 	walk = func(points []point) {
 		for _, p := range points {
-			links = append(links, link{b.target(name, p.Content.Src), strings.TrimSpace(p.Label)})
+			links = append(links, b.tocLink(name, p.Content.Src, strings.TrimSpace(p.Label)))
 			walk(p.Children)
 		}
 	}

@@ -29,7 +29,7 @@ type Doc struct {
 	Lines        []string // styled lines (ANSI when Options.Color)
 	Plain        []string // the same lines without styling, for search
 	Links        []Link   // Links[i].N == i+1
-	PageHeadings []int    // PDF page heading line indexes
+	PageHeadings []int    // PDF page or EPUB chapter heading line indexes
 	FileLines    []int
 	HunkLines    []int
 	// Anchors maps a fragment name to the first line at or after its
@@ -67,7 +67,8 @@ type Options struct {
 	// TableWidth lets interactive tables use space to the right of the text
 	// column. Zero keeps tables within Width and allows the per-row fallback.
 	TableWidth     int
-	Org            bool                 // emit Org headings, lists, blocks, and inline links
+	Org            bool // emit Org headings, lists, blocks, and inline links
+	EPUB           bool
 	PDF            bool                 // preserve PDF page headings and links in layout blocks
 	Document       bool                 // rich Markdown or Org reader view
 	Profile        colorprofile.Profile // syntax highlighting palette
@@ -408,7 +409,7 @@ func (b *builder) walkNode(n *html.Node) {
 	pushed := 0
 	switch n.DataAtom {
 	case atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
-		if b.opts.PDF && n.DataAtom == atom.H2 && !b.muted() {
+		if (b.opts.PDF && n.DataAtom == atom.H2 || b.opts.EPUB && hasAttr(n, "data-chapter")) && !b.muted() {
 			b.doc.PageHeadings = append(b.doc.PageHeadings, len(b.doc.Plain))
 		}
 		level := int(n.Data[1] - '0')
@@ -1069,7 +1070,7 @@ func (b *builder) imageSource(n *html.Node) string {
 	}
 	for _, c := range cands {
 		c = strings.TrimSpace(c)
-		if c == "" || (strings.HasPrefix(c, "data:") && len(c) < 200) {
+		if c == "" || (!b.opts.EPUB && strings.HasPrefix(c, "data:") && len(c) < 200) {
 			continue
 		}
 		if strings.HasPrefix(c, "data:image/") {
