@@ -116,7 +116,7 @@ type Browser struct {
 	tabID          uint64
 	documents      docs.Options
 	pdfLayout      atomic.Bool // overrides documents.PDFLayout; see SetPDFLayout
-	pdfNav         atomic.Pointer[pdfNavigation]
+	documentNav    atomic.Pointer[documentNavigation]
 	tab            context.Context
 	cancelTab      context.CancelFunc
 	cancelAlloc    context.CancelFunc
@@ -641,19 +641,30 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	runCtx, done := b.opContext(ctx, timeout)
 	defer done()
 
-	pdfNav := &pdfNavigation{ctx: runCtx, result: make(chan pdfResponse, 1)}
-	b.pdfNav.Store(pdfNav)
-	defer b.pdfNav.CompareAndSwap(pdfNav, nil)
+	documentNav := &documentNavigation{ctx: runCtx, result: make(chan documentResponse, 1)}
+	b.documentNav.Store(documentNav)
+	defer b.documentNav.CompareAndSwap(documentNav, nil)
 	_, navErr := chromedp.Run(runCtx, chromedp.Navigate(url))
-	if pdfNav.receiving.Load() {
+	if documentNav.receiving.Load() {
 		select {
-		case r := <-pdfNav.result:
+		case r := <-documentNav.result:
 			if r.err != nil {
 				return nil, r.err
 			}
 			u, err := neturl.Parse(r.url)
 			if err != nil {
 				return nil, err
+			}
+			if r.kind == docs.Image {
+				p, err := imagePage(r.body, u, r.media)
+				if p != nil {
+					p.HTTPStatus = r.status
+					p.Elapsed = time.Since(start)
+					p.FetchedAt = time.Now().UTC()
+					p.ResponseHeaders = b.nav.response().headers
+					p.CacheExcluded = b.Private() || u.User != nil
+				}
+				return p, err
 			}
 			p, err := convertPDF(ctx, u, bytes.NewReader(r.body), b.docOptions(), start, r.status)
 			if p != nil {
@@ -669,7 +680,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 			}
 			return p, err
 		case <-runCtx.Done():
-			return nil, fmt.Errorf("download PDF: %w", context.Cause(runCtx))
+			return nil, fmt.Errorf("download document: %w", context.Cause(runCtx))
 		}
 	}
 	if navErr != nil {

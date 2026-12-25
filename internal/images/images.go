@@ -51,6 +51,7 @@ type Image struct {
 
 // Fetcher downloads images.
 type Fetcher struct {
+	Rasterize func(context.Context, []byte) ([]byte, error)
 	Client    *http.Client
 	UserAgent string
 }
@@ -68,6 +69,35 @@ func (f *Fetcher) GetFit(ctx context.Context, src, referer string, maxW, maxH in
 	if err != nil {
 		return nil, err
 	}
+	_, _, svg := SVGSize(raw)
+	return f.prepare(ctx, Picture{Data: raw, SVG: svg}, maxW, maxH, false)
+}
+
+// Picture is the bounded original of a directly opened image.
+type Picture struct {
+	Data []byte
+	SVG  bool
+}
+
+func (f *Fetcher) Display(ctx context.Context, p Picture) (*Image, error) {
+	return f.prepare(ctx, p, 0, 0, true)
+}
+
+func (f *Fetcher) prepare(ctx context.Context, p Picture, maxW, maxH int, direct bool) (*Image, error) {
+	raw := p.Data
+	if len(raw) > MaxBytes {
+		return nil, errors.New("image too large")
+	}
+	if p.SVG {
+		if f.Rasterize == nil {
+			return nil, errors.New("SVG rasterizer unavailable")
+		}
+		var err error
+		raw, err = f.Rasterize(ctx, raw)
+		if err != nil {
+			return nil, err
+		}
+	}
 	config, _, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil {
 		return nil, fmt.Errorf("decode config: %w", err)
@@ -79,7 +109,7 @@ func (f *Fetcher) GetFit(ctx context.Context, src, referer string, maxW, maxH in
 	if err != nil {
 		return nil, fmt.Errorf("decode: %w", err)
 	}
-	return PrepareFit(img, maxW, maxH)
+	return prepareFit(img, maxW, maxH, direct)
 }
 
 // Prepare downscales img to at most maxW pixels wide and encodes PNG.
@@ -90,9 +120,12 @@ func Prepare(img image.Image, maxW int) (*Image, error) {
 // PrepareFit scales to the target pixel area and progressively reduces the
 // raster until its PNG encoding is under MaxEncodedBytes.
 func PrepareFit(img image.Image, maxW, maxH int) (*Image, error) {
+	return prepareFit(img, maxW, maxH, false)
+}
+func prepareFit(img image.Image, maxW, maxH int, direct bool) (*Image, error) {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
-	if w < MinSide || h < MinSide {
+	if !direct && (w < MinSide || h < MinSide) {
 		return nil, ErrTooSmall
 	}
 	if maxW > 0 && w > maxW || maxH > 0 && h > maxH {

@@ -24,14 +24,16 @@ import (
 	"github.com/AriT93/bobo/internal/pdf"
 )
 
-type pdfNavigation struct {
+type documentNavigation struct {
 	ctx       context.Context
 	request   atomic.Pointer[fetch.EventRequestPaused]
 	receiving atomic.Bool
-	result    chan pdfResponse
+	result    chan documentResponse
 }
 
-type pdfResponse struct {
+type documentResponse struct {
+	kind   docs.Kind
+	media  string
 	url    string
 	status int
 	body   []byte
@@ -76,8 +78,8 @@ func convertPDF(ctx context.Context, u *url.URL, body io.Reader, opts docs.Optio
 	}, nil
 }
 
-func (b *Browser) pdfPause(e *fetch.EventRequestPaused, params *fetch.ContinueRequestParams) bool {
-	nav := b.pdfNav.Load()
+func (b *Browser) documentPause(e *fetch.EventRequestPaused, params *fetch.ContinueRequestParams) bool {
+	nav := b.documentNav.Load()
 	if nav == nil || e.Request == nil || e.ResourceType != network.ResourceTypeDocument ||
 		string(e.FrameID) != string(chromedp.FromContext(b.tab).Target.TargetID) ||
 		normOrigin(e.Request.URL) == "" {
@@ -102,14 +104,18 @@ func (b *Browser) pdfPause(e *fetch.EventRequestPaused, params *fetch.ContinueRe
 			break
 		}
 	}
-	if docs.Detect(e.Request.URL, mimeType) != docs.PDF && docs.ByExtension(e.Request.URL) != docs.PDF {
+	kind := docs.Detect(e.Request.URL, mimeType)
+	if kind != docs.Image && docs.ByExtension(e.Request.URL) == docs.PDF {
+		kind = docs.PDF
+	}
+	if kind != docs.PDF && kind != docs.Image {
 		return false
 	}
 	if !nav.receiving.CompareAndSwap(false, true) {
 		return false
 	}
-	body, err := b.readPDFResponse(nav.ctx, e)
-	nav.result <- pdfResponse{url: e.Request.URL, status: int(e.ResponseStatusCode), body: body, err: err}
+	body, err := b.readDocumentResponse(nav.ctx, e, kind)
+	nav.result <- documentResponse{kind: kind, media: mimeType, url: e.Request.URL, status: int(e.ResponseStatusCode), body: body, err: err}
 	if err != nil {
 		_, _ = chromedp.Call(b.tab, fetch.FailRequest, fetch.FailRequestParams{
 			RequestID: e.RequestID, ErrorReason: network.ErrorReasonAborted,
@@ -117,7 +123,7 @@ func (b *Browser) pdfPause(e *fetch.EventRequestPaused, params *fetch.ContinueRe
 		return true
 	}
 
-	// Chromium keeps the navigation and its cookies. The in-memory PDF goes to
+	// Chromium keeps the navigation and its cookies. The in-memory document goes to
 	// the converter, while an inert document keeps the tab out of download mode.
 	headers := []*fetch.HeaderEntry{
 		{Name: "Content-Type", Value: "text/html; charset=utf-8"},
@@ -135,17 +141,22 @@ func (b *Browser) pdfPause(e *fetch.EventRequestPaused, params *fetch.ContinueRe
 	return true
 }
 
-func (b *Browser) readPDFResponse(ctx context.Context, e *fetch.EventRequestPaused) ([]byte, error) {
+func (b *Browser) readDocumentResponse(ctx context.Context, e *fetch.EventRequestPaused, kind docs.Kind) ([]byte, error) {
+	limit := docs.MaxSize(kind)
+	tooLarge := ErrTooLarge
+	if kind == docs.PDF {
+		tooLarge = pdf.ErrTooLarge
+	}
 	for _, h := range e.ResponseHeaders {
 		if strings.EqualFold(h.Name, "Content-Length") {
-			if n, _ := strconv.ParseInt(h.Value, 10, 64); n > pdf.MaxBytes {
-				return nil, pdf.ErrTooLarge
+			if n, _ := strconv.ParseInt(h.Value, 10, 64); n > limit {
+				return nil, tooLarge
 			}
 		}
 	}
 	stream, err := chromedp.Call(ctx, fetch.TakeResponseBodyAsStream, fetch.TakeResponseBodyAsStreamParams{RequestID: e.RequestID})
 	if err != nil {
-		return nil, fmt.Errorf("open PDF response stream: %w", err)
+		return nil, fmt.Errorf("open document response stream: %w", err)
 	}
 	defer func() {
 		closeCtx, cancel := context.WithTimeout(b.tab, time.Second)
@@ -156,10 +167,10 @@ func (b *Browser) readPDFResponse(ctx context.Context, e *fetch.EventRequestPaus
 	for {
 		chunk, err := chromedp.Call(ctx, cdio.Read, cdio.ReadParams{Handle: stream.Stream, Size: 256 << 10})
 		if err != nil {
-			return nil, fmt.Errorf("read PDF response: %w", err)
+			return nil, fmt.Errorf("read document response: %w", err)
 		}
-		if body.Len()+len(chunk.Data) > pdf.MaxBytes {
-			return nil, pdf.ErrTooLarge
+		if int64(body.Len()+len(chunk.Data)) > limit {
+			return nil, tooLarge
 		}
 		body.Write(chunk.Data)
 		if chunk.EOF {

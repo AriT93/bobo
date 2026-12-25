@@ -123,7 +123,7 @@ func (b *Browser) resume(e *fetch.EventRequestPaused) {
 		}
 	}
 	params := fetch.ContinueRequestParams{RequestID: e.RequestID}
-	if !b.pdfPause(e, &params) {
+	if !b.documentPause(e, &params) {
 		_, _ = chromedp.Call(b.tab, fetch.ContinueRequest, params)
 	}
 }
