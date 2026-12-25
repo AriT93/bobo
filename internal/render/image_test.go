@@ -21,9 +21,12 @@ func TestImageRefsAndFallback(t *testing.T) {
 	base, _ := url.Parse("https://ex.test/a/")
 	doc := parse(t, `<p>x</p><img src="i.png" alt="cat">`+
 		`<img src="data:image/gif;base64,R0lGOD" data-src="/lazy.jpg" alt="lazy">`+
+		`<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" data-src="/lazy-svg.jpg" alt="svg placeholder">`+
+		`<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'/%3E" alt="inline svg">`+
 		`<img srcset="/s1.png 1x, /s2.png 2x">`)
 	d := Render(doc, Options{Width: 60, Base: base})
-	want := []string{"https://ex.test/a/i.png", "https://ex.test/lazy.jpg", "https://ex.test/s1.png"}
+	want := []string{"https://ex.test/a/i.png", "https://ex.test/lazy.jpg", "https://ex.test/lazy-svg.jpg",
+		"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'/%3E", "https://ex.test/s1.png"}
 	if len(d.Images) != len(want) {
 		t.Fatalf("images: %+v", d.Images)
 	}

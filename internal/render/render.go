@@ -1067,9 +1067,18 @@ func (b *builder) imageSource(n *html.Node) string {
 			cands = append(cands, f[0])
 		}
 	}
+	var tinySVG string
 	for _, c := range cands {
 		c = strings.TrimSpace(c)
-		if c == "" || (strings.HasPrefix(c, "data:") && len(c) < 200 && !strings.HasPrefix(c, "data:image/svg+xml")) {
+		if c == "" {
+			continue
+		}
+		if strings.HasPrefix(c, "data:") && len(c) < 200 {
+			// A short inline SVG is kept only when the element has no
+			// other source; otherwise it is a lazy-load placeholder.
+			if tinySVG == "" && strings.HasPrefix(c, "data:image/svg+xml") {
+				tinySVG = c
+			}
 			continue
 		}
 		if strings.HasPrefix(c, "data:image/") {
@@ -1086,7 +1095,7 @@ func (b *builder) imageSource(n *html.Node) string {
 			return u.String()
 		}
 	}
-	return ""
+	return tinySVG
 }
 
 // imageBlock emits pre-rendered image lines as their own block. The plain
