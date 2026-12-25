@@ -97,3 +97,9 @@ func TestMarkdownHeadingAndRawHTML(t *testing.T) {
 		}
 	}
 }
+
+func TestEPUBDetection(t *testing.T) {
+	if Detect("download", "application/epub+zip") != EPUB || Detect("https://example.com/book.EPUB?q=1", "application/octet-stream") != EPUB || !ReadableFilename("book.epub") || MaxSize(EPUB) != 100<<20 || EPUB.String() != "epub" {
+		t.Fatal("EPUB detection failed")
+	}
+}
