@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
+	"errors"
 	"os"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 
+	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/images"
 	"github.com/AriT93/bobo/internal/kitty"
 	"github.com/AriT93/bobo/internal/render"
@@ -55,6 +57,7 @@ type imageMsg struct {
 }
 
 type imgEntry struct {
+	picture    *images.Picture
 	tabID      uint64
 	cancel     context.CancelFunc
 	used       uint64
@@ -199,10 +202,37 @@ func (s *imageState) fn(maxRows int, page string) render.ImageFunc {
 
 // fetches starts downloads for images on the page not yet requested.
 func (s *imageState) fetches(refs []render.ImageRef, referer string, maxPx int) tea.Cmd {
-	return s.fetchesForTab(refs, referer, maxPx, 0)
+	return s.fetchesForTab(refs, referer, maxPx, 0, nil, *s.fetcher)
 }
 
-func (s *imageState) fetchesForTab(refs []render.ImageRef, referer string, maxPx int, tabID uint64) tea.Cmd {
+func (m Model) fetchImages(e *entry, tabID uint64) tea.Cmd {
+	f := *m.img.fetcher
+	if f.Rasterize == nil {
+		loader, start := m.rootLoader, m.cfg.StartLoader
+		f.Rasterize = func(ctx context.Context, data []byte) ([]byte, error) {
+			active := loader
+			if active == nil && start != nil {
+				var err error
+				active, err = start()
+				if err != nil {
+					return nil, err
+				}
+			}
+			if live, ok := active.(BrowserLoader); ok && live.B != nil {
+				return live.B.RasterizeSVG(ctx, data)
+			}
+			return nil, errors.New("SVG rasterizer unavailable")
+		}
+	}
+	refs := e.res.Images
+	picture := e.page.Doc.Meta.Picture
+	if e.page.Doc.Kind == docs.Image && picture == nil {
+		refs = nil
+	}
+	return m.img.fetchesForTab(refs, e.url, max(m.textWidth(), m.width)*m.img.cellW, tabID, picture, f)
+}
+
+func (s *imageState) fetchesForTab(refs []render.ImageRef, referer string, maxPx int, tabID uint64, picture *images.Picture, f images.Fetcher) tea.Cmd {
 	if !s.on() {
 		return nil
 	}
@@ -227,13 +257,16 @@ func (s *imageState) fetchesForTab(refs []render.ImageRef, referer string, maxPx
 			break
 		}
 		key := imageCacheKey(tabID, ref.URL)
-		if _, ok := s.cache[key]; ok {
-			continue
+		if old, ok := s.cache[key]; ok {
+			if old.picture == picture {
+				continue
+			}
+			s.release(old)
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		e := &imgEntry{tabID: tabID, cancel: cancel}
+		e := &imgEntry{tabID: tabID, cancel: cancel, picture: picture}
 		s.cache[key] = e
-		url, f, sem := ref.URL, s.fetcher, s.sem
+		url, sem := ref.URL, s.sem
 		cmds = append(cmds, func() tea.Msg {
 			defer cancel()
 			select {
@@ -246,7 +279,13 @@ func (s *imageState) fetchesForTab(refs []render.ImageRef, referer string, maxPx
 			if err := ctx.Err(); err != nil {
 				return imageMsg{tabID: tabID, url: url, entry: e, err: err}
 			}
-			img, err := f.Get(ctx, url, referer, maxPx)
+			var img *images.Image
+			var err error
+			if picture != nil {
+				img, err = f.Display(ctx, *picture)
+			} else {
+				img, err = f.Get(ctx, url, referer, maxPx)
+			}
 			return imageMsg{tabID: tabID, url: url, entry: e, img: img, err: err}
 		})
 	}

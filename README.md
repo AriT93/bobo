@@ -162,6 +162,8 @@ isolated environment.
 - A read-later tour.
 - Org export, Org and Markdown quotes, and an Org inbox for org-roam.
 - Markdown, Org, PDF and EPUB documents, local or remote.
+- Local and remote PNG, JPEG, GIF, WebP and SVG images. The viewer fits
+  the window on Kitty terminals. Text output shows metadata and alt text.
 - Source code files with line numbers and syntax highlighting.
 - Page forms, 1Password and KeePassXC logins, and HTTP basic auth.
 - Single sign-on: popups, push and number challenges, app links and

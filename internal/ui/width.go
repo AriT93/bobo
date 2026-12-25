@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/history"
 )
 
@@ -16,6 +17,9 @@ const readingWidthStep = 4
 type widthStatusExpired uint64
 
 func (m *Model) textWidth() int {
+	if m.cur != nil && m.cur.page != nil && m.cur.page.Doc.Kind == docs.Image && m.width > 0 {
+		return m.width
+	}
 	if m.width <= 0 {
 		return max(m.readingWidth, minReadingWidth)
 	}

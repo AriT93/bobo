@@ -34,6 +34,7 @@ type streamNavigation struct {
 
 type streamResponse struct {
 	kind   docs.Kind
+	media  string
 	url    string
 	status int
 	body   []byte
@@ -105,17 +106,21 @@ func (b *Browser) streamPause(e *fetch.EventRequestPaused, params *fetch.Continu
 		}
 	}
 	kind := docs.Detect(e.Request.URL, mimeType)
-	if kind != docs.PDF && kind != docs.EPUB {
-		kind = docs.ByExtension(e.Request.URL)
+	if kind != docs.PDF && kind != docs.EPUB && kind != docs.Image {
+		// The extension decides only for binary documents; an image name
+		// served as HTML stays a page.
+		if ext := docs.ByExtension(e.Request.URL); ext == docs.PDF || ext == docs.EPUB {
+			kind = ext
+		}
 	}
-	if kind != docs.PDF && kind != docs.EPUB {
+	if kind != docs.PDF && kind != docs.EPUB && kind != docs.Image {
 		return false
 	}
 	if !nav.receiving.CompareAndSwap(false, true) {
 		return false
 	}
 	body, err := b.readStreamResponse(nav.ctx, e, kind)
-	nav.result <- streamResponse{kind: kind, url: e.Request.URL, status: int(e.ResponseStatusCode), body: body, err: err}
+	nav.result <- streamResponse{kind: kind, media: mimeType, url: e.Request.URL, status: int(e.ResponseStatusCode), body: body, err: err}
 	if err != nil {
 		_, _ = chromedp.Call(b.tab, fetch.FailRequest, fetch.FailRequestParams{
 			RequestID: e.RequestID, ErrorReason: network.ErrorReasonAborted,

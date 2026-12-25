@@ -655,6 +655,17 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 			if err != nil {
 				return nil, err
 			}
+			if r.kind == docs.Image {
+				p, err := imagePage(r.body, u, r.media)
+				if p != nil {
+					p.HTTPStatus = r.status
+					p.Elapsed = time.Since(start)
+					p.FetchedAt = time.Now().UTC()
+					p.ResponseHeaders = b.nav.response().headers
+					p.CacheExcluded = b.Private() || u.User != nil
+				}
+				return p, err
+			}
 			p, err := convertStream(ctx, r.kind, u, bytes.NewReader(r.body), b.docOptions(), start, r.status)
 			if p != nil {
 				p.CacheExcluded = b.Private() || u.User != nil

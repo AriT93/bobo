@@ -606,7 +606,7 @@ Use `$XDG_STATE_HOME/bobo/profile` if set. Keep the profile directory
 private. It contains session cookies. Sites may require a new sign-in
 after a move.
 
-## Markdown, Org, source, man page, PDF and EPUB documents
+## Markdown, Org, source, man page, PDF, EPUB and image documents
 
 bobo shows Markdown and Org files as formatted pages. It shows the whole
 document, without Readability. `r` toggles the source text.
@@ -752,6 +752,21 @@ bobo embeds archive images up to 10 MiB and skips remote images. Books
 are limited to 100 MiB. Font obfuscation is supported. Encrypted content
 requires a DRM-free copy. Use `-dump` with any output format or `-json`
 for the chapter count and language.
+
+### Images
+
+Open an image URL or choose a local image in the file finder. The header
+shows its name, format, pixel dimensions when known and byte size. Kitty
+fits the image to the available width and height and adjusts it on resize.
+Press `x` to open it externally.
+
+bobo displays PNG, JPEG, WebP and the first frame of a GIF. It uses
+Chrome to render SVG images, including inline SVG image URLs, with scripts
+disabled and network requests blocked. The SVG viewport is limited to
+4096 pixels per side and 8 Mi pixels. Image sources are limited to 10 MiB
+for display. Unsupported formats, unavailable graphics and SVG without
+Chrome fall back to text. Dumps and formatted output include metadata and
+alt text.
 
 ### PDFs
 

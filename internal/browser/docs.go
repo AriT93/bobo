@@ -319,6 +319,9 @@ func readCapped(r io.Reader, max int64) ([]byte, error) {
 
 // convertPage converts a document body into a Page for the reader.
 func convertPage(kind docs.Kind, body []byte, u *url.URL) (*Page, error) {
+	if kind == docs.Image {
+		return imagePage(body, u, "")
+	}
 	html, info, err := docs.Load(kind, body, u)
 	if err != nil {
 		return nil, fmt.Errorf("convert %s: %w", kind, err)
@@ -362,7 +365,7 @@ func (b *Browser) captureServedSource(ctx context.Context, p *Page) {
 			}
 		}
 	}
-	if r.status == 304 {
+	if r.status == 304 || docs.Detect(r.url, r.mime) == docs.Image {
 		return
 	}
 	c, cancel := context.WithTimeout(b.tab, 5*time.Second)
@@ -448,7 +451,9 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 		return nil, err
 	}
 	var conv *Page
-	if kind == docs.PDF || kind == docs.EPUB {
+	if kind == docs.Image {
+		conv, err = imagePage(body, u, resp.mime)
+	} else if kind == docs.PDF || kind == docs.EPUB {
 		conv, err = convertStream(ctx, kind, u, bytes.NewReader(body), b.docOptions(), time.Now(), p.HTTPStatus)
 	} else {
 		conv, err = convertPage(kind, body, u)
@@ -509,4 +514,12 @@ func copyServed(conv, p *Page, body []byte) {
 		body = body[:2<<20]
 	}
 	conv.ServedSource, conv.ServedCaptured = string(body), true
+}
+
+func imagePage(body []byte, u *url.URL, media string) (*Page, error) {
+	html, meta, err := docs.ImageDocument(body, u, media)
+	if err != nil {
+		return nil, err
+	}
+	return &Page{URL: u.String(), Title: meta.Title, HTML: html, Doc: docs.Info{Kind: docs.Image, Meta: meta}, Settled: true, ServedSource: html, ServedCaptured: true}, nil
 }

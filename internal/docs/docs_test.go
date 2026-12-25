@@ -41,7 +41,7 @@ func TestDetect(t *testing.T) {
 		{"https://e.com/x", "text/x-gosrc", Source},
 		{"https://e.com/feed", "application/rss+xml", Feed},
 		{"https://e.com/x", "application/xhtml+xml", HTML},
-		{"file:///tmp/logo.svg", "", HTML},
+		{"file:///tmp/logo.svg", "", Image},
 		{"file:///tmp/a.xml", "", HTML},
 		{"file:///tmp/notes.txt", "", HTML},
 		{"https://github.com/a/b/blob/main/main.go", "text/html; charset=utf-8", HTML},

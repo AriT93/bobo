@@ -10,6 +10,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Read local and remote EPUB books with linked contents, chapter navigation, embedded images and dump exports (#209)
+- Open local and remote images in a resizable Kitty viewer, with metadata in text output and isolated Chrome rendering for SVG images (#210)
 
 ### Changed
 

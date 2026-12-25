@@ -127,6 +127,7 @@ type builder struct {
 	doc           *Doc
 	words         []word
 	emitted       int // words added and image lines emitted so far
+	imageEnd      int // line count after the last image block; trimming stops there
 	space         bool
 	bold          int
 	italic        int
@@ -184,7 +185,8 @@ func Render(n *html.Node, opts Options) *Doc {
 		b.doc.Links = links
 	}
 	// Trim trailing blank lines.
-	for len(b.doc.Plain) > 0 && strings.TrimSpace(b.doc.Plain[len(b.doc.Plain)-1]) == "" {
+	// Image rows after the first have no plain text but are not blank.
+	for len(b.doc.Plain) > b.imageEnd && strings.TrimSpace(b.doc.Plain[len(b.doc.Plain)-1]) == "" {
 		b.doc.Plain = b.doc.Plain[:len(b.doc.Plain)-1]
 		b.doc.Lines = b.doc.Lines[:len(b.doc.Lines)-1]
 	}
@@ -1068,9 +1070,18 @@ func (b *builder) imageSource(n *html.Node) string {
 			cands = append(cands, f[0])
 		}
 	}
+	var tinySVG string
 	for _, c := range cands {
 		c = strings.TrimSpace(c)
-		if c == "" || (!b.opts.EPUB && strings.HasPrefix(c, "data:") && len(c) < 200) {
+		if c == "" {
+			continue
+		}
+		if !b.opts.EPUB && strings.HasPrefix(c, "data:") && len(c) < 200 {
+			// A short inline SVG is kept only when the element has no
+			// other source; otherwise it is a lazy-load placeholder.
+			if tinySVG == "" && strings.HasPrefix(c, "data:image/svg+xml") {
+				tinySVG = c
+			}
 			continue
 		}
 		if strings.HasPrefix(c, "data:image/") {
@@ -1087,7 +1098,7 @@ func (b *builder) imageSource(n *html.Node) string {
 			return u.String()
 		}
 	}
-	return ""
+	return tinySVG
 }
 
 // imageBlock emits pre-rendered image lines as their own block. The plain
@@ -1107,6 +1118,7 @@ func (b *builder) imageBlock(lines []string, alt string) {
 		b.doc.Plain = append(b.doc.Plain, p+plain)
 		b.doc.Lines = append(b.doc.Lines, p+l)
 	}
+	b.imageEnd = len(b.doc.Lines)
 }
 
 func hasAttr(n *html.Node, key string) bool {

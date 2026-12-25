@@ -21,8 +21,10 @@ import (
 	"github.com/charmbracelet/x/ansi/kitty"
 
 	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/docs"
 	bkitty "github.com/AriT93/bobo/internal/kitty"
 	"github.com/AriT93/bobo/internal/reader"
+	"net/url"
 )
 
 func dataPNG(t *testing.T, w, h int) string {
@@ -271,5 +273,57 @@ func TestObsoleteQueuedImagesCanceled(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("obsolete command is still queued")
+	}
+}
+
+func TestImageViewerResizeAndFallback(t *testing.T) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1600, 1200))); err != nil {
+		t.Fatal(err)
+	}
+	u := &url.URL{Scheme: "file", Path: "/photo.png"}
+	html, info, err := docs.Load(docs.Image, buf.Bytes(), u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []ImageMode{ImagesOff, ImagesOn} {
+		m := newImageModel(t, mode, "<p>start</p>")
+		parsed, err := reader.ParseDocument(html, u.String(), info.Meta.Title, info)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := &entry{url: u.String(), page: &browser.Page{URL: u.String(), Doc: info, HTML: html}, parsed: parsed, mode: reader.Reader}
+		model, cmd := m.Update(loadedMsg{seq: m.seq, entry: e})
+		m, _ = runAll(model.(Model), cmd)
+		if mode == ImagesOff {
+			if !strings.Contains(strings.Join(m.cur.res.Plain, " "), "x to open externally") {
+				t.Fatal(m.cur.res.Plain)
+			}
+			continue
+		}
+		m.img.cellW, m.img.cellH = 8, 16
+		for _, size := range []tea.WindowSizeMsg{{Width: 120, Height: 15}, {Width: 50, Height: 40}} {
+			model, cmd = m.Update(size)
+			m, raw := runAll(model.(Model), cmd)
+			if strings.Contains(strings.Join(raw, ""), "a=t,t=d") {
+				t.Fatal("retransmitted on resize")
+			}
+			cached := m.img.cache[imageCacheKey(m.currentTabID(), u.String())]
+			if cached == nil || cached.cols > size.Width || cached.rows > m.vp.Height()-1 || len(m.cur.res.Lines) > m.vp.Height() || !strings.ContainsRune(strings.Join(m.cur.res.Lines, ""), bkitty.Placeholder) {
+				t.Fatal(cached, len(m.cur.res.Lines), m.vp.Height())
+			}
+			rows := 0
+			for _, l := range m.cur.res.Lines {
+				if strings.ContainsRune(l, bkitty.Placeholder) {
+					rows++
+				}
+			}
+			if rows != cached.rows {
+				t.Fatalf("%d placeholder rows, want %d", rows, cached.rows)
+			}
+			if size.Width == 50 && cached.cols != 50 {
+				t.Fatal(cached.cols)
+			}
+		}
 	}
 }

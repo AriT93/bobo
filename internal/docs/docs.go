@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	diffdoc "github.com/AriT93/bobo/internal/diff"
+	"github.com/AriT93/bobo/internal/images"
 	"io"
 	"mime"
 	"net/url"
@@ -32,6 +33,7 @@ const (
 	Diff   // unified diff or patch
 	Feed   // RSS, RDF, Atom or JSON Feed
 	EPUB
+	Image
 )
 
 // String returns the JSON name: "html", "markdown", "org", "pdf", "source"
@@ -54,6 +56,8 @@ func (k Kind) String() string {
 		return "epub"
 	case Feed:
 		return "feed"
+	case Image:
+		return "image"
 	}
 	return "html"
 }
@@ -94,6 +98,9 @@ func Detect(rawURL, mimeType string) Kind {
 		return Diff
 	case "", "text/plain", "application/octet-stream", "binary/octet-stream":
 		return ByExtension(rawURL)
+	}
+	if strings.HasPrefix(mt, "image/") {
+		return Image
 	}
 	if sourceMIME(mt) {
 		return Source
@@ -194,6 +201,8 @@ func ByExtension(rawURL string) Kind {
 		return Org
 	case ".epub":
 		return EPUB
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif", ".heic", ".heif", ".tif", ".tiff", ".bmp", ".ico", ".jxl":
+		return Image
 	case ".pdf":
 		return PDF
 	case ".diff", ".patch":
@@ -219,6 +228,7 @@ func ReadableFilename(name string) bool {
 
 // Meta is document metadata found by a converter.
 type Meta struct {
+	Picture     *images.Picture `json:"-"`
 	Title       string
 	TitleInBody bool // leading heading repeats Title
 	Byline      string

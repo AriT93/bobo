@@ -1424,6 +1424,7 @@ require a new sign-in after a move.
 * Man pages::
 * PDFs::
 * EPUBs::
+* Images::
 * Diffs and patches::
 @end menu
 
@@ -1517,6 +1518,21 @@ The status line shows the chapter count.
 Books have a 100 MiB limit. Images up to 10 MiB come from the archive.
 Remote images are skipped. Font obfuscation is supported, but encrypted
 content requires a DRM-free copy. All dump formats work with EPUBs.
+
+@node Images
+@section Images
+@cindex image viewer
+
+Open a local image in the file finder or enter an image URL. The header
+shows the name, format, dimensions when known and byte size. Kitty fits
+the image to the window and adjusts it on resize. Press @kbd{x} to open
+it externally.
+
+bobo displays PNG, JPEG, WebP and the first GIF frame. Chrome renders
+SVG images, including inline image URLs, with scripts and network access
+disabled. Image sources up to 10 MiB can be displayed. Unsupported formats,
+terminals without graphics and SVG without Chrome show text. Dumps and
+formatted output include metadata and alt text.
 
 @node Diffs and patches
 @section Diffs and patches
@@ -2041,7 +2057,7 @@ Size and paging.
 @itemx source_lang
 @itemx pages
 For converted documents: @code{markdown}, @code{org}, @code{pdf},
-@code{epub}, @code{source}, @code{man} or @code{diff}; the source language; the PDF page
+@code{epub}, @code{image}, @code{source}, @code{man} or @code{diff}; the source language; the PDF page
 count.
 @item chapters
 @itemx language

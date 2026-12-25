@@ -1,4 +1,4 @@
-This is bobo.info, produced by makeinfo version 7.2 from bobo.texi.
+This is bobo.info, produced by makeinfo version 7.3 from bobo.texi.
 
 INFO-DIR-SECTION Internet
 START-INFO-DIR-ENTRY
@@ -976,7 +976,7 @@ and, with ‘-vault’ or ‘BOBO_OBSIDIAN_VAULT’, creates it under the vault.
 Existing notes are never overwritten.  ‘open = "uri"’ opens the saved
 page note through the configured opener.  ‘open = "cli"’ uses ‘obsidian’
 on PATH, or ‘/Applications/Obsidian.app/Contents/MacOS/obsidian-cli’ on
-macOS.  Enable CLI in Obsidian under Settings > General > Advanced and
+macOS. Enable CLI in Obsidian under Settings > General > Advanced and
 keep the app running.
 
    Visual appends write directly to the vault and work in private
@@ -1251,6 +1251,7 @@ File: bobo.info,  Node: Documents,  Next: Source,  Prev: Forms,  Up: Top
 * Man pages::
 * PDFs::
 * EPUBs::
+* Images::
 * Diffs and patches::
 
 
@@ -1324,7 +1325,7 @@ those pages.  Scanned PDFs without a text layer show no text and need
 OCR first.
 
 
-File: bobo.info,  Node: EPUBs,  Next: Diffs and patches,  Prev: PDFs,  Up: Documents
+File: bobo.info,  Node: EPUBs,  Next: Images,  Prev: PDFs,  Up: Documents
 
 15.4 EPUBs
 ==========
@@ -1341,9 +1342,26 @@ encrypted content requires a DRM-free copy.  All dump formats work with
 EPUBs.
 
 
-File: bobo.info,  Node: Diffs and patches,  Prev: EPUBs,  Up: Documents
+File: bobo.info,  Node: Images,  Next: Diffs and patches,  Prev: EPUBs,  Up: Documents
 
-15.5 Diffs and patches
+15.5 Images
+===========
+
+Open a local image in the file finder or enter an image URL. The header
+shows the name, format, dimensions when known and byte size.  Kitty fits
+the image to the window and adjusts it on resize.  Press ‘x’ to open it
+externally.
+
+   bobo displays PNG, JPEG, WebP and the first GIF frame.  Chrome
+renders SVG images, including inline image URLs, with scripts and
+network access disabled.  Image sources up to 10 MiB can be displayed.
+Unsupported formats, terminals without graphics and SVG without Chrome
+show text.  Dumps and formatted output include metadata and alt text.
+
+
+File: bobo.info,  Node: Diffs and patches,  Prev: Images,  Up: Documents
+
+15.6 Diffs and patches
 ======================
 
 Open a ‘.diff’ or ‘.patch’ file, or pipe ‘git diff’ or ‘gh pr diff’ into
@@ -1823,7 +1841,7 @@ input order.  The main fields:
 ‘doc_type’
 ‘source_lang’
 ‘pages’
-     For converted documents: ‘markdown’, ‘org’, ‘pdf’, ‘epub’,
+     For converted documents: ‘markdown’, ‘org’, ‘pdf’, ‘epub’, ‘image’,
      ‘source’, ‘man’ or ‘diff’; the source language; the PDF page count.
 ‘chapters’
 ‘language’
@@ -2560,7 +2578,7 @@ Concept index
                                                                (line  6)
 * [commands]:                            Configuration tables. (line 78)
 * [forge]:                               Configuration tables. (line 93)
-* [general]:                             Configuration tables. (line  5)
+* [general]:                             Configuration tables. (line  6)
 * 1Password:                             Password managers.    (line  6)
 * agents:                                Command line and agents.
                                                                (line  6)
@@ -2636,6 +2654,7 @@ Concept index
 * home page:                             History.              (line  6)
 * home::                                 The start page.       (line  6)
 * HTTP authentication:                   HTTP authentication.  (line  6)
+* image viewer:                          Images.               (line  6)
 * images:                                Images and colors.    (line  6)
 * inbox:                                 Org capture.          (line  6)
 * Info manual:                           Installing the manuals.
@@ -2649,7 +2668,7 @@ Concept index
 * KeePassXC:                             Password managers.    (line  6)
 * key bindings:                          Keymaps.              (line  6)
 * key help:                              Overview.             (line 44)
-* key index:                             Key index.            (line  5)
+* key index:                             Key index.            (line  6)
 * keymaps:                               Keymaps.              (line  6)
 * keywords:                              Search.               (line 18)
 * Kitty graphics:                        Images and colors.    (line  6)
@@ -2991,7 +3010,7 @@ Concept index
 * I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter: Key index.
                                                               (line 105)
 * j:                                     Getting started.     (line  22)
-* J:                                     Local Git.           (line  28)
+* J:                                     Local Git.           (line  27)
 * k:                                     Getting started.     (line  22)
 * K:                                     Local Git.           (line  27)
 * L:                                     Getting started.     (line  37)
@@ -3095,47 +3114,48 @@ Node: Export and capture30595
 Node: Org export30807
 Node: Org capture32205
 Node: Obsidian and Notion33716
-Node: Feeds36986
-Node: Forms38279
-Node: Page forms38557
-Node: Password managers39302
-Node: HTTP authentication40887
-Node: Single sign-on41879
-Node: Sessions and visible Chrome44548
-Node: Documents46040
-Node: Markdown and Org46229
-Node: Man pages47381
-Node: PDFs48208
-Node: EPUBs49189
-Node: Diffs and patches49848
-Node: Source50764
-Node: Source files51030
-Node: Go to definition52318
-Node: Local Git54458
-Node: Pull requests and commits55557
-Node: Serving and saving source56863
-Node: Site rules57398
-Node: Site rules in the configuration57649
-Node: Cache and offline59395
-Node: Wayback fallback60596
-Node: Command line and agents61192
-Node: Dumping pages61514
-Node: Narrowing and paging output63376
-Node: Forms and controls64635
-Node: JSON output66269
-Node: Batches and the warm daemon68042
-Node: Exit codes69829
-Node: Agent practice70802
-Node: Configuration71807
-Node: File and precedence72026
-Node: Configuration tables73057
-Node: Environment variables77276
-Node: Keymaps78995
-Node: Customizing keys79166
-Node: Migrating from the old keys80932
-Node: Key index81566
-Node: Emacs integration88398
-Node: Concept index90472
+Node: Feeds36985
+Node: Forms38278
+Node: Page forms38556
+Node: Password managers39301
+Node: HTTP authentication40886
+Node: Single sign-on41878
+Node: Sessions and visible Chrome44547
+Node: Documents46039
+Node: Markdown and Org46239
+Node: Man pages47391
+Node: PDFs48218
+Node: EPUBs49199
+Node: Images49847
+Node: Diffs and patches50541
+Node: Source51458
+Node: Source files51724
+Node: Go to definition53012
+Node: Local Git55152
+Node: Pull requests and commits56251
+Node: Serving and saving source57557
+Node: Site rules58092
+Node: Site rules in the configuration58343
+Node: Cache and offline60089
+Node: Wayback fallback61290
+Node: Command line and agents61886
+Node: Dumping pages62208
+Node: Narrowing and paging output64070
+Node: Forms and controls65329
+Node: JSON output66963
+Node: Batches and the warm daemon68749
+Node: Exit codes70536
+Node: Agent practice71509
+Node: Configuration72514
+Node: File and precedence72733
+Node: Configuration tables73764
+Node: Environment variables77983
+Node: Keymaps79702
+Node: Customizing keys79873
+Node: Migrating from the old keys81639
+Node: Key index82273
+Node: Emacs integration89105
+Node: Concept index91179
 
 End Tag Table
 
