@@ -106,3 +106,11 @@ func TestOversizeImage(t *testing.T) {
 		t.Fatal(err, out)
 	}
 }
+
+func TestFileLabel(t *testing.T) {
+	for in, want := range map[string]string{"OEBPS/cover.xhtml": "Cover", "text/ch_02.html": "Ch 02", "x/.html": "Chapter 3"} {
+		if got := fileLabel(in, 3); got != want {
+			t.Errorf("fileLabel(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

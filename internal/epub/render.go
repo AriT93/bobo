@@ -73,7 +73,7 @@ func (b *book) render(opf string, pkg packageFile, meta docs.Meta) (string, docs
 			}
 		}
 		if label == "" {
-			label = path.Base(name)
+			label = fileLabel(name, len(fallback)+1)
 		}
 		fallback = append(fallback, link{target: id, label: label})
 		fmt.Fprintf(&body, "<section id=%q>", id)
@@ -206,4 +206,21 @@ func hidden(n *nethtml.Node) bool {
 		}
 	}
 	return false
+}
+
+// fileLabel names a chapter that has no TOC label and no heading after its
+// file name: "cover.xhtml" becomes "Cover", "ch_02.html" becomes "Ch 02".
+func fileLabel(name string, n int) string {
+	base := path.Base(name)
+	base = strings.TrimSuffix(base, path.Ext(base))
+	base = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r == '_' || r == '-' || r == '.' {
+			return ' '
+		}
+		return r
+	}, base))
+	if base == "" {
+		return fmt.Sprintf("Chapter %d", n)
+	}
+	return strings.ToUpper(base[:1]) + base[1:]
 }
