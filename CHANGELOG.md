@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Open local and remote images in a resizable Kitty viewer, with metadata in text output and isolated Chrome rendering for SVG images (#210)
+
 ### Changed
 
 - Mirror stable Forgejo releases to GitHub. New GitHub releases stay in draft until every signed release asset is uploaded and verified.

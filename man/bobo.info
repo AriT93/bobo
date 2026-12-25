@@ -1250,6 +1250,7 @@ File: bobo.info,  Node: Documents,  Next: Source,  Prev: Forms,  Up: Top
 * Markdown and Org::
 * Man pages::
 * PDFs::
+* Images::
 * Diffs and patches::
 
 
@@ -1300,7 +1301,7 @@ numbered links.  Without it, ‘groff’ formats plain text with no links.
 3.  ‘man:bobo’ falls back to the built-in copy.
 
 
-File: bobo.info,  Node: PDFs,  Next: Diffs and patches,  Prev: Man pages,  Up: Documents
+File: bobo.info,  Node: PDFs,  Next: Images,  Prev: Man pages,  Up: Documents
 
 15.3 PDFs
 =========
@@ -1323,9 +1324,26 @@ those pages.  Scanned PDFs without a text layer show no text and need
 OCR first.
 
 
-File: bobo.info,  Node: Diffs and patches,  Prev: PDFs,  Up: Documents
+File: bobo.info,  Node: Images,  Next: Diffs and patches,  Prev: PDFs,  Up: Documents
 
-15.4 Diffs and patches
+15.4 Images
+===========
+
+Open a local image in the file finder or enter an image URL. The header
+shows the name, format, dimensions when known and byte size.  Kitty fits
+the image to the window and adjusts it on resize.  Press ‘x’ to open it
+externally.
+
+   bobo displays PNG, JPEG, WebP and the first GIF frame.  Chrome
+renders SVG images, including inline image URLs, with scripts and
+network access disabled.  Image sources up to 10 MiB can be displayed.
+Unsupported formats, terminals without graphics and SVG without Chrome
+show text.  Dumps and formatted output include metadata and alt text.
+
+
+File: bobo.info,  Node: Diffs and patches,  Prev: Images,  Up: Documents
+
+15.5 Diffs and patches
 ======================
 
 Open a ‘.diff’ or ‘.patch’ file, or pipe ‘git diff’ or ‘gh pr diff’ into
@@ -1805,8 +1823,8 @@ input order.  The main fields:
 ‘doc_type’
 ‘source_lang’
 ‘pages’
-     For converted documents: ‘markdown’, ‘org’, ‘pdf’, ‘source’, ‘man’
-     or ‘diff’; the source language; the PDF page count.
+     For converted documents: ‘markdown’, ‘org’, ‘pdf’, ‘image’,
+     ‘source’, ‘man’ or ‘diff’; the source language; the PDF page count.
 ‘cached’
 ‘fetched_at’
      Present for disk cache hits.
@@ -2614,6 +2632,7 @@ Concept index
 * home page:                             History.              (line  6)
 * home::                                 The start page.       (line  6)
 * HTTP authentication:                   HTTP authentication.  (line  6)
+* image viewer:                          Images.               (line  6)
 * images:                                Images and colors.    (line  6)
 * inbox:                                 Org capture.          (line  6)
 * Info manual:                           Installing the manuals.
@@ -3081,38 +3100,39 @@ Node: HTTP authentication40880
 Node: Single sign-on41872
 Node: Sessions and visible Chrome44541
 Node: Documents46033
-Node: Markdown and Org46212
-Node: Man pages47364
-Node: PDFs48191
-Node: Diffs and patches49184
-Node: Source50099
-Node: Source files50365
-Node: Go to definition51653
-Node: Local Git53793
-Node: Pull requests and commits54892
-Node: Serving and saving source56198
-Node: Site rules56733
-Node: Site rules in the configuration56984
-Node: Cache and offline58724
-Node: Wayback fallback59919
-Node: Command line and agents60515
-Node: Dumping pages60837
-Node: Narrowing and paging output62693
-Node: Forms and controls63952
-Node: JSON output65586
-Node: Batches and the warm daemon67249
-Node: Exit codes69036
-Node: Agent practice70009
-Node: Configuration71014
-Node: File and precedence71233
-Node: Configuration tables72264
-Node: Environment variables76483
-Node: Keymaps78202
-Node: Customizing keys78373
-Node: Migrating from the old keys80139
-Node: Key index80773
-Node: Emacs integration87605
-Node: Concept index89679
+Node: Markdown and Org46223
+Node: Man pages47375
+Node: PDFs48202
+Node: Images49184
+Node: Diffs and patches49877
+Node: Source50794
+Node: Source files51060
+Node: Go to definition52348
+Node: Local Git54488
+Node: Pull requests and commits55587
+Node: Serving and saving source56893
+Node: Site rules57428
+Node: Site rules in the configuration57679
+Node: Cache and offline59419
+Node: Wayback fallback60614
+Node: Command line and agents61210
+Node: Dumping pages61532
+Node: Narrowing and paging output63388
+Node: Forms and controls64647
+Node: JSON output66281
+Node: Batches and the warm daemon67957
+Node: Exit codes69744
+Node: Agent practice70717
+Node: Configuration71722
+Node: File and precedence71941
+Node: Configuration tables72972
+Node: Environment variables77191
+Node: Keymaps78910
+Node: Customizing keys79081
+Node: Migrating from the old keys80847
+Node: Key index81481
+Node: Emacs integration88313
+Node: Concept index90387
 
 End Tag Table
 

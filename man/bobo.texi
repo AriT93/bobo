@@ -1423,6 +1423,7 @@ require a new sign-in after a move.
 * Markdown and Org::
 * Man pages::
 * PDFs::
+* Images::
 * Diffs and patches::
 @end menu
 
@@ -1502,6 +1503,21 @@ reflows by default. @option{-pdf-layout}, @env{BOBO_PDF_LAYOUT=true} or
 between the two while reading. @option{-pages N} or @option{-pages N-M} limits
 a dump to those pages. Scanned PDFs without a text layer show no text and need
 OCR first.
+
+@node Images
+@section Images
+@cindex image viewer
+
+Open a local image in the file finder or enter an image URL. The header
+shows the name, format, dimensions when known and byte size. Kitty fits
+the image to the window and adjusts it on resize. Press @kbd{x} to open
+it externally.
+
+bobo displays PNG, JPEG, WebP and the first GIF frame. Chrome renders
+SVG images, including inline image URLs, with scripts and network access
+disabled. Image sources up to 10 MiB can be displayed. Unsupported formats,
+terminals without graphics and SVG without Chrome show text. Dumps and
+formatted output include metadata and alt text.
 
 @node Diffs and patches
 @section Diffs and patches
@@ -2026,7 +2042,7 @@ Size and paging.
 @itemx source_lang
 @itemx pages
 For converted documents: @code{markdown}, @code{org}, @code{pdf},
-@code{source}, @code{man} or @code{diff}; the source language; the PDF page
+@code{image}, @code{source}, @code{man} or @code{diff}; the source language; the PDF page
 count.
 @item cached
 @itemx fetched_at
