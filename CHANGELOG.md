@@ -7,6 +7,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-25
+
 ### Added
 
 - Read local and remote EPUB books with linked contents, chapter navigation, embedded images and dump exports (#209)
