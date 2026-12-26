@@ -9,65 +9,9 @@ import (
 	"time"
 
 	"github.com/chromedp/chromedp"
-)
 
-// listFieldsJS tags every fillable control with a data-bobo-id attribute
-// (re-using an existing tag) and returns a description of each one. It
-// never reads password values.
-const listFieldsJS = `(() => {
-  if (!window.__boboDoc) {
-    const a = new Uint8Array(16);
-    crypto.getRandomValues(a);
-    Object.defineProperty(window, "__boboDoc", {value: Array.from(a, x => x.toString(16).padStart(2, "0")).join("")});
-  }
-  const doc = window.__boboDoc, origin = location.origin;
-  const skip = new Set(["hidden","file","range","color"]);
-  const forms = Array.from(document.forms);
-  let next = (window.__boboNext || 0);
-  const out = [];
-  for (const el of document.querySelectorAll("input, textarea, select, button")) {
-    const type = (["TEXTAREA", "SELECT"].includes(el.tagName) ? el.tagName : (el.getAttribute("type") || (el.tagName === "BUTTON" ? "submit" : "text"))).toLowerCase();
-    if (skip.has(type)) continue;
-    if (!el.hasAttribute("data-bobo-id")) el.setAttribute("data-bobo-id", String(++next));
-    const r = el.getBoundingClientRect();
-    const cs = getComputedStyle(el);
-    const visible = r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
-    let label = "";
-    if (el.labels && el.labels.length) {
-      // A wrapping label also holds the control's own text: options or
-      // a textarea's value. Leave those out.
-      const copy = el.labels[0].cloneNode(true);
-      copy.querySelectorAll("select, textarea, datalist, script, style").forEach(c => c.remove());
-      label = copy.textContent;
-    }
-    if (!label) label = el.getAttribute("aria-label") || el.getAttribute("placeholder") || "";
-    if (!label && el.getAttribute("aria-labelledby")) label = el.getAttribute("aria-labelledby").split(/\s+/).map(id => { const t = document.getElementById(id); return t ? (t.getAttribute("aria-label") || t.textContent) : ""; }).join(" ");
-    if (!label.trim() && ["submit","button","reset","image"].includes(type)) {
-      const icon = el.querySelector("[aria-label], img[alt], [title], svg title");
-      label = (el.tagName === "BUTTON" ? el.textContent.trim() : "") || el.value || el.getAttribute("alt") || el.getAttribute("title") || (icon ? (icon.getAttribute("aria-label") || icon.getAttribute("alt") || icon.getAttribute("title") || icon.textContent) : "") || "";
-    }
-    const autocomplete = (el.getAttribute("autocomplete") || "").toLowerCase();
-    const credential = type === "password" || /(?:^|\s)(?:username|current-password|new-password|one-time-code)(?:$|\s)/.test(autocomplete) || /pass(?:word|wd)?|otp|totp|token|secret|user(?:name)?|login|auth.?code/i.test(el.name + " " + el.id);
-    out.push({
-      form: el.form ? forms.indexOf(el.form) : -1,
-      selector: '[data-bobo-id="' + el.getAttribute("data-bobo-id") + '"]',
-      type: type,
-      name: el.getAttribute("name") || "",
-      id: el.id || "",
-      label: label.replace(/\s+/g, " ").trim().slice(0, 80),
-      autocomplete: (el.getAttribute("autocomplete") || "").toLowerCase(),
-      visible: visible,
-      disabled: el.matches(":disabled"),
-      checked: el.checked === true,
-      value: credential ? "" : el.value,
-      options: !credential && el.tagName === "SELECT" ? Array.from(el.options, o => ({label:o.label, value:o.value, disabled:o.disabled || (o.parentElement.tagName === "OPTGROUP" && o.parentElement.disabled), selected:o.selected})) : [],
-      origin: origin,
-      doc: doc,
-    });
-  }
-  window.__boboNext = next;
-  return JSON.stringify(out);
-})()`
+	"github.com/AriT93/bobo/internal/engine/pagejs"
+)
 
 // FormFields lists the fillable controls on the current page.
 func (b *Browser) FormFields(ctx context.Context) ([]Field, error) {
@@ -76,7 +20,7 @@ func (b *Browser) FormFields(ctx context.Context) ([]Field, error) {
 	}
 	runCtx, cancel := b.opCtx(ctx, 10*time.Second)
 	defer cancel()
-	raw, err := chromedp.Run(runCtx, chromedp.Evaluate[string](listFieldsJS))
+	raw, err := chromedp.Run(runCtx, chromedp.Evaluate[string](pagejs.ListFields))
 	if err != nil {
 		return nil, fmt.Errorf("list form fields: %w", err)
 	}
@@ -86,32 +30,6 @@ func (b *Browser) FormFields(ctx context.Context) ([]Field, error) {
 	}
 	return fields, nil
 }
-
-// fillJS runs inside the page. Origin and document checks, focus, and
-// insertion all happen in one JavaScript task, so no navigation can land
-// between them: whichever document executes this verifies itself, and a
-// replacement document fails the token check. The text arrives as a JSON
-// string literal and is never part of a returned value.
-const fillJS = `((origin, doc, sel, text) => {
-  if (location.origin !== origin) return "origin";
-  if (window.__boboDoc !== doc) return "document";
-  const el = document.querySelector(sel);
-  if (!el || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA")) return "node";
-  if (el.matches(":disabled") || el.readOnly) return "node";
-  el.focus();
-  if (document.activeElement !== el) return "focus";
-  el.select();
-  // execCommand fires real beforeinput/input events, so framework
-  // listeners (React, Vue, ...) see the edit; it replaces the selection.
-  const ok = text === "" ? document.execCommand("delete") : document.execCommand("insertText", false, text);
-  if (!ok) {
-    const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, text);
-    el.dispatchEvent(new Event("input", {bubbles: true}));
-    el.dispatchEvent(new Event("change", {bubbles: true}));
-  }
-  return "ok";
-})`
 
 // FillField replaces the content of f with text. It only writes when the
 // live document is the one f was scanned in (same document token) and its
@@ -137,7 +55,7 @@ func (b *Browser) FillField(ctx context.Context, origin string, f Field, text st
 		args = append(args, string(j))
 	}
 	b.private.Store(true)
-	res, err := chromedp.Run(runCtx, chromedp.Evaluate[string](fillJS+"("+strings.Join(args, ",")+")"))
+	res, err := chromedp.Run(runCtx, chromedp.Evaluate[string](pagejs.Fill+"("+strings.Join(args, ",")+")"))
 	if err != nil {
 		return fmt.Errorf("fill %s: %w", f.Selector, redact(err, text))
 	}
@@ -168,25 +86,7 @@ func (b *Browser) Submit(ctx context.Context, origin string, f Field) error {
 	priorURL, _ := chromedp.Run(runCtx, chromedp.Location())
 	b.nav.markActionURL(priorURL)
 	b.noteAction()
-	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](`((args) => {
- const [origin, doc, sel] = args;
- if (location.origin !== origin || window.__boboDoc !== doc) return "stale";
- const el = document.querySelector(sel);
- if (!el || el.matches(":disabled")) return "stale";
- if (el.form) {
-   // form.elements also includes submitters associated by a form attribute.
-   const btn = Array.from(el.form.elements).find(e =>
-     (e.tagName === "BUTTON" || e.tagName === "INPUT") && e.type === "submit" && !e.matches(":disabled"));
-   if (btn) btn.click();
-   else HTMLFormElement.prototype.requestSubmit.call(el.form);
- } else {
-   el.focus();
-   for (const type of ["keydown", "keypress", "keyup"]) {
-     el.dispatchEvent(new KeyboardEvent(type, {key:"Enter", code:"Enter", keyCode:13, which:13, bubbles:true, cancelable:true}));
-   }
- }
- return "ok";
-})(`+string(args)+`)`))
+	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](pagejs.Submit+string(args)+")"))
 	if err != nil {
 		return errors.New("submit failed")
 	}
@@ -239,21 +139,7 @@ func (b *Browser) Activate(ctx context.Context, f Field, option *string) error {
 	priorURL, _ := chromedp.Run(runCtx, chromedp.Location())
 	b.nav.markActionURL(priorURL)
 	b.noteAction()
-	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](`((a) => {
- const [origin, doc, sel, value] = a;
- if (!doc || location.origin !== origin || window.__boboDoc !== doc) return "stale";
- const el = document.querySelector(sel);
- if (!el || el.matches(":disabled")) return "stale";
- if (value !== null) {
-   if (el.tagName !== "SELECT") return "stale";
-   const opt = Array.from(el.options).find(o => o.value === value && !o.disabled && !(o.parentElement.tagName === "OPTGROUP" && o.parentElement.disabled));
-   if (!opt) return "stale";
-   if (el.multiple) opt.selected = !opt.selected; else el.value = value;
-   el.dispatchEvent(new Event("input", {bubbles:true}));
-   el.dispatchEvent(new Event("change", {bubbles:true}));
- } else { el.click(); }
- return "ok";
-})(`+string(args)+`)`))
+	result, err := chromedp.Run(runCtx, chromedp.Evaluate[string](pagejs.Activate+string(args)+")"))
 	if err != nil {
 		return errors.New("control action failed")
 	}

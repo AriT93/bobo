@@ -6,21 +6,9 @@ import (
 	"time"
 
 	"github.com/chromedp/chromedp"
+
+	"github.com/AriT93/bobo/internal/engine/pagejs"
 )
-
-// textHashJS hashes the visible text so a change can be seen without
-// copying the text out of the page.
-const textHashJS = `(() => {
- const t = document.body ? document.body.innerText : "";
- let h = 0;
- for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0;
- return t.length + ":" + h;
-})()`
-
-// routeAndTextJS gives the URL, the document's time origin and the text
-// hash, one per line. The time origin is new for every document, so a
-// reload shows up even before its navigation event is seen.
-const routeAndTextJS = `location.href + "\n" + performance.timeOrigin + "\n" + ` + textHashJS
 
 // changeTick is how often WaitChange looks at the page.
 var changeTick = 250 * time.Millisecond
@@ -41,7 +29,7 @@ func (b *Browser) WaitChange(ctx context.Context, textAfter time.Time) (Change, 
 		defer cancel()
 		stop := context.AfterFunc(ctx, cancel)
 		defer stop()
-		h, err := chromedp.Run(pctx, chromedp.Evaluate[string](routeAndTextJS))
+		h, err := chromedp.Run(pctx, chromedp.Evaluate[string](pagejs.RouteAndText))
 		return h, err == nil
 	}
 	base, baseOK := probe()
@@ -96,7 +84,7 @@ func (b *Browser) WaitChange(ctx context.Context, textAfter time.Time) (Change, 
 	}
 }
 
-// docID is the time origin line of a routeAndTextJS result.
+// docID is the time origin line of a pagejs.RouteAndText result.
 func docID(v string) string {
 	parts := strings.SplitN(v, "\n", 3)
 	if len(parts) < 3 {

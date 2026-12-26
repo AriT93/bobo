@@ -30,6 +30,7 @@ import (
 
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/engine/pagejs"
 	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
@@ -167,74 +168,9 @@ func (b *Browser) watchNavigation() error {
 	})
 }
 
-const captureInstrumentationJS = `(() => {
-  window.__boboLoadTime = 0;
-  window.__boboTextMutationAt = performance.now();
-  window.__boboIntersectionObserverCreated = false;
-  const observer = new MutationObserver(records => {
-    if (records.some(r => r.type === "characterData" ||
-      [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 3 || (n.textContent || "").trim()))) {
-      window.__boboTextMutationAt = performance.now();
-    }
-  });
-  observer.observe(document, {subtree:true, childList:true, characterData:true});
-  window.addEventListener("load", () => {
-    window.__boboLoadTime = performance.now();
-    const roots = [...document.querySelectorAll('#root,#app,#__next,[data-reactroot]')];
-    window.__boboPendingHydrationRoot = document.scripts.length > 0 && roots.some(r => !r.innerText.trim());
-  }, {once:true});
-  // Count fetch and XHR requests in flight, so a page that renders after
-  // its data arrives is not taken as settled while it shows "Loading".
-  window.__boboPendingRequests = 0;
-  window.__boboRequestDoneAt = 0;
-  const started = () => { window.__boboPendingRequests++; };
-  const finished = () => {
-    window.__boboPendingRequests = Math.max(0, window.__boboPendingRequests - 1);
-    window.__boboRequestDoneAt = performance.now();
-  };
-  if (window.fetch) {
-    const nativeFetch = window.fetch;
-    window.fetch = function(...args) {
-      // keepalive requests are beacons (analytics, logging): they never
-      // change the page, so do not wait for them.
-      const init = args[1] || {};
-      const req = args[0] instanceof Request ? args[0] : null;
-      if (init.keepalive || (req && req.keepalive)) {
-        return nativeFetch.apply(this, args);
-      }
-      started();
-      let p;
-      try { p = nativeFetch.apply(this, args); } catch (e) { finished(); throw e; }
-      // Count until the body is read too: most apps render after .json().
-      return p.then(r => {
-        const clone = r.clone();
-        clone.arrayBuffer().then(finished, finished);
-        return r;
-      }, e => { finished(); throw e; });
-    };
-  }
-  if (window.XMLHttpRequest) {
-    const send = XMLHttpRequest.prototype.send;
-    XMLHttpRequest.prototype.send = function(...args) {
-      started();
-      this.addEventListener("loadend", finished, {once:true});
-      try { return send.apply(this, args); } catch (e) { finished(); throw e; }
-    };
-  }
-  if (window.IntersectionObserver) {
-    const NativeObserver = window.IntersectionObserver;
-    window.IntersectionObserver = new Proxy(NativeObserver, {
-      construct(target, args, newTarget) {
-        window.__boboIntersectionObserverCreated = true;
-        return Reflect.construct(target, args, newTarget);
-      }
-    });
-  }
-})()`
-
 func installCaptureInstrumentation(ctx context.Context) error {
 	_, err := chromedp.Call(ctx, page.AddScriptToEvaluateOnNewDocument,
-		page.AddScriptToEvaluateOnNewDocumentParams{Source: captureInstrumentationJS})
+		page.AddScriptToEvaluateOnNewDocumentParams{Source: pagejs.Instrumentation})
 	return err
 }
 
@@ -709,7 +645,7 @@ func (b *Browser) checkSelector(ctx context.Context, sel string) error {
 	stop := context.AfterFunc(ctx, cancel)
 	defer stop()
 	ok, err := chromedp.Run(ectx, chromedp.Evaluate[bool](
-		`(() => { try { document.querySelector(`+jsString(sel)+`); return true } catch (e) { return false } })()`))
+		pagejs.ValidSelector(sel)))
 	if err != nil {
 		if cerr := ctx.Err(); cerr != nil {
 			return cerr
@@ -722,16 +658,11 @@ func (b *Browser) checkSelector(ctx context.Context, sel string) error {
 	return nil
 }
 
-func jsString(s string) string {
-	j, _ := json.Marshal(s)
-	return string(j)
-}
-
 // waitForSelector polls until an element matching sel exists or ctx ends.
 // After ctx ends it checks once more with a short fresh deadline, so a
 // match that arrived during a slow navigation still counts.
 func (b *Browser) waitForSelector(ctx context.Context, sel string) bool {
-	probe := `document.querySelector(` + jsString(sel) + `) !== null`
+	probe := pagejs.Selector(sel)
 	const tick = 100 * time.Millisecond
 	for {
 		if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](probe)); err == nil && ok {
@@ -891,40 +822,7 @@ func (b *Browser) capture(ctx context.Context, url string, start time.Time) (*Pa
 	stop := context.AfterFunc(ctx, capCancel)
 	defer stop()
 	// Scan and capture in one task, so navigation cannot mix documents.
-	raw, err := chromedp.Run(capCtx, chromedp.Evaluate[string](`(() => {
- const fields = JSON.parse(`+listFieldsJS+`);
- const root = document.documentElement;
- const clone = root ? root.cloneNode(true) : null;
- if (clone) {
-   clone.querySelectorAll('input[type="password" i]').forEach(el => el.removeAttribute("value"));
-   // Copy typed and chosen values into the snapshot so page view shows
-   // them. fields already blanks credential values.
-   for (const f of fields) {
-     const live = document.querySelector(f.selector), copy = clone.querySelector(f.selector);
-     if (!live || !copy) continue;
-     if (f.type === "checkbox" || f.type === "radio") copy.toggleAttribute("checked", f.checked);
-     else if (f.type === "select") copy.querySelectorAll("option").forEach((o, i) => { if (live.options[i] && live.options[i].selected !== live.options[i].defaultSelected) o.toggleAttribute("selected", live.options[i].selected); });
-     else if (f.type === "textarea") { if (copy.textContent !== f.value) copy.textContent = f.value; }
-     else if (!["password","submit","button","reset","image"].includes(f.type) && (copy.getAttribute("value") || "") !== f.value) copy.setAttribute("value", f.value);
-   }
-   // Keep rendered anchor labels for pagination. innerText alone falls
-   // back to textContent on elements with display:none.
-   const anchors = root.querySelectorAll("a[href]");
-   clone.querySelectorAll("a[href]").forEach((copy, i) => {
-     const anchor = anchors[i];
-     if (typeof anchor.innerText !== "string") {
-       copy.removeAttribute("data-bobo-link-label");
-       return;
-     }
-     const rendered = anchor.getClientRects().length > 0 || getComputedStyle(anchor).display === "contents";
-     const label = rendered ? anchor.innerText : "";
-     if (label === anchor.textContent) copy.removeAttribute("data-bobo-link-label");
-     else copy.setAttribute("data-bobo-link-label", label);
-   });
- }
- const nav = performance.getEntriesByType("navigation")[0];
- return JSON.stringify({Fields:fields, HTML:clone ? clone.outerHTML : "", URL:location.href, Title:document.title, HTTPStatus:(nav && nav.responseStatus) || 0});
- })()`))
+	raw, err := chromedp.Run(capCtx, chromedp.Evaluate[string](pagejs.Capture))
 	if err != nil {
 		if cerr := ctx.Err(); cerr != nil {
 			return nil, cerr
@@ -961,56 +859,17 @@ func waitSettled(ctx context.Context, settle time.Duration, nav *navState) bool 
 	}
 	deadline := time.Now().Add(settle)
 	const tick = 50 * time.Millisecond
-	const quiet = 400 * time.Millisecond
-	grace := min(1500*time.Millisecond, settle)
-	const navigationWindow = 200 * time.Millisecond
 	for time.Now().Before(deadline) {
-		state, err := chromedp.Run(ctx, chromedp.Evaluate[struct {
-			Ready       bool    `json:"ready"`
-			Load        float64 `json:"load"`
-			Mutation    float64 `json:"mutation"`
-			Now         float64 `json:"now"`
-			PendingRoot bool    `json:"pendingRoot"`
-			Requests    int     `json:"requests"`
-			RequestDone float64 `json:"requestDone"`
-		}](`(() => {
- const roots = [...document.querySelectorAll('#root,#app,#__next,[data-reactroot]')];
- return {
-   ready: document.readyState === 'complete' && !!window.__boboLoadTime,
-   load: window.__boboLoadTime || 0,
-   mutation: window.__boboTextMutationAt || 0,
-   now: performance.now(),
-   pendingRoot: !!window.__boboPendingHydrationRoot || (document.scripts.length > 0 && roots.some(r => !r.innerText.trim())),
-   requests: window.__boboPendingRequests || 0,
-   requestDone: window.__boboRequestDoneAt || 0
- };
-})()`))
+		state, err := chromedp.Run(ctx, chromedp.Evaluate[pagejs.State](pagejs.SettleState))
 		if err != nil {
 			return false
 		}
-		if state.Ready {
-			quietFor := state.Now - state.Mutation
-			loadGraceElapsed := state.Now-state.Load >= float64(grace/time.Millisecond)
-			quietElapsed := quietFor >= float64(quiet/time.Millisecond)
-			loading, appLinkPending := nav.settlingStatus()
-			if appLinkPending {
-				return false
-			}
-			navigationWindowElapsed := state.Now-state.Load >= float64(navigationWindow/time.Millisecond)
-			// A fetch or XHR in flight, or one that just finished, may still
-			// render: wait for it and for the render that follows.
-			if state.Requests > 0 || (state.RequestDone > 0 && state.Now-state.RequestDone < float64(quiet/time.Millisecond)) {
-				loading = true
-			}
-			if !loading && !state.PendingRoot && state.Mutation <= state.Load && navigationWindowElapsed {
-				return true
-			}
-			if !loading && state.PendingRoot && loadGraceElapsed && quietElapsed {
-				return true
-			}
-			if !loading && !state.PendingRoot && quietElapsed && navigationWindowElapsed {
-				return true
-			}
+		loading, pending := nav.settlingStatus()
+		if state.Ready && pending {
+			return false
+		}
+		if state.Stable(settle, loading) {
+			return true
 		}
 		select {
 		case <-ctx.Done():
@@ -1039,17 +898,13 @@ func (b *Browser) scrollLazyContent(ctx context.Context) {
 			Y      int `json:"y"`
 			Height int `json:"height"`
 			View   int `json:"view"`
-		}](`({length:document.body ? document.body.innerText.length : 0,y:scrollY,height:document.documentElement.scrollHeight,view:innerHeight})`))
+		}](pagejs.ScrollState))
 	}
 	state, err := readState()
 	if err != nil || state.Length >= 1200 {
 		return
 	}
-	evidence, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
- const lazy = [...document.querySelectorAll('img[loading="lazy"],iframe[loading="lazy"]')]
-   .some(el => el.getBoundingClientRect().top > innerHeight);
- return lazy || !!window.__boboIntersectionObserverCreated;
-})()`))
+	evidence, err := chromedp.Run(ctx, chromedp.Evaluate[bool](pagejs.LazyEvidence))
 	if err != nil {
 		return
 	}
@@ -1060,18 +915,13 @@ func (b *Browser) scrollLazyContent(ctx context.Context) {
 		// (seen on a loaded CI machine). Resolve after our scroll listener,
 		// which runs after the page's, plus one task for their microtasks;
 		// give up after 250ms if no scroll event comes.
-		_, err = chromedp.Run(ctx, chromedp.Evaluate[bool](`new Promise(resolve => {
- const done = () => setTimeout(() => resolve(true), 0);
- addEventListener('scroll', done, {once: true});
- setTimeout(() => resolve(false), 250);
- window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
-})`, chromedp.EvalAwaitPromise))
+		_, err = chromedp.Run(ctx, chromedp.Evaluate[bool](pagejs.FirstScroll, chromedp.EvalAwaitPromise))
 		if err != nil {
 			return
 		}
 		state, err = readState()
 		if err != nil || state.Height <= startHeight {
-			_, _ = chromedp.Run(ctx, chromedp.Evaluate[any](`scrollTo(0,0)`))
+			_, _ = chromedp.Run(ctx, chromedp.Evaluate[any](pagejs.ResetScroll))
 			return
 		}
 	}
@@ -1079,10 +929,7 @@ func (b *Browser) scrollLazyContent(ctx context.Context) {
 		if state.Y+state.View >= state.Height {
 			break
 		}
-		ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
- window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
- return true;
-})()`))
+		ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](pagejs.Scroll))
 		if err != nil || !ok {
 			break
 		}
@@ -1095,12 +942,12 @@ func (b *Browser) scrollLazyContent(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
-			_, _ = chromedp.Run(b.tab, chromedp.Evaluate[any](`scrollTo(0,0)`))
+			_, _ = chromedp.Run(b.tab, chromedp.Evaluate[any](pagejs.ResetScroll))
 			return
 		case <-time.After(stepWait):
 		}
 	}
-	_, _ = chromedp.Run(ctx, chromedp.Evaluate[any](`scrollTo(0,0)`))
+	_, _ = chromedp.Run(ctx, chromedp.Evaluate[any](pagejs.ResetScroll))
 }
 
 // DefaultProfileDir is where "-profile default" keeps the profile:
