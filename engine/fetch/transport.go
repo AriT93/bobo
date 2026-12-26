@@ -1,0 +1,224 @@
+package fetch
+
+import (
+	"context"
+	"crypto/tls"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptrace"
+	"net/netip"
+	neturl "net/url"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/AriT93/bobo/engine/url"
+)
+
+// Connection identifies a proposed dial. For proxy connections Host and IP
+// describe the proxy. The target is checked separately before proxying.
+type Connection struct {
+	Origin string
+	Host   string
+	IP     netip.Addr
+	Proxy  bool
+}
+
+// Policy can veto any resolved address. An error denies that address.
+type Policy func(context.Context, Connection) error
+
+func isIP(host string) bool { return net.ParseIP(strings.Trim(host, "[]")) != nil }
+
+func matches(pattern, origin string) bool {
+	scheme, rest, ok := strings.Cut(strings.ToLower(pattern), "://")
+	if !ok || (scheme != "http" && scheme != "https") || strings.ContainsAny(rest, "/?#@ ") {
+		return false
+	}
+	suffix, wild := strings.CutPrefix(rest, "*.")
+	if wild {
+		rest = "x." + suffix
+	}
+	u, err := url.Parse(scheme+"://"+rest, nil)
+	if err != nil {
+		return false
+	}
+	if !wild {
+		return u.Origin() == origin
+	}
+	tail := strings.TrimPrefix(u.Origin(), scheme+"://x")
+	return strings.HasPrefix(origin, scheme+"://") && strings.HasSuffix(origin, tail) && len(origin) > len(scheme+"://")+len(tail)
+}
+
+func (c *Client) allowed(ctx context.Context, r *Request, conn Connection) bool {
+	if c.config.Policy != nil && c.config.Policy(ctx, conn) != nil {
+		return false
+	}
+	if conn.Proxy || conn.Origin == "" || !local(conn.Host, conn.IP) {
+		return true
+	}
+	if r.InitiatorAddressSpace == AddressLocal && !r.tainted && r.URL.Origin() == conn.Origin {
+		return true
+	}
+	for _, pattern := range c.config.LocalAccess {
+		if matches(pattern, conn.Origin) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Client) resolve(ctx context.Context, r *Request, host string, proxy bool) ([]netip.Addr, error) {
+	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil {
+		return nil, failure(ctx, ErrNetwork)
+	}
+	var allowed []netip.Addr
+	for _, ip := range ips {
+		ip = ip.Unmap()
+		if c.allowed(ctx, r, Connection{Origin: r.initiatorOrigin, Host: host, IP: ip, Proxy: proxy}) {
+			allowed = append(allowed, ip)
+		}
+	}
+	if len(allowed) == 0 {
+		return nil, failure(ctx, ErrBlocked)
+	}
+	return allowed, nil
+}
+
+// Use a fresh transport for each hop. This keeps pooled connections from
+// bypassing an origin grant or a policy change.
+func (c *Client) transport(req *http.Request, r *Request) (*http.Transport, error) {
+	proxy, err := http.ProxyFromEnvironment(req)
+	if err != nil {
+		return nil, ErrNetwork
+	}
+	return c.pinnedTransport(req, r, proxy)
+}
+
+func (c *Client) pinnedTransport(req *http.Request, r *Request, proxy *neturl.URL) (*http.Transport, error) {
+	ctx := req.Context()
+	host := req.URL.Hostname()
+	ips, err := c.resolve(ctx, r, host, false)
+	if err != nil {
+		return nil, err
+	}
+	tr := &http.Transport{
+		DisableKeepAlives:      true,
+		DisableCompression:     true,
+		TLSHandshakeTimeout:    10 * time.Second,
+		ResponseHeaderTimeout:  c.config.HeaderTimeout,
+		MaxResponseHeaderBytes: 1 << 20,
+	}
+	var proxyTLS string
+	if proxy != nil {
+		if proxy.Scheme != "http" && proxy.Scheme != "https" && proxy.Scheme != "socks5" && proxy.Scheme != "socks5h" {
+			return nil, ErrBlocked
+		}
+		// Pin the target even for CONNECT. Preserve the original Host and SNI.
+		port := req.URL.Port()
+		if port == "" {
+			if req.URL.Scheme == "https" {
+				port = "443"
+			} else {
+				port = "80"
+			}
+		}
+		req.URL.Host = net.JoinHostPort(ips[0].String(), port)
+		if proxy.Scheme == "https" {
+			// The proxy and the origin need independent TLS server names.
+			proxyTLS = proxy.Hostname()
+			copy := *proxy
+			copy.Scheme = "http"
+			if copy.Port() == "" {
+				copy.Host = net.JoinHostPort(proxyTLS, "443")
+			}
+			proxy = &copy
+		}
+		if req.URL.Scheme == "https" {
+			tr.TLSClientConfig = &tls.Config{ServerName: host}
+		} else if proxy.Scheme == "http" {
+			// net/http normally constructs the absolute URI from Host.
+			req.URL.Opaque = "//" + req.URL.Host + req.URL.EscapedPath()
+		}
+		tr.Proxy = http.ProxyURL(proxy)
+		ips, err = c.resolve(ctx, r, proxy.Hostname(), true)
+		if err != nil {
+			return nil, err
+		}
+	}
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		_, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, ErrNetwork
+		}
+		dialer := net.Dialer{Timeout: 10 * time.Second}
+		for _, ip := range ips {
+			conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			if err != nil {
+				continue
+			}
+			if proxyTLS == "" {
+				return conn, nil
+			}
+			secure := tls.Client(conn, &tls.Config{ServerName: proxyTLS})
+			tlsCtx, cancel := context.WithTimeout(ctx, tr.TLSHandshakeTimeout)
+			err = secure.HandshakeContext(tlsCtx)
+			cancel()
+			if err == nil {
+				return secure, nil
+			}
+			conn.Close()
+		}
+		return nil, ErrNetwork
+	}
+	return tr, nil
+}
+
+func (c *Client) send(ctx context.Context, r *Request, method string, h http.Header) (*Response, error) {
+	var body io.Reader
+	if method == r.Method && h.Get("Access-Control-Request-Method") == "" {
+		body = r.Body
+	}
+	req, err := http.NewRequestWithContext(ctx, method, r.URL.Serialize(true), body)
+	if err != nil {
+		return nil, ErrRequest
+	}
+	req.Header = h
+	req.GetBody = nil
+	tr, err := c.transport(req, r)
+	if err != nil {
+		if req.Body != nil {
+			req.Body.Close()
+		}
+		return nil, err
+	}
+	return roundTrip(tr, req, r)
+}
+
+// The resolver can return several addresses. Only the connected peer
+// determines the document's address space.
+func roundTrip(tr *http.Transport, req *http.Request, r *Request) (*Response, error) {
+	ctx := req.Context()
+	var space atomic.Uint32
+	if tr.Proxy == nil {
+		trace := &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
+			peer, ok := info.Conn.RemoteAddr().(*net.TCPAddr)
+			if !ok {
+				return
+			}
+			addr := peer.AddrPort().Addr()
+			if local(req.URL.Hostname(), addr) {
+				space.Store(uint32(AddressLocal))
+			} else {
+				space.Store(uint32(AddressPublic))
+			}
+		}}
+		req = req.WithContext(httptrace.WithClientTrace(ctx, trace))
+	}
+	resp, err := tr.RoundTrip(req)
+	if err != nil {
+		return nil, failure(ctx, ErrNetwork)
+	}
+	return &Response{AddressSpace: AddressSpace(space.Load()), URL: r.URL, Status: resp.StatusCode, Header: resp.Header, Body: resp.Body}, nil
+}
