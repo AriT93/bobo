@@ -27,4 +27,5 @@ jobs:
       - run: go version
       - name: Check test262 results
         working-directory: internal/conformance/quickjs
-        run: go run -mod=mod . -check
+        # A few date tests take seconds each, and other jobs share the runner.
+        run: go run -mod=mod . -check -timeout 5m

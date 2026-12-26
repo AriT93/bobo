@@ -135,6 +135,15 @@ func Update(dir string, reports []Report) error {
 // maxListed limits how many test names are printed per suite.
 const maxListed = 50
 
+// shorten puts a failure reason on one line of bounded length.
+func shorten(detail string) string {
+	r := []rune(strings.Join(strings.Fields(detail), " "))
+	if len(r) > 160 {
+		return string(r[:160]) + "..."
+	}
+	return string(r)
+}
+
 func list(w io.Writer, heading string, ids []string) {
 	if len(ids) == 0 {
 		return
@@ -194,7 +203,11 @@ func Check(w io.Writer, dir, updateCommand string, reports []Report) error {
 			for _, c := range r.Cases {
 				switch {
 				case !c.Pass && !expected[c.ID]:
-					newFail = append(newFail, c.ID)
+					line := c.ID
+					if c.Detail != "" {
+						line += ": " + shorten(c.Detail)
+					}
+					newFail = append(newFail, line)
 				case c.Pass && expected[c.ID]:
 					newPass = append(newPass, c.ID)
 				}

@@ -193,6 +193,11 @@ func TestCheckAndUpdate(t *testing.T) {
 	if out, _ := check(report(true, false, true, true)); !strings.Contains(out, "newly failing:\n    b\n") {
 		t.Errorf("regression not named: %q", out)
 	}
+	timedOut := report(true, false, true, true)
+	timedOut[0].Cases[1].Detail = "sloppy:\n timed out"
+	if out, _ := check(timedOut); !strings.Contains(out, "\n    b: sloppy: timed out\n") {
+		t.Errorf("no reason given: %q", out)
+	}
 	moved := report(true, true, false, false)
 	moved[0].Commit = "c2"
 	if _, err := check(moved); err == nil {
