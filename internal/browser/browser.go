@@ -1128,6 +1128,9 @@ func ResolveProfile(v string) (string, error) {
 			return "", err
 		}
 	}
+	if _, err := os.Lstat(filepath.Join(dir, privatedir.HTTPMarker)); err == nil {
+		return "", fmt.Errorf("profile dir: %s belongs to the http engine; use another directory", dir)
+	}
 	if err := privatedir.Ensure(dir, "profile dir"); err != nil {
 		return "", err
 	}

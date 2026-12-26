@@ -7,6 +7,10 @@ import (
 	"path/filepath"
 )
 
+// HTTPMarker is the file that names a directory as an http engine profile.
+// Chrome must not use such a directory.
+const HTTPMarker = "bobo-http-profile"
+
 // Check accepts a directory owned by the current user with mode 0700. A
 // symlink is followed only when the link itself is the user's, so a profile
 // kept on another disk still works but a planted link does not.

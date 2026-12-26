@@ -17,7 +17,7 @@ import (
 
 const (
 	// marker names a directory as this engine's profile.
-	marker     = "bobo-http-profile"
+	marker     = privatedir.HTTPMarker
 	cookieFile = "cookies.json"
 	lockFile   = "lock"
 	// maxCookieFile bounds what is read back from a profile.
