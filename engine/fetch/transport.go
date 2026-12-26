@@ -3,6 +3,8 @@ package fetch
 import (
 	"context"
 	"crypto/tls"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -18,6 +20,9 @@ import (
 
 // Connection identifies a proposed dial. For proxy connections Host and IP
 // describe the proxy. The target is checked separately before proxying.
+//
+// IP is the zero Addr, so IP.IsValid is false, for a target that only the
+// proxy can resolve. Its address is unknown.
 type Connection struct {
 	Origin string
 	Host   string
@@ -25,7 +30,8 @@ type Connection struct {
 	Proxy  bool
 }
 
-// Policy can veto any resolved address. An error denies that address.
+// Policy can veto any resolved address, and any target that is left to the
+// proxy to resolve. An error denies it.
 type Policy func(context.Context, Connection) error
 
 func isIP(host string) bool { return net.ParseIP(strings.Trim(host, "[]")) != nil }
@@ -94,9 +100,43 @@ func (c *Client) localRule(r *Request, conn Connection) string {
 	return conn.Origin
 }
 
+// errNotFound is a definite answer that a name does not exist here.
+var errNotFound = fmt.Errorf("%w: name not found", ErrNetwork)
+
+// byName decides whether a proxy may resolve a target that the local
+// resolver does not know.
+func (c *Client) byName(ctx context.Context, r *Request, host string) error {
+	if !proxyName(host) {
+		return errNotFound
+	}
+	vetoed := c.config.Policy != nil && c.config.Policy(ctx, Connection{Origin: r.initiatorOrigin, Host: host}) != nil
+	// With no address to judge, a name that looks local needs a grant for
+	// the page that started the request, whatever its address space.
+	if localName(host) {
+		for _, origin := range []string{r.guard, r.initiatorOrigin} {
+			if origin != "" && !c.granted(origin) {
+				return &LocalError{Origin: origin}
+			}
+		}
+	}
+	if vetoed {
+		return ErrBlocked
+	}
+	r.pinned = AddressUnknown
+	return nil
+}
+
 func (c *Client) resolve(ctx context.Context, r *Request, host string, proxy bool) ([]netip.Addr, error) {
-	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	lookup := c.lookup
+	if lookup == nil {
+		lookup = net.DefaultResolver.LookupNetIP
+	}
+	ips, err := lookup(ctx, "ip", host)
 	if err != nil {
+		var dns *net.DNSError
+		if errors.As(err, &dns) && dns.IsNotFound && !dns.IsTimeout && !dns.IsTemporary {
+			return nil, failure(ctx, errNotFound)
+		}
 		return nil, failure(ctx, ErrNetwork)
 	}
 	var allowed []netip.Addr
@@ -139,7 +179,16 @@ func (c *Client) transport(req *http.Request, r *Request) (*http.Transport, erro
 func (c *Client) pinnedTransport(req *http.Request, r *Request, proxy *neturl.URL) (*http.Transport, error) {
 	ctx := req.Context()
 	host := req.URL.Hostname()
+	if proxy != nil && proxy.Scheme != "http" && proxy.Scheme != "https" && proxy.Scheme != "socks5" && proxy.Scheme != "socks5h" {
+		return nil, ErrBlocked
+	}
 	ips, err := c.resolve(ctx, r, host, false)
+	// Some networks resolve public names only at the proxy. socks5, unlike
+	// socks5h, asks for local resolution.
+	unresolved := errors.Is(err, errNotFound) && proxy != nil && proxy.Scheme != "socks5"
+	if unresolved {
+		err = failure(ctx, c.byName(ctx, r, host))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -152,19 +201,19 @@ func (c *Client) pinnedTransport(req *http.Request, r *Request, proxy *neturl.UR
 	}
 	var proxyTLS string
 	if proxy != nil {
-		if proxy.Scheme != "http" && proxy.Scheme != "https" && proxy.Scheme != "socks5" && proxy.Scheme != "socks5h" {
-			return nil, ErrBlocked
-		}
 		// Pin the target even for CONNECT. Preserve the original Host and SNI.
-		port := req.URL.Port()
-		if port == "" {
-			if req.URL.Scheme == "https" {
-				port = "443"
-			} else {
-				port = "80"
+		// An unresolved target goes to the proxy by name.
+		if !unresolved {
+			port := req.URL.Port()
+			if port == "" {
+				if req.URL.Scheme == "https" {
+					port = "443"
+				} else {
+					port = "80"
+				}
 			}
+			req.URL.Host = net.JoinHostPort(ips[0].String(), port)
 		}
-		req.URL.Host = net.JoinHostPort(ips[0].String(), port)
 		if proxy.Scheme == "https" {
 			// The proxy and the origin need independent TLS server names.
 			proxyTLS = proxy.Hostname()
@@ -177,7 +226,7 @@ func (c *Client) pinnedTransport(req *http.Request, r *Request, proxy *neturl.UR
 		}
 		if req.URL.Scheme == "https" {
 			tr.TLSClientConfig = &tls.Config{ServerName: host}
-		} else if proxy.Scheme == "http" {
+		} else if proxy.Scheme == "http" && !unresolved {
 			// net/http normally constructs the absolute URI from Host.
 			req.URL.Opaque = "//" + req.URL.Host + req.URL.EscapedPath()
 		}

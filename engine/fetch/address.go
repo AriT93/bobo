@@ -54,6 +54,47 @@ func loopbackTarget(host string, ip netip.Addr) bool {
 	return false
 }
 
+// proxyName reports whether host is a well formed DNS name that may be
+// left to a proxy. IP addresses in any spelling and localhost names are not.
+func proxyName(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if len(host) > 253 || host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return false
+	}
+	labels := strings.Split(host, ".")
+	for _, label := range labels {
+		if label == "" || len(label) > 63 || strings.Trim(label, "abcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
+			return false
+		}
+	}
+	// A name that ends in a number is read as an IPv4 address.
+	last := labels[len(labels)-1]
+	if hex, ok := strings.CutPrefix(last, "0x"); ok {
+		return strings.Trim(hex, "0123456789abcdef") != ""
+	}
+	return strings.Trim(last, "0123456789") != ""
+}
+
+// localSuffixes end names that are used inside one network.
+var localSuffixes = []string{
+	".local", ".internal", ".home.arpa", ".localdomain", ".lan", ".home", ".corp", ".intranet", ".private",
+}
+
+// localName reports whether a name looks like it belongs to one network:
+// a single label, or a suffix kept for private use.
+func localName(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if !strings.Contains(host, ".") {
+		return true
+	}
+	for _, suffix := range localSuffixes {
+		if strings.HasSuffix(host, suffix) || host == suffix[1:] {
+			return true
+		}
+	}
+	return false
+}
+
 var reservedIPv4 = []netip.Prefix{
 	netip.MustParsePrefix("0.0.0.0/8"),
 	netip.MustParsePrefix("100.64.0.0/10"),

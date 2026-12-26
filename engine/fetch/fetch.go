@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/netip"
 	neturl "net/url"
 	"strings"
 	"time"
@@ -125,6 +126,8 @@ type Config struct {
 type Client struct {
 	config     Config
 	preflights preflightCache
+	// lookup replaces the system resolver in tests.
+	lookup func(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
 // New returns a concurrent client. Private clients use a fresh in-memory
