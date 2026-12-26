@@ -20,7 +20,7 @@ type URLParser interface {
 
 // URL is a parsed URL. Get returns a property of the standard's URL class:
 // href, origin, protocol, username, password, host, hostname, port, pathname,
-// search or hash.
+// search or hash. "searchParams" is the serialized URLSearchParams.
 type URL interface {
 	Get(property string) string
 }
@@ -90,7 +90,7 @@ func compare(u URL, want map[string]string) error {
 	return nil
 }
 
-var urlProperties = []string{"href", "origin", "protocol", "username", "password", "host", "hostname", "port", "pathname", "search", "hash"}
+var urlProperties = []string{"href", "origin", "protocol", "username", "password", "host", "hostname", "port", "pathname", "search", "hash", "searchParams"}
 
 // The JSON files mix comment strings with test objects.
 func objects(raw []json.RawMessage) []json.RawMessage {

@@ -13,9 +13,9 @@ func TestRun(t *testing.T) {
 	}
 	want := map[string][2]int{
 		"wpt-tree-construction/x-net-html": {3, 4},
-		"wpt-url-parse/net-url":            {2, 3},
-		"wpt-url-setters/net-url":          {0, 1},
-		"wpt-url-toascii/net-url":          {2, 2},
+		"wpt-url-parse/whatwg":             {2, 3},
+		"wpt-url-setters/whatwg":           {1, 1},
+		"wpt-url-toascii/whatwg":           {2, 2},
 	}
 	if len(reports) != len(want) {
 		t.Fatalf("got %d reports", len(reports))
@@ -28,7 +28,7 @@ func TestRun(t *testing.T) {
 }
 
 func TestRunOneAdapter(t *testing.T) {
-	reports, err := Run("testdata", conformance.Filter{}, "net-url")
+	reports, err := Run("testdata", conformance.Filter{}, "whatwg")
 	if err != nil || len(reports) != 3 {
 		t.Fatalf("got %d reports, %v", len(reports), err)
 	}
