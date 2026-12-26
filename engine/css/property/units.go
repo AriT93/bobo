@@ -78,3 +78,8 @@ func Absolute(n float64, unit string, l *Lengths) (float64, string) {
 	}
 	return n, unit
 }
+
+// Resolve folds m after resolve has converted each of its terms.
+func (m *Math) Resolve(resolve func(float64, string) (float64, string)) *Math {
+	return m.simplify(resolve)
+}

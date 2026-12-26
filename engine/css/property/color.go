@@ -105,8 +105,8 @@ func rgb(n uint32, a float64) *Color {
 	return &Color{Space: "rgb", C: [3]float64{float64(n >> 16 & 255), float64(n >> 8 & 255), float64(n & 255)}, A: a}
 }
 
-// resolve turns keyword colors into their channels. currentcolor stays.
-func (c *Color) resolve(dark bool) *Color {
+// Resolve turns keyword colors into their channels. currentcolor stays.
+func (c *Color) Resolve(dark bool) *Color {
 	if c.Name == "" || c.IsCurrent() {
 		return c
 	}

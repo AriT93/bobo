@@ -122,8 +122,8 @@ func (v Value) write(b *strings.Builder) {
 // Equal reports whether two values serialize the same.
 func (v Value) Equal(w Value) bool { return v.String() == w.String() }
 
-// split cuts v at top-level commas.
-func (v Value) split() []Value {
+// Split cuts v at top-level commas.
+func (v Value) Split() []Value {
 	var out []Value
 	start := 0
 	for i := range v {

@@ -580,6 +580,15 @@ func (m *matcher) leafType(g *node, v *syntax.Value) (Item, bool) {
 			}
 		}
 	case "color":
+		if v.Type == syntax.Function && syntax.EqualFold(v.Text, "light-dark") {
+			a := syntax.Split(v.Args)
+			if len(a) != 2 || len(a[0]) != 1 || len(a[1]) != 1 {
+				return Item{}, false
+			}
+			x, ok1 := m.leafType(g, &a[0][0])
+			y, ok2 := m.leafType(g, &a[1][0])
+			return Item{Kind: Function, Str: "light-dark", Args: Value{x, {Kind: Comma}, y}}, ok1 && ok2
+		}
 		if c, ok := parseColor(v); ok {
 			return Item{Kind: ColorValue, Color: c}, true
 		}

@@ -706,7 +706,7 @@ func (p *Property) Serialize(get func(ID) Value) string {
 		}
 		return out
 	case "background-position":
-		x, y := vals[0].split(), vals[1].split()
+		x, y := vals[0].Split(), vals[1].Split()
 		if len(x) != len(y) {
 			return ""
 		}
@@ -848,7 +848,7 @@ func (p *Property) serializeLayers(vals []Value, names []string) string {
 		if name == "background-color" {
 			continue
 		}
-		l := vals[i].split()
+		l := vals[i].Split()
 		if n == 0 {
 			n = len(l)
 		} else if len(l) != n {
