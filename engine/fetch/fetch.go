@@ -1,0 +1,377 @@
+package fetch
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/AriT93/bobo/engine/url"
+)
+
+type Mode string
+type Credentials string
+type Redirect string
+type CacheMode string
+type Destination string
+type ReferrerPolicy string
+type ResponseType string
+
+const (
+	CORS       Mode = "cors"
+	SameOrigin Mode = "same-origin"
+	NoCORS     Mode = "no-cors"
+	Navigate   Mode = "navigate"
+
+	Include               Credentials = "include"
+	Omit                  Credentials = "omit"
+	SameOriginCredentials Credentials = "same-origin"
+
+	Follow        Redirect = "follow"
+	Manual        Redirect = "manual"
+	RedirectError Redirect = "error"
+
+	Default      CacheMode = "default"
+	NoStore      CacheMode = "no-store"
+	Reload       CacheMode = "reload"
+	NoCache      CacheMode = "no-cache"
+	ForceCache   CacheMode = "force-cache"
+	OnlyIfCached CacheMode = "only-if-cached"
+
+	Basic          ResponseType = "basic"
+	CORSResponse   ResponseType = "cors"
+	Opaque         ResponseType = "opaque"
+	OpaqueRedirect ResponseType = "opaqueredirect"
+)
+
+// Request uses a serialized origin ("null" for opaque origins). An empty
+// origin denotes a browser-initiated load. Web callers must supply Origin.
+// GetBody reopens a stream for redirects and authentication retries.
+type Request struct {
+	URL             *url.URL
+	Method          string
+	Header          http.Header
+	Body            io.Reader
+	GetBody         func() (io.ReadCloser, error)
+	Mode            Mode
+	Credentials     Credentials
+	Redirect        Redirect
+	Cache           CacheMode
+	Referrer        *url.URL
+	ReferrerPolicy  ReferrerPolicy
+	Integrity       string
+	Destination     Destination
+	Initiator       string
+	Origin          string
+	TopLevelSite    string
+	CrossSite       bool
+	SecureContext   bool
+	UpgradeInsecure bool
+	AllowFile       bool
+
+	initiatorOrigin string
+	tainted         bool
+}
+
+// Response owns Body. Close it even when the status is an HTTP error.
+// Opaque responses have no exposed URL, headers, status or body.
+type Response struct {
+	Type       ResponseType
+	URL        *url.URL
+	Redirected bool
+	Status     int
+	Header     http.Header
+	Body       io.ReadCloser
+	MIME       string
+}
+
+type BlobRegistry interface {
+	OpenBlob(context.Context, *url.URL, string) (io.ReadCloser, string, error)
+}
+
+type Config struct {
+	UserAgent    string
+	Headers      http.Header
+	Blobs        BlobRegistry
+	Jar          *Jar
+	Cache        *Cache
+	Private      bool
+	Policy       Policy
+	LocalAccess  []string
+	Authenticate AuthFunc
+	// MaxBody bounds decoded bytes. Integrity checks buffer up to this limit.
+	MaxBody       int64
+	HeaderTimeout time.Duration
+}
+
+type Client struct {
+	config     Config
+	preflights preflightCache
+}
+
+// New returns a concurrent client. Private clients use a fresh in-memory
+// jar and bypass the HTTP cache.
+func New(config Config) *Client {
+	config.Headers = config.Headers.Clone()
+	config.LocalAccess = append([]string(nil), config.LocalAccess...)
+	if config.MaxBody <= 0 {
+		config.MaxBody = 64 << 20
+	}
+	if config.HeaderTimeout <= 0 {
+		config.HeaderTimeout = 30 * time.Second
+	}
+	if config.Private {
+		config.Jar = nil
+		config.Cache = nil
+	}
+	if config.Jar == nil {
+		config.Jar, _ = NewJar(nil, true)
+	}
+	return &Client{config: config}
+}
+
+var (
+	ErrRequest   = errors.New("invalid fetch request")
+	ErrNetwork   = errors.New("fetch network failure")
+	ErrBlocked   = errors.New("fetch blocked")
+	ErrRedirect  = errors.New("fetch redirect rejected")
+	ErrCORS      = errors.New("CORS check failed")
+	ErrIntegrity = errors.New("integrity check failed")
+	ErrMIME      = errors.New("blocked MIME type")
+	ErrEncoding  = errors.New("invalid content encoding")
+	ErrTooLarge  = errors.New("fetch body exceeds limit")
+	ErrCacheMiss = errors.New("cache miss")
+)
+
+func failure(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
+}
+
+func httpURL(u *url.URL) bool { return u.Protocol() == "http:" || u.Protocol() == "https:" }
+
+func (r *Request) init() error {
+	if r.URL == nil || r.URL.Username() != "" || r.URL.Password() != "" {
+		return ErrRequest
+	}
+	r.URL, _ = url.Parse(r.URL.Href(), nil)
+	if r.URL == nil {
+		return ErrRequest
+	}
+	if r.Method == "" {
+		r.Method = "GET"
+	}
+	switch strings.ToUpper(r.Method) {
+	case "CONNECT", "TRACE", "TRACK":
+		return ErrRequest
+	case "GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS":
+		r.Method = strings.ToUpper(r.Method)
+	}
+	if !token(r.Method) || (r.Method == "GET" || r.Method == "HEAD") && r.Body != nil {
+		return ErrRequest
+	}
+	if r.Mode == "" {
+		r.Mode = CORS
+	}
+	if r.Credentials == "" {
+		r.Credentials = SameOriginCredentials
+	}
+	if r.Redirect == "" {
+		r.Redirect = Follow
+	}
+	if r.Cache == "" {
+		r.Cache = Default
+	}
+	if r.Origin != "" && r.Origin != "null" {
+		u, err := url.Parse(r.Origin, nil)
+		if err != nil || !httpURL(u) || u.Origin() != r.Origin {
+			return ErrRequest
+		}
+		if r.TopLevelSite == "" {
+			r.TopLevelSite = Site(u)
+		}
+	}
+	r.initiatorOrigin = r.Origin
+	if r.Origin == "null" && r.TopLevelSite == "" {
+		r.TopLevelSite = "null"
+	}
+	if r.TopLevelSite == "" {
+		r.TopLevelSite = Site(r.URL)
+	}
+	if r.Cache == OnlyIfCached && r.Mode != SameOrigin {
+		return ErrRequest
+	}
+	switch r.Mode {
+	case CORS, SameOrigin, NoCORS, Navigate:
+	default:
+		return ErrRequest
+	}
+	switch r.Credentials {
+	case Include, Omit, SameOriginCredentials:
+	default:
+		return ErrRequest
+	}
+	switch r.Redirect {
+	case Follow, Manual, RedirectError:
+	default:
+		return ErrRequest
+	}
+	switch r.Cache {
+	case Default, NoCache, NoStore, Reload, ForceCache, OnlyIfCached:
+	default:
+		return ErrRequest
+	}
+	if r.Mode == NoCORS && (!simpleMethod(r.Method) || r.Redirect != Follow) {
+		return ErrRequest
+	}
+	if r.ReferrerPolicy != "" && referrerPolicy([]string{string(r.ReferrerPolicy)}) != r.ReferrerPolicy {
+		return ErrRequest
+	}
+	if r.Mode == Navigate && r.Credentials == SameOriginCredentials {
+		r.Credentials = Include
+	}
+	if r.Origin == "" && (r.Initiator != "" || r.Referrer != nil || r.SecureContext) {
+		return ErrRequest
+	}
+	return r.initHeaders()
+}
+
+func (r *Request) sameOrigin() bool {
+	return r.Origin == "" || !r.tainted && r.Origin != "null" && r.Origin == r.URL.Origin()
+}
+
+func (r *Request) credentials() bool {
+	return r.Credentials == Include || r.Credentials == SameOriginCredentials && r.sameOrigin()
+}
+
+func (r *Request) cookies() CookieContext {
+	return CookieContext{TopLevelSite: r.TopLevelSite, CrossSite: r.CrossSite || r.Origin == "null", Navigation: r.Mode == Navigate, Method: r.Method}
+}
+
+// Jar returns this client's cookie jar, including its private session jar.
+func (c *Client) Jar() *Jar { return c.config.Jar }
+
+// Do follows redirects and returns a filtered response. The context remains
+// active through the last read. The caller must keep request inputs stable.
+func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
+	if err := r.init(); err != nil {
+		return nil, err
+	}
+	for hops := 0; ; hops++ {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err := mixed(&r); err != nil {
+			return nil, err
+		}
+		if !httpURL(r.URL) {
+			if hops > 0 {
+				return nil, ErrRedirect
+			}
+			return c.scheme(ctx, &r)
+		}
+		if !r.sameOrigin() && r.Mode == SameOrigin {
+			return nil, ErrBlocked
+		}
+		if !r.sameOrigin() {
+			r.tainted = true
+		}
+		if r.TopLevelSite != Site(r.URL) {
+			r.CrossSite = true
+		}
+		res, err := c.httpFetch(ctx, &r)
+		if err != nil {
+			return nil, failure(ctx, err)
+		}
+		if redirectStatus(res.Status) && len(res.Header.Values("Location")) > 0 {
+			if len(res.Header.Values("Location")) > 1 {
+				res.Body.Close()
+				return nil, ErrRedirect
+			}
+			res.Body.Close()
+			switch r.Redirect {
+			case Manual:
+				return hidden(OpaqueRedirect), nil
+			case RedirectError:
+				return nil, ErrRedirect
+			}
+			if hops == 20 {
+				return nil, ErrRedirect
+			}
+			if err := redirect(&r, res); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		res.Redirected = hops > 0
+		return c.finish(ctx, &r, res)
+	}
+}
+
+func redirectStatus(status int) bool {
+	switch status {
+	case 301, 302, 303, 307, 308:
+		return true
+	}
+	return false
+}
+
+func redirect(r *Request, res *Response) error {
+	location := res.Header.Get("Location")
+	next, err := url.Parse(location, r.URL)
+	if err != nil || !httpURL(next) || next.Username() != "" || next.Password() != "" {
+		return ErrRedirect
+	}
+	if !strings.Contains(location, "#") {
+		if _, fragment, ok := strings.Cut(r.URL.Href(), "#"); ok {
+			next, err = url.Parse(next.Serialize(true)+"#"+fragment, nil)
+			if err != nil {
+				return ErrRedirect
+			}
+		}
+	}
+	if next.Origin() != r.URL.Origin() {
+		r.Header.Del("Authorization")
+		if r.Origin != "" && r.Origin != r.URL.Origin() {
+			r.Origin = "null"
+		}
+	}
+	if res.Status == 303 && r.Method != "HEAD" && r.Method != "GET" || (res.Status == 301 || res.Status == 302) && r.Method == "POST" {
+		r.Method = "GET"
+		r.Body = nil
+		r.GetBody = nil
+		for _, h := range []string{"Content-Encoding", "Content-Language", "Content-Location", "Content-Type"} {
+			r.Header.Del(h)
+		}
+	} else if err := r.replay(); err != nil {
+		return err
+	}
+	if policy := referrerPolicy(res.Header.Values("Referrer-Policy")); policy != "" {
+		r.ReferrerPolicy = policy
+	}
+	r.URL = next
+	return nil
+}
+
+func (r *Request) replay() error {
+	if r.Body == nil {
+		return nil
+	}
+	if r.GetBody == nil {
+		return ErrRedirect
+	}
+	body, err := r.GetBody()
+	if err != nil || body == nil {
+		return ErrRedirect
+	}
+	r.Body = body
+	return nil
+}
+
+func hidden(kind ResponseType) *Response {
+	return &Response{Type: kind, Header: make(http.Header), Body: http.NoBody}
+}
