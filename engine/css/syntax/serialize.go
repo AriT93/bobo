@@ -6,12 +6,13 @@ import (
 	"strings"
 )
 
-// SerializeIdent escapes s as an identifier, per CSSOM.
+// SerializeIdent escapes s as an identifier, per CSSOM. See writeName for one
+// difference.
 func SerializeIdent(s string) string {
 	plain := s != ""
 	for i := 0; i < len(s) && plain; i++ {
 		c := s[i]
-		plain = c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' || c == '-' && len(s) > 1 || c >= 0x80 || isDigit(c) && i > 0 && (i > 1 || s[0] != '-')
+		plain = c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' || c == '-' && len(s) > 1 || isDigit(c) && i > 0 && (i > 1 || s[0] != '-')
 	}
 	if plain {
 		return s
@@ -34,7 +35,16 @@ func SerializeIdent(s string) string {
 	return b.String()
 }
 
+// writeName escapes r when it cannot stand in a name. CSSOM leaves all
+// non-ASCII code points alone, but since 2023 some of them would not parse
+// back, so those get an escape here.
 func writeName(b *strings.Builder, r rune) {
+	if r >= 0x80 && !nonASCIIIdent(r) {
+		b.WriteByte('\\')
+		b.WriteString(strconv.FormatInt(int64(r), 16))
+		b.WriteByte(' ')
+		return
+	}
 	if r < 0x80 && !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
 		b.WriteByte('\\')
 	}

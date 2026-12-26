@@ -433,16 +433,18 @@ func ValidDeclarationValue(v []Value) bool {
 			return false
 		}
 	}
-	return validAny(v)
+	return ValidAnyValue(v)
 }
 
-func validAny(v []Value) bool {
+// ValidAnyValue reports whether v matches <any-value>: it has no bad tokens and
+// no unmatched closing brackets.
+func ValidAnyValue(v []Value) bool {
 	for i := range v {
 		switch v[i].Type {
 		case BadString, BadURL, CloseParen, CloseSquare, CloseCurly:
 			return false
 		}
-		if !validAny(v[i].Args) {
+		if !ValidAnyValue(v[i].Args) {
 			return false
 		}
 	}
