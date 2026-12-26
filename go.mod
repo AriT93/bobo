@@ -16,7 +16,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.2
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/chromedp/cdproto v0.162.7
-	github.com/chromedp/chromedp v0.24.9
+	github.com/chromedp/chromedp v0.25.0
 	github.com/mattn/go-runewidth v0.0.34
 	github.com/niklasfasching/go-org v1.9.1
 	github.com/xo/terminfo v1.3.2
