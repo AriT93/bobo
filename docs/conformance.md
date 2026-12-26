@@ -2,13 +2,14 @@
 
 Pinned upstream test suites run against the engine parts bobo uses or may use.
 The committed baseline records how many tests pass. A check fails when that
-number drops, so it can only go up.
+number drops, and also when it rises until the gain is recorded. So it can only
+go up.
 
 | Suite | Tests | Against | CI |
 |---|---|---|---|
 | `wpt-tree-construction` | WPT `html/syntax/parsing/resources/*.dat` | `golang.org/x/net/html` | every push |
-| `wpt-url-parse`, `-setters`, `-toascii` | WPT `url/resources/*.json` | Go `net/url` | every push |
-| `test262`, `test262-core` | test262 `test/` | goja | path filtered or manual |
+| `wpt-url-parse`, `-setters`, `-toascii` | WPT `url/resources/*.json` | `engine/url` | every push |
+| `test262`, `test262-core` | test262 `test/` | QuickJS (`modernc.org/libquickjs`) | path filtered or manual |
 
 `test262-core` is `test262` without intl402 and Temporal.
 
@@ -18,7 +19,7 @@ The code is in `internal/conformance`. Nothing in it is part of a release.
 
 ```sh
 go run ./internal/tools/conformance            # WPT suites
-cd internal/conformance/goja && go run -mod=mod .   # test262
+cd internal/conformance/quickjs && go run -mod=mod .   # test262
 ```
 
 The first run fetches the pinned commits with a shallow, sparse `git fetch`.
@@ -30,7 +31,7 @@ Both commands take these flags:
 
 | Flag | Effect |
 |---|---|
-| `-check` | compare with the baseline and fail on a regression |
+| `-check` | fail if the results differ from the baseline |
 | `-update` | write the results to the baseline |
 | `-v` | print each failure and why |
 | `-path SUBSTRING` | only matching test files or IDs (repeatable) |
@@ -50,13 +51,14 @@ The WPT command also takes `-url-adapter NAME`.
 `-check` fails when:
 
 - a pass count drops,
-- a total or a pinned commit differs from the baseline, or
-- a test fails that is not on the list. This catches a regression that other
-  new passes would hide in the count.
+- a total or a pinned commit differs from the baseline,
+- a test fails that is not on the list, which catches a regression that new
+  passes would hide in the count, or
+- a test on the list passes. The gain has to be recorded before it counts.
 
-New passes are printed but do not fail the check. Run `-update` and commit the
-result, or a later regression in those tests goes unnoticed. After an update,
-read the diff of `expected/`: an added line is a test that stopped passing.
+For an improvement, the message gives the command to run. Commit what it
+writes. After any update, read the diff of `expected/`: an added line is a test
+that stopped passing.
 
 ## Counting
 
@@ -65,15 +67,13 @@ run in: sloppy and strict, or one of them when its flags say so. Negative tests
 must fail in the stated phase with the stated error type. A timeout or an
 engine panic is a failure.
 
-Current limits of the goja adapter:
+The QuickJS adapter follows
+[ADR 0001](adr/0001-javascript-runtime.md). Each test gets its own runtime with
+a 256 MiB memory limit and the runner's time limit. It has ES and JSON modules
+and the `$262` host object, including agents. No test is skipped.
 
-- goja has no ES modules, so module tests fail.
-- `$262.createRealm` and `$262.agent` are missing.
-- `staging/sm/String/replace-math.js` is counted as failing without being run.
-  goja needs over 40 GB for it.
-
-The URL suites compare the properties each test lists. `searchParams` is not
-checked. `net/url` has no setters, so every setter test fails.
+The URL suites compare the properties each test lists, including
+`searchParams`.
 
 Each `.dat` test runs once, with scripting enabled unless it says
 `#script-off`.
@@ -93,12 +93,12 @@ Add a file to `internal/conformance/wpt` that implements `URLParser`, and
 func init() { registerURL("name", parser{}) }
 ```
 
-Run with `-update` to add its entries. `neturl.go` is an example.
+Run with `-update` to add its entries. `whatwg.go` is an example.
 
 ## Add a JavaScript engine
 
 Implement `conformance.JSEngine` and write a `main` that calls
-`conformance.RunTest262`, as `internal/conformance/goja` does. Give an engine
+`conformance.RunTest262`, as `internal/conformance/quickjs` does. Give an engine
 with its own dependencies its own module, so they stay out of bobo's `go.mod`.
 Return `conformance.ErrUnsupported` for missing features, and `*JSError` for
 errors thrown by the code under test. Add a CI step for it.

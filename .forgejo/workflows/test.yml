@@ -93,7 +93,7 @@ jobs:
       - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
-  # Fails when a conformance result drops below the committed baseline. test262
+  # Fails when conformance results differ from the committed baseline. test262
   # is heavier and has its own workflow. See docs/conformance.md.
   conformance:
     runs-on: linux-amd64
@@ -108,8 +108,8 @@ jobs:
       - name: Check WPT results
         run: go run ./internal/tools/conformance -check
       # -mod=mod lets a dependency update in bobo's go.mod apply here too.
-      - name: Test the goja adapter
-        working-directory: internal/conformance/goja
+      - name: Test the QuickJS adapter
+        working-directory: internal/conformance/quickjs
         run: |
           go vet -mod=mod ./...
           go test -mod=mod -count=1 ./...
