@@ -50,22 +50,44 @@ func matches(pattern, origin string) bool {
 	return strings.HasPrefix(origin, scheme+"://") && strings.HasSuffix(origin, tail) && len(origin) > len(scheme+"://")+len(tail)
 }
 
-func (c *Client) allowed(ctx context.Context, r *Request, conn Connection) bool {
-	if c.config.Policy != nil && c.config.Policy(ctx, conn) != nil {
-		return false
-	}
-	if conn.Proxy || conn.Origin == "" || !local(conn.Host, conn.IP) {
-		return true
-	}
-	if r.InitiatorAddressSpace == AddressLocal && !r.tainted && r.URL.Origin() == conn.Origin {
-		return true
-	}
+// LocalError reports a request refused by the local network rule. It
+// matches ErrBlocked.
+type LocalError struct {
+	// Origin needs a LocalAccess grant for the request to pass.
+	Origin string
+}
+
+func (e *LocalError) Error() string {
+	return "fetch blocked: local network access from " + e.Origin
+}
+
+func (e *LocalError) Unwrap() error { return ErrBlocked }
+
+func (c *Client) granted(origin string) bool {
 	for _, pattern := range c.config.LocalAccess {
-		if matches(pattern, conn.Origin) {
+		if matches(pattern, origin) {
 			return true
 		}
 	}
 	return false
+}
+
+func (c *Client) allowed(ctx context.Context, r *Request, conn Connection) bool {
+	return (c.config.Policy == nil || c.config.Policy(ctx, conn) == nil) && c.localRule(r, conn) == ""
+}
+
+// localRule returns the origin that lacks a grant to make conn, or "".
+func (c *Client) localRule(r *Request, conn Connection) string {
+	if conn.Proxy || !local(conn.Host, conn.IP) {
+		return ""
+	}
+	if r.guard != "" && !c.granted(r.guard) {
+		return r.guard
+	}
+	if conn.Origin == "" || r.InitiatorAddressSpace == AddressLocal && !r.tainted && r.URL.Origin() == conn.Origin || c.granted(conn.Origin) {
+		return ""
+	}
+	return conn.Origin
 }
 
 func (c *Client) resolve(ctx context.Context, r *Request, host string, proxy bool) ([]netip.Addr, error) {
@@ -74,14 +96,24 @@ func (c *Client) resolve(ctx context.Context, r *Request, host string, proxy boo
 		return nil, failure(ctx, ErrNetwork)
 	}
 	var allowed []netip.Addr
+	refused := ""
 	for _, ip := range ips {
 		ip = ip.Unmap()
-		if c.allowed(ctx, r, Connection{Origin: r.initiatorOrigin, Host: host, IP: ip, Proxy: proxy}) {
+		conn := Connection{Origin: r.initiatorOrigin, Host: host, IP: ip, Proxy: proxy}
+		if c.allowed(ctx, r, conn) {
 			allowed = append(allowed, ip)
+		} else if o := c.localRule(r, conn); o != "" {
+			refused = o
 		}
 	}
 	if len(allowed) == 0 {
+		if refused != "" {
+			return nil, failure(ctx, &LocalError{Origin: refused})
+		}
 		return nil, failure(ctx, ErrBlocked)
+	}
+	if !proxy {
+		r.targetLocal = local(host, allowed[0])
 	}
 	return allowed, nil
 }
@@ -89,7 +121,11 @@ func (c *Client) resolve(ctx context.Context, r *Request, host string, proxy boo
 // Use a fresh transport for each hop. This keeps pooled connections from
 // bypassing an origin grant or a policy change.
 func (c *Client) transport(req *http.Request, r *Request) (*http.Transport, error) {
-	proxy, err := http.ProxyFromEnvironment(req)
+	choose := c.config.Proxy
+	if choose == nil {
+		choose = http.ProxyFromEnvironment
+	}
+	proxy, err := choose(req)
 	if err != nil {
 		return nil, ErrNetwork
 	}

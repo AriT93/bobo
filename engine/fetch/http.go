@@ -68,8 +68,8 @@ func (c *Client) httpFetch(ctx context.Context, r *Request) (*Response, error) {
 				return nil, ErrNetwork
 			}
 		}
-		if res.Status == 401 && attempt == 0 {
-			if auth := c.authorization(ctx, r, res); auth != "" {
+		if res.Status == 401 && attempt < max(1, c.config.AuthAttempts) {
+			if auth := c.authorization(context.WithValue(ctx, attemptKey{}, attempt), r, res); auth != "" {
 				res.Body.Close()
 				if err := r.replay(); err != nil {
 					return nil, err

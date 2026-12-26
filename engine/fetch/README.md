@@ -36,6 +36,10 @@ across redirects. Policy can deny individual resolved addresses even
 with a grant. A fresh transport for each transaction keeps a prior
 connection from bypassing a policy change.
 
+GuardRedirects applies the same rule to redirects of browser loads: after
+a redirect from a non-local server, a local target needs a grant for the
+redirecting origin. A refusal by this rule is a *LocalError.
+
 Proxy selection uses Go's HTTP_PROXY, HTTPS_PROXY and NO_PROXY handling.
 The client resolves both endpoints locally, checks them separately and
 dials the checked proxy IP. It passes a numeric target to the proxy,
@@ -49,4 +53,4 @@ klauspost/compress/zstd for Zstandard. gzip and deflate use the standard
 library. The default decoded limit is 64 MiB. Zstandard also has a
 32 MiB window limit. Authentication retries once per hop with Basic or
 Digest using auth or legacy no-qop challenges. Credentials are supplied
-by the callback for each challenge.
+by the callback for each challenge. AuthAttempts allows more retries.
