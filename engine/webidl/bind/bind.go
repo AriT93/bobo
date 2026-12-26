@@ -19,7 +19,18 @@ type Ctx struct {
 	// makes them roots.
 	Owner any
 	refs  *[]*js.Ref // refs made in a constructor, before the owner exists
+
+	early []early // arguments that Pick has converted
+	iter  *method // the iterator method that choose has read
 }
+
+// early is a converted argument, if done.
+type early struct {
+	x    any
+	done bool
+}
+
+type method struct{ of, f js.Value }
 
 // Runtime is a shorthand.
 func (c *Ctx) rt() *js.Runtime { return c.Realm.Runtime() }
@@ -236,9 +247,6 @@ func Replace(class *js.Class, name string) js.HostFunc {
 		if _, err := call.Receiver(class); err != nil {
 			return js.Value{}, err
 		}
-		if err := need(call, 1); err != nil {
-			return js.Value{}, err
-		}
 		return js.Value{}, call.Realm.Define(receiver(call), name, call.Arg(0), js.AllFlags)
 	})
 }
@@ -247,9 +255,6 @@ func Replace(class *js.Class, name string) js.HostFunc {
 func PutForwards(class *js.Class, name, to string, flags Flags) js.HostFunc {
 	return member(name, flags, func(call *js.Call) (v js.Value, err error) {
 		if _, err := call.Receiver(class); err != nil {
-			return v, err
-		}
-		if err := need(call, 1); err != nil {
 			return v, err
 		}
 		target, err := call.Realm.Get(receiver(call), name)

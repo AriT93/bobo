@@ -269,6 +269,22 @@ func (r *Runtime) BufferKind(v Value) string {
 	return ""
 }
 
+// BufferMemory tells whether the memory of a buffer or view is shared between
+// agents, and whether it can change its size.
+func (r *Runtime) BufferMemory(v Value) (shared, resizable bool) {
+	obj := at[q.TJSObject](address(r.raw(v)))
+	switch r.BufferKind(v) {
+	case "":
+		return false, false
+	case "ArrayBuffer", "SharedArrayBuffer":
+	default:
+		view := at[q.TJSTypedArray](obj.Fu.Fopaque)
+		obj = at[q.TJSObject](view.Fbuffer)
+	}
+	b := at[q.TJSArrayBuffer](obj.Fu.Fopaque)
+	return b.Fshared != 0, b.Fmax_byte_length >= 0
+}
+
 // bytes finds the memory of a buffer or view. It is valid until the engine
 // runs again.
 func (rl *Realm) bytes(v Value) ([]byte, error) {

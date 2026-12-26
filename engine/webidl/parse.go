@@ -37,6 +37,7 @@ type Member struct {
 	Required bool
 	Value    *Value // of a const, or the default of a field
 	exposure []string
+	home     *Definition // the partial or mixin it comes from, or nil
 }
 
 // Arg is an argument.
@@ -476,7 +477,7 @@ func (p *parser) args() []*Arg {
 		if a.Optional && p.accept("=") {
 			a.Default = p.value(true)
 		}
-		if n := len(list); n > 0 && (list[n-1].Variadic || list[n-1].Optional && !a.Optional && !a.Variadic) || a.Variadic && a.Optional {
+		if n := len(list); n > 0 && list[n-1].Variadic || a.Variadic && a.Optional {
 			p.fail(line, "argument %s cannot come here", a.Name)
 		}
 		list = append(list, a)

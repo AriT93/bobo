@@ -115,7 +115,7 @@ same(a.parent, null); same(a.age, 3);
 a.label = null; same(a.label, ''); a.label = 'null'; same(a.label, 'null');
 a.name = null; same(a.name, 'null');
 let set = Object.getOwnPropertyDescriptor(Animal.prototype, 'name').set;
-fails(() => set.call(a), 'TypeError'); fails(() => set.call({}, 1), 'TypeError');
+set.call(a); same(a.name, 'undefined'); fails(() => set.call({}, 1), 'TypeError');
 same(set.name, 'set name'); same(set.length, 1);
 (function () { 'use strict'; fails(() => { a.parent = 1 }, 'TypeError') })();
 // Inheritance, constructors and new.target.
@@ -141,7 +141,7 @@ Object.defineProperty(a, 'style', { value: 1 });
 let r = new Animal('r'); r.age = 'old'; same(r.age, 'old'); same(delete r.age, true); same(r.age, 3);
 let u = Object.getOwnPropertyDescriptor(a, 'trusted'); same(u.configurable, false); same(u.set, undefined);
 same(u.get, Object.getOwnPropertyDescriptor(d, 'trusted').get); same('trusted' in Animal.prototype, false);
-same(a.clone() === a.clone(), false); same(a.clone(1).name, 'null true');
+same(a.clone() === a.clone(), false); same(a.clone(1).name, 'undefined true');
 // Enumerations.
 a.mood = 'happy'; a.mood = 'angry'; same(a.mood, 'happy'); a.mood = ''; same(a.mood, '');
 // Frozen arrays change identity only with their contents.
@@ -206,6 +206,12 @@ same(either(an), an); same(either(1), '1'); same(either({ toString() { return 's
 same(which(an), 'animal dog'); same(which(cb), 'listener'); same(which(['a', 1]), '[]string [a 1]'); same(which({ a: 1 }), '[]idl.Pair[string,int32] [{a 1}]');
 same(which(1.5), 'float64 1.5'); same(which(true), 'bool true'); same(which('t'), 'string t'); same(which(null), '<nil> <nil>'); same(which(5n), 'string 5');
 same(which(undefined), '<nil> <nil>');
+same(maybe(undefined), 'idl.Undefined'); same(maybe(null), '<nil>'); same(maybe(1), 'int32'); fails(() => maybe(), 'TypeError');
+same(config(), 'api.Nested'); same(config(null), 'api.Nested'); same(config({}), 'api.Nested'); same(config(1), 'string');
+let n = 0; same(which({ get [Symbol.iterator]() { n++; return [].values }, length: 0 }), '[]string []'); same(n, 1);
+// Only attributes take any value for a LegacyTreatNonObjectAsNull callback.
+handle(null); handle(undefined); handle(cb); fails(() => handle(1), 'TypeError', 'function'); fails(() => handle({}), 'TypeError', 'function');
+marks.add(-0); same(Object.is([...marks][0], 0), true); same(marks.has(-0), true); marks.add(NaN); marks.add(NaN); same(marks.size, 2);
 // Optional arguments and their defaults.
 same(defaults(), '<nil> +Inf sad 1 {0 false}'); same(defaults(undefined, undefined, undefined, undefined, undefined), '<nil> +Inf sad 1 {0 false}');
 same(defaults('s', 1, null, 'z', 0), 's 1 none z {0 true}');
@@ -213,6 +219,8 @@ same(defaults('s', 1, null, 'z', 0), 's 1 none z {0 true}');
 let bytes8 = new Uint8Array([1, 2, 3, 4]).subarray(1, 3); let back = buffer(bytes8); same(back instanceof Uint8Array, true); eq([...back], [2, 3]);
 same(buffer(new ArrayBuffer(3)).byteLength, 3); same(buffer(new DataView(new ArrayBuffer(8), 2, 3)).byteLength, 3);
 same(buffer(new Float64Array([1.5]))[0], 1.5); fails(() => buffer({}), 'TypeError', 'ArrayBuffer');
+for (let b of [new SharedArrayBuffer(8), new ArrayBuffer(8, { maxByteLength: 16 })])
+  for (let v of [b, new Uint8Array(b), new DataView(b)]) fails(() => buffer(v), 'TypeError');
 same(bufferOrText(new Uint8Array([7]).buffer), 'ArrayBuffer[7]'); same(bufferOrText(new Uint8Array([7])), '7');
 same(new Animal('a').run(1000), undefined);
 fails(() => an.append({}), 'TypeError', 'Animal'); fails(() => an.append(Object.create(an)), 'TypeError'); fails(() => an.append(an.tags), 'TypeError');
@@ -230,7 +238,15 @@ same(d.speak(5, 6), 'string 5 6'); same(d.speak(d), 'animal dog 0'); same(d.spea
 same(d.speak([1, 2]), 'list [1 2]'); same(d.speak(() => {}), 'listener'); same(d.speak({ deep: 1 }, 0), 'options 1 false');
 same(d.speak(null, true), 'options 3 true'); same(d.speak('x', undefined), 'string x 1'); same(d.speak(true), 'string true 1');
 same(d.speak({}), 'string [object Object] 1');
-let calls = 0; d.speak({ get [Symbol.iterator]() { calls++; return Array.prototype.values }, length: 0 }); same(calls, 2);
+let calls = 0; d.speak({ get [Symbol.iterator]() { calls++; return Array.prototype.values }, length: 0 }); same(calls, 1);
+// Arguments before the one that decides are converted first, and once.
+let log = [], arg = (n, x) => ({ toString() { log.push(n); return n }, get [Symbol.iterator]() { log.push('iterator'); return x } });
+same(pair(arg('a'), arg('b', [].values)), 'a list []'); same(log.join(), 'a,iterator');
+same(pair('x', 1), 'x number 1'); same(pair('x', d), 'x animal dog'); fails(() => pair(Symbol(), arg('b')), 'TypeError'); same(log.length, 2);
+fails(() => pair('x', { [Symbol.iterator]: 1 }), 'TypeError', 'Symbol.iterator');
+same(skip(undefined, d), 'animal dog, 1st {0 false}'); same(skip('2', d), 'animal dog, 1st {2 true}'); same(skip(1), 'boolean {1 true} {false false}');
+// Undefined selects an optional argument, but not a variadic one.
+same(mark(undefined), 'animal'); same(mark(1), 'numbers 1'); same(mark(), 'numbers 0'); same(mark(1, undefined === 1), 'numbers 2');
 `)
 }
 
@@ -268,6 +284,7 @@ func TestCallbacks(t *testing.T) {
 let a = new Animal('a'), log = [];
 let f = function (animal, note, ...rest) { log.push(this === a, animal === a, note, ...rest) };
 a.addListener('x', f); a.addListener('x', f); a.addListener('x', null); a.feed('x'); eq(log, [true, true, 'x', 1, 'two', null]);
+a.addListener('', f); a.feed(''); eq(log.splice(6), [true, true, undefined, 1, 'two', null]);
 a.removeListener('x', f); a.feed('x'); same(log.length, 6);
 // In a constructor there is no object yet that could own the callback.
 let b = new Animal({ name: 'b', onfeed: f, extra: f }); same(b.data, f); b.feed('feed'); same(log.length, 12);
@@ -458,4 +475,22 @@ let r = new Dog; r.addListener('x', () => r.feed('x')); fails(() => r.feed('x'),
 func TestDropped(t *testing.T) {
 	p := newPage(t, "Window", js.Options{MemoryLimit: 32 << 20})
 	p.run("let a = new Animal('a'); for (let i = 0; i < 2000; i++) { anything(new ArrayBuffer(1 << 20)); a.data = [new ArrayBuffer(1 << 20)] }")
+}
+
+// Host functions that call each other through callbacks, without a script in
+// between, end with an error and not with the process.
+func TestHostRecursion(t *testing.T) {
+	p := newPage(t, "Window", js.Options{})
+	p.run(`
+let a = new Animal('a');
+a.addListener('x', a.feed.bind(a, 'x')); fails(() => a.feed('x'), 'InternalError', 'stack overflow');
+a.onfeed = a.feed.bind(a, 'y'); fails(() => a.feed('y'), 'InternalError', 'stack overflow');
+a.onfeed = null; a.feed('y');
+let f = filter.bind(null, { get acceptAnimal() { return f } }); fails(f, 'InternalError', 'stack overflow');
+let o = {}; o[Symbol.iterator] = seq.bind(null, o); fails(() => seq(o), 'InternalError', 'stack overflow');
+let r = new Proxy({}, { ownKeys: () => rec(r) }); fails(() => rec(r), 'InternalError', 'stack overflow');
+let n = { toString: null }; n.toString = str.bind(null, n); fails(() => str(n), 'InternalError', 'stack overflow');
+let d = {}; Object.defineProperty(d, 'id', { get: options.bind(null, d) }); fails(() => options(d), 'InternalError', 'stack overflow');
+let u = {}; Object.defineProperty(u, Symbol.iterator, { get: which.bind(null, u) }); fails(() => which(u), 'InternalError', 'stack overflow');
+`)
 }

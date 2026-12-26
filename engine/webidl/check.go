@@ -109,6 +109,9 @@ func resolve(defs []*Definition) (*model, error) {
 	add := func(to, from *Definition) {
 		for _, x := range from.Members {
 			c := *x
+			if c.home == nil {
+				c.home = from
+			}
 			if c.exposure == nil {
 				c.exposure = exposed(from.Ext)
 			}
@@ -173,6 +176,11 @@ func resolve(defs []*Definition) (*model, error) {
 			return nil, err
 		}
 	}
+	for _, d := range m.order {
+		if d.Kind == "dictionary" && m.contains(d, d, map[*Definition]bool{}) {
+			return nil, d.Pos.errorf("dictionary %s contains itself", d.Name)
+		}
+	}
 	return m, nil
 }
 
@@ -203,7 +211,7 @@ func (m *model) check(d *Definition) (err error) {
 		}
 	}
 	args := func(list []*Arg) {
-		for _, a := range list {
+		for i, a := range list {
 			if err != nil {
 				return
 			}
@@ -221,8 +229,9 @@ func (m *model) check(d *Definition) (err error) {
 				err = a.Type.Pos.errorf("an argument cannot be undefined")
 			case m.kind(a.Type) == "dictionary" && a.Type.Nullable:
 				err = a.Type.Pos.errorf("a dictionary argument cannot be nullable")
-			case m.kind(a.Type) == "dictionary" && a.Optional && (a.Default == nil || a.Default.Kind != "{}"):
-				err = a.Type.Pos.errorf("an optional dictionary needs the default {}")
+			case a.Default == nil && !a.Variadic && m.canBeEmpty(a.Type) &&
+				!slices.ContainsFunc(list[i+1:], func(a *Arg) bool { return !a.Optional && !a.Variadic }):
+				err = a.Type.Pos.errorf("a dictionary that can be empty must be optional and have a default, such as {}")
 			case a.Default != nil:
 				_, err = m.literal(a.Type, a.Default)
 			}
@@ -300,6 +309,9 @@ func (m *model) checkMember(d *Definition, x *Member) error {
 		if x.Type.Name == "undefined" {
 			return fail("a member cannot be undefined")
 		}
+		if x.Type.Nullable && m.kind(x.Type) == "dictionary" {
+			return fail("a dictionary member cannot be a nullable dictionary")
+		}
 		if x.Value != nil {
 			_, err := m.literal(x.Type, x.Value)
 			return err
@@ -365,6 +377,53 @@ func (m *model) checkMember(d *Definition, x *Member) error {
 		}
 	}
 	return nil
+}
+
+// contains tells whether converting dictionary d can lead to converting target
+// or a dictionary that inherits from it. If so, a script could nest objects
+// without end and with them the calls of our converters.
+func (m *model) contains(d, target *Definition, seen map[*Definition]bool) bool {
+	var in func(t *Type) bool
+	in = func(t *Type) bool {
+		e := m.defs[t.Name]
+		if e == nil || e.Kind != "dictionary" {
+			return t.Name != "Promise" && slices.ContainsFunc(t.Params, in)
+		}
+		for p := e; p != nil; p = m.defs[p.Parent] {
+			if p == target {
+				return true
+			}
+		}
+		return m.contains(e, target, seen)
+	}
+	if seen[d] {
+		return false
+	}
+	seen[d] = true
+	for p := d; p != nil; p = m.defs[p.Parent] {
+		for _, x := range p.Members {
+			if in(x.Type) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// canBeEmpty tells whether a type is or includes a dictionary without required
+// members.
+func (m *model) canBeEmpty(t *Type) bool {
+	return slices.ContainsFunc(members(t), func(u *Type) bool {
+		if m.kind(u) != "dictionary" {
+			return false
+		}
+		for p := m.defs[u.Name]; p != nil; p = m.defs[p.Parent] {
+			if slices.ContainsFunc(p.Members, func(x *Member) bool { return x.Required }) {
+				return false
+			}
+		}
+		return true
+	})
 }
 
 func clone(t *Type) *Type {
@@ -633,12 +692,12 @@ func (m *model) literal(t *Type, v *Value) (string, error) {
 		}
 		return "", bad
 	case "undefined":
-		if t.Name == "any" {
+		if t.Name == "any" || t.Name == "union" && slices.ContainsFunc(members(t), func(u *Type) bool { return u.Name == "undefined" }) {
 			return "idl.Undefined{}", nil
 		}
 		return "", bad
 	case "{}":
-		if m.kind(t) == "dictionary" && !t.Nullable {
+		if slices.ContainsFunc(members(t), func(u *Type) bool { return m.kind(u) == "dictionary" && !u.Nullable }) {
 			return "", nil
 		}
 		return "", bad

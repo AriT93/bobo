@@ -2,6 +2,7 @@ package bind
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/AriT93/bobo/engine/js"
@@ -37,12 +38,22 @@ type Test struct {
 // Overload describes one overload of an operation.
 type Overload struct {
 	Args     []Test
-	Required int  // number of arguments that are not optional
-	Variadic bool // the last one repeats
+	Required int   // number of arguments that a call needs
+	Optional []int // the optional ones
+	Variadic bool  // the last one repeats
+	// Early converts the arguments that can come before the one that tells the
+	// overloads apart.
+	Early []func(*Ctx, js.Value) (any, error)
+}
+
+// Early makes a converter for Overload.
+func Early[T any](from From[T]) func(*Ctx, js.Value) (any, error) {
+	return func(c *Ctx, v js.Value) (any, error) { return from(c, v) }
 }
 
 // Pick chooses an overload for a call, as the overload resolution algorithm of
-// the Web IDL Standard does.
+// the Web IDL Standard does. It converts the arguments before the one that it
+// looks at, since scripts can see the order. Arg then gives the results.
 func Pick(c *Ctx, overloads ...Overload) (int, error) {
 	n := c.Call.Len()
 	longest, variadic := 0, false
@@ -69,7 +80,7 @@ func Pick(c *Ctx, overloads ...Overload) (int, error) {
 		return o.Args[min(arg, len(o.Args)-1)]
 	}
 	// The generator has checked that a distinguishing argument exists and that
-	// the types before it are the same.
+	// the arguments before it are the same.
 	arg := 0
 	for ; arg < n; arg++ {
 		if distinct(left, func(i int) Test { return at(i, arg) }) {
@@ -79,10 +90,22 @@ func Pick(c *Ctx, overloads ...Overload) (int, error) {
 	if arg == n {
 		return left[0], nil
 	}
+	c.early = make([]early, arg)
+	for i := range arg {
+		o := &overloads[left[0]]
+		if slices.Contains(o.Optional, i) && c.Call.Arg(i).IsUndefined() {
+			continue
+		}
+		x, err := o.Early[min(i, len(o.Args)-1)](c, c.Call.Arg(i))
+		if err != nil {
+			return 0, prefix(fmt.Sprintf("parameter %d", i+1), err)
+		}
+		c.early[i] = early{x, true}
+	}
 	v := c.Call.Arg(arg)
 	if v.IsUndefined() {
 		for _, i := range left {
-			if o := overloads[i]; arg >= o.Required {
+			if slices.Contains(overloads[i].Optional, arg) {
 				return i, nil
 			}
 		}
@@ -90,6 +113,7 @@ func Pick(c *Ctx, overloads ...Overload) (int, error) {
 	tests := make([]Test, len(left))
 	for i, o := range left {
 		tests[i] = at(o, arg)
+		tests[i].Kind &^= KUndefined // only unions give it precedence
 	}
 	i, err := choose(c, v, tests)
 	if err != nil {
@@ -152,14 +176,12 @@ func choose(c *Ctx, v js.Value, tests []Test) (int, error) {
 			}
 		}
 		if i := find(KSequence); i >= 0 {
-			m, err := c.Get(v, js.SymbolIterator)
+			m, err := c.iterator(v)
 			if err != nil {
 				return 0, err
 			}
 			if !m.IsNullish() {
-				if !rt.IsCallable(m) {
-					return 0, js.TypeErrorf("Symbol.iterator is not a function")
-				}
+				c.iter = &method{v, m}
 				return i, nil
 			}
 		}
@@ -171,6 +193,20 @@ func choose(c *Ctx, v js.Value, tests []Test) (int, error) {
 		}
 	}
 	return 0, js.TypeErrorf("value has none of the possible types")
+}
+
+// iterator reads the iterator method of v, once for choosing a type and
+// converting to it.
+func (c *Ctx) iterator(v js.Value) (js.Value, error) {
+	if m := c.iter; m != nil && m.of == v {
+		c.iter = nil
+		return m.f, nil
+	}
+	m, err := c.Get(v, js.SymbolIterator)
+	if err == nil && !m.IsNullish() && !c.rt().IsCallable(m) {
+		err = js.TypeErrorf("Symbol.iterator is not a function")
+	}
+	return m, err
 }
 
 // Case is a member type of a union.
@@ -200,10 +236,12 @@ func CaseOf[T any](t Test, from From[T], to To[T]) Case {
 	return k
 }
 
-// Union converts to one of the member types. Null gives nil.
+// Union converts to one of the member types. Null gives nil, and so does
+// undefined unless it is a member.
 func Union(nullable bool, cases ...Case) From[any] {
+	own := slices.ContainsFunc(cases, func(k Case) bool { return k.Test.Kind&KUndefined != 0 })
 	return func(c *Ctx, v js.Value) (any, error) {
-		if nullable && v.IsNullish() {
+		if nullable && v.IsNullish() && !(own && v.IsUndefined()) {
 			return nil, nil
 		}
 		tests := make([]Test, len(cases))

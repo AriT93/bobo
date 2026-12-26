@@ -19,7 +19,7 @@ func Install(rl *js.Realm) error {
 	if err := bind.InstallDOMException(rl); err != nil {
 		return err
 	}
-	for _, class := range []*js.Class{classFilter, classAnimal, classDog, classTags, classZoo, classBigZoo, classHeaders, classAges, classFixedAges, classHerd, classWorld} {
+	for _, class := range []*js.Class{classFilter, classAnimal, classDog, classTags, classZoo, classBigZoo, classHeaders, classAges, classFixedAges, classHerd, classMarks, classWorld} {
 		if err := rl.Install(class); err != nil {
 			return err
 		}
@@ -37,6 +37,7 @@ var classHeaders = &js.Class{Name: "Headers"}
 var classAges = &js.Class{Name: "Ages"}
 var classFixedAges = &js.Class{Name: "FixedAges"}
 var classHerd = &js.Class{Name: "Herd"}
+var classMarks = &js.Class{Name: "Marks"}
 var classWorld = &js.Class{Name: "World"}
 
 // Converters.
@@ -67,6 +68,7 @@ var toHandler bind.To[api.Handler]
 var toNullableHandler bind.To[api.Handler]
 var fromHandler bind.From[api.Handler]
 var fromNullableHandler bind.From[api.Handler]
+var fromLenientHandler bind.From[api.Handler]
 var toChooser bind.To[api.Chooser]
 var toNullableChooser bind.To[api.Chooser]
 var fromChooser bind.From[api.Chooser]
@@ -90,6 +92,7 @@ var toHeaders bind.To[api.Headers]
 var toAges bind.To[api.Ages]
 var toFixedAges bind.To[api.FixedAges]
 var toHerd bind.To[api.Herd]
+var toMarks bind.To[api.Marks]
 var fromByte bind.From[int8]
 var toByte bind.To[int8]
 var fromOctet bind.From[uint8]
@@ -116,6 +119,12 @@ var toRecordDOMStringToLong bind.To[[]idl.Pair[string, int32]]
 var fromEitherAnimalOrDOMStringEnd bind.From[any]
 var toEitherAnimalOrDOMStringEnd bind.To[any]
 var fromNullableEitherAnimalOrListenerOrSequenceDOMStringOrRecordDOMStringToLongOrDoubleOrBooleanOrDOMStringEnd bind.From[any]
+var overloadsWorldPair []bind.Overload
+var overloadsWorldSkip []bind.Overload
+var overloadsWorldMark []bind.Overload
+var fromNullableAnimal bind.From[api.Animal]
+var fromNullableEitherUndefinedOrLongEnd bind.From[any]
+var fromEitherNestedOrDOMStringEnd bind.From[any]
 var fromNullableEitherLongOrDOMStringEnd bind.From[any]
 var fromNullableMood bind.From[*api.Mood]
 var fromBufferSource bind.From[*idl.Buffer]
@@ -265,14 +274,14 @@ type listenerCallback struct{ bind.Fn }
 
 func (f listenerCallback) Call(this idl.Any, a0 api.Animal, a1 idl.Optional[string], a2 ...idl.Any) error {
 	return f.Invoke(Classes, "", this, func(c *bind.Ctx) (vs []js.Value, err error) {
-		if err = bind.AddArg(c, &vs, toAnimal, a0); err != nil {
+		if err = bind.AddArg(c, &vs, 0, toAnimal, a0); err != nil {
 			return vs, err
 		}
 		if err = bind.AddOpt(c, &vs, 1, bind.ToDOMString, a1); err != nil {
 			return vs, err
 		}
-		for _, x := range a2 {
-			if err = bind.AddArg(c, &vs, toAny, x); err != nil {
+		for i, x := range a2 {
+			if err = bind.AddArg(c, &vs, 2+i, toAny, x); err != nil {
 				return vs, err
 			}
 		}
@@ -285,7 +294,7 @@ type chooserCallback struct{ bind.Fn }
 func (f chooserCallback) Call(this idl.Any, a0 []api.Mood) (api.Mood, error) {
 	var result api.Mood
 	err := f.Invoke(Classes, "", this, func(c *bind.Ctx) (vs []js.Value, err error) {
-		if err = bind.AddArg(c, &vs, toSequenceMood, a0); err != nil {
+		if err = bind.AddArg(c, &vs, 0, toSequenceMood, a0); err != nil {
 			return vs, err
 		}
 		return vs, nil
@@ -298,7 +307,7 @@ type loaderCallback struct{ bind.Fn }
 func (f loaderCallback) Call(this idl.Any, a0 string) (*idl.Promise[int32], error) {
 	var result *idl.Promise[int32]
 	err := f.Invoke(Classes, "", this, func(c *bind.Ctx) (vs []js.Value, err error) {
-		if err = bind.AddArg(c, &vs, bind.ToDOMString, a0); err != nil {
+		if err = bind.AddArg(c, &vs, 0, bind.ToDOMString, a0); err != nil {
 			return vs, err
 		}
 		return vs, nil
@@ -311,7 +320,7 @@ type handlerCallback struct{ bind.Fn }
 func (f handlerCallback) Call(this idl.Any, a0 api.Animal) (idl.Any, error) {
 	var result idl.Any
 	err := f.Invoke(Classes, "", this, func(c *bind.Ctx) (vs []js.Value, err error) {
-		if err = bind.AddArg(c, &vs, toAnimal, a0); err != nil {
+		if err = bind.AddArg(c, &vs, 0, toAnimal, a0); err != nil {
 			return vs, err
 		}
 		return vs, nil
@@ -324,7 +333,7 @@ type filterCallback struct{ bind.Fn }
 func (f filterCallback) AcceptAnimal(this idl.Any, a0 api.Animal) (uint16, error) {
 	var result uint16
 	err := f.Invoke(Classes, "acceptAnimal", this, func(c *bind.Ctx) (vs []js.Value, err error) {
-		if err = bind.AddArg(c, &vs, toAnimal, a0); err != nil {
+		if err = bind.AddArg(c, &vs, 0, toAnimal, a0); err != nil {
 			return vs, err
 		}
 		return vs, nil
@@ -362,8 +371,9 @@ func init() {
 	toTags = bind.ToInterface[api.Tags](Classes)
 	toHandler = bind.ToCallback[api.Handler]
 	toNullableHandler = bind.ToNullable(toHandler)
-	fromHandler = bind.LenientCallback(func(f bind.Fn) api.Handler { return handlerCallback{f} })
-	fromNullableHandler = fromHandler
+	fromHandler = bind.Callback(func(f bind.Fn) api.Handler { return handlerCallback{f} })
+	fromNullableHandler = bind.Nullable(fromHandler)
+	fromLenientHandler = bind.LenientCallback(func(f bind.Fn) api.Handler { return handlerCallback{f} })
 	toChooser = bind.ToCallback[api.Chooser]
 	toNullableChooser = bind.ToNullable(toChooser)
 	fromChooser = bind.Callback(func(f bind.Fn) api.Chooser { return chooserCallback{f} })
@@ -372,7 +382,7 @@ func init() {
 	toPromiseUndefined = bind.ToPromise(bind.ToUndefined)
 	toOctet = bind.ToInt[uint8]
 	overloadsAnimalConstructor = []bind.Overload{
-		{Args: []bind.Test{bind.Test{Kind: bind.KString}, bind.Test{Kind: bind.KDictionary}}, Required: 1, Variadic: false},
+		{Args: []bind.Test{bind.Test{Kind: bind.KString}, bind.Test{Kind: bind.KDictionary}}, Required: 1, Variadic: false, Optional: []int{1}},
 		{Args: []bind.Test{bind.Test{Kind: bind.KDictionary}}, Required: 1, Variadic: false},
 	}
 	fromNullableListener = bind.Nullable(fromListener)
@@ -382,7 +392,7 @@ func init() {
 	overloadsDogSpeak = []bind.Overload{
 		{Args: []bind.Test{}, Required: 0, Variadic: false},
 		{Args: []bind.Test{bind.Test{Kind: bind.KNumeric}}, Required: 1, Variadic: false},
-		{Args: []bind.Test{bind.Test{Kind: bind.KString}, bind.Test{Kind: bind.KNumeric}}, Required: 1, Variadic: false},
+		{Args: []bind.Test{bind.Test{Kind: bind.KString}, bind.Test{Kind: bind.KNumeric}}, Required: 1, Variadic: false, Optional: []int{1}},
 		{Args: []bind.Test{bind.Test{Classes: []*js.Class{classAnimal}}, bind.Test{Kind: bind.KAny}}, Required: 1, Variadic: true},
 		{Args: []bind.Test{bind.Test{Kind: bind.KSequence}}, Required: 1, Variadic: false},
 		{Args: []bind.Test{bind.Test{Kind: bind.KCallback}}, Required: 1, Variadic: false},
@@ -400,6 +410,7 @@ func init() {
 	toAges = bind.ToInterface[api.Ages](Classes)
 	toFixedAges = bind.ToInterface[api.FixedAges](Classes)
 	toHerd = bind.ToInterface[api.Herd](Classes)
+	toMarks = bind.ToInterface[api.Marks](Classes)
 	fromByte = bind.Int[int8]
 	toByte = bind.ToInt[int8]
 	fromOctet = bind.Int[uint8]
@@ -435,6 +446,26 @@ func init() {
 		bind.CaseOf[[]idl.Pair[string, int32]](bind.Test{Kind: bind.KRecord}, fromRecordDOMStringToLong, nil),
 		bind.CaseOf[float64](bind.Test{Kind: bind.KNumeric}, bind.Double, nil),
 		bind.CaseOf[bool](bind.Test{Kind: bind.KBoolean}, bind.Boolean, nil),
+		bind.CaseOf[string](bind.Test{Kind: bind.KString}, bind.DOMString, nil),
+	)
+	overloadsWorldPair = []bind.Overload{
+		{Args: []bind.Test{bind.Test{Kind: bind.KString}, bind.Test{Kind: bind.KNumeric}}, Required: 2, Variadic: false, Early: []func(*bind.Ctx, js.Value) (any, error){bind.Early(bind.DOMString)}},
+		{Args: []bind.Test{bind.Test{Kind: bind.KString}, bind.Test{Classes: []*js.Class{classAnimal}}}, Required: 2, Variadic: false, Early: []func(*bind.Ctx, js.Value) (any, error){bind.Early(bind.DOMString)}},
+		{Args: []bind.Test{bind.Test{Kind: bind.KString}, bind.Test{Kind: bind.KSequence}}, Required: 2, Variadic: false, Early: []func(*bind.Ctx, js.Value) (any, error){bind.Early(bind.DOMString)}},
+	}
+	overloadsWorldSkip = []bind.Overload{
+		{Args: []bind.Test{bind.Test{Kind: bind.KNumeric}, bind.Test{Kind: bind.KBoolean}}, Required: 0, Variadic: false, Optional: []int{0, 1}, Early: []func(*bind.Ctx, js.Value) (any, error){bind.Early(fromLong)}},
+		{Args: []bind.Test{bind.Test{Kind: bind.KNumeric}, bind.Test{Classes: []*js.Class{classAnimal}}}, Required: 2, Variadic: false, Optional: []int{0}, Early: []func(*bind.Ctx, js.Value) (any, error){bind.Early(fromLong)}},
+	}
+	fromNullableAnimal = bind.Nullable(fromAnimal)
+	overloadsWorldMark = []bind.Overload{
+		{Args: []bind.Test{bind.Test{Kind: bind.KNumeric}}, Required: 0, Variadic: true},
+		{Args: []bind.Test{bind.Test{Kind: bind.KNullable, Classes: []*js.Class{classAnimal}}}, Required: 1, Variadic: false},
+	}
+	fromNullableEitherUndefinedOrLongEnd = bind.Union(true, bind.CaseOf[idl.Undefined](bind.Test{Kind: bind.KUndefined}, bind.AsUndefined, nil),
+		bind.CaseOf[int32](bind.Test{Kind: bind.KNumeric}, fromLong, nil),
+	)
+	fromEitherNestedOrDOMStringEnd = bind.Union(false, bind.CaseOf[api.Nested](bind.Test{Kind: bind.KDictionary}, fromNested, nil),
 		bind.CaseOf[string](bind.Test{Kind: bind.KString}, bind.DOMString, nil),
 	)
 	fromNullableEitherLongOrDOMStringEnd = bind.Union(true, bind.CaseOf[int32](bind.Test{Kind: bind.KNumeric}, fromLong, nil),
@@ -489,14 +520,14 @@ func init() {
 		{Name: "HUGE", Value: js.Number(4294967295)},
 		{Name: "RATIO", Value: js.Number(-0.5)},
 		{Name: "ALIVE", Value: js.Bool(true)},
-		{Name: "name", Get: bind.Method(classAnimal, "name", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return bind.ToDOMString(c, self.Name()) }), Set: bind.Method(classAnimal, "name", 1, bind.CEReactions, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
+		{Name: "name", Get: bind.Method(classAnimal, "name", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return bind.ToDOMString(c, self.Name()) }), Set: bind.Method(classAnimal, "name", 0, bind.CEReactions, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
 			v, err := bind.Arg(c, 0, bind.DOMString)
 			if err != nil {
 				return js.Value{}, err
 			}
 			return js.Value{}, self.SetName(v)
 		})},
-		{Name: "label", Get: bind.Method(classAnimal, "label", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return bind.ToDOMString(c, self.Label()) }), Set: bind.Method(classAnimal, "label", 1, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
+		{Name: "label", Get: bind.Method(classAnimal, "label", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return bind.ToDOMString(c, self.Label()) }), Set: bind.Method(classAnimal, "label", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
 			v, err := bind.Arg(c, 0, fromLegacyNullToEmptyStringDOMString)
 			if err != nil {
 				return js.Value{}, err
@@ -512,28 +543,28 @@ func init() {
 		}), Set: bind.PutForwards(classAnimal, "style", "value", 0)},
 		{Name: "age", Get: bind.Method(classAnimal, "age", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toLong(c, self.Age()) }), Set: bind.Replace(classAnimal, "age")},
 		{Name: "trusted", Get: bind.Method(classAnimal, "trusted", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return bind.ToBoolean(c, self.Trusted()) }), Unforgeable: true},
-		{Name: "mood", Get: bind.Method(classAnimal, "mood", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toMood(c, self.Mood()) }), Set: bind.Method(classAnimal, "mood", 1, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
+		{Name: "mood", Get: bind.Method(classAnimal, "mood", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toMood(c, self.Mood()) }), Set: bind.Method(classAnimal, "mood", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
 			v, ok, err := bind.EnumSetter(c, c.Call.Arg(0), api.MoodHappy, api.MoodSad, api.MoodEmpty)
 			if err != nil || !ok {
 				return js.Value{}, err
 			}
 			return js.Value{}, self.SetMood(v)
 		})},
-		{Name: "onfeed", Get: bind.Method(classAnimal, "onfeed", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toNullableHandler(c, self.Onfeed()) }), Set: bind.Method(classAnimal, "onfeed", 1, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
-			v, err := bind.Arg(c, 0, fromNullableHandler)
+		{Name: "onfeed", Get: bind.Method(classAnimal, "onfeed", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toNullableHandler(c, self.Onfeed()) }), Set: bind.Method(classAnimal, "onfeed", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromLenientHandler)
 			if err != nil {
 				return js.Value{}, err
 			}
 			return js.Value{}, self.SetOnfeed(v)
 		})},
-		{Name: "data", Get: bind.Method(classAnimal, "data", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toAny(c, self.Data()) }), Set: bind.Method(classAnimal, "data", 1, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
+		{Name: "data", Get: bind.Method(classAnimal, "data", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toAny(c, self.Data()) }), Set: bind.Method(classAnimal, "data", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
 			v, err := bind.Arg(c, 0, bind.Any)
 			if err != nil {
 				return js.Value{}, err
 			}
 			return js.Value{}, self.SetData(v)
 		})},
-		{Name: "chooser", Get: bind.Method(classAnimal, "chooser", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toNullableChooser(c, self.Chooser()) }), Set: bind.Method(classAnimal, "chooser", 1, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
+		{Name: "chooser", Get: bind.Method(classAnimal, "chooser", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toNullableChooser(c, self.Chooser()) }), Set: bind.Method(classAnimal, "chooser", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
 			v, err := bind.Arg(c, 0, fromNullableChooser)
 			if err != nil {
 				return js.Value{}, err
@@ -758,7 +789,7 @@ func init() {
 	classTags.Members = append(classTags.Members, bind.ArrayMethods()...)
 	classTags.Members = append(classTags.Members, []*js.Member{
 		{Name: "length", Get: bind.Method(classTags, "length", 0, 0, func(c *bind.Ctx, self api.Tags) (js.Value, error) { return toUnsignedLong(c, self.Length()) })},
-		{Name: "value", Get: bind.Method(classTags, "value", 0, 0, func(c *bind.Ctx, self api.Tags) (js.Value, error) { return bind.ToDOMString(c, self.Value()) }), Set: bind.Method(classTags, "value", 1, 0, func(c *bind.Ctx, self api.Tags) (js.Value, error) {
+		{Name: "value", Get: bind.Method(classTags, "value", 0, 0, func(c *bind.Ctx, self api.Tags) (js.Value, error) { return bind.ToDOMString(c, self.Value()) }), Set: bind.Method(classTags, "value", 0, 0, func(c *bind.Ctx, self api.Tags) (js.Value, error) {
 			v, err := bind.Arg(c, 0, bind.DOMString)
 			if err != nil {
 				return js.Value{}, err
@@ -903,6 +934,10 @@ func init() {
 	classHerd.Exposed = []string{"*"}
 	classHerd.Members = append(classHerd.Members, bind.Setlike(classHerd, api.Herd.SetEntries, false, fromAnimal, toAnimal)...)
 
+	Classes["Marks"] = classMarks
+	classMarks.Exposed = []string{"*"}
+	classMarks.Members = append(classMarks.Members, bind.Setlike(classMarks, api.Marks.SetEntries, false, bind.UnrestrictedDouble, bind.ToDouble)...)
+
 	Classes["World"] = classWorld
 	classWorld.Exposed = []string{"Window"}
 	classWorld.Global = true
@@ -914,6 +949,7 @@ func init() {
 		{Name: "ages", Get: bind.Method(classWorld, "ages", 0, 0, func(c *bind.Ctx, self api.World) (js.Value, error) { return toAges(c, self.Ages()) })},
 		{Name: "fixedAges", Get: bind.Method(classWorld, "fixedAges", 0, 0, func(c *bind.Ctx, self api.World) (js.Value, error) { return toFixedAges(c, self.FixedAges()) })},
 		{Name: "herd", Get: bind.Method(classWorld, "herd", 0, 0, func(c *bind.Ctx, self api.World) (js.Value, error) { return toHerd(c, self.Herd()) })},
+		{Name: "marks", Get: bind.Method(classWorld, "marks", 0, 0, func(c *bind.Ctx, self api.World) (js.Value, error) { return toMarks(c, self.Marks()) })},
 		{Name: "b", Length: 1, Call: bind.Method(classWorld, "b", 1, 0, func(c *bind.Ctx, self api.World) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, fromByte)
 			if err != nil {
@@ -1221,6 +1257,149 @@ func init() {
 				return js.Value{}, err
 			}
 			return bind.ToDOMString(c, r)
+		})},
+		{Name: "pair", Length: 2, Call: bind.Method(classWorld, "pair", 2, 0, func(c *bind.Ctx, self api.World) (js.Value, error) {
+			n, err := bind.Pick(c, overloadsWorldPair...)
+			if err != nil {
+				return js.Value{}, err
+			}
+			switch n {
+			case 0:
+				a0, err := bind.Arg(c, 0, bind.DOMString)
+				if err != nil {
+					return js.Value{}, err
+				}
+				a1, err := bind.Arg(c, 1, fromLong)
+				if err != nil {
+					return js.Value{}, err
+				}
+				r, err := self.Pair(a0, a1)
+				if err != nil {
+					return js.Value{}, err
+				}
+				return bind.ToDOMString(c, r)
+			case 1:
+				a0, err := bind.Arg(c, 0, bind.DOMString)
+				if err != nil {
+					return js.Value{}, err
+				}
+				a1, err := bind.Arg(c, 1, fromAnimal)
+				if err != nil {
+					return js.Value{}, err
+				}
+				r, err := self.Pair2(a0, a1)
+				if err != nil {
+					return js.Value{}, err
+				}
+				return bind.ToDOMString(c, r)
+			default:
+				a0, err := bind.Arg(c, 0, bind.DOMString)
+				if err != nil {
+					return js.Value{}, err
+				}
+				a1, err := bind.Arg(c, 1, fromSequenceLong)
+				if err != nil {
+					return js.Value{}, err
+				}
+				r, err := self.Pair3(a0, a1)
+				if err != nil {
+					return js.Value{}, err
+				}
+				return bind.ToDOMString(c, r)
+			}
+		})},
+		{Name: "skip", Length: 0, Call: bind.Method(classWorld, "skip", 0, 0, func(c *bind.Ctx, self api.World) (js.Value, error) {
+			n, err := bind.Pick(c, overloadsWorldSkip...)
+			if err != nil {
+				return js.Value{}, err
+			}
+			switch n {
+			case 0:
+				a0, err := bind.OptArg(c, 0, fromLong)
+				if err != nil {
+					return js.Value{}, err
+				}
+				a1, err := bind.OptArg(c, 1, bind.Boolean)
+				if err != nil {
+					return js.Value{}, err
+				}
+				r, err := self.Skip(a0, a1)
+				if err != nil {
+					return js.Value{}, err
+				}
+				return bind.ToDOMString(c, r)
+			default:
+				a0, err := bind.OptArg(c, 0, fromLong)
+				if err != nil {
+					return js.Value{}, err
+				}
+				a1, err := bind.Arg(c, 1, fromAnimal)
+				if err != nil {
+					return js.Value{}, err
+				}
+				r, err := self.Skip2(a0, a1)
+				if err != nil {
+					return js.Value{}, err
+				}
+				return bind.ToDOMString(c, r)
+			}
+		})},
+		{Name: "mark", Length: 0, Call: bind.Method(classWorld, "mark", 0, 0, func(c *bind.Ctx, self api.World) (js.Value, error) {
+			n, err := bind.Pick(c, overloadsWorldMark...)
+			if err != nil {
+				return js.Value{}, err
+			}
+			switch n {
+			case 0:
+				a0, err := bind.RestArgs(c, 0, bind.Double)
+				if err != nil {
+					return js.Value{}, err
+				}
+				r, err := self.Mark(a0...)
+				if err != nil {
+					return js.Value{}, err
+				}
+				return bind.ToDOMString(c, r)
+			default:
+				a0, err := bind.Arg(c, 0, fromNullableAnimal)
+				if err != nil {
+					return js.Value{}, err
+				}
+				r, err := self.Mark2(a0)
+				if err != nil {
+					return js.Value{}, err
+				}
+				return bind.ToDOMString(c, r)
+			}
+		})},
+		{Name: "maybe", Length: 1, Call: bind.Method(classWorld, "maybe", 1, 0, func(c *bind.Ctx, self api.World) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNullableEitherUndefinedOrLongEnd)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Maybe(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToDOMString(c, r)
+		})},
+		{Name: "config", Length: 0, Call: bind.Method(classWorld, "config", 0, 0, func(c *bind.Ctx, self api.World) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromEitherNestedOrDOMStringEnd)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Config(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToDOMString(c, r)
+		})},
+		{Name: "handle", Length: 1, Call: bind.Method(classWorld, "handle", 1, 0, func(c *bind.Ctx, self api.World) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNullableHandler)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.Handle(a0)
 		})},
 		{Name: "defaults", Length: 0, Call: bind.Method(classWorld, "defaults", 0, 0, func(c *bind.Ctx, self api.World) (js.Value, error) {
 			a0, err := bind.DefArg[any](c, 0, fromNullableEitherLongOrDOMStringEnd, nil)

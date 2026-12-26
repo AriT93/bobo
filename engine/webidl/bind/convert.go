@@ -21,6 +21,10 @@ type (
 
 // Arg converts an argument.
 func Arg[T any](c *Ctx, i int, from From[T]) (T, error) {
+	if i < len(c.early) && c.early[i].done {
+		x, _ := c.early[i].x.(T) // a nil interface gives nil
+		return x, nil
+	}
 	v, err := from(c, c.Call.Arg(i))
 	return v, prefix(fmt.Sprintf("parameter %d", i+1), err)
 }
@@ -420,12 +424,20 @@ func ToObject(_ *Ctx, o idl.Opaque) (js.Value, error) {
 	return fromRef(x.ref)
 }
 
-// Buffer converts a buffer of one of the kinds, by copying it.
+// Buffer converts a buffer of one of the kinds, by copying it. The memory must
+// be neither shared nor resizable, as neither AllowShared nor AllowResizable is
+// supported.
 func Buffer(kinds ...string) From[*idl.Buffer] {
 	return func(c *Ctx, v js.Value) (*idl.Buffer, error) {
 		kind := c.rt().BufferKind(v)
 		for _, k := range kinds {
 			if k == kind {
+				switch shared, resizable := c.rt().BufferMemory(v); {
+				case shared:
+					return nil, js.TypeErrorf("the buffer is shared")
+				case resizable:
+					return nil, js.TypeErrorf("the buffer is resizable")
+				}
 				b, err := c.Bytes(v)
 				return &idl.Buffer{Kind: kind, Data: b}, err
 			}
@@ -445,7 +457,7 @@ func Sequence[T any](from From[T]) From[[]T] {
 		if !v.IsObject() {
 			return nil, js.TypeErrorf("value is not iterable")
 		}
-		method, err := c.Get(v, js.SymbolIterator)
+		method, err := c.iterator(v)
 		if err != nil {
 			return nil, err
 		}

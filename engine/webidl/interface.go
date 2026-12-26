@@ -101,6 +101,9 @@ func (g *gen) iface(d *Definition) error {
 			}
 			key += "()"
 		case "constructor":
+			if x.home != nil {
+				return x.Pos.errorf("a constructor must be in the main definition of its interface")
+			}
 			if d.Kind == "interface" && has(d.Ext, "Global") {
 				return x.Pos.errorf("a global interface cannot have a constructor")
 			}
@@ -197,6 +200,9 @@ func (g *gen) iface(d *Definition) error {
 			}
 			if i > 0 {
 				base += strconv.Itoa(i + 1)
+				if op.home != x.home {
+					return op.Pos.errorf("the overloads of %s must be in one definition", x.Name)
+				}
 				if !slices.Equal(op.exposure, x.exposure) || fmt.Sprint(op.Ext) != fmt.Sprint(x.Ext) {
 					return op.Pos.errorf("overloads with different extended attributes are not supported")
 				}
@@ -405,11 +411,15 @@ func (g *gen) attribute(d *Definition, x *Member, method methodFunc, static stat
 		if err != nil {
 			return err
 		}
-		read := fmt.Sprintf("v, err := bind.Arg(c, 0, %s)\nif err != nil { return js.Value{}, err }\n", g.conv("from", x.Type))
+		from := g.conv("from", x.Type)
+		if g.lenient(x.Type) {
+			from = g.lenientConv(x.Type)
+		}
+		read := fmt.Sprintf("v, err := bind.Arg(c, 0, %s)\nif err != nil { return js.Value{}, err }\n", from)
 		if g.kind(x.Type) == "enum" && !x.Type.Nullable {
 			read = fmt.Sprintf("v, ok, err := bind.EnumSetter(c, c.Call.Arg(0), %s)\nif err != nil || !ok { return js.Value{}, err }\n", g.enumValues(g.defs[x.Type.Name]))
 		}
-		s += fmt.Sprintf(", Set: %s(%s, %q, 1, %s, func(c *bind.Ctx, self %s) (js.Value, error) {\n%sreturn js.Value{}, self.%s(v)\n})",
+		s += fmt.Sprintf(", Set: %s(%s, %q, 0, %s, func(c *bind.Ctx, self %s) (js.Value, error) {\n%sreturn js.Value{}, self.%s(v)\n})",
 			b, class, x.Name, g.flags(x), recv, read, setter)
 	}
 	add(x, "%s", s)
@@ -419,14 +429,15 @@ func (g *gen) attribute(d *Definition, x *Member, method methodFunc, static stat
 	return nil
 }
 
+// required is the number of arguments that a call needs. Optional ones before
+// the last required one count.
 func required(args []*Arg) int {
-	n := 0
-	for _, a := range args {
+	for i, a := range slices.Backward(args) {
 		if !a.Optional && !a.Variadic {
-			n++
+			return i + 1
 		}
 	}
-	return n
+	return 0
 }
 
 // operation writes the body of an operation with its overloads.
@@ -476,7 +487,8 @@ func (g *gen) operation(d *Definition, key string, ops []*Member, methods []stri
 		s, err := call(ops[0], methods[0])
 		return s, need, err
 	}
-	if err := g.checkOverloads(ops); err != nil {
+	before, err := g.checkOverloads(ops)
+	if err != nil {
 		return "", 0, err
 	}
 	table := "overloads" + goName(d.Name) + goName(strings.ReplaceAll(strings.TrimSuffix(key, "()"), " ", "-"))
@@ -487,13 +499,26 @@ func (g *gen) operation(d *Definition, key string, ops []*Member, methods []stri
 		body = strings.Replace(body, "js.Value{}", "nil", 1)
 	}
 	for i, op := range ops {
-		var tests []string
+		var tests, early, optional []string
 		variadic := false
-		for _, a := range op.Args {
+		for i, a := range op.Args {
 			tests = append(tests, g.test(a.Type))
+			if a.Optional {
+				optional = append(optional, strconv.Itoa(i))
+			}
+			if i < before {
+				early = append(early, "bind.Early("+g.conv("from", a.Type)+")")
+			}
 			variadic = variadic || a.Variadic
 		}
-		list += fmt.Sprintf("{Args: []bind.Test{%s}, Required: %d, Variadic: %t},\n", strings.Join(tests, ", "), required(op.Args), variadic)
+		list += fmt.Sprintf("{Args: []bind.Test{%s}, Required: %d, Variadic: %t", strings.Join(tests, ", "), required(op.Args), variadic)
+		if optional != nil {
+			list += ", Optional: []int{" + strings.Join(optional, ", ") + "}"
+		}
+		if early != nil {
+			list += ", Early: []func(*bind.Ctx, js.Value) (any, error){" + strings.Join(early, ", ") + "}"
+		}
+		list += "},\n"
 		s, err := call(op, methods[i])
 		if err != nil {
 			return "", 0, err
@@ -508,60 +533,57 @@ func (g *gen) operation(d *Definition, key string, ops []*Member, methods []stri
 	return body + "}\n", need, nil
 }
 
-// checkOverloads checks that each number of arguments leaves an argument that
-// tells the overloads apart, and that the types before it are the same.
-func (g *gen) checkOverloads(ops []*Member) error {
+// checkOverloads checks that for each number of arguments one argument tells all
+// overloads apart, and that the arguments before it are the same. It returns how
+// many arguments can come before such an argument.
+func (g *gen) checkOverloads(ops []*Member) (before int, err error) {
 	longest := 0
 	for _, op := range ops {
 		longest = max(longest, len(op.Args))
 	}
+	variadic := func(op *Member) bool { return len(op.Args) > 0 && op.Args[len(op.Args)-1].Variadic }
+	at := func(op *Member, i int) *Arg { return op.Args[min(i, len(op.Args)-1)] }
 	for n := 0; n <= longest+1; n++ {
 		var left []*Member
 		for _, op := range ops {
-			variadic := len(op.Args) > 0 && op.Args[len(op.Args)-1].Variadic
-			if n >= required(op.Args) && (n <= len(op.Args) || variadic) {
+			if n >= required(op.Args) && (n <= len(op.Args) || variadic(op)) {
 				left = append(left, op)
 			}
 		}
-		at := func(op *Member, i int) *Type { return op.Args[min(i, len(op.Args)-1)].Type }
-		for i, a := range left {
-			for _, b := range left[:i] {
-				ok := false
-				for k := range n {
-					x, y := at(a, k), at(b, k)
-					if g.distinguishable(x, y) {
-						ok = true
-						break
+		// pairs calls f for each pair until it returns false.
+		pairs := func(f func(a, b *Member) bool) bool {
+			for i, a := range left {
+				for _, b := range left[:i] {
+					if !f(a, b) {
+						return false
 					}
-					if g.typeName(x) != g.typeName(y) {
-						break
-					}
-				}
-				if !ok {
-					return a.Pos.errorf("this overload and the one at line %d cannot be told apart with %d argument(s)", b.Pos.Line, n)
 				}
 			}
+			return true
 		}
-		// Bindings choose by one argument, so it must be the same for all.
-		if len(left) > 2 {
-			for k := range n {
-				same, apart := true, true
-				for i, a := range left {
-					for _, b := range left[:i] {
-						s := g.typeName(at(a, k)) == g.typeName(at(b, k))
-						same, apart = same && s, apart && !s
-					}
-				}
-				if apart {
-					break
-				}
-				if !same {
-					return left[0].Pos.errorf("overloads that are told apart by different arguments are not supported")
-				}
+		if len(left) < 2 {
+			continue
+		}
+		k := 0
+		for k < n && !pairs(func(a, b *Member) bool { return g.distinguishable(at(a, k).Type, at(b, k).Type) }) {
+			k++
+		}
+		if k == n {
+			return 0, left[1].Pos.errorf("this overload and the one at line %d cannot be told apart by one of %d argument(s)", left[0].Pos.Line, n)
+		}
+		for i := range k {
+			var pos Pos
+			if !pairs(func(a, b *Member) bool {
+				x, y := at(a, i), at(b, i)
+				pos = a.Pos
+				return g.typeName(x.Type) == g.typeName(y.Type) && x.Optional == y.Optional && x.Variadic == y.Variadic
+			}) {
+				return 0, pos.errorf("argument %d must be the same in all overloads, as argument %d tells them apart", i+1, k+1)
 			}
 		}
+		before = max(before, k)
 	}
-	return nil
+	return before, nil
 }
 
 // special is a getter, setter or deleter.

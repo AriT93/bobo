@@ -40,8 +40,8 @@ func CallbackObject[T any](wrap func(Fn) T) From[T] {
 	}
 }
 
-// LenientCallback is for LegacyTreatNonObjectAsNull. A value that is no object
-// gives nil. Any other object is taken and calling it does nothing.
+// LenientCallback is for attributes with a nullable callback type that has
+// LegacyTreatNonObjectAsNull. A value that is no object gives nil. Any other object is taken and calling it does nothing.
 func LenientCallback[T any](wrap func(Fn) T) From[T] {
 	return func(c *Ctx, v js.Value) (x T, err error) {
 		if !v.IsObject() {
@@ -111,22 +111,23 @@ func (f Fn) Invoke(classes Classes, method string, this any, args func(*Ctx) ([]
 	return err
 }
 
-// AddArg converts an argument for a callback.
-func AddArg[T any](c *Ctx, vs *[]js.Value, to To[T], x T) error {
+// AddArg converts the argument with index i for a callback. Missing ones before
+// it are undefined.
+func AddArg[T any](c *Ctx, vs *[]js.Value, i int, to To[T], x T) error {
+	for len(*vs) < i {
+		*vs = append(*vs, js.Undefined)
+	}
 	v, err := to(c, x)
 	*vs = append(*vs, v)
 	return err
 }
 
-// AddOpt converts an optional argument, the one with index i.
+// AddOpt is AddArg for an optional argument.
 func AddOpt[T any](c *Ctx, vs *[]js.Value, i int, to To[T], x idl.Optional[T]) error {
 	if !x.Set {
 		return nil
 	}
-	for len(*vs) < i {
-		*vs = append(*vs, js.Undefined)
-	}
-	return AddArg(c, vs, to, x.Value)
+	return AddArg(c, vs, i, to, x.Value)
 }
 
 // Result converts the result of a callback into dst.

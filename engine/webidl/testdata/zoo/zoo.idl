@@ -127,6 +127,8 @@ interface Ages { maplike<DOMString, long>; undefined clear(); };
 interface FixedAges { readonly maplike<any, any>; };
 [Exposed=*]
 interface Herd { setlike<Animal>; };
+[Exposed=*]
+interface Marks { setlike<unrestricted double>; };
 
 [Global=Window, Exposed=Window]
 interface World {
@@ -137,6 +139,7 @@ interface World {
   readonly attribute Ages ages;
   readonly attribute FixedAges fixedAges;
   readonly attribute Herd herd;
+  readonly attribute Marks marks;
 
   byte b(byte x);
   octet o(octet x);
@@ -166,6 +169,17 @@ interface World {
   Options options(Options x);
   AnimalOrName either(AnimalOrName x);
   DOMString which((Animal or Listener or sequence<DOMString> or record<DOMString, long> or double or boolean or DOMString)? x);
+  // Each needs one step of the overload resolution or union conversion.
+  DOMString pair(DOMString a, long b);
+  DOMString pair(DOMString a, Animal b);
+  DOMString pair(DOMString a, sequence<long> b);
+  DOMString skip(optional long a, optional boolean b);
+  DOMString skip(optional long a, Animal b);
+  DOMString mark(double... xs);
+  DOMString mark(Animal? a);
+  DOMString maybe((undefined or long)? x);
+  DOMString config(optional (Nested or DOMString) x = {});
+  undefined handle(Handler? h);
   DOMString defaults(optional (long or DOMString)? a = null, optional unrestricted double b = Infinity, optional Mood? c = "sad",
     optional any d = 1, optional long e);
   BufferSource buffer(BufferSource x);

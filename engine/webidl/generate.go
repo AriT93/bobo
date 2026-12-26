@@ -390,11 +390,7 @@ func (g *gen) conv(dir string, t *Type) string {
 		if pointer {
 			expr = pick("bind.NullablePtr", "bind.ToNullablePtr")
 		}
-		if from && t.Name != "union" && g.kind(t) == "callback" && has(g.defs[t.Name].Ext, "LegacyTreatNonObjectAsNull") {
-			expr = inner
-		} else {
-			expr += "(" + inner + ")"
-		}
+		expr += "(" + inner + ")"
 	case has(t.Ext, "Clamp"):
 		expr = "bind.Clamp[" + typ + "]"
 	case has(t.Ext, "EnforceRange"):
@@ -454,14 +450,32 @@ func (g *gen) conv(dir string, t *Type) string {
 			f := "bind.Callback"
 			if g.kind(t) == "callback interface" {
 				f = "bind.CallbackObject"
-			} else if has(g.defs[t.Name].Ext, "LegacyTreatNonObjectAsNull") {
-				f = "bind.LenientCallback"
 			}
-			expr = pick(f+"(func(f bind.Fn) "+typ+" { return "+lower(goName(t.Name))+"Callback{f} })", "bind.ToCallback["+typ+"]")
+			expr = pick(f+g.wrapFn(t), "bind.ToCallback["+typ+"]")
 		}
 	}
 	fmt.Fprintf(&g.vars, "var %s bind.%s[%s]\n", name, pick("From", "To"), typ)
 	fmt.Fprintf(&g.convs, "%s = %s\n", name, expr)
+	return name
+}
+
+// wrapFn is the argument of the converter of a callback.
+func (g *gen) wrapFn(t *Type) string {
+	return "(func(f bind.Fn) " + g.goType(t, "api.") + " { return " + lower(goName(t.Name)) + "Callback{f} })"
+}
+
+// lenient tells whether an attribute of the type takes any value.
+func (g *gen) lenient(t *Type) bool {
+	return t.Nullable && g.kind(t) == "callback" && has(g.defs[t.Name].Ext, "LegacyTreatNonObjectAsNull")
+}
+
+func (g *gen) lenientConv(t *Type) string {
+	name := "fromLenient" + goName(t.Name)
+	if !g.seen[name] {
+		g.seen[name] = true
+		fmt.Fprintf(&g.vars, "var %s bind.From[%s]\n", name, g.goType(t, "api."))
+		fmt.Fprintf(&g.convs, "%s = bind.LenientCallback%s\n", name, g.wrapFn(t))
+	}
 	return name
 }
 
@@ -599,11 +613,11 @@ func (g *gen) callback(d *Definition) error {
 		p, to := fmt.Sprint("a", i), g.conv("to", a.Type)
 		switch {
 		case a.Variadic:
-			args += fmt.Sprintf("for _, x := range %s { if err = bind.AddArg(c, &vs, %s, x); err != nil { return vs, err } }\n", p, to)
+			args += fmt.Sprintf("for i, x := range %s { if err = bind.AddArg(c, &vs, %d+i, %s, x); err != nil { return vs, err } }\n", p, i, to)
 		case a.Optional && a.Default == nil:
 			args += fmt.Sprintf("if err = bind.AddOpt(c, &vs, %d, %s, %s); err != nil { return vs, err }\n", i, to, p)
 		default:
-			args += fmt.Sprintf("if err = bind.AddArg(c, &vs, %s, %s); err != nil { return vs, err }\n", to, p)
+			args += fmt.Sprintf("if err = bind.AddArg(c, &vs, %d, %s, %s); err != nil { return vs, err }\n", i, to, p)
 		}
 	}
 	args += "return vs, nil\n}"

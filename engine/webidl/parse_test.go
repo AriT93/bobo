@@ -44,7 +44,6 @@ func TestParseErrors(t *testing.T) {
 		"\ninterface { };":                                        `t:2: expected a name, got "{"`,
 		"interface A { attribute any; };":                         "expected a name",
 		"interface A { undefined (); };":                          "no name",
-		"interface A { undefined f(optional any a, any b); };":    "argument b",
 		"interface A { undefined f(any... a, any b); };":          "argument b",
 		"interface A { maplike<any>; };":                          "two types",
 		"enum E { };":                                             "no values",

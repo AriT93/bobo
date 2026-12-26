@@ -130,8 +130,12 @@ func (a *Animal) Feed(t string) error {
 			return err
 		}
 	}
+	note := idl.Some(t)
+	if t == "" {
+		note = idl.Optional[string]{}
+	}
 	for _, l := range a.listeners[t] {
-		if err := l.Call(a.self, a.self, idl.Some(t), 1, "two", nil); err != nil {
+		if err := l.Call(a.self, a.self, note, 1, "two", nil); err != nil {
 			return err
 		}
 	}
@@ -281,6 +285,7 @@ type (
 	Ages      struct{ m idl.Map[string, int32] }
 	FixedAges struct{ m idl.Map[idl.Any, idl.Any] }
 	Herd      struct{ s idl.Set[api.Animal] }
+	Marks     struct{ s idl.Set[float64] }
 )
 
 func (a *Ages) IDLName() string                             { return "Ages" }
@@ -288,6 +293,8 @@ func (a *Ages) MapEntries() *idl.Map[string, int32]         { return &a.m }
 func (a *Ages) Clear() error                                { a.m.Clear(); a.m.Set("cleared", 1); return nil }
 func (a *FixedAges) IDLName() string                        { return "FixedAges" }
 func (a *FixedAges) MapEntries() *idl.Map[idl.Any, idl.Any] { return &a.m }
+func (m *Marks) IDLName() string                            { return "Marks" }
+func (m *Marks) SetEntries() *idl.Set[float64]              { return &m.s }
 func (h *Herd) IDLName() string                             { return "Herd" }
 func (h *Herd) SetEntries() *idl.Set[api.Animal]            { return &h.s }
 
@@ -343,6 +350,7 @@ type World struct {
 	ages    Ages
 	fixed   FixedAges
 	herd    Herd
+	marks   Marks
 	Pending *idl.Promise[idl.Undefined]
 }
 
@@ -356,7 +364,7 @@ func NewWorld() *World {
 
 // TraceJS keeps the objects of the world.
 func (w *World) TraceJS(t idl.Trace) {
-	for _, x := range []any{&w.zoo, &w.big, &w.headers, &w.ages, &w.fixed, &w.herd} {
+	for _, x := range []any{&w.zoo, &w.big, &w.headers, &w.ages, &w.fixed, &w.herd, &w.marks} {
 		t.Keep(x)
 	}
 	w.zoo.TraceJS(t) // in case it has no wrapper
@@ -372,6 +380,22 @@ func (w *World) Headers() api.Headers     { return &w.headers }
 func (w *World) Ages() api.Ages           { return &w.ages }
 func (w *World) FixedAges() api.FixedAges { return &w.fixed }
 func (w *World) Herd() api.Herd           { return &w.herd }
+func (w *World) Marks() api.Marks         { return &w.marks }
+
+func (w *World) Pair(a string, b int32) (string, error)       { return fmt.Sprint(a, " number ", b), nil }
+func (w *World) Pair2(a string, b api.Animal) (string, error) { return a + " animal " + b.Name(), nil }
+func (w *World) Pair3(a string, b []int32) (string, error)    { return fmt.Sprint(a, " list ", b), nil }
+func (w *World) Skip(a idl.Optional[int32], b idl.Optional[bool]) (string, error) {
+	return fmt.Sprint("boolean ", a, " ", b), nil
+}
+func (w *World) Skip2(a idl.Optional[int32], b api.Animal) (string, error) {
+	return fmt.Sprint("animal ", b.Name(), ", 1st ", a), nil
+}
+func (w *World) Mark(xs ...float64) (string, error) { return fmt.Sprint("numbers ", len(xs)), nil }
+func (w *World) Mark2(api.Animal) (string, error)   { return "animal", nil }
+func (w *World) Maybe(x any) (string, error)        { return fmt.Sprintf("%T", x), nil }
+func (w *World) Config(x any) (string, error)       { return fmt.Sprintf("%T", x), nil }
+func (w *World) Handle(api.Handler) error           { return nil }
 
 func (w *World) B(x int8) (int8, error)                     { return x, nil }
 func (w *World) O(x uint8) (uint8, error)                   { return x, nil }

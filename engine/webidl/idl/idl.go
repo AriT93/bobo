@@ -219,6 +219,16 @@ func (m *Map[K, V]) Set(k K, v V) {
 		e.pair.Value = v
 		return
 	}
+	switch f := any(k).(type) { // -0 is stored as 0
+	case float64:
+		if f == 0 {
+			k = any(float64(0)).(K)
+		}
+	case float32:
+		if f == 0 {
+			k = any(float32(0)).(K)
+		}
+	}
 	e := &entry[K, V]{pair: Pair[K, V]{k, v}, prev: m.tail}
 	m.tail.next, m.tail = e, e
 	m.index[mapKey(k)] = e

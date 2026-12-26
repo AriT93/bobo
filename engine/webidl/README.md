@@ -85,15 +85,21 @@ The generator stops with the file and line for all of these:
 - every other extended attribute, such as `SecureContext`, `HTMLConstructor`,
   `LegacyFactoryFunction` and `LegacyLenientSetter`
 - indexed or named properties on a `Global` interface, and indexed deleters
-- overloads with different extended attributes, and those that need different
-  arguments to be told apart
+- overloads with different extended attributes
 - a nullable `FrozenArray` attribute
 - two IDL names that give the same Go name
+
+It also stops at IDL that the standard forbids, such as overloads that no single
+argument tells apart, overloads in more than one definition, and a dictionary
+that contains itself. The last rule bounds the recursion of the converters:
+without such a dictionary a type has a fixed depth, whatever the script passes.
 
 It checks the syntax of what it writes. The Go compiler checks the types.
 
 ## Known differences
 
+- `AllowShared` and `AllowResizable` are not supported, so shared and resizable
+  buffers throw.
 - A buffer is copied, in both directions. Methods that write into the caller's
   buffer need another way.
 - A callback interface with constants has a `prototype` property.

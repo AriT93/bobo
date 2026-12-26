@@ -219,6 +219,13 @@ type Herd interface {
 	SetEntries() *idl.Set[Animal]
 }
 
+// Marks is an interface.
+type Marks interface {
+	idl.Object
+	// SetEntries holds the entries. The host changes it directly.
+	SetEntries() *idl.Set[float64]
+}
+
 // World is an interface.
 type World interface {
 	idl.Object
@@ -229,6 +236,7 @@ type World interface {
 	Ages() Ages
 	FixedAges() FixedAges
 	Herd() Herd
+	Marks() Marks
 	B(x int8) (int8, error)
 	O(x uint8) (uint8, error)
 	S(x int16) (int16, error)
@@ -257,6 +265,16 @@ type World interface {
 	Options(x Options) (Options, error)
 	Either(x any) (any, error)
 	Which(x any) (string, error)
+	Pair(a string, b int32) (string, error)
+	Pair2(a string, b Animal) (string, error)
+	Pair3(a string, b []int32) (string, error)
+	Skip(a idl.Optional[int32], b idl.Optional[bool]) (string, error)
+	Skip2(a idl.Optional[int32], b Animal) (string, error)
+	Mark(xs ...float64) (string, error)
+	Mark2(a Animal) (string, error)
+	Maybe(x any) (string, error)
+	Config(x any) (string, error)
+	Handle(h Handler) error
 	Defaults(a any, b float64, c *Mood, d idl.Any, e idl.Optional[int32]) (string, error)
 	Buffer(x *idl.Buffer) (*idl.Buffer, error)
 	BufferOrText(x any) (string, error)
