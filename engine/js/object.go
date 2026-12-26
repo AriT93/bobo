@@ -354,12 +354,25 @@ func (c *Call) Receiver(class *Class) (any, error) {
 	return w.obj, nil
 }
 
+// maxDepth bounds the calls of host functions inside each other. The engine
+// counts its own frames, but a host function that calls the next one takes
+// none of them, only Go stack. Go ends the process when a stack passes 1 GB.
+// A level takes 1 to 8 KB of our stack, and all engine frames together at most
+// about 64 MB (TestDepth measures it). That leaves 400 KB per level to the
+// host's own functions.
+const maxDepth = 2000
+
 // invoke runs a host function for the engine and turns errors and panics into
 // exceptions.
 func (rl *Realm) invoke(f func(*Call) (Value, error), c *Call) (res raw) {
 	r := rl.r
 	r.push()
 	r.depth++
+	if r.depth > maxDepth {
+		r.depth--
+		r.pop()
+		return r.throwNew(rl.ctx, q.EJS_INTERNAL_ERROR, "stack overflow")
+	}
 	level := len(r.scopes)
 	defer func() {
 		p := recover()

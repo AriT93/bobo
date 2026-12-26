@@ -149,7 +149,38 @@ idle. `ManualClock` drives timers in tests. Callbacks that Go calls itself
 should be followed by `Runtime.Checkpoint`, which does nothing while a script is
 on the stack.
 
+## Limits on scripts
+
+- **Stack.** The engine bounds its own frames. Host functions that call each
+  other take none, so `invoke` stops at 2,000 of them inside each other. Both
+  throw the same `InternalError: stack overflow`, which scripts can catch.
+  `TestDepth` measures the Go stack for 25 kinds of recursion. The worst takes
+  about 8 KB for each level and 10 MB in all. A host function may use up to
+  400 KB of stack itself before 2,000 levels reach the 1 GB where Go ends the
+  process. Goroutine stacks are Go's own, so this holds on Windows too.
+- **Memory.** `MemoryLimit` counts all blocks of the engine.
+- **Time.** When the context of `Do` ends, scripts stop at the next function
+  call or loop jump. Built-in functions that allocate stop too, because the next
+  allocation then fails. The functions under Gaps do neither. Call `Overdue`
+  from another goroutine to see them. It tells how long ago the running `Do`
+  had to stop. If that passes a few seconds, end the process: nothing else
+  stops the goroutine.
+
 ## Gaps
+
+- These loop inside the engine and cannot be interrupted if the length is huge
+  (`new Array(2 ** 32 - 1)`, or any object with a large `length`) and the
+  elements are holes or cheap to read:
+  - `Array.prototype`: `indexOf`, `lastIndexOf`, `includes`, `join`,
+    `toString`, `toLocaleString`, `reverse`, `copyWithin`, `concat`, `slice`,
+    `splice`, `shift`, `unshift`, `sort`, `flat`, and over holes also `forEach`,
+    `map`, `some`, `reduce` and the others that skip holes;
+  - `String.raw`, and `drop` of an array iterator;
+  - `indexOf`, `fill`, `sort` and the like of typed arrays, one call at a time.
+    They are bounded by the size of the array, but a loop that calls them asks
+    for an interrupt only once in many calls.
+- `**` on BigInts leaks up to 128 KB in the engine when the result is too large.
+  The memory limit counts it and `Close` frees it.
 
 - No Intl and no Temporal, as in QuickJS.
 - A WeakMap value that refers to its own key keeps the entry alive as long as

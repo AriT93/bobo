@@ -48,6 +48,9 @@ type cHeap struct {
 	full  bool    // an allocation failed during this Do
 	onDue func()
 
+	turn     *turn // the running Do
+	nextStop int64 // no allocation fails for an interrupt before this one
+
 	live   int64 // blocks in use
 	allocs int64 // number of allocations, for tests
 	failAt int64 // allocation that fails, for tests; 0 means none
@@ -69,6 +72,14 @@ func heapOf(s *q.TJSMallocState) *cHeap {
 func (h *cHeap) allowed(s *q.TJSMallocState, more uintptr) bool {
 	size := uintptr(s.Fmalloc_size)
 	h.allocs++
+	// Some built-in functions loop without asking whether to stop. An error
+	// here ends those that allocate. The next one comes much later, so that the
+	// interrupt itself has the memory for its error.
+	if h.turn != nil && h.turn.stop.Load() != 0 && h.allocs > h.nextStop {
+		h.nextStop = h.allocs + 1000
+		h.onDue()
+		return false
+	}
 	if size+more < size || size+more > h.limit || more > 1<<40 || h.failAt != 0 && h.allocs >= h.failAt {
 		h.full, h.want = true, true
 		return false
@@ -122,7 +133,7 @@ func heapRealloc(t *libc.TLS, state, p uintptr, size q.Tsize_t) uintptr {
 	s := at[q.TJSMallocState](state)
 	h := heapOf(s)
 	old := memory.UintptrUsableSize(p)
-	if int(size) > old && !h.allowed(s, uintptr(size)-uintptr(old)) {
+	if uintptr(size) > uintptr(old) && !h.allowed(s, uintptr(size)-uintptr(old)) {
 		return 0
 	}
 	n, err := h.mem.UintptrRealloc(p, int(size))

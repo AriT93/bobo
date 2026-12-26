@@ -10,6 +10,7 @@ import (
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"modernc.org/libc"
@@ -72,6 +73,7 @@ type Runtime struct {
 	id   uintptr
 
 	closing        atomic.Bool
+	turn           atomic.Pointer[turn] // the running Do
 	closed, broken bool
 	pollGC         bool // for tests: collect at every poll
 	depth          int  // host functions on the stack
@@ -102,6 +104,31 @@ type Runtime struct {
 
 	dropMu  sync.Mutex
 	dropped []*slot // refs that Go no longer uses
+}
+
+// turn is one run of Do.
+type turn struct {
+	stop atomic.Int64 // when scripts had to stop, by the clock of started, or 0
+}
+
+var started = time.Now()
+
+func (t *turn) interrupt() { t.stop.CompareAndSwap(0, max(int64(time.Since(started)), 1)) }
+
+// Overdue tells how long ago the running Do had to stop, because its context
+// ended or Close was called. It is 0 if no Do runs or it need not stop. It may
+// be called from any goroutine.
+//
+// Scripts stop soon after that moment, but some built-in functions do not. See
+// README.md. If this passes a few seconds, the goroutine is lost and only the
+// end of the process stops it.
+func (r *Runtime) Overdue() time.Duration {
+	if t := r.turn.Load(); t != nil {
+		if at := t.stop.Load(); at != 0 {
+			return time.Since(started) - time.Duration(at)
+		}
+	}
+	return 0
 }
 
 // scope holds the references that Values made inside it own.
@@ -188,6 +215,14 @@ func (r *Runtime) Do(ctx context.Context, f func() error) (err error) {
 		return ErrBroken
 	}
 	r.ctx = ctx
+	run := &turn{}
+	r.turn.Store(run)
+	r.heap.turn = run
+	defer r.turn.Store(nil)
+	defer context.AfterFunc(ctx, run.interrupt)()
+	if r.closing.Load() {
+		run.interrupt() // Close came before it could see this run
+	}
 	r.heap.full = false
 	r.drainDropped()
 	r.push()
@@ -213,7 +248,7 @@ func (r *Runtime) Do(ctx context.Context, f func() error) (err error) {
 }
 
 func (r *Runtime) finish() {
-	r.depth, r.inJobs, r.collecting = 0, false, false
+	r.depth, r.inJobs, r.collecting, r.heap.turn = 0, false, false, nil
 	for len(r.scopes) > 0 {
 		r.pop()
 	}
@@ -237,6 +272,9 @@ func (r *Runtime) finish() {
 // heap goes when Do ends.
 func (r *Runtime) Close() {
 	r.closing.Store(true)
+	if t := r.turn.Load(); t != nil {
+		t.interrupt()
+	}
 	r.tryDiscard()
 }
 
