@@ -2,7 +2,6 @@ package dom
 
 import (
 	"slices"
-
 	"unicode/utf16"
 	"weak"
 )
@@ -20,6 +19,92 @@ func NewRange(doc *Document) *Range {
 }
 func (r *Range) Start() Boundary { return r.start }
 func (r *Range) End() Boundary   { return r.end }
+func (r *Range) Collapsed() bool { return r.start == r.end }
+func (n *Node) characterData() bool {
+	switch n.Type {
+	case TextNode, CDATASectionNode, CommentNode, ProcessingInstructionNode:
+		return true
+	}
+	return false
+}
+func (n *Node) Length() int {
+	if n.characterData() {
+		size := 0
+		for _, c := range n.Data {
+			size += utf16.RuneLen(c)
+		}
+		return size
+	}
+	size := 0
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		size++
+	}
+	return size
+}
+func (b Boundary) valid() error {
+	if b.Container == nil || b.Container.Type == DoctypeNode {
+		return InvalidNodeTypeError
+	}
+	if b.Offset < 0 || b.Offset > b.Container.Length() {
+		return IndexSizeError
+	}
+	return nil
+}
+func (b Boundary) before(other Boundary) bool {
+	a, c := b.Container, other.Container
+	if a == c {
+		return b.Offset < other.Offset
+	}
+	if a.Contains(c) {
+		for c.Parent != a {
+			c = c.Parent
+		}
+		return b.Offset <= c.index()
+	}
+	if c.Contains(a) {
+		return !other.before(b)
+	}
+	return a.CompareDocumentPosition(c)&Following != 0
+}
+func (r *Range) update(start, end Boundary) {
+	old := []*Node{r.start.Container, r.end.Container}
+	r.start, r.end = start, end
+	for _, n := range old {
+		if n != nil && n != start.Container && n != end.Container {
+			n.ranges = slices.DeleteFunc(n.ranges, func(p weak.Pointer[Range]) bool { return p.Value() == nil || p.Value() == r })
+		}
+	}
+	for _, n := range []*Node{start.Container, end.Container} {
+		if !slices.Contains(old, n) {
+			n.ranges = append(n.ranges, weak.Make(r))
+			old = append(old, n)
+		}
+	}
+}
+func (r *Range) SetStart(n *Node, offset int) error {
+	b := Boundary{n, offset}
+	if err := b.valid(); err != nil {
+		return err
+	}
+	end := r.end
+	if n.Root() != end.Container.Root() || end.before(b) {
+		end = b
+	}
+	r.update(b, end)
+	return nil
+}
+func (r *Range) SetEnd(n *Node, offset int) error {
+	b := Boundary{n, offset}
+	if err := b.valid(); err != nil {
+		return err
+	}
+	start := r.start
+	if n.Root() != start.Container.Root() || b.before(start) {
+		start = b
+	}
+	r.update(start, b)
+	return nil
+}
 func sliceData(s string, start, end int) string {
 	return string(utf16.Decode(utf16.Encode([]rune(s))[start:end]))
 }
