@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-var ErrFirefoxMissing = errors.New("Firefox executable not found")
+var ErrFirefoxMissing = errors.New("cannot find the Firefox executable")
 
 func FindFirefox() (string, error) {
 	var paths []string
@@ -106,7 +106,7 @@ func profileDir(path, home string, snap bool) (string, func() error, error) {
 		rel, err := filepath.Rel(home, dir)
 		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, "../") ||
 			strings.HasPrefix(rel, ".") || strings.HasPrefix(rel, "snap/") && !strings.HasPrefix(rel, "snap/firefox/common/") {
-			return "", nil, fmt.Errorf("Firefox snap cannot access profile %q, use %s", path, base)
+			return "", nil, fmt.Errorf("profile %q is inaccessible to the Firefox snap, use %s", path, base)
 		}
 	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -190,7 +190,7 @@ func endpoint(ctx context.Context, reader io.Reader) (string, error) {
 		return "", fmt.Errorf("waiting for Firefox BiDi: %w", ctx.Err())
 	case address := <-addresses:
 		if address == "" {
-			return "", errors.New("Firefox exited before announcing BiDi")
+			return "", errors.New("waiting for BiDi: Firefox exited before announcing an address")
 		}
 		u, err := url.Parse(address)
 		if err != nil {
