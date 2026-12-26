@@ -322,6 +322,7 @@ func (c *Cache) record(r *Request, h http.Header, res *Response) {
 func (c *Cache) validated(r *Request, h http.Header, old *entry, res *Response) *Response {
 	res.Body.Close()
 	merged := old.response(r)
+	merged.AddressSpace = res.AddressSpace
 	merged.Header.Del("Age")
 	for k, v := range res.Header {
 		if !slices.Contains([]string{"Content-Length", "Content-Encoding", "Content-Range", "Transfer-Encoding", "Connection"}, k) {

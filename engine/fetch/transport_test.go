@@ -31,18 +31,22 @@ func TestPinnedProxy(t *testing.T) {
 		return nil
 	}})
 	req, _ := http.NewRequestWithContext(t.Context(), "GET", "http://localhost:8080/path?q=1", nil)
-	tr, err := c.pinnedTransport(req, "", p)
+	r := &Request{URL: parse(t, req.URL.String())}
+	tr, err := c.pinnedTransport(req, r, p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if req.Host != "localhost:8080" || !target || !via {
 		t.Fatal("policy")
 	}
-	res, err := tr.RoundTrip(req)
+	res, err := roundTrip(tr, req, r)
 	if err != nil {
 		t.Fatal(err)
 	}
 	res.Body.Close()
+	if res.AddressSpace != AddressUnknown {
+		t.Fatal("proxy address space")
+	}
 }
 
 func TestRedirectPolicy(t *testing.T) {
@@ -74,7 +78,7 @@ func TestLocal(t *testing.T) {
 		}
 	}
 	for _, host := range []string{"localhost", "a.localhost", "host.local"} {
-		if !local(host, netip.MustParseAddr("192.0.2.1")) {
+		if !local(host, netip.MustParseAddr("8.8.8.8")) {
 			t.Fatal(host)
 		}
 	}

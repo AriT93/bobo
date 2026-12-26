@@ -6,9 +6,11 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/netip"
 	neturl "net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/AriT93/bobo/engine/url"
@@ -27,11 +29,6 @@ type Connection struct {
 type Policy func(context.Context, Connection) error
 
 func isIP(host string) bool { return net.ParseIP(strings.Trim(host, "[]")) != nil }
-
-func local(host string, ip netip.Addr) bool {
-	host = strings.TrimSuffix(strings.ToLower(host), ".")
-	return host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
-}
 
 func matches(pattern, origin string) bool {
 	scheme, rest, ok := strings.Cut(strings.ToLower(pattern), "://")
@@ -53,11 +50,14 @@ func matches(pattern, origin string) bool {
 	return strings.HasPrefix(origin, scheme+"://") && strings.HasSuffix(origin, tail) && len(origin) > len(scheme+"://")+len(tail)
 }
 
-func (c *Client) allowed(ctx context.Context, conn Connection) bool {
+func (c *Client) allowed(ctx context.Context, r *Request, conn Connection) bool {
 	if c.config.Policy != nil && c.config.Policy(ctx, conn) != nil {
 		return false
 	}
 	if conn.Proxy || conn.Origin == "" || !local(conn.Host, conn.IP) {
+		return true
+	}
+	if r.InitiatorAddressSpace == AddressLocal && !r.tainted && r.URL.Origin() == conn.Origin {
 		return true
 	}
 	for _, pattern := range c.config.LocalAccess {
@@ -68,7 +68,7 @@ func (c *Client) allowed(ctx context.Context, conn Connection) bool {
 	return false
 }
 
-func (c *Client) resolve(ctx context.Context, origin, host string, proxy bool) ([]netip.Addr, error) {
+func (c *Client) resolve(ctx context.Context, r *Request, host string, proxy bool) ([]netip.Addr, error) {
 	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	if err != nil {
 		return nil, failure(ctx, ErrNetwork)
@@ -76,7 +76,7 @@ func (c *Client) resolve(ctx context.Context, origin, host string, proxy bool) (
 	var allowed []netip.Addr
 	for _, ip := range ips {
 		ip = ip.Unmap()
-		if c.allowed(ctx, Connection{Origin: origin, Host: host, IP: ip, Proxy: proxy}) {
+		if c.allowed(ctx, r, Connection{Origin: r.initiatorOrigin, Host: host, IP: ip, Proxy: proxy}) {
 			allowed = append(allowed, ip)
 		}
 	}
@@ -88,18 +88,18 @@ func (c *Client) resolve(ctx context.Context, origin, host string, proxy bool) (
 
 // Use a fresh transport for each hop. This keeps pooled connections from
 // bypassing an origin grant or a policy change.
-func (c *Client) transport(req *http.Request, origin string) (*http.Transport, error) {
+func (c *Client) transport(req *http.Request, r *Request) (*http.Transport, error) {
 	proxy, err := http.ProxyFromEnvironment(req)
 	if err != nil {
 		return nil, ErrNetwork
 	}
-	return c.pinnedTransport(req, origin, proxy)
+	return c.pinnedTransport(req, r, proxy)
 }
 
-func (c *Client) pinnedTransport(req *http.Request, origin string, proxy *neturl.URL) (*http.Transport, error) {
+func (c *Client) pinnedTransport(req *http.Request, r *Request, proxy *neturl.URL) (*http.Transport, error) {
 	ctx := req.Context()
 	host := req.URL.Hostname()
-	ips, err := c.resolve(ctx, origin, host, false)
+	ips, err := c.resolve(ctx, r, host, false)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +142,7 @@ func (c *Client) pinnedTransport(req *http.Request, origin string, proxy *neturl
 			req.URL.Opaque = "//" + req.URL.Host + req.URL.EscapedPath()
 		}
 		tr.Proxy = http.ProxyURL(proxy)
-		ips, err = c.resolve(ctx, origin, proxy.Hostname(), true)
+		ips, err = c.resolve(ctx, r, proxy.Hostname(), true)
 		if err != nil {
 			return nil, err
 		}
@@ -186,16 +186,39 @@ func (c *Client) send(ctx context.Context, r *Request, method string, h http.Hea
 	}
 	req.Header = h
 	req.GetBody = nil
-	tr, err := c.transport(req, r.initiatorOrigin)
+	tr, err := c.transport(req, r)
 	if err != nil {
 		if req.Body != nil {
 			req.Body.Close()
 		}
 		return nil, err
 	}
+	return roundTrip(tr, req, r)
+}
+
+// The resolver can return several addresses. Only the connected peer
+// determines the document's address space.
+func roundTrip(tr *http.Transport, req *http.Request, r *Request) (*Response, error) {
+	ctx := req.Context()
+	var space atomic.Uint32
+	if tr.Proxy == nil {
+		trace := &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
+			peer, ok := info.Conn.RemoteAddr().(*net.TCPAddr)
+			if !ok {
+				return
+			}
+			addr := peer.AddrPort().Addr()
+			if local(req.URL.Hostname(), addr) {
+				space.Store(uint32(AddressLocal))
+			} else {
+				space.Store(uint32(AddressPublic))
+			}
+		}}
+		req = req.WithContext(httptrace.WithClientTrace(ctx, trace))
+	}
 	resp, err := tr.RoundTrip(req)
 	if err != nil {
 		return nil, failure(ctx, ErrNetwork)
 	}
-	return &Response{URL: r.URL, Status: resp.StatusCode, Header: resp.Header, Body: resp.Body}, nil
+	return &Response{AddressSpace: AddressSpace(space.Load()), URL: r.URL, Status: resp.StatusCode, Header: resp.Header, Body: resp.Body}, nil
 }

@@ -50,26 +50,28 @@ const (
 // origin denotes a browser-initiated load. Web callers must supply Origin.
 // GetBody reopens a stream for redirects and authentication retries.
 type Request struct {
-	URL             *url.URL
-	Method          string
-	Header          http.Header
-	Body            io.Reader
-	GetBody         func() (io.ReadCloser, error)
-	Mode            Mode
-	Credentials     Credentials
-	Redirect        Redirect
-	Cache           CacheMode
-	Referrer        *url.URL
-	ReferrerPolicy  ReferrerPolicy
-	Integrity       string
-	Destination     Destination
-	Initiator       string
-	Origin          string
-	TopLevelSite    string
-	CrossSite       bool
-	SecureContext   bool
-	UpgradeInsecure bool
-	AllowFile       bool
+	URL            *url.URL
+	Method         string
+	Header         http.Header
+	Body           io.Reader
+	GetBody        func() (io.ReadCloser, error)
+	Mode           Mode
+	Credentials    Credentials
+	Redirect       Redirect
+	Cache          CacheMode
+	Referrer       *url.URL
+	ReferrerPolicy ReferrerPolicy
+	Integrity      string
+	Destination    Destination
+	Initiator      string
+	Origin         string
+	// InitiatorAddressSpace comes from the document's Response.AddressSpace.
+	InitiatorAddressSpace AddressSpace
+	TopLevelSite          string
+	CrossSite             bool
+	SecureContext         bool
+	UpgradeInsecure       bool
+	AllowFile             bool
 
 	initiatorOrigin string
 	tainted         bool
@@ -78,13 +80,15 @@ type Request struct {
 // Response owns Body. Close it even when the status is an HTTP error.
 // Opaque responses have no exposed URL, headers, status or body.
 type Response struct {
-	Type       ResponseType
-	URL        *url.URL
-	Redirected bool
-	Status     int
-	Header     http.Header
-	Body       io.ReadCloser
-	MIME       string
+	// AddressSpace is unknown without a direct connection, including cache hits.
+	AddressSpace AddressSpace
+	Type         ResponseType
+	URL          *url.URL
+	Redirected   bool
+	Status       int
+	Header       http.Header
+	Body         io.ReadCloser
+	MIME         string
 }
 
 type BlobRegistry interface {
