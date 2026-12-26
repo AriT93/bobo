@@ -1,0 +1,203 @@
+package bidi
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+var ErrFirefoxMissing = errors.New("cannot find the Firefox executable")
+
+func FindFirefox() (string, error) {
+	var paths []string
+	switch runtime.GOOS {
+	case "darwin":
+		paths = []string{"/Applications/Firefox.app/Contents/MacOS/firefox", "/opt/homebrew/bin/firefox"}
+	case "windows":
+		for _, key := range []string{"ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"} {
+			if dir := os.Getenv(key); dir != "" {
+				paths = append(paths, filepath.Join(dir, "Mozilla Firefox", "firefox.exe"))
+			}
+		}
+	case "linux":
+		paths = []string{"/usr/bin/firefox", "/snap/bin/firefox"}
+	}
+	for _, path := range append([]string{"firefox"}, paths...) {
+		if exe, err := exec.LookPath(path); err == nil {
+			return exe, nil
+		}
+	}
+	return "", ErrFirefoxMissing
+}
+
+func isSnap(path string) bool {
+	if strings.HasPrefix(filepath.Clean(path), "/snap/") {
+		return true
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false
+	}
+	if strings.HasPrefix(resolved, "/snap/") {
+		return true
+	}
+	f, err := os.Open(resolved)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, 64<<10))
+	return err == nil && strings.HasPrefix(string(data), "#!") && strings.Contains(string(data), "/snap/bin/firefox")
+}
+
+func profileDir(path, home string, snap bool) (string, func() error, error) {
+	base := ""
+	if snap {
+		resolved, err := filepath.EvalSymlinks(home)
+		if err != nil {
+			return "", nil, err
+		}
+		home = resolved
+		base = filepath.Join(home, "snap", "firefox", "common", "bobo")
+	}
+	if path == "" {
+		if snap {
+			if err := os.MkdirAll(base, 0700); err != nil {
+				return "", nil, err
+			}
+		}
+		dir, err := os.MkdirTemp(base, "bobo-firefox-")
+		if err != nil {
+			return "", nil, err
+		}
+		return dir, func() error { return os.RemoveAll(dir) }, nil
+	}
+	dir, err := filepath.Abs(path)
+	if err != nil {
+		return "", nil, err
+	}
+	if snap {
+		// Resolve existing ancestors before creating a profile through a symlink.
+		ancestor := dir
+		for {
+			resolved, err := filepath.EvalSymlinks(ancestor)
+			if err == nil {
+				suffix, err := filepath.Rel(ancestor, dir)
+				if err != nil {
+					return "", nil, err
+				}
+				dir = filepath.Join(resolved, suffix)
+				break
+			}
+			if !os.IsNotExist(err) || ancestor == filepath.Dir(ancestor) {
+				return "", nil, err
+			}
+			ancestor = filepath.Dir(ancestor)
+		}
+		rel, err := filepath.Rel(home, dir)
+		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, "../") ||
+			strings.HasPrefix(rel, ".") || strings.HasPrefix(rel, "snap/") && !strings.HasPrefix(rel, "snap/firefox/common/") {
+			return "", nil, fmt.Errorf("profile %q is inaccessible to the Firefox snap, use %s", path, base)
+		}
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return "", nil, err
+	}
+	return dir, func() error { return nil }, nil
+}
+
+// Launch starts an isolated headless Firefox. An empty profile uses a private
+// temporary directory. Close stops the browser and removes temporary files.
+func Launch(ctx context.Context, profile string) (*Client, error) {
+	exe, err := FindFirefox()
+	if err != nil {
+		return nil, err
+	}
+	snap := runtime.GOOS == "linux" && isSnap(exe)
+	var home string
+	if snap {
+		home, err = os.UserHomeDir()
+		if err != nil {
+			return nil, err
+		}
+	}
+	dir, remove, err := profileDir(profile, home, snap)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	cmd := exec.Command(exe, "--headless", "--no-remote", "--remote-debugging-port=0", "-profile", dir)
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return nil, errors.Join(err, remove())
+	}
+	cmd.Stdout = writer
+	cmd.Stderr = writer
+	kill, err := startProcess(cmd)
+	writer.Close()
+	if err != nil {
+		reader.Close()
+		return nil, errors.Join(err, remove())
+	}
+	cleanup := func() error {
+		err := kill()
+		reader.Close()
+		return errors.Join(err, remove())
+	}
+	address, err := endpoint(ctx, reader)
+	if err != nil {
+		return nil, errors.Join(err, cleanup())
+	}
+	c, err := Dial(ctx, address)
+	if err != nil {
+		return nil, errors.Join(err, cleanup())
+	}
+	c.cleanup = cleanup
+	_, err = c.New(ctx, map[string]any{"alwaysMatch": map[string]any{}})
+	if err != nil {
+		return nil, errors.Join(err, c.Close())
+	}
+	return c, nil
+}
+
+func endpoint(ctx context.Context, reader io.Reader) (string, error) {
+	addresses := make(chan string, 1)
+	go func() {
+		defer close(addresses)
+		scanner := bufio.NewScanner(reader)
+		scanner.Buffer(nil, 1<<20)
+		for scanner.Scan() {
+			_, address, ok := strings.Cut(scanner.Text(), "WebDriver BiDi listening on ")
+			if ok {
+				addresses <- strings.TrimSpace(address)
+				break
+			}
+		}
+		io.Copy(io.Discard, reader)
+	}()
+	select {
+	case <-ctx.Done():
+		return "", fmt.Errorf("waiting for Firefox BiDi: %w", ctx.Err())
+	case address := <-addresses:
+		if address == "" {
+			return "", errors.New("waiting for BiDi: Firefox exited before announcing an address")
+		}
+		u, err := url.Parse(address)
+		if err != nil {
+			return "", err
+		}
+		u.Path = "/session"
+		u.RawQuery = ""
+		return u.String(), nil
+	}
+}

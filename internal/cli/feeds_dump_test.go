@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/feeds"
 	"github.com/AriT93/bobo/internal/reader"
 )
@@ -90,7 +90,7 @@ func TestDumpFeedURLRendersAndJSONListsEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &browser.Page{URL: u, Title: info.Meta.Title, HTML: body, Doc: info}
+	p := &engine.Page{URL: u, Title: info.Meta.Title, HTML: body, Doc: info}
 	parsed, err := reader.ParsePage(body, u, p.Title, info, reader.Extraction{})
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func TestDumpWriterSanitizesRawExportOnlyForTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	res := parsed.Render(reader.Page, 80, false)
-	p := &browser.Page{URL: "https://example.org/", HTML: raw, Doc: docs.Info{Kind: docs.HTML}}
+	p := &engine.Page{URL: "https://example.org/", HTML: raw, Doc: docs.Info{Kind: docs.HTML}}
 	write := func(safe bool) string {
 		var out bytes.Buffer
 		env := dumpIO{out: &out, errw: io.Discard, safeTerminal: safe}

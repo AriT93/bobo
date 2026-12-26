@@ -288,6 +288,8 @@ The daemon exits after `-serve-idle` with no requests (default `10m`).
   extend credential approval to other batch origins. Listing an exact
   `http://` origin also permits Basic auth there; use this only when the
   transport is trusted. Redirects never add an origin to this list.
+- A daemon serves only the `-engine` it was started with. A dump that asks
+  for another engine uses a private browser.
 - `-chrome`, `-no-sandbox` and `-log` apply to `-serve`, not to the calls
   it serves.
 - `-profile` and `-format org` never use the daemon.

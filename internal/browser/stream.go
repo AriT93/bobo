@@ -4,12 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"net/http"
-	"net/url"
-	"os"
-	"path"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -21,8 +16,8 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/AriT93/bobo/internal/docs"
-	_ "github.com/AriT93/bobo/internal/epub"
-	"github.com/AriT93/bobo/internal/pdf"
+	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
 type streamNavigation struct {
@@ -41,49 +36,11 @@ type streamResponse struct {
 	err    error
 }
 
-func loadLocalDocument(ctx context.Context, kind docs.Kind, u *url.URL, opts docs.Options, start time.Time) (*Page, error) {
-	if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
-		return nil, fmt.Errorf("%s file URL must refer to a local path", kind)
-	}
-	name := filepath.FromSlash(u.Path)
-	info, err := os.Stat(name)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s input is not a regular file", kind)
-	}
-	if info.Size() > docs.MaxSize(kind) {
-		return nil, streamTooLarge(kind)
-	}
-	file, err := os.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	return convertStream(ctx, kind, u, file, opts, start, 0)
-}
-
-func convertStream(ctx context.Context, kind docs.Kind, u *url.URL, body io.Reader, opts docs.Options, start time.Time, status int) (*Page, error) {
-	content, info, err := docs.LoadStream(ctx, kind, body, u, opts)
-	if err != nil {
-		return nil, err
-	}
-	if info.Meta.Title == "" {
-		info.Meta.Title = path.Base(u.Path)
-	}
-	end := time.Now()
-	return &Page{
-		URL: u.String(), Title: info.Meta.Title, HTML: content, Doc: info,
-		HTTPStatus: status, Settled: true, Elapsed: end.Sub(start), FetchedAt: end.UTC(),
-	}, nil
-}
-
 func (b *Browser) streamPause(e *fetch.EventRequestPaused, params *fetch.ContinueRequestParams) bool {
 	nav := b.streamNav.Load()
 	if nav == nil || e.Request == nil || e.ResourceType != network.ResourceTypeDocument ||
 		string(e.FrameID) != string(chromedp.FromContext(b.tab).Target.TargetID) ||
-		normOrigin(e.Request.URL) == "" {
+		engine.Origin(e.Request.URL) == "" {
 		return false
 	}
 	if e.ResponseStatusCode == 0 && e.ResponseErrorReason == "" {
@@ -150,7 +107,7 @@ func (b *Browser) readStreamResponse(ctx context.Context, e *fetch.EventRequestP
 	for _, h := range e.ResponseHeaders {
 		if strings.EqualFold(h.Name, "Content-Length") {
 			if n, _ := strconv.ParseInt(h.Value, 10, 64); n > docs.MaxSize(kind) {
-				return nil, streamTooLarge(kind)
+				return nil, pagedoc.TooLarge(kind)
 			}
 		}
 	}
@@ -170,18 +127,11 @@ func (b *Browser) readStreamResponse(ctx context.Context, e *fetch.EventRequestP
 			return nil, fmt.Errorf("read %s response: %w", kind, err)
 		}
 		if int64(body.Len()+len(chunk.Data)) > docs.MaxSize(kind) {
-			return nil, streamTooLarge(kind)
+			return nil, pagedoc.TooLarge(kind)
 		}
 		body.Write(chunk.Data)
 		if chunk.EOF {
 			return body.Bytes(), nil
 		}
 	}
-}
-
-func streamTooLarge(kind docs.Kind) error {
-	if kind == docs.PDF {
-		return pdf.ErrTooLarge
-	}
-	return ErrTooLarge
 }

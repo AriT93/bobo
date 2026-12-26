@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 func batchServer() *httptest.Server {
@@ -172,14 +172,14 @@ func TestDumpAuthBeginSwitchesOrigin(t *testing.T) {
 	t.Setenv("BOBO_AUTH_PASS", dumpPass)
 	d := newDumpAuth("https://a.test/x")
 	d.begin("https://a.test/x")
-	if r := d.handle(context.Background(), browser.AuthChallenge{Origin: "https://a.test"}); r.Cancel || r.Password != dumpPass {
+	if r := d.handle(context.Background(), engine.AuthChallenge{Origin: "https://a.test"}); r.Cancel || r.Password != dumpPass {
 		t.Fatalf("origin A: %+v", r)
 	}
 	d.begin("https://b.test/y")
 	if d.err() != nil {
 		t.Fatal("begin kept the old failure")
 	}
-	if r := d.handle(context.Background(), browser.AuthChallenge{Origin: "https://b.test"}); !r.Cancel || r.Password != "" {
+	if r := d.handle(context.Background(), engine.AuthChallenge{Origin: "https://b.test"}); !r.Cancel || r.Password != "" {
 		t.Fatalf("B's challenge answered without separate approval: %+v", r)
 	}
 	if exitCode(d.err()) != 3 {

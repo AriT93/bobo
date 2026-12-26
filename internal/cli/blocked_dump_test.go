@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/pagecache"
 	"github.com/AriT93/bobo/internal/reader"
 )
@@ -92,12 +92,12 @@ func TestOfflineDataDomeChallengeExits5AndWidgetDoesNot(t *testing.T) {
 		{"https://news.test/article", "Product review", `<html><head><title>Product review</title></head><body><article><p>` + strings.Repeat("A detailed paragraph about this product and how it performed in ordinary use. ", 60) + `</p></article><iframe title="reCAPTCHA" src="https://www.google.com/recaptcha/api2/anchor"></iframe></body></html>`, false},
 	}
 	for _, tc := range targets {
-		cache.Save(tc.url, "", &browser.Page{URL: tc.url, Title: tc.title, HTML: tc.html, HTTPStatus: 200, FetchedAt: time.Now()})
+		cache.Save(tc.url, "", &engine.Page{URL: tc.url, Title: tc.title, HTML: tc.html, HTTPStatus: 200, FetchedAt: time.Now()})
 	}
 	for _, tc := range targets {
 		t.Run(tc.url, func(t *testing.T) {
 			var out, errout bytes.Buffer
-			env := dumpIO{out: &out, errw: &errout, cache: pagecache.Policy{Dir: cacheDir, Offline: true}, open: func() (*browser.Browser, error) {
+			env := dumpIO{out: &out, errw: &errout, cache: pagecache.Policy{Dir: cacheDir, Offline: true}, open: func() (engine.Session, error) {
 				t.Fatal("offline cache miss opened a browser")
 				return nil, nil
 			}}

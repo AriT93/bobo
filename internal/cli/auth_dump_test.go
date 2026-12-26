@@ -11,6 +11,7 @@ import (
 
 	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/chrometest"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 const dumpUser, dumpPass = "alice", "FAKE-PW-do-not-leak"
@@ -19,7 +20,7 @@ func TestDumpAuthHandler(t *testing.T) {
 	t.Setenv("BOBO_AUTH_USER", dumpUser)
 	t.Setenv("BOBO_AUTH_PASS", dumpPass)
 	d := newDumpAuth("https://example.com/page")
-	r := d.handle(context.Background(), browser.AuthChallenge{Origin: "https://EXAMPLE.com:443"})
+	r := d.handle(context.Background(), engine.AuthChallenge{Origin: "https://EXAMPLE.com:443"})
 	if r.Cancel || r.Username != dumpUser || r.Password != dumpPass {
 		t.Fatalf("response %+v", r)
 	}
@@ -28,7 +29,7 @@ func TestDumpAuthHandler(t *testing.T) {
 	}
 	// Another origin never gets the credentials.
 	d = newDumpAuth("https://example.com/page")
-	if r := d.handle(context.Background(), browser.AuthChallenge{Origin: "https://evil.test"}); !r.Cancel || r.Password != "" {
+	if r := d.handle(context.Background(), engine.AuthChallenge{Origin: "https://evil.test"}); !r.Cancel || r.Password != "" {
 		t.Fatalf("sent credentials to another origin: %+v", r)
 	}
 	if exitCode(d.err()) != 3 || strings.Contains(d.err().Error(), dumpPass) {
@@ -36,7 +37,7 @@ func TestDumpAuthHandler(t *testing.T) {
 	}
 	// Rejected credentials are not resent.
 	d = newDumpAuth("https://example.com/")
-	if r := d.handle(context.Background(), browser.AuthChallenge{Origin: "https://example.com", Retry: true}); !r.Cancel || exitCode(d.err()) != 3 {
+	if r := d.handle(context.Background(), engine.AuthChallenge{Origin: "https://example.com", Retry: true}); !r.Cancel || exitCode(d.err()) != 3 {
 		t.Fatalf("retry: %+v %v", r, d.err())
 	}
 }
@@ -44,7 +45,7 @@ func TestDumpAuthHandler(t *testing.T) {
 func TestDumpAuthMissingEnv(t *testing.T) {
 	unsetEnv(t)
 	d := newDumpAuth("https://example.com/")
-	r := d.handle(context.Background(), browser.AuthChallenge{Origin: "https://example.com"})
+	r := d.handle(context.Background(), engine.AuthChallenge{Origin: "https://example.com"})
 	if !r.Cancel || exitCode(d.err()) != 3 || !strings.Contains(d.err().Error(), "BOBO_AUTH_USER") {
 		t.Fatalf("resp %+v err %v", r, d.err())
 	}
@@ -64,7 +65,7 @@ func TestDumpAuthRequiresHTTPSOrExplicitOrigin(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := newDumpAuthWithOrigins(tc.target, tc.approved)
-			r := d.handle(context.Background(), browser.AuthChallenge{Origin: originOf(tc.target)})
+			r := d.handle(context.Background(), engine.AuthChallenge{Origin: originOf(tc.target)})
 			if r.Cancel != tc.cancel {
 				t.Fatalf("response %+v, want Cancel=%t (err %v)", r, tc.cancel, d.err())
 			}
@@ -77,13 +78,13 @@ func TestDumpAuthBatchOriginNeedsSeparateApproval(t *testing.T) {
 	t.Setenv("BOBO_AUTH_PASS", dumpPass)
 	d := newDumpAuth("https://first.test/")
 	d.begin("https://second.test/")
-	r := d.handle(context.Background(), browser.AuthChallenge{Origin: "https://second.test"})
+	r := d.handle(context.Background(), engine.AuthChallenge{Origin: "https://second.test"})
 	if !r.Cancel || r.Password != "" {
 		t.Fatalf("unapproved batch origin received credentials: %+v", r)
 	}
 	d = newDumpAuthWithOrigins("https://first.test/", []string{"https://second.test"})
 	d.begin("https://second.test/")
-	r = d.handle(context.Background(), browser.AuthChallenge{Origin: "https://second.test"})
+	r = d.handle(context.Background(), engine.AuthChallenge{Origin: "https://second.test"})
 	if r.Cancel || r.Password != dumpPass {
 		t.Fatalf("approved batch origin rejected: %+v", r)
 	}

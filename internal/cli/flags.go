@@ -17,8 +17,8 @@ import (
 
 	"github.com/charmbracelet/colorprofile"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/feeds"
 	"github.com/AriT93/bobo/internal/history"
 	"github.com/AriT93/bobo/internal/pagecache"
@@ -68,7 +68,8 @@ type options struct {
 	resumeID         string
 	resumeNotice     string
 	clearHistory     bool
-	browser          browser.Options
+	engine           engine.Backend
+	browser          engine.Options
 	logPath, profile string
 	profileFromFlag  bool
 	serveIdle        time.Duration
@@ -158,6 +159,7 @@ func parseOptions(args []string) (options, error) {
 		pdfLayout    = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
 		pagesArg     = flag.String("pages", "", "with -dump on a PDF, extract pages N or N-M")
 		width        = flag.Int("width", 80, "maximum text width")
+		engineName   = flag.String("engine", engine.Default, "web engine: "+strings.Join(engines.Names(), ", "))
 		chrome       = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
 		search       = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
 		noSandbox    = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
@@ -288,7 +290,7 @@ func parseOptions(args []string) (options, error) {
 		}
 		for name := range set {
 			switch name {
-			case "login", "private", "profile", "chrome", "config", "no-sandbox":
+			case "login", "private", "profile", "engine", "chrome", "config", "no-sandbox":
 			default:
 				return options{}, cliError{2, fmt.Errorf("-login cannot be combined with -%s", name)}
 			}
@@ -334,7 +336,7 @@ func parseOptions(args []string) (options, error) {
 		}
 		return options{command: commandCachePurge, cache: pagecache.Policy{Dir: filepath.Join(dir, "bobo")}}, nil
 	}
-	cfg, err := loadSettings(set, flagValues{config: *configPath, images: *imagesArg, colors: *colorsArg,
+	cfg, err := loadSettings(set, flagValues{config: *configPath, engine: *engineName, images: *imagesArg, colors: *colorsArg,
 		profile: *profile, search: *search, secretsProvider: *secretsProvider, width: *width, maxAge: *maxAge, center: *center, pdfLayout: *pdfLayout, waitLogin: *waitLogin}, os.Getenv)
 	if err != nil {
 		return options{}, err
@@ -342,9 +344,13 @@ func parseOptions(args []string) (options, error) {
 	for _, w := range cfg.warnings {
 		fmt.Fprintln(os.Stderr, "bobo:", w)
 	}
-	bopts := browser.Options{ExecPath: *chrome, NoSandbox: *noSandbox}
+	backend, err := engines.Lookup(cfg.engine.value)
+	if err != nil {
+		return options{}, cliError{2, err}
+	}
+	bopts := engine.Options{ExecPath: *chrome, NoSandbox: *noSandbox}
 	if *login {
-		return options{command: commandLogin, target: loginURL, cfg: cfg, browser: bopts}, nil
+		return options{command: commandLogin, target: loginURL, cfg: cfg, engine: backend, browser: bopts}, nil
 	}
 	if *showKeys {
 		return options{command: commandKeys, cfg: cfg, json: *jsonOut}, nil
@@ -581,7 +587,7 @@ func parseOptions(args []string) (options, error) {
 	bopts.Documents = docOpts
 	bopts.LocalAccess = cfg.localAccess
 	opts := options{
-		command: commandTUI, cfg: cfg, browser: bopts, logPath: *logPath,
+		command: commandTUI, cfg: cfg, engine: backend, browser: bopts, logPath: *logPath,
 		target: target, pickDir: pickDir, batch: batch, width: *width, view: mode,
 		timeout: *timeout, settle: *settle, waitFor: *waitFor, waitLogin: *waitLogin,
 		private: *private, offline: *offline, center: *center, colors: colors,
@@ -605,6 +611,7 @@ func parseOptions(args []string) (options, error) {
 	if err != nil {
 		opts.startupErr = cliError{2, err}
 	}
+	opts.cache.Engine = backend.Name
 	if !*dump {
 		images, ok := ui.ParseImageMode(cfg.images.value)
 		if !ok && opts.startupErr == nil {
@@ -631,7 +638,8 @@ func parseOptions(args []string) (options, error) {
 	}
 	if !*noServe && !*notionSend && *format != "org" && opts.profile == "" {
 		req := &warm.Request{
-			Batch: batch != nil, Page: *page, Width: opts.width, Timeout: opts.timeout, Settle: opts.settle,
+			Engine: backend.Name,
+			Batch:  batch != nil, Page: *page, Width: opts.width, Timeout: opts.timeout, Settle: opts.settle,
 			WaitFor: opts.waitFor, Archive: opts.dump.archiveMode, Links: opts.dump.links, LinksOnly: opts.dump.linksOnly,
 			HasSelect: selectSet, Select: *selectCSS, JSON: opts.json, AllowHeavy: bopts.AllowHeavyResources,
 			Markdown: opts.dump.format == "md", HTML: opts.dump.format == "html",

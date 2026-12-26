@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/siterules"
 )
 
@@ -86,6 +87,10 @@ type Request struct {
 	// origins that may reach apps on this computer.
 	WaitLogin   time.Duration `json:"wait_login,omitempty"`
 	LocalAccess []string      `json:"local_access,omitempty"`
+
+	// Engine (protocol 11) names the engine the client wants. Empty means
+	// engine.Default, as in every older request.
+	Engine string `json:"engine,omitempty"`
 }
 
 // SiteOptions carries the client configuration and flag precedence.
@@ -114,7 +119,17 @@ func (r Request) usesAuth() bool {
 }
 
 // ProtocolVersion is bumped when Request or Response change shape.
-const ProtocolVersion = 10
+const ProtocolVersion = 11
+
+// checkEngine refuses a dump meant for another engine than the daemon's. The
+// prefix makes clients of any version fall back to a private browser.
+func (r Request) checkEngine(daemon string) error {
+	want, have := engine.NameOrDefault(r.Engine), engine.NameOrDefault(daemon)
+	if r.ReleaseProfile || want == have {
+		return nil
+	}
+	return fmt.Errorf("protocol version %d daemon runs the %s engine, not %s", ProtocolVersion, have, want)
+}
 
 // Response carries what the dump would have written, and how it ended.
 type Response struct {

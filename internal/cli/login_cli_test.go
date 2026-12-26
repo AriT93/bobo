@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/AriT93/bobo/internal/archive"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/ui"
 	"github.com/AriT93/bobo/internal/warm"
 )
@@ -65,14 +65,15 @@ func TestLoginCommand(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = loginCommand(context.Background(), target, tc.profile, browser.Options{ExecPath: "/custom/chrome", NoSandbox: true}, &out,
-			func(_ context.Context, opts browser.Options, target string) error {
-				called = true
-				if target != tc.wantURL || opts.ProfileDir != tc.wantProfile || opts.ExecPath != "/custom/chrome" || !opts.NoSandbox {
-					t.Errorf("launch: %q %+v", target, opts)
-				}
-				return nil
-			})
+		backend := engines[0]
+		backend.VisibleLogin = func(_ context.Context, opts engine.Options, target string) error {
+			called = true
+			if target != tc.wantURL || opts.ProfileDir != tc.wantProfile || opts.ExecPath != "/custom/chrome" || !opts.NoSandbox {
+				t.Errorf("launch: %q %+v", target, opts)
+			}
+			return nil
+		}
+		err = loginCommand(context.Background(), backend, target, tc.profile, engine.Options{ExecPath: "/custom/chrome", NoSandbox: true}, &out)
 		if err != nil || !called || out.String() != "sign in, then close the window\n" {
 			t.Fatalf("called=%v output=%q error=%v", called, out.String(), err)
 		}
@@ -80,7 +81,7 @@ func TestLoginCommand(t *testing.T) {
 }
 
 func TestWarmBrowserAcknowledgesProfileRelease(t *testing.T) {
-	handler := warmHandler(nil, archive.Client{})
+	handler := warmHandler("chrome", nil, archive.Client{})
 	resp := handler(context.Background(), warm.Request{ReleaseProfile: true})
 	if resp.ExitCode != 0 || len(resp.Stdout) != 0 || len(resp.Stderr) != 0 || resp.Error != "" {
 		t.Fatalf("profile release: %+v", resp)

@@ -27,8 +27,8 @@ import (
 
 	"github.com/AriT93/bobo/internal/archive"
 	"github.com/AriT93/bobo/internal/botcheck"
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/export"
 	"github.com/AriT93/bobo/internal/feeds"
 	"github.com/AriT93/bobo/internal/forge"
@@ -39,6 +39,7 @@ import (
 	"github.com/AriT93/bobo/internal/lsp"
 	"github.com/AriT93/bobo/internal/notion"
 	"github.com/AriT93/bobo/internal/pagecache"
+	"github.com/AriT93/bobo/internal/pagedoc"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/render"
 	resumestore "github.com/AriT93/bobo/internal/resume"
@@ -48,38 +49,16 @@ import (
 	"github.com/AriT93/bobo/internal/tour"
 )
 
-// Loader fetches a page with scripts executed. *browser.Browser satisfies
-// it once wrapped by BrowserLoader; tests use a fake.
+// Loader fetches a page with scripts executed. SessionLoader is the real one;
+// tests use a fake.
 type Loader interface {
-	Load(ctx context.Context, url string) (*browser.Page, error)
+	Load(ctx context.Context, url string) (*engine.Page, error)
 }
 
 type TabLoader interface {
 	NewTab(uint64) (Loader, error)
 	Close()
 }
-
-// BrowserLoader adapts *browser.Browser to Loader with fixed timings.
-type BrowserLoader struct {
-	B       *browser.Browser
-	Timeout time.Duration
-	Settle  time.Duration
-}
-
-// Load opens url with the loader's timeout and settle time.
-func (l BrowserLoader) Load(ctx context.Context, url string) (*browser.Page, error) {
-	return l.B.Load(ctx, url, l.Timeout, l.Settle)
-}
-
-func (l BrowserLoader) NewTab(tabID uint64) (Loader, error) {
-	b, err := l.B.NewTab(tabID)
-	if err != nil {
-		return nil, err
-	}
-	return BrowserLoader{B: b, Timeout: l.Timeout, Settle: l.Settle}, nil
-}
-
-func (l BrowserLoader) Close() { l.B.Close() }
 
 // Config holds startup options.
 type Config struct {
@@ -109,7 +88,8 @@ type Config struct {
 	// StartLoader, when set, creates the Loader in the background on the
 	// first load so the UI appears before Chromium has started.
 	StartLoader func() (Loader, error)
-	// VisibleLogin releases the current loader and waits for Chrome to close.
+	// VisibleLogin releases the current loader and waits for the sign-in window to
+	// close.
 	VisibleLogin      func(string) error
 	VisibleLoginError error
 	// Vault enables saved logins when non-nil.
@@ -202,7 +182,7 @@ const maxBrowserTargets = 8
 
 type entry struct {
 	url           string
-	page          *browser.Page
+	page          *engine.Page
 	parsed        *reader.Parsed
 	res           *reader.Result
 	y             int
@@ -450,7 +430,7 @@ func New(cfg Config) Model {
 		resumeTabs:   append([]string(nil), cfg.ResumeTabs...),
 	}
 	m.nextTabID = 1
-	_, rootTarget := cfg.Loader.(TabLoader)
+	_, rootTarget := cfg.Loader.(interface{ Close() })
 	m.tabs = []tabState{{id: 1, mode: cfg.Mode, loader: cfg.Loader, rootTarget: rootTarget, input: ti}}
 	m.img.setTabID(1)
 	if len(cfg.ResumeTabs) > 0 {
@@ -640,6 +620,9 @@ func (m *Model) switchTab(i int) tea.Cmd {
 }
 
 func (m *Model) newTab(url string) tea.Cmd {
+	if m.refuseTab() {
+		return nil
+	}
 	m.saveTab()
 	m.nextTabID++
 	newInput := textinput.New()
@@ -656,7 +639,7 @@ func (m *Model) newTab(url string) tea.Cmd {
 }
 
 func (m *Model) newBackgroundTab(url string) tea.Cmd {
-	if url == "" {
+	if url == "" || m.refuseTab() {
 		return nil
 	}
 	active := m.activeTab
@@ -684,8 +667,11 @@ func (m *Model) ensureTabLoader(index int) error {
 		m.loader = m.tabs[index].loader
 		return nil
 	}
-	factory, ok := m.rootLoader.(TabLoader)
+	factory, ok := tabsOf(m.rootLoader)
 	if !ok {
+		if singleTab(m.rootLoader) {
+			return m.adoptRoot(index)
+		}
 		return nil
 	}
 	if m.targetCount() >= maxBrowserTargets && !m.evictLRU(m.tabs[index].id) {
@@ -698,6 +684,31 @@ func (m *Model) ensureTabLoader(index int) error {
 	m.tabs[index].loader = loader
 	m.loader = loader
 	return nil
+}
+
+// adoptRoot gives the only session of a single-tab engine to a tab, unless
+// another open tab shows a page in it.
+func (m *Model) adoptRoot(index int) error {
+	for i := range m.tabs {
+		if m.tabs[i].loader != nil {
+			return errSingleTab
+		}
+	}
+	for i := range m.closedTabs {
+		m.closedTabs[i].loader, m.closedTabs[i].rootTarget = nil, false
+	}
+	m.tabs[index].loader, m.tabs[index].rootTarget = m.rootLoader, true
+	m.loader = m.rootLoader
+	return nil
+}
+
+// refuseTab reports a single-tab engine in the status line.
+func (m *Model) refuseTab() bool {
+	if !singleTab(m.rootLoader) {
+		return false
+	}
+	m.setStatus(errSingleTab.Error(), true)
+	return true
 }
 
 func (m *Model) targetCount() int {
@@ -741,9 +752,7 @@ func (m *Model) evictLRU(except uint64) bool {
 		t.watch.cancel()
 		t.watch = nil
 	}
-	if closeable, ok := t.loader.(TabLoader); ok {
-		closeable.Close()
-	}
+	closeLoader(t.loader)
 	t.loader = nil
 	return true
 }
@@ -778,9 +787,7 @@ func (m *Model) closeTab() tea.Cmd {
 		closed.watch = nil
 	}
 	if !closed.rootTarget {
-		if closeable, ok := closed.loader.(TabLoader); ok {
-			closeable.Close()
-		}
+		closeLoader(closed.loader)
 		closed.loader = nil
 	}
 	m.closedTabs = append(m.closedTabs, closed)
@@ -902,7 +909,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		if u, e := neturl.Parse(destination); e == nil && u.Fragment == "bobo-web" {
 			isForge = false
 		}
-		var page *browser.Page
+		var page *engine.Page
 		var local bool
 		var err error
 		if isForge {
@@ -926,17 +933,17 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 				err = nil
 			}
 		} else {
-			page, local, err = browser.LocalDocumentWithOptions(ctx, destination, m.cfg.Documents)
+			page, local, err = pagedoc.Local(ctx, destination, m.cfg.Documents)
 		}
 		if !local {
 			// Forge URLs above are already resolved; other URLs may be local docs.
 			if !isForge {
-				page, local, err = browser.LocalDocumentWithOptions(ctx, destination, m.cfg.Documents)
+				page, local, err = pagedoc.Local(ctx, destination, m.cfg.Documents)
 			}
 		}
 		if !local {
-			live, isBrowser := loader.(BrowserLoader)
-			bypass := reload || rule.Live || servedView || (isBrowser && live.B.Private())
+			live, hasSession := loader.(SessionLoader)
+			bypass := reload || rule.Live || servedView || (hasSession && live.S.Private())
 			page, err = cache.Lookup(destination, rule.WaitFor, bypass)
 		}
 		if !local && page == nil && err == nil {
@@ -952,8 +959,8 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 					return msg
 				}
 				activeLoader, msg.loader = l, l
-				if bl, ok := l.(BrowserLoader); ok && bl.B != nil {
-					bl.B.SetPDFLayout(pdfLayout)
+				if pl, ok := optional[engine.PDFLayout](l); ok {
+					pl.SetPDFLayout(pdfLayout)
 				}
 			}
 			page, err = loadWithSiteRule(ctx, activeLoader, destination, rule, reload || servedView || rule.Live)
@@ -1710,8 +1717,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Sign-in pages go on by themselves: push approval, number
 			// challenges, popups.
 			if msg.entry.rule.Live || startLive {
-				if _, ok := m.signIn(); !ok {
-					m.setStatus("live requires an active browser page", true)
+				if _, ok := watcherOf(m.loader); !ok {
+					m.setStatus(lacks(m.loader, "live pages", "live requires an active browser page"), true)
 					return m, tea.Batch(statusCmd, m.nextPrompt())
 				}
 				return m, tea.Batch(statusCmd, m.toggleLive(), m.nextPrompt())
@@ -1780,7 +1787,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case authRequestMsg:
 		if m.signingIn {
-			msg.req.answer(browser.AuthResponse{Cancel: true})
+			msg.req.answer(engine.AuthResponse{Cancel: true})
 			return m, m.cfg.Auth.wait()
 		}
 		return m, tea.Batch(m.enqueueAuth(msg.req), m.cfg.Auth.wait())

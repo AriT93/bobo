@@ -12,6 +12,7 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/images"
 	"github.com/AriT93/bobo/internal/kitty"
 	"github.com/AriT93/bobo/internal/render"
@@ -218,8 +219,8 @@ func (m Model) fetchImages(e *entry, tabID uint64) tea.Cmd {
 					return nil, err
 				}
 			}
-			if live, ok := active.(BrowserLoader); ok && live.B != nil {
-				return live.B.RasterizeSVG(ctx, data)
+			if r, ok := optional[engine.SVGRasterizer](active); ok {
+				return r.RasterizeSVG(ctx, data)
 			}
 			return nil, errors.New("SVG rasterizer unavailable")
 		}

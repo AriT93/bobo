@@ -19,8 +19,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/pagedoc"
 	"github.com/AriT93/bobo/internal/urlpersist"
 )
 
@@ -33,6 +34,9 @@ type Policy struct {
 	MaxAge   time.Duration
 	MaxBytes int64
 	Offline  bool
+	// Engine names the engine that captures pages. Snapshots from another
+	// engine are misses. Empty means engine.Default.
+	Engine string
 }
 
 type metadata struct {
@@ -46,6 +50,8 @@ type metadata struct {
 	Elapsed       time.Duration `json:"elapsed_ns"`
 	WaitFor       string        `json:"wait_for,omitempty"`
 	HTMLHash      string        `json:"html_sha256"`
+	// Engine is empty for engine.Default, as in all older entries.
+	Engine string `json:"engine,omitempty"`
 	// DocKind is "markdown" or "org" when the body file holds a document's
 	// source; empty for a captured HTML DOM.
 	DocKind string    `json:"doc_kind,omitempty"`
@@ -100,10 +106,10 @@ func aliasPath(raw string) string {
 
 // Lookup returns a snapshot matching the requested URL, following a saved
 // redirect if present. Cache I/O failures are treated as misses.
-func (p Policy) Lookup(requested, waitFor string, reload bool) (*browser.Page, error) {
+func (p Policy) Lookup(requested, waitFor string, reload bool) (*engine.Page, error) {
 	path := pagePath(requested)
 	if p.Dir != "" && path != "" && (p.Offline || (!reload && p.MaxAge > 0)) {
-		var hit *browser.Page
+		var hit *engine.Page
 		_ = p.withCache(false, func(root *os.Root) error {
 			m, ok := readMeta(root, path)
 			if alias, found := readRedirect(root, aliasPath(requested)); found && (!ok || alias.FetchedAt.After(m.FetchedAt)) {
@@ -111,6 +117,7 @@ func (p Policy) Lookup(requested, waitFor string, reload bool) (*browser.Page, e
 				m, ok = readMeta(root, path)
 			}
 			if !ok || (m.DocKind == docs.Diff.String() && m.FormatVersion != diffFormatVersion) ||
+				engine.NameOrDefault(m.Engine) != engine.NameOrDefault(p.Engine) ||
 				(waitFor != "" && m.WaitFor != waitFor) ||
 				(!p.Offline && time.Since(m.FetchedAt) > p.MaxAge) {
 				return nil
@@ -119,13 +126,13 @@ func (p Policy) Lookup(requested, waitFor string, reload bool) (*browser.Page, e
 			if err != nil || key(string(body)) != m.HTMLHash {
 				return nil
 			}
-			page := &browser.Page{URL: m.FinalURL, HTML: string(body), Title: m.Title}
+			page := &engine.Page{URL: m.FinalURL, HTML: string(body), Title: m.Title}
 			if m.DocKind != "" {
 				kind, ok := docKinds[m.DocKind]
 				if !ok {
 					return nil
 				}
-				if page, err = browser.ConvertSource(kind, body, m.FinalURL); err != nil {
+				if page, err = pagedoc.FromSource(kind, body, m.FinalURL); err != nil {
 					return nil
 				}
 				page.URL = m.FinalURL
@@ -149,7 +156,7 @@ func (p Policy) Lookup(requested, waitFor string, reload bool) (*browser.Page, e
 }
 
 // Save records an eligible live capture. Cache writes are best effort.
-func (p Policy) Save(requested, waitFor string, page *browser.Page) {
+func (p Policy) Save(requested, waitFor string, page *engine.Page) {
 	if urlpersist.Callback(requested) || urlpersist.Callback(page.URL) {
 		p.Delete(requested)
 		return
@@ -179,6 +186,9 @@ func (p Policy) Save(requested, waitFor string, page *browser.Page) {
 	m := metadata{RequestedURL: requested, FinalURL: page.URL, FetchedAt: page.FetchedAt,
 		HTTPStatus: page.HTTPStatus, Title: page.Title, Settled: page.Settled, Elapsed: page.Elapsed, WaitFor: waitFor,
 		HTMLHash: key(body), DocKind: kind, DocMeta: page.Doc.Meta}
+	if p.Engine != engine.Default {
+		m.Engine = p.Engine
+	}
 	if page.Doc.Kind == docs.Diff {
 		m.FormatVersion = diffFormatVersion
 		m.DocHTML = page.HTML

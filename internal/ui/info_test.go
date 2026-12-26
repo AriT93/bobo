@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 )
 
@@ -31,7 +31,7 @@ func infoModel(t *testing.T, cfg Config) Model {
 	m := New(cfg)
 	m.width, m.height = 100, 40
 	m.layout()
-	e := &entry{url: u, page: &browser.Page{URL: u, HTTPStatus: 200}, parsed: parsed, mode: reader.Page}
+	e := &entry{url: u, page: &engine.Page{URL: u, HTTPStatus: 200}, parsed: parsed, mode: reader.Page}
 	m.pushHistory(e)
 	m.show(e, 0)
 	return m

@@ -7,14 +7,14 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/pagecache"
 )
 
 func TestCachedNavigationAndReload(t *testing.T) {
 	const url = "https://example.test/"
 	cache := pagecache.Policy{Dir: filepath.Join(t.TempDir(), "bobo"), MaxAge: 4 * time.Hour, MaxBytes: 64 << 10}
-	cache.Save(url, "", &browser.Page{
+	cache.Save(url, "", &engine.Page{
 		URL: url, HTML: "<p>Stored body</p>", HTTPStatus: 200, FetchedAt: time.Now().Add(-3 * time.Hour),
 	})
 	started := 0

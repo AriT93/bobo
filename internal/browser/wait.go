@@ -2,40 +2,11 @@ package browser
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/chromedp/chromedp"
 )
-
-// Change is what WaitChange saw on the page.
-type Change int
-
-const (
-	// Navigated: a main-frame navigation finished loading.
-	Navigated Change = iota + 1
-	// TextChanged: the visible text changed in place.
-	TextChanged
-	// TabChanged: a popup opened or closed, or the user switched tabs.
-	TabChanged
-	// ClientNavigated: history changed the URL without a document load.
-	ClientNavigated
-)
-
-func (c Change) String() string {
-	switch c {
-	case Navigated:
-		return "navigated"
-	case TextChanged:
-		return "text changed"
-	case TabChanged:
-		return "tab changed"
-	case ClientNavigated:
-		return "client navigation"
-	}
-	return "none"
-}
 
 // textHashJS hashes the visible text so a change can be seen without
 // copying the text out of the page.
@@ -139,13 +110,6 @@ func routeURL(v string) string {
 		return v[:i]
 	}
 	return v
-}
-
-// NavWaitError reports that no navigation came within the wait.
-type NavWaitError struct{ Timeout time.Duration }
-
-func (e *NavWaitError) Error() string {
-	return fmt.Sprintf("no navigation within %s", e.Timeout)
 }
 
 // WaitNavigation waits up to timeout for the active tab to finish a

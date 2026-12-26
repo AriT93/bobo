@@ -9,8 +9,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/AriT93/bobo/internal/browser"
 	diffdoc "github.com/AriT93/bobo/internal/diff"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/forge"
 	"github.com/AriT93/bobo/internal/reader"
 )
@@ -27,14 +27,14 @@ func (c *forgeFileClient) FileCommits(_ context.Context, r forge.Ref) ([]forge.C
 
 type recordingLoader struct{ got string }
 
-func (l *recordingLoader) Load(_ context.Context, u string) (*browser.Page, error) {
+func (l *recordingLoader) Load(_ context.Context, u string) (*engine.Page, error) {
 	l.got = u
 	return page(u, "<html><body><p>forge source page</p></body></html>"), nil
 }
 
 type redirectingLoader struct{ got string }
 
-func (l *redirectingLoader) Load(_ context.Context, u string) (*browser.Page, error) {
+func (l *redirectingLoader) Load(_ context.Context, u string) (*engine.Page, error) {
 	l.got = u
 	return page("https://github.com/user/login", "<html><body><p>Sign in</p></body></html>"), nil
 }

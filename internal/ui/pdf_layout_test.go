@@ -6,8 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 )
 
@@ -22,7 +22,7 @@ func pdfEntry(t *testing.T, addr string, paragraphs int) *entry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &entry{url: addr, page: &browser.Page{URL: addr, Title: "Book", HTML: b.String(), Doc: info}, parsed: parsed}
+	return &entry{url: addr, page: &engine.Page{URL: addr, Title: "Book", HTML: b.String(), Doc: info}, parsed: parsed}
 }
 
 func TestRTogglesPDFLayoutAndKeepsPosition(t *testing.T) {

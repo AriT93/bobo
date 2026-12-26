@@ -9,15 +9,14 @@ import (
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/render"
 )
 
-// ControlBrowser drives page controls. *browser.Browser and BrowserLoader
-// satisfy it.
+// ControlBrowser drives page controls. Get one from controlsOf.
 type ControlBrowser interface {
 	Filler
-	Activate(context.Context, browser.Field, *string) error
+	Activate(context.Context, engine.Field, *string) error
 }
 
 // ErrControlGone reports that a control is no longer usable in the
@@ -27,7 +26,7 @@ var ErrControlGone = errors.New("page changed; reload (R) first")
 // LiveControl scans the live page again and returns the control with
 // selector, with its current value. It accepts only the captured document
 // (doc and origin from the captured field) and a visible, enabled control.
-func LiveControl(ctx context.Context, f ControlBrowser, captured browser.Field) (browser.Field, error) {
+func LiveControl(ctx context.Context, f engine.Forms, captured engine.Field) (engine.Field, error) {
 	fields, err := f.FormFields(ctx)
 	if err == nil {
 		for _, c := range fields {
@@ -36,14 +35,14 @@ func LiveControl(ctx context.Context, f ControlBrowser, captured browser.Field) 
 			}
 		}
 	}
-	return browser.Field{}, ErrControlGone
+	return engine.Field{}, ErrControlGone
 }
 
 // ApplyControl changes a live control the way page view does. activate
 // clicks it, or picks option for a select; otherwise value replaces its
 // text. submit then submits the owning form. Errors never quote value.
 // Capture the result with Snapshot.
-func ApplyControl(ctx context.Context, f ControlBrowser, field browser.Field, value string, submit, activate bool, option *string) error {
+func ApplyControl(ctx context.Context, f engine.Forms, field engine.Field, value string, submit, activate bool, option *string) error {
 	var err error
 	if activate {
 		err = f.Activate(ctx, field, option)
@@ -56,12 +55,8 @@ func ApplyControl(ctx context.Context, f ControlBrowser, field browser.Field, va
 	return err
 }
 
-func (l BrowserLoader) Activate(ctx context.Context, f browser.Field, option *string) error {
-	return l.B.Activate(ctx, f, option)
-}
-
 type formEditor struct {
-	field  browser.Field
+	field  engine.Field
 	text   textinput.Model
 	area   textarea.Model
 	cursor int
@@ -69,7 +64,7 @@ type formEditor struct {
 type controlReadyMsg struct {
 	tabID uint64
 	seq   int
-	field browser.Field
+	field engine.Field
 	err   error
 }
 
@@ -79,12 +74,12 @@ func (m *Model) openControl(selector string) tea.Cmd {
 		m.setStatus("reload (R) before using this control", true)
 		return nil
 	}
-	f, ok := m.loader.(ControlBrowser)
+	f, ok := controlsOf(m.loader)
 	if !ok {
-		m.setStatus("no browser session", true)
+		m.setStatus(lacks(m.loader, "form controls", "no browser session"), true)
 		return nil
 	}
-	var captured browser.Field
+	var captured engine.Field
 	for _, c := range m.cur.page.Fields {
 		if c.Selector == selector {
 			captured = c
@@ -228,8 +223,12 @@ func (e *formEditor) lines() []string {
 // formUpdate is the loading target while a form value changes in place.
 const formUpdate = "form update"
 
-func (m *Model) actControl(field browser.Field, value string, submit, activate bool, option *string) tea.Cmd {
-	f := m.loader.(ControlBrowser)
+func (m *Model) actControl(field engine.Field, value string, submit, activate bool, option *string) tea.Cmd {
+	f, ok := controlsOf(m.loader)
+	if !ok {
+		m.setStatus(lacks(m.loader, "form controls", "no browser session"), true)
+		return nil
+	}
 	m.cancelPending()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	m.cancel = cancel

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/internal/archive"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/pagecache"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/render"
@@ -22,14 +22,17 @@ import (
 	"github.com/charmbracelet/x/term"
 )
 
-// runServe is bobo -serve. It starts Chromium once and serves dump requests
+// runServe is bobo -serve. It starts the engine once and serves dump requests
 // until the idle timeout or a signal.
-func runServe(bopts browser.Options, idle time.Duration, archives archive.Client) error {
+func runServe(backend engine.Backend, bopts engine.Options, idle time.Duration, archives archive.Client) error {
+	if backend.Start == nil {
+		return unsupported(backend, "-serve")
+	}
 	dir, err := warm.Dir()
 	if err != nil {
 		return err
 	}
-	host, err := browser.NewHost(bopts)
+	host, err := backend.Start(bopts)
 	if err != nil {
 		return err
 	}
@@ -39,19 +42,19 @@ func runServe(bopts browser.Options, idle time.Duration, archives archive.Client
 	ready := func(path string) {
 		fmt.Fprintf(os.Stderr, "bobo: serving on %s, exits after %s idle\n", path, idle)
 	}
-	return warm.Serve(ctx, warm.Config{Dir: dir, Idle: idle, Handler: warmHandler(host, archives), Ready: ready})
+	return warm.Serve(ctx, warm.Config{Dir: dir, Idle: idle, Engine: backend.Name, Handler: warmHandler(backend.Name, host, archives), Ready: ready})
 }
 
-// warmHandler serves disk snapshots and opens an isolated browser context
-// for live loads. The request's credentials last only for that request.
-func warmHandler(host *browser.Host, archives archive.Client) warm.Handler {
+// warmHandler serves disk snapshots and opens an isolated session of the
+// named engine for live loads. The request's credentials last only for that request.
+func warmHandler(name string, host engine.Engine, archives archive.Client) warm.Handler {
 	return func(ctx context.Context, req warm.Request) warm.Response {
 		if req.ReleaseProfile {
-			// NewHost always uses an ephemeral profile. No release is needed.
+			// The warm engine always uses an ephemeral profile. No release is needed.
 			return warm.Response{}
 		}
 		var out, errb bytes.Buffer
-		err := warmDump(ctx, host, req, &out, &errb, archives)
+		err := warmDump(ctx, name, host, req, &out, &errb, archives)
 		resp := warm.Response{Stdout: out.Bytes(), Stderr: errb.Bytes()}
 		if err != nil {
 			resp.ExitCode, resp.Error = exitCode(err), err.Error()
@@ -60,7 +63,7 @@ func warmHandler(host *browser.Host, archives archive.Client) warm.Handler {
 	}
 }
 
-func warmDump(ctx context.Context, host *browser.Host, req warm.Request, out, errw io.Writer, archives archive.Client) error {
+func warmDump(ctx context.Context, name string, host engine.Engine, req warm.Request, out, errw io.Writer, archives archive.Client) error {
 	if len(req.URLs) == 0 || req.Width <= 0 || req.Timeout <= 0 || req.Settle < 0 ||
 		req.MaxChars < 0 || req.Offset < 0 || (req.Markdown && req.JSON) || req.WaitLogin < 0 ||
 		(req.HTML && (req.JSON || req.Markdown || req.Links || req.LinksOnly)) || req.MaxAge < 0 ||
@@ -92,7 +95,7 @@ func warmDump(ctx context.Context, host *browser.Host, req warm.Request, out, er
 		creds["BOBO_AUTH_PASS"] = *req.AuthPass
 	}
 	for _, p := range req.LocalAccess {
-		if browser.ValidOriginPattern(p) != nil {
+		if engine.ValidOriginPattern(p) != nil {
 			return cliError{2, errors.New("bad dump request")}
 		}
 	}
@@ -103,13 +106,13 @@ func warmDump(ctx context.Context, host *browser.Host, req warm.Request, out, er
 	errw = events
 	da := newDumpAuthWithOrigins(req.URLs[0], req.AuthOrigins)
 	da.lookup = func(k string) (string, bool) { v, ok := creds[k]; return v, ok }
-	policy := pagecache.Policy{Dir: req.CacheDir, MaxAge: req.MaxAge, MaxBytes: req.CacheMaxBytes, Offline: req.Offline}
-	env := dumpIO{ctx: ctx, out: out, errw: errw, cache: policy, archive: archives, documents: docOpts, open: func() (*browser.Browser, error) {
+	policy := pagecache.Policy{Dir: req.CacheDir, MaxAge: req.MaxAge, MaxBytes: req.CacheMaxBytes, Offline: req.Offline, Engine: name}
+	env := dumpIO{ctx: ctx, out: out, errw: errw, cache: policy, archive: archives, documents: docOpts, open: func() (engine.Session, error) {
 		if !host.Alive() {
 			return nil, errors.New("warm browser is gone; start bobo -serve again")
 		}
-		return host.NewSession(browser.Options{AllowHeavyResources: req.AllowHeavy, Documents: docOpts, Auth: da.handle,
-			LocalAccess: req.LocalAccess, OnEvent: events.handle, AuthBlocked: func(c browser.AuthChallenge) {
+		return host.NewSession(engine.Options{AllowHeavyResources: req.AllowHeavy, Documents: docOpts, Auth: da.handle,
+			LocalAccess: req.LocalAccess, OnEvent: events.handle, AuthBlocked: func(c engine.AuthChallenge) {
 				fmt.Fprintf(errw, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 			}})
 	}}
