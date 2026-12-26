@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/internal/archive"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/siterules"
 )
@@ -20,17 +20,17 @@ func validArchiveMode(mode string) bool {
 	return mode == "off" || mode == "auto" || mode == "always"
 }
 
-func loadDumpPage(env *dumpIO, da *dumpAuth, target string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, dumpSnapshot, error) {
+func loadDumpPage(env *dumpIO, da *dumpAuth, target string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*engine.Page, *reader.Parsed, *reader.Result, dumpSnapshot, error) {
 	if rule.Settle != nil {
 		settle = *rule.Settle
 	}
 	if rule.WaitFor != "" {
 		waitFor = rule.WaitFor
 	}
-	load := func(u string) (*browser.Page, *reader.Parsed, *reader.Result, error) {
+	load := func(u string) (*engine.Page, *reader.Parsed, *reader.Result, error) {
 		return env.loadRender(da, u, mode, width, do, timeout, settle, waitFor, rule)
 	}
-	var livePage *browser.Page
+	var livePage *engine.Page
 	var liveParsed *reader.Parsed
 	var liveResult *reader.Result
 	var liveErr error

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/internal/archive"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 )
 
@@ -72,8 +72,8 @@ func TestArchiveDump(t *testing.T) {
 	srv, liveHits, lookups := archiveFixture(t)
 	chrome := dumpChrome(t)
 	var stdout, stderr bytes.Buffer
-	env := dumpIO{out: &stdout, errw: &stderr, archive: archive.Client{BaseURL: srv.URL, Version: "test"}, open: func() (*browser.Browser, error) {
-		return browser.New(browser.Options{ExecPath: chrome, NoSandbox: os.Getuid() == 0})
+	env := dumpIO{out: &stdout, errw: &stderr, archive: archive.Client{BaseURL: srv.URL, Version: "test"}, open: func() (engine.Session, error) {
+		return engines[0].Open(engine.Options{ExecPath: chrome, NoSandbox: os.Getuid() == 0})
 	}}
 	dump := func(path, archiveMode, format string) error {
 		stdout.Reset()

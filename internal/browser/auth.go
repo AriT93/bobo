@@ -11,35 +11,9 @@ import (
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
+
+	"github.com/AriT93/bobo/internal/engine"
 )
-
-// AuthChallenge describes an HTTP authentication challenge (401 or 407).
-type AuthChallenge struct {
-	TabID uint64
-	// Origin is the challenger's origin, e.g. "https://example.com:8443".
-	Origin string
-	// Realm is the server-supplied realm. It is untrusted text.
-	Realm string
-	// Scheme is "basic", "digest", ...
-	Scheme string
-	// Proxy is true when a proxy, not the origin server, asked.
-	Proxy bool
-	// Retry is true when credentials already given for this request were
-	// rejected, so the caller should not offer the same ones again.
-	Retry bool
-}
-
-// AuthResponse answers an AuthChallenge. Cancel refuses the challenge; the
-// page then shows the server's 401 response.
-type AuthResponse struct {
-	Username string
-	Password string
-	Cancel   bool
-}
-
-// AuthHandler is asked for credentials. It may block (to prompt the user)
-// until ctx ends. Implementations must not log the response.
-type AuthHandler func(ctx context.Context, c AuthChallenge) AuthResponse
 
 // authState holds the session's credentials. They live in memory only, are
 // keyed by origin, and are never written anywhere.
@@ -113,7 +87,7 @@ func (b *Browser) resume(e *fetch.EventRequestPaused) {
 	}
 	if e.ResourceType == network.ResourceTypeDocument && e.Request != nil {
 		// Grant before the document loads, so its first probe works.
-		b.grantLocal(normOrigin(e.Request.URL))
+		b.grantLocal(engine.Origin(e.Request.URL))
 	}
 	if b.blockResources {
 		switch e.ResourceType {
@@ -178,36 +152,13 @@ func (b *Browser) mayPrompt(e *fetch.EventAuthRequired, c AuthChallenge) bool {
 	if e.Request == nil {
 		return false
 	}
-	o := normOrigin(c.Origin)
-	return o != "" && o == normOrigin(e.Request.URL)
+	o := engine.Origin(c.Origin)
+	return o != "" && o == engine.Origin(e.Request.URL)
 }
 
 func (b *Browser) isMainFrame(frame cdp.FrameID) bool {
 	cc := chromedp.FromContext(b.tab)
 	return cc == nil || cc.Target == nil || string(frame) == string(cc.Target.TargetID)
-}
-
-// normOrigin returns scheme://host[:port] lower-cased with default ports
-// dropped, or "" for anything but a well-formed http(s) URL.
-func normOrigin(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return ""
-	}
-	scheme, host, port := strings.ToLower(u.Scheme), strings.ToLower(u.Hostname()), u.Port()
-	if (scheme != "http" && scheme != "https") || host == "" {
-		return ""
-	}
-	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
-		port = ""
-	}
-	if strings.Contains(host, ":") {
-		host = "[" + host + "]"
-	}
-	if port != "" {
-		host += ":" + port
-	}
-	return scheme + "://" + host
 }
 
 func (b *Browser) decideAuth(id fetch.RequestID, c AuthChallenge) AuthResponse {

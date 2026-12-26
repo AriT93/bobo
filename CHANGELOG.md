@@ -7,6 +7,14 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `-engine NAME` and `engine` in `[general]` choose the web engine. `chrome` is the only one so far (#214)
+
+### Changed
+
+- The UI and CLI use the web engine through `internal/engine`. The page cache and the warm daemon keep engines apart (#214)
+
 ## [0.9.0] - 2026-12-25
 
 ### Added

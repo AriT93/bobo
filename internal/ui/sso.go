@@ -10,51 +10,40 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
-// SignIn is what the TUI needs for single sign-on: watching a page that
-// changes by itself, popups, and local network access. BrowserLoader
-// satisfies it; tests use a fake.
-type SignIn interface {
-	WaitChange(ctx context.Context, textAfter time.Time) (browser.Change, error)
-	Capture(ctx context.Context, settle time.Duration) (*browser.Page, error)
-	Snapshot(ctx context.Context, timeout, settle time.Duration) (*browser.Page, error)
-	InPopup() bool
-	HasPopup() bool
-	TogglePopup() bool
-	AllowLocalAccess(origin string) error
+// Watcher follows a page that changes by itself, as sign-in pages do. Get
+// one from watcherOf; tests use a fake.
+type Watcher interface {
+	recapturer
+	WaitChange(ctx context.Context, textAfter time.Time) (engine.Change, error)
 }
 
-func (l BrowserLoader) WaitChange(ctx context.Context, textAfter time.Time) (browser.Change, error) {
-	return l.B.WaitChange(ctx, textAfter)
+// recapturer captures the live page again without loading a URL.
+type recapturer interface {
+	Capture(ctx context.Context, settle time.Duration) (*engine.Page, error)
+	Snapshot(ctx context.Context, timeout, settle time.Duration) (*engine.Page, error)
 }
-func (l BrowserLoader) Capture(ctx context.Context, settle time.Duration) (*browser.Page, error) {
-	return l.B.Capture(ctx, settle)
-}
-func (l BrowserLoader) InPopup() bool                        { return l.B.InPopup() }
-func (l BrowserLoader) HasPopup() bool                       { return l.B.HasPopup() }
-func (l BrowserLoader) TogglePopup() bool                    { return l.B.TogglePopup() }
-func (l BrowserLoader) AllowLocalAccess(origin string) error { return l.B.AllowLocalAccess(origin) }
 
 // EventBroker carries browser events to the UI. Its Handle method is
-// browser.Options.OnEvent.
-type EventBroker struct{ ch chan browser.Event }
+// engine.Options.OnEvent.
+type EventBroker struct{ ch chan engine.Event }
 
-// NewEventBroker returns a broker to pass to browser.Options and
+// NewEventBroker returns a broker to pass to engine.Options and
 // Config.Events.
-func NewEventBroker() *EventBroker { return &EventBroker{ch: make(chan browser.Event, 16)} }
+func NewEventBroker() *EventBroker { return &EventBroker{ch: make(chan engine.Event, 16)} }
 
 // Handle queues e without blocking the browser. Events beyond the buffer
 // are dropped.
-func (b *EventBroker) Handle(e browser.Event) {
+func (b *EventBroker) Handle(e engine.Event) {
 	select {
 	case b.ch <- e:
 	default:
 	}
 }
 
-type browserEventMsg struct{ ev browser.Event }
+type browserEventMsg struct{ ev engine.Event }
 
 func (b *EventBroker) wait() tea.Cmd {
 	return func() tea.Msg { return browserEventMsg{<-b.ch} }
@@ -79,7 +68,7 @@ type watchMsg struct {
 	tabID  uint64
 	seq    int
 	entry  *entry
-	change browser.Change
+	change engine.Change
 	err    error
 }
 
@@ -89,11 +78,6 @@ type watchTickMsg struct {
 }
 
 var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-
-func (m *Model) signIn() (SignIn, bool) {
-	s, ok := m.loader.(SignIn)
-	return s, ok
-}
 
 func (m *Model) waitLogin() time.Duration {
 	if m.cfg.WaitLogin > 0 {
@@ -106,7 +90,7 @@ func (m *Model) waitLogin() time.Duration {
 // makes by itself, such as an Okta push page after approval, for
 // -wait-login. It replaces a running watch.
 func (m *Model) startWatch() tea.Cmd {
-	if _, ok := m.signIn(); !ok || m.cur == nil {
+	if _, ok := watcherOf(m.loader); !ok || m.cur == nil {
 		return nil
 	}
 	return m.startPageWatch(false, time.Now().Add(m.waitLogin()))
@@ -137,8 +121,8 @@ func (m *Model) toggleLive() tea.Cmd {
 		m.setStatus("loading fresh page for live mode", false)
 		return cmd
 	}
-	if _, ok := m.signIn(); !ok {
-		m.setStatus("live requires an active browser page", true)
+	if _, ok := watcherOf(m.loader); !ok {
+		m.setStatus(lacks(m.loader, "live pages", "live requires an active browser page"), true)
 		return nil
 	}
 	m.setStatus("live · waiting for changes", false)
@@ -164,7 +148,10 @@ func (m *Model) watchTick() tea.Cmd {
 
 // watchStep waits for one change and captures the page.
 func (m *Model) watchStep(ctx context.Context, textAfter time.Time) tea.Cmd {
-	s, _ := m.signIn()
+	s, ok := watcherOf(m.loader)
+	if !ok {
+		return nil
+	}
 	w := m.watch
 	seq, tabID, mode := w.seq, w.tabID, m.cur.mode
 	site := m.siteSnapshot()
@@ -196,8 +183,8 @@ func (m *Model) watchStep(ctx context.Context, textAfter time.Time) tea.Cmd {
 		}
 		cctx, ccancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer ccancel()
-		var page *browser.Page
-		if change == browser.TabChanged {
+		var page *engine.Page
+		if change == engine.TabChanged {
 			page, err = s.Snapshot(cctx, 30*time.Second, 300*time.Millisecond)
 		} else {
 			page, err = s.Capture(cctx, 300*time.Millisecond)
@@ -235,7 +222,7 @@ func (m *Model) watched(msg watchMsg) tea.Cmd {
 		m.show(msg.entry, 0)
 		return nil
 	}
-	if m.cur != nil && msg.entry.page.URL == m.cur.url && msg.change != browser.TabChanged {
+	if m.cur != nil && msg.entry.page.URL == m.cur.url && msg.change != engine.TabChanged {
 		wasBottom := m.vp.ScrollPercent() >= 0.999
 		y := m.vp.YOffset()
 		msg.entry.mode = m.cur.mode
@@ -249,7 +236,7 @@ func (m *Model) watched(msg watchMsg) tea.Cmd {
 		m.pushHistory(msg.entry)
 		m.show(msg.entry, 0)
 	}
-	if msg.change == browser.ClientNavigated {
+	if msg.change == engine.ClientNavigated {
 		m.setStatus("client-side navigation captured", false)
 	}
 	if !m.watch.until.IsZero() && time.Now().After(m.watch.until) {
@@ -272,7 +259,7 @@ func (m *Model) watched(msg watchMsg) tea.Cmd {
 
 // popupState reports the popup marker for the status line.
 func (m *Model) popupLabel() string {
-	if s, ok := m.signIn(); ok && s.InPopup() {
+	if p, ok := optional[engine.Popups](m.loader); ok && p.InPopup() {
 		return "[popup] "
 	}
 	return ""
@@ -280,12 +267,12 @@ func (m *Model) popupLabel() string {
 
 // togglePopup is ctrl+w: switch between a popup and the page that opened it.
 func (m *Model) togglePopup() tea.Cmd {
-	s, ok := m.signIn()
-	if !ok || !s.HasPopup() {
+	p, ok := optional[engine.Popups](m.loader)
+	if !ok || !p.HasPopup() {
 		m.setStatus("no popup open", false)
 		return nil
 	}
-	if s.TogglePopup() {
+	if p.TogglePopup() {
 		m.setStatus("popup; ctrl+w switches back", false)
 	} else {
 		m.setStatus("opener; ctrl+w switches to the popup", false)
@@ -296,7 +283,7 @@ func (m *Model) togglePopup() tea.Cmd {
 // recaptureAndWatch shows the active tab and watches it. snapshot waits for
 // a navigation that is under way, as after a popup closed.
 func (m *Model) recaptureAndWatch(snapshot bool) tea.Cmd {
-	s, ok := m.signIn()
+	s, ok := m.loader.(recapturer)
 	if !ok {
 		return nil
 	}
@@ -311,7 +298,7 @@ func (m *Model) recaptureAndWatch(snapshot bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		var page *browser.Page
+		var page *engine.Page
 		var err error
 		if snapshot {
 			page, err = s.Snapshot(ctx, 30*time.Second, 300*time.Millisecond)
@@ -328,16 +315,16 @@ func (m *Model) recaptureAndWatch(snapshot bool) tea.Cmd {
 
 // pendingPrompt is a y/n question about a browser event.
 type pendingPrompt struct {
-	ev browser.Event
+	ev engine.Event
 }
 
 // browserEvent handles a popup or app link event from the browser.
-func (m *Model) browserEvent(ev browser.Event) tea.Cmd {
+func (m *Model) browserEvent(ev engine.Event) tea.Cmd {
 	switch ev.Kind {
-	case browser.EventPopupOpened, browser.EventPopupClosed:
-		if ev.Kind == browser.EventPopupOpened {
-			if ev.Browser != nil {
-				return m.openPopupTab(ev.Browser)
+	case engine.EventPopupOpened, engine.EventPopupClosed:
+		if ev.Kind == engine.EventPopupOpened {
+			if ev.Session != nil {
+				return m.openPopupTab(ev.Session)
 			}
 			m.setStatus("popup opened; ctrl+w switches back", false)
 		} else {
@@ -360,27 +347,30 @@ func (m *Model) browserEvent(ev browser.Event) tea.Cmd {
 			return nil
 		}
 		return m.recaptureAndWatch(true)
-	case browser.EventPopupIgnored:
+	case engine.EventPopupIgnored:
 		m.setStatus("popup ignored: a popup opened another popup", true)
-	case browser.EventAppLink, browser.EventLocalAccess:
+	case engine.EventAppLink, engine.EventLocalAccess:
 		m.prompts = append(m.prompts, pendingPrompt{ev})
 		return m.nextPrompt()
 	}
 	return nil
 }
 
-func (m *Model) openPopupTab(b *browser.Browser) tea.Cmd {
+func (m *Model) openPopupTab(s engine.Session) tea.Cmd {
 	if m.targetCount() >= maxBrowserTargets && !m.evictLRU(0) {
-		b.Close()
+		s.Close()
 		m.setStatus("browser target limit reached", true)
 		return nil
 	}
 	m.saveTab()
 	m.nextTabID++
 	id := m.nextTabID
-	b.SetTabID(id)
-	loader := BrowserLoader{B: b}
-	if l, ok := m.loader.(BrowserLoader); ok {
+	popups, hasPopups := s.(engine.Popups)
+	if hasPopups {
+		popups.SetTabID(id)
+	}
+	loader := SessionLoader{S: s}
+	if l, ok := m.loader.(SessionLoader); ok {
 		loader.Timeout, loader.Settle = l.Timeout, l.Settle
 	}
 	input := textinput.New()
@@ -397,12 +387,12 @@ func (m *Model) openPopupTab(b *browser.Browser) tea.Cmd {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	m.cancel = cancel
 	site, mode := m.siteSnapshot(), m.mode
-	if b.InPopup() {
-		b.TogglePopup()
+	if hasPopups && popups.InPopup() {
+		popups.TogglePopup()
 	} // let the selected UI tab choose the target
 	return func() tea.Msg {
 		defer cancel()
-		page, err := b.Snapshot(ctx, 30*time.Second, 300*time.Millisecond)
+		page, err := s.Snapshot(ctx, 30*time.Second, 300*time.Millisecond)
 		if err != nil {
 			return loadedMsg{tabID: id, seq: seq, err: err}
 		}
@@ -420,8 +410,8 @@ func (m *Model) nextPrompt() tea.Cmd {
 	m.prompts = m.prompts[1:]
 	m.prompt = &p
 	switch p.ev.Kind {
-	case browser.EventAppLink:
-		return m.startInput(inputConfirm, fmt.Sprintf("open %s link in another app? y/n ", cleanText(browser.Scheme(p.ev.URL), 40)), "")
+	case engine.EventAppLink:
+		return m.startInput(inputConfirm, fmt.Sprintf("open %s link in another app? y/n ", cleanText(engine.Scheme(p.ev.URL), 40)), "")
 	default:
 		return m.startInput(inputConfirm, fmt.Sprintf("%s wants to reach apps on this computer (Okta FastPass). allow for this session? y/n ", cleanText(p.ev.URL, 60)), "")
 	}
@@ -464,7 +454,7 @@ func (m Model) updateConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch {
 	case p == nil:
-	case p.ev.Kind == browser.EventAppLink && yes:
+	case p.ev.Kind == engine.EventAppLink && yes:
 		start := m.cfg.StartOpener
 		if start == nil {
 			start = StartDetached
@@ -476,14 +466,15 @@ func (m Model) updateConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.setStatus("opened in another app", false)
 			cmd = m.startWatch()
 		}
-	case p.ev.Kind == browser.EventAppLink:
+	case p.ev.Kind == engine.EventAppLink:
 		m.setStatus("app link not opened", false)
 	case yes:
-		s, ok := m.signIn()
+		local, ok := optional[engine.LocalAccess](m.loader)
 		if !ok {
+			m.setStatus(lacks(m.loader, "local access", "no browser session"), true)
 			break
 		}
-		if err := s.AllowLocalAccess(p.ev.URL); err != nil {
+		if err := local.AllowLocalAccess(p.ev.URL); err != nil {
 			m.setStatus(err.Error(), true)
 			break
 		}
