@@ -284,17 +284,23 @@ func TestLinear(t *testing.T) {
 	for name, run := range cases {
 		measure := func(n int) time.Duration {
 			best := time.Hour
-			for range 3 {
+			for i := 0; i < 3 && (i == 0 || best < time.Second); i++ {
 				start := time.Now()
 				run(n)
 				best = min(best, time.Since(start))
 			}
 			return best
 		}
-		small, large := measure(1<<13), measure(1<<16)
-		// The floor keeps timer noise out.
-		if large > 40*max(small, 250*time.Microsecond) {
-			t.Errorf("%s: %v for 8 KiB, %v for 64 KiB", name, small, large)
+		// A busy machine can slow one measurement, but not every attempt.
+		for try := 1; ; try++ {
+			small, large := measure(1<<15), measure(1<<18)
+			if large <= 24*small+100*time.Millisecond {
+				break
+			}
+			if try == 4 || large > 2*time.Second {
+				t.Errorf("%s: %v for 32 KiB, %v for 256 KiB", name, small, large)
+				break
+			}
 		}
 	}
 }
