@@ -35,7 +35,9 @@ type pass struct {
 	pseudo string
 	parent *Computed
 	casc   cascaded
-	out    *Computed
+	// logical lists the logical properties that have declarations.
+	logical []property.ID
+	out     *Computed
 
 	// state of each longhand: 1 in progress, 2 done.
 	state  map[property.ID]uint8
@@ -82,6 +84,11 @@ func (e *Engine) compute(el selector.Element, pseudo string, parent *Computed) *
 		todo = append(todo, i)
 	}
 	slices.Sort(todo)
+	for _, i := range todo {
+		if _, ok := logicalMap[i]; ok {
+			p.logical = append(p.logical, i)
+		}
+	}
 	p.longhand(directionID)
 	p.longhand(writingModeID)
 	for _, i := range todo {
@@ -150,15 +157,9 @@ func (p *pass) fromParent(id property.ID) property.Value {
 // the logical properties that map to it.
 func (p *pass) candidates(id property.ID) []candidate {
 	l := p.casc.longhands[id]
-	if len(logicalMap) == 0 {
-		return l
-	}
 	wm, dir := "", ""
 	merged := false
-	for other := range logicalMap {
-		if len(p.casc.longhands[other]) == 0 {
-			continue
-		}
+	for _, other := range p.logical {
 		if wm == "" {
 			wm, dir = p.out.Value(writingModeID).Keyword(), p.out.Value(directionID).Keyword()
 		}
@@ -314,7 +315,7 @@ var signed = []string{"margin", "inset", "top", "right", "bottom", "left", "text
 	"word-spacing", "vertical-align", "z-index", "order", "outline-offset", "text-underline-offset",
 	"transform", "translate", "rotate", "scale", "background-position", "object-position",
 	"perspective-origin", "animation-delay", "transition-delay", "box-shadow", "text-shadow",
-	"text-decoration-thickness", "counter-", "grid-"}
+	"text-decoration-thickness", "counter-", "grid-row", "grid-column"}
 
 // value turns a specified value into the computed one.
 func (p *pass) value(prop *property.Property, v property.Value) property.Value {
@@ -389,6 +390,7 @@ func (p *pass) value(prop *property.Property, v property.Value) property.Value {
 	c := converter{lengths: &lengths, percent: percent, dark: dark, base: p.e.opts.BaseURL,
 		positive: !slices.ContainsFunc(signed, func(s string) bool { return strings.HasPrefix(prop.Name, s) })}
 	out := c.convert(v)
+	out = positions(prop, out)
 
 	switch id {
 	case colorID:
@@ -497,6 +499,14 @@ func (c *converter) convert(v property.Value) property.Value {
 				it.Str = c.base(it.Str)
 			}
 		case property.Function:
+			if it.Str == "color-mix" {
+				it.Args = c.convert(it.Args)
+				if m, ok := property.MixColors(it.Args); ok {
+					it = property.Item{Kind: property.ColorValue, Color: m}
+				}
+				out = append(out, it)
+				continue
+			}
 			if it.Str == "light-dark" {
 				if parts := it.Args.Split(); len(parts) == 2 {
 					i := 0

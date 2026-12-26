@@ -25,15 +25,6 @@ type Color struct {
 // IsCurrent reports whether c is currentcolor.
 func (c *Color) IsCurrent() bool { return c.Name == "currentcolor" }
 
-// RGBA returns sRGB channels from 0 to 255 and alpha from 0 to 1. It is only
-// exact for rgb colors, which include all legacy syntax.
-func (c *Color) RGBA() (r, g, b, a float64) {
-	if c.Space != "rgb" {
-		return 0, 0, 0, c.A
-	}
-	return c.C[0], c.C[1], c.C[2], c.A
-}
-
 func alphaString(a float64) string {
 	// Browsers keep about 8 bits of legacy alpha.
 	r := math.Round(a*100) / 100
@@ -212,7 +203,7 @@ func component(v *syntax.Value, angle bool) (channel, bool) {
 }
 
 var colorSpaces = map[string]bool{
-	"srgb": true, "srgb-linear": true, "display-p3": true, "a98-rgb": true, "prophoto-rgb": true,
+	"srgb": true, "srgb-linear": true, "display-p3": true, "display-p3-linear": true, "a98-rgb": true, "prophoto-rgb": true,
 	"rec2020": true, "xyz": true, "xyz-d50": true, "xyz-d65": true,
 }
 

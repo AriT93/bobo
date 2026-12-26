@@ -21,6 +21,7 @@ var definitions = map[string]string{
 	"number-percentage":    `<number> | <percentage>`,
 	"filter-function":      `blur( <length [0,]>? ) | brightness( <amount>? ) | contrast( <amount>? ) | drop-shadow( <color>? && <length>{2} <length [0,]>? ) | grayscale( <amount>? ) | hue-rotate( <angle-zero>? ) | invert( <amount>? ) | opacity( <amount>? ) | saturate( <amount>? ) | sepia( <amount>? ) | <url>`,
 	"amount":               `<number [0,]> | <percentage [0,]>`,
+	"color-mix-args":       `[ <interpolation> , ]? [ <color> && <percentage [0,100]>? ] , [ <color> && <percentage [0,100]>? ]`,
 	"basic-shape":          `inset( <length-percentage>{1,4} [ round <radius> ]? ) | xywh( <length-percentage>{2} <length-percentage [0,]>{2} [ round <radius> ]? ) | rect( [ <length-percentage> | auto ]{4} [ round <radius> ]? ) | circle( <shape-radius>? [ at <position> ]? ) | ellipse( [ <shape-radius>{2} ]? [ at <position> ]? ) | polygon( <fill-rule>? , [ <length-percentage> <length-percentage> ]# ) | path( <fill-rule>? , <string> )`,
 	"radius":               `<length-percentage [0,]>{1,4} [ / <length-percentage [0,]>{1,4} ]?`,
 	"shape-radius":         `<length-percentage [0,]> | closest-side | farthest-side`,

@@ -105,6 +105,10 @@ func (c *Computed) Get(name string) string {
 	if p.Name == "all" {
 		return ""
 	}
+	// These shorthands leave out a color that follows the text.
+	if p.Name == "text-decoration" || p.Name == "text-emphasis" {
+		return p.Serialize(c.Value)
+	}
 	return p.Serialize(c.resolved)
 }
 

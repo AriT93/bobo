@@ -140,4 +140,4 @@ func TestWPTParsing(t *testing.T) {
 }
 
 // wptFloor guards against regressions.
-const wptFloor = 5000
+const wptFloor = 5100

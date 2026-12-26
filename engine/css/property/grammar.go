@@ -221,21 +221,39 @@ func compile(s string) *node {
 	return n
 }
 
-// maxSteps bounds backtracking on one value.
-const maxSteps = 200000
+// Backtracking on one value is bounded by a budget that grows with its size,
+// so that the work for a whole sheet stays linear.
+const (
+	maxSteps      = 200000
+	stepsPerToken = 400
+)
 
 // maxTokens bounds the length of one value.
 const maxTokens = 20000
 
 type matcher struct {
-	in    []*syntax.Value
-	out   Value
-	steps int
-	depth int
+	in           []*syntax.Value
+	out          Value
+	steps, limit int
+	depth        int
 	// quirks allows unitless lengths and hashless colors.
 	quirks bool
 	// base is the index in out where the current function began.
 	base int
+	// mixes remembers nested color-mix() calls, which backtracking would
+	// otherwise read over and over.
+	mixes   map[*syntax.Value]*Item
+	nesting int
+}
+
+func tokenCount(v []syntax.Value, depth int) int {
+	n := len(v)
+	for i := range v {
+		if depth < syntax.MaxDepth && n <= maxTokens {
+			n += tokenCount(v[i].Args, depth+1)
+		}
+	}
+	return n
 }
 
 func significant(v []syntax.Value) []*syntax.Value {
@@ -251,9 +269,11 @@ func significant(v []syntax.Value) []*syntax.Value {
 // matchGrammar matches all of v against g.
 func matchGrammar(g *node, v []syntax.Value, quirks bool) (Value, bool) {
 	m := &matcher{in: significant(v), quirks: quirks}
-	if len(m.in) > maxTokens {
+	size := tokenCount(v, 0)
+	if len(m.in) > maxTokens || size > maxTokens {
 		return nil, false
 	}
+	m.limit = min(maxSteps, 4000+stepsPerToken*size)
 	ok := m.match(g, 0, func(i int) bool { return i == len(m.in) })
 	return m.out, ok
 }
@@ -273,7 +293,7 @@ func (m *matcher) match(g *node, i int, k func(int) bool) bool {
 	m.steps++
 	m.depth++
 	defer func() { m.depth-- }()
-	if m.steps > maxSteps || m.depth > 8*maxTokens {
+	if m.steps > m.limit || m.depth > 8*maxTokens {
 		return false
 	}
 	var v *syntax.Value
@@ -465,6 +485,35 @@ var wideKeywords = map[string]bool{"inherit": true, "initial": true, "unset": tr
 // IsWide reports whether s is a CSS-wide keyword.
 func IsWide(s string) bool { return wideKeywords[syntax.Lower(s)] }
 
+// maxMixDepth bounds color-mix() inside color-mix().
+const maxMixDepth = 16
+
+func (m *matcher) colorMix(v *syntax.Value) (Item, bool) {
+	if it, ok := m.mixes[v]; ok {
+		if it == nil {
+			return Item{}, false
+		}
+		return *it, true
+	}
+	if m.mixes == nil {
+		m.mixes = map[*syntax.Value]*Item{}
+	}
+	var out *Item
+	m.mixes[v] = nil
+	if m.nesting < maxMixDepth {
+		s := &matcher{in: significant(v.Args), steps: m.steps, limit: m.limit, mixes: m.mixes, nesting: m.nesting + 1}
+		if s.match(define("color-mix-args").node, 0, func(i int) bool { return i == len(s.in) }) {
+			out = &Item{Kind: Function, Str: "color-mix", Args: flat(s.out)}
+		}
+		m.steps = s.steps
+	}
+	m.mixes[v] = out
+	if out == nil {
+		return Item{}, false
+	}
+	return *out, true
+}
+
 func (m *matcher) leafType(g *node, v *syntax.Value) (Item, bool) {
 	in := func(n float64) bool { return n >= g.lo && n <= g.hi }
 	isMath := v.Type == syntax.Function && mathFunctions[syntax.Lower(v.Text)]
@@ -588,6 +637,9 @@ func (m *matcher) leafType(g *node, v *syntax.Value) (Item, bool) {
 			x, ok1 := m.leafType(g, &a[0][0])
 			y, ok2 := m.leafType(g, &a[1][0])
 			return Item{Kind: Function, Str: "light-dark", Args: Value{x, {Kind: Comma}, y}}, ok1 && ok2
+		}
+		if isColorMix(v) {
+			return m.colorMix(v)
 		}
 		if c, ok := parseColor(v); ok {
 			return Item{Kind: ColorValue, Color: c}, true
