@@ -1,0 +1,38 @@
+[
+  {
+    "suite": "test262-core/goja",
+    "commit": "3bdf15a6e251c469fea90cc613486b84272785a7",
+    "passed": 37527,
+    "total": 46036
+  },
+  {
+    "suite": "test262/goja",
+    "commit": "3bdf15a6e251c469fea90cc613486b84272785a7",
+    "passed": 37550,
+    "total": 54111
+  },
+  {
+    "suite": "wpt-tree-construction/x-net-html",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 1864,
+    "total": 1973
+  },
+  {
+    "suite": "wpt-url-parse/net-url",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 452,
+    "total": 987
+  },
+  {
+    "suite": "wpt-url-setters/net-url",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 0,
+    "total": 284
+  },
+  {
+    "suite": "wpt-url-toascii/net-url",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 23,
+    "total": 87
+  }
+]
