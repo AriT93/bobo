@@ -48,10 +48,31 @@ redirecting origin. A refusal by this rule is a *LocalError.
 Proxy selection uses Go's HTTP_PROXY, HTTPS_PROXY and NO_PROXY handling.
 The client resolves both endpoints locally, checks them separately and
 dials the checked proxy IP. It passes a numeric target to the proxy,
-preserving the original Host and TLS server name. This requires local
-DNS and a proxy that accepts IP targets. A proxy can ignore the target,
-route traffic elsewhere or resolve the Host itself. The client cannot
-verify the proxy's outgoing connection.
+preserving the original Host and TLS server name. This requires a proxy
+that accepts IP targets. A proxy can ignore the target, route traffic
+elsewhere or resolve the Host itself. The client cannot verify the
+proxy's outgoing connection.
+
+Some networks resolve public names only at the proxy. When the local
+resolver reports that a target name does not exist, an http, https or
+socks5h proxy gets the name. socks5 asks for local resolution, so the
+request fails there, as do timeouts and other resolver errors. The proxy
+itself must resolve locally. IP addresses, localhost names and malformed
+names are never passed on. Policy sees such a target with an invalid IP.
+The response's address space is AddressUnknown.
+
+A page needs a LocalAccess grant to reach a single label name this way,
+or one ending in .local, .internal, .home.arpa, .localdomain, .lan,
+.home, .corp, .intranet or .private. The grant is needed even from a
+loopback or local network document. Loads the user starts need none,
+except after a guarded redirect.
+
+This does not protect against the proxy resolving any other name to an
+address on its network. A page can reach an internal host such as
+wiki.corp.example.com, or a public name an attacker points at a private
+address, if the local resolver does not know it and the proxy does. Only
+the proxy can stop that. A Policy that judges addresses must decide what
+to do with an invalid one.
 
 The pure-Go dependencies are andybalholm/brotli for br and
 klauspost/compress/zstd for Zstandard. gzip and deflate use the standard

@@ -2,6 +2,7 @@ package style
 
 import (
 	_ "embed"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -35,7 +36,7 @@ func (e *Engine) attached(el selector.Element) []*block {
 	depth := treeDepth(el.ShadowHost())
 	o := sheet.Options{Quirks: e.opts.Quirks}
 	if !e.opts.NoUserAgent && el.Namespace() == selector.HTMLNamespace {
-		if css := hints(el); css != "" {
+		if css := hints(el, e.opts.Quirks); css != "" {
 			// Hints count as author rules of no specificity, before all
 			// sheets.
 			if decls := sheet.ParseStyleAttribute(css, o); len(decls) > 0 {
@@ -137,7 +138,7 @@ var listTypes = map[string]string{"1": "decimal", "a": "lower-alpha", "A": "uppe
 var fontSizeNames = [...]string{"x-small", "small", "medium", "large", "x-large", "xx-large", "xxx-large"}
 
 // hints translates presentational attributes to declarations.
-func hints(el selector.Element) string {
+func hints(el selector.Element, quirks bool) string {
 	name := el.LocalName()
 	var b strings.Builder
 	add := func(prop, value string) {
@@ -173,7 +174,8 @@ func hints(el selector.Element) string {
 			dim("height", false, "height")
 		}
 	}
-	if name == "img" || name == "video" || name == "input" && lower("type") == "image" {
+	image := name == "input" && lower("type") == "image"
+	if name == "img" || name == "video" || image {
 		w, h := dimension(lower("width"), false), dimension(lower("height"), false)
 		if strings.HasSuffix(w, "px") && strings.HasSuffix(h, "px") {
 			add("aspect-ratio", "auto "+strings.TrimSuffix(w, "px")+" / "+strings.TrimSuffix(h, "px"))
@@ -186,9 +188,11 @@ func hints(el selector.Element) string {
 			add("aspect-ratio", "auto "+strings.TrimSuffix(w, "px")+" / "+strings.TrimSuffix(h, "px"))
 		}
 	}
-	if name == "img" || name == "object" || name == "input" && lower("type") == "image" {
+	if is("img object embed marquee") || image {
 		dim("hspace", false, "margin-left", "margin-right")
 		dim("vspace", false, "margin-top", "margin-bottom")
+	}
+	if name == "img" || name == "object" || image {
 		if v := dimension(lower("border"), true); v != "" {
 			add("border-width", v)
 			add("border-style", "solid")
@@ -196,8 +200,17 @@ func hints(el selector.Element) string {
 	}
 	switch align := lower("align"); {
 	case align == "":
-	case is("div p h1 h2 h3 h4 h5 h6 thead tbody tfoot tr td th"):
+	case is("p h1 h2 h3 h4 h5 h6"):
 		switch align {
+		case "left", "right", "center", "justify":
+			add("text-align", align)
+		}
+	case is("div thead tbody tfoot tr td th"):
+		switch align {
+		case "absmiddle":
+			if name != "div" {
+				add("text-align", "center")
+			}
 		case "center", "middle":
 			add("text-align", "-webkit-center")
 		case "left", "right":
@@ -207,7 +220,7 @@ func hints(el selector.Element) string {
 		}
 	case name == "caption" && align == "bottom":
 		add("caption-side", "bottom")
-	case is("img object embed iframe input"):
+	case is("img object embed iframe") || image:
 		switch align {
 		case "left", "right":
 			add("float", align)
@@ -249,8 +262,16 @@ func hints(el selector.Element) string {
 		case "top", "middle", "bottom", "baseline":
 			add("vertical-align", v)
 		}
-		dim("height", false, "height")
-		dim("width", false, "width")
+		// Cells took their dimensions above, ignoring zero.
+		if is("thead tbody tfoot tr") {
+			dim("height", false, "height")
+		}
+		if is("col colgroup") {
+			dim("width", false, "width")
+		}
+	}
+	if is("colgroup thead tbody tfoot tr") {
+		b.WriteString(groupRules(el))
 	}
 	if is("body table thead tbody tfoot tr td th marquee") {
 		color("bgcolor", "background-color")
@@ -262,14 +283,15 @@ func hints(el selector.Element) string {
 	case "body":
 		color("text", "color")
 		// marginheight and friends, in the order the standard gives.
-		for _, m := range [][3]string{{"margin-top", "marginheight", "topmargin"}, {"margin-right", "marginwidth", "rightmargin"},
-			{"margin-bottom", "marginheight", "bottommargin"}, {"margin-left", "marginwidth", "leftmargin"}} {
-			v, ok := attr(m[1])
-			if !ok {
-				v, ok = attr(m[2])
-			}
-			if ok {
-				add(m[0], dimension(v, false))
+		// rightmargin and bottommargin are not in the standard, but
+		// browsers read them.
+		for _, m := range [][]string{{"margin-top", "marginheight", "topmargin"}, {"margin-right", "marginwidth", "rightmargin", "leftmargin"},
+			{"margin-bottom", "marginheight", "bottommargin", "topmargin"}, {"margin-left", "marginwidth", "leftmargin"}} {
+			for _, a := range m[1:] {
+				if v, ok := attr(a); ok {
+					add(m[0], dimension(v, false))
+					break
+				}
 			}
 		}
 	case "font":
@@ -300,13 +322,34 @@ func hints(el selector.Element) string {
 	case "hr":
 		color("color", "color")
 		dim("width", false, "width")
+		_, solid := attr("color")
 		if _, ok := attr("noshade"); ok {
+			solid = true
+		}
+		if solid {
 			add("border-style", "solid")
 		}
-		if h := dimension(lower("size"), true); strings.HasSuffix(h, "px") {
-			add("height", "calc("+h+" - 2px)")
+		v, _ := attr("size")
+		if n, ok := integer(v); ok && n >= 0 {
+			switch {
+			case solid:
+				add("border-width", strconv.FormatFloat(float64(n)/2, 'f', -1, 64)+"px")
+			case n == 1:
+				add("border-bottom-width", "0")
+			case n > 1:
+				add("height", strconv.Itoa(n-2)+"px")
+			}
 		}
 	case "table":
+		rules := ruled[lower("rules")] != ""
+		frame := frames[lower("frame")]
+		if rules {
+			add("border-style", "hidden")
+			add("border-collapse", "collapse")
+		}
+		if rules || frame != "" {
+			add("border-color", "black")
+		}
 		color("bordercolor", "border-color")
 		dim("cellspacing", false, "border-spacing")
 		dim("hspace", false, "margin-left", "margin-right")
@@ -321,9 +364,14 @@ func hints(el selector.Element) string {
 				add("border-style", "outset")
 			}
 		}
+		add("border-style", frame)
 	case "td", "th":
 		if _, ok := attr("nowrap"); ok {
 			add("white-space", "nowrap")
+			// In quirks mode a fixed width lets the text wrap again.
+			if v, _ := attr("width"); quirks && strings.HasSuffix(dimension(v, true), "px") {
+				add("white-space", "normal")
+			}
 		}
 		// The table's border and padding reach its cells.
 		if t := table(el); t != nil {
@@ -335,6 +383,8 @@ func hints(el selector.Element) string {
 				add("padding", dimension(v, false))
 			}
 		}
+		// rules= wins over the border drawn for border=.
+		b.WriteString(cellRules(el))
 	case "textarea":
 		if n := dimension(lower("cols"), true); strings.HasSuffix(n, "px") {
 			add("width", strings.TrimSuffix(n, "px")+"ch")
@@ -367,14 +417,73 @@ func hints(el selector.Element) string {
 		}
 	}
 	if name == "iframe" {
-		if v := lower("frameborder"); v == "0" || v == "no" {
-			add("border-width", "0")
+		// A value that is not a number counts as zero.
+		if v, ok := attr("frameborder"); ok {
+			if n, ok := integer(v); !ok || n == 0 {
+				add("border-width", "0")
+			}
 		}
 	}
 	return b.String()
 }
 
-// table returns the table of a cell.
+// integer applies the rules for parsing integers. Large values are capped.
+func integer(s string) (int, bool) {
+	s = strings.TrimLeft(s, " \t\r\n\f")
+	sign := 1
+	if s != "" && (s[0] == '+' || s[0] == '-') {
+		if s[0] == '-' {
+			sign = -1
+		}
+		s = s[1:]
+	}
+	n, i := 0, 0
+	for ; i < len(s) && s[i] >= '0' && s[i] <= '9'; i++ {
+		n = min(n*10+int(s[i]-'0'), 1_000_000)
+	}
+	return sign * n, i > 0
+}
+
+// ruled maps a rules= value to the style of the cell borders.
+var ruled = map[string]string{"none": "none", "groups": "none", "rows": "none", "cols": "none solid", "all": "solid"}
+
+// frames maps a frame= value to the style of the table border.
+var frames = map[string]string{
+	"void": "hidden", "above": "outset hidden hidden hidden", "below": "hidden hidden outset hidden",
+	"hsides": "outset hidden outset hidden", "lhs": "hidden hidden hidden outset", "rhs": "hidden outset hidden hidden",
+	"vsides": "hidden outset", "box": "outset", "border": "outset",
+}
+
+// rulesOf returns the rules= value of the table of el, in lower case.
+func rulesOf(el selector.Element) string {
+	if t := table(el); t != nil {
+		v, _ := t.Attr("", "rules")
+		return strings.ToLower(v)
+	}
+	return ""
+}
+
+// cellRules gives the borders that rules= puts on a cell.
+func cellRules(el selector.Element) string {
+	style := ruled[rulesOf(el)]
+	if style == "" {
+		return ""
+	}
+	return "border-width:1px;border-style:" + style + ";border-color:black;"
+}
+
+// groupRules gives the borders that rules= puts between groups and rows.
+func groupRules(el selector.Element) string {
+	switch name, rules := el.LocalName(), rulesOf(el); {
+	case rules == "groups" && name == "colgroup":
+		return "border-inline-width:1px;border-inline-style:solid;"
+	case rules == "groups" && name != "tr", rules == "rows" && name == "tr":
+		return "border-block-width:1px;border-block-style:solid;"
+	}
+	return ""
+}
+
+// table returns the table of a cell, row or group.
 func table(el selector.Element) selector.Element {
 	for i := 0; i < 3; i++ {
 		if el = el.ParentElement(); el == nil {

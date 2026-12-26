@@ -69,6 +69,12 @@ refresh), the address the page came from decides:
 | Local network | Local network |
 | Public internet, or unknown (through a proxy) | Neither |
 
+With a proxy, a name that this computer cannot resolve is sent to the proxy.
+`socks5h` does this, `socks5` does not. A page needs a grant for such a name if
+it has one label or ends in `.local`, `.internal`, `.lan` or a similar private
+suffix. The proxy can still resolve other names to hosts on its own network,
+and a page can reach those.
+
 A redirect through a server limits the request to that server's row. After a
 redirect from a public server, a local address needs a grant, even when you
 typed the first URL. Grant an origin with `local_access` in `[sso]`, or
