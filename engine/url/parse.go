@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+
+	"github.com/AriT93/bobo/engine/encoding"
 )
 
 type state int
@@ -22,6 +24,7 @@ const (
 
 type parser struct {
 	u      URL
+	enc    *encoding.Encoding // the document's, for queries; nil is UTF-8
 	issues []string
 	err    error
 }
@@ -82,6 +85,19 @@ func shorten(s string, file bool) string {
 func Parse(input string, base *URL) (*URL, error) {
 	u, _, err := ParseWithValidation(input, base)
 	return u, err
+}
+
+// ParseWithEncoding parses a URL found in a document in the encoding enc,
+// which percent-encodes the query of a special URL as the URL Standard says.
+// ws and wss URLs, other schemes, the rest of the URL, and documents in UTF-16
+// or the replacement encoding use UTF-8. A nil enc is UTF-8.
+func ParseWithEncoding(input string, base *URL, enc *encoding.Encoding) (*URL, error) {
+	p := parser{enc: enc}
+	p.run(input, base, scheme, false)
+	if p.err != nil {
+		return nil, p.err
+	}
+	return &p.u, nil
 }
 
 func CanParse(input string, base *URL) bool {
@@ -357,7 +373,12 @@ func (p *parser) run(s string, base *URL, st state, override bool) {
 			if sp {
 				set += "'"
 			}
-			q := p.encode(s, set)
+			var q string
+			if enc := p.enc.OutputEncoding(); enc != encoding.UTF8 && sp && u.scheme != "ws" && u.scheme != "wss" {
+				q = p.encodeQuery(s, set, enc)
+			} else {
+				q = p.encode(s, set)
+			}
 			u.query = &q
 			s = input
 		case fragment:

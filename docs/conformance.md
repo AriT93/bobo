@@ -9,6 +9,7 @@ go up.
 |---|---|---|---|
 | `wpt-tree-construction` | WPT `html/syntax/parsing/resources/*.dat` | `golang.org/x/net/html` | every push |
 | `wpt-url-parse`, `-setters`, `-toascii` | WPT `url/resources/*.json` | `engine/url` | every push |
+| `wpt-encoding-labels`, `-index`, `-chars`, `-cases` | the data in WPT `encoding/` | `engine/encoding`, `engine/url` | every push |
 | `test262`, `test262-core` | test262 `test/` | QuickJS (`modernc.org/libquickjs`) | path filtered or manual |
 
 `test262-core` is `test262` without intl402 and Temporal.
@@ -63,6 +64,14 @@ that stopped passing.
 Tests in `internal/conformance/varies.txt` give different results on different
 platforms. They always count as failing, so the baseline is the same
 everywhere. Add one only with the reason.
+
+## Encoding tests
+
+The WPT encoding tests run in a browser. These suites read their data instead,
+without JavaScript: the label table, the index files, the generated character
+pages, and the inputs and expected outputs that the scripts write out. Tests
+that compute their expectations in script are left out. The checkout is
+separate from the other WPT directories, as `wpt-encoding-<commit>`.
 
 ## Counting
 

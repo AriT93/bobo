@@ -1,8 +1,12 @@
 package url
 
 import (
+	"errors"
+	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/AriT93/bobo/engine/encoding"
 )
 
 const (
@@ -39,22 +43,60 @@ func decode(s string) string {
 }
 
 func encode(s, set string) string {
-	const digits = "0123456789ABCDEF"
 	var b strings.Builder
 	for i := range len(s) {
-		c := s[i]
-		if c < 32 || c >= 127 || strings.IndexByte(set, c) >= 0 {
-			b.WriteByte('%')
-			b.WriteByte(digits[c>>4])
-			b.WriteByte(digits[c&15])
-		} else {
-			b.WriteByte(c)
-		}
+		writeByte(&b, s[i], set)
 	}
 	return b.String()
 }
 
+// writeByte writes c, percent-encoded if it is not printable ASCII or is in set.
+func writeByte(b *strings.Builder, c byte, set string) {
+	const digits = "0123456789ABCDEF"
+	if c < 32 || c >= 127 || strings.IndexByte(set, c) >= 0 {
+		b.WriteByte('%')
+		b.WriteByte(digits[c>>4])
+		b.WriteByte(digits[c&15])
+	} else {
+		b.WriteByte(c)
+	}
+}
+
+// encodeQuery is the standard's "percent-encode after encoding". A code point
+// that enc lacks becomes a percent-encoded decimal character reference.
+func (p *parser) encodeQuery(s, set string, enc *encoding.Encoding) string {
+	p.validate(s)
+	e := enc.NewEncoder(encoding.EncodeFatal)
+	var b strings.Builder
+	var buf []byte
+	write := func() {
+		for _, c := range buf {
+			writeByte(&b, c, set)
+		}
+	}
+	for _, r := range s {
+		var err error
+		buf, err = e.EncodeRune(buf[:0], r)
+		write()
+		var bad *encoding.UnmappableError
+		if errors.As(err, &bad) {
+			b.WriteString("%26%23")
+			b.WriteString(strconv.Itoa(int(bad.Rune)))
+			b.WriteString("%3B")
+		}
+	}
+	buf = e.Finish(buf[:0])
+	write()
+	return b.String()
+}
+
 func (p *parser) encode(s, set string) string {
+	p.validate(s)
+	return encode(s, set)
+}
+
+// validate records code points that are not allowed in a URL.
+func (p *parser) validate(s string) {
 	for i, r := range s {
 		if r == '%' && !escaped(s[i:]) {
 			p.warn("invalid-URL-unit")
@@ -63,7 +105,6 @@ func (p *parser) encode(s, set string) string {
 			p.warn("invalid-URL-unit")
 		}
 	}
-	return encode(s, set)
 }
 
 // Replace each maximal invalid UTF-8 subsequence with U+FFFD.
