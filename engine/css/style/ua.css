@@ -1,0 +1,140 @@
+/* The user agent style sheet, after the Rendering section of the HTML
+   standard. */
+
+@namespace url(http://www.w3.org/1999/xhtml);
+
+[hidden]:not([hidden="until-found" i]):not(embed) { display: none; }
+[hidden="until-found" i]:not(embed) { content-visibility: hidden; }
+embed[hidden] { display: inline; height: 0; width: 0; }
+
+area, base, basefont, datalist, head, link, menuitem, meta, noembed,
+noframes, param, rp, script, source, style, template, track, title { display: none; }
+input[type="hidden" i] { display: none !important; }
+@media (scripting) { noscript { display: none !important; } }
+
+html, body { display: block; }
+
+address, blockquote, center, dialog, div, figure, figcaption, footer, header,
+hr, legend, listing, main, p, plaintext, pre, search, xmp, article, aside,
+h1, h2, h3, h4, h5, h6, hgroup, nav, section, form, fieldset, optgroup,
+dir, dd, dl, dt, menu, ol, ul, li, details, summary { display: block; }
+li { display: list-item; }
+address, center, dfn { unicode-bidi: isolate; }
+
+blockquote, dir, dl, figure, listing, menu, ol, p, plaintext, pre, ul, xmp {
+  margin-block: 1em;
+}
+:is(dir, dl, menu, ol, ul) :is(dir, dl, menu, ol, ul) { margin-block: 0; }
+blockquote, figure { margin-inline: 40px; }
+dd { margin-inline-start: 40px; }
+dir, menu, ol, ul { padding-inline-start: 40px; }
+body { margin: 8px; }
+
+address, cite, dfn, em, i, var { font-style: italic; }
+b, strong { font-weight: bolder; }
+code, kbd, listing, plaintext, pre, samp, tt, xmp { font-family: monospace; }
+big { font-size: larger; }
+small { font-size: smaller; }
+sub { vertical-align: sub; line-height: normal; font-size: smaller; }
+sup { vertical-align: super; line-height: normal; font-size: smaller; }
+:link { color: LinkText; text-decoration: underline; cursor: pointer; }
+ins, u { text-decoration: underline; }
+abbr[title], acronym[title] { text-decoration: dotted underline; }
+del, s, strike { text-decoration: line-through; }
+mark { background: Mark; color: MarkText; }
+q::before { content: open-quote; }
+q::after { content: close-quote; }
+:focus-visible { outline: auto; }
+
+listing, plaintext, pre, xmp { white-space: pre; }
+textarea { white-space: pre-wrap; }
+nobr { white-space: nowrap; }
+nobr wbr { white-space: normal; }
+br::before { content: "\A"; white-space: pre; }
+wbr { content: "\200B"; }
+
+h1 { margin-block: 0.67em; font-size: 2em; font-weight: bold; }
+h2 { margin-block: 0.83em; font-size: 1.5em; font-weight: bold; }
+h3 { margin-block: 1em; font-size: 1.17em; font-weight: bold; }
+h4 { margin-block: 1.33em; font-size: 1em; font-weight: bold; }
+h5 { margin-block: 1.67em; font-size: 0.83em; font-weight: bold; }
+h6 { margin-block: 2.33em; font-size: 0.67em; font-weight: bold; }
+h1, h2, h3, h4, h5, h6 { break-after: avoid; }
+
+ol, ul, menu, dir { list-style-type: decimal; }
+ul, menu, dir { list-style-type: disc; }
+:is(dir, menu, ol, ul) :is(dir, menu, ul) { list-style-type: circle; }
+:is(dir, menu, ol, ul) :is(dir, menu, ol, ul) :is(dir, menu, ul) { list-style-type: square; }
+ol, ul, menu { counter-reset: list-item; }
+summary:first-of-type { display: list-item; counter-increment: list-item 0; list-style: disclosure-closed inside; }
+details[open] > summary:first-of-type { list-style-type: disclosure-open; }
+details:not([open]) > :not(summary:first-of-type) { content-visibility: hidden; display: none; }
+
+table { display: table; box-sizing: border-box; border-spacing: 2px; border-collapse: separate; text-indent: initial; border-color: gray; }
+caption { display: table-caption; text-align: -webkit-center; }
+colgroup { display: table-column-group; }
+col { display: table-column; }
+thead { display: table-header-group; vertical-align: middle; }
+tbody { display: table-row-group; vertical-align: middle; }
+tfoot { display: table-footer-group; vertical-align: middle; }
+tr { display: table-row; vertical-align: inherit; }
+td, th { display: table-cell; vertical-align: inherit; padding: 1px; }
+th { font-weight: bold; text-align: -webkit-center; }
+table > tr { vertical-align: middle; }
+thead, tbody, tfoot, tr, td, th { border-color: inherit; }
+
+hr { color: gray; border-style: inset; border-width: 1px; margin-block: 0.5em; margin-inline: auto; overflow: hidden; }
+fieldset { margin-inline: 2px; border: groove 2px ButtonFace; padding-block: 0.35em 0.625em; padding-inline: 0.75em; min-inline-size: min-content; }
+legend { padding-inline: 2px; }
+marquee { display: inline-block; text-align: initial; overflow: hidden !important; }
+meter, progress { appearance: auto; display: inline-block; }
+img, video, canvas { overflow: clip; }
+iframe { border: 2px inset; }
+video { object-fit: contain; }
+audio:not([controls]) { display: none !important; }
+frameset { display: block; }
+frame { display: block; }
+
+input, select, textarea, button {
+  display: inline-block; font-size: 13.333px; letter-spacing: initial; word-spacing: initial;
+  line-height: normal; text-transform: initial; text-indent: initial; text-shadow: initial;
+  color: FieldText; margin: 0;
+}
+input, textarea, select { background-color: Field; border: 2px inset ButtonBorder; padding: 1px 2px; text-align: start; }
+button, input:is([type="button" i], [type="submit" i], [type="reset" i]) {
+  background-color: ButtonFace; color: ButtonText; border: 2px outset ButtonBorder;
+  padding: 1px 6px; text-align: center; box-sizing: border-box;
+}
+input:is([type="checkbox" i], [type="radio" i]) { margin: 3px; padding: 0; border: none; background: transparent; }
+input:is([type="range" i], [type="image" i]) { border: none; padding: 0; background: transparent; }
+textarea { font-family: monospace; overflow: auto; }
+select { white-space: nowrap; }
+option { display: block; white-space: nowrap; }
+optgroup { font-weight: bolder; }
+:disabled { cursor: default; }
+input::placeholder, textarea::placeholder { color: GrayText; }
+
+dialog:not([open]) { display: none; }
+dialog {
+  position: absolute; inset-inline-start: 0; inset-inline-end: 0; width: fit-content; height: fit-content;
+  margin: auto; border: solid; padding: 1em; background-color: Canvas; color: CanvasText;
+}
+dialog:modal { position: fixed; overflow: auto; inset-block: 0; }
+[popover]:not(:popover-open):not(dialog[open]) { display: none; }
+dialog:popover-open { display: block; }
+[popover] {
+  position: fixed; inset: 0; width: fit-content; height: fit-content; margin: auto; border: solid;
+  padding: 0.25em; overflow: auto; color: CanvasText; background-color: Canvas;
+}
+slot { display: contents; }
+ruby { display: ruby; }
+rt { display: ruby-text; font-size: 50%; }
+
+[dir]:dir(ltr), bdi:dir(ltr), input[type="tel" i]:dir(ltr) { direction: ltr; }
+[dir]:dir(rtl), bdi:dir(rtl) { direction: rtl; }
+address, blockquote, center, div, figure, figcaption, footer, header, hr, legend, listing,
+main, p, plaintext, pre, summary, xmp, dialog, h1, h2, h3, h4, h5, h6, article, aside,
+nav, section, ul, ol, li, dl, dt, dd, table, caption, colgroup, col, thead, tbody, tfoot,
+tr, td, th, bdi, output, [dir] { unicode-bidi: isolate; }
+bdo { unicode-bidi: bidi-override; }
+textarea[dir="auto" i], pre[dir="auto" i] { unicode-bidi: plaintext; }

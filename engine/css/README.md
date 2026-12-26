@@ -1,7 +1,8 @@
 # engine/css
 
-CSS for bobo-engine. Parsing and selectors are done. At-rules, properties, the
-cascade, the user-agent sheet and the style engine are not started.
+CSS for bobo-engine: parsing, selectors, at-rules, properties, the cascade, the
+user agent sheet and a style engine that computes styles on demand. There is no
+layout and no script.
 
 ## Packages
 
@@ -9,7 +10,38 @@ cascade, the user-agent sheet and the style engine are not started.
 | --- | --- |
 | `syntax` | CSS Syntax 3: tokenizer, parser, nesting, An+B, serialization, stylesheet decoding |
 | `selector` | Selectors 4: parsing, specificity, serialization, matching, `:has()`, queries |
+| `sheet` | At-rules, media and supports conditions, `@import` requests, compiled declarations |
+| `property` | Property table, value grammars, shorthands, `calc()`, colors, units |
+| `style` | Cascade, `var()`, computed values, user agent sheet, the engine |
 | `internal/csstest` | A small test DOM and a reader for WPT files |
+
+## Using the engine
+
+```go
+e := style.New(style.Options{})
+s := sheet.Parse(css, sheet.Options{})
+sheet.LoadImports(s, base, sheet.Options{}, fetch) // only if it has @import
+e.AddSheet(s, style.Author, nil, media)            // nil: the document tree
+c := e.Style(element)
+c.Get("display")        // as getComputedStyle
+c.Keyword("visibility") // without serializing
+e.PseudoStyle(element, "::before").Get("content")
+```
+
+Add sheets in document order. `host` is the shadow host for a sheet inside a
+shadow tree. Style attributes and presentational hints are read from the
+elements.
+
+Invalidation is coarse. Call `Invalidate` after any change to the tree, an
+attribute or an element state. Every style is then computed again when asked
+for. `AddSheet`, `ClearSheets` and `SetEnvironment` invalidate by themselves. A
+finer scheme can use `selector.List.Features`.
+
+An engine is not safe for concurrent use. A compiled `sheet.Sheet` can be shared
+once its imports are loaded.
+
+Computed values do no layout. Percentages, `auto` and grid tracks stay as they
+are. `Color.SRGB` gives any computed color in sRGB.
 
 ## What the DOM must provide
 
@@ -62,7 +94,65 @@ concurrent use. Parsed selectors are immutable and can be shared.
 - `SerializeIdent` escapes the non-ASCII code points that stopped being name
   characters in 2023. CSSOM does not, but then the output would not parse.
 
-## Known gaps
+## Limits on hostile input
+
+- One `var()` result holds at most 65536 tokens and 2 MiB, one element 1048576
+  substituted tokens, and a chain of custom properties 256 links. Over a limit,
+  or in a cycle, the value is invalid at computed time.
+- Grammar matching backtracks within a step budget that grows with the length of
+  the value. A value holds at most 20000 tokens.
+- Math functions nest 32 deep and hold 512 terms. `color-mix()` nests 16 deep.
+- `@import` goes 8 deep, with 64 requests and 16 MiB in all.
+- A sheet set indexes at most 524288 selectors.
+
+`var()` in a shorthand is parsed again for each element it applies to, so a long
+value there costs time on every match.
+
+## Missing
+
+Properties:
+
+- `mask*`, `offset*`, `anchor-*`, `position-area`, scroll snap, scroll margin
+  and padding, scroll and view timelines, `view-transition-*`, `ruby-*`,
+  `hanging-punctuation`, `initial-letter`, `text-box*`, `math-*`,
+  `field-sizing`, `zoom` and most SVG properties are not in the table. Unknown
+  properties are dropped.
+- `display-outside: newline` and other rarely used forms.
+
+Values:
+
+- Relative colors (`from`), `contrast-color()`, `device-cmyk()`.
+- `palette-mix()`, `shape()`, `symbols()` in `list-style`, `filter()` as an
+  image, `light-dark()` of images.
+- `attr()` outside `content`, `if()`, `sibling-index()`, typed arithmetic.
+- `ex`, `ch`, `cap`, `ic` and `lh` for `normal` are fixed ratios of the font
+  size. The font size does not shrink for `monospace`.
+- Serialization differs from browsers in some corners. Scale percentages and
+  default gradient arguments are kept as written.
+
+Computed values:
+
+- `content` keeps `attr()` and `counter()`. Layout evaluates them.
+- Counters, list numbering and text decoration propagation are not computed.
+- `text-align: match-parent` stays as written.
+
+Cascade and rules:
+
+- No animations or transitions, so `@keyframes` is stored and not applied, and
+  `@starting-style` is dropped.
+- `@font-face` descriptors are kept as text. `unicode-range` is not parsed.
+- `@page`, `@counter-style`, `@font-feature-values`, `@font-palette-values`,
+  `@position-try` and `@view-transition` are dropped.
+- Container queries match only through the `Options.Container` hook. Nothing
+  here evaluates their conditions.
+- `::part()` through `exportparts` is not forwarded.
+- An `@scope` without a start is scoped to the root of the tree, not to the
+  parent of its `style` element.
+- `CSS.supports` with two arguments has no own function.
+- Without `details` slots, text directly inside a closed `details` is not
+  hidden by the user agent sheet. The consumer must skip it.
+
+Selectors:
 
 - `:visited` never matches, on purpose, and `:link` matches every link.
 - `:has()` with `:host` as the anchor looks at the light children of the host.
@@ -71,8 +161,6 @@ concurrent use. Parsed selectors are immutable and can be shared.
   `:nth-col()` do not parse.
 - `:current`, `:past`, `:future` and `:active-view-transition` parse and never
   match. So do states on pseudo-elements other than `::part()`.
-- `unicode-range` values arrive as ordinary tokens. `@font-face` must read them
-  from `Declaration.Text`.
 
 ## Tests
 
@@ -94,64 +182,18 @@ git clone --depth 1 https://github.com/CourtBouillon/css-parsing-tests
 curl -o bootstrap.css https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.css
 ```
 
-`csstest.Calls` pulls the literal arguments out of JavaScript test calls. The
-selector tests use it for `test_valid_selector` and `test_invalid_selector`.
-The same method fits the property tests: `css/*/parsing/*.html` has thousands of
-`test_valid_value`, `test_invalid_value`, `test_computed_value` and
-`test_shorthand_value` calls. Calls built from variables or template strings
-come back as `csstest.Skip`.
+`csstest.Calls` pulls the literal arguments out of JavaScript test calls. Calls
+built from variables or template strings are skipped. Two tests count results
+per spec directory, and fail below a floor:
 
-Fuzz targets: `FuzzParse` in `syntax` and `FuzzSelector` in `selector`.
+| Test | WPT calls | Passed | Failed | Skipped |
+| --- | --- | --- | --- | --- |
+| `property.TestWPTParsing` | valid, invalid and shorthand values | 5137 | 602 | 1287 |
+| `style.TestWPTComputed` | computed values | 2117 | 814 | 528 |
 
-## Suggested design for the next steps
+Set `BOBO_CSS_VERBOSE` to a directory name, such as `css-color`, and run with
+`-v` to list its failures. Many computed failures need layout. The shorthand
+calls only check that the value parses.
 
-This is a proposal. None of it is built.
-
-### Property table
-
-- Put it in `engine/css/property`. Give each longhand a small integer ID, with a
-  table of name, inheritance, initial value and grammar.
-- Write the grammars in the value definition syntax of the specifications, such
-  as `none | <length-percentage [0,inf]>`, and match them with one small engine.
-  Add Go parsers for the hard types: colors, `calc()`, images, positions, grid
-  lines. The same engine can serve `@property` and `@supports`.
-- Take the longest match for `|`, and try unused options in order for `||` and
-  `&&`. This avoids backtracking. Emit values in grammar order, which is also
-  the order CSSOM wants. Names that are ambiguous in `||`, as in `animation` and
-  `list-style`, need custom code.
-- Represent a value as a flat list of typed items: keyword, number, dimension,
-  string, URL, color, math tree, function with arguments, comma, slash. One
-  generic pass can then make lengths, colors and URLs computed. Keep special
-  cases, such as `font-size`, `font-weight`, `line-height` and border widths, in
-  a per-property hook.
-- Most shorthands fit a few patterns: four sides, a pair, or `||` of longhands.
-  Only `font`, `background`, `mask`, `flex`, `grid*`, `animation`, `transition`,
-  `border-radius`, `border-image` and `all` need custom code.
-
-### Cascade
-
-- Compile each style rule to a bound selector list and a list of longhand
-  declarations. Keep a shorthand that contains `var()` as a pending value on
-  each of its longhands.
-- Sort matched blocks by origin and importance, shadow context, inline style,
-  layer, specificity, scope distance and order. Add a block twice if it has
-  both normal and important declarations, since layer and context order flip.
-- Walk from the strongest block down and keep the first value for each longhand.
-  For `revert` and `revert-layer`, search the weaker blocks again. The keyword
-  can also come out of a `var()`, so make this lazy.
-- Compute properties on demand with an "in progress" mark. This settles the
-  order between `font-size`, `line-height`, `em` units and registered custom
-  properties, and it finds cycles.
-- Substitute `var()` on component values, with a limit on the total number of
-  tokens. Exceeding it makes the declaration invalid at computed-value time.
-- Share inherited values between parent and child until one changes, and store
-  only the other values that are not initial. Do the same for custom properties.
-- Inherit through the flat tree: assigned slot first, then parent, then host.
-
-### Style engine
-
-- Cache computed styles by element. On a change, drop the subtree of the
-  element. `List.Features` tells whether siblings or, for `:has()`, the whole
-  document must go too.
-- Reuse a computed style when the parent style and the matched blocks are the
-  same. Skip this when `attr()` or a container query took part.
+Fuzz targets: `FuzzParse` in `syntax`, `FuzzSelector` in `selector` and
+`FuzzStyle` in `style`.
