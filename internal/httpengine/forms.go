@@ -59,14 +59,14 @@ func (s *Session) FillField(ctx context.Context, origin string, f engine.Field, 
 	if err != nil {
 		return fmt.Errorf("fill %s: %w", f.Selector, err)
 	}
-	if n.DataAtom != atom.Input && n.DataAtom != atom.Textarea || disabled(n) || has(n, "readonly") {
+	if n.DataAtom != atom.Input && n.DataAtom != atom.Textarea || d.disabled(n) || has(n, "readonly") {
 		return fmt.Errorf("fill %s: %w (node)", f.Selector, engine.ErrFillAborted)
 	}
 	switch controlType(n) {
 	case "hidden", "file", "range", "color", "checkbox", "radio", "submit", "button", "reset", "image":
 		return fmt.Errorf("fill %s: could not focus the field", f.Selector)
 	}
-	if !visible(n) {
+	if !d.visible(n) {
 		return fmt.Errorf("fill %s: could not focus the field", f.Selector)
 	}
 	s.private.Store(true)
@@ -99,7 +99,7 @@ func (s *Session) Submit(ctx context.Context, origin string, f engine.Field) err
 	if err != nil {
 		return err
 	}
-	if disabled(n) {
+	if d.disabled(n) {
 		return engine.ErrFillAborted
 	}
 	s.private.Store(true)
@@ -108,13 +108,12 @@ func (s *Session) Submit(ctx context.Context, origin string, f engine.Field) err
 		return nil
 	}
 	var button *html.Node
-	elements(d.root, func(e *html.Node) bool {
-		if button == nil && isControl(e) && (e.DataAtom == atom.Input || e.DataAtom == atom.Button) &&
-			controlType(e) == "submit" && !disabled(e) && d.formOwner(e) == form {
+	for _, e := range d.index().members[form] {
+		if (e.DataAtom == atom.Input || e.DataAtom == atom.Button) && controlType(e) == "submit" && !d.disabled(e) {
 			button = e
+			break
 		}
-		return button == nil
-	})
+	}
 	return s.submit(d, form, button)
 }
 
@@ -129,7 +128,7 @@ func (s *Session) Activate(ctx context.Context, f engine.Field, option *string) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	d, n, err := s.control(f.Origin, f)
-	if err != nil || disabled(n) {
+	if err != nil || d.disabled(n) {
 		return engine.ErrFillAborted
 	}
 	s.private.Store(true)
@@ -141,15 +140,7 @@ func (s *Session) Activate(ctx context.Context, f engine.Field, option *string) 
 		on := !d.checked(n)
 		d.edit(n).checked = &on
 	case "radio":
-		form, name := d.formOwner(n), attr(n, "name")
-		var group []*html.Node
-		elements(d.root, func(e *html.Node) bool {
-			if name != "" && e != n && isControl(e) && controlType(e) == "radio" && attr(e, "name") == name && d.formOwner(e) == form {
-				group = append(group, e)
-			}
-			return true
-		})
-		for _, e := range group {
+		for _, e := range d.index().radios[radioGroup{d.formOwner(n), attr(n, "name")}] {
 			off := false
 			d.edit(e).checked = &off
 		}

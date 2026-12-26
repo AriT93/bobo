@@ -44,6 +44,7 @@ type document struct {
 	encoding       string // the page charset, for form submission
 	refresh        string // Refresh response header
 
+	idx    *index // see index()
 	nextID int
 	ids    map[*html.Node]string
 	nodes  map[string]*html.Node

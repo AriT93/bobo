@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 	"golang.org/x/net/html/charset"
 	"golang.org/x/text/encoding"
 
@@ -125,33 +124,12 @@ func (d *document) formEncoding(form *html.Node) (string, encoding.Encoding) {
 	return canonical, e
 }
 
-// elementsOf lists the controls of form in document order.
-func (d *document) elementsOf(form *html.Node) []*html.Node {
-	var out []*html.Node
-	elements(d.root, func(n *html.Node) bool {
-		if isControl(n) && d.formOwner(n) == form {
-			out = append(out, n)
-		}
-		return true
-	})
-	return out
-}
-
-func inDatalist(n *html.Node) bool {
-	for p := n.Parent; p != nil; p = p.Parent {
-		if p.DataAtom == atom.Datalist {
-			return true
-		}
-	}
-	return false
-}
-
 // entries is the form data set: the successful controls.
 func (d *document) entries(form, button *html.Node, encodingName string) []entry {
 	var out []entry
 	// Hidden inputs are part of the set though they are not listed fields.
-	for _, n := range d.elementsOf(form) {
-		if disabled(n) || inDatalist(n) {
+	for _, n := range d.index().members[form] {
+		if d.disabled(n) || d.index().info[n].datalist {
 			continue
 		}
 		typ, name := controlType(n), attr(n, "name")
@@ -197,8 +175,8 @@ func (d *document) entries(form, button *html.Node, encodingName string) []entry
 func (d *document) missingRequired(form *html.Node) bool {
 	radios := map[string]bool{} // name -> one is checked
 	required := map[string]bool{}
-	for _, n := range d.elementsOf(form) {
-		if disabled(n) {
+	for _, n := range d.index().members[form] {
+		if d.disabled(n) {
 			continue
 		}
 		typ := controlType(n)

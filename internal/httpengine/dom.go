@@ -100,8 +100,8 @@ func prepare(root *html.Node) {
 		}
 		return true
 	})
-	// Innermost first, so moved children have a parent.
-	for _, n := range slices.Backward(noscripts) {
+	// Outermost first, so each node moves once however deep the nesting.
+	for _, n := range noscripts {
 		for c := n.FirstChild; c != nil; c = n.FirstChild {
 			n.RemoveChild(c)
 			n.Parent.InsertBefore(c, n)
@@ -117,31 +117,35 @@ func needsScript(root *html.Node) bool {
 	const little = 500
 	scripts, emptyRoot, notice := false, false, false
 	var text int
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	// walk reports whether n holds text, so no subtree is read twice.
+	var walk func(*html.Node) bool
+	walk = func(n *html.Node) bool {
+		appRoot := false
 		switch {
 		case n.Type == html.TextNode:
-			text += utf8.RuneCountInString(strings.Join(strings.Fields(n.Data), " "))
-			return
+			s := strings.Join(strings.Fields(n.Data), " ")
+			text += utf8.RuneCountInString(s)
+			return s != ""
 		case n.Type == html.ElementNode:
 			switch n.DataAtom {
 			case atom.Script:
 				scripts = true
-				return
+				return false
 			case atom.Noscript:
 				notice = notice || strings.Contains(strings.ToLower(textContent(n)), "javascript")
-				return
+				return false
 			case atom.Style, atom.Template, atom.Title:
-				return
+				return false
 			}
-			switch id := attr(n, "id"); {
-			case id == "root" || id == "app" || id == "__next" || n.Data == "app-root" || has(n, "data-reactroot"):
-				emptyRoot = emptyRoot || strings.TrimSpace(textContent(n)) == ""
-			}
+			id := attr(n, "id")
+			appRoot = id == "root" || id == "app" || id == "__next" || n.Data == "app-root" || has(n, "data-reactroot")
 		}
+		holds := false
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
+			holds = walk(c) || holds
 		}
+		emptyRoot = emptyRoot || appRoot && !holds
+		return holds
 	}
 	walk(root)
 	return scripts && text < little && (text == 0 || emptyRoot || notice)

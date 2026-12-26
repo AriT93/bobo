@@ -62,80 +62,6 @@ func isControl(n *html.Node) bool {
 	return false
 }
 
-// formOwner is the form named by the form attribute, else the enclosing one.
-func (d *document) formOwner(n *html.Node) *html.Node {
-	if id, ok := lookup(n, "form"); ok {
-		var owner *html.Node
-		seen := false
-		elements(d.root, func(e *html.Node) bool {
-			if !seen && attr(e, "id") == id {
-				seen = true
-				if e.DataAtom == atom.Form {
-					owner = e
-				}
-			}
-			return !seen
-		})
-		return owner
-	}
-	for p := n.Parent; p != nil; p = p.Parent {
-		if p.DataAtom == atom.Form && p.Namespace == "" {
-			return p
-		}
-	}
-	return nil
-}
-
-func disabled(n *html.Node) bool {
-	if has(n, "disabled") {
-		return true
-	}
-	for child, p := n, n.Parent; p != nil; child, p = p, p.Parent {
-		if p.DataAtom != atom.Fieldset || !has(p, "disabled") {
-			continue
-		}
-		var legend *html.Node
-		for c := p.FirstChild; c != nil && legend == nil; c = c.NextSibling {
-			if c.DataAtom == atom.Legend {
-				legend = c
-			}
-		}
-		if legend == nil || child != legend {
-			return true
-		}
-	}
-	return false
-}
-
-// visible follows what markup and inline style say. There is no layout.
-func visible(n *html.Node) bool {
-	if controlType(n) == "hidden" {
-		return false
-	}
-	for child, p := (*html.Node)(nil), n; p != nil; child, p = p, p.Parent {
-		if p.Type != html.ElementNode {
-			continue
-		}
-		style := strings.ToLower(strings.ReplaceAll(attr(p, "style"), " ", ""))
-		if has(p, "hidden") || strings.Contains(style, "display:none") || strings.Contains(style, "visibility:hidden") {
-			return false
-		}
-		switch p.DataAtom {
-		case atom.Template:
-			return false
-		case atom.Dialog:
-			if !has(p, "open") {
-				return false
-			}
-		case atom.Details:
-			if child != nil && child.DataAtom != atom.Summary && !has(p, "open") {
-				return false
-			}
-		}
-	}
-	return true
-}
-
 var newlines = strings.NewReplacer("\r", "", "\n", "")
 
 // value is the current value of a control other than a select.
@@ -247,39 +173,20 @@ func (d *document) fields() []engine.Field {
 	if d.root == nil {
 		return []engine.Field{}
 	}
-	forms := map[*html.Node]int{}
-	labels := map[string]*html.Node{} // label for=ID, the first one
-	ids := map[string]*html.Node{}
-	var controls []*html.Node
-	elements(d.root, func(n *html.Node) bool {
-		if id := attr(n, "id"); id != "" && ids[id] == nil {
-			ids[id] = n
-		}
-		switch {
-		case n.DataAtom == atom.Form && n.Namespace == "":
-			forms[n] = len(forms)
-		case n.DataAtom == atom.Label:
-			if f := attr(n, "for"); f != "" && labels[f] == nil {
-				labels[f] = n
-			}
-		case isControl(n):
-			controls = append(controls, n)
-		}
-		return true
-	})
+	x := d.index()
 	out := []engine.Field{}
-	for _, n := range controls {
+	for _, n := range x.controls {
 		typ := controlType(n)
 		if typ == "hidden" || typ == "file" || typ == "range" || typ == "color" {
 			continue
 		}
 		form := -1
-		if i, ok := forms[d.formOwner(n)]; ok {
+		if i, ok := x.forms[d.formOwner(n)]; ok {
 			form = i
 		}
 		f := engine.Field{Form: form, Selector: d.id(n), Type: typ, Name: attr(n, "name"), ID: attr(n, "id"),
-			Label: d.label(n, typ, labels, ids), Autocomplete: strings.ToLower(attr(n, "autocomplete")),
-			Visible: visible(n), Disabled: disabled(n), Origin: d.origin, Doc: d.token}
+			Label: d.label(n, typ), Autocomplete: strings.ToLower(attr(n, "autocomplete")),
+			Visible: d.visible(n), Disabled: d.disabled(n), Origin: d.origin, Doc: d.token}
 		if typ == "checkbox" || typ == "radio" {
 			f.Checked = d.checked(n)
 		}
@@ -300,44 +207,31 @@ func (d *document) fields() []engine.Field {
 	return out
 }
 
-func (d *document) label(n *html.Node, typ string, labels, ids map[string]*html.Node) string {
+func (d *document) label(n *html.Node, typ string) string {
+	x := d.index()
 	var owner *html.Node
 	if id := attr(n, "id"); id != "" {
-		owner = labels[id]
+		owner = x.labelFor[id]
 	}
-	for p := n.Parent; owner == nil && p != nil; p = p.Parent {
-		if p.DataAtom == atom.Label {
-			owner = p
-		}
+	if owner == nil {
+		owner = x.info[n].label
 	}
 	label := ""
 	if owner != nil {
 		// A wrapping label also holds the control's own text.
-		var b strings.Builder
-		var walk func(*html.Node)
-		walk = func(e *html.Node) {
-			switch e.DataAtom {
-			case atom.Select, atom.Textarea, atom.Datalist, atom.Script, atom.Style:
-				return
-			}
-			if e.Type == html.TextNode {
-				b.WriteString(e.Data)
-			}
-			for c := e.FirstChild; c != nil; c = c.NextSibling {
-				walk(c)
-			}
-		}
-		walk(owner)
-		label = b.String()
+		label = x.text(owner, true)
 	}
 	if label == "" {
 		label = first(attr(n, "aria-label"), attr(n, "placeholder"))
 	}
 	if label == "" {
 		var parts []string
+		size := 0
 		for _, id := range strings.Fields(attr(n, "aria-labelledby")) {
-			if t := ids[id]; t != nil {
-				parts = append(parts, first(attr(t, "aria-label"), textContent(t)))
+			if t := x.ids[id]; t != nil && size < labelBytes {
+				part := first(attr(t, "aria-label"), x.text(t, false))
+				parts = append(parts, part)
+				size += len(part) + 1
 			}
 		}
 		label = strings.Join(parts, " ")
@@ -413,12 +307,12 @@ func (d *document) apply(n, c *html.Node) {
 			return
 		}
 		// Options come in the same order in the copy.
+		options := d.options(n)
 		var i int
 		elements(c, func(o *html.Node) bool {
 			if o.DataAtom != atom.Option {
 				return true
 			}
-			options := d.options(n)
 			removeAttr(o, "selected")
 			if i < len(options) && options[i].Selected {
 				setAttr(o, "selected", "")
