@@ -373,3 +373,9 @@ func hsl(h, s, l float64) [3]float64 {
 	}
 	return [3]float64{f(0), f(8), f(4)}
 }
+
+// IsNamedColor reports whether the lowercase name is a named color.
+func IsNamedColor(name string) bool {
+	_, ok := namedColors[name]
+	return ok
+}
