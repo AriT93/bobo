@@ -152,12 +152,12 @@ func TestLightpandaPrivateNetwork(t *testing.T) {
 
 func TestLightpandaRedirect(t *testing.T) {
 	var hits atomic.Int32
-	target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
-	target.Listener.Close()
 	l, err := net.Listen("tcp4", "127.0.0.2:0")
 	if err != nil {
-		t.Fatal(err)
+		t.Skipf("no second loopback address (macOS has only one): %v", err)
 	}
+	target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
+	target.Listener.Close()
 	target.Listener = l
 	target.Start()
 	defer target.Close()
