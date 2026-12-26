@@ -100,6 +100,19 @@ func TestCookieLimits(t *testing.T) {
 	}
 }
 
+func TestCookieAttributes(t *testing.T) {
+	u := parse(t, "https://example.com/")
+	j, _ := NewJar(nil, true)
+	ctx := CookieContext{TopLevelSite: Site(u)}
+	j.SetCookies(u, []string{"a=1; Expires=Wed, 09 Jun 2021 10:18:14 GMT", "b=2; Expires=09-Jun-21 10:18:14 GMT", "c=3; Max-Age=999999999999999999999", "hidden=1; HttpOnly = yes", "__Host-bad=1; Domain = example.com; Secure; Path=/", "token", "__Secure-bad"}, ctx)
+	if got := j.DocumentCookie(u, ctx); got != "c=3; token" {
+		t.Fatal(got)
+	}
+	if got := j.CookieHeader(u, ctx); got != "c=3; hidden=1; token" {
+		t.Fatal(got)
+	}
+}
+
 func FuzzSetCookie(f *testing.F) {
 	f.Add("sid=123; Secure; HttpOnly; Path=/")
 	f.Fuzz(func(t *testing.T, s string) {

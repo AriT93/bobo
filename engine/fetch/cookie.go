@@ -69,7 +69,7 @@ func NewJar(store CookieStore, private bool) (*Jar, error) {
 		return nil, err
 	}
 	for _, c := range cookies {
-		if c.Cookie.Expires.After(j.now()) && c.Cookie.Valid() == nil {
+		if c.Cookie.Expires.After(j.now()) && c.Cookie.Domain != "" && c.Cookie.Path != "" && !strings.ContainsAny(c.Cookie.Name+c.Cookie.Value, "\r\n;") && len(j.cookies) < 3000 {
 			j.cookies = append(j.cookies, c)
 		}
 	}
@@ -94,19 +94,18 @@ func sameSite(u *url.URL, ctx CookieContext) bool {
 
 func parseCookie(u *url.URL, raw string, ctx CookieContext, script bool, now time.Time) (StoredCookie, bool) {
 	var item StoredCookie
+	if u == nil {
+		return item, false
+	}
 	host := u.Hostname()
-	if host == "" || (u.Protocol() != "http:" && u.Protocol() != "https:") {
+	if host == "" || !httpURL(u) {
 		return item, false
 	}
-	pair, _, _ := strings.Cut(raw, ";")
-	if len(pair) > 4097 {
+	c := cookieFields(raw)
+	if c == nil || script && c.HttpOnly || c.Secure && !secureCookie(u) {
 		return item, false
 	}
-	c, err := http.ParseSetCookie(raw)
-	if err != nil || len(c.Name)+len(c.Value) > 4096 || script && c.HttpOnly || c.Secure && !secureCookie(u) {
-		return item, false
-	}
-	if len(c.Domain) > 1024 || len(c.Path) > 1024 {
+	if strings.HasPrefix(c.Domain, "..") || c.Domain == "." {
 		return item, false
 	}
 	domain := strings.TrimPrefix(strings.ToLower(c.Domain), ".")
@@ -126,10 +125,13 @@ func parseCookie(u *url.URL, raw string, ctx CookieContext, script bool, now tim
 		domain = host
 	}
 	name := strings.ToLower(c.Name)
+	if name == "" && (strings.HasPrefix(strings.ToLower(c.Value), "__host-") || strings.HasPrefix(strings.ToLower(c.Value), "__secure-")) {
+		return item, false
+	}
 	if (strings.HasPrefix(name, "__secure-") || strings.HasPrefix(name, "__host-")) && !c.Secure {
 		return item, false
 	}
-	if strings.HasPrefix(name, "__host-") && (!item.HostOnly || c.Path != "/" || c.Domain != "") {
+	if strings.HasPrefix(name, "__host-") && (!item.HostOnly || c.Path != "/") {
 		return item, false
 	}
 	if c.Partitioned {
@@ -267,6 +269,9 @@ func (j *Jar) header(u *url.URL, ctx CookieContext, script bool) string {
 	defer j.mu.Unlock()
 	now := j.now()
 	j.prune(now)
+	if u == nil || !httpURL(u) {
+		return ""
+	}
 	var matches []StoredCookie
 	for i, item := range j.cookies {
 		c := item.Cookie
@@ -290,7 +295,11 @@ func (j *Jar) header(u *url.URL, ctx CookieContext, script bool) string {
 	})
 	var pairs []string
 	for _, item := range matches {
-		pairs = append(pairs, item.Cookie.Name+"="+item.Cookie.Value)
+		if item.Cookie.Name == "" {
+			pairs = append(pairs, item.Cookie.Value)
+		} else {
+			pairs = append(pairs, item.Cookie.Name+"="+item.Cookie.Value)
+		}
 	}
 	return strings.Join(pairs, "; ")
 }
