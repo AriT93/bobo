@@ -12,7 +12,7 @@ import (
 
 func main() {
 	adapter := flag.String("url-adapter", "", "run only the URL adapter `name` (default: all)")
-	conformance.Main(func(o conformance.Options) ([]conformance.Report, error) {
+	conformance.Main("go run ./internal/tools/conformance -update", func(o conformance.Options) ([]conformance.Report, error) {
 		dir, err := conformance.WPT.Fetch(o.Cache)
 		if err != nil {
 			return nil, err

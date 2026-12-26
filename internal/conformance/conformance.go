@@ -22,7 +22,7 @@ type Case struct {
 // Report is the result of one suite run against one implementation.
 type Report struct {
 	// Suite names the tests and the implementation, such as
-	// "wpt-url-parse/net-url".
+	// "wpt-url-parse/whatwg".
 	Suite  string
 	Commit string
 	Cases  []Case

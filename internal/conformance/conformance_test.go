@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -33,21 +34,16 @@ type fakeEngine struct{}
 
 func (fakeEngine) Name() string { return "fake" }
 
-func (fakeEngine) Skip(name string) string {
-	if strings.HasSuffix(name, "skipped.js") {
-		return "crashes"
-	}
-	return ""
-}
-
-func (fakeEngine) NewRealm(print func(string)) (JSRealm, error) {
-	return &fakeRealm{print: print, stop: make(chan struct{})}, nil
+func (fakeEngine) NewRealm(h JSHost) (JSRealm, error) {
+	return &fakeRealm{host: h, stop: make(chan struct{})}, nil
 }
 
 type fakeRealm struct {
-	print func(string)
-	stop  chan struct{}
+	host JSHost
+	stop chan struct{}
 }
+
+func (*fakeRealm) Close() {}
 
 func (r *fakeRealm) Interrupt() { close(r.stop) }
 
@@ -61,7 +57,7 @@ func (r *fakeRealm) Run(name, source string) error {
 	case strings.Contains(source, "@panic"):
 		panic("boom")
 	case strings.Contains(source, "@done"):
-		r.print(asyncComplete)
+		r.host.Print(asyncComplete)
 	case strings.Contains(source, "@syntax"):
 		return &JSError{Phase: PhaseParse, Type: "SyntaxError"}
 	case strings.Contains(source, "@throw-if-strict") && strings.HasPrefix(source, `"use strict"`):
@@ -70,8 +66,11 @@ func (r *fakeRealm) Run(name, source string) error {
 	return nil
 }
 
-func (r *fakeRealm) RunModule(name, source string, load ModuleLoader) error {
-	if _, dep, err := load(name, "./dep_FIXTURE.js"); err != nil || dep == "" {
+func (r *fakeRealm) RunModule(name, source string) error {
+	if _, err := r.host.Load("harness/sta.js"); err == nil {
+		return errors.New("loaded a module outside the tests")
+	}
+	if dep, err := r.host.Load(path.Join(path.Dir(name), "dep_FIXTURE.js")); err != nil || dep == "" {
 		return errors.New("fixture not loaded")
 	}
 	return r.Run(name, source)
@@ -109,7 +108,6 @@ func TestRunTest262(t *testing.T) {
 		"test/a/dep_FIXTURE.js":             "export default 1;",
 		"test/a/hang.js":                    test("flags: [raw]", "@hang"),
 		"test/a/panic.js":                   test("flags: [raw]", "@panic"),
-		"test/a/skipped.js":                 test("flags: [raw]", ""),
 		"test/a/featured.js":                test("features: [Symbol]", ""),
 		"test/built-ins/Temporal/x.js":      test("features: [Temporal]", ""),
 		"test/intl402/no-front-matter.js":   "",
@@ -140,8 +138,8 @@ func TestRunTest262(t *testing.T) {
 	if !slices.Equal(passed, want) {
 		t.Errorf("passed %q, want %q", passed, want)
 	}
-	if all, core := len(reports[0].Cases), len(reports[1].Cases); all != 17 || core != 14 {
-		t.Errorf("totals %d and %d, want 17 and 14", all, core)
+	if all, core := len(reports[0].Cases), len(reports[1].Cases); all != 16 || core != 13 {
+		t.Errorf("totals %d and %d, want 16 and 13", all, core)
 	}
 
 	o.Filter = Filter{Features: []string{"Symbol", "Temporal"}, SkipFeatures: []string{"Temporal"}}
@@ -166,7 +164,7 @@ func TestCheckAndUpdate(t *testing.T) {
 	}
 	check := func(r []Report) (string, error) {
 		var out strings.Builder
-		err := Check(&out, dir, r)
+		err := Check(&out, dir, "the update command", r)
 		return out.String(), err
 	}
 	if _, err := check(report(true)); err == nil {
@@ -178,8 +176,9 @@ func TestCheckAndUpdate(t *testing.T) {
 	if out, err := check(report(true, true, false, false)); err != nil || out != "" {
 		t.Errorf("unchanged: %v %q", err, out)
 	}
-	if out, err := check(report(true, true, true, false)); err != nil || !strings.Contains(out, "-update") {
-		t.Errorf("improvement: %v %q", err, out)
+	out, err := check(report(true, true, true, false))
+	if err == nil || !strings.Contains(err.Error(), "the update command") || !strings.Contains(out, "newly passing:\n    c\n") {
+		t.Errorf("a stale baseline: %v %q", err, out)
 	}
 	for name, r := range map[string][]Report{
 		"drop":                           report(true, false, false, false),

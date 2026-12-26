@@ -26,21 +26,23 @@ func (l *stringList) Set(s string) error { *l = append(*l, s); return nil }
 
 // Main parses the common flags, calls run, prints the totals and then checks
 // or updates the baseline. Commands register their own flags before calling.
-func Main(run func(Options) ([]Report, error)) {
-	if err := mainErr(os.Stdout, flag.CommandLine, os.Args[1:], run); err != nil {
+// updateCommand is the shell command, from the repository root, that records
+// new results.
+func Main(updateCommand string, run func(Options) ([]Report, error)) {
+	if err := mainErr(os.Stdout, flag.CommandLine, os.Args[1:], updateCommand, run); err != nil {
 		fmt.Fprintln(os.Stderr, "conformance:", err)
 		os.Exit(1)
 	}
 }
 
-func mainErr(w io.Writer, fs *flag.FlagSet, args []string, run func(Options) ([]Report, error)) error {
+func mainErr(w io.Writer, fs *flag.FlagSet, args []string, updateCommand string, run func(Options) ([]Report, error)) error {
 	var o Options
 	fs.Var((*stringList)(&o.Filter.Paths), "path", "only tests containing `substring` (repeatable)")
 	fs.Var((*stringList)(&o.Filter.Features), "feature", "only test262 tests with `feature` (repeatable)")
 	fs.Var((*stringList)(&o.Filter.SkipFeatures), "skip-feature", "skip test262 tests with `feature` (repeatable)")
 	fs.IntVar(&o.Workers, "workers", 0, "parallel tests (default: number of CPUs)")
 	fs.DurationVar(&o.Timeout, "timeout", 30*time.Second, "time limit for one test262 test")
-	check := fs.Bool("check", false, "fail on a regression from the baseline")
+	check := fs.Bool("check", false, "fail if the results differ from the baseline")
 	update := fs.Bool("update", false, "write the results to the baseline")
 	verbose := fs.Bool("v", false, "print every failure and why")
 	dir := fs.String("baseline", "", "baseline directory (default: internal/conformance in this repository)")
@@ -87,7 +89,7 @@ func mainErr(w io.Writer, fs *flag.FlagSet, args []string, run func(Options) ([]
 	case *update:
 		return Update(*dir, reports)
 	case *check:
-		return Check(w, *dir, reports)
+		return Check(w, *dir, updateCommand, reports)
 	}
 	return nil
 }

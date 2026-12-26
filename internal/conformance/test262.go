@@ -58,17 +58,11 @@ func RunTest262(dir string, engine JSEngine, o Options) ([]Report, error) {
 				m, err := parseMeta(string(source))
 				optional[i] = strings.HasPrefix(name, "test/intl402/") ||
 					strings.Contains(name, "/Temporal/") || slices.Contains(m.features, "Temporal")
-				reason := ""
-				if s, ok := engine.(testSkipper); ok {
-					reason = s.Skip(name)
-				}
 				switch {
 				case err != nil:
 					cases[i].Detail = err.Error()
 				case !o.Filter.Feature(m.features):
 					skipped[i] = true
-				case reason != "":
-					cases[i].Detail = "not run: " + reason
 				default:
 					if err := r.test(name, string(source), m); err != nil {
 						cases[i].Detail = firstLine(err.Error())
@@ -185,11 +179,27 @@ const (
 
 func (r *test262) run(ctx context.Context, name, source string, m meta) error {
 	var printed []string
-	realm, err := r.engine.NewRealm(func(s string) { printed = append(printed, s) })
+	realm, err := r.engine.NewRealm(JSHost{
+		Print:    func(s string) { printed = append(printed, s) },
+		Load:     r.load,
+		CanBlock: !m.flag("CanBlockIsFalse"),
+	})
 	if err != nil {
 		return err
 	}
-	defer context.AfterFunc(ctx, realm.Interrupt)()
+	defer realm.Close()
+	// Stop returns false once Interrupt has started, so wait for it before
+	// the realm is closed.
+	interrupted := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(interrupted)
+		realm.Interrupt()
+	})
+	defer func() {
+		if !stop() {
+			<-interrupted
+		}
+	}()
 
 	if !m.flag("raw") {
 		includes := []string{"assert.js", "sta.js"}
@@ -208,7 +218,7 @@ func (r *test262) run(ctx context.Context, name, source string, m meta) error {
 	}
 
 	if m.flag("module") {
-		err = realm.RunModule(name, source, r.load)
+		err = realm.RunModule(name, source)
 	} else {
 		err = realm.Run(name, source)
 	}
@@ -245,12 +255,12 @@ func (r *test262) run(ctx context.Context, name, source string, m meta) error {
 	return nil
 }
 
-// load resolves a relative module specifier inside the checkout.
-func (r *test262) load(referrer, specifier string) (string, string, error) {
-	name := path.Join(path.Dir(referrer), specifier)
+// load reads a module from the tests.
+func (r *test262) load(name string) (string, error) {
+	name = path.Clean(name)
 	if !strings.HasPrefix(name, "test/") {
-		return "", "", fmt.Errorf("module %q is outside the tests", specifier)
+		return "", fmt.Errorf("module %q is outside the tests", name)
 	}
 	data, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(name)))
-	return name, string(data), err
+	return string(data), err
 }

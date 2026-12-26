@@ -119,14 +119,16 @@ func list(w io.Writer, heading string, ids []string) {
 }
 
 // Check compares the reports with the baseline and writes what differs to w.
-// It returns an error if a pass count dropped, a total or commit changed, or a
-// test failed that is not an expected failure.
-func Check(w io.Writer, dir string, reports []Report) error {
+// It returns an error on a regression: a pass count dropped, a total or commit
+// changed, or a test failed that is not an expected failure. It also returns an
+// error when results improved, so that the gain is recorded before it can be
+// lost. updateCommand is what records it.
+func Check(w io.Writer, dir, updateCommand string, reports []Report) error {
 	entries, err := readBaseline(dir)
 	if err != nil {
 		return err
 	}
-	var bad []string
+	var bad, stale []string
 	for _, r := range reports {
 		i := slices.IndexFunc(entries, func(e Entry) bool { return e.Suite == r.Suite })
 		if i < 0 {
@@ -171,11 +173,16 @@ func Check(w io.Writer, dir string, reports []Report) error {
 		if !ok {
 			bad = append(bad, r.Suite)
 		} else if passed > e.Passed || len(newPass) > 0 {
-			fmt.Fprintf(w, "%s: improved; run with -update and commit the result\n", r.Suite)
+			fmt.Fprintf(w, "%s: passed %d, baseline has %d\n", r.Suite, passed, e.Passed)
+			stale = append(stale, r.Suite)
 		}
 	}
 	if len(bad) > 0 {
 		return fmt.Errorf("conformance check failed: %s", strings.Join(bad, ", "))
+	}
+	if len(stale) > 0 {
+		return fmt.Errorf("the baseline is stale: %s improved. From the repository root, run\n\n\t%s\n\nand commit internal/conformance",
+			strings.Join(stale, ", "), updateCommand)
 	}
 	return nil
 }
