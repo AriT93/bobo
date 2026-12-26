@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
 func docServer() *httptest.Server {
@@ -111,7 +112,7 @@ func TestFeedDetectionUsesResponseNotPath(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		page, ok, err := convertFeedResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body)
+		page, ok, err := pagedoc.FeedResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body)
 		if err != nil || !ok {
 			t.Fatalf("%s: page=%v ok=%v err=%v", path, page, ok, err)
 		}
@@ -128,7 +129,7 @@ func TestFeedDetectionUsesResponseNotPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := convertFeedResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body); err != nil || ok || docs.DetectResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body) != docs.HTML {
+	if _, ok, err := pagedoc.FeedResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body); err != nil || ok || docs.DetectResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body) != docs.HTML {
 		t.Fatalf("HTML /feed misclassified: ok=%v err=%v", ok, err)
 	}
 }
@@ -136,12 +137,12 @@ func TestFeedDetectionUsesResponseNotPath(t *testing.T) {
 func TestCopyServedFeedBody(t *testing.T) {
 	body := []byte(`<rss version="2.0"><channel><title>T</title></channel></rss>`)
 	conv := &Page{}
-	copyServed(conv, &Page{}, body)
+	pagedoc.CopyServed(conv, &Page{}, body)
 	if !conv.ServedCaptured || conv.ServedSource != string(body) {
 		t.Fatalf("served %v %q", conv.ServedCaptured, conv.ServedSource)
 	}
 	conv = &Page{}
-	copyServed(conv, &Page{ServedCaptured: true, ServedSource: "from chrome"}, body)
+	pagedoc.CopyServed(conv, &Page{ServedCaptured: true, ServedSource: "from chrome"}, body)
 	if conv.ServedSource != "from chrome" {
 		t.Fatalf("served %q", conv.ServedSource)
 	}
