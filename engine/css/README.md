@@ -162,6 +162,22 @@ Selectors:
 - `:current`, `:past`, `:future` and `:active-view-transition` parse and never
   match. So do states on pseudo-elements other than `::part()`.
 
+User agent sheet and hints (`style/ua.css`, `style/quirks.css`, `style/ua.go`),
+compared with the Rendering section of the HTML standard. Left out:
+
+- `br` and `wbr` line breaking (`display-outside`). Generated content stands in.
+- `li { text-align: match-parent }`, which computes to itself here.
+- `th` centring only when the parent has the initial `text-align`. It is always
+  centred.
+- The quirks margin rules, which depend on text siblings.
+- The `body` `link`, `vlink` and `alink` colors and the margins set by a
+  containing `iframe` or `frame`.
+- Base appearance `select`, `::picker`, `:autofill` and `:host summary` rules.
+- The ISO-8859-8 bidi rules.
+
+Kept although the standard does not have them: a gray table border color, which
+cells inherit, as browsers do.
+
 ## Tests
 
 Plain `go test ./engine/css/...` needs no network. Three variables turn on more:
