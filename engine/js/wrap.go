@@ -18,11 +18,22 @@ import (
 type Tracer interface {
 	// TraceJS reports the object's edges. It runs during garbage collection
 	// and must not use the runtime or change anything.
-	TraceJS(*Trace)
+	TraceJS(Trace)
 }
 
-// Trace collects the edges of one object.
-type Trace struct {
+// Trace takes the edges of one object. It is an alias, so that a package can
+// implement Tracer with an alias of its own and need not import this one.
+type Trace = interface {
+	// Group puts the object in a group whose members live and die together.
+	// The key is any comparable value. A DOM node names the root of its tree.
+	Group(key any)
+	// Keep says that target lives as long as the object. The target is a
+	// wrapped Go object or the key of a group. Anything else is ignored, so an
+	// object that has no wrapper is not traced through.
+	Keep(target any)
+}
+
+type trace struct {
 	groups map[any][]*cell
 	keeps  []keep
 	from   *cell
@@ -33,14 +44,9 @@ type keep struct {
 	to   any
 }
 
-// Group puts the object in a group whose members live and die together. The
-// key is any comparable value. A DOM node names the root of its tree.
-func (t *Trace) Group(key any) { t.groups[key] = append(t.groups[key], t.from) }
+func (t *trace) Group(key any) { t.groups[key] = append(t.groups[key], t.from) }
 
-// Keep says that target lives as long as the object. The target is a wrapped
-// Go object or the key of a group. Anything else is ignored, so an object
-// that has no wrapper is not traced through.
-func (t *Trace) Keep(target any) { t.keeps = append(t.keeps, keep{t.from, target}) }
+func (t *trace) Keep(target any) { t.keeps = append(t.keeps, keep{t.from, target}) }
 
 // cell is the Go side of a JavaScript object that this package made: the
 // wrapper of a Go object, the anchor of a realm, or the holder of a function.
@@ -62,6 +68,7 @@ type cell struct {
 	slots []*slot // owned references that a Ref can release
 	edges []raw   // owned references that exist during a collection only
 	refs  map[uintptr]weak.Pointer[Ref]
+	cache map[string]cached
 	pins  int
 }
 
@@ -92,7 +99,7 @@ func (c *cell) drop() {
 	for _, s := range c.slots {
 		s.dead = true
 	}
-	c.held, c.edges, c.slots, c.refs, c.obj, c.fn = nil, nil, nil, nil, nil, nil
+	c.held, c.edges, c.slots, c.refs, c.cache, c.obj, c.fn = nil, nil, nil, nil, nil, nil, nil
 }
 
 // attach makes v the JavaScript object of c. The object's opaque value is the
@@ -143,7 +150,7 @@ func finalize(_ *libc.TLS, rt uintptr, v raw) {
 	if c.obj != nil {
 		delete(r.wrappers, c.obj)
 	}
-	held, edges, slots := c.held, c.edges, c.slots
+	held, edges, slots, cache := c.held, c.edges, c.slots, c.cache
 	r.cells[c.index] = nil
 	r.freeCell = append(r.freeCell, c.index)
 	c.drop()
@@ -157,6 +164,9 @@ func finalize(_ *libc.TLS, rt uintptr, v raw) {
 	}
 	for _, s := range slots {
 		r.free(s.v)
+	}
+	for _, e := range cache {
+		r.free(e.v)
 	}
 }
 
@@ -175,6 +185,9 @@ func mark(t *libc.TLS, rt uintptr, v raw, fn uintptr) {
 	for _, s := range c.slots {
 		q.XJS_MarkValue(t, rt, s.v, fn)
 	}
+	for _, e := range c.cache {
+		q.XJS_MarkValue(t, rt, e.v, fn)
+	}
 }
 
 // Collect runs a full garbage collection. It is normally not needed.
@@ -183,7 +196,9 @@ func (r *Runtime) Collect() {
 	r.collect()
 }
 
-func (r *Runtime) collect() {
+func (r *Runtime) collect() { r.collectOnce(false) }
+
+func (r *Runtime) collectOnce(again bool) {
 	if r.collecting {
 		return
 	}
@@ -195,7 +210,41 @@ func (r *Runtime) collect() {
 		q.XJS_RunGC(r.tls, r.rt)
 	}
 	r.untrace()
+	// Go sees a Ref as a few bytes, whatever it holds. So when memory gets
+	// short, have Go find the Refs that nothing uses.
+	if uintptr(r.used()) > r.heap.limit/2 && r.newRefs > 0 && !again {
+		runtime.GC()
+		r.dropUnused()
+		r.newRefs = 0
+		r.collecting = false
+		r.collectOnce(true)
+		return
+	}
 	r.heap.due = r.nextGC()
+}
+
+// dropUnused releases the Refs that Go has collected, without waiting for their
+// cleanups.
+func (r *Runtime) dropUnused() {
+	var list []*slot
+	for s := range r.roots {
+		if s.ref.Value() == nil {
+			list = append(list, s)
+		}
+	}
+	for _, c := range r.cells {
+		if c == nil {
+			continue
+		}
+		for _, s := range c.slots {
+			if s.ref.Value() == nil {
+				list = append(list, s)
+			}
+		}
+	}
+	for _, s := range list {
+		r.dropSlot(s)
+	}
 }
 
 // nextGC gives the heap size for the next collection: half as much again as
@@ -219,7 +268,7 @@ func (r *Runtime) trace() (ok bool) {
 			ok = false
 		}
 	}()
-	t := &Trace{groups: map[any][]*cell{}}
+	t := &trace{groups: map[any][]*cell{}}
 	for _, c := range r.cells {
 		if c == nil || c.obj == nil {
 			continue
@@ -376,6 +425,7 @@ type slot struct {
 	v     raw
 	owner *cell // nil for a root
 	index int   // in owner.slots
+	ref   weak.Pointer[Ref]
 	dead  bool
 }
 
@@ -401,20 +451,15 @@ func (r *Runtime) NewRef(owner any, v Value) (*Ref, error) {
 			return ref, nil
 		}
 	}
-	s := &slot{r: r, v: r.dup(x), owner: c, index: len(c.slots)}
-	c.slots = append(c.slots, s)
-	ref := newRef(s)
-	if x.Ftag == q.EJS_TAG_OBJECT {
-		if c.refs == nil {
-			c.refs = map[uintptr]weak.Pointer[Ref]{}
-		}
-		c.refs[address(x)] = weak.Make(ref)
-	}
+	ref := newRef(&slot{r: r, v: r.dup(x)})
+	c.own(ref)
 	return ref, nil
 }
 
 func newRef(s *slot) *Ref {
 	ref := &Ref{s}
+	s.ref = weak.Make(ref)
+	s.r.newRefs++
 	runtime.AddCleanup(ref, func(s *slot) {
 		s.r.dropMu.Lock()
 		if s.r.rt != 0 {
@@ -423,6 +468,68 @@ func newRef(s *slot) *Ref {
 		s.r.dropMu.Unlock()
 	}, s)
 	return ref
+}
+
+// Adopt gives a root Ref to an owner, a wrapped Go object.
+func (r *Runtime) Adopt(owner any, ref *Ref) error {
+	r.check()
+	c, s := r.wrappers[owner], ref.s
+	if c == nil {
+		return usageError("the owner of a Ref needs a wrapper")
+	}
+	if s.dead || s.owner != nil {
+		return nil
+	}
+	delete(r.roots, s)
+	c.own(ref)
+	return nil
+}
+
+// own adds a Ref to the cell.
+func (c *cell) own(ref *Ref) {
+	s := ref.s
+	s.owner, s.index = c, len(c.slots)
+	c.slots = append(c.slots, s)
+	if s.v.Ftag == q.EJS_TAG_OBJECT {
+		if c.refs == nil {
+			c.refs = map[uintptr]weak.Pointer[Ref]{}
+		}
+		c.refs[address(s.v)] = weak.Make(ref)
+	}
+}
+
+// Cached returns a value that SetCached stored with a wrapped object.
+func (r *Runtime) Cached(obj any, key string) (v Value, note any) {
+	r.check()
+	if c := r.wrappers[obj]; c != nil {
+		if e, ok := c.cache[key]; ok {
+			return r.own(r.dup(e.v)), e.note
+		}
+	}
+	return Value{}, nil
+}
+
+// SetCached stores a value that lives as long as the wrapper of obj, and a
+// note for the host.
+func (r *Runtime) SetCached(obj any, key string, v Value, note any) {
+	x := r.raw(v)
+	c := r.wrappers[obj]
+	if c == nil {
+		return
+	}
+	if c.cache == nil {
+		c.cache = map[string]cached{}
+	}
+	old, ok := c.cache[key]
+	c.cache[key] = cached{r.dup(x), note}
+	if ok {
+		r.free(old.v)
+	}
+}
+
+type cached struct {
+	v    raw
+	note any
 }
 
 // Value returns the referenced value. It is false after the Ref has ended.
@@ -434,6 +541,9 @@ func (ref *Ref) Value() (Value, bool) {
 	}
 	return r.own(r.dup(ref.s.v)), true
 }
+
+// Runtime returns the runtime of the value.
+func (ref *Ref) Runtime() *Runtime { return ref.s.r }
 
 // Release ends the reference for everyone who holds it.
 func (ref *Ref) Release() {

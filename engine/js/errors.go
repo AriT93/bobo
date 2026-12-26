@@ -238,7 +238,7 @@ func (r *Runtime) throwNew(ctx uintptr, kind int32, message string) raw {
 		r.define(ctx, e, "message", s, q.MJS_PROP_CONFIGURABLE|q.MJS_PROP_WRITABLE)
 	}
 	if rl := r.realms[ctx]; kind < 0 && rl != nil {
-		q.XJS_SetPrototype(r.tls, ctx, e, rl.errorProto)
+		q.XJS_SetPrototype(r.tls, ctx, e, rl.intrinsics[ErrorPrototype])
 	}
 	return q.XJS_Throw(r.tls, ctx, e)
 }

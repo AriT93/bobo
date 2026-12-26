@@ -16,8 +16,9 @@ type HostFunc func(*Call) (Value, error)
 type Class struct {
 	Name   string
 	Parent *Class
-	// ErrorParent makes Error.prototype the prototype's prototype.
-	ErrorParent bool
+	// Base is the prototype's prototype if there is no Parent. The default is
+	// Object.prototype.
+	Base Intrinsic
 	// New returns the Go object for a constructor call. If nil, the
 	// constructor throws. The object may already have a wrapper: it then gets
 	// the prototype of new.target.
@@ -37,7 +38,9 @@ type Member struct {
 	// Call makes a method, Get and Set an accessor, otherwise Value is a
 	// constant.
 	Call, Get, Set HostFunc
-	Value          Value // a simple value
+	Value          Value     // a simple value
+	Intrinsic      Intrinsic // a method that is a built-in function
+	Also           Symbol    // a second key for the same method
 	Length         int
 	Exposed        []string
 	Static         bool
@@ -149,8 +152,15 @@ func (cl *Class) construct(c *Call) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
+	for _, f := range c.after {
+		f(obj)
+	}
 	return rl.r.own(rl.r.dup(w.value)), nil
 }
+
+// AfterWrap calls f with the new object once a constructor has given it a
+// wrapper. Refs that a constructor makes get their owner that way.
+func (c *Call) AfterWrap(f func(obj any)) { c.after = append(c.after, f) }
 
 func (rl *Realm) exposed(names []string) bool {
 	return len(names) == 0 || rl.Exposure == "" || slices.Contains(names, "*") || slices.Contains(names, rl.Exposure)
@@ -164,14 +174,14 @@ func (rl *Realm) classInfo(class *Class) (*classInfo, error) {
 	r, ctx := rl.r, rl.use()
 	protoProto := at[raw](at[q.TJSContext](ctx).Fclass_proto + q.EJS_CLASS_OBJECT*rawSize)
 	parent := &classInfo{proto: *protoProto, ctor: rawUndefined}
-	switch {
-	case class.Parent != nil:
+	if class.Base != "" {
+		parent.proto = rl.intrinsics[class.Base]
+	}
+	if class.Parent != nil {
 		var err error
 		if parent, err = rl.classInfo(class.Parent); err != nil {
 			return nil, err
 		}
-	case class.ErrorParent:
-		parent.proto = rl.errorProto
 	}
 	proto, err := rl.result(q.XJS_NewObjectProto(r.tls, ctx, parent.proto))
 	if err != nil {
@@ -196,7 +206,7 @@ func (rl *Realm) classInfo(class *Class) (*classInfo, error) {
 		return nil, err
 	}
 	for _, m := range class.Members {
-		constant := m.Call == nil && m.Get == nil && m.Set == nil
+		constant := m.Call == nil && m.Intrinsic == "" && m.Get == nil && m.Set == nil
 		switch {
 		case !rl.exposed(m.Exposed):
 			continue
@@ -242,7 +252,14 @@ func (rl *Realm) defineMember(ctx uintptr, target raw, m *Member) error {
 		if err != nil {
 			return err
 		}
+		if m.Also != 0 {
+			if err := rl.Define(obj, m.Also, r.own(r.dup(f)), flags&^Enumerable); err != nil {
+				return err
+			}
+		}
 		return rl.Define(obj, key, r.own(r.dup(f)), flags)
+	case m.Intrinsic != "":
+		return rl.Define(obj, key, rl.Intrinsic(m.Intrinsic), flags)
 	case m.Get != nil || m.Set != nil:
 		var fs [2]Value
 		for i, f := range []HostFunc{m.Get, m.Set} {
@@ -301,6 +318,7 @@ func (r *Runtime) registerClasses() bool {
 		Fget_own_property_names: callback(exoticNames),
 		Fdelete_property:        callback(exoticDelete),
 		Fdefine_own_property:    callback(exoticDefine),
+		Fset_property:           callback(exoticSet),
 	}
 	name := r.cstring("Object")
 	defer r.cfree(name)

@@ -29,7 +29,7 @@ func (n *node) root() *node {
 	return n
 }
 
-func (n *node) TraceJS(t *Trace) {
+func (n *node) TraceJS(t Trace) {
 	t.Group(n.root())
 	if n.twin != nil {
 		t.Keep(n.twin)
@@ -51,7 +51,7 @@ func (n *node) remove() {
 
 type list struct{ of *node }
 
-func (l *list) TraceJS(t *Trace) { t.Keep(l.of.root()) }
+func (l *list) TraceJS(t Trace) { t.Keep(l.of.root()) }
 
 func nodeOf(c *Call) (*node, error) {
 	x, err := c.Receiver(targetClass)
@@ -363,7 +363,7 @@ func TestTracePanic(t *testing.T) {
 
 type badNode struct{ panics bool }
 
-func (b *badNode) TraceJS(*Trace) {
+func (b *badNode) TraceJS(Trace) {
 	if b.panics {
 		panic("trace")
 	}

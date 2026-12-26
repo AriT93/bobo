@@ -76,11 +76,19 @@ func (rl *Realm) Get(obj Value, key any) (v Value, err error) {
 
 // Set writes a property as a strict mode assignment does.
 func (rl *Realm) Set(obj Value, key any, v Value) error {
-	r, x, y := rl.r, rl.r.raw(obj), rl.r.raw(v)
-	_, err := rl.withKey(key, func(ctx uintptr, a q.TJSAtom) int32 {
-		return q.XJS_SetPropertyInternal(r.tls, ctx, x, a, r.dup(y), x, q.MJS_PROP_THROW)
-	})
+	_, err := rl.set(obj, key, v, q.MJS_PROP_THROW)
 	return err
+}
+
+// Put writes a property as a sloppy mode assignment does. It is false if the
+// property is read-only.
+func (rl *Realm) Put(obj Value, key any, v Value) (bool, error) { return rl.set(obj, key, v, 0) }
+
+func (rl *Realm) set(obj Value, key any, v Value, flags int32) (bool, error) {
+	r, x, y := rl.r, rl.r.raw(obj), rl.r.raw(v)
+	return rl.withKey(key, func(ctx uintptr, a q.TJSAtom) int32 {
+		return q.XJS_SetPropertyInternal(r.tls, ctx, x, a, r.dup(y), x, flags)
+	})
 }
 
 // Has tells whether obj has the property, itself or by inheritance.
@@ -202,6 +210,32 @@ func (rl *Realm) SetPrototype(obj, proto Value) error {
 	return nil
 }
 
+// FreezeArray makes an array and its elements read-only, as Object.freeze does.
+func (rl *Realm) FreezeArray(a Value) error {
+	r := rl.r
+	v, err := rl.Get(a, "length")
+	if err != nil {
+		return err
+	}
+	n, _ := v.Float()
+	for i := range uint32(n) {
+		x, err := rl.Get(a, i)
+		if err == nil {
+			err = rl.Define(a, i, x, Enumerable)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if err := rl.Define(a, "length", v, 0); err != nil {
+		return err
+	}
+	if q.XJS_PreventExtensions(r.tls, rl.use(), r.raw(a)) < 0 {
+		return rl.exception()
+	}
+	return nil
+}
+
 // NewObject makes a plain object.
 func (rl *Realm) NewObject() (Value, error) {
 	return rl.result(q.XJS_NewObject(rl.r.tls, rl.use()))
@@ -277,6 +311,7 @@ type Call struct {
 	argv      uintptr
 	kept      uintptr
 	keptLen   int
+	after     []func(any)
 }
 
 // This returns the receiver.

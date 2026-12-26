@@ -240,20 +240,71 @@ func exoticDelete(t *libc.TLS, ctx uintptr, v raw, a q.TJSAtom) int32 {
 	})
 }
 
+// reject is the result of an operation that a script may not do.
+func (r *Runtime) reject(flags int32) (int32, error) {
+	if flags&q.MJS_PROP_THROW != 0 || flags&q.MJS_PROP_THROW_STRICT != 0 && r.strict() {
+		return -1, TypeErrorf("cannot set or define the property")
+	}
+	return 0, nil
+}
+
+// exoticSet is called for assignments that find no ordinary own property. A
+// setter comes before anything on the prototypes, even an accessor.
+func exoticSet(t *libc.TLS, ctx uintptr, v raw, a q.TJSAtom, val, receiver raw, flags int32) int32 {
+	return exoticCall(ctx, v, func(rl *Realm, c *cell, e *Exotic) (int32, error) {
+		r := rl.r
+		i, isIndex := r.index(ctx, a)
+		isIndex = isIndex && e.Index != nil
+		if receiver.Ftag == q.EJS_TAG_OBJECT && address(receiver) == address(v) {
+			x := r.own(r.dup(val))
+			if isIndex && e.SetIndex != nil {
+				return 1, e.SetIndex(rl, c.obj, i, x)
+			}
+			if !isIndex && e.SetNamed != nil && r.isStringKey(ctx, a) {
+				return 1, e.SetNamed(rl, c.obj, r.atomText(ctx, a), x)
+			}
+		}
+		own, writable := false, false
+		if isIndex {
+			own, writable = i < e.Len(c.obj), e.SetIndex != nil
+		} else {
+			var err error
+			if _, own, err = rl.visible(ctx, v, c, e, a); err != nil {
+				return -1, err
+			}
+			writable = e.SetNamed != nil
+		}
+		if own && (!writable || receiver.Ftag != q.EJS_TAG_OBJECT) {
+			return r.reject(flags)
+		}
+		var n int32
+		proto, err := rl.result(q.XJS_GetPrototype(r.tls, ctx, v))
+		switch {
+		case err != nil:
+			return -1, err
+		case own || !proto.IsObject():
+			if receiver.Ftag != q.EJS_TAG_OBJECT {
+				return r.reject(flags)
+			}
+			n = q.XJS_DefinePropertyValue(r.tls, ctx, receiver, a, r.dup(val), flags|q.MJS_PROP_C_W_E)
+		default:
+			n = q.XJS_SetPropertyInternal(r.tls, ctx, r.raw(proto), a, r.dup(val), receiver, flags)
+		}
+		if n < 0 {
+			return -1, rl.exception()
+		}
+		return n, nil
+	})
+}
+
 func exoticDefine(t *libc.TLS, ctx uintptr, v raw, a q.TJSAtom, val, get, set raw, flags int32) int32 {
 	return exoticCall(ctx, v, func(rl *Realm, c *cell, e *Exotic) (int32, error) {
 		r := rl.r
-		reject := func() (int32, error) {
-			if flags&q.MJS_PROP_THROW != 0 || flags&q.MJS_PROP_THROW_STRICT != 0 && r.strict() {
-				return -1, TypeErrorf("cannot define the property")
-			}
-			return 0, nil
-		}
 		accessor := flags&(q.MJS_PROP_HAS_GET|q.MJS_PROP_HAS_SET) != 0
 		x := r.own(r.dup(val))
 		if i, ok := r.index(ctx, a); ok && e.Index != nil {
 			if accessor || e.SetIndex == nil {
-				return reject()
+				return r.reject(flags)
 			}
 			return 1, e.SetIndex(rl, c.obj, i, x)
 		}
@@ -263,7 +314,7 @@ func exoticDefine(t *libc.TLS, ctx uintptr, v raw, a q.TJSAtom, val, get, set ra
 			own := !e.OverrideBuiltins && r.hasOwn(ctx, v, a)
 			if !own && (e.SetNamed != nil || !creating) {
 				if accessor || e.SetNamed == nil {
-					return reject()
+					return r.reject(flags)
 				}
 				return 1, e.SetNamed(rl, c.obj, name, x)
 			}

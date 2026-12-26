@@ -2,6 +2,7 @@ package js
 
 import (
 	"math"
+	"slices"
 	"unicode/utf8"
 	"unsafe"
 
@@ -320,6 +321,26 @@ func (rl *Realm) bytes(v Value) ([]byte, error) {
 		return nil, TypeErrorf("view out of bounds")
 	}
 	return unsafe.Slice(at[byte](p), size)[offset : offset+length], nil
+}
+
+// NewView makes a new buffer with a copy of b, and for other kinds than
+// "ArrayBuffer" a view of the whole of it.
+func (rl *Realm) NewView(kind string, b []byte) (Value, error) {
+	buf, err := rl.NewArrayBuffer(b)
+	if err != nil || kind == "ArrayBuffer" {
+		return buf, err
+	}
+	i := slices.Index(viewNames[:], kind)
+	if i < 0 {
+		return Value{}, usageError("no buffer type " + kind)
+	}
+	if kind == "DataView" {
+		return rl.Construct(rl.r.own(rl.r.dup(rl.view)), buf)
+	}
+	r, ctx := rl.r, rl.use()
+	p, free := r.args([]raw{r.raw(buf), rawUndefined, rawUndefined}) // it reads all three
+	defer free()
+	return rl.result(q.XJS_NewTypedArray(r.tls, ctx, 3, p, q.TJSTypedArrayEnum(i)))
 }
 
 // Bytes copies the contents of an ArrayBuffer or a view of one.

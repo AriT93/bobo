@@ -14,6 +14,8 @@ type Realm struct {
 	// Exposure is the name of the global that Exposed refers to, such as
 	// "Window". Set it before the first class is used.
 	Exposure string
+	// Data is for the host.
+	Data any
 
 	anchor   *cell // reports the values below, alive as long as the context
 	released bool
@@ -26,14 +28,35 @@ type Realm struct {
 	// globals, which a script can replace.
 	keeper     raw // a function of the realm, so it keeps the context alive
 	global     raw
-	errorProto raw
+	intrinsics map[Intrinsic]raw
 	symbol     raw
 	then       raw
+	view       raw // DataView
 	viewBuffer raw
 	viewSize   [2]raw // byteOffset, byteLength
 }
 
 const realmReserve = 4 << 20 // more than a new context needs
+
+// Intrinsic names a built-in object of a realm.
+type Intrinsic string
+
+// The built-in objects that Realm.Intrinsic gives, whatever a script did to the
+// globals.
+const (
+	ErrorPrototype    Intrinsic = "Error.prototype"
+	IteratorPrototype Intrinsic = "Iterator.prototype"
+	ArrayValues       Intrinsic = "Array.prototype.values"
+	ArrayKeys         Intrinsic = "Array.prototype.keys"
+	ArrayEntries      Intrinsic = "Array.prototype.entries"
+	ArrayForEach      Intrinsic = "Array.prototype.forEach"
+)
+
+// Intrinsic returns a built-in object.
+func (rl *Realm) Intrinsic(i Intrinsic) Value {
+	rl.use()
+	return rl.r.own(rl.r.dup(rl.intrinsics[i]))
+}
 
 // NewRealm makes a realm. It lives until Release and until nothing in the
 // heap uses it.
@@ -98,9 +121,17 @@ func (rl *Realm) setup() error {
 		}
 		return rl.hold(r.raw(p.Get))
 	}
-	rl.errorProto = keep("Error", "prototype")
+	rl.intrinsics = map[Intrinsic]raw{
+		ErrorPrototype:    keep("Error", "prototype"),
+		IteratorPrototype: keep("Iterator", "prototype"),
+		ArrayValues:       keep("Array", "prototype", "values"),
+		ArrayKeys:         keep("Array", "prototype", "keys"),
+		ArrayEntries:      keep("Array", "prototype", "entries"),
+		ArrayForEach:      keep("Array", "prototype", "forEach"),
+	}
 	rl.symbol = keep("Symbol")
 	rl.then = keep("Promise", "prototype", "then")
+	rl.view = keep("DataView")
 	rl.viewBuffer = getter("buffer")
 	rl.viewSize = [2]raw{getter("byteOffset"), getter("byteLength")}
 	if err != nil {

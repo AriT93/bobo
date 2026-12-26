@@ -83,6 +83,8 @@ Rules for host objects:
   and the object's Refs go away, although Go still has the object. `Wrap` then
   makes a new wrapper.
 - `TraceJS` must report every edge, also through Go objects without a wrapper.
+  `Trace` is an alias of an interface, so a DOM can implement it without
+  importing this package.
   It must not change anything or use the runtime.
 - Never hold a `Value` or a root Ref in an object that a script can reach. Use
   a Ref with that object as owner. Give values that a host function needs to
@@ -120,7 +122,11 @@ between two scripts drops the error.
 Each runtime has its own C heap. `Close` drops that heap whole and runs no
 engine code, so nothing leaks after an interrupt, an out-of-memory error or a
 damaged heap. `Close` during `Do`, also from a host function, takes effect when
-`Do` returns. The limit covers the JavaScript heap only. Go objects, timers
+`Do` returns. The limit covers the JavaScript heap only.
+When more than half of it is in use after a collection, the runtime also runs a
+Go collection to find Refs that nothing uses. An allocation that does not fit
+fails at once, even if garbage could make room, since the engine cannot collect
+in the middle of an operation. Go objects, timers
 beyond their count and module sources need limits of their own.
 
 ## Hostile scripts
@@ -154,8 +160,8 @@ on the stack.
 - Scripts have no line offset, so inline scripts report lines from 1.
 - A global object cannot have indexed or named properties, and it is not a
   WindowProxy that outlives a navigation.
-- With `OverrideBuiltins` an own property that was set before the name existed
-  still wins.
+- With `OverrideBuiltins` an own property that was defined before the name
+  existed still wins.
 - `SharedArrayBuffer` exists. A host that is not cross-origin isolated should
   delete it.
 - A host function called by a script of another realm runs in its own realm.

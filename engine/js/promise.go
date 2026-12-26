@@ -14,7 +14,11 @@ type Promise struct {
 
 // NewPromise makes a pending promise. The host keeps it alive until it is
 // settled or until Go drops it.
-func (rl *Realm) NewPromise() (*Promise, error) {
+func (rl *Realm) NewPromise() (*Promise, error) { return rl.NewPromiseFor(nil) }
+
+// NewPromiseFor makes a pending promise that owner, a wrapped Go object, keeps
+// alive. Use it for promises that the object stores.
+func (rl *Realm) NewPromiseFor(owner any) (*Promise, error) {
 	r, ctx := rl.r, rl.use()
 	funcs := r.tls.Alloc(int(2 * rawSize))
 	defer r.tls.Free(int(2 * rawSize))
@@ -28,7 +32,7 @@ func (rl *Realm) NewPromise() (*Promise, error) {
 		if i > 0 {
 			x = r.own(*at[raw](funcs + uintptr(i-1)*rawSize))
 		}
-		if *ref, err = r.NewRef(nil, x); err != nil {
+		if *ref, err = r.NewRef(owner, x); err != nil {
 			return nil, err
 		}
 	}

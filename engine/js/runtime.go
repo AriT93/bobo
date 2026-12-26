@@ -89,6 +89,7 @@ type Runtime struct {
 	freeCell []int
 	wrappers map[any]*cell
 	roots    map[*slot]struct{}
+	newRefs  int // since Go last looked for unused ones
 
 	funcs   []hostFunc
 	funcIDs map[funcKey]int32
@@ -299,11 +300,16 @@ func (r *Runtime) pop() {
 	}
 }
 
-// Scope runs f and then frees the Values made in it. Use it in long loops.
-func (r *Runtime) Scope(f func() error) error {
+// Scope runs f and then frees the Values made in it. Use it in long loops. The
+// value of an Exception that f returns stays valid.
+func (r *Runtime) Scope(f func() error) (err error) {
 	r.check()
 	r.push()
 	defer func() {
+		var e *Exception
+		if !r.broken && errors.As(err, &e) && e.r == r && r.valid(e.Value) {
+			e.Value = r.Escape(e.Value)
+		}
 		if !r.broken {
 			r.pop()
 		}
