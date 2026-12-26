@@ -106,11 +106,16 @@ cancels.
 @cindex Poppler
 @cindex mandoc
 
-Building bobo needs Go 1.26 or later. Running it needs Chromium or Google
-Chrome; Chrome Headless Shell also works. bobo finds the browser by itself.
-Set @env{BOBO_CHROME} or pass @option{-chrome PATH} to choose one.
+Building bobo needs Go 1.26 or later. The default engine, @samp{chrome},
+uses Chromium, Google Chrome or Chrome Headless Shell. Set @env{BOBO_CHROME}
+to choose a Chrome binary. @option{-chrome PATH} selects the binary for
+the chosen engine.
 @option{-engine NAME} or @code{engine} under @code{[general]} picks the web
-engine. @samp{chrome}, the default, is the only one so far.
+engine. Experimental @samp{lightpanda} needs Lightpanda 1.0.11 on PATH.
+It starts a process per session with telemetry disabled and blocks loopback
+and private networks. It refuses HTTP credentials and keeps captures out
+of the disk cache. Use Chrome for profiles, local access grants, forms,
+popups, live changes, SVG rendering and the warm server.
 
 Optional tools extend what bobo can read:
 

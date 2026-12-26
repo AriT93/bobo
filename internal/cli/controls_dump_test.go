@@ -220,8 +220,10 @@ func TestWarmControlsMatchPrivate(t *testing.T) {
 		{"-do", "fill 5=x", srv.URL + "/form"},
 	} {
 		// A missing Chrome makes a fallback to a private browser fail.
-		wOut, wErr, wE := dumpBoth(t, append([]string{"-chrome", "/missing/chrome"}, c...)...)
-		pOut, pErr, pE := dumpBoth(t, append([]string{"-no-serve"}, c...)...)
+		// A busy machine can miss the default 100ms settle time in one run
+		// and not the other, which changes the settled field.
+		wOut, wErr, wE := dumpBoth(t, append([]string{"-settle", "2s", "-chrome", "/missing/chrome"}, c...)...)
+		pOut, pErr, pE := dumpBoth(t, append([]string{"-settle", "2s", "-no-serve"}, c...)...)
 		if norm(wOut) != norm(pOut) || norm(wErr) != norm(pErr) || exitCode(wE) != exitCode(pE) {
 			t.Errorf("%v differs\nwarm: %q %q %v\nprivate: %q %q %v", c, wOut, wErr, wE, pOut, pErr, pE)
 		}
