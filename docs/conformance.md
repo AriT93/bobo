@@ -60,6 +60,10 @@ For an improvement, the message gives the command to run. Commit what it
 writes. After any update, read the diff of `expected/`: an added line is a test
 that stopped passing.
 
+Tests in `internal/conformance/varies.txt` give different results on different
+platforms. They always count as failing, so the baseline is the same
+everywhere. Add one only with the reason.
+
 ## Counting
 
 A test262 file is one test. It passes only if it passes in every mode it must

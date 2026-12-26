@@ -2,6 +2,7 @@ package conformance
 
 import (
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -204,6 +205,31 @@ func TestCheckAndUpdate(t *testing.T) {
 	entries, err := readBaseline(dir)
 	if err != nil || len(entries) != 2 || entries[0].Suite != "a/y" || entries[1].Passed != 2 {
 		t.Errorf("baseline %+v, %v", entries, err)
+	}
+}
+
+func TestVaryingTests(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "varies.txt"), []byte("# why\n\nb\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(b, c bool) []Report {
+		return []Report{{Suite: "s/x", Commit: "1", Cases: []Case{{ID: "a", Pass: true}, {ID: "b", Pass: b}, {ID: "c", Pass: c}}}}
+	}
+	if err := Update(dir, run(true, true)); err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range []bool{true, false} {
+		in := run(b, true)
+		if err := Check(io.Discard, dir, "", in); err != nil {
+			t.Errorf("b=%v: %v", b, err)
+		}
+		if in[0].Cases[1].Pass != b {
+			t.Error("Check changed its input")
+		}
+	}
+	if err := Check(io.Discard, dir, "", run(true, false)); err == nil {
+		t.Error("another test's failure passed")
 	}
 }
 

@@ -61,10 +61,42 @@ func readExpected(dir, suite string) (map[string]bool, error) {
 	return ids, s.Err()
 }
 
+// discountVarying returns the reports with every test named in dir/varies.txt
+// marked as failing. Their results depend on the platform, and one baseline
+// has to hold on all of them.
+func discountVarying(dir string, reports []Report) ([]Report, error) {
+	data, err := os.ReadFile(filepath.Join(dir, "varies.txt"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return reports, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	varies := map[string]bool{}
+	for line := range strings.Lines(string(data)) {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			varies[line] = true
+		}
+	}
+	reports = slices.Clone(reports)
+	for i := range reports {
+		reports[i].Cases = slices.Clone(reports[i].Cases)
+		for j, c := range reports[i].Cases {
+			if varies[c.ID] {
+				reports[i].Cases[j].Pass = false
+			}
+		}
+	}
+	return reports, nil
+}
+
 // Update records the reports in the baseline, keeping other suites' entries.
 func Update(dir string, reports []Report) error {
 	entries, err := readBaseline(dir)
 	if err != nil {
+		return err
+	}
+	if reports, err = discountVarying(dir, reports); err != nil {
 		return err
 	}
 	for _, r := range reports {
@@ -126,6 +158,9 @@ func list(w io.Writer, heading string, ids []string) {
 func Check(w io.Writer, dir, updateCommand string, reports []Report) error {
 	entries, err := readBaseline(dir)
 	if err != nil {
+		return err
+	}
+	if reports, err = discountVarying(dir, reports); err != nil {
 		return err
 	}
 	var bad, stale []string
