@@ -13,6 +13,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/opclock"
 )
 
 // authState holds the session's credentials. They live in memory only, are
@@ -23,7 +24,7 @@ type authState struct {
 	blocked  func(AuthChallenge)
 	creds    map[string]AuthResponse // origin -> accepted-so-far credentials
 	answered map[fetch.RequestID]bool
-	clock    *opClock
+	clock    *opclock.Clock
 }
 
 const maxAnswered = 512
@@ -183,9 +184,9 @@ func (b *Browser) decideAuth(id fetch.RequestID, c AuthChallenge) AuthResponse {
 
 	c.Retry = retry
 	// Time spent at a prompt must not count against the load timeout.
-	clock.pause()
+	clock.Pause()
 	resp := h(b.tab, c)
-	clock.resume()
+	clock.Resume()
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -205,63 +206,18 @@ func (a *authState) markAnswered(id fetch.RequestID) {
 	a.answered[id] = true
 }
 
-// opClock is an operation timeout that can be paused while the user is
-// answering an authentication prompt.
-type opClock struct {
-	mu     sync.Mutex
-	timer  *time.Timer
-	left   time.Duration
-	since  time.Time
-	paused int
-	fire   func()
-}
-
-func newOpClock(d time.Duration, fire func()) *opClock {
-	return &opClock{timer: time.AfterFunc(d, fire), left: d, since: time.Now(), fire: fire}
-}
-
-func (c *opClock) pause() {
-	if c == nil {
-		return
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.paused++; c.paused == 1 && c.timer.Stop() {
-		c.left = max(c.left-time.Since(c.since), time.Millisecond)
-	}
-}
-
-func (c *opClock) resume() {
-	if c == nil {
-		return
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.paused--; c.paused == 0 {
-		c.since = time.Now()
-		c.timer = time.AfterFunc(c.left, c.fire)
-	}
-}
-
-func (c *opClock) stop() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.timer.Stop()
-	c.paused = 1 << 20 // later resumes must not restart it
-}
-
 // opContext derives the context for one operation on the tab. It ends when
 // the caller's ctx does or when timeout elapses, not counting prompts.
 func (b *Browser) opContext(ctx context.Context, timeout time.Duration) (context.Context, func()) {
 	runCtx, cancel := context.WithCancelCause(b.tab)
-	clock := newOpClock(timeout, func() { cancel(context.DeadlineExceeded) })
+	clock := opclock.New(timeout, func() { cancel(context.DeadlineExceeded) })
 	b.auth.mu.Lock()
 	b.auth.clock = clock
 	b.auth.mu.Unlock()
 	stop := context.AfterFunc(ctx, func() { cancel(context.Canceled) })
 	return runCtx, func() {
 		stop()
-		clock.stop()
+		clock.Stop()
 		b.auth.mu.Lock()
 		if b.auth.clock == clock {
 			b.auth.clock = nil
