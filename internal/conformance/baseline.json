@@ -12,6 +12,30 @@
     "total": 54111
   },
   {
+    "suite": "wpt-encoding-cases/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 755,
+    "total": 755
+  },
+  {
+    "suite": "wpt-encoding-chars/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 360386,
+    "total": 360386
+  },
+  {
+    "suite": "wpt-encoding-index/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 124578,
+    "total": 124578
+  },
+  {
+    "suite": "wpt-encoding-labels/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 228,
+    "total": 228
+  },
+  {
     "suite": "wpt-tree-construction/x-net-html",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 1864,
