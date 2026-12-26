@@ -17,6 +17,15 @@ func main() {
 		if err != nil {
 			return nil, err
 		}
-		return wpt.Run(dir, o.Filter, *adapter)
+		reports, err := wpt.Run(dir, o.Filter, *adapter)
+		if err != nil || *adapter != "" {
+			return reports, err
+		}
+		encodingDir, err := conformance.WPTEncoding.Fetch(o.Cache)
+		if err != nil {
+			return nil, err
+		}
+		encodingReports, err := wpt.Encoding(encodingDir, dir, o.Filter)
+		return append(reports, encodingReports...), err
 	})
 }
