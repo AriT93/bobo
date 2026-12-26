@@ -71,7 +71,7 @@ func TestLocalDocument(t *testing.T) {
 	cache, _ := NewCache(8192, "")
 	c := New(Config{Cache: cache})
 	doc, _ := read(t, c, Request{URL: parse(t, s.URL)})
-	if doc.AddressSpace != AddressLocal {
+	if doc.AddressSpace != AddressLoopback {
 		t.Fatal("direct peer")
 	}
 	cached, _ := read(t, c, Request{URL: doc.URL})
@@ -79,26 +79,67 @@ func TestLocalDocument(t *testing.T) {
 		t.Fatal("cache hit")
 	}
 	r := Request{URL: parse(t, s.URL+"/next"), Origin: doc.URL.Origin()}
-	reject(t, c, r, ErrBlocked)
-	r.InitiatorAddressSpace = AddressPublic
-	reject(t, c, r, ErrBlocked)
+	for _, space := range []AddressSpace{AddressUnknown, AddressPublic, AddressLocal} {
+		r.InitiatorAddressSpace = space
+		reject(t, c, r, ErrBlocked)
+	}
 	r.InitiatorAddressSpace = doc.AddressSpace
 	res, _ := read(t, c, r)
-	if !res.Redirected || res.AddressSpace != AddressLocal {
+	if !res.Redirected || res.AddressSpace != AddressLoopback {
 		t.Fatal("same-origin redirect")
 	}
-	r.URL = parse(t, s.URL+"/other")
-	reject(t, c, r, ErrBlocked)
+	// Another port on this computer: by redirect and directly.
+	r = Request{URL: parse(t, s.URL+"/other"), Origin: doc.URL.Origin(), InitiatorAddressSpace: doc.AddressSpace, Mode: Navigate}
+	read(t, c, r)
 	r.URL = parse(t, other.URL)
-	reject(t, c, r, ErrBlocked)
-	if hits.Load() != 0 {
-		t.Fatal("different local origin reached")
+	r.Method = "POST"
+	read(t, c, r)
+	if hits.Load() != 2 {
+		t.Fatal("page to API on another port", hits.Load())
 	}
 	r.URL = doc.URL
 	deny := New(Config{Policy: func(context.Context, Connection) error { return ErrBlocked }})
 	reject(t, deny, r, ErrBlocked)
 }
 
+func TestAddressSpacePairs(t *testing.T) {
+	c := New(Config{})
+	const origin = "http://page.example"
+	for _, target := range []struct {
+		host, ip string
+		min      AddressSpace // least initiator space that passes
+	}{
+		{"a.example", "8.8.8.8", AddressUnknown},
+		{"a.example", "10.0.0.1", AddressLocal},
+		{"a.example", "169.254.0.1", AddressLocal},
+		{"a.example", "fd00::1", AddressLocal},
+		{"host.local", "8.8.8.8", AddressLocal},
+		{"a.example", "127.0.0.1", AddressLoopback},
+		{"a.example", "::1", AddressLoopback},
+		{"a.example", "::ffff:127.0.0.1", AddressLoopback},
+		{"a.example", "0.0.0.0", AddressLoopback},
+		{"a.example", "64:ff9b::7f00:1", AddressLoopback},
+		{"localhost", "8.8.8.8", AddressLoopback},
+	} {
+		for _, from := range []AddressSpace{AddressUnknown, AddressPublic, AddressLocal, AddressLoopback} {
+			// The URL's own origin gives no extra reach.
+			r := &Request{URL: parse(t, origin), InitiatorAddressSpace: from}
+			conn := Connection{Origin: origin, Host: target.host, IP: netip.MustParseAddr(target.ip)}
+			if got := c.allowed(t.Context(), r, conn); got != (from >= target.min) {
+				t.Errorf("space %d to %s %s: allowed=%v", from, target.host, target.ip, got)
+			}
+		}
+	}
+	for ip, want := range map[string]AddressSpace{"127.0.0.1": AddressLoopback, "::1": AddressLoopback,
+		"10.0.0.1": AddressLocal, "8.8.8.8": AddressPublic} {
+		if got := space(netip.MustParseAddr(ip)); got != want {
+			t.Errorf("%s: space %d", ip, got)
+		}
+	}
+}
+
+// A document connected to a public address keeps no access when its name
+// later resolves to this computer or the network.
 func TestRebinding(t *testing.T) {
 	c := New(Config{})
 	r := Request{URL: parse(t, "http://example.org/"), Origin: "http://example.org", InitiatorAddressSpace: AddressPublic}
@@ -109,16 +150,10 @@ func TestRebinding(t *testing.T) {
 	if !c.allowed(t.Context(), &r, conn) {
 		t.Fatal("public address")
 	}
-	conn.IP = netip.MustParseAddr("127.0.0.1")
-	if c.allowed(t.Context(), &r, conn) {
-		t.Fatal("rebound address")
-	}
-	r.InitiatorAddressSpace = AddressLocal
-	if !c.allowed(t.Context(), &r, conn) {
-		t.Fatal("local document")
-	}
-	r.tainted = true
-	if c.allowed(t.Context(), &r, conn) {
-		t.Fatal("cross-origin redirect returned to local origin")
+	for _, ip := range []string{"127.0.0.1", "192.168.0.1"} {
+		conn.IP = netip.MustParseAddr(ip)
+		if c.allowed(t.Context(), &r, conn) {
+			t.Fatal("rebound address", ip)
+		}
 	}
 }

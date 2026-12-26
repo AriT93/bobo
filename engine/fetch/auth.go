@@ -13,8 +13,18 @@ import (
 )
 
 // AuthFunc supplies credentials for a single challenge. The client does
-// not retain them across requests or retry a rejected password.
+// not retain them across requests. It asks again after a rejected password
+// only when Config.AuthAttempts allows it.
 type AuthFunc func(ctx context.Context, origin, realm, scheme string) (username, password string, ok bool)
+
+type attemptKey struct{}
+
+// AuthAttempt is the number of rejected answers before the current call of
+// an AuthFunc on this hop.
+func AuthAttempt(ctx context.Context) int {
+	n, _ := ctx.Value(attemptKey{}).(int)
+	return n
+}
 
 func challenge(raw string) (string, map[string]string) {
 	scheme, rest, _ := strings.Cut(strings.TrimSpace(raw), " ")

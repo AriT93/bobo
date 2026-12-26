@@ -5,14 +5,54 @@ import (
 	"strings"
 )
 
-// AddressSpace describes the peer of a direct HTTP connection.
+// AddressSpace describes the peer of a direct HTTP connection. A larger
+// value may reach more, so the zero value is the strictest.
 type AddressSpace uint8
 
 const (
 	AddressUnknown AddressSpace = iota
 	AddressPublic
+	// AddressLocal is the local network.
 	AddressLocal
+	// AddressLoopback is this computer.
+	AddressLoopback
 )
+
+// space classifies a connected peer by its address only, never by the name
+// that led to it.
+func space(ip netip.Addr) AddressSpace {
+	switch {
+	case ip.WithZone("").Unmap().IsLoopback():
+		return AddressLoopback
+	case local("", ip):
+		return AddressLocal
+	}
+	return AddressPublic
+}
+
+// loopbackTarget reports whether a connection to host at ip may end on this
+// computer. It errs towards yes.
+func loopbackTarget(host string, ip netip.Addr) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	ip = ip.WithZone("").Unmap()
+	if ip.IsLoopback() || ip.IsUnspecified() || ip.Is4() && reservedIPv4[0].Contains(ip) {
+		return true
+	}
+	if ip.Is4() {
+		return false
+	}
+	b := ip.As16()
+	switch {
+	case compatible.Contains(ip), nat64.Contains(ip):
+		return loopbackTarget("", netip.AddrFrom4([4]byte(b[12:])))
+	case sixToFour.Contains(ip):
+		return loopbackTarget("", netip.AddrFrom4([4]byte(b[2:6])))
+	}
+	return false
+}
 
 var reservedIPv4 = []netip.Prefix{
 	netip.MustParsePrefix("0.0.0.0/8"),

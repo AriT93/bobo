@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"strings"
 	"time"
 
@@ -72,9 +73,15 @@ type Request struct {
 	SecureContext         bool
 	UpgradeInsecure       bool
 	AllowFile             bool
+	// GuardRedirects holds redirects from a non-local server to the local
+	// network rule, also on browser loads: the redirecting origin needs a
+	// LocalAccess grant.
+	GuardRedirects bool
 
 	initiatorOrigin string
 	tainted         bool
+	pinned          AddressSpace // where this hop was sent
+	guard           string       // origin of the last guarded redirect
 }
 
 // Response owns Body. Close it even when the status is an HTTP error.
@@ -96,15 +103,20 @@ type BlobRegistry interface {
 }
 
 type Config struct {
-	UserAgent    string
-	Headers      http.Header
-	Blobs        BlobRegistry
-	Jar          *Jar
-	Cache        *Cache
-	Private      bool
-	Policy       Policy
-	LocalAccess  []string
+	UserAgent   string
+	Headers     http.Header
+	Blobs       BlobRegistry
+	Jar         *Jar
+	Cache       *Cache
+	Private     bool
+	Policy      Policy
+	LocalAccess []string
+	// Proxy chooses the proxy for a request. Nil uses the environment.
+	Proxy        func(*http.Request) (*neturl.URL, error)
 	Authenticate AuthFunc
+	// AuthAttempts is how often Authenticate is asked per hop while the
+	// server keeps answering 401. Zero means once.
+	AuthAttempts int
 	// MaxBody bounds decoded bytes. Integrity checks buffer up to this limit.
 	MaxBody       int64
 	HeaderTimeout time.Duration
@@ -287,6 +299,7 @@ func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
 		if r.TopLevelSite != Site(r.URL) {
 			r.CrossSite = true
 		}
+		r.pinned = AddressUnknown
 		res, err := c.httpFetch(ctx, &r)
 		if err != nil {
 			return nil, failure(ctx, err)
@@ -305,6 +318,17 @@ func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
 			}
 			if hops == 20 {
 				return nil, ErrRedirect
+			}
+			// The redirecting server chose the target, so the request has
+			// no more reach than it does. A proxy hides the peer; the
+			// address the request was sent to stands in.
+			hop := res.AddressSpace
+			if hop == AddressUnknown {
+				hop = r.pinned
+			}
+			r.InitiatorAddressSpace = min(r.InitiatorAddressSpace, hop)
+			if r.GuardRedirects && hop < AddressLocal {
+				r.guard = r.URL.Origin()
 			}
 			if err := redirect(&r, res); err != nil {
 				return nil, err

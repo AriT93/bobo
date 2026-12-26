@@ -1,10 +1,8 @@
 package browser
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"net/url"
 	"strings"
 	"time"
 
@@ -59,13 +57,7 @@ func (b *Browser) captureServedSource(ctx context.Context, p *Page) {
 	defer func() { stop(); cancel() }()
 	res, err := chromedp.Call(c, network.GetResponseBody, network.GetResponseBodyParams{RequestID: r.id})
 	if err == nil {
-		body := res.Body
-		if len(body) > 2<<20 {
-			p.ServedTruncated = true
-			body = body[:2<<20]
-		}
-		p.ServedSource = string(body)
-		p.ServedCaptured = true
+		pagedoc.SetServed(p, []byte(res.Body))
 	}
 }
 
@@ -115,54 +107,7 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s body: %w", kind, err)
 	}
-	kind = docs.DetectResponse(firstNonEmpty(resp.url, p.URL), resp.mime, body)
-	if kind == docs.HTML || !docs.Registered(kind) {
-		return p, nil
-	}
-	if kind == docs.Feed {
-		conv, _, err := convertFeedResponse(firstNonEmpty(resp.url, p.URL), resp.mime, body)
-		if err != nil {
-			return nil, err
-		}
-		conv.URL, conv.Elapsed, conv.HTTPStatus, conv.Settled = p.URL, p.Elapsed, p.HTTPStatus, p.Settled
-		conv.FetchedAt, conv.CacheExcluded = p.FetchedAt, p.CacheExcluded
-		copyServed(conv, p, body)
-		return conv, nil
-	}
-	if int64(len(body)) > docs.MaxSize(kind) {
-		return nil, fmt.Errorf("%w (over %d MiB)", pagedoc.ErrTooLarge, docs.MaxSize(kind)>>20)
-	}
-	u, err := url.Parse(p.URL)
-	if err != nil {
-		return nil, err
-	}
-	var conv *Page
-	if kind == docs.Image {
-		conv, err = pagedoc.Image(body, u, resp.mime)
-	} else if kind == docs.PDF || kind == docs.EPUB {
-		conv, err = pagedoc.ConvertStream(ctx, kind, u, bytes.NewReader(body), b.docOptions(), time.Now(), p.HTTPStatus)
-	} else {
-		conv, err = pagedoc.Convert(kind, body, u)
-	}
-	if err != nil {
-		return nil, err
-	}
-	conv.URL, conv.Elapsed, conv.HTTPStatus, conv.Settled = p.URL, p.Elapsed, p.HTTPStatus, p.Settled
-	conv.FetchedAt, conv.CacheExcluded = p.FetchedAt, p.CacheExcluded
-	conv.ServedSource, conv.ServedCaptured, conv.ServedTruncated, conv.ResponseHeaders = p.ServedSource, p.ServedCaptured, p.ServedTruncated, p.ResponseHeaders
-	return conv, nil
-}
-
-func convertFeedResponse(rawURL, mimeType string, body []byte) (*Page, bool, error) {
-	if docs.DetectResponse(rawURL, mimeType, body) != docs.Feed {
-		return nil, false, nil
-	}
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return nil, true, err
-	}
-	p, err := pagedoc.Convert(docs.Feed, body, u)
-	return p, true, err
+	return pagedoc.Response(ctx, p, firstNonEmpty(resp.url, p.URL), resp.mime, body, b.docOptions())
 }
 
 func firstNonEmpty(s ...string) string {
@@ -172,19 +117,4 @@ func firstNonEmpty(s ...string) string {
 		}
 	}
 	return ""
-}
-
-// copyServed carries the served response onto a converted feed page. When
-// Chrome gave no body for the main response, the feed body read for
-// conversion is the served source.
-func copyServed(conv, p *Page, body []byte) {
-	conv.ServedSource, conv.ServedCaptured, conv.ServedTruncated, conv.ResponseHeaders = p.ServedSource, p.ServedCaptured, p.ServedTruncated, p.ResponseHeaders
-	if conv.ServedCaptured {
-		return
-	}
-	if len(body) > 2<<20 {
-		conv.ServedTruncated = true
-		body = body[:2<<20]
-	}
-	conv.ServedSource, conv.ServedCaptured = string(body), true
 }

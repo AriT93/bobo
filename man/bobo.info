@@ -1,4 +1,4 @@
-This is bobo.info, produced by makeinfo version 7.2 from bobo.texi.
+This is bobo.info, produced by makeinfo version 7.3 from bobo.texi.
 
 INFO-DIR-SECTION Internet
 START-INFO-DIR-ENTRY
@@ -114,12 +114,16 @@ Building bobo needs Go 1.26 or later.  The default engine, ‘chrome’,
 uses Chromium, Google Chrome or Chrome Headless Shell.  Set
 ‘BOBO_CHROME’ to choose a Chrome binary.  ‘-chrome PATH’ selects the
 binary for the chosen engine.  ‘-engine NAME’ or ‘engine’ under
-‘[general]’ picks the web engine.  Experimental ‘lightpanda’ needs
-Lightpanda 1.0.11 on PATH. It starts a process per session with
-telemetry disabled and blocks loopback and private networks.  It refuses
-HTTP credentials and keeps captures out of the disk cache.  Use Chrome
-for profiles, local access grants, forms, popups, live changes, SVG
-rendering and the warm server.
+‘[general]’ picks the web engine.  ‘chrome’, the default, needs the
+browser.  ‘http’ fetches and parses pages itself.  It needs no browser
+and runs no JavaScript, so it suits static pages and simple forms.  It
+keeps its profile in ‘$XDG_STATE_HOME/bobo/http-profile’.  Experimental
+‘lightpanda’ needs Lightpanda 1.0.11 on PATH. It starts a process per
+session with telemetry disabled and blocks loopback and private
+networks, even for addresses you type.  It refuses HTTP credentials and
+keeps captures out of the disk cache.  Use Chrome for profiles, local
+access grants, forms, popups, live changes, SVG rendering and the warm
+server.
 
    Optional tools extend what bobo can read:
 
@@ -983,7 +987,7 @@ and, with ‘-vault’ or ‘BOBO_OBSIDIAN_VAULT’, creates it under the vault.
 Existing notes are never overwritten.  ‘open = "uri"’ opens the saved
 page note through the configured opener.  ‘open = "cli"’ uses ‘obsidian’
 on PATH, or ‘/Applications/Obsidian.app/Contents/MacOS/obsidian-cli’ on
-macOS.  Enable CLI in Obsidian under Settings > General > Advanced and
+macOS. Enable CLI in Obsidian under Settings > General > Advanced and
 keep the app running.
 
    Visual appends write directly to the vault and work in private
@@ -2586,7 +2590,7 @@ Concept index
                                                                (line  6)
 * [commands]:                            Configuration tables. (line 79)
 * [forge]:                               Configuration tables. (line 94)
-* [general]:                             Configuration tables. (line  5)
+* [general]:                             Configuration tables. (line  6)
 * 1Password:                             Password managers.    (line  6)
 * agents:                                Command line and agents.
                                                                (line  6)
@@ -2676,7 +2680,7 @@ Concept index
 * KeePassXC:                             Password managers.    (line  6)
 * key bindings:                          Keymaps.              (line  6)
 * key help:                              Overview.             (line 44)
-* key index:                             Key index.            (line  5)
+* key index:                             Key index.            (line  6)
 * keymaps:                               Keymaps.              (line  6)
 * keywords:                              Search.               (line 18)
 * Kitty graphics:                        Images and colors.    (line  6)
@@ -3018,7 +3022,7 @@ Concept index
 * I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter: Key index.
                                                               (line 105)
 * j:                                     Getting started.     (line  22)
-* J:                                     Local Git.           (line  28)
+* J:                                     Local Git.           (line  27)
 * k:                                     Getting started.     (line  22)
 * K:                                     Local Git.           (line  27)
 * L:                                     Getting started.     (line  37)
@@ -3089,81 +3093,81 @@ Node: Top196
 Node: Overview930
 Node: Installing3022
 Node: Requirements3259
-Node: Packages and building4726
-Node: Installing the manuals6393
-Node: Shell completion7908
-Node: Running as root8447
-Node: Getting started9081
-Node: Opening pages and files10862
-Node: The open prompt11140
-Node: Path completion12281
-Node: File search12837
-Node: External finder13625
-Node: Loading and timing14469
-Node: Reading and navigation15295
-Node: Moving through a page15629
-Node: Reader and page view16408
-Node: Reading width17316
-Node: Page information17943
-Node: Multi-page articles18418
-Node: Live updates18958
-Node: Images and colors19481
-Node: Links and following20886
-Node: Tabs22393
-Node: History23741
-Node: History and resume position23980
-Node: Bookmarks25121
-Node: The start page25524
-Node: Private mode26079
-Node: Tour and read later26765
-Node: Search27822
-Node: Visual mode and copying29211
-Node: Export and capture31042
-Node: Org export31254
-Node: Org capture32652
-Node: Obsidian and Notion34163
-Node: Feeds37433
-Node: Forms38726
-Node: Page forms39004
-Node: Password managers39749
-Node: HTTP authentication41334
-Node: Single sign-on42326
-Node: Sessions and visible Chrome44995
-Node: Documents46487
-Node: Markdown and Org46687
-Node: Man pages47839
-Node: PDFs48666
-Node: EPUBs49647
-Node: Images50295
-Node: Diffs and patches50989
-Node: Source51906
-Node: Source files52172
-Node: Go to definition53460
-Node: Local Git55600
-Node: Pull requests and commits56699
-Node: Serving and saving source58005
-Node: Site rules58540
-Node: Site rules in the configuration58791
-Node: Cache and offline60537
-Node: Wayback fallback61738
-Node: Command line and agents62334
-Node: Dumping pages62656
-Node: Narrowing and paging output64518
-Node: Forms and controls65777
-Node: JSON output67411
-Node: Batches and the warm daemon69197
-Node: Exit codes70984
-Node: Agent practice71957
-Node: Configuration72962
-Node: File and precedence73181
-Node: Configuration tables74212
-Node: Environment variables78484
-Node: Keymaps80203
-Node: Customizing keys80374
-Node: Migrating from the old keys82140
-Node: Key index82774
-Node: Emacs integration89606
-Node: Concept index91680
+Node: Packages and building5001
+Node: Installing the manuals6668
+Node: Shell completion8183
+Node: Running as root8722
+Node: Getting started9356
+Node: Opening pages and files11137
+Node: The open prompt11415
+Node: Path completion12556
+Node: File search13112
+Node: External finder13900
+Node: Loading and timing14744
+Node: Reading and navigation15570
+Node: Moving through a page15904
+Node: Reader and page view16683
+Node: Reading width17591
+Node: Page information18218
+Node: Multi-page articles18693
+Node: Live updates19233
+Node: Images and colors19756
+Node: Links and following21161
+Node: Tabs22668
+Node: History24016
+Node: History and resume position24255
+Node: Bookmarks25396
+Node: The start page25799
+Node: Private mode26354
+Node: Tour and read later27040
+Node: Search28097
+Node: Visual mode and copying29486
+Node: Export and capture31317
+Node: Org export31529
+Node: Org capture32927
+Node: Obsidian and Notion34438
+Node: Feeds37707
+Node: Forms39000
+Node: Page forms39278
+Node: Password managers40023
+Node: HTTP authentication41608
+Node: Single sign-on42600
+Node: Sessions and visible Chrome45269
+Node: Documents46761
+Node: Markdown and Org46961
+Node: Man pages48113
+Node: PDFs48940
+Node: EPUBs49921
+Node: Images50569
+Node: Diffs and patches51263
+Node: Source52180
+Node: Source files52446
+Node: Go to definition53734
+Node: Local Git55874
+Node: Pull requests and commits56973
+Node: Serving and saving source58279
+Node: Site rules58814
+Node: Site rules in the configuration59065
+Node: Cache and offline60811
+Node: Wayback fallback62012
+Node: Command line and agents62608
+Node: Dumping pages62930
+Node: Narrowing and paging output64792
+Node: Forms and controls66051
+Node: JSON output67685
+Node: Batches and the warm daemon69471
+Node: Exit codes71258
+Node: Agent practice72231
+Node: Configuration73236
+Node: File and precedence73455
+Node: Configuration tables74486
+Node: Environment variables78758
+Node: Keymaps80477
+Node: Customizing keys80648
+Node: Migrating from the old keys82414
+Node: Key index83048
+Node: Emacs integration89880
+Node: Concept index91954
 
 End Tag Table
 

@@ -691,11 +691,14 @@ Do not read or write history.
 .TP
 .BI \-engine " NAME"
 Web engine that loads pages. chrome (Chrome or Chromium) is the default.
+http fetches and parses pages itself: it runs no JavaScript and needs no
+browser, and keeps its profile in $XDG_STATE_HOME/bobo/http\-profile.
 Experimental lightpanda needs Lightpanda 1.0.11 on PATH. It starts a process
-per session with telemetry disabled and blocks loopback and private networks.
-It refuses HTTP credentials and keeps captures out of the disk cache.
-Use Chrome for profiles, local access grants, forms, popups, live changes,
-SVG rendering and the warm server.
+per session with telemetry disabled and blocks loopback and private networks,
+even for addresses you type. It refuses HTTP credentials and keeps captures
+out of the disk cache. Use Chrome for profiles, local access grants, forms,
+popups, live changes, SVG rendering and the warm server.
+An unknown name is an error that lists the valid ones.
 .TP
 .BI \-chrome " PATH"
 Browser binary for the selected engine (default: auto-detect).

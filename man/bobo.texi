@@ -111,10 +111,14 @@ uses Chromium, Google Chrome or Chrome Headless Shell. Set @env{BOBO_CHROME}
 to choose a Chrome binary. @option{-chrome PATH} selects the binary for
 the chosen engine.
 @option{-engine NAME} or @code{engine} under @code{[general]} picks the web
-engine. Experimental @samp{lightpanda} needs Lightpanda 1.0.11 on PATH.
-It starts a process per session with telemetry disabled and blocks loopback
-and private networks. It refuses HTTP credentials and keeps captures out
-of the disk cache. Use Chrome for profiles, local access grants, forms,
+engine. @samp{chrome}, the default, needs the browser. @samp{http} fetches
+and parses pages itself. It needs no browser and runs no JavaScript, so it
+suits static pages and simple forms. It keeps its profile in
+@file{$XDG_STATE_HOME/bobo/http-profile}. Experimental @samp{lightpanda}
+needs Lightpanda 1.0.11 on PATH. It starts a process per session with
+telemetry disabled and blocks loopback and private networks, even for
+addresses you type. It refuses HTTP credentials and keeps captures out of
+the disk cache. Use Chrome for profiles, local access grants, forms,
 popups, live changes, SVG rendering and the warm server.
 
 Optional tools extend what bobo can read:

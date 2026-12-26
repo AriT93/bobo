@@ -28,7 +28,11 @@ func loadDumpPage(env *dumpIO, da *dumpAuth, target string, mode reader.Mode, wi
 		waitFor = rule.WaitFor
 	}
 	load := func(u string) (*engine.Page, *reader.Parsed, *reader.Result, error) {
-		return env.loadRender(da, u, mode, width, do, timeout, settle, waitFor, rule)
+		p, parsed, res, err := env.loadRender(da, u, mode, width, do, timeout, settle, waitFor, rule)
+		if p != nil && p.NeedsScript {
+			fmt.Fprintf(env.errw, "bobo: %s: needs JavaScript, which this engine does not run; try -engine chrome\n", oneLine(u))
+		}
+		return p, parsed, res, err
 	}
 	var livePage *engine.Page
 	var liveParsed *reader.Parsed

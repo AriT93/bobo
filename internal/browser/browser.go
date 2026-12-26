@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/AriT93/bobo/internal/privatedir"
 	"github.com/AriT93/bobo/internal/procenv"
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
@@ -359,7 +360,7 @@ func newBrowser(opts Options, extra ...chromedp.ExecAllocatorOption) (*Browser, 
 		return nil, err
 	}
 	if opts.ProfileDir != "" {
-		if err := ensurePrivateDir(opts.ProfileDir, "profile dir"); err != nil {
+		if err := privatedir.Ensure(opts.ProfileDir, "profile dir"); err != nil {
 			return nil, err
 		}
 		if owner, err := CheckProfileInUse(opts.ProfileDir); err != nil {
@@ -1131,7 +1132,7 @@ func (b *Browser) scrollLazyContent(ctx context.Context) {
 // DefaultProfileDir is where "-profile default" keeps the profile:
 // $XDG_STATE_HOME/bobo/profile, or ~/.local/state/bobo/profile.
 func DefaultProfileDir() (string, error) {
-	base, err := defaultProfileBase()
+	base, err := privatedir.StateBase()
 	if err != nil {
 		return "", err
 	}
@@ -1152,7 +1153,10 @@ func ResolveProfile(v string) (string, error) {
 			return "", err
 		}
 	}
-	if err := ensurePrivateDir(dir, "profile dir"); err != nil {
+	if _, err := os.Lstat(filepath.Join(dir, privatedir.HTTPMarker)); err == nil {
+		return "", fmt.Errorf("profile dir: %s belongs to the http engine; use another directory", dir)
+	}
+	if err := privatedir.Ensure(dir, "profile dir"); err != nil {
 		return "", err
 	}
 	return dir, nil

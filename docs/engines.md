@@ -1,0 +1,78 @@
+# Web engines
+
+`-engine` or `engine` in `[general]` picks what loads pages. `chrome` is the
+default.
+
+| Engine | Use it for | Needs |
+|---|---|---|
+| `chrome` | Any site, sign-ins, apps built by scripts | Chrome or Chromium |
+| `http` | Static pages, documentation, simple forms, machines with no browser | Nothing |
+| `lightpanda` | Experimental. Public pages only | Lightpanda 1.0.11 on PATH |
+
+`lightpanda` always blocks this computer and the local network, even for an
+address you type. It has no profiles, local access grants, HTTP sign-in,
+forms, popups, live pages or `-serve`. See
+[Experimental Lightpanda](guide.md#experimental-lightpanda).
+
+```
+bobo -engine http https://example.com/
+bobo -engine http -dump https://example.com/
+```
+
+```toml
+[general]
+engine = "http"
+```
+
+## What the http engine does
+
+It fetches the page over HTTP, decodes its charset and parses the HTML. No
+script runs, so `noscript` content is shown. It follows redirects and meta
+refreshes, honours `base href`, and sends GET and POST forms. Markdown, Org,
+PDF, EPUB, images and other documents convert as with Chrome. Tabs share
+cookies. HTTP Basic and Digest sign-in work. `-serve` works too.
+
+A page that looks built by scripts is reported on the status line, or on
+stderr with `-dump`.
+
+## Profiles
+
+`-profile default` is `$XDG_STATE_HOME/bobo/http-profile`. Each engine needs
+its own directory. The profile holds persistent cookies (`cookies.json`),
+readable by you only. Sign-in passwords stay in memory.
+
+## Limits
+
+- No JavaScript. No popups, `-login`, live pages, `wait` or `waitnav`.
+- `-wait-for` checks the page once.
+- No layout or CSS. A control counts as hidden only through `hidden`,
+  inline `display:none` or `visibility:hidden`, a closed `details` or
+  `dialog`, or `type=hidden`.
+- No file uploads. A file input is sent empty.
+- Form validation covers `required` only.
+- A meta refresh is followed when its delay is 5 seconds or less, at most 5
+  times.
+- No Content Security Policy.
+- No HTTP cache, no HSTS and no proxy sign-in prompt. Put proxy credentials
+  in `HTTPS_PROXY`.
+- SVG images are not drawn.
+- The user agent is `Mozilla/5.0 (compatible; bobo)`. Some sites refuse it.
+
+## Access to this computer and the local network
+
+You can open any address yourself. For what a page starts (a form, a meta
+refresh), the address the page came from decides:
+
+| Page came from | May reach |
+|---|---|
+| This computer | This computer and the local network |
+| Local network | Local network |
+| Public internet, or unknown (through a proxy) | Neither |
+
+A redirect through a server limits the request to that server's row. After a
+redirect from a public server, a local address needs a grant, even when you
+typed the first URL. Grant an origin with `local_access` in `[sso]`, or
+answer the prompt.
+
+Chrome does not restrict page navigations this way, only requests made by
+the page. The http engine is stricter.

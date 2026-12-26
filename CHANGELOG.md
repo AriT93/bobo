@@ -10,6 +10,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `-engine NAME` and `engine` in `[general]` choose the web engine. `chrome` is the default (#214)
+- `-engine http` loads static pages and forms without JavaScript or a browser (#215)
 - Experimental `-engine lightpanda` loads public pages with Lightpanda 1.0.11. It blocks private networks and refuses HTTP credentials (#216)
 
 ### Changed
