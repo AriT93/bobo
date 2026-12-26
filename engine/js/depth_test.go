@@ -63,7 +63,7 @@ func recursivePage(t *testing.T) (*page, *int, *uintptr) {
 	}
 	named := &Class{Name: "Named"}
 	rec := &Class{Name: "Rec"}
-	type thing struct{ int }
+	type thing struct{ _ int }
 	named.Exotic = &Exotic{
 		Names: func(any) []string { note(); return []string{"x"} },
 		HasKey: func(o any, n string) bool {

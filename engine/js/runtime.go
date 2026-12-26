@@ -125,7 +125,7 @@ func (t *turn) interrupt() { t.stop.CompareAndSwap(0, max(int64(time.Since(start
 func (r *Runtime) Overdue() time.Duration {
 	if t := r.turn.Load(); t != nil {
 		if at := t.stop.Load(); at != 0 {
-			return time.Since(started) - time.Duration(at)
+			return max(time.Since(started)-time.Duration(at), 1) // clocks can be coarse
 		}
 	}
 	return 0
@@ -217,12 +217,14 @@ func (r *Runtime) Do(ctx context.Context, f func() error) (err error) {
 	r.ctx = ctx
 	run := &turn{}
 	r.turn.Store(run)
-	r.heap.turn = run
 	defer r.turn.Store(nil)
 	defer context.AfterFunc(ctx, run.interrupt)()
 	if r.closing.Load() {
 		run.interrupt() // Close came before it could see this run
 	}
+	// The engine has faults after a failed allocation. Panic, so that it ends in
+	// ErrBroken and not the process.
+	defer debug.SetPanicOnFault(debug.SetPanicOnFault(true))
 	r.heap.full = false
 	r.drainDropped()
 	r.push()
@@ -248,7 +250,7 @@ func (r *Runtime) Do(ctx context.Context, f func() error) (err error) {
 }
 
 func (r *Runtime) finish() {
-	r.depth, r.inJobs, r.collecting, r.heap.turn = 0, false, false, nil
+	r.depth, r.inJobs, r.collecting = 0, false, false
 	for len(r.scopes) > 0 {
 		r.pop()
 	}

@@ -80,37 +80,45 @@ func TestAttacks(t *testing.T) {
 	}
 }
 
-// An interrupt ends a built-in function that does not ask for it when it next
-// allocates.
-func TestInterruptAllocation(t *testing.T) {
-	p := newPage(t, Options{})
+// TestFailedAllocation fails one allocation after the other. The engine is not
+// always correct after that, but the process must go on.
+func TestFailedAllocation(t *testing.T) {
+	broken := 0
 	for _, src := range []string{
-		"Array.prototype.fill.call({ length: 2 ** 53 - 1 }, 1)",
-		"for (;;) try { Array.prototype.fill.call({ length: 2 ** 53 - 1 }, 1) } catch {}",
+		`eval("(".repeat(200) + "1" + ")".repeat(200))`,
+		`eval("class A { #x = 1; static y = 2; get z() { return this.#x } }; function* g() { yield* [1, 2] }; [...g()].map((x) => new A().z + x)")`,
+		`new RegExp("(a|b)c[^x]d?".repeat(20)).test("abc".repeat(30)); "abcabc".replace(/b(c)/g, (m, x) => x + m)`,
+		`JSON.parse(JSON.stringify({ a: [1, 2, { b: 3 }], c: "x".repeat(50) }))`,
+		`let m = new Map; for (let i = 0; i < 50; i++) m.set({}, [i]); [...m].length`,
+		`let a = []; for (let i = 0; i < 50; i++) a.push({ i }); a.sort((x, y) => y.i - x.i); a.flat().concat(a).join()`,
+		`(3n ** 500n).toString() + 2n ** 99n / 7n`,
+		`Promise.all([1, Promise.resolve(2)]).then((x) => { throw x }); (async () => { for await (let x of [1, 2]); })()`,
+		`new Uint8Array(100).map((x) => x + 1).toReversed().join(); "é".normalize("NFD") + encodeURIComponent("ü") + new Date(0)`,
+		`new FinalizationRegistry(() => 1).register({}, 1); new WeakMap([[{}, 1]]); Array.prototype.fill.call({ length: 99 }, 1)`,
 	} {
-		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
-		if _, err := p.try(ctx, src); err != ErrInterrupted {
-			t.Error(err)
+		for n, more := int64(1), true; more; n++ {
+			r, err := New(Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var rl *Realm
+			do(t, r, func() error { rl, err = r.NewRealm(); return err })
+			err = r.Do(t.Context(), func() error {
+				r.heap.failAt, r.heap.once = r.heap.allocs+n, true
+				defer func() { more = r.heap.allocs >= r.heap.failAt }()
+				_, err := rl.Eval("x", "{"+src+"}")
+				return err
+			})
+			var e *Exception
+			if errors.Is(err, ErrBroken) {
+				broken++
+			} else if err != nil && !errors.As(err, &e) {
+				t.Errorf("%s: allocation %d: %v", src, n, err)
+			}
+			r.Close()
 		}
-		cancel()
 	}
-	// A realm made late does not break the runtime.
-	ctx, cancel := context.WithCancel(t.Context())
-	err := p.Do(ctx, func() error {
-		cancel()
-		for p.Overdue() == 0 {
-			time.Sleep(time.Millisecond)
-		}
-		rl, err := p.NewRealm()
-		if err == nil {
-			rl.Release()
-		}
-		return err
-	})
-	if errors.Is(err, ErrBroken) {
-		t.Error(err)
-	}
-	p.want("1 + 1", "2")
+	t.Log("broken runtimes:", broken)
 }
 
 func TestOverdue(t *testing.T) {

@@ -158,13 +158,16 @@ on the stack.
   about 8 KB for each level and 10 MB in all. A host function may use up to
   400 KB of stack itself before 2,000 levels reach the 1 GB where Go ends the
   process. Goroutine stacks are Go's own, so this holds on Windows too.
-- **Memory.** `MemoryLimit` counts all blocks of the engine.
+- **Memory.** `MemoryLimit` counts all blocks of the engine. Scripts get an
+  `InternalError: out of memory`. The engine has bugs after a failed allocation,
+  for example in the class parser. `Do` turns the memory fault into a panic and
+  returns `ErrBroken`, so the page is lost but not the process.
 - **Time.** When the context of `Do` ends, scripts stop at the next function
-  call or loop jump. Built-in functions that allocate stop too, because the next
-  allocation then fails. The functions under Gaps do neither. Call `Overdue`
-  from another goroutine to see them. It tells how long ago the running `Do`
-  had to stop. If that passes a few seconds, end the process: nothing else
-  stops the goroutine.
+  call or loop jump. The built-in functions under Gaps loop without either.
+  Failing their next allocation would stop some, but then every timeout could hit
+  the bugs above. So call `Overdue` from another goroutine to see them. It tells
+  how long ago the running `Do` had to stop. If that passes a few seconds, end
+  the process: nothing else stops the goroutine.
 
 ## Gaps
 
@@ -176,12 +179,14 @@ on the stack.
     `splice`, `shift`, `unshift`, `sort`, `flat`, and over holes also `forEach`,
     `map`, `some`, `reduce` and the others that skip holes;
   - `String.raw`, and `drop` of an array iterator;
+  - spread, `Array.from`, `JSON.stringify` and `toArray` of an array iterator,
+    but these end at the memory limit;
+  - the parser, on many megabytes of source;
   - `indexOf`, `fill`, `sort` and the like of typed arrays, one call at a time.
     They are bounded by the size of the array, but a loop that calls them asks
     for an interrupt only once in many calls.
 - `**` on BigInts leaks up to 128 KB in the engine when the result is too large.
   The memory limit counts it and `Close` frees it.
-
 - No Intl and no Temporal, as in QuickJS.
 - A WeakMap value that refers to its own key keeps the entry alive as long as
   the map. This is a limit of QuickJS.

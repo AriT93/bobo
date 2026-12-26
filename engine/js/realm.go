@@ -63,14 +63,10 @@ func (rl *Realm) Intrinsic(i Intrinsic) Value {
 func (r *Runtime) NewRealm() (*Realm, error) {
 	r.check()
 	// The engine leaves a freed context in its lists if memory runs out while
-	// it makes one. So lift the limit, and give up if that is not enough. An
-	// interrupt must not fail an allocation here either.
-	turn := r.heap.turn
-	r.heap.turn = nil
+	// it makes one. So lift the limit, and give up if that is not enough.
 	r.heap.limit += realmReserve
 	ctx := q.XJS_NewContext(r.tls, r.rt)
 	r.heap.limit -= realmReserve
-	r.heap.turn = turn
 	if ctx == 0 {
 		r.broken = true
 		return nil, ErrBroken

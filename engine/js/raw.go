@@ -48,12 +48,10 @@ type cHeap struct {
 	full  bool    // an allocation failed during this Do
 	onDue func()
 
-	turn     *turn // the running Do
-	nextStop int64 // no allocation fails for an interrupt before this one
-
 	live   int64 // blocks in use
 	allocs int64 // number of allocations, for tests
-	failAt int64 // allocation that fails, for tests; 0 means none
+	failAt int64 // the first allocation that fails, for tests; 0 means none
+	once   bool  // only that one fails
 }
 
 var (
@@ -72,15 +70,7 @@ func heapOf(s *q.TJSMallocState) *cHeap {
 func (h *cHeap) allowed(s *q.TJSMallocState, more uintptr) bool {
 	size := uintptr(s.Fmalloc_size)
 	h.allocs++
-	// Some built-in functions loop without asking whether to stop. An error
-	// here ends those that allocate. The next one comes much later, so that the
-	// interrupt itself has the memory for its error.
-	if h.turn != nil && h.turn.stop.Load() != 0 && h.allocs > h.nextStop {
-		h.nextStop = h.allocs + 1000
-		h.onDue()
-		return false
-	}
-	if size+more < size || size+more > h.limit || more > 1<<40 || h.failAt != 0 && h.allocs >= h.failAt {
+	if size+more < size || size+more > h.limit || more > 1<<40 || h.failAt != 0 && (h.allocs == h.failAt || h.allocs > h.failAt && !h.once) {
 		h.full, h.want = true, true
 		return false
 	}
