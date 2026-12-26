@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/feeds"
 	"github.com/AriT93/bobo/internal/reader"
 )
@@ -109,7 +109,7 @@ func TestFeedHistoryRendersFromStateAndRefreshStaysInFeedReader(t *testing.T) {
 
 type feedTestLoader struct{ calls *int }
 
-func (l feedTestLoader) Load(_ context.Context, u string) (*browser.Page, error) {
+func (l feedTestLoader) Load(_ context.Context, u string) (*engine.Page, error) {
 	(*l.calls)++
 	return page(u, "<html><body><p>Loaded page</p></body></html>"), nil
 }

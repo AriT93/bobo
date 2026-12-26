@@ -4,6 +4,8 @@ import (
 	"net/url"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 type pdfToggle struct {
@@ -22,10 +24,15 @@ func (m *Model) togglePDFLayout() tea.Cmd {
 		m.setStatus("switching the PDF layout reloads the page; unavailable in offline mode", true)
 		return nil
 	}
+	layout, ok := optional[engine.PDFLayout](m.loader)
+	if _, session := m.loader.(SessionLoader); session && !ok && !local {
+		m.setStatus(lacks(m.loader, "switching the PDF layout", "no browser session"), true)
+		return nil
+	}
 	on := !m.cfg.Documents.PDFLayout
 	m.cfg.Documents.PDFLayout = on
-	if bl, ok := m.loader.(BrowserLoader); ok && bl.B != nil {
-		bl.B.SetPDFLayout(on)
+	if ok {
+		layout.SetPDFLayout(on)
 	}
 	status := "PDF layout: text reflowed"
 	if on {

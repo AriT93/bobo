@@ -10,20 +10,20 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/secrets"
 )
 
 // AuthRequest is one HTTP authentication challenge waiting for an answer.
 type AuthRequest struct {
-	Challenge browser.AuthChallenge
-	reply     chan browser.AuthResponse // buffered; answered at most once
+	Challenge engine.AuthChallenge
+	reply     chan engine.AuthResponse // buffered; answered at most once
 	// blocked marks a challenge that was refused without a prompt; the
 	// model only reports it.
 	blocked bool
 }
 
-func (r *AuthRequest) answer(resp browser.AuthResponse) {
+func (r *AuthRequest) answer(resp engine.AuthResponse) {
 	select {
 	case r.reply <- resp:
 	default:
@@ -31,19 +31,19 @@ func (r *AuthRequest) answer(resp browser.AuthResponse) {
 }
 
 // AuthBroker carries challenges from the browser goroutine to the UI. Its
-// Handle method is the browser.AuthHandler; the Model drains Requests.
+// Handle method is the engine.AuthHandler; the Model drains Requests.
 type AuthBroker struct {
 	ch chan *AuthRequest
 }
 
-// NewAuthBroker returns a broker to pass to both browser.Options and
+// NewAuthBroker returns a broker to pass to both engine.Options and
 // Config.Auth.
 func NewAuthBroker() *AuthBroker { return &AuthBroker{ch: make(chan *AuthRequest)} }
 
 // Handle blocks until the user answers, or ctx ends (which cancels).
-func (b *AuthBroker) Handle(ctx context.Context, c browser.AuthChallenge) browser.AuthResponse {
-	req := &AuthRequest{Challenge: c, reply: make(chan browser.AuthResponse, 1)}
-	cancelled := browser.AuthResponse{Cancel: true}
+func (b *AuthBroker) Handle(ctx context.Context, c engine.AuthChallenge) engine.AuthResponse {
+	req := &AuthRequest{Challenge: c, reply: make(chan engine.AuthResponse, 1)}
+	cancelled := engine.AuthResponse{Cancel: true}
 	select {
 	case b.ch <- req:
 	case <-ctx.Done():
@@ -57,9 +57,9 @@ func (b *AuthBroker) Handle(ctx context.Context, c browser.AuthChallenge) browse
 	}
 }
 
-// Blocked is the browser.Options.AuthBlocked hook: it tells the UI that a
+// Blocked is the engine.Options.AuthBlocked hook: it tells the UI that a
 // challenge was cancelled automatically so it can say so in the status line.
-func (b *AuthBroker) Blocked(c browser.AuthChallenge) {
+func (b *AuthBroker) Blocked(c engine.AuthChallenge) {
 	go func() {
 		select {
 		case b.ch <- &AuthRequest{Challenge: c, blocked: true}:
@@ -110,7 +110,7 @@ func cleanText(s string, limit int) string {
 	return sb.String()
 }
 
-func authLabel(c browser.AuthChallenge) string {
+func authLabel(c engine.AuthChallenge) string {
 	who := cleanText(c.Origin, 60)
 	if c.Proxy {
 		who = "proxy " + who
@@ -185,7 +185,7 @@ func (m *Model) handleAuthCreds(msg authCredsMsg) tea.Cmd {
 		}
 		return m.promptAuthUser()
 	}
-	return m.finishAuth(browser.AuthResponse{Username: msg.user, Password: msg.pass.Reveal()})
+	return m.finishAuth(engine.AuthResponse{Username: msg.user, Password: msg.pass.Reveal()})
 }
 
 // fetchAuthCreds reads the chosen item's credentials.
@@ -234,7 +234,7 @@ func (m *Model) promptAuthPass() tea.Cmd {
 
 // finishAuth answers the active challenge, wipes the prompt state and moves
 // on to the next queued challenge.
-func (m *Model) finishAuth(resp browser.AuthResponse) tea.Cmd {
+func (m *Model) finishAuth(resp engine.AuthResponse) tea.Cmd {
 	if m.authReq != nil {
 		m.authReq.answer(resp)
 	}
@@ -250,15 +250,15 @@ func (m *Model) finishAuth(resp browser.AuthResponse) tea.Cmd {
 func (m Model) updateAuthInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 	if m.inputKind == inputAuthConfirm {
 		if msg.String() == "y" {
-			return m, m.finishAuth(browser.AuthResponse{Username: m.authUser, Password: m.authPass}), true
+			return m, m.finishAuth(engine.AuthResponse{Username: m.authUser, Password: m.authPass}), true
 		}
-		cmd := m.finishAuth(browser.AuthResponse{Cancel: true})
+		cmd := m.finishAuth(engine.AuthResponse{Cancel: true})
 		m.setStatus("authentication cancelled", false)
 		return m, cmd, true
 	}
 	switch msg.String() {
 	case "esc", "ctrl+g", "ctrl+c":
-		cmd := m.finishAuth(browser.AuthResponse{Cancel: true})
+		cmd := m.finishAuth(engine.AuthResponse{Cancel: true})
 		m.setStatus("authentication cancelled", false)
 		return m, cmd, true
 	case "enter":
@@ -269,7 +269,7 @@ func (m Model) updateAuthInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 		if m.authInsecure() {
 			return m, m.promptAuthConfirm(), true
 		}
-		resp := browser.AuthResponse{Username: m.authUser, Password: m.input.Value()}
+		resp := engine.AuthResponse{Username: m.authUser, Password: m.input.Value()}
 		return m, m.finishAuth(resp), true
 	}
 	return m, nil, false

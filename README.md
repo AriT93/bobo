@@ -210,6 +210,8 @@ buffers and a `:BoboTerm` command. See `contrib/nvim/README.md`.
 ## Layout
 
 - `cmd/bobo` and `internal/cli`: the command entry point, flags, and mode dispatch.
+- `internal/engine`: what bobo needs from a web engine, as neutral types and
+  interfaces. `internal/pagedoc` converts documents without an engine.
 - `internal/browser`: one Chromium process and one reused tab, through
   chromedp.
 - `internal/reader`: parses the captured DOM. It prefers forum posts,

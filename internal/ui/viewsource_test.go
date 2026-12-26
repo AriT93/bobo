@@ -8,17 +8,17 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 type sourceHistoryLoader struct{}
 
-func (sourceHistoryLoader) Load(_ context.Context, u string) (*browser.Page, error) {
+func (sourceHistoryLoader) Load(_ context.Context, u string) (*engine.Page, error) {
 	var body strings.Builder
 	for i := 0; i < 80; i++ {
 		fmt.Fprintf(&body, "<p>Section %d with text to scroll through.</p>", i)
 	}
-	return &browser.Page{URL: u, Title: "Source history", HTML: "<html><body>" + body.String() + "</body></html>", ServedSource: "<html><body><p>original response</p></body></html>", ServedCaptured: true}, nil
+	return &engine.Page{URL: u, Title: "Source history", HTML: "<html><body>" + body.String() + "</body></html>", ServedSource: "<html><body><p>original response</p></body></html>", ServedCaptured: true}, nil
 }
 
 func TestServedSourceLinks(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/history"
 	resumestore "github.com/AriT93/bobo/internal/resume"
 )
@@ -19,7 +19,7 @@ import (
 // longLoader serves a long page at /long and a short one elsewhere.
 type longLoader struct{}
 
-func (longLoader) Load(_ context.Context, url string) (*browser.Page, error) {
+func (longLoader) Load(_ context.Context, url string) (*engine.Page, error) {
 	if !strings.HasSuffix(url, "/long") {
 		return page(url, "<html><head><title>Short</title></head><body><p>short page at "+url+"</p></body></html>"), nil
 	}

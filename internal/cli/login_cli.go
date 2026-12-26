@@ -9,7 +9,7 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/warm"
 )
 
@@ -20,8 +20,10 @@ func checkLoginDisplay(goos string, getenv func(string) string) error {
 	return nil
 }
 
-func visibleLoginAvailability(private, offline bool, profile string) error {
+func visibleLoginAvailability(backend engine.Backend, private, offline bool, profile string) error {
 	switch {
+	case backend.VisibleLogin == nil:
+		return unsupported(backend, "visible sign-in")
 	case private:
 		return errors.New("visible sign-in is unavailable in private mode")
 	case offline:
@@ -49,14 +51,16 @@ func loginTarget(args []string) (string, error) {
 	return "", cliError{2, errors.New("-login takes at most one HTTP or HTTPS URL")}
 }
 
-func loginCommand(ctx context.Context, target, profile string, opts browser.Options, out io.Writer,
-	launch func(context.Context, browser.Options, string) error) error {
+func loginCommand(ctx context.Context, backend engine.Backend, target, profile string, opts engine.Options, out io.Writer) error {
+	if backend.VisibleLogin == nil {
+		return unsupported(backend, "visible sign-in")
+	}
 	if profile == "" {
 		profile = "default"
 	}
-	dir, err := browser.ResolveProfile(profile)
+	dir, err := resolveProfile(backend, profile)
 	if err != nil {
-		return cliError{2, err}
+		return err
 	}
 	opts.ProfileDir = dir
 	resp, err := warm.Do(warm.Request{ReleaseProfile: true})
@@ -64,7 +68,7 @@ func loginCommand(ctx context.Context, target, profile string, opts browser.Opti
 		return errors.New("stop bobo -serve before opening this profile")
 	}
 	fmt.Fprintln(out, "sign in, then close the window")
-	return launch(ctx, opts, target)
+	return backend.VisibleLogin(ctx, opts, target)
 }
 
 // signIn owns the browser slot until visible Chrome has closed. A later

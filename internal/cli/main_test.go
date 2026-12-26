@@ -16,7 +16,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/notion"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/ui"
@@ -150,7 +150,7 @@ func (c *countCloser) Close() { c.n.Add(1) }
 
 type nopLoader struct{}
 
-func (nopLoader) Load(context.Context, string) (*browser.Page, error) { return nil, nil }
+func (nopLoader) Load(context.Context, string) (*engine.Page, error) { return nil, nil }
 
 func TestBrowserOwnerSerializesStarts(t *testing.T) {
 	cc := &countCloser{}

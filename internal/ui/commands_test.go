@@ -14,7 +14,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 func TestExpandPlaceholdersQuotes(t *testing.T) {
@@ -145,7 +145,7 @@ func TestCommandFileAndSelectionInput(t *testing.T) {
 // pwLoader serves a sign-in form with a prefilled password.
 type pwLoader struct{}
 
-func (pwLoader) Load(_ context.Context, url string) (*browser.Page, error) {
+func (pwLoader) Load(_ context.Context, url string) (*engine.Page, error) {
 	return page(url, `<html><body><p>Sign in to continue reading this page today.</p>
 <form><input name="user" value="alice"><input type="password" name="pw" value="hunter2"></form></body></html>`), nil
 }

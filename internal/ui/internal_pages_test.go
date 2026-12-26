@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/internal/bookmarks"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/feeds"
 	"github.com/AriT93/bobo/internal/history"
 	"github.com/AriT93/bobo/internal/tour"
@@ -61,7 +61,7 @@ type homeLoader struct {
 	url   string
 }
 
-func (l *homeLoader) Load(_ context.Context, u string) (*browser.Page, error) {
+func (l *homeLoader) Load(_ context.Context, u string) (*engine.Page, error) {
 	l.calls++
 	l.url = u
 	return page(u, "<html><body><p>Loaded destination</p></body></html>"), nil

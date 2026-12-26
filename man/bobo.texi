@@ -109,6 +109,8 @@ cancels.
 Building bobo needs Go 1.26 or later. Running it needs Chromium or Google
 Chrome; Chrome Headless Shell also works. bobo finds the browser by itself.
 Set @env{BOBO_CHROME} or pass @option{-chrome PATH} to choose one.
+@option{-engine NAME} or @code{engine} under @code{[general]} picks the web
+engine. @samp{chrome}, the default, is the only one so far.
 
 Optional tools extend what bobo can read:
 
@@ -2194,6 +2196,7 @@ means your home directory in @code{profile}, @code{export_dir} and
 @example
 [general]
 home = "home:"            # start page and g h destination
+engine = "chrome"         # web engine; -engine
 images = "auto"           # auto, on, off; -images, BOBO_IMAGES
 colors = "auto"           # auto, truecolor, 256, 16, none
 width = 80                # -width

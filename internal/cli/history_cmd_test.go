@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/history"
 	"github.com/AriT93/bobo/internal/pagecache"
 )
@@ -83,7 +83,7 @@ func TestCachePurgeCommand(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", dir)
 	p := pagecache.Policy{Dir: filepath.Join(dir, "bobo"), MaxBytes: 1 << 20}
 	u := "https://example.test/"
-	p.Save(u, "", &browser.Page{URL: u, HTML: "<p>cached</p>", HTTPStatus: 200, FetchedAt: time.Now()})
+	p.Save(u, "", &engine.Page{URL: u, HTML: "<p>cached</p>", HTTPStatus: 200, FetchedAt: time.Now()})
 	if got := exitCode(runTest([]string{"-cache-purge"})); got != 0 {
 		t.Fatalf("purge exit = %d", got)
 	}

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 func TestDumpJSONMarkdownFile(t *testing.T) {
@@ -18,7 +18,7 @@ func TestDumpJSONMarkdownFile(t *testing.T) {
 	os.WriteFile(path, []byte("---\ntitle: Read Me\n---\n# Install\n\nRun [the script](install.md). Mentions a captcha, not a bot check.\n"), 0o644)
 	// No Chromium: a local Markdown dump must not open a browser.
 	opened := false
-	env := dumpIO{out: new(strings.Builder), errw: new(strings.Builder), open: func() (*browser.Browser, error) {
+	env := dumpIO{out: new(strings.Builder), errw: new(strings.Builder), open: func() (engine.Session, error) {
 		opened = true
 		return nil, os.ErrNotExist
 	}}

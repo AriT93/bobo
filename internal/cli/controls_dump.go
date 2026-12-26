@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/render"
 	"github.com/AriT93/bobo/internal/siterules"
@@ -20,15 +20,15 @@ import (
 // dumpControl is one entry of the JSON "controls" array: a numbered link or
 // form control, with the number page view shows.
 type dumpControl struct {
-	N       int            `json:"n"`
-	Type    string         `json:"type"`
-	Label   string         `json:"label"`
-	URL     string         `json:"url,omitempty"`
-	Value   string         `json:"value,omitempty"`
-	Checked bool           `json:"checked,omitempty"`
-	Options []dumpOption   `json:"options,omitempty"`
-	Hidden  bool           `json:"hidden,omitempty"`
-	field   *browser.Field // nil for links and unknown controls
+	N       int           `json:"n"`
+	Type    string        `json:"type"`
+	Label   string        `json:"label"`
+	URL     string        `json:"url,omitempty"`
+	Value   string        `json:"value,omitempty"`
+	Checked bool          `json:"checked,omitempty"`
+	Options []dumpOption  `json:"options,omitempty"`
+	Hidden  bool          `json:"hidden,omitempty"`
+	field   *engine.Field // nil for links and unknown controls
 }
 
 type dumpOption struct {
@@ -38,8 +38,8 @@ type dumpOption struct {
 
 // pageControls lists res's numbered links and controls. Controls take their
 // type, value and options from the fields captured with the page.
-func pageControls(res *reader.Result, fields []browser.Field) []dumpControl {
-	bySel := make(map[string]*browser.Field, len(fields))
+func pageControls(res *reader.Result, fields []engine.Field) []dumpControl {
+	bySel := make(map[string]*engine.Field, len(fields))
 	for i := range fields {
 		bySel[fields[i].Selector] = &fields[i]
 	}
@@ -233,7 +233,7 @@ func actionErr(code int, a doAction, format string, args ...any) error {
 // runActions applies acts to the live page p, which b loaded, and returns
 // the page after the last one. Numbers refer to page view of the page as it
 // is when each action runs, the same numbers -controls prints.
-func runActions(ctx context.Context, b *browser.Browser, p *browser.Page, acts []doAction, width int, timeout, settle, waitLogin time.Duration, rule siterules.Rule, da *dumpAuth) (*browser.Page, error) {
+func runActions(ctx context.Context, b engine.Session, p *engine.Page, acts []doAction, width int, timeout, settle, waitLogin time.Duration, rule siterules.Rule, da *dumpAuth) (*engine.Page, error) {
 	fresh := true // p reflects the live page
 	var controls []dumpControl
 	view := func() error {
@@ -254,10 +254,15 @@ func runActions(ctx context.Context, b *browser.Browser, p *browser.Page, acts [
 	if err := view(); err != nil {
 		return nil, err
 	}
+	forms, hasForms := b.(engine.Forms)
+	waiter, hasWaiter := b.(engine.Waiter)
 	for i, a := range acts {
+		if (a.verb == "wait" || a.verb == "waitnav") && !hasWaiter {
+			return nil, actionErr(2, a, "this engine cannot wait for page changes")
+		}
 		if a.verb == "wait" {
-			if err := b.WaitFor(ctx, a.arg, timeout); err != nil {
-				if errors.Is(err, browser.ErrBadSelector) {
+			if err := waiter.WaitFor(ctx, a.arg, timeout); err != nil {
+				if errors.Is(err, engine.ErrBadSelector) {
 					return nil, actionErr(2, a, "%v", err)
 				}
 				return nil, actionErr(3, a, "%v", err)
@@ -269,12 +274,12 @@ func runActions(ctx context.Context, b *browser.Browser, p *browser.Page, acts [
 			// Wait for a sign-in page to go on by itself, such as an Okta
 			// push page after approval, or for a popup to open or close.
 			d := cmp.Or(a.dur, waitLogin, defaultWaitLogin)
-			change, err := b.WaitNavigation(ctx, d)
+			change, err := waiter.WaitNavigation(ctx, d)
 			if err != nil {
 				return nil, actionErr(3, a, "%v", err)
 			}
-			var np *browser.Page
-			if change == browser.TabChanged {
+			var np *engine.Page
+			if change == engine.TabChanged {
 				np, err = b.Snapshot(ctx, timeout, settle)
 			} else {
 				np, err = b.Capture(ctx, settle)
@@ -310,7 +315,7 @@ func runActions(ctx context.Context, b *browser.Browser, p *browser.Page, acts [
 			if a.verb != "click" {
 				return nil, actionErr(2, a, "%d is a link; only click works on links", a.n)
 			}
-			np, err := b.Load(ctx, c.URL, timeout, settle)
+			np, err := b.LoadWaitFor(ctx, c.URL, timeout, settle, "")
 			if aerr := da.err(); aerr != nil {
 				return nil, aerr
 			}
@@ -328,6 +333,9 @@ func runActions(ctx context.Context, b *browser.Browser, p *browser.Page, acts [
 				return nil, actionErr(3, a, "%v", err)
 			}
 			continue
+		}
+		if !hasForms {
+			return nil, actionErr(2, a, "this engine does not support form controls")
 		}
 		if c.field == nil {
 			return nil, actionErr(3, a, "control %d was not captured; try again", a.n)
@@ -375,14 +383,14 @@ func runActions(ctx context.Context, b *browser.Browser, p *browser.Page, acts [
 			submit = true
 		}
 		// Rescan, like page view, so the action uses current values.
-		live, err := ui.LiveControl(ctx, b, *f)
+		live, err := ui.LiveControl(ctx, forms, *f)
 		if err != nil {
 			return nil, actionErr(3, a, "%v", err)
 		}
 		if submit {
-			err = b.Submit(ctx, live.Origin, live)
+			err = forms.Submit(ctx, live.Origin, live)
 		} else {
-			err = ui.ApplyControl(ctx, b, live, value, false, activate, option)
+			err = ui.ApplyControl(ctx, forms, live, value, false, activate, option)
 		}
 		if err != nil {
 			// Do not relay page errors: they may quote typed text.
@@ -416,7 +424,7 @@ func runActions(ctx context.Context, b *browser.Browser, p *browser.Page, acts [
 }
 
 // pickOption finds an enabled option by value, else by label.
-func pickOption(opts []browser.Option, want string) (string, bool) {
+func pickOption(opts []engine.Option, want string) (string, bool) {
 	for _, byLabel := range []bool{false, true} {
 		for _, o := range opts {
 			if o.Disabled {

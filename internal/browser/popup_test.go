@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/internal/chrometest"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/idptest"
 )
 
@@ -24,7 +25,7 @@ func (l *eventLog) add(e Event) {
 	l.mu.Unlock()
 }
 
-func (l *eventLog) has(k EventKind) (Event, bool) {
+func (l *eventLog) has(k engine.EventKind) (Event, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, e := range l.evs {
@@ -35,7 +36,7 @@ func (l *eventLog) has(k EventKind) (Event, bool) {
 	return Event{}, false
 }
 
-func (l *eventLog) wait(t *testing.T, k EventKind) Event {
+func (l *eventLog) wait(t *testing.T, k engine.EventKind) Event {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
@@ -268,19 +269,6 @@ func TestAppScheme(t *testing.T) {
 	} {
 		if got := appScheme(raw); got != want {
 			t.Errorf("appScheme(%q) = %v", raw, got)
-		}
-	}
-}
-
-func TestAppLinkLabel(t *testing.T) {
-	for raw, want := range map[string]string{
-		"com-okta-authenticator:/deviceChallenge?x=1":         "com-okta-authenticator:/deviceChallenge",
-		"okta-verify://login.example.com/path?token=abc#frag": "okta-verify://login.example.com",
-		"msauth:" + strings.Repeat("a", 60) + "?code=1":       "msauth:" + strings.Repeat("a", 40),
-		"x-app:bad\x1b[31mtext":                               "x-app:bad[31mtext",
-	} {
-		if got := AppLinkLabel(raw); got != want {
-			t.Errorf("AppLinkLabel(%q) = %q, want %q", raw, got, want)
 		}
 	}
 }

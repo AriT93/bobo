@@ -30,6 +30,7 @@ func TestCarapaceSpec(t *testing.T) {
 	for _, want := range []string{
 		"name: bobo\n",
 		`    format: ["plain", "md", "html", "org"]`,
+		`    engine: ["chrome"]`,
 		`    secrets-provider: ["1password", "keepassxc", "keepassxc-cli", "bitwarden", "pass", "gopass", "auto"]`,
 		`    config: ["$files"]`,
 		`  positionalany: ["$files"]`,

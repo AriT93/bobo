@@ -29,87 +29,9 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/pagedoc"
 )
-
-// Options configures the Chromium process.
-type Options struct {
-	TabID     uint64
-	Documents docs.Options
-	// AllowHeavyResources disables default blocking of Chromium image, media
-	// and font requests. It does not affect bobo's own inline image fetching.
-	AllowHeavyResources bool
-	// ExecPath is the Chromium/Chrome binary. Empty means auto-detect.
-	ExecPath string
-	// NoSandbox passes --no-sandbox (needed when running as root).
-	NoSandbox bool
-	// UserAgent overrides the default headless user agent when non-empty.
-	UserAgent string
-	// ProfileDir keeps cookies and storage between runs. Empty means an
-	// ephemeral profile that is deleted on exit. Use ResolveProfile.
-	ProfileDir string
-	// Log receives chromedp diagnostics. Nil discards them, which keeps
-	// stray output from corrupting the terminal UI.
-	Log io.Writer
-	// Auth answers HTTP authentication challenges. Nil cancels them.
-	Auth AuthHandler
-	// AuthBlocked is told about challenges refused without a prompt (see
-	// OnAuthBlocked). Only used together with Auth.
-	AuthBlocked func(AuthChallenge)
-	// LocalAccess lists origin patterns, such as "https://*.okta.com",
-	// that may reach services on this computer (Okta FastPass). Empty
-	// allows none unless the user approves one (AllowLocalAccess).
-	LocalAccess []string
-	// OnEvent is told about popups, app links and blocked local access. It is called from a
-	// browser goroutine and must not block for long. Nil drops events.
-	OnEvent func(Event)
-
-	extraFlags []chromedp.ExecAllocatorOption // tests only
-}
-
-// Page is the post-script state of a loaded page.
-type Page struct {
-	Fields          []Field // Controls bound to the captured document; passwords carry no value.
-	URL             string  // final URL after redirects
-	Title           string
-	HTML            string // serialized DOM after scripts ran
-	ServedSource    string // main document response body before scripts ran
-	ServedCaptured  bool
-	ServedTruncated bool
-	ResponseHeaders map[string]string // safe main document response headers
-	ViewSource      bool
-	// Elapsed is the time from navigation start to DOM capture.
-	Elapsed time.Duration
-	// HTTPStatus is the status of the main document response; 0 if unknown.
-	HTTPStatus int
-	// Settled reports that the DOM-stability wait ended because the DOM was
-	// stable, not because the settle window expired. True when a WaitFor
-	// selector matched.
-	Settled bool
-	// ClientNavigated reports a URL change made through the History API
-	// while Snapshot waited for an action result without a document load.
-	ClientNavigated bool
-	// Doc describes a Markdown, Org or other converted document; HTML holds
-	// the converted page. The zero value is a web page.
-	Doc docs.Info
-	// FetchedAt records the time of the capture, even when read from disk.
-	FetchedAt time.Time
-	Cached    bool
-	// CacheExcluded marks captures from private sessions or browser actions.
-	CacheExcluded bool
-}
-
-// ErrBadSelector marks a WaitFor selector that is not valid CSS.
-var ErrBadSelector = errors.New("invalid CSS selector")
-
-// WaitForError reports that the WaitFor selector never matched.
-type WaitForError struct {
-	Selector string
-	Timeout  time.Duration
-}
-
-func (e *WaitForError) Error() string {
-	return fmt.Sprintf("selector %q did not appear within %s", e.Selector, e.Timeout)
-}
 
 // Browser is a live headless Chromium with one reusable tab.
 type Browser struct {
@@ -391,7 +313,7 @@ func newLogger(opts Options) *log.Logger {
 
 // execAllocatorOptions builds the Chromium launch options for opts and
 // returns them with the binary path that will be used ("" if none found).
-func execAllocatorOptions(opts Options) ([]chromedp.ExecAllocatorOption, string) {
+func execAllocatorOptions(opts Options, extra ...chromedp.ExecAllocatorOption) ([]chromedp.ExecAllocatorOption, string) {
 	execPath := chromeExecPath(opts)
 	ua := opts.UserAgent
 	if ua == "" {
@@ -413,7 +335,7 @@ func execAllocatorOptions(opts Options) ([]chromedp.ExecAllocatorOption, string)
 	if opts.NoSandbox {
 		allocOpts = append(allocOpts, chromedp.NoSandbox)
 	}
-	allocOpts = append(allocOpts, opts.extraFlags...)
+	allocOpts = append(allocOpts, extra...)
 	return allocOpts, execPath
 }
 
@@ -425,7 +347,10 @@ func chromeExecPath(opts Options) string {
 }
 
 // New starts Chromium and opens the tab. It blocks until the browser is up.
-func New(opts Options) (*Browser, error) {
+func New(opts Options) (*Browser, error) { return newBrowser(opts) }
+
+// newBrowser is New with extra launch flags, which only tests pass.
+func newBrowser(opts Options, extra ...chromedp.ExecAllocatorOption) (*Browser, error) {
 	if err := checkSandbox(opts); err != nil {
 		return nil, err
 	}
@@ -443,7 +368,7 @@ func New(opts Options) (*Browser, error) {
 		opts.TabID = 1
 	}
 	logger := newLogger(opts)
-	allocOpts, execPath := execAllocatorOptions(opts)
+	allocOpts, execPath := execAllocatorOptions(opts, extra...)
 
 	allocCtx, cancelAlloc := chromedp.NewExecAllocator(context.Background(), allocOpts...)
 	tab, cancelTab := chromedp.NewContext(allocCtx,
@@ -503,7 +428,15 @@ func New(opts Options) (*Browser, error) {
 // NewTab creates another target in the same Chromium browser context. It
 // shares cookies and storage with b, while keeping navigation and watchers
 // isolated to the new target.
-func (b *Browser) NewTab(tabID uint64) (*Browser, error) {
+func (b *Browser) NewTab(tabID uint64) (engine.Session, error) {
+	child, err := b.newTab(tabID)
+	if err != nil {
+		return nil, err // not child: a nil *Browser is a non-nil Session
+	}
+	return child, nil
+}
+
+func (b *Browser) newTab(tabID uint64) (*Browser, error) {
 	if b == nil || b.tab == nil {
 		return nil, errors.New("browser is closed")
 	}
@@ -624,7 +557,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 	if u, err := neturl.Parse(url); err == nil && u.User != nil {
 		b.private.Store(true)
 	}
-	if p, ok, err := LocalDocumentWithOptions(ctx, url, b.docOptions()); ok {
+	if p, ok, err := pagedoc.Local(ctx, url, b.docOptions()); ok {
 		return p, err
 	}
 	start := time.Now()
@@ -656,7 +589,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 				return nil, err
 			}
 			if r.kind == docs.Image {
-				p, err := imagePage(r.body, u, r.media)
+				p, err := pagedoc.Image(r.body, u, r.media)
 				if p != nil {
 					p.HTTPStatus = r.status
 					p.Elapsed = time.Since(start)
@@ -666,7 +599,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 				}
 				return p, err
 			}
-			p, err := convertStream(ctx, r.kind, u, bytes.NewReader(r.body), b.docOptions(), start, r.status)
+			p, err := pagedoc.ConvertStream(ctx, r.kind, u, bytes.NewReader(r.body), b.docOptions(), start, r.status)
 			if p != nil {
 				p.CacheExcluded = b.Private() || u.User != nil
 				p.ServedCaptured = true
