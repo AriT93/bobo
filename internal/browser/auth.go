@@ -68,8 +68,8 @@ func (b *Browser) enableFetch() error {
 		if b.fetchErr != nil {
 			return
 		}
-		yes := true
-		_, b.fetchErr = chromedp.Call(b.tab, fetch.Enable, fetch.EnableParams{HandleAuthRequests: &yes})
+		handleAuth := !b.lightpanda
+		_, b.fetchErr = chromedp.Call(b.tab, fetch.Enable, fetch.EnableParams{HandleAuthRequests: &handleAuth})
 	})
 	return b.fetchErr
 }
@@ -77,6 +77,13 @@ func (b *Browser) enableFetch() error {
 // resume fails heavy resources before network access and continues everything
 // else, including documents, stylesheets, scripts and XHR/fetch.
 func (b *Browser) resume(e *fetch.EventRequestPaused) {
+	if b.lightpanda && e.Request != nil {
+		u, err := url.Parse(e.Request.URL)
+		if err != nil || u.User != nil || u.Scheme == "file" {
+			_, _ = chromedp.Call(b.tab, fetch.FailRequest, fetch.FailRequestParams{RequestID: e.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
+			return
+		}
+	}
 	if e.ResourceType == network.ResourceTypeDocument && b.isMainFrame(e.FrameID) && e.Request != nil {
 		// A script can submit a form during a normal navigation. A redirect
 		// back to a GET still belongs to that private browser session.
