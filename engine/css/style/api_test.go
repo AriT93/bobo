@@ -132,3 +132,8 @@ func BenchmarkStyleDocument(b *testing.B) {
 	}
 	b.ReportMetric(float64(len(all)), "elements")
 }
+
+func TestColorMix(t *testing.T) {
+	run(t, "mix", `<style>div { color: red } p { color: color-mix(in srgb, currentcolor, blue); background-color: color-mix(in srgb, red 25%, white) }</style><div><p id=a></p></div>`,
+		Options{}, []want{{"a", "background-color", "color(srgb 1 0.75 0.75)"}, {"a", "color", "color(srgb 0.5 0 0.5)"}})
+}

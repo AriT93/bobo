@@ -389,6 +389,17 @@ func (p *pass) value(prop *property.Property, v property.Value) property.Value {
 	dark := p.e.env.Dark && id != schemeID && hasWord(p.out.Value(p.schemeFirst(id)), "dark")
 	c := converter{lengths: &lengths, percent: percent, dark: dark, base: p.e.opts.BaseURL,
 		positive: !slices.ContainsFunc(signed, func(s string) bool { return strings.HasPrefix(prop.Name, s) })}
+	if hasFunction(v, "color-mix") {
+		// In color itself currentcolor is the parent's color.
+		current := p.fromParent(colorID)
+		if id != colorID {
+			p.longhand(colorID)
+			current = p.out.Value(colorID)
+		}
+		if len(current) == 1 && current[0].Kind == property.ColorValue {
+			c.current = current[0].Color
+		}
+	}
 	out := c.convert(v)
 	out = positions(prop, out)
 
@@ -426,6 +437,15 @@ func hasWord(v property.Value, w string) bool {
 	return false
 }
 
+func hasFunction(v property.Value, name string) bool {
+	for _, it := range v {
+		if it.Kind == property.Function && (it.Str == name || hasFunction(it.Args, name)) {
+			return true
+		}
+	}
+	return false
+}
+
 // relative reports whether v uses a unit that ends in suffix.
 func relative(v property.Value, suffix string) bool {
 	for _, it := range v {
@@ -447,6 +467,8 @@ type converter struct {
 	dark     bool
 	positive bool
 	base     func(string) string
+	// current stands for currentcolor inside color-mix().
+	current *property.Color
 }
 
 // convert makes lengths absolute, folds math and resolves keyword colors.
@@ -501,6 +523,13 @@ func (c *converter) convert(v property.Value) property.Value {
 		case property.Function:
 			if it.Str == "color-mix" {
 				it.Args = c.convert(it.Args)
+				if c.current != nil {
+					for i, a := range it.Args {
+						if a.Kind == property.ColorValue && a.Color.IsCurrent() {
+							it.Args[i].Color = c.current
+						}
+					}
+				}
 				if m, ok := property.MixColors(it.Args); ok {
 					it = property.Item{Kind: property.ColorValue, Color: m}
 				}

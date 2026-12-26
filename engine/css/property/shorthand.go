@@ -940,7 +940,7 @@ func serializeFont(s set) string {
 	var out []string
 	for _, n := range []string{"font-style", "font-variant-caps", "font-weight", "font-stretch"} {
 		v := get(n)
-		if v == "normal" {
+		if v == "normal" || n == "font-weight" && v == "400" {
 			continue
 		}
 		if n == "font-variant-caps" && v != "small-caps" || n == "font-stretch" && strings.HasSuffix(v, "%") {
