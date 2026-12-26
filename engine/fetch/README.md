@@ -23,12 +23,17 @@ The limit counts serialized entries. The memory index holds the same
 entries as the disk store.
 
 For web requests copy the initiating document's Response.AddressSpace
-to Request.InitiatorAddressSpace. Only AddressLocal permits access to
-the document's own origin without a grant. This exception ends at the
-first cross-origin hop. The zero value, AddressUnknown, is strict.
-Use the document's recorded address space even if its hostname later
-resolves differently. Direct HTTP responses report the connected peer.
-Proxy responses, cache hits and non-network loads report unknown.
+to Request.InitiatorAddressSpace. There are two local spaces, loopback and
+local network. A loopback document may reach both. A local network
+document may reach the local network, not loopback. Public and unknown
+documents may reach neither without a grant. The zero value,
+AddressUnknown, is strict. Each redirect limits the request to the space
+of the server that sent it, so a redirect through a public server ends
+the access. The space comes from the connected address, never the
+hostname, so DNS rebinding gains nothing. Use the document's recorded
+address space even if its hostname later resolves differently. Direct
+HTTP responses report the connected peer. Proxy responses, cache hits and
+non-network loads report unknown.
 
 LocalAccess takes exact HTTP(S) origins or a wildcard for subdomains,
 such as https://*.example.org. Grants apply to the initiating origin

@@ -80,8 +80,8 @@ type Request struct {
 
 	initiatorOrigin string
 	tainted         bool
-	targetLocal     bool
-	guard           string // origin of the last guarded redirect
+	pinned          AddressSpace // where this hop was sent
+	guard           string       // origin of the last guarded redirect
 }
 
 // Response owns Body. Close it even when the status is an HTTP error.
@@ -299,6 +299,7 @@ func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
 		if r.TopLevelSite != Site(r.URL) {
 			r.CrossSite = true
 		}
+		r.pinned = AddressUnknown
 		res, err := c.httpFetch(ctx, &r)
 		if err != nil {
 			return nil, failure(ctx, err)
@@ -318,11 +319,16 @@ func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
 			if hops == 20 {
 				return nil, ErrRedirect
 			}
-			if r.GuardRedirects {
-				local := res.AddressSpace == AddressLocal || res.AddressSpace == AddressUnknown && r.targetLocal
-				if !local {
-					r.guard = r.URL.Origin()
-				}
+			// The redirecting server chose the target, so the request has
+			// no more reach than it does. A proxy hides the peer; the
+			// address the request was sent to stands in.
+			hop := res.AddressSpace
+			if hop == AddressUnknown {
+				hop = r.pinned
+			}
+			r.InitiatorAddressSpace = min(r.InitiatorAddressSpace, hop)
+			if r.GuardRedirects && hop < AddressLocal {
+				r.guard = r.URL.Origin()
 			}
 			if err := redirect(&r, res); err != nil {
 				return nil, err

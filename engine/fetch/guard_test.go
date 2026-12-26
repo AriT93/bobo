@@ -84,3 +84,30 @@ func TestAuthAttempts(t *testing.T) {
 		t.Fatal(res.Status, seen)
 	}
 }
+
+// A redirect through a public or network server limits a loopback page to
+// that server's reach.
+func TestRedirectLosesReach(t *testing.T) {
+	var reached int
+	inner := server(t, func(w http.ResponseWriter, r *http.Request) { reached++ })
+	outer := server(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", inner.URL)
+		w.WriteHeader(307)
+	})
+	proxy, err := neturl.Parse(outer.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := New(Config{Proxy: func(r *http.Request) (*neturl.URL, error) {
+		if r.URL.Hostname() != "127.0.0.1" {
+			return proxy, nil
+		}
+		return nil, nil
+	}})
+	for _, via := range []string{"http://8.8.8.8/", "http://10.0.0.1/"} {
+		reject(t, c, Request{URL: parse(t, via), Origin: "http://127.0.0.1:1", InitiatorAddressSpace: AddressLoopback, Mode: Navigate}, ErrBlocked)
+	}
+	if reached != 0 {
+		t.Fatal("loopback reached", reached)
+	}
+}

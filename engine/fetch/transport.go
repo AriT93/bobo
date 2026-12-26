@@ -84,7 +84,11 @@ func (c *Client) localRule(r *Request, conn Connection) string {
 	if r.guard != "" && !c.granted(r.guard) {
 		return r.guard
 	}
-	if conn.Origin == "" || r.InitiatorAddressSpace == AddressLocal && !r.tainted && r.URL.Origin() == conn.Origin || c.granted(conn.Origin) {
+	need := AddressLocal
+	if loopbackTarget(conn.Host, conn.IP) {
+		need = AddressLoopback
+	}
+	if conn.Origin == "" || r.InitiatorAddressSpace >= need || c.granted(conn.Origin) {
 		return ""
 	}
 	return conn.Origin
@@ -113,7 +117,7 @@ func (c *Client) resolve(ctx context.Context, r *Request, host string, proxy boo
 		return nil, failure(ctx, ErrBlocked)
 	}
 	if !proxy {
-		r.targetLocal = local(host, allowed[0])
+		r.pinned = space(allowed[0])
 	}
 	return allowed, nil
 }
@@ -236,7 +240,7 @@ func (c *Client) send(ctx context.Context, r *Request, method string, h http.Hea
 // determines the document's address space.
 func roundTrip(tr *http.Transport, req *http.Request, r *Request) (*Response, error) {
 	ctx := req.Context()
-	var space atomic.Uint32
+	var peerSpace atomic.Uint32
 	if tr.Proxy == nil {
 		trace := &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
 			peer, ok := info.Conn.RemoteAddr().(*net.TCPAddr)
@@ -244,11 +248,7 @@ func roundTrip(tr *http.Transport, req *http.Request, r *Request) (*Response, er
 				return
 			}
 			addr := peer.AddrPort().Addr()
-			if local(req.URL.Hostname(), addr) {
-				space.Store(uint32(AddressLocal))
-			} else {
-				space.Store(uint32(AddressPublic))
-			}
+			peerSpace.Store(uint32(space(addr)))
 		}}
 		req = req.WithContext(httptrace.WithClientTrace(ctx, trace))
 	}
@@ -256,5 +256,5 @@ func roundTrip(tr *http.Transport, req *http.Request, r *Request) (*Response, er
 	if err != nil {
 		return nil, failure(ctx, ErrNetwork)
 	}
-	return &Response{AddressSpace: AddressSpace(space.Load()), URL: r.URL, Status: resp.StatusCode, Header: resp.Header, Body: resp.Body}, nil
+	return &Response{AddressSpace: AddressSpace(peerSpace.Load()), URL: r.URL, Status: resp.StatusCode, Header: resp.Header, Body: resp.Body}, nil
 }
