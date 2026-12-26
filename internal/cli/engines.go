@@ -9,7 +9,7 @@ import (
 
 // engines lists the web engines in this binary. Other packages see only
 // internal/engine. Tests add fakes.
-var engines = engine.Registry{browser.Backend()}
+var engines = engine.Registry{browser.Backend(), browser.Lightpanda()}
 
 // unsupported reports a feature that the chosen engine lacks.
 func unsupported(b engine.Backend, feature string) error {
