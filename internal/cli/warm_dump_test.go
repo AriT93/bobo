@@ -126,6 +126,8 @@ func TestWarmDumpMatchesPrivateBrowser(t *testing.T) {
 		{"-wait-for", "p[", srv.URL + "/one"},
 	}
 	for _, c := range cases {
+		// See TestWarmControlsMatchPrivate: settled must not depend on load.
+		c = append([]string{"-settle", "2s"}, c...)
 		wOut, wErr, wE := dumpBoth(t, c...)
 		pOut, pErr, pE := dumpBoth(t, append([]string{"-no-serve"}, c...)...)
 		if norm(wOut) != norm(pOut) || norm(wErr) != norm(pErr) || exitCode(wE) != exitCode(pE) || (wE == nil) != (pE == nil) {

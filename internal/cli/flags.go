@@ -160,7 +160,7 @@ func parseOptions(args []string) (options, error) {
 		pagesArg     = flag.String("pages", "", "with -dump on a PDF, extract pages N or N-M")
 		width        = flag.Int("width", 80, "maximum text width")
 		engineName   = flag.String("engine", engine.Default, "web engine: "+strings.Join(engines.Names(), ", "))
-		chrome       = flag.String("chrome", "", "Chromium/Chrome binary (default: auto-detect, or $BOBO_CHROME)")
+		chrome       = flag.String("chrome", "", "browser binary for the selected engine (Chrome also checks $BOBO_CHROME)")
 		search       = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
 		noSandbox    = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
 		yankMarkers  = flag.Bool("yank-markers", false, "keep numbered link markers when yanking a visual selection")

@@ -7,6 +7,12 @@ default.
 |---|---|---|
 | `chrome` | Any site, sign-ins, apps built by scripts | Chrome or Chromium |
 | `http` | Static pages, documentation, simple forms, machines with no browser | Nothing |
+| `lightpanda` | Experimental. Public pages only | Lightpanda 1.0.11 on PATH |
+
+`lightpanda` always blocks this computer and the local network, even for an
+address you type. It has no profiles, local access grants, HTTP sign-in,
+forms, popups, live pages or `-serve`. See
+[Experimental Lightpanda](guide.md#experimental-lightpanda).
 
 ```
 bobo -engine http https://example.com/

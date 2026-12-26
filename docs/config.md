@@ -24,7 +24,7 @@ keeps this copy of it in sync:
 
 [general]
 terminal_status = true # report load and resume state to supporting terminals
-engine = "chrome"      # web engine: chrome or http; -engine
+engine = "chrome"      # web engine: chrome, http or lightpanda (experimental); -engine
 images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
 colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
 width = 80             # maximum text width; -width
@@ -149,7 +149,7 @@ directory.
 | Key | Type | Default | Flag | Environment | Meaning |
 |---|---|---|---|---|---|
 | `home` | string | `"home:"` | none | none | Start page and destination of `gh`. Accepts an internal URL, website, or path. |
-| `engine` | string | `"chrome"` | `-engine` | none | Web engine that loads pages. `chrome` (Chrome or Chromium), or `http`, which runs no JavaScript and needs no browser. See [engines.md](engines.md). An unknown name is an error that lists the valid ones. |
+| `engine` | string | `"chrome"` | `-engine` | none | Web engine that loads pages. `chrome` uses Chrome or Chromium. `http` runs no JavaScript and needs no browser. `lightpanda` is experimental and requires Lightpanda on PATH; leave `profile` and `sso.local_access` empty with it. See [engines.md](engines.md). An unknown name is an error that lists the valid ones. |
 | `images` | string | `"auto"` | `-images` | `BOBO_IMAGES` | Inline images: `auto`, `on` or `off`. `auto` probes for Kitty graphics. Kitty uploads are fitted to the pane width and capped at 4 MiB each. For Rex on iOS/iPad over a remote host, use `-images off` because its Kitty graphics rendering can show artefacts or fail. |
 | `colors` | string | `"auto"` | `-colors` | `BOBO_COLORS` | Color depth: `auto`, `truecolor`, `256`, `16` or `none`. |
 | `width` | integer | `80` | `-width` | none | Maximum text width. Must be positive. |

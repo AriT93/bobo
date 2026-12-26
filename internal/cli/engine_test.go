@@ -37,7 +37,7 @@ func wantUsage(t *testing.T, err error, text string) {
 
 func TestEngineSetting(t *testing.T) {
 	resetUI(t)
-	const unknown = `unknown engine "netscape"; valid engines: chrome, http`
+	unknown := `unknown engine "netscape"; valid engines: ` + strings.Join(engines.Names(), ", ")
 	_, _, err := runCapture(t, "-config", "none", "-engine", "netscape", "-print-config")
 	wantUsage(t, err, "-engine: "+unknown)
 	path := writeConfig(t, "[general]\nengine = \"netscape\"\n")

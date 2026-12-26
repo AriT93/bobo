@@ -186,8 +186,8 @@ isolated environment.
 - [docs/keys.md](docs/keys.md): the default key bindings.
 - [docs/config.md](docs/config.md): the config file and environment
   variables.
-- [docs/engines.md](docs/engines.md): the `chrome` and `http` engines, and
-  when to use `-engine http`.
+- [docs/engines.md](docs/engines.md): the `chrome`, `http` and `lightpanda`
+  engines, and when to use each.
 - [docs/agents.md](docs/agents.md): `-dump`, JSON fields and exit codes
   for scripts and coding agents.
 - [docs/release.md](docs/release.md): release steps and Homebrew tap notes.

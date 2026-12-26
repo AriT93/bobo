@@ -1,0 +1,116 @@
+# Conformance scoreboard
+
+Pinned upstream test suites run against the engine parts bobo uses or may use.
+The committed baseline records how many tests pass. A check fails when that
+number drops, and also when it rises until the gain is recorded. So it can only
+go up.
+
+| Suite | Tests | Against | CI |
+|---|---|---|---|
+| `wpt-tree-construction` | WPT `html/syntax/parsing/resources/*.dat` | `golang.org/x/net/html` | every push |
+| `wpt-url-parse`, `-setters`, `-toascii` | WPT `url/resources/*.json` | `engine/url` | every push |
+| `test262`, `test262-core` | test262 `test/` | QuickJS (`modernc.org/libquickjs`) | path filtered or manual |
+
+`test262-core` is `test262` without intl402 and Temporal.
+
+The code is in `internal/conformance`. Nothing in it is part of a release.
+
+## Run
+
+```sh
+go run ./internal/tools/conformance            # WPT suites
+cd internal/conformance/quickjs && go run -mod=mod .   # test262
+```
+
+The first run fetches the pinned commits with a shallow, sparse `git fetch`.
+They go to `bobo-conformance` in the user cache directory, or to
+`$CONFORMANCE_CACHE`. The commit is verified, and a modified checkout is
+rejected.
+
+Both commands take these flags:
+
+| Flag | Effect |
+|---|---|
+| `-check` | fail if the results differ from the baseline |
+| `-update` | write the results to the baseline |
+| `-v` | print each failure and why |
+| `-path SUBSTRING` | only matching test files or IDs (repeatable) |
+| `-feature NAME` | only test262 tests with the feature (repeatable) |
+| `-skip-feature NAME` | leave out test262 tests with the feature (repeatable) |
+| `-workers N` | parallel test262 tests (default: CPU count) |
+| `-timeout D` | limit for one test262 test (default: 30s) |
+
+A filtered run only reports. It cannot check or update.
+The WPT command also takes `-url-adapter NAME`.
+
+## Baseline
+
+`internal/conformance/baseline.json` holds suite, commit, passed and total.
+`internal/conformance/expected/` lists the tests that fail, one per line.
+
+`-check` fails when:
+
+- a pass count drops,
+- a total or a pinned commit differs from the baseline,
+- a test fails that is not on the list, which catches a regression that new
+  passes would hide in the count, or
+- a test on the list passes. The gain has to be recorded before it counts.
+
+For an improvement, the message gives the command to run. Commit what it
+writes. After any update, read the diff of `expected/`: an added line is a test
+that stopped passing.
+
+Tests in `internal/conformance/varies.txt` give different results on different
+platforms. They always count as failing, so the baseline is the same
+everywhere. Add one only with the reason.
+
+## Counting
+
+A test262 file is one test. It passes only if it passes in every mode it must
+run in: sloppy and strict, or one of them when its flags say so. Negative tests
+must fail in the stated phase with the stated error type. A timeout or an
+engine panic is a failure.
+
+The QuickJS adapter follows
+[ADR 0001](adr/0001-javascript-runtime.md). Each test gets its own runtime with
+a 256 MiB memory limit and the runner's time limit. It has ES and JSON modules
+and the `$262` host object, including agents. No test is skipped.
+
+The URL suites compare the properties each test lists, including
+`searchParams`.
+
+Each `.dat` test runs once, with scripting enabled unless it says
+`#script-off`.
+
+## Update a pinned commit
+
+1. Change the commit in `internal/conformance/pins.go`.
+2. Run both commands with `-update`.
+3. Commit the pins, the baseline and the expected lists together.
+
+## Add a URL parser
+
+Add a file to `internal/conformance/wpt` that implements `URLParser`, and
+`URLSetter` if it has setters. Register it from `init`:
+
+```go
+func init() { registerURL("name", parser{}) }
+```
+
+Run with `-update` to add its entries. `whatwg.go` is an example.
+
+## Add a JavaScript engine
+
+Implement `conformance.JSEngine` and write a `main` that calls
+`conformance.RunTest262`, as `internal/conformance/quickjs` does. Give an engine
+with its own dependencies its own module, so they stay out of bobo's `go.mod`.
+Return `conformance.ErrUnsupported` for missing features, and `*JSError` for
+errors thrown by the code under test. Add a CI step for it.
+
+## Add a suite
+
+1. Pin its repository in `pins.go`.
+2. Return a `conformance.Report` from it, with a suite name of the form
+   `suite/implementation` and a single-line ID per test.
+3. Call it from a command that uses `conformance.Main`.
+4. Test the runner with small hand-written fixtures. Do not commit suite files.
