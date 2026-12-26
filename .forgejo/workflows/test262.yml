@@ -1,0 +1,30 @@
+# test262 takes a few minutes, so it runs only when the runner, the adapter,
+# the pins or the baseline change, or by hand. See docs/conformance.md.
+name: test262
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'internal/conformance/**'
+      - '.forgejo/workflows/test262.yml'
+  workflow_dispatch:
+
+env:
+  GO_VERSION: '1.27.5'
+
+jobs:
+  test262:
+    runs-on: linux-amd64
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: go version
+      - name: Check test262 results
+        working-directory: internal/conformance/quickjs
+        run: go run -mod=mod . -check

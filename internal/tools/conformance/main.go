@@ -1,0 +1,22 @@
+// Command conformance runs the WPT suites and compares them with the baseline
+// in internal/conformance. It is a development tool and is not released.
+// docs/conformance.md describes it.
+package main
+
+import (
+	"flag"
+
+	"github.com/AriT93/bobo/internal/conformance"
+	"github.com/AriT93/bobo/internal/conformance/wpt"
+)
+
+func main() {
+	adapter := flag.String("url-adapter", "", "run only the URL adapter `name` (default: all)")
+	conformance.Main("go run ./internal/tools/conformance -update", func(o conformance.Options) ([]conformance.Report, error) {
+		dir, err := conformance.WPT.Fetch(o.Cache)
+		if err != nil {
+			return nil, err
+		}
+		return wpt.Run(dir, o.Filter, *adapter)
+	})
+}

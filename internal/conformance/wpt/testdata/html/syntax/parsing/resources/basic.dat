@@ -1,0 +1,43 @@
+#data
+<p a=2 b=1>x<template>y</template>
+#errors
+#document
+| <html>
+|   <head>
+|   <body>
+|     <p>
+|       a="2"
+|       b="1"
+|       "x"
+|       <template>
+|         content
+|           "y"
+
+#data
+<p>
+#errors
+#document
+| <html>
+|   <head>
+|   <body>
+|     <div>
+
+#data
+<g/><!--c-->
+#errors
+#document-fragment
+svg path
+#document
+| <svg g>
+| <!-- c -->
+
+#data
+<noscript><p></noscript>
+#errors
+#script-off
+#document
+| <html>
+|   <head>
+|     <noscript>
+|   <body>
+|     <p>
