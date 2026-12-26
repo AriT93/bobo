@@ -196,6 +196,9 @@ type Page struct {
 	// ClientNavigated reports a URL change made through the History API
 	// while Snapshot waited for an action result without a document load.
 	ClientNavigated bool
+	// NeedsScript reports that an engine which runs no script saw a page
+	// that looks built by scripts.
+	NeedsScript bool
 	// Doc describes a Markdown, Org or other converted document; HTML holds
 	// the converted page. The zero value is a web page.
 	Doc docs.Info
