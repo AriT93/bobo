@@ -899,7 +899,7 @@ fails with "No usable sandbox!".
 | `-controls` | With `-dump`, list numbered links and form controls. | [agents.md](agents.md#forms-and-controls) |
 | `-do ACTIONS` | With `-dump`, run actions on the page, then print it. | [agents.md](agents.md#forms-and-controls) |
 | `-dump` | Print the page to stdout. No TUI. | [agents.md](agents.md) |
-| `-engine NAME` | Web engine. `chrome`, the default, is the only one so far. | [config.md](config.md#general) |
+| `-engine NAME` | Web engine: `chrome`, the default, or `http`. See [engines.md](engines.md). | [config.md](config.md#general) |
 | `-format plain\|md\|html\|org` | With `-dump`, the output format. | [agents.md](agents.md) |
 | `-history` | Print history and exit. | [History](#history-and-resume) |
 | `-history-clear` | Delete history and exit. | [History](#history-and-resume) |

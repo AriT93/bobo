@@ -110,7 +110,10 @@ Building bobo needs Go 1.26 or later. Running it needs Chromium or Google
 Chrome; Chrome Headless Shell also works. bobo finds the browser by itself.
 Set @env{BOBO_CHROME} or pass @option{-chrome PATH} to choose one.
 @option{-engine NAME} or @code{engine} under @code{[general]} picks the web
-engine. @samp{chrome}, the default, is the only one so far.
+engine. @samp{chrome}, the default, needs the browser. @samp{http} fetches
+and parses pages itself. It needs no browser and runs no JavaScript, so it
+suits static pages and simple forms. It keeps its profile in
+@file{$XDG_STATE_HOME/bobo/http-profile}.
 
 Optional tools extend what bobo can read:
 
