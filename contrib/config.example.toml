@@ -5,7 +5,7 @@
 
 [general]
 terminal_status = true # report load and resume state to supporting terminals
-engine = "chrome"      # web engine; chrome is the only one so far; -engine
+engine = "chrome"      # web engine: chrome or http; -engine
 images = "auto"        # auto, on, or off; -images, $BOBO_IMAGES
 colors = "auto"        # auto, truecolor, 256, 16, or none; -colors, $BOBO_COLORS
 width = 80             # maximum text width; -width
