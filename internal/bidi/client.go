@@ -46,6 +46,7 @@ type Client struct {
 	next     uint64
 	pending  map[uint64]chan message
 	queues   map[*Queue]bool
+	shutdown func()
 	cleanup  func() error
 	workers  sync.WaitGroup
 	once     sync.Once
@@ -86,8 +87,13 @@ func (c *Client) stop(err error) {
 	}
 }
 
+func (c *Client) Done() <-chan struct{} { return c.done }
+
 func (c *Client) Close() error {
 	c.once.Do(func() {
+		if c.shutdown != nil {
+			c.shutdown()
+		}
 		c.stop(net.ErrClosed)
 		c.workers.Wait()
 		if c.cleanup != nil {
@@ -114,7 +120,8 @@ func (c *Client) write() {
 	}
 }
 
-const maxMessageSize = 128 << 20
+// A 100 MiB document grows by a third in a base64 BiDi response.
+const maxMessageSize = 136 << 20
 
 func (c *Client) read(source io.Reader) {
 	defer c.workers.Done()
