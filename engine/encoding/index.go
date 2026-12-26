@@ -204,7 +204,6 @@ func correctGB18030(dec []rune) {
 		{7686, 13, 0xe7f4}, {7775, 15, 0xe801}, {16525, 5, 0xe810}, {23767, 3, 0xe816},
 		{23794, 1, 0xe831}, {23804, 1, 0xe83b}, {23830, 1, 0xe855},
 	} {
-		// These replace nothing that x/text maps.
 		fill(run[0], run[1], rune(run[2]))
 	}
 	for p, r := range map[int]rune{
