@@ -143,6 +143,18 @@ func DefaultProfileDir() (string, error) {
 }
 
 func LaunchFirefox(ctx context.Context, exe, path string) (*Client, error) {
+	return launchFirefox(ctx, exe, path, true)
+}
+
+// LaunchVisible opens a desktop window on a bobo profile for sign-in.
+func LaunchVisible(ctx context.Context, exe, path string) (*Client, error) {
+	if path == "" {
+		return nil, errors.New("visible sign-in needs a persistent profile")
+	}
+	return launchFirefox(ctx, exe, path, false)
+}
+
+func launchFirefox(ctx context.Context, exe, path string, headless bool) (*Client, error) {
 	var err error
 	if exe == "" {
 		exe, err = FindFirefox()
@@ -185,7 +197,11 @@ func LaunchFirefox(ctx context.Context, exe, path string) (*Client, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.Command(exe, "--headless", "--no-remote", "--remote-debugging-port=0", "-profile", dir)
+	args := []string{"--no-remote", "--remote-debugging-port=0", "-profile", dir}
+	if headless {
+		args = append(args, "--headless")
+	}
+	cmd := exec.Command(exe, args...)
 	cmd.Env = procenv.WithoutNotionToken(cmd.Environ())
 	reader, writer, err := os.Pipe()
 	if err != nil {
