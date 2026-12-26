@@ -59,8 +59,9 @@ func local(host string, ip netip.Addr) bool {
 	case compatible.Contains(ip), nat64.Contains(ip):
 		return local("", netip.AddrFrom4([4]byte(b[12:])))
 	case nat64Local.Contains(ip):
-		// RFC 6052 splits the IPv4 address around the reserved octet at bit 64.
-		return local("", netip.AddrFrom4([4]byte{b[6], b[7], b[9], b[10]}))
+		// RFC 8215 lets a network choose any prefix length in here, so the
+		// position of the embedded address is unknown.
+		return true
 	case sixToFour.Contains(ip):
 		return local("", netip.AddrFrom4([4]byte(b[2:6])))
 	case teredo.Contains(ip):
