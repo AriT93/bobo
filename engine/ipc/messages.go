@@ -40,6 +40,11 @@ const (
 	SetCookie = "set_cookie" // CookieText
 	Navigate  = "navigate"   // event: Navigation
 
+	// Of popups, for bobo. See PagePopup.
+	PagePopup        = "page.popup"         // event: PagePopupParams
+	PagePopupIgnored = "page.popup_ignored" // event: PagePopupParams without a number
+	PageClosing      = "page.closing"       // event: PageID. window.close of a popup
+
 	Eval    = "eval"    // EvalParams with the source as body, Value
 	Ping    = "ping"    // nothing
 	Fetch   = "fetch"   // FetchParams and a body, FetchResult and a body
@@ -76,7 +81,10 @@ const (
 // PageOpenParams names the document. Its origin and address space come from
 // the response, in the broker. bobo picks a new number for the page, so that it
 // knows the page of an event that overtakes the reply.
+//
+// Popup opens the page of a popup. From and Navigation follow a navigation.
 type PageOpenParams struct {
+	Popup      uint64
 	Fresh      bool
 	Tab        uint64
 	From       uint64
@@ -108,6 +116,16 @@ type PageEvalParams struct {
 	Page    uint64 `json:"page"`
 	Name    string `json:"name"`
 	Timeout int64  `json:"timeout_ms,omitempty"`
+	// User tells that the user did what the script does. A popup needs that.
+	User bool `json:"user,omitempty"`
+}
+
+// PagePopupParams tells that a page opened a popup. PageOpenParams.Popup takes
+// its number.
+type PagePopupParams struct {
+	Page  uint64 `json:"page"`
+	Popup uint64 `json:"popup,omitempty"`
+	URL   string `json:"url"`
 }
 
 // PageMessage is a line on the console of a page.
@@ -134,6 +152,13 @@ type LoadParams struct {
 	ContentType string   `json:"content_type"`
 	Referrer    string   `json:"referrer,omitempty"`
 	Policies    []string `json:"policies,omitempty"` // Content-Security-Policy
+
+	// The rest is for documents that do not follow from their URL alone.
+	Origin   string `json:"origin,omitempty"`   // if it is not that of URL
+	Self     string `json:"self,omitempty"`     // the URL that 'self' in Policies is of
+	Base     string `json:"base,omitempty"`     // of an about:blank or srcdoc document
+	Insecure bool   `json:"insecure,omitempty"` // a document around it is not secure
+	Sandbox  uint16 `json:"sandbox,omitempty"`  // csp.Sandbox
 }
 
 // SettleParams asks to wait until the page has loaded and nothing changed for a
@@ -295,6 +320,7 @@ type Credentials struct {
 type PageNavigation struct {
 	Page, ID    uint64
 	URL, Method string
+	Popup       uint64 `json:",omitempty"` // one that the page opened, not opened by bobo yet
 }
 type AppLink struct {
 	Tab uint64
