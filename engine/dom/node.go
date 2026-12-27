@@ -132,7 +132,8 @@ type Node struct {
 	// Nonce is the cryptographic nonce of an element where it is not the
 	// attribute. Clones have it too.
 	Nonce *string
-	Info  *Info // of a document
+	slots *slotting // of shadow roots and slots
+	Info  *Info     // of a document
 	// childVersion changes with the node's children and attributes. On a
 	// document, version changes with any node it owns.
 	childVersion, version uint64
@@ -498,6 +499,7 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 	if len(nodes) == 0 && !replace {
 		return nil
 	}
+	n.slotsBefore(nodes, false)
 	prev := n.LastChild
 	if before != nil {
 		prev = before.PrevSibling
@@ -537,6 +539,7 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 
 // added runs what follows an insertion.
 func (n *Node) added(nodes []*Node) {
+	n.slotsAfter(nodes)
 	connect(n, nodes, true)
 	if n.DataAtom == atom.Script && len(nodes) > 0 {
 		if f := n.hooks().Children; f != nil {
@@ -561,6 +564,7 @@ func (n *Node) RemoveChild(c *Node) error {
 }
 func (n *Node) unlink(c *Node) {
 	n.removing(c)
+	n.slotsBefore([]*Node{c}, true)
 	prev, next := c.PrevSibling, c.NextSibling
 	if prev == nil {
 		n.FirstChild = next
@@ -739,6 +743,7 @@ func (n *Node) ReplaceAll(c *Node) error {
 		removed = append(removed, v)
 		n.unlink(v)
 	}
+	n.slotsBefore(added, false)
 	for _, v := range added {
 		v.adopt(n.Document())
 		v.treeVersion++

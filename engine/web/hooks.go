@@ -25,7 +25,8 @@ func (w *Window) hook(d *dom.Document) {
 				w.prepare(n, nil)
 			}
 		},
-		Created: w.created,
+		SlotsChanged: func() { w.slotsChanged(d) },
+		Created:      w.created,
 		Adopted: func(n *dom.Node, from *dom.Document) {
 			if from == nil || from.Info == nil || from.Info.Host == nil {
 				w.created(n) // by a parser

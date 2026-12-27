@@ -274,3 +274,40 @@ func TestLateCharset(t *testing.T) {
 		}
 	}
 }
+
+func TestSlotChange(t *testing.T) {
+	const src = `<!doctype html><body><div id=h><b slot=a>b</b></div><script>
+const root = h.attachShadow({mode: "open"})
+root.innerHTML = "<slot name=a></slot><slot></slot>"
+const [a, d] = root.children
+root.addEventListener("slotchange", e => log("change", e.target.name || "-", e.target.assignedNodes().map(n => n.nodeName).join("+")))
+const tick = () => new Promise(f => setTimeout(f))
+;(async () => {
+	await tick(); log("moves")
+	h.append(document.createElement("i"), document.createElement("u")); await tick()
+	h.lastChild.slot = "a"; await tick()
+	a.name = "z"; await tick()
+	a.name = "a"; await tick()
+	h.querySelector("i").remove(); await tick()
+	const first = document.createElement("slot"); first.name = "a"; root.prepend(first); await tick()
+	first.remove(); await tick()
+	d.append("fallback"); await tick()
+	log("done", h.firstChild.assignedSlot === a)
+})()</script>`
+	want := strings.Join([]string{
+		"change a B", "moves",
+		"change - I+U",
+		"change - I", "change a B+U",
+		"change z ",
+		"change a B+U",
+		"change - ",
+		"change a B+U", "change a ", // the new first slot, and the old one
+		"change a B+U",
+		"change - ",
+		"done true",
+	}, "\n")
+	p := open(t, nil, src, options_{}).settle()
+	if got := p.h.take(); got != want {
+		t.Errorf("got:\n%s", got)
+	}
+}
