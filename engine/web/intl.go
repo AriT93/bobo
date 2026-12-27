@@ -10,7 +10,6 @@ import (
 	"time"
 	_ "time/tzdata" // the sandbox may not let the process read the system's
 
-	"golang.org/x/text/collate"
 	"golang.org/x/text/feature/plural"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
@@ -26,7 +25,7 @@ var pluralForms = [...]string{plural.Other: "other", plural.Zero: "zero", plural
 	plural.Two: "two", plural.Few: "few", plural.Many: "many"}
 
 func (n *natives) intl() {
-	collators, zones := map[string]*collate.Collator{}, map[string]*time.Location{}
+	zones := map[string]*time.Location{}
 	text := func(name string, args int, f func(a []string) string) {
 		n.add(name, args, func(c *js.Call) (js.Value, error) {
 			a := make([]string, args)
@@ -81,31 +80,6 @@ func (n *natives) intl() {
 			w = 0
 		}
 		return pluralForms[rules.MatchPlural(language.Make(a[0]), i, v, w, f, t)]
-	})
-	// intlCompare(locale, sensitivity, numeric, a, b) is -1, 0 or 1.
-	text("intlCompare", 5, func(a []string) string {
-		key := a[0] + " " + a[1] + " " + a[2]
-		c := collators[key]
-		if c == nil {
-			var o []collate.Option
-			switch a[1] {
-			case "base":
-				o = append(o, collate.IgnoreCase, collate.IgnoreDiacritics, collate.IgnoreWidth)
-			case "accent":
-				o = append(o, collate.IgnoreCase, collate.IgnoreWidth)
-			case "case":
-				o = append(o, collate.IgnoreDiacritics)
-			}
-			if a[2] == "true" {
-				o = append(o, collate.Numeric)
-			}
-			if len(collators) >= maxCached {
-				clear(collators)
-			}
-			c = collate.New(language.Make(a[0]), o...)
-			collators[key] = c
-		}
-		return strconv.Itoa(c.CompareString(a[3], a[4]))
 	})
 	// intlZone(name, milliseconds) is the offset in minutes and the short name of
 	// a time zone at a moment, or "" for an unknown zone.

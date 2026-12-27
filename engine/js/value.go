@@ -382,3 +382,39 @@ func (rl *Realm) DetachArrayBuffer(v Value) error {
 	q.XJS_DetachArrayBuffer(rl.r.tls, rl.use(), rl.r.raw(v))
 	return nil
 }
+
+// NullishThis tells whether the receiver is undefined or null, without making
+// a Value of it.
+func (c *Call) NullishThis() bool { return simple(c.this).IsNullish() }
+
+// CompareStrings converts two arguments as ToString does, the one at i first,
+// where -1 is the receiver, and calls compare with their UTF-8. The strings are
+// those of the engine, not copies where they are ASCII: compare must not keep
+// them or use the realm. It makes no Values, for functions that are called
+// often.
+func (c *Call) CompareStrings(i, j int, compare func(a, b string) int) (int, error) {
+	rl := c.Realm
+	r, ctx := rl.r, rl.use()
+	arg := func(i int) raw {
+		switch {
+		case i < 0:
+			return c.this
+		case i < c.argc:
+			return *at[raw](c.argv + uintptr(i)*rawSize)
+		}
+		return rawUndefined
+	}
+	n := r.tls.Alloc(16)
+	defer r.tls.Free(16)
+	p := q.XJS_ToCStringLen2(r.tls, ctx, n, arg(i), 0)
+	if p == 0 {
+		return 0, rl.exception()
+	}
+	defer q.XJS_FreeCString(r.tls, ctx, p)
+	s := q.XJS_ToCStringLen2(r.tls, ctx, n+8, arg(j), 0)
+	if s == 0 {
+		return 0, rl.exception()
+	}
+	defer q.XJS_FreeCString(r.tls, ctx, s)
+	return compare(unsafe.String(at[byte](p), int(*at[q.Tsize_t](n))), unsafe.String(at[byte](s), int(*at[q.Tsize_t](n + 8)))), nil
+}
