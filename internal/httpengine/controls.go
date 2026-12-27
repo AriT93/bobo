@@ -188,7 +188,7 @@ func (d *document) fields() []engine.Field {
 	out := []engine.Field{}
 	for _, n := range x.controls {
 		typ := controlType(n)
-		if typ == "hidden" || typ == "file" || typ == "range" || typ == "color" {
+		if typ == "hidden" || typ == "range" || typ == "color" {
 			continue
 		}
 		form := -1
@@ -201,7 +201,9 @@ func (d *document) fields() []engine.Field {
 		if typ == "checkbox" || typ == "radio" {
 			f.Checked = d.checked(n)
 		}
-		if !credential(n) {
+		if typ == "file" { // listed, but this engine cannot send files
+			f.Accept, f.Multiple, f.WebkitDirectory = attr(n, "accept"), has(n, "multiple"), has(n, "webkitdirectory")
+		} else if !credential(n) {
 			if typ == "select" {
 				for _, o := range d.options(n) {
 					f.Options = append(f.Options, o.Option)
@@ -307,7 +309,9 @@ func (d *document) apply(n, c *html.Node) {
 		c.AppendChild(&html.Node{Type: html.TextNode, Data: v})
 	}
 	switch controlType(n) {
-	case "hidden", "file", "range", "color", "password", "submit", "button", "reset", "image":
+	case "hidden", "range", "color", "password", "submit", "button", "reset", "image":
+	case "file":
+		removeAttr(c, "value")
 	case "checkbox", "radio":
 		removeAttr(c, "checked")
 		if d.checked(n) {

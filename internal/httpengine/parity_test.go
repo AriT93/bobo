@@ -195,7 +195,7 @@ func TestFieldsMatch(t *testing.T) {
 <input type="password" name="p" value="secret-pw"><label>Note <textarea name="n">hi</textarea></label>
 <input name="token" value="secret-token"><input type="search" name="q" maxlength="12" placeholder="Find" value="v">
 <select name="s" aria-label="Pick"><option value="a">A</option><optgroup disabled><option>B</option></optgroup></select>
-<input type="file" name="f"><input type="hidden" name="h"><button>Send now</button>
+<input type="file" name="f" accept=".txt" multiple value="x"><input type="hidden" name="h"><button>Send now</button>
 <input type="checkbox" name="c" checked><input name="d" style="display: none"></form><input name="loose">`
 	got := map[string][]engine.Field{}
 	both(t, func(t *testing.T, open func(engine.Options) engine.Session) {
@@ -232,7 +232,8 @@ func TestFieldsMatch(t *testing.T) {
 		}
 		h.Options, c.Options = nil, nil
 		if h.MaxLength != c.MaxLength || h.Form != c.Form || h.Type != c.Type || h.Name != c.Name || h.Label != c.Label || h.Value != c.Value ||
-			h.Visible != c.Visible || h.Checked != c.Checked || h.Disabled != c.Disabled || h.Autocomplete != c.Autocomplete {
+			h.Visible != c.Visible || h.Checked != c.Checked || h.Disabled != c.Disabled || h.Autocomplete != c.Autocomplete ||
+			h.Accept != c.Accept || h.Multiple != c.Multiple || h.WebkitDirectory != c.WebkitDirectory {
 			t.Errorf("field %d\nhttp   %+v\nchrome %+v", i, h, c)
 		}
 	}
