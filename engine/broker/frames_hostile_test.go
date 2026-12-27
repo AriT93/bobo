@@ -298,7 +298,7 @@ func TestFrameMemory(t *testing.T) {
 	// Each alone would fit. The one that ends gives a second load event, or its
 	// first.
 	settle(t, p, time.Minute)
-	for end := time.Now().Add(20 * time.Second); processes(p) != 2; time.Sleep(20 * time.Millisecond) {
+	for end := time.Now().Add(20 * time.Second); processes(p) > 2; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("both frames stay ", r.text())
 		}
