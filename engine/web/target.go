@@ -197,7 +197,7 @@ func (w *Window) report(err error) {
 			e.value = v
 		}
 	}
-	w.reportEvent(e, describe(err))
+	w.reportEvent(e, Describe(err))
 }
 
 func (w *Window) reportEvent(e *errorEvent, text string) {

@@ -20,7 +20,14 @@ type xmlParser struct {
 	doc   *dom.Node
 	d     *xml.Decoder
 	at    *dom.Node
-	scope []map[string]string // prefix to namespace, one for each open element
+	scope []xmlns
+	depth int
+}
+
+// xmlns has the prefixes that the element at a depth declares.
+type xmlns struct {
+	depth int
+	m     map[string]string
 }
 
 func (p *xmlParser) lookup(prefix string) (string, bool) {
@@ -28,7 +35,7 @@ func (p *xmlParser) lookup(prefix string) (string, bool) {
 		return dom.XML, true
 	}
 	for i := len(p.scope) - 1; i >= 0; i-- {
-		if ns, ok := p.scope[i][prefix]; ok {
+		if ns, ok := p.scope[i].m[prefix]; ok {
 			return ns, ns != "" || prefix == ""
 		}
 	}
@@ -71,7 +78,10 @@ func (p *xmlParser) run() error {
 				return malformed("the end tag " + qualify(t.Name) + " does not match")
 			}
 			p.at = p.at.Parent
-			p.scope = p.scope[:len(p.scope)-1]
+			if k := len(p.scope) - 1; k >= 0 && p.scope[k].depth == p.depth {
+				p.scope = p.scope[:k]
+			}
+			p.depth--
 		case xml.CharData:
 			if p.at.Type == dom.DocumentNode {
 				if strings.Trim(string(t), " \t\r\n") != "" {
@@ -126,7 +136,9 @@ func (p *xmlParser) open(t xml.StartElement) error {
 			scope[key] = a.Value
 		}
 	}
-	p.scope = append(p.scope, scope)
+	if p.depth++; scope != nil {
+		p.scope = append(p.scope, xmlns{p.depth, scope})
+	}
 	ns, ok := p.lookup(t.Name.Space)
 	if !ok {
 		return malformed("the prefix " + t.Name.Space + " is not bound")
@@ -219,7 +231,8 @@ func (w *Window) parseXML(doc *dom.Node, s string) error {
 
 func (w *Window) parseXMLFragment(context *dom.Node, s string) (*dom.Node, error) {
 	f := context.CreateDocumentFragment()
-	p := &xmlParser{w: w, doc: context.Document(), d: w.xmlDecoder(s), at: f, scope: []map[string]string{{}}}
+	around := map[string]string{}
+	p := &xmlParser{w: w, doc: context.Document(), d: w.xmlDecoder(s), at: f, scope: []xmlns{{m: around}}}
 	for c := context; c != nil && c.Type == dom.ElementNode; c = c.Parent {
 		for _, a := range c.Attributes {
 			if a.Namespace == dom.XMLNS {
@@ -227,13 +240,13 @@ func (w *Window) parseXMLFragment(context *dom.Node, s string) (*dom.Node, error
 				if a.Prefix == "" {
 					key = ""
 				}
-				if _, ok := p.scope[0][key]; !ok {
-					p.scope[0][key] = a.Val
+				if _, ok := around[key]; !ok {
+					around[key] = a.Val
 				}
 			}
 		}
-		if _, ok := p.scope[0][c.Prefix]; !ok {
-			p.scope[0][c.Prefix] = c.NamespaceURI
+		if _, ok := around[c.Prefix]; !ok {
+			around[c.Prefix] = c.NamespaceURI
 		}
 	}
 	if err := p.run(); err != nil {

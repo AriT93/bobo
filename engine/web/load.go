@@ -62,7 +62,8 @@ func (p *Page) Load(s Source) <-chan struct{} {
 	w := p.w
 	done := make(chan struct{})
 	end := w.loop.Begin()
-	w.post(func() error {
+	// Before what the host asks for next.
+	w.loop.Post(js.SourceUser, func() error {
 		w.loaded = append(w.loaded, done)
 		kind, _, _ := strings.Cut(lower(s.ContentType), ";")
 		kind = strings.TrimSpace(kind)
@@ -126,7 +127,8 @@ func (l *docLoader) read(s Source, prefix string, end func()) {
 		}
 	}
 	if err != io.EOF && err != io.ErrUnexpectedEOF {
-		l.w.host.Console("error", "the document ended early: "+err.Error())
+		text := "the document ended early: " + err.Error()
+		l.w.loop.Post(js.SourceNetwork, func() error { l.w.host.Console("error", text); return nil })
 	}
 	out, _ = dec.Decode(out[:0], nil, false)
 	post(string(out), "", true)
@@ -585,3 +587,43 @@ func (p *Page) Document() *dom.Document { return p.w.doc.n }
 // Report shows an error that a script did not catch to the page and then to
 // the host.
 func (p *Page) Report(err error) { p.w.report(err) }
+
+// Settle waits until the document has loaded and is quiet: the loop has nothing
+// to do for a while, or it goes on without requests and without changing the
+// document, like a clock that nobody sees. It returns false when ctx ends.
+func (p *Page) Settle(ctx context.Context, loaded <-chan struct{}, quiet time.Duration) bool {
+	select {
+	case <-loaded:
+	case <-ctx.Done():
+		return false
+	}
+	var version uint64
+	since := time.Now()
+	tick := time.NewTicker(max(quiet/10, 5*time.Millisecond))
+	defer tick.Stop()
+	for {
+		if p.Loop.Idle(2*quiet) >= quiet/4 {
+			return true
+		}
+		select {
+		case <-tick.C:
+		case <-ctx.Done():
+			return false
+		}
+		if p.Loop.Idle(2*quiet) > 0 {
+			continue // a look at the version would end that
+		}
+		c := make(chan uint64, 1)
+		p.Loop.Post(js.SourceUser, func() error { c <- p.w.doc.n.Version(); return nil })
+		select {
+		case v := <-c:
+			if v != version || p.Loop.Waiting() {
+				version, since = v, time.Now()
+			} else if time.Since(since) >= quiet {
+				return true
+			}
+		case <-ctx.Done():
+			return false
+		}
+	}
+}

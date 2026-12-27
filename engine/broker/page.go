@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/AriT93/bobo/engine/content"
+	"github.com/AriT93/bobo/engine/csp"
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/sandbox"
@@ -28,6 +29,13 @@ type Page struct {
 	url    *url.URL
 	origin string
 	space  fetch.AddressSpace
+
+	policies csp.List
+	status   int
+	content  ipc.LoadParams
+	body     io.ReadCloser   // of the document
+	ctx      context.Context // ends with the page
+	cancel   context.CancelFunc
 
 	conn    *ipc.Conn
 	sandbox string
@@ -123,6 +131,7 @@ func (p *Page) start(ctx context.Context) error {
 	default:
 		p.sandbox = clean(d.Sandbox)
 		go p.run()
+		go p.send()
 		return nil
 	}
 	if ctx.Err() != nil {
@@ -166,6 +175,7 @@ func (p *Page) finish(err error, other string) {
 	}
 	p.proc.Kill()
 	p.fail(p.diagnose(p.proc.Wait(), other))
+	p.cancel()
 	p.b.forget(p)
 	close(p.done)
 }
@@ -297,7 +307,26 @@ func (p *Page) Eval(ctx context.Context, name, source string) (ipc.Value, error)
 }
 
 func (p *Page) event(method string, params json.RawMessage) error {
-	if method != ipc.Console {
+	switch method {
+	case ipc.Console:
+	case ipc.Navigate:
+		var n ipc.Navigation
+		if err := ipc.Decode(params, &n); err != nil {
+			return err
+		}
+		if n.Method != "GET" && n.Method != "POST" {
+			return ipc.Violation("navigation method")
+		}
+		u, err := url.Parse(n.URL, p.url)
+		if err != nil || u.Protocol() != "http:" && u.Protocol() != "https:" {
+			return nil // nowhere that a page may lead to
+		}
+		n.URL = u.Href()
+		if p.b.config.OnNavigate != nil {
+			p.b.config.OnNavigate(p, n)
+		}
+		return nil
+	default:
 		return ipc.Violationf("event %.40q", method)
 	}
 	var m ipc.ConsoleMessage
@@ -316,10 +345,27 @@ func (p *Page) event(method string, params json.RawMessage) error {
 }
 
 func (p *Page) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
-	if method != ipc.Fetch {
-		return nil, nil, ipc.Violationf("request %.40q", method)
+	switch method {
+	case ipc.Fetch:
+		return p.fetch(ctx, params, body)
+	case ipc.Cookie, ipc.SetCookie:
+		var c ipc.CookieText
+		if method == ipc.SetCookie {
+			if err := ipc.Decode(params, &c); err != nil {
+				return nil, nil, err
+			}
+		}
+		if p.origin == "null" {
+			return ipc.CookieText{}, nil, nil
+		}
+		jar := p.b.config.Client.Jar()
+		if method == ipc.SetCookie {
+			jar.SetDocumentCookie(p.url, c.Text, p.cookies()) // the page is not told about a bad one
+			return nil, nil, nil
+		}
+		return ipc.CookieText{Text: jar.DocumentCookie(p.url, p.cookies())}, nil, nil
 	}
-	return p.fetch(ctx, params, body)
+	return nil, nil, ipc.Violationf("request %.40q", method)
 }
 
 // tail keeps the start of what a process writes to its error output.

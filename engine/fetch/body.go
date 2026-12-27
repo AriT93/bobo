@@ -202,10 +202,14 @@ func (c *Client) finish(ctx context.Context, r *Request, res *Response) (*Respon
 			res.Body.Close()
 			return nil, err
 		}
-		res.Body.Close()
 		if r.Integrity != "" {
+			res.Body.Close()
 			return nil, ErrIntegrity
 		}
+		if r.ScriptBody {
+			return opaqueScript(res)
+		}
+		res.Body.Close()
 		return hidden(Opaque), nil
 	}
 	if r.Integrity != "" {
@@ -231,6 +235,23 @@ func (c *Client) finish(ctx context.Context, r *Request, res *Response) (*Respon
 	res.Header.Del("Set-Cookie")
 	res.Header.Del("Set-Cookie2")
 	return res, nil
+}
+
+// opaqueScript lets the body of a script from elsewhere through.
+func opaqueScript(res *Response) (*Response, error) {
+	m := res.MIME
+	if m == "" {
+		m = mediaType(res.Header.Get("Content-Type"))
+	}
+	if !javascript(m) {
+		for _, no := range []string{"html", "json", "xml", "pdf", "zip", "gzip", "multipart", "protobuf", "msword", "octet-stream"} {
+			if strings.Contains(m, no) {
+				res.Body.Close()
+				return nil, ErrBlocked
+			}
+		}
+	}
+	return &Response{Type: Opaque, Status: res.Status, MIME: m, Header: http.Header{"Content-Type": res.Header.Values("Content-Type")}, Body: res.Body}, nil
 }
 
 func mediaType(s string) string {

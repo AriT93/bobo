@@ -63,7 +63,7 @@ type Options struct {
 	JS   js.Options // Loader, OnError and OnRejection are set by New
 	Loop js.LoopOptions
 	// Setup adds to the realm before the first script. It may be nil.
-	Setup     func(*js.Realm) error
+	Setup     func(*Page) error
 	UserAgent string
 	Languages []string
 }
@@ -120,7 +120,7 @@ func New(opt Options) (*Page, error) {
 			return err
 		}
 		if opt.Setup != nil {
-			return opt.Setup(rl)
+			return opt.Setup(p)
 		}
 		return nil
 	})
@@ -208,8 +208,8 @@ func notSupported(what string) error {
 	return idl.NewDOMException("NotSupportedError", "%s is not supported", what)
 }
 
-// describe is the text of an error for people.
-func describe(err error) string {
+// Describe is the text of an error for people.
+func Describe(err error) string {
 	var e *js.Exception
 	if errors.As(err, &e) && e.Stack != "" {
 		return e.Error() + "\n" + strings.TrimRight(e.Stack, "\n")

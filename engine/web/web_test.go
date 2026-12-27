@@ -88,7 +88,8 @@ func open(t testing.TB, h *host, src string, o options_) *page {
 	}
 	p, err := New(Options{Host: h, JS: js.Options{StressGC: o.stress, OnPanic: func(v any, stack []byte) { t.Errorf("panic: %v\n%s", v, stack) }},
 		Loop: js.LoopOptions{TaskLimit: o.limit},
-		Setup: func(rl *js.Realm) error {
+		Setup: func(p *Page) error {
+			rl := p.Realm
 			f, err := rl.NewFunction("log", 0, func(c *js.Call) (js.Value, error) {
 				var out []string
 				for i := range c.Len() {
