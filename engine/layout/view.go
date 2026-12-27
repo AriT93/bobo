@@ -230,7 +230,7 @@ func (v *View) sync() error {
 		v.sheets = nil
 		v.sheetsDirty = true
 	}
-	refs := v.sheets
+	var refs []Sheet
 	if v.opts.Sheets == nil {
 		refs = v.collect()
 	} else {
