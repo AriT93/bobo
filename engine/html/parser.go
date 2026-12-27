@@ -178,7 +178,6 @@ func (p *Parser) run() (Status, error) {
 		}
 		if p.script != nil {
 			if p.scripting && !p.fragment && len(p.templateStack) == 0 {
-				p.flushText()
 				return Paused, nil
 			}
 			p.script = nil
@@ -190,7 +189,7 @@ func (p *Parser) run() (Status, error) {
 			}
 		}
 	}
-	p.flushText()
+	p.textNodes = nil
 	if p.err == nil {
 		p.fillSelections()
 	}
@@ -201,13 +200,6 @@ func (p *Parser) run() (Status, error) {
 	p.pending = nil
 	return Done, p.err
 }
-func (p *parser) flushText() {
-	for n, b := range p.textNodes {
-		n.Data = string(b)
-	}
-	p.textNodes = nil
-}
-
 // Parse consumes UTF-8, resuming scripts without executing them.
 func Parse(r io.Reader, opts Options) (*dom.Document, error) {
 	p := NewParser(opts)

@@ -68,7 +68,7 @@ type parser struct {
 	context *Node
 	// textNodes holds buffers for TextNodes that have had multiple text
 	// tokens coalesced into them.
-	textNodes map[*Node][]byte
+	textNodes map[*Node]*strings.Builder
 }
 
 func (p *parser) top() *Node {
@@ -355,16 +355,21 @@ func (p *parser) addText(text string) {
 	p.addChild(p.doc.CreateTextNode(text))
 }
 
+// appendText adds to a text node through a builder, so that text arriving in
+// many tokens is copied once and is always in the node.
 func (p *parser) appendText(n *Node, text string) {
-	if p.textNodes == nil {
-		p.textNodes = make(map[*Node][]byte)
+	b := p.textNodes[n]
+	// A script may have changed the node since.
+	if b == nil || b.String() != n.Data {
+		if p.textNodes == nil {
+			p.textNodes = make(map[*Node]*strings.Builder)
+		}
+		b = &strings.Builder{}
+		b.WriteString(n.Data)
+		p.textNodes[n] = b
 	}
-	b, ok := p.textNodes[n]
-	if !ok {
-		b = []byte(n.Data)
-		n.Data = ""
-	}
-	p.textNodes[n] = append(b, text...)
+	b.WriteString(text)
+	n.Data = b.String()
 }
 
 func sameAttributes(attrs, sorted []Attribute) bool {

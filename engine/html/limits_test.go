@@ -254,3 +254,23 @@ func FuzzParse(f *testing.F) {
 		}
 	})
 }
+
+// Text is in the tree as soon as it is parsed, and a script may change it.
+func TestTextBetweenChunks(t *testing.T) {
+	p := NewParser(Options{})
+	feed := func(s, want string) *dom.Node {
+		t.Helper()
+		if _, err := p.Feed([]byte(s)); err != nil {
+			t.Fatal(err)
+		}
+		n := p.Document().GetElementsByTagName("p").Item(0).FirstChild
+		if n.Data != want {
+			t.Errorf("after %q: %q, want %q", s, n.Data, want)
+		}
+		return n
+	}
+	feed("<p>a</x>", "a")
+	n := feed("b</x>", "ab")
+	n.SetTextContent("changed ")
+	feed("c</x>", "changed c")
+}
