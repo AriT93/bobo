@@ -2,6 +2,7 @@ package web
 
 import (
 	"github.com/AriT93/bobo/engine/css/selector"
+	"math"
 	"strings"
 
 	"github.com/AriT93/bobo/engine/dom"
@@ -495,6 +496,35 @@ func (w *Window) States(n *dom.Node, is selector.State) selector.State {
 		case atom.Dialog:
 			c := stateOf(n)
 			set(selector.StateModal, c != nil && c.modal)
+		}
+		switch n.DataAtom {
+		case atom.Form, atom.Fieldset, atom.Input, atom.Button, atom.Select, atom.Textarea:
+			valid, invalid, user := w.validityStates(n)
+			set(selector.StateValid, valid)
+			set(selector.StateInvalid, invalid)
+			set(selector.StateUserValid, user && valid)
+			set(selector.StateUserInvalid, user && invalid)
+		}
+		if n.DataAtom == atom.Input || n.DataAtom == atom.Textarea {
+			if is&selector.StatePlaceholderShown != 0 || n.HasAttributeNS("", "placeholder") {
+				shown := n.HasAttributeNS("", "placeholder") && controlValue(n) == ""
+				if n.DataAtom == atom.Input {
+					switch inputType(n) {
+					case "text", "search", "url", "tel", "email", "password", "number":
+					default:
+						shown = false
+					}
+				}
+				set(selector.StatePlaceholderShown, shown)
+			}
+			if _, ok := scales[inputType(n)]; ok && n.DataAtom == atom.Input {
+				f := w.obj(n).(based).base()
+				if lo, hi := limits(n, inputType(n)); f.WillValidate() && (!math.IsNaN(lo) || !math.IsNaN(hi)) {
+					out := f.flaws()&(rangeUnderflow|rangeOverflow) != 0
+					set(selector.StateInRange, !out)
+					set(selector.StateOutOfRange, out)
+				}
+			}
 		}
 		if strings.Contains(n.Data, "-") {
 			b, ok := n.Wrapper.(based)

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -47,6 +48,11 @@ type Page struct {
 	sandbox string
 	stderr  tail
 	done    chan struct{} // closed when the process has ended
+
+	navigations bucket // used by the reading loop only
+	sockets     sockets
+
+	kept atomic.Int32 // requests that may outlive the page
 
 	mu   sync.Mutex
 	proc *sandbox.Process
@@ -326,18 +332,11 @@ func (p *Page) event(method string, params json.RawMessage) error {
 		if err := ipc.Decode(params, &n); err != nil {
 			return err
 		}
-		if n.Method != "GET" && n.Method != "POST" {
-			return ipc.Violation("navigation method")
+		if err := checkNavigation(n); err != nil {
+			return err
 		}
-		if n.Method == "POST" {
-			if n.ContentType == "" {
-				n.ContentType = "application/x-www-form-urlencoded"
-			}
-			if n.ContentType != "application/x-www-form-urlencoded" && n.ContentType != "text/plain" {
-				return ipc.Violation("navigation content type")
-			}
-		} else if n.Body != "" || n.ContentType != "" {
-			return ipc.Violation("navigation body")
+		if !p.navigations.take() {
+			return nil
 		}
 		u, err := url.Parse(n.URL, p.url)
 		if err != nil || u.Protocol() != "http:" && u.Protocol() != "https:" {
@@ -370,6 +369,10 @@ func (p *Page) handle(ctx context.Context, method string, params json.RawMessage
 	switch method {
 	case ipc.Fetch:
 		return p.fetch(ctx, params, body)
+	case ipc.SocketOpen:
+		return p.openSocket(ctx, params)
+	case ipc.SocketSend:
+		return p.sendSocket(params, body)
 	case ipc.Cookie, ipc.SetCookie:
 		var c ipc.CookieText
 		if method == ipc.SetCookie {

@@ -1,0 +1,26 @@
+html/webappapis/structured-clone/structured-clone-cross-realm-method.html
+html/webappapis/structured-clone/structured-clone.any.js: A subclass instance will be received as its closest transferable superclass
+html/webappapis/structured-clone/structured-clone.any.js: Array FileList object, FileList empty
+html/webappapis/structured-clone/structured-clone.any.js: Array ImageBitmap object, ImageBitmap 1x1 transparent black
+html/webappapis/structured-clone/structured-clone.any.js: Array ImageBitmap object, ImageBitmap 1x1 transparent non-black
+html/webappapis/structured-clone/structured-clone.any.js: Array ImageData object, ImageData 1x1 non-transparent non-black
+html/webappapis/structured-clone/structured-clone.any.js: Array ImageData object, ImageData 1x1 transparent black
+html/webappapis/structured-clone/structured-clone.any.js: FileList empty
+html/webappapis/structured-clone/structured-clone.any.js: Growable SharedArrayBuffer
+html/webappapis/structured-clone/structured-clone.any.js: ImageBitmap
+html/webappapis/structured-clone/structured-clone.any.js: ImageBitmap 1x1 non-transparent non-black
+html/webappapis/structured-clone/structured-clone.any.js: ImageBitmap 1x1 transparent black
+html/webappapis/structured-clone/structured-clone.any.js: ImageData 1x1 non-transparent non-black
+html/webappapis/structured-clone/structured-clone.any.js: ImageData 1x1 transparent black
+html/webappapis/structured-clone/structured-clone.any.js: Length-tracking DataView is transferable
+html/webappapis/structured-clone/structured-clone.any.js: Length-tracking TypedArray is transferable
+html/webappapis/structured-clone/structured-clone.any.js: Object FileList object, FileList empty
+html/webappapis/structured-clone/structured-clone.any.js: Object ImageBitmap object, ImageBitmap 1x1 transparent black
+html/webappapis/structured-clone/structured-clone.any.js: Object ImageBitmap object, ImageBitmap 1x1 transparent non-black
+html/webappapis/structured-clone/structured-clone.any.js: Object ImageData object, ImageData 1x1 non-transparent non-black
+html/webappapis/structured-clone/structured-clone.any.js: Object ImageData object, ImageData 1x1 transparent black
+html/webappapis/structured-clone/structured-clone.any.js: OffscreenCanvas
+html/webappapis/structured-clone/structured-clone.any.js: Resizable ArrayBuffer
+html/webappapis/structured-clone/structured-clone.any.js: Resizable ArrayBuffer is transferable
+html/webappapis/structured-clone/structured-clone.any.js: Serializing OOB TypedArray throws
+html/webappapis/structured-clone/structured-clone.any.js: Transferring OOB TypedArray throws

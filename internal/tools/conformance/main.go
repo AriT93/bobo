@@ -19,7 +19,11 @@ func main() {
 			if err != nil {
 				return nil, err
 			}
-			return wpt.Pages(dir, o.Filter, *only)
+			apis, err := conformance.WPTAPIs.Fetch(o.Cache)
+			if err != nil {
+				return nil, err
+			}
+			return wpt.Pages(dir, apis, o.Filter, *only)
 		}
 		if *only {
 			return pages()

@@ -142,8 +142,6 @@ func TestBrowserEngines(t *testing.T) {
 						switch tc.name {
 						case "popup", "ad", "nested":
 							t.Skip("window.open returns null")
-						case "loopback":
-							t.Skip("no WebSocket")
 						case "resources", "authBlocked":
 							t.Skip("images do not load")
 						case "fresh":

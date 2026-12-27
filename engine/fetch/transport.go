@@ -308,5 +308,10 @@ func roundTrip(tr *http.Transport, req *http.Request, r *Request) (*Response, er
 	if err != nil {
 		return nil, failure(ctx, ErrNetwork)
 	}
-	return &Response{AddressSpace: AddressSpace(peerSpace.Load()), URL: r.URL, Status: resp.StatusCode, Header: resp.Header, Body: resp.Body}, nil
+	return &Response{AddressSpace: AddressSpace(peerSpace.Load()), URL: r.URL, Status: resp.StatusCode, StatusText: reasonPhrase(resp), Header: resp.Header, Body: resp.Body}, nil
+}
+
+func reasonPhrase(r *http.Response) string {
+	_, text, _ := strings.Cut(r.Status, " ")
+	return text
 }

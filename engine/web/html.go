@@ -489,7 +489,12 @@ func (n *node) ShowModal() error {
 		return ex(dom.InvalidStateError)
 	}
 	n.set("open", "")
-	n.state().modal = true
+	s := n.state()
+	s.modal = true
+	if n.n.Document() == n.w.doc.n {
+		s.opener = n.w.doc.focused
+		n.w.autofocus(n.n)
+	}
 	return nil
 }
 func (n *node) Close(v idl.Optional[string]) error {
@@ -497,7 +502,14 @@ func (n *node) Close(v idl.Optional[string]) error {
 		return nil
 	}
 	n.n.RemoveAttributeNS("", "open")
-	n.state().modal = false
+	s := n.state()
+	s.modal = false
+	if o := s.opener; o != nil {
+		s.opener = nil
+		if o.Connected() && o.Document() == n.w.doc.n {
+			n.w.focus(o)
+		}
+	}
 	if v.Set {
 		n.state().value = v.Value
 	}

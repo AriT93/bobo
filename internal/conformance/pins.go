@@ -46,6 +46,14 @@ var (
 			"interfaces", "resources", "common", "html/resources", "domparsing", "custom-elements", "shadow-dom",
 			"html/infrastructure/urls", "webidl/ecmascript-binding"},
 	}
+	// WPTAPIs is the tests of the web APIs that load as a page.
+	WPTAPIs = Source{
+		Name:   "wpt-apis",
+		URL:    wptURL,
+		Commit: wptCommit,
+		Paths: []string{"fetch/api", "xhr", "FileAPI", "encoding", "html/webappapis", "webmessaging", "WebCryptoAPI",
+			"html/semantics/forms", "websockets", "eventsource", "resources", "common", "interfaces", "html/resources"},
+	}
 	Test262 = Source{
 		Name:   "test262",
 		URL:    "https://github.com/tc39/test262.git",

@@ -104,6 +104,7 @@ type Response struct {
 	URL          *url.URL
 	Redirected   bool
 	Status       int
+	StatusText   string // the reason phrase of a response from a server
 	Header       http.Header
 	Body         io.ReadCloser
 	MIME         string

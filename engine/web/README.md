@@ -32,6 +32,23 @@ html, err := p.Serialize(false)
 - CSS properties are named properties of a style, not 1000 accessors. This keeps
   the start of a page at about 1.5 ms and 0.8 MB of JavaScript heap.
 
+## Web APIs
+
+Fetch, streams, `Blob`, `FormData`, `XMLHttpRequest`, encodings, messaging,
+user timing, Web Crypto, `WebSocket` and `EventSource` are JavaScript in
+`jsapi/`, not IDL. Each module is compiled when a page first uses one of its
+globals, so they cost a page that uses none of them little. The host functions
+they call are in `webapi.go`, `crypto.go`, `submit.go` and `sockets.go`, and the
+functions that the modules keep are taken before the first script. Buffers are
+on the JavaScript heap and count toward its limit. A `Host` that also is a
+`SocketHost` does WebSocket connections.
+
+## Forms
+
+`form.go` has the state of controls, `values.go` typed values and constraint
+validation, `submit.go` the entry list and submission. A submission is a
+`Navigation` with the body and its content type, at most 128 KiB.
+
 ## Ownership
 
 - A node has one wrapper for as long as a script can reach its tree. A wrapper
@@ -63,6 +80,9 @@ window. Without it an element has no size, is visible, has the styles of its
 | a script file | 16 MiB |
 | modules | 5000 |
 | a storage area | 5 MiB |
+| a response read at once | 64 MiB |
+| `EventSource` objects open | 16; an event is at most 4 MiB |
+| WebSockets open | 32; a message at most 4 MiB, 16 MiB unsent |
 
 Trees and parsers use no recursion. Nodes count toward the memory limit of the
 runtime. A panic in a host function ends the script and is told to `OnPanic`.
@@ -78,13 +98,24 @@ response for requests, whatever happens here. It does not know `meta` policies.
 
 - No frames: an `iframe` has no window and does not load. `window.open` returns
   null. Style sheets and images do not load either and have no `sheet` or events.
-- No `XMLHttpRequest`, `Headers`, `Request`, `FormData`, `Blob`, `FileReader`,
-  `MessageChannel`, `WebSocket`, workers, or `Intl`.
-- `fetch` and `console` come from `engine/content`, which has a reduced form.
+- No workers or `Intl`.
+- Streams: no byte streams, `WritableStream`, `TransformStream` or `pipeTo`.
+  A response that is not read keeps its request open until it is collected.
+- `XMLHttpRequest` reports upload progress only at its end, and listeners on
+  `upload` do not force a preflight.
+- `blob:` URLs work in `fetch` and `XMLHttpRequest`, not as the address of a
+  script or module. A header value above U+007F is sent as UTF-8. The
+  `referrer` of a request is ignored.
+- Web Crypto has no Ed25519 or X25519. RSA keys have at most 4096 bits to
+  generate. `structuredClone` refuses objects with a `toStringTag` of their own.
+- WebSocket has no extensions, so no compression. `EventSource` sends
+  `Last-Event-ID` with a preflight when it goes to another origin.
+- Forms: file inputs are always empty. `tooLong` and `tooShort` are always false,
+  as there is no typing that they would judge, and so is `badInput`. A GET or
+  POST submission ignores `target`.
 - No CSS object model but for style declarations. No CSS and text modules.
 - `ResizeObserver` and `selection.modify` do nothing. `IntersectionObserver`
   answers once.
-- No constraint validation, so `:valid` and `:invalid` do not follow the state.
 - `slotchange` is never fired. Finding the slot of a node walks the shadow tree,
   so doing it for each insertion needs an index first.
 - No scoped custom element registries. Template contents belong to the document

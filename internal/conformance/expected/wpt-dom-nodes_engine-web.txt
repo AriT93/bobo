@@ -674,6 +674,7 @@ dom/nodes/Document-cloneNode-about-base-url.window.js: Clone of an about:blank d
 dom/nodes/Document-cloneNode-about-base-url.window.js: Clone of an about:blank document with a <base>
 dom/nodes/Document-cloneNode-about-base-url.window.js: Deep clone of an about:blank document
 dom/nodes/Document-cloneNode-about-base-url.window.js: Shallow clone of an about:blank document
+dom/nodes/Document-cloneNode-base-url.window.js
 dom/nodes/Document-cloneNode-base-url.window.js: Clone of a blob: URL document
 dom/nodes/Document-cloneNode-srcdoc-base-url.window.js
 dom/nodes/Document-cloneNode-srcdoc-base-url.window.js: A data: <base> in an about:srcdoc document and its clone falls back to the inherited base URL
@@ -706,7 +707,6 @@ dom/nodes/Document-contentType/contentType/contenttype_txt.html
 dom/nodes/Document-contentType/contentType/contenttype_txt.html: TXT document.contentType === 'text/plain'
 dom/nodes/Document-contentType/contentType/contenttype_xml.html
 dom/nodes/Document-contentType/contentType/contenttype_xml.html: XML document.contentType === 'application/xml'
-dom/nodes/Document-contentType/contentType/xhr_responseType_document.html: XHR - retrieve HTML document: document.contentType === 'application/xml'
 dom/nodes/Document-createElement-namespace.html
 dom/nodes/Document-createElement-namespace.html: Created element's namespace in bare_mathml.html
 dom/nodes/Document-createElement-namespace.html: Created element's namespace in bare_mathml.svg
@@ -1270,7 +1270,6 @@ dom/nodes/Document-insertion-mutated-in-unload.https.html: Document insertBefore
 dom/nodes/Document-insertion-mutated-in-unload.https.html: Document insertBefore() with a null child when an unload handler appends an element to the document
 dom/nodes/Document-insertion-mutated-in-unload.https.html: Document prepend() when an unload handler appends an element to the document
 dom/nodes/Document-insertion-mutated-in-unload.https.html: Document replaceChildren() when an unload handler appends an element to the document
-dom/nodes/Element-closest.html: Element.closest with context node 'test11' and selector ':invalid'
 dom/nodes/Element-firstElementChild-entity-xhtml.xhtml
 dom/nodes/Element-firstElementChild-entity.svg
 dom/nodes/Element-getElementsByTagName-change-document-HTMLNess.html: Element-getElementsByTagName-change-document-HTMLNess
@@ -1329,10 +1328,6 @@ dom/nodes/attr-realm-preserved-across-adoption-cases.html: style attribute added
 dom/nodes/attr-realm-preserved-across-adoption.html: Attribute takes the realm of the element's node document when it is added
 dom/nodes/attributes.html: Toggling element with inline style should make inline style disappear
 dom/nodes/create-element-realm-after-adoption.html
-dom/nodes/getElementById-namespaced-id.html: append a namespaced ID preserves ID lookup and form association
-dom/nodes/getElementById-namespaced-id.html: change a namespaced ID preserves ID lookup and form association
-dom/nodes/getElementById-namespaced-id.html: remove a namespaced ID preserves ID lookup and form association
-dom/nodes/getElementById-namespaced-id.html: replace a namespaced ID preserves ID lookup and form association
 dom/nodes/getElementsByClassName-31.htm
 dom/nodes/getElementsByClassName-31.htm: getElementsByClassName across documents
 dom/nodes/insertion-removing-steps/Node-append-meta-referrer-and-script-from-fragment.html
@@ -1472,10 +1467,7 @@ dom/nodes/moveBefore/moveBefore-into-display-none.html: moveBefore() into a disp
 dom/nodes/moveBefore/moveBefore-old-parent-removed-recalc.html: Removing old parent immediately after moveBefore() preserves style recalc invariants
 dom/nodes/moveBefore/moveBefore-parent-slot-changed-detach.html: ParentSlotChanged() eagerly detaches display:contents children
 dom/nodes/moveBefore/moveBefore-parent-slot-changed-detach.html: ParentSlotChanged() preserves scroll offset on eager kAtomicMove detach
-dom/nodes/moveBefore/moveBefore-radio-groups.html: A required radio moved into a group with a checked radio matches :valid
-dom/nodes/moveBefore/moveBefore-radio-groups.html: A required radio moved into a group without a checked radio matches :invalid
 dom/nodes/moveBefore/moveBefore-radio-groups.html: Moving a checked radio button into a shadow tree updates :indeterminate
-dom/nodes/moveBefore/moveBefore-radio-groups.html: Required radio group validity is updated when the checked radio moves to another tree
 dom/nodes/moveBefore/moveBefore-scroll-marker.html: moveBefore() on element with ::scroll-marker inside contain:strict updates scroller cleanly
 dom/nodes/moveBefore/moveBefore-scroll-offset-preserve.html: moveBefore() preserves scroll offset of descendant scroller inside moved wrapper
 dom/nodes/moveBefore/moveBefore-scroll-offset-preserve.html: moveBefore() preserves scroll offset of moved scroller

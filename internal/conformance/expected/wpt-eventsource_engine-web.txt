@@ -1,0 +1,82 @@
+eventsource/dedicated-worker/eventsource-close.htm: dedicated worker - EventSource: close()
+eventsource/dedicated-worker/eventsource-close2.htm: dedicated worker - EventSource created after: worker.close()
+eventsource/dedicated-worker/eventsource-constructor-non-same-origin.htm: dedicated worker - EventSource: constructor (act as if there is a network error) (about:blank)
+eventsource/dedicated-worker/eventsource-constructor-non-same-origin.htm: dedicated worker - EventSource: constructor (act as if there is a network error) (ftp://example.not/)
+eventsource/dedicated-worker/eventsource-constructor-non-same-origin.htm: dedicated worker - EventSource: constructor (act as if there is a network error) (javascript:alert('FAIL'))
+eventsource/dedicated-worker/eventsource-constructor-non-same-origin.htm: dedicated worker - EventSource: constructor (act as if there is a network error) (mailto:whatwg@awesome.example)
+eventsource/dedicated-worker/eventsource-onmessage.htm: dedicated worker - EventSource: onmessage
+eventsource/dedicated-worker/eventsource-onopen.htm: dedicated worker - EventSource: onopen (announcing the connection)
+eventsource/dedicated-worker/eventsource-prototype.htm: dedicated worker - EventSource: prototype et al
+eventsource/dedicated-worker/eventsource-url.htm: dedicated worker - EventSource: url
+eventsource/event-data.any.js
+eventsource/event-data.any.js: EventSource: lines and data parsing
+eventsource/eventsource-close.window.js: EventSource: close(), test events
+eventsource/eventsource-constructor-non-same-origin.window.js: EventSource: constructor (act as if there is a network error) (about:blank)
+eventsource/eventsource-constructor-non-same-origin.window.js: EventSource: constructor (act as if there is a network error) (ftp://example.not/)
+eventsource/eventsource-constructor-non-same-origin.window.js: EventSource: constructor (act as if there is a network error) (javascript:alert('FAIL'))
+eventsource/eventsource-constructor-non-same-origin.window.js: EventSource: constructor (act as if there is a network error) (mailto:whatwg@awesome.example)
+eventsource/eventsource-constructor-url-multi-window.htm
+eventsource/eventsource-constructor-url-multi-window.htm: EventSource: resolving URLs
+eventsource/eventsource-cross-origin-redirect-origin.any.js: MessageEvent.origin is the origin of the final URL after a cross-origin redirect
+eventsource/eventsource-cross-origin.window.js
+eventsource/eventsource-cross-origin.window.js: EventSource: cross-origin No allow-origin should fail
+eventsource/eventsource-cross-origin.window.js: EventSource: cross-origin allow-origin: http://example.org should fail
+eventsource/eventsource-cross-origin.window.js: EventSource: cross-origin allow-origin:'' should fail
+eventsource/eventsource-cross-origin.window.js: EventSource: cross-origin basic use
+eventsource/eventsource-cross-origin.window.js: EventSource: cross-origin redirect use
+eventsource/eventsource-cross-origin.window.js: EventSource: cross-origin redirect use recon
+eventsource/eventsource-onmessage-realm.htm: the MessageEvent must be created in the Realm of the EventSource
+eventsource/eventsource-reconnect.window.js
+eventsource/eventsource-reconnect.window.js: EventSource: reconnection 200
+eventsource/eventsource-reconnect.window.js: EventSource: reconnection, test reconnection events
+eventsource/eventsource-request-cancellation.window.js: EventSource: request cancellation
+eventsource/format-bom-2.any.js: EventSource: Double BOM
+eventsource/format-bom-split.any.js
+eventsource/format-bom-split.any.js: EventSource: byte order mark split across chunks
+eventsource/format-bom.any.js: EventSource: BOM
+eventsource/format-field-id-2.any.js
+eventsource/format-field-id-2.any.js: EventSource: Last-Event-ID (2)
+eventsource/format-field-id-3.window.js
+eventsource/format-field-id-3.window.js: EventSource: lastEventId persists
+eventsource/format-field-id-3.window.js: EventSource: lastEventId resets
+eventsource/format-field-id-3.window.js: EventSource: lastEventId resets (id without colon)
+eventsource/format-field-id-null.window.js
+eventsource/format-field-id-null.window.js: EventSource: id field set to %00%00
+eventsource/format-field-id-null.window.js: EventSource: id field set to %00x
+eventsource/format-field-id-null.window.js: EventSource: id field set to %20%00
+eventsource/format-field-id-null.window.js: EventSource: id field set to x%00
+eventsource/format-field-id-null.window.js: EventSource: id field set to x%00x
+eventsource/format-field-id-redirect.any.js
+eventsource/format-field-id-redirect.any.js: EventSource: Last-Event-ID after redirect
+eventsource/format-field-id.any.js
+eventsource/format-field-id.any.js: EventSource: Last-Event-ID
+eventsource/last-event-id-reset.any.js
+eventsource/last-event-id-reset.any.js: An empty id field clears the Last-Event-ID header on the next reconnect
+eventsource/request-accept.any.js
+eventsource/request-accept.any.js: EventSource: Accept header
+eventsource/request-cache-control.any.js
+eventsource/request-cache-control.any.js: http://www2.web-platform.test:8000/eventsource/resources/cors.py?run=cache-control1
+eventsource/request-cache-control.any.js: http://www2.web-platform.test:8000/eventsource/resources/cors.py?run=cache-control2
+eventsource/request-cache-control.any.js: resources/cache-control.event_stream?pipe=sub1
+eventsource/request-cache-control.any.js: resources/cache-control.event_stream?pipe=sub2
+eventsource/request-credentials.window.js
+eventsource/request-credentials.window.js: EventSource: credentials: credentials default
+eventsource/request-credentials.window.js: EventSource: credentials: credentials disabled
+eventsource/request-credentials.window.js: EventSource: credentials: credentials enabled
+eventsource/request-status-error.window.js: EventSource: incorrect HTTP status code (204)
+eventsource/request-status-error.window.js: EventSource: incorrect HTTP status code (205)
+eventsource/request-status-error.window.js: EventSource: incorrect HTTP status code (210)
+eventsource/request-status-error.window.js: EventSource: incorrect HTTP status code (299)
+eventsource/request-status-error.window.js: EventSource: incorrect HTTP status code (404)
+eventsource/request-status-error.window.js: EventSource: incorrect HTTP status code (410)
+eventsource/request-status-error.window.js: EventSource: incorrect HTTP status code (503)
+eventsource/shared-worker/eventsource-close.htm: shared worker - EventSource: close()
+eventsource/shared-worker/eventsource-constructor-non-same-origin.htm: shared worker - EventSource: constructor (act as if there is a network error) (about:blank)
+eventsource/shared-worker/eventsource-constructor-non-same-origin.htm: shared worker - EventSource: constructor (act as if there is a network error) (ftp://example.not)
+eventsource/shared-worker/eventsource-constructor-non-same-origin.htm: shared worker - EventSource: constructor (act as if there is a network error) (javascript:alert('FAIL'))
+eventsource/shared-worker/eventsource-constructor-non-same-origin.htm: shared worker - EventSource: constructor (act as if there is a network error) (mailto:whatwg@awesome.example)
+eventsource/shared-worker/eventsource-eventtarget.htm: shared worker - EventSource: addEventListener()
+eventsource/shared-worker/eventsource-onmessage.htm: shared worker - EventSource: onmessage
+eventsource/shared-worker/eventsource-onopen.htm: shared worker - EventSource: onopen (announcing the connection)
+eventsource/shared-worker/eventsource-prototype.htm: shared worker - EventSource: prototype et al
+eventsource/shared-worker/eventsource-url.htm: shared worker - EventSource: url

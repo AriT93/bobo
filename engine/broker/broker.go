@@ -108,6 +108,11 @@ type Broker struct {
 	mu     sync.Mutex
 	pages  map[*Page]bool
 	closed bool
+
+	ctx    context.Context // ends with the broker
+	cancel context.CancelFunc
+	keep   chan struct{} // one for each request that may outlive its page
+	socket chan struct{} // one for each WebSocket of all pages
 }
 
 // New makes a broker.
@@ -123,7 +128,9 @@ func New(c Config) (*Broker, error) {
 	if c.Client == nil {
 		c.Client = fetch.New(fetch.Config{Private: true, UserAgent: engine.UserAgent})
 	}
-	return &Broker{config: c, pages: map[*Page]bool{}}, nil
+	b := &Broker{config: c, pages: map[*Page]bool{}, keep: make(chan struct{}, allKeepalives), socket: make(chan struct{}, allSockets)}
+	b.ctx, b.cancel = context.WithCancel(context.Background())
+	return b, nil
 }
 
 // Open asks for a document and starts a process for it, in which it loads while
@@ -174,6 +181,7 @@ func (b *Broker) forget(p *Page) {
 
 // Close ends all pages and waits for their processes.
 func (b *Broker) Close() {
+	defer b.cancel()
 	b.mu.Lock()
 	b.closed = true
 	var pages []*Page
