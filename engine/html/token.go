@@ -205,7 +205,7 @@ func (z *Tokenizer) Next() (Token, bool) {
 						}
 
 						z.inMarkup = true
-						return z.markup()
+						break
 					}
 					z.tag.pos = 1
 					if tail[1] == '/' {
@@ -216,7 +216,7 @@ func (z *Tokenizer) Next() (Token, bool) {
 				}
 				z.pos++
 			}
-			if len(z.buf) != len(b) || z.tag.pos != 0 {
+			if len(z.buf) != len(b) || z.tag.pos != 0 || z.inMarkup {
 				continue
 			}
 		}
