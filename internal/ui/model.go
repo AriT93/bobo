@@ -1682,6 +1682,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			resumed = ""
 		case msg.entry.page.Doc.Kind == docs.HTML && botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
 			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
+		case msg.entry.page.NeedsScript:
+			m.setStatus("this page needs JavaScript, which this engine does not run; try -engine chrome", true)
 		case m.cfg.Archive != nil && msg.entry.snapshot.source == "" && archive.Eligible(msg.entry.url) &&
 			(msg.entry.page.HTTPStatus == http.StatusNotFound || msg.entry.page.HTTPStatus == http.StatusGone ||
 				strings.TrimSpace(strings.Join(msg.entry.res.Plain, "\n")) == ""):

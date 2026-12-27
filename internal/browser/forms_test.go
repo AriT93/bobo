@@ -161,8 +161,12 @@ func testFormFieldsFillSubmit(t *testing.T, open sessionFactory) {
 	if err := b.Submit(ctx, q.Origin, q); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(500 * time.Millisecond)
 	mu.Lock()
+	for deadline := time.Now().Add(10 * time.Second); !enter && time.Now().Before(deadline); {
+		mu.Unlock()
+		time.Sleep(50 * time.Millisecond)
+		mu.Lock()
+	}
 	if !enter {
 		t.Error("Enter-submit did not reach the server")
 	}

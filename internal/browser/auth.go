@@ -13,6 +13,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/opclock"
 )
 
 // authState holds the session's credentials. They live in memory only, are
@@ -23,7 +24,7 @@ type authState struct {
 	blocked  func(AuthChallenge)
 	creds    map[string]AuthResponse // origin -> accepted-so-far credentials
 	answered map[fetch.RequestID]bool
-	clock    *engine.OpClock
+	clock    *opclock.Clock
 }
 
 const maxAnswered = 512
@@ -68,8 +69,8 @@ func (b *Browser) enableFetch() error {
 		if b.fetchErr != nil {
 			return
 		}
-		yes := true
-		_, b.fetchErr = chromedp.Call(b.tab, fetch.Enable, fetch.EnableParams{HandleAuthRequests: &yes})
+		handleAuth := !b.lightpanda
+		_, b.fetchErr = chromedp.Call(b.tab, fetch.Enable, fetch.EnableParams{HandleAuthRequests: &handleAuth})
 	})
 	return b.fetchErr
 }
@@ -77,6 +78,13 @@ func (b *Browser) enableFetch() error {
 // resume fails heavy resources before network access and continues everything
 // else, including documents, stylesheets, scripts and XHR/fetch.
 func (b *Browser) resume(e *fetch.EventRequestPaused) {
+	if b.lightpanda && e.Request != nil {
+		u, err := url.Parse(e.Request.URL)
+		if err != nil || u.User != nil || u.Scheme == "file" {
+			_, _ = chromedp.Call(b.tab, fetch.FailRequest, fetch.FailRequestParams{RequestID: e.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
+			return
+		}
+	}
 	if e.ResourceType == network.ResourceTypeDocument && b.isMainFrame(e.FrameID) && e.Request != nil {
 		// A script can submit a form during a normal navigation. A redirect
 		// back to a GET still belongs to that private browser session.
@@ -209,7 +217,7 @@ func (a *authState) markAnswered(id fetch.RequestID) {
 // the caller's ctx does or when timeout elapses, not counting prompts.
 func (b *Browser) opContext(ctx context.Context, timeout time.Duration) (context.Context, func()) {
 	runCtx, cancel := context.WithCancelCause(b.tab)
-	clock := engine.NewOpClock(timeout, func() { cancel(context.DeadlineExceeded) })
+	clock := opclock.New(timeout, func() { cancel(context.DeadlineExceeded) })
 	b.auth.mu.Lock()
 	b.auth.clock = clock
 	b.auth.mu.Unlock()

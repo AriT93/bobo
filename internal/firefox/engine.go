@@ -10,7 +10,8 @@ import (
 
 	"github.com/AriT93/bobo/internal/bidi"
 	"github.com/AriT93/bobo/internal/engine"
-	"github.com/AriT93/bobo/internal/profile"
+	"github.com/AriT93/bobo/internal/opclock"
+	"github.com/AriT93/bobo/internal/privatedir"
 )
 
 func Backend() engine.Backend {
@@ -36,7 +37,7 @@ func resolveProfile(path string) (string, error) {
 			return "", err
 		}
 	}
-	if err := profile.Ensure(path, "profile dir"); err != nil {
+	if err := privatedir.Ensure(path, "profile dir"); err != nil {
 		return "", err
 	}
 	return path, nil
@@ -235,7 +236,7 @@ type tab struct {
 	response         bidi.NetworkEvent
 	directOrigin     string
 	failure          error
-	clock            *engine.OpClock
+	clock            *opclock.Clock
 	operation        context.Context
 }
 

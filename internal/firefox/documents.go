@@ -74,7 +74,7 @@ func (t *tab) convert(ctx context.Context, p *engine.Page) (*engine.Page, error)
 		}
 		body = []byte(text)
 	} else if kind != docs.Image {
-		pagedoc.CopyServed(p, p, body)
+		pagedoc.SetServed(p, body)
 	}
 	if kind == docs.PDF || kind == docs.EPUB {
 		mime = "application/" + kind.String()
@@ -82,7 +82,7 @@ func (t *tab) convert(ctx context.Context, p *engine.Page) (*engine.Page, error)
 			mime = "application/epub+zip"
 		}
 	}
-	return pagedoc.ConvertResponse(ctx, p, n.Request.URL, mime, body, t.docOptions())
+	return pagedoc.Response(ctx, p, n.Request.URL, mime, body, t.docOptions())
 }
 
 // Firefox cancels a denied download before its collector gets the body.
@@ -143,7 +143,7 @@ func (t *tab) download(ctx context.Context, start time.Time) (*engine.Page, erro
 	p := &engine.Page{URL: n.Request.URL, Elapsed: time.Since(start), FetchedAt: time.Now().UTC(), CacheExcluded: t.Private()}
 	metadata(p, n)
 	if kind != docs.Image {
-		pagedoc.CopyServed(p, p, body)
+		pagedoc.SetServed(p, body)
 	}
-	return pagedoc.ConvertResponse(ctx, p, p.URL, mime, body, t.docOptions())
+	return pagedoc.Response(ctx, p, p.URL, mime, body, t.docOptions())
 }

@@ -112,7 +112,7 @@ func TestFeedDetectionUsesResponseNotPath(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		page, ok, err := pagedoc.ConvertFeedResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body)
+		page, ok, err := pagedoc.FeedResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body)
 		if err != nil || !ok {
 			t.Fatalf("%s: page=%v ok=%v err=%v", path, page, ok, err)
 		}
@@ -129,7 +129,7 @@ func TestFeedDetectionUsesResponseNotPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := pagedoc.ConvertFeedResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body); err != nil || ok || docs.DetectResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body) != docs.HTML {
+	if _, ok, err := pagedoc.FeedResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body); err != nil || ok || docs.DetectResponse(resp.Request.URL.String(), resp.Header.Get("Content-Type"), body) != docs.HTML {
 		t.Fatalf("HTML /feed misclassified: ok=%v err=%v", ok, err)
 	}
 }

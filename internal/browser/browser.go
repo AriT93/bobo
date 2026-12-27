@@ -1,4 +1,4 @@
-// Package browser drives a single headless Chromium instance over the
+// Package browser drives a headless browser over the
 // Chrome DevTools Protocol. One browser process and one tab are reused for
 // the whole session, so only the first navigation pays the startup cost.
 package browser
@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/AriT93/bobo/internal/privatedir"
 	"github.com/AriT93/bobo/internal/procenv"
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
@@ -34,8 +35,9 @@ import (
 	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
-// Browser is a live headless Chromium with one reusable tab.
+// Browser is a live CDP browser with one reusable tab.
 type Browser struct {
+	lightpanda     bool
 	tabID          uint64
 	documents      docs.Options
 	pdfLayout      atomic.Bool // overrides documents.PDFLayout; see SetPDFLayout
@@ -181,6 +183,9 @@ func (b *Browser) watchSession(opts Options) error {
 	if err := b.watchLocal(); err != nil {
 		return fmt.Errorf("watch local access: %w", err)
 	}
+	if b.lightpanda {
+		return nil
+	}
 	b.hints = clientHints(b.tab)
 	b.applyClientHints(b.hints)
 	if err := b.watchPopups(opts.OnEvent); err != nil {
@@ -291,7 +296,7 @@ func newBrowser(opts Options, extra ...chromedp.ExecAllocatorOption) (*Browser, 
 		return nil, err
 	}
 	if opts.ProfileDir != "" {
-		if err := ensurePrivateDir(opts.ProfileDir, "profile dir"); err != nil {
+		if err := privatedir.Ensure(opts.ProfileDir, "profile dir"); err != nil {
 			return nil, err
 		}
 		if owner, err := CheckProfileInUse(opts.ProfileDir); err != nil {
@@ -299,9 +304,6 @@ func newBrowser(opts Options, extra ...chromedp.ExecAllocatorOption) (*Browser, 
 		} else if owner != nil {
 			return nil, owner
 		}
-	}
-	if opts.TabID == 0 {
-		opts.TabID = 1
 	}
 	logger := newLogger(opts)
 	allocOpts, execPath := execAllocatorOptions(opts, extra...)
@@ -326,39 +328,48 @@ func newBrowser(opts Options, extra ...chromedp.ExecAllocatorOption) (*Browser, 
 		}
 		return nil, fmt.Errorf("start chromium %s: %w", execPath, err)
 	}
-	b := &Browser{tabID: opts.TabID, tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources, documents: opts.Documents, options: opts}
-	b.pdfLayout.Store(opts.Documents.PDFLayout)
-	b.private.Store(opts.ProfileDir != "")
-	b.nav.base = -1
-	b.nav.baseLoads = -1
-	if err := b.watchNavigation(); err != nil {
-		cancelTab()
-		cancelAlloc()
-		return nil, fmt.Errorf("watch navigation: %w", err)
-	}
-	if err := installCaptureInstrumentation(tab); err != nil {
-		cancelTab()
-		cancelAlloc()
-		return nil, fmt.Errorf("install capture observer: %w", err)
-	}
-	if err := b.watchSession(opts); err != nil {
+	b := newSession(opts, tab, cancelTab, cancelAlloc)
+	if err := b.setup(); err != nil {
 		cancelTab()
 		cancelAlloc()
 		return nil, err
 	}
-	if opts.Auth != nil {
+	return b, nil
+}
+
+func newSession(opts Options, tab context.Context, cancelTab, cancelAlloc context.CancelFunc) *Browser {
+	if opts.TabID == 0 {
+		opts.TabID = 1
+	}
+	b := &Browser{tabID: opts.TabID, tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources, documents: opts.Documents, options: opts}
+	b.pdfLayout.Store(opts.Documents.PDFLayout)
+	b.private.Store(opts.ProfileDir != "")
+	b.nav.base, b.nav.baseLoads = -1, -1
+	return b
+}
+
+func (b *Browser) setup() error {
+	opts := b.options
+	tab := b.tab
+	if err := b.watchNavigation(); err != nil {
+		return fmt.Errorf("watch navigation: %w", err)
+	}
+	if err := installCaptureInstrumentation(tab); err != nil {
+		return fmt.Errorf("install capture observer: %w", err)
+	}
+	if err := b.watchSession(opts); err != nil {
+		return err
+	}
+	if opts.Auth != nil && !b.lightpanda {
 		b.OnAuthBlocked(opts.AuthBlocked)
 		if err := b.SetAuthHandler(opts.Auth); err != nil {
-			cancelTab()
-			cancelAlloc()
-			return nil, fmt.Errorf("enable authentication: %w", err)
+			return fmt.Errorf("enable authentication: %w", err)
 		}
 	}
 	if err := b.enableFetch(); err != nil {
-		b.Close()
-		return nil, fmt.Errorf("enable request interception: %w", err)
+		return fmt.Errorf("enable request interception: %w", err)
 	}
-	return b, nil
+	return nil
 }
 
 // NewTab creates another target in the same Chromium browser context. It
@@ -422,6 +433,11 @@ func (b *Browser) Close() {
 	// persistent profile; a plain cancel kills the process first, which
 	// loses recent cookies on macOS. Bound the wait, then force it.
 	b.closeOnce.Do(func() {
+		if b.lightpanda {
+			b.cancelAlloc()
+			b.cancelTab()
+			return
+		}
 		ctx, cancel := context.WithTimeout(b.tab, 5*time.Second)
 		_ = chromedp.Cancel(ctx)
 		cancel()
@@ -449,6 +465,10 @@ func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Dur
 // LoadFresh navigates to the displayed URL, bypassing Chromium's caches.
 // The live tab may be on a different URL when the displayed page came from disk.
 func (b *Browser) LoadFresh(ctx context.Context, url string, timeout, settle time.Duration, waitFor string) (*Page, error) {
+	if b.lightpanda {
+		// Lightpanda only caches when launched with a cache directory.
+		return b.LoadWaitFor(ctx, url, timeout, settle, waitFor)
+	}
 	if a := b.active(); a != b {
 		return a.LoadFresh(ctx, url, timeout, settle, waitFor)
 	}
@@ -491,10 +511,16 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 		b.popups.mu.Unlock()
 	}
 	if u, err := neturl.Parse(url); err == nil && u.User != nil {
+		if b.lightpanda {
+			return nil, errors.New("lightpanda does not accept credentials in URLs")
+		}
 		b.private.Store(true)
 	}
 	if p, ok, err := pagedoc.Local(ctx, url, b.docOptions()); ok {
 		return p, err
+	}
+	if b.lightpanda && engine.Origin(url) == "" {
+		return nil, errors.New("lightpanda requires an HTTP or HTTPS URL")
 	}
 	start := time.Now()
 	b.nav.setResponse(mainResponse{})
@@ -953,7 +979,7 @@ func (b *Browser) scrollLazyContent(ctx context.Context) {
 // DefaultProfileDir is where "-profile default" keeps the profile:
 // $XDG_STATE_HOME/bobo/profile, or ~/.local/state/bobo/profile.
 func DefaultProfileDir() (string, error) {
-	base, err := defaultProfileBase()
+	base, err := privatedir.StateBase()
 	if err != nil {
 		return "", err
 	}
@@ -974,7 +1000,10 @@ func ResolveProfile(v string) (string, error) {
 			return "", err
 		}
 	}
-	if err := ensurePrivateDir(dir, "profile dir"); err != nil {
+	if _, err := os.Lstat(filepath.Join(dir, privatedir.HTTPMarker)); err == nil {
+		return "", fmt.Errorf("profile dir: %s belongs to the http engine; use another directory", dir)
+	}
+	if err := privatedir.Ensure(dir, "profile dir"); err != nil {
 		return "", err
 	}
 	return dir, nil

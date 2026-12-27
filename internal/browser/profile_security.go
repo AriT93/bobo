@@ -1,14 +1,6 @@
 package browser
 
-import (
-	"fmt"
-
-	"github.com/AriT93/bobo/internal/profile"
-)
-
-var currentUID = profile.CurrentUID
-var ensurePrivateDir = profile.Ensure
-var defaultProfileBase = profile.Base
+import "fmt"
 
 // CheckProfileInUse reports whether Chrome's SingletonLock belongs to a live
 // process on this host. It does not modify the profile directory.

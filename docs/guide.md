@@ -31,7 +31,7 @@ engine as the client, for example `bobo -engine firefox -serve`.
 | Local access grants and blocking heavy resources | Yes | Yes |
 | PDF, EPUB, Markdown, feeds and raster images | Yes | Yes |
 | Isolated SVG rendering | Yes | Text fallback |
-| Binary override | `-chrome PATH` | Automatic detection |
+| Binary override | `-chrome PATH` | `-chrome PATH` |
 
 Firefox uses WebDriver BiDi. It refuses downloads. For a recognized document
 that Firefox offers as a download, bobo repeats the GET at the same URL
@@ -178,6 +178,20 @@ captures the page. A short page gets a bounded scroll pass when bobo sees a
 lazy resource, a page-created IntersectionObserver, or document growth after
 a probe scroll. Use a site rule's `wait_for` selector when a page needs a
 specific element before capture. `esc` cancels a load.
+
+### Experimental Lightpanda
+
+Install Lightpanda 1.0.11 and put `lightpanda` on PATH. Try it on a public
+page with `bobo -engine lightpanda -dump https://go.dev/doc/`. Set
+`engine = "lightpanda"` under `[general]` to use it by default.
+`-chrome PATH` selects the executable for the chosen engine.
+
+bobo starts a fresh Lightpanda process per session with telemetry disabled.
+It blocks loopback and private networks, refuses HTTP credentials and
+keeps captures out of the disk cache. Leave profiles and local access
+grants empty. Use Chrome or Firefox for sign-in, forms, popups, live page changes,
+SVG rendering and `-serve`. Some sites return less text or deny access.
+See the [comparison](research/lightpanda.md).
 
 ## Start page
 
@@ -599,7 +613,8 @@ next navigation. See [agents.md](agents.md#forms-and-controls).
 must be owned by the current user and be real directories (or your own
 symlink to one); bobo tightens them to mode 0700 and refuses anything else. `-profile default` uses
 `$XDG_STATE_HOME/bobo/profile` for Chrome and `$XDG_STATE_HOME/bobo/firefox`
-for Firefox. The Firefox snap uses `~/snap/firefox/common/bobo/profile`.
+for Firefox. The HTTP engine uses `$XDG_STATE_HOME/bobo/http-profile`.
+The Firefox snap uses `~/snap/firefox/common/bobo/profile`.
 Use an empty directory or a bobo Firefox profile for Firefox. Without a
 profile, each run starts fresh.
 
@@ -917,14 +932,14 @@ fails with "No usable sandbox!".
 | `-block-resources` | Block browser image, media and font requests. On by default. | [Images and colors](#images-and-colors) |
 | `-capture` | With `-dump -format org`, open the file in Emacs. | [agents.md](agents.md) |
 | `-center` | Center the text column. | [Reading width](#reading-width) |
-| `-chrome PATH` | Chromium or Chrome binary. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
+| `-chrome PATH` | Browser binary for the selected engine. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
 | `-colors DEPTH` | Color depth. | [Images and colors](#images-and-colors) |
 | `-completion carapace` | Print a carapace spec and exit. | [README](../README.md#shell-completion) |
 | `-config PATH` | Config file, or `none`. | [config.md](config.md) |
 | `-controls` | With `-dump`, list numbered links and form controls. | [agents.md](agents.md#forms-and-controls) |
 | `-do ACTIONS` | With `-dump`, run actions on the page, then print it. | [agents.md](agents.md#forms-and-controls) |
 | `-dump` | Print the page to stdout. No TUI. | [agents.md](agents.md) |
-| `-engine NAME` | Web engine. Choose `chrome` (default) or `firefox`. | [config.md](config.md#general) |
+| `-engine NAME` | Web engine. Choose `chrome` (default), `firefox`, `http` or the experimental `lightpanda`. See [engines.md](engines.md). | [config.md](config.md#general) |
 | `-format plain\|md\|html\|org` | With `-dump`, the output format. | [agents.md](agents.md) |
 | `-history` | Print history and exit. | [History](#history-and-resume) |
 | `-history-clear` | Delete history and exit. | [History](#history-and-resume) |

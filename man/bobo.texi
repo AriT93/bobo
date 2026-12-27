@@ -106,15 +106,24 @@ cancels.
 @cindex Poppler
 @cindex mandoc
 
-Building bobo needs Go 1.26 or later. Running it needs Firefox, Chromium or Google
-Chrome. Chrome Headless Shell also works. bobo finds the browser by itself.
-Set @env{BOBO_CHROME} or pass @option{-chrome PATH} to choose one.
+Building bobo needs Go 1.26 or later. The default engine, @samp{chrome},
+uses Chromium, Google Chrome or Chrome Headless Shell. Set @env{BOBO_CHROME}
+to choose a Chrome binary. @option{-chrome PATH} selects the binary for
+the chosen engine.
 @option{-engine NAME} or @code{engine} under @code{[general]} picks the web
-engine. Choose @samp{chrome} (default) or @samp{firefox} for Firefox with
-WebDriver BiDi. Both support JavaScript, forms, popups, profiles, sign-in,
-the warm server and document conversion. Firefox uses a text fallback for
-SVG. For a recognized document offered as a download, bobo repeats the GET
-at the same URL. Other downloads are refused.
+engine. @samp{chrome}, the default, needs the browser. @samp{firefox} uses
+Firefox with WebDriver BiDi. It supports JavaScript, forms, popups, profiles,
+visible sign-in and the warm server. SVG falls back to text. For a recognized
+document offered as a download, bobo repeats the GET at the same URL.
+Single-use links can fail. @samp{http} fetches
+and parses pages itself. It needs no browser and runs no JavaScript, so it
+suits static pages and simple forms. It keeps its profile in
+@file{$XDG_STATE_HOME/bobo/http-profile}. Experimental @samp{lightpanda}
+needs Lightpanda 1.0.11 on PATH. It starts a process per session with
+telemetry disabled and blocks loopback and private networks, even for
+addresses you type. It refuses HTTP credentials and keeps captures out of
+the disk cache. Use Chrome or Firefox for profiles, local access grants, forms,
+popups, live changes and the warm server. Chrome also renders SVG.
 
 Optional tools extend what bobo can read:
 
@@ -1389,20 +1398,21 @@ refused local access to standard error and keeps going. The @option{-do} action
 @section Sessions and visible browsers
 @cindex profile
 @cindex session
-@cindex visible Chrome
+@cindex visible browser
 @cindex @option{-login}
 @kindex , a b
 
 @option{-profile DIR} keeps cookies between runs. @option{-profile default}
-uses @file{$XDG_STATE_HOME/bobo/profile} for Chrome and
-@file{$XDG_STATE_HOME/bobo/firefox} for Firefox. The Firefox snap uses
-@file{~/snap/firefox/common/bobo/profile}. Use an empty directory or a bobo
-Firefox profile for Firefox. Without it, each run starts with a
+uses @file{$XDG_STATE_HOME/bobo/profile} for Chrome,
+@file{$XDG_STATE_HOME/bobo/firefox} for Firefox and
+@file{$XDG_STATE_HOME/bobo/http-profile} for HTTP. The Firefox snap uses
+@file{~/snap/firefox/common/bobo/profile}. Without it, each run starts with a
 fresh profile. Existing profile directories must be owned by you and be real
 directories (or your own symlink to one); bobo tightens them to mode 0700 and
 refuses anything else.
 
-For an SSO or passkey sign-in that needs a desktop, use a visible browser. Add @option{-engine firefox} to both commands for Firefox:
+For an SSO or passkey sign-in that needs a desktop, use a visible browser.
+For Firefox, add @option{-engine firefox} to both commands.
 
 @example
 bobo -login https://example.org/
@@ -2160,7 +2170,7 @@ Use `bobo` for pages that need JavaScript. For static pages, use `curl`.
 - Basic auth: `BOBO_AUTH_USER` and `BOBO_AUTH_PASS`; never print them.
 @end example
 
-Sign in for dumps with @command{bobo -login URL}, close Chrome, then
+Sign in for dumps with @command{bobo -login URL}, close the browser, then
 @command{bobo -dump -profile default URL}. Never pass credentials as
 arguments. Run as a non-root user (@pxref{Running as root}).
 
@@ -2203,7 +2213,7 @@ means your home directory in @code{profile}, @code{export_dir} and
 @example
 [general]
 home = "home:"            # start page and g h destination
-engine = "chrome"         # chrome or firefox; -engine
+engine = "chrome"         # chrome, firefox, http or lightpanda; -engine
 images = "auto"           # auto, on, off; -images, BOBO_IMAGES
 colors = "auto"           # auto, truecolor, 256, 16, none
 width = 80                # -width

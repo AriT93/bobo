@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/AriT93/bobo/internal/procenv"
-	"github.com/AriT93/bobo/internal/profile"
 	"io"
 	"net/url"
 	"os"
@@ -15,6 +13,9 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/AriT93/bobo/internal/privatedir"
+	"github.com/AriT93/bobo/internal/procenv"
 )
 
 var ErrFirefoxMissing = errors.New("cannot find the Firefox executable")
@@ -135,7 +136,7 @@ func DefaultProfileDir() (string, error) {
 		}
 		return filepath.Join(home, "snap", "firefox", "common", "bobo", "profile"), nil
 	}
-	base, err := profile.Base()
+	base, err := privatedir.StateBase()
 	if err != nil {
 		return "", err
 	}
@@ -176,7 +177,7 @@ func launchFirefox(ctx context.Context, exe, path string, headless bool) (*Clien
 	if err != nil {
 		return nil, err
 	}
-	if err := profile.Ensure(dir, "profile dir"); err != nil {
+	if err := privatedir.Ensure(dir, "profile dir"); err != nil {
 		return nil, errors.Join(err, remove())
 	}
 	if owner, err := CheckProfileInUse(dir); err != nil {

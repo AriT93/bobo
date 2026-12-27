@@ -50,7 +50,7 @@ func (b *Browser) streamPause(e *fetch.EventRequestPaused, params *fetch.Continu
 		return false
 	}
 	req := nav.request.Load()
-	if req == nil || req.RequestID != e.RequestID ||
+	if req == nil || !b.sameRequest(req, e) ||
 		e.ResponseStatusCode < 200 || e.ResponseStatusCode >= 300 ||
 		e.ResponseStatusCode == http.StatusNoContent || e.ResponseStatusCode == http.StatusResetContent {
 		return false
@@ -103,6 +103,14 @@ func (b *Browser) streamPause(e *fetch.EventRequestPaused, params *fetch.Continu
 	return true
 }
 
+func (b *Browser) sameRequest(req, resp *fetch.EventRequestPaused) bool {
+	// Lightpanda assigns a new interception ID at the response stage.
+	if b.lightpanda {
+		return req.NetworkID != "" && req.NetworkID == resp.NetworkID
+	}
+	return req.RequestID == resp.RequestID
+}
+
 func (b *Browser) readStreamResponse(ctx context.Context, e *fetch.EventRequestPaused, kind docs.Kind) ([]byte, error) {
 	for _, h := range e.ResponseHeaders {
 		if strings.EqualFold(h.Name, "Content-Length") {
@@ -110,6 +118,16 @@ func (b *Browser) readStreamResponse(ctx context.Context, e *fetch.EventRequestP
 				return nil, pagedoc.TooLarge(kind)
 			}
 		}
+	}
+	if b.lightpanda {
+		res, err := chromedp.Call(ctx, fetch.GetResponseBody, fetch.GetResponseBodyParams{RequestID: e.RequestID})
+		if err != nil {
+			return nil, fmt.Errorf("read %s response: %w", kind, err)
+		}
+		if int64(len(res.Body)) > docs.MaxSize(kind) {
+			return nil, pagedoc.TooLarge(kind)
+		}
+		return res.Body, nil
 	}
 	stream, err := chromedp.Call(ctx, fetch.TakeResponseBodyAsStream, fetch.TakeResponseBodyAsStreamParams{RequestID: e.RequestID})
 	if err != nil {

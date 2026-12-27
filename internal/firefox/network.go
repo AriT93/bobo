@@ -12,6 +12,7 @@ import (
 	"github.com/AriT93/bobo/internal/bidi"
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/opclock"
 	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
@@ -205,7 +206,7 @@ func (t *tab) AllowLocalAccess(address string) error {
 	return nil
 }
 
-func (t *tab) authenticate(n bidi.NetworkEvent, main bool, id uint64, clock *engine.OpClock, ctx context.Context) {
+func (t *tab) authenticate(n bidi.NetworkEvent, main bool, id uint64, clock *opclock.Clock, ctx context.Context) {
 	req := n.Request.Request
 	answer := bidi.Auth{Request: req, Action: "cancel"}
 	defer func() { _ = t.ContinueWithAuth(t.ctx, answer) }()

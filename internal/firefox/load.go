@@ -10,6 +10,7 @@ import (
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/engine/pagejs"
+	"github.com/AriT93/bobo/internal/opclock"
 	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
@@ -22,7 +23,7 @@ func (t *tab) docOptions() docs.Options {
 func (t *tab) operationContext(ctx context.Context, timeout time.Duration) (context.Context, func()) {
 	run, cancel := context.WithCancelCause(ctx)
 	stop := context.AfterFunc(t.ctx, func() { cancel(context.Canceled) })
-	clock := engine.NewOpClock(timeout, func() { cancel(context.DeadlineExceeded) })
+	clock := opclock.New(timeout, func() { cancel(context.DeadlineExceeded) })
 	t.host.mu.Lock()
 	t.clock = clock
 	t.operation = run

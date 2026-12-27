@@ -3,7 +3,6 @@ package browser
 import (
 	"context"
 	"fmt"
-
 	"strings"
 	"time"
 
@@ -58,13 +57,7 @@ func (b *Browser) captureServedSource(ctx context.Context, p *Page) {
 	defer func() { stop(); cancel() }()
 	res, err := chromedp.Call(c, network.GetResponseBody, network.GetResponseBodyParams{RequestID: r.id})
 	if err == nil {
-		body := res.Body
-		if len(body) > 2<<20 {
-			p.ServedTruncated = true
-			body = body[:2<<20]
-		}
-		p.ServedSource = string(body)
-		p.ServedCaptured = true
+		pagedoc.SetServed(p, []byte(res.Body))
 	}
 }
 
@@ -114,7 +107,7 @@ func (b *Browser) convertDocument(ctx context.Context, p *Page) (*Page, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s body: %w", kind, err)
 	}
-	return pagedoc.ConvertResponse(ctx, p, firstNonEmpty(resp.url, p.URL), resp.mime, body, b.docOptions())
+	return pagedoc.Response(ctx, p, firstNonEmpty(resp.url, p.URL), resp.mime, body, b.docOptions())
 }
 
 func firstNonEmpty(s ...string) string {
