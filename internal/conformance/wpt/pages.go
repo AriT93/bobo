@@ -79,6 +79,10 @@ func Storage(dir string, f conformance.Filter) (conformance.Report, error) {
 	return pageReport(dir, "webstorage", f, true)
 }
 
+func IndexedDB(dir string, f conformance.Filter) (conformance.Report, error) {
+	return pageReport(dir, "IndexedDB", f, true)
+}
+
 func pageReport(from, suite string, f conformance.Filter, api bool) (conformance.Report, error) {
 	files, err := pageFiles(from, suite, f)
 	if err != nil {
@@ -447,7 +451,14 @@ func (h *pageHost) run(file string) (result string, err error) {
 	p.Load(s)
 	// The harness does not give up by itself. It hears when a page waits for
 	// nothing that can still come, or polls for something that does not.
-	wait, stop := context.WithTimeout(ctx, 10*time.Second)
+	budget := 10 * time.Second
+	if strings.HasPrefix(file, "IndexedDB/") && strings.HasSuffix(file, ".js") {
+		src, err := os.ReadFile(filepath.Join(h.dir, filepath.FromSlash(file)))
+		if err == nil && slices.Contains(meta(src, "timeout"), "long") {
+			budget = time.Minute
+		}
+	}
+	wait, stop := context.WithTimeout(ctx, budget)
 	p.Loop.WaitSettled(wait, 0, 5*time.Second)
 	stop()
 	// Wait as long as the server of an API test is still heard.
