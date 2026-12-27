@@ -354,7 +354,7 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 			}
 			l.layout(c, input{cw, ch, w, forced, false}, nil, 0, 0, measure)
 			c.margin = keep
-			c.x, c.y = clamp(c.x+c.relX), clamp(c.y+c.relY)
+			c.x, c.y = clamp(c.x), clamp(c.y)
 			if li == 0 && c.hasBase && (i == 0 || !b.hasBase) {
 				b.firstBase, b.lastBase, b.hasBase = c.y+c.firstBase, c.y+c.lastBase, true
 			}

@@ -414,6 +414,8 @@ func (l *layouter) tableIntrinsic(t *box) (lo, hi float64) {
 func (l *layouter) tableWidth(t *box, cbW, avail float64) float64 {
 	s := t.s
 	lo, hi := l.intrinsic(t)
+	// Collapsed borders are known once the grid is.
+	l.edges(t, cbW)
 	pb := t.padding.horizontal() + t.border.horizontal()
 	lo, hi = lo+pb, hi+pb
 	w, ok := sized(s.width, cbW, pb, s.borderBox)

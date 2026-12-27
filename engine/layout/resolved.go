@@ -51,8 +51,8 @@ func resolvedBoxProperty(name string) bool {
 func (v *View) ResolvedValue(el *dom.Node, pseudo, name string) (string, error) {
 	c := v.Style(el)
 	if pseudo != "" && c != nil {
-		c = v.PseudoStyle(el, pseudo)
 		pseudo = "::" + strings.TrimLeft(pseudo, ":")
+		c = v.PseudoStyle(el, pseudo)
 	}
 	if c == nil {
 		return "", nil

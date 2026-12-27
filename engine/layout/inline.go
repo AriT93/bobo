@@ -577,8 +577,8 @@ func (l *layouter) finishLine(lb *lineBuilder, items []item, line []placed, in l
 			}
 		case iAtomic:
 			a := it.b
-			a.x = x + a.margin[left] + a.relX
-			a.y = baselineOf(spans[k]) - spans[k].up + a.margin[top] + a.relY
+			a.x = x + a.margin[left]
+			a.y = baselineOf(spans[k]) - spans[k].up + a.margin[top]
 			add(x, x+w)
 		case iOut:
 			it.b.staticX, it.b.staticY = x, in.y

@@ -230,6 +230,11 @@ func (c *collector) items(b *box) {
 			node = it.b.el
 		}
 		visible := !it.b.s.hidden && it.b.pseudo == "" && c.light(node)
+		// Text that is on the line but not collected keeps the space
+		// before it.
+		if it.kind == iText && (!visible || !c.on) && strings.TrimSpace(it.text) != "" {
+			c.parts = append(c.parts, textPart{atom: true})
+		}
 		switch it.kind {
 		case iOpen:
 			if own && !it.b.noStart {
@@ -250,6 +255,7 @@ func (c *collector) items(b *box) {
 				c.text(it.text, !it.b.s.preserveSpace)
 			}
 		case iBreak:
+			c.trim(from)
 			if visible {
 				c.text("\n", false)
 			}

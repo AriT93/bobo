@@ -109,7 +109,7 @@ func (l *layouter) layoutRoot(root *box) {
 	keep := root.margin
 	l.layout(root, input{vw, vh, w, none, false}, nil, 0, 0, false)
 	root.margin = keep
-	root.x, root.y = x+root.relX, root.margin[top]+root.relY
+	root.x, root.y = x, root.margin[top]
 }
 
 // place gives every box its position, and lays out the positioned ones, whose
@@ -154,6 +154,10 @@ func (p *placer) box(b *box, ox, oy float64, m matrix, c clip, abs, fixed contai
 		m, c = cb.m, cb.clip
 	} else {
 		b.ax, b.ay = clamp(ox+b.x), clamp(oy+b.y)
+		// Inline boxes and text get their offsets on their lines.
+		if b.kind != kInline && b.kind != kText && b.kind != kBreak {
+			b.ax, b.ay = clamp(b.ax+b.relX), clamp(b.ay+b.relY)
+		}
 	}
 	text := b.kind == kText || b.kind == kBreak
 	if b.s.position == posSticky && b.parent != nil {

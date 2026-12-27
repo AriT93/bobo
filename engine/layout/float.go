@@ -1,6 +1,10 @@
 package layout
 
-import "math"
+import (
+	"cmp"
+	"math"
+	"slices"
+)
 
 // floats holds the floats of one block formatting context, in the coordinates
 // of its content box (CSS 2 §9.5).
@@ -27,7 +31,12 @@ func (f *floats) between(w *work, y, h, l, r float64) (float64, float64, float64
 	}
 	for s := range f.side {
 		list := f.side[s]
-		for i := len(list) - 1; i >= 0 && list[i].low > y; i-- {
+		// Each float starts no higher than the one before it, so those
+		// under the band are at the end.
+		end, _ := slices.BinarySearchFunc(list, y+max(h, 0.01), func(b floatBox, y float64) int {
+			return cmp.Compare(b.y0, y)
+		})
+		for i := end - 1; i >= 0 && list[i].low > y; i-- {
 			w.step(1)
 			b := list[i]
 			if b.y1 <= y || b.y0 >= y+max(h, 0.01) || b.y1 <= b.y0 {

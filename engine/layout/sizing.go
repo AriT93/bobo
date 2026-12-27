@@ -57,6 +57,9 @@ func (l *layouter) intrinsic(b *box) (float64, float64) {
 // container: its margin box (CSS Sizing 3 §5). Percentages count as auto, and
 // percentage margins and padding as zero.
 func (l *layouter) contribution(b *box) (float64, float64) {
+	if b.kind == kTable {
+		l.intrinsic(b) // finds collapsed borders
+	}
 	margin, border, padding := b.margin, b.border, b.padding
 	defer func() { b.margin, b.border, b.padding = margin, border, padding }()
 	l.edges(b, 0)
