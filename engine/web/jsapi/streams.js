@@ -10,11 +10,12 @@
 
 	// Promises, without the methods that a page may replace.
 	const then = Promise.prototype.then
+	const {apply} = Reflect
 	const resolved = v => new Promise(r => r(v))
 	const rejected = e => new Promise((_, r) => r(e))
-	const upon = (p, ok, bad) => { then.call(p, ok, bad) }
-	const map = (p, f, bad) => then.call(p, f, bad)
-	const quiet = p => (then.call(p, undefined, () => {}), p)
+	const upon = (p, ok, bad) => { apply(then, p, [ok, bad]) }
+	const map = (p, f, bad) => apply(then, p, [f, bad])
+	const quiet = p => (upon(p, undefined, () => {}), p)
 	// deferred is a promise with its state.
 	const deferred = () => {
 		const d = {state: 0}
@@ -30,7 +31,7 @@
 	// algorithm makes the method of a source or sink a function that gives a
 	// promise.
 	const algorithm = (self, f) => f === undefined ? () => resolved() : (...args) => {
-		try { return resolved(f.apply(self, args)) } catch (e) { return rejected(e) }
+		try { return resolved(apply(f, self, args)) } catch (e) { return rejected(e) }
 	}
 	const dictionary = (v, what) => {
 		if (v === undefined || v === null) return {}
@@ -72,7 +73,7 @@
 	const dequeueSized = c => {
 		const item = shift(c)
 		c.total -= item.size
-		if (c.total < 0 || length(c) === 0) c.total = 0
+		if (c.total < 0) c.total = 0
 		return item.value
 	}
 
@@ -281,8 +282,10 @@
 
 	const controllerState = (prototype, steps, s, hwm) => {
 		const self = Object.create(prototype)
-		const c = Object.assign(Object.create(steps), {self, stream: s, queue: [], head: 0, total: 0, hwm,
-			started: false, pulling: false, pullAgain: false, closeRequested: false})
+		// Every field is here, so that no setter of Object.prototype runs.
+		const c = {__proto__: steps, self, stream: s, queue: [], head: 0, total: 0, hwm, started: false, pulling: false,
+			pullAgain: false, closeRequested: false, pull: undefined, cancel: undefined, size: undefined,
+			autoAllocate: undefined, byobRequest: null, pullIntos: []}
 		controllers.set(self, c)
 		s.controller = c
 		return c
@@ -568,7 +571,7 @@
 	}
 	const setupBytes = (s, start, pull, cancel, hwm, autoAllocate) => {
 		const c = controllerState(ReadableByteStreamController.prototype, byteSteps, s, hwm)
-		Object.assign(c, {pull, cancel, autoAllocate, byobRequest: null, pullIntos: []})
+		c.pull = pull, c.cancel = cancel, c.autoAllocate = autoAllocate
 		startController(c, start, byteError)
 	}
 
@@ -641,7 +644,7 @@
 				size = Math.trunc(size)
 			}
 			const s = readableState(this)
-			const begin = c => start === undefined ? undefined : start.call(src, c)
+			const begin = c => start === undefined ? undefined : apply(start, src, [c])
 			if (type !== undefined) {
 				if (st.size !== undefined) throw new RangeError("a byte stream has no sizes")
 				const hwm = highWaterMark(st, 0)
@@ -649,7 +652,7 @@
 				setupBytes(s, begin, algorithm(src, pull), algorithm(src, cancel), hwm, size)
 			} else {
 				const hwm = highWaterMark(st, 1)
-				setupDefault(s, begin, algorithm(src, pull), algorithm(src, cancel), hwm, st.size && (chunk => Number(st.size.call(undefined, chunk))))
+				setupDefault(s, begin, algorithm(src, pull), algorithm(src, cancel), hwm, st.size && (chunk => Number(apply(st.size, undefined, [chunk]))))
 			}
 		}
 		static from(iterable) { return fromIterable(iterable) }
@@ -708,7 +711,13 @@
 	// The iterator of values().
 	const iterators = new WeakMap
 	const asyncIteratorPrototype = Object.getPrototypeOf(Object.getPrototypeOf(async function*() {}).prototype)
-	const step = (it, f) => it.ongoing = it.ongoing ? map(it.ongoing, f, f) : f()
+	const step = (it, f) => {
+		const p = it.ongoing ? map(it.ongoing, f, f) : f()
+		it.ongoing = p
+		const clear = () => { if (it.ongoing === p) it.ongoing = null }
+		upon(p, clear, clear)
+		return p
+	}
 	const nextStep = it => {
 		if (it.finished) return resolved({value: undefined, done: true})
 		const d = deferred()
@@ -718,7 +727,7 @@
 			close: () => { end(), d.resolve({value: undefined, done: true}) },
 			error: e => { end(), d.reject(e) },
 		})
-		return d.promise
+		return map(d.promise, r => r)
 	}
 	const returnStep = (it, value) => {
 		if (it.finished) return resolved({value, done: true})
@@ -747,11 +756,11 @@
 		return v
 	}
 	const fromIterable = iterable => {
-		if (iterable === null || iterable === undefined) throw new TypeError("not iterable")
+		object(iterable, "the iterable")
 		let method = iterable[Symbol.asyncIterator], sync = false
 		if (method === undefined || method === null) method = iterable[Symbol.iterator], sync = true
 		if (typeof method !== "function") throw new TypeError("not iterable")
-		let iterator = object(method.call(iterable), "the iterator")
+		let iterator = object(apply(method, iterable, []), "the iterator")
 		if (sync) {
 			const inner = iterator
 			iterator = (async function*() { yield* {[Symbol.iterator]: () => inner} })()
@@ -760,7 +769,7 @@
 		const s = createReadable()
 		setupDefault(s, () => {}, () => {
 			let p
-			try { p = resolved(next.call(iterator)) } catch (e) { return rejected(e) }
+			try { p = resolved(apply(next, iterator, [])) } catch (e) { return rejected(e) }
 			return map(p, r => {
 				if (object(r, "the result of next").done) defaultClose(s.controller)
 				else defaultEnqueue(s.controller, r.value)
@@ -770,7 +779,7 @@
 			try {
 				const f = iterator.return
 				if (f === undefined || f === null) return resolved()
-				p = resolved(f.call(iterator, reason))
+				p = resolved(apply(f, iterator, [reason]))
 			} catch (e) { return rejected(e) }
 			return map(p, r => { object(r, "the result of return") })
 		}, 0, undefined)
@@ -1067,7 +1076,7 @@
 		const c = s.controller
 		let size = 1
 		if (c.size) {
-			try { size = Number(c.size.call(undefined, chunk)) } catch (e) { errorIfNeeded(c, e), size = 1 }
+			try { size = Number(apply(c.size, undefined, [chunk])) } catch (e) { errorIfNeeded(c, e), size = 1 }
 		}
 		if (w.stream !== s) return rejected(new TypeError("the writer was released"))
 		if (s.state === "errored") return rejected(s.error)
@@ -1115,9 +1124,9 @@
 			if (type !== undefined) throw new RangeError("a sink has no type")
 			const hwm = highWaterMark(st, 1)
 			const s = writableState(this)
-			setupWritable(s, c => start === undefined ? undefined : start.call(src, c),
+			setupWritable(s, c => start === undefined ? undefined : apply(start, src, [c]),
 				writeMethod === undefined ? () => resolved() : chunk => {
-					try { return resolved(writeMethod.call(src, chunk, s.controller.self)) } catch (e) { return rejected(e) }
+					try { return resolved(apply(writeMethod, src, [chunk, s.controller.self])) } catch (e) { return rejected(e) }
 				}, algorithm(src, close), algorithm(src, abort), hwm, st.size)
 		}
 		get locked() { return of(writables, this).writer !== null }
@@ -1149,7 +1158,7 @@
 	}
 	class WritableStreamDefaultWriter {
 		constructor(stream) {
-			writers.set(this, initWriter({}, of(writables, stream)))
+			writers.set(this, initWriter({stream: null, ready: null, closed: null}, of(writables, stream)))
 		}
 		get closed() {
 			const w = writers.get(this)
@@ -1193,12 +1202,15 @@
 		const preventCancel = !!o.preventCancel
 		const preventClose = !!o.preventClose
 		const signal = o.signal
-		if (signal !== undefined && !(signal instanceof AbortSignal)) throw new TypeError("signal is not an AbortSignal")
+		if (signal !== undefined) {
+			if (!(signal instanceof AbortSignal)) throw new TypeError("signal is not an AbortSignal")
+			signal.aborted // throws for a foreign object
+		}
 		return {preventAbort, preventCancel, preventClose, signal}
 	}
 	const pipe = (source, dest, {preventAbort, preventCancel, preventClose, signal}) => {
 		const reader = initReader(source, false)
-		const writer = initWriter({}, dest)
+		const writer = initWriter({stream: null, ready: null, closed: null}, dest)
 		source.disturbed = true
 		let shuttingDown = false, currentWrite = resolved()
 		const result = deferred()
@@ -1246,7 +1258,8 @@
 				if (shuttingDown) return resolve(true)
 				readerRead(reader, {
 					chunk: chunk => {
-						currentWrite = map(write(writer, chunk), undefined, () => {})
+						// The sink does not run inside the enqueue of the source.
+						currentWrite = map(map(resolved(), () => write(writer, chunk)), undefined, () => {})
 						resolve(false)
 					},
 					close: () => resolve(true),
@@ -1364,7 +1377,7 @@
 		}, reason => sourceCancel(t, reason), readableHWM, readableSize)
 		setBackpressure(t, true)
 		const cs = Object.create(TransformStreamDefaultController.prototype)
-		const c = {stream: t, self: cs, finishing: null}
+		const c = {stream: t, self: cs, finishing: null, transform: undefined, flush: undefined, cancel: undefined}
 		controllers.set(cs, c)
 		t.controller = c
 		Object.assign(c, make(t, cs))
@@ -1385,18 +1398,18 @@
 			const writableType = self.writableType
 			if (readableType !== undefined || writableType !== undefined) throw new RangeError("a transformer has no types")
 			const rhwm = highWaterMark(rs, 0), whwm = highWaterMark(ws, 1)
-			const rsize = rs.size && (chunk => Number(rs.size.call(undefined, chunk)))
+			const rsize = rs.size && (chunk => Number(apply(rs.size, undefined, [chunk])))
 			setupTransform(this, (t, cs) => ({
 				transform: transform === undefined ? chunk => {
 					try { transformEnqueue(t, chunk); return resolved() } catch (e) { return rejected(e) }
 				} : chunk => {
-					try { return resolved(transform.call(self, chunk, cs)) } catch (e) { return rejected(e) }
+					try { return resolved(apply(transform, self, [chunk, cs])) } catch (e) { return rejected(e) }
 				},
 				flush: flush === undefined ? () => resolved() : () => {
-					try { return resolved(flush.call(self, cs)) } catch (e) { return rejected(e) }
+					try { return resolved(apply(flush, self, [cs])) } catch (e) { return rejected(e) }
 				},
 				cancel: algorithm(self, cancel),
-			}), c => start === undefined ? undefined : start.call(self, c), whwm, ws.size, rhwm, rsize)
+			}), c => start === undefined ? undefined : apply(start, self, [c]), whwm, ws.size, rhwm, rsize)
 		}
 		get readable() { return of(transforms, this).readable.self }
 		get writable() { return of(transforms, this).writable.self }
