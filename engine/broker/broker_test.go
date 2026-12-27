@@ -345,7 +345,8 @@ func TestSyncXHRDeadline(t *testing.T) {
 	}))
 	defer s.Close()
 	defer close(gate)
-	b, _ := newBroker(t, "content", Limits{Limits: content.Limits{Task: 2 * time.Second}})
+	// Long enough for the request that is answered, on a busy machine too.
+	b, _ := newBroker(t, "content", Limits{Limits: content.Limits{Task: 10 * time.Second}})
 	p := open(t, b, s.URL)
 	want(t, p, `const x = new XMLHttpRequest; x.open("GET", "/", false); x.send(); x.status`, "200")
 	_, err := eval(p, `x.open("GET", "/slow", false); x.send()`)

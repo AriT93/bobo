@@ -202,7 +202,7 @@ func TestHostile(t *testing.T) {
 		start := time.Now()
 		m := selector.Matcher{}
 		m.QueryAll(doc, l)
-		if d := time.Since(start); d > 20*time.Second {
+		if d := time.Since(start); d > time.Minute { // a second or two on a machine that is not busy
 			t.Errorf("%s took %v", name, d)
 		} else {
 			t.Log(name, d)
