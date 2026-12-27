@@ -145,29 +145,38 @@ jobs:
           dist_dir="$PWD/dist"
           for arch in amd64 arm64; do
             stage="$(mktemp -d)"
-            GOOS=linux GOARCH="$arch" go build -ldflags "$ldflags" -o "$stage/bobo" ./cmd/bobo
-            if [ "$arch" = amd64 ]; then
-              rebuild="$(mktemp -d)"
-              # Use an empty Go build cache so the second build recompiles the binary.
-              GOCACHE="$rebuild/cache" GOOS=linux GOARCH="$arch" go build \
-                -ldflags "$ldflags" -o "$rebuild/bobo" ./cmd/bobo
-              shipped="$(sha256sum "$stage/bobo")"
-              rebuilt="$(sha256sum "$rebuild/bobo")"
-              printf 'Shipped Linux/amd64 SHA-256: %s\nRebuilt Linux/amd64 SHA-256: %s\n' \
-                "${shipped%% *}" "${rebuilt%% *}"
-              rm -rf "$rebuild"
-              if [ "${shipped%% *}" != "${rebuilt%% *}" ]; then
-                echo "Linux/amd64 rebuild digest mismatch" >&2
-                exit 1
+            for name in bobo bobo-engine; do
+              GOOS=linux GOARCH="$arch" go build -ldflags "$ldflags" -o "$stage/$name" "./cmd/$name"
+              if [ "$arch" = amd64 ]; then
+                rebuild="$(mktemp -d)"
+                # Use an empty Go build cache so the second build recompiles the binary.
+                GOCACHE="$rebuild/cache" GOOS=linux GOARCH="$arch" go build \
+                  -ldflags "$ldflags" -o "$rebuild/$name" "./cmd/$name"
+                shipped="$(sha256sum "$stage/$name")"
+                rebuilt="$(sha256sum "$rebuild/$name")"
+                printf 'Shipped %s Linux/amd64 SHA-256: %s\nRebuilt Linux/amd64 SHA-256: %s\n' \
+                  "$name" "${shipped%% *}" "$name" "${rebuilt%% *}"
+                rm -rf "$rebuild"
+                if [ "${shipped%% *}" != "${rebuilt%% *}" ]; then
+                  echo "$name Linux/amd64 rebuild digest mismatch" >&2
+                  exit 1
+                fi
               fi
+              ./packaging/build-sbom.sh "$stage/$name" "dist/$name-$version-linux-$arch.cdx.json"
+            done
+            if [ "$arch" = amd64 ]; then
+              "$stage/bobo-engine" check
             fi
-            ./packaging/build-sbom.sh "$stage/bobo" "dist/bobo-$version-linux-$arch.cdx.json"
+            install -m 0644 packaging/engine/copyright "$stage/copyright"
+            tar -C "$stage" -czf "dist/bobo-engine-$version-linux-$arch.tar.gz" bobo-engine copyright
             install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 man/bobo.info "$stage/bobo.info"
             install -m 0644 LICENSE README.md "$stage/"
             tar -C "$stage" -czf "dist/bobo-$version-linux-$arch.tar.gz" bobo bobo.1 bobo.info LICENSE README.md
             ./packaging/deb/build-deb.sh "$arch" "$stage/bobo"
             ./packaging/rpm/build-rpm.sh "$version" "$arch" "$stage/bobo"
+            ./packaging/deb/build-deb.sh --engine "$arch" "$stage/bobo-engine"
+            ./packaging/rpm/build-rpm.sh --engine "$version" "$arch" "$stage/bobo-engine"
             rm -rf "$stage"
           done
           if ! command -v zip >/dev/null; then
@@ -223,15 +232,20 @@ jobs:
           for arch in arm64 amd64; do
             stage="$stages/$arch"
             mkdir "$stage"
-            GOOS=darwin GOARCH="$arch" go build -ldflags "$ldflags" -o "$stage/bobo" ./cmd/bobo
-            ./packaging/build-sbom.sh "$stage/bobo" "dist/bobo-$version-darwin-$arch.cdx.json"
+            for name in bobo bobo-engine; do
+              GOOS=darwin GOARCH="$arch" go build -ldflags "$ldflags" -o "$stage/$name" "./cmd/$name"
+              ./packaging/build-sbom.sh "$stage/$name" "dist/$name-$version-darwin-$arch.cdx.json"
+            done
+            install -m 0644 packaging/engine/copyright "$stage/copyright"
+            tar -C "$stage" -czf "dist/bobo-engine-$version-darwin-$arch.tar.gz" bobo-engine copyright
             install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 man/bobo.info "$stage/bobo.info"
             install -m 0644 LICENSE README.md "$stage/"
             tar -C "$stage" -czf "dist/bobo-$version-darwin-$arch.tar.gz" bobo bobo.1 bobo.info LICENSE README.md
           done
           ./packaging/macos/build-pkg.sh "$stages/arm64/bobo" "$stages/amd64/bobo"
-          rm -f "dist/bobo-$version"
+          ./packaging/macos/build-pkg.sh --engine "$stages/arm64/bobo-engine" "$stages/amd64/bobo-engine"
+          rm -f "dist/bobo-$version" "dist/bobo-engine-$version"
       - uses: actions/upload-artifact@c6a366c94c3e0affe28c06c8df20a878f24da3cf # v3.2.2
         with:
           name: macos-packages
@@ -289,6 +303,25 @@ jobs:
             fi
             cp "$asset" "$target"
           done < "$asset_list"
+          for name in bobo bobo-engine; do
+            for arch in amd64 arm64; do
+              for os in linux darwin; do
+                test -s "release-assets/$name-$version-$os-$arch.tar.gz"
+                test -s "release-assets/$name-$version-$os-$arch.cdx.json"
+              done
+              test -s "release-assets/${name}_${version}_${arch}.deb"
+            done
+            for arch in x86_64 aarch64; do
+              test -s "release-assets/$name-$version-1.$arch.rpm"
+            done
+            test -s "release-assets/$name-$version.pkg"
+          done
+          if compgen -G 'release-assets/bobo-engine-*-windows-*' >/dev/null; then
+            echo "bobo-engine has no Windows sandbox" >&2
+            exit 1
+          fi
+          test -s "release-assets/bobo-$version-windows-amd64-experimental.zip"
+          test -s "release-assets/bobo-$version-windows-amd64.cdx.json"
           provenance="release-assets/bobo-$version.intoto.jsonl"
           go run ./internal/tools/provenance -dir release-assets -out "$provenance" \
             -tag "$GITHUB_REF_NAME" -commit "$(git rev-parse HEAD)" -repo "$repo" \
@@ -322,5 +355,5 @@ jobs:
           fi
           printf '\nExperimental Windows/amd64 zip: build-checked only, untested on Windows, and unsupported.\n' >> "$notes_file"
           printf '\n\nBuild toolchain: %s\n' "$(go version)" >> "$notes_file"
-          printf '\nReproducibility check: Linux/amd64 rebuilt with an empty Go build cache and matched the shipped binary SHA-256.\n' >> "$notes_file"
+          printf '\nReproducibility check: both Linux/amd64 binaries rebuilt with empty Go build caches and matched the shipped SHA-256 digests.\n' >> "$notes_file"
           bash packaging/stage-release.sh "$TAG" "$(git rev-parse HEAD)" release-assets "$notes_file"

@@ -185,6 +185,8 @@ class ReleaseTest(unittest.TestCase):
         assets = cls.root / "fixture-assets"
         assets.mkdir()
         (assets / PAYLOAD).write_bytes(b"release payload\n")
+        for suffix in ("-linux-amd64.tar.gz", "-linux-amd64.cdx.json", ".pkg"):
+            (assets / f"bobo-engine-1.2.3{suffix}").write_bytes(b"engine payload\n")
         env = {
             **os.environ,
             "GO111MODULE": "off", "GOWORK": "off", "GOFLAGS": "",
@@ -298,7 +300,7 @@ class ReleaseTest(unittest.TestCase):
         self.assert_no_github_calls()
 
     def test_verify_failure_aborts(self):
-        self.forgejo_assets[PAYLOAD] = b"changed"
+        self.forgejo_assets["bobo-engine-1.2.3-linux-amd64.tar.gz"] = b"changed"
         self.assertIn("failed verification", self.publish(success=False))
         self.assert_no_github_calls()
 
