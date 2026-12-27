@@ -22,6 +22,13 @@ var (
 		Commit: wptCommit,
 		Paths:  []string{"encoding"},
 	}
+	// WPTWasm is the tests of the WebAssembly JavaScript API of the same commit.
+	WPTWasm = Source{
+		Name:   "wpt-wasm",
+		URL:    wptURL,
+		Commit: wptCommit,
+		Paths:  []string{"wasm/jsapi"},
+	}
 	Test262 = Source{
 		Name:   "test262",
 		URL:    "https://github.com/tc39/test262.git",

@@ -10,6 +10,7 @@ go up.
 | `wpt-tree-construction` | WPT `html/syntax/parsing/resources/*.dat` | `engine/html`, `golang.org/x/net/html` | every push |
 | `wpt-url-parse`, `-setters`, `-toascii` | WPT `url/resources/*.json` | `engine/url` | every push |
 | `wpt-encoding-labels`, `-index`, `-chars`, `-cases` | the data in WPT `encoding/` | `engine/encoding`, `engine/url` | every push |
+| `wpt-wasm-jsapi` | WPT `wasm/jsapi/**/*.any.js` | `engine/wasm` | every push |
 | `test262`, `test262-core` | test262 `test/` | QuickJS (`modernc.org/libquickjs`) | path filtered or manual |
 
 `test262-core` is `test262` without intl402 and Temporal.
@@ -72,6 +73,14 @@ without JavaScript: the label table, the index files, the generated character
 pages, and the inputs and expected outputs that the scripts write out. Tests
 that compute their expectations in script are left out. The checkout is
 separate from the other WPT directories, as `wpt-encoding-<commit>`.
+
+## WebAssembly tests
+
+These tests are scripts. They run on `engine/js` with a small `testharness.js`
+of our own and without a browser. Each file gets its own runtime. The first case
+of a file says whether its scripts ran at all. Left out are the tests in HTML
+files, `esm-integration` and `idlharness`. Tests of proposals that the engine
+lacks are part of the total. The checkout is `wpt-wasm-<commit>`.
 
 ## Counting
 

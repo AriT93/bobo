@@ -26,6 +26,15 @@ func main() {
 			return nil, err
 		}
 		encodingReports, err := wpt.Encoding(encodingDir, dir, o.Filter)
-		return append(reports, encodingReports...), err
+		if err != nil {
+			return nil, err
+		}
+		reports = append(reports, encodingReports...)
+		wasmDir, err := conformance.WPTWasm.Fetch(o.Cache)
+		if err != nil {
+			return nil, err
+		}
+		wasmReport, err := wpt.WebAssembly(wasmDir, o.Filter)
+		return append(reports, wasmReport), err
 	})
 }
