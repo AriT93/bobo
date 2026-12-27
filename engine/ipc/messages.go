@@ -24,6 +24,7 @@ const (
 	PageDocument = "page.document"
 	PageNavigate = "page.navigate"
 	PageLocal    = "page.local"
+	PageAppLink  = "page.app_link"
 	Grant        = "grant"
 	Auth         = "auth"
 	PageOpen     = "page.open"    // PageOpenParams, PageOpened
@@ -289,6 +290,10 @@ type Credentials struct {
 type PageNavigation struct {
 	Page, ID    uint64
 	URL, Method string
+}
+type AppLink struct {
+	Tab uint64
+	URL string
 }
 type LocalBlock struct {
 	Tab    uint64

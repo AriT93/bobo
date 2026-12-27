@@ -110,7 +110,11 @@ func open(version string, o engine.Options) (*Session, error) {
 	defer cancel()
 	p, err := engineproc.Start(ctx, engineproc.Options{Version: version, Path: o.ExecPath, Stderr: o.Log,
 		BrokerOptions: ipc.BrokerOptions{Profile: o.ProfileDir, UserAgent: o.UserAgent, LocalAccess: o.LocalAccess},
-		Auth:          sh.auth, Local: sh.local})
+		Auth:          sh.auth, Local: sh.local, AppLink: func(m ipc.AppLink) {
+			if o.OnEvent != nil {
+				o.OnEvent(engine.Event{Kind: engine.EventAppLink, URL: m.URL, TabID: m.Tab})
+			}
+		}})
 	if err != nil {
 		return nil, err
 	}

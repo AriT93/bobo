@@ -55,6 +55,10 @@ func hostile(mode string) {
 	go io.Copy(io.Discard, os.Stdin)
 	send(1, 0, hello)
 	switch mode {
+	case "h-app-link":
+		send(4, 0, `{"method":"navigate","params":{"url":"javascript:alert(1)","method":"GET"}}`)
+		send(4, 0, `{"method":"navigate","params":{"url":"file:///tmp/local","method":"GET"}}`)
+		send(4, 0, `{"method":"navigate","params":{"url":"mailto:test@example.test","method":"GET"}}`)
 	case "h-storage-origin":
 		send(2, 2, `{"method":"storage.read","params":{"origin":"https://bank.example"}}`)
 	case "h-storage-tab":
@@ -425,5 +429,20 @@ func TestHostileStorage(t *testing.T) {
 				t.Fatal("storage changed")
 			}
 		})
+	}
+}
+
+func TestHostileAppLink(t *testing.T) {
+	b, _ := newBroker(t, "h-app-link", Limits{})
+	links := make(chan string, 3)
+	b.config.OnNavigate = func(_ *Page, n ipc.Navigation) { links <- n.URL }
+	open(t, b, "about:blank")
+	select {
+	case link := <-links:
+		if link != "mailto:test@example.test" {
+			t.Fatal(link)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("missing app link")
 	}
 }

@@ -120,6 +120,13 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 }
 
 func (s *server) navigate(p *Page, id uint64, n ipc.Navigation) {
+	if engine.AppScheme(n.URL) {
+		if len(s.queue) < 1000 {
+			s.queue = append(s.queue, event{ipc.PageAppLink, ipc.AppLink{Tab: p.tab, URL: n.URL}})
+			s.wake.Signal()
+		}
+		return
+	}
 	s.next++
 	m := ipc.PageNavigation{Page: id, ID: s.next, URL: n.URL, Method: n.Method}
 	s.pending[p] = pendingNav{m.ID, n}

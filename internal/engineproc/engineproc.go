@@ -33,6 +33,7 @@ type Options struct {
 	ipc.BrokerOptions
 	Auth    func(context.Context, ipc.Challenge) ipc.Credentials
 	Local   func(ipc.LocalBlock)
+	AppLink func(ipc.AppLink)
 	Version string // of bobo; bobo-engine must have the same
 	Path    string // default: Program on PATH
 	Args    []string
@@ -43,11 +44,12 @@ type Options struct {
 
 // Engine is a running bobo-engine.
 type Engine struct {
-	auth  func(context.Context, ipc.Challenge) ipc.Credentials
-	local func(ipc.LocalBlock)
-	cmd   *exec.Cmd
-	conn  *ipc.Conn
-	done  chan struct{}
+	auth    func(context.Context, ipc.Challenge) ipc.Credentials
+	local   func(ipc.LocalBlock)
+	appLink func(ipc.AppLink)
+	cmd     *exec.Cmd
+	conn    *ipc.Conn
+	done    chan struct{}
 
 	mu     sync.Mutex
 	next   uint64
@@ -109,7 +111,7 @@ func Start(ctx context.Context, o Options) (*Engine, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	e := &Engine{auth: o.Auth, local: o.Local, cmd: cmd, done: make(chan struct{}), pages: map[uint64]*Page{}}
+	e := &Engine{auth: o.Auth, local: o.Local, appLink: o.AppLink, cmd: cmd, done: make(chan struct{}), pages: map[uint64]*Page{}}
 	e.conn = ipc.New(out, in, ipc.Options{Parent: true, Handler: e.handle, Event: e.event, OnFail: func(error) { in.Close() }})
 	stop := context.AfterFunc(ctx, func() { e.conn.Close(ctx.Err()); e.kill() })
 	defer stop()
@@ -185,6 +187,14 @@ func (e *Engine) Close() {
 
 func (e *Engine) event(method string, params json.RawMessage) error {
 	switch method {
+	case ipc.PageAppLink:
+		var m ipc.AppLink
+		if err := ipc.Decode(params, &m); err != nil {
+			return err
+		}
+		if e.appLink != nil {
+			e.appLink(m)
+		}
 	case ipc.PageLocal:
 		var m ipc.LocalBlock
 		if err := ipc.Decode(params, &m); err != nil {

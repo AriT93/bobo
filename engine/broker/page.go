@@ -21,6 +21,7 @@ import (
 	"github.com/AriT93/bobo/engine/sandbox"
 	"github.com/AriT93/bobo/engine/storage"
 	"github.com/AriT93/bobo/engine/url"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 // Page is a document with its content process.
@@ -345,8 +346,13 @@ func (p *Page) event(method string, params json.RawMessage) error {
 			return nil
 		}
 		u, err := url.Parse(n.URL, p.url)
-		if err != nil || u.Protocol() != "http:" && u.Protocol() != "https:" {
-			return nil // nowhere that a page may lead to
+		if err != nil || len(u.Href()) > ipc.MaxNavigationURL {
+			return nil
+		}
+		if u.Protocol() != "http:" && u.Protocol() != "https:" {
+			if n.Method != "GET" || !engine.AppScheme(n.URL) || strings.IndexFunc(n.URL, unicode.IsControl) >= 0 {
+				return nil
+			}
 		}
 		n.URL = u.Href()
 		if p.b.config.OnNavigate != nil {
