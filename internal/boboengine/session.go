@@ -168,8 +168,12 @@ func (s *Session) capture(ctx context.Context, p *engineproc.Page, settle time.D
 			return nil, err
 		}
 		stable = result.Settled
+		pagejs.ScrollLazyContent(ctx, result.Lazy, func(ctx context.Context, src string) (string, error) {
+			v, err := p.Eval(ctx, "bobo", src)
+			return v.Text, err
+		})
 	}
-	info, html, err := p.Document(ctx, false)
+	info, html, err := p.Document(ctx, ipc.DocumentParams{Labels: true})
 	if err != nil {
 		return nil, err
 	}

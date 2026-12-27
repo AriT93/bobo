@@ -24,6 +24,7 @@ type Exotic struct {
 	SetNamed    func(rl *Realm, obj any, name string, v Value) error
 	DeleteNamed func(rl *Realm, obj any, name string) (bool, error)
 
+	FixedNames       bool // SetNamed creates no names, others are ordinary
 	OverrideBuiltins bool // names hide inherited properties
 	HiddenNames      bool // names are not enumerable
 	// WritableNames is for an object in a prototype chain: an assignment to a
@@ -264,7 +265,9 @@ func exoticSet(t *libc.TLS, ctx uintptr, v raw, a q.TJSAtom, val, receiver raw, 
 				return 1, e.SetIndex(rl, c.obj, i, x)
 			}
 			if !isIndex && e.SetNamed != nil && r.isStringKey(ctx, a) {
-				return 1, e.SetNamed(rl, c.obj, r.atomText(ctx, a), x)
+				if name := r.atomText(ctx, a); !e.FixedNames || e.HasKey(c.obj, name) {
+					return 1, e.SetNamed(rl, c.obj, name, x)
+				}
 			}
 		}
 		own, writable := false, false
@@ -315,7 +318,7 @@ func exoticDefine(t *libc.TLS, ctx uintptr, v raw, a q.TJSAtom, val, get, set ra
 			name := r.atomText(ctx, a)
 			creating := !e.HasKey(c.obj, name)
 			own := !e.OverrideBuiltins && r.hasOwn(ctx, v, a)
-			if !own && (e.SetNamed != nil || !creating) {
+			if !own && (e.SetNamed != nil && !e.FixedNames || !creating) {
 				if accessor || e.SetNamed == nil {
 					return r.reject(flags)
 				}

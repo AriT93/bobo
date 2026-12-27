@@ -184,6 +184,9 @@ func header(list [][2]string, name string) string {
 
 const brokerTime = 10 * time.Second
 
+// formTime bounds the handover of a large form to the broker.
+const formTime = time.Minute
+
 func (p *page) Cookie() string {
 	ctx, cancel := context.WithTimeout(context.Background(), brokerTime)
 	defer cancel()
@@ -206,7 +209,7 @@ func (p *page) SetCookie(line string) {
 func (p *page) Console(level, text string) { p.say(level, text) }
 
 func (p *page) Navigate(n web.Navigation) {
-	if len(n.URL) > ipc.MaxNavigationURL || len(n.Body) > ipc.MaxNavigationBody {
+	if len(n.URL) > ipc.MaxNavigationURL {
 		p.say("error", "a navigation with too much data was ignored")
 		return
 	}
@@ -219,7 +222,22 @@ func (p *page) Navigate(n web.Navigation) {
 				kind = "application/x-www-form-urlencoded"
 			}
 		}
-		p.conn.Emit(ipc.Navigate, ipc.Navigation{URL: n.URL, Method: n.Method, Body: body, ContentType: kind, Replace: n.Replace})
+		m := ipc.Navigation{URL: n.URL, Method: n.Method, ContentType: kind, Replace: n.Replace}
+		switch {
+		case len(body) > ipc.MaxFormBody:
+			p.say("error", "a form with more than 16 MiB of data cannot be sent")
+			m.TooLarge = true
+		case len(body) > ipc.MaxNavigationBody:
+			ctx, cancel := context.WithTimeout(context.Background(), formTime)
+			defer cancel()
+			if _, err := p.conn.Call(ctx, ipc.NavigatePost, m, bytes.NewReader(body), nil); err != nil {
+				p.say("error", "the form was not sent: "+err.Error())
+			}
+			return
+		default:
+			m.Body = body
+		}
+		p.conn.Emit(ipc.Navigate, m)
 	}
 }
 

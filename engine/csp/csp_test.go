@@ -58,6 +58,7 @@ func TestInline(t *testing.T) {
 		{"script-src 'unsafe-inline' 'nonce-a'", "script-src-elem", "", false},
 		{"script-src 'nonce-a'", "script-src-elem", "a", true},
 		{"script-src 'nonce-a'", "script-src-attr", "a", false},
+		{"style-src 'nonce-a'", "style-src-elem", "a", true},
 		{"script-src " + sum, "script-src-elem", "", true},
 		{"script-src " + sum, "script-src-attr", "", false},
 		{"script-src 'unsafe-hashes' " + sum, "script-src-attr", "", true},

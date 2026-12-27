@@ -152,6 +152,9 @@ func (b *Broker) Open(ctx context.Context, address string) (*Page, error) {
 	return b.open(ctx, nil, ipc.Navigation{URL: address})
 }
 func (b *Broker) open(ctx context.Context, source *Page, n ipc.Navigation) (*Page, error) {
+	if n.TooLarge {
+		return nil, &ipc.Error{Code: ipc.CodeTooLarge, Message: "the form has too much data to be sent: the limit is 16 MiB"}
+	}
 	p := &Page{b: b, done: make(chan struct{}), origin: "null"}
 	p.ctx, p.cancel = context.WithCancel(context.Background())
 	u, err := url.Parse(n.URL, nil)

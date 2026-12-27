@@ -183,63 +183,130 @@ func (c *Complex) Key() (KeyKind, string) {
 	return best, name
 }
 
-// Features describes what a selector looks at outside its own element. It
-// lets a caller decide how much a DOM change can affect.
-type Features struct {
-	Has      bool // :has()
-	Siblings bool // +, ~, :first-child, :nth-child() and similar
-	Empty    bool // :empty
-	Shadow   bool // :host, ::slotted() or ::part()
-}
-
-// Features returns the features used anywhere in l.
-func (l List) Features() Features {
-	var f Features
-	l.features(&f, 0)
-	return f
-}
-
-func (l List) features(f *Features, depth int) {
-	if depth > syntax.MaxDepth {
-		*f = Features{true, true, true, true}
-		return
-	}
-	for _, c := range l {
-		for i := range c.comps {
-			cp := &c.comps[i]
-			if i > 0 && (cp.comb == nextSibling || cp.comb == laterSibling) {
-				f.Siblings = true
-			}
-			for j := range cp.simples {
-				s := &cp.simples[j]
-				switch s.kind {
-				case kindSlotted, kindPart:
-					f.Shadow = true
-				case kindPseudoClass:
-					switch {
-					case s.lower == "has":
-						f.Has = true
-					case s.lower == "empty":
-						f.Empty = true
-					case s.lower == "host" || s.lower == "host-context":
-						f.Shadow = true
-					case structural[s.lower]:
-						f.Siblings = true
-					}
-				case kindNesting:
-					// The parent rule is indexed on its own.
-					continue
-				}
-				s.list.features(f, depth+1)
-			}
-		}
-	}
-}
-
 var structural = map[string]bool{
 	"first-child": true, "last-child": true, "only-child": true,
 	"first-of-type": true, "last-of-type": true, "only-of-type": true,
 	"nth-child": true, "nth-last-child": true, "nth-of-type": true, "nth-last-of-type": true,
+}
+
+// Reach tells which styles can change with a part of a selector.
+type Reach uint8
+
+const (
+	// ReachSelf is the element that changed.
+	ReachSelf Reach = 1 << iota
+	// ReachBelow is everything below it, also in shadow trees.
+	ReachBelow
+	// ReachSiblings is its siblings, and with ReachBelow what is below them.
+	ReachSiblings
+	// ReachAll is everything.
+	ReachAll
+)
+
+// then is the reach of a part that is r away from what is s away from the
+// subject.
+func (r Reach) then(s Reach) Reach {
+	switch {
+	case r == ReachSelf:
+		return s
+	case s == ReachSelf:
+		return r
+	}
+	return r&^ReachSelf | s&^ReachSelf
+}
+
+// Dependencies collects what selectors look at, with names in lowercase. For
+// each it has the reach of a change.
+type Dependencies struct {
+	Classes, IDs, Attrs map[string]Reach
+	// Position is what children coming and going reaches, from their siblings,
+	// and Empty the same from their parent.
+	Position, Empty Reach
+	States          State
+	Lang, Dir       bool
+	Has             bool // any change of the tree can reach everything
+	Shadow          bool // ::slotted() or ::part()
+	// Coarse is set when there was too much to look at. Everything then
+	// reaches everything.
+	Coarse bool
+	steps  int
+}
+
+// maxDependencySteps bounds the work for nested rules, whose selectors repeat
+// those of the rules around them.
+const maxDependencySteps = 1 << 20
+
+// Add notes what l depends on. The elements that l matches have reach r to
+// those that get a style.
+func (d *Dependencies) Add(l List, r Reach) {
+	for _, c := range l {
+		d.AddComplex(c, r)
+	}
+}
+
+// AddComplex is Add for one selector.
+func (d *Dependencies) AddComplex(c *Complex, r Reach) {
+	if d.steps++; d.steps > maxDependencySteps {
+		d.Coarse = true
+		return
+	}
+	put := func(m *map[string]Reach, name string, r Reach) {
+		if *m == nil {
+			*m = map[string]Reach{}
+		}
+		(*m)[name] |= r
+	}
+	at := ReachSelf
+	for i := len(c.comps) - 1; i >= 0; i-- {
+		here := at.then(r)
+		cp := &c.comps[i]
+		for j := range cp.simples {
+			s := &cp.simples[j]
+			switch s.kind {
+			case kindID:
+				put(&d.IDs, syntax.Lower(s.name), here)
+			case kindClass:
+				put(&d.Classes, syntax.Lower(s.name), here)
+			case kindAttr:
+				put(&d.Attrs, syntax.Lower(s.name), here)
+			case kindState:
+				d.States |= s.state
+			case kindSlotted, kindPart:
+				d.Shadow = true
+			case kindPseudoClass:
+				switch {
+				case s.lower == "has":
+					d.Has = true
+					d.Add(s.list, ReachAll)
+					continue
+				case s.lower == "empty":
+					d.Empty |= here
+				case s.lower == "lang":
+					d.Lang = true
+				case s.lower == "dir":
+					d.Dir = true
+				case s.lower == "host-context":
+					d.Add(s.list, here|ReachBelow)
+					continue
+				case structural[s.lower]:
+					d.Position |= here
+					if s.list != nil {
+						d.Add(s.list, here|ReachSiblings)
+						continue
+					}
+				}
+			}
+			d.Add(s.list, here)
+		}
+		step := ReachBelow
+		if cp.comb == nextSibling || cp.comb == laterSibling {
+			step = ReachSiblings
+			d.Position |= here
+		}
+		if i > 0 {
+			at = step.then(at)
+		}
+	}
 }
 
 // finish computes the values derived from the parts of c.

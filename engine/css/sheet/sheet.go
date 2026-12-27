@@ -29,7 +29,7 @@ type Declaration struct {
 	Important bool
 }
 
-// Rule is a *Style, *Group, *Layer, *Scope, *Container or *Import.
+// Rule is a pointer to one of the types below.
 type Rule interface{ isRule() }
 
 // Style is a style rule.
@@ -41,15 +41,25 @@ type Style struct {
 	// Nested holds the rules inside, including the declarations that follow
 	// a nested rule, as rules of their own.
 	Nested []Rule
+	// Bare is set for such declarations. Their selectors are those around them.
+	Bare bool
 }
 
 // Group holds rules under @media or @supports.
 type Group struct {
-	// Media is nil for @supports.
-	Media MediaList
-	// Supported is the result of an @supports condition.
-	Supported bool
+	// Supports is the text of an @supports condition, and empty for @media.
+	Supports  string
+	Supported bool // its result
+	Media     MediaList
 	Rules     []Rule
+}
+
+// Matches tells whether the condition of the group holds.
+func (g *Group) Matches(env *Environment) bool {
+	if g.Supports != "" {
+		return g.Supported
+	}
+	return g.Media.Matches(env)
 }
 
 // Layer is an @layer block, or a statement when Rules is nil and Block false.
@@ -63,6 +73,8 @@ type Layer struct {
 
 // Scope is an @scope rule.
 type Scope struct {
+	// StartText and EndText are for serialization.
+	StartText, EndText string
 	// Start is nil when the root is the parent of the style element.
 	Start, End selector.List
 	Rules      []Rule
@@ -84,6 +96,8 @@ type Import struct {
 	// Supported is false when a supports() condition failed. Such a sheet is
 	// not loaded.
 	Supported bool
+	// Condition is the text of supports().
+	Condition string
 	Media     MediaList
 	Sheet     *Sheet
 }
@@ -95,9 +109,27 @@ func (*Scope) isRule()     {}
 func (*Container) isRule() {}
 func (*Import) isRule()    {}
 
-// FontFace is an @font-face rule. Descriptors maps lowercase names to their
-// source text.
-type FontFace struct{ Descriptors map[string]string }
+// The rules below style no element. They apply whatever layers and containers
+// surround them.
+
+// Namespace is an @namespace rule. The prefix is empty for the default.
+type Namespace struct{ Prefix, URI string }
+
+// Descriptors is a rule with descriptors: @font-face, @page or @counter-style.
+type Descriptors struct {
+	At, Prelude string
+	List        []*syntax.Declaration
+}
+
+// Get returns the source text of a descriptor. The last one counts.
+func (d *Descriptors) Get(name string) string {
+	for i := len(d.List) - 1; i >= 0; i-- {
+		if d.List[i].Name == name {
+			return d.List[i].Text
+		}
+	}
+	return ""
+}
 
 // Keyframe is one step of an animation.
 type Keyframe struct {
@@ -108,39 +140,33 @@ type Keyframe struct {
 // Keyframes is an @keyframes rule.
 type Keyframes struct {
 	Name   string
-	Frames []Keyframe
+	Frames []Rule // of the type *Keyframe
 }
+
+func (*Namespace) isRule()          {}
+func (*Descriptors) isRule()        {}
+func (*Keyframe) isRule()           {}
+func (*Keyframes) isRule()          {}
+func (*RegisteredProperty) isRule() {}
 
 // RegisteredProperty is an @property rule.
 type RegisteredProperty struct {
-	Name     string
-	Syntax   *property.Syntax
-	Inherits bool
+	Name       string
+	Syntax     *property.Syntax
+	SyntaxText string
+	Inherits   bool
 	// Initial is nil when there is no initial value.
 	Initial []syntax.Value
 	Text    string
 }
 
-// Sheet is a compiled style sheet. It is immutable once the imports are
-// loaded.
+// Sheet is a compiled style sheet. Whoever shares it must not change it.
 type Sheet struct {
-	Rules   []Rule
-	Imports []*Import
-	// FontFaces, Keyframes and Properties apply whatever conditions surround
-	// them, except that those in a false @supports are left out. Media gives
-	// the condition of each.
-	FontFaces  []Conditional[*FontFace]
-	Keyframes  []Conditional[*Keyframes]
-	Properties []Conditional[*RegisteredProperty]
+	Rules      []Rule
+	Imports    []*Import
 	Namespaces *selector.Namespaces
 	// Quirks records how the sheet was parsed.
 	Quirks bool
-}
-
-// Conditional is an item with the media queries it is nested in.
-type Conditional[T any] struct {
-	Item  T
-	Media []MediaList
 }
 
 // Options changes how a sheet is compiled.
@@ -148,10 +174,7 @@ type Options struct {
 	Quirks bool
 }
 
-type compiler struct {
-	sheet *Sheet
-	media []MediaList
-}
+type compiler struct{ sheet *Sheet }
 
 // Parse compiles a style sheet. It never fails: what it cannot use is
 // dropped, as browsers do.
@@ -191,7 +214,9 @@ func (c *compiler) top(items []syntax.Item) []Rule {
 			continue
 		}
 		if r.At == "namespace" && !r.HasBlock {
-			c.namespace(r)
+			if n := c.namespace(r); n != nil {
+				out = append(out, n)
+			}
 			stage = 1
 			continue
 		}
@@ -200,26 +225,33 @@ func (c *compiler) top(items []syntax.Item) []Rule {
 	return append(out, c.rules(items[i:], nil, false, 0)...)
 }
 
-func (c *compiler) namespace(r *syntax.Rule) {
+func (c *compiler) namespace(r *syntax.Rule) Rule {
 	var prefix string
 	v := syntax.Trim(r.Prelude)
 	if len(v) > 0 && v[0].Type == syntax.Ident {
 		prefix, v = v[0].Text, syntax.Trim(v[1:])
 	}
 	if len(v) != 1 {
-		return
+		return nil
 	}
 	uri, ok := urlValue(&v[0])
 	if !ok {
-		return
+		return nil
 	}
-	if c.sheet.Namespaces == nil {
-		c.sheet.Namespaces = &selector.Namespaces{Prefixes: map[string]string{}}
+	n := &Namespace{prefix, uri}
+	c.sheet.AddNamespace(n)
+	return n
+}
+
+// AddNamespace makes a prefix known to the rules that are parsed later.
+func (s *Sheet) AddNamespace(n *Namespace) {
+	if s.Namespaces == nil {
+		s.Namespaces = &selector.Namespaces{Prefixes: map[string]string{}}
 	}
-	if prefix == "" {
-		c.sheet.Namespaces.Default = &uri
+	if n.Prefix == "" {
+		s.Namespaces.Default = &n.URI
 	} else {
-		c.sheet.Namespaces.Prefixes[prefix] = uri
+		s.Namespaces.Prefixes[n.Prefix] = n.URI
 	}
 }
 
@@ -261,7 +293,7 @@ func (c *compiler) rules(items []syntax.Item, parent selector.List, scoped bool,
 		default:
 			return
 		}
-		out = append(out, &Style{Selectors: sel, Match: sel, Decls: decls})
+		out = append(out, &Style{Selectors: sel, Match: sel, Decls: decls, Bare: true})
 	}
 	for _, it := range items {
 		if it.Decl != nil {
@@ -290,19 +322,16 @@ func (c *compiler) rule(r *syntax.Rule, parent selector.List, scoped bool, depth
 		if !r.HasBlock {
 			return nil
 		}
-		m := ParseMedia(r.Prelude)
-		c.media = append(c.media, m)
-		defer func() { c.media = c.media[:len(c.media)-1] }()
-		return &Group{Media: m, Rules: c.rules(r.Block, parent, scoped, depth+1)}
+		return &Group{Media: ParseMedia(r.Prelude), Rules: c.rules(r.Block, parent, scoped, depth+1)}
 	case "supports":
 		if !r.HasBlock {
 			return nil
 		}
 		ok, valid := c.supports(r.Prelude)
-		if !valid || !ok {
+		if !valid {
 			return nil
 		}
-		return &Group{Supported: true, Rules: c.rules(r.Block, parent, scoped, depth+1)}
+		return &Group{Supports: r.PreludeText, Supported: ok, Rules: c.rules(r.Block, parent, scoped, depth+1)}
 	case "layer":
 		if l := c.layer(r, func(items []syntax.Item) []Rule { return c.rules(items, parent, scoped, depth+1) }); l != nil {
 			return l
@@ -332,19 +361,26 @@ func (c *compiler) rule(r *syntax.Rule, parent selector.List, scoped bool, depth
 		return ct
 	case "font-face":
 		if r.HasBlock && !nested {
-			c.fontFace(r)
+			return &Descriptors{r.At, r.PreludeText, blockDeclarations(r)}
+		}
+	case "page", "counter-style":
+		if r.HasBlock && !nested && (r.At == "page" || r.PreludeText != "") {
+			return &Descriptors{r.At, r.PreludeText, blockDeclarations(r)}
 		}
 	case "keyframes", "-webkit-keyframes":
 		if r.HasBlock && !nested {
-			c.keyframes(r)
+			if k := c.keyframes(r); k != nil {
+				return k
+			}
 		}
 	case "property":
 		if r.HasBlock && !nested {
-			c.registered(r)
+			if p := c.registered(r); p != nil {
+				return p
+			}
 		}
 	}
-	// Other rules, such as @page, @starting-style and unknown ones, do not
-	// style elements here.
+	// Others, such as @starting-style and unknown ones, are dropped.
 	return nil
 }
 
@@ -492,6 +528,7 @@ func (c *compiler) importRule(r *syntax.Rule) *Import {
 		if !valid {
 			ok = c.supportsDeclaration(v[0].Args)
 		}
+		im.Condition = syntax.Serialize(v[0].Args)
 		im.Supported, v = ok, syntax.Trim(v[1:])
 	}
 	if len(v) > 0 {
@@ -520,6 +557,7 @@ func (c *compiler) scopeBounds(v []syntax.Value, s *Scope, parent selector.List,
 		if !ok {
 			return false
 		}
+		s.StartText = l.String()
 		s.Start, v = l.Bind(parent), syntax.Trim(v[1:])
 	}
 	if len(v) == 0 {
@@ -533,7 +571,9 @@ func (c *compiler) scopeBounds(v []syntax.Value, s *Scope, parent selector.List,
 		return false
 	}
 	l, ok := bound(rest[0], selector.Scoped)
-	s.End = l
+	if ok {
+		s.End, s.EndText = l, l.String()
+	}
 	return ok
 }
 
@@ -548,61 +588,59 @@ func blockDeclarations(r *syntax.Rule) []*syntax.Declaration {
 	return out
 }
 
-func conditional[T any](c *compiler, item T) Conditional[T] {
-	return Conditional[T]{item, append([]MediaList(nil), c.media...)}
-}
-
-func (c *compiler) fontFace(r *syntax.Rule) {
-	f := &FontFace{Descriptors: map[string]string{}}
-	for _, d := range blockDeclarations(r) {
-		f.Descriptors[d.Name] = d.Text
-	}
-	if f.Descriptors["font-family"] != "" && f.Descriptors["src"] != "" {
-		c.sheet.FontFaces = append(c.sheet.FontFaces, conditional(c, f))
-	}
-}
-
 // maxFrames bounds one @keyframes rule.
 const maxFrames = 4096
 
-func (c *compiler) keyframes(r *syntax.Rule) {
+func (c *compiler) keyframes(r *syntax.Rule) *Keyframes {
 	v := syntax.Trim(r.Prelude)
 	if len(v) != 1 || v[0].Type != syntax.String && (v[0].Type != syntax.Ident || property.IsWide(v[0].Text) || v[0].Is("none")) {
-		return
+		return nil
 	}
 	k := &Keyframes{Name: v[0].Text}
 	for _, it := range r.Block {
 		if it.Rule == nil || it.Rule.At != "" || len(k.Frames) >= maxFrames {
 			continue
 		}
-		var f Keyframe
-		ok := true
-		for _, part := range syntax.Split(it.Rule.Prelude) {
-			switch {
-			case len(part) != 1:
-				ok = false
-			case part[0].Is("from"):
-				f.Offsets = append(f.Offsets, 0)
-			case part[0].Is("to"):
-				f.Offsets = append(f.Offsets, 1)
-			case part[0].Type == syntax.Percentage && part[0].Num >= 0 && part[0].Num <= 100:
-				f.Offsets = append(f.Offsets, math.Round(part[0].Num*1e4)/1e6)
-			default:
-				ok = false
-			}
-		}
-		if ok && f.Offsets != nil {
-			f.Decls = c.declarations(blockDeclarations(it.Rule))
+		if f := c.keyframe(it.Rule); f != nil {
 			k.Frames = append(k.Frames, f)
 		}
 	}
-	c.sheet.Keyframes = append(c.sheet.Keyframes, conditional(c, k))
+	return k
 }
 
-func (c *compiler) registered(r *syntax.Rule) {
+func (c *compiler) keyframe(r *syntax.Rule) *Keyframe {
+	f := &Keyframe{Offsets: KeyText(r.Prelude)}
+	if f.Offsets == nil {
+		return nil
+	}
+	f.Decls = c.declarations(blockDeclarations(r))
+	return f
+}
+
+// KeyText reads the selector of a keyframe. It gives nil if it is wrong.
+func KeyText(v []syntax.Value) []float64 {
+	var out []float64
+	for _, part := range syntax.Split(v) {
+		switch {
+		case len(part) != 1:
+			return nil
+		case part[0].Is("from"):
+			out = append(out, 0)
+		case part[0].Is("to"):
+			out = append(out, 1)
+		case part[0].Type == syntax.Percentage && part[0].Num >= 0 && part[0].Num <= 100:
+			out = append(out, math.Round(part[0].Num*1e4)/1e6)
+		default:
+			return nil
+		}
+	}
+	return out
+}
+
+func (c *compiler) registered(r *syntax.Rule) *RegisteredProperty {
 	v := syntax.Trim(r.Prelude)
 	if len(v) != 1 || v[0].Type != syntax.Ident || !strings.HasPrefix(v[0].Text, "--") || len(v[0].Text) < 3 {
-		return
+		return nil
 	}
 	p := &RegisteredProperty{Name: v[0].Text}
 	var inherits, initial *syntax.Declaration
@@ -611,6 +649,7 @@ func (c *compiler) registered(r *syntax.Rule) {
 		case "syntax":
 			if x := syntax.Trim(d.Value); len(x) == 1 && x[0].Type == syntax.String {
 				p.Syntax, _ = property.ParseSyntax(x[0].Text)
+				p.SyntaxText = x[0].Text
 			}
 		case "inherits":
 			inherits = d
@@ -619,27 +658,27 @@ func (c *compiler) registered(r *syntax.Rule) {
 		}
 	}
 	if p.Syntax == nil || inherits == nil {
-		return
+		return nil
 	}
 	switch strings.ToLower(inherits.Text) {
 	case "true":
 		p.Inherits = true
 	case "false":
 	default:
-		return
+		return nil
 	}
 	if initial != nil {
 		if property.HasReference(initial.Value) || !syntax.ValidDeclarationValue(initial.Value) {
-			return
+			return nil
 		}
 		p.Initial, p.Text = initial.Value, initial.Text
 		if !p.Syntax.Universal() {
 			if _, ok := p.Syntax.Match(initial.Value); !ok {
-				return
+				return nil
 			}
 		}
 	} else if !p.Syntax.Universal() {
-		return
+		return nil
 	}
-	c.sheet.Properties = append(c.sheet.Properties, conditional(c, p))
+	return p
 }

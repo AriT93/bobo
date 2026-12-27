@@ -3,7 +3,7 @@
 // scripts, on engine/dom and engine/html. README.md has the design.
 package web
 
-//go:generate go run ../webidl/webidlgen -package binding -o binding/binding.go -types github.com/AriT93/bobo/engine/web/api -types-o api/api.go idl/dom.idl idl/html.idl idl/uievents.idl idl/other.idl idl/layout.idl idl/selection.idl idl/forms.idl
+//go:generate go run ../webidl/webidlgen -package binding -o binding/binding.go -types github.com/AriT93/bobo/engine/web/api -types-o api/api.go idl/dom.idl idl/html.idl idl/uievents.idl idl/other.idl idl/layout.idl idl/selection.idl idl/cssom.idl idl/forms.idl
 
 import (
 	"cmp"
@@ -75,8 +75,9 @@ type Options struct {
 	Loop js.LoopOptions
 	// Setup adds to the realm before the first script. It may be nil.
 	Setup func(*Page) error
-	// Layout makes the layout of a document. Without it nothing has a size.
-	Layout    func(*dom.Document) Layout
+	// Layout makes the layout of a document, as Rendered does. Without it
+	// nothing has a size.
+	Layout    func(LayoutContext) Layout
 	UserAgent string
 	Languages []string
 }
@@ -172,6 +173,7 @@ func (w *Window) setDocument(d *dom.Document) error {
 	d.Info.View = &w.own
 	w.hook(d)
 	w.doc = w.obj(d).(*document)
+	w.resetSheets()
 	if _, err := binding.Classes.Wrap(w.rl, w.doc); err != nil {
 		return err
 	}

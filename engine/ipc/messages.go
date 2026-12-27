@@ -40,6 +40,9 @@ const (
 	Cookie    = "cookie"     // nothing, CookieText: document.cookie
 	SetCookie = "set_cookie" // CookieText
 	Navigate  = "navigate"   // event: Navigation
+	// NavigatePost takes a Navigation whose body is too long for an event, with
+	// that body.
+	NavigatePost = "navigate.post"
 
 	Eval    = "eval"    // EvalParams with the source as body, Value
 	Ping    = "ping"    // nothing
@@ -148,11 +151,16 @@ type SettleParams struct {
 type Settled struct {
 	Loaded  bool `json:"loaded"`
 	Settled bool `json:"settled"`
+	// Lazy tells that scripts wait for something to scroll into view.
+	Lazy bool `json:"lazy"`
 }
 
 // DocumentParams asks for the document as it is now.
 type DocumentParams struct {
 	Scripts bool `json:"scripts"` // keep script elements and event handlers
+	// Labels gives a link whose rendered text is not its text content, such as
+	// a hidden one, a data-bobo-link-label attribute with that text.
+	Labels bool `json:"labels"`
 }
 
 // DocumentInfo describes a serialized document.
@@ -174,12 +182,16 @@ type Navigation struct {
 	Body        []byte `json:"body,omitempty"`         // of a form
 	ContentType string `json:"content_type,omitempty"` // of the body
 	Replace     bool   `json:"replace,omitempty"`
+	// TooLarge tells that the body of the form was longer than MaxFormBody, so
+	// it is left out. Opening such a navigation fails.
+	TooLarge bool `json:"too_large,omitempty"`
 }
 
 // The bounds of a Navigation.
 const (
 	MaxNavigationURL  = 16 << 10
-	MaxNavigationBody = 128 << 10
+	MaxNavigationBody = 128 << 10 // in the message
+	MaxFormBody       = 16 << 20  // as the body of a NavigatePost
 )
 
 // EvalParams is a script.
@@ -214,7 +226,7 @@ type FetchParams struct {
 	Redirect       string      `json:"redirect,omitempty"`
 	ReferrerPolicy string      `json:"referrer_policy,omitempty"`
 	Integrity      string      `json:"integrity,omitempty"`
-	// Destination is "script" or "json" for a script element or a module.
+	// Destination is "script", "json" or "style", for elements and imports.
 	Destination    string `json:"destination,omitempty"`
 	Nonce          string `json:"nonce,omitempty"`
 	ParserInserted bool   `json:"parser_inserted,omitempty"`
@@ -306,8 +318,8 @@ type PageSettleParams struct {
 	Quiet   int64
 }
 type PageDocumentParams struct {
-	Page    uint64
-	Scripts bool
+	Page uint64
+	DocumentParams
 }
 
 type StorageParams struct{ Session bool }

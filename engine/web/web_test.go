@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
 )
 
@@ -45,6 +44,9 @@ func (h *host) Fetch(ctx context.Context, r Request) (*Response, error) {
 	if strings.HasSuffix(r.URL, ".json") {
 		kind = "application/json"
 	}
+	if strings.HasSuffix(r.URL, ".css") {
+		kind = "text/css"
+	}
 	return &Response{URL: r.URL, ContentType: kind, Status: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 }
 func (h *host) Cookie() string        { return h.jar }
@@ -70,7 +72,7 @@ type options_ struct {
 	limit    time.Duration
 	policies []string
 	kind     string
-	layout   func(*dom.Document) Layout
+	layout   func(LayoutContext) Layout
 	url      string // instead of home
 }
 
@@ -192,6 +194,8 @@ func TestDOM(t *testing.T) {
 		`p.expando = {a: 1}; document.getElementById("p").expando.a`, "1",
 		`p.insertAdjacentHTML("beforeend", "<i>!</i>"); p.lastChild.localName + p.childNodes.length`, "i3",
 		`p.style.backgroundColor = "red"; p.style.cssText + p.getAttribute("style")`, "background-color: red;background-color: red;",
+		`p.style.expando = 1; p.style.cssText = "color: blue"; p.style.cssFloat = "left"; p.getAttribute("style") + p.style.expando`, "color: blue; float: left;1",
+		`p.style = "background-color: red"; p.getAttribute("style")`, "background-color: red;",
 		`p.style.margin = "1px 2px"; p.style.marginTop + p.style.length`, "1px5",
 		`Object.prototype.toString.call(p) + Object.prototype.toString.call(window)`, "[object HTMLParagraphElement][object Window]",
 		`document.createElement("a").href = "x"; let a = document.createElement("a"); a.href = "../q?x#y"; a.href + a.pathname + a.hash`, "https://a.test/q?x#y/q#y",
@@ -281,7 +285,7 @@ func TestSerialize(t *testing.T) {
 	} {
 		c := make(chan string, 1)
 		p.Loop.Post(js.SourceUser, func() error {
-			s, err := p.Serialize(scripts)
+			s, err := p.Serialize(SerializeOptions{Scripts: scripts})
 			if err != nil {
 				t.Error(err)
 			}

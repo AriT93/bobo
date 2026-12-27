@@ -210,7 +210,7 @@ func (n *Node) setAttr(i int, a Attribute) {
 	if slotted != nil {
 		slotted()
 	}
-	n.invalidate()
+	n.invalidate(Change{Kind: ChangedAttribute, Namespace: a.Namespace, Name: a.Key, Old: r.OldValue})
 	n.queue(r)
 	n.changed(a.Namespace, a.Key, r.OldValue, &a.Val)
 }
@@ -258,7 +258,7 @@ func (n *Node) removeAttr(i int) {
 	if slotted != nil {
 		slotted()
 	}
-	n.invalidate()
+	n.invalidate(Change{Kind: ChangedAttribute, Namespace: a.Namespace, Name: a.Key, Old: &a.Val})
 	n.queue(MutationRecord{Type: Attributes, Name: a.Key, Namespace: a.Namespace, OldValue: &a.Val})
 	n.changed(a.Namespace, a.Key, &a.Val, nil)
 }

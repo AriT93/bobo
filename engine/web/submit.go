@@ -13,9 +13,6 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// maxNavigation bounds the body of a form that the host hears of.
-const maxNavigation = 128 << 10
-
 type formEntry struct {
 	name  string
 	value *string // nil for a file input without files
@@ -202,10 +199,8 @@ func (f *form) navigate(submitter *dom.Node) error {
 	}
 	nav := Navigation{Method: "GET"}
 	switch {
-	case method == "post" && len(body) > maxNavigation:
-		w.host.Console("error", "a form with too much data was not sent")
-		return nil
 	case method == "post":
+		// The host bounds the size.
 		nav.Method, nav.Body, nav.ContentType = "POST", string(body), contentType
 	case u.Protocol() != "mailto:" && u.Protocol() != "data:" && u.Protocol() != "javascript:":
 		u.SetSearch(string(body))

@@ -12,6 +12,57 @@ type floats struct {
 	side [2][]floatBox
 	// top is the top of the last float: a later one is not higher.
 	top float64
+	// asked is the highest place that something looked for floats at.
+	asked float64
+}
+
+func newFloats() *floats { return &floats{top: math.Inf(-1), asked: math.Inf(1)} }
+
+func (f *floats) ask(y float64) { f.asked = min(f.asked, y) }
+
+// limit is the place below which no float so far matters.
+func (f *floats) limit() float64 {
+	if f.empty() {
+		return math.Inf(-1)
+	}
+	return max(f.top, f.bottom())
+}
+
+// since returns the floats after the first n on each side, seen from (x, y), or
+// nil.
+func (f *floats) since(n [2]int, x, y float64) *floats {
+	if len(f.side[0]) == n[0] && len(f.side[1]) == n[1] {
+		return nil
+	}
+	out := &floats{top: f.top - y}
+	for s := range f.side {
+		for _, b := range f.side[s][n[s]:] {
+			out.side[s] = append(out.side[s], floatBox{b.x0 - x, b.x1 - x, b.y0 - y, b.y1 - y, 0})
+		}
+	}
+	return out
+}
+
+// replay adds the floats of an earlier layout, which is now at (x, y).
+func (f *floats) replay(r *result, x, y float64) {
+	f.ask(y - r.reach)
+	if r.floats == nil {
+		return
+	}
+	for s := range f.side {
+		for _, b := range r.floats.side[s] {
+			f.add(s, floatBox{b.x0 + x, b.x1 + x, b.y0 + y, b.y1 + y, 0})
+		}
+	}
+	f.top = r.floats.top + y
+}
+
+func (f *floats) add(s int, b floatBox) {
+	b.low = b.y1
+	if n := len(f.side[s]); n > 0 {
+		b.low = max(b.low, f.side[s][n-1].low)
+	}
+	f.side[s] = append(f.side[s], b)
 }
 
 type floatBox struct {
@@ -29,6 +80,7 @@ func (f *floats) between(w *work, y, h, l, r float64) (float64, float64, float64
 	if f == nil {
 		return l, r, next
 	}
+	f.ask(y)
 	for s := range f.side {
 		list := f.side[s]
 		// Each float starts no higher than the one before it, so those
@@ -67,17 +119,14 @@ func (f *floats) fit(w *work, y, wd, h, l, r float64) (float64, float64, float64
 
 // place adds a float with the given margin box and returns where it went.
 func (f *floats) place(w *work, side uint8, y, wd, h, l, r float64) (float64, float64) {
+	f.ask(y)
 	y, a, b := f.fit(w, max(y, f.top), wd, h, l, r)
 	x := a
 	s := 0
 	if side == floatRight {
 		x, s = b-wd, 1
 	}
-	low := y + h
-	if n := len(f.side[s]); n > 0 {
-		low = max(low, f.side[s][n-1].low)
-	}
-	f.side[s] = append(f.side[s], floatBox{x, x + wd, y, y + h, low})
+	f.add(s, floatBox{x0: x, x1: x + wd, y0: y, y1: y + h})
 	f.top = y
 	return x, y
 }

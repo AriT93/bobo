@@ -89,9 +89,10 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 			var unlock func()
 			jar, unlock, err = httpengine.OpenCookieProfile(opts.Profile, privatedir.BoboMarker)
 			if err != nil {
-				return err
+				s.startup = err // bobo gets it as the answer to Ready
+			} else {
+				defer unlock()
 			}
-			defer unlock()
 		}
 		cache, err := fetch.NewCache(16<<20, "")
 		if err != nil {
@@ -101,7 +102,9 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 	}
 	c.capture = true
 	c.profile = opts.Profile
-	s.b, s.startup = New(c)
+	if s.startup == nil {
+		s.b, s.startup = New(c)
+	}
 	if s.b != nil {
 		defer s.b.Close()
 	}
@@ -261,7 +264,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		if p.static {
 			return nil, nil, &ipc.Error{Code: ipc.CodeMethod, Message: "static document"}
 		}
-		d, err := p.Document(ctx, a.Scripts)
+		d, err := p.Document(ctx, a.DocumentParams)
 		if err != nil {
 			return nil, nil, asError(err)
 		}

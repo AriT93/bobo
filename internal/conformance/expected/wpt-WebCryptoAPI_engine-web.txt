@@ -3013,7 +3013,6 @@ WebCryptoAPI/generateKey/successes_Ed25519.https.any.js: Success: generateKey({n
 WebCryptoAPI/generateKey/successes_Ed25519.https.any.js: Success: generateKey({name: ed25519}, true, [sign, verify, sign, sign, verify])
 WebCryptoAPI/generateKey/successes_Ed25519.https.any.js: Success: generateKey({name: ed25519}, true, [sign])
 WebCryptoAPI/generateKey/successes_Ed25519.https.any.js: Success: generateKey({name: ed25519}, true, [verify, sign])
-WebCryptoAPI/generateKey/successes_RSA-OAEP.https.any.js
 WebCryptoAPI/generateKey/successes_X25519.https.any.js: Success: generateKey(X25519, false, [deriveBits, deriveKey])
 WebCryptoAPI/generateKey/successes_X25519.https.any.js: Success: generateKey(X25519, false, [deriveBits])
 WebCryptoAPI/generateKey/successes_X25519.https.any.js: Success: generateKey(X25519, false, [deriveKey, deriveBits, deriveKey, deriveBits, deriveKey, deriveBits])

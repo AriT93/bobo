@@ -29,7 +29,7 @@ func (s *Session) fields(ctx context.Context, p *engineproc.Page) ([]engine.Fiel
 		}
 		s.token = hex.EncodeToString(data[:])
 	}
-	script := pagejs.FieldsWithoutLayout(s.token)
+	script := pagejs.FieldsWithToken(s.token)
 	v, err := p.Eval(ctx, "bobo", script)
 	if err != nil {
 		return nil, err

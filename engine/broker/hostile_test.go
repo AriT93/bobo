@@ -69,6 +69,17 @@ func hostile(mode string) {
 		send(2, 2, `{"method":"idb","body":true,"params":{}}`)
 		send(6, 2, `{"Op":"commit","Connection":1,"Transaction":2,"Origin":"https://bank.example"}`)
 		send(7, 2, "")
+	case "h-form-inline":
+		send(2, 2, `{"method":"navigate.post","params":{"url":"/t","method":"POST","content_type":"text/plain","body":"eA=="}}`)
+	case "h-form-two":
+		// Neither body ends, so both are read at one time.
+		for i := range uint32(2) {
+			send(2, 2+2*i, `{"method":"navigate.post","body":true,"params":{"url":"/t","method":"POST","content_type":"text/plain"}}`)
+		}
+	case "h-form-toolarge":
+		send(4, 0, `{"method":"navigate","params":{"url":"/t","method":"POST","content_type":"text/plain","body":"eA==","too_large":true}}`)
+	case "h-form-get":
+		send(2, 2, `{"method":"navigate.post","params":{"url":"/t","method":"GET"}}`)
 	case "h-storage-origin":
 		send(2, 2, `{"method":"storage.read","params":{"origin":"https://bank.example"}}`)
 	case "h-storage-tab":

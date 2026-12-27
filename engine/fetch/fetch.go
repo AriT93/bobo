@@ -82,10 +82,11 @@ type Request struct {
 	// Allow judges the URL and that of each redirect, for a content security
 	// policy. Nil allows all.
 	Allow func(u *url.URL, redirected bool) bool
-	// ScriptBody lets an opaque response keep its status, type and body, for a
-	// script element. Types that are never scripts are refused then, so that a
-	// page cannot take the data of other sites into its process.
-	ScriptBody bool
+	// OpaqueBody lets an opaque response keep its status, type and body, for a
+	// script element or a style sheet. Types that are never scripts, or anything
+	// but text/css for the destination "style", are refused then, so that a page
+	// cannot take the data of other sites into its process.
+	OpaqueBody bool
 
 	initiatorOrigin string
 	tainted         bool
@@ -96,7 +97,7 @@ type Request struct {
 
 // Response owns Body. Close it even when the status is an HTTP error.
 // Opaque responses have no exposed URL, headers, status or body, except with
-// Request.ScriptBody.
+// Request.OpaqueBody.
 type Response struct {
 	peer netip.Addr
 	// AddressSpace comes from the direct peer, including on cache hits.

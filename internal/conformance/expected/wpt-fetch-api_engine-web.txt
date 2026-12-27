@@ -962,9 +962,7 @@ fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does s
 fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache with Etag and stale response
 fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache with Last-Modified and fresh response
 fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache with Last-Modified and stale response
-fetch/api/request/request-clone-readable-stream-body.any.js: new Request(clone) preserves a ReadableStream body that came from clone()
 fetch/api/request/request-consume-empty.any.js: Consume empty FormData request body as text
-fetch/api/request/request-disturbed.any.js: Input request used for creating new request became disturbed
 fetch/api/request/request-init-priority.any.js: fetch() with an invalid priority returns a rejected promise with a TypeError
 fetch/api/request/request-init-priority.any.js: new Request() throws a TypeError if any of RequestInit's members' values are invalid
 fetch/api/request/request-keepalive-quota.html: A Keep-Alive fetch() should not be allowed if the Quota is used up.
@@ -977,48 +975,17 @@ fetch/api/response/response-arraybuffer-realm.window.js
 fetch/api/response/response-arraybuffer-realm.window.js: realm of the ArrayBuffer from Response arrayBuffer()
 fetch/api/response/response-blob-realm.any.js
 fetch/api/response/response-blob-realm.any.js: realm of the Uint8Array from Response bytes()
-fetch/api/response/response-body-read-task-handling.html: piping from a body stream to a JS-written WritableStream should occur in a microtask scope
 fetch/api/response/response-body-stashed-chunk.html: Response body: chunks stashed while the source is not pulling are delivered on the next pull
 fetch/api/response/response-clone-iframe.window.js
 fetch/api/response/response-clone-iframe.window.js: clone within removed iframe should not crash
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (ArrayBufferchunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (BigInt64Arraychunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (BigUint64Arraychunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (DataViewchunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Float16Arraychunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Float32Arraychunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Float64Arraychunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Int16Arraychunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Int32Arraychunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Int8Arraychunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Uint16Arraychunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Uint32Arraychunk)
-fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Uint8ClampedArraychunk)
 fetch/api/response/response-consume-empty.any.js: Consume empty FormData response body as text
-fetch/api/response/response-consume-stream.any.js: Read URLSearchParams response's body as readableStream with mode=byob
-fetch/api/response/response-consume-stream.any.js: Read array buffer response's body as readableStream with mode=byob
-fetch/api/response/response-consume-stream.any.js: Read blob response's body as readableStream with mode=byob
-fetch/api/response/response-consume-stream.any.js: Read form data response's body as readableStream with mode=byob
-fetch/api/response/response-consume-stream.any.js: Read text response's body as readableStream with mode=byob
-fetch/api/response/response-consume-stream.any.js: Reading with offset from Response stream
 fetch/api/response/response-consume.html: Consume response's body: from FormData to blob
 fetch/api/response/response-consume.html: Consume response's body: from URLSearchParams to blob
 fetch/api/response/response-consume.html: Consume response's body: from fetch to blob
 fetch/api/response/response-consume.html: Consume response's body: from text with correct multipart type to formData with BOM
 fetch/api/response/response-form-data.html: Empty form data
-fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as arrayBuffer (body source: fetch)
-fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as arrayBuffer (body source: string)
-fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as blob (body source: fetch)
-fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as blob (body source: string)
-fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as json (body source: fetch)
-fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as json (body source: string)
-fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as text (body source: fetch)
-fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as text (body source: string)
-fetch/api/response/response-stream-disturbed-by-pipe.any.js: using pipeThrough on Response body should disturb it synchronously
-fetch/api/response/response-stream-disturbed-by-pipe.any.js: using pipeTo on Response body should disturb it synchronously
 fetch/api/response/response-stream-with-broken-then.any.js: Attempt to inject 8.2 via Object.prototype.then.
 fetch/api/response/response-stream-with-broken-then.any.js: Attempt to inject undefined via Object.prototype.then.
 fetch/api/response/response-stream-with-broken-then.any.js: Attempt to inject value: undefined via Object.prototype.then.
 fetch/api/response/response-stream-with-broken-then.any.js: Attempt to inject {done: false, value: bye} via Object.prototype.then.
-fetch/api/response/response-stream-with-broken-then.any.js: intercepting arraybuffer to body readable stream conversion via Object.prototype.then should not be possible
 fetch/api/response/response-stream-with-broken-then.any.js: intercepting arraybuffer to text conversion via Object.prototype.then should not be possible

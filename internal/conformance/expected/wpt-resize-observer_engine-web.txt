@@ -1,0 +1,21 @@
+resize-observer/callback-cross-realm-report-exception.html
+resize-observer/entry-size-arrays-cached.html: ResizeObserver entry arrays are cached
+resize-observer/fragments.html: Adding 2nd fragment
+resize-observer/fragments.html: Resizing 2nd fragment
+resize-observer/fragments.html: Resizing all fragments
+resize-observer/idlharness.window.js: idl_test setup
+resize-observer/observe-007.html
+resize-observer/observe-007.html: iframe notifications
+resize-observer/observe-020.html
+resize-observer/observer-in-cross-origin-frame.sub.html
+resize-observer/observer-in-cross-origin-frame.sub.html: Cross-origin observer responds to explicitly set physical size
+resize-observer/observer-in-cross-origin-frame.sub.html: When size is viewport-dependant, cross-origin observer responds to viewport size changes
+resize-observer/scrollbars.html: ResizeObserver content-box size and scrollbars
+resize-observer/svg-with-css-box-001.html: test0: observe `foreignObject` SVG in HTML document
+resize-observer/svg-with-css-box-002.svg: test0: Root SVG resize observed
+resize-observer/svg.html
+resize-observer/svg.html: guard
+resize-observer/zoom-fractional.html: A change smaller than 1/64px is observed
+resize-observer/zoom-fractional.html: contentRect, contentBoxSize and borderBoxSize are not rounded
+resize-observer/zoom-fractional.html: devicePixelContentBoxSize is the content box in device pixels
+resize-observer/zoom.html: ResizeObserver sizes account for zoom

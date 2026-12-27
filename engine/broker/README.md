@@ -19,14 +19,14 @@ The reasons are in [ADR 0002](../../docs/adr/0002-engine-process.md).
 
 `Broker.Open` requests the document and starts a process for it. It returns when the process is ready, and the document goes on arriving. Then:
 
-- `Page.Settle` waits for the load event and until nothing happens for a time. A page with an endless timer counts as quiet when it makes no requests and does not change the document.
-- `Page.Document` returns the address, title and HTML as they are now, without scripts if asked.
+- `Page.Settle` waits for the load event and until nothing happens for a time. A page with an endless timer counts as quiet when it makes no requests and does not change the document. `Lazy` in the answer tells that a script waits for something to scroll into view.
+- `Page.Document` returns the address, title and HTML as they are now, without scripts if asked. With `Labels`, a link whose rendered text differs from its text content, such as a hidden one, gets a `data-bobo-link-label` attribute. This is what the other backends capture with `internal/engine/pagejs`.
 - `Page.Eval` runs a script.
 - `Config.OnConsole` and `Config.OnNavigate` get what the page says and where it wants to go. The broker does not follow a navigation. That is for the caller, with a new page.
 
 What the page says is only checked, not believed: an address must have the origin that the broker loaded, a navigation must be http or https, and text has a limit.
 
-The broker decides over requests. It knows the origin, the address space and the content security policy of the response, and applies the policy to each redirect. A script from another site without CORS reaches the process, because it has to run there. HTML, JSON, XML and archives do not. HttpOnly cookies never do.
+The broker decides over requests. It knows the origin, the address space and the content security policy of the response, and applies the policy to each redirect. A script from another site without CORS reaches the process, because it has to run there. HTML, JSON, XML and archives do not. A style sheet from there reaches it too, but nothing else does under the destination `style`: the type must be `text/css`. HttpOnly cookies never do.
 
 [engine/web](../web/README.md) has the DOM and its gaps. The referrer policy of the document is ignored.
 
@@ -34,7 +34,7 @@ A request with `keepalive`, as `sendBeacon` makes it, goes on when its page is g
 
 `ws.open` connects a WebSocket with the mixed content, `connect-src`, cookie and address space rules of fetch, and `ws.send` sends to it. The broker does the framing, so the process sees whole messages only. A message is at most 4 MiB, a page has 32 connections and all pages 256, and a page opens at most 20 a second after 100.
 
-A navigation is checked: GET without a body, or POST with a body of at most 128 KiB in one of the three content types of a form, 20 a second after 100.
+A navigation is checked: GET without a body, or POST with a body in one of the three content types of a form, 20 a second after 100. A body of more than 128 KiB comes as the body of a `navigate.post` request, one at a time, and is at most 16 MiB.
 
 ## Storage
 

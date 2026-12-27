@@ -175,6 +175,15 @@ type pageTransitionEvent struct {
 func (*pageTransitionEvent) IDLName() string   { return "PageTransitionEvent" }
 func (e *pageTransitionEvent) Persisted() bool { return e.i.Persisted }
 
+type mediaQueryListEvent struct {
+	event
+	i api.MediaQueryListEventInit
+}
+
+func (*mediaQueryListEvent) IDLName() string { return "MediaQueryListEvent" }
+func (e *mediaQueryListEvent) Media() string { return e.i.Media }
+func (e *mediaQueryListEvent) Matches() bool { return e.i.Matches }
+
 type beforeUnloadEvent struct {
 	event
 	text string
@@ -459,6 +468,11 @@ func (w *Window) eventStatics(m map[string]any) {
 	}}
 	m["PageTransitionEvent"] = events[api.PageTransitionEventInit, api.PageTransitionEvent]{w, func(w *Window, t string, i api.PageTransitionEventInit) api.PageTransitionEvent {
 		e := &pageTransitionEvent{b, i}
+		e.init(t, i.EventInit)
+		return e
+	}}
+	m["MediaQueryListEvent"] = events[api.MediaQueryListEventInit, api.MediaQueryListEvent]{w, func(w *Window, t string, i api.MediaQueryListEventInit) api.MediaQueryListEvent {
+		e := &mediaQueryListEvent{b, i}
 		e.init(t, i.EventInit)
 		return e
 	}}

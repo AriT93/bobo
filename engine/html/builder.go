@@ -371,6 +371,7 @@ func (p *parser) appendText(n *Node, text string) {
 	}
 	b.WriteString(text)
 	n.Data = b.String()
+	n.Changed()
 }
 
 func sameAttributes(attrs, sorted []Attribute) bool {

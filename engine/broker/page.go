@@ -20,7 +20,6 @@ import (
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/sandbox"
 	"github.com/AriT93/bobo/engine/url"
-	"github.com/AriT93/bobo/internal/engine"
 )
 
 // Page is a document with its content process.
@@ -55,6 +54,8 @@ type Page struct {
 	changes     changes // guarded by the lock of the store
 	storing     atomic.Bool
 	navigations bucket // used by the reading loop only
+	posting     atomic.Bool
+	posts       bucket // guarded by posting
 	sockets     sockets
 
 	kept atomic.Int32 // requests that may outlive the page
@@ -349,19 +350,7 @@ func (p *Page) event(method string, params json.RawMessage) error {
 		if !p.navigations.take() {
 			return nil
 		}
-		u, err := url.Parse(n.URL, p.url)
-		if err != nil || len(u.Href()) > ipc.MaxNavigationURL {
-			return nil
-		}
-		if u.Protocol() != "http:" && u.Protocol() != "https:" {
-			if n.Method != "GET" || !engine.AppScheme(n.URL) || strings.IndexFunc(n.URL, unicode.IsControl) >= 0 {
-				return nil
-			}
-		}
-		n.URL = u.Href()
-		if p.b.config.OnNavigate != nil {
-			p.b.config.OnNavigate(p, n)
-		}
+		p.navigate(n)
 		return nil
 	default:
 		return ipc.Violationf("event %.40q", method)
@@ -385,6 +374,8 @@ func (p *Page) handle(ctx context.Context, method string, params json.RawMessage
 	switch method {
 	case ipc.IDB:
 		return p.databaseRequest(params, body)
+	case ipc.NavigatePost:
+		return nil, nil, p.postNavigation(params, body)
 	case ipc.StorageRead, ipc.StorageWrite:
 		return p.storageRequest(method, params, body)
 	case ipc.Fetch:

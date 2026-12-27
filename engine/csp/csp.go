@@ -212,15 +212,15 @@ func defaultPort(scheme string) string {
 	return map[string]string{"http": "80", "https": "443", "ws": "80", "wss": "443", "ftp": "21"}[scheme]
 }
 
-// Inline tells whether an inline script may run. The directive is
-// script-src-elem or script-src-attr.
+// Inline tells whether an inline script may run or an inline style sheet may
+// apply. The directive is script-src-elem, script-src-attr or style-src-elem.
 func (l List) Inline(directive, nonceValue, source string) bool {
 	for _, p := range l {
 		list, ok := p.sources(directive)
 		if !ok {
 			continue
 		}
-		elem := directive == "script-src-elem"
+		elem := directive == "script-src-elem" || directive == "style-src-elem"
 		hashes := elem || has(list, "'unsafe-hashes'")
 		strict, allowed := false, has(list, "'unsafe-inline'")
 		ok = elem && nonce(list, nonceValue)

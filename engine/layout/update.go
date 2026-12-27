@@ -42,12 +42,12 @@ func (v *View) guard(w *work, f func()) (err error) {
 			if !ok {
 				panic(r)
 			}
-			v.tree, v.placed, v.hits, err = nil, false, nil, a.err
+			// Something may be half done.
+			err = a.err
+			v.engine.Invalidate()
+			v.drop()
 			if errors.Is(err, ErrTooMuchWork) {
-				// The same document would fail again.
-				v.failed = err
-			} else {
-				v.dirty = true // the style engine may have stopped halfway
+				v.failed = err // the same document would fail again
 			}
 		}
 	}()
@@ -57,12 +57,21 @@ func (v *View) guard(w *work, f func()) (err error) {
 
 // boxes brings the box tree up to date, without sizing it.
 func (v *View) boxes() error {
-	v.sync()
-	if v.failed != nil || v.tree != nil {
-		return v.failed
+	if err := v.sync(); err != nil {
+		return err
+	}
+	if v.tree != nil && len(v.redo)+len(v.content)+len(v.renumber) == 0 {
+		return nil
 	}
 	l := v.newLayouter()
-	return v.guard(&l.work, func() { v.tree = v.build(&l.work) })
+	return v.guard(&l.work, func() {
+		if v.tree == nil || !v.regenerate(&l.work) {
+			v.tree = nil
+			v.tree = v.build(&l.work)
+		}
+		v.tree.laid, v.placed, v.hits = false, false, nil
+		v.settle()
+	})
 }
 
 // Update lays the document out, if anything changed since the last time.

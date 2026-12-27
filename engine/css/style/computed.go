@@ -1,6 +1,8 @@
 package style
 
 import (
+	"maps"
+	"reflect"
 	"strings"
 
 	"github.com/AriT93/bobo/engine/css/property"
@@ -60,15 +62,66 @@ func (v *vars) with(own map[string]*customValue) *vars {
 }
 
 // Computed is the computed style of an element or pseudo-element.
+//
+// Elements whose styles are the same can share one.
 type Computed struct {
-	// inherited is shared with the parent until one of its values changes.
-	inherited map[property.ID]property.Value
-	own       map[property.ID]property.Value
-	custom    *vars
+	*heritage
+	// Layout is for the user of the engine.
+	Layout any
+	own    map[property.ID]property.Value
 	// lengths are what this element's relative units resolve against.
 	lengths property.Lengths
 	// parentDisplay is the display of the box parent.
 	parentDisplay string
+	// taken are the values of the parent that properties which do not inherit
+	// were told to take.
+	taken []taken
+}
+
+type taken struct {
+	id property.ID
+	v  property.Value
+}
+
+// heritage is the part of a style that children depend on.
+type heritage struct {
+	id int
+	// inherited is shared with the parent until one of its values changes.
+	inherited            map[property.ID]property.Value
+	custom               *vars
+	fontSize, lineHeight float64
+	flex                 bool // children are flex or grid items
+}
+
+func (h *heritage) equal(k *heritage) bool {
+	return h == k || h.fontSize == k.fontSize && h.lineHeight == k.lineHeight && h.flex == k.flex && h.custom.equal(k.custom) &&
+		(sameMap(h.inherited, k.inherited) || maps.EqualFunc(h.inherited, k.inherited, property.Value.Equal))
+}
+
+func (v *vars) equal(w *vars) bool {
+	return v == w || v != nil && w != nil && v.parent == w.parent &&
+		maps.EqualFunc(v.own, w.own, func(a, b *customValue) bool { return a == b || a.text == b.text && a.invalid == b.invalid })
+}
+
+func sameMap(a, b map[property.ID]property.Value) bool {
+	return reflect.ValueOf(a).UnsafePointer() == reflect.ValueOf(b).UnsafePointer()
+}
+
+// Differs reports whether one of the properties in the set, which IDs index,
+// has another value in d.
+func (c *Computed) Differs(d *Computed, set []bool) bool {
+	in := func(a, b *Computed, m, n map[property.ID]property.Value) bool {
+		for id, v := range m {
+			if int(id) < len(set) && set[id] {
+				if w, ok := n[id]; !ok && !v.Equal(b.Value(id)) || ok && !v.Equal(w) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return c != d && (in(c, d, c.own, d.own) || in(d, c, d.own, c.own) ||
+		!sameMap(c.inherited, d.inherited) && (in(c, d, c.inherited, d.inherited) || in(d, c, d.inherited, c.inherited)))
 }
 
 // Value returns the computed value of a longhand. Logical properties give
@@ -122,6 +175,9 @@ func (c *Computed) Keyword(name string) string {
 
 // FontSize returns the computed font size in pixels.
 func (c *Computed) FontSize() float64 { return c.lengths.FontSize }
+
+// LineHeight returns the pixels that 1lh stands for.
+func (c *Computed) LineHeight() float64 { return c.lengths.LineHeight }
 
 // resolved replaces currentcolor in a computed value with the color.
 func (c *Computed) resolved(id property.ID) property.Value {

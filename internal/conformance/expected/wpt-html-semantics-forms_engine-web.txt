@@ -571,8 +571,10 @@ html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-
 html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: single quote in name (normal form)
 html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: single quote in value (formdata event)
 html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: single quote in value (normal form)
+html/semantics/forms/form-submission-target/form-target-blank-useractivation-multi-globals.html
 html/semantics/forms/form-submission-target/form-target-blank-useractivation-multi-globals.html: <form target=_blank>.requestSubmit()
 html/semantics/forms/form-submission-target/form-target-blank-useractivation-multi-globals.html: <form target=_blank>.submit()
+html/semantics/forms/form-submission-target/form-target-blank-useractivation.html
 html/semantics/forms/form-submission-target/form-target-blank-useractivation.html: <form target=_blank> click submit
 html/semantics/forms/form-submission-target/form-target-blank-useractivation.html: <form target=_blank>.requestSubmit()
 html/semantics/forms/form-submission-target/form-target-blank-useractivation.html: <form target=_blank>.submit()
@@ -903,12 +905,14 @@ html/semantics/forms/textfieldselection/selection-not-application.html: setRange
 html/semantics/forms/textfieldselection/selection-not-application.html: setRangeText on an input[type=text] doesn't throw an exception
 html/semantics/forms/textfieldselection/selection-not-application.html: setRangeText on an input[type=url] doesn't throw an exception
 html/semantics/forms/textfieldselection/selection-not-application.html: setSelectionRange on an input[type=] throws InvalidStateError
+html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html
 html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html: Changing an input from password to text during a click preserves a backward selection from offset 2 to offset 7
 html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html: Changing an input from password to text during a click preserves a caret at offset 4
 html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html: Changing an input from password to text during a click preserves a forward selection from offset 2 to offset 7
 html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html: Changing an input from text to password during a click preserves a backward selection from offset 2 to offset 7
 html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html: Changing an input from text to password during a click preserves a caret at offset 4
 html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html: Changing an input from text to password during a click preserves a forward selection from offset 2 to offset 7
+html/semantics/forms/textfieldselection/selection-readonly-keyboard.tentative.html
 html/semantics/forms/textfieldselection/selection-readonly-keyboard.tentative.html: Arrow keys and Shift+Arrow keys modify selection in readonly textarea
 html/semantics/forms/textfieldselection/selection-readonly-keyboard.tentative.html: Arrow keys modify caret position in readonly input
 html/semantics/forms/textfieldselection/selection-readonly-keyboard.tentative.html: Shift+Arrow keys modify selection range in readonly input
@@ -1072,12 +1076,6 @@ html/semantics/forms/the-button-element/controls-inside-link-activation.tentativ
 html/semantics/forms/the-button-element/controls-inside-link-activation.tentative.html: Link that loses href during click on <input> is not followed
 html/semantics/forms/the-fieldset-element/disabled-003.html: Disable deep-nested fieldsets should not hang
 html/semantics/forms/the-fieldset-element/disabled-003.html: Disable light-nested fieldsets should not crash
-html/semantics/forms/the-fieldset-element/fieldset-intrinsic-size.html: auto border-box
-html/semantics/forms/the-fieldset-element/fieldset-intrinsic-size.html: auto content-box
-html/semantics/forms/the-fieldset-element/fieldset-intrinsic-size.html: max-content border-box
-html/semantics/forms/the-fieldset-element/fieldset-intrinsic-size.html: max-content content-box
-html/semantics/forms/the-fieldset-element/fieldset-intrinsic-size.html: min-content border-box
-html/semantics/forms/the-fieldset-element/fieldset-intrinsic-size.html: min-content content-box
 html/semantics/forms/the-form-element/form-action-submission-with-base-url.html
 html/semantics/forms/the-form-element/form-action-submission-with-base-url.html: A missing action should submit the form to its containing document's URL (not its base URL)
 html/semantics/forms/the-form-element/form-action-submission-with-base-url.html: An action URL should be resolved relative to the document's base URL (not document URL)
@@ -1191,6 +1189,7 @@ html/semantics/forms/the-input-element/checkbox-defaultIndeterminate.tentative.h
 html/semantics/forms/the-input-element/checkbox-defaultIndeterminate.tentative.html: defaultIndeterminate is exposed
 html/semantics/forms/the-input-element/checkbox-defaultIndeterminate.tentative.html: defaultIndeterminate reflects a boolean content attribute
 html/semantics/forms/the-input-element/checkbox-defaultIndeterminate.tentative.html: dirty checkedness doesn't trigger dirty indeterminateness
+html/semantics/forms/the-input-element/click-user-gesture.html
 html/semantics/forms/the-input-element/click-user-gesture.html: input[type=color] click() consumes user activation
 html/semantics/forms/the-input-element/click-user-gesture.html: input[type=color] click() does not throw when user activation is active
 html/semantics/forms/the-input-element/click-user-gesture.html: input[type=date] click() consumes user activation
@@ -1299,7 +1298,6 @@ html/semantics/forms/the-input-element/input-step-float.html: input.stepUp/Down 
 html/semantics/forms/the-input-element/input-stepdown-02.html: stepDown() on input with no initial value and positive min value
 html/semantics/forms/the-input-element/input-submit-remove-jssubmit.html
 html/semantics/forms/the-input-element/input-submit-remove-jssubmit.html: This test will pass if a form navigation successfully occurs when clicking a <input type=submit> element with a onclick event handler which removes the input and then calls form.submit().
-html/semantics/forms/the-input-element/input-type-button.html: label value
 html/semantics/forms/the-input-element/input-type-change-submit.html
 html/semantics/forms/the-input-element/input-type-change-submit.html: default submit action when the input type is changed from button to submit
 html/semantics/forms/the-input-element/input-type-change-submit.html: default submit action when the input type is changed from checkbox to submit
@@ -1321,6 +1319,7 @@ html/semantics/forms/the-input-element/input-type-change-submit.html: default su
 html/semantics/forms/the-input-element/input-type-change-submit.html: default submit action when the input type is changed from time to submit
 html/semantics/forms/the-input-element/input-type-change-submit.html: default submit action when the input type is changed from url to submit
 html/semantics/forms/the-input-element/input-type-change-submit.html: default submit action when the input type is changed from week to submit
+html/semantics/forms/the-input-element/input-type-checkbox-switch-activation.window.js
 html/semantics/forms/the-input-element/input-type-checkbox-switch-activation.window.js: Clicking a switch toggles it and fires click, input, and change once
 html/semantics/forms/the-input-element/input-type-checkbox-switch-activation.window.js: Clicking a switch whose switch attribute was removed toggles it like a checkbox
 html/semantics/forms/the-input-element/input-type-checkbox-switch-activation.window.js: Dragging across a disabled switch does not toggle it
@@ -1340,6 +1339,9 @@ html/semantics/forms/the-input-element/input-whitespace.html: whitespace should 
 html/semantics/forms/the-input-element/maxlength-number.html
 html/semantics/forms/the-input-element/maxlength-number.html: maxlength doesn't apply to input type=number
 html/semantics/forms/the-input-element/month.html: Year should be > 0: If the value of the element is not a valid year string, then set it to the empty string instead.>
+html/semantics/forms/the-input-element/number-constraint-validation.html
+html/semantics/forms/the-input-element/number-constraint-validation.html: Setting .value to a parsable but invalid floating point number triggers sanitization but doesn't set badInput.
+html/semantics/forms/the-input-element/number-constraint-validation.html: Setting .value to an unparsable number triggers sanitization but doesn't set badInput.
 html/semantics/forms/the-input-element/number-constraint-validation.html: Unparsable number user input causes valueMissing to be set on required input.
 html/semantics/forms/the-input-element/number-constraint-validation.html: Unparsable number user input triggers sanitization and causes badInput to be set.
 html/semantics/forms/the-input-element/number-constraint-validation.html: Users inputting a parsable but invalid floating point number doesn't trigger sanitization and doesn't set badInput.
@@ -1385,7 +1387,6 @@ html/semantics/forms/the-input-element/range.html: Solving the step mismatch
 html/semantics/forms/the-input-element/range.html: Step scale factor behavior when min attribute has integer value but max attribute is non-integer
 html/semantics/forms/the-input-element/range.html: The default step scale factor is 1, unless min attribute has non-integer value
 html/semantics/forms/the-input-element/range.html: default value with step control when both min and max attributes are given
-html/semantics/forms/the-input-element/range.html: range overflow styles
 html/semantics/forms/the-input-element/selection-pointer.html: Selecting texts across <input type=button> should not cancel selection
 html/semantics/forms/the-input-element/selection-pointer.html: Selecting texts across <input type=checkbox> should not cancel selection
 html/semantics/forms/the-input-element/selection-pointer.html: Selecting texts across <input type=color> should not cancel selection
@@ -1434,6 +1435,7 @@ html/semantics/forms/the-input-element/show-picker-cross-origin-iframe.html: Tes
 html/semantics/forms/the-input-element/show-picker-cross-origin-iframe.html: Test showPicker() called from cross-origin iframe 1
 html/semantics/forms/the-input-element/show-picker-cross-origin-iframe.html: Test showPicker() called from cross-origin iframe 2
 html/semantics/forms/the-input-element/show-picker-cross-origin-iframe.html: Test showPicker() called from cross-origin iframe 3
+html/semantics/forms/the-input-element/show-picker-disabled-readonly.html
 html/semantics/forms/the-input-element/show-picker-disabled-readonly.html: input[type=button] showPicker() doesn't throw when readonly
 html/semantics/forms/the-input-element/show-picker-disabled-readonly.html: input[type=button] showPicker() throws when disabled
 html/semantics/forms/the-input-element/show-picker-disabled-readonly.html: input[type=checkbox] showPicker() doesn't throw when readonly
@@ -1478,6 +1480,7 @@ html/semantics/forms/the-input-element/show-picker-disabled-readonly.html: input
 html/semantics/forms/the-input-element/show-picker-disabled-readonly.html: input[type=url] showPicker() throws when readonly
 html/semantics/forms/the-input-element/show-picker-disabled-readonly.html: input[type=week] showPicker() throws when disabled
 html/semantics/forms/the-input-element/show-picker-disabled-readonly.html: input[type=week] showPicker() throws when readonly
+html/semantics/forms/the-input-element/show-picker-does-not-focus.html
 html/semantics/forms/the-input-element/show-picker-does-not-focus.html: input[type=button].showPicker() does not focus the element
 html/semantics/forms/the-input-element/show-picker-does-not-focus.html: input[type=checkbox].showPicker() does not focus the element
 html/semantics/forms/the-input-element/show-picker-does-not-focus.html: input[type=color].showPicker() does not focus the element
@@ -1500,6 +1503,7 @@ html/semantics/forms/the-input-element/show-picker-does-not-focus.html: input[ty
 html/semantics/forms/the-input-element/show-picker-does-not-focus.html: input[type=time].showPicker() does not focus the element
 html/semantics/forms/the-input-element/show-picker-does-not-focus.html: input[type=url].showPicker() does not focus the element
 html/semantics/forms/the-input-element/show-picker-does-not-focus.html: input[type=week].showPicker() does not focus the element
+html/semantics/forms/the-input-element/show-picker-user-gesture.html
 html/semantics/forms/the-input-element/show-picker-user-gesture.html: input[type=button] showPicker() consumes user activation
 html/semantics/forms/the-input-element/show-picker-user-gesture.html: input[type=button] showPicker() does not throw when user activation is active
 html/semantics/forms/the-input-element/show-picker-user-gesture.html: input[type=button] showPicker() requires a user gesture
@@ -1655,6 +1659,7 @@ html/semantics/forms/the-label-element/label-attributes.sub.html: A labelable el
 html/semantics/forms/the-label-element/label-forwarded-click-pointer-properties.html: Click forwarded from label to control preserves pointer metadata
 html/semantics/forms/the-label-element/label-forwarded-click-pointer-properties.html: Click forwarded from label.click() is not trusted
 html/semantics/forms/the-label-element/labelable-elements.html: Check if the hidden input element has null 'labels'
+html/semantics/forms/the-label-element/proxy-modifier-click-to-associated-element.tentative.html
 html/semantics/forms/the-label-element/proxy-modifier-click-to-associated-element.tentative.html: label with for attribute should proxy click events to the associated element on alt click
 html/semantics/forms/the-label-element/proxy-modifier-click-to-associated-element.tentative.html: label with for attribute should proxy click events to the associated element on click
 html/semantics/forms/the-label-element/proxy-modifier-click-to-associated-element.tentative.html: label with for attribute should proxy click events to the associated element on meta click
@@ -1764,7 +1769,6 @@ html/semantics/forms/the-select-element/customizable-select-listbox/select-listb
 html/semantics/forms/the-select-element/customizable-select-listbox/select-listbox-option-optgroup-client-rects.html: Option and optgroup boxes are up to date right after the list box is inserted
 html/semantics/forms/the-select-element/customizable-select-listbox/select-listbox-option-optgroup-client-rects.html: Option and optgroup boxes are up to date right after the list box moves
 html/semantics/forms/the-select-element/customizable-select-listbox/select-listbox-option-optgroup-client-rects.html: Option and optgroup boxes are up to date right after the list box starts using base appearance
-html/semantics/forms/the-select-element/customizable-select-listbox/select-listbox-option-optgroup-client-rects.html: Option and optgroup boxes are up to date right after the list box stops using base appearance
 html/semantics/forms/the-select-element/customizable-select-listbox/select-listbox-option-optgroup-client-rects.html: Option and optgroup boxes move when the list box scrolls
 html/semantics/forms/the-select-element/customizable-select-listbox/select-listbox-typeahead.optional.html: <select multiple>: Typeahead should focus options without checking them.
 html/semantics/forms/the-select-element/customizable-select-listbox/select-listbox-typeahead.optional.html: <select>: Typeahead should focus options without checking them.
@@ -1802,11 +1806,13 @@ html/semantics/forms/the-select-element/customizable-select-multiple-popup/selec
 html/semantics/forms/the-select-element/customizable-select-multiple-popup/selectedcontent-multiple.tentative.html: <selectedcontent> should update in response to user interaction.
 html/semantics/forms/the-select-element/customizable-select-multiple-popup/selectedcontent-multiple.tentative.html: Options inside of <selectedcontent> should not be options of the select.
 html/semantics/forms/the-select-element/customizable-select/base-appearance-inheritance.html: base appearance should not propagate to nested elements which support appearance.
+html/semantics/forms/the-select-element/customizable-select/button-in-popover.html
 html/semantics/forms/the-select-element/customizable-select/button-in-popover.html: Buttons in the popover should be rendered and should not close the popover when clicked.
 html/semantics/forms/the-select-element/customizable-select/button-in-popover.html: Non-interactive content in the popover should not close the popover when clicked.
+html/semantics/forms/the-select-element/customizable-select/checkmark-animation.html
 html/semantics/forms/the-select-element/customizable-select/checkmark-animation.html: ::checkmark pseudo-element animates
+html/semantics/forms/the-select-element/customizable-select/nested-options.html
 html/semantics/forms/the-select-element/customizable-select/nested-options.html: Showing the popup with nested <option>s should not crash.
-html/semantics/forms/the-select-element/customizable-select/option-color-inheritance.html: option elements should inherit color from their parent select element.
 html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup-wrapper.html: :disabled matches option in wrapper inside disabled optgroup
 html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup-wrapper.html: :disabled updates dynamically when optgroup disabled changes with wrapper
 html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup-wrapper.html: selectedness setting algorithm skips wrapped options in disabled optgroup
@@ -1854,6 +1860,7 @@ html/semantics/forms/the-select-element/customizable-select/select-accessibility
 html/semantics/forms/the-select-element/customizable-select/select-accessibility-minimum-target-size.html: vertical-lr "i": Select with appearance:base-select should have targets for pointer inputs be at least 24x24 CSS pixels.
 html/semantics/forms/the-select-element/customizable-select/select-accessibility-minimum-target-size.html: vertical-rl "": Select with appearance:base-select should have targets for pointer inputs be at least 24x24 CSS pixels.
 html/semantics/forms/the-select-element/customizable-select/select-accessibility-minimum-target-size.html: vertical-rl "i": Select with appearance:base-select should have targets for pointer inputs be at least 24x24 CSS pixels.
+html/semantics/forms/the-select-element/customizable-select/select-anchor-regression.html
 html/semantics/forms/the-select-element/customizable-select/select-anchor-regression.html: This test passes if it does not crash.
 html/semantics/forms/the-select-element/customizable-select/select-arrow-keys-picker-closed.optional.html
 html/semantics/forms/the-select-element/customizable-select/select-arrow-keys-picker-closed.optional.html: Alt+Up/Down should open the picker without changing the selected option.
@@ -1861,11 +1868,8 @@ html/semantics/forms/the-select-element/customizable-select/select-arrow-keys-pi
 html/semantics/forms/the-select-element/customizable-select/select-arrow-keys-picker-closed.optional.html: writing-mode:horizontal-tb - Arrow keys change the selected option without opening the picker.
 html/semantics/forms/the-select-element/customizable-select/select-arrow-keys-picker-closed.optional.html: writing-mode:vertical-lr - Arrow keys change the selected option without opening the picker.
 html/semantics/forms/the-select-element/customizable-select/select-arrow-keys-picker-closed.optional.html: writing-mode:vertical-rl - Arrow keys change the selected option without opening the picker.
-html/semantics/forms/the-select-element/customizable-select/select-ask-for-reset-base-appearance.html: Deselecting the selected option of a base appearance select with a closed picker selects its first option
-html/semantics/forms/the-select-element/customizable-select/select-ask-for-reset-base-appearance.html: Removing the selected attribute of the selected option of a base appearance select with a closed picker selects its first option
 html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html: UA styles of base appearance ::picker(select)
 html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html: UA styles of base appearance <legend>.
-html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html: UA styles of base appearance <optgroup>.
 html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html: UA styles of base appearance <option> in <optgroup>.
 html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html: UA styles of base appearance <option>.
 html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html: UA styles of base appearance <select>.
@@ -1877,12 +1881,14 @@ html/semantics/forms/the-select-element/customizable-select/select-button-behavi
 html/semantics/forms/the-select-element/customizable-select/select-click-drag-option.optional.html: Clicking the invoker button and dragging to an option should choose that option and close the picker.
 html/semantics/forms/the-select-element/customizable-select/select-click-drag-option.optional.html: mouse: Releasing the pointer on an option positioned on top of the invoker button should not close the picker.
 html/semantics/forms/the-select-element/customizable-select/select-click-drag-option.optional.html: touch: Releasing the pointer on an option positioned on top of the invoker button should not close the picker.
+html/semantics/forms/the-select-element/customizable-select/select-click-option-overlap.optional.html
 html/semantics/forms/the-select-element/customizable-select/select-click-option-overlap.optional.html: Clicking the select and dragging to an option selects the option and closes the picker.
 html/semantics/forms/the-select-element/customizable-select/select-click-option-overlap.optional.html: Clicking the select should open the picker, even if an option overlaps it.
 html/semantics/forms/the-select-element/customizable-select/select-click-picker-light-dismiss.tentative.html: Clicking directly on ::picker(select) should not trigger light dismiss.
 html/semantics/forms/the-select-element/customizable-select/select-dialog-mode-focus.optional.html
 html/semantics/forms/the-select-element/customizable-select/select-dialog-mode-focus.optional.html: In dialog mode tab should not close the picker.
 html/semantics/forms/the-select-element/customizable-select/select-dialog-mode-focus.optional.html: In dialog mode the first focusable element should get focus.
+html/semantics/forms/the-select-element/customizable-select/select-disabled.html
 html/semantics/forms/the-select-element/customizable-select/select-disabled.html: custombutton: <select disabled> should prevent focus and activation with appearance:base-select.
 html/semantics/forms/the-select-element/customizable-select/select-disabled.html: defaultbutton: <select disabled> should prevent focus and activation with appearance:base-select.
 html/semantics/forms/the-select-element/customizable-select/select-events-2.optional.html
@@ -1896,14 +1902,17 @@ html/semantics/forms/the-select-element/customizable-select/select-events-2.opti
 html/semantics/forms/the-select-element/customizable-select/select-events.optional.html: Events, explicit button
 html/semantics/forms/the-select-element/customizable-select/select-events.optional.html: Events, implicit button
 html/semantics/forms/the-select-element/customizable-select/select-focus-visible-with-mouse.html: Select should not match :focus-visible when using mouse.
+html/semantics/forms/the-select-element/customizable-select/select-home-end-pagedown-pageup-detailed.optional.html
 html/semantics/forms/the-select-element/customizable-select/select-home-end-pagedown-pageup-detailed.optional.html: Behavior of Home and End for customizable-<select>
 html/semantics/forms/the-select-element/customizable-select/select-home-end-pagedown-pageup-detailed.optional.html: Behavior of Home and End for customizable-<select>, starting at the bottom
 html/semantics/forms/the-select-element/customizable-select/select-home-end-pagedown-pageup-detailed.optional.html: Behavior of Home and End for customizable-<select>, starting at the top
 html/semantics/forms/the-select-element/customizable-select/select-home-end-pagedown-pageup-detailed.optional.html: Behavior of PageUp and PageDown for customizable-<select>
+html/semantics/forms/the-select-element/customizable-select/select-home-end-pagedown-pageup.optional.html
 html/semantics/forms/the-select-element/customizable-select/select-home-end-pagedown-pageup.optional.html: Behavior of End for customizable-<select>
 html/semantics/forms/the-select-element/customizable-select/select-home-end-pagedown-pageup.optional.html: Behavior of Home for customizable-<select>
 html/semantics/forms/the-select-element/customizable-select/select-home-end-pagedown-pageup.optional.html: Behavior of PageDown for customizable-<select>
 html/semantics/forms/the-select-element/customizable-select/select-home-end-pagedown-pageup.optional.html: Behavior of PageUp for customizable-<select>
+html/semantics/forms/the-select-element/customizable-select/select-initial-focus-display-animation.html
 html/semantics/forms/the-select-element/customizable-select/select-initial-focus-display-animation.html: Option initial focus should still work when a display animation is present.
 html/semantics/forms/the-select-element/customizable-select/select-input-parsing.tentative.html: Input tags should parse inside select before any options.
 html/semantics/forms/the-select-element/customizable-select/select-input-parsing.tentative.html: Input tags should parse inside select if nested in another tag
@@ -1914,6 +1923,7 @@ html/semantics/forms/the-select-element/customizable-select/select-inside-top-la
 html/semantics/forms/the-select-element/customizable-select/select-inside-top-layer.html: a popover can be nested inside select
 html/semantics/forms/the-select-element/customizable-select/select-inside-top-layer.html: select can be nested inside a modal dialog
 html/semantics/forms/the-select-element/customizable-select/select-inside-top-layer.html: select can be nested inside a popover
+html/semantics/forms/the-select-element/customizable-select/select-iterate-before-beginning.optional.html
 html/semantics/forms/the-select-element/customizable-select/select-iterate-before-beginning.optional.html: Attempting to focus the previous option while focused on the first option should not crash.
 html/semantics/forms/the-select-element/customizable-select/select-iterate-before-beginning.optional.html: Keyboard navigating backwards over an <hr> and <optgroup> should not crash.
 html/semantics/forms/the-select-element/customizable-select/select-keyboard-behavior.optional.html
@@ -1929,6 +1939,7 @@ html/semantics/forms/the-select-element/customizable-select/select-keyboard-beha
 html/semantics/forms/the-select-element/customizable-select/select-keyboard-behavior.optional.html: defaultbutton: When the listbox is open, the tab key should close the listbox.
 html/semantics/forms/the-select-element/customizable-select/select-keyboard-focus-change-for-hidden-options.optional.html
 html/semantics/forms/the-select-element/customizable-select/select-keyboard-focus-change-for-hidden-options.optional.html: Hidden options should be skipped when changing focus using the up and down keys.
+html/semantics/forms/the-select-element/customizable-select/select-mouse-behavior.html
 html/semantics/forms/the-select-element/customizable-select/select-mouse-behavior.html: custombutton: Clicking an option in an appearance:base-select select should choose the option and close the popover.
 html/semantics/forms/the-select-element/customizable-select/select-mouse-behavior.html: custombutton: Right clicking the button should not open the picker.
 html/semantics/forms/the-select-element/customizable-select/select-mouse-behavior.html: custombutton: Select with appearance:base-select should open and close when clicking the button.
@@ -1940,30 +1951,41 @@ html/semantics/forms/the-select-element/customizable-select/select-mouse-behavio
 html/semantics/forms/the-select-element/customizable-select/select-mousedown-slot-mutation.optional.html: Select opens when options are mutated during mousedown
 html/semantics/forms/the-select-element/customizable-select/select-mousedown-slot-mutation.optional.html: Select options work correctly after mousedown mutation
 html/semantics/forms/the-select-element/customizable-select/select-optgroup-arrow-keys.optional.html: Keyboard navigation forwards and backwards should visit each option with optgroups.
+html/semantics/forms/the-select-element/customizable-select/select-optgroup-tabindex-focus.html
 html/semantics/forms/the-select-element/customizable-select/select-optgroup-tabindex-focus.html: An optgroup with a tabindex in a base appearance picker is focusable
+html/semantics/forms/the-select-element/customizable-select/select-option-arrow-scroll.optional.html
 html/semantics/forms/the-select-element/customizable-select/select-option-arrow-scroll.optional.html: bottomofdocument: Arrow keys on options should not scroll the document.
 html/semantics/forms/the-select-element/customizable-select/select-option-arrow-scroll.optional.html: topofdocument: Arrow keys on options should not scroll the document.
+html/semantics/forms/the-select-element/customizable-select/select-option-hover-styles.html
 html/semantics/forms/the-select-element/customizable-select/select-option-hover-styles.html: Hover styles should be present for appearance:base-select options.
 html/semantics/forms/the-select-element/customizable-select/select-options-id.html: Option elements should work if they are a descendant of a selects wrapper div.
 html/semantics/forms/the-select-element/customizable-select/select-options-id.html: Options in wrapper div in multiple should work after re-parsing and re-attaching.
 html/semantics/forms/the-select-element/customizable-select/select-options-id.html: Options in wrapper div should still work when the multiple attribute is added.
+html/semantics/forms/the-select-element/customizable-select/select-pagedown-pageup-alternative.optional.html
 html/semantics/forms/the-select-element/customizable-select/select-pagedown-pageup-alternative.optional.html: Test with writing-mode:horizontal-tb
 html/semantics/forms/the-select-element/customizable-select/select-pagedown-pageup-alternative.optional.html: Test with writing-mode:vertical-lr
 html/semantics/forms/the-select-element/customizable-select/select-pagedown-pageup-alternative.optional.html: Test with writing-mode:vertical-rl
+html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html
 html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html: Picking an option that is already selected sets its dirtiness.
 html/semantics/forms/the-select-element/customizable-select/select-pick-option-dirtiness.html: Picking an option that is not selected sets its dirtiness.
+html/semantics/forms/the-select-element/customizable-select/select-pick-option-keydown.html
 html/semantics/forms/the-select-element/customizable-select/select-pick-option-keydown.html: Canceling keypress does not prevent an option from being picked.
 html/semantics/forms/the-select-element/customizable-select/select-picker-animations.html: select::picker(select) should support author provided top layer animations.
+html/semantics/forms/the-select-element/customizable-select/select-picker-exit-animation.html
 html/semantics/forms/the-select-element/customizable-select/select-picker-exit-animation.html: Top layer exit animations should work on ::picker(select) just like a popover.
+html/semantics/forms/the-select-element/customizable-select/select-picker-hover-active-pseudo.html
 html/semantics/forms/the-select-element/customizable-select/select-picker-hover-active-pseudo.html: custombutton: select should match :hover and :active when interacting with button.
 html/semantics/forms/the-select-element/customizable-select/select-picker-hover-active-pseudo.html: custombutton: select should not match :hover or :active when interacting with elements in the picker.
 html/semantics/forms/the-select-element/customizable-select/select-picker-hover-active-pseudo.html: defaultbutton: select should match :hover and :active when interacting with button.
 html/semantics/forms/the-select-element/customizable-select/select-picker-hover-active-pseudo.html: defaultbutton: select should not match :hover or :active when interacting with elements in the picker.
+html/semantics/forms/the-select-element/customizable-select/select-picker-hover-after-picking.html
 html/semantics/forms/the-select-element/customizable-select/select-picker-hover-after-picking.html: Hover still applies after picking an option hides the picker.
 html/semantics/forms/the-select-element/customizable-select/select-picker-interactive-element-focus.optional.html: Clicking interactive elements inside the select picker should focus them.
+html/semantics/forms/the-select-element/customizable-select/select-picker-option-animation-reopens.html
 html/semantics/forms/the-select-element/customizable-select/select-picker-option-animation-reopens.html: CSS animations on option elements restart when the base-select picker reopens.
 html/semantics/forms/the-select-element/customizable-select/select-picker-option-hover-while-dragging.optional.html: An option matches :hover while the pointer is dragged over it with the button held.
 html/semantics/forms/the-select-element/customizable-select/select-picker-option-hover-while-dragging.optional.html: Dragging out of the picker does not leave an element matching :hover.
+html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html
 html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html: Hit testing in the box of an option or optgroup in the picker finds it
 html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html: Option and optgroup boxes are laid out in order in the picker
 html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html: Option and optgroup boxes are up to date right after an earlier option in the picker grows
@@ -1971,16 +1993,21 @@ html/semantics/forms/the-select-element/customizable-select/select-picker-option
 html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html: Option and optgroup boxes are up to date right after the select moves while the picker is open
 html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html: Options and optgroups have a box while the picker is open
 html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html: Options and optgroups have no box after the picker closes
-html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html: Options and optgroups have no box while the picker is closed
 html/semantics/forms/the-select-element/customizable-select/select-picker-popover-open-invalid.tentative.html
-html/semantics/forms/the-select-element/customizable-select/select-picker-pseudo-box-type.html: A select rendering as a dropdown box has a ::picker(select).
+html/semantics/forms/the-select-element/customizable-select/select-picker-pseudo-box-type.html: A select rendering as a list box because of multiple has no ::picker(select).
+html/semantics/forms/the-select-element/customizable-select/select-picker-pseudo-box-type.html: A select rendering as a list box because of size has no ::picker(select).
+html/semantics/forms/the-select-element/customizable-select/select-picker-starting-style.html
 html/semantics/forms/the-select-element/customizable-select/select-picker-starting-style.html: @starting-style should work on ::picker(select) just like a popover.
+html/semantics/forms/the-select-element/customizable-select/select-picker-user-modify.html
 html/semantics/forms/the-select-element/customizable-select/select-picker-user-modify.html: select::picker(select) cannot be made editable via -webkit-user-modify
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-light-dismiss-invalidation.html: select should not match :open when light dismissed.
+html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-display.html
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-display.html: A :open rule that changes the display of a select keeps applying while its picker is open.
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-display.html: A select keeps matching :open when its display changes while its picker is open.
+html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-move-remove.html
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-move-remove.html: A select moved with moveBefore() while its picker is open keeps matching :open.
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-move-remove.html: Removing a select while its picker is open closes the picker.
+html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-size.html
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-size.html: A select that becomes a list box because of multiple stops matching :open.
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-size.html: A select that becomes a list box because of size stops matching :open.
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-size.html: A select that stays a dropdown box when its size changes keeps its picker open.
@@ -1989,8 +2016,10 @@ html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-t
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-top-layer.html: Showing an unrelated dialog closes the picker.
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-top-layer.html: Showing an unrelated manual popover leaves the picker open.
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-top-layer.html: Showing an unrelated modal dialog closes the picker.
+html/semantics/forms/the-select-element/customizable-select/select-pseudo-open.html
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open.html: select :open and :not(:open) should invalidate correctly.
 html/semantics/forms/the-select-element/customizable-select/select-pseudo-open.html: select should support :open pseudo selector.
+html/semantics/forms/the-select-element/customizable-select/select-synthetic-events.html
 html/semantics/forms/the-select-element/customizable-select/select-synthetic-events.html: custombutton: Synthetic events should not trigger behaviors of select element.
 html/semantics/forms/the-select-element/customizable-select/select-synthetic-events.html: defaultbutton: Synthetic events should not trigger behaviors of select element.
 html/semantics/forms/the-select-element/customizable-select/select-tabindex-order.html
@@ -2054,7 +2083,6 @@ html/semantics/forms/the-select-element/customizable-select/selectedcontent-pars
 html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-removal-csp-strict-dynamic.html: Parser-inserted scripts disconnected by selectedcontent and reconnected by the adoption agency algorithm don't bypass 'strict-dynamic'
 html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-removal-csp-strict-dynamic.html: Template scripts and initially empty parser scripts populated by script still execute under strict-dynamic
 html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-removal-script-runs-once.html: An option removed by the parser doesn't cause a not-yet-run script in a selected option to be cloned
-html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-removal-script-runs-once.html: Parser-inserted scripts disconnected by selectedcontent and reconnected by the adoption agency algorithm execute without CSP
 html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-script-runs-once.html: A parser-inserted script in a selected option isn't cloned into selectedcontent before it runs
 html/semantics/forms/the-select-element/customizable-select/selectedcontent-queued-update.html: A queued update of a moved selectedcontent element does nothing if it was updated in the meantime.
 html/semantics/forms/the-select-element/customizable-select/selectedcontent-queued-update.html: A queued update of selectedcontent does nothing if it was updated in the meantime.
@@ -2084,8 +2112,10 @@ html/semantics/forms/the-select-element/customizable-select/selectedcontent.html
 html/semantics/forms/the-select-element/customizable-select/selectedcontent.html: When there are multiple <selectedcontent> elements, both of them should be kept up to date.
 html/semantics/forms/the-select-element/customizable-select/selectedcontent.html: form.reset() updates <selectedcontent> when an option has the selected attribute.
 html/semantics/forms/the-select-element/customizable-select/selectedcontentelement-attr.tentative.html: The selectedcontentelement attribute should set up an association between a select and a selectedcontent.
+html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance-timing.tentative.html
 html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance-timing.tentative.html: A picker that stops having base appearance closes when the rendering is updated, not when style is computed.
 html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance-timing.tentative.html: A picker whose select stops having base appearance closes when the rendering is updated, not when style is computed.
+html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance.html
 html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance.html: Basic functionality of select picker and appearance
 html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance.html: Basic functionality of select picker with appearance:auto
 html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance.html: Basic functionality of select picker with appearance:none
@@ -2095,11 +2125,14 @@ html/semantics/forms/the-select-element/customizable-select/switch-picker-appear
 html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance.html: The select picker is closed if the ::picker() appearance value is changed via CSS while the picker is open
 html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance.html: The select picker is closed if the <select> appearance value is changed via CSS while the picker is open
 html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance.html: The select picker is closed if the <select> inline appearance value is changed while the picker is open
+html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html
 html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html: Sibling input and select pattern should not support dropdown select elements.
+html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html: nested dropdown: Case folding
 html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html: nested dropdown: Filterable select option:filtered behavior
 html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html: nested listbox: Filterable select option:filtered behavior
 html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html: sibling idref: Case folding
 html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html: sibling idref: Filterable select option:filtered behavior
+html/semantics/forms/the-select-element/filterable-select/filterable-select-keyboard-behavior.tentative.html
 html/semantics/forms/the-select-element/filterable-select/filterable-select-keyboard-behavior.tentative.html: Enter submits the form only when no option matches :active-option.
 html/semantics/forms/the-select-element/filterable-select/filterable-select-keyboard-behavior.tentative.html: No active option, removal of active option, and re-focusing.
 html/semantics/forms/the-select-element/filterable-select/filterable-select-keyboard-behavior.tentative.html: appearance:auto sibling input and select: Keyboard behavior for filterable select.
@@ -2109,9 +2142,6 @@ html/semantics/forms/the-select-element/filterable-select/filterable-select-keyb
 html/semantics/forms/the-select-element/filterable-select/select-beforefilter.tentative.html: beforefilter event for customizable combobox.
 html/semantics/forms/the-select-element/inserted-or-removed.html: If an OPTION says it is selected, it should be selected after it is inserted.
 html/semantics/forms/the-select-element/select-attribute-change-reset.html: Removing a select's multiple attribute keeps the first selected option.
-html/semantics/forms/the-select-element/select-insertion-inherited-style.html: Custom property changed on the root element
-html/semantics/forms/the-select-element/select-insertion-inherited-style.html: Custom property changed on the root element, read after a rendering update
-html/semantics/forms/the-select-element/select-insertion-inherited-style.html: Inherited property changed on the parent
 html/semantics/forms/the-select-element/select-label-click.tentative.html
 html/semantics/forms/the-select-element/select-label-click.tentative.html: Clicking label opens select picker: appearance:auto multiple size=1 with ancestor label
 html/semantics/forms/the-select-element/select-label-click.tentative.html: Clicking label opens select picker: appearance:auto multiple size=1 with label[for]
@@ -2133,7 +2163,6 @@ html/semantics/forms/the-select-element/select-popover-position-with-zoom.tentat
 html/semantics/forms/the-select-element/select-popover-position-with-zoom.tentative.html: The popover should be bottom right positioned
 html/semantics/forms/the-select-element/select-popover-position-with-zoom.tentative.html: The popover should be top left positioned
 html/semantics/forms/the-select-element/select-popover-position-with-zoom.tentative.html: The popover should be top right positioned
-html/semantics/forms/the-select-element/select-required-attribute.tentative.html: Test required attribute
 html/semantics/forms/the-select-element/select-restore-invalid-option.html
 html/semantics/forms/the-select-element/select-restore-invalid-option.html: The select element should reset to its initial state when restoring a mismatched value.
 html/semantics/forms/the-select-element/select-selectedOptions-nesting.window.js: <select><div><optgroup><div> containing <hr><option selected>
@@ -2163,7 +2192,9 @@ html/semantics/forms/the-select-element/select-validity.html: Validation on sele
 html/semantics/forms/the-select-element/select-validity.tentative.html: Validation for placeholder option
 html/semantics/forms/the-select-element/select-value.html: option is child of div
 html/semantics/forms/the-select-element/selected-index.html: removing a non-selected option with nothing selected asks for a reset
+html/semantics/forms/the-select-element/show-picker-being-cv-hidden.html
 html/semantics/forms/the-select-element/show-picker-being-cv-hidden.html: select showPicker() throws when content-visibility hidden
+html/semantics/forms/the-select-element/show-picker-being-rendered.html
 html/semantics/forms/the-select-element/show-picker-being-rendered.html: select showPicker() throws when not being rendered
 html/semantics/forms/the-select-element/show-picker-cross-origin-iframe.html
 html/semantics/forms/the-select-element/show-picker-cross-origin-iframe.html: Test showPicker() called from cross-origin iframe
@@ -2171,15 +2202,17 @@ html/semantics/forms/the-select-element/show-picker-cross-origin-iframe.html: Te
 html/semantics/forms/the-select-element/show-picker-cross-origin-iframe.html: Test showPicker() called from cross-origin iframe 2
 html/semantics/forms/the-select-element/show-picker-cross-origin-iframe.html: Test showPicker() called from cross-origin iframe 3
 html/semantics/forms/the-select-element/show-picker-disabled.html: select showPicker() throws when disabled
+html/semantics/forms/the-select-element/show-picker-multiple.html
 html/semantics/forms/the-select-element/show-picker-multiple.html: select showPicker() does not throw when called on a <select multiple>
+html/semantics/forms/the-select-element/show-picker-size.html
 html/semantics/forms/the-select-element/show-picker-size.html: select showPicker() does not throw when called on a <select size="4">
+html/semantics/forms/the-select-element/show-picker-user-gesture.html
 html/semantics/forms/the-select-element/show-picker-user-gesture.html: select showPicker() does not throw when user activation is active.
 html/semantics/forms/the-select-element/show-picker-user-gesture.html: select showPicker() requires a user gesture
 html/semantics/forms/the-textarea-element/change-to-empty-value.html
 html/semantics/forms/the-textarea-element/change-to-empty-value.html: Change event when clearing a textarea
 html/semantics/forms/the-textarea-element/selection-after-whitespace-change.html
 html/semantics/forms/the-textarea-element/selection-after-whitespace-change.html: Changing white-space should not change selection
-html/semantics/forms/the-textarea-element/textarea-placeholder-lineheight.html: Bounding rect height for textarea must be the same as line-height
 html/semantics/forms/the-textarea-element/wrap-enumerated-ascii-case-insensitive.html
 html/semantics/forms/the-textarea-element/wrap-enumerated-ascii-case-insensitive.html: keywords
 html/semantics/forms/the-textarea-element/wrapping-transformation.window.js: Textarea hard-wrapping should honor the col count unconditionally,

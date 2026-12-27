@@ -58,7 +58,7 @@ func ResolveCookieProfile(v, marker string) (string, error) {
 	}
 	if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
 		if _, err := os.Lstat(filepath.Join(dir, marker)); errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf("profile dir: %s is not an %s engine profile; use an empty or new directory", dir, strings.TrimSuffix(strings.TrimPrefix(marker, "bobo-"), "-profile"))
+			return "", fmt.Errorf("profile dir: %s is not a profile of the %s engine; use an empty or new directory", dir, strings.TrimSuffix(strings.TrimPrefix(marker, "bobo-"), "-profile"))
 		}
 	}
 	if err := privatedir.Ensure(dir, "profile dir"); err != nil {

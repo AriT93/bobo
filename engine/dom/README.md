@@ -23,6 +23,9 @@ err := doc.AppendChild(root) // validity checks fail with a dom.Exception
   every change. Long attribute lists are indexed.
 - Views of descendants are rebuilt on use after any change in the document.
   `ChildNodes` and `Children` only after a change of their own node.
+- `Info.Watchers` hear of every change at once: children, text, attributes, shadow
+  roots, and states told with `Node.Changed`. A watcher that returns false is
+  dropped. It must not change the document.
 - Ranges, iterators and the items of collections are held weakly. A removed
   subtree is collectable once observers have delivered their records.
 - `Wrapper` is the slot for the binding's object. `OnAttach` and `OnDetach` run

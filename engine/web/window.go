@@ -47,6 +47,13 @@ type Window struct {
 	history   *history
 	navigator *navigator
 	screen    *screen
+	sheets    *sheets
+	queries   []*mediaQuery // with listeners
+	crossings []*intersectionObserver
+	sizes     []*resizeObserver
+	lazy      atomic.Bool // there has been a crossing
+	scrolls   []*dom.Node // that scroll events are due for
+	resized   bool
 	layout    struct {
 		Layout
 		of *dom.Document
@@ -121,7 +128,7 @@ func (w *Window) statics() map[string]any {
 		"StaticRange": staticRanges{w}, "HTMLImageElement": images{w}, "HTMLAudioElement": audios{w},
 		"HTMLOptionElement": options{w}, "HTMLScriptElement": scripts{}, "DOMParser": domParsers{w},
 		"XMLSerializer": serializers{}, "URL": urls{}, "URLSearchParams": searchParams{}, "CustomElementRegistry": registries{w},
-		"DOMRect": rects{}, "DOMRectReadOnly": fixedRects{}, "IntersectionObserver": intersectionObservers{w}, "ResizeObserver": resizeObservers{},
+		"CSSStyleSheet": styleSheets{w}, "DOMRect": rects{}, "DOMRectReadOnly": fixedRects{}, "IntersectionObserver": intersectionObservers{w}, "ResizeObserver": resizeObservers{w},
 	}
 	w.eventStatics(m)
 	return m
@@ -338,8 +345,25 @@ func (w *Window) RequestAnimationFrame(cb api.FrameRequestCallback) (uint32, err
 }
 func (w *Window) CancelAnimationFrame(id uint32) error { delete(w.frames, id); return nil }
 
-// render runs the animation frame callbacks.
+// render is "update the rendering".
 func (w *Window) render(time.Time) error {
+	w.flushSheets()
+	if w.resized {
+		w.resized = false
+		w.fire(&w.own, "resize", false, false)
+	}
+	w.scrollEvents()
+	w.mediaChanged()
+	if err := w.animate(); err != nil {
+		return err
+	}
+	w.resizeObservations()
+	w.intersections()
+	return nil
+}
+
+// animate runs the animation frame callbacks.
+func (w *Window) animate() error {
 	last, now := w.frameID, w.now()
 	list := w.frames
 	ids := make([]uint32, 0, len(list))
@@ -720,6 +744,9 @@ func (w *Window) installExtras() error {
 		return err
 	}
 	if err := w.installForms(); err != nil {
+		return err
+	}
+	if err := w.installAdopted(); err != nil {
 		return err
 	}
 	return w.installAPI()

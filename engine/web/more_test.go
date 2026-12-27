@@ -6,7 +6,9 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/AriT93/bobo/engine/css/sheet"
 	"github.com/AriT93/bobo/engine/dom"
+	"github.com/AriT93/bobo/engine/layout"
 	"github.com/AriT93/bobo/engine/webidl"
 )
 
@@ -61,25 +63,34 @@ type fakeLayout struct {
 	x, y float64
 }
 
-func (*fakeLayout) Viewport() (w, h float64) { return 400, 300 }
+func (*fakeLayout) Environment() sheet.Environment {
+	env := sheet.DefaultEnvironment()
+	env.Width, env.Height = 400, 300
+	return env
+}
 func (*fakeLayout) ResolvedValue(el *dom.Node, pseudo, name string) (string, error) {
 	return el.Data + pseudo + " " + name, nil
 }
-func (*fakeLayout) BoundingClientRect(*dom.Node) (Rect, error)          { return Rect{1, 2, 3, 4}, nil }
-func (*fakeLayout) OffsetRect(*dom.Node) (Rect, error)                  { return Rect{5, 6, 7.6, 8}, nil }
-func (*fakeLayout) InnerText(*dom.Node) (string, error)                 { return "text", nil }
-func (l *fakeLayout) Scroll() (x, y float64)                            { return l.x, l.y }
-func (l *fakeLayout) ScrollTo(x, y float64)                             { l.x, l.y = x, y }
-func (*fakeLayout) Intersection(*dom.Node) (Rect, float64, bool, error) { return Rect{}, 0, false, nil }
+func (*fakeLayout) BoundingClientRect(*dom.Node) (Rect, error) {
+	return Rect{X: 1, Y: 2, W: 3, H: 4}, nil
+}
+func (*fakeLayout) OffsetRect(*dom.Node) (Rect, error)  { return Rect{X: 5, Y: 6, W: 7.6, H: 8}, nil }
+func (*fakeLayout) InnerText(*dom.Node) (string, error) { return "text", nil }
+func (l *fakeLayout) Scroll() (x, y float64)            { return l.x, l.y }
+func (l *fakeLayout) ScrollTo(x, y float64)             { l.x, l.y = x, y }
+func (*fakeLayout) Intersection(_, _ *dom.Node, _ func(Rect) Rect) (layout.Crossing, error) {
+	return layout.Crossing{}, nil
+}
+func (*fakeLayout) Size(*dom.Node) (w, h float64, content Rect, err error) { return }
 
 func TestLayout(t *testing.T) {
-	o := options_{layout: func(*dom.Document) Layout { return &fakeLayout{} }}
+	o := options_{layout: func(LayoutContext) Layout { return &fakeLayout{} }}
 	check(t, o, `<p>x</p>`,
 		`let p = document.querySelector("p"), s = getComputedStyle(p, "::before"); s.color`, "p::before color",
 		`try { s.color = "red" } catch (e) { e.name }`, "NoModificationAllowedError",
 		`s.length > 100 && s.item(0) !== ""`, "true",
 		`let r = p.getBoundingClientRect(); [r.left, r.bottom, p.offsetWidth, p.innerText, innerWidth, matchMedia("(max-width: 400px)").matches].join()`, "1,6,8,text,400,true",
-		`scrollTo(1, 2); scrollBy({top: 5}); [scrollX, pageYOffset, document.documentElement.scrollTop].join()`, "1,7,7",
+		`scrollTo(1, 2); scrollBy({top: 5}); [scrollX, pageYOffset, document.scrollingElement.scrollTop].join()`, "1,7,7",
 		`let q = document.implementation.createHTMLDocument("").body; [q.offsetWidth, getComputedStyle(q).color === "", q.innerText === ""].join()`, "0,true,true",
 		`new IntersectionObserver(l => { p.title = l[0].isIntersecting }).observe(p)`, "undefined")
 }
