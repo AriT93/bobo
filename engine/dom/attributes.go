@@ -46,7 +46,7 @@ func qualified(ns, name string) (string, string, error) {
 type attributeKey struct{ ns, local string }
 
 func (n *Node) attrIndex(ns, local string) int {
-	for i, a := range n.Attr {
+	for i, a := range n.Attributes {
 		if a.Namespace == ns && a.Key == local {
 			return i
 		}
@@ -54,10 +54,10 @@ func (n *Node) attrIndex(ns, local string) int {
 	return -1
 }
 func (n *Node) nameIndex(name string) int {
-	if n.Namespace == HTML {
+	if n.NamespaceURI == HTML {
 		name = lower(name)
 	}
-	for i, a := range n.Attr {
+	for i, a := range n.Attributes {
 		if a.Name() == name {
 			return i
 		}
@@ -72,7 +72,7 @@ func (n *Node) attrValue(i int) (string, bool) {
 	if i < 0 {
 		return "", false
 	}
-	return n.Attr[i].Val, true
+	return n.Attributes[i].Val, true
 }
 func (n *Node) HasAttribute(name string) bool        { return n.nameIndex(name) >= 0 }
 func (n *Node) HasAttributeNS(ns, local string) bool { return n.attrIndex(ns, local) >= 0 }
@@ -80,13 +80,13 @@ func (n *Node) SetAttribute(name, value string) error {
 	if !validName(name) {
 		return InvalidCharacterError
 	}
-	if n.Namespace == HTML {
+	if n.NamespaceURI == HTML {
 		name = lower(name)
 	}
 	i := n.nameIndex(name)
 	a := Attribute{Key: name}
 	if i >= 0 {
-		a = n.Attr[i]
+		a = n.Attributes[i]
 	}
 	a.Val = value
 	n.setAttr(i, a)
@@ -99,7 +99,7 @@ func (n *Node) SetAttributeNS(ns, name, value string) error {
 	}
 	i := n.attrIndex(ns, local)
 	if i >= 0 {
-		prefix = n.Attr[i].Prefix
+		prefix = n.Attributes[i].Prefix
 	}
 	n.setAttr(i, Attribute{Namespace: ns, Key: local, Prefix: prefix, Val: value})
 	return nil
@@ -107,11 +107,11 @@ func (n *Node) SetAttributeNS(ns, name, value string) error {
 func (n *Node) setAttr(i int, a Attribute) {
 	r := MutationRecord{Type: Attributes, Name: a.Key, Namespace: a.Namespace}
 	if i < 0 {
-		n.Attr = append(n.Attr, a)
+		n.Attributes = append(n.Attributes, a)
 	} else {
-		old := n.Attr[i].Val
+		old := n.Attributes[i].Val
 		r.OldValue = &old
-		n.Attr[i] = a
+		n.Attributes[i] = a
 		if v := n.attrNodes[attributeKey{a.Namespace, a.Key}]; v != nil {
 			v.value = a.Val
 		}
@@ -125,13 +125,13 @@ func (n *Node) removeAttr(i int) {
 	if i < 0 {
 		return
 	}
-	a := n.Attr[i]
+	a := n.Attributes[i]
 	key := attributeKey{a.Namespace, a.Key}
 	if v := n.attrNodes[key]; v != nil {
 		v.OwnerElement = nil
 		delete(n.attrNodes, key)
 	}
-	n.Attr = append(n.Attr[:i], n.Attr[i+1:]...)
+	n.Attributes = append(n.Attributes[:i], n.Attributes[i+1:]...)
 	n.invalidate()
 	n.queue(MutationRecord{Type: Attributes, Name: a.Key, Namespace: a.Namespace, OldValue: &a.Val})
 }
@@ -163,7 +163,7 @@ func (n *Node) CreateAttributeNS(ns, name string) (*Attr, error) {
 		return nil, err
 	}
 	a := n.newNode(AttributeNode, local)
-	a.Namespace = ns
+	a.NamespaceURI = ns
 	a.Prefix = prefix
 	return a, nil
 }
@@ -173,7 +173,7 @@ func (n *Node) attrNode(i int) *Attr {
 	if i < 0 {
 		return nil
 	}
-	a := n.Attr[i]
+	a := n.Attributes[i]
 	key := attributeKey{a.Namespace, a.Key}
 	if v := n.attrNodes[key]; v != nil {
 		return v
@@ -182,7 +182,7 @@ func (n *Node) attrNode(i int) *Attr {
 		n.attrNodes = make(map[attributeKey]*Node)
 	}
 	v := n.newNode(AttributeNode, a.Key)
-	v.Namespace = a.Namespace
+	v.NamespaceURI = a.Namespace
 	v.Prefix = a.Prefix
 	v.value = a.Val
 	v.OwnerElement = n
@@ -196,7 +196,7 @@ func (n *Node) SetAttributeNode(v *Attr) (*Attr, error) {
 	if v.OwnerElement != nil && v.OwnerElement != n {
 		return nil, InUseAttributeError
 	}
-	i := n.attrIndex(v.Namespace, v.Data)
+	i := n.attrIndex(v.NamespaceURI, v.Data)
 	old := n.attrNode(i)
 	if old == v {
 		return v, nil
@@ -209,21 +209,21 @@ func (n *Node) SetAttributeNode(v *Attr) (*Attr, error) {
 	}
 	v.OwnerElement = n
 	v.OwnerDocument = n.Document()
-	n.attrNodes[attributeKey{v.Namespace, v.Data}] = v
-	n.setAttr(i, Attribute{Namespace: v.Namespace, Key: v.Data, Val: v.value, Prefix: v.Prefix})
+	n.attrNodes[attributeKey{v.NamespaceURI, v.Data}] = v
+	n.setAttr(i, Attribute{Namespace: v.NamespaceURI, Key: v.Data, Val: v.value, Prefix: v.Prefix})
 	return old, nil
 }
 func (n *Node) RemoveAttributeNode(v *Attr) error {
 	if v == nil || v.OwnerElement != n {
 		return NotFoundError
 	}
-	n.RemoveAttributeNS(v.Namespace, v.Data)
+	n.RemoveAttributeNS(v.NamespaceURI, v.Data)
 	return nil
 }
 func (n *Node) Value() string { return n.value }
 func (n *Node) SetValue(value string) {
 	n.value = value
 	if e := n.OwnerElement; e != nil {
-		e.setAttr(e.attrIndex(n.Namespace, n.Data), Attribute{Namespace: n.Namespace, Key: n.Data, Prefix: n.Prefix, Val: value})
+		e.setAttr(e.attrIndex(n.NamespaceURI, n.Data), Attribute{Namespace: n.NamespaceURI, Key: n.Data, Prefix: n.Prefix, Val: value})
 	}
 }

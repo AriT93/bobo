@@ -1,0 +1,74 @@
+package dom
+
+import "github.com/AriT93/bobo/engine/css/selector"
+
+var _ selector.Element = (*Node)(nil)
+
+func element(n *Node) selector.Element {
+	if n != nil && n.Type == ElementNode {
+		return n
+	}
+	return nil
+}
+func (n *Node) FirstElement() selector.Element {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == ElementNode {
+			return c
+		}
+	}
+	return nil
+}
+func (n *Node) ParentElement() selector.Element { return element(n.Parent) }
+func (n *Node) PreviousElement() selector.Element {
+	for c := n.PrevSibling; c != nil; c = c.PrevSibling {
+		if c.Type == ElementNode {
+			return c
+		}
+	}
+	return nil
+}
+func (n *Node) NextElement() selector.Element {
+	for c := n.NextSibling; c != nil; c = c.NextSibling {
+		if c.Type == ElementNode {
+			return c
+		}
+	}
+	return nil
+}
+func (n *Node) LocalName() string                   { return n.Data }
+func (n *Node) Namespace() string                   { return n.NamespaceURI }
+func (n *Node) IsHTML() bool                        { return n.NamespaceURI == HTML }
+func (n *Node) IsRoot() bool                        { return n.Parent != nil && n.Parent.Type == DocumentNode }
+func (n *Node) Attr(ns, name string) (string, bool) { return n.GetAttributeNS(ns, name) }
+func (n *Node) EachAttr(f func(string, string, string) bool) {
+	for _, a := range n.Attributes {
+		if !f(a.Namespace, a.Key, a.Val) {
+			return
+		}
+	}
+}
+func (n *Node) IsEmpty() bool {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == ElementNode || (c.Type == TextNode || c.Type == CDATASectionNode) && c.Data != "" {
+			return false
+		}
+	}
+	return true
+}
+func (n *Node) States() selector.State       { return selector.AttrStates(n) }
+func (n *Node) ShadowHost() selector.Element { return element(n.Root().Host) }
+func (n *Node) AssignedSlot() selector.Element {
+	if n.Parent == nil || n.Parent.Shadow == nil {
+		return nil
+	}
+	name, _ := n.GetAttributeNS("", "slot")
+	root := n.Parent.Shadow
+	for c := root.FirstChild; c != nil; c = c.Next(root) {
+		if c.Type == ElementNode && c.NamespaceURI == HTML && c.Data == "slot" {
+			if slot, _ := c.GetAttributeNS("", "name"); slot == name {
+				return c
+			}
+		}
+	}
+	return nil
+}

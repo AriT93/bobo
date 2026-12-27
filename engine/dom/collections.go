@@ -34,7 +34,7 @@ func (n *Node) CompareDocumentPosition(other *Node) Position {
 		if b == other {
 			return Preceding | Contains
 		}
-		if a.attrIndex(n.Namespace, n.Data) < a.attrIndex(other.Namespace, other.Data) {
+		if a.attrIndex(n.NamespaceURI, n.Data) < a.attrIndex(other.NamespaceURI, other.Data) {
 			return Following | ImplementationSpecific
 		}
 		return Preceding | ImplementationSpecific
@@ -143,7 +143,7 @@ func (l *HTMLCollection) NamedItem(name string) *Element {
 		if id, _ := e.GetAttributeNS("", "id"); id == name {
 			return e
 		}
-		if v, _ := e.GetAttributeNS("", "name"); e.Namespace == HTML && v == name {
+		if v, _ := e.GetAttributeNS("", "name"); e.NamespaceURI == HTML && v == name {
 			return e
 		}
 	}
@@ -162,7 +162,7 @@ func (n *Node) GetElementsByTagName(name string) *HTMLCollection {
 		if c.Prefix != "" {
 			tag = c.Prefix + ":" + tag
 		}
-		if c.Namespace == HTML {
+		if c.NamespaceURI == HTML {
 			return tag == htmlName
 		}
 		return tag == name
@@ -170,7 +170,7 @@ func (n *Node) GetElementsByTagName(name string) *HTMLCollection {
 }
 func (n *Node) GetElementsByTagNameNS(ns, name string) *HTMLCollection {
 	return &HTMLCollection{NodeList{root: n, match: func(c *Node) bool {
-		return c.Type == ElementNode && (ns == "*" || ns == c.Namespace) && (name == "*" || name == c.Data)
+		return c.Type == ElementNode && (ns == "*" || ns == c.NamespaceURI) && (name == "*" || name == c.Data)
 	}}}
 }
 func classes(s string) []string {

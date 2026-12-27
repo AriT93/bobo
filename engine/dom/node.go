@@ -71,9 +71,9 @@ const (
 // character data for text, comments, CDATA and processing instructions.
 type Node struct {
 	Type                                                    Kind
-	Data, Namespace, Prefix, Target                         string
+	Data, NamespaceURI, Prefix, Target                      string
 	DataAtom                                                atom.Atom
-	Attr                                                    []Attribute
+	Attributes                                              []Attribute
 	Parent, FirstChild, LastChild, PrevSibling, NextSibling *Node
 	OwnerDocument, OwnerElement, Content, Shadow, Host      *Node
 	ShadowMode                                              string
@@ -81,15 +81,17 @@ type Node struct {
 	Mode                                                    Mode
 	Wrapper                                                 any
 	// OnAttach and OnDetach run after the links have changed.
-	OnAttach, OnDetach func(*Node)
-	version            uint64
-	serial             uint64
-	attrNodes          map[attributeKey]*Node
-	value              string
-	observers          []registration
-	ranges             []weak.Pointer[Range]
-	iterators          []weak.Pointer[NodeIterator]
-	listeners          []*listener
+	OnAttach, OnDetach       func(*Node)
+	version                  uint64
+	treeRoot                 weak.Pointer[Node]
+	rootVersion, treeVersion uint64
+	serial                   uint64
+	attrNodes                map[attributeKey]*Node
+	value                    string
+	observers                []registration
+	ranges                   []weak.Pointer[Range]
+	iterators                []weak.Pointer[NodeIterator]
+	listeners                []*listener
 }
 type Document = Node
 type DocumentType = Node
@@ -126,7 +128,7 @@ func (n *Node) CreateComment(s string) *Comment           { return n.newNode(Com
 func (n *Node) CreateDocumentFragment() *DocumentFragment { return n.newNode(DocumentFragmentNode, "") }
 func (n *Node) CreateDocumentType(name, public, system string) *DocumentType {
 	d := n.newNode(DoctypeNode, name)
-	d.Attr = []Attribute{{Key: "public", Val: public}, {Key: "system", Val: system}}
+	d.Attributes = []Attribute{{Key: "public", Val: public}, {Key: "system", Val: system}}
 	return d
 }
 func (n *Node) CreateCDATASection(s string) (*CDATASection, error) {
@@ -149,7 +151,7 @@ func (n *Node) CreateElement(name string) (*Element, error) {
 	}
 	local := lower(name)
 	e := n.newNode(ElementNode, local)
-	e.Namespace = HTML
+	e.NamespaceURI = HTML
 	e.DataAtom = atom.Lookup([]byte(local))
 	if local == "template" {
 		e.Content = n.CreateDocumentFragment()
@@ -162,7 +164,7 @@ func (n *Node) CreateElementNS(ns, name string) (*Element, error) {
 		return nil, err
 	}
 	e := n.newNode(ElementNode, local)
-	e.Namespace = ns
+	e.NamespaceURI = ns
 	e.Prefix = prefix
 	e.DataAtom = atom.Lookup([]byte(local))
 	if ns == HTML && local == "template" {
@@ -171,7 +173,7 @@ func (n *Node) CreateElementNS(ns, name string) (*Element, error) {
 	return e, nil
 }
 func (n *Node) AttachShadow(mode string) (*ShadowRoot, error) {
-	if n.Type != ElementNode || n.Namespace != HTML || n.Shadow != nil || mode != "open" && mode != "closed" {
+	if n.Type != ElementNode || n.NamespaceURI != HTML || n.Shadow != nil || mode != "open" && mode != "closed" {
 		return nil, NotSupportedError
 	}
 	switch n.Data {
@@ -188,10 +190,19 @@ func (n *Node) AttachShadow(mode string) (*ShadowRoot, error) {
 	return root, nil
 }
 func (n *Node) Root() *Node {
-	for n.Parent != nil {
-		n = n.Parent
+	if n.Parent == nil {
+		return n
 	}
-	return n
+	if root := n.treeRoot.Value(); root != nil && root.Parent == nil && root.treeVersion == n.rootVersion {
+		return root
+	}
+	root := n
+	for root.Parent != nil {
+		root = root.Parent
+	}
+	n.treeRoot = weak.Make(root)
+	n.rootVersion = root.treeVersion
+	return root
 }
 func (n *Node) Connected() bool {
 	for n != nil {
@@ -342,6 +353,7 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 	}
 	for _, c := range nodes {
 		c.adopt(n.Document())
+		c.treeVersion++
 		c.Parent = n
 		c.PrevSibling = prev
 		c.NextSibling = before
@@ -399,7 +411,10 @@ func (n *Node) unlink(c *Node) {
 	} else {
 		next.PrevSibling = prev
 	}
+	c.treeVersion++
+	n.Root().treeVersion++
 	c.Parent = nil
+	c.treeRoot = weak.Pointer[Node]{}
 	c.NextSibling = nil
 	c.PrevSibling = nil
 	n.invalidate()
@@ -415,7 +430,7 @@ func (n *Node) AdoptNode(c *Node) error {
 		return HierarchyRequestError
 	}
 	if c.OwnerElement != nil {
-		c.OwnerElement.RemoveAttributeNS(c.Namespace, c.Data)
+		c.OwnerElement.RemoveAttributeNS(c.NamespaceURI, c.Data)
 	}
 	c.Remove()
 	c.adopt(n.Document())
@@ -450,7 +465,7 @@ func (n *Node) CloneNode(deep bool) (*Node, error) {
 		return nil, NotSupportedError
 	}
 	clone := func(v *Node) *Node {
-		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, Namespace: v.Namespace, Prefix: v.Prefix, Target: v.Target, Attr: append([]Attribute(nil), v.Attr...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, OwnerDocument: v.OwnerDocument}
+		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, OwnerDocument: v.OwnerDocument}
 	}
 	root := clone(n)
 	type pair struct{ src, dst *Node }
