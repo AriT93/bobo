@@ -200,6 +200,7 @@ func (p *Parser) run() (Status, error) {
 	p.pending = nil
 	return Done, p.err
 }
+
 // Parse consumes UTF-8, resuming scripts without executing them.
 func Parse(r io.Reader, opts Options) (*dom.Document, error) {
 	p := NewParser(opts)
