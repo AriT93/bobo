@@ -33,8 +33,6 @@ html/syntax/charset/xhr.html
 html/syntax/parsing-html-fragments/fragment-parse-form-owner-001.html: parser-assigned form owner in a document parse
 html/syntax/parsing-html-fragments/fragment-parse-form-owner-001.html: parser-assigned form owner in a fragment parse, connected context
 html/syntax/parsing-html-fragments/fragment-parse-form-owner-001.html: parser-assigned form owner in a fragment parse, disconnected context
-html/syntax/parsing/DOMContentLoaded-defer-task-order.tentative.html
-html/syntax/parsing/DOMContentLoaded-defer-task-order.tentative.html: DOMContentLoaded fires before a task queued from a defer script
 html/syntax/parsing/DOMContentLoaded-defer.html: The end: DOMContentLoaded and defer scripts
 html/syntax/parsing/adoption-agency-remove-steps.html: Adoption agency cycle removal updates Selection
 html/syntax/parsing/adoption-agency-remove-steps.html: Adoption agency removal clears focused element

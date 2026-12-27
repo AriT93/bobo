@@ -48,9 +48,7 @@ html/semantics/scripting-1/the-script-element/css-module/relative-urls.html
 html/semantics/scripting-1/the-script-element/css-module/repeated-import.html: CSS Module repeated imports
 html/semantics/scripting-1/the-script-element/css-module/repeated-import.html: CSS Module repeated parallel imports
 html/semantics/scripting-1/the-script-element/css-module/repeated-import.html: CSS Module repeated serial imports
-html/semantics/scripting-1/the-script-element/data-url.html
 html/semantics/scripting-1/the-script-element/data-url.html: Test data URL and scripts errors
-html/semantics/scripting-1/the-script-element/execution-timing/020.html: scheduler: DOM added script with data: URL
 html/semantics/scripting-1/the-script-element/execution-timing/034.html: scheduler: innerHTML adding frames with JS in
 html/semantics/scripting-1/the-script-element/execution-timing/035.html: scheduler: innerHTML adding frames with JS in and moving scripts
 html/semantics/scripting-1/the-script-element/execution-timing/039.html
@@ -62,7 +60,6 @@ html/semantics/scripting-1/the-script-element/execution-timing/072.html
 html/semantics/scripting-1/the-script-element/execution-timing/073.html
 html/semantics/scripting-1/the-script-element/execution-timing/074.html
 html/semantics/scripting-1/the-script-element/execution-timing/075.html
-html/semantics/scripting-1/the-script-element/execution-timing/077.html: adding several types of scripts through the DOM and removing some of them confuses scheduler
 html/semantics/scripting-1/the-script-element/execution-timing/083.html
 html/semantics/scripting-1/the-script-element/execution-timing/084.html
 html/semantics/scripting-1/the-script-element/execution-timing/094.html: scheduler: parser-created defer script after document load

@@ -279,6 +279,58 @@ dom/events/scrolling/wheel-event-transactions-target-removal.html: Remove the in
 dom/events/scrolling/wheel-event-transactions-target-resize.html: Resize the initial target and use a passive:false listener
 dom/events/scrolling/wheel-event-transactions-target-resize.html: Resize the initial target and use a passive:true listener
 dom/events/webkit-animation-end-event.html
+dom/events/webkit-animation-end-event.html: dispatchEvent of a webkitAnimationEnd event does not trigger an unprefixed event handler or listener
+dom/events/webkit-animation-end-event.html: dispatchEvent of a webkitAnimationEnd event does trigger a prefixed event handler or listener
+dom/events/webkit-animation-end-event.html: dispatchEvent of an animationend event does not trigger a prefixed event handler or listener
+dom/events/webkit-animation-end-event.html: event types for prefixed and unprefixed animationend event handlers should be named appropriately
+dom/events/webkit-animation-end-event.html: event types for prefixed and unprefixed animationend event listeners should be named appropriately
+dom/events/webkit-animation-end-event.html: onanimationend and onwebkitanimationend are not aliases
+dom/events/webkit-animation-end-event.html: onwebkitanimationend event handler should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-end-event.html: onwebkitanimationend event handler should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-end-event.html: onwebkitanimationend event handler should trigger for an animation
+dom/events/webkit-animation-end-event.html: webkitAnimationEnd event listener is case sensitive
+dom/events/webkit-animation-end-event.html: webkitAnimationEnd event listener should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-end-event.html: webkitAnimationEnd event listener should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-end-event.html: webkitAnimationEnd event listener should trigger for an animation
 dom/events/webkit-animation-iteration-event.html
+dom/events/webkit-animation-iteration-event.html: dispatchEvent of a webkitAnimationIteration event does not trigger an unprefixed event handler or listener
+dom/events/webkit-animation-iteration-event.html: dispatchEvent of a webkitAnimationIteration event does trigger a prefixed event handler or listener
+dom/events/webkit-animation-iteration-event.html: dispatchEvent of an animationiteration event does not trigger a prefixed event handler or listener
+dom/events/webkit-animation-iteration-event.html: event types for prefixed and unprefixed animationiteration event handlers should be named appropriately
+dom/events/webkit-animation-iteration-event.html: event types for prefixed and unprefixed animationiteration event listeners should be named appropriately
+dom/events/webkit-animation-iteration-event.html: onanimationiteration and onwebkitanimationiteration are not aliases
+dom/events/webkit-animation-iteration-event.html: onwebkitanimationiteration event handler should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-iteration-event.html: onwebkitanimationiteration event handler should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-iteration-event.html: onwebkitanimationiteration event handler should trigger for an animation
+dom/events/webkit-animation-iteration-event.html: webkitAnimationIteration event listener is case sensitive
+dom/events/webkit-animation-iteration-event.html: webkitAnimationIteration event listener should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-iteration-event.html: webkitAnimationIteration event listener should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-iteration-event.html: webkitAnimationIteration event listener should trigger for an animation
 dom/events/webkit-animation-start-event.html
+dom/events/webkit-animation-start-event.html: dispatchEvent of a webkitAnimationStart event does not trigger an unprefixed event handler or listener
+dom/events/webkit-animation-start-event.html: dispatchEvent of a webkitAnimationStart event does trigger a prefixed event handler or listener
+dom/events/webkit-animation-start-event.html: dispatchEvent of an animationstart event does not trigger a prefixed event handler or listener
+dom/events/webkit-animation-start-event.html: event types for prefixed and unprefixed animationstart event handlers should be named appropriately
+dom/events/webkit-animation-start-event.html: event types for prefixed and unprefixed animationstart event listeners should be named appropriately
+dom/events/webkit-animation-start-event.html: onanimationstart and onwebkitanimationstart are not aliases
+dom/events/webkit-animation-start-event.html: onwebkitanimationstart event handler should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-start-event.html: onwebkitanimationstart event handler should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-start-event.html: onwebkitanimationstart event handler should trigger for an animation
+dom/events/webkit-animation-start-event.html: webkitAnimationStart event listener is case sensitive
+dom/events/webkit-animation-start-event.html: webkitAnimationStart event listener should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-start-event.html: webkitAnimationStart event listener should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-start-event.html: webkitAnimationStart event listener should trigger for an animation
 dom/events/webkit-transition-end-event.html
+dom/events/webkit-transition-end-event.html: dispatchEvent of a webkitTransitionEnd event does not trigger an unprefixed event handler or listener
+dom/events/webkit-transition-end-event.html: dispatchEvent of a webkitTransitionEnd event does trigger a prefixed event handler or listener
+dom/events/webkit-transition-end-event.html: dispatchEvent of an transitionend event does not trigger a prefixed event handler or listener
+dom/events/webkit-transition-end-event.html: event types for prefixed and unprefixed transitionend event handlers should be named appropriately
+dom/events/webkit-transition-end-event.html: event types for prefixed and unprefixed transitionend event listeners should be named appropriately
+dom/events/webkit-transition-end-event.html: ontransitionend and onwebkittransitionend are not aliases
+dom/events/webkit-transition-end-event.html: onwebkittransitionend event handler should not trigger if an unprefixed event handler also exists
+dom/events/webkit-transition-end-event.html: onwebkittransitionend event handler should not trigger if an unprefixed listener also exists
+dom/events/webkit-transition-end-event.html: onwebkittransitionend event handler should trigger for an animation
+dom/events/webkit-transition-end-event.html: webkitTransitionEnd event listener is case sensitive
+dom/events/webkit-transition-end-event.html: webkitTransitionEnd event listener should not trigger if an unprefixed event handler also exists
+dom/events/webkit-transition-end-event.html: webkitTransitionEnd event listener should not trigger if an unprefixed listener also exists
+dom/events/webkit-transition-end-event.html: webkitTransitionEnd event listener should trigger for an animation

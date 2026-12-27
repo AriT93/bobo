@@ -1327,7 +1327,6 @@ dom/nodes/attr-realm-preserved-across-adoption-cases.html: setAttributeNode() re
 dom/nodes/attr-realm-preserved-across-adoption-cases.html: setAttributeNodeNS() return value
 dom/nodes/attr-realm-preserved-across-adoption-cases.html: style attribute added through CSSOM before adoption
 dom/nodes/attr-realm-preserved-across-adoption.html: Attribute takes the realm of the element's node document when it is added
-dom/nodes/attributes.html: Toggling element with inline style should make inline style disappear
 dom/nodes/create-element-realm-after-adoption.html
 dom/nodes/getElementById-namespaced-id.html: append a namespaced ID preserves ID lookup and form association
 dom/nodes/getElementById-namespaced-id.html: change a namespaced ID preserves ID lookup and form association
@@ -1342,12 +1341,7 @@ dom/nodes/insertion-removing-steps/Node-appendChild-script-and-iframe.html: Scri
 dom/nodes/insertion-removing-steps/Node-appendChild-script-and-source-from-fragment.html: Empty <source> immediately sets media.networkState during DOM insertion, so that an earlier-running script can observe networkState
 dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html: An earlier-inserted <script> synchronously observes a later-inserted <style> (via a DocumentFragment) being applied
 dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html: An earlier-inserted <script> synchronously observes a later-inserted <style> (via a div) being applied
-dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html: Earlier-inserted <script> (via a DocumentFragment) observes a later-inserted <link rel=stylesheet> before its CSSStyleSheet is created
-dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html: Earlier-inserted <script> (via a append()) observes a later-inserted <link rel=stylesheet> before its CSSStyleSheet is created
-dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html: Earlier-inserted <script> (via a div) observes a later-inserted <link rel=stylesheet> before its CSSStyleSheet is created
 dom/nodes/insertion-removing-steps/Node-appendChild-script-in-script.html: An outer script whose preparation/execution gets triggered by the insertion of a 'nested'/'inner' script, executes *before* the inner script executes
-dom/nodes/insertion-removing-steps/Node-appendChild-text-and-script-in-style.html
-dom/nodes/insertion-removing-steps/Node-appendChild-text-and-script-in-style.html: All style rules appended to a <style> element are inserted and script-observable to scripts inserted in the `<style>` element, by the time scripts execute after DOM insertions.
 dom/nodes/insertion-removing-steps/change-event.window.js
 dom/nodes/insertion-removing-steps/change-event.window.js: <input type="date"> element does not fire change event upon DOM removal
 dom/nodes/insertion-removing-steps/change-event.window.js: <input> element does not fire change event upon DOM removal
@@ -1451,7 +1445,6 @@ dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html
 dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() of wrapper containing iframe into disconnecting subtree disconnects iframe
 dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() re-validates preconditions if disconnecting moved iframe mutates DOM
 dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() uses updated document if disconnecting moved iframe adopts both nodes
-dom/nodes/moveBefore/moveBefore-parent-slot-changed-detach.html: ParentSlotChanged() preserves scroll offset on eager kAtomicMove detach
 dom/nodes/moveBefore/moveBefore-radio-groups.html: A required radio moved into a group with a checked radio matches :valid
 dom/nodes/moveBefore/moveBefore-radio-groups.html: A required radio moved into a group without a checked radio matches :invalid
 dom/nodes/moveBefore/moveBefore-radio-groups.html: Moving a checked radio button into a shadow tree updates :indeterminate

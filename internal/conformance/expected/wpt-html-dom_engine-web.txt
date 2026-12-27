@@ -1188,13 +1188,8 @@ html/dom/aria-element-reflection.html: aria-labelledby.
 html/dom/aria-element-reflection.html: aria-owns.
 html/dom/aria-element-reflection.html: shadow DOM behaviour for FrozenArray element reflection.
 html/dom/documents/dom-tree-accessors/Document.currentScript.html
-html/dom/documents/dom-tree-accessors/Document.currentScript.html: Script dom-ext
 html/dom/documents/dom-tree-accessors/Document.currentScript.html: Script iframe-src
 html/dom/documents/dom-tree-accessors/Document.currentScript.html: Script microtask
-html/dom/documents/dom-tree-accessors/Document.currentScript.html: Script parse-ext
-html/dom/documents/dom-tree-accessors/Document.currentScript.html: Script script-async
-html/dom/documents/dom-tree-accessors/Document.currentScript.html: Script script-async-false
-html/dom/documents/dom-tree-accessors/Document.currentScript.html: Script script-defer
 html/dom/documents/dom-tree-accessors/Document.currentScript.html: Script script-window-error
 html/dom/documents/dom-tree-accessors/Document.currentScript.html: Script xhr-test
 html/dom/documents/dom-tree-accessors/document.embeds-document.plugins-01.html: No plugins
