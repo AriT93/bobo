@@ -20,7 +20,7 @@ require (
 	github.com/chromedp/chromedp v0.25.0
 	github.com/clipperhouse/uax29/v2 v2.7.0
 	github.com/go-text/typesetting v0.3.5
-	github.com/gobwas/ws v1.5.0
+	github.com/gobwas/ws v1.6.1
 	github.com/klauspost/compress v1.20.5
 	github.com/mattn/go-runewidth v0.0.34
 	github.com/niklasfasching/go-org v1.9.1
