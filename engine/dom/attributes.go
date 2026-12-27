@@ -45,7 +45,42 @@ func qualified(ns, name string) (string, string, error) {
 
 type attributeKey struct{ ns, local string }
 
+// attrCache indexes a long attribute list, so that setting and merging many
+// attributes stays linear.
+type attrCache struct {
+	n      int // attributes indexed so far
+	byKey  map[attributeKey]int
+	byName map[string]int
+}
+
+const manyAttributes = 16
+
+func (n *Node) cache() *attrCache {
+	c := n.attrCache
+	if c == nil || c.n > len(n.Attributes) {
+		c = &attrCache{byKey: map[attributeKey]int{}, byName: map[string]int{}}
+		n.attrCache = c
+	}
+	for ; c.n < len(n.Attributes); c.n++ {
+		a := n.Attributes[c.n]
+		key := attributeKey{a.Namespace, a.Key}
+		if _, ok := c.byKey[key]; !ok {
+			c.byKey[key] = c.n
+		}
+		if _, ok := c.byName[a.Name()]; !ok {
+			c.byName[a.Name()] = c.n
+		}
+	}
+	return c
+}
+
 func (n *Node) attrIndex(ns, local string) int {
+	if len(n.Attributes) > manyAttributes {
+		if i, ok := n.cache().byKey[attributeKey{ns, local}]; ok {
+			return i
+		}
+		return -1
+	}
 	for i, a := range n.Attributes {
 		if a.Namespace == ns && a.Key == local {
 			return i
@@ -57,12 +92,28 @@ func (n *Node) nameIndex(name string) int {
 	if n.NamespaceURI == HTML {
 		name = lower(name)
 	}
+	if len(n.Attributes) > manyAttributes {
+		if i, ok := n.cache().byName[name]; ok {
+			return i
+		}
+		return -1
+	}
 	for i, a := range n.Attributes {
 		if a.Name() == name {
 			return i
 		}
 	}
 	return -1
+}
+
+// AppendAttribute adds a, as the parser does, unless an attribute with its
+// namespace and local name exists. The name is not checked.
+func (n *Node) AppendAttribute(a Attribute) bool {
+	if n.attrIndex(a.Namespace, a.Key) >= 0 {
+		return false
+	}
+	n.setAttr(-1, a)
+	return true
 }
 func (n *Node) GetAttribute(name string) (string, bool) { return n.attrValue(n.nameIndex(name)) }
 func (n *Node) GetAttributeNS(ns, local string) (string, bool) {
@@ -111,6 +162,9 @@ func (n *Node) setAttr(i int, a Attribute) {
 	} else {
 		old := n.Attributes[i].Val
 		r.OldValue = &old
+		if n.Attributes[i].Name() != a.Name() {
+			n.attrCache = nil
+		}
 		n.Attributes[i] = a
 		if v := n.attrNodes[attributeKey{a.Namespace, a.Key}]; v != nil {
 			v.value = a.Val
@@ -132,6 +186,7 @@ func (n *Node) removeAttr(i int) {
 		delete(n.attrNodes, key)
 	}
 	n.Attributes = append(n.Attributes[:i], n.Attributes[i+1:]...)
+	n.attrCache = nil
 	n.invalidate()
 	n.queue(MutationRecord{Type: Attributes, Name: a.Key, Namespace: a.Namespace, OldValue: &a.Val})
 }

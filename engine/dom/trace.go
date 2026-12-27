@@ -6,17 +6,14 @@ type Trace = interface {
 	Keep(target any)
 }
 
+// traceRoot is the group of the node: the root of its tree, through shadow
+// roots and template contents. Root only fills a cache.
 func (n *Node) traceRoot() *Node {
 	if n.OwnerElement != nil {
 		n = n.OwnerElement
 	}
 	for {
-		if root := n.treeRoot.Value(); root != nil && root.Parent == nil && root.treeVersion == n.rootVersion {
-			n = root
-		}
-		for n.Parent != nil {
-			n = n.Parent
-		}
+		n = n.Root()
 		if n.Host == nil {
 			return n
 		}

@@ -96,20 +96,35 @@ func (n *Node) GetElementById(id string) *Element {
 	return nil
 }
 
+// NodeList is a live view. It is rebuilt on use after the children of its root
+// change, or for a view of descendants after any change in the document.
 type NodeList struct {
-	root    *Node
-	match   func(*Node) bool
-	version uint64
-	items   []weak.Pointer[Node]
+	root     *Node
+	match    func(*Node) bool
+	subtree  bool
+	version  uint64
+	document weak.Pointer[Node]
+	items    []weak.Pointer[Node]
 }
 type HTMLCollection struct{ NodeList }
 
 func (n *Node) ChildNodes() *NodeList { return &NodeList{root: n} }
 func (n *Node) Children() *HTMLCollection {
-	return &HTMLCollection{NodeList{root: n, match: func(c *Node) bool { return c.Parent == n && c.Type == ElementNode }}}
+	return &HTMLCollection{NodeList{root: n, match: func(c *Node) bool { return c.Type == ElementNode }}}
+}
+func (n *Node) elements(match func(*Node) bool) *HTMLCollection {
+	return &HTMLCollection{NodeList{root: n, match: match, subtree: true}}
 }
 func (l *NodeList) refresh() {
-	if l.items != nil && l.root.version == l.version {
+	version, document := l.root.childVersion, weak.Pointer[Node]{}
+	if l.subtree {
+		if d := l.root.Document(); d != nil {
+			version, document = d.version, weak.Make(d)
+		} else {
+			l.items = nil
+		}
+	}
+	if l.items != nil && version == l.version && document == l.document {
 		return
 	}
 	l.items = []weak.Pointer[Node]{}
@@ -117,13 +132,13 @@ func (l *NodeList) refresh() {
 		if l.match == nil || l.match(c) {
 			l.items = append(l.items, weak.Make(c))
 		}
-		if l.match == nil {
-			c = c.NextSibling
-		} else {
+		if l.subtree {
 			c = c.Next(l.root)
+		} else {
+			c = c.NextSibling
 		}
 	}
-	l.version = l.root.version
+	l.version, l.document = version, document
 }
 func (l *NodeList) Length() int { l.refresh(); return len(l.items) }
 func (l *NodeList) Item(i int) *Node {
@@ -151,7 +166,7 @@ func (l *HTMLCollection) NamedItem(name string) *Element {
 }
 func (n *Node) GetElementsByTagName(name string) *HTMLCollection {
 	htmlName := lower(name)
-	return &HTMLCollection{NodeList{root: n, match: func(c *Node) bool {
+	return n.elements(func(c *Node) bool {
 		if c.Type != ElementNode {
 			return false
 		}
@@ -166,19 +181,19 @@ func (n *Node) GetElementsByTagName(name string) *HTMLCollection {
 			return tag == htmlName
 		}
 		return tag == name
-	}}}
+	})
 }
 func (n *Node) GetElementsByTagNameNS(ns, name string) *HTMLCollection {
-	return &HTMLCollection{NodeList{root: n, match: func(c *Node) bool {
+	return n.elements(func(c *Node) bool {
 		return c.Type == ElementNode && (ns == "*" || ns == c.NamespaceURI) && (name == "*" || name == c.Data)
-	}}}
+	})
 }
 func classes(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(" \t\r\n\f", r) })
 }
 func (n *Node) GetElementsByClassName(s string) *HTMLCollection {
 	wanted := classes(s)
-	return &HTMLCollection{NodeList{root: n, match: func(c *Node) bool {
+	return n.elements(func(c *Node) bool {
 		if c.Type != ElementNode || len(wanted) == 0 {
 			return false
 		}
@@ -197,5 +212,5 @@ func (n *Node) GetElementsByClassName(s string) *HTMLCollection {
 			}
 		}
 		return true
-	}}}
+	})
 }

@@ -3,6 +3,7 @@
 package dom
 
 import (
+	"slices"
 	"strings"
 	"sync/atomic"
 	"weak"
@@ -81,17 +82,23 @@ type Node struct {
 	Mode                                                    Mode
 	Wrapper                                                 any
 	// OnAttach and OnDetach run after the links have changed.
-	OnAttach, OnDetach       func(*Node)
-	version                  uint64
-	treeRoot                 weak.Pointer[Node]
-	rootVersion, treeVersion uint64
-	serial                   uint64
-	attrNodes                map[attributeKey]*Node
-	value                    string
-	observers                []registration
-	ranges                   []weak.Pointer[Range]
-	iterators                []weak.Pointer[NodeIterator]
-	listeners                []*listener
+	OnAttach, OnDetach func(*Node)
+	// childVersion changes with the node's children and attributes. On a
+	// document, version changes with any node it owns.
+	childVersion, version uint64
+	// Set on a document once it has had such a thing, so that trees without
+	// them are not searched on every change.
+	hasRanges, hasIterators, hasObservers bool
+	attrCache                             *attrCache
+	treeRoot                              weak.Pointer[Node]
+	rootVersion, treeVersion              uint64
+	serial                                uint64
+	attrNodes                             map[attributeKey]*Node
+	value                                 string
+	observers                             []registration
+	ranges                                []weak.Pointer[Range]
+	iterators                             []weak.Pointer[NodeIterator]
+	listeners                             []*listener
 }
 type Document = Node
 type DocumentType = Node
@@ -154,7 +161,7 @@ func (n *Node) CreateElement(name string) (*Element, error) {
 	e.NamespaceURI = HTML
 	e.DataAtom = atom.Lookup([]byte(local))
 	if local == "template" {
-		e.Content = n.CreateDocumentFragment()
+		e.SetContents(n.CreateDocumentFragment())
 	}
 	return e, nil
 }
@@ -168,9 +175,14 @@ func (n *Node) CreateElementNS(ns, name string) (*Element, error) {
 	e.Prefix = prefix
 	e.DataAtom = atom.Lookup([]byte(local))
 	if ns == HTML && local == "template" {
-		e.Content = n.CreateDocumentFragment()
+		e.SetContents(n.CreateDocumentFragment())
 	}
 	return e, nil
+}
+
+// SetContents makes f the contents of a template element.
+func (n *Node) SetContents(f *DocumentFragment) {
+	n.Content, f.Host = f, n
 }
 func (n *Node) AttachShadow(mode string) (*ShadowRoot, error) {
 	if n.Type != ElementNode || n.NamespaceURI != HTML || n.Shadow != nil || mode != "open" && mode != "closed" {
@@ -189,30 +201,59 @@ func (n *Node) AttachShadow(mode string) (*ShadowRoot, error) {
 	n.Shadow = root
 	return root, nil
 }
+
+// Root returns the root of the node's tree. It is cached along the path, so
+// building a deep tree from the top stays linear.
 func (n *Node) Root() *Node {
-	if n.Parent == nil {
-		return n
+	var root *Node
+	top := n
+	for ; top.Parent != nil; top = top.Parent {
+		if r := top.treeRoot.Value(); r != nil && r.Parent == nil && r.treeVersion == top.rootVersion {
+			root = r
+			break
+		}
 	}
-	if root := n.treeRoot.Value(); root != nil && root.Parent == nil && root.treeVersion == n.rootVersion {
-		return root
+	if root == nil {
+		root = top
 	}
-	root := n
-	for root.Parent != nil {
-		root = root.Parent
+	if n != top {
+		cached := weak.Make(root)
+		for v := n; v != top; v = v.Parent {
+			v.treeRoot = cached
+			v.rootVersion = root.treeVersion
+		}
 	}
-	n.treeRoot = weak.Make(root)
-	n.rootVersion = root.treeVersion
 	return root
 }
+
+// Connected reports whether the node is in a document, also through shadow
+// roots.
 func (n *Node) Connected() bool {
 	for n != nil {
 		n = n.Root()
 		if n.Type == DocumentNode {
 			return true
 		}
+		if n.Type != ShadowRootNode {
+			break
+		}
 		n = n.Host
 	}
 	return false
+}
+
+// including returns the host-including parent: the parent, or the host of a
+// shadow root or of template contents.
+func (n *Node) including() *Node {
+	if n.Parent != nil {
+		return n.Parent
+	}
+	return n.Host
+}
+
+// occupied reports whether the node has anything below it.
+func (n *Node) occupied() bool {
+	return n.FirstChild != nil || n.Content != nil && n.Content.FirstChild != nil || n.Shadow != nil && n.Shadow.FirstChild != nil
 }
 func (n *Node) Contains(other *Node) bool {
 	for ; other != nil; other = other.Parent {
@@ -245,8 +286,9 @@ func (n *Node) index() int {
 	return i
 }
 func (n *Node) invalidate() {
-	for ; n != nil; n = n.Parent {
-		n.version++
+	n.childVersion++
+	if d := n.Document(); d != nil {
+		d.version++
 	}
 }
 
@@ -262,9 +304,16 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 	if child == nil || n.Type != DocumentNode && n.Type != ElementNode && n.Type != DocumentFragmentNode && n.Type != ShadowRootNode {
 		return HierarchyRequestError
 	}
-	for p := n; p != nil; p = p.Root().Host {
-		if child.Contains(p) {
-			return HierarchyRequestError
+	// A node with nothing below it can only be an ancestor of itself and of its
+	// empty contents. Checking that first keeps deep trees linear.
+	if child == n || n == child.Content || n == child.Shadow {
+		return HierarchyRequestError
+	}
+	if child.occupied() {
+		for p := n; p != nil; p = p.including() {
+			if p == child {
+				return HierarchyRequestError
+			}
 		}
 	}
 	if ref != nil && ref.Parent != n {
@@ -284,7 +333,11 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 	if child.Type == DoctypeNode && n.Type != DocumentNode {
 		return HierarchyRequestError
 	}
-	if n.Type == DocumentNode {
+	// Comments and processing instructions can go anywhere in a document.
+	constrained := replace || slices.ContainsFunc(nodes, func(c *Node) bool {
+		return c.Type != CommentNode && c.Type != ProcessingInstructionNode
+	})
+	if n.Type == DocumentNode && constrained {
 		var seenElement, seenType bool
 		check := func(c *Node) bool {
 			switch c.Type {
@@ -412,7 +465,10 @@ func (n *Node) unlink(c *Node) {
 		next.PrevSibling = prev
 	}
 	c.treeVersion++
-	n.Root().treeVersion++
+	// Only nodes below c can have cached a root that is no longer theirs.
+	if c.FirstChild != nil {
+		n.Root().treeVersion++
+	}
 	c.Parent = nil
 	c.treeRoot = weak.Pointer[Node]{}
 	c.NextSibling = nil
@@ -445,6 +501,11 @@ func (n *Node) adopt(doc *Document) {
 		v := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
 		v.OwnerDocument = doc
+		if doc != nil {
+			doc.hasRanges = doc.hasRanges || len(v.ranges) > 0
+			doc.hasIterators = doc.hasIterators || len(v.iterators) > 0
+			doc.hasObservers = doc.hasObservers || len(v.observers) > 0
+		}
 		for _, a := range v.attrNodes {
 			a.OwnerDocument = doc
 		}
@@ -474,7 +535,7 @@ func (n *Node) CloneNode(deep bool) (*Node, error) {
 		p := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
 		if p.src.Content != nil {
-			p.dst.Content = clone(p.src.Content)
+			p.dst.SetContents(clone(p.src.Content))
 			stack = append(stack, pair{p.src.Content, p.dst.Content})
 		}
 		if s := p.src.Shadow; s != nil && s.Clonable {

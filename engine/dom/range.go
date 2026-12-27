@@ -76,6 +76,9 @@ func (r *Range) update(start, end Boundary) {
 	}
 	for _, n := range []*Node{start.Container, end.Container} {
 		if !slices.Contains(old, n) {
+			if d := n.Document(); d != nil {
+				d.hasRanges = true
+			}
 			n.ranges = append(n.ranges, weak.Make(r))
 			old = append(old, n)
 		}
@@ -124,17 +127,27 @@ func (n *Node) shift(index, count int) {
 		return b
 	})
 }
+
+// removing updates what points into c before it leaves n.
 func (n *Node) removing(c *Node) {
-	n.observeRemoval(c)
-	for v := n; v != nil; v = v.Parent {
-		v.iterators = slices.DeleteFunc(v.iterators, func(p weak.Pointer[NodeIterator]) bool {
-			it := p.Value()
-			if it == nil {
-				return true
-			}
-			it.removing(c)
-			return false
-		})
+	d := n.Document()
+	if d == nil || d.hasObservers {
+		n.observeRemoval(c)
+	}
+	if d == nil || d.hasIterators {
+		for v := n; v != nil; v = v.Parent {
+			v.iterators = slices.DeleteFunc(v.iterators, func(p weak.Pointer[NodeIterator]) bool {
+				it := p.Value()
+				if it == nil {
+					return true
+				}
+				it.removing(c)
+				return false
+			})
+		}
+	}
+	if d != nil && !d.hasRanges {
+		return
 	}
 	index := -1
 	if len(n.ranges) > 0 {

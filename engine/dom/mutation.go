@@ -52,6 +52,9 @@ func (o *MutationObserver) Observe(n *Node, opt ObserveOptions) error {
 			return nil
 		}
 	}
+	if d := n.Document(); d != nil {
+		d.hasObservers = true
+	}
 	o.nodes = append(o.nodes, n)
 	n.observers = append(n.observers, registration{observer: o, options: opt})
 	return nil
@@ -81,6 +84,9 @@ func (o *MutationObserver) Deliver() {
 	}
 }
 func (n *Node) queue(record MutationRecord) {
+	if d := n.Document(); d != nil && !d.hasObservers {
+		return
+	}
 	record.Target = n
 	var interested map[*MutationObserver]bool
 	for v := n; v != nil; v = v.Parent {

@@ -55,8 +55,13 @@ func (n *Node) IsEmpty() bool {
 	}
 	return true
 }
-func (n *Node) States() selector.State       { return selector.AttrStates(n) }
-func (n *Node) ShadowHost() selector.Element { return element(n.Root().Host) }
+func (n *Node) States() selector.State { return selector.AttrStates(n) }
+func (n *Node) ShadowHost() selector.Element {
+	if root := n.Root(); root.Type == ShadowRootNode {
+		return element(root.Host)
+	}
+	return nil
+}
 func (n *Node) AssignedSlot() selector.Element {
 	if n.Parent == nil || n.Parent.Shadow == nil {
 		return nil

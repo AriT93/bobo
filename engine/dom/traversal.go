@@ -55,6 +55,9 @@ type NodeIterator struct {
 
 func NewNodeIterator(root *Node, show uint32, filter Filter) *NodeIterator {
 	it := &NodeIterator{traversal{root, show, filter, false}, root, true}
+	if d := root.Document(); d != nil {
+		d.hasIterators = true
+	}
 	root.iterators = append(root.iterators, weak.Make(it))
 	return it
 }
