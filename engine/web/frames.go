@@ -501,7 +501,7 @@ func (w *Window) frameAttribute(n *dom.Node, name string, value *string) {
 	f := b.base().frame
 	switch name {
 	case "src":
-		if value != nil && !(n.HasAttributeNS("", "srcdoc") && n.Is(atom.Iframe)) {
+		if !(n.HasAttributeNS("", "srcdoc") && n.Is(atom.Iframe)) {
 			w.fillFrame(f)
 		}
 	case "srcdoc":

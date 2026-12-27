@@ -265,3 +265,13 @@ func TestPopup(t *testing.T) {
 	becomes(t, p, r, `w.closed`, "true")
 	want(t, p, `log.length`, "0")
 }
+
+func TestRemoveFrameSource(t *testing.T) {
+	s := newSites(t, map[string]string{"/": `<iframe id="child" src="/in"></iframe>`, "/in": "<p>before</p>"}, nil)
+	b, r := newBroker(t, "content", Limits{})
+	p := open(t, b, s.a+"/")
+	settle(t, p, 30*time.Second)
+	want(t, p, `child.contentDocument.body.textContent`, "before")
+	want(t, p, `child.removeAttribute("src"); child.contentDocument.body.textContent`, "before")
+	becomes(t, p, r, `child.contentDocument.URL`, "about:blank")
+}
