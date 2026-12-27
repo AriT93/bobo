@@ -245,13 +245,16 @@ var structural = map[string]bool{
 // finish computes the values derived from the parts of c.
 func (c *Complex) finish() {
 	c.spec, c.nests, c.scoped, c.hashes = 0, false, false, nil
+	outside := 0 // the last compound that is matched in another tree
+	for i := range c.comps {
+		if comb := c.comps[i].comb; comb == toSlot || comb == toHost {
+			outside = i
+		}
+	}
 	for i := range c.comps {
 		cp := &c.comps[i]
-		ancestor := i+1 < len(c.comps) && (c.comps[i+1].comb == descendant || c.comps[i+1].comb == child)
+		ancestor := i >= outside && i+1 < len(c.comps) && (c.comps[i+1].comb == descendant || c.comps[i+1].comb == child)
 		// Nothing left of a ::slotted() or ::part() is in the subject's tree.
-		for j := i + 1; j < len(c.comps) && ancestor; j++ {
-			ancestor = c.comps[j].comb != toSlot && c.comps[j].comb != toHost
-		}
 		for j := range cp.simples {
 			s := &cp.simples[j]
 			c.spec = c.spec.add(s.specificity())
