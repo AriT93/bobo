@@ -10,7 +10,7 @@ homepage: https://github.com/AriT93/bobo
 license: MIT
 description: Reader-mode terminal browser using headless Chromium
 recommends:
-  - chromium
+  - (chromium or bobo-engine = ${VERSION}-1)
 
 contents:
   - src: ${STAGE}/usr/bin/bobo
