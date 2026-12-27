@@ -11,18 +11,21 @@ import (
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/web/api"
 	"github.com/AriT93/bobo/engine/web/binding"
+	"github.com/AriT93/bobo/engine/webidl/bind"
 	"github.com/AriT93/bobo/engine/webidl/idl"
 )
 
 // style is a CSSStyleDeclaration: that of a style attribute, or a read-only
 // one of getComputedStyle.
 type style struct {
-	w        *Window
-	n        *node
-	computed bool
-	items    []item
-	source   string // the attribute that items was parsed from
-	parsed   bool
+	w      *Window
+	n      *node
+	items  []item
+	source string // the attribute that items was parsed from
+	parsed bool
+
+	of     *dom.Node // of getComputedStyle, else nil
+	pseudo string
 }
 
 // item is a declaration of a longhand or of a custom property.
@@ -56,7 +59,19 @@ func (s *style) TraceJS(t idl.Trace) {
 	if s.n != nil {
 		s.n.n.TraceTo(t)
 	}
+	if s.of != nil {
+		s.of.TraceTo(t)
+	}
 }
+
+// longhands is what a computed style lists.
+var longhands = slices.Collect(func(yield func(string) bool) {
+	for _, name := range property.Names() {
+		if p := property.Lookup(name); p.Name == name && !p.IsShorthand() && !yield(name) {
+			return
+		}
+	}
+})
 
 func (s *style) list() []item {
 	if s.n != nil {
@@ -160,6 +175,12 @@ func propertyName(name string) string {
 
 func (s *style) GetPropertyValue(name string) (string, error) {
 	name = propertyName(name)
+	if s.of != nil {
+		if s.of.Document() != s.w.doc.n || property.Lookup(name) == nil && !strings.HasPrefix(name, "--") {
+			return "", nil
+		}
+		return s.w.view().ResolvedValue(s.of, s.pseudo, name)
+	}
 	if p := property.Lookup(name); p != nil && p.IsShorthand() {
 		v, _ := s.shorthand(p)
 		return v, nil
@@ -187,7 +208,7 @@ func (s *style) GetPropertyPriority(name string) (string, error) {
 }
 
 func (s *style) writable() error {
-	if s.computed {
+	if s.of != nil {
 		return idl.NewDOMException("NoModificationAllowedError", "a computed style is read-only")
 	}
 	return nil
@@ -306,7 +327,7 @@ next:
 }
 
 func (s *style) CssText() string {
-	if s.computed {
+	if s.of != nil {
 		return ""
 	}
 	s.list()
@@ -320,8 +341,19 @@ func (s *style) SetCssText(v string) error {
 	s.write()
 	return nil
 }
-func (s *style) Length() uint32 { return uint32(len(s.list())) }
+func (s *style) Length() uint32 {
+	if s.of != nil {
+		return uint32(len(longhands))
+	}
+	return uint32(len(s.list()))
+}
 func (s *style) Item(i uint32) (string, error) {
+	if s.of != nil {
+		if int64(i) < int64(len(longhands)) {
+			return longhands[i], nil
+		}
+		return "", nil
+	}
 	if list := s.list(); int64(i) < int64(len(list)) {
 		return list[i].name, nil
 	}
@@ -369,7 +401,7 @@ func init() {
 	e.Named = func(rl *js.Realm, o any, name string) (js.Value, error) {
 		v, err := o.(*style).GetPropertyValue(styleNames[name])
 		if err != nil {
-			return js.Value{}, err
+			return js.Value{}, bind.Throwable(err)
 		}
 		return rl.NewString(v)
 	}
@@ -381,7 +413,7 @@ func init() {
 				return err
 			}
 		}
-		return o.(*style).SetProperty(styleNames[name], text, "")
+		return bind.Throwable(o.(*style).SetProperty(styleNames[name], text, ""))
 	}
 	binding.Classes["CSSStyleProperties"].Exotic = &e
 }

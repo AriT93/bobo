@@ -311,7 +311,7 @@ func HTMLConstructor(name string) func(*js.Call) (any, error) {
 	return func(call *js.Call) (any, error) {
 		if h := host(call.Realm); h != nil && h.Construct != nil {
 			obj, err := h.Construct(call, name)
-			return obj, throwable(err)
+			return obj, Throwable(err)
 		}
 		return nil, js.TypeErrorf("Illegal constructor")
 	}

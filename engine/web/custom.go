@@ -36,7 +36,6 @@ type elementState struct {
 	def    *definition
 	failed bool
 	queue  []func() error
-	listed bool // in a queue of elements
 }
 
 type registry struct {
@@ -372,7 +371,7 @@ func (w *Window) tryUpgrade(e *dom.Node) {
 	if n.ce == nil {
 		n.ce = &elementState{is: is}
 	}
-	if n.ce.listed {
+	if len(n.ce.queue) > 0 {
 		return
 	}
 	w.react(n, func() error { w.upgrade(n, d); return nil })
@@ -482,7 +481,6 @@ func (r *reactions) Pop() {
 
 func (r *reactions) run(list []*node) {
 	for _, n := range list {
-		n.ce.listed = false
 		for len(n.ce.queue) > 0 {
 			f := n.ce.queue[0]
 			n.ce.queue = n.ce.queue[1:]
@@ -496,13 +494,12 @@ func (r *reactions) run(list []*node) {
 
 func (w *Window) react(n *node, f func() error) {
 	n.ce.queue = append(n.ce.queue, f)
-	if n.ce.listed {
-		return
-	}
-	n.ce.listed = true
 	r := &w.reactions
 	if k := len(r.stack); k > 0 {
-		r.stack[k-1] = append(r.stack[k-1], n)
+		// The element may be in an outer queue too. The first one to run wins.
+		if l := r.stack[k-1]; len(l) == 0 || l[len(l)-1] != n {
+			r.stack[k-1] = append(l, n)
+		}
 		return
 	}
 	if r.backup = append(r.backup, n); len(r.backup) == 1 {

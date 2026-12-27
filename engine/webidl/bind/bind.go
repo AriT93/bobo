@@ -130,7 +130,7 @@ func Constructor[T any](name string, args int, flags Flags, f func(c *Ctx, self 
 		defer react(call.Realm, flags)()
 		obj, err := f(&Ctx{Realm: call.Realm, Call: call, refs: &refs}, self)
 		if err != nil {
-			return nil, prefix("Failed to construct '"+name+"'", throwable(err))
+			return nil, prefix("Failed to construct '"+name+"'", Throwable(err))
 		}
 		if isNil(obj) {
 			return nil, errors.New("the constructor gave no object")
@@ -174,7 +174,7 @@ func member(name string, flags Flags, f js.HostFunc) js.HostFunc {
 		if v, err = f(call); err == nil {
 			return v, nil
 		}
-		err = prefix("Failed to execute '"+name+"'", throwable(err))
+		err = prefix("Failed to execute '"+name+"'", Throwable(err))
 		if flags&Async == 0 || errors.Is(err, js.ErrInterrupted) {
 			return v, err
 		}
@@ -195,8 +195,8 @@ func prefix(where string, err error) error {
 	return err
 }
 
-// throwable maps the errors of package idl to those of package js.
-func throwable(err error) error {
+// Throwable maps the errors of package idl to those of package js.
+func Throwable(err error) error {
 	var d *idl.DOMException
 	var e *idl.Error
 	switch {

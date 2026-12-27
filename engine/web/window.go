@@ -45,12 +45,16 @@ type Window struct {
 	history   *history
 	navigator *navigator
 	screen    *screen
-	perf      *performance
-	local     *storage
-	session   *storage
-	name      string
-	status    string
-	opener    idl.Any
+	layout    struct {
+		Layout
+		of *dom.Document
+	}
+	perf    *performance
+	local   *storage
+	session *storage
+	name    string
+	status  string
+	opener  idl.Any
 
 	frames  map[uint32]api.FrameRequestCallback
 	frameID uint32
@@ -82,7 +86,7 @@ func newWindow(p *Page) *Window {
 	w.location = &location{w}
 	w.history = &history{w: w}
 	w.navigator = &navigator{w}
-	w.screen = &screen{}
+	w.screen = &screen{w}
 	w.perf = &performance{}
 	w.perf.init(w, w.perf)
 	w.local, w.session = &storage{w: w}, &storage{w: w}
@@ -202,14 +206,9 @@ func (w *Window) Alert2(message string) error {
 func (w *Window) Confirm(string) (bool, error)           { return false, nil }
 func (w *Window) Prompt(string, string) (*string, error) { return nil, nil }
 
-// GetComputedStyle is a stub until there is a cascade: it shows the style
-// attribute, read-only.
+// GetComputedStyle returns a live view of what the layout says.
 func (w *Window) GetComputedStyle(e api.Element, pseudo idl.Optional[*string]) (api.CSSStyleProperties, error) {
-	s := &style{w: w, computed: true}
-	if n := domNode(e); str(pseudo.Value) == "" {
-		s.parse(getAttr(n, "style"))
-	}
-	return s, nil
+	return &style{w: w, of: domNode(e), pseudo: str(pseudo.Value)}, nil
 }
 
 func (w *Window) ReportError(e idl.Any) error {

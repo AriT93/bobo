@@ -11,7 +11,7 @@ import (
 func Index[T any](f func(c *Ctx, self T, i uint32) (js.Value, error)) func(*js.Realm, any, uint32) (js.Value, error) {
 	return func(rl *js.Realm, obj any, i uint32) (js.Value, error) {
 		v, err := f(&Ctx{Realm: rl, Owner: obj}, obj.(T), i)
-		return v, throwable(err)
+		return v, Throwable(err)
 	}
 }
 
@@ -19,7 +19,7 @@ func Index[T any](f func(c *Ctx, self T, i uint32) (js.Value, error)) func(*js.R
 func Named[T any](f func(c *Ctx, self T, name string) (js.Value, error)) func(*js.Realm, any, string) (js.Value, error) {
 	return func(rl *js.Realm, obj any, name string) (js.Value, error) {
 		v, err := f(&Ctx{Realm: rl, Owner: obj}, obj.(T), name)
-		return v, throwable(err)
+		return v, Throwable(err)
 	}
 }
 
@@ -27,7 +27,7 @@ func Named[T any](f func(c *Ctx, self T, name string) (js.Value, error)) func(*j
 func SetKey[T, K any](flags Flags, f func(c *Ctx, self T, key K, v js.Value) error) func(*js.Realm, any, K, js.Value) error {
 	return func(rl *js.Realm, obj any, key K, v js.Value) error {
 		defer react(rl, flags)()
-		return throwable(f(&Ctx{Realm: rl, Owner: obj}, obj.(T), key, v))
+		return Throwable(f(&Ctx{Realm: rl, Owner: obj}, obj.(T), key, v))
 	}
 }
 
@@ -36,7 +36,7 @@ func DeleteKey[T, K any](flags Flags, f func(self T, key K) (bool, error)) func(
 	return func(rl *js.Realm, obj any, key K) (bool, error) {
 		defer react(rl, flags)()
 		ok, err := f(obj.(T), key)
-		return ok, throwable(err)
+		return ok, Throwable(err)
 	}
 }
 

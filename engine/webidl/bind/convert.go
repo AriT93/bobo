@@ -764,7 +764,7 @@ func toPromise[T any](to To[T], stored bool) To[*idl.Promise[T]] {
 					return
 				}
 			}
-			out.Reject(throwable(err))
+			out.Reject(Throwable(err))
 		})
 		return v, nil
 	}

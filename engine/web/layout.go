@@ -1,25 +1,108 @@
 package web
 
 import (
+	"math"
 	"time"
 
 	"github.com/AriT93/bobo/engine/css/sheet"
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/web/api"
+	"github.com/AriT93/bobo/engine/web/binding"
 	"github.com/AriT93/bobo/engine/webidl/bind"
 	"github.com/AriT93/bobo/engine/webidl/idl"
 )
 
-// This file answers questions about layout for a page that has none: every
-// element is a box without a size at the top left. An IntersectionObserver
-// calls everything visible once, so that pages load what they show late.
+// Layout answers what depends on styles and boxes, for the bindings in this
+// file. Options.Layout makes one for the document. Sizes are in CSS pixels and
+// relative to the window. It must stop with an error when the script does.
+type Layout interface {
+	Viewport() (w, h float64)
+	// ResolvedValue is what getComputedStyle has for a longhand, a shorthand or
+	// a custom property. The pseudo-element may be "".
+	ResolvedValue(el *dom.Node, pseudo, name string) (string, error)
+	InnerText(el *dom.Node) (string, error)
+	BoundingClientRect(n *dom.Node) (Rect, error)
+	ClientRects(n *dom.Node) ([]Rect, error)
+	OffsetParent(el *dom.Node) (*dom.Node, error)
+	OffsetRect(el *dom.Node) (Rect, error)
+	ClientRect(el *dom.Node) (Rect, error) // clientLeft, clientTop, clientWidth and clientHeight
+	ScrollSize(el *dom.Node) (w, h float64, err error)
+	ElementFromPoint(x, y float64) (*dom.Node, error)
+	// Intersection compares the element with the window.
+	Intersection(el *dom.Node) (r Rect, ratio float64, intersecting bool, err error)
+	Scroll() (x, y float64)
+	ScrollTo(x, y float64)
+	ElementScroll(el *dom.Node) (x, y float64)
+	SetElementScroll(el *dom.Node, x, y float64)
+}
 
-// The size of the window that scripts and media queries see.
+// Rect is a rectangle.
+type Rect struct{ X, Y, W, H float64 }
+
+// noLayout is the layout of a page that has none: every element is a box
+// without a size at the top left. It says that everything is visible, so that
+// pages load what they show late. Styles are those of style attributes.
+type noLayout struct{ w *Window }
+
+// The size of the window without a layout.
 const (
 	viewWidth  = 1280
 	viewHeight = 720
 )
+
+func (noLayout) Viewport() (w, h float64) { return viewWidth, viewHeight }
+func (l noLayout) ResolvedValue(el *dom.Node, pseudo, name string) (string, error) {
+	if pseudo != "" {
+		return "", nil
+	}
+	return (&style{w: l.w, n: l.w.obj(el).(based).base()}).GetPropertyValue(name)
+}
+func (noLayout) InnerText(el *dom.Node) (string, error)           { return el.TextContent(), nil }
+func (noLayout) BoundingClientRect(*dom.Node) (Rect, error)       { return Rect{}, nil }
+func (noLayout) ClientRects(*dom.Node) ([]Rect, error)            { return nil, nil }
+func (noLayout) OffsetParent(*dom.Node) (*dom.Node, error)        { return nil, nil }
+func (noLayout) OffsetRect(*dom.Node) (Rect, error)               { return Rect{}, nil }
+func (noLayout) ElementFromPoint(x, y float64) (*dom.Node, error) { return nil, nil }
+func (noLayout) Scroll() (x, y float64)                           { return 0, 0 }
+func (noLayout) ScrollTo(x, y float64)                            {}
+func (noLayout) ElementScroll(*dom.Node) (x, y float64)           { return 0, 0 }
+func (noLayout) SetElementScroll(el *dom.Node, x, y float64)      {}
+func (noLayout) ClientRect(el *dom.Node) (r Rect, err error) {
+	if el.IsRoot() {
+		r = Rect{W: viewWidth, H: viewHeight}
+	}
+	return r, nil
+}
+func (l noLayout) ScrollSize(el *dom.Node) (w, h float64, err error) {
+	r, _ := l.ClientRect(el)
+	return r.W, r.H, nil
+}
+func (noLayout) Intersection(*dom.Node) (Rect, float64, bool, error) { return Rect{}, 1, true, nil }
+
+// view returns the layout of the document.
+func (w *Window) view() Layout {
+	if w.layout.of != w.doc.n {
+		w.layout.of, w.layout.Layout = w.doc.n, noLayout{w}
+		if f := w.page.opt.Layout; f != nil {
+			w.layout.Layout = f(w.doc.n)
+		}
+	}
+	return w.layout
+}
+
+// box asks for a rectangle. Only an element of the window's document has one,
+// and an attribute has no way to fail.
+func (n *node) box(f func(*dom.Node) (Rect, error)) *rect {
+	if n.n.Document() != n.w.doc.n {
+		return &rect{}
+	}
+	r, err := f(n.n)
+	n.w.report(err)
+	return &rect{r.X, r.Y, r.W, r.H}
+}
+
+func whole(v float64) int32 { return int32(math.Round(min(max(v, math.MinInt32), math.MaxInt32))) }
 
 type rect struct{ x, y, width, height float64 }
 
@@ -53,77 +136,194 @@ func (fixedRects) New(x, y, w, h float64) (api.DOMRectReadOnly, error) {
 
 type optionalAny = idl.Optional[idl.Any]
 
-func (n *node) GetClientRects() ([]api.DOMRect, error)      { return nil, nil }
-func (n *node) GetBoundingClientRect() (api.DOMRect, error) { return &rect{}, nil }
-func (n *node) ScrollIntoView(optionalAny) error            { return nil }
-func (n *node) Scroll(_, _ optionalAny) error               { return nil }
-func (n *node) ScrollTo(_, _ optionalAny) error             { return nil }
-func (n *node) ScrollBy(_, _ optionalAny) error             { return nil }
-func (n *node) ScrollTop() float64                          { return 0 }
-func (n *node) ScrollLeft() float64                         { return 0 }
-func (n *node) SetScrollTop(float64) error                  { return nil }
-func (n *node) SetScrollLeft(float64) error                 { return nil }
-func (n *node) ScrollWidth() int32                          { return n.ClientWidth() }
-func (n *node) ScrollHeight() int32                         { return n.ClientHeight() }
-func (n *node) ClientTop() int32                            { return 0 }
-func (n *node) ClientLeft() int32                           { return 0 }
-func (n *node) OffsetParent() api.Element                   { return nil }
-func (n *node) OffsetTop() int32                            { return 0 }
-func (n *node) OffsetLeft() int32                           { return 0 }
-func (n *node) OffsetWidth() int32                          { return 0 }
-func (n *node) OffsetHeight() int32                         { return 0 }
-
-// The root has the size of the window.
-func (n *node) ClientWidth() int32 {
-	if n.n.IsRoot() {
-		return viewWidth
+// scrollArgs reads (x, y) or ({left, top}). What is missing is NaN.
+func (w *Window) scrollArgs(a, b optionalAny) (x, y float64, err error) {
+	x, y = math.NaN(), math.NaN()
+	c := &bind.Ctx{Realm: w.rl}
+	if b.Set {
+		for i, o := range []optionalAny{a, b} {
+			v, err := bind.ToAny(binding.Classes)(c, o.Value)
+			if err != nil {
+				return 0, 0, err
+			}
+			n, err := w.rl.ToNumber(v)
+			if err != nil {
+				return 0, 0, err
+			}
+			if math.IsNaN(n) || math.IsInf(n, 0) {
+				n = 0
+			}
+			*[]*float64{&x, &y}[i] = n
+		}
+		return x, y, nil
 	}
-	return 0
-}
-func (n *node) ClientHeight() int32 {
-	if n.n.IsRoot() {
-		return viewHeight
+	v, err := bind.ToAny(binding.Classes)(c, a.Value)
+	if err != nil || !v.IsObject() {
+		return x, y, err
 	}
-	return 0
+	for i, name := range []string{"left", "top"} {
+		p, err := w.rl.Get(v, name)
+		if err != nil {
+			return 0, 0, err
+		}
+		if p.Kind() == js.KindUndefined {
+			continue
+		}
+		n, err := w.rl.ToNumber(p)
+		if err != nil {
+			return 0, 0, err
+		}
+		if math.IsNaN(n) || math.IsInf(n, 0) {
+			n = 0
+		}
+		*[]*float64{&x, &y}[i] = n
+	}
+	return x, y, nil
 }
 
-func (d *document) ElementFromPoint(x, y float64) (api.Element, error) { return nil, nil }
-func (d *document) ScrollingElement() api.Element                      { return d.DocumentElement() }
+// scroll moves to or by the arguments.
+func (w *Window) scroll(a, b optionalAny, by bool, get func() (x, y float64), set func(x, y float64)) error {
+	x, y, err := w.scrollArgs(a, b)
+	if err != nil {
+		return err
+	}
+	x0, y0 := get()
+	move := func(v, old float64) float64 {
+		switch {
+		case math.IsNaN(v):
+			return old
+		case by:
+			return old + v
+		}
+		return v
+	}
+	set(move(x, x0), move(y, y0))
+	return nil
+}
 
-type screen struct{ _ int }
+func (n *node) scroll(a, b optionalAny, by bool) error {
+	return n.w.scroll(a, b, by, func() (x, y float64) { return n.ScrollLeft(), n.ScrollTop() }, n.setScroll)
+}
+func (n *node) setScroll(x, y float64) {
+	switch {
+	case n.n.Document() != n.w.doc.n:
+	case n.n.IsRoot():
+		n.w.view().ScrollTo(x, y)
+	default:
+		n.w.view().SetElementScroll(n.n, x, y)
+	}
+}
+func (n *node) at() (x, y float64) {
+	switch {
+	case n.n.Document() != n.w.doc.n:
+		return 0, 0
+	case n.n.IsRoot():
+		return n.w.view().Scroll()
+	}
+	return n.w.view().ElementScroll(n.n)
+}
 
-func (*screen) IDLName() string    { return "Screen" }
-func (*screen) AvailWidth() int32  { return viewWidth }
-func (*screen) AvailHeight() int32 { return viewHeight }
-func (*screen) Width() int32       { return viewWidth }
-func (*screen) Height() int32      { return viewHeight }
-func (*screen) ColorDepth() uint32 { return 24 }
-func (*screen) PixelDepth() uint32 { return 24 }
+func (n *node) GetClientRects() ([]api.DOMRect, error) {
+	if n.n.Document() != n.w.doc.n {
+		return nil, nil
+	}
+	list, err := n.w.view().ClientRects(n.n)
+	var out []api.DOMRect
+	for _, r := range list {
+		out = append(out, &rect{r.X, r.Y, r.W, r.H})
+	}
+	return out, err
+}
+func (n *node) GetBoundingClientRect() (api.DOMRect, error) {
+	return n.box(n.w.view().BoundingClientRect), nil
+}
 
-func (w *Window) Screen() api.Screen              { return w.screen }
-func (w *Window) InnerWidth() int32               { return viewWidth }
-func (w *Window) InnerHeight() int32              { return viewHeight }
-func (w *Window) OuterWidth() int32               { return viewWidth }
-func (w *Window) OuterHeight() int32              { return viewHeight }
-func (w *Window) ScrollX() float64                { return 0 }
-func (w *Window) ScrollY() float64                { return 0 }
-func (w *Window) PageXOffset() float64            { return 0 }
-func (w *Window) PageYOffset() float64            { return 0 }
-func (w *Window) ScreenX() int32                  { return 0 }
-func (w *Window) ScreenY() int32                  { return 0 }
-func (w *Window) DevicePixelRatio() float64       { return 1 }
-func (w *Window) Scroll(_, _ optionalAny) error   { return nil }
-func (w *Window) ScrollTo(_, _ optionalAny) error { return nil }
-func (w *Window) ScrollBy(_, _ optionalAny) error { return nil }
+// ScrollIntoView puts the element at the top of the window.
+func (n *node) ScrollIntoView(optionalAny) error {
+	x, y := n.w.view().Scroll()
+	n.w.view().ScrollTo(x, y+n.box(n.w.view().BoundingClientRect).y)
+	return nil
+}
+func (n *node) Scroll(a, b optionalAny) error   { return n.scroll(a, b, false) }
+func (n *node) ScrollTo(a, b optionalAny) error { return n.scroll(a, b, false) }
+func (n *node) ScrollBy(a, b optionalAny) error { return n.scroll(a, b, true) }
+func (n *node) ScrollLeft() float64             { x, _ := n.at(); return x }
+func (n *node) ScrollTop() float64              { _, y := n.at(); return y }
+func (n *node) SetScrollLeft(v float64) error   { n.setScroll(v, n.ScrollTop()); return nil }
+func (n *node) SetScrollTop(v float64) error    { n.setScroll(n.ScrollLeft(), v); return nil }
+func (n *node) scrollSize() *rect {
+	return n.box(func(e *dom.Node) (Rect, error) {
+		w, h, err := n.w.view().ScrollSize(e)
+		return Rect{W: w, H: h}, err
+	})
+}
+func (n *node) ScrollWidth() int32  { return whole(n.scrollSize().width) }
+func (n *node) ScrollHeight() int32 { return whole(n.scrollSize().height) }
+func (n *node) ClientTop() int32    { return whole(n.box(n.w.view().ClientRect).y) }
+func (n *node) ClientLeft() int32   { return whole(n.box(n.w.view().ClientRect).x) }
+func (n *node) ClientWidth() int32  { return whole(n.box(n.w.view().ClientRect).width) }
+func (n *node) ClientHeight() int32 { return whole(n.box(n.w.view().ClientRect).height) }
+func (n *node) OffsetTop() int32    { return whole(n.box(n.w.view().OffsetRect).y) }
+func (n *node) OffsetLeft() int32   { return whole(n.box(n.w.view().OffsetRect).x) }
+func (n *node) OffsetWidth() int32  { return whole(n.box(n.w.view().OffsetRect).width) }
+func (n *node) OffsetHeight() int32 { return whole(n.box(n.w.view().OffsetRect).height) }
+func (n *node) OffsetParent() api.Element {
+	if n.n.Document() != n.w.doc.n {
+		return nil
+	}
+	p, err := n.w.view().OffsetParent(n.n)
+	n.w.report(err)
+	return as[api.Element](p)
+}
+
+func (d *document) ElementFromPoint(x, y float64) (api.Element, error) {
+	if d != d.w.doc {
+		return nil, nil
+	}
+	e, err := d.w.view().ElementFromPoint(x, y)
+	return as[api.Element](e), err
+}
+func (d *document) ScrollingElement() api.Element { return d.DocumentElement() }
+
+type screen struct{ w *Window }
+
+func (*screen) IDLName() string      { return "Screen" }
+func (s *screen) AvailWidth() int32  { return s.w.InnerWidth() }
+func (s *screen) AvailHeight() int32 { return s.w.InnerHeight() }
+func (s *screen) Width() int32       { return s.w.InnerWidth() }
+func (s *screen) Height() int32      { return s.w.InnerHeight() }
+func (*screen) ColorDepth() uint32   { return 24 }
+func (*screen) PixelDepth() uint32   { return 24 }
+
+func (w *Window) Screen() api.Screen            { return w.screen }
+func (w *Window) InnerWidth() int32             { x, _ := w.view().Viewport(); return whole(x) }
+func (w *Window) InnerHeight() int32            { _, y := w.view().Viewport(); return whole(y) }
+func (w *Window) OuterWidth() int32             { return w.InnerWidth() }
+func (w *Window) OuterHeight() int32            { return w.InnerHeight() }
+func (w *Window) ScrollX() float64              { x, _ := w.view().Scroll(); return x }
+func (w *Window) ScrollY() float64              { _, y := w.view().Scroll(); return y }
+func (w *Window) PageXOffset() float64          { return w.ScrollX() }
+func (w *Window) PageYOffset() float64          { return w.ScrollY() }
+func (w *Window) ScreenX() int32                { return 0 }
+func (w *Window) ScreenY() int32                { return 0 }
+func (w *Window) DevicePixelRatio() float64     { return 1 }
+func (w *Window) Scroll(a, b optionalAny) error { return w.ScrollTo(a, b) }
+func (w *Window) ScrollTo(a, b optionalAny) error {
+	return w.scroll(a, b, false, w.view().Scroll, w.view().ScrollTo)
+}
+func (w *Window) ScrollBy(a, b optionalAny) error {
+	return w.scroll(a, b, true, w.view().Scroll, w.view().ScrollTo)
+}
 
 // mediaQuery never changes, as the window does not.
 type mediaQuery struct {
 	target
+	w    *Window
 	list sheet.MediaList
 }
 
 func (w *Window) MatchMedia(query string) (api.MediaQueryList, error) {
-	m := &mediaQuery{list: sheet.ParseMediaText(js.USVString(query))}
+	m := &mediaQuery{w: w, list: sheet.ParseMediaText(js.USVString(query))}
 	m.init(w, m)
 	return m, nil
 }
@@ -131,7 +331,8 @@ func (*mediaQuery) IDLName() string { return "MediaQueryList" }
 func (m *mediaQuery) Media() string { return m.list.String() }
 func (m *mediaQuery) Matches() bool {
 	env := sheet.DefaultEnvironment()
-	env.Width, env.Height, env.Scripting = viewWidth, viewHeight, "enabled"
+	env.Width, env.Height = m.w.view().Viewport()
+	env.Scripting = "enabled"
 	return m.list.Matches(&env)
 }
 func (m *mediaQuery) AddListener(cb api.EventListener) error {
@@ -159,6 +360,8 @@ func (w *Window) RequestIdleCallback(cb api.IdleRequestCallback, _ optionalAny) 
 }
 func (w *Window) CancelIdleCallback(id uint32) error { return w.ClearTimeout(int32(id)) }
 
+// intersectionObserver compares once, when it is asked to observe. Later changes
+// need a layout that tells about them.
 type intersectionObserver struct {
 	w    *Window
 	cb   api.IntersectionObserverCallback
@@ -178,7 +381,15 @@ func (o *intersectionObserver) TraceJS(t idl.Trace) {
 	}
 }
 func (o *intersectionObserver) Observe(e api.Element) error {
-	o.list = append(o.list, &intersection{o.w, domNode(e), o.w.now()})
+	v := &intersection{w: o.w, n: domNode(e), at: o.w.now()}
+	if v.n.Document() == o.w.doc.n {
+		r, ratio, in, err := o.w.view().Intersection(v.n)
+		if err != nil {
+			return err
+		}
+		v.box, v.ratio, v.in = r, ratio, in
+	}
+	o.list = append(o.list, v)
 	if len(o.list) > 1 {
 		return nil
 	}
@@ -217,18 +428,27 @@ type intersection struct {
 	w  *Window
 	n  *dom.Node
 	at float64
+
+	box   Rect // the part that can be seen
+	ratio float64
+	in    bool
 }
 
-func (*intersection) IDLName() string                           { return "IntersectionObserverEntry" }
-func (e *intersection) TraceJS(t idl.Trace)                     { e.n.TraceTo(t) }
-func (e *intersection) Time() float64                           { return e.at }
-func (e *intersection) BoundingClientRect() api.DOMRectReadOnly { return &fixedRect{} }
-func (e *intersection) IntersectionRect() api.DOMRectReadOnly   { return &fixedRect{} }
-func (e *intersection) RootBounds() api.DOMRectReadOnly {
-	return &fixedRect{rect{width: viewWidth, height: viewHeight}}
+func (*intersection) IDLName() string       { return "IntersectionObserverEntry" }
+func (e *intersection) TraceJS(t idl.Trace) { e.n.TraceTo(t) }
+func (e *intersection) Time() float64       { return e.at }
+func (e *intersection) BoundingClientRect() api.DOMRectReadOnly {
+	return &fixedRect{*e.w.obj(e.n).(based).base().box(e.w.view().BoundingClientRect)}
 }
-func (e *intersection) IsIntersecting() bool       { return true }
-func (e *intersection) IntersectionRatio() float64 { return 1 }
+func (e *intersection) IntersectionRect() api.DOMRectReadOnly {
+	return &fixedRect{rect{e.box.X, e.box.Y, e.box.W, e.box.H}}
+}
+func (e *intersection) RootBounds() api.DOMRectReadOnly {
+	w, h := e.w.view().Viewport()
+	return &fixedRect{rect{width: w, height: h}}
+}
+func (e *intersection) IsIntersecting() bool       { return e.in }
+func (e *intersection) IntersectionRatio() float64 { return e.ratio }
 func (e *intersection) Target() api.Element        { return as[api.Element](e.n) }
 
 // resizeObserver never sees a change.

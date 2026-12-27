@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
 )
 
@@ -69,6 +70,7 @@ type options_ struct {
 	limit    time.Duration
 	policies []string
 	kind     string
+	layout   func(*dom.Document) Layout
 }
 
 type page struct {
@@ -87,7 +89,7 @@ func open(t testing.TB, h *host, src string, o options_) *page {
 		o.limit = time.Minute
 	}
 	p, err := New(Options{Host: h, JS: js.Options{StressGC: o.stress, OnPanic: func(v any, stack []byte) { t.Errorf("panic: %v\n%s", v, stack) }},
-		Loop: js.LoopOptions{TaskLimit: o.limit},
+		Loop: js.LoopOptions{TaskLimit: o.limit}, Layout: o.layout,
 		Setup: func(p *Page) error {
 			rl := p.Realm
 			f, err := rl.NewFunction("log", 0, func(c *js.Call) (js.Value, error) {

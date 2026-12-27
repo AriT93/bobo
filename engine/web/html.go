@@ -227,9 +227,16 @@ func (n *node) Text() string {
 	}
 	return childText(n.n)
 }
-func (n *node) SetText(v string) error      { n.n.SetTextContent(v); return nil }
-func (n *node) InnerText() string           { return n.n.TextContent() }
-func (n *node) OuterText() string           { return n.n.TextContent() }
+func (n *node) SetText(v string) error { n.n.SetTextContent(v); return nil }
+func (n *node) InnerText() string {
+	if n.n.Document() != n.w.doc.n {
+		return n.n.TextContent()
+	}
+	s, err := n.w.view().InnerText(n.n)
+	n.w.report(err)
+	return s
+}
+func (n *node) OuterText() string           { return n.InnerText() }
 func (n *node) SetInnerText(v string) error { return ex(n.n.ReplaceAll(rendered(n.n, v))) }
 func (n *node) SetOuterText(v string) error {
 	p := n.n.Parent

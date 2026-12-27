@@ -1,4 +1,5 @@
 // Source: UI Events, https://w3c.github.io/uievents/
+// and Pointer Events, https://w3c.github.io/pointerevents/
 // Taken from the WebIDL extracts of webref in WPT and cut to what engine/web has.
 // README.md says what our own extended attributes mean.
 

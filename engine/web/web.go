@@ -64,7 +64,9 @@ type Options struct {
 	JS   js.Options // Loader, OnError and OnRejection are set by New
 	Loop js.LoopOptions
 	// Setup adds to the realm before the first script. It may be nil.
-	Setup     func(*Page) error
+	Setup func(*Page) error
+	// Layout makes the layout of a document. Without it nothing has a size.
+	Layout    func(*dom.Document) Layout
 	UserAgent string
 	Languages []string
 }
