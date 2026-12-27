@@ -275,3 +275,11 @@ func TestRemoveFrameSource(t *testing.T) {
 	want(t, p, `child.removeAttribute("src"); child.contentDocument.body.textContent`, "before")
 	becomes(t, p, r, `child.contentDocument.URL`, "about:blank")
 }
+
+func TestFrameSVGDocument(t *testing.T) {
+	s := newSites(t, map[string]string{"/": `<iframe id="child" src="/in"></iframe>`, "/in": "<p>before</p>"}, nil)
+	b, _ := newBroker(t, "content", Limits{})
+	p := open(t, b, s.a+"/")
+	settle(t, p, 30*time.Second)
+	want(t, p, `child.contentDocument !== null && child.getSVGDocument() === null`, "true")
+}

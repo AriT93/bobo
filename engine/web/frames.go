@@ -750,7 +750,13 @@ func (n *node) ContentDocument() api.Document {
 	}
 	return nil
 }
-func (n *node) GetSVGDocument() (api.Document, error) { return n.ContentDocument(), nil }
+func (n *node) GetSVGDocument() (api.Document, error) {
+	d := n.ContentDocument()
+	if d != nil && d.ContentType() == "image/svg+xml" {
+		return d, nil
+	}
+	return nil, nil
+}
 
 // The members of Window.
 
