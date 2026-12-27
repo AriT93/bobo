@@ -271,7 +271,7 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 				ParserInserted: a.ParserInserted, Redirected: redirected})
 		},
 
-		Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.secure() || p.tls,
+		Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.tls,
 		Referrer: p.base(), TopLevelSite: p.topSite, CrossSite: p.foreign,
 	}
 	for _, h := range a.Headers {

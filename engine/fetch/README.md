@@ -22,6 +22,9 @@ complete GET representations and validators, with no range assembly.
 The limit counts serialized entries. The memory index holds the same
 entries as the disk store.
 
+A client can supply LookupIP to resolve names. The same address policy and
+local network checks apply to its answers.
+
 For web requests copy the initiating document's Response.AddressSpace
 to Request.InitiatorAddressSpace. There are two local spaces, loopback and
 local network. A loopback document may reach both. A local network

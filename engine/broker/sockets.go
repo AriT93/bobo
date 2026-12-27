@@ -113,7 +113,7 @@ func (p *Page) openSocket(ctx context.Context, params json.RawMessage) (any, io.
 		<-p.b.socket
 	}
 	r := fetch.Request{
-		URL: h, Initiator: "fetch", Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.secure() || p.tls, CrossSite: p.foreign,
+		URL: h, Initiator: "fetch", Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.tls, CrossSite: p.foreign,
 		Allow: func(*url.URL, bool) bool {
 			return p.policies.Allows(csp.Request{URL: u, Self: p.base()})
 		},

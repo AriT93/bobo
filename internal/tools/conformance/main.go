@@ -5,12 +5,18 @@ package main
 
 import (
 	"flag"
+	"os"
 
+	"github.com/AriT93/bobo/engine/content"
 	"github.com/AriT93/bobo/internal/conformance"
 	"github.com/AriT93/bobo/internal/conformance/wpt"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "content" {
+		os.Exit(content.Main("", os.Args[2:]))
+	}
+	frames := flag.Bool("frames", false, "run only the frame tests through the broker")
 	adapter := flag.String("url-adapter", "", "run only the URL adapter `name` (default: all)")
 	indexed := flag.Bool("indexeddb", false, "run only IndexedDB pages")
 	storage := flag.Bool("webstorage", false, "run only the Web Storage pages")
@@ -29,6 +35,9 @@ func main() {
 				return conformance.Report{}, err
 			}
 			return wpt.IndexedDB(dir, o.Filter)
+		}
+		if *frames {
+			return wpt.Frames(o)
 		}
 		if *indexed {
 			r, err := indexedReport()
@@ -109,6 +118,10 @@ func main() {
 			return nil, err
 		}
 		pageReports, err := pages()
-		return append(append(append(reports, wasmReport), layoutReports...), pageReports...), err
+		if err != nil {
+			return nil, err
+		}
+		frameReports, err := wpt.Frames(o)
+		return append(append(append(append(reports, wasmReport), layoutReports...), pageReports...), frameReports...), err
 	})
 }

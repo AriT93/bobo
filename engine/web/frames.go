@@ -414,6 +414,9 @@ func (w *Window) unload() {
 	x.Trusted, x.Host = true, x
 	w.dispatch(&x.Event, &w.own, w.doc.n)
 	for _, f := range w.children() {
+		f.n.Wrapper.(based).base().frame = nil
+		f.info.Closed = true
+		delete(w.page.all.frames, f.id)
 		w.page.all.discard(f)
 	}
 	w.gone = true
@@ -503,7 +506,7 @@ func (w *Window) frameAttribute(n *dom.Node, name string, value *string) {
 	f := b.base().frame
 	switch name {
 	case "src":
-		if value != nil && !(n.HasAttributeNS("", "srcdoc") && n.Is(atom.Iframe)) {
+		if !(n.HasAttributeNS("", "srcdoc") && n.Is(atom.Iframe)) {
 			w.fillFrame(f)
 		}
 	case "srcdoc":
@@ -752,7 +755,13 @@ func (n *node) ContentDocument() api.Document {
 	}
 	return nil
 }
-func (n *node) GetSVGDocument() (api.Document, error) { return n.ContentDocument(), nil }
+func (n *node) GetSVGDocument() (api.Document, error) {
+	d := n.ContentDocument()
+	if d != nil && d.ContentType() == "image/svg+xml" {
+		return d, nil
+	}
+	return nil, nil
+}
 
 // The members of Window.
 

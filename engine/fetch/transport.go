@@ -139,7 +139,7 @@ func (c *Client) byName(ctx context.Context, r *Request, host string) error {
 }
 
 func (c *Client) resolve(ctx context.Context, r *Request, host string, proxy bool) ([]netip.Addr, error) {
-	lookup := c.lookup
+	lookup := c.config.LookupIP
 	if lookup == nil {
 		lookup = net.DefaultResolver.LookupNetIP
 	}

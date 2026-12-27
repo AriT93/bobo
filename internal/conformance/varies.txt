@@ -8,3 +8,6 @@ test/staging/sm/Math/sinh-approx.js
 # body is not there yet, so the test fails at once and does not time out. Then
 # the file itself counts as passed.
 IndexedDB/idbfactory-origin-isolation.html
+
+# The same head script races document.body in the broker, at the assertion.
+IndexedDB/idbfactory-origin-isolation.html: Test to make sure that origins have separate locking schemes

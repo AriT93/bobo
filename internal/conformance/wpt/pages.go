@@ -190,9 +190,11 @@ const fetchForTests = `(get => { globalThis.console = {log() {}, info() {}, warn
 
 // pageHost serves the checkout.
 type pageHost struct {
-	dir    string
-	apis   bool
-	origin string // of the page
+	dir      string
+	apis     bool
+	origin   string // of the page
+	ports    [2]string
+	reporter string
 
 	touched atomic.Int64 // when the server was last heard
 	mu      sync.Mutex
@@ -206,7 +208,11 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 	name := func(s string) string { return filepath.Join(h.dir, filepath.FromSlash(s)) }
 	switch {
 	case file == "/resources/testharnessreport.js":
-		return []byte(report), map[string][]string{"content-type": {"text/javascript"}}, nil
+		script := h.reporter
+		if script == "" {
+			script = report
+		}
+		return []byte(script), map[string][]string{"content-type": {"text/javascript"}}, nil
 	case strings.HasSuffix(file, ".window.html"), strings.HasSuffix(file, ".any.html"):
 		script := strings.TrimSuffix(file, ".html") + ".js"
 		src, err := os.ReadFile(name(script))
@@ -233,15 +239,27 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 	expand := func(b []byte) []byte {
 		return template.ReplaceAllFunc(b, func(m []byte) []byte {
 			switch key := string(m[2 : len(m)-2]); key {
-			case "host", "domains[]":
+			case "host", "domains[]", "hosts[][]":
 				return []byte("web-platform.test")
 			case "domains[www]", "domains[www1]", "domains[www2]":
 				return []byte(key[8:len(key)-1] + ".web-platform.test")
+			case "hosts[][www]", "hosts[][www1]", "hosts[][www2]":
+				return []byte(key[8:len(key)-1] + ".web-platform.test")
+			case "location[port]":
+				return []byte(u.Port())
+			case "hosts[][nonexistent]":
+				return []byte("nonexistent.web-platform.test")
 			case "hosts[alt][]":
 				return []byte("not-web-platform.test")
 			case "ports[http][0]":
+				if h.ports[0] != "" {
+					return []byte(h.ports[0])
+				}
 				return []byte("8000")
 			case "ports[http][1]":
+				if h.ports[1] != "" {
+					return []byte(h.ports[1])
+				}
 				return []byte("8001")
 			case "ports[https][0]", "ports[wss][0]", "ports[h2][0]":
 				return []byte("8443")
@@ -337,17 +355,7 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 	if errors.Is(err, fs.ErrNotExist) {
 		res.Status, err = 404, nil
 	}
-	for _, m := range pipe.FindAllStringSubmatch(u.Query().Get("pipe"), -1) {
-		if m[1] == "status" {
-			fmt.Sscan(m[2], &res.Status)
-		} else if m[1] == "trickle" {
-			var seconds float64
-			fmt.Sscanf(m[2], "d%g", &seconds)
-			time.Sleep(time.Duration(min(seconds, 5) * float64(time.Second)))
-		} else if k, v, ok := strings.Cut(m[2], ","); ok {
-			header[strings.ToLower(k)] = []string{strings.ReplaceAll(v, `\`, "")}
-		}
-	}
+	res.Status = applyPipe(u, header, res.Status)
 	if err != nil {
 		return nil, err
 	}
@@ -363,6 +371,22 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 	res.Body = io.NopCloser(bytes.NewReader(body))
 	return res, nil
 }
+
+func applyPipe(u *url.URL, header map[string][]string, status int) int {
+	for _, m := range pipe.FindAllStringSubmatch(u.Query().Get("pipe"), -1) {
+		if m[1] == "status" {
+			fmt.Sscan(m[2], &status)
+		} else if m[1] == "trickle" {
+			var seconds float64
+			fmt.Sscanf(m[2], "d%g", &seconds)
+			time.Sleep(time.Duration(min(seconds, 5) * float64(time.Second)))
+		} else if k, v, ok := strings.Cut(m[2], ","); ok {
+			header[strings.ToLower(k)] = []string{strings.ReplaceAll(v, `\`, "")}
+		}
+	}
+	return status
+}
+
 func (h *pageHost) Cookie() string          { return "" }
 func (h *pageHost) SetCookie(string)        {}
 func (h *pageHost) Navigate(web.Navigation) {}
@@ -381,6 +405,10 @@ func pageFile(dir, file string, apis bool) []conformance.Case {
 		h.origin = "https://web-platform.test:8443"
 	}
 	text, err := h.run(file)
+	return reportCases(file, text, err, h.log)
+}
+
+func reportCases(file, text string, err error, log []string) []conformance.Case {
 	var out struct {
 		status  int
 		message string
@@ -392,7 +420,7 @@ func pageFile(dir, file string, apis bool) []conformance.Case {
 	first := conformance.Case{ID: file, Pass: err == nil && out.status == 0}
 	switch {
 	case err != nil:
-		first.Detail = err.Error() + ": " + strings.Join(h.log, "; ")
+		first.Detail = err.Error() + ": " + strings.Join(log, "; ")
 	case !first.Pass:
 		first.Detail = fmt.Sprintf("status %d: %s", out.status, out.message)
 	}

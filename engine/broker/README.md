@@ -161,6 +161,9 @@ is a separate area.
 A public page cannot frame this computer or the local network without a grant. The
 address space of every ancestor counts, not only that of the document that asks.
 
+HTTP on loopback can be a secure context. Mixed content checks use HTTPS in the
+document or its ancestors, including for WebSockets.
+
 ### Popups
 
 A popup needs a user action: bobo marks the script by which it activates or submits

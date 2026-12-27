@@ -63,6 +63,13 @@ var (
 		Paths: []string{"fetch/api", "xhr", "FileAPI", "encoding", "html/webappapis", "webmessaging", "WebCryptoAPI",
 			"html/semantics/forms", "websockets", "eventsource", "resources", "common", "interfaces", "html/resources"},
 	}
+	WPTFrames = Source{
+		Name: "wpt-frames-http", URL: wptURL, Commit: wptCommit,
+		Paths: []string{"html/browsers/windows", "html/browsers/origin", "html/browsers/sandboxing",
+			"html/semantics/embedded-content/the-iframe-element", "html/semantics/embedded-content/resources",
+			"webmessaging", "IndexedDB", "dom", "service-workers/service-worker/resources",
+			"resources", "common", "interfaces", "html/resources", "html/webappapis"},
+	}
 	WPTStorage = Source{
 		Name: "wpt-storage", URL: wptURL, Commit: wptCommit,
 		Paths: []string{"webstorage", "resources", "common", "interfaces"},
