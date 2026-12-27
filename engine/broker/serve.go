@@ -307,6 +307,26 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		v, err := s.open(ctx, a)
 		return v, nil, asError(err)
+	case ipc.PageFrames:
+		var a ipc.PageID
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		p, err := s.page(a.Page)
+		if err != nil {
+			return nil, nil, err
+		}
+		return p.frames(), nil, nil
+	case ipc.PageFiles:
+		var a ipc.Files
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		p, err := s.page(a.Page)
+		if err != nil {
+			return nil, nil, err
+		}
+		return nil, nil, p.files(ctx, a, body)
 	case ipc.PageEval:
 		var a ipc.PageEvalParams
 		if err := ipc.Decode(params, &a); err != nil {
@@ -318,6 +338,12 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		if p.static {
 			return nil, nil, &ipc.Error{Code: ipc.CodeMethod, Message: "static document"}
+		}
+		if a.Document != 0 {
+			p = p.document(a.Document)
+			if p == nil {
+				return nil, nil, &ipc.Error{Code: ipc.CodeClosed, Message: "document changed"}
+			}
 		}
 		src, err := io.ReadAll(io.LimitReader(body, 17<<20)) // the process refuses more than 16
 		if err != nil {

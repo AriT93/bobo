@@ -515,6 +515,15 @@ Select one and press `enter`.
   only.
 - Textareas take newlines. `ctrl+enter` submits.
 - Select boxes open a picker.
+- File inputs open the file finder with all file types enabled. Choose a
+  file, review its name, size and the receiving origin, then press `enter`
+  to give it to the page. Press `a` to add another on a multiple input,
+  `ctrl+u` to clear, or `esc` to cancel. `ctrl+enter` also submits the form.
+  Chrome, Firefox 125 and later, and the bobo engine support files.
+  Directory uploads are unsupported. The bobo engine allows 15 MiB
+  across the current selections in each document. Replacing or clearing a
+  selection frees its space. Chrome and Firefox read the original files.
+  Choose files accessible to the browser, especially with Firefox Snap.
 - Checkboxes, radio buttons and buttons act on `enter`.
 
 Press `R` before you use a form on a page from history or the cache.

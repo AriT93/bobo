@@ -4,6 +4,8 @@
 partial interface HTMLInputElement {
   readonly attribute ValidityState validity;
   attribute any valueAsDate;
+  readonly attribute any files;
+  undefined showPicker();
 };
 
 partial interface HTMLButtonElement { readonly attribute ValidityState validity; };

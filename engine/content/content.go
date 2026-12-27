@@ -270,6 +270,12 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 			return nil, nil, err
 		}
 		return p.document(ctx, a)
+	case ipc.SetFiles:
+		var a ipc.Files
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		return nil, nil, p.files(ctx, a, body)
 	case ipc.Eval:
 		var a ipc.EvalParams
 		if err := ipc.Decode(params, &a); err != nil {

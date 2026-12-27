@@ -48,6 +48,8 @@ func TestBrowserEngines(t *testing.T) {
 		{"resources", testResourceBlocking},
 		{"formSubmit", testFormFieldsFillSubmit},
 		{"controls", testInteractiveControls},
+		{"files", testFiles},
+		{"filesChange", testFilesChange},
 		{"authLog", testBasicAuthPasswordNotLogged},
 		{"authBlocked", testBasicAuthCrossOriginSubresourcesAreBlocked},
 		{"secret", testFillDoesNotLeakToLogOrListing},

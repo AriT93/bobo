@@ -3,9 +3,57 @@ package pagejs
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"time"
+
+	"github.com/AriT93/bobo/internal/engine"
 )
+
+// FileSelection brackets the protocol call. Only the expected sizes and
+// a temporary listener are visible in the page.
+type FileSelection struct {
+	Node   string
+	Finish string
+}
+
+func WatchFiles(origin, doc, selector string, files []*engine.Upload) FileSelection {
+	sizes := make([]int64, len(files))
+	for i, u := range files {
+		sizes[i] = u.Size()
+	}
+	key := rand.Text()
+	args, _ := json.Marshal([]any{origin, doc, selector, sizes, key})
+	node := `(([origin,doc,sel,sizes,key])=>{
+ if(location.origin!==origin || window.__boboDoc!==doc) return null;
+ const el=document.querySelector(sel);
+ if(!el || el.tagName!=="INPUT" || el.type!=="file" || el.matches(":disabled") ||
+ el.hasAttribute("webkitdirectory") || (sizes.length>1 && !el.multiple))return null;
+ const matches=()=>el.files?.length===sizes.length && sizes.every((size,i)=>el.files[i].size===size);
+ let observed;
+ const record=e=>{
+ if(e.target!==el)return;
+ window.removeEventListener("input",record,true);
+ observed=matches();
+ };
+ window[key]=accepted=>{
+ window.removeEventListener("input",record,true);
+ delete window[key];
+ if(accepted===null)return false;
+ if(accepted && (observed ?? matches()))return true;
+ if(el.type==="file")el.value="";
+ return false;
+ };
+ window.addEventListener("input",record,true);
+ return el;
+ })(` + string(args) + ")"
+	// A successful protocol call can navigate away before we get here.
+	finish, _ := json.Marshal([]string{origin, doc, key})
+	return FileSelection{Node: node, Finish: `(([origin,doc,key])=>accepted=>{
+ if(location.origin!==origin || window.__boboDoc!==doc)return accepted;
+ return window[key]?.(accepted)===true;
+ })(` + string(finish) + ")"}
+}
 
 const Activate = `((a) => {
  const [origin, doc, sel, value] = a;
@@ -79,7 +127,7 @@ const ListFields = `(() => {
     Object.defineProperty(window, "__boboDoc", {value: Array.from(a, x => x.toString(16).padStart(2, "0")).join("")});
   }
   const doc = window.__boboDoc, origin = location.origin;
-  const skip = new Set(["hidden","file","range","color"]);
+  const skip = new Set(["hidden","range","color"]);
   const forms = Array.from(document.forms);
   let next = (window.__boboNext || 0);
   const out = [];
@@ -117,7 +165,10 @@ const ListFields = `(() => {
       visible: visible,
       disabled: el.matches(":disabled"),
       checked: el.checked === true,
-      value: credential ? "" : el.value,
+      multiple: type === "file" && el.hasAttribute("multiple"),
+      accept: type === "file" ? el.getAttribute("accept") || "" : "",
+      webkitdirectory: type === "file" && el.hasAttribute("webkitdirectory"),
+      value: credential || type === "file" ? "" : el.value,
       options: !credential && el.tagName === "SELECT" ? Array.from(el.options, o => ({label:o.label, value:o.value, disabled:o.disabled || (o.parentElement.tagName === "OPTGROUP" && o.parentElement.disabled), selected:o.selected})) : [],
       origin: origin,
       doc: doc,
@@ -168,7 +219,8 @@ const copyFields = ` const root = document.documentElement;
    for (const f of fields) {
      const live = document.querySelector(f.selector), copy = clone.querySelector(f.selector);
      if (!live || !copy) continue;
-     if (f.type === "checkbox" || f.type === "radio") copy.toggleAttribute("checked", f.checked);
+     if (f.type === "file") copy.removeAttribute("value");
+     else if (f.type === "checkbox" || f.type === "radio") copy.toggleAttribute("checked", f.checked);
      else if (f.type === "select") copy.querySelectorAll("option").forEach((o, i) => { if (live.options[i] && live.options[i].selected !== live.options[i].defaultSelected) o.toggleAttribute("selected", live.options[i].selected); });
      else if (f.type === "textarea") { if (copy.textContent !== f.value) copy.textContent = f.value; }
      else if (!["password","submit","button","reset","image"].includes(f.type) && (copy.getAttribute("value") || "") !== f.value) copy.setAttribute("value", f.value);

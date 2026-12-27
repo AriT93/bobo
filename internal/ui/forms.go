@@ -30,7 +30,7 @@ func LiveControl(ctx context.Context, f engine.Forms, captured engine.Field) (en
 	fields, err := f.FormFields(ctx)
 	if err == nil {
 		for _, c := range fields {
-			if c.Selector == captured.Selector && c.Doc == captured.Doc && c.Origin == captured.Origin && c.Visible && !c.Disabled {
+			if c.Type == captured.Type && c.Frame == captured.Frame && c.Selector == captured.Selector && c.Doc == captured.Doc && c.Origin == captured.Origin && c.Visible && !c.Disabled {
 				return c, nil
 			}
 		}
@@ -56,6 +56,7 @@ func ApplyControl(ctx context.Context, f engine.Forms, field engine.Field, value
 }
 
 type formEditor struct {
+	files  []*engine.Upload
 	field  engine.Field
 	text   textinput.Model
 	area   textarea.Model
@@ -118,6 +119,16 @@ func (m *Model) controlReady(msg controlReadyMsg) tea.Cmd {
 	}
 	f := msg.field
 	switch f.Type {
+	case "file":
+		if f.WebkitDirectory {
+			m.setStatus(engine.ErrDirectory.Error(), true)
+			return nil
+		}
+		if _, ok := m.loader.(engine.Files); !ok {
+			m.setStatus("this engine does not support file uploads", true)
+			return nil
+		}
+		return m.pickUpload(&formEditor{field: f})
 	case "button", "submit", "reset", "image", "checkbox", "radio":
 		return m.actControl(f, "", false, true, nil)
 	}
@@ -157,8 +168,25 @@ func (m Model) updateForm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 	switch key {
 	case "esc", "ctrl+c", "ctrl+g":
+		e.closeFiles()
 		m.form = nil
 		m.refresh()
+		return m, nil
+	}
+	if e.field.Type == "file" {
+		switch key {
+		case "a":
+			if e.field.Multiple {
+				return m, m.pickUpload(e)
+			}
+		case "enter", "ctrl+s", "ctrl+enter", "ctrl+u":
+			if key == "ctrl+u" {
+				e.closeFiles()
+			}
+			m.form = nil
+			m.refresh()
+			return m, m.applyFiles(e, key == "ctrl+enter")
+		}
 		return m, nil
 	}
 	if e.field.Type == "select" {
@@ -197,6 +225,9 @@ func (m Model) updateForm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 func (e *formEditor) lines() []string {
+	if e.field.Type == "file" {
+		return e.uploadLines()
+	}
 	lines := []string{"Edit control · enter submits · ctrl+s fills only · esc cancels"}
 	if e.field.Type == "select" {
 		lines[0] = "Select option · ↑/↓ move · enter chooses · esc cancels"
@@ -224,6 +255,12 @@ func (e *formEditor) lines() []string {
 const formUpdate = "form update"
 
 func (m *Model) actControl(field engine.Field, value string, submit, activate bool, option *string) tea.Cmd {
+	return m.runControl(field, submit, activate, option, func(ctx context.Context, f engine.Forms) error {
+		return ApplyControl(ctx, f, field, value, submit, activate, option)
+	})
+}
+
+func (m *Model) runControl(field engine.Field, submit, activate bool, option *string, apply func(context.Context, engine.Forms) error) tea.Cmd {
 	f, ok := controlsOf(m.loader)
 	if !ok {
 		m.setStatus(lacks(m.loader, "form controls", "no browser session"), true)
@@ -248,7 +285,10 @@ func (m *Model) actControl(field engine.Field, value string, submit, activate bo
 		if err != nil || live != shown {
 			return fail()
 		}
-		if err = ApplyControl(ctx, f, field, value, submit, activate, option); err != nil {
+		if err = apply(ctx, f); err != nil {
+			if errors.Is(err, engine.ErrTooLarge) || errors.Is(err, engine.ErrUnreadable) {
+				return loadedMsg{tabID: tabID, seq: seq, err: err}
+			}
 			return fail()
 		}
 		page, err := f.Snapshot(ctx, 30*time.Second, 300*time.Millisecond)

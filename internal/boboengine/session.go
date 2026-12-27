@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	htmlstd "html"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/AriT93/bobo/engine/fetch"
@@ -190,6 +192,11 @@ func (s *Session) capture(ctx context.Context, p *engineproc.Page, settle time.D
 			if json.Unmarshal([]byte(v.Text), &copy) == nil && copy.HTML != "" {
 				doc.HTML = copy.HTML
 			}
+		}
+	}
+	for _, f := range doc.Fields {
+		if f.Frame != 0 && f.Visible {
+			doc.HTML += fmt.Sprintf(`<input type="file" data-bobo-id="%s" aria-label="%s">`, htmlstd.EscapeString(strings.TrimSuffix(strings.TrimPrefix(f.Selector, `[data-bobo-id="`), `"]`)), htmlstd.EscapeString(f.Origin+" "+f.Label))
 		}
 	}
 	if ctx.Err() != nil {

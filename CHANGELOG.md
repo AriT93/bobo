@@ -9,8 +9,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Choose files in page forms with Chrome, Firefox 125 or later and the bobo
+  engine. Confirm the names, sizes and receiving origin before sharing (#218)
 - Run pinned WPT frame and messaging tests through the broker with `-frames` (#218)
-
 - `-engine NAME` and `engine` in `[general]` choose the web engine. `chrome` is the default (#214)
 - Use `-engine firefox` for Firefox over WebDriver BiDi. It supports JavaScript,
   forms, popups, profiles, visible sign-in, document conversion and the warm

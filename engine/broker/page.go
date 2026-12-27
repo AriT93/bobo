@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode"
@@ -20,13 +21,15 @@ import (
 // Page is a document: the main one of a page of bobo, or one in a frame. It
 // shares its process with others of its origin.
 type Page struct {
-	dbID    uint64
-	dbBusy  atomic.Bool
-	static  bool
-	source  []byte
-	headers map[string]string
-	noStore bool
-	b       *Broker
+	uploadMu sync.Mutex
+	uploads  map[string]int64
+	dbID     uint64
+	dbBusy   atomic.Bool
+	static   bool
+	source   []byte
+	headers  map[string]string
+	noStore  bool
+	b        *Broker
 
 	// Facts about the document. The content process has no say in them. They do
 	// not change once the document is in a frame.

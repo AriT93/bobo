@@ -79,6 +79,9 @@ func (m *Model) receiveOpenFinder(msg openFinderMsg) tea.Cmd {
 	if m.inputKind != inputOpen || m.compl.id != msg.promptID || msg.target == "" {
 		return nil
 	}
+	if m.compl.upload != nil {
+		return m.chooseUpload(msg.target)
+	}
 	m.closeCompletion()
 	m.inputKind = inputNone
 	m.input.Blur()

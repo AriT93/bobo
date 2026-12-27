@@ -1443,6 +1443,7 @@ type HTMLInputElement interface {
 	Validity() ValidityState
 	ValueAsDate() idl.Any
 	SetValueAsDate(value idl.Any) error
+	Files() idl.Any
 	StepUp(n int32) error
 	StepDown(n int32) error
 	CheckValidity() (bool, error)
@@ -1450,6 +1451,7 @@ type HTMLInputElement interface {
 	SetCustomValidity(error string) error
 	Select() error
 	SetSelectionRange(start uint32, end uint32, direction idl.Optional[string]) error
+	ShowPicker() error
 }
 
 // HTMLButtonElement is an interface.

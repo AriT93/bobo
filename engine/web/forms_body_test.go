@@ -3,7 +3,46 @@ package web
 import (
 	"strings"
 	"testing"
+
+	"github.com/AriT93/bobo/engine/ipc"
+	"github.com/AriT93/bobo/engine/js"
 )
+
+func TestChosenFiles(t *testing.T) {
+	p := open(t, nil, `<form><input type=file name=f required multiple></form>`, options_{}).settle()
+	p.eval(`const input=document.querySelector("input"),events=[]
+ input.oninput=()=>events.push("input")
+ input.onchange=()=>events.push("change")
+ input.click();input.showPicker()`)
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		done <- p.SetFiles("input", []Upload{{File: ipc.File{Name: "a.txt", Type: "text/plain", Modified: 123}, Data: []byte("abc")}})
+		return nil
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	got := p.eval(`const list=input.files, file=list.item(0)
+ JSON.stringify([events,list instanceof FileList,list.length,file===list[0],file instanceof File,file.name,file.type,file.size,file.lastModified,input.value,input.validity.valid,new FormData(input.form).get("f")===file])`)
+	if got != `[["input","change"],true,1,true,true,"a.txt","text/plain",3,123,"C:\\fakepath\\a.txt",true,true]` {
+		t.Fatal(got)
+	}
+	p.eval(`const reader=new FileReader()
+ reader.onload=()=>log(reader.result)
+ reader.readAsText(file.slice(1))
+ file.arrayBuffer().then(b=>log(new Uint8Array(b).join(",")))
+ new Response(file.stream()).text().then(s=>log(s))`)
+	p.settle()
+	got = p.h.take()
+	for _, want := range []string{"bc", "97,98,99", "abc"} {
+		if !strings.Contains(got, want) {
+			t.Fatal(got)
+		}
+	}
+	if got := p.eval(`input.form.reset();input.files.length+":"+input.value`); got != "0:" {
+		t.Fatal(got)
+	}
+}
 
 // A file input without a chosen file is submitted as browsers do.
 func TestSubmitEmptyFile(t *testing.T) {

@@ -91,6 +91,9 @@ func (c *completion) stopRankingFiles() {
 
 func (m *Model) closeCompletion() {
 	c := &m.compl
+	if c.upload != nil {
+		c.upload.closeFiles()
+	}
 	if c.files.scanCancel != nil {
 		c.files.scanCancel()
 	}

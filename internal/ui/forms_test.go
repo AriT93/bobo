@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,10 +12,38 @@ import (
 )
 
 type formBrowser struct {
+	picked []string
 	fakeBrowser
 	activated string
 	option    *string
 	fillErr   error
+}
+
+func (f *formBrowser) SetFiles(_ context.Context, origin string, field engine.Field, files []*engine.Upload) error {
+	f.picked = []string{origin}
+	for _, file := range files {
+		f.picked = append(f.picked, file.Name())
+	}
+	return nil
+}
+
+func TestUploadConfirmation(t *testing.T) {
+	m, fb := formModel(t, "file")
+	m = run(m, m.openControl(fb.fields[0].Selector))
+	if m.compl.upload == nil {
+		t.Fatal("missing finder")
+	}
+	path := filepath.Join(t.TempDir(), "a.txt")
+	writeFile(t, path, "abc")
+	m.chooseUpload(localFileURL(path))
+	if m.form == nil || !strings.Contains(strings.Join(m.form.lines(), " "), "a.txt · 3 bytes") || len(fb.picked) != 0 {
+		t.Fatal("missing confirmation")
+	}
+	next, cmd := m.updateForm(tea.KeyPressMsg{Code: tea.KeyEnter})
+	run(next.(Model), cmd)
+	if strings.Join(fb.picked, " ") != "https://example.com a.txt" {
+		t.Fatal(fb.picked)
+	}
 }
 
 func (f *formBrowser) Activate(_ context.Context, field engine.Field, option *string) error {

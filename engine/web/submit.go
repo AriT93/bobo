@@ -10,6 +10,7 @@ import (
 	"github.com/AriT93/bobo/engine/encoding"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/web/binding"
+	"github.com/AriT93/bobo/engine/webidl/bind"
 	"github.com/AriT93/bobo/engine/webidl/idl"
 	"golang.org/x/net/html/atom"
 )
@@ -17,6 +18,7 @@ import (
 type formEntry struct {
 	name  string
 	value *string // nil for a file input without files
+	file  idl.Any
 }
 
 // direction is the value of a dirname entry.
@@ -36,7 +38,7 @@ func direction(n *dom.Node) string {
 func (f *form) entries(submitter *dom.Node, charset string) (out []formEntry) {
 	add := func(name, value string) {
 		v := js.USVString(value)
-		out = append(out, formEntry{js.USVString(name), &v})
+		out = append(out, formEntry{name: js.USVString(name), value: &v})
 	}
 	r := f.n.Root()
 	for n := r; n != nil; n = n.Next(r) {
@@ -73,7 +75,13 @@ func (f *form) entries(submitter *dom.Node, charset string) (out []formEntry) {
 				}
 			}
 		case typ == "file":
-			out = append(out, formEntry{js.USVString(name), nil})
+			if s := stateOf(n); s != nil && len(s.files) > 0 {
+				for _, f := range s.files {
+					out = append(out, formEntry{name: js.USVString(name), file: f.value})
+				}
+				continue
+			}
+			out = append(out, formEntry{name: js.USVString(name)})
 		case typ == "hidden" && lower(name) == "_charset_":
 			add(name, charset)
 		case n.Is(atom.Textarea):
@@ -99,6 +107,12 @@ func (w *Window) entryList(list []formEntry) (js.Value, error) {
 			return js.Undefined, err
 		}
 		value := js.Null
+		if e.file != nil {
+			value, err = bind.ToAny(nil)(&bind.Ctx{Realm: rl}, e.file)
+			if err != nil {
+				return js.Undefined, err
+			}
+		}
 		if e.value != nil {
 			if value, err = rl.NewString(*e.value); err != nil {
 				return js.Undefined, err

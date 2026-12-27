@@ -312,6 +312,21 @@ func (p *Page) Act(ctx context.Context, name, source string) (v ipc.Value, err e
 	return p.eval(ctx, ipc.PageEvalParams{Page: p.id, Name: name, User: true}, source)
 }
 
+func (p *Page) Frames(ctx context.Context) (frames []ipc.FrameDoc, err error) {
+	_, err = p.e.conn.Call(ctx, ipc.PageFrames, ipc.PageID{Page: p.id}, nil, &frames)
+	return frames, p.e.failure(err)
+}
+
+func (p *Page) FrameEval(ctx context.Context, id uint64, source string) (ipc.Value, error) {
+	return p.eval(ctx, ipc.PageEvalParams{Page: p.id, Document: id, Name: "bobo"}, source)
+}
+
+func (p *Page) SetFiles(ctx context.Context, a ipc.Files, body io.Reader) error {
+	a.Page = p.id
+	_, err := p.e.conn.Call(ctx, ipc.PageFiles, a, body, nil)
+	return p.e.failure(err)
+}
+
 func (p *Page) eval(ctx context.Context, a ipc.PageEvalParams, source string) (v ipc.Value, err error) {
 	if at, ok := ctx.Deadline(); ok {
 		a.Timeout = max(time.Until(at).Milliseconds(), 1)
