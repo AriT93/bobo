@@ -47,6 +47,19 @@ func TestStreams(t *testing.T) {
 			return seen.join()`, "abort,cancel,AbortError"},
 		{`const r = new Response("héllo"); const rd = r.body.getReader({mode: "byob"}); const {value} = await rd.read(new Uint8Array(100)); return value.length`, "6"},
 		{`const r = new Response(new Blob(["ab"]).stream()); const c = r.clone(); return (await r.text()) + (await c.text())`, "abab"},
+		{`const e = new TextEncoderStream, d = new TextDecoderStream
+			const src = ReadableStream.from(["a\ud83d", "\ude00é"])
+			let out = ""; for await (const s of src.pipeThrough(e).pipeThrough(d)) out += s + "|"; return out`, "a|😀é|"},
+		{`const text = "hello ".repeat(100000), out = []
+			for (const format of ["gzip", "deflate", "deflate-raw"]) {
+				const packed = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream(format))).arrayBuffer()
+				const back = new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream(format)))
+				out.push(packed.byteLength < 4000, await back.text() === text)
+				for (const bad of [packed.slice(0, -2), new Uint8Array([...new Uint8Array(packed), 0])]) {
+					try { await new Response(new Blob([bad]).stream().pipeThrough(new DecompressionStream(format))).arrayBuffer(); out.push("no error") } catch (e) { out.push(e.name) }
+				}
+			}
+			return out.join()`, "true,true,TypeError,TypeError,true,true,TypeError,TypeError,true,true,TypeError,TypeError"},
 	} {
 		if got := p.await(c[0]); got != c[1] {
 			t.Errorf("%s = %q, want %q", c[0], got, c[1])
