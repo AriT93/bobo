@@ -17,6 +17,8 @@ import (
 
 // control is the state of a form control, which its attributes do not show.
 type control struct {
+	files         []chosenFile
+	fileList      idl.Any
 	value         string // of a dialog, the return value
 	dirty         bool   // value counts, not the attribute
 	checked       bool   // or selected
@@ -252,6 +254,9 @@ func controlValue(n *dom.Node) string {
 			}
 			return v
 		case "file":
+			if s != nil && len(s.files) > 0 {
+				return `C:\fakepath\` + s.files[0].name
+			}
 			return ""
 		}
 		if s != nil && s.dirty {
@@ -301,6 +306,9 @@ func (n *node) SetValue(v string) error {
 		if v != "" {
 			return ex(dom.InvalidStateError)
 		}
+		s.files = nil
+		s.fileList = nil
+		n.n.Changed()
 		return nil
 	}
 	old := n.Value()

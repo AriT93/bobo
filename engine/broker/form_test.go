@@ -68,7 +68,7 @@ func replaceSize(src, size string) string {
 func TestHostileForm(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	defer s.Close()
-	for _, mode := range []string{"h-form-inline", "h-form-two", "h-form-toolarge", "h-form-get"} {
+	for _, mode := range []string{"h-files-claim", "h-files-ask", "h-form-inline", "h-form-two", "h-form-toolarge", "h-form-get"} {
 		t.Run(mode, func(t *testing.T) {
 			b, _ := newBroker(t, mode, Limits{})
 			b.config.OnNavigate = func(_, _ *Page, _ ipc.Navigation) { t.Error("a navigation arrived") }

@@ -117,9 +117,10 @@ type PageOpened struct {
 // PageEvalParams is a script for a page. If its value is a promise, the reply
 // waits for it.
 type PageEvalParams struct {
-	Page    uint64 `json:"page"`
-	Name    string `json:"name"`
-	Timeout int64  `json:"timeout_ms,omitempty"`
+	Document uint64 `json:"document,omitempty"`
+	Page     uint64 `json:"page"`
+	Name     string `json:"name"`
+	Timeout  int64  `json:"timeout_ms,omitempty"`
 	// User tells that the user did what the script does. A popup needs that.
 	User bool `json:"user,omitempty"`
 }

@@ -193,10 +193,24 @@
 	}
 	const revokeObjectURL = url => { urls.delete(`${url}`.split("#")[0]) }
 
-	P.finish(Blob), P.finish(File), P.finish(FileReader), P.finish(ProgressEvent)
+	const lists = new WeakMap
+ class FileList {
+ constructor() { throw new TypeError("Illegal constructor") }
+ get length() { return of(lists,this).length }
+ item(i) { return of(lists,this)[i >>> 0] ?? null }
+ [Symbol.iterator]() { return of(lists,this)[Symbol.iterator]() }
+ }
+ const list = values => {
+ const result = Object.create(FileList.prototype)
+ lists.set(result, values)
+ for (let i=0;i<values.length;i++) Object.defineProperty(result,i,{value:values[i],enumerable:true})
+ return result
+ }
+ P.finish(FileList)
+ P.finish(Blob), P.finish(File), P.finish(FileReader), P.finish(ProgressEvent)
 	return {
-		globals: {Blob, File, FileReader, ProgressEvent, createObjectURL, revokeObjectURL},
-		make, file, concat, copy, progress,
+		globals: {Blob, FileList, File, FileReader, ProgressEvent, createObjectURL, revokeObjectURL},
+		make, file, list, concat, copy, progress,
 		is: v => blobs.has(v),
 		isFile: v => files.has(v),
 		bytes: v => of(blobs, v).bytes,

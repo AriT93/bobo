@@ -409,7 +409,7 @@ func (n *node) flaws() (f flaws) {
 			}
 			return f
 		case "file":
-			if required {
+			if required && controlValue(n.n) == "" {
 				f |= valueMissing
 			}
 			return f

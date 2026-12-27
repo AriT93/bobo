@@ -6833,6 +6833,7 @@ func init() {
 			}
 			return js.Value{}, self.SetValueAsDate(v)
 		})},
+		{Name: "files", Get: bind.Method(classHTMLInputElement, "files", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) { return toAny(c, self.Files()) })},
 		bind.Reflect(classHTMLInputElement, "popoverTargetAction", bind.CEReactions, bind.Reflected{Attr: "popovertargetaction", Kind: bind.ReflectEnum, Values: []string{"toggle", "show", "hide"}, Missing: "toggle", Invalid: "toggle"}),
 		{Name: "stepUp", Length: 0, Call: bind.Method(classHTMLInputElement, "stepUp", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) {
 			a0, err := bind.DefArg[int32](c, 0, fromLong, 1)
@@ -6886,6 +6887,9 @@ func init() {
 				return js.Value{}, err
 			}
 			return js.Value{}, self.SetSelectionRange(a0, a1, a2)
+		})},
+		{Name: "showPicker", Length: 0, Call: bind.Method(classHTMLInputElement, "showPicker", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) {
+			return js.Value{}, self.ShowPicker()
 		})},
 	}...)
 	classHTMLInputElement.Length = 0

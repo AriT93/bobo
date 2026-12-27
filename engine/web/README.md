@@ -205,7 +205,7 @@ response for requests, whatever happens here. It does not know `meta` policies.
   generate. `structuredClone` refuses objects with a `toStringTag` of their own.
 - WebSocket has no extensions, so no compression. `EventSource` sends
   `Last-Event-ID` with a preflight when it goes to another origin.
-- Forms: no files can be chosen, so file inputs are always empty. `tooLong` and `tooShort` are always false,
+- Forms: the host supplies files through `Page.SetFiles`. `tooLong` and `tooShort` are always false,
   as there is no typing that they would judge, and so is `badInput`. A GET or
   POST submission ignores `target`.
 - No CSS and text modules.

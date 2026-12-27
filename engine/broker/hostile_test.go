@@ -88,6 +88,10 @@ func hostile(mode string) {
 		send(2, 2, `{"method":"idb","body":true,"params":{}}`)
 		send(6, 2, `{"Op":"commit","Connection":1,"Transaction":2,"Origin":"https://bank.example"}`)
 		send(7, 2, "")
+	case "h-files-claim":
+		send(4, 0, `{"method":"files.set","params":{"Files":[{"Name":"a.txt"}]}}`)
+	case "h-files-ask":
+		send(2, 2, `{"method":"files.open","params":{"path":"a.txt"}}`)
 	case "h-form-inline":
 		send(2, 2, `{"method":"navigate.post","params":{"url":"/t","method":"POST","content_type":"text/plain","body":"eA=="}}`)
 	case "h-form-two":
