@@ -248,3 +248,64 @@ func TestFramePartition(t *testing.T) {
 	want(t, q, names, "1")
 	becomes(t, q, r, `names`, "top")
 }
+
+// TestFrameFlood sends more than a page takes, with channels that nobody gets.
+func TestFrameFlood(t *testing.T) {
+	s := newSites(t, map[string]string{
+		"/":   `<!DOCTYPE html><script>var n = 0; onmessage = () => n++</script><iframe src="{B}/in"></iframe>`,
+		"/in": `<p>in`,
+	}, nil)
+	b, r := newBroker(t, "content", Limits{})
+	p := open(t, b, s.a+"/")
+	settle(t, p, time.Minute)
+	evil := inFrame(t, p, 0, "/in")
+	for i := range 20000 {
+		target := "*"
+		if i%2 == 0 {
+			target = s.b // does not fit
+		}
+		if _, err := asks(evil, ipc.FrameMessage, ipc.MessageParams{Frame: 1, Target: target, Ports: []uint32{uint32(2*i + 2)}}, `[1,[]]`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	becomes(t, p, r, `n > 0`, "true")
+	settle(t, p, time.Minute)
+	g := p.frame.g
+	g.mu.Lock()
+	if len(g.ports) > 2*maxPorts {
+		t.Error("channels:", len(g.ports))
+	}
+	g.mu.Unlock()
+	want(t, p, `1 + 1`, "2")
+	evil.process.fail(ipc.CodeProtocol, "test")
+	<-evil.process.ended
+	g.mu.Lock()
+	if len(g.ports) != 0 {
+		t.Error("channels of a process that is gone:", len(g.ports))
+	}
+	g.mu.Unlock()
+}
+
+// TestFrameMemory checks that the frames share the memory of the page, and that
+// the page outlives a frame that takes too much.
+func TestFrameMemory(t *testing.T) {
+	s := newSites(t, map[string]string{
+		"/":    `<!DOCTYPE html><script>var loads = 0</script><iframe src="{B}/big" onload="loads++"></iframe><iframe sandbox="allow-scripts" src="/big" onload="loads++"></iframe>`,
+		"/big": `<script>var all = []; for (let i = 0; i < 90; i++) all.push(new Uint8Array(1 << 20).fill(1))</script>`,
+	}, nil)
+	b, r := newBroker(t, "content", Limits{Memory: 160 << 20})
+	p := open(t, b, s.a+"/")
+	// Each alone would fit. The one that ends gives a second load event, or its
+	// first.
+	settle(t, p, time.Minute)
+	for end := time.Now().Add(20 * time.Second); processes(p) != 2; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("both frames stay ", r.text())
+		}
+	}
+	becomes(t, p, r, `loads >= 2`, "true")
+	becomes(t, p, r, `frames.length`, "2")
+	if err := p.Err(); err != nil {
+		t.Error(err)
+	}
+}

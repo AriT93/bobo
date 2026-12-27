@@ -401,9 +401,6 @@ func (w *Window) post(f func() error) {
 	})
 }
 
-// navigate loads something in place of the document.
-func (w *Window) navigate(n Navigation) { w.send(w.frame, n) }
-
 // goTop asks the host for another main document. Changes of the fragment stay
 // here.
 func (w *Window) goTop(n Navigation) {

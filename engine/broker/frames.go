@@ -635,16 +635,37 @@ func (g *group) message(p *Page, a ipc.MessageParams, data []byte) error {
 		return err
 	}
 	from, origin := p.frame.id, p.origin
-	q.put(len(data), false, func() {
+	// The ends that nobody got close.
+	unused := func() {
+		for _, n := range ports {
+			g.unlink(port{q, n})
+		}
+	}
+	room := q.put(len(data), false, func() {
 		g.mu.Lock()
 		d := f.doc
 		fits := d != nil && d.process == q && (a.Target == "*" || d.origin != "null" && a.Target == d.origin)
+		if !fits {
+			unused()
+		}
 		g.mu.Unlock()
 		if fits {
 			q.deliver(d.conn, ipc.FrameDeliver, ipc.Delivery{Frame: from, Origin: origin, Ports: ports}, data)
 		}
 	})
+	if !room {
+		unused()
+	}
 	return nil
+}
+
+// unlink closes a channel from the end that is here. It needs the lock.
+func (g *group) unlink(here port) {
+	if to, ok := g.ports[here]; ok {
+		delete(g.ports, here)
+		delete(g.ports, to)
+		to.ps.emit(ipc.PortClose, ipc.PortParams{Port: to.number})
+	}
 }
 
 // deliver gives data to the process and waits until it has taken it, which an
@@ -730,9 +751,7 @@ func (ps *process) port(method string, params json.RawMessage, body io.Reader) e
 		return g.lose(ps, a.Ports) // it may just have closed
 	}
 	if method == ipc.PortClose {
-		delete(g.ports, here)
-		delete(g.ports, to)
-		to.ps.emit(ipc.PortClose, ipc.PortParams{Port: to.number})
+		g.unlink(here)
 		return nil
 	}
 	if !ps.messages.take() {
@@ -742,9 +761,14 @@ func (ps *process) port(method string, params json.RawMessage, body io.Reader) e
 	if err != nil {
 		return err
 	}
-	to.ps.put(len(data), false, func() {
+	room := to.ps.put(len(data), false, func() {
 		to.ps.deliver(ipc.DocumentConn{Conn: to.ps.link, Document: 1}, ipc.PortMessage, ipc.PortParams{Port: to.number, Ports: ports}, data)
 	})
+	if !room {
+		for _, n := range ports {
+			g.unlink(port{to.ps, n})
+		}
+	}
 	return nil
 }
 

@@ -115,40 +115,37 @@ func (g *group) key(origin string) string {
 // has to let go of it.
 func (g *group) process(ctx context.Context, origin string) (*process, error) {
 	key := g.key(origin)
-	for {
+	g.mu.Lock()
+	if ps := g.procs[key]; ps != nil && !ps.dead {
+		ps.held++
+		g.mu.Unlock()
+		select {
+		case <-ps.begun:
+		case <-ctx.Done():
+			ps.release()
+			return nil, ctx.Err()
+		}
 		g.mu.Lock()
-		ps := g.procs[key]
-		if ps != nil && !ps.dead {
-			ps.held++
-			g.mu.Unlock()
-			select {
-			case <-ps.begun:
-			case <-ctx.Done():
-				ps.release()
-				return nil, ctx.Err()
-			}
-			g.mu.Lock()
-			dead := ps.dead
-			g.mu.Unlock()
-			if !dead {
-				return ps, nil
-			}
+		dead := ps.dead
+		g.mu.Unlock()
+		if dead {
 			ps.release()
 			return nil, ps.err
 		}
-		if len(g.procs) >= g.b.config.Limits.Processes || !g.b.reserveProcess() {
-			g.mu.Unlock()
-			return nil, errProcesses
-		}
-		ps = newProcess(g, key)
-		ps.held = 1
-		g.procs[key] = ps
-		g.mu.Unlock()
-		if err := ps.start(ctx); err != nil {
-			return nil, err
-		}
 		return ps, nil
 	}
+	if len(g.procs) >= g.b.config.Limits.Processes || !g.b.reserveProcess() {
+		g.mu.Unlock()
+		return nil, errProcesses
+	}
+	ps := newProcess(g, key)
+	ps.held = 1
+	g.procs[key] = ps
+	g.mu.Unlock()
+	if err := ps.start(ctx); err != nil {
+		return nil, err
+	}
+	return ps, nil
 }
 
 func (ps *process) release() {
