@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/engine/content"
+	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/sandbox"
 )
@@ -27,7 +29,7 @@ func send(kind byte, id uint32, payload string) {
 
 // hostile is a content process that an attacker controls completely.
 func hostile(mode string) {
-	hello := `{"protocol":1,"version":"test","role":"x","detail":{"active":true,"sandbox":"\u001b[31mred"}}`
+	hello := `{"protocol":2,"version":"test","role":"x","detail":{"active":true,"sandbox":"\u001b[31mred"}}`
 	forever := func() { time.Sleep(time.Hour) }
 	switch mode {
 	case "h-garbage":
@@ -39,9 +41,9 @@ func hostile(mode string) {
 		fmt.Fprintln(os.Stderr, "\x1b]0;title\x07 last words")
 		os.Exit(3)
 	case "h-version":
-		hello = `{"protocol":1,"version":"old","role":"x"}`
+		hello = `{"protocol":2,"version":"old","role":"x"}`
 	case "h-nosandbox":
-		hello = `{"protocol":1,"version":"test","role":"x","detail":{"active":false,"sandbox":"none"}}`
+		hello = `{"protocol":2,"version":"test","role":"x","detail":{"active":false,"sandbox":"none"}}`
 	}
 	if mode == "h-stubborn" {
 		// A process that was taken over after it had entered its sandbox.
@@ -78,6 +80,10 @@ func hostile(mode string) {
 		send(2, 2, `{"method":"fetch","params":{"url":"/","origin":"https://bank.example"}}`)
 	case "h-space":
 		send(2, 2, `{"method":"fetch","params":{"url":"/","address_space":3}}`)
+	case "h-forge-nav":
+		send(4, 0, `{"method":"navigate","params":{"url":"http://localhost","method":"GET","origin":"http://localhost","address_space":3}}`)
+	case "h-post":
+		send(4, 0, `{"method":"navigate","params":{"url":"/target","method":"POST","body":"eD0x","content_type":"application/x-www-form-urlencoded"}}`)
 	case "h-navigate":
 		send(2, 2, `{"method":"fetch","params":{"url":"/","mode":"navigate"}}`)
 	case "h-many":
@@ -112,7 +118,7 @@ func TestHostile(t *testing.T) {
 		"h-nosandbox": ipc.CodeSandbox,
 		"h-flood":     ipc.CodeFlood, "h-stderr": ipc.CodeFlood, "h-huge": ipc.CodeProtocol, "h-event": ipc.CodeProtocol,
 		"h-method": ipc.CodeProtocol, "h-origin": ipc.CodeProtocol, "h-space": ipc.CodeProtocol,
-		"h-navigate": ipc.CodeProtocol, "h-many": ipc.CodeProtocol, "h-silent": ipc.CodeSilent,
+		"h-forge-nav": ipc.CodeProtocol, "h-navigate": ipc.CodeProtocol, "h-many": ipc.CodeProtocol, "h-silent": ipc.CodeSilent,
 		"h-socket-origin": ipc.CodeProtocol, "h-socket-size": ipc.CodeProtocol, "h-socket-kind": ipc.CodeProtocol,
 		"h-socket-code": ipc.CodeProtocol, "h-navigation": ipc.CodeProtocol,
 	} {
@@ -347,4 +353,48 @@ func victim(args []string) {
 	}
 	fmt.Println("ready")
 	time.Sleep(time.Hour)
+}
+
+func TestNavigationSource(t *testing.T) {
+	seen := make(chan *http.Request, 1)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/target" {
+			r.ParseForm()
+			seen <- r
+		} else {
+			w.Header().Set("Set-Cookie", "a=b; SameSite=Strict")
+		}
+	}))
+	defer s.Close()
+	nav := make(chan ipc.Navigation, 2)
+	b, err := New(Config{Version: "test", Program: self(), Args: []string{"h-post"}, AllowNoSandbox: true, OnNavigate: func(p *Page, n ipc.Navigation) { nav <- n }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	p, err := b.Open(ctx, s.URL+"/start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var n ipc.Navigation
+	select {
+	case n = <-nav:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	for _, space := range []fetch.AddressSpace{fetch.AddressPublic, fetch.AddressLocal} {
+		source := &Page{origin: p.origin, url: p.url, space: space}
+		if _, err := b.open(ctx, source, n); !errors.Is(err, fetch.ErrBlocked) {
+			t.Fatal(space, err)
+		}
+	}
+	if _, err := b.open(ctx, p, n); err != nil {
+		t.Fatal(err)
+	}
+	r := <-seen
+	if r.Method != "POST" || r.Form.Get("x") != "1" || r.Header.Get("Referer") != s.URL+"/start" || r.Header.Get("Sec-Fetch-Site") != "same-origin" || r.Header.Get("Cookie") != "a=b" {
+		t.Fatal(r.Method, r.Form, r.Header)
+	}
 }

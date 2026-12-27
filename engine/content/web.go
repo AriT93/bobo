@@ -212,10 +212,14 @@ func (p *page) Navigate(n web.Navigation) {
 	}
 	if p.allowed() {
 		var body []byte // nil without one
+		kind := n.ContentType
 		if n.Method == "POST" {
 			body = []byte(n.Body)
+			if kind == "" {
+				kind = "application/x-www-form-urlencoded"
+			}
 		}
-		p.conn.Emit(ipc.Navigate, ipc.Navigation{URL: n.URL, Method: n.Method, Body: body, ContentType: n.ContentType, Replace: n.Replace})
+		p.conn.Emit(ipc.Navigate, ipc.Navigation{URL: n.URL, Method: n.Method, Body: body, ContentType: kind, Replace: n.Replace})
 	}
 }
 

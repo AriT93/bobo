@@ -42,7 +42,7 @@ func (p *Page) keepalive(ctx context.Context, r fetch.Request, body io.Reader) (
 		p.kept.Add(-1)
 		return nil, nil, errRequest
 	}
-	k, cancel := context.WithTimeout(p.b.ctx, keepaliveTimeout)
+	k, cancel := context.WithTimeout(p.login(p.b.ctx), keepaliveTimeout)
 	done := func() {
 		cancel()
 		p.kept.Add(-1)

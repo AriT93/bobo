@@ -1,6 +1,5 @@
 // Package engineproc runs pages in bobo-engine, a program of its own. It
-// imports none of the engine, so bobo does not grow by it. No engine of
-// internal/engine uses it yet.
+// imports none of the engine, so bobo does not grow by it.
 package engineproc
 
 import (
@@ -11,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -23,13 +23,16 @@ import (
 const Program = "bobo-engine"
 
 // ErrNotFound means that bobo-engine is not installed.
-var ErrNotFound = errors.New("bobo-engine is not on PATH")
+var ErrNotFound = errors.New("install bobo-engine of the same version next to bobo or on PATH")
 
 // ErrStopped means that bobo-engine has ended.
 var ErrStopped = errors.New("bobo-engine stopped")
 
 // Options configure an Engine.
 type Options struct {
+	ipc.BrokerOptions
+	Auth    func(context.Context, ipc.Challenge) ipc.Credentials
+	Local   func(ipc.LocalBlock)
 	Version string // of bobo; bobo-engine must have the same
 	Path    string // default: Program on PATH
 	Args    []string
@@ -40,9 +43,11 @@ type Options struct {
 
 // Engine is a running bobo-engine.
 type Engine struct {
-	cmd  *exec.Cmd
-	conn *ipc.Conn
-	done chan struct{}
+	auth  func(context.Context, ipc.Challenge) ipc.Credentials
+	local func(ipc.LocalBlock)
+	cmd   *exec.Cmd
+	conn  *ipc.Conn
+	done  chan struct{}
 
 	mu     sync.Mutex
 	next   uint64
@@ -57,6 +62,7 @@ type Page struct {
 	ipc.PageOpened
 
 	console func(ipc.ConsoleMessage)
+	changed chan struct{}
 	done    chan struct{}
 	err     error
 }
@@ -66,7 +72,13 @@ func Start(ctx context.Context, o Options) (*Engine, error) {
 	path := o.Path
 	if path == "" {
 		var err error
-		if path, err = exec.LookPath(Program); err != nil {
+		if exe, e := os.Executable(); e == nil {
+			path, _ = exec.LookPath(filepath.Join(filepath.Dir(exe), Program))
+		}
+		if path == "" {
+			path, err = exec.LookPath(Program)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("%w: %v", ErrNotFound, err)
 		}
 	}
@@ -76,6 +88,10 @@ func Start(ctx context.Context, o Options) (*Engine, error) {
 	}
 	if o.AllowNoSandbox {
 		args = append(slices.Clone(args), "-allow-no-sandbox")
+	}
+	detail, err := json.Marshal(o.BrokerOptions)
+	if err != nil {
+		return nil, err
 	}
 	cmd := exec.Command(path, args...)
 	cmd.Env = environment(os.Environ())
@@ -93,11 +109,11 @@ func Start(ctx context.Context, o Options) (*Engine, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	e := &Engine{cmd: cmd, done: make(chan struct{}), pages: map[uint64]*Page{}}
-	e.conn = ipc.New(out, in, ipc.Options{Parent: true, Event: e.event, OnFail: func(error) { in.Close() }})
+	e := &Engine{auth: o.Auth, local: o.Local, cmd: cmd, done: make(chan struct{}), pages: map[uint64]*Page{}}
+	e.conn = ipc.New(out, in, ipc.Options{Parent: true, Handler: e.handle, Event: e.event, OnFail: func(error) { in.Close() }})
 	stop := context.AfterFunc(ctx, func() { e.conn.Close(ctx.Err()); e.kill() })
 	defer stop()
-	if _, err := e.conn.Handshake(ipc.Hello{Version: o.Version, Role: ipc.RoleBobo}); err != nil {
+	if _, err := e.conn.Handshake(ipc.Hello{Version: o.Version, Role: ipc.RoleBobo, Detail: detail}); err != nil {
 		e.end()
 		return nil, fmt.Errorf("start %s: %w", path, err)
 	}
@@ -105,6 +121,12 @@ func Start(ctx context.Context, o Options) (*Engine, error) {
 		e.conn.Serve()
 		e.end()
 	}()
+	if o.Args == nil {
+		if _, err := e.conn.Call(ctx, ipc.Ready, nil, nil, nil); err != nil {
+			e.Close()
+			return nil, fmt.Errorf("start %s: %w", path, err)
+		}
+	}
 	return e, nil
 }
 
@@ -163,6 +185,27 @@ func (e *Engine) Close() {
 
 func (e *Engine) event(method string, params json.RawMessage) error {
 	switch method {
+	case ipc.PageLocal:
+		var m ipc.LocalBlock
+		if err := ipc.Decode(params, &m); err != nil {
+			return err
+		}
+		if e.local != nil {
+			e.local(m)
+		}
+	case ipc.PageNavigate:
+		var m ipc.PageNavigation
+		if err := ipc.Decode(params, &m); err != nil {
+			return err
+		}
+		e.mu.Lock()
+		if p := e.pages[m.Page]; p != nil {
+			select {
+			case p.changed <- struct{}{}:
+			default:
+			}
+		}
+		e.mu.Unlock()
 	case ipc.PageConsole:
 		var m ipc.PageMessage
 		if err := ipc.Decode(params, &m); err != nil {
@@ -202,17 +245,24 @@ func (e *Engine) failure(err error) error {
 // Open loads a page. console gets its messages and must not block. It may be
 // nil. Errors about the page are *ipc.Error.
 func (e *Engine) Open(ctx context.Context, url string, console func(ipc.ConsoleMessage)) (*Page, error) {
-	p := &Page{e: e, console: console, done: make(chan struct{})}
+	return e.OpenPage(ctx, ipc.PageOpenParams{URL: url}, console)
+}
+func (e *Engine) OpenPage(ctx context.Context, a ipc.PageOpenParams, console func(ipc.ConsoleMessage)) (*Page, error) {
+	p := &Page{e: e, console: console, done: make(chan struct{}), changed: make(chan struct{}, 1)}
 	e.mu.Lock()
 	e.next++
 	p.id = e.next
 	e.pages[p.id] = p
 	e.mu.Unlock()
-	_, err := e.conn.Call(ctx, ipc.PageOpen, ipc.PageOpenParams{Page: p.id, URL: url}, nil, &p.PageOpened)
+	a.Page = p.id
+	_, err := e.conn.Call(ctx, ipc.PageOpen, a, nil, &p.PageOpened)
 	if err != nil {
 		e.mu.Lock()
 		delete(e.pages, p.id)
 		e.mu.Unlock()
+		if ctx.Err() != nil {
+			go p.Close(context.Background())
+		}
 		return nil, e.failure(err)
 	}
 	return p, nil
@@ -250,3 +300,64 @@ func (p *Page) Close(ctx context.Context) error {
 	p.e.mu.Unlock()
 	return p.e.failure(err)
 }
+
+func (e *Engine) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
+	if method != ipc.Auth {
+		return nil, nil, &ipc.Error{Code: ipc.CodeMethod, Message: "unknown method"}
+	}
+	var a ipc.Challenge
+	if err := ipc.Decode(params, &a); err != nil {
+		return nil, nil, err
+	}
+	if e.auth == nil {
+		return ipc.Credentials{Cancel: true}, nil, nil
+	}
+	return e.auth(ctx, a), nil, nil
+}
+
+func (e *Engine) Grant(ctx context.Context, origin string) error {
+	_, err := e.conn.Call(ctx, ipc.Grant, origin, nil, nil)
+	return e.failure(err)
+}
+
+func (p *Page) Pending(ctx context.Context) (n ipc.PageNavigation, err error) {
+	_, err = p.e.conn.Call(ctx, ipc.PagePending, ipc.PageID{Page: p.id}, nil, &n)
+	return n, p.e.failure(err)
+}
+
+func (p *Page) Settle(ctx context.Context, quiet, timeLimit time.Duration) (v ipc.Settled, err error) {
+	_, err = p.e.conn.Call(ctx, ipc.PageSettle, ipc.PageSettleParams{Page: p.id, Quiet: quiet.Milliseconds(), Timeout: timeLimit.Milliseconds()}, nil, &v)
+	return v, p.e.failure(err)
+}
+
+func (p *Page) Document(ctx context.Context, scripts bool) (info ipc.DocumentInfo, html string, err error) {
+	body, err := p.e.conn.Call(ctx, ipc.PageDocument, ipc.PageDocumentParams{Page: p.id, Scripts: scripts}, nil, &info)
+	if err != nil {
+		return info, "", p.e.failure(err)
+	}
+	if body == nil {
+		return info, "", io.ErrUnexpectedEOF
+	}
+	defer body.Close()
+	stop := context.AfterFunc(ctx, func() { body.Close() })
+	defer stop()
+	b, err := io.ReadAll(body)
+	return info, string(b), p.e.failure(err)
+}
+
+func (p *Page) Source(ctx context.Context) ([]byte, error) {
+	body, err := p.e.conn.Call(ctx, ipc.PageSource, ipc.PageID{Page: p.id}, nil, nil)
+	if err != nil {
+		return nil, p.e.failure(err)
+	}
+	if body == nil {
+		return nil, io.ErrUnexpectedEOF
+	}
+	defer body.Close()
+	stop := context.AfterFunc(ctx, func() { body.Close() })
+	defer stop()
+	return io.ReadAll(body)
+}
+
+// Changed tells that the page asked for a navigation. See Pending.
+func (p *Page) Changed() <-chan struct{} { return p.changed }

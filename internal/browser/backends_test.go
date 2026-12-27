@@ -3,10 +3,14 @@ package browser
 import (
 	"context"
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/AriT93/bobo/internal/bidi"
+	"github.com/AriT93/bobo/internal/boboengine"
 	"github.com/AriT93/bobo/internal/chrometest"
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/firefox"
@@ -69,9 +73,17 @@ func TestBrowserEngines(t *testing.T) {
 		{"noAuth", testAuthWithoutHandler},
 		{"scripts", testJavaScriptHeavyFixtures},
 	}
-	for _, backend := range []engine.Backend{Backend(), firefox.Backend()} {
+	for _, backend := range []engine.Backend{Backend(), firefox.Backend(), boboengine.Backend()} {
 		t.Run(backend.Name, func(t *testing.T) {
 			var host engine.Engine
+			var helper string
+			if backend.Name == "bobo" {
+				helper = filepath.Join(t.TempDir(), "bobo-engine")
+				cmd := exec.Command("go", "build", "-ldflags", "-X main.version=test", "-o", helper, "../../cmd/bobo-engine")
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatal(err, string(out))
+				}
+			}
 			if backend.Name == "firefox" {
 				var err error
 				host, err = backend.Start(Options{})
@@ -89,13 +101,18 @@ func TestBrowserEngines(t *testing.T) {
 				var err error
 				if host != nil {
 					s, err = host.NewSession(opts)
+				} else if helper != "" {
+					opts.ExecPath = helper
+					opts.Version = "test"
+					opts.NoSandbox = os.Getenv("BOBO_TEST_REQUIRE_SANDBOX") != "1"
+					s, err = backend.Open(opts)
 				} else {
 					opts.ExecPath = testChrome(t)
 					opts.NoSandbox = currentUID() == 0
 					s, err = backend.Open(opts)
 				}
 				if err != nil {
-					if host == nil {
+					if host == nil && helper == "" {
 						chrometest.RequireStarted(t, err)
 					}
 					t.Fatal(err)
@@ -110,7 +127,7 @@ func TestBrowserEngines(t *testing.T) {
 					t.Skip("requires live updates")
 				}
 				popups, ok := s.(engine.Popups)
-				if !ok {
+				if !ok && helper == "" {
 					t.Skip("requires popup handling")
 				}
 				tabs, ok := s.(engine.Tabs)
@@ -120,7 +137,23 @@ func TestBrowserEngines(t *testing.T) {
 				return testSession{s, forms, waiter, popups, tabs}
 			}
 			for _, tc := range cases {
-				t.Run(tc.name, func(t *testing.T) { tc.run(t, open) })
+				t.Run(tc.name, func(t *testing.T) {
+					if helper != "" {
+						switch tc.name {
+						case "popup", "ad", "nested":
+							t.Skip("window.open returns null")
+						case "resources", "authBlocked":
+							t.Skip("images do not load")
+						case "fresh":
+							t.Skip("no HTTP cache")
+						case "isolation":
+							t.Skip("storage ends with the page")
+						case "appLink":
+							t.Skip("http and https navigations only")
+						}
+					}
+					tc.run(t, open)
+				})
 			}
 		})
 	}

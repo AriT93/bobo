@@ -159,7 +159,7 @@ func parseOptions(args []string) (options, error) {
 		pdfLayout    = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
 		pagesArg     = flag.String("pages", "", "with -dump on a PDF, extract pages N or N-M")
 		width        = flag.Int("width", 80, "maximum text width")
-		engineName   = flag.String("engine", engine.Default, "web engine: "+strings.Join(engines.Names(), ", "))
+		engineName   = flag.String("engine", engine.Default, "web engine: "+strings.Join(engines.Names(), ", ")+" (bobo and lightpanda are experimental)")
 		chrome       = flag.String("chrome", "", "browser binary for the selected engine (Chrome also checks $BOBO_CHROME)")
 		search       = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
 		noSandbox    = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
@@ -347,6 +347,9 @@ func parseOptions(args []string) (options, error) {
 	backend, err := engines.Lookup(cfg.engine.value)
 	if err != nil {
 		return options{}, cliError{2, err}
+	}
+	if backend.Name == "bobo" && *chrome != "" {
+		return options{}, unsupported(backend, "-chrome")
 	}
 	bopts := engine.Options{ExecPath: *chrome, NoSandbox: *noSandbox}
 	if *login {

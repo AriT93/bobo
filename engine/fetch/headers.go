@@ -114,6 +114,8 @@ func unsafeHeaders(h http.Header) []string {
 	return unsafe
 }
 
+func ParseReferrerPolicy(values []string) ReferrerPolicy { return referrerPolicy(values) }
+
 func referrerPolicy(values []string) ReferrerPolicy {
 	var result ReferrerPolicy
 	for _, value := range values {
@@ -198,6 +200,18 @@ func (c *Client) headers(r *Request) http.Header {
 	if h.Get("Accept") == "" {
 		h.Set("Accept", "*/*")
 	}
+	if r.Mode == Navigate {
+		site := "none"
+		if r.initiatorOrigin != "" {
+			site = "cross-site"
+			if r.sameOrigin() {
+				site = "same-origin"
+			} else if !r.CrossSite && r.initiatorOrigin != "null" {
+				site = "same-site"
+			}
+		}
+		h.Set("Sec-Fetch-Site", site)
+	}
 	h.Set("Accept-Encoding", "gzip, deflate, br, zstd")
 	if ref := r.referer(); ref != "" {
 		h.Set("Referer", ref)
@@ -215,4 +229,9 @@ func (c *Client) headers(r *Request) http.Header {
 		}
 	}
 	return h
+}
+
+func (r Request) Referer(target *url.URL) string {
+	r.URL = target
+	return r.referer()
 }

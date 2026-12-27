@@ -13,11 +13,20 @@ const (
 
 // Methods.
 const (
-	PageOpen    = "page.open"    // PageOpenParams, PageOpened
-	PageEval    = "page.eval"    // PageEvalParams with the source as body, Value
-	PageClose   = "page.close"   // PageID
-	PageConsole = "page.console" // event: PageMessage
-	PageGone    = "page.gone"    // event: PageEnd
+	Ready        = "ready"
+	PagePending  = "page.pending"
+	PageSource   = "page.source"
+	PageSettle   = "page.settle"
+	PageDocument = "page.document"
+	PageNavigate = "page.navigate"
+	PageLocal    = "page.local"
+	Grant        = "grant"
+	Auth         = "auth"
+	PageOpen     = "page.open"    // PageOpenParams, PageOpened
+	PageEval     = "page.eval"    // PageEvalParams with the source as body, Value
+	PageClose    = "page.close"   // PageID
+	PageConsole  = "page.console" // event: PageMessage
+	PageGone     = "page.gone"    // event: PageEnd
 
 	Load      = "load"       // LoadParams with the document as body, nothing. The reply comes after the last byte
 	Settle    = "settle"     // SettleParams, Settled
@@ -63,8 +72,11 @@ const (
 // the response, in the broker. bobo picks a new number for the page, so that it
 // knows the page of an event that overtakes the reply.
 type PageOpenParams struct {
-	Page uint64 `json:"page"`
-	URL  string `json:"url"`
+	Tab        uint64
+	From       uint64
+	Navigation uint64
+	Page       uint64 `json:"page"`
+	URL        string `json:"url"`
 }
 
 // PageID names a page.
@@ -74,9 +86,14 @@ type PageID struct {
 
 // PageOpened describes a new page.
 type PageOpened struct {
-	URL     string `json:"url"`
-	Origin  string `json:"origin"`
-	Sandbox string `json:"sandbox"` // for people
+	Headers     map[string]string
+	NoStore     bool
+	Static      bool
+	Status      int
+	ContentType string
+	URL         string `json:"url"`
+	Origin      string `json:"origin"`
+	Sandbox     string `json:"sandbox"` // for people
 }
 
 // PageEvalParams is a script for a page. If its value is a promise, the reply
@@ -247,4 +264,37 @@ type SocketMessage struct {
 	ID   uint32 `json:"id"`
 	Kind byte   `json:"kind"`
 	Code int    `json:"code,omitempty"` // of a close, or 0 for none
+}
+
+type BrokerOptions struct {
+	Profile     string
+	UserAgent   string
+	LocalAccess []string
+}
+type Challenge struct {
+	Tab                   uint64
+	Origin, Realm, Scheme string
+	Retry                 bool
+	Quiet                 bool // only a login that is known already
+}
+type Credentials struct {
+	Username, Password string
+	Cancel             bool
+}
+type PageNavigation struct {
+	Page, ID    uint64
+	URL, Method string
+}
+type LocalBlock struct {
+	Tab    uint64
+	Origin string
+}
+type PageSettleParams struct {
+	Timeout int64
+	Page    uint64
+	Quiet   int64
+}
+type PageDocumentParams struct {
+	Page    uint64
+	Scripts bool
 }

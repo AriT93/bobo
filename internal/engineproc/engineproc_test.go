@@ -108,6 +108,9 @@ func TestPages(t *testing.T) {
 	if p.Origin != "null" || p.URL != "about:blank" || p.Sandbox == "" {
 		t.Errorf("%+v", p.PageOpened)
 	}
+	if v, err := p.Eval(ctx, "x", "navigator.userAgent"); err != nil || v.Text != "Mozilla/5.0 (compatible; bobo)" {
+		t.Error(v, err)
+	}
 	if v, err := p.Eval(ctx, "x", `console.warn("hi"); [1, 2]`); err != nil || v != (ipc.Value{Type: "object", Text: "[1,2]"}) {
 		t.Error(v, err)
 	}
@@ -275,7 +278,7 @@ func TestImports(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, dep := range strings.Fields(string(out)) {
-			for _, bad := range []string{"github.com/AriT93/bobo/engine/js", "github.com/AriT93/bobo/engine/wasm", "github.com/AriT93/bobo/engine/content",
+			for _, bad := range []string{"github.com/AriT93/bobo/engine/web", "github.com/AriT93/bobo/engine/dom", "github.com/AriT93/bobo/engine/layout", "github.com/AriT93/bobo/engine/js", "github.com/AriT93/bobo/engine/wasm", "github.com/AriT93/bobo/engine/content",
 				"github.com/AriT93/bobo/engine/broker", "github.com/AriT93/bobo/engine/sandbox", "modernc.org/libquickjs", "github.com/tetratelabs/wazero"} {
 				if dep == bad {
 					t.Errorf("%s imports %s", pkg, dep)

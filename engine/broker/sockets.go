@@ -132,6 +132,10 @@ func (p *Page) openSocket(ctx context.Context, params json.RawMessage) (any, io.
 	if err != nil {
 		end()
 		release()
+		var local *fetch.LocalError
+		if errors.As(err, &local) && p.b.config.OnLocal != nil {
+			p.b.config.OnLocal(p, local.Origin)
+		}
 		if p.b.config.OnConsole != nil && ctx.Err() == nil {
 			p.b.config.OnConsole(p, ipc.ConsoleMessage{Level: "error", Text: clean(u.Href() + ": " + err.Error())})
 		}
