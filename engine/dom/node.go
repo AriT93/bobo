@@ -128,6 +128,7 @@ type Node struct {
 	ShadowMode                                              string
 	Clonable, Serializable, DelegatesFocus                  bool
 	Mode                                                    Mode
+	Line                                                    int32 // where the parser met the text of a script
 	Wrapper                                                 any
 	// Nonce is the cryptographic nonce of an element where it is not the
 	// attribute. Clones have it too.

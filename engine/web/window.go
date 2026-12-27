@@ -35,6 +35,7 @@ type Window struct {
 
 	pending   []*mutationObserver
 	slotted   []*dom.Node // documents with slotchange events to fire
+	padding   int         // line ends added to inline scripts
 	notifying bool
 	observers uint64 // how many there were
 	selection *selection

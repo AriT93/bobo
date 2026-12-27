@@ -5,6 +5,8 @@ import (
 	"io"
 	"slices"
 
+	a "golang.org/x/net/html/atom"
+
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/encoding"
 )
@@ -225,6 +227,10 @@ func (p *Parser) run() (Status, error) {
 		p.parseCurrentToken()
 		if p.err != nil {
 			break
+		}
+		// The text of a script starts where its start tag ends.
+		if tok.Type == StartTagToken && tok.Data == "script" && len(p.oe) > 0 && p.oe.top().DataAtom == a.Script {
+			p.oe.top().Line = int32(z.lines + 1)
 		}
 		if tok.Type == ErrorToken {
 			p.done = true

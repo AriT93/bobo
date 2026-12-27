@@ -311,3 +311,14 @@ const tick = () => new Promise(f => setTimeout(f))
 		t.Errorf("got:\n%s", got)
 	}
 }
+
+func TestScriptLines(t *testing.T) {
+	const src = "<!doctype html>\n<p>\r\n<script>\nlog(new Error().stack.match(/page.html:(\\d+)/)[1])\n</script>\n<script type=module>log(new Error().stack.match(/:(\\d+):\\d+/)[1])</script>\n<script>\n\nnope()</script>"
+	p := open(t, nil, src, options_{}).settle()
+	got := p.h.take()
+	for _, want := range []string{"4", "page.html:9:", "\n6"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q lacks %q", got, want)
+		}
+	}
+}
