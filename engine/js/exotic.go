@@ -26,6 +26,9 @@ type Exotic struct {
 
 	OverrideBuiltins bool // names hide inherited properties
 	HiddenNames      bool // names are not enumerable
+	// WritableNames is for an object in a prototype chain: an assignment to a
+	// name defines a property of the object at the start.
+	WritableNames bool
 }
 
 // exoticCall runs one of the operations with the protection of invoke. The
@@ -138,7 +141,7 @@ func exoticGet(t *libc.TLS, ctx, desc uintptr, v raw, a q.TJSAtom) int32 {
 			if !e.HiddenNames {
 				flags |= q.MJS_PROP_ENUMERABLE
 			}
-			if e.SetNamed != nil {
+			if e.SetNamed != nil || e.WritableNames {
 				flags |= q.MJS_PROP_WRITABLE
 			}
 			if desc != 0 {
@@ -272,7 +275,7 @@ func exoticSet(t *libc.TLS, ctx uintptr, v raw, a q.TJSAtom, val, receiver raw, 
 			if _, own, err = rl.visible(ctx, v, c, e, a); err != nil {
 				return -1, err
 			}
-			writable = e.SetNamed != nil
+			writable = e.SetNamed != nil || e.WritableNames
 		}
 		if own && (!writable || receiver.Ftag != q.EJS_TAG_OBJECT) {
 			return r.reject(flags)

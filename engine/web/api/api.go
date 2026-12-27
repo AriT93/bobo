@@ -351,6 +351,7 @@ type Document interface {
 	Anchors() HTMLCollection
 	// Applets must return the same object each time.
 	Applets() HTMLCollection
+	ScrollingElement() Element
 	CustomElementRegistry() CustomElementRegistry
 	ActiveElement() Element
 	// Children must return the same object each time.
@@ -398,6 +399,7 @@ type Document interface {
 	Writeln(text ...string) error
 	HasFocus() (bool, error)
 	Clear() error
+	ElementFromPoint(x float64, y float64) (Element, error)
 	GetElementById(elementId string) (Element, error)
 	Prepend(nodes ...any) error
 	Append(nodes ...any) error
@@ -537,6 +539,16 @@ type Element interface {
 	SetInnerHTML(value string) error
 	OuterHTML() string
 	SetOuterHTML(value string) error
+	ScrollTop() float64
+	SetScrollTop(value float64) error
+	ScrollLeft() float64
+	SetScrollLeft(value float64) error
+	ScrollWidth() int32
+	ScrollHeight() int32
+	ClientTop() int32
+	ClientLeft() int32
+	ClientWidth() int32
+	ClientHeight() int32
 	// Children must return the same object each time.
 	Children() HTMLCollection
 	FirstElementChild() Element
@@ -575,6 +587,13 @@ type Element interface {
 	SetPointerCapture(pointerId int32) error
 	ReleasePointerCapture(pointerId int32) error
 	HasPointerCapture(pointerId int32) (bool, error)
+	GetClientRects() ([]DOMRect, error)
+	// GetBoundingClientRect returns a new object each time.
+	GetBoundingClientRect() (DOMRect, error)
+	ScrollIntoView(arg idl.Optional[idl.Any]) error
+	Scroll(options idl.Optional[idl.Any], y idl.Optional[idl.Any]) error
+	ScrollTo(options idl.Optional[idl.Any], y idl.Optional[idl.Any]) error
+	ScrollBy(options idl.Optional[idl.Any], y idl.Optional[idl.Any]) error
 	Prepend(nodes ...any) error
 	Append(nodes ...any) error
 	ReplaceChildren(nodes ...any) error
@@ -933,6 +952,11 @@ type HTMLElement interface {
 	SetSpellcheck(value bool) error
 	WritingSuggestions() string
 	Autocapitalize() string
+	OffsetParent() Element
+	OffsetTop() int32
+	OffsetLeft() int32
+	OffsetWidth() int32
+	OffsetHeight() int32
 	ContentEditable() string
 	SetContentEditable(value string) error
 	IsContentEditable() bool
@@ -1755,6 +1779,19 @@ type Window interface {
 	ClientInformation() Navigator
 	Event() any
 	Performance() Performance
+	// Screen must return the same object each time.
+	Screen() Screen
+	InnerWidth() int32
+	InnerHeight() int32
+	OuterWidth() int32
+	OuterHeight() int32
+	ScrollX() float64
+	ScrollY() float64
+	PageXOffset() float64
+	PageYOffset() float64
+	ScreenX() int32
+	ScreenY() int32
+	DevicePixelRatio() float64
 	Origin() string
 	IsSecureContext() bool
 	CrossOriginIsolated() bool
@@ -1771,6 +1808,13 @@ type Window interface {
 	Prompt(message string, default_ string) (*string, error)
 	// GetComputedStyle returns a new object each time.
 	GetComputedStyle(elt Element, pseudoElt idl.Optional[*string]) (CSSStyleProperties, error)
+	// MatchMedia returns a new object each time.
+	MatchMedia(query string) (MediaQueryList, error)
+	Scroll(options idl.Optional[idl.Any], y idl.Optional[idl.Any]) error
+	ScrollTo(options idl.Optional[idl.Any], y idl.Optional[idl.Any]) error
+	ScrollBy(options idl.Optional[idl.Any], y idl.Optional[idl.Any]) error
+	RequestIdleCallback(callback IdleRequestCallback, options idl.Optional[idl.Any]) (uint32, error)
+	CancelIdleCallback(handle uint32) error
 	ReportError(e idl.Any) error
 	Btoa(data string) (string, error)
 	Atob(data string) (string, error)
@@ -2521,4 +2565,105 @@ type CSSStyleProperties interface {
 	CSSStyleDeclaration
 	CssFloat() string
 	SetCssFloat(value string) error
+}
+
+// DOMRectReadOnly is an interface.
+type DOMRectReadOnly interface {
+	idl.Object
+	X() float64
+	Y() float64
+	Width() float64
+	Height() float64
+	Top() float64
+	Right() float64
+	Bottom() float64
+	Left() float64
+}
+
+// DOMRectReadOnlyStatics has the constructors and static members of DOMRectReadOnly.
+type DOMRectReadOnlyStatics interface {
+	New(x float64, y float64, width float64, height float64) (DOMRectReadOnly, error)
+}
+
+// DOMRect is an interface.
+type DOMRect interface {
+	DOMRectReadOnly
+	SetX(value float64) error
+	SetY(value float64) error
+	SetWidth(value float64) error
+	SetHeight(value float64) error
+}
+
+// DOMRectStatics has the constructors and static members of DOMRect.
+type DOMRectStatics interface {
+	New(x float64, y float64, width float64, height float64) (DOMRect, error)
+}
+
+// Screen is an interface.
+type Screen interface {
+	idl.Object
+	AvailWidth() int32
+	AvailHeight() int32
+	Width() int32
+	Height() int32
+	ColorDepth() uint32
+	PixelDepth() uint32
+}
+
+// MediaQueryList is an interface.
+type MediaQueryList interface {
+	EventTarget
+	Media() string
+	Matches() bool
+	AddListener(callback EventListener) error
+	RemoveListener(callback EventListener) error
+}
+
+// IdleRequestCallback is a script function. A nil this is undefined.
+type IdleRequestCallback interface {
+	Call(this idl.Any, deadline idl.Any) error
+}
+
+// IntersectionObserverCallback is a script function. A nil this is undefined.
+type IntersectionObserverCallback interface {
+	Call(this idl.Any, entries []IntersectionObserverEntry, observer IntersectionObserver) error
+}
+
+// IntersectionObserver is an interface.
+type IntersectionObserver interface {
+	idl.Object
+	Observe(target Element) error
+	Unobserve(target Element) error
+	Disconnect() error
+	TakeRecords() ([]IntersectionObserverEntry, error)
+}
+
+// IntersectionObserverStatics has the constructors and static members of IntersectionObserver.
+type IntersectionObserverStatics interface {
+	New(callback IntersectionObserverCallback, options idl.Optional[idl.Any]) (IntersectionObserver, error)
+}
+
+// IntersectionObserverEntry is an interface.
+type IntersectionObserverEntry interface {
+	idl.Object
+	Time() float64
+	BoundingClientRect() DOMRectReadOnly
+	IntersectionRect() DOMRectReadOnly
+	RootBounds() DOMRectReadOnly
+	IsIntersecting() bool
+	IntersectionRatio() float64
+	Target() Element
+}
+
+// ResizeObserver is an interface.
+type ResizeObserver interface {
+	idl.Object
+	Observe(target Element, options idl.Optional[idl.Any]) error
+	Unobserve(target Element) error
+	Disconnect() error
+}
+
+// ResizeObserverStatics has the constructors and static members of ResizeObserver.
+type ResizeObserverStatics interface {
+	New(callback idl.Any) (ResizeObserver, error)
 }

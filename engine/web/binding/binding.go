@@ -17,7 +17,7 @@ func Install(rl *js.Realm) error {
 	if err := bind.InstallDOMException(rl); err != nil {
 		return err
 	}
-	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classImage, classAudio, classOption} {
+	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classImage, classAudio, classOption} {
 		if err := rl.Install(class); err != nil {
 			return err
 		}
@@ -171,6 +171,13 @@ var classURLSearchParams = &js.Class{Name: "URLSearchParams"}
 var classPerformance = &js.Class{Name: "Performance"}
 var classCSSStyleDeclaration = &js.Class{Name: "CSSStyleDeclaration"}
 var classCSSStyleProperties = &js.Class{Name: "CSSStyleProperties"}
+var classDOMRectReadOnly = &js.Class{Name: "DOMRectReadOnly"}
+var classDOMRect = &js.Class{Name: "DOMRect"}
+var classScreen = &js.Class{Name: "Screen"}
+var classMediaQueryList = &js.Class{Name: "MediaQueryList"}
+var classIntersectionObserver = &js.Class{Name: "IntersectionObserver"}
+var classIntersectionObserverEntry = &js.Class{Name: "IntersectionObserverEntry"}
+var classResizeObserver = &js.Class{Name: "ResizeObserver"}
 var classImage = &js.Class{Name: "Image"}
 var classAudio = &js.Class{Name: "Audio"}
 var classOption = &js.Class{Name: "Option"}
@@ -258,12 +265,15 @@ var toDOMTokenList bind.To[api.DOMTokenList]
 var toNamedNodeMap bind.To[api.NamedNodeMap]
 var toShadowRoot bind.To[api.ShadowRoot]
 var toNullableShadowRoot bind.To[api.ShadowRoot]
+var toLong bind.To[int32]
 var toHTMLSlotElement bind.To[api.HTMLSlotElement]
 var toNullableHTMLSlotElement bind.To[api.HTMLSlotElement]
 var toNullableAttr bind.To[api.Attr]
 var fromAttr bind.From[api.Attr]
 var fromElement bind.From[api.Element]
 var fromLong bind.From[int32]
+var toDOMRect bind.To[api.DOMRect]
+var toSequenceDOMRect bind.To[[]api.DOMRect]
 var fromShadowRootMode bind.From[api.ShadowRootMode]
 var fromSlotAssignmentMode bind.From[api.SlotAssignmentMode]
 var fromUnsignedShort bind.From[uint16]
@@ -273,7 +283,6 @@ var toNodeFilter bind.To[api.NodeFilter]
 var toNullableNodeFilter bind.To[api.NodeFilter]
 var toRadioNodeList bind.To[api.RadioNodeList]
 var toNullableEitherRadioNodeListOrElementEnd bind.To[any]
-var toLong bind.To[int32]
 var fromHTMLOptionElement bind.From[api.HTMLOptionElement]
 var fromHTMLOptGroupElement bind.From[api.HTMLOptGroupElement]
 var fromEitherHTMLOptionElementOrHTMLOptGroupElementEnd bind.From[any]
@@ -321,8 +330,11 @@ var toBarProp bind.To[api.BarProp]
 var toNavigator bind.To[api.Navigator]
 var toEitherEventOrUndefinedEnd bind.To[any]
 var toPerformance bind.To[api.Performance]
+var toScreen bind.To[api.Screen]
 var toStorage bind.To[api.Storage]
 var overloadsWindowAlert []bind.Overload
+var toMediaQueryList bind.To[api.MediaQueryList]
+var fromIdleRequestCallback bind.From[api.IdleRequestCallback]
 var fromFunction bind.From[api.Function]
 var fromEitherDOMStringOrFunctionEnd bind.From[any]
 var fromVoidFunction bind.From[api.VoidFunction]
@@ -357,6 +369,12 @@ var fromSequenceSequenceUSVString bind.From[[][]string]
 var fromRecordUSVStringToUSVString bind.From[[]idl.Pair[string, string]]
 var fromEitherSequenceSequenceUSVStringOrRecordUSVStringToUSVStringOrUSVStringEnd bind.From[any]
 var toSequenceUSVString bind.To[[]string]
+var toIntersectionObserverEntry bind.To[api.IntersectionObserverEntry]
+var toSequenceIntersectionObserverEntry bind.To[[]api.IntersectionObserverEntry]
+var toIntersectionObserver bind.To[api.IntersectionObserver]
+var fromIntersectionObserverCallback bind.From[api.IntersectionObserverCallback]
+var toDOMRectReadOnly bind.To[api.DOMRectReadOnly]
+var toNullableDOMRectReadOnly bind.To[api.DOMRectReadOnly]
 
 func fromEventInit(c *bind.Ctx, v js.Value) (x api.EventInit, err error) {
 	d, err := bind.Dictionary(c, v)
@@ -1655,6 +1673,31 @@ func writeCompositionEventInit(d *bind.OutDict, x *api.CompositionEventInit) {
 	bind.Put(d, "data", bind.ToDOMString, x.Data)
 }
 
+type idleRequestCallbackCallback struct{ bind.Fn }
+
+func (f idleRequestCallbackCallback) Call(this idl.Any, a0 idl.Any) error {
+	return f.Invoke(Classes, "", this, func(c *bind.Ctx) (vs []js.Value, err error) {
+		if err = bind.AddArg(c, &vs, 0, toAny, a0); err != nil {
+			return vs, err
+		}
+		return vs, nil
+	}, bind.NoResult)
+}
+
+type intersectionObserverCallbackCallback struct{ bind.Fn }
+
+func (f intersectionObserverCallbackCallback) Call(this idl.Any, a0 []api.IntersectionObserverEntry, a1 api.IntersectionObserver) error {
+	return f.Invoke(Classes, "", this, func(c *bind.Ctx) (vs []js.Value, err error) {
+		if err = bind.AddArg(c, &vs, 0, toSequenceIntersectionObserverEntry, a0); err != nil {
+			return vs, err
+		}
+		if err = bind.AddArg(c, &vs, 1, toIntersectionObserver, a1); err != nil {
+			return vs, err
+		}
+		return vs, nil
+	}, bind.NoResult)
+}
+
 func init() {
 	toEventTarget = bind.ToInterface[api.EventTarget](Classes)
 	toNullableEventTarget = bind.ToNullable(toEventTarget)
@@ -1753,12 +1796,15 @@ func init() {
 	toNamedNodeMap = bind.ToInterface[api.NamedNodeMap](Classes)
 	toShadowRoot = bind.ToInterface[api.ShadowRoot](Classes)
 	toNullableShadowRoot = bind.ToNullable(toShadowRoot)
+	toLong = bind.ToInt[int32]
 	toHTMLSlotElement = bind.ToInterface[api.HTMLSlotElement](Classes)
 	toNullableHTMLSlotElement = bind.ToNullable(toHTMLSlotElement)
 	toNullableAttr = bind.ToNullable(toAttr)
 	fromAttr = bind.Interface[api.Attr](classAttr)
 	fromElement = bind.Interface[api.Element](classElement)
 	fromLong = bind.Int[int32]
+	toDOMRect = bind.ToInterface[api.DOMRect](Classes)
+	toSequenceDOMRect = bind.ToSequence(toDOMRect)
 	fromShadowRootMode = bind.Enum("ShadowRootMode", api.ShadowRootModeOpen, api.ShadowRootModeClosed)
 	fromSlotAssignmentMode = bind.Enum("SlotAssignmentMode", api.SlotAssignmentModeManual, api.SlotAssignmentModeNamed)
 	fromUnsignedShort = bind.Int[uint16]
@@ -1770,7 +1816,6 @@ func init() {
 	toNullableEitherRadioNodeListOrElementEnd = bind.ToUnion(bind.CaseOf[api.RadioNodeList](bind.Test{Classes: []*js.Class{classRadioNodeList}}, nil, toRadioNodeList),
 		bind.CaseOf[api.Element](bind.Test{Classes: []*js.Class{classElement}}, nil, toElement),
 	)
-	toLong = bind.ToInt[int32]
 	fromHTMLOptionElement = bind.Interface[api.HTMLOptionElement](classHTMLOptionElement)
 	fromHTMLOptGroupElement = bind.Interface[api.HTMLOptGroupElement](classHTMLOptGroupElement)
 	fromEitherHTMLOptionElementOrHTMLOptGroupElementEnd = bind.Union(false, bind.CaseOf[api.HTMLOptionElement](bind.Test{Classes: []*js.Class{classHTMLOptionElement}}, fromHTMLOptionElement, nil),
@@ -1839,11 +1884,14 @@ func init() {
 		bind.CaseOf[idl.Undefined](bind.Test{Kind: bind.KUndefined}, nil, bind.ToUndefined),
 	)
 	toPerformance = bind.ToInterface[api.Performance](Classes)
+	toScreen = bind.ToInterface[api.Screen](Classes)
 	toStorage = bind.ToInterface[api.Storage](Classes)
 	overloadsWindowAlert = []bind.Overload{
 		{Args: []bind.Test{}, Required: 0, Variadic: false},
 		{Args: []bind.Test{bind.Test{Kind: bind.KString}}, Required: 1, Variadic: false},
 	}
+	toMediaQueryList = bind.ToInterface[api.MediaQueryList](Classes)
+	fromIdleRequestCallback = bind.Callback(func(f bind.Fn) api.IdleRequestCallback { return idleRequestCallbackCallback{f} })
 	fromFunction = bind.Callback(func(f bind.Fn) api.Function { return functionCallback{f} })
 	fromEitherDOMStringOrFunctionEnd = bind.Union(false, bind.CaseOf[string](bind.Test{Kind: bind.KString}, bind.DOMString, nil),
 		bind.CaseOf[api.Function](bind.Test{Kind: bind.KCallback}, fromFunction, nil),
@@ -1885,6 +1933,12 @@ func init() {
 		bind.CaseOf[string](bind.Test{Kind: bind.KString}, bind.USVString, nil),
 	)
 	toSequenceUSVString = bind.ToSequence(bind.ToDOMString)
+	toIntersectionObserverEntry = bind.ToInterface[api.IntersectionObserverEntry](Classes)
+	toSequenceIntersectionObserverEntry = bind.ToSequence(toIntersectionObserverEntry)
+	toIntersectionObserver = bind.ToInterface[api.IntersectionObserver](Classes)
+	fromIntersectionObserverCallback = bind.Callback(func(f bind.Fn) api.IntersectionObserverCallback { return intersectionObserverCallbackCallback{f} })
+	toDOMRectReadOnly = bind.ToInterface[api.DOMRectReadOnly](Classes)
+	toNullableDOMRectReadOnly = bind.ToNullable(toDOMRectReadOnly)
 
 	Classes["Event"] = classEvent
 	classEvent.Exposed = []string{"*"}
@@ -2625,6 +2679,9 @@ func init() {
 		{Name: "applets", Get: bind.Method(classDocument, "applets", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			return bind.Once(c, "applets", self.Applets, toHTMLCollection)
 		})},
+		{Name: "scrollingElement", Get: bind.Method(classDocument, "scrollingElement", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
+			return toNullableElement(c, self.ScrollingElement())
+		})},
 		{Name: "customElementRegistry", Get: bind.Method(classDocument, "customElementRegistry", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			return toNullableCustomElementRegistry(c, self.CustomElementRegistry())
 		})},
@@ -3042,6 +3099,21 @@ func init() {
 		{Name: "clear", Length: 0, Call: bind.Method(classDocument, "clear", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			return js.Value{}, self.Clear()
 		})},
+		{Name: "elementFromPoint", Length: 2, Call: bind.Method(classDocument, "elementFromPoint", 2, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.Double)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.Arg(c, 1, bind.Double)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.ElementFromPoint(a0, a1)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableElement(c, r)
+		})},
 		{Name: "getElementById", Length: 1, Call: bind.Method(classDocument, "getElementById", 1, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.DOMString)
 			if err != nil {
@@ -3377,6 +3449,26 @@ func init() {
 			}
 			return js.Value{}, self.SetOuterHTML(v)
 		})},
+		{Name: "scrollTop", Get: bind.Method(classElement, "scrollTop", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) { return bind.ToDouble(c, self.ScrollTop()) }), Set: bind.Method(classElement, "scrollTop", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.UnrestrictedDouble)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetScrollTop(v)
+		})},
+		{Name: "scrollLeft", Get: bind.Method(classElement, "scrollLeft", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) { return bind.ToDouble(c, self.ScrollLeft()) }), Set: bind.Method(classElement, "scrollLeft", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.UnrestrictedDouble)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetScrollLeft(v)
+		})},
+		{Name: "scrollWidth", Get: bind.Method(classElement, "scrollWidth", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) { return toLong(c, self.ScrollWidth()) })},
+		{Name: "scrollHeight", Get: bind.Method(classElement, "scrollHeight", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) { return toLong(c, self.ScrollHeight()) })},
+		{Name: "clientTop", Get: bind.Method(classElement, "clientTop", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) { return toLong(c, self.ClientTop()) })},
+		{Name: "clientLeft", Get: bind.Method(classElement, "clientLeft", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) { return toLong(c, self.ClientLeft()) })},
+		{Name: "clientWidth", Get: bind.Method(classElement, "clientWidth", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) { return toLong(c, self.ClientWidth()) })},
+		{Name: "clientHeight", Get: bind.Method(classElement, "clientHeight", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) { return toLong(c, self.ClientHeight()) })},
 		{Name: "children", Get: bind.Method(classElement, "children", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
 			return bind.Once(c, "children", self.Children, toHTMLCollection)
 		})},
@@ -3779,6 +3871,60 @@ func init() {
 				return js.Value{}, err
 			}
 			return bind.ToBoolean(c, r)
+		})},
+		{Name: "getClientRects", Length: 0, Call: bind.Method(classElement, "getClientRects", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			r, err := self.GetClientRects()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toSequenceDOMRect(c, r)
+		})},
+		{Name: "getBoundingClientRect", Length: 0, Call: bind.Method(classElement, "getBoundingClientRect", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			r, err := self.GetBoundingClientRect()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toDOMRect(c, r)
+		})},
+		{Name: "scrollIntoView", Length: 0, Call: bind.Method(classElement, "scrollIntoView", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			a0, err := bind.OptArg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.ScrollIntoView(a0)
+		})},
+		{Name: "scroll", Length: 0, Call: bind.Method(classElement, "scroll", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			a0, err := bind.OptArg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.Scroll(a0, a1)
+		})},
+		{Name: "scrollTo", Length: 0, Call: bind.Method(classElement, "scrollTo", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			a0, err := bind.OptArg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.ScrollTo(a0, a1)
+		})},
+		{Name: "scrollBy", Length: 0, Call: bind.Method(classElement, "scrollBy", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			a0, err := bind.OptArg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.ScrollBy(a0, a1)
 		})},
 		{Name: "prepend", Length: 0, Call: bind.Method(classElement, "prepend", 0, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
 			a0, err := bind.RestArgs(c, 0, fromEitherNodeOrDOMStringEnd)
@@ -4838,6 +4984,13 @@ func init() {
 		{Name: "autocapitalize", Get: bind.Method(classHTMLElement, "autocapitalize", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
 			return bind.ToDOMString(c, self.Autocapitalize())
 		}), Set: bind.ReflectSetter(classHTMLElement, "autocapitalize", bind.CEReactions, bind.Reflected{Attr: "autocapitalize", Kind: bind.ReflectString})},
+		{Name: "offsetParent", Get: bind.Method(classHTMLElement, "offsetParent", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
+			return toNullableElement(c, self.OffsetParent())
+		})},
+		{Name: "offsetTop", Get: bind.Method(classHTMLElement, "offsetTop", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) { return toLong(c, self.OffsetTop()) })},
+		{Name: "offsetLeft", Get: bind.Method(classHTMLElement, "offsetLeft", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) { return toLong(c, self.OffsetLeft()) })},
+		{Name: "offsetWidth", Get: bind.Method(classHTMLElement, "offsetWidth", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) { return toLong(c, self.OffsetWidth()) })},
+		{Name: "offsetHeight", Get: bind.Method(classHTMLElement, "offsetHeight", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) { return toLong(c, self.OffsetHeight()) })},
 		bind.EventHandler(classHTMLElement, "onabort", 0),
 		bind.EventHandler(classHTMLElement, "onauxclick", 0),
 		bind.EventHandler(classHTMLElement, "onbeforeinput", 0),
@@ -7300,6 +7453,20 @@ func init() {
 			return toEitherEventOrUndefinedEnd(c, self.Event())
 		}), Set: bind.Replace(classWindow, "event")},
 		{Name: "performance", Get: bind.Method(classWindow, "performance", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return toPerformance(c, self.Performance()) }), Set: bind.Replace(classWindow, "performance")},
+		{Name: "screen", Get: bind.Method(classWindow, "screen", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
+			return bind.Once(c, "screen", self.Screen, toScreen)
+		}), Set: bind.Replace(classWindow, "screen")},
+		{Name: "innerWidth", Get: bind.Method(classWindow, "innerWidth", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return toLong(c, self.InnerWidth()) }), Set: bind.Replace(classWindow, "innerWidth")},
+		{Name: "innerHeight", Get: bind.Method(classWindow, "innerHeight", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return toLong(c, self.InnerHeight()) }), Set: bind.Replace(classWindow, "innerHeight")},
+		{Name: "outerWidth", Get: bind.Method(classWindow, "outerWidth", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return toLong(c, self.OuterWidth()) }), Set: bind.Replace(classWindow, "outerWidth")},
+		{Name: "outerHeight", Get: bind.Method(classWindow, "outerHeight", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return toLong(c, self.OuterHeight()) }), Set: bind.Replace(classWindow, "outerHeight")},
+		{Name: "scrollX", Get: bind.Method(classWindow, "scrollX", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return bind.ToDouble(c, self.ScrollX()) }), Set: bind.Replace(classWindow, "scrollX")},
+		{Name: "scrollY", Get: bind.Method(classWindow, "scrollY", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return bind.ToDouble(c, self.ScrollY()) }), Set: bind.Replace(classWindow, "scrollY")},
+		{Name: "pageXOffset", Get: bind.Method(classWindow, "pageXOffset", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return bind.ToDouble(c, self.PageXOffset()) }), Set: bind.Replace(classWindow, "pageXOffset")},
+		{Name: "pageYOffset", Get: bind.Method(classWindow, "pageYOffset", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return bind.ToDouble(c, self.PageYOffset()) }), Set: bind.Replace(classWindow, "pageYOffset")},
+		{Name: "screenX", Get: bind.Method(classWindow, "screenX", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return toLong(c, self.ScreenX()) }), Set: bind.Replace(classWindow, "screenX")},
+		{Name: "screenY", Get: bind.Method(classWindow, "screenY", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return toLong(c, self.ScreenY()) }), Set: bind.Replace(classWindow, "screenY")},
+		{Name: "devicePixelRatio", Get: bind.Method(classWindow, "devicePixelRatio", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return bind.ToDouble(c, self.DevicePixelRatio()) }), Set: bind.Replace(classWindow, "devicePixelRatio")},
 		bind.EventHandler(classWindow, "onabort", 0),
 		bind.EventHandler(classWindow, "onauxclick", 0),
 		bind.EventHandler(classWindow, "onbeforeinput", 0),
@@ -7499,6 +7666,72 @@ func init() {
 				return js.Value{}, err
 			}
 			return toCSSStyleProperties(c, r)
+		})},
+		{Name: "matchMedia", Length: 1, Call: bind.Method(classWindow, "matchMedia", 1, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.MatchMedia(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toMediaQueryList(c, r)
+		})},
+		{Name: "scroll", Length: 0, Call: bind.Method(classWindow, "scroll", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
+			a0, err := bind.OptArg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.Scroll(a0, a1)
+		})},
+		{Name: "scrollTo", Length: 0, Call: bind.Method(classWindow, "scrollTo", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
+			a0, err := bind.OptArg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.ScrollTo(a0, a1)
+		})},
+		{Name: "scrollBy", Length: 0, Call: bind.Method(classWindow, "scrollBy", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
+			a0, err := bind.OptArg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.ScrollBy(a0, a1)
+		})},
+		{Name: "requestIdleCallback", Length: 1, Call: bind.Method(classWindow, "requestIdleCallback", 1, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromIdleRequestCallback)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.RequestIdleCallback(a0, a1)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toUnsignedLong(c, r)
+		})},
+		{Name: "cancelIdleCallback", Length: 1, Call: bind.Method(classWindow, "cancelIdleCallback", 1, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.CancelIdleCallback(a0)
 		})},
 		{Name: "reportError", Length: 1, Call: bind.Method(classWindow, "reportError", 1, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.Any)
@@ -9230,4 +9463,226 @@ func init() {
 			return js.Value{}, self.SetCssFloat(v)
 		})},
 	}...)
+
+	Classes["DOMRectReadOnly"] = classDOMRectReadOnly
+	classDOMRectReadOnly.Exposed = []string{"*"}
+	classDOMRectReadOnly.New = bind.Constructor("DOMRectReadOnly", 0, 0, func(c *bind.Ctx, self api.DOMRectReadOnlyStatics) (idl.Object, error) {
+		a0, err := bind.DefArg[float64](c, 0, bind.UnrestrictedDouble, 0)
+		if err != nil {
+			return nil, err
+		}
+		a1, err := bind.DefArg[float64](c, 1, bind.UnrestrictedDouble, 0)
+		if err != nil {
+			return nil, err
+		}
+		a2, err := bind.DefArg[float64](c, 2, bind.UnrestrictedDouble, 0)
+		if err != nil {
+			return nil, err
+		}
+		a3, err := bind.DefArg[float64](c, 3, bind.UnrestrictedDouble, 0)
+		if err != nil {
+			return nil, err
+		}
+		return self.New(a0, a1, a2, a3)
+	})
+	classDOMRectReadOnly.Members = append(classDOMRectReadOnly.Members, []*js.Member{
+		{Name: "x", Get: bind.Method(classDOMRectReadOnly, "x", 0, 0, func(c *bind.Ctx, self api.DOMRectReadOnly) (js.Value, error) { return bind.ToDouble(c, self.X()) })},
+		{Name: "y", Get: bind.Method(classDOMRectReadOnly, "y", 0, 0, func(c *bind.Ctx, self api.DOMRectReadOnly) (js.Value, error) { return bind.ToDouble(c, self.Y()) })},
+		{Name: "width", Get: bind.Method(classDOMRectReadOnly, "width", 0, 0, func(c *bind.Ctx, self api.DOMRectReadOnly) (js.Value, error) { return bind.ToDouble(c, self.Width()) })},
+		{Name: "height", Get: bind.Method(classDOMRectReadOnly, "height", 0, 0, func(c *bind.Ctx, self api.DOMRectReadOnly) (js.Value, error) { return bind.ToDouble(c, self.Height()) })},
+		{Name: "top", Get: bind.Method(classDOMRectReadOnly, "top", 0, 0, func(c *bind.Ctx, self api.DOMRectReadOnly) (js.Value, error) { return bind.ToDouble(c, self.Top()) })},
+		{Name: "right", Get: bind.Method(classDOMRectReadOnly, "right", 0, 0, func(c *bind.Ctx, self api.DOMRectReadOnly) (js.Value, error) { return bind.ToDouble(c, self.Right()) })},
+		{Name: "bottom", Get: bind.Method(classDOMRectReadOnly, "bottom", 0, 0, func(c *bind.Ctx, self api.DOMRectReadOnly) (js.Value, error) { return bind.ToDouble(c, self.Bottom()) })},
+		{Name: "left", Get: bind.Method(classDOMRectReadOnly, "left", 0, 0, func(c *bind.Ctx, self api.DOMRectReadOnly) (js.Value, error) { return bind.ToDouble(c, self.Left()) })},
+	}...)
+	classDOMRectReadOnly.Length = 0
+
+	Classes["DOMRect"] = classDOMRect
+	classDOMRect.Exposed = []string{"*"}
+	classDOMRect.Parent = classDOMRectReadOnly
+	classDOMRect.New = bind.Constructor("DOMRect", 0, 0, func(c *bind.Ctx, self api.DOMRectStatics) (idl.Object, error) {
+		a0, err := bind.DefArg[float64](c, 0, bind.UnrestrictedDouble, 0)
+		if err != nil {
+			return nil, err
+		}
+		a1, err := bind.DefArg[float64](c, 1, bind.UnrestrictedDouble, 0)
+		if err != nil {
+			return nil, err
+		}
+		a2, err := bind.DefArg[float64](c, 2, bind.UnrestrictedDouble, 0)
+		if err != nil {
+			return nil, err
+		}
+		a3, err := bind.DefArg[float64](c, 3, bind.UnrestrictedDouble, 0)
+		if err != nil {
+			return nil, err
+		}
+		return self.New(a0, a1, a2, a3)
+	})
+	classDOMRect.Members = append(classDOMRect.Members, []*js.Member{
+		{Name: "x", Get: bind.Method(classDOMRect, "x", 0, 0, func(c *bind.Ctx, self api.DOMRect) (js.Value, error) { return bind.ToDouble(c, self.X()) }), Set: bind.Method(classDOMRect, "x", 0, 0, func(c *bind.Ctx, self api.DOMRect) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.UnrestrictedDouble)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetX(v)
+		})},
+		{Name: "y", Get: bind.Method(classDOMRect, "y", 0, 0, func(c *bind.Ctx, self api.DOMRect) (js.Value, error) { return bind.ToDouble(c, self.Y()) }), Set: bind.Method(classDOMRect, "y", 0, 0, func(c *bind.Ctx, self api.DOMRect) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.UnrestrictedDouble)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetY(v)
+		})},
+		{Name: "width", Get: bind.Method(classDOMRect, "width", 0, 0, func(c *bind.Ctx, self api.DOMRect) (js.Value, error) { return bind.ToDouble(c, self.Width()) }), Set: bind.Method(classDOMRect, "width", 0, 0, func(c *bind.Ctx, self api.DOMRect) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.UnrestrictedDouble)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetWidth(v)
+		})},
+		{Name: "height", Get: bind.Method(classDOMRect, "height", 0, 0, func(c *bind.Ctx, self api.DOMRect) (js.Value, error) { return bind.ToDouble(c, self.Height()) }), Set: bind.Method(classDOMRect, "height", 0, 0, func(c *bind.Ctx, self api.DOMRect) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.UnrestrictedDouble)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetHeight(v)
+		})},
+	}...)
+	classDOMRect.Length = 0
+
+	Classes["Screen"] = classScreen
+	classScreen.Exposed = []string{"Window"}
+	classScreen.Members = append(classScreen.Members, []*js.Member{
+		{Name: "availWidth", Get: bind.Method(classScreen, "availWidth", 0, 0, func(c *bind.Ctx, self api.Screen) (js.Value, error) { return toLong(c, self.AvailWidth()) })},
+		{Name: "availHeight", Get: bind.Method(classScreen, "availHeight", 0, 0, func(c *bind.Ctx, self api.Screen) (js.Value, error) { return toLong(c, self.AvailHeight()) })},
+		{Name: "width", Get: bind.Method(classScreen, "width", 0, 0, func(c *bind.Ctx, self api.Screen) (js.Value, error) { return toLong(c, self.Width()) })},
+		{Name: "height", Get: bind.Method(classScreen, "height", 0, 0, func(c *bind.Ctx, self api.Screen) (js.Value, error) { return toLong(c, self.Height()) })},
+		{Name: "colorDepth", Get: bind.Method(classScreen, "colorDepth", 0, 0, func(c *bind.Ctx, self api.Screen) (js.Value, error) { return toUnsignedLong(c, self.ColorDepth()) })},
+		{Name: "pixelDepth", Get: bind.Method(classScreen, "pixelDepth", 0, 0, func(c *bind.Ctx, self api.Screen) (js.Value, error) { return toUnsignedLong(c, self.PixelDepth()) })},
+	}...)
+
+	Classes["MediaQueryList"] = classMediaQueryList
+	classMediaQueryList.Exposed = []string{"Window"}
+	classMediaQueryList.Parent = classEventTarget
+	classMediaQueryList.Members = append(classMediaQueryList.Members, []*js.Member{
+		{Name: "media", Get: bind.Method(classMediaQueryList, "media", 0, 0, func(c *bind.Ctx, self api.MediaQueryList) (js.Value, error) { return bind.ToDOMString(c, self.Media()) })},
+		{Name: "matches", Get: bind.Method(classMediaQueryList, "matches", 0, 0, func(c *bind.Ctx, self api.MediaQueryList) (js.Value, error) { return bind.ToBoolean(c, self.Matches()) })},
+		bind.EventHandler(classMediaQueryList, "onchange", 0),
+		{Name: "addListener", Length: 1, Call: bind.Method(classMediaQueryList, "addListener", 1, 0, func(c *bind.Ctx, self api.MediaQueryList) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNullableEventListener)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.AddListener(a0)
+		})},
+		{Name: "removeListener", Length: 1, Call: bind.Method(classMediaQueryList, "removeListener", 1, 0, func(c *bind.Ctx, self api.MediaQueryList) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNullableEventListener)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.RemoveListener(a0)
+		})},
+	}...)
+
+	Classes["IntersectionObserver"] = classIntersectionObserver
+	classIntersectionObserver.Exposed = []string{"Window"}
+	classIntersectionObserver.New = bind.Constructor("IntersectionObserver", 1, 0, func(c *bind.Ctx, self api.IntersectionObserverStatics) (idl.Object, error) {
+		a0, err := bind.Arg(c, 0, fromIntersectionObserverCallback)
+		if err != nil {
+			return nil, err
+		}
+		a1, err := bind.OptArg(c, 1, bind.Any)
+		if err != nil {
+			return nil, err
+		}
+		return self.New(a0, a1)
+	})
+	classIntersectionObserver.Members = append(classIntersectionObserver.Members, []*js.Member{
+		{Name: "observe", Length: 1, Call: bind.Method(classIntersectionObserver, "observe", 1, 0, func(c *bind.Ctx, self api.IntersectionObserver) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.Observe(a0)
+		})},
+		{Name: "unobserve", Length: 1, Call: bind.Method(classIntersectionObserver, "unobserve", 1, 0, func(c *bind.Ctx, self api.IntersectionObserver) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.Unobserve(a0)
+		})},
+		{Name: "disconnect", Length: 0, Call: bind.Method(classIntersectionObserver, "disconnect", 0, 0, func(c *bind.Ctx, self api.IntersectionObserver) (js.Value, error) {
+			return js.Value{}, self.Disconnect()
+		})},
+		{Name: "takeRecords", Length: 0, Call: bind.Method(classIntersectionObserver, "takeRecords", 0, 0, func(c *bind.Ctx, self api.IntersectionObserver) (js.Value, error) {
+			r, err := self.TakeRecords()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toSequenceIntersectionObserverEntry(c, r)
+		})},
+	}...)
+	classIntersectionObserver.Length = 1
+
+	Classes["IntersectionObserverEntry"] = classIntersectionObserverEntry
+	classIntersectionObserverEntry.Exposed = []string{"Window"}
+	classIntersectionObserverEntry.Members = append(classIntersectionObserverEntry.Members, []*js.Member{
+		{Name: "time", Get: bind.Method(classIntersectionObserverEntry, "time", 0, 0, func(c *bind.Ctx, self api.IntersectionObserverEntry) (js.Value, error) {
+			return bind.ToDouble(c, self.Time())
+		})},
+		{Name: "boundingClientRect", Get: bind.Method(classIntersectionObserverEntry, "boundingClientRect", 0, 0, func(c *bind.Ctx, self api.IntersectionObserverEntry) (js.Value, error) {
+			return toDOMRectReadOnly(c, self.BoundingClientRect())
+		})},
+		{Name: "intersectionRect", Get: bind.Method(classIntersectionObserverEntry, "intersectionRect", 0, 0, func(c *bind.Ctx, self api.IntersectionObserverEntry) (js.Value, error) {
+			return toDOMRectReadOnly(c, self.IntersectionRect())
+		})},
+		{Name: "rootBounds", Get: bind.Method(classIntersectionObserverEntry, "rootBounds", 0, 0, func(c *bind.Ctx, self api.IntersectionObserverEntry) (js.Value, error) {
+			return toNullableDOMRectReadOnly(c, self.RootBounds())
+		})},
+		{Name: "isIntersecting", Get: bind.Method(classIntersectionObserverEntry, "isIntersecting", 0, 0, func(c *bind.Ctx, self api.IntersectionObserverEntry) (js.Value, error) {
+			return bind.ToBoolean(c, self.IsIntersecting())
+		})},
+		{Name: "intersectionRatio", Get: bind.Method(classIntersectionObserverEntry, "intersectionRatio", 0, 0, func(c *bind.Ctx, self api.IntersectionObserverEntry) (js.Value, error) {
+			return bind.ToDouble(c, self.IntersectionRatio())
+		})},
+		{Name: "target", Get: bind.Method(classIntersectionObserverEntry, "target", 0, 0, func(c *bind.Ctx, self api.IntersectionObserverEntry) (js.Value, error) {
+			return toElement(c, self.Target())
+		})},
+	}...)
+
+	Classes["ResizeObserver"] = classResizeObserver
+	classResizeObserver.Exposed = []string{"Window"}
+	classResizeObserver.New = bind.Constructor("ResizeObserver", 1, 0, func(c *bind.Ctx, self api.ResizeObserverStatics) (idl.Object, error) {
+		a0, err := bind.Arg(c, 0, bind.Any)
+		if err != nil {
+			return nil, err
+		}
+		return self.New(a0)
+	})
+	classResizeObserver.Members = append(classResizeObserver.Members, []*js.Member{
+		{Name: "observe", Length: 1, Call: bind.Method(classResizeObserver, "observe", 1, 0, func(c *bind.Ctx, self api.ResizeObserver) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.Observe(a0, a1)
+		})},
+		{Name: "unobserve", Length: 1, Call: bind.Method(classResizeObserver, "unobserve", 1, 0, func(c *bind.Ctx, self api.ResizeObserver) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.Unobserve(a0)
+		})},
+		{Name: "disconnect", Length: 0, Call: bind.Method(classResizeObserver, "disconnect", 0, 0, func(c *bind.Ctx, self api.ResizeObserver) (js.Value, error) {
+			return js.Value{}, self.Disconnect()
+		})},
+	}...)
+	classResizeObserver.Length = 1
 }

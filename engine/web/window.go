@@ -101,6 +101,7 @@ func (w *Window) statics() map[string]any {
 		"StaticRange": staticRanges{w}, "HTMLImageElement": images{w}, "HTMLAudioElement": audios{w},
 		"HTMLOptionElement": options{w}, "HTMLScriptElement": scripts{}, "DOMParser": domParsers{w},
 		"XMLSerializer": serializers{}, "URL": urls{}, "URLSearchParams": searchParams{}, "CustomElementRegistry": registries{w},
+		"DOMRect": rects{}, "DOMRectReadOnly": fixedRects{}, "IntersectionObserver": intersectionObservers{w}, "ResizeObserver": resizeObservers{},
 	}
 	w.eventStatics(m)
 	return m
@@ -695,9 +696,9 @@ func (p *windowNames) find(name string) (out []*dom.Node) {
 }
 
 var windowNamesClass = &js.Class{Name: "WindowProperties", Exotic: &js.Exotic{
-	HiddenNames: true,
-	Names:       func(any) []string { return nil },
-	HasKey:      func(o any, name string) bool { return len(o.(*windowNames).find(name)) > 0 },
+	HiddenNames: true, WritableNames: true,
+	Names:  func(any) []string { return nil },
+	HasKey: func(o any, name string) bool { return len(o.(*windowNames).find(name)) > 0 },
 	Named: func(rl *js.Realm, o any, name string) (js.Value, error) {
 		p := o.(*windowNames)
 		list := p.find(name)
