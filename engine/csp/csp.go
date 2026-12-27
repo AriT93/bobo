@@ -1,6 +1,6 @@
 // Package csp reads content security policies and answers whether they allow a
 // request, an inline script or eval. It has what a page without a renderer
-// needs: no reports, no sandbox directive and no hashes for external scripts.
+// needs: no reports and no hashes for external scripts.
 package csp
 
 import (

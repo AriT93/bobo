@@ -9,7 +9,8 @@ list.Allows(csp.Request{URL: u, Self: page, Destination: "script", Nonce: n})
 list.Inline("script-src-elem", nonce, source)
 ```
 
-The broker uses it for requests and `engine/web` for the rest.
+The broker uses it for requests and `engine/web` for the rest. `MayFrame` judges
+`frame-ancestors` and `X-Frame-Options`, and `Sandbox` is the restrictions of the
+`sandbox` directive and attribute.
 
-Not here: reports, `sandbox`, `frame-ancestors`, report-only policies and
-hashes for external scripts.
+Not here: reports, report-only policies and hashes for external scripts.
