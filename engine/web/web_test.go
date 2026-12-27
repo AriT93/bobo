@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
 )
 
@@ -70,7 +69,7 @@ type options_ struct {
 	limit    time.Duration
 	policies []string
 	kind     string
-	layout   func(*dom.Document) Layout
+	layout   func(LayoutContext) Layout
 }
 
 type page struct {

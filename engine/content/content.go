@@ -19,6 +19,7 @@ import (
 
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/js"
+	"github.com/AriT93/bobo/engine/layout"
 	"github.com/AriT93/bobo/engine/sandbox"
 	"github.com/AriT93/bobo/engine/wasm"
 	"github.com/AriT93/bobo/engine/web"
@@ -45,6 +46,8 @@ func (l Limits) Args() []string {
 
 // NoSandbox is the argument that lets the process run without isolation.
 const NoSandbox = "-no-sandbox"
+
+const viewWidth, viewHeight = 1280, 2000
 
 const maxSource = 16 << 20
 
@@ -126,6 +129,8 @@ func (p *page) start(l Limits) (err error) {
 		},
 		Loop:  js.LoopOptions{TaskLimit: l.Task, Prefer: []js.Source{js.SourceUser}},
 		Setup: p.setup(l),
+		// The size that bobo's Chrome backend gives its pages.
+		Layout: web.Rendered(layout.Options{Width: viewWidth, Height: viewHeight}),
 	})
 	if err != nil {
 		return err

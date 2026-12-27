@@ -184,6 +184,12 @@ func (w *Window) focus(n *dom.Node) {
 		return
 	}
 	d.focused = nil
+	changed := func(at *dom.Node) {
+		if at != nil {
+			at.Changed()
+		}
+	}
+	changed(old)
 	send := func(at *dom.Node, name string, bubbles bool, related *dom.Node) {
 		if at == nil {
 			return
@@ -201,6 +207,7 @@ func (w *Window) focus(n *dom.Node) {
 		return // a listener moved it
 	}
 	d.focused = n
+	changed(n)
 	send(n, "focus", false, old)
 	send(n, "focusin", true, old)
 }
@@ -490,6 +497,7 @@ func (n *node) ShowModal() error {
 	}
 	n.set("open", "")
 	n.state().modal = true
+	n.n.Changed()
 	return nil
 }
 func (n *node) Close(v idl.Optional[string]) error {
@@ -498,6 +506,7 @@ func (n *node) Close(v idl.Optional[string]) error {
 	}
 	n.n.RemoveAttributeNS("", "open")
 	n.state().modal = false
+	n.n.Changed()
 	if v.Set {
 		n.state().value = v.Value
 	}

@@ -17,7 +17,7 @@ func Install(rl *js.Realm) error {
 	if err := bind.InstallDOMException(rl); err != nil {
 		return err
 	}
-	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classSelection, classImage, classAudio, classOption} {
+	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classSelection, classImage, classAudio, classOption} {
 		if err := rl.Install(class); err != nil {
 			return err
 		}
@@ -175,6 +175,7 @@ var classDOMRectReadOnly = &js.Class{Name: "DOMRectReadOnly"}
 var classDOMRect = &js.Class{Name: "DOMRect"}
 var classScreen = &js.Class{Name: "Screen"}
 var classMediaQueryList = &js.Class{Name: "MediaQueryList"}
+var classMediaQueryListEvent = &js.Class{Name: "MediaQueryListEvent"}
 var classIntersectionObserver = &js.Class{Name: "IntersectionObserver"}
 var classIntersectionObserverEntry = &js.Class{Name: "IntersectionObserverEntry"}
 var classResizeObserver = &js.Class{Name: "ResizeObserver"}
@@ -255,6 +256,7 @@ var toTreeWalker bind.To[api.TreeWalker]
 var overloadsDocumentOpen []bind.Overload
 var toSelection bind.To[api.Selection]
 var toNullableSelection bind.To[api.Selection]
+var toSequenceElement bind.To[[]api.Element]
 var fromEitherNodeOrDOMStringEnd bind.From[any]
 var toEitherElementOrHTMLCollectionEnd bind.To[any]
 var fromCustomElementRegistry bind.From[api.CustomElementRegistry]
@@ -320,7 +322,6 @@ var toHTMLOptionElement bind.To[api.HTMLOptionElement]
 var toNullableHTMLOptionElement bind.To[api.HTMLOptionElement]
 var overloadsHTMLSelectElementRemove []bind.Overload
 var toSequenceNode bind.To[[]api.Node]
-var toSequenceElement bind.To[[]api.Element]
 var fromText bind.From[api.Text]
 var fromEitherElementOrTextEnd bind.From[any]
 var fromCustomElementConstructor bind.From[api.CustomElementConstructor]
@@ -1676,6 +1677,78 @@ func writeCompositionEventInit(d *bind.OutDict, x *api.CompositionEventInit) {
 	bind.Put(d, "data", bind.ToDOMString, x.Data)
 }
 
+func fromCheckVisibilityOptions(c *bind.Ctx, v js.Value) (x api.CheckVisibilityOptions, err error) {
+	d, err := bind.Dictionary(c, v)
+	if err != nil {
+		return x, err
+	}
+	readCheckVisibilityOptions(d, &x)
+	return x, d.Err()
+}
+
+func readCheckVisibilityOptions(d *bind.Dict, x *api.CheckVisibilityOptions) {
+	if !bind.Member(d, "checkOpacity", bind.Boolean, &x.CheckOpacity) {
+		x.CheckOpacity = false
+	}
+	if !bind.Member(d, "checkVisibilityCSS", bind.Boolean, &x.CheckVisibilityCSS) {
+		x.CheckVisibilityCSS = false
+	}
+	if !bind.Member(d, "contentVisibilityAuto", bind.Boolean, &x.ContentVisibilityAuto) {
+		x.ContentVisibilityAuto = false
+	}
+	if !bind.Member(d, "opacityProperty", bind.Boolean, &x.OpacityProperty) {
+		x.OpacityProperty = false
+	}
+	if !bind.Member(d, "visibilityProperty", bind.Boolean, &x.VisibilityProperty) {
+		x.VisibilityProperty = false
+	}
+}
+
+func toCheckVisibilityOptions(c *bind.Ctx, x api.CheckVisibilityOptions) (js.Value, error) {
+	d := bind.NewOutDict(c)
+	writeCheckVisibilityOptions(d, &x)
+	return d.Value()
+}
+
+func writeCheckVisibilityOptions(d *bind.OutDict, x *api.CheckVisibilityOptions) {
+	bind.Put(d, "checkOpacity", bind.ToBoolean, x.CheckOpacity)
+	bind.Put(d, "checkVisibilityCSS", bind.ToBoolean, x.CheckVisibilityCSS)
+	bind.Put(d, "contentVisibilityAuto", bind.ToBoolean, x.ContentVisibilityAuto)
+	bind.Put(d, "opacityProperty", bind.ToBoolean, x.OpacityProperty)
+	bind.Put(d, "visibilityProperty", bind.ToBoolean, x.VisibilityProperty)
+}
+
+func fromMediaQueryListEventInit(c *bind.Ctx, v js.Value) (x api.MediaQueryListEventInit, err error) {
+	d, err := bind.Dictionary(c, v)
+	if err != nil {
+		return x, err
+	}
+	readMediaQueryListEventInit(d, &x)
+	return x, d.Err()
+}
+
+func readMediaQueryListEventInit(d *bind.Dict, x *api.MediaQueryListEventInit) {
+	readEventInit(d, &x.EventInit)
+	if !bind.Member(d, "matches", bind.Boolean, &x.Matches) {
+		x.Matches = false
+	}
+	if !bind.Member(d, "media", bind.DOMString, &x.Media) {
+		x.Media = ""
+	}
+}
+
+func toMediaQueryListEventInit(c *bind.Ctx, x api.MediaQueryListEventInit) (js.Value, error) {
+	d := bind.NewOutDict(c)
+	writeMediaQueryListEventInit(d, &x)
+	return d.Value()
+}
+
+func writeMediaQueryListEventInit(d *bind.OutDict, x *api.MediaQueryListEventInit) {
+	writeEventInit(d, &x.EventInit)
+	bind.Put(d, "matches", bind.ToBoolean, x.Matches)
+	bind.Put(d, "media", bind.ToDOMString, x.Media)
+}
+
 type idleRequestCallbackCallback struct{ bind.Fn }
 
 func (f idleRequestCallbackCallback) Call(this idl.Any, a0 idl.Any) error {
@@ -1784,6 +1857,7 @@ func init() {
 	}
 	toSelection = bind.ToInterface[api.Selection](Classes)
 	toNullableSelection = bind.ToNullable(toSelection)
+	toSequenceElement = bind.ToSequence(toElement)
 	fromEitherNodeOrDOMStringEnd = bind.Union(false, bind.CaseOf[api.Node](bind.Test{Classes: []*js.Class{classNode}}, fromNode, nil),
 		bind.CaseOf[string](bind.Test{Kind: bind.KString}, bind.DOMString, nil),
 	)
@@ -1870,7 +1944,6 @@ func init() {
 		{Args: []bind.Test{bind.Test{Kind: bind.KNumeric}}, Required: 1, Variadic: false},
 	}
 	toSequenceNode = bind.ToSequence(toNode)
-	toSequenceElement = bind.ToSequence(toElement)
 	fromText = bind.Interface[api.Text](classText)
 	fromEitherElementOrTextEnd = bind.Union(false, bind.CaseOf[api.Element](bind.Test{Classes: []*js.Class{classElement}}, fromElement, nil),
 		bind.CaseOf[api.Text](bind.Test{Classes: []*js.Class{classText}}, fromText, nil),
@@ -3107,21 +3180,6 @@ func init() {
 		{Name: "clear", Length: 0, Call: bind.Method(classDocument, "clear", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			return js.Value{}, self.Clear()
 		})},
-		{Name: "elementFromPoint", Length: 2, Call: bind.Method(classDocument, "elementFromPoint", 2, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
-			a0, err := bind.Arg(c, 0, bind.Double)
-			if err != nil {
-				return js.Value{}, err
-			}
-			a1, err := bind.Arg(c, 1, bind.Double)
-			if err != nil {
-				return js.Value{}, err
-			}
-			r, err := self.ElementFromPoint(a0, a1)
-			if err != nil {
-				return js.Value{}, err
-			}
-			return toNullableElement(c, r)
-		})},
 		{Name: "getSelection", Length: 0, Call: bind.Method(classDocument, "getSelection", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			r, err := self.GetSelection()
 			if err != nil {
@@ -3139,6 +3197,36 @@ func init() {
 				return js.Value{}, err
 			}
 			return toNullableElement(c, r)
+		})},
+		{Name: "elementFromPoint", Length: 2, Call: bind.Method(classDocument, "elementFromPoint", 2, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.Double)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.Arg(c, 1, bind.Double)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.ElementFromPoint(a0, a1)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableElement(c, r)
+		})},
+		{Name: "elementsFromPoint", Length: 2, Call: bind.Method(classDocument, "elementsFromPoint", 2, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.Double)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.Arg(c, 1, bind.Double)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.ElementsFromPoint(a0, a1)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toSequenceElement(c, r)
 		})},
 		{Name: "prepend", Length: 0, Call: bind.Method(classDocument, "prepend", 0, bind.CEReactions, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			a0, err := bind.RestArgs(c, 0, fromEitherNodeOrDOMStringEnd)
@@ -3426,6 +3514,36 @@ func init() {
 				return js.Value{}, err
 			}
 			return bind.ToDOMString(c, r)
+		})},
+		{Name: "elementFromPoint", Length: 2, Call: bind.Method(classShadowRoot, "elementFromPoint", 2, 0, func(c *bind.Ctx, self api.ShadowRoot) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.Double)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.Arg(c, 1, bind.Double)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.ElementFromPoint(a0, a1)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableElement(c, r)
+		})},
+		{Name: "elementsFromPoint", Length: 2, Call: bind.Method(classShadowRoot, "elementsFromPoint", 2, 0, func(c *bind.Ctx, self api.ShadowRoot) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.Double)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.Arg(c, 1, bind.Double)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.ElementsFromPoint(a0, a1)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toSequenceElement(c, r)
 		})},
 	}...)
 
@@ -3915,6 +4033,17 @@ func init() {
 				return js.Value{}, err
 			}
 			return toSequenceDOMRect(c, r)
+		})},
+		{Name: "checkVisibility", Length: 0, Call: bind.Method(classElement, "checkVisibility", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromCheckVisibilityOptions)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.CheckVisibility(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, r)
 		})},
 		{Name: "getBoundingClientRect", Length: 0, Call: bind.Method(classElement, "getBoundingClientRect", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
 			r, err := self.GetBoundingClientRect()
@@ -9658,6 +9787,30 @@ func init() {
 			return js.Value{}, self.RemoveListener(a0)
 		})},
 	}...)
+
+	Classes["MediaQueryListEvent"] = classMediaQueryListEvent
+	classMediaQueryListEvent.Exposed = []string{"Window"}
+	classMediaQueryListEvent.Parent = classEvent
+	classMediaQueryListEvent.New = bind.Constructor("MediaQueryListEvent", 1, 0, func(c *bind.Ctx, self api.MediaQueryListEventStatics) (idl.Object, error) {
+		a0, err := bind.Arg(c, 0, bind.DOMString)
+		if err != nil {
+			return nil, err
+		}
+		a1, err := bind.Arg(c, 1, fromMediaQueryListEventInit)
+		if err != nil {
+			return nil, err
+		}
+		return self.New(a0, a1)
+	})
+	classMediaQueryListEvent.Members = append(classMediaQueryListEvent.Members, []*js.Member{
+		{Name: "media", Get: bind.Method(classMediaQueryListEvent, "media", 0, 0, func(c *bind.Ctx, self api.MediaQueryListEvent) (js.Value, error) {
+			return bind.ToDOMString(c, self.Media())
+		})},
+		{Name: "matches", Get: bind.Method(classMediaQueryListEvent, "matches", 0, 0, func(c *bind.Ctx, self api.MediaQueryListEvent) (js.Value, error) {
+			return bind.ToBoolean(c, self.Matches())
+		})},
+	}...)
+	classMediaQueryListEvent.Length = 1
 
 	Classes["IntersectionObserver"] = classIntersectionObserver
 	classIntersectionObserver.Exposed = []string{"Window"}

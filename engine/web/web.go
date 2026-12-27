@@ -64,8 +64,9 @@ type Options struct {
 	Loop js.LoopOptions
 	// Setup adds to the realm before the first script. It may be nil.
 	Setup func(*Page) error
-	// Layout makes the layout of a document. Without it nothing has a size.
-	Layout    func(*dom.Document) Layout
+	// Layout makes the layout of a document, as Rendered does. Without it
+	// nothing has a size.
+	Layout    func(LayoutContext) Layout
 	UserAgent string
 	Languages []string
 }

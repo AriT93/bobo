@@ -44,6 +44,8 @@ type Window struct {
 	history   *history
 	navigator *navigator
 	screen    *screen
+	queries   []*mediaQuery // with listeners
+	resized   bool
 	layout    struct {
 		Layout
 		of *dom.Document
@@ -317,8 +319,18 @@ func (w *Window) RequestAnimationFrame(cb api.FrameRequestCallback) (uint32, err
 }
 func (w *Window) CancelAnimationFrame(id uint32) error { delete(w.frames, id); return nil }
 
-// render runs the animation frame callbacks.
+// render is "update the rendering".
 func (w *Window) render(time.Time) error {
+	if w.resized {
+		w.resized = false
+		w.fire(&w.own, "resize", false, false)
+		w.mediaChanged()
+	}
+	return w.animate()
+}
+
+// animate runs the animation frame callbacks.
+func (w *Window) animate() error {
 	last, now := w.frameID, w.now()
 	list := w.frames
 	ids := make([]uint32, 0, len(list))

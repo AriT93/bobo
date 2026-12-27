@@ -80,8 +80,6 @@ html/semantics/scripting-1/the-script-element/execution-timing/106-module-import
 html/semantics/scripting-1/the-script-element/execution-timing/106-module-noimport.html: scheduler: stylesheets blocking module scripts
 html/semantics/scripting-1/the-script-element/execution-timing/106-noimport-xhtml.xhtml: Stylesheet in XHTML HEAD blocking scripts
 html/semantics/scripting-1/the-script-element/execution-timing/106-noimport.html: scheduler: stylesheets blocking scripts
-html/semantics/scripting-1/the-script-element/execution-timing/107-import.html: scheduler: stylesheets blocking scripts document.write
-html/semantics/scripting-1/the-script-element/execution-timing/107-noimport.html: scheduler: stylesheets blocking scripts document.write
 html/semantics/scripting-1/the-script-element/execution-timing/108.html: scheduler: javascript URL in iframe
 html/semantics/scripting-1/the-script-element/execution-timing/109.html: scheduler: javascript URL in iframe, src set via DOM
 html/semantics/scripting-1/the-script-element/execution-timing/120.html: scheduler: script created without a window

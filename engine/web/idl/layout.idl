@@ -1,6 +1,5 @@
 // Sources: CSSOM View, Geometry Interfaces, Intersection Observer, Resize Observer, requestIdleCallback
-// Written from the standards and cut to what scripts use most. There is no
-// layout yet, so layout.go answers for a page without boxes.
+// Written from the standards and cut to what scripts use most.
 
 [Exposed=*] interface DOMRectReadOnly {
   constructor(optional unrestricted double x = 0, optional unrestricted double y = 0, optional unrestricted double width = 0, optional unrestricted double height = 0);
@@ -22,8 +21,17 @@
   attribute unrestricted double height;
 };
 
+dictionary CheckVisibilityOptions {
+  boolean checkOpacity = false;
+  boolean checkVisibilityCSS = false;
+  boolean contentVisibilityAuto = false;
+  boolean opacityProperty = false;
+  boolean visibilityProperty = false;
+};
+
 partial interface Element {
   sequence<DOMRect> getClientRects();
+  boolean checkVisibility(optional CheckVisibilityOptions options = {});
   [NewObject] DOMRect getBoundingClientRect();
   undefined scrollIntoView(optional any arg);
   undefined scroll(optional any options, optional any y);
@@ -47,8 +55,12 @@ partial interface HTMLElement {
   readonly attribute long offsetHeight;
 };
 
-partial interface Document {
+partial interface mixin DocumentOrShadowRoot {
   Element? elementFromPoint(double x, double y);
+  sequence<Element> elementsFromPoint(double x, double y);
+};
+
+partial interface Document {
   readonly attribute Element? scrollingElement;
 };
 
@@ -67,6 +79,17 @@ partial interface Document {
   undefined addListener(EventListener? callback);
   undefined removeListener(EventListener? callback);
   [EventHandler] attribute EventHandler onchange;
+};
+
+[Exposed=Window] interface MediaQueryListEvent : Event {
+  constructor(DOMString type, optional MediaQueryListEventInit eventInitDict = {});
+  readonly attribute CSSOMString media;
+  readonly attribute boolean matches;
+};
+
+dictionary MediaQueryListEventInit : EventInit {
+  CSSOMString media = "";
+  boolean matches = false;
 };
 
 callback IdleRequestCallback = undefined (any deadline);

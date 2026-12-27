@@ -22,6 +22,8 @@ dom/events/Event-dispatch-propagation-stopped-non-node.html: stopImmediatePropag
 dom/events/Event-dispatch-propagation-stopped-non-node.html: stopImmediatePropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
 dom/events/Event-dispatch-propagation-stopped-non-node.html: stopPropagation() before dispatchEvent() on MessagePort should keep its listeners from running
 dom/events/Event-dispatch-propagation-stopped-non-node.html: stopPropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
+dom/events/Event-dispatch-redispatch.html
+dom/events/Event-dispatch-redispatch.html: Redispatching event which is being dispatched
 dom/events/Event-dispatch-redispatch.html: Redispatching mouseup event whose default action dispatches a click event
 dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <A></A>, only child should be activated.
 dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <AREA></AREA>, only child should be activated.
@@ -165,6 +167,7 @@ dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthet
 dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthetic touchend event with interface TouchEvent is not cancelable
 dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthetic touchmove event with interface TouchEvent is not cancelable
 dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthetic touchstart event with interface TouchEvent is not cancelable
+dom/events/pointer-event-document-move.html
 dom/events/pointer-event-document-move.html: Moving a node to new document should move the registered event listeners together
 dom/events/relatedTarget.window.js: Reset if target pointed to a shadow tree
 dom/events/relatedTarget.window.js: Reset if target pointed to a shadow tree pre-dispatch
@@ -226,6 +229,7 @@ dom/events/scrolling/scrollend-event-fired-for-scrollIntoView.html: Tests scroll
 dom/events/scrolling/scrollend-event-fired-for-scrollIntoView.html: Tests scrollend event for scrollIntoView with behavior 'smooth' on subframe.
 dom/events/scrolling/scrollend-event-fired-once-for-interrupted-smooth-scroll.html: Document: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll
 dom/events/scrolling/scrollend-event-fired-once-for-interrupted-smooth-scroll.html: Element: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll
+dom/events/scrolling/scrollend-event-fired-to-document.html
 dom/events/scrolling/scrollend-event-fired-to-document.html: testing, horizontal
 dom/events/scrolling/scrollend-event-fired-to-document.html: testing, vertical
 dom/events/scrolling/scrollend-event-fired-to-element-with-overscroll-behavior.html: Tests that the scroll is not propagated beyond div with non-auto overscroll-behavior.
@@ -246,6 +250,7 @@ dom/events/scrolling/scrollend-event-not-fired-after-removing-scroller.tentative
 dom/events/scrolling/scrollend-event-not-fired-after-removing-scroller.tentative.html: No scrollend is received after removing parent div
 dom/events/scrolling/scrollend-event-not-fired-after-removing-scroller.tentative.html: No scrollend is received after removing scrolling element
 dom/events/scrolling/scrollend-event-not-fired-after-removing-scroller.tentative.html: scrollend is received after removing descendant div
+dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html
 dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html: No scroll via keys on div shouldn't fire scrollend.
 dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html: No scroll via keys on document shouldn't fire scrollend.
 dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html: No scroll via wheel on div shouldn't fire scrollend.

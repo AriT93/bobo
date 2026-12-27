@@ -163,6 +163,7 @@ html/syntax/serializing-html-fragments/escaping.html: XMLHttpRequest
 html/syntax/serializing-html-fragments/escaping.html: template.innerHTML
 html/syntax/speculative-charset/speculative-script.tentative.html
 html/syntax/speculative-charset/speculative-script.tentative.html: Speculative script
+html/syntax/speculative-parsing/expect-no-linked-resources/no-speculative-fetch.tentative.optional.html
 html/syntax/speculative-parsing/expect-no-linked-resources/no-speculative-fetch.tentative.optional.html: expect-no-linked-resources hint was ignored
 html/syntax/speculative-parsing/generated/document-write/base-href-script-src.tentative.sub.html: Speculative parsing, document.write(): base-href-script-src
 html/syntax/speculative-parsing/generated/document-write/base-in-dsd.tentative.sub.html: Speculative parsing, document.write(): base-in-dsd

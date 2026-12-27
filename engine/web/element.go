@@ -483,7 +483,10 @@ func (w *Window) States(n *dom.Node, is selector.State) selector.State {
 	}
 	if n.NamespaceURI == dom.HTML {
 		switch n.DataAtom {
-		case atom.Input:
+		case atom.Input, atom.Textarea:
+			if is&selector.StatePlaceholderShown != 0 || stateOf(n) != nil && n.HasAttributeNS("", "placeholder") {
+				set(selector.StatePlaceholderShown, controlValue(n) == "")
+			}
 			if t := inputType(n); t == "checkbox" || t == "radio" {
 				set(selector.StateChecked, isChecked(n))
 				if c := stateOf(n); t == "checkbox" {

@@ -401,9 +401,10 @@ type Document interface {
 	Writeln(text ...string) error
 	HasFocus() (bool, error)
 	Clear() error
-	ElementFromPoint(x float64, y float64) (Element, error)
 	GetSelection() (Selection, error)
 	GetElementById(elementId string) (Element, error)
+	ElementFromPoint(x float64, y float64) (Element, error)
+	ElementsFromPoint(x float64, y float64) ([]Element, error)
 	Prepend(nodes ...any) error
 	Append(nodes ...any) error
 	ReplaceChildren(nodes ...any) error
@@ -501,6 +502,8 @@ type ShadowRoot interface {
 	CustomElementRegistry() CustomElementRegistry
 	ActiveElement() Element
 	GetHTML(options GetHTMLOptions) (string, error)
+	ElementFromPoint(x float64, y float64) (Element, error)
+	ElementsFromPoint(x float64, y float64) ([]Element, error)
 }
 
 // ShadowRootMode is an enumeration.
@@ -593,6 +596,7 @@ type Element interface {
 	ReleasePointerCapture(pointerId int32) error
 	HasPointerCapture(pointerId int32) (bool, error)
 	GetClientRects() ([]DOMRect, error)
+	CheckVisibility(options CheckVisibilityOptions) (bool, error)
 	// GetBoundingClientRect returns a new object each time.
 	GetBoundingClientRect() (DOMRect, error)
 	ScrollIntoView(arg idl.Optional[idl.Any]) error
@@ -2608,6 +2612,15 @@ type DOMRectStatics interface {
 	New(x float64, y float64, width float64, height float64) (DOMRect, error)
 }
 
+// CheckVisibilityOptions is a dictionary.
+type CheckVisibilityOptions struct {
+	CheckOpacity          bool
+	CheckVisibilityCSS    bool
+	ContentVisibilityAuto bool
+	OpacityProperty       bool
+	VisibilityProperty    bool
+}
+
 // Screen is an interface.
 type Screen interface {
 	idl.Object
@@ -2626,6 +2639,25 @@ type MediaQueryList interface {
 	Matches() bool
 	AddListener(callback EventListener) error
 	RemoveListener(callback EventListener) error
+}
+
+// MediaQueryListEvent is an interface.
+type MediaQueryListEvent interface {
+	Event
+	Media() string
+	Matches() bool
+}
+
+// MediaQueryListEventStatics has the constructors and static members of MediaQueryListEvent.
+type MediaQueryListEventStatics interface {
+	New(type_ string, eventInitDict MediaQueryListEventInit) (MediaQueryListEvent, error)
+}
+
+// MediaQueryListEventInit is a dictionary.
+type MediaQueryListEventInit struct {
+	EventInit
+	Matches bool
+	Media   string
 }
 
 // IdleRequestCallback is a script function. A nil this is undefined.

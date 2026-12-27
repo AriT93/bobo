@@ -133,7 +133,8 @@ func (v *View) SetDevicePixelRatio(r float64) {
 	}
 }
 
-func (v *View) environment() sheet.Environment {
+// Environment is what media queries see.
+func (v *View) Environment() sheet.Environment {
 	env := sheet.DefaultEnvironment()
 	env.Width, env.Height, env.Resolution = v.opts.Width, v.opts.Height, v.opts.DevicePixelRatio
 	env.Dark, env.ReducedMotion = v.opts.Dark, v.opts.ReducedMotion
@@ -145,7 +146,7 @@ func (v *View) environment() sheet.Environment {
 
 func (v *View) environmentChanged() {
 	if v.engine != nil {
-		v.engine.SetEnvironment(v.environment())
+		v.engine.SetEnvironment(v.Environment())
 	}
 	v.drop()
 }
@@ -191,7 +192,7 @@ func (v *View) sync() {
 	quirks := v.doc.Mode == dom.Quirks
 	if v.engine == nil || quirks != v.quirks {
 		v.quirks = quirks
-		o := style.Options{Environment: v.environment(), Quirks: quirks}
+		o := style.Options{Environment: v.Environment(), Quirks: quirks}
 		if base := v.opts.URL; base != "" {
 			o.BaseURL = func(ref string) string { return resolveURL(base, ref) }
 		}
@@ -354,6 +355,13 @@ func (v *View) Scroll() (x, y float64) { return v.scrollX, v.scrollY }
 
 // SetElementScroll sets the scroll position of a scroll container.
 func (v *View) SetElementScroll(el *dom.Node, x, y float64) {
+	if len(v.elementScroll) >= 1000 {
+		for n := range v.elementScroll {
+			if !v.connected(n) {
+				delete(v.elementScroll, n)
+			}
+		}
+	}
 	v.elementScroll[el] = [2]float64{clamp(max(x, 0)), clamp(max(y, 0))}
 	v.placed, v.hits = false, nil
 }

@@ -87,6 +87,15 @@ func closedRoot(n *Node) bool {
 	return r.Type == ShadowRootNode && r.ShadowMode == "closed"
 }
 
+// Retarget returns what stands for a in the tree of b: the host of the shadow
+// tree of a, unless b is in it too.
+func Retarget(a, b *Node) *Node {
+	if a == nil {
+		return nil
+	}
+	return node(retarget(a, b))
+}
+
 // retarget implements the algorithm of that name.
 func retarget(a Target, b Target) Target {
 	for {
