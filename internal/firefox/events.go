@@ -4,12 +4,17 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/AriT93/bobo/internal/bidi"
 	"github.com/AriT93/bobo/internal/engine"
 )
 
 var errDownload = errors.New("download refused")
+
+// replaceGrace is how long a page that stopped loading may take to start the
+// navigation that replaces it.
+const replaceGrace = time.Second
 
 func (h *host) events(q *bidi.Queue) {
 	for e := range q.Events {
@@ -138,6 +143,20 @@ func (h *host) frameEvent(id string, f *frame, method string, n bidi.NavigationE
 func (t *tab) navigation(method string, n bidi.NavigationEvent) {
 	if method == bidi.NavigationStarted && appLink(n.URL) {
 		t.emit(engine.EventAppLink, n.URL, nil)
+		return
+	}
+	// The document is there, so only the rest of its load was given up. A script
+	// that goes on to another page does that before the next navigation starts.
+	if method == bidi.NavigationFailed && t.nav == n.Navigation.Navigation && t.pending == "" && t.loading {
+		time.AfterFunc(replaceGrace, func() {
+			t.host.mu.Lock()
+			defer t.host.mu.Unlock()
+			if t.nav == n.Navigation.Navigation && t.loading {
+				t.loading = false
+				t.direct = false
+				t.signal()
+			}
+		})
 		return
 	}
 	t.update(method, n)

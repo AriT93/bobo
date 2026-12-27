@@ -14,7 +14,6 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follows SSO redirects, form posts, popups and approval pages (#218)
 - Fill a six-digit one-time code across six single-character inputs with
   `, a p` (#218)
-
 - Choose files in page forms with Chrome, Firefox 125 or later and the bobo
   engine. Confirm the names, sizes and receiving origin before sharing (#218)
 - Run pinned WPT frame and messaging tests through the broker with `-frames` (#218)
