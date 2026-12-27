@@ -1211,6 +1211,7 @@ type HTMLObjectElement interface {
 	ContentDocument() Document
 	WillValidate() bool
 	ValidationMessage() string
+	Validity() ValidityState
 	CheckValidity() (bool, error)
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
@@ -1437,6 +1438,9 @@ type HTMLInputElement interface {
 	SetSelectionEnd(value *uint32) error
 	SelectionDirection() *string
 	SetSelectionDirection(value *string) error
+	Validity() ValidityState
+	ValueAsDate() idl.Any
+	SetValueAsDate(value idl.Any) error
 	StepUp(n int32) error
 	StepDown(n int32) error
 	CheckValidity() (bool, error)
@@ -1455,6 +1459,7 @@ type HTMLButtonElement interface {
 	WillValidate() bool
 	ValidationMessage() string
 	Labels() NodeList
+	Validity() ValidityState
 	CheckValidity() (bool, error)
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
@@ -1479,6 +1484,7 @@ type HTMLSelectElement interface {
 	WillValidate() bool
 	ValidationMessage() string
 	Labels() NodeList
+	Validity() ValidityState
 	Item(index uint32) (HTMLOptionElement, error)
 	NamedItem(name string) (HTMLOptionElement, error)
 	Add(element any, before any) error
@@ -1548,6 +1554,7 @@ type HTMLTextAreaElement interface {
 	SetSelectionEnd(value uint32) error
 	SelectionDirection() string
 	SetSelectionDirection(value string) error
+	Validity() ValidityState
 	CheckValidity() (bool, error)
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
@@ -1567,6 +1574,7 @@ type HTMLOutputElement interface {
 	WillValidate() bool
 	ValidationMessage() string
 	Labels() NodeList
+	Validity() ValidityState
 	CheckValidity() (bool, error)
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
@@ -1603,6 +1611,7 @@ type HTMLFieldSetElement interface {
 	Elements() HTMLCollection
 	WillValidate() bool
 	ValidationMessage() string
+	Validity() ValidityState
 	CheckValidity() (bool, error)
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
@@ -1813,8 +1822,8 @@ type Window interface {
 	Origin() string
 	IsSecureContext() bool
 	CrossOriginIsolated() bool
-	SessionStorage() Storage
-	LocalStorage() Storage
+	SessionStorage() (Storage, error)
+	LocalStorage() (Storage, error)
 	Close() error
 	Stop() error
 	Focus() error

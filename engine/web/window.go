@@ -34,6 +34,8 @@ type Window struct {
 	stopped   bool // a script was interrupted and that was told
 
 	pending   []*mutationObserver
+	slotted   []*dom.Node // documents with slotchange events to fire
+	padding   int         // line ends added to inline scripts
 	notifying bool
 	observers uint64 // how many there were
 	selection *selection
@@ -57,8 +59,8 @@ type Window struct {
 		of *dom.Document
 	}
 	perf    *performance
-	local   *storage
-	session *storage
+	local   *storageArea
+	session *storageArea
 	name    string
 	status  string
 	opener  idl.Any
@@ -67,8 +69,12 @@ type Window struct {
 	frameID uint32
 	policy  policy
 
-	load    *docLoader // of doc
-	ctx     context.Context
+	load *docLoader // of doc
+	ctx  context.Context
+
+	socketCount atomic.Int32 // WebSockets that are open or connecting
+	unsent      atomic.Int64 // bytes that they have yet to send
+
 	cancel  context.CancelFunc
 	loaded  []chan struct{} // closed after the load event
 	ordered []*script       // that run in the order they were inserted
@@ -96,7 +102,7 @@ func newWindow(p *Page) *Window {
 	w.screen = &screen{w}
 	w.perf = &performance{}
 	w.perf.init(w, w.perf)
-	w.local, w.session = &storage{w: w}, &storage{w: w}
+	w.local, w.session = &storageArea{w: w}, &storageArea{w: w, session: true}
 	return w
 }
 
@@ -168,6 +174,22 @@ func (w *Window) Origin() string {
 	return "null"
 }
 
+// secureAsDocument makes what only secure contexts have follow the document of
+// the window.
+func (w *Window) secureAsDocument() error {
+	on := w.IsSecureContext()
+	if err := w.rl.SetSecure(on); err != nil {
+		return err
+	}
+	load := w.rl.Cached("web.load")
+	f, err := w.rl.Get(load, "secure")
+	if err != nil {
+		return err
+	}
+	_, err = w.rl.Call(f, js.Undefined, js.Bool(on))
+	return err
+}
+
 // IsSecureContext is true for https and for the machine itself.
 func (w *Window) IsSecureContext() bool {
 	u, err := url.Parse(w.doc.n.Info.URL, nil)
@@ -175,7 +197,7 @@ func (w *Window) IsSecureContext() bool {
 		return false
 	}
 	switch u.Protocol() {
-	case "https:", "file:":
+	case "https:", "file:", "about:":
 		return true
 	case "http:":
 		h := u.Hostname()
@@ -183,13 +205,11 @@ func (w *Window) IsSecureContext() bool {
 	}
 	return false
 }
-func (w *Window) CrossOriginIsolated() bool   { return false }
-func (w *Window) SessionStorage() api.Storage { return w.session }
-func (w *Window) LocalStorage() api.Storage   { return w.local }
-func (w *Window) Close() error                { return nil }
-func (w *Window) Stop() error                 { w.doc.abort(); return nil }
-func (w *Window) Focus() error                { return nil }
-func (w *Window) Blur() error                 { return nil }
+func (w *Window) CrossOriginIsolated() bool { return false }
+func (w *Window) Close() error              { return nil }
+func (w *Window) Stop() error               { w.doc.abort(); return nil }
+func (w *Window) Focus() error              { return nil }
+func (w *Window) Blur() error               { return nil }
 
 // Open tells the host about a new window as a navigation. There is only one
 // window, so the page gets null, as from a popup blocker.
@@ -633,56 +653,6 @@ func (h *history) Go(d int32) error {
 func (h *history) Back() error    { return h.Go(-1) }
 func (h *history) Forward() error { return h.Go(1) }
 
-// storage is localStorage or sessionStorage, in memory.
-type storage struct {
-	w    *Window
-	keys []string
-	m    map[string]string
-	size int
-}
-
-func (*storage) IDLName() string  { return "Storage" }
-func (s *storage) Length() uint32 { return uint32(len(s.m)) }
-func (s *storage) Key(i uint32) (*string, error) {
-	if int64(i) < int64(len(s.keys)) {
-		return &s.keys[i], nil
-	}
-	return nil, nil
-}
-func (s *storage) GetItem(k string) (*string, error) {
-	v, ok := s.m[k]
-	return value(v, ok)
-}
-func (s *storage) SetItem(k, v string) error {
-	old, ok := s.m[k]
-	size := s.size + len(v) - len(old)
-	if !ok {
-		size += len(k)
-	}
-	if size > maxStorage {
-		return idl.NewDOMException("QuotaExceededError", "the storage is full")
-	}
-	if s.m == nil {
-		s.m = map[string]string{}
-	}
-	if !ok {
-		s.keys = append(s.keys, k)
-	}
-	s.m[k], s.size = v, size
-	return nil
-}
-func (s *storage) RemoveItem(k string) error {
-	if v, ok := s.m[k]; ok {
-		s.size -= len(k) + len(v)
-		delete(s.m, k)
-		s.keys = without(s.keys, k)
-	}
-	return nil
-}
-func (s *storage) Clear() error                  { s.m, s.keys, s.size = nil, nil, 0; return nil }
-func (s *storage) SupportedNames() []string      { return s.keys }
-func (s *storage) SupportsName(name string) bool { _, ok := s.m[name]; return ok }
-
 // installNamed puts the named properties of the window, such as elements with
 // an id, behind Window.prototype.
 func (w *Window) installNamed() error {
@@ -773,7 +743,13 @@ func (w *Window) installExtras() error {
 	if err := w.installCSS(); err != nil {
 		return err
 	}
-	return w.installAdopted()
+	if err := w.installForms(); err != nil {
+		return err
+	}
+	if err := w.installAdopted(); err != nil {
+		return err
+	}
+	return w.installAPI()
 }
 
 func percentDecode(s string) string {

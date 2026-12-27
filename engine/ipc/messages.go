@@ -13,6 +13,10 @@ const (
 
 // Methods.
 const (
+	StorageRead  = "storage.read"
+	StorageWrite = "storage.write"
+	StorageEvent = "storage.event"
+	TabClose     = "tab.close"
 	Ready        = "ready"
 	PagePending  = "page.pending"
 	PageSource   = "page.source"
@@ -20,6 +24,7 @@ const (
 	PageDocument = "page.document"
 	PageNavigate = "page.navigate"
 	PageLocal    = "page.local"
+	PageAppLink  = "page.app_link"
 	Grant        = "grant"
 	Auth         = "auth"
 	PageOpen     = "page.open"    // PageOpenParams, PageOpened
@@ -72,6 +77,7 @@ const (
 // the response, in the broker. bobo picks a new number for the page, so that it
 // knows the page of an event that overtakes the reply.
 type PageOpenParams struct {
+	Fresh      bool
 	Tab        uint64
 	From       uint64
 	Navigation uint64
@@ -169,10 +175,16 @@ type CookieText struct {
 type Navigation struct {
 	URL         string `json:"url"`
 	Method      string `json:"method"`
-	ContentType string `json:"content_type,omitempty"`
-	Body        string `json:"body,omitempty"` // of a form
+	Body        []byte `json:"body,omitempty"`         // of a form
+	ContentType string `json:"content_type,omitempty"` // of the body
 	Replace     bool   `json:"replace,omitempty"`
 }
+
+// The bounds of a Navigation.
+const (
+	MaxNavigationURL  = 16 << 10
+	MaxNavigationBody = 128 << 10
+)
 
 // EvalParams is a script.
 type EvalParams struct {
@@ -210,15 +222,59 @@ type FetchParams struct {
 	Destination    string `json:"destination,omitempty"`
 	Nonce          string `json:"nonce,omitempty"`
 	ParserInserted bool   `json:"parser_inserted,omitempty"`
+	// Keepalive lets the request go on when the page is gone.
+	Keepalive bool `json:"keepalive,omitempty"`
 }
 
 // FetchResult is a filtered response.
 type FetchResult struct {
 	URL        string      `json:"url"`
 	Status     int         `json:"status"`
+	StatusText string      `json:"status_text,omitempty"`
 	Type       string      `json:"type"`
 	Redirected bool        `json:"redirected,omitempty"`
 	Headers    [][2]string `json:"headers,omitempty"`
+}
+
+// WebSocket connections. The body of the reply to SocketOpen has the messages
+// of the server, each after SocketFrame bytes: the kind, a close code of 2
+// bytes and the length of the data in 4 bytes, all big endian. Its end is the
+// end of the connection, and closing it drops the connection.
+const (
+	SocketOpen = "ws.open" // SocketParams, SocketOpened and a body
+	SocketSend = "ws.send" // SocketMessage with the data as body, nothing
+)
+
+// The bounds of WebSocket connections.
+const (
+	SocketFrame      = 7
+	MaxSocketMessage = 4 << 20 // bytes, in each direction
+	MaxSockets       = 32      // of one page at a time
+)
+
+// The kinds of a WebSocket message.
+const (
+	SocketText byte = iota + 1
+	SocketBinary
+	SocketClose // the data is the reason
+)
+
+// SocketParams asks for a connection. The process chooses ID, which names the
+// connection in SocketMessage.
+type SocketParams struct {
+	ID        uint32   `json:"id"`
+	URL       string   `json:"url"`
+	Protocols []string `json:"protocols,omitempty"`
+}
+
+type SocketOpened struct {
+	Protocol string `json:"protocol,omitempty"`
+}
+
+type SocketMessage struct {
+	ID   uint32 `json:"id"`
+	Kind byte   `json:"kind"`
+	Code int    `json:"code,omitempty"` // of a close, or 0 for none
 }
 
 type BrokerOptions struct {
@@ -240,6 +296,10 @@ type PageNavigation struct {
 	Page, ID    uint64
 	URL, Method string
 }
+type AppLink struct {
+	Tab uint64
+	URL string
+}
 type LocalBlock struct {
 	Tab    uint64
 	Origin string
@@ -253,3 +313,5 @@ type PageDocumentParams struct {
 	Page uint64
 	DocumentParams
 }
+
+type StorageParams struct{ Session bool }

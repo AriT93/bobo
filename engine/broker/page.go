@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/sandbox"
 	"github.com/AriT93/bobo/engine/url"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 // Page is a document with its content process.
@@ -47,6 +49,13 @@ type Page struct {
 	sandbox string
 	stderr  tail
 	done    chan struct{} // closed when the process has ended
+
+	changes     changes // guarded by the lock of the store
+	storing     atomic.Bool
+	navigations bucket // used by the reading loop only
+	sockets     sockets
+
+	kept atomic.Int32 // requests that may outlive the page
 
 	mu   sync.Mutex
 	proc *sandbox.Process
@@ -79,6 +88,7 @@ func (p *Page) Err() error {
 func (p *Page) Close() {
 	if p.static {
 		p.cancel()
+		p.b.storage.unregister(p)
 		p.b.forget(p)
 		return
 	}
@@ -142,6 +152,7 @@ func (p *Page) start(ctx context.Context) error {
 		p.finish(nil, "")
 	default:
 		p.sandbox = clean(d.Sandbox)
+		p.b.storage.register(p)
 		go p.run()
 		go p.send()
 		return nil
@@ -188,6 +199,7 @@ func (p *Page) finish(err error, other string) {
 	p.proc.Kill()
 	p.fail(p.diagnose(p.proc.Wait(), other))
 	p.cancel()
+	p.b.storage.unregister(p)
 	p.b.forget(p)
 	close(p.done)
 }
@@ -326,22 +338,20 @@ func (p *Page) event(method string, params json.RawMessage) error {
 		if err := ipc.Decode(params, &n); err != nil {
 			return err
 		}
-		if n.Method != "GET" && n.Method != "POST" {
-			return ipc.Violation("navigation method")
+		if err := checkNavigation(n); err != nil {
+			return err
 		}
-		if n.Method == "POST" {
-			if n.ContentType == "" {
-				n.ContentType = "application/x-www-form-urlencoded"
-			}
-			if n.ContentType != "application/x-www-form-urlencoded" && n.ContentType != "text/plain" {
-				return ipc.Violation("navigation content type")
-			}
-		} else if n.Body != "" || n.ContentType != "" {
-			return ipc.Violation("navigation body")
+		if !p.navigations.take() {
+			return nil
 		}
 		u, err := url.Parse(n.URL, p.url)
-		if err != nil || u.Protocol() != "http:" && u.Protocol() != "https:" {
-			return nil // nowhere that a page may lead to
+		if err != nil || len(u.Href()) > ipc.MaxNavigationURL {
+			return nil
+		}
+		if u.Protocol() != "http:" && u.Protocol() != "https:" {
+			if n.Method != "GET" || !engine.AppScheme(n.URL) || strings.IndexFunc(n.URL, unicode.IsControl) >= 0 {
+				return nil
+			}
 		}
 		n.URL = u.Href()
 		if p.b.config.OnNavigate != nil {
@@ -368,8 +378,14 @@ func (p *Page) event(method string, params json.RawMessage) error {
 
 func (p *Page) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
 	switch method {
+	case ipc.StorageRead, ipc.StorageWrite:
+		return p.storageRequest(method, params, body)
 	case ipc.Fetch:
 		return p.fetch(ctx, params, body)
+	case ipc.SocketOpen:
+		return p.openSocket(ctx, params)
+	case ipc.SocketSend:
+		return p.sendSocket(params, body)
 	case ipc.Cookie, ipc.SetCookie:
 		var c ipc.CookieText
 		if method == ipc.SetCookie {

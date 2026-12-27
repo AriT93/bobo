@@ -24,6 +24,9 @@ type Info struct {
 	// ids and names index the elements in the tree by id and by name attribute,
 	// without order.
 	ids, names map[string][]*Node
+	// signals are the slots to tell about, changed the shadow roots whose
+	// slots are yet to be compared.
+	signals, changed []*Node
 }
 
 // Hooks connect a host to the changes of a document. Nil functions are not
@@ -52,6 +55,9 @@ type Hooks struct {
 	Adopted func(n *Node, from *Document)
 	// Activation returns what a click on n does, or nil.
 	Activation func(n *Node) Activation
+	// SlotsChanged is called when TakeSlotChanges has something to return for
+	// the first time. It must not change the tree.
+	SlotsChanged func()
 }
 
 // ChangeKind is what a Change is about.

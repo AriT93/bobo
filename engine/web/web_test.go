@@ -73,6 +73,7 @@ type options_ struct {
 	policies []string
 	kind     string
 	layout   func(LayoutContext) Layout
+	url      string // instead of home
 }
 
 type page struct {
@@ -121,7 +122,10 @@ func open(t testing.TB, h *host, src string, o options_) *page {
 	if o.kind == "" {
 		o.kind = "text/html; charset=utf-8"
 	}
-	p.Load(Source{URL: home, ContentType: o.kind, Policies: o.policies, Body: strings.NewReader(src)})
+	if o.url == "" {
+		o.url = home
+	}
+	p.Load(Source{URL: o.url, ContentType: o.kind, Policies: o.policies, Body: strings.NewReader(src)})
 	return &page{p, h, t}
 }
 
@@ -264,7 +268,7 @@ func TestErrors(t *testing.T) {
 throw new Error("a")</script><script>syntax error</script>
 <script>onunhandledrejection = e => { log("rejection", e.reason, e.promise instanceof Promise); e.preventDefault() }; Promise.reject(5)</script>
 <body onclick="log(this === document.body, event.type); throw 1">`, options_{}).settle()
-	if got, want := h.take(), "Uncaught Error: a "+home+" 2 true\nUncaught SyntaxError: "; !strings.HasPrefix(got, want) || !strings.Contains(got, "rejection 5 true") {
+	if got, want := h.take(), "Uncaught Error: a "+home+" 3 true\nUncaught SyntaxError: "; !strings.HasPrefix(got, want) || !strings.Contains(got, "rejection 5 true") {
 		t.Errorf("got %s", got)
 	}
 	p.eval("document.body.click()")

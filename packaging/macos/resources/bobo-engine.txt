@@ -1,0 +1,3 @@
+This installer adds the experimental bobo engine to /usr/local/bin.
+Install bobo of the same version first. Run bobo -engine bobo from
+a terminal to use the engine.

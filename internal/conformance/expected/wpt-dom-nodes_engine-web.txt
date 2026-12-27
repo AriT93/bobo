@@ -674,6 +674,7 @@ dom/nodes/Document-cloneNode-about-base-url.window.js: Clone of an about:blank d
 dom/nodes/Document-cloneNode-about-base-url.window.js: Clone of an about:blank document with a <base>
 dom/nodes/Document-cloneNode-about-base-url.window.js: Deep clone of an about:blank document
 dom/nodes/Document-cloneNode-about-base-url.window.js: Shallow clone of an about:blank document
+dom/nodes/Document-cloneNode-base-url.window.js
 dom/nodes/Document-cloneNode-base-url.window.js: Clone of a blob: URL document
 dom/nodes/Document-cloneNode-srcdoc-base-url.window.js
 dom/nodes/Document-cloneNode-srcdoc-base-url.window.js: A data: <base> in an about:srcdoc document and its clone falls back to the inherited base URL
@@ -706,7 +707,6 @@ dom/nodes/Document-contentType/contentType/contenttype_txt.html
 dom/nodes/Document-contentType/contentType/contenttype_txt.html: TXT document.contentType === 'text/plain'
 dom/nodes/Document-contentType/contentType/contenttype_xml.html
 dom/nodes/Document-contentType/contentType/contenttype_xml.html: XML document.contentType === 'application/xml'
-dom/nodes/Document-contentType/contentType/xhr_responseType_document.html: XHR - retrieve HTML document: document.contentType === 'application/xml'
 dom/nodes/Document-createElement-namespace.html
 dom/nodes/Document-createElement-namespace.html: Created element's namespace in bare_mathml.html
 dom/nodes/Document-createElement-namespace.html: Created element's namespace in bare_mathml.svg
@@ -1270,7 +1270,6 @@ dom/nodes/Document-insertion-mutated-in-unload.https.html: Document insertBefore
 dom/nodes/Document-insertion-mutated-in-unload.https.html: Document insertBefore() with a null child when an unload handler appends an element to the document
 dom/nodes/Document-insertion-mutated-in-unload.https.html: Document prepend() when an unload handler appends an element to the document
 dom/nodes/Document-insertion-mutated-in-unload.https.html: Document replaceChildren() when an unload handler appends an element to the document
-dom/nodes/Element-closest.html: Element.closest with context node 'test11' and selector ':invalid'
 dom/nodes/Element-firstElementChild-entity-xhtml.xhtml
 dom/nodes/Element-firstElementChild-entity.svg
 dom/nodes/Element-getElementsByTagName-change-document-HTMLNess.html: Element-getElementsByTagName-change-document-HTMLNess
@@ -1328,10 +1327,6 @@ dom/nodes/attr-realm-preserved-across-adoption-cases.html: setAttributeNodeNS() 
 dom/nodes/attr-realm-preserved-across-adoption-cases.html: style attribute added through CSSOM before adoption
 dom/nodes/attr-realm-preserved-across-adoption.html: Attribute takes the realm of the element's node document when it is added
 dom/nodes/create-element-realm-after-adoption.html
-dom/nodes/getElementById-namespaced-id.html: append a namespaced ID preserves ID lookup and form association
-dom/nodes/getElementById-namespaced-id.html: change a namespaced ID preserves ID lookup and form association
-dom/nodes/getElementById-namespaced-id.html: remove a namespaced ID preserves ID lookup and form association
-dom/nodes/getElementById-namespaced-id.html: replace a namespaced ID preserves ID lookup and form association
 dom/nodes/getElementsByClassName-31.htm
 dom/nodes/getElementsByClassName-31.htm: getElementsByClassName across documents
 dom/nodes/insertion-removing-steps/Node-append-meta-referrer-and-script-from-fragment.html
@@ -1445,10 +1440,7 @@ dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html
 dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() of wrapper containing iframe into disconnecting subtree disconnects iframe
 dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() re-validates preconditions if disconnecting moved iframe mutates DOM
 dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() uses updated document if disconnecting moved iframe adopts both nodes
-dom/nodes/moveBefore/moveBefore-radio-groups.html: A required radio moved into a group with a checked radio matches :valid
-dom/nodes/moveBefore/moveBefore-radio-groups.html: A required radio moved into a group without a checked radio matches :invalid
 dom/nodes/moveBefore/moveBefore-radio-groups.html: Moving a checked radio button into a shadow tree updates :indeterminate
-dom/nodes/moveBefore/moveBefore-radio-groups.html: Required radio group validity is updated when the checked radio moves to another tree
 dom/nodes/moveBefore/moveBefore-shadow-host-id-map.html: moveBefore() of a shadow host leaves the id map of its shadow tree alone
 dom/nodes/moveBefore/moveBefore-shadow-root.html: moveBefore() into ShadowRoot, shadow host, and <slot> invalidates style and detaches unslotted elements
 dom/nodes/moveBefore/moveBefore-shadow-root.html: moveBefore() of <slot> within the same shadow tree preserves state on the slot, fallback content, and assigned nodes
@@ -1458,7 +1450,6 @@ dom/nodes/moveBefore/moveBefore-size-query.html: moveBefore() between different 
 dom/nodes/moveBefore/moveBefore-source-in-picture.html
 dom/nodes/moveBefore/moveBefore-source-in-picture.html: moveBefore() of <source> and <img> with <picture> defers source selection until post-move
 dom/nodes/moveBefore/moveBefore-style-roots.html: moveBefore() with dirty pseudo-element into display:none container clears recalc root
-dom/nodes/moveBefore/nonce.html: Element nonce content attribute is not cleared after move
 dom/nodes/moveBefore/pointer-events.html: Pointer capture should not be released when moving
 dom/nodes/moveBefore/popover-preserve.html: when reparenting an open popover, it shouldn't be closed automatically
 dom/nodes/moveBefore/preserve-render-blocking-script.html: A moved script should keep its render-blocking state
@@ -1476,10 +1467,6 @@ dom/nodes/moveBefore/selection-preserve.html: moveBefore move intersecting nodes
 dom/nodes/moveBefore/selection-preserve.html: moveBefore resets selection that enters a subtree, when the whole selection is moved
 dom/nodes/moveBefore/selection-preserve.html: moveBefore selection is not preserved, especially when underlying range gets inverted
 dom/nodes/moveBefore/selection-preserve.html: moveBefore should not reset selection with preceding text
-dom/nodes/moveBefore/slotchange-events.html: Moving a slot runs the assign slottables algorithm
-dom/nodes/moveBefore/slotchange-events.html: Moving a slottable into and out out of a custom element fires 'slotchange' event
-dom/nodes/moveBefore/slotchange-events.html: Moving default content into a slot fires 'slotchange' event
-dom/nodes/moveBefore/slotchange-events.html: Moving default content out of a slot fires 'slotchange' event
 dom/nodes/moveBefore/stylesheet-no-refetch.html: Moving a loaded link stylesheet preserves its resource
 dom/nodes/moveBefore/throws-exception.html: moveBefore() on a cross-document target node
 dom/nodes/node-creation-realm.html: DOMImplementation.createDocument() creates the document in the target realm

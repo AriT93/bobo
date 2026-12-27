@@ -56,7 +56,7 @@ func (p *Parser) changeEncoding(t Token) {
 	case encoding.UserDefined:
 		declared = encoding.Windows1252
 	}
-	if declared != current {
+	if declared != current && (p.change == nil || p.change(declared)) {
 		p.restart = declared
 	}
 }

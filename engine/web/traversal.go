@@ -216,6 +216,13 @@ func (w *Window) pendingObserver(m *mutationObserver) {
 	w.queueNotify()
 }
 
+// slotsChanged is called when a document first has slots to tell about. They
+// are told in the microtask of the observers, after them.
+func (w *Window) slotsChanged(d *dom.Node) {
+	w.slotted = append(w.slotted, d)
+	w.queueNotify()
+}
+
 func (w *Window) queueNotify() {
 	if w.notifying {
 		return
@@ -225,10 +232,18 @@ func (w *Window) queueNotify() {
 		w.notifying = false
 		list := w.pending
 		w.pending = nil
+		var slots []*dom.Node
+		for _, d := range w.slotted {
+			slots = append(slots, d.TakeSlotChanges()...)
+		}
+		w.slotted = nil
 		slices.SortFunc(list, func(a, b *mutationObserver) int { return cmp.Compare(a.id, b.id) })
 		for _, m := range list {
 			w.rt.Unpin(m)
 			m.o.Deliver()
+		}
+		for _, s := range slots {
+			w.fire(s, "slotchange", true, false)
 		}
 		return nil
 	})

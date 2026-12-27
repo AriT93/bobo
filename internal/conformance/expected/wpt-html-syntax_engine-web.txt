@@ -29,7 +29,13 @@ html/syntax/charset/with-inheritance.html: Check http://web-platform.test:8000/h
 html/syntax/charset/with-inheritance.html: Check http://web-platform.test:8000/html/syntax/charset/ncr.html
 html/syntax/charset/with-inheritance.html: Check http://web-platform.test:8000/html/syntax/charset/non-ascii-in-comment-before.html
 html/syntax/charset/with-inheritance.html: Check http://web-platform.test:8000/html/syntax/charset/non-ascii-in-title-before.html
-html/syntax/charset/xhr.html
+html/syntax/charset/xhr.html: Check after-1kb.html
+html/syntax/charset/xhr.html: Check after-head-in-1kb-crlf.html
+html/syntax/charset/xhr.html: Check after-head-in-1kb.html
+html/syntax/charset/xhr.html: Check in-script.html
+html/syntax/charset/xhr.html: Check in-style.html
+html/syntax/charset/xhr.html: Check in-title.html
+html/syntax/charset/xhr.html: Check ncr.html
 html/syntax/parsing-html-fragments/fragment-parse-form-owner-001.html: parser-assigned form owner in a document parse
 html/syntax/parsing-html-fragments/fragment-parse-form-owner-001.html: parser-assigned form owner in a fragment parse, connected context
 html/syntax/parsing-html-fragments/fragment-parse-form-owner-001.html: parser-assigned form owner in a fragment parse, disconnected context
@@ -148,7 +154,6 @@ html/syntax/parsing/template/creating-an-element-for-the-token/template-owner-do
 html/syntax/parsing/the-end.html: pageshow
 html/syntax/parsing/truncated-markup-declaration-at-eof.html
 html/syntax/parsing/truncated-markup-declaration-at-eof.html: An incomplete markup declaration at the end of a navigated document becomes a bogus comment
-html/syntax/serializing-html-fragments/escaping.html: XMLHttpRequest
 html/syntax/serializing-html-fragments/escaping.html: template.innerHTML
 html/syntax/speculative-charset/speculative-script.tentative.html
 html/syntax/speculative-charset/speculative-script.tentative.html: Speculative script

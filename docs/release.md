@@ -20,9 +20,9 @@
 3. CI verifies the annotated tag's SSH signature with
    `packaging/allowed_signers` from `origin/main` and confirms the tagged commit
    is an ancestor of `origin/main`. It tests and builds that exact commit, then
-   attaches packages, five CycloneDX SBOMs, an in-toto provenance statement and
+   attaches packages, nine CycloneDX SBOMs, an in-toto provenance statement and
    `SHA256SUMS` to a Forgejo draft. The Windows/amd64 zip is experimental and
-   build-checked only.
+   build-checked only. There is no Windows helper because it lacks a sandbox.
 4. After CI succeeds, download the draft's `SHA256SUMS` from Forgejo while signed
    in with release write access. The owner signs it through the 1Password SSH
    agent. This writes `SHA256SUMS.sig` alongside the downloaded file.
@@ -97,11 +97,14 @@ commit with `git rev-parse 'vX.Y.Z^{commit}'` in a checkout of the release tag.
 For unsigned local test assets, `--allow-unsigned` skips the signature check
 when the signature file is absent.
 
-Open the `bobo-VERSION-OS-ARCH.cdx.json` for your platform to inspect the main
-module version, Go toolchain version, and dependencies. The Linux tarballs,
+Open `bobo-VERSION-OS-ARCH.cdx.json` or `bobo-engine-VERSION-OS-ARCH.cdx.json`
+for your platform to inspect the main module version, Go toolchain version,
+and dependencies. The Linux tarballs,
 Debian packages, and RPM packages share the binary for their architecture.
 The universal macOS installer combines the two binaries shipped in the macOS
-tarballs.
+tarballs. Each program has its own archives and packages. The helper
+requires the same version of bobo. Its package build checks each linked
+module and version against `packaging/engine/copyright`.
 
 For a single downloaded asset, verify its signature-backed checksum with:
 
@@ -118,14 +121,24 @@ dependency records the Git commit. The build uses the recorded Go toolchain,
 `GOFLAGS` (`-trimpath -buildvcs=true`), `CGO_ENABLED=0`, and linker flags to
 strip debug information and embed the release version.
 
-The Linux runner rebuilds the shipped Linux/amd64 binary using a fresh Go
-build cache. Publication requires an identical SHA-256 digest, and the release
+The Linux runner rebuilds both shipped Linux/amd64 binaries using fresh Go
+build caches. Publication requires identical SHA-256 digests, and the release
 notes record the result. The provenance timestamps span the start of the
 earliest packaging job through the assembly of the release assets.
 
 The publish job emits one in-toto Statement v1 with a SLSA provenance v1
 predicate. Its subjects cover the archives, packages and SBOMs. `SHA256SUMS`
 also covers the provenance file. The owner signs `SHA256SUMS` while the release is a draft. This is SLSA Build L1 provenance.
+
+## macOS helper
+
+For signed builds, only bobo-engine gets
+`com.apple.security.cs.allow-unsigned-executable-memory`. Wazero v1.12.0
+[allocates writable anonymous memory](https://github.com/tetratelabs/wazero/blob/v1.12.0/internal/platform/mmap_other.go)
+and [changes it to read-execute](https://github.com/tetratelabs/wazero/blob/v1.12.0/internal/platform/mmap_unix.go).
+It uses no `MAP_JIT`, so `allow-jit` alone would not cover these mappings.
+Check the signed helper on both architectures with `bobo-engine check` and
+a page that compiles WebAssembly.
 
 ## SLSA Build L2
 

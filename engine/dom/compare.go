@@ -247,6 +247,21 @@ func (r *Range) Intersects(n *Node) bool {
 // AssignSlot is slot.assign: it says what a slot shows in a tree with manual
 // slot assignment.
 func (n *Node) AssignSlot(nodes []*Node) {
+	before := n.AssignedNodes(false)
+	var others []*Node
+	for _, c := range nodes {
+		if s := c.Slotted.Value(); s != nil && s != n {
+			others = append(others, s)
+		}
+	}
+	defer func() {
+		for _, s := range others {
+			signal(s)
+		}
+		if !slices.Equal(before, n.AssignedNodes(false)) {
+			signal(n)
+		}
+	}()
 	if root := n.Root(); root.Type == ShadowRootNode {
 		defer root.Host.invalidate(Change{Kind: ChangedShadow})
 		for c := root.Host.FirstChild; c != nil; c = c.NextSibling {

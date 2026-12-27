@@ -54,6 +54,18 @@ var (
 		Commit: wptCommit,
 		Paths:  []string{"css/cssom", "css/cssom-view", "css/support", "resize-observer", "intersection-observer", "resources", "common", "fonts"},
 	}
+	// WPTAPIs is the tests of the web APIs that load as a page.
+	WPTAPIs = Source{
+		Name:   "wpt-apis",
+		URL:    wptURL,
+		Commit: wptCommit,
+		Paths: []string{"fetch/api", "xhr", "FileAPI", "encoding", "html/webappapis", "webmessaging", "WebCryptoAPI",
+			"html/semantics/forms", "websockets", "eventsource", "resources", "common", "interfaces", "html/resources"},
+	}
+	WPTStorage = Source{
+		Name: "wpt-storage", URL: wptURL, Commit: wptCommit,
+		Paths: []string{"webstorage", "resources", "common", "interfaces"},
+	}
 	Test262 = Source{
 		Name:   "test262",
 		URL:    "https://github.com/tc39/test262.git",

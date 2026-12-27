@@ -15,12 +15,20 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   server. SVG images fall back to text. As in Chrome, a secure page cannot
   send a form over plain HTTP (#217)
 - `-engine http` loads static pages and forms without JavaScript or a browser (#215)
-- Experimental `-engine bobo` uses a matching `bobo-engine` for JavaScript, forms, tabs, cookie profiles and the warm server (#226)
+- Experimental `-engine bobo` uses a matching `bobo-engine` for JavaScript, forms, tabs, cookie profiles and the warm server (#218)
 - Experimental `-engine lightpanda` loads public pages with Lightpanda 1.0.11. It blocks private networks and refuses HTTP credentials (#216)
+- Separate `bobo-engine` packages and archives for Linux and macOS. Install the
+  same version as bobo to use the experimental engine (#218)
+- The bobo engine keeps local storage in a profile, shares it between tabs, caches
+  pages in memory and asks before it opens an app link (#218)
 
 ### Changed
 
 - The UI and CLI use the web engine through `internal/engine`. The page cache and the warm daemon keep engines apart (#214)
+
+### Fixed
+
+- `-do waitnav` no longer times out when the page goes on right after it was captured, such as after a fast sign-in approval
 
 ## [0.9.0] - 2026-12-25
 

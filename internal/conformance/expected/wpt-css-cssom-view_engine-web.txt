@@ -1275,7 +1275,9 @@ css/cssom-view/scrollWidthHeight-overflow-visible-negative-margins.html: scroll{
 css/cssom-view/scrollWidthHeight-overflow-visible-negative-margins.html: scroll{Width,Height} with negative margins with overflow: visible, padding: 10px 20px, border: 3px solid, display: inline-block
 css/cssom-view/scrollWidthHeight-overflow-visible-negative-margins.html: scroll{Width,Height} with negative margins with overflow: visible, padding: 10px 20px, border: 3px solid, display: inline-flex
 css/cssom-view/scrolling-quirks-vs-nonquirks.html
+css/cssom-view/scrolling-quirks-vs-nonquirks.html: Execution of tests in non-quirks mode
 css/cssom-view/scrolling-quirks-vs-nonquirks.html: Execution of tests in quirks mode
+css/cssom-view/scrollingElement.html
 css/cssom-view/scrollingElement.html: scrollingElement in no-quirks mode
 css/cssom-view/scrollingElement.html: scrollingElement in no-quirks mode (body table)
 css/cssom-view/scrollingElement.html: scrollingElement in no-quirks mode (root table)

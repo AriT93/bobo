@@ -15,6 +15,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/AriT93/bobo/engine/ipc"
@@ -58,6 +59,8 @@ type page struct {
 	loop  *js.Loop
 	realm *js.Realm
 	wasm  *wasm.Engine
+
+	socketID atomic.Uint32 // of the last WebSocket
 
 	begun  chan struct{}   // closed when there is a document
 	loaded <-chan struct{} // after its load event
@@ -143,8 +146,8 @@ func (p *page) start(l Limits, agent string) (err error) {
 // setup adds what is not in package web yet.
 func (p *page) setup(l Limits) func(w *web.Page) error {
 	return func(w *web.Page) (err error) {
-		p.rt, p.loop, p.realm = w.RT, w.Loop, w.Realm
-		if p.wasm, err = wasm.New(p.rt, wasm.Options{Loop: p.loop, MaxMemory: l.WasmMemory, Response: wasmResponse}); err != nil {
+		p.web, p.rt, p.loop, p.realm = w, w.RT, w.Loop, w.Realm
+		if p.wasm, err = wasm.New(p.rt, wasm.Options{Loop: p.loop, MaxMemory: l.WasmMemory, Response: p.wasmResponse}); err != nil {
 			return err
 		}
 		if err := p.install(); err != nil {
@@ -172,6 +175,8 @@ func (p *page) watch(l Limits) {
 
 func (p *page) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
 	switch method {
+	case ipc.StorageEvent:
+		return nil, nil, p.storageEvent(ctx, params, body)
 	case ipc.Ping:
 		return nil, nil, nil
 	case ipc.Load:

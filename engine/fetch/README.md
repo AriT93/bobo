@@ -32,8 +32,8 @@ of the server that sent it, so a redirect through a public server ends
 the access. The space comes from the connected address, never the
 hostname, so DNS rebinding gains nothing. Use the document's recorded
 address space even if its hostname later resolves differently. Direct
-HTTP responses report the connected peer. Proxy responses, cache hits and
-non-network loads report unknown.
+HTTP responses report the connected peer, and cached ones the peer that sent
+the copy. Proxy responses and non-network loads report unknown.
 
 LocalAccess takes exact HTTP(S) origins or a wildcard for subdomains,
 such as https://*.example.org. Grants apply to the initiating origin

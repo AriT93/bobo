@@ -167,6 +167,9 @@ func (g *gen) iface(d *Definition) error {
 			if s, err := g.reflected(d, x); err != nil {
 				return err
 			} else if s != "" {
+				if x.secure {
+					s = "bind.Secure(" + s + ")"
+				}
 				members = append(members, s+",\n")
 				continue
 			}

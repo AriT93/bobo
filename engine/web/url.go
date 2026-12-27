@@ -11,10 +11,6 @@ import (
 
 func sortIDs(ids []uint32) { slices.Sort(ids) }
 
-func without(list []string, s string) []string {
-	return slices.DeleteFunc(list, func(v string) bool { return v == s })
-}
-
 // urlObject is a URL. The embedded type has the getters.
 type urlObject struct {
 	*url.URL

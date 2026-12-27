@@ -3,7 +3,7 @@
 // scripts, on engine/dom and engine/html. README.md has the design.
 package web
 
-//go:generate go run ../webidl/webidlgen -package binding -o binding/binding.go -types github.com/AriT93/bobo/engine/web/api -types-o api/api.go idl/dom.idl idl/html.idl idl/uievents.idl idl/other.idl idl/layout.idl idl/selection.idl idl/cssom.idl
+//go:generate go run ../webidl/webidlgen -package binding -o binding/binding.go -types github.com/AriT93/bobo/engine/web/api -types-o api/api.go idl/dom.idl idl/html.idl idl/uievents.idl idl/other.idl idl/layout.idl idl/selection.idl idl/cssom.idl idl/forms.idl
 
 import (
 	"cmp"
@@ -39,6 +39,11 @@ type Host interface {
 type Request struct {
 	URL, Destination, Mode, Credentials, Integrity, Nonce, ReferrerPolicy string
 	ParserInserted                                                        bool
+	// The rest is only set for requests of scripts, which have no Destination.
+	Method, Cache, Redirect string
+	Header                  [][2]string
+	Body                    []byte
+	Keepalive               bool
 }
 
 // Response is the answer to a Request.
@@ -48,12 +53,18 @@ type Response struct {
 	// CrossOrigin tells that the page may not see details of errors in it.
 	CrossOrigin bool
 	Body        io.ReadCloser
+	// For requests of scripts. Type is that of the Fetch Standard, and a
+	// missing Header has the content type only.
+	Type, StatusText string
+	Redirected       bool
+	Header           [][2]string
 }
 
 // Navigation is a wish to load another document.
 type Navigation struct {
 	URL, Method string
-	Body        string // of a form
+	Body        string // of a form, not always text
+	ContentType string // of the body
 	Replace     bool
 }
 
@@ -73,10 +84,10 @@ type Options struct {
 
 // Limits of a page that do not depend on the options.
 const (
-	maxScript  = 16 << 20 // bytes of an external script
-	maxWrites  = 21       // document.write inside each other
-	maxStorage = 5 << 20  // bytes of a storage area
-	maxEvents  = 200      // dispatches inside each other
+	maxScript = 16 << 20 // bytes of an external script
+	maxWrites = 21       // document.write inside each other
+
+	maxEvents = 200 // dispatches inside each other
 )
 
 // Page is a document with its window and event loop.

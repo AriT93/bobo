@@ -36,11 +36,15 @@ func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigat
 	default:
 		return &ipc.Error{Code: ipc.CodeBadURL, Message: "only http, https and about pages"}
 	}
+	fresh, _ := ctx.Value(freshKey{}).(bool)
 	stop := context.AfterFunc(ctx, p.cancel)
 	p.tab, _ = ctx.Value(tabKey{}).(uint64)
 	ctx = context.WithValue(p.ctx, tabKey{}, ctx.Value(tabKey{}))
 	req := fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true,
 		Header: http.Header{"Accept": {"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}}}
+	if fresh {
+		req.Cache = fetch.Reload
+	}
 	if source != nil {
 		req.Origin = source.origin
 		req.InitiatorAddressSpace = source.space
@@ -51,8 +55,8 @@ func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigat
 		req.Method = n.Method
 		if n.Method == "POST" {
 			req.Header.Set("Content-Type", n.ContentType)
-			req.Body = strings.NewReader(n.Body)
-			req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(n.Body)), nil }
+			req.Body = bytes.NewReader(n.Body)
+			req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(n.Body)), nil }
 		}
 	}
 	r, err := p.b.config.Client.Do(ctx, req)
@@ -212,20 +216,20 @@ var errRequest = &ipc.Error{Code: "fetch", Message: "the request is not valid"}
 
 // request makes a request from what the process chose, which is what a script
 // may choose. All that says who asks comes from p.
-func (p *Page) request(params json.RawMessage) (fetch.Request, error) {
+func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 	var a ipc.FetchParams
 	if err := ipc.Decode(params, &a); err != nil {
-		return fetch.Request{}, err // also for a field like "origin"
+		return fetch.Request{}, false, err // also for a field like "origin"
 	}
 	if !slices.Contains([]string{"", "cors", "same-origin", "no-cors"}, a.Mode) {
-		return fetch.Request{}, ipc.Violationf("fetch with the mode %.40q", a.Mode)
+		return fetch.Request{}, false, ipc.Violationf("fetch with the mode %.40q", a.Mode)
 	}
 	if !slices.Contains([]string{"", "script", "json", "style"}, a.Destination) {
-		return fetch.Request{}, ipc.Violationf("fetch for %.40q", a.Destination)
+		return fetch.Request{}, false, ipc.Violationf("fetch for %.40q", a.Destination)
 	}
 	u, err := url.Parse(a.URL, p.url)
 	if err != nil {
-		return fetch.Request{}, errRequest
+		return fetch.Request{}, false, errRequest
 	}
 	r := fetch.Request{
 		URL: u, Method: a.Method, Header: map[string][]string{},
@@ -247,13 +251,18 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, error) {
 			r.Header.Add(h[0], h[1])
 		}
 	}
-	return r, nil
+	return r, a.Keepalive, nil
 }
 
 func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
-	r, err := p.request(params)
+	r, keepalive, err := p.request(params)
 	if err != nil {
 		return nil, nil, err
+	}
+	// The page may use the login that the user gave for its document.
+	ctx = p.login(ctx)
+	if keepalive {
+		return p.keepalive(ctx, r, body)
 	}
 	if _, ok := body.(*ipc.Body); ok {
 		start, err := io.ReadAll(io.LimitReader(body, maxReplay+1))
@@ -267,9 +276,23 @@ func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader
 			r.Body = io.MultiReader(bytes.NewReader(start), body)
 		}
 	}
-	// The page may use the login that the user gave for its document.
-	ctx = context.WithValue(context.WithValue(ctx, tabKey{}, p.tab), quietKey{}, p.origin)
-	res, err := p.b.config.Client.Do(ctx, r)
+	return p.respond(ctx, r)(p.b.config.Client.Do(ctx, r))
+}
+
+// login marks a context as of a request that may use a login which the user
+// gave for the document, without asking for one.
+func (p *Page) login(ctx context.Context) context.Context {
+	return context.WithValue(context.WithValue(ctx, tabKey{}, p.tab), quietKey{}, p.origin)
+}
+
+// respond gives what a process gets of a response.
+func (p *Page) respond(ctx context.Context, r fetch.Request) func(*fetch.Response, error) (any, io.ReadCloser, error) {
+	return func(res *fetch.Response, err error) (any, io.ReadCloser, error) {
+		return p.result(ctx, r, res, err)
+	}
+}
+
+func (p *Page) result(ctx context.Context, r fetch.Request, res *fetch.Response, err error) (any, io.ReadCloser, error) {
 	if err != nil {
 		var local *fetch.LocalError
 		if errors.As(err, &local) && p.b.config.OnLocal != nil {
@@ -285,7 +308,7 @@ func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader
 		}
 		return nil, nil, &ipc.Error{Code: "fetch", Message: "network error"}
 	}
-	out := ipc.FetchResult{Status: res.Status, Type: string(res.Type), Redirected: res.Redirected}
+	out := ipc.FetchResult{Status: res.Status, StatusText: res.StatusText, Type: string(res.Type), Redirected: res.Redirected}
 	if res.URL != nil {
 		out.URL = res.URL.Serialize(true)
 	}

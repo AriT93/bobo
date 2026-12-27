@@ -15,27 +15,12 @@ dom/events/Event-dispatch-on-disabled-elements.html: CSS Animation's animationca
 dom/events/Event-dispatch-on-disabled-elements.html: CSS Transitions transitioncancel event fires on disabled form elements
 dom/events/Event-dispatch-on-disabled-elements.html: CSS Transitions transitionrun, transitionstart, transitionend events fire on disabled form elements
 dom/events/Event-dispatch-on-disabled-elements.html: Real clicks on disabled elements must not dispatch events.
-dom/events/Event-dispatch-order-at-target.html: Listeners are invoked in correct order (AT_TARGET phase) on MessagePort
-dom/events/Event-dispatch-propagation-stopped-non-node.html: cancelBubble = true before dispatchEvent() on MessagePort should keep its listeners from running
 dom/events/Event-dispatch-propagation-stopped-non-node.html: cancelBubble = true before dispatchEvent() on OffscreenCanvas should keep its listeners from running
-dom/events/Event-dispatch-propagation-stopped-non-node.html: stopImmediatePropagation() before dispatchEvent() on MessagePort should keep its listeners from running
 dom/events/Event-dispatch-propagation-stopped-non-node.html: stopImmediatePropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
-dom/events/Event-dispatch-propagation-stopped-non-node.html: stopPropagation() before dispatchEvent() on MessagePort should keep its listeners from running
 dom/events/Event-dispatch-propagation-stopped-non-node.html: stopPropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
 dom/events/Event-dispatch-redispatch.html
 dom/events/Event-dispatch-redispatch.html: Redispatching event which is being dispatched
 dom/events/Event-dispatch-redispatch.html: Redispatching mouseup event whose default action dispatches a click event
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <A></A>, only child should be activated.
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <AREA></AREA>, only child should be activated.
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <FORM><BUTTON type=reset></BUTTON></FORM>, only child should be activated.
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <FORM><BUTTON type=submit></BUTTON></FORM>, only child should be activated.
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <FORM><INPUT type=image></INPUT></FORM>, only child should be activated.
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <FORM><INPUT type=reset></INPUT></FORM>, only child should be activated.
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <FORM><INPUT type=submit></INPUT></FORM>, only child should be activated.
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <INPUT type=checkbox></INPUT>, only child should be activated.
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <INPUT type=radio></INPUT>, only child should be activated.
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <LABEL><BUTTON type=button></BUTTON></LABEL>, only child should be activated.
-dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <DETAILS><SUMMARY></SUMMARY></DETAILS> of parent <LABEL><INPUT type=checkbox></INPUT><SPAN></SPAN></LABEL>, only child should be activated.
 dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <FORM><BUTTON type=reset></BUTTON></FORM> of parent <FORM><INPUT type=reset></INPUT></FORM>, only child should be activated.
 dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <FORM><BUTTON type=submit></BUTTON></FORM> of parent <FORM><INPUT type=image></INPUT></FORM>, only child should be activated.
 dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <FORM><BUTTON type=submit></BUTTON></FORM> of parent <FORM><INPUT type=submit></INPUT></FORM>, only child should be activated.
@@ -47,8 +32,6 @@ dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <
 dom/events/Event-dispatch-throwing-multiple-globals.html
 dom/events/Event-dispatch-throwing-multiple-globals.html: exception thrown in event listener function should result in error event on listener's global
 dom/events/Event-dispatch-throwing-multiple-globals.html: exception thrown in event listener interface object should result in error event on listener's global
-dom/events/Event-stopPropagation-cancel-bubbling.html: stopPropagation in a capture handler on MessagePort cancels bubble handlers on the same target
-dom/events/Event-stopPropagation-cancel-bubbling.html: stopPropagation in a capture message handler on Window cancels bubble message handlers for postMessage()
 dom/events/Event-timestamp-cross-realm-getter.html
 dom/events/Event-timestamp-cross-realm-getter.html: event.timeStamp is initialized using event's relevant global object
 dom/events/Event-timestamp-high-resolution.https.html: Constructed GamepadEvent timestamp should be high resolution and have the same time origin as performance.now()
@@ -72,7 +55,6 @@ dom/events/EventTarget-dispatchEvent.html: If the event's initialized flag is no
 dom/events/EventTarget-dispatchEvent.html: If the event's initialized flag is not set, an InvalidStateError must be thrown (DeviceOrientationEvent).
 dom/events/EventTarget-dispatchEvent.html: If the event's initialized flag is not set, an InvalidStateError must be thrown (DragEvent).
 dom/events/click-on-absolute-pseudo.html: Click on pseudo-element that disappears on mousedown
-dom/events/event-global-event-targets.html: window.event is set when dispatching on FileReader
 dom/events/event-global-extra.window.js
 dom/events/event-global-extra.window.js: Listener from a different global
 dom/events/event-global-extra.window.js: window.event and element from another document
@@ -82,7 +64,6 @@ dom/events/event-global-extra.window.js: window.event for constructors from anot
 dom/events/event-global-extra.window.js: window.event should not be affected by nodes moving post-dispatch
 dom/events/event-global-is-still-set-when-coercing-beforeunload-result.html: window.event is still set when 'beforeunload' result is coerced to string
 dom/events/event-global-is-still-set-when-reporting-exception-onerror.html: window.onerror handler restores window.event after it reports an exception
-dom/events/event-global.html: window.event is set to the current event, which is the event passed to dispatch (2)
 dom/events/event-listener-not-fully-active-adopted-node.html
 dom/events/event-listener-not-fully-active-adopted-node.html: Adopting the target into a fully active iframe's document during dispatch
 dom/events/event-listener-not-fully-active-adopted-node.html: Adopting the target into a removed iframe's document during dispatch
@@ -169,8 +150,6 @@ dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthet
 dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthetic touchstart event with interface TouchEvent is not cancelable
 dom/events/pointer-event-document-move.html
 dom/events/pointer-event-document-move.html: Moving a node to new document should move the registered event listeners together
-dom/events/relatedTarget.window.js: Reset if target pointed to a shadow tree
-dom/events/relatedTarget.window.js: Reset if target pointed to a shadow tree pre-dispatch
 dom/events/relatedTarget.window.js: Reset targets before activation behavior
 dom/events/relatedTarget.window.js: Reset targets on early return
 dom/events/relatedTarget.window.js: Retarget a shadow-tree relatedTarget

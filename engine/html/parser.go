@@ -5,6 +5,8 @@ import (
 	"io"
 	"slices"
 
+	a "golang.org/x/net/html/atom"
+
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/encoding"
 )
@@ -36,7 +38,18 @@ type Parser struct {
 	eof, done bool
 	charset   encoding.Sniffed
 	restart   *encoding.Encoding
+	change    func(*encoding.Encoding) bool
 }
+
+// SetCharset tells how the input was decoded. While that is tentative, a meta
+// element can name another encoding. change hears of it, and parsing stops if
+// it returns true, to start again. See Restart.
+func (p *Parser) SetCharset(is encoding.Sniffed, change func(*encoding.Encoding) bool) {
+	p.charset, p.change = is, change
+}
+
+// Restart is the encoding to start again with, or nil.
+func (p *Parser) Restart() *encoding.Encoding { return p.restart }
 
 func NewParser(opts Options) *Parser {
 	if opts.Document == nil {
@@ -217,6 +230,10 @@ func (p *Parser) run() (Status, error) {
 		p.parseCurrentToken()
 		if p.err != nil {
 			break
+		}
+		// The text of a script starts where its start tag ends.
+		if tok.Type == StartTagToken && tok.Data == "script" && len(p.oe) > 0 && p.oe.top().DataAtom == a.Script {
+			p.oe.top().Line = int32(z.lines + 1)
 		}
 		if tok.Type == ErrorToken {
 			p.done = true

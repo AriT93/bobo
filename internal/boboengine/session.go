@@ -44,10 +44,14 @@ func (s *Session) operation(ctx context.Context, timeout time.Duration) (context
 }
 
 func (s *Session) LoadFresh(ctx context.Context, address string, timeout, settle time.Duration, sel string) (*engine.Page, error) {
-	return s.LoadWaitFor(ctx, address, timeout, settle, sel)
+	return s.loadAddress(ctx, address, timeout, settle, sel, true)
 }
 
 func (s *Session) LoadWaitFor(ctx context.Context, address string, timeout, settle time.Duration, sel string) (*engine.Page, error) {
+	return s.loadAddress(ctx, address, timeout, settle, sel, false)
+}
+
+func (s *Session) loadAddress(ctx context.Context, address string, timeout, settle time.Duration, sel string, fresh bool) (*engine.Page, error) {
 	ctx, end := s.operation(ctx, timeout)
 	defer end()
 	if s.ctx.Err() != nil {
@@ -61,7 +65,7 @@ func (s *Session) LoadWaitFor(ctx context.Context, address string, timeout, sett
 		}
 		return p, err
 	}
-	return s.load(ctx, ipc.PageOpenParams{URL: address}, settle, sel, timeout)
+	return s.load(ctx, ipc.PageOpenParams{URL: address, Fresh: fresh}, settle, sel, timeout)
 }
 
 func (s *Session) replace(p *engineproc.Page, static *engine.Page) {

@@ -9,6 +9,7 @@ import (
 	"github.com/AriT93/bobo/engine/css/selector"
 	"github.com/AriT93/bobo/engine/css/style"
 	"github.com/AriT93/bobo/engine/dom"
+	"golang.org/x/net/html/atom"
 )
 
 // A view hears of each change of its document at once and only notes what it can
@@ -84,6 +85,7 @@ func (v *View) changed(c dom.Change) {
 				v.renumber[n] = true
 			}
 		}
+		v.formed(d, n, c.Child)
 		v.forget(c.Child)
 		v.apply(n, d.Empty)
 		v.reflow(n)
@@ -93,6 +95,7 @@ func (v *View) changed(c dom.Change) {
 			n = n.Host
 		}
 		if v.known(n) {
+			v.formed(d, n, nil)
 			v.apply(n, d.Empty)
 			v.reflow(n)
 		}
@@ -119,6 +122,25 @@ func (v *View) changed(c dom.Change) {
 			v.reassign(n)
 			v.remake(n)
 		}
+	}
+}
+
+// formed is for states that follow from the controls in a form, and from the
+// text in a textarea or option.
+func (v *View) formed(d *selector.Dependencies, n, child *dom.Node) {
+	const states = selector.StateValid | selector.StateInvalid | selector.StateUserValid | selector.StateUserInvalid | selector.StatePlaceholderShown
+	if v.all || d.States&states == 0 {
+		return
+	}
+	is := func(x *dom.Node) {
+		switch x.DataAtom {
+		case atom.Input, atom.Textarea, atom.Select, atom.Option, atom.Button:
+			v.all = true
+		}
+	}
+	is(n)
+	if child != nil && child.Type == dom.ElementNode {
+		each(child, is)
 	}
 }
 

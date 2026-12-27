@@ -1,0 +1,132 @@
+webmessaging/Channel_postMessage_transfer_xsite_incoming_messages.window.js
+webmessaging/Channel_postMessage_transfer_xsite_incoming_messages.window.js: Tasks enqueued on the port-message-queue of an enabled port, are transferred along with the port, when the transfer happens in the same task during which postMessage is called
+webmessaging/MessageEvent-trusted.any.js: With a BroadcastChannel
+webmessaging/MessageEvent_properties.htm
+webmessaging/MessageEvent_properties.htm: MessageEvent interface and properties
+webmessaging/Transferred_objects_unusable.sub.htm
+webmessaging/Transferred_objects_unusable.sub.htm: Test Description: Objects listed in transfer are transferred, not just cloned, meaning that they are no longer usable on the sending side.
+webmessaging/broadcastchannel/after-navigation.window.js
+webmessaging/broadcastchannel/blobs.html: Blobs work with workers on BroadcastChannel
+webmessaging/broadcastchannel/cross-origin-redirect.window.js
+webmessaging/broadcastchannel/cross-origin-redirect.window.js: BroadcastChannel messages from a frame redirected to another origin reach that origin
+webmessaging/broadcastchannel/cross-origin-redirect.window.js: BroadcastChannel messages from another origin reach a frame redirected to it
+webmessaging/broadcastchannel/cross-origin.html: Messages aren't delivered across origins
+webmessaging/broadcastchannel/cross-partition.https.tentative.html
+webmessaging/broadcastchannel/cross-partition.https.tentative.html: BroadcastChannel messages aren't received from a cross-partition dedicated worker
+webmessaging/broadcastchannel/cross-partition.https.tentative.html: BroadcastChannel messages aren't received from a cross-partition iframe
+webmessaging/broadcastchannel/cross-partition.https.tentative.html: BroadcastChannel messages aren't received from a cross-partition service worker
+webmessaging/broadcastchannel/cross-partition.https.tentative.html: BroadcastChannel messages aren't received from a cross-partition shared worker
+webmessaging/broadcastchannel/cross-partition.https.tentative.html: BroadcastChannel messages aren't received from a nested iframe with a cross-site ancestor
+webmessaging/broadcastchannel/detached-iframe.html: BroadcastChannel messages from detached iframe to parent should be ignored (BC created after detaching)
+webmessaging/broadcastchannel/detached-iframe.html: BroadcastChannel messages from detached iframe to parent should be ignored (BC created before detaching)
+webmessaging/broadcastchannel/detached-iframe.html: BroadcastChannel messages from parent to detached iframe should be ignored (BC created after detaching)
+webmessaging/broadcastchannel/detached-iframe.html: BroadcastChannel messages from parent to detached iframe should be ignored (BC created before detaching)
+webmessaging/broadcastchannel/detached-iframe.html: BroadcastChannel messages within detached iframe should be ignored (BCs created after detaching)
+webmessaging/broadcastchannel/detached-iframe.html: BroadcastChannel messages within detached iframe should be ignored (BCs created before detaching)
+webmessaging/broadcastchannel/inherited-origin.window.js
+webmessaging/broadcastchannel/inherited-origin.window.js: BroadcastChannel messages are delivered to a null frame
+webmessaging/broadcastchannel/inherited-origin.window.js: BroadcastChannel messages from a null frame are delivered
+webmessaging/broadcastchannel/messageerror-listener-gc.html: BroadcastChannel with only a messageerror listener (addEventListener('messageerror')) receives messageerror after garbage collection
+webmessaging/broadcastchannel/messageerror-listener-gc.html: BroadcastChannel with only a messageerror listener (onmessageerror) receives messageerror after garbage collection
+webmessaging/broadcastchannel/opaque-origin.html
+webmessaging/broadcastchannel/opaque-origin.html: BroadcastChannel messages from data URL dedicated workers should be self-contained
+webmessaging/broadcastchannel/opaque-origin.html: BroadcastChannel messages from data URL shared workers should be self-contained
+webmessaging/broadcastchannel/opaque-origin.html: BroadcastChannel messages from opaque origins should be self-contained
+webmessaging/broadcastchannel/opaque-origin.html: Opaque origin should be serialized to "null"
+webmessaging/broadcastchannel/ordering.html: Messages are delivered in port creation order across multiple frames
+webmessaging/broadcastchannel/origin.window.js
+webmessaging/broadcastchannel/origin.window.js: Serialization of BroadcastChannel origin
+webmessaging/broadcastchannel/sandbox.html
+webmessaging/broadcastchannel/sandbox.html: Creating BroadcastChannel in an opaque origin
+webmessaging/broadcastchannel/service-worker.https.html: BroadcastChannel works in service workers
+webmessaging/broadcastchannel/workers.html: BroadcastChannel created after a worker self.close()
+webmessaging/broadcastchannel/workers.html: BroadcastChannel messages from closed worker to parent should be ignored (BC created after closing)
+webmessaging/broadcastchannel/workers.html: BroadcastChannel messages from closed worker to parent should be ignored (BC created before closing)
+webmessaging/broadcastchannel/workers.html: BroadcastChannel messages from parent to closed worker should be ignored (BC created after closing)
+webmessaging/broadcastchannel/workers.html: BroadcastChannel messages from parent to closed worker should be ignored (BC created before closing)
+webmessaging/broadcastchannel/workers.html: BroadcastChannel messages within closed worker should be ignored (BCs created after closing)
+webmessaging/broadcastchannel/workers.html: BroadcastChannel messages within closed worker should be ignored (BCs created before closing)
+webmessaging/broadcastchannel/workers.html: BroadcastChannel works in shared workers
+webmessaging/broadcastchannel/workers.html: BroadcastChannel works in workers
+webmessaging/broadcastchannel/workers.html: Closing and re-opening a channel works.
+webmessaging/event.data.sub.htm
+webmessaging/event.data.sub.htm: Test Description: event.data returns the data of the message.
+webmessaging/event.origin.sub.htm
+webmessaging/event.origin.sub.htm: Test Description: event.origin returns the origin of the message.
+webmessaging/event.ports.sub.htm
+webmessaging/event.ports.sub.htm: Test Description: event.ports returns the MessagePort array sent with the message.
+webmessaging/event.source.htm
+webmessaging/event.source.htm: Test Description: Same-origin: event.source returns the WindowProxy of the source window.
+webmessaging/event.source.xorigin.sub.htm
+webmessaging/event.source.xorigin.sub.htm: Test Description: Cross-origin: event.source returns the WindowProxy of the source window.
+webmessaging/message-channels/close.any.js: close() detaches a MessagePort (but not the one its entangled with)
+webmessaging/message-channels/cross-document.html: cross-document channel
+webmessaging/message-channels/detach-iframe-during-serialization.window.js: A getter can detach the port's iframe during postMessage()
+webmessaging/message-channels/detached-iframe.window.js: MessageChannel created from a detached iframe should not send messages (remove after create)
+webmessaging/message-channels/detached-iframe.window.js: MessageChannel created from a detached iframe should not send messages (remove before create)
+webmessaging/message-channels/historical.any.js: MessagePort should not have an onclose event handler IDL attribute
+webmessaging/message-channels/messageerror-listener-gc.html: Entangled MessagePort with only a messageerror listener (addEventListener('messageerror')) receives messageerror after garbage collection
+webmessaging/message-channels/messageerror-listener-gc.html: Entangled MessagePort with only a messageerror listener (onmessageerror) receives messageerror after garbage collection
+webmessaging/message-channels/user-activation.tentative.any.js: user activation messagechannel test
+webmessaging/message-channels/worker-post-after-close.any.js: MessageChannel/MessagePort should not work after a worker self.close()
+webmessaging/message-channels/worker.any.js: MessageChannel/MessagePort created and used after a worker self.close()
+webmessaging/multi-globals/broadcastchannel-current.sub.html
+webmessaging/multi-globals/broadcastchannel-incumbent.sub.html
+webmessaging/multi-globals/messageport-current.html: Making the current page become non-active must prevent message transmission
+webmessaging/multi-globals/messageport-incumbent.html: Making the incumbent page become non-active must not prevent message transmission
+webmessaging/postMessage-to-target-not-fully-active-on-reload.html
+webmessaging/postMessage-to-target-not-fully-active-on-reload.html: postMessage() to a target whose document is no longer fully active (after a reload) is not delivered
+webmessaging/postMessage_ArrayBuffer.sub.htm
+webmessaging/postMessage_ArrayBuffer.sub.htm: Test Description: postMessage with ArrayBuffer object.
+webmessaging/postMessage_CryptoKey_insecure.sub.html: insecure context should not receive an object for secure contexts only
+webmessaging/postMessage_Date.sub.htm
+webmessaging/postMessage_Date.sub.htm: Test Description: Messages can contain JavaScript values (e.g., Dates).
+webmessaging/postMessage_Document.htm
+webmessaging/postMessage_Function.htm
+webmessaging/postMessage_MessagePorts_sorigin.htm
+webmessaging/postMessage_MessagePorts_sorigin.htm: Test Description: postMessage to same-origin iframe with MessagePort array containing 100 ports.
+webmessaging/postMessage_MessagePorts_xorigin.sub.htm
+webmessaging/postMessage_MessagePorts_xorigin.sub.htm: Test Description: postMessage to cross-origin iframe with MessagePort array containing 100 ports.
+webmessaging/postMessage_MessagePorts_xsite.sub.window.js
+webmessaging/postMessage_MessagePorts_xsite.sub.window.js: Test Description: postMessage to cross-site iframe with MessagePort array containing 100 ports.
+webmessaging/postMessage_arrays.sub.htm
+webmessaging/postMessage_arrays.sub.htm: Test Description: Messages can be structured objects, e.g., arrays.
+webmessaging/postMessage_asterisk_xorigin.sub.htm
+webmessaging/postMessage_asterisk_xorigin.sub.htm: Test Description: To send the message to the target regardless of origin, set the target origin to '*'.
+webmessaging/postMessage_cross_domain_image_transfer_2d.sub.htm
+webmessaging/postMessage_crosssite.sub.htm
+webmessaging/postMessage_crosssite.sub.htm: cross-site windows can send transferred ArrayBuffer
+webmessaging/postMessage_dup_transfer_objects.htm
+webmessaging/postMessage_invalid_targetOrigin.htm
+webmessaging/postMessage_objects.sub.htm
+webmessaging/postMessage_objects.sub.htm: Test Description: Messages can be structured objects, e.g., nested objects.
+webmessaging/postMessage_origin_mismatch.sub.htm
+webmessaging/postMessage_origin_mismatch.sub.htm: Test Description: Same-origin: If the origin of the target window doesn't match the given origin, the message is discarded.
+webmessaging/postMessage_origin_mismatch_xorigin.sub.htm
+webmessaging/postMessage_origin_mismatch_xorigin.sub.htm: Test Description: Cross-origin: If the origin of the target window doesn't match the given origin, the message is discarded.
+webmessaging/postMessage_solidus_sorigin.htm
+webmessaging/postMessage_solidus_sorigin.htm: Test Description: To restrict the message to same-origin targets only, without needing to explicitly state the origin, set the target origin to '/'.
+webmessaging/postMessage_solidus_xorigin.sub.htm
+webmessaging/postMessage_solidus_xorigin.sub.htm: Test Description: If the targetOrigin argument is a single literal U+002F SOLIDUS character (/), and the Document of the Window object on which the method was invoked does not have the same origin as the entry script's document, then abort these steps silently.
+webmessaging/with-options/null-transfer.html: null transfer
+webmessaging/with-ports/010.html: undefined
+webmessaging/with-ports/011.html: posting an imagedata (from a cloned canvas) in an array
+webmessaging/with-ports/016.html
+webmessaging/with-ports/016.html: origin of the script that invoked the method, data:
+webmessaging/with-ports/017.html: origin of the script that invoked the method, about:blank
+webmessaging/with-ports/018.html: origin of the script that invoked the method, javascript:
+webmessaging/with-ports/019.html: origin of the script that invoked the method, scheme/host/port
+webmessaging/with-ports/020.html: cross-origin test
+webmessaging/with-ports/021.html: cross-origin test
+webmessaging/without-ports/010.html: undefined
+webmessaging/without-ports/011.html: posting an imagedata (from a cloned canvas) in an array
+webmessaging/without-ports/016.html
+webmessaging/without-ports/016.html: origin of the script that invoked the method, data:
+webmessaging/without-ports/017.html: origin of the script that invoked the method, about:blank
+webmessaging/without-ports/018.html: origin of the script that invoked the method, javascript:
+webmessaging/without-ports/019.html: origin of the script that invoked the method, scheme/host/port
+webmessaging/without-ports/020.html: cross-origin test
+webmessaging/without-ports/021.html: cross-origin test
+webmessaging/without-ports/025.html
+webmessaging/without-ports/028.html: Cloning objects, preserving sharing #2
+webmessaging/worker_postMessage_user_activation.tentative.html: Post Message from a worker

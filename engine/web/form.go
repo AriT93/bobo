@@ -2,7 +2,6 @@ package web
 
 import (
 	"math"
-	"net/mail"
 	"regexp"
 	"slices"
 	"strconv"
@@ -10,7 +9,6 @@ import (
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
-	"github.com/AriT93/bobo/engine/url"
 	"github.com/AriT93/bobo/engine/web/api"
 	"github.com/AriT93/bobo/engine/webidl/bind"
 	"github.com/AriT93/bobo/engine/webidl/idl"
@@ -31,6 +29,9 @@ type control struct {
 	before        []*dom.Node
 	wasChecked    bool
 	wasUncertain  bool
+	userValidity  bool      // the user tried to submit it
+	opener        *dom.Node // of a modal dialog, what had the focus
+	validity      *validity
 }
 
 func (n *node) state() *control {
@@ -194,13 +195,21 @@ func sanitize(n *dom.Node, v string) string {
 		}
 		return "#000000"
 	case "date":
-		return valid(dateRE)
+		if _, ok := parseDate(v); ok {
+			return v
+		}
+		return ""
 	case "month":
 		return valid(monthRE)
 	case "week":
 		return valid(weekRE)
 	case "time":
 		return valid(timeRE)
+	case "datetime-local":
+		if f := numberOf("datetime-local", v); !math.IsNaN(f) {
+			return stringOf("datetime-local", f)
+		}
+		return ""
 	}
 	return v
 }
@@ -296,6 +305,7 @@ func (n *node) SetValue(v string) error {
 	}
 	old := n.Value()
 	s.dirty, s.value = true, sanitize(n.n, v)
+	n.n.Changed()
 	if s.value != old {
 		s.start = uint32(dom.Units(s.value))
 		s.end, s.direction = s.start, "none"
@@ -392,64 +402,6 @@ func (n *node) MaxLength() int32           { return n.limit("maxlength") }
 func (n *node) SetMaxLength(v int32) error { return n.setLimit("maxlength", v) }
 func (n *node) MinLength() int32           { return n.limit("minlength") }
 func (n *node) SetMinLength(v int32) error { return n.setLimit("minlength", v) }
-
-func (n *node) numeric() bool {
-	t := inputType(n.n)
-	return t == "number" || t == "range"
-}
-func (n *node) ValueAsNumber() float64 {
-	if !n.numeric() {
-		return math.NaN()
-	}
-	return bind.ParseFloat(n.Value())
-}
-func (n *node) SetValueAsNumber(v float64) error {
-	if math.IsInf(v, 0) {
-		return idl.TypeErrorf("the value is infinite")
-	}
-	if !n.numeric() {
-		return ex(dom.InvalidStateError)
-	}
-	if math.IsNaN(v) {
-		return n.SetValue("")
-	}
-	return n.SetValue(strconv.FormatFloat(v, 'g', -1, 64))
-}
-func (n *node) step(by float64) error {
-	if !n.numeric() || lower(n.attr("step")) == "any" {
-		return ex(dom.InvalidStateError)
-	}
-	size := numberAttr(n.n, "step", 1)
-	if size <= 0 {
-		size = 1
-	}
-	v := n.ValueAsNumber()
-	if math.IsNaN(v) {
-		v = 0
-	}
-	base := numberAttr(n.n, "min", numberAttr(n.n, "value", 0))
-	if k := (v - base) / size; k != math.Trunc(k) {
-		if by > 0 {
-			v = base + math.Floor(k)*size
-		} else {
-			v = base + math.Ceil(k)*size
-		}
-	}
-	v += by * size
-	lo, hi := numberAttr(n.n, "min", math.Inf(-1)), numberAttr(n.n, "max", math.Inf(1))
-	if lo > hi {
-		return nil
-	}
-	if v > hi {
-		v = base + math.Floor((hi-base)/size)*size
-	}
-	if v < lo {
-		v = lo
-	}
-	return n.SetValueAsNumber(v)
-}
-func (n *node) StepUp(k int32) error   { return n.step(float64(k)) }
-func (n *node) StepDown(k int32) error { return n.step(-float64(k)) }
 
 // Selections in text controls.
 
@@ -550,97 +502,6 @@ func (n *node) Select() error {
 	return nil
 }
 
-// Validation.
-
-func (n *node) WillValidate() bool {
-	if disabled(n.n) || ancestor(n.n, atom.Datalist) != nil {
-		return false
-	}
-	switch n.n.DataAtom {
-	case atom.Input:
-		t := inputType(n.n)
-		return t != "hidden" && t != "reset" && t != "button" && !n.has("readonly")
-	case atom.Button:
-		return n.Type() == "submit"
-	case atom.Textarea:
-		return !n.has("readonly")
-	case atom.Select:
-		return true
-	}
-	return false
-}
-
-func (n *node) problem() string {
-	if s := n.form; s != nil && s.custom != "" {
-		return s.custom
-	}
-	v := controlValue(n.n)
-	required := n.has("required")
-	if n.n.Is(atom.Input) {
-		switch t := inputType(n.n); t {
-		case "checkbox":
-			if required && !n.Checked() {
-				return "Please check this box."
-			}
-			return ""
-		case "radio":
-			if n.Checked() {
-				return ""
-			}
-			for _, r := range append(radios(n.n), n.n) {
-				if isChecked(r) {
-					return ""
-				}
-				required = required || r.HasAttributeNS("", "required")
-			}
-			if required {
-				return "Please select one of these options."
-			}
-			return ""
-		case "email":
-			if v != "" {
-				if a, err := mail.ParseAddress(v); err != nil || a.Address != v {
-					return "Please enter an email address."
-				}
-			}
-		case "url":
-			if v != "" && !url.CanParse(v, nil) {
-				return "Please enter a URL."
-			}
-		case "number", "range":
-			f := bind.ParseFloat(v)
-			if f < numberAttr(n.n, "min", math.Inf(-1)) || f > numberAttr(n.n, "max", math.Inf(1)) {
-				return "The value is out of range."
-			}
-		}
-	}
-	if required && v == "" && !n.has("readonly") {
-		return "Please fill out this field."
-	}
-	if s := n.form; s != nil && s.dirty && v != "" {
-		if m := n.limit("minlength"); m >= 0 && dom.Units(v) < int(m) {
-			return "The value is too short."
-		}
-	}
-	return ""
-}
-
-func (n *node) ValidationMessage() string {
-	if !n.WillValidate() {
-		return ""
-	}
-	return n.problem()
-}
-func (n *node) CheckValidity() (bool, error) {
-	if !n.WillValidate() || n.problem() == "" {
-		return true, nil
-	}
-	n.w.fire(n.n, "invalid", false, true)
-	return false, nil
-}
-func (n *node) ReportValidity() (bool, error)    { return n.CheckValidity() }
-func (n *node) SetCustomValidity(v string) error { n.state().custom = newlines(v); return nil }
-
 // Labels.
 
 func labelable(n *dom.Node) bool {
@@ -683,6 +544,7 @@ func (n *node) Labels() api.NodeList {
 type form struct {
 	node
 	submitting bool
+	building   bool // of the entry list
 }
 
 func (f *form) IDLName() string { return "HTMLFormElement" }
@@ -752,15 +614,40 @@ func (f *form) SupportedNames() []string {
 	return dom.StaticList(f.controls()).Names()
 }
 
-func (f *form) CheckValidity() (bool, error) {
-	ok := true
+// check fires invalid on each control that is, and returns the first whose
+// event was not canceled.
+func (f *form) check(user bool) (first *node, ok bool) {
+	ok = true
 	for _, n := range f.controls() {
-		v, _ := f.w.obj(n).(interface{ CheckValidity() (bool, error) }).CheckValidity()
-		ok = ok && v
+		x := f.w.obj(n).(based).base()
+		if user {
+			x.state().userValidity = true
+			x.n.Changed()
+		}
+		if x.invalid() {
+			ok = false
+			if f.w.fire(n, "invalid", false, true) && first == nil {
+				first = x
+			}
+		}
 	}
+	return first, ok
+}
+
+func (f *form) CheckValidity() (bool, error) {
+	_, ok := f.check(false)
 	return ok, nil
 }
-func (f *form) ReportValidity() (bool, error) { return f.CheckValidity() }
+
+// validate is interactive validation: the first control gets the focus.
+func (f *form) validate() bool {
+	first, ok := f.check(true)
+	if first != nil {
+		first.Focus(api.FocusOptions{})
+	}
+	return ok
+}
+func (f *form) ReportValidity() (bool, error) { return f.validate(), nil }
 
 func (f *form) Submit() error { return f.navigate(nil) }
 func (f *form) RequestSubmit(submitter api.HTMLElement) error {
@@ -790,10 +677,8 @@ func (f *form) submit(submitter *dom.Node) error {
 	}
 	f.submitting = true
 	defer func() { f.submitting = false }()
-	if !f.has("novalidate") && (submitter == nil || !submitter.HasAttributeNS("", "formnovalidate")) {
-		if ok, _ := f.CheckValidity(); !ok {
-			return nil
-		}
+	if !f.has("novalidate") && (submitter == nil || !submitter.HasAttributeNS("", "formnovalidate")) && !f.validate() {
+		return nil
 	}
 	e := &submitEvent{event{w: f.w}, as[api.HTMLElement](submitter)}
 	e.init("submit", api.EventInit{Bubbles: true, Cancelable: true})
@@ -801,76 +686,6 @@ func (f *form) submit(submitter *dom.Node) error {
 		return nil
 	}
 	return f.navigate(submitter)
-}
-
-// navigate gives the entries of the form to the host.
-func (f *form) navigate(submitter *dom.Node) error {
-	if f.n.Document() != f.w.doc.n || !f.n.Connected() {
-		return nil
-	}
-	pick := func(name string) string {
-		if submitter != nil && submitter.HasAttributeNS("", "form"+name) {
-			return getAttr(submitter, "form"+name)
-		}
-		return f.attr(name)
-	}
-	method := lower(pick("method"))
-	if method == "dialog" {
-		if d := ancestor(f.n, atom.Dialog); d != nil {
-			v := idl.Optional[string]{}
-			if submitter != nil && submitter.HasAttributeNS("", "value") {
-				v = idl.Some(getAttr(submitter, "value"))
-			}
-			return f.w.obj(d).(*node).Close(v)
-		}
-		return nil
-	}
-	u, err := f.w.resolve(f.n.Document(), pick("action"))
-	if err != nil {
-		return nil
-	}
-	params := url.NewURLSearchParams("")
-	for _, n := range f.controls() {
-		name := getAttr(n, "name")
-		if name == "" || disabled(n) || ancestor(n, atom.Datalist) != nil {
-			continue
-		}
-		switch {
-		case n.Is(atom.Input):
-			switch inputType(n) {
-			case "checkbox", "radio":
-				if !isChecked(n) {
-					continue
-				}
-			case "submit", "image":
-				if n != submitter {
-					continue
-				}
-			case "reset", "button", "file":
-				continue
-			}
-			params.Append(name, js.USVString(controlValue(n)))
-		case n.Is(atom.Textarea):
-			params.Append(name, js.USVString(strings.ReplaceAll(controlValue(n), "\n", "\r\n")))
-		case n.Is(atom.Button) && n == submitter:
-			params.Append(name, js.USVString(getAttr(n, "value")))
-		case n.Is(atom.Select):
-			for _, o := range selectOptions(n) {
-				if isSelected(o) && !disabled(o) {
-					params.Append(name, js.USVString(optionValue(o)))
-				}
-			}
-		}
-	}
-	nav := Navigation{Method: "GET"}
-	if method == "post" {
-		nav.Method, nav.Body = "POST", params.String()
-	} else {
-		u.SetSearch(params.String())
-	}
-	nav.URL = u.Href()
-	f.w.navigate(nav)
-	return nil
 }
 
 func (f *form) Reset() error {
@@ -896,7 +711,7 @@ func (w *Window) resetControl(n *dom.Node) {
 	if n.Is(atom.Output) && s.dirty {
 		n.SetTextContent(s.value)
 	}
-	*s = control{custom: s.custom}
+	*s = control{custom: s.custom, validity: s.validity}
 	n.Changed()
 }
 

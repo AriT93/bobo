@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/AriT93/bobo/engine/js"
@@ -31,16 +32,22 @@ import (
 type PageSuite struct {
 	dir  string
 	slow bool
+	api  bool // of conformance.WPTAPIs, with the fetch of the engine
 }
 
-// PageSuites are in the checkout of WPTPages, and StyleSuites in WPTStyles.
+// PageSuites are in the checkouts of WPTPages and WPTAPIs, and StyleSuites in
+// WPTStyles.
 var PageSuites = []PageSuite{
-	{"dom/abort", false}, {"dom/collections", false}, {"dom/events", true}, {"dom/lists", false}, {"dom/nodes", false},
-	{"dom/ranges", false}, {"dom/traversal", false}, {"html/dom", true}, {"html/syntax", false},
-	{"html/semantics/scripting-1", true},
+	{dir: "dom/abort"}, {dir: "dom/collections"}, {dir: "dom/events", slow: true}, {dir: "dom/lists"}, {dir: "dom/nodes"},
+	{dir: "dom/ranges"}, {dir: "dom/traversal"}, {dir: "html/dom", slow: true}, {dir: "html/syntax"},
+	{dir: "html/semantics/scripting-1", slow: true},
+	{dir: "fetch/api", api: true}, {dir: "xhr", slow: true, api: true}, {dir: "FileAPI", api: true}, {dir: "encoding", slow: true, api: true},
+	{dir: "html/webappapis/structured-clone", api: true}, {dir: "webmessaging", slow: true, api: true},
+	{dir: "WebCryptoAPI", slow: true, api: true}, {dir: "html/semantics/forms", slow: true, api: true}, {dir: "websockets", slow: true, api: true},
+	{dir: "eventsource", slow: true, api: true},
 }
 var StyleSuites = []PageSuite{
-	{"css/cssom", true}, {"css/cssom-view", true}, {"resize-observer", true}, {"intersection-observer", true},
+	{dir: "css/cssom", slow: true}, {dir: "css/cssom-view", slow: true}, {dir: "resize-observer", slow: true}, {dir: "intersection-observer", slow: true},
 }
 
 const pageOrigin = "http://web-platform.test:8000"
@@ -56,33 +63,49 @@ var (
 // Pages runs the tests of suites in dir that need a document, in this process
 // and with WPT's own testharness.js. Without all it leaves out the slow
 // directories.
-func Pages(dir string, suites []PageSuite, f conformance.Filter, all bool) ([]conformance.Report, error) {
+func Pages(dir, apis string, suites []PageSuite, f conformance.Filter, all bool) ([]conformance.Report, error) {
 	var reports []conformance.Report
 	for _, s := range suites {
 		if s.slow && !all {
 			continue
 		}
-		suite := s.dir
-		files, err := pageFiles(dir, suite, f)
+		suite, from := s.dir, dir
+		if s.api {
+			from = apis
+		}
+		r, err := pageReport(from, suite, f, s.api)
 		if err != nil {
 			return nil, err
 		}
-		results := make([][]conformance.Case, len(files))
-		var wg sync.WaitGroup
-		room := make(chan struct{}, max(runtime.GOMAXPROCS(0)*3/4, 1))
-		for i, file := range files {
-			wg.Go(func() {
-				room <- struct{}{}
-				defer func() { <-room }()
-				results[i] = pageFile(dir, file)
-			})
-		}
-		wg.Wait()
-		r := conformance.Report{Suite: "wpt-" + strings.ReplaceAll(suite, "/", "-") + "/engine-web", Commit: conformance.WPTPages.Commit}
-		r.Cases = slices.Concat(results...)
 		reports = append(reports, r)
 	}
 	return reports, nil
+}
+
+// Storage runs the Web Storage pages in their own pinned checkout.
+func Storage(dir string, f conformance.Filter) (conformance.Report, error) {
+	return pageReport(dir, "webstorage", f, true)
+}
+
+func pageReport(from, suite string, f conformance.Filter, api bool) (conformance.Report, error) {
+	files, err := pageFiles(from, suite, f)
+	if err != nil {
+		return conformance.Report{}, err
+	}
+	results := make([][]conformance.Case, len(files))
+	var wg sync.WaitGroup
+	room := make(chan struct{}, max(runtime.GOMAXPROCS(0)*3/4, 1))
+	for i, file := range files {
+		wg.Go(func() {
+			room <- struct{}{}
+			defer func() { <-room }()
+			results[i] = pageFile(from, file, api)
+		})
+	}
+	wg.Wait()
+	r := conformance.Report{Suite: "wpt-" + strings.ReplaceAll(suite, "/", "-") + "/engine-web", Commit: conformance.WPTPages.Commit}
+	r.Cases = slices.Concat(results...)
+	return r, nil
 }
 
 func pageFiles(dir, suite string, f conformance.Filter) (files []string, err error) {
@@ -92,7 +115,10 @@ func pageFiles(dir, suite string, f conformance.Filter) (files []string, err err
 		}
 		// NodeList-static-length-getter-tampered has tests of 50 million steps
 		// for engines that compile.
-		for _, part := range []string{"getter-tampered", "/resources/", "/support/", "/crashtests/", "/tools/"} {
+		// The legacy multi-byte tests of encoding need frames and make 700,000
+		// subtests. The others are of algorithms that are still drafts.
+		for _, part := range []string{"getter-tampered", "/resources/", "/support/", "/crashtests/", "/tools/",
+			"/legacy-mb-", "/modern-algos/", "/secure-curves/", "/okp_"} {
 			if strings.Contains(file, part) {
 				return nil
 			}
@@ -138,6 +164,8 @@ const report = `setup({output: false, explicit_timeout: true});
 add_completion_callback((tests, status) => __report(JSON.stringify([status.status, String(status.message ?? ""),
 	tests.map(t => [String(t.name), t.status === t.PASS ? "" : String(t.message || "status " + t.status)])])));`
 
+const consoleForTests = `globalThis.console = {log() {}, info() {}, warn() {}, error() {}, debug() {}}; 0`
+
 // fetchForTests is a console and as much of fetch as test scripts need for their data.
 const fetchForTests = `(get => { globalThis.console = {log() {}, info() {}, warn() {}, error() {}, debug() {}}
 	globalThis.fetch = async url => {
@@ -148,9 +176,13 @@ const fetchForTests = `(get => { globalThis.console = {log() {}, info() {}, warn
 
 // pageHost serves the checkout.
 type pageHost struct {
-	dir string
-	mu  sync.Mutex
-	log []string
+	dir    string
+	apis   bool
+	origin string // of the page
+
+	touched atomic.Int64 // when the server was last heard
+	mu      sync.Mutex
+	log     []string
 }
 
 // read returns a file as the server of WPT would send it.
@@ -197,8 +229,12 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 				return []byte("8000")
 			case "ports[http][1]":
 				return []byte("8001")
-			case "ports[https][0]":
+			case "ports[https][0]", "ports[wss][0]", "ports[h2][0]":
 				return []byte("8443")
+			case "ports[https][1]":
+				return []byte("8444")
+			case "ports[ws][0]":
+				return []byte("8000")
 			case "location[host]":
 				return []byte(u.Host)
 			case "location[path]":
@@ -257,6 +293,10 @@ func contentType(file string) string {
 }
 
 func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, error) {
+	// Scripts name a method, loads of elements do not.
+	if h.apis && r.Destination == "" {
+		return h.api(r)
+	}
 	u, err := url.Parse(r.URL)
 	if err != nil {
 		return nil, err
@@ -268,7 +308,7 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 		}
 		return &web.Response{URL: r.URL, Status: 200, ContentType: kind, Body: io.NopCloser(strings.NewReader(text))}, nil
 	}
-	res := &web.Response{URL: r.URL, Status: 200, CrossOrigin: !strings.HasPrefix(r.URL, pageOrigin+"/")}
+	res := &web.Response{URL: r.URL, Status: 200, CrossOrigin: !strings.HasPrefix(r.URL, h.origin+"/")}
 	body, header, err := h.read(u)
 	if errors.Is(err, fs.ErrNotExist) {
 		res.Status, err = 404, nil
@@ -311,8 +351,11 @@ func (h *pageHost) Console(_, text string) {
 }
 
 // pageFile runs one test. Its first case says whether the harness was content.
-func pageFile(dir, file string) []conformance.Case {
-	h := &pageHost{dir: dir}
+func pageFile(dir, file string, apis bool) []conformance.Case {
+	h := &pageHost{dir: dir, apis: apis, origin: pageOrigin}
+	if apis && strings.Contains(file, ".https.") {
+		h.origin = "https://web-platform.test:8443"
+	}
 	text, err := h.run(file)
 	var out struct {
 		status  int
@@ -342,7 +385,7 @@ func pageFile(dir, file string) []conformance.Case {
 }
 
 func (h *pageHost) run(file string) (result string, err error) {
-	address := pageOrigin + "/" + strings.TrimSuffix(file, ".js")
+	address := h.origin + "/" + strings.TrimSuffix(file, ".js")
 	if strings.HasSuffix(file, ".js") {
 		address += ".html"
 	}
@@ -395,6 +438,10 @@ func (h *pageHost) run(file string) (result string, err error) {
 			if err != nil {
 				return err
 			}
+			if apis := h.apis; apis {
+				_, err := rl.Eval("console", consoleForTests)
+				return err
+			}
 			install, err := rl.Eval("fetch", fetchForTests)
 			if err != nil {
 				return err
@@ -419,6 +466,13 @@ func (h *pageHost) run(file string) (result string, err error) {
 	wait, stop := context.WithTimeout(ctx, 10*time.Second)
 	p.Loop.WaitSettled(wait, 0, 5*time.Second)
 	stop()
+	// Wait as long as the server of an API test is still heard.
+	for end := time.Now().Add(3 * time.Second); time.Since(time.Unix(0, h.touched.Load())) < 200*time.Millisecond && time.Now().Before(end); {
+		time.Sleep(50 * time.Millisecond)
+		wait, stop = context.WithTimeout(ctx, 10*time.Second)
+		p.Loop.WaitSettled(wait, 0, 5*time.Second)
+		stop()
+	}
 	told := make(chan struct{})
 	p.Loop.Post(js.SourceUser, func() error {
 		defer close(told)

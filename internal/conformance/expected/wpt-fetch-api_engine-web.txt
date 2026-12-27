@@ -1,0 +1,1024 @@
+fetch/api/abort/cache.https.any.js: Signals are not stored in the cache API
+fetch/api/abort/cache.https.any.js: Signals are not stored in the cache API, even if they're already aborted
+fetch/api/abort/destroyed-context.html
+fetch/api/abort/destroyed-context.html: aborting a fetch in a destroyed context should not crash
+fetch/api/abort/general.any.js: Already aborted signal can be used for many fetches
+fetch/api/abort/general.any.js: Already aborted signal does not make request
+fetch/api/abort/general.any.js: Call text() twice on aborted response
+fetch/api/abort/general.any.js: Fetch aborted & connection closed when aborted after calling response.arrayBuffer()
+fetch/api/abort/general.any.js: Fetch aborted & connection closed when aborted after calling response.blob()
+fetch/api/abort/general.any.js: Fetch aborted & connection closed when aborted after calling response.bytes()
+fetch/api/abort/general.any.js: Fetch aborted & connection closed when aborted after calling response.formData()
+fetch/api/abort/general.any.js: Fetch aborted & connection closed when aborted after calling response.json()
+fetch/api/abort/general.any.js: Fetch aborted & connection closed when aborted after calling response.text()
+fetch/api/abort/general.any.js: Stream errors once aborted with abort reason. Underlying connection closed.
+fetch/api/abort/general.any.js: Stream errors once aborted, after reading. Underlying connection closed.
+fetch/api/abort/general.any.js: Stream errors once aborted. Underlying connection closed.
+fetch/api/abort/general.any.js: Underlying connection is closed when aborting after receiving response
+fetch/api/abort/general.any.js: Underlying connection is closed when aborting after receiving response - no-cors
+fetch/api/abort/general.any.js: response.arrayBuffer() rejects if already aborted
+fetch/api/abort/general.any.js: response.blob() rejects if already aborted
+fetch/api/abort/general.any.js: response.bytes() rejects if already aborted
+fetch/api/abort/general.any.js: response.formData() rejects if already aborted
+fetch/api/abort/general.any.js: response.json() rejects if already aborted
+fetch/api/abort/general.any.js: response.text() rejects if already aborted
+fetch/api/abort/keepalive.html: aborting a detached keepalive fetch should not do anything
+fetch/api/abort/keepalive.html: aborting a keepalive fetch should work
+fetch/api/abort/request.any.js: Aborting a request after calling formData()
+fetch/api/abort/request.any.js: Calling formData() on an aborted request
+fetch/api/abort/serviceworker-intercepted.https.html: Abort reason serialization happens on abort
+fetch/api/abort/serviceworker-intercepted.https.html: Already aborted request does not land in service worker
+fetch/api/abort/serviceworker-intercepted.https.html: Service Worker can observe the fetch abort and associated abort reason
+fetch/api/abort/serviceworker-intercepted.https.html: Stream errors once aborted.
+fetch/api/abort/serviceworker-intercepted.https.html: fetch() rejects with abort reason
+fetch/api/abort/serviceworker-intercepted.https.html: fetch() response body has abort reason
+fetch/api/abort/serviceworker-intercepted.https.html: response.arrayBuffer() rejects if already aborted
+fetch/api/abort/serviceworker-intercepted.https.html: response.blob() rejects if already aborted
+fetch/api/abort/serviceworker-intercepted.https.html: response.bytes() rejects if already aborted
+fetch/api/abort/serviceworker-intercepted.https.html: response.formData() rejects if already aborted
+fetch/api/abort/serviceworker-intercepted.https.html: response.json() rejects if already aborted
+fetch/api/abort/serviceworker-intercepted.https.html: response.text() rejects if already aborted
+fetch/api/basic/accept-header.any.js: Request through fetch should have a 'accept-language' header
+fetch/api/basic/block-mime-as-script.html: Should load script with Content-Type: text/csv, text/javascript
+fetch/api/basic/block-mime-as-script.html: Should load script with text/html MIME type
+fetch/api/basic/block-mime-as-script.html: Should load script with text/plain MIME type
+fetch/api/basic/conditional-get.any.js: Testing conditional GET with ETags
+fetch/api/basic/error-after-response.any.js: Response reader closed promise should reject after a network error happening after resolving fetch promise
+fetch/api/basic/error-after-response.any.js: Response reader read() promise should reject after a network error happening after resolving fetch promise
+fetch/api/basic/fetch-in-popup-from-iframe.html: Fetch from initial empty document in popup opened from iframe
+fetch/api/basic/header-value-combining.any.js: response.headers.get('content-length') expects 0
+fetch/api/basic/header-value-combining.any.js: response.headers.get('content-length') expects 0, 0
+fetch/api/basic/header-value-combining.any.js: response.headers.get('double-trouble') expects ,
+fetch/api/basic/header-value-combining.any.js: response.headers.get('foo-test') expects 1, 2, 3
+fetch/api/basic/header-value-combining.any.js: response.headers.get('heya') expects , , 1, , , 2
+fetch/api/basic/header-value-combining.any.js: response.headers.get('www-authenticate') expects 1, 2, 3, 4
+fetch/api/basic/http-response-code.any.js: Fetch on 425 response should not be retried for non TLS early data.
+fetch/api/basic/integrity.sub.any.js: CORS SHA-512 integrity
+fetch/api/basic/integrity.sub.any.js: CORS empty integrity
+fetch/api/basic/integrity.sub.any.js: Empty string integrity for opaque response
+fetch/api/basic/integrity.sub.any.js: Invalid integrity
+fetch/api/basic/integrity.sub.any.js: Multiple integrities: both are invalid
+fetch/api/basic/integrity.sub.any.js: Multiple integrities: invalid stronger than valid
+fetch/api/basic/integrity.sub.any.js: SHA-* integrity for opaque response
+fetch/api/basic/keepalive.any.js
+fetch/api/basic/keepalive.any.js: [keepalive] simple GET request on 'load' [no payload]; setting up
+fetch/api/basic/keepalive.any.js: [keepalive] simple GET request on 'pagehide' [no payload]; setting up
+fetch/api/basic/keepalive.any.js: [keepalive] simple GET request on 'unload' [no payload]; setting up
+fetch/api/basic/keepalive.any.js: [keepalive] simple POST request on 'load' [no payload]; setting up
+fetch/api/basic/keepalive.any.js: [keepalive] simple POST request on 'pagehide' [no payload]; setting up
+fetch/api/basic/keepalive.any.js: [keepalive] simple POST request on 'unload' [no payload]; setting up
+fetch/api/basic/keepalive.any.js: simple keepalive test for web workers;
+fetch/api/basic/mediasource.window.js: Cannot fetch blob: URL from a MediaSource
+fetch/api/basic/mode-no-cors.sub.any.js: Fetch ../resources/top.txt with no-cors mode
+fetch/api/basic/mode-no-cors.sub.any.js: Fetch http://web-platform.test:8000/fetch/api/resources/top.txt with no-cors mode
+fetch/api/basic/mode-no-cors.sub.any.js: Fetch http://web-platform.test:8001/fetch/api/resources/top.txt with no-cors mode
+fetch/api/basic/mode-no-cors.sub.any.js: Fetch https://web-platform.test:8443/fetch/api/resources/top.txt with no-cors mode
+fetch/api/basic/referrer.any.js: Referrer with credentials should be stripped
+fetch/api/basic/referrer.any.js: Referrer with fragment ID should be stripped
+fetch/api/basic/referrer.any.js: origin-when-cross-origin policy on a cross-origin URL
+fetch/api/basic/referrer.any.js: origin-when-cross-origin policy on a cross-origin URL after same-origin redirection
+fetch/api/basic/referrer.any.js: origin-when-cross-origin policy on a same-origin URL
+fetch/api/basic/referrer.any.js: origin-when-cross-origin policy on a same-origin URL after cross-origin redirection
+fetch/api/basic/request-headers-case.any.js: Multiple headers with the same name, different case (THIS-IS-A-TEST first)
+fetch/api/basic/request-headers-case.any.js: Multiple headers with the same name, different case (THIS-is-A-test first)
+fetch/api/basic/request-headers.any.js: Fetch with Chicken
+fetch/api/basic/request-headers.any.js: Fetch with Chicken with body
+fetch/api/basic/request-headers.any.js: Fetch with GET
+fetch/api/basic/request-headers.any.js: Fetch with HEAD
+fetch/api/basic/request-headers.any.js: Fetch with POST with ArrayBuffer body
+fetch/api/basic/request-headers.any.js: Fetch with POST with Blob body
+fetch/api/basic/request-headers.any.js: Fetch with POST with Blob body with mime type
+fetch/api/basic/request-headers.any.js: Fetch with POST with DataView body
+fetch/api/basic/request-headers.any.js: Fetch with POST with Float16Array body
+fetch/api/basic/request-headers.any.js: Fetch with POST with Float32Array body
+fetch/api/basic/request-headers.any.js: Fetch with POST with Float64Array body
+fetch/api/basic/request-headers.any.js: Fetch with POST with FormData body
+fetch/api/basic/request-headers.any.js: Fetch with POST with Int8Array body
+fetch/api/basic/request-headers.any.js: Fetch with POST with URLSearchParams body
+fetch/api/basic/request-headers.any.js: Fetch with POST with Uint8Array body
+fetch/api/basic/request-headers.any.js: Fetch with POST with text body
+fetch/api/basic/request-headers.any.js: Fetch with POST without body
+fetch/api/basic/request-headers.any.js: Fetch with PUT with body
+fetch/api/basic/request-headers.any.js: Fetch with PUT without body
+fetch/api/basic/request-referrer-redirected-worker.html
+fetch/api/basic/request-referrer.any.js: about:client referrer
+fetch/api/basic/request-referrer.any.js: url referrer
+fetch/api/basic/request-upload-421.any.js: Fetch with POST with text body on 421 response should be retried once on new connection.
+fetch/api/basic/request-upload.h2.any.js
+fetch/api/basic/request-upload.h2.any.js: Feature detect for POST with ReadableStream
+fetch/api/basic/request-upload.h2.any.js: Feature detect for POST with ReadableStream, using request object
+fetch/api/basic/request-upload.h2.any.js: Fetch with POST with ReadableStream
+fetch/api/basic/request-upload.h2.any.js: Fetch with POST with ReadableStream on 421 response should return the response and not retry.
+fetch/api/basic/request-upload.h2.any.js: Fetch with POST with empty ReadableStream
+fetch/api/basic/request-upload.h2.any.js: ReadbleStream should be closed on signal.abort
+fetch/api/basic/request-upload.h2.any.js: Streaming upload should fail on a 401 response
+fetch/api/basic/request-upload.h2.any.js: Streaming upload with body containing a String
+fetch/api/basic/request-upload.h2.any.js: Streaming upload with body containing a number
+fetch/api/basic/request-upload.h2.any.js: Streaming upload with body containing null
+fetch/api/basic/request-upload.h2.any.js: Synchronous feature detect fails if feature unsupported
+fetch/api/basic/response-url.sub.any.js: Testing response url getter with http://web-platform.test:8000#ada
+fetch/api/basic/response-url.sub.any.js: Testing response url getter with http://web-platform.test:8000/#
+fetch/api/basic/response-url.sub.any.js: Testing response url getter with http://web-platform.test:8000/#ada
+fetch/api/basic/scheme-blob.sub.any.js: Fetching URL.createObjectURL(invalid_type_blob) is OK
+fetch/api/basic/split-byte-order-mark.any.js: json() strips a UTF-8 byte order mark split across chunks
+fetch/api/basic/split-byte-order-mark.any.js: text() decodes a UTF-8 sequence split across chunks
+fetch/api/basic/split-byte-order-mark.any.js: text() does not strip a UTF-8 byte order mark in a later chunk
+fetch/api/basic/split-byte-order-mark.any.js: text() does not use a UTF-16LE byte order mark split across chunks
+fetch/api/basic/split-byte-order-mark.any.js: text() strips a UTF-8 byte order mark split across chunks
+fetch/api/basic/status.h2.any.js: statusText over H2 for status 200 should be the empty string
+fetch/api/basic/status.h2.any.js: statusText over H2 for status 210 should be the empty string
+fetch/api/basic/status.h2.any.js: statusText over H2 for status 400 should be the empty string
+fetch/api/basic/status.h2.any.js: statusText over H2 for status 404 should be the empty string
+fetch/api/basic/status.h2.any.js: statusText over H2 for status 410 should be the empty string
+fetch/api/basic/status.h2.any.js: statusText over H2 for status 500 should be the empty string
+fetch/api/basic/status.h2.any.js: statusText over H2 for status 502 should be the empty string
+fetch/api/basic/stream-response.any.js: Stream response's body when content-type is not present
+fetch/api/basic/stream-response.any.js: Stream response's body when content-type is present
+fetch/api/basic/text-utf8.any.js: UTF-16BE with BOM decoded as UTF-8 with Request.text()
+fetch/api/basic/text-utf8.any.js: UTF-16BE with BOM decoded as UTF-8 with Response.text()
+fetch/api/basic/text-utf8.any.js: UTF-16BE with BOM decoded as UTF-8 with fetched data (UTF-16 charset)
+fetch/api/basic/text-utf8.any.js: UTF-16BE with BOM decoded as UTF-8 with fetched data (UTF-8 charset)
+fetch/api/basic/text-utf8.any.js: UTF-16LE with BOM decoded as UTF-8 with Request.text()
+fetch/api/basic/text-utf8.any.js: UTF-16LE with BOM decoded as UTF-8 with Response.text()
+fetch/api/basic/text-utf8.any.js: UTF-16LE with BOM decoded as UTF-8 with fetched data (UTF-16 charset)
+fetch/api/basic/text-utf8.any.js: UTF-16LE with BOM decoded as UTF-8 with fetched data (UTF-8 charset)
+fetch/api/body/formdata.any.js: Consume empty request.formData() as FormData
+fetch/api/body/formdata.any.js: Consume empty response.formData() as FormData
+fetch/api/body/textstream.any.js: Request.textStream() basic functionality
+fetch/api/body/textstream.any.js: Request.textStream() ignores Content-Type charset (UTF-16LE)
+fetch/api/body/textstream.any.js: Request.textStream() with null body
+fetch/api/body/textstream.any.js: Response.textStream() basic functionality
+fetch/api/body/textstream.any.js: Response.textStream() ignores Content-Type charset (UTF-16LE)
+fetch/api/body/textstream.any.js: Response.textStream() ignores invalid Content-Type charset (invalid-charset)
+fetch/api/body/textstream.any.js: Response.textStream() with empty body
+fetch/api/body/textstream.any.js: Response.textStream() with null body
+fetch/api/body/textstream.any.js: textStream method existence
+fetch/api/body/textstream.any.js: textStream() handles chunked byte stream input
+fetch/api/cors/cors-basic.any.js: Cross domain basic usage [cors mode]
+fetch/api/cors/cors-basic.any.js: Cross domain basic usage [no-cors mode]
+fetch/api/cors/cors-basic.any.js: Cross domain different port [cors mode]
+fetch/api/cors/cors-basic.any.js: Cross domain different port [no-cors mode]
+fetch/api/cors/cors-basic.any.js: Cross domain different protocol [cors mode]
+fetch/api/cors/cors-basic.any.js: Cross domain different protocol [no-cors mode]
+fetch/api/cors/cors-basic.any.js: Same domain different port [cors mode]
+fetch/api/cors/cors-basic.any.js: Same domain different port [no-cors mode]
+fetch/api/cors/cors-basic.any.js: Same domain different protocol different port [cors mode]
+fetch/api/cors/cors-basic.any.js: Same domain different protocol different port [no-cors mode]
+fetch/api/cors/cors-cookies-redirect.any.js: Clean cookies
+fetch/api/cors/cors-cookies-redirect.any.js: Set cookies
+fetch/api/cors/cors-cookies-redirect.any.js: Testing credentials after cross-origin redirection with CORS and no preflight
+fetch/api/cors/cors-cookies-redirect.any.js: Testing credentials after cross-origin redirection with CORS and preflight
+fetch/api/cors/cors-cookies.any.js: Include mode: 1 cookie
+fetch/api/cors/cors-cookies.any.js: Include mode: remote cookies are not sent with local request
+fetch/api/cors/cors-cookies.any.js: Include mode: remote cookies are not sent with other remote request
+fetch/api/cors/cors-cookies.any.js: Same-origin mode: cookies are discarded in cors request
+fetch/api/cors/cors-expose-star.sub.any.js: * can be one of several values
+fetch/api/cors/cors-expose-star.sub.any.js: * for credentialed fetches only matches literally
+fetch/api/cors/cors-expose-star.sub.any.js: Basic Access-Control-Expose-Headers: * support
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Age header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Age header, header is exposed
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Cache-Control header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Content-Language header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Content-Length header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Content-Type header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Expires header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Last-Modified header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Pragma header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Server header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Server header, header is exposed
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Set-Cookie header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Set-Cookie header, header is forbidden
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Set-Cookie header, header is forbidden(credentials = include)
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Set-Cookie2 header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Set-Cookie2 header, header is forbidden
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Set-Cookie2 header, header is forbidden(credentials = include)
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Warning header
+fetch/api/cors/cors-filtering.sub.any.js: CORS filter on Warning header, header is exposed
+fetch/api/cors/cors-keepalive.any.js
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain basic usage GET request in unload [cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain basic usage GET request in unload [cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain basic usage GET request in unload [no-cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain basic usage GET request in unload [no-cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain basic usage POST request in unload [cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain basic usage POST request in unload [cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain basic usage POST request in unload [no-cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain basic usage POST request in unload [no-cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain basic usage [cors mode]
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain basic usage [no-cors mode]
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different port GET request in unload [cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different port GET request in unload [cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different port GET request in unload [no-cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different port GET request in unload [no-cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different port POST request in unload [cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different port POST request in unload [cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different port POST request in unload [no-cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different port POST request in unload [no-cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different port [cors mode]
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different port [no-cors mode]
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different protocol GET request in unload [cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different protocol GET request in unload [cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different protocol GET request in unload [no-cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different protocol GET request in unload [no-cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different protocol POST request in unload [cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different protocol POST request in unload [cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different protocol POST request in unload [no-cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different protocol POST request in unload [no-cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different protocol [cors mode]
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Cross domain different protocol [no-cors mode]
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different port GET request in unload [cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different port GET request in unload [cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different port GET request in unload [no-cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different port GET request in unload [no-cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different port POST request in unload [cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different port POST request in unload [cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different port POST request in unload [no-cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different port POST request in unload [no-cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different port [cors mode]
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different port [no-cors mode]
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different protocol different port GET request in unload [cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different protocol different port GET request in unload [cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different protocol different port GET request in unload [no-cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different protocol different port GET request in unload [no-cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different protocol different port POST request in unload [cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different protocol different port POST request in unload [cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different protocol different port POST request in unload [no-cors mode, server forbid CORS]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different protocol different port POST request in unload [no-cors mode]; setting up
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different protocol different port [cors mode]
+fetch/api/cors/cors-keepalive.any.js: [keepalive] Same domain different protocol different port [no-cors mode]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain [GET] [Accept-Language: fr]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain [GET] [Accept: */*]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain [GET] [Content-Language: fr]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain [GET] [Content-Type: Text/Plain;charset=utf-8]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain [GET] [Content-Type: application/x-www-form-urlencoded]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain [GET] [Content-Type: multipart/form-data]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain [GET] [Content-Type: text/plain;charset=utf-8]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain [GET] [Content-Type: text/plain]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain [HEAD]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain [POST]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain basic usage [GET]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain different port [GET]
+fetch/api/cors/cors-no-preflight.any.js: Cross domain different protocol [GET]
+fetch/api/cors/cors-no-preflight.any.js: Same domain different port [GET]
+fetch/api/cors/cors-no-preflight.any.js: Same domain different protocol different port [GET]
+fetch/api/cors/cors-origin.any.js: Allowed origin: "" [origin KO]
+fetch/api/cors/cors-origin.any.js: CORS preflight [PUT] [origin KO]
+fetch/api/cors/cors-origin.any.js: CORS preflight [PUT] [origin OK]
+fetch/api/cors/cors-origin.any.js: Cross domain [HEAD] [origin KO]
+fetch/api/cors/cors-origin.any.js: Cross domain [HEAD] [origin OK]
+fetch/api/cors/cors-origin.any.js: Cross domain [POST] [origin KO]
+fetch/api/cors/cors-origin.any.js: Cross domain [POST] [origin OK]
+fetch/api/cors/cors-origin.any.js: Cross domain different port [origin KO]
+fetch/api/cors/cors-origin.any.js: Cross domain different port [origin OK]
+fetch/api/cors/cors-origin.any.js: Cross domain different protocol [origin KO]
+fetch/api/cors/cors-origin.any.js: Cross domain different protocol [origin OK]
+fetch/api/cors/cors-origin.any.js: Cross domain different subdomain [origin KO]
+fetch/api/cors/cors-origin.any.js: Cross domain different subdomain [origin OK]
+fetch/api/cors/cors-origin.any.js: Same domain different port [origin KO]
+fetch/api/cors/cors-origin.any.js: Same domain different port [origin OK]
+fetch/api/cors/cors-origin.any.js: Same domain different protocol different port [origin KO]
+fetch/api/cors/cors-origin.any.js: Same domain different protocol different port [origin OK]
+fetch/api/cors/cors-preflight-cache-tainted.any.js: Tainted CORS preflight cache entry is not reused for untainted requests
+fetch/api/cors/cors-preflight-cache-tainted.any.js: Untainted CORS preflight cache entry is not reused for tainted requests
+fetch/api/cors/cors-preflight-cache.any.js: CORS preflight cache does not reuse wildcard header entries for Authorization
+fetch/api/cors/cors-preflight-cache.any.js: CORS preflight cache entries are cleared when request has network error
+fetch/api/cors/cors-preflight-cache.any.js: CORS preflight cache reuses explicit header entries
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for accept-language/ header
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for accept-language/@ header
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for accept/" header
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for accept/012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678 header
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for authorization/basics header
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for content-language/ header
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for content-language/@ header
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for content-type/text/html header
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for content-type/text/plain; long=0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901 header
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for range/bytes 0- header
+fetch/api/cors/cors-preflight-not-cors-safelisted.any.js: Need CORS-preflight for test/hi header
+fetch/api/cors/cors-preflight-redirect.any.js: Redirection 301 after preflight succeeded
+fetch/api/cors/cors-preflight-redirect.any.js: Redirection 301 on preflight failed
+fetch/api/cors/cors-preflight-redirect.any.js: Redirection 302 after preflight succeeded
+fetch/api/cors/cors-preflight-redirect.any.js: Redirection 302 on preflight failed
+fetch/api/cors/cors-preflight-redirect.any.js: Redirection 303 after preflight succeeded
+fetch/api/cors/cors-preflight-redirect.any.js: Redirection 303 on preflight failed
+fetch/api/cors/cors-preflight-redirect.any.js: Redirection 307 after preflight succeeded
+fetch/api/cors/cors-preflight-redirect.any.js: Redirection 307 on preflight failed
+fetch/api/cors/cors-preflight-redirect.any.js: Redirection 308 after preflight succeeded
+fetch/api/cors/cors-preflight-redirect.any.js: Redirection 308 on preflight failed
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: "" and referrer: 'myreferrer'
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: "" and referrer: default
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: no-referrer and referrer: 'myreferrer'
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: no-referrer and referrer: default
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: no-referrer-when-downgrade and referrer: 'myreferrer'
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: no-referrer-when-downgrade and referrer: default
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: origin and referrer: 'myreferrer'
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: origin and referrer: default
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: origin-when-cross-origin and referrer: 'myreferrer'
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: origin-when-cross-origin and referrer: default
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: unsafe-url and referrer: 'myreferrer'
+fetch/api/cors/cors-preflight-referrer.any.js: Referrer policy: unsafe-url and referrer: default
+fetch/api/cors/cors-preflight-response-validation.any.js: Preflight response with a bad Access-Control-Allow-Headers
+fetch/api/cors/cors-preflight-response-validation.any.js: Preflight response with a bad Access-Control-Allow-Methods
+fetch/api/cors/cors-preflight-safelist-value-size.any.js: Combined Content-Language value size above 1024 bytes needs a CORS-preflight
+fetch/api/cors/cors-preflight-safelist-value-size.any.js: Combined safelisted value size above 1024 bytes across header names needs a CORS-preflight
+fetch/api/cors/cors-preflight-safelist-value-size.any.js: Combined safelisted value size above 1024 bytes needs a CORS-preflight
+fetch/api/cors/cors-preflight-safelist-value-size.any.js: Combined safelisted value size of 1024 bytes does not need a CORS-preflight
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: false; method: GET (allowed: get); header: X-Test,1 (allowed: x-test)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: false; method: OK (allowed: *); header: X-Test,1 (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: false; method: POST (allowed: *); header: Authorization,123 (allowed: *, Authorization)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: false; method: SUPER (allowed: *); header: X-Test,1 (allowed: x-test)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: * (allowed: *); header: *,1 (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: DELETE (allowed: DELETE); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: GET (allowed: GET); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: GET (allowed: get); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: HEAD (allowed: HEAD); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: HEAD (allowed: head); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: PATCH (allowed: PATCH); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: POST (allowed: POST); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: POST (allowed: post); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: PUT (allowed: PUT); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: delete (allowed: DELETE); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: get (allowed: GET); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: get (allowed: get); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: head (allowed: HEAD); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: head (allowed: head); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: patch (allowed: patch); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: post (allowed: POST); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: post (allowed: post); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.js: CORS that succeeds with credentials: true; method: put (allowed: PUT); header: (allowed: *)
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 200
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 201
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 202
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 203
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 204
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 205
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 206
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 300
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 301
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 302
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 303
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 304
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 305
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 306
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 307
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 308
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 400
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 401
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 402
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 403
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 404
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 405
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 501
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 502
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 503
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 504
+fetch/api/cors/cors-preflight-status.any.js: Preflight answered with status 505
+fetch/api/cors/cors-preflight-unterminated-body.any.js: CORS preflight response with a body that never terminates does not stall the fetch
+fetch/api/cors/cors-preflight.any.js: "authorization" should be covered by "authorization"
+fetch/api/cors/cors-preflight.any.js: CORS [DELETE], server allows
+fetch/api/cors/cors-preflight.any.js: CORS [DELETE], server refuses
+fetch/api/cors/cors-preflight.any.js: CORS [GET] [several headers], server allows
+fetch/api/cors/cors-preflight.any.js: CORS [GET] [several headers], server refuses
+fetch/api/cors/cors-preflight.any.js: CORS [GET] [x-test-header: allowed], server allows
+fetch/api/cors/cors-preflight.any.js: CORS [GET] [x-test-header: refused], server refuses
+fetch/api/cors/cors-preflight.any.js: CORS [NEW], server allows
+fetch/api/cors/cors-preflight.any.js: CORS [NEW], server refuses
+fetch/api/cors/cors-preflight.any.js: CORS [PATCH], server allows
+fetch/api/cors/cors-preflight.any.js: CORS [PATCH], server refuses
+fetch/api/cors/cors-preflight.any.js: CORS [PUT] [only safe headers], server allows
+fetch/api/cors/cors-preflight.any.js: CORS [PUT] [several headers], server allows
+fetch/api/cors/cors-preflight.any.js: CORS [PUT] [several headers], server refuses
+fetch/api/cors/cors-preflight.any.js: CORS [PUT], server allows
+fetch/api/cors/cors-preflight.any.js: CORS [PUT], server allows, check preflight has user agent
+fetch/api/cors/cors-preflight.any.js: CORS [PUT], server refuses
+fetch/api/cors/cors-preflight.any.js: CORS [chicken], server allows
+fetch/api/cors/cors-preflight.any.js: CORS [chicken], server refuses
+fetch/api/cors/cors-preflight.any.js: CORS [patcH], server allows
+fetch/api/cors/cors-preflight.any.js: CORS [patcH], server refuses
+fetch/api/cors/cors-redirect-credentials.any.js: Redirect 301 from same origin to remote without user and password
+fetch/api/cors/cors-redirect-credentials.any.js: Redirect 302 from same origin to remote without user and password
+fetch/api/cors/cors-redirect-credentials.any.js: Redirect 303 from same origin to remote without user and password
+fetch/api/cors/cors-redirect-credentials.any.js: Redirect 307 from same origin to remote without user and password
+fetch/api/cors/cors-redirect-credentials.any.js: Redirect 308 from same origin to remote without user and password
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 301: cors to another cors (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 301: cors to another cors (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 301: cors to another cors (preflight after redirection uses the redirect-tainted origin)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 301: cors to same origin (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 301: cors to same origin (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 301: cors to same origin (preflight after redirection uses the redirect-tainted origin)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 301: same origin to cors (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 301: same origin to cors (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 302: cors to another cors (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 302: cors to another cors (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 302: cors to another cors (preflight after redirection uses the redirect-tainted origin)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 302: cors to same origin (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 302: cors to same origin (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 302: cors to same origin (preflight after redirection uses the redirect-tainted origin)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 302: same origin to cors (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 302: same origin to cors (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 303: cors to another cors (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 303: cors to another cors (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 303: cors to another cors (preflight after redirection uses the redirect-tainted origin)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 303: cors to same origin (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 303: cors to same origin (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 303: cors to same origin (preflight after redirection uses the redirect-tainted origin)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 303: same origin to cors (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 303: same origin to cors (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 307: cors to another cors (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 307: cors to another cors (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 307: cors to another cors (preflight after redirection uses the redirect-tainted origin)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 307: cors to same origin (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 307: cors to same origin (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 307: cors to same origin (preflight after redirection uses the redirect-tainted origin)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 307: same origin to cors (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 307: same origin to cors (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 308: cors to another cors (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 308: cors to another cors (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 308: cors to another cors (preflight after redirection uses the redirect-tainted origin)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 308: cors to same origin (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 308: cors to same origin (preflight after redirection success case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 308: cors to same origin (preflight after redirection uses the redirect-tainted origin)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 308: same origin to cors (preflight after redirection failure case)
+fetch/api/cors/cors-redirect-preflight.any.js: Redirect 308: same origin to cors (preflight after redirection success case)
+fetch/api/cors/cors-redirect.any.js: Redirect 301: cors to another cors
+fetch/api/cors/cors-redirect.any.js: Redirect 301: cors to same cors
+fetch/api/cors/cors-redirect.any.js: Redirect 301: cors to same origin
+fetch/api/cors/cors-redirect.any.js: Redirect 301: same origin to cors
+fetch/api/cors/cors-redirect.any.js: Redirect 302: cors to another cors
+fetch/api/cors/cors-redirect.any.js: Redirect 302: cors to same cors
+fetch/api/cors/cors-redirect.any.js: Redirect 302: cors to same origin
+fetch/api/cors/cors-redirect.any.js: Redirect 302: same origin to cors
+fetch/api/cors/cors-redirect.any.js: Redirect 303: cors to another cors
+fetch/api/cors/cors-redirect.any.js: Redirect 303: cors to same cors
+fetch/api/cors/cors-redirect.any.js: Redirect 303: cors to same origin
+fetch/api/cors/cors-redirect.any.js: Redirect 303: same origin to cors
+fetch/api/cors/cors-redirect.any.js: Redirect 307: cors to another cors
+fetch/api/cors/cors-redirect.any.js: Redirect 307: cors to same cors
+fetch/api/cors/cors-redirect.any.js: Redirect 307: cors to same origin
+fetch/api/cors/cors-redirect.any.js: Redirect 307: same origin to cors
+fetch/api/cors/cors-redirect.any.js: Redirect 308: cors to another cors
+fetch/api/cors/cors-redirect.any.js: Redirect 308: cors to same cors
+fetch/api/cors/cors-redirect.any.js: Redirect 308: cors to same origin
+fetch/api/cors/cors-redirect.any.js: Redirect 308: same origin to cors
+fetch/api/cors/data-url-iframe.html
+fetch/api/cors/data-url-iframe.html: fetching "top.txt" with CORS allowing null origin should be allowed.
+fetch/api/cors/data-url-iframe.html: fetching "top.txt" without ACAO should be rejected.
+fetch/api/cors/data-url-iframe.html: fetching data url script should be allowed.
+fetch/api/cors/data-url-shared-worker.html: fetching "top.txt" with CORS allowing null origin should be allowed.
+fetch/api/cors/data-url-shared-worker.html: fetching "top.txt" without ACAO should be rejected.
+fetch/api/cors/data-url-shared-worker.html: fetching data url script should be allowed.
+fetch/api/cors/data-url-worker.html: fetching "top.txt" with CORS allowing null origin should be allowed.
+fetch/api/cors/data-url-worker.html: fetching "top.txt" without ACAO should be rejected.
+fetch/api/cors/data-url-worker.html: fetching data url script should be allowed.
+fetch/api/cors/sandboxed-iframe.html
+fetch/api/cors/sandboxed-iframe.html: CORS with sandboxed iframe
+fetch/api/credentials/authentication-basic.any.js: User-added Authorization header with include mode
+fetch/api/credentials/authentication-basic.any.js: User-added Authorization header with omit mode
+fetch/api/credentials/authentication-basic.any.js: User-added Authorization header with same-origin mode
+fetch/api/credentials/authentication-basic.any.js: User-added bogus Authorization header with omit mode
+fetch/api/credentials/authentication-redirection-stored-credentials.window.js
+fetch/api/credentials/authentication-redirection-stored-credentials.window.js: Stored credentials are not sent after a same-origin redirect with credentials "omit"
+fetch/api/credentials/authentication-redirection-stored-credentials.window.js: Stored credentials are sent after a same-origin redirect with credentials "include"
+fetch/api/credentials/authentication-redirection.any.js: getAuthorizationHeaderValue - cross origin redirection
+fetch/api/credentials/authentication-redirection.any.js: getAuthorizationHeaderValue - no redirection
+fetch/api/credentials/authentication-redirection.any.js: getAuthorizationHeaderValue - same origin redirection
+fetch/api/credentials/cookies.any.js: Include mode: 1 cookie
+fetch/api/credentials/cookies.any.js: Include mode: 2 cookies
+fetch/api/credentials/cookies.any.js: Same-origin mode: 1 cookie
+fetch/api/credentials/cookies.any.js: Same-origin mode: 2 cookies
+fetch/api/headers/header-forbidden-compression-dictionary.tentative.any.js: Available-Dictionary is a forbidden request header name
+fetch/api/headers/header-forbidden-compression-dictionary.tentative.any.js: Dictionary-ID is a forbidden request header name
+fetch/api/headers/header-values-last-event-id.any.js: fetch() sends the bytes of a non-ASCII Last-Event-ID header value unchanged
+fetch/api/headers/header-values-normalize.any.js
+fetch/api/headers/header-values.any.js
+fetch/api/headers/headers-basic.any.js: Check entries method
+fetch/api/headers/headers-basic.any.js: Check keys method
+fetch/api/headers/headers-basic.any.js: Check values method
+fetch/api/headers/headers-no-cors.any.js: "no-cors" Headers object cannot have content-type set to text/plain;ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss, text/plain
+fetch/api/idlharness.https.any.js: idl_test setup
+fetch/api/policies/csp-blocked-worker.html
+fetch/api/policies/referrer-no-referrer-service-worker.https.html
+fetch/api/policies/referrer-no-referrer-worker.html
+fetch/api/policies/referrer-origin-service-worker.https.html
+fetch/api/policies/referrer-origin-when-cross-origin-service-worker.https.html
+fetch/api/policies/referrer-origin-when-cross-origin-worker.html
+fetch/api/policies/referrer-origin-when-cross-origin.html: Request's referrer is origin
+fetch/api/policies/referrer-origin-worker.html
+fetch/api/policies/referrer-origin.html: Cross-origin referrer is overridden by client origin
+fetch/api/policies/referrer-origin.html: Request's referrer is origin
+fetch/api/policies/referrer-unsafe-url-service-worker.https.html
+fetch/api/policies/referrer-unsafe-url-worker.html
+fetch/api/policies/referrer-unsafe-url.html: Request's referrer is the full url of current document/worker
+fetch/api/redirect/redirect-back-to-original-origin.any.js: original => remote => original with mode: "cors"
+fetch/api/redirect/redirect-back-to-original-origin.any.js: original => remote => original with mode: "no-cors"
+fetch/api/redirect/redirect-count.any.js: Redirect 301 20 times
+fetch/api/redirect/redirect-count.any.js: Redirect 301 21 times
+fetch/api/redirect/redirect-count.any.js: Redirect 302 20 times
+fetch/api/redirect/redirect-count.any.js: Redirect 302 21 times
+fetch/api/redirect/redirect-count.any.js: Redirect 303 20 times
+fetch/api/redirect/redirect-count.any.js: Redirect 303 21 times
+fetch/api/redirect/redirect-count.any.js: Redirect 307 20 times
+fetch/api/redirect/redirect-count.any.js: Redirect 307 21 times
+fetch/api/redirect/redirect-count.any.js: Redirect 308 20 times
+fetch/api/redirect/redirect-count.any.js: Redirect 308 21 times
+fetch/api/redirect/redirect-empty-location.any.js: redirect response with empty Location, manual mode
+fetch/api/redirect/redirect-keepalive.any.js
+fetch/api/redirect/redirect-keepalive.any.js: [keepalive][new window][unload] cross-origin redirect + preflight; setting up
+fetch/api/redirect/redirect-keepalive.any.js: [keepalive][new window][unload] cross-origin redirect; setting up
+fetch/api/redirect/redirect-keepalive.any.js: [keepalive][new window][unload] redirect to data URL; setting up
+fetch/api/redirect/redirect-keepalive.any.js: [keepalive][new window][unload] redirect to file URL; setting up
+fetch/api/redirect/redirect-keepalive.any.js: [keepalive][new window][unload] same-origin redirect + preflight; setting up
+fetch/api/redirect/redirect-keepalive.any.js: [keepalive][new window][unload] same-origin redirect; setting up
+fetch/api/redirect/redirect-keepalive.https.any.js
+fetch/api/redirect/redirect-keepalive.https.any.js: [keepalive][iframe][load] mixed content redirect; setting up
+fetch/api/redirect/redirect-location-escape.tentative.any.js: Escaping produces double-percent
+fetch/api/redirect/redirect-location-escape.tentative.any.js: Redirect to escaped and unescaped UTF-8
+fetch/api/redirect/redirect-location-escape.tentative.any.js: Redirect to invalid UTF-8
+fetch/api/redirect/redirect-location-escape.tentative.any.js: Redirect to unescaped UTF-8
+fetch/api/redirect/redirect-location.any.js: Redirect 301 in "manual" mode without location
+fetch/api/redirect/redirect-location.any.js: Redirect 302 in "manual" mode without location
+fetch/api/redirect/redirect-location.any.js: Redirect 303 in "manual" mode without location
+fetch/api/redirect/redirect-location.any.js: Redirect 307 in "manual" mode without location
+fetch/api/redirect/redirect-location.any.js: Redirect 308 in "manual" mode without location
+fetch/api/redirect/redirect-method.any.js: Redirect 301 with POST
+fetch/api/redirect/redirect-method.any.js: Redirect 302 with POST
+fetch/api/redirect/redirect-method.any.js: Redirect 303 with POST
+fetch/api/redirect/redirect-method.any.js: Redirect 303 with TESTING
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 301 in follow redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 301 in manual redirect and cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 301 in manual redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 302 in follow redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 302 in manual redirect and cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 302 in manual redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 303 in follow redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 303 in manual redirect and cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 303 in manual redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 307 in follow redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 307 in manual redirect and cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 307 in manual redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 308 in follow redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 308 in manual redirect and cors mode
+fetch/api/redirect/redirect-mode.any.js: cross-origin redirect 308 in manual redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: manual redirect with a CORS error should be rejected
+fetch/api/redirect/redirect-mode.any.js: same-origin redirect 301 in manual redirect and cors mode
+fetch/api/redirect/redirect-mode.any.js: same-origin redirect 301 in manual redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: same-origin redirect 302 in manual redirect and cors mode
+fetch/api/redirect/redirect-mode.any.js: same-origin redirect 302 in manual redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: same-origin redirect 303 in manual redirect and cors mode
+fetch/api/redirect/redirect-mode.any.js: same-origin redirect 303 in manual redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: same-origin redirect 307 in manual redirect and cors mode
+fetch/api/redirect/redirect-mode.any.js: same-origin redirect 307 in manual redirect and no-cors mode
+fetch/api/redirect/redirect-mode.any.js: same-origin redirect 308 in manual redirect and cors mode
+fetch/api/redirect/redirect-mode.any.js: same-origin redirect 308 in manual redirect and no-cors mode
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 301 Other origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 301 Other origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 301 Same origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 301 Same origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 302 Other origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 302 Other origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 302 Same origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 302 Same origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 303 Other origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 303 Other origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 303 Same origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 303 Same origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 307 Other origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 307 Other origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 307 Same origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 307 Same origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 308 Other origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 308 Other origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 308 Same origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [GET] Redirect 308 Same origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 301 Other origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 301 Other origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 301 Same origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 301 Same origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 302 Other origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 302 Other origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 302 Same origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 302 Same origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 303 Other origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 303 Other origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 303 Same origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 303 Same origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 307 Other origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 307 Other origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 307 Same origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 307 Same origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 308 Other origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 308 Other origin to same origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 308 Same origin to other origin
+fetch/api/redirect/redirect-origin.any.js: [POST] Redirect 308 Same origin to same origin
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, no-referrer-when-downgrade init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, no-referrer-when-downgrade init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, no-referrer-when-downgrade init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, no-referrer-when-downgrade init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, no-referrer-when-downgrade init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, no-referrer-when-downgrade init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin-when-cross-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin-when-cross-origin init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin-when-cross-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin-when-cross-origin init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin-when-cross-origin init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, origin-when-cross-origin init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, same-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, same-origin init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, same-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, same-origin init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, same-origin init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, same-origin init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin-when-cross-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin-when-cross-origin init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin-when-cross-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin-when-cross-origin init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin-when-cross-origin init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, strict-origin-when-cross-origin init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, unsafe-url init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, unsafe-url init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, unsafe-url init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, unsafe-url init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, unsafe-url init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Cross origin redirection, unsafe-url init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, no-referrer-when-downgrade init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, no-referrer-when-downgrade init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, no-referrer-when-downgrade init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, no-referrer-when-downgrade init, same-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, no-referrer-when-downgrade init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, no-referrer-when-downgrade init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, no-referrer-when-downgrade init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin init, same-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin-when-cross-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin-when-cross-origin init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin-when-cross-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin-when-cross-origin init, same-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin-when-cross-origin init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin-when-cross-origin init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, origin-when-cross-origin init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, same-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, same-origin init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, same-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, same-origin init, same-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, same-origin init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, same-origin init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, same-origin init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin init, same-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin-when-cross-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin-when-cross-origin init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin-when-cross-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin-when-cross-origin init, same-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin-when-cross-origin init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin-when-cross-origin init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, strict-origin-when-cross-origin init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, unsafe-url init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, unsafe-url init, origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, unsafe-url init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, unsafe-url init, same-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, unsafe-url init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, unsafe-url init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.js: Same origin redirection, unsafe-url init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty init, origin redirect header
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty redirect header, no-referrer-when-downgrade init
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty redirect header, origin init
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty redirect header, origin-when-cross-origin init
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty redirect header, strict-origin init
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty redirect header, strict-origin-when-cross-origin init
+fetch/api/redirect/redirect-referrer.any.js: Cross origin redirection, empty redirect header, unsafe-url init
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty init, origin redirect header
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty init, same-origin redirect header
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty init, strict-origin redirect header
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty init, strict-origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty init, unsafe-url redirect header
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty redirect header, no-referrer-when-downgrade init
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty redirect header, origin init
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty redirect header, origin-when-cross-origin init
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty redirect header, same-origin init
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty redirect header, strict-origin init
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty redirect header, strict-origin-when-cross-origin init
+fetch/api/redirect/redirect-referrer.any.js: Same origin redirection, empty redirect header, unsafe-url init
+fetch/api/redirect/redirect-upload.h2.any.js: Fetch upload streaming should be accepted on 303
+fetch/api/request/destination/fetch-destination-frame.https.html: Initialize global state
+fetch/api/request/destination/fetch-destination-frame.https.html: frame fetches with a "frame" Request.destination
+fetch/api/request/destination/fetch-destination-iframe.https.html: Initialize global state
+fetch/api/request/destination/fetch-destination-iframe.https.html: iframe fetches with a "iframe" Request.destination
+fetch/api/request/destination/fetch-destination-no-load-event.https.html: @import fetches with a "style" Request.destination
+fetch/api/request/destination/fetch-destination-no-load-event.https.html: Background image fetches with an "image" Request.destination
+fetch/api/request/destination/fetch-destination-no-load-event.https.html: CSS font fetches with an "font" Request.destination
+fetch/api/request/destination/fetch-destination-no-load-event.https.html: Cache.add() fetches with an empty string Request.destination
+fetch/api/request/destination/fetch-destination-no-load-event.https.html: Font loading API fetches with an "font" Request.destination
+fetch/api/request/destination/fetch-destination-no-load-event.https.html: Initialize global state
+fetch/api/request/destination/fetch-destination-no-load-event.https.html: SVG use element fetches with an "image" Request.destination
+fetch/api/request/destination/fetch-destination-no-load-event.https.html: importScripts() fetches with a "script" Request.destination
+fetch/api/request/destination/fetch-destination-no-load-event.https.html: sendBeacon() fetches with an empty string Request.destination
+fetch/api/request/destination/fetch-destination-prefetch.https.html: HTMLLinkElement with rel=prefetch fetches with an empty string Request.destination
+fetch/api/request/destination/fetch-destination-prefetch.https.html: Initialize global state
+fetch/api/request/destination/fetch-destination-worker.https.html: DedicatedWorker fetches with a "worker" Request.destination
+fetch/api/request/destination/fetch-destination-worker.https.html: Initialize global state
+fetch/api/request/destination/fetch-destination-worker.https.html: SharedWorker fetches with a "sharedworker" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: AudioWorklet module fetches with a "audioworklet" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: EventSource() fetches with an empty string Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLAudioElement fetches with an "audio" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLImageElement fetches with an "image" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLImageElement with a HTMLPictureElement parent attribute fetches with an "image" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLImageElement with srcset attribute fetches with an "image" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=audio fetches with a "audio" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=document fetches with a "document" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=fetch fetches with an empty string Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=font fetches with a "font" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=image fetches with a "image" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=json fetches with a "json" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=manifest fetches with a "manifest" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=script fetches with a "script" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=sharedworker fetches with a "sharedworker" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=style fetches with a "style" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=track fetches with a "track" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=video fetches with a "video" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=worker fetches with a "worker" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=preload and as=xslt fetches with a "xslt" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLLinkElement with rel=stylesheet fetches with a "style" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLScriptElement fetches with a "script" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: HTMLVideoElement fetches with a "video" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: Import declaration with `type: "css"` fetches with a "style" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: Import declaration with `type: "json"` fetches with a "json" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: Import declaration with `type: "text"` fetches with a "text" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: Initialize global state
+fetch/api/request/destination/fetch-destination.https.html: SVGImageElement fetches with an "image" Request.destination
+fetch/api/request/destination/fetch-destination.https.html: XMLHttpRequest() fetches with an empty string Request.destination
+fetch/api/request/destination/fetch-destination.https.html: fetch() fetches with an empty string Request.destination
+fetch/api/request/multi-globals/construct-in-detached-frame.window.js: creating a request from another request in a detached realm should work
+fetch/api/request/multi-globals/url-parsing.html: should parse the URL relative to the current settings object
+fetch/api/request/request-bad-port.any.js: Request on a port that is not bad should succeed through the proxy.
+fetch/api/request/request-bad-port.any.js: Request on bad port 0 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 1 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 10080 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 101 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 102 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 103 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 104 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 109 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 11 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 110 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 111 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 113 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 115 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 117 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 119 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 123 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 13 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 135 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 137 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 139 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 143 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 15 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 161 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 17 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 1719 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 1720 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 1723 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 179 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 19 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 20 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 2049 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 21 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 22 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 23 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 25 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 3659 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 37 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 389 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 4045 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 4190 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 42 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 427 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 43 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 465 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 5060 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 5061 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 512 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 513 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 514 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 515 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 526 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 53 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 530 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 531 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 532 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 540 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 548 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 554 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 556 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 563 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 587 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 6000 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 601 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 636 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 6566 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 6665 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 6666 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 6667 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 6668 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 6669 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 6679 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 6697 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 69 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 7 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 77 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 79 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 87 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 9 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 95 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 989 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 990 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 993 should throw TypeError.
+fetch/api/request/request-bad-port.any.js: Request on bad port 995 should throw TypeError.
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Match header (following a request without additional headers) is treated similarly to "no-store" with Etag and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Match header (following a request without additional headers) is treated similarly to "no-store" with Etag and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Match header (following a request without additional headers) is treated similarly to "no-store" with Last-Modified and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Match header (following a request without additional headers) is treated similarly to "no-store" with Last-Modified and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Match header is treated similarly to "no-store" with Etag and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Match header is treated similarly to "no-store" with Etag and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Match header is treated similarly to "no-store" with Last-Modified and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Match header is treated similarly to "no-store" with Last-Modified and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Modified-Since header (following a request without additional headers) is treated similarly to "no-store" with Etag and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Modified-Since header (following a request without additional headers) is treated similarly to "no-store" with Etag and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Modified-Since header (following a request without additional headers) is treated similarly to "no-store" with Last-Modified and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Modified-Since header (following a request without additional headers) is treated similarly to "no-store" with Last-Modified and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Modified-Since header is treated similarly to "no-store" with Etag and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Modified-Since header is treated similarly to "no-store" with Etag and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Modified-Since header is treated similarly to "no-store" with Last-Modified and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Modified-Since header is treated similarly to "no-store" with Last-Modified and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-None-Match header (following a request without additional headers) is treated similarly to "no-store" with Etag and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-None-Match header (following a request without additional headers) is treated similarly to "no-store" with Etag and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-None-Match header (following a request without additional headers) is treated similarly to "no-store" with Last-Modified and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-None-Match header (following a request without additional headers) is treated similarly to "no-store" with Last-Modified and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-None-Match header is treated similarly to "no-store" with Etag and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-None-Match header is treated similarly to "no-store" with Etag and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-None-Match header is treated similarly to "no-store" with Last-Modified and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-None-Match header is treated similarly to "no-store" with Last-Modified and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Range header (following a request without additional headers) is treated similarly to "no-store" with Etag and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Range header (following a request without additional headers) is treated similarly to "no-store" with Etag and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Range header (following a request without additional headers) is treated similarly to "no-store" with Last-Modified and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Range header (following a request without additional headers) is treated similarly to "no-store" with Last-Modified and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Range header is treated similarly to "no-store" with Etag and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Range header is treated similarly to "no-store" with Etag and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Range header is treated similarly to "no-store" with Last-Modified and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Range header is treated similarly to "no-store" with Last-Modified and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Unmodified-Since header (following a request without additional headers) is treated similarly to "no-store" with Etag and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Unmodified-Since header (following a request without additional headers) is treated similarly to "no-store" with Etag and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Unmodified-Since header (following a request without additional headers) is treated similarly to "no-store" with Last-Modified and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Unmodified-Since header (following a request without additional headers) is treated similarly to "no-store" with Last-Modified and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Unmodified-Since header is treated similarly to "no-store" with Etag and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Unmodified-Since header is treated similarly to "no-store" with Etag and stale response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Unmodified-Since header is treated similarly to "no-store" with Last-Modified and fresh response
+fetch/api/request/request-cache-default-conditional.any.js: RequestCache "default" mode with an If-Unmodified-Since header is treated similarly to "no-store" with Last-Modified and stale response
+fetch/api/request/request-cache-default.any.js: RequestCache "default" mode checks the cache for previously cached content and avoids going to the network if a fresh response exists with Etag and fresh response
+fetch/api/request/request-cache-default.any.js: RequestCache "default" mode checks the cache for previously cached content and avoids going to the network if a fresh response exists with Last-Modified and fresh response
+fetch/api/request/request-cache-default.any.js: RequestCache "default" mode checks the cache for previously cached content and goes to the network for stale responses with Etag and stale response
+fetch/api/request/request-cache-default.any.js: RequestCache "default" mode checks the cache for previously cached content and goes to the network for stale responses with Last-Modified and stale response
+fetch/api/request/request-cache-default.any.js: Responses with the "Cache-Control: no-store" header are not stored in the cache with Etag and fresh response
+fetch/api/request/request-cache-default.any.js: Responses with the "Cache-Control: no-store" header are not stored in the cache with Etag and stale response
+fetch/api/request/request-cache-default.any.js: Responses with the "Cache-Control: no-store" header are not stored in the cache with Last-Modified and fresh response
+fetch/api/request/request-cache-default.any.js: Responses with the "Cache-Control: no-store" header are not stored in the cache with Last-Modified and stale response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and avoid revalidation for fresh responses with Etag and fresh response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and avoid revalidation for fresh responses with Last-Modified and fresh response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and avoid revalidation for stale responses with Etag and stale response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and avoid revalidation for stale responses with Last-Modified and stale response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and goes to the network if a cached response is not found with Etag and fresh response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and goes to the network if a cached response is not found with Etag and stale response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and goes to the network if a cached response is not found with Last-Modified and fresh response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and goes to the network if a cached response is not found with Last-Modified and stale response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and goes to the network if a cached response would vary with Etag and fresh response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and goes to the network if a cached response would vary with Etag and stale response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and goes to the network if a cached response would vary with Last-Modified and fresh response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" mode checks the cache for previously cached content and goes to the network if a cached response would vary with Last-Modified and stale response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" stores the response in the cache if it goes to the network with Etag and fresh response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" stores the response in the cache if it goes to the network with Etag and stale response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" stores the response in the cache if it goes to the network with Last-Modified and fresh response
+fetch/api/request/request-cache-force-cache.any.js: RequestCache "force-cache" stores the response in the cache if it goes to the network with Last-Modified and stale response
+fetch/api/request/request-cache-no-cache.any.js: RequestCache "no-cache" mode revalidates fresh responses found in the cache with Etag and fresh response
+fetch/api/request/request-cache-no-cache.any.js: RequestCache "no-cache" mode revalidates fresh responses found in the cache with Last-Modified and fresh response
+fetch/api/request/request-cache-no-cache.any.js: RequestCache "no-cache" mode revalidates stale responses found in the cache with Etag and stale response
+fetch/api/request/request-cache-no-cache.any.js: RequestCache "no-cache" mode revalidates stale responses found in the cache with Last-Modified and stale response
+fetch/api/request/request-cache-no-store.any.js: RequestCache "no-store" mode does not check the cache for previously cached content and goes to the network regardless with Etag and fresh response
+fetch/api/request/request-cache-no-store.any.js: RequestCache "no-store" mode does not check the cache for previously cached content and goes to the network regardless with Etag and stale response
+fetch/api/request/request-cache-no-store.any.js: RequestCache "no-store" mode does not check the cache for previously cached content and goes to the network regardless with Last-Modified and fresh response
+fetch/api/request/request-cache-no-store.any.js: RequestCache "no-store" mode does not check the cache for previously cached content and goes to the network regardless with Last-Modified and stale response
+fetch/api/request/request-cache-no-store.any.js: RequestCache "no-store" mode does not store the response in the cache with Etag and fresh response
+fetch/api/request/request-cache-no-store.any.js: RequestCache "no-store" mode does not store the response in the cache with Etag and stale response
+fetch/api/request/request-cache-no-store.any.js: RequestCache "no-store" mode does not store the response in the cache with Last-Modified and fresh response
+fetch/api/request/request-cache-no-store.any.js: RequestCache "no-store" mode does not store the response in the cache with Last-Modified and stale response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" (with "same-origin") does not follow redirects across origins and rejects with Etag and fresh response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" (with "same-origin") does not follow redirects across origins and rejects with Etag and stale response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" (with "same-origin") does not follow redirects across origins and rejects with Last-Modified and fresh response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" (with "same-origin") does not follow redirects across origins and rejects with Last-Modified and stale response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" (with "same-origin") uses cached same-origin redirects to same-origin content with Etag and fresh response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" (with "same-origin") uses cached same-origin redirects to same-origin content with Etag and stale response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" (with "same-origin") uses cached same-origin redirects to same-origin content with Last-Modified and fresh response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" (with "same-origin") uses cached same-origin redirects to same-origin content with Last-Modified and stale response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" mode checks the cache for previously cached content and avoids revalidation for fresh responses with Etag and fresh response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" mode checks the cache for previously cached content and avoids revalidation for fresh responses with Last-Modified and fresh response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" mode checks the cache for previously cached content and avoids revalidation for stale responses with Etag and stale response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" mode checks the cache for previously cached content and avoids revalidation for stale responses with Last-Modified and stale response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" mode checks the cache for previously cached content and does not go to the network if a cached response is not found with Etag and fresh response
+fetch/api/request/request-cache-only-if-cached.any.js: RequestCache "only-if-cached" mode checks the cache for previously cached content and does not go to the network if a cached response is not found with Last-Modified and fresh response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does not check the cache for previously cached content and goes to the network regardless with Etag and fresh response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does not check the cache for previously cached content and goes to the network regardless with Etag and stale response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does not check the cache for previously cached content and goes to the network regardless with Last-Modified and fresh response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does not check the cache for previously cached content and goes to the network regardless with Last-Modified and stale response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache even if a previous response is already stored with Etag and fresh response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache even if a previous response is already stored with Etag and stale response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache even if a previous response is already stored with Last-Modified and fresh response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache even if a previous response is already stored with Last-Modified and stale response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache with Etag and fresh response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache with Etag and stale response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache with Last-Modified and fresh response
+fetch/api/request/request-cache-reload.any.js: RequestCache "reload" mode does store the response in the cache with Last-Modified and stale response
+fetch/api/request/request-clone-readable-stream-body.any.js: new Request(clone) preserves a ReadableStream body that came from clone()
+fetch/api/request/request-consume-empty.any.js: Consume empty FormData request body as text
+fetch/api/request/request-disturbed.any.js: Input request used for creating new request became disturbed
+fetch/api/request/request-init-priority.any.js: fetch() with an invalid priority returns a rejected promise with a TypeError
+fetch/api/request/request-init-priority.any.js: new Request() throws a TypeError if any of RequestInit's members' values are invalid
+fetch/api/request/request-keepalive-quota.html: A Keep-Alive fetch() should not be allowed if the Quota is used up.
+fetch/api/request/request-keepalive-quota.html: A Keep-Alive fetch() should return only its allocated Quota upon promise resolution.
+fetch/api/request/request-reset-attributes.https.html: Request.isHistoryNavigation is reset with non-empty RequestInit
+fetch/api/request/request-reset-attributes.https.html: Request.isReloadNavigation is reset with non-empty RequestInit
+fetch/api/request/request-reset-attributes.https.html: Request.mode is reset with non-empty RequestInit when it's "navigate"
+fetch/api/response/multi-globals/url-parsing.html: should parse the redirect Location URL relative to the current settings object
+fetch/api/response/response-arraybuffer-realm.window.js
+fetch/api/response/response-arraybuffer-realm.window.js: realm of the ArrayBuffer from Response arrayBuffer()
+fetch/api/response/response-blob-realm.any.js
+fetch/api/response/response-blob-realm.any.js: realm of the Uint8Array from Response bytes()
+fetch/api/response/response-body-read-task-handling.html: piping from a body stream to a JS-written WritableStream should occur in a microtask scope
+fetch/api/response/response-body-stashed-chunk.html: Response body: chunks stashed while the source is not pulling are delivered on the next pull
+fetch/api/response/response-clone-iframe.window.js
+fetch/api/response/response-clone-iframe.window.js: clone within removed iframe should not crash
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (ArrayBufferchunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (BigInt64Arraychunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (BigUint64Arraychunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (DataViewchunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Float16Arraychunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Float32Arraychunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Float64Arraychunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Int16Arraychunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Int32Arraychunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Int8Arraychunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Uint16Arraychunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Uint32Arraychunk)
+fetch/api/response/response-clone.any.js: Check response clone use structureClone for teed ReadableStreams (Uint8ClampedArraychunk)
+fetch/api/response/response-consume-empty.any.js: Consume empty FormData response body as text
+fetch/api/response/response-consume-stream.any.js: Read URLSearchParams response's body as readableStream with mode=byob
+fetch/api/response/response-consume-stream.any.js: Read array buffer response's body as readableStream with mode=byob
+fetch/api/response/response-consume-stream.any.js: Read blob response's body as readableStream with mode=byob
+fetch/api/response/response-consume-stream.any.js: Read form data response's body as readableStream with mode=byob
+fetch/api/response/response-consume-stream.any.js: Read text response's body as readableStream with mode=byob
+fetch/api/response/response-consume-stream.any.js: Reading with offset from Response stream
+fetch/api/response/response-consume.html: Consume response's body: from FormData to blob
+fetch/api/response/response-consume.html: Consume response's body: from URLSearchParams to blob
+fetch/api/response/response-consume.html: Consume response's body: from fetch to blob
+fetch/api/response/response-consume.html: Consume response's body: from text with correct multipart type to formData with BOM
+fetch/api/response/response-form-data.html: Empty form data
+fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as arrayBuffer (body source: fetch)
+fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as arrayBuffer (body source: string)
+fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as blob (body source: fetch)
+fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as blob (body source: string)
+fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as json (body source: fetch)
+fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as json (body source: string)
+fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as text (body source: fetch)
+fetch/api/response/response-stream-disturbed-5.any.js: Getting a body reader after consuming as text (body source: string)
+fetch/api/response/response-stream-disturbed-by-pipe.any.js: using pipeThrough on Response body should disturb it synchronously
+fetch/api/response/response-stream-disturbed-by-pipe.any.js: using pipeTo on Response body should disturb it synchronously
+fetch/api/response/response-stream-with-broken-then.any.js: Attempt to inject 8.2 via Object.prototype.then.
+fetch/api/response/response-stream-with-broken-then.any.js: Attempt to inject undefined via Object.prototype.then.
+fetch/api/response/response-stream-with-broken-then.any.js: Attempt to inject value: undefined via Object.prototype.then.
+fetch/api/response/response-stream-with-broken-then.any.js: Attempt to inject {done: false, value: bye} via Object.prototype.then.
+fetch/api/response/response-stream-with-broken-then.any.js: intercepting arraybuffer to body readable stream conversion via Object.prototype.then should not be possible
+fetch/api/response/response-stream-with-broken-then.any.js: intercepting arraybuffer to text conversion via Object.prototype.then should not be possible

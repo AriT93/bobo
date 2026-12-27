@@ -52,9 +52,23 @@ func hostile(mode string) {
 			os.Exit(1)
 		}
 	}
-	go io.Copy(io.Discard, os.Stdin)
+	if mode != "h-keepalive" {
+		go io.Copy(io.Discard, os.Stdin)
+	}
 	send(1, 0, hello)
 	switch mode {
+	case "h-app-link":
+		send(4, 0, `{"method":"navigate","params":{"url":"javascript:alert(1)","method":"GET"}}`)
+		send(4, 0, `{"method":"navigate","params":{"url":"file:///tmp/local","method":"GET"}}`)
+		send(4, 0, `{"method":"navigate","params":{"url":"mailto:test@example.test","method":"GET"}}`)
+	case "h-storage-origin":
+		send(2, 2, `{"method":"storage.read","params":{"origin":"https://bank.example"}}`)
+	case "h-storage-tab":
+		send(2, 2, `{"method":"storage.read","params":{"Session":true,"tab":2}}`)
+	case "h-storage-write":
+		send(2, 2, `{"method":"storage.write","body":true,"params":{}}`)
+		send(6, 2, `{"Key":"eA==","Value":"eQ==","origin":"https://bank.example"}`)
+		send(7, 2, "")
 	case "h-flood":
 		for range 1000 {
 			send(4, 0, `{"method":"console","params":{"level":"log","text":"x"}}`)
@@ -83,13 +97,26 @@ func hostile(mode string) {
 	case "h-forge-nav":
 		send(4, 0, `{"method":"navigate","params":{"url":"http://localhost","method":"GET","origin":"http://localhost","address_space":3}}`)
 	case "h-post":
-		send(4, 0, `{"method":"navigate","params":{"url":"/target","method":"POST","body":"x=1","content_type":"application/x-www-form-urlencoded"}}`)
+		send(4, 0, `{"method":"navigate","params":{"url":"/target","method":"POST","body":"eD0x","content_type":"application/x-www-form-urlencoded"}}`)
 	case "h-navigate":
 		send(2, 2, `{"method":"fetch","params":{"url":"/","mode":"navigate"}}`)
 	case "h-many":
 		for i := range uint32(1000) {
 			send(2, 2+2*i, `{"method":"fetch","body":true,"params":{"url":"/","method":"POST"}}`)
 		}
+	case "h-keepalive":
+		keepaliveFlood()
+	case "h-socket-origin":
+		send(2, 2, `{"method":"ws.open","params":{"id":1,"url":"ws://localhost/","origin":"https://bank.example"}}`)
+	case "h-socket-size":
+		send(2, 2, `{"method":"ws.open","params":{"id":1,"url":"ws://localhost/`+strings.Repeat("a", maxSocketURL)+`"}}`)
+	case "h-socket-kind":
+		send(2, 2, `{"method":"ws.send","params":{"id":1,"kind":9}}`)
+	case "h-socket-code":
+		send(2, 2, `{"method":"ws.send","params":{"id":1,"kind":3,"code":1006}}`)
+	case "h-navigation":
+		send(4, 0, `{"method":"navigate","params":{"url":"http://localhost/","method":"POST","content_type":"a
+b"}}`)
 	case "h-lie":
 		// All that the protocol lets it say.
 		send(2, 2, `{"method":"fetch","params":{"url":"/target","mode":"no-cors","credentials":"include","headers":[`+
@@ -108,6 +135,8 @@ func TestHostile(t *testing.T) {
 		"h-flood":     ipc.CodeFlood, "h-stderr": ipc.CodeFlood, "h-huge": ipc.CodeProtocol, "h-event": ipc.CodeProtocol,
 		"h-method": ipc.CodeProtocol, "h-origin": ipc.CodeProtocol, "h-space": ipc.CodeProtocol,
 		"h-forge-nav": ipc.CodeProtocol, "h-navigate": ipc.CodeProtocol, "h-many": ipc.CodeProtocol, "h-silent": ipc.CodeSilent,
+		"h-socket-origin": ipc.CodeProtocol, "h-socket-size": ipc.CodeProtocol, "h-socket-kind": ipc.CodeProtocol,
+		"h-socket-code": ipc.CodeProtocol, "h-navigation": ipc.CodeProtocol,
 	} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
@@ -153,6 +182,101 @@ func TestHostile(t *testing.T) {
 			t.Error("a request got out")
 		}
 	})
+}
+
+// The requests that keepaliveFlood makes: one with too large a body and many
+// that the server does not answer.
+const floodRequests = 101
+
+// keepaliveFlood asks for requests that outlive the page and says how many of
+// them were answered, which the refused ones are.
+func keepaliveFlood() {
+	post := func(id uint32, size int) {
+		send(2, id, `{"method":"fetch","body":true,"params":{"url":"/k","method":"POST","keepalive":true}}`)
+		for ; size > 0; size -= 32 << 10 {
+			send(6, id, strings.Repeat("x", min(size, 32<<10)))
+		}
+		send(7, id, "")
+	}
+	post(2, maxKeepalive+1)
+	for i := range uint32(floodRequests - 1) {
+		post(4+2*i, 1)
+	}
+	var h [9]byte
+	for replies := 0; ; {
+		if _, err := io.ReadFull(os.Stdin, h[:]); err != nil {
+			return
+		}
+		if _, err := io.CopyN(io.Discard, os.Stdin, int64(binary.BigEndian.Uint32(h[5:]))); err != nil {
+			return
+		}
+		if h[0] != 3 {
+			continue
+		}
+		if replies++; replies == floodRequests-maxKeepalives || replies == floodRequests {
+			send(4, 0, fmt.Sprintf(`{"method":"console","params":{"level":"log","text":"%d"}}`, replies))
+		}
+	}
+}
+
+// TestKeepaliveLimits gives hostile processes pages of their own. The requests
+// that may outlive them are bounded in size, for each page and in all.
+func TestKeepaliveLimits(t *testing.T) {
+	got := make(chan int64, allKeepalives+floodRequests)
+	stop := make(chan struct{})
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/k" {
+			return
+		}
+		got <- r.ContentLength
+		select {
+		case <-stop:
+		case <-r.Context().Done():
+		}
+	}))
+	defer s.Close()
+	defer close(stop)
+	b, rec := newBroker(t, "h-keepalive", Limits{})
+	said := func(text string) int {
+		rec.mu.Lock()
+		defer rec.mu.Unlock()
+		n := 0
+		for _, l := range rec.lines {
+			if l == "log: "+text {
+				n++
+			}
+		}
+		return n
+	}
+	pages := allKeepalives / maxKeepalives
+	for i := range pages + 1 {
+		open(t, b, s.URL+"/page")
+		// Pages get their share until all is taken. Then all are refused.
+		text, times := "85", i+1
+		if i == pages {
+			text, times = "101", 1
+		}
+		for deadline := time.Now().Add(2 * time.Minute); said(text) < times; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("page", i, "did not say", text)
+			}
+		}
+	}
+	for range allKeepalives {
+		select {
+		case n := <-got:
+			if n != 1 {
+				t.Error("a body of", n, "bytes")
+			}
+		case <-time.After(time.Minute):
+			t.Fatal("too few requests")
+		}
+	}
+	select {
+	case <-got:
+		t.Error("too many requests")
+	case <-time.After(100 * time.Millisecond):
+	}
 }
 
 // TestLie gives a hostile process a page of its own. What it says about its
@@ -383,5 +507,41 @@ func TestNavigationSource(t *testing.T) {
 	r := <-seen
 	if r.Method != "POST" || r.Form.Get("x") != "1" || r.Header.Get("Referer") != s.URL+"/start" || r.Header.Get("Sec-Fetch-Site") != "same-origin" || r.Header.Get("Cookie") != "a=b" {
 		t.Fatal(r.Method, r.Form, r.Header)
+	}
+}
+
+func TestHostileStorage(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer s.Close()
+	for _, mode := range []string{"h-storage-origin", "h-storage-tab", "h-storage-write"} {
+		t.Run(mode, func(t *testing.T) {
+			b, _ := newBroker(t, mode, Limits{})
+			p, err := b.Open(t.Context(), s.URL)
+			if err != nil {
+				if code(err) != ipc.CodeProtocol {
+					t.Fatal(err)
+				}
+				return
+			}
+			gone(t, p, ipc.CodeProtocol)
+			if len(b.storage.areas) != 0 {
+				t.Fatal("storage changed")
+			}
+		})
+	}
+}
+
+func TestHostileAppLink(t *testing.T) {
+	b, _ := newBroker(t, "h-app-link", Limits{})
+	links := make(chan string, 3)
+	b.config.OnNavigate = func(_ *Page, n ipc.Navigation) { links <- n.URL }
+	open(t, b, "about:blank")
+	select {
+	case link := <-links:
+		if link != "mailto:test@example.test" {
+			t.Fatal(link)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("missing app link")
 	}
 }

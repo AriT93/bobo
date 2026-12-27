@@ -41,6 +41,9 @@ for asset in "$asset_dir"/*; do
     fi
 done
 
+# Check the complete inventory before creating or changing a draft.
+bash "$(dirname "$0")/verify-release.sh" --allow-unsigned "$asset_dir"
+
 # With release write access, the list includes both drafts and published releases.
 existing=""
 for ((page = 1; ; page++)); do

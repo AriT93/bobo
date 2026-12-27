@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 // HTTPMarker is the file that names a directory as an http engine profile.
@@ -69,4 +70,16 @@ func StateBase() (string, error) {
 		base = filepath.Join(home, ".local", "state")
 	}
 	return filepath.Join(base, "bobo"), nil
+}
+
+// CheckFile refuses links and files that are not private to this user.
+func CheckFile(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 && runtime.GOOS != "windows" {
+		return fmt.Errorf("unsafe profile file")
+	}
+	return checkOwner(info, "profile file")
 }

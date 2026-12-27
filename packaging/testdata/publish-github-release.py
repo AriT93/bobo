@@ -185,6 +185,8 @@ class ReleaseTest(unittest.TestCase):
         assets = cls.root / "fixture-assets"
         assets.mkdir()
         (assets / PAYLOAD).write_bytes(b"release payload\n")
+        for suffix in ("-linux-amd64.tar.gz", "-linux-amd64.cdx.json", ".pkg"):
+            (assets / f"bobo-engine-1.2.3{suffix}").write_bytes(b"engine payload\n")
         env = {
             **os.environ,
             "GO111MODULE": "off", "GOWORK": "off", "GOFLAGS": "",
@@ -298,7 +300,7 @@ class ReleaseTest(unittest.TestCase):
         self.assert_no_github_calls()
 
     def test_verify_failure_aborts(self):
-        self.forgejo_assets[PAYLOAD] = b"changed"
+        self.forgejo_assets["bobo-engine-1.2.3-linux-amd64.tar.gz"] = b"changed"
         self.assertIn("failed verification", self.publish(success=False))
         self.assert_no_github_calls()
 
@@ -352,6 +354,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertTrue(self.github_assets)
         self.assertNotIn(PAYLOAD, self.github_assets)
         self.assertIsNone(self.assets_at_publication)
+        missing = len(self.forgejo_assets) - len(self.github_assets)
 
         self.upload_failure = None
         self.calls.clear()
@@ -360,7 +363,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(self.assets_at_publication, self.forgejo_assets)
         self.assertEqual(
             [call for call in self.calls if call[0] != "GET"],
-            [("POST", UPLOAD), ("PATCH", f"{RELEASE}/7")],
+            [("POST", UPLOAD)] * missing + [("PATCH", f"{RELEASE}/7")],
         )
 
     def test_bad_upload_digest_leaves_draft(self):

@@ -28,15 +28,20 @@ engine = "http"
 
 ## Experimental bobo engine
 
-Build both programs from the same revision and put them in the same directory
-or on PATH. Try `bobo -engine bobo -dump https://example.com/` or set
+Install the [bobo-engine package](install.md) of the same version as bobo.
+Linux and macOS have a sandbox for page processes. Windows lacks one, so
+there is no Windows helper. Try `bobo -engine bobo -dump https://example.com/` or set
 `engine = "bobo"` in `[general]`. Each page runs in a separate sandboxed
 process. The broker handles requests, cookies and local access checks.
 See [the process design](../engine/broker/README.md).
 
-Tabs share cookies. `-profile default` uses `$XDG_STATE_HOME/bobo/bobo-profile`.
+Tabs share cookies and local storage. Session storage follows one tab through
+navigations. `-profile default` uses `$XDG_STATE_HOME/bobo/bobo-profile`.
+The profile keeps cookies and local storage between runs. The 16 MiB HTTP
+cache stays in memory. A fresh load bypasses it.
 The warm server starts a private broker for each session. HTTP Basic and
-Digest work. Visible sign-in, SSO, popups and Chrome profiles are unsupported.
+Digest work. App links use the usual confirmation. Visible sign-in, SSO, popups and
+Chrome profiles are unsupported.
 The engine has limited layout and web APIs. See [web support](../engine/web/README.md).
 
 ## What the http engine does

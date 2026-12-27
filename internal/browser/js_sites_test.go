@@ -159,9 +159,6 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textConte
 	})
 
 	t.Run("render after fetched data", func(t *testing.T) {
-		if strings.Contains(t.Name(), "/bobo/") {
-			t.Skip("no XMLHttpRequest")
-		}
 		mux := http.NewServeMux()
 		mux.HandleFunc("/data", func(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(900 * time.Millisecond)
