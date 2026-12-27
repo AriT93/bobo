@@ -329,6 +329,7 @@ type PageNavigation struct {
 	Page, ID    uint64
 	URL, Method string
 	Popup       uint64 `json:",omitempty"` // one that the page opened, not opened by bobo yet
+	Closing     bool   `json:",omitempty"` // it is a popup that closed itself
 }
 type AppLink struct {
 	Tab uint64

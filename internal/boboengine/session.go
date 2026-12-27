@@ -31,6 +31,7 @@ func (s *Session) operation(ctx context.Context, timeout time.Duration) (context
 	if s.ctx.Err() != nil {
 		cancel(errClosed)
 	}
+	s.face(s.InPopup())
 	stop := context.AfterFunc(s.ctx, func() { cancel(errClosed) })
 	return ctx, func() {
 		stop()
@@ -70,7 +71,11 @@ func (s *Session) loadAddress(ctx context.Context, address string, timeout, sett
 
 func (s *Session) replace(p *engineproc.Page, static *engine.Page) {
 	if s.page != nil {
+		s.disown(s.page)
 		s.page.Close(context.Background())
+	}
+	if p != nil {
+		s.own(p)
 	}
 	s.page, s.static = p, static
 	s.token = ""
@@ -203,26 +208,26 @@ func (s *Session) capture(ctx context.Context, p *engineproc.Page, settle time.D
 func (s *Session) Capture(ctx context.Context, settle time.Duration) (*engine.Page, error) {
 	ctx, end := s.operation(ctx, 30*time.Second)
 	defer end()
-	if s.page != nil {
-		if n, err := s.page.Pending(ctx); err != nil {
-			return nil, err
-		} else if n.ID != 0 {
+	return s.shown(ctx, func(n ipc.PageNavigation) (*engine.Page, error) {
+		if n.ID != 0 {
 			return s.load(ctx, follow(n), settle, "", 0)
 		}
-	}
-	return s.capture(ctx, s.page, settle, "", 0)
+		return s.capture(ctx, s.page, settle, "", 0)
+	})
 }
 
 func (s *Session) Snapshot(ctx context.Context, timeout, settle time.Duration) (*engine.Page, error) {
 	ctx, end := s.operation(ctx, timeout)
 	defer end()
-	if s.page != nil {
-		if n, err := s.page.Pending(ctx); err != nil {
-			return nil, err
-		} else if n.ID != 0 {
+	return s.shown(ctx, func(n ipc.PageNavigation) (*engine.Page, error) {
+		if n.ID != 0 {
 			return s.load(ctx, follow(n), settle, "", timeout)
 		}
-	}
+		return s.snapshot(ctx, timeout, settle)
+	})
+}
+
+func (s *Session) snapshot(ctx context.Context, timeout, settle time.Duration) (*engine.Page, error) {
 	doc, err := s.capture(ctx, s.page, settle, "", 0)
 	if err == nil && s.page != nil {
 		doc.ClientNavigated = s.last != doc.URL
@@ -320,7 +325,8 @@ func (s *Session) WaitNavigation(ctx context.Context, timeout time.Duration) (en
 
 func (s *Session) WaitChange(ctx context.Context, textAfter time.Time) (engine.Change, error) {
 	s.mu.Lock()
-	p, lastURL := s.page, s.last
+	s.face(s.InPopup())
+	p, lastURL, turned := s.page, s.last, s.pop.turns()
 	s.mu.Unlock()
 	if p == nil {
 		return 0, errors.New("no live page")
@@ -331,6 +337,11 @@ func (s *Session) WaitChange(ctx context.Context, textAfter time.Time) (engine.C
 	first := true
 	for {
 		v, err := p.Eval(ctx, "bobo", `JSON.stringify([location.href,document.body && document.body.innerText])`)
+		select {
+		case <-turned:
+			return engine.Navigated, nil // to or from a popup
+		default:
+		}
 		if err != nil {
 			return 0, err
 		}
@@ -351,6 +362,8 @@ func (s *Session) WaitChange(ctx context.Context, textAfter time.Time) (engine.C
 		select {
 		case <-p.Changed():
 			return engine.Navigated, nil // Capture and Snapshot load the page
+		case <-turned:
+			return engine.Navigated, nil
 		case <-p.Done():
 			return 0, p.Err()
 		case <-ctx.Done():

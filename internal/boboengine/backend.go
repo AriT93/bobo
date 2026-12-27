@@ -81,6 +81,7 @@ type shared struct {
 	reported map[string]bool
 	creds    map[string]ipc.Credentials
 	clocks   map[uint64]*opclock.Clock
+	owners   map[*engineproc.Page]*Session
 }
 type Session struct {
 	*shared
@@ -95,6 +96,12 @@ type Session struct {
 	token  string
 	last   string
 	pdf    atomic.Bool
+
+	// See popups.go.
+	pop      popups
+	inPopup  bool // the fields above are of the popup
+	other    view // the opener then, or a hidden popup
+	eventTab atomic.Uint64
 }
 
 func open(version string, o engine.Options) (*Session, error) {
@@ -104,13 +111,13 @@ func open(version string, o engine.Options) (*Session, error) {
 	if o.TabID == 0 {
 		o.TabID = 1
 	}
-	sh := &shared{opts: o, reported: map[string]bool{}, creds: map[string]ipc.Credentials{}, clocks: map[uint64]*opclock.Clock{}}
+	sh := &shared{opts: o, reported: map[string]bool{}, creds: map[string]ipc.Credentials{}, clocks: map[uint64]*opclock.Clock{}, owners: map[*engineproc.Page]*Session{}}
 	sh.private.Store(o.ProfileDir != "")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	p, err := engineproc.Start(ctx, engineproc.Options{Version: version, Path: o.ExecPath, Stderr: o.Log,
 		BrokerOptions: ipc.BrokerOptions{Profile: o.ProfileDir, UserAgent: o.UserAgent, LocalAccess: o.LocalAccess},
-		Auth:          sh.auth, Local: sh.local, AppLink: func(m ipc.AppLink) {
+		Auth:          sh.auth, Local: sh.local, Popup: sh.popup, AppLink: func(m ipc.AppLink) {
 			if o.OnEvent != nil {
 				o.OnEvent(engine.Event{Kind: engine.EventAppLink, URL: m.URL, TabID: m.Tab})
 			}
@@ -133,6 +140,7 @@ func open(version string, o engine.Options) (*Session, error) {
 func (sh *shared) tab(id uint64) *Session {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Session{shared: sh, id: id, ctx: ctx, cancel: cancel}
+	s.eventTab.Store(id)
 	s.pdf.Store(sh.opts.Documents.PDFLayout)
 	return s
 }
@@ -148,6 +156,9 @@ func (s *Session) Close() {
 	s.cancel()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.root {
+		s.closePopup()
+	}
 	if s.root {
 		s.proc.Close()
 		if s.host != nil {
@@ -157,6 +168,7 @@ func (s *Session) Close() {
 		}
 	} else {
 		if s.page != nil {
+			s.disown(s.page)
 			s.page.Close(context.Background())
 		}
 		s.proc.CloseTab(s.id)

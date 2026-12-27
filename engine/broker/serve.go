@@ -250,8 +250,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		n := s.pending[s.pages[a.Page]]
-		return ipc.PageNavigation{Page: a.Page, ID: n.id, URL: n.nav.URL, Method: n.nav.Method, Popup: s.popups[s.pages[a.Page]].id}, nil, nil
+		p := s.pages[a.Page]
+		n := s.pending[p]
+		return ipc.PageNavigation{Closing: p.closing(), Page: a.Page, ID: n.id, URL: n.nav.URL, Method: n.nav.Method, Popup: s.popups[p].id}, nil, nil
 	case ipc.PageSource:
 		var a ipc.PageID
 		if err := ipc.Decode(params, &a); err != nil {

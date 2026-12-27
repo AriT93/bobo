@@ -34,6 +34,9 @@ type Options struct {
 	Auth    func(context.Context, ipc.Challenge) ipc.Credentials
 	Local   func(ipc.LocalBlock)
 	AppLink func(ipc.AppLink)
+	// Popup hears that a page opened a popup, or that a popup closes. See
+	// Page.Pending. For a popup that a popup wanted, ignored is its address.
+	Popup   func(p *Page, ignored string)
 	Version string // of bobo; bobo-engine must have the same
 	Path    string // default: Program on PATH
 	Args    []string
@@ -47,6 +50,7 @@ type Engine struct {
 	auth    func(context.Context, ipc.Challenge) ipc.Credentials
 	local   func(ipc.LocalBlock)
 	appLink func(ipc.AppLink)
+	popup   func(*Page, string)
 	cmd     *exec.Cmd
 	conn    *ipc.Conn
 	done    chan struct{}
@@ -111,7 +115,7 @@ func Start(ctx context.Context, o Options) (*Engine, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	e := &Engine{auth: o.Auth, local: o.Local, appLink: o.AppLink, cmd: cmd, done: make(chan struct{}), pages: map[uint64]*Page{}}
+	e := &Engine{auth: o.Auth, local: o.Local, appLink: o.AppLink, popup: o.Popup, cmd: cmd, done: make(chan struct{}), pages: map[uint64]*Page{}}
 	e.conn = ipc.New(out, in, ipc.Options{Parent: true, Handler: e.handle, Event: e.event, OnFail: func(error) { in.Close() }})
 	stop := context.AfterFunc(ctx, func() { e.conn.Close(ctx.Err()); e.kill() })
 	defer stop()
@@ -216,6 +220,26 @@ func (e *Engine) event(method string, params json.RawMessage) error {
 			}
 		}
 		e.mu.Unlock()
+	case ipc.PagePopup, ipc.PagePopupIgnored, ipc.PageClosing:
+		var m ipc.PagePopupParams
+		if err := ipc.Decode(params, &m); err != nil {
+			return err
+		}
+		if method != ipc.PagePopupIgnored {
+			m.URL = ""
+		}
+		e.mu.Lock()
+		p := e.pages[m.Page]
+		if p != nil && m.URL == "" {
+			select {
+			case p.changed <- struct{}{}:
+			default:
+			}
+		}
+		e.mu.Unlock()
+		if p != nil && e.popup != nil {
+			e.popup(p, m.URL)
+		}
 	case ipc.PageConsole:
 		var m ipc.PageMessage
 		if err := ipc.Decode(params, &m); err != nil {
@@ -280,7 +304,15 @@ func (e *Engine) OpenPage(ctx context.Context, a ipc.PageOpenParams, console fun
 
 // Eval runs a script and returns its value, or that of its promise.
 func (p *Page) Eval(ctx context.Context, name, source string) (v ipc.Value, err error) {
-	a := ipc.PageEvalParams{Page: p.id, Name: name}
+	return p.eval(ctx, ipc.PageEvalParams{Page: p.id, Name: name}, source)
+}
+
+// Act is Eval for what the user does, after which the page may open a popup.
+func (p *Page) Act(ctx context.Context, name, source string) (v ipc.Value, err error) {
+	return p.eval(ctx, ipc.PageEvalParams{Page: p.id, Name: name, User: true}, source)
+}
+
+func (p *Page) eval(ctx context.Context, a ipc.PageEvalParams, source string) (v ipc.Value, err error) {
 	if at, ok := ctx.Deadline(); ok {
 		a.Timeout = max(time.Until(at).Milliseconds(), 1)
 	}

@@ -882,6 +882,16 @@ func (g *group) closing(p *Page, id uint64) error {
 	return nil
 }
 
+// closing tells whether the page is a popup that closed itself.
+func (p *Page) closing() bool {
+	if p == nil || p.static {
+		return false
+	}
+	p.frame.g.mu.Lock()
+	defer p.frame.g.mu.Unlock()
+	return p.frame.closed
+}
+
 // Act lets a script that runs next count as an action of the user.
 func (p *Page) Act() {
 	if p.static {
