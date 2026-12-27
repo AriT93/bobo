@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"sync"
 	"time"
 
 	"github.com/AriT93/bobo/engine/fetch"
@@ -61,20 +62,26 @@ func (p *Page) keepalive(ctx context.Context, r fetch.Request, body io.Reader) (
 		done()
 		return v, stream, err
 	}
-	return v, &finisher{stream, func() { stop(); done() }}, nil
+	stop()
+	// Nobody reads the response when the page is gone.
+	f := &finisher{ReadCloser: stream}
+	var unhook func() bool
+	hooked := make(chan struct{})
+	f.close = sync.OnceValue(func() error {
+		<-hooked
+		unhook()
+		defer done()
+		return stream.Close()
+	})
+	unhook = context.AfterFunc(ctx, func() { f.close() })
+	close(hooked)
+	return v, f, nil
 }
 
-// finisher calls done when a body is closed.
+// finisher is a body with a Close of its own, which may be called often.
 type finisher struct {
 	io.ReadCloser
-	done func()
+	close func() error
 }
 
-func (f *finisher) Close() error {
-	err := f.ReadCloser.Close()
-	if f.done != nil {
-		f.done()
-		f.done = nil
-	}
-	return err
-}
+func (f *finisher) Close() error { return f.close() }
