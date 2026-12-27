@@ -17,7 +17,7 @@ func Run(dir string, f conformance.Filter, adapter string) ([]conformance.Report
 		if err != nil {
 			return nil, err
 		}
-		reports = append(reports, r)
+		reports = append(reports, r...)
 	} else if !slices.ContainsFunc(urlAdapters, func(a urlAdapter) bool { return a.name == adapter }) {
 		return nil, fmt.Errorf("unknown URL adapter %q", adapter)
 	}

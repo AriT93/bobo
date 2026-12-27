@@ -1,0 +1,708 @@
+// Package dom implements a mutable DOM. A tree and its live views belong to
+// one goroutine. Use the mutation methods to keep links and views consistent.
+package dom
+
+import (
+	"slices"
+	"strings"
+	"sync/atomic"
+	"weak"
+
+	"golang.org/x/net/html/atom"
+)
+
+type Exception string
+
+func (e Exception) Error() string { return string(e) }
+
+const (
+	HierarchyRequestError Exception = "HierarchyRequestError"
+	NotFoundError         Exception = "NotFoundError"
+	InvalidCharacterError Exception = "InvalidCharacterError"
+	NamespaceError        Exception = "NamespaceError"
+	NotSupportedError     Exception = "NotSupportedError"
+	InUseAttributeError   Exception = "InUseAttributeError"
+	IndexSizeError        Exception = "IndexSizeError"
+	InvalidStateError     Exception = "InvalidStateError"
+	InvalidNodeTypeError  Exception = "InvalidNodeTypeError"
+	WrongDocumentError    Exception = "WrongDocumentError"
+)
+
+type Kind uint8
+
+const (
+	ElementNode Kind = 1 + iota
+	AttributeNode
+	TextNode
+	CDATASectionNode
+	ProcessingInstructionNode
+	CommentNode
+	DocumentNode
+	DoctypeNode
+	DocumentFragmentNode
+	ShadowRootNode
+)
+
+// NodeType is the DOM's nodeType number. Kind counts differently, and keeps
+// shadow roots apart from other fragments.
+func (n *Node) NodeType() uint16 {
+	return [...]uint16{ElementNode: 1, AttributeNode: 2, TextNode: 3, CDATASectionNode: 4, ProcessingInstructionNode: 7,
+		CommentNode: 8, DocumentNode: 9, DoctypeNode: 10, DocumentFragmentNode: 11, ShadowRootNode: 11}[n.Type]
+}
+
+// commonAncestor returns the closest inclusive ancestor of both, or nil.
+func commonAncestor(a, b *Node) *Node {
+	depth := func(n *Node) (d int) {
+		for ; n != nil; n = n.Parent {
+			d++
+		}
+		return d
+	}
+	da, db := depth(a), depth(b)
+	for ; da > db; da-- {
+		a = a.Parent
+	}
+	for ; db > da; db-- {
+		b = b.Parent
+	}
+	for a != b {
+		a, b = a.Parent, b.Parent
+	}
+	return a
+}
+
+func (n *Node) child(i int) *Node {
+	c := n.FirstChild
+	for ; c != nil && i > 0; i-- {
+		c = c.NextSibling
+	}
+	return c
+}
+
+// addWeak appends to a list of views, dropping dead ones as it grows.
+func addWeak[T any](s []weak.Pointer[T], v *T) []weak.Pointer[T] {
+	if len(s) == cap(s) {
+		s = slices.DeleteFunc(s, func(p weak.Pointer[T]) bool { return p.Value() == nil })
+		if len(s) > cap(s)/2 {
+			s = slices.Grow(s, len(s)+1)
+		}
+	}
+	return append(s, weak.Make(v))
+}
+
+const (
+	HTML   = "http://www.w3.org/1999/xhtml"
+	SVG    = "http://www.w3.org/2000/svg"
+	MathML = "http://www.w3.org/1998/Math/MathML"
+	XML    = "http://www.w3.org/XML/1998/namespace"
+	XMLNS  = "http://www.w3.org/2000/xmlns/"
+	XLink  = "http://www.w3.org/1999/xlink"
+)
+
+type Attribute struct{ Namespace, Key, Val, Prefix string }
+
+func (a Attribute) Name() string {
+	if a.Prefix != "" {
+		return a.Prefix + ":" + a.Key
+	}
+	return a.Key
+}
+
+type Mode uint8
+
+const (
+	NoQuirks Mode = iota
+	LimitedQuirks
+	Quirks
+)
+
+// Data is a local name for elements, attributes and doctypes, and the
+// character data for text, comments, CDATA and processing instructions.
+type Node struct {
+	Type                                                    Kind
+	Data, NamespaceURI, Prefix, Target                      string
+	DataAtom                                                atom.Atom
+	Attributes                                              []Attribute
+	Parent, FirstChild, LastChild, PrevSibling, NextSibling *Node
+	OwnerDocument, OwnerElement, Content, Shadow, Host      *Node
+	ShadowMode                                              string
+	Clonable, Serializable, DelegatesFocus                  bool
+	Mode                                                    Mode
+	Wrapper                                                 any
+	// OnAttach and OnDetach run after the links have changed.
+	OnAttach, OnDetach func(*Node)
+	// childVersion changes with the node's children and attributes. On a
+	// document, version changes with any node it owns.
+	childVersion, version uint64
+	// Set on a document once it has had such a thing, so that trees without
+	// them are not searched on every change.
+	hasRanges, hasIterators, hasObservers bool
+	attrCache                             *attrCache
+	treeRoot                              weak.Pointer[Node]
+	rootVersion, treeVersion              uint64
+	serial                                uint64
+	attrNodes                             map[attributeKey]*Node
+	value                                 string
+	observers                             []registration
+	ranges                                []weak.Pointer[Range]
+	iterators                             []weak.Pointer[NodeIterator]
+	listeners                             []*listener
+}
+type Document = Node
+type DocumentType = Node
+type Element = Node
+type Attr = Node
+type Text = Node
+type CDATASection = Node
+type Comment = Node
+type ProcessingInstruction = Node
+type DocumentFragment = Node
+type ShadowRoot = Node
+
+func NewDocument() *Document { return &Node{Type: DocumentNode} }
+
+var nextSerial atomic.Uint64
+
+func (n *Node) order() uint64 {
+	if n.serial == 0 {
+		n.serial = nextSerial.Add(1)
+	}
+	return n.serial
+}
+func (n *Node) Document() *Document {
+	if n.Type == DocumentNode {
+		return n
+	}
+	return n.OwnerDocument
+}
+func (n *Node) newNode(k Kind, data string) *Node {
+	return &Node{Type: k, Data: data, OwnerDocument: n.Document()}
+}
+func (n *Node) CreateTextNode(s string) *Text             { return n.newNode(TextNode, s) }
+func (n *Node) CreateComment(s string) *Comment           { return n.newNode(CommentNode, s) }
+func (n *Node) CreateDocumentFragment() *DocumentFragment { return n.newNode(DocumentFragmentNode, "") }
+func (n *Node) CreateDocumentType(name, public, system string) *DocumentType {
+	d := n.newNode(DoctypeNode, name)
+	d.Attributes = []Attribute{{Key: "public", Val: public}, {Key: "system", Val: system}}
+	return d
+}
+func (n *Node) CreateCDATASection(s string) (*CDATASection, error) {
+	if strings.Contains(s, "]]>") {
+		return nil, InvalidCharacterError
+	}
+	return n.newNode(CDATASectionNode, s), nil
+}
+func (n *Node) CreateProcessingInstruction(target, data string) (*ProcessingInstruction, error) {
+	if !validName(target) || strings.Contains(data, "?>") {
+		return nil, InvalidCharacterError
+	}
+	pi := n.newNode(ProcessingInstructionNode, data)
+	pi.Target = target
+	return pi, nil
+}
+func (n *Node) CreateElement(name string) (*Element, error) {
+	if !validName(name) {
+		return nil, InvalidCharacterError
+	}
+	local := lower(name)
+	e := n.newNode(ElementNode, local)
+	e.NamespaceURI = HTML
+	e.DataAtom = atom.Lookup([]byte(local))
+	if local == "template" {
+		e.SetContents(n.CreateDocumentFragment())
+	}
+	return e, nil
+}
+func (n *Node) CreateElementNS(ns, name string) (*Element, error) {
+	prefix, local, err := qualified(ns, name)
+	if err != nil {
+		return nil, err
+	}
+	e := n.newNode(ElementNode, local)
+	e.NamespaceURI = ns
+	e.Prefix = prefix
+	e.DataAtom = atom.Lookup([]byte(local))
+	if ns == HTML && local == "template" {
+		e.SetContents(n.CreateDocumentFragment())
+	}
+	return e, nil
+}
+
+// SetContents makes f the contents of a template element.
+func (n *Node) SetContents(f *DocumentFragment) {
+	n.Content, f.Host = f, n
+}
+func (n *Node) AttachShadow(mode string) (*ShadowRoot, error) {
+	if n.Type != ElementNode || n.NamespaceURI != HTML || n.Shadow != nil || mode != "open" && mode != "closed" {
+		return nil, NotSupportedError
+	}
+	switch n.Data {
+	case "article", "aside", "blockquote", "body", "div", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "main", "nav", "p", "section", "span":
+	default:
+		if !strings.Contains(n.Data, "-") {
+			return nil, NotSupportedError
+		}
+	}
+	root := n.newNode(ShadowRootNode, "")
+	root.Host = n
+	root.ShadowMode = mode
+	n.Shadow = root
+	return root, nil
+}
+
+// Root returns the root of the node's tree. It is cached along the path, so
+// building a deep tree from the top stays linear.
+func (n *Node) Root() *Node {
+	var root *Node
+	top := n
+	for ; top.Parent != nil; top = top.Parent {
+		if r := top.treeRoot.Value(); r != nil && r.Parent == nil && r.treeVersion == top.rootVersion {
+			root = r
+			break
+		}
+	}
+	if root == nil {
+		root = top
+	}
+	if n != top {
+		cached := weak.Make(root)
+		for v := n; v != top; v = v.Parent {
+			v.treeRoot = cached
+			v.rootVersion = root.treeVersion
+		}
+	}
+	return root
+}
+
+// Connected reports whether the node is in a document, also through shadow
+// roots.
+func (n *Node) Connected() bool {
+	for n != nil {
+		n = n.Root()
+		if n.Type == DocumentNode {
+			return true
+		}
+		if n.Type != ShadowRootNode {
+			break
+		}
+		n = n.Host
+	}
+	return false
+}
+
+// including returns the host-including parent: the parent, or the host of a
+// shadow root or of template contents.
+func (n *Node) including() *Node {
+	if n.Parent != nil {
+		return n.Parent
+	}
+	return n.Host
+}
+
+// occupied reports whether the node has anything below it.
+func (n *Node) occupied() bool {
+	return n.FirstChild != nil || n.Content != nil && n.Content.FirstChild != nil || n.Shadow != nil && n.Shadow.FirstChild != nil
+}
+func (n *Node) Contains(other *Node) bool {
+	for ; other != nil; other = other.Parent {
+		if n == other {
+			return true
+		}
+	}
+	return false
+}
+func (n *Node) Next(root *Node) *Node {
+	if n.FirstChild != nil {
+		return n.FirstChild
+	}
+	return n.after(root)
+}
+func (n *Node) after(root *Node) *Node {
+	for n != nil && n != root {
+		if n.NextSibling != nil {
+			return n.NextSibling
+		}
+		n = n.Parent
+	}
+	return nil
+}
+func (n *Node) index() int {
+	i := 0
+	for c := n.PrevSibling; c != nil; c = c.PrevSibling {
+		i++
+	}
+	return i
+}
+func (n *Node) invalidate() {
+	n.childVersion++
+	if d := n.Document(); d != nil {
+		d.version++
+	}
+}
+
+func (n *Node) AppendChild(child *Node) error          { return n.InsertBefore(child, nil) }
+func (n *Node) InsertBefore(child, before *Node) error { return n.insert(child, before, false) }
+func (n *Node) ReplaceChild(child, old *Node) error {
+	if old == nil {
+		return NotFoundError
+	}
+	return n.insert(child, old, true)
+}
+func (n *Node) insert(child, ref *Node, replace bool) error {
+	if child == nil || n.Type != DocumentNode && n.Type != ElementNode && n.Type != DocumentFragmentNode && n.Type != ShadowRootNode {
+		return HierarchyRequestError
+	}
+	// A node with nothing below it can only be an ancestor of itself and of its
+	// empty contents. Checking that first keeps deep trees linear.
+	if child == n || n == child.Content || n == child.Shadow {
+		return HierarchyRequestError
+	}
+	if child.occupied() {
+		for p := n; p != nil; p = p.including() {
+			if p == child {
+				return HierarchyRequestError
+			}
+		}
+	}
+	if ref != nil && ref.Parent != n {
+		return NotFoundError
+	}
+	var nodes []*Node
+	switch child.Type {
+	case DocumentFragmentNode:
+		for c := child.FirstChild; c != nil; c = c.NextSibling {
+			nodes = append(nodes, c)
+		}
+	case ElementNode, TextNode, CDATASectionNode, CommentNode, ProcessingInstructionNode, DoctypeNode:
+		nodes = []*Node{child}
+	default:
+		return HierarchyRequestError
+	}
+	if child.Type == DoctypeNode && n.Type != DocumentNode {
+		return HierarchyRequestError
+	}
+	// Comments and processing instructions can go anywhere in a document.
+	constrained := replace || slices.ContainsFunc(nodes, func(c *Node) bool {
+		return c.Type != CommentNode && c.Type != ProcessingInstructionNode
+	})
+	if n.Type == DocumentNode && constrained {
+		var seenElement, seenType bool
+		check := func(c *Node) bool {
+			switch c.Type {
+			case TextNode, CDATASectionNode:
+				return false
+			case ElementNode:
+				if seenElement {
+					return false
+				}
+				seenElement = true
+			case DoctypeNode:
+				if seenType || seenElement {
+					return false
+				}
+				seenType = true
+			}
+			return true
+		}
+		for c := n.FirstChild; ; c = c.NextSibling {
+			if c == ref {
+				for _, v := range nodes {
+					if !check(v) {
+						return HierarchyRequestError
+					}
+				}
+			}
+			if c == nil {
+				break
+			}
+			if c != child && !(replace && c == ref) && !check(c) {
+				return HierarchyRequestError
+			}
+		}
+	}
+	before := ref
+	if replace || before == child {
+		before = ref.NextSibling
+		if before == child {
+			before = child.NextSibling
+		}
+	}
+	if child.Type == DocumentFragmentNode {
+		for _, c := range nodes {
+			child.unlink(c)
+		}
+		if len(nodes) > 0 {
+			child.queue(MutationRecord{Type: ChildList, Removed: nodes})
+		}
+	} else {
+		child.Remove()
+	}
+	var removed []*Node
+	// A node that replaces itself has been removed already.
+	if replace && ref.Parent == n {
+		n.unlink(ref)
+		removed = []*Node{ref}
+	}
+	if len(nodes) == 0 && !replace {
+		return nil
+	}
+	prev := n.LastChild
+	if before != nil {
+		prev = before.PrevSibling
+		if len(n.ranges) > 0 {
+			n.shift(before.index(), len(nodes))
+		}
+	}
+	for _, c := range nodes {
+		c.adopt(n.Document())
+		c.treeVersion++
+		c.Parent = n
+		c.PrevSibling = prev
+		c.NextSibling = before
+		if prev != nil {
+			prev.NextSibling = c
+		} else {
+			n.FirstChild = c
+		}
+		if before != nil {
+			before.PrevSibling = c
+		} else {
+			n.LastChild = c
+		}
+		prev = c
+	}
+	n.invalidate()
+	record := MutationRecord{Type: ChildList, Added: nodes, Removed: removed, NextSibling: before}
+	if len(nodes) > 0 {
+		record.PreviousSibling = nodes[0].PrevSibling
+	} else {
+		record.PreviousSibling = prev
+	}
+	n.queue(record)
+	for _, c := range nodes {
+		if c.OnAttach != nil {
+			c.OnAttach(c)
+		}
+	}
+	return nil
+}
+func (n *Node) Remove() {
+	if n.Parent != nil {
+		n.Parent.RemoveChild(n)
+	}
+}
+func (n *Node) RemoveChild(c *Node) error {
+	if c == nil || c.Parent != n {
+		return NotFoundError
+	}
+	r := MutationRecord{Type: ChildList, Removed: []*Node{c}, PreviousSibling: c.PrevSibling, NextSibling: c.NextSibling}
+	n.unlink(c)
+	n.queue(r)
+	return nil
+}
+func (n *Node) unlink(c *Node) {
+	n.removing(c)
+	prev, next := c.PrevSibling, c.NextSibling
+	if prev == nil {
+		n.FirstChild = next
+	} else {
+		prev.NextSibling = next
+	}
+	if next == nil {
+		n.LastChild = prev
+	} else {
+		next.PrevSibling = prev
+	}
+	c.treeVersion++
+	// Only nodes below c can have cached a root that is no longer theirs.
+	if c.FirstChild != nil {
+		n.Root().treeVersion++
+	}
+	c.Parent = nil
+	c.treeRoot = weak.Pointer[Node]{}
+	c.NextSibling = nil
+	c.PrevSibling = nil
+	n.invalidate()
+	if c.OnDetach != nil {
+		c.OnDetach(c)
+	}
+}
+func (n *Node) AdoptNode(c *Node) error {
+	if c.Type == DocumentNode {
+		return NotSupportedError
+	}
+	if c.Type == ShadowRootNode {
+		return HierarchyRequestError
+	}
+	// The contents of a template stay with it.
+	if c.Type == DocumentFragmentNode && c.Host != nil {
+		return nil
+	}
+	if c.OwnerElement != nil {
+		c.OwnerElement.RemoveAttributeNS(c.NamespaceURI, c.Data)
+	}
+	c.Remove()
+	c.adopt(n.Document())
+	return nil
+}
+func (n *Node) adopt(doc *Document) {
+	if n.OwnerDocument == doc {
+		return
+	}
+	stack := []*Node{n}
+	for len(stack) > 0 {
+		v := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		v.OwnerDocument = doc
+		if doc != nil {
+			doc.hasRanges = doc.hasRanges || len(v.ranges) > 0
+			doc.hasIterators = doc.hasIterators || len(v.iterators) > 0
+			doc.hasObservers = doc.hasObservers || len(v.observers) > 0
+		}
+		for _, a := range v.attrNodes {
+			a.OwnerDocument = doc
+		}
+		if v.Content != nil {
+			stack = append(stack, v.Content)
+		}
+		if v.Shadow != nil {
+			stack = append(stack, v.Shadow)
+		}
+		for c := v.FirstChild; c != nil; c = c.NextSibling {
+			stack = append(stack, c)
+		}
+	}
+}
+
+// CloneNode copies the node, with its children if deep. The clone of a
+// document is a new document that owns the copies. A clonable shadow root is
+// always copied whole.
+func (n *Node) CloneNode(deep bool) (*Node, error) {
+	if n.Type == ShadowRootNode {
+		return nil, NotSupportedError
+	}
+	clone := func(v, owner *Node) *Node {
+		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, OwnerDocument: owner}
+	}
+	root := clone(n, n.OwnerDocument)
+	type job struct {
+		src, dst *Node
+		deep     bool
+	}
+	stack := []job{{n, root, deep}}
+	for len(stack) > 0 {
+		j := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		owner := j.dst.Document()
+		if j.src.Content != nil {
+			content := clone(j.src.Content, owner)
+			j.dst.SetContents(content)
+			stack = append(stack, job{j.src.Content, content, j.deep})
+		}
+		if s := j.src.Shadow; s != nil && s.Clonable {
+			shadow := clone(s, owner)
+			shadow.Host, j.dst.Shadow = j.dst, shadow
+			stack = append(stack, job{s, shadow, true})
+		}
+		if j.deep {
+			for c := j.src.FirstChild; c != nil; c = c.NextSibling {
+				v := clone(c, owner)
+				j.dst.AppendChild(v)
+				stack = append(stack, job{c, v, true})
+			}
+		}
+	}
+	return root, nil
+}
+
+// ImportNode copies a node of another document into this one.
+func (n *Node) ImportNode(v *Node, deep bool) (*Node, error) {
+	if v.Type == DocumentNode || v.Type == ShadowRootNode {
+		return nil, NotSupportedError
+	}
+	c, err := v.CloneNode(deep)
+	if err != nil {
+		return nil, err
+	}
+	c.adopt(n.Document())
+	return c, nil
+}
+
+func (n *Node) TextContent() string {
+	switch n.Type {
+	case DocumentNode, DoctypeNode:
+		return ""
+	case AttributeNode:
+		return n.value
+	case ElementNode, DocumentFragmentNode, ShadowRootNode:
+		var b strings.Builder
+		for c := n.FirstChild; c != nil; c = c.Next(n) {
+			if c.Type == TextNode || c.Type == CDATASectionNode {
+				b.WriteString(c.Data)
+			}
+		}
+		return b.String()
+	default:
+		return n.Data
+	}
+}
+func (n *Node) SetTextContent(s string) {
+	switch n.Type {
+	case DocumentNode, DoctypeNode:
+		return
+	case AttributeNode:
+		n.SetValue(s)
+	case ElementNode, DocumentFragmentNode, ShadowRootNode:
+		var removed []*Node
+		for n.FirstChild != nil {
+			c := n.FirstChild
+			removed = append(removed, c)
+			n.unlink(c)
+		}
+		var added []*Node
+		if s != "" {
+			v := n.CreateTextNode(s)
+			v.Parent = n
+			n.FirstChild = v
+			n.LastChild = v
+			n.invalidate()
+			added = []*Node{v}
+		}
+		if len(removed)+len(added) > 0 {
+			n.queue(MutationRecord{Type: ChildList, Added: added, Removed: removed})
+		}
+		if len(added) > 0 && added[0].OnAttach != nil {
+			added[0].OnAttach(added[0])
+		}
+	default:
+		n.ReplaceData(0, n.Length(), s)
+	}
+}
+func (n *Node) Normalize() {
+	for c := n.FirstChild; c != nil; {
+		if c.Type != TextNode {
+			c = c.Next(n)
+			continue
+		}
+		if c.Data == "" {
+			next := c.Next(n)
+			c.Remove()
+			c = next
+			continue
+		}
+		var b strings.Builder
+		for v := c.NextSibling; v != nil && v.Type == TextNode; v = v.NextSibling {
+			b.WriteString(v.Data)
+		}
+		if c.NextSibling != nil && c.NextSibling.Type == TextNode {
+			offset := c.Length()
+			c.ReplaceData(offset, 0, b.String())
+			for v := c.NextSibling; v != nil && v.Type == TextNode; v = c.NextSibling {
+				v.mergeInto(c, offset)
+				offset += v.Length()
+				v.Remove()
+			}
+		}
+		c = c.Next(n)
+	}
+}

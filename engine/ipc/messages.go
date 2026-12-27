@@ -1,0 +1,142 @@
+package ipc
+
+// This file has the messages of both connections. In the names of methods,
+// "page" is between bobo and the broker. The others are between the broker and
+// a content process.
+
+// Roles in the greeting.
+const (
+	RoleBobo    = "bobo"
+	RoleBroker  = "bobo-engine"
+	RoleContent = "bobo-engine content"
+)
+
+// Methods.
+const (
+	PageOpen    = "page.open"    // PageOpenParams, PageOpened
+	PageEval    = "page.eval"    // PageEvalParams with the source as body, Value
+	PageClose   = "page.close"   // PageID
+	PageConsole = "page.console" // event: PageMessage
+	PageGone    = "page.gone"    // event: PageEnd
+
+	Eval    = "eval"    // EvalParams with the source as body, Value
+	Ping    = "ping"    // nothing
+	Fetch   = "fetch"   // FetchParams and a body, FetchResult and a body
+	Console = "console" // event: ConsoleMessage
+)
+
+// Codes of errors that concern one page. Except for the first two and
+// CodeException the page is gone.
+const (
+	CodeBadURL    = "bad_url"
+	CodeTooMany   = "too_many_pages"
+	CodeException = "exception" // a script threw
+
+	CodeSandbox  = "page_sandbox"  // no sandbox, so no page
+	CodeStart    = "page_start"    // the process did not start
+	CodeScript   = "page_script"   // a script that cannot be stopped
+	CodeCompile  = "page_compile"  // a compilation that takes too long
+	CodeMemory   = "page_memory"   // too much memory
+	CodeBroken   = "page_broken"   // the JavaScript engine failed
+	CodeCrash    = "page_crash"    // the process ended by itself
+	CodeSilent   = "page_silent"   // the process does not answer
+	CodeProtocol = "page_protocol" // it broke the protocol
+	CodeFlood    = "page_flood"    // it sent too much
+	CodeClosed   = "page_closed"   // the caller closed the page
+)
+
+// Exit statuses of a content process that ends itself.
+const (
+	ExitScript  = 80
+	ExitCompile = 81
+	ExitBroken  = 82
+)
+
+// PageOpenParams names the document. Its origin and address space come from
+// the response, in the broker. bobo picks a new number for the page, so that it
+// knows the page of an event that overtakes the reply.
+type PageOpenParams struct {
+	Page uint64 `json:"page"`
+	URL  string `json:"url"`
+}
+
+// PageID names a page.
+type PageID struct {
+	Page uint64 `json:"page"`
+}
+
+// PageOpened describes a new page.
+type PageOpened struct {
+	URL     string `json:"url"`
+	Origin  string `json:"origin"`
+	Sandbox string `json:"sandbox"` // for people
+}
+
+// PageEvalParams is a script for a page. If its value is a promise, the reply
+// waits for it.
+type PageEvalParams struct {
+	Page    uint64 `json:"page"`
+	Name    string `json:"name"`
+	Timeout int64  `json:"timeout_ms,omitempty"`
+}
+
+// PageMessage is a line on the console of a page.
+type PageMessage struct {
+	Page uint64 `json:"page"`
+	ConsoleMessage
+}
+
+// PageEnd tells why a page is gone.
+type PageEnd struct {
+	Page  uint64 `json:"page"`
+	Error Error  `json:"error"`
+}
+
+// ContentDetail is Hello.Detail of a content process.
+type ContentDetail struct {
+	Active  bool   `json:"active"` // the sandbox works
+	Sandbox string `json:"sandbox"`
+}
+
+// EvalParams is a script.
+type EvalParams struct {
+	Name    string `json:"name"`
+	Timeout int64  `json:"timeout_ms"`
+}
+
+// Value is the result of a script: a string as it is, an object as JSON and
+// anything else as JavaScript converts it to a string.
+type Value struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+// ConsoleMessage is what a page wrote to its console, or an error that nothing
+// caught.
+type ConsoleMessage struct {
+	Level string `json:"level"`
+	Text  string `json:"text"`
+}
+
+// FetchParams is what a page may choose about a request. It has no origin, no
+// address space and no site. The broker knows those.
+type FetchParams struct {
+	URL            string      `json:"url"` // may be relative
+	Method         string      `json:"method,omitempty"`
+	Headers        [][2]string `json:"headers,omitempty"`
+	Mode           string      `json:"mode,omitempty"`
+	Credentials    string      `json:"credentials,omitempty"`
+	Cache          string      `json:"cache,omitempty"`
+	Redirect       string      `json:"redirect,omitempty"`
+	ReferrerPolicy string      `json:"referrer_policy,omitempty"`
+	Integrity      string      `json:"integrity,omitempty"`
+}
+
+// FetchResult is a filtered response.
+type FetchResult struct {
+	URL        string      `json:"url"`
+	Status     int         `json:"status"`
+	Type       string      `json:"type"`
+	Redirected bool        `json:"redirected,omitempty"`
+	Headers    [][2]string `json:"headers,omitempty"`
+}

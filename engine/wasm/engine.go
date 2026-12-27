@@ -64,6 +64,7 @@ type Engine struct {
 	templates map[string]wazero.CompiledModule // of objects that scripts make
 
 	compiling chan struct{} // held during a compilation
+	jobs      jobs
 
 	natives   []weak.Pointer[native]
 	instances map[uintptr]weak.Pointer[Instance] // by funcKey.module

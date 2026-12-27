@@ -161,34 +161,52 @@ func dump(b *strings.Builder, n *html.Node, depth int) error {
 	return nil
 }
 
-func treeConstruction(dir string, f conformance.Filter) (conformance.Report, error) {
-	report := conformance.Report{Suite: "wpt-tree-construction/x-net-html", Commit: conformance.WPT.Commit}
+// treeAdapters are the parsers that run the tree construction tests. file is
+// the base name of the test file, and run returns the tree in the .dat format.
+var treeAdapters = []struct {
+	name string
+	run  func(file string, t datTest) (string, error)
+}{
+	{"x-net-html", func(_ string, t datTest) (string, error) { return runDat(t) }},
+	{"engine-html", runEngine},
+}
+
+func treeConstruction(dir string, f conformance.Filter) ([]conformance.Report, error) {
 	files, err := filepath.Glob(filepath.Join(dir, filepath.FromSlash(treeDir), "*.dat"))
 	if err != nil {
-		return report, err
+		return nil, err
 	}
 	if len(files) == 0 {
-		return report, fmt.Errorf("no .dat files in %s", dir)
+		return nil, fmt.Errorf("no .dat files in %s", dir)
+	}
+	reports := make([]conformance.Report, len(treeAdapters))
+	for i, a := range treeAdapters {
+		reports[i] = conformance.Report{Suite: "wpt-tree-construction/" + a.name, Commit: conformance.WPT.Commit}
 	}
 	for _, file := range files {
 		data, err := os.ReadFile(file)
 		if err != nil {
-			return report, err
+			return nil, err
 		}
+		name := filepath.Base(file)
 		for i, t := range parseDat(string(data)) {
-			c := conformance.Case{ID: fmt.Sprintf("%s#%d", filepath.Base(file), i+1)}
-			got, err := runDat(t)
-			switch {
-			case err != nil:
-				c.Detail = err.Error()
-			case got != t.document:
-				c.Detail = fmt.Sprintf("input %q: got %q, want %q", t.data, got, t.document)
-			default:
-				c.Pass = true
+			for j, a := range treeAdapters {
+				c := conformance.Case{ID: fmt.Sprintf("%s#%d", name, i+1)}
+				got, err := a.run(name, t)
+				switch {
+				case err != nil:
+					c.Detail = err.Error()
+				case got != t.document:
+					c.Detail = fmt.Sprintf("input %q: got %q, want %q", t.data, got, t.document)
+				default:
+					c.Pass = true
+				}
+				reports[j].Cases = append(reports[j].Cases, c)
 			}
-			report.Cases = append(report.Cases, c)
 		}
 	}
-	report.Cases = filtered(report.Cases, f)
-	return report, nil
+	for i := range reports {
+		reports[i].Cases = filtered(reports[i].Cases, f)
+	}
+	return reports, nil
 }

@@ -24,6 +24,7 @@ type Module struct {
 // time.
 func (e *Engine) build(b []byte) (m *Module, err error) {
 	e.compiling <- struct{}{}
+	defer e.jobs.begin()()
 	defer func() {
 		<-e.compiling
 		if p := recover(); p != nil {
