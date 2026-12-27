@@ -17,7 +17,7 @@ func systemProbes(p map[string]func() error, t targets) {
 	}
 	p["trace a process"] = func() error {
 		const ptAttachExc = 14
-		_, _, errno := unix.Syscall6(unix.SYS_PTRACE, ptAttachExc, uintptr(t.Sibling), 0, 0, 0, 0)
+		_, _, errno := unix.Syscall6(26, ptAttachExc, uintptr(t.Sibling), 0, 0, 0, 0)
 		if errno != 0 {
 			return errno
 		}

@@ -30,7 +30,8 @@ const profile = `(version 1)
 (allow file-read-metadata (literal "/etc") (literal "/var"))
 (allow file-read* (literal "/private/etc/localtime") (subpath "/private/var/db/timezone"))
 (allow sysctl-read (sysctl-name-prefix "hw.optional.")
-	(sysctl-name "hw.ncpu" "hw.pagesize" "hw.pagesize_compat" "kern.maxfilesperproc"))
+	(sysctl-name "hw.ncpu" "hw.pagesize" "hw.pagesize_compat" "kern.maxfilesperproc"
+		"kern.osrelease" "kern.osproductversion" "kern.osversion")) ; for the race detector
 (allow signal (target self))
 `
 
