@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+receipt=$(/usr/sbin/pkgutil --volume "$3" --pkg-info org.turetzky.bobo 2>/dev/null || :)
+if [ ! -x "$3/usr/local/bin/bobo" ] || ! printf '%s\n' "$receipt" | grep -Fxq 'version: @VERSION@'; then
+    echo "Install bobo @VERSION@ before installing bobo-engine." >&2
+    exit 1
+fi

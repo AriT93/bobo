@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-    <title>bobo</title>
-    <welcome file="welcome.txt" mime-type="text/plain"/>
+    <title>@NAME@</title>
+    <welcome file="@WELCOME@" mime-type="text/plain"/>
     <background file="background.png" alignment="bottomleft" scaling="none"/>
     <background-darkAqua file="background.png" alignment="bottomleft" scaling="none"/>
     <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
     <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>
     <allowed-os-versions><os-version min="12.0"/></allowed-os-versions>
-    <choices-outline><line choice="bobo"/></choices-outline>
-    <choice id="bobo" title="bobo" visible="false">
-        <pkg-ref id="org.turetzky.bobo"/>
+    <choices-outline><line choice="@NAME@"/></choices-outline>
+    <choice id="@NAME@" title="@NAME@" visible="false">
+        <pkg-ref id="org.turetzky.@NAME@"/>
     </choice>
-    <pkg-ref id="org.turetzky.bobo" version="@VERSION@" onConclusion="none">bobo-component.pkg</pkg-ref>
+    <pkg-ref id="org.turetzky.@NAME@" version="@VERSION@" onConclusion="none">@NAME@-component.pkg</pkg-ref>
 </installer-gui-script>

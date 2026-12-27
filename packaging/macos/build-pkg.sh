@@ -1,8 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 
+name=bobo
+if [[ ${1:-} == --engine ]]; then
+    name=bobo-engine
+    shift
+fi
+
 if [[ $# != 0 && $# != 2 ]]; then
-    echo "Usage: build-pkg.sh [ARM64_BINARY AMD64_BINARY]" >&2
+    echo "Usage: build-pkg.sh [--engine] [ARM64_BINARY AMD64_BINARY]" >&2
     exit 2
 fi
 
@@ -33,22 +39,40 @@ fi
 mkdir -p "$ROOT/dist"
 WORK=$(mktemp -d "$ROOT/dist/.macos-pkg.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/root/usr/local/bin" "$WORK/root/usr/local/share/man/man1" "$WORK/root/usr/local/share/info" "$WORK/packages"
-install -m 0644 man/bobo.1 "$WORK/root/usr/local/share/man/man1/bobo.1"
-install -m 0644 man/bobo.info "$WORK/root/usr/local/share/info/bobo.info"
-BINARY="$WORK/root/usr/local/bin/bobo"
+mkdir -p "$WORK/root/usr/local/bin" "$WORK/packages"
+PKG_ARGS=()
+if [[ $name == bobo-engine ]]; then
+    install -d -m 0755 "$WORK/root/usr/local/share/doc/$name" "$WORK/scripts"
+    install -m 0644 packaging/engine/copyright "$WORK/root/usr/local/share/doc/$name/copyright"
+    sed "s/@VERSION@/$PKG_VERSION/g" packaging/macos/preinstall > "$WORK/scripts/preinstall"
+    chmod 0755 "$WORK/scripts/preinstall"
+    PKG_ARGS+=(--scripts "$WORK/scripts")
+else
+    mkdir -p "$WORK/root/usr/local/share/man/man1" "$WORK/root/usr/local/share/info"
+    install -m 0644 man/bobo.1 "$WORK/root/usr/local/share/man/man1/bobo.1"
+    install -m 0644 man/bobo.info "$WORK/root/usr/local/share/info/bobo.info"
+fi
+BINARY="$WORK/root/usr/local/bin/$name"
 if [[ $# == 0 ]]; then
     for arch in arm64 amd64; do
         CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
-            -ldflags "-X main.version=$VERSION" -o "$WORK/bobo-$arch" ./cmd/bobo
+            -ldflags "-X main.version=$VERSION" -o "$WORK/$name-$arch" ./cmd/$name
     done
-    set -- "$WORK/bobo-arm64" "$WORK/bobo-amd64"
+    set -- "$WORK/$name-arm64" "$WORK/$name-amd64"
+fi
+if [[ $name == bobo-engine ]]; then
+    sh packaging/engine/check-copyright.sh "$1"
+    sh packaging/engine/check-copyright.sh "$2"
 fi
 lipo -create "$1" "$2" -output "$BINARY"
 chmod 755 "$BINARY"
 PRODUCT_ARGS=(--distribution "$WORK/distribution.xml")
 if [[ -n ${PKG_SIGN_IDENTITY:-} && -n ${BIN_SIGN_IDENTITY:-} ]]; then
-    codesign --force --options runtime --timestamp --sign "$BIN_SIGN_IDENTITY" "$BINARY"
+    SIGN_ARGS=()
+    if [[ $name == bobo-engine ]]; then
+        SIGN_ARGS+=(--entitlements packaging/macos/bobo-engine.entitlements)
+    fi
+    codesign "${SIGN_ARGS[@]}" --force --options runtime --timestamp --sign "$BIN_SIGN_IDENTITY" "$BINARY"
     codesign --verify --strict --verbose=2 "$BINARY"
     PRODUCT_ARGS+=(--sign "$PKG_SIGN_IDENTITY" --timestamp)
 else
@@ -56,15 +80,15 @@ else
     echo "and PKG_SIGN_IDENTITY (Developer ID Installer) to sign the binary and installer."
 fi
 
-pkgbuild --root "$WORK/root" --identifier org.turetzky.bobo \
+pkgbuild "${PKG_ARGS[@]}" --root "$WORK/root" --identifier org.turetzky.$name \
     --version "$PKG_VERSION" --install-location / --ownership recommended \
-    "$WORK/packages/bobo-component.pkg"
+    "$WORK/packages/$name-component.pkg"
 # macOS tags every new file with com.apple.provenance, which cannot be removed.
 # pkgbuild stores extended attributes as AppleDouble "._" entries, and the
 # installer writes those next to the real files. Rebuild the component's
 # payload with cpio (the odc format carries no extended attributes) and its
 # Bom from pkgbuild's own listing (same owners and modes) without "._" lines.
-COMPONENT="$WORK/packages/bobo-component.pkg"
+COMPONENT="$WORK/packages/$name-component.pkg"
 pkgutil --expand "$COMPONENT" "$WORK/component"
 lsbom "$WORK/component/Bom" | grep -v '/\._' > "$WORK/bom.txt"
 rm "$WORK/component/Bom" "$COMPONENT"
@@ -72,25 +96,32 @@ mkbom -i "$WORK/bom.txt" "$WORK/component/Bom"
 (cd "$WORK/root" && find . | LC_ALL=C sort | cpio -o --quiet --format odc -R 0:0 | gzip -9n) \
     > "$WORK/component/Payload"
 pkgutil --flatten "$WORK/component" "$COMPONENT"
-sed "s/@VERSION@/$PKG_VERSION/g" packaging/macos/distribution.xml > "$WORK/distribution.xml"
-PACKAGE="$ROOT/dist/bobo-$VERSION.pkg"
+welcome=welcome.txt
+if [[ $name == bobo-engine ]]; then welcome=bobo-engine.txt; fi
+sed -e "s/@VERSION@/$PKG_VERSION/g" -e "s/@NAME@/$name/g" -e "s/@WELCOME@/$welcome/g" packaging/macos/distribution.xml > "$WORK/distribution.xml"
+PACKAGE="$ROOT/dist/$name-$VERSION.pkg"
 productbuild "${PRODUCT_ARGS[@]}" \
     --resources "$ROOT/packaging/macos/resources" --package-path "$WORK/packages" \
-    "$WORK/bobo.pkg"
+    "$WORK/$name.pkg"
 
 # Inspect the payload without installing anything or requiring sudo.
 lipo -info "$BINARY"
-payload=$(pkgutil --payload-files "$WORK/bobo.pkg")
+payload=$(pkgutil --payload-files "$WORK/$name.pkg")
 printf '%s\n' "$payload"
 archived=$(gzip -dc "$WORK/component/Payload" | cpio -it --quiet)
 if grep -q '/\._' <<<"$payload$archived"; then
     echo "error: the installer payload contains AppleDouble ._ files" >&2
     exit 1
 fi
-pkgutil --expand "$WORK/bobo.pkg" "$WORK/expanded"
-"$BINARY" -version
-cp "$BINARY" "$ROOT/dist/bobo-$VERSION"
-mv "$WORK/bobo.pkg" "$PACKAGE"
+pkgutil --expand "$WORK/$name.pkg" "$WORK/expanded"
+if [[ $name == bobo-engine ]]; then
+    [[ $("$BINARY" version) == "$VERSION" ]]
+    "$BINARY" check
+else
+    [[ $("$BINARY" -version) == "bobo $VERSION" ]]
+fi
+cp "$BINARY" "$ROOT/dist/$name-$VERSION"
+mv "$WORK/$name.pkg" "$PACKAGE"
 echo "Built $PACKAGE"
 
 # Optional notarization after a signed build (not performed by this script):
