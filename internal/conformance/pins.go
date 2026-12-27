@@ -43,6 +43,7 @@ var (
 		URL:    wptURL,
 		Commit: wptCommit,
 		Paths: []string{"dom", "html/dom", "html/syntax", "html/semantics/scripting-1", "html/webappapis",
+			"html/semantics/embedded-content/the-img-element", "html/semantics/embedded-content/resources", "images",
 			"interfaces", "resources", "common", "html/resources", "domparsing", "custom-elements", "shadow-dom",
 			"html/infrastructure/urls", "webidl/ecmascript-binding"},
 	}

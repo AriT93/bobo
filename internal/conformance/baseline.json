@@ -174,6 +174,12 @@
     "total": 64920
   },
   {
+    "suite": "wpt-html-semantics-embedded-content-the-img-element/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 900,
+    "total": 1465
+  },
+  {
     "suite": "wpt-html-semantics-forms/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 3765,

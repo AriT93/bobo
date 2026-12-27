@@ -3,6 +3,7 @@ package wpt
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,10 +40,12 @@ type PageSuite struct {
 
 // PageSuites are in the checkouts of WPTPages and WPTAPIs, and StyleSuites in
 // WPTStyles.
+const imageSuite = "html/semantics/embedded-content/the-img-element"
+
 var PageSuites = []PageSuite{
 	{dir: "dom/abort"}, {dir: "dom/collections"}, {dir: "dom/events", slow: true}, {dir: "dom/lists"}, {dir: "dom/nodes"},
 	{dir: "dom/ranges"}, {dir: "dom/traversal"}, {dir: "html/dom", slow: true}, {dir: "html/syntax"},
-	{dir: "html/semantics/scripting-1", slow: true},
+	{dir: "html/semantics/scripting-1", slow: true}, {dir: imageSuite, slow: true},
 	{dir: "fetch/api", api: true}, {dir: "xhr", slow: true, api: true}, {dir: "FileAPI", api: true}, {dir: "encoding", slow: true, api: true},
 	{dir: "html/webappapis/structured-clone", api: true}, {dir: "webmessaging", slow: true, api: true},
 	{dir: "WebCryptoAPI", slow: true, api: true}, {dir: "html/semantics/forms", slow: true, api: true}, {dir: "websockets", slow: true, api: true},
@@ -313,8 +316,18 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 	}
 	if data, ok := strings.CutPrefix(r.URL, "data:"); ok {
 		kind, text, _ := strings.Cut(data, ",")
-		if text, err = url.PathUnescape(text); err != nil || strings.HasSuffix(kind, ";base64") {
+		if text, err = url.PathUnescape(text); err != nil {
 			return nil, errors.New("not a data URL for tests")
+		}
+		if m, ok := strings.CutSuffix(kind, ";base64"); ok {
+			if r.Destination != "image" {
+				return nil, errors.New("not a data URL for tests")
+			}
+			decoded, err := base64.StdEncoding.DecodeString(text)
+			if err != nil {
+				return nil, err
+			}
+			kind, text = m, string(decoded)
 		}
 		return &web.Response{URL: r.URL, Status: 200, ContentType: kind, Body: io.NopCloser(strings.NewReader(text))}, nil
 	}
@@ -409,7 +422,7 @@ func (h *pageHost) run(file string) (result string, err error) {
 	}
 	ended := false
 	var failure error
-	p, err := web.New(web.Options{Host: h,
+	p, err := web.New(web.Options{Host: h, AllowHeavyResources: strings.HasPrefix(file, imageSuite+"/"),
 		JS: js.Options{OnPanic: func(v any, stack []byte) { failure = fmt.Errorf("panic: %v\n%s", v, stack) }},
 		// For a script that never ends. Other agents may be slow, so it is long.
 		Loop:   js.LoopOptions{TaskLimit: 2 * time.Minute},
