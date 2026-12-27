@@ -42,6 +42,7 @@ body{margin:4px;font:10px/1.2 sans-serif}
 .cc{list-style-position:inside} .dd{transform:translate(3px,2px)} .ee{aspect-ratio:2} .ff{column-gap:3px;flex:1 1 20px} .gg{content-visibility:hidden}
 ::slotted(.a){margin:3px} .hh{position:sticky;top:0} .ii{overflow-wrap:anywhere;width:12px} .jj{position:fixed;right:0} .kk{visibility:hidden}
 :disabled + *{padding:2px} :checked{width:9px} .a:lang(de){margin:1px} .b:dir(rtl) .c{width:11px}
+.k + *{color:teal} .l ~ * *{font-size:7px}
 `
 
 var (
@@ -261,7 +262,7 @@ func TestRandomChanges(t *testing.T) {
 			got, want := describe(t, v, all), describe(t, fresh, all)
 			for range 3 {
 				some := pick(c.r, all)
-				for _, p := range []string{"color", "padding-top", "font-size", "--v"} {
+				for _, p := range []string{"color", "font-size", "--v"} { // which need no layout
 					x, _ := few.ResolvedValue(some, "", p)
 					y, _ := fresh.ResolvedValue(some, "", p)
 					got, want = append(got, "few: "+p+" "+x), append(want, "few: "+p+" "+y)
