@@ -85,5 +85,12 @@
 	lazy(g, "encoding", "TextEncoder TextDecoder")
 	lazy(g, "websocket", "WebSocket CloseEvent")
 	lazy(g, "eventsource", "EventSource")
+	lazy(g, "intl", "Intl")
+	// The toLocale methods of the language do not know of locales by themselves.
+	for (const [C, name, kind] of [[Number, "toLocaleString", "Number"], [BigInt, "toLocaleString", "BigInt"],
+		[Date, "toLocaleString", "String"], [Date, "toLocaleDateString", "Date"], [Date, "toLocaleTimeString", "Time"],
+		[String, "localeCompare", "Compare"]])
+		defineProperty(C.prototype, name, {writable: true, configurable: true,
+			value: {[name](...args) { return load("intl").locale[kind](this, ...args) }}[name]})
 	return load
 })
