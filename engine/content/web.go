@@ -206,12 +206,16 @@ func (p *page) SetCookie(line string) {
 func (p *page) Console(level, text string) { p.say(level, text) }
 
 func (p *page) Navigate(n web.Navigation) {
-	if len(n.URL) > maxText || len(n.Body) > maxValue {
+	if len(n.URL) > ipc.MaxNavigationURL || len(n.Body) > ipc.MaxNavigationBody {
 		p.say("error", "a navigation with too much data was ignored")
 		return
 	}
 	if p.allowed() {
-		p.conn.Emit(ipc.Navigate, ipc.Navigation{URL: n.URL, Method: n.Method, Body: n.Body, Replace: n.Replace})
+		var body []byte // nil without one
+		if n.Method == "POST" {
+			body = []byte(n.Body)
+		}
+		p.conn.Emit(ipc.Navigate, ipc.Navigation{URL: n.URL, Method: n.Method, Body: body, ContentType: n.ContentType, Replace: n.Replace})
 	}
 }
 

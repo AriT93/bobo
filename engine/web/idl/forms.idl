@@ -1,0 +1,14 @@
+// Sources: HTML
+// Constraint validation and the typed values of inputs.
+
+partial interface HTMLInputElement {
+  readonly attribute ValidityState validity;
+  attribute any valueAsDate;
+};
+
+partial interface HTMLButtonElement { readonly attribute ValidityState validity; };
+partial interface HTMLSelectElement { readonly attribute ValidityState validity; };
+partial interface HTMLTextAreaElement { readonly attribute ValidityState validity; };
+partial interface HTMLOutputElement { readonly attribute ValidityState validity; };
+partial interface HTMLFieldSetElement { readonly attribute ValidityState validity; };
+partial interface HTMLObjectElement { readonly attribute ValidityState validity; };

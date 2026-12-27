@@ -274,7 +274,7 @@ func (n *natives) crypto() {
 		return exportKey(format, kind, der)
 	})
 	add("sign", 5, func(a *cryptoArgs) (any, error) {
-		name, newHash, id := a.string(0), func() hash.Hash(nil), crypto.Hash(0)
+		name, newHash, id := a.string(0), (func() hash.Hash)(nil), crypto.Hash(0)
 		newHash, id = hashNamed(a.string(1))
 		key, err := parseKey("private", a.bytes(2))
 		if err != nil {

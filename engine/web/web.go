@@ -3,7 +3,7 @@
 // scripts, on engine/dom and engine/html. README.md has the design.
 package web
 
-//go:generate go run ../webidl/webidlgen -package binding -o binding/binding.go -types github.com/AriT93/bobo/engine/web/api -types-o api/api.go idl/dom.idl idl/html.idl idl/uievents.idl idl/other.idl idl/layout.idl idl/selection.idl
+//go:generate go run ../webidl/webidlgen -package binding -o binding/binding.go -types github.com/AriT93/bobo/engine/web/api -types-o api/api.go idl/dom.idl idl/html.idl idl/uievents.idl idl/other.idl idl/layout.idl idl/selection.idl idl/forms.idl
 
 import (
 	"cmp"
@@ -63,7 +63,8 @@ type Response struct {
 // Navigation is a wish to load another document.
 type Navigation struct {
 	URL, Method string
-	Body        string // of a form
+	Body        string // of a form, not always text
+	ContentType string // of the body
 	Replace     bool
 }
 

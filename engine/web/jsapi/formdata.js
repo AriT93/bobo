@@ -21,14 +21,16 @@
 		forms.set(f, list)
 		return f
 	}
-	// fromForm takes what the host lists: [name, value], or [name, null] for a
+	// filled takes what the host lists: [name, value], or [name, null] for a
 	// file input without files.
-	const fromForm = list => make(list.map(([name, value]) => [name, value ?? blob.file(new P.Uint8Array(0), "application/octet-stream", "")]))
+	const filled = list => list.map(([name, value]) => [name, value ?? blob.file(new P.Uint8Array(0), "application/octet-stream", "")])
 
 	class FormData {
 		constructor(form, submitter) {
-			forms.set(this, form === undefined ? [] : n.formEntries(form, submitter).map(([name, value]) =>
-				[name, value ?? blob.file(new P.Uint8Array(0), "application/octet-stream", "")]))
+			forms.set(this, [])
+			if (form === undefined) return
+			forms.set(this, filled(n.formEntries(form, submitter)))
+			n.fire(form, new FormDataEvent("formdata", {bubbles: true, formData: this}))
 		}
 		append(name, value, filename) {
 			if (arguments.length < 2) throw new TypeError("append needs a name and a value")
@@ -79,6 +81,13 @@
 
 	const crlf = s => s.replace(/\r\n|\r|\n/g, "\r\n")
 	const escape = s => s.replace(/\n/g, "%0A").replace(/\r/g, "%0D").replace(/"/g, "%22")
+	const urlencode = bytes => {
+		let s = ""
+		for (const b of bytes)
+			s += b === 32 ? "+" : b === 42 || b === 45 || b === 46 || b === 95 || b >= 48 && b <= 57 || (b | 32) >= 97 && (b | 32) <= 122
+				? String.fromCharCode(b) : "%" + (b < 16 ? "0" : "") + b.toString(16).toUpperCase()
+		return s
+	}
 	// encode gives the body and the content type of a list in one of the three
 	// encodings. utf8 turns a string into bytes of the encoding of the form.
 	const encode = (list, type, utf8 = n.utf8) => {
@@ -86,9 +95,8 @@
 		if (type === "text/plain")
 			return [utf8(list.map(([k, v]) => `${crlf(k)}=${crlf(name(v))}\r\n`).join("")), type]
 		if (type !== "multipart/form-data") {
-			const p = new P.URLSearchParams
-			for (const [k, v] of list) p.append(crlf(k), crlf(name(v)))
-			return [n.utf8(p.toString()), "application/x-www-form-urlencoded"]
+			const text = list.map(([k, v]) => `${urlencode(utf8(crlf(k)))}=${urlencode(utf8(crlf(name(v))))}`).join("&")
+			return [n.utf8(text), "application/x-www-form-urlencoded"]
 		}
 		const boundary = "----BoboFormBoundary" + Array.from(n.random(16), b => (b % 36).toString(36)).join("")
 		const chunks = []
@@ -101,6 +109,14 @@
 		}
 		chunks.push(n.utf8(`--${boundary}--\r\n`))
 		return [blob.concat(chunks), `multipart/form-data; boundary=${boundary}`]
+	}
+
+	// submit fires formdata for the entries of a form that is being sent and
+	// encodes them.
+	const submit = (form, entries, type, charset) => {
+		const data = make(filled(entries))
+		n.fire(form, new FormDataEvent("formdata", {bubbles: true, formData: data}))
+		return encode(forms.get(data), type, charset === "UTF-8" ? n.utf8 : s => n.encodeForm(charset, s))
 	}
 
 	// parse reads a body of one of the two encodings that have a parser.
@@ -116,7 +132,7 @@
 	P.finish(FormData), P.finish(FormDataEvent)
 	return {
 		globals: {FormData, FormDataEvent},
-		make, fromForm, encode, parse,
+		make, submit, encode, parse,
 		is: v => forms.has(v),
 		list: v => of(forms, v),
 	}

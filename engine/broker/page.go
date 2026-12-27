@@ -43,6 +43,8 @@ type Page struct {
 	stderr  tail
 	done    chan struct{} // closed when the process has ended
 
+	navigations bucket // used by the reading loop only
+
 	kept atomic.Int32 // requests that may outlive the page
 
 	mu   sync.Mutex
@@ -317,8 +319,11 @@ func (p *Page) event(method string, params json.RawMessage) error {
 		if err := ipc.Decode(params, &n); err != nil {
 			return err
 		}
-		if n.Method != "GET" && n.Method != "POST" {
-			return ipc.Violation("navigation method")
+		if err := checkNavigation(n); err != nil {
+			return err
+		}
+		if !p.navigations.take() {
+			return nil
 		}
 		u, err := url.Parse(n.URL, p.url)
 		if err != nil || u.Protocol() != "http:" && u.Protocol() != "https:" {

@@ -145,11 +145,18 @@ type CookieText struct {
 
 // Navigation is the wish of a page to go somewhere else.
 type Navigation struct {
-	URL     string `json:"url"`
-	Method  string `json:"method"`
-	Body    string `json:"body,omitempty"` // of a form
-	Replace bool   `json:"replace,omitempty"`
+	URL         string `json:"url"`
+	Method      string `json:"method"`
+	Body        []byte `json:"body,omitempty"`         // of a form
+	ContentType string `json:"content_type,omitempty"` // of the body
+	Replace     bool   `json:"replace,omitempty"`
 }
+
+// The bounds of a Navigation.
+const (
+	MaxNavigationURL  = 16 << 10
+	MaxNavigationBody = 128 << 10
+)
 
 // EvalParams is a script.
 type EvalParams struct {

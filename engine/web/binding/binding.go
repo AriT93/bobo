@@ -298,6 +298,7 @@ var toCSSStyleProperties bind.To[api.CSSStyleProperties]
 var toPromiseUndefined bind.To[*idl.Promise[idl.Undefined]]
 var toHTMLFormElement bind.To[api.HTMLFormElement]
 var toNullableHTMLFormElement bind.To[api.HTMLFormElement]
+var toValidityState bind.To[api.ValidityState]
 var toHTMLTableCaptionElement bind.To[api.HTMLTableCaptionElement]
 var toNullableHTMLTableCaptionElement bind.To[api.HTMLTableCaptionElement]
 var fromHTMLTableCaptionElement bind.From[api.HTMLTableCaptionElement]
@@ -1843,6 +1844,7 @@ func init() {
 	toPromiseUndefined = bind.ToPromise(bind.ToUndefined)
 	toHTMLFormElement = bind.ToInterface[api.HTMLFormElement](Classes)
 	toNullableHTMLFormElement = bind.ToNullable(toHTMLFormElement)
+	toValidityState = bind.ToInterface[api.ValidityState](Classes)
 	toHTMLTableCaptionElement = bind.ToInterface[api.HTMLTableCaptionElement](Classes)
 	toNullableHTMLTableCaptionElement = bind.ToNullable(toHTMLTableCaptionElement)
 	fromHTMLTableCaptionElement = bind.Interface[api.HTMLTableCaptionElement](classHTMLTableCaptionElement)
@@ -5791,6 +5793,9 @@ func init() {
 		bind.Reflect(classHTMLObjectElement, "codeType", bind.CEReactions, bind.Reflected{Attr: "codetype", Kind: bind.ReflectString}),
 		bind.Reflect(classHTMLObjectElement, "useMap", bind.CEReactions, bind.Reflected{Attr: "usemap", Kind: bind.ReflectString}),
 		bind.Reflect(classHTMLObjectElement, "border", bind.CEReactions, bind.Reflected{Attr: "border", Kind: bind.ReflectString, NullToEmpty: true}),
+		{Name: "validity", Get: bind.Method(classHTMLObjectElement, "validity", 0, 0, func(c *bind.Ctx, self api.HTMLObjectElement) (js.Value, error) {
+			return toValidityState(c, self.Validity())
+		})},
 		{Name: "checkValidity", Length: 0, Call: bind.Method(classHTMLObjectElement, "checkValidity", 0, 0, func(c *bind.Ctx, self api.HTMLObjectElement) (js.Value, error) {
 			r, err := self.CheckValidity()
 			if err != nil {
@@ -6460,6 +6465,16 @@ func init() {
 		bind.Reflect(classHTMLInputElement, "useMap", bind.CEReactions, bind.Reflected{Attr: "usemap", Kind: bind.ReflectString}),
 		bind.Reflect(classHTMLInputElement, "hspace", bind.CEReactions, bind.Reflected{Attr: "hspace", Kind: bind.ReflectULong}),
 		bind.Reflect(classHTMLInputElement, "vspace", bind.CEReactions, bind.Reflected{Attr: "vspace", Kind: bind.ReflectULong}),
+		{Name: "validity", Get: bind.Method(classHTMLInputElement, "validity", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) {
+			return toValidityState(c, self.Validity())
+		})},
+		{Name: "valueAsDate", Get: bind.Method(classHTMLInputElement, "valueAsDate", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) { return toAny(c, self.ValueAsDate()) }), Set: bind.Method(classHTMLInputElement, "valueAsDate", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetValueAsDate(v)
+		})},
 		bind.Reflect(classHTMLInputElement, "popoverTargetAction", bind.CEReactions, bind.Reflected{Attr: "popovertargetaction", Kind: bind.ReflectEnum, Values: []string{"toggle", "show", "hide"}, Missing: "toggle", Invalid: "toggle"}),
 		{Name: "stepUp", Length: 0, Call: bind.Method(classHTMLInputElement, "stepUp", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) {
 			a0, err := bind.DefArg[int32](c, 0, fromLong, 1)
@@ -6545,6 +6560,9 @@ func init() {
 			return bind.ToDOMString(c, self.ValidationMessage())
 		})},
 		{Name: "labels", Get: bind.Method(classHTMLButtonElement, "labels", 0, 0, func(c *bind.Ctx, self api.HTMLButtonElement) (js.Value, error) { return toNodeList(c, self.Labels()) })},
+		{Name: "validity", Get: bind.Method(classHTMLButtonElement, "validity", 0, 0, func(c *bind.Ctx, self api.HTMLButtonElement) (js.Value, error) {
+			return toValidityState(c, self.Validity())
+		})},
 		bind.Reflect(classHTMLButtonElement, "popoverTargetAction", bind.CEReactions, bind.Reflected{Attr: "popovertargetaction", Kind: bind.ReflectEnum, Values: []string{"toggle", "show", "hide"}, Missing: "toggle", Invalid: "toggle"}),
 		{Name: "checkValidity", Length: 0, Call: bind.Method(classHTMLButtonElement, "checkValidity", 0, 0, func(c *bind.Ctx, self api.HTMLButtonElement) (js.Value, error) {
 			r, err := self.CheckValidity()
@@ -6647,6 +6665,9 @@ func init() {
 			return bind.ToDOMString(c, self.ValidationMessage())
 		})},
 		{Name: "labels", Get: bind.Method(classHTMLSelectElement, "labels", 0, 0, func(c *bind.Ctx, self api.HTMLSelectElement) (js.Value, error) { return toNodeList(c, self.Labels()) })},
+		{Name: "validity", Get: bind.Method(classHTMLSelectElement, "validity", 0, 0, func(c *bind.Ctx, self api.HTMLSelectElement) (js.Value, error) {
+			return toValidityState(c, self.Validity())
+		})},
 		{Name: "item", Length: 1, Call: bind.Method(classHTMLSelectElement, "item", 1, 0, func(c *bind.Ctx, self api.HTMLSelectElement) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, fromUnsignedLong)
 			if err != nil {
@@ -6910,6 +6931,9 @@ func init() {
 			}
 			return js.Value{}, self.SetSelectionDirection(v)
 		})},
+		{Name: "validity", Get: bind.Method(classHTMLTextAreaElement, "validity", 0, 0, func(c *bind.Ctx, self api.HTMLTextAreaElement) (js.Value, error) {
+			return toValidityState(c, self.Validity())
+		})},
 		{Name: "checkValidity", Length: 0, Call: bind.Method(classHTMLTextAreaElement, "checkValidity", 0, 0, func(c *bind.Ctx, self api.HTMLTextAreaElement) (js.Value, error) {
 			r, err := self.CheckValidity()
 			if err != nil {
@@ -6990,6 +7014,9 @@ func init() {
 			return bind.ToDOMString(c, self.ValidationMessage())
 		})},
 		{Name: "labels", Get: bind.Method(classHTMLOutputElement, "labels", 0, 0, func(c *bind.Ctx, self api.HTMLOutputElement) (js.Value, error) { return toNodeList(c, self.Labels()) })},
+		{Name: "validity", Get: bind.Method(classHTMLOutputElement, "validity", 0, 0, func(c *bind.Ctx, self api.HTMLOutputElement) (js.Value, error) {
+			return toValidityState(c, self.Validity())
+		})},
 		{Name: "checkValidity", Length: 0, Call: bind.Method(classHTMLOutputElement, "checkValidity", 0, 0, func(c *bind.Ctx, self api.HTMLOutputElement) (js.Value, error) {
 			r, err := self.CheckValidity()
 			if err != nil {
@@ -7074,6 +7101,9 @@ func init() {
 		})},
 		{Name: "validationMessage", Get: bind.Method(classHTMLFieldSetElement, "validationMessage", 0, 0, func(c *bind.Ctx, self api.HTMLFieldSetElement) (js.Value, error) {
 			return bind.ToDOMString(c, self.ValidationMessage())
+		})},
+		{Name: "validity", Get: bind.Method(classHTMLFieldSetElement, "validity", 0, 0, func(c *bind.Ctx, self api.HTMLFieldSetElement) (js.Value, error) {
+			return toValidityState(c, self.Validity())
 		})},
 		{Name: "checkValidity", Length: 0, Call: bind.Method(classHTMLFieldSetElement, "checkValidity", 0, 0, func(c *bind.Ctx, self api.HTMLFieldSetElement) (js.Value, error) {
 			r, err := self.CheckValidity()

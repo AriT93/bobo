@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 )
@@ -164,4 +165,59 @@ const b = await s.generateKey({name: "ECDH", namedCurve: "P-384"}, false, ["deri
 eq(hex(await s.deriveBits({name: "ECDH", public: b.publicKey}, a.privateKey, 256)), hex(await s.deriveBits({name: "ECDH", public: a.publicKey}, b.privateKey, 256)))
 eq(await thrown(() => s.digest("MD5", enc("x"))), "NotSupportedError")
 `)
+}
+
+func TestForms(t *testing.T) {
+	h := &host{}
+	p := open(t, h, `<!doctype html><style></style><body><form id=f action="/go" method=post>
+<input name=a value="x y" required><input type=checkbox name=c checked><input type=submit name=s value=S>
+<input type=file name=up><select name=sel><option>1<option selected>2</select><textarea name=t>a
+b</textarea><input type=email name=e><input type=date name=d value=2024-02-29 step=2 min=2024-02-01><input name=p pattern="(?=.*\d)[a-z0-9]+" value=abc></form>`, options_{})
+	p.settle()
+	p.eval(`const eq = (got, want, what = "") => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a !== b) log("got " + a + " want " + b + " " + what) }
+const f = document.forms[0], [a, c, s, up, sel, t, e, d, p] = f.elements
+eq([p.validity.patternMismatch, p.matches(":invalid"), f.matches(":invalid"), f.checkValidity()], [true, true, true, false])
+p.value = "a1"
+eq([p.validity.valid, f.checkValidity(), p.matches(":valid"), p.matches(":user-valid")], [true, true, true, false])
+e.value = "no"; eq(e.validity.typeMismatch, true); e.value = ""
+eq([d.valueAsNumber, d.valueAsDate.toISOString(), d.validity.stepMismatch], [1709164800000, "2024-02-29T00:00:00.000Z", false])
+d.stepUp(); eq(d.value, "2024-03-02")
+d.valueAsDate = new Date(0); eq([d.value, d.validity.rangeUnderflow], ["1970-01-01", true]); d.value = "2024-02-03"
+a.value = ""; eq([a.validity.valueMissing, a.validationMessage !== ""], [true, true])
+a.setCustomValidity("bad"); eq(a.validationMessage, "bad"); a.setCustomValidity("")
+let fired = 0; a.oninvalid = () => fired++; f.requestSubmit(); eq([fired, document.activeElement === a, a.matches(":user-invalid")], [1, true, true])
+a.value = "x y"
+eq([...new FormData(f)].map(([k, v]) => k + "=" + (v.name ?? v)), ["a=x y", "c=on", "up=", "sel=2", "t=a\r\nb", "e=", "d=2024-02-03", "p=a1"])
+f.addEventListener("formdata", ev => ev.formData.append("more", "é"))
+f.addEventListener("submit", ev => eq(ev.submitter, s))
+s.click()`)
+	p.settle()
+	p.eval(`f.enctype = "multipart/form-data"; f.submit(); f.method = "get"; f.acceptCharset = "windows-1252"; f.submit()`)
+	p.settle()
+	if got := h.take(); got != "" {
+		t.Error(got)
+	}
+	if len(h.nav) != 3 {
+		t.Fatalf("navigations: %v", h.nav)
+	}
+	want := "a=x+y&c=on&s=S&up=&sel=2&t=a%0D%0Ab&e=&d=2024-02-03&p=a1&more=%C3%A9"
+	if n := h.nav[0]; n.Method != "POST" || n.ContentType != "application/x-www-form-urlencoded" || n.Body != want {
+		t.Errorf("%v", n)
+	}
+	if n := h.nav[1]; !strings.HasPrefix(n.ContentType, "multipart/form-data; boundary=") || !strings.Contains(n.Body, `name="up"; filename=""`) {
+		t.Errorf("%v", n)
+	}
+	if n := h.nav[2]; n.Method != "GET" || !strings.HasSuffix(n.URL, "&more=%E9") {
+		t.Errorf("%v", n)
+	}
+}
+
+func TestDialogDetails(t *testing.T) {
+	p := open(t, nil, `<!doctype html><input id=i><dialog id=d><button>a</button><button autofocus id=b>b</button></dialog><details name=g id=x open></details><details name=g id=y></details>`, options_{}).settle()
+	p.eval(`i.focus(); d.showModal(); log(document.activeElement.id); d.close(); log(document.activeElement.id)
+y.ontoggle = e => log(e.oldState + ">" + e.newState); y.open = true; log(x.open)`)
+	p.settle()
+	if got := p.h.take(); got != "b\ni\nfalse\nclosed>open" {
+		t.Error(got)
+	}
 }

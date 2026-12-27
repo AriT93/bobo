@@ -137,7 +137,7 @@ func TestNavigation(t *testing.T) {
 	if n := <-c; n.URL != s.URL+"/next?x" || n.Method != "GET" {
 		t.Error(n)
 	}
-	if n := <-c; n.URL != s.URL+"/post" || n.Method != "POST" || n.Body != "a=1+2" {
+	if n := <-c; n.URL != s.URL+"/post" || n.Method != "POST" || string(n.Body) != "a=1+2" {
 		t.Error(n)
 	}
 }

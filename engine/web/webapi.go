@@ -60,6 +60,7 @@ func (w *Window) installAPI() error {
 	n.core()
 	n.fetching()
 	n.text()
+	n.forms()
 	n.crypto()
 	if n.err != nil {
 		return n.err

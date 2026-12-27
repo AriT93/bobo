@@ -100,6 +100,8 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 		return
 	}
 	switch {
+	case name == "open" && n.Is(atom.Details) && (old == nil) != (value == nil):
+		w.toggled(n, value != nil)
 	case len(name) > 2 && name[:2] == "on":
 		w.attributeHandler(n, name[2:], value)
 	case name == "src" && old == nil && n.Is(atom.Script) && !w.parsing:
@@ -322,3 +324,50 @@ func (a *activation) Activate(e *dom.Event) {
 }
 
 var _ api.HTMLScriptElement = (*node)(nil)
+
+// toggled follows a details element that opened or closed. Those of a name
+// have one that is open at most.
+func (w *Window) toggled(n *dom.Node, open bool) {
+	if group := getAttr(n, "name"); open && group != "" {
+		r := n.Root()
+		for v := r; v != nil; v = v.Next(r) {
+			if v != n && v.Is(atom.Details) && getAttr(v, "name") == group && v.HasAttributeNS("", "open") {
+				v.RemoveAttributeNS("", "open")
+			}
+		}
+	}
+	states := [2]string{"closed", "open"}
+	before, after := states[b2i(!open)], states[b2i(open)]
+	w.post(func() error {
+		e := &toggleEvent{event{w: w}, api.ToggleEventInit{OldState: before, NewState: after}}
+		e.init("toggle", api.EventInit{})
+		w.fireEvent(n, e)
+		return nil
+	})
+}
+
+// autofocus focuses what a modal dialog starts with.
+func (w *Window) autofocus(d *dom.Node) {
+	var first *node
+	for v := d; v != nil; v = v.Next(d) {
+		if v.Type != dom.ElementNode {
+			continue
+		}
+		b, ok := w.obj(v).(based)
+		if !ok || v == d || !b.base().focusable() {
+			continue
+		}
+		if v.HasAttributeNS("", "autofocus") {
+			first = b.base()
+			break
+		}
+		if first == nil {
+			first = b.base()
+		}
+	}
+	if first == nil {
+		w.focus(d)
+		return
+	}
+	w.focus(first.n)
+}

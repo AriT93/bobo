@@ -748,6 +748,9 @@ func (w *Window) installExtras() error {
 	if err := w.installCSS(); err != nil {
 		return err
 	}
+	if err := w.installForms(); err != nil {
+		return err
+	}
 	return w.installAPI()
 }
 
