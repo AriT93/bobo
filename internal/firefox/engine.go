@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/internal/bidi"
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/opclock"
@@ -56,13 +57,12 @@ var (
 
 type host struct {
 	*bidi.Client
-	ctx     context.Context
-	cancel  context.CancelFunc
-	mu      sync.Mutex
-	tabs    map[string]*tab
-	frames  map[string]string
-	origins map[string]string
-	opts    engine.Options
+	ctx    context.Context
+	cancel context.CancelFunc
+	mu     sync.Mutex
+	tabs   map[string]*tab
+	frames map[string]*frame
+	opts   engine.Options
 }
 
 func start(opts engine.Options) (engine.Engine, error) {
@@ -95,7 +95,7 @@ func launch(opts engine.Options) (*host, error) {
 		return nil, err
 	}
 	lifetime, stop := context.WithCancel(context.Background())
-	h := &host{Client: c, ctx: lifetime, cancel: stop, tabs: map[string]*tab{}, frames: map[string]string{}, origins: map[string]string{}, opts: opts}
+	h := &host{Client: c, ctx: lifetime, cancel: stop, tabs: map[string]*tab{}, frames: map[string]*frame{}, opts: opts}
 	if err = h.setup(ctx); err != nil {
 		h.Close()
 		return nil, err
@@ -107,7 +107,7 @@ func (h *host) setup(ctx context.Context) error {
 	if err := denyDownloads(ctx, h.Client); err != nil {
 		return err
 	}
-	methods := []string{bidi.ContextCreated, bidi.ContextDestroyed, bidi.NavigationStarted, bidi.NavigationFailed, bidi.Load, bidi.HistoryUpdated, bidi.BeforeRequestSent, bidi.ResponseStarted, bidi.ResponseCompleted, bidi.FetchError, bidi.AuthRequired, "browsingContext.downloadWillBegin"}
+	methods := []string{bidi.ContextCreated, bidi.ContextDestroyed, bidi.NavigationStarted, bidi.NavigationCommitted, bidi.NavigationFailed, bidi.Load, bidi.HistoryUpdated, bidi.BeforeRequestSent, bidi.ResponseStarted, bidi.ResponseCompleted, bidi.FetchError, bidi.AuthRequired, "browsingContext.downloadWillBegin"}
 	q := h.Listen(4096, methods...)
 	if _, err := h.Subscribe(ctx, bidi.Subscription{Events: methods}); err != nil {
 		return err
@@ -218,26 +218,28 @@ func (g *group) dispose() {
 // actions and captures without blocking the BiDi event reader.
 type tab struct {
 	*group
-	id               string
-	tabID            uint64
-	parent           *tab
-	op               sync.Mutex
-	once             sync.Once
-	closed           bool
-	layout           atomic.Bool
-	popups           []*tab
-	hidden, acted    bool
-	changed          chan struct{}
-	nav, url, origin string
-	loading, direct  bool
-	generation       int
-	action           int
-	actionURL        string
-	response         bidi.NetworkEvent
-	directOrigin     string
-	failure          error
-	clock            *opclock.Clock
-	operation        context.Context
+	id            string
+	tabID         uint64
+	parent        *tab
+	op            sync.Mutex
+	once          sync.Once
+	closed        bool
+	layout        atomic.Bool
+	popups        []*tab
+	hidden, acted bool
+	changed       chan struct{}
+	document
+	url             string
+	requests        map[string]fetch.AddressSpace
+	loading, direct bool
+	generation      int
+	action          int
+	actionURL       string
+	response        bidi.NetworkEvent
+	directOrigin    string
+	failure         error
+	clock           *opclock.Clock
+	operation       context.Context
 }
 
 func (g *group) newTab(ctx context.Context, tabID uint64) (*tab, error) {

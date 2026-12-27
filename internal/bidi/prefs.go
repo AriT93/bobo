@@ -53,6 +53,8 @@ user_pref("browser.startup.homepage_override.mstone", "ignore");
 user_pref("browser.aboutwelcome.enabled", false);
 user_pref("browser.newtabpage.enabled", false);
 user_pref("browser.sessionstore.resume_from_crash", false);
+// Cached history restores can omit navigationCommitted.
+user_pref("browser.sessionhistory.max_total_viewers", 0);
 user_pref("startup.homepage_welcome_url", "");
 user_pref("startup.homepage_welcome_url.additional", "");
 user_pref("network.captive-portal-service.enabled", false);
@@ -64,6 +66,7 @@ user_pref("network.http.speculative-parallel-limit", 0);
 user_pref("browser.urlbar.speculativeConnect.enabled", false);
 user_pref("network.lna.enabled", true);
 user_pref("network.lna.blocking", true);
+user_pref("network.lna.block_insecure_contexts", true);
 user_pref("network.lna.websocket.enabled", true);
 user_pref("network.lna.allow_top_level_navigation", false);
 user_pref("network.lna.local-network-to-localhost.skip-checks", false);

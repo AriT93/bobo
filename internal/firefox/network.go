@@ -17,15 +17,18 @@ import (
 	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
+func (h *host) owner(id string) *tab {
+	for f := h.frames[id]; f != nil; f = h.frames[id] {
+		id = f.parent
+	}
+	return h.tabs[id]
+}
+
 func (h *host) network(method string, n bidi.NetworkEvent) {
-	t := h.tabs[n.Context]
-	main := t != nil && n.Navigation != "" && n.Navigation == t.nav && n.Request.Destination == "document"
-	if t == nil {
-		for id := h.frames[n.Context]; id != ""; id = h.frames[id] {
-			if t = h.tabs[id]; t != nil {
-				break
-			}
-		}
+	t := h.owner(n.Context)
+	main := t != nil && n.Context == t.id && n.Navigation != "" && n.Navigation == t.nav && n.Request.Destination == "document"
+	if t != nil && (method == bidi.FetchError || method == bidi.ResponseStarted && !redirect(n.Response.Status) && n.Response.Status != 401) {
+		delete(t.requests, n.Request.Request)
 	}
 	if n.IsBlocked {
 		switch method {
@@ -47,10 +50,10 @@ func (h *host) network(method string, n bidi.NetworkEvent) {
 		case bidi.ResponseStarted:
 			if t != nil && n.Response.Status >= 200 && !redirect(n.Response.Status) {
 				if main {
-					t.origin = engine.Origin(n.Request.URL)
+					t.pending = n.Request.URL
 				}
-				if n.Request.Destination == "iframe" || n.Request.Destination == "frame" {
-					h.origins[n.Context] = engine.Origin(n.Request.URL)
+				if f := h.frames[n.Context]; f != nil && f.nav == n.Navigation && n.Navigation != "" {
+					f.pending = n.Request.URL
 				}
 			}
 			if main {
@@ -107,10 +110,11 @@ func documentKind(n bidi.NetworkEvent) docs.Kind {
 	return kind
 }
 
-// Firefox checks the connected address, including DNS aliases and WebSockets.
-// BiDi does not expose that address. Only literal addresses and localhost
-// names can give a document local access. Never resolve a name again to
-// decide what a document may reach: the answer may have changed.
+// Firefox checks the target address space, including DNS aliases and
+// WebSockets. Its parent check can miss a public frame in a local page
+// or a public redirect. BiDi exposes URLs, so bobo checks the committed
+// documents and every redirect. A DNS name cannot gain authority by
+// resolving it again after the page has loaded.
 func addressSpace(raw string) fetch.AddressSpace {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -153,6 +157,71 @@ func (t *tab) allows(origin string) bool {
 	return false
 }
 
+func (t *tab) access(raw string) fetch.AddressSpace {
+	if t.allows(engine.Origin(raw)) {
+		return fetch.AddressLoopback
+	}
+	return addressSpace(raw)
+}
+
+func (t *tab) authority(d document) fetch.AddressSpace {
+	space := t.access(d.origin)
+	if d.pending != "" && !opaque(d.pending) {
+		space = min(space, t.access(strings.TrimPrefix(d.pending, "blob:")))
+	}
+	return space
+}
+
+// A new frame holds its parent's blank document until it commits.
+func (t *tab) frameAuthority(f *frame) fetch.AddressSpace {
+	if f.committed {
+		return t.authority(f.document)
+	}
+	parent := t.authority(t.document)
+	if p := t.host.frames[f.parent]; p != nil {
+		parent = t.frameAuthority(p)
+	}
+	if f.pending != "" && !opaque(f.pending) {
+		parent = min(parent, t.access(strings.TrimPrefix(f.pending, "blob:")))
+	}
+	return parent
+}
+
+// BiDi tells us where a navigation is going, not which frame started
+// it. A frame can navigate the top, so all documents must allow it.
+func (t *tab) initiator(n bidi.NetworkEvent, main bool) (string, fetch.AddressSpace) {
+	if n.Context == t.id {
+		space := t.authority(t.document)
+		if main {
+			space = t.access(t.origin)
+			if t.parent != nil && !t.committed {
+				space = t.parent.authority(t.parent.document)
+			}
+			for id, f := range t.host.frames {
+				if t.host.owner(id) == t {
+					space = min(space, t.frameAuthority(f))
+				}
+			}
+		}
+		return t.origin, space
+	}
+	f := t.host.frames[n.Context]
+	if f == nil {
+		return "", fetch.AddressUnknown
+	}
+	if n.Request.Destination != "iframe" && n.Request.Destination != "frame" {
+		return f.origin, t.frameAuthority(f)
+	}
+	parent, space := t.document, t.authority(t.document)
+	if p := t.host.frames[f.parent]; p != nil {
+		parent, space = p.document, t.frameAuthority(p)
+	}
+	if !f.committed {
+		return parent.origin, space
+	}
+	return f.origin, min(space, t.access(f.origin))
+}
+
 func (t *tab) block(n bidi.NetworkEvent, main bool) bool {
 	if !t.opts.AllowHeavyResources {
 		switch n.Request.Destination {
@@ -168,31 +237,29 @@ func (t *tab) block(n bidi.NetworkEvent, main bool) bool {
 	if u.User != nil {
 		return true
 	}
-	if !localHost(n.Request.URL) {
-		return false
-	}
-	if main && t.direct && n.RedirectCount == 0 && dest == t.directOrigin {
-		return false
-	}
-	origin := t.origin
-	if n.Context != t.id {
-		// A frame starts with its parent's authority and then uses its own.
-		origin = t.host.origins[n.Context]
-		if n.Request.Destination == "iframe" || n.Request.Destination == "frame" {
-			parent := t.host.frames[n.Context]
-			if parent == t.id {
-				origin = t.origin
-			} else {
-				origin = t.host.origins[parent]
-			}
-		}
+	origin, space := t.initiator(n, main)
+	direct := main && t.direct && n.RedirectCount == 0 && dest == t.directOrigin
+	if main {
+		t.direct = false
 	}
 	need := addressSpace(n.Request.URL)
-	if need == fetch.AddressPublic {
-		// A .local name is a local target but confers no authority.
+	if need == fetch.AddressPublic && localHost(n.Request.URL) {
 		need = fetch.AddressLocal
 	}
-	if addressSpace(origin) >= need || t.allows(origin) {
+	// A typed URL starts its own chain. Firefox repeats the same request
+	// after a 401. Only that exact retry can reuse the original authority.
+	if direct {
+		space = need
+	} else if main && t.response.Response.Status == 401 && t.response.Request.Request == n.Request.Request && t.response.Request.URL == n.Request.URL {
+		space = t.requests[n.Request.Request]
+	} else if n.RedirectCount > 0 {
+		space = t.requests[n.Request.Request]
+	}
+	if direct || need < fetch.AddressLocal || space >= need {
+		if t.requests == nil {
+			t.requests = map[string]fetch.AddressSpace{}
+		}
+		t.requests[n.Request.Request] = min(space, t.access(n.Request.URL))
 		return false
 	}
 	if origin != "" && !t.reported[origin] {

@@ -37,17 +37,34 @@ Firefox uses WebDriver BiDi. When Firefox denies an EPUB, PDF or image
 download, bobo requests the same URL a second time with the original cookies
 and authorization. The second GET refuses redirects. One-time links can fail.
 
-Firefox checks local access for requests and top-level navigations started
-by a page. A loopback page can reach other ports on this computer and the
-local network. A local network page needs a grant to reach loopback.
-Public pages need a grant for both. Firefox checks the connected address.
-BiDi gives bobo only the URL, so bobo gives automatic access to literal
-local addresses and localhost names. A public name that resolves to a
-local address gets no automatic grant.
+Firefox checks the target connection's address space for fetch, WebSocket,
+image and iframe requests. This includes a public DNS name that resolves
+to loopback. Firefox's check can allow a request when a local parent frames
+a public page or when a public server redirects a local page. bobo checks
+the URLs and the committed documents as well.
 
-For example, a public page that navigates to a loopback server through
-`127.0.0.1.nip.io` is blocked in Firefox. Chrome allows that navigation.
-You can open the URL yourself in either browser.
+A loopback page can reach other ports on this computer and the local network.
+A local network page needs a grant to reach loopback. A public page needs
+a grant for both. BiDi supplies URLs without the connected IP address.
+bobo gives automatic access to literal local addresses and localhost names.
+A public DNS name that resolves to a local address gets no automatic grant.
+
+A response alone never gives a page access. A 204, 205, failed navigation
+or download can leave the old page running. bobo uses the more restrictive
+of the old and new pages until Firefox commits the new document. Firefox
+reloads history entries so bobo gets a commit when you go back or forward.
+
+A blank, srcdoc or data frame gets its parent's access. It gets less when
+another frame in the tab has less, because that frame may have made it.
+
+A frame navigation needs access from the parent and the existing frame.
+A page-initiated navigation of the whole tab uses the most restrictive
+document in the tab. Each redirect can only reduce access. A URL you type
+gets direct access for the first request only.
+
+For example, Firefox blocks a public page that navigates to a loopback
+server through `127.0.0.1.nip.io`. Chrome allows that navigation. Both
+browsers let you open the URL yourself.
 
 ### Diffs and patches
 

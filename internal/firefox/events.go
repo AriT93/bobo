@@ -3,6 +3,7 @@ package firefox
 import (
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/AriT93/bobo/internal/bidi"
 	"github.com/AriT93/bobo/internal/engine"
@@ -19,11 +20,13 @@ func (h *host) events(q *bidi.Queue) {
 			if e.Decode(&info) == nil {
 				h.contextEvent(e.Method, info)
 			}
-		case bidi.NavigationStarted, bidi.NavigationFailed, bidi.Load, bidi.HistoryUpdated, "browsingContext.downloadWillBegin":
+		case bidi.NavigationStarted, bidi.NavigationCommitted, bidi.NavigationFailed, bidi.Load, bidi.HistoryUpdated, "browsingContext.downloadWillBegin":
 			var n bidi.NavigationEvent
 			if e.Decode(&n) == nil {
 				if t := h.tabs[n.Context]; t != nil {
 					t.navigation(e.Method, n)
+				} else if f := h.frames[n.Context]; f != nil {
+					h.frameEvent(n.Context, f, e.Method, n)
 				}
 			}
 		default:
@@ -55,22 +58,102 @@ func (t *tab) emit(kind engine.EventKind, address string, popup *tab) {
 	}
 }
 
+// A response may leave the old document running (204, download, abort).
+// Only a commit replaces its origin. While a navigation is pending, the
+// new URL can restrict the old document's access but never expand it.
+type document struct {
+	committed bool
+	origin    string
+	nav       string
+	pending   string
+}
+
+type frame struct {
+	document
+	parent string
+}
+
+// about: and data: URLs do not say who made the document.
+func opaque(address string) bool {
+	s := engine.Scheme(address)
+	return s == "about" || s == "data"
+}
+
+// A blob: URL names the origin that made it.
+func originOf(address string) string {
+	return engine.Origin(strings.TrimPrefix(address, "blob:"))
+}
+
+func (d *document) update(method string, n bidi.NavigationEvent) {
+	if method == bidi.NavigationStarted {
+		d.nav = n.Navigation.Navigation
+		d.pending = n.URL
+		return
+	}
+	// A committed document is on screen, even if a newer navigation started.
+	if method == bidi.NavigationCommitted {
+		d.committed = true
+		d.origin = originOf(n.URL)
+		if d.nav == n.Navigation.Navigation {
+			d.pending = ""
+		}
+		return
+	}
+	if d.nav != n.Navigation.Navigation {
+		return
+	}
+	switch method {
+	case bidi.NavigationFailed, "browsingContext.downloadWillBegin":
+		d.pending = ""
+	}
+}
+
+// A blank, srcdoc or data frame takes its parent's origin. Any frame in the
+// tab may have made it, so the least trusted origin wins.
+func (h *host) frameEvent(id string, f *frame, method string, n bidi.NavigationEvent) {
+	t := h.owner(id)
+	if t == nil || method != bidi.NavigationCommitted || !opaque(n.URL) {
+		f.update(method, n)
+		return
+	}
+	origin := t.origin
+	if p := h.frames[f.parent]; p != nil {
+		origin = p.origin
+	}
+	lower := func(d document) {
+		if d.committed && t.access(d.origin) < t.access(origin) {
+			origin = d.origin
+		}
+	}
+	lower(f.document)
+	for other, o := range h.frames {
+		if other != id && h.owner(other) == t {
+			lower(o.document)
+		}
+	}
+	f.update(method, n)
+	f.origin = origin
+}
+
 func (t *tab) navigation(method string, n bidi.NavigationEvent) {
+	if method == bidi.NavigationStarted && appLink(n.URL) {
+		t.emit(engine.EventAppLink, n.URL, nil)
+		return
+	}
+	t.update(method, n)
 	switch method {
 	case bidi.NavigationStarted:
-		if appLink(n.URL) {
-			t.emit(engine.EventAppLink, n.URL, nil)
-			return
-		}
 		t.generation++
 		t.loading = true
 		t.failure = nil
-		t.nav = n.Navigation.Navigation
 		if t.direct && engine.Origin(n.URL) != t.directOrigin {
 			t.direct = false
 		}
 		t.response = bidi.NetworkEvent{}
-	case bidi.HistoryUpdated:
+	case bidi.NavigationCommitted, bidi.HistoryUpdated:
+		if method == bidi.NavigationCommitted && n.Navigation.Navigation != t.nav {
+			return
+		}
 		t.url = n.URL
 	case bidi.Load:
 		if n.Navigation.Navigation != t.nav {
@@ -79,7 +162,6 @@ func (t *tab) navigation(method string, n bidi.NavigationEvent) {
 		t.loading = false
 		t.direct = false
 		t.url = n.URL
-		t.origin = engine.Origin(n.URL)
 	case bidi.NavigationFailed, "browsingContext.downloadWillBegin":
 		if n.Navigation.Navigation != t.nav {
 			return
@@ -110,7 +192,6 @@ func (h *host) contextEvent(method string, info bidi.ContextInfo) {
 	id := info.Context
 	if method == bidi.ContextDestroyed {
 		delete(h.frames, id)
-		delete(h.origins, id)
 		p := h.tabs[id]
 		if p == nil {
 			return
@@ -131,7 +212,7 @@ func (h *host) contextEvent(method string, info bidi.ContextInfo) {
 		return
 	}
 	if info.Parent != "" {
-		h.frames[id] = info.Parent
+		h.frames[id] = &frame{parent: info.Parent}
 		return
 	}
 	t := h.tabs[info.OriginalOpener]
@@ -145,7 +226,7 @@ func (h *host) contextEvent(method string, info bidi.ContextInfo) {
 		go h.CloseContext(h.ctx, id, false)
 		return
 	}
-	p := &tab{group: t.group, parent: t, id: id, tabID: t.tabID, changed: make(chan struct{}), url: info.URL, origin: t.origin, actionURL: info.URL, action: 0}
+	p := &tab{group: t.group, parent: t, id: id, tabID: t.tabID, changed: make(chan struct{}), url: info.URL, actionURL: info.URL, action: 0}
 	p.layout.Store(t.layout.Load())
 	h.tabs[id] = p
 	t.private.Store(true)

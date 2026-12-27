@@ -76,11 +76,90 @@ func TestLocalAccess(t *testing.T) {
 		t.Error("user navigation blocked")
 	}
 	req.RedirectCount = 1
-	if !page.block(req, true) {
-		t.Error("redirect inherited direct access")
+	if page.block(req, true) {
+		t.Error("loopback redirect blocked")
 	}
 	g.allowed[public] = true
+	req.RedirectCount = 0
+	req.Request.Request = "after-grant"
 	if page.block(req, false) {
 		t.Error("grant ignored")
+	}
+}
+
+func TestTypedRedirect(t *testing.T) {
+	const lan = "http://192.168.1.2"
+	const loop = "http://127.0.0.1"
+	const public = "http://public.example"
+	for _, tc := range []struct {
+		source, first, next string
+		blocked             bool
+	}{
+		{"", lan, lan, false}, {public, lan, "http://10.0.0.1", false}, {public, lan, loop, true}, {loop, public, lan, true}, {public, loop, lan, false},
+	} {
+		page := &tab{id: "page", group: &group{host: &host{}, reported: map[string]bool{}}, direct: true, directOrigin: tc.first}
+		page.origin = tc.source
+		n := bidi.NetworkEvent{Context: page.id, Request: bidi.Request{Request: "request", URL: tc.first, Destination: "document"}}
+		if page.block(n, true) {
+			t.Fatalf("typed %s blocked", tc.first)
+		}
+		n.RedirectCount = 1
+		n.Request.URL = tc.next
+		if got := page.block(n, true); got != tc.blocked {
+			t.Errorf("%s to %s: blocked=%v", tc.first, tc.next, got)
+		}
+	}
+}
+
+func TestTypedAuthRetry(t *testing.T) {
+	const address = "http://127.0.0.1:8000"
+	t1 := &tab{id: "page", group: &group{host: &host{}, reported: map[string]bool{}}, direct: true, directOrigin: address}
+	t1.origin = "https://public.example"
+	n := bidi.NetworkEvent{Context: t1.id, Request: bidi.Request{Request: "auth", URL: address, Destination: "document"}}
+	if t1.block(n, true) {
+		t.Fatal("typed URL blocked")
+	}
+	t1.response = n
+	t1.response.Response.Status = 401
+	if t1.block(n, true) {
+		t.Fatal("authentication retry blocked")
+	}
+	n.Request.Request = "another"
+	if !t1.block(n, true) {
+		t.Fatal("new request inherited the retry's authority")
+	}
+}
+
+func TestOpaqueFrames(t *testing.T) {
+	const local, public = "http://127.0.0.1:8000", "http://public.example"
+	h := &host{tabs: map[string]*tab{}, frames: map[string]*frame{}}
+	page := &tab{id: "page", group: &group{host: h, reported: map[string]bool{}}}
+	page.origin, page.committed = local, true
+	h.tabs[page.id] = page
+	commit := func(id, url string) {
+		n := bidi.NavigationEvent{Context: id, Navigation: bidi.Navigation{Navigation: url, URL: url}}
+		h.frameEvent(id, h.frames[id], bidi.NavigationStarted, n)
+		h.frameEvent(id, h.frames[id], bidi.NavigationCommitted, n)
+	}
+	h.frames["blank"] = &frame{parent: page.id}
+	commit("blank", "about:blank")
+	if got := h.frames["blank"].origin; got != local {
+		t.Fatalf("blank frame of a local page: %q", got)
+	}
+	// A public frame that becomes a data document stays public.
+	h.frames["self"] = &frame{parent: page.id}
+	commit("self", public+"/")
+	commit("self", "data:text/html,x")
+	if got := h.frames["self"].origin; got != public {
+		t.Fatalf("public frame turned data: %q", got)
+	}
+	// It can also make a sibling into one.
+	commit("blank", "data:text/html,x")
+	if got := h.frames["blank"].origin; got != public {
+		t.Fatalf("sibling of a public frame: %q", got)
+	}
+	commit("blank", "blob:"+local+"/id")
+	if got := h.frames["blank"].origin; got != local {
+		t.Fatalf("blob frame: %q", got)
 	}
 }
