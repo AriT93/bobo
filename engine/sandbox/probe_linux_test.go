@@ -124,7 +124,7 @@ func TestLandlock(t *testing.T) {
 	refused := []string{"list the home directory", "read a secret", "write a secret", "read /etc/passwd", "create a file",
 		"create a directory", "delete a file", "replace the program", "start a process"}
 	if abi >= 4 {
-		refused = append(refused, "connect to TCP", "listen on TCP")
+		refused = append(refused, "connect to TCP", "listen on plain TCP")
 	}
 	if abi >= 6 {
 		refused = append(refused, "connect to an abstract socket", "signal a process", "signal the parent")

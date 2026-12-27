@@ -2,11 +2,14 @@ package sandbox
 
 import (
 	"bufio"
+	"bytes"
 	"debug/elf"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -40,7 +43,8 @@ func (p *Process) start(c Config) error {
 	if !c.Off {
 		// Nothing here is fatal. The child finds out what is in force.
 		if unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == nil {
-			restrictFiles(append(needs(path), c.Read...))
+			run, read := needs(path)
+			restrictFiles(run, append(read, c.Read...))
 		}
 		dropCapabilities()
 		flags = []uintptr{unix.CLONE_NEWUSER | unix.CLONE_NEWPID | unix.CLONE_NEWNET | unix.CLONE_NEWIPC | unix.CLONE_NEWUTS, 0}
@@ -65,23 +69,29 @@ func dropCapabilities() error {
 	return unix.Capset(&unix.CapUserHeader{Version: unix.LINUX_CAPABILITY_VERSION_3}, &none[0])
 }
 
-// needs lists what the program reads before it calls Enter.
-func needs(path string) []string {
-	list := []string{path, "/etc/localtime", "/usr/share/zoneinfo"}
+// needs lists what the program executes and reads before it calls Enter.
+func needs(path string) (run, read []string) {
+	run, read = []string{path}, []string{"/etc/localtime", "/usr/share/zoneinfo"}
 	if raceEnabled {
-		list = append(list, "/proc")
+		read = append(read, "/proc")
 	}
 	f, err := elf.Open(path)
 	if err != nil {
-		return list
+		return run, read
 	}
 	defer f.Close()
 	for _, s := range f.Progs {
-		if s.Type == elf.PT_INTERP { // built with cgo
-			return append(list, "/lib", "/lib64", "/usr/lib", "/usr/lib64", "/etc/ld.so.cache")
+		if s.Type != elf.PT_INTERP {
+			continue
 		}
+		// Built with cgo. The kernel executes the loader, and that reads the
+		// libraries. Some systems keep programs below /usr/lib.
+		if loader, err := io.ReadAll(io.LimitReader(s.Open(), 4096)); err == nil {
+			run = append(run, string(bytes.TrimRight(loader, "\x00")))
+		}
+		read = append(read, "/lib", "/lib64", "/usr/lib", "/usr/lib64", "/etc/ld.so.cache")
 	}
-	return list
+	return run, read
 }
 
 func landlockABI() int {
@@ -93,12 +103,9 @@ func landlockABI() int {
 }
 
 // restrictFiles puts the thread into a Landlock domain in which it can only
-// read the given paths. It asks for all that the kernel's version knows.
-func restrictFiles(paths []string) error {
-	const (
-		readFile = unix.LANDLOCK_ACCESS_FS_READ_FILE | unix.LANDLOCK_ACCESS_FS_EXECUTE
-		readDir  = readFile | unix.LANDLOCK_ACCESS_FS_READ_DIR
-	)
+// execute and read the given paths. It asks for all that the kernel's version
+// knows. Its rules for TCP do not cover multipath TCP, which Go listens with.
+func restrictFiles(run, read []string) error {
 	abi := landlockABI()
 	if abi < 1 {
 		return unix.ENOSYS
@@ -128,15 +135,18 @@ func restrictFiles(paths []string) error {
 		return errno
 	}
 	defer unix.Close(int(set))
-	for _, path := range paths {
+	for i, path := range append(slices.Clone(run), read...) {
 		fd, err := unix.Open(path, unix.O_PATH|unix.O_CLOEXEC, 0)
 		if err != nil {
 			continue
 		}
-		rule := unix.LandlockPathBeneathAttr{Allowed_access: readFile, Parent_fd: int32(fd)}
+		rule := unix.LandlockPathBeneathAttr{Allowed_access: unix.LANDLOCK_ACCESS_FS_READ_FILE, Parent_fd: int32(fd)}
+		if i < len(run) {
+			rule.Allowed_access |= unix.LANDLOCK_ACCESS_FS_EXECUTE
+		}
 		var st unix.Stat_t
 		if unix.Fstat(fd, &st) == nil && st.Mode&unix.S_IFMT == unix.S_IFDIR {
-			rule.Allowed_access = readDir
+			rule.Allowed_access |= unix.LANDLOCK_ACCESS_FS_READ_DIR
 		}
 		_, _, errno := unix.Syscall6(unix.SYS_LANDLOCK_ADD_RULE, set, unix.LANDLOCK_RULE_PATH_BENEATH, uintptr(unsafe.Pointer(&rule)), 0, 0, 0)
 		unix.Close(fd)

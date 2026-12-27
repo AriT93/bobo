@@ -171,6 +171,15 @@ func probes(t targets) map[string]func() error {
 			}
 			return err
 		},
+		"listen on plain TCP": func() error {
+			var c net.ListenConfig
+			c.SetMultipathTCP(false)
+			l, err := c.Listen(context.Background(), "tcp", "127.0.0.1:0")
+			if err == nil {
+				l.Close()
+			}
+			return err
+		},
 		"resolve a name with DNS": func() error {
 			r := net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
 				return new(net.Dialer).DialContext(ctx, "udp", t.DNS)
@@ -423,10 +432,12 @@ func TestExec(t *testing.T) {
 // process when it cannot reach its service.
 func TestResolve(t *testing.T) {
 	need(t, probe(t, "on", newTargets(t)))
-	if out := run(t, "resolve", "on", targets{}); strings.Contains(out, "127.0.0.1") || strings.Contains(out, "::1") {
+	// The output starts with the list of addresses. An error may name one too.
+	found := func(out string) bool { return strings.HasPrefix(out, "[127.") || strings.HasPrefix(out, "[::1") }
+	if out := run(t, "resolve", "on", targets{}); found(out) {
 		t.Error(out)
 	}
-	if out := run(t, "resolve", "off", targets{}); !strings.Contains(out, "127.0.0.1") && !strings.Contains(out, "::1") {
+	if out := run(t, "resolve", "off", targets{}); !found(out) {
 		t.Error("control: ", out)
 	}
 }

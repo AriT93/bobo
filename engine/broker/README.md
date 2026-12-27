@@ -48,7 +48,7 @@ The parent prepares the process, and the process calls `sandbox.Enter` before it
 | --- | --- | --- |
 | seccomp | allows about 45 system calls: memory, threads, clocks, reading and writing open files. Everything else fails with EPERM | yes |
 | `no_new_privs`, no capabilities | also for root in a container | the first |
-| Landlock | no file but the program and the time zone; TCP from ABI 4, signals and abstract sockets from ABI 6 | no |
+| Landlock | no file but the program and the time zone; plain TCP from ABI 4 (not multipath TCP), signals and abstract sockets from ABI 6 | no |
 | namespaces | user, process, network, IPC, host name | no |
 | parent death signal | the kernel ends the process with the broker | no |
 | limits | no core files, no file writes, 64 open files, private memory | no |
