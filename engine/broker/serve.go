@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -62,6 +61,9 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 		s.push(p, func(id uint64) event { return event{ipc.PageConsole, ipc.PageMessage{Page: id, ConsoleMessage: m}} })
 	}
 	c.OnGone = func(p *Page, err *PageError) {
+		s.mu.Lock()
+		delete(s.early, p)
+		s.mu.Unlock()
 		s.push(p, func(id uint64) event {
 			return event{ipc.PageGone, ipc.PageEnd{Page: id, Error: ipc.Error{Code: err.Code, Message: err.Error()}}}
 		})
@@ -90,7 +92,7 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 			}
 			defer unlock()
 		}
-		c.Client = fetch.New(fetch.Config{Jar: jar, MaxBody: docs.MaxSize(docs.PDF), Headers: http.Header{"Accept": {"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}}, UserAgent: opts.UserAgent, LocalAccess: opts.LocalAccess, AuthAttempts: 3, Authenticate: s.authenticate})
+		c.Client = fetch.New(fetch.Config{Jar: jar, MaxBody: docs.MaxSize(docs.PDF), UserAgent: opts.UserAgent, LocalAccess: opts.LocalAccess, AuthAttempts: 3, Authenticate: s.authenticate})
 	}
 	c.capture = true
 	if s.b, err = New(c); err != nil {
@@ -353,13 +355,21 @@ func asError(err error) error {
 
 type tabKey struct{}
 
+// quietKey holds the origin of a page that asks for a subresource. Such a
+// request never opens a prompt.
+type quietKey struct{}
+
 func (s *server) authenticate(ctx context.Context, origin, realm, scheme string) (string, string, bool) {
 	tab, ok := ctx.Value(tabKey{}).(uint64)
 	if !ok {
 		return "", "", false
 	}
+	page, quiet := ctx.Value(quietKey{}).(string)
+	if quiet && page != origin {
+		return "", "", false
+	}
 	var a ipc.Credentials
-	_, err := s.conn.Call(ctx, ipc.Auth, ipc.Challenge{Tab: tab, Origin: origin, Realm: realm, Scheme: scheme, Retry: fetch.AuthAttempt(ctx) > 0}, nil, &a)
+	_, err := s.conn.Call(ctx, ipc.Auth, ipc.Challenge{Quiet: quiet, Tab: tab, Origin: origin, Realm: realm, Scheme: scheme, Retry: fetch.AuthAttempt(ctx) > 0}, nil, &a)
 	return a.Username, a.Password, err == nil && !a.Cancel
 }
 

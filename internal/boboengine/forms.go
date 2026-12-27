@@ -52,21 +52,22 @@ func (s *Session) FillField(ctx context.Context, origin string, f engine.Field, 
 	return s.control(ctx, origin, f, pagejs.Fill+"(...", text)
 }
 
+// Submit sends the form and opens the answer. Capture and Snapshot wait until
+// that page has settled.
 func (s *Session) Submit(ctx context.Context, origin string, f engine.Field) error {
 	if err := s.control(ctx, origin, f, pagejs.Submit); err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.page != nil && s.token == f.Doc {
-		if n, err := s.page.Pending(ctx); err != nil {
-			return err
-		} else if n.ID != 0 {
-			_, err := s.load(ctx, follow(n), 0, "", 0)
-			return err
-		}
+	ctx, end := s.operation(ctx, 30*time.Second)
+	defer end()
+	if s.page == nil || s.token != f.Doc {
+		return nil
 	}
-	return nil
+	n, err := s.page.Pending(ctx)
+	if err == nil && n.ID != 0 {
+		_, err = s.load(ctx, follow(n), openOnly, "", 0)
+	}
+	return err
 }
 
 func (s *Session) Activate(ctx context.Context, f engine.Field, option *string) error {

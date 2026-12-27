@@ -73,6 +73,9 @@ func (s *Session) replace(p *engineproc.Page, static *engine.Page) {
 	s.last = ""
 }
 
+// openOnly makes load return no page as soon as the document has begun.
+const openOnly time.Duration = -1
+
 func (s *Session) load(ctx context.Context, a ipc.PageOpenParams, settle time.Duration, sel string, timeout time.Duration) (*engine.Page, error) {
 	start := time.Now()
 	for range 21 {
@@ -109,9 +112,15 @@ func (s *Session) load(ctx context.Context, a ipc.PageOpenParams, settle time.Du
 			return doc, nil
 		}
 		s.replace(p, nil)
+		if settle == openOnly {
+			return nil, nil
+		}
 		doc, err := s.capture(ctx, p, settle, sel, timeout)
 		if err != nil {
 			s.replace(nil, nil)
+			if ctx.Err() != nil {
+				err = context.Cause(ctx)
+			}
 			return nil, err
 		}
 		if n, err := p.Pending(ctx); err != nil {
@@ -186,6 +195,13 @@ func (s *Session) capture(ctx context.Context, p *engineproc.Page, settle time.D
 func (s *Session) Capture(ctx context.Context, settle time.Duration) (*engine.Page, error) {
 	ctx, end := s.operation(ctx, 30*time.Second)
 	defer end()
+	if s.page != nil {
+		if n, err := s.page.Pending(ctx); err != nil {
+			return nil, err
+		} else if n.ID != 0 {
+			return s.load(ctx, follow(n), settle, "", 0)
+		}
+	}
 	return s.capture(ctx, s.page, settle, "", 0)
 }
 
@@ -246,6 +262,9 @@ func waitFor(ctx context.Context, p *engineproc.Page, sel string, timeout time.D
 	defer ticker.Stop()
 	for {
 		v, err := p.Eval(ctx, "bobo", pagejs.Selector(sel))
+		if errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
+			return &engine.WaitForError{Selector: sel, Timeout: timeout}
+		}
 		if err != nil {
 			return err
 		}
@@ -323,16 +342,9 @@ func (s *Session) WaitChange(ctx context.Context, textAfter time.Time) (engine.C
 		}
 		select {
 		case <-p.Changed():
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			if s.page == p {
-				if n := p.Navigation(); n.ID != 0 {
-					if _, err := s.load(ctx, follow(n), 0, "", 0); err != nil {
-						return 0, err
-					}
-				}
-			}
-			return engine.Navigated, nil
+			return engine.Navigated, nil // Capture and Snapshot load the page
+		case <-p.Done():
+			return 0, p.Err()
 		case <-ctx.Done():
 			return 0, ctx.Err()
 		case <-ticker.C:

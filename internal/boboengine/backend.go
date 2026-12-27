@@ -176,16 +176,16 @@ func (sh *shared) local(a ipc.LocalBlock) {
 
 func (sh *shared) auth(ctx context.Context, a ipc.Challenge) ipc.Credentials {
 	sh.mu.Lock()
-	if a.Retry {
+	if a.Retry && !a.Quiet {
 		delete(sh.creds, a.Origin)
 	}
 	saved, ok := sh.creds[a.Origin]
 	clock := sh.clocks[a.Tab]
 	sh.mu.Unlock()
-	if ok {
+	if ok && !(a.Quiet && a.Retry) {
 		return saved
 	}
-	if sh.opts.Auth == nil {
+	if a.Quiet || sh.opts.Auth == nil {
 		return ipc.Credentials{Cancel: true}
 	}
 	clock.Pause()

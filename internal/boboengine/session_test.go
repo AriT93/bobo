@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -14,11 +12,7 @@ import (
 )
 
 func TestSession(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "bobo-engine")
-	cmd := exec.Command("go", "build", "-ldflags", "-X main.version=test", "-o", path, "../../cmd/bobo-engine")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatal(err, string(out))
-	}
+	path := helper(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		switch r.URL.Path {

@@ -225,6 +225,7 @@ type Challenge struct {
 	Tab                   uint64
 	Origin, Realm, Scheme string
 	Retry                 bool
+	Quiet                 bool // only a login that is known already
 }
 type Credentials struct {
 	Username, Password string

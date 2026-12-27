@@ -62,7 +62,6 @@ type Page struct {
 	ipc.PageOpened
 
 	console func(ipc.ConsoleMessage)
-	nav     ipc.PageNavigation
 	changed chan struct{}
 	done    chan struct{}
 	err     error
@@ -201,7 +200,6 @@ func (e *Engine) event(method string, params json.RawMessage) error {
 		}
 		e.mu.Lock()
 		if p := e.pages[m.Page]; p != nil {
-			p.nav = m
 			select {
 			case p.changed <- struct{}{}:
 			default:
@@ -361,15 +359,5 @@ func (p *Page) Source(ctx context.Context) ([]byte, error) {
 	return io.ReadAll(body)
 }
 
-func (p *Page) Navigation() ipc.PageNavigation {
-	p.e.mu.Lock()
-	defer p.e.mu.Unlock()
-	n := p.nav
-	p.nav = ipc.PageNavigation{}
-	select {
-	case <-p.changed:
-	default:
-	}
-	return n
-}
+// Changed tells that the page asked for a navigation. See Pending.
 func (p *Page) Changed() <-chan struct{} { return p.changed }

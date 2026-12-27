@@ -39,7 +39,8 @@ func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigat
 	stop := context.AfterFunc(ctx, p.cancel)
 	p.tab, _ = ctx.Value(tabKey{}).(uint64)
 	ctx = context.WithValue(p.ctx, tabKey{}, ctx.Value(tabKey{}))
-	req := fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true}
+	req := fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true,
+		Header: http.Header{"Accept": {"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}}}
 	if source != nil {
 		req.Origin = source.origin
 		req.InitiatorAddressSpace = source.space
@@ -49,7 +50,7 @@ func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigat
 		req.CrossSite = fetch.Site(source.url) != req.TopLevelSite
 		req.Method = n.Method
 		if n.Method == "POST" {
-			req.Header = http.Header{"Content-Type": {n.ContentType}}
+			req.Header.Set("Content-Type", n.ContentType)
 			req.Body = strings.NewReader(n.Body)
 			req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(n.Body)), nil }
 		}
@@ -266,6 +267,8 @@ func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader
 			r.Body = io.MultiReader(bytes.NewReader(start), body)
 		}
 	}
+	// The page may use the login that the user gave for its document.
+	ctx = context.WithValue(context.WithValue(ctx, tabKey{}, p.tab), quietKey{}, p.origin)
 	res, err := p.b.config.Client.Do(ctx, r)
 	if err != nil {
 		var local *fetch.LocalError
