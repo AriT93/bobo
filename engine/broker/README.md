@@ -53,6 +53,18 @@ are more than 4096, or 256 MiB. A damaged file counts as empty. A crash can lose
 the last second. Session storage ends with the tab, or earlier when memory runs
 out.
 
+## IndexedDB
+
+Each page gets a broker identity. The broker chooses the origin and checks
+connection and transaction ownership on every call. Closing the page releases
+its connections and aborts unfinished transactions. A transaction expires after
+30 seconds. Disjoint store scopes and concurrent readers can proceed together.
+
+The broker keeps eight origins in memory, up to 16 MiB each. A profile stores
+one journal per origin in indexeddb/. Each complete frame is a commit. A torn
+tail is discarded and a corrupt frame fails that origin. The broker compacts
+long journals and drops idle files over the profile limits used for storage.
+
 ## Protocol
 
 A frame is a kind (1 byte), an id (4), a length (4) and a payload. The first frame of each side is a greeting with the protocol number, the program version and, from a content process, the state of its sandbox. Both numbers must be equal.

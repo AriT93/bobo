@@ -13,6 +13,7 @@ const (
 
 // Methods.
 const (
+	IDB          = "idb"
 	StorageRead  = "storage.read"
 	StorageWrite = "storage.write"
 	StorageEvent = "storage.event"

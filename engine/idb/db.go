@@ -2,12 +2,15 @@ package idb
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"slices"
 	"strconv"
 	"sync"
 	"time"
 )
+
+var ErrQuota = errors.New("IndexedDB quota exceeded")
 
 const (
 	MaxMessage      = 2 << 20
@@ -16,10 +19,11 @@ const (
 	MaxStores       = 128
 	MaxIndexes      = 64
 	MaxRecords      = 16384
-	MaxTransactions = 32
+	MaxTransactions = 16
 	MaxConnections  = 64
 	MaxCursors      = 64
 	MaxLifetime     = 30 * time.Second
+	MaxPending      = 16 << 20
 )
 
 type Index struct {
@@ -74,9 +78,11 @@ type Row struct {
 	Value        []byte
 }
 type connection struct {
-	owner  uint64
-	name   string
-	change *uint64
+	owner    uint64
+	name     string
+	change   *uint64
+	waiting  time.Time
+	notified uint64
 }
 type transaction struct {
 	connection uint64
@@ -85,6 +91,7 @@ type transaction struct {
 	db         *Database
 	cursors    map[uint64]*cursor
 	expires    time.Time
+	pending    int
 }
 type cursor struct {
 	store, index, direction string
@@ -167,6 +174,20 @@ func (m *Manager) Do(owner uint64, r Request) Result {
 		}
 		return m.commit(c.name, next)
 	}
+	if r.Op == "put" || r.Op == "add" || r.Op == "createStore" || r.Op == "createIndex" {
+		data, err := json.Marshal(r)
+		if err != nil || len(data) > MaxMessage {
+			return failure("QuotaExceededError")
+		}
+		total := len(data)
+		for _, active := range m.transactions {
+			total += active.pending
+		}
+		if total > MaxPending {
+			return failure("QuotaExceededError")
+		}
+		t.pending += len(data)
+	}
 	return t.perform(r, m)
 }
 
@@ -186,11 +207,22 @@ func (m *Manager) open(owner uint64, r Request) Result {
 	} else if version < old {
 		return failure("VersionError")
 	}
+	for _, t := range m.transactions {
+		if t.mode == "versionchange" && m.connections[t.connection].name == name {
+			return Result{Blocked: true, Version: old}
+		}
+	}
 	if version != old {
 		blocked := false
 		for _, c := range m.connections {
 			if c.name == name {
-				c.change = &version
+				if c.waiting.IsZero() || c.notified != version {
+					c.change = &version
+					c.notified = version
+					if c.waiting.IsZero() {
+						c.waiting = time.Now()
+					}
+				}
 				blocked = true
 			}
 		}
@@ -346,6 +378,11 @@ func (m *Manager) Close(owner uint64) {
 	}
 }
 func (m *Manager) expire() {
+	for id, c := range m.connections {
+		if !c.waiting.IsZero() && time.Since(c.waiting) >= MaxLifetime {
+			m.close(id)
+		}
+	}
 	for id, t := range m.transactions {
 		if time.Now().After(t.expires) {
 			m.end(id)
@@ -367,7 +404,16 @@ func (t *transaction) perform(r Request, m *Manager) Result {
 		if t.mode != "versionchange" {
 			return failure("InvalidStateError")
 		}
-		return t.alter(r)
+		previous := t.db
+		t.db = copyDB(previous)
+		result := t.alter(r)
+		if result.Error != "" || t.db.size() > MaxOrigin {
+			t.db = previous
+			if result.Error == "" {
+				return failure("QuotaExceededError")
+			}
+		}
+		return result
 	}
 	s := t.db.Stores[r.Store]
 	if s == nil {
@@ -421,6 +467,9 @@ func (t *transaction) alter(r Request) Result {
 		if len(t.db.Stores) >= MaxStores {
 			return failure("QuotaExceededError")
 		}
+		if len(r.Schema.KeyPath) > 128 || len(r.Schema.KeyPath) > 1 && !r.Schema.Compound {
+			return failure("DataError")
+		}
 		r.Schema.Name = r.Store
 		r.Schema.Indexes = map[string]Index{}
 		t.db.Stores[r.Store] = &Store{Schema: r.Schema, Next: 1, Records: map[string]Record{}}
@@ -445,6 +494,9 @@ func (t *transaction) alter(r Request) Result {
 			}
 			if len(s.Schema.Indexes) >= MaxIndexes {
 				return failure("QuotaExceededError")
+			}
+			if len(r.Definition.KeyPath) > 128 || r.Definition.Compound && r.Definition.MultiEntry {
+				return failure("DataError")
 			}
 			r.Definition.Name = r.Index
 			next.Schema.Indexes[r.Index] = r.Definition

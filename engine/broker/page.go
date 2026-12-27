@@ -25,6 +25,8 @@ import (
 
 // Page is a document with its content process.
 type Page struct {
+	dbID    uint64
+	dbBusy  atomic.Bool
 	static  bool
 	source  []byte
 	headers map[string]string
@@ -88,6 +90,7 @@ func (p *Page) Err() error {
 func (p *Page) Close() {
 	if p.static {
 		p.cancel()
+		p.b.databases.close(p)
 		p.b.storage.unregister(p)
 		p.b.forget(p)
 		return
@@ -152,6 +155,7 @@ func (p *Page) start(ctx context.Context) error {
 		p.finish(nil, "")
 	default:
 		p.sandbox = clean(d.Sandbox)
+		p.dbID = p.b.databases.next.Add(1)
 		p.b.storage.register(p)
 		go p.run()
 		go p.send()
@@ -199,6 +203,7 @@ func (p *Page) finish(err error, other string) {
 	p.proc.Kill()
 	p.fail(p.diagnose(p.proc.Wait(), other))
 	p.cancel()
+	p.b.databases.close(p)
 	p.b.storage.unregister(p)
 	p.b.forget(p)
 	close(p.done)
@@ -378,6 +383,8 @@ func (p *Page) event(method string, params json.RawMessage) error {
 
 func (p *Page) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
 	switch method {
+	case ipc.IDB:
+		return p.databaseRequest(params, body)
 	case ipc.StorageRead, ipc.StorageWrite:
 		return p.storageRequest(method, params, body)
 	case ipc.Fetch:
