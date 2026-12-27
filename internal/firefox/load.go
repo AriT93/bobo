@@ -142,6 +142,9 @@ func (t *tab) load(ctx context.Context, address string, timeout, settle time.Dur
 		settled = a.settle(run, settle)
 		a.scroll(run)
 	}
+	if err := a.insecureForm(run); err != nil {
+		return nil, err
+	}
 	return a.capture(ctx, start, settled, false, true)
 }
 
@@ -235,6 +238,9 @@ func (t *tab) Snapshot(ctx context.Context, timeout, settle time.Duration) (*eng
 			client := a.action >= 0 && a.generation == a.action && a.actionURL != a.url
 			a.action = -1
 			t.host.mu.Unlock()
+			if err := a.insecureForm(run); err != nil {
+				return nil, err
+			}
 			return a.capture(ctx, start, settled, client, false)
 		}
 		if !delay(run, 25*time.Millisecond) {

@@ -37,6 +37,14 @@ Firefox uses WebDriver BiDi. When Firefox denies an EPUB, PDF or image
 download, bobo requests the same URL a second time with the original cookies
 and authorization. The second GET refuses redirects. One-time links can fail.
 
+Neither engine sends a form from an https page to a plain http address,
+except one on this computer. Firefox reports `form not sent: the page is
+secure but the form is not`. Chrome shows its "Form is not secure" page.
+
+bobo turns off the Firefox dialogs that would stall a load. Firefox does not
+offer client certificates from the system store, and `window.print` does
+nothing. A page that reloads the result of a form does not send it again.
+
 Firefox checks the target connection's address space for fetch, WebSocket,
 image and iframe requests. This includes a public DNS name that resolves
 to loopback. Firefox's check can allow a request when a local parent frames

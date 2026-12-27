@@ -96,4 +96,9 @@ user_pref("browser.download.open_pdf_attachments_inline", true);
 user_pref("browser.link.open_newwindow", 3);
 user_pref("browser.link.open_newwindow.restriction", 0);
 user_pref("dom.disable_open_during_load", false);
+// These open dialogs that BiDi does not report, so a load would wait forever.
+// bobo refuses insecure forms itself.
+user_pref("security.warn_submit_secure_to_insecure", false);
+user_pref("security.osclientcerts.autoload", false);
+user_pref("print.enabled", false);
 `

@@ -238,6 +238,14 @@ func (t *tab) block(n bidi.NetworkEvent, main bool) bool {
 		return true
 	}
 	origin, space := t.initiator(n, main)
+	if t.insecurePost(n, origin) {
+		if main {
+			t.failure = errInsecureForm
+			t.loading = false
+			t.signal()
+		}
+		return true
+	}
 	direct := main && t.direct && n.RedirectCount == 0 && dest == t.directOrigin
 	if main {
 		t.direct = false
@@ -267,6 +275,18 @@ func (t *tab) block(n bidi.NetworkEvent, main bool) bool {
 		t.emit(engine.EventLocalAccess, origin, nil)
 	}
 	return true
+}
+
+// A navigation that is not a GET carries a form, also after a 307 redirect.
+func (t *tab) insecurePost(n bidi.NetworkEvent, origin string) bool {
+	if n.Navigation == "" || n.Request.Method == "GET" || n.Request.Method == "HEAD" {
+		return false
+	}
+	if t.parent != nil && origin == "" {
+		origin = t.parent.origin
+	}
+	return engine.Scheme(origin) == "https" && engine.Scheme(n.Request.URL) == "http" &&
+		addressSpace(n.Request.URL) != fetch.AddressLoopback
 }
 
 func (t *tab) resume(n bidi.NetworkEvent, main bool) {

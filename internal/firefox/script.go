@@ -12,7 +12,47 @@ import (
 	"github.com/AriT93/bobo/internal/engine/pagejs"
 )
 
-const preloadScript = "() => {" + pagejs.Instrumentation + "}"
+const preloadScript = "() => {" + pagejs.Instrumentation + formGuard + "}"
+
+// Like Chrome, a secure document may not send a form over plain HTTP, except
+// to this computer. network.go also refuses the POSTs that get past this.
+const formGuard = `
+const insecure = (form, button) => {
+  const attr = name => button && button.getAttribute("form" + name) || form.getAttribute(name) || "";
+  if (!self.origin.startsWith("https:") || attr("method").toLowerCase() === "dialog") return false;
+  let to;
+  try { to = new URL(attr("action") || document.URL, document.baseURI); } catch { return false; }
+  const host = to.hostname;
+  return to.protocol === "http:" && host !== "localhost" && !host.endsWith(".localhost") &&
+    host !== "[::1]" && !/^127[.][0-9.]+$/.test(host);
+};
+addEventListener("submit", e => {
+  if (!e.defaultPrevented && insecure(e.target, e.submitter)) {
+    e.preventDefault();
+    window.__boboInsecureForm = true;
+  }
+});
+const send = HTMLFormElement.prototype.submit;
+HTMLFormElement.prototype.submit = function () {
+  if (insecure(this)) window.__boboInsecureForm = true;
+  else send.call(this);
+};
+`
+
+var errInsecureForm = errors.New("form not sent: the page is secure but the form is not")
+
+// insecureForm reports and clears a form refused since the last call.
+func (t *tab) insecureForm(ctx context.Context) error {
+	var marked bool
+	_ = t.value(ctx, "(()=>{const m=window.__boboInsecureForm===true;window.__boboInsecureForm=false;return m})()", &marked)
+	t.host.mu.Lock()
+	defer t.host.mu.Unlock()
+	if marked || t.failure == errInsecureForm {
+		t.failure = nil
+		return errInsecureForm
+	}
+	return nil
+}
 
 func (t *tab) evaluate(ctx context.Context, expr string, activation bool) (json.RawMessage, error) {
 	r, err := t.Evaluate(ctx, bidi.Evaluation{
@@ -86,6 +126,9 @@ func (t *tab) control(ctx context.Context, expr string, action bool) error {
 	t.host.mu.Lock()
 	a := t.active()
 	t.private.Store(true)
+	if a.failure == errInsecureForm {
+		a.failure = nil
+	}
 	if action {
 		t.acted = true
 		a.action = a.generation
