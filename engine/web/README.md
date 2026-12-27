@@ -125,5 +125,5 @@ response for requests, whatever happens here. It does not know `meta` policies.
 - A URL imported as both JavaScript and JSON fails.
 - Lines of inline scripts count from the start of the script.
 - The `nonce` attribute is not hidden.
-- Storage ends with the page.
+- With no storage host, storage ends with the page.
 - `Realm.Secure` is always true.

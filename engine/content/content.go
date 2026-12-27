@@ -170,6 +170,8 @@ func (p *page) watch(l Limits) {
 
 func (p *page) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
 	switch method {
+	case ipc.StorageEvent:
+		return nil, nil, p.storageEvent(ctx, params, body)
 	case ipc.Ping:
 		return nil, nil, nil
 	case ipc.Load:

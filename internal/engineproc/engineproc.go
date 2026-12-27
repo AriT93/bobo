@@ -361,3 +361,9 @@ func (p *Page) Source(ctx context.Context) ([]byte, error) {
 
 // Changed tells that the page asked for a navigation. See Pending.
 func (p *Page) Changed() <-chan struct{} { return p.changed }
+
+func (e *Engine) CloseTab(id uint64) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	e.conn.Call(ctx, ipc.TabClose, id, nil, nil)
+}

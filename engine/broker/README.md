@@ -36,6 +36,20 @@ A request with `keepalive`, as `sendBeacon` makes it, goes on when its page is g
 
 A navigation is checked: GET without a body, or POST with a body of at most 128 KiB in one of the three content types of a form, 20 a second after 100.
 
+## Storage
+
+The broker owns local storage by origin and session storage by tab and origin.
+The first getter reads a snapshot. Writes take effect in broker order, so the
+last write wins. A writer that missed a revision reads a new snapshot. Other
+pages of the origin receive local changes in order as storage events. A page
+that cannot keep up with its queue of 16 changes ends.
+
+Each area holds up to 5 MiB of keys and values, 4096 keys and 64 KiB per key.
+All areas together hold 32 MiB, across at most 512 areas. One write is at most
+8 MiB on the wire. Only a profile writes to disk. The broker replaces
+storage.json at most once a second and flushes on close. A crash can lose
+recent changes. Session storage ends with the tab.
+
 ## Protocol
 
 A frame is a kind (1 byte), an id (4), a length (4) and a payload. The first frame of each side is a greeting with the protocol number, the program version and, from a content process, the state of its sandbox. Both numbers must be equal.

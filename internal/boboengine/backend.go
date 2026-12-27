@@ -145,8 +145,11 @@ func (s *Session) Close() {
 			delete(s.host.roots, s)
 			s.host.mu.Unlock()
 		}
-	} else if s.page != nil {
-		s.page.Close(context.Background())
+	} else {
+		if s.page != nil {
+			s.page.Close(context.Background())
+		}
+		s.proc.CloseTab(s.id)
 	}
 	s.page = nil
 	s.static = nil

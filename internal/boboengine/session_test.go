@@ -24,6 +24,8 @@ func TestSession(t *testing.T) {
 				t.Error("wrong form or agent")
 			}
 			w.Write([]byte("<title>sent</title>"))
+		case "/storage":
+			w.Write([]byte(`<script>document.title=(localStorage.k||"empty")+":"+(sessionStorage.k||"empty");localStorage.k="local";sessionStorage.k="tab"</script>`))
 		case "/text":
 			w.Header().Set("Content-Type", "text/plain")
 			w.Write([]byte("hello <world>"))
@@ -67,11 +69,20 @@ func TestSession(t *testing.T) {
 	if err != nil || p.Title != "sent" {
 		t.Fatal(p, err)
 	}
+	if p := load(s, "/storage"); p.Title != "empty:empty" {
+		t.Fatal(p.Title)
+	}
+	if p := load(s, "/storage"); p.Title != "local:tab" {
+		t.Fatal(p.Title)
+	}
 	tab, err := s.NewTab(2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p := load(tab, "/cookie"); p.Title != "saved=yes" {
+		t.Fatal(p.Title)
+	}
+	if p := load(tab, "/storage"); p.Title != "local:empty" {
 		t.Fatal(p.Title)
 	}
 	tab.Close()
@@ -97,7 +108,11 @@ func TestSession(t *testing.T) {
 		}
 		session.Close()
 	}
-	if p := load(start(), "/cookie"); p.Title != "saved=yes" {
+	reopened := start()
+	if p := load(reopened, "/storage"); p.Title != "local:empty" {
+		t.Fatal(p.Title)
+	}
+	if p := load(reopened, "/cookie"); p.Title != "saved=yes" {
 		t.Fatal(p.Title)
 	}
 }

@@ -13,6 +13,10 @@ const (
 
 // Methods.
 const (
+	StorageRead  = "storage.read"
+	StorageWrite = "storage.write"
+	StorageEvent = "storage.event"
+	TabClose     = "tab.close"
 	Ready        = "ready"
 	PagePending  = "page.pending"
 	PageSource   = "page.source"
@@ -298,3 +302,5 @@ type PageDocumentParams struct {
 	Page    uint64
 	Scripts bool
 }
+
+type StorageParams struct{ Session bool }

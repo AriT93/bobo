@@ -70,3 +70,15 @@ func StateBase() (string, error) {
 	}
 	return filepath.Join(base, "bobo"), nil
 }
+
+// CheckFile refuses links and files that are not private to this user.
+func CheckFile(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+		return fmt.Errorf("unsafe profile file")
+	}
+	return checkOwner(info, "profile file")
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/sandbox"
+	"github.com/AriT93/bobo/engine/storage"
 	"github.com/AriT93/bobo/engine/url"
 )
 
@@ -49,6 +50,8 @@ type Page struct {
 	stderr  tail
 	done    chan struct{} // closed when the process has ended
 
+	changes     chan storage.Change
+	storing     atomic.Bool
 	navigations bucket // used by the reading loop only
 	sockets     sockets
 
@@ -85,6 +88,7 @@ func (p *Page) Err() error {
 func (p *Page) Close() {
 	if p.static {
 		p.cancel()
+		p.b.storage.unregister(p)
 		p.b.forget(p)
 		return
 	}
@@ -148,6 +152,7 @@ func (p *Page) start(ctx context.Context) error {
 		p.finish(nil, "")
 	default:
 		p.sandbox = clean(d.Sandbox)
+		p.b.storage.register(p)
 		go p.run()
 		go p.send()
 		return nil
@@ -194,6 +199,7 @@ func (p *Page) finish(err error, other string) {
 	p.proc.Kill()
 	p.fail(p.diagnose(p.proc.Wait(), other))
 	p.cancel()
+	p.b.storage.unregister(p)
 	p.b.forget(p)
 	close(p.done)
 }
@@ -367,6 +373,8 @@ func (p *Page) event(method string, params json.RawMessage) error {
 
 func (p *Page) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
 	switch method {
+	case ipc.StorageRead, ipc.StorageWrite:
+		return p.storageRequest(method, params, body)
 	case ipc.Fetch:
 		return p.fetch(ctx, params, body)
 	case ipc.SocketOpen:

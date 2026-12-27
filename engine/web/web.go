@@ -83,10 +83,10 @@ type Options struct {
 
 // Limits of a page that do not depend on the options.
 const (
-	maxScript  = 16 << 20 // bytes of an external script
-	maxWrites  = 21       // document.write inside each other
-	maxStorage = 5 << 20  // bytes of a storage area
-	maxEvents  = 200      // dispatches inside each other
+	maxScript = 16 << 20 // bytes of an external script
+	maxWrites = 21       // document.write inside each other
+
+	maxEvents = 200 // dispatches inside each other
 )
 
 // Page is a document with its window and event loop.

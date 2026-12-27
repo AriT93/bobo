@@ -35,7 +35,9 @@ there is no Windows helper. Try `bobo -engine bobo -dump https://example.com/` o
 process. The broker handles requests, cookies and local access checks.
 See [the process design](../engine/broker/README.md).
 
-Tabs share cookies. `-profile default` uses `$XDG_STATE_HOME/bobo/bobo-profile`.
+Tabs share cookies and local storage. Session storage follows one tab through
+navigations. `-profile default` uses `$XDG_STATE_HOME/bobo/bobo-profile`.
+The profile keeps cookies and local storage between runs.
 The warm server starts a private broker for each session. HTTP Basic and
 Digest work. Visible sign-in, SSO, popups and Chrome profiles are unsupported.
 The engine has limited layout and web APIs. See [web support](../engine/web/README.md).

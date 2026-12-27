@@ -54,6 +54,7 @@ func def[T int | int64 | time.Duration](p *T, v T) {
 // Config configures a Broker.
 type Config struct {
 	capture bool
+	profile string
 	Version string
 	// Program and Args start a content process. The default is this program with
 	// the argument "content".
@@ -103,7 +104,8 @@ func (e *PageError) Error() string {
 
 // Broker runs pages.
 type Broker struct {
-	config Config
+	storage *store
+	config  Config
 
 	mu     sync.Mutex
 	pages  map[*Page]bool
@@ -129,6 +131,11 @@ func New(c Config) (*Broker, error) {
 		c.Client = fetch.New(fetch.Config{Private: true, UserAgent: engine.UserAgent})
 	}
 	b := &Broker{config: c, pages: map[*Page]bool{}, keep: make(chan struct{}, allKeepalives), socket: make(chan struct{}, allSockets)}
+	var err error
+	b.storage, err = newStore(c.profile)
+	if err != nil {
+		return nil, err
+	}
 	b.ctx, b.cancel = context.WithCancel(context.Background())
 	return b, nil
 }
@@ -182,6 +189,7 @@ func (b *Broker) forget(p *Page) {
 // Close ends all pages and waits for their processes.
 func (b *Broker) Close() {
 	defer b.cancel()
+	defer b.storage.close()
 	b.mu.Lock()
 	b.closed = true
 	var pages []*Page

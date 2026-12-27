@@ -7674,8 +7674,20 @@ func init() {
 		{Name: "crossOriginIsolated", Get: bind.Method(classWindow, "crossOriginIsolated", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
 			return bind.ToBoolean(c, self.CrossOriginIsolated())
 		})},
-		{Name: "sessionStorage", Get: bind.Method(classWindow, "sessionStorage", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return toStorage(c, self.SessionStorage()) })},
-		{Name: "localStorage", Get: bind.Method(classWindow, "localStorage", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) { return toStorage(c, self.LocalStorage()) })},
+		{Name: "sessionStorage", Get: bind.Method(classWindow, "sessionStorage", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
+			x, err := self.SessionStorage()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toStorage(c, x)
+		})},
+		{Name: "localStorage", Get: bind.Method(classWindow, "localStorage", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
+			x, err := self.LocalStorage()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toStorage(c, x)
+		})},
 		{Name: "close", Length: 0, Call: bind.Method(classWindow, "close", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
 			return js.Value{}, self.Close()
 		})},
