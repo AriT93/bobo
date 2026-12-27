@@ -133,13 +133,28 @@ again at the next question about the layout.
 
 ## Images
 
-Images are not downloaded, since a terminal browser shows few of them and can
+By default images are not downloaded, since a terminal browser shows few of them and can
 ask for those. An `img` with an address that the policy allows gets `load`, is
 `complete`, and says that its natural size is that of its `width` and `height`
 attributes, or 1 by 1. Pages that wait for images or load them late go on
 that way. An `img` with a bad address gets `error`. The layout uses the
 attributes and `aspect-ratio` for the size. A page that measures images without
 these attributes gets wrong numbers.
+
+With `Options.AllowHeavyResources`, the page selects a source from `picture`,
+`srcset`, `sizes` and `src`. It fetches the image and reads its dimensions
+in the content process. PNG, JPEG, GIF, WebP, BMP, ICO and SVG are supported.
+Layout uses the natural size adjusted for pixel density. An eager image delays
+the window load event. A lazy one waits for the viewport. Changing the source
+cancels the previous request and rejects its pending `decode()` promises.
+
+The page checks the header and waits for the body to finish. It can miss
+damage in the pixel data. SVG uses the root dimensions and viewBox, with a
+depth limit of 64 and no DTD. Source sizes support simple lengths and media
+conditions. The page allows 1000 requests, six at once per process, each up to
+4 MiB and ten seconds. Dimensions are limited to 65535 per side and 100 million
+pixels. The page also requests up to 32 font and video resources and releases
+their bodies at the headers.
 
 ## Limits
 

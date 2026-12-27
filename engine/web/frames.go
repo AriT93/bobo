@@ -72,10 +72,12 @@ type OpenWindow struct {
 
 // agent is what the pages of a process share.
 type agent struct {
-	first   *Page
-	windows map[*js.Realm]*Window
-	frames  map[uint64]*Frame
-	ports   uint32 // number of the last channel
+	first        *Page
+	activeImages int
+	imageQueue   []*imageLoad
+	windows      map[*js.Realm]*Window
+	frames       map[uint64]*Frame
+	ports        uint32 // number of the last channel
 }
 
 func newAgent(p *Page) *agent {

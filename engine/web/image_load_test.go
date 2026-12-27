@@ -1,0 +1,141 @@
+package web
+
+import (
+	"bytes"
+	"context"
+	stdimage "image"
+	"image/png"
+	"strings"
+	"testing"
+	"time"
+)
+
+const imageBase = "https://a.test/dir/"
+
+func imageFile(t *testing.T) string {
+	var b bytes.Buffer
+	if err := png.Encode(&b, stdimage.NewRGBA(stdimage.Rect(0, 0, 120, 60))); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
+func TestImageLoads(t *testing.T) {
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t), imageBase + "b": imageFile(t)}}
+	o := laidOut
+	o.heavy = true
+	p := open(t, h, `<!doctype html><picture><source media="(min-width: 700px)" srcset="a 400w, b 800w" sizes="50vw">
+ <img id=i src=missing crossorigin=anonymous referrerpolicy=no-referrer onload="log('image')"></picture>
+ <script>onload=()=>log('window'); i.decode().then(()=>log('decoded'))</script>`, o).settle()
+	if got := p.eval(`[i.complete,i.naturalWidth,i.naturalHeight,i.width,i.height,i.currentSrc].join()`); got != "true,120,60,120,60,"+imageBase+"a" {
+		t.Error(got)
+	}
+	if got := h.take(); got != "image\ndecoded\nwindow" {
+		t.Error(got)
+	}
+	h.mu.Lock()
+	if len(h.asks) != 1 || h.asks[0].Mode != "cors" || h.asks[0].Credentials != "same-origin" || h.asks[0].ReferrerPolicy != "no-referrer" {
+		t.Error(h.asks)
+	}
+	h.mu.Unlock()
+	p.eval(`i.parentNode.firstChild.media="(max-width: 1px)"`)
+	p.settle()
+	if got := p.eval(`[i.complete,i.naturalWidth,i.currentSrc].join()`); got != "true,0,"+imageBase+"missing" {
+		t.Error(got)
+	}
+}
+
+func TestImageCancellation(t *testing.T) {
+	h := &host{files: map[string]string{imageBase + "last": imageFile(t)}, wait: map[string]chan struct{}{imageBase + "slow": make(chan struct{})}}
+	p := open(t, h, `<img id=i src=slow onload="log('loaded')" onerror="log('error')"><script>i.decode().catch(e=>log(e.name))</script>`, options_{heavy: true})
+	deadline := time.Now().Add(time.Minute)
+	for {
+		h.mu.Lock()
+		started := len(h.asks) > 0
+		h.mu.Unlock()
+		if started {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("missing request")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	p.eval(`for(let j=0;j<5000;j++)i.src="x"+j; i.src="last"`)
+	p.settle()
+	if got := h.take(); got != "EncodingError\nloaded" {
+		t.Error(got)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.asks) != 2 || h.asks[1].URL != imageBase+"last" {
+		t.Error(len(h.asks))
+	}
+}
+
+func TestImageLimit(t *testing.T) {
+	h := &host{}
+	p := open(t, h, strings.Repeat("<img src=missing>", 2000), options_{heavy: true}).settle()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.asks) != maxImages {
+		t.Error(len(h.asks))
+	}
+	if got := p.eval(`Array.from(document.images).every(i=>i.complete)`); got != "true" {
+		t.Error(got)
+	}
+}
+
+type endlessImage struct{ read int }
+
+func (b *endlessImage) Read(p []byte) (int, error) { b.read += len(p); return len(p), nil }
+func (*endlessImage) Close() error                 { return nil }
+
+type imageHost struct {
+	host
+	body *endlessImage
+}
+
+func (h *imageHost) Fetch(context.Context, Request) (*Response, error) {
+	return &Response{Status: 200, Body: h.body}, nil
+}
+
+func TestImageEndless(t *testing.T) {
+	h := &imageHost{body: &endlessImage{}}
+	w := Window{host: h}
+	_, _, err := w.get(context.Background(), Request{Destination: "image"}, maxImageBytes)
+	if err == nil || h.body.read != maxImageBytes+1 {
+		t.Fatal(err, h.body.read)
+	}
+}
+
+func TestImageLazy(t *testing.T) {
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t)}}
+	o := laidOut
+	o.heavy = true
+	p := open(t, h, `<!doctype html><div style="height:3000px"></div><img id=i src=a loading=lazy onload="log('image')"><script>onload=()=>log('window')</script>`, o).settle()
+	if got := h.take(); got != "window" {
+		t.Error(got)
+	}
+	if got := p.eval(`i.complete`); got != "false" {
+		t.Error(got)
+	}
+	p.eval(`window.scrollTo(0,3000)`)
+	p.settle()
+	if got := h.take(); got != "image" {
+		t.Error(got)
+	}
+}
+
+func TestImagePolicy(t *testing.T) {
+	h := &host{}
+	p := open(t, h, `<img id=i src=a onerror="log('broken')">`, options_{heavy: true, policies: []string{"img-src 'none'"}}).settle()
+	if got := p.eval(`[i.complete,i.naturalWidth].join()`); got != "true,0" {
+		t.Error(got)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.asks) != 0 {
+		t.Error(h.asks)
+	}
+}

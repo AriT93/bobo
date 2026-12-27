@@ -22,6 +22,9 @@ func (w *Window) hook(d *dom.Document) {
 		Moved:        w.moved,
 		Attribute:    w.attribute,
 		Children: func(n *dom.Node) {
+			if w.page.opt.AllowHeavyResources && n.Is(atom.Picture) {
+				w.pictureChanged(n)
+			}
 			if !w.parsing {
 				w.prepare(n, nil)
 			}
@@ -48,6 +51,9 @@ func (w *Window) hook(d *dom.Document) {
 }
 
 func (w *Window) watch(n *dom.Node) bool {
+	if w.page.opt.AllowHeavyResources && (n.Is(atom.Img) || n.Is(atom.Video)) {
+		return true
+	}
 	if n.NamespaceURI == dom.HTML && (n.DataAtom == atom.Script || n.DataAtom == atom.Meta || n.DataAtom == atom.Style || n.DataAtom == atom.Link || n.DataAtom == atom.Iframe || n.DataAtom == atom.Frame || strings.Contains(n.Data, "-") || n.HasAttributeNS("", "is")) || n.HasAttributeNS("", "nonce") {
 		return true
 	}
@@ -76,6 +82,10 @@ func (w *Window) connected(list []*dom.Node) {
 			continue
 		case isFrame(n):
 			w.addFrame(n)
+		case w.page.opt.AllowHeavyResources && n.Is(atom.Img):
+			w.loadImage(n)
+		case w.page.opt.AllowHeavyResources && n.Is(atom.Video):
+			w.video(n)
 		}
 		if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.def != nil {
 			w.callback(b.base(), "connectedCallback")
@@ -133,7 +143,11 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 		w.attributeHandler(n, name[2:], value)
 	case isSheetOwner(n):
 		w.sheetAttribute(n, name, value)
-	case n.Is(atom.Img) && (name == "src" || name == "srcset"):
+	case w.page.opt.AllowHeavyResources && n.Is(atom.Source) && n.Parent != nil && n.Parent.Is(atom.Picture):
+		w.pictureChanged(n.Parent)
+	case w.page.opt.AllowHeavyResources && n.Is(atom.Video) && name == "src" && n.Connected():
+		w.video(n)
+	case n.Is(atom.Img) && (name == "src" || name == "srcset" || w.page.opt.AllowHeavyResources && (name == "sizes" || name == "loading" || name == "crossorigin" || name == "referrerpolicy")):
 		w.loadImage(n)
 	case isFrame(n):
 		w.frameAttribute(n, name, value)

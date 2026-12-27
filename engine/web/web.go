@@ -72,9 +72,10 @@ type Navigation struct {
 
 // Options configure a page.
 type Options struct {
-	Host Host
-	JS   js.Options // Loader, OnError and OnRejection are set by New
-	Loop js.LoopOptions
+	AllowHeavyResources bool
+	Host                Host
+	JS                  js.Options // Loader, OnError and OnRejection are set by New
+	Loop                js.LoopOptions
 	// Setup adds to the realm before the first script. It may be nil.
 	Setup func(*Page) error
 	// Layout makes the layout of a document, as Rendered does. Without it

@@ -14,7 +14,7 @@ import (
 
 // observe asks for a frame if something watches the layout.
 func (w *Window) observe() {
-	if len(w.crossings)+len(w.sizes) > 0 {
+	if len(w.crossings)+len(w.sizes)+len(w.images.lazy) > 0 {
 		w.loop.RequestRender()
 	}
 }

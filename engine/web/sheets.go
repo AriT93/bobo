@@ -384,6 +384,9 @@ func (s *styleSheet) compile() {
 
 // wants fetches the imports of s. chain has the addresses around it.
 func (l *sheetLoad) wants(s *styleSheet, chain []string) {
+	if l.w.page.opt.AllowHeavyResources && !s.disabled {
+		l.w.fonts(s)
+	}
 	for _, im := range s.s.Imports {
 		l.fetchImport(s, im, chain)
 	}

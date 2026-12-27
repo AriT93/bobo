@@ -9,19 +9,22 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// Images are not downloaded: a terminal browser asks for those it shows. An
+// By default images are not downloaded: a terminal browser asks for those it shows. An
 // image with an address that the policy allows counts as loaded, so that pages
 // that wait for it go on, and has the size of its attributes. One without gets
 // an error.
 
 // image is the state of an img element.
 type image struct {
-	url    string
-	done   bool // load or error was fired
-	broken bool
+	url           string
+	width, height uint32
+	pending       bool
+	decodes       []*idl.Promise[idl.Undefined]
+	done          bool // load or error was fired
+	broken        bool
 }
 
-// source is the address of the image. Without src it is the first of srcset.
+// imageSource is the address of a blocked image. Without src it is the first of srcset.
 func imageSource(n *dom.Node) string {
 	if v := getAttr(n, "src"); v != "" {
 		return v
@@ -39,6 +42,10 @@ func (w *Window) loadImage(n *dom.Node) {
 		return
 	}
 	o := w.obj(n).(*node)
+	if w.page.opt.AllowHeavyResources {
+		w.updateImage(o)
+		return
+	}
 	src := imageSource(n)
 	if src == "" && !n.HasAttributeNS("", "src") {
 		o.image = nil
@@ -72,12 +79,23 @@ func (n *node) natural(name string) uint32 {
 	if n.image == nil || !n.image.done || n.image.broken {
 		return 0
 	}
+	if n.w.page.opt.AllowHeavyResources {
+		if name == "width" {
+			return n.image.width
+		}
+		return n.image.height
+	}
 	return max(n.size(name), 1)
 }
 
 func (n *node) NaturalWidth() uint32  { return n.natural("width") }
 func (n *node) NaturalHeight() uint32 { return n.natural("height") }
-func (n *node) Complete() bool        { return n.image == nil || n.image.done }
+func (n *node) Complete() bool {
+	if n.w.page.opt.AllowHeavyResources && !n.n.HasAttributeNS("", "srcset") && n.attr("src") == "" && (n.n.Parent == nil || !n.n.Parent.Is(atom.Picture)) {
+		return true
+	}
+	return n.image == nil || n.image.done
+}
 func (n *node) CurrentSrc() string {
 	if n.image == nil {
 		return ""
@@ -85,6 +103,11 @@ func (n *node) CurrentSrc() string {
 	return n.image.url
 }
 func (n *node) Decode() (*idl.Promise[idl.Undefined], error) {
+	if n.image != nil && n.image.pending {
+		p := &idl.Promise[idl.Undefined]{}
+		n.image.decodes = append(n.image.decodes, p)
+		return p, nil
+	}
 	if n.image == nil || n.image.broken {
 		return bind.Rejected[idl.Undefined](nil, idl.NewDOMException("EncodingError", "there is no image"))
 	}
@@ -105,6 +128,9 @@ func (n *node) shown(name string) uint32 {
 			}
 			return uint32(whole(r.height))
 		}
+	}
+	if n.w.page.opt.AllowHeavyResources && !n.n.HasAttributeNS("", name) {
+		return n.natural(name)
 	}
 	return n.size(name)
 }
