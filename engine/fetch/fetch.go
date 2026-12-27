@@ -70,11 +70,14 @@ type Request struct {
 	Origin         string
 	// InitiatorAddressSpace comes from the document's Response.AddressSpace.
 	InitiatorAddressSpace AddressSpace
-	TopLevelSite          string
-	CrossSite             bool
-	SecureContext         bool
-	UpgradeInsecure       bool
-	AllowFile             bool
+	// Embedders are the documents around a frame that navigates. The local
+	// network rule holds for each of them too.
+	Embedders       []Embedder
+	TopLevelSite    string
+	CrossSite       bool
+	SecureContext   bool
+	UpgradeInsecure bool
+	AllowFile       bool
 	// GuardRedirects holds redirects from a non-local server to the local
 	// network rule, also on browser loads: the redirecting origin needs a
 	// LocalAccess grant.
@@ -93,6 +96,12 @@ type Request struct {
 	pinned          AddressSpace // where this hop was sent
 	guardSpace      AddressSpace
 	guard           string // origin of the last guarded redirect
+}
+
+// Embedder is a document around a frame.
+type Embedder struct {
+	Origin string
+	Space  AddressSpace
 }
 
 // Response owns Body. Close it even when the status is an HTTP error.
@@ -282,7 +291,7 @@ func (r *Request) credentials() bool {
 }
 
 func (r *Request) cookies() CookieContext {
-	return CookieContext{TopLevelSite: r.TopLevelSite, CrossSite: r.CrossSite || r.Origin == "null", Navigation: r.Mode == Navigate, Method: r.Method}
+	return CookieContext{TopLevelSite: r.TopLevelSite, CrossSite: r.CrossSite || r.Origin == "null", Navigation: r.Mode == Navigate && r.Destination != "iframe", Method: r.Method}
 }
 
 // Jar returns this client's cookie jar, including its private session jar.
