@@ -187,7 +187,9 @@ func TestLinear(t *testing.T) {
 	}
 	small, large := 1<<15, 1<<18
 	if raceEnabled {
-		small, large = 1<<12, 1<<15
+		// The fixed prefixes have up to 3600 bytes. They must not be most of
+		// the small input.
+		small, large = 1<<13, 1<<15
 	}
 	for name, input := range cases {
 		measure := func(n int) time.Duration {
