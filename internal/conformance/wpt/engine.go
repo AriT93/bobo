@@ -1,6 +1,7 @@
 package wpt
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -8,7 +9,27 @@ import (
 	"github.com/AriT93/bobo/engine/html"
 )
 
-func runBobo(t datTest, bytewise, scripted bool) (string, error) {
+// runEngine parses one test with engine/html, whole and one byte at a time,
+// which must give the same tree. It runs the scripts of the scripted_ files.
+func runEngine(file string, t datTest) (got string, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("parser panic: %v", p)
+		}
+	}()
+	scripted := strings.HasPrefix(file, "scripted_")
+	got, err = parseEngine(t, false, scripted)
+	if err != nil {
+		return "", err
+	}
+	bytewise, err := parseEngine(t, true, scripted)
+	if err == nil && bytewise != got {
+		err = fmt.Errorf("fed one byte at a time: got %q, whole %q", bytewise, got)
+	}
+	return got, err
+}
+
+func parseEngine(t datTest, bytewise, scripted bool) (string, error) {
 	opts := html.Options{Scripting: t.scripting}
 	p := html.NewParser(opts)
 	if t.context != "" {
@@ -57,10 +78,10 @@ func runBobo(t datTest, bytewise, scripted bool) (string, error) {
 	if t.context != "" {
 		root = p.Fragment()
 	}
-	return dumpBobo(root), nil
+	return dumpEngine(root), nil
 }
 
-func dumpBobo(root *dom.Node) string {
+func dumpEngine(root *dom.Node) string {
 	var b strings.Builder
 	type item struct {
 		node  *dom.Node
