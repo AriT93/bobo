@@ -13,6 +13,7 @@ const (
 
 // Methods.
 const (
+	IDB          = "idb"
 	StorageRead  = "storage.read"
 	StorageWrite = "storage.write"
 	StorageEvent = "storage.event"
@@ -39,6 +40,9 @@ const (
 	Cookie    = "cookie"     // nothing, CookieText: document.cookie
 	SetCookie = "set_cookie" // CookieText
 	Navigate  = "navigate"   // event: Navigation
+	// NavigatePost takes a Navigation whose body is too long for an event, with
+	// that body.
+	NavigatePost = "navigate.post"
 
 	// Of popups, for bobo. See PagePopup.
 	PagePopup        = "page.popup"         // event: PagePopupParams
@@ -203,12 +207,16 @@ type Navigation struct {
 	Body        []byte `json:"body,omitempty"`         // of a form
 	ContentType string `json:"content_type,omitempty"` // of the body
 	Replace     bool   `json:"replace,omitempty"`
+	// TooLarge tells that the body of the form was longer than MaxFormBody, so
+	// it is left out. Opening such a navigation fails.
+	TooLarge bool `json:"too_large,omitempty"`
 }
 
 // The bounds of a Navigation.
 const (
 	MaxNavigationURL  = 16 << 10
-	MaxNavigationBody = 128 << 10
+	MaxNavigationBody = 128 << 10 // in the message
+	MaxFormBody       = 16 << 20  // as the body of a NavigatePost
 )
 
 // EvalParams is a script.

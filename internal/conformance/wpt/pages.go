@@ -33,6 +33,8 @@ type PageSuite struct {
 	dir  string
 	slow bool
 	api  bool // of conformance.WPTAPIs, with the fetch of the engine
+	// streams takes the files from conformance.WPTStreams.
+	streams bool
 }
 
 // PageSuites are in the checkouts of WPTPages and WPTAPIs, and StyleSuites in
@@ -45,6 +47,7 @@ var PageSuites = []PageSuite{
 	{dir: "html/webappapis/structured-clone", api: true}, {dir: "webmessaging", slow: true, api: true},
 	{dir: "WebCryptoAPI", slow: true, api: true}, {dir: "html/semantics/forms", slow: true, api: true}, {dir: "websockets", slow: true, api: true},
 	{dir: "eventsource", slow: true, api: true},
+	{dir: "streams", api: true, streams: true}, {dir: "compression", api: true, streams: true},
 }
 var StyleSuites = []PageSuite{
 	{dir: "css/cssom", slow: true}, {dir: "css/cssom-view", slow: true}, {dir: "resize-observer", slow: true}, {dir: "intersection-observer", slow: true},
@@ -63,14 +66,17 @@ var (
 // Pages runs the tests of suites in dir that need a document, in this process
 // and with WPT's own testharness.js. Without all it leaves out the slow
 // directories.
-func Pages(dir, apis string, suites []PageSuite, f conformance.Filter, all bool) ([]conformance.Report, error) {
+func Pages(dir, apis, streams string, suites []PageSuite, f conformance.Filter, all bool) ([]conformance.Report, error) {
 	var reports []conformance.Report
 	for _, s := range suites {
 		if s.slow && !all {
 			continue
 		}
 		suite, from := s.dir, dir
-		if s.api {
+		switch {
+		case s.streams:
+			from = streams
+		case s.api:
 			from = apis
 		}
 		r, err := pageReport(from, suite, f, s.api)
@@ -85,6 +91,10 @@ func Pages(dir, apis string, suites []PageSuite, f conformance.Filter, all bool)
 // Storage runs the Web Storage pages in their own pinned checkout.
 func Storage(dir string, f conformance.Filter) (conformance.Report, error) {
 	return pageReport(dir, "webstorage", f, true)
+}
+
+func IndexedDB(dir string, f conformance.Filter) (conformance.Report, error) {
+	return pageReport(dir, "IndexedDB", f, true)
 }
 
 func pageReport(from, suite string, f conformance.Filter, api bool) (conformance.Report, error) {
@@ -463,7 +473,14 @@ func (h *pageHost) run(file string) (result string, err error) {
 	p.Load(s)
 	// The harness does not give up by itself. It hears when a page waits for
 	// nothing that can still come, or polls for something that does not.
-	wait, stop := context.WithTimeout(ctx, 10*time.Second)
+	budget := 10 * time.Second
+	if strings.HasPrefix(file, "IndexedDB/") && strings.HasSuffix(file, ".js") {
+		src, err := os.ReadFile(filepath.Join(h.dir, filepath.FromSlash(file)))
+		if err == nil && slices.Contains(meta(src, "timeout"), "long") {
+			budget = time.Minute
+		}
+	}
+	wait, stop := context.WithTimeout(ctx, budget)
 	p.Loop.WaitSettled(wait, 0, 5*time.Second)
 	stop()
 	// Wait as long as the server of an API test is still heard.

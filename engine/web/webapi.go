@@ -16,6 +16,7 @@ import (
 	"mime/multipart"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -62,10 +63,12 @@ func (w *Window) installAPI() error {
 	n.text()
 	n.forms()
 	n.sockets()
+	n.indexedDB()
 	n.crypto()
 	n.intl()
 	n.collation()
 	n.framing()
+	n.codecs()
 	if n.err != nil {
 		return n.err
 	}
@@ -324,6 +327,10 @@ type exchange struct {
 	cancel context.CancelFunc
 	body   io.ReadCloser // set before the script hears of the response
 	busy   bool
+
+	// See rest.
+	idle    *time.Timer
+	expired *atomic.Bool
 }
 
 var exchangeClass = &js.Class{Name: "FetchHandle"}
@@ -393,7 +400,7 @@ func (n *natives) fetching() {
 		if err != nil {
 			return js.Undefined, err
 		}
-		x := &exchange{}
+		x := &exchange{expired: new(atomic.Bool)}
 		parent := w.ctx
 		if r.Keepalive {
 			parent = context.WithoutCancel(parent)
@@ -414,6 +421,7 @@ func (n *natives) fetching() {
 					x.body = res.Body
 					// A response that nobody reads must not keep its request open.
 					runtime.AddCleanup(x, func(b io.ReadCloser) { go b.Close() }, res.Body)
+					x.rest()
 				}
 				head, err := newJSON(rl, headOf(res))
 				return []js.Value{js.Null, head, js.Bool(res.Body != nil)}, err
@@ -484,12 +492,15 @@ func (n *natives) fetching() {
 			return js.Undefined, js.TypeErrorf("the body is being read")
 		}
 		x.busy = true
+		x.wake()
 		all, long := w.rt.ToBool(c.Arg(1)), w.rt.ToBool(c.Arg(2))
-		body := x.body
+		body, expired := x.body, x.expired.Load()
 		return js.Undefined, w.background(c.Arg(3), long, func() answer {
 			var b []byte
 			var err error
 			switch {
+			case expired:
+				err = errIdle
 			case body == nil:
 				err = io.EOF
 			case all:
@@ -520,6 +531,8 @@ func (n *natives) fetching() {
 				if all {
 					body.Close()
 					x.cancel()
+				} else {
+					x.rest()
 				}
 				v, err := newBytes(rl, b)
 				return []js.Value{js.Null, v}, err
@@ -531,6 +544,7 @@ func (n *natives) fetching() {
 		if err != nil {
 			return js.Undefined, err
 		}
+		x.wake()
 		x.cancel()
 		if x.body != nil {
 			x.body.Close()

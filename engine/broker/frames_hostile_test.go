@@ -236,4 +236,15 @@ func TestFramePartition(t *testing.T) {
 	p := open(t, b, s.a+"/")
 	becomes(t, p, r, `log.join()`, "undefined||")
 	want(t, q, `localStorage.secret`, "top")
+	const names = `var names; indexedDB.databases().then(l => names = l.map(d => d.name).join()); 1`
+	const create = `indexedDB.open("%s").onsuccess = e => { e.target.result.close(); done = 1 }; var done; 1`
+	in := inFrame(t, p, 0, "/in")
+	want(t, q, fmt.Sprintf(create, "top"), "1")
+	becomes(t, q, r, `done`, "1")
+	want(t, in, fmt.Sprintf(create, "framed"), "1")
+	becomes(t, in, r, `done`, "1")
+	want(t, in, names, "1")
+	becomes(t, in, r, `names`, "framed")
+	want(t, q, names, "1")
+	becomes(t, q, r, `names`, "top")
 }

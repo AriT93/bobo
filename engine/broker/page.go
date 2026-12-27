@@ -20,6 +20,8 @@ import (
 // Page is a document: the main one of a page of bobo, or one in a frame. It
 // shares its process with others of its origin.
 type Page struct {
+	dbID    uint64
+	dbBusy  atomic.Bool
 	static  bool
 	source  []byte
 	headers map[string]string
@@ -59,6 +61,8 @@ type Page struct {
 
 	changes changes // guarded by the lock of the store
 	storing atomic.Bool
+	posting atomic.Bool
+	posts   bucket // guarded by posting
 	sockets sockets
 
 	kept atomic.Int32 // requests that may outlive the page
@@ -202,14 +206,9 @@ func (p *Page) event(method string, params json.RawMessage) error {
 		if err := checkNavigation(n); err != nil {
 			return err
 		}
-		if p.main() != p {
-			p.frame.g.navigate(p, ipc.FrameNavigation{Frame: p.frame.id, Navigation: n}, nil)
-			return nil
+		if p.main() != p || p.navigations.take() {
+			p.navigate(n)
 		}
-		if !p.navigations.take() {
-			return nil
-		}
-		p.wish(p, n)
 		return nil
 	default:
 		return ipc.Violationf("event %.40q", method)
@@ -253,6 +252,10 @@ func (p *Page) handle(ctx context.Context, method string, params json.RawMessage
 		return v, nil, err
 	}
 	switch method {
+	case ipc.IDB:
+		return p.databaseRequest(params, body)
+	case ipc.NavigatePost:
+		return nil, nil, p.postNavigation(params, body)
 	case ipc.StorageRead, ipc.StorageWrite:
 		return p.storageRequest(method, params, body)
 	case ipc.Fetch:

@@ -12,6 +12,7 @@ import (
 
 func main() {
 	adapter := flag.String("url-adapter", "", "run only the URL adapter `name` (default: all)")
+	indexed := flag.Bool("indexeddb", false, "run only IndexedDB pages")
 	storage := flag.Bool("webstorage", false, "run only the Web Storage pages")
 	only := flag.Bool("pages", false, "run only the tests that load as a page, with the slow ones")
 	conformance.Main("go run ./internal/tools/conformance -update", func(o conformance.Options) ([]conformance.Report, error) {
@@ -21,6 +22,17 @@ func main() {
 				return conformance.Report{}, err
 			}
 			return wpt.Storage(dir, o.Filter)
+		}
+		indexedReport := func() (conformance.Report, error) {
+			dir, err := conformance.WPTIndexedDB.Fetch(o.Cache)
+			if err != nil {
+				return conformance.Report{}, err
+			}
+			return wpt.IndexedDB(dir, o.Filter)
+		}
+		if *indexed {
+			r, err := indexedReport()
+			return []conformance.Report{r}, err
 		}
 		if *storage {
 			r, err := storageReport()
@@ -35,7 +47,11 @@ func main() {
 			if err != nil {
 				return nil, err
 			}
-			reports, err := wpt.Pages(dir, apis, wpt.PageSuites, o.Filter, *only)
+			streams, err := conformance.WPTStreams.Fetch(o.Cache)
+			if err != nil {
+				return nil, err
+			}
+			reports, err := wpt.Pages(dir, apis, streams, wpt.PageSuites, o.Filter, *only)
 			if err != nil {
 				return nil, err
 			}
@@ -43,14 +59,18 @@ func main() {
 				if dir, err = conformance.WPTStyles.Fetch(o.Cache); err != nil {
 					return nil, err
 				}
-				more, err := wpt.Pages(dir, "", wpt.StyleSuites, o.Filter, true)
+				more, err := wpt.Pages(dir, "", "", wpt.StyleSuites, o.Filter, true)
 				if err != nil {
 					return nil, err
 				}
 				reports = append(reports, more...)
 			}
 			r, err := storageReport()
-			return append(reports, r), err
+			if err != nil {
+				return nil, err
+			}
+			index, err := indexedReport()
+			return append(reports, r, index), err
 		}
 		if *only {
 			return pages()

@@ -56,6 +56,53 @@
 			return n.decode(d.handle, input(data), stream)
 		}
 	}
-	P.finish(TextEncoder), P.finish(TextDecoder)
-	return {globals: {TextEncoder, TextDecoder}}
+
+	// The streams of the two. What they need of streams loads when one is made.
+	const made = new WeakMap
+	const stream = (self, transform, flush) => {
+		const streams = load("streams")
+		streams.transformStream(self, transform, flush)
+		return streams.pair(self)
+	}
+	class TextDecoderStream {
+		constructor(label = "utf-8", options = {}) {
+			const d = new TextDecoder(label, options)
+			const [readable, writable] = stream(this, (chunk, enqueue) => {
+				if (chunk === undefined) throw new TypeError("a chunk is not a BufferSource")
+				const text = d.decode(chunk, {stream: true})
+				if (text) enqueue(text)
+			}, enqueue => {
+				const text = d.decode()
+				if (text) enqueue(text)
+			})
+			made.set(this, {readable, writable, d})
+		}
+		get encoding() { return of(made, this).d.encoding }
+		get fatal() { return of(made, this).d.fatal }
+		get ignoreBOM() { return of(made, this).d.ignoreBOM }
+		get readable() { return of(made, this).readable }
+		get writable() { return of(made, this).writable }
+	}
+	const encoderStreams = new WeakMap
+	class TextEncoderStream {
+		constructor() {
+			// A high surrogate at the end of a chunk waits for its other half.
+			let held = ""
+			const [readable, writable] = stream(this, (chunk, enqueue) => {
+				let s = held + `${chunk}`
+				held = ""
+				const last = s.charCodeAt(s.length - 1)
+				if (last >= 0xd800 && last <= 0xdbff) held = s.slice(-1), s = s.slice(0, -1)
+				if (s) enqueue(n.utf8(s))
+			}, enqueue => {
+				if (held) enqueue(n.utf8(held))
+			})
+			encoderStreams.set(this, {readable, writable})
+		}
+		get encoding() { of(encoderStreams, this); return "utf-8" }
+		get readable() { return of(encoderStreams, this).readable }
+		get writable() { return of(encoderStreams, this).writable }
+	}
+	for (const C of [TextEncoder, TextDecoder, TextDecoderStream, TextEncoderStream]) P.finish(C)
+	return {globals: {TextEncoder, TextDecoder, TextDecoderStream, TextEncoderStream}}
 })

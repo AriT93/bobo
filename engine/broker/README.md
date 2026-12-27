@@ -34,7 +34,7 @@ A request with `keepalive`, as `sendBeacon` makes it, goes on when its page is g
 
 `ws.open` connects a WebSocket with the mixed content, `connect-src`, cookie and address space rules of fetch, and `ws.send` sends to it. The broker does the framing, so the process sees whole messages only. A message is at most 4 MiB, a page has 32 connections and all pages 256, and a page opens at most 20 a second after 100.
 
-A navigation is checked: GET without a body, or POST with a body of at most 128 KiB in one of the three content types of a form, 20 a second after 100.
+A navigation is checked: GET without a body, or POST with a body in one of the three content types of a form, 20 a second after 100. A body of more than 128 KiB comes as the body of a `navigate.post` request, one at a time, and is at most 16 MiB.
 
 ## Storage
 
@@ -188,6 +188,23 @@ in it. In the content process `web.Page` holds one window for each document, eac
 with a realm, a host and a number. A worker needs the same with another kind of realm:
 a number, a host that is bound to it, and either a realm in the process of its owner
 or a process.
+
+## IndexedDB
+
+Each page gets a broker identity. The broker chooses the origin and checks
+connection and transaction ownership on every call. Closing the page releases
+its connections and aborts unfinished transactions. A transaction expires after
+30 seconds without a request. A file with a damaged entry is renamed to
+`.damaged`, and the origin starts empty. A connection that blocks an upgrade for that long also expires.
+Disjoint store scopes and concurrent readers can proceed together. A request
+or reply is at most 2 MiB. An origin has at most 32 databases, 64 connections,
+16 transactions and 16 MiB of pending writes. Each database has up to 128
+stores, each store up to 64 indexes and each transaction up to 64 cursors.
+
+The broker keeps eight origins in memory, up to 16 MiB each. A profile stores
+one journal per origin in indexeddb/. Each complete frame is a commit. A torn
+tail is discarded and a corrupt frame fails that origin. The broker compacts
+long journals and drops idle files over the profile limits used for storage.
 
 ## Protocol
 

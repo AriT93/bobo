@@ -41,13 +41,27 @@ globals, so they cost a page that uses none of them little. The host functions
 they call are in `webapi.go`, `crypto.go`, `submit.go` and `sockets.go`, and the
 functions that the modules keep are taken before the first script. Buffers are
 on the JavaScript heap and count toward its limit. A `Host` that also is a
-`SocketHost` does WebSocket connections.
+`SocketHost` does WebSocket connections. IndexedDB uses the same lazy modules
+and structured clone as messaging. Without an `IndexedDBHost`, the database
+lives only in the page. The broker shares it by origin.
+
+### Streams and bodies
+
+`jsapi/streams.js` follows the Streams Standard, with byte streams. The bodies
+of responses and blobs are byte streams, and a response body is read from the
+host only when a script asks for it. `compression.go` has gzip, deflate and
+deflate-raw from the standard library.
+
+A response that no script reads for 30 seconds is given up, because it holds a
+request and a connection. One that has arrived in full is kept.
 
 ## Forms
 
 `form.go` has the state of controls, `values.go` typed values and constraint
 validation, `submit.go` the entry list and submission. A submission is a
-`Navigation` with the body and its content type, at most 128 KiB.
+`Navigation` with the body and its content type. `engine/content` sends a body
+of up to 16 MiB to the broker. A larger one is left out, and opening the
+navigation fails with an error that says so.
 
 ## Ownership
 
@@ -141,7 +155,9 @@ these attributes gets wrong numbers.
 | imports | 64 for a sheet, 8 deep |
 | media query lists with listeners | 10,000 |
 | a storage area | 5 MiB |
-| a response read at once | 64 MiB |
+| a response or stream read at once | 64 MiB |
+| compression streams open | 64 |
+| one `DecompressionStream` gives | 256 MiB |
 | `EventSource` objects open | 16; an event is at most 4 MiB |
 | WebSockets open | 32; a message at most 4 MiB, 16 MiB unsent |
 
@@ -161,8 +177,8 @@ response for requests, whatever happens here. It does not know `meta` policies.
   null.
 - The policy for `style` attributes (`style-src-attr`) is not applied.
 - No workers.
-- Streams: no byte streams, `WritableStream`, `TransformStream` or `pipeTo`.
-  A response that is not read keeps its request open until it is collected.
+- Streams cannot be transferred with `postMessage`. There is no `owning` type
+  and no Brotli. A stream body of `fetch` is read in full before it is sent.
 - `XMLHttpRequest` reports upload progress only at its end, and listeners on
   `upload` do not force a preflight.
 - `blob:` URLs work in `fetch` and `XMLHttpRequest`, not as the address of a
@@ -172,7 +188,7 @@ response for requests, whatever happens here. It does not know `meta` policies.
   generate. `structuredClone` refuses objects with a `toStringTag` of their own.
 - WebSocket has no extensions, so no compression. `EventSource` sends
   `Last-Event-ID` with a preflight when it goes to another origin.
-- Forms: file inputs are always empty. `tooLong` and `tooShort` are always false,
+- Forms: no files can be chosen, so file inputs are always empty. `tooLong` and `tooShort` are always false,
   as there is no typing that they would judge, and so is `badInput`. A GET or
   POST submission ignores `target`.
 - No CSS and text modules.

@@ -123,8 +123,9 @@ func (e *PageError) Error() string {
 
 // Broker runs pages.
 type Broker struct {
-	storage *store
-	config  Config
+	databases databasePool
+	storage   *store
+	config    Config
 
 	mu        sync.Mutex
 	pages     map[*Page]bool // without those in frames
@@ -154,6 +155,10 @@ func New(c Config) (*Broker, error) {
 	var err error
 	b.storage, err = newStore(c.profile)
 	if err != nil {
+		return nil, err
+	}
+	if err := b.databases.init(c.profile); err != nil {
+		b.storage.close()
 		return nil, err
 	}
 	b.ctx, b.cancel = context.WithCancel(context.Background())
@@ -186,6 +191,9 @@ func (b *Broker) admit(p *Page) error {
 }
 
 func (b *Broker) follow(ctx context.Context, w wish) (*Page, error) {
+	if w.nav.TooLarge {
+		return nil, &ipc.Error{Code: ipc.CodeTooLarge, Message: "the form has too much data to be sent: the limit is 16 MiB"}
+	}
 	p := b.newPage()
 	u, err := url.Parse(w.nav.URL, nil)
 	if err != nil {

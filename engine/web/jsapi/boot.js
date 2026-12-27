@@ -64,7 +64,9 @@
 			})
 		}
 	}
-	lazy(g, "streams", "ReadableStream ReadableStreamDefaultReader ReadableStreamDefaultController")
+	lazy(g, "streams", "ReadableStream ReadableStreamDefaultReader ReadableStreamBYOBReader ReadableStreamDefaultController " +
+		"ReadableByteStreamController ReadableStreamBYOBRequest WritableStream WritableStreamDefaultWriter WritableStreamDefaultController " +
+		"TransformStream TransformStreamDefaultController ByteLengthQueuingStrategy CountQueuingStrategy")
 	lazy(g, "blob", "Blob File FileReader ProgressEvent")
 	lazy(URL, "blob", "createObjectURL revokeObjectURL", true)
 	lazy(g, "formdata", "FormData FormDataEvent")
@@ -73,6 +75,8 @@
 	lazy(g, "xhr", "XMLHttpRequest XMLHttpRequestUpload XMLHttpRequestEventTarget")
 	lazy(g, "messaging", "structuredClone MessageChannel MessagePort BroadcastChannel")
 	lazy(g, "messaging", "postMessage", true)
+ lazy(g, "idb", "IDBFactory IDBDatabase IDBTransaction IDBObjectStore IDBIndex IDBCursor IDBCursorWithValue IDBKeyRange IDBRequest IDBOpenDBRequest IDBVersionChangeEvent")
+ lazy(g, "idb", "indexedDB", true)
 	lazy(g, "perf", "PerformanceEntry PerformanceMark PerformanceMeasure IdleDeadline requestIdleCallback cancelIdleCallback")
 	lazy(Performance.prototype, "perf", "mark measure clearMarks clearMeasures getEntries getEntriesByType getEntriesByName", true)
 	lazy(g, "crypto", "crypto Crypto")
@@ -82,7 +86,8 @@
 		else delete g.SubtleCrypto, delete g.CryptoKey
 	}
 	load.secure(true)
-	lazy(g, "encoding", "TextEncoder TextDecoder")
+	lazy(g, "encoding", "TextEncoder TextDecoder TextEncoderStream TextDecoderStream")
+	lazy(g, "compression", "CompressionStream DecompressionStream")
 	lazy(g, "websocket", "WebSocket CloseEvent")
 	lazy(g, "eventsource", "EventSource")
 	lazy(g, "intl", "Intl")

@@ -30,6 +30,15 @@ func TestSession(t *testing.T) {
 		case "/cache":
 			w.Header().Set("Cache-Control", "max-age=3600")
 			w.Write([]byte("<title>" + strconv.Itoa(int(requests.Add(1))) + "</title>"))
+		case "/idb":
+			w.Write([]byte(`<body><script>
+ const open=indexedDB.open("example")
+ open.onupgradeneeded=()=>open.result.createObjectStore("s").put(location.search?0:42,"k")
+ open.onsuccess=()=>{
+ const read=open.result.transaction("s").objectStore("s").get("k")
+ read.onsuccess=()=>{document.title=read.result;document.body.id="ready"}
+ }
+ </script>`))
 		case "/storage":
 			w.Write([]byte(`<script>document.title=(localStorage.k||"empty")+":"+(sessionStorage.k||"empty");localStorage.k="local";sessionStorage.k="tab"</script>`))
 		case "/text":
@@ -103,6 +112,10 @@ func TestSession(t *testing.T) {
 	if p := load(s, "/text"); !strings.Contains(p.HTML, "&lt;world&gt;") {
 		t.Fatal(p.HTML)
 	}
+	p, err = s.LoadWaitFor(ctx, server.URL+"/idb", 30*time.Second, 0, "#ready")
+	if err != nil || p.Title != "42" {
+		t.Fatal(p, err)
+	}
 	s.Close()
 	host, err := Backend().Start(engine.Options{Version: "test", ExecPath: path, NoSandbox: opts.NoSandbox})
 	if err != nil {
@@ -123,6 +136,10 @@ func TestSession(t *testing.T) {
 		session.Close()
 	}
 	reopened := start()
+	p, err = reopened.LoadWaitFor(ctx, server.URL+"/idb?reopen", 30*time.Second, 0, "#ready")
+	if err != nil || p.Title != "42" {
+		t.Fatal(p, err)
+	}
 	if p := load(reopened, "/storage"); p.Title != "local:empty" {
 		t.Fatal(p.Title)
 	}

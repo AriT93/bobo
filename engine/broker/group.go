@@ -209,6 +209,7 @@ func (g *group) commit(f *frame, p *Page, ps *process, load int) error {
 func (ps *process) enter(f *frame, p *Page) {
 	ps.lastDoc++
 	p.frame, p.process, p.number = f, ps, ps.lastDoc
+	p.dbID = ps.b.databases.next.Add(1)
 	p.conn = ipc.DocumentConn{Conn: ps.link, Document: p.number}
 	ps.docs[p.number] = p
 	ps.b.storage.register(p)
@@ -247,6 +248,7 @@ func (p *Page) retire(why *PageError) []*process {
 	delete(ps.docs, p.number)
 	p.cancel()
 	ps.b.storage.unregister(p)
+	go ps.b.databases.close(p) // it may have to wait for the disk
 	p.reason = why
 	close(p.done)
 	if ps.dead {
