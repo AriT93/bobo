@@ -28,6 +28,7 @@ type column struct {
 	// fixed is a specified width, pct a percentage between 0 and 1.
 	fixed, pct float64
 	collapsed  bool
+	merged     bool
 }
 
 type grid struct {
@@ -180,7 +181,12 @@ func (l *layouter) grid(t *box) *grid {
 		}
 	}
 	for len(g.cols) < width {
-		g.cols = append(g.cols, column{fixed: none})
+		g.cols = append(g.cols, column{fixed: none, merged: true})
+	}
+	// A column that no cell starts in, and that no col element asked for,
+	// takes no room.
+	for i := range g.cells {
+		g.cols[g.cells[i].col].merged = false
 	}
 	g.fixed = t.s.kw("table-layout") == "fixed" && !isAuto(t.s.width)
 	if t.s.kw("border-collapse") == "collapse" {
@@ -262,33 +268,41 @@ func (l *layouter) columns(g *grid) []column {
 		x.pct = max(x.pct, pct)
 	}
 	slices.SortStableFunc(spanning, func(a, b *tableCell) int { return cmp.Compare(a.cols, b.cols) })
+	// A spanning cell's widths are shared among its columns the way a table
+	// of its width would share them (§3.8.3).
 	for _, c := range spanning {
-		lo, hi, fixed, _ := l.cellWidths(c.b, g.fixed)
+		lo, hi, fixed, pct := l.cellWidths(c.b, g.fixed)
 		if fixed >= 0 {
 			hi = max(hi, fixed)
 		}
 		part := cols[c.col : c.col+c.cols]
 		l.step(len(part))
-		lo, hi = lo-g.sx*float64(c.cols-1), hi-g.sx*float64(c.cols-1)
-		spread := func(want float64, get func(*column) *float64) {
-			have, weight := 0.0, 0.0
-			for i := range part {
-				have += *get(&part[i])
-				weight += max(part[i].hi, part[i].fixed, 0)
-			}
-			if want <= have {
-				return
-			}
-			for i := range part {
-				share := 1 / float64(len(part))
-				if weight > 0 {
-					share = max(part[i].hi, part[i].fixed, 0) / weight
-				}
-				*get(&part[i]) += (want - have) * share
+		have, weight := 0.0, 0.0
+		rest := 0
+		for _, x := range part {
+			have += x.pct
+			if x.pct == 0 {
+				weight += x.hi
+				rest++
 			}
 		}
-		spread(lo, func(x *column) *float64 { return &x.lo })
-		spread(hi, func(x *column) *float64 { return &x.hi })
+		if extra := pct - have; extra > 0 {
+			for i := range part {
+				if x := &part[i]; x.pct == 0 {
+					if weight > 0 {
+						x.pct = extra * x.hi / weight
+					} else {
+						x.pct = extra / float64(rest)
+					}
+				}
+			}
+		}
+		gaps := g.sx * float64(c.cols-1)
+		low := distributeColumns(part, max(lo-gaps, 0))
+		high := distributeColumns(part, max(hi-gaps, 0))
+		for i := range part {
+			part[i].lo, part[i].hi = max(part[i].lo, low[i]), max(part[i].hi, high[i], low[i])
+		}
 	}
 	total := 0.0
 	for i := range cols {
@@ -304,8 +318,8 @@ func (l *layouter) columns(g *grid) []column {
 		// The percentages add up to 100% at most.
 		x.pct = max(min(x.pct, 1-total), 0)
 		total += x.pct
-		if x.collapsed {
-			*x = column{fixed: none, collapsed: true}
+		if x.collapsed || x.merged {
+			*x = column{fixed: none, collapsed: x.collapsed, merged: x.merged}
 		}
 	}
 	return cols
@@ -348,7 +362,7 @@ func (l *layouter) outerWidth(t *box, g *grid, base float64) float64 {
 	pb := t.padding.horizontal() + t.border.horizontal()
 	n := 0
 	for _, x := range g.cols {
-		if !x.collapsed {
+		if !x.collapsed && !x.merged {
 			n++
 		}
 	}
@@ -382,8 +396,11 @@ func (l *layouter) tableIntrinsic(t *box) (lo, hi float64) {
 			hi = max(hi, x.hi/x.pct)
 		}
 	}
-	if pct > 0 && pct < 1 {
+	switch {
+	case pct > 0 && pct < 1:
 		hi = max(hi, rest/(1-pct))
+	case pct >= 1 && rest > 0:
+		hi = limit
 	}
 	lo, hi = lo+extra, min(hi+extra, limit)
 	for _, c := range g.captions {
@@ -481,7 +498,7 @@ func distributeColumns(cols []column, width float64) []float64 {
 		},
 		func(x column) float64 { return x.pct },
 		func(x column) float64 {
-			if x.collapsed {
+			if x.collapsed || x.merged {
 				return 0
 			}
 			return 1
@@ -515,7 +532,7 @@ func (l *layouter) table(t *box, in input, measure bool) float64 {
 	x := t.border[left] + t.padding[left] + g.sx
 	for i, w := range widths {
 		xs[i] = x
-		if !cols[i].collapsed {
+		if !cols[i].collapsed && !cols[i].merged {
 			x += w + g.sx
 		}
 	}
@@ -524,7 +541,7 @@ func (l *layouter) table(t *box, in input, measure bool) float64 {
 		w := 0.0
 		for i := c.col; i < c.col+c.cols; i++ {
 			w += widths[i]
-			if i > c.col && !cols[i].collapsed {
+			if i > c.col && !cols[i].collapsed && !cols[i].merged {
 				w += g.sx
 			}
 		}
@@ -618,6 +635,26 @@ func (l *layouter) table(t *box, in input, measure bool) float64 {
 			grow(heights[c.row:c.row+c.rows], c.wanted-have)
 		}
 	}
+	// A row group taller than its rows shares the rest among them.
+	at := 0
+	for _, grp := range g.groups {
+		n := 0
+		for _, r := range grp.kids {
+			if r.kind == kRow {
+				n++
+			}
+		}
+		if v, ok := grp.s.height.resolve(none); ok && n > 0 {
+			have := g.sy * float64(n-1)
+			for _, h := range heights[at : at+n] {
+				have += h
+			}
+			if v > have {
+				grow(heights[at:at+n], v-have)
+			}
+		}
+		at += n
+	}
 	for i, r := range g.rows {
 		if r.s.collapse {
 			heights[i] = 0
@@ -708,8 +745,16 @@ func (l *layouter) table(t *box, in input, measure bool) float64 {
 				last = r
 			}
 		}
-		if first != nil {
+		switch {
+		case first != nil:
 			grp.y, grp.h = first.y, last.y+last.h-first.y
+		case len(g.rows) == 0:
+			// Without rows, a group takes the height of the table.
+			grp.h = grp.s.height.or(none, 0)
+			if hasHeight {
+				grp.h, hasHeight = max(grp.h, tableH-pbv), false
+				y = max(y, grp.y+grp.h)
+			}
 		}
 	}
 	for _, c := range g.colBoxes {
