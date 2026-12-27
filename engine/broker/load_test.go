@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 )
 
@@ -202,4 +205,18 @@ func TestHostilePages(t *testing.T) {
 			t.Logf("%+v, %d bytes, console %.300q", got, len(d.HTML), r.text())
 		})
 	}
+}
+
+func TestHTTPOnLoopback(t *testing.T) {
+	s := serve(t, nil, map[string]string{"/": `<script src="/script.js"></script>`, "/script.js": "window.loaded = true"})
+	b, _ := newBroker(t, "content", Limits{})
+	b.config.Client = fetch.New(fetch.Config{
+		Proxy: func(*http.Request) (*url.URL, error) { return nil, nil },
+		LookupIP: func(context.Context, string, string) ([]netip.Addr, error) {
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		},
+	})
+	p := open(t, b, strings.Replace(s.URL, "127.0.0.1", "example.test", 1))
+	settle(t, p, 30*time.Second)
+	want(t, p, "window.loaded", "true")
 }
