@@ -46,6 +46,9 @@ type Store struct {
 	Schema  Schema
 	Next    uint64
 	Records map[string]Record
+
+	order map[string][]Row // see rows
+	bytes int              // see size
 }
 type Database struct {
 	Version uint64
@@ -92,6 +95,7 @@ type transaction struct {
 	mode       string
 	scope      map[string]bool
 	db         *Database
+	own        map[*Store]bool // made by this transaction, so it may change them
 	cursors    map[uint64]*cursor
 	expires    time.Time
 	pending    int
@@ -163,6 +167,7 @@ func (m *Manager) Do(owner uint64, r Request) Result {
 	if t == nil || t.connection != r.Connection {
 		return failure("TransactionInactiveError")
 	}
+	t.expires = time.Now().Add(MaxLifetime)
 	switch r.Op {
 	case "abort":
 		m.end(r.Transaction)
@@ -354,12 +359,7 @@ func (m *Manager) commit(name string, next *Database) Result {
 func (d *Database) size() int {
 	size := 0
 	for _, s := range d.Stores {
-		b, _ := json.Marshal(s.Schema)
-		size += len(b) + 64
-		for k, v := range s.Records {
-			b, _ := json.Marshal(v.Indexes)
-			size += len(k) + len(v.Value) + len(b) + 64
-		}
+		size += s.size()
 	}
 	return size
 }
@@ -446,26 +446,12 @@ func (t *transaction) perform(r Request, m *Manager) Result {
 		if r.Op == "put" || r.Op == "add" {
 			return t.put(s, r)
 		}
-		next := s.copy()
-		for k, v := range next.Records {
-			if r.Op == "clear" || r.Range.Contains(v.Key) {
-				delete(next.Records, k)
-			}
-		}
-		t.db.Stores[r.Store] = next
+		t.change(s, r.Store).remove(r.Range, r.Op == "clear")
 		return Result{}
 	case "get", "getAll", "count", "cursor", "continue":
 		return t.query(s, r, m)
 	}
 	return failure("InvalidStateError")
-}
-
-func (s *Store) copy() *Store {
-	next := &Store{Schema: s.Schema, Next: s.Next, Records: map[string]Record{}}
-	for k, v := range s.Records {
-		next.Records[k] = v
-	}
-	return next
 }
 
 func (t *transaction) alter(r Request) Result {
@@ -483,7 +469,9 @@ func (t *transaction) alter(r Request) Result {
 		}
 		r.Schema.Name = r.Store
 		r.Schema.Indexes = map[string]Index{}
-		t.db.Stores[r.Store] = &Store{Schema: r.Schema, Next: 1, Records: map[string]Record{}}
+		s = &Store{Schema: r.Schema, Next: 1, Records: map[string]Record{}}
+		t.db.Stores[r.Store] = s
+		t.owns(s)
 	case "deleteStore":
 		if s == nil {
 			return failure("NotFoundError")
@@ -527,7 +515,10 @@ func (t *transaction) alter(r Request) Result {
 				next.Records[k] = v
 			}
 		}
+		next.bytes = 0
+		delete(next.order, "i"+r.Index)
 		t.db.Stores[r.Store] = next
+		t.owns(next)
 	}
 	return Result{}
 }
@@ -537,7 +528,7 @@ func (t *transaction) put(s *Store, r Request) Result {
 	if len(v.Value) > MaxMessage || len(v.Indexes) > MaxIndexes {
 		return failure("QuotaExceededError")
 	}
-	next := s.copy()
+	following := s.Next
 	if r.Key == nil {
 		if !s.Schema.AutoIncrement {
 			return failure("DataError")
@@ -556,7 +547,7 @@ func (t *transaction) put(s *Store, r Request) Result {
 		return failure("ConstraintError")
 	}
 	if s.Schema.AutoIncrement && v.Key.Kind == Number && v.Key.number() >= float64(s.Next) {
-		next.Next = uint64(math.Min(1<<53, math.Floor(v.Key.number()))) + 1
+		following = uint64(math.Min(1<<53, math.Floor(v.Key.number()))) + 1
 	}
 	for name, keys := range v.Indexes {
 		idx, ok := s.Schema.Indexes[name]
@@ -571,23 +562,25 @@ func (t *transaction) put(s *Store, r Request) Result {
 		slices.SortFunc(keys, Compare)
 		v.Indexes[name] = slices.CompactFunc(keys, func(a, b Key) bool { return Compare(a, b) == 0 })
 		if idx.Unique {
-			for other, record := range s.Records {
-				if other == id {
-					continue
-				}
-				for _, k := range record.Indexes[name] {
-					if _, ok := slices.BinarySearchFunc(keys, k, Compare); ok {
-						return failure("ConstraintError")
-					}
+			rows := s.rows(name, true)
+			for _, k := range v.Indexes[name] {
+				at := lowest(rows, k)
+				if at < len(rows) && Compare(rows[at].Key, k) == 0 && Compare(rows[at].Primary, v.Key) != 0 {
+					return failure("ConstraintError")
 				}
 			}
 		}
 	}
-	next.Records[id] = v
-	t.db.Stores[r.Store] = next
-	if len(next.Records) > MaxRecords || t.db.size() > MaxOrigin {
-		t.db.Stores[r.Store] = s
+	old, exists := s.Records[id]
+	size := t.db.size() + v.size(id)
+	if exists {
+		size -= old.size(id)
+	}
+	if !exists && len(s.Records) >= MaxRecords || size > MaxOrigin {
 		return failure("QuotaExceededError")
 	}
+	next := t.change(s, r.Store)
+	next.Next = following
+	next.set(id, v)
 	return Result{Key: r.Key}
 }

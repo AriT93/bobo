@@ -168,7 +168,7 @@ func (m *Manager) restore(data []byte, origin string) (int, error) {
 }
 
 // OpenFile reads just this origin. A torn tail is discarded before another
-// append. Complete damaged frames fail closed.
+// append. A file with a damaged frame is set aside, and the origin starts empty.
 func OpenFile(path, origin string) (*Manager, error) {
 	m := New()
 	size := 0
@@ -184,7 +184,13 @@ func OpenFile(path, origin string) (*Manager, error) {
 		}
 		size, err = m.restore(data, origin)
 		if err != nil {
-			return nil, err
+			// Without this a site could never store anything again.
+			if os.Rename(path, path+".damaged") != nil {
+				return nil, ErrLog
+			}
+
+			m = New()
+			size, data = 0, nil
 		}
 		if size < len(data) && os.Truncate(path, int64(size)) != nil {
 			return nil, ErrLog

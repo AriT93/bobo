@@ -121,7 +121,6 @@
  }
  const add=(tx,op,data,convert,source,req)=>{
   const t=active(tx)
-  if(t.jobs.length>=1024)fail("QuotaExceededError")
   if(convert)req??=new IDBRequest(secret,source,tx)
   t.jobs.push({op,data,convert,req})
   return req

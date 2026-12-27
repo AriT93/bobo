@@ -1,6 +1,6 @@
 package idb
 
-import "slices"
+import "sort"
 
 func compareRows(a, b Row) int {
 	if n := Compare(a.Key, b.Key); n != 0 {
@@ -36,80 +36,99 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 			return failure("DataError")
 		}
 	}
-	reverse := r.Direction == "prev" || r.Direction == "prevunique"
-	unique := r.Direction == "nextunique" || r.Direction == "prevunique"
-	var rows []Row
-	for _, v := range s.Records {
-		keys := v.Indexes[r.Index]
-		if r.Index == "" && !r.HasIndex {
-			keys = []Key{v.Key}
+	rows := within(s.rows(r.Index, r.HasIndex), r.Range)
+	value := func(row Row) Row {
+		if !r.KeysOnly {
+			row.Value = s.Records[row.Primary.id()].Value
 		}
-		for _, k := range keys {
-			if !r.Range.Contains(k) {
-				continue
-			}
-			row := Row{Key: k, Primary: v.Key}
-			if !r.KeysOnly {
-				row.Value = v.Value
-			}
-			if c != nil && c.last != nil {
-				n := compareRows(row, *c.last)
-				if unique {
-					n = Compare(k, c.last.Key)
-				}
-				if reverse && n >= 0 || !reverse && n <= 0 {
-					continue
-				}
-				if r.Key != nil {
-					n = Compare(k, *r.Key)
-					if n == 0 && r.Primary != nil {
-						n = Compare(v.Key, *r.Primary)
-					}
-					if reverse && n > 0 || !reverse && n < 0 {
-						continue
-					}
-				}
-			}
-			rows = append(rows, row)
-			if len(rows) > MaxRecords {
-				return failure("QuotaExceededError")
-			}
-		}
+		return row
 	}
 	if r.Op == "count" {
 		return Result{Count: len(rows)}
 	}
-	slices.SortFunc(rows, compareRows)
-	if reverse {
-		if unique {
-			rows = slices.CompactFunc(rows, func(a, b Row) bool { return Compare(a.Key, b.Key) == 0 })
-		}
-		slices.Reverse(rows)
-	}
-	if r.Op == "get" && len(rows) > 1 {
-		rows = rows[:1]
-	}
 	if c != nil {
-		if r.Count < 1 {
-			r.Count = 1
-		}
-		if len(rows) < r.Count {
+		at := c.step(rows, r)
+		if at < 0 {
 			delete(t.cursors, r.Cursor)
 			return Result{}
 		}
-		row := rows[r.Count-1]
-		c.last = &Row{Key: row.Key, Primary: row.Primary}
-		return Result{Cursor: r.Cursor, Rows: []Row{row}}
+		row := rows[at]
+		c.last = &row
+		return Result{Cursor: r.Cursor, Rows: []Row{value(row)}}
+	}
+	if r.Op == "get" {
+		r.Count = 1
 	}
 	if r.Count > 0 && len(rows) > r.Count {
 		rows = rows[:r.Count]
 	}
 	size := 0
-	for _, v := range rows {
-		size += len(v.Value) + len(v.Key.id()) + len(v.Primary.id()) + 64
+	out := make([]Row, 0, len(rows))
+	for _, row := range rows {
+		row = value(row)
+		size += len(row.Value) + len(row.Key.id()) + len(row.Primary.id()) + 64
 		if size > MaxMessage {
 			return failure("QuotaExceededError")
 		}
+		out = append(out, row)
 	}
-	return Result{Rows: rows}
+	return Result{Rows: out}
+}
+
+// step gives the place of the row that a cursor goes to, or -1 at its end.
+func (c *cursor) step(rows []Row, r Request) int {
+	unique := c.direction == "nextunique" || c.direction == "prevunique"
+	left := max(r.Count, 1) - 1
+	compare := func(row Row, k Key, primary *Key) int {
+		n := Compare(row.Key, k)
+		if n == 0 && primary != nil {
+			n = Compare(row.Primary, *primary)
+		}
+		return n
+	}
+	// The first row that is not below a key, and a primary key if there is one.
+	from := func(k Key, primary *Key) int {
+		return sort.Search(len(rows), func(i int) bool { return compare(rows[i], k, primary) >= 0 })
+	}
+	// The first row that is above it.
+	after := func(k Key, primary *Key) int {
+		return sort.Search(len(rows), func(i int) bool { return compare(rows[i], k, primary) > 0 })
+	}
+	var last *Key
+	if c.last != nil && !unique {
+		last = &c.last.Primary
+	}
+	if c.direction == "next" || c.direction == "nextunique" {
+		at := 0
+		if c.last != nil {
+			at = after(c.last.Key, last)
+			if r.Key != nil {
+				at = max(at, from(*r.Key, r.Primary))
+			}
+		}
+		for ; unique && left > 0 && at < len(rows); left-- {
+			at = after(rows[at].Key, nil)
+		}
+		if left >= len(rows)-at {
+			return -1
+		}
+		return at + left
+	}
+	at := len(rows) - 1
+	if c.last != nil {
+		at = from(c.last.Key, last) - 1
+		if r.Key != nil {
+			at = min(at, after(*r.Key, r.Primary)-1)
+		}
+	}
+	for ; unique && left > 0 && at >= 0; left-- {
+		at = from(rows[at].Key, nil) - 1
+	}
+	if left > at {
+		return -1
+	}
+	if unique {
+		return from(rows[at].Key, nil)
+	}
+	return at - left
 }

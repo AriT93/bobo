@@ -93,8 +93,6 @@ IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::getAllKeys() 
 IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::getKey() method from detached <iframe> works as expected
 IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::openCursor() method from detached <iframe> works as expected
 IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::openKeyCursor() method from detached <iframe> works as expected
-IndexedDB/idbindex-multientry.any.js
-IndexedDB/idbindex-multientry.any.js: A 1000 entry multiEntry array
 IndexedDB/idbindex-rename-abort.any.js: IndexedDB index creation and rename in an aborted transaction
 IndexedDB/idbindex-rename-abort.any.js: IndexedDB index rename in aborted transaction
 IndexedDB/idbindex-rename-errors.any.js: IndexedDB deleted index rename throws

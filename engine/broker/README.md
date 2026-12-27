@@ -58,7 +58,8 @@ out.
 Each page gets a broker identity. The broker chooses the origin and checks
 connection and transaction ownership on every call. Closing the page releases
 its connections and aborts unfinished transactions. A transaction expires after
-30 seconds. A connection that blocks an upgrade for that long also expires.
+30 seconds without a request. A file with a damaged entry is renamed to
+`.damaged`, and the origin starts empty. A connection that blocks an upgrade for that long also expires.
 Disjoint store scopes and concurrent readers can proceed together. A request
 or reply is at most 2 MiB. An origin has at most 32 databases, 64 connections,
 16 transactions and 16 MiB of pending writes. Each database has up to 128

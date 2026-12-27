@@ -46,7 +46,15 @@ func TestTornCommit(t *testing.T) {
 	if err != nil || len(m.databases["db"].Stores["s"].Records) != 0 {
 		t.Fatal(err)
 	}
-	if _, err := OpenFile(path, "https://b.test"); err != ErrLog {
+	// The file of another origin counts as damaged. It is set aside.
+	m, err = OpenFile(path, "https://b.test")
+	if err != nil || len(m.databases) != 0 {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(path + ".damaged"); err != nil {
+		t.Fatal(err)
+	}
+	if r := m.Do(1, Request{Op: "open", Name: "db", Version: 1}); !r.Upgrade {
+		t.Fatal(r)
 	}
 }
