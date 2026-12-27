@@ -7,7 +7,7 @@ go up.
 
 | Suite | Tests | Against | CI |
 |---|---|---|---|
-| `wpt-tree-construction` | WPT `html/syntax/parsing/resources/*.dat` | `golang.org/x/net/html` | every push |
+| `wpt-tree-construction` | WPT `html/syntax/parsing/resources/*.dat` | `engine/html`, `golang.org/x/net/html` | every push |
 | `wpt-url-parse`, `-setters`, `-toascii` | WPT `url/resources/*.json` | `engine/url` | every push |
 | `wpt-encoding-labels`, `-index`, `-chars`, `-cases` | the data in WPT `encoding/` | `engine/encoding`, `engine/url` | every push |
 | `wpt-wasm-jsapi` | WPT `wasm/jsapi/**/*.any.js` | `engine/wasm` | every push |
@@ -97,8 +97,10 @@ and the `$262` host object, including agents. No test is skipped.
 The URL suites compare the properties each test lists, including
 `searchParams`.
 
-Each `.dat` test runs once, with scripting enabled unless it says
-`#script-off`.
+Each `.dat` test runs with scripting enabled unless it says `#script-off`.
+`engine-html` must also give the same tree when the input arrives one byte at a
+time. The `scripted_` files need their scripts run: for `engine-html` the runner
+carries out the few DOM calls they make, and x/net/html runs none.
 
 ## Update a pinned commit
 

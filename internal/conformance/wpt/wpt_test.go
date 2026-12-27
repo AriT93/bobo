@@ -12,10 +12,11 @@ func TestRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string][2]int{
-		"wpt-tree-construction/x-net-html": {3, 4},
-		"wpt-url-parse/whatwg":             {2, 3},
-		"wpt-url-setters/whatwg":           {1, 1},
-		"wpt-url-toascii/whatwg":           {2, 2},
+		"wpt-tree-construction/x-net-html":  {3, 4},
+		"wpt-tree-construction/engine-html": {3, 4},
+		"wpt-url-parse/whatwg":              {2, 3},
+		"wpt-url-setters/whatwg":            {1, 1},
+		"wpt-url-toascii/whatwg":            {2, 2},
 	}
 	if len(reports) != len(want) {
 		t.Fatalf("got %d reports", len(reports))
