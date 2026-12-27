@@ -63,6 +63,7 @@ func (w *Window) installAPI() error {
 	n.text()
 	n.forms()
 	n.sockets()
+	n.indexedDB()
 	n.crypto()
 	n.intl()
 	n.collation()

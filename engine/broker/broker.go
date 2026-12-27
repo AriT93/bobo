@@ -104,8 +104,9 @@ func (e *PageError) Error() string {
 
 // Broker runs pages.
 type Broker struct {
-	storage *store
-	config  Config
+	databases databasePool
+	storage   *store
+	config    Config
 
 	mu     sync.Mutex
 	pages  map[*Page]bool
@@ -134,6 +135,10 @@ func New(c Config) (*Broker, error) {
 	var err error
 	b.storage, err = newStore(c.profile)
 	if err != nil {
+		return nil, err
+	}
+	if err := b.databases.init(c.profile); err != nil {
+		b.storage.close()
 		return nil, err
 	}
 	b.ctx, b.cancel = context.WithCancel(context.Background())

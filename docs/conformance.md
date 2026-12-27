@@ -14,6 +14,7 @@ go up.
 | `wpt-css-flexbox`, `-tables`, `-sizing`, `wpt-css2-*` | the WPT CSS tests that call `checkLayout` | `engine/layout` | every push |
 | `wpt-css-cssom`, `wpt-css-cssom-view`, `wpt-*-observer` | the WPT directories of these names | `engine/web` | with `-pages` |
 | `wpt-innertext` | WPT `the-innertext-and-outertext-properties/` | `engine/layout` | every push |
+| `wpt-IndexedDB` | WPT `IndexedDB/` | `engine/web` | every push |
 | `wpt-webstorage` | WPT `webstorage/` | `engine/web` | every push |
 | `wpt-dom-*`, `wpt-html-*` | WPT `dom/`, `html/dom`, `html/syntax`, `html/semantics/scripting-1` | `engine/web` | every push, but for the slow ones |
 | `wpt-fetch-api-*`, `wpt-xhr-*` and others | the directories of the web APIs, see below | `engine/web` | every push, but for the slow ones |
@@ -45,6 +46,7 @@ Both commands take these flags:
 | `-path SUBSTRING` | only matching test files or IDs (repeatable) |
 | `-feature NAME` | only test262 tests with the feature (repeatable) |
 | `-skip-feature NAME` | leave out test262 tests with the feature (repeatable) |
+| `-indexeddb` | WPT command: only the IndexedDB pages |
 | `-webstorage` | WPT command: only the Web Storage pages |
 | `-pages` | WPT command: only the tests that load as a page, with the slow ones |
 | `-workers N` | parallel test262 tests (default: CPU count) |

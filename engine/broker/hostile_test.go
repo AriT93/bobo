@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/AriT93/bobo/engine/content"
 	"github.com/AriT93/bobo/engine/fetch"
+	"github.com/AriT93/bobo/engine/idb"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/sandbox"
 )
@@ -61,6 +63,12 @@ func hostile(mode string) {
 		send(4, 0, `{"method":"navigate","params":{"url":"javascript:alert(1)","method":"GET"}}`)
 		send(4, 0, `{"method":"navigate","params":{"url":"file:///tmp/local","method":"GET"}}`)
 		send(4, 0, `{"method":"navigate","params":{"url":"mailto:test@example.test","method":"GET"}}`)
+	case "h-idb-origin":
+		send(2, 2, `{"method":"idb","params":{"origin":"https://bank.example"}}`)
+	case "h-idb-foreign":
+		send(2, 2, `{"method":"idb","body":true,"params":{}}`)
+		send(6, 2, `{"Op":"commit","Connection":1,"Transaction":2,"Origin":"https://bank.example"}`)
+		send(7, 2, "")
 	case "h-form-inline":
 		send(2, 2, `{"method":"navigate.post","params":{"url":"/t","method":"POST","content_type":"text/plain","body":"eA=="}}`)
 	case "h-form-two":
@@ -524,7 +532,7 @@ func TestNavigationSource(t *testing.T) {
 func TestHostileStorage(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	defer s.Close()
-	for _, mode := range []string{"h-storage-origin", "h-storage-tab", "h-storage-write"} {
+	for _, mode := range []string{"h-storage-origin", "h-storage-tab", "h-storage-write", "h-idb-origin", "h-idb-foreign"} {
 		t.Run(mode, func(t *testing.T) {
 			b, _ := newBroker(t, mode, Limits{})
 			p, err := b.Open(t.Context(), s.URL)
@@ -554,5 +562,70 @@ func TestHostileAppLink(t *testing.T) {
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("missing app link")
+	}
+}
+
+func TestHostileIDB(t *testing.T) {
+	b, _ := newBroker(t, "content", Limits{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer server.Close()
+	p, q := open(t, b, server.URL), open(t, b, server.URL)
+	call := func(p *Page, r idb.Request) idb.Result {
+		data, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, body, err := p.databaseRequest([]byte("{}"), bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer body.Close()
+		var out idb.Result
+		if err := json.NewDecoder(body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	opened := call(p, idb.Request{Op: "open", Name: "test"})
+	r := idb.Request{Connection: opened.Connection, Transaction: opened.Transaction, Op: "createStore", Store: "s"}
+	if got := call(q, r); got.Error != "InvalidStateError" {
+		t.Fatal(got)
+	}
+	if got := call(p, r); got.Error != "" {
+		t.Fatal(got)
+	}
+	r.Op = "put"
+	r.Key = &idb.Key{Kind: idb.String, Text: strings.Repeat("0", idb.MaxKey+4)}
+	if got := call(p, r); got.Error != "DataError" {
+		t.Fatal(got)
+	}
+	r.Key = &idb.Key{Kind: idb.Number, Text: "1"}
+	if got := call(p, r); got.Error != "" {
+		t.Fatal(got)
+	}
+	r.Op = "cursor"
+	r.Direction = "next"
+	for range idb.MaxCursors {
+		if got := call(p, r); got.Cursor == 0 {
+			t.Fatal(got)
+		}
+	}
+	if got := call(p, r); got.Error != "QuotaExceededError" {
+		t.Fatal(got)
+	}
+	r.Op = "createStore"
+	for i := 1; i < idb.MaxStores; i++ {
+		r.Store = fmt.Sprint(i)
+		if got := call(p, r); got.Error != "" {
+			t.Fatal(got)
+		}
+	}
+	r.Store = "overflow"
+	if got := call(p, r); got.Error != "QuotaExceededError" {
+		t.Fatal(got)
+	}
+	p.Close()
+	if got := call(q, idb.Request{Op: "open", Name: "test"}); !got.Upgrade {
+		t.Fatal(got)
 	}
 }

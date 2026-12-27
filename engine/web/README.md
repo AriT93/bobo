@@ -41,7 +41,9 @@ globals, so they cost a page that uses none of them little. The host functions
 they call are in `webapi.go`, `crypto.go`, `submit.go` and `sockets.go`, and the
 functions that the modules keep are taken before the first script. Buffers are
 on the JavaScript heap and count toward its limit. A `Host` that also is a
-`SocketHost` does WebSocket connections.
+`SocketHost` does WebSocket connections. IndexedDB uses the same lazy modules
+and structured clone as messaging. Without an `IndexedDBHost`, the database
+lives only in the page. The broker shares it by origin.
 
 ### Streams and bodies
 

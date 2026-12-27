@@ -66,6 +66,10 @@ var (
 		Name: "wpt-storage", URL: wptURL, Commit: wptCommit,
 		Paths: []string{"webstorage", "resources", "common", "interfaces"},
 	}
+	WPTIndexedDB = Source{
+		Name: "wpt-indexeddb", URL: wptURL, Commit: wptCommit,
+		Paths: []string{"IndexedDB", "resources", "common", "interfaces"},
+	}
 	// WPTStreams is the tests of streams and of compression, which run as pages.
 	WPTStreams = Source{
 		Name: "wpt-streams", URL: wptURL, Commit: wptCommit,
