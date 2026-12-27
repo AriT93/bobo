@@ -221,3 +221,104 @@ y.ontoggle = e => log(e.oldState + ">" + e.newState); y.open = true; log(x.open)
 		t.Error(got)
 	}
 }
+
+func TestSecureContext(t *testing.T) {
+	const src = `[isSecureContext, "onpointerrawupdate" in window, "onpointerrawupdate" in document.body, "getCoalescedEvents" in new PointerEvent("x"),
+"SubtleCrypto" in window, "subtle" in crypto, "randomUUID" in crypto].join()`
+	for url, want := range map[string]string{
+		"https://a.test/": "true,true,true,true,true,true,true", "http://a.test/": "false,false,false,false,false,false,false",
+		"http://localhost/": "true,true,true,true,true,true,true",
+	} {
+		q := open(t, nil, `<!doctype html>`, options_{url: url}).settle()
+		q.eval("log(" + src + ")")
+		if got := q.h.take(); got != want {
+			t.Error(url, got)
+		}
+	}
+}
+
+func TestNonce(t *testing.T) {
+	const src = `<!doctype html><script nonce=abc>const s = document.querySelector("script"), c = s.cloneNode(true)
+const d = document.createElement("script"); d.nonce = "abc"; d.textContent = "log('made', document.querySelector('script:last-of-type').getAttribute('nonce') === '')"
+log(s.nonce, s.getAttribute("nonce") === "", c.nonce, document.querySelector("script[nonce=abc]") === null)
+document.head.append(d)
+const e = c.cloneNode(true); document.head.append(e); log(e.nonce, e.getAttribute("nonce") === "")
+s.setAttribute("nonce", "x"); log(s.nonce, s.getAttribute("nonce"))</script>`
+	p := open(t, nil, src, options_{policies: []string{"script-src 'nonce-abc'"}}).settle()
+	if got := p.h.take(); got != "abc true abc true\nmade false\nabc true\nx x" {
+		t.Errorf("%q", got)
+	}
+	// Without a policy in the response the attribute stays.
+	p = open(t, nil, `<!doctype html><p nonce=abc></p><script>log(document.querySelector("p").getAttribute("nonce"))</script>`, options_{}).settle()
+	if got := p.h.take(); got != "abc" {
+		t.Errorf("%q", got)
+	}
+}
+
+// A meta element after the first 1024 bytes still says how to read a document,
+// unless a script has run.
+func TestLateCharset(t *testing.T) {
+	pad := "<!--" + strings.Repeat("x", 2000) + "-->"
+	const show = `<script>log(document.characterSet, document.title, document.body.textContent.trim().slice(0, 2), document.querySelectorAll("meta").length)</script>`
+	for _, c := range []struct{ src, want string }{
+		// All ASCII before the meta: the rest is read another way.
+		{pad + `<meta charset=utf-8><title>é</title><body>é` + show, "UTF-8 é él 1"},
+		// The title was read wrong: the document starts again.
+		{`<title>é</title>` + pad + `<meta charset=utf-8><body>é` + show, "UTF-8 é él 1"},
+		// A script ran, so what was read stays.
+		{`<title>é</title><script></script>` + pad + `<meta charset=utf-8><body>é` + show, "windows-1252 Ã© Ã© 1"},
+	} {
+		p := open(t, nil, c.src, options_{kind: "text/html"}).settle()
+		if got := p.h.take(); got != c.want {
+			t.Errorf("%q, want %q", got, c.want)
+		}
+	}
+}
+
+func TestSlotChange(t *testing.T) {
+	const src = `<!doctype html><body><div id=h><b slot=a>b</b></div><script>
+const root = h.attachShadow({mode: "open"})
+root.innerHTML = "<slot name=a></slot><slot></slot>"
+const [a, d] = root.children
+root.addEventListener("slotchange", e => log("change", e.target.name || "-", e.target.assignedNodes().map(n => n.nodeName).join("+")))
+const tick = () => new Promise(f => setTimeout(f))
+;(async () => {
+	await tick(); log("moves")
+	h.append(document.createElement("i"), document.createElement("u")); await tick()
+	h.lastChild.slot = "a"; await tick()
+	a.name = "z"; await tick()
+	a.name = "a"; await tick()
+	h.querySelector("i").remove(); await tick()
+	const first = document.createElement("slot"); first.name = "a"; root.prepend(first); await tick()
+	first.remove(); await tick()
+	d.append("fallback"); await tick()
+	log("done", h.firstChild.assignedSlot === a)
+})()</script>`
+	want := strings.Join([]string{
+		"change a B", "moves",
+		"change - I+U",
+		"change - I", "change a B+U",
+		"change z ",
+		"change a B+U",
+		"change - ",
+		"change a B+U", "change a ", // the new first slot, and the old one
+		"change a B+U",
+		"change - ",
+		"done true",
+	}, "\n")
+	p := open(t, nil, src, options_{}).settle()
+	if got := p.h.take(); got != want {
+		t.Errorf("got:\n%s", got)
+	}
+}
+
+func TestScriptLines(t *testing.T) {
+	const src = "<!doctype html>\n<p>\r\n<script>\nlog(new Error().stack.match(/page.html:(\\d+)/)[1])\n</script>\n<script type=module>log(new Error().stack.match(/:(\\d+):\\d+/)[1])</script>\n<script>\n\nnope()</script>"
+	p := open(t, nil, src, options_{}).settle()
+	got := p.h.take()
+	for _, want := range []string{"4", "page.html:9:", "\n6"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q lacks %q", got, want)
+		}
+	}
+}

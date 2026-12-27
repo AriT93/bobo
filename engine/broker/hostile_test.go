@@ -52,7 +52,9 @@ func hostile(mode string) {
 			os.Exit(1)
 		}
 	}
-	go io.Copy(io.Discard, os.Stdin)
+	if mode != "h-keepalive" {
+		go io.Copy(io.Discard, os.Stdin)
+	}
 	send(1, 0, hello)
 	switch mode {
 	case "h-flood":
@@ -90,6 +92,8 @@ func hostile(mode string) {
 		for i := range uint32(1000) {
 			send(2, 2+2*i, `{"method":"fetch","body":true,"params":{"url":"/","method":"POST"}}`)
 		}
+	case "h-keepalive":
+		keepaliveFlood()
 	case "h-socket-origin":
 		send(2, 2, `{"method":"ws.open","params":{"id":1,"url":"ws://localhost/","origin":"https://bank.example"}}`)
 	case "h-socket-size":
@@ -166,6 +170,101 @@ func TestHostile(t *testing.T) {
 			t.Error("a request got out")
 		}
 	})
+}
+
+// The requests that keepaliveFlood makes: one with too large a body and many
+// that the server does not answer.
+const floodRequests = 101
+
+// keepaliveFlood asks for requests that outlive the page and says how many of
+// them were answered, which the refused ones are.
+func keepaliveFlood() {
+	post := func(id uint32, size int) {
+		send(2, id, `{"method":"fetch","body":true,"params":{"url":"/k","method":"POST","keepalive":true}}`)
+		for ; size > 0; size -= 32 << 10 {
+			send(6, id, strings.Repeat("x", min(size, 32<<10)))
+		}
+		send(7, id, "")
+	}
+	post(2, maxKeepalive+1)
+	for i := range uint32(floodRequests - 1) {
+		post(4+2*i, 1)
+	}
+	var h [9]byte
+	for replies := 0; ; {
+		if _, err := io.ReadFull(os.Stdin, h[:]); err != nil {
+			return
+		}
+		if _, err := io.CopyN(io.Discard, os.Stdin, int64(binary.BigEndian.Uint32(h[5:]))); err != nil {
+			return
+		}
+		if h[0] != 3 {
+			continue
+		}
+		if replies++; replies == floodRequests-maxKeepalives || replies == floodRequests {
+			send(4, 0, fmt.Sprintf(`{"method":"console","params":{"level":"log","text":"%d"}}`, replies))
+		}
+	}
+}
+
+// TestKeepaliveLimits gives hostile processes pages of their own. The requests
+// that may outlive them are bounded in size, for each page and in all.
+func TestKeepaliveLimits(t *testing.T) {
+	got := make(chan int64, allKeepalives+floodRequests)
+	stop := make(chan struct{})
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/k" {
+			return
+		}
+		got <- r.ContentLength
+		select {
+		case <-stop:
+		case <-r.Context().Done():
+		}
+	}))
+	defer s.Close()
+	defer close(stop)
+	b, rec := newBroker(t, "h-keepalive", Limits{})
+	said := func(text string) int {
+		rec.mu.Lock()
+		defer rec.mu.Unlock()
+		n := 0
+		for _, l := range rec.lines {
+			if l == "log: "+text {
+				n++
+			}
+		}
+		return n
+	}
+	pages := allKeepalives / maxKeepalives
+	for i := range pages + 1 {
+		open(t, b, s.URL+"/page")
+		// Pages get their share until all is taken. Then all are refused.
+		text, times := "85", i+1
+		if i == pages {
+			text, times = "101", 1
+		}
+		for deadline := time.Now().Add(2 * time.Minute); said(text) < times; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("page", i, "did not say", text)
+			}
+		}
+	}
+	for range allKeepalives {
+		select {
+		case n := <-got:
+			if n != 1 {
+				t.Error("a body of", n, "bytes")
+			}
+		case <-time.After(time.Minute):
+			t.Fatal("too few requests")
+		}
+	}
+	select {
+	case <-got:
+		t.Error("too many requests")
+	case <-time.After(100 * time.Millisecond):
+	}
 }
 
 // TestLie gives a hostile process a page of its own. What it says about its

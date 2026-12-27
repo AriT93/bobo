@@ -75,9 +75,22 @@
 	lazy(g, "messaging", "postMessage", true)
 	lazy(g, "perf", "PerformanceEntry PerformanceMark PerformanceMeasure IdleDeadline requestIdleCallback cancelIdleCallback")
 	lazy(Performance.prototype, "perf", "mark measure clearMarks clearMeasures getEntries getEntriesByType getEntriesByName", true)
-	lazy(g, "crypto", "crypto Crypto SubtleCrypto CryptoKey")
+	lazy(g, "crypto", "crypto Crypto")
+	// The globals of secure contexts only follow the document.
+	load.secure = on => {
+		if (on) lazy(g, "crypto", "SubtleCrypto CryptoKey")
+		else delete g.SubtleCrypto, delete g.CryptoKey
+	}
+	load.secure(true)
 	lazy(g, "encoding", "TextEncoder TextDecoder")
 	lazy(g, "websocket", "WebSocket CloseEvent")
 	lazy(g, "eventsource", "EventSource")
+	lazy(g, "intl", "Intl")
+	// The toLocale methods of the language do not know of locales by themselves.
+	for (const [C, name, kind] of [[Number, "toLocaleString", "Number"], [BigInt, "toLocaleString", "BigInt"],
+		[Date, "toLocaleString", "String"], [Date, "toLocaleDateString", "Date"], [Date, "toLocaleTimeString", "Time"],
+		[String, "localeCompare", "Compare"]])
+		defineProperty(C.prototype, name, {writable: true, configurable: true,
+			value: {[name](...args) { return load("intl").locale[kind](this, ...args) }}[name]})
 	return load
 })

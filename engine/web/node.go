@@ -21,7 +21,6 @@ type node struct {
 	css    *style
 	form   *control      // state of a form control or a dialog
 	ce     *elementState // of a custom element
-	nonce  *string
 	// forceAsync is for scripts that no parser made. clicking is on during
 	// click(). off is the disabled property of a style element.
 	forceAsync, clicking, off bool
