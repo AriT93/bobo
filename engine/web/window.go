@@ -745,7 +745,10 @@ func (w *Window) installExtras() error {
 			return err
 		}
 	}
-	return w.installCSS()
+	if err := w.installCSS(); err != nil {
+		return err
+	}
+	return w.installAPI()
 }
 
 func percentDecode(s string) string {

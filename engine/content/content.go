@@ -137,8 +137,8 @@ func (p *page) start(l Limits) (err error) {
 // setup adds what is not in package web yet.
 func (p *page) setup(l Limits) func(w *web.Page) error {
 	return func(w *web.Page) (err error) {
-		p.rt, p.loop, p.realm = w.RT, w.Loop, w.Realm
-		if p.wasm, err = wasm.New(p.rt, wasm.Options{Loop: p.loop, MaxMemory: l.WasmMemory, Response: wasmResponse}); err != nil {
+		p.web, p.rt, p.loop, p.realm = w, w.RT, w.Loop, w.Realm
+		if p.wasm, err = wasm.New(p.rt, wasm.Options{Loop: p.loop, MaxMemory: l.WasmMemory, Response: p.wasmResponse}); err != nil {
 			return err
 		}
 		if err := p.install(); err != nil {

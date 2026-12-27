@@ -124,7 +124,7 @@ func TestBrokerPolicy(t *testing.T) {
 	b, _ := newBroker(t, "content", Limits{})
 	p := open(t, b, s.URL+"/")
 	want(t, p, `fetch("/x").then(r => r.status)`, "200")
-	want(t, p, `fetch("`+other.URL+`/x", {mode: "no-cors"}).catch(String)`, "TypeError: fetch failed: network error")
+	want(t, p, `fetch("`+other.URL+`/x", {mode: "no-cors"}).catch(String)`, "TypeError: Failed to fetch")
 }
 
 func TestNavigation(t *testing.T) {

@@ -39,6 +39,11 @@ type Host interface {
 type Request struct {
 	URL, Destination, Mode, Credentials, Integrity, Nonce, ReferrerPolicy string
 	ParserInserted                                                        bool
+	// The rest is only set for requests of scripts, which have no Destination.
+	Method, Cache, Redirect string
+	Header                  [][2]string
+	Body                    []byte
+	Keepalive               bool
 }
 
 // Response is the answer to a Request.
@@ -48,6 +53,11 @@ type Response struct {
 	// CrossOrigin tells that the page may not see details of errors in it.
 	CrossOrigin bool
 	Body        io.ReadCloser
+	// For requests of scripts. Type is that of the Fetch Standard, and a
+	// missing Header has the content type only.
+	Type, StatusText string
+	Redirected       bool
+	Header           [][2]string
 }
 
 // Navigation is a wish to load another document.

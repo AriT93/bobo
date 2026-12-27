@@ -268,7 +268,7 @@ func TestFetch(t *testing.T) {
 	}
 	want(t, p, `fetch("data").then(r => r.json()).then(j => j.method)`, "GET")
 	want(t, p, `fetch("/data", {method: "POST", body: "x", headers: {"X-A": "b", "Cookie": "a=b", "Origin": "https://bank.example"}})
-		.then(r => [r.status, r.ok, r.type, r.header("x-test"), r.header("set-cookie"), r.url])`, `[200,true,"basic","yes",null,"`+s.URL+`/data"]`)
+		.then(r => [r.status, r.ok, r.type, r.headers.get("x-test"), r.headers.get("set-cookie"), r.url])`, `[200,true,"basic","yes",null,"`+s.URL+`/data"]`)
 	mu.Lock()
 	last := seen[len(seen)-1]
 	mu.Unlock()
@@ -283,7 +283,7 @@ func TestFetch(t *testing.T) {
 	// More requests than the protocol has room for, and bodies that nobody reads.
 	want(t, p, `Promise.all(Array.from({length: 400}, (_, i) => fetch("/n" + i))).then(a => a.length)`, "400")
 	// Another origin without CORS. The script does not learn the reason.
-	want(t, p, `fetch("`+other.URL+`").catch(String)`, "TypeError: fetch failed: network error")
+	want(t, p, `fetch("`+other.URL+`").catch(String)`, "TypeError: Failed to fetch")
 	want(t, p, `fetch("`+other.URL+`", {mode: "no-cors"}).then(r => [r.type, r.status, r.url])`, `["opaque",0,""]`)
 	want(t, p, `fetch("file:///etc/passwd").catch(e => e.name)`, "TypeError")
 	want(t, p, `fetch("/", {method: "TRACE"}).catch(e => e.name)`, "TypeError")
@@ -312,7 +312,7 @@ func FuzzRequest(f *testing.F) {
 	}
 	p := &Page{url: u, origin: u.Origin(), space: fetch.AddressPublic}
 	f.Fuzz(func(t *testing.T, params []byte) {
-		r, err := p.request(params)
+		r, _, err := p.request(params)
 		if err != nil {
 			return
 		}

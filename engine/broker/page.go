@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -41,6 +42,8 @@ type Page struct {
 	sandbox string
 	stderr  tail
 	done    chan struct{} // closed when the process has ended
+
+	kept atomic.Int32 // requests that may outlive the page
 
 	mu   sync.Mutex
 	proc *sandbox.Process

@@ -187,12 +187,15 @@ type FetchParams struct {
 	Destination    string `json:"destination,omitempty"`
 	Nonce          string `json:"nonce,omitempty"`
 	ParserInserted bool   `json:"parser_inserted,omitempty"`
+	// Keepalive lets the request go on when the page is gone.
+	Keepalive bool `json:"keepalive,omitempty"`
 }
 
 // FetchResult is a filtered response.
 type FetchResult struct {
 	URL        string      `json:"url"`
 	Status     int         `json:"status"`
+	StatusText string      `json:"status_text,omitempty"`
 	Type       string      `json:"type"`
 	Redirected bool        `json:"redirected,omitempty"`
 	Headers    [][2]string `json:"headers,omitempty"`

@@ -1,0 +1,75 @@
+// Names the globals of the modules and loads a module when one of them is used.
+// A module is a function of (natives, load, P) that returns what it shares with
+// the others, with its globals in "globals". P has what a page may replace.
+(n => {
+	"use strict"
+	const g = globalThis
+	const {defineProperty} = Object
+	const P = {
+		Promise, TypeError, RangeError, Error, DOMException, Uint8Array, ArrayBuffer, Map, Set, WeakMap, Symbol, JSON,
+		Event, EventTarget, AbortSignal, AbortController, URL, URLSearchParams,
+		setTimeout: g.setTimeout.bind(g), clearTimeout: g.clearTimeout.bind(g), microtask: g.queueMicrotask.bind(g),
+		add: EventTarget.prototype.addEventListener, remove: EventTarget.prototype.removeEventListener,
+	}
+	// finish gives a class what Web IDL says about an interface.
+	P.finish = (C, tag = C.name) => {
+		defineProperty(C.prototype, Symbol.toStringTag, {value: tag, configurable: true})
+		for (const [o, skip] of [[C.prototype, ["constructor"]], [C, ["prototype", "name", "length"]]])
+			for (const name of Object.getOwnPropertyNames(o))
+				if (!skip.includes(name)) defineProperty(o, name, {enumerable: true})
+		return C
+	}
+	// handlers adds event handler attributes to a class of targets.
+	P.handlers = (C, ...names) => {
+		for (const name of names) {
+			const slots = new WeakMap()
+			defineProperty(C.prototype, "on" + name, {
+				enumerable: true, configurable: true,
+				get() { return slots.get(this)?.fn ?? null },
+				set(fn) {
+					let h = slots.get(this)
+					if (typeof fn !== "function" && (typeof fn !== "object" || fn === null)) {
+						if (h) P.remove.call(this, name, h.listen), slots.delete(this)
+						return
+					}
+					if (!h) {
+						h = {listen: e => { if (typeof h.fn === "function" && h.fn.call(e.currentTarget, e) === false) e.preventDefault() }}
+						slots.set(this, h)
+						P.add.call(this, name, h.listen)
+					}
+					h.fn = fn
+				},
+			})
+		}
+	}
+	// of gives the state of an object, and throws for a foreign one.
+	P.of = (map, o) => {
+		const s = map.get(o)
+		if (s === undefined) throw new TypeError("Illegal invocation")
+		return s
+	}
+	const modules = {__proto__: null}
+	const load = name => modules[name] ??= n.module(name)(n, load, P)
+	const lazy = (target, module, names, enumerable = false) => {
+		for (const name of names.split(" ")) {
+			const set = (o, value) => defineProperty(o, name, {value, writable: true, enumerable, configurable: true})
+			defineProperty(target, name, {
+				enumerable, configurable: true,
+				get() {
+					const value = load(module).globals[name]
+					set(target, value)
+					return value
+				},
+				set(value) { set(this ?? target, value) },
+			})
+		}
+	}
+	lazy(g, "streams", "ReadableStream ReadableStreamDefaultReader ReadableStreamDefaultController")
+	lazy(g, "blob", "Blob File FileReader ProgressEvent")
+	lazy(URL, "blob", "createObjectURL revokeObjectURL", true)
+	lazy(g, "formdata", "FormData FormDataEvent")
+	lazy(g, "fetch", "fetch Headers Request Response")
+	lazy(Navigator.prototype, "fetch", "sendBeacon", true)
+	lazy(g, "encoding", "TextEncoder TextDecoder")
+	return load
+})
