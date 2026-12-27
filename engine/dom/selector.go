@@ -55,7 +55,15 @@ func (n *Node) IsEmpty() bool {
 	}
 	return true
 }
-func (n *Node) States() selector.State { return selector.AttrStates(n) }
+func (n *Node) States() selector.State {
+	s := selector.AttrStates(n)
+	if w, ok := n.Wrapper.(interface {
+		States(selector.State) selector.State
+	}); ok {
+		s = w.States(s)
+	}
+	return s
+}
 func (n *Node) ShadowHost() selector.Element {
 	if root := n.Root(); root.Type == ShadowRootNode {
 		return element(root.Host)

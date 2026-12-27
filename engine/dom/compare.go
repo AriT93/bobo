@@ -2,6 +2,7 @@ package dom
 
 import (
 	"slices"
+	"weak"
 
 	"golang.org/x/net/html/atom"
 )
@@ -242,3 +243,21 @@ func (r *Range) Intersects(n *Node) bool {
 	i := n.index()
 	return Boundary{n.Parent, i}.before(r.end) && r.start.before(Boundary{n.Parent, i + 1})
 }
+
+// AssignSlot is slot.assign: it says what a slot shows in a tree with manual
+// slot assignment.
+func (n *Node) AssignSlot(nodes []*Node) {
+	if root := n.Root(); root.Type == ShadowRootNode {
+		for c := root.Host.FirstChild; c != nil; c = c.NextSibling {
+			if c.Slotted.Value() == n {
+				c.Slotted = weak.Pointer[Node]{}
+			}
+		}
+	}
+	for _, c := range nodes {
+		c.Slotted = weak.Make(n)
+	}
+}
+
+// After returns the node after n and its descendants, in the tree of root.
+func (n *Node) After(root *Node) *Node { return n.after(root) }

@@ -96,6 +96,7 @@ type NodeList struct {
 	items    []weak.Pointer[Node]
 	names    map[string]weak.Pointer[Node] // see NamedItem
 	static   []*Node                       // of a list that is not live
+	list     func() []*Node                // instead of match
 }
 type HTMLCollection struct{ NodeList }
 
@@ -122,6 +123,13 @@ func (l *NodeList) refresh() {
 		return
 	}
 	l.items, l.names = []weak.Pointer[Node]{}, nil
+	if l.list != nil {
+		for _, c := range l.list() {
+			l.items = append(l.items, weak.Make(c))
+		}
+		l.version, l.document = version, document
+		return
+	}
 	for c := l.root.FirstChild; c != nil; {
 		if l.match == nil || l.match(c) {
 			l.items = append(l.items, weak.Make(c))
@@ -141,6 +149,15 @@ func StaticList(nodes []*Node) *NodeList { return &NodeList{static: nodes} }
 // Live makes a list of the descendants of n that match. The answer of match may
 // depend only on the document.
 func (n *Node) Live(match func(*Node) bool) *NodeList { return &n.elements(match).NodeList }
+
+// LiveList makes a list that f gives. It is asked again after a change in the
+// document of n.
+func (n *Node) LiveList(f func() []*Node) *NodeList {
+	return &NodeList{root: n, list: f, subtree: true}
+}
+
+// Changed tells live lists that something they depend on has changed.
+func (n *Node) Changed() { n.invalidate() }
 
 // Nodes returns the items.
 func (l *NodeList) Nodes() []*Node {

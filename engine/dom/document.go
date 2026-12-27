@@ -10,6 +10,8 @@ import (
 type Info struct {
 	URL, ContentType, Encoding string
 	XML                        bool // not an HTML document
+	// Host is the binding of the document. New nodes find it here.
+	Host any
 	// View gets the events of the document after it, except load.
 	View  Target
 	Hooks Hooks
@@ -35,6 +37,9 @@ type Hooks struct {
 	Attribute func(n *Node, namespace, name string, old, value *string)
 	// Children is called after children were added to a script element.
 	Children func(*Node)
+	// Created is called for an element with attributes that the parser or an
+	// adoption brought into the document.
+	Created func(*Node)
 	// Adopted is called for every element that came from another document.
 	Adopted func(n *Node, from *Document)
 	// Activation returns what a click on n does, or nil.
@@ -191,3 +196,12 @@ func (n *Node) Is(name atom.Atom) bool {
 // SetHostFlag and HostFlag keep a flag of the host that a clone copies.
 func (n *Node) SetHostFlag(on bool) { n.hostFlag = on }
 func (n *Node) HostFlag() bool      { return n.hostFlag }
+
+// Create calls the hook of the document for a new element.
+func (n *Node) Create() {
+	if len(n.Attributes) > 0 {
+		if f := n.hooks().Created; f != nil {
+			f(n)
+		}
+	}
+}

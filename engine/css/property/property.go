@@ -1,6 +1,8 @@
 package property
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -87,6 +89,22 @@ func Lookup(name string) *Property {
 		return p
 	}
 	return byName[aliases[name]]
+}
+
+// Names lists all properties, shorthands and aliases too, in alphabetical order.
+func Names() []string {
+	return slices.Sorted(maps.Keys(maps.Collect(func(yield func(string, bool) bool) {
+		for n := range byName {
+			if !yield(n, true) {
+				return
+			}
+		}
+		for n := range aliases {
+			if !yield(n, true) {
+				return
+			}
+		}
+	})))
 }
 
 // IsShorthand reports whether p is a shorthand.

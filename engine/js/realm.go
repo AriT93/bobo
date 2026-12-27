@@ -22,6 +22,7 @@ type Realm struct {
 	anchor   *cell // reports the values below, alive as long as the context
 	released bool
 	held     bool // the running Do holds the context
+	scanning bool // CompileModule runs
 
 	classes map[*Class]*classInfo
 	funcs   map[funcKey]raw

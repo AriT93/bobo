@@ -1,6 +1,8 @@
 package js
 
 import (
+	"unsafe"
+
 	"modernc.org/libc"
 
 	q "modernc.org/libquickjs"
@@ -31,6 +33,65 @@ func (rl *Realm) EvalModule(name, url, source string) (Value, error) {
 	}
 	return rl.result(q.XJS_EvalFunction(rl.r.tls, rl.ctx, m)) // takes m
 }
+
+// Module is a compiled module that has not run. Imports of its name find it.
+type Module struct {
+	// Imports are the modules it asks for, so that a host can fetch them before
+	// Evaluate needs them. The loader gets those that nobody compiled.
+	Imports []Import
+	rl      *Realm
+	m       uintptr // the context keeps it
+}
+
+// Import is a request for a module.
+type Import struct{ Specifier, Kind string }
+
+// CompileModule compiles a module without its imports. The kind is that of
+// Loader.Load.
+func (rl *Realm) CompileModule(name, url, kind, source string) (*Module, error) {
+	r := rl.r
+	if kind == "json" {
+		p := r.cstring(name)
+		defer r.cfree(p)
+		m, err := rl.jsonModule(p, source)
+		return &Module{rl: rl, m: m}, err
+	}
+	// The engine wants every import at once. An empty module stands in for all
+	// of them until Evaluate.
+	rl.scanning = true
+	v := rl.compile(name, source, q.MJS_EVAL_TYPE_MODULE|q.MJS_EVAL_FLAG_COMPILE_ONLY)
+	rl.scanning = false
+	if v.Ftag == q.EJS_TAG_EXCEPTION {
+		return nil, rl.exception()
+	}
+	r.own(v)
+	m := &Module{rl: rl, m: address(v)}
+	def := at[q.TJSModuleDef](m.m)
+	def.F__ccgo144 &^= 0xff00 // not resolved
+	for i := range uintptr(def.Freq_module_entries_count) {
+		e := at[q.TJSReqModuleEntry](def.Freq_module_entries + i*unsafe.Sizeof(q.TJSReqModuleEntry{}))
+		kind, err := rl.importKind(e.Fattributes)
+		if err != nil {
+			return nil, err
+		}
+		m.Imports = append(m.Imports, Import{r.atomText(rl.ctx, e.Fmodule_name), kind})
+	}
+	return m, rl.setMeta(m.m, url)
+}
+
+// Evaluate runs the module after those it imports, once. The result is a
+// promise that is settled when that ends.
+func (m *Module) Evaluate() (Value, error) {
+	rl := m.rl
+	ctx := rl.use()
+	v := raw{Ftag: q.EJS_TAG_MODULE, Fu: q.TJSValueUnion{Fuint641: q.Tuint64_t(m.m)}}
+	if q.XJS_ResolveModule(rl.r.tls, ctx, v) < 0 {
+		return Value{}, rl.exception()
+	}
+	return rl.result(q.XJS_EvalFunction(rl.r.tls, ctx, rl.r.dup(v))) // takes v
+}
+
+const placeholder = "bobo:not-resolved"
 
 // Import loads a module as import() does and returns a promise for it.
 func (rl *Realm) Import(specifier, referrer string) (Value, error) {
@@ -64,6 +125,12 @@ func (rl *Realm) hook(f func() error) bool {
 func resolveModule(t *libc.TLS, ctx, base, name, _ uintptr) (res uintptr) {
 	r, rl := byContext(ctx)
 	rl.hook(func() error {
+		if rl.scanning {
+			p := r.cstring(placeholder)
+			defer r.cfree(p)
+			res = q.Xjs_strdup(t, ctx, p)
+			return nil
+		}
 		if r.opt.Loader == nil {
 			return TypeErrorf("no module loader")
 		}
@@ -110,6 +177,9 @@ func checkAttributes(t *libc.TLS, ctx, _ uintptr, attributes raw) int32 {
 func loadModule(t *libc.TLS, ctx, name, _ uintptr, attributes raw) (m uintptr) {
 	r, rl := byContext(ctx)
 	url := libc.GoString(name)
+	if rl.scanning {
+		return q.XJS_NewCModule(t, ctx, name, callback(initNothing))
+	}
 	rl.hook(func() error {
 		kind, err := rl.importKind(attributes)
 		if err != nil {
@@ -163,3 +233,5 @@ func initJSON(t *libc.TLS, ctx, m uintptr) int32 {
 	defer r.cfree(export)
 	return q.XJS_SetModuleExport(t, ctx, m, export, q.XJS_GetModulePrivateValue(t, ctx, m))
 }
+
+func initNothing(*libc.TLS, uintptr, uintptr) int32 { return 0 }

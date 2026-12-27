@@ -344,6 +344,34 @@ func (o opaque) HostObject() idl.Object {
 	return h
 }
 
+// Adopt gives values without an owner to obj, a wrapped object, so that they
+// can refer back to it without a leak.
+func Adopt(rt *js.Runtime, obj any, values ...idl.Any) error {
+	for _, v := range values {
+		if o, ok := v.(opaque); ok {
+			if err := rt.Adopt(obj, o.ref); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Own makes a value that lives as long as owner, a wrapped object, of one that
+// belongs to another object.
+func Own(rt *js.Runtime, owner any, v idl.Any) (idl.Any, error) {
+	o, ok := v.(opaque)
+	if !ok {
+		return v, nil
+	}
+	x, err := fromRef(o.ref)
+	if err != nil {
+		return nil, err
+	}
+	ref, err := rt.NewRef(owner, x)
+	return opaque{ref}, err
+}
+
 // Any converts any value.
 func Any(c *Ctx, v js.Value) (idl.Any, error) {
 	switch v.Kind() {

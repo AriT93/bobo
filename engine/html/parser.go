@@ -109,6 +109,7 @@ func (p *parser) cloneFormatting(n *Node) *Node {
 	}
 	v := &Node{OwnerDocument: p.doc, Type: ElementNode, NamespaceURI: dom.HTML, Data: n.Data, DataAtom: n.DataAtom, Attributes: slices.Clone(attrs)}
 	p.formatting[v] = attrs
+	v.Create()
 	return v
 }
 func (p *Parser) Document() *dom.Document { return p.doc }

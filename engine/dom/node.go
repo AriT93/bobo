@@ -150,6 +150,8 @@ type Node struct {
 	// ManualSlots is for shadow roots whose slots are filled by Slotted.
 	ManualSlots bool
 	Slotted     weak.Pointer[Node]
+	// FormOwner is the form that the parser found for a control.
+	FormOwner weak.Pointer[Node]
 }
 type Document = Node
 type DocumentType = Node
@@ -665,6 +667,94 @@ func (n *Node) TextContent() string {
 		return n.Data
 	}
 }
+
+// ReplaceAll puts c, which may be nil or a fragment, in place of all children.
+func (n *Node) ReplaceAll(c *Node) error {
+	if c != nil {
+		// Look for errors before anything changes. Only the children that stay
+		// could be in the way, and none do.
+		if err := n.insertable(c); err != nil {
+			return err
+		}
+	}
+	var removed, added []*Node
+	if c != nil {
+		if c.Type == DocumentFragmentNode {
+			for v := c.FirstChild; v != nil; v = v.NextSibling {
+				added = append(added, v)
+			}
+			for _, v := range added {
+				c.unlink(v)
+			}
+			if len(added) > 0 {
+				c.queue(MutationRecord{Type: ChildList, Removed: added})
+			}
+		} else {
+			c.Remove()
+			added = []*Node{c}
+		}
+	}
+	for n.FirstChild != nil {
+		v := n.FirstChild
+		removed = append(removed, v)
+		n.unlink(v)
+	}
+	for _, v := range added {
+		v.adopt(n.Document())
+		v.treeVersion++
+		v.Parent, v.PrevSibling = n, n.LastChild
+		if n.LastChild == nil {
+			n.FirstChild = v
+		} else {
+			n.LastChild.NextSibling = v
+		}
+		n.LastChild = v
+	}
+	if len(removed)+len(added) > 0 {
+		n.invalidate()
+		n.queue(MutationRecord{Type: ChildList, Added: added, Removed: removed})
+	}
+	n.added(added)
+	return nil
+}
+
+// insertable checks whether c could be the only child of n.
+func (n *Node) insertable(c *Node) error {
+	bad := func(c *Node) bool {
+		switch c.Type {
+		case ElementNode, CommentNode, ProcessingInstructionNode:
+			return false
+		case TextNode, CDATASectionNode:
+			return n.Type == DocumentNode
+		case DoctypeNode:
+			return n.Type != DocumentNode
+		}
+		return true
+	}
+	if c.occupied() || c == n {
+		for p := n; p != nil; p = p.including() {
+			if p == c {
+				return HierarchyRequestError
+			}
+		}
+	}
+	if c.Type != DocumentFragmentNode {
+		if bad(c) {
+			return HierarchyRequestError
+		}
+		return nil
+	}
+	elements := 0
+	for v := c.FirstChild; v != nil; v = v.NextSibling {
+		if v.Type == ElementNode {
+			elements++
+		}
+		if bad(v) || v.Type == DoctypeNode || n.Type == DocumentNode && elements > 1 {
+			return HierarchyRequestError
+		}
+	}
+	return nil
+}
 func (n *Node) SetTextContent(s string) {
 	switch n.Type {
 	case DocumentNode, DoctypeNode:
@@ -672,25 +762,11 @@ func (n *Node) SetTextContent(s string) {
 	case AttributeNode:
 		n.SetValue(s)
 	case ElementNode, DocumentFragmentNode, ShadowRootNode:
-		var removed []*Node
-		for n.FirstChild != nil {
-			c := n.FirstChild
-			removed = append(removed, c)
-			n.unlink(c)
-		}
-		var added []*Node
+		var v *Node
 		if s != "" {
-			v := n.CreateTextNode(s)
-			v.Parent = n
-			n.FirstChild = v
-			n.LastChild = v
-			n.invalidate()
-			added = []*Node{v}
+			v = n.CreateTextNode(s)
 		}
-		if len(removed)+len(added) > 0 {
-			n.queue(MutationRecord{Type: ChildList, Added: added, Removed: removed})
-		}
-		n.added(added)
+		n.ReplaceAll(v)
 	default:
 		n.ReplaceData(0, n.Length(), s)
 	}

@@ -93,3 +93,6 @@ func (r *MutationRecord) TraceJS(t Trace) {
 		}
 	}
 }
+
+// TraceTo reports that something keeps the tree of n.
+func (n *Node) TraceTo(t Trace) { t.Keep(n.traceRoot()) }

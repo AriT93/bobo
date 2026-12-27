@@ -10,6 +10,7 @@ import "github.com/AriT93/bobo/engine/dom"
 
 import (
 	"cmp"
+	"weak"
 
 	"slices"
 	"strings"
@@ -416,6 +417,13 @@ func (p *parser) addElement() {
 			}
 		}
 	}
+	switch n.DataAtom {
+	case a.Button, a.Fieldset, a.Input, a.Object, a.Output, a.Select, a.Textarea, a.Img:
+		if p.form != nil && len(p.templateStack) == 0 {
+			n.FormOwner = weak.Make(p.form)
+		}
+	}
+	n.Create()
 	p.addChild(n)
 	if n.Data == "selectedcontent" || n.DataAtom == a.Option {
 		p.trackSelection(n)
