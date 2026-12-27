@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	neturl "net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -201,8 +204,8 @@ func TestFrameBombs(t *testing.T) {
 	want(t, p, `document.readyState != "" && frames.length`, "1")
 }
 
-// TestFrameLocal checks that a public page does not frame the local network,
-// not by a redirect either, and that a public frame does not help.
+// TestFrameLocal checks that every document around a frame counts for local
+// access, not only the one that asks.
 func TestFrameLocal(t *testing.T) {
 	c := fetch.New(fetch.Config{Private: true})
 	local, _ := url.Parse("http://127.0.0.1:1/", nil)
@@ -308,4 +311,52 @@ func TestFrameMemory(t *testing.T) {
 	if err := p.Err(); err != nil {
 		t.Error(err)
 	}
+}
+
+// TestFrameLocalPublic frames this computer from a page elsewhere, for which a
+// proxy stands.
+func TestFrameLocalPublic(t *testing.T) {
+	var hits atomic.Int32
+	inside := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<script>parent.postMessage("inside", "*")</script>`)
+	}))
+	defer inside.Close()
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		switch r.URL.Path {
+		case "/redirect":
+			http.Redirect(w, r, inside.URL, http.StatusFound)
+		case "/nested":
+			fmt.Fprintf(w, `<iframe src=%q></iframe><iframe src="/redirect"></iframe>`, inside.URL)
+		default:
+			fmt.Fprintf(w, `<!DOCTYPE html><script>var log = []; onmessage = e => log.push(e.data)</script>
+<iframe src=%q></iframe><iframe src="/redirect"></iframe><iframe src="http://other.example/nested"></iframe>
+<iframe sandbox="allow-scripts" srcdoc='<script>location = %q</script>'></iframe>`, inside.URL, inside.URL)
+		}
+	}))
+	defer proxy.Close()
+	b, r := newBroker(t, "content", Limits{})
+	b.config.Client = fetch.New(fetch.Config{Private: true, Proxy: func(r *http.Request) (*neturl.URL, error) {
+		if strings.HasSuffix(r.URL.Hostname(), ".example") {
+			return neturl.Parse(proxy.URL)
+		}
+		return nil, nil
+	}})
+	asked := make(chan string, 100)
+	b.config.OnLocal = func(_ *Page, origin string) { asked <- origin }
+	p := open(t, b, "http://public.example/")
+	settle(t, p, time.Minute)
+	if n := hits.Load(); n != 0 {
+		t.Errorf("%d requests reached this computer", n)
+	}
+	want(t, p, `log.length`, "0")
+	if len(asked) == 0 {
+		t.Error("nobody was asked: ", r.text())
+	}
+	// With a grant it loads.
+	b.config.Client.Grant("http://public.example")
+	want(t, p, `frames[0].location = "`+inside.URL+`"; 1`, "1")
+	becomes(t, p, r, `log.join()`, "inside")
 }
