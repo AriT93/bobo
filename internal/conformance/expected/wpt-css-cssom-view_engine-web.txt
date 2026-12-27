@@ -323,9 +323,7 @@ css/cssom-view/getClientRects-zoom.html: getBoundingClientRect for elements with
 css/cssom-view/idlharness.html: idl_test setup
 css/cssom-view/image-x-y-zoom.html: x and y properties for image elements with css zoom
 css/cssom-view/image-x-y-zoom.html: x and y properties for image elements with css zoom 1
-css/cssom-view/interrupt-hidden-smooth-scroll.html
 css/cssom-view/interrupt-hidden-smooth-scroll.html: Make sure the page is ready for animation.
-css/cssom-view/interrupt-hidden-smooth-scroll.html: scrollTop should be updated after a mid-scroll scrollTop change
 css/cssom-view/matchMedia-display-none-iframe.html
 css/cssom-view/matchMedia.html
 css/cssom-view/matchMedia.html: iframe.matchMedia("(max-height: 50px)") matches

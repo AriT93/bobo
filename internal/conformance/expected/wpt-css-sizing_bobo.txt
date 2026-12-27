@@ -386,4 +386,3 @@ css/css-sizing/svg-intrinsic-size-009.html .block, svg 10
 css/css-sizing/svg-intrinsic-size-009.html .block, svg 9
 css/css-sizing/svg-intrinsic-size-010.html .block, svg 10
 css/css-sizing/svg-intrinsic-size-010.html .block, svg 9
-css/css-sizing/table-percentage-max-width-beside-float.html #container 1

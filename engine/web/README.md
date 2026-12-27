@@ -40,7 +40,8 @@ html, err := p.Serialize(false)
 - Listeners, observers, filters and handlers belong to the object they were
   given to. So a cycle through a node and a closure is garbage like any other.
 - What Go must keep for later, such as an observer with records, is pinned until
-  that has happened.
+  that has happened. An observer of sizes or intersections is pinned while it has
+  targets, even if nothing else can reach them.
 
 `own_test.go` checks this with a collection at every step.
 
@@ -52,6 +53,15 @@ queries and `IntersectionObserver`. `Options.Layout` makes one for the document
 of the window, and `Rendered` in `render.go` gives that of `engine/layout`.
 Without it an element has no size, is visible, has the styles of its `style`
 attribute, and `innerText` is `textContent`.
+
+The layout hears of changes and only does over what they affect, so a script may
+change the tree and read a size in a loop. See
+[engine/layout](../layout/README.md).
+
+A frame runs the steps of the HTML Standard in its order: resize and scroll
+events, media queries, animation frames, `ResizeObserver`, `IntersectionObserver`.
+A change, a scroll or a new sheet asks for a frame when an observer has targets.
+Nothing scrolls smoothly, so `scrollend` follows `scroll` at once.
 
 A layout stops with the task of the script that asks. A page that is too much
 work to lay out gets the answers of a page without layout and one warning.
@@ -134,8 +144,9 @@ response for requests, whatever happens here. It does not know `meta` policies.
   `MessageChannel`, `WebSocket`, workers, or `Intl`.
 - `fetch` and `console` come from `engine/content`, which has a reduced form.
 - No CSS and text modules.
-- `ResizeObserver` and `selection.modify` do nothing. `IntersectionObserver`
-  answers once.
+- `selection.modify` does nothing.
+- `IntersectionObserver` has no `scrollMargin`, `delay` or `trackVisibility`.
+  `ResizeObserver` gives an SVG element no size.
 - No constraint validation, so `:valid` and `:invalid` do not follow the state.
 - `slotchange` is never fired. Finding the slot of a node walks the shadow tree,
   so doing it for each insertion needs an index first.

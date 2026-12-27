@@ -128,7 +128,6 @@ css/cssom/font-family-serialization-001.html: Serialization of prefixed -webkit-
 css/cssom/font-family-serialization-001.html: Serialization of quoted "<generic-family>"
 css/cssom/font-variant-shorthand-serialization.html: font: menu serialization
 css/cssom/getComputedStyle-animations-replaced-into-ib-split.html: getComputedStyle() should return animation styles for nodes just inserted into the document, even if they're in an IB-split
-css/cssom/getComputedStyle-calc.html: getComputedStyle() returns computed value for calc(100% - 40px)
 css/cssom/getComputedStyle-detached-subtree.html
 css/cssom/getComputedStyle-detached-subtree.html: getComputedStyle returns no style for detached element
 css/cssom/getComputedStyle-dynamic-subdoc.html: getComputedStyle cross-doc properly reflects media query changes

@@ -19,8 +19,8 @@ The reasons are in [ADR 0002](../../docs/adr/0002-engine-process.md).
 
 `Broker.Open` requests the document and starts a process for it. It returns when the process is ready, and the document goes on arriving. Then:
 
-- `Page.Settle` waits for the load event and until nothing happens for a time. A page with an endless timer counts as quiet when it makes no requests and does not change the document.
-- `Page.Document` returns the address, title and HTML as they are now, without scripts if asked.
+- `Page.Settle` waits for the load event and until nothing happens for a time. A page with an endless timer counts as quiet when it makes no requests and does not change the document. `Lazy` in the answer tells that a script waits for something to scroll into view.
+- `Page.Document` returns the address, title and HTML as they are now, without scripts if asked. With `Labels`, a link whose rendered text differs from its text content, such as a hidden one, gets a `data-bobo-link-label` attribute. This is what the other backends capture with `internal/engine/pagejs`.
 - `Page.Eval` runs a script.
 - `Config.OnConsole` and `Config.OnNavigate` get what the page says and where it wants to go. The broker does not follow a navigation. That is for the caller, with a new page.
 
