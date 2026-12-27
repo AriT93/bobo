@@ -67,7 +67,7 @@ func dropCapabilities() error {
 
 // needs lists what the program reads before it calls Enter.
 func needs(path string) []string {
-	list := []string{path, "/etc/localtime"}
+	list := []string{path, "/etc/localtime", "/usr/share/zoneinfo"}
 	if raceEnabled {
 		list = append(list, "/proc")
 	}

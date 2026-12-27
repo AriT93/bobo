@@ -166,6 +166,13 @@ func TestEval(t *testing.T) {
 	want(t, p, `typeof SharedArrayBuffer`, "undefined")
 	_, offset := time.Now().Zone()
 	want(t, p, `new Date().getTimezoneOffset()`, fmt.Sprint(-offset/60))
+	t.Run("time zone", func(t *testing.T) {
+		if _, err := time.LoadLocation("Asia/Kolkata"); err != nil {
+			t.Skip(err)
+		}
+		t.Setenv("TZ", "Asia/Kolkata")
+		want(t, open(t, b, "about:blank"), `new Date().getTimezoneOffset()`, "-330")
+	})
 	if _, err := eval(p, `throw new TypeError("no")`); code(err) != ipc.CodeException || !strings.Contains(err.Error(), "TypeError: no") {
 		t.Error(err)
 	}

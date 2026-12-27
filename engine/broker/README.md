@@ -1,0 +1,104 @@
+# Processes of bobo-engine
+
+The reasons are in [ADR 0002](../../docs/adr/0002-engine-process.md).
+
+| Package | Part |
+| --- | --- |
+| `cmd/bobo-engine` | the program, both as broker and as content process |
+| `internal/engineproc` | bobo's side: starts the broker and uses its pages |
+| `engine/ipc` | the protocol of both connections |
+| `engine/broker` | trusted: requests, limits, the watchdog |
+| `engine/sandbox` | starts and confines a process |
+| `engine/content` | runs the scripts of one page |
+
+`bobo-engine check` starts a page and describes its sandbox.
+
+There is no DOM yet. A page can evaluate scripts with console, timers, WebAssembly and a reduced `fetch` (no `Request`, `Headers`, `signal` or streams; `response.header(name)` reads a header). Its document gives it an origin and an address space, and the body of that is not used. Referrer policy and CSP of the document are ignored.
+
+## Protocol
+
+A frame is a kind (1 byte), an id (4), a length (4) and a payload. The first frame of each side is a greeting with the protocol number, the program version and, from a content process, the state of its sandbox. Both numbers must be equal.
+
+| Kind | Payload |
+| --- | --- |
+| request | method, timeout, parameters, whether a body follows |
+| reply | result or error, whether a body follows |
+| event | method, parameters |
+| cancel | none. The caller gave up. The reply still comes |
+| data, end | a part of a body; the end, with an error if it failed |
+| credit | how many more bytes of a body may come |
+| reset | none. The reader gave up. The end still comes |
+
+- The parent uses odd ids and the child even ones. They only grow.
+- JSON has at most 256 KiB and 32 levels. Unknown fields are errors.
+- Data has at most 32 KiB for each frame and 128 KiB for each body on its way.
+- A side has at most 128 requests whose reply and bodies have not ended.
+- A broken rule ends the connection. There is no recovery.
+- The broker lets a content process send 8,000 messages a second (larger ones count more) after a burst of 80,000. An honest process holds itself to half of that and drops console messages of a page that writes too many.
+
+`FuzzConn` in `engine/ipc` plays a hostile peer for both sides. `FuzzRequest` here decodes requests of pages.
+
+## Sandbox
+
+The parent prepares the process, and the process calls `sandbox.Enter` before it reads a byte from outside. `Enter` then tries to open a file and to use the network. Only if both fail is the sandbox active. What it says about its parts is for people.
+
+**Linux.** Written, but tested only as far as macOS allows. Run the tests below first.
+
+| Layer | What it does | Needed |
+| --- | --- | --- |
+| seccomp | allows about 40 system calls: memory, threads, clocks, reading and writing open files. Everything else fails with EPERM | yes |
+| `no_new_privs`, no capabilities | also for root in a container | the first |
+| Landlock | no file but the program and the time zone; TCP from ABI 4, signals and abstract sockets from ABI 6 | no |
+| namespaces | user, process, network, IPC, host name | no |
+| parent death signal | the kernel ends the process with the broker | no |
+| limits | no core files, no file writes, 64 open files, private memory | no |
+
+Landlock, the namespaces and the lack of capabilities come from the thread that starts the process. It confines only itself, starts the process, waits for it and ends. So all threads of the new process have them, and no second exec is needed. seccomp goes to all threads at once (TSYNC). The Go runtime can still make threads and wazero executable memory.
+
+**macOS.** `sandbox-exec` with a profile that denies by default. Apple calls it deprecated, but it is the only way without cgo, and it works on macOS 27. The process can still read its own program, the time zone data, the names in `/` and a few facts about the processor. It can start itself again, in the same sandbox. Memory has no limit in the kernel, so only the watchdog bounds it.
+
+**Windows.** Not tested, only compiled. A job (one process, memory, ends with the broker) and a token without privileges at low integrity. The process cannot change the user's files, but it can read them and use the network. So the sandbox does not count as active, and pages need `-allow-no-sandbox`.
+
+## Limits and watchdog
+
+| What | Limit | Who ends the process | Code |
+| --- | --- | --- | --- |
+| a task of a script | 10 s | nobody: it is interrupted | `deadline` or `exception` |
+| a script that goes on after that | 3 s more | itself | `page_script` |
+| compiling a WebAssembly module | 60 s | itself | `page_compile` |
+| JavaScript heap, WebAssembly memory | 512 MiB each | nobody: the script gets an error | `exception` |
+| memory as the system counts it | 1.5 GiB, checked every 100 ms | broker | `page_memory` |
+| failure inside QuickJS | | itself | `page_broken` |
+| no answer to a ping or a script | 10 s | broker | `page_silent` |
+| flood, 1 MiB of error output | | broker | `page_flood` |
+| broken protocol | | broker | `page_protocol` |
+| no greeting | 20 s | broker | `page_start` |
+| pages | 64 | nobody: no new page | `too_many_pages` |
+
+The exit status of a process that ends itself only picks the message. Other pages go on in every case.
+
+In 100 ms a process can fill several hundred MiB. On Linux the kernel stops it at 3 GiB. On macOS nothing does.
+
+## Orphans
+
+A content process ends when its input closes, even while a script loops. If an attacker controls it, it may ignore that:
+
+- bobo closes: the broker kills all pages.
+- The broker is killed: Linux kills the pages. On macOS bobo kills the process group of the broker.
+- bobo and the broker are both killed at once: Linux kills the pages. On macOS such a process stays. It can only compute.
+
+## Tests
+
+```
+BOBO_TEST_REQUIRE_SANDBOX=1 go test -count=1 -v ./engine/sandbox ./engine/broker ./engine/ipc ./internal/engineproc
+```
+
+Without the variable, tests of the sandbox are skipped where the system allows none, and the others run without it. `TestProbes` runs each attempt to get out twice, with and without the sandbox. The probes and the hostile processes are in the test binaries only.
+
+## Packaging, still to do
+
+- Build `./cmd/bobo-engine` like bobo, with `CGO_ENABLED=0` and the same `-X main.version`. bobo refuses another version.
+- Install it on `PATH` next to bobo, in the archives, the deb, the macOS package and the uninstaller. Sign and notarize it. The hardened runtime needs an entitlement for the memory that wazero makes executable (`com.apple.security.cs.allow-unsigned-executable-memory`), which must be tested.
+- Add it to the checksums, the SBOM, the provenance and the reproducibility check.
+- Run `bobo-engine check` in the package tests.
+- With AppArmor or in a container, check that seccomp filters may be installed.

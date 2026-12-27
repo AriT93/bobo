@@ -71,8 +71,8 @@ type Process struct {
 	extra
 }
 
-// Start runs a program. It gets the given pipes, no other file and no
-// environment.
+// Start runs a program. It gets the given pipes, no other file, and only the
+// time zone from the environment.
 func Start(c Config) (*Process, error) {
 	p := &Process{done: make(chan struct{})}
 	started := make(chan error)
@@ -96,7 +96,9 @@ func Start(c Config) (*Process, error) {
 func command(c Config, path string, args ...string) *exec.Cmd {
 	cmd := exec.Command(path, args...)
 	cmd.Env = []string{}
-	cmd.Dir = os.TempDir()
+	if zone, ok := os.LookupEnv("TZ"); ok {
+		cmd.Env = append(cmd.Env, "TZ="+zone) // for Date
+	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = c.Stdin, c.Stdout, c.Stderr
 	cmd.WaitDelay = time.Second
 	return cmd

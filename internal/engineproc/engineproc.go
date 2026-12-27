@@ -108,13 +108,14 @@ func Start(ctx context.Context, o Options) (*Engine, error) {
 	return e, nil
 }
 
-// environment keeps what requests need: proxies and certificates.
+// environment keeps what requests need, proxies and certificates, and the time
+// zone.
 func environment(all []string) []string {
 	keep := []string{}
 	for _, v := range all {
 		name, _, _ := strings.Cut(v, "=")
 		switch strings.ToUpper(name) {
-		case "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR":
+		case "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "TZ":
 			keep = append(keep, v)
 		}
 	}

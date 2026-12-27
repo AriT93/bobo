@@ -32,7 +32,9 @@ var (
 // start runs the program with a token without privileges at low integrity, so
 // that it cannot change the user's files, and in a job that bounds its memory,
 // forbids child processes and ends with the parent. It can still read files and
-// use the network. An AppContainer would be needed to stop that.
+// use the network. An AppContainer would be needed to stop that. So this is not
+// enough for Status.Active, and pages need Config.Off, which changes nothing
+// here.
 //
 // The program joins the job right after it has started. Until then it runs only
 // our own code, since it waits for its first message.
@@ -46,13 +48,10 @@ func (p *Process) start(c Config) (err error) {
 		return err
 	}
 	p.cmd = command(c, c.Path, c.Args...)
-	p.cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
-	if !c.Off {
-		if p.token, err = lowToken(); err != nil {
-			return err
-		}
-		p.cmd.SysProcAttr.Token = syscall.Token(p.token)
+	if p.token, err = lowToken(); err != nil {
+		return err
 	}
+	p.cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW, Token: syscall.Token(p.token)}
 	if err := p.cmd.Start(); err != nil {
 		return err
 	}
@@ -123,17 +122,17 @@ func lowToken() (windows.Token, error) {
 	return t, nil
 }
 
-func enter(s *Status) {
-	s.add("job object", nil)
-	s.add("low integrity token", nil)
-	s.add("AppContainer", errors.New("not implemented"))
-}
+func enter(*Status) {}
 
 func leaks() []string { return []string{"reading files", "using the network"} }
 
 func closeInherited() {} // Go passes the three standard handles only
 
-func limitResources(*Status, int64) {} // the job does it
+func limitResources(s *Status, _ int64) {
+	s.add("job object", nil)
+	s.add("low integrity token", nil)
+	s.add("AppContainer", errors.New("not implemented"))
+}
 
 // memory is the committed memory of the process.
 func memory(p *Process) (int64, error) {

@@ -27,7 +27,7 @@ const profile = `(version 1)
 (allow file-read* (literal (param "PROGRAM")))
 (allow file-read-data (literal "/"))
 (allow file-read* (literal "/dev/fd"))
-(allow file-read-metadata (literal "/etc") (literal "/var"))
+(allow file-read-metadata (literal "/etc") (literal "/var") (literal "/usr/share/zoneinfo"))
 (allow file-read* (literal "/private/etc/localtime") (subpath "/private/var/db/timezone"))
 (allow sysctl-read (sysctl-name-prefix "hw.optional.")
 	(sysctl-name "hw.ncpu" "hw.pagesize" "hw.pagesize_compat" "kern.maxfilesperproc"

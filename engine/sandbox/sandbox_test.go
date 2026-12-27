@@ -383,8 +383,10 @@ func TestProbes(t *testing.T) {
 	if out.Status.Active {
 		t.Error("the status is active without a sandbox")
 	}
-	if len(in.Env)+len(out.Env) > 0 {
-		t.Errorf("environment: %q, %q", in.Env, out.Env)
+	for _, v := range append(in.Env, out.Env...) {
+		if !strings.HasPrefix(v, "TZ=") {
+			t.Errorf("%q is in the environment", v)
+		}
 	}
 	// Enter closes inherited files with and without isolation.
 	if b, _ := os.ReadFile(leak.Name()); string(b) != "leak" || out.Results["use an inherited file"] == "" {

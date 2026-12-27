@@ -216,13 +216,20 @@ func (p *Page) watch(stop <-chan struct{}) {
 	defer tick.Stop()
 	answered := make(chan struct{}, 1)
 	answered <- struct{}{}
+	blind := 0
 	for i := 0; ; i++ {
 		select {
 		case <-stop:
 			return
 		case <-tick.C:
 		}
-		if n, err := p.proc.Memory(); err == nil && n > l.Memory {
+		if n, err := p.proc.Memory(); err != nil {
+			// Normal for a process that ends, but no reason to go without a limit.
+			if blind++; blind > 50 {
+				p.fail(ipc.CodeMemory, "it cannot be measured: "+err.Error())
+				return
+			}
+		} else if blind = 0; n > l.Memory {
 			p.fail(ipc.CodeMemory, fmt.Sprintf("%d MiB", n>>20))
 			return
 		}
