@@ -9,10 +9,8 @@ import (
 	"github.com/AriT93/bobo/engine/encoding"
 )
 
-// MaxDepth bounds both open elements and active formatting entries.
-const MaxDepth = 512
-
-var ErrDepth = errors.New("html: parser stack limit exceeded")
+// errStuck reports a token that no insertion mode consumed. It is a bug.
+var errStuck = errors.New("html: parser made no progress")
 
 type Options struct {
 	Scripting              bool
@@ -100,7 +98,10 @@ func (p *parser) comment() *Node {
 }
 func (p *parser) cloneFormatting(n *Node) *Node {
 	attrs := p.formatting[n]
-	v := &Node{Type: ElementNode, NamespaceURI: dom.HTML, Data: n.Data, DataAtom: n.DataAtom, Attributes: slices.Clone(attrs)}
+	if p.rebuilt += 1 + len(attrs); p.overBudget() {
+		attrs = nil
+	}
+	v := &Node{OwnerDocument: p.doc, Type: ElementNode, NamespaceURI: dom.HTML, Data: n.Data, DataAtom: n.DataAtom, Attributes: slices.Clone(attrs)}
 	p.formatting[v] = attrs
 	return v
 }

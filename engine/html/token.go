@@ -74,6 +74,7 @@ type Tokenizer struct {
 	allowCDATA          bool
 	tag                 tagScanner
 	comment, inMarkup   bool
+	consumed            int // bytes of input turned into tokens
 }
 
 func (z *Tokenizer) SetState(state State, lastStartTag string) {
@@ -111,6 +112,7 @@ func (z *Tokenizer) Feed(chunk []byte) {
 }
 func (z *Tokenizer) Finish() { z.final = true }
 func (z *Tokenizer) take(n int, t Token) (Token, bool) {
+	z.consumed += n
 	z.buf = z.buf[n:]
 	z.pos = 0
 	z.tag = tagScanner{}

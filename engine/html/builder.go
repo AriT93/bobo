@@ -20,13 +20,18 @@ import (
 // A parser implements the HTML5 parsing algorithm:
 // https://html.spec.whatwg.org/multipage/syntax.html#tree-construction
 type parser struct {
-	err         error
+	err error
+	// forgot is set once the stack has dropped elements to stay in bounds,
+	// and rebuilt counts what formatting elements have cost. See limits.go.
+	forgot      bool
+	rebuilt     int
 	implied     int
 	script      *Node
 	meta        bool
 	declarative bool
 	formatting  map[*Node][]Attribute
 	selections  map[*Node]*selection
+	selects     []*selection // the same, in order of appearance
 
 	// tokenizer provides the tokens for the parser.
 	tokenizer *Tokenizer
@@ -73,14 +78,27 @@ func (p *parser) top() *Node {
 	return p.doc
 }
 
-// Stop tags for use in popUntil. These come from section 12.2.4.2.
-var (
-	defaultScopeStopTags = map[string][]a.Atom{
-		dom.HTML:   {a.Applet, a.Caption, a.Html, a.Table, a.Td, a.Th, a.Marquee, a.Object, a.Template, a.Select},
-		dom.MathML: {a.AnnotationXml, a.Mi, a.Mn, a.Mo, a.Ms, a.Mtext},
-		dom.SVG:    {a.Desc, a.ForeignObject, a.Title},
+// stopsScope reports whether n ends the default scope, from section 12.2.4.2.
+func stopsScope(n *Node) bool {
+	switch n.NamespaceURI {
+	case dom.HTML:
+		switch n.DataAtom {
+		case a.Applet, a.Caption, a.Html, a.Table, a.Td, a.Th, a.Marquee, a.Object, a.Template, a.Select:
+			return true
+		}
+	case dom.MathML:
+		switch n.DataAtom {
+		case a.AnnotationXml, a.Mi, a.Mn, a.Mo, a.Ms, a.Mtext:
+			return true
+		}
+	case dom.SVG:
+		switch n.DataAtom {
+		case a.Desc, a.ForeignObject, a.Title:
+			return true
+		}
 	}
-)
+	return false
+}
 
 type scope int
 
@@ -151,10 +169,8 @@ func (p *parser) indexOfElementInScope(s scope, matchTags ...a.Atom) int {
 		}
 		switch s {
 		case defaultScope, listItemScope, buttonScope:
-			for _, t := range defaultScopeStopTags[p.oe[i].NamespaceURI] {
-				if t == tagAtom {
-					return -1
-				}
+			if stopsScope(p.oe[i]) {
+				return -1
 			}
 		}
 	}
@@ -245,7 +261,7 @@ func (p *parser) addChild(n *Node) {
 	if p.shouldFosterParent() {
 		p.fosterParent(n)
 	} else {
-		target(p.top()).AppendChild(n)
+		p.limit(target(p.top()), n).AppendChild(n)
 	}
 
 	if n.Type == ElementNode {
@@ -255,9 +271,6 @@ func (p *parser) addChild(n *Node) {
 
 func (p *parser) insertOpenElement(n *Node) {
 	p.oe = append(p.oe, n)
-	if len(p.oe) > MaxDepth {
-		p.err = ErrDepth
-	}
 }
 
 // shouldFosterParent returns whether the next node to be added should be
@@ -330,10 +343,7 @@ func (p *parser) addText(text string) {
 	}
 
 	if p.shouldFosterParent() {
-		p.fosterParent(&Node{
-			Type: TextNode,
-			Data: text,
-		})
+		p.fosterParent(p.doc.CreateTextNode(text))
 		return
 	}
 
@@ -342,10 +352,7 @@ func (p *parser) addText(text string) {
 		p.appendText(n, text)
 		return
 	}
-	p.addChild(&Node{
-		Type: TextNode,
-		Data: text,
-	})
+	p.addChild(p.doc.CreateTextNode(text))
 }
 
 func (p *parser) appendText(n *Node, text string) {
@@ -381,7 +388,9 @@ func attrCompare(a, b Attribute) int {
 
 // addElement adds a child element based on the current token.
 func (p *parser) addElement() {
-	n := &Node{NamespaceURI: dom.HTML,
+	n := &Node{
+		OwnerDocument: p.doc,
+		NamespaceURI:  dom.HTML,
 
 		Type:       ElementNode,
 		DataAtom:   p.tok.DataAtom,
@@ -389,7 +398,7 @@ func (p *parser) addElement() {
 		Attributes: p.tok.Attr,
 	}
 	if n.DataAtom == a.Template && !p.inForeignContent() {
-		n.Content = p.doc.CreateDocumentFragment()
+		n.SetContents(p.doc.CreateDocumentFragment())
 		if p.declarative && !(p.fragment && len(p.oe) == 1) {
 			mode, _ := n.GetAttribute("shadowrootmode")
 			if root, err := p.adjustedCurrentNode().AttachShadow(lower(mode)); err == nil {
@@ -491,6 +500,12 @@ func (p *parser) reconstructActiveFormattingElements() {
 	}
 	for {
 		i++
+		if p.overBudget() {
+			for len(p.afe) > i {
+				p.removeFormatting(p.afe.top())
+			}
+			return
+		}
 		clone := p.cloneFormatting(p.afe[i])
 		delete(p.formatting, p.afe[i])
 		p.addChild(clone)
@@ -593,7 +608,7 @@ func initialIM(p *parser) bool {
 		p.doc.AppendChild(p.comment())
 		return true
 	case DoctypeToken:
-		n := &Node{Type: dom.DoctypeNode, Data: p.tok.Data, Attributes: p.tok.Attr}
+		n := &Node{OwnerDocument: p.doc, Type: dom.DoctypeNode, Data: p.tok.Data, Attributes: p.tok.Attr}
 		p.doc.Mode = doctypeMode(p.tok)
 		p.doc.AppendChild(n)
 		p.quirks = p.doc.Mode == dom.Quirks
@@ -891,18 +906,8 @@ func afterHeadIM(p *parser) bool {
 
 // copyAttributes copies attributes of src not found on dst to dst.
 func copyAttributes(dst *Node, src Token) {
-	if len(src.Attr) == 0 {
-		return
-	}
-	attr := map[string]string{}
-	for _, t := range dst.Attributes {
-		attr[t.Key] = t.Val
-	}
 	for _, t := range src.Attr {
-		if _, ok := attr[t.Key]; !ok {
-			dst.Attributes = append(dst.Attributes, t)
-			attr[t.Key] = t.Val
-		}
+		dst.AppendAttribute(t)
 	}
 }
 
@@ -2230,7 +2235,7 @@ func (p *parser) parseImpliedToken(t TokenType, dataAtom a.Atom, data string) {
 	}
 	p.hasSelfClosingToken = false
 	if p.implied > 16 {
-		p.err = ErrDepth
+		p.err = errStuck
 		return
 	}
 	p.implied++
@@ -2249,8 +2254,8 @@ func (p *parser) parseCurrentToken() {
 
 	consumed := false
 	for attempts := 0; !consumed && p.err == nil; attempts++ {
-		if attempts > MaxDepth*2 || len(p.oe) > MaxDepth || len(p.afe) > MaxDepth || p.im == nil {
-			p.err = ErrDepth
+		if attempts > 4*MaxDepth || p.im == nil {
+			p.err = errStuck
 			return
 		}
 		if p.inForeignContent() {
@@ -2263,5 +2268,8 @@ func (p *parser) parseCurrentToken() {
 	if p.hasSelfClosingToken {
 		// This is a parse error, but ignore it.
 		p.hasSelfClosingToken = false
+	}
+	if p.implied == 0 {
+		p.trim()
 	}
 }

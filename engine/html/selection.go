@@ -33,6 +33,7 @@ func (p *parser) trackSelection(n *Node) {
 		if s == nil {
 			s = &selection{}
 			p.selections[parent] = s
+			p.selects = append(p.selects, s)
 		}
 		if n.DataAtom == a.Option {
 			if s.option == nil || n.HasAttribute("selected") {
@@ -46,7 +47,8 @@ func (p *parser) trackSelection(n *Node) {
 }
 
 func (p *parser) fillSelections() {
-	for _, s := range p.selections {
+	// Outer selects go first, or each level would copy the copies below it.
+	for _, s := range p.selects {
 		if s.content == nil || s.option == nil {
 			continue
 		}
@@ -58,5 +60,5 @@ func (p *parser) fillSelections() {
 			}
 		}
 	}
-	p.selections = nil
+	p.selections, p.selects = nil, nil
 }
