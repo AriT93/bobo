@@ -182,7 +182,9 @@
 
 	const createObjectURL = blob => {
 		if (!blobs.has(blob)) throw new TypeError("not a Blob")
-		const hex = Array.from(n.random(16), b => b.toString(16).padStart(2, "0")).join("")
+		const random = n.random(16)
+		random[6] = random[6] & 0x0f | 0x40, random[8] = random[8] & 0x3f | 0x80 // a version 4 UUID
+		const hex = Array.from(random, b => b.toString(16).padStart(2, "0")).join("")
 		const url = `blob:${n.origin()}/${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 		urls.set(url, blob)
 		return url

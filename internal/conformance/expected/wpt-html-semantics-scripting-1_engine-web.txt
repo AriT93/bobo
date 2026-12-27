@@ -217,10 +217,8 @@ html/semantics/scripting-1/the-script-element/load-error-events-1.html: src, 200
 html/semantics/scripting-1/the-script-element/load-error-events-1.html: src, 200, parser-inserted, defer, no async
 html/semantics/scripting-1/the-script-element/load-error-events-1.html: src, 200, parser-inserted, no defer, async
 html/semantics/scripting-1/the-script-element/load-error-events-1.html: src, 200, parser-inserted, no defer, no async
-html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror-module.html
 html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror-module.html: Promise resolved during #report-the-error
 html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror-module.html: Promise resolved during event handlers other than error
-html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror.html
 html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror.html: Promise resolved during #report-the-error
 html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror.html: Promise resolved during event handlers other than error
 html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-workerglobalscope-onerror-module.html
@@ -230,6 +228,7 @@ html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-1.html
 html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-2.html: Module script queueing a microtask then throwing an exception
 html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-4.html
 html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-4.html: Module script queueing a microtask then top-level await
+html/semantics/scripting-1/the-script-element/module-script-disabled-scripting.html
 html/semantics/scripting-1/the-script-element/module-script-disabled-scripting.html: Module script with syntax error should not report error when scripting is disabled
 html/semantics/scripting-1/the-script-element/module/charset-01.html: Non-UTF-8 module script
 html/semantics/scripting-1/the-script-element/module/charset-01.html: Non-UTF-8 module script with charset in Content-Type
@@ -262,7 +261,6 @@ html/semantics/scripting-1/the-script-element/module/dynamic-import/basic-deferr
 html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url-workers.window.js: A blob URL created in a window agent can be imported from a worker
 html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url-workers.window.js: A blob URL revoked in a window agent will not resolve in a worker
 html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url-workers.window.js: A revoked blob URL will not resolve in a worker even if it's in the window's module graph
-html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url.any.js: A revoked blob URL will not resolve
 html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url.any.js: A revoked blob URL will resolve if it's already in the module graph
 html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url.any.js: Blob URLs are supported in dynamic imports
 html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url.any.js: Different blob URLs pointing to the same blob resolve to different modules

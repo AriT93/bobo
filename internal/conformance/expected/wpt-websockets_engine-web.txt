@@ -1,0 +1,145 @@
+websockets/Close-delayed.any.js: Create WebSocket - Close the Connection - close should not emit until handshake completes - Connection should be closed
+websockets/Create-blocked-port.any.js: Basic check
+websockets/Create-extensions-empty.any.js: Create WebSocket - wsocket.extensions should be set to '' after connection is established - Connection should be closed
+websockets/Create-on-worker-shutdown.any.js: WebSocket created after a worker self.close()
+websockets/Create-protocols-repeated-case-insensitive.any.js: Create WebSocket - Pass a valid URL and an array of protocol strings with repeated values but different case - SYNTAX_ERR is thrown
+websockets/Send-binary-blob.any.js: Send binary data on a WebSocket - Blob - Connection should be closed
+websockets/back-forward-cache-closes-open-websocket-connection.tentative.window.js: Testing BFCache support for page with open WebSocket connection, where the WebSocket connection is closed on BFCache.
+websockets/back-forward-cache-with-closed-websocket-connection-ccns.tentative.window.js: Testing BFCache support for page with closed WebSocket connection and "Cache-Control: no-store" header.
+websockets/back-forward-cache-with-closed-websocket-connection.window.js: Testing BFCache support for page with closed WebSocket connection.
+websockets/back-forward-cache-with-open-websocket-connection-and-close-it-in-pagehide.window.js: Testing BFCache support for a page with an open WebSocket connection, but close it in pagehide.
+websockets/back-forward-cache-with-open-websocket-connection-ccns.tentative.window.js: Testing BFCache support for page with open WebSocket connection and "Cache-Control: no-store" header.
+websockets/back-forward-cache-with-open-websocket-connection.window.js: Testing BFCache support for page with open WebSocket connection.
+websockets/basic-auth.any.js: HTTP basic authentication should work with WebSockets
+websockets/binary/001.html: WebSockets: Send/Receive blob, blob size less than network array buffer
+websockets/binary/002.html: WebSockets: Send/Receive blob, blob size greater than network array buffer
+websockets/closing-handshake/002.html: WebSockets: server sends closing handshake
+websockets/closing-handshake/004.html: WebSockets: data after closing handshake
+websockets/constructor/009.html: WebSockets: protocol
+websockets/constructor/014.html: WebSockets: serialize establish a connection
+websockets/constructor/016.html: WebSockets: non-ascii URL in query, document encoding windows-1252
+websockets/constructor/018.html: WebSockets: NULL char in url
+websockets/constructor/022.html: WebSockets: protocol array
+websockets/constructor/option-bag.any.js: Option bag with protocols array should be accepted
+websockets/constructor/target-address-space.any.js: WebSocket constructor with invalid targetAddressSpace throws TypeError
+websockets/constructor/target-address-space.any.js: WebSocket constructor with mismatched targetAddressSpace 'local' fails connection
+websockets/constructor/target-address-space.any.js: WebSocket constructor with mismatched targetAddressSpace 'public' fails connection
+websockets/constructor/target-address-space.any.js: WebSocket constructor with targetAddressSpace 'private' throws TypeError as it is an unsupported legacy alias
+websockets/constructor/target-address-space.any.js: WebSocket constructor with targetAddressSpace 'unknown' throws TypeError
+websockets/constructor/third-param-ignored.any.js: a third parameter to the constructor should be ignored
+websockets/cookies/001.html: WebSockets: Cookie in request
+websockets/cookies/002.html: WebSockets: Set-Cookie in response
+websockets/cookies/003.html
+websockets/cookies/003.html: WebSockets: sending HttpOnly cookies in ws request
+websockets/cookies/004.html
+websockets/cookies/004.html: WebSockets: setting HttpOnly cookies in ws response, checking document.cookie
+websockets/cookies/005.html
+websockets/cookies/005.html: WebSockets: setting HttpOnly cookies in ws response, checking ws request
+websockets/cookies/006.html: WebSockets: setting Secure cookie with document.cookie, checking ws request
+websockets/cookies/007.html: WebSockets: when to process set-cookie fields in ws response
+websockets/cookies/cross-origin-cookie-set.html: Cookie should be set
+websockets/cookies/third-party-cookie-accepted.https.html: Test that third-party cookies are accepted for WebSockets.
+websockets/idlharness.any.js: idl_test setup
+websockets/interfaces/WebSocket/bufferedAmount/bufferedAmount-blob.html: WebSockets: bufferedAmount for blob
+websockets/interfaces/WebSocket/close/close-connecting.html: WebSockets: close() when connecting
+websockets/interfaces/WebSocket/events/015.html
+websockets/interfaces/WebSocket/events/015.html: WebSockets: instanceof on events
+websockets/interfaces/WebSocket/events/016.html: WebSockets: addEventListener
+websockets/interfaces/WebSocket/events/017.html
+websockets/interfaces/WebSocket/events/017.html: WebSockets: this, e.target, e.currentTarget, e.eventPhase
+websockets/interfaces/WebSocket/events/018.html
+websockets/interfaces/WebSocket/events/018.html: open, message, error and close events
+websockets/interfaces/WebSocket/send/009.html: WebSockets: send('')
+websockets/keeping-connection-open/001.html
+websockets/keeping-connection-open/001.html: WebSockets: 20s inactivity after handshake
+websockets/mixed-content.https.any.js: opening an insecure WebSocket in a secure context should fail
+websockets/multi-globals/message-received.html: ArrayBuffer should be created in the relevant realm of the WebSocket
+websockets/multi-globals/message-received.html: Blob should be created in the relevant realm of the WebSocket
+websockets/multi-globals/url-parsing/url-parsing.html: Multiple globals for base URL in WebSocket constructor
+websockets/opening-handshake/003.html: WebSockets: origin
+websockets/opening-handshake/005.html: WebSockets: response header and close frame in same packet
+websockets/referrer.any.js: Ensure no Referer header is included
+websockets/remove-own-iframe-during-onerror.window.js
+websockets/remove-own-iframe-during-onerror.window.js: removing an iframe from within an onerror handler should work
+websockets/security/002.html
+websockets/security/002.html: WebSockets: check Sec-WebSocket-Key
+websockets/send-data-isolation.sub.html: Modifying a Uint8Array after send() does not affect the sent data
+websockets/send-data-isolation.sub.html: Modifying a typed array view after send() does not affect the sent data
+websockets/send-data-isolation.sub.html: Modifying an ArrayBuffer after send() does not affect the sent data
+websockets/send-many-64K-messages-with-backpressure.any.js: sending 50 messages of size 65536 with backpressure applied should not hang
+websockets/stream/tentative/abort.any.js: abort after connect should do nothing
+websockets/stream/tentative/abort.any.js: abort before constructing should prevent connection
+websockets/stream/tentative/abort.any.js: abort during handshake should work
+websockets/stream/tentative/abort.any.js: close after abort before constructing should do nothing
+websockets/stream/tentative/abort.any.js: close after abort during handshake should do nothing
+websockets/stream/tentative/backpressure-receive.any.js: backpressure should be applied to received messages
+websockets/stream/tentative/backpressure-send.any.js: backpressure should be applied to sent messages
+websockets/stream/tentative/close.any.js: aborting the writable should result in a clean close
+websockets/stream/tentative/close.any.js: aborting the writable with a DOMException not set code or reason
+websockets/stream/tentative/close.any.js: aborting the writable with a code and reason should use them
+websockets/stream/tentative/close.any.js: aborting the writable with a code should send that code
+websockets/stream/tentative/close.any.js: aborting the writable with a reason but no code should default the close code
+websockets/stream/tentative/close.any.js: aborting the writable with attributes not wrapped in a WebSocketError should be ignored
+websockets/stream/tentative/close.any.js: canceling the readable should result in a clean close
+websockets/stream/tentative/close.any.js: canceling the readable with a DOMException not set code or reason
+websockets/stream/tentative/close.any.js: canceling the readable with a code and reason should use them
+websockets/stream/tentative/close.any.js: canceling the readable with a code should send that code
+websockets/stream/tentative/close.any.js: canceling the readable with a reason but no code should default the close code
+websockets/stream/tentative/close.any.js: canceling the readable with attributes not wrapped in a WebSocketError should be ignored
+websockets/stream/tentative/close.any.js: close code should be sent to server and reflected back
+websockets/stream/tentative/close.any.js: close during handshake should work
+websockets/stream/tentative/close.any.js: close() with an overlong reason should throw
+websockets/stream/tentative/close.any.js: close() with invalid code 1001 should throw
+websockets/stream/tentative/close.any.js: close() with invalid code 2999 should throw
+websockets/stream/tentative/close.any.js: close() with invalid code 5000 should throw
+websockets/stream/tentative/close.any.js: close() with invalid code 999 should throw
+websockets/stream/tentative/close.any.js: close(true) should throw a TypeError
+websockets/stream/tentative/close.any.js: closing the writable should result in a clean close
+websockets/stream/tentative/close.any.js: incomplete closing handshake should be considered unclean close
+websockets/stream/tentative/close.any.js: no close argument should send empty Close frame
+websockets/stream/tentative/close.any.js: unspecified close code should send empty Close frame
+websockets/stream/tentative/close.any.js: unspecified close code with empty reason should send empty Close frame
+websockets/stream/tentative/close.any.js: unspecified close code with non-empty reason should set code to 1000
+websockets/stream/tentative/close.any.js: writer close() promise should not resolve until handshake completes
+websockets/stream/tentative/constructor.any.js: connection failure should reject the promises
+websockets/stream/tentative/constructor.any.js: constructing with a valid URL should work
+websockets/stream/tentative/constructor.any.js: constructing with an invalid URL should throw
+websockets/stream/tentative/constructor.any.js: constructing with invalid options should throw
+websockets/stream/tentative/constructor.any.js: constructing with no URL should throw
+websockets/stream/tentative/constructor.any.js: protocols should be required to be a list
+websockets/stream/tentative/constructor.any.js: setting a protocol in the constructor should work
+websockets/stream/tentative/constructor.any.js: wss.opened should resolve to the right types
+websockets/stream/tentative/read.any.js: read type for binary messages is Uint8Array
+websockets/stream/tentative/remote-close.any.js: UTF-8 reason should work
+websockets/stream/tentative/remote-close.any.js: abrupt close should give an error
+websockets/stream/tentative/remote-close.any.js: clean close should be clean
+websockets/stream/tentative/remote-close.any.js: close frame with no body should result in status code 1005
+websockets/stream/tentative/remote-close.any.js: close with unwritten data should not be considered clean
+websockets/stream/tentative/remote-close.any.js: reason should be passed through
+websockets/stream/tentative/remote-close.any.js: remote code and reason should be used
+websockets/stream/tentative/websocket-error.any.js: WebSocketError defaults should be correct
+websockets/stream/tentative/websocket-error.any.js: WebSocketError should be initialised from arguments
+websockets/stream/tentative/websocket-error.any.js: new WebSocketError with invalid code 1001 should throw
+websockets/stream/tentative/websocket-error.any.js: new WebSocketError with invalid code 2999 should throw
+websockets/stream/tentative/websocket-error.any.js: new WebSocketError with invalid code 5000 should throw
+websockets/stream/tentative/websocket-error.any.js: new WebSocketError with invalid code 999 should throw
+websockets/stream/tentative/websocket-error.any.js: overlong reason should throw
+websockets/stream/tentative/websocket-error.any.js: passing a non-empty reason should cause the close code to be set to 1000
+websockets/stream/tentative/websocket-error.any.js: passing only close code to WebSocketError should work
+websockets/stream/tentative/websocket-error.any.js: reason should be rejected based on utf-8 bytes, not character count
+websockets/stream/tentative/write.any.js: Garbage collecting a WebSocket stream doesn't crash while write promise is pending
+websockets/stream/tentative/write.any.js: a write that was incomplete at close time should reject
+websockets/stream/tentative/write.any.js: garbage collection after close with a pending write promise should not crash
+websockets/stream/tentative/write.any.js: writing a resizable ArrayBuffer should be rejected
+websockets/stream/tentative/write.any.js: writing a value that cannot be stringified should cause a rejection
+websockets/stream/tentative/write.any.js: writing a view on a shared buffer should be rejected
+websockets/unload-a-document/001.html
+websockets/unload-a-document/001.html: WebSockets: navigating top-level browsing context
+websockets/unload-a-document/002.html
+websockets/unload-a-document/002.html: WebSockets: navigating top-level browsing context with closed websocket
+websockets/unload-a-document/003.html
+websockets/unload-a-document/003.html: WebSockets: navigating nested browsing context
+websockets/unload-a-document/004.html
+websockets/unload-a-document/004.html: WebSockets: navigating nested browsing context with closed websocket
+websockets/unload-a-document/005.html
+websockets/unload-a-document/005.html: WebSockets: navigating nested browsing context with a websocket in top-level

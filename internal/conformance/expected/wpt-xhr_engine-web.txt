@@ -1,0 +1,431 @@
+xhr/abort-after-send.any.js: XMLHttpRequest: abort() after send()
+xhr/abort-after-stop.window.js: XMLHttpRequest: abort event should fire when stop() method is used
+xhr/abort-after-timeout.any.js: XMLHttpRequest: abort() after a timeout should not fire "abort" event
+xhr/abort-during-navigation.window.js
+xhr/abort-during-navigation.window.js: XHR should not fire abort or error events when cancelled by navigation
+xhr/access-control-and-redirects-async-same-origin.any.js: Request with credentials is redirected to a cross-origin response with a specific Access-Control-Allow-Origin
+xhr/access-control-and-redirects-async-same-origin.any.js: Request without credentials is redirected to a cross-origin response with Access-Control-Allow-Origin=* (with star)
+xhr/access-control-and-redirects-async-same-origin.any.js: Request without credentials is redirected to a cross-origin response with a specific Access-Control-Allow-Origin
+xhr/access-control-and-redirects-async-same-origin.any.js: Request without credentials is redirected to a cross-origin response with a specific Access-Control-Allow-Origin (no credentials)
+xhr/access-control-and-redirects-async.any.js: Request is redirected to a response with Access-Control-Allow-Origin=*
+xhr/access-control-and-redirects-async.any.js: Request is redirected to a same-origin resource file
+xhr/access-control-and-redirects.any.js: Local sync redirect to remote origin
+xhr/access-control-and-redirects.any.js: Remote sync redirect to local origin
+xhr/access-control-and-redirects.any.js: Remote sync redirect to same remote origin
+xhr/access-control-basic-allow-access-control-origin-header-data-url.htm
+xhr/access-control-basic-allow-access-control-origin-header-data-url.htm: Access granted to null-origin iframe
+xhr/access-control-basic-allow-access-control-origin-header.any.js: Access control test with origin header
+xhr/access-control-basic-allow-async.any.js: Basic async cross-origin XHR request
+xhr/access-control-basic-allow-non-cors-safelisted-method-async.any.js: Allow async PUT request
+xhr/access-control-basic-allow-non-cors-safelisted-method.any.js: Allow PUT request
+xhr/access-control-basic-allow-preflight-cache-invalidation-by-header.any.js: Preflight cache should be invalidated in presence of custom header
+xhr/access-control-basic-allow-preflight-cache-invalidation-by-method.any.js: Preflight cache should be invalidated by changed method
+xhr/access-control-basic-allow-preflight-cache-timeout.any.js: Preflight cache should be invalidated on timeout
+xhr/access-control-basic-allow-preflight-cache.any.js: Preflight cache should allow second request
+xhr/access-control-basic-allow-star.any.js: Allow star
+xhr/access-control-basic-allow.any.js: Allow basic
+xhr/access-control-basic-cors-safelisted-request-headers.htm: Request with CORS-safelisted headers
+xhr/access-control-basic-cors-safelisted-response-headers.htm: Response with CORS-safelisted headers
+xhr/access-control-basic-denied.htm: Same-origin request accepted
+xhr/access-control-basic-non-cors-safelisted-content-type.htm: Deny cross-origin request with non-CORS-safelisted content type
+xhr/access-control-basic-post-success-no-content-type.htm: POST request with text content and no Content-Type header
+xhr/access-control-basic-post-with-non-cors-safelisted-content-type.htm: Same-origin request with non-safelisted content type succeeds
+xhr/access-control-expose-headers-on-redirect.html: XHR should respect access-control-expose-headers header on redirect
+xhr/access-control-preflight-async-header-denied.htm: Async request denied at preflight
+xhr/access-control-preflight-async-method-denied.htm: Async request denied at preflight
+xhr/access-control-preflight-async-not-supported.htm: Async PUT request denied at preflight
+xhr/access-control-preflight-credential-async.htm: CORS async request with URL credentials
+xhr/access-control-preflight-credential-sync.htm: CORS sync request with URL credentials
+xhr/access-control-preflight-headers-async.htm: Preflighted async request with custom header
+xhr/access-control-preflight-headers-sync.htm: Preflighted sync request with custom header
+xhr/access-control-preflight-request-allow-headers-returns-star.any.js: Access-Control-Allow-Headers supports *
+xhr/access-control-preflight-request-header-lowercase.htm: Request with uppercase header set
+xhr/access-control-preflight-request-header-returns-origin.any.js: Access-Control-Request-Origin accept different origin between preflight and actual request
+xhr/access-control-preflight-request-header-sorted.htm: Tests that Access-Control-Request-Headers are sorted.
+xhr/access-control-preflight-request-headers-origin.htm: 'Origin' should not be included in CORS Request-Headers
+xhr/access-control-preflight-request-must-not-contain-cookie.htm: Preflight request must not contain any cookie header
+xhr/access-control-preflight-sync-header-denied.htm: Sync request denied at preflight
+xhr/access-control-preflight-sync-method-denied.htm: Sync request denied at preflight because of non-CORS-safelisted method
+xhr/access-control-preflight-sync-not-supported.htm: Sync PUT request denied at preflight
+xhr/access-control-response-with-body-sync.htm: Tests body from CORS preflight response and actual response with sync request
+xhr/access-control-response-with-body.htm: Tests that XHR doesn't prepend the body from CORS preflight response to the actual response
+xhr/access-control-response-with-exposed-headers.htm: Test CORS response with 'Access-Control-Expose-Headers' header
+xhr/access-control-sandboxed-iframe-allow-origin-null.htm
+xhr/access-control-sandboxed-iframe-allow-origin-null.htm: Tests that sandboxed iframe has CORS XHR access to a server that accepts null domain
+xhr/access-control-sandboxed-iframe-allow.htm
+xhr/access-control-sandboxed-iframe-allow.htm: Tests that sandboxed iframe has CORS XHR access to a server that accepts all domains
+xhr/access-control-sandboxed-iframe-denied-without-wildcard.htm
+xhr/access-control-sandboxed-iframe-denied-without-wildcard.htm: Check that path exists and is accessible via CORS XHR request
+xhr/access-control-sandboxed-iframe-denied-without-wildcard.htm: Sandboxed iframe is denied CORS access to server that allows parent origin
+xhr/access-control-sandboxed-iframe-denied.htm
+xhr/access-control-sandboxed-iframe-denied.htm: Sandboxed iframe is denied access to path
+xhr/allow-lists-starting-with-comma.htm: Allow lists starting with a comma should be parsed correctly
+xhr/anonymous-mode-unsupported.htm: XMLHttpRequest: anonymous mode unsupported
+xhr/blob-range.any.js: A blob range request with no end.
+xhr/blob-range.any.js: A blob range request with no start.
+xhr/blob-range.any.js: A blob range request with no type.
+xhr/blob-range.any.js: A simple blob range request with whitespace.
+xhr/blob-range.any.js: A simple blob range request.
+xhr/blob-range.any.js: Blob content with short content and a large range end
+xhr/blob-range.any.js: Blob content with short content and a large range start
+xhr/blob-range.any.js: Blob content with short content and a range end matching content length
+xhr/blob-range.any.js: Blob content with short content and a range start matching the content length
+xhr/blob-range.any.js: Blob range end should be an ASCII digit
+xhr/blob-range.any.js: Blob range request with multiple range values
+xhr/blob-range.any.js: Blob range request with multiple range values and whitespace
+xhr/blob-range.any.js: Blob range request with short range end
+xhr/blob-range.any.js: Blob range request with trailing comma
+xhr/blob-range.any.js: Blob range should have a dash
+xhr/blob-range.any.js: Blob range should include '-'
+xhr/blob-range.any.js: Blob range should include '='
+xhr/blob-range.any.js: Blob range should include 'bytes='
+xhr/blob-range.any.js: Blob range start should be an ASCII digit
+xhr/blob-range.any.js: Blob range with incorrect range header
+xhr/blob-range.any.js: Blob range with incorrect range header #2
+xhr/blob-range.any.js: Blob range with incorrect range header #3
+xhr/blob-range.any.js: Blob range with no start or end
+xhr/blob-range.any.js: Blob range with no value
+xhr/blob-range.any.js: Blob range with whitespace after hyphen
+xhr/blob-range.any.js: Blob range with whitespace around equals sign
+xhr/blob-range.any.js: Blob range with whitespace before and after hyphen
+xhr/close-worker-with-xhr-in-progress.html: Terminating a worker with a XHR in progress doesn't crash
+xhr/content-type-unmodified.any.js: content-type-unmodified
+xhr/cookies.http.html
+xhr/cookies.http.html: Basic non-cross-site cookie handling in XHR
+xhr/cors-expose-star.sub.any.js: * can be one of several values
+xhr/cors-expose-star.sub.any.js: * for credentialed fetches only matches literally
+xhr/cors-expose-star.sub.any.js: Basic Access-Control-Expose-Headers: * support
+xhr/cors-upload-listener-preflight.any.js: Asynchronous GET with an ignored body and upload listeners does not force a CORS-preflight request
+xhr/cors-upload-listener-preflight.any.js: Asynchronous GET with upload listeners does not force a CORS-preflight request
+xhr/cors-upload-listener-preflight.any.js: Asynchronous POST with a body and upload listeners forces a CORS-preflight request
+xhr/cors-upload-listener-preflight.any.js: Asynchronous POST with an empty body and upload listeners forces a CORS-preflight request
+xhr/cors-upload-listener-preflight.any.js: Asynchronous POST without a body and upload listeners does not force a CORS-preflight request
+xhr/cors-upload-listener-preflight.any.js: Synchronous POST with a body and upload listeners does not force a CORS-preflight request
+xhr/cors-upload-listener-timing.any.js
+xhr/cors-upload-listener-timing.any.js: CORS allow, upload listeners early
+xhr/cors-upload-listener-timing.any.js: CORS allow, upload listeners late
+xhr/cors-upload-listener-timing.any.js: CORS allow, upload listeners late with upload object
+xhr/cors-upload-listener-timing.any.js: CORS deny, upload listeners early
+xhr/cors-upload-listener-timing.any.js: CORS deny, upload listeners late
+xhr/cors-upload-listener-timing.any.js: CORS deny, upload listeners late with upload object
+xhr/cors-upload.any.js
+xhr/cors-upload.any.js: Cross-Origin POST FormData body but no preflight
+xhr/cors-upload.any.js: Cross-Origin POST with preflight and FormData body
+xhr/event-readystatechange-loaded.any.js: XMLHttpRequest: the LOADING state change may be emitted multiple times
+xhr/event-upload-progress-crossorigin.any.js
+xhr/event-upload-progress-crossorigin.any.js: Upload events registered on time (http://www1.web-platform.test:8000/xhr/resources/corsenabled.py)
+xhr/event-upload-progress-crossorigin.any.js: Upload events registered on time (resources/redirect.py?code=307&location=http://www1.web-platform.test:8000/xhr/resources/corsenabled.py)
+xhr/event-upload-progress-crossorigin.any.js: Upload events registered too late (http://www1.web-platform.test:8000/xhr/resources/corsenabled.py)
+xhr/event-upload-progress-crossorigin.any.js: Upload events registered too late (resources/redirect.py?code=307&location=http://www1.web-platform.test:8000/xhr/resources/corsenabled.py)
+xhr/event-upload-progress.any.js
+xhr/event-upload-progress.any.js: Upload events registered on time (http://www1.web-platform.test:8000/xhr/resources/corsenabled.py)
+xhr/event-upload-progress.any.js: Upload events registered on time (resources/redirect.py?code=307&location=http://www1.web-platform.test:8000/xhr/resources/corsenabled.py)
+xhr/event-upload-progress.any.js: Upload events registered too late (http://www1.web-platform.test:8000/xhr/resources/corsenabled.py)
+xhr/event-upload-progress.any.js: Upload events registered too late (resources/redirect.py?code=307&location=http://www1.web-platform.test:8000/xhr/resources/corsenabled.py)
+xhr/firing-events-http-content-length.html: ProgressEvent: firing events for HTTP with Content-Length
+xhr/formdata.html
+xhr/formdata.html: Newly created FormData contains entries added to "formData" IDL attribute of FormDataEvent.
+xhr/formdata.html: empty formdata
+xhr/formdata.html: formdata from form
+xhr/formdata.html: formdata with blob
+xhr/formdata.html: formdata with named blob
+xhr/formdata.html: formdata with named string
+xhr/formdata.html: formdata with string
+xhr/formdata.html: |new FormData()| in formdata event handler should throw
+xhr/formdata/constructor-formelement.html: test that FormData is correctly constructed from the form data set
+xhr/formdata/constructor-submitter-coordinate.html: The constructed FormData object should contain correct entries for Image Button submitter's dispatched coordinate
+xhr/formdata/submitter-coordinate-value.html: dispatched event coordinates should match user intention coordinates
+xhr/getallresponseheaders-after-reuse.html: getAllResponseHeaders() must not return the previous response's headers
+xhr/getallresponseheaders-cookies.htm: XMLHttpRequest: getAllResponseHeaders() excludes cookies
+xhr/getallresponseheaders.htm: XMLHttpRequest: getAllResponseHeaders()
+xhr/getallresponseheaders.htm: XMLHttpRequest: getAllResponseHeaders() 1
+xhr/getallresponseheaders.htm: XMLHttpRequest: getAllResponseHeaders() 2
+xhr/getallresponseheaders.htm: XMLHttpRequest: getAllResponseHeaders() 3
+xhr/getallresponseheaders.htm: XMLHttpRequest: getAllResponseHeaders() 4
+xhr/getallresponseheaders.htm: XMLHttpRequest: getAllResponseHeaders() 5
+xhr/getallresponseheaders.htm: XMLHttpRequest: getAllResponseHeaders() 6
+xhr/getresponseheader-case-insensitive.htm: XMLHttpRequest: getResponseHeader() case-insensitive matching
+xhr/getresponseheader-chunked-trailer.htm: XMLHttpRequest: getResponseHeader() and HTTP trailer
+xhr/getresponseheader-cookies-and-more.htm: XMLHttpRequest: getResponseHeader() custom/non-existent headers and cookies
+xhr/getresponseheader-cookies-and-more.htm: getResponseHeader() excludes cookies on sync POST
+xhr/getresponseheader-server-date.htm: XMLHttpRequest: getResponseHeader() server and date
+xhr/getresponseheader-special-characters.htm: XMLHttpRequest: getResponseHeader() funny characters
+xhr/getresponseheader.any.js: getResponseHeader('content-length') expects 0
+xhr/getresponseheader.any.js: getResponseHeader('content-length') expects 0, 0
+xhr/getresponseheader.any.js: getResponseHeader('double-trouble') expects ,
+xhr/getresponseheader.any.js: getResponseHeader('foo-test') expects 1, 2, 3
+xhr/getresponseheader.any.js: getResponseHeader('heya') expects , , 1, , , 2
+xhr/getresponseheader.any.js: getResponseHeader('www-authenticate') expects 1, 2, 3, 4
+xhr/header-user-agent-async.htm: Async request has User-Agent header
+xhr/header-user-agent-sync.htm: Sync request has User-Agent header
+xhr/headers-normalize-response.htm: Header value:
+xhr/headers-normalize-response.htm: Header value: [tab]
+xhr/headers-normalize-response.htm: Header value: [tab]hello_world
+xhr/headers-normalize-response.htm: Header value: [tab]hello_world[tab]
+xhr/headers-normalize-response.htm: Header value: ___
+xhr/headers-normalize-response.htm: Header value: __hello_world
+xhr/headers-normalize-response.htm: Header value: __hello_world__
+xhr/headers-normalize-response.htm: Header value: hello[tab]world
+xhr/headers-normalize-response.htm: Header value: hello______world
+xhr/headers-normalize-response.htm: Header value: hello_world[tab]
+xhr/headers-normalize-response.htm: Header value: hello_world__
+xhr/idlharness.any.js: idl_test setup
+xhr/open-during-abort-event.htm
+xhr/open-during-abort-event.htm: XMLHttpRequest: open() during abort event - abort() called from upload.onloadstart
+xhr/open-during-abort-processing.htm: XMLHttpRequest: open() during abort processing - abort() called from onloadstart
+xhr/open-referer.htm: XMLHttpRequest: open() - value of Referer header
+xhr/open-url-about-blank-window.htm: XMLHttpRequest: open() resolving URLs (about:blank iframe)
+xhr/open-url-encoding.htm: lone surrogate
+xhr/open-url-encoding.htm: percent encode characters
+xhr/open-url-fragment.htm: make sure escaped # is not removed
+xhr/open-url-fragment.htm: make sure fragment is removed from URL before request
+xhr/open-url-fragment.htm: make sure fragment is removed from URL before request (with query string)
+xhr/open-url-javascript-window-2.htm
+xhr/open-url-javascript-window-2.htm: XMLHttpRequest: open() - resolving URLs (javascript: <iframe>; 2)
+xhr/open-url-javascript-window.htm
+xhr/open-url-javascript-window.htm: XMLHttpRequest: open() - resolving URLs (javascript: <iframe>; 1)
+xhr/open-url-multi-window-2.htm
+xhr/open-url-multi-window-3.htm
+xhr/open-url-multi-window-4.htm
+xhr/open-url-multi-window-4.htm: XMLHttpRequest: open() resolving URLs (multi-Window; 4; evil)
+xhr/open-url-multi-window-5.htm
+xhr/open-url-multi-window-5.htm: XMLHttpRequest: open() resolving URLs (multi-Window; 5)
+xhr/open-url-multi-window-6.htm
+xhr/open-url-multi-window-6.htm: XMLHttpRequest: open() in document that is not fully active (but may be active) should throw
+xhr/open-url-multi-window.htm
+xhr/open-url-multi-window.htm: XMLHttpRequest: open() resolving URLs (multi-Window; 1)
+xhr/open-url-redirected-sharedworker-origin.htm
+xhr/open-url-redirected-worker-origin.htm
+xhr/open-url-worker-origin.htm
+xhr/open-url-worker-simple.htm
+xhr/open-url-worker-simple.htm: XMLHttpRequest: relative URLs in worker scripts resolved by script URL
+xhr/overridemimetype-blob.html: Loading data…
+xhr/overridemimetype-blob.html: Use text/xml as fallback MIME type
+xhr/overridemimetype-blob.html: Use text/xml as fallback MIME type, 2
+xhr/overridemimetype-chunked-response.window.js
+xhr/overridemimetype-chunked-response.window.js: Response charset is used for every chunk of a chunked response
+xhr/overridemimetype-chunked-response.window.js: Response charset is used for every chunk of a chunked response when overrideMimeType() has no charset
+xhr/overridemimetype-chunked-response.window.js: overrideMimeType() charset is used for every chunk of a chunked response
+xhr/overridemimetype-chunked-response.window.js: overrideMimeType() charset overrides the response charset for every chunk of a chunked response
+xhr/overridemimetype-done-state.any.js: overridemimetype-done-state
+xhr/overridemimetype-edge-cases.window.js: If charset is not overridden by overrideMimeType() the original continues to be used
+xhr/overridemimetype-invalid-mime-type.htm: Bogus MIME type does not override encoding
+xhr/overridemimetype-invalid-mime-type.htm: Bogus MIME type does not override encoding, 2
+xhr/preserve-ua-header-on-redirect.htm: XMLHttpRequest: User-Agent header is preserved on redirect
+xhr/progress-events-response-data-gzip.htm: XMLHttpRequest: progress events and GZIP encoding
+xhr/progressevent-interface.html: The ProgressEvent interface
+xhr/request-content-length.any.js: Uploads need to set the Content-Length header
+xhr/response-data-deflate.htm: XMLHttpRequest: content-encoding:deflate response was correctly inflated
+xhr/response-data-gzip.htm: XMLHttpRequest: GZIP response was correctly inflated
+xhr/response-data-progress.htm: XMLHttpRequest: progress events grow response body size, known content-length
+xhr/response-data-progress.htm: XMLHttpRequest: progress events grow response body size, unknown content-length
+xhr/response-invalid-utf8.html: JSON response with invalid UTF-8 should parse with replacement characters
+xhr/response-json-bom.html: JSON response with UTF-8 BOM should be parsed correctly
+xhr/response-json-during-loading.html: xhr.response must be null during LOADING state for responseType json
+xhr/response-method.htm: GET
+xhr/response-method.htm: HEAD
+xhr/response-method.htm: POST
+xhr/responseText-status.html
+xhr/responseText-status.html: XMLHttpRequest Test: responseText - status
+xhr/responseType-document-in-worker.html
+xhr/responseXML-unavailable-in-worker.html
+xhr/responseXML-xml-scripting-support-disabled.html: XMLHttpRequest responseXML, svg script, append adoptNode result
+xhr/responseXML-xml-scripting-support-disabled.html: XMLHttpRequest responseXML, svg script, append importNode result
+xhr/responseXML-xml-scripting-support-disabled.html: XMLHttpRequest responseXML, svg script, appendChild
+xhr/responseXML-xml-scripting-support-disabled.html: XMLHttpRequest responseXML, xhtml script, append adoptNode result
+xhr/responseXML-xml-scripting-support-disabled.html: XMLHttpRequest responseXML, xhtml script, append importNode result
+xhr/responsetext-decoding.htm: XMLHttpRequest: responseText decoding (application/xml %3C%3Fxml%20version%3D'1.0'%20encoding%3D'windows-1252'%3F%3E%3Cx%3E%e6%a9%9f%3C%2Fx%3E empty)
+xhr/responsetext-decoding.htm: XMLHttpRequest: responseText decoding (text/plain %FE%FF empty)
+xhr/responsetext-decoding.htm: XMLHttpRequest: responseText decoding (text/plain %FE%FF text)
+xhr/responsetext-decoding.htm: XMLHttpRequest: responseText decoding (text/plain %FE%FF%FE%FF empty)
+xhr/responsetext-decoding.htm: XMLHttpRequest: responseText decoding (text/plain %FE%FF%FE%FF text)
+xhr/responsetext-decoding.htm: XMLHttpRequest: responseText decoding (text/xml %FE%FF empty)
+xhr/responsetext-decoding.htm: XMLHttpRequest: responseText decoding (text/xml %FE%FF text)
+xhr/responsetext-decoding.htm: XMLHttpRequest: responseText decoding (text/xml %FE%FF%FE%FF empty)
+xhr/responsetext-decoding.htm: XMLHttpRequest: responseText decoding (text/xml %FE%FF%FE%FF text)
+xhr/responsetype.any.js
+xhr/responsetype.any.js: Set responseType to "" when readyState is DONE and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "" when readyState is DONE.
+xhr/responsetype.any.js: Set responseType to "" when readyState is HEADERS_RECEIVED.
+xhr/responsetype.any.js: Set responseType to "" when readyState is LOADING.
+xhr/responsetype.any.js: Set responseType to "" when readyState is OPENED and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "arraybuffer" when readyState is DONE and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "arraybuffer" when readyState is DONE.
+xhr/responsetype.any.js: Set responseType to "arraybuffer" when readyState is HEADERS_RECEIVED.
+xhr/responsetype.any.js: Set responseType to "arraybuffer" when readyState is LOADING.
+xhr/responsetype.any.js: Set responseType to "arraybuffer" when readyState is OPENED and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "blob" when readyState is DONE and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "blob" when readyState is DONE.
+xhr/responsetype.any.js: Set responseType to "blob" when readyState is HEADERS_RECEIVED.
+xhr/responsetype.any.js: Set responseType to "blob" when readyState is LOADING.
+xhr/responsetype.any.js: Set responseType to "blob" when readyState is OPENED and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "document" when readyState is DONE and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "document" when readyState is DONE.
+xhr/responsetype.any.js: Set responseType to "document" when readyState is HEADERS_RECEIVED.
+xhr/responsetype.any.js: Set responseType to "document" when readyState is LOADING.
+xhr/responsetype.any.js: Set responseType to "document" when readyState is OPENED and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "document" when readyState is OPENED.
+xhr/responsetype.any.js: Set responseType to "document" when readyState is UNSENT.
+xhr/responsetype.any.js: Set responseType to "json" when readyState is DONE and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "json" when readyState is DONE.
+xhr/responsetype.any.js: Set responseType to "json" when readyState is HEADERS_RECEIVED.
+xhr/responsetype.any.js: Set responseType to "json" when readyState is LOADING.
+xhr/responsetype.any.js: Set responseType to "json" when readyState is OPENED and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "nosuchtype" when readyState is DONE and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "nosuchtype" when readyState is DONE.
+xhr/responsetype.any.js: Set responseType to "nosuchtype" when readyState is HEADERS_RECEIVED.
+xhr/responsetype.any.js: Set responseType to "nosuchtype" when readyState is LOADING.
+xhr/responsetype.any.js: Set responseType to "nosuchtype" when readyState is OPENED and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "text" when readyState is DONE and the sync flag is set.
+xhr/responsetype.any.js: Set responseType to "text" when readyState is DONE.
+xhr/responsetype.any.js: Set responseType to "text" when readyState is HEADERS_RECEIVED.
+xhr/responsetype.any.js: Set responseType to "text" when readyState is LOADING.
+xhr/responsetype.any.js: Set responseType to "text" when readyState is OPENED and the sync flag is set.
+xhr/responsexml-document-properties.htm
+xhr/responsexml-media-type.htm: XMLHttpRequest: responseXML MIME type tests ('', should parse)
+xhr/responsexml-media-type.htm: XMLHttpRequest: responseXML MIME type tests ('application', should parse)
+xhr/responsexml-media-type.htm: XMLHttpRequest: responseXML MIME type tests ('bogus', should parse)
+xhr/send-accept-language.htm: Send "sensible" default value, whatever that means
+xhr/send-accept.htm: XMLHttpRequest: send() - Accept
+xhr/send-after-setting-document-domain.htm
+xhr/send-after-setting-document-domain.htm: All tests ran
+xhr/send-authentication-basic-repeat-no-args.htm: XMLHttpRequest: send() - "Basic" authenticated requests with user name and password passed to open() in first request, without in second
+xhr/send-authentication-basic-setrequestheader-and-arguments.htm: XMLHttpRequest: send() - "Basic" authenticated request using setRequestHeader() and open() arguments (asserts header wins)
+xhr/send-authentication-basic-setrequestheader-existing-session.htm: XMLHttpRequest: send() - "Basic" authenticated request using setRequestHeader() when there is an existing session
+xhr/send-authentication-basic-setrequestheader.htm: XMLHttpRequest: send() - "Basic" authenticated request using setRequestHeader()
+xhr/send-authentication-basic.htm: XMLHttpRequest: send() - "Basic" authenticated requests with user name and password passed to open()
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: another user/pass in open(); must override cached credentials from previous test
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: pass in URL, user in open()
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: pass in URL, user/pass in open()
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: user in URL
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: user in URL and open()
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: user in URL, pass in open()
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: user in URL; user/pass in open()
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: user in open()
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: user/pass in URL
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: user/pass in URL and open()
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: user/pass in URL; pass in open()
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: user/pass in URL; user in open()
+xhr/send-authentication-competing-names-passwords.htm: XMLHttpRequest user/pass options: user/pass in open()
+xhr/send-authentication-cors-basic-setrequestheader.htm: XMLHttpRequest: send() - "Basic" authenticated CORS request using setRequestHeader() (expects to succeed)
+xhr/send-authentication-cors-setrequestheader-no-cred.htm: CORS request with setRequestHeader auth to URL NOT accepting Authorization header
+xhr/send-authentication-cors-setrequestheader-no-cred.htm: CORS request with setRequestHeader auth to URL accepting Authorization header
+xhr/send-conditional-cors.htm: 304 with appropriate CORS header
+xhr/send-conditional-cors.htm: 304 without appropriate CORS header
+xhr/send-conditional.htm: XMLHttpRequest: send() - conditional requests (date)
+xhr/send-conditional.htm: XMLHttpRequest: send() - conditional requests (tag)
+xhr/send-content-type-charset.htm: Multiple non-UTF-8 charset parameters deduplicate, bogus parameter dropped
+xhr/send-content-type-charset.htm: charset given but wrong, fix it (unknown MIME, bogus charset)
+xhr/send-content-type-charset.htm: charset in double quotes with backslashes that is UTF-8 does not change
+xhr/send-content-type-charset.htm: charset with leading space that is UTF-8 does change
+xhr/send-content-type-charset.htm: charset with trailing space that is UTF-8 does not change
+xhr/send-content-type-charset.htm: header with invalid MIME type (empty string) is not changed
+xhr/send-content-type-charset.htm: header with invalid MIME type is not changed
+xhr/send-content-type-charset.htm: unknown parameters need to be preserved
+xhr/send-data-es-object.any.js
+xhr/send-data-formdata.any.js: XMLHttpRequest.send(formdata)
+xhr/send-data-sharedarraybuffer.any.js: sending a BigInt64Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a BigUint64Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a DataView backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a Float16Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a Float32Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a Float64Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a Int16Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a Int32Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a Int8Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a Uint16Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a Uint32Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a Uint8Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.js: sending a Uint8ClampedArray backed by a SharedArrayBuffer
+xhr/send-data-unexpected-tostring.htm: send() called from data stringification
+xhr/send-entity-body-document.htm
+xhr/send-entity-body-document.htm: HTML document, invalid UTF-8
+xhr/send-entity-body-document.htm: HTML document, shift-jis
+xhr/send-entity-body-document.htm: XML document, windows-1252
+xhr/send-entity-body-document.htm: empty div
+xhr/send-entity-body-document.htm: image file
+xhr/send-entity-body-document.htm: img tag
+xhr/send-entity-body-document.htm: plain text file
+xhr/send-entity-body-none.htm: Explicit content type (POST)
+xhr/send-entity-body-none.htm: Explicit content type (PUT)
+xhr/send-entity-body-none.htm: No content type (POST)
+xhr/send-entity-body-none.htm: No content type (PUT)
+xhr/send-receive-utf16.htm: UTF-16 with BOM, no encoding in content-type
+xhr/send-redirect-post-upload.htm: XMLHttpRequest: The send() method: POSTing to URL that redirects (301)
+xhr/send-redirect-post-upload.htm: XMLHttpRequest: The send() method: POSTing to URL that redirects (302)
+xhr/send-redirect-post-upload.htm: XMLHttpRequest: The send() method: POSTing to URL that redirects (303)
+xhr/send-redirect-post-upload.htm: XMLHttpRequest: The send() method: POSTing to URL that redirects (307 (blob))
+xhr/send-redirect-post-upload.htm: XMLHttpRequest: The send() method: POSTing to URL that redirects (307 (string))
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (301 GET with explicit Content-Type safelisted)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (301 POST with string and explicit Content-Type safelisted)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (301 POST with string and explicit Content-Type)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (301)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (302 FOO with string and explicit Content-Type safelisted)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (302 POST with string and explicit Content-Type)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (302)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (303 FOO with string and explicit Content-Type safelisted)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (303 GET with explicit Content-Type safelisted)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (303)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (307 POST with string and explicit Content-Type safelisted)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (307 post with null)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (307 post with string)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (307 post with typed array)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (307)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (308 FOO with string and explicit Content-Type multipart/form-data)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (308 FOO with string and explicit Content-Type safelisted)
+xhr/send-redirect-to-cors.htm: XMLHttpRequest: send() - Redirect to CORS-enabled resource (308 FOO with string and explicit Content-Type text/plain)
+xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (301, POST, content.py)
+xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (301, POST, redirect.py%3Flocation%3Dcontent.py)
+xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (302, POST, content.py)
+xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (302, POST, redirect.py%3Flocation%3Dcontent.py)
+xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (303, CHICKEN, redirect.py%3Flocation%3Dcontent.py)
+xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (303, POST, content.py)
+xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (303, POST, redirect.py%3Flocation%3Dcontent.py)
+xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (307, POST, redirect.py%3Flocation%3Dcontent.py)
+xhr/send-response-event-order.htm: XMLHttpRequest: The send() method: event order when synchronous flag is unset
+xhr/send-sync-response-event-order.htm: XMLHttpRequest: The send() method: event order when synchronous flag is set
+xhr/send-timeout-events.htm: XMLHttpRequest: The send() method: timeout is not 0
+xhr/setrequestheader-bogus-name.htm: setRequestHeader should throw with header name "X-ﾃｽﾄ".
+xhr/setrequestheader-bogus-name.htm: setRequestHeader should throw with header name "ﾃｽﾄ".
+xhr/setrequestheader-bogus-value.htm: XMLHttpRequest: setRequestHeader() value argument checks 3
+xhr/setrequestheader-case-insensitive.htm: XMLHttpRequest: setRequestHeader() - headers that differ in case 1
+xhr/split-byte-order-mark.any.js
+xhr/split-byte-order-mark.any.js: JSON response strips a UTF-8 byte order mark split across chunks
+xhr/split-byte-order-mark.any.js: responseText does not strip a UTF-8 byte order mark in a later chunk
+xhr/split-byte-order-mark.any.js: responseText strips a UTF-8 byte order mark split across chunks
+xhr/split-byte-order-mark.any.js: responseText uses a UTF-16LE byte order mark split across chunks
+xhr/status.h2.window.js: statusText over H2 for status 200 should be the empty string
+xhr/status.h2.window.js: statusText over H2 for status 210 should be the empty string
+xhr/status.h2.window.js: statusText over H2 for status 400 should be the empty string
+xhr/status.h2.window.js: statusText over H2 for status 404 should be the empty string
+xhr/status.h2.window.js: statusText over H2 for status 410 should be the empty string
+xhr/status.h2.window.js: statusText over H2 for status 500 should be the empty string
+xhr/status.h2.window.js: statusText over H2 for status 502 should be the empty string
+xhr/sync-xhr-supported-by-permissions-policy.tentative.html: document.permissionsPolicy.features should advertise sync-xhr.
+xhr/template-element.html: XMLHttpRequest: template element parsing
+xhr/timeout-cors-async.htm: XMLHttpRequest: timeout event and cross-origin request
+xhr/timeout-multiple-fetches.html: CORS preflights should not reset the timer
+xhr/timeout-multiple-fetches.html: Redirects should not reset the timer
+xhr/xhr-authorization-redirect.any.js: getAuthorizationHeaderValue - cross origin redirection
+xhr/xhr-authorization-redirect.any.js: getAuthorizationHeaderValue - no redirection
+xhr/xhr-authorization-redirect.any.js: getAuthorizationHeaderValue - same origin redirection
+xhr/xhr-timeout-longtask.any.js: Long tasks should not trigger load timeout
+xhr/xmlhttprequest-sync-block-defer-scripts.html
+xhr/xmlhttprequest-sync-block-defer-scripts.html: Check that a sync XHR in a defer script blocks later defer scripts from running
+xhr/xmlhttprequest-sync-default-permissions-policy.tentative.sub.html
+xhr/xmlhttprequest-sync-not-hang-scriptloader.html
+xhr/xmlhttprequest-sync-not-hang-scriptloader.html: Ensure that an async script added during a defer script that then does a sync XHR still runs
+xhr/xmlhttprequest-timeout-aborted.html
+xhr/xmlhttprequest-timeout-abortedonmain.html
+xhr/xmlhttprequest-timeout-overrides.html
+xhr/xmlhttprequest-timeout-overridesexpires.html
+xhr/xmlhttprequest-timeout-simple.html
+xhr/xmlhttprequest-timeout-synconmain.html
+xhr/xmlhttprequest-timeout-twice.html
+xhr/xmlhttprequest-timeout-worker-aborted.html
+xhr/xmlhttprequest-timeout-worker-overrides.html
+xhr/xmlhttprequest-timeout-worker-overridesexpires.html
+xhr/xmlhttprequest-timeout-worker-simple.html
+xhr/xmlhttprequest-timeout-worker-synconworker.html
+xhr/xmlhttprequest-timeout-worker-twice.html
