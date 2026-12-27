@@ -3,3 +3,8 @@
 
 # Rounding in the C library's sinh: passes on linux/amd64, fails on darwin/arm64.
 test/staging/sm/Math/sinh-approx.js
+
+# The page adds a frame to document.body from its head. On a slow machine the
+# body is not there yet, so the test fails at once and does not time out. Then
+# the file itself counts as passed.
+IndexedDB/idbfactory-origin-isolation.html

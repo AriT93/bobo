@@ -29,3 +29,55 @@ func TestIndexedDB(t *testing.T) {
  eq(await thrown(()=>indexedDB.cmp(NaN,1)),"DataError")
  `)
 }
+
+// Plain values are stored as JSON and others as a graph. A page must not be
+// able to tell which.
+func TestIndexedDBValues(t *testing.T) {
+	runScript(t, nil, `
+ const result = r => new Promise((ok,fail)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)})
+ const open=indexedDB.open("values",1)
+ open.onupgradeneeded=()=>open.result.createObjectStore("rows")
+ const db=await result(open)
+ const trip=async v=>{
+  const s=db.transaction("rows","readwrite").objectStore("rows")
+  s.put(v,1)
+  return result(s.get(1))
+ }
+ for(const v of [null,true,1.5,"","\ud800",[],{},[[]],[1,[2,{a:null}]],{b:1,a:[{}],2:"x",1:"y"}]){
+  const got=await trip(v)
+  eq(JSON.stringify(got),JSON.stringify(v))
+ }
+ eq(await trip(undefined),undefined)
+ eq(Object.is(await trip(-0),-0),true)
+ eq(Object.is((await trip({a:[-0]})).a[0],-0),true)
+ eq(Number.isNaN((await trip([NaN]))[0]),true)
+ eq((await trip([1n]))[0]===1n,true)
+ const u=await trip({a:undefined})
+ eq(["a" in u,u.a===undefined],[true,true])
+
+ const hole=[0,1,2]
+ delete hole[1]
+ let got=await trip(hole)
+ eq([got.length,1 in got],[3,false])
+ hole.name="x"
+ got=await trip(hole)
+ eq([got.length,1 in got,got.name],[3,false,"x"])
+ got=await trip(Object.assign([1],{name:"x"}))
+ eq([got.length,got[0],got.name],[1,1,"x"])
+
+ const one={}
+ got=await trip([one,one])
+ eq(got[0]===got[1],true)
+ const own=await trip(JSON.parse('{"__proto__":{"a":1}}'))
+ eq([Object.keys(own),Object.getPrototypeOf(own)===Object.prototype],[["__proto__"],true])
+
+ let deep=[]
+ for(let i=0;i<5000;i++)deep=[deep]
+ got=await trip(deep)
+ let n=0
+ while(got.length){got=got[0];n++}
+ eq(n,5000)
+
+ eq((await trip({toJSON:1})).toJSON,1)
+ `)
+}
