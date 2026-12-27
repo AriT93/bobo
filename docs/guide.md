@@ -33,10 +33,21 @@ engine as the client, for example `bobo -engine firefox -serve`.
 | Isolated SVG rendering | Yes | Text fallback |
 | Binary override | `-chrome PATH` | `-chrome PATH` |
 
-Firefox uses WebDriver BiDi. It refuses downloads. For a recognized document
-that Firefox offers as a download, bobo repeats the GET at the same URL
-with the original cookies and authorization. It refuses redirects on that
-request. Use Chrome for single-use download links.
+Firefox uses WebDriver BiDi. When Firefox denies an EPUB, PDF or image
+download, bobo requests the same URL a second time with the original cookies
+and authorization. The second GET refuses redirects. One-time links can fail.
+
+Firefox checks local access for requests and top-level navigations started
+by a page. A loopback page can reach other ports on this computer and the
+local network. A local network page needs a grant to reach loopback.
+Public pages need a grant for both. Firefox checks the connected address.
+BiDi gives bobo only the URL, so bobo gives automatic access to literal
+local addresses and localhost names. A public name that resolves to a
+local address gets no automatic grant.
+
+For example, a public page that navigates to a loopback server through
+`127.0.0.1.nip.io` is blocked in Firefox. Chrome allows that navigation.
+You can open the URL yourself in either browser.
 
 ### Diffs and patches
 
@@ -189,8 +200,9 @@ page with `bobo -engine lightpanda -dump https://go.dev/doc/`. Set
 bobo starts a fresh Lightpanda process per session with telemetry disabled.
 It blocks loopback and private networks, refuses HTTP credentials and
 keeps captures out of the disk cache. Leave profiles and local access
-grants empty. Use Chrome or Firefox for sign-in, forms, popups, live page changes,
-SVG rendering and `-serve`. Some sites return less text or deny access.
+grants empty. Use Chrome or Firefox for sign-in, forms, popups, live page
+changes and `-serve`. Chrome also renders SVG. Some sites return less text
+or deny access.
 See the [comparison](research/lightpanda.md).
 
 ## Start page

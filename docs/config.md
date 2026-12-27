@@ -154,7 +154,7 @@ directory.
 | `colors` | string | `"auto"` | `-colors` | `BOBO_COLORS` | Color depth: `auto`, `truecolor`, `256`, `16` or `none`. |
 | `width` | integer | `80` | `-width` | none | Maximum text width. Must be positive. |
 | `center` | boolean | `false` | `-center` | `BOBO_CENTER` | Center the text column in the interactive reader. |
-| `profile` | string | `""` | `-profile` | `BOBO_PROFILE` | Cookie directory. `"default"` is `$XDG_STATE_HOME/bobo/profile`, `$XDG_STATE_HOME/bobo/firefox` for Firefox or `$XDG_STATE_HOME/bobo/http-profile` for HTTP. The Firefox snap uses `~/snap/firefox/common/bobo/profile`. Use separate directories for each engine. An empty value uses the default directory for `-login` and a fresh profile for normal browsing. |
+| `profile` | string | `""` | `-profile` | `BOBO_PROFILE` | Cookie directory. `"default"` is `$XDG_STATE_HOME/bobo/profile` for Chrome, `$XDG_STATE_HOME/bobo/firefox` for Firefox or `$XDG_STATE_HOME/bobo/http-profile` for HTTP. The Firefox snap uses `~/snap/firefox/common/bobo/profile`. Use separate directories for each engine. Firefox requires an empty directory or a bobo Firefox profile. An empty value uses the default directory for `-login` and a fresh profile for normal browsing. |
 | `export_dir` | string | `""` | none | `BOBO_EXPORT_DIR` | Where `, o e`, `, o o`, `, p s` and `-format org` save. Empty is the current directory. |
 | `emacsclient` | string | `""` | none | `BOBO_EMACSCLIENT` | The emacsclient command for `, o o` and `-capture`. |
 | `org_protocol` | string | `roam-ref` | none | `BOBO_ORG_PROTOCOL` | Org protocol endpoint: `roam-ref` or `capture`. |

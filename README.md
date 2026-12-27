@@ -229,7 +229,7 @@ buffers and a `:BoboTerm` command. See `contrib/nvim/README.md`.
 
 ## Testing
 
-Install Chrome or Chromium and Poppler, then run the full suite:
+Install Chrome or Chromium, Firefox and Poppler, then run the full suite:
 
 ```sh
 BOBO_TEST_REQUIRE_CHROME=1 go test ./...
