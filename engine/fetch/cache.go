@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,15 +27,17 @@ type Cache struct {
 }
 
 type entry struct {
-	Key      string
-	Vary     map[string]string
-	Header   http.Header
-	Status   int
-	Data     []byte
-	Received time.Time
-	Age      int64
-	used     time.Time
-	size     int64
+	Peer       netip.Addr
+	StatusText string
+	Key        string
+	Vary       map[string]string
+	Header     http.Header
+	Status     int
+	Data       []byte
+	Received   time.Time
+	Age        int64
+	used       time.Time
+	size       int64
 }
 
 // NewCache bounds the total serialized entries in memory and on disk.
@@ -73,7 +76,7 @@ func NewCache(limit int64, dir string) (*Cache, error) {
 			return nil, err
 		}
 		var e entry
-		if json.Unmarshal(data, &e) != nil || e.id() != file.Name() || !cacheable(e.Status, e.Header) {
+		if json.Unmarshal(data, &e) != nil || e.id() != file.Name() || !e.Peer.IsValid() || !cacheable(e.Status, e.Header) {
 			if err := os.Remove(path); err != nil {
 				return nil, err
 			}
@@ -261,11 +264,11 @@ func (e *entry) usable(mode CacheMode) bool {
 func (e *entry) response(r *Request) *Response {
 	h := e.Header.Clone()
 	h.Set("Age", strconv.FormatInt(e.age(), 10))
-	return &Response{URL: r.URL, Status: e.Status, Header: h, Body: io.NopCloser(bytes.NewReader(e.Data))}
+	return &Response{peer: e.Peer, AddressSpace: AddressSpaceOf(e.Peer), StatusText: e.StatusText, URL: r.URL, Status: e.Status, Header: h, Body: io.NopCloser(bytes.NewReader(e.Data))}
 }
 
 func newEntry(r *Request, h http.Header, res *Response) *entry {
-	e := &entry{Key: cacheKey(r), Status: res.Status, Header: res.Header.Clone(), Received: time.Now(), Vary: make(map[string]string)}
+	e := &entry{Peer: res.peer, StatusText: res.StatusText, Key: cacheKey(r), Status: res.Status, Header: res.Header.Clone(), Received: time.Now(), Vary: make(map[string]string)}
 	e.Header.Del("Set-Cookie")
 	e.Header.Del("Set-Cookie2")
 	e.Age = seconds(e.Header.Get("Age"))
@@ -308,7 +311,7 @@ func (b *recording) Read(p []byte) (int, error) {
 }
 
 func (c *Cache) record(r *Request, h http.Header, res *Response) {
-	if !cacheable(res.Status, res.Header) {
+	if !res.peer.IsValid() || !cacheable(res.Status, res.Header) {
 		return
 	}
 	e := newEntry(r, h, res)
@@ -322,7 +325,7 @@ func (c *Cache) record(r *Request, h http.Header, res *Response) {
 func (c *Cache) validated(r *Request, h http.Header, old *entry, res *Response) *Response {
 	res.Body.Close()
 	merged := old.response(r)
-	merged.AddressSpace = res.AddressSpace
+	merged.AddressSpace, merged.peer = res.AddressSpace, res.peer
 	merged.Header.Del("Age")
 	for k, v := range res.Header {
 		if !slices.Contains([]string{"Content-Length", "Content-Encoding", "Content-Range", "Transfer-Encoding", "Connection"}, k) {

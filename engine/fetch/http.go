@@ -28,6 +28,16 @@ func (c *Client) httpFetch(ctx context.Context, r *Request) (*Response, error) {
 	var old *entry
 	if useCache && mode != Reload {
 		old = cache.find(cacheKey(r), h)
+		if old != nil {
+			// Check the address that supplied the bytes, even for a conditional request.
+			conn := Connection{Origin: r.initiatorOrigin, Host: r.URL.Hostname(), IP: old.Peer}
+			if origin := c.localRule(r, conn); origin != "" {
+				return nil, &LocalError{Origin: origin}
+			}
+			if c.config.Policy != nil && c.config.Policy(ctx, conn) != nil {
+				return nil, ErrBlocked
+			}
+		}
 		if old != nil && old.usable(mode) {
 			res := old.response(r)
 			if cors && checkCORS(r, res.Header) != nil {
@@ -83,6 +93,10 @@ func (c *Client) httpFetch(ctx context.Context, r *Request) (*Response, error) {
 		}
 		validated := false
 		if res.Status == 304 && old != nil && (headers.Get("If-None-Match") != "" || headers.Get("If-Modified-Since") != "") {
+			if res.peer != old.Peer {
+				res.Body.Close()
+				return nil, ErrNetwork
+			}
 			if tag := res.Header.Get("ETag"); tag != "" && tag != old.Header.Get("ETag") {
 				res.Body.Close()
 				return nil, ErrNetwork

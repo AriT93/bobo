@@ -292,7 +292,7 @@ func (c *Client) send(ctx context.Context, r *Request, method string, h http.Hea
 // determines the document's address space.
 func roundTrip(tr *http.Transport, req *http.Request, r *Request) (*Response, error) {
 	ctx := req.Context()
-	var peerSpace atomic.Uint32
+	var connected atomic.Pointer[netip.Addr]
 	if tr.Proxy == nil {
 		trace := &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
 			peer, ok := info.Conn.RemoteAddr().(*net.TCPAddr)
@@ -300,7 +300,7 @@ func roundTrip(tr *http.Transport, req *http.Request, r *Request) (*Response, er
 				return
 			}
 			addr := peer.AddrPort().Addr()
-			peerSpace.Store(uint32(AddressSpaceOf(addr)))
+			connected.Store(&addr)
 		}}
 		req = req.WithContext(httptrace.WithClientTrace(ctx, trace))
 	}
@@ -308,7 +308,11 @@ func roundTrip(tr *http.Transport, req *http.Request, r *Request) (*Response, er
 	if err != nil {
 		return nil, failure(ctx, ErrNetwork)
 	}
-	return &Response{AddressSpace: AddressSpace(peerSpace.Load()), URL: r.URL, Status: resp.StatusCode, StatusText: reasonPhrase(resp), Header: resp.Header, Body: resp.Body}, nil
+	var ip netip.Addr
+	if addr := connected.Load(); addr != nil {
+		ip = *addr
+	}
+	return &Response{peer: ip, AddressSpace: AddressSpaceOf(ip), URL: r.URL, Status: resp.StatusCode, StatusText: reasonPhrase(resp), Header: resp.Header, Body: resp.Body}, nil
 }
 
 func reasonPhrase(r *http.Response) string {

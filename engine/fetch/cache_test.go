@@ -1,6 +1,7 @@
 package fetch
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"os"
@@ -144,4 +145,38 @@ func TestCacheLimit(t *testing.T) {
 	if size > 2048 || size == 0 || size != cache.size {
 		t.Fatal(size)
 	}
+}
+
+func TestCacheAccess(t *testing.T) {
+	var calls atomic.Int32
+	s := server(t, func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Cache-Control", "max-age=3600")
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		io.WriteString(w, "payload")
+	})
+	cache, err := NewCache(1<<20, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := New(Config{Cache: cache})
+	req := Request{URL: parse(t, s.URL), Mode: CORS, Origin: "https://public.test", InitiatorAddressSpace: AddressLoopback, Credentials: Omit}
+	read(t, c, req)
+	if res, _ := read(t, c, req); res.AddressSpace != AddressLoopback || calls.Load() != 1 {
+		t.Fatal(res.AddressSpace, calls.Load())
+	}
+	req.InitiatorAddressSpace = AddressPublic
+	reject(t, c, req, ErrBlocked)
+	req.InitiatorAddressSpace = AddressLoopback
+	req.Credentials = Include
+	reject(t, c, req, ErrCORS)
+	req.Credentials = Omit
+	req.TopLevelSite = "https://other.test"
+	read(t, c, req)
+	if calls.Load() != 2 {
+		t.Fatal("cross-site cache hit", calls.Load())
+	}
+	req.TopLevelSite = ""
+	c.config.Policy = func(context.Context, Connection) error { return ErrBlocked }
+	reject(t, c, req, ErrBlocked)
 }

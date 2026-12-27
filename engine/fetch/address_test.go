@@ -75,7 +75,7 @@ func TestLocalDocument(t *testing.T) {
 		t.Fatal("direct peer")
 	}
 	cached, _ := read(t, c, Request{URL: doc.URL})
-	if cached.AddressSpace != AddressUnknown {
+	if cached.AddressSpace != AddressLoopback {
 		t.Fatal("cache hit")
 	}
 	r := Request{URL: parse(t, s.URL+"/next"), Origin: doc.URL.Origin()}
