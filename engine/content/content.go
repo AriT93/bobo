@@ -203,7 +203,7 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 		if err := p.ready(ctx); err != nil {
 			return ipc.Settled{}, nil, nil
 		}
-		r := ipc.Settled{Settled: p.web.Settle(ctx, p.loaded, time.Duration(a.Quiet)*time.Millisecond)}
+		r := ipc.Settled{Settled: p.web.Settle(ctx, p.loaded, time.Duration(a.Quiet)*time.Millisecond), Lazy: p.web.Lazy()}
 		select {
 		case <-p.loaded:
 			r.Loaded = true
@@ -215,7 +215,7 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 		if err := ipc.Decode(params, &a); err != nil {
 			return nil, nil, err
 		}
-		return p.document(ctx, a.Scripts)
+		return p.document(ctx, a)
 	case ipc.Eval:
 		var a ipc.EvalParams
 		if err := ipc.Decode(params, &a); err != nil {
@@ -268,7 +268,7 @@ func (s *source) Read(b []byte) (int, error) {
 }
 
 // document serializes the document in a task.
-func (p *page) document(ctx context.Context, scripts bool) (any, io.ReadCloser, error) {
+func (p *page) document(ctx context.Context, o ipc.DocumentParams) (any, io.ReadCloser, error) {
 	if err := p.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -280,7 +280,7 @@ func (p *page) document(ctx context.Context, scripts bool) (any, io.ReadCloser, 
 	c := make(chan result, 1)
 	p.loop.Post(js.SourceUser, func() error {
 		var r result
-		r.text, r.err = p.web.Serialize(scripts)
+		r.text, r.err = p.web.Serialize(web.SerializeOptions{Scripts: o.Scripts, Labels: o.Labels})
 		r.info = ipc.DocumentInfo{URL: p.web.URL(), Title: cut(js.USVString(p.web.Title()), maxText), ContentType: p.web.Document().Info.ContentType}
 		c <- r
 		return nil

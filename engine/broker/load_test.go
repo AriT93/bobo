@@ -25,7 +25,7 @@ func settle(t *testing.T, p *Page, timeout time.Duration) ipc.Settled {
 
 func document(t *testing.T, p *Page, scripts bool) *Document {
 	t.Helper()
-	d, err := p.Document(context.Background(), scripts)
+	d, err := p.Document(context.Background(), ipc.DocumentParams{Scripts: scripts})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestHostilePages(t *testing.T) {
 			if err != nil {
 				t.Fatal(err, r.text())
 			}
-			d, err := p.Document(context.Background(), false)
+			d, err := p.Document(context.Background(), ipc.DocumentParams{})
 			if err != nil {
 				t.Fatal(err, r.text())
 			}

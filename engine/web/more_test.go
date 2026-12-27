@@ -74,10 +74,10 @@ func (*fakeLayout) ResolvedValue(el *dom.Node, pseudo, name string) (string, err
 func (*fakeLayout) BoundingClientRect(*dom.Node) (Rect, error) {
 	return Rect{X: 1, Y: 2, W: 3, H: 4}, nil
 }
-func (*fakeLayout) OffsetRect(*dom.Node) (Rect, error)                  { return Rect{X: 5, Y: 6, W: 7.6, H: 8}, nil }
-func (*fakeLayout) InnerText(*dom.Node) (string, error)                 { return "text", nil }
-func (l *fakeLayout) Scroll() (x, y float64)                            { return l.x, l.y }
-func (l *fakeLayout) ScrollTo(x, y float64)                             { l.x, l.y = x, y }
+func (*fakeLayout) OffsetRect(*dom.Node) (Rect, error)  { return Rect{X: 5, Y: 6, W: 7.6, H: 8}, nil }
+func (*fakeLayout) InnerText(*dom.Node) (string, error) { return "text", nil }
+func (l *fakeLayout) Scroll() (x, y float64)            { return l.x, l.y }
+func (l *fakeLayout) ScrollTo(x, y float64)             { l.x, l.y = x, y }
 func (*fakeLayout) Intersection(_, _ *dom.Node, _ func(Rect) Rect) (layout.Crossing, error) {
 	return layout.Crossing{}, nil
 }

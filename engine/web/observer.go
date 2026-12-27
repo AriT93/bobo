@@ -175,6 +175,7 @@ func (o *intersectionObserver) Observe(e api.Element) error {
 	c := &crossing{n: n, index: -1}
 	o.at[n] = c
 	o.targets = append(o.targets, c)
+	o.w.lazy.Store(true)
 	err := watching(o.w, &o.w.crossings, o, len(o.targets))
 	o.w.observe()
 	return err

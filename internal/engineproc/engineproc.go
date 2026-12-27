@@ -330,8 +330,8 @@ func (p *Page) Settle(ctx context.Context, quiet, timeLimit time.Duration) (v ip
 	return v, p.e.failure(err)
 }
 
-func (p *Page) Document(ctx context.Context, scripts bool) (info ipc.DocumentInfo, html string, err error) {
-	body, err := p.e.conn.Call(ctx, ipc.PageDocument, ipc.PageDocumentParams{Page: p.id, Scripts: scripts}, nil, &info)
+func (p *Page) Document(ctx context.Context, o ipc.DocumentParams) (info ipc.DocumentInfo, html string, err error) {
+	body, err := p.e.conn.Call(ctx, ipc.PageDocument, ipc.PageDocumentParams{Page: p.id, DocumentParams: o}, nil, &info)
 	if err != nil {
 		return info, "", p.e.failure(err)
 	}

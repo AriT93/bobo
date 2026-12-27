@@ -248,6 +248,9 @@ func (g *generator) children(el *dom.Node, s *sty, depth int, out []*box) []*box
 			}
 		}
 		if nodes := g.assigned[el]; len(nodes) > 0 {
+			for c := el.FirstChild; c != nil; c = c.NextSibling {
+				delete(g.t.contents, c) // it may have been shown before
+			}
 			for _, c := range nodes {
 				out = g.node(el, c, s, depth, out)
 			}
@@ -316,6 +319,8 @@ func (g *generator) assign(host *dom.Node) {
 		}
 		if s := slots[name]; s != nil {
 			g.assigned[s] = append(g.assigned[s], c)
+		} else {
+			delete(g.t.contents, c)
 		}
 	}
 }

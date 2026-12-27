@@ -281,7 +281,7 @@ func TestSerialize(t *testing.T) {
 	} {
 		c := make(chan string, 1)
 		p.Loop.Post(js.SourceUser, func() error {
-			s, err := p.Serialize(scripts)
+			s, err := p.Serialize(SerializeOptions{Scripts: scripts})
 			if err != nil {
 				t.Error(err)
 			}

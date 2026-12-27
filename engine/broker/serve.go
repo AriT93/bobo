@@ -238,7 +238,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		if p.static {
 			return nil, nil, &ipc.Error{Code: ipc.CodeMethod, Message: "static document"}
 		}
-		d, err := p.Document(ctx, a.Scripts)
+		d, err := p.Document(ctx, a.DocumentParams)
 		if err != nil {
 			return nil, nil, asError(err)
 		}

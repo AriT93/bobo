@@ -1,6 +1,7 @@
 package web
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -50,5 +51,27 @@ func TestRenderedDeadline(t *testing.T) {
 	p.eval(`for (;;) { document.body.append(document.createElement("p")); document.body.offsetHeight }`)
 	if s := p.h.take(); s != "" && s != "a script was stopped because it took too long" {
 		t.Error(s)
+	}
+}
+
+func TestLinkLabels(t *testing.T) {
+	p := open(t, nil, `<style>.h{display:none} .c{display:contents} b{text-transform:uppercase}</style>
+<a href=1>one</a><a href=2 class=h>two</a><a href=3 data-bobo-link-label=no>t<i class=h>h</i>ree</a><a href=4 class=c><b>four</b></a><a class=h>five</a><svg><a href=6>six</a></svg>`, laidOut).settle()
+	got := make(chan string, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		s, err := p.Serialize(SerializeOptions{Labels: true})
+		if err != nil {
+			s = err.Error()
+		}
+		got <- s
+		return nil
+	})
+	_, s, _ := strings.Cut(<-got, "<body>")
+	want := `<a href="1">one</a><a href="2" class="h" data-bobo-link-label="">two</a><a href="3" data-bobo-link-label="tree">t<i class="h">h</i>ree</a><a href="4" class="c" data-bobo-link-label="FOUR"><b>four</b></a><a class="h">five</a><svg><a href="6">six</a></svg></body></html>`
+	if s != want {
+		t.Errorf("got  %s\nwant %s", s, want)
+	}
+	if s := p.eval(`document.querySelectorAll("[data-bobo-link-label]").length`); s != "1" {
+		t.Errorf("the page has %s labels", s)
 	}
 }

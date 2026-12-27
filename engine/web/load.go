@@ -12,6 +12,7 @@ import (
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/web/api"
 	"github.com/AriT93/bobo/engine/webidl/idl"
+	"golang.org/x/net/html/atom"
 )
 
 // docLoader takes a document from its first byte to its load event. All of it
@@ -533,24 +534,75 @@ func (d *document) Write(text ...string) error {
 	return nil
 }
 
-// Serialize gives the document as HTML, or as XML if it is that. Without
-// scripts, script elements and event handler attributes are left out.
-func (p *Page) Serialize(scripts bool) (string, error) {
+// SerializeOptions says what Serialize keeps and adds.
+type SerializeOptions struct {
+	Scripts bool // script elements and event handler attributes
+	Labels  bool // on links. See label
+}
+
+// Lazy tells whether an IntersectionObserver has had a target. Any goroutine
+// may ask.
+func (p *Page) Lazy() bool { return p.w.lazy.Load() }
+
+// Serialize gives the document as HTML, or as XML if it is that.
+func (p *Page) Serialize(o SerializeOptions) (string, error) {
 	d := p.w.doc.n
-	if !scripts {
+	if !o.Scripts || o.Labels {
 		c, err := d.CloneNode(true)
 		if err != nil {
 			return "", err
 		}
-		strip(c)
+		if o.Labels {
+			p.w.label(c)
+		}
+		if !o.Scripts {
+			strip(c)
+		}
 		d = c
 	}
 	if d.Info.XML {
 		return serializeXML(d, true)
 	}
 	var b strings.Builder
-	err := html.Serialize(&b, d, html.SerializeOptions{Scripting: scripts, SerializableShadowRoots: true})
+	err := html.Serialize(&b, d, html.SerializeOptions{Scripting: o.Scripts, SerializableShadowRoots: true})
 	return b.String(), err
+}
+
+const (
+	linkLabel = "data-bobo-link-label"
+	maxLabels = 16 << 20 // text read for labels. Links can be in each other
+)
+
+// label sets linkLabel in a copy of the document as Capture of
+// internal/engine/pagejs does.
+func (w *Window) label(c *dom.Node) {
+	v, budget := w.view(), maxLabels
+	for n := w.doc.n; n != nil && c != nil; n, c = n.Next(w.doc.n), c.Next(nil) {
+		if n.Type != dom.ElementNode || n.DataAtom != atom.A || !n.HasAttribute("href") {
+			continue
+		}
+		c.RemoveAttribute(linkLabel)
+		if n.NamespaceURI != dom.HTML || budget <= 0 {
+			continue
+		}
+		text, all := "", n.TextContent()
+		boxes, err := v.ClientRects(n)
+		shown := len(boxes) > 0
+		if !shown && err == nil {
+			var display string
+			display, err = v.ResolvedValue(n, "", "display")
+			shown = display == "contents"
+		}
+		if shown && err == nil {
+			text, err = v.InnerText(n)
+		}
+		if err != nil {
+			return
+		}
+		if budget -= len(all) + len(text); text != all {
+			c.SetAttribute(linkLabel, text)
+		}
+	}
 }
 
 func strip(top *dom.Node) {

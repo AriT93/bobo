@@ -151,12 +151,12 @@ type Document struct {
 	Status                        int // 0 for about:blank
 }
 
-// Document returns the document as it is now, with or without its scripts.
-func (p *Page) Document(ctx context.Context, scripts bool) (*Document, error) {
+// Document returns the document as it is now.
+func (p *Page) Document(ctx context.Context, o ipc.DocumentParams) (*Document, error) {
 	call, cancel := context.WithTimeout(ctx, p.b.config.Limits.Eval)
 	defer cancel()
 	var info ipc.DocumentInfo
-	body, err := p.ask(call, ipc.Document, ipc.DocumentParams{Scripts: scripts}, &info)
+	body, err := p.ask(call, ipc.Document, o, &info)
 	if err != nil {
 		return nil, err
 	}

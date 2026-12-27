@@ -2,6 +2,7 @@
 package pagejs
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 )
@@ -174,8 +175,7 @@ const copyFields = ` const root = document.documentElement;
    }
  `
 
-const Capture = `(() => {
- const fields = JSON.parse(` + ListFields + `);` + copyFields + `
+const copyLabels = `
    // Keep rendered anchor labels for pagination. innerText alone falls
    // back to textContent on elements with display:none.
    const anchors = root.querySelectorAll("a[href]");
@@ -190,7 +190,10 @@ const Capture = `(() => {
      if (label === anchor.textContent) copy.removeAttribute("data-bobo-link-label");
      else copy.setAttribute("data-bobo-link-label", label);
    });
- }
+`
+
+const Capture = `(() => {
+ const fields = JSON.parse(` + ListFields + `);` + copyFields + copyLabels + ` }
  const nav = performance.getEntriesByType("navigation")[0];
  return JSON.stringify({Fields:fields, HTML:clone ? clone.outerHTML : "", URL:location.href, Title:document.title, HTTPStatus:(nav && nav.responseStatus) || 0});
  })()`
@@ -311,30 +314,98 @@ func (state State) Stable(settle time.Duration, loading bool) bool {
 	return false
 }
 
-const ScrollState = `({length:document.body ? document.body.innerText.length : 0,y:scrollY,height:document.documentElement.scrollHeight,view:innerHeight})`
-const LazyEvidence = `(() => {
+const scrollState = `JSON.stringify({length:document.body ? document.body.innerText.length : 0,y:scrollY,height:document.documentElement.scrollHeight,view:innerHeight})`
+const lazyEvidence = `(() => {
  const lazy = [...document.querySelectorAll('img[loading="lazy"],iframe[loading="lazy"]')]
    .some(el => el.getBoundingClientRect().top > innerHeight);
- return lazy || !!window.__boboIntersectionObserverCreated;
+ return String(lazy || !!window.__boboIntersectionObserverCreated);
 })()`
-const FirstScroll = `new Promise(resolve => {
- const done = () => setTimeout(() => resolve(true), 0);
+
+// Scroll events fire on the next rendering frame, so a fixed short sleep can
+// read the height before the page's scroll handlers run (seen on a loaded CI
+// machine). This resolves after our scroll listener, which runs after the
+// page's, plus one task for their microtasks. It gives up after 250ms if no
+// scroll event comes.
+const firstScroll = `new Promise(resolve => {
+ const done = () => setTimeout(() => resolve("true"), 0);
  addEventListener('scroll', done, {once: true});
- setTimeout(() => resolve(false), 250);
+ setTimeout(() => resolve("false"), 250);
  window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
 })`
-const Scroll = `(() => {
+const scroll = `(() => {
  window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
- return true;
+ return "true";
 })()`
-const ResetScroll = `scrollTo(0,0)`
+const resetScroll = `(() => { scrollTo(0,0); return "" })()`
 
-// CaptureControls copies live values only when a page has controls.
+// ScrollLazyContent gives short pages a small, bounded chance to load content
+// guarded by intersection observers or infinite-scroll handlers. eval returns
+// the string that a script or its promise gives. evidence tells that the page
+// waits for scrolling, if the caller knows.
+func ScrollLazyContent(ctx context.Context, evidence bool, eval func(ctx context.Context, src string) (string, error)) {
+	const maxSteps = 8
+	const stepWait = 80 * time.Millisecond
+	whole := ctx
+	ctx, cancel := context.WithTimeout(ctx, 1800*time.Millisecond)
+	defer cancel()
+	type position struct{ Length, Y, Height, View float64 }
+	readState := func() (p position, err error) {
+		text, err := eval(ctx, scrollState)
+		if err == nil {
+			err = json.Unmarshal([]byte(text), &p)
+		}
+		return p, err
+	}
+	state, err := readState()
+	if err != nil || state.Length >= 1200 || state.Y+state.View >= state.Height {
+		return
+	}
+	if !evidence {
+		text, err := eval(ctx, lazyEvidence)
+		if err != nil {
+			return
+		}
+		evidence = text == "true"
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(whole), time.Second)
+		defer cancel()
+		_, _ = eval(ctx, resetScroll)
+	}()
+	if !evidence {
+		startHeight := state.Height
+		if _, err = eval(ctx, firstScroll); err != nil {
+			return
+		}
+		if state, err = readState(); err != nil || state.Height <= startHeight {
+			return
+		}
+	}
+	for i := 0; i < maxSteps; i++ {
+		if state.Y+state.View >= state.Height || ctx.Err() != nil {
+			return
+		}
+		if _, err := eval(ctx, scroll); err != nil {
+			return
+		}
+		if state, err = readState(); err != nil || state.Y+state.View >= state.Height {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(stepWait):
+		}
+	}
+}
+
+// CaptureControls copies live values and link labels, but only when a page has
+// controls.
 func CaptureControls(token string) string {
 	return `(() => {
  const fields = JSON.parse(` + FieldsWithToken(token) + `);
  if (!fields.length) return "";
- ` + copyFields + `
+ ` + copyFields + copyLabels + `
  clone.querySelectorAll("script").forEach(el=>el.remove());
  }
  return JSON.stringify({Fields:fields,HTML:clone.outerHTML});

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/AriT93/bobo/engine/dom"
@@ -48,6 +49,7 @@ type Window struct {
 	queries   []*mediaQuery // with listeners
 	crossings []*intersectionObserver
 	sizes     []*resizeObserver
+	lazy      atomic.Bool // there has been a crossing
 	scrolls   []*dom.Node // that scroll events are due for
 	resized   bool
 	layout    struct {

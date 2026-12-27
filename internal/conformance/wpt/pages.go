@@ -359,7 +359,7 @@ func (h *pageHost) run(file string) (result string, err error) {
 	p, err := web.New(web.Options{Host: h,
 		JS: js.Options{OnPanic: func(v any, stack []byte) { failure = fmt.Errorf("panic: %v\n%s", v, stack) }},
 		// For a script that never ends. Other agents may be slow, so it is long.
-		Loop: js.LoopOptions{TaskLimit: 2 * time.Minute},
+		Loop:   js.LoopOptions{TaskLimit: 2 * time.Minute},
 		Layout: web.Rendered(layout.Options{Width: 800, Height: 600, Measurer: ahem{layout.NewMeasurer()}}),
 		Setup: func(p *web.Page) error {
 			rl := p.Realm
