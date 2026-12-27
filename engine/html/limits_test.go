@@ -245,5 +245,12 @@ func FuzzParse(f *testing.F) {
 		if a, b := dump(whole), dump(parts); a != b {
 			t.Fatalf("chunked input differs\n%s\n%s", a, b)
 		}
+		var out strings.Builder
+		if err := Serialize(&out, whole, SerializeOptions{Scripting: true, SerializableShadowRoots: true}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := parseChunks([]byte(out.String()), out.Len()+1); err != nil {
+			t.Fatal(err)
+		}
 	})
 }
