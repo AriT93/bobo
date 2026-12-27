@@ -23,7 +23,7 @@ err := doc.AppendChild(root) // validity checks fail with a dom.Exception
   every change. Long attribute lists are indexed.
 - Views of descendants are rebuilt on use after any change in the document.
   `ChildNodes` and `Children` only after a change of their own node.
-- Ranges, iterators and dropped listeners' views are held weakly. A removed
+- Ranges, iterators and the items of collections are held weakly. A removed
   subtree is collectable once observers have delivered their records.
 - `Wrapper` is the slot for the binding's object. `OnAttach` and `OnDetach` run
   for the node that was inserted or removed, not for its descendants.
@@ -48,6 +48,13 @@ Nodes, views, events, observers and records have `TraceJS`, which takes a
 An observer does not keep the nodes it watches. A binding must hold a script's
 callbacks and filters in Refs that the node, observer, iterator or walker owns,
 since a Go func cannot be traced.
+
+## Tests
+
+`go test ./engine/dom` checks the algorithms, tracing, and trees 100,000 levels
+deep. `FuzzTree` changes a tree at random and compares links, cached roots,
+ranges and live collections with a plain walk. It does not reach shadow roots or
+template contents.
 
 ## Differences from the standard
 
