@@ -8,7 +8,7 @@
  const bytes = n.toBase64, decode = n.fromBase64
  const encode = input => {
   const value = clone(input)[0], seen = new Map, nodes = [], todo = [], depths = []
-  let plain = !("toJSON" in Object.prototype || "toJSON" in Array.prototype), depth = 0
+  let plain = true, depth = 0
   const ref = v => {
    if (typeof v === "undefined") { plain = false; return ["u"] }
    if (typeof v === "bigint") { plain = false; return ["i", String(v)] }
@@ -47,7 +47,7 @@
    if (item[0] !== "array" && item[0] !== "object") plain = false
    nodes[seen.get(v)] = item
   }
-  return bytes(n.utf8(JSON.stringify(plain ? [value] : [root,nodes])))
+  return bytes(n.utf8(P.pack(plain ? [value] : [root,nodes])))
  }
  const read = text => {
   const stored = JSON.parse(n.string(decode(text)))

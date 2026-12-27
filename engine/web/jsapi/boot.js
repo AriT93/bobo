@@ -4,12 +4,30 @@
 (n => {
 	"use strict"
 	const g = globalThis
-	const {defineProperty} = Object
+	const {defineProperty, keys, prototype: anyObject} = Object
+	const {isArray, prototype: anyArray} = Array
+	const {parse, stringify} = JSON
 	const P = {
-		Promise, TypeError, RangeError, Error, DOMException, Uint8Array, ArrayBuffer, Map, Set, WeakMap, Symbol, JSON,
+		Promise, TypeError, RangeError, Error, DOMException, Uint8Array, ArrayBuffer, Map, Set, WeakMap, Symbol, JSON: {parse, stringify},
 		Event, EventTarget, AbortSignal, AbortController, URL, URLSearchParams,
 		setTimeout: g.setTimeout.bind(g), clearTimeout: g.clearTimeout.bind(g), microtask: g.queueMicrotask.bind(g),
 		add: EventTarget.prototype.addEventListener, remove: EventTarget.prototype.removeEventListener,
+	}
+	// pack writes what the modules send to the host as JSON. A page may give all
+	// objects a toJSON, as old libraries do, which must not change it.
+	P.pack = v => "toJSON" in anyObject || "toJSON" in anyArray ? packed(v) : stringify(v)
+	const packed = v => {
+		if (typeof v !== "object" || v === null) return stringify(v)
+		let out = ""
+		if (isArray(v)) {
+			for (let i = 0; i < v.length; i++) out += (i ? "," : "") + (packed(v[i]) ?? "null")
+			return "[" + out + "]"
+		}
+		for (const k of keys(v)) {
+			const x = packed(v[k])
+			if (x !== undefined) out += (out ? "," : "") + stringify(k) + ":" + x
+		}
+		return "{" + out + "}"
 	}
 	// finish gives a class what Web IDL says about an interface.
 	P.finish = (C, tag = C.name) => {

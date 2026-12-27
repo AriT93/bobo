@@ -446,7 +446,7 @@
 		return [head, bytes]
 	}
 
-	const encodeRequest = (r, extra) => JSON.stringify({url: r.url, method: r.method, headers: r.headers, mode: r.mode, credentials: r.credentials,
+	const encodeRequest = (r, extra) => P.pack({url: r.url, method: r.method, headers: r.headers, mode: r.mode, credentials: r.credentials,
 		cache: r.cache, redirect: r.redirect, referrerPolicy: r.referrerPolicy, integrity: r.integrity, keepalive: r.keepalive, ...extra})
 
 	// start sends a request, given with its headers as a list and its body as

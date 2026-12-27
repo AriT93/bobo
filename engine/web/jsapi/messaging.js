@@ -268,7 +268,7 @@
 		}
 		const root = put(value)
 		for (let i = 0; i < todo.length; i++) nodes[todo[i][1]] = node(todo[i][0])
-		const text = JSON.stringify([root, nodes])
+		const text = P.pack([root, nodes])
 		if (text.length > 4 << 20) refuse("a message of that size")
 		// From here on nothing fails, so the ports may go.
 		const numbers = oldPorts.map(p => {

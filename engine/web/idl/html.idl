@@ -26,7 +26,7 @@ enum DocumentVisibilityState { "visible", "hidden" };
   [PutForwards=href, LegacyUnforgeable] readonly attribute Location? location;
   attribute USVString domain;
   readonly attribute USVString referrer;
-  attribute USVString cookie;
+  [Throws] attribute USVString cookie;
   readonly attribute DOMString lastModified;
   readonly attribute DocumentReadyState readyState;
   getter (Element or HTMLCollection) (DOMString name);

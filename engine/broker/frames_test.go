@@ -141,6 +141,7 @@ func TestFrameSandbox(t *testing.T) {
 		"/in": `<script>
 let r = location.search[1] + " " + origin
 try { document.cookie = "x=1"; r += " cookie" } catch (e) { r += " " + e.name }
+try { document.cookie; r += " read" } catch (e) { r += " " + e.name }
 try { localStorage.x = 1; r += " storage" } catch (e) { r += " " + e.name }
 try { r += " " + parent.document.URL.length } catch (e) { r += " " + e.name }
 r += " " + window.open("/in")
@@ -152,9 +153,9 @@ parent.postMessage(r, "*")
 	p := open(t, b, s.a+"/")
 	becomes(t, p, r, `log.length`, "3")
 	want(t, p, `log.sort().join("\n")`, strings.Join([]string{
-		"0 null SecurityError SecurityError SecurityError null|null|true",
-		fmt.Sprintf("1 %s cookie storage %d null|%s|true", s.a, len(s.a)+1, s.a),
-		"3 null SecurityError SecurityError SecurityError null|null|true",
+		"0 null SecurityError SecurityError SecurityError SecurityError null|null|true",
+		fmt.Sprintf("1 %s cookie read storage %d null|%s|true", s.a, len(s.a)+1, s.a),
+		"3 null SecurityError SecurityError SecurityError SecurityError null|null|true",
 	}, "\n"))
 	want(t, p, `mute.contentDocument.scripts.length`, "1")
 	if n := processes(p); n != 3 {

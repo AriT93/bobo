@@ -284,11 +284,7 @@ func (w *Window) Atob(s string) (string, error) {
 	if err != nil {
 		return "", idl.NewDOMException("InvalidCharacterError", "the text is not base64")
 	}
-	out := make([]rune, len(b))
-	for i, c := range b {
-		out[i] = rune(c)
-	}
-	return string(out), nil
+	return string(b), nil // a ByteString: each byte becomes a character
 }
 
 func (w *Window) setTimer(handler any, ms int32, repeat bool, args []idl.Any) (int32, error) {

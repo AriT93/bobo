@@ -2856,7 +2856,13 @@ func init() {
 			return js.Value{}, self.SetDomain(v)
 		})},
 		{Name: "referrer", Get: bind.Method(classDocument, "referrer", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) { return bind.ToDOMString(c, self.Referrer()) })},
-		{Name: "cookie", Get: bind.Method(classDocument, "cookie", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) { return bind.ToDOMString(c, self.Cookie()) }), Set: bind.Method(classDocument, "cookie", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
+		{Name: "cookie", Get: bind.Method(classDocument, "cookie", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
+			x, err := self.Cookie()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToDOMString(c, x)
+		}), Set: bind.Method(classDocument, "cookie", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			v, err := bind.Arg(c, 0, bind.USVString)
 			if err != nil {
 				return js.Value{}, err

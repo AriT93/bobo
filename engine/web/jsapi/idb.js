@@ -19,7 +19,7 @@
  const illegal=k=>{if(k!==secret)throw new TypeError("Illegal constructor")}
  const send=(message,callback)=>{
   if(n.origin()==="null")fail("SecurityError")
-  queue.push([JSON.stringify(message),callback,message.Op==="poll"])
+  queue.push([P.pack(message),callback,message.Op==="poll"])
   if(!busy) pump()
  }
  const pump=()=>{

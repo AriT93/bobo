@@ -122,6 +122,8 @@ performance.mark("x")
 eq(performance.measure("y", "x").entryType, "measure")
 eq(performance.getEntriesByName("x").length, 1)
 eq(await new Promise(done => requestIdleCallback(d => done(d.timeRemaining() > 0))), true)
+let all = ""; for (let i = 0; i < 256; i++) all += String.fromCharCode(i)
+eq(atob(btoa(all)) === all, true)
 eq([atob(btoa("hi")), typeof queueMicrotask, typeof reportError], ["hi", "function", "function"])
 const enc = new TextEncoder
 eq([...enc.encode("é")], [195, 169])
@@ -321,4 +323,33 @@ func TestScriptLines(t *testing.T) {
 			t.Errorf("%q lacks %q", got, want)
 		}
 	}
+}
+
+// A page may give all objects a toJSON. What the modules send must not change.
+func TestPageToJSON(t *testing.T) {
+	h := &host{files: map[string]string{"https://a.test/dir/t": "hello"}}
+	runScript(t, h, `
+const result = r => new Promise((ok, fail) => { r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error) })
+Object.prototype.toJSON = Array.prototype.toJSON = () => "changed"
+let text, row, sent, wrapped, own
+try {
+	text = await (await fetch("t", {headers: {a: "b"}})).text()
+	const open = indexedDB.open("json", 1)
+	open.onupgradeneeded = () => open.result.createObjectStore("rows").createIndex("i", "a", {multiEntry: true})
+	const s = (await result(open)).transaction("rows", "readwrite").objectStore("rows")
+	s.put({a: [1, "x"], m: new Map([[1, 2]])}, [1, "k"])
+	row = await result(s.index("i").get("x"))
+	const {port1, port2} = new MessageChannel
+	sent = await new Promise(done => { port2.onmessage = e => done(e.data); port1.postMessage({a: [1]}) })
+	const alg = {name: "AES-GCM", iv: new Uint8Array(12)}, c = crypto.subtle
+	const key = await c.generateKey({name: "AES-GCM", length: 128}, true, ["encrypt", "decrypt", "wrapKey", "unwrapKey"])
+	const w = await c.wrapKey("jwk", key, key, alg)
+	wrapped = (await c.unwrapKey("jwk", w, key, alg, "AES-GCM", true, ["encrypt"])).type
+	own = await Response.json({}).text()
+} finally {
+	delete Object.prototype.toJSON
+	delete Array.prototype.toJSON
+}
+eq([text, row.a, row.m.get(1), sent, wrapped, own], ["hello", [1, "x"], 2, {a: [1]}, "secret", '"changed"'])
+`)
 }

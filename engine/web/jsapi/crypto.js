@@ -115,7 +115,7 @@
 					if (jwk.crv !== `${a.namedCurve}`) fail("DataError", "another curve")
 					fields.crv = jwk.crv
 				}
-				;[type, der] = n.keyImport("jwk", JSON.stringify(fields), name, `${a.namedCurve}`)
+				;[type, der] = n.keyImport("jwk", P.pack(fields), name, `${a.namedCurve}`)
 			} else [type, der] = n.keyImport(format, source(data), name, `${a.namedCurve}`)
 			const info = JSON.parse(n.keyInfo(type, der))
 			if (isEC(name)) {
@@ -287,7 +287,7 @@
 		const a = algorithm(alg)
 		keyFor(wrapper, a.name, "wrapKey")
 		const out = exportKey(format, key)
-		const bytes = `${format}` === "jwk" ? n.utf8(JSON.stringify(out)) : new Uint8Array(out)
+		const bytes = `${format}` === "jwk" ? n.utf8(P.pack(out)) : new Uint8Array(out)
 		return cipher(a, wrapper, "wrapKey", bytes, true)
 	}
 	const unwrapKey = (format, wrapped, wrapper, alg, keyAlg, extractable, usages) => {

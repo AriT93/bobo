@@ -312,7 +312,7 @@ type Document interface {
 	Domain() string
 	SetDomain(value string) error
 	Referrer() string
-	Cookie() string
+	Cookie() (string, error)
 	SetCookie(value string) error
 	LastModified() string
 	ReadyState() DocumentReadyState

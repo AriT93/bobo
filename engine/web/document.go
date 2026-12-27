@@ -95,21 +95,32 @@ func (d *document) SetDomain(v string) error {
 
 func (d *document) Referrer() string { return d.referrer }
 
-func (d *document) Cookie() string {
+func (d *document) Cookie() (string, error) {
 	if !d.inWindow() {
-		return ""
+		return "", nil
 	}
-	return d.w.host.Cookie()
+	if err := d.w.cookiesAllowed(); err != nil {
+		return "", err
+	}
+	return d.w.host.Cookie(), nil
 }
 func (d *document) SetCookie(v string) error {
 	if d.inWindow() {
-		if d.w.flags&csp.SandboxOrigin != 0 {
-			return idl.NewDOMException("SecurityError", "the sandbox of the frame forbids cookies")
+		if err := d.w.cookiesAllowed(); err != nil {
+			return err
 		}
 		d.w.host.SetCookie(js.USVString(v))
 	}
 	return nil
 }
+
+func (w *Window) cookiesAllowed() error {
+	if w.flags&csp.SandboxOrigin != 0 {
+		return idl.NewDOMException("SecurityError", "the sandbox of the frame forbids cookies")
+	}
+	return nil
+}
+
 func (d *document) LastModified() string {
 	return d.w.loop.Now().Format("01/02/2006 15:04:05")
 }
