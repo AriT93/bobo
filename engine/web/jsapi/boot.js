@@ -71,6 +71,11 @@
 	lazy(g, "fetch", "fetch Headers Request Response")
 	lazy(Navigator.prototype, "fetch", "sendBeacon", true)
 	lazy(g, "xhr", "XMLHttpRequest XMLHttpRequestUpload XMLHttpRequestEventTarget")
+	lazy(g, "messaging", "structuredClone MessageChannel MessagePort BroadcastChannel")
+	lazy(g, "messaging", "postMessage", true)
+	lazy(g, "perf", "PerformanceEntry PerformanceMark PerformanceMeasure IdleDeadline requestIdleCallback cancelIdleCallback")
+	lazy(Performance.prototype, "perf", "mark measure clearMarks clearMeasures getEntries getEntriesByType getEntriesByName", true)
+	lazy(g, "crypto", "crypto Crypto SubtleCrypto CryptoKey")
 	lazy(g, "encoding", "TextEncoder TextDecoder")
 	return load
 })

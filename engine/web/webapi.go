@@ -22,6 +22,7 @@ import (
 	"github.com/AriT93/bobo/engine/encoding"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/webidl/bind"
+	"github.com/AriT93/bobo/engine/webidl/idl"
 )
 
 //go:embed jsapi/*.js
@@ -59,6 +60,7 @@ func (w *Window) installAPI() error {
 	n.core()
 	n.fetching()
 	n.text()
+	n.crypto()
 	if n.err != nil {
 		return n.err
 	}
@@ -257,6 +259,15 @@ func (w *Window) ReportValue(v js.Value) error {
 		return err
 	}
 	return w.ReportError(x)
+}
+
+// exception gives an error of a native its JavaScript form.
+func (w *Window) exception(rl *js.Realm, err error) error {
+	var d *idl.DOMException
+	if !errors.As(err, &d) {
+		return err
+	}
+	return thrown{w, d}
 }
 
 // answer calls the arguments of a callback that waited for other goroutines.

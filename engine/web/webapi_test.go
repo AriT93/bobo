@@ -98,3 +98,70 @@ eq(x.response, "hi")
 eq(await thrown(() => new XMLHttpRequestUpload), "TypeError")
 `)
 }
+
+func TestMessaging(t *testing.T) {
+	runScript(t, nil, `
+const a = {d: new Date(0), m: new Map([[1, {x: 1}]]), s: new Set([2]), r: /a/g, u: new Uint8Array([1, 2]), e: new TypeError("m")}
+a.self = a
+const b = structuredClone(a)
+eq([b.self === b, b.d.getTime(), b.m.get(1).x, b.s.has(2), b.r.flags, [...b.u], b.e instanceof TypeError, b.e.message], [true, 0, 1, true, "g", [1, 2], true, "m"])
+let deep = []; for (let i = 0; i < 1e5; i++) deep = [deep]
+structuredClone(deep)
+for (const bad of [() => 1, document.body, new WeakMap, Symbol(), new Headers]) eq(await thrown(() => structuredClone(bad)), "DataCloneError")
+const buf = new ArrayBuffer(4)
+eq([structuredClone(buf, {transfer: [buf]}).byteLength, buf.byteLength], [4, 0])
+const ch = new MessageChannel
+const got = await new Promise(done => { ch.port2.onmessage = e => done([e.data, e.ports.length, e.isTrusted]); ch.port1.postMessage({a: 1}) })
+eq(got, [{a: 1}, 0, true])
+const m = await new Promise(done => { addEventListener("message", e => done([e.data, e.origin, e.source === window]), {once: true}); postMessage("hi", "*") })
+eq(m, ["hi", "https://a.test", true])
+const one = new BroadcastChannel("c"), two = new BroadcastChannel("c")
+eq(await new Promise(done => { two.onmessage = e => done(e.data); one.postMessage(5) }), 5)
+performance.mark("x")
+eq(performance.measure("y", "x").entryType, "measure")
+eq(performance.getEntriesByName("x").length, 1)
+eq(await new Promise(done => requestIdleCallback(d => done(d.timeRemaining() > 0))), true)
+eq([atob(btoa("hi")), typeof queueMicrotask, typeof reportError], ["hi", "function", "function"])
+const enc = new TextEncoder
+eq([...enc.encode("é")], [195, 169])
+eq(enc.encodeInto("aé", new Uint8Array(2)), {read: 1, written: 1})
+eq(new TextDecoder("utf-16le").decode(new Uint8Array([97, 0])), "a")
+`)
+}
+
+func TestCrypto(t *testing.T) {
+	runScript(t, nil, `
+const enc = s => new TextEncoder().encode(s), hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, "0")).join("")
+const s = crypto.subtle
+eq(hex(await s.digest("SHA-256", enc("abc"))), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+eq(crypto.getRandomValues(new Uint32Array(4)).length, 4)
+eq(crypto.randomUUID().length, 36)
+const mac = await s.importKey("raw", enc("key"), {name: "HMAC", hash: "SHA-256"}, true, ["sign", "verify"])
+const sig = await s.sign("HMAC", mac, enc("The quick brown fox jumps over the lazy dog"))
+eq(hex(sig), "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8")
+eq(await s.verify("HMAC", mac, sig, enc("The quick brown fox jumps over the lazy dog")), true)
+eq((await s.exportKey("jwk", mac)).k, "a2V5")
+for (const name of ["AES-GCM", "AES-CBC", "AES-CTR"]) {
+	const k = await s.generateKey({name, length: 256}, false, ["encrypt", "decrypt"])
+	const p = {name, iv: new Uint8Array(name === "AES-GCM" ? 12 : 16), counter: new Uint8Array(16).fill(255), length: 64}
+	eq(new TextDecoder().decode(await s.decrypt(p, k, await s.encrypt(p, k, enc("secret text of some length")))), "secret text of some length", name)
+	eq(await thrown(() => s.exportKey("raw", k)), "InvalidAccessError")
+}
+const base = await s.importKey("raw", enc("password"), "PBKDF2", false, ["deriveBits", "deriveKey"])
+eq(hex(await s.deriveBits({name: "PBKDF2", salt: enc("salt"), iterations: 2, hash: "SHA-256"}, base, 128)), "ae4d0c95af6b46d32d0adff928f06dd0")
+for (const [alg, extra] of [[{name: "ECDSA", namedCurve: "P-256"}, {hash: "SHA-256"}], [{name: "RSA-PSS", modulusLength: 1024, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256"}, {saltLength: 32}], [{name: "RSASSA-PKCS1-v1_5", modulusLength: 1024, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256"}, {}]]) {
+	const pair = await s.generateKey(alg, true, ["sign", "verify"])
+	const use = {name: alg.name, ...extra}
+	for (const format of ["jwk", "spki"]) {
+		const pub = await s.importKey(format, await s.exportKey(format, pair.publicKey), alg, true, ["verify"])
+		eq(await s.verify(use, pub, await s.sign(use, pair.privateKey, enc("m")), enc("m")), true, alg.name + format)
+	}
+	const priv = await s.importKey("jwk", await s.exportKey("jwk", pair.privateKey), alg, true, ["sign"])
+	eq(await s.verify(use, pair.publicKey, await s.sign(use, priv, enc("m")), enc("m")), true)
+}
+const a = await s.generateKey({name: "ECDH", namedCurve: "P-384"}, false, ["deriveBits", "deriveKey"])
+const b = await s.generateKey({name: "ECDH", namedCurve: "P-384"}, false, ["deriveBits"])
+eq(hex(await s.deriveBits({name: "ECDH", public: b.publicKey}, a.privateKey, 256)), hex(await s.deriveBits({name: "ECDH", public: a.publicKey}, b.privateKey, 256)))
+eq(await thrown(() => s.digest("MD5", enc("x"))), "NotSupportedError")
+`)
+}
