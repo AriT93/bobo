@@ -273,14 +273,14 @@ func TestQueries(t *testing.T) {
 	if r, _ := v.OffsetRect(el("in")); r.Y != 0 {
 		t.Errorf("offsetTop %v", r.Y)
 	}
-	if _, ratio, ok, _ := v.Intersection(el("in")); !ok || ratio < 0.33 || ratio > 0.34 {
-		t.Errorf("intersection %v %v", ratio, ok)
+	if x, _ := v.Intersection(el("in"), nil, nil); !x.In || x.Ratio < 0.33 || x.Ratio > 0.34 {
+		t.Errorf("intersection %v", x)
 	}
 	v.ScrollTo(0, 500)
 	if r, _ := v.BoundingClientRect(el("st")); r.Y != 5 {
 		t.Errorf("sticky at %v", r)
 	}
-	if _, _, ok, _ := v.Intersection(el("s")); ok {
+	if x, _ := v.Intersection(el("s"), nil, nil); x.In {
 		t.Error("scrolled away and intersecting")
 	}
 	if _, h, _ := v.ScrollSize(v.Document().FirstChild.NextSibling); h < 2100 {

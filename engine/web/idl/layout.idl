@@ -1,6 +1,5 @@
 // Sources: CSSOM View, Geometry Interfaces, Intersection Observer, Resize Observer, requestIdleCallback
-// Written from the standards and cut to what scripts use most. There is no
-// layout yet, so layout.go answers for a page without boxes.
+// Written from the standards and cut to what scripts use most.
 
 [Exposed=*] interface DOMRectReadOnly {
   constructor(optional unrestricted double x = 0, optional unrestricted double y = 0, optional unrestricted double width = 0, optional unrestricted double height = 0);
@@ -22,8 +21,17 @@
   attribute unrestricted double height;
 };
 
+dictionary CheckVisibilityOptions {
+  boolean checkOpacity = false;
+  boolean checkVisibilityCSS = false;
+  boolean contentVisibilityAuto = false;
+  boolean opacityProperty = false;
+  boolean visibilityProperty = false;
+};
+
 partial interface Element {
   sequence<DOMRect> getClientRects();
+  boolean checkVisibility(optional CheckVisibilityOptions options = {});
   [NewObject] DOMRect getBoundingClientRect();
   undefined scrollIntoView(optional any arg);
   undefined scroll(optional any options, optional any y);
@@ -47,8 +55,12 @@ partial interface HTMLElement {
   readonly attribute long offsetHeight;
 };
 
-partial interface Document {
+partial interface mixin DocumentOrShadowRoot {
   Element? elementFromPoint(double x, double y);
+  sequence<Element> elementsFromPoint(double x, double y);
+};
+
+partial interface Document {
   readonly attribute Element? scrollingElement;
 };
 
@@ -67,6 +79,17 @@ partial interface Document {
   undefined addListener(EventListener? callback);
   undefined removeListener(EventListener? callback);
   [EventHandler] attribute EventHandler onchange;
+};
+
+[Exposed=Window] interface MediaQueryListEvent : Event {
+  constructor(DOMString type, optional MediaQueryListEventInit eventInitDict = {});
+  readonly attribute CSSOMString media;
+  readonly attribute boolean matches;
+};
+
+dictionary MediaQueryListEventInit : EventInit {
+  CSSOMString media = "";
+  boolean matches = false;
 };
 
 callback IdleRequestCallback = undefined (any deadline);
@@ -94,8 +117,17 @@ partial interface Window {
 
 callback IntersectionObserverCallback = undefined (sequence<IntersectionObserverEntry> entries, IntersectionObserver observer);
 
+dictionary IntersectionObserverInit {
+  (Element or Document)? root = null;
+  DOMString rootMargin = "0px";
+  (double or sequence<double>) threshold = 0;
+};
+
 [Exposed=Window] interface IntersectionObserver {
-  constructor(IntersectionObserverCallback callback, optional any options);
+  constructor(IntersectionObserverCallback callback, optional IntersectionObserverInit options = {});
+  readonly attribute (Element or Document)? root;
+  readonly attribute DOMString rootMargin;
+  readonly attribute FrozenArray<double> thresholds;
   undefined observe(Element target);
   undefined unobserve(Element target);
   undefined disconnect();
@@ -112,9 +144,27 @@ callback IntersectionObserverCallback = undefined (sequence<IntersectionObserver
   readonly attribute Element target;
 };
 
+callback ResizeObserverCallback = undefined (sequence<ResizeObserverEntry> entries, ResizeObserver observer);
+
+enum ResizeObserverBoxOptions { "border-box", "content-box", "device-pixel-content-box" };
+dictionary ResizeObserverOptions { ResizeObserverBoxOptions box = "content-box"; };
+
 [Exposed=Window] interface ResizeObserver {
-  constructor(any callback);
-  undefined observe(Element target, optional any options);
+  constructor(ResizeObserverCallback callback);
+  undefined observe(Element target, optional ResizeObserverOptions options = {});
   undefined unobserve(Element target);
   undefined disconnect();
+};
+
+[Exposed=Window] interface ResizeObserverEntry {
+  readonly attribute Element target;
+  readonly attribute DOMRectReadOnly contentRect;
+  readonly attribute FrozenArray<ResizeObserverSize> borderBoxSize;
+  readonly attribute FrozenArray<ResizeObserverSize> contentBoxSize;
+  readonly attribute FrozenArray<ResizeObserverSize> devicePixelContentBoxSize;
+};
+
+[Exposed=Window] interface ResizeObserverSize {
+  readonly attribute unrestricted double inlineSize;
+  readonly attribute unrestricted double blockSize;
 };

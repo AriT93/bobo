@@ -17,7 +17,7 @@ func px(x float64) string {
 
 // pseudoBox finds the box of a pseudo-element of el.
 func (v *View) pseudoBox(el *dom.Node, pseudo string) *box {
-	for _, b := range v.tree.boxes[el] {
+	for _, b := range v.tree.of(el) {
 		for _, k := range b.kids {
 			if k.el == el && k.pseudo == pseudo && k.kind != kText {
 				return k
@@ -69,16 +69,21 @@ func (v *View) ResolvedValue(el *dom.Node, pseudo, name string) (string, error) 
 	if !resolvedBoxProperty(name) {
 		return c.Get(name), nil
 	}
+	if strings.HasPrefix(name, "margin-") || strings.HasPrefix(name, "padding-") {
+		if s := c.Get(name); strings.HasSuffix(s, "px") && !strings.Contains(s, "(") {
+			return s, nil // a fixed length is not rounded
+		}
+	}
 	if err := v.Update(); err != nil {
 		return "", err
 	}
 	var b *box
 	if pseudo != "" {
 		b = v.pseudoBox(el, pseudo)
-	} else if boxes := v.tree.boxes[el]; len(boxes) > 0 {
+	} else if boxes := v.tree.of(el); len(boxes) > 0 {
 		b = boxes[0]
 	}
-	if b == nil || !b.placedOK {
+	if b == nil || b.port == nil {
 		return c.Get(name), nil
 	}
 	value, ok := v.used(b, name)
@@ -174,19 +179,45 @@ func (v *View) used(b *box, name string) (string, bool) {
 // usedOffset returns the used value of top, right, bottom or left of a
 // positioned box.
 func (v *View) usedOffset(b *box, side int) (string, bool) {
+	at := b.s.offset[side]
 	switch b.s.position {
-	case posRelative:
+	case posRelative, posSticky:
+		if at.kind == lFixed {
+			p := b.parent
+			for p != nil && (p.kind == kInline || p.s.c == nil) {
+				p = p.parent
+			}
+			if at.math == nil && !at.share {
+				return "", false // as it is
+			}
+			if p != nil {
+				base := p.h - p.border.vertical() - p.padding.vertical()
+				if side == left || side == right {
+					base = p.w - p.border.horizontal() - p.padding.horizontal()
+				}
+				return px(at.or(base, 0)), true
+			}
+		}
+		if b.s.position == posSticky {
+			return "", false
+		}
 		return px([4]float64{b.relY, -b.relX, -b.relY, b.relX}[side]), true
 	case posAbsolute, posFixed:
 	default:
 		return "", false
 	}
 	cb := Rect{0, 0, v.opts.Width, v.opts.Height}
-	for p := b.parent; p != nil; p = p.parent {
-		if p.kind != kText && p.s.c != nil && (b.s.position == posAbsolute && p.s.position != posStatic || p.s.containsFixed()) {
-			cb = p.paddingBox()
-			break
+	if p := b.containing(); p != nil {
+		cb = p.paddingBox()
+	}
+	if at.kind == lFixed {
+		if at.math == nil && !at.share {
+			return "", false
 		}
+		if side == left || side == right {
+			return px(at.or(cb.W, 0)), true
+		}
+		return px(at.or(cb.H, 0)), true
 	}
 	m := b.margin
 	return px([4]float64{b.ay - m[top] - cb.Y, cb.Right() - (b.ax + b.w + m[right]),

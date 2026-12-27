@@ -309,6 +309,7 @@ func (n *node) SetValue(v string) error {
 	if s.value != old {
 		s.start = uint32(dom.Units(s.value))
 		s.end, s.direction = s.start, "none"
+		n.n.Changed()
 	}
 	return nil
 }
@@ -368,8 +369,12 @@ func (w *Window) uncheck(n *dom.Node) {
 	}
 }
 
-func (n *node) Indeterminate() bool           { return n.state().indeterminate }
-func (n *node) SetIndeterminate(v bool) error { n.state().indeterminate = v; return nil }
+func (n *node) Indeterminate() bool { return n.state().indeterminate }
+func (n *node) SetIndeterminate(v bool) error {
+	n.state().indeterminate = v
+	n.n.Changed()
+	return nil
+}
 
 func (n *node) List() api.HTMLDataListElement {
 	if id := n.attr("list"); id != "" {
@@ -801,6 +806,7 @@ func (t *textarea) SetValue(v string) error {
 	if s.value != old {
 		s.start = uint32(dom.Units(s.value))
 		s.end, s.direction = s.start, "none"
+		t.n.Changed()
 	}
 	return nil
 }

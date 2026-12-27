@@ -32,13 +32,22 @@ Add sheets in document order. `host` is the shadow host for a sheet inside a
 shadow tree. Style attributes and presentational hints are read from the
 elements.
 
-Invalidation is coarse. Call `Invalidate` after any change to the tree, an
-attribute or an element state. Every style is then computed again when asked
-for. `AddSheet`, `ClearSheets` and `SetEnvironment` invalidate by themselves. A
-finer scheme can use `selector.List.Features`.
+After a change to the tree, an attribute or an element state call `Invalidate`,
+and every style is computed again when asked for. To keep more, ask
+`Dependencies` what the change can reach, `Restyle` those elements from the top
+down, and `Forget` those that left the tree. `engine/layout` does this.
+`AddSheet`, `ClearSheets` and `SetEnvironment` invalidate by themselves.
+
+Elements that match the same rules, carry the same declarations and inherit the
+same values share one `Computed`.
 
 An engine is not safe for concurrent use. A compiled `sheet.Sheet` can be shared
-once its imports are loaded.
+by those that do not change it.
+
+`Sheet.ParseRule` and `SetSelectors` are for the object model. After a rule was
+put at the end of a sheet, `AddRules` updates the index and tells which elements
+it can matter to. After any other change
+call `ClearSheets` and add the sheets again.
 
 Computed values do no layout. Percentages, `auto` and grid tracks stay as they
 are. `Color.SRGB` gives any computed color in sRGB.
@@ -141,8 +150,9 @@ Cascade and rules:
 - No animations or transitions, so `@keyframes` is stored and not applied, and
   `@starting-style` is dropped.
 - `@font-face` descriptors are kept as text. `unicode-range` is not parsed.
-- `@page`, `@counter-style`, `@font-feature-values`, `@font-palette-values`,
-  `@position-try` and `@view-transition` are dropped.
+- `@page` and `@counter-style` are kept for the object model and do nothing.
+- `@font-feature-values`, `@font-palette-values`, `@position-try` and
+  `@view-transition` are dropped.
 - Container queries match only through the `Options.Container` hook. Nothing
   here evaluates their conditions.
 - `::part()` through `exportparts` is not forwarded.

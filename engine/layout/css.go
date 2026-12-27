@@ -146,6 +146,10 @@ func init() {
 	for _, n := range propertyNames {
 		if p := property.Lookup(n); p != nil {
 			propertyIDs[n] = p.ID
+			for int(p.ID) >= len(layoutProperties) {
+				layoutProperties = append(layoutProperties, false)
+			}
+			layoutProperties[p.ID] = true
 		}
 	}
 }
@@ -236,6 +240,8 @@ type sty struct {
 	noPointer               bool
 	contentHidden, isolated bool
 	sizeContained           bool
+	fixes                   bool // see containsFixed
+	transformed             bool // it may have a transform
 }
 
 func (s *sty) value(name string) property.Value {
@@ -408,6 +414,10 @@ func extract(c *style.Computed) *sty {
 	s.contentHidden = s.kw("content-visibility") == "hidden"
 	s.isolated = s.kw("isolation") == "isolate"
 	s.sizeContained = slices.ContainsFunc(words(s.value("contain")), func(w string) bool { return w == "size" || w == "strict" })
+	s.fixes = s.findFixes()
+	for _, n := range []string{"transform", "translate", "rotate", "scale"} {
+		s.transformed = s.transformed || s.kw(n) != "none"
+	}
 	s.inherited()
 	s.valign = "baseline"
 	if v := s.value("vertical-align"); v.Keyword() != "" {
@@ -482,7 +492,8 @@ func (s *sty) inherited() {
 
 // anonymous returns the style of an anonymous box inside one with style p.
 func anonymous(p *sty, display uint8, inline bool) *sty {
-	return &sty{inline: inline, display: display, lineHeight: p.lineHeight, font: p.font,
+	zero := [4]length{{kind: lFixed}, {kind: lFixed}, {kind: lFixed}, {kind: lFixed}}
+	return &sty{inline: inline, display: display, margin: zero, lineHeight: p.lineHeight, font: p.font,
 		preserveSpace: p.preserveSpace, preserveBreaks: p.preserveBreaks, noWrap: p.noWrap,
 		breakSpaces: p.breakSpaces, breakAll: p.breakAll, keepAll: p.keepAll, anywhere: p.anywhere,
 		textAlign: p.textAlign, alignLast: p.alignLast, indent: p.indent, transform: p.transform, rtl: p.rtl,
@@ -503,14 +514,15 @@ func (s *sty) clips() bool { return s.overflowX != "visible" || s.overflowY != "
 
 // containsFixed reports whether the box is the containing block of fixed and
 // absolute descendants whatever its position is (CSS Transforms 1 §3).
-func (s *sty) containsFixed() bool {
+func (s *sty) containsFixed() bool { return s.fixes }
+
+func (s *sty) findFixes() bool {
 	for _, n := range []string{"transform", "translate", "rotate", "scale", "perspective", "filter"} {
-		if v := s.value(n); len(v) > 0 && v.Keyword() != "none" && s.c != nil {
+		if v := s.value(n); len(v) > 0 && v.Keyword() != "none" {
 			return true
 		}
 	}
-	w := words(s.value("contain"))
-	return s.c != nil && slices.ContainsFunc(w, func(x string) bool { return x == "layout" || x == "paint" || x == "strict" || x == "content" })
+	return slices.ContainsFunc(words(s.value("contain")), func(x string) bool { return x == "layout" || x == "paint" || x == "strict" || x == "content" })
 }
 
 func round(x float64) float64 { return math.Round(x*64) / 64 }

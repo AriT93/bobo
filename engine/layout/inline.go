@@ -116,8 +116,9 @@ func edgeWidth(it *item) float64 {
 // inline lays out the inline content of a block container in lines (CSS 2
 // §9.4.2, CSS Text 3 §5) and returns its height.
 func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, measure bool) float64 {
-	content := l.items(b)
-	items := content.items
+	all := l.items(b)
+	items := all.items
+	shared := true // items are those of the box
 	x0, y0 := b.border[left]+b.padding[left], b.border[top]+b.padding[top]
 
 	// Inline boxes and atomic boxes are sized first.
@@ -161,7 +162,7 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 		height := lb.strut.up + lb.strut.down
 		lo, hi := 0.0, cw
 		bounds := func() {
-			if !fc.empty() {
+			if fc.ask(oy + y); !fc.empty() {
 				a, z, _ := fc.between(&l.work, oy+y, height, ox, ox+cw)
 				lo, hi = a-ox, z-ox
 			}
@@ -255,9 +256,15 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 						continue
 					}
 				}
-				if anywhere && l.splitGraphemes(b.items, i, j) {
-					items = b.items.items
-					continue
+				if anywhere {
+					if shared {
+						// Another width may not need the cuts.
+						all, shared = &inlineContent{slices.Clone(items), all.bidi}, false
+					}
+					if l.splitGraphemes(all, i, j) {
+						items = all.items
+						continue
+					}
 				}
 			}
 			for k := i; k < j; k++ {
@@ -286,7 +293,7 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 		if h, ok := l.finishLine(lb, items, line, lineInfo{
 			x: x0 + lo, y: y0 + y, width: hi - lo, used: x - trail, trail: trail,
 			indent: map[bool]float64{true: indent}[lines == 0], last: last || forced,
-			phantom: !used && !(needLine && lines == 0), quirks: quirks, rtl: content.bidi,
+			phantom: !used && !(needLine && lines == 0), quirks: quirks, rtl: all.bidi,
 		}); ok {
 			y = min(y+h, limit)
 			lines++

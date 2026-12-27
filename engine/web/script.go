@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/encoding"
@@ -110,6 +112,7 @@ func (w *Window) prepare(n *dom.Node, l *docLoader) {
 			}
 		}
 	}
+	w.flushSheets()
 	if !external && kind != "importmap" {
 		text = w.atLine(n, text)
 	}
@@ -131,6 +134,11 @@ func (w *Window) prepare(n *dom.Node, l *docLoader) {
 	}
 	if !external && !s.module {
 		s.text, s.ready = text, true
+		if l != nil && l.p != nil && l.nesting <= 1 && w.sheets.blocking > 0 {
+			s.order, s.delay = l.unblock, w.delayLoad()
+			l.blocked = s
+			return
+		}
 		s.run()
 		return
 	}
@@ -204,9 +212,9 @@ func (w *Window) runOrdered() {
 // delayLoad holds the load event back until the function is called.
 func (w *Window) delayLoad() func() {
 	w.delays++
-	called := false
+	called, load := false, w.load
 	return func() {
-		if !called {
+		if !called && load == w.load { // else that is over
 			called = true
 			w.delays--
 			if w.load != nil {
@@ -290,6 +298,12 @@ func (s *script) run() {
 
 // fetch gets a resource and calls done in a task.
 func (w *Window) fetch(r Request, done func(*Response, []byte, error)) {
+	w.fetchWithin(r, maxScript, 0, done)
+}
+
+// fetchWithin is fetch with a limit for the size, and one for the time unless
+// that is 0.
+func (w *Window) fetchWithin(r Request, size int64, limit time.Duration, done func(*Response, []byte, error)) {
 	if !w.allows(r) {
 		w.host.Console("error", "the content security policy forbids "+r.URL)
 		w.loop.Post(js.SourceNetwork, func() error { done(nil, nil, errors.New("forbidden")); return nil })
@@ -298,7 +312,13 @@ func (w *Window) fetch(r Request, done func(*Response, []byte, error)) {
 	end, ctx := w.loop.Begin(), w.ctx
 	go func() {
 		defer end()
-		res, b, err := w.get(r)
+		within := ctx
+		if limit > 0 {
+			var cancel context.CancelFunc
+			within, cancel = context.WithTimeout(ctx, limit)
+			defer cancel()
+		}
+		res, b, err := w.get(within, r, size)
 		w.loop.Post(js.SourceNetwork, func() error {
 			if ctx.Err() == nil {
 				done(res, b, err)
@@ -309,8 +329,8 @@ func (w *Window) fetch(r Request, done func(*Response, []byte, error)) {
 }
 
 // get is fetch that waits.
-func (w *Window) get(r Request) (*Response, []byte, error) {
-	res, err := w.host.Fetch(w.ctx, r)
+func (w *Window) get(ctx context.Context, r Request, size int64) (*Response, []byte, error) {
+	res, err := w.host.Fetch(ctx, r)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -318,8 +338,13 @@ func (w *Window) get(r Request) (*Response, []byte, error) {
 		return res, nil, nil
 	}
 	defer res.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(res.Body, maxScript+1))
-	if err == nil && len(b) > maxScript {
+	stop := context.AfterFunc(ctx, func() { res.Body.Close() })
+	defer stop()
+	b, err := io.ReadAll(io.LimitReader(res.Body, size+1))
+	switch {
+	case ctx.Err() != nil:
+		err = ctx.Err()
+	case err == nil && int64(len(b)) > size:
 		err = errors.New("too large")
 	}
 	return res, b, err
@@ -549,9 +574,9 @@ func (l loader) Load(_ *js.Realm, u, kind string) (string, error) {
 		b   []byte
 		err error
 	}
-	c := make(chan result, 1)
+	c, ctx := make(chan result, 1), l.w.ctx
 	go func() {
-		res, b, err := l.w.get(r)
+		res, b, err := l.w.get(ctx, r, maxScript)
 		c <- result{res, b, err}
 	}()
 	select {

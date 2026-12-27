@@ -59,15 +59,40 @@ func treeDepth(host selector.Element) int {
 	return n
 }
 
-// matched collects the blocks that apply to el or its pseudo-element.
-func (e *Engine) matched(el selector.Element, pseudo string) []*block {
+// match is a rule that applies to an element or a pseudo-element.
+type match struct {
+	n         *entry
+	depth     int
+	proximity int
+}
+
+// matches holds the rules for an element and for two of its pseudo-elements.
+type matches struct {
+	el, before, after []match
+	content           [2]bool // a rule for ::before or ::after sets content
+}
+
+// match collects in e.found the rules that apply to el, or to one pseudo-element
+// of it.
+func (e *Engine) match(el selector.Element, pseudo string) *matches {
 	e.build()
 	x := e.index
-	var out []*block
+	r := &e.found
+	r.el, r.before, r.after, r.content = r.el[:0], r.before[:0], r.after[:0], [2]bool{}
 	m := &e.matcher
 	test := func(n *entry, host selector.Element) {
-		if n.sel.Pseudo() != pseudo {
-			return
+		out := &r.el
+		if p := n.sel.Pseudo(); p != pseudo {
+			switch {
+			case pseudo != "":
+				return
+			case p == "::before":
+				out = &r.before
+			case p == "::after":
+				out = &r.after
+			default:
+				return
+			}
 		}
 		m.Host, m.Scope = host, nil
 		proximity := math.MaxInt
@@ -79,17 +104,19 @@ func (e *Engine) matched(el selector.Element, pseudo string) []*block {
 		} else if !m.MatchesComplex(n.sel, el) {
 			return
 		}
-		if len(n.containers) > 0 {
-			for _, c := range n.containers {
-				if e.opts.Container == nil || !e.opts.Container(el, c) {
-					return
-				}
+		for _, c := range n.containers {
+			if e.opts.Container == nil || !e.opts.Container(el, c) {
+				return
 			}
 		}
-		out = append(out, &block{
-			decls: n.decls, origin: n.origin, depth: treeDepth(host), layer: n.layer.rank,
-			spec: n.sel.Specificity(), proximity: proximity, order: n.order,
-		})
+		if n.content && out != &r.el {
+			i := 0
+			if out == &r.after {
+				i = 1
+			}
+			r.content[i] = true
+		}
+		*out = append(*out, match{n, treeDepth(host), proximity})
 	}
 	own := el.ShadowHost()
 	// The user agent and user sheets apply in every tree.
@@ -128,6 +155,18 @@ func (e *Engine) matched(el selector.Element, pseudo string) []*block {
 		}
 	}
 	m.Host, m.Scope = nil, nil
+	return r
+}
+
+// blocks lists the declarations of the rules.
+func blocks(list []match) []*block {
+	out := make([]*block, 0, len(list)+2)
+	for _, x := range list {
+		out = append(out, &block{
+			decls: x.n.decls, origin: x.n.origin, depth: x.depth, layer: x.n.layer.rank,
+			spec: x.n.sel.Specificity(), proximity: x.proximity, order: x.n.order,
+		})
+	}
 	return out
 }
 

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -23,6 +24,8 @@ type style struct {
 	items  []item
 	source string // the attribute that items was parsed from
 	parsed bool
+	rule   *cssRule // whose declarations it has, else nil
+	from   *sheet.Declaration
 
 	of     *dom.Node // of getComputedStyle, else nil
 	pseudo string
@@ -62,6 +65,9 @@ func (s *style) TraceJS(t idl.Trace) {
 	if s.of != nil {
 		s.of.TraceTo(t)
 	}
+	if s.rule != nil {
+		t.Keep(s.rule.self)
+	}
 }
 
 // longhands is what a computed style lists.
@@ -74,6 +80,10 @@ var longhands = slices.Collect(func(yield func(string) bool) {
 })
 
 func (s *style) list() []item {
+	if s.rule != nil {
+		s.load()
+		return s.items
+	}
 	if s.n != nil {
 		if v := s.n.attr("style"); !s.parsed || v != s.source {
 			s.parse(v)
@@ -82,16 +92,53 @@ func (s *style) list() []item {
 	return s.items
 }
 
+// load takes the declarations of a rule.
+func (s *style) load() {
+	l := s.rule.decls()
+	if l == nil {
+		if d, ok := s.rule.r.(*sheet.Descriptors); ok && !s.parsed {
+			s.parsed = true
+			for _, d := range d.List {
+				s.items = append(s.items, item{name: d.Name, text: d.Text})
+			}
+		}
+		return
+	}
+	var first *sheet.Declaration
+	if len(*l) > 0 {
+		first = &(*l)[0]
+	}
+	if s.parsed && first == s.from {
+		return
+	}
+	s.items, s.parsed, s.from = nil, true, first
+	for _, d := range *l {
+		s.put(d, true)
+	}
+}
+
+func (s *style) quirks() bool {
+	if s.rule != nil {
+		o := s.rule.sheet()
+		return o != nil && o.s.Quirks
+	}
+	return s.n != nil && s.n.n.Document().Mode == dom.Quirks
+}
+
 func (s *style) parse(src string) {
 	s.source, s.parsed, s.items = src, true, nil
-	quirks := s.n != nil && s.n.n.Document().Mode == dom.Quirks
+	quirks := s.quirks()
 	for _, d := range sheet.ParseStyleAttribute(js.USVString(src), sheet.Options{Quirks: quirks}) {
-		s.apply(d)
+		s.put(d, true)
 	}
 }
 
 // apply adds a compiled declaration. It tells whether anything changed.
-func (s *style) apply(d sheet.Declaration) (changed bool) {
+func (s *style) apply(d sheet.Declaration) (changed bool) { return s.put(d, false) }
+
+// put is apply for a declaration that a script sets, or for one of a block. An
+// important declaration there wins over a later one.
+func (s *style) put(d sheet.Declaration, block bool) (changed bool) {
 	put := func(v item) {
 		v.important = d.Important
 		i := slices.IndexFunc(s.items, func(o item) bool { return o.name == v.name })
@@ -100,7 +147,7 @@ func (s *style) apply(d sheet.Declaration) (changed bool) {
 			changed = true
 			return
 		}
-		if s.items[i].important && !v.important && !s.parsed {
+		if s.items[i].important && !v.important && block {
 			return
 		}
 		if old := &s.items[i]; old.String() != v.String() || old.important != v.important || old.from != v.from {
@@ -128,11 +175,11 @@ func (s *style) apply(d sheet.Declaration) (changed bool) {
 	return changed
 }
 
+// find looks in the declarations that list returned last.
 func (s *style) find(name string) *item {
-	list := s.list()
-	for i := range list {
-		if list[i].name == name {
-			return &list[i]
+	for i := range s.items {
+		if s.items[i].name == name {
+			return &s.items[i]
 		}
 	}
 	return nil
@@ -181,6 +228,7 @@ func (s *style) GetPropertyValue(name string) (string, error) {
 		}
 		return s.w.view().ResolvedValue(s.of, s.pseudo, name)
 	}
+	s.list()
 	if p := property.Lookup(name); p != nil && p.IsShorthand() {
 		v, _ := s.shorthand(p)
 		return v, nil
@@ -192,6 +240,10 @@ func (s *style) GetPropertyValue(name string) (string, error) {
 }
 
 func (s *style) GetPropertyPriority(name string) (string, error) {
+	if s.of != nil {
+		return "", nil
+	}
+	s.list()
 	name = propertyName(name)
 	if p := property.Lookup(name); p != nil && p.IsShorthand() {
 		for _, id := range p.Longhands {
@@ -210,6 +262,9 @@ func (s *style) GetPropertyPriority(name string) (string, error) {
 func (s *style) writable() error {
 	if s.of != nil {
 		return idl.NewDOMException("NoModificationAllowedError", "a computed style is read-only")
+	}
+	if s.rule != nil && s.rule.decls() == nil {
+		return idl.NewDOMException("NoModificationAllowedError", "descriptors are read-only")
 	}
 	return nil
 }
@@ -231,8 +286,7 @@ func (s *style) SetProperty(name, value, priority string) error {
 	}
 	value = strings.TrimSpace(js.USVString(value))
 	d := &syntax.Declaration{Name: name, Value: syntax.Trim(syntax.ParseValues(value)), Text: value, Important: priority != ""}
-	quirks := s.n.n.Document().Mode == dom.Quirks
-	c, ok := sheet.Compile(d, property.Options{Quirks: quirks})
+	c, ok := sheet.Compile(d, property.Options{Quirks: s.quirks()})
 	if !ok {
 		return nil
 	}
@@ -263,8 +317,19 @@ func (s *style) RemoveProperty(name string) (string, error) {
 	return old, nil
 }
 
-// write puts the declarations into the attribute.
+// write puts the declarations into the attribute or the rule.
 func (s *style) write() {
+	if s.rule != nil {
+		text := s.text() // before the sheet may be compiled again
+		done := s.rule.edit()
+		l := s.rule.decls()
+		*l = sheet.ParseStyleAttribute(text, sheet.Options{Quirks: s.quirks()})
+		if s.from = nil; len(*l) > 0 {
+			s.from = &(*l)[0]
+		}
+		done()
+		return
+	}
 	s.source, s.parsed = s.text(), true
 	s.n.set("style", s.source)
 }
@@ -337,6 +402,7 @@ func (s *style) SetCssText(v string) error {
 	if err := s.writable(); err != nil {
 		return err
 	}
+	s.list()
 	s.parse(v)
 	s.write()
 	return nil
@@ -396,6 +462,7 @@ var styleNames, styleKeys = func() (map[string]string, []string) {
 // page. They are named properties instead.
 func init() {
 	e := *binding.Classes["CSSStyleDeclaration"].Exotic
+	e.FixedNames = true
 	e.Names = func(any) []string { return styleKeys }
 	e.HasKey = func(_ any, name string) bool { return styleNames[name] != "" }
 	e.Named = func(rl *js.Realm, o any, name string) (js.Value, error) {
@@ -418,6 +485,26 @@ func init() {
 	binding.Classes["CSSStyleProperties"].Exotic = &e
 }
 
+// escapeCSS is "serialize an identifier" (CSSOM §2.1). SerializeIdent escapes
+// more.
+func escapeCSS(s string) string {
+	var b strings.Builder
+	for i, r := range s {
+		digit := r >= '0' && r <= '9'
+		switch {
+		case r == 0:
+			b.WriteRune('\uFFFD')
+		case r < 0x20 || r == 0x7f || digit && (i == 0 || i == 1 && s[0] == '-'):
+			fmt.Fprintf(&b, "\\%x ", r)
+		case r == '-' && len(s) == 1 || r < 0x80 && !digit && r != '-' && r != '_' && (r|0x20 < 'a' || r|0x20 > 'z'):
+			b.WriteString("\\" + string(r))
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 // installCSS defines the CSS object.
 func (w *Window) installCSS() error {
 	css, err := w.rl.NewObject()
@@ -426,13 +513,19 @@ func (w *Window) installCSS() error {
 	}
 	for name, f := range map[string]js.HostFunc{
 		"escape": func(c *js.Call) (js.Value, error) {
+			if c.Len() == 0 {
+				return js.Value{}, js.TypeErrorf("an argument is missing")
+			}
 			s, err := c.Realm.ToString(c.Arg(0))
 			if err != nil {
 				return js.Value{}, err
 			}
-			return c.Realm.NewString(syntax.SerializeIdent(s))
+			return c.Realm.NewString(escapeCSS(s))
 		},
 		"supports": func(c *js.Call) (js.Value, error) {
+			if c.Len() == 0 {
+				return js.Value{}, js.TypeErrorf("an argument is missing")
+			}
 			s, err := c.Realm.ToString(c.Arg(0))
 			if err != nil {
 				return js.Value{}, err
@@ -456,6 +549,13 @@ func (w *Window) installCSS() error {
 		if err := w.rl.Set(css, name, f); err != nil {
 			return err
 		}
+	}
+	name, err := w.rl.NewString("CSS")
+	if err != nil {
+		return err
+	}
+	if err := w.rl.Define(css, js.SymbolToStringTag, name, js.Configurable); err != nil {
+		return err
 	}
 	return w.rl.Define(w.rl.Global(), "CSS", css, js.Writable|js.Configurable)
 }

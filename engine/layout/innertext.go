@@ -345,7 +345,7 @@ func (v *View) InnerText(el *dom.Node) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !v.connected(el) || len(boxes) == 0 && !v.tree.contents[el] {
+	if !v.connected(el) || len(boxes) == 0 && !v.hasContents(el) {
 		return el.TextContent(), nil
 	}
 	l := v.newLayouter()
@@ -361,8 +361,8 @@ func (v *View) InnerText(el *dom.Node) (string, error) {
 		switch {
 		case len(boxes) == 0:
 			for p := flatParent(el); p != nil; p = flatParent(p) {
-				if pb := v.tree.boxes[p]; len(pb) > 0 {
-					c.contents(container(pb[0]))
+				if pb := v.tree.boxes[p]; pb != nil {
+					c.contents(container(pb))
 					return
 				}
 			}

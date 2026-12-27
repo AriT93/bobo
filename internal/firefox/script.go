@@ -184,30 +184,8 @@ func delay(ctx context.Context, d time.Duration) bool {
 }
 
 func (t *tab) scroll(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, 1800*time.Millisecond)
-	defer cancel()
-	var state struct{ Length, Y, Height, View int }
-	read := func() error { return t.json(ctx, "JSON.stringify("+pagejs.ScrollState+")", &state) }
-	if read() != nil || state.Length >= 1200 {
-		return
-	}
-	var lazy bool
-	if t.value(ctx, pagejs.LazyEvidence, &lazy) != nil {
-		return
-	}
-	defer t.evaluate(ctx, pagejs.ResetScroll, false)
-	if !lazy {
-		height := state.Height
-		if _, err := t.evaluate(ctx, pagejs.FirstScroll, false); err != nil || read() != nil || state.Height <= height {
-			return
-		}
-	}
-	for i := 0; i < 8 && state.Y+state.View < state.Height; i++ {
-		if _, err := t.evaluate(ctx, pagejs.Scroll, false); err != nil || read() != nil {
-			return
-		}
-		if state.Y+state.View >= state.Height || !delay(ctx, 80*time.Millisecond) {
-			return
-		}
-	}
+	pagejs.ScrollLazyContent(ctx, false, func(ctx context.Context, src string) (text string, err error) {
+		err = t.value(ctx, src, &text)
+		return text, err
+	})
 }

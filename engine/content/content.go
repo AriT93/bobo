@@ -20,6 +20,7 @@ import (
 
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/js"
+	"github.com/AriT93/bobo/engine/layout"
 	"github.com/AriT93/bobo/engine/sandbox"
 	"github.com/AriT93/bobo/engine/wasm"
 	"github.com/AriT93/bobo/engine/web"
@@ -46,6 +47,8 @@ func (l Limits) Args() []string {
 
 // NoSandbox is the argument that lets the process run without isolation.
 const NoSandbox = "-no-sandbox"
+
+const viewWidth, viewHeight = 1280, 2000
 
 const maxSource = 16 << 20
 
@@ -130,6 +133,8 @@ func (p *page) start(l Limits, agent string) (err error) {
 		},
 		Loop:  js.LoopOptions{TaskLimit: l.Task, Prefer: []js.Source{js.SourceUser}},
 		Setup: p.setup(l),
+		// The size that bobo's Chrome backend gives its pages.
+		Layout: web.Rendered(layout.Options{Width: viewWidth, Height: viewHeight}),
 	})
 	if err != nil {
 		return err
@@ -203,7 +208,7 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 		if err := p.ready(ctx); err != nil {
 			return ipc.Settled{}, nil, nil
 		}
-		r := ipc.Settled{Settled: p.web.Settle(ctx, p.loaded, time.Duration(a.Quiet)*time.Millisecond)}
+		r := ipc.Settled{Settled: p.web.Settle(ctx, p.loaded, time.Duration(a.Quiet)*time.Millisecond), Lazy: p.web.Lazy()}
 		select {
 		case <-p.loaded:
 			r.Loaded = true
@@ -215,7 +220,7 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 		if err := ipc.Decode(params, &a); err != nil {
 			return nil, nil, err
 		}
-		return p.document(ctx, a.Scripts)
+		return p.document(ctx, a)
 	case ipc.Eval:
 		var a ipc.EvalParams
 		if err := ipc.Decode(params, &a); err != nil {
@@ -268,7 +273,7 @@ func (s *source) Read(b []byte) (int, error) {
 }
 
 // document serializes the document in a task.
-func (p *page) document(ctx context.Context, scripts bool) (any, io.ReadCloser, error) {
+func (p *page) document(ctx context.Context, o ipc.DocumentParams) (any, io.ReadCloser, error) {
 	if err := p.ready(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -280,7 +285,7 @@ func (p *page) document(ctx context.Context, scripts bool) (any, io.ReadCloser, 
 	c := make(chan result, 1)
 	p.loop.Post(js.SourceUser, func() error {
 		var r result
-		r.text, r.err = p.web.Serialize(scripts)
+		r.text, r.err = p.web.Serialize(web.SerializeOptions{Scripts: o.Scripts, Labels: o.Labels})
 		r.info = ipc.DocumentInfo{URL: p.web.URL(), Title: cut(js.USVString(p.web.Title()), maxText), ContentType: p.web.Document().Info.ContentType}
 		c <- r
 		return nil

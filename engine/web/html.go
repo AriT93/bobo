@@ -195,6 +195,12 @@ func (w *Window) focus(n *dom.Node) {
 		return
 	}
 	d.focused = nil
+	changed := func(at *dom.Node) {
+		if at != nil {
+			at.Changed()
+		}
+	}
+	changed(old)
 	send := func(at *dom.Node, name string, bubbles bool, related *dom.Node) {
 		if at == nil {
 			return
@@ -212,6 +218,7 @@ func (w *Window) focus(n *dom.Node) {
 		return // a listener moved it
 	}
 	d.focused = n
+	changed(n)
 	send(n, "focus", false, old)
 	send(n, "focusin", true, old)
 }
@@ -391,8 +398,6 @@ func (n *node) size(name string) uint32 {
 	}
 	return 0
 }
-func (n *node) Width() uint32  { return n.size("width") }
-func (n *node) Height() uint32 { return n.size("height") }
 func (n *node) setSize(name string, v uint32) error {
 	if v > 1<<31-1 {
 		v = map[string]uint32{"width": 300, "height": 150}[name]
@@ -400,15 +405,8 @@ func (n *node) setSize(name string, v uint32) error {
 	n.set(name, strconv.Itoa(int(v)))
 	return nil
 }
-func (n *node) SetWidth(v uint32) error  { return n.setSize("width", v) }
-func (n *node) SetHeight(v uint32) error { return n.setSize("height", v) }
-func (n *node) NaturalWidth() uint32     { return 0 }
-func (n *node) NaturalHeight() uint32    { return 0 }
-func (n *node) Complete() bool           { return !n.has("src") && !n.has("srcset") || n.attr("src") == "" }
-func (n *node) CurrentSrc() string       { return "" }
-func (n *node) Decode() (*idl.Promise[idl.Undefined], error) {
-	return bind.Rejected[idl.Undefined](nil, idl.NewDOMException("EncodingError", "images are not loaded"))
-}
+func (n *node) SetWidth(v uint32) error       { return n.setSize("width", v) }
+func (n *node) SetHeight(v uint32) error      { return n.setSize("height", v) }
 func (n *node) Srcdoc() string                { return n.attr("srcdoc") }
 func (n *node) SetSrcdoc(v string) error      { n.set("srcdoc", v); return nil }
 func (n *node) ContentDocument() api.Document { return nil }
@@ -432,8 +430,6 @@ func (n *node) SetLoop(v int32) error {
 	n.set("loop", strconv.Itoa(int(v)))
 	return nil
 }
-func (n *node) Disabled() bool           { return n.off }
-func (n *node) SetDisabled(v bool) error { n.off = v; return nil }
 func (n *node) Areas() api.HTMLCollection {
 	return n.live(func(n *dom.Node) bool { return n.Is(atom.Area) })
 }
@@ -506,6 +502,7 @@ func (n *node) ShowModal() error {
 		s.opener = n.w.doc.focused
 		n.w.autofocus(n.n)
 	}
+	n.n.Changed()
 	return nil
 }
 func (n *node) Close(v idl.Optional[string]) error {
@@ -521,6 +518,7 @@ func (n *node) Close(v idl.Optional[string]) error {
 			n.w.focus(o)
 		}
 	}
+	n.n.Changed()
 	if v.Set {
 		n.state().value = v.Value
 	}

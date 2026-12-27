@@ -356,6 +356,8 @@ type Document interface {
 	ScrollingElement() Element
 	CustomElementRegistry() CustomElementRegistry
 	ActiveElement() Element
+	// StyleSheets must return the same object each time.
+	StyleSheets() StyleSheetList
 	// Children must return the same object each time.
 	Children() HTMLCollection
 	FirstElementChild() Element
@@ -401,9 +403,10 @@ type Document interface {
 	Writeln(text ...string) error
 	HasFocus() (bool, error)
 	Clear() error
-	ElementFromPoint(x float64, y float64) (Element, error)
 	GetSelection() (Selection, error)
 	GetElementById(elementId string) (Element, error)
+	ElementFromPoint(x float64, y float64) (Element, error)
+	ElementsFromPoint(x float64, y float64) ([]Element, error)
 	Prepend(nodes ...any) error
 	Append(nodes ...any) error
 	ReplaceChildren(nodes ...any) error
@@ -500,7 +503,11 @@ type ShadowRoot interface {
 	SetInnerHTML(value string) error
 	CustomElementRegistry() CustomElementRegistry
 	ActiveElement() Element
+	// StyleSheets must return the same object each time.
+	StyleSheets() StyleSheetList
 	GetHTML(options GetHTMLOptions) (string, error)
+	ElementFromPoint(x float64, y float64) (Element, error)
+	ElementsFromPoint(x float64, y float64) ([]Element, error)
 }
 
 // ShadowRootMode is an enumeration.
@@ -593,6 +600,7 @@ type Element interface {
 	ReleasePointerCapture(pointerId int32) error
 	HasPointerCapture(pointerId int32) (bool, error)
 	GetClientRects() ([]DOMRect, error)
+	CheckVisibility(options CheckVisibilityOptions) (bool, error)
 	// GetBoundingClientRect returns a new object each time.
 	GetBoundingClientRect() (DOMRect, error)
 	ScrollIntoView(arg idl.Optional[idl.Any]) error
@@ -1028,6 +1036,7 @@ type HTMLBaseElement interface {
 // HTMLLinkElement is an interface.
 type HTMLLinkElement interface {
 	HTMLElement
+	Sheet() CSSStyleSheet
 }
 
 // HTMLMetaElement is an interface.
@@ -1040,6 +1049,7 @@ type HTMLStyleElement interface {
 	HTMLElement
 	Disabled() bool
 	SetDisabled(value bool) error
+	Sheet() CSSStyleSheet
 }
 
 // HTMLBodyElement is an interface.
@@ -2617,6 +2627,15 @@ type DOMRectStatics interface {
 	New(x float64, y float64, width float64, height float64) (DOMRect, error)
 }
 
+// CheckVisibilityOptions is a dictionary.
+type CheckVisibilityOptions struct {
+	CheckOpacity          bool
+	CheckVisibilityCSS    bool
+	ContentVisibilityAuto bool
+	OpacityProperty       bool
+	VisibilityProperty    bool
+}
+
 // Screen is an interface.
 type Screen interface {
 	idl.Object
@@ -2637,6 +2656,25 @@ type MediaQueryList interface {
 	RemoveListener(callback EventListener) error
 }
 
+// MediaQueryListEvent is an interface.
+type MediaQueryListEvent interface {
+	Event
+	Media() string
+	Matches() bool
+}
+
+// MediaQueryListEventStatics has the constructors and static members of MediaQueryListEvent.
+type MediaQueryListEventStatics interface {
+	New(type_ string, eventInitDict MediaQueryListEventInit) (MediaQueryListEvent, error)
+}
+
+// MediaQueryListEventInit is a dictionary.
+type MediaQueryListEventInit struct {
+	EventInit
+	Matches bool
+	Media   string
+}
+
 // IdleRequestCallback is a script function. A nil this is undefined.
 type IdleRequestCallback interface {
 	Call(this idl.Any, deadline idl.Any) error
@@ -2647,9 +2685,19 @@ type IntersectionObserverCallback interface {
 	Call(this idl.Any, entries []IntersectionObserverEntry, observer IntersectionObserver) error
 }
 
+// IntersectionObserverInit is a dictionary.
+type IntersectionObserverInit struct {
+	Root       any
+	RootMargin string
+	Threshold  any
+}
+
 // IntersectionObserver is an interface.
 type IntersectionObserver interface {
 	idl.Object
+	Root() any
+	RootMargin() string
+	Thresholds() []float64
 	Observe(target Element) error
 	Unobserve(target Element) error
 	Disconnect() error
@@ -2658,7 +2706,7 @@ type IntersectionObserver interface {
 
 // IntersectionObserverStatics has the constructors and static members of IntersectionObserver.
 type IntersectionObserverStatics interface {
-	New(callback IntersectionObserverCallback, options idl.Optional[idl.Any]) (IntersectionObserver, error)
+	New(callback IntersectionObserverCallback, options IntersectionObserverInit) (IntersectionObserver, error)
 }
 
 // IntersectionObserverEntry is an interface.
@@ -2673,17 +2721,54 @@ type IntersectionObserverEntry interface {
 	Target() Element
 }
 
+// ResizeObserverCallback is a script function. A nil this is undefined.
+type ResizeObserverCallback interface {
+	Call(this idl.Any, entries []ResizeObserverEntry, observer ResizeObserver) error
+}
+
+// ResizeObserverBoxOptions is an enumeration.
+type ResizeObserverBoxOptions string
+
+// The values of ResizeObserverBoxOptions.
+const (
+	ResizeObserverBoxOptionsBorderBox             ResizeObserverBoxOptions = "border-box"
+	ResizeObserverBoxOptionsContentBox            ResizeObserverBoxOptions = "content-box"
+	ResizeObserverBoxOptionsDevicePixelContentBox ResizeObserverBoxOptions = "device-pixel-content-box"
+)
+
+// ResizeObserverOptions is a dictionary.
+type ResizeObserverOptions struct {
+	Box ResizeObserverBoxOptions
+}
+
 // ResizeObserver is an interface.
 type ResizeObserver interface {
 	idl.Object
-	Observe(target Element, options idl.Optional[idl.Any]) error
+	Observe(target Element, options ResizeObserverOptions) error
 	Unobserve(target Element) error
 	Disconnect() error
 }
 
 // ResizeObserverStatics has the constructors and static members of ResizeObserver.
 type ResizeObserverStatics interface {
-	New(callback idl.Any) (ResizeObserver, error)
+	New(callback ResizeObserverCallback) (ResizeObserver, error)
+}
+
+// ResizeObserverEntry is an interface.
+type ResizeObserverEntry interface {
+	idl.Object
+	Target() Element
+	ContentRect() DOMRectReadOnly
+	BorderBoxSize() []ResizeObserverSize
+	ContentBoxSize() []ResizeObserverSize
+	DevicePixelContentBoxSize() []ResizeObserverSize
+}
+
+// ResizeObserverSize is an interface.
+type ResizeObserverSize interface {
+	idl.Object
+	InlineSize() float64
+	BlockSize() float64
 }
 
 // Selection is an interface.
@@ -2714,4 +2799,258 @@ type Selection interface {
 	Modify(alter string, direction string, granularity string) error
 	DeleteFromDocument() error
 	ContainsNode(node Node, allowPartialContainment bool) (bool, error)
+}
+
+// MediaList is an interface.
+type MediaList interface {
+	idl.Object
+	MediaText() string
+	SetMediaText(value string) error
+	Length() uint32
+	Item(index uint32) (*string, error)
+	AppendMedium(medium string) error
+	DeleteMedium(medium string) error
+}
+
+// StyleSheet is an interface.
+type StyleSheet interface {
+	idl.Object
+	Type() string
+	Href() *string
+	OwnerNode() Element
+	ParentStyleSheet() CSSStyleSheet
+	Title() *string
+	// Media must return the same object each time.
+	Media() MediaList
+	Disabled() bool
+	SetDisabled(value bool) error
+}
+
+// CSSStyleSheetInit is a dictionary.
+type CSSStyleSheetInit struct {
+	BaseURL  idl.Optional[string]
+	Disabled bool
+	Media    any
+}
+
+// CSSStyleSheet is an interface.
+type CSSStyleSheet interface {
+	StyleSheet
+	OwnerRule() CSSRule
+	CssRules() (CSSRuleList, error)
+	Rules() (CSSRuleList, error)
+	InsertRule(rule string, index uint32) (uint32, error)
+	DeleteRule(index uint32) error
+	AddRule(selector string, style string, index idl.Optional[uint32]) (int32, error)
+	RemoveRule(index uint32) error
+	Replace(text string) (*idl.Promise[CSSStyleSheet], error)
+	ReplaceSync(text string) error
+}
+
+// CSSStyleSheetStatics has the constructors and static members of CSSStyleSheet.
+type CSSStyleSheetStatics interface {
+	New(options CSSStyleSheetInit) (CSSStyleSheet, error)
+}
+
+// StyleSheetList is an interface.
+type StyleSheetList interface {
+	idl.Object
+	Length() uint32
+	Item(index uint32) (CSSStyleSheet, error)
+}
+
+// CSSRuleList is an interface.
+type CSSRuleList interface {
+	idl.Object
+	Length() uint32
+	Item(index uint32) (CSSRule, error)
+}
+
+// CSSRule is an interface.
+type CSSRule interface {
+	idl.Object
+	CssText() string
+	SetCssText(value string) error
+	ParentRule() CSSRule
+	ParentStyleSheet() CSSStyleSheet
+	Type() uint16
+}
+
+// CSSRuleStyleRule is a constant of CSSRule.
+const CSSRuleStyleRule uint16 = 1
+
+// CSSRuleCharsetRule is a constant of CSSRule.
+const CSSRuleCharsetRule uint16 = 2
+
+// CSSRuleImportRule is a constant of CSSRule.
+const CSSRuleImportRule uint16 = 3
+
+// CSSRuleMediaRule is a constant of CSSRule.
+const CSSRuleMediaRule uint16 = 4
+
+// CSSRuleFontFaceRule is a constant of CSSRule.
+const CSSRuleFontFaceRule uint16 = 5
+
+// CSSRulePageRule is a constant of CSSRule.
+const CSSRulePageRule uint16 = 6
+
+// CSSRuleKeyframesRule is a constant of CSSRule.
+const CSSRuleKeyframesRule uint16 = 7
+
+// CSSRuleKeyframeRule is a constant of CSSRule.
+const CSSRuleKeyframeRule uint16 = 8
+
+// CSSRuleMarginRule is a constant of CSSRule.
+const CSSRuleMarginRule uint16 = 9
+
+// CSSRuleNamespaceRule is a constant of CSSRule.
+const CSSRuleNamespaceRule uint16 = 10
+
+// CSSRuleCounterStyleRule is a constant of CSSRule.
+const CSSRuleCounterStyleRule uint16 = 11
+
+// CSSRuleSupportsRule is a constant of CSSRule.
+const CSSRuleSupportsRule uint16 = 12
+
+// CSSGroupingRule is an interface.
+type CSSGroupingRule interface {
+	CSSRule
+	// CssRules must return the same object each time.
+	CssRules() CSSRuleList
+	InsertRule(rule string, index uint32) (uint32, error)
+	DeleteRule(index uint32) error
+}
+
+// CSSStyleRule is an interface.
+type CSSStyleRule interface {
+	CSSGroupingRule
+	SelectorText() string
+	SetSelectorText(value string) error
+	// Style must return the same object each time.
+	Style() CSSStyleProperties
+}
+
+// CSSNestedDeclarations is an interface.
+type CSSNestedDeclarations interface {
+	CSSRule
+	// Style must return the same object each time.
+	Style() CSSStyleProperties
+}
+
+// CSSConditionRule is an interface.
+type CSSConditionRule interface {
+	CSSGroupingRule
+	ConditionText() string
+}
+
+// CSSMediaRule is an interface.
+type CSSMediaRule interface {
+	CSSConditionRule
+	// Media must return the same object each time.
+	Media() MediaList
+	Matches() bool
+}
+
+// CSSSupportsRule is an interface.
+type CSSSupportsRule interface {
+	CSSConditionRule
+	Matches() bool
+}
+
+// CSSContainerRule is an interface.
+type CSSContainerRule interface {
+	CSSConditionRule
+	ContainerName() string
+	ContainerQuery() string
+}
+
+// CSSLayerBlockRule is an interface.
+type CSSLayerBlockRule interface {
+	CSSGroupingRule
+	Name() string
+}
+
+// CSSLayerStatementRule is an interface.
+type CSSLayerStatementRule interface {
+	CSSRule
+	NameList() []string
+}
+
+// CSSScopeRule is an interface.
+type CSSScopeRule interface {
+	CSSGroupingRule
+	Start() *string
+	End() *string
+}
+
+// CSSImportRule is an interface.
+type CSSImportRule interface {
+	CSSRule
+	Href() string
+	// Media must return the same object each time.
+	Media() MediaList
+	StyleSheet() CSSStyleSheet
+	LayerName() *string
+	SupportsText() *string
+}
+
+// CSSNamespaceRule is an interface.
+type CSSNamespaceRule interface {
+	CSSRule
+	NamespaceURI() string
+	Prefix() string
+}
+
+// CSSFontFaceRule is an interface.
+type CSSFontFaceRule interface {
+	CSSRule
+	// Style must return the same object each time.
+	Style() CSSStyleProperties
+}
+
+// CSSPageRule is an interface.
+type CSSPageRule interface {
+	CSSRule
+	SelectorText() string
+	// Style must return the same object each time.
+	Style() CSSStyleProperties
+}
+
+// CSSCounterStyleRule is an interface.
+type CSSCounterStyleRule interface {
+	CSSRule
+	Name() string
+}
+
+// CSSPropertyRule is an interface.
+type CSSPropertyRule interface {
+	CSSRule
+	Name() string
+	Syntax() string
+	Inherits() bool
+	InitialValue() *string
+}
+
+// CSSKeyframeRule is an interface.
+type CSSKeyframeRule interface {
+	CSSRule
+	KeyText() string
+	SetKeyText(value string) error
+	// Style must return the same object each time.
+	Style() CSSStyleProperties
+}
+
+// CSSKeyframesRule is an interface.
+type CSSKeyframesRule interface {
+	CSSRule
+	Name() string
+	SetName(value string) error
+	// CssRules must return the same object each time.
+	CssRules() CSSRuleList
+	Length() uint32
+	AppendRule(rule string) error
+	DeleteRule(select_ string) error
+	FindRule(select_ string) (CSSKeyframeRule, error)
+	// Index is the indexed getter.
+	Index(index uint32) (CSSKeyframeRule, error)
 }

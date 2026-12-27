@@ -1,0 +1,222 @@
+intersection-observer/animating.html: IntersectionObserver generates notifications when a transform animation changes intersection state
+intersection-observer/bounding-box.html: target.style.zoom = 2
+intersection-observer/callback-cross-realm-report-exception.html
+intersection-observer/client-rect.html
+intersection-observer/clip-path-animation.html: clip-path-animation
+intersection-observer/clip-path.html: clip-path
+intersection-observer/cross-document-root.html
+intersection-observer/cross-origin-iframe.sub.html
+intersection-observer/cross-origin-iframe.sub.html: Intersection observer test with no explicit root and target in a cross-origin iframe.
+intersection-observer/cross-origin-tall-iframe.sub.html
+intersection-observer/cross-origin-tall-iframe.sub.html: Intersection observer with cross-origin iframe and tall viewport
+intersection-observer/document-scrolling-element-root.html
+intersection-observer/fixed-position-iframe-scroll.html
+intersection-observer/idlharness.window.js: idl_test setup
+intersection-observer/iframe-no-root-with-wrapping-scroller.html
+intersection-observer/iframe-no-root.html
+intersection-observer/iframe-root-with-overflow-propagation.html
+intersection-observer/inline-client-rect.html: First rAF
+intersection-observer/inline-client-rect.html: scroller.scrollLeft = 90
+intersection-observer/intersection-ratio-with-fractional-bounds-in-iframe.html
+intersection-observer/intersection-ratio-with-fractional-bounds-in-iframe.html: intersectionRatio in iframe should be 1 for totally visible target with fractional bounds
+intersection-observer/nested-cross-origin-iframe.sub.html
+intersection-observer/nested-cross-origin-iframe.sub.html: IntersectionObserver with `implicit root` in a nested cross-origin iframe works
+intersection-observer/offset-iframe-cross-origin.html
+intersection-observer/offset-iframe-cross-origin.html: Fully-visible target in an offset iframe is intersecting
+intersection-observer/offset-iframe-same-origin.html
+intersection-observer/offset-iframe-same-origin.html: Fully-visible target in an offset iframe is intersecting
+intersection-observer/root-is-table-with-overflow-scroll.html: First rAF.
+intersection-observer/root-is-table-with-overflow-scroll.html: Moving the target to the right bottom corner of the table.
+intersection-observer/root-margin-in-same-origin-iframe.html
+intersection-observer/root-margin-in-same-origin-iframe.html: Intersection Observer: root margin is applied when observer is in a same-origin iframe
+intersection-observer/root-margin-scroll-margin-units.html: observer.rootMargin using 'cm'
+intersection-observer/root-margin-scroll-margin-units.html: observer.rootMargin using 'in'
+intersection-observer/root-margin-scroll-margin-units.html: observer.rootMargin using 'mm'
+intersection-observer/root-margin-scroll-margin-units.html: observer.rootMargin using 'pc'
+intersection-observer/root-margin-scroll-margin-units.html: observer.rootMargin using 'pt'
+intersection-observer/root-margin-scroll-margin-units.html: observer.rootMargin using 'q'
+intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargin using 'cm'
+intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargin using 'in'
+intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargin using 'mm'
+intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargin using 'pc'
+intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargin using 'pt'
+intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargin using 'px'
+intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargin using 'q'
+intersection-observer/root-vertical-rl.html: First rAF.
+intersection-observer/root-vertical-rl.html: Set transform=translateX(50px) on target.
+intersection-observer/same-origin-grand-child-iframe.sub.html
+intersection-observer/same-origin-grand-child-iframe.sub.html: rootBounds in a same-origin iframe in the case where there is a cross-origin iframe in between the top document and the same origin iframe
+intersection-observer/scroll-and-root-margin.html: Test scroll margin intersection
+intersection-observer/scroll-margin-4-val.html: Test scroll margin intersection
+intersection-observer/scroll-margin-clip-path.html: Test scroll margin intersection
+intersection-observer/scroll-margin-dynamic.html: Test scroll margin intersection after scrolling
+intersection-observer/scroll-margin-explicit-root-nested-scroller.html: Test scroll margin of a scroller between the target and an explicit root
+intersection-observer/scroll-margin-horizontal.html: Test scroll margin intersection
+intersection-observer/scroll-margin-iframe.html
+intersection-observer/scroll-margin-nested-2.html: Test scroll margin intersection
+intersection-observer/scroll-margin-nested-3.html: Test scroll margin intersection
+intersection-observer/scroll-margin-nested.html: Test scroll margin intersection
+intersection-observer/scroll-margin-percent.html: Test scroll margin intersection
+intersection-observer/scroll-margin-propagation.html
+intersection-observer/scroll-margin-propagation.html: Scroll margin is applied to iframe 2, because it's same-origin-domain with iframe 3
+intersection-observer/scroll-margin-propagation.html: Scroll margin is not applied to iframe 1, because it's cross-origin-domain with iframe 3
+intersection-observer/scroll-margin-propagation.html: Scroll margin is not applied to top page, because scroll margin doesn't propagate past cross-origin-domain iframe 1
+intersection-observer/scroll-margin-with-border-outline.html: Test scroll margin intersection
+intersection-observer/scroll-margin.html: Test scroll margin intersection
+intersection-observer/svg-clipped-rect-target.html: First rAF.
+intersection-observer/svg-clipped-rect-target.html: document.scrollingElement.scrollTop = 100
+intersection-observer/svg-clipped-rect-target.html: document.scrollingElement.scrollTop = 300
+intersection-observer/svg-container-element.html: Change inner svg element
+intersection-observer/svg-container-element.html: First rAF.
+intersection-observer/svg-group-target.html: First rAF.
+intersection-observer/svg-group-target.html: descendant rect translated down by 100 units
+intersection-observer/svg-group-target.html: descendant rect translated down by 150 units (out of SVG viewport)
+intersection-observer/svg-image.html: First rAF.
+intersection-observer/svg-image.html: change image location
+intersection-observer/svg-intersection-with-fractional-bounds-2.html: Changing target y position to -1 (-0.001 in root coordinates)
+intersection-observer/svg-intersection-with-fractional-bounds-2.html: Changing target y position to -2 (-0.002 in root coordinates)
+intersection-observer/svg-intersection-with-fractional-bounds-2.html: Changing target y position to -4 (-0.004 in root coordinates)
+intersection-observer/svg-intersection-with-fractional-bounds-2.html: Changing target y position to 0
+intersection-observer/svg-intersection-with-fractional-bounds-2.html: Initial Observation
+intersection-observer/svg-intersection-with-fractional-bounds.html: Initial Observation
+intersection-observer/svg-intersection-with-fractional-bounds.html: Intersection observation after scrolling 100
+intersection-observer/svg-intersection-with-fractional-bounds.html: Intersection observation after scrolling 300
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: clip visible; overflow-clip-margin: padding-box; same-origin child of cross-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: clip visible; overflow-clip-margin: padding-box; same-origin child of same-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: clip; overflow-clip-margin: content-box 20px; same-origin child of cross-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: clip; overflow-clip-margin: content-box 20px; same-origin child of same-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: clip; overflow-clip-margin: padding-box 20px; same-origin child of cross-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: clip; overflow-clip-margin: padding-box 20px; same-origin child of same-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: hidden; overflow-clip-margin: border-box; same-origin child of cross-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: hidden; overflow-clip-margin: border-box; same-origin child of same-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: hidden; overflow-clip-margin: content-box; same-origin child of cross-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: hidden; overflow-clip-margin: content-box; same-origin child of same-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: hidden; overflow-clip-margin: padding-box; same-origin child of cross-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: hidden; overflow-clip-margin: padding-box; same-origin child of same-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: visible clip; overflow-clip-margin: padding-box; same-origin child of cross-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: visible clip; overflow-clip-margin: padding-box; same-origin child of same-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: visible; overflow-clip-margin: padding-box; same-origin child of cross-site frame
+intersection-observer/svg-overflow-clip-margin-iframe.sub.html: overflow: visible; overflow-clip-margin: padding-box; same-origin child of same-site frame
+intersection-observer/svg-rect-target.html: First rAF.
+intersection-observer/svg-rect-target.html: document.scrollingElement.scrollTop = 100
+intersection-observer/svg-rect-target.html: document.scrollingElement.scrollTop = 300
+intersection-observer/svg-stroke-change.html: First rAF.
+intersection-observer/svg-stroke-change.html: change stroke
+intersection-observer/svg-target-changes-position.html: First rAF.
+intersection-observer/svg-target-changes-position.html: Move SVG element up
+intersection-observer/svg-transformed-rect-target.html: First rAF.
+intersection-observer/svg-transformed-rect-target.html: translated down by 150 units (out of SVG viewport)
+intersection-observer/svg-transformed-rect-target.html: translated down by 50 units
+intersection-observer/svg-viewbox.html: First rAF.
+intersection-observer/svg-viewbox.html: change target's y property to -64)
+intersection-observer/target-in-detached-document.html: First rAF.
+intersection-observer/target-in-different-window.html
+intersection-observer/target-in-different-window.html: IntersectionObserver with target in a different window.
+intersection-observer/timestamp.html
+intersection-observer/timestamp.html: Check that timestamps correspond to the to execution context that created the observer.
+intersection-observer/transform-animation.html: An element that already intersects with the viewport does not trigger the observer callback when animating its transform.
+intersection-observer/transformed-iframe-001-cross-origin.html
+intersection-observer/transformed-iframe-001-cross-origin.html: Scroll such that target is just out of view, target is not visible
+intersection-observer/transformed-iframe-001-cross-origin.html: Scroll to end of page, target is not visible
+intersection-observer/transformed-iframe-001-cross-origin.html: Target is initially visible
+intersection-observer/transformed-iframe-001-same-origin.html
+intersection-observer/transformed-iframe-001-same-origin.html: Scroll such that target is just out of view, target is not visible
+intersection-observer/transformed-iframe-001-same-origin.html: Scroll to end of page, target is not visible
+intersection-observer/transformed-iframe-001-same-origin.html: Target is initially visible
+intersection-observer/transformed-iframe-002-cross-origin.html
+intersection-observer/transformed-iframe-002-cross-origin.html: Scroll such that target is just out of view, target is not visible
+intersection-observer/transformed-iframe-002-cross-origin.html: Target is initially visible
+intersection-observer/transformed-iframe-002-same-origin.html
+intersection-observer/transformed-iframe-002-same-origin.html: Scroll such that target is just out of view, target is not visible
+intersection-observer/transformed-iframe-002-same-origin.html: Target is initially visible
+intersection-observer/transformed-iframe-003-cross-origin.html
+intersection-observer/transformed-iframe-003-cross-origin.html: Scroll down a bit, target is still not visible
+intersection-observer/transformed-iframe-003-cross-origin.html: Target is not visible as it's rotated perpendicularly to viewport
+intersection-observer/transformed-iframe-003-same-origin.html
+intersection-observer/transformed-iframe-003-same-origin.html: Scroll down a bit, target is still not visible
+intersection-observer/transformed-iframe-003-same-origin.html: Target is not visible as it's rotated perpendicularly to viewport
+intersection-observer/transformed-iframe-004-cross-origin.html
+intersection-observer/transformed-iframe-004-cross-origin.html: Scroll down a bit, target is still not visible
+intersection-observer/transformed-iframe-004-cross-origin.html: Target is not visible as it's rotated perpendicularly to viewport
+intersection-observer/transformed-iframe-004-same-origin.html
+intersection-observer/transformed-iframe-004-same-origin.html: Scroll down a bit, target is still not visible
+intersection-observer/transformed-iframe-004-same-origin.html: Target is not visible as it's rotated perpendicularly to viewport
+intersection-observer/v2/3d-transform-flattened-preserve-3d-occlusion.html: 3d-transform-flattened-preserve-3d-occlusion
+intersection-observer/v2/3d-transform-occlusion-2.html: 3d-transform-occlusion-2
+intersection-observer/v2/3d-transform-occlusion.html
+intersection-observer/v2/3d-transform-occlusion.html: Intersection observer V2 test with occlusion by an element with a 3D transform.
+intersection-observer/v2/3d-transform-overflow-control-occlusion.html: 3d-transform-overflow-control-occlusion
+intersection-observer/v2/3d-transform-z-order-occlusion.html: 3d-transform-z-order-occlusion
+intersection-observer/v2/animated-opacity.html
+intersection-observer/v2/animated-opacity.html: IntersectionObserver generates notifications when an opacity animation changes occlusion state.
+intersection-observer/v2/blur-filter.html: occluder.style.opacity = 0
+intersection-observer/v2/border-radius-shadow-occlusion-replaced.html: border-radius-shadow-occlusion-replaced
+intersection-observer/v2/border-radius-shadow-occlusion.html: border-radius-shadow-occlusion
+intersection-observer/v2/border-shape-dynamic-relevant-side-occlusion.html: Dynamic border-shape relevant-side failover invalidates visual overflow for IOv2 occlusion
+intersection-observer/v2/border-shape-occlusion.html: border-shape-occlusion
+intersection-observer/v2/border-shape-overflow-occlusion.html: border-shape-overflow-occlusion
+intersection-observer/v2/box-reflect.html: First rAF.
+intersection-observer/v2/box-shadow.html: First rAF.
+intersection-observer/v2/box-shadow.html: occluder.style.boxShadow = ""
+intersection-observer/v2/box-shadow.html: occluder.style.boxShadow = "none"
+intersection-observer/v2/content-visibility-changes.html: IntersectionObserver observes visibility changes from content-visibility
+intersection-observer/v2/cross-origin-effects.sub.html
+intersection-observer/v2/cross-origin-effects.sub.html: Intersection observer V2 test with visual effects on iframe.
+intersection-observer/v2/cross-origin-occlusion.sub.html
+intersection-observer/v2/cross-origin-occlusion.sub.html: Intersection observer V2 test with occlusion of target in iframe.
+intersection-observer/v2/delay-test.html: 'delay' parameter throttles frequency of notifications.
+intersection-observer/v2/delay-without-track-visibility.html: 'delay' throttles the frequency of notifications without trackVisibility
+intersection-observer/v2/drop-shadow-filter-vertical-rl.html: occluder.style.opacity = 0
+intersection-observer/v2/first-line-occlusion.html: First rAF.
+intersection-observer/v2/fragmented-occluder.html: First rAF.
+intersection-observer/v2/fragmented-occluder.html: Remove box-shadow from occluders.
+intersection-observer/v2/gap-decorations-dynamic-occlusion.html: Visibility updates after changing and resetting column-rule-inset-cap-start
+intersection-observer/v2/gap-decorations-dynamic-occlusion.html: Visibility updates after changing and resetting column-rule-width
+intersection-observer/v2/gap-decorations-dynamic-occlusion.html: Visibility updates after changing and resetting row-rule-inset-cap-start
+intersection-observer/v2/gap-decorations-dynamic-occlusion.html: Visibility updates after changing and resetting row-rule-width
+intersection-observer/v2/gap-decorations-interior-cap-inset-occlusion.html: A negative percentage column-rule-inset-cap-end at an interior endpoint occludes a target
+intersection-observer/v2/gap-decorations-interior-cap-inset-occlusion.html: A negative percentage column-rule-inset-cap-start at an interior endpoint occludes a target
+intersection-observer/v2/gap-decorations-interior-cap-inset-occlusion.html: A negative percentage row-rule-inset-cap-end at an interior endpoint occludes a target
+intersection-observer/v2/gap-decorations-interior-cap-inset-occlusion.html: A negative percentage row-rule-inset-cap-start at an interior endpoint occludes a target
+intersection-observer/v2/gap-decorations-negative-margin-occlusion.html: IntersectionObserver V2: gap decoration above flex container occludes target
+intersection-observer/v2/gap-decorations-overflow-occlusion.html: IntersectionObserver V2: gap decoration painted outside container box occludes target
+intersection-observer/v2/gap-decorations-overlap-inset-occlusion.html: Overlapping gaps with a negative percentage junction inset occlude a target
+intersection-observer/v2/inline-occlusion.html: First rAF.
+intersection-observer/v2/inline-occlusion.html: occluder.style.marginTop = '-10px'
+intersection-observer/v2/inline-occlusion.html: occluder.style.opacity = 0
+intersection-observer/v2/nested-cross-origin.sub.html
+intersection-observer/v2/nested-cross-origin.sub.html: Intersection observer V2 test with nested cross-origin iframes.
+intersection-observer/v2/position-absolute-overflow-visible-and-not-visible.html: ParentWithOverflowVisibleAndNotVisible
+intersection-observer/v2/position-relative.html: First rAF.
+intersection-observer/v2/scaled-target.html
+intersection-observer/v2/scaled-target.html: IntersectionObserver V2 test with scale applied to target.
+intersection-observer/v2/shared-reference-filter-occlusion.html: An occluder's filter bounds do not depend on another element sharing its reference filter
+intersection-observer/v2/simple-effects.html: effects.style.filter = grayscale(50%)
+intersection-observer/v2/simple-effects.html: effects.style.opacity = 0.99
+intersection-observer/v2/simple-effects.html: effects.style.opacity = 1
+intersection-observer/v2/simple-occlusion-svg-foreign-object.html: occluder.style.opacity = 0
+intersection-observer/v2/simple-occlusion-svg-foreign-object.html: svg.style.marginTop = '-10px'
+intersection-observer/v2/simple-occlusion.html: occluder.style.marginTop = '-10px'
+intersection-observer/v2/simple-occlusion.html: occluder.style.opacity = 0
+intersection-observer/v2/svg-drop-shadow-occlusion.html: svg-drop-shadow-occlusion
+intersection-observer/v2/svg-foreign-object-filter-occlusion.html: IntersectionObserver observes visibility changes from SVG foreignObject filter changes
+intersection-observer/v2/svg-foreign-object-reference-filter-occlusion.html: foreignObject with url() feOffset filter is detected as an occluder
+intersection-observer/v2/svg-group-filter-occlusion.html: IntersectionObserver observes visibility changes from SVG group filter changes
+intersection-observer/v2/svg-image-filter-occlusion.html: IntersectionObserver observes visibility changes from SVG image filter changes
+intersection-observer/v2/svg-reference-filter-occlusion.html: IntersectionObserver observes visibility changes from SVG reference filter changes
+intersection-observer/v2/svg-root-filter-occlusion.html: IntersectionObserver observes visibility changes from SVG grandchild filter changes
+intersection-observer/v2/svg-root-filter-occlusion.html: IntersectionObserver observes visibility changes from SVG root filter changes
+intersection-observer/v2/svg-shape-filter-occlusion.html: IntersectionObserver observes visibility changes from SVG filter changes
+intersection-observer/v2/svg-text-filter-occlusion.html: IntersectionObserver observes visibility changes from SVG text filter changes
+intersection-observer/v2/svg-text-filter-occlusion.html: IntersectionObserver observes visibility changes from SVG tspan filter changes
+intersection-observer/v2/text-editor-occlusion.html: First rAF.
+intersection-observer/v2/text-editor-occlusion.html: occluder.style.marginTop = '-10px'
+intersection-observer/v2/text-editor-occlusion.html: occluder.style.opacity = 0
+intersection-observer/v2/text-shadow.html: First rAF.
+intersection-observer/v2/text-shadow.html: occluder.style.textShadow = ""
+intersection-observer/v2/text-shadow.html: occluder.style.textShadow = "none"
+intersection-observer/v2/video-poster-overflow-occlusion.html: IntersectionObserver v2 detects occlusion when a lazy-deferred video poster is re-applied.
+intersection-observer/v2/z-index-changes.html
+intersection-observer/v2/z-index-changes.html: IntersectionObserver observes visibility changes from z-index
+intersection-observer/zoom-scaled-target.html: Validate intersection rect
