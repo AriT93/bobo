@@ -185,7 +185,7 @@
 	const cloneBody = b => {
 		if (b === null) return null
 		if (b.handle === null && b.bytes !== null) return newBody({bytes: b.bytes})
-		const [one, two] = streams.tee(stream(b), v => v instanceof Uint8Array ? v.slice() : v)
+		const [one, two] = streams.tee(stream(b), v => load("messaging").globals.structuredClone(v))
 		b.stream = one
 		return newBody({stream: two})
 	}
@@ -309,9 +309,8 @@
 			} else if (from?.body) {
 				if (unusable(from.body)) throw new TypeError("the body was already used")
 				// The body moves to the new request.
-				s.body = from.body.stream ? newBody({stream: from.body.stream}) : newBody({bytes: from.body.bytes})
+				s.body = from.body.stream ? newBody({stream: streams.proxy(from.body.stream)}) : newBody({bytes: from.body.bytes})
 				from.body.used = true
-				if (from.body.stream) streams.consume(from.body.stream)
 			}
 			if (duplex !== undefined) choice(duplex, "duplex", "half")
 			requests.set(this, s)

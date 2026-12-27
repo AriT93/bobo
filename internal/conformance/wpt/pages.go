@@ -33,6 +33,8 @@ type PageSuite struct {
 	dir  string
 	slow bool
 	api  bool // of conformance.WPTAPIs, with the fetch of the engine
+	// streams takes the files from conformance.WPTStreams.
+	streams bool
 }
 
 // PageSuites are in the checkouts of WPTPages and WPTAPIs, and StyleSuites in
@@ -45,6 +47,7 @@ var PageSuites = []PageSuite{
 	{dir: "html/webappapis/structured-clone", api: true}, {dir: "webmessaging", slow: true, api: true},
 	{dir: "WebCryptoAPI", slow: true, api: true}, {dir: "html/semantics/forms", slow: true, api: true}, {dir: "websockets", slow: true, api: true},
 	{dir: "eventsource", slow: true, api: true},
+	{dir: "streams", api: true, streams: true}, {dir: "compression", api: true, streams: true},
 }
 var StyleSuites = []PageSuite{
 	{dir: "css/cssom", slow: true}, {dir: "css/cssom-view", slow: true}, {dir: "resize-observer", slow: true}, {dir: "intersection-observer", slow: true},
@@ -63,14 +66,17 @@ var (
 // Pages runs the tests of suites in dir that need a document, in this process
 // and with WPT's own testharness.js. Without all it leaves out the slow
 // directories.
-func Pages(dir, apis string, suites []PageSuite, f conformance.Filter, all bool) ([]conformance.Report, error) {
+func Pages(dir, apis, streams string, suites []PageSuite, f conformance.Filter, all bool) ([]conformance.Report, error) {
 	var reports []conformance.Report
 	for _, s := range suites {
 		if s.slow && !all {
 			continue
 		}
 		suite, from := s.dir, dir
-		if s.api {
+		switch {
+		case s.streams:
+			from = streams
+		case s.api:
 			from = apis
 		}
 		r, err := pageReport(from, suite, f, s.api)

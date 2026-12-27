@@ -810,6 +810,14 @@ func (b *Body) Read(p []byte) (int, error) {
 	return n, nil
 }
 
+// Complete tells that all of the body has arrived, so that it keeps nothing
+// open at the peer.
+func (b *Body) Complete() bool {
+	b.c.mu.Lock()
+	defer b.c.mu.Unlock()
+	return b.ended && b.err == io.EOF
+}
+
 // Close gives the rest of the body up. It also ends a Read that waits.
 func (b *Body) Close() error {
 	b.c.mu.Lock()

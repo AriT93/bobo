@@ -64,7 +64,9 @@
 			})
 		}
 	}
-	lazy(g, "streams", "ReadableStream ReadableStreamDefaultReader ReadableStreamDefaultController")
+	lazy(g, "streams", "ReadableStream ReadableStreamDefaultReader ReadableStreamBYOBReader ReadableStreamDefaultController " +
+		"ReadableByteStreamController ReadableStreamBYOBRequest WritableStream WritableStreamDefaultWriter WritableStreamDefaultController " +
+		"TransformStream TransformStreamDefaultController ByteLengthQueuingStrategy CountQueuingStrategy")
 	lazy(g, "blob", "Blob File FileReader ProgressEvent")
 	lazy(URL, "blob", "createObjectURL revokeObjectURL", true)
 	lazy(g, "formdata", "FormData FormDataEvent")
@@ -82,7 +84,8 @@
 		else delete g.SubtleCrypto, delete g.CryptoKey
 	}
 	load.secure(true)
-	lazy(g, "encoding", "TextEncoder TextDecoder")
+	lazy(g, "encoding", "TextEncoder TextDecoder TextEncoderStream TextDecoderStream")
+	lazy(g, "compression", "CompressionStream DecompressionStream")
 	lazy(g, "websocket", "WebSocket CloseEvent")
 	lazy(g, "eventsource", "EventSource")
 	lazy(g, "intl", "Intl")

@@ -35,7 +35,11 @@ func main() {
 			if err != nil {
 				return nil, err
 			}
-			reports, err := wpt.Pages(dir, apis, wpt.PageSuites, o.Filter, *only)
+			streams, err := conformance.WPTStreams.Fetch(o.Cache)
+			if err != nil {
+				return nil, err
+			}
+			reports, err := wpt.Pages(dir, apis, streams, wpt.PageSuites, o.Filter, *only)
 			if err != nil {
 				return nil, err
 			}
@@ -43,7 +47,7 @@ func main() {
 				if dir, err = conformance.WPTStyles.Fetch(o.Cache); err != nil {
 					return nil, err
 				}
-				more, err := wpt.Pages(dir, "", wpt.StyleSuites, o.Filter, true)
+				more, err := wpt.Pages(dir, "", "", wpt.StyleSuites, o.Filter, true)
 				if err != nil {
 					return nil, err
 				}
