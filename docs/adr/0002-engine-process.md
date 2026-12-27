@@ -44,7 +44,7 @@ A request from a content process names a URL, a method, headers and the options 
 - Send any request that a script of the page could send, with the cookies that such a request gets, and read what CORS lets the page read.
 - Return false results and console text to bobo, within the limits.
 - Use a processor and memory up to the limit.
-- Attack the kernel through about 40 system calls on Linux, or what the sandbox of macOS leaves open.
+- Attack the kernel through about 45 system calls on Linux, or what the sandbox of macOS leaves open.
 - Attack the decoder in the broker, which is why that is small, strict and fuzzed.
 
 It cannot read `HttpOnly` cookies, other pages, files or the environment, reach the local network without a grant, or learn why a request failed.

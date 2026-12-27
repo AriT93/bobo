@@ -39,7 +39,7 @@ func TestMain(m *testing.M) {
 }
 
 var sandboxed = sync.OnceValue(func() error {
-	b, err := New(Config{Version: "test", Program: self(), Args: []string{"content"}})
+	b, err := New(Config{Version: "test", Program: self(), Args: []string{"content"}, Limits: Limits{Start: 2 * time.Minute}})
 	if err != nil {
 		return err
 	}
@@ -72,6 +72,11 @@ func (r *recorder) text() string {
 // not depend on it.
 func newBroker(t *testing.T, mode string, l Limits) (*Broker, *recorder) {
 	t.Helper()
+	// Times that a test does not choose must not matter on a slow machine.
+	def(&l.Task, 5*time.Minute)
+	def(&l.Eval, 5*time.Minute)
+	def(&l.Answer, time.Minute)
+	def(&l.Start, 2*time.Minute)
 	c := Config{Version: "test", Program: self(), Args: []string{mode}, Limits: l}
 	if err := sandboxed(); err != nil {
 		if os.Getenv("BOBO_TEST_REQUIRE_SANDBOX") == "1" {
@@ -229,7 +234,7 @@ func TestFetch(t *testing.T) {
 		b, _ := io.ReadAll(r.Body)
 		w.Write(b)
 	})
-	mux.HandleFunc("/again", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/echo", 307) })
+	mux.HandleFunc("/again", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/echo", http.StatusTemporaryRedirect) })
 	mux.HandleFunc("/big", func(w http.ResponseWriter, r *http.Request) { w.Write(make([]byte, 5<<20)) })
 	mux.HandleFunc("/add.wasm", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/wasm")

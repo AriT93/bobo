@@ -46,7 +46,7 @@ The parent prepares the process, and the process calls `sandbox.Enter` before it
 
 | Layer | What it does | Needed |
 | --- | --- | --- |
-| seccomp | allows about 40 system calls: memory, threads, clocks, reading and writing open files. Everything else fails with EPERM | yes |
+| seccomp | allows about 45 system calls: memory, threads, clocks, reading and writing open files. Everything else fails with EPERM | yes |
 | `no_new_privs`, no capabilities | also for root in a container | the first |
 | Landlock | no file but the program and the time zone; TCP from ABI 4, signals and abstract sockets from ABI 6 | no |
 | namespaces | user, process, network, IPC, host name | no |

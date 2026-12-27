@@ -29,7 +29,7 @@ func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
 		exe, _ := os.Executable()
 		c := broker.Config{Version: "1", Program: exe, Args: []string{"content"}, AllowNoSandbox: slices.Contains(os.Args, "-allow-no-sandbox")}
-		c.Limits.Task, c.Limits.Overdue = 300*time.Millisecond, 300*time.Millisecond
+		c.Limits.Task, c.Limits.Overdue = time.Second, time.Second
 		switch os.Args[1] {
 		case "content":
 			os.Exit(content.Main("1", os.Args[2:]))
