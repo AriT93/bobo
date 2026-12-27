@@ -136,4 +136,4 @@ response for requests, whatever happens here. It does not know `meta` policies.
   in `collation.go` knows; other strings go through `golang.org/x/text/collate`,
   several times slower. `ignorePunctuation` and `caseFirst` do
   nothing.
-- Storage ends with the page.
+- With no storage host, storage ends with the page.

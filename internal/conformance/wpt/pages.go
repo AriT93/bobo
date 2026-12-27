@@ -65,26 +65,39 @@ func Pages(dir, apis string, f conformance.Filter, all bool) ([]conformance.Repo
 		if s.api {
 			from = apis
 		}
-		files, err := pageFiles(from, suite, f)
+		r, err := pageReport(from, suite, f, s.api)
 		if err != nil {
 			return nil, err
 		}
-		results := make([][]conformance.Case, len(files))
-		var wg sync.WaitGroup
-		room := make(chan struct{}, max(runtime.GOMAXPROCS(0)*3/4, 1))
-		for i, file := range files {
-			wg.Go(func() {
-				room <- struct{}{}
-				defer func() { <-room }()
-				results[i] = pageFile(from, file, s.api)
-			})
-		}
-		wg.Wait()
-		r := conformance.Report{Suite: "wpt-" + strings.ReplaceAll(suite, "/", "-") + "/engine-web", Commit: conformance.WPTPages.Commit}
-		r.Cases = slices.Concat(results...)
 		reports = append(reports, r)
 	}
 	return reports, nil
+}
+
+// Storage runs the Web Storage pages in their own pinned checkout.
+func Storage(dir string, f conformance.Filter) (conformance.Report, error) {
+	return pageReport(dir, "webstorage", f, true)
+}
+
+func pageReport(from, suite string, f conformance.Filter, api bool) (conformance.Report, error) {
+	files, err := pageFiles(from, suite, f)
+	if err != nil {
+		return conformance.Report{}, err
+	}
+	results := make([][]conformance.Case, len(files))
+	var wg sync.WaitGroup
+	room := make(chan struct{}, max(runtime.GOMAXPROCS(0)*3/4, 1))
+	for i, file := range files {
+		wg.Go(func() {
+			room <- struct{}{}
+			defer func() { <-room }()
+			results[i] = pageFile(from, file, api)
+		})
+	}
+	wg.Wait()
+	r := conformance.Report{Suite: "wpt-" + strings.ReplaceAll(suite, "/", "-") + "/engine-web", Commit: conformance.WPTPages.Commit}
+	r.Cases = slices.Concat(results...)
+	return r, nil
 }
 
 func pageFiles(dir, suite string, f conformance.Filter) (files []string, err error) {

@@ -57,6 +57,18 @@ func hostile(mode string) {
 	}
 	send(1, 0, hello)
 	switch mode {
+	case "h-app-link":
+		send(4, 0, `{"method":"navigate","params":{"url":"javascript:alert(1)","method":"GET"}}`)
+		send(4, 0, `{"method":"navigate","params":{"url":"file:///tmp/local","method":"GET"}}`)
+		send(4, 0, `{"method":"navigate","params":{"url":"mailto:test@example.test","method":"GET"}}`)
+	case "h-storage-origin":
+		send(2, 2, `{"method":"storage.read","params":{"origin":"https://bank.example"}}`)
+	case "h-storage-tab":
+		send(2, 2, `{"method":"storage.read","params":{"Session":true,"tab":2}}`)
+	case "h-storage-write":
+		send(2, 2, `{"method":"storage.write","body":true,"params":{}}`)
+		send(6, 2, `{"Key":"eA==","Value":"eQ==","origin":"https://bank.example"}`)
+		send(7, 2, "")
 	case "h-flood":
 		for range 1000 {
 			send(4, 0, `{"method":"console","params":{"level":"log","text":"x"}}`)
@@ -495,5 +507,41 @@ func TestNavigationSource(t *testing.T) {
 	r := <-seen
 	if r.Method != "POST" || r.Form.Get("x") != "1" || r.Header.Get("Referer") != s.URL+"/start" || r.Header.Get("Sec-Fetch-Site") != "same-origin" || r.Header.Get("Cookie") != "a=b" {
 		t.Fatal(r.Method, r.Form, r.Header)
+	}
+}
+
+func TestHostileStorage(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer s.Close()
+	for _, mode := range []string{"h-storage-origin", "h-storage-tab", "h-storage-write"} {
+		t.Run(mode, func(t *testing.T) {
+			b, _ := newBroker(t, mode, Limits{})
+			p, err := b.Open(t.Context(), s.URL)
+			if err != nil {
+				if code(err) != ipc.CodeProtocol {
+					t.Fatal(err)
+				}
+				return
+			}
+			gone(t, p, ipc.CodeProtocol)
+			if len(b.storage.areas) != 0 {
+				t.Fatal("storage changed")
+			}
+		})
+	}
+}
+
+func TestHostileAppLink(t *testing.T) {
+	b, _ := newBroker(t, "h-app-link", Limits{})
+	links := make(chan string, 3)
+	b.config.OnNavigate = func(_ *Page, n ipc.Navigation) { links <- n.URL }
+	open(t, b, "about:blank")
+	select {
+	case link := <-links:
+		if link != "mailto:test@example.test" {
+			t.Fatal(link)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("missing app link")
 	}
 }

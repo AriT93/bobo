@@ -13,6 +13,10 @@ const (
 
 // Methods.
 const (
+	StorageRead  = "storage.read"
+	StorageWrite = "storage.write"
+	StorageEvent = "storage.event"
+	TabClose     = "tab.close"
 	Ready        = "ready"
 	PagePending  = "page.pending"
 	PageSource   = "page.source"
@@ -20,6 +24,7 @@ const (
 	PageDocument = "page.document"
 	PageNavigate = "page.navigate"
 	PageLocal    = "page.local"
+	PageAppLink  = "page.app_link"
 	Grant        = "grant"
 	Auth         = "auth"
 	PageOpen     = "page.open"    // PageOpenParams, PageOpened
@@ -72,6 +77,7 @@ const (
 // the response, in the broker. bobo picks a new number for the page, so that it
 // knows the page of an event that overtakes the reply.
 type PageOpenParams struct {
+	Fresh      bool
 	Tab        uint64
 	From       uint64
 	Navigation uint64
@@ -285,6 +291,10 @@ type PageNavigation struct {
 	Page, ID    uint64
 	URL, Method string
 }
+type AppLink struct {
+	Tab uint64
+	URL string
+}
 type LocalBlock struct {
 	Tab    uint64
 	Origin string
@@ -298,3 +308,5 @@ type PageDocumentParams struct {
 	Page    uint64
 	Scripts bool
 }
+
+type StorageParams struct{ Session bool }

@@ -36,11 +36,15 @@ func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigat
 	default:
 		return &ipc.Error{Code: ipc.CodeBadURL, Message: "only http, https and about pages"}
 	}
+	fresh, _ := ctx.Value(freshKey{}).(bool)
 	stop := context.AfterFunc(ctx, p.cancel)
 	p.tab, _ = ctx.Value(tabKey{}).(uint64)
 	ctx = context.WithValue(p.ctx, tabKey{}, ctx.Value(tabKey{}))
 	req := fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true,
 		Header: http.Header{"Accept": {"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}}}
+	if fresh {
+		req.Cache = fetch.Reload
+	}
 	if source != nil {
 		req.Origin = source.origin
 		req.InitiatorAddressSpace = source.space

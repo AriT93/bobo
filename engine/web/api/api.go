@@ -1812,8 +1812,8 @@ type Window interface {
 	Origin() string
 	IsSecureContext() bool
 	CrossOriginIsolated() bool
-	SessionStorage() Storage
-	LocalStorage() Storage
+	SessionStorage() (Storage, error)
+	LocalStorage() (Storage, error)
 	Close() error
 	Stop() error
 	Focus() error

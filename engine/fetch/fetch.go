@@ -98,7 +98,8 @@ type Request struct {
 // Opaque responses have no exposed URL, headers, status or body, except with
 // Request.ScriptBody.
 type Response struct {
-	// AddressSpace is unknown without a direct connection, including cache hits.
+	peer netip.Addr
+	// AddressSpace comes from the direct peer, including on cache hits.
 	AddressSpace AddressSpace
 	Type         ResponseType
 	URL          *url.URL

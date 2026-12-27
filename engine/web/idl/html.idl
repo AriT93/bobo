@@ -1229,13 +1229,13 @@ dictionary MessageEventInit : EventInit {
 };
 
 interface mixin WindowSessionStorage {
-  readonly attribute Storage sessionStorage;
+  [Throws] readonly attribute Storage sessionStorage;
 };
 
 Window includes WindowSessionStorage;
 
 interface mixin WindowLocalStorage {
-  readonly attribute Storage localStorage;
+  [Throws] readonly attribute Storage localStorage;
 };
 
 Window includes WindowLocalStorage;

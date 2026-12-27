@@ -30,6 +30,7 @@ type server struct {
 	wake    *sync.Cond
 	queue   []event
 	ended   bool
+	startup error
 	pending map[*Page]pendingNav
 	early   map[*Page]ipc.Navigation
 	next    uint64
@@ -92,13 +93,18 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 			}
 			defer unlock()
 		}
-		c.Client = fetch.New(fetch.Config{Jar: jar, MaxBody: docs.MaxSize(docs.PDF), UserAgent: opts.UserAgent, LocalAccess: opts.LocalAccess, AuthAttempts: 3, Authenticate: s.authenticate})
+		cache, err := fetch.NewCache(16<<20, "")
+		if err != nil {
+			return err
+		}
+		c.Client = fetch.New(fetch.Config{Cache: cache, Jar: jar, MaxBody: docs.MaxSize(docs.PDF), UserAgent: opts.UserAgent, LocalAccess: opts.LocalAccess, AuthAttempts: 3, Authenticate: s.authenticate})
 	}
 	c.capture = true
-	if s.b, err = New(c); err != nil {
-		return err
+	c.profile = opts.Profile
+	s.b, s.startup = New(c)
+	if s.b != nil {
+		defer s.b.Close()
 	}
-	defer s.b.Close()
 	go s.send()
 	go s.conn.Serve()
 	<-s.conn.Done()
@@ -114,6 +120,13 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 }
 
 func (s *server) navigate(p *Page, id uint64, n ipc.Navigation) {
+	if engine.AppScheme(n.URL) {
+		if len(s.queue) < 1000 {
+			s.queue = append(s.queue, event{ipc.PageAppLink, ipc.AppLink{Tab: p.tab, URL: n.URL}})
+			s.wake.Signal()
+		}
+		return
+	}
 	s.next++
 	m := ipc.PageNavigation{Page: id, ID: s.next, URL: n.URL, Method: n.Method}
 	s.pending[p] = pendingNav{m.ID, n}
@@ -178,7 +191,17 @@ func (s *server) page(id uint64) (*Page, error) {
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
+	if s.startup != nil {
+		return nil, nil, s.startup
+	}
 	switch method {
+	case ipc.TabClose:
+		var tab uint64
+		if err := ipc.Decode(params, &tab); err != nil {
+			return nil, nil, err
+		}
+		s.b.storage.dropTab(tab)
+		return nil, nil, nil
 	case ipc.Ready:
 		return nil, nil, nil
 	case ipc.Grant:
@@ -320,7 +343,11 @@ func (s *server) open(ctx context.Context, a ipc.PageOpenParams) (*ipc.PageOpene
 	} else {
 		nav.URL = a.URL
 	}
-	p, err := s.b.open(context.WithValue(ctx, tabKey{}, a.Tab), source, nav)
+	ctx = context.WithValue(ctx, tabKey{}, a.Tab)
+	if a.Fresh {
+		ctx = context.WithValue(ctx, freshKey{}, true)
+	}
+	p, err := s.b.open(ctx, source, nav)
 	var local *fetch.LocalError
 	if errors.As(err, &local) {
 		s.conn.Emit(ipc.PageLocal, ipc.LocalBlock{Tab: a.Tab, Origin: local.Origin})
@@ -354,6 +381,7 @@ func asError(err error) error {
 }
 
 type tabKey struct{}
+type freshKey struct{}
 
 // quietKey holds the origin of a page that asks for a subresource. Such a
 // request never opens a prompt.

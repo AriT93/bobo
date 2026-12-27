@@ -13,6 +13,7 @@ go up.
 | `wpt-wasm-jsapi` | WPT `wasm/jsapi/**/*.any.js` | `engine/wasm` | every push |
 | `wpt-css-flexbox`, `-tables`, `-sizing`, `wpt-css2-*` | the WPT CSS tests that call `checkLayout` | `engine/layout` | every push |
 | `wpt-innertext` | WPT `the-innertext-and-outertext-properties/` | `engine/layout` | every push |
+| `wpt-webstorage` | WPT `webstorage/` | `engine/web` | every push |
 | `wpt-dom-*`, `wpt-html-*` | WPT `dom/`, `html/dom`, `html/syntax`, `html/semantics/scripting-1` | `engine/web` | every push, but for the slow ones |
 | `wpt-fetch-api-*`, `wpt-xhr-*` and others | the directories of the web APIs, see below | `engine/web` | every push, but for the slow ones |
 | `test262`, `test262-core` | test262 `test/` | QuickJS (`modernc.org/libquickjs`) | path filtered or manual |
@@ -43,6 +44,7 @@ Both commands take these flags:
 | `-path SUBSTRING` | only matching test files or IDs (repeatable) |
 | `-feature NAME` | only test262 tests with the feature (repeatable) |
 | `-skip-feature NAME` | leave out test262 tests with the feature (repeatable) |
+| `-webstorage` | WPT command: only the Web Storage pages |
 | `-pages` | WPT command: only the tests that load as a page, with the slow ones |
 | `-workers N` | parallel test262 tests (default: CPU count) |
 | `-timeout D` | limit for one test262 test (default: 30s) |

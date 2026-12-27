@@ -3,6 +3,7 @@ package fetch
 import (
 	"context"
 	"net/http"
+	"strings"
 )
 
 func (c *Client) httpFetch(ctx context.Context, r *Request) (*Response, error) {
@@ -28,6 +29,14 @@ func (c *Client) httpFetch(ctx context.Context, r *Request) (*Response, error) {
 	var old *entry
 	if useCache && mode != Reload {
 		old = cache.find(cacheKey(r), h)
+		if old != nil {
+			// A copy from an address that this request may not reach does not
+			// count. The network has its own check.
+			conn := Connection{Origin: r.initiatorOrigin, Host: r.URL.Hostname(), IP: old.Peer}
+			if c.localRule(r, conn) != "" || c.config.Policy != nil && c.config.Policy(ctx, conn) != nil {
+				old = nil
+			}
+		}
 		if old != nil && old.usable(mode) {
 			res := old.response(r)
 			if cors && checkCORS(r, res.Header) != nil {
@@ -83,9 +92,13 @@ func (c *Client) httpFetch(ctx context.Context, r *Request) (*Response, error) {
 		}
 		validated := false
 		if res.Status == 304 && old != nil && (headers.Get("If-None-Match") != "" || headers.Get("If-Modified-Since") != "") {
-			if tag := res.Header.Get("ETag"); tag != "" && tag != old.Header.Get("ETag") {
+			// A server in another address space cannot vouch for the copy, or a
+			// public page could become a local one. Another tag is another page.
+			tag := res.Header.Get("ETag")
+			if res.AddressSpace != old.response(r).AddressSpace || tag != "" && strings.TrimPrefix(tag, "W/") != strings.TrimPrefix(old.Header.Get("ETag"), "W/") {
 				res.Body.Close()
-				return nil, ErrNetwork
+				old, headers = nil, h.Clone()
+				continue
 			}
 			res = cache.validated(r, h, old, res)
 			res.Body = bounded(ctx, res.Body, c.config.MaxBody)

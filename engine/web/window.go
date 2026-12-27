@@ -52,8 +52,8 @@ type Window struct {
 		of *dom.Document
 	}
 	perf    *performance
-	local   *storage
-	session *storage
+	local   *storageArea
+	session *storageArea
 	name    string
 	status  string
 	opener  idl.Any
@@ -95,7 +95,7 @@ func newWindow(p *Page) *Window {
 	w.screen = &screen{w}
 	w.perf = &performance{}
 	w.perf.init(w, w.perf)
-	w.local, w.session = &storage{w: w}, &storage{w: w}
+	w.local, w.session = &storageArea{w: w}, &storageArea{w: w, session: true}
 	return w
 }
 
@@ -198,13 +198,11 @@ func (w *Window) IsSecureContext() bool {
 	}
 	return false
 }
-func (w *Window) CrossOriginIsolated() bool   { return false }
-func (w *Window) SessionStorage() api.Storage { return w.session }
-func (w *Window) LocalStorage() api.Storage   { return w.local }
-func (w *Window) Close() error                { return nil }
-func (w *Window) Stop() error                 { w.doc.abort(); return nil }
-func (w *Window) Focus() error                { return nil }
-func (w *Window) Blur() error                 { return nil }
+func (w *Window) CrossOriginIsolated() bool { return false }
+func (w *Window) Close() error              { return nil }
+func (w *Window) Stop() error               { w.doc.abort(); return nil }
+func (w *Window) Focus() error              { return nil }
+func (w *Window) Blur() error               { return nil }
 
 // Open tells the host about a new window as a navigation. There is only one
 // window, so the page gets null, as from a popup blocker.
@@ -630,56 +628,6 @@ func (h *history) Go(d int32) error {
 }
 func (h *history) Back() error    { return h.Go(-1) }
 func (h *history) Forward() error { return h.Go(1) }
-
-// storage is localStorage or sessionStorage, in memory.
-type storage struct {
-	w    *Window
-	keys []string
-	m    map[string]string
-	size int
-}
-
-func (*storage) IDLName() string  { return "Storage" }
-func (s *storage) Length() uint32 { return uint32(len(s.m)) }
-func (s *storage) Key(i uint32) (*string, error) {
-	if int64(i) < int64(len(s.keys)) {
-		return &s.keys[i], nil
-	}
-	return nil, nil
-}
-func (s *storage) GetItem(k string) (*string, error) {
-	v, ok := s.m[k]
-	return value(v, ok)
-}
-func (s *storage) SetItem(k, v string) error {
-	old, ok := s.m[k]
-	size := s.size + len(v) - len(old)
-	if !ok {
-		size += len(k)
-	}
-	if size > maxStorage {
-		return idl.NewDOMException("QuotaExceededError", "the storage is full")
-	}
-	if s.m == nil {
-		s.m = map[string]string{}
-	}
-	if !ok {
-		s.keys = append(s.keys, k)
-	}
-	s.m[k], s.size = v, size
-	return nil
-}
-func (s *storage) RemoveItem(k string) error {
-	if v, ok := s.m[k]; ok {
-		s.size -= len(k) + len(v)
-		delete(s.m, k)
-		s.keys = without(s.keys, k)
-	}
-	return nil
-}
-func (s *storage) Clear() error                  { s.m, s.keys, s.size = nil, nil, 0; return nil }
-func (s *storage) SupportedNames() []string      { return s.keys }
-func (s *storage) SupportsName(name string) bool { _, ok := s.m[name]; return ok }
 
 // installNamed puts the named properties of the window, such as elements with
 // an id, behind Window.prototype.

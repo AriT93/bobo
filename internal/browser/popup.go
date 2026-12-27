@@ -1,8 +1,9 @@
 package browser
 
 import (
-	"strings"
 	"sync"
+
+	"github.com/AriT93/bobo/internal/engine"
 
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
@@ -220,23 +221,4 @@ func (b *Browser) attachPopup(id target.ID) {
 	b.emit(Event{Kind: EventPopupOpened, TabID: p.tabID, Session: p})
 }
 
-// appScheme reports whether raw navigates outside the browser: anything but
-// http(s), data, about, and the browser's own schemes.
-func appScheme(raw string) bool {
-	i := strings.IndexByte(raw, ':')
-	if i <= 0 {
-		return false
-	}
-	scheme := strings.ToLower(raw[:i])
-	for j, r := range scheme {
-		if !(r >= 'a' && r <= 'z' || j > 0 && (r >= '0' && r <= '9' || r == '+' || r == '-' || r == '.')) {
-			return false
-		}
-	}
-	switch scheme {
-	case "http", "https", "data", "about", "blob", "javascript", "file", "filesystem",
-		"chrome", "chrome-error", "chrome-extension", "chrome-untrusted", "devtools", "ws", "wss":
-		return false
-	}
-	return true
-}
+func appScheme(raw string) bool { return engine.AppScheme(raw) }
