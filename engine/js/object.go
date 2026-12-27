@@ -399,6 +399,9 @@ func (rl *Realm) invoke(f func(*Call) (Value, error), c *Call) (res raw) {
 		r.pop()
 	}()
 	v, err := f(c)
+	if r.broken {
+		panic(ErrBroken) // Contain caught it
+	}
 	if r.Interrupted() {
 		err = ErrInterrupted // the host may have dropped it
 	}
