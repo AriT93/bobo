@@ -90,7 +90,7 @@ func TestLocalAccessAllowlist(t *testing.T) {
 func TestClientHintsNeverHeadless(t *testing.T) {
 	srv := idptest.Headers()
 	defer srv.Close()
-	b, _ := newEventBrowser(t)
+	b := newTestBrowser(t)
 	p, err := b.Load(context.Background(), srv.URL, 10*time.Second, 0)
 	if err != nil {
 		t.Fatal(err)

@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"os"
+
 	"strings"
 	"sync"
 	"testing"
@@ -47,14 +47,11 @@ func (a *authCalls) handler(answers ...AuthResponse) AuthHandler {
 	}
 }
 
-func TestBasicAuthProvidedCredentialsLoadPage(t *testing.T) {
+func testBasicAuthProvidedCredentialsLoadPage(t *testing.T, open sessionFactory) {
 	srv := authServer()
 	defer srv.Close()
-	b := newTestBrowser(t)
 	var ac authCalls
-	if err := b.SetAuthHandler(ac.handler(AuthResponse{Username: authUser, Password: authPass})); err != nil {
-		t.Fatal(err)
-	}
+	b := open(t, Options{Auth: ac.handler(AuthResponse{Username: authUser, Password: authPass})})
 	p, err := b.Load(context.Background(), srv.URL, 20*time.Second, 100*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
@@ -76,14 +73,11 @@ func TestBasicAuthProvidedCredentialsLoadPage(t *testing.T) {
 	}
 }
 
-func TestBasicAuthCancelShowsChallengePage(t *testing.T) {
+func testBasicAuthCancelShowsChallengePage(t *testing.T, open sessionFactory) {
 	srv := authServer()
 	defer srv.Close()
-	b := newTestBrowser(t)
 	var ac authCalls
-	if err := b.SetAuthHandler(ac.handler(AuthResponse{Cancel: true})); err != nil {
-		t.Fatal(err)
-	}
+	b := open(t, Options{Auth: ac.handler(AuthResponse{Cancel: true})})
 	p, err := b.Load(context.Background(), srv.URL, 20*time.Second, 100*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
@@ -95,17 +89,13 @@ func TestBasicAuthCancelShowsChallengePage(t *testing.T) {
 
 // Wrong credentials must not loop: the handler is asked again with Retry set,
 // the bad answer is not cached, and a good one then succeeds.
-func TestBasicAuthRejectedCredentialsRetry(t *testing.T) {
+func testBasicAuthRejectedCredentialsRetry(t *testing.T, open sessionFactory) {
 	srv := authServer()
 	defer srv.Close()
-	b := newTestBrowser(t)
 	var ac authCalls
-	err := b.SetAuthHandler(ac.handler(
+	b := open(t, Options{Auth: ac.handler(
 		AuthResponse{Username: authUser, Password: "wrong"},
-		AuthResponse{Username: authUser, Password: authPass}))
-	if err != nil {
-		t.Fatal(err)
-	}
+		AuthResponse{Username: authUser, Password: authPass})})
 	p, err := b.Load(context.Background(), srv.URL, 20*time.Second, 100*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
@@ -119,17 +109,13 @@ func TestBasicAuthRejectedCredentialsRetry(t *testing.T) {
 }
 
 // Time at the prompt must not count against the load timeout.
-func TestBasicAuthPromptDoesNotConsumeTimeout(t *testing.T) {
+func testBasicAuthPromptDoesNotConsumeTimeout(t *testing.T, open sessionFactory) {
 	srv := authServer()
 	defer srv.Close()
-	b := newTestBrowser(t)
-	err := b.SetAuthHandler(func(context.Context, AuthChallenge) AuthResponse {
+	b := open(t, Options{Auth: func(context.Context, AuthChallenge) AuthResponse {
 		time.Sleep(2500 * time.Millisecond) // user typing
 		return AuthResponse{Username: authUser, Password: authPass}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	}})
 	p, err := b.Load(context.Background(), srv.URL, 2*time.Second, 100*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
@@ -139,22 +125,12 @@ func TestBasicAuthPromptDoesNotConsumeTimeout(t *testing.T) {
 	}
 }
 
-func TestBasicAuthPasswordNotLogged(t *testing.T) {
+func testBasicAuthPasswordNotLogged(t *testing.T, open sessionFactory) {
 	srv := authServer()
 	defer srv.Close()
-	probe := newTestBrowser(t)
-	probe.Close()
-	path := testChrome(t)
 	logs := &lockedBuf{}
-	b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, Log: logs})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer b.Close()
 	var ac authCalls
-	if err := b.SetAuthHandler(ac.handler(AuthResponse{Username: authUser, Password: authPass})); err != nil {
-		t.Fatal(err)
-	}
+	b := open(t, Options{Log: logs, Auth: ac.handler(AuthResponse{Username: authUser, Password: authPass})})
 	if _, err := b.Load(context.Background(), srv.URL, 20*time.Second, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +142,7 @@ func TestBasicAuthPasswordNotLogged(t *testing.T) {
 // A page on origin A that embeds resources from origin B demanding basic
 // auth must not be able to raise a prompt: the challenge is cancelled, the
 // handler is never asked, and the block is reported (#28).
-func TestBasicAuthCrossOriginSubresourcesAreBlocked(t *testing.T) {
+func testBasicAuthCrossOriginSubresourcesAreBlocked(t *testing.T, open sessionFactory) {
 	var mu sync.Mutex
 	var gotCreds bool
 	hits := 0
@@ -186,14 +162,10 @@ func TestBasicAuthCrossOriginSubresourcesAreBlocked(t *testing.T) {
 <iframe src="` + other.URL + `/frame"></iframe></body></html>`)
 	defer top.Close()
 
-	b := newTestBrowser(t)
 	var ac authCalls
 	var bmu sync.Mutex
 	var blocked []AuthChallenge
-	b.OnAuthBlocked(func(c AuthChallenge) { bmu.Lock(); blocked = append(blocked, c); bmu.Unlock() })
-	if err := b.SetAuthHandler(ac.handler(AuthResponse{Username: authUser, Password: authPass})); err != nil {
-		t.Fatal(err)
-	}
+	b := open(t, Options{LocalAccess: []string{top.URL}, Auth: ac.handler(AuthResponse{Username: authUser, Password: authPass}), AuthBlocked: func(c AuthChallenge) { bmu.Lock(); blocked = append(blocked, c); bmu.Unlock() }})
 	p, err := b.Load(context.Background(), top.URL, 20*time.Second, 500*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)

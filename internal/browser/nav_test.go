@@ -84,10 +84,10 @@ func TestWaitNavigationHonorsCancel(t *testing.T) {
 
 // A load cancelled while the page is still settling must report the
 // cancellation, not capture the DOM and succeed (#14).
-func TestLoadCancelledDuringSettleDoesNotCapture(t *testing.T) {
+func testLoadCancelledDuringSettleDoesNotCapture(t *testing.T, open sessionFactory) {
 	srv := htmlServer(`<body><div id="root"></div><script>setInterval(function(){document.body.appendChild(document.createElement("p")).textContent="tick"},50)</script></body>`)
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { time.Sleep(700 * time.Millisecond); cancel() }()
@@ -112,7 +112,7 @@ func TestLoadCancelledDuringSettleDoesNotCapture(t *testing.T) {
 // A load cancelled while Chrome is still waiting for the response must not
 // leave that navigation running into the next load of the same URL, even
 // when the server never answers (#184).
-func TestLoadCancelledDuringNavigateThenReload(t *testing.T) {
+func testLoadCancelledDuringNavigateThenReload(t *testing.T, open sessionFactory) {
 	arrived := make(chan struct{}, 1)
 	release := make(chan struct{})
 	var held atomic.Bool
@@ -129,7 +129,7 @@ func TestLoadCancelledDuringNavigateThenReload(t *testing.T) {
 	}))
 	defer srv.Close()
 	defer close(release)
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { <-arrived; cancel() }()

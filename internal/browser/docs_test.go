@@ -34,10 +34,10 @@ func docServer() *httptest.Server {
 	return httptest.NewServer(mux)
 }
 
-func TestRemoteDocuments(t *testing.T) {
+func testRemoteDocuments(t *testing.T, open sessionFactory) {
 	srv := docServer()
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	load := func(path string) *Page {
 		t.Helper()
 		p, err := b.Load(context.Background(), srv.URL+path, 15*time.Second, 100*time.Millisecond)

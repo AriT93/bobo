@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -51,7 +52,7 @@ func newTestBrowser(t *testing.T) *Browser {
 	return b
 }
 
-func TestFormFieldsFillSubmit(t *testing.T) {
+func testFormFieldsFillSubmit(t *testing.T, open sessionFactory) {
 	var mu sync.Mutex
 	var got string
 	var enter bool
@@ -78,7 +79,7 @@ func TestFormFieldsFillSubmit(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	ctx := context.Background()
 	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 200*time.Millisecond); err != nil {
 		t.Fatal(err)
@@ -129,7 +130,11 @@ func TestFormFieldsFillSubmit(t *testing.T) {
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		title, _ := chromedp.Run(b.tab, chromedp.Title())
+		page, err := b.Capture(ctx, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		title := page.Title
 		if title == "done" {
 			break
 		}
@@ -178,7 +183,7 @@ type errString string
 
 func (e errString) Error() string { return string(e) }
 
-func TestSnapshotAfterSubmitNavigation(t *testing.T) {
+func testSnapshotAfterSubmitNavigation(t *testing.T, open sessionFactory) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -192,7 +197,7 @@ func TestSnapshotAfterSubmitNavigation(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	ctx := context.Background()
 	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 200*time.Millisecond); err != nil {
 		t.Fatal(err)
@@ -371,7 +376,7 @@ func TestFillFieldNavigationDuringFill(t *testing.T) {
 
 // A form POST whose response takes seconds must not be mistaken for a
 // non-navigating form: Snapshot has to wait for the result page.
-func TestSnapshotWaitsForSlowSubmission(t *testing.T) {
+func testSnapshotWaitsForSlowSubmission(t *testing.T, open sessionFactory) {
 	const delay = 3 * time.Second
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -386,7 +391,7 @@ func TestSnapshotWaitsForSlowSubmission(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	ctx := context.Background()
 	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 200*time.Millisecond); err != nil {
 		t.Fatal(err)
@@ -409,10 +414,10 @@ func TestSnapshotWaitsForSlowSubmission(t *testing.T) {
 
 // A form handled by script (no navigation) still returns after the bounded
 // wait instead of hanging until the timeout.
-func TestSnapshotNonNavigatingFormFallsBack(t *testing.T) {
+func testSnapshotNonNavigatingFormFallsBack(t *testing.T, open sessionFactory) {
 	srv := htmlServer(`<form onsubmit="event.preventDefault(); document.title='ajax'"><input id="u" name="u"><button>Go</button></form>`)
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	ctx := context.Background()
 	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 200*time.Millisecond); err != nil {
 		t.Fatal(err)
@@ -477,13 +482,13 @@ func TestSubmitClearsStaleMarker(t *testing.T) {
 	}
 }
 
-func TestInteractiveControls(t *testing.T) {
+func testInteractiveControls(t *testing.T, open sessionFactory) {
 	srv := htmlServer(`<form onsubmit="event.preventDefault();document.title='submitted'">
  <textarea id="text">initial</textarea><select id="choice"><option value="a">A</option><option value="b">B</option></select>
  <input id="check" type="checkbox"><input id="pw" type="password" value="never-export-this"><button id="go">Go</button>
- </form><script>window.events=[];document.addEventListener('input',e=>events.push(e.target.id));document.addEventListener('change',e=>events.push(e.target.id));</script>`)
+ </form><script>window.events=[];document.addEventListener('input',e=>events.push(e.target.id));document.addEventListener('change',e=>events.push(e.target.id));document.addEventListener('input',()=>document.title=JSON.stringify([document.querySelector('#text').value,document.querySelector('#choice').value,document.querySelector('#check').checked,events.includes('text'),events.includes('choice')]));</script>`)
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	ctx := context.Background()
 	page, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond)
 	if err != nil {
@@ -512,13 +517,12 @@ func TestInteractiveControls(t *testing.T) {
 	if err := b.Activate(ctx, fields["check"], nil); err != nil {
 		t.Fatal(err)
 	}
-	got, err := chromedp.Run(b.tab, chromedp.Evaluate[string](`JSON.stringify([document.querySelector('#text').value,document.querySelector('#choice').value,document.querySelector('#check').checked,events.includes('text'),events.includes('choice')])`))
-	if err != nil || got != `["two\nlines","b",true,true,true]` {
-		t.Fatalf("state=%s err=%v", got, err)
-	}
 	page, err = b.Snapshot(ctx, 10*time.Second, 100*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if page.Title != `["two\nlines","b",true,true,true]` {
+		t.Fatalf("state=%s", page.Title)
 	}
 	for _, want := range []string{`<option value="b" selected="">`, `id="check" type="checkbox" data-bobo-id="3" checked=""`, ">two\nlines</textarea>"} {
 		if !strings.Contains(page.HTML, want) {
@@ -539,7 +543,15 @@ func TestInteractiveControls(t *testing.T) {
 
 // Reloads and cross-origin navigation reuse selectors, but must not reuse
 // the authority to submit. Cover both submit-button and no-button forms.
-func TestSubmitRefusesReplacedDocument(t *testing.T) {
+func actionCount(ctx context.Context, b testSession) (int, error) {
+	p, err := b.Capture(ctx, 0)
+	if err != nil || p.Title == "" {
+		return 0, err
+	}
+	return strconv.Atoi(p.Title)
+}
+
+func testSubmitRefusesReplacedDocument(t *testing.T, open sessionFactory) {
 	for _, button := range []bool{false, true} {
 		for _, crossOrigin := range []bool{false, true} {
 			name := "no-button"
@@ -552,9 +564,9 @@ func TestSubmitRefusesReplacedDocument(t *testing.T) {
 				name += "/same-origin"
 			}
 			t.Run(name, func(t *testing.T) {
-				markup := `<form onsubmit="event.preventDefault();window.actions++"><input id="q">`
+				markup := `<form onsubmit="event.preventDefault();document.title=String(++window.actions)"><input id="q">`
 				if button {
-					markup += `<button onclick="window.actions++">Go</button>`
+					markup += `<button onclick="document.title=String(++window.actions)">Go</button>`
 				}
 				markup += `</form><script>window.actions=0</script>`
 				a := htmlServer(markup)
@@ -565,7 +577,7 @@ func TestSubmitRefusesReplacedDocument(t *testing.T) {
 					defer other.Close()
 					dest = other.URL
 				}
-				b := newTestBrowser(t)
+				b := open(t, Options{})
 				ctx := context.Background()
 				if _, err := b.Load(ctx, a.URL, 20*time.Second, 100*time.Millisecond); err != nil {
 					t.Fatal(err)
@@ -584,7 +596,7 @@ func TestSubmitRefusesReplacedDocument(t *testing.T) {
 				if err := b.Submit(ctx, f.Origin, f); !errors.Is(err, ErrFillAborted) {
 					t.Fatalf("stale Submit=%v", err)
 				}
-				actions, err := chromedp.Run(b.tab, chromedp.Evaluate[int](`window.actions`))
+				actions, err := actionCount(ctx, b)
 				if err != nil || actions != 0 {
 					t.Fatalf("replacement document was acted on: actions=%d err=%v", actions, err)
 				}
@@ -597,7 +609,7 @@ func TestSubmitRefusesReplacedDocument(t *testing.T) {
 				if err := b.Submit(ctx, f.Origin, f); err != nil {
 					t.Fatal(err)
 				}
-				actions, err = chromedp.Run(b.tab, chromedp.Evaluate[int](`window.actions`))
+				actions, err = actionCount(ctx, b)
 				if err != nil || actions == 0 {
 					t.Fatalf("fresh Submit did not act: %d %v", actions, err)
 				}
@@ -605,10 +617,10 @@ func TestSubmitRefusesReplacedDocument(t *testing.T) {
 		}
 	}
 }
-func TestSubmitRefusesInvalidIdentity(t *testing.T) {
-	srv := htmlServer(`<input id="q" onkeydown="window.actions++"><script>window.actions=0</script>`)
+func testSubmitRefusesInvalidIdentity(t *testing.T, open sessionFactory) {
+	srv := htmlServer(`<input id="q" onkeydown="document.title=String(++window.actions)"><script>window.actions=0</script>`)
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	ctx := context.Background()
 	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
@@ -627,25 +639,25 @@ func TestSubmitRefusesInvalidIdentity(t *testing.T) {
 	if err := b.Submit(ctx, "https://other.example", fields[0]); !errors.Is(err, ErrFillAborted) {
 		t.Fatalf("caller origin ignored: %v", err)
 	}
-	actions, err := chromedp.Run(b.tab, chromedp.Evaluate[int](`window.actions`))
+	actions, err := actionCount(ctx, b)
 	if err != nil || actions != 0 {
 		t.Fatalf("invalid identity dispatched Enter: %d %v", actions, err)
 	}
 	if err := b.Submit(ctx, fields[0].Origin, fields[0]); err != nil {
 		t.Fatal(err)
 	}
-	actions, err = chromedp.Run(b.tab, chromedp.Evaluate[int](`window.actions`))
+	actions, err = actionCount(ctx, b)
 	if err != nil || actions != 1 {
 		t.Fatalf("fresh identity did not dispatch Enter: %d %v", actions, err)
 	}
 }
 
-func TestFieldLabelsSkipControlText(t *testing.T) {
+func testFieldLabelsSkipControlText(t *testing.T, open sessionFactory) {
 	srv := htmlServer(`<form><label>Lang <select name="lang"><option value="en">en</option><option value="de">Deutsch</option></select></label>
  <label>Note <textarea name="note">draft text</textarea></label>
  <label>Search <input name="q"></label></form>`)
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	page, err := b.Load(context.Background(), srv.URL, 20*time.Second, 100*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)

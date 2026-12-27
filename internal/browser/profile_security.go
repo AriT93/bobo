@@ -2,6 +2,7 @@ package browser
 
 import (
 	"fmt"
+
 	"github.com/AriT93/bobo/internal/profile"
 )
 

@@ -3,13 +3,12 @@ package browser
 import (
 	"context"
 	"errors"
-	"os"
+
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/AriT93/bobo/internal/chrometest"
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/idptest"
 )
@@ -49,17 +48,13 @@ func (l *eventLog) wait(t *testing.T, k engine.EventKind) Event {
 	return Event{}
 }
 
-func newEventBrowser(t *testing.T) (*Browser, *eventLog) {
+func newEventBrowser(t *testing.T, open sessionFactory) (testSession, *eventLog) {
 	t.Helper()
-	path := testChrome(t)
 	log := &eventLog{}
-	b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, OnEvent: log.add})
-	chrometest.RequireStarted(t, err)
-	t.Cleanup(b.Close)
-	return b, log
+	return open(t, Options{OnEvent: log.add}), log
 }
 
-func clickButton(t *testing.T, b *Browser, label string) {
+func clickButton(t *testing.T, b engine.Forms, label string) {
 	t.Helper()
 	ctx := context.Background()
 	fields, err := b.FormFields(ctx)
@@ -77,10 +72,10 @@ func clickButton(t *testing.T, b *Browser, label string) {
 	t.Fatalf("no button %q in %+v", label, fields)
 }
 
-func TestPopupFollowedAndClosed(t *testing.T) {
+func testPopupFollowedAndClosed(t *testing.T, open sessionFactory) {
 	idp := idptest.New()
 	defer idp.Close()
-	b, log := newEventBrowser(t)
+	b, log := newEventBrowser(t, open)
 	ctx := context.Background()
 	if _, err := b.Load(ctx, idp.URL+"/login", 10*time.Second, 0); err != nil {
 		t.Fatal(err)
@@ -136,10 +131,10 @@ func TestPopupFollowedAndClosed(t *testing.T) {
 }
 
 // A popup that a page opens by itself on load is not followed.
-func TestPopupOnLoadIgnored(t *testing.T) {
+func testPopupOnLoadIgnored(t *testing.T, open sessionFactory) {
 	idp := idptest.New()
 	defer idp.Close()
-	b, log := newEventBrowser(t)
+	b, log := newEventBrowser(t, open)
 	p, err := b.Load(context.Background(), idp.URL+"/ad", 10*time.Second, 300*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
@@ -153,10 +148,10 @@ func TestPopupOnLoadIgnored(t *testing.T) {
 	}
 }
 
-func TestNestedPopupReported(t *testing.T) {
+func testNestedPopupReported(t *testing.T, open sessionFactory) {
 	idp := idptest.New()
 	defer idp.Close()
-	b, log := newEventBrowser(t)
+	b, log := newEventBrowser(t, open)
 	ctx := context.Background()
 	if _, err := b.Load(ctx, idp.URL+"/nest", 10*time.Second, 0); err != nil {
 		t.Fatal(err)
@@ -172,10 +167,10 @@ func TestNestedPopupReported(t *testing.T) {
 	}
 }
 
-func TestWaitChangeNavigatesAfterApproval(t *testing.T) {
+func testWaitChangeNavigatesAfterApproval(t *testing.T, open sessionFactory) {
 	idp := idptest.New()
 	defer idp.Close()
-	b, _ := newEventBrowser(t)
+	b, _ := newEventBrowser(t, open)
 	ctx := context.Background()
 	if _, err := b.Load(ctx, idp.URL+"/push", 10*time.Second, 0); err != nil {
 		t.Fatal(err)
@@ -193,10 +188,10 @@ func TestWaitChangeNavigatesAfterApproval(t *testing.T) {
 	}
 }
 
-func TestWaitChangeSeesNumberChallenge(t *testing.T) {
+func testWaitChangeSeesNumberChallenge(t *testing.T, open sessionFactory) {
 	idp := idptest.New()
 	defer idp.Close()
-	b, _ := newEventBrowser(t)
+	b, _ := newEventBrowser(t, open)
 	ctx := context.Background()
 	if _, err := b.Load(ctx, idp.URL+"/number", 10*time.Second, 0); err != nil {
 		t.Fatal(err)
@@ -216,10 +211,10 @@ func TestWaitChangeSeesNumberChallenge(t *testing.T) {
 	}
 }
 
-func TestWaitNavigationTimesOut(t *testing.T) {
+func testWaitNavigationTimesOut(t *testing.T, open sessionFactory) {
 	idp := idptest.New()
 	defer idp.Close()
-	b, _ := newEventBrowser(t)
+	b, _ := newEventBrowser(t, open)
 	ctx := context.Background()
 	if _, err := b.Load(ctx, idp.URL+"/done", 10*time.Second, 0); err != nil {
 		t.Fatal(err)
@@ -231,10 +226,10 @@ func TestWaitNavigationTimesOut(t *testing.T) {
 	}
 }
 
-func TestAppLinkReported(t *testing.T) {
+func testAppLinkReported(t *testing.T, open sessionFactory) {
 	idp := idptest.New()
 	defer idp.Close()
-	b, log := newEventBrowser(t)
+	b, log := newEventBrowser(t, open)
 	start := time.Now()
 	p, err := b.Load(context.Background(), idp.URL+"/fastpass", 10*time.Second, 2*time.Second)
 	if err != nil {
