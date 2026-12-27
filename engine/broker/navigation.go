@@ -4,13 +4,10 @@ import (
 	"encoding/json"
 	"io"
 	"regexp"
-	"strings"
+	"sync"
 	"time"
-	"unicode"
 
 	"github.com/AriT93/bobo/engine/ipc"
-	"github.com/AriT93/bobo/engine/url"
-	"github.com/AriT93/bobo/internal/engine"
 )
 
 // The content types of the three encodings of a form, as engine/web writes
@@ -34,21 +31,16 @@ func checkNavigation(n ipc.Navigation) error {
 	return nil
 }
 
-// navigate resolves a checked navigation and hands it on.
+// navigate hands a checked navigation on. That of a document in a frame is up to
+// the group.
 func (p *Page) navigate(n ipc.Navigation) {
-	u, err := url.Parse(n.URL, p.url)
-	if err != nil || len(u.Href()) > ipc.MaxNavigationURL {
+	if p.main() != p {
+		if !n.TooLarge {
+			p.frame.g.navigate(p, ipc.FrameNavigation{Frame: p.frame.id, Navigation: n}, nil)
+		}
 		return
 	}
-	if u.Protocol() != "http:" && u.Protocol() != "https:" {
-		if n.Method != "GET" || !engine.AppScheme(n.URL) || strings.IndexFunc(n.URL, unicode.IsControl) >= 0 {
-			return
-		}
-	}
-	n.URL = u.Href()
-	if p.b.config.OnNavigate != nil {
-		p.b.config.OnNavigate(p, n)
-	}
+	p.wish(p, n)
 }
 
 // postNavigation takes a form that is too long for an event. A process sends
@@ -83,20 +75,27 @@ func (p *Page) postNavigation(params json.RawMessage, body io.Reader) error {
 	return nil
 }
 
-// bucket bounds how often something happens: 20 times each second after a
-// burst of 100.
+// bucket bounds how often something happens: rate times each second after a
+// burst. The zero value is for 20 after 100.
 type bucket struct {
-	used float64
-	at   time.Time
+	mu          sync.Mutex
+	rate, burst float64
+	used        float64
+	at          time.Time
 }
 
 func (b *bucket) take() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.burst == 0 {
+		b.rate, b.burst = 20, 100
+	}
 	now := time.Now()
 	if !b.at.IsZero() {
-		b.used = max(b.used-now.Sub(b.at).Seconds()*20, 0)
+		b.used = max(b.used-now.Sub(b.at).Seconds()*b.rate, 0)
 	}
 	b.at = now
-	if b.used >= 100 {
+	if b.used >= b.burst {
 		return false
 	}
 	b.used++

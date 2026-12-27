@@ -33,6 +33,14 @@ func (t *target) init(w *Window, self any) {
 
 func (*target) IDLName() string { return "EventTarget" }
 
+// JSRealm is the realm that the object belongs to.
+func (t *target) JSRealm() *js.Realm {
+	if t.w == nil {
+		return nil
+	}
+	return t.w.rl
+}
+
 func (t *target) TraceJS(to idl.Trace) { t.own.TraceJS(to) }
 
 // object is the wrapped object of a target.
@@ -491,7 +499,7 @@ func (h *handler) TraceJS(dom.Trace) {}
 
 // attributeHandler follows a change of an attribute such as onclick.
 func (w *Window) attributeHandler(n *dom.Node, name string, value *string) {
-	if !handlerNames[name] {
+	if !handlerNames[name] || w.silent() && value != nil {
 		return
 	}
 	t := w.obj(n).(targeter).events().handlerTarget(name)

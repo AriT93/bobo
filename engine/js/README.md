@@ -126,6 +126,12 @@ recovers panics. It keeps such code from hiding a failure of the engine.
 wrapper of a Go object, such as a window. After `Release` a realm lives as long
 as a script holds any function or wrapper from it. Host code can ask `Alive`.
 
+`SetOuter` and `Direct` make an object of the host's choice, such as a proxy, stand
+for the global object of one realm after another. That is what a WindowProxy needs.
+Scripts of such a realm get it as `this` at the top and wherever a host function
+returns the window. `Runtime.Caller` tells the realm of the script that called, as
+for the source of a message.
+
 ## Errors
 
 A Go error returned from a host function is thrown. `Error` gives the native
@@ -219,12 +225,13 @@ on the stack.
   advance. The module map uses the URL without the type attribute.
 - Scripts have no line offset, so inline scripts report lines from 1.
 - A global object cannot have indexed or named properties itself (an object in its
-  prototype chain can, with `WritableNames`), and it is not a
-  WindowProxy that outlives a navigation.
+  prototype chain can, with `WritableNames`).
+- In a realm with an outer object, `this` in a sloppy function called without a
+  receiver is the global object itself, and also at the top of a script after
+  `ForbidEval`. It is not `===` to `window` then.
 - With `OverrideBuiltins` an own property that was defined before the name
   existed still wins.
 - `SharedArrayBuffer` exists. A host that is not cross-origin isolated should
   delete it.
 - A host function called by a script of another realm runs in its own realm.
-  The caller's realm is not available.
 - 64-bit platforms only.

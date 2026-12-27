@@ -153,7 +153,7 @@ func TestNavigation(t *testing.T) {
 	s := serve(t, nil, map[string]string{"/": `<form method=post action=/post><input name=a value="1 2"></form><script>location = "/next?x"; location.href = "file:///etc"; document.forms[0].submit()</script>`})
 	b, _ := newBroker(t, "content", Limits{})
 	c := make(chan ipc.Navigation, 10)
-	b.config.OnNavigate = func(_ *Page, n ipc.Navigation) { c <- n }
+	b.config.OnNavigate = func(_, _ *Page, n ipc.Navigation) { c <- n }
 	p := open(t, b, s.URL+"/")
 	settle(t, p, time.Minute)
 	if n := <-c; n.URL != s.URL+"/next?x" || n.Method != "GET" {

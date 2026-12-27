@@ -3,10 +3,12 @@ package web
 import (
 	"context"
 	"encoding/base64"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/AriT93/bobo/engine/csp"
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/url"
@@ -61,9 +63,22 @@ type Window struct {
 	perf    *performance
 	local   *storageArea
 	session *storageArea
-	name    string
 	status  string
-	opener  idl.Any
+	opener  idl.Any // that a script set, or unset
+	opened  bool    // opener counts
+
+	// About the frame. See frames.go.
+	frame    *Frame
+	gone     bool // another document came, or the frame went away
+	origin   string
+	self     string
+	insecure bool
+	srcdoc   bool
+	flags    csp.Sandbox
+	names    *windowNames
+	framed   int // frames that there have been
+	kids     children
+	lazies   []func() // frames that load after the load event
 
 	frames  map[uint32]api.FrameRequestCallback
 	frameID uint32
@@ -91,7 +106,7 @@ type Window struct {
 }
 
 func newWindow(p *Page) *Window {
-	w := &Window{page: p, host: p.opt.Host, start: time.Now(), frames: map[uint32]api.FrameRequestCallback{}, ctx: context.Background()}
+	w := &Window{page: p, host: p.opt.Host, frame: &Frame{all: p.all}, start: time.Now(), frames: map[uint32]api.FrameRequestCallback{}, ctx: context.Background()}
 	w.init(w, w)
 	w.reactions.w = w
 	w.registry = newRegistry(w)
@@ -118,6 +133,9 @@ func (w *Window) TraceJS(t idl.Trace) {
 	if w.selection != nil {
 		t.Keep(w.selection)
 	}
+	if o, ok := w.opener.(idl.Object); ok && w.opened {
+		t.Keep(o)
+	}
 }
 
 func (w *Window) statics() map[string]any {
@@ -137,11 +155,7 @@ func (w *Window) statics() map[string]any {
 func (w *Window) Window() api.Window                        { return w }
 func (w *Window) Self() api.Window                          { return w }
 func (w *Window) Frames() api.Window                        { return w }
-func (w *Window) Top() api.Window                           { return w }
-func (w *Window) Parent() api.Window                        { return w }
 func (w *Window) Document() api.Document                    { return w.doc }
-func (w *Window) Name() string                              { return w.name }
-func (w *Window) SetName(v string) error                    { w.name = v; return nil }
 func (w *Window) Location() api.Location                    { return w.location }
 func (w *Window) History() api.History                      { return w.history }
 func (w *Window) Navigator() api.Navigator                  { return w.navigator }
@@ -155,11 +169,6 @@ func (w *Window) Statusbar() api.BarProp                    { return &bar{} }
 func (w *Window) Toolbar() api.BarProp                      { return &bar{} }
 func (w *Window) Status() string                            { return w.status }
 func (w *Window) SetStatus(v string) error                  { w.status = v; return nil }
-func (w *Window) Closed() bool                              { return false }
-func (w *Window) Length() uint32                            { return 0 }
-func (w *Window) Opener() idl.Any                           { return w.opener }
-func (w *Window) SetOpener(v idl.Any) error                 { w.opener = v; return nil }
-func (w *Window) FrameElement() api.Element                 { return nil }
 func (w *Window) Event() any {
 	if w.event == nil {
 		return idl.Undefined{}
@@ -168,6 +177,9 @@ func (w *Window) Event() any {
 }
 func (w *Window) Performance() api.Performance { return w.perf }
 func (w *Window) Origin() string {
+	if w.origin != "" {
+		return w.origin
+	}
 	if u, err := url.Parse(w.doc.n.Info.URL, nil); err == nil {
 		return u.Origin()
 	}
@@ -192,6 +204,9 @@ func (w *Window) secureAsDocument() error {
 
 // IsSecureContext is true for https and for the machine itself.
 func (w *Window) IsSecureContext() bool {
+	if w.insecure {
+		return false
+	}
 	u, err := url.Parse(w.doc.n.Info.URL, nil)
 	if err != nil {
 		return false
@@ -206,27 +221,15 @@ func (w *Window) IsSecureContext() bool {
 	return false
 }
 func (w *Window) CrossOriginIsolated() bool { return false }
-func (w *Window) Close() error              { return nil }
 func (w *Window) Stop() error               { w.doc.abort(); return nil }
 func (w *Window) Focus() error              { return nil }
 func (w *Window) Blur() error               { return nil }
 
-// Open tells the host about a new window as a navigation. There is only one
-// window, so the page gets null, as from a popup blocker.
-func (w *Window) Open(ref, target, features string) (api.Window, error) {
-	u, err := w.resolve(w.doc.n, ref)
-	if err != nil {
-		return nil, syntaxError("%q is not a URL", ref)
-	}
-	switch lower(target) {
-	case "_self", "_top", "_parent":
-		w.navigate(Navigation{URL: u.Href(), Method: "GET"})
-		return w, nil
-	}
-	return nil, nil
-}
 func (w *Window) Alert() error { return nil }
 func (w *Window) Alert2(message string) error {
+	if w.flags&csp.SandboxModals != 0 {
+		return nil
+	}
 	w.host.Console("info", "alert: "+js.USVString(message))
 	return nil
 }
@@ -305,7 +308,12 @@ func (w *Window) setTimer(handler any, ms int32, repeat bool, args []idl.Any) (i
 			return err
 		}
 	}
+	var id js.TimerID
 	id, err := w.loop.SetTimer(time.Duration(max(ms, 0))*time.Millisecond, repeat, func() error {
+		if w.gone {
+			w.loop.ClearTimer(id)
+			return nil
+		}
 		w.report(run())
 		return nil
 	})
@@ -383,11 +391,19 @@ func (w *Window) animate() error {
 	return nil
 }
 
-func (w *Window) post(f func() error) { w.loop.Post(js.SourceDOM, f) }
+// post queues a task, which does not run once the document has gone.
+func (w *Window) post(f func() error) {
+	w.loop.Post(js.SourceDOM, func() error {
+		if w.gone {
+			return nil
+		}
+		return f()
+	})
+}
 
-// navigate asks the host for another document. Changes of the fragment stay
+// goTop asks the host for another main document. Changes of the fragment stay
 // here.
-func (w *Window) navigate(n Navigation) {
+func (w *Window) goTop(n Navigation) {
 	u, err := url.Parse(n.URL, nil)
 	if err != nil {
 		return
@@ -464,23 +480,24 @@ func (l *location) Search() string   { return l.url().Search() }
 func (l *location) Hash() string     { return l.url().Hash() }
 
 func (l *location) goTo(ref string, replace bool) error {
-	u, err := l.w.resolve(l.w.doc.n, ref)
+	from := l.w.caller()
+	u, err := from.resolve(from.doc.n, ref)
 	if err != nil {
 		return syntaxError("%q is not a URL", ref)
 	}
-	l.w.navigate(Navigation{URL: u.Href(), Method: "GET", Replace: replace})
+	from.send(l.w.frame, Navigation{URL: u.Href(), Method: "GET", Replace: replace})
 	return nil
 }
 func (l *location) change(set func(*url.URL)) error {
 	u := l.url()
 	set(u)
-	l.w.navigate(Navigation{URL: u.Href(), Method: "GET"})
+	l.w.caller().send(l.w.frame, Navigation{URL: u.Href(), Method: "GET"})
 	return nil
 }
 func (l *location) Assign(v string) error  { return l.goTo(v, false) }
 func (l *location) Replace(v string) error { return l.goTo(v, true) }
 func (l *location) Reload() error {
-	l.w.host.Navigate(Navigation{URL: l.Href(), Method: "GET", Replace: true})
+	l.w.reload()
 	return nil
 }
 func (l *location) SetHref(v string) error { return l.goTo(v, false) }
@@ -501,6 +518,9 @@ func (l *location) SetHash(v string) error {
 	old := u.Hash()
 	u.SetHash(v)
 	if u.Hash() == old {
+		return nil
+	}
+	if l.w.gone {
 		return nil
 	}
 	l.w.history.fragment(u.Href(), false)
@@ -675,10 +695,30 @@ func (w *Window) installNamed() error {
 	if err := w.rl.SetPrototype(proto, v); err != nil {
 		return err
 	}
+	w.names = p
 	return w.rt.Pin(p)
 }
 
 type windowNames struct{ w *Window }
+
+// frame is a frame in the document by its number or its name.
+func (p *windowNames) frame(name string) *Frame {
+	if p.w.doc == nil || name == "" {
+		return nil
+	}
+	list := p.w.children()
+	if name[0] <= '9' {
+		if i, err := strconv.Atoi(name); err == nil && i >= 0 && i < len(list) && strconv.Itoa(i) == name {
+			return list[i]
+		}
+	}
+	for _, f := range list {
+		if f.name == name {
+			return f
+		}
+	}
+	return nil
+}
 
 func (p *windowNames) find(name string) (out []*dom.Node) {
 	if p.w.doc == nil || name == "" {
@@ -700,10 +740,16 @@ func (p *windowNames) find(name string) (out []*dom.Node) {
 
 var windowNamesClass = &js.Class{Name: "WindowProperties", Exotic: &js.Exotic{
 	HiddenNames: true, WritableNames: true,
-	Names:  func(any) []string { return nil },
-	HasKey: func(o any, name string) bool { return len(o.(*windowNames).find(name)) > 0 },
+	Names: func(any) []string { return nil },
+	HasKey: func(o any, name string) bool {
+		p := o.(*windowNames)
+		return p.frame(name) != nil || len(p.find(name)) > 0
+	},
 	Named: func(rl *js.Realm, o any, name string) (js.Value, error) {
 		p := o.(*windowNames)
+		if f := p.frame(name); f != nil {
+			return binding.Classes.Wrap(rl, f.face())
+		}
 		list := p.find(name)
 		switch len(list) {
 		case 0:

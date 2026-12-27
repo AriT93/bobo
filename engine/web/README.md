@@ -173,8 +173,10 @@ response for requests, whatever happens here. It does not know `meta` policies.
 
 ## Gaps
 
-- No frames: an `iframe` has no window and does not load. `window.open` returns
-  null.
+- `this` in a sloppy function of a frame is the global object itself and not its
+  `WindowProxy`. The storage of windows in one process is brought in line later,
+  in a task. A frame has the size of the view and not of its element. A document
+  whose process ends gets no `unload` event.
 - The policy for `style` attributes (`style-src-attr`) is not applied.
 - No workers.
 - Streams cannot be transferred with `postMessage`. There is no `owning` type

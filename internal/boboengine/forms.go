@@ -82,7 +82,11 @@ func (s *Session) control(ctx context.Context, origin string, f engine.Field, sc
 	}
 	args, _ := json.Marshal(append([]any{origin, f.Doc, f.Selector}, extra...))
 	s.private.Store(true)
-	v, err := s.page.Eval(ctx, "bobo", script+string(args)+")")
+	eval := s.page.Act
+	if script == pagejs.Fill+"(..." {
+		eval = s.page.Eval
+	}
+	v, err := eval(ctx, "bobo", script+string(args)+")")
 	if err != nil || v.Text != "ok" {
 		return engine.ErrFillAborted
 	}

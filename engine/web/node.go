@@ -25,6 +25,7 @@ type node struct {
 	sheet   *styleSheet   // of a style or link element
 	loading *sheetLoad    // that is not done
 	image   *image
+	frame   *Frame // of an iframe that is in a page
 	// forceAsync is for scripts that no parser made. clicking is on during
 	// click(). enabled is for a link that once had the disabled attribute, and
 	// parsed for a style element that the parser made.

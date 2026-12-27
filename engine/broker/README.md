@@ -53,6 +53,144 @@ are more than 4096, or 256 MiB. A damaged file counts as empty. A crash can lose
 the last second. Session storage ends with the tab, or earlier when memory runs
 out.
 
+## Frames and popups
+
+### Processes
+
+A page, its frames and the popups that it opened form a **group**. Popups with
+`noopener`, and pages that a `Cross-Origin-Opener-Policy` cuts off, get a group
+of their own. In a group each origin has one process:
+
+- A frame of the origin of its parent, or of any other document in the group,
+  runs in the process of that origin. Such documents may reach each other's DOM.
+- A frame of another origin runs in another process, always. If no process is to
+  be had, because of a limit, the frame stays empty. It never falls back to a
+  process that is there.
+- An opaque origin, as of a sandboxed frame or a `data:` URL, is equal to no
+  other. Each such document has a process for itself.
+- `about:blank` and `srcdoc` documents have the origin of what made them, unless
+  a sandbox takes it away.
+
+So a process holds one origin, and all that is in it may be read by a page that
+takes it over. The rest of the design keeps everything else out.
+
+The process of the main document starts as before. Nothing here costs a page
+without frames more than a few small structures in the broker.
+
+### Who decides what
+
+The broker owns the tree of frames and the facts about each document: address,
+origin, address space, policies, sandbox flags, top-level site, and whether an
+ancestor is of another site. These come from responses and from the parent
+document, never from the process of the document.
+
+| Question | Decided by |
+| --- | --- |
+| which process a document goes to | broker, from the final URL and the sandbox |
+| who sent a message | broker, from the connection that it came by |
+| whether a message fits its `targetOrigin` | broker, against the document that is there at delivery |
+| who may navigate whom | broker |
+| `X-Frame-Options`, `frame-ancestors`, `frame-src`, mixed content, local access, for each redirect | broker |
+| sandbox flags | the process of the parent says those of the element. The broker adds those of the parent document and of the policy of the response |
+| whether a popup or a navigation of the top follows a user action | broker, from bobo |
+| what runs without `allow-scripts`, policies in `meta` elements | the process of the document. That protects honest pages only |
+
+A document has a number, and a request names its document: `fetch@7`. Without a
+number it is from the first document of the process. A process can name only
+documents that the broker gave it. As those are all of one origin, a false number
+gains nothing that the process did not have.
+
+A frame has a number too. A process may name every frame of its group, as scripts
+can reach all of them through `parent`, `frames` and `opener`. A frame of another
+group does not exist for it.
+
+### Messages
+
+| From a content process | |
+| --- | --- |
+| `frame.new` | an element got a browsing context. Gives its number, and that of its empty document unless a sandbox makes that opaque |
+| `frame.set` | the name or the sandbox of an element changed. Only from the process of the parent |
+| `frame.remove` | the element is gone. Only from the process of the parent |
+| `frame.navigate` | a frame should load an address, `srcdoc` or `blob:` text |
+| `frame.info` | parent, opener, children, and whether it is closed |
+| `frame.find` | a frame by its name. Names of other frames are never sent |
+| `frame.message` | `postMessage`, with the target and the `targetOrigin` |
+| `frame.loaded` | the load event of a document has passed |
+| `frame.open`, `frame.close` | `window.open` and `window.close` |
+| `port.message`, `port.close` | for a `MessagePort` that went to another process |
+
+| To a content process | |
+| --- | --- |
+| `frame.commit` | a document comes to this process. `load` with its body follows |
+| `frame.unload` | a document leaves this process |
+| `frame.done` | a frame in another process has loaded, or a navigation led nowhere |
+| `frame.fragment` | another process changed only the fragment of the address |
+| `frame.deliver` | a message with the frame and origin that it is from |
+| `port.message`, `port.close` | |
+
+What goes to a process waits in a queue of its own, in order, so a process that
+does not read slows nobody else.
+
+`postMessage` data is written by the process that sends and read by the one that
+receives, in a JSON form of `structuredClone`. The broker looks at its size only.
+Captured HTML has the element of a frame without its document, as with Chrome and
+Firefox.
+A port that goes to another process leaves a relay behind. The broker knows the
+two processes of each relay and takes messages from those only.
+
+### Navigation of frames
+
+A document may navigate itself, its descendants, and a frame that has an ancestor
+of its own origin. It may navigate the top if that has its origin, or after a user
+action in this document. A document may navigate a popup that it opened. Sandbox
+flags take away from that. All else is refused.
+
+After the head of the response, the broker checks who may frame it, finds the
+origin and the process and only then changes the tree. A navigation that fails
+leaves an empty document of an opaque origin. The element gets `load` in both
+cases, so that the parent does not learn which it was.
+
+Requests carry the site of the top-level document, which partitions the cache and
+partitioned cookies. With an ancestor of another site they count as cross-site for
+`SameSite`. Local and session storage of an origin under the site of another top
+is a separate area.
+
+A public page cannot frame this computer or the local network without a grant. The
+address space of every ancestor counts, not only that of the document that asks.
+
+### Popups
+
+A popup needs a user action: bobo marks the script by which it activates or submits
+a control, and that lasts five seconds and is good for one popup. As a control
+belongs to the main document, a frame of another origin never has it. A popup of a
+popup is refused and reported, since bobo follows one level. The new page belongs to
+bobo as any other one, which opens it with the number of the popup.
+
+### Limits of a group
+
+| What | Limit | Beyond it |
+| --- | --- | --- |
+| frames of a group | 100, 8 deep | the frame stays empty |
+| processes of a group | 12 | the frame stays empty |
+| processes of all groups | 128 | the frame stays empty |
+| memory of all processes of a group | that of one page | the largest process of frames ends. The main process ends only for its own size |
+| navigations of frames | 20 a second after 100 | ignored |
+| a message | 4 MiB | `DataCloneError` |
+| messages of a process | 500 a second after 5000 | dropped, with a word on the console |
+| messages that wait for a process | 1000 or 16 MiB | dropped |
+| relayed ports of a group | 1000 | the port is closed |
+
+A process of frames that ends takes its frames along. They become empty and their
+elements get `load`. The page goes on.
+
+### Starting something else
+
+`group.process` gives the process of an origin and `group.commit` puts a document
+in it. In the content process `web.Page` holds one window for each document, each
+with a realm, a host and a number. A worker needs the same with another kind of realm:
+a number, a host that is bound to it, and either a realm in the process of its owner
+or a process.
+
 ## IndexedDB
 
 Each page gets a broker identity. The broker chooses the origin and checks

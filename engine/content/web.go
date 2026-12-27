@@ -110,7 +110,7 @@ func (p *page) console(level string, c *js.Call) error {
 // say sends a console message. It drops those of a page that writes too many,
 // since the broker takes a flood for an attack.
 func (p *page) say(level, text string) {
-	if p.conn == nil {
+	if p.link == nil {
 		fmt.Fprintln(os.Stderr, text) // while starting
 		return
 	}
@@ -182,8 +182,6 @@ func header(list [][2]string, name string) string {
 	return strings.Join(vs, ", ")
 }
 
-const brokerTime = 10 * time.Second
-
 // formTime bounds the handover of a large form to the broker.
 const formTime = time.Minute
 
@@ -214,28 +212,20 @@ func (p *page) Navigate(n web.Navigation) {
 		return
 	}
 	if p.allowed() {
-		var body []byte // nil without one
-		kind := n.ContentType
-		if n.Method == "POST" {
-			body = []byte(n.Body)
-			if kind == "" {
-				kind = "application/x-www-form-urlencoded"
-			}
-		}
-		m := ipc.Navigation{URL: n.URL, Method: n.Method, ContentType: kind, Replace: n.Replace}
+		m := navigation(n)
 		switch {
-		case len(body) > ipc.MaxFormBody:
+		case len(m.Body) > ipc.MaxFormBody:
 			p.say("error", "a form with more than 16 MiB of data cannot be sent")
-			m.TooLarge = true
-		case len(body) > ipc.MaxNavigationBody:
+			m.TooLarge, m.Body = true, nil
+		case len(m.Body) > ipc.MaxNavigationBody:
 			ctx, cancel := context.WithTimeout(context.Background(), formTime)
 			defer cancel()
+			body := m.Body
+			m.Body = nil
 			if _, err := p.conn.Call(ctx, ipc.NavigatePost, m, bytes.NewReader(body), nil); err != nil {
 				p.say("error", "the form was not sent: "+err.Error())
 			}
 			return
-		default:
-			m.Body = body
 		}
 		p.conn.Emit(ipc.Navigate, m)
 	}
@@ -243,7 +233,7 @@ func (p *page) Navigate(n web.Navigation) {
 
 // wasmResponse lets WebAssembly read the body of a Response.
 func (p *page) wasmResponse(_ *js.Realm, v js.Value) (*wasm.Response, error) {
-	b, err := p.web.TakeBody(v)
+	b, err := p.first.web.TakeBody(v)
 	if err != nil {
 		return nil, err
 	}

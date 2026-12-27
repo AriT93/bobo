@@ -479,7 +479,7 @@ func victim(args []string) {
 		if args[0] == "content" {
 			go eval(p, src)
 		}
-		fmt.Println(p.proc.Pid())
+		fmt.Println(p.process.proc.Pid())
 	}
 	fmt.Println("ready")
 	time.Sleep(time.Hour)
@@ -497,7 +497,7 @@ func TestNavigationSource(t *testing.T) {
 	}))
 	defer s.Close()
 	nav := make(chan ipc.Navigation, 2)
-	b, err := New(Config{Version: "test", Program: self(), Args: []string{"h-post"}, AllowNoSandbox: true, OnNavigate: func(p *Page, n ipc.Navigation) { nav <- n }})
+	b, err := New(Config{Version: "test", Program: self(), Args: []string{"h-post"}, AllowNoSandbox: true, OnNavigate: func(_, _ *Page, n ipc.Navigation) { nav <- n }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -553,7 +553,7 @@ func TestHostileStorage(t *testing.T) {
 func TestHostileAppLink(t *testing.T) {
 	b, _ := newBroker(t, "h-app-link", Limits{})
 	links := make(chan string, 3)
-	b.config.OnNavigate = func(_ *Page, n ipc.Navigation) { links <- n.URL }
+	b.config.OnNavigate = func(_, _ *Page, n ipc.Navigation) { links <- n.URL }
 	open(t, b, "about:blank")
 	select {
 	case link := <-links:

@@ -97,6 +97,11 @@ func (c *Client) localRule(r *Request, conn Connection) string {
 	if r.guard != "" && r.guardSpace < need && !c.granted(r.guard) {
 		return r.guard
 	}
+	for _, e := range r.Embedders {
+		if e.Space < need && !c.granted(e.Origin) {
+			return e.Origin
+		}
+	}
 	if conn.Origin == "" || r.InitiatorAddressSpace >= need || c.granted(conn.Origin) {
 		return ""
 	}
@@ -116,7 +121,11 @@ func (c *Client) byName(ctx context.Context, r *Request, host string) error {
 	// With no address to judge, a name that looks local needs a grant for
 	// the page that started the request, whatever its address space.
 	if localName(host) {
-		for _, origin := range []string{r.guard, r.initiatorOrigin} {
+		origins := []string{r.guard, r.initiatorOrigin}
+		for _, e := range r.Embedders {
+			origins = append(origins, e.Origin)
+		}
+		for _, origin := range origins {
 			if origin != "" && !c.granted(origin) {
 				return &LocalError{Origin: origin}
 			}

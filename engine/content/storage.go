@@ -69,7 +69,7 @@ func (p *page) storageEvent(ctx context.Context, params json.RawMessage, body io
 	if err := ipc.Decode(data, &c); err != nil {
 		return err
 	}
-	if err := p.ready(ctx); err != nil {
+	if err := p.whole(ctx); err != nil {
 		return err
 	}
 	done := make(chan struct{})

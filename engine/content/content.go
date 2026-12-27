@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/AriT93/bobo/engine/csp"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/layout"
@@ -52,22 +53,37 @@ const viewWidth, viewHeight = 1280, 2000
 
 const maxSource = 16 << 20
 
-type page struct {
-	conn  *ipc.Conn
-	web   *web.Page
-	rt    *js.Runtime
-	loop  *js.Loop
-	realm *js.Realm
-	wasm  *wasm.Engine
+// process has what the documents of this process share.
+type process struct {
+	link *ipc.Conn
+	rt   *js.Runtime
+	loop *js.Loop
+	wasm *wasm.Engine
+
+	first  *page // what the process started with
+	mu     sync.Mutex
+	docs   map[uint32]*page // by number
+	orders orders
 
 	socketID atomic.Uint32 // of the last WebSocket
-
-	begun  chan struct{}   // closed when there is a document
-	loaded <-chan struct{} // after its load event
 
 	quota  float64 // console messages, see console
 	quotaT time.Time
 	missed int
+}
+
+// page is a document. See frames.go.
+type page struct {
+	*process
+	conn   ipc.DocumentConn
+	number uint32
+	web    *web.Page // used in the loop, or after made is closed
+	realm  *js.Realm
+	empty  bool // it has no window until one is needed
+
+	made   chan struct{}   // closed when web is set
+	begun  chan struct{}   // closed when there is a document
+	loaded <-chan struct{} // after its load event
 }
 
 // Main runs the process and returns its exit status.
@@ -92,7 +108,10 @@ func Main(version string, args []string) int {
 
 	// The engine starts before the sandbox does, while it may still read the
 	// time zone. No byte from outside has been read yet.
-	p := &page{quota: consoleBurst, begun: make(chan struct{})}
+	ps := &process{quota: consoleBurst, docs: map[uint32]*page{}}
+	p := ps.newPage(1)
+	ps.first = p
+	close(p.made)
 	if err := p.start(l, *agent); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -106,7 +125,7 @@ func Main(version string, args []string) int {
 	if err != nil {
 		return 1
 	}
-	p.conn = ipc.New(in, out, ipc.Options{Handler: p.handle, Pace: true, OnFail: func(err error) {
+	ps.link = ipc.New(in, out, ipc.Options{Handler: ps.handle, Event: ps.event, Pace: true, OnFail: func(err error) {
 		// The broker is gone, or it is about to end us anyway.
 		if err != io.EOF {
 			fmt.Fprintln(os.Stderr, err)
@@ -114,10 +133,11 @@ func Main(version string, args []string) int {
 		}
 		os.Exit(0)
 	}})
-	if _, err := p.conn.Handshake(ipc.Hello{Version: version, Role: ipc.RoleContent, Detail: b}); err != nil || serr != nil {
+	p.conn.Conn = ps.link
+	if _, err := ps.link.Handshake(ipc.Hello{Version: version, Role: ipc.RoleContent, Detail: b}); err != nil || serr != nil {
 		return 1
 	}
-	go p.conn.Serve()
+	go ps.link.Serve()
 	go p.watch(l)
 	err = p.loop.Run(context.Background())
 	fmt.Fprintln(os.Stderr, err)
@@ -132,7 +152,7 @@ func (p *page) start(l Limits, agent string) (err error) {
 			OnPanic:     func(v any, stack []byte) { fmt.Fprintf(os.Stderr, "panic in a host function: %v\n%s\n", v, stack) },
 		},
 		Loop:  js.LoopOptions{TaskLimit: l.Task, Prefer: []js.Source{js.SourceUser}},
-		Setup: p.setup(l),
+		Setup: func(w *web.Page) error { return p.begin(w, l) },
 		// The size that bobo's Chrome backend gives its pages.
 		Layout: web.Rendered(layout.Options{Width: viewWidth, Height: viewHeight}),
 	})
@@ -143,22 +163,26 @@ func (p *page) start(l Limits, agent string) (err error) {
 	return nil
 }
 
-// setup adds what is not in package web yet.
-func (p *page) setup(l Limits) func(w *web.Page) error {
-	return func(w *web.Page) (err error) {
-		p.web, p.rt, p.loop, p.realm = w, w.RT, w.Loop, w.Realm
-		if p.wasm, err = wasm.New(p.rt, wasm.Options{Loop: p.loop, MaxMemory: l.WasmMemory, Response: p.wasmResponse}); err != nil {
-			return err
-		}
-		if err := p.install(); err != nil {
-			return err
-		}
-		if err := p.wasm.Install(p.realm); err != nil {
-			return err
-		}
-		_, err = p.realm.Eval("start", "new Date().getTimezoneOffset()")
+// begin prepares the first window, which has a runtime of its own.
+func (p *page) begin(w *web.Page, l Limits) (err error) {
+	p.rt, p.loop = w.RT, w.Loop
+	if p.wasm, err = wasm.New(p.rt, wasm.Options{Loop: p.loop, MaxMemory: l.WasmMemory, Response: p.wasmResponse}); err != nil {
 		return err
 	}
+	if err := p.setup(w); err != nil {
+		return err
+	}
+	_, err = p.realm.Eval("start", "new Date().getTimezoneOffset()")
+	return err
+}
+
+// setup adds to a window what is not in package web yet.
+func (p *page) setup(w *web.Page) error {
+	p.web, p.realm = w, w.Realm
+	if err := p.install(); err != nil {
+		return err
+	}
+	return p.wasm.Install(p.realm)
 }
 
 // watch ends the process when something runs on that nothing can stop.
@@ -173,12 +197,28 @@ func (p *page) watch(l Limits) {
 	}
 }
 
+func (ps *process) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
+	name, number, err := ipc.Split(method)
+	if err != nil {
+		return nil, nil, err
+	}
+	switch p := ps.page(number); {
+	case name == ipc.Ping:
+		return nil, nil, nil
+	case name == ipc.PortMessage:
+		return nil, nil, ps.first.receive(name, params, body)
+	case p != nil:
+		return p.handle(ctx, name, params, body)
+	}
+	return nil, nil, errGone
+}
+
 func (p *page) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
 	switch method {
+	case ipc.FrameDeliver:
+		return nil, nil, p.receive(method, params, body)
 	case ipc.StorageEvent:
 		return nil, nil, p.storageEvent(ctx, params, body)
-	case ipc.Ping:
-		return nil, nil, nil
 	case ipc.Load:
 		var a ipc.LoadParams
 		if err := ipc.Decode(params, &a); err != nil {
@@ -189,9 +229,17 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 			return nil, nil, ipc.Violation("a second document")
 		default:
 		}
+		select {
+		case <-p.made:
+		case <-ctx.Done():
+			return nil, nil, nil
+		}
+		if p.empty {
+			return nil, nil, ipc.Violation("a second document")
+		}
 		done := make(chan struct{})
 		p.loaded = p.web.Load(web.Source{URL: a.URL, ContentType: a.ContentType, Referrer: a.Referrer, Policies: a.Policies,
-			Body: &source{body, done}})
+			Origin: a.Origin, Self: a.Self, Base: a.Base, Insecure: a.Insecure, Sandbox: csp.Sandbox(a.Sandbox), Body: &source{body, done}})
 		close(p.begun)
 		select {
 		case <-done:
@@ -205,7 +253,7 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 		}
 		ctx, cancel := context.WithTimeout(ctx, time.Duration(a.Timeout)*time.Millisecond)
 		defer cancel()
-		if err := p.ready(ctx); err != nil {
+		if err := p.whole(ctx); err != nil {
 			return ipc.Settled{}, nil, nil
 		}
 		r := ipc.Settled{Settled: p.web.Settle(ctx, p.loaded, time.Duration(a.Quiet)*time.Millisecond), Lazy: p.web.Lazy()}
@@ -235,7 +283,7 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 		}
 		ctx, cancel := context.WithTimeout(ctx, time.Duration(a.Timeout)*time.Millisecond)
 		defer cancel()
-		if err := p.ready(ctx); err != nil {
+		if err := p.whole(ctx); err != nil {
 			return nil, nil, err
 		}
 		v, err := p.eval(ctx, a.Name, string(src))
@@ -251,6 +299,24 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 func (p *page) ready(ctx context.Context) error {
 	select {
 	case <-p.begun:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// whole waits for a document with a window.
+func (p *page) whole(ctx context.Context) error {
+	if err := p.ready(ctx); err != nil || !p.empty {
+		return err
+	}
+	done := make(chan bool, 1)
+	p.loop.Post(js.SourceUser, func() error { done <- p.window() != nil; return nil })
+	select {
+	case ok := <-done:
+		if !ok {
+			return errGone
+		}
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
@@ -274,7 +340,7 @@ func (s *source) Read(b []byte) (int, error) {
 
 // document serializes the document in a task.
 func (p *page) document(ctx context.Context, o ipc.DocumentParams) (any, io.ReadCloser, error) {
-	if err := p.ready(ctx); err != nil {
+	if err := p.whole(ctx); err != nil {
 		return nil, nil, err
 	}
 	type result struct {

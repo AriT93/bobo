@@ -71,6 +71,10 @@ type cell struct {
 	refs  map[uintptr]weak.Pointer[Ref]
 	cache map[string]cached
 	pins  int
+
+	// outer stands for the global object of an anchor. inner is the anchor that
+	// an outerCell leads to, if any.
+	outer, inner *cell
 }
 
 type cellKind uint8
@@ -79,6 +83,7 @@ const (
 	wrapperCell cellKind = iota
 	anchorCell
 	functionCell
+	outerCell // see SetOuter
 )
 
 func (r *Runtime) newCell(kind cellKind) *cell {
@@ -100,6 +105,10 @@ func (c *cell) drop() {
 	for _, s := range c.slots {
 		s.dead = true
 	}
+	if c.outer != nil && c.outer.inner == c {
+		c.outer.inner = nil
+	}
+	c.outer, c.inner = nil, nil
 	c.held, c.edges, c.slots, c.refs, c.cache, c.obj, c.fn, c.data = nil, nil, nil, nil, nil, nil, nil, nil
 }
 
@@ -132,7 +141,11 @@ func (r *Runtime) wrapperOf(v raw) *cell {
 		return nil
 	}
 	if !r.isHost(v) {
-		return r.globals[address(v)]
+		c := r.globals[address(v)]
+		if c != nil && c.kind == outerCell && c.inner != nil {
+			return c.inner
+		}
+		return c
 	}
 	if c := r.hostCell(v); c != nil && c.kind == wrapperCell {
 		return c
@@ -326,7 +339,7 @@ func (rl *Realm) Wrap(class *Class, obj any) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return rl.r.own(rl.r.dup(c.value)), nil
+	return rl.r.own(rl.r.dup(c.face())), nil
 }
 
 // Wrapped returns the wrapper of obj if it has one.
@@ -336,7 +349,7 @@ func (r *Runtime) Wrapped(obj any) (Value, bool) {
 	if c == nil {
 		return Value{}, false
 	}
-	return r.own(r.dup(c.value)), true
+	return r.own(r.dup(c.face())), true
 }
 
 func (rl *Realm) wrap(class *Class, obj any, proto *raw) (*cell, error) {

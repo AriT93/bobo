@@ -265,5 +265,5 @@ func (rl *Realm) compile(name, source string, flags int32) raw {
 		c.Feval_internal = rl.evalFunc
 		defer func() { c.Feval_internal = 0 }()
 	}
-	return q.XJS_Eval(r.tls, ctx, src, q.Tsize_t(len(source)), file, flags)
+	return q.XJS_EvalThis(r.tls, ctx, rl.anchor.face(), src, q.Tsize_t(len(source)), file, flags)
 }

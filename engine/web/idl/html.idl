@@ -322,6 +322,8 @@ interface mixin HTMLHyperlinkElementUtils {
   [CEReactions, ReflectEnum=("","no-referrer","no-referrer-when-downgrade","same-origin","origin","strict-origin","origin-when-cross-origin","strict-origin-when-cross-origin","unsafe-url")] attribute DOMString referrerPolicy;
   [CEReactions, ReflectEnum=("lazy","eager"), EnumMissing="eager", EnumInvalid="eager"] attribute DOMString loading;
   readonly attribute Document? contentDocument;
+  readonly attribute WindowProxy? contentWindow;
+  Document? getSVGDocument();
 };
 
 [Exposed=Window] interface HTMLEmbedElement : HTMLElement {
@@ -1292,6 +1294,7 @@ HTMLFrameSetElement includes WindowEventHandlers;
   [CEReactions, ReflectURL] attribute USVString longDesc;
   [CEReactions, Reflect] attribute boolean noResize;
   readonly attribute Document? contentDocument;
+  readonly attribute WindowProxy? contentWindow;
   [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString marginHeight;
   [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString marginWidth;
 };

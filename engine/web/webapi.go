@@ -67,6 +67,7 @@ func (w *Window) installAPI() error {
 	n.crypto()
 	n.intl()
 	n.collation()
+	n.framing()
 	n.codecs()
 	if n.err != nil {
 		return n.err
@@ -295,6 +296,10 @@ func (w *Window) background(cb js.Value, long bool, work func() answer) error {
 		defer end()
 		a := work()
 		w.loop.Post(js.SourceNetwork, func() error {
+			if w.gone {
+				ref.Release()
+				return nil
+			}
 			args, err := a(w.rl)
 			if err != nil {
 				ref.Release()

@@ -1,6 +1,5 @@
 dom/nodes/Comment-constructor.html
 dom/nodes/Comment-constructor.html: new Comment() should get the correct ownerDocument across globals
-dom/nodes/DOMImplementation-createDocument-no-browsing-context.html: createHTMLDocument: iframe should not load in a document without a browsing context
 dom/nodes/DOMImplementation-createHTMLDocument-with-saved-implementation.html: createHTMLDocument(): from a saved and detached implementation does not return null
 dom/nodes/Document-URL.html
 dom/nodes/Document-URL.html: Document.URL with redirect
@@ -1344,7 +1343,6 @@ dom/nodes/insertion-removing-steps/change-event.window.js: <textarea> element do
 dom/nodes/insertion-removing-steps/frame-post-connection-steps.html: A script after frame and iframe elements observes post-connection order
 dom/nodes/insertion-removing-steps/frame-post-connection-steps.html: A script before frame and iframe elements observes post-connection order
 dom/nodes/insertion-removing-steps/frame-post-connection-steps.html: Both frames and iframes create a child window when connected inside a shadow tree
-dom/nodes/insertion-removing-steps/frame-post-connection-steps.html: Neither frames nor iframes create a child window in a document without a browsing context
 dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Insertion steps: load event fires synchronously *after* iframe DOM insertion, as part of the iframe element's insertion steps
 dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (innerHTML): script does not run synchronously during iframe destruction
 dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (remove): script does not run synchronously during iframe destruction

@@ -178,8 +178,8 @@ func (s *store) drop(id areaID) {
 func (s *store) open() map[areaID]bool {
 	open := map[areaID]bool{}
 	for p := range s.pages {
-		open[areaID{origin: p.origin}] = true
-		open[areaID{origin: p.origin, tab: p.tab, session: true}] = true
+		open[areaID{origin: p.area()}] = true
+		open[areaID{origin: p.area(), tab: p.tab, session: true}] = true
 	}
 	return open
 }
@@ -377,7 +377,7 @@ func (p *Page) sendChanges() {
 
 func (p *Page) storageRequest(method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
 	var a ipc.StorageParams
-	if ipc.Decode(params, &a) != nil || p.origin == "null" || len(p.origin) > maxOriginLength {
+	if ipc.Decode(params, &a) != nil || p.origin == "null" || len(p.area()) > maxOriginLength {
 		return nil, nil, ipc.Violation("storage access")
 	}
 	if !p.storing.CompareAndSwap(false, true) {
@@ -389,7 +389,7 @@ func (p *Page) storageRequest(method string, params json.RawMessage, body io.Rea
 			p.storing.Store(false)
 		}
 	}()
-	id := areaID{origin: p.origin, session: a.Session}
+	id := areaID{origin: p.area(), session: a.Session}
 	if a.Session {
 		id.tab = p.tab
 	}
@@ -454,7 +454,7 @@ func (s *store) apply(p *Page, id areaID, c storage.Change) (uint64, error) {
 	if !id.session {
 		c.URL, c.Revision = p.URL(), a.Revision
 		for peer := range s.pages {
-			if peer != p && peer.origin == id.origin {
+			if peer != p && peer.area() == id.origin {
 				peer.changes.add(c)
 			}
 		}

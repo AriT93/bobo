@@ -310,7 +310,7 @@ func FuzzRequest(f *testing.F) {
 	if err != nil {
 		f.Fatal(err)
 	}
-	p := &Page{url: u, origin: u.Origin(), space: fetch.AddressPublic}
+	p := &Page{url: u, origin: u.Origin(), space: fetch.AddressPublic, topSite: fetch.Site(u)}
 	f.Fuzz(func(t *testing.T, params []byte) {
 		r, _, err := p.request(params)
 		if err != nil {

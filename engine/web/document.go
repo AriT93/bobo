@@ -3,6 +3,7 @@ package web
 import (
 	"strings"
 
+	"github.com/AriT93/bobo/engine/csp"
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/url"
@@ -102,6 +103,9 @@ func (d *document) Cookie() string {
 }
 func (d *document) SetCookie(v string) error {
 	if d.inWindow() {
+		if d.w.flags&csp.SandboxOrigin != 0 {
+			return idl.NewDOMException("SecurityError", "the sandbox of the frame forbids cookies")
+		}
 		d.w.host.SetCookie(js.USVString(v))
 	}
 	return nil
@@ -254,7 +258,7 @@ func (d *document) CurrentScript() api.HTMLScriptElement {
 	return as[api.HTMLScriptElement](d.current)
 }
 func (d *document) DefaultView() api.Window {
-	if !d.inWindow() {
+	if !d.inWindow() || d.w.gone {
 		return nil
 	}
 	return d.w

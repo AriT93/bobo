@@ -30,7 +30,7 @@ func TestLargeForm(t *testing.T) {
 	defer s.Close()
 	b, _ := newBroker(t, "content", Limits{})
 	nav := make(chan ipc.Navigation, 2)
-	b.config.OnNavigate = func(_ *Page, n ipc.Navigation) { nav <- n }
+	b.config.OnNavigate = func(_, _ *Page, n ipc.Navigation) { nav <- n }
 	p := open(t, b, s.URL)
 	settle(t, p, time.Minute)
 	submit := `document.querySelector("textarea").value = "x".repeat(SIZE); document.querySelector("form").requestSubmit(); 1`
@@ -71,7 +71,7 @@ func TestHostileForm(t *testing.T) {
 	for _, mode := range []string{"h-form-inline", "h-form-two", "h-form-toolarge", "h-form-get"} {
 		t.Run(mode, func(t *testing.T) {
 			b, _ := newBroker(t, mode, Limits{})
-			b.config.OnNavigate = func(*Page, ipc.Navigation) { t.Error("a navigation arrived") }
+			b.config.OnNavigate = func(_, _ *Page, _ ipc.Navigation) { t.Error("a navigation arrived") }
 			p, err := b.Open(t.Context(), s.URL)
 			if err != nil {
 				if code(err) != ipc.CodeProtocol {
@@ -89,8 +89,11 @@ func formPage(t testing.TB, got *ipc.Navigation) *Page {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &Broker{config: Config{OnNavigate: func(_ *Page, n ipc.Navigation) { *got = n }}}
-	return &Page{b: b, url: u, origin: u.Origin()}
+	b := &Broker{config: Config{OnNavigate: func(_, _ *Page, n ipc.Navigation) { *got = n }}}
+	p := &Page{b: b, url: u, origin: u.Origin()}
+	p.frame = b.newGroup().add(nil, nil)
+	p.frame.doc = p
+	return p
 }
 
 func TestPostNavigationSize(t *testing.T) {

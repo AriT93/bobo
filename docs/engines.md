@@ -8,7 +8,7 @@ default.
 | `chrome` | Any site, sign-ins, apps built by scripts | Chrome or Chromium |
 | `firefox` | JavaScript, forms, popups and sign-ins | Firefox with WebDriver BiDi |
 | `http` | Static pages, documentation, simple forms, machines with no browser | Nothing |
-| `bobo` | Experimental. JavaScript, forms and tabs | Matching `bobo-engine` and a sandbox |
+| `bobo` | Experimental. JavaScript, forms, popups and tabs | Matching `bobo-engine` and a sandbox |
 | `lightpanda` | Experimental. Public pages only | Lightpanda 1.0.11 on PATH |
 
 `lightpanda` always blocks this computer and the local network, even for an
@@ -31,8 +31,8 @@ engine = "http"
 Install the [bobo-engine package](install.md) of the same version as bobo.
 Linux and macOS have a sandbox for page processes. Windows lacks one, so
 there is no Windows helper. Try `bobo -engine bobo -dump https://example.com/` or set
-`engine = "bobo"` in `[general]`. Each page runs in a separate sandboxed
-process. The broker handles requests, cookies and local access checks.
+`engine = "bobo"` in `[general]`. Each origin of a page
+runs in a sandboxed process of its own, frames included. The broker handles requests, cookies and local access checks.
 See [the process design](../engine/broker/README.md).
 
 Tabs share cookies and local storage. Session storage follows one tab through
@@ -40,7 +40,7 @@ navigations. `-profile default` uses `$XDG_STATE_HOME/bobo/bobo-profile`.
 The profile keeps cookies and local storage between runs. The 16 MiB HTTP
 cache stays in memory. A fresh load bypasses it.
 The warm server starts a private broker for each session. HTTP Basic and
-Digest work. App links use the usual confirmation. Visible sign-in, SSO, popups and
+Digest work. App links use the usual confirmation. Visible sign-in, SSO and
 Chrome profiles are unsupported.
 The engine has limited layout and web APIs. See [web support](../engine/web/README.md).
 

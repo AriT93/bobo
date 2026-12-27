@@ -48,7 +48,7 @@ func (pool *databasePool) init(profile string) error {
 
 func (pool *databasePool) close(p *Page) {
 	pool.mu.Lock()
-	db := pool.origins[p.origin]
+	db := pool.origins[p.area()]
 	pool.mu.Unlock()
 	if db != nil {
 		db.mu.Lock()
@@ -85,7 +85,7 @@ func (pool *databasePool) acquire(origin string) *resident {
 }
 
 func (pool *databasePool) run(p *Page, r idb.Request) idb.Result {
-	db := pool.acquire(p.origin)
+	db := pool.acquire(p.area())
 	if db == nil {
 		return idb.Result{Error: "QuotaExceededError"}
 	}
@@ -96,8 +96,8 @@ func (pool *databasePool) run(p *Page, r idb.Request) idb.Result {
 		return idb.Result{Error: "AbortError"}
 	}
 	if pool.dir != "" && !db.loaded {
-		path := filepath.Join(pool.dir, fileName(p.origin)+".log")
-		m, err := idb.OpenFile(path, p.origin)
+		path := filepath.Join(pool.dir, fileName(p.area())+".log")
+		m, err := idb.OpenFile(path, p.area())
 		if err != nil {
 			return idb.Result{Error: "UnknownError"}
 		}

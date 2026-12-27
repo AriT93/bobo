@@ -140,8 +140,6 @@ func TestBrowserEngines(t *testing.T) {
 				t.Run(tc.name, func(t *testing.T) {
 					if helper != "" {
 						switch tc.name {
-						case "popup", "ad", "nested":
-							t.Skip("window.open returns null")
 						case "resources", "authBlocked":
 							t.Skip("images do not load")
 						}

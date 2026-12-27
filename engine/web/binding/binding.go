@@ -6077,12 +6077,22 @@ func init() {
 		{Name: "contentDocument", Get: bind.Method(classHTMLIFrameElement, "contentDocument", 0, 0, func(c *bind.Ctx, self api.HTMLIFrameElement) (js.Value, error) {
 			return toNullableDocument(c, self.ContentDocument())
 		})},
+		{Name: "contentWindow", Get: bind.Method(classHTMLIFrameElement, "contentWindow", 0, 0, func(c *bind.Ctx, self api.HTMLIFrameElement) (js.Value, error) {
+			return toNullableWindow(c, self.ContentWindow())
+		})},
 		bind.Reflect(classHTMLIFrameElement, "align", bind.CEReactions, bind.Reflected{Attr: "align", Kind: bind.ReflectString}),
 		bind.Reflect(classHTMLIFrameElement, "scrolling", bind.CEReactions, bind.Reflected{Attr: "scrolling", Kind: bind.ReflectString}),
 		bind.Reflect(classHTMLIFrameElement, "frameBorder", bind.CEReactions, bind.Reflected{Attr: "frameborder", Kind: bind.ReflectString}),
 		bind.Reflect(classHTMLIFrameElement, "longDesc", bind.CEReactions, bind.Reflected{Attr: "longdesc", Kind: bind.ReflectURL}),
 		bind.Reflect(classHTMLIFrameElement, "marginHeight", bind.CEReactions, bind.Reflected{Attr: "marginheight", Kind: bind.ReflectString, NullToEmpty: true}),
 		bind.Reflect(classHTMLIFrameElement, "marginWidth", bind.CEReactions, bind.Reflected{Attr: "marginwidth", Kind: bind.ReflectString, NullToEmpty: true}),
+		{Name: "getSVGDocument", Length: 0, Call: bind.Method(classHTMLIFrameElement, "getSVGDocument", 0, 0, func(c *bind.Ctx, self api.HTMLIFrameElement) (js.Value, error) {
+			r, err := self.GetSVGDocument()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableDocument(c, r)
+		})},
 	}...)
 	classHTMLIFrameElement.Length = 0
 
@@ -8867,6 +8877,9 @@ func init() {
 		bind.Reflect(classHTMLFrameElement, "noResize", bind.CEReactions, bind.Reflected{Attr: "noresize", Kind: bind.ReflectBool}),
 		{Name: "contentDocument", Get: bind.Method(classHTMLFrameElement, "contentDocument", 0, 0, func(c *bind.Ctx, self api.HTMLFrameElement) (js.Value, error) {
 			return toNullableDocument(c, self.ContentDocument())
+		})},
+		{Name: "contentWindow", Get: bind.Method(classHTMLFrameElement, "contentWindow", 0, 0, func(c *bind.Ctx, self api.HTMLFrameElement) (js.Value, error) {
+			return toNullableWindow(c, self.ContentWindow())
 		})},
 		bind.Reflect(classHTMLFrameElement, "marginHeight", bind.CEReactions, bind.Reflected{Attr: "marginheight", Kind: bind.ReflectString, NullToEmpty: true}),
 		bind.Reflect(classHTMLFrameElement, "marginWidth", bind.CEReactions, bind.Reflected{Attr: "marginwidth", Kind: bind.ReflectString, NullToEmpty: true}),

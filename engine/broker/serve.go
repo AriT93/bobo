@@ -32,7 +32,8 @@ type server struct {
 	ended   bool
 	startup error
 	pending map[*Page]pendingNav
-	early   map[*Page]ipc.Navigation
+	early   map[*Page]pendingNav
+	popups  map[*Page]popup // the newest one that bobo has not opened
 	next    uint64
 }
 
@@ -44,16 +45,38 @@ type event struct {
 // Serve runs a broker for bobo on a pair of pipes until bobo closes them. Then
 // all pages end. The caller should exit after that, which closes out.
 func Serve(c Config, in io.ReadCloser, out io.Writer) error {
-	s := &server{early: map[*Page]ipc.Navigation{}, pending: map[*Page]pendingNav{}, pages: map[uint64]*Page{}, ids: map[*Page]uint64{}}
+	s := &server{early: map[*Page]pendingNav{}, popups: map[*Page]popup{}, pending: map[*Page]pendingNav{}, pages: map[uint64]*Page{}, ids: map[*Page]uint64{}}
 	s.wake = sync.NewCond(&s.mu)
-	c.OnNavigate = func(p *Page, n ipc.Navigation) {
+	c.OnNavigate = func(p, source *Page, n ipc.Navigation) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if id, ok := s.ids[p]; ok {
-			s.navigate(p, id, n)
+			s.navigate(p, id, source, n)
 		} else if p.Err() == nil {
-			s.early[p] = n
+			s.early[p] = pendingNav{nav: n, source: source}
 		}
+	}
+	c.OnPopup = func(p *Page, o *Popup) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		id, ok := s.ids[p]
+		if !ok || len(s.queue) >= 1000 {
+			go s.b.Dismiss(o)
+			return
+		}
+		if old := s.popups[p]; old.popup != nil {
+			go s.b.Dismiss(old.popup)
+		}
+		s.next++
+		s.popups[p] = popup{s.next, o}
+		s.queue = append(s.queue, event{ipc.PagePopup, ipc.PagePopupParams{Page: id, Popup: s.next, URL: o.URL}})
+		s.wake.Signal()
+	}
+	c.OnPopupIgnored = func(p *Page, address string) {
+		s.push(p, func(id uint64) event { return event{ipc.PagePopupIgnored, ipc.PagePopupParams{Page: id, URL: address}} })
+	}
+	c.OnClosing = func(p *Page) {
+		s.push(p, func(id uint64) event { return event{ipc.PageClosing, ipc.PageID{Page: id}} })
 	}
 	c.OnLocal = func(p *Page, origin string) {
 		s.push(p, func(id uint64) event { return event{ipc.PageLocal, ipc.LocalBlock{Tab: p.tab, Origin: origin}} })
@@ -122,7 +145,7 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 	return err
 }
 
-func (s *server) navigate(p *Page, id uint64, n ipc.Navigation) {
+func (s *server) navigate(p *Page, id uint64, source *Page, n ipc.Navigation) {
 	if engine.AppScheme(n.URL) {
 		if len(s.queue) < 1000 {
 			s.queue = append(s.queue, event{ipc.PageAppLink, ipc.AppLink{Tab: p.tab, URL: n.URL}})
@@ -132,7 +155,7 @@ func (s *server) navigate(p *Page, id uint64, n ipc.Navigation) {
 	}
 	s.next++
 	m := ipc.PageNavigation{Page: id, ID: s.next, URL: n.URL, Method: n.Method}
-	s.pending[p] = pendingNav{m.ID, n}
+	s.pending[p] = pendingNav{m.ID, n, source}
 	for i, e := range s.queue {
 		if e.method == ipc.PageNavigate && e.params.(ipc.PageNavigation).Page == id {
 			s.queue[i].params = m
@@ -154,14 +177,20 @@ func (s *server) push(p *Page, build func(id uint64) event) {
 	}
 	e := build(id)
 	if e.method == ipc.PageGone {
-		delete(s.pages, id)
-		delete(s.ids, p)
-		delete(s.pending, p)
+		s.forget(id, p)
 	} else if e.method != ipc.PageNavigate && len(s.queue) >= 1000 {
 		return
 	}
 	s.queue = append(s.queue, e)
 	s.wake.Signal()
+}
+
+// forget needs the lock.
+func (s *server) forget(id uint64, p *Page) {
+	delete(s.pages, id)
+	delete(s.ids, p)
+	delete(s.pending, p)
+	delete(s.popups, p) // its group has dropped it
 }
 
 func (s *server) send() {
@@ -221,8 +250,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		n := s.pending[s.pages[a.Page]]
-		return ipc.PageNavigation{Page: a.Page, ID: n.id, URL: n.nav.URL, Method: n.nav.Method}, nil, nil
+		p := s.pages[a.Page]
+		n := s.pending[p]
+		return ipc.PageNavigation{Closing: p.closing(), Page: a.Page, ID: n.id, URL: n.nav.URL, Method: n.nav.Method, Popup: s.popups[p].id}, nil, nil
 	case ipc.PageSource:
 		var a ipc.PageID
 		if err := ipc.Decode(params, &a); err != nil {
@@ -297,6 +327,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 			ctx, cancel = context.WithTimeout(ctx, time.Duration(a.Timeout)*time.Millisecond)
 			defer cancel()
 		}
+		if a.User {
+			p.Act()
+		}
 		v, err := p.Eval(ctx, a.Name, string(src))
 		return v, nil, asError(err)
 	case ipc.PageClose:
@@ -310,9 +343,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		p.Close()
 		s.mu.Lock()
-		delete(s.pages, a.Page)
-		delete(s.ids, p)
-		delete(s.pending, p)
+		if s.pages[a.Page] == p {
+			s.forget(a.Page, p)
+		}
 		s.mu.Unlock()
 		return nil, nil, nil
 	}
@@ -329,11 +362,25 @@ func (s *server) open(ctx context.Context, a ipc.PageOpenParams) (*ipc.PageOpene
 	if used {
 		return nil, ipc.Violation("page number in use")
 	}
-	var source *Page
-	var nav ipc.Navigation
-	if a.From != 0 || a.Navigation != 0 {
+	var w wish
+	var o *Popup
+	if a.Popup != 0 {
 		s.mu.Lock()
-		source = s.pages[a.From]
+		for p, v := range s.popups {
+			if v.id == a.Popup {
+				o = v.popup
+				delete(s.popups, p)
+			}
+		}
+		if o == nil {
+			delete(s.pages, a.Page)
+			s.mu.Unlock()
+			return nil, &ipc.Error{Code: ipc.CodeClosed, Message: "the popup has closed"}
+		}
+		s.mu.Unlock()
+	} else if a.From != 0 || a.Navigation != 0 {
+		s.mu.Lock()
+		source := s.pages[a.From]
 		pending := s.pending[source]
 		if source == nil || pending.id != a.Navigation || pending.id == 0 {
 			delete(s.pages, a.Page)
@@ -341,16 +388,22 @@ func (s *server) open(ctx context.Context, a ipc.PageOpenParams) (*ipc.PageOpene
 			return nil, &ipc.Error{Code: ipc.CodeBadURL, Message: "navigation expired"}
 		}
 		delete(s.pending, source)
-		nav = pending.nav
+		w = wish{source: pending.source, from: source, nav: pending.nav}
 		s.mu.Unlock()
 	} else {
-		nav.URL = a.URL
+		w.nav.URL = a.URL
 	}
 	ctx = context.WithValue(ctx, tabKey{}, a.Tab)
 	if a.Fresh {
 		ctx = context.WithValue(ctx, freshKey{}, true)
 	}
-	p, err := s.b.open(ctx, source, nav)
+	var p *Page
+	var err error
+	if o != nil {
+		p, err = s.b.Adopt(ctx, o)
+	} else {
+		p, err = s.b.follow(ctx, w)
+	}
 	var local *fetch.LocalError
 	if errors.As(err, &local) {
 		s.conn.Emit(ipc.PageLocal, ipc.LocalBlock{Tab: a.Tab, Origin: local.Origin})
@@ -368,7 +421,7 @@ func (s *server) open(ctx context.Context, a ipc.PageOpenParams) (*ipc.PageOpene
 	}
 	s.pages[a.Page], s.ids[p] = p, a.Page
 	if n, ok := s.early[p]; ok {
-		s.navigate(p, a.Page, n)
+		s.navigate(p, a.Page, n.source, n.nav)
 		delete(s.early, p)
 	}
 	return &ipc.PageOpened{URL: p.URL(), Origin: p.Origin(), Sandbox: p.Sandbox(), Static: p.static, Headers: p.headers, NoStore: p.noStore, Status: p.status, ContentType: p.content.ContentType}, nil
@@ -405,6 +458,12 @@ func (s *server) authenticate(ctx context.Context, origin, realm, scheme string)
 }
 
 type pendingNav struct {
-	id  uint64
-	nav ipc.Navigation
+	id     uint64
+	nav    ipc.Navigation
+	source *Page // that asked
+}
+
+type popup struct {
+	id    uint64
+	popup *Popup
 }

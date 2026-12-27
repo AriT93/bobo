@@ -5,6 +5,7 @@ package web
 import (
 	"strings"
 
+	"github.com/AriT93/bobo/engine/csp"
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/encoding"
 	"github.com/AriT93/bobo/engine/js"
@@ -135,6 +136,10 @@ func (f *form) navigate(submitter *dom.Node) error {
 		}
 		return f.attr(name)
 	}
+	if w.flags&csp.SandboxForms != 0 {
+		w.host.Console("error", "the sandbox of the frame forbids forms")
+		return nil
+	}
 	method := lower(pick("method"))
 	if method == "dialog" {
 		if d := ancestor(f.n, atom.Dialog); d != nil {
@@ -206,7 +211,13 @@ func (f *form) navigate(submitter *dom.Node) error {
 		u.SetSearch(string(body))
 	}
 	nav.URL = u.Href()
-	w.navigate(nav)
+	target := getAttr(f.n, "target")
+	if submitter != nil && submitter.HasAttributeNS("", "formtarget") {
+		target = getAttr(submitter, "formtarget")
+	} else if !f.n.HasAttributeNS("", "target") {
+		target = w.targetOf(f.n, "target")
+	}
+	w.follow(f.n, target, nav)
 	return nil
 }
 
