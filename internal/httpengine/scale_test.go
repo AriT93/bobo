@@ -30,7 +30,7 @@ var hostile = []struct {
 		return b.String() + "</select></form>"
 	}},
 	{"nested disabled fieldsets", func(n int) string {
-		return "<form id=f>" + strings.Repeat("<fieldset disabled>", n/50) + strings.Repeat("<input name=a>", n)
+		return "<form id=f>" + strings.Repeat("<fieldset disabled>", 400) + strings.Repeat("<input name=a>", n)
 	}},
 	{"one radio group", func(n int) string {
 		return strings.Repeat("<input type=radio name=r form=f required>", n) + "<form id=f><button type=reset>r</button></form>"
