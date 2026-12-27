@@ -1484,7 +1484,6 @@ dom/nodes/moveBefore/moveBefore-source-in-picture.html: moveBefore() of <source>
 dom/nodes/moveBefore/moveBefore-style-roots.html: moveBefore() of StyleInvalidationRoot clears old parent invalidation bits
 dom/nodes/moveBefore/moveBefore-style-roots.html: moveBefore() of StyleRecalcRoot into display:none container clears recalc root
 dom/nodes/moveBefore/moveBefore-style-roots.html: moveBefore() with dirty pseudo-element into display:none container clears recalc root
-dom/nodes/moveBefore/nonce.html: Element nonce content attribute is not cleared after move
 dom/nodes/moveBefore/pointer-events.html: Pointer capture should not be released when moving
 dom/nodes/moveBefore/popover-preserve.html: when reparenting an open popover, it shouldn't be closed automatically
 dom/nodes/moveBefore/preserve-render-blocking-script.html: A moved script should keep its render-blocking state
@@ -1502,10 +1501,6 @@ dom/nodes/moveBefore/selection-preserve.html: moveBefore move intersecting nodes
 dom/nodes/moveBefore/selection-preserve.html: moveBefore resets selection that enters a subtree, when the whole selection is moved
 dom/nodes/moveBefore/selection-preserve.html: moveBefore selection is not preserved, especially when underlying range gets inverted
 dom/nodes/moveBefore/selection-preserve.html: moveBefore should not reset selection with preceding text
-dom/nodes/moveBefore/slotchange-events.html: Moving a slot runs the assign slottables algorithm
-dom/nodes/moveBefore/slotchange-events.html: Moving a slottable into and out out of a custom element fires 'slotchange' event
-dom/nodes/moveBefore/slotchange-events.html: Moving default content into a slot fires 'slotchange' event
-dom/nodes/moveBefore/slotchange-events.html: Moving default content out of a slot fires 'slotchange' event
 dom/nodes/moveBefore/stylesheet-cascade-order.html
 dom/nodes/moveBefore/stylesheet-cascade-order.html: Moving loaded link stylesheets updates their cascade order
 dom/nodes/moveBefore/stylesheet-no-refetch.html
