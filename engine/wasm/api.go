@@ -198,7 +198,7 @@ func (e *Engine) newClasses() classes {
 			if err != nil {
 				return nil, err
 			}
-			return e.newTable(c.Realm, typ, l, initial(c, 1, typ))
+			return e.newTable(c.Realm, typ, l, elementOf(c.Arg(1), typ))
 		},
 		Members: []*js.Member{
 			{Name: "grow", Length: 1, Call: func(c *js.Call) (js.Value, error) {
@@ -207,7 +207,7 @@ func (e *Engine) newClasses() classes {
 				if err != nil {
 					return js.Undefined, err
 				}
-				old, err := t.grow(c.Realm, n, initial(c, 1, t.typ))
+				old, err := t.grow(c.Realm, n, initial(c, t.typ))
 				return js.Number(float64(old)), err
 			}},
 			{Name: "set", Length: 1, Call: func(c *js.Call) (js.Value, error) {
@@ -216,7 +216,7 @@ func (e *Engine) newClasses() classes {
 				if err != nil {
 					return js.Undefined, err
 				}
-				x, err := e.give(&t.group, c.Realm, initial(c, 1, t.typ), t.typ)
+				x, err := e.give(&t.group, c.Realm, initial(c, t.typ), t.typ)
 				if err != nil {
 					return js.Undefined, err
 				}
@@ -289,7 +289,7 @@ func (e *Engine) newClasses() classes {
 				case i32, f32, f64:
 					init = js.Int(0)
 				default:
-					init = initial(c, 1, typ)
+					init = elementOf(init, typ)
 				}
 			}
 			return e.newGlobal(rl, external{val: typ, mutable: e.rt.ToBool(m)}, init)
@@ -300,9 +300,6 @@ func (e *Engine) newClasses() classes {
 				defer e.enter()()
 				g, err := receiver[*Global](c, e.classes.global)
 				if err != nil {
-					return js.Undefined, err
-				}
-				if err := need(c, 1); err != nil {
 					return js.Undefined, err
 				}
 				if !g.mutable {
@@ -324,13 +321,21 @@ func receiver[T any](c *js.Call, class *js.Class) (T, error) {
 	return t, err
 }
 
-// initial is an argument that gives a table its elements. A missing one means
-// null for functions.
-func initial(c *js.Call, i int, typ valType) js.Value {
-	if v := c.Arg(i); typ == externref || !v.IsUndefined() || c.Len() > i && typ != funcref {
-		return v
+// initial is the second argument, which a table gets as an element. A missing
+// one means null for functions, but an undefined one is an error.
+func initial(c *js.Call, typ valType) js.Value {
+	if c.Len() > 1 {
+		return c.Arg(1)
 	}
-	return js.Null
+	return elementOf(js.Undefined, typ)
+}
+
+// elementOf replaces undefined by the default value of a reference type.
+func elementOf(v js.Value, typ valType) js.Value {
+	if v.IsUndefined() && typ == funcref {
+		return js.Null
+	}
+	return v
 }
 
 // descriptor reads the descriptor of a memory or a table.
@@ -467,7 +472,6 @@ func (e *Engine) customSections(c *js.Call) (js.Value, error) {
 	if err != nil {
 		return js.Undefined, err
 	}
-	name = js.USVString(name)
 	var vs []js.Value
 	for _, s := range m.custom {
 		if s.name == name {
