@@ -53,36 +53,33 @@ func TestInsert(t *testing.T) {
 	doc := NewDocument()
 	root := add(t, doc, "html")
 	a, b, c := add(t, root, "a"), add(t, root, "b"), add(t, root, "c")
-	check := func(want string) {
-		t.Helper()
-		if got := children(t, root); got != want {
-			t.Errorf("children %q, want %q", got, want)
-		}
-	}
-	steps := []struct {
+	for _, s := range []struct {
 		name string
-		err  error
+		do   func() error
 		want string
 	}{
-		{"before itself", root.InsertBefore(b, b), "a b c"},
-		{"before next", root.InsertBefore(b, c), "a b c"},
-		{"move", root.InsertBefore(c, a), "c a b"},
-		{"replace with sibling", root.ReplaceChild(a, b), "c a"},
-		{"replace with itself", root.ReplaceChild(a, a), "c a"},
-		{"replace previous", root.ReplaceChild(a, c), "a"},
-	}
-	for _, s := range steps {
-		if s.err != nil {
-			t.Fatal(s.name, s.err)
+		{"before itself", func() error { return root.InsertBefore(b, b) }, "a b c"},
+		{"before next", func() error { return root.InsertBefore(b, c) }, "a b c"},
+		{"move", func() error { return root.InsertBefore(c, a) }, "c a b"},
+		{"replace with sibling", func() error { return root.ReplaceChild(a, b) }, "c a"},
+		{"replace with itself", func() error { return root.ReplaceChild(a, a) }, "c a"},
+		{"replace previous", func() error { return root.ReplaceChild(a, c) }, "a"},
+	} {
+		if err := s.do(); err != nil {
+			t.Fatal(s.name, err)
+		}
+		if got := children(t, root); got != s.want {
+			t.Errorf("%s: %q, want %q", s.name, got, s.want)
 		}
 	}
-	check("a")
 	f := doc.CreateDocumentFragment()
 	x, y := add(t, f, "x"), add(t, f, "y")
 	if err := root.InsertBefore(f, a); err != nil {
 		t.Fatal(err)
 	}
-	check("x y a")
+	if got := children(t, root); got != "x y a" {
+		t.Errorf("after a fragment: %q", got)
+	}
 	if f.FirstChild != nil || x.Parent != root || y.Parent != root {
 		t.Error("the fragment kept its children")
 	}

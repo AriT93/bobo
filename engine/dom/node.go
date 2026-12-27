@@ -438,7 +438,8 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 		child.Remove()
 	}
 	var removed []*Node
-	if replace {
+	// A node that replaces itself has been removed already.
+	if replace && ref.Parent == n {
 		n.unlink(ref)
 		removed = []*Node{ref}
 	}
