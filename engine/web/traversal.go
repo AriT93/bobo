@@ -7,6 +7,7 @@ import (
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/web/api"
 	"github.com/AriT93/bobo/engine/web/binding"
+	"github.com/AriT93/bobo/engine/webidl/bind"
 	"github.com/AriT93/bobo/engine/webidl/idl"
 )
 
@@ -96,16 +97,28 @@ func (t *treeWalker) NextSibling() (api.Node, error)     { return t.result(t.it.
 func (t *treeWalker) PreviousNode() (api.Node, error)    { return t.result(t.it.PreviousNode()) }
 func (t *treeWalker) NextNode() (api.Node, error)        { return t.result(t.it.NextNode()) }
 
+// own makes the filter a possession of the walker, which it may refer to.
+func (f *filter) own(walker idl.Object) error {
+	if f.cb == nil {
+		return nil
+	}
+	_, err := binding.Classes.Wrap(f.w.rl, walker)
+	if err == nil {
+		f.cb, err = bind.Give(f.w.rt, walker, f.cb)
+	}
+	return err
+}
+
 func (d *document) CreateNodeIterator(root api.Node, show uint32, cb api.NodeFilter) (api.NodeIterator, error) {
 	i := &nodeIterator{filter: filter{w: d.w, root: domNode(root), show: show, cb: cb}}
 	i.it = dom.NewNodeIterator(i.root, show, i.filter.dom())
-	return i, nil
+	return i, i.own(i)
 }
 
 func (d *document) CreateTreeWalker(root api.Node, show uint32, cb api.NodeFilter) (api.TreeWalker, error) {
 	t := &treeWalker{filter: filter{w: d.w, root: domNode(root), show: show, cb: cb}}
 	t.it = dom.NewTreeWalker(t.root, show, t.filter.dom())
-	return t, nil
+	return t, t.own(t)
 }
 
 // mutationObserver is a MutationObserver.
