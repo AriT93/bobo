@@ -44,6 +44,7 @@ type Page struct {
 	done    chan struct{} // closed when the process has ended
 
 	navigations bucket // used by the reading loop only
+	sockets     sockets
 
 	kept atomic.Int32 // requests that may outlive the page
 
@@ -356,6 +357,10 @@ func (p *Page) handle(ctx context.Context, method string, params json.RawMessage
 	switch method {
 	case ipc.Fetch:
 		return p.fetch(ctx, params, body)
+	case ipc.SocketOpen:
+		return p.openSocket(ctx, params)
+	case ipc.SocketSend:
+		return p.sendSocket(params, body)
 	case ipc.Cookie, ipc.SetCookie:
 		var c ipc.CookieText
 		if method == ipc.SetCookie {

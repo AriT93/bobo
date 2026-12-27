@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/AriT93/bobo/engine/dom"
@@ -59,8 +60,12 @@ type Window struct {
 	frameID uint32
 	policy  policy
 
-	load    *docLoader // of doc
-	ctx     context.Context
+	load *docLoader // of doc
+	ctx  context.Context
+
+	socketCount atomic.Int32 // WebSockets that are open or connecting
+	unsent      atomic.Int64 // bytes that they have yet to send
+
 	cancel  context.CancelFunc
 	loaded  []chan struct{} // closed after the load event
 	ordered []*script       // that run in the order they were inserted

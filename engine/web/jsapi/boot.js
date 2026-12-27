@@ -77,5 +77,7 @@
 	lazy(Performance.prototype, "perf", "mark measure clearMarks clearMeasures getEntries getEntriesByType getEntriesByName", true)
 	lazy(g, "crypto", "crypto Crypto SubtleCrypto CryptoKey")
 	lazy(g, "encoding", "TextEncoder TextDecoder")
+	lazy(g, "websocket", "WebSocket CloseEvent")
+	lazy(g, "eventsource", "EventSource")
 	return load
 })

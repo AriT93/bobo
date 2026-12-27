@@ -15,6 +15,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/AriT93/bobo/engine/ipc"
@@ -55,6 +56,8 @@ type page struct {
 	loop  *js.Loop
 	realm *js.Realm
 	wasm  *wasm.Engine
+
+	socketID atomic.Uint32 // of the last WebSocket
 
 	begun  chan struct{}   // closed when there is a document
 	loaded <-chan struct{} // after its load event

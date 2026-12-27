@@ -84,6 +84,17 @@ func hostile(mode string) {
 		for i := range uint32(1000) {
 			send(2, 2+2*i, `{"method":"fetch","body":true,"params":{"url":"/","method":"POST"}}`)
 		}
+	case "h-socket-origin":
+		send(2, 2, `{"method":"ws.open","params":{"id":1,"url":"ws://localhost/","origin":"https://bank.example"}}`)
+	case "h-socket-size":
+		send(2, 2, `{"method":"ws.open","params":{"id":1,"url":"ws://localhost/`+strings.Repeat("a", maxSocketURL)+`"}}`)
+	case "h-socket-kind":
+		send(2, 2, `{"method":"ws.send","params":{"id":1,"kind":9}}`)
+	case "h-socket-code":
+		send(2, 2, `{"method":"ws.send","params":{"id":1,"kind":3,"code":1006}}`)
+	case "h-navigation":
+		send(4, 0, `{"method":"navigate","params":{"url":"http://localhost/","method":"POST","content_type":"a
+b"}}`)
 	case "h-lie":
 		// All that the protocol lets it say.
 		send(2, 2, `{"method":"fetch","params":{"url":"/target","mode":"no-cors","credentials":"include","headers":[`+
@@ -102,6 +113,8 @@ func TestHostile(t *testing.T) {
 		"h-flood":     ipc.CodeFlood, "h-stderr": ipc.CodeFlood, "h-huge": ipc.CodeProtocol, "h-event": ipc.CodeProtocol,
 		"h-method": ipc.CodeProtocol, "h-origin": ipc.CodeProtocol, "h-space": ipc.CodeProtocol,
 		"h-navigate": ipc.CodeProtocol, "h-many": ipc.CodeProtocol, "h-silent": ipc.CodeSilent,
+		"h-socket-origin": ipc.CodeProtocol, "h-socket-size": ipc.CodeProtocol, "h-socket-kind": ipc.CodeProtocol,
+		"h-socket-code": ipc.CodeProtocol, "h-navigation": ipc.CodeProtocol,
 	} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()

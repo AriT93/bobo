@@ -109,6 +109,7 @@ type Broker struct {
 	ctx    context.Context // ends with the broker
 	cancel context.CancelFunc
 	keep   chan struct{} // one for each request that may outlive its page
+	socket chan struct{} // one for each WebSocket of all pages
 }
 
 // New makes a broker.
@@ -124,7 +125,7 @@ func New(c Config) (*Broker, error) {
 	if c.Client == nil {
 		c.Client = fetch.New(fetch.Config{Private: true})
 	}
-	b := &Broker{config: c, pages: map[*Page]bool{}, keep: make(chan struct{}, allKeepalives)}
+	b := &Broker{config: c, pages: map[*Page]bool{}, keep: make(chan struct{}, allKeepalives), socket: make(chan struct{}, allSockets)}
 	b.ctx, b.cancel = context.WithCancel(context.Background())
 	return b, nil
 }

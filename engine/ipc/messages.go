@@ -207,3 +207,44 @@ type FetchResult struct {
 	Redirected bool        `json:"redirected,omitempty"`
 	Headers    [][2]string `json:"headers,omitempty"`
 }
+
+// WebSocket connections. The body of the reply to SocketOpen has the messages
+// of the server, each after SocketFrame bytes: the kind, a close code of 2
+// bytes and the length of the data in 4 bytes, all big endian. Its end is the
+// end of the connection, and closing it drops the connection.
+const (
+	SocketOpen = "ws.open" // SocketParams, SocketOpened and a body
+	SocketSend = "ws.send" // SocketMessage with the data as body, nothing
+)
+
+// The bounds of WebSocket connections.
+const (
+	SocketFrame      = 7
+	MaxSocketMessage = 4 << 20 // bytes, in each direction
+	MaxSockets       = 32      // of one page at a time
+)
+
+// The kinds of a WebSocket message.
+const (
+	SocketText byte = iota + 1
+	SocketBinary
+	SocketClose // the data is the reason
+)
+
+// SocketParams asks for a connection. The process chooses ID, which names the
+// connection in SocketMessage.
+type SocketParams struct {
+	ID        uint32   `json:"id"`
+	URL       string   `json:"url"`
+	Protocols []string `json:"protocols,omitempty"`
+}
+
+type SocketOpened struct {
+	Protocol string `json:"protocol,omitempty"`
+}
+
+type SocketMessage struct {
+	ID   uint32 `json:"id"`
+	Kind byte   `json:"kind"`
+	Code int    `json:"code,omitempty"` // of a close, or 0 for none
+}
