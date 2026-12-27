@@ -126,4 +126,3 @@ response for requests, whatever happens here. It does not know `meta` policies.
 - Lines of inline scripts count from the start of the script.
 - The `nonce` attribute is not hidden.
 - Storage ends with the page.
-- `Realm.Secure` is always true.

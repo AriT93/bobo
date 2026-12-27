@@ -75,7 +75,13 @@
 	lazy(g, "messaging", "postMessage", true)
 	lazy(g, "perf", "PerformanceEntry PerformanceMark PerformanceMeasure IdleDeadline requestIdleCallback cancelIdleCallback")
 	lazy(Performance.prototype, "perf", "mark measure clearMarks clearMeasures getEntries getEntriesByType getEntriesByName", true)
-	lazy(g, "crypto", "crypto Crypto SubtleCrypto CryptoKey")
+	lazy(g, "crypto", "crypto Crypto")
+	// The globals of secure contexts only follow the document.
+	load.secure = on => {
+		if (on) lazy(g, "crypto", "SubtleCrypto CryptoKey")
+		else delete g.SubtleCrypto, delete g.CryptoKey
+	}
+	load.secure(true)
 	lazy(g, "encoding", "TextEncoder TextDecoder")
 	lazy(g, "websocket", "WebSocket CloseEvent")
 	lazy(g, "eventsource", "EventSource")

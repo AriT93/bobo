@@ -305,6 +305,12 @@ func EventHandler(class *js.Class, name string, flags Flags) *js.Member {
 	})}
 }
 
+// Secure marks a member as one of secure contexts only.
+func Secure(m *js.Member) *js.Member {
+	m.Secure = true
+	return m
+}
+
 // HTMLConstructor makes the constructor of an HTML element interface, which
 // only works for custom elements.
 func HTMLConstructor(name string) func(*js.Call) (any, error) {

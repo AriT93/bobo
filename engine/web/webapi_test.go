@@ -221,3 +221,18 @@ y.ontoggle = e => log(e.oldState + ">" + e.newState); y.open = true; log(x.open)
 		t.Error(got)
 	}
 }
+
+func TestSecureContext(t *testing.T) {
+	const src = `[isSecureContext, "onpointerrawupdate" in window, "onpointerrawupdate" in document.body, "getCoalescedEvents" in new PointerEvent("x"),
+"SubtleCrypto" in window, "subtle" in crypto, "randomUUID" in crypto].join()`
+	for url, want := range map[string]string{
+		"https://a.test/": "true,true,true,true,true,true,true", "http://a.test/": "false,false,false,false,false,false,false",
+		"http://localhost/": "true,true,true,true,true,true,true",
+	} {
+		q := open(t, nil, `<!doctype html>`, options_{url: url}).settle()
+		q.eval("log(" + src + ")")
+		if got := q.h.take(); got != want {
+			t.Error(url, got)
+		}
+	}
+}

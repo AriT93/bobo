@@ -77,6 +77,9 @@ func (p *Page) Load(s Source) <-chan struct{} {
 			return err
 		}
 		w.doc.referrer = s.Referrer
+		if err := w.secureAsDocument(); err != nil {
+			return err
+		}
 		if err := w.setPolicy(s.Policies); err != nil {
 			return err
 		}

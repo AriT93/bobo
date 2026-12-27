@@ -165,6 +165,22 @@ func (w *Window) Origin() string {
 	return "null"
 }
 
+// secureAsDocument makes what only secure contexts have follow the document of
+// the window.
+func (w *Window) secureAsDocument() error {
+	on := w.IsSecureContext()
+	if err := w.rl.SetSecure(on); err != nil {
+		return err
+	}
+	load := w.rl.Cached("web.load")
+	f, err := w.rl.Get(load, "secure")
+	if err != nil {
+		return err
+	}
+	_, err = w.rl.Call(f, js.Undefined, js.Bool(on))
+	return err
+}
+
 // IsSecureContext is true for https and for the machine itself.
 func (w *Window) IsSecureContext() bool {
 	u, err := url.Parse(w.doc.n.Info.URL, nil)
@@ -172,7 +188,7 @@ func (w *Window) IsSecureContext() bool {
 		return false
 	}
 	switch u.Protocol() {
-	case "https:", "file:":
+	case "https:", "file:", "about:":
 		return true
 	case "http:":
 		h := u.Hostname()

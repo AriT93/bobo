@@ -71,6 +71,7 @@ type options_ struct {
 	policies []string
 	kind     string
 	layout   func(*dom.Document) Layout
+	url      string // instead of home
 }
 
 type page struct {
@@ -119,7 +120,10 @@ func open(t testing.TB, h *host, src string, o options_) *page {
 	if o.kind == "" {
 		o.kind = "text/html; charset=utf-8"
 	}
-	p.Load(Source{URL: home, ContentType: o.kind, Policies: o.policies, Body: strings.NewReader(src)})
+	if o.url == "" {
+		o.url = home
+	}
+	p.Load(Source{URL: o.url, ContentType: o.kind, Policies: o.policies, Body: strings.NewReader(src)})
 	return &page{p, h, t}
 }
 
