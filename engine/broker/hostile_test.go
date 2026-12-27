@@ -82,6 +82,10 @@ func hostile(mode string) {
 		send(4, 0, `{"method":"navigate","params":{"url":"javascript:alert(1)","method":"GET"}}`)
 		send(4, 0, `{"method":"navigate","params":{"url":"file:///tmp/local","method":"GET"}}`)
 		send(4, 0, `{"method":"navigate","params":{"url":"mailto:test@example.test","method":"GET"}}`)
+	case "h-login":
+		send(2, 2, `{"method":"login.import","params":{},"body":true}`)
+		send(6, 2, `{"Cookies":[]}`)
+		send(7, 2, "")
 	case "h-idb-origin":
 		send(2, 2, `{"method":"idb","params":{"origin":"https://bank.example"}}`)
 	case "h-idb-foreign":
@@ -172,7 +176,7 @@ func TestHostile(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { requests.Add(1) }))
 	defer s.Close()
 	for mode, wanted := range map[string]string{
-		"h-garbage": ipc.CodeProtocol, "h-exit": ipc.CodeStart, "h-mute": ipc.CodeStart, "h-version": ipc.CodeStart,
+		"h-login": ipc.CodeProtocol, "h-garbage": ipc.CodeProtocol, "h-exit": ipc.CodeStart, "h-mute": ipc.CodeStart, "h-version": ipc.CodeStart,
 		"h-nosandbox": ipc.CodeSandbox,
 		"h-flood":     ipc.CodeFlood, "h-stderr": ipc.CodeFlood, "h-huge": ipc.CodeProtocol, "h-event": ipc.CodeProtocol,
 		"h-method": ipc.CodeProtocol, "h-origin": ipc.CodeProtocol, "h-space": ipc.CodeProtocol,

@@ -3,6 +3,7 @@
 package engineproc
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -423,4 +424,14 @@ func (e *Engine) CloseTab(id uint64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	e.conn.Call(ctx, ipc.TabClose, id, nil, nil)
+}
+
+func (e *Engine) ImportLogin(ctx context.Context, login ipc.Login) (ipc.LoginResult, error) {
+	var result ipc.LoginResult
+	data, err := json.Marshal(login)
+	if err != nil {
+		return result, err
+	}
+	_, err = e.conn.Call(ctx, ipc.ImportLogin, nil, bytes.NewReader(data), &result)
+	return result, e.failure(err)
 }
