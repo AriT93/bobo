@@ -354,6 +354,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertTrue(self.github_assets)
         self.assertNotIn(PAYLOAD, self.github_assets)
         self.assertIsNone(self.assets_at_publication)
+        missing = len(self.forgejo_assets) - len(self.github_assets)
 
         self.upload_failure = None
         self.calls.clear()
@@ -362,7 +363,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(self.assets_at_publication, self.forgejo_assets)
         self.assertEqual(
             [call for call in self.calls if call[0] != "GET"],
-            [("POST", UPLOAD), ("PATCH", f"{RELEASE}/7")],
+            [("POST", UPLOAD)] * missing + [("PATCH", f"{RELEASE}/7")],
         )
 
     def test_bad_upload_digest_leaves_draft(self):

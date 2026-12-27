@@ -24,6 +24,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The UI and CLI use the web engine through `internal/engine`. The page cache and the warm daemon keep engines apart (#214)
 
+### Fixed
+
+- `-do waitnav` no longer times out when the page goes on right after it was captured, such as after a fast sign-in approval
+
 ## [0.9.0] - 2026-12-25
 
 ### Added

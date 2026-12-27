@@ -190,6 +190,10 @@ func (n *Node) SetAttributeNS(ns, name, value string) error {
 }
 func (n *Node) setAttr(i int, a Attribute) {
 	r := MutationRecord{Type: Attributes, Name: a.Key, Namespace: a.Namespace}
+	var slotted func()
+	if a.Namespace == "" && (a.Key == "slot" || a.Key == "name") {
+		slotted = n.slotAttribute(a.Key, &a.Val)
+	}
 	if i < 0 {
 		n.Attributes = append(n.Attributes, a)
 	} else {
@@ -202,6 +206,9 @@ func (n *Node) setAttr(i int, a Attribute) {
 		if v := n.attrNodes[attributeKey{a.Namespace, a.Key}]; v != nil {
 			v.value = a.Val
 		}
+	}
+	if slotted != nil {
+		slotted()
 	}
 	n.invalidate()
 	n.queue(r)
@@ -242,8 +249,15 @@ func (n *Node) removeAttr(i int) {
 		v.OwnerElement = nil
 		delete(n.attrNodes, key)
 	}
+	var slotted func()
+	if a.Namespace == "" && (a.Key == "slot" || a.Key == "name") {
+		slotted = n.slotAttribute(a.Key, nil)
+	}
 	n.Attributes = append(n.Attributes[:i], n.Attributes[i+1:]...)
 	n.attrCache = nil
+	if slotted != nil {
+		slotted()
+	}
 	n.invalidate()
 	n.queue(MutationRecord{Type: Attributes, Name: a.Key, Namespace: a.Namespace, OldValue: &a.Val})
 	n.changed(a.Namespace, a.Key, &a.Val, nil)

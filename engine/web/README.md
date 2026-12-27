@@ -116,14 +116,20 @@ response for requests, whatever happens here. It does not know `meta` policies.
 - No CSS object model but for style declarations. No CSS and text modules.
 - `ResizeObserver` and `selection.modify` do nothing. `IntersectionObserver`
   answers once.
-- `slotchange` is never fired. Finding the slot of a node walks the shadow tree,
-  so doing it for each insertion needs an index first.
 - No scoped custom element registries. Template contents belong to the document
   and not to an inert one.
-- A `charset` in a late `meta` does not restart the parser.
+- A late `meta` charset counts in the first 64 KB of a document and before its
+  first script.
 - The scripts of an XML document run after all of it was parsed.
 - A URL imported as both JavaScript and JSON fails.
-- Lines of inline scripts count from the start of the script.
-- The `nonce` attribute is not hidden.
+- Lines of inline scripts are those of the document as it came, so
+  `document.write` shifts them. Columns count from the start of the script on its
+  first line.
+- `Intl` is small. Numbers, plural rules and collation follow the locale as far
+  as `golang.org/x/text` does. Words and date orders are those of en, de, fr and
+  es, with en for the rest (en-CA, sv and lt have ISO dates), and each format
+  says so in `resolvedOptions().locale`. Numbers use the digits of CLDR 32.
+  There are no eras but AD and BC, no other calendars, no long names of time
+  zones or currencies, no `Segmenter`, `DisplayNames` or `Locale`, and
+  `toLocaleUpperCase` does not know the locale.
 - With no storage host, storage ends with the page.
-- `Realm.Secure` is always true.

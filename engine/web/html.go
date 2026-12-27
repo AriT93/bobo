@@ -123,15 +123,26 @@ func (n *node) IsContentEditable() bool {
 }
 func (n *node) Dataset() api.DOMStringMap { return &stringMap{n} }
 
-// Nonce hides from the attribute once the element is connected, but the
-// attribute itself stays, as this engine has no style sheets that could read it.
+// Nonce is what the content security policy checks. It hides from the
+// attribute once the element is connected, so that style sheets cannot read it.
 func (n *node) Nonce() string {
-	if n.nonce != nil {
-		return *n.nonce
+	if n.n.Nonce != nil {
+		return *n.n.Nonce
 	}
 	return n.attr("nonce")
 }
-func (n *node) SetNonce(v string) error { n.nonce = &v; return nil }
+func (n *node) SetNonce(v string) error { n.n.Nonce = &v; return nil }
+
+// hideNonce empties the attribute of an element that was connected, if the
+// response had a policy.
+func (w *Window) hideNonce(n *dom.Node) {
+	v, ok := n.GetAttributeNS("", "nonce")
+	if !ok || v == "" || len(w.policy.header) == 0 || n.Document() != w.doc.n || n.NamespaceURI != dom.HTML && n.NamespaceURI != dom.SVG {
+		return
+	}
+	w.report(n.SetAttributeNS("", "nonce", ""))
+	n.Nonce = &v
+}
 
 func (n *node) TabIndex() int32 {
 	if v := bind.ParseInteger(n.attr("tabindex")); v == v && v >= -1<<31 && v < 1<<31 {

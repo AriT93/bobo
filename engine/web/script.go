@@ -110,6 +110,9 @@ func (w *Window) prepare(n *dom.Node, l *docLoader) {
 			}
 		}
 	}
+	if !external && kind != "importmap" {
+		text = w.atLine(n, text)
+	}
 	s := &script{w: w, n: n, doc: n.Document(), module: kind == "module", from: external}
 	fail := func() { w.post(func() error { w.fire(n, "error", false, false); return nil }) }
 	if external {
@@ -174,6 +177,20 @@ func (w *Window) prepare(n *dom.Node, l *docLoader) {
 		}
 		done(err == nil)
 	})
+}
+
+// maxPadding bounds the line ends that stand in front of inline scripts.
+const maxPadding = 16 << 20
+
+// atLine puts the text of an inline script on its line of the document, for
+// errors and stacks to name. The engine has no other way to say it.
+func (w *Window) atLine(n *dom.Node, text string) string {
+	k := int(n.Line) - 1
+	if k <= 0 || k > maxPadding-w.padding {
+		return text
+	}
+	w.padding += k
+	return strings.Repeat("\n", k) + text
 }
 
 func (w *Window) runOrdered() {

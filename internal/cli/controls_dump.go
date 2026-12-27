@@ -233,6 +233,11 @@ func actionErr(code int, a doAction, format string, args ...any) error {
 // runActions applies acts to the live page p, which b loaded, and returns
 // the page after the last one. Numbers refer to page view of the page as it
 // is when each action runs, the same numbers -controls prints.
+func withoutFragment(url string) string {
+	url, _, _ = strings.Cut(url, "#")
+	return url
+}
+
 func runActions(ctx context.Context, b engine.Session, p *engine.Page, acts []doAction, width int, timeout, settle, waitLogin time.Duration, rule siterules.Rule, da *dumpAuth) (*engine.Page, error) {
 	fresh := true // p reflects the live page
 	var controls []dumpControl
@@ -274,12 +279,22 @@ func runActions(ctx context.Context, b engine.Session, p *engine.Page, acts []do
 			// Wait for a sign-in page to go on by itself, such as an Okta
 			// push page after approval, or for a popup to open or close.
 			d := cmp.Or(a.dur, waitLogin, defaultWaitLogin)
-			change, err := waiter.WaitNavigation(ctx, d)
-			if err != nil {
-				return nil, actionErr(3, a, "%v", err)
+			// The page may have gone on since p was captured.
+			moved := false
+			if fresh {
+				live, err := b.CurrentURL(ctx)
+				moved = err == nil && withoutFragment(live) != withoutFragment(p.URL)
+			}
+			change := engine.Navigated
+			if !moved {
+				var err error
+				if change, err = waiter.WaitNavigation(ctx, d); err != nil {
+					return nil, actionErr(3, a, "%v", err)
+				}
 			}
 			var np *engine.Page
-			if change == engine.TabChanged {
+			var err error
+			if moved || change == engine.TabChanged {
 				np, err = b.Snapshot(ctx, timeout, settle)
 			} else {
 				np, err = b.Capture(ctx, settle)

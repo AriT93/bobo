@@ -73,24 +73,3 @@ func (n *Node) ShadowHost() selector.Element {
 	return nil
 }
 func (n *Node) AssignedSlot() selector.Element { return element(n.assignedSlot()) }
-
-// assignedSlot returns the slot that shows an element or text child of a
-// shadow host.
-func (n *Node) assignedSlot() *Node {
-	if n.Type != ElementNode && n.Type != TextNode && n.Type != CDATASectionNode || n.Parent == nil || n.Parent.Shadow == nil {
-		return nil
-	}
-	if n.Parent.Shadow.ManualSlots {
-		return n.Slotted.Value()
-	}
-	name, _ := n.GetAttributeNS("", "slot")
-	root := n.Parent.Shadow
-	for c := root.FirstChild; c != nil; c = c.Next(root) {
-		if c.Type == ElementNode && c.NamespaceURI == HTML && c.Data == "slot" {
-			if slot, _ := c.GetAttributeNS("", "name"); slot == name {
-				return c
-			}
-		}
-	}
-	return nil
-}

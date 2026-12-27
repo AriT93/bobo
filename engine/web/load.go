@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,6 +34,9 @@ type docLoader struct {
 	blocked  *script // the parser waits for it
 	deferred []*script
 	stage    stage
+
+	dec      decoding
+	scripted bool // the parser met a script
 }
 
 type stage uint8
@@ -77,6 +81,9 @@ func (p *Page) Load(s Source) <-chan struct{} {
 			return err
 		}
 		w.doc.referrer = s.Referrer
+		if err := w.secureAsDocument(); err != nil {
+			return err
+		}
 		if err := w.setPolicy(s.Policies); err != nil {
 			return err
 		}
@@ -91,19 +98,24 @@ func (p *Page) Load(s Source) <-chan struct{} {
 	return done
 }
 
-// read decodes the body on its own goroutine and hands it over in pieces.
+// read takes the body on its own goroutine and hands it over in pieces.
 func (l *docLoader) read(s Source, prefix string, end func()) {
 	defer end()
 	body := io.LimitReader(s.Body, maxDocument)
-	post := func(text, name string, last bool) {
+	post := func(data []byte, first *encoding.Sniffed, last bool) {
 		l.w.loop.Post(js.SourceNetwork, func() error {
-			if name != "" {
-				l.d.n.Info.Encoding = name
+			text := ""
+			if first != nil {
+				l.sniffed(*first, prefix == "")
 			}
+			text = l.decode(data, last)
 			if prefix != "" {
 				text = escapeText.Replace(text)
 			}
-			l.input = append(l.input, prefix[:len(prefix)*b2i(name != "")]+text)
+			if first != nil {
+				text = prefix + text
+			}
+			l.input = append(l.input, text)
 			l.eof = l.eof || last
 			return l.pump()
 		})
@@ -115,23 +127,87 @@ func (l *docLoader) read(s Source, prefix string, end func()) {
 	if l.p == nil {
 		fallback = encoding.UTF8
 	}
-	enc := encoding.Sniff(first, encoding.SniffOptions{Label: charsetOf(s.ContentType), Default: fallback}).Encoding
-	dec := enc.NewDecoder(encoding.DecoderOptions{})
-	out, _ := dec.Decode(nil, first, true)
-	post(string(out), enc.Name(), false)
+	sniffed := encoding.Sniff(first, encoding.SniffOptions{Label: charsetOf(s.ContentType), Default: fallback})
+	post(first, &sniffed, false)
 	buf := make([]byte, parseChunk)
 	for err == nil {
-		n, err = io.ReadFull(body, buf)
-		if out, _ = dec.Decode(out[:0], buf[:n], true); len(out) > 0 {
-			post(string(out), "", false)
+		if n, err = io.ReadFull(body, buf); n > 0 {
+			post(slices.Clone(buf[:n]), nil, false)
 		}
 	}
 	if err != io.EOF && err != io.ErrUnexpectedEOF {
 		text := "the document ended early: " + err.Error()
 		l.w.loop.Post(js.SourceNetwork, func() error { l.w.host.Console("error", text); return nil })
 	}
-	out, _ = dec.Decode(out[:0], nil, false)
-	post(string(out), "", true)
+	post(nil, nil, true)
+}
+
+// maxRestart is how far into a document a meta element can still change how all
+// of it is read.
+const maxRestart = 64 << 10
+
+// decoding is how the bytes of a document become text. While the encoding is
+// tentative the bytes are kept, to read them again.
+type decoding struct {
+	enc  *encoding.Decoder
+	keep bool
+	raw  []byte
+}
+
+// sniffed starts to decode. A document of a window can change its mind.
+func (l *docLoader) sniffed(s encoding.Sniffed, markup bool) {
+	l.d.n.Info.Encoding = s.Encoding.Name()
+	l.dec = decoding{enc: s.Encoding.NewDecoder(encoding.DecoderOptions{}),
+		keep: markup && l.p != nil && l.d.inWindow() && s.Confidence == encoding.Tentative}
+	if l.dec.keep {
+		l.p.SetCharset(s, l.changeEncoding)
+	}
+}
+
+func (l *docLoader) decode(data []byte, last bool) string {
+	if l.dec.keep {
+		if len(l.dec.raw)+len(data) > maxRestart {
+			l.dec.keep, l.dec.raw = false, nil
+		} else {
+			l.dec.raw = append(l.dec.raw, data...)
+		}
+	}
+	out, _ := l.dec.enc.Decode(nil, data, !last)
+	return string(out)
+}
+
+// changeEncoding is called by the parser at a meta element that names another
+// encoding. It tells whether to parse the document again.
+func (l *docLoader) changeEncoding(e *encoding.Encoding) bool {
+	if !l.dec.keep || l.scripted || l.open || l.nesting > 0 {
+		return false
+	}
+	// Where all is ASCII so far, only what follows reads another way.
+	for _, b := range l.dec.raw {
+		if b >= 0x80 || b == 0x1b {
+			return true
+		}
+	}
+	l.d.n.Info.Encoding = e.Name()
+	l.dec = decoding{enc: e.NewDecoder(encoding.DecoderOptions{})}
+	return false
+}
+
+// restart throws away what was parsed and reads the bytes again.
+func (l *docLoader) restart(e *encoding.Encoding) error {
+	for c := l.d.n.FirstChild; c != nil; c = l.d.n.FirstChild {
+		if err := l.d.n.RemoveChild(c); err != nil {
+			return err
+		}
+	}
+	l.w.policy.meta = nil
+	l.p = html.NewParser(html.Options{Scripting: true, DeclarativeShadowRoots: true, Document: l.d.n})
+	l.d.n.Info.Encoding = e.Name()
+	raw := l.dec.raw
+	l.dec = decoding{enc: e.NewDecoder(encoding.DecoderOptions{})}
+	l.input = []string{l.decode(raw, l.eof)}
+	l.started, l.finished = false, false
+	return nil
 }
 
 var escapeText = strings.NewReplacer("&", "&amp;", "<", "&lt;")
@@ -212,6 +288,12 @@ func (l *docLoader) pump() error {
 		if err != nil {
 			return err
 		}
+		if e := l.p.Restart(); e != nil {
+			if err := l.restart(e); err != nil {
+				return err
+			}
+			continue
+		}
 		l.after(status)
 	}
 	return nil
@@ -231,6 +313,7 @@ func (l *docLoader) after(status html.Status) {
 
 // stopped is the end tag of a script.
 func (l *docLoader) stopped(n *dom.Node) {
+	l.scripted = true
 	l.w.report(l.w.rt.Checkpoint())
 	l.during(func() { l.w.prepare(n, l) })
 	l.w.report(l.w.rt.Checkpoint())

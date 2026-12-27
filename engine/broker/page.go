@@ -19,7 +19,6 @@ import (
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/sandbox"
-	"github.com/AriT93/bobo/engine/storage"
 	"github.com/AriT93/bobo/engine/url"
 	"github.com/AriT93/bobo/internal/engine"
 )
@@ -51,7 +50,7 @@ type Page struct {
 	stderr  tail
 	done    chan struct{} // closed when the process has ended
 
-	changes     chan storage.Change
+	changes     changes // guarded by the lock of the store
 	storing     atomic.Bool
 	navigations bucket // used by the reading loop only
 	sockets     sockets
