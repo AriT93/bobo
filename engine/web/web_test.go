@@ -1,0 +1,288 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"io"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/AriT93/bobo/engine/js"
+)
+
+// host is a network in memory with a console.
+type host struct {
+	t     testing.TB
+	files map[string]string
+	wait  map[string]chan struct{} // a file that arrives later
+
+	mu   sync.Mutex
+	log  []string
+	nav  []Navigation
+	jar  string
+	asks []Request
+}
+
+func (h *host) Fetch(ctx context.Context, r Request) (*Response, error) {
+	h.mu.Lock()
+	h.asks = append(h.asks, r)
+	h.mu.Unlock()
+	if c := h.wait[r.URL]; c != nil {
+		select {
+		case <-c:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	body, ok := h.files[r.URL]
+	if !ok {
+		return nil, errors.New("not found")
+	}
+	kind := "text/javascript"
+	if strings.HasSuffix(r.URL, ".json") {
+		kind = "application/json"
+	}
+	return &Response{URL: r.URL, ContentType: kind, Status: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+func (h *host) Cookie() string        { return h.jar }
+func (h *host) SetCookie(line string) { h.jar += line + ";" }
+func (h *host) Console(level, text string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.log = append(h.log, text)
+}
+func (h *host) Navigate(n Navigation) { h.nav = append(h.nav, n) }
+func (h *host) take() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	s := strings.Join(h.log, "\n")
+	h.log = nil
+	return s
+}
+
+const home = "https://a.test/dir/page.html"
+
+type options_ struct {
+	stress   bool
+	limit    time.Duration
+	policies []string
+	kind     string
+}
+
+type page struct {
+	*Page
+	h *host
+	t testing.TB
+}
+
+func open(t testing.TB, h *host, src string, o options_) *page {
+	t.Helper()
+	if h == nil {
+		h = &host{}
+	}
+	h.t = t
+	if o.limit == 0 {
+		o.limit = time.Minute
+	}
+	p, err := New(Options{Host: h, JS: js.Options{StressGC: o.stress, OnPanic: func(v any, stack []byte) { t.Errorf("panic: %v\n%s", v, stack) }},
+		Loop: js.LoopOptions{TaskLimit: o.limit},
+		Setup: func(rl *js.Realm) error {
+			f, err := rl.NewFunction("log", 0, func(c *js.Call) (js.Value, error) {
+				var out []string
+				for i := range c.Len() {
+					s, err := c.Realm.ToString(c.Arg(i))
+					if err != nil {
+						return js.Undefined, err
+					}
+					out = append(out, s)
+				}
+				h.Console("log", strings.Join(out, " "))
+				return js.Undefined, nil
+			})
+			if err != nil {
+				return err
+			}
+			return rl.Set(rl.Global(), "log", f)
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	ended := make(chan struct{})
+	go func() { p.Loop.Run(ctx); close(ended) }()
+	t.Cleanup(func() { cancel(); <-ended; p.RT.Close() })
+	if o.kind == "" {
+		o.kind = "text/html; charset=utf-8"
+	}
+	p.Load(Source{URL: home, ContentType: o.kind, Policies: o.policies, Body: strings.NewReader(src)})
+	return &page{p, h, t}
+}
+
+// settle waits until the page is quiet.
+func (p *page) settle() *page {
+	p.t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if err := p.Loop.WaitSettled(ctx, 0, time.Second); err != nil {
+		p.t.Fatal(err)
+	}
+	return p
+}
+
+// eval runs a script as a task and returns its value as text.
+func (p *page) eval(src string) string {
+	p.t.Helper()
+	done := make(chan string, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		v, err := p.Realm.Eval("test", src)
+		if err != nil {
+			done <- "threw " + err.Error()
+			return nil
+		}
+		s, err := p.Realm.ToString(v)
+		if err != nil {
+			s = "threw " + err.Error()
+		}
+		done <- s
+		return nil
+	})
+	select {
+	case s := <-done:
+		return s
+	case <-time.After(2 * time.Minute):
+		p.t.Fatal("no answer")
+		return ""
+	}
+}
+
+// check compares what scripts gave with what they should.
+func check(t *testing.T, o options_, markup string, cases ...string) *page {
+	t.Helper()
+	p := open(t, nil, markup, o).settle()
+	if s := p.h.take(); s != "" {
+		t.Errorf("console: %s", s)
+	}
+	for i := 0; i < len(cases); i += 2 {
+		if got := p.eval(cases[i]); got != cases[i+1] {
+			t.Errorf("%s\n gave %q\n want %q", cases[i], got, cases[i+1])
+		}
+	}
+	return p
+}
+
+func TestDOM(t *testing.T) {
+	check(t, options_{}, `<!DOCTYPE html><title> A  b </title><body class="x y"><p id=p>Hi <b>there</b></p><form name=f><input name=i value=v></form>`,
+		`document.title`, "A b",
+		`document.body === document.querySelector("body") && document.body === document.documentElement.lastChild`, "true",
+		`[document instanceof HTMLDocument, document instanceof Document, document.body instanceof HTMLBodyElement, p instanceof HTMLParagraphElement].join()`, "true,true,true,true",
+		`p.innerHTML`, "Hi <b>there</b>",
+		`p.outerHTML`, `<p id="p">Hi <b>there</b></p>`,
+		`document.body.classList.toggle("z"); document.body.className`, "x y z",
+		`p.dataset.fooBar = 1; p.getAttribute("data-foo-bar")`, "1",
+		`f.i.value + document.f.elements.length + f.elements.i.type`, "v1text",
+		`p.expando = {a: 1}; document.getElementById("p").expando.a`, "1",
+		`p.insertAdjacentHTML("beforeend", "<i>!</i>"); p.lastChild.localName + p.childNodes.length`, "i3",
+		`p.style.backgroundColor = "red"; p.style.cssText + p.getAttribute("style")`, "background-color: red;background-color: red;",
+		`p.style.margin = "1px 2px"; p.style.marginTop + p.style.length`, "1px5",
+		`Object.prototype.toString.call(p) + Object.prototype.toString.call(window)`, "[object HTMLParagraphElement][object Window]",
+		`document.createElement("a").href = "x"; let a = document.createElement("a"); a.href = "../q?x#y"; a.href + a.pathname + a.hash`, "https://a.test/q?x#y/q#y",
+		`Node.prototype.appendChild.call({}, p)`, "threw TypeError: Failed to execute 'appendChild': Illegal invocation",
+		`p.appendChild({})`, "threw TypeError: Failed to execute 'appendChild': parameter 1: value is not of type Node",
+		`try { p.appendChild(document.body) } catch (e) { e.name + e.code + (e instanceof DOMException) }`, "HierarchyRequestError3true",
+		`new DOMParser().parseFromString("<a><b/></a>", "text/xml").documentElement.outerHTML`, "<a><b/></a>",
+		`new XMLSerializer().serializeToString(document.createElementNS("urn:x", "q:r"))`, `<q:r xmlns:q="urn:x"/>`,
+		`localStorage.k = 5; localStorage.getItem("k") + localStorage.length`, "51",
+		`document.cookie = "a=b"; document.cookie`, "a=b;",
+		`new URL("?a=1&b=2", document.baseURI).searchParams.get("b")`, "2",
+		`JSON.stringify(Object.keys(document.querySelectorAll("p,b")))`, `["0","1"]`,
+	)
+}
+
+func TestScripts(t *testing.T) {
+	h := &host{files: map[string]string{
+		"https://a.test/dir/ext.js":   `log("ext", document.readyState, document.currentScript.id, !!document.getElementById("after"))`,
+		"https://a.test/dir/defer.js": `log("defer", document.readyState, !!document.getElementById("after"))`,
+		"https://a.test/dir/m.js":     `import {x} from "./n.js"; import d from "./d.json" with {type: "json"}; import "mapped"; log("module", x, d.v, import.meta.url, document.currentScript)`,
+		"https://a.test/dir/n.js":     `export const x = "n"; `,
+		"https://a.test/dir/d.json":   `{"v": 7}`,
+		"https://a.test/dir/map.js":   `log("mapped")`,
+		"https://a.test/dir/dyn.js":   `export default "dynamic"`,
+	}}
+	p := open(t, h, `<!DOCTYPE html><script type=importmap>{"imports": {"mapped": "./map.js"}}</script>
+<script>
+document.addEventListener("DOMContentLoaded", () => log("DOMContentLoaded", document.readyState));
+addEventListener("load", e => log("load", document.readyState, e.target === document, e.currentTarget === window));
+Promise.resolve().then(() => log("microtask"));
+log("inline");
+</script>
+<script src=defer.js defer></script>
+<script id=e src=ext.js onload="log('loaded', this.id)"></script>
+<script type=module src=m.js></script>
+<script src=gone.js onerror="log('error', event.type)"></script>
+<script>document.write("<p id=w>written<script>log('nested', !!document.getElementById('w'))<\/script>"); log("wrote", !!document.getElementById("w"))</script>
+<p id=after><script>
+let s = document.createElement("script"); s.textContent = "log('inserted')"; document.body.append(s); log("after insert");
+import("./dyn.js").then(m => log(m.default));
+</script>`, options_{}).settle()
+	got := h.take()
+	want := `inline
+microtask
+ext loading e false
+loaded e
+error error
+nested true
+wrote true
+inserted
+after insert
+dynamic
+defer interactive true
+mapped
+module n 7 https://a.test/dir/m.js null
+DOMContentLoaded interactive
+load complete true true`
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	if s := p.eval(`document.readyState + document.scripts.length`); s != "complete10" {
+		t.Error(s)
+	}
+}
+
+func TestErrors(t *testing.T) {
+	h := &host{}
+	p := open(t, h, `<script>onerror = (m, f, l, c, e) => { log(m, f, l, e instanceof Error); return true };</script>
+<script>
+throw new Error("a")</script><script>syntax error</script>
+<script>onunhandledrejection = e => { log("rejection", e.reason, e.promise instanceof Promise); e.preventDefault() }; Promise.reject(5)</script>
+<body onclick="log(this === document.body, event.type); throw 1">`, options_{}).settle()
+	if got, want := h.take(), "Uncaught Error: a "+home+" 2 true\nUncaught SyntaxError: "; !strings.HasPrefix(got, want) || !strings.Contains(got, "rejection 5 true") {
+		t.Errorf("got %s", got)
+	}
+	p.eval("document.body.click()")
+	if got := h.take(); !strings.HasPrefix(got, "true click\nUncaught 1 ") {
+		t.Errorf("got %s", got)
+	}
+}
+
+func TestSerialize(t *testing.T) {
+	p := open(t, nil, `<!DOCTYPE html><title>x</title><body onload="1"><script>document.body.append("done")</script>`, options_{}).settle()
+	for scripts, want := range map[bool]string{
+		true:  `<!DOCTYPE html><html><head><title>x</title></head><body onload="1"><script>document.body.append("done")</script>done</body></html>`,
+		false: `<!DOCTYPE html><html><head><title>x</title></head><body>done</body></html>`,
+	} {
+		c := make(chan string, 1)
+		p.Loop.Post(js.SourceUser, func() error {
+			s, err := p.Serialize(scripts)
+			if err != nil {
+				t.Error(err)
+			}
+			c <- s
+			return nil
+		})
+		if got := <-c; got != want {
+			t.Errorf("got %s", got)
+		}
+	}
+}

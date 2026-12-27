@@ -1,0 +1,308 @@
+package web
+
+import (
+	"strings"
+
+	"github.com/AriT93/bobo/engine/csp"
+	"github.com/AriT93/bobo/engine/dom"
+	"github.com/AriT93/bobo/engine/js"
+	"github.com/AriT93/bobo/engine/url"
+	"github.com/AriT93/bobo/engine/web/api"
+	"golang.org/x/net/html/atom"
+)
+
+// hook connects a document to the things that follow a change of its tree:
+// scripts, custom elements, event handler attributes and clicks.
+func (w *Window) hook(d *dom.Document) {
+	d.Info.Hooks = dom.Hooks{
+		Watch:        w.watch,
+		Connected:    w.connected,
+		Disconnected: w.disconnected,
+		Attribute:    w.attribute,
+		Children: func(n *dom.Node) {
+			if !w.parsing {
+				w.prepare(n, nil)
+			}
+		},
+		Created: w.created,
+		Adopted: func(n *dom.Node, from *dom.Document) {
+			if from == nil || from.Info == nil || from.Info.Host == nil {
+				w.created(n) // by a parser
+			} else if b, ok := n.Wrapper.(based); ok && b.base().ce != nil {
+				w.callback(b.base(), "adoptedCallback", w.obj(from), w.obj(n.Document()))
+			}
+		},
+		Activation: w.activation,
+	}
+}
+
+func (w *Window) watch(n *dom.Node) bool {
+	if n.NamespaceURI == dom.HTML && (n.DataAtom == atom.Script || n.DataAtom == atom.Meta || strings.Contains(n.Data, "-") || n.HasAttributeNS("", "is")) {
+		return true
+	}
+	if n.NamespaceURI == dom.SVG && n.Data == "script" {
+		return true
+	}
+	b, ok := n.Wrapper.(based)
+	return ok && b.base().ce != nil
+}
+
+func (w *Window) connected(list []*dom.Node) {
+	parsing := w.parsing
+	for _, n := range list {
+		switch {
+		case isScript(n):
+			if !parsing {
+				w.prepare(n, nil)
+			}
+			continue
+		case n.Is(atom.Meta):
+			w.metaPolicy(n)
+			continue
+		}
+		if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.def != nil {
+			w.callback(b.base(), "connectedCallback")
+		} else {
+			w.tryUpgrade(n)
+		}
+	}
+}
+
+func (w *Window) disconnected(list []*dom.Node) {
+	for _, n := range list {
+		if b, ok := n.Wrapper.(based); ok {
+			w.callback(b.base(), "disconnectedCallback")
+		}
+	}
+}
+
+func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
+	if b, ok := n.Wrapper.(based); ok && b.base().ce != nil {
+		w.attributeChanged(b.base(), name, ns, old, value)
+	}
+	if ns != "" {
+		return
+	}
+	switch {
+	case len(name) > 2 && name[:2] == "on":
+		w.attributeHandler(n, name[2:], value)
+	case name == "src" && old == nil && n.Is(atom.Script) && !w.parsing:
+		w.prepare(n, nil)
+	}
+}
+
+// created looks at the attributes of an element that came with some.
+func (w *Window) created(n *dom.Node) {
+	for i := range n.Attributes {
+		if a := &n.Attributes[i]; a.Namespace == "" && len(a.Key) > 2 && a.Key[:2] == "on" {
+			w.attributeHandler(n, a.Key[2:], &a.Val)
+		}
+	}
+}
+
+// policy is the content security policy. The host enforces the one of the
+// response for requests, whatever this process does. The rest happens here:
+// inline scripts, eval and meta elements.
+type policy struct{ header, meta csp.List }
+
+func (w *Window) setPolicy(header []string) error {
+	w.policy = policy{}
+	for _, h := range header {
+		w.policy.header = append(w.policy.header, csp.Parse(h)...)
+	}
+	return w.applyPolicy()
+}
+
+func (w *Window) policies() csp.List {
+	return append(w.policy.header[:len(w.policy.header):len(w.policy.header)], w.policy.meta...)
+}
+
+func (w *Window) applyPolicy() error {
+	l := w.policies()
+	if !l.Eval() {
+		w.rl.ForbidEval()
+	}
+	if !l.Wasm() {
+		_, err := w.rl.Delete(w.rl.Global(), "WebAssembly")
+		return err
+	}
+	return nil
+}
+
+func (w *Window) metaPolicy(n *dom.Node) {
+	if lower(getAttr(n, "http-equiv")) != "content-security-policy" || n.Document() != w.doc.n || !n.Parent.Is(atom.Head) || len(w.policy.meta) > 32 {
+		return
+	}
+	w.policy.meta = append(w.policy.meta, csp.Parse(getAttr(n, "content")).WithoutMeta()...)
+	w.report(w.applyPolicy())
+}
+
+func (w *Window) inlineAllowed(directive string, n *dom.Node, source string) bool {
+	nonce := ""
+	if b, ok := as[any](n).(based); ok {
+		nonce = b.base().Nonce()
+	}
+	if w.policies().Inline(directive, nonce, js.USVString(source)) {
+		return true
+	}
+	w.host.Console("error", "the content security policy forbids an inline script")
+	return false
+}
+
+func (w *Window) evalAllowed() bool { return w.policies().Eval() }
+
+// allows judges a request of the page by the policies in meta elements. The
+// host does it again with those of the response.
+func (w *Window) allows(r Request) bool {
+	u, err := url.Parse(r.URL, nil)
+	self, serr := url.Parse(w.doc.n.Info.URL, nil)
+	if err != nil || serr != nil {
+		return false
+	}
+	return w.policies().Allows(csp.Request{URL: u, Self: self, Destination: r.Destination, Nonce: r.Nonce, ParserInserted: r.ParserInserted})
+}
+
+func isBase(n *dom.Node) bool { return n.Is(atom.Base) && n.HasAttributeNS("", "href") }
+
+// baseElement is the first base element with an address. It is looked up once
+// for each change of the tree.
+func (w *Window) baseElement(d *dom.Document) *dom.Node {
+	c := &w.baseCache
+	if v := d.Version(); c.doc != d || c.version != v {
+		c.doc, c.version, c.node = d, v, find(d, isBase)
+		if c.node != nil && d == w.doc.n {
+			if u, err := url.Parse(getAttr(c.node, "href"), nil); err == nil && !w.allows(Request{URL: u.Href(), Destination: "base"}) {
+				c.node = nil
+			}
+		}
+	}
+	return c.node
+}
+
+// activation is what a click on an element does.
+type activation struct {
+	w *Window
+	n *dom.Node
+}
+
+func (w *Window) activation(n *dom.Node) dom.Activation {
+	if n.NamespaceURI != dom.HTML {
+		return nil
+	}
+	switch n.DataAtom {
+	case atom.A, atom.Area:
+		if !n.HasAttributeNS("", "href") {
+			return nil
+		}
+	case atom.Button:
+	case atom.Input:
+		switch inputType(n) {
+		case "submit", "image", "reset", "checkbox", "radio":
+		default:
+			return nil
+		}
+	case atom.Label:
+	case atom.Summary:
+		if p := n.Parent; !p.Is(atom.Details) || child(p, atom.Summary) != n {
+			return nil
+		}
+	default:
+		return nil
+	}
+	return &activation{w, n}
+}
+
+func (a *activation) node() *node { return a.w.obj(a.n).(based).base() }
+
+func (a *activation) Before(*dom.Event) {
+	if !a.n.Is(atom.Input) || disabled(a.n) {
+		return
+	}
+	s := a.node().state()
+	switch inputType(a.n) {
+	case "checkbox":
+		s.wasChecked, s.wasUncertain = isChecked(a.n), s.indeterminate
+		s.checked, s.dirtyChecked, s.indeterminate = !s.wasChecked, true, false
+	case "radio":
+		s.before = nil
+		for _, r := range append(radios(a.n), a.n) {
+			if isChecked(r) {
+				s.before = append(s.before, r)
+			}
+		}
+		a.node().SetChecked(true)
+	}
+	a.n.Changed()
+}
+
+func (a *activation) Canceled(*dom.Event) {
+	if !a.n.Is(atom.Input) || disabled(a.n) {
+		return
+	}
+	s := a.node().state()
+	switch inputType(a.n) {
+	case "checkbox":
+		s.checked, s.indeterminate = s.wasChecked, s.wasUncertain
+	case "radio":
+		s.checked = false
+		for _, r := range s.before {
+			if r.Is(atom.Input) && inputType(r) == "radio" {
+				a.w.obj(r).(*node).SetChecked(true)
+			}
+		}
+		s.before = nil
+	}
+	a.n.Changed()
+}
+
+func (a *activation) Activate(e *dom.Event) {
+	w, n := a.w, a.n
+	switch n.DataAtom {
+	case atom.A, atom.Area:
+		if t := lower(getAttr(n, "target")); t != "" && t != "_self" && t != "_top" && t != "_parent" || n.HasAttributeNS("", "download") {
+			return
+		}
+		if u, err := w.resolve(n.Document(), getAttr(n, "href")); err == nil && n.Connected() {
+			w.navigate(Navigation{URL: u.Href(), Method: "GET"})
+		}
+	case atom.Summary:
+		d := a.w.obj(n.Parent).(*node)
+		d.put("open", "", !d.has("open"))
+	case atom.Label:
+		c, _ := a.node().Control().(*node)
+		if c == nil || disabled(c.n) {
+			return
+		}
+		// A click on the control itself is not one on its label.
+		if t, ok := e.Target.(*dom.Node); ok {
+			for ; t != nil && t != n; t = t.Parent {
+				if t == c.n || t.Is(atom.A) || t.Is(atom.Button) || t.Is(atom.Input) {
+					return
+				}
+			}
+		}
+		c.Click()
+	default:
+		if disabled(n) {
+			return
+		}
+		f := formOwner(n)
+		switch typ := inputType(n); {
+		case n.Is(atom.Input) && (typ == "checkbox" || typ == "radio"):
+			if s := a.node().state(); typ == "radio" && len(s.before) == 1 && s.before[0] == n {
+				return // it was checked before
+			}
+			if n.Connected() {
+				w.fire(n, "input", true, false)
+				w.fire(n, "change", true, false)
+			}
+		case f == nil:
+		case isSubmit(n):
+			w.obj(f).(*form).submit(n)
+		case lower(getAttr(n, "type")) == "reset":
+			w.obj(f).(*form).Reset()
+		}
+	}
+}
+
+var _ api.HTMLScriptElement = (*node)(nil)

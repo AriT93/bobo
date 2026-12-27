@@ -57,10 +57,12 @@ func (n *Node) IsEmpty() bool {
 }
 func (n *Node) States() selector.State {
 	s := selector.AttrStates(n)
-	if w, ok := n.Wrapper.(interface {
-		States(selector.State) selector.State
-	}); ok {
-		s = w.States(s)
+	if d := n.Document(); d != nil && d.Info != nil {
+		if h, ok := d.Info.Host.(interface {
+			States(*Node, selector.State) selector.State
+		}); ok {
+			s = h.States(n, s)
+		}
 	}
 	return s
 }

@@ -1,0 +1,1544 @@
+// Source: HTML Standard, https://html.spec.whatwg.org/
+// Taken from the WebIDL extracts of webref in WPT and cut to what engine/web has.
+// README.md says what our own extended attributes mean.
+
+[Exposed=Window] interface HTMLFormControlsCollection : HTMLCollection {
+  getter (RadioNodeList or Element)? namedItem(DOMString name);
+};
+
+[Exposed=Window] interface RadioNodeList : NodeList {
+  attribute DOMString value;
+};
+
+[Exposed=Window] interface HTMLOptionsCollection : HTMLCollection {
+  [CEReactions] attribute unsigned long length;
+  [CEReactions] setter undefined (unsigned long index, HTMLOptionElement? option);
+  [CEReactions] undefined add((HTMLOptionElement or HTMLOptGroupElement) element, optional (HTMLElement or long)? before = null);
+  [CEReactions] undefined remove(long index);
+  [CEReactions] attribute long selectedIndex;
+};
+
+enum DocumentReadyState { "loading", "interactive", "complete" };
+
+enum DocumentVisibilityState { "visible", "hidden" };
+
+[LegacyOverrideBuiltIns] partial interface Document {
+  [PutForwards=href, LegacyUnforgeable] readonly attribute Location? location;
+  attribute USVString domain;
+  readonly attribute USVString referrer;
+  attribute USVString cookie;
+  readonly attribute DOMString lastModified;
+  readonly attribute DocumentReadyState readyState;
+  getter (Element or HTMLCollection) (DOMString name);
+  [CEReactions] attribute DOMString title;
+  [CEReactions, ReflectEnum=("ltr","rtl","auto")] attribute DOMString dir;
+  [CEReactions] attribute HTMLElement? body;
+  readonly attribute HTMLHeadElement? head;
+  [SameObject] readonly attribute HTMLCollection images;
+  [SameObject] readonly attribute HTMLCollection embeds;
+  [SameObject] readonly attribute HTMLCollection links;
+  [SameObject] readonly attribute HTMLCollection forms;
+  [SameObject] readonly attribute HTMLCollection scripts;
+  NodeList getElementsByName(DOMString elementName);
+  readonly attribute HTMLOrSVGScriptElement? currentScript;
+  Document open(optional DOMString unused1, optional DOMString unused2);
+  WindowProxy? open(USVString url, DOMString name, DOMString features);
+  [CEReactions] undefined close();
+  [CEReactions] undefined write(DOMString... text);
+  [CEReactions] undefined writeln(DOMString... text);
+  readonly attribute WindowProxy? defaultView;
+  boolean hasFocus();
+  [CEReactions] attribute DOMString designMode;
+  readonly attribute boolean hidden;
+  readonly attribute DocumentVisibilityState visibilityState;
+  [EventHandler, LegacyLenientThis] attribute EventHandler onreadystatechange;
+  [EventHandler] attribute EventHandler onvisibilitychange;
+};
+
+Document includes GlobalEventHandlers;
+
+partial interface mixin DocumentOrShadowRoot {
+  readonly attribute Element? activeElement;
+};
+
+[Exposed=Window] interface HTMLElement : Element {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString title;
+  [CEReactions, Reflect] attribute DOMString lang;
+  [CEReactions] attribute boolean translate;
+  [CEReactions, ReflectEnum=("ltr","rtl","auto")] attribute DOMString dir;
+  [CEReactions] attribute (boolean or unrestricted double or DOMString)? hidden;
+  [CEReactions, Reflect] attribute boolean inert;
+  undefined click();
+  [CEReactions, Reflect] attribute DOMString accessKey;
+  [CEReactions] attribute boolean draggable;
+  [CEReactions] attribute boolean spellcheck;
+  [CEReactions, ReflectSetter] attribute DOMString writingSuggestions;
+  [CEReactions, ReflectSetter] attribute DOMString autocapitalize;
+};
+
+HTMLElement includes GlobalEventHandlers;
+
+HTMLElement includes ElementContentEditable;
+
+HTMLElement includes HTMLOrSVGOrMathMLElement;
+
+[Exposed=Window] interface HTMLUnknownElement : HTMLElement {
+};
+
+interface mixin HTMLOrSVGOrMathMLElement {
+  [SameObject] readonly attribute DOMStringMap dataset;
+  attribute DOMString nonce;
+  [CEReactions, Reflect] attribute boolean autofocus;
+  [CEReactions, ReflectSetter] attribute long tabIndex;
+  undefined focus(optional FocusOptions options = {});
+  undefined blur();
+};
+
+[Exposed=Window, LegacyOverrideBuiltIns] interface DOMStringMap {
+  getter DOMString (DOMString name);
+  [CEReactions] setter undefined (DOMString name, DOMString value);
+  [CEReactions] deleter undefined (DOMString name);
+};
+
+[Exposed=Window] interface HTMLHtmlElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLHeadElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLTitleElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions] attribute DOMString text;
+};
+
+[Exposed=Window] interface HTMLBaseElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectSetter] attribute USVString href;
+  [CEReactions, Reflect] attribute DOMString target;
+};
+
+[Exposed=Window] interface HTMLLinkElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectURL] attribute USVString href;
+  [CEReactions, ReflectEnum=("anonymous","use-credentials"), EnumInvalid="anonymous"] attribute DOMString? crossOrigin;
+  [CEReactions, Reflect] attribute DOMString rel;
+  [CEReactions, ReflectEnum=("fetch","audio","document","embed","font","image","manifest","object","report","script","sharedworker","style","track","video","worker","xslt","json","text")] attribute DOMString as;
+  [SameObject, PutForwards=value, Reflect="rel"] readonly attribute DOMTokenList relList;
+  [CEReactions, Reflect] attribute DOMString media;
+  [CEReactions, Reflect] attribute DOMString integrity;
+  [CEReactions, Reflect] attribute DOMString hreflang;
+  [CEReactions, Reflect] attribute DOMString type;
+  [SameObject, PutForwards=value, Reflect] readonly attribute DOMTokenList sizes;
+  [CEReactions, Reflect] attribute USVString imageSrcset;
+  [CEReactions, Reflect] attribute DOMString imageSizes;
+  [CEReactions, ReflectEnum=("","no-referrer","no-referrer-when-downgrade","same-origin","origin","strict-origin","origin-when-cross-origin","strict-origin-when-cross-origin","unsafe-url")] attribute DOMString referrerPolicy;
+  [SameObject, PutForwards=value, Reflect] readonly attribute DOMTokenList blocking;
+  [CEReactions, Reflect] attribute boolean disabled;
+  [CEReactions, ReflectEnum=("high","low","auto"), EnumMissing="auto", EnumInvalid="auto"] attribute DOMString fetchPriority;
+};
+
+[Exposed=Window] interface HTMLMetaElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, Reflect="http-equiv"] attribute DOMString httpEquiv;
+  [CEReactions, Reflect] attribute DOMString content;
+  [CEReactions, Reflect] attribute DOMString media;
+};
+
+[Exposed=Window] interface HTMLStyleElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  attribute boolean disabled;
+  [CEReactions, Reflect] attribute DOMString media;
+  [SameObject, PutForwards=value, Reflect] readonly attribute DOMTokenList blocking;
+};
+
+[Exposed=Window] interface HTMLBodyElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+HTMLBodyElement includes WindowEventHandlers;
+
+[Exposed=Window] interface HTMLHeadingElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLParagraphElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLHRElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLPreElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLQuoteElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectURL] attribute USVString cite;
+};
+
+[Exposed=Window] interface HTMLOListElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute boolean reversed;
+  [CEReactions, Reflect, ReflectDefault=1] attribute long start;
+  [CEReactions, Reflect] attribute DOMString type;
+};
+
+[Exposed=Window] interface HTMLUListElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLMenuElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLLIElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute long value;
+};
+
+[Exposed=Window] interface HTMLDListElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLDivElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLAnchorElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString download;
+  [CEReactions, Reflect] attribute USVString ping;
+  [CEReactions, Reflect] attribute DOMString rel;
+  [SameObject, PutForwards=value, Reflect="rel"] readonly attribute DOMTokenList relList;
+  [CEReactions] attribute DOMString text;
+  [CEReactions, ReflectEnum=("","no-referrer","no-referrer-when-downgrade","same-origin","origin","strict-origin","origin-when-cross-origin","strict-origin-when-cross-origin","unsafe-url")] attribute DOMString referrerPolicy;
+};
+
+HTMLAnchorElement includes HyperlinkElementUtils;
+
+HTMLAnchorElement includes HTMLHyperlinkElementUtils;
+
+[Exposed=Window] interface HTMLDataElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString value;
+};
+
+[Exposed=Window] interface HTMLTimeElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString dateTime;
+};
+
+[Exposed=Window] interface HTMLSpanElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLBRElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+interface mixin HyperlinkElementUtils {
+  readonly attribute USVString origin;
+  [CEReactions] attribute USVString protocol;
+  [CEReactions] attribute USVString username;
+  [CEReactions] attribute USVString password;
+  [CEReactions] attribute USVString host;
+  [CEReactions] attribute USVString hostname;
+  [CEReactions] attribute USVString port;
+  [CEReactions] attribute USVString pathname;
+  [CEReactions] attribute USVString search;
+  [CEReactions] attribute USVString hash;
+  [CEReactions, Reflect] attribute DOMString hreflang;
+  [CEReactions, Reflect] attribute DOMString type;
+};
+
+interface mixin HTMLHyperlinkElementUtils {
+  [CEReactions, ReflectSetter] stringifier attribute USVString href;
+  [CEReactions, Reflect] attribute DOMString target;
+};
+
+[Exposed=Window] interface HTMLModElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectURL] attribute USVString cite;
+  [CEReactions, Reflect] attribute DOMString dateTime;
+};
+
+[Exposed=Window] interface HTMLPictureElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLSourceElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectURL] attribute USVString src;
+  [CEReactions, Reflect] attribute DOMString type;
+  [CEReactions, Reflect] attribute USVString srcset;
+  [CEReactions, Reflect] attribute DOMString sizes;
+  [CEReactions, Reflect] attribute DOMString media;
+  [CEReactions, Reflect] attribute unsigned long width;
+  [CEReactions, Reflect] attribute unsigned long height;
+};
+
+[Exposed=Window, LegacyFactoryFunction=Image(optional unsigned long width, optional unsigned long height)] interface HTMLImageElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString alt;
+  [CEReactions, ReflectURL] attribute USVString src;
+  [CEReactions, Reflect] attribute USVString srcset;
+  [CEReactions, Reflect] attribute DOMString sizes;
+  [CEReactions, ReflectEnum=("anonymous","use-credentials"), EnumInvalid="anonymous"] attribute DOMString? crossOrigin;
+  [CEReactions, Reflect] attribute DOMString useMap;
+  [CEReactions, Reflect] attribute boolean isMap;
+  [CEReactions, Reflect] attribute boolean controls;
+  [CEReactions, ReflectSetter] attribute unsigned long width;
+  [CEReactions, ReflectSetter] attribute unsigned long height;
+  readonly attribute unsigned long naturalWidth;
+  readonly attribute unsigned long naturalHeight;
+  readonly attribute boolean complete;
+  readonly attribute USVString currentSrc;
+  [CEReactions, ReflectEnum=("","no-referrer","no-referrer-when-downgrade","same-origin","origin","strict-origin","origin-when-cross-origin","strict-origin-when-cross-origin","unsafe-url")] attribute DOMString referrerPolicy;
+  [CEReactions, ReflectEnum=("sync","async","auto"), EnumMissing="auto", EnumInvalid="auto"] attribute DOMString decoding;
+  [CEReactions, ReflectEnum=("lazy","eager"), EnumMissing="eager", EnumInvalid="eager"] attribute DOMString loading;
+  [CEReactions, ReflectEnum=("high","low","auto"), EnumMissing="auto", EnumInvalid="auto"] attribute DOMString fetchPriority;
+  Promise<undefined> decode();
+};
+
+[Exposed=Window] interface HTMLIFrameElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectURL] attribute USVString src;
+  [CEReactions] attribute DOMString srcdoc;
+  [CEReactions, Reflect] attribute DOMString name;
+  [SameObject, PutForwards=value, Reflect] readonly attribute DOMTokenList sandbox;
+  [CEReactions, Reflect] attribute DOMString allow;
+  [CEReactions, Reflect] attribute boolean allowFullscreen;
+  [CEReactions, Reflect] attribute DOMString width;
+  [CEReactions, Reflect] attribute DOMString height;
+  [CEReactions, ReflectEnum=("","no-referrer","no-referrer-when-downgrade","same-origin","origin","strict-origin","origin-when-cross-origin","strict-origin-when-cross-origin","unsafe-url")] attribute DOMString referrerPolicy;
+  [CEReactions, ReflectEnum=("lazy","eager"), EnumMissing="eager", EnumInvalid="eager"] attribute DOMString loading;
+  readonly attribute Document? contentDocument;
+};
+
+[Exposed=Window] interface HTMLEmbedElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectURL] attribute USVString src;
+  [CEReactions, Reflect] attribute DOMString type;
+  [CEReactions, Reflect] attribute DOMString width;
+  [CEReactions, Reflect] attribute DOMString height;
+};
+
+[Exposed=Window] interface HTMLObjectElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectURL] attribute USVString data;
+  [CEReactions, Reflect] attribute DOMString type;
+  [CEReactions, Reflect] attribute DOMString name;
+  readonly attribute HTMLFormElement? form;
+  [CEReactions, Reflect] attribute DOMString width;
+  [CEReactions, Reflect] attribute DOMString height;
+  readonly attribute Document? contentDocument;
+  readonly attribute boolean willValidate;
+  readonly attribute DOMString validationMessage;
+  boolean checkValidity();
+  boolean reportValidity();
+  undefined setCustomValidity(DOMString error);
+};
+
+[Exposed=Window] interface HTMLVideoElement : HTMLMediaElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute unsigned long width;
+  [CEReactions, Reflect] attribute unsigned long height;
+  [CEReactions, ReflectURL] attribute USVString poster;
+  [CEReactions, Reflect] attribute boolean playsInline;
+};
+
+[Exposed=Window, LegacyFactoryFunction=Audio(optional DOMString src)] interface HTMLAudioElement : HTMLMediaElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLTrackElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectEnum=("subtitles","captions","descriptions","chapters","metadata"), EnumMissing="subtitles", EnumInvalid="metadata"] attribute DOMString kind;
+  [CEReactions, ReflectURL] attribute USVString src;
+  [CEReactions, Reflect] attribute DOMString srclang;
+  [CEReactions, Reflect] attribute DOMString label;
+  [CEReactions, Reflect] attribute boolean default;
+  const unsigned short NONE = 0;
+  const unsigned short LOADING = 1;
+  const unsigned short LOADED = 2;
+  const unsigned short ERROR = 3;
+  readonly attribute unsigned short readyState;
+};
+
+[Exposed=Window] interface HTMLMediaElement : HTMLElement {
+  [CEReactions, ReflectURL] attribute USVString src;
+  [CEReactions, ReflectEnum=("anonymous","use-credentials"), EnumInvalid="anonymous"] attribute DOMString? crossOrigin;
+  const unsigned short NETWORK_EMPTY = 0;
+  const unsigned short NETWORK_IDLE = 1;
+  const unsigned short NETWORK_LOADING = 2;
+  const unsigned short NETWORK_NO_SOURCE = 3;
+  readonly attribute unsigned short networkState;
+  [CEReactions, ReflectEnum=("none","metadata","auto"), EnumMissing="metadata", EnumInvalid="metadata"] attribute DOMString preload;
+  undefined load();
+  const unsigned short HAVE_NOTHING = 0;
+  const unsigned short HAVE_METADATA = 1;
+  const unsigned short HAVE_CURRENT_DATA = 2;
+  const unsigned short HAVE_FUTURE_DATA = 3;
+  const unsigned short HAVE_ENOUGH_DATA = 4;
+  readonly attribute unsigned short readyState;
+  readonly attribute boolean paused;
+  [CEReactions, Reflect] attribute boolean autoplay;
+  [CEReactions, Reflect] attribute boolean loop;
+  undefined pause();
+  [CEReactions, Reflect] attribute boolean controls;
+  [CEReactions, Reflect="muted"] attribute boolean defaultMuted;
+};
+
+[Exposed=Window] interface HTMLMapElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString name;
+  [SameObject] readonly attribute HTMLCollection areas;
+};
+
+[Exposed=Window] interface HTMLAreaElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString alt;
+  [CEReactions, Reflect] attribute DOMString coords;
+  [CEReactions, Reflect] attribute DOMString shape;
+  [CEReactions, Reflect] attribute DOMString download;
+  [CEReactions, Reflect] attribute USVString ping;
+  [CEReactions, Reflect] attribute DOMString rel;
+  [SameObject, PutForwards=value, Reflect="rel"] readonly attribute DOMTokenList relList;
+  [CEReactions, ReflectEnum=("","no-referrer","no-referrer-when-downgrade","same-origin","origin","strict-origin","origin-when-cross-origin","strict-origin-when-cross-origin","unsafe-url")] attribute DOMString referrerPolicy;
+};
+
+HTMLAreaElement includes HyperlinkElementUtils;
+
+HTMLAreaElement includes HTMLHyperlinkElementUtils;
+
+[Exposed=Window] interface HTMLTableElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions] attribute HTMLTableCaptionElement? caption;
+  HTMLTableCaptionElement createCaption();
+  [CEReactions] undefined deleteCaption();
+  [CEReactions] attribute HTMLTableSectionElement? tHead;
+  HTMLTableSectionElement createTHead();
+  [CEReactions] undefined deleteTHead();
+  [CEReactions] attribute HTMLTableSectionElement? tFoot;
+  HTMLTableSectionElement createTFoot();
+  [CEReactions] undefined deleteTFoot();
+  [SameObject] readonly attribute HTMLCollection tBodies;
+  HTMLTableSectionElement createTBody();
+  [SameObject] readonly attribute HTMLCollection rows;
+  HTMLTableRowElement insertRow(optional long index = -1);
+  [CEReactions] undefined deleteRow(long index);
+};
+
+[Exposed=Window] interface HTMLTableCaptionElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface HTMLTableColElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect, ReflectDefault=1, ReflectRange=(1, 1000)] attribute unsigned long span;
+};
+
+[Exposed=Window] interface HTMLTableSectionElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [SameObject] readonly attribute HTMLCollection rows;
+  HTMLTableRowElement insertRow(optional long index = -1);
+  [CEReactions] undefined deleteRow(long index);
+};
+
+[Exposed=Window] interface HTMLTableRowElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  readonly attribute long rowIndex;
+  readonly attribute long sectionRowIndex;
+  [SameObject] readonly attribute HTMLCollection cells;
+  HTMLTableCellElement insertCell(optional long index = -1);
+  [CEReactions] undefined deleteCell(long index);
+};
+
+[Exposed=Window] interface HTMLTableCellElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect, ReflectDefault=1, ReflectRange=(1, 1000)] attribute unsigned long colSpan;
+  [CEReactions, Reflect, ReflectDefault=1, ReflectRange=(0, 65534)] attribute unsigned long rowSpan;
+  [CEReactions, Reflect] attribute DOMString headers;
+  readonly attribute long cellIndex;
+  [CEReactions, ReflectEnum=("row","col","rowgroup","colgroup")] attribute DOMString scope;
+  [CEReactions, Reflect] attribute DOMString abbr;
+};
+
+[Exposed=Window, LegacyOverrideBuiltIns, LegacyUnenumerableNamedProperties] interface HTMLFormElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect="accept-charset"] attribute DOMString acceptCharset;
+  [CEReactions, ReflectSetter] attribute USVString action;
+  [CEReactions, ReflectEnum=("on","off"), EnumMissing="on", EnumInvalid="on"] attribute DOMString autocomplete;
+  [CEReactions, ReflectEnum=("application/x-www-form-urlencoded","multipart/form-data","text/plain"), EnumMissing="application/x-www-form-urlencoded", EnumInvalid="application/x-www-form-urlencoded"] attribute DOMString enctype;
+  [CEReactions, Reflect="enctype", ReflectEnum=("application/x-www-form-urlencoded","multipart/form-data","text/plain"), EnumMissing="application/x-www-form-urlencoded", EnumInvalid="application/x-www-form-urlencoded"] attribute DOMString encoding;
+  [CEReactions, ReflectEnum=("get","post","dialog"), EnumMissing="get", EnumInvalid="get"] attribute DOMString method;
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, Reflect] attribute boolean noValidate;
+  [CEReactions, Reflect] attribute DOMString target;
+  [CEReactions, Reflect] attribute DOMString rel;
+  [SameObject, PutForwards=value, Reflect="rel"] readonly attribute DOMTokenList relList;
+  [SameObject] readonly attribute HTMLFormControlsCollection elements;
+  readonly attribute unsigned long length;
+  getter Element (unsigned long index);
+  getter (RadioNodeList or Element) (DOMString name);
+  undefined submit();
+  undefined requestSubmit(optional HTMLElement? submitter = null);
+  [CEReactions] undefined reset();
+  boolean checkValidity();
+  boolean reportValidity();
+};
+
+[Exposed=Window] interface HTMLLabelElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  readonly attribute HTMLFormElement? form;
+  [CEReactions, Reflect="for"] attribute DOMString htmlFor;
+  readonly attribute HTMLElement? control;
+};
+
+[Exposed=Window] interface HTMLInputElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString accept;
+  [CEReactions, Reflect] attribute boolean alpha;
+  [CEReactions, Reflect] attribute DOMString alt;
+  [CEReactions, ReflectSetter] attribute DOMString autocomplete;
+  [CEReactions, Reflect="checked"] attribute boolean defaultChecked;
+  attribute boolean checked;
+  [CEReactions, Reflect] attribute DOMString dirName;
+  [CEReactions, Reflect] attribute boolean disabled;
+  readonly attribute HTMLFormElement? form;
+  [CEReactions, ReflectSetter] attribute USVString formAction;
+  [CEReactions, ReflectEnum=("application/x-www-form-urlencoded","multipart/form-data","text/plain"), EnumInvalid="application/x-www-form-urlencoded"] attribute DOMString formEnctype;
+  [CEReactions, ReflectEnum=("get","post","dialog"), EnumInvalid="get"] attribute DOMString formMethod;
+  [CEReactions, Reflect] attribute boolean formNoValidate;
+  [CEReactions, Reflect] attribute DOMString formTarget;
+  [CEReactions, ReflectSetter] attribute unsigned long height;
+  attribute boolean indeterminate;
+  readonly attribute HTMLDataListElement? list;
+  [CEReactions, Reflect] attribute DOMString max;
+  [CEReactions, ReflectNonNegative] attribute long maxLength;
+  [CEReactions, Reflect] attribute DOMString min;
+  [CEReactions, ReflectNonNegative] attribute long minLength;
+  [CEReactions, Reflect] attribute boolean multiple;
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, Reflect] attribute DOMString pattern;
+  [CEReactions, Reflect] attribute DOMString placeholder;
+  [CEReactions, Reflect] attribute boolean readOnly;
+  [CEReactions, Reflect] attribute boolean required;
+  [CEReactions, Reflect] attribute unsigned long size;
+  [CEReactions, ReflectURL] attribute USVString src;
+  [CEReactions, Reflect] attribute DOMString step;
+  [CEReactions, Reflect] attribute boolean switch;
+  [CEReactions, ReflectEnum=("hidden","text","search","tel","url","email","password","date","month","week","time","datetime-local","number","range","color","checkbox","radio","file","submit","image","reset","button"), EnumMissing="text", EnumInvalid="text"] attribute DOMString type;
+  [CEReactions, Reflect="value"] attribute DOMString defaultValue;
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString value;
+  attribute unrestricted double valueAsNumber;
+  [CEReactions, ReflectSetter] attribute unsigned long width;
+  undefined stepUp(optional long n = 1);
+  undefined stepDown(optional long n = 1);
+  readonly attribute boolean willValidate;
+  readonly attribute DOMString validationMessage;
+  boolean checkValidity();
+  boolean reportValidity();
+  undefined setCustomValidity(DOMString error);
+  readonly attribute NodeList? labels;
+  undefined select();
+  attribute unsigned long? selectionStart;
+  attribute unsigned long? selectionEnd;
+  attribute DOMString? selectionDirection;
+  undefined setSelectionRange(unsigned long start, unsigned long end, optional DOMString direction);
+};
+
+HTMLInputElement includes PopoverTargetAttributes;
+
+[Exposed=Window] interface HTMLButtonElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute boolean disabled;
+  readonly attribute HTMLFormElement? form;
+  [CEReactions, ReflectSetter] attribute USVString formAction;
+  [CEReactions, ReflectEnum=("application/x-www-form-urlencoded","multipart/form-data","text/plain"), EnumInvalid="application/x-www-form-urlencoded"] attribute DOMString formEnctype;
+  [CEReactions, ReflectEnum=("get","post","dialog"), EnumInvalid="get"] attribute DOMString formMethod;
+  [CEReactions, Reflect] attribute boolean formNoValidate;
+  [CEReactions, Reflect] attribute DOMString formTarget;
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, ReflectSetter] attribute DOMString type;
+  [CEReactions, Reflect] attribute DOMString value;
+  readonly attribute boolean willValidate;
+  readonly attribute DOMString validationMessage;
+  boolean checkValidity();
+  boolean reportValidity();
+  undefined setCustomValidity(DOMString error);
+  readonly attribute NodeList labels;
+};
+
+HTMLButtonElement includes PopoverTargetAttributes;
+
+[Exposed=Window] interface HTMLSelectElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectSetter] attribute DOMString autocomplete;
+  [CEReactions, Reflect] attribute boolean disabled;
+  readonly attribute HTMLFormElement? form;
+  [CEReactions, Reflect] attribute boolean multiple;
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, Reflect] attribute boolean required;
+  [CEReactions, Reflect, ReflectDefault=0] attribute unsigned long size;
+  readonly attribute DOMString type;
+  [SameObject] readonly attribute HTMLOptionsCollection options;
+  [CEReactions] attribute unsigned long length;
+  getter HTMLOptionElement? item(unsigned long index);
+  HTMLOptionElement? namedItem(DOMString name);
+  [CEReactions] undefined add((HTMLOptionElement or HTMLOptGroupElement) element, optional (HTMLElement or long)? before = null);
+  [CEReactions] undefined remove();
+  [CEReactions] undefined remove(long index);
+  [CEReactions] setter undefined (unsigned long index, HTMLOptionElement? option);
+  [SameObject] readonly attribute HTMLCollection selectedOptions;
+  [CEReactions] attribute long selectedIndex;
+  [CEReactions] attribute DOMString value;
+  readonly attribute boolean willValidate;
+  readonly attribute DOMString validationMessage;
+  boolean checkValidity();
+  boolean reportValidity();
+  undefined setCustomValidity(DOMString error);
+  readonly attribute NodeList labels;
+};
+
+[Exposed=Window] interface HTMLDataListElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [SameObject] readonly attribute HTMLCollection options;
+};
+
+[Exposed=Window] interface HTMLOptGroupElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute boolean disabled;
+  [CEReactions, Reflect] attribute DOMString label;
+};
+
+[Exposed=Window, LegacyFactoryFunction=Option(optional DOMString text = "", optional DOMString value, optional boolean defaultSelected = false, optional boolean selected = false)] interface HTMLOptionElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute boolean disabled;
+  readonly attribute HTMLFormElement? form;
+  [CEReactions, ReflectSetter] attribute DOMString label;
+  [CEReactions, Reflect="selected"] attribute boolean defaultSelected;
+  [CEReactions] attribute boolean selected;
+  [CEReactions, ReflectSetter] attribute DOMString value;
+  [CEReactions] attribute DOMString text;
+  readonly attribute long index;
+};
+
+[Exposed=Window] interface HTMLTextAreaElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectSetter] attribute DOMString autocomplete;
+  [CEReactions, ReflectPositiveWithFallback, ReflectDefault=20] attribute unsigned long cols;
+  [CEReactions, Reflect] attribute DOMString dirName;
+  [CEReactions, Reflect] attribute boolean disabled;
+  readonly attribute HTMLFormElement? form;
+  [CEReactions, ReflectNonNegative] attribute long maxLength;
+  [CEReactions, ReflectNonNegative] attribute long minLength;
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, Reflect] attribute DOMString placeholder;
+  [CEReactions, Reflect] attribute boolean readOnly;
+  [CEReactions, Reflect] attribute boolean required;
+  [CEReactions, ReflectPositiveWithFallback, ReflectDefault=2] attribute unsigned long rows;
+  [CEReactions, Reflect] attribute DOMString wrap;
+  readonly attribute DOMString type;
+  [CEReactions] attribute DOMString defaultValue;
+  attribute [LegacyNullToEmptyString] DOMString value;
+  readonly attribute unsigned long textLength;
+  readonly attribute boolean willValidate;
+  readonly attribute DOMString validationMessage;
+  boolean checkValidity();
+  boolean reportValidity();
+  undefined setCustomValidity(DOMString error);
+  readonly attribute NodeList labels;
+  undefined select();
+  attribute unsigned long selectionStart;
+  attribute unsigned long selectionEnd;
+  attribute DOMString selectionDirection;
+  undefined setSelectionRange(unsigned long start, unsigned long end, optional DOMString direction);
+};
+
+[Exposed=Window] interface HTMLOutputElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [SameObject, PutForwards=value, Reflect="for"] readonly attribute DOMTokenList htmlFor;
+  readonly attribute HTMLFormElement? form;
+  [CEReactions, Reflect] attribute DOMString name;
+  readonly attribute DOMString type;
+  [CEReactions] attribute DOMString defaultValue;
+  [CEReactions] attribute DOMString value;
+  readonly attribute boolean willValidate;
+  readonly attribute DOMString validationMessage;
+  boolean checkValidity();
+  boolean reportValidity();
+  undefined setCustomValidity(DOMString error);
+  readonly attribute NodeList labels;
+};
+
+[Exposed=Window] interface HTMLProgressElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectSetter] attribute double value;
+  [CEReactions, ReflectPositive, ReflectDefault=1.0] attribute double max;
+  readonly attribute double position;
+  readonly attribute NodeList labels;
+};
+
+[Exposed=Window] interface HTMLMeterElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, ReflectSetter] attribute double value;
+  [CEReactions, ReflectSetter] attribute double min;
+  [CEReactions, ReflectSetter] attribute double max;
+  [CEReactions, ReflectSetter] attribute double low;
+  [CEReactions, ReflectSetter] attribute double high;
+  [CEReactions, ReflectSetter] attribute double optimum;
+  readonly attribute NodeList labels;
+};
+
+[Exposed=Window] interface HTMLFieldSetElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute boolean disabled;
+  readonly attribute HTMLFormElement? form;
+  [CEReactions, Reflect] attribute DOMString name;
+  readonly attribute DOMString type;
+  [SameObject] readonly attribute HTMLCollection elements;
+  readonly attribute boolean willValidate;
+  readonly attribute DOMString validationMessage;
+  boolean checkValidity();
+  boolean reportValidity();
+  undefined setCustomValidity(DOMString error);
+};
+
+[Exposed=Window] interface HTMLLegendElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  readonly attribute HTMLFormElement? form;
+};
+
+[Exposed=Window] interface HTMLSelectedContentElement : HTMLElement {
+  [HTMLConstructor] constructor();
+};
+
+[Exposed=Window] interface ValidityState {
+  readonly attribute boolean valueMissing;
+  readonly attribute boolean typeMismatch;
+  readonly attribute boolean patternMismatch;
+  readonly attribute boolean tooLong;
+  readonly attribute boolean tooShort;
+  readonly attribute boolean rangeUnderflow;
+  readonly attribute boolean rangeOverflow;
+  readonly attribute boolean stepMismatch;
+  readonly attribute boolean badInput;
+  readonly attribute boolean customError;
+  readonly attribute boolean valid;
+};
+
+[Exposed=Window] interface SubmitEvent : Event {
+  constructor(DOMString type, optional SubmitEventInit eventInitDict = {});
+  readonly attribute HTMLElement? submitter;
+};
+
+dictionary SubmitEventInit : EventInit {
+  HTMLElement? submitter = null;
+};
+
+[Exposed=Window] interface HTMLDetailsElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, Reflect] attribute boolean open;
+};
+
+[Exposed=Window] interface HTMLDialogElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute boolean open;
+  attribute DOMString returnValue;
+  [CEReactions, ReflectSetter] attribute DOMString closedBy;
+  [CEReactions] undefined show();
+  [CEReactions] undefined showModal();
+  [CEReactions] undefined close(optional DOMString returnValue);
+  [CEReactions] undefined requestClose(optional DOMString returnValue);
+};
+
+[Exposed=Window] interface HTMLScriptElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString type;
+  [CEReactions] attribute USVString src;
+  [CEReactions, Reflect] attribute boolean noModule;
+  [CEReactions] attribute boolean async;
+  [CEReactions, Reflect] attribute boolean defer;
+  [SameObject, PutForwards=value, Reflect] readonly attribute DOMTokenList blocking;
+  [CEReactions, ReflectEnum=("anonymous","use-credentials"), EnumInvalid="anonymous"] attribute DOMString? crossOrigin;
+  [CEReactions, ReflectEnum=("","no-referrer","no-referrer-when-downgrade","same-origin","origin","strict-origin","origin-when-cross-origin","strict-origin-when-cross-origin","unsafe-url")] attribute DOMString referrerPolicy;
+  [CEReactions, Reflect] attribute DOMString integrity;
+  [CEReactions, ReflectEnum=("high","low","auto"), EnumMissing="auto", EnumInvalid="auto"] attribute DOMString fetchPriority;
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString innerText;
+  [CEReactions] attribute DOMString? textContent;
+  [CEReactions] attribute DOMString text;
+  static boolean supports(DOMString type);
+};
+
+[Exposed=Window] interface HTMLTemplateElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  readonly attribute DocumentFragment content;
+  [CEReactions, Reflect="for"] attribute DOMString htmlFor;
+  [CEReactions, ReflectEnum=("open","closed")] attribute DOMString shadowRootMode;
+  [CEReactions, Reflect] attribute boolean shadowRootDelegatesFocus;
+  [CEReactions, Reflect] attribute boolean shadowRootSerializable;
+  [CEReactions, ReflectEnum=("manual","named"), EnumMissing="named", EnumInvalid="named"] attribute DOMString shadowRootSlotAssignment;
+  [CEReactions, Reflect] attribute boolean shadowRootClonable;
+  [CEReactions, Reflect] attribute DOMString shadowRootCustomElementRegistry;
+};
+
+[Exposed=Window] interface HTMLSlotElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString name;
+  sequence<Node> assignedNodes(optional AssignedNodesOptions options = {});
+  sequence<Element> assignedElements(optional AssignedNodesOptions options = {});
+  undefined assign((Element or Text)... nodes);
+};
+
+dictionary AssignedNodesOptions {
+  boolean flatten = false;
+};
+
+[Exposed=Window] interface HTMLCanvasElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions] attribute unsigned long width;
+  [CEReactions] attribute unsigned long height;
+};
+
+[Exposed=Window] interface CustomElementRegistry {
+  constructor();
+  [CEReactions] undefined define(DOMString name, CustomElementConstructor constructor, optional ElementDefinitionOptions options = {});
+  (CustomElementConstructor or undefined) get(DOMString name);
+  DOMString? getName(CustomElementConstructor constructor);
+  Promise<CustomElementConstructor> whenDefined(DOMString name);
+  [CEReactions] undefined upgrade(Node root);
+  [CEReactions] undefined initialize(Node root);
+};
+
+callback CustomElementConstructor = HTMLElement ();
+
+dictionary ElementDefinitionOptions {
+  DOMString extends;
+};
+
+partial interface Navigator {
+};
+
+[Exposed=Window] interface ToggleEvent : Event {
+  constructor(DOMString type, optional ToggleEventInit eventInitDict = {});
+  readonly attribute DOMString oldState;
+  readonly attribute DOMString newState;
+  readonly attribute Element? source;
+};
+
+dictionary ToggleEventInit : EventInit {
+  DOMString oldState = "";
+  DOMString newState = "";
+  Element? source = null;
+};
+
+dictionary FocusOptions {
+  boolean preventScroll = false;
+  boolean focusVisible;
+};
+
+interface mixin ElementContentEditable {
+  [CEReactions] attribute DOMString contentEditable;
+  [CEReactions, ReflectEnum=("enter","done","go","next","previous","search","send")] attribute DOMString enterKeyHint;
+  readonly attribute boolean isContentEditable;
+  [CEReactions, ReflectEnum=("none","text","tel","url","email","numeric","decimal","search")] attribute DOMString inputMode;
+};
+
+interface mixin PopoverTargetAttributes {
+  [CEReactions, ReflectEnum=("toggle","show","hide"), EnumMissing="toggle", EnumInvalid="toggle"] attribute DOMString popoverTargetAction;
+};
+
+[Global=Window, Exposed=Window] interface Window : EventTarget {
+  [LegacyUnforgeable] readonly attribute WindowProxy window;
+  [Replaceable] readonly attribute WindowProxy self;
+  [LegacyUnforgeable] readonly attribute Document document;
+  attribute DOMString name;
+  [PutForwards=href, LegacyUnforgeable] readonly attribute Location location;
+  readonly attribute History history;
+  readonly attribute CustomElementRegistry customElements;
+  [Replaceable] readonly attribute BarProp locationbar;
+  [Replaceable] readonly attribute BarProp menubar;
+  [Replaceable] readonly attribute BarProp personalbar;
+  [Replaceable] readonly attribute BarProp scrollbars;
+  [Replaceable] readonly attribute BarProp statusbar;
+  [Replaceable] readonly attribute BarProp toolbar;
+  attribute DOMString status;
+  undefined close();
+  readonly attribute boolean closed;
+  undefined stop();
+  undefined focus();
+  undefined blur();
+  [Replaceable] readonly attribute WindowProxy frames;
+  [Replaceable] readonly attribute unsigned long length;
+  [LegacyUnforgeable] readonly attribute WindowProxy? top;
+  attribute any opener;
+  [Replaceable] readonly attribute WindowProxy? parent;
+  readonly attribute Element? frameElement;
+  WindowProxy? open(optional USVString url = "", optional DOMString target = "_blank", optional [LegacyNullToEmptyString] DOMString features = "");
+  readonly attribute Navigator navigator;
+  [Replaceable] readonly attribute Navigator clientInformation;
+  undefined alert();
+  undefined alert(DOMString message);
+  boolean confirm(optional DOMString message = "");
+  DOMString? prompt(optional DOMString message = "", optional DOMString default = "");
+};
+
+Window includes GlobalEventHandlers;
+
+Window includes WindowEventHandlers;
+
+[Exposed=Window] interface BarProp {
+  readonly attribute boolean visible;
+};
+
+[Exposed=Window] interface Location {
+  [LegacyUnforgeable] stringifier attribute USVString href;
+  [LegacyUnforgeable] readonly attribute USVString origin;
+  [LegacyUnforgeable] attribute USVString protocol;
+  [LegacyUnforgeable] attribute USVString host;
+  [LegacyUnforgeable] attribute USVString hostname;
+  [LegacyUnforgeable] attribute USVString port;
+  [LegacyUnforgeable] attribute USVString pathname;
+  [LegacyUnforgeable] attribute USVString search;
+  [LegacyUnforgeable] attribute USVString hash;
+  [LegacyUnforgeable] undefined assign(USVString url);
+  [LegacyUnforgeable] undefined replace(USVString url);
+  [LegacyUnforgeable] undefined reload();
+};
+
+enum ScrollRestoration { "auto", "manual" };
+
+[Exposed=Window] interface History {
+  readonly attribute unsigned long length;
+  attribute ScrollRestoration scrollRestoration;
+  readonly attribute any state;
+  undefined go(optional long delta = 0);
+  undefined back();
+  undefined forward();
+  undefined pushState(any data, DOMString unused, optional USVString? url = null);
+  undefined replaceState(any data, DOMString unused, optional USVString? url = null);
+};
+
+[Exposed=Window] interface PopStateEvent : Event {
+  constructor(DOMString type, optional PopStateEventInit eventInitDict = {});
+  readonly attribute any state;
+  readonly attribute boolean hasUAVisualTransition;
+};
+
+dictionary PopStateEventInit : EventInit {
+  any state = null;
+  boolean hasUAVisualTransition = false;
+};
+
+[Exposed=Window] interface HashChangeEvent : Event {
+  constructor(DOMString type, optional HashChangeEventInit eventInitDict = {});
+  readonly attribute USVString oldURL;
+  readonly attribute USVString newURL;
+};
+
+dictionary HashChangeEventInit : EventInit {
+  USVString oldURL = "";
+  USVString newURL = "";
+};
+
+[Exposed=Window] interface PageTransitionEvent : Event {
+  constructor(DOMString type, optional PageTransitionEventInit eventInitDict = {});
+  readonly attribute boolean persisted;
+};
+
+dictionary PageTransitionEventInit : EventInit {
+  boolean persisted = false;
+};
+
+[Exposed=Window] interface BeforeUnloadEvent : Event {
+  attribute DOMString returnValue;
+};
+
+[Exposed=*] interface ErrorEvent : Event {
+  constructor(DOMString type, optional ErrorEventInit eventInitDict = {});
+  readonly attribute DOMString message;
+  readonly attribute USVString filename;
+  readonly attribute unsigned long lineno;
+  readonly attribute unsigned long colno;
+  readonly attribute any error;
+};
+
+dictionary ErrorEventInit : EventInit {
+  DOMString message = "";
+  USVString filename = "";
+  unsigned long lineno = 0;
+  unsigned long colno = 0;
+  any error;
+};
+
+[Exposed=*] interface PromiseRejectionEvent : Event {
+  constructor(DOMString type, PromiseRejectionEventInit eventInitDict);
+  readonly attribute any promise;
+  readonly attribute any reason;
+};
+
+dictionary PromiseRejectionEventInit : EventInit {
+  required any promise;
+  any reason;
+};
+
+[LegacyTreatNonObjectAsNull] callback EventHandlerNonNull = any (Event event);
+
+typedef EventHandlerNonNull? EventHandler;
+
+[LegacyTreatNonObjectAsNull] callback OnErrorEventHandlerNonNull = any ((Event or DOMString) event, optional DOMString source, optional unsigned long lineno, optional unsigned long colno, optional any error);
+
+typedef OnErrorEventHandlerNonNull? OnErrorEventHandler;
+
+[LegacyTreatNonObjectAsNull] callback OnBeforeUnloadEventHandlerNonNull = DOMString? (Event event);
+
+typedef OnBeforeUnloadEventHandlerNonNull? OnBeforeUnloadEventHandler;
+
+interface mixin GlobalEventHandlers {
+  [EventHandler] attribute EventHandler onabort;
+  [EventHandler] attribute EventHandler onauxclick;
+  [EventHandler] attribute EventHandler onbeforeinput;
+  [EventHandler] attribute EventHandler onbeforematch;
+  [EventHandler] attribute EventHandler onbeforetoggle;
+  [EventHandler] attribute EventHandler onblur;
+  [EventHandler] attribute EventHandler oncancel;
+  [EventHandler] attribute EventHandler oncanplay;
+  [EventHandler] attribute EventHandler oncanplaythrough;
+  [EventHandler] attribute EventHandler onchange;
+  [EventHandler] attribute EventHandler onclick;
+  [EventHandler] attribute EventHandler onclose;
+  [EventHandler] attribute EventHandler oncommand;
+  [EventHandler] attribute EventHandler oncontextlost;
+  [EventHandler] attribute EventHandler oncontextmenu;
+  [EventHandler] attribute EventHandler oncontextrestored;
+  [EventHandler] attribute EventHandler oncopy;
+  [EventHandler] attribute EventHandler oncuechange;
+  [EventHandler] attribute EventHandler oncut;
+  [EventHandler] attribute EventHandler ondblclick;
+  [EventHandler] attribute EventHandler ondrag;
+  [EventHandler] attribute EventHandler ondragend;
+  [EventHandler] attribute EventHandler ondragenter;
+  [EventHandler] attribute EventHandler ondragleave;
+  [EventHandler] attribute EventHandler ondragover;
+  [EventHandler] attribute EventHandler ondragstart;
+  [EventHandler] attribute EventHandler ondrop;
+  [EventHandler] attribute EventHandler ondurationchange;
+  [EventHandler] attribute EventHandler onemptied;
+  [EventHandler] attribute EventHandler onended;
+  [EventHandler] attribute OnErrorEventHandler onerror;
+  [EventHandler] attribute EventHandler onfocus;
+  [EventHandler] attribute EventHandler onformdata;
+  [EventHandler] attribute EventHandler oninput;
+  [EventHandler] attribute EventHandler oninvalid;
+  [EventHandler] attribute EventHandler onkeydown;
+  [EventHandler] attribute EventHandler onkeypress;
+  [EventHandler] attribute EventHandler onkeyup;
+  [EventHandler] attribute EventHandler onload;
+  [EventHandler] attribute EventHandler onloadeddata;
+  [EventHandler] attribute EventHandler onloadedmetadata;
+  [EventHandler] attribute EventHandler onloadstart;
+  [EventHandler] attribute EventHandler onmousedown;
+  [EventHandler, LegacyLenientThis] attribute EventHandler onmouseenter;
+  [EventHandler, LegacyLenientThis] attribute EventHandler onmouseleave;
+  [EventHandler] attribute EventHandler onmousemove;
+  [EventHandler] attribute EventHandler onmouseout;
+  [EventHandler] attribute EventHandler onmouseover;
+  [EventHandler] attribute EventHandler onmouseup;
+  [EventHandler] attribute EventHandler onpaste;
+  [EventHandler] attribute EventHandler onpause;
+  [EventHandler] attribute EventHandler onplay;
+  [EventHandler] attribute EventHandler onplaying;
+  [EventHandler] attribute EventHandler onprogress;
+  [EventHandler] attribute EventHandler onratechange;
+  [EventHandler] attribute EventHandler onreset;
+  [EventHandler] attribute EventHandler onresize;
+  [EventHandler] attribute EventHandler onscroll;
+  [EventHandler] attribute EventHandler onscrollend;
+  [EventHandler] attribute EventHandler onsecuritypolicyviolation;
+  [EventHandler] attribute EventHandler onseeked;
+  [EventHandler] attribute EventHandler onseeking;
+  [EventHandler] attribute EventHandler onselect;
+  [EventHandler] attribute EventHandler onslotchange;
+  [EventHandler] attribute EventHandler onstalled;
+  [EventHandler] attribute EventHandler onsubmit;
+  [EventHandler] attribute EventHandler onsuspend;
+  [EventHandler] attribute EventHandler ontimeupdate;
+  [EventHandler] attribute EventHandler ontoggle;
+  [EventHandler] attribute EventHandler onvolumechange;
+  [EventHandler] attribute EventHandler onwaiting;
+  [EventHandler] attribute EventHandler onwebkitanimationend;
+  [EventHandler] attribute EventHandler onwebkitanimationiteration;
+  [EventHandler] attribute EventHandler onwebkitanimationstart;
+  [EventHandler] attribute EventHandler onwebkittransitionend;
+  [EventHandler] attribute EventHandler onwheel;
+};
+
+interface mixin WindowEventHandlers {
+  [EventHandler] attribute EventHandler onafterprint;
+  [EventHandler] attribute EventHandler onbeforeprint;
+  [EventHandler] attribute OnBeforeUnloadEventHandler onbeforeunload;
+  [EventHandler] attribute EventHandler onhashchange;
+  [EventHandler] attribute EventHandler onlanguagechange;
+  [EventHandler] attribute EventHandler onmessage;
+  [EventHandler] attribute EventHandler onmessageerror;
+  [EventHandler] attribute EventHandler onoffline;
+  [EventHandler] attribute EventHandler ononline;
+  [EventHandler] attribute EventHandler onpagehide;
+  [EventHandler] attribute EventHandler onpagereveal;
+  [EventHandler] attribute EventHandler onpageshow;
+  [EventHandler] attribute EventHandler onpageswap;
+  [EventHandler] attribute EventHandler onpopstate;
+  [EventHandler] attribute EventHandler onrejectionhandled;
+  [EventHandler] attribute EventHandler onstorage;
+  [EventHandler] attribute EventHandler onunhandledrejection;
+  [EventHandler] attribute EventHandler onunload;
+};
+
+interface mixin WindowOrWorkerGlobalScope {
+  [Replaceable] readonly attribute USVString origin;
+  readonly attribute boolean isSecureContext;
+  readonly attribute boolean crossOriginIsolated;
+  undefined reportError(any e);
+  DOMString btoa(DOMString data);
+  ByteString atob(DOMString data);
+  long setTimeout(TimerHandler handler, optional long timeout = 0, any... arguments);
+  undefined clearTimeout(optional long id = 0);
+  long setInterval(TimerHandler handler, optional long timeout = 0, any... arguments);
+  undefined clearInterval(optional long id = 0);
+  undefined queueMicrotask(VoidFunction callback);
+};
+
+Window includes WindowOrWorkerGlobalScope;
+
+partial interface Element {
+  DOMString getHTML(optional GetHTMLOptions options = {});
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString innerHTML;
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString outerHTML;
+  [CEReactions] undefined insertAdjacentHTML(DOMString position, DOMString string);
+};
+
+partial interface ShadowRoot {
+  DOMString getHTML(optional GetHTMLOptions options = {});
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString innerHTML;
+};
+
+dictionary GetHTMLOptions {
+  boolean serializableShadowRoots = false;
+  sequence<ShadowRoot> shadowRoots = [];
+};
+
+[Exposed=Window] interface DOMParser {
+  constructor();
+  [NewObject] Document parseFromString(DOMString string, DOMParserSupportedType type);
+};
+
+enum DOMParserSupportedType { "text/html", "text/xml", "application/xml", "application/xhtml+xml", "image/svg+xml" };
+
+partial interface Range {
+  [CEReactions, NewObject] DocumentFragment createContextualFragment(DOMString string);
+};
+
+[Exposed=Window] interface XMLSerializer {
+  constructor();
+  DOMString serializeToString(Node root);
+};
+
+[Exposed=Window] interface Navigator {
+};
+
+Navigator includes NavigatorID;
+
+Navigator includes NavigatorLanguage;
+
+Navigator includes NavigatorOnLine;
+
+Navigator includes NavigatorCookies;
+
+interface mixin NavigatorID {
+  readonly attribute DOMString appCodeName;
+  readonly attribute DOMString appName;
+  readonly attribute DOMString appVersion;
+  readonly attribute DOMString platform;
+  readonly attribute DOMString product;
+  [Exposed=Window] readonly attribute DOMString productSub;
+  readonly attribute DOMString userAgent;
+  [Exposed=Window] readonly attribute DOMString vendor;
+  [Exposed=Window] readonly attribute DOMString vendorSub;
+};
+
+partial interface mixin NavigatorID {
+  [Exposed=Window] readonly attribute DOMString oscpu;
+};
+
+interface mixin NavigatorLanguage {
+  readonly attribute DOMString language;
+  readonly attribute FrozenArray<DOMString> languages;
+};
+
+interface mixin NavigatorOnLine {
+  readonly attribute boolean onLine;
+};
+
+interface mixin NavigatorCookies {
+  readonly attribute boolean cookieEnabled;
+};
+
+callback FrameRequestCallback = undefined (DOMHighResTimeStamp time);
+
+interface mixin AnimationFrameProvider {
+  unsigned long requestAnimationFrame(FrameRequestCallback callback);
+  undefined cancelAnimationFrame(unsigned long handle);
+};
+
+Window includes AnimationFrameProvider;
+
+[Exposed=(Window,Worker,AudioWorklet)] interface MessageEvent : Event {
+  constructor(DOMString type, optional MessageEventInit eventInitDict = {});
+  readonly attribute any data;
+  readonly attribute USVString origin;
+  readonly attribute DOMString lastEventId;
+  readonly attribute MessageEventSource? source;
+};
+
+dictionary MessageEventInit : EventInit {
+  any data = null;
+  USVString origin = "";
+  DOMString lastEventId = "";
+  MessageEventSource? source = null;
+};
+
+[Exposed=Window] interface Storage {
+  readonly attribute unsigned long length;
+  DOMString? key(unsigned long index);
+  getter DOMString? getItem(DOMString key);
+  setter undefined setItem(DOMString key, DOMString value);
+  deleter undefined removeItem(DOMString key);
+  undefined clear();
+};
+
+interface mixin WindowSessionStorage {
+  readonly attribute Storage sessionStorage;
+};
+
+Window includes WindowSessionStorage;
+
+interface mixin WindowLocalStorage {
+  readonly attribute Storage localStorage;
+};
+
+Window includes WindowLocalStorage;
+
+[Exposed=Window] interface StorageEvent : Event {
+  constructor(DOMString type, optional StorageEventInit eventInitDict = {});
+  readonly attribute DOMString? key;
+  readonly attribute DOMString? oldValue;
+  readonly attribute DOMString? newValue;
+  readonly attribute USVString url;
+  readonly attribute Storage? storageArea;
+  undefined initStorageEvent(DOMString type, optional boolean bubbles = false, optional boolean cancelable = false, optional DOMString? key = null, optional DOMString? oldValue = null, optional DOMString? newValue = null, optional USVString url = "", optional Storage? storageArea = null);
+};
+
+dictionary StorageEventInit : EventInit {
+  DOMString? key = null;
+  DOMString? oldValue = null;
+  DOMString? newValue = null;
+  USVString url = "";
+  Storage? storageArea = null;
+};
+
+[Exposed=Window] interface HTMLMarqueeElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString behavior;
+  [CEReactions, Reflect] attribute DOMString bgColor;
+  [CEReactions, Reflect] attribute DOMString direction;
+  [CEReactions, Reflect] attribute DOMString height;
+  [CEReactions, Reflect] attribute unsigned long hspace;
+  [CEReactions] attribute long loop;
+  [CEReactions, Reflect, ReflectDefault=6] attribute unsigned long scrollAmount;
+  [CEReactions, Reflect, ReflectDefault=85] attribute unsigned long scrollDelay;
+  [CEReactions, Reflect] attribute boolean trueSpeed;
+  [CEReactions, Reflect] attribute unsigned long vspace;
+  [CEReactions, Reflect] attribute DOMString width;
+  undefined start();
+  undefined stop();
+};
+
+[Exposed=Window] interface HTMLFrameSetElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString cols;
+  [CEReactions, Reflect] attribute DOMString rows;
+};
+
+HTMLFrameSetElement includes WindowEventHandlers;
+
+[Exposed=Window] interface HTMLFrameElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, Reflect] attribute DOMString scrolling;
+  [CEReactions, ReflectURL] attribute USVString src;
+  [CEReactions, Reflect] attribute DOMString frameBorder;
+  [CEReactions, ReflectURL] attribute USVString longDesc;
+  [CEReactions, Reflect] attribute boolean noResize;
+  readonly attribute Document? contentDocument;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString marginHeight;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString marginWidth;
+};
+
+partial interface HTMLAnchorElement {
+  [CEReactions, Reflect] attribute DOMString coords;
+  [CEReactions, Reflect] attribute DOMString charset;
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, Reflect] attribute DOMString rev;
+  [CEReactions, Reflect] attribute DOMString shape;
+};
+
+partial interface HTMLAreaElement {
+  [CEReactions, Reflect] attribute boolean noHref;
+};
+
+partial interface HTMLBodyElement {
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString text;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString link;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString vLink;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString aLink;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString bgColor;
+  [CEReactions, Reflect] attribute DOMString background;
+};
+
+partial interface HTMLBRElement {
+  [CEReactions, Reflect] attribute DOMString clear;
+};
+
+partial interface HTMLTableCaptionElement {
+  [CEReactions, Reflect] attribute DOMString align;
+};
+
+partial interface HTMLTableColElement {
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect="char"] attribute DOMString ch;
+  [CEReactions, Reflect="charoff"] attribute DOMString chOff;
+  [CEReactions, Reflect] attribute DOMString vAlign;
+  [CEReactions, Reflect] attribute DOMString width;
+};
+
+[Exposed=Window] interface HTMLDirectoryElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute boolean compact;
+};
+
+partial interface HTMLDivElement {
+  [CEReactions, Reflect] attribute DOMString align;
+};
+
+partial interface HTMLDListElement {
+  [CEReactions, Reflect] attribute boolean compact;
+};
+
+partial interface HTMLEmbedElement {
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, Reflect] attribute unsigned long hspace;
+  [CEReactions, Reflect] attribute unsigned long vspace;
+};
+
+[Exposed=Window] interface HTMLFontElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString color;
+  [CEReactions, Reflect] attribute DOMString face;
+  [CEReactions, Reflect] attribute DOMString size;
+};
+
+partial interface HTMLHeadingElement {
+  [CEReactions, Reflect] attribute DOMString align;
+};
+
+partial interface HTMLHRElement {
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect] attribute DOMString color;
+  [CEReactions, Reflect] attribute boolean noShade;
+  [CEReactions, Reflect] attribute DOMString size;
+  [CEReactions, Reflect] attribute DOMString width;
+};
+
+partial interface HTMLHtmlElement {
+  [CEReactions, Reflect] attribute DOMString version;
+};
+
+partial interface HTMLIFrameElement {
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect] attribute DOMString scrolling;
+  [CEReactions, Reflect] attribute DOMString frameBorder;
+  [CEReactions, ReflectURL] attribute USVString longDesc;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString marginHeight;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString marginWidth;
+};
+
+partial interface HTMLImageElement {
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, ReflectURL] attribute USVString lowsrc;
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect] attribute unsigned long hspace;
+  [CEReactions, Reflect] attribute unsigned long vspace;
+  [CEReactions, ReflectURL] attribute USVString longDesc;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString border;
+};
+
+partial interface HTMLInputElement {
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect] attribute DOMString useMap;
+  [CEReactions, Reflect] attribute unsigned long hspace;
+  [CEReactions, Reflect] attribute unsigned long vspace;
+};
+
+partial interface HTMLLegendElement {
+  [CEReactions, Reflect] attribute DOMString align;
+};
+
+partial interface HTMLLIElement {
+  [CEReactions, Reflect] attribute DOMString type;
+};
+
+partial interface HTMLLinkElement {
+  [CEReactions, Reflect] attribute DOMString charset;
+  [CEReactions, Reflect] attribute DOMString rev;
+  [CEReactions, Reflect] attribute DOMString target;
+};
+
+partial interface HTMLMenuElement {
+  [CEReactions, Reflect] attribute boolean compact;
+};
+
+partial interface HTMLMetaElement {
+  [CEReactions, Reflect] attribute DOMString scheme;
+};
+
+partial interface HTMLObjectElement {
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect] attribute DOMString archive;
+  [CEReactions, Reflect] attribute DOMString code;
+  [CEReactions, Reflect] attribute boolean declare;
+  [CEReactions, Reflect] attribute unsigned long hspace;
+  [CEReactions, Reflect] attribute DOMString standby;
+  [CEReactions, Reflect] attribute unsigned long vspace;
+  [CEReactions, ReflectURL] attribute DOMString codeBase;
+  [CEReactions, Reflect] attribute DOMString codeType;
+  [CEReactions, Reflect] attribute DOMString useMap;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString border;
+};
+
+partial interface HTMLOListElement {
+  [CEReactions, Reflect] attribute boolean compact;
+};
+
+partial interface HTMLParagraphElement {
+  [CEReactions, Reflect] attribute DOMString align;
+};
+
+[Exposed=Window] interface HTMLParamElement : HTMLElement {
+  [HTMLConstructor] constructor();
+  [CEReactions, Reflect] attribute DOMString name;
+  [CEReactions, Reflect] attribute DOMString value;
+  [CEReactions, Reflect] attribute DOMString type;
+  [CEReactions, Reflect] attribute DOMString valueType;
+};
+
+partial interface HTMLPreElement {
+  [CEReactions, Reflect] attribute long width;
+};
+
+partial interface HTMLStyleElement {
+  [CEReactions, Reflect] attribute DOMString type;
+};
+
+partial interface HTMLScriptElement {
+  [CEReactions, Reflect] attribute DOMString charset;
+  [CEReactions, Reflect] attribute DOMString event;
+  [CEReactions, Reflect="for"] attribute DOMString htmlFor;
+};
+
+partial interface HTMLTableElement {
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect] attribute DOMString border;
+  [CEReactions, Reflect] attribute DOMString frame;
+  [CEReactions, Reflect] attribute DOMString rules;
+  [CEReactions, Reflect] attribute DOMString summary;
+  [CEReactions, Reflect] attribute DOMString width;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString bgColor;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString cellPadding;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString cellSpacing;
+};
+
+partial interface HTMLTableSectionElement {
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect="char"] attribute DOMString ch;
+  [CEReactions, Reflect="charoff"] attribute DOMString chOff;
+  [CEReactions, Reflect] attribute DOMString vAlign;
+};
+
+partial interface HTMLTableCellElement {
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect] attribute DOMString axis;
+  [CEReactions, Reflect] attribute DOMString height;
+  [CEReactions, Reflect] attribute DOMString width;
+  [CEReactions, Reflect="char"] attribute DOMString ch;
+  [CEReactions, Reflect="charoff"] attribute DOMString chOff;
+  [CEReactions, Reflect] attribute boolean noWrap;
+  [CEReactions, Reflect] attribute DOMString vAlign;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString bgColor;
+};
+
+partial interface HTMLTableRowElement {
+  [CEReactions, Reflect] attribute DOMString align;
+  [CEReactions, Reflect="char"] attribute DOMString ch;
+  [CEReactions, Reflect="charoff"] attribute DOMString chOff;
+  [CEReactions, Reflect] attribute DOMString vAlign;
+  [CEReactions, Reflect] attribute [LegacyNullToEmptyString] DOMString bgColor;
+};
+
+partial interface HTMLUListElement {
+  [CEReactions, Reflect] attribute boolean compact;
+  [CEReactions, Reflect] attribute DOMString type;
+};
+
+partial interface Document {
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString fgColor;
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString linkColor;
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString vlinkColor;
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString alinkColor;
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString bgColor;
+  [SameObject] readonly attribute HTMLCollection anchors;
+  [SameObject] readonly attribute HTMLCollection applets;
+  undefined clear();
+};
+
+partial interface Window {
+};
+
+// Interfaces of elements that this engine does not know more about.
+[Exposed=Window]
+interface SVGElement : Element {};
+SVGElement includes GlobalEventHandlers;
+SVGElement includes HTMLOrSVGOrMathMLElement;
+[Exposed=Window]
+interface SVGGraphicsElement : SVGElement {};
+[Exposed=Window]
+interface SVGSVGElement : SVGGraphicsElement {};
+[Exposed=Window]
+interface MathMLElement : Element {};
+MathMLElement includes GlobalEventHandlers;
+MathMLElement includes HTMLOrSVGOrMathMLElement;
+
+typedef Window WindowProxy;
+typedef Window MessageEventSource;
+typedef HTMLScriptElement HTMLOrSVGScriptElement;
+typedef (DOMString or Function) TimerHandler;
+callback Function = any (any... arguments);
+callback VoidFunction = undefined ();

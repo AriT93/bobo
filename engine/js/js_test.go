@@ -584,3 +584,62 @@ func (emptyLoader) Resolve(_ *Realm, s, _ string) (string, error) {
 func (emptyLoader) Load(_ *Realm, url, _ string) (string, error) {
 	return "", TypeErrorf("%s was not compiled", url)
 }
+
+func TestForbidEval(t *testing.T) {
+	r, err := New(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	err = r.Do(t.Context(), func() error {
+		rl, err := r.NewRealm()
+		if err != nil {
+			return err
+		}
+		rl.ForbidEval()
+		for _, src := range []string{"eval('1')", "(0, eval)('1')", "new Function('1')", "(function*(){}).constructor('1')", "(async()=>{}).constructor('1')"} {
+			if _, err := rl.Eval("t", src); err == nil {
+				t.Errorf("%s worked", src)
+			}
+		}
+		v, err := rl.Eval("t", "var x = 1; x + 1")
+		if n, _ := rl.ToNumber(v); err != nil || n != 2 {
+			t.Errorf("Eval gave %v, %v", n, err)
+		}
+		_, err = rl.EvalModule("m", "m", "export let a = x")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFactory(t *testing.T) {
+	r, err := New(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	type picture struct{ n int }
+	class := &Class{Name: "HTMLPicture"}
+	factory := &Class{Name: "Picture", Factory: class, New: func(*Call) (any, error) { return &picture{}, nil }}
+	err = r.Do(t.Context(), func() error {
+		rl, err := r.NewRealm()
+		if err != nil {
+			return err
+		}
+		for _, c := range []*Class{class, factory} {
+			if err := rl.Install(c); err != nil {
+				return err
+			}
+		}
+		v, err := rl.Eval("t", "let p = new Picture; p instanceof HTMLPicture && p instanceof Picture && p.constructor === HTMLPicture")
+		if v != True {
+			t.Error("wrong prototype")
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

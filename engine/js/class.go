@@ -181,6 +181,21 @@ func (rl *Realm) classInfo(class *Class) (*classInfo, error) {
 		return info, nil
 	}
 	r, ctx := rl.r, rl.use()
+	if class.Factory != nil {
+		info, err := rl.classInfo(class.Factory)
+		if err != nil {
+			return nil, err
+		}
+		ctor, err := rl.function(ctx, funcKey{class, 'n'}, hostFunc{class: class}, class.Name, class.Length)
+		if err != nil {
+			return nil, err
+		}
+		if err := rl.Define(r.own(r.dup(ctor)), "prototype", r.own(r.dup(info.proto)), 0); err != nil {
+			return nil, err
+		}
+		rl.classes[class] = &classInfo{proto: info.proto, ctor: ctor}
+		return rl.classes[class], nil
+	}
 	protoProto := at[raw](at[q.TJSContext](ctx).Fclass_proto + q.EJS_CLASS_OBJECT*rawSize)
 	parent := &classInfo{proto: *protoProto, ctor: rawUndefined}
 	if class.Base != "" {
@@ -313,15 +328,6 @@ func (rl *Realm) Install(class *Class) error {
 		return err
 	}
 	ctor := rl.r.own(rl.r.dup(info.ctor))
-	if class.Factory != nil {
-		proto, err := rl.Proto(class.Factory)
-		if err != nil {
-			return err
-		}
-		if err := rl.Define(ctor, "prototype", proto, 0); err != nil {
-			return err
-		}
-	}
 	return rl.Define(rl.Global(), class.Name, ctor, Configurable|Writable)
 }
 

@@ -1,0 +1,516 @@
+package web
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/AriT93/bobo/engine/dom"
+	"github.com/AriT93/bobo/engine/js"
+	"github.com/AriT93/bobo/engine/web/api"
+	"github.com/AriT93/bobo/engine/web/binding"
+	"github.com/AriT93/bobo/engine/webidl/bind"
+	"github.com/AriT93/bobo/engine/webidl/idl"
+	"golang.org/x/net/html/atom"
+)
+
+// Custom elements. An element with a definition has a queue of reactions, which
+// run when the operation that caused them ends: package bind calls Push and Pop
+// around each one.
+
+// definition is what customElements.define() was told.
+type definition struct {
+	name     string // of the elements, or with extends the value of is
+	local    string
+	ctor     api.CustomElementConstructor
+	ref      *js.Ref
+	calls    map[string]*js.Ref
+	observed map[string]bool
+	noShadow bool
+	stack    []*node // elements being upgraded; nil once the constructor had it
+}
+
+// elementState is the custom element part of an element.
+type elementState struct {
+	is     string
+	def    *definition
+	failed bool
+	queue  []func() error
+	listed bool // in a queue of elements
+}
+
+type registry struct {
+	w      *Window
+	defs   map[string]*definition
+	ctors  map[*js.Ref]*definition
+	wanted map[string]*idl.Promise[api.CustomElementConstructor]
+	busy   bool
+}
+
+func newRegistry(w *Window) *registry {
+	return &registry{w: w, defs: map[string]*definition{}, ctors: map[*js.Ref]*definition{},
+		wanted: map[string]*idl.Promise[api.CustomElementConstructor]{}}
+}
+
+type registries struct{ w *Window }
+
+func (r registries) New() (api.CustomElementRegistry, error) {
+	return nil, notSupported("a scoped registry")
+}
+
+func (*registry) IDLName() string { return "CustomElementRegistry" }
+
+var customRE = regexp.MustCompile(`^[a-z][^\t\n\f\r \x00/>A-Z]*$`)
+
+func validCustomName(s string) bool {
+	if !strings.Contains(s, "-") || !customRE.MatchString(s) {
+		return false
+	}
+	switch s {
+	case "annotation-xml", "color-profile", "font-face", "font-face-src", "font-face-uri", "font-face-format", "font-face-name", "missing-glyph":
+		return false
+	}
+	return true
+}
+
+// definition finds the definition for a local name.
+func (w *Window) definition(name string) *definition {
+	if d := w.registry.defs[name]; d != nil && d.name == d.local {
+		return d
+	}
+	return nil
+}
+
+func (r *registry) lookup(n *dom.Node, is string) *definition {
+	if n.NamespaceURI != dom.HTML {
+		return nil
+	}
+	if d := r.defs[n.Data]; d != nil && d.name == d.local {
+		return d
+	}
+	if is != "" {
+		if d := r.defs[is]; d != nil && d.local == n.Data {
+			return d
+		}
+	}
+	return nil
+}
+
+var callbackNames = []string{"connectedCallback", "disconnectedCallback", "adoptedCallback", "attributeChangedCallback"}
+
+func (r *registry) Define(name string, ctor api.CustomElementConstructor, o api.ElementDefinitionOptions) error {
+	w, rl := r.w, r.w.rl
+	v, err := bind.ToCallback(nil, ctor)
+	if err != nil {
+		return err
+	}
+	if ok, err := w.isConstructor(v); err != nil || !ok {
+		return idl.TypeErrorf("the argument is not a constructor")
+	}
+	if !validCustomName(name) {
+		return syntaxError("%q is not a valid custom element name", name)
+	}
+	ref, err := w.rt.NewRef(r, v)
+	if err != nil {
+		return err
+	}
+	if r.defs[name] != nil || r.ctors[ref] != nil {
+		return notSupported("defining the name or constructor again")
+	}
+	d := &definition{name: name, local: name, ctor: ctor, ref: ref, calls: map[string]*js.Ref{}, observed: map[string]bool{}}
+	if o.Extends.Set {
+		if validCustomName(o.Extends.Value) {
+			return notSupported("extending a custom element")
+		}
+		if _, ok := interfaces[o.Extends.Value]; !ok {
+			return notSupported("extending an unknown element")
+		}
+		d.local = o.Extends.Value
+	}
+	if r.busy {
+		return notSupported("define() inside itself")
+	}
+	r.busy = true
+	defer func() { r.busy = false }()
+	proto, err := rl.Get(v, "prototype")
+	if err != nil {
+		return err
+	}
+	if !proto.IsObject() {
+		return idl.TypeErrorf("the prototype is not an object")
+	}
+	for _, k := range callbackNames {
+		f, err := rl.Get(proto, k)
+		if err != nil {
+			return err
+		}
+		if f.IsUndefined() {
+			continue
+		}
+		if !w.rt.IsCallable(f) {
+			return idl.TypeErrorf("%s is not a function", k)
+		}
+		if d.calls[k], err = w.rt.NewRef(r, f); err != nil {
+			return err
+		}
+	}
+	strs := func(k string) ([]string, error) {
+		x, err := rl.Get(v, k)
+		if err != nil || x.IsUndefined() {
+			return nil, err
+		}
+		return bind.Sequence(bind.DOMString)(&bind.Ctx{Realm: rl}, x)
+	}
+	if d.calls["attributeChangedCallback"] != nil {
+		names, err := strs("observedAttributes")
+		if err != nil {
+			return err
+		}
+		for _, n := range names {
+			d.observed[n] = true
+		}
+	}
+	off, err := strs("disabledFeatures")
+	if err != nil {
+		return err
+	}
+	d.noShadow = slices.Contains(off, "shadow")
+	r.busy = false
+	r.defs[name], r.ctors[ref] = d, d
+
+	// Upgrade what is in the document already.
+	doc := w.doc.n
+	dom.WalkShadows(doc, func(n *dom.Node) {
+		if n.Type == dom.ElementNode && n.NamespaceURI == dom.HTML && n.Data == d.local {
+			w.tryUpgrade(n)
+		}
+	})
+	if p := r.wanted[name]; p != nil {
+		p.Resolve(ctor)
+		delete(r.wanted, name)
+	}
+	return nil
+}
+
+// isConstructor checks for [[Construct]] without calling anything.
+func (w *Window) isConstructor(v js.Value) (bool, error) {
+	test := w.rl.Cached("web.isConstructor")
+	if test.IsUndefined() {
+		var err error
+		test, err = w.rl.Eval("start", "(P => (c => { try { new new P(c, { construct() { return {} } }); return true } catch { return false } }))(Proxy)")
+		if err != nil {
+			return false, err
+		}
+		w.rl.SetCached("web.isConstructor", test)
+	}
+	r, err := w.rl.Call(test, js.Undefined, v)
+	return r == js.True, err
+}
+
+func (r *registry) Get(name string) (any, error) {
+	if d := r.defs[name]; d != nil {
+		return d.ctor, nil
+	}
+	return idl.Undefined{}, nil
+}
+
+func (r *registry) GetName(ctor api.CustomElementConstructor) (*string, error) {
+	for _, d := range r.defs {
+		if d.ctor == ctor {
+			return &d.name, nil
+		}
+	}
+	return nil, nil
+}
+
+func (r *registry) WhenDefined(name string) (*idl.Promise[api.CustomElementConstructor], error) {
+	if !validCustomName(name) {
+		return nil, syntaxError("%q is not a valid custom element name", name)
+	}
+	if d := r.defs[name]; d != nil {
+		p := &idl.Promise[api.CustomElementConstructor]{}
+		p.Resolve(d.ctor)
+		return p, nil
+	}
+	p := r.wanted[name]
+	if p == nil {
+		p = &idl.Promise[api.CustomElementConstructor]{}
+		r.wanted[name] = p
+	}
+	return p, nil
+}
+
+func (r *registry) Upgrade(root api.Node) error {
+	dom.WalkShadows(domNode(root), func(n *dom.Node) {
+		if n.Type == dom.ElementNode {
+			r.w.tryUpgrade(n)
+		}
+	})
+	return nil
+}
+func (r *registry) Initialize(api.Node) error { return nil }
+
+// construct is the HTMLElement constructor that a custom element calls.
+func (w *Window) construct(call *js.Call, class string) (any, error) {
+	ref, err := w.rt.NewRef(w.registry, call.NewTarget())
+	if err != nil {
+		return nil, err
+	}
+	d := w.registry.ctors[ref]
+	if d == nil {
+		return nil, idl.TypeErrorf("Illegal constructor")
+	}
+	want := "HTMLElement"
+	if d.local != d.name {
+		want = "HTML" + interfaces[d.local] + "Element"
+	}
+	if class != want {
+		return nil, idl.TypeErrorf("Illegal constructor: %s elements are not of the class %s", d.local, class)
+	}
+	if len(d.stack) == 0 {
+		e, err := w.doc.n.CreateElementNS(dom.HTML, d.local)
+		if err != nil {
+			return nil, ex(err)
+		}
+		n := w.obj(e).(based).base()
+		n.ce = &elementState{def: d}
+		if d.local != d.name {
+			n.ce.is = d.name
+		}
+		return w.obj(e), nil
+	}
+	n := d.stack[len(d.stack)-1]
+	if n == nil {
+		return nil, idl.TypeErrorf("the element was constructed already")
+	}
+	d.stack[len(d.stack)-1] = nil
+	return n.n.Wrapper, nil
+}
+
+// newElement finishes createElement: it runs the constructor of a custom
+// element.
+func (w *Window) newElement(e *dom.Node, options any) (api.Element, error) {
+	is, _ := isOption(options)
+	if e.Is(atom.Script) {
+		w.obj(e).(*node).forceAsync = true
+	}
+	if is == "" && (e.NamespaceURI != dom.HTML || !strings.Contains(e.Data, "-")) {
+		return as[api.Element](e), nil
+	}
+	d := w.registry.lookup(e, is)
+	if is != "" {
+		w.obj(e).(based).base().ce = &elementState{is: is}
+	}
+	if d == nil || e.Document() != w.doc.n {
+		return as[api.Element](e), nil
+	}
+	if d.local != d.name {
+		w.upgrade(w.obj(e).(based).base(), d)
+		return as[api.Element](e), nil
+	}
+	n, err := w.constructElement(d)
+	if err == nil {
+		switch v := n.n; {
+		case v.Data != d.local || v.NamespaceURI != dom.HTML:
+			err = notSupported("an element with another name")
+		case len(v.Attributes) > 0 || v.FirstChild != nil || v.Parent != nil:
+			err = notSupported("a constructor that adds attributes, children or a parent")
+		case v.OwnerDocument != e.OwnerDocument:
+			err = notSupported("an element of another document")
+		}
+	}
+	if err != nil {
+		w.report(err)
+		w.obj(e).(based).base().ce = &elementState{failed: true}
+		return as[api.Element](e), nil
+	}
+	n.n.Prefix = e.Prefix
+	return n.n.Wrapper.(api.Element), nil
+}
+
+func (w *Window) constructElement(d *definition) (n *node, err error) {
+	err = w.rt.Scope(func() error {
+		ctor, _ := d.ref.Value()
+		v, err := w.rl.Construct(ctor)
+		if err != nil {
+			return err
+		}
+		o, _ := w.rt.Unwrap(v)
+		b, ok := o.(based)
+		if !ok || b.base().n.Type != dom.ElementNode {
+			return idl.TypeErrorf("the constructor did not give an element")
+		}
+		n = b.base()
+		return nil
+	})
+	if cerr := w.rt.Checkpoint(); err == nil {
+		err = cerr
+	}
+	return n, err
+}
+
+// tryUpgrade queues the upgrade of an element that has a definition by now.
+func (w *Window) tryUpgrade(e *dom.Node) {
+	if !strings.Contains(e.Data, "-") && !e.HasAttributeNS("", "is") {
+		if b, ok := e.Wrapper.(based); !ok || b.base().ce == nil {
+			return
+		}
+	}
+	is := getAttr(e, "is")
+	if b, ok := e.Wrapper.(based); ok && b.base().ce != nil {
+		if c := b.base().ce; c.def != nil || c.failed {
+			return
+		} else if c.is != "" {
+			is = c.is
+		}
+	}
+	d := w.registry.lookup(e, is)
+	if d == nil {
+		return
+	}
+	n := w.obj(e).(based).base()
+	if n.ce == nil {
+		n.ce = &elementState{is: is}
+	}
+	if n.ce.listed {
+		return
+	}
+	w.react(n, func() error { w.upgrade(n, d); return nil })
+}
+
+// upgrade runs the constructor on an element that exists.
+func (w *Window) upgrade(n *node, d *definition) {
+	if n.ce == nil {
+		n.ce = &elementState{}
+	}
+	if n.ce.def != nil || n.ce.failed {
+		return
+	}
+	n.ce.def = d
+	for _, a := range n.n.Attributes {
+		w.attributeChanged(n, a.Key, a.Namespace, nil, &a.Val)
+	}
+	if n.n.Connected() {
+		w.callback(n, "connectedCallback")
+	}
+	d.stack = append(d.stack, n)
+	size := len(d.stack)
+	err := w.rt.Scope(func() error {
+		if d.noShadow && n.n.Shadow != nil {
+			return notSupported("a shadow root for this element")
+		}
+		// The wrapper has to be there, as the constructor gives it.
+		if _, err := binding.Classes.Wrap(w.rl, n.n.Wrapper.(idl.Object)); err != nil {
+			return err
+		}
+		ctor, _ := d.ref.Value()
+		v, err := w.rl.Construct(ctor)
+		if err != nil {
+			return err
+		}
+		if o, _ := w.rt.Unwrap(v); o != n.n.Wrapper {
+			return idl.TypeErrorf("the constructor gave another object")
+		}
+		return nil
+	})
+	d.stack = d.stack[:size-1]
+	if err != nil {
+		n.ce.def, n.ce.failed, n.ce.queue = nil, true, nil
+		w.report(err)
+	}
+}
+
+// callback queues a callback of the definition with arguments.
+func (w *Window) callback(n *node, name string, args ...any) {
+	if n.ce == nil || n.ce.def == nil {
+		return
+	}
+	ref := n.ce.def.calls[name]
+	if ref == nil {
+		return
+	}
+	w.react(n, func() error {
+		err := w.rt.Scope(func() error {
+			f, _ := ref.Value()
+			c := &bind.Ctx{Realm: w.rl}
+			this, err := binding.Classes.Wrap(w.rl, n.n.Wrapper.(idl.Object))
+			if err != nil {
+				return err
+			}
+			var vs []js.Value
+			for _, a := range args {
+				if s, ok := a.(*string); ok {
+					if a = nil; s != nil {
+						a = *s
+					}
+				}
+				v, err := bind.ToAny(binding.Classes)(c, a)
+				if err != nil {
+					return err
+				}
+				vs = append(vs, v)
+			}
+			_, err = w.rl.Call(f, this, vs...)
+			return err
+		})
+		if cerr := w.rt.Checkpoint(); err == nil {
+			err = cerr
+		}
+		return err
+	})
+}
+
+func (w *Window) attributeChanged(n *node, name, ns string, old, value *string) {
+	if n.ce != nil && n.ce.def != nil && n.ce.def.observed[name] {
+		w.callback(n, "attributeChangedCallback", name, old, value, opt(ns))
+	}
+}
+
+// reactions is the custom element reactions stack.
+type reactions struct {
+	w      *Window
+	stack  [][]*node
+	backup []*node
+}
+
+func (r *reactions) Push() { r.stack = append(r.stack, nil) }
+func (r *reactions) Pop() {
+	list := r.stack[len(r.stack)-1]
+	r.stack = r.stack[:len(r.stack)-1]
+	r.run(list)
+}
+
+func (r *reactions) run(list []*node) {
+	for _, n := range list {
+		n.ce.listed = false
+		for len(n.ce.queue) > 0 {
+			f := n.ce.queue[0]
+			n.ce.queue = n.ce.queue[1:]
+			r.w.report(f())
+			if r.w.rt.Interrupted() {
+				n.ce.queue = nil
+			}
+		}
+	}
+}
+
+func (w *Window) react(n *node, f func() error) {
+	n.ce.queue = append(n.ce.queue, f)
+	if n.ce.listed {
+		return
+	}
+	n.ce.listed = true
+	r := &w.reactions
+	if k := len(r.stack); k > 0 {
+		r.stack[k-1] = append(r.stack[k-1], n)
+		return
+	}
+	if r.backup = append(r.backup, n); len(r.backup) == 1 {
+		w.rl.Microtask(func() error {
+			list := r.backup
+			r.backup = nil
+			r.run(list)
+			return nil
+		})
+	}
+}

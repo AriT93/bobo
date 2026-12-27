@@ -93,18 +93,14 @@ func Lookup(name string) *Property {
 
 // Names lists all properties, shorthands and aliases too, in alphabetical order.
 func Names() []string {
-	return slices.Sorted(maps.Keys(maps.Collect(func(yield func(string, bool) bool) {
-		for n := range byName {
-			if !yield(n, true) {
-				return
-			}
+	names := slices.Collect(maps.Keys(byName))
+	for n, to := range aliases {
+		if byName[to] != nil {
+			names = append(names, n)
 		}
-		for n := range aliases {
-			if !yield(n, true) {
-				return
-			}
-		}
-	})))
+	}
+	slices.Sort(names)
+	return names
 }
 
 // IsShorthand reports whether p is a shorthand.

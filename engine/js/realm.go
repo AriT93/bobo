@@ -23,6 +23,8 @@ type Realm struct {
 	released bool
 	held     bool // the running Do holds the context
 	scanning bool // CompileModule runs
+	noEval   bool
+	evalFunc uintptr // the engine's, while noEval
 
 	classes map[*Class]*classInfo
 	funcs   map[funcKey]raw
@@ -232,8 +234,24 @@ func (rl *Realm) SetGlobal(class *Class, obj any) error {
 // Eval runs a classic script and returns its completion value. Promise jobs
 // wait for Runtime.Checkpoint.
 func (rl *Realm) Eval(name, source string) (Value, error) {
-	v := rl.compile(name, source, q.MJS_EVAL_TYPE_GLOBAL)
-	return rl.result(v)
+	if !rl.noEval {
+		return rl.result(rl.compile(name, source, q.MJS_EVAL_TYPE_GLOBAL))
+	}
+	f := rl.compile(name, source, q.MJS_EVAL_TYPE_GLOBAL|q.MJS_EVAL_FLAG_COMPILE_ONLY)
+	if f.Ftag == q.EJS_TAG_EXCEPTION {
+		return Value{}, rl.exception()
+	}
+	return rl.result(q.XJS_EvalFunction(rl.r.tls, rl.ctx, f)) // takes f
+}
+
+// ForbidEval makes eval() and new Function() throw, for a content security
+// policy. Eval still works.
+func (rl *Realm) ForbidEval() {
+	if !rl.noEval {
+		rl.noEval = true
+		c := at[q.TJSContext](rl.ctx)
+		rl.evalFunc, c.Feval_internal = c.Feval_internal, 0
+	}
 }
 
 func (rl *Realm) compile(name, source string, flags int32) raw {
@@ -242,5 +260,10 @@ func (rl *Realm) compile(name, source string, flags int32) raw {
 	defer r.cfree(src)
 	file := r.cstring(name)
 	defer r.cfree(file)
+	if rl.noEval {
+		c := at[q.TJSContext](ctx)
+		c.Feval_internal = rl.evalFunc
+		defer func() { c.Feval_internal = 0 }()
+	}
 	return q.XJS_Eval(r.tls, ctx, src, q.Tsize_t(len(source)), file, flags)
 }

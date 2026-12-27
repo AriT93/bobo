@@ -283,3 +283,6 @@ func (n *Node) GetElementsByClassName(s string) *HTMLCollection {
 		return true
 	})
 }
+
+// Version changes with everything in the tree of the document.
+func (n *Node) Version() uint64 { return n.version }
