@@ -7,7 +7,6 @@ import (
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/encoding"
-
 )
 
 // MaxDepth bounds both open elements and active formatting entries.
@@ -61,7 +60,7 @@ func NewFragmentParser(context *dom.Element, opts Options) (*Parser, error) {
 	p.oe = nodeStack{root}
 	if context.NamespaceURI == dom.HTML {
 		p.rawState(context.Data)
- p.tokenizer.endTag=""
+		p.tokenizer.endTag = ""
 		if context.Data == "template" {
 			p.templateStack = append(p.templateStack, inTemplateIM)
 		}
@@ -167,7 +166,7 @@ func (p *Parser) run() (Status, error) {
 			return NeedInput, nil
 		}
 		p.tok = tok
- p.meta=false
+		p.meta = false
 		p.parseCurrentToken()
 		if p.err != nil {
 			break
@@ -191,6 +190,9 @@ func (p *Parser) run() (Status, error) {
 		}
 	}
 	p.flushText()
+	if p.err == nil {
+		p.fillSelections()
+	}
 	p.done = true
 	p.oe = nil
 	p.afe = nil

@@ -23,9 +23,10 @@ type parser struct {
 	err         error
 	implied     int
 	script      *Node
- meta bool
+	meta        bool
 	declarative bool
 	formatting  map[*Node][]Attribute
+	selections  map[*Node]*selection
 
 	// tokenizer provides the tokens for the parser.
 	tokenizer *Tokenizer
@@ -241,7 +242,6 @@ func target(n *Node) *Node {
 }
 func (p *parser) addChild(n *Node) {
 
-
 	if p.shouldFosterParent() {
 		p.fosterParent(n)
 	} else {
@@ -263,7 +263,7 @@ func (p *parser) insertOpenElement(n *Node) {
 // shouldFosterParent returns whether the next node to be added should be
 // foster parented.
 func (p *parser) shouldFosterParent() bool {
-	if p.fosterParenting && p.top().NamespaceURI==dom.HTML {
+	if p.fosterParenting && p.top().NamespaceURI == dom.HTML {
 		switch p.top().DataAtom {
 		case a.Table, a.Tbody, a.Tfoot, a.Thead, a.Tr:
 			return true
@@ -293,9 +293,9 @@ func (p *parser) fosterParent(n *Node) {
 	}
 
 	if template != nil && (table == nil || j > i) {
- parent=target(template)
- table=nil
- }else if table == nil {
+		parent = target(template)
+		table = nil
+	} else if table == nil {
 		// The foster parent is the html element.
 		parent = p.oe[0]
 	} else {
@@ -305,7 +305,8 @@ func (p *parser) fosterParent(n *Node) {
 		if i <= 0 {
 			return
 		}
-		parent = target(p.oe[i-1]);table=nil
+		parent = target(p.oe[i-1])
+		table = nil
 	}
 
 	if table != nil {
@@ -359,12 +360,16 @@ func (p *parser) appendText(n *Node, text string) {
 	p.textNodes[n] = append(b, text...)
 }
 
-func sameAttributes(attrs,sorted []Attribute)bool{
- if len(attrs)!=len(sorted){return false}
- if slices.IsSortedFunc(attrs,attrCompare){return slices.Equal(attrs,sorted)}
- copy:=slices.Clone(attrs)
- slices.SortFunc(copy,attrCompare)
- return slices.Equal(copy,sorted)
+func sameAttributes(attrs, sorted []Attribute) bool {
+	if len(attrs) != len(sorted) {
+		return false
+	}
+	if slices.IsSortedFunc(attrs, attrCompare) {
+		return slices.Equal(attrs, sorted)
+	}
+	copy := slices.Clone(attrs)
+	slices.SortFunc(copy, attrCompare)
+	return slices.Equal(copy, sorted)
 }
 func attrCompare(a, b Attribute) int {
 	return cmp.Or(
@@ -385,7 +390,7 @@ func (p *parser) addElement() {
 	}
 	if n.DataAtom == a.Template && !p.inForeignContent() {
 		n.Content = p.doc.CreateDocumentFragment()
-		if p.declarative && !(p.fragment&&len(p.oe)==1) {
+		if p.declarative && !(p.fragment && len(p.oe) == 1) {
 			mode, _ := n.GetAttribute("shadowrootmode")
 			if root, err := p.adjustedCurrentNode().AttachShadow(lower(mode)); err == nil {
 				root.Clonable = n.HasAttribute("shadowrootclonable")
@@ -398,7 +403,9 @@ func (p *parser) addElement() {
 		}
 	}
 	p.addChild(n)
-
+	if n.Data == "selectedcontent" || n.DataAtom == a.Option {
+		p.trackSelection(n)
+	}
 }
 
 // Section 12.2.4.3.
@@ -446,14 +453,15 @@ findIdenticalElements:
 }
 
 // Section 12.2.4.3.
-func(p *parser) removeFormatting(n *Node){
- delete(p.formatting,n)
- p.afe.remove(n)
+func (p *parser) removeFormatting(n *Node) {
+	delete(p.formatting, n)
+	p.afe.remove(n)
 }
 func (p *parser) clearActiveFormattingElements() {
 	for {
-		n:=p.afe.pop();delete(p.formatting,n)
- if len(p.afe)==0||n.Type==scopeMarkerNode{
+		n := p.afe.pop()
+		delete(p.formatting, n)
+		if len(p.afe) == 0 || n.Type == scopeMarkerNode {
 			return
 		}
 	}
@@ -484,7 +492,7 @@ func (p *parser) reconstructActiveFormattingElements() {
 	for {
 		i++
 		clone := p.cloneFormatting(p.afe[i])
- delete(p.formatting,p.afe[i])
+		delete(p.formatting, p.afe[i])
 		p.addChild(clone)
 		p.afe[i] = clone
 		if i == len(p.afe)-1 {
@@ -691,8 +699,10 @@ func inHeadIM(p *parser) bool {
 		case a.Html:
 			return inBodyIM(p)
 		case a.Base, a.Basefont, a.Bgsound, a.Link, a.Meta:
- if p.tok.DataAtom==a.Meta{p.meta=true}
- p.addElement()
+			if p.tok.DataAtom == a.Meta {
+				p.meta = true
+			}
+			p.addElement()
 			p.oe.pop()
 			p.acknowledgeSelfClosingTag()
 			return true
@@ -926,7 +936,7 @@ func inBodyIM(p *parser) bool {
 	case StartTagToken:
 		switch p.tok.DataAtom {
 		case a.Html:
-			if p.oe.contains(a.Template)||len(p.oe)==0 {
+			if p.oe.contains(a.Template) || len(p.oe) == 0 {
 				return true
 			}
 			copyAttributes(p.oe[0], p.tok)
@@ -972,13 +982,13 @@ func inBodyIM(p *parser) bool {
 			// The newline, if any, will be dealt with by the TextToken case.
 			p.framesetOK = false
 		case a.Form:
-			if p.form != nil && len(p.templateStack)==0 {
+			if p.form != nil && len(p.templateStack) == 0 {
 				// Ignore the token
 				return true
 			}
 			p.popUntil(buttonScope, a.P)
 			p.addElement()
-			if len(p.templateStack)==0 {
+			if len(p.templateStack) == 0 {
 				p.form = p.top()
 			}
 		case a.Li:
@@ -1219,7 +1229,7 @@ func inBodyIM(p *parser) bool {
 			p.generateImpliedEndTags()
 			p.popUntil(defaultScope, p.tok.DataAtom)
 		case a.Form:
-			if len(p.templateStack)>0 {
+			if len(p.templateStack) > 0 {
 				i := p.indexOfElementInScope(defaultScope, a.Form)
 				if i == -1 {
 					// Ignore the token.
@@ -1395,7 +1405,7 @@ func (p *parser) inBodyEndTagFormatting(tagAtom a.Atom, tagName string) {
 			// Step 14.7.
 			clone := p.cloneFormatting(node)
 			p.afe[p.afe.index(node)] = clone
- delete(p.formatting,node)
+			delete(p.formatting, node)
 			p.oe[p.oe.index(node)] = clone
 			node = clone
 			// Step 14.8.
@@ -1551,12 +1561,16 @@ func inTableIM(p *parser) bool {
 			}
 			// Otherwise drop down to the default action.
 		case a.Form:
-			if p.form != nil && len(p.templateStack)==0 {
+			if p.form != nil && len(p.templateStack) == 0 {
 				// Ignore the token.
 				return true
 			}
 			p.addElement()
-			form:=p.oe.pop();if len(p.templateStack)==0{p.form=form}
+			form := p.oe.pop()
+			if len(p.templateStack) == 0 {
+				p.form = form
+			}
+			return true
 		}
 	case EndTagToken:
 		switch p.tok.DataAtom {
