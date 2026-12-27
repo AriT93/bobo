@@ -1,0 +1,6 @@
+html/dom/elements/the-innertext-and-outertext-properties/getter.html: ::first-letter styles applied ("<div class='first-letter-uppercase' style='width:0'>abc def")
+html/dom/elements/the-innertext-and-outertext-properties/getter.html: ::first-line styles applied ("<div class='first-line-uppercase' style='width:0'>abc def")
+html/dom/elements/the-innertext-and-outertext-properties/getter.html: ::first-line styles applied ("<div class='first-line-uppercase'>abc")
+html/dom/elements/the-innertext-and-outertext-properties/getter.html: <audio> contents ignored ("<audio style='display:block'>abc")
+html/dom/elements/the-innertext-and-outertext-properties/getter.html: <object> contents ignored ("<div><object>abc")
+html/dom/elements/the-innertext-and-outertext-properties/getter.html: text-transform handles Turkish casing ("<div><div lang='tr' style='text-transform:uppercase'>i ı")

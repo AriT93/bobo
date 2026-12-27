@@ -1,0 +1,244 @@
+package layout
+
+import (
+	"slices"
+
+	"github.com/AriT93/bobo/engine/dom"
+)
+
+// laidOut returns the placed boxes of a node.
+func (v *View) laidOut(n *dom.Node) ([]*box, error) {
+	if !v.connected(n) {
+		return nil, nil
+	}
+	if err := v.Update(); err != nil {
+		return nil, err
+	}
+	boxes := v.tree.boxes[n]
+	if slices.ContainsFunc(boxes, func(b *box) bool { return !b.placedOK }) {
+		// A box that is in no line, such as a table column outside a table.
+		boxes = slices.DeleteFunc(slices.Clone(boxes), func(b *box) bool { return !b.placedOK })
+	}
+	return boxes, nil
+}
+
+// rects returns the border box rectangles of a box in layout coordinates of
+// the document: one for a box, one for each line of an inline or text box.
+func (b *box) rects(out []Rect) []Rect {
+	if b.kind != kInline && b.kind != kText && b.kind != kBreak {
+		return append(out, Rect{b.ax, b.ay, b.w, b.h})
+	}
+	ox, oy := b.ax-b.x, b.ay-b.y
+	for _, f := range b.frags {
+		out = append(out, Rect{f.X + ox, f.Y + oy, f.W, f.H})
+	}
+	return out
+}
+
+// ClientRects returns what getClientRects returns for an element, or the
+// rectangles of a text node, in viewport coordinates.
+func (v *View) ClientRects(n *dom.Node) ([]Rect, error) {
+	boxes, err := v.laidOut(n)
+	var out []Rect
+	for _, b := range boxes {
+		for _, r := range b.rects(nil) {
+			out = append(out, b.m.rect(r))
+		}
+	}
+	return out, err
+}
+
+// BoundingClientRect returns what getBoundingClientRect returns (CSSOM View
+// §6).
+func (v *View) BoundingClientRect(n *dom.Node) (Rect, error) {
+	rects, err := v.ClientRects(n)
+	if len(rects) == 0 {
+		return Rect{}, err
+	}
+	u, found := rects[0], rects[0].W != 0 || rects[0].H != 0
+	for _, r := range rects[1:] {
+		if r.W == 0 && r.H == 0 {
+			continue
+		}
+		if found {
+			u = u.Union(r)
+		} else {
+			u, found = r, true
+		}
+	}
+	return u, err
+}
+
+// BoxModel returns the border, padding and content boxes of an element in
+// viewport coordinates, and whether it has a box. For an inline element they
+// surround all its lines.
+func (v *View) BoxModel(el *dom.Node) (border, padding, content Rect, ok bool, err error) {
+	boxes, err := v.laidOut(el)
+	if len(boxes) == 0 {
+		return Rect{}, Rect{}, Rect{}, false, err
+	}
+	b := boxes[0]
+	var rects []Rect
+	for _, x := range boxes {
+		rects = x.rects(rects)
+	}
+	if len(rects) == 0 {
+		return Rect{}, Rect{}, Rect{}, false, err
+	}
+	r := rects[0]
+	for _, x := range rects[1:] {
+		r = r.Union(x)
+	}
+	shrink := func(r Rect, e edges) Rect {
+		return Rect{r.X + e[left], r.Y + e[top], max(r.W-e.horizontal(), 0), max(r.H-e.vertical(), 0)}
+	}
+	p := shrink(r, b.border)
+	return b.m.rect(r), b.m.rect(p), b.m.rect(shrink(p, b.padding)), true, err
+}
+
+// OffsetParent returns what offsetParent returns (CSSOM View §7).
+func (v *View) OffsetParent(el *dom.Node) (*dom.Node, error) {
+	boxes, err := v.laidOut(el)
+	if len(boxes) == 0 {
+		return nil, err
+	}
+	return v.offsetParent(el, boxes[0]), nil
+}
+
+func (v *View) offsetParent(el *dom.Node, b *box) *dom.Node {
+	if b == v.tree.root || el.Data == "body" || b.s.position == posFixed {
+		return nil
+	}
+	i := 0
+	for p := flatParent(el); p != nil && i < 2*MaxDepth; p, i = flatParent(p), i+1 {
+		pb := v.tree.boxes[p]
+		if len(pb) == 0 {
+			continue
+		}
+		s := pb[0].s
+		switch {
+		case s.position != posStatic || s.containsFixed():
+			return p
+		case p.NamespaceURI == dom.HTML && p.Data == "body":
+			return p
+		case b.s.position == posStatic && p.NamespaceURI == dom.HTML && (p.Data == "td" || p.Data == "th" || p.Data == "table"):
+			return p
+		}
+	}
+	return nil
+}
+
+// OffsetRect returns offsetLeft, offsetTop, offsetWidth and offsetHeight.
+// Scrolling and transforms do not change them.
+func (v *View) OffsetRect(el *dom.Node) (Rect, error) {
+	boxes, err := v.laidOut(el)
+	var rects []Rect
+	for _, b := range boxes {
+		rects = b.rects(rects)
+	}
+	if len(rects) == 0 {
+		return Rect{}, err
+	}
+	r := rects[0]
+	u := r
+	for _, x := range rects[1:] {
+		u = u.Union(x)
+	}
+	out := Rect{r.X, r.Y, u.W, u.H}
+	if el.NamespaceURI == dom.HTML && el.Data == "body" {
+		out.X, out.Y = 0, 0
+		return out, err
+	}
+	if p := v.offsetParent(el, boxes[0]); p != nil {
+		pb := v.tree.boxes[p][0]
+		if !(p.Data == "body" && pb.s.position == posStatic) {
+			pad := pb.paddingBox()
+			if pb.kind == kInline {
+				pad.X, pad.Y = pb.ax+pb.border[left], pb.ay+pb.border[top]
+			}
+			out.X, out.Y = out.X-pad.X, out.Y-pad.Y
+		}
+	}
+	return out, err
+}
+
+// viewportElement reports whether the client and scroll sizes of the element
+// are those of the viewport.
+func (v *View) viewportElement(el *dom.Node) bool {
+	root := v.tree.root
+	if root == nil {
+		return false
+	}
+	if v.quirks {
+		return el.NamespaceURI == dom.HTML && el.Data == "body" && el.Parent == root.el
+	}
+	return el == root.el
+}
+
+// ClientRect returns clientLeft, clientTop, clientWidth and clientHeight.
+// Scrollbars take no room.
+func (v *View) ClientRect(el *dom.Node) (Rect, error) {
+	boxes, err := v.laidOut(el)
+	if len(boxes) == 0 {
+		return Rect{}, err
+	}
+	b := boxes[0]
+	if v.viewportElement(el) {
+		return Rect{0, 0, v.opts.Width, v.opts.Height}, nil
+	}
+	if b.kind == kInline {
+		return Rect{}, nil
+	}
+	p := b.paddingBox()
+	return Rect{b.border[left], b.border[top], p.W, p.H}, nil
+}
+
+// ScrollSize returns scrollWidth and scrollHeight.
+func (v *View) ScrollSize(el *dom.Node) (w, h float64, err error) {
+	boxes, err := v.laidOut(el)
+	if len(boxes) == 0 {
+		return 0, 0, err
+	}
+	b := boxes[0]
+	if v.viewportElement(el) {
+		root := v.tree.root
+		return max(v.opts.Width, root.extentR, root.ax+root.w), max(v.opts.Height, root.extentB, root.ay+root.h+root.margin[bottom]), nil
+	}
+	if b.kind == kInline {
+		return 0, 0, nil
+	}
+	p := b.paddingBox()
+	w, h = p.W, p.H
+	if b.extentR > b.ax {
+		w = max(w, b.extentR-p.X+b.padding[right])
+	}
+	if b.extentB > b.ay {
+		h = max(h, b.extentB-p.Y+b.padding[bottom])
+	}
+	return w, h, nil
+}
+
+// Intersection returns the part of the element's bounding rectangle that is
+// in the viewport and not clipped by an ancestor, the share of its area that
+// is, and whether they touch, as IntersectionObserver defines it.
+func (v *View) Intersection(el *dom.Node) (r Rect, ratio float64, intersecting bool, err error) {
+	boxes, err := v.laidOut(el)
+	if len(boxes) == 0 {
+		return Rect{}, 0, false, err
+	}
+	bounds, err := v.BoundingClientRect(el)
+	visible := Rect{0, 0, v.opts.Width, v.opts.Height}
+	if c := boxes[0].clip; c.on {
+		visible = visible.Intersect(c.r)
+	}
+	// Rectangles that only share an edge intersect.
+	if bounds.X > visible.Right() || bounds.Right() < visible.X || bounds.Y > visible.Bottom() || bounds.Bottom() < visible.Y {
+		return Rect{}, 0, false, err
+	}
+	r = bounds.Intersect(visible)
+	ratio = 1
+	if area := bounds.W * bounds.H; area > 0 {
+		ratio = min(r.W*r.H/area, 1)
+	}
+	return r, ratio, true, err
+}

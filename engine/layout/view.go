@@ -1,0 +1,377 @@
+// Package layout answers questions about how a document is rendered: computed
+// and resolved style, rendered text, boxes, geometry and hit testing. It lays
+// out but does not paint.
+//
+// A View belongs to one goroutine, as its document does.
+package layout
+
+import (
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/AriT93/bobo/engine/css/sheet"
+	"github.com/AriT93/bobo/engine/css/style"
+	"github.com/AriT93/bobo/engine/dom"
+	"github.com/AriT93/bobo/engine/url"
+)
+
+// ErrTooMuchWork is returned when a layout needs more steps than
+// Options.MaxWork.
+var ErrTooMuchWork = errors.New("layout: document needs too much work to lay out")
+
+// DefaultMaxWork is the work limit of one layout, counted in boxes, text
+// pieces and float comparisons. A page of 1 MB takes a few percent of it.
+const DefaultMaxWork = 20_000_000
+
+// MaxDepth is how deep boxes nest. Elements below it are not rendered. The
+// HTML parser never builds a tree this deep, but scripts can.
+const MaxDepth = 600
+
+// Options configures a View. The zero value is a 1024 by 768 screen.
+type Options struct {
+	// Width and Height are the viewport in CSS pixels.
+	Width, Height float64
+	// DevicePixelRatio is what resolution media queries see.
+	DevicePixelRatio    float64
+	Dark, ReducedMotion bool
+	// Scripting is set when the page runs scripts.
+	Scripting bool
+	// URL is the base URL of the document.
+	URL string
+	// Load returns the text of a linked or imported style sheet, and its URL.
+	// It must not block: return false for a sheet that has not arrived, and
+	// call SheetsChanged when it has. Without it only style elements count.
+	Load sheet.Fetch
+	// ImageSize returns the natural size of an img, video or image input, in
+	// CSS pixels.
+	ImageSize func(el *dom.Node) (w, h float64, ok bool)
+	// Measurer measures text. The default uses the embedded fonts.
+	Measurer Measurer
+	// Check is called regularly during layout. An error stops the layout, and
+	// the query returns it. Use it to cancel or to set a deadline.
+	Check func() error
+	// MaxWork limits one layout. Zero means DefaultMaxWork.
+	MaxWork int
+}
+
+// View is a document as it is rendered in one viewport. It keeps what it
+// computes until the tree, a sheet or the viewport changes.
+type View struct {
+	doc  *dom.Document
+	opts Options
+
+	engine *style.Engine
+	quirks bool
+	// sheets are the author sheets the engine has, in order.
+	sheets []sheetRef
+	parsed map[sheetKey]*sheet.Sheet
+	// disabled holds the CSSOM disabled flags set by SetSheetDisabled.
+	disabled map[*dom.Node]bool
+
+	version            uint64
+	dirty, sheetsDirty bool
+	styles             map[*style.Computed]*sty
+	tree               *tree
+	placed             bool
+	failed             error
+	scrollX, scrollY   float64
+	elementScroll      map[*dom.Node][2]float64
+	hits               []target
+}
+
+type sheetRef struct {
+	s     *sheet.Sheet
+	host  *dom.Node
+	media string
+}
+
+type sheetKey struct{ url, text string }
+
+// NewView returns a view of doc.
+func NewView(doc *dom.Document, o Options) *View {
+	if o.Width <= 0 {
+		o.Width = 1024
+	}
+	if o.Height <= 0 {
+		o.Height = 768
+	}
+	if !(o.DevicePixelRatio > 0) {
+		o.DevicePixelRatio = 1
+	}
+	o.Width, o.Height = clamp(o.Width), clamp(o.Height)
+	if o.Measurer == nil {
+		o.Measurer = NewMeasurer()
+	}
+	if o.MaxWork <= 0 {
+		o.MaxWork = DefaultMaxWork
+	}
+	return &View{doc: doc, opts: o, sheetsDirty: true, dirty: true, parsed: map[sheetKey]*sheet.Sheet{},
+		disabled: map[*dom.Node]bool{}, elementScroll: map[*dom.Node][2]float64{}}
+}
+
+// Document returns the document of the view.
+func (v *View) Document() *dom.Document { return v.doc }
+
+// Viewport returns the viewport size.
+func (v *View) Viewport() (w, h float64) { return v.opts.Width, v.opts.Height }
+
+// SetViewport changes the viewport size.
+func (v *View) SetViewport(w, h float64) {
+	w, h = clamp(max(w, 0)), clamp(max(h, 0))
+	if w != v.opts.Width || h != v.opts.Height {
+		v.opts.Width, v.opts.Height = w, h
+		v.environmentChanged()
+	}
+}
+
+// SetDevicePixelRatio changes the device pixel ratio.
+func (v *View) SetDevicePixelRatio(r float64) {
+	if r > 0 && r != v.opts.DevicePixelRatio {
+		v.opts.DevicePixelRatio = r
+		v.environmentChanged()
+	}
+}
+
+func (v *View) environment() sheet.Environment {
+	env := sheet.DefaultEnvironment()
+	env.Width, env.Height, env.Resolution = v.opts.Width, v.opts.Height, v.opts.DevicePixelRatio
+	env.Dark, env.ReducedMotion = v.opts.Dark, v.opts.ReducedMotion
+	if v.opts.Scripting {
+		env.Scripting = "enabled"
+	}
+	return env
+}
+
+func (v *View) environmentChanged() {
+	if v.engine != nil {
+		v.engine.SetEnvironment(v.environment())
+	}
+	v.drop()
+}
+
+// Invalidate drops styles and layout. Call it for changes that the document's
+// version does not count: element states such as hover, focus or checkedness,
+// values of form controls, image sizes that arrived, and nodes changed by
+// writing their fields, as the parser does with text.
+func (v *View) Invalidate() { v.dirty = true }
+
+// SheetsChanged makes the view read every style sheet again. Call it when a
+// sheet that Load did not have arrives, or a sheet changes.
+func (v *View) SheetsChanged() {
+	clear(v.parsed)
+	v.sheets, v.engine = nil, nil
+	v.sheetsDirty, v.dirty = true, true
+}
+
+// SetSheetDisabled sets the CSSOM disabled flag of the sheet of a style or
+// link element.
+func (v *View) SetSheetDisabled(el *dom.Node, disabled bool) {
+	if v.disabled[el] != disabled {
+		if disabled {
+			v.disabled[el] = true
+		} else {
+			delete(v.disabled, el)
+		}
+		v.dirty = true
+	}
+}
+
+func (v *View) drop() {
+	v.styles = map[*style.Computed]*sty{}
+	v.tree, v.placed, v.failed, v.hits = nil, false, nil, nil
+}
+
+// sync brings the style engine up to date with the document.
+func (v *View) sync() {
+	ver := v.doc.Version()
+	if !v.dirty && ver == v.version {
+		return
+	}
+	quirks := v.doc.Mode == dom.Quirks
+	if v.engine == nil || quirks != v.quirks {
+		v.quirks = quirks
+		o := style.Options{Environment: v.environment(), Quirks: quirks}
+		if base := v.opts.URL; base != "" {
+			o.BaseURL = func(ref string) string { return resolveURL(base, ref) }
+		}
+		v.engine = style.New(o)
+		v.sheets = nil
+		v.sheetsDirty = true
+	}
+	refs := v.collect()
+	if v.sheetsDirty || !slices.Equal(refs, v.sheets) {
+		v.engine.ClearSheets()
+		for _, r := range refs {
+			if r.host != nil {
+				v.engine.AddSheet(r.s, style.Author, r.host, r.media)
+			} else {
+				v.engine.AddSheet(r.s, style.Author, nil, r.media)
+			}
+		}
+		v.sheets, v.sheetsDirty = refs, false
+	}
+	v.engine.Invalidate()
+	v.drop()
+	v.version, v.dirty = ver, false
+}
+
+// maxSheetBytes bounds the text of all sheets of a document.
+const maxSheetBytes = 32 << 20
+
+// collect returns the document's style sheets in tree order, shadow trees
+// included (HTML §4.2.4 and §4.2.6, CSSOM §6.2).
+func (v *View) collect() []sheetRef {
+	var out []sheetRef
+	used := 0
+	preferred := ""
+	stack := []*dom.Node{v.doc}
+	for len(stack) > 0 {
+		n := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for c := n.LastChild; c != nil; c = c.PrevSibling {
+			if c.Type == dom.ElementNode {
+				stack = append(stack, c)
+			}
+		}
+		if n.Shadow != nil {
+			stack = append(stack, n.Shadow)
+		}
+		if n.Type != dom.ElementNode || n.Data != "style" && n.Data != "link" || n.NamespaceURI != dom.HTML && (n.Data != "style" || n.NamespaceURI != dom.SVG) {
+			continue
+		}
+		if t, _ := n.GetAttribute("type"); t != "" && !strings.EqualFold(t, "text/css") {
+			continue
+		}
+		var host *dom.Node
+		if root := n.Root(); root.Type == dom.ShadowRootNode {
+			host = root.Host
+		}
+		alternate := false
+		href := ""
+		if n.Data == "link" {
+			rel, _ := n.GetAttribute("rel")
+			tokens := strings.Fields(strings.ToLower(rel))
+			href, _ = n.GetAttribute("href")
+			if !slices.Contains(tokens, "stylesheet") || href == "" || n.HasAttribute("disabled") || v.opts.Load == nil {
+				continue
+			}
+			alternate = slices.Contains(tokens, "alternate")
+		}
+		// Titles name sets of sheets. Only one set applies: the one of the
+		// first titled sheet that is not an alternate.
+		title := ""
+		if host == nil {
+			title, _ = n.GetAttribute("title")
+		}
+		if preferred == "" && !alternate {
+			preferred = title
+		}
+		if alternate && (title == "" || title != preferred) || title != "" && title != preferred || v.disabled[n] {
+			continue
+		}
+		var text, at string
+		if n.Data == "style" {
+			var b strings.Builder
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				if c.Type == dom.TextNode && b.Len() <= maxSheetBytes-used {
+					b.WriteString(c.Data)
+				}
+			}
+			text, at = b.String(), v.opts.URL
+		} else {
+			var ok bool
+			if at, text, ok = v.opts.Load(v.opts.URL, href); !ok {
+				continue
+			}
+		}
+		if text == "" || len(text) > maxSheetBytes-used {
+			continue
+		}
+		used += len(text)
+		key := sheetKey{at, text}
+		s := v.parsed[key]
+		if s == nil {
+			o := sheet.Options{Quirks: v.quirks}
+			s = sheet.Parse(text, o)
+			if v.opts.Load != nil {
+				sheet.LoadImports(s, at, o, v.opts.Load)
+			}
+			if len(v.parsed) >= 256 {
+				clear(v.parsed)
+			}
+			v.parsed[key] = s
+		}
+		media, _ := n.GetAttribute("media")
+		out = append(out, sheetRef{s, host, media})
+	}
+	return out
+}
+
+// connected reports whether n is in the view's document.
+func (v *View) connected(n *dom.Node) bool {
+	return n != nil && n.Document() == v.doc && n.Connected()
+}
+
+// Style returns the computed style of an element, or nil for a node that is
+// not an element of the document. It needs no layout. Use ResolvedValue for
+// what getComputedStyle returns.
+func (v *View) Style(el *dom.Node) *style.Computed {
+	if el == nil || el.Type != dom.ElementNode || !v.connected(el) {
+		return nil
+	}
+	v.sync()
+	return v.engine.Style(el)
+}
+
+// PseudoStyle returns the computed style of a pseudo-element such as
+// "::before".
+func (v *View) PseudoStyle(el *dom.Node, pseudo string) *style.Computed {
+	if v.Style(el) == nil {
+		return nil
+	}
+	return v.engine.PseudoStyle(el, pseudo)
+}
+
+// styleOf returns the layout style of a computed style.
+func (v *View) styleOf(c *style.Computed) *sty {
+	s := v.styles[c]
+	if s == nil {
+		s = extract(c)
+		v.styles[c] = s
+	}
+	return s
+}
+
+// ScrollTo sets the scroll position of the viewport.
+func (v *View) ScrollTo(x, y float64) {
+	v.scrollX, v.scrollY = clamp(max(x, 0)), clamp(max(y, 0))
+	v.placed, v.hits = false, nil
+}
+
+// Scroll returns the scroll position of the viewport.
+func (v *View) Scroll() (x, y float64) { return v.scrollX, v.scrollY }
+
+// SetElementScroll sets the scroll position of a scroll container.
+func (v *View) SetElementScroll(el *dom.Node, x, y float64) {
+	v.elementScroll[el] = [2]float64{clamp(max(x, 0)), clamp(max(y, 0))}
+	v.placed, v.hits = false, nil
+}
+
+// ElementScroll returns the scroll position of an element.
+func (v *View) ElementScroll(el *dom.Node) (x, y float64) {
+	p := v.elementScroll[el]
+	return p[0], p[1]
+}
+
+func resolveURL(base, ref string) string {
+	b, err := url.Parse(base, nil)
+	if err != nil {
+		return ref
+	}
+	u, err := url.Parse(ref, b)
+	if err != nil {
+		return ref
+	}
+	return u.Href()
+}

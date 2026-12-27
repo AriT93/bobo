@@ -1,0 +1,4 @@
+css/CSS2/normal-flow/auto-margins-used-values-with-floats.tentative.html .box 1
+css/CSS2/normal-flow/auto-margins-used-values-with-floats.tentative.html .box 3
+css/CSS2/normal-flow/auto-margins-used-values-with-floats.tentative.html .box 4
+css/CSS2/normal-flow/auto-margins-used-values-with-floats.tentative.html .box 6

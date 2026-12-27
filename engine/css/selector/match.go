@@ -25,7 +25,11 @@ type Matcher struct {
 	Quirks bool
 	// Lang is the document language, used when no lang attribute applies.
 	Lang string
+	// Check is called after every CheckEvery compounds. It may panic to stop
+	// a long match. Call Reset then.
+	Check func()
 
+	tests uint
 	steps int
 	memo  map[memoKey]bool
 	// memoScope and memoHost are the settings the memo is valid for.
@@ -46,6 +50,9 @@ type memoKey struct {
 
 // memoLimit bounds the memory used by the memo.
 const memoLimit = 1 << 20
+
+// CheckEvery is the number of compounds tested between calls of Check.
+const CheckEvery = 1024
 
 type hasKey struct {
 	c     *Complex
@@ -308,6 +315,9 @@ func (m *Matcher) part(c *Complex, i int, el Element) bool {
 }
 
 func (m *Matcher) compoundAt(c *Complex, i int, el Element) bool {
+	if m.tests++; m.tests%CheckEvery == 0 && m.Check != nil {
+		m.Check()
+	}
 	cp := &c.comps[i]
 	if cp.useNS && el.Namespace() != cp.ns {
 		return false
@@ -655,7 +665,7 @@ func (m *Matcher) rest(c *Complex, i int, el Element) bool {
 }
 
 func (m *Matcher) known(key hasKey, r bool) bool {
-	if m.has == nil {
+	if m.has == nil || len(m.has) >= memoLimit {
 		m.has = map[hasKey]bool{}
 	}
 	m.has[key] = r
