@@ -11,8 +11,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/AriT93/bobo/internal/privatedir"
+	"github.com/AriT93/bobo/internal/procenv"
 )
 
 var ErrFirefoxMissing = errors.New("cannot find the Firefox executable")
@@ -117,8 +121,48 @@ func profileDir(path, home string, snap bool) (string, func() error, error) {
 
 // Launch starts an isolated headless Firefox. An empty profile uses a private
 // temporary directory. Close stops the browser and removes temporary files.
-func Launch(ctx context.Context, profile string) (*Client, error) {
+func Launch(ctx context.Context, path string) (*Client, error) {
+	return LaunchFirefox(ctx, "", path)
+}
+
+func DefaultProfileDir() (string, error) {
 	exe, err := FindFirefox()
+	if err != nil {
+		return "", err
+	}
+	if runtime.GOOS == "linux" && isSnap(exe) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(home, "snap", "firefox", "common", "bobo", "profile"), nil
+	}
+	base, err := privatedir.StateBase()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, "firefox"), nil
+}
+
+func LaunchFirefox(ctx context.Context, exe, path string) (*Client, error) {
+	return launchFirefox(ctx, exe, path, true)
+}
+
+// LaunchVisible opens a desktop window on a bobo profile for sign-in.
+func LaunchVisible(ctx context.Context, exe, path string) (*Client, error) {
+	if path == "" {
+		return nil, errors.New("visible sign-in needs a persistent profile")
+	}
+	return launchFirefox(ctx, exe, path, false)
+}
+
+func launchFirefox(ctx context.Context, exe, path string, headless bool) (*Client, error) {
+	var err error
+	if exe == "" {
+		exe, err = FindFirefox()
+	} else {
+		exe, err = exec.LookPath(exe)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -130,31 +174,65 @@ func Launch(ctx context.Context, profile string) (*Client, error) {
 			return nil, err
 		}
 	}
-	dir, remove, err := profileDir(profile, home, snap)
+	dir, remove, err := profileDir(path, home, snap)
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	cmd := exec.Command(exe, "--headless", "--no-remote", "--remote-debugging-port=0", "-profile", dir)
-	reader, writer, err := os.Pipe()
+	if err := privatedir.Ensure(dir, "profile dir"); err != nil {
+		return nil, errors.Join(err, remove())
+	}
+	if owner, err := CheckProfileInUse(dir); err != nil {
+		return nil, errors.Join(err, remove())
+	} else if owner != nil {
+		return nil, errors.Join(owner, remove())
+	}
+	if err := prepareProfile(dir); err != nil {
+		return nil, errors.Join(err, remove())
+	}
+	lock, err := lockProfile(dir)
 	if err != nil {
 		return nil, errors.Join(err, remove())
+	}
+	cleanupProfile := func() error { return errors.Join(lock.Close(), remove()) }
+	if err := writePrefs(dir); err != nil {
+		return nil, errors.Join(err, cleanupProfile())
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	args := []string{"--no-remote", "--remote-debugging-port=0", "-profile", dir}
+	if headless {
+		args = append(args, "--headless")
+	}
+	cmd := exec.Command(exe, args...)
+	cmd.Env = procenv.WithoutNotionToken(cmd.Environ())
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return nil, errors.Join(err, cleanupProfile())
 	}
 	cmd.Stdout = writer
 	cmd.Stderr = writer
-	kill, err := startProcess(cmd)
+	finish, err := startProcess(cmd)
 	writer.Close()
 	if err != nil {
 		reader.Close()
-		return nil, errors.Join(err, remove())
+		return nil, errors.Join(err, cleanupProfile())
 	}
+	exited := make(chan struct{})
+	graceful := false
 	cleanup := func() error {
-		err := kill()
+		force := true
+		if graceful {
+			select {
+			case <-exited:
+				force = false
+			case <-time.After(5 * time.Second):
+			}
+		}
+		err := finish(force)
 		reader.Close()
-		return errors.Join(err, remove())
+		return errors.Join(err, cleanupProfile())
 	}
-	address, err := endpoint(ctx, reader)
+	address, err := endpoint(ctx, reader, exited)
 	if err != nil {
 		return nil, errors.Join(err, cleanup())
 	}
@@ -163,17 +241,27 @@ func Launch(ctx context.Context, profile string) (*Client, error) {
 		return nil, errors.Join(err, cleanup())
 	}
 	c.cleanup = cleanup
-	_, err = c.New(ctx, map[string]any{"alwaysMatch": map[string]any{}})
+	s, err := c.New(ctx, map[string]any{"alwaysMatch": map[string]any{"unhandledPromptBehavior": "dismiss"}})
+	version, _ := s.Capabilities["browserVersion"].(string)
+	major, _, _ := strings.Cut(version, ".")
+	c.Version, _ = strconv.Atoi(major)
 	if err != nil {
 		return nil, errors.Join(err, c.Close())
+	}
+	graceful = true
+	c.shutdown = func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = c.Call(ctx, "browser.close", nil, nil)
 	}
 	return c, nil
 }
 
-func endpoint(ctx context.Context, reader io.Reader) (string, error) {
+func endpoint(ctx context.Context, reader io.Reader, exited chan struct{}) (string, error) {
 	addresses := make(chan string, 1)
 	go func() {
 		defer close(addresses)
+		defer close(exited)
 		scanner := bufio.NewScanner(reader)
 		scanner.Buffer(nil, 1<<20)
 		for scanner.Scan() {

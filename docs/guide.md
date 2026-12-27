@@ -16,6 +16,66 @@ between that response and the captured DOM after scripts run. The source view
 supports search and line fragments. `view-source:URL` works in the open prompt
 and with `bobo -dump`; JSON dumps include redacted response headers.
 
+### Web engines
+
+Use `bobo -engine firefox URL` or set `engine = "firefox"` in `[general]`.
+bobo finds Firefox automatically. The default is `chrome`. The page cache
+and warm server keep the engines separate. Start the server with the same
+engine as the client, for example `bobo -engine firefox -serve`.
+
+| Feature | Chrome | Firefox |
+| --- | --- | --- |
+| JavaScript, served source, selectors and live updates | Yes | Yes |
+| Tabs, forms, popups and HTTP authentication | Yes | Yes |
+| Profiles, visible sign-in and warm sessions | Yes | Yes |
+| Local access grants and blocking heavy resources | Yes | Yes |
+| PDF, EPUB, Markdown, feeds and raster images | Yes | Yes |
+| Isolated SVG rendering | Yes | Text fallback |
+| Binary override | `-chrome PATH` | `-chrome PATH` |
+
+Firefox uses WebDriver BiDi. When Firefox denies an EPUB, PDF or image
+download, bobo requests the same URL a second time with the original cookies
+and authorization. The second GET refuses redirects. One-time links can fail.
+
+Neither engine sends a form from an https page to a plain http address,
+except one on this computer. Firefox reports `form not sent: the page is
+secure but the form is not`. Chrome shows its "Form is not secure" page.
+
+bobo turns off the Firefox dialogs that would stall a load. Firefox does not
+offer client certificates from the system store, and `window.print` does
+nothing. A page that reloads the result of a form does not send it again.
+
+Firefox checks the target connection's address space for fetch, WebSocket,
+image and iframe requests. This includes a public DNS name that resolves
+to loopback. Firefox's check can allow a request when a local parent frames
+a public page or when a public server redirects a local page. bobo checks
+the URLs and the committed documents as well.
+
+A loopback page can reach other ports on this computer and the local network.
+A local network page needs a grant to reach loopback. A public page needs
+a grant for both. BiDi supplies URLs without the connected IP address.
+bobo gives automatic access to literal local addresses and localhost names.
+A public DNS name that resolves to a local address gets no automatic grant.
+
+A response alone never gives a page access. A 204, 205, failed navigation
+or download can leave the old page running. bobo uses the more restrictive
+of the old and new pages until Firefox commits the new document. Firefox
+reloads history entries so bobo gets a commit when you go back or forward.
+
+A blank, srcdoc or data frame gets its parent's access. It gets less when
+another frame in the tab has less, because that frame may have made it.
+
+A frame navigation needs access from the parent and the existing frame.
+A page-initiated navigation of the whole tab uses the access of its top
+document. Firefox stops frames of other sites from navigating the tab, unless
+you click in them. Before Firefox 162, bobo uses the most restrictive document
+in the tab: a local page with a public frame cannot follow local links. Each redirect can only reduce access. A URL you type
+gets direct access for the first request only.
+
+For example, Firefox blocks a public page that navigates to a loopback
+server through `127.0.0.1.nip.io`. Chrome allows that navigation. Both
+browsers let you open the URL yourself.
+
 ### Diffs and patches
 
 Open `.diff` and `.patch` files to read file summaries and hunks. Documents
@@ -143,7 +203,7 @@ exist remains a search.
 - Press `ctrl+o` in the open prompt to launch a configured external finder.
   [External finder configuration](config.md#external-finder).
 
-bobo loads the page in headless Chromium, so JavaScript runs. Then
+bobo loads the page in a headless browser, so JavaScript runs. Then
 Readability extracts the article. This is the reader view. Press `r` for
 the page view. The page view keeps navigation and link lists. Use it for
 search results and index pages. Reader view also uses it for pages that
@@ -167,8 +227,9 @@ page with `bobo -engine lightpanda -dump https://go.dev/doc/`. Set
 bobo starts a fresh Lightpanda process per session with telemetry disabled.
 It blocks loopback and private networks, refuses HTTP credentials and
 keeps captures out of the disk cache. Leave profiles and local access
-grants empty. Use Chrome for sign-in, forms, popups, live page changes,
-SVG rendering and `-serve`. Some sites return less text or deny access.
+grants empty. Use Chrome or Firefox for sign-in, forms, popups, live page
+changes and `-serve`. Chrome also renders SVG. Some sites return less text
+or deny access.
 See the [comparison](research/lightpanda.md).
 
 ## Start page
@@ -590,33 +651,37 @@ next navigation. See [agents.md](agents.md#forms-and-controls).
 `-profile DIR` keeps cookies between runs. Existing profile directories
 must be owned by the current user and be real directories (or your own
 symlink to one); bobo tightens them to mode 0700 and refuses anything else. `-profile default` uses
-`$XDG_STATE_HOME/bobo/profile`. Without it, each run starts with a fresh
-profile.
+`$XDG_STATE_HOME/bobo/profile` for Chrome and `$XDG_STATE_HOME/bobo/firefox`
+for Firefox. The HTTP engine uses `$XDG_STATE_HOME/bobo/http-profile`.
+The Firefox snap uses `~/snap/firefox/common/bobo/profile`.
+Use an empty directory or a bobo Firefox profile for Firefox. Without a
+profile, each run starts fresh.
 
-### Sign in in a Chrome window
+### Sign in in a browser window
 
-Use visible Chrome for an SSO or passkey sign-in that needs a desktop.
+Use a visible browser for an SSO or passkey sign-in that needs a desktop.
+For Firefox, add `-engine firefox` to both commands.
 
 ```sh
 bobo -login https://example.org/
 bobo -profile default https://example.org/
 ```
 
-Sign in and close the Chrome window before starting the second command.
+Sign in and close the browser window before starting the second command.
 `-login` opens a blank tab when you omit the URL. It uses the default
 profile unless you set `-profile DIR` or `general.profile`. It refuses
-`-private`, including `BOBO_PRIVATE=1`. A full Chrome or Chromium binary
-is required. Use `-chrome PATH` to override detection.
+`-private`, including `BOBO_PRIVATE=1`. For Chrome, use a full browser binary.
+Use `-chrome PATH` to override detection.
 
 In bobo, press `, a b` on a web page while using a persistent profile. bobo
-stops headless Chromium, opens the page in visible Chrome, and reloads it
-in bobo after you close Chrome.
+stops the headless browser, opens a visible window and reloads the page
+in bobo after you close the window.
 
 On Linux, visible sign-in needs `DISPLAY` or `WAYLAND_DISPLAY`. For a
 machine without a display, sign in on another machine with `-login`,
-close Chrome and stop bobo on both machines, then copy
-`~/.local/state/bobo/profile` to the destination's bobo state directory.
-Use `$XDG_STATE_HOME/bobo/profile` if set. Keep the profile directory
+close the browser and stop bobo on both machines, then copy
+the engine profile to the destination machine.
+Use the same engine on both machines. Keep the profile directory
 private. It contains session cookies. Sites may require a new sign-in
 after a move.
 
@@ -796,7 +861,7 @@ bobo -dump -pages 3-5 https://example.com/manual.pdf
 
 - A URL counts as a PDF when its path ends in `.pdf` or the server sends
   `application/pdf`.
-- Chromium still loads the URL. Cookies, `-profile` and basic auth apply.
+- The browser still loads the URL. Cookies, `-profile` and basic auth apply.
 - The size limit is 100 MiB. Extraction stops after 30 seconds.
 - The header shows the PDF's title and author. Without a title, it
   shows the file name.
@@ -862,7 +927,7 @@ at start. Under tmux, zellij, screen or the Linux console, images show as
 bobo fetches images itself, at most 40 per page. Each Kitty image is fitted
 to the pane width and limited to 4 MiB encoded. It skips images under
 24 pixels. For Rex on iOS/iPad over a remote host, use `-images off` because
-Kitty graphics can show artefacts or fail. `-block-resources` (on by default) stops Chromium from loading
+Kitty graphics can show artefacts or fail. `-block-resources` (on by default) stops the browser from loading
 images, media and fonts. `-block-resources=false` allows them.
 
 `-colors` sets the color depth: `auto`, `truecolor`, `256`, `16` or
@@ -903,7 +968,7 @@ fails with "No usable sandbox!".
 | Flag | Meaning | More |
 |---|---|---|
 | `-archive off\|auto\|always` | With `-dump`, use Wayback snapshots. | [agents.md](agents.md#cached-and-offline-dumps) |
-| `-block-resources` | Block Chromium image, media and font requests. On by default. | [Images and colors](#images-and-colors) |
+| `-block-resources` | Block browser image, media and font requests. On by default. | [Images and colors](#images-and-colors) |
 | `-capture` | With `-dump -format org`, open the file in Emacs. | [agents.md](agents.md) |
 | `-center` | Center the text column. | [Reading width](#reading-width) |
 | `-chrome PATH` | Browser binary for the selected engine. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
@@ -913,7 +978,7 @@ fails with "No usable sandbox!".
 | `-controls` | With `-dump`, list numbered links and form controls. | [agents.md](agents.md#forms-and-controls) |
 | `-do ACTIONS` | With `-dump`, run actions on the page, then print it. | [agents.md](agents.md#forms-and-controls) |
 | `-dump` | Print the page to stdout. No TUI. | [agents.md](agents.md) |
-| `-engine NAME` | Web engine: `chrome`, the default, `http` or the experimental `lightpanda`. See [engines.md](engines.md). | [config.md](config.md#general) |
+| `-engine NAME` | Web engine. Choose `chrome` (default), `firefox`, `http` or the experimental `lightpanda`. See [engines.md](engines.md). | [config.md](config.md#general) |
 | `-format plain\|md\|html\|org` | With `-dump`, the output format. | [agents.md](agents.md) |
 | `-history` | Print history and exit. | [History](#history-and-resume) |
 | `-history-clear` | Delete history and exit. | [History](#history-and-resume) |
@@ -938,7 +1003,7 @@ fails with "No usable sandbox!".
 | `-print-config` | Print the config in use and exit. | [config.md](config.md) |
 | `-private` | Do not read or write history. | [History](#history-and-resume) |
 | `-profile DIR` | Keep cookies in DIR. | [Keep a session](#keep-a-session) |
-| `-login [URL]` | Sign in in visible Chrome, then exit when it closes. | [Sign in in a Chrome window](#sign-in-in-a-chrome-window) |
+| `-login [URL]` | Sign in in a visible browser, then exit when it closes. | [Sign in in a browser window](#sign-in-in-a-browser-window) |
 | `-search URL` | Search URL with one `%s`. | [Search](#search) |
 | `-secrets-provider 1password\|keepassxc\|auto` | Pick the interactive password manager. | [Password managers](#password-managers) |
 | `-select CSS` | With `-dump`, render only matching elements. | [agents.md](agents.md) |

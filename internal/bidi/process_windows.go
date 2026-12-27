@@ -6,7 +6,7 @@ import (
 	"unsafe"
 )
 
-func startProcess(cmd *exec.Cmd) (func() error, error) {
+func startProcess(cmd *exec.Cmd) (func(bool) error, error) {
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {
 		return nil, err
@@ -33,7 +33,12 @@ func startProcess(cmd *exec.Cmd) (func() error, error) {
 		cmd.Wait()
 		return nil, err
 	}
-	return func() error {
+	return func(force bool) error {
+		if !force {
+			err := cmd.Wait()
+			windows.CloseHandle(job)
+			return err
+		}
 		err := windows.CloseHandle(job)
 		if err != nil {
 			cmd.Process.Kill()

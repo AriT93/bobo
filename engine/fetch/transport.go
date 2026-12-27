@@ -157,7 +157,7 @@ func (c *Client) resolve(ctx context.Context, r *Request, host string, proxy boo
 		return nil, failure(ctx, ErrBlocked)
 	}
 	if !proxy {
-		r.pinned = space(allowed[0])
+		r.pinned = AddressSpaceOf(allowed[0])
 	}
 	return allowed, nil
 }
@@ -297,7 +297,7 @@ func roundTrip(tr *http.Transport, req *http.Request, r *Request) (*Response, er
 				return
 			}
 			addr := peer.AddrPort().Addr()
-			peerSpace.Store(uint32(space(addr)))
+			peerSpace.Store(uint32(AddressSpaceOf(addr)))
 		}}
 		req = req.WithContext(httptrace.WithClientTrace(ctx, trace))
 	}

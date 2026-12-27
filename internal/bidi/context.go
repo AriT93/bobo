@@ -112,15 +112,16 @@ type Clip struct {
 }
 
 const (
-	Load              = "browsingContext.load"
-	DOMContentLoaded  = "browsingContext.domContentLoaded"
-	NavigationStarted = "browsingContext.navigationStarted"
-	NavigationFailed  = "browsingContext.navigationFailed"
-	NavigationAborted = "browsingContext.navigationAborted"
-	HistoryUpdated    = "browsingContext.historyUpdated"
-	ContextCreated    = "browsingContext.contextCreated"
-	ContextDestroyed  = "browsingContext.contextDestroyed"
-	UserPromptOpened  = "browsingContext.userPromptOpened"
+	Load                = "browsingContext.load"
+	DOMContentLoaded    = "browsingContext.domContentLoaded"
+	NavigationStarted   = "browsingContext.navigationStarted"
+	NavigationCommitted = "browsingContext.navigationCommitted"
+	NavigationFailed    = "browsingContext.navigationFailed"
+	NavigationAborted   = "browsingContext.navigationAborted"
+	HistoryUpdated      = "browsingContext.historyUpdated"
+	ContextCreated      = "browsingContext.contextCreated"
+	ContextDestroyed    = "browsingContext.contextDestroyed"
+	UserPromptOpened    = "browsingContext.userPromptOpened"
 )
 
 func (e Event) Decode(out any) error { return json.Unmarshal(e.Params, out) }

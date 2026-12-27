@@ -71,7 +71,7 @@ func loginCommand(ctx context.Context, backend engine.Backend, target, profile s
 	return backend.VisibleLogin(ctx, opts, target)
 }
 
-// signIn owns the browser slot until visible Chrome has closed. A later
+// signIn owns the browser slot until the visible browser has closed. A later
 // Start opens a fresh browser on the same profile.
 func (o *browserOwner) signIn(ctx context.Context, launch func() error) error {
 	o.mu.Lock()

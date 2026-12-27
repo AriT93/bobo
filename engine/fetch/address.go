@@ -18,9 +18,12 @@ const (
 	AddressLoopback
 )
 
-// space classifies a connected peer by its address only, never by the name
+// AddressSpaceOf classifies a connected peer by its address only, never by the name
 // that led to it.
-func space(ip netip.Addr) AddressSpace {
+func AddressSpaceOf(ip netip.Addr) AddressSpace {
+	if !ip.IsValid() {
+		return AddressUnknown
+	}
 	switch {
 	case ip.WithZone("").Unmap().IsLoopback():
 		return AddressLoopback

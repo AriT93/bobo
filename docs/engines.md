@@ -6,6 +6,7 @@ default.
 | Engine | Use it for | Needs |
 |---|---|---|
 | `chrome` | Any site, sign-ins, apps built by scripts | Chrome or Chromium |
+| `firefox` | JavaScript, forms, popups and sign-ins | Firefox with WebDriver BiDi |
 | `http` | Static pages, documentation, simple forms, machines with no browser | Nothing |
 | `lightpanda` | Experimental. Public pages only | Lightpanda 1.0.11 on PATH |
 
@@ -80,5 +81,9 @@ redirect from a public server, a local address needs a grant, even when you
 typed the first URL. Grant an origin with `local_access` in `[sso]`, or
 answer the prompt.
 
-Chrome does not restrict page navigations this way, only requests made by
-the page. The http engine is stricter.
+Firefox also checks page-initiated navigations. Its BiDi events provide
+the URL but omit the connected IP address. bobo uses literal local addresses
+and localhost names for automatic access. See [Web engines](guide.md#web-engines).
+
+Chrome checks requests made by a page and allows top-level navigations to
+local addresses.

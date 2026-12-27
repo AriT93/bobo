@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
+
 	"reflect"
 	"strings"
 	"sync"
@@ -17,7 +17,7 @@ import (
 
 // Credential fields must never carry values, in memory or serialized JSON.
 // Ordinary controls may carry Value so the interactive editor can prefill them.
-func TestFieldHasNoValueMember(t *testing.T) {
+func testFieldHasNoValueMember(t *testing.T, open sessionFactory) {
 	rt := reflect.TypeOf(Field{})
 	for i := 0; i < rt.NumField(); i++ {
 		n := strings.ToLower(rt.Field(i).Name)
@@ -27,7 +27,7 @@ func TestFieldHasNoValueMember(t *testing.T) {
 	}
 	srv := htmlServer(`<form><input type="password"><input autocomplete="new-password"><input autocomplete="section-login username"><input autocomplete="one-time-code"><input name="token"></form>`)
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	ctx := context.Background()
 	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
@@ -60,10 +60,10 @@ func TestFieldHasNoValueMember(t *testing.T) {
 	}
 }
 
-func TestFormFieldsNonCredentialValues(t *testing.T) {
+func testFormFieldsNonCredentialValues(t *testing.T, open sessionFactory) {
 	srv := htmlServer(`<input name="q" value="ordinary search"><textarea>ordinary text</textarea>`)
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	ctx := context.Background()
 	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func (l *lockedBuf) String() string { l.mu.Lock(); defer l.mu.Unlock(); return l
 
 // Filling and listing must not write the secret to the diagnostics log or
 // into the field listing.
-func TestFillDoesNotLeakToLogOrListing(t *testing.T) {
+func testFillDoesNotLeakToLogOrListing(t *testing.T, open sessionFactory) {
 	const secret = "FAKE-PW-do-not-leak"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -99,15 +99,8 @@ func TestFillDoesNotLeakToLogOrListing(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	probe := newTestBrowser(t) // skip when Chrome is missing
-	probe.Close()
-	path := testChrome(t)
 	logs := &lockedBuf{}
-	b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, Log: logs})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer b.Close()
+	b := open(t, Options{Log: logs})
 	ctx := context.Background()
 	if _, err := b.Load(ctx, srv.URL, 20*time.Second, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
@@ -127,7 +120,7 @@ func TestFillDoesNotLeakToLogOrListing(t *testing.T) {
 	// An error path (no such element) must not echo the secret either.
 	missing := fields[0]
 	missing.Selector = "#missing"
-	err = b.FillField(ctx, missing.Origin, missing, secret)
+	err := b.FillField(ctx, missing.Origin, missing, secret)
 	if err == nil || strings.Contains(err.Error(), secret) {
 		t.Errorf("err = %v", err)
 	}

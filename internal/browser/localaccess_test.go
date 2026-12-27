@@ -2,6 +2,9 @@ package browser
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"regexp"
 	"strings"
@@ -9,6 +12,8 @@ import (
 	"time"
 
 	"github.com/chromedp/chromedp"
+	"github.com/gobwas/ws"
+	"github.com/gobwas/ws/wsutil"
 
 	"github.com/AriT93/bobo/internal/chrometest"
 	"github.com/AriT93/bobo/internal/engine"
@@ -90,7 +95,7 @@ func TestLocalAccessAllowlist(t *testing.T) {
 func TestClientHintsNeverHeadless(t *testing.T) {
 	srv := idptest.Headers()
 	defer srv.Close()
-	b, _ := newEventBrowser(t)
+	b := newTestBrowser(t)
 	p, err := b.Load(context.Background(), srv.URL, 10*time.Second, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -109,5 +114,47 @@ func TestClientHintsNeverHeadless(t *testing.T) {
 	ua := regexp.MustCompile(`Chrome/(\d+)\.`).FindStringSubmatch(p.HTML)
 	if ua == nil || !strings.Contains(p.HTML, `v="`+ua[1]+`"`) {
 		t.Fatalf("user agent and Sec-CH-UA disagree: %s", p.HTML)
+	}
+}
+
+// Each server listens on its own port. No local access grant is needed.
+func testLoopbackPorts(t *testing.T, open sessionFactory) {
+	api := idptest.Verify()
+	defer api.Close()
+	socket := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, _, _, err := ws.UpgradeHTTP(r, w)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+		if _, _, err := wsutil.ReadClientData(conn); err != nil {
+			t.Error(err)
+			return
+		}
+		if err := wsutil.WriteServerText(conn, []byte("OK")); err != nil {
+			t.Error(err)
+			return
+		}
+		// Keep the connection open until the page receives the reply.
+		_, _, _ = wsutil.ReadClientData(conn)
+	}))
+	defer socket.Close()
+	page := htmlServer(fmt.Sprintf(`<body><p id="api"></p><p id="socket"></p><script>
+ fetch(%q).then(r=>r.text()).then(text=>api.textContent=text);
+ const client = new WebSocket(%q);
+ client.onopen = () => client.send("ready");
+ client.onerror = () => socket.textContent="error";
+ client.onmessage = e => { socket.textContent=e.data; client.close() };
+ </script></body>`, api.URL, "ws"+strings.TrimPrefix(socket.URL, "http")))
+	defer page.Close()
+	b := open(t, Options{})
+	p, err := b.LoadWaitFor(t.Context(), page.URL, 10*time.Second, 0, "#api:not(:empty) + #socket:not(:empty)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(p.HTML, `id="api">OK`) || !strings.Contains(p.HTML, `id="socket">OK`) {
+		t.Fatal("missing loopback response")
 	}
 }

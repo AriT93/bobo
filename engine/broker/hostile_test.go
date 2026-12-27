@@ -266,6 +266,9 @@ func TestScriptFlood(t *testing.T) {
 		t.Error(err)
 	}
 	want(t, p, `new Promise(done => setTimeout(() => { console.log("after"); done(1) }, 100))`, "1")
+	// A slow machine may write the long messages no faster than the limit allows.
+	want(t, p, `for (let i = 0; i < 50000; i++) console.log(""); 1`, "1")
+	want(t, p, `new Promise(done => setTimeout(() => { console.log("after"); done(1) }, 100))`, "1")
 	if n := strings.Count(r.text(), "xxx…"); n < 100 || n > 5000 {
 		t.Errorf("%d messages", n)
 	}
