@@ -13,7 +13,22 @@ The reasons are in [ADR 0002](../../docs/adr/0002-engine-process.md).
 
 `bobo-engine check` starts a page and describes its sandbox.
 
-There is no DOM yet. A page can evaluate scripts with console, timers, WebAssembly and a reduced `fetch` (no `Request`, `Headers`, `signal` or streams; `response.header(name)` reads a header). Its document gives it an origin and an address space, and the body of that is not used. Referrer policy and CSP of the document are ignored.
+`bobo-engine dump URL` loads a page, runs its scripts and prints the document. Console, title and address go to standard error.
+
+## A page
+
+`Broker.Open` requests the document and starts a process for it. It returns when the process is ready, and the document goes on arriving. Then:
+
+- `Page.Settle` waits for the load event and until nothing happens for a time. A page with an endless timer counts as quiet when it makes no requests and does not change the document.
+- `Page.Document` returns the address, title and HTML as they are now, without scripts if asked.
+- `Page.Eval` runs a script.
+- `Config.OnConsole` and `Config.OnNavigate` get what the page says and where it wants to go. The broker does not follow a navigation. That is for the caller, with a new page.
+
+What the page says is only checked, not believed: an address must have the origin that the broker loaded, a navigation must be http or https, and text has a limit.
+
+The broker decides over requests. It knows the origin, the address space and the content security policy of the response, and applies the policy to each redirect. A script from another site without CORS reaches the process, because it has to run there. HTML, JSON, XML and archives do not. HttpOnly cookies never do.
+
+[engine/web](../web/README.md) has the DOM and its gaps. `fetch` is reduced (no `Request`, `Headers`, `signal` or streams; `response.header(name)` reads a header). The referrer policy of the document is ignored.
 
 ## Protocol
 

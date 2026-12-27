@@ -215,10 +215,11 @@ on the stack.
 - A WeakMap value that refers to its own key keeps the entry alive as long as
   the map. This is a limit of QuickJS.
 - Module loading is synchronous. The loader may block, which stops the loop.
-  Loading in advance needs a scan for imports by the host. The module map uses
-  the URL without the type attribute.
+  `CompileModule` lists the imports of a module, so that a host can load them in
+  advance. The module map uses the URL without the type attribute.
 - Scripts have no line offset, so inline scripts report lines from 1.
-- A global object cannot have indexed or named properties, and it is not a
+- A global object cannot have indexed or named properties itself (an object in its
+  prototype chain can, with `WritableNames`), and it is not a
   WindowProxy that outlives a navigation.
 - With `OverrideBuiltins` an own property that was defined before the name
   existed still wins.
