@@ -63,7 +63,7 @@ func (t *tab) convert(ctx context.Context, p *engine.Page) (*engine.Page, error)
 	}
 	if err != nil {
 		if kind == docs.Image || kind == docs.PDF || kind == docs.EPUB {
-			return nil, errors.New("Firefox did not retain the document body")
+			return nil, errors.New("document body unavailable in Firefox")
 		}
 		if kind == docs.HTML {
 			return p, nil

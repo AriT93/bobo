@@ -3,12 +3,13 @@ package firefox
 import (
 	"context"
 	"errors"
-	"net"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/internal/bidi"
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/engine"
@@ -39,17 +40,19 @@ func (h *host) network(method string, n bidi.NetworkEvent) {
 				go h.FailRequest(h.ctx, n.Request.Request)
 				return
 			}
-			if n.Request.Destination == "iframe" || n.Request.Destination == "frame" {
-				h.origins[n.Context] = engine.Origin(n.Request.URL)
-			}
-			if main {
-				t.origin = engine.Origin(n.Request.URL)
-				if n.Request.Method != "GET" {
-					t.private.Store(true)
-				}
+			if main && n.Request.Method != "GET" {
+				t.private.Store(true)
 			}
 			go t.resume(n, main)
 		case bidi.ResponseStarted:
+			if t != nil && n.Response.Status >= 200 && !redirect(n.Response.Status) {
+				if main {
+					t.origin = engine.Origin(n.Request.URL)
+				}
+				if n.Request.Destination == "iframe" || n.Request.Destination == "frame" {
+					h.origins[n.Context] = engine.Origin(n.Request.URL)
+				}
+			}
 			if main {
 				t.response = n
 				if kind := documentKind(n); kind != docs.HTML {
@@ -71,18 +74,20 @@ func (h *host) network(method string, n bidi.NetworkEvent) {
 	}
 	switch method {
 	case bidi.ResponseCompleted:
-		if n.Response.Status >= 300 && n.Response.Status < 400 && n.Response.Status != 304 {
+		if redirect(n.Response.Status) {
 			return
 		}
 		t.response = n
 	case bidi.FetchError:
 		if t.failure == nil {
-			t.failure = errors.New("Firefox request failed")
+			t.failure = errors.New("request failed in Firefox")
 		}
 		t.loading = false
 	}
 	t.signal()
 }
+
+func redirect(status int) bool { return status >= 300 && status < 400 && status != 304 }
 
 func header(n bidi.NetworkEvent, key string) string {
 	for _, h := range n.Response.Headers {
@@ -102,17 +107,33 @@ func documentKind(n bidi.NetworkEvent) docs.Kind {
 	return kind
 }
 
+// Firefox checks the connected address, including DNS aliases and WebSockets.
+// BiDi does not expose that address. Only literal addresses and localhost
+// names can give a document local access. Never resolve a name again to
+// decide what a document may reach: the answer may have changed.
+func addressSpace(raw string) fetch.AddressSpace {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fetch.AddressUnknown
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return fetch.AddressLoopback
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return fetch.AddressPublic
+	}
+	return fetch.AddressSpaceOf(ip)
+}
+
 func localHost(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return true
 	}
-	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.HasSuffix(h, ".local") {
-		return true
-	}
-	ip := net.ParseIP(h)
-	return ip != nil && (!ip.IsGlobalUnicast() || ip.IsPrivate())
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	return strings.HasSuffix(host, ".local") || addressSpace(raw) >= fetch.AddressLocal
 }
 
 func (t *tab) allows(origin string) bool {
@@ -155,13 +176,23 @@ func (t *tab) block(n bidi.NetworkEvent, main bool) bool {
 	}
 	origin := t.origin
 	if n.Context != t.id {
-		// A frame must establish its own origin before it can use a grant.
+		// A frame starts with its parent's authority and then uses its own.
 		origin = t.host.origins[n.Context]
 		if n.Request.Destination == "iframe" || n.Request.Destination == "frame" {
-			origin = t.origin
+			parent := t.host.frames[n.Context]
+			if parent == t.id {
+				origin = t.origin
+			} else {
+				origin = t.host.origins[parent]
+			}
 		}
 	}
-	if origin == dest || t.allows(origin) {
+	need := addressSpace(n.Request.URL)
+	if need == fetch.AddressPublic {
+		// A .local name is a local target but confers no authority.
+		need = fetch.AddressLocal
+	}
+	if addressSpace(origin) >= need || t.allows(origin) {
 		return false
 	}
 	if origin != "" && !t.reported[origin] {

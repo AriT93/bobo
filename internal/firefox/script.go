@@ -98,7 +98,7 @@ func (t *tab) control(ctx context.Context, expr string, action bool) error {
 	}
 	// Never return a script exception or a protocol error containing input.
 	if err != nil {
-		return errors.New("Firefox control action failed")
+		return errors.New("control action failed in Firefox")
 	}
 	switch string(raw) {
 	case `"ok"`:

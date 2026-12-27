@@ -65,6 +65,7 @@ user_pref("browser.urlbar.speculativeConnect.enabled", false);
 user_pref("network.lna.enabled", true);
 user_pref("network.lna.blocking", true);
 user_pref("network.lna.websocket.enabled", true);
+user_pref("network.lna.allow_top_level_navigation", false);
 user_pref("network.lna.local-network-to-localhost.skip-checks", false);
 user_pref("network.protocol-handler.external-default", false);
 user_pref("network.protocol-handler.external.mailto", false);

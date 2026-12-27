@@ -8,7 +8,7 @@ import (
 	"github.com/AriT93/bobo/internal/engine"
 )
 
-var errDownload = errors.New("Firefox download refused")
+var errDownload = errors.New("download refused")
 
 func (h *host) events(q *bidi.Queue) {
 	for e := range q.Events {
@@ -90,7 +90,7 @@ func (t *tab) navigation(method string, n bidi.NavigationEvent) {
 			return
 		}
 		if method == bidi.NavigationFailed {
-			t.failure = errors.New("Firefox navigation failed")
+			t.failure = errors.New("navigation failed in Firefox")
 		} else {
 			t.failure = errDownload
 		}

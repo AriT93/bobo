@@ -5,20 +5,22 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/AriT93/bobo/internal/bidi"
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/engine"
-	"github.com/AriT93/bobo/internal/idptest"
 	_ "github.com/AriT93/bobo/internal/pdf"
 )
 
@@ -81,37 +83,26 @@ func TestProfile(t *testing.T) {
 	}
 }
 
-func TestLocalAccess(t *testing.T) {
-	verify := idptest.Verify()
-	defer verify.Close()
-	page := idptest.ProbePage(verify.URL)
-	defer page.Close()
-	events := make(chan engine.Event, 4)
-	s := openTest(t, engine.Options{OnEvent: func(e engine.Event) { events <- e }})
-	probe := func(want string) {
-		t.Helper()
-		loadTest(t, s, page.URL)
-		if err := s.(engine.Waiter).WaitFor(t.Context(), "#r:not(:empty)", 5*time.Second); err != nil {
-			t.Fatal(err)
-		}
-		p, err := s.Capture(t.Context(), time.Second)
-		if err != nil || !strings.Contains(p.HTML, ">"+want+"<") {
-			t.Fatalf("probe: %v %v", p, err)
-		}
-	}
-	probe("probe failed")
-	select {
-	case e := <-events:
-		if e.Kind != engine.EventLocalAccess || e.URL != page.URL {
-			t.Fatal(e)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("no local access event")
-	}
-	if err := s.(engine.LocalAccess).AllowLocalAccess(page.URL); err != nil {
+// An opaque document has no authority to use services on this computer.
+func TestOpaquePageCannotReachLoopback(t *testing.T) {
+	var hits atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		fmt.Fprint(w, "OK")
+	}))
+	defer api.Close()
+	s := openTest(t, engine.Options{})
+	page := fmt.Sprintf(`<p id="probe"></p><script>
+ fetch(%q).then(()=>probe.textContent="allowed",()=>probe.textContent="blocked")
+ </script>`, api.URL)
+	p, err := s.LoadWaitFor(t.Context(), "data:text/html,"+url.PathEscape(page), 10*time.Second, 0, "#probe:not(:empty)")
+	if err != nil {
 		t.Fatal(err)
 	}
-	probe("probe OK")
+	if !strings.Contains(p.HTML, `id="probe">blocked`) || hits.Load() != 0 {
+		t.Fatal("opaque page reached loopback")
+	}
 }
 
 func TestDocuments(t *testing.T) {

@@ -261,7 +261,7 @@ func (t *tab) NewTab(id uint64) (engine.Session, error) {
 	g.host.mu.Lock()
 	if g.count == 0 || t.closed {
 		g.host.mu.Unlock()
-		return nil, errors.New("Firefox session closed")
+		return nil, errors.New("session closed")
 	}
 	g.count++
 	g.host.mu.Unlock()

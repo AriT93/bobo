@@ -32,6 +32,7 @@ func TestBrowserEngines(t *testing.T) {
 		run  func(*testing.T, sessionFactory)
 	}{
 		{"isolation", testSessionIsolation},
+		{"loopback", testLoopbackPorts},
 		{"served", testLoadCapturesServedSourceAndRedactsHeaders},
 		{"fresh", testLoadFreshBypassesChromiumCache},
 		{"noStore", testNoStoreResponseIsCacheExcluded},

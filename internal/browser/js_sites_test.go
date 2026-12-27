@@ -19,12 +19,9 @@ func testJavaScriptHeavyFixtures(t *testing.T, open sessionFactory) {
 		if _, err := b.Load(context.Background(), srv.URL, 8*time.Second, 2*time.Second); err != nil {
 			t.Fatal(err)
 		}
-		start := time.Now()
-		if p, err := b.Capture(context.Background(), 2*time.Second); err != nil || !p.Settled {
-			t.Fatal("static page did not settle")
-		}
-		if elapsed := time.Since(start); elapsed > 100*time.Millisecond {
-			t.Fatalf("already-quiet page waited %s", elapsed)
+		// Capture can also probe for lazy content. Bound just the settle wait.
+		if p, err := b.Capture(context.Background(), 100*time.Millisecond); err != nil || !p.Settled {
+			t.Fatalf("already-quiet page did not settle within 100ms: %v", err)
 		}
 	})
 
