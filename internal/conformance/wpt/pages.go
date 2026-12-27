@@ -472,8 +472,9 @@ func (h *pageHost) run(file string) (result string, err error) {
 	}
 	p.Load(s)
 	// The harness does not give up by itself. It hears when a page waits for
-	// nothing that can still come, or polls for something that does not.
-	budget := 10 * time.Second
+	// nothing that can still come, or polls for something that does not. Slow
+	// pages take a second or two here, but over ten on a busy CI machine.
+	budget := 30 * time.Second
 	if strings.HasPrefix(file, "IndexedDB/") && strings.HasSuffix(file, ".js") {
 		src, err := os.ReadFile(filepath.Join(h.dir, filepath.FromSlash(file)))
 		if err == nil && slices.Contains(meta(src, "timeout"), "long") {
