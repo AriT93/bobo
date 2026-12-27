@@ -242,6 +242,7 @@ func (w *Window) newLoader(d *document, markup bool) *docLoader {
 			w.cancel()
 		}
 		w.ctx, w.cancel = context.WithCancel(context.Background())
+		w.images = imageLoads{}
 		w.load, w.ordered, w.delays, w.sheets.preferred = l, nil, 0, ""
 	}
 	return l

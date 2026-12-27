@@ -98,6 +98,7 @@ func Main(version string, args []string) int {
 	f.DurationVar(&l.Task, "task", 10*time.Second, "")
 	f.DurationVar(&l.Overdue, "overdue", 3*time.Second, "")
 	f.DurationVar(&l.Compile, "compile", time.Minute, "")
+	heavy := f.Bool("allow-heavy-resources", false, "")
 	agent := f.String("user-agent", "", "")
 	off := f.Bool(NoSandbox[1:], false, "")
 	if f.Parse(args) != nil {
@@ -112,7 +113,7 @@ func Main(version string, args []string) int {
 	p := ps.newPage(1)
 	ps.first = p
 	close(p.made)
-	if err := p.start(l, *agent); err != nil {
+	if err := p.start(l, *agent, *heavy); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -144,9 +145,9 @@ func Main(version string, args []string) int {
 	return ipc.ExitBroken
 }
 
-func (p *page) start(l Limits, agent string) (err error) {
+func (p *page) start(l Limits, agent string, heavy bool) (err error) {
 	p.web, err = web.New(web.Options{
-		Host: p, UserAgent: agent,
+		Host: p, UserAgent: agent, AllowHeavyResources: heavy,
 		JS: js.Options{
 			MemoryLimit: l.JSMemory,
 			OnPanic:     func(v any, stack []byte) { fmt.Fprintf(os.Stderr, "panic in a host function: %v\n%s\n", v, stack) },

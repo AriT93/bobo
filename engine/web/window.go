@@ -50,6 +50,7 @@ type Window struct {
 	navigator *navigator
 	screen    *screen
 	sheets    *sheets
+	images    imageLoads
 	queries   []*mediaQuery // with listeners
 	crossings []*intersectionObserver
 	sizes     []*resizeObserver
@@ -358,6 +359,7 @@ func (w *Window) render(time.Time) error {
 	}
 	w.scrollEvents()
 	w.mediaChanged()
+	w.lazyImages()
 	if err := w.animate(); err != nil {
 		return err
 	}

@@ -86,7 +86,7 @@ type Request struct {
 	// policy. Nil allows all.
 	Allow func(u *url.URL, redirected bool) bool
 	// OpaqueBody lets an opaque response keep its status, type and body, for a
-	// script element or a style sheet. Types that are never scripts, or anything
+	// script element, image or style sheet. Types that are never scripts, or anything
 	// but text/css for the destination "style", are refused then, so that a page
 	// cannot take the data of other sites into its process.
 	OpaqueBody bool

@@ -73,9 +73,10 @@ type Config struct {
 	Program string
 	Args    []string
 	// AllowNoSandbox lets pages run without isolation, for development.
-	AllowNoSandbox bool
-	Client         *fetch.Client
-	Limits         Limits
+	AllowNoSandbox      bool
+	AllowHeavyResources bool
+	Client              *fetch.Client
+	Limits              Limits
 	// OnConsole and OnGone are called for a page in order, on its own
 	// goroutines. OnGone comes last, and not for pages that Close ended. They
 	// must not block.

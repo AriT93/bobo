@@ -138,12 +138,7 @@ func TestBrowserEngines(t *testing.T) {
 			}
 			for _, tc := range cases {
 				t.Run(tc.name, func(t *testing.T) {
-					if helper != "" {
-						switch tc.name {
-						case "resources", "authBlocked":
-							t.Skip("images do not load")
-						}
-					}
+
 					tc.run(t, open)
 				})
 			}

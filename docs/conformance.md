@@ -110,7 +110,8 @@ in memory, and WPT's own `testharness.js`. The first case of a file says whether
 the harness was content.
 
 `-pages` runs only these, with the slow directories: `dom/events`, `html/dom`,
-`html/semantics/scripting-1`, `css/cssom`, `css/cssom-view`, `resize-observer`,
+`html/semantics/scripting-1`, `html/semantics/embedded-content/the-img-element`,
+`css/cssom`, `css/cssom-view`, `resize-observer`,
 `intersection-observer`, `xhr`, `encoding`, `webmessaging`, `WebCryptoAPI`,
 `html/semantics/forms`, `websockets` and `eventsource`. Run `-pages -check` after
 a change to the engine.

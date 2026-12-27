@@ -251,7 +251,7 @@ type FetchParams struct {
 	Redirect       string      `json:"redirect,omitempty"`
 	ReferrerPolicy string      `json:"referrer_policy,omitempty"`
 	Integrity      string      `json:"integrity,omitempty"`
-	// Destination is "script", "json" or "style", for elements and imports.
+	// Destination is "script", "json", "style", "image", "font" or "video", for elements and imports.
 	Destination    string `json:"destination,omitempty"`
 	Nonce          string `json:"nonce,omitempty"`
 	ParserInserted bool   `json:"parser_inserted,omitempty"`
@@ -311,11 +311,13 @@ type SocketMessage struct {
 }
 
 type BrokerOptions struct {
-	Profile     string
-	UserAgent   string
-	LocalAccess []string
+	AllowHeavyResources bool
+	Profile             string
+	UserAgent           string
+	LocalAccess         []string
 }
 type Challenge struct {
+	Blocked               bool // report only, never supply credentials
 	Tab                   uint64
 	Origin, Realm, Scheme string
 	Retry                 bool

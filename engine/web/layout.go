@@ -56,7 +56,8 @@ type Layout interface {
 
 // LayoutContext is what a layout gets from the page.
 type LayoutContext struct {
-	Document *dom.Document
+	Document  *dom.Document
+	ImageSize func(*dom.Node) (float64, float64, bool)
 	// Check gives an error when the script that asks has to stop.
 	Check func() error
 	Warn  func(text string)
@@ -128,7 +129,11 @@ func (w *Window) view() Layout {
 	if w.layout.of != w.doc.n {
 		w.layout.of, w.layout.Layout = w.doc.n, noLayout{w}
 		if f := w.page.opt.Layout; f != nil {
-			w.layout.Layout = f(LayoutContext{Document: w.doc.n, Check: w.interrupted, Sheets: w.styleSheets, Warn: func(s string) { w.host.Console("warn", s) }})
+			c := LayoutContext{Document: w.doc.n, Check: w.interrupted, Sheets: w.styleSheets, Warn: func(s string) { w.host.Console("warn", s) }}
+			if w.page.opt.AllowHeavyResources {
+				c.ImageSize = imageSize
+			}
+			w.layout.Layout = f(c)
 		}
 	}
 	return w.layout
@@ -145,6 +150,9 @@ func (w *Window) interrupted() error {
 // at the next frame.
 func (p *Page) SetViewport(w, h float64) {
 	p.w.view().SetViewport(w, h)
+	for n := range p.w.images.responsive {
+		p.w.loadImage(n)
+	}
 	p.w.resized = true
 	p.Loop.RequestRender()
 }

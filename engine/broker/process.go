@@ -61,6 +61,9 @@ func (ps *process) start(ctx context.Context) error {
 	c, l := ps.b.config, ps.b.config.Limits
 	args := append(append([]string{}, c.Args...), l.Args()...)
 	args = append(args, "-user-agent="+c.Client.UserAgent())
+	if c.AllowHeavyResources {
+		args = append(args, "-allow-heavy-resources")
+	}
 	if c.AllowNoSandbox {
 		args = append(args, content.NoSandbox)
 	}
