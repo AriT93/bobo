@@ -2,6 +2,7 @@ package broker
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,7 +27,7 @@ const maxReplay = 1 << 20
 
 // load gets the head of the document and records what later requests depend on.
 // The body arrives until the page ends.
-func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigation) error {
+func (p *Page) load(ctx context.Context, u *url.URL, w wish) error {
 	p.content = ipc.LoadParams{URL: u.Href(), ContentType: "text/html"}
 	p.url = u
 	switch u.Protocol() {
@@ -40,24 +41,9 @@ func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigat
 	stop := context.AfterFunc(ctx, p.cancel)
 	p.tab, _ = ctx.Value(tabKey{}).(uint64)
 	ctx = context.WithValue(p.ctx, tabKey{}, ctx.Value(tabKey{}))
-	req := fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true,
-		Header: http.Header{"Accept": {"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}}}
+	req := documentRequest(w.source, u, w.nav, w.policy)
 	if fresh {
 		req.Cache = fetch.Reload
-	}
-	if source != nil {
-		req.Origin = source.origin
-		req.InitiatorAddressSpace = source.space
-		req.Referrer = source.url
-		req.ReferrerPolicy = source.policy
-		req.TopLevelSite = fetch.Site(u)
-		req.CrossSite = fetch.Site(source.url) != req.TopLevelSite
-		req.Method = n.Method
-		if n.Method == "POST" {
-			req.Header.Set("Content-Type", n.ContentType)
-			req.Body = bytes.NewReader(n.Body)
-			req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(n.Body)), nil }
-		}
 	}
 	r, err := p.b.config.Client.Do(ctx, req)
 	defer stop()
@@ -67,13 +53,8 @@ func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigat
 		}
 		return err
 	}
-	p.policy = fetch.ParseReferrerPolicy(r.Header.Values("Referrer-Policy"))
-	p.body, p.status = r.Body, r.Status
-	p.url, p.origin, p.space = r.URL, r.URL.Origin(), r.AddressSpace
-	p.content = ipc.LoadParams{URL: p.url.Href(), ContentType: r.Header.Get("Content-Type")}
-	p.content.Referrer = req.Referer(r.URL)
-	if len(p.content.ContentType) > maxField {
-		p.content.ContentType = ""
+	if err := p.received(r, req); err != nil {
+		return err
 	}
 	if p.b.config.capture {
 		p.headers = httpengine.SafeHeaders(r.Header)
@@ -97,6 +78,49 @@ func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigat
 			return nil
 		}
 		p.body = io.NopCloser(bytes.NewReader(p.source))
+	}
+	p.flags = p.policies.Sandbox()
+	if p.flags&csp.SandboxOrigin != 0 {
+		p.origin = "null"
+	}
+	p.topSite, p.tls = fetch.Site(p.url), p.url.Protocol() == "https:"
+	p.describe()
+	return nil
+}
+
+// documentRequest asks for a document. source is the one that wants it, or nil
+// for bobo. policy replaces its referrer policy unless it is empty.
+func documentRequest(source *Page, u *url.URL, n ipc.Navigation, policy fetch.ReferrerPolicy) fetch.Request {
+	r := fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true,
+		Header: http.Header{"Accept": {"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}}}
+	if source == nil {
+		return r
+	}
+	r.Origin = source.origin
+	r.InitiatorAddressSpace = source.space
+	r.Referrer = source.base()
+	r.ReferrerPolicy = cmp.Or(policy, source.policy)
+	r.TopLevelSite = fetch.Site(u)
+	r.CrossSite = fetch.Site(source.base()) != r.TopLevelSite
+	r.Method = n.Method
+	if n.Method == "POST" {
+		r.Header.Set("Content-Type", n.ContentType)
+		r.Body = bytes.NewReader(n.Body)
+		r.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(n.Body)), nil }
+	}
+	return r
+}
+
+// received records the head of a document.
+func (p *Page) received(r *fetch.Response, req fetch.Request) error {
+	p.policy = fetch.ParseReferrerPolicy(r.Header.Values("Referrer-Policy"))
+	p.body, p.status = r.Body, r.Status
+	p.url, p.origin, p.space = r.URL, r.URL.Origin(), r.AddressSpace
+	p.opened = parseOpenerPolicy(r.Header.Get("Cross-Origin-Opener-Policy"))
+	p.content = ipc.LoadParams{URL: p.url.Href(), ContentType: r.Header.Get("Content-Type")}
+	p.content.Referrer = req.Referer(r.URL)
+	if len(p.content.ContentType) > maxField {
+		p.content.ContentType = ""
 	}
 	size := 0
 	for _, v := range r.Header.Values("Content-Security-Policy") {
@@ -173,7 +197,7 @@ func (p *Page) Document(ctx context.Context, o ipc.DocumentParams) (*Document, e
 		defer body.Close()
 		b, err := io.ReadAll(io.LimitReader(body, maxHTML+1))
 		if err != nil {
-			return nil, p.reason(err)
+			return nil, p.why(err)
 		}
 		if len(b) > maxHTML {
 			return nil, &ipc.Error{Code: ipc.CodeTooLarge, Message: "the document is too large"}
@@ -185,31 +209,32 @@ func (p *Page) Document(ctx context.Context, o ipc.DocumentParams) (*Document, e
 
 func (p *Page) ask(ctx context.Context, method string, params, result any) (*ipc.Body, error) {
 	body, err := p.conn.Call(ctx, method, params, nil, result)
-	return body, p.reason(err)
+	return body, p.why(err)
 }
 
-// reason replaces an error of the connection by why the page is gone.
-func (p *Page) reason(err error) error {
+// why replaces an error of the connection by why the page is gone.
+func (p *Page) why(err error) error {
 	if err == nil {
 		return nil
 	}
 	select {
+	case <-p.done:
 	case <-p.conn.Done():
 		<-p.done
-		return p.err
 	default:
 		return err
 	}
+	return p.reason
 }
 
 // cookies is the context of document.cookie.
 func (p *Page) cookies() fetch.CookieContext {
-	return fetch.CookieContext{TopLevelSite: fetch.Site(p.url), Method: "GET"}
+	return fetch.CookieContext{TopLevelSite: p.topSite, CrossSite: p.foreign, Method: "GET"}
 }
 
 // secure tells whether the page is a secure context.
 func (p *Page) secure() bool {
-	return p.url.Protocol() == "https:" || p.space == fetch.AddressLoopback
+	return !p.insecure && (p.base().Protocol() == "https:" || p.space == fetch.AddressLoopback)
 }
 
 var errRequest = &ipc.Error{Code: "fetch", Message: "the request is not valid"}
@@ -227,7 +252,7 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 	if !slices.Contains([]string{"", "script", "json", "style"}, a.Destination) {
 		return fetch.Request{}, false, ipc.Violationf("fetch for %.40q", a.Destination)
 	}
-	u, err := url.Parse(a.URL, p.url)
+	u, err := url.Parse(a.URL, p.base())
 	if err != nil {
 		return fetch.Request{}, false, errRequest
 	}
@@ -237,14 +262,12 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 		Redirect: fetch.Redirect(a.Redirect), ReferrerPolicy: fetch.ReferrerPolicy(a.ReferrerPolicy), Integrity: a.Integrity,
 		Initiator: "fetch", Destination: fetch.Destination(a.Destination), OpaqueBody: a.Destination == "script" || a.Destination == "style",
 		Allow: func(u *url.URL, redirected bool) bool {
-			return p.policies.Allows(csp.Request{URL: u, Self: p.url, Destination: a.Destination, Nonce: a.Nonce,
+			return p.policies.Allows(csp.Request{URL: u, Self: p.base(), Destination: a.Destination, Nonce: a.Nonce,
 				ParserInserted: a.ParserInserted, Redirected: redirected})
 		},
 
-		Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.secure(),
-	}
-	if p.origin != "null" {
-		r.Referrer, r.TopLevelSite = p.url, fetch.Site(p.url)
+		Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.secure() || p.tls,
+		Referrer: p.base(), TopLevelSite: p.topSite, CrossSite: p.foreign,
 	}
 	for _, h := range a.Headers {
 		if !fetch.ForbiddenHeader(h[0], h[1]) {
@@ -294,17 +317,14 @@ func (p *Page) respond(ctx context.Context, r fetch.Request) func(*fetch.Respons
 
 func (p *Page) result(ctx context.Context, r fetch.Request, res *fetch.Response, err error) (any, io.ReadCloser, error) {
 	if err != nil {
-		var local *fetch.LocalError
-		if errors.As(err, &local) && p.b.config.OnLocal != nil {
-			p.b.config.OnLocal(p, local.Origin)
-		}
+		p.refused(err)
 		if errors.Is(err, fetch.ErrRequest) {
 			return nil, nil, errRequest
 		}
 		// The process must not learn why, as that would tell it about the
 		// network. The user may.
-		if p.b.config.OnConsole != nil && ctx.Err() == nil {
-			p.b.config.OnConsole(p, ipc.ConsoleMessage{Level: "error", Text: clean(r.URL.Href() + ": " + err.Error())})
+		if ctx.Err() == nil {
+			p.say("error", r.URL.Href()+": "+err.Error())
 		}
 		return nil, nil, &ipc.Error{Code: "fetch", Message: "network error"}
 	}

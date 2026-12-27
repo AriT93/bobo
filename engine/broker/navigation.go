@@ -26,20 +26,24 @@ func checkNavigation(n ipc.Navigation) error {
 	return nil
 }
 
-// bucket bounds how often something happens: 20 times each second after a
-// burst of 100.
+// bucket bounds how often something happens: rate times each second after a
+// burst. The zero value is for 20 after 100.
 type bucket struct {
-	used float64
-	at   time.Time
+	rate, burst float64
+	used        float64
+	at          time.Time
 }
 
 func (b *bucket) take() bool {
+	if b.burst == 0 {
+		b.rate, b.burst = 20, 100
+	}
 	now := time.Now()
 	if !b.at.IsZero() {
-		b.used = max(b.used-now.Sub(b.at).Seconds()*20, 0)
+		b.used = max(b.used-now.Sub(b.at).Seconds()*b.rate, 0)
 	}
 	b.at = now
-	if b.used >= 100 {
+	if b.used >= b.burst {
 		return false
 	}
 	b.used++

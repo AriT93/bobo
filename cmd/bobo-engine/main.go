@@ -102,7 +102,7 @@ func (d dumper) dump(c broker.Config, address string) error {
 		}
 	}
 	c.OnConsole = func(_ *broker.Page, m ipc.ConsoleMessage) { say("%s: %s", m.Level, m.Text) }
-	c.OnNavigate = func(_ *broker.Page, n ipc.Navigation) { say("navigation: %s %s", n.Method, n.URL) }
+	c.OnNavigate = func(_, _ *broker.Page, n ipc.Navigation) { say("navigation: %s %s", n.Method, n.URL) }
 	b, err := broker.New(c)
 	if err != nil {
 		return err

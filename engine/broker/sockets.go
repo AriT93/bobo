@@ -71,7 +71,7 @@ func (p *Page) openSocket(ctx context.Context, params json.RawMessage) (any, io.
 	if len(a.URL) > maxSocketURL || len(a.Protocols) > 32 || len(strings.Join(a.Protocols, "")) > maxProtocols {
 		return nil, nil, ipc.Violation("socket size")
 	}
-	u, err := url.Parse(a.URL, p.url)
+	u, err := url.Parse(a.URL, p.base())
 	if err != nil || u.Protocol() != "ws:" && u.Protocol() != "wss:" || strings.Contains(u.Href(), "#") {
 		return nil, nil, errRequest
 	}
@@ -113,14 +113,12 @@ func (p *Page) openSocket(ctx context.Context, params json.RawMessage) (any, io.
 		<-p.b.socket
 	}
 	r := fetch.Request{
-		URL: h, Initiator: "fetch", Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.secure(),
+		URL: h, Initiator: "fetch", Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.secure() || p.tls, CrossSite: p.foreign,
 		Allow: func(*url.URL, bool) bool {
-			return p.policies.Allows(csp.Request{URL: u, Self: p.url})
+			return p.policies.Allows(csp.Request{URL: u, Self: p.base()})
 		},
 	}
-	if p.origin != "null" {
-		r.TopLevelSite = fetch.Site(p.url)
-	}
+	r.TopLevelSite = p.topSite
 	// The connection lasts as long as this context, the time to open it less.
 	life, end := context.WithCancel(ctx)
 	timer := time.AfterFunc(socketOpening, end)
@@ -132,12 +130,9 @@ func (p *Page) openSocket(ctx context.Context, params json.RawMessage) (any, io.
 	if err != nil {
 		end()
 		release()
-		var local *fetch.LocalError
-		if errors.As(err, &local) && p.b.config.OnLocal != nil {
-			p.b.config.OnLocal(p, local.Origin)
-		}
-		if p.b.config.OnConsole != nil && ctx.Err() == nil {
-			p.b.config.OnConsole(p, ipc.ConsoleMessage{Level: "error", Text: clean(u.Href() + ": " + err.Error())})
+		p.refused(err)
+		if ctx.Err() == nil {
+			p.say("error", u.Href()+": "+err.Error())
 		}
 		return nil, nil, &ipc.Error{Code: "fetch", Message: "network error"}
 	}

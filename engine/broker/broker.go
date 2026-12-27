@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/engine/content"
+	"github.com/AriT93/bobo/engine/csp"
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/url"
@@ -28,6 +29,13 @@ type Limits struct {
 	// Answer is how long a process may take to answer when an honest one would
 	// do so at once. The default is 10 s.
 	Answer time.Duration
+
+	// Of a page with its popups.
+	Frames    int // default 100
+	Depth     int // of frames in each other; default 8
+	Processes int // default 12
+
+	AllProcesses int // default 128
 }
 
 func (l Limits) defaults() Limits {
@@ -42,6 +50,10 @@ func (l Limits) defaults() Limits {
 	def(&l.Start, 20*time.Second)
 	def(&l.Eval, 30*time.Second)
 	def(&l.Answer, 10*time.Second)
+	def(&l.Frames, 100)
+	def(&l.Depth, 8)
+	def(&l.Processes, 12)
+	def(&l.AllProcesses, 128)
 	return l
 }
 
@@ -69,10 +81,17 @@ type Config struct {
 	// must not block.
 	OnConsole func(*Page, ipc.ConsoleMessage)
 	OnGone    func(*Page, *PageError)
-	// OnNavigate gets the wish of a page to load another document. Nothing
-	// else happens. It must not block.
-	OnNavigate func(*Page, ipc.Navigation)
+	// OnNavigate gets the wish of source, mostly the page itself, that the page
+	// loads another document. Nothing else happens. It must not block, and the
+	// same is true of the rest.
+	OnNavigate func(p, source *Page, n ipc.Navigation)
 	OnLocal    func(*Page, string)
+	// OnPopup gets a popup that a page opened. It has no document until Adopt.
+	OnPopup func(p *Page, popup *Popup)
+	// OnPopupIgnored gets the address of a popup that a popup wanted.
+	OnPopupIgnored func(p *Page, address string)
+	// OnClosing tells that a popup should close.
+	OnClosing func(*Page)
 }
 
 // PageError tells why a page is gone. Its code is one of ipc.CodeSandbox and
@@ -107,9 +126,10 @@ type Broker struct {
 	storage *store
 	config  Config
 
-	mu     sync.Mutex
-	pages  map[*Page]bool
-	closed bool
+	mu        sync.Mutex
+	pages     map[*Page]bool // without those in frames
+	processes int
+	closed    bool
 
 	ctx    context.Context // ends with the broker
 	cancel context.CancelFunc
@@ -144,30 +164,38 @@ func New(c Config) (*Broker, error) {
 // the page can be used already. See Page.Settle.
 // "about:blank" is a page with an opaque origin.
 func (b *Broker) Open(ctx context.Context, address string) (*Page, error) {
-	return b.open(ctx, nil, ipc.Navigation{URL: address})
+	return b.follow(ctx, wish{nav: ipc.Navigation{URL: address}})
 }
+
 func (b *Broker) open(ctx context.Context, source *Page, n ipc.Navigation) (*Page, error) {
-	p := &Page{b: b, done: make(chan struct{}), origin: "null"}
-	p.ctx, p.cancel = context.WithCancel(context.Background())
-	u, err := url.Parse(n.URL, nil)
+	return b.follow(ctx, wish{source: source, from: source, nav: n})
+}
+
+// admit counts a page.
+func (b *Broker) admit(p *Page) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	switch {
+	case b.closed:
+		return errors.New("broker closed")
+	case len(b.pages) >= b.config.Limits.Pages:
+		return &ipc.Error{Code: ipc.CodeTooMany, Message: fmt.Sprintf("more than %d pages", b.config.Limits.Pages)}
+	}
+	b.pages[p] = true
+	return nil
+}
+
+func (b *Broker) follow(ctx context.Context, w wish) (*Page, error) {
+	p := b.newPage()
+	u, err := url.Parse(w.nav.URL, nil)
 	if err != nil {
 		return nil, &ipc.Error{Code: ipc.CodeBadURL, Message: "bad address"}
 	}
-	b.mu.Lock()
-	switch {
-	case b.closed:
-		err = errors.New("broker closed")
-	case len(b.pages) >= b.config.Limits.Pages:
-		err = &ipc.Error{Code: ipc.CodeTooMany, Message: fmt.Sprintf("more than %d pages", b.config.Limits.Pages)}
-	default:
-		b.pages[p] = true
-	}
-	b.mu.Unlock()
-	if err != nil {
+	if err := b.admit(p); err != nil {
 		return nil, err
 	}
-	if err = p.load(ctx, u, source, n); err == nil && !p.static {
-		err = p.start(ctx)
+	if err = p.load(ctx, u, w); err == nil && !p.static {
+		err = b.place(ctx, p, w)
 	}
 	if err != nil {
 		p.cancel()
@@ -178,6 +206,78 @@ func (b *Broker) open(ctx context.Context, source *Page, n ipc.Navigation) (*Pag
 		return nil, err
 	}
 	return p, nil
+}
+
+// place finds the group and the process for a main document. It stays in the
+// group of the page before it if that has an opener or popups.
+func (b *Broker) place(ctx context.Context, p *Page, w wish) error {
+	f, old := w.popup, w.from
+	if f == nil && old != nil {
+		f = old.frame
+	}
+	if f != nil {
+		g := f.g
+		g.mu.Lock()
+		p.flags |= f.flags
+		stays := !f.gone && f.related() && (f.doc == nil || !p.severs(f.doc, w.popup != nil))
+		load := f.loads
+		g.mu.Unlock()
+		if p.flags&csp.SandboxOrigin != 0 {
+			p.origin = "null"
+		}
+		p.describe()
+		if stays {
+			ps, err := g.process(ctx, p.origin)
+			if err != nil {
+				return err
+			}
+			defer ps.release()
+			if err := g.commit(f, p, ps, load); err != nil {
+				return &PageError{Code: ipc.CodeClosed}
+			}
+			return nil
+		}
+	}
+	g := b.newGroup()
+	n := g.add(nil, nil)
+	if f != nil {
+		n.flags, n.popup = f.flags, f.popup
+	}
+	ps, err := g.process(ctx, p.origin)
+	if err != nil {
+		return err
+	}
+	defer ps.release()
+	return g.commit(n, p, ps, 0)
+}
+
+// related tells whether another page can reach the frame. It needs the lock.
+func (f *frame) related() bool {
+	if f.opener != nil {
+		return true
+	}
+	for _, o := range f.g.frames {
+		if o.opener != nil && o.opener.top() == f {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *Broker) reserveProcess() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.processes >= b.config.Limits.AllProcesses {
+		return false
+	}
+	b.processes++
+	return true
+}
+
+func (b *Broker) releaseProcess() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.processes--
 }
 
 func (b *Broker) forget(p *Page) {
@@ -197,15 +297,13 @@ func (b *Broker) Close() {
 		pages = append(pages, p)
 	}
 	b.mu.Unlock()
+	var wait sync.WaitGroup
 	for _, p := range pages {
-		p.fail(ipc.CodeClosed, "")
-	}
-	for _, p := range pages {
-		p.mu.Lock()
-		running := p.proc != nil
-		p.mu.Unlock()
-		if running {
-			<-p.done
+		if p.static {
+			p.cancel()
+		} else if p.frame != nil {
+			wait.Go(p.Close)
 		}
 	}
+	wait.Wait()
 }
