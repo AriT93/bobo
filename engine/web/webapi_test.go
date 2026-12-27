@@ -236,3 +236,21 @@ func TestSecureContext(t *testing.T) {
 		}
 	}
 }
+
+func TestNonce(t *testing.T) {
+	const src = `<!doctype html><script nonce=abc>const s = document.querySelector("script"), c = s.cloneNode(true)
+const d = document.createElement("script"); d.nonce = "abc"; d.textContent = "log('made', document.querySelector('script:last-of-type').getAttribute('nonce') === '')"
+log(s.nonce, s.getAttribute("nonce") === "", c.nonce, document.querySelector("script[nonce=abc]") === null)
+document.head.append(d)
+const e = c.cloneNode(true); document.head.append(e); log(e.nonce, e.getAttribute("nonce") === "")
+s.setAttribute("nonce", "x"); log(s.nonce, s.getAttribute("nonce"))</script>`
+	p := open(t, nil, src, options_{policies: []string{"script-src 'nonce-abc'"}}).settle()
+	if got := p.h.take(); got != "abc true abc true\nmade false\nabc true\nx x" {
+		t.Errorf("%q", got)
+	}
+	// Without a policy in the response the attribute stays.
+	p = open(t, nil, `<!doctype html><p nonce=abc></p><script>log(document.querySelector("p").getAttribute("nonce"))</script>`, options_{}).settle()
+	if got := p.h.take(); got != "abc" {
+		t.Errorf("%q", got)
+	}
+}

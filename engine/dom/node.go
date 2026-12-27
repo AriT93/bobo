@@ -129,7 +129,10 @@ type Node struct {
 	Clonable, Serializable, DelegatesFocus                  bool
 	Mode                                                    Mode
 	Wrapper                                                 any
-	Info                                                    *Info // of a document
+	// Nonce is the cryptographic nonce of an element where it is not the
+	// attribute. Clones have it too.
+	Nonce *string
+	Info  *Info // of a document
 	// childVersion changes with the node's children and attributes. On a
 	// document, version changes with any node it owns.
 	childVersion, version uint64
@@ -635,7 +638,7 @@ func (n *Node) CloneNode(deep bool) (*Node, error) {
 		return nil, NotSupportedError
 	}
 	clone := func(v, owner *Node) *Node {
-		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, ManualSlots: v.ManualSlots, hostFlag: v.hostFlag, OwnerDocument: owner}
+		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner}
 	}
 	root := clone(n, n.OwnerDocument)
 	if i := n.Info; i != nil {
