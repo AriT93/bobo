@@ -1,0 +1,66 @@
+webstorage/document-domain.html: localStorage and document.domain
+webstorage/event_basic.html
+webstorage/event_basic.html: sessionStorage mutations fire StorageEvents that are caught by the event listener set via window.onstorage.
+webstorage/event_body_attribute.html: localStorage mutations fire StorageEvents that are caught by the event listener specified as an attribute on the body.
+webstorage/event_body_attribute.html: sessionStorage mutations fire StorageEvents that are caught by the event listener specified as an attribute on the body.
+webstorage/event_case_sensitive.html
+webstorage/event_case_sensitive.html: sessionStorage storage events fire even when only the case of the value changes.
+webstorage/event_local_key.html
+webstorage/event_local_key.html: key property test of local event - Local event is fired due to an invocation of the setItem(), clear() methods.
+webstorage/event_local_newvalue.html
+webstorage/event_local_newvalue.html: newValue property test of local event - Local event is fired due to an invocation of the setItem(), clear() methods.
+webstorage/event_local_oldvalue.html
+webstorage/event_local_oldvalue.html: oldValue property test of local event - Local event is fired due to an invocation of the setItem(), clear() methods.
+webstorage/event_local_removeitem.html
+webstorage/event_local_removeitem.html: key property test of local event
+webstorage/event_local_storagearea.html
+webstorage/event_local_storagearea.html: storageArea property test of local event - Local event is fired due to an invocation of the setItem() method.
+webstorage/event_local_url.html
+webstorage/event_local_url.html: url property test of local event - Local event is fired due to an invocation of the setItem() method.
+webstorage/event_local_window_open_oldvalue.html
+webstorage/event_local_window_open_oldvalue.html: oldValue property test of local event from window.open() - Local event is fired due to an invocation of the setItem(), clear() methods.
+webstorage/event_no_duplicates.html
+webstorage/event_session_key.html
+webstorage/event_session_key.html: key property test of session event - Session event is fired due to an invocation of the setItem(), clear() methods.
+webstorage/event_session_newvalue.html
+webstorage/event_session_newvalue.html: newvalue property test of session event - Session event is fired due to an invocation of the setItem(), clear() methods.
+webstorage/event_session_oldvalue.html
+webstorage/event_session_oldvalue.html: oldvalue property test of session event - Session event is fired due to an invocation of the setItem(), clear() methods.
+webstorage/event_session_removeitem.html
+webstorage/event_session_removeitem.html: key property test of session event
+webstorage/event_session_storagearea.html
+webstorage/event_session_storagearea.html: storageArea property test of session event - session event is fired due to an invocation of the setItem() method.
+webstorage/event_session_url.html
+webstorage/event_session_url.html: url property test of session event - Session event is fired due to an invocation of the setItem() method.
+webstorage/event_session_window_open_scope.html
+webstorage/event_session_window_open_scope.html: sessionStorage events from a new window opened via window.open() should not fire in the opener
+webstorage/event_setattribute.html: localStorage mutations fire StorageEvents that are caught by the event listener attached via setattribute.
+webstorage/event_setattribute.html: sessionStorage mutations fire StorageEvents that are caught by the event listener attached via setattribute.
+webstorage/inherited-origin.window.js
+webstorage/inherited-origin.window.js: A change in a null frame fires a storage event in its parent
+webstorage/inherited-origin.window.js: A change in its parent fires a storage event in a null frame
+webstorage/inherited-origin.window.js: localStorage set by its parent can be read in a null frame
+webstorage/inherited-origin.window.js: localStorage set in a null frame can be read by its parent
+webstorage/inherited-origin.window.js: sessionStorage set by its parent can be read in a null frame
+webstorage/inherited-origin.window.js: sessionStorage set in a null frame can be read by its parent
+webstorage/localstorage-about-blank-3P-iframe-opens-3P-window.partitioned.html
+webstorage/localstorage-about-blank-3P-iframe-opens-3P-window.partitioned.html: StorageKey: test 3P about:blank window opened from a 3P iframe
+webstorage/localstorage-basic-partitioned.sub.html
+webstorage/localstorage-basic-partitioned.sub.html: Simple test for partitioned localStorage
+webstorage/localstorage-cross-origin-iframe.https.window.js: LocalStorage should be accessible on both same_origin and cross_origin iframes
+webstorage/localstorage-share-data-unrelated-origins.html
+webstorage/localstorage-share-data-unrelated-origins.html: Ensure two about:srcdoc origins cannot share localstorage
+webstorage/sessionStorage-basic-partitioned.sub.html
+webstorage/sessionStorage-basic-partitioned.sub.html: Simple test for partitioned sessionStorage
+webstorage/storage_local_quota_independent_from_session.window.js: localStorage retains comparable quota after sessionStorage exhaustion
+webstorage/storage_local_setitem_quotaexceedederr.window.js: Throws QuotaExceededError when the quota has been exceeded
+webstorage/storage_local_window_open.window.js
+webstorage/storage_local_window_open.window.js: A new window to make sure there is a copy of the previous window's localStorage, and that they do not diverge after a change
+webstorage/storage_session_quota_independent_from_local.window.js: sessionStorage retains comparable quota after localStorage exhaustion
+webstorage/storage_session_setitem_quotaexceedederr.window.js: Throws QuotaExceededError when the quota has been exceeded
+webstorage/storage_session_window_noopener.window.js
+webstorage/storage_session_window_noopener.window.js: A new noopener window to make sure there is a not copy of the previous window's sessionStorage
+webstorage/storage_session_window_open.window.js
+webstorage/storage_session_window_open.window.js: A new window to make sure there is a copy of the previous window's sessionStorage, and that they diverge after a change
+webstorage/storage_session_window_reopen.window.js
+webstorage/storage_session_window_reopen.window.js: ensure that re-opening a named window doesn't copy sessionStorage
