@@ -135,7 +135,9 @@ type Config struct {
 	Policy      Policy
 	LocalAccess []string
 	// Proxy chooses the proxy for a request. Nil uses the environment.
-	Proxy        func(*http.Request) (*neturl.URL, error)
+	Proxy func(*http.Request) (*neturl.URL, error)
+	// LookupIP resolves names before address checks. Nil uses the system resolver.
+	LookupIP     func(context.Context, string, string) ([]netip.Addr, error)
 	Authenticate AuthFunc
 	// AuthAttempts is how often Authenticate is asked per hop while the
 	// server keeps answering 401. Zero means once.
@@ -149,8 +151,6 @@ type Client struct {
 	grants     sync.RWMutex
 	config     Config
 	preflights preflightCache
-	// lookup replaces the system resolver in tests.
-	lookup func(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
 // New returns a concurrent client. Private clients use a fresh in-memory

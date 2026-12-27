@@ -31,7 +31,7 @@ func named(config Config, proxy string, err error) *Client {
 	u, _ := neturl.Parse(proxy)
 	config.Proxy = func(*http.Request) (*neturl.URL, error) { return u, nil }
 	c := New(config)
-	c.lookup = unknownNames(err)
+	c.config.LookupIP = unknownNames(err)
 	return c
 }
 
@@ -213,7 +213,7 @@ func TestProxyNameRefusals(t *testing.T) {
 
 	// Localhost names keep needing to resolve here.
 	loopback := named(Config{LocalAccess: []string{page}}, proxy.URL, nil)
-	loopback.lookup = answer("127.0.0.1")
+	loopback.config.LookupIP = answer("127.0.0.1")
 	for _, host := range []string{"localhost", "a.localhost", "localhost."} {
 		blocked(granted, fromPage("http://"+host+"/"), ErrNetwork)
 		passes(loopback, fromPage("http://"+host+"/"))
@@ -225,10 +225,10 @@ func TestProxyNameRefusals(t *testing.T) {
 	}
 	// So do names that resolve here to local addresses.
 	inside := named(Config{}, proxy.URL, nil)
-	inside.lookup = answer("10.0.0.1")
+	inside.config.LookupIP = answer("10.0.0.1")
 	blocked(inside, fromPage(public), ErrBlocked)
 	allowed := named(Config{LocalAccess: []string{page}}, proxy.URL, nil)
-	allowed.lookup = answer("10.0.0.1")
+	allowed.config.LookupIP = answer("10.0.0.1")
 	passes(allowed, fromPage(public))
 }
 
@@ -267,7 +267,7 @@ func TestProxyNameRedirect(t *testing.T) {
 // Without a proxy an unknown name still fails.
 func TestDirectUnknownName(t *testing.T) {
 	c := New(Config{Proxy: func(*http.Request) (*neturl.URL, error) { return nil, nil }})
-	c.lookup = unknownNames(noSuchHost)
+	c.config.LookupIP = unknownNames(noSuchHost)
 	if err := get(t, c, Request{URL: parse(t, "http://www.example.com/"), Mode: Navigate}); !errors.Is(err, ErrNetwork) {
 		t.Fatal(err)
 	}
