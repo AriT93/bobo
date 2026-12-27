@@ -35,6 +35,15 @@ func main() {
 			return nil, err
 		}
 		wasmReport, err := wpt.WebAssembly(wasmDir, o.Filter)
-		return append(reports, wasmReport), err
+		if err != nil {
+			return nil, err
+		}
+		reports = append(reports, wasmReport)
+		layoutDir, err := conformance.WPTLayout.Fetch(o.Cache)
+		if err != nil {
+			return nil, err
+		}
+		layoutReports, err := wpt.Layout(layoutDir, o.Filter, o.Workers)
+		return append(reports, layoutReports...), err
 	})
 }

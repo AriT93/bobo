@@ -29,6 +29,14 @@ var (
 		Commit: wptCommit,
 		Paths:  []string{"wasm/jsapi"},
 	}
+	// WPTLayout is the layout tests of the same commit.
+	WPTLayout = Source{
+		Name:   "wpt-layout",
+		URL:    wptURL,
+		Commit: wptCommit,
+		Paths: []string{"css/css-flexbox", "css/css-tables", "css/css-sizing", "css/CSS2/floats", "css/CSS2/floats-clear",
+			"css/CSS2/positioning", "css/CSS2/normal-flow", "css/support", "html/dom/elements/the-innertext-and-outertext-properties"},
+	}
 	Test262 = Source{
 		Name:   "test262",
 		URL:    "https://github.com/tc39/test262.git",
