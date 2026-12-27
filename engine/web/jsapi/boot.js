@@ -64,7 +64,9 @@
 			})
 		}
 	}
-	lazy(g, "streams", "ReadableStream ReadableStreamDefaultReader ReadableStreamDefaultController")
+	lazy(g, "streams", "ReadableStream ReadableStreamDefaultReader ReadableStreamBYOBReader ReadableStreamDefaultController " +
+		"ReadableByteStreamController ReadableStreamBYOBRequest WritableStream WritableStreamDefaultWriter WritableStreamDefaultController " +
+		"TransformStream TransformStreamDefaultController ByteLengthQueuingStrategy CountQueuingStrategy")
 	lazy(g, "blob", "Blob File FileReader ProgressEvent")
 	lazy(URL, "blob", "createObjectURL revokeObjectURL", true)
 	lazy(g, "formdata", "FormData FormDataEvent")
