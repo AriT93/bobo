@@ -21,6 +21,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   same version as bobo to use the experimental engine (#218)
 - The bobo engine keeps local storage in a profile, shares it between tabs, caches
   pages in memory and asks before it opens an app link (#218)
+- Style sheets, layout and scrolling work for scripts in the bobo engine (#218)
 
 ### Changed
 
@@ -29,6 +30,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - `-do waitnav` no longer times out when the page goes on right after it was captured, such as after a fast sign-in approval
+- Content that loads on scrolling is no longer missed when a page renders slowly
 
 ## [0.9.0] - 2026-12-25
 
