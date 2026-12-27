@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/netip"
 	"os"
 	"strconv"
 	"sync"
@@ -179,4 +180,48 @@ func TestCacheAccess(t *testing.T) {
 	req.TopLevelSite = ""
 	c.config.Policy = func(context.Context, Connection) error { return ErrBlocked }
 	reject(t, c, req, ErrBlocked)
+}
+
+// A site answers from many addresses, and a new version of a page may come with
+// the answer that nothing changed.
+func TestCacheConfirmed(t *testing.T) {
+	var full atomic.Int32
+	tag := "\"1\""
+	s := server(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("ETag", tag)
+		if r.Header.Get("If-None-Match") != "" {
+			w.WriteHeader(304)
+			return
+		}
+		full.Add(1)
+		io.WriteString(w, "payload")
+	})
+	for name, c := range map[string]struct {
+		peer, tag string
+		full      int32
+	}{
+		"same":          {"127.0.0.1", "\"1\"", 1},
+		"other address": {"127.0.0.2", "\"1\"", 1},
+		"other space":   {"192.0.2.1", "\"1\"", 2},
+		"weak tag":      {"127.0.0.1", "W/\"1\"", 1},
+		"other tag":     {"127.0.0.1", "\"2\"", 2},
+	} {
+		full.Store(0)
+		tag = "\"1\""
+		cache, err := NewCache(1<<20, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		client := New(Config{Cache: cache})
+		req := Request{URL: parse(t, s.URL), Mode: Navigate}
+		read(t, client, req)
+		for _, e := range cache.entries {
+			e.Peer = netip.MustParseAddr(c.peer)
+		}
+		tag = c.tag
+		if res, body := read(t, client, req); body != "payload" || res.AddressSpace != AddressLoopback || full.Load() != c.full {
+			t.Error(name, body, res.AddressSpace, full.Load())
+		}
+	}
 }

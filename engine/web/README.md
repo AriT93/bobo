@@ -132,4 +132,8 @@ response for requests, whatever happens here. It does not know `meta` policies.
   There are no eras but AD and BC, no other calendars, no long names of time
   zones or currencies, no `Segmenter`, `DisplayNames` or `Locale`, and
   `toLocaleUpperCase` does not know the locale.
+- Sorting by locale is quick for ASCII strings in the languages that the table
+  in `collation.go` knows; other strings go through `golang.org/x/text/collate`,
+  several times slower. `ignorePunctuation` and `caseFirst` do
+  nothing.
 - With no storage host, storage ends with the page.

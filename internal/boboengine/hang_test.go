@@ -44,7 +44,7 @@ func TestSilentServer(t *testing.T) {
 		case "/form":
 			fmt.Fprint(w, `<form action="/hang"><input name="q"><button>Go</button></form>`)
 		case "/later":
-			fmt.Fprint(w, `<script>setTimeout(() => { location = "/hang" }, 500)</script>`)
+			fmt.Fprint(w, `<script>setTimeout(() => { location = "/hang" }, 5000)</script>`)
 		case "/script":
 			fmt.Fprint(w, `<script src="/hang"></script>`)
 		case "/accept":

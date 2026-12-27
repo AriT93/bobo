@@ -64,6 +64,7 @@ func (w *Window) installAPI() error {
 	n.sockets()
 	n.crypto()
 	n.intl()
+	n.collation()
 	if n.err != nil {
 		return n.err
 	}

@@ -654,8 +654,8 @@ symlink to one); bobo tightens them to mode 0700 and refuses anything else. `-pr
 `$XDG_STATE_HOME/bobo/profile` for Chrome and `$XDG_STATE_HOME/bobo/firefox`
 for Firefox. The HTTP engine uses `$XDG_STATE_HOME/bobo/http-profile`.
 The bobo engine uses `$XDG_STATE_HOME/bobo/bobo-profile`. It keeps cookies
-in `cookies.json` and local storage in `storage.json`. Both can contain
-login data. Close bobo before removing either file.
+in `cookies.json` and local storage in `storage/`. Both can contain
+login data. Close bobo before removing either.
 The Firefox snap uses `~/snap/firefox/common/bobo/profile`.
 Use an empty directory or a bobo Firefox profile for Firefox. Without a
 profile, each run starts fresh.

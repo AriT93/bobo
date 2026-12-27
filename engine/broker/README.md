@@ -41,15 +41,17 @@ A navigation is checked: GET without a body, or POST with a body of at most 128 
 The broker owns local storage by origin and session storage by tab and origin.
 The first getter reads a snapshot. Writes take effect in broker order, so the
 last write wins. A writer that missed a revision reads a new snapshot. Other
-pages of the origin receive local changes in order as storage events. A page
-that cannot keep up with its queue of 16 changes ends. Queued event data
-across pages is capped at 32 MiB. A write that would exceed it fails.
+pages of the origin receive local changes in order as storage events. Up to 256
+changes or 16 MiB wait for a page. Beyond that the oldest are dropped, and the
+page reads the area again.
 
 Each area holds up to 5 MiB of keys and values, 4096 keys and 64 KiB per key.
-All areas together hold 32 MiB, across at most 512 areas. One write is at most
-8 MiB on the wire. Only a profile writes to disk. The broker replaces
-storage.json at most once a second and flushes on close. A crash can lose
-recent changes. Session storage ends with the tab.
+Memory holds 512 areas and 64 MiB. Areas that no open page uses make room first.
+Only a profile writes to disk: a file per origin in `storage/`, written at most
+once a second and on close. The files that were used least recently go when there
+are more than 4096, or 256 MiB. A damaged file counts as empty. A crash can lose
+the last second. Session storage ends with the tab, or earlier when memory runs
+out.
 
 ## Protocol
 

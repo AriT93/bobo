@@ -19,6 +19,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Experimental `-engine lightpanda` loads public pages with Lightpanda 1.0.11. It blocks private networks and refuses HTTP credentials (#216)
 - Separate `bobo-engine` packages and archives for Linux and macOS. Install the
   same version as bobo to use the experimental engine (#218)
+- The bobo engine keeps local storage in a profile, shares it between tabs, caches
+  pages in memory and asks before it opens an app link (#218)
 
 ### Changed
 
