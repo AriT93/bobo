@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"time"
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
@@ -266,8 +265,6 @@ func (w *Window) base(d *dom.Document) *url.URL {
 func (w *Window) resolve(d *dom.Document, ref string) (*url.URL, error) {
 	return url.Parse(js.USVString(ref), w.base(d))
 }
-
-const frame = 16 * time.Millisecond
 
 func ptr[T any](v T) *T { return &v }
 

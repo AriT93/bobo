@@ -223,26 +223,15 @@ func (w *Window) queueNotify() {
 	w.notifying = true
 	w.rl.Microtask(func() error {
 		w.notifying = false
-		list, slots := w.pending, w.slots
-		w.pending, w.slots = nil, nil
+		list := w.pending
+		w.pending = nil
 		slices.SortFunc(list, func(a, b *mutationObserver) int { return cmp.Compare(a.id, b.id) })
 		for _, m := range list {
 			w.rt.Unpin(m)
 			m.o.Deliver()
 		}
-		for _, s := range slots {
-			w.fire(s, "slotchange", true, false)
-		}
 		return nil
 	})
-}
-
-// signalSlot queues a slotchange event.
-func (w *Window) signalSlot(s *dom.Node) {
-	if !slices.Contains(w.slots, s) {
-		w.slots = append(w.slots, s)
-		w.queueNotify()
-	}
 }
 
 // rng is a Range.

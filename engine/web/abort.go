@@ -18,7 +18,6 @@ type abortSignal struct {
 	algorithms []func()
 	sources    []*abortSignal // of a signal made by any()
 	dependents []*abortSignal
-	timer      bool // a timeout is running
 }
 
 func (*abortSignal) IDLName() string { return "AbortSignal" }

@@ -82,7 +82,7 @@ func (n *node) WritingSuggestions() string {
 func (n *node) Autocapitalize() string {
 	v, ok := n.n.GetAttributeNS("", "autocapitalize")
 	if f := formOwner(n.n); !ok && f != nil {
-		v, ok = f.GetAttributeNS("", "autocapitalize")
+		v, _ = f.GetAttributeNS("", "autocapitalize")
 	}
 	switch v = lower(v); v {
 	case "":

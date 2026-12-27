@@ -620,7 +620,7 @@ func TestFactory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer r.Close()
-	type picture struct{ n int }
+	type picture struct{ _ int }
 	class := &Class{Name: "HTMLPicture"}
 	factory := &Class{Name: "Picture", Factory: class, New: func(*Call) (any, error) { return &picture{}, nil }}
 	err = r.Do(t.Context(), func() error {

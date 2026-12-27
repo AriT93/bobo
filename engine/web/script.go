@@ -328,7 +328,6 @@ type module struct {
 	thrown *js.Ref    // the value of err, which outlives the task
 	lost   bool       // it could not be fetched
 	deps   []*module
-	bad    error // an import that cannot be resolved
 	notify []func()
 }
 

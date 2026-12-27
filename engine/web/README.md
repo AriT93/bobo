@@ -85,6 +85,8 @@ response for requests, whatever happens here. It does not know `meta` policies.
 - `ResizeObserver` and `selection.modify` do nothing. `IntersectionObserver`
   answers once.
 - No constraint validation, so `:valid` and `:invalid` do not follow the state.
+- `slotchange` is never fired. Finding the slot of a node walks the shadow tree,
+  so doing it for each insertion needs an index first.
 - No scoped custom element registries. Template contents belong to the document
   and not to an inert one.
 - A `charset` in a late `meta` does not restart the parser.

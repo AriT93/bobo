@@ -33,7 +33,6 @@ type Window struct {
 	stopped   bool // a script was interrupted and that was told
 
 	pending   []*mutationObserver
-	slots     []*dom.Node
 	notifying bool
 	observers uint64 // how many there were
 	selection *selection
