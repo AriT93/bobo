@@ -102,7 +102,8 @@ func (v *View) changed(c dom.Change) {
 				v.reassign(root.Host)
 			}
 		}
-		if v.known(n) {
+		// Siblings can have a style when n has none.
+		if v.known(n) || v.known(n.Parent) || n.Parent != nil && v.known(n.Parent.Host) {
 			v.attribute(d, n, c)
 		}
 	case dom.ChangedState:
@@ -208,15 +209,13 @@ func (v *View) attribute(d *selector.Dependencies, n *dom.Node, c dom.Change) {
 
 // apply marks what a change of n reaches.
 func (v *View) apply(n *dom.Node, r selector.Reach) {
-	if !v.known(n) {
-		return
-	}
 	if r&selector.ReachAll != 0 {
 		v.all = true
 	}
-	if r&selector.ReachBelow != 0 {
+	switch known := v.known(n); {
+	case known && r&selector.ReachBelow != 0:
 		v.mark(n, markSelf|markBelow)
-	} else if r&selector.ReachSelf != 0 {
+	case known && r&selector.ReachSelf != 0:
 		v.mark(n, markSelf)
 	}
 	if r&selector.ReachSiblings != 0 {
@@ -254,7 +253,7 @@ func (v *View) mark(n *dom.Node, m mark) {
 
 // remake notes that n itself has other boxes.
 func (v *View) remake(n *dom.Node) {
-	if v.tree != nil {
+	if v.tree != nil && v.known(n) {
 		v.redo[n] = true
 	}
 }

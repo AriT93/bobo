@@ -242,7 +242,9 @@ func TestRandomChanges(t *testing.T) {
 		c := &changer{r: rand.New(rand.NewPCG(seed, 1)), doc: doc, n: 10, sheet: sheet.Parse(changeSheet, sheet.Options{})}
 		o := Options{Width: 200, Height: 100, Measurer: fixed{}, Sheets: func() []Sheet { return []Sheet{{Sheet: c.sheet}} }}
 		v := NewView(doc, o)
-		c.views = []*View{v}
+		// few is asked for some styles only, so that it does not have the others.
+		few := NewView(doc, o)
+		c.views = []*View{v, few}
 		for range 12 {
 			c.log = append(c.log, "--")
 			for range 1 + c.r.IntN(4) {
@@ -257,6 +259,14 @@ func TestRandomChanges(t *testing.T) {
 			fresh := NewView(doc, o)
 			fresh.ScrollTo(v.Scroll())
 			got, want := describe(t, v, all), describe(t, fresh, all)
+			for range 3 {
+				some := pick(c.r, all)
+				for _, p := range []string{"color", "padding-top", "font-size", "--v"} {
+					x, _ := few.ResolvedValue(some, "", p)
+					y, _ := fresh.ResolvedValue(some, "", p)
+					got, want = append(got, "few: "+p+" "+x), append(want, "few: "+p+" "+y)
+				}
+			}
 			var bad []string
 			for i := range want {
 				if got[i] != want[i] && len(bad) < 8 {
