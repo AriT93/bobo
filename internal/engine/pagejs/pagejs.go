@@ -332,10 +332,16 @@ const firstScroll = `new Promise(resolve => {
  setTimeout(() => resolve("false"), 250);
  window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
 })`
-const scroll = `(() => {
+
+// A scroll step ends when the page has rendered twice and a task has run, so
+// that observers have been told and could change the page. A page that does not
+// render has 250ms.
+const scroll = `new Promise(resolve => {
+ const done = () => resolve("true");
+ setTimeout(done, 250);
  window.scrollBy(0, Math.max(300, Math.floor(innerHeight * 0.8)));
- return "true";
-})()`
+ requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 0)));
+})`
 const resetScroll = `(() => { scrollTo(0,0); return "" })()`
 
 // ScrollLazyContent gives short pages a small, bounded chance to load content
@@ -344,7 +350,6 @@ const resetScroll = `(() => { scrollTo(0,0); return "" })()`
 // waits for scrolling, if the caller knows.
 func ScrollLazyContent(ctx context.Context, evidence bool, eval func(ctx context.Context, src string) (string, error)) {
 	const maxSteps = 8
-	const stepWait = 80 * time.Millisecond
 	whole := ctx
 	ctx, cancel := context.WithTimeout(ctx, 1800*time.Millisecond)
 	defer cancel()
@@ -388,13 +393,8 @@ func ScrollLazyContent(ctx context.Context, evidence bool, eval func(ctx context
 		if _, err := eval(ctx, scroll); err != nil {
 			return
 		}
-		if state, err = readState(); err != nil || state.Y+state.View >= state.Height {
+		if state, err = readState(); err != nil {
 			return
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(stepWait):
 		}
 	}
 }
