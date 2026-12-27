@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -365,6 +366,7 @@ func TestPopupEventDuringActionLeavesItAlone(t *testing.T) {
 func TestAppLinkPrompt(t *testing.T) {
 	for _, answer := range []string{"y", "n"} {
 		m, _ := ssoModel(t)
+		m.cfg.LookPath = func(string) (string, error) { return "", os.ErrNotExist }
 		var got []string
 		m.cfg.StartOpener = func(argv []string) error { got = argv; return nil }
 		link := "com-okta-authenticator:/deviceChallenge?challenge=SECRET"

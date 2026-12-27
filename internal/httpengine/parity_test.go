@@ -193,7 +193,7 @@ func TestSubmissionMatches(t *testing.T) {
 func TestFieldsMatch(t *testing.T) {
 	page := `<form><label for="u">Email</label><input id="u" name="user" autocomplete="username" value="secret-user">
 <input type="password" name="p" value="secret-pw"><label>Note <textarea name="n">hi</textarea></label>
-<input name="token" value="secret-token"><input type="search" name="q" placeholder="Find" value="v">
+<input name="token" value="secret-token"><input type="search" name="q" maxlength="12" placeholder="Find" value="v">
 <select name="s" aria-label="Pick"><option value="a">A</option><optgroup disabled><option>B</option></optgroup></select>
 <input type="file" name="f"><input type="hidden" name="h"><button>Send now</button>
 <input type="checkbox" name="c" checked><input name="d" style="display: none"></form><input name="loose">`
@@ -231,7 +231,7 @@ func TestFieldsMatch(t *testing.T) {
 			t.Errorf("options %+v / %+v", h.Options, c.Options)
 		}
 		h.Options, c.Options = nil, nil
-		if h.Form != c.Form || h.Type != c.Type || h.Name != c.Name || h.Label != c.Label || h.Value != c.Value ||
+		if h.MaxLength != c.MaxLength || h.Form != c.Form || h.Type != c.Type || h.Name != c.Name || h.Label != c.Label || h.Value != c.Value ||
 			h.Visible != c.Visible || h.Checked != c.Checked || h.Disabled != c.Disabled || h.Autocomplete != c.Autocomplete {
 			t.Errorf("field %d\nhttp   %+v\nchrome %+v", i, h, c)
 		}

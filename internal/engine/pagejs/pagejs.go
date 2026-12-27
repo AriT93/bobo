@@ -153,7 +153,7 @@ const ListFields = `(() => {
       label = (el.tagName === "BUTTON" ? el.textContent.trim() : "") || el.value || el.getAttribute("alt") || el.getAttribute("title") || (icon ? (icon.getAttribute("aria-label") || icon.getAttribute("alt") || icon.getAttribute("title") || icon.textContent) : "") || "";
     }
     const autocomplete = (el.getAttribute("autocomplete") || "").toLowerCase();
-    const credential = type === "password" || /(?:^|\s)(?:username|current-password|new-password|one-time-code)(?:$|\s)/.test(autocomplete) || /pass(?:word|wd)?|otp|totp|token|secret|user(?:name)?|login|auth.?code/i.test(el.name + " " + el.id);
+    const credential = el.maxLength === 1 || type === "password" || /(?:^|\s)(?:username|current-password|new-password|one-time-code)(?:$|\s)/.test(autocomplete) || /pass(?:word|wd)?|otp|totp|token|secret|user(?:name)?|login|auth.?code/i.test(el.name + " " + el.id);
     out.push({
       form: el.form ? forms.indexOf(el.form) : -1,
       selector: '[data-bobo-id="' + el.getAttribute("data-bobo-id") + '"]',
@@ -162,6 +162,7 @@ const ListFields = `(() => {
       id: el.id || "",
       label: label.replace(/\s+/g, " ").trim().slice(0, 80),
       autocomplete: (el.getAttribute("autocomplete") || "").toLowerCase(),
+      maxLength: el.maxLength > 0 ? el.maxLength : 0,
       visible: visible,
       disabled: el.matches(":disabled"),
       checked: el.checked === true,

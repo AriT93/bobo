@@ -40,6 +40,7 @@ type loginPlan struct {
 	Kind       planKind
 	User, Pass *engine.Field
 	OTP        *engine.Field
+	digits     []*engine.Field
 }
 
 var (
@@ -82,9 +83,19 @@ func planFor(fields []engine.Field) loginPlan {
 		}
 		return plan
 	}
-	for _, f := range vis {
+	for i, f := range vis {
 		if isTextual(f.Type) && (f.Autocomplete == "one-time-code" || otpRe.MatchString(describe(*f))) {
-			return loginPlan{Kind: planOTP, OTP: f}
+			plan := loginPlan{Kind: planOTP, OTP: f}
+			for _, digit := range vis[i:] {
+				if digit.Form != f.Form || digit.MaxLength != 1 || digit.Disabled || !isTextual(digit.Type) {
+					break
+				}
+				plan.digits = append(plan.digits, digit)
+			}
+			if len(plan.digits) != 6 {
+				plan.digits = nil
+			}
+			return plan
 		}
 	}
 	for _, f := range vis {
@@ -435,7 +446,16 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 			if err := checkOrigin(ctx, filler, origin); err != nil {
 				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
-			if err := filler.FillField(ctx, origin, *plan.OTP, code.Reveal()); err != nil {
+			if len(plan.digits) == 6 {
+				if len(code.Reveal()) != 6 || strings.Trim(code.Reveal(), "0123456789") != "" {
+					return loadedMsg{tabID: tabID, seq: seq, err: errors.New("expected a six-digit code")}
+				}
+				for i, digit := range plan.digits {
+					if err := filler.FillField(ctx, origin, *digit, code.Reveal()[i:i+1]); err != nil {
+						return loadedMsg{tabID: tabID, seq: seq, err: err}
+					}
+				}
+			} else if err := filler.FillField(ctx, origin, *plan.OTP, code.Reveal()); err != nil {
 				return loadedMsg{tabID: tabID, seq: seq, err: err}
 			}
 			submitField = *plan.OTP

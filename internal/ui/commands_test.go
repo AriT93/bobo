@@ -200,6 +200,7 @@ func TestCommandHelpAndPrefix(t *testing.T) {
 func TestOpener(t *testing.T) {
 	t.Setenv("BOBO_OPENER", "")
 	m := visualModel("x")
+	m.cfg.LookPath = func(string) (string, error) { return "", os.ErrNotExist }
 	if _, cmd := press(m, "x"); cmd != nil {
 		t.Fatal("opener ran without a setting")
 	}
