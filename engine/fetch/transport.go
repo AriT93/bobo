@@ -70,6 +70,8 @@ func (e *LocalError) Error() string {
 func (e *LocalError) Unwrap() error { return ErrBlocked }
 
 func (c *Client) granted(origin string) bool {
+	c.grants.RLock()
+	defer c.grants.RUnlock()
 	for _, pattern := range c.config.LocalAccess {
 		if matches(pattern, origin) {
 			return true

@@ -275,7 +275,7 @@ func TestImports(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, dep := range strings.Fields(string(out)) {
-			for _, bad := range []string{"github.com/AriT93/bobo/engine/js", "github.com/AriT93/bobo/engine/wasm", "github.com/AriT93/bobo/engine/content",
+			for _, bad := range []string{"github.com/AriT93/bobo/engine/web", "github.com/AriT93/bobo/engine/dom", "github.com/AriT93/bobo/engine/layout", "github.com/AriT93/bobo/engine/js", "github.com/AriT93/bobo/engine/wasm", "github.com/AriT93/bobo/engine/content",
 				"github.com/AriT93/bobo/engine/broker", "github.com/AriT93/bobo/engine/sandbox", "modernc.org/libquickjs", "github.com/tetratelabs/wazero"} {
 				if dep == bad {
 					t.Errorf("%s imports %s", pkg, dep)

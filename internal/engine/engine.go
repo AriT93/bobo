@@ -258,3 +258,6 @@ func (r Registry) Lookup(name string) (Backend, error) {
 	}
 	return Backend{}, fmt.Errorf("unknown engine %q; valid engines: %s", name, strings.Join(r.Names(), ", "))
 }
+
+// UserAgent identifies bobo to sites.
+const UserAgent = "Mozilla/5.0 (compatible; bobo)"

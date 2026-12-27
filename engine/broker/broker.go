@@ -15,6 +15,7 @@ import (
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/url"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 // Limits bound the content processes. Zero values get the defaults.
@@ -69,6 +70,7 @@ type Config struct {
 	// OnNavigate gets the wish of a page to load another document. Nothing
 	// else happens. It must not block.
 	OnNavigate func(*Page, ipc.Navigation)
+	OnLocal    func(*Page, string)
 }
 
 // PageError tells why a page is gone. Its code is one of ipc.CodeSandbox and
@@ -118,7 +120,7 @@ func New(c Config) (*Broker, error) {
 		c.Program, c.Args = self, []string{"content"}
 	}
 	if c.Client == nil {
-		c.Client = fetch.New(fetch.Config{Private: true})
+		c.Client = fetch.New(fetch.Config{Private: true, UserAgent: engine.UserAgent})
 	}
 	return &Broker{config: c, pages: map[*Page]bool{}}, nil
 }

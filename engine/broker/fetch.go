@@ -33,7 +33,9 @@ func (p *Page) load(ctx context.Context, u *url.URL) error {
 		return &ipc.Error{Code: ipc.CodeBadURL, Message: "only http, https and about pages"}
 	}
 	stop := context.AfterFunc(ctx, p.cancel)
-	r, err := p.b.config.Client.Do(p.ctx, fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true})
+	p.tab, _ = ctx.Value(tabKey{}).(uint64)
+	ctx = context.WithValue(p.ctx, tabKey{}, ctx.Value(tabKey{}))
+	r, err := p.b.config.Client.Do(ctx, fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true})
 	stop()
 	if err != nil {
 		if ctx.Err() != nil {
@@ -222,6 +224,10 @@ func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader
 	}
 	res, err := p.b.config.Client.Do(ctx, r)
 	if err != nil {
+		var local *fetch.LocalError
+		if errors.As(err, &local) && p.b.config.OnLocal != nil {
+			p.b.config.OnLocal(p, local.Origin)
+		}
 		if errors.Is(err, fetch.ErrRequest) {
 			return nil, nil, errRequest
 		}

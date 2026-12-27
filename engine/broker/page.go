@@ -32,6 +32,7 @@ type Page struct {
 
 	policies csp.List
 	status   int
+	tab      uint64
 	content  ipc.LoadParams
 	body     io.ReadCloser   // of the document
 	ctx      context.Context // ends with the page
@@ -79,6 +80,7 @@ func (p *Page) Close() {
 func (p *Page) start(ctx context.Context) error {
 	c, l := p.b.config, p.b.config.Limits
 	args := append(append([]string{}, c.Args...), l.Args()...)
+	args = append(args, "-user-agent="+c.Client.UserAgent())
 	if c.AllowNoSandbox {
 		args = append(args, content.NoSandbox)
 	}

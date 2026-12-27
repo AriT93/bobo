@@ -27,7 +27,7 @@ func send(kind byte, id uint32, payload string) {
 
 // hostile is a content process that an attacker controls completely.
 func hostile(mode string) {
-	hello := `{"protocol":1,"version":"test","role":"x","detail":{"active":true,"sandbox":"\u001b[31mred"}}`
+	hello := `{"protocol":2,"version":"test","role":"x","detail":{"active":true,"sandbox":"\u001b[31mred"}}`
 	forever := func() { time.Sleep(time.Hour) }
 	switch mode {
 	case "h-garbage":
@@ -39,9 +39,9 @@ func hostile(mode string) {
 		fmt.Fprintln(os.Stderr, "\x1b]0;title\x07 last words")
 		os.Exit(3)
 	case "h-version":
-		hello = `{"protocol":1,"version":"old","role":"x"}`
+		hello = `{"protocol":2,"version":"old","role":"x"}`
 	case "h-nosandbox":
-		hello = `{"protocol":1,"version":"test","role":"x","detail":{"active":false,"sandbox":"none"}}`
+		hello = `{"protocol":2,"version":"test","role":"x","detail":{"active":false,"sandbox":"none"}}`
 	}
 	if mode == "h-stubborn" {
 		// A process that was taken over after it had entered its sandbox.

@@ -76,6 +76,7 @@ func Main(version string, args []string) int {
 	f.DurationVar(&l.Task, "task", 10*time.Second, "")
 	f.DurationVar(&l.Overdue, "overdue", 3*time.Second, "")
 	f.DurationVar(&l.Compile, "compile", time.Minute, "")
+	agent := f.String("user-agent", "", "")
 	off := f.Bool(NoSandbox[1:], false, "")
 	if f.Parse(args) != nil {
 		return 2
@@ -86,7 +87,7 @@ func Main(version string, args []string) int {
 	// The engine starts before the sandbox does, while it may still read the
 	// time zone. No byte from outside has been read yet.
 	p := &page{quota: consoleBurst, begun: make(chan struct{})}
-	if err := p.start(l); err != nil {
+	if err := p.start(l, *agent); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -117,9 +118,9 @@ func Main(version string, args []string) int {
 	return ipc.ExitBroken
 }
 
-func (p *page) start(l Limits) (err error) {
+func (p *page) start(l Limits, agent string) (err error) {
 	p.web, err = web.New(web.Options{
-		Host: p,
+		Host: p, UserAgent: agent,
 		JS: js.Options{
 			MemoryLimit: l.JSMemory,
 			OnPanic:     func(v any, stack []byte) { fmt.Fprintf(os.Stderr, "panic in a host function: %v\n%s\n", v, stack) },

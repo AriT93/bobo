@@ -18,7 +18,7 @@ import (
 )
 
 // Protocol is the version of the protocol. Both sides must have the same.
-const Protocol = 1
+const Protocol = 2
 
 // Hello is the first message of each side.
 type Hello struct {

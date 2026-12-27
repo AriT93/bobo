@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	neturl "net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AriT93/bobo/engine/url"
@@ -132,6 +133,7 @@ type Config struct {
 }
 
 type Client struct {
+	grants     sync.RWMutex
 	config     Config
 	preflights preflightCache
 	// lookup replaces the system resolver in tests.
@@ -416,4 +418,12 @@ func (r *Request) replay() error {
 
 func hidden(kind ResponseType) *Response {
 	return &Response{Type: kind, Header: make(http.Header), Body: http.NoBody}
+}
+
+func (c *Client) UserAgent() string { return c.config.UserAgent }
+
+func (c *Client) Grant(origin string) {
+	c.grants.Lock()
+	defer c.grants.Unlock()
+	c.config.LocalAccess = append(c.config.LocalAccess, origin)
 }

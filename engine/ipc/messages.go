@@ -13,11 +13,17 @@ const (
 
 // Methods.
 const (
-	PageOpen    = "page.open"    // PageOpenParams, PageOpened
-	PageEval    = "page.eval"    // PageEvalParams with the source as body, Value
-	PageClose   = "page.close"   // PageID
-	PageConsole = "page.console" // event: PageMessage
-	PageGone    = "page.gone"    // event: PageEnd
+	PageSettle   = "page.settle"
+	PageDocument = "page.document"
+	PageNavigate = "page.navigate"
+	PageLocal    = "page.local"
+	Grant        = "grant"
+	Auth         = "auth"
+	PageOpen     = "page.open"    // PageOpenParams, PageOpened
+	PageEval     = "page.eval"    // PageEvalParams with the source as body, Value
+	PageClose    = "page.close"   // PageID
+	PageConsole  = "page.console" // event: PageMessage
+	PageGone     = "page.gone"    // event: PageEnd
 
 	Load      = "load"       // LoadParams with the document as body, nothing. The reply comes after the last byte
 	Settle    = "settle"     // SettleParams, Settled
@@ -63,8 +69,11 @@ const (
 // the response, in the broker. bobo picks a new number for the page, so that it
 // knows the page of an event that overtakes the reply.
 type PageOpenParams struct {
-	Page uint64 `json:"page"`
-	URL  string `json:"url"`
+	Tab        uint64
+	From       uint64
+	Navigation uint64
+	Page       uint64 `json:"page"`
+	URL        string `json:"url"`
 }
 
 // PageID names a page.
@@ -74,9 +83,11 @@ type PageID struct {
 
 // PageOpened describes a new page.
 type PageOpened struct {
-	URL     string `json:"url"`
-	Origin  string `json:"origin"`
-	Sandbox string `json:"sandbox"` // for people
+	Status      int
+	ContentType string
+	URL         string `json:"url"`
+	Origin      string `json:"origin"`
+	Sandbox     string `json:"sandbox"` // for people
 }
 
 // PageEvalParams is a script for a page. If its value is a promise, the reply
@@ -196,4 +207,34 @@ type FetchResult struct {
 	Type       string      `json:"type"`
 	Redirected bool        `json:"redirected,omitempty"`
 	Headers    [][2]string `json:"headers,omitempty"`
+}
+
+type BrokerOptions struct {
+	UserAgent   string
+	LocalAccess []string
+}
+type Challenge struct {
+	Tab                   uint64
+	Origin, Realm, Scheme string
+	Retry                 bool
+}
+type Credentials struct {
+	Username, Password string
+	Cancel             bool
+}
+type PageNavigation struct {
+	Page, ID    uint64
+	URL, Method string
+}
+type LocalBlock struct {
+	Tab    uint64
+	Origin string
+}
+type PageSettleParams struct {
+	Page  uint64
+	Quiet int64
+}
+type PageDocumentParams struct {
+	Page    uint64
+	Scripts bool
 }
