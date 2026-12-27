@@ -208,6 +208,7 @@ func (n *Node) ReplaceData(offset, count int, data string) error {
 		}
 		return b
 	})
+	n.invalidate()
 	n.queue(MutationRecord{Type: CharacterData, OldValue: &old})
 	return nil
 }

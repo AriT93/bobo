@@ -160,6 +160,20 @@ func (e *Engine) Style(el selector.Element) *Computed {
 	return parent
 }
 
+// HasContent reports whether any rule that applies to the pseudo-element
+// declares content. Without one, ::before and ::after make no box, and the
+// caller can skip computing their style.
+func (e *Engine) HasContent(el selector.Element, pseudo string) bool {
+	for _, b := range e.matched(el, pseudo) {
+		for _, d := range b.decls {
+			if d.Property != nil && (d.Property.Name == "content" || d.Property.Name == "all") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // PseudoStyle returns the style of a pseudo-element such as "::before".
 func (e *Engine) PseudoStyle(el selector.Element, pseudo string) *Computed {
 	k := pseudoKey{el, syntax.Lower(pseudo)}
