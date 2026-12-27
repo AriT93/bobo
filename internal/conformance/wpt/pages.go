@@ -38,10 +38,11 @@ type PageSuite struct {
 	streams bool
 }
 
-// PageSuites are in the checkouts of WPTPages and WPTAPIs, and StyleSuites in
-// WPTStyles.
+// imageSuite runs with heavy resources allowed.
 const imageSuite = "html/semantics/embedded-content/the-img-element"
 
+// PageSuites are in the checkouts of WPTPages and WPTAPIs, and StyleSuites in
+// WPTStyles.
 var PageSuites = []PageSuite{
 	{dir: "dom/abort"}, {dir: "dom/collections"}, {dir: "dom/events", slow: true}, {dir: "dom/lists"}, {dir: "dom/nodes"},
 	{dir: "dom/ranges"}, {dir: "dom/traversal"}, {dir: "html/dom", slow: true}, {dir: "html/syntax"},
