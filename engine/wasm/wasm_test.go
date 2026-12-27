@@ -22,15 +22,26 @@ type page struct {
 	e  *Engine
 	rl *js.Realm
 	l  *js.Loop
+
+	runs int
 }
 
-func newPage(t testing.TB, opt Options) *page {
+func newPage(t testing.TB, opt Options) *page { t.Helper(); return newPageGC(t, opt, false) }
+
+// newPageGC can collect garbage all the time.
+func newPageGC(t testing.TB, opt Options, stress bool) *page {
 	t.Helper()
-	rt, err := js.New(js.Options{OnPanic: func(v any, stack []byte) { t.Errorf("panic: %v\n%s", v, stack) }})
+	p := makePage(t, opt, stress)
+	t.Cleanup(p.rt.Close)
+	return p
+}
+
+func makePage(t testing.TB, opt Options, stress bool) *page {
+	t.Helper()
+	rt, err := js.New(js.Options{StressGC: stress, OnPanic: func(v any, stack []byte) { t.Errorf("panic: %v\n%s", v, stack) }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(rt.Close)
 	p := &page{t: t, rt: rt, l: js.NewLoop(rt, js.LoopOptions{})}
 	opt.Loop = p.l
 	if p.e, err = New(rt, opt); err != nil {
@@ -39,6 +50,17 @@ func newPage(t testing.TB, opt Options) *page {
 	p.do(func() error {
 		p.rl, err = rt.NewRealm()
 		if err != nil {
+			return err
+		}
+		gc := func(*js.Call) (js.Value, error) {
+			p.e.allocated(1 << 40)
+			return js.Undefined, nil
+		}
+		f, err := p.rl.NewFunction("gc", 0, gc)
+		if err != nil {
+			return err
+		}
+		if err := p.rl.Set(p.rl.Global(), "gc", f); err != nil {
 			return err
 		}
 		return p.e.Install(p.rl)
@@ -82,6 +104,16 @@ func (p *page) run(src string) (s string) {
 	return s
 }
 
+// brief runs a script that may take too long.
+func (p *page) brief(src string) {
+	ctx, stop := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer stop()
+	err := p.rt.Do(ctx, func() error { _, err := p.rl.Eval("", src); return err })
+	if err != nil && !errors.Is(err, js.ErrInterrupted) && !errors.Is(err, context.DeadlineExceeded) {
+		p.t.Error(err)
+	}
+}
+
 func (p *page) want(src, want string) {
 	p.t.Helper()
 	if got := p.run(src); got != want {
@@ -92,6 +124,7 @@ func (p *page) want(src, want string) {
 // settle runs tasks until nothing is left to do.
 func (p *page) settle() {
 	p.t.Helper()
+	p.do(p.rt.Checkpoint)
 	ctx, stop := context.WithTimeout(context.Background(), timeLimit)
 	defer stop()
 	done := make(chan error, 1)

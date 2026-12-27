@@ -10,7 +10,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"weak"
 
@@ -66,9 +65,6 @@ type Engine struct {
 
 	compiling chan struct{} // held during a compilation
 
-	mu   sync.Mutex
-	dead []remains // instances that Go has collected
-
 	natives   []weak.Pointer[native]
 	instances map[uintptr]weak.Pointer[Instance] // by funcKey.module
 	pruneAt   int
@@ -85,12 +81,9 @@ type Engine struct {
 	hub       *hub
 	externs   []bool // handles in use
 	free      []int
+	fresh     []int // handles that the current entry has made
 	nextSweep int
 }
-
-// remains is what is left to close of an instance. It is a copy: a pointer to
-// the native itself would keep that alive.
-type remains struct{ n native }
 
 func (o *Options) defaults() {
 	def := func(p *int, v int) {
@@ -208,37 +201,28 @@ func (e *Engine) template(x external) (wazero.CompiledModule, error) {
 // cannot see. The returned function ends it.
 func (e *Engine) enter() func() {
 	if e.busy == 0 {
-		e.bury()
-		e.sweepExterns()
+		e.fresh = e.fresh[:0]
+		if len(e.externs)-len(e.free) >= e.nextSweep {
+			e.sweepExterns()
+		}
 	}
 	e.busy++
 	return func() { e.busy-- }
 }
 
-// bury closes the instances that nothing can reach any more.
-func (e *Engine) bury() {
-	e.mu.Lock()
-	dead := e.dead
-	e.dead = nil
-	e.mu.Unlock()
-	for _, d := range dead {
-		if d.n.host != nil {
-			d.n.host.close()
-			d.n.compiledHost.Close(context.Background())
-		}
-		d.n.close()
-	}
-}
-
 // watch arranges for an instance to be closed once Go has collected n. wazero
-// lists all instances, so without this none would ever go.
+// lists all instances, so without this none would ever go. The cleanup runs on
+// a goroutine of Go's, which wazero's locks allow.
 func (e *Engine) watch(n *native) {
-	runtime.AddCleanup(n, func(d remains) {
-		e.memory.used.Add(-d.n.bytes.Load())
-		e.mu.Lock()
-		defer e.mu.Unlock()
-		e.dead = append(e.dead, d)
-	}, remains{*n})
+	usage := e.memory
+	runtime.AddCleanup(n, func(n native) {
+		usage.used.Add(-n.bytes.Load())
+		if n.host != nil {
+			n.host.close()
+			n.compiledHost.Close(context.Background())
+		}
+		n.close()
+	}, *n) // a copy, as a pointer would keep n alive
 }
 
 func (e *Engine) registerInstance(address uintptr, inst *Instance) {
@@ -268,17 +252,20 @@ func (e *Engine) allocated(bytes int64) {
 // reclaim collects all garbage and waits until enough says so, or until there
 // is little hope.
 func (e *Engine) reclaim(enough func() bool) bool {
-	e.rt.Collect()
-	// One collection finds the instance, the next what it held.
-	for i := range 6 {
-		if e.bury(); enough() {
-			return true
+	// The two collectors take turns: a table that is gone frees its handles,
+	// those free an instance, and Go then frees what that held.
+	for i := range 8 {
+		if e.depth == 0 {
+			e.sweepExterns()
 		}
+		e.rt.Collect()
 		runtime.GC()
 		time.Sleep(time.Duration(i) * time.Millisecond) // for the cleanups
+		if enough() {
+			return true
+		}
 	}
-	e.bury()
-	return enough()
+	return false
 }
 
 var errUnwind = errors.New("unwind")
@@ -329,7 +316,7 @@ func (e *Engine) extern(rl *js.Realm, v js.Value) (uint64, error) {
 		if _, err := rl.Wrap(e.classes.hub, e.hub); err != nil {
 			return 0, err
 		}
-		e.externs, e.free = nil, nil
+		e.externs, e.free, e.fresh = nil, nil, nil
 	}
 	var i int
 	if n := len(e.free); n > 0 {
@@ -340,6 +327,7 @@ func (e *Engine) extern(rl *js.Realm, v js.Value) (uint64, error) {
 		i = len(e.externs)
 		e.externs = append(e.externs, true)
 	}
+	e.fresh = append(e.fresh, i)
 	e.rt.SetCached(e.hub, strconv.Itoa(i), v, nil)
 	return uint64(i + 1), nil
 }
@@ -352,13 +340,13 @@ func (e *Engine) fromExtern(h uint64) js.Value {
 	return v
 }
 
-// sweepExterns frees the handles that no table and no global holds. No module
-// may be running, as its stack could hold more.
+// sweepExterns frees the handles that no table and no global holds and that are
+// not fresh. No module may be running, as its stack could hold more.
 func (e *Engine) sweepExterns() {
-	if len(e.externs)-len(e.free) < e.nextSweep {
-		return
-	}
 	used := make([]bool, len(e.externs))
+	for _, i := range e.fresh {
+		used[i] = true
+	}
 	mark := func(h uint64) {
 		if h > 0 && h <= uint64(len(used)) {
 			used[h-1] = true
