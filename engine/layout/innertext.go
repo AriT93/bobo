@@ -36,6 +36,11 @@ func (c *collector) text(s string, collapsible bool) {
 
 func (c *collector) require(n int) {
 	if c.on && n > 0 {
+		// Runs of breaks are one, so that trim stays short.
+		if i := len(c.parts) - 1; i >= 0 && c.parts[i].breaks > 0 {
+			c.parts[i].breaks = max(c.parts[i].breaks, n)
+			return
+		}
 		c.parts = append(c.parts, textPart{breaks: n})
 	}
 }

@@ -100,12 +100,23 @@ type generator struct {
 	assigned map[*dom.Node][]*dom.Node
 	ordinals map[*dom.Node]int
 	quotes   int
+	// anon holds the styles of anonymous boxes, which are many and alike.
+	anon map[sty]*sty
+}
+
+func (g *generator) anonymous(p *sty, display uint8, inline bool) *sty {
+	a := anonymous(p, display, inline)
+	if have := g.anon[*a]; have != nil {
+		return have
+	}
+	g.anon[*a] = a
+	return a
 }
 
 // build makes the box tree.
 func (v *View) build(w *work) *tree {
 	t := &tree{boxes: map[*dom.Node][]*box{}, contents: map[*dom.Node]bool{}}
-	g := &generator{v: v, t: t, work: w, assigned: map[*dom.Node][]*dom.Node{}, ordinals: map[*dom.Node]int{}}
+	g := &generator{v: v, t: t, work: w, assigned: map[*dom.Node][]*dom.Node{}, ordinals: map[*dom.Node]int{}, anon: map[sty]*sty{}}
 	var el *dom.Node
 	for c := v.doc.FirstChild; c != nil; c = c.NextSibling {
 		if c.Type == dom.ElementNode {
@@ -225,7 +236,7 @@ func (g *generator) node(parent, c *dom.Node, s *sty, depth int, out []*box) []*
 		if n := len(out); n > 0 && out[n-1].kind == kText && out[n-1].el == parent {
 			ts = out[n-1].s
 		} else {
-			ts = anonymous(s, dFlow, true)
+			ts = g.anonymous(s, dFlow, true)
 		}
 		t := &box{kind: kText, el: parent, node: c, s: ts, text: c.Data}
 		g.add(t)
@@ -299,7 +310,7 @@ func (g *generator) element(el *dom.Node, depth int, out []*box) []*box {
 		b := &box{kind: kBreak, el: el, s: s}
 		if el.Data == "wbr" {
 			b.kind, b.node, b.text = kText, nil, "\u200b"
-			b.s = anonymous(s, dFlow, true)
+			b.s = g.anonymous(s, dFlow, true)
 		}
 		g.add(b)
 		if b.kind == kText {
@@ -384,7 +395,7 @@ func (g *generator) finish(b *box, raw []*box) {
 }
 
 func (g *generator) anonymousBlock(parent *box, kids []*box) *box {
-	a := &box{kind: kBlock, s: anonymous(parent.s, dFlow, false), kids: kids, ifc: true}
+	a := &box{kind: kBlock, s: g.anonymous(parent.s, dFlow, false), kids: kids, ifc: true}
 	g.add(a)
 	return a
 }
@@ -475,7 +486,7 @@ func (g *generator) wrapTables(parent *box, raw []*box) []*box {
 				end = j + 1
 			}
 		}
-		t := &box{kind: kTable, s: anonymous(parent.s, dTable, parent.kind == kInline)}
+		t := &box{kind: kTable, s: g.anonymous(parent.s, dTable, parent.kind == kInline)}
 		g.add(t)
 		g.table(t, raw[i:end])
 		out = append(out, t)
@@ -504,7 +515,7 @@ func (g *generator) group(parent *box, list []*box, want func(*box) bool, kind b
 			}
 		default:
 			if anon == nil {
-				anon = &box{kind: kind, s: anonymous(parent.s, display, false)}
+				anon = &box{kind: kind, s: g.anonymous(parent.s, display, false)}
 				g.add(anon)
 				out = append(out, anon)
 			}
@@ -606,7 +617,7 @@ func (g *generator) pseudo(el *dom.Node, name string, depth int, out []*box) []*
 	b := &box{el: el, pseudo: name, s: s, kind: kInline}
 	var kids []*box
 	if text != "" {
-		t := &box{kind: kText, el: el, pseudo: name, s: anonymous(s, dFlow, true), text: text}
+		t := &box{kind: kText, el: el, pseudo: name, s: g.anonymous(s, dFlow, true), text: text}
 		g.add(t)
 		kids = []*box{t}
 	}

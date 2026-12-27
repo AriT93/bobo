@@ -38,10 +38,10 @@ const (
 
 // length is a computed width, height, margin or offset.
 type length struct {
-	kind    lengthKind
-	px, pct float64
+	kind lengthKind
 	// share is set for a percentage, which may be 0%.
-	share bool
+	share   bool
+	px, pct float64
 	// math is set for min(), max() and the like, which are not linear.
 	math *property.Math
 }
@@ -482,16 +482,13 @@ func (s *sty) inherited() {
 
 // anonymous returns the style of an anonymous box inside one with style p.
 func anonymous(p *sty, display uint8, inline bool) *sty {
-	s := *p
-	a := &sty{c: p.c, inline: inline, display: display, lineHeight: s.lineHeight, font: s.font,
-		preserveSpace: s.preserveSpace, preserveBreaks: s.preserveBreaks, noWrap: s.noWrap,
-		breakSpaces: s.breakSpaces, breakAll: s.breakAll, keepAll: s.keepAll, anywhere: s.anywhere,
-		textAlign: s.textAlign, alignLast: s.alignLast, indent: s.indent, transform: s.transform, rtl: s.rtl,
-		letterSpacing: s.letterSpacing, wordGap: s.wordGap, tabSize: s.tabSize, tabPx: s.tabPx,
-		hidden: s.hidden, noPointer: s.noPointer, valign: "baseline", zAuto: true, opacity: 1,
+	return &sty{inline: inline, display: display, lineHeight: p.lineHeight, font: p.font,
+		preserveSpace: p.preserveSpace, preserveBreaks: p.preserveBreaks, noWrap: p.noWrap,
+		breakSpaces: p.breakSpaces, breakAll: p.breakAll, keepAll: p.keepAll, anywhere: p.anywhere,
+		textAlign: p.textAlign, alignLast: p.alignLast, indent: p.indent, transform: p.transform, rtl: p.rtl,
+		letterSpacing: p.letterSpacing, wordGap: p.wordGap, tabSize: p.tabSize, tabPx: p.tabPx,
+		hidden: p.hidden, noPointer: p.noPointer, valign: "baseline", zAuto: true, opacity: 1,
 		overflowX: "visible", overflowY: "visible"}
-	a.c = nil
-	return a
 }
 
 // positioned reports whether the box leaves the flow.
