@@ -3,14 +3,22 @@
 package broker
 
 import (
+	"fmt"
+	"os"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"golang.org/x/sys/unix"
 )
 
-func alive(pid int) bool { return unix.Kill(pid, 0) == nil }
+// alive does not count zombies, since the first process of a container may
+// never collect them.
+func alive(pid int) bool {
+	b, _ := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid)) // on Linux
+	return unix.Kill(pid, 0) == nil && !strings.Contains(string(b), ") Z")
+}
 
 func waitGone(t *testing.T, pids []int) {
 	t.Helper()

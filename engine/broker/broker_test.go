@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/engine/content"
+	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
+	"github.com/AriT93/bobo/engine/url"
 )
 
 // The test binary is also the content process, an honest or a hostile one, and
@@ -268,4 +270,33 @@ func TestFetch(t *testing.T) {
 			t.Errorf("%s: %v", bad, err)
 		}
 	}
+}
+
+// FuzzRequest decodes what a content process says about a request.
+func FuzzRequest(f *testing.F) {
+	f.Add([]byte(`{"url":"/x?y#z","method":"POST","headers":[["A","b"],["Origin","https://bank.example"]],"mode":"no-cors","credentials":"include","cache":"no-store","redirect":"error","referrer_policy":"origin","integrity":"sha256-x"}`))
+	f.Add([]byte(`{"url":"file:///etc/passwd","mode":"navigate"}`))
+	f.Add([]byte(`{"url":"//a","origin":"https://bank.example"}`))
+	u, err := url.Parse("https://page.example/a/b", nil)
+	if err != nil {
+		f.Fatal(err)
+	}
+	p := &Page{url: u, origin: u.Origin(), space: fetch.AddressPublic}
+	f.Fuzz(func(t *testing.T, params []byte) {
+		r, err := p.request(params)
+		if err != nil {
+			return
+		}
+		if r.Origin != "https://page.example" || r.InitiatorAddressSpace != fetch.AddressPublic || r.Referrer != u || r.AllowFile ||
+			r.TopLevelSite != fetch.Site(u) || r.Initiator != "fetch" || r.Mode == fetch.Navigate {
+			t.Errorf("%+v", r)
+		}
+		for name, vs := range r.Header {
+			for _, v := range vs {
+				if fetch.ForbiddenHeader(name, v) {
+					t.Errorf("header %s: %s", name, v)
+				}
+			}
+		}
+	})
 }

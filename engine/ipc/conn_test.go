@@ -325,7 +325,9 @@ func TestFlood(t *testing.T) {
 		"events":  bytes.Repeat(event, 300_000),
 		"cancels": append(cancel, bytes.Repeat(cancel[len(cancel)-headerSize:], 300_000)...),
 	} {
-		if err := feed(true, in); err != ErrFlood {
+		c := New(bytes.NewReader(in), io.Discard, Options{Parent: true, Limit: true, Event: func(string, json.RawMessage) error { return nil }})
+		c.limit.rate = 1 // whatever the speed of this machine
+		if err := c.Serve(); err != ErrFlood {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

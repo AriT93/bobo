@@ -41,20 +41,21 @@ func (p *Page) secure() bool {
 	return p.url.Protocol() == "https:" || p.space == fetch.AddressLoopback
 }
 
-// fetch does a request for the page. The process chooses what a script may
-// choose. All that says who asks comes from p.
-func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
+var errRequest = &ipc.Error{Code: "fetch", Message: "the request is not valid"}
+
+// request makes a request from what the process chose, which is what a script
+// may choose. All that says who asks comes from p.
+func (p *Page) request(params json.RawMessage) (fetch.Request, error) {
 	var a ipc.FetchParams
 	if err := ipc.Decode(params, &a); err != nil {
-		return nil, nil, err // also for a field like "origin"
+		return fetch.Request{}, err // also for a field like "origin"
 	}
 	if !slices.Contains([]string{"", "cors", "same-origin", "no-cors"}, a.Mode) {
-		return nil, nil, ipc.Violationf("fetch with the mode %.40q", a.Mode)
+		return fetch.Request{}, ipc.Violationf("fetch with the mode %.40q", a.Mode)
 	}
-	bad := &ipc.Error{Code: "fetch", Message: "the request is not valid"}
 	u, err := url.Parse(a.URL, p.url)
 	if err != nil {
-		return nil, nil, bad
+		return fetch.Request{}, errRequest
 	}
 	r := fetch.Request{
 		URL: u, Method: a.Method, Header: map[string][]string{},
@@ -72,6 +73,14 @@ func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader
 			r.Header.Add(h[0], h[1])
 		}
 	}
+	return r, nil
+}
+
+func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
+	r, err := p.request(params)
+	if err != nil {
+		return nil, nil, err
+	}
 	if _, ok := body.(*ipc.Body); ok {
 		start, err := io.ReadAll(io.LimitReader(body, maxReplay+1))
 		if err != nil {
@@ -87,12 +96,12 @@ func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader
 	res, err := p.b.config.Client.Do(ctx, r)
 	if err != nil {
 		if errors.Is(err, fetch.ErrRequest) {
-			return nil, nil, bad
+			return nil, nil, errRequest
 		}
 		// The process must not learn why, as that would tell it about the
 		// network. The user may.
 		if p.b.config.OnConsole != nil && ctx.Err() == nil {
-			p.b.config.OnConsole(p, ipc.ConsoleMessage{Level: "error", Text: clean(u.Href() + ": " + err.Error())})
+			p.b.config.OnConsole(p, ipc.ConsoleMessage{Level: "error", Text: clean(r.URL.Href() + ": " + err.Error())})
 		}
 		return nil, nil, &ipc.Error{Code: "fetch", Message: "network error"}
 	}

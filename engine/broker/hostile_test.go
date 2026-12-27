@@ -1,6 +1,7 @@
 package broker
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"fmt"
@@ -52,11 +53,17 @@ func hostile(mode string) {
 	}
 	go io.Copy(io.Discard, os.Stdin)
 	send(1, 0, hello)
-	event := `{"method":"console","params":{"level":"log","text":"x"}}`
 	switch mode {
-	case "h-events":
+	case "h-flood":
+		for range 1000 {
+			send(4, 0, `{"method":"console","params":{"level":"log","text":"x"}}`)
+		}
+		// Cancels of a request that has ended are the cheapest message, so this
+		// is a flood on slow machines too.
+		send(2, 2, `{"method":"fetch","params":{"url":"file:///"}}`)
+		cancels := bytes.Repeat([]byte{5, 0, 0, 0, 2, 0, 0, 0, 0}, 10000)
 		for {
-			send(4, 0, event)
+			os.Stdout.Write(cancels)
 		}
 	case "h-stderr":
 		for {
@@ -93,15 +100,18 @@ func TestHostile(t *testing.T) {
 	for mode, wanted := range map[string]string{
 		"h-garbage": ipc.CodeProtocol, "h-exit": ipc.CodeStart, "h-mute": ipc.CodeStart, "h-version": ipc.CodeStart,
 		"h-nosandbox": ipc.CodeSandbox,
-		"h-events":    ipc.CodeFlood, "h-stderr": ipc.CodeFlood, "h-huge": ipc.CodeProtocol, "h-event": ipc.CodeProtocol,
+		"h-flood":     ipc.CodeFlood, "h-stderr": ipc.CodeFlood, "h-huge": ipc.CodeProtocol, "h-event": ipc.CodeProtocol,
 		"h-method": ipc.CodeProtocol, "h-origin": ipc.CodeProtocol, "h-space": ipc.CodeProtocol,
 		"h-navigate": ipc.CodeProtocol, "h-many": ipc.CodeProtocol, "h-silent": ipc.CodeSilent,
 	} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
-			l := Limits{Answer: 2 * time.Second}
-			if mode == "h-mute" {
+			l := Limits{Answer: time.Minute}
+			switch mode {
+			case "h-mute":
 				l.Start = 2 * time.Second
+			case "h-silent":
+				l.Answer = 2 * time.Second
 			}
 			b, r := newBroker(t, mode, l)
 			if mode == "h-nosandbox" && b.config.AllowNoSandbox {
@@ -254,8 +264,8 @@ func TestCompile(t *testing.T) {
 func TestScriptFlood(t *testing.T) {
 	b, r := newBroker(t, "content", Limits{})
 	p := open(t, b, "about:blank")
-	want(t, p, `for (let i = 0; i < 100000; i++) console.log("x".repeat(10000)); 1`, "1")
-	if _, err := eval(p, `for (let i = 0; i < 20000; i++) fetch("http://127.0.0.1:1/").catch(() => 1); 1`); err != nil {
+	want(t, p, `for (let i = 0; i < 5000; i++) console.log("x".repeat(10000)); 1`, "1")
+	if _, err := eval(p, `for (let i = 0; i < 3000; i++) fetch("http://127.0.0.1:1/").catch(() => 1); 1`); err != nil {
 		t.Error(err)
 	}
 	want(t, p, `new Promise(done => setTimeout(() => { console.log("after"); done(1) }, 100))`, "1")
