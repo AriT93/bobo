@@ -23,7 +23,7 @@ import (
 const Program = "bobo-engine"
 
 // ErrNotFound means that bobo-engine is not installed.
-var ErrNotFound = errors.New("install bobo-engine of the same version next to bobo or on PATH")
+var ErrNotFound = errors.New("install the bobo-engine package matching your bobo version, or put the matching binary next to bobo or on PATH")
 
 // ErrStopped means that bobo-engine has ended.
 var ErrStopped = errors.New("bobo-engine stopped")

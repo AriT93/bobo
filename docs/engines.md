@@ -28,8 +28,9 @@ engine = "http"
 
 ## Experimental bobo engine
 
-Build both programs from the same revision and put them in the same directory
-or on PATH. Try `bobo -engine bobo -dump https://example.com/` or set
+Install the [bobo-engine package](install.md) of the same version as bobo.
+Linux and macOS have a sandbox for page processes. Windows lacks one, so
+there is no Windows helper. Try `bobo -engine bobo -dump https://example.com/` or set
 `engine = "bobo"` in `[general]`. Each page runs in a separate sandboxed
 process. The broker handles requests, cookies and local access checks.
 See [the process design](../engine/broker/README.md).

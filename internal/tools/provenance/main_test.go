@@ -15,7 +15,7 @@ const testCommit = "0123456789abcdef0123456789abcdef01234567"
 func TestGenerate(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "bobo-1.2.3.intoto.jsonl")
-	for _, name := range []string{"z.tar.gz", "a.cdx.json", checksums, checksums + ".sig", filepath.Base(out)} {
+	for _, name := range []string{"z.tar.gz", "a.cdx.json", "bobo-engine-1.2.3.pkg", checksums, checksums + ".sig", filepath.Base(out)} {
 		writeFile(t, filepath.Join(dir, name), "abc")
 	}
 	b := testBuild()
@@ -62,7 +62,7 @@ func TestGenerate(t *testing.T) {
 	if got.Type != "https://in-toto.io/Statement/v1" || got.PredicateType != "https://slsa.dev/provenance/v1" {
 		t.Fatalf("unexpected statement: %s", data)
 	}
-	if len(got.Subject) != 2 || got.Subject[0].Name != "a.cdx.json" || got.Subject[1].Name != "z.tar.gz" {
+	if len(got.Subject) != 3 || got.Subject[0].Name != "a.cdx.json" || got.Subject[1].Name != "bobo-engine-1.2.3.pkg" || got.Subject[2].Name != "z.tar.gz" {
 		t.Fatalf("unexpected subject inventory or ordering: %+v", got.Subject)
 	}
 	for _, subject := range got.Subject {
