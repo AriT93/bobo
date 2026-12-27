@@ -408,7 +408,7 @@ func TestNesting(t *testing.T) {
 				t.Fatal(err)
 			}
 			l := v.newLayouter()
-			if err := v.guard(func() { l.layoutRoot(v.tree.root); l.place(v.tree.root) }); err != nil {
+			if err := v.guard(&l.work, func() { l.layoutRoot(v.tree.root); l.place(v.tree.root) }); err != nil {
 				t.Fatalf("%s at %d: %v", c.open, depth, err)
 			}
 			return l.n
@@ -439,7 +439,7 @@ func TestLargeFlatPages(t *testing.T) {
 				t.Fatal(err)
 			}
 			l := v.newLayouter()
-			if err := v.guard(func() { l.layoutRoot(v.tree.root); l.place(v.tree.root) }); err != nil {
+			if err := v.guard(&l.work, func() { l.layoutRoot(v.tree.root); l.place(v.tree.root) }); err != nil {
 				t.Fatalf("%s: %v", name, err)
 			}
 			return l.n
@@ -476,6 +476,25 @@ func TestLimitsAndCancel(t *testing.T) {
 	cancel = false
 	if r, err := v.BoundingClientRect(body); err != nil || r.H == 0 {
 		t.Errorf("after cancel: %v %v", r, err)
+	}
+}
+
+// Matching selectors counts as work, so that it can be stopped too.
+func TestSelectorWork(t *testing.T) {
+	page := strings.Repeat("<div><i>x</i></div>", 1000)
+	var css strings.Builder
+	for i := range 300 {
+		fmt.Fprintf(&css, ":has(.a%d ~ .b%d){color:red}", i, i)
+	}
+	for _, c := range []struct {
+		css  string
+		want error
+	}{{"", nil}, {css.String(), ErrTooMuchWork}} {
+		doc := parse(t, "<style>"+c.css+"</style>"+page)
+		v := NewView(doc, Options{MaxWork: 100_000})
+		if _, err := v.InnerText(byTag(doc, "body")); !errors.Is(err, c.want) {
+			t.Errorf("%d bytes of rules: %v, want %v", len(c.css), err, c.want)
+		}
 	}
 }
 

@@ -350,7 +350,7 @@ func (v *View) InnerText(el *dom.Node) (string, error) {
 	}
 	l := v.newLayouter()
 	c := &collector{l: l, target: el, root: el.Root()}
-	err = v.guard(func() {
+	err = v.guard(&l.work, func() {
 		// The block container that holds the element.
 		container := func(b *box) *box {
 			for b.parent != nil && (b.kind == kInline || b.el == nil) {

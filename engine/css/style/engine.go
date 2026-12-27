@@ -160,6 +160,10 @@ func (e *Engine) Style(el selector.Element) *Computed {
 	return parent
 }
 
+// SetCheck sets a function that is called regularly while selectors are
+// matched. It may panic to stop. Call Invalidate then.
+func (e *Engine) SetCheck(f func()) { e.matcher.Check = f }
+
 // HasContent reports whether any rule that applies to the pseudo-element
 // declares content. Without one, ::before and ::after make no box, and the
 // caller can skip computing their style.

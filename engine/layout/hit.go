@@ -125,7 +125,7 @@ func (v *View) displayList() ([]target, error) {
 		return v.hits, nil
 	}
 	p := &painter{v.newLayouter()}
-	err := v.guard(func() { v.hits = p.context(v.tree.root, 0) })
+	err := v.guard(&p.l.work, func() { v.hits = p.context(v.tree.root, 0) })
 	return v.hits, err
 }
 
