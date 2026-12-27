@@ -33,15 +33,6 @@ html/syntax/charset/xhr.html
 html/syntax/parsing-html-fragments/fragment-parse-form-owner-001.html: parser-assigned form owner in a document parse
 html/syntax/parsing-html-fragments/fragment-parse-form-owner-001.html: parser-assigned form owner in a fragment parse, connected context
 html/syntax/parsing-html-fragments/fragment-parse-form-owner-001.html: parser-assigned form owner in a fragment parse, disconnected context
-html/syntax/parsing-html-fragments/the-input-byte-stream-001.html: The character encoding of a page can be set using the HTTP header charset declaration.
-html/syntax/parsing-html-fragments/the-input-byte-stream-007.html: The character encoding of the page can be set by a meta element with http-equiv and content attributes.
-html/syntax/parsing-html-fragments/the-input-byte-stream-009.html: The character encoding of the page can be set by a meta element with charset attribute.
-html/syntax/parsing-html-fragments/the-input-byte-stream-016.html: The HTTP header has a higher precedence than an encoding declaration in a meta content attribute.
-html/syntax/parsing-html-fragments/the-input-byte-stream-018.html: The HTTP header has a higher precedence than an encoding declaration in a meta charset attribute.
-html/syntax/parsing-html-fragments/the-input-byte-stream-030.html: An encoding declaration in a meta charset attribute has a higher precedence than a following encoding declaration in a meta charset attribute.
-html/syntax/parsing-html-fragments/the-input-byte-stream-034.html: A character encoding set in the HTTP header has lower precedence than the UTF-8 signature.
-html/syntax/parsing-html-fragments/the-input-byte-stream-037.html: A page with a UTF-8 BOM will be recognized as UTF-8 even if the meta content attribute declares a different encoding.
-html/syntax/parsing-html-fragments/the-input-byte-stream-038.html: A page with a UTF-8 BOM will be recognized as UTF-8 even if the meta charset attribute declares a different encoding.
 html/syntax/parsing/DOMContentLoaded-defer-task-order.tentative.html
 html/syntax/parsing/DOMContentLoaded-defer-task-order.tentative.html: DOMContentLoaded fires before a task queued from a defer script
 html/syntax/parsing/DOMContentLoaded-defer.html: The end: DOMContentLoaded and defer scripts

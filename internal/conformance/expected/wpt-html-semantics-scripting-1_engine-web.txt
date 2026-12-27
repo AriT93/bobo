@@ -68,18 +68,6 @@ html/semantics/scripting-1/the-script-element/execution-timing/084.html
 html/semantics/scripting-1/the-script-element/execution-timing/094.html: scheduler: parser-created defer script after document load
 html/semantics/scripting-1/the-script-element/execution-timing/099.html: scheduler: defer adding iframe containing script
 html/semantics/scripting-1/the-script-element/execution-timing/101.html: scheduler: defer script after initial onload event
-html/semantics/scripting-1/the-script-element/execution-timing/106-defer-import.html: scheduler: stylesheets blocking defer scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-defer-noimport.html: scheduler: stylesheets blocking defer scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-external-import.html: scheduler: stylesheets blocking external parser-blocking scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-external-module-import.html: scheduler: stylesheets blocking external module scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-external-module-noimport.html: scheduler: stylesheets blocking external module scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-external-noimport.html: scheduler: stylesheets blocking external parser-blocking scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-import-xhtml.xhtml: Stylesheet in XHTML HEAD with @import blocking scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-import.html: scheduler: stylesheets blocking scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-module-import.html: scheduler: stylesheets blocking module scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-module-noimport.html: scheduler: stylesheets blocking module scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-noimport-xhtml.xhtml: Stylesheet in XHTML HEAD blocking scripts
-html/semantics/scripting-1/the-script-element/execution-timing/106-noimport.html: scheduler: stylesheets blocking scripts
 html/semantics/scripting-1/the-script-element/execution-timing/108.html: scheduler: javascript URL in iframe
 html/semantics/scripting-1/the-script-element/execution-timing/109.html: scheduler: javascript URL in iframe, src set via DOM
 html/semantics/scripting-1/the-script-element/execution-timing/120.html: scheduler: script created without a window
@@ -87,10 +75,6 @@ html/semantics/scripting-1/the-script-element/execution-timing/128.html: schedul
 html/semantics/scripting-1/the-script-element/execution-timing/136.html: scheduler: DOM added external SVG script, force-async?
 html/semantics/scripting-1/the-script-element/execution-timing/144.html: scheduler: SVG inline script changing the type attribute
 html/semantics/scripting-1/the-script-element/execution-timing/146-href.html: scheduler: SVG script adding src attribute
-html/semantics/scripting-1/the-script-element/execution-timing/150-import-xhtml.xhtml: Stylesheet in XHTML BODY with @import blocking scripts
-html/semantics/scripting-1/the-script-element/execution-timing/150-import.html: Stylesheet in BODY with @import blocking scripts
-html/semantics/scripting-1/the-script-element/execution-timing/150-noimport-xhtml.xhtml: Stylesheet in XHTML BODY blocking scripts
-html/semantics/scripting-1/the-script-element/execution-timing/150-noimport.html: Stylesheet in BODY blocking scripts
 html/semantics/scripting-1/the-script-element/import-attributes/dynamic-import-with-attributes-argument.any.js: Dynamic import with an unsupported import attribute should fail
 html/semantics/scripting-1/the-script-element/import-attributes/invalid-import-errors-order.html: Test that the errors order for invalid import declarations is specifier, then attribute key, and then type attribute value.
 html/semantics/scripting-1/the-script-element/import-attributes/unsupported-attribute.html: Test that invalid module attribute leads to SyntaxError on window.
@@ -350,17 +334,8 @@ html/semantics/scripting-1/the-script-element/module/load-error-events.html: src
 html/semantics/scripting-1/the-script-element/module/load-error-events.html: src, 200, parser-inserted, no defer, async
 html/semantics/scripting-1/the-script-element/module/module-import-referrer-base-url.html
 html/semantics/scripting-1/the-script-element/module/module-import-referrer.html
-html/semantics/scripting-1/the-script-element/module/modulepreload-cross-origin-referrerpolicy.sub.html
-html/semantics/scripting-1/the-script-element/module/modulepreload-cross-origin-referrerpolicy.sub.html: Cross-origin modulepreload with default referrer policy should load
-html/semantics/scripting-1/the-script-element/module/modulepreload-cross-origin-referrerpolicy.sub.html: Cross-origin modulepreload with no-referrer policy should load
-html/semantics/scripting-1/the-script-element/module/modulepreload-cross-origin-referrerpolicy.sub.html: Cross-origin modulepreload with origin policy should load
-html/semantics/scripting-1/the-script-element/module/modulepreload-cross-origin-referrerpolicy.sub.html: Cross-origin modulepreload with same-origin policy should load
-html/semantics/scripting-1/the-script-element/module/modulepreload-cross-origin-referrerpolicy.sub.html: Cross-origin modulepreload with strict-origin policy should load
-html/semantics/scripting-1/the-script-element/module/modulepreload-cross-origin-referrerpolicy.sub.html: Cross-origin modulepreload with strict-origin-when-cross-origin policy should load
-html/semantics/scripting-1/the-script-element/module/modulepreload-cross-origin-referrerpolicy.sub.html: Cross-origin modulepreload with unsafe-url policy should load
 html/semantics/scripting-1/the-script-element/module/modulepreload-inline-referrerpolicy.html: Inline modulepreload elements should respect the referrerpolicy attribute
 html/semantics/scripting-1/the-script-element/module/modulepreload-referrer-check.html: Modulepreload should send a referrer header
-html/semantics/scripting-1/the-script-element/module/modulepreload-referrerpolicy.html
 html/semantics/scripting-1/the-script-element/module/modulepreload-referrerpolicy.html: Modulepreload should use default referrer policy
 html/semantics/scripting-1/the-script-element/module/modulepreload-referrerpolicy.html: Modulepreload with no-referrer policy should not send referrer
 html/semantics/scripting-1/the-script-element/module/modulepreload-referrerpolicy.html: Modulepreload with origin policy should send origin-only referrer

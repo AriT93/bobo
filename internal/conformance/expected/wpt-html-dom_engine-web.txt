@@ -1306,7 +1306,6 @@ html/dom/elements/global-attributes/the-lang-attribute-003.html: The browser wil
 html/dom/elements/global-attributes/the-lang-attribute-004.html: The browser will recognize a language declared in a meta element in the head using http-equiv='Content-Language' content='..' (with a single language tag value), when there is no other language declaration inside the document.
 html/dom/elements/global-attributes/the-lang-attribute-006.html: If there is a conflict between the language declarations in the HTTP header and the Content-Language meta element, the UA will recognize the language declared in the meta element.
 html/dom/elements/global-attributes/the-lang-attribute-011.html: If there are multiple Content-Language HTTP headers, the UA will recognize the language declared in the first header.
-html/dom/elements/images/bypass-cache-revalidation.html
 html/dom/elements/images/bypass-cache-revalidation.html: Images can bypass no-cache
 html/dom/elements/the-innertext-and-outertext-properties/getter.html: ::first-letter styles applied ("<div class='first-letter-uppercase' style='width:0'>abc def")
 html/dom/elements/the-innertext-and-outertext-properties/getter.html: ::first-line styles applied ("<div class='first-line-uppercase' style='width:0'>abc def")
@@ -1489,28 +1488,15 @@ html/dom/render-blocking/parser-inserted-async-script.html: Rendering is blocked
 html/dom/render-blocking/parser-inserted-defer-script.html: Rendering is blocked before render-blocking resources are loaded
 html/dom/render-blocking/parser-inserted-inline-module-with-import.html: Parser-inserted module script elements with "blocking=render" are render-blocking
 html/dom/render-blocking/parser-inserted-module-script.html: Rendering is blocked before render-blocking resources are loaded
-html/dom/render-blocking/parser-inserted-style-element.html: Render-blocking stylesheet is applied
 html/dom/render-blocking/parser-inserted-style-element.html: Rendering is blocked before render-blocking resources are loaded
-html/dom/render-blocking/parser-inserted-stylesheet-link.html: Render-blocking stylesheet is applied
 html/dom/render-blocking/parser-inserted-stylesheet-link.html: Rendering is blocked before render-blocking resources are loaded
 html/dom/render-blocking/remove-attr-script-keeps-blocking.html: Rendering is blocked before render-blocking resources are loaded
-html/dom/render-blocking/remove-attr-style-keeps-blocking.html: Render-blocking stylesheet is applied
 html/dom/render-blocking/remove-attr-style-keeps-blocking.html: Rendering is blocked before render-blocking resources are loaded
-html/dom/render-blocking/remove-attr-stylesheet-link-keeps-blocking.html: Render-blocking stylesheet is applied
 html/dom/render-blocking/remove-attr-stylesheet-link-keeps-blocking.html: Rendering is blocked before render-blocking resources are loaded
-html/dom/render-blocking/remove-attr-unblocks-rendering.optional.html
-html/dom/render-blocking/remove-attr-unblocks-rendering.optional.html: Loading of script-inserted inline style should eventually succeed
-html/dom/render-blocking/remove-attr-unblocks-rendering.optional.html: Loading of script-inserted module script should eventually succeed
-html/dom/render-blocking/remove-attr-unblocks-rendering.optional.html: Loading of script-inserted script should eventually succeed
-html/dom/render-blocking/remove-attr-unblocks-rendering.optional.html: Loading of script-inserted stylesheet link should eventually succeed
 html/dom/render-blocking/script-inserted-inline-module-with-import.html: Script-inserted module script elements with "blocking=render" are render-blocking
 html/dom/render-blocking/script-inserted-module-script.html: Rendering is blocked before render-blocking resources are loaded
 html/dom/render-blocking/script-inserted-script.html: Rendering is blocked before render-blocking resources are loaded
-html/dom/render-blocking/script-inserted-style-element.html
-html/dom/render-blocking/script-inserted-style-element.html: Render-blocking stylesheet is applied
 html/dom/render-blocking/script-inserted-style-element.html: Rendering is blocked before render-blocking resources are loaded
-html/dom/render-blocking/script-inserted-stylesheet-link.html
-html/dom/render-blocking/script-inserted-stylesheet-link.html: Render-blocking stylesheet is applied
 html/dom/render-blocking/script-inserted-stylesheet-link.html: Rendering is blocked before render-blocking resources are loaded
 html/dom/render-blocking/stylesheet-link-href-change-keeps-blocking.html: The stylesheet with the new href applies in the first rendering update
 html/dom/self-origin.sub.html

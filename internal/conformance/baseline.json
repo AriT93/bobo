@@ -74,7 +74,7 @@
   {
     "suite": "wpt-dom-nodes/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 9351,
+    "passed": 9354,
     "total": 11510
   },
   {
@@ -116,19 +116,19 @@
   {
     "suite": "wpt-html-dom/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 63381,
+    "passed": 63395,
     "total": 64920
   },
   {
     "suite": "wpt-html-semantics-scripting-1/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 3014,
+    "passed": 3039,
     "total": 4486
   },
   {
     "suite": "wpt-html-syntax/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 3306,
+    "passed": 3315,
     "total": 3602
   },
   {

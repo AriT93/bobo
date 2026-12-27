@@ -1487,9 +1487,6 @@ dom/nodes/moveBefore/slotchange-events.html: Moving a slot runs the assign slott
 dom/nodes/moveBefore/slotchange-events.html: Moving a slottable into and out out of a custom element fires 'slotchange' event
 dom/nodes/moveBefore/slotchange-events.html: Moving default content into a slot fires 'slotchange' event
 dom/nodes/moveBefore/slotchange-events.html: Moving default content out of a slot fires 'slotchange' event
-dom/nodes/moveBefore/stylesheet-cascade-order.html
-dom/nodes/moveBefore/stylesheet-cascade-order.html: Moving loaded link stylesheets updates their cascade order
-dom/nodes/moveBefore/stylesheet-no-refetch.html
 dom/nodes/moveBefore/stylesheet-no-refetch.html: Moving a loaded link stylesheet preserves its resource
 dom/nodes/moveBefore/throws-exception.html: moveBefore() on a cross-document target node
 dom/nodes/node-creation-realm.html: DOMImplementation.createDocument() creates the document in the target realm
