@@ -1,6 +1,9 @@
 package dom
 
-import "slices"
+import (
+	"slices"
+	"weak"
+)
 
 type MutationType string
 
@@ -27,9 +30,14 @@ type registration struct {
 	options  ObserveOptions
 	source   *Node
 }
+
+// MutationObserver collects records until the host takes or delivers them.
 type MutationObserver struct {
-	Callback  func([]MutationRecord)
-	nodes     []*Node
+	Callback func([]MutationRecord)
+	// Pending is called when the observer gets its first record, in the order
+	// the observers should be delivered. It must not change the tree.
+	Pending   func()
+	nodes     []weak.Pointer[Node]
 	records   []MutationRecord
 	transient []*Node
 }
@@ -55,7 +63,7 @@ func (o *MutationObserver) Observe(n *Node, opt ObserveOptions) error {
 	if d := n.Document(); d != nil {
 		d.hasObservers = true
 	}
-	o.nodes = append(o.nodes, n)
+	o.nodes = addWeak(o.nodes, n)
 	n.observers = append(n.observers, registration{observer: o, options: opt})
 	return nil
 }
@@ -69,8 +77,10 @@ func (o *MutationObserver) clearTransient(source *Node) {
 }
 func (o *MutationObserver) Disconnect() {
 	o.clearTransient(nil)
-	for _, n := range o.nodes {
-		n.observers = slices.DeleteFunc(n.observers, func(r registration) bool { return r.observer == o })
+	for _, p := range o.nodes {
+		if n := p.Value(); n != nil {
+			n.observers = slices.DeleteFunc(n.observers, func(r registration) bool { return r.observer == o })
+		}
 	}
 	o.nodes = nil
 	o.records = nil
@@ -88,7 +98,8 @@ func (n *Node) queue(record MutationRecord) {
 		return
 	}
 	record.Target = n
-	var interested map[*MutationObserver]bool
+	var interested map[*MutationObserver]bool // and whether it wants old values
+	var order []*MutationObserver
 	for v := n; v != nil; v = v.Parent {
 		for _, r := range v.observers {
 			opt := r.options
@@ -115,17 +126,24 @@ func (n *Node) queue(record MutationRecord) {
 			if interested == nil {
 				interested = make(map[*MutationObserver]bool)
 			}
-			interested[r.observer] = old || interested[r.observer]
+			wanted, ok := interested[r.observer]
+			if !ok {
+				order = append(order, r.observer)
+			}
+			interested[r.observer] = old || wanted
 		}
 	}
-	for o, old := range interested {
+	for _, o := range order {
 		rec := record
-		if !old {
+		if !interested[o] {
 			rec.OldValue = nil
 		}
 		rec.Added = slices.Clone(record.Added)
 		rec.Removed = slices.Clone(record.Removed)
 		o.records = append(o.records, rec)
+		if len(o.records) == 1 && o.Pending != nil {
+			o.Pending()
+		}
 	}
 }
 func (n *Node) observeRemoval(c *Node) {
@@ -136,6 +154,10 @@ func (n *Node) observeRemoval(c *Node) {
 			}
 			if r.source == nil {
 				r.source = v
+			}
+			// One registration for each source is enough, however often c moves.
+			if slices.ContainsFunc(c.observers, func(o registration) bool { return o.observer == r.observer && o.source == r.source }) {
+				continue
 			}
 			c.observers = append(c.observers, r)
 			r.observer.transient = append(r.observer.transient, c)

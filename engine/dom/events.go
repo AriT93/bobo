@@ -19,20 +19,25 @@ func (n *Node) DispatchEvent(e *Event) (bool, error) {
 			e.Target = nil
 		}
 	}()
-	target := n
-	for v := n; v != nil; v = v.Parent {
+	root, target := n.Root(), n
+	for v := n; v != nil; {
 		e.path = append(e.path, eventTarget{v, target})
-		if v.Type == ShadowRootNode {
-			if !e.Composed {
-				break
-			}
-			target = v.Host
-			v = target
-			if v == nil {
-				break
-			}
-			e.path = append(e.path, eventTarget{v, target})
+		next := v.assignedSlot()
+		if next == nil {
+			next = v.Parent
 		}
+		if v.Type == ShadowRootNode {
+			// An event that is not composed stops at the root of its target's tree.
+			if !e.Composed && v == root {
+				break
+			}
+			next = v.Host
+			// Outside a shadow tree, its host stands for what was in it.
+			if target.Root() == v {
+				target = next
+			}
+		}
+		v = next
 	}
 	for i := len(e.path) - 1; i >= 0; i-- {
 		e.invoke(e.path[i], true)

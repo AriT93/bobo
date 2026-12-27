@@ -337,7 +337,8 @@ func TestTrace(t *testing.T) {
 	}
 	observer := &MutationObserver{}
 	observer.Observe(host, ObserveOptions{ChildList: true})
-	if !traced(host).kept[observer] || !traced(observer).kept[doc] {
+	// The node keeps its observer, not the other way round.
+	if !traced(host).kept[observer] || len(traced(observer).kept) != 0 {
 		t.Error("observer edges")
 	}
 	gone := add(t, host, "i")

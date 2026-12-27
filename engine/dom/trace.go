@@ -58,26 +58,22 @@ func (e *Event) TraceJS(t Trace) {
 		t.Keep(v.target.traceRoot())
 	}
 }
+
+// TraceJS keeps what the pending records name. An observer does not keep the
+// nodes it watches: they keep it.
 func (o *MutationObserver) TraceJS(t Trace) {
-	for _, r := range o.records {
-		t.Keep(r.Target.traceRoot())
-		for _, v := range r.Added {
-			t.Keep(v.traceRoot())
-		}
-		for _, v := range r.Removed {
-			t.Keep(v.traceRoot())
-		}
-		if r.PreviousSibling != nil {
-			t.Keep(r.PreviousSibling.traceRoot())
-		}
-		if r.NextSibling != nil {
-			t.Keep(r.NextSibling.traceRoot())
-		}
+	for i := range o.records {
+		o.records[i].TraceJS(t)
 	}
-	for _, v := range o.nodes {
-		t.Keep(v.traceRoot())
-	}
-	for _, v := range o.transient {
-		t.Keep(v.traceRoot())
+}
+
+// TraceJS keeps the trees of the nodes in the record.
+func (r *MutationRecord) TraceJS(t Trace) {
+	for _, list := range [][]*Node{{r.Target, r.PreviousSibling, r.NextSibling}, r.Added, r.Removed} {
+		for _, v := range list {
+			if v != nil {
+				t.Keep(v.traceRoot())
+			}
+		}
 	}
 }

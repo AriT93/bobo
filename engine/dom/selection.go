@@ -25,21 +25,28 @@ func (r *Range) SelectNodeContents(n *Node) error {
 	return nil
 }
 func (r *Range) CommonAncestorContainer() *Node {
-	n := r.start.Container
-	for !n.Contains(r.end.Container) {
-		n = n.Parent
-	}
-	return n
+	return commonAncestor(r.start.Container, r.end.Container)
 }
 func (r *Range) CloneRange() *Range { v := &Range{}; v.update(r.start, r.end); return v }
+
+// String returns the text in the range.
 func (r *Range) String() string {
-	root := r.CommonAncestorContainer()
-	var b strings.Builder
-	for n := root; n != nil; n = n.Next(root) {
-		if n.Type != TextNode && n.Type != CDATASectionNode {
-			continue
+	// Walk from the first node at or after the start to the first past the end.
+	first := r.start.Container
+	if !first.characterData() {
+		if first = first.child(r.start.Offset); first == nil {
+			first = r.start.Container.after(nil)
 		}
-		if !r.start.before(Boundary{n, n.Length()}) || !(Boundary{n, 0}).before(r.end) {
+	}
+	stop := r.end.Container
+	if stop.characterData() {
+		stop = stop.Next(nil)
+	} else if stop = stop.child(r.end.Offset); stop == nil {
+		stop = r.end.Container.after(nil)
+	}
+	var b strings.Builder
+	for n := first; n != nil && n != stop; n = n.Next(nil) {
+		if n.Type != TextNode && n.Type != CDATASectionNode {
 			continue
 		}
 		start, end := 0, n.Length()

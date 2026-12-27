@@ -42,6 +42,54 @@ const (
 	DocumentFragmentNode
 	ShadowRootNode
 )
+
+// NodeType is the DOM's nodeType number. Kind counts differently, and keeps
+// shadow roots apart from other fragments.
+func (n *Node) NodeType() uint16 {
+	return [...]uint16{ElementNode: 1, AttributeNode: 2, TextNode: 3, CDATASectionNode: 4, ProcessingInstructionNode: 7,
+		CommentNode: 8, DocumentNode: 9, DoctypeNode: 10, DocumentFragmentNode: 11, ShadowRootNode: 11}[n.Type]
+}
+
+// commonAncestor returns the closest inclusive ancestor of both, or nil.
+func commonAncestor(a, b *Node) *Node {
+	depth := func(n *Node) (d int) {
+		for ; n != nil; n = n.Parent {
+			d++
+		}
+		return d
+	}
+	da, db := depth(a), depth(b)
+	for ; da > db; da-- {
+		a = a.Parent
+	}
+	for ; db > da; db-- {
+		b = b.Parent
+	}
+	for a != b {
+		a, b = a.Parent, b.Parent
+	}
+	return a
+}
+
+func (n *Node) child(i int) *Node {
+	c := n.FirstChild
+	for ; c != nil && i > 0; i-- {
+		c = c.NextSibling
+	}
+	return c
+}
+
+// addWeak appends to a list of views, dropping dead ones as it grows.
+func addWeak[T any](s []weak.Pointer[T], v *T) []weak.Pointer[T] {
+	if len(s) == cap(s) {
+		s = slices.DeleteFunc(s, func(p weak.Pointer[T]) bool { return p.Value() == nil })
+		if len(s) > cap(s)/2 {
+			s = slices.Grow(s, len(s)+1)
+		}
+	}
+	return append(s, weak.Make(v))
+}
+
 const (
 	HTML   = "http://www.w3.org/1999/xhtml"
 	SVG    = "http://www.w3.org/2000/svg"
@@ -485,6 +533,10 @@ func (n *Node) AdoptNode(c *Node) error {
 	if c.Type == ShadowRootNode {
 		return HierarchyRequestError
 	}
+	// The contents of a template stay with it.
+	if c.Type == DocumentFragmentNode && c.Host != nil {
+		return nil
+	}
 	if c.OwnerElement != nil {
 		c.OwnerElement.RemoveAttributeNS(c.NamespaceURI, c.Data)
 	}
@@ -521,37 +573,58 @@ func (n *Node) adopt(doc *Document) {
 	}
 }
 
+// CloneNode copies the node, with its children if deep. The clone of a
+// document is a new document that owns the copies. A clonable shadow root is
+// always copied whole.
 func (n *Node) CloneNode(deep bool) (*Node, error) {
 	if n.Type == ShadowRootNode {
 		return nil, NotSupportedError
 	}
-	clone := func(v *Node) *Node {
-		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, OwnerDocument: v.OwnerDocument}
+	clone := func(v, owner *Node) *Node {
+		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, OwnerDocument: owner}
 	}
-	root := clone(n)
-	type pair struct{ src, dst *Node }
-	stack := []pair{{n, root}}
+	root := clone(n, n.OwnerDocument)
+	type job struct {
+		src, dst *Node
+		deep     bool
+	}
+	stack := []job{{n, root, deep}}
 	for len(stack) > 0 {
-		p := stack[len(stack)-1]
+		j := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		if p.src.Content != nil {
-			p.dst.SetContents(clone(p.src.Content))
-			stack = append(stack, pair{p.src.Content, p.dst.Content})
+		owner := j.dst.Document()
+		if j.src.Content != nil {
+			content := clone(j.src.Content, owner)
+			j.dst.SetContents(content)
+			stack = append(stack, job{j.src.Content, content, j.deep})
 		}
-		if s := p.src.Shadow; s != nil && s.Clonable {
-			p.dst.Shadow = clone(s)
-			p.dst.Shadow.Host = p.dst
-			stack = append(stack, pair{s, p.dst.Shadow})
+		if s := j.src.Shadow; s != nil && s.Clonable {
+			shadow := clone(s, owner)
+			shadow.Host, j.dst.Shadow = j.dst, shadow
+			stack = append(stack, job{s, shadow, true})
 		}
-		if deep {
-			for c := p.src.FirstChild; c != nil; c = c.NextSibling {
-				v := clone(c)
-				p.dst.AppendChild(v)
-				stack = append(stack, pair{c, v})
+		if j.deep {
+			for c := j.src.FirstChild; c != nil; c = c.NextSibling {
+				v := clone(c, owner)
+				j.dst.AppendChild(v)
+				stack = append(stack, job{c, v, true})
 			}
 		}
 	}
 	return root, nil
+}
+
+// ImportNode copies a node of another document into this one.
+func (n *Node) ImportNode(v *Node, deep bool) (*Node, error) {
+	if v.Type == DocumentNode || v.Type == ShadowRootNode {
+		return nil, NotSupportedError
+	}
+	c, err := v.CloneNode(deep)
+	if err != nil {
+		return nil, err
+	}
+	c.adopt(n.Document())
+	return c, nil
 }
 
 func (n *Node) TextContent() string {

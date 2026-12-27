@@ -32,23 +32,28 @@ func (e *Event) PreventDefault() {
 	}
 }
 func (e *Event) DefaultPrevented() bool { return e.canceled }
+
+// ComposedPath returns the nodes the event visits, without those in closed
+// shadow trees that the current target is outside of.
 func (e *Event) ComposedPath() []*Node {
 	var path []*Node
+	seen := map[*Node]bool{} // closed shadow roots, and whether they show
+	shows := func(root *Node) bool {
+		if v, ok := seen[root]; ok {
+			return v
+		}
+		v := false
+		for c := e.CurrentTarget; c != nil && !v; c = c.Root().Host {
+			v = root.Contains(c)
+		}
+		seen[root] = v
+		return v
+	}
 	for _, entry := range e.path {
 		visible := true
-		for v := entry.node; v != nil; v = v.Root().Host {
-			root := v.Root()
-			if root.ShadowMode == "closed" && !root.Contains(e.CurrentTarget) {
-				visible = false
-				for c := e.CurrentTarget; c != nil; c = c.Root().Host {
-					if root.Contains(c) {
-						visible = true
-						break
-					}
-				}
-				if !visible {
-					break
-				}
+		for v := entry.node; v != nil && visible; v = v.Root().Host {
+			if root := v.Root(); root.ShadowMode == "closed" {
+				visible = shows(root)
 			}
 		}
 		if visible {

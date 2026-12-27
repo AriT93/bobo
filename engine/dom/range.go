@@ -79,7 +79,7 @@ func (r *Range) update(start, end Boundary) {
 			if d := n.Document(); d != nil {
 				d.hasRanges = true
 			}
-			n.ranges = append(n.ranges, weak.Make(r))
+			n.ranges = addWeak(n.ranges, r)
 			old = append(old, n)
 		}
 	}
@@ -228,7 +228,14 @@ func (n *Node) SplitText(offset int) (*Text, error) {
 			}
 			return b
 		})
-		p.shift(n.index(), 1)
+		// A boundary just after n now comes after the new node too.
+		index := n.index()
+		p.updateRanges(func(b Boundary) Boundary {
+			if b.Container == p && b.Offset == index+1 {
+				b.Offset++
+			}
+			return b
+		})
 	}
 	n.ReplaceData(offset, length-offset, "")
 	return tail, nil

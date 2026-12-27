@@ -1,7 +1,5 @@
 package dom
 
-import "weak"
-
 type FilterResult uint8
 
 const (
@@ -20,7 +18,7 @@ type traversal struct {
 }
 
 func (t *traversal) test(n *Node) FilterResult {
-	if t.show&(1<<(n.Type-1)) == 0 {
+	if t.show&(1<<(n.NodeType()-1)) == 0 {
 		return Skip
 	}
 	if t.filter == nil {
@@ -58,7 +56,7 @@ func NewNodeIterator(root *Node, show uint32, filter Filter) *NodeIterator {
 	if d := root.Document(); d != nil {
 		d.hasIterators = true
 	}
-	root.iterators = append(root.iterators, weak.Make(it))
+	root.iterators = addWeak(root.iterators, it)
 	return it
 }
 func (it *NodeIterator) removing(n *Node) {
