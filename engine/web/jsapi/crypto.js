@@ -168,7 +168,7 @@
 
 	const generateKey = (alg, extractable, usages) => {
 		const a = algorithm(alg), name = a.name
-		usages = [...usages].map(String)
+		usages = [...new Set([...usages].map(String))]
 		if (isRSA(name) || isEC(name)) {
 			let out, pkcs8, spki
 			if (isRSA(name)) {
