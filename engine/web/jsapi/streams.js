@@ -1507,8 +1507,20 @@
 		is: v => readables.has(v),
 		locked: s => locked(of(readables, s)),
 		disturbed: s => of(readables, s).disturbed,
-		// consume marks a stream as used up, as reading it all would.
-		consume: s => { of(readables, s).disturbed = true },
+		// consume marks a stream as used up, as reading it all would: disturbed
+		// and locked.
+		consume: s => {
+			const state = of(readables, s)
+			state.disturbed = true
+			if (!locked(state)) initReader(state, false)
+		},
+		// proxy gives a new stream with the chunks of one, which is used up.
+		proxy: stream => {
+			const through = new TransformStream
+			const [readable, writable] = [of(transforms, through).readable.self, of(transforms, through).writable.self]
+			quiet(pipe(of(readables, stream), of(writables, writable), {}))
+			return readable
+		},
 		error: (s, e) => {
 			const c = of(readables, s).controller
 			if (c.bytes) byteError(c, e)

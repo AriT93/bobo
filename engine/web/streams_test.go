@@ -66,3 +66,17 @@ func TestStreams(t *testing.T) {
 		}
 	}
 }
+
+func TestBodyReuse(t *testing.T) {
+	p := open(t, nil, "<p>", options_{})
+	got := p.await(`const r = new Response("a"); await r.text()
+		const out = []
+		try { r.body.getReader() } catch (e) { out.push(e.name) }
+		const q = new Request("/", {method: "POST", body: new Response("bc").body, duplex: "half"})
+		const moved = new Request(q.clone())
+		out.push(await moved.text(), await q.text())
+		return out.join()`)
+	if got != "TypeError,bc,bc" {
+		t.Errorf("got %q", got)
+	}
+}
