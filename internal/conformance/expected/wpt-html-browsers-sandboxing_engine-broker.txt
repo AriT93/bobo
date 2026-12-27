@@ -1,0 +1,3 @@
+html/browsers/sandboxing/sandbox-document-open.html: document.open()
+html/browsers/sandboxing/sandbox-document-open.html: other_document.open()
+html/browsers/sandboxing/sandbox-window-open-srcdoc.html: popup is isolated from an isolated iframe

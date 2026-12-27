@@ -1,0 +1,93 @@
+dom/abort/abort-signal-timeout.html: Signal returned by AbortSignal.timeout() is not aborted after frame detach
+dom/events/Event-dispatch-throwing-multiple-globals.html: exception thrown in event listener function should result in error event on listener's global
+dom/events/Event-dispatch-throwing-multiple-globals.html: exception thrown in event listener interface object should result in error event on listener's global
+dom/events/EventListener-handleEvent-cross-realm.html: EventListener is cross-realm callable revoked Proxy
+dom/events/EventListener-handleEvent-cross-realm.html: EventListener is cross-realm non-callable revoked Proxy
+dom/events/EventListener-handleEvent-cross-realm.html: EventListener is cross-realm plain object with non-callable 'handleEvent' property
+dom/events/EventListener-handleEvent-cross-realm.html: EventListener is cross-realm plain object with revoked Proxy as 'handleEvent' property
+dom/events/EventListener-handleEvent-cross-realm.html: EventListener is cross-realm plain object without 'handleEvent' property
+dom/events/event-global-extra.window.js: Listener from a different global
+dom/events/event-global-extra.window.js: window.event and moving an element post-dispatch
+dom/events/event-global-extra.window.js: window.event for constructors from another global: EventTarget
+dom/events/event-global-extra.window.js: window.event for constructors from another global: XMLHttpRequest
+dom/events/event-global-extra.window.js: window.event should not be affected by nodes moving post-dispatch
+dom/events/event-global-is-still-set-when-coercing-beforeunload-result.html: window.event is still set when 'beforeunload' result is coerced to string
+dom/events/event-global-is-still-set-when-reporting-exception-onerror.html: window.onerror handler restores window.event after it reports an exception
+dom/events/event-listener-not-fully-active-adopted-node.html: Adopting the target into a removed iframe's document during dispatch
+dom/events/event-listener-not-fully-active-adopted-node.html: Node created in this realm and adopted into an iframe's document, iframe removed
+dom/events/event-listener-not-fully-active-callback.html
+dom/events/event-listener-not-fully-active-navigated.html: Targets in a document that its iframe has navigated away from
+dom/events/event-listener-not-fully-active-navigated.html: Targets in a nested iframe whose parent document is no longer fully active
+dom/events/event-listener-not-fully-active-navigated.html: Targets in a nested iframe whose parent iframe was removed
+dom/events/event-listener-not-fully-active-target.html: Abort listeners on an AbortSignal from a removed iframe do not run
+dom/events/event-listener-not-fully-active-target.html: Dispatch still happens for an EventTarget in a removed iframe, only the listeners are skipped
+dom/events/event-listener-not-fully-active-target.html: Document of a removed iframe
+dom/events/event-listener-not-fully-active-target.html: Element of a removed iframe
+dom/events/event-listener-not-fully-active-target.html: Event handler IDL attribute on an element in a removed iframe
+dom/events/event-listener-not-fully-active-target.html: EventTarget created in a removed iframe
+dom/events/event-listener-not-fully-active-target.html: EventTarget created in a removed iframe, with a listener added after removal
+dom/events/event-listener-not-fully-active-target.html: EventTarget created in a removed iframe, with an event from that iframe
+dom/events/event-listener-not-fully-active-target.html: Removing the iframe during the capture phase skips the remaining objects in the event path
+dom/events/event-listener-not-fully-active-target.html: Removing the iframe from within a listener skips the remaining listeners on the same target
+dom/events/event-listener-not-fully-active-target.html: Window of a removed iframe
+dom/events/event-listener-not-fully-active-target.html: handleEvent is not looked up for an EventTarget in a removed iframe
+dom/lists/DOMTokenList-coverage-for-attributes.html: a.relList in http://www.w3.org/1998/Math/MathML namespace should be DOMTokenList.
+dom/lists/DOMTokenList-coverage-for-attributes.html: a.relList in http://www.w3.org/2000/svg namespace should be DOMTokenList.
+dom/nodes/Document-cloneNode-base-url.window.js: Clone of a blob: URL document
+dom/nodes/Document-contentType/contentType/contenttype_bmp.html: BMP document.contentType === 'image/bmp'
+dom/nodes/Document-contentType/contentType/contenttype_gif.html: GIF document.contentType === 'image/gif'
+dom/nodes/Document-contentType/contentType/contenttype_jpg.html: JPG document.contentType === 'image/jpeg'
+dom/nodes/Document-contentType/contentType/contenttype_png.html: PNG document.contentType === 'image/png'
+dom/nodes/Document-contentType/contentType/contenttype_xml.html: XML document.contentType === 'application/xml'
+dom/nodes/Element-getElementsByTagName-change-document-HTMLNess.html: Element-getElementsByTagName-change-document-HTMLNess
+dom/nodes/Node-appendChild.html: Adopting a non-orphan
+dom/nodes/Node-appendChild.html: Adopting an orphan
+dom/nodes/Node-appendChild.html: Appending a document
+dom/nodes/Node-removeChild.html: Calling removeChild on a comment from a frame document with no children should throw NOT_FOUND_ERR.
+dom/nodes/Node-removeChild.html: Calling removeChild on a element from a frame document with no children should throw NOT_FOUND_ERR.
+dom/nodes/Node-removeChild.html: Calling removeChild on a text from a frame document with no children should throw NOT_FOUND_ERR.
+dom/nodes/Node-removeChild.html: Passing a detached comment from a frame document to removeChild should not affect it.
+dom/nodes/Node-removeChild.html: Passing a detached element from a frame document to removeChild should not affect it.
+dom/nodes/Node-removeChild.html: Passing a detached text from a frame document to removeChild should not affect it.
+dom/nodes/Node-removeChild.html: Passing a non-detached comment from a frame document to removeChild should not affect it.
+dom/nodes/Node-removeChild.html: Passing a non-detached element from a frame document to removeChild should not affect it.
+dom/nodes/Node-removeChild.html: Passing a non-detached text from a frame document to removeChild should not affect it.
+dom/nodes/ParentNode-querySelector-All.html: Detached Element.querySelector: :target pseudo-class selector, matching the element referenced by the URL fragment identifier: :target
+dom/nodes/ParentNode-querySelector-All.html: Detached Element.querySelectorAll: :target pseudo-class selector, matching the element referenced by the URL fragment identifier: :target
+dom/nodes/ParentNode-querySelector-All.html: Fragment.querySelector: :target pseudo-class selector, matching the element referenced by the URL fragment identifier: :target
+dom/nodes/ParentNode-querySelector-All.html: Fragment.querySelectorAll: :target pseudo-class selector, matching the element referenced by the URL fragment identifier: :target
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: Adoption back into the original realm and out again
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: Adoption into a third realm
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: Changing the value after adoption keeps the attribute
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: Element in a shadow tree
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: Element without a JavaScript object before adoption
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: NamedNodeMap item()
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: NamedNodeMap removeNamedItem()
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: Removing an earlier attribute after adoption
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: setAttributeNode() return value
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: setAttributeNodeNS() return value
+dom/nodes/attr-realm-preserved-across-adoption-cases.html: style attribute added through CSSOM before adoption
+dom/nodes/attr-realm-preserved-across-adoption.html: Attribute takes the realm of the element's node document when it is added
+dom/nodes/create-element-realm-after-adoption.html: Custom element: the registry used is independent of the setter's realm
+dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (innerHTML): script does not run synchronously during iframe destruction
+dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (remove): script does not run synchronously during iframe destruction
+dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (replaceChildren): script does not run synchronously during iframe destruction
+dom/nodes/node-realm-adoption-after-frame-removal.html: Never-wrapped node keeps its creation realm: iframe removed before adoption (subtree not pre-detached)
+dom/nodes/node-realm-adoption-after-frame-removal.html: Never-wrapped node keeps its creation realm: subtree detached, iframe removed, then adopted
+dom/nodes/node-realm-adoption-after-frame-removal.html: Node reached through the adopting document still reports its creation realm (frame removed before adoption)
+dom/nodes/node-realm-mixed-across-adoption.html: Custom element parsed into an adopted container uses the node-document realm and registry
+dom/nodes/node-realm-mixed-across-adoption.html: Element parsed into an adopted container takes the node-document realm, not the container's creation realm
+dom/nodes/node-realm-mixed-across-adoption.html: Never-wrapped node keeps its creation realm across multiple adoptions
+dom/nodes/node-realm-mixed-across-adoption.html: Text parsed into an adopted container takes the node-document realm, not the container's creation realm
+dom/nodes/node-realm-preserved-across-adoption.html: Never-wrapped descendant keeps its creation realm after adoption
+dom/nodes/node-realm-preserved-across-frameless-adoption.html: Built-in element from a frameless document keeps its creation realm after adoption
+dom/nodes/node-realm-preserved-across-frameless-adoption.html: Comment node from a frameless document keeps its creation realm after adoption
+dom/nodes/node-realm-preserved-across-frameless-adoption.html: Never-wrapped descendant from a frameless document keeps its creation realm after adoption
+dom/nodes/node-realm-preserved-across-frameless-adoption.html: Text node from a frameless document keeps its creation realm after adoption
+dom/nodes/remove-and-adopt-thcrash.html: Check that removing a node and then adopting its parent into a different window/document doesn't crash.
+dom/traversal/TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html: TreeWalker: NodeFilter from detached iframe doesn't get called
+dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm callable revoked Proxy
+dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm non-callable revoked Proxy
+dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm plain object with non-callable 'acceptNode' property
+dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm plain object with revoked Proxy as 'acceptNode' property
+dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm plain object without 'acceptNode' property

@@ -14,6 +14,7 @@ go up.
 | `wpt-css-flexbox`, `-tables`, `-sizing`, `wpt-css2-*` | the WPT CSS tests that call `checkLayout` | `engine/layout` | every push |
 | `wpt-css-cssom`, `wpt-css-cssom-view`, `wpt-*-observer` | the WPT directories of these names | `engine/web` | with `-pages` |
 | `wpt-innertext` | WPT `the-innertext-and-outertext-properties/` | `engine/layout` | every push |
+| `wpt-*/engine-broker` | WPT frames, windows, origins, sandboxing, messaging, IndexedDB and DOM | `engine/broker` | every push |
 | `wpt-IndexedDB` | WPT `IndexedDB/` | `engine/web` | every push |
 | `wpt-webstorage` | WPT `webstorage/` | `engine/web` | every push |
 | `wpt-dom-*`, `wpt-html-*` | WPT `dom/`, `html/dom`, `html/syntax`, `html/semantics/scripting-1` | `engine/web` | every push, but for the slow ones |
@@ -48,6 +49,7 @@ Both commands take these flags:
 | `-skip-feature NAME` | leave out test262 tests with the feature (repeatable) |
 | `-indexeddb` | WPT command: only the IndexedDB pages |
 | `-webstorage` | WPT command: only the Web Storage pages |
+| `-frames` | WPT command, only the broker suites |
 | `-pages` | WPT command: only the tests that load as a page, with the slow ones |
 | `-workers N` | parallel test262 tests (default: CPU count) |
 | `-timeout D` | limit for one test262 test (default: 30s) |
@@ -134,6 +136,32 @@ tests and the Web Crypto algorithms that are drafts.
 
 The checkout is `wpt-dom-<commit>`, about 60 MB, and `wpt-cssom-<commit>` for the
 last four.
+
+## Frames through the broker
+
+Run `go run ./internal/tools/conformance -frames -check`. The default check
+includes these suites. The checkout is `wpt-frames-http-<commit>`. See
+[the runner](../internal/conformance/wpt/README.md) for selection and limits.
+
+The baseline has 5,094 passes in 5,315 cases. The 221 failures include two
+entries for the IndexedDB head script that races the creation of the body.
+The other counts group cases by the behavior under test, including the
+harness result when a page stops early.
+
+| Cases | Cause |
+| ---: | --- |
+| 37 | Origin and window tests of document.domain, including sandbox flags on document.open |
+| 31 | Cross-origin Window and Location accessors, descriptors, prototypes and receivers |
+| 7 | Popup activation and opener handling, including attempts to close or navigate the top |
+| 1 | Access to frameElement across origins |
+| 18 | Iframe tests, including 5 for permissions and fullscreen, 5 for popups, 2 for origin checks on nested documents, 2 for javascript URLs and 4 for adoption, encoding, contextual fragments and PDF fallback |
+| 8 | Messaging, including 3 for BroadcastChannel, 3 for origin and load order, 1 for the port limit and 1 for canvas |
+| 24 | IndexedDB, including 18 for detached realm methods and 6 for workers |
+| 93 | DOM, including 33 for event dispatch and detached targets, 31 for realms and traversal, 5 for content types and 24 for nodes, selectors and removal |
+
+The iframe popup cases are counted in the iframe row. The DOM node cases
+include 12 where a frame document is inaccessible. The expected lists have
+the individual test names.
 
 ## Counting
 

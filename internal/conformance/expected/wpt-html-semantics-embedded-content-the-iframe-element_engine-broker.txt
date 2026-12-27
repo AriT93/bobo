@@ -1,0 +1,18 @@
+html/semantics/embedded-content/the-iframe-element/cross-origin-to-whom-part-2.window.js: Test embed/frame/iframe/object nested document APIs for same origin-domain and cross origin-domain embedder document
+html/semantics/embedded-content/the-iframe-element/cross-origin-to-whom.window.js: Test embed/frame/iframe/object nested document APIs for same origin-domain and cross origin-domain current settings object
+html/semantics/embedded-content/the-iframe-element/iframe-allow.html: iframe-cross-origin-allow
+html/semantics/embedded-content/the-iframe-element/iframe-allowfullscreen.html: iframe-cross-origin-allowfullscreen
+html/semantics/embedded-content/the-iframe-element/iframe-allowfullscreen.html: iframe-noload-allowfullscreen
+html/semantics/embedded-content/the-iframe-element/iframe-allowfullscreen.html: iframe-noload-noallowfullscreen
+html/semantics/embedded-content/the-iframe-element/iframe-allowfullscreen.html: iframe-same-origin-allowfullscreen
+html/semantics/embedded-content/the-iframe-element/iframe-append-to-child-document.html: Append iframe element to its own child document
+html/semantics/embedded-content/the-iframe-element/iframe-src-encoding.html: iframe src URL is parsed using document encoding
+html/semantics/embedded-content/the-iframe-element/iframe_javascript_url_in_src.htm
+html/semantics/embedded-content/the-iframe-element/iframe_navigate_javascript_url.htm: location.href = 'javascript:1' should not fire a load event
+html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_other_frame_popup.sub.html
+html/semantics/embedded-content/the-iframe-element/iframe_sandbox_navigate_other_frame_popup.sub.html: Sandboxed iframe can not navigate other frame's popup
+html/semantics/embedded-content/the-iframe-element/same-origin-contextual-fragment.html: HTML5 Sandbox: an iframe with same-origin and no allow-scripts does not run scripts from a contextual fragment.
+html/semantics/embedded-content/the-iframe-element/sandbox-top-close.sub.window.js: Cross-origin sandboxed iframe without allow-top-navigation cannot close top window
+html/semantics/embedded-content/the-iframe-element/sandbox-top-close.sub.window.js: Sandboxed iframe with allow-top-navigation can close top window
+html/semantics/embedded-content/the-iframe-element/sandbox-top-close.sub.window.js: Sandboxed iframe without allow-top-navigation cannot close top window
+html/semantics/embedded-content/the-iframe-element/sandbox_004.htm: Fallback content is always displayed for sandboxed PDFs

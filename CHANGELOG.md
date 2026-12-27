@@ -9,6 +9,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Run pinned WPT frame and messaging tests through the broker with `-frames` (#218)
+
 - `-engine NAME` and `engine` in `[general]` choose the web engine. `chrome` is the default (#214)
 - Use `-engine firefox` for Firefox over WebDriver BiDi. It supports JavaScript,
   forms, popups, profiles, visible sign-in, document conversion and the warm

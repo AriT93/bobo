@@ -1,0 +1,62 @@
+html/browsers/origin/cross-origin-objects/cross-origin-due-to-document-domain-only.html: Cross-origin due to document.domain
+html/browsers/origin/cross-origin-objects/cross-origin-objects-function-name.html: Cross-origin Location `href` setter has correct 'name'
+html/browsers/origin/cross-origin-objects/cross-origin-objects-function-name.html: Cross-origin Window accessors have correct 'name'
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Basic sanity-checking (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Can only enumerate safelisted enumerable properties (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Can only enumerate safelisted enumerable properties (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Can only enumerate safelisted enumerable properties (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Cross-origin Window accessors get local Function.prototype (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Cross-origin functions get local Function.prototype (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: LegacyLenientThis behavior (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: LegacyLenientThis behavior (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: LegacyLenientThis behavior (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Only certain properties are accessible cross-origin (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Only certain properties are accessible cross-origin (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Only certain properties are accessible cross-origin (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Only certain properties are usable as cross-origin this objects (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Only certain properties are usable as cross-origin this objects (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Only certain properties are usable as cross-origin this objects (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Same-origin observers get different accessors for cross-origin Location (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Same-origin observers get different accessors for cross-origin Location (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Same-origin observers get different accessors for cross-origin Location (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Same-origin observers get different accessors for cross-origin Window (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Same-origin observers get different accessors for cross-origin Window (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Same-origin observers get different accessors for cross-origin Window (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Same-origin observers get different functions for cross-origin objects (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Same-origin observers get different functions for cross-origin objects (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: Same-origin observers get different functions for cross-origin objects (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[DefineOwnProperty]] Should throw for cross-origin objects (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[Delete]] Should throw on cross-origin objects (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[GetOwnProperty]] - Property descriptors for cross-origin properties should be set up correctly (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[GetOwnProperty]] - Property descriptors for cross-origin properties should be set up correctly (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[GetOwnProperty]] - Property descriptors for cross-origin properties should be set up correctly (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[GetOwnProperty]] - Should be able to get a property descriptor for an indexed property only if it corresponds to a child window. (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[GetOwnProperty]] - Subframe named 'then' should shadow the default 'then' value (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[GetOwnProperty]] - Subframe named 'then' should shadow the default 'then' value (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[GetOwnProperty]] - Subframes should be visible cross-origin only if their names don't match the names of cross-origin-exposed IDL properties (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[GetOwnProperty]] - Subframes should be visible cross-origin only if their names don't match the names of cross-origin-exposed IDL properties (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[GetOwnProperty]] - Subframes should be visible cross-origin only if their names don't match the names of cross-origin-exposed IDL properties (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[GetPrototypeOf]] should return null (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[OwnPropertyKeys]] should not reorder where 'then' appears if it's a named subframe, nor add another copy of 'then' (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[OwnPropertyKeys]] should not reorder where 'then' appears if it's a named subframe, nor add another copy of 'then' (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[OwnPropertyKeys]] should not reorder where 'then' appears if it's a named subframe, nor add another copy of 'then' (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[OwnPropertyKeys]] should place the symbols after the property names after the subframe indices (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[OwnPropertyKeys]] should return all properties from cross-origin objects (cross-origin)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[OwnPropertyKeys]] should return all properties from cross-origin objects (cross-site)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[OwnPropertyKeys]] should return all properties from cross-origin objects (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[OwnPropertyKeys]] should return the right symbol-named properties for cross-origin objects (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[PreventExtensions]] should return false cross-origin objects (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: [[SetPrototypeOf]] should return false (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/cross-origin-objects.html: {}.toString.call() does the right thing on cross-origin objects (same-origin + document.domain)
+html/browsers/origin/cross-origin-objects/window-location-and-location-href-cross-realm-set.html: Cross-origin location.href getter throws SecurityError in lexical realm
+html/browsers/origin/cross-origin-objects/window-location-and-location-href-cross-realm-set.html: Cross-origin location.href setter throws TypeError in lexical realm on invalid |this| value
+html/browsers/origin/cross-origin-objects/window-location-and-location-href-cross-realm-set.html: Cross-origin window.location setter throws TypeError in lexical realm on invalid |this| value
+html/browsers/origin/cross-origin-objects/window-location-and-location-href-cross-realm-set.html: Same-origin window.location getter throws TypeError in holder's realm on invalid |this| value
+html/browsers/origin/cross-origin-objects/window-location-and-location-href-cross-realm-set.html: Same-origin window.location setter throws TypeError in holder's realm on invalid |this| value
+html/browsers/origin/inheritance/about-blank-window.html: about:blank in auxiliary browsing context aliases security origin
+html/browsers/origin/relaxing-the-same-origin-restriction/document_domain.html: XMLHttpRequest's response document
+html/browsers/origin/relaxing-the-same-origin-restriction/document_domain.html: new Document()
+html/browsers/origin/relaxing-the-same-origin-restriction/document_domain_setter.html: same-origin-domain iframe
+html/browsers/origin/relaxing-the-same-origin-restriction/document_domain_setter_srcdoc.html: srcdoc can access with valid 'document.domain'.
+html/browsers/origin/relaxing-the-same-origin-restriction/sandboxed-document_domain.html: Sandboxed document.domain
+html/browsers/origin/relaxing-the-same-origin-restriction/sandboxed-document_domain.html: Sandboxed document.domain 4

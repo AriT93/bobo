@@ -1,0 +1,26 @@
+IndexedDB/idbfactory-databases-opaque-origin.html: IDBFactory.databases() in data URL dedicated worker should throw SecurityError
+IndexedDB/idbfactory-databases-opaque-origin.html: IDBFactory.databases() in data URL shared worker should throw SecurityError
+IndexedDB/idbfactory-deleteDatabase-opaque-origin.html: IDBFactory.deleteDatabase() in data URL dedicated worker should throw SecurityError
+IndexedDB/idbfactory-deleteDatabase-opaque-origin.html: IDBFactory.deleteDatabase() in data URL shared worker should throw SecurityError
+IndexedDB/idbfactory-open-opaque-origin.html: IDBFactory.open() in data URL dedicated workers should throw SecurityError
+IndexedDB/idbfactory-open-opaque-origin.html: IDBFactory.open() in data URL shared workers should throw SecurityError
+IndexedDB/idbfactory-origin-isolation.html
+IndexedDB/idbfactory-origin-isolation.html: Test to make sure that origins have separate locking schemes
+IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::count() method from detached <iframe> works as expected
+IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::get() method from detached <iframe> works as expected
+IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::getAll() method from detached <iframe> works as expected
+IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::getAllKeys() method from detached <iframe> works as expected
+IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::getKey() method from detached <iframe> works as expected
+IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::openCursor() method from detached <iframe> works as expected
+IndexedDB/idbindex-cross-realm-methods.html: Cross-realm IDBIndex::openKeyCursor() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::add() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::clear() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::count() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::delete() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::get() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::getAll() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::getAllKeys() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::getKey() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::openCursor() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::openKeyCursor() method from detached <iframe> works as expected
+IndexedDB/idbobjectstore-cross-realm-methods.html: Cross-realm IDBObjectStore::put() method from detached <iframe> works as expected

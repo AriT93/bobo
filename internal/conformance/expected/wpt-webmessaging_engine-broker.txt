@@ -1,0 +1,8 @@
+webmessaging/broadcastchannel/after-navigation.window.js
+webmessaging/event.origin.sub.htm
+webmessaging/multi-globals/broadcastchannel-current.sub.html: The current page being cross-origin must prevent the BroadcastChannel message from being seen
+webmessaging/multi-globals/broadcastchannel-incumbent.sub.html: The incumbent page being cross-origin must not prevent the BroadcastChannel message from being seen
+webmessaging/postMessage_MessagePorts_xsite.sub.window.js: Test Description: postMessage to cross-site iframe with MessagePort array containing 100 ports.
+webmessaging/postMessage_cross_domain_image_transfer_2d.sub.htm
+webmessaging/with-ports/017.html: origin of the script that invoked the method, about:blank
+webmessaging/without-ports/017.html: origin of the script that invoked the method, about:blank

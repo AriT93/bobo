@@ -1,0 +1,268 @@
+package wpt
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/AriT93/bobo/engine/broker"
+	"github.com/AriT93/bobo/engine/content"
+	"github.com/AriT93/bobo/engine/fetch"
+	"github.com/AriT93/bobo/engine/ipc"
+	"github.com/AriT93/bobo/internal/conformance"
+)
+
+var frameDirs = []string{
+	"html/browsers/windows", "html/browsers/origin", "html/browsers/sandboxing",
+	"html/semantics/embedded-content/the-iframe-element", "webmessaging", "IndexedDB", "dom",
+}
+
+var frameUse = regexp.MustCompile(`(?i)iframe|cross.realm|window\.open|contentWindow|contentDocument|<frame\b`)
+
+// These groups wait for popup activation, top-level navigation, a driver,
+// or large sets of layout and range cases. Keep the shorter frame tests.
+var slowFrames = []string{
+	"/origin-keyed-agent-clusters/", "/browsing-context-names/", "/auxiliary-browsing-contexts/opener",
+	"/noreferrer-", "/targeting-cross-origin-", "/name-attribute.window", "/frameElement-siblings",
+	"/origin/api/", "/cross-origin-objects-on-new-window", "/document_domain_access_details",
+	"/sandbox-disallow-scripts-via-unsandboxed-popup", "/sandbox-document-open-mutation", "/sandbox-javascript-window-open",
+	"iframe-loading-lazy", "iframe_sandbox_allow_top_navigation", "iframe_sandbox_popups_", "iframe_sandbox_navigate_ancestor",
+	"iframe_sandbox_block_modals", "iframe_navigate_ancestor", "content_document_changes_only_after_load_matures",
+	"sandbox-inherit-to-blank-document-unsandboxed", "sandbox_002.", "sandbox_005.", "src-repeated-in-ancestor",
+	"/broadcastchannel/ordering.", "/broadcastchannel/opaque-origin", "/broadcastchannel/origin.", "/multi-globals/messageport-current",
+	"postMessage_CryptoKey_insecure", "postMessage_MessagePorts_xorigin", "/with-ports/018.html", "/without-ports/018.html",
+	"/idb-partitioned-", "/database-names-by-origin",
+	"/ranges/", "/observable/", "/moveBefore/", "EventListener-incumbent-global-", "Document-characterSet-normalization",
+	"MutationObserver-cross-realm-callback-report-exception", "node-realm-preserved-across-gc",
+}
+
+// Only HTTP and static resources. Leave out the long layout and agent cluster
+// runs, and tests that require a driver to supply user actions.
+func frameFiles(dir, suite string, f conformance.Filter) ([]string, error) {
+	files, err := pageFiles(dir, suite, f)
+	if err != nil {
+		return nil, err
+	}
+	var selected []string
+	for _, file := range files {
+		if strings.Contains(file, ".https.") || strings.Contains(file, ".h2.") ||
+			slices.ContainsFunc(slowFrames, func(part string) bool { return strings.Contains(file, part) }) ||
+			strings.Contains(file, "-crash.") {
+			continue
+		}
+		src, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
+		if err != nil {
+			return nil, err
+		}
+		// The dispatcher and iframe_harness.js use Python endpoints for their stash.
+		text := string(src)
+		if strings.Contains(text, ".py") || strings.Contains(text, "/common/dispatcher/") || strings.Contains(text, "iframe_harness.js") ||
+			strings.Contains(text, "testdriver") || strings.Contains(text, ".HTTPS_NOTSAMESITE_ORIGIN") {
+			continue
+		}
+		if (suite == "dom" || suite == "IndexedDB" || suite == "webmessaging") && !frameUse.Match(src) {
+			continue
+		}
+		selected = append(selected, file)
+	}
+	return selected, nil
+}
+
+// Frames serves one checkout on two loopback ports, with a fresh broker per test.
+func Frames(o conformance.Options) ([]conformance.Report, error) {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	dir, err := conformance.WPTFrames.Fetch(o.Cache)
+	if err != nil {
+		return nil, err
+	}
+	return runFrames(ctx, dir, o)
+}
+
+func runFrames(ctx context.Context, dir string, o conformance.Options) ([]conformance.Report, error) {
+	h := &pageHost{dir: dir, reporter: frameReporter}
+	for i := range h.ports {
+		l, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			return nil, err
+		}
+		h.ports[i] = fmt.Sprint(l.Addr().(*net.TCPAddr).Port)
+		srv := &http.Server{Handler: http.HandlerFunc(h.serveFrame), ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
+		defer srv.Close()
+		go srv.Serve(l)
+	}
+	h.origin = "http://web-platform.test:" + h.ports[0]
+	workers := o.Workers
+	if workers <= 0 {
+		workers = runtime.GOMAXPROCS(0)
+	}
+	room := make(chan struct{}, min(4, workers))
+	var reports []conformance.Report
+	for _, suite := range frameDirs {
+		files, err := frameFiles(dir, suite, o.Filter)
+		if err != nil {
+			return nil, err
+		}
+		results := make([][]conformance.Case, len(files))
+		var wg sync.WaitGroup
+		for i, file := range files {
+			if ctx.Err() != nil {
+				break
+			}
+			room <- struct{}{}
+			wg.Go(func() {
+				defer func() { <-room }()
+				results[i] = h.frameFile(ctx, file)
+			})
+		}
+		wg.Wait()
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		reports = append(reports, conformance.Report{Suite: "wpt-" + strings.ReplaceAll(suite, "/", "-") + "/engine-broker", Commit: conformance.WPTFrames.Commit, Cases: slices.Concat(results...)})
+	}
+	return reports, nil
+}
+
+func frameHost(host string) bool {
+	switch host {
+	case "web-platform.test", "www.web-platform.test", "www1.web-platform.test", "www2.web-platform.test", "not-web-platform.test":
+		return true
+	}
+	return false
+}
+
+func (h *pageHost) client() *fetch.Client {
+	return fetch.New(fetch.Config{Private: true, MaxBody: 8 << 20,
+
+		Proxy: func(r *http.Request) (*url.URL, error) {
+			if r.URL.Scheme != "http" || !frameHost(r.URL.Hostname()) || !slices.Contains(h.ports[:], r.URL.Port()) {
+				return nil, fetch.ErrBlocked
+			}
+			return nil, nil
+		},
+		LookupIP: func(_ context.Context, _, host string) ([]netip.Addr, error) {
+			if !frameHost(host) {
+				return nil, fetch.ErrBlocked
+			}
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		},
+	})
+}
+
+func (h *pageHost) serveFrame(w http.ResponseWriter, r *http.Request) {
+	r.URL.Host = r.Host
+	if !frameHost(r.URL.Hostname()) || strings.Contains(r.URL.Path, "/.git") || strings.Contains(r.URL.Path, "..") || strings.Contains(r.URL.Path, "\\") {
+		http.NotFound(w, r)
+		return
+	}
+	r.URL.Scheme = "http"
+	body, headers, err := h.read(r.URL)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	status := applyPipe(r.URL, headers, http.StatusOK)
+	for name, values := range headers {
+		for _, v := range values {
+			w.Header().Add(name, v)
+		}
+	}
+	if status < 200 || status > 599 {
+		http.Error(w, "invalid status", 400)
+		return
+	}
+	w.WriteHeader(status)
+	w.Write(body)
+}
+
+// Use the ordinary console, in pieces shorter than its message limit.
+const frameReporter = `if (window === top && !window.opener) {
+ const __report = text => {
+  for (let i = 0; i < text.length; i += 1000)
+   console.log("WPT:" + text.slice(i, i + 1000));
+  console.log("WPT:end");
+ };
+` + report + `
+}`
+
+func (h *pageHost) frameFile(parent context.Context, file string) []conformance.Case {
+	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
+	defer cancel()
+	messages := make(chan string, 128)
+	popups := make(chan *broker.Popup, 8)
+	b, err := broker.New(broker.Config{
+		Client: h.client(),
+		Limits: broker.Limits{Pages: 8, Processes: 8, AllProcesses: 8, Memory: 256 << 20,
+			Limits: content.Limits{JSMemory: 64 << 20, WasmMemory: 64 << 20}},
+		OnPopup: func(_ *broker.Page, p *broker.Popup) {
+			select {
+			case popups <- p:
+			default:
+			}
+		},
+		OnClosing: func(p *broker.Page) { go p.Close() },
+		OnConsole: func(_ *broker.Page, m ipc.ConsoleMessage) {
+			select {
+			case messages <- m.Text:
+			default:
+			}
+		},
+	})
+	if err != nil {
+		return reportCases(file, "", err, nil)
+	}
+	defer b.Close()
+	address := h.origin + "/" + strings.TrimSuffix(file, ".js")
+	if strings.HasSuffix(file, ".js") {
+		address += ".html"
+	}
+	p, err := b.Open(ctx, address)
+	if err != nil {
+		return reportCases(file, "", err, nil)
+	}
+	var result strings.Builder
+	var log []string
+	for {
+		select {
+		case <-ctx.Done():
+			return reportCases(file, "", ctx.Err(), log)
+		case <-p.Done():
+			err := p.Err()
+			if err == nil {
+				err = errors.New("page closed")
+			}
+			return reportCases(file, "", err, log)
+		case popup := <-popups:
+			if _, err := b.Adopt(ctx, popup); err != nil {
+				log = append(log, err.Error())
+			}
+		case m := <-messages:
+			if m == "WPT:end" {
+				return reportCases(file, result.String(), nil, log)
+			}
+			if piece, ok := strings.CutPrefix(m, "WPT:"); ok {
+				if result.Len() > 1<<20 {
+					return reportCases(file, "", errors.New("report too large"), log)
+				}
+				result.WriteString(piece)
+			} else if len(log) < 4 {
+				log = append(log, m)
+			}
+		}
+	}
+}
