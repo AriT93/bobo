@@ -1,0 +1,2 @@
+dom/lists/DOMTokenList-coverage-for-attributes.html: a.relList in http://www.w3.org/1998/Math/MathML namespace should be DOMTokenList.
+dom/lists/DOMTokenList-coverage-for-attributes.html: a.relList in http://www.w3.org/2000/svg namespace should be DOMTokenList.

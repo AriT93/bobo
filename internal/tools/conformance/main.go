@@ -12,7 +12,18 @@ import (
 
 func main() {
 	adapter := flag.String("url-adapter", "", "run only the URL adapter `name` (default: all)")
+	only := flag.Bool("pages", false, "run only the tests that load as a page, with the slow ones")
 	conformance.Main("go run ./internal/tools/conformance -update", func(o conformance.Options) ([]conformance.Report, error) {
+		pages := func() ([]conformance.Report, error) {
+			dir, err := conformance.WPTPages.Fetch(o.Cache)
+			if err != nil {
+				return nil, err
+			}
+			return wpt.Pages(dir, o.Filter, *only)
+		}
+		if *only {
+			return pages()
+		}
 		dir, err := conformance.WPT.Fetch(o.Cache)
 		if err != nil {
 			return nil, err
@@ -38,12 +49,15 @@ func main() {
 		if err != nil {
 			return nil, err
 		}
-		reports = append(reports, wasmReport)
 		layoutDir, err := conformance.WPTLayout.Fetch(o.Cache)
 		if err != nil {
 			return nil, err
 		}
 		layoutReports, err := wpt.Layout(layoutDir, o.Filter, o.Workers)
-		return append(reports, layoutReports...), err
+		if err != nil {
+			return nil, err
+		}
+		pageReports, err := pages()
+		return append(append(append(reports, wasmReport), layoutReports...), pageReports...), err
 	})
 }

@@ -1,0 +1,436 @@
+package wpt
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"mime"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/AriT93/bobo/engine/js"
+	"github.com/AriT93/bobo/engine/web"
+	"github.com/AriT93/bobo/internal/conformance"
+)
+
+// pageSuites are the directories that run as pages. Each has its own report.
+// Those that wait for timers most of the time run on request only.
+var pageSuites = []struct {
+	dir  string
+	slow bool
+}{
+	{"dom/abort", false}, {"dom/collections", false}, {"dom/events", true}, {"dom/lists", false}, {"dom/nodes", false},
+	{"dom/ranges", false}, {"dom/traversal", false}, {"html/dom", true}, {"html/syntax", false},
+	{"html/semantics/scripting-1", true},
+}
+
+const pageOrigin = "http://web-platform.test:8000"
+
+var (
+	// The tests that run by themselves and report through testharness.js.
+	harness  = regexp.MustCompile(`src\s*=\s*["']?/resources/testharness\.js`)
+	metaLine = regexp.MustCompile(`(?m)^// META: (\w+)=(.*?)\r?$`)
+	pipe     = regexp.MustCompile(`(header|status|trickle)\(([^)]*)\)`)
+	template = regexp.MustCompile(`\{\{([^{}]*)\}\}`)
+)
+
+// Pages runs the tests in dir that need a document but no layout, in this
+// process and with WPT's own testharness.js. Without all it leaves out the slow
+// directories.
+func Pages(dir string, f conformance.Filter, all bool) ([]conformance.Report, error) {
+	var reports []conformance.Report
+	for _, s := range pageSuites {
+		if s.slow && !all {
+			continue
+		}
+		suite := s.dir
+		files, err := pageFiles(dir, suite, f)
+		if err != nil {
+			return nil, err
+		}
+		results := make([][]conformance.Case, len(files))
+		var wg sync.WaitGroup
+		room := make(chan struct{}, max(runtime.GOMAXPROCS(0)*3/4, 1))
+		for i, file := range files {
+			wg.Go(func() {
+				room <- struct{}{}
+				defer func() { <-room }()
+				results[i] = pageFile(dir, file)
+			})
+		}
+		wg.Wait()
+		r := conformance.Report{Suite: "wpt-" + strings.ReplaceAll(suite, "/", "-") + "/engine-web", Commit: conformance.WPTPages.Commit}
+		r.Cases = slices.Concat(results...)
+		reports = append(reports, r)
+	}
+	return reports, nil
+}
+
+func pageFiles(dir, suite string, f conformance.Filter) (files []string, err error) {
+	err = fs.WalkDir(os.DirFS(dir), suite, func(file string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !f.Path(file) || strings.Contains(file, "-manual.") {
+			return err
+		}
+		// NodeList-static-length-getter-tampered has tests of 50 million steps
+		// for engines that compile.
+		for _, part := range []string{"getter-tampered", "/resources/", "/support/", "/crashtests/", "/tools/"} {
+			if strings.Contains(file, part) {
+				return nil
+			}
+		}
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
+		if err != nil {
+			return err
+		}
+		switch path.Ext(file) {
+		case ".html", ".htm", ".xhtml", ".xml", ".svg":
+			if !harness.Match(b) {
+				return nil
+			}
+		case ".js":
+			if strings.HasSuffix(file, ".any.js") {
+				global := meta(b, "global")
+				if len(global) > 0 && !strings.Contains(global[0], "window") {
+					return nil
+				}
+			} else if !strings.HasSuffix(file, ".window.js") {
+				return nil
+			}
+		default:
+			return nil
+		}
+		files = append(files, file)
+		return nil
+	})
+	return files, err
+}
+
+func meta(src []byte, key string) (values []string) {
+	for _, m := range metaLine.FindAllSubmatch(src, -1) {
+		if string(m[1]) == key {
+			values = append(values, string(m[2]))
+		}
+	}
+	return values
+}
+
+// report takes the results from testharness.js as [status, message, tests].
+const report = `setup({output: false, explicit_timeout: true});
+add_completion_callback((tests, status) => __report(JSON.stringify([status.status, String(status.message ?? ""),
+	tests.map(t => [String(t.name), t.status === t.PASS ? "" : String(t.message || "status " + t.status)])])));`
+
+// fetchForTests is a console and as much of fetch as test scripts need for their data.
+const fetchForTests = `(get => { globalThis.console = {log() {}, info() {}, warn() {}, error() {}, debug() {}}
+	globalThis.fetch = async url => {
+	const text = get(new URL(url, document.baseURI).href)
+	if (text === null) throw new TypeError("not found")
+	return {ok: true, status: 200, text: async () => text, json: async () => JSON.parse(text)}
+} })`
+
+// pageHost serves the checkout.
+type pageHost struct {
+	dir string
+	mu  sync.Mutex
+	log []string
+}
+
+// read returns a file as the server of WPT would send it.
+func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, err error) {
+	file := path.Clean("/" + u.Path)
+	header = map[string][]string{}
+	name := func(s string) string { return filepath.Join(h.dir, filepath.FromSlash(s)) }
+	switch {
+	case file == "/resources/testharnessreport.js":
+		return []byte(report), map[string][]string{"content-type": {"text/javascript"}}, nil
+	case strings.HasSuffix(file, ".window.html"), strings.HasSuffix(file, ".any.html"):
+		script := strings.TrimSuffix(file, ".html") + ".js"
+		src, err := os.ReadFile(name(script))
+		if err != nil {
+			return nil, nil, err
+		}
+		var b strings.Builder
+		b.WriteString("<!doctype html>\n<meta charset=utf-8>\n")
+		for _, t := range meta(src, "title") {
+			b.WriteString("<title>" + t + "</title>\n")
+		}
+		b.WriteString("<script src=/resources/testharness.js></script>\n<script src=/resources/testharnessreport.js></script>\n")
+		for _, s := range meta(src, "script") {
+			b.WriteString(`<script src="` + s + "\"></script>\n")
+		}
+		b.WriteString("<div id=log></div>\n<script src=\"" + script + "\"></script>\n")
+		return []byte(b.String()), map[string][]string{"content-type": {"text/html; charset=utf-8"}}, nil
+	case path.Ext(file) == ".py":
+		return nil, nil, errors.New("no Python here")
+	}
+	if body, err = os.ReadFile(name(file)); err != nil {
+		return nil, nil, err
+	}
+	expand := func(b []byte) []byte {
+		return template.ReplaceAllFunc(b, func(m []byte) []byte {
+			switch key := string(m[2 : len(m)-2]); key {
+			case "host", "domains[]":
+				return []byte("web-platform.test")
+			case "domains[www]", "domains[www1]", "domains[www2]":
+				return []byte(key[8:len(key)-1] + ".web-platform.test")
+			case "hosts[alt][]":
+				return []byte("not-web-platform.test")
+			case "ports[http][0]":
+				return []byte("8000")
+			case "ports[http][1]":
+				return []byte("8001")
+			case "ports[https][0]":
+				return []byte("8443")
+			case "location[host]":
+				return []byte(u.Host)
+			case "location[path]":
+				return []byte(u.Path)
+			case "location[scheme]":
+				return []byte(u.Scheme)
+			default:
+				if q, ok := strings.CutPrefix(key, "GET["); ok {
+					return []byte(u.Query().Get(strings.TrimSuffix(q, "]")))
+				}
+				return m
+			}
+		})
+	}
+	if strings.Contains(path.Base(file), ".sub.") {
+		body = expand(body)
+	}
+	header["content-type"] = []string{contentType(file)}
+	for _, s := range []string{path.Dir(file) + "/__dir__.headers", file + ".headers", file + ".sub.headers"} {
+		b, err := os.ReadFile(name(s))
+		if err != nil {
+			continue
+		}
+		if strings.HasSuffix(s, ".sub.headers") {
+			b = expand(b)
+		}
+		for line := range strings.Lines(string(b)) {
+			if k, v, ok := strings.Cut(line, ":"); ok {
+				k = strings.ToLower(strings.TrimSpace(k))
+				if k == "content-type" {
+					header[k] = nil
+				}
+				header[k] = append(header[k], strings.TrimSpace(v))
+			}
+		}
+	}
+	return body, header, nil
+}
+
+func contentType(file string) string {
+	switch path.Ext(file) {
+	case ".html", ".htm":
+		return "text/html"
+	case ".xhtml", ".xht":
+		return "application/xhtml+xml"
+	case ".xml":
+		return "text/xml"
+	case ".svg":
+		return "image/svg+xml"
+	case ".js", ".mjs":
+		return "text/javascript"
+	case ".json":
+		return "application/json"
+	}
+	return mime.TypeByExtension(path.Ext(file))
+}
+
+func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, error) {
+	u, err := url.Parse(r.URL)
+	if err != nil {
+		return nil, err
+	}
+	res := &web.Response{URL: r.URL, Status: 200, CrossOrigin: !strings.HasPrefix(r.URL, pageOrigin+"/")}
+	body, header, err := h.read(u)
+	if errors.Is(err, fs.ErrNotExist) {
+		res.Status, err = 404, nil
+	}
+	for _, m := range pipe.FindAllStringSubmatch(u.Query().Get("pipe"), -1) {
+		if m[1] == "status" {
+			fmt.Sscan(m[2], &res.Status)
+		} else if m[1] == "trickle" {
+			var seconds float64
+			fmt.Sscanf(m[2], "d%g", &seconds)
+			time.Sleep(time.Duration(min(seconds, 5) * float64(time.Second)))
+		} else if k, v, ok := strings.Cut(m[2], ","); ok {
+			header[strings.ToLower(k)] = []string{strings.ReplaceAll(v, `\`, "")}
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if res.CrossOrigin && r.Mode != "no-cors" {
+		if !slices.Contains(header["access-control-allow-origin"], "*") {
+			return nil, errors.New("no access")
+		}
+		res.CrossOrigin = false
+	}
+	if t := header["content-type"]; len(t) > 0 {
+		res.ContentType = t[0]
+	}
+	res.Body = io.NopCloser(bytes.NewReader(body))
+	return res, nil
+}
+func (h *pageHost) Cookie() string          { return "" }
+func (h *pageHost) SetCookie(string)        {}
+func (h *pageHost) Navigate(web.Navigation) {}
+func (h *pageHost) Console(_, text string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.log) < 5 {
+		h.log = append(h.log, text)
+	}
+}
+
+// pageFile runs one test. Its first case says whether the harness was content.
+func pageFile(dir, file string) []conformance.Case {
+	h := &pageHost{dir: dir}
+	text, err := h.run(file)
+	var out struct {
+		status  int
+		message string
+		tests   [][2]string
+	}
+	if err == nil {
+		err = json.Unmarshal([]byte(text), &[]any{&out.status, &out.message, &out.tests})
+	}
+	first := conformance.Case{ID: file, Pass: err == nil && out.status == 0}
+	switch {
+	case err != nil:
+		first.Detail = err.Error() + ": " + strings.Join(h.log, "; ")
+	case !first.Pass:
+		first.Detail = fmt.Sprintf("status %d: %s", out.status, out.message)
+	}
+	cases := []conformance.Case{first}
+	seen := map[string]int{}
+	for _, t := range out.tests {
+		id := file + ": " + strings.Join(strings.Fields(t[0]), " ")
+		if seen[id]++; seen[id] > 1 {
+			id += fmt.Sprintf(" (%d)", seen[id])
+		}
+		cases = append(cases, conformance.Case{ID: id, Pass: t[1] == "", Detail: t[1]})
+	}
+	return cases
+}
+
+func (h *pageHost) run(file string) (result string, err error) {
+	address := pageOrigin + "/" + strings.TrimSuffix(file, ".js")
+	if strings.HasSuffix(file, ".js") {
+		address += ".html"
+	}
+	u, err := url.Parse(address)
+	if err != nil {
+		return "", err
+	}
+	body, header, err := h.read(u)
+	if err != nil {
+		return "", err
+	}
+	ended := false
+	var failure error
+	p, err := web.New(web.Options{Host: h,
+		JS: js.Options{OnPanic: func(v any, stack []byte) { failure = fmt.Errorf("panic: %v\n%s", v, stack) }},
+		// For a script that never ends. Other agents may be slow, so it is long.
+		Loop: js.LoopOptions{TaskLimit: 2 * time.Minute},
+		Setup: func(p *web.Page) error {
+			rl := p.Realm
+			f, err := rl.NewFunction("__report", 1, func(c *js.Call) (js.Value, error) {
+				if ended {
+					return js.Undefined, nil
+				}
+				ended = true
+				result, err = rl.ToString(c.Arg(0))
+				return js.Undefined, err
+			})
+			if err != nil {
+				return err
+			}
+			if err := rl.Define(rl.Global(), "__report", f, 0); err != nil {
+				return err
+			}
+			get, err := rl.NewFunction("get", 1, func(c *js.Call) (js.Value, error) {
+				s, err := rl.ToString(c.Arg(0))
+				if err != nil {
+					return js.Undefined, err
+				}
+				u, err := url.Parse(s)
+				if err != nil {
+					return js.Null, nil
+				}
+				b, _, err := h.read(u)
+				if err != nil {
+					return js.Null, nil
+				}
+				return rl.NewString(js.USVString(string(b)))
+			})
+			if err != nil {
+				return err
+			}
+			install, err := rl.Eval("fetch", fetchForTests)
+			if err != nil {
+				return err
+			}
+			_, err = rl.Call(install, js.Undefined, get)
+			return err
+		}})
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	run, end := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { p.Loop.Run(run); close(done) }()
+	s := web.Source{URL: address, Policies: header["content-security-policy"], Body: bytes.NewReader(body)}
+	if t := header["content-type"]; len(t) > 0 {
+		s.ContentType = t[0]
+	}
+	p.Load(s)
+	// The harness does not give up by itself. It hears when a page waits for
+	// nothing that can still come, or polls for something that does not.
+	wait, stop := context.WithTimeout(ctx, 10*time.Second)
+	p.Loop.WaitSettled(wait, 0, 5*time.Second)
+	stop()
+	told := make(chan struct{})
+	p.Loop.Post(js.SourceUser, func() error {
+		defer close(told)
+		if !ended {
+			p.Realm.Eval("timeout", "timeout()")
+		}
+		return nil
+	})
+	select {
+	case <-told:
+	case <-ctx.Done():
+		err = ctx.Err()
+	}
+	if err == nil {
+		wait, stop = context.WithTimeout(ctx, 5*time.Second)
+		p.Loop.WaitSettled(wait, 0, 0)
+		stop()
+	}
+	cancel()
+	end()
+	<-done
+	p.RT.Close()
+	if failure != nil {
+		return "", failure
+	}
+	if !ended && err == nil {
+		err = errors.New("no results")
+	}
+	return result, err
+}

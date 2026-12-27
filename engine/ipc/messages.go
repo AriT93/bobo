@@ -19,6 +19,13 @@ const (
 	PageConsole = "page.console" // event: PageMessage
 	PageGone    = "page.gone"    // event: PageEnd
 
+	Load      = "load"       // LoadParams with the document as body, nothing. The reply comes after the last byte
+	Settle    = "settle"     // SettleParams, Settled
+	Document  = "document"   // DocumentParams, DocumentInfo with the document as body
+	Cookie    = "cookie"     // nothing, CookieText: document.cookie
+	SetCookie = "set_cookie" // CookieText
+	Navigate  = "navigate"   // event: Navigation
+
 	Eval    = "eval"    // EvalParams with the source as body, Value
 	Ping    = "ping"    // nothing
 	Fetch   = "fetch"   // FetchParams and a body, FetchResult and a body
@@ -98,6 +105,52 @@ type ContentDetail struct {
 	Sandbox string `json:"sandbox"`
 }
 
+// LoadParams is what a page may know about its document.
+type LoadParams struct {
+	URL         string   `json:"url"`
+	ContentType string   `json:"content_type"`
+	Referrer    string   `json:"referrer,omitempty"`
+	Policies    []string `json:"policies,omitempty"` // Content-Security-Policy
+}
+
+// SettleParams asks to wait until the page has loaded and nothing changed for a
+// time. The reply comes at the timeout at the latest.
+type SettleParams struct {
+	Quiet   int64 `json:"quiet_ms"`
+	Timeout int64 `json:"timeout_ms"`
+}
+
+// Settled tells how the wait ended.
+type Settled struct {
+	Loaded  bool `json:"loaded"`
+	Settled bool `json:"settled"`
+}
+
+// DocumentParams asks for the document as it is now.
+type DocumentParams struct {
+	Scripts bool `json:"scripts"` // keep script elements and event handlers
+}
+
+// DocumentInfo describes a serialized document.
+type DocumentInfo struct {
+	URL         string `json:"url"` // scripts can change it within the origin
+	Title       string `json:"title"`
+	ContentType string `json:"content_type"`
+}
+
+// CookieText is what document.cookie gives and takes.
+type CookieText struct {
+	Text string `json:"text"`
+}
+
+// Navigation is the wish of a page to go somewhere else.
+type Navigation struct {
+	URL     string `json:"url"`
+	Method  string `json:"method"`
+	Body    string `json:"body,omitempty"` // of a form
+	Replace bool   `json:"replace,omitempty"`
+}
+
 // EvalParams is a script.
 type EvalParams struct {
 	Name    string `json:"name"`
@@ -130,6 +183,10 @@ type FetchParams struct {
 	Redirect       string      `json:"redirect,omitempty"`
 	ReferrerPolicy string      `json:"referrer_policy,omitempty"`
 	Integrity      string      `json:"integrity,omitempty"`
+	// Destination is "script" or "json" for a script element or a module.
+	Destination    string `json:"destination,omitempty"`
+	Nonce          string `json:"nonce,omitempty"`
+	ParserInserted bool   `json:"parser_inserted,omitempty"`
 }
 
 // FetchResult is a filtered response.

@@ -50,6 +50,9 @@ type Host struct {
 	Statics map[string]any
 	// Reactions is called around operations marked CEReactions.
 	Reactions Reactions
+	// Construct implements [HTMLConstructor] for the interface of that name. The
+	// result may already have a wrapper.
+	Construct func(call *js.Call, name string) (any, error)
 }
 
 // Reactions is the custom element reactions stack.
@@ -74,6 +77,7 @@ type Flags uint8
 const (
 	Async       Flags = 1 << iota // errors reject the returned promise
 	CEReactions                   // run custom element reactions
+	LenientThis                   // a wrong receiver gives undefined
 )
 
 // Method makes a host function of an operation, getter or setter. It needs at
@@ -82,6 +86,9 @@ func Method[T any](class *js.Class, name string, args int, flags Flags, f Func[T
 	return member(name, flags, func(call *js.Call) (v js.Value, err error) {
 		obj, err := call.Receiver(class)
 		if err != nil {
+			if flags&LenientThis != 0 {
+				err = nil
+			}
 			return v, err
 		}
 		self, ok := obj.(T)
@@ -123,7 +130,7 @@ func Constructor[T any](name string, args int, flags Flags, f func(c *Ctx, self 
 		defer react(call.Realm, flags)()
 		obj, err := f(&Ctx{Realm: call.Realm, Call: call, refs: &refs}, self)
 		if err != nil {
-			return nil, prefix("Failed to construct '"+name+"'", throwable(err))
+			return nil, prefix("Failed to construct '"+name+"'", Throwable(err))
 		}
 		if isNil(obj) {
 			return nil, errors.New("the constructor gave no object")
@@ -167,7 +174,7 @@ func member(name string, flags Flags, f js.HostFunc) js.HostFunc {
 		if v, err = f(call); err == nil {
 			return v, nil
 		}
-		err = prefix("Failed to execute '"+name+"'", throwable(err))
+		err = prefix("Failed to execute '"+name+"'", Throwable(err))
 		if flags&Async == 0 || errors.Is(err, js.ErrInterrupted) {
 			return v, err
 		}
@@ -188,8 +195,8 @@ func prefix(where string, err error) error {
 	return err
 }
 
-// throwable maps the errors of package idl to those of package js.
-func throwable(err error) error {
+// Throwable maps the errors of package idl to those of package js.
+func Throwable(err error) error {
 	var d *idl.DOMException
 	var e *idl.Error
 	switch {

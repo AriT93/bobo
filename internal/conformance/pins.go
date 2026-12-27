@@ -37,6 +37,15 @@ var (
 		Paths: []string{"css/css-flexbox", "css/css-tables", "css/css-sizing", "css/CSS2/floats", "css/CSS2/floats-clear",
 			"css/CSS2/positioning", "css/CSS2/normal-flow", "css/support", "html/dom/elements/the-innertext-and-outertext-properties"},
 	}
+	// WPTPages is the tests that load as a page, with what they include.
+	WPTPages = Source{
+		Name:   "wpt-dom",
+		URL:    wptURL,
+		Commit: wptCommit,
+		Paths: []string{"dom", "html/dom", "html/syntax", "html/semantics/scripting-1", "html/webappapis",
+			"interfaces", "resources", "common", "html/resources", "domparsing", "custom-elements", "shadow-dom",
+			"html/infrastructure/urls", "webidl/ecmascript-binding"},
+	}
 	Test262 = Source{
 		Name:   "test262",
 		URL:    "https://github.com/tc39/test262.git",

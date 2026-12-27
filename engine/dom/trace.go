@@ -29,17 +29,21 @@ func (n *Node) TraceJS(t Trace) {
 	if n.Content != nil {
 		t.Keep(n.Content.traceRoot())
 	}
-	for _, l := range n.listeners {
-		t.Keep(l.callback)
-		if tracer, ok := l.callback.(interface{ TraceJS(Trace) }); ok {
-			tracer.TraceJS(t)
-		}
+	if n.events != nil {
+		n.events.trace(t)
 	}
 	for _, r := range n.observers {
 		t.Keep(r.observer)
 	}
 }
-func (l *NodeList) TraceJS(t Trace) { t.Keep(l.root.traceRoot()) }
+func (l *NodeList) TraceJS(t Trace) {
+	if l.root != nil {
+		t.Keep(l.root.traceRoot())
+	}
+	for _, n := range l.static {
+		t.Keep(n.traceRoot())
+	}
+}
 func (r *Range) TraceJS(t Trace) {
 	t.Keep(r.start.Container.traceRoot())
 	t.Keep(r.end.Container.traceRoot())
@@ -49,13 +53,25 @@ func (it *NodeIterator) TraceJS(t Trace) {
 	t.Keep(it.ReferenceNode.traceRoot())
 }
 func (w *TreeWalker) TraceJS(t Trace) { t.Keep(w.root.traceRoot()); t.Keep(w.CurrentNode.traceRoot()) }
-func (e *Event) TraceJS(t Trace) {
-	if e.Target != nil {
-		t.Keep(e.Target.traceRoot())
+
+// TraceTarget reports a target, which may be nil.
+func TraceTarget(t Trace, v Target) {
+	switch v := v.(type) {
+	case *Node:
+		t.Keep(v.traceRoot())
+	case *EventTarget:
+		if v != nil && v.Host != nil {
+			t.Keep(v.Host)
+		}
 	}
+}
+func (e *Event) TraceJS(t Trace) {
+	TraceTarget(t, e.Target)
+	TraceTarget(t, e.Related)
+	TraceTarget(t, e.CurrentTarget)
 	for _, v := range e.path {
-		t.Keep(v.node.traceRoot())
-		t.Keep(v.target.traceRoot())
+		TraceTarget(t, v.at)
+		TraceTarget(t, v.target)
 	}
 }
 
@@ -77,3 +93,6 @@ func (r *MutationRecord) TraceJS(t Trace) {
 		}
 	}
 }
+
+// TraceTo reports that something keeps the tree of n.
+func (n *Node) TraceTo(t Trace) { t.Keep(n.traceRoot()) }

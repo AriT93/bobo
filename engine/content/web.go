@@ -14,10 +14,11 @@ import (
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/wasm"
+	"github.com/AriT93/bobo/engine/web"
 )
 
-// This file is the small part of the web platform that exercises the process:
-// console, timers and fetch. The real APIs replace it later.
+// This file connects package web to the broker and adds a small console and
+// fetch, which the real ones replace later.
 
 const (
 	maxText      = 8 << 10  // of a console message
@@ -30,10 +31,6 @@ const (
 func (p *page) install() error {
 	rl := p.realm
 	g := rl.Global()
-	// Without cross-origin isolation a page must not have shared memory.
-	if _, err := rl.Delete(g, "SharedArrayBuffer"); err != nil {
-		return err
-	}
 	stringify, err := rl.Eval("start", "JSON.stringify")
 	if err != nil {
 		return err
@@ -55,20 +52,12 @@ func (p *page) install() error {
 	if err := rl.Define(g, "console", console, js.Writable|js.Configurable); err != nil {
 		return err
 	}
-	for name, f := range map[string]js.HostFunc{
-		"setTimeout":    func(c *js.Call) (js.Value, error) { return p.setTimer(c, false) },
-		"setInterval":   func(c *js.Call) (js.Value, error) { return p.setTimer(c, true) },
-		"clearTimeout":  p.clearTimer,
-		"clearInterval": p.clearTimer,
-		"fetch":         p.fetch,
-	} {
-		v, err := rl.NewFunction(name, 1, f)
-		if err != nil {
-			return err
-		}
-		if err := rl.Define(g, name, v, js.AllFlags); err != nil {
-			return err
-		}
+	f, err := rl.NewFunction("fetch", 1, p.fetch)
+	if err != nil {
+		return err
+	}
+	if err := rl.Define(g, "fetch", f, js.AllFlags); err != nil {
+		return err
 	}
 	return rl.Install(responseClass)
 }
@@ -138,66 +127,86 @@ func (p *page) say(level, text string) {
 		fmt.Fprintln(os.Stderr, text) // while starting
 		return
 	}
-	now := time.Now()
-	p.quota = min(p.quota+now.Sub(p.quotaT).Seconds()*consoleRate, consoleBurst)
-	p.quotaT = now
-	if p.quota < 1 {
+	if !p.allowed() {
 		p.missed++
 		return
 	}
-	p.quota--
 	if p.missed > 0 {
 		p.conn.Emit(ipc.Console, ipc.ConsoleMessage{Level: "warn", Text: fmt.Sprintf("%d messages were dropped", p.missed)})
 		p.missed = 0
 	}
-	if len(text) > maxText {
-		text = strings.ToValidUTF8(text[:maxText], "") + "…"
-	}
-	p.conn.Emit(ipc.Console, ipc.ConsoleMessage{Level: level, Text: js.USVString(text)})
+	p.conn.Emit(ipc.Console, ipc.ConsoleMessage{Level: level, Text: js.USVString(cut(text, maxText))})
 }
 
-func (p *page) setTimer(c *js.Call, repeat bool) (js.Value, error) {
-	if !p.rt.IsCallable(c.Arg(0)) {
-		return js.Undefined, js.TypeErrorf("the handler is not a function")
+// allowed counts an event against what the page may send.
+func (p *page) allowed() bool {
+	now := time.Now()
+	p.quota = min(p.quota+now.Sub(p.quotaT).Seconds()*consoleRate, consoleBurst)
+	p.quotaT = now
+	if p.quota < 1 {
+		return false
 	}
-	ms, err := c.Realm.ToNumber(c.Arg(1))
+	p.quota--
+	return true
+}
+
+func cut(s string, size int) string {
+	if len(s) > size {
+		return strings.ToValidUTF8(s[:size], "") + "…"
+	}
+	return s
+}
+
+// The methods of web.Host.
+
+// Fetch gets a script or a module.
+func (p *page) Fetch(ctx context.Context, r web.Request) (*web.Response, error) {
+	a := ipc.FetchParams{URL: r.URL, Mode: r.Mode, Credentials: r.Credentials, Integrity: r.Integrity, Nonce: r.Nonce,
+		ReferrerPolicy: r.ReferrerPolicy, Destination: r.Destination, ParserInserted: r.ParserInserted}
+	var out ipc.FetchResult
+	body, err := p.conn.Call(ctx, ipc.Fetch, a, nil, &out)
 	if err != nil {
-		return js.Undefined, err
+		return nil, err
 	}
-	if !(ms > 0) {
-		ms = 0
+	res := &web.Response{URL: out.URL, Status: out.Status, CrossOrigin: out.Type == "opaque"}
+	res.ContentType, _ = (&response{FetchResult: out}).header("Content-Type")
+	if body != nil { // not an interface with a nil pointer
+		res.Body = body
 	}
-	rl := c.Realm
-	refs := []*js.Ref{}
-	for i := range max(c.Len(), 1) {
-		if i == 1 {
-			continue
-		}
-		r, err := p.rt.NewRef(nil, c.Arg(i))
-		if err != nil {
-			return js.Undefined, err
-		}
-		refs = append(refs, r)
-	}
-	// The references end when the loop drops this function.
-	id, err := p.loop.SetTimer(time.Duration(min(ms, 1<<31-1))*time.Millisecond, repeat, func() error {
-		var vs []js.Value
-		for _, r := range refs {
-			v, _ := r.Value()
-			vs = append(vs, v)
-		}
-		_, err := rl.Call(vs[0], js.Undefined, vs[1:]...)
-		return err
-	})
-	return js.Int(int32(id)), err
+	return res, nil
 }
 
-func (p *page) clearTimer(c *js.Call) (js.Value, error) {
-	id, err := c.Realm.ToNumber(c.Arg(0))
-	if err == nil && id >= 1 && id < 1<<31 {
-		p.loop.ClearTimer(js.TimerID(id))
+const brokerTime = 10 * time.Second
+
+func (p *page) Cookie() string {
+	ctx, cancel := context.WithTimeout(context.Background(), brokerTime)
+	defer cancel()
+	var c ipc.CookieText
+	if _, err := p.conn.Call(ctx, ipc.Cookie, nil, nil, &c); err != nil {
+		return ""
 	}
-	return js.Undefined, err
+	return c.Text
+}
+
+func (p *page) SetCookie(line string) {
+	if len(line) > maxText {
+		return // no browser takes one of that size
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), brokerTime)
+	defer cancel()
+	p.conn.Call(ctx, ipc.SetCookie, ipc.CookieText{Text: line}, nil, nil)
+}
+
+func (p *page) Console(level, text string) { p.say(level, text) }
+
+func (p *page) Navigate(n web.Navigation) {
+	if len(n.URL) > maxText || len(n.Body) > maxValue {
+		p.say("error", "a navigation with too much data was ignored")
+		return
+	}
+	if p.allowed() {
+		p.conn.Emit(ipc.Navigate, ipc.Navigation{URL: n.URL, Method: n.Method, Body: n.Body, Replace: n.Replace})
+	}
 }
 
 // response is the Go side of a Response.

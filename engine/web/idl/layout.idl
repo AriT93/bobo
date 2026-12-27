@@ -1,0 +1,120 @@
+// Sources: CSSOM View, Geometry Interfaces, Intersection Observer, Resize Observer, requestIdleCallback
+// Written from the standards and cut to what scripts use most. There is no
+// layout yet, so layout.go answers for a page without boxes.
+
+[Exposed=*] interface DOMRectReadOnly {
+  constructor(optional unrestricted double x = 0, optional unrestricted double y = 0, optional unrestricted double width = 0, optional unrestricted double height = 0);
+  readonly attribute unrestricted double x;
+  readonly attribute unrestricted double y;
+  readonly attribute unrestricted double width;
+  readonly attribute unrestricted double height;
+  readonly attribute unrestricted double top;
+  readonly attribute unrestricted double right;
+  readonly attribute unrestricted double bottom;
+  readonly attribute unrestricted double left;
+};
+
+[Exposed=*] interface DOMRect : DOMRectReadOnly {
+  constructor(optional unrestricted double x = 0, optional unrestricted double y = 0, optional unrestricted double width = 0, optional unrestricted double height = 0);
+  attribute unrestricted double x;
+  attribute unrestricted double y;
+  attribute unrestricted double width;
+  attribute unrestricted double height;
+};
+
+partial interface Element {
+  sequence<DOMRect> getClientRects();
+  [NewObject] DOMRect getBoundingClientRect();
+  undefined scrollIntoView(optional any arg);
+  undefined scroll(optional any options, optional any y);
+  undefined scrollTo(optional any options, optional any y);
+  undefined scrollBy(optional any options, optional any y);
+  attribute unrestricted double scrollTop;
+  attribute unrestricted double scrollLeft;
+  readonly attribute long scrollWidth;
+  readonly attribute long scrollHeight;
+  readonly attribute long clientTop;
+  readonly attribute long clientLeft;
+  readonly attribute long clientWidth;
+  readonly attribute long clientHeight;
+};
+
+partial interface HTMLElement {
+  readonly attribute Element? offsetParent;
+  readonly attribute long offsetTop;
+  readonly attribute long offsetLeft;
+  readonly attribute long offsetWidth;
+  readonly attribute long offsetHeight;
+};
+
+partial interface Document {
+  Element? elementFromPoint(double x, double y);
+  readonly attribute Element? scrollingElement;
+};
+
+[Exposed=Window] interface Screen {
+  readonly attribute long availWidth;
+  readonly attribute long availHeight;
+  readonly attribute long width;
+  readonly attribute long height;
+  readonly attribute unsigned long colorDepth;
+  readonly attribute unsigned long pixelDepth;
+};
+
+[Exposed=Window] interface MediaQueryList : EventTarget {
+  readonly attribute CSSOMString media;
+  readonly attribute boolean matches;
+  undefined addListener(EventListener? callback);
+  undefined removeListener(EventListener? callback);
+  [EventHandler] attribute EventHandler onchange;
+};
+
+callback IdleRequestCallback = undefined (any deadline);
+
+partial interface Window {
+  [NewObject] MediaQueryList matchMedia(CSSOMString query);
+  [SameObject, Replaceable] readonly attribute Screen screen;
+  [Replaceable] readonly attribute long innerWidth;
+  [Replaceable] readonly attribute long innerHeight;
+  [Replaceable] readonly attribute long outerWidth;
+  [Replaceable] readonly attribute long outerHeight;
+  [Replaceable] readonly attribute double scrollX;
+  [Replaceable] readonly attribute double scrollY;
+  [Replaceable] readonly attribute double pageXOffset;
+  [Replaceable] readonly attribute double pageYOffset;
+  [Replaceable] readonly attribute long screenX;
+  [Replaceable] readonly attribute long screenY;
+  [Replaceable] readonly attribute double devicePixelRatio;
+  undefined scroll(optional any options, optional any y);
+  undefined scrollTo(optional any options, optional any y);
+  undefined scrollBy(optional any options, optional any y);
+  unsigned long requestIdleCallback(IdleRequestCallback callback, optional any options);
+  undefined cancelIdleCallback(unsigned long handle);
+};
+
+callback IntersectionObserverCallback = undefined (sequence<IntersectionObserverEntry> entries, IntersectionObserver observer);
+
+[Exposed=Window] interface IntersectionObserver {
+  constructor(IntersectionObserverCallback callback, optional any options);
+  undefined observe(Element target);
+  undefined unobserve(Element target);
+  undefined disconnect();
+  sequence<IntersectionObserverEntry> takeRecords();
+};
+
+[Exposed=Window] interface IntersectionObserverEntry {
+  readonly attribute double time;
+  readonly attribute DOMRectReadOnly boundingClientRect;
+  readonly attribute DOMRectReadOnly intersectionRect;
+  readonly attribute DOMRectReadOnly? rootBounds;
+  readonly attribute boolean isIntersecting;
+  readonly attribute double intersectionRatio;
+  readonly attribute Element target;
+};
+
+[Exposed=Window] interface ResizeObserver {
+  constructor(any callback);
+  undefined observe(Element target, optional any options);
+  undefined unobserve(Element target);
+  undefined disconnect();
+};

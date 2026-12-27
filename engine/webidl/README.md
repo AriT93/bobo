@@ -73,7 +73,20 @@ promise from an attribute belongs to its object.
 `LegacyOverrideBuiltIns`, `LegacyUnenumerableNamedProperties` and
 `LegacyTreatNonObjectAsNull` work as the standard says. `NewObject` only leaves
 a comment in the Go interface. `CEReactions` calls `bind.Host.Reactions` before
-and after the member. `Exposed` compares with `Realm.Exposure`.
+and after the member. `Exposed` compares with `Realm.Exposure`, and
+`SecureContext` with `Realm.Secure`. `HTMLConstructor`, `LegacyFactoryFunction`,
+`Unscopable` and `LegacyLenientThis` work too.
+
+`Reflect` and its relatives from the HTML Standard (`ReflectURL`,
+`ReflectSetter`, `ReflectNonNegative`, `ReflectPositive`,
+`ReflectPositiveWithFallback`, `ReflectDefault`, `ReflectRange`) write the whole
+attribute, so the Go type needs no method for it. These are our own:
+
+- `ReflectEnum=("a", "b")` limits a reflected string to these values.
+  `EnumMissing` and `EnumInvalid` give the values for no and for a wrong
+  attribute.
+- `EventHandler` writes an `on...` attribute.
+- `Throws` gives the getter an error result.
 
 ## Unsupported
 
@@ -82,8 +95,7 @@ The generator stops with the file and line for all of these:
 - namespaces, async iterables, constructor callbacks, inherited attributes and
   stringifier operations with a name
 - the types `bigint`, `symbol`, `ObservableArray` and `async_sequence`
-- every other extended attribute, such as `SecureContext`, `HTMLConstructor`,
-  `LegacyFactoryFunction` and `LegacyLenientSetter`
+- every other extended attribute, such as `LegacyLenientSetter`
 - indexed or named properties on a `Global` interface, and indexed deleters
 - overloads with different extended attributes
 - a nullable `FrozenArray` attribute

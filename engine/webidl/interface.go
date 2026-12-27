@@ -60,6 +60,12 @@ func (g *gen) iface(d *Definition) error {
 		if x.exposure != nil {
 			s += fmt.Sprintf(", Exposed: %#v", x.exposure)
 		}
+		if x.secure {
+			s += ", Secure: true"
+		}
+		if has(x.Ext, "Unscopable") {
+			s += ", Unscopable: true"
+		}
 		members = append(members, "{"+s+"},\n")
 	}
 	binder := func(x *Member) (string, string) {
@@ -106,6 +112,10 @@ func (g *gen) iface(d *Definition) error {
 			}
 			if d.Kind == "interface" && has(d.Ext, "Global") {
 				return x.Pos.errorf("a global interface cannot have a constructor")
+			}
+			if has(x.Ext, "HTMLConstructor") {
+				ctor = fmt.Sprintf("bind.HTMLConstructor(%q)", d.Name)
+				continue
 			}
 			key = "constructor()"
 		case "stringifier":
@@ -154,6 +164,12 @@ func (g *gen) iface(d *Definition) error {
 			}
 			add(x, "Name: %q, Value: %s", x.Name, constValue(x, lit))
 		case "attribute":
+			if s, err := g.reflected(d, x); err != nil {
+				return err
+			} else if s != "" {
+				members = append(members, s+",\n")
+				continue
+			}
 			if err := g.attribute(d, x, method, static, add, binder); err != nil {
 				return err
 			}
@@ -251,6 +267,13 @@ func (g *gen) iface(d *Definition) error {
 			x.Name, need, b, class, x.Name, need, flags, recv, body)
 	}
 
+	for i := range d.Ext {
+		if e := &d.Ext[i]; e.Name == "LegacyFactoryFunction" {
+			if err := g.factory(d, e, static); err != nil {
+				return err
+			}
+		}
+	}
 	exotic, err := g.exotic(d, specials, method)
 	if err != nil {
 		return err
@@ -307,6 +330,9 @@ func (g *gen) class(d *Definition, exotic string, members []string, ctor string)
 	if has(d.Ext, "Global") {
 		fmt.Fprintf(&g.classes, "%s.Global = true\n", class)
 	}
+	if has(d.Ext, "SecureContext") {
+		fmt.Fprintf(&g.classes, "%s.Secure = true\n", class)
+	}
 	if ctor != "" {
 		fmt.Fprintf(&g.classes, "%s.New = %s\n", class, ctor)
 	}
@@ -328,6 +354,9 @@ func (g *gen) flags(x *Member) string {
 	}
 	if has(x.Ext, "CEReactions") {
 		list = append(list, "bind.CEReactions")
+	}
+	if has(x.Ext, "LegacyLenientThis") {
+		list = append(list, "bind.LenientThis")
 	}
 	if list == nil {
 		return "0"
@@ -378,7 +407,11 @@ func (g *gen) attribute(d *Definition, x *Member, method methodFunc, static stat
 	case has(x.Ext, "NewObject"):
 		doc = "returns a new object each time."
 	}
-	getter, err := claim(name, "() "+typ, doc)
+	throws, ret := has(x.Ext, "Throws"), typ
+	if throws {
+		ret = "(" + typ + ", error)"
+	}
+	getter, err := claim(name, "() "+ret, doc)
 	if err != nil {
 		return err
 	}
@@ -386,19 +419,24 @@ func (g *gen) attribute(d *Definition, x *Member, method methodFunc, static stat
 	to := g.conv("to", x.Type)
 	get := fmt.Sprintf("return %s(c, self.%s())", to, getter)
 	switch {
+	case throws:
+		get = fmt.Sprintf("x, err := self.%s()\nif err != nil { return js.Value{}, err }\nreturn %s(c, x)", getter, to)
 	case x.Type.Name == "Promise":
 		get = fmt.Sprintf("return bind.ToStoredPromise(%s)(c, self.%s())", g.conv("to", x.Type.Params[0]), getter)
 	case x.Static:
 	case has(x.Ext, "SameObject"):
-		get = fmt.Sprintf("return bind.Same(c, %q, self.%s(), %s, bind.Always)", x.Name, getter, to)
+		get = fmt.Sprintf("return bind.Once(c, %q, self.%s, %s)", x.Name, getter, to)
 	case x.Type.Name == "FrozenArray" && x.Type.Nullable:
 		return x.Pos.errorf("a nullable FrozenArray attribute is not supported")
 	case x.Type.Name == "FrozenArray":
 		get = fmt.Sprintf("return bind.Same(c, %q, self.%s(), %s, bind.SameItems)", x.Name, getter, to)
 	}
 	getFlags := "0"
-	if x.Type.Name == "Promise" {
+	switch {
+	case x.Type.Name == "Promise":
 		getFlags = "bind.Async"
+	case has(x.Ext, "LegacyLenientThis"):
+		getFlags = "bind.LenientThis"
 	}
 	s := fmt.Sprintf("Name: %q, Get: %s(%s, %q, 0, %s, func(c *bind.Ctx, self %s) (js.Value, error) { %s })", x.Name, b, class, x.Name, getFlags, recv, get)
 	switch e := find(x.Ext, "PutForwards"); {
@@ -406,6 +444,12 @@ func (g *gen) attribute(d *Definition, x *Member, method methodFunc, static stat
 		s += fmt.Sprintf(", Set: bind.PutForwards(%s, %q, %q, %s)", class, x.Name, e.Values[0], g.flags(x))
 	case has(x.Ext, "Replaceable"):
 		s += fmt.Sprintf(", Set: bind.Replace(%s, %q)", class, x.Name)
+	case has(x.Ext, "ReflectSetter"):
+		r, err := g.reflection(x)
+		if err != nil {
+			return err
+		}
+		s += fmt.Sprintf(", Set: bind.ReflectSetter(%s, %q, %s, %s)", class, x.Name, g.flags(x), r)
 	case !x.ReadOnly:
 		setter, err := claim("Set"+name, "(value "+typ+") error", "")
 		if err != nil {

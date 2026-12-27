@@ -1,0 +1,216 @@
+package dom
+
+import (
+	"slices"
+
+	"golang.org/x/net/html/atom"
+)
+
+// Info is what a document has besides its tree.
+type Info struct {
+	URL, ContentType, Encoding string
+	Base                       string // of a copy, where the URL is not
+	XML                        bool   // not an HTML document
+	// Host is the binding of the document. New nodes find it here.
+	Host any
+	// View gets the events of the document after it, except load.
+	View  Target
+	Hooks Hooks
+
+	// ids and names index the elements in the tree by id and by name attribute,
+	// without order.
+	ids, names map[string][]*Node
+}
+
+// Hooks connect a host to the changes of a document. Nil functions are not
+// called.
+type Hooks struct {
+	// Moved gets the watched elements that MoveBefore moved, instead of the next
+	// ones.
+	Moved func([]*Node)
+	// Watch picks the elements that the next two get.
+	Watch func(*Node) bool
+	// Connected gets watched elements after an insertion, in tree order and
+	// with those in shadow trees. It may change the tree.
+	Connected func([]*Node)
+	// Disconnected gets watched elements after a removal. It must not change
+	// the tree.
+	Disconnected func([]*Node)
+	// Attribute is called after an attribute changed. A nil value means that it
+	// was not there or is gone. It must not change the tree.
+	Attribute func(n *Node, namespace, name string, old, value *string)
+	// Children is called after children were added to a script element.
+	Children func(*Node)
+	// Created is called for an element with attributes that the parser or an
+	// adoption brought into the document.
+	Created func(*Node)
+	// Adopted is called for every element that came from another document.
+	Adopted func(n *Node, from *Document)
+	// Activation returns what a click on n does, or nil.
+	Activation func(n *Node) Activation
+}
+
+func newInfo() *Info { return &Info{URL: "about:blank", ContentType: "text/html", Encoding: "UTF-8"} }
+
+func (n *Node) hooks() *Hooks {
+	if d := n.Document(); d != nil && d.Info != nil {
+		return &d.Info.Hooks
+	}
+	return &Hooks{}
+}
+
+// HTMLDocument tells whether names in the node's document compare without case.
+func (n *Node) HTMLDocument() bool {
+	d := n.Document()
+	return d == nil || d.Info == nil || !d.Info.XML
+}
+
+func index(m *map[string][]*Node, key string, n *Node, add bool) {
+	switch {
+	case key == "":
+	case add:
+		if *m == nil {
+			*m = map[string][]*Node{}
+		}
+		(*m)[key] = append((*m)[key], n)
+	default:
+		list := (*m)[key]
+		if i := slices.Index(list, n); i >= 0 {
+			list[i] = list[len(list)-1]
+			list[len(list)-1] = nil
+			list = list[:len(list)-1]
+		}
+		if len(list) == 0 {
+			delete(*m, key)
+		} else {
+			(*m)[key] = list
+		}
+	}
+}
+
+func (n *Node) register(add bool) {
+	if len(n.Attributes) == 0 {
+		return
+	}
+	info := n.Document().Info
+	if id, ok := n.GetAttributeNS("", "id"); ok {
+		index(&info.ids, id, n, add)
+	}
+	if name, ok := n.GetAttributeNS("", "name"); ok && n.NamespaceURI == HTML {
+		index(&info.names, name, n, add)
+	}
+}
+
+// connect tells about the subtrees that were put in or taken out of a tree. The
+// parent is where they are or were.
+func connect(parent *Node, roots []*Node, add bool) {
+	d := parent.Document()
+	if d == nil || d.Info == nil || len(roots) == 0 {
+		return
+	}
+	root := parent.Root()
+	if root.Type != DocumentNode && (root.Type != ShadowRootNode || !root.Connected()) {
+		return
+	}
+	h := &d.Info.Hooks
+	var watched []*Node
+	inDocument := root.Type == DocumentNode
+	for _, r := range roots {
+		walkShadows(r, func(n *Node, top bool) {
+			if n.Type != ElementNode {
+				return
+			}
+			if inDocument && top {
+				n.register(add)
+			}
+			if (add || !d.moving) && h.Watch != nil && h.Watch(n) {
+				watched = append(watched, n)
+			}
+		})
+	}
+	switch {
+	case len(watched) == 0:
+	case d.moving:
+		d.moving = false // scripts can run now
+		if h.Moved != nil {
+			h.Moved(watched)
+		}
+	case add && h.Connected != nil:
+		h.Connected(watched)
+	case !add && h.Disconnected != nil:
+		h.Disconnected(watched)
+	}
+}
+
+// walkShadows visits the inclusive descendants of n in shadow-including tree
+// order. top tells whether a node is in the tree of n.
+func walkShadows(n *Node, f func(n *Node, top bool)) {
+	type frame struct{ node, root *Node }
+	stack := []frame{{n, n}}
+	for len(stack) > 0 {
+		i := len(stack) - 1
+		v, root := stack[i].node, stack[i].root
+		f(v, i == 0)
+		if stack[i].node = v.Next(root); stack[i].node == nil {
+			stack = stack[:i]
+		}
+		if v.Shadow != nil {
+			stack = append(stack, frame{v.Shadow, v.Shadow})
+		}
+	}
+}
+
+// WalkShadows visits the inclusive descendants of n, also in shadow trees.
+func WalkShadows(n *Node, f func(*Node)) { walkShadows(n, func(n *Node, _ bool) { f(n) }) }
+
+// first returns the first of the nodes in tree order.
+func first(list []*Node) *Node {
+	var best *Node
+	for _, n := range list {
+		if best == nil || n.CompareDocumentPosition(best)&Following != 0 {
+			best = n
+		}
+	}
+	return best
+}
+
+// ByID lists the elements of the document tree with an id, in no order, and
+// ByName those HTML elements with a name attribute.
+func (i *Info) ByID(id string) []*Node     { return i.ids[id] }
+func (i *Info) ByName(name string) []*Node { return i.names[name] }
+
+// GetElementById returns the first element in the tree of n with the id.
+func (n *Node) GetElementById(id string) *Element {
+	if id == "" {
+		return nil
+	}
+	if n.Type == DocumentNode && n.Info != nil {
+		return first(n.Info.ids[id])
+	}
+	for c := n.FirstChild; c != nil; c = c.Next(n) {
+		if c.Type == ElementNode {
+			if v, ok := c.GetAttributeNS("", "id"); ok && v == id {
+				return c
+			}
+		}
+	}
+	return nil
+}
+
+// Is tells whether n is an HTML element with that name.
+func (n *Node) Is(name atom.Atom) bool {
+	return n != nil && n.DataAtom == name && n.Type == ElementNode && n.NamespaceURI == HTML
+}
+
+// SetHostFlag and HostFlag keep a flag of the host that a clone copies.
+func (n *Node) SetHostFlag(on bool) { n.hostFlag = on }
+func (n *Node) HostFlag() bool      { return n.hostFlag }
+
+// Create calls the hook of the document for a new element.
+func (n *Node) Create() {
+	if len(n.Attributes) > 0 {
+		if f := n.hooks().Created; f != nil {
+			f(n)
+		}
+	}
+}

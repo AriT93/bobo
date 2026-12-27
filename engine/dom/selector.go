@@ -55,7 +55,17 @@ func (n *Node) IsEmpty() bool {
 	}
 	return true
 }
-func (n *Node) States() selector.State { return selector.AttrStates(n) }
+func (n *Node) States() selector.State {
+	s := selector.AttrStates(n)
+	if d := n.Document(); d != nil && d.Info != nil {
+		if h, ok := d.Info.Host.(interface {
+			States(*Node, selector.State) selector.State
+		}); ok {
+			s = h.States(n, s)
+		}
+	}
+	return s
+}
 func (n *Node) ShadowHost() selector.Element {
 	if root := n.Root(); root.Type == ShadowRootNode {
 		return element(root.Host)
@@ -69,6 +79,9 @@ func (n *Node) AssignedSlot() selector.Element { return element(n.assignedSlot()
 func (n *Node) assignedSlot() *Node {
 	if n.Type != ElementNode && n.Type != TextNode && n.Type != CDATASectionNode || n.Parent == nil || n.Parent.Shadow == nil {
 		return nil
+	}
+	if n.Parent.Shadow.ManualSlots {
+		return n.Slotted.Value()
 	}
 	name, _ := n.GetAttributeNS("", "slot")
 	root := n.Parent.Shadow

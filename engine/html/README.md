@@ -85,6 +85,7 @@ Most of the difference is the size of `dom.Node`.
 
 ## Gaps
 
-- No custom element creation and no `is`.
+- Custom elements are upgraded by a hook after creation, not constructed by the
+  parser.
 - No parse errors are reported.
-- No XML parser.
+- No XML parser here. `engine/web` has one.

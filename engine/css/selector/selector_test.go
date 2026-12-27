@@ -424,3 +424,23 @@ func FuzzSelector(f *testing.F) {
 		}
 	})
 }
+
+// Parsing takes time in proportion to the length of a selector.
+func TestLongSelector(t *testing.T) {
+	measure := func(n int) time.Duration {
+		start := time.Now()
+		if _, err := selector.Parse(strings.Repeat("a ", n)); err != nil {
+			t.Fatal(err)
+		}
+		return time.Since(start)
+	}
+	for try := 0; ; try++ {
+		small, large := measure(20_000), measure(160_000)
+		if large < 24*small+200*time.Millisecond {
+			return
+		}
+		if try == 3 {
+			t.Fatalf("%v, then %v for 8 times the length", small, large)
+		}
+	}
+}

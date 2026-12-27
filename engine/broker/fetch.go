@@ -7,7 +7,10 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"strings"
+	"time"
 
+	"github.com/AriT93/bobo/engine/csp"
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/url"
@@ -17,8 +20,10 @@ import (
 // redirect.
 const maxReplay = 1 << 20
 
-// load gets the document and records what later requests depend on.
+// load gets the head of the document and records what later requests depend on.
+// The body arrives until the page ends.
 func (p *Page) load(ctx context.Context, u *url.URL) error {
+	p.content = ipc.LoadParams{URL: u.Href(), ContentType: "text/html"}
 	p.url = u
 	switch u.Protocol() {
 	case "about:":
@@ -27,13 +32,128 @@ func (p *Page) load(ctx context.Context, u *url.URL) error {
 	default:
 		return &ipc.Error{Code: ipc.CodeBadURL, Message: "only http, https and about pages"}
 	}
-	r, err := p.b.config.Client.Do(ctx, fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true})
+	stop := context.AfterFunc(ctx, p.cancel)
+	r, err := p.b.config.Client.Do(p.ctx, fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true})
+	stop()
 	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return err
 	}
-	r.Body.Close()
+	p.body, p.status = r.Body, r.Status
 	p.url, p.origin, p.space = r.URL, r.URL.Origin(), r.AddressSpace
+	p.content = ipc.LoadParams{URL: p.url.Href(), ContentType: r.Header.Get("Content-Type")}
+	if len(p.content.ContentType) > maxField {
+		p.content.ContentType = ""
+	}
+	size := 0
+	for _, v := range r.Header.Values("Content-Security-Policy") {
+		if size += len(v); size > maxPolicy {
+			return &ipc.Error{Code: ipc.CodeBadURL, Message: "the content security policy is too long"}
+		}
+		p.policies = append(p.policies, csp.Parse(v)...)
+		p.content.Policies = append(p.content.Policies, v)
+	}
 	return nil
+}
+
+const (
+	maxField  = 1 << 10
+	maxPolicy = 64 << 10
+	maxHTML   = 128 << 20 // of a serialized document
+)
+
+// send gives the document to the process. It must not wait for what the process
+// says about that.
+func (p *Page) send() {
+	var body io.Reader
+	if p.body != nil {
+		body = p.body
+	}
+	b, err := p.conn.Call(p.ctx, ipc.Load, p.content, body, nil)
+	if b != nil {
+		b.Close()
+	}
+	if p.body != nil {
+		p.body.Close()
+	}
+	var e *ipc.Error
+	if errors.As(err, &e) {
+		p.fail(ipc.CodeProtocol, "it did not take the document")
+	}
+}
+
+// Settle waits until the document has loaded and did not change for a time, or
+// until ctx ends. Its answer comes from the page.
+func (p *Page) Settle(ctx context.Context, quiet time.Duration) (ipc.Settled, error) {
+	timeout := p.b.config.Limits.Eval
+	if at, ok := ctx.Deadline(); ok {
+		timeout = max(time.Until(at), time.Millisecond)
+	}
+	var s ipc.Settled
+	call, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout+p.b.config.Limits.Answer)
+	defer cancel()
+	_, err := p.ask(call, ipc.Settle, ipc.SettleParams{Quiet: quiet.Milliseconds(), Timeout: max(timeout.Milliseconds(), 1)}, &s)
+	return s, err
+}
+
+// Document is a serialized document.
+type Document struct {
+	URL, Title, ContentType, HTML string
+	Status                        int // 0 for about:blank
+}
+
+// Document returns the document as it is now, with or without its scripts.
+func (p *Page) Document(ctx context.Context, scripts bool) (*Document, error) {
+	call, cancel := context.WithTimeout(ctx, p.b.config.Limits.Eval)
+	defer cancel()
+	var info ipc.DocumentInfo
+	body, err := p.ask(call, ipc.Document, ipc.DocumentParams{Scripts: scripts}, &info)
+	if err != nil {
+		return nil, err
+	}
+	d := &Document{URL: p.url.Href(), Title: clean(info.Title), ContentType: clean(info.ContentType), Status: p.status}
+	// The process may name another address of its origin only.
+	if u, err := url.Parse(info.URL, nil); err == nil && p.origin != "null" && u.Origin() == p.origin {
+		d.URL = u.Href()
+	}
+	if body != nil {
+		defer body.Close()
+		b, err := io.ReadAll(io.LimitReader(body, maxHTML+1))
+		if err != nil {
+			return nil, p.reason(err)
+		}
+		if len(b) > maxHTML {
+			return nil, &ipc.Error{Code: ipc.CodeTooLarge, Message: "the document is too large"}
+		}
+		d.HTML = strings.ToValidUTF8(string(b), "\ufffd")
+	}
+	return d, nil
+}
+
+func (p *Page) ask(ctx context.Context, method string, params, result any) (*ipc.Body, error) {
+	body, err := p.conn.Call(ctx, method, params, nil, result)
+	return body, p.reason(err)
+}
+
+// reason replaces an error of the connection by why the page is gone.
+func (p *Page) reason(err error) error {
+	if err == nil {
+		return nil
+	}
+	select {
+	case <-p.conn.Done():
+		<-p.done
+		return p.err
+	default:
+		return err
+	}
+}
+
+// cookies is the context of document.cookie.
+func (p *Page) cookies() fetch.CookieContext {
+	return fetch.CookieContext{TopLevelSite: fetch.Site(p.url), Method: "GET"}
 }
 
 // secure tells whether the page is a secure context.
@@ -53,6 +173,9 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, error) {
 	if !slices.Contains([]string{"", "cors", "same-origin", "no-cors"}, a.Mode) {
 		return fetch.Request{}, ipc.Violationf("fetch with the mode %.40q", a.Mode)
 	}
+	if !slices.Contains([]string{"", "script", "json"}, a.Destination) {
+		return fetch.Request{}, ipc.Violationf("fetch for %.40q", a.Destination)
+	}
 	u, err := url.Parse(a.URL, p.url)
 	if err != nil {
 		return fetch.Request{}, errRequest
@@ -61,7 +184,11 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, error) {
 		URL: u, Method: a.Method, Header: map[string][]string{},
 		Mode: fetch.Mode(a.Mode), Credentials: fetch.Credentials(a.Credentials), Cache: fetch.CacheMode(a.Cache),
 		Redirect: fetch.Redirect(a.Redirect), ReferrerPolicy: fetch.ReferrerPolicy(a.ReferrerPolicy), Integrity: a.Integrity,
-		Initiator: "fetch",
+		Initiator: "fetch", Destination: fetch.Destination(a.Destination), ScriptBody: a.Destination == "script",
+		Allow: func(u *url.URL, redirected bool) bool {
+			return p.policies.Allows(csp.Request{URL: u, Self: p.url, Destination: a.Destination, Nonce: a.Nonce,
+				ParserInserted: a.ParserInserted, Redirected: redirected})
+		},
 
 		Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.secure(),
 	}

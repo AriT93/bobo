@@ -535,12 +535,8 @@ func init() {
 			return js.Value{}, self.SetLabel(v)
 		})},
 		{Name: "parent", Get: bind.Method(classAnimal, "parent", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toNullableAnimal(c, self.Parent()) })},
-		{Name: "tags", Get: bind.Method(classAnimal, "tags", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
-			return bind.Same(c, "tags", self.Tags(), toTags, bind.Always)
-		})},
-		{Name: "style", Get: bind.Method(classAnimal, "style", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {
-			return bind.Same(c, "style", self.Style(), toTags, bind.Always)
-		}), Set: bind.PutForwards(classAnimal, "style", "value", 0)},
+		{Name: "tags", Get: bind.Method(classAnimal, "tags", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return bind.Once(c, "tags", self.Tags, toTags) })},
+		{Name: "style", Get: bind.Method(classAnimal, "style", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return bind.Once(c, "style", self.Style, toTags) }), Set: bind.PutForwards(classAnimal, "style", "value", 0)},
 		{Name: "age", Get: bind.Method(classAnimal, "age", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toLong(c, self.Age()) }), Set: bind.Replace(classAnimal, "age")},
 		{Name: "trusted", Get: bind.Method(classAnimal, "trusted", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return bind.ToBoolean(c, self.Trusted()) }), Unforgeable: true},
 		{Name: "mood", Get: bind.Method(classAnimal, "mood", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) { return toMood(c, self.Mood()) }), Set: bind.Method(classAnimal, "mood", 0, 0, func(c *bind.Ctx, self api.Animal) (js.Value, error) {

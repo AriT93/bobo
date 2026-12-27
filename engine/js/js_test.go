@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -513,4 +514,132 @@ func TestBuffers(t *testing.T) {
 		return nil
 	})
 	p.want("String(u8)", "97,98,99")
+}
+
+func TestCompileModule(t *testing.T) {
+	src := map[string]string{
+		"a": `import {b} from "./b"; import d from "./d.json" with {type: "json"}; globalThis.out = b + d.x`,
+		"b": `import * as a from "./a"; export let b = "b" + typeof a`,
+	}
+	r, err := New(Options{Loader: emptyLoader{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	err = r.Do(t.Context(), func() error {
+		rl, err := r.NewRealm()
+		if err != nil {
+			return err
+		}
+		a, err := rl.CompileModule("a", "a", "", src["a"])
+		if err != nil {
+			return err
+		}
+		if want := []Import{{"./b", ""}, {"./d.json", "json"}}; !slices.Equal(a.Imports, want) {
+			t.Errorf("imports %v", a.Imports)
+		}
+		if _, err := rl.CompileModule("b", "b", "", src["b"]); err != nil {
+			return err
+		}
+		if _, err := rl.CompileModule("d.json", "", "json", `{"x": 1}`); err != nil {
+			return err
+		}
+		if _, err := a.Evaluate(); err != nil {
+			return err
+		}
+		if err := r.Checkpoint(); err != nil {
+			return err
+		}
+		r.Collect()
+		v, err := rl.Eval("t", "out")
+		if err != nil {
+			return err
+		}
+		s, _ := rl.ToString(v)
+		if s != "bobject1" {
+			t.Errorf("got %q", s)
+		}
+		if _, err := rl.CompileModule("e", "", "", "import"); err == nil {
+			t.Error("no syntax error")
+		}
+		m, err := rl.CompileModule("f", "", "", `import "./gone"`)
+		if err != nil {
+			return err
+		}
+		if _, err := m.Evaluate(); err == nil {
+			t.Error("a missing module was found")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+type emptyLoader struct{}
+
+func (emptyLoader) Resolve(_ *Realm, s, _ string) (string, error) {
+	return strings.TrimPrefix(s, "./"), nil
+}
+func (emptyLoader) Load(_ *Realm, url, _ string) (string, error) {
+	return "", TypeErrorf("%s was not compiled", url)
+}
+
+func TestForbidEval(t *testing.T) {
+	r, err := New(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	err = r.Do(t.Context(), func() error {
+		rl, err := r.NewRealm()
+		if err != nil {
+			return err
+		}
+		rl.ForbidEval()
+		for _, src := range []string{"eval('1')", "(0, eval)('1')", "new Function('1')", "(function*(){}).constructor('1')", "(async()=>{}).constructor('1')"} {
+			if _, err := rl.Eval("t", src); err == nil {
+				t.Errorf("%s worked", src)
+			}
+		}
+		v, err := rl.Eval("t", "var x = 1; x + 1")
+		if n, _ := rl.ToNumber(v); err != nil || n != 2 {
+			t.Errorf("Eval gave %v, %v", n, err)
+		}
+		_, err = rl.EvalModule("m", "m", "export let a = x")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFactory(t *testing.T) {
+	r, err := New(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	type picture struct{ _ int }
+	class := &Class{Name: "HTMLPicture"}
+	factory := &Class{Name: "Picture", Factory: class, New: func(*Call) (any, error) { return &picture{}, nil }}
+	err = r.Do(t.Context(), func() error {
+		rl, err := r.NewRealm()
+		if err != nil {
+			return err
+		}
+		for _, c := range []*Class{class, factory} {
+			if err := rl.Install(c); err != nil {
+				return err
+			}
+		}
+		v, err := rl.Eval("t", "let p = new Picture; p instanceof HTMLPicture && p instanceof Picture && p.constructor === HTMLPicture")
+		if v != True {
+			t.Error("wrong prototype")
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }

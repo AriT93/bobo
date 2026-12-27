@@ -344,6 +344,34 @@ func (o opaque) HostObject() idl.Object {
 	return h
 }
 
+// Adopt gives values without an owner to obj, a wrapped object, so that they
+// can refer back to it without a leak.
+func Adopt(rt *js.Runtime, obj any, values ...idl.Any) error {
+	for _, v := range values {
+		if o, ok := v.(opaque); ok {
+			if err := rt.Adopt(obj, o.ref); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Own makes a value that lives as long as owner, a wrapped object, of one that
+// belongs to another object.
+func Own(rt *js.Runtime, owner any, v idl.Any) (idl.Any, error) {
+	o, ok := v.(opaque)
+	if !ok {
+		return v, nil
+	}
+	x, err := fromRef(o.ref)
+	if err != nil {
+		return nil, err
+	}
+	ref, err := rt.NewRef(owner, x)
+	return opaque{ref}, err
+}
+
 // Any converts any value.
 func Any(c *Ctx, v js.Value) (idl.Any, error) {
 	switch v.Kind() {
@@ -553,10 +581,20 @@ func Same[T any](c *Ctx, name string, x T, to To[T], same func(a, b T) bool) (js
 	return v, err
 }
 
-type kept[T any] struct{ x T }
+// Once is for SameObject attributes. It asks for the object only the first time.
+func Once[T any](c *Ctx, name string, get func() T, to To[T]) (js.Value, error) {
+	v, note := c.rt().Cached(c.Owner, name)
+	if note != nil {
+		return v, nil
+	}
+	v, err := to(c, get())
+	if err == nil {
+		c.rt().SetCached(c.Owner, name, v, true)
+	}
+	return v, err
+}
 
-// Always is for SameObject attributes.
-func Always[T any](T, T) bool { return true }
+type kept[T any] struct{ x T }
 
 // SameItems is for FrozenArray attributes.
 func SameItems[T any](a, b []T) bool {
@@ -726,7 +764,7 @@ func toPromise[T any](to To[T], stored bool) To[*idl.Promise[T]] {
 					return
 				}
 			}
-			out.Reject(throwable(err))
+			out.Reject(Throwable(err))
 		})
 		return v, nil
 	}

@@ -15,6 +15,8 @@ var errStuck = errors.New("html: parser made no progress")
 type Options struct {
 	Scripting              bool
 	DeclarativeShadowRoots bool
+	// Document is an empty document to fill. The default is a new one.
+	Document *dom.Document
 }
 type Status uint8
 
@@ -28,7 +30,8 @@ const (
 // input, or EOF. While paused, Write inserts bytes before the unread input.
 type Parser struct {
 	parser
-	pending   [][]byte
+	pending   [][]byte // input for later, the next last
+	barriers  []int    // sizes of pending at the insertion points of scripts
 	writes    Tokenizer
 	eof, done bool
 	charset   encoding.Sniffed
@@ -36,8 +39,11 @@ type Parser struct {
 }
 
 func NewParser(opts Options) *Parser {
+	if opts.Document == nil {
+		opts.Document = dom.NewDocument()
+	}
 	return &Parser{parser: parser{
-		tokenizer: &Tokenizer{}, doc: dom.NewDocument(), scripting: opts.Scripting,
+		tokenizer: &Tokenizer{}, doc: opts.Document, scripting: opts.Scripting,
 		declarative: opts.DeclarativeShadowRoots, framesetOK: true, im: initialIM,
 		formatting: make(map[*Node][]Attribute),
 	}}
@@ -103,6 +109,7 @@ func (p *parser) cloneFormatting(n *Node) *Node {
 	}
 	v := &Node{OwnerDocument: p.doc, Type: ElementNode, NamespaceURI: dom.HTML, Data: n.Data, DataAtom: n.DataAtom, Attributes: slices.Clone(attrs)}
 	p.formatting[v] = attrs
+	v.Create()
 	return v
 }
 func (p *Parser) Document() *dom.Document { return p.doc }
@@ -124,6 +131,39 @@ func (p *Parser) Finish() (Status, error) {
 	}
 	return p.run()
 }
+
+// Begin tells that a script starts to run. Until the matching End, Insert puts
+// text at the insertion point, which is just after the script. Scripts nest:
+// one that Process stops at may begin before the outer one has ended.
+func (p *Parser) Begin() {
+	p.pending = append(p.pending, p.tokenizer.buf)
+	p.tokenizer.buf = nil
+	p.barriers = append(p.barriers, len(p.pending))
+}
+
+// Insert is document.write without the parsing.
+func (p *Parser) Insert(text string) { p.tokenizer.Feed([]byte(text)) }
+
+// Process parses up to the insertion point. While a script is not done, it does
+// nothing and returns Paused.
+func (p *Parser) Process() (Status, error) {
+	if p.script != nil {
+		return Paused, nil
+	}
+	return p.run()
+}
+
+// Done tells that the script that parsing stopped at has run, or never will.
+func (p *Parser) Done() { p.script = nil }
+
+// End undoes Begin.
+func (p *Parser) End() {
+	n := len(p.pending) - 1
+	p.tokenizer.buf = append(p.tokenizer.buf, p.pending[n]...)
+	p.pending = p.pending[:n]
+	p.barriers = p.barriers[:len(p.barriers)-1]
+}
+
 func (p *Parser) Write(chunk []byte) error {
 	if p.script == nil {
 		return dom.InvalidStateError
@@ -154,6 +194,9 @@ func (p *Parser) run() (Status, error) {
 		z.AllowCDATA(current != nil && current.NamespaceURI != dom.HTML)
 		tok, ok := z.Next()
 		if !ok {
+			if n := len(p.barriers); n > 0 && len(p.pending) == p.barriers[n-1] {
+				return NeedInput, nil
+			}
 			if n := len(p.pending); n > 0 {
 				z.buf = append(z.buf, p.pending[n-1]...)
 				p.pending[n-1] = nil

@@ -13,6 +13,7 @@ import (
 	"os"
 	"runtime"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/sandbox"
 	"github.com/AriT93/bobo/engine/wasm"
+	"github.com/AriT93/bobo/engine/web"
 )
 
 // Limits bound a page from the inside. The broker has its own on top.
@@ -48,10 +50,14 @@ const maxSource = 16 << 20
 
 type page struct {
 	conn  *ipc.Conn
+	web   *web.Page
 	rt    *js.Runtime
 	loop  *js.Loop
 	realm *js.Realm
 	wasm  *wasm.Engine
+
+	begun  chan struct{}   // closed when there is a document
+	loaded <-chan struct{} // after its load event
 
 	quota  float64 // console messages, see console
 	quotaT time.Time
@@ -79,7 +85,7 @@ func Main(version string, args []string) int {
 
 	// The engine starts before the sandbox does, while it may still read the
 	// time zone. No byte from outside has been read yet.
-	p := &page{quota: consoleBurst}
+	p := &page{quota: consoleBurst, begun: make(chan struct{})}
 	if err := p.start(l); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -112,30 +118,27 @@ func Main(version string, args []string) int {
 }
 
 func (p *page) start(l Limits) (err error) {
-	p.rt, err = js.New(js.Options{
-		MemoryLimit: l.JSMemory,
-		OnError:     func(_ *js.Realm, err error) { p.say("error", "Uncaught "+describe(err)) },
-		OnRejection: func(rl *js.Realm, r js.Rejection) {
-			if !r.Handled {
-				text, err := p.text(rl, r.Reason)
-				if err != nil {
-					text = "a value"
-				}
-				p.say("error", "Uncaught (in promise) "+text)
-			}
+	p.web, err = web.New(web.Options{
+		Host: p,
+		JS: js.Options{
+			MemoryLimit: l.JSMemory,
+			OnPanic:     func(v any, stack []byte) { fmt.Fprintf(os.Stderr, "panic in a host function: %v\n%s\n", v, stack) },
 		},
-		OnPanic: func(v any, stack []byte) { fmt.Fprintf(os.Stderr, "panic in a host function: %v\n%s\n", v, stack) },
+		Loop:  js.LoopOptions{TaskLimit: l.Task, Prefer: []js.Source{js.SourceUser}},
+		Setup: p.setup(l),
 	})
 	if err != nil {
 		return err
 	}
-	p.loop = js.NewLoop(p.rt, js.LoopOptions{TaskLimit: l.Task, Prefer: []js.Source{js.SourceUser}})
-	if p.wasm, err = wasm.New(p.rt, wasm.Options{Loop: p.loop, MaxMemory: l.WasmMemory, Response: wasmResponse}); err != nil {
-		return err
-	}
 	debug.SetMemoryLimit(max(l.JSMemory, 256<<20)) // of Go's heap, a soft one
-	return p.rt.Do(context.Background(), func() error {
-		if p.realm, err = p.rt.NewRealm(); err != nil {
+	return nil
+}
+
+// setup adds what is not in package web yet.
+func (p *page) setup(l Limits) func(w *web.Page) error {
+	return func(w *web.Page) (err error) {
+		p.rt, p.loop, p.realm = w.RT, w.Loop, w.Realm
+		if p.wasm, err = wasm.New(p.rt, wasm.Options{Loop: p.loop, MaxMemory: l.WasmMemory, Response: wasmResponse}); err != nil {
 			return err
 		}
 		if err := p.install(); err != nil {
@@ -144,9 +147,9 @@ func (p *page) start(l Limits) (err error) {
 		if err := p.wasm.Install(p.realm); err != nil {
 			return err
 		}
-		_, err := p.realm.Eval("start", "new Date().getTimezoneOffset()")
+		_, err = p.realm.Eval("start", "new Date().getTimezoneOffset()")
 		return err
-	})
+	}
 }
 
 // watch ends the process when something runs on that nothing can stop.
@@ -165,6 +168,48 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 	switch method {
 	case ipc.Ping:
 		return nil, nil, nil
+	case ipc.Load:
+		var a ipc.LoadParams
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		select {
+		case <-p.begun:
+			return nil, nil, ipc.Violation("a second document")
+		default:
+		}
+		done := make(chan struct{})
+		p.loaded = p.web.Load(web.Source{URL: a.URL, ContentType: a.ContentType, Referrer: a.Referrer, Policies: a.Policies,
+			Body: &source{body, done}})
+		close(p.begun)
+		select {
+		case <-done:
+		case <-ctx.Done():
+		}
+		return nil, nil, nil
+	case ipc.Settle:
+		var a ipc.SettleParams
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, time.Duration(a.Timeout)*time.Millisecond)
+		defer cancel()
+		if err := p.ready(ctx); err != nil {
+			return ipc.Settled{}, nil, nil
+		}
+		r := ipc.Settled{Settled: p.web.Settle(ctx, p.loaded, time.Duration(a.Quiet)*time.Millisecond)}
+		select {
+		case <-p.loaded:
+			r.Loaded = true
+		default:
+		}
+		return r, nil, nil
+	case ipc.Document:
+		var a ipc.DocumentParams
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		return p.document(ctx, a.Scripts)
 	case ipc.Eval:
 		var a ipc.EvalParams
 		if err := ipc.Decode(params, &a); err != nil {
@@ -179,6 +224,9 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 		}
 		ctx, cancel := context.WithTimeout(ctx, time.Duration(a.Timeout)*time.Millisecond)
 		defer cancel()
+		if err := p.ready(ctx); err != nil {
+			return nil, nil, err
+		}
 		v, err := p.eval(ctx, a.Name, string(src))
 		if ctx.Err() == context.DeadlineExceeded {
 			err = &ipc.Error{Code: ipc.CodeDeadline, Message: "the script took too long"}
@@ -186,6 +234,57 @@ func (p *page) handle(ctx context.Context, method string, params json.RawMessage
 		return v, nil, err
 	}
 	return nil, nil, &ipc.Error{Code: ipc.CodeMethod, Message: "unknown method"}
+}
+
+// ready waits for a document, which comes first but on another goroutine.
+func (p *page) ready(ctx context.Context) error {
+	select {
+	case <-p.begun:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// source tells when a body has been read.
+type source struct {
+	io.Reader
+	done chan struct{}
+}
+
+func (s *source) Read(b []byte) (int, error) {
+	n, err := s.Reader.Read(b)
+	if err != nil && s.done != nil {
+		close(s.done)
+		s.done = nil
+	}
+	return n, err
+}
+
+// document serializes the document in a task.
+func (p *page) document(ctx context.Context, scripts bool) (any, io.ReadCloser, error) {
+	if err := p.ready(ctx); err != nil {
+		return nil, nil, err
+	}
+	type result struct {
+		info ipc.DocumentInfo
+		text string
+		err  error
+	}
+	c := make(chan result, 1)
+	p.loop.Post(js.SourceUser, func() error {
+		var r result
+		r.text, r.err = p.web.Serialize(scripts)
+		r.info = ipc.DocumentInfo{URL: p.web.URL(), Title: cut(js.USVString(p.web.Title()), maxText), ContentType: p.web.Document().Info.ContentType}
+		c <- r
+		return nil
+	})
+	select {
+	case r := <-c:
+		return r.info, io.NopCloser(strings.NewReader(js.USVString(r.text))), r.err
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	}
 }
 
 // eval runs a script as a task and waits for its value.
@@ -245,17 +344,9 @@ func (p *page) eval(ctx context.Context, name, src string) (ipc.Value, error) {
 	}
 }
 
-func describe(err error) string {
-	var e *js.Exception
-	if errors.As(err, &e) && e.Stack != "" {
-		return e.Error() + "\n" + e.Stack
-	}
-	return err.Error()
-}
-
 func scriptError(err error) error {
 	if errors.Is(err, js.ErrInterrupted) {
 		return &ipc.Error{Code: ipc.CodeDeadline, Message: "the script took too long"}
 	}
-	return &ipc.Error{Code: ipc.CodeException, Message: describe(err)}
+	return &ipc.Error{Code: ipc.CodeException, Message: web.Describe(err)}
 }

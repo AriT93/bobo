@@ -78,6 +78,13 @@ type Request struct {
 	// network rule, also on browser loads: the redirecting origin needs a
 	// LocalAccess grant.
 	GuardRedirects bool
+	// Allow judges the URL and that of each redirect, for a content security
+	// policy. Nil allows all.
+	Allow func(u *url.URL, redirected bool) bool
+	// ScriptBody lets an opaque response keep its status, type and body, for a
+	// script element. Types that are never scripts are refused then, so that a
+	// page cannot take the data of other sites into its process.
+	ScriptBody bool
 
 	initiatorOrigin string
 	tainted         bool
@@ -86,7 +93,8 @@ type Request struct {
 }
 
 // Response owns Body. Close it even when the status is an HTTP error.
-// Opaque responses have no exposed URL, headers, status or body.
+// Opaque responses have no exposed URL, headers, status or body, except with
+// Request.ScriptBody.
 type Response struct {
 	// AddressSpace is unknown without a direct connection, including cache hits.
 	AddressSpace AddressSpace
@@ -286,6 +294,9 @@ func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
 		}
 		if err := mixed(&r); err != nil {
 			return nil, err
+		}
+		if r.Allow != nil && !r.Allow(r.URL, hops > 0) {
+			return nil, ErrBlocked
 		}
 		if !httpURL(r.URL) {
 			if hops > 0 {

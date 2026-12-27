@@ -34,12 +34,20 @@ type registration struct {
 // MutationObserver collects records until the host takes or delivers them.
 type MutationObserver struct {
 	Callback func([]MutationRecord)
-	// Pending is called when the observer gets its first record, in the order
-	// the observers should be delivered. It must not change the tree.
+	// Pending is called when there is something for Deliver to do. It must not
+	// change the tree.
 	Pending   func()
 	nodes     []weak.Pointer[Node]
 	records   []MutationRecord
 	transient []*Node
+	pending   bool
+}
+
+func (o *MutationObserver) wake() {
+	if !o.pending && o.Pending != nil {
+		o.pending = true
+		o.Pending()
+	}
 }
 
 func (o *MutationObserver) Observe(n *Node, opt ObserveOptions) error {
@@ -87,6 +95,7 @@ func (o *MutationObserver) Disconnect() {
 }
 func (o *MutationObserver) TakeRecords() []MutationRecord { r := o.records; o.records = nil; return r }
 func (o *MutationObserver) Deliver() {
+	o.pending = false
 	r := o.TakeRecords()
 	o.clearTransient(nil)
 	if len(r) > 0 && o.Callback != nil {
@@ -141,9 +150,7 @@ func (n *Node) queue(record MutationRecord) {
 		rec.Added = slices.Clone(record.Added)
 		rec.Removed = slices.Clone(record.Removed)
 		o.records = append(o.records, rec)
-		if len(o.records) == 1 && o.Pending != nil {
-			o.Pending()
-		}
+		o.wake()
 	}
 }
 func (n *Node) observeRemoval(c *Node) {
@@ -161,6 +168,7 @@ func (n *Node) observeRemoval(c *Node) {
 			}
 			c.observers = append(c.observers, r)
 			r.observer.transient = append(r.observer.transient, c)
+			r.observer.wake()
 		}
 	}
 }

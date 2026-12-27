@@ -2,6 +2,7 @@ package bind
 
 import (
 	"fmt"
+	"reflect"
 
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/webidl/idl"
@@ -151,3 +152,20 @@ func Rejected[T any](p *idl.Promise[T], err error) (*idl.Promise[T], error) {
 
 // NoResult ignores the result of a callback.
 func NoResult(*Ctx, js.Value) error { return nil }
+
+// Give makes a callback that came as an argument of a method into one that owner
+// has, a wrapped object. The first belongs to the receiver of the method.
+func Give[T any](rt *js.Runtime, owner any, x T) (T, error) {
+	v, err := ToCallback(nil, x)
+	if err != nil || v == js.Null {
+		return x, err
+	}
+	ref, err := rt.NewRef(owner, v)
+	if err != nil {
+		return x, err
+	}
+	// The generator makes these types as a struct with nothing but an Fn.
+	c := reflect.New(reflect.TypeOf(x)).Elem()
+	c.Field(0).Set(reflect.ValueOf(Fn{ref, any(x).(callback).function().rl}))
+	return c.Interface().(T), nil
+}

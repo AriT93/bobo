@@ -18,12 +18,19 @@ type model struct {
 // attrs lists where each supported extended attribute may stand.
 var attrs = map[string]string{
 	"Exposed": "interface partial mixin callback-interface attribute operation const",
-	"Global":  "interface", "LegacyOverrideBuiltIns": "interface", "LegacyUnenumerableNamedProperties": "interface",
+	"Global":  "interface", "LegacyOverrideBuiltIns": "interface partial", "LegacyUnenumerableNamedProperties": "interface",
 	"LegacyTreatNonObjectAsNull": "callback",
 	"SameObject":                 "attribute", "PutForwards": "attribute", "Replaceable": "attribute",
 	"NewObject": "attribute operation", "LegacyUnforgeable": "attribute operation",
-	"CEReactions": "attribute operation constructor",
-	"Clamp":       "type", "EnforceRange": "type", "LegacyNullToEmptyString": "type",
+	"CEReactions":   "attribute operation constructor",
+	"SecureContext": "interface partial mixin attribute operation const", "HTMLConstructor": "constructor",
+	"LegacyFactoryFunction": "interface", "Unscopable": "attribute operation", "LegacyLenientThis": "attribute",
+	"Reflect": "attribute", "ReflectURL": "attribute", "ReflectSetter": "attribute", "ReflectNonNegative": "attribute",
+	"ReflectPositive": "attribute", "ReflectPositiveWithFallback": "attribute", "ReflectDefault": "attribute", "ReflectRange": "attribute",
+	// Our own. README.md describes them.
+	"Throws": "attribute", "EventHandler": "attribute",
+	"ReflectEnum": "attribute", "EnumMissing": "attribute", "EnumInvalid": "attribute",
+	"Clamp": "type", "EnforceRange": "type", "LegacyNullToEmptyString": "type",
 }
 
 func find(list []Ext, name string) *Ext {
@@ -46,9 +53,11 @@ func checkExts(pos Pos, place string, list []Ext) error {
 		if has(list[:i], e.Name) {
 			return pos.errorf("[%s] appears twice", e.Name)
 		}
-		needs := e.Name == "Exposed" || e.Name == "PutForwards"
-		if e.HasArgs || needs && len(e.Values) == 0 || !needs && len(e.Values) > 0 && e.Name != "Global" ||
-			e.Name == "PutForwards" && len(e.Values) != 1 {
+		needs := slices.Contains([]string{"Exposed", "PutForwards", "LegacyFactoryFunction", "ReflectDefault", "ReflectRange", "ReflectEnum", "EnumMissing", "EnumInvalid"}, e.Name)
+		many := slices.Contains([]string{"Exposed", "Global", "ReflectRange", "ReflectEnum"}, e.Name)
+		may := many || strings.HasPrefix(e.Name, "Reflect")
+		if e.HasArgs != (e.Name == "LegacyFactoryFunction") || needs && len(e.Values) == 0 || !needs && !may && len(e.Values) > 0 ||
+			!many && len(e.Values) > 1 {
 			return pos.errorf("[%s] has the wrong form", e.Name)
 		}
 	}
@@ -115,6 +124,7 @@ func resolve(defs []*Definition) (*model, error) {
 			if c.exposure == nil {
 				c.exposure = exposed(from.Ext)
 			}
+			c.secure = c.secure || has(from.Ext, "SecureContext")
 			to.Members = append(to.Members, &c)
 		}
 	}
@@ -125,6 +135,9 @@ func resolve(defs []*Definition) (*model, error) {
 				return nil, err
 			}
 			add(t, d)
+			if e := find(d.Ext, "LegacyOverrideBuiltIns"); e != nil {
+				t.Ext = append(slices.Clone(t.Ext), *e)
+			}
 		}
 	}
 	for _, d := range defs {
@@ -241,6 +254,9 @@ func (m *model) check(d *Definition) (err error) {
 		typ(&d.Type)
 		args(d.Args)
 	}
+	for _, e := range d.Ext {
+		args(e.Args)
+	}
 	for _, x := range d.Members {
 		if err != nil {
 			return err
@@ -255,6 +271,7 @@ func (m *model) check(d *Definition) (err error) {
 		if e := exposed(x.Ext); e != nil {
 			x.exposure = e
 		}
+		x.secure = x.secure || has(x.Ext, "SecureContext")
 		if x.Type != nil {
 			typ(&x.Type)
 		}

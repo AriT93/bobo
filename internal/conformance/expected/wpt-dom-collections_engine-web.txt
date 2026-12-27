@@ -1,0 +1,2 @@
+dom/collections/HTMLCollection-as-prototype.html: HTMLCollection as a prototype and setting own properties
+dom/collections/HTMLCollection-supported-property-names.html: Object.getOwnPropertyNames on HTMLCollection with expando object

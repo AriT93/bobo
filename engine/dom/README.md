@@ -60,28 +60,22 @@ template contents.
 
 - Only HTML documents. `CreateElement` lowercases, and there are no XML
   documents, so `CreateCDATASection` does not refuse.
-- Names are checked by the older XML name rules.
 - A kind is not a `nodeType`. Use `NodeType` for that number.
 - A string cannot hold half a surrogate pair. Splitting one gives U+FFFD.
 - A filter that calls its own iterator gets `Reject`, not `InvalidStateError`.
 - `Observe` reports empty options as `InvalidStateError`, not a `TypeError`,
   and cannot tell `attributes: false` from an absent `attributes`.
-- `AdoptNode` of an attribute takes it off its element. Template contents keep
+- `AdoptNode` of an attribute takes it off its element. Template contents have
   the template's document, not a separate inert one.
+- `Normalize` appends all texts at once, so observers get one record for them.
+
+The bindings for scripts, with custom elements, selection and activation, are in
+`engine/web`. They connect through `Hooks`.
 
 ## Gaps
 
-- `Range` has boundaries, `Collapse`, `SelectNode`, `SelectNodeContents`,
-  `CloneRange` and `String`. It lacks `SetStartBefore` and the like, the
-  comparisons, `DeleteContents`, `ExtractContents`, `CloneContents`,
-  `InsertNode` and `SurroundContents`.
-- No `StaticRange` or selection.
-- No `querySelector` (see `engine/css/selector`), and no `Element.closest` or
-  `matches`. `GetElementById` walks the tree.
-- No custom elements: no reactions, `is`, or upgrades.
-- No manual slot assignment, `slotchange` or `assignedNodes`.
-- Events have no window at the end of the path, no `relatedTarget`, touch
-  lists, activation behavior, abort signals or timestamps.
+- An iterator whose filter removes the node it looks at may stay on another node
+  than the standard says.
 - A node is about 420 bytes. Moving rarely used fields aside would save much.
 - With ranges in the document, some changes count siblings. Moving a subtree
   that has children under a very deep node walks the whole path.

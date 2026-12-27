@@ -66,6 +66,9 @@ type Config struct {
 	// must not block.
 	OnConsole func(*Page, ipc.ConsoleMessage)
 	OnGone    func(*Page, *PageError)
+	// OnNavigate gets the wish of a page to load another document. Nothing
+	// else happens. It must not block.
+	OnNavigate func(*Page, ipc.Navigation)
 }
 
 // PageError tells why a page is gone. Its code is one of ipc.CodeSandbox and
@@ -120,11 +123,12 @@ func New(c Config) (*Broker, error) {
 	return &Broker{config: c, pages: map[*Page]bool{}}, nil
 }
 
-// Open loads a document and starts a process for it. There is no DOM yet, so
-// the document gives the page its origin and address space and nothing else.
+// Open asks for a document and starts a process for it, in which it loads while
+// the page can be used already. See Page.Settle.
 // "about:blank" is a page with an opaque origin.
 func (b *Broker) Open(ctx context.Context, address string) (*Page, error) {
 	p := &Page{b: b, done: make(chan struct{}), origin: "null"}
+	p.ctx, p.cancel = context.WithCancel(context.Background())
 	u, err := url.Parse(address, nil)
 	if err != nil {
 		return nil, &ipc.Error{Code: ipc.CodeBadURL, Message: "bad address"}
@@ -146,6 +150,10 @@ func (b *Broker) Open(ctx context.Context, address string) (*Page, error) {
 		err = p.start(ctx)
 	}
 	if err != nil {
+		p.cancel()
+		if p.body != nil {
+			p.body.Close()
+		}
 		b.forget(p)
 		return nil, err
 	}

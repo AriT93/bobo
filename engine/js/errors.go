@@ -81,6 +81,9 @@ func (r *Runtime) exception() error {
 	return r.newException(r.own(v))
 }
 
+// NewException is the error for a script that throws v.
+func (rl *Realm) NewException(v Value) *Exception { rl.use(); return rl.r.newException(v) }
+
 func (r *Runtime) newException(v Value) *Exception {
 	e := &Exception{Value: v, r: r}
 	x := r.raw(v)

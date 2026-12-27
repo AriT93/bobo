@@ -293,8 +293,8 @@ func (l *Loop) Step(ctx context.Context) (bool, error) {
 	if errors.Is(err, ErrBusy) || errors.Is(err, ErrClosed) || errors.Is(err, ErrBroken) {
 		return true, err
 	}
-	if err != nil {
-		l.rt.report(nil, err)
+	if err != nil { // a wrong use of this package; the handler may need Do
+		l.rt.Do(ctx, func() error { l.rt.report(nil, err); return nil })
 	}
 	return true, nil
 }
@@ -358,12 +358,8 @@ func (l *Loop) WaitSettled(ctx context.Context, quiet, horizon time.Duration) er
 	for {
 		l.mu.Lock()
 		changed := l.changed
-		now := l.opt.Clock.Now()
-		busy := l.queued > 0 || l.running != nil || l.pending > 0 || l.render
-		for _, t := range l.timers {
-			busy = busy || !t.repeat && t.due.Sub(now) <= horizon
-		}
-		wait := l.idleFrom.Add(quiet).Sub(now)
+		idle, busy := l.idle(horizon)
+		wait := quiet - idle
 		l.mu.Unlock()
 		if !busy && wait <= 0 {
 			return nil
@@ -375,6 +371,32 @@ func (l *Loop) WaitSettled(ctx context.Context, quiet, horizon time.Duration) er
 			return err
 		}
 	}
+}
+
+func (l *Loop) idle(horizon time.Duration) (idle time.Duration, busy bool) {
+	now := l.opt.Clock.Now()
+	busy = l.queued > 0 || l.running != nil || l.pending > 0 || l.render
+	for _, t := range l.timers {
+		busy = busy || !t.repeat && t.due.Sub(now) <= horizon
+	}
+	return now.Sub(l.idleFrom), busy
+}
+
+// Idle tells how long there has been nothing to do, as WaitSettled sees it.
+func (l *Loop) Idle(horizon time.Duration) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if idle, busy := l.idle(horizon); !busy {
+		return idle
+	}
+	return 0
+}
+
+// Waiting tells whether work outside the loop is under way.
+func (l *Loop) Waiting() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.pending > 0
 }
 
 // TimerID identifies a timer. IDs are positive.
