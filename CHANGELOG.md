@@ -25,6 +25,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The bobo engine loads frames and follows popups. Each origin of a page has a
   sandboxed process of its own (#218)
 - The bobo engine has IndexedDB, streams and compression streams for scripts, and sends forms of up to 16 MiB (#218)
+- Frames and popups work in the bobo engine. Each site in a page gets its own sandboxed process (#218)
 
 ### Changed
 
