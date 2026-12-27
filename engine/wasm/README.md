@@ -65,8 +65,9 @@ The fuel costs this, on an Apple M4:
 | sum over memory, 3 million rounds | 2.0 ms | 5.9 ms |
 | `fib(27)` | 0.93 ms | 0.95 ms |
 
-A call from a script takes about 270 ns. Modules stopped within 5 ms of the
-deadline in all tests, and the instance stays usable.
+A call from a script takes about 270 ns. In the tests modules stopped within
+5 ms of the deadline. One that keeps growing a table took up to 85 ms, on amd64
+under emulation. The instance stays usable.
 
 ## Ownership
 
