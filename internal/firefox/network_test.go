@@ -130,6 +130,21 @@ func TestTypedAuthRetry(t *testing.T) {
 	}
 }
 
+func TestFrameNavigatesTop(t *testing.T) {
+	const local, public = "http://127.0.0.1:8000", "http://public.example"
+	for _, framebusting := range []bool{false, true} {
+		h := &host{tabs: map[string]*tab{}, frames: map[string]*frame{}, framebusting: framebusting}
+		page := &tab{id: "page", group: &group{host: h, reported: map[string]bool{}}}
+		page.origin, page.committed = local, true
+		h.tabs[page.id] = page
+		h.frames["ad"] = &frame{parent: page.id, document: document{origin: public, committed: true}}
+		n := bidi.NetworkEvent{Context: page.id}
+		if _, space := page.initiator(n, true); (space == page.access(local)) != framebusting {
+			t.Errorf("framebusting %v: navigation has access %v", framebusting, space)
+		}
+	}
+}
+
 func TestOpaqueFrames(t *testing.T) {
 	const local, public = "http://127.0.0.1:8000", "http://public.example"
 	h := &host{tabs: map[string]*tab{}, frames: map[string]*frame{}}

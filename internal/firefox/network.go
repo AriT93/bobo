@@ -187,8 +187,10 @@ func (t *tab) frameAuthority(f *frame) fetch.AddressSpace {
 	return parent
 }
 
-// BiDi tells us where a navigation is going, not which frame started
-// it. A frame can navigate the top, so all documents must allow it.
+// BiDi tells us where a navigation is going, not which frame started it.
+// Firefox 162 lets a frame of another origin navigate the top only after a
+// click in that frame, so the top document decides. Older ones tie that to
+// other settings or lack it. There all documents in the tab must allow it.
 func (t *tab) initiator(n bidi.NetworkEvent, main bool) (string, fetch.AddressSpace) {
 	if n.Context == t.id {
 		space := t.authority(t.document)
@@ -197,9 +199,11 @@ func (t *tab) initiator(n bidi.NetworkEvent, main bool) (string, fetch.AddressSp
 			if t.parent != nil && !t.committed {
 				space = t.parent.authority(t.parent.document)
 			}
-			for id, f := range t.host.frames {
-				if t.host.owner(id) == t {
-					space = min(space, t.frameAuthority(f))
+			if !t.host.framebusting {
+				for id, f := range t.host.frames {
+					if t.host.owner(id) == t {
+						space = min(space, t.frameAuthority(f))
+					}
 				}
 			}
 		}

@@ -63,6 +63,8 @@ type host struct {
 	tabs   map[string]*tab
 	frames map[string]*frame
 	opts   engine.Options
+	// frames of another origin cannot navigate the top without a click in them
+	framebusting bool
 }
 
 func start(opts engine.Options) (engine.Engine, error) {
@@ -95,7 +97,7 @@ func launch(opts engine.Options) (*host, error) {
 		return nil, err
 	}
 	lifetime, stop := context.WithCancel(context.Background())
-	h := &host{Client: c, ctx: lifetime, cancel: stop, tabs: map[string]*tab{}, frames: map[string]*frame{}, opts: opts}
+	h := &host{Client: c, ctx: lifetime, cancel: stop, tabs: map[string]*tab{}, frames: map[string]*frame{}, opts: opts, framebusting: c.Version >= 162}
 	if err = h.setup(ctx); err != nil {
 		h.Close()
 		return nil, err

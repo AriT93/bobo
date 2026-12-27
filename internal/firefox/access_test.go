@@ -68,6 +68,10 @@ func TestDocumentAccess(t *testing.T) {
 			poll(w)
 		case "/frame":
 			fmt.Fprintf(w, `<iframe src="%s"></iframe>`, u)
+		case "/embed":
+			fmt.Fprintf(w, `<iframe src="%s"></iframe><script>setTimeout(()=>location="%s/hit",1500)</script>`, u, local)
+		case "/clicked":
+			fmt.Fprintf(w, `<button onclick="frames[0].postMessage('go','*')">Go</button><iframe src="%s"></iframe>`, u)
 		case "/go":
 			fmt.Fprintf(w, `<script>setTimeout(()=>location=%q,100)</script>`, u)
 		case "/open":
@@ -100,6 +104,16 @@ func TestDocumentAccess(t *testing.T) {
 				target = "top.location"
 			}
 			fmt.Fprintf(w, `<script>fetch("/start");setTimeout(()=>%s="%s/hit",100)</script>`, target, local)
+		case "/quiet":
+			fmt.Fprint(w, `<script>fetch("/start")</script>`)
+		case "/wait":
+			fmt.Fprintf(w, `<script>fetch("/start");onmessage=()=>top.location="%s/hit"</script>`, local)
+		case "/form":
+			fmt.Fprintf(w, `<form target="_top" action="%s/hit"></form><script>fetch("/start");setTimeout(()=>document.forms[0].submit(),100)</script>`, local)
+		case "/opentop":
+			fmt.Fprintf(w, `<a target="_top" href="%s/hit">x</a><script>fetch("/start");setTimeout(()=>{open("%s/hit","_top");document.links[0].click()},100)</script>`, local, local)
+		case "/datatop":
+			fmt.Fprintf(w, `<script>fetch("/start");setTimeout(()=>location="data:text/html,"+encodeURIComponent('<script>top.location="%s/hit"<\/script>'),100)</script>`, local)
 		case "/blank":
 			fmt.Fprintf(w, `<iframe></iframe><script>fetch("/start");setInterval(()=>frames[0].eval('fetch("%s/hit",{mode:"no-cors"})'),100)</script>`, local)
 		case "/data", "/write":
@@ -152,6 +166,11 @@ func TestDocumentAccess(t *testing.T) {
 		{"frame poll", []string{local + "/frame?u=" + public + "/poll"}, 1, false, false},
 		{"frame navigation", []string{local + "/frame?u=" + public + "/self"}, 1, false, false},
 		{"frame navigates top", []string{local + "/frame?u=" + public + "/top"}, 1, false, false},
+		{"frame form navigates top", []string{local + "/frame?u=" + public + "/form"}, 1, false, false},
+		{"frame opens top", []string{local + "/frame?u=" + public + "/opentop"}, 1, false, false},
+		{"data frame navigates top", []string{local + "/frame?u=" + public + "/datatop"}, 1, false, false},
+		{"frame navigates top after a click beside it", []string{local + "/clicked?u=" + public + "/wait"}, 1, false, true},
+		{"page with public frame", []string{local + "/embed?u=" + public + "/quiet"}, 1, true, false},
 		{"frame redirect", []string{local + "/frame?u=" + public + "/redir"}, 1, false, false},
 		{"page navigation", []string{local + "/go?u=" + public + "/poll"}, 1, false, false},
 		{"popup", []string{local + "/open?u=" + public + "/poll"}, 1, false, true},

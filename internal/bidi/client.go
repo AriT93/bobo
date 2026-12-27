@@ -37,6 +37,8 @@ type message struct {
 }
 
 type Client struct {
+	Version int // Firefox's major version, 0 if unknown
+
 	conn     net.Conn
 	done     chan struct{}
 	writes   chan wsutil.Message

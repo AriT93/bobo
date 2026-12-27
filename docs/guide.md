@@ -66,8 +66,10 @@ A blank, srcdoc or data frame gets its parent's access. It gets less when
 another frame in the tab has less, because that frame may have made it.
 
 A frame navigation needs access from the parent and the existing frame.
-A page-initiated navigation of the whole tab uses the most restrictive
-document in the tab. Each redirect can only reduce access. A URL you type
+A page-initiated navigation of the whole tab uses the access of its top
+document. Firefox stops frames of other sites from navigating the tab, unless
+you click in them. Before Firefox 162, bobo uses the most restrictive document
+in the tab: a local page with a public frame cannot follow local links. Each redirect can only reduce access. A URL you type
 gets direct access for the first request only.
 
 For example, Firefox blocks a public page that navigates to a loopback

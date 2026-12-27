@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -240,7 +241,10 @@ func launchFirefox(ctx context.Context, exe, path string, headless bool) (*Clien
 		return nil, errors.Join(err, cleanup())
 	}
 	c.cleanup = cleanup
-	_, err = c.New(ctx, map[string]any{"alwaysMatch": map[string]any{"unhandledPromptBehavior": "dismiss"}})
+	s, err := c.New(ctx, map[string]any{"alwaysMatch": map[string]any{"unhandledPromptBehavior": "dismiss"}})
+	version, _ := s.Capabilities["browserVersion"].(string)
+	major, _, _ := strings.Cut(version, ".")
+	c.Version, _ = strconv.Atoi(major)
 	if err != nil {
 		return nil, errors.Join(err, c.Close())
 	}
