@@ -49,6 +49,9 @@ release key in `packaging/allowed_signers`. To check a download, put all of a
 release's files in one folder and run `packaging/verify-release.sh FOLDER`
 from a checkout.
 
+For the experimental `-engine bobo`, install the separate
+[bobo-engine package](docs/install.md) of the same version.
+
 Build from a checkout:
 
 ```sh
@@ -63,20 +66,19 @@ sudo apt install ./dist/bobo_*_amd64.deb
 ```
 
 The package depends on `chromium`, `chromium-browser`,
-`google-chrome-stable` or `chrome-headless-shell`. It suggests
+`google-chrome-stable`, `chrome-headless-shell` or the matching `bobo-engine`. It suggests
 `1password-cli`. It installs the `bobo(1)` man page and GNU Info manual.
 
 Fedora RPM, for x86_64 or aarch64 (build with Go):
 
 ```sh
 version=$(packaging/version.sh)
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /tmp/bobo ./cmd/bobo
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-X main.version=$version" -o /tmp/bobo ./cmd/bobo
 ./packaging/rpm/build-rpm.sh "$version" amd64 /tmp/bobo
 sudo dnf install ./dist/bobo-*.rpm
 ```
 
-The RPM recommends Chromium. Install Chrome or Chromium separately if you
-prefer another browser; bobo needs one at runtime.
+The RPM recommends Chromium or the matching `bobo-engine`.
 
 macOS installer, with Go and the Xcode Command Line Tools:
 
@@ -86,8 +88,8 @@ macOS installer, with Go and the Xcode Command Line Tools:
 
 The package is a universal binary for Apple Silicon and Intel. It needs
 macOS 12 or later and installs `/usr/local/bin/bobo` and the `bobo(1)`
-man page and Info manual. Install Chrome or
-Chromium separately. To sign it, set `BIN_SIGN_IDENTITY` and
+man page and Info manual. Install Chrome, Chromium or bobo-engine separately.
+To sign it, set `BIN_SIGN_IDENTITY` and
 `PKG_SIGN_IDENTITY`. `sudo ./packaging/macos/uninstall.sh` removes it.
 
 An experimental Windows/amd64 zip is attached to releases. It has only been
