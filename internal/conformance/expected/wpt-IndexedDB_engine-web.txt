@@ -142,7 +142,6 @@ IndexedDB/idbindex_getAll-options.any.js: Single item get
 IndexedDB/idbindex_getAll-options.any.js: maxCount=0
 IndexedDB/idbindex_getAll-options.any.js: maxCount=10
 IndexedDB/idbindex_getAll.any.js: Get all values with invalid query keys
-IndexedDB/idbindex_getAll.any.js: Get all with large values
 IndexedDB/idbindex_getAll.any.js: Query with empty range where first key < upperBound
 IndexedDB/idbindex_getAll.any.js: Query with empty range where lowerBound < last key
 IndexedDB/idbindex_getAll.any.js: Retrieve multiEntry key
@@ -280,7 +279,6 @@ IndexedDB/idbobjectstore_getAll-options.any.js: getAll on empty object store
 IndexedDB/idbobjectstore_getAll-options.any.js: zero maxCount
 IndexedDB/idbobjectstore_getAll.any.js: Get all values with invalid query keys
 IndexedDB/idbobjectstore_getAll.any.js: Get all values with transaction.commit()
-IndexedDB/idbobjectstore_getAll.any.js: Get all with large values
 IndexedDB/idbobjectstore_getAll.any.js: Query with empty range where first key < upperBound
 IndexedDB/idbobjectstore_getAll.any.js: Query with empty range where lowerBound < last key
 IndexedDB/idbobjectstore_getAllKeys-options.any.js: Direction and query
@@ -339,8 +337,6 @@ IndexedDB/idbtransaction_abort.any.js: Abort event should fire during transactio
 IndexedDB/idbtransaction_objectStoreNames.any.js: IDBTransaction.objectStoreNames - unusual names
 IndexedDB/idlharness.any.js: idl_test setup
 IndexedDB/interleaved-cursors-large.any.js: 250 cursors
-IndexedDB/interleaved-cursors-small.any.js: 1 cursors
-IndexedDB/interleaved-cursors-small.any.js: 10 cursors
 IndexedDB/interleaved-cursors-small.any.js: 100 cursors
 IndexedDB/key-conversion-exceptions.any.js: IDBIndex getAll() method with throwing/invalid keys
 IndexedDB/key-conversion-exceptions.any.js: IDBIndex getAllKeys() method with throwing/invalid keys
@@ -370,7 +366,6 @@ IndexedDB/key_invalid.any.js: Invalid key - sparse array 2
 IndexedDB/key_valid.any.js
 IndexedDB/key_valid.any.js: Valid key - "NaN"
 IndexedDB/key_valid.any.js: Valid key - "\u0000"
-IndexedDB/key_valid.any.js: Valid key - "\u1234"
 IndexedDB/key_valid.any.js: Valid key - new Date()
 IndexedDB/keygenerator.any.js: Key generator vs. explicit key equal to -Infinity
 IndexedDB/keygenerator.any.js: Key generator vs. explicit key equal to Infinity
@@ -390,23 +385,8 @@ IndexedDB/keypath.any.js: Key path conversion: a self-referential array exhausts
 IndexedDB/keypath.any.js: undefined - list with 1 field
 IndexedDB/keypath.any.js: undefined - name,type
 IndexedDB/keypath.any.js: undefined - name,type.name
-IndexedDB/nested-cloning-basic.any.js: blob
-IndexedDB/nested-cloning-basic.any.js: small typed array
 IndexedDB/nested-cloning-large-multiple.any.js: multiple requests of objects with blobs and large typed arrays
 IndexedDB/nested-cloning-large-multiple.any.js: multiple requests of objects with blobs and large typed arrays with key generator
-IndexedDB/nested-cloning-large.any.js: array of blobs and large typed arrays
-IndexedDB/nested-cloning-large.any.js: array of blobs and large typed arrays with key generator
-IndexedDB/nested-cloning-large.any.js: blob with large typed array
-IndexedDB/nested-cloning-large.any.js: blob with large typed array with key generator
-IndexedDB/nested-cloning-large.any.js: large typed array
-IndexedDB/nested-cloning-large.any.js: object with blobs and large typed arrays
-IndexedDB/nested-cloning-large.any.js: object with blobs and large typed arrays with key generator
-IndexedDB/nested-cloning-small.any.js: array of blobs and small typed arrays
-IndexedDB/nested-cloning-small.any.js: array of blobs and small typed arrays with key generator
-IndexedDB/nested-cloning-small.any.js: blob array
-IndexedDB/nested-cloning-small.any.js: blob array with key generator
-IndexedDB/nested-cloning-small.any.js: blob with small typed array
-IndexedDB/nested-cloning-small.any.js: blob with small typed array with key generator
 IndexedDB/open-request-queue.any.js
 IndexedDB/open-request-queue.any.js: IndexedDB: open and delete requests are processed as a FIFO queue
 IndexedDB/parallel-cursors-upgrade.any.js: 200 cursors
@@ -418,10 +398,6 @@ IndexedDB/reading-autoincrement-indexes.any.js: IDBIndex.getAll() for an index o
 IndexedDB/reading-autoincrement-indexes.any.js: IDBIndex.getAllKeys() for an index on the autoincrement key
 IndexedDB/ready-state-destroyed-execution-context.html
 IndexedDB/ready-state-destroyed-execution-context.html: readyState accessor is valid after execution context is destroyed
-IndexedDB/request-event-ordering-large-mixed-with-small-values.any.js: large values mixed with small values
-IndexedDB/request-event-ordering-large-then-small-values.any.js: large value followed by small values
-IndexedDB/request-event-ordering-large-values.any.js: large values
-IndexedDB/request-event-ordering-reads.any.js: large values mixed with small values, read requests only
 IndexedDB/request_bubble-and-capture.any.js: IndexedDB Request Event Propagation: Bubbling and Capturing
 IndexedDB/serialize-sharedarraybuffer-throws.https.html: IndexedDB: Attempting to serialize a SharedArrayBuffer should throw
 IndexedDB/sharedarraybuffer-key.https.html: A SharedArrayBuffer can be used as an IndexedDB key
@@ -433,15 +409,9 @@ IndexedDB/structured-clone-transaction-state.any.js: Transaction inactive during
 IndexedDB/structured-clone-transaction-state.any.js: Transaction inactive during structured clone in IDBObjectStore.add()
 IndexedDB/structured-clone-transaction-state.any.js: Transaction inactive during structured clone in IDBObjectStore.put()
 IndexedDB/structured-clone.any.js
-IndexedDB/structured-clone.any.js: ArrayBuffer: [object ArrayBuffer]
 IndexedDB/structured-clone.any.js: EvalError: EvalError
 IndexedDB/structured-clone.any.js: EvalError: EvalError: ghi
 IndexedDB/structured-clone.any.js: Float16Array: -Infinity,-1.5,-1,-0.5,0,0.5,1,1.5,Infinity,NaN
-IndexedDB/structured-clone.any.js: Float32Array: -Infinity,-1.5,-1,-0.5,0,0.5,1,1.5,Infinity,NaN
-IndexedDB/structured-clone.any.js: Float64Array: -Infinity,-1.7976931348623157e+308,-5e-324,0,5e-324,1.7976931348623157e+308,Infinity,NaN
-IndexedDB/structured-clone.any.js: Int16Array: 0,1,-2,-1
-IndexedDB/structured-clone.any.js: Int32Array: 0,1,-2,-1
-IndexedDB/structured-clone.any.js: Int8Array: 0,1,-2,-1
 IndexedDB/structured-clone.any.js: RangeError: RangeError
 IndexedDB/structured-clone.any.js: RangeError: RangeError: ghi
 IndexedDB/structured-clone.any.js: ReferenceError: ReferenceError
@@ -452,10 +422,6 @@ IndexedDB/structured-clone.any.js: TypeError: TypeError
 IndexedDB/structured-clone.any.js: TypeError: TypeError: ghi
 IndexedDB/structured-clone.any.js: URIError: URIError
 IndexedDB/structured-clone.any.js: URIError: URIError: ghi
-IndexedDB/structured-clone.any.js: Uint16Array: 0,1,65534,65535
-IndexedDB/structured-clone.any.js: Uint32Array: 0,1,4294967294,4294967295
-IndexedDB/structured-clone.any.js: Uint8Array: 0,1,254,255
-IndexedDB/structured-clone.any.js: Uint8ClampedArray: 0,1,254,255
 IndexedDB/transaction-abort-index-metadata-revert.any.js: Created indexes get marked as deleted after their transaction aborts
 IndexedDB/transaction-abort-index-metadata-revert.any.js: Created stores get their indexes marked as deleted after the transaction that created them aborts
 IndexedDB/transaction-abort-index-metadata-revert.any.js: Created+deleted stores still have their indexes marked as deleted after the transaction aborts

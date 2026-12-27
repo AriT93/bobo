@@ -3,12 +3,7 @@
 ((n, load, P) => {
  const {DOMException, Uint8Array, ArrayBuffer, Map, Set, JSON} = P
  const {clone} = load("messaging"), blob = load("blob")
- const bytes = b => {
-  let s = ""
-  for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i+8192))
-  return btoa(s)
- }
- const decode = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
+ const bytes = n.toBase64, decode = n.fromBase64
  const encode = input => {
   const value = clone(input)[0], seen = new Map, nodes = [], todo = []
   const ref = v => {
