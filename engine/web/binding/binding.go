@@ -17,7 +17,7 @@ func Install(rl *js.Realm) error {
 	if err := bind.InstallDOMException(rl); err != nil {
 		return err
 	}
-	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
+	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classResizeObserverEntry, classResizeObserverSize, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
 		if err := rl.Install(class); err != nil {
 			return err
 		}
@@ -179,6 +179,8 @@ var classMediaQueryListEvent = &js.Class{Name: "MediaQueryListEvent"}
 var classIntersectionObserver = &js.Class{Name: "IntersectionObserver"}
 var classIntersectionObserverEntry = &js.Class{Name: "IntersectionObserverEntry"}
 var classResizeObserver = &js.Class{Name: "ResizeObserver"}
+var classResizeObserverEntry = &js.Class{Name: "ResizeObserverEntry"}
+var classResizeObserverSize = &js.Class{Name: "ResizeObserverSize"}
 var classSelection = &js.Class{Name: "Selection"}
 var classMediaList = &js.Class{Name: "MediaList"}
 var classStyleSheet = &js.Class{Name: "StyleSheet"}
@@ -403,9 +405,25 @@ var toSequenceUSVString bind.To[[]string]
 var toIntersectionObserverEntry bind.To[api.IntersectionObserverEntry]
 var toSequenceIntersectionObserverEntry bind.To[[]api.IntersectionObserverEntry]
 var toIntersectionObserver bind.To[api.IntersectionObserver]
+var fromDocument bind.From[api.Document]
+var fromNullableEitherElementOrDocumentEnd bind.From[any]
+var toNullableEitherElementOrDocumentEnd bind.To[any]
+var fromSequenceDouble bind.From[[]float64]
+var fromEitherDoubleOrSequenceDoubleEnd bind.From[any]
+var toSequenceDouble bind.To[[]float64]
+var toEitherDoubleOrSequenceDoubleEnd bind.To[any]
+var toFrozenArrayDouble bind.To[[]float64]
 var fromIntersectionObserverCallback bind.From[api.IntersectionObserverCallback]
 var toDOMRectReadOnly bind.To[api.DOMRectReadOnly]
 var toNullableDOMRectReadOnly bind.To[api.DOMRectReadOnly]
+var toResizeObserverEntry bind.To[api.ResizeObserverEntry]
+var toSequenceResizeObserverEntry bind.To[[]api.ResizeObserverEntry]
+var toResizeObserver bind.To[api.ResizeObserver]
+var fromResizeObserverBoxOptions bind.From[api.ResizeObserverBoxOptions]
+var toResizeObserverBoxOptions bind.To[api.ResizeObserverBoxOptions]
+var fromResizeObserverCallback bind.From[api.ResizeObserverCallback]
+var toResizeObserverSize bind.To[api.ResizeObserverSize]
+var toFrozenArrayResizeObserverSize bind.To[[]api.ResizeObserverSize]
 var toMediaList bind.To[api.MediaList]
 var fromMediaList bind.From[api.MediaList]
 var fromEitherMediaListOrDOMStringEnd bind.From[any]
@@ -1811,6 +1829,78 @@ func (f intersectionObserverCallbackCallback) Call(this idl.Any, a0 []api.Inters
 	}, bind.NoResult)
 }
 
+func fromIntersectionObserverInit(c *bind.Ctx, v js.Value) (x api.IntersectionObserverInit, err error) {
+	d, err := bind.Dictionary(c, v)
+	if err != nil {
+		return x, err
+	}
+	readIntersectionObserverInit(d, &x)
+	return x, d.Err()
+}
+
+func readIntersectionObserverInit(d *bind.Dict, x *api.IntersectionObserverInit) {
+	if !bind.Member(d, "root", fromNullableEitherElementOrDocumentEnd, &x.Root) {
+		x.Root = nil
+	}
+	if !bind.Member(d, "rootMargin", bind.DOMString, &x.RootMargin) {
+		x.RootMargin = "0px"
+	}
+	if !bind.Member(d, "threshold", fromEitherDoubleOrSequenceDoubleEnd, &x.Threshold) {
+		x.Threshold = float64(0)
+	}
+}
+
+func toIntersectionObserverInit(c *bind.Ctx, x api.IntersectionObserverInit) (js.Value, error) {
+	d := bind.NewOutDict(c)
+	writeIntersectionObserverInit(d, &x)
+	return d.Value()
+}
+
+func writeIntersectionObserverInit(d *bind.OutDict, x *api.IntersectionObserverInit) {
+	bind.Put(d, "root", toNullableEitherElementOrDocumentEnd, x.Root)
+	bind.Put(d, "rootMargin", bind.ToDOMString, x.RootMargin)
+	bind.Put(d, "threshold", toEitherDoubleOrSequenceDoubleEnd, x.Threshold)
+}
+
+type resizeObserverCallbackCallback struct{ bind.Fn }
+
+func (f resizeObserverCallbackCallback) Call(this idl.Any, a0 []api.ResizeObserverEntry, a1 api.ResizeObserver) error {
+	return f.Invoke(Classes, "", this, func(c *bind.Ctx) (vs []js.Value, err error) {
+		if err = bind.AddArg(c, &vs, 0, toSequenceResizeObserverEntry, a0); err != nil {
+			return vs, err
+		}
+		if err = bind.AddArg(c, &vs, 1, toResizeObserver, a1); err != nil {
+			return vs, err
+		}
+		return vs, nil
+	}, bind.NoResult)
+}
+
+func fromResizeObserverOptions(c *bind.Ctx, v js.Value) (x api.ResizeObserverOptions, err error) {
+	d, err := bind.Dictionary(c, v)
+	if err != nil {
+		return x, err
+	}
+	readResizeObserverOptions(d, &x)
+	return x, d.Err()
+}
+
+func readResizeObserverOptions(d *bind.Dict, x *api.ResizeObserverOptions) {
+	if !bind.Member(d, "box", fromResizeObserverBoxOptions, &x.Box) {
+		x.Box = "content-box"
+	}
+}
+
+func toResizeObserverOptions(c *bind.Ctx, x api.ResizeObserverOptions) (js.Value, error) {
+	d := bind.NewOutDict(c)
+	writeResizeObserverOptions(d, &x)
+	return d.Value()
+}
+
+func writeResizeObserverOptions(d *bind.OutDict, x *api.ResizeObserverOptions) {
+	bind.Put(d, "box", toResizeObserverBoxOptions, x.Box)
+}
+
 func fromCSSStyleSheetInit(c *bind.Ctx, v js.Value) (x api.CSSStyleSheetInit, err error) {
 	d, err := bind.Dictionary(c, v)
 	if err != nil {
@@ -2087,9 +2177,33 @@ func init() {
 	toIntersectionObserverEntry = bind.ToInterface[api.IntersectionObserverEntry](Classes)
 	toSequenceIntersectionObserverEntry = bind.ToSequence(toIntersectionObserverEntry)
 	toIntersectionObserver = bind.ToInterface[api.IntersectionObserver](Classes)
+	fromDocument = bind.Interface[api.Document](classDocument)
+	fromNullableEitherElementOrDocumentEnd = bind.Union(true, bind.CaseOf[api.Element](bind.Test{Classes: []*js.Class{classElement}}, fromElement, nil),
+		bind.CaseOf[api.Document](bind.Test{Classes: []*js.Class{classDocument}}, fromDocument, nil),
+	)
+	toNullableEitherElementOrDocumentEnd = bind.ToUnion(bind.CaseOf[api.Element](bind.Test{Classes: []*js.Class{classElement}}, nil, toElement),
+		bind.CaseOf[api.Document](bind.Test{Classes: []*js.Class{classDocument}}, nil, toDocument),
+	)
+	fromSequenceDouble = bind.Sequence(bind.Double)
+	fromEitherDoubleOrSequenceDoubleEnd = bind.Union(false, bind.CaseOf[float64](bind.Test{Kind: bind.KNumeric}, bind.Double, nil),
+		bind.CaseOf[[]float64](bind.Test{Kind: bind.KSequence}, fromSequenceDouble, nil),
+	)
+	toSequenceDouble = bind.ToSequence(bind.ToDouble)
+	toEitherDoubleOrSequenceDoubleEnd = bind.ToUnion(bind.CaseOf[float64](bind.Test{Kind: bind.KNumeric}, nil, bind.ToDouble),
+		bind.CaseOf[[]float64](bind.Test{Kind: bind.KSequence}, nil, toSequenceDouble),
+	)
+	toFrozenArrayDouble = bind.ToFrozenArray(bind.ToDouble)
 	fromIntersectionObserverCallback = bind.Callback(func(f bind.Fn) api.IntersectionObserverCallback { return intersectionObserverCallbackCallback{f} })
 	toDOMRectReadOnly = bind.ToInterface[api.DOMRectReadOnly](Classes)
 	toNullableDOMRectReadOnly = bind.ToNullable(toDOMRectReadOnly)
+	toResizeObserverEntry = bind.ToInterface[api.ResizeObserverEntry](Classes)
+	toSequenceResizeObserverEntry = bind.ToSequence(toResizeObserverEntry)
+	toResizeObserver = bind.ToInterface[api.ResizeObserver](Classes)
+	fromResizeObserverBoxOptions = bind.Enum("ResizeObserverBoxOptions", api.ResizeObserverBoxOptionsBorderBox, api.ResizeObserverBoxOptionsContentBox, api.ResizeObserverBoxOptionsDevicePixelContentBox)
+	toResizeObserverBoxOptions = bind.ToEnum[api.ResizeObserverBoxOptions]
+	fromResizeObserverCallback = bind.Callback(func(f bind.Fn) api.ResizeObserverCallback { return resizeObserverCallbackCallback{f} })
+	toResizeObserverSize = bind.ToInterface[api.ResizeObserverSize](Classes)
+	toFrozenArrayResizeObserverSize = bind.ToFrozenArray(toResizeObserverSize)
 	toMediaList = bind.ToInterface[api.MediaList](Classes)
 	fromMediaList = bind.Interface[api.MediaList](classMediaList)
 	fromEitherMediaListOrDOMStringEnd = bind.Union(false, bind.CaseOf[api.MediaList](bind.Test{Classes: []*js.Class{classMediaList}}, fromMediaList, nil),
@@ -9918,13 +10032,22 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		a1, err := bind.OptArg(c, 1, bind.Any)
+		a1, err := bind.Arg(c, 1, fromIntersectionObserverInit)
 		if err != nil {
 			return nil, err
 		}
 		return self.New(a0, a1)
 	})
 	classIntersectionObserver.Members = append(classIntersectionObserver.Members, []*js.Member{
+		{Name: "root", Get: bind.Method(classIntersectionObserver, "root", 0, 0, func(c *bind.Ctx, self api.IntersectionObserver) (js.Value, error) {
+			return toNullableEitherElementOrDocumentEnd(c, self.Root())
+		})},
+		{Name: "rootMargin", Get: bind.Method(classIntersectionObserver, "rootMargin", 0, 0, func(c *bind.Ctx, self api.IntersectionObserver) (js.Value, error) {
+			return bind.ToDOMString(c, self.RootMargin())
+		})},
+		{Name: "thresholds", Get: bind.Method(classIntersectionObserver, "thresholds", 0, 0, func(c *bind.Ctx, self api.IntersectionObserver) (js.Value, error) {
+			return bind.Same(c, "thresholds", self.Thresholds(), toFrozenArrayDouble, bind.SameItems)
+		})},
 		{Name: "observe", Length: 1, Call: bind.Method(classIntersectionObserver, "observe", 1, 0, func(c *bind.Ctx, self api.IntersectionObserver) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, fromElement)
 			if err != nil {
@@ -9981,7 +10104,7 @@ func init() {
 	Classes["ResizeObserver"] = classResizeObserver
 	classResizeObserver.Exposed = []string{"Window"}
 	classResizeObserver.New = bind.Constructor("ResizeObserver", 1, 0, func(c *bind.Ctx, self api.ResizeObserverStatics) (idl.Object, error) {
-		a0, err := bind.Arg(c, 0, bind.Any)
+		a0, err := bind.Arg(c, 0, fromResizeObserverCallback)
 		if err != nil {
 			return nil, err
 		}
@@ -9993,7 +10116,7 @@ func init() {
 			if err != nil {
 				return js.Value{}, err
 			}
-			a1, err := bind.OptArg(c, 1, bind.Any)
+			a1, err := bind.Arg(c, 1, fromResizeObserverOptions)
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -10011,6 +10134,35 @@ func init() {
 		})},
 	}...)
 	classResizeObserver.Length = 1
+
+	Classes["ResizeObserverEntry"] = classResizeObserverEntry
+	classResizeObserverEntry.Exposed = []string{"Window"}
+	classResizeObserverEntry.Members = append(classResizeObserverEntry.Members, []*js.Member{
+		{Name: "target", Get: bind.Method(classResizeObserverEntry, "target", 0, 0, func(c *bind.Ctx, self api.ResizeObserverEntry) (js.Value, error) { return toElement(c, self.Target()) })},
+		{Name: "contentRect", Get: bind.Method(classResizeObserverEntry, "contentRect", 0, 0, func(c *bind.Ctx, self api.ResizeObserverEntry) (js.Value, error) {
+			return toDOMRectReadOnly(c, self.ContentRect())
+		})},
+		{Name: "borderBoxSize", Get: bind.Method(classResizeObserverEntry, "borderBoxSize", 0, 0, func(c *bind.Ctx, self api.ResizeObserverEntry) (js.Value, error) {
+			return bind.Same(c, "borderBoxSize", self.BorderBoxSize(), toFrozenArrayResizeObserverSize, bind.SameItems)
+		})},
+		{Name: "contentBoxSize", Get: bind.Method(classResizeObserverEntry, "contentBoxSize", 0, 0, func(c *bind.Ctx, self api.ResizeObserverEntry) (js.Value, error) {
+			return bind.Same(c, "contentBoxSize", self.ContentBoxSize(), toFrozenArrayResizeObserverSize, bind.SameItems)
+		})},
+		{Name: "devicePixelContentBoxSize", Get: bind.Method(classResizeObserverEntry, "devicePixelContentBoxSize", 0, 0, func(c *bind.Ctx, self api.ResizeObserverEntry) (js.Value, error) {
+			return bind.Same(c, "devicePixelContentBoxSize", self.DevicePixelContentBoxSize(), toFrozenArrayResizeObserverSize, bind.SameItems)
+		})},
+	}...)
+
+	Classes["ResizeObserverSize"] = classResizeObserverSize
+	classResizeObserverSize.Exposed = []string{"Window"}
+	classResizeObserverSize.Members = append(classResizeObserverSize.Members, []*js.Member{
+		{Name: "inlineSize", Get: bind.Method(classResizeObserverSize, "inlineSize", 0, 0, func(c *bind.Ctx, self api.ResizeObserverSize) (js.Value, error) {
+			return bind.ToDouble(c, self.InlineSize())
+		})},
+		{Name: "blockSize", Get: bind.Method(classResizeObserverSize, "blockSize", 0, 0, func(c *bind.Ctx, self api.ResizeObserverSize) (js.Value, error) {
+			return bind.ToDouble(c, self.BlockSize())
+		})},
+	}...)
 
 	Classes["Selection"] = classSelection
 	classSelection.Exposed = []string{"Window"}

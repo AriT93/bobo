@@ -89,12 +89,16 @@ func (r *view) ElementsFromPoint(x, y float64, all bool) ([]*dom.Node, error) {
 
 // Intersection takes everything as visible when there is no layout, so that
 // pages load what they show late.
-func (r *view) Intersection(el *dom.Node) (Rect, float64, bool, error) {
-	x, ratio, in, err := r.View.Intersection(el)
+func (r *view) Intersection(el, root *dom.Node, grow func(Rect) Rect) (layout.Crossing, error) {
+	c, err := r.View.Intersection(el, root, grow)
 	if errors.Is(err, layout.ErrTooMuchWork) {
-		ratio, in = 1, true
+		c.Ratio, c.In = 1, true
 	}
-	return x, ratio, in, r.err(err)
+	return c, r.err(err)
+}
+func (r *view) Size(el *dom.Node) (w, h float64, content Rect, err error) {
+	w, h, content, err = r.View.Size(el)
+	return w, h, content, r.err(err)
 }
 
 // ScrollTo stops at the end of the content.

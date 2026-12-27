@@ -99,6 +99,9 @@ func (w *Window) resetSheets() {
 	w.sheets.stale = true
 	d.Info.Watchers = append(d.Info.Watchers, func(c dom.Change) bool {
 		n := c.Node
+		if d == w.doc.n {
+			w.observe()
+		}
 		if w.sheets.adopting && c.Kind >= dom.ChangedShadow {
 			w.sheets.stale = true // a shadow root with sheets can be in it
 		}
@@ -183,6 +186,7 @@ func (w *Window) sheetsChanged() {
 	if w.layout.of == w.doc.n {
 		w.layout.SheetsChanged()
 	}
+	w.observe()
 }
 
 func cssType(n *dom.Node) bool {

@@ -46,6 +46,9 @@ type Window struct {
 	screen    *screen
 	sheets    *sheets
 	queries   []*mediaQuery // with listeners
+	crossings []*intersectionObserver
+	sizes     []*resizeObserver
+	scrolls   []*dom.Node // that scroll events are due for
 	resized   bool
 	layout    struct {
 		Layout
@@ -117,7 +120,7 @@ func (w *Window) statics() map[string]any {
 		"StaticRange": staticRanges{w}, "HTMLImageElement": images{w}, "HTMLAudioElement": audios{w},
 		"HTMLOptionElement": options{w}, "HTMLScriptElement": scripts{}, "DOMParser": domParsers{w},
 		"XMLSerializer": serializers{}, "URL": urls{}, "URLSearchParams": searchParams{}, "CustomElementRegistry": registries{w},
-		"CSSStyleSheet": styleSheets{w}, "DOMRect": rects{}, "DOMRectReadOnly": fixedRects{}, "IntersectionObserver": intersectionObservers{w}, "ResizeObserver": resizeObservers{},
+		"CSSStyleSheet": styleSheets{w}, "DOMRect": rects{}, "DOMRectReadOnly": fixedRects{}, "IntersectionObserver": intersectionObservers{w}, "ResizeObserver": resizeObservers{w},
 	}
 	w.eventStatics(m)
 	return m
@@ -326,9 +329,15 @@ func (w *Window) render(time.Time) error {
 	if w.resized {
 		w.resized = false
 		w.fire(&w.own, "resize", false, false)
-		w.mediaChanged()
 	}
-	return w.animate()
+	w.scrollEvents()
+	w.mediaChanged()
+	if err := w.animate(); err != nil {
+		return err
+	}
+	w.resizeObservations()
+	w.intersections()
+	return nil
 }
 
 // animate runs the animation frame callbacks.

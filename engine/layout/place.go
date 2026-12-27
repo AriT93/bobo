@@ -183,8 +183,7 @@ func (p *placer) box(b *box, ox, oy float64, at *port, abs, fixed containing, de
 
 	inner := at
 	view := p.port
-	root := b.parent == nil
-	clips := !text && b.kind != kInline && !root && b.s.clips()
+	clips := !text && b.clipsContent()
 	if clips {
 		inner = &port{at.m, at.clip.with(at.m.rect(b.paddingBox()))}
 		if b.s.scrolls() && b.el != nil {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/AriT93/bobo/engine/css/sheet"
 	"github.com/AriT93/bobo/engine/dom"
+	"github.com/AriT93/bobo/engine/layout"
 	"github.com/AriT93/bobo/engine/webidl"
 )
 
@@ -77,7 +78,10 @@ func (*fakeLayout) OffsetRect(*dom.Node) (Rect, error)                  { return
 func (*fakeLayout) InnerText(*dom.Node) (string, error)                 { return "text", nil }
 func (l *fakeLayout) Scroll() (x, y float64)                            { return l.x, l.y }
 func (l *fakeLayout) ScrollTo(x, y float64)                             { l.x, l.y = x, y }
-func (*fakeLayout) Intersection(*dom.Node) (Rect, float64, bool, error) { return Rect{}, 0, false, nil }
+func (*fakeLayout) Intersection(_, _ *dom.Node, _ func(Rect) Rect) (layout.Crossing, error) {
+	return layout.Crossing{}, nil
+}
+func (*fakeLayout) Size(*dom.Node) (w, h float64, content Rect, err error) { return }
 
 func TestLayout(t *testing.T) {
 	o := options_{layout: func(LayoutContext) Layout { return &fakeLayout{} }}

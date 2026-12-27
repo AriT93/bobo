@@ -2676,9 +2676,19 @@ type IntersectionObserverCallback interface {
 	Call(this idl.Any, entries []IntersectionObserverEntry, observer IntersectionObserver) error
 }
 
+// IntersectionObserverInit is a dictionary.
+type IntersectionObserverInit struct {
+	Root       any
+	RootMargin string
+	Threshold  any
+}
+
 // IntersectionObserver is an interface.
 type IntersectionObserver interface {
 	idl.Object
+	Root() any
+	RootMargin() string
+	Thresholds() []float64
 	Observe(target Element) error
 	Unobserve(target Element) error
 	Disconnect() error
@@ -2687,7 +2697,7 @@ type IntersectionObserver interface {
 
 // IntersectionObserverStatics has the constructors and static members of IntersectionObserver.
 type IntersectionObserverStatics interface {
-	New(callback IntersectionObserverCallback, options idl.Optional[idl.Any]) (IntersectionObserver, error)
+	New(callback IntersectionObserverCallback, options IntersectionObserverInit) (IntersectionObserver, error)
 }
 
 // IntersectionObserverEntry is an interface.
@@ -2702,17 +2712,54 @@ type IntersectionObserverEntry interface {
 	Target() Element
 }
 
+// ResizeObserverCallback is a script function. A nil this is undefined.
+type ResizeObserverCallback interface {
+	Call(this idl.Any, entries []ResizeObserverEntry, observer ResizeObserver) error
+}
+
+// ResizeObserverBoxOptions is an enumeration.
+type ResizeObserverBoxOptions string
+
+// The values of ResizeObserverBoxOptions.
+const (
+	ResizeObserverBoxOptionsBorderBox             ResizeObserverBoxOptions = "border-box"
+	ResizeObserverBoxOptionsContentBox            ResizeObserverBoxOptions = "content-box"
+	ResizeObserverBoxOptionsDevicePixelContentBox ResizeObserverBoxOptions = "device-pixel-content-box"
+)
+
+// ResizeObserverOptions is a dictionary.
+type ResizeObserverOptions struct {
+	Box ResizeObserverBoxOptions
+}
+
 // ResizeObserver is an interface.
 type ResizeObserver interface {
 	idl.Object
-	Observe(target Element, options idl.Optional[idl.Any]) error
+	Observe(target Element, options ResizeObserverOptions) error
 	Unobserve(target Element) error
 	Disconnect() error
 }
 
 // ResizeObserverStatics has the constructors and static members of ResizeObserver.
 type ResizeObserverStatics interface {
-	New(callback idl.Any) (ResizeObserver, error)
+	New(callback ResizeObserverCallback) (ResizeObserver, error)
+}
+
+// ResizeObserverEntry is an interface.
+type ResizeObserverEntry interface {
+	idl.Object
+	Target() Element
+	ContentRect() DOMRectReadOnly
+	BorderBoxSize() []ResizeObserverSize
+	ContentBoxSize() []ResizeObserverSize
+	DevicePixelContentBoxSize() []ResizeObserverSize
+}
+
+// ResizeObserverSize is an interface.
+type ResizeObserverSize interface {
+	idl.Object
+	InlineSize() float64
+	BlockSize() float64
 }
 
 // Selection is an interface.

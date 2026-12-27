@@ -207,11 +207,8 @@ func (v *View) usedOffset(b *box, side int) (string, bool) {
 		return "", false
 	}
 	cb := Rect{0, 0, v.opts.Width, v.opts.Height}
-	for p := b.parent; p != nil; p = p.parent {
-		if p.kind != kText && p.s.c != nil && (b.s.position == posAbsolute && p.s.position != posStatic || p.s.containsFixed()) {
-			cb = p.paddingBox()
-			break
-		}
+	if p := b.containing(); p != nil {
+		cb = p.paddingBox()
 	}
 	if at.kind == lFixed {
 		if at.math == nil && !at.share {

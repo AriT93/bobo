@@ -2,6 +2,7 @@ package web
 
 import (
 	"math"
+	"slices"
 	"time"
 
 	"github.com/AriT93/bobo/engine/css/sheet"
@@ -41,8 +42,12 @@ type Layout interface {
 	// ElementsFromPoint gives the topmost element, or all from the top. They
 	// can be in shadow trees.
 	ElementsFromPoint(x, y float64, all bool) ([]*dom.Node, error)
-	// Intersection compares the element with the window.
-	Intersection(el *dom.Node) (r Rect, ratio float64, intersecting bool, err error)
+	// Intersection compares the element with the window or with root, whose
+	// rectangle grow changes.
+	Intersection(el, root *dom.Node, grow func(Rect) Rect) (layout.Crossing, error)
+	// Size is what a ResizeObserver sees: the border box, and the content box
+	// from the padding box.
+	Size(el *dom.Node) (w, h float64, content Rect, err error)
 	Scroll() (x, y float64)
 	ScrollTo(x, y float64)
 	ElementScroll(el *dom.Node) (x, y float64)
@@ -112,7 +117,10 @@ func (l noLayout) ScrollSize(el *dom.Node) (w, h float64, err error) {
 	r, _ := l.ClientRect(el)
 	return r.W, r.H, nil
 }
-func (noLayout) Intersection(*dom.Node) (Rect, float64, bool, error) { return Rect{}, 1, true, nil }
+func (noLayout) Intersection(_, _ *dom.Node, _ func(Rect) Rect) (layout.Crossing, error) {
+	return layout.Crossing{Ratio: 1, In: true}, nil
+}
+func (noLayout) Size(*dom.Node) (w, h float64, content Rect, err error) { return }
 
 // view returns the layout of the document.
 func (w *Window) view() Layout {
@@ -258,9 +266,44 @@ func (n *node) setScroll(x, y float64) {
 	switch {
 	case n.n.Document() != n.w.doc.n:
 	case n.n == scroller(n.w.doc.n):
-		n.w.view().ScrollTo(x, y)
+		n.w.moveTo(x, y)
 	default:
-		n.w.view().SetElementScroll(n.n, x, y)
+		v := n.w.view()
+		x0, y0 := v.ElementScroll(n.n)
+		v.SetElementScroll(n.n, x, y)
+		if x, y := v.ElementScroll(n.n); x != x0 || y != y0 {
+			n.w.scrolled(n.n)
+		}
+	}
+}
+
+// moveTo scrolls the window.
+func (w *Window) moveTo(x, y float64) {
+	v := w.view()
+	x0, y0 := v.Scroll()
+	v.ScrollTo(x, y)
+	if x, y := v.Scroll(); x != x0 || y != y0 {
+		w.scrolled(w.doc.n)
+	}
+}
+
+// scrolled makes scroll events for the next frame.
+func (w *Window) scrolled(n *dom.Node) {
+	if !slices.Contains(w.scrolls, n) {
+		w.scrolls = append(w.scrolls, n)
+	}
+	w.loop.RequestRender()
+}
+
+// scrollEvents is "run the scroll steps". Nothing scrolls smoothly, so the end
+// comes at once.
+func (w *Window) scrollEvents() {
+	list := w.scrolls
+	w.scrolls = nil
+	for _, n := range list {
+		for _, name := range []string{"scroll", "scrollend"} {
+			w.fire(n, name, n.Type == dom.DocumentNode, false)
+		}
 	}
 }
 func (n *node) at() (x, y float64) {
@@ -291,7 +334,7 @@ func (n *node) GetBoundingClientRect() (api.DOMRect, error) {
 // ScrollIntoView puts the element at the top of the window.
 func (n *node) ScrollIntoView(optionalAny) error {
 	x, y := n.w.view().Scroll()
-	n.w.view().ScrollTo(x, y+n.box(n.w.view().BoundingClientRect).y)
+	n.w.moveTo(x, y+n.box(n.w.view().BoundingClientRect).y)
 	return nil
 }
 func (n *node) Scroll(a, b optionalAny) error   { return n.scroll(a, b, false) }
@@ -403,10 +446,10 @@ func (w *Window) ScreenY() int32                { return 0 }
 func (w *Window) DevicePixelRatio() float64     { return w.view().Environment().Resolution }
 func (w *Window) Scroll(a, b optionalAny) error { return w.ScrollTo(a, b) }
 func (w *Window) ScrollTo(a, b optionalAny) error {
-	return w.scroll(a, b, false, w.view().Scroll, w.view().ScrollTo)
+	return w.scroll(a, b, false, w.view().Scroll, w.moveTo)
 }
 func (w *Window) ScrollBy(a, b optionalAny) error {
-	return w.scroll(a, b, true, w.view().Scroll, w.view().ScrollTo)
+	return w.scroll(a, b, true, w.view().Scroll, w.moveTo)
 }
 
 // mediaQuery is a MediaQueryList. One with a listener stays until the page ends.
@@ -491,106 +534,3 @@ func (w *Window) RequestIdleCallback(cb api.IdleRequestCallback, _ optionalAny) 
 	return uint32(id), err
 }
 func (w *Window) CancelIdleCallback(id uint32) error { return w.ClearTimeout(int32(id)) }
-
-// intersectionObserver compares once, when it is asked to observe. Later changes
-// need a layout that tells about them.
-type intersectionObserver struct {
-	w    *Window
-	cb   api.IntersectionObserverCallback
-	list []*intersection
-}
-
-type intersectionObservers struct{ w *Window }
-
-func (s intersectionObservers) New(cb api.IntersectionObserverCallback, _ optionalAny) (api.IntersectionObserver, error) {
-	return &intersectionObserver{w: s.w, cb: cb}, nil
-}
-
-func (*intersectionObserver) IDLName() string { return "IntersectionObserver" }
-func (o *intersectionObserver) TraceJS(t idl.Trace) {
-	for _, e := range o.list {
-		e.TraceJS(t)
-	}
-}
-func (o *intersectionObserver) Observe(e api.Element) error {
-	v := &intersection{w: o.w, n: domNode(e), at: o.w.now()}
-	if v.n.Document() == o.w.doc.n {
-		r, ratio, in, err := o.w.view().Intersection(v.n)
-		if err != nil {
-			return err
-		}
-		v.box, v.ratio, v.in = r, ratio, in
-	}
-	o.list = append(o.list, v)
-	if len(o.list) > 1 {
-		return nil
-	}
-	if err := o.w.rt.Pin(o); err != nil {
-		return err
-	}
-	_, err := o.w.loop.SetTimer(0, false, func() error {
-		defer o.w.rt.Unpin(o)
-		if list, _ := o.TakeRecords(); len(list) > 0 {
-			o.w.report(o.cb.Call(o, list, o))
-		}
-		return nil
-	})
-	return err
-}
-func (o *intersectionObserver) Unobserve(e api.Element) error {
-	for i, v := range o.list {
-		if v.n == domNode(e) {
-			o.list = append(o.list[:i:i], o.list[i+1:]...)
-			break
-		}
-	}
-	return nil
-}
-func (o *intersectionObserver) Disconnect() error { o.list = nil; return nil }
-func (o *intersectionObserver) TakeRecords() ([]api.IntersectionObserverEntry, error) {
-	var out []api.IntersectionObserverEntry
-	for _, e := range o.list {
-		out = append(out, e)
-	}
-	o.list = nil
-	return out, nil
-}
-
-type intersection struct {
-	w  *Window
-	n  *dom.Node
-	at float64
-
-	box   Rect // the part that can be seen
-	ratio float64
-	in    bool
-}
-
-func (*intersection) IDLName() string       { return "IntersectionObserverEntry" }
-func (e *intersection) TraceJS(t idl.Trace) { e.n.TraceTo(t) }
-func (e *intersection) Time() float64       { return e.at }
-func (e *intersection) BoundingClientRect() api.DOMRectReadOnly {
-	return &fixedRect{*e.w.obj(e.n).(based).base().box(e.w.view().BoundingClientRect)}
-}
-func (e *intersection) IntersectionRect() api.DOMRectReadOnly {
-	return &fixedRect{rect{e.box.X, e.box.Y, e.box.W, e.box.H}}
-}
-func (e *intersection) RootBounds() api.DOMRectReadOnly {
-	env := e.w.view().Environment()
-	return &fixedRect{rect{width: env.Width, height: env.Height}}
-}
-func (e *intersection) IsIntersecting() bool       { return e.in }
-func (e *intersection) IntersectionRatio() float64 { return e.ratio }
-func (e *intersection) Target() api.Element        { return as[api.Element](e.n) }
-
-// resizeObserver never sees a change.
-type resizeObserver struct{ _ int }
-
-type resizeObservers struct{}
-
-func (resizeObservers) New(idl.Any) (api.ResizeObserver, error) { return &resizeObserver{}, nil }
-
-func (*resizeObserver) IDLName() string                        { return "ResizeObserver" }
-func (*resizeObserver) Observe(api.Element, optionalAny) error { return nil }
-func (*resizeObserver) Unobserve(api.Element) error            { return nil }
-func (*resizeObserver) Disconnect() error                      { return nil }
