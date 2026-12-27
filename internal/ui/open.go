@@ -56,6 +56,7 @@ func (row openCandidate) label() string {
 }
 
 type completion struct {
+	upload        *formEditor
 	finderWaiting bool
 	id            uint64
 	files         openFiles

@@ -1874,6 +1874,13 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 	if m.inputKind == inputOpen {
+		if m.compl.upload != nil && msg.String() == "ctrl+u" {
+			e := m.compl.upload
+			m.closeCompletion()
+			m.inputKind = inputNone
+			m.input.Blur()
+			return m, m.applyFiles(e, false)
+		}
 		if msg.String() == "ctrl+o" {
 			return m, m.externalFinder()
 		}
@@ -1907,6 +1914,9 @@ func (m Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				val = row.URL
+			}
+			if m.compl.upload != nil {
+				return m, m.chooseUpload(val)
 			}
 			m.closeCompletion()
 		}
