@@ -203,11 +203,7 @@ func (z *Tokenizer) Next() (Token, bool) {
 							z.take(3, Token{})
 							break
 						}
-						if len(tail) >= 9 && z.allowCDATA && string(tail[:9]) == "<![CDATA[" {
-							z.take(9, Token{})
-							z.state = CDATA
-							break
-						}
+
 						z.inMarkup = true
 						return z.markup()
 					}
@@ -261,6 +257,9 @@ func (z *Tokenizer) scanRaw() bool {
 		if c != '<' {
 			z.pos++
 			continue
+		}
+		if len(s) == 1 && !z.final {
+			return false
 		}
 		closing := len(s) > 1 && s[1] == '/'
 		if !closing && (!z.escaped || z.double) {
