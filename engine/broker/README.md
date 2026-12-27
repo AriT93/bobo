@@ -42,7 +42,8 @@ The broker owns local storage by origin and session storage by tab and origin.
 The first getter reads a snapshot. Writes take effect in broker order, so the
 last write wins. A writer that missed a revision reads a new snapshot. Other
 pages of the origin receive local changes in order as storage events. A page
-that cannot keep up with its queue of 16 changes ends.
+that cannot keep up with its queue of 16 changes ends. Queued event data
+across pages is capped at 32 MiB. A write that would exceed it fails.
 
 Each area holds up to 5 MiB of keys and values, 4096 keys and 64 KiB per key.
 All areas together hold 32 MiB, across at most 512 areas. One write is at most

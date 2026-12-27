@@ -21,6 +21,7 @@ import (
 const (
 	maxAreas        = 512
 	maxTotal        = 32 << 20
+	maxQueued       = 32 << 20
 	maxFile         = 64 << 20
 	maxOriginLength = 1024
 )
@@ -38,6 +39,7 @@ type store struct {
 	areas   map[areaID]*storage.Area
 	pages   map[*Page]bool
 	size    int
+	queued  int
 	path    string
 	dirty   bool
 	done    chan struct{}
@@ -175,6 +177,14 @@ func (s *store) unregister(p *Page) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.pages, p)
+	for {
+		select {
+		case c := <-p.changes:
+			s.queued -= weight(c)
+		default:
+			return
+		}
+	}
 }
 
 func (p *Page) sendChanges() {
@@ -183,6 +193,9 @@ func (p *Page) sendChanges() {
 		case <-p.ctx.Done():
 			return
 		case c := <-p.changes:
+			p.b.storage.mu.Lock()
+			p.b.storage.queued -= weight(c)
+			p.b.storage.mu.Unlock()
 			data, err := json.Marshal(c)
 			if err != nil {
 				p.fail(ipc.CodeProtocol, "storage event")
@@ -268,6 +281,18 @@ func (s *store) apply(p *Page, id areaID, c storage.Change) (uint64, error) {
 	if c.Value != nil && s.size+delta > maxTotal {
 		return 0, storage.ErrQuota
 	}
+	if !id.session {
+		c.URL = p.URL()
+		recipients := 0
+		for peer := range s.pages {
+			if peer != p && peer.origin == id.origin {
+				recipients++
+			}
+		}
+		if s.queued+recipients*weight(c) > maxQueued {
+			return 0, storage.ErrQuota
+		}
+	}
 	before := a.Size
 	changed, err := a.Apply(c)
 	if err != nil || !changed {
@@ -277,13 +302,15 @@ func (s *store) apply(p *Page, id areaID, c storage.Change) (uint64, error) {
 	s.areas[id] = a
 	if !id.session {
 		s.dirty = true
-		c.Revision, c.URL = a.Revision, p.URL()
+		c.Revision = a.Revision
 		for peer := range s.pages {
 			if peer == p || peer.origin != id.origin {
 				continue
 			}
+
 			select {
 			case peer.changes <- c:
+				s.queued += weight(c)
 			default:
 				peer.fail(ipc.CodeFlood, "storage events")
 			}
@@ -311,3 +338,5 @@ func (r *storageReply) Close() error {
 	}
 	return nil
 }
+
+func weight(c storage.Change) int { return len(c.Key) + len(c.Value) + len(c.Old) + len(c.URL) }
