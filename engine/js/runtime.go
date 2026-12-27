@@ -57,6 +57,9 @@ type Options struct {
 	OnRejection func(*Realm, Rejection)
 	// OnPanic gets panics of host functions. The script sees a plain error.
 	OnPanic func(value any, stack []byte)
+	// StressGC collects garbage at every function call and loop iteration of
+	// scripts. It is for tests of packages with wrapped objects.
+	StressGC bool
 }
 
 // Runtime is one JavaScript engine instance with its own heap. One goroutine
@@ -75,7 +78,7 @@ type Runtime struct {
 	closing        atomic.Bool
 	turn           atomic.Pointer[turn] // the running Do
 	closed, broken bool
-	pollGC         bool // for tests: collect at every poll
+	pollGC         bool // collect at every poll
 	depth          int  // host functions on the stack
 	inJobs         bool
 	collecting     bool
@@ -101,6 +104,9 @@ type Runtime struct {
 	ordinary  bool                   // exotic lookups find nothing
 	jobs      map[int32]func() error
 	jobID     int32
+
+	external   map[uintptr]any // what external buffers hold, by number
+	externalID uintptr
 
 	dropMu  sync.Mutex
 	dropped []*slot // refs that Go no longer uses
@@ -166,10 +172,11 @@ func New(opt Options) (*Runtime, error) {
 		realms: map[uintptr]*Realm{}, globals: map[uintptr]*cell{},
 		wrappers: map[any]*cell{}, roots: map[*slot]struct{}{},
 		funcIDs: map[funcKey]int32{}, jobs: map[int32]func() error{},
-		rejecting: map[uintptr]*rejection{},
+		rejecting: map[uintptr]*rejection{}, external: map[uintptr]any{},
 	}
 	r.scopeID = uint64(r.id) << 40 // so no other runtime accepts its values
 	r.heap.onDue = r.pollSoon
+	r.pollGC = opt.StressGC
 	heaps.Store(r.id, r.heap)
 	if !r.setup() {
 		r.discard()
@@ -310,7 +317,7 @@ func (r *Runtime) discard() {
 	r.dropMu.Unlock()
 	r.freeCell, r.funcIDs = nil, nil
 	r.cells, r.wrappers, r.roots, r.realms, r.globals = nil, nil, nil, nil, nil
-	r.scopes, r.funcs, r.jobs, r.rejected = nil, nil, nil, nil
+	r.scopes, r.funcs, r.jobs, r.rejected, r.external = nil, nil, nil, nil, nil
 }
 
 // check panics unless the runtime may run engine code now.
