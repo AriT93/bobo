@@ -1,0 +1,174 @@
+package layout
+
+import (
+	"cmp"
+	"slices"
+
+	"github.com/AriT93/bobo/engine/dom"
+)
+
+// target is one rectangle of the display list, in paint order.
+type target struct {
+	el   *dom.Node
+	r    Rect // in layout coordinates
+	m    matrix
+	clip clip
+}
+
+type unit struct {
+	z     int
+	items []target
+}
+
+// stacking holds the positioned boxes of one stacking context.
+type stacking struct{ units []*unit }
+
+// layers are the paint layers of one box (CSS 2 Appendix E).
+type layers struct{ blocks, floats, lines []target }
+
+func (x layers) all() []target { return slices.Concat(x.blocks, x.floats, x.lines) }
+
+type painter struct {
+	l *layouter
+}
+
+func createsContext(b *box) bool {
+	s := b.s
+	if s.position == posFixed || s.position == posSticky || s.opacity < 1 || s.isolated {
+		return true
+	}
+	if !s.zAuto && (s.position != posStatic || b.parent != nil && b.parent.kind == kFlex) {
+		return true
+	}
+	return s.c != nil && b.kind != kInline && b.kind != kText && s.containsFixed()
+}
+
+// add records the rectangles of a box that can be hit.
+func (p *painter) add(out []target, b *box) []target {
+	if b.s.hidden || b.s.noPointer || !b.placedOK {
+		return out
+	}
+	owner := b
+	for owner.el == nil && owner.parent != nil {
+		owner = owner.parent
+	}
+	for _, r := range b.rects(nil) {
+		out = append(out, target{owner.el, r, b.m, b.clip})
+	}
+	return out
+}
+
+// context paints a box that forms a stacking context.
+func (p *painter) context(b *box, depth int) []target {
+	ctx := &stacking{}
+	var own layers
+	p.kids(b, &own, ctx, depth)
+	slices.SortStableFunc(ctx.units, func(a, b *unit) int { return cmp.Compare(a.z, b.z) })
+	out := p.add(nil, b)
+	i := 0
+	for ; i < len(ctx.units) && ctx.units[i].z < 0; i++ {
+		out = append(out, ctx.units[i].items...)
+	}
+	out = append(out, own.all()...)
+	for ; i < len(ctx.units); i++ {
+		out = append(out, ctx.units[i].items...)
+	}
+	return out
+}
+
+func (p *painter) kids(b *box, into *layers, ctx *stacking, depth int) {
+	if depth > 3*MaxDepth {
+		return
+	}
+	for _, k := range b.kids {
+		p.l.step(1)
+		positioned := k.kind != kText && (k.s.position != posStatic || createsContext(k))
+		switch {
+		case positioned:
+			u := &unit{}
+			if !k.s.zAuto {
+				u.z = k.s.z
+			}
+			ctx.units = append(ctx.units, u)
+			if createsContext(k) {
+				u.items = p.context(k, depth+1)
+				break
+			}
+			// Positioned descendants belong to the surrounding context.
+			var own layers
+			p.kids(k, &own, ctx, depth+1)
+			u.items = append(p.add(nil, k), own.all()...)
+		case k.kind != kText && k.s.float != noFloat:
+			var own layers
+			p.kids(k, &own, ctx, depth+1)
+			into.floats = append(p.add(into.floats, k), own.all()...)
+		case k.atomic():
+			var own layers
+			p.kids(k, &own, ctx, depth+1)
+			into.lines = append(p.add(into.lines, k), own.all()...)
+		case k.inlineLevel():
+			into.lines = p.add(into.lines, k)
+			p.kids(k, into, ctx, depth+1)
+		default:
+			into.blocks = p.add(into.blocks, k)
+			p.kids(k, into, ctx, depth+1)
+		}
+	}
+}
+
+// displayList returns the hit rectangles in paint order.
+func (v *View) displayList() ([]target, error) {
+	if err := v.Update(); err != nil {
+		return nil, err
+	}
+	if v.hits != nil || v.tree.root == nil {
+		return v.hits, nil
+	}
+	p := &painter{v.newLayouter()}
+	err := v.guard(func() { v.hits = p.context(v.tree.root, 0) })
+	return v.hits, err
+}
+
+// ElementsFromPoint returns what elementsFromPoint returns for the viewport
+// point, topmost first. Elements in shadow trees are not retargeted.
+func (v *View) ElementsFromPoint(x, y float64) ([]*dom.Node, error) {
+	return v.fromPoint(x, y, -1)
+}
+
+// ElementFromPoint returns the topmost element at the viewport point, or nil.
+func (v *View) ElementFromPoint(x, y float64) (*dom.Node, error) {
+	out, err := v.fromPoint(x, y, 1)
+	if len(out) == 0 {
+		return nil, err
+	}
+	return out[0], err
+}
+
+func (v *View) fromPoint(x, y float64, most int) ([]*dom.Node, error) {
+	list, err := v.displayList()
+	if err != nil || v.tree.root == nil || !(x >= 0 && y >= 0 && x <= v.opts.Width && y <= v.opts.Height) {
+		return nil, err
+	}
+	var out []*dom.Node
+	seen := map[*dom.Node]bool{}
+	add := func(el *dom.Node) {
+		if el != nil && !seen[el] {
+			seen[el] = true
+			out = append(out, el)
+		}
+	}
+	for i := len(list) - 1; i >= 0 && len(out) != most; i-- {
+		t := &list[i]
+		if t.clip.on && (x < t.clip.r.X || y < t.clip.r.Y || x >= t.clip.r.Right() || y >= t.clip.r.Bottom()) {
+			continue
+		}
+		if px, py, ok := t.m.invert(x, y); ok && px >= t.r.X && py >= t.r.Y && px < t.r.Right() && py < t.r.Bottom() {
+			add(t.el)
+		}
+	}
+	// The root element is under everything.
+	if len(out) != most {
+		add(v.tree.root.el)
+	}
+	return out, nil
+}

@@ -27,7 +27,15 @@ type flexLine struct {
 	items        []*flexItem
 	cross, pos   float64
 	ascent       float64
-	mainOverflow float64
+	// lastBelow is the room under the shared last baseline.
+	lastBelow float64
+}
+
+func lastBaseline(c *box) float64 {
+	if c.hasBase {
+		return c.lastBase
+	}
+	return c.h
 }
 
 func (b *box) gap(name string, base float64) float64 {
@@ -139,6 +147,9 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 			if row {
 				l.layout(c, input{cw, ch, f.target, none, false}, nil, 0, 0, true)
 				f.cross = c.h
+				if f.align == "last baseline" && !f.autoCB && !f.autoCA {
+					line.lastBelow = max(line.lastBelow, f.ca+c.h-lastBaseline(c))
+				}
 				if f.align == "baseline" && !f.autoCB && !f.autoCA {
 					f.ascent = f.cb + c.h
 					if c.hasBase {
@@ -188,6 +199,15 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 				}
 			}
 		default:
+			// start and end do not turn round with wrap-reverse.
+			if wrap == "wrap-reverse" {
+				switch align {
+				case "start":
+					align = "end"
+				case "end":
+					align = "start"
+				}
+			}
 			var extra float64
 			start, extra = distribute(align, free, len(lines), false)
 			between += extra
@@ -266,6 +286,10 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 			} else {
 				w, h = f.cross, f.target
 				forced = h
+				if multi && f.align == "stretch" && isAuto(c.s.width) && !f.autoCB && !f.autoCA && c.kind != kReplaced {
+					w = l.borderWidth(c, cw, ch, line.cross, false)
+					f.cross = w
+				}
 			}
 			cross := f.cross
 			if row {
@@ -299,8 +323,12 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 					}
 				}
 				switch a {
-				case "flex-end", "end", "self-end":
+				case "flex-end", "end":
 					crossPos += space
+				case "last baseline":
+					if row {
+						crossPos = line.cross - line.lastBelow - lastBaseline(c)
+					}
 				case "center":
 					crossPos += space / 2
 				case "baseline":
@@ -384,16 +412,7 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 	f.autoB, f.autoA = isAuto(s.margin[before]), isAuto(s.margin[after])
 	f.autoCB, f.autoCA = isAuto(s.margin[crossBefore]), isAuto(s.margin[crossAfter])
 
-	f.align = s.lastWord("align-self")
-	if f.align == "" || f.align == "auto" {
-		f.align = b.s.lastWord("align-items")
-	}
-	switch f.align {
-	case "", "normal":
-		f.align = "stretch"
-	case "start", "self-start", "left":
-		f.align = "flex-start"
-	}
+	f.align = selfAlignment(b, c)
 
 	pb := c.padding.horizontal() + c.border.horizontal()
 	base, prop, minProp, maxProp := cw, s.width, s.minW, s.maxW
@@ -469,9 +488,14 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 		// The automatic minimum size is the content size, no larger than a
 		// specified size (§4.5).
 		var content float64
-		if row {
+		switch {
+		case c.kind == kReplaced && prop.percent():
+			// A replaced item with a percentage size may shrink to nothing
+			// (CSS Sizing 3 §5.2.2).
+			content = pb + max(prop.or(0, 0), 0)
+		case row:
 			content = contentWidth(minProp.kind != lMaxContent)
-		} else {
+		default:
 			content = contentHeight()
 		}
 		if v, ok := sized(prop, base, pb, s.borderBox); ok && minProp.kind == lAuto {
@@ -482,6 +506,85 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 	f.maxMain = max(f.maxMain, f.minMain)
 	f.hypo = max(min(max(f.base, f.minMain), f.maxMain), pb)
 	return f
+}
+
+// selfAlignment is align-self of an item, after align-items.
+func selfAlignment(b, c *box) string {
+	w := words(c.s.value("align-self"))
+	if len(w) == 0 || w[len(w)-1] == "auto" {
+		w = words(b.s.value("align-items"))
+	}
+	if len(w) == 0 {
+		return "stretch"
+	}
+	switch a := w[len(w)-1]; a {
+	case "normal":
+		return "stretch"
+	case "self-start", "left":
+		return "start"
+	case "self-end", "right":
+		return "end"
+	case "baseline":
+		if w[0] == "last" {
+			return "last baseline"
+		}
+		return a
+	default:
+		return a
+	}
+}
+
+// staticOffset places a box out of flow in a flex container as if it were the
+// only item (§4.1). w and h are the size of its margin box.
+func staticOffset(b, c *box, w, h float64) (x, y float64) {
+	direction := b.s.kw("flex-direction")
+	row := !strings.HasPrefix(direction, "column")
+	reverse := strings.HasSuffix(direction, "-reverse")
+	wrapReverse := b.s.kw("flex-wrap") == "wrap-reverse"
+	freeX := b.w - b.border.horizontal() - b.padding.horizontal() - w
+	freeY := b.h - b.border.vertical() - b.padding.vertical() - h
+	along, across := freeX, freeY
+	if !row {
+		along, across = freeY, freeX
+	}
+	main := 0.0
+	switch j := b.s.lastWord("justify-content"); j {
+	case "center", "space-around", "space-evenly":
+		main = along / 2
+	case "flex-end":
+		main = along
+	case "end", "right":
+		if !reverse {
+			main = along
+		}
+	case "start", "left":
+		if reverse {
+			main = along
+		}
+	}
+	if reverse != (row && b.s.rtl) {
+		main = along - main
+	}
+	cross := 0.0
+	switch a := selfAlignment(b, c); a {
+	case "center":
+		cross = across / 2
+	case "flex-end", "last baseline":
+		cross = across
+	}
+	if wrapReverse != (!row && b.s.rtl) {
+		cross = across - cross
+	}
+	switch selfAlignment(b, c) {
+	case "start":
+		cross = 0
+	case "end":
+		cross = across
+	}
+	if row {
+		return main, cross
+	}
+	return cross, main
 }
 
 // columnWidth is the width of an item of a column flex container.

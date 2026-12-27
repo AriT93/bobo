@@ -494,7 +494,8 @@ func (g *generator) group(parent *box, list []*box, want func(*box) bool, kind b
 		case want(k):
 			anon = nil
 			out = append(out, k)
-		case k.blank():
+		// White space between table parts goes, whatever white-space says.
+		case k.kind == kText && strings.Trim(k.text, " \t\n\r\f") == "":
 		case !k.inFlow():
 			if anon != nil {
 				anon.kids = append(anon.kids, k)
@@ -516,24 +517,17 @@ func (g *generator) group(parent *box, list []*box, want func(*box) bool, kind b
 // table arranges the children of a table: captions, columns, then row groups
 // of rows of cells (CSS 2 §17.2.1).
 func (g *generator) table(t *box, raw []*box) {
-	var captions, cols, rest []*box
+	var rest []*box
 	for _, k := range raw {
-		switch {
-		case k.kind == kCaption && k.inFlow():
-			captions = append(captions, k)
-		case (k.kind == kColGroup || k.kind == kCol) && k.inFlow():
-			cols = append(cols, k)
-		default:
+		if !((k.kind == kCaption || k.kind == kColGroup || k.kind == kCol) && k.inFlow()) {
 			rest = append(rest, k)
 		}
 	}
 	isGroup := func(k *box) bool { return k.kind == kRowGroup && k.inFlow() }
 	groups := g.group(t, rest, isGroup, kRowGroup, dRowGroup)
-	var head, foot *box
-	var body, out []*box
+	// The boxes stay in document order, which innerText follows.
 	for _, grp := range groups {
 		if grp.kind != kRowGroup {
-			out = append(out, grp)
 			continue
 		}
 		rows := g.group(grp, grp.kids, func(k *box) bool { return k.kind == kRow && k.inFlow() }, kRow, dRow)
@@ -551,24 +545,47 @@ func (g *generator) table(t *box, raw []*box) {
 			r.kids = cells
 		}
 		grp.kids = rows
+	}
+	t.kids = nil
+	for _, k := range raw {
 		switch {
-		case grp.s.display == dHeaderGroup && head == nil:
-			head = grp
-		case grp.s.display == dFooterGroup && foot == nil:
-			foot = grp
-		default:
-			body = append(body, grp)
+		case k.kind == kCaption && k.inFlow(), (k.kind == kColGroup || k.kind == kCol) && k.inFlow():
+			t.kids = append(t.kids, k)
 		}
 	}
-	out = append(append(captions, cols...), out...)
-	if head != nil {
-		out = append(out, head)
+	t.kids = mergeOrder(raw, t.kids, groups)
+}
+
+// mergeOrder interleaves captions and columns with the row groups as they
+// came.
+func mergeOrder(raw, others, groups []*box) []*box {
+	at := make(map[*box]int, len(raw))
+	for i, k := range raw {
+		at[k] = i
 	}
-	out = append(out, body...)
-	if foot != nil {
-		out = append(out, foot)
+	position := func(b *box) int {
+		for b != nil {
+			if i, ok := at[b]; ok {
+				return i
+			}
+			if len(b.kids) == 0 {
+				break
+			}
+			b = b.kids[0]
+		}
+		return len(raw)
 	}
-	t.kids = out
+	out := make([]*box, 0, len(others)+len(groups))
+	i := 0
+	for _, grp := range groups {
+		p := position(grp)
+		for i < len(others) && at[others[i]] < p {
+			out = append(out, others[i])
+			i++
+		}
+		out = append(out, grp)
+	}
+	return append(out, others[i:]...)
 }
 
 // pseudo appends the box of ::before or ::after.

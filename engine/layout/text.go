@@ -78,6 +78,9 @@ func collapse(in []item) []item {
 		for i := len(out) - 1; i >= 0; i-- {
 			switch it := &out[i]; it.kind {
 			case iText:
+				if it.text == "" {
+					continue
+				}
 				if !it.b.s.preserveSpace {
 					it.text = strings.TrimSuffix(it.text, " ")
 				}

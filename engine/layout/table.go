@@ -118,10 +118,27 @@ func (l *layouter) grid(t *box) *grid {
 	}
 	width := len(g.cols)
 	var taken []int // the row where each column is free again
-	for _, group := range t.kids {
-		if group.kind != kRowGroup {
-			continue
+	// The first header group goes first and the first footer group last.
+	var head, foot *box
+	var body []*box
+	for _, k := range t.kids {
+		switch {
+		case k.kind != kRowGroup:
+		case k.s.display == dHeaderGroup && head == nil:
+			head = k
+		case k.s.display == dFooterGroup && foot == nil:
+			foot = k
+		default:
+			body = append(body, k)
 		}
+	}
+	if head != nil {
+		body = append([]*box{head}, body...)
+	}
+	if foot != nil {
+		body = append(body, foot)
+	}
+	for _, group := range body {
 		g.groups = append(g.groups, group)
 		var rows []*box
 		for _, r := range group.kids {

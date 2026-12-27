@@ -40,6 +40,8 @@ const (
 type length struct {
 	kind    lengthKind
 	px, pct float64
+	// share is set for a percentage, which may be 0%.
+	share bool
 	// math is set for min(), max() and the like, which are not linear.
 	math *property.Math
 }
@@ -54,7 +56,7 @@ func lengthOf(v property.Value) length {
 	case property.Number:
 		return length{kind: lFixed, px: clamp(it.Num)}
 	case property.Percentage:
-		return length{kind: lFixed, pct: clamp(it.Num)}
+		return length{kind: lFixed, pct: clamp(it.Num), share: true}
 	case property.MathValue:
 		return length{kind: lFixed, math: it.Math}
 	case property.Keyword:
@@ -80,7 +82,7 @@ func lengthOf(v property.Value) length {
 
 // percent reports whether the length depends on its containing block.
 func (l length) percent() bool {
-	return l.kind == lFixed && (l.pct != 0 || l.math != nil && strings.Contains(l.math.String(), "%"))
+	return l.kind == lFixed && (l.share || l.math != nil && strings.Contains(l.math.String(), "%"))
 }
 
 // resolve returns the length against base. A negative base is indefinite, and
@@ -105,7 +107,7 @@ func (l length) resolve(base float64) (float64, bool) {
 		}
 		return clamp(m.Num), true
 	}
-	if l.pct != 0 {
+	if l.share {
 		if base < 0 {
 			return 0, false
 		}

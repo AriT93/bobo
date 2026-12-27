@@ -35,7 +35,7 @@ func (v *View) guard(f func()) (err error) {
 			if !ok {
 				panic(r)
 			}
-			v.tree, v.placed, err = nil, false, a.err
+			v.tree, v.placed, v.hits, err = nil, false, nil, a.err
 			if errors.Is(err, ErrTooMuchWork) {
 				// The same document would fail again.
 				v.failed = err

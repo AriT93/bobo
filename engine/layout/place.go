@@ -135,7 +135,14 @@ func (p *placer) box(b *box, ox, oy float64, m matrix, c clip, abs, fixed contai
 		if b.s.position == posFixed {
 			cb = fixed
 		}
-		p.absolute(b, cb.r, ox+b.staticX, oy+b.staticY)
+		sx, sy := ox+b.staticX, oy+b.staticY
+		p.absolute(b, cb.r, sx, sy)
+		if b.parent.kind == kFlex {
+			// The size is known now, and the position in the container
+			// depends on it.
+			x, y := staticOffset(b.parent, b, b.w+b.margin.horizontal(), b.h+b.margin.vertical())
+			p.absolute(b, cb.r, sx+x, sy+y)
+		}
 		b.x, b.y = b.ax-ox, b.ay-oy
 		m, c = cb.m, cb.clip
 	} else {

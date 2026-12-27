@@ -77,6 +77,7 @@ type View struct {
 	failed             error
 	scrollX, scrollY   float64
 	elementScroll      map[*dom.Node][2]float64
+	hits               []target
 }
 
 type sheetRef struct {
@@ -178,7 +179,7 @@ func (v *View) SetSheetDisabled(el *dom.Node, disabled bool) {
 
 func (v *View) drop() {
 	v.styles = map[*style.Computed]*sty{}
-	v.tree, v.placed, v.failed = nil, false, nil
+	v.tree, v.placed, v.failed, v.hits = nil, false, nil, nil
 }
 
 // sync brings the style engine up to date with the document.
@@ -345,7 +346,7 @@ func (v *View) styleOf(c *style.Computed) *sty {
 // ScrollTo sets the scroll position of the viewport.
 func (v *View) ScrollTo(x, y float64) {
 	v.scrollX, v.scrollY = clamp(max(x, 0)), clamp(max(y, 0))
-	v.placed = false
+	v.placed, v.hits = false, nil
 }
 
 // Scroll returns the scroll position of the viewport.
@@ -354,7 +355,7 @@ func (v *View) Scroll() (x, y float64) { return v.scrollX, v.scrollY }
 // SetElementScroll sets the scroll position of a scroll container.
 func (v *View) SetElementScroll(el *dom.Node, x, y float64) {
 	v.elementScroll[el] = [2]float64{clamp(max(x, 0)), clamp(max(y, 0))}
-	v.placed = false
+	v.placed, v.hits = false, nil
 }
 
 // ElementScroll returns the scroll position of an element.
