@@ -11,8 +11,7 @@ import (
 type target struct {
 	el   *dom.Node
 	r    Rect // in layout coordinates
-	m    matrix
-	clip clip
+	port *port
 }
 
 type unit struct {
@@ -45,7 +44,7 @@ func createsContext(b *box) bool {
 
 // add records the rectangles of a box that can be hit.
 func (p *painter) add(out []target, b *box) []target {
-	if b.s.hidden || b.s.noPointer || !b.placedOK {
+	if b.s.hidden || b.s.noPointer || b.port == nil {
 		return out
 	}
 	owner := b
@@ -53,7 +52,7 @@ func (p *painter) add(out []target, b *box) []target {
 		owner = owner.parent
 	}
 	for _, r := range b.rects(nil) {
-		out = append(out, target{owner.el, r, b.m, b.clip})
+		out = append(out, target{owner.el, r, b.port})
 	}
 	return out
 }
@@ -159,10 +158,11 @@ func (v *View) fromPoint(x, y float64, most int) ([]*dom.Node, error) {
 	}
 	for i := len(list) - 1; i >= 0 && len(out) != most; i-- {
 		t := &list[i]
-		if t.clip.on && (x < t.clip.r.X || y < t.clip.r.Y || x >= t.clip.r.Right() || y >= t.clip.r.Bottom()) {
+		clip := t.port.clip
+		if clip.on && (x < clip.r.X || y < clip.r.Y || x >= clip.r.Right() || y >= clip.r.Bottom()) {
 			continue
 		}
-		if px, py, ok := t.m.invert(x, y); ok && px >= t.r.X && py >= t.r.Y && px < t.r.Right() && py < t.r.Bottom() {
+		if px, py, ok := t.port.m.invert(x, y); ok && px >= t.r.X && py >= t.r.Y && px < t.r.Right() && py < t.r.Bottom() {
 			add(t.el)
 		}
 	}

@@ -116,6 +116,12 @@ func open(version string, o engine.Options) (*Session, error) {
 			}
 		}})
 	if err != nil {
+		// Another bobo may have taken the profile since the check for it.
+		if o.ProfileDir != "" {
+			if owner, _ := httpengine.CheckProfileInUse(o.ProfileDir); owner != nil {
+				return nil, owner
+			}
+		}
 		return nil, err
 	}
 	sh.proc = p

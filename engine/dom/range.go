@@ -200,7 +200,7 @@ func (n *Node) ReplaceData(offset, count int, data string) error {
 		}
 		return b
 	})
-	n.invalidate()
+	n.invalidate(Change{Kind: ChangedText})
 	n.queue(MutationRecord{Type: CharacterData, OldValue: &old})
 	return nil
 }

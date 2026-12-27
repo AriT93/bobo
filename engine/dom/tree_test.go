@@ -415,19 +415,18 @@ func TestDeepTrees(t *testing.T) {
 }
 
 // linear fails if eight times the input takes far more than eight times as
-// long. A busy machine can slow one measurement, but not every attempt.
+// long. Quadratic work takes 64 times. A busy machine can slow any run, so the
+// best of several count.
 func linear(t *testing.T, small, large int, run func(int) time.Duration) {
 	t.Helper()
-	for try := 1; ; try++ {
-		a, b := run(small), run(large)
-		if b <= 24*a+200*time.Millisecond {
-			t.Log(a, b)
-			return
-		}
-		if try == 3 || b > time.Minute {
+	a, b := run(small), run(large)
+	for try := 1; b > 24*a+200*time.Millisecond; try++ {
+		if try == 5 || b > time.Minute {
 			t.Fatalf("%v for %d, %v for %d", a, small, b, large)
 		}
+		b = min(b, run(large))
 	}
+	t.Log(a, b)
 }
 
 // Scripts may set any number of attributes, and add any number of comments to a

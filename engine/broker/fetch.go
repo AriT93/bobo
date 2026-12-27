@@ -155,12 +155,12 @@ type Document struct {
 	Status                        int // 0 for about:blank
 }
 
-// Document returns the document as it is now, with or without its scripts.
-func (p *Page) Document(ctx context.Context, scripts bool) (*Document, error) {
+// Document returns the document as it is now.
+func (p *Page) Document(ctx context.Context, o ipc.DocumentParams) (*Document, error) {
 	call, cancel := context.WithTimeout(ctx, p.b.config.Limits.Eval)
 	defer cancel()
 	var info ipc.DocumentInfo
-	body, err := p.ask(call, ipc.Document, ipc.DocumentParams{Scripts: scripts}, &info)
+	body, err := p.ask(call, ipc.Document, o, &info)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 	if !slices.Contains([]string{"", "cors", "same-origin", "no-cors"}, a.Mode) {
 		return fetch.Request{}, false, ipc.Violationf("fetch with the mode %.40q", a.Mode)
 	}
-	if !slices.Contains([]string{"", "script", "json"}, a.Destination) {
+	if !slices.Contains([]string{"", "script", "json", "style"}, a.Destination) {
 		return fetch.Request{}, false, ipc.Violationf("fetch for %.40q", a.Destination)
 	}
 	u, err := url.Parse(a.URL, p.url)
@@ -235,7 +235,7 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 		URL: u, Method: a.Method, Header: map[string][]string{},
 		Mode: fetch.Mode(a.Mode), Credentials: fetch.Credentials(a.Credentials), Cache: fetch.CacheMode(a.Cache),
 		Redirect: fetch.Redirect(a.Redirect), ReferrerPolicy: fetch.ReferrerPolicy(a.ReferrerPolicy), Integrity: a.Integrity,
-		Initiator: "fetch", Destination: fetch.Destination(a.Destination), ScriptBody: a.Destination == "script",
+		Initiator: "fetch", Destination: fetch.Destination(a.Destination), OpaqueBody: a.Destination == "script" || a.Destination == "style",
 		Allow: func(u *url.URL, redirected bool) bool {
 			return p.policies.Allows(csp.Request{URL: u, Self: p.url, Destination: a.Destination, Nonce: a.Nonce,
 				ParserInserted: a.ParserInserted, Redirected: redirected})

@@ -16,9 +16,6 @@ func (m *margins) merge(n margins) { m.pos, m.neg = max(m.pos, n.pos), min(m.neg
 
 // geometry is what layout finds out about a box.
 type geometry struct {
-	// x and y place the border box, from the border box of the nearest
-	// ancestor that lays out its own content.
-	x, y, w, h              float64
 	margin, border, padding edges
 	relX, relY              float64
 	// baselines from the top of the border box.
@@ -26,8 +23,6 @@ type geometry struct {
 	hasBase             bool
 	// static position of a box out of flow.
 	staticX, staticY float64
-	// frags are the line pieces of inline and text boxes, placed as x and y.
-	frags []Rect
 	// bot is the margin set below the box.
 	bot margins
 
@@ -41,23 +36,35 @@ type geometry struct {
 	topWidth float64
 	hasTop   bool
 
-	// Results of earlier layouts of a box that does not depend on its
-	// surroundings.
-	sizes     map[input]size
-	done      input
-	doneSize  size
+	// results are those of earlier layouts, and done is the one that the boxes
+	// inside are placed for.
+	results   []result
+	done      result
 	isDone    bool
 	intrinsic [2]float64
 	hasIntr   bool
 	items     *inlineContent
 
-	placement
+	// extentR and extentB are how far the content of the box reaches.
+	extentR, extentB float64
 }
 
-type size struct {
+// result is what a layout found, and what it depended on.
+type result struct {
+	in                input
 	w, h, first, last float64
 	hasBase           bool
+	bot               margins
+	// root is set when the box was a block formatting context. Otherwise reach
+	// is how far above the content box a float could have mattered, and
+	// floats are those that the content added, from the content box.
+	root   bool
+	reach  float64
+	floats *floats
 }
+
+// maxResults is how many layouts are kept of a box.
+const maxResults = 6
 
 // input is what the parent gives a box.
 type input struct {
@@ -89,17 +96,22 @@ func formattingRoot(b *box) bool {
 }
 
 // edges resolves margins, borders and padding against the containing block
+// width.
+func (s *sty) edges(cbW float64) (margin, border, padding edges) {
+	for i := range 4 {
+		margin[i] = s.margin[i].or(max(cbW, 0), 0)
+		padding[i] = max(s.padding[i].or(max(cbW, 0), 0), 0)
+	}
+	return margin, s.border, padding
+}
+
+// edges resolves margins, borders and padding against the containing block
 // width. Auto margins are zero here.
 func (l *layouter) edges(b *box, cbW float64) {
 	if b.kind == kText || b.kind == kBreak {
-		b.margin, b.border, b.padding = edges{}, edges{}, edges{}
 		return
 	}
-	for i := range 4 {
-		b.margin[i] = b.s.margin[i].or(max(cbW, 0), 0)
-		b.padding[i] = max(b.s.padding[i].or(max(cbW, 0), 0), 0)
-		b.border[i] = b.s.border[i]
-	}
+	b.margin, b.border, b.padding = b.s.edges(cbW)
 	switch {
 	case b.kind == kCell:
 		b.margin = edges{}
@@ -248,19 +260,15 @@ func (l *layouter) definiteHeight(b *box, cbH float64) (float64, bool) {
 func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure bool) {
 	root := formattingRoot(b)
 	if root {
-		fc, ox, oy = &floats{}, 0, 0
-		s, ok := b.sizes[in]
-		if !measure {
-			// What is inside is still in place from the same input.
-			s, ok = b.doneSize, b.isDone && b.done == in
-		}
-		if ok {
-			b.w, b.h, b.firstBase, b.lastBase, b.hasBase = s.w, s.h, s.first, s.last, s.hasBase
-			l.edges(b, in.cbW)
-			b.bot = margin(b.margin[bottom])
-			l.relative(b, in.cbW, in.cbH)
-			return
-		}
+		fc, ox, oy = newFloats(), 0, 0
+	}
+	above := fc.limit()
+	if r := b.result(in, root, measure); r != nil && above <= oy-r.reach {
+		b.w, b.h, b.firstBase, b.lastBase, b.hasBase, b.bot = r.w, r.h, r.first, r.last, r.hasBase, r.bot
+		l.edges(b, in.cbW)
+		l.relative(b, in.cbW, in.cbH)
+		fc.replay(r, ox, oy)
+		return
 	}
 	l.step(1)
 	l.depth++
@@ -268,6 +276,9 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 	if l.depth > 2*MaxDepth {
 		return
 	}
+	asked := fc.asked
+	fc.asked = math.Inf(1)
+	before := [2]int{len(fc.side[0]), len(fc.side[1])}
 	l.edges(b, in.cbW)
 	b.isDone, b.hasBase = false, false
 	b.bot = margin(b.margin[bottom])
@@ -285,7 +296,7 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 			h, definite = l.fromRatio(b, b.w, false), true
 			// Content that does not fit makes the box taller.
 			if s := b.s; s.minH.kind == lAuto && !s.scrolls() && b.kind == kBlock {
-				inner := l.content(b, max(b.w-pbw, 0), none, &floats{}, 0, 0, true)
+				inner := l.content(b, max(b.w-pbw, 0), none, newFloats(), 0, 0, true)
 				h = max(h, inner+pbh)
 			}
 			h = limitHeight(b, h, in.cbH)
@@ -337,15 +348,36 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 	}
 	b.h = clamp(max(h, 0))
 	l.relative(b, in.cbW, in.cbH)
-	if root {
-		if b.sizes == nil || len(b.sizes) > 8 {
-			b.sizes = map[input]size{}
+	if root || above <= fc.asked {
+		r := result{in: in, w: b.w, h: b.h, first: b.firstBase, last: b.lastBase, hasBase: b.hasBase, bot: b.bot, root: root}
+		if !root {
+			r.reach, r.floats = oy-fc.asked, fc.since(before, ox, oy)
 		}
-		b.sizes[in] = size{b.w, b.h, b.firstBase, b.lastBase, b.hasBase}
-		if !measure {
-			b.done, b.doneSize, b.isDone = in, b.sizes[in], true
+		if measure {
+			if len(b.results) >= maxResults {
+				b.results = b.results[:0]
+			}
+			b.results = append(b.results, r)
+		} else {
+			b.done, b.isDone = r, true
 		}
 	}
+	fc.asked = min(fc.asked, asked)
+}
+
+// result finds an earlier layout with the same input.
+func (b *box) result(in input, root, measure bool) *result {
+	if b.isDone && b.done.in == in && b.done.root == root {
+		return &b.done
+	}
+	if measure {
+		for i := range b.results {
+			if r := &b.results[i]; r.in == in && r.root == root {
+				return r
+			}
+		}
+	}
+	return nil
 }
 
 // content lays out what a block container or flex container holds, in a
@@ -382,8 +414,10 @@ func (l *layouter) relative(b *box, cbW, cbH float64) {
 	}
 }
 
-func (l *layouter) topOpen(b *box) bool {
-	return b.kind == kBlock && !b.ifc && !formattingRoot(b) && b.border[top] == 0 && b.padding[top] == 0
+func (l *layouter) topOpen(b *box) bool { return topOpen(b, b.border[top]+b.padding[top]) }
+
+func topOpen(b *box, edge float64) bool {
+	return b.kind == kBlock && !b.ifc && !formattingRoot(b) && edge == 0
 }
 
 func zeroHeight(n length) bool {
@@ -399,7 +433,11 @@ func (l *layouter) bottomOpen(b *box) bool {
 // empty reports whether a block's margins adjoin, so that others collapse
 // through it.
 func (l *layouter) empty(b *box) bool {
-	if b.kind != kBlock || formattingRoot(b) || b.marker || b.border.vertical() != 0 || b.padding.vertical() != 0 ||
+	return l.emptyWith(b, b.border.vertical()+b.padding.vertical())
+}
+
+func (l *layouter) emptyWith(b *box, edge float64) bool {
+	if b.kind != kBlock || formattingRoot(b) || b.marker || edge != 0 ||
 		!zeroHeight(b.s.height) || !zeroHeight(b.s.minH) {
 		return false
 	}
@@ -410,8 +448,8 @@ func (l *layouter) empty(b *box) bool {
 		case b.ifc:
 			return false
 		default:
-			l.edges(k, 0)
-			if !l.empty(k) {
+			_, border, padding := k.s.edges(0)
+			if !l.emptyWith(k, border.vertical()+padding.vertical()) {
 				return false
 			}
 		}
@@ -422,13 +460,16 @@ func (l *layouter) empty(b *box) bool {
 // topMargin is the set of margins above a box: its own and those of the first
 // children that adjoin it. It is found before the box is laid out, so that
 // floats inside start at the right height.
+//
+// It leaves the boxes as they are, since those inside can be in place already.
 func (l *layouter) topMargin(b *box, cbW float64) margins {
 	if b.hasTop && b.topWidth == cbW {
 		return b.topSet
 	}
-	m := margin(b.margin[top])
-	if l.topOpen(b) {
-		cw := cbW - b.margin.horizontal() - b.padding.horizontal() - b.border.horizontal()
+	own, border, padding := b.s.edges(cbW)
+	m := margin(own[top])
+	if topOpen(b, border[top]+padding[top]) {
+		cw := cbW - own.horizontal() - padding.horizontal() - border.horizontal()
 		if v, ok := b.s.width.resolve(cbW); ok {
 			cw = v
 		}
@@ -438,15 +479,15 @@ func (l *layouter) topMargin(b *box, cbW float64) margins {
 			if !k.inFlow() {
 				continue
 			}
-			l.edges(k, cw)
 			if k.s.clear != 0 {
 				break
 			}
 			m.merge(l.topMargin(k, cw))
-			if !l.empty(k) {
+			km, border, padding := k.s.edges(cw)
+			if !l.emptyWith(k, border.vertical()+padding.vertical()) {
 				break
 			}
-			m.merge(margin(k.margin[bottom]))
+			m.merge(margin(km[bottom]))
 		}
 	}
 	b.topSet, b.topWidth, b.hasTop = m, cbW, true
@@ -511,12 +552,16 @@ func (l *layouter) blockFlow(b *box, cw, ch float64, fc *floats, ox, oy float64,
 		}
 		cleared := false
 		if c.s.clear != 0 {
+			fc.ask(oy + pos)
 			if v := fc.clearance(c.s.clear) - oy; v > pos {
 				pos, atTop, cleared = v, false, true
 			}
 		}
 		lo, hi := 0.0, cw
 		root := formattingRoot(c)
+		if root {
+			fc.ask(oy + pos)
+		}
 		if root && !fc.empty() {
 			// A formatting root goes beside floats or below them.
 			need := 0.0
@@ -531,7 +576,10 @@ func (l *layouter) blockFlow(b *box, cw, ch float64, fc *floats, ox, oy float64,
 			}
 			var a, z float64
 			pos, a, z = fc.fit(&l.work, oy+pos, need+max(c.margin[left], 0)+max(c.margin[right], 0), 1, ox, ox+cw)
-			pos, lo, hi = pos-oy, a-ox, z-ox
+			pos = pos - oy
+			if a != ox || z != ox+cw {
+				lo, hi = a-ox, z-ox
+			}
 		}
 		room := max(hi-lo, 0)
 		w := l.borderWidth(c, cw, ch, room, false)
@@ -574,6 +622,7 @@ func (l *layouter) float(c *box, cw, ch float64, fc *floats, ox, oy, at, lo, hi 
 	w := l.borderWidth(c, cw, ch, cw, true)
 	l.layout(c, input{cw, ch, w, none, false}, nil, 0, 0, measure)
 	if c.s.clear != 0 {
+		fc.ask(oy + at)
 		at = max(at, fc.clearance(c.s.clear)-oy)
 	}
 	mw, mh := c.w+c.margin.horizontal(), c.h+c.margin.vertical()

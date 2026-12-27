@@ -134,7 +134,7 @@ func (d dumper) page(b *broker.Broker, address string, say func(string, ...any))
 		return err
 	}
 	took := time.Since(start).Round(time.Millisecond)
-	doc, err := p.Document(context.Background(), d.scripts)
+	doc, err := p.Document(context.Background(), ipc.DocumentParams{Scripts: d.scripts})
 	if err != nil {
 		return err
 	}

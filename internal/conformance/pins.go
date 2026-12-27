@@ -46,6 +46,14 @@ var (
 			"interfaces", "resources", "common", "html/resources", "domparsing", "custom-elements", "shadow-dom",
 			"html/infrastructure/urls", "webidl/ecmascript-binding"},
 	}
+	// WPTStyles is the tests of the CSS object model and the observers of layout,
+	// which load as a page too.
+	WPTStyles = Source{
+		Name:   "wpt-cssom",
+		URL:    wptURL,
+		Commit: wptCommit,
+		Paths:  []string{"css/cssom", "css/cssom-view", "css/support", "resize-observer", "intersection-observer", "resources", "common", "fonts"},
+	}
 	// WPTAPIs is the tests of the web APIs that load as a page.
 	WPTAPIs = Source{
 		Name:   "wpt-apis",

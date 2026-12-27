@@ -1,0 +1,110 @@
+package web
+
+import (
+	"strings"
+
+	"github.com/AriT93/bobo/engine/dom"
+	"github.com/AriT93/bobo/engine/webidl/bind"
+	"github.com/AriT93/bobo/engine/webidl/idl"
+	"golang.org/x/net/html/atom"
+)
+
+// Images are not downloaded: a terminal browser asks for those it shows. An
+// image with an address that the policy allows counts as loaded, so that pages
+// that wait for it go on, and has the size of its attributes. One without gets
+// an error.
+
+// image is the state of an img element.
+type image struct {
+	url    string
+	done   bool // load or error was fired
+	broken bool
+}
+
+// source is the address of the image. Without src it is the first of srcset.
+func imageSource(n *dom.Node) string {
+	if v := getAttr(n, "src"); v != "" {
+		return v
+	}
+	v := strings.TrimLeft(getAttr(n, "srcset"), " \t\n\f\r,")
+	if i := strings.IndexAny(v, " \t\n\f\r"); i >= 0 {
+		v = v[:i]
+	}
+	return strings.TrimRight(v, ",")
+}
+
+// loadImage is "update the image data".
+func (w *Window) loadImage(n *dom.Node) {
+	if n.Document() != w.doc.n {
+		return
+	}
+	o := w.obj(n).(*node)
+	src := imageSource(n)
+	if src == "" && !n.HasAttributeNS("", "src") {
+		o.image = nil
+		return
+	}
+	im := &image{broken: true}
+	o.image = im
+	if u, err := w.resolve(n.Document(), src); src != "" && err == nil {
+		im.url = u.Href()
+		im.broken = !w.allows(Request{URL: im.url, Destination: "image"})
+	}
+	end := w.delayLoad()
+	w.post(func() error {
+		defer end()
+		if o.image != im {
+			return nil // it has another address now
+		}
+		im.done = true
+		name := "load"
+		if im.broken {
+			name = "error"
+		}
+		w.fire(n, name, false, false)
+		return nil
+	})
+}
+
+// natural is the size that the image itself is said to have. Pages take 0 for a
+// broken image.
+func (n *node) natural(name string) uint32 {
+	if n.image == nil || !n.image.done || n.image.broken {
+		return 0
+	}
+	return max(n.size(name), 1)
+}
+
+func (n *node) NaturalWidth() uint32  { return n.natural("width") }
+func (n *node) NaturalHeight() uint32 { return n.natural("height") }
+func (n *node) Complete() bool        { return n.image == nil || n.image.done }
+func (n *node) CurrentSrc() string {
+	if n.image == nil {
+		return ""
+	}
+	return n.image.url
+}
+func (n *node) Decode() (*idl.Promise[idl.Undefined], error) {
+	if n.image == nil || n.image.broken {
+		return bind.Rejected[idl.Undefined](nil, idl.NewDOMException("EncodingError", "there is no image"))
+	}
+	p := &idl.Promise[idl.Undefined]{}
+	p.Resolve(idl.Undefined{})
+	return p, nil
+}
+
+// Width and Height are those of the box, if there is one.
+func (n *node) Width() uint32  { return n.shown("width") }
+func (n *node) Height() uint32 { return n.shown("height") }
+func (n *node) shown(name string) uint32 {
+	if n.n.Is(atom.Img) && n.n.Document() == n.w.doc.n && n.n.Connected() {
+		if ok, _ := n.w.view().CheckVisibility(n.n, false, false); ok {
+			r := n.box(n.w.view().BoundingClientRect)
+			if name == "width" {
+				return uint32(whole(r.width))
+			}
+			return uint32(whole(r.height))
+		}
+	}
+	return n.size(name)
+}

@@ -22,19 +22,24 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/engine/js"
+	"github.com/AriT93/bobo/engine/layout"
 	"github.com/AriT93/bobo/engine/web"
 	"github.com/AriT93/bobo/internal/conformance"
 )
 
-// pageSuites are the directories that run as pages. Each has its own report.
-// Those that wait for timers most of the time run on request only.
-var pageSuites = []struct {
+// PageSuite is a directory that runs as pages, with a report of its own. One that
+// waits for timers most of the time runs on request only.
+type PageSuite struct {
 	dir  string
 	slow bool
 	api  bool // of conformance.WPTAPIs, with the fetch of the engine
 	// streams takes the files from conformance.WPTStreams.
 	streams bool
-}{
+}
+
+// PageSuites are in the checkouts of WPTPages and WPTAPIs, and StyleSuites in
+// WPTStyles.
+var PageSuites = []PageSuite{
 	{dir: "dom/abort"}, {dir: "dom/collections"}, {dir: "dom/events", slow: true}, {dir: "dom/lists"}, {dir: "dom/nodes"},
 	{dir: "dom/ranges"}, {dir: "dom/traversal"}, {dir: "html/dom", slow: true}, {dir: "html/syntax"},
 	{dir: "html/semantics/scripting-1", slow: true},
@@ -43,6 +48,9 @@ var pageSuites = []struct {
 	{dir: "WebCryptoAPI", slow: true, api: true}, {dir: "html/semantics/forms", slow: true, api: true}, {dir: "websockets", slow: true, api: true},
 	{dir: "eventsource", slow: true, api: true},
 	{dir: "streams", api: true, streams: true}, {dir: "compression", api: true, streams: true},
+}
+var StyleSuites = []PageSuite{
+	{dir: "css/cssom", slow: true}, {dir: "css/cssom-view", slow: true}, {dir: "resize-observer", slow: true}, {dir: "intersection-observer", slow: true},
 }
 
 const pageOrigin = "http://web-platform.test:8000"
@@ -55,12 +63,12 @@ var (
 	template = regexp.MustCompile(`\{\{([^{}]*)\}\}`)
 )
 
-// Pages runs the tests in dir that need a document but no layout, in this
-// process and with WPT's own testharness.js. Without all it leaves out the slow
+// Pages runs the tests of suites in dir that need a document, in this process
+// and with WPT's own testharness.js. Without all it leaves out the slow
 // directories.
-func Pages(dir, apis, streams string, f conformance.Filter, all bool) ([]conformance.Report, error) {
+func Pages(dir, apis, streams string, suites []PageSuite, f conformance.Filter, all bool) ([]conformance.Report, error) {
 	var reports []conformance.Report
-	for _, s := range pageSuites {
+	for _, s := range suites {
 		if s.slow && !all {
 			continue
 		}
@@ -299,6 +307,13 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 	if err != nil {
 		return nil, err
 	}
+	if data, ok := strings.CutPrefix(r.URL, "data:"); ok {
+		kind, text, _ := strings.Cut(data, ",")
+		if text, err = url.PathUnescape(text); err != nil || strings.HasSuffix(kind, ";base64") {
+			return nil, errors.New("not a data URL for tests")
+		}
+		return &web.Response{URL: r.URL, Status: 200, ContentType: kind, Body: io.NopCloser(strings.NewReader(text))}, nil
+	}
 	res := &web.Response{URL: r.URL, Status: 200, CrossOrigin: !strings.HasPrefix(r.URL, h.origin+"/")}
 	body, header, err := h.read(u)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -393,7 +408,8 @@ func (h *pageHost) run(file string) (result string, err error) {
 	p, err := web.New(web.Options{Host: h,
 		JS: js.Options{OnPanic: func(v any, stack []byte) { failure = fmt.Errorf("panic: %v\n%s", v, stack) }},
 		// For a script that never ends. Other agents may be slow, so it is long.
-		Loop: js.LoopOptions{TaskLimit: 2 * time.Minute},
+		Loop:   js.LoopOptions{TaskLimit: 2 * time.Minute},
+		Layout: web.Rendered(layout.Options{Width: 800, Height: 600, Measurer: ahem{layout.NewMeasurer()}}),
 		Setup: func(p *web.Page) error {
 			rl := p.Realm
 			f, err := rl.NewFunction("__report", 1, func(c *js.Call) (js.Value, error) {

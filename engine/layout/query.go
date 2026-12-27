@@ -14,10 +14,10 @@ func (v *View) laidOut(n *dom.Node) ([]*box, error) {
 	if err := v.Update(); err != nil {
 		return nil, err
 	}
-	boxes := v.tree.boxes[n]
-	if slices.ContainsFunc(boxes, func(b *box) bool { return !b.placedOK }) {
+	boxes := v.tree.of(n)
+	if slices.ContainsFunc(boxes, func(b *box) bool { return b.port == nil }) {
 		// A box that is in no line, such as a table column outside a table.
-		boxes = slices.DeleteFunc(slices.Clone(boxes), func(b *box) bool { return !b.placedOK })
+		boxes = slices.DeleteFunc(slices.Clone(boxes), func(b *box) bool { return b.port == nil })
 	}
 	return boxes, nil
 }
@@ -42,7 +42,7 @@ func (v *View) ClientRects(n *dom.Node) ([]Rect, error) {
 	var out []Rect
 	for _, b := range boxes {
 		for _, r := range b.rects(nil) {
-			out = append(out, b.m.rect(r))
+			out = append(out, b.port.m.rect(r))
 		}
 	}
 	return out, err
@@ -93,7 +93,7 @@ func (v *View) BoxModel(el *dom.Node) (border, padding, content Rect, ok bool, e
 		return Rect{r.X + e[left], r.Y + e[top], max(r.W-e.horizontal(), 0), max(r.H-e.vertical(), 0)}
 	}
 	p := shrink(r, b.border)
-	return b.m.rect(r), b.m.rect(p), b.m.rect(shrink(p, b.padding)), true, err
+	return b.port.m.rect(r), b.port.m.rect(p), b.port.m.rect(shrink(p, b.padding)), true, err
 }
 
 // OffsetParent returns what offsetParent returns (CSSOM View §7).
@@ -112,10 +112,10 @@ func (v *View) offsetParent(el *dom.Node, b *box) *dom.Node {
 	i := 0
 	for p := flatParent(el); p != nil && i < 2*MaxDepth; p, i = flatParent(p), i+1 {
 		pb := v.tree.boxes[p]
-		if len(pb) == 0 {
+		if pb == nil {
 			continue
 		}
-		s := pb[0].s
+		s := pb.s
 		switch {
 		case s.position != posStatic || s.containsFixed():
 			return p
@@ -150,7 +150,7 @@ func (v *View) OffsetRect(el *dom.Node) (Rect, error) {
 		return out, err
 	}
 	if p := v.offsetParent(el, boxes[0]); p != nil {
-		pb := v.tree.boxes[p][0]
+		pb := v.tree.boxes[p]
 		if !(p.Data == "body" && pb.s.position == posStatic) {
 			pad := pb.paddingBox()
 			if pb.kind == kInline {
@@ -218,27 +218,96 @@ func (v *View) ScrollSize(el *dom.Node) (w, h float64, err error) {
 	return w, h, nil
 }
 
-// Intersection returns the part of the element's bounding rectangle that is
-// in the viewport and not clipped by an ancestor, the share of its area that
-// is, and whether they touch, as IntersectionObserver defines it.
-func (v *View) Intersection(el *dom.Node) (r Rect, ratio float64, intersecting bool, err error) {
+// Crossing is where a target and the root of an IntersectionObserver meet, in
+// viewport coordinates.
+type Crossing struct {
+	Target, Root Rect
+	// Both is the visible part of the target. In is set if they touch at all.
+	Both  Rect
+	Ratio float64
+	In    bool
+}
+
+// Intersection compares an element with the viewport, or with root if it is not
+// nil and holds the element (Intersection Observer §3.2). grow applies the root
+// margin. It may be nil.
+func (v *View) Intersection(el, root *dom.Node, grow func(Rect) Rect) (c Crossing, err error) {
 	boxes, err := v.laidOut(el)
 	if len(boxes) == 0 {
-		return Rect{}, 0, false, err
+		return c, err
 	}
-	bounds, err := v.BoundingClientRect(el)
+	clips := boxes[0].port.clip
 	visible := Rect{0, 0, v.opts.Width, v.opts.Height}
-	if c := boxes[0].clip; c.on {
-		visible = visible.Intersect(c.r)
+	if root != nil && root.Type == dom.ElementNode {
+		at := v.tree.boxes[root]
+		if at == nil || at.port == nil {
+			return c, nil
+		}
+		clips = clip{}
+		b := boxes[0].containing()
+		for ; b != nil && b != at; b = b.containing() {
+			if b.clipsContent() {
+				clips = clips.with(b.port.m.rect(b.paddingBox()))
+			}
+		}
+		if b == nil {
+			return c, nil // the root does not hold the target
+		}
+		if at.clipsContent() {
+			visible = at.port.m.rect(at.paddingBox())
+		} else if visible, err = v.BoundingClientRect(root); err != nil {
+			return c, err
+		}
+	}
+	if c.Target, err = v.BoundingClientRect(el); err != nil {
+		return c, err
+	}
+	if grow != nil {
+		visible = grow(visible)
+	}
+	c.Root = visible
+	if clips.on {
+		visible = visible.Intersect(clips.r)
 	}
 	// Rectangles that only share an edge intersect.
-	if bounds.X > visible.Right() || bounds.Right() < visible.X || bounds.Y > visible.Bottom() || bounds.Bottom() < visible.Y {
-		return Rect{}, 0, false, err
+	t := c.Target
+	if t.X > visible.Right() || t.Right() < visible.X || t.Y > visible.Bottom() || t.Bottom() < visible.Y {
+		return c, nil
 	}
-	r = bounds.Intersect(visible)
-	ratio = 1
-	if area := bounds.W * bounds.H; area > 0 {
-		ratio = min(r.W*r.H/area, 1)
+	c.In, c.Both, c.Ratio = true, t.Intersect(visible), 1
+	if area := t.W * t.H; area > 0 {
+		c.Ratio = min(c.Both.W*c.Both.H/area, 1)
 	}
-	return r, ratio, true, err
+	return c, nil
+}
+
+func (b *box) clipsContent() bool {
+	return b.kind != kInline && b.parent != nil && b.s.clips()
+}
+
+// containing returns the box that b is placed in: the parent, or the containing
+// block of a positioned box. It is nil for the viewport.
+func (b *box) containing() *box {
+	if b.kind == kText || !b.s.outOfFlow() {
+		return b.parent
+	}
+	for p := b.parent; p != nil; p = p.parent {
+		if p.kind != kText && p.s.c != nil && (b.s.position == posAbsolute && p.s.position != posStatic || p.s.containsFixed()) {
+			return p
+		}
+	}
+	return nil
+}
+
+// Size returns the border box size of an element and its content box, whose
+// place is from the padding box. Transforms do not change them. An inline box
+// has none.
+func (v *View) Size(el *dom.Node) (w, h float64, content Rect, err error) {
+	boxes, err := v.laidOut(el)
+	if len(boxes) == 0 || boxes[0].kind == kInline || boxes[0].kind == kText || boxes[0].kind == kBreak {
+		return 0, 0, Rect{}, err
+	}
+	b := boxes[0]
+	p := b.paddingBox()
+	return b.w, b.h, Rect{b.padding[left], b.padding[top], max(p.W-b.padding.horizontal(), 0), max(p.H-b.padding.vertical(), 0)}, err
 }

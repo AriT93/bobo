@@ -71,7 +71,7 @@ func spanAttr(b *box, name string, limit int) int {
 // grid places the cells of a table in slots (HTML §4.9.12).
 func (l *layouter) grid(t *box) *grid {
 	g := &grid{}
-	if t.s.kw("border-collapse") != "collapse" {
+	if collapse := t.s.kw("border-collapse") == "collapse"; !collapse {
 		v := t.s.value("border-spacing")
 		if len(v) > 0 {
 			g.sx = max(lengthOf(v[:1]).or(0, 0), 0)
@@ -191,6 +191,14 @@ func (l *layouter) grid(t *box) *grid {
 	g.fixed = t.s.kw("table-layout") == "fixed" && !isAuto(t.s.width)
 	if t.s.kw("border-collapse") == "collapse" {
 		l.collapseBorders(t, g)
+	} else {
+		// A cell can come from a table where they do.
+		for i := range g.cells {
+			if b := g.cells[i].b; b.collapsed != nil {
+				b.collapsed = nil
+				b.reset()
+			}
+		}
 	}
 	return g
 }
@@ -235,6 +243,9 @@ func (l *layouter) collapseBorders(t *box, g *grid) {
 		side(bottom, h, c.row+c.rows, c.col, c.cols, c.row+c.rows >= rows)
 		side(left, v, c.col, c.row, c.rows, c.col == 0)
 		side(right, v, c.col+c.cols, c.row, c.rows, c.col+c.cols >= cols)
+		if c.b.collapsed == nil || *c.b.collapsed != half {
+			c.b.reset()
+		}
 		c.b.collapsed = &half
 	}
 	t.collapsed = &outer
@@ -776,11 +787,19 @@ func (l *layouter) table(t *box, in input, measure bool) float64 {
 			caption(c)
 		}
 	}
-	for _, k := range t.kids {
-		if k.s.outOfFlow() {
-			k.staticX, k.staticY = t.border[left]+t.padding[left], gridTop+t.border[top]+t.padding[top]
+	var static func(kids []*box)
+	static = func(kids []*box) {
+		for _, k := range kids {
+			switch {
+			case k.kind == kText:
+			case k.s.outOfFlow():
+				k.staticX, k.staticY = t.border[left]+t.padding[left], gridTop+t.border[top]+t.padding[top]
+			case k.kind == kRowGroup || k.kind == kRow:
+				static(k.kids)
+			}
 		}
 	}
+	static(t.kids)
 	return clamp(max(y, 0))
 }
 

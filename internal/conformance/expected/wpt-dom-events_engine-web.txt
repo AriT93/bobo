@@ -18,6 +18,8 @@ dom/events/Event-dispatch-on-disabled-elements.html: Real clicks on disabled ele
 dom/events/Event-dispatch-propagation-stopped-non-node.html: cancelBubble = true before dispatchEvent() on OffscreenCanvas should keep its listeners from running
 dom/events/Event-dispatch-propagation-stopped-non-node.html: stopImmediatePropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
 dom/events/Event-dispatch-propagation-stopped-non-node.html: stopPropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
+dom/events/Event-dispatch-redispatch.html
+dom/events/Event-dispatch-redispatch.html: Redispatching event which is being dispatched
 dom/events/Event-dispatch-redispatch.html: Redispatching mouseup event whose default action dispatches a click event
 dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <FORM><BUTTON type=reset></BUTTON></FORM> of parent <FORM><INPUT type=reset></INPUT></FORM>, only child should be activated.
 dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <FORM><BUTTON type=submit></BUTTON></FORM> of parent <FORM><INPUT type=image></INPUT></FORM>, only child should be activated.
@@ -146,6 +148,7 @@ dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthet
 dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthetic touchend event with interface TouchEvent is not cancelable
 dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthetic touchmove event with interface TouchEvent is not cancelable
 dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthetic touchstart event with interface TouchEvent is not cancelable
+dom/events/pointer-event-document-move.html
 dom/events/pointer-event-document-move.html: Moving a node to new document should move the registered event listeners together
 dom/events/relatedTarget.window.js: Reset targets before activation behavior
 dom/events/relatedTarget.window.js: Reset targets on early return
@@ -159,44 +162,31 @@ dom/events/scrolling/save-iframe-scroll-offset-when-display-none.html: Ensure th
 dom/events/scrolling/save-iframe-scroll-offset-when-display-none.html: Ensure that the scroll position is not lost when the remote iframe is set to display:none and shown again.
 dom/events/scrolling/scroll-cross-origin-iframes.html
 dom/events/scrolling/scroll-cross-origin-iframes.html: Verify sibling cross-origin iframes can wheel-scroll.
-dom/events/scrolling/scroll-event-fired-to-element.html: scrollTop and scrollLeft should fire scroll event.
-dom/events/scrolling/scroll-event-fired-to-element.html: scrollTop and scrollLeft when scrolling above maximum offset.
 dom/events/scrolling/scroll-event-fired-to-iframe.html
 dom/events/scrolling/scroll-event-fired-to-iframe.html: scrollX and scrollY being set with invalid scroll Scroll.
 dom/events/scrolling/scroll-event-fired-to-iframe.html: scrollX and scrollY being set with the same value.
 dom/events/scrolling/scroll-event-fired-to-iframe.html: scrollX and scrollY should fire scroll event.
 dom/events/scrolling/scroll-event-fired-to-iframe.html: scrollX and scrollY when scrolling above maximum Scroll.
-dom/events/scrolling/scroll-event-not-fired-on-ancestor-style-change.html
-dom/events/scrolling/scroll-event-not-fired-on-ancestor-style-change.html: Setting and removing 'overflow' on an ancestor fires no scroll event.
-dom/events/scrolling/scroll-events-fired-once-per-frame-across-display-none.html: Only one scroll event fires when scrolling, toggling display: none, and scrolling again in the same frame
-dom/events/scrolling/scroll-events-fired-once-per-frame-across-display-none.html: Only one scrollend event fires when scrolling, toggling display: none, and scrolling again in the same frame
 dom/events/scrolling/scrollIntoView-in-onscroll-to-sticky.html: scrollIntoView-in-onscroll-to-sticky
-dom/events/scrolling/scrollend-event-fired-after-instant-scroll-in-microtask.html
-dom/events/scrolling/scrollend-event-fired-after-instant-scroll-in-microtask.html: scrolling state is false at the end of the test
 dom/events/scrolling/scrollend-event-fired-after-layout-clamping.html: scrollend event fires when layout clamps scroll offset
 dom/events/scrolling/scrollend-event-fired-after-sequence-of-scrolls.tentative.html: Move down, up and down again, receive scrollend event only once
 dom/events/scrolling/scrollend-event-fired-after-sequence-of-scrolls.tentative.html: Move right, left and right again, receive scrollend event only once
 dom/events/scrolling/scrollend-event-fired-after-snap.html: Tests that scrollend is fired after fling snap animation completion.
 dom/events/scrolling/scrollend-event-fired-after-snap.html: Tests that scrollend is fired after scroll snap animation completion.
 dom/events/scrolling/scrollend-event-fired-for-mandatory-snap-point-after-load.html: scrollend event fired after load for mandatory snap point
-dom/events/scrolling/scrollend-event-fired-for-programmatic-scroll.html
 dom/events/scrolling/scrollend-event-fired-for-programmatic-scroll.html: Tests scrollend event for calling scrollBy with behavior 'auto' on root.
 dom/events/scrolling/scrollend-event-fired-for-programmatic-scroll.html: Tests scrollend event for calling scrollBy with behavior 'auto' on subframe.
 dom/events/scrolling/scrollend-event-fired-for-programmatic-scroll.html: Tests scrollend event for calling scrollBy with behavior 'smooth' on root.
 dom/events/scrolling/scrollend-event-fired-for-programmatic-scroll.html: Tests scrollend event for calling scrollBy with behavior 'smooth' on subframe.
 dom/events/scrolling/scrollend-event-fired-for-programmatic-scroll.html: Tests scrollend event for calling scrollTo with behavior 'auto' on root.
-dom/events/scrolling/scrollend-event-fired-for-programmatic-scroll.html: Tests scrollend event for calling scrollTo with behavior 'auto' on subframe.
 dom/events/scrolling/scrollend-event-fired-for-programmatic-scroll.html: Tests scrollend event for calling scrollTo with behavior 'smooth' on root.
 dom/events/scrolling/scrollend-event-fired-for-programmatic-scroll.html: Tests scrollend event for calling scrollTo with behavior 'smooth' on subframe.
-dom/events/scrolling/scrollend-event-fired-for-scroll-attr-change.html
 dom/events/scrolling/scrollend-event-fired-for-scroll-attr-change.html: Tests scrollend event for [scrollLeft] behavior:'auto' on root.
 dom/events/scrolling/scrollend-event-fired-for-scroll-attr-change.html: Tests scrollend event for [scrollLeft] behavior:'auto' on subframe.
 dom/events/scrolling/scrollend-event-fired-for-scroll-attr-change.html: Tests scrollend event for [scrollLeft] behavior:'smooth' on root.
-dom/events/scrolling/scrollend-event-fired-for-scroll-attr-change.html: Tests scrollend event for [scrollLeft] behavior:'smooth' on subframe.
 dom/events/scrolling/scrollend-event-fired-for-scroll-attr-change.html: Tests scrollend event for [scrollTop] behavior:'auto' on root.
 dom/events/scrolling/scrollend-event-fired-for-scroll-attr-change.html: Tests scrollend event for [scrollTop] behavior:'auto' on subframe.
 dom/events/scrolling/scrollend-event-fired-for-scroll-attr-change.html: Tests scrollend event for [scrollTop] behavior:'smooth' on root.
-dom/events/scrolling/scrollend-event-fired-for-scroll-attr-change.html: Tests scrollend event for [scrollTop] behavior:'smooth' on subframe.
 dom/events/scrolling/scrollend-event-fired-for-scrollIntoView.html
 dom/events/scrolling/scrollend-event-fired-for-scrollIntoView.html: Tests scrollend event for nested scrollIntoView.
 dom/events/scrolling/scrollend-event-fired-for-scrollIntoView.html: Tests scrollend event for scrollIntoView with behavior 'auto' on root.
@@ -205,10 +195,10 @@ dom/events/scrolling/scrollend-event-fired-for-scrollIntoView.html: Tests scroll
 dom/events/scrolling/scrollend-event-fired-for-scrollIntoView.html: Tests scrollend event for scrollIntoView with behavior 'smooth' on subframe.
 dom/events/scrolling/scrollend-event-fired-once-for-interrupted-smooth-scroll.html: Document: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll
 dom/events/scrolling/scrollend-event-fired-once-for-interrupted-smooth-scroll.html: Element: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll
+dom/events/scrolling/scrollend-event-fired-to-document.html
 dom/events/scrolling/scrollend-event-fired-to-document.html: testing, horizontal
 dom/events/scrolling/scrollend-event-fired-to-document.html: testing, vertical
 dom/events/scrolling/scrollend-event-fired-to-element-with-overscroll-behavior.html: Tests that the scroll is not propagated beyond div with non-auto overscroll-behavior.
-dom/events/scrolling/scrollend-event-fired-to-window.html
 dom/events/scrolling/scrollend-event-fired-to-window.html: testing, vertical
 dom/events/scrolling/scrollend-event-fires-for-repeat-key-ending-after-scroll-container-end-is-reached.html: scrollend event is fired after repeated Page Down key presses reach the end of the scroll region.
 dom/events/scrolling/scrollend-event-fires-on-visual-viewport.html
@@ -216,15 +206,9 @@ dom/events/scrolling/scrollend-event-fires-to-iframe-window.html
 dom/events/scrolling/scrollend-event-for-user-scroll.html: Tests that the target_div gets scrollend event when mouse wheel scrolling.
 dom/events/scrolling/scrollend-event-for-user-scroll.html: Tests that the target_div gets scrollend event when sending DOWN key to the target.
 dom/events/scrolling/scrollend-event-for-user-scroll.html: Tests that the target_div gets scrollend event when touch dragging.
-dom/events/scrolling/scrollend-event-handler-content-attributes.html
-dom/events/scrolling/scrollend-event-handler-content-attributes.html: Tests scrollend event is fired to document event handler property
-dom/events/scrolling/scrollend-event-handler-content-attributes.html: Tests scrollend event is fired to element event handler property
-dom/events/scrolling/scrollend-event-handler-content-attributes.html: Tests scrollend event is handled by event handler content attribute.
-dom/events/scrolling/scrollend-event-handler-content-attributes.html: Tests scrollend event is not fired to document body event handler content attribute.
-dom/events/scrolling/scrollend-event-not-fired-after-removing-scroller.tentative.html
 dom/events/scrolling/scrollend-event-not-fired-after-removing-scroller.tentative.html: No scrollend is received after removing parent div
 dom/events/scrolling/scrollend-event-not-fired-after-removing-scroller.tentative.html: No scrollend is received after removing scrolling element
-dom/events/scrolling/scrollend-event-not-fired-after-removing-scroller.tentative.html: scrollend is received after removing descendant div
+dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html
 dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html: No scroll via keys on div shouldn't fire scrollend.
 dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html: No scroll via keys on document shouldn't fire scrollend.
 dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html: No scroll via wheel on div shouldn't fire scrollend.
@@ -253,6 +237,58 @@ dom/events/scrolling/wheel-event-transactions-target-removal.html: Remove the in
 dom/events/scrolling/wheel-event-transactions-target-resize.html: Resize the initial target and use a passive:false listener
 dom/events/scrolling/wheel-event-transactions-target-resize.html: Resize the initial target and use a passive:true listener
 dom/events/webkit-animation-end-event.html
+dom/events/webkit-animation-end-event.html: dispatchEvent of a webkitAnimationEnd event does not trigger an unprefixed event handler or listener
+dom/events/webkit-animation-end-event.html: dispatchEvent of a webkitAnimationEnd event does trigger a prefixed event handler or listener
+dom/events/webkit-animation-end-event.html: dispatchEvent of an animationend event does not trigger a prefixed event handler or listener
+dom/events/webkit-animation-end-event.html: event types for prefixed and unprefixed animationend event handlers should be named appropriately
+dom/events/webkit-animation-end-event.html: event types for prefixed and unprefixed animationend event listeners should be named appropriately
+dom/events/webkit-animation-end-event.html: onanimationend and onwebkitanimationend are not aliases
+dom/events/webkit-animation-end-event.html: onwebkitanimationend event handler should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-end-event.html: onwebkitanimationend event handler should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-end-event.html: onwebkitanimationend event handler should trigger for an animation
+dom/events/webkit-animation-end-event.html: webkitAnimationEnd event listener is case sensitive
+dom/events/webkit-animation-end-event.html: webkitAnimationEnd event listener should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-end-event.html: webkitAnimationEnd event listener should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-end-event.html: webkitAnimationEnd event listener should trigger for an animation
 dom/events/webkit-animation-iteration-event.html
+dom/events/webkit-animation-iteration-event.html: dispatchEvent of a webkitAnimationIteration event does not trigger an unprefixed event handler or listener
+dom/events/webkit-animation-iteration-event.html: dispatchEvent of a webkitAnimationIteration event does trigger a prefixed event handler or listener
+dom/events/webkit-animation-iteration-event.html: dispatchEvent of an animationiteration event does not trigger a prefixed event handler or listener
+dom/events/webkit-animation-iteration-event.html: event types for prefixed and unprefixed animationiteration event handlers should be named appropriately
+dom/events/webkit-animation-iteration-event.html: event types for prefixed and unprefixed animationiteration event listeners should be named appropriately
+dom/events/webkit-animation-iteration-event.html: onanimationiteration and onwebkitanimationiteration are not aliases
+dom/events/webkit-animation-iteration-event.html: onwebkitanimationiteration event handler should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-iteration-event.html: onwebkitanimationiteration event handler should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-iteration-event.html: onwebkitanimationiteration event handler should trigger for an animation
+dom/events/webkit-animation-iteration-event.html: webkitAnimationIteration event listener is case sensitive
+dom/events/webkit-animation-iteration-event.html: webkitAnimationIteration event listener should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-iteration-event.html: webkitAnimationIteration event listener should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-iteration-event.html: webkitAnimationIteration event listener should trigger for an animation
 dom/events/webkit-animation-start-event.html
+dom/events/webkit-animation-start-event.html: dispatchEvent of a webkitAnimationStart event does not trigger an unprefixed event handler or listener
+dom/events/webkit-animation-start-event.html: dispatchEvent of a webkitAnimationStart event does trigger a prefixed event handler or listener
+dom/events/webkit-animation-start-event.html: dispatchEvent of an animationstart event does not trigger a prefixed event handler or listener
+dom/events/webkit-animation-start-event.html: event types for prefixed and unprefixed animationstart event handlers should be named appropriately
+dom/events/webkit-animation-start-event.html: event types for prefixed and unprefixed animationstart event listeners should be named appropriately
+dom/events/webkit-animation-start-event.html: onanimationstart and onwebkitanimationstart are not aliases
+dom/events/webkit-animation-start-event.html: onwebkitanimationstart event handler should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-start-event.html: onwebkitanimationstart event handler should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-start-event.html: onwebkitanimationstart event handler should trigger for an animation
+dom/events/webkit-animation-start-event.html: webkitAnimationStart event listener is case sensitive
+dom/events/webkit-animation-start-event.html: webkitAnimationStart event listener should not trigger if an unprefixed event handler also exists
+dom/events/webkit-animation-start-event.html: webkitAnimationStart event listener should not trigger if an unprefixed listener also exists
+dom/events/webkit-animation-start-event.html: webkitAnimationStart event listener should trigger for an animation
 dom/events/webkit-transition-end-event.html
+dom/events/webkit-transition-end-event.html: dispatchEvent of a webkitTransitionEnd event does not trigger an unprefixed event handler or listener
+dom/events/webkit-transition-end-event.html: dispatchEvent of a webkitTransitionEnd event does trigger a prefixed event handler or listener
+dom/events/webkit-transition-end-event.html: dispatchEvent of an transitionend event does not trigger a prefixed event handler or listener
+dom/events/webkit-transition-end-event.html: event types for prefixed and unprefixed transitionend event handlers should be named appropriately
+dom/events/webkit-transition-end-event.html: event types for prefixed and unprefixed transitionend event listeners should be named appropriately
+dom/events/webkit-transition-end-event.html: ontransitionend and onwebkittransitionend are not aliases
+dom/events/webkit-transition-end-event.html: onwebkittransitionend event handler should not trigger if an unprefixed event handler also exists
+dom/events/webkit-transition-end-event.html: onwebkittransitionend event handler should not trigger if an unprefixed listener also exists
+dom/events/webkit-transition-end-event.html: onwebkittransitionend event handler should trigger for an animation
+dom/events/webkit-transition-end-event.html: webkitTransitionEnd event listener is case sensitive
+dom/events/webkit-transition-end-event.html: webkitTransitionEnd event listener should not trigger if an unprefixed event handler also exists
+dom/events/webkit-transition-end-event.html: webkitTransitionEnd event listener should not trigger if an unprefixed listener also exists
+dom/events/webkit-transition-end-event.html: webkitTransitionEnd event listener should trigger for an animation

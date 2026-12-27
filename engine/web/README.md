@@ -69,18 +69,75 @@ navigation fails with an error that says so.
 - Listeners, observers, filters and handlers belong to the object they were
   given to. So a cycle through a node and a closure is garbage like any other.
 - What Go must keep for later, such as an observer with records, is pinned until
-  that has happened.
+  that has happened. An observer of sizes or intersections is pinned while it has
+  targets, even if nothing else can reach them.
 
 `own_test.go` checks this with a collection at every step.
 
 ## Layout
 
 `Layout` in `layout.go` is all that depends on styles and boxes:
-`getComputedStyle`, `innerText`, sizes, scrolling, `elementFromPoint` and
-`IntersectionObserver`. `Options.Layout` makes one for the document of the
-window. Without it an element has no size, is visible, has the styles of its
-`style` attribute, and `innerText` is `textContent`. Its methods are those of
-`layout.View` but for the type of a rectangle.
+`getComputedStyle`, `innerText`, sizes, scrolling, `elementFromPoint`, media
+queries and `IntersectionObserver`. `Options.Layout` makes one for the document
+of the window, and `Rendered` in `render.go` gives that of `engine/layout`.
+Without it an element has no size, is visible, has the styles of its `style`
+attribute, and `innerText` is `textContent`.
+
+The layout hears of changes and only does over what they affect, so a script may
+change the tree and read a size in a loop. See
+[engine/layout](../layout/README.md).
+
+A frame runs the steps of the HTML Standard in its order: resize and scroll
+events, media queries, animation frames, `ResizeObserver`, `IntersectionObserver`.
+A change, a scroll or a new sheet asks for a frame when an observer has targets.
+Nothing scrolls smoothly, so `scrollend` follows `scroll` at once.
+
+A layout stops with the task of the script that asks. A page that is too much
+work to lay out gets the answers of a page without layout and one warning.
+
+## Style sheets
+
+`sheets.go` loads the sheets of `style` and `link` elements and their imports,
+and tells the layout which apply. The rules are those of the HTML Standard:
+
+- A sheet needs a status of success and the type `text/css`. In quirks mode a
+  sheet of the same origin may have another type.
+- Scripts after a sheet that the parser found wait for it, unless its media do
+  not match. So does the load event, for every sheet.
+- A sheet and its imports have 10 s. Then the element gets `error`, and scripts
+  go on.
+- Of the sheets with a title, the set of the first applies. Alternate sheets are
+  loaded and disabled. The `disabled` attribute of a link stops its load.
+- `rel=preload` and `modulepreload` fetch nothing. They get `load` at once,
+  because many pages turn such a link into a style sheet then.
+
+## CSS object model
+
+`cssom.go` has `styleSheets`, `CSSStyleSheet`, the rule types and `CSS`. The
+rules are those of `engine/css/sheet`. The object for a rule is made when a
+script asks for it. `insertRule` parses only its text, about 7 us, and a rule at
+the end of a sheet does not make the index of the style engine start again. So
+frameworks can add thousands. Any other change of a sheet reads all sheets
+again at the next question about the layout.
+
+- Equal `style` elements share the compiled rules until a script changes them.
+- `adoptedStyleSheets` is an array behind a proxy, since the generator has no
+  `ObservableArray`.
+- Not there: `@font-feature-values`, `@position-try` and other rules that the
+  engine drops, `CSSPageDescriptors` and `CSSFontFaceDescriptors` (descriptors
+  can be read, not written), typed OM, and `styleSheets` of documents without a
+  window. A link whose sheet failed has no `sheet`.
+- URLs in a sheet resolve against the document and not the sheet.
+
+## Images
+
+Images are not downloaded, since a terminal browser shows few of them and can
+ask for those. An `img` with an address that the policy allows gets `load`, is
+`complete`, and says that its natural size is that of its `width` and `height`
+attributes, or 1 by 1. Pages that wait for images or load them late go on
+that way. An `img` with a bad address gets `error`. The layout uses the
+attributes and `aspect-ratio` for the size. A page that measures images without
+these attributes gets wrong numbers.
 
 ## Limits
 
@@ -91,6 +148,10 @@ window. Without it an element has no size, is visible, has the styles of its
 | `document.write` inside each other | 21 |
 | a script file | 16 MiB |
 | modules | 5000 |
+| a style sheet | 8 MiB, 10 s with its imports |
+| style sheets of a document | 1000 requests, 32 MiB |
+| imports | 64 for a sheet, 8 deep |
+| media query lists with listeners | 10,000 |
 | a storage area | 5 MiB |
 | a response or stream read at once | 64 MiB |
 | compression streams open | 64 |
@@ -111,8 +172,9 @@ response for requests, whatever happens here. It does not know `meta` policies.
 ## Gaps
 
 - No frames: an `iframe` has no window and does not load. `window.open` returns
-  null. Style sheets and images do not load either and have no `sheet` or events.
-- No workers or `Intl`.
+  null.
+- The policy for `style` attributes (`style-src-attr`) is not applied.
+- No workers.
 - Streams cannot be transferred with `postMessage`. There is no `owning` type
   and no Brotli. A stream body of `fetch` is read in full before it is sent.
 - `XMLHttpRequest` reports upload progress only at its end, and listeners on
@@ -127,9 +189,10 @@ response for requests, whatever happens here. It does not know `meta` policies.
 - Forms: no files can be chosen, so file inputs are always empty. `tooLong` and `tooShort` are always false,
   as there is no typing that they would judge, and so is `badInput`. A GET or
   POST submission ignores `target`.
-- No CSS object model but for style declarations. No CSS and text modules.
-- `ResizeObserver` and `selection.modify` do nothing. `IntersectionObserver`
-  answers once.
+- No CSS and text modules.
+- `selection.modify` does nothing.
+- `IntersectionObserver` has no `scrollMargin`, `delay` or `trackVisibility`.
+  `ResizeObserver` gives an SVG element no size.
 - No scoped custom element registries. Template contents belong to the document
   and not to an inert one.
 - A late `meta` charset counts in the first 64 KB of a document and before its

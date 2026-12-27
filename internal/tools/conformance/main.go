@@ -39,9 +39,19 @@ func main() {
 			if err != nil {
 				return nil, err
 			}
-			reports, err := wpt.Pages(dir, apis, streams, o.Filter, *only)
+			reports, err := wpt.Pages(dir, apis, streams, wpt.PageSuites, o.Filter, *only)
 			if err != nil {
 				return nil, err
+			}
+			if *only {
+				if dir, err = conformance.WPTStyles.Fetch(o.Cache); err != nil {
+					return nil, err
+				}
+				more, err := wpt.Pages(dir, "", "", wpt.StyleSuites, o.Filter, true)
+				if err != nil {
+					return nil, err
+				}
+				reports = append(reports, more...)
 			}
 			r, err := storageReport()
 			return append(reports, r), err

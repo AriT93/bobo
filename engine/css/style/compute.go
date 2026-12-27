@@ -49,14 +49,105 @@ type pass struct {
 	expanded int
 }
 
-// compute cascades and computes every property of el or its pseudo-element.
-func (e *Engine) compute(el selector.Element, pseudo string, parent *Computed) *Computed {
-	blocks := e.matched(el, pseudo)
-	if pseudo == "" {
-		blocks = append(blocks, e.attached(el)...)
+// shared is a style and all that it was computed from, for elements alike.
+type shared struct {
+	c                  *Computed
+	heritage           *heritage
+	pseudo             string
+	rootFont, rootLine float64
+	attached           attached
+	list               []match
+	parentDisplay      string
+	root               bool
+}
+
+func (s *shared) equal(t *shared, parent *Computed) bool {
+	return s.heritage == t.heritage && s.pseudo == t.pseudo && s.rootFont == t.rootFont &&
+		s.rootLine == t.rootLine && s.attached == t.attached && s.parentDisplay == t.parentDisplay && s.root == t.root && slices.Equal(s.list, t.list) &&
+		!slices.ContainsFunc(s.c.taken, func(x taken) bool { return !parent.Value(x.id).Equal(x.v) })
+}
+
+func (s *shared) hash() uint64 {
+	const prime = 1099511628211
+	h := uint64(14695981039346656037)
+	add := func(x uint64) { h = (h ^ x) * prime }
+	text := func(s string) {
+		for i := range len(s) {
+			add(uint64(s[i]))
+		}
 	}
+	if s.heritage != nil {
+		add(uint64(s.heritage.id))
+	}
+	for _, m := range s.list {
+		add(uint64(m.n.id))
+	}
+	text(s.pseudo)
+	text(s.attached.hints)
+	text(s.attached.style)
+	return h
+}
+
+// maxShared bounds the styles that are kept for sharing.
+const maxShared = 1 << 15
+
+// compute returns the style of el or its pseudo-element from the rules in list.
+// old is an earlier style of it, or nil.
+func (e *Engine) compute(el selector.Element, pseudo string, parent, old *Computed, list []match) *Computed {
+	key := shared{pseudo: pseudo, list: list, root: parent == nil && pseudo == ""}
+	if parent != nil {
+		key.heritage = parent.heritage
+		if key.parentDisplay = parent.Value(displayID).Keyword(); key.parentDisplay == "contents" && pseudo == "" {
+			key.parentDisplay = parent.parentDisplay
+		}
+	}
+	if e.root != nil && !key.root {
+		key.rootFont, key.rootLine = e.root.lengths.FontSize, e.root.lengths.LineHeight
+	}
+	if pseudo == "" {
+		key.attached = e.attached(el)
+	}
+	// Only this is looked at.
+	if !strings.HasSuffix(key.parentDisplay, "flex") && !strings.HasSuffix(key.parentDisplay, "grid") {
+		key.parentDisplay = ""
+	}
+	h := key.hash()
+	for _, s := range e.shared[h] {
+		if s.equal(&key, parent) {
+			if key.root {
+				e.root = s.c
+			}
+			return s.c
+		}
+	}
+	c := e.computeNew(&key, el, parent)
+	// Children keep their styles when what they inherit is the same.
+	switch {
+	case old != nil && c.heritage != old.heritage && c.heritage.equal(old.heritage):
+		c.heritage = old.heritage
+	case parent != nil && c.heritage.equal(parent.heritage):
+		c.heritage = parent.heritage
+	}
+	key.c, key.list = c, slices.Clone(list)
+	if e.nshared >= maxShared {
+		clear(e.shared)
+		e.nshared = 0
+	}
+	if len(e.shared[h]) >= 64 {
+		e.shared[h] = nil
+	}
+	e.shared[h] = append(e.shared[h], &key)
+	e.nshared++
+	return c
+}
+
+// computeNew cascades and computes every property.
+func (e *Engine) computeNew(key *shared, el selector.Element, parent *Computed) *Computed {
+	pseudo := key.pseudo
+	all := append(blocks(key.list), key.attached.blocks(sheet.Options{Quirks: e.opts.Quirks})...)
+	e.heritages++
 	p := &pass{
-		e: e, el: el, pseudo: pseudo, parent: parent, casc: cascade(blocks), out: &Computed{},
+		e: e, el: el, pseudo: pseudo, parent: parent, casc: cascade(all), out: &Computed{heritage: &heritage{id: e.heritages}},
 		state: map[property.ID]uint8{}, custom: map[string]*customValue{}, cyclic: map[string]bool{},
 	}
 	out := p.out
@@ -68,12 +159,9 @@ func (e *Engine) compute(el selector.Element, pseudo string, parent *Computed) *
 		out.inherited = parent.inherited
 		out.custom = parent.custom
 		out.lengths.FontSize, out.lengths.LineHeight = parent.lengths.FontSize, parent.lengths.LineHeight
-		out.parentDisplay = parent.Value(displayID).Keyword()
-		if out.parentDisplay == "contents" {
-			out.parentDisplay = parent.parentDisplay
-		}
+		out.parentDisplay = key.parentDisplay
 	}
-	root := parent == nil && pseudo == ""
+	root := key.root
 	if e.root != nil && !root {
 		out.lengths.RootFontSize, out.lengths.RootLineHeight = e.root.lengths.FontSize, e.root.lengths.LineHeight
 	}
@@ -110,6 +198,12 @@ func (e *Engine) compute(el selector.Element, pseudo string, parent *Computed) *
 	}
 	out.custom = out.custom.with(p.custom)
 	p.fixups(root)
+	out.fontSize, out.lineHeight = out.lengths.FontSize, out.lengths.LineHeight
+	display := out.Value(displayID).Keyword()
+	if display == "contents" {
+		display = out.parentDisplay
+	}
+	out.flex = strings.HasSuffix(display, "flex") || strings.HasSuffix(display, "grid")
 	if root {
 		e.root = out
 	}
@@ -150,7 +244,11 @@ func (p *pass) fromParent(id property.ID) property.Value {
 	if p.parent == nil {
 		return p.out.initial(property.ByID(id))
 	}
-	return p.parent.Value(id)
+	v := p.parent.Value(id)
+	if !property.ByID(id).Inherited {
+		p.out.taken = append(p.out.taken, taken{id, v})
+	}
+	return v
 }
 
 // candidates merges the declarations of a physical property with those of
@@ -614,9 +712,6 @@ func (p *pass) fixups(root bool) {
 		}
 		parent := out.parentDisplay
 		item := p.pseudo == "" || p.pseudo == "::before" || p.pseudo == "::after"
-		if p.pseudo != "" && p.parent != nil {
-			parent = p.parent.Value(displayID).Keyword()
-		}
 		if root || absolute || float != "none" || item && (strings.HasSuffix(parent, "flex") || strings.HasSuffix(parent, "grid")) {
 			if b := blockify(display); b != display {
 				p.set(displayID, property.Kw(b))

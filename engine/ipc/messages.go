@@ -150,11 +150,16 @@ type SettleParams struct {
 type Settled struct {
 	Loaded  bool `json:"loaded"`
 	Settled bool `json:"settled"`
+	// Lazy tells that scripts wait for something to scroll into view.
+	Lazy bool `json:"lazy"`
 }
 
 // DocumentParams asks for the document as it is now.
 type DocumentParams struct {
 	Scripts bool `json:"scripts"` // keep script elements and event handlers
+	// Labels gives a link whose rendered text is not its text content, such as
+	// a hidden one, a data-bobo-link-label attribute with that text.
+	Labels bool `json:"labels"`
 }
 
 // DocumentInfo describes a serialized document.
@@ -220,7 +225,7 @@ type FetchParams struct {
 	Redirect       string      `json:"redirect,omitempty"`
 	ReferrerPolicy string      `json:"referrer_policy,omitempty"`
 	Integrity      string      `json:"integrity,omitempty"`
-	// Destination is "script" or "json" for a script element or a module.
+	// Destination is "script", "json" or "style", for elements and imports.
 	Destination    string `json:"destination,omitempty"`
 	Nonce          string `json:"nonce,omitempty"`
 	ParserInserted bool   `json:"parser_inserted,omitempty"`
@@ -312,8 +317,8 @@ type PageSettleParams struct {
 	Quiet   int64
 }
 type PageDocumentParams struct {
-	Page    uint64
-	Scripts bool
+	Page uint64
+	DocumentParams
 }
 
 type StorageParams struct{ Session bool }

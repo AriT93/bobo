@@ -31,23 +31,29 @@ func userAgentSheets(quirks bool) []*sheet.Sheet {
 
 // attached returns the declarations that the element carries itself: its
 // presentational hints and its style attribute.
-func (e *Engine) attached(el selector.Element) []*block {
-	var out []*block
-	depth := treeDepth(el.ShadowHost())
-	o := sheet.Options{Quirks: e.opts.Quirks}
+func (e *Engine) attached(el selector.Element) (a attached) {
 	if !e.opts.NoUserAgent && el.Namespace() == selector.HTMLNamespace {
-		if css := hints(el, e.opts.Quirks); css != "" {
-			// Hints count as author rules of no specificity, before all
-			// sheets.
-			if decls := sheet.ParseStyleAttribute(css, o); len(decls) > 0 {
-				out = append(out, &block{decls: decls, origin: Author, depth: depth, layer: -1})
-			}
-		}
+		a.hints = hints(el, e.opts.Quirks)
 	}
-	if src, ok := el.Attr("", "style"); ok {
-		if decls := sheet.ParseStyleAttribute(src, o); len(decls) > 0 {
-			out = append(out, &block{decls: decls, origin: Author, depth: depth, inline: true})
-		}
+	a.style, _ = el.Attr("", "style")
+	if a != (attached{}) {
+		a.depth = treeDepth(el.ShadowHost())
+	}
+	return a
+}
+
+type attached struct {
+	hints, style string
+	depth        int
+}
+
+func (a attached) blocks(o sheet.Options) (out []*block) {
+	// Hints count as author rules of no specificity, before all sheets.
+	if decls := sheet.ParseStyleAttribute(a.hints, o); len(decls) > 0 {
+		out = append(out, &block{decls: decls, origin: Author, depth: a.depth, layer: -1})
+	}
+	if decls := sheet.ParseStyleAttribute(a.style, o); len(decls) > 0 {
+		out = append(out, &block{decls: decls, origin: Author, depth: a.depth, inline: true})
 	}
 	return out
 }

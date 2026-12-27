@@ -906,74 +906,10 @@ func waitSettled(ctx context.Context, settle time.Duration, nav *navState) bool 
 	return false
 }
 
-// scrollLazyContent gives short pages a small, bounded chance to load content
-// guarded by intersection observers or infinite-scroll handlers.
 func (b *Browser) scrollLazyContent(ctx context.Context) {
-	const maxSteps = 8
-	const budget = 1800 * time.Millisecond
-	const stepWait = 80 * time.Millisecond
-	deadline := time.Now().Add(budget)
-	readState := func() (struct {
-		Length int `json:"length"`
-		Y      int `json:"y"`
-		Height int `json:"height"`
-		View   int `json:"view"`
-	}, error) {
-		return chromedp.Run(ctx, chromedp.Evaluate[struct {
-			Length int `json:"length"`
-			Y      int `json:"y"`
-			Height int `json:"height"`
-			View   int `json:"view"`
-		}](pagejs.ScrollState))
-	}
-	state, err := readState()
-	if err != nil || state.Length >= 1200 {
-		return
-	}
-	evidence, err := chromedp.Run(ctx, chromedp.Evaluate[bool](pagejs.LazyEvidence))
-	if err != nil {
-		return
-	}
-	if !evidence {
-		startHeight := state.Height
-		// Scroll events fire on the next rendering frame, so a fixed short
-		// sleep can read the height before the page's scroll handlers run
-		// (seen on a loaded CI machine). Resolve after our scroll listener,
-		// which runs after the page's, plus one task for their microtasks;
-		// give up after 250ms if no scroll event comes.
-		_, err = chromedp.Run(ctx, chromedp.Evaluate[bool](pagejs.FirstScroll, chromedp.EvalAwaitPromise))
-		if err != nil {
-			return
-		}
-		state, err = readState()
-		if err != nil || state.Height <= startHeight {
-			_, _ = chromedp.Run(ctx, chromedp.Evaluate[any](pagejs.ResetScroll))
-			return
-		}
-	}
-	for i := 0; i < maxSteps && time.Now().Before(deadline); i++ {
-		if state.Y+state.View >= state.Height {
-			break
-		}
-		ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](pagejs.Scroll))
-		if err != nil || !ok {
-			break
-		}
-		state, err = readState()
-		if err != nil {
-			break
-		}
-		if state.Y+state.View >= state.Height {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			_, _ = chromedp.Run(b.tab, chromedp.Evaluate[any](pagejs.ResetScroll))
-			return
-		case <-time.After(stepWait):
-		}
-	}
-	_, _ = chromedp.Run(ctx, chromedp.Evaluate[any](pagejs.ResetScroll))
+	pagejs.ScrollLazyContent(ctx, false, func(ctx context.Context, src string) (string, error) {
+		return chromedp.Run(ctx, chromedp.Evaluate[string](src, chromedp.EvalAwaitPromise))
+	})
 }
 
 // DefaultProfileDir is where "-profile default" keeps the profile:

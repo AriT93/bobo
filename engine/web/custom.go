@@ -386,6 +386,7 @@ func (w *Window) upgrade(n *node, d *definition) {
 		return
 	}
 	n.ce.def = d
+	n.n.Changed() // it is defined now
 	for _, a := range n.n.Attributes {
 		w.attributeChanged(n, a.Key, a.Namespace, nil, &a.Val)
 	}

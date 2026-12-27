@@ -26,7 +26,7 @@ func (v *View) boxesOf(n *dom.Node) ([]*box, error) {
 	if err := v.boxes(); err != nil {
 		return nil, err
 	}
-	return v.tree.boxes[n], nil
+	return v.tree.of(n), nil
 }
 
 // Rendered reports whether the element is being rendered: it has a box. An
