@@ -840,6 +840,9 @@ func (w *Window) Open(ref, target, features string) (api.Window, error) {
 			o.NoReferrer = !off
 		}
 	}
+	if target == "" {
+		target = "_blank" // as in browsers
+	}
 	f, fresh := w.choose(target, o)
 	if f == nil {
 		return nil, nil

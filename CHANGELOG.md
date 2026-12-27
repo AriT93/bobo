@@ -22,6 +22,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The bobo engine keeps local storage in a profile, shares it between tabs, caches
   pages in memory and asks before it opens an app link (#218)
 - Style sheets, layout and scrolling work for scripts in the bobo engine (#218)
+- The bobo engine loads frames and follows popups. Each origin of a page has a
+  sandboxed process of its own (#218)
 - The bobo engine has IndexedDB, streams and compression streams for scripts, and sends forms of up to 16 MiB (#218)
 
 ### Changed

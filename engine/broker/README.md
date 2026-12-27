@@ -133,6 +133,8 @@ does not read slows nobody else.
 
 `postMessage` data is written by the process that sends and read by the one that
 receives, in a JSON form of `structuredClone`. The broker looks at its size only.
+Captured HTML has the element of a frame without its document, as with Chrome and
+Firefox.
 A port that goes to another process leaves a relay behind. The broker knows the
 two processes of each relay and takes messages from those only.
 
@@ -168,7 +170,7 @@ bobo as any other one, which opens it with the number of the popup.
 
 | What | Limit | Beyond it |
 | --- | --- | --- |
-| frames of a page | 128, 8 deep | the frame stays empty |
+| frames of a group | 100, 8 deep | the frame stays empty |
 | processes of a group | 12 | the frame stays empty |
 | processes of all groups | 128 | the frame stays empty |
 | memory of all processes of a group | that of one page | the largest process of frames ends. The main process ends only for its own size |
@@ -183,7 +185,7 @@ elements get `load`. The page goes on.
 
 ### Starting something else
 
-`group.process` gives the process of an origin and `process.commit` puts a document
+`group.process` gives the process of an origin and `group.commit` puts a document
 in it. In the content process `web.Page` holds one window for each document, each
 with a realm, a host and a number. A worker needs the same with another kind of realm:
 a number, a host that is bound to it, and either a realm in the process of its owner

@@ -186,3 +186,81 @@ func evalUser(p *Page, src string) (string, error) {
 	p.Act()
 	return eval(p, src)
 }
+
+// TestPopup follows a popup of another origin, as bobo does, with the messages
+// between it and its opener.
+func TestPopup(t *testing.T) {
+	s := newSites(t, map[string]string{
+		"/":    `<!DOCTYPE html><script>var log = []; onmessage = e => log.push(e.data + " " + e.origin + " " + (e.source === w))</script><a id=a target=_blank href="{B}/in">x</a>`,
+		"/in":  `<script>window.opener?.postMessage("hello", "*"); onmessage = e => { e.source.postMessage("got " + e.data, e.origin); close() }</script>`,
+		"/cut": `<script>window.opener?.postMessage("hello", "*")</script>`,
+	}, map[string]http.Header{"/cut": {"Cross-Origin-Opener-Policy": {"same-origin"}}})
+	b, r := newBroker(t, "content", Limits{})
+	popups, closing := make(chan *Popup, 10), make(chan *Page, 10)
+	b.config.OnPopup = func(_ *Page, o *Popup) { popups <- o }
+	b.config.OnClosing = func(p *Page) { closing <- p }
+	p := open(t, b, s.a+"/")
+	settle(t, p, time.Minute)
+	want(t, p, `String(window.open("`+s.b+`/in"))`, "null") // nobody did anything
+	next := func() *Popup {
+		t.Helper()
+		select {
+		case o := <-popups:
+			return o
+		case <-time.After(5 * time.Second):
+			t.Fatal("no popup\n" + r.text())
+			return nil
+		}
+	}
+	act := func(src, text string) {
+		t.Helper()
+		if v, err := evalUser(p, src); err != nil || v != text {
+			t.Errorf("%s: %q, %v", src, v, err)
+		}
+	}
+	act(`var w = window.open("`+s.b+`/in", "name"); String(w.closed) + w.opener.length + window.open("`+s.b+`/in")`, "false0null") // one for each action
+	q, err := b.Adopt(t.Context(), next())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q.process == p.process || q.frame.g != p.frame.g {
+		t.Error("the popup is in the wrong process or group")
+	}
+	becomes(t, p, r, `log.join()`, "hello "+s.b+" true")
+	want(t, p, `try { w.document } catch (e) { e.name }`, "SecurityError")
+	want(t, p, `log = []; w.postMessage("x", "*"); 1`, "1")
+	becomes(t, p, r, `log.join()`, "got x "+s.b+" true")
+	select {
+	case o := <-closing:
+		if o != q {
+			t.Error("another page closes")
+		}
+		o.Close()
+	case <-time.After(5 * time.Second):
+		t.Error("it does not close")
+	}
+	becomes(t, p, r, `w.closed`, "true")
+
+	// No opener: a link, a feature, or a policy of the popup.
+	for _, src := range []string{`a.click(); "null"`, `String(window.open("` + s.b + `/in", "", "noopener"))`} {
+		act(src, "null")
+		if q, err = b.Adopt(t.Context(), next()); err != nil {
+			t.Fatal(err)
+		}
+		if q.frame.g == p.frame.g {
+			t.Error("one group:", src)
+		}
+		becomes(t, q, r, `String(window.opener)`, "null")
+		q.Close()
+	}
+	act(`log = []; w = window.open("`+s.a+`/cut"); 1`, "1")
+	if q, err = b.Adopt(t.Context(), next()); err != nil {
+		t.Fatal(err)
+	}
+	if q.frame.g == p.frame.g {
+		t.Error("the policy did not cut the popup off")
+	}
+	want(t, q, `String(window.opener)`, "null")
+	becomes(t, p, r, `w.closed`, "true")
+	want(t, p, `log.length`, "0")
+}
