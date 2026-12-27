@@ -56,7 +56,7 @@ func (r *Range) String() string {
 		if n == r.end.Container {
 			end = r.end.Offset
 		}
-		b.WriteString(sliceData(n.Data, start, end))
+		b.WriteString(SliceData(n.Data, start, end))
 	}
 	return b.String()
 }

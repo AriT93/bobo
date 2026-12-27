@@ -6,6 +6,8 @@ const (
 	Accept FilterResult = 1 + iota
 	Reject
 	Skip
+	// Abort ends the walk where it was, for a filter that failed.
+	Abort
 )
 const ShowAll uint32 = 0xffffffff
 
@@ -14,7 +16,6 @@ type traversal struct {
 	root   *Node
 	show   uint32
 	filter Filter
-	active bool
 }
 
 func (t *traversal) test(n *Node) FilterResult {
@@ -24,11 +25,6 @@ func (t *traversal) test(n *Node) FilterResult {
 	if t.filter == nil {
 		return Accept
 	}
-	if t.active {
-		return Reject
-	}
-	t.active = true
-	defer func() { t.active = false }()
 	return t.filter(n)
 }
 func (n *Node) previous(root *Node) *Node {
@@ -52,7 +48,7 @@ type NodeIterator struct {
 }
 
 func NewNodeIterator(root *Node, show uint32, filter Filter) *NodeIterator {
-	it := &NodeIterator{traversal{root, show, filter, false}, root, true}
+	it := &NodeIterator{traversal{root, show, filter}, root, true}
 	if d := root.Document(); d != nil {
 		d.hasIterators = true
 	}
@@ -84,10 +80,13 @@ func (it *NodeIterator) move(back bool) *Node {
 		}
 	}
 	for n != nil {
-		if it.test(n) == Accept {
+		switch it.test(n) {
+		case Accept:
 			it.ReferenceNode = n
 			it.Before = back
 			return n
+		case Abort:
+			return nil
 		}
 		if back {
 			n = n.previous(it.root)
@@ -104,97 +103,149 @@ type TreeWalker struct {
 }
 
 func NewTreeWalker(root *Node, show uint32, filter Filter) *TreeWalker {
-	return &TreeWalker{traversal{root, show, filter, false}, root}
+	return &TreeWalker{traversal{root, show, filter}, root}
 }
 func (w *TreeWalker) ParentNode() *Node {
 	for n := w.CurrentNode; n != nil && n != w.root; {
-		n = n.Parent
-		if n != nil && w.test(n) == Accept {
-			w.CurrentNode = n
-			return n
+		if n = n.Parent; n != nil {
+			switch w.test(n) {
+			case Accept:
+				w.CurrentNode = n
+				return n
+			case Abort:
+				return nil
+			}
 		}
 	}
 	return nil
 }
-func (w *TreeWalker) FirstChild() *Node { return w.child(false) }
-func (w *TreeWalker) LastChild() *Node  { return w.child(true) }
-func (w *TreeWalker) child(back bool) *Node {
-	n := w.CurrentNode.FirstChild
-	if back {
-		n = w.CurrentNode.LastChild
-	}
-	return w.scan(n, w.CurrentNode, back, false)
-}
+func (w *TreeWalker) FirstChild() *Node      { return w.child(false) }
+func (w *TreeWalker) LastChild() *Node       { return w.child(true) }
 func (w *TreeWalker) NextSibling() *Node     { return w.sibling(false) }
 func (w *TreeWalker) PreviousSibling() *Node { return w.sibling(true) }
-func (w *TreeWalker) sibling(back bool) *Node {
-	for n := w.CurrentNode; n != nil && n != w.root; n = n.Parent {
-		side := n.NextSibling
-		if back {
-			side = n.PrevSibling
-		}
-		if v := w.scan(side, n.Parent, back, false); v != nil {
-			return v
-		}
-		if n.Parent == nil || n.Parent == w.root || w.test(n.Parent) == Accept {
-			break
-		}
+
+func side(n *Node, back bool) *Node {
+	if back {
+		return n.PrevSibling
 	}
-	return nil
+	return n.NextSibling
 }
-func (w *TreeWalker) scan(n, limit *Node, back, deep bool) *Node {
+func edge(n *Node, last bool) *Node {
+	if last {
+		return n.LastChild
+	}
+	return n.FirstChild
+}
+
+// child is the algorithm to traverse children, and sibling that for siblings.
+func (w *TreeWalker) child(last bool) *Node {
+	n := edge(w.CurrentNode, last)
 	for n != nil {
-		result := w.test(n)
-		if result != Reject && (result == Skip || deep) {
-			child := n.FirstChild
-			if back {
-				child = n.LastChild
-			}
-			if child != nil {
-				n = child
+		switch w.test(n) {
+		case Accept:
+			w.CurrentNode = n
+			return n
+		case Abort:
+			return nil
+		case Skip:
+			if c := edge(n, last); c != nil {
+				n = c
 				continue
 			}
 		}
-		if result == Accept {
-			w.CurrentNode = n
-			return n
-		}
-		for n != nil && n != limit {
-			side := n.NextSibling
-			if back {
-				side = n.PrevSibling
-			}
-			if side != nil {
-				n = side
+		for n != nil {
+			if s := side(n, last); s != nil {
+				n = s
 				break
 			}
-			n = n.Parent
-			if deep && n != nil && n != limit && w.test(n) == Accept {
-				w.CurrentNode = n
-				return n
+			if n = n.Parent; n == nil || n == w.root || n == w.CurrentNode {
+				return nil
 			}
-		}
-		if n == limit {
-			return nil
 		}
 	}
 	return nil
 }
-func (w *TreeWalker) NextNode() *Node {
-	n := w.CurrentNode.FirstChild
-	if n == nil {
-		n = w.CurrentNode.after(w.root)
+func (w *TreeWalker) sibling(back bool) *Node {
+	n := w.CurrentNode
+	if n == w.root {
+		return nil
 	}
-	return w.scan(n, w.root, false, false)
+	for {
+		for s := side(n, back); s != nil; {
+			n = s
+			r := w.test(n)
+			switch r {
+			case Accept:
+				w.CurrentNode = n
+				return n
+			case Abort:
+				return nil
+			}
+			s = edge(n, back)
+			if r == Reject || s == nil {
+				s = side(n, back)
+			}
+		}
+		if n = n.Parent; n == nil || n == w.root {
+			return nil
+		}
+		if r := w.test(n); r == Accept || r == Abort {
+			return nil
+		}
+	}
+}
+func (w *TreeWalker) NextNode() *Node {
+	n, r := w.CurrentNode, Accept
+	for {
+		for r != Reject && n.FirstChild != nil {
+			n = n.FirstChild
+			switch r = w.test(n); r {
+			case Accept:
+				w.CurrentNode = n
+				return n
+			case Abort:
+				return nil
+			}
+		}
+		if n = n.after(w.root); n == nil {
+			return nil
+		}
+		switch r = w.test(n); r {
+		case Accept:
+			w.CurrentNode = n
+			return n
+		case Abort:
+			return nil
+		}
+	}
 }
 func (w *TreeWalker) PreviousNode() *Node {
-	for n := w.CurrentNode; n != nil && n != w.root; n = n.Parent {
-		if v := w.scan(n.PrevSibling, n.Parent, true, true); v != nil {
-			return v
+	for n := w.CurrentNode; n != w.root; {
+		for s := n.PrevSibling; s != nil; s = n.PrevSibling {
+			n = s
+			r := w.test(n)
+			for r != Reject && r != Abort && n.LastChild != nil {
+				n = n.LastChild
+				r = w.test(n)
+			}
+			switch r {
+			case Accept:
+				w.CurrentNode = n
+				return n
+			case Abort:
+				return nil
+			}
 		}
-		if n.Parent != nil && w.test(n.Parent) == Accept {
-			w.CurrentNode = n.Parent
-			return n.Parent
+		if n == w.root || n.Parent == nil {
+			return nil
+		}
+		n = n.Parent
+		switch w.test(n) {
+		case Accept:
+			w.CurrentNode = n
+			return n
+		case Abort:
+			return nil
 		}
 	}
 	return nil

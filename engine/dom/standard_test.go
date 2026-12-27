@@ -129,7 +129,7 @@ type record struct {
 }
 
 func (r record) HandleEvent(e *Event) {
-	*r.log = append(*r.log, r.name+" "+e.Target.Data)
+	*r.log = append(*r.log, r.name+" "+e.Target.(*Node).Data)
 	if r.more != nil {
 		r.more(e)
 	}
@@ -150,10 +150,10 @@ func TestEventsThroughSlots(t *testing.T) {
 		if n == shadow {
 			name = "root"
 		}
-		n.AddEventListener("go", &record{name, &log, func(e *Event) { paths = append(paths, len(e.ComposedPath())) }}, ListenerOptions{})
+		n.Events(true).Listen("go", &record{name, &log, func(e *Event) { paths = append(paths, len(e.ComposedPath())) }}, ListenerOptions{})
 	}
 	// Not composed, but the shadow root is not the root of the target.
-	light.DispatchEvent(&Event{Type: "go", Bubbles: true})
+	(&Event{Type: "go", Bubbles: true}).Dispatch(light)
 	want := []string{"span span", "slot span", "section span", "root span", "div span", "body span"}
 	if !slices.Equal(log, want) {
 		t.Errorf("path %q, want %q", log, want)
@@ -164,15 +164,15 @@ func TestEventsThroughSlots(t *testing.T) {
 	}
 	log = nil
 	inside := add(t, wrap, "b")
-	inside.AddEventListener("go", &record{"b", &log, nil}, ListenerOptions{})
+	inside.Events(true).Listen("go", &record{"b", &log, nil}, ListenerOptions{})
 	e := &Event{Type: "go", Bubbles: true, Composed: true}
-	inside.DispatchEvent(e)
+	e.Dispatch(inside)
 	want = []string{"b b", "section b", "root b", "div div", "body div"}
 	if !slices.Equal(log, want) || e.Target != nil && e.Target != host {
 		t.Errorf("retargeting %q, want %q", log, want)
 	}
 	log = nil
-	inside.DispatchEvent(&Event{Type: "go", Bubbles: true})
+	(&Event{Type: "go", Bubbles: true}).Dispatch(inside)
 	if !slices.Equal(log, want[:3]) {
 		t.Errorf("not composed %q", log)
 	}
@@ -187,14 +187,14 @@ func TestEventOptions(t *testing.T) {
 	once = &record{"once", &log, nil}
 	passive = &record{"passive", &log, func(e *Event) { e.PreventDefault() }}
 	stop = &record{"stop", &log, func(e *Event) { e.StopImmediatePropagation() }}
-	inner.AddEventListener("go", once, ListenerOptions{Once: true})
-	inner.AddEventListener("go", passive, ListenerOptions{Passive: true})
-	outer.AddEventListener("go", &record{"capture", &log, nil}, ListenerOptions{Capture: true})
-	outer.AddEventListener("go", &record{"bubble", &log, nil}, ListenerOptions{})
+	inner.Events(true).Listen("go", once, ListenerOptions{Once: true})
+	inner.Events(true).Listen("go", passive, ListenerOptions{Passive: true})
+	outer.Events(true).Listen("go", &record{"capture", &log, nil}, ListenerOptions{Capture: true})
+	outer.Events(true).Listen("go", &record{"bubble", &log, nil}, ListenerOptions{})
 	dispatch := func(want ...string) bool {
 		t.Helper()
 		log = nil
-		ok, err := inner.DispatchEvent(&Event{Type: "go", Bubbles: true, Cancelable: true})
+		ok, err := (&Event{Type: "go", Bubbles: true, Cancelable: true}).Dispatch(inner)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -206,8 +206,8 @@ func TestEventOptions(t *testing.T) {
 	if !dispatch("capture p", "once p", "passive p", "bubble p") {
 		t.Error("a passive listener cancelled")
 	}
-	inner.AddEventListener("go", stop, ListenerOptions{})
-	inner.AddEventListener("go", once, ListenerOptions{})
+	inner.Events(true).Listen("go", stop, ListenerOptions{})
+	inner.Events(true).Listen("go", once, ListenerOptions{})
 	dispatch("capture p", "passive p", "stop p")
 }
 

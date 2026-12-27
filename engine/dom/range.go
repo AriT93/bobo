@@ -2,7 +2,6 @@ package dom
 
 import (
 	"slices"
-	"unicode/utf16"
 	"weak"
 )
 
@@ -29,11 +28,7 @@ func (n *Node) characterData() bool {
 }
 func (n *Node) Length() int {
 	if n.characterData() {
-		size := 0
-		for _, c := range n.Data {
-			size += utf16.RuneLen(c)
-		}
-		return size
+		return Units(n.Data)
 	}
 	size := 0
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -107,9 +102,6 @@ func (r *Range) SetEnd(n *Node, offset int) error {
 	}
 	r.update(start, b)
 	return nil
-}
-func sliceData(s string, start, end int) string {
-	return string(utf16.Decode(utf16.Encode([]rune(s))[start:end]))
 }
 func (n *Node) updateRanges(change func(Boundary) Boundary) {
 	for _, p := range slices.Clone(n.ranges) {
@@ -196,7 +188,7 @@ func (n *Node) ReplaceData(offset, count int, data string) error {
 	}
 	count = min(count, length-offset)
 	old := n.Data
-	n.Data = sliceData(old, 0, offset) + data + sliceData(old, offset+count, length)
+	n.Data = spliceData(old, offset, count, data)
 	delta := n.Length() - length
 	n.updateRanges(func(b Boundary) Boundary {
 		if b.Container == n && b.Offset > offset {
@@ -219,7 +211,7 @@ func (n *Node) SplitText(offset int) (*Text, error) {
 	if offset < 0 || offset > length {
 		return nil, IndexSizeError
 	}
-	tail := n.CreateTextNode(sliceData(n.Data, offset, length))
+	tail := n.CreateTextNode(SliceData(n.Data, offset, length))
 	if p := n.Parent; p != nil {
 		p.InsertBefore(tail, n.NextSibling)
 		n.updateRanges(func(b Boundary) Boundary {

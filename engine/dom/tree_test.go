@@ -328,7 +328,7 @@ func TestTrace(t *testing.T) {
 		t.Error("detached node", e)
 	}
 	listener := &handler{to: detached}
-	host.AddEventListener("click", listener, ListenerOptions{})
+	host.Events(true).Listen("click", listener, ListenerOptions{})
 	if e := traced(host); !e.kept[listener] || !e.kept[detached] {
 		t.Error("listener edges", e)
 	}

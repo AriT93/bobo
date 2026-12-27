@@ -85,17 +85,6 @@ func (n *Node) CompareDocumentPosition(other *Node) Position {
 	return Preceding
 }
 
-func (n *Node) GetElementById(id string) *Element {
-	if id != "" {
-		for c := n.FirstChild; c != nil; c = c.Next(n) {
-			if v, ok := c.GetAttributeNS("", "id"); ok && v == id && c.Type == ElementNode {
-				return c
-			}
-		}
-	}
-	return nil
-}
-
 // NodeList is a live view. It is rebuilt on use after the children of its root
 // change, or for a view of descendants after any change in the document.
 type NodeList struct {
@@ -105,6 +94,8 @@ type NodeList struct {
 	version  uint64
 	document weak.Pointer[Node]
 	items    []weak.Pointer[Node]
+	names    map[string]weak.Pointer[Node] // see NamedItem
+	static   []*Node                       // of a list that is not live
 }
 type HTMLCollection struct{ NodeList }
 
@@ -116,6 +107,9 @@ func (n *Node) elements(match func(*Node) bool) *HTMLCollection {
 	return &HTMLCollection{NodeList{root: n, match: match, subtree: true}}
 }
 func (l *NodeList) refresh() {
+	if l.root == nil {
+		return
+	}
 	version, document := l.root.childVersion, weak.Pointer[Node]{}
 	if l.subtree {
 		if d := l.root.Document(); d != nil {
@@ -127,7 +121,7 @@ func (l *NodeList) refresh() {
 	if l.items != nil && version == l.version && document == l.document {
 		return
 	}
-	l.items = []weak.Pointer[Node]{}
+	l.items, l.names = []weak.Pointer[Node]{}, nil
 	for c := l.root.FirstChild; c != nil; {
 		if l.match == nil || l.match(c) {
 			l.items = append(l.items, weak.Make(c))
@@ -140,29 +134,85 @@ func (l *NodeList) refresh() {
 	}
 	l.version, l.document = version, document
 }
-func (l *NodeList) Length() int { l.refresh(); return len(l.items) }
-func (l *NodeList) Item(i int) *Node {
+
+// StaticList makes a list that does not change.
+func StaticList(nodes []*Node) *NodeList { return &NodeList{static: nodes} }
+
+// Live makes a list of the descendants of n that match. The answer of match may
+// depend only on the document.
+func (n *Node) Live(match func(*Node) bool) *NodeList { return &n.elements(match).NodeList }
+
+// Nodes returns the items.
+func (l *NodeList) Nodes() []*Node {
+	if l.root == nil {
+		return l.static
+	}
 	l.refresh()
-	if i < 0 || i >= len(l.items) {
+	out := make([]*Node, len(l.items))
+	for i, p := range l.items {
+		out[i] = p.Value()
+	}
+	return out
+}
+func (l *NodeList) Length() int {
+	if l.root == nil {
+		return len(l.static)
+	}
+	l.refresh()
+	return len(l.items)
+}
+func (l *NodeList) Item(i int) *Node {
+	if i < 0 || i >= l.Length() {
 		return nil
+	}
+	if l.root == nil {
+		return l.static[i]
 	}
 	return l.items[i].Value()
 }
-func (l *HTMLCollection) NamedItem(name string) *Element {
+
+// Names lists the names of a collection in order: the ids and the name
+// attributes of HTML elements.
+func (l *NodeList) Names() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, e := range l.Nodes() {
+		id, _ := e.GetAttributeNS("", "id")
+		name, _ := e.GetAttributeNS("", "name")
+		if e.NamespaceURI != HTML {
+			name = ""
+		}
+		for _, s := range []string{id, name} {
+			if s != "" && !seen[s] {
+				seen[s] = true
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+func (l *NodeList) NamedItem(name string) *Element {
 	if name == "" {
 		return nil
 	}
 	l.refresh()
-	for _, ptr := range l.items {
-		e := ptr.Value()
-		if id, _ := e.GetAttributeNS("", "id"); id == name {
-			return e
-		}
-		if v, _ := e.GetAttributeNS("", "name"); e.NamespaceURI == HTML && v == name {
-			return e
+	// Every property of a collection is looked for among the names, so index them.
+	if l.names == nil || l.root == nil {
+		l.names = map[string]weak.Pointer[Node]{}
+		for _, e := range l.Nodes() {
+			id, _ := e.GetAttributeNS("", "id")
+			v, _ := e.GetAttributeNS("", "name")
+			if e.NamespaceURI != HTML {
+				v = ""
+			}
+			for _, s := range []string{id, v} {
+				if _, ok := l.names[s]; !ok && s != "" {
+					l.names[s] = weak.Make(e)
+				}
+			}
 		}
 	}
-	return nil
+	return l.names[name].Value()
 }
 func (n *Node) GetElementsByTagName(name string) *HTMLCollection {
 	htmlName := lower(name)
@@ -177,7 +227,7 @@ func (n *Node) GetElementsByTagName(name string) *HTMLCollection {
 		if c.Prefix != "" {
 			tag = c.Prefix + ":" + tag
 		}
-		if c.NamespaceURI == HTML {
+		if c.NamespaceURI == HTML && c.HTMLDocument() {
 			return tag == htmlName
 		}
 		return tag == name
@@ -188,17 +238,19 @@ func (n *Node) GetElementsByTagNameNS(ns, name string) *HTMLCollection {
 		return c.Type == ElementNode && (ns == "*" || ns == c.NamespaceURI) && (name == "*" || name == c.Data)
 	})
 }
-func classes(s string) []string {
+
+// Tokens splits a string at ASCII whitespace.
+func Tokens(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(" \t\r\n\f", r) })
 }
 func (n *Node) GetElementsByClassName(s string) *HTMLCollection {
-	wanted := classes(s)
+	wanted := Tokens(s)
 	return n.elements(func(c *Node) bool {
 		if c.Type != ElementNode || len(wanted) == 0 {
 			return false
 		}
 		v, _ := c.GetAttributeNS("", "class")
-		actual := classes(v)
+		actual := Tokens(v)
 		for _, w := range wanted {
 			found := false
 			for _, a := range actual {

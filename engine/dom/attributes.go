@@ -14,12 +14,14 @@ func lower(s string) string {
 		return r
 	}, s)
 }
-func validName(s string) bool {
+
+// xmlName is the Name production of XML.
+func xmlName(s string) bool {
 	if s == "" || !utf8.ValidString(s) {
 		return false
 	}
 	for i, r := range s {
-		if r == '_' || r == ':' || unicode.IsLetter(r) || r >= 0xc0 && r <= 0xeffff && r != 0xd7 && r != 0xf7 {
+		if r == '_' || r == ':' || r < 128 && unicode.IsLetter(r) || r >= 0xc0 && r <= 0xeffff && r != 0xd7 && r != 0xf7 {
 			continue
 		}
 		if i == 0 || !(r == '-' || r == '.' || r >= '0' && r <= '9' || r == 0xb7) {
@@ -28,13 +30,36 @@ func validName(s string) bool {
 	}
 	return true
 }
-func qualified(ns, name string) (string, string, error) {
+
+// The names that the DOM Standard allows are wider than those of XML.
+const badName = "\t\n\f\r \x00/>"
+
+func validAttribute(s string) bool { return s != "" && !strings.ContainsAny(s, badName+"=") }
+func validElement(s string) bool {
+	if s == "" {
+		return false
+	}
+	if c := s[0] | 0x20; c >= 'a' && c <= 'z' {
+		return !strings.ContainsAny(s, badName)
+	}
+	if s[0] != ':' && s[0] != '_' && s[0] < 0x80 {
+		return false
+	}
+	return strings.IndexFunc(s, func(r rune) bool {
+		return r < 0x80 && !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= ':' || r == '-' || r == '.' || r == '_')
+	}) < 0
+}
+
+// ValidDoctype checks the name of a doctype.
+func ValidDoctype(s string) bool { return !strings.ContainsAny(s, "\t\n\f\r \x00>") }
+
+// qualified validates a name and splits it.
+func qualified(ns, name string, attr bool) (string, string, error) {
 	prefix, local, has := strings.Cut(name, ":")
 	if !has {
-		local = prefix
-		prefix = ""
+		prefix, local = "", prefix
 	}
-	if !validName(local) || strings.Contains(local, ":") || has && !validName(prefix) {
+	if has && (prefix == "" || strings.ContainsAny(prefix, badName)) || attr && !validAttribute(local) || !attr && !validElement(local) {
 		return "", "", InvalidCharacterError
 	}
 	if has && ns == "" || prefix == "xml" && ns != XML || (prefix == "xmlns" || name == "xmlns") != (ns == XMLNS) {
@@ -89,7 +114,7 @@ func (n *Node) attrIndex(ns, local string) int {
 	return -1
 }
 func (n *Node) nameIndex(name string) int {
-	if n.NamespaceURI == HTML {
+	if n.NamespaceURI == HTML && n.HTMLDocument() {
 		name = lower(name)
 	}
 	if len(n.Attributes) > manyAttributes {
@@ -128,10 +153,10 @@ func (n *Node) attrValue(i int) (string, bool) {
 func (n *Node) HasAttribute(name string) bool        { return n.nameIndex(name) >= 0 }
 func (n *Node) HasAttributeNS(ns, local string) bool { return n.attrIndex(ns, local) >= 0 }
 func (n *Node) SetAttribute(name, value string) error {
-	if !validName(name) {
+	if !validAttribute(name) {
 		return InvalidCharacterError
 	}
-	if n.NamespaceURI == HTML {
+	if n.NamespaceURI == HTML && n.HTMLDocument() {
 		name = lower(name)
 	}
 	i := n.nameIndex(name)
@@ -144,7 +169,7 @@ func (n *Node) SetAttribute(name, value string) error {
 	return nil
 }
 func (n *Node) SetAttributeNS(ns, name, value string) error {
-	prefix, local, err := qualified(ns, name)
+	prefix, local, err := qualified(ns, name, true)
 	if err != nil {
 		return err
 	}
@@ -172,6 +197,30 @@ func (n *Node) setAttr(i int, a Attribute) {
 	}
 	n.invalidate()
 	n.queue(r)
+	n.changed(a.Namespace, a.Key, r.OldValue, &a.Val)
+}
+
+// changed keeps the indexes of the document and tells its host.
+func (n *Node) changed(ns, name string, old, value *string) {
+	d := n.Document()
+	if d == nil || d.Info == nil {
+		return
+	}
+	if ns == "" && (name == "id" || name == "name" && n.NamespaceURI == HTML) && n.Root() == d {
+		m := &d.Info.ids
+		if name == "name" {
+			m = &d.Info.names
+		}
+		if old != nil {
+			index(m, *old, n, false)
+		}
+		if value != nil {
+			index(m, *value, n, true)
+		}
+	}
+	if f := d.Info.Hooks.Attribute; f != nil {
+		f(n, ns, name, old, value)
+	}
 }
 func (n *Node) RemoveAttribute(name string)        { n.removeAttr(n.nameIndex(name)) }
 func (n *Node) RemoveAttributeNS(ns, local string) { n.removeAttr(n.attrIndex(ns, local)) }
@@ -189,9 +238,10 @@ func (n *Node) removeAttr(i int) {
 	n.attrCache = nil
 	n.invalidate()
 	n.queue(MutationRecord{Type: Attributes, Name: a.Key, Namespace: a.Namespace, OldValue: &a.Val})
+	n.changed(a.Namespace, a.Key, &a.Val, nil)
 }
 func (n *Node) ToggleAttribute(name string, force ...bool) (bool, error) {
-	if !validName(name) {
+	if !validAttribute(name) {
 		return false, InvalidCharacterError
 	}
 	present := n.HasAttribute(name)
@@ -207,13 +257,16 @@ func (n *Node) ToggleAttribute(name string, force ...bool) (bool, error) {
 	return want, nil
 }
 func (n *Node) CreateAttribute(name string) (*Attr, error) {
-	if !validName(name) {
+	if !validAttribute(name) {
 		return nil, InvalidCharacterError
 	}
-	return n.newNode(AttributeNode, lower(name)), nil
+	if n.HTMLDocument() {
+		name = lower(name)
+	}
+	return n.newNode(AttributeNode, name), nil
 }
 func (n *Node) CreateAttributeNS(ns, name string) (*Attr, error) {
-	prefix, local, err := qualified(ns, name)
+	prefix, local, err := qualified(ns, name, true)
 	if err != nil {
 		return nil, err
 	}

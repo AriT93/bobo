@@ -70,6 +70,9 @@ func (n *Node) assignedSlot() *Node {
 	if n.Type != ElementNode && n.Type != TextNode && n.Type != CDATASectionNode || n.Parent == nil || n.Parent.Shadow == nil {
 		return nil
 	}
+	if n.Parent.Shadow.ManualSlots {
+		return n.Slotted.Value()
+	}
 	name, _ := n.GetAttributeNS("", "slot")
 	root := n.Parent.Shadow
 	for c := root.FirstChild; c != nil; c = c.Next(root) {
