@@ -296,7 +296,9 @@ func (e *Engine) PseudoStyle(el selector.Element, pseudo string) *Computed {
 		if e.pseudos[el] == nil {
 			e.pseudos[el] = map[string]*Computed{}
 		}
-		e.pseudos[el][pseudo] = c
+		if len(e.pseudos[el]) < 32 { // a script chooses the names
+			e.pseudos[el][pseudo] = c
+		}
 	}
 	return c
 }
