@@ -55,9 +55,11 @@ type Request struct {
 	Op, Name, Store, Index, Mode, Direction  string
 	Version, Connection, Transaction, Cursor uint64
 	Scope                                    []string
+	Handles                                  []uint64
 	Schema                                   Schema
 	Definition                               Index
-	Key                                      *Key
+	Key, Primary                             *Key
+	KeysOnly, HasIndex                       bool
 	Range                                    Range
 	Record                                   Record
 	Count                                    int
@@ -69,6 +71,7 @@ type Result struct {
 	Schema                                   map[string]Schema
 	Databases                                map[string]uint64
 	Changes                                  map[uint64]uint64
+	Closed                                   []uint64
 	Key                                      *Key
 	Rows                                     []Row
 	Count                                    int
@@ -118,7 +121,7 @@ func (m *Manager) Do(owner uint64, r Request) Result {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.expire()
-	if len(r.Name) > 1024 || len(r.Store) > 1024 || len(r.Index) > 1024 || len(r.Scope) > MaxStores {
+	if len(r.Name) > 1024 || len(r.Store) > 1024 || len(r.Index) > 1024 || len(r.Scope) > MaxStores || len(r.Handles) > MaxConnections {
 		return failure("DataError")
 	}
 	switch r.Op {
@@ -130,6 +133,11 @@ func (m *Manager) Do(owner uint64, r Request) Result {
 		return out
 	case "poll":
 		out := Result{Changes: map[uint64]uint64{}}
+		for _, id := range r.Handles {
+			if c := m.connections[id]; c == nil || c.owner != owner {
+				out.Closed = append(out.Closed, id)
+			}
+		}
 		for id, c := range m.connections {
 			if c.owner == owner && c.change != nil {
 				out.Changes[id] = *c.change
@@ -326,6 +334,9 @@ func (m *Manager) commit(name string, next *Database) Result {
 	if next != nil {
 		size += next.size()
 	}
+	if next != nil && old == nil && len(m.databases) >= MaxDatabases {
+		return failure("QuotaExceededError")
+	}
 	if size > MaxOrigin {
 		return failure("QuotaExceededError")
 	}
@@ -419,7 +430,7 @@ func (t *transaction) perform(r Request, m *Manager) Result {
 	if s == nil {
 		return failure("NotFoundError")
 	}
-	if r.Index != "" {
+	if r.Index != "" || r.HasIndex {
 		if _, ok := s.Schema.Indexes[r.Index]; !ok {
 			return failure("NotFoundError")
 		}

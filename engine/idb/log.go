@@ -14,7 +14,7 @@ import (
 	"github.com/AriT93/bobo/internal/safefile"
 )
 
-const maxLog = 64 << 20
+const maxLog = 32 << 20
 
 var ErrLog = errors.New("invalid IndexedDB file")
 

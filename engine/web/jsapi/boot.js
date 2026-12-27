@@ -73,6 +73,8 @@
 	lazy(g, "xhr", "XMLHttpRequest XMLHttpRequestUpload XMLHttpRequestEventTarget")
 	lazy(g, "messaging", "structuredClone MessageChannel MessagePort BroadcastChannel")
 	lazy(g, "messaging", "postMessage", true)
+ lazy(g, "idb", "IDBFactory IDBDatabase IDBTransaction IDBObjectStore IDBIndex IDBCursor IDBCursorWithValue IDBKeyRange IDBRequest IDBOpenDBRequest IDBVersionChangeEvent")
+ lazy(g, "idb", "indexedDB", true)
 	lazy(g, "perf", "PerformanceEntry PerformanceMark PerformanceMeasure IdleDeadline requestIdleCallback cancelIdleCallback")
 	lazy(Performance.prototype, "perf", "mark measure clearMarks clearMeasures getEntries getEntriesByType getEntriesByName", true)
 	lazy(g, "crypto", "crypto Crypto")

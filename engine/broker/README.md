@@ -58,7 +58,11 @@ out.
 Each page gets a broker identity. The broker chooses the origin and checks
 connection and transaction ownership on every call. Closing the page releases
 its connections and aborts unfinished transactions. A transaction expires after
-30 seconds. Disjoint store scopes and concurrent readers can proceed together.
+30 seconds. A connection that blocks an upgrade for that long also expires.
+Disjoint store scopes and concurrent readers can proceed together. A request
+or reply is at most 2 MiB. An origin has at most 32 databases, 64 connections,
+16 transactions and 16 MiB of pending writes. Each database has up to 128
+stores, each store up to 64 indexes and each transaction up to 64 cursors.
 
 The broker keeps eight origins in memory, up to 16 MiB each. A profile stores
 one journal per origin in indexeddb/. Each complete frame is a commit. A torn

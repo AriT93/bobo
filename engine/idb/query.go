@@ -32,7 +32,7 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 			return failure("InvalidStateError")
 		}
 		r.Range, r.Direction = c.range_, c.direction
-		if r.Key != nil && !r.Key.Valid() {
+		if r.Key != nil && !r.Key.Valid() || r.Primary != nil && !r.Primary.Valid() {
 			return failure("DataError")
 		}
 	}
@@ -41,14 +41,17 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 	var rows []Row
 	for _, v := range s.Records {
 		keys := v.Indexes[r.Index]
-		if r.Index == "" {
+		if r.Index == "" && !r.HasIndex {
 			keys = []Key{v.Key}
 		}
 		for _, k := range keys {
 			if !r.Range.Contains(k) {
 				continue
 			}
-			row := Row{Key: k, Primary: v.Key, Value: v.Value}
+			row := Row{Key: k, Primary: v.Key}
+			if !r.KeysOnly {
+				row.Value = v.Value
+			}
 			if c != nil && c.last != nil {
 				n := compareRows(row, *c.last)
 				if unique {
@@ -59,6 +62,9 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 				}
 				if r.Key != nil {
 					n = Compare(k, *r.Key)
+					if n == 0 && r.Primary != nil {
+						n = Compare(v.Key, *r.Primary)
+					}
 					if reverse && n > 0 || !reverse && n < 0 {
 						continue
 					}
@@ -75,6 +81,9 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 	}
 	slices.SortFunc(rows, compareRows)
 	if reverse {
+		if unique {
+			rows = slices.CompactFunc(rows, func(a, b Row) bool { return Compare(a.Key, b.Key) == 0 })
+		}
 		slices.Reverse(rows)
 	}
 	if r.Op == "get" && len(rows) > 1 {
