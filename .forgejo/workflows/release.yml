@@ -154,7 +154,7 @@ jobs:
                   -ldflags "$ldflags" -o "$rebuild/$name" "./cmd/$name"
                 shipped="$(sha256sum "$stage/$name")"
                 rebuilt="$(sha256sum "$rebuild/$name")"
-                printf 'Shipped %s Linux/amd64 SHA-256: %s\nRebuilt Linux/amd64 SHA-256: %s\n' \
+                printf 'Shipped %s Linux/amd64 SHA-256: %s\nRebuilt %s Linux/amd64 SHA-256: %s\n' \
                   "$name" "${shipped%% *}" "$name" "${rebuilt%% *}"
                 rm -rf "$rebuild"
                 if [ "${shipped%% *}" != "${rebuilt%% *}" ]; then

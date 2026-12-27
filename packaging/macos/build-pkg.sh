@@ -40,6 +40,7 @@ mkdir -p "$ROOT/dist"
 WORK=$(mktemp -d "$ROOT/dist/.macos-pkg.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/root/usr/local/bin" "$WORK/packages"
+# Bash 3.2 of macOS calls an empty array unset, hence ${X[@]+...} below.
 PKG_ARGS=()
 if [[ $name == bobo-engine ]]; then
     install -d -m 0755 "$WORK/root/usr/local/share/doc/$name" "$WORK/scripts"
@@ -72,7 +73,7 @@ if [[ -n ${PKG_SIGN_IDENTITY:-} && -n ${BIN_SIGN_IDENTITY:-} ]]; then
     if [[ $name == bobo-engine ]]; then
         SIGN_ARGS+=(--entitlements packaging/macos/bobo-engine.entitlements)
     fi
-    codesign "${SIGN_ARGS[@]}" --force --options runtime --timestamp --sign "$BIN_SIGN_IDENTITY" "$BINARY"
+    codesign ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"} --force --options runtime --timestamp --sign "$BIN_SIGN_IDENTITY" "$BINARY"
     codesign --verify --strict --verbose=2 "$BINARY"
     PRODUCT_ARGS+=(--sign "$PKG_SIGN_IDENTITY" --timestamp)
 else
@@ -80,7 +81,7 @@ else
     echo "and PKG_SIGN_IDENTITY (Developer ID Installer) to sign the binary and installer."
 fi
 
-pkgbuild "${PKG_ARGS[@]}" --root "$WORK/root" --identifier org.turetzky.$name \
+pkgbuild ${PKG_ARGS[@]+"${PKG_ARGS[@]}"} --root "$WORK/root" --identifier org.turetzky.$name \
     --version "$PKG_VERSION" --install-location / --ownership recommended \
     "$WORK/packages/$name-component.pkg"
 # macOS tags every new file with com.apple.provenance, which cannot be removed.
