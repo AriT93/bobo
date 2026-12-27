@@ -17,7 +17,7 @@ func px(x float64) string {
 
 // pseudoBox finds the box of a pseudo-element of el.
 func (v *View) pseudoBox(el *dom.Node, pseudo string) *box {
-	for _, b := range v.tree.boxes[el] {
+	for _, b := range v.tree.of(el) {
 		for _, k := range b.kids {
 			if k.el == el && k.pseudo == pseudo && k.kind != kText {
 				return k
@@ -80,10 +80,10 @@ func (v *View) ResolvedValue(el *dom.Node, pseudo, name string) (string, error) 
 	var b *box
 	if pseudo != "" {
 		b = v.pseudoBox(el, pseudo)
-	} else if boxes := v.tree.boxes[el]; len(boxes) > 0 {
+	} else if boxes := v.tree.of(el); len(boxes) > 0 {
 		b = boxes[0]
 	}
-	if b == nil || !b.placedOK {
+	if b == nil || b.port == nil {
 		return c.Get(name), nil
 	}
 	value, ok := v.used(b, name)

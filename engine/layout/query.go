@@ -14,10 +14,10 @@ func (v *View) laidOut(n *dom.Node) ([]*box, error) {
 	if err := v.Update(); err != nil {
 		return nil, err
 	}
-	boxes := v.tree.boxes[n]
-	if slices.ContainsFunc(boxes, func(b *box) bool { return !b.placedOK }) {
+	boxes := v.tree.of(n)
+	if slices.ContainsFunc(boxes, func(b *box) bool { return b.port == nil }) {
 		// A box that is in no line, such as a table column outside a table.
-		boxes = slices.DeleteFunc(slices.Clone(boxes), func(b *box) bool { return !b.placedOK })
+		boxes = slices.DeleteFunc(slices.Clone(boxes), func(b *box) bool { return b.port == nil })
 	}
 	return boxes, nil
 }
@@ -42,7 +42,7 @@ func (v *View) ClientRects(n *dom.Node) ([]Rect, error) {
 	var out []Rect
 	for _, b := range boxes {
 		for _, r := range b.rects(nil) {
-			out = append(out, b.m.rect(r))
+			out = append(out, b.port.m.rect(r))
 		}
 	}
 	return out, err
@@ -93,7 +93,7 @@ func (v *View) BoxModel(el *dom.Node) (border, padding, content Rect, ok bool, e
 		return Rect{r.X + e[left], r.Y + e[top], max(r.W-e.horizontal(), 0), max(r.H-e.vertical(), 0)}
 	}
 	p := shrink(r, b.border)
-	return b.m.rect(r), b.m.rect(p), b.m.rect(shrink(p, b.padding)), true, err
+	return b.port.m.rect(r), b.port.m.rect(p), b.port.m.rect(shrink(p, b.padding)), true, err
 }
 
 // OffsetParent returns what offsetParent returns (CSSOM View §7).
@@ -112,10 +112,10 @@ func (v *View) offsetParent(el *dom.Node, b *box) *dom.Node {
 	i := 0
 	for p := flatParent(el); p != nil && i < 2*MaxDepth; p, i = flatParent(p), i+1 {
 		pb := v.tree.boxes[p]
-		if len(pb) == 0 {
+		if pb == nil {
 			continue
 		}
-		s := pb[0].s
+		s := pb.s
 		switch {
 		case s.position != posStatic || s.containsFixed():
 			return p
@@ -150,7 +150,7 @@ func (v *View) OffsetRect(el *dom.Node) (Rect, error) {
 		return out, err
 	}
 	if p := v.offsetParent(el, boxes[0]); p != nil {
-		pb := v.tree.boxes[p][0]
+		pb := v.tree.boxes[p]
 		if !(p.Data == "body" && pb.s.position == posStatic) {
 			pad := pb.paddingBox()
 			if pb.kind == kInline {
@@ -228,7 +228,7 @@ func (v *View) Intersection(el *dom.Node) (r Rect, ratio float64, intersecting b
 	}
 	bounds, err := v.BoundingClientRect(el)
 	visible := Rect{0, 0, v.opts.Width, v.opts.Height}
-	if c := boxes[0].clip; c.on {
+	if c := boxes[0].port.clip; c.on {
 		visible = visible.Intersect(c.r)
 	}
 	// Rectangles that only share an edge intersect.

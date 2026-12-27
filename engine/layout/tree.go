@@ -37,6 +37,12 @@ type box struct {
 	kids   []*box
 	parent *box
 	text   string
+	// next is another box of the same node, and last the last of them, which the
+	// first one knows.
+	next, last *box
+	// gen is the run of the generator that made the box. One that was kept by a
+	// later run has the number after it.
+	gen uint32
 	// ifc is set on a block container that holds inline content.
 	ifc bool
 	// split marks the parts of an inline box cut by a block: they lack the
@@ -45,7 +51,8 @@ type box struct {
 	// marker is set on a list item with an outside marker, which holds a line.
 	marker bool
 
-	geometry
+	place
+	*geometry
 }
 
 // principal reports whether the box is one that an element itself made.
@@ -84,12 +91,20 @@ func (b *box) blank() bool {
 // tree is the box tree of one state of a document.
 type tree struct {
 	root *box
-	// boxes maps elements and text nodes to their boxes, in order.
-	boxes map[*dom.Node][]*box
+	// boxes has the first box of each element and text node.
+	boxes map[*dom.Node]*box
 	// contents holds the elements with display: contents.
 	contents map[*dom.Node]bool
-	count    int
 	laid     bool
+	gen      uint32
+	// text is the geometry of all text boxes, which have none.
+	text *geometry
+	// numbered is set when text depends on the number of a list item, and
+	// attrs has the attributes that text comes from.
+	numbered bool
+	attrs    map[string]bool
+	// sequential is set when quotes depend on those before them.
+	sequential bool
 }
 
 type generator struct {
@@ -98,10 +113,18 @@ type generator struct {
 	work *work
 	// assigned holds the nodes of each slot.
 	assigned map[*dom.Node][]*dom.Node
+	hosts    map[*dom.Node]bool // whose slots are in assigned
 	ordinals map[*dom.Node]int
 	quotes   int
 	// anon holds the styles of anonymous boxes, which are many and alike.
 	anon map[sty]*sty
+	gen  uint32
+
+	// partial is set when boxes that are not stale can be kept.
+	partial bool
+	stale   map[*dom.Node]bool
+	// restart is set when that is not possible.
+	restart bool
 }
 
 func (g *generator) anonymous(p *sty, display uint8, inline bool) *sty {
@@ -115,16 +138,9 @@ func (g *generator) anonymous(p *sty, display uint8, inline bool) *sty {
 
 // build makes the box tree.
 func (v *View) build(w *work) *tree {
-	t := &tree{boxes: map[*dom.Node][]*box{}, contents: map[*dom.Node]bool{}}
-	g := &generator{v: v, t: t, work: w, assigned: map[*dom.Node][]*dom.Node{}, ordinals: map[*dom.Node]int{}, anon: map[sty]*sty{}}
-	var el *dom.Node
-	for c := v.doc.FirstChild; c != nil; c = c.NextSibling {
-		if c.Type == dom.ElementNode {
-			el = c
-			break
-		}
-	}
-	if el != nil {
+	t := &tree{boxes: map[*dom.Node]*box{}, contents: map[*dom.Node]bool{}, attrs: map[string]bool{}, text: &geometry{}}
+	g := v.generator(w, t)
+	if el := v.root(); el != nil {
 		// The root element makes one block box, whatever its display is.
 		c := v.engine.Style(el)
 		s := *v.styleOf(c)
@@ -143,40 +159,61 @@ func (v *View) build(w *work) *tree {
 			g.add(root)
 			g.finish(root, g.content(root, el, &s, 1))
 			t.root = root
+			t.sequential = t.sequential || g.quotes != 0
 		}
 	}
 	if t.root != nil {
-		setParents(t.root)
+		g.adopt(t.root)
 	}
 	return t
 }
 
-func setParents(root *box) {
-	stack := []*box{root}
-	for len(stack) > 0 {
-		b := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-		for _, k := range b.kids {
-			k.parent = b
-			stack = append(stack, k)
-		}
-	}
+func (v *View) generator(w *work, t *tree) *generator {
+	t.gen += 2
+	return &generator{v: v, t: t, work: w, gen: t.gen, assigned: map[*dom.Node][]*dom.Node{}, ordinals: map[*dom.Node]int{}, anon: map[sty]*sty{}}
 }
 
 func (g *generator) add(b *box) {
 	g.work.step(1)
-	g.t.count++
+	b.gen = g.gen
+	if b.kind == kText || b.kind == kBreak {
+		b.geometry = g.t.text
+	} else {
+		b.geometry = &geometry{}
+	}
 	switch {
 	case b.node != nil:
-		g.t.boxes[b.node] = append(g.t.boxes[b.node], b)
+		g.index(b.node, b)
 	case b.principal():
-		g.t.boxes[b.el] = append(g.t.boxes[b.el], b)
+		g.index(b.el, b)
 	}
+}
+
+func (g *generator) index(n *dom.Node, b *box) {
+	first := g.t.boxes[n]
+	if first == nil || first.gen < g.gen {
+		g.t.boxes[n], b.last = b, b
+		return
+	}
+	first.last.next, first.last = b, b
+}
+
+// kept returns the box of an element that nothing changed, or nil.
+func (g *generator) kept(el *dom.Node) *box {
+	if !g.partial || g.stale[el] {
+		return nil
+	}
+	b := g.t.boxes[el]
+	if b == nil || b.next != nil || b.kind == kInline || b.kind == kText || b.kind == kBreak || b.s.inlineBox() {
+		return nil
+	}
+	b.gen = g.gen + 1
+	return b
 }
 
 // content returns the boxes of an element's pseudo-elements and children.
 func (g *generator) content(b *box, el *dom.Node, s *sty, depth int) []*box {
-	if s.contentHidden {
+	if s.contentHidden && b != nil {
 		return nil
 	}
 	var out []*box
@@ -205,6 +242,11 @@ func (g *generator) children(el *dom.Node, s *sty, depth int, out []*box) []*box
 	}
 	html := el.NamespaceURI == dom.HTML
 	if html && el.Data == "slot" {
+		if g.partial {
+			if root := el.Root(); root.Type == dom.ShadowRootNode {
+				g.assign(root.Host)
+			}
+		}
 		if nodes := g.assigned[el]; len(nodes) > 0 {
 			for _, c := range nodes {
 				out = g.node(el, c, s, depth, out)
@@ -247,6 +289,13 @@ func (g *generator) node(parent, c *dom.Node, s *sty, depth int, out []*box) []*
 
 // assign finds the nodes of each slot of a shadow host (HTML §4.12.4).
 func (g *generator) assign(host *dom.Node) {
+	if g.hosts[host] {
+		return
+	}
+	if g.hosts == nil {
+		g.hosts = map[*dom.Node]bool{}
+	}
+	g.hosts[host] = true
 	slots := map[string]*dom.Node{}
 	root := host.Shadow
 	for c := root.FirstChild; c != nil; c = c.Next(root) {
@@ -293,7 +342,11 @@ func (g *generator) element(el *dom.Node, depth int, out []*box) []*box {
 	if depth > MaxDepth {
 		return out
 	}
+	if b := g.kept(el); b != nil {
+		return append(out, b)
+	}
 	g.work.step(4)
+	delete(g.t.contents, el)
 	s := g.v.styleOf(g.v.engine.Style(el))
 	html := el.NamespaceURI == dom.HTML
 	switch s.display {
@@ -314,7 +367,7 @@ func (g *generator) element(el *dom.Node, depth int, out []*box) []*box {
 		}
 		g.add(b)
 		if b.kind == kText {
-			g.t.boxes[el] = append(g.t.boxes[el], b)
+			g.index(el, b)
 		}
 		return append(out, b)
 	}
@@ -342,7 +395,7 @@ func (g *generator) element(el *dom.Node, depth int, out []*box) []*box {
 	case dCol:
 		b.kind = kCol
 	case dFlow:
-		if s.inline && !s.listItem && !s.outOfFlow() && s.float == noFloat {
+		if s.inlineBox() {
 			b.kind = kInline
 		}
 	}
@@ -507,7 +560,7 @@ func (g *generator) group(parent *box, list []*box, want func(*box) bool, kind b
 			out = append(out, k)
 		// White space between table parts goes, whatever white-space says.
 		case k.kind == kText && strings.Trim(k.text, " \t\n\r\f") == "":
-		case !k.inFlow():
+		case k.kind != kText && k.s.outOfFlow():
 			if anon != nil {
 				anon.kids = append(anon.kids, k)
 			} else {
@@ -601,10 +654,14 @@ func mergeOrder(raw, others, groups []*box) []*box {
 
 // pseudo appends the box of ::before or ::after.
 func (g *generator) pseudo(el *dom.Node, name string, depth int, out []*box) []*box {
-	if !g.v.engine.HasContent(el, name) {
+	styles := g.v.engine.Styles(el)
+	c := styles.Before
+	if name == "::after" {
+		c = styles.After
+	}
+	if c == nil {
 		return out
 	}
-	c := g.v.engine.PseudoStyle(el, name)
 	content := c.Value(propertyIDs["content"])
 	if k := content.Keyword(); k == "normal" || k == "none" {
 		return out
@@ -669,11 +726,18 @@ func (g *generator) contentText(el *dom.Node, v property.Value) string {
 			switch it.Str {
 			case "attr":
 				a, _ := el.GetAttribute(arg)
+				g.t.attrs[strings.ToLower(arg)] = true
 				b.WriteString(a[:min(len(a), maxGenerated)])
 			case "counter", "counters":
 				b.WriteString(strconv.Itoa(g.ordinal(el)))
 			}
 		case property.Keyword:
+			if strings.HasSuffix(it.Str, "-quote") {
+				g.restart = g.partial
+				if (it.Str == "open-quote" || it.Str == "no-open-quote") != (g.quotes == 0) {
+					g.t.sequential = true
+				}
+			}
 			switch it.Str {
 			case "open-quote":
 				b.WriteString([]string{"\u201c", "\u2018"}[min(g.quotes, 1)])
@@ -689,6 +753,7 @@ func (g *generator) contentText(el *dom.Node, v property.Value) string {
 
 // ordinal numbers an element among its li siblings (HTML §4.4.5).
 func (g *generator) ordinal(el *dom.Node) int {
+	g.t.numbered = true
 	if n, ok := g.ordinals[el]; ok {
 		return n
 	}

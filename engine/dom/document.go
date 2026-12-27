@@ -18,8 +18,8 @@ type Info struct {
 	Hooks Hooks
 
 	// Watchers hear of every change that counts for Version, at once and before
-	// any hook. They must not change the tree.
-	Watchers []func(Change)
+	// any hook. They must not change the tree. One that returns false is dropped.
+	Watchers []func(Change) bool
 
 	// ids and names index the elements in the tree by id and by name attribute,
 	// without order.

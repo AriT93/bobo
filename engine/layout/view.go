@@ -73,17 +73,25 @@ type View struct {
 	// disabled holds the CSSOM disabled flags set by SetSheetDisabled.
 	disabled map[*dom.Node]bool
 
-	added []addedRule
+	added []style.AddedRule
 
-	version            uint64
+	version uint64
+	// dirty is set when nothing that was computed can be used. Otherwise the
+	// rest tells what has to be done again.
 	dirty, sheetsDirty bool
-	styles             map[*style.Computed]*sty
-	tree               *tree
-	placed             bool
-	failed             error
-	scrollX, scrollY   float64
-	elementScroll      map[*dom.Node][2]float64
-	hits               []target
+	blind              bool // the document does not tell of changes
+	all                bool // the styles of all elements
+	marks              map[*dom.Node]mark
+	redo               map[*dom.Node]bool // the boxes of these
+	content            map[*dom.Node]bool // the boxes in these
+	renumber           map[*dom.Node]bool // the boxes of the children of these
+
+	tree             *tree
+	placed           bool
+	failed           error
+	scrollX, scrollY float64
+	elementScroll    map[*dom.Node][2]float64
+	hits             []target
 }
 
 // Sheet is a style sheet of a document. Host is set for one in a shadow tree.
@@ -93,18 +101,12 @@ type Sheet struct {
 	Media string
 }
 
-type addedRule struct {
-	s *sheet.Sheet
-	r sheet.Rule
-}
-
 // RuleAdded tells that r was put at the end of s. This is cheaper than
 // SheetsChanged.
 func (v *View) RuleAdded(s *sheet.Sheet, r sheet.Rule) {
 	if v.engine != nil && !v.sheetsDirty {
-		v.added = append(v.added, addedRule{s, r})
+		v.added = append(v.added, style.AddedRule{Sheet: s, Rule: r})
 	}
-	v.dirty = true
 }
 
 type sheetKey struct{ url, text string }
@@ -127,8 +129,11 @@ func NewView(doc *dom.Document, o Options) *View {
 	if o.MaxWork <= 0 {
 		o.MaxWork = DefaultMaxWork
 	}
-	return &View{doc: doc, opts: o, sheetsDirty: true, dirty: true, parsed: map[sheetKey]*sheet.Sheet{},
+	v := &View{doc: doc, opts: o, sheetsDirty: true, dirty: true, parsed: map[sheetKey]*sheet.Sheet{},
 		disabled: map[*dom.Node]bool{}, elementScroll: map[*dom.Node][2]float64{}}
+	v.settle()
+	v.watch()
+	return v
 }
 
 // Document returns the document of the view.
@@ -202,16 +207,18 @@ func (v *View) SetSheetDisabled(el *dom.Node, disabled bool) {
 }
 
 func (v *View) drop() {
-	v.styles = map[*style.Computed]*sty{}
 	v.tree, v.placed, v.failed, v.hits = nil, false, nil, nil
+	v.all, v.marks = false, map[*dom.Node]mark{}
+	v.settle()
 }
 
 // sync brings the style engine up to date with the document.
-func (v *View) sync() {
+func (v *View) sync() error {
 	ver := v.doc.Version()
-	if !v.dirty && ver == v.version {
-		return
+	if !v.dirty && ver == v.version && len(v.added) == 0 {
+		return v.failed
 	}
+	v.dirty = v.dirty || v.blind
 	quirks := v.doc.Mode == dom.Quirks
 	if v.engine == nil || quirks != v.quirks {
 		v.quirks = quirks
@@ -239,15 +246,28 @@ func (v *View) sync() {
 				v.engine.AddSheet(r.Sheet, style.Author, nil, r.Media)
 			}
 		}
-		v.sheets, v.sheetsDirty = refs, false
+		v.sheets, v.sheetsDirty, v.dirty = refs, false, true
 	}
-	for _, a := range v.added {
-		v.engine.AddRule(a.s, a.r)
+	if len(v.added) > 0 {
+		some, all := v.engine.AddRules(v.added)
+		v.added, v.all = nil, v.all || all
+		for _, el := range some {
+			v.mark(el.(*dom.Node), markSelf)
+		}
 	}
-	v.added = nil
-	v.engine.Invalidate()
-	v.drop()
-	v.version, v.dirty = ver, false
+	v.version = ver
+	if v.dirty {
+		v.engine.Invalidate()
+		v.drop()
+		v.dirty = false
+		return nil
+	}
+	v.engine.ResetMatches()
+	l := v.newLayouter()
+	err := v.guard(&l.work, func() { v.restyle(&l.work) })
+	v.all = false
+	clear(v.marks)
+	return err
 }
 
 // maxSheetBytes bounds the text of all sheets of a document.
@@ -354,7 +374,7 @@ func (v *View) Style(el *dom.Node) *style.Computed {
 	if el == nil || el.Type != dom.ElementNode || !v.connected(el) {
 		return nil
 	}
-	v.sync()
+	v.sync() // after an error the styles are made anew
 	return v.engine.Style(el)
 }
 
@@ -369,10 +389,10 @@ func (v *View) PseudoStyle(el *dom.Node, pseudo string) *style.Computed {
 
 // styleOf returns the layout style of a computed style.
 func (v *View) styleOf(c *style.Computed) *sty {
-	s := v.styles[c]
+	s, _ := c.Layout.(*sty)
 	if s == nil {
 		s = extract(c)
-		v.styles[c] = s
+		c.Layout = s
 	}
 	return s
 }

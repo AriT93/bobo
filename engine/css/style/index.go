@@ -1,6 +1,8 @@
 package style
 
 import (
+	"slices"
+
 	"github.com/AriT93/bobo/engine/css/selector"
 	"github.com/AriT93/bobo/engine/css/sheet"
 	"github.com/AriT93/bobo/engine/css/syntax"
@@ -62,6 +64,8 @@ type entry struct {
 	scope      *scope
 	containers []*sheet.Container
 	order      int
+	id         int
+	content    bool // it sets the content property
 }
 
 type bucket struct {
@@ -85,6 +89,11 @@ type index struct {
 	keyframes  map[string]*sheet.Keyframes
 	fontFaces  []*sheet.Descriptors
 	size       int
+	deps       selector.Dependencies
+	// added collects new entries while AddRule runs.
+	added *bucket
+	// other is set for a rule that changes more than the elements it matches.
+	other bool
 }
 
 // maxRules bounds how much of the sheets is used.
@@ -148,10 +157,17 @@ func (x *index) add(e *Engine, i int, rules []sheet.Rule) {
 							return
 						}
 						n := at
-						n.sel, n.decls, n.order = c, r.Decls, i<<24|src.size
+						n.sel, n.decls, n.order, n.id = c, r.Decls, i<<24|src.size, x.size
+						n.content = slices.ContainsFunc(r.Decls, func(d sheet.Declaration) bool {
+							return d.Property != nil && (d.Property.Name == "content" || d.Property.Name == "all")
+						})
 						x.size++
 						src.size++
+						x.deps.AddComplex(c, selector.ReachSelf)
 						b.add(&n)
+						if x.added != nil {
+							x.added.add(&n)
+						}
 					}
 				}
 				walk(r.Nested, at, depth+1)
@@ -172,6 +188,9 @@ func (x *index) add(e *Engine, i int, rules []sheet.Rule) {
 			case *sheet.Scope:
 				n := at
 				n.scope = &scope{r, at.scope}
+				x.deps.Add(r.Start, selector.ReachAll)
+				x.deps.Add(r.End, selector.ReachAll)
+				x.other = true
 				walk(r.Rules, n, depth+1)
 			case *sheet.Container:
 				n := at
@@ -194,6 +213,7 @@ func (x *index) add(e *Engine, i int, rules []sheet.Rule) {
 				x.keyframes[r.Name] = r
 			case *sheet.RegisteredProperty:
 				x.registered[r.Name] = r
+				x.other = true
 			}
 		}
 	}
@@ -239,10 +259,15 @@ func (b *bucket) candidates(el selector.Element, f func(*entry)) {
 	}
 	if b.classes != nil {
 		class, _ := el.Attr("", "class")
-		seen := map[string]bool{}
-		for _, c := range fields(class) {
-			if c = syntax.Lower(c); !seen[c] {
-				seen[c] = true
+		if list := fields(class); len(list) > 0 {
+			for i := range list {
+				list[i] = syntax.Lower(list[i])
+			}
+			if len(list) > 1 {
+				slices.Sort(list)
+				list = slices.Compact(list)
+			}
+			for _, c := range list {
 				all(b.classes[c])
 			}
 		}

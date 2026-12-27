@@ -363,8 +363,8 @@ func (n *Node) invalidate(c Change) {
 		d.version++
 		if d.Info != nil {
 			c.Node = n
-			for _, f := range d.Info.Watchers {
-				f(c)
+			if w := d.Info.Watchers; len(w) > 0 {
+				d.Info.Watchers = slices.DeleteFunc(w, func(f func(Change) bool) bool { return !f(c) })
 			}
 		}
 	}

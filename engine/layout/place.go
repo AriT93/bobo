@@ -60,24 +60,32 @@ func (c clip) with(r Rect) clip {
 	return clip{r, true}
 }
 
-// placement is where a box is in the document.
-type placement struct {
+// place is where a box is, and its size.
+type place struct {
+	// x and y place the border box, from the border box of the nearest
+	// ancestor that lays out its own content.
+	x, y, w, h float64
 	// ax and ay are the border box in layout coordinates of the document,
 	// before scrolling and transforms.
 	ax, ay float64
-	// m takes those coordinates to the viewport.
+	// frags are the line pieces of inline and text boxes, placed as x and y.
+	frags []Rect
+	// port is nil for a box that is not placed.
+	port *port
+}
+
+// port shows layout coordinates in the viewport. Boxes share it.
+type port struct {
 	m    matrix
 	clip clip
-	// extentR and extentB are how far the content of the box reaches.
-	extentR, extentB float64
-	placedOK         bool
 }
+
+func (p *port) moved(m matrix) *port { return &port{p.m.mul(m), p.clip} }
 
 // containing is a containing block for positioned boxes.
 type containing struct {
 	r    Rect
-	m    matrix
-	clip clip
+	port *port
 }
 
 type placer struct {
@@ -116,16 +124,16 @@ func (l *layouter) layoutRoot(root *box) {
 // containing blocks are known by then.
 func (l *layouter) place(root *box) {
 	v := l.v
-	view := translate(-v.scrollX, -v.scrollY)
+	view := &port{m: translate(-v.scrollX, -v.scrollY)}
 	p := &placer{layouter: l, port: Rect{v.scrollX, v.scrollY, v.opts.Width, v.opts.Height}}
-	icb := containing{r: Rect{0, 0, v.opts.Width, v.opts.Height}, m: view}
-	fixed := containing{r: Rect{0, 0, v.opts.Width, v.opts.Height}, m: identity}
-	p.box(root, 0, 0, view, clip{}, icb, fixed, 0)
+	icb := containing{r: Rect{0, 0, v.opts.Width, v.opts.Height}, port: view}
+	fixed := containing{r: Rect{0, 0, v.opts.Width, v.opts.Height}, port: &port{m: identity}}
+	p.box(root, 0, 0, view, icb, fixed, 0)
 }
 
 // box places b, whose parent's content is at origin (ox, oy) and is shown
-// through m and c. It returns how far b reaches.
-func (p *placer) box(b *box, ox, oy float64, m matrix, c clip, abs, fixed containing, depth int) (float64, float64) {
+// through at. It returns how far b reaches.
+func (p *placer) box(b *box, ox, oy float64, at *port, abs, fixed containing, depth int) (float64, float64) {
 	p.step(1)
 	if depth > 3*MaxDepth {
 		return 0, 0
@@ -151,7 +159,7 @@ func (p *placer) box(b *box, ox, oy float64, m matrix, c clip, abs, fixed contai
 			}
 		}
 		b.x, b.y = b.ax-ox, b.ay-oy
-		m, c = cb.m, cb.clip
+		at = cb.port
 	} else {
 		b.ax, b.ay = clamp(ox+b.x), clamp(oy+b.y)
 		// Inline boxes and text get their offsets on their lines.
@@ -162,26 +170,26 @@ func (p *placer) box(b *box, ox, oy float64, m matrix, c clip, abs, fixed contai
 	text := b.kind == kText || b.kind == kBreak
 	if b.s.position == posSticky && b.parent != nil {
 		dx, dy := p.sticky(b)
-		m = m.mul(translate(dx, dy))
+		at = at.moved(translate(dx, dy))
 	}
 	transformed := false
-	if !text && b.kind != kInline && b.s.c != nil {
+	if !text && b.kind != kInline && b.s.transformed {
 		if t, ok := transformOf(b.s, b.w, b.h); ok {
 			transformed = true
-			m = m.mul(translate(b.ax, b.ay)).mul(t).mul(translate(-b.ax, -b.ay))
+			at = at.moved(translate(b.ax, b.ay).mul(t).mul(translate(-b.ax, -b.ay)))
 		}
 	}
-	b.m, b.clip, b.placedOK = m, c, true
+	b.port = at
 
-	inner, innerClip := m, c
-	port := p.port
+	inner := at
+	view := p.port
 	root := b.parent == nil
 	clips := !text && b.kind != kInline && !root && b.s.clips()
 	if clips {
-		innerClip = c.with(m.rect(b.paddingBox()))
+		inner = &port{at.m, at.clip.with(at.m.rect(b.paddingBox()))}
 		if b.s.scrolls() && b.el != nil {
 			sx, sy := p.v.ElementScroll(b.el)
-			inner = m.mul(translate(-sx, -sy))
+			inner.m = at.m.mul(translate(-sx, -sy))
 			pad := b.paddingBox()
 			p.port = Rect{pad.X + sx, pad.Y + sy, pad.W, pad.H}
 		}
@@ -191,7 +199,7 @@ func (p *placer) box(b *box, ox, oy float64, m matrix, c clip, abs, fixed contai
 		if b.kind == kInline {
 			r.X, r.Y = ox+b.x+b.border[left], oy+b.y+b.border[top]
 		}
-		abs = containing{r, inner, innerClip}
+		abs = containing{r, inner}
 		if transformed || b.s.containsFixed() {
 			fixed = abs
 		}
@@ -203,13 +211,15 @@ func (p *placer) box(b *box, ox, oy float64, m matrix, c clip, abs, fixed contai
 	right, bottomEdge := b.ax+b.w, b.ay+b.h
 	cr, cbottom := b.ax, b.ay
 	for _, k := range b.kids {
-		r, btm := p.box(k, cx, cy, inner, innerClip, abs, fixed, depth+1)
+		r, btm := p.box(k, cx, cy, inner, abs, fixed, depth+1)
 		if k.kind == kText || !k.s.outOfFlow() || k.s.position != posFixed {
 			cr, cbottom = max(cr, r), max(cbottom, btm)
 		}
 	}
-	p.port = port
-	b.extentR, b.extentB = cr, cbottom
+	p.port = view
+	if !text {
+		b.extentR, b.extentB = cr, cbottom
+	}
 	if clips {
 		return right, bottomEdge
 	}

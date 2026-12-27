@@ -33,22 +33,44 @@ A View belongs to one goroutine, as its document does.
 
 ## Changes
 
-A query does only the work that is needed and keeps the result. The view
-compares `Document.Version` on each query. That counts changes of children,
-attributes, shadow roots and character data made through the DOM API.
+A query does only the work that is needed and keeps the result. The view hears
+of each change that the DOM API makes, through `dom.Info.Watchers`. For what is
+not in the tree call `Node.Changed`: element states, values of controls, and
+fields of nodes that were written directly.
 
 The owner reports the rest:
 
 | Change | Call |
 |---|---|
-| hover, focus, checkedness and other element states, control values, image sizes that arrived, fields of nodes written directly (the parser does this with text) | `Invalidate` |
+| the size of an image arrived | `Invalidate` |
 | a linked sheet that arrived, or a sheet edited in place | `SheetsChanged` |
+| a rule put at the end of a sheet | `RuleAdded` |
 | the CSSOM disabled flag of a sheet | `SetSheetDisabled` |
 | viewport and pixel ratio | `SetViewport`, `SetDevicePixelRatio` |
 | scroll positions | `ScrollTo`, `SetElementScroll` |
 
-There is no incremental layout. Any change restyles and lays out the whole
-document. Scrolling only places the boxes again.
+`change.go` finds what a change can affect. It only takes notes, so a script
+that changes much and asks once pays once.
+
+1. Styles. The selectors tell how far each class, id, attribute and position
+   reaches: the element, what is below it, its siblings, or everything. Only
+   those elements are matched again. Work goes on to the children when the
+   element passes on another inherited value. A change of a state, and any
+   change of the tree when a sheet has `:has()`, matches every element again.
+2. Boxes. An element gets a new box when a property that layout reads has
+   another value. The nearest block, flex, table or cell box around it is filled
+   again. Boxes in it that nothing changed are kept with their layout.
+3. Layout. A box keeps its sizes by input, with the floats it added and how far
+   up it looked for others. So a block is only laid out again when something in it
+   changed, its containing block did, or a float now reaches it.
+4. Places are found again for all boxes. This is a short walk.
+
+`TestRandomChanges` makes random changes and compares the view with a new one.
+Run it with `-change.runs 50000` after work on layout. Layout must not depend on
+what the boxes went through before: the test finds that too.
+
+The viewport, `SheetsChanged` with another list, a new root element, and quotes
+that nest start from nothing.
 
 ## Plugging into engine/web
 
@@ -56,8 +78,9 @@ document. Scrolling only places the boxes again.
 - Give it the viewport, the page URL and a `Load` that reads sheets already
   fetched. `Load` must not block. Call `SheetsChanged` when a sheet arrives.
 - Give it `Check`, so that a script's deadline stops a layout too.
-- Call `Invalidate` where the bindings or the input code change element state,
+- Call `Node.Changed` where the bindings or the input code change element state,
   and after the parser appends to a text node.
+- With an object model for style sheets, give it `Sheets` instead of `Load`.
 - Return the methods above from `getComputedStyle`, `innerText`, the CSSOM View
   members and `elementFromPoint`. Read `scrollX` and the like from `Scroll` and
   `ElementScroll`.
@@ -72,8 +95,8 @@ document. Scrolling only places the boxes again.
 2. `tree.go` builds the box tree, with anonymous boxes, pseudo-elements,
    markers, slots and `display: contents`.
 3. `block.go`, `inline.go`, `float.go`, `flex.go`, `table.go` and
-   `replaced.go` size boxes. Sizes of formatting roots are kept by input, so
-   nested flex boxes and tables are not measured again and again.
+   `replaced.go` size boxes. Sizes are kept by input, so nested flex boxes and
+   tables are not measured again and again.
 4. `place.go` gives positions, lays out positioned boxes, and applies
    transforms, sticky offsets and clips.
 5. The query files read the result. Comments name the section of the
@@ -106,13 +129,15 @@ tables):
 
 | | 100 KB | 1 MB |
 |---|---|---|
-| first layout | 58 ms, 26 MB kept | 0.64 s, 230 MB kept |
-| same query again | 40 ns | 40 ns |
-| after an attribute change | 60 to 85 ms | 0.6 s |
+| first layout | 20 ms, 10 MB kept | 0.2 s, 62 MB kept |
+| same query again | 45 ns | 45 ns |
+| after a change of a class or a text | 0.2 ms | 5 ms |
+| after a change of an element state | 8 ms | 90 ms |
+| after a change of the font size of the body | 25 ms | 0.3 s |
 | first `innerText` of the body after layout | 0.5 ms | 12 ms |
 | `elementFromPoint` | 10 us | 0.1 ms |
 
-About half the time and memory of a first layout is in the style engine.
+Elements with the same rules and the same inherited values share a style.
 
 ## Tests
 
@@ -131,7 +156,5 @@ the [conformance tool](../../docs/conformance.md).
 - Quirks mode percentage heights, `fieldset` and `legend`, and most percentage
   heights inside table cells are missing.
 - Three-dimensional transforms keep their two-dimensional part.
-- Constructed and adopted style sheets, and rules changed through CSSOM, are
-  not supported.
 - Many elements that break a long word with `overflow-wrap: anywhere` cost more
   than linear time, within the work limit.

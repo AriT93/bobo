@@ -14,7 +14,7 @@ func page(size int) string {
 	b.WriteString(`<!DOCTYPE html><style>
 body{font:14px/1.4 sans-serif;margin:0} nav{display:flex;gap:8px;flex-wrap:wrap} article{max-width:700px;margin:0 auto;padding:10px;border-bottom:1px solid}
 article > h2{margin:.5em 0} .side{float:right;width:200px;margin:0 0 8px 8px} table{border-collapse:collapse;width:100%} td,th{border:1px solid;padding:2px 6px}
-ul li a:hover{color:red} .meta span+span::before{content:" - "} .row{display:flex}.row>*{flex:1}</style><body>
+ul li a:hover{color:red} .meta span+span::before{content:" - "} .row{display:flex}.row>*{flex:1} .post.wide{padding:20px}</style><body>
 <nav><a href=#>Home</a><a href=#>News</a><a href=#>About</a></nav>`)
 	for i := 0; b.Len() < size; i++ {
 		fmt.Fprintf(&b, `<article id=a%d class="post"><h2>Article number %d about layout</h2><div class=meta><span>Author</span><span>2026-01-02</span></div>
@@ -58,13 +58,34 @@ func BenchmarkLayout(b *testing.B) {
 				v.BoundingClientRect(body)
 			}
 		})
-		b.Run(name+"/changed", func(b *testing.B) {
-			el := byID(doc, "a0")
-			for i := 0; b.Loop(); i++ {
-				el.SetAttribute("data-n", fmt.Sprint(i))
-				v.BoundingClientRect(body)
-			}
-		})
+		// Each changes one thing and reads the size of an element.
+		el := byID(doc, "a0")
+		text := byTag(doc, "code").FirstChild
+		for _, change := range []struct {
+			name string
+			f    func(i int)
+		}{
+			{"attribute", func(i int) { el.SetAttribute("data-n", fmt.Sprint(i)) }},
+			{"class", func(i int) { el.SetAttribute("class", []string{"post", "post wide"}[i%2]) }},
+			{"text", func(i int) { text.Data = fmt.Sprint(i); text.Changed() }},
+			{"insert", func(i int) {
+				if i%2 == 0 {
+					el.InsertBefore(doc.CreateTextNode("new text"), el.FirstChild)
+				} else {
+					el.RemoveChild(el.FirstChild)
+				}
+			}},
+			{"state", func(int) { el.Changed() }}, // matches every element again
+			{"bodyFont", func(i int) { body.SetAttribute("style", []string{"", "font-size:15px"}[i%2]) }},
+		} {
+			b.Run(name+"/"+change.name, func(b *testing.B) {
+				b.ReportAllocs()
+				for i := 0; b.Loop(); i++ {
+					change.f(i)
+					v.BoundingClientRect(el)
+				}
+			})
+		}
 		b.Run(name+"/hit", func(b *testing.B) {
 			v.ElementFromPoint(100, 100)
 			for b.Loop() {

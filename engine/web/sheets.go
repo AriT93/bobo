@@ -97,7 +97,7 @@ func (w *Window) resetSheets() {
 	w.sheets = &sheets{owners: map[*dom.Node]bool{}, parsed: map[string]*sheet.Sheet{}}
 	d := w.doc.n
 	w.sheets.stale = true
-	d.Info.Watchers = append(d.Info.Watchers, func(c dom.Change) {
+	d.Info.Watchers = append(d.Info.Watchers, func(c dom.Change) bool {
 		n := c.Node
 		if w.sheets.adopting && c.Kind >= dom.ChangedShadow {
 			w.sheets.stale = true // a shadow root with sheets can be in it
@@ -108,6 +108,7 @@ func (w *Window) resetSheets() {
 		if d == w.doc.n && len(w.sheets.owners) > 0 && c.Kind != dom.ChangedAttribute && n != nil && w.sheets.owners[n] && isStyle(n) {
 			w.restyle(n)
 		}
+		return true
 	})
 }
 
