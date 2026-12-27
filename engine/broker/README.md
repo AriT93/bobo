@@ -34,7 +34,7 @@ A request with `keepalive`, as `sendBeacon` makes it, goes on when its page is g
 
 `ws.open` connects a WebSocket with the mixed content, `connect-src`, cookie and address space rules of fetch, and `ws.send` sends to it. The broker does the framing, so the process sees whole messages only. A message is at most 4 MiB, a page has 32 connections and all pages 256, and a page opens at most 20 a second after 100.
 
-A navigation is checked: GET without a body, or POST with a body of at most 128 KiB in one of the three content types of a form, 20 a second after 100.
+A navigation is checked: GET without a body, or POST with a body in one of the three content types of a form, 20 a second after 100. A body of more than 128 KiB comes as the body of a `navigate.post` request, one at a time, and is at most 16 MiB.
 
 ## Storage
 
