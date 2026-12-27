@@ -272,3 +272,31 @@ func (l *layouter) replacedSize(b *box, cbW, cbH float64) (float64, float64) {
 	}
 	return clamp(w + pbw), clamp(h + pbh)
 }
+
+// replacedHeight is the border box height of a replaced box that was given a
+// width: its ratio decides if height is auto.
+func (l *layouter) replacedHeight(b *box, w, cbW, cbH float64) float64 {
+	_, h := l.replacedSize(b, cbW, cbH)
+	ratio := b.s.ratio
+	if ratio == 0 {
+		_, _, ratio = l.naturalRatio(b)
+	}
+	if ratio <= 0 || !isAuto(b.s.height) {
+		return h
+	}
+	inner := max(w-b.padding.horizontal()-b.border.horizontal(), 0)
+	return limitHeight(b, inner/ratio+b.padding.vertical()+b.border.vertical(), cbH)
+}
+
+// isButton reports whether the box is an input that shows a label.
+func isButton(b *box) bool {
+	if b.el == nil || b.el.Data != "input" {
+		return false
+	}
+	t, _ := b.el.GetAttribute("type")
+	switch strings.ToLower(t) {
+	case "button", "submit", "reset":
+		return true
+	}
+	return false
+}

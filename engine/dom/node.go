@@ -334,6 +334,7 @@ func (n *Node) index() int {
 	}
 	return i
 }
+
 // Version changes whenever a node of the document changes: its children,
 // attributes, character data or shadow root. Caches of the tree compare it.
 // Element states, values set by SetValue without an element, and fields written

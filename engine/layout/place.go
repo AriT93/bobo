@@ -140,8 +140,15 @@ func (p *placer) box(b *box, ox, oy float64, m matrix, c clip, abs, fixed contai
 		if b.parent.kind == kFlex {
 			// The size is known now, and the position in the container
 			// depends on it.
+			// An axis with no inset is at the static position.
 			x, y := staticOffset(b.parent, b, b.w+b.margin.horizontal(), b.h+b.margin.vertical())
-			p.absolute(b, cb.r, sx+x, sy+y)
+			o := &b.s.offset
+			if isAuto(o[left]) && isAuto(o[right]) {
+				b.ax = sx + x + b.margin[left]
+			}
+			if isAuto(o[top]) && isAuto(o[bottom]) {
+				b.ay = sy + y + b.margin[top]
+			}
 		}
 		b.x, b.y = b.ax-ox, b.ay-oy
 		m, c = cb.m, cb.clip

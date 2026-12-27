@@ -10,7 +10,7 @@ import (
 // collector gathers rendered text (HTML §3.2.7). Required line breaks are kept
 // as counts until the end.
 type collector struct {
-	l      *layouter
+	l            *layouter
 	target, root *dom.Node
 	// on is set while inside the target.
 	on    bool

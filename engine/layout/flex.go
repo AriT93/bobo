@@ -24,9 +24,9 @@ type flexItem struct {
 func (f *flexItem) outer(size float64) float64 { return size + f.mb + f.ma }
 
 type flexLine struct {
-	items        []*flexItem
-	cross, pos   float64
-	ascent       float64
+	items      []*flexItem
+	cross, pos float64
+	ascent     float64
 	// lastBelow is the room under the shared last baseline.
 	lastBelow float64
 }
@@ -279,7 +279,7 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 			var w, h, forced float64 = 0, 0, none
 			if row {
 				w, h = f.target, f.cross
-				if f.align == "stretch" && isAuto(c.s.height) && !f.autoCB && !f.autoCA && c.kind != kReplaced {
+				if f.align == "stretch" && isAuto(c.s.height) && !f.autoCB && !f.autoCA {
 					h = limitHeight(c, max(line.cross-f.cb-f.ca, 0), ch)
 					forced = h
 				}
@@ -427,8 +427,8 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 	// The height of an item as its content makes it.
 	contentHeight := func() float64 {
 		if c.kind == kReplaced {
-			_, h := l.replacedSize(c, cw, ch)
-			return h
+			w := l.columnWidth(b, f, cw, ch)
+			return l.replacedHeight(c, w, cw, ch)
 		}
 		w := l.columnWidth(b, f, cw, ch)
 		l.layout(c, input{cw, none, w, none, true}, nil, 0, 0, true)
@@ -456,9 +456,15 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 		if !definite && f.align == "stretch" && ch >= 0 && isAuto(s.height) && !strings.HasPrefix(b.s.kw("flex-wrap"), "wrap") {
 			h, definite = limitHeight(c, ch-f.cb-f.ca, ch), true
 		}
+		ratio := s.ratio
+		if c.kind == kReplaced && ratio == 0 && definite {
+			_, _, ratio = l.naturalRatio(c)
+		}
 		switch {
 		case basis.kind == lMinContent:
 			f.base = contentWidth(true)
+		case c.kind == kReplaced && s.ratio == 0 && ratio > 0 && definite && isAuto(s.width):
+			f.base = clamp(max(h-c.padding.vertical()-c.border.vertical(), 0)*ratio + pb)
 		case s.ratio > 0 && definite:
 			f.base = l.fromRatio(c, h, true)
 		default:
@@ -489,7 +495,7 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 		// specified size (§4.5).
 		var content float64
 		switch {
-		case c.kind == kReplaced && prop.percent():
+		case c.kind == kReplaced && prop.percent() && !isButton(c):
 			// A replaced item with a percentage size may shrink to nothing
 			// (CSS Sizing 3 §5.2.2).
 			content = pb + max(prop.or(0, 0), 0)
@@ -591,6 +597,17 @@ func staticOffset(b, c *box, w, h float64) (x, y float64) {
 func (l *layouter) columnWidth(b *box, f *flexItem, cw, ch float64) float64 {
 	c := f.b
 	stretch := f.align == "stretch" && !f.autoCB && !f.autoCA && !strings.HasPrefix(b.s.kw("flex-wrap"), "wrap")
+	if stretch && c.kind == kReplaced && isAuto(c.s.width) {
+		pb := c.padding.horizontal() + c.border.horizontal()
+		w := max(cw-c.margin.horizontal(), pb)
+		if v, ok := sized(c.s.maxW, cw, pb, c.s.borderBox); ok {
+			w = min(w, v)
+		}
+		if v, ok := sized(c.s.minW, cw, pb, c.s.borderBox); ok {
+			w = max(w, v)
+		}
+		return w
+	}
 	return l.borderWidth(c, cw, ch, cw, !stretch)
 }
 

@@ -300,7 +300,11 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 	switch b.kind {
 	case kReplaced:
 		if !definite {
-			_, h = l.replacedSize(b, in.cbW, in.cbH)
+			if in.w >= 0 {
+				h = l.replacedHeight(b, b.w, in.cbW, in.cbH)
+			} else {
+				_, h = l.replacedSize(b, in.cbW, in.cbH)
+			}
 			definite = true
 		}
 		b.w = max(b.w, pbw)
