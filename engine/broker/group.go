@@ -209,7 +209,7 @@ func (g *group) commit(f *frame, p *Page, ps *process, load int) error {
 func (ps *process) enter(f *frame, p *Page) {
 	ps.lastDoc++
 	p.frame, p.process, p.number = f, ps, ps.lastDoc
-	p.conn = docConn{ps.link, p.number}
+	p.conn = ipc.DocumentConn{Conn: ps.link, Document: p.number}
 	ps.docs[p.number] = p
 	ps.b.storage.register(p)
 }

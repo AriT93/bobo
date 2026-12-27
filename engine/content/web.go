@@ -110,7 +110,7 @@ func (p *page) console(level string, c *js.Call) error {
 // say sends a console message. It drops those of a page that writes too many,
 // since the broker takes a flood for an attack.
 func (p *page) say(level, text string) {
-	if p.conn == nil {
+	if p.link == nil {
 		fmt.Fprintln(os.Stderr, text) // while starting
 		return
 	}
@@ -182,8 +182,6 @@ func header(list [][2]string, name string) string {
 	return strings.Join(vs, ", ")
 }
 
-const brokerTime = 10 * time.Second
-
 func (p *page) Cookie() string {
 	ctx, cancel := context.WithTimeout(context.Background(), brokerTime)
 	defer cancel()
@@ -211,21 +209,13 @@ func (p *page) Navigate(n web.Navigation) {
 		return
 	}
 	if p.allowed() {
-		var body []byte // nil without one
-		kind := n.ContentType
-		if n.Method == "POST" {
-			body = []byte(n.Body)
-			if kind == "" {
-				kind = "application/x-www-form-urlencoded"
-			}
-		}
-		p.conn.Emit(ipc.Navigate, ipc.Navigation{URL: n.URL, Method: n.Method, Body: body, ContentType: kind, Replace: n.Replace})
+		p.conn.Emit(ipc.Navigate, navigation(n))
 	}
 }
 
 // wasmResponse lets WebAssembly read the body of a Response.
 func (p *page) wasmResponse(_ *js.Realm, v js.Value) (*wasm.Response, error) {
-	b, err := p.web.TakeBody(v)
+	b, err := p.first.web.TakeBody(v)
 	if err != nil {
 		return nil, err
 	}

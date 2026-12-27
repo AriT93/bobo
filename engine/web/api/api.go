@@ -1197,6 +1197,8 @@ type HTMLIFrameElement interface {
 	Srcdoc() string
 	SetSrcdoc(value string) error
 	ContentDocument() Document
+	ContentWindow() Window
+	GetSVGDocument() (Document, error)
 }
 
 // HTMLEmbedElement is an interface.
@@ -2178,6 +2180,7 @@ type HTMLFrameSetElement interface {
 type HTMLFrameElement interface {
 	HTMLElement
 	ContentDocument() Document
+	ContentWindow() Window
 }
 
 // HTMLDirectoryElement is an interface.

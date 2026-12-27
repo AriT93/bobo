@@ -51,7 +51,7 @@ type Page struct {
 	cancel   context.CancelFunc
 
 	*process
-	conn   docConn
+	conn   ipc.DocumentConn
 	number uint32 // of the document in its process
 	frame  *frame
 	done   chan struct{} // closed when the document is gone

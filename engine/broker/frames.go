@@ -649,7 +649,7 @@ func (g *group) message(p *Page, a ipc.MessageParams, data []byte) error {
 
 // deliver gives data to the process and waits until it has taken it, which an
 // honest one does at once.
-func (ps *process) deliver(c docConn, method string, params any, data []byte) {
+func (ps *process) deliver(c ipc.DocumentConn, method string, params any, data []byte) {
 	ctx, cancel := context.WithTimeout(context.Background(), ps.b.config.Limits.Answer)
 	defer cancel()
 	c.Call(ctx, method, params, strings.NewReader(string(data)), nil)
@@ -743,7 +743,7 @@ func (ps *process) port(method string, params json.RawMessage, body io.Reader) e
 		return err
 	}
 	to.ps.put(len(data), false, func() {
-		to.ps.deliver(docConn{to.ps.link, 1}, ipc.PortMessage, ipc.PortParams{Port: to.number, Ports: ports}, data)
+		to.ps.deliver(ipc.DocumentConn{Conn: to.ps.link, Document: 1}, ipc.PortMessage, ipc.PortParams{Port: to.number, Ports: ports}, data)
 	})
 	return nil
 }

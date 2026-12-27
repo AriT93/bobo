@@ -55,20 +55,6 @@ func newProcess(g *group, key string) *process {
 		navigations: bucket{rate: 20, burst: 100}, messages: bucket{rate: 500, burst: 5000}}
 }
 
-// docConn is the connection as a document uses it.
-type docConn struct {
-	*ipc.Conn
-	document uint32
-}
-
-func (c docConn) Call(ctx context.Context, method string, params any, body io.Reader, result any) (*ipc.Body, error) {
-	return c.Conn.Call(ctx, ipc.Of(method, c.document), params, body, result)
-}
-
-func (c docConn) Emit(method string, params any) error {
-	return c.Conn.Emit(ipc.Of(method, c.document), params)
-}
-
 // start runs the process and waits for its greeting.
 func (ps *process) start(ctx context.Context) error {
 	defer close(ps.begun)

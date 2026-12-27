@@ -245,6 +245,12 @@ func (cs Classes) Wrap(rl *js.Realm, obj idl.Object) (js.Value, error) {
 	if class == nil {
 		return js.Value{}, fmt.Errorf("no interface %q for a %T", obj.IDLName(), obj)
 	}
+	// An object of another window belongs to the realm of that.
+	if h, ok := obj.(interface{ JSRealm() *js.Realm }); ok {
+		if own := h.JSRealm(); own != nil && own != rl && own.Alive() {
+			rl = own
+		}
+	}
 	return rl.Wrap(class, obj)
 }
 

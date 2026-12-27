@@ -405,18 +405,17 @@ func (n *node) setSize(name string, v uint32) error {
 	n.set(name, strconv.Itoa(int(v)))
 	return nil
 }
-func (n *node) SetWidth(v uint32) error       { return n.setSize("width", v) }
-func (n *node) SetHeight(v uint32) error      { return n.setSize("height", v) }
-func (n *node) Srcdoc() string                { return n.attr("srcdoc") }
-func (n *node) SetSrcdoc(v string) error      { n.set("srcdoc", v); return nil }
-func (n *node) ContentDocument() api.Document { return nil }
-func (n *node) NetworkState() uint16          { return 0 }
-func (n *node) ReadyState() uint16            { return 0 }
-func (n *node) Paused() bool                  { return true }
-func (n *node) Load() error                   { return nil }
-func (n *node) Pause() error                  { return nil }
-func (n *node) Start() error                  { return nil }
-func (n *node) Stop() error                   { return nil }
+func (n *node) SetWidth(v uint32) error  { return n.setSize("width", v) }
+func (n *node) SetHeight(v uint32) error { return n.setSize("height", v) }
+func (n *node) Srcdoc() string           { return n.attr("srcdoc") }
+func (n *node) SetSrcdoc(v string) error { n.set("srcdoc", v); return nil }
+func (n *node) NetworkState() uint16     { return 0 }
+func (n *node) ReadyState() uint16       { return 0 }
+func (n *node) Paused() bool             { return true }
+func (n *node) Load() error              { return nil }
+func (n *node) Pause() error             { return nil }
+func (n *node) Start() error             { return nil }
+func (n *node) Stop() error              { return nil }
 func (n *node) Loop() int32 {
 	if v := bind.ParseInteger(n.attr("loop")); v > 0 && v < 1<<31 {
 		return int32(v)

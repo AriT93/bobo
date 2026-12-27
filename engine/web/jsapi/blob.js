@@ -3,7 +3,9 @@
 ((n, load, P) => {
 	"use strict"
 	const {Promise, TypeError, DOMException, Uint8Array, ArrayBuffer, Map, WeakMap, Event, EventTarget, of} = P
-	const blobs = new WeakMap, files = new WeakMap, events = new WeakMap, urls = new Map
+	const shared = n.shared() // by all windows of the process
+	const blobs = shared.blobs ??= new WeakMap, files = shared.files ??= new WeakMap, urls = shared.urls ??= new Map
+	const events = new WeakMap
 
 	// bytesOfSource copies a BufferSource, or returns null.
 	const copy = v => {
@@ -199,6 +201,11 @@
 		isFile: v => files.has(v),
 		bytes: v => of(blobs, v).bytes,
 		type: v => of(blobs, v).type,
+		// document is what a frame loads from an address.
+		document: url => {
+			const b = blobs.get(urls.get(`${url}`.split("#")[0]))
+			return b ? [b.bytes, b.type] : null
+		},
 		resolve: url => urls.get(`${url}`.split("#")[0]),
 	}
 })

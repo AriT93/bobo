@@ -1,6 +1,8 @@
 package ipc
 
 import (
+	"context"
+	"io"
 	"strconv"
 	"strings"
 )
@@ -163,4 +165,19 @@ type Fragment struct {
 	Document uint32 `json:"document"`
 	URL      string `json:"url"`
 	Replace  bool   `json:"replace,omitempty"`
+}
+
+// DocumentConn is a connection as one document uses it: its calls and events
+// name the document.
+type DocumentConn struct {
+	*Conn
+	Document uint32
+}
+
+func (c DocumentConn) Call(ctx context.Context, method string, params any, body io.Reader, result any) (*Body, error) {
+	return c.Conn.Call(ctx, Of(method, c.Document), params, body, result)
+}
+
+func (c DocumentConn) Emit(method string, params any) error {
+	return c.Conn.Emit(Of(method, c.Document), params)
 }

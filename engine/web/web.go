@@ -66,6 +66,8 @@ type Navigation struct {
 	Body        string // of a form, not always text
 	ContentType string // of the body
 	Replace     bool
+
+	ReferrerPolicy string // of an element, only for frames
 }
 
 // Options configure a page.
@@ -90,13 +92,15 @@ const (
 	maxEvents = 200 // dispatches inside each other
 )
 
-// Page is a document with its window and event loop.
+// Page is a document with its window and event loop. Those of a process share
+// the runtime and the loop. See frames.go.
 type Page struct {
 	RT    *js.Runtime
 	Loop  *js.Loop
 	Realm *js.Realm
 	w     *Window
 	opt   Options
+	all   *agent
 }
 
 // New makes a page with the document about:blank.
@@ -108,41 +112,45 @@ func New(opt Options) (*Page, error) {
 	if len(p.opt.Languages) == 0 {
 		p.opt.Languages = []string{"en-US", "en"}
 	}
-	w := newWindow(p)
-	p.w = w
+	all := newAgent(p)
 	jo := opt.JS
-	jo.Loader = loader{w}
-	jo.OnError = func(_ *js.Realm, err error) { w.report(err) }
-	jo.OnRejection = w.rejection
+	jo.Loader = loader{all}
+	jo.OnError = func(rl *js.Realm, err error) { all.of(rl).report(err) }
+	jo.OnRejection = func(rl *js.Realm, r js.Rejection) { all.of(rl).rejection(rl, r) }
 	var err error
 	if p.RT, err = js.New(jo); err != nil {
 		return nil, err
 	}
 	lo := opt.Loop
-	lo.Render = w.render
+	lo.Render = all.render
 	p.Loop = js.NewLoop(p.RT, lo)
-	w.rt, w.loop = p.RT, p.Loop
-	err = p.RT.Do(context.Background(), func() error {
-		rl, err := p.RT.NewRealm()
-		if err != nil {
-			return err
-		}
-		p.Realm, w.rl = rl, rl
-		rl.Exposure, rl.Secure = "Window", true
-		rl.Data = &bind.Host{Statics: w.statics(), Reactions: &w.reactions, Construct: w.construct}
-		if err := w.install(); err != nil {
-			return err
-		}
-		if opt.Setup != nil {
-			return opt.Setup(p)
-		}
-		return nil
-	})
-	if err != nil {
+	if err = p.RT.Do(context.Background(), p.open); err != nil {
 		p.RT.Close()
 		return nil, err
 	}
 	return p, nil
+}
+
+// open makes the window of a page and its realm. It runs in Runtime.Do.
+func (p *Page) open() error {
+	w := newWindow(p)
+	p.w = w
+	w.rt, w.loop = p.RT, p.Loop
+	rl, err := p.RT.NewRealm()
+	if err != nil {
+		return err
+	}
+	p.Realm, w.rl = rl, rl
+	p.all.windows[rl] = w
+	rl.Exposure, rl.Secure = "Window", true
+	rl.Data = &bind.Host{Statics: w.statics(), Reactions: &w.reactions, Construct: w.construct}
+	if err := w.install(); err != nil {
+		return err
+	}
+	if p.opt.Setup != nil {
+		return p.opt.Setup(p)
+	}
+	return nil
 }
 
 // install makes the window the global object.

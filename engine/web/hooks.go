@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/AriT93/bobo/engine/csp"
@@ -32,6 +33,9 @@ func (w *Window) hook(d *dom.Document) {
 				w.created(n) // by a parser
 				return
 			}
+			if t, ok := n.Wrapper.(targeter); ok {
+				t.events().w = w
+			}
 			if n.Is(atom.Img) {
 				w.loadImage(n)
 			}
@@ -44,7 +48,7 @@ func (w *Window) hook(d *dom.Document) {
 }
 
 func (w *Window) watch(n *dom.Node) bool {
-	if n.NamespaceURI == dom.HTML && (n.DataAtom == atom.Script || n.DataAtom == atom.Meta || n.DataAtom == atom.Style || n.DataAtom == atom.Link || strings.Contains(n.Data, "-") || n.HasAttributeNS("", "is")) || n.HasAttributeNS("", "nonce") {
+	if n.NamespaceURI == dom.HTML && (n.DataAtom == atom.Script || n.DataAtom == atom.Meta || n.DataAtom == atom.Style || n.DataAtom == atom.Link || n.DataAtom == atom.Iframe || n.DataAtom == atom.Frame || strings.Contains(n.Data, "-") || n.HasAttributeNS("", "is")) || n.HasAttributeNS("", "nonce") {
 		return true
 	}
 	if n.NamespaceURI == dom.SVG && (n.Data == "script" || n.Data == "style") {
@@ -70,6 +74,8 @@ func (w *Window) connected(list []*dom.Node) {
 		case isSheetOwner(n):
 			w.ownSheet(n)
 			continue
+		case isFrame(n):
+			w.addFrame(n)
 		}
 		if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.def != nil {
 			w.callback(b.base(), "connectedCallback")
@@ -83,6 +89,9 @@ func (w *Window) disconnected(list []*dom.Node) {
 	for _, n := range list {
 		if w.sheets.owners[n] {
 			w.disownSheet(n)
+		}
+		if isFrame(n) {
+			w.removeFrame(n)
 		}
 		if b, ok := n.Wrapper.(based); ok {
 			w.callback(b.base(), "disconnectedCallback")
@@ -126,6 +135,8 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 		w.sheetAttribute(n, name, value)
 	case n.Is(atom.Img) && (name == "src" || name == "srcset"):
 		w.loadImage(n)
+	case isFrame(n):
+		w.frameAttribute(n, name, value)
 	case name == "src" && old == nil && n.Is(atom.Script) && !w.parsing:
 		w.prepare(n, nil)
 	}
@@ -146,7 +157,10 @@ func (w *Window) created(n *dom.Node) {
 // policy is the content security policy. The host enforces the one of the
 // response for requests, whatever this process does. The rest happens here:
 // inline scripts, eval and meta elements.
-type policy struct{ header, meta csp.List }
+type policy struct {
+	header, meta csp.List
+	text         []string // of meta
+}
 
 func (w *Window) setPolicy(header []string) error {
 	w.policy = policy{}
@@ -177,6 +191,7 @@ func (w *Window) metaPolicy(n *dom.Node) {
 		return
 	}
 	w.policy.meta = append(w.policy.meta, csp.Parse(getAttr(n, "content")).WithoutMeta()...)
+	w.policy.text = append(w.policy.text, getAttr(n, "content"))
 	w.report(w.applyPolicy())
 }
 
@@ -202,7 +217,7 @@ func (w *Window) evalAllowed() bool { return w.policies().Eval() }
 // host does it again with those of the response.
 func (w *Window) allows(r Request) bool {
 	u, err := url.Parse(r.URL, nil)
-	self, serr := url.Parse(w.doc.n.Info.URL, nil)
+	self, serr := url.Parse(cmp.Or(w.self, w.doc.n.Info.URL), nil)
 	if err != nil || serr != nil {
 		return false
 	}
@@ -306,11 +321,11 @@ func (a *activation) Activate(e *dom.Event) {
 	w, n := a.w, a.n
 	switch n.DataAtom {
 	case atom.A, atom.Area:
-		if t := lower(getAttr(n, "target")); t != "" && t != "_self" && t != "_top" && t != "_parent" || n.HasAttributeNS("", "download") {
+		if n.HasAttributeNS("", "download") {
 			return
 		}
 		if u, err := w.resolve(n.Document(), getAttr(n, "href")); err == nil && n.Connected() {
-			w.navigate(Navigation{URL: u.Href(), Method: "GET"})
+			w.follow(n, w.targetOf(n, "target"), Navigation{URL: u.Href(), Method: "GET", ReferrerPolicy: getAttr(n, "referrerpolicy")})
 		}
 	case atom.Summary:
 		d := a.w.obj(n.Parent).(*node)

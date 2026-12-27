@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AriT93/bobo/engine/csp"
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/encoding"
 	"github.com/AriT93/bobo/engine/html"
@@ -57,6 +58,12 @@ type Source struct {
 	URL, ContentType, Referrer string
 	Policies                   []string // values of Content-Security-Policy
 	Body                       io.Reader
+
+	Origin   string // if it is not that of URL
+	Self     string // the URL that 'self' in the policies is of, if not that
+	Base     string // the base URL of a document without one
+	Insecure bool   // a document around it is not secure
+	Sandbox  csp.Sandbox
 }
 
 const maxDocument = 64 << 20
@@ -64,11 +71,11 @@ const maxDocument = 64 << 20
 // Load replaces the document. It returns at once, and the document loads in
 // the loop. The channel is closed after the load event.
 func (p *Page) Load(s Source) <-chan struct{} {
-	w := p.w
 	done := make(chan struct{})
-	end := w.loop.Begin()
+	end := p.Loop.Begin()
 	// Before what the host asks for next.
-	w.loop.Post(js.SourceUser, func() error {
+	p.Loop.Post(js.SourceUser, func() error {
+		w := p.w
 		w.loaded = append(w.loaded, done)
 		kind, _, _ := strings.Cut(lower(s.ContentType), ";")
 		kind = strings.TrimSpace(kind)
@@ -82,6 +89,8 @@ func (p *Page) Load(s Source) <-chan struct{} {
 			return err
 		}
 		w.doc.referrer = s.Referrer
+		w.origin, w.self, w.insecure, w.flags, w.srcdoc = s.Origin, s.Self, s.Insecure, s.Sandbox, s.URL == "about:srcdoc"
+		d.Info.Base = s.Base
 		if err := w.secureAsDocument(); err != nil {
 			return err
 		}
@@ -201,8 +210,8 @@ func (l *docLoader) restart(e *encoding.Encoding) error {
 			return err
 		}
 	}
-	l.w.policy.meta, l.w.sheets.preferred = nil, ""
-	l.p = html.NewParser(html.Options{Scripting: true, DeclarativeShadowRoots: true, Document: l.d.n})
+	l.w.policy.meta, l.w.policy.text, l.w.sheets.preferred = nil, nil, ""
+	l.p = html.NewParser(html.Options{Scripting: !l.w.silent(), DeclarativeShadowRoots: true, Document: l.d.n})
 	l.d.n.Info.Encoding = e.Name()
 	raw := l.dec.raw
 	l.dec = decoding{enc: e.NewDecoder(encoding.DecoderOptions{})}
@@ -225,7 +234,7 @@ func (w *Window) newLoader(d *document, markup bool) *docLoader {
 	l := &docLoader{w: w, d: d}
 	d.loader = l
 	if markup {
-		l.p = html.NewParser(html.Options{Scripting: d.inWindow(), DeclarativeShadowRoots: true, Document: d.n})
+		l.p = html.NewParser(html.Options{Scripting: d.inWindow() && !w.silent(), DeclarativeShadowRoots: true, Document: d.n})
 	}
 	d.ready = api.DocumentReadyStateLoading
 	if d.inWindow() {
@@ -422,6 +431,7 @@ func (l *docLoader) advance() {
 			p.Trusted, p.Host = true, p
 			w.dispatch(&p.Event, &w.own, l.d.n)
 			w.settled()
+			w.frameLoaded()
 			return nil
 		})
 	}

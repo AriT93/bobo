@@ -90,6 +90,9 @@ func (w *Window) prepare(n *dom.Node, l *docLoader) {
 	if l != nil {
 		o.forceAsync = !async
 	}
+	if w.silent() {
+		return
+	}
 	text, kind := childText(n), scriptType(n)
 	if !external && text == "" || !n.Connected() || kind == "" {
 		return
@@ -545,20 +548,21 @@ func (w *Window) evaluate(s *script) {
 }
 
 // loader is what the engine asks for modules.
-type loader struct{ w *Window }
+type loader struct{ all *agent }
 
-func (l loader) Resolve(_ *js.Realm, specifier, referrer string) (string, error) {
-	return l.w.modules.resolve(specifier, referrer)
+func (l loader) Resolve(rl *js.Realm, specifier, referrer string) (string, error) {
+	return l.all.of(rl).modules.resolve(specifier, referrer)
 }
 
 // Load runs for import() of a module that nobody asked for before, and for the
 // imports of that. It waits, so nothing else in the page runs meanwhile.
-func (l loader) Load(_ *js.Realm, u, kind string) (string, error) {
-	m := &l.w.modules
+func (l loader) Load(rl *js.Realm, u, kind string) (string, error) {
+	w := l.all.of(rl)
+	m := &w.modules
 	v := m.all[u]
 	if v != nil && v.done {
 		if v.err != nil {
-			return "", l.w.failure(v)
+			return "", w.failure(v)
 		}
 		return "", js.TypeErrorf("the module %s could not be loaded", u)
 	}
@@ -566,7 +570,7 @@ func (l loader) Load(_ *js.Realm, u, kind string) (string, error) {
 	if kind == "json" {
 		r.Destination = "json"
 	}
-	if !l.w.allows(r) {
+	if !w.allows(r) {
 		return "", js.TypeErrorf("the content security policy forbids %s", u)
 	}
 	type result struct {
@@ -574,9 +578,9 @@ func (l loader) Load(_ *js.Realm, u, kind string) (string, error) {
 		b   []byte
 		err error
 	}
-	c, ctx := make(chan result, 1), l.w.ctx
+	c, ctx := make(chan result, 1), w.ctx
 	go func() {
-		res, b, err := l.w.get(ctx, r, maxScript)
+		res, b, err := w.get(ctx, r, maxScript)
 		c <- result{res, b, err}
 	}()
 	select {
@@ -596,7 +600,7 @@ func (l loader) Load(_ *js.Realm, u, kind string) (string, error) {
 		}
 		m.finish(v)
 		return decodeText(x.b, "", "", ""), nil
-	case <-l.w.rt.Context().Done():
+	case <-w.rt.Context().Done():
 		return "", js.ErrInterrupted
 	}
 }
