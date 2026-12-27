@@ -1,4 +1,4 @@
-This is bobo.info, produced by makeinfo version 7.3 from bobo.texi.
+This is bobo.info, produced by makeinfo version 7.2 from bobo.texi.
 
 INFO-DIR-SECTION Internet
 START-INFO-DIR-ENTRY
@@ -12,9 +12,9 @@ bobo manual
 ***********
 
 bobo is a keyboard-driven terminal browser.  JavaScript runs in headless
-Chromium, and Readability extracts the article.  This manual describes
-the interactive reader, document formats, integrations, command line and
-configuration.
+Chrome or Firefox, and Readability extracts the article.  This manual
+describes the interactive reader, document formats, integrations,
+command line and configuration.
 
 * Menu:
 
@@ -49,9 +49,9 @@ File: bobo.info,  Node: Overview,  Next: Installing,  Prev: Top,  Up: Top
 **********
 
 bobo reads web pages in a terminal.  It loads each page in headless
-Chromium, so JavaScript runs, and then extracts the readable text with
-Readability.  The result is the “reader view”.  A second “page view”
-keeps navigation, link lists and form controls, which suits search
+Chrome or Firefox, so JavaScript runs, and then extracts the readable
+text with Readability.  The result is the “reader view”.  A second “page
+view” keeps navigation, link lists and form controls, which suits search
 results and index pages.  Source code, Markdown, Org, PDF, EPUB, diff
 and man-page documents each have a dedicated reader.
 
@@ -110,11 +110,15 @@ File: bobo.info,  Node: Requirements,  Next: Packages and building,  Up: Install
 2.1 Requirements
 ================
 
-Building bobo needs Go 1.26 or later.  Running it needs Chromium or
-Google Chrome; Chrome Headless Shell also works.  bobo finds the browser
-by itself.  Set ‘BOBO_CHROME’ or pass ‘-chrome PATH’ to choose one.
-‘-engine NAME’ or ‘engine’ under ‘[general]’ picks the web engine.
-‘chrome’, the default, is the only one so far.
+Building bobo needs Go 1.26 or later.  Running it needs Firefox,
+Chromium or Google Chrome.  Chrome Headless Shell also works.  bobo
+finds the browser by itself.  Set ‘BOBO_CHROME’ or pass ‘-chrome PATH’
+to choose one.  ‘-engine NAME’ or ‘engine’ under ‘[general]’ picks the
+web engine.  Choose ‘chrome’ (default) or ‘firefox’ for Firefox with
+WebDriver BiDi.  Both support JavaScript, forms, popups, profiles,
+sign-in, the warm server and document conversion.  Firefox uses a text
+fallback for SVG. For a recognized document offered as a download, bobo
+repeats the GET at the same URL. Other downloads are refused.
 
    Optional tools extend what bobo can read:
 
@@ -561,7 +565,7 @@ auto|on|off’, ‘BOBO_IMAGES’ or ‘images’ in ‘[general]’.
 caps it at 4 MiB encoded and skips images under 24 pixels.  For Rex on
 iOS or iPad over a remote host, use ‘-images off’ because Kitty graphics
 can show artefacts or fail there.  ‘-block-resources’, on by default,
-stops Chromium from loading images, media and fonts itself; use
+stops the browser from loading images, media and fonts itself; use
 ‘-block-resources=false’ to allow them.
 
    ‘-colors’ sets the color depth to ‘auto’, ‘truecolor’, ‘256’, ‘16’ or
@@ -978,7 +982,7 @@ and, with ‘-vault’ or ‘BOBO_OBSIDIAN_VAULT’, creates it under the vault.
 Existing notes are never overwritten.  ‘open = "uri"’ opens the saved
 page note through the configured opener.  ‘open = "cli"’ uses ‘obsidian’
 on PATH, or ‘/Applications/Obsidian.app/Contents/MacOS/obsidian-cli’ on
-macOS. Enable CLI in Obsidian under Settings > General > Advanced and
+macOS.  Enable CLI in Obsidian under Settings > General > Advanced and
 keep the app running.
 
    Visual appends write directly to the vault and work in private
@@ -1070,7 +1074,7 @@ File: bobo.info,  Node: Forms,  Next: Documents,  Prev: Feeds,  Up: Top
 * Password managers::
 * HTTP authentication::
 * Single sign-on::
-* Sessions and visible Chrome::
+* Sessions and visible browsers::
 
 
 File: bobo.info,  Node: Page forms,  Next: Password managers,  Up: Forms
@@ -1152,7 +1156,7 @@ network.  Redirects never authorize a new origin.  The same rules apply
 to ‘-serve’ requests, which carry credentials for a single call.
 
 
-File: bobo.info,  Node: Single sign-on,  Next: Sessions and visible Chrome,  Prev: HTTP authentication,  Up: Forms
+File: bobo.info,  Node: Single sign-on,  Next: Sessions and visible browsers,  Prev: HTTP authentication,  Up: Forms
 
 14.4 Single sign-on
 ===================
@@ -1210,33 +1214,37 @@ refused local access to standard error and keeps going.  The ‘-do’
 action ‘waitnav’ waits for the next navigation.
 
 
-File: bobo.info,  Node: Sessions and visible Chrome,  Prev: Single sign-on,  Up: Forms
+File: bobo.info,  Node: Sessions and visible browsers,  Prev: Single sign-on,  Up: Forms
 
-14.5 Sessions and visible Chrome
-================================
+14.5 Sessions and visible browsers
+==================================
 
 ‘-profile DIR’ keeps cookies between runs.  ‘-profile default’ uses
-‘$XDG_STATE_HOME/bobo/profile’.  Without it, each run starts with a
-fresh profile.  Existing profile directories must be owned by you and be
-real directories (or your own symlink to one); bobo tightens them to
-mode 0700 and refuses anything else.
+‘$XDG_STATE_HOME/bobo/profile’ for Chrome and
+‘$XDG_STATE_HOME/bobo/firefox’ for Firefox.  The Firefox snap uses
+‘~/snap/firefox/common/bobo/profile’.  Use an empty directory or a bobo
+Firefox profile for Firefox.  Without it, each run starts with a fresh
+profile.  Existing profile directories must be owned by you and be real
+directories (or your own symlink to one); bobo tightens them to mode
+0700 and refuses anything else.
 
-   For an SSO or passkey sign-in that needs a desktop, use visible
-Chrome:
+   For an SSO or passkey sign-in that needs a desktop, use a visible
+browser.  Add ‘-engine firefox’ to both commands for Firefox:
 
      bobo -login https://example.org/
      bobo -profile default https://example.org/
 
-   Sign in, close the Chrome window, then start the second command.
+   Sign in, close the browser window, then start the second command.
 ‘-login’ opens a blank tab without a URL, uses the default profile
-unless ‘-profile DIR’ or ‘profile’ is set, refuses ‘-private’, and needs
-a full Chrome or Chromium (‘-chrome PATH’ overrides detection).
+unless ‘-profile DIR’ or ‘profile’ is set, refuses ‘-private’.  For
+Chrome, use a full Chrome or Chromium (‘-chrome PATH’ overrides
+detection).
 
    Inside bobo, press ‘, a b’ on a web page while using a persistent
-profile.  bobo stops headless Chromium, opens the page in visible Chrome
-and reloads it in bobo after you close Chrome.  On Linux this needs
-‘DISPLAY’ or ‘WAYLAND_DISPLAY’.  For a machine without a display, sign
-in elsewhere with ‘-login’, stop bobo on both machines, and copy
+profile.  bobo stops the headless browser, opens a visible window and
+reloads the page in bobo after you close the window.  On Linux this
+needs ‘DISPLAY’ or ‘WAYLAND_DISPLAY’.  For a machine without a display,
+sign in elsewhere with ‘-login’, stop bobo on both machines, and copy
 ‘~/.local/state/bobo/profile’ (or ‘$XDG_STATE_HOME/bobo/profile’) to the
 destination.  Keep it private: it holds session cookies, and sites may
 require a new sign-in after a move.
@@ -1311,7 +1319,7 @@ File: bobo.info,  Node: PDFs,  Next: EPUBs,  Prev: Man pages,  Up: Documents
 
 bobo opens local PDFs and PDF URLs, using Poppler's ‘pdftotext’ and
 ‘pdfinfo’.  A URL counts as a PDF when its path ends in ‘.pdf’ or the
-server sends ‘application/pdf’.  Chromium still loads the URL, so
+server sends ‘application/pdf’.  The browser still loads the URL, so
 cookies, ‘-profile’ and basic auth apply.
 
      bobo manual.pdf
@@ -1873,11 +1881,11 @@ Arguments form a batch only when each is a URL, file or host; otherwise
 they are the words of one search.  Without ‘-json’, a ‘=== URL ===’ line
 precedes each page.
 
-   ‘bobo -serve &’ starts Chromium once and answers ‘-dump’ calls over a
-Unix socket, so each call costs only the page load.  ‘-dump’ uses the
-daemon when its socket answers; ‘-no-serve’ skips it, and ‘-dump’ never
-starts one.  The daemon exits after ‘-serve-idle’ without requests
-(default ‘10m’).
+   ‘bobo -serve &’ starts the selected browser once and answers ‘-dump’
+calls over a Unix socket, so each call costs only the page load.
+‘-dump’ uses the daemon when its socket answers; ‘-no-serve’ skips it,
+and ‘-dump’ never starts one.  The daemon exits after ‘-serve-idle’
+without requests (default ‘10m’).
 
    • The socket is ‘$XDG_RUNTIME_DIR/bobo/bobo.sock’, else
      ‘$XDG_STATE_HOME/bobo/run/bobo.sock’, in a directory with mode
@@ -1982,7 +1990,7 @@ File: bobo.info,  Node: Configuration tables,  Next: Environment variables,  Pre
 
      [general]
      home = "home:"            # start page and g h destination
-     engine = "chrome"         # web engine; -engine
+     engine = "chrome"         # chrome or firefox; -engine
      images = "auto"           # auto, on, off; -images, BOBO_IMAGES
      colors = "auto"           # auto, truecolor, 256, 16, none
      width = 80                # -width
@@ -2553,7 +2561,7 @@ Concept index
 * -keys:                                 Keymaps.              (line  6)
 * -links-only:                           Narrowing and paging output.
                                                                (line  6)
-* -login:                                Sessions and visible Chrome.
+* -login:                                Sessions and visible browsers.
                                                                (line  6)
 * -max-age:                              Cache and offline.    (line  6)
 * -max-chars:                            Narrowing and paging output.
@@ -2581,7 +2589,7 @@ Concept index
                                                                (line  6)
 * [commands]:                            Configuration tables. (line 79)
 * [forge]:                               Configuration tables. (line 94)
-* [general]:                             Configuration tables. (line  6)
+* [general]:                             Configuration tables. (line  5)
 * 1Password:                             Password managers.    (line  6)
 * agents:                                Command line and agents.
                                                                (line  6)
@@ -2671,7 +2679,7 @@ Concept index
 * KeePassXC:                             Password managers.    (line  6)
 * key bindings:                          Keymaps.              (line  6)
 * key help:                              Overview.             (line 44)
-* key index:                             Key index.            (line  6)
+* key index:                             Key index.            (line  5)
 * keymaps:                               Keymaps.              (line  6)
 * keywords:                              Search.               (line 18)
 * Kitty graphics:                        Images and colors.    (line  6)
@@ -2742,7 +2750,7 @@ Concept index
 * private mode:                          History.              (line  6)
 * private mode <1>:                      Private mode.         (line  6)
 * private mode, finder:                  The open prompt.      (line 25)
-* profile:                               Sessions and visible Chrome.
+* profile:                               Sessions and visible browsers.
                                                                (line  6)
 * pull requests:                         Pull requests and commits.
                                                                (line  6)
@@ -2773,7 +2781,7 @@ Concept index
 * search keywords:                       Search.               (line  6)
 * served source:                         Serving and saving source.
                                                                (line  6)
-* session:                               Sessions and visible Chrome.
+* session:                               Sessions and visible browsers.
                                                                (line  6)
 * settle:                                Loading and timing.   (line  6)
 * shell completion:                      Shell completion.     (line  6)
@@ -2800,7 +2808,7 @@ Concept index
 * user commands <1>:                     Configuration tables. (line 79)
 * view-source:                           Serving and saving source.
                                                                (line  6)
-* visible Chrome:                        Sessions and visible Chrome.
+* visible Chrome:                        Sessions and visible browsers.
                                                                (line  6)
 * visual mode:                           Visual mode and copying.
                                                                (line  6)
@@ -2825,7 +2833,7 @@ Concept index
                                                               (line  13)
 * , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space: Key index.
                                                               (line  75)
-* , a b:                                 Sessions and visible Chrome.
+* , a b:                                 Sessions and visible browsers.
                                                               (line   6)
 * , a b <1>:                             Key index.           (line 211)
 * , a p:                                 Password managers.   (line   6)
@@ -3013,7 +3021,7 @@ Concept index
 * I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter: Key index.
                                                               (line 105)
 * j:                                     Getting started.     (line  22)
-* J:                                     Local Git.           (line  27)
+* J:                                     Local Git.           (line  28)
 * k:                                     Getting started.     (line  22)
 * K:                                     Local Git.           (line  27)
 * L:                                     Getting started.     (line  37)
@@ -3081,84 +3089,84 @@ Concept index
 
 Tag Table:
 Node: Top196
-Node: Overview930
-Node: Installing3022
-Node: Requirements3259
-Node: Packages and building4409
-Node: Installing the manuals6076
-Node: Shell completion7591
-Node: Running as root8130
-Node: Getting started8764
-Node: Opening pages and files10545
-Node: The open prompt10823
-Node: Path completion11964
-Node: File search12520
-Node: External finder13308
-Node: Loading and timing14152
-Node: Reading and navigation14978
-Node: Moving through a page15312
-Node: Reader and page view16091
-Node: Reading width16999
-Node: Page information17626
-Node: Multi-page articles18101
-Node: Live updates18641
-Node: Images and colors19164
-Node: Links and following20569
-Node: Tabs22076
-Node: History23424
-Node: History and resume position23663
-Node: Bookmarks24804
-Node: The start page25207
-Node: Private mode25762
-Node: Tour and read later26448
-Node: Search27505
-Node: Visual mode and copying28894
-Node: Export and capture30725
-Node: Org export30937
-Node: Org capture32335
-Node: Obsidian and Notion33846
-Node: Feeds37115
-Node: Forms38408
-Node: Page forms38686
-Node: Password managers39431
-Node: HTTP authentication41016
-Node: Single sign-on42008
-Node: Sessions and visible Chrome44677
-Node: Documents46169
-Node: Markdown and Org46369
-Node: Man pages47521
-Node: PDFs48348
-Node: EPUBs49329
-Node: Images49977
-Node: Diffs and patches50671
-Node: Source51588
-Node: Source files51854
-Node: Go to definition53142
-Node: Local Git55282
-Node: Pull requests and commits56381
-Node: Serving and saving source57687
-Node: Site rules58222
-Node: Site rules in the configuration58473
-Node: Cache and offline60219
-Node: Wayback fallback61420
-Node: Command line and agents62016
-Node: Dumping pages62338
-Node: Narrowing and paging output64200
-Node: Forms and controls65459
-Node: JSON output67093
-Node: Batches and the warm daemon68879
-Node: Exit codes70666
-Node: Agent practice71639
-Node: Configuration72644
-Node: File and precedence72863
-Node: Configuration tables73894
-Node: Environment variables78166
-Node: Keymaps79885
-Node: Customizing keys80056
-Node: Migrating from the old keys81822
-Node: Key index82456
-Node: Emacs integration89288
-Node: Concept index91362
+Node: Overview939
+Node: Installing3040
+Node: Requirements3277
+Node: Packages and building4724
+Node: Installing the manuals6391
+Node: Shell completion7906
+Node: Running as root8445
+Node: Getting started9079
+Node: Opening pages and files10860
+Node: The open prompt11138
+Node: Path completion12279
+Node: File search12835
+Node: External finder13623
+Node: Loading and timing14467
+Node: Reading and navigation15293
+Node: Moving through a page15627
+Node: Reader and page view16406
+Node: Reading width17314
+Node: Page information17941
+Node: Multi-page articles18416
+Node: Live updates18956
+Node: Images and colors19479
+Node: Links and following20887
+Node: Tabs22394
+Node: History23742
+Node: History and resume position23981
+Node: Bookmarks25122
+Node: The start page25525
+Node: Private mode26080
+Node: Tour and read later26766
+Node: Search27823
+Node: Visual mode and copying29212
+Node: Export and capture31043
+Node: Org export31255
+Node: Org capture32653
+Node: Obsidian and Notion34164
+Node: Feeds37434
+Node: Forms38727
+Node: Page forms39007
+Node: Password managers39752
+Node: HTTP authentication41337
+Node: Single sign-on42329
+Node: Sessions and visible browsers45000
+Node: Documents46759
+Node: Markdown and Org46959
+Node: Man pages48111
+Node: PDFs48938
+Node: EPUBs49922
+Node: Images50570
+Node: Diffs and patches51264
+Node: Source52181
+Node: Source files52447
+Node: Go to definition53735
+Node: Local Git55875
+Node: Pull requests and commits56974
+Node: Serving and saving source58280
+Node: Site rules58815
+Node: Site rules in the configuration59066
+Node: Cache and offline60812
+Node: Wayback fallback62013
+Node: Command line and agents62609
+Node: Dumping pages62931
+Node: Narrowing and paging output64793
+Node: Forms and controls66052
+Node: JSON output67686
+Node: Batches and the warm daemon69472
+Node: Exit codes71270
+Node: Agent practice72243
+Node: Configuration73248
+Node: File and precedence73467
+Node: Configuration tables74498
+Node: Environment variables78777
+Node: Keymaps80496
+Node: Customizing keys80667
+Node: Migrating from the old keys82433
+Node: Key index83067
+Node: Emacs integration89899
+Node: Concept index91973
 
 End Tag Table
 
