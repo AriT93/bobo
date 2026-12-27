@@ -59,6 +59,7 @@ type cell struct {
 	realm *Realm
 	fn    func(*Call) (Value, error)
 	kept  int // values kept by a function
+	data  any // of NewFunctionFor
 
 	// value is the wrapper, borrowed. handle is the object to reference to
 	// keep the cell alive.
@@ -99,7 +100,7 @@ func (c *cell) drop() {
 	for _, s := range c.slots {
 		s.dead = true
 	}
-	c.held, c.edges, c.slots, c.refs, c.cache, c.obj, c.fn = nil, nil, nil, nil, nil, nil, nil
+	c.held, c.edges, c.slots, c.refs, c.cache, c.obj, c.fn, c.data = nil, nil, nil, nil, nil, nil, nil, nil
 }
 
 // attach makes v the JavaScript object of c. The object's opaque value is the

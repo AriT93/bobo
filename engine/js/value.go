@@ -376,6 +376,9 @@ func (rl *Realm) DetachArrayBuffer(v Value) error {
 	if rl.r.BufferKind(v) != "ArrayBuffer" {
 		return TypeErrorf("not an ArrayBuffer")
 	}
+	if rl.r.IsExternalBuffer(v) {
+		return TypeErrorf("the buffer cannot be detached")
+	}
 	q.XJS_DetachArrayBuffer(rl.r.tls, rl.use(), rl.r.raw(v))
 	return nil
 }

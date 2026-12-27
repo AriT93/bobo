@@ -144,7 +144,7 @@ func (rl *Realm) setup() error {
 	rl.keeper = rl.hold(k)
 	r.free(k)
 	c.handle = rl.keeper
-	return nil
+	return rl.guardTransfer()
 }
 
 // hold makes the realm own a reference to v.

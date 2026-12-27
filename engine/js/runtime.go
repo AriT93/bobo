@@ -102,6 +102,9 @@ type Runtime struct {
 	jobs      map[int32]func() error
 	jobID     int32
 
+	external   map[uintptr]any // what external buffers hold, by number
+	externalID uintptr
+
 	dropMu  sync.Mutex
 	dropped []*slot // refs that Go no longer uses
 }
@@ -166,7 +169,7 @@ func New(opt Options) (*Runtime, error) {
 		realms: map[uintptr]*Realm{}, globals: map[uintptr]*cell{},
 		wrappers: map[any]*cell{}, roots: map[*slot]struct{}{},
 		funcIDs: map[funcKey]int32{}, jobs: map[int32]func() error{},
-		rejecting: map[uintptr]*rejection{},
+		rejecting: map[uintptr]*rejection{}, external: map[uintptr]any{},
 	}
 	r.scopeID = uint64(r.id) << 40 // so no other runtime accepts its values
 	r.heap.onDue = r.pollSoon
@@ -310,7 +313,7 @@ func (r *Runtime) discard() {
 	r.dropMu.Unlock()
 	r.freeCell, r.funcIDs = nil, nil
 	r.cells, r.wrappers, r.roots, r.realms, r.globals = nil, nil, nil, nil, nil
-	r.scopes, r.funcs, r.jobs, r.rejected = nil, nil, nil, nil
+	r.scopes, r.funcs, r.jobs, r.rejected, r.external = nil, nil, nil, nil, nil
 }
 
 // check panics unless the runtime may run engine code now.

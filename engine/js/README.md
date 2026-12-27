@@ -96,6 +96,26 @@ pinned. The spike let QuickJS start collections. Here the runtime does, since it
 must add the edges first. The C allocator callback notices that the heap has
 grown and makes the engine poll at its next call or loop, where it is safe.
 
+## Memory of the host
+
+`NewArrayBuffer` and `Bytes` copy. `NewExternalBuffer` makes an ArrayBuffer over
+memory that the host owns, such as the linear memory of a WebAssembly instance.
+
+- The runtime holds the `keep` value of the buffer until it is detached or
+  collected or the runtime closes. The host must not unmap the memory while
+  anything holds `keep`, or its scripts use freed memory.
+- The host ends the use with `DetachExternalBuffer`, for example before the
+  memory moves. Views have length zero after that.
+- Scripts cannot detach such a buffer: `transfer` throws a TypeError, as the
+  detach key of the ECMAScript Standard asks for. The realm's own
+  `transfer` methods are host functions for this reason.
+- The memory must not be in Go's heap. The translated engine turns integers into
+  pointers, which the checks of `go build -race` do not allow for Go memory.
+
+`NewFunctionFor` attaches a Go value to a function, and `FunctionData` reads it.
+`Contain` is for host functions that call scripts through foreign code that
+recovers panics. It keeps such code from hiding a failure of the engine.
+
 ## Realms
 
 `NewRealm` makes a global environment. `SetGlobal` makes its global object the
