@@ -114,6 +114,9 @@ func (p *parser) cloneFormatting(n *Node) *Node {
 }
 func (p *Parser) Document() *dom.Document { return p.doc }
 func (p *Parser) Script() *dom.Element    { return p.script }
+
+// Current is the element that the parser is in. Its content is not complete.
+func (p *Parser) Current() *dom.Node { return p.oe.top() }
 func (p *Parser) Feed(chunk []byte) (Status, error) {
 	if p.eof || p.done {
 		return Done, dom.InvalidStateError

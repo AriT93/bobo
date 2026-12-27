@@ -47,11 +47,40 @@ html, err := p.Serialize(false)
 ## Layout
 
 `Layout` in `layout.go` is all that depends on styles and boxes:
-`getComputedStyle`, `innerText`, sizes, scrolling, `elementFromPoint` and
-`IntersectionObserver`. `Options.Layout` makes one for the document of the
-window. Without it an element has no size, is visible, has the styles of its
-`style` attribute, and `innerText` is `textContent`. Its methods are those of
-`layout.View` but for the type of a rectangle.
+`getComputedStyle`, `innerText`, sizes, scrolling, `elementFromPoint`, media
+queries and `IntersectionObserver`. `Options.Layout` makes one for the document
+of the window, and `Rendered` in `render.go` gives that of `engine/layout`.
+Without it an element has no size, is visible, has the styles of its `style`
+attribute, and `innerText` is `textContent`.
+
+A layout stops with the task of the script that asks. A page that is too much
+work to lay out gets the answers of a page without layout and one warning.
+
+## Style sheets
+
+`sheets.go` loads the sheets of `style` and `link` elements and their imports,
+and tells the layout which apply. The rules are those of the HTML Standard:
+
+- A sheet needs a status of success and the type `text/css`. In quirks mode a
+  sheet of the same origin may have another type.
+- Scripts after a sheet that the parser found wait for it, unless its media do
+  not match. So does the load event, for every sheet.
+- A sheet and its imports have 10 s. Then the element gets `error`, and scripts
+  go on.
+- Of the sheets with a title, the set of the first applies. Alternate sheets are
+  loaded and disabled. The `disabled` attribute of a link stops its load.
+- `rel=preload` and `modulepreload` fetch nothing. They get `load` at once,
+  because many pages turn such a link into a style sheet then.
+
+## Images
+
+Images are not downloaded, since a terminal browser shows few of them and can
+ask for those. An `img` with an address that the policy allows gets `load`, is
+`complete`, and says that its natural size is that of its `width` and `height`
+attributes, or 1 by 1. Pages that wait for images or load them late go on
+that way. An `img` with a bad address gets `error`. The layout uses the
+attributes and `aspect-ratio` for the size. A page that measures images without
+these attributes gets wrong numbers.
 
 ## Limits
 
@@ -62,6 +91,10 @@ window. Without it an element has no size, is visible, has the styles of its
 | `document.write` inside each other | 21 |
 | a script file | 16 MiB |
 | modules | 5000 |
+| a style sheet | 8 MiB, 10 s with its imports |
+| style sheets of a document | 1000 requests, 32 MiB |
+| imports | 64 for a sheet, 8 deep |
+| media query lists with listeners | 10,000 |
 | a storage area | 5 MiB |
 
 Trees and parsers use no recursion. Nodes count toward the memory limit of the
@@ -77,7 +110,8 @@ response for requests, whatever happens here. It does not know `meta` policies.
 ## Gaps
 
 - No frames: an `iframe` has no window and does not load. `window.open` returns
-  null. Style sheets and images do not load either and have no `sheet` or events.
+  null.
+- The policy for `style` attributes (`style-src-attr`) is not applied.
 - No `XMLHttpRequest`, `Headers`, `Request`, `FormData`, `Blob`, `FileReader`,
   `MessageChannel`, `WebSocket`, workers, or `Intl`.
 - `fetch` and `console` come from `engine/content`, which has a reduced form.

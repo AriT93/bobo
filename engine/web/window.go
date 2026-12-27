@@ -44,6 +44,7 @@ type Window struct {
 	history   *history
 	navigator *navigator
 	screen    *screen
+	sheets    *sheets
 	queries   []*mediaQuery // with listeners
 	resized   bool
 	layout    struct {
@@ -321,6 +322,7 @@ func (w *Window) CancelAnimationFrame(id uint32) error { delete(w.frames, id); r
 
 // render is "update the rendering".
 func (w *Window) render(time.Time) error {
+	w.flushSheets()
 	if w.resized {
 		w.resized = false
 		w.fire(&w.own, "resize", false, false)

@@ -23,6 +23,8 @@ type Layout interface {
 	// Environment is what media queries see, with the size of the viewport.
 	Environment() sheet.Environment
 	SetViewport(w, h float64)
+	// SheetsChanged tells that LayoutContext.Sheets has another answer.
+	SheetsChanged()
 	// ResolvedValue is what getComputedStyle has for a longhand, a shorthand or
 	// a custom property. The pseudo-element may be "".
 	ResolvedValue(el *dom.Node, pseudo, name string) (string, error)
@@ -51,6 +53,8 @@ type LayoutContext struct {
 	// Check gives an error when the script that asks has to stop.
 	Check func() error
 	Warn  func(text string)
+	// Sheets lists the style sheets that apply.
+	Sheets func() []layout.Sheet
 }
 
 // Rect is a rectangle.
@@ -73,6 +77,7 @@ func (noLayout) Environment() sheet.Environment {
 	return env
 }
 func (noLayout) SetViewport(w, h float64) {}
+func (noLayout) SheetsChanged()           {}
 func (l noLayout) ResolvedValue(el *dom.Node, pseudo, name string) (string, error) {
 	if pseudo != "" {
 		return "", nil
@@ -108,10 +113,11 @@ func (noLayout) Intersection(*dom.Node) (Rect, float64, bool, error) { return Re
 
 // view returns the layout of the document.
 func (w *Window) view() Layout {
+	w.flushSheets()
 	if w.layout.of != w.doc.n {
 		w.layout.of, w.layout.Layout = w.doc.n, noLayout{w}
 		if f := w.page.opt.Layout; f != nil {
-			w.layout.Layout = f(LayoutContext{Document: w.doc.n, Check: w.interrupted, Warn: func(s string) { w.host.Console("warn", s) }})
+			w.layout.Layout = f(LayoutContext{Document: w.doc.n, Check: w.interrupted, Sheets: w.styleSheets, Warn: func(s string) { w.host.Console("warn", s) }})
 		}
 	}
 	return w.layout

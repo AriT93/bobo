@@ -17,6 +17,10 @@ type Info struct {
 	View  Target
 	Hooks Hooks
 
+	// Watchers hear of every change that counts for Version, at once and before
+	// any hook. They must not change the tree.
+	Watchers []func(Change)
+
 	// ids and names index the elements in the tree by id and by name attribute,
 	// without order.
 	ids, names map[string][]*Node
@@ -48,6 +52,29 @@ type Hooks struct {
 	Adopted func(n *Node, from *Document)
 	// Activation returns what a click on n does, or nil.
 	Activation func(n *Node) Activation
+}
+
+// ChangeKind is what a Change is about.
+type ChangeKind uint8
+
+const (
+	// ChangedState is a call of Changed: something about the node that is not in
+	// the tree, such as the value of a control.
+	ChangedState     ChangeKind = iota
+	ChangedText                 // the data of a character data node
+	ChangedAttribute            // Name, Namespace and Old
+	ChangedShadow               // the element got a shadow tree
+	Inserted                    // Child is now in Node
+	Removed                     // Child was in Node, before Next
+)
+
+// Change is one change of a tree.
+type Change struct {
+	Kind            ChangeKind
+	Node            *Node
+	Child, Next     *Node
+	Namespace, Name string
+	Old             *string // nil if the attribute was not there
 }
 
 func newInfo() *Info { return &Info{URL: "about:blank", ContentType: "text/html", Encoding: "UTF-8"} }

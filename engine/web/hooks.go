@@ -29,7 +29,12 @@ func (w *Window) hook(d *dom.Document) {
 		Adopted: func(n *dom.Node, from *dom.Document) {
 			if from == nil || from.Info == nil || from.Info.Host == nil {
 				w.created(n) // by a parser
-			} else if b, ok := n.Wrapper.(based); ok && b.base().ce != nil {
+				return
+			}
+			if n.Is(atom.Img) {
+				w.loadImage(n)
+			}
+			if b, ok := n.Wrapper.(based); ok && b.base().ce != nil {
 				w.callback(b.base(), "adoptedCallback", w.obj(from), w.obj(n.Document()))
 			}
 		},
@@ -38,10 +43,10 @@ func (w *Window) hook(d *dom.Document) {
 }
 
 func (w *Window) watch(n *dom.Node) bool {
-	if n.NamespaceURI == dom.HTML && (n.DataAtom == atom.Script || n.DataAtom == atom.Meta || strings.Contains(n.Data, "-") || n.HasAttributeNS("", "is")) {
+	if n.NamespaceURI == dom.HTML && (n.DataAtom == atom.Script || n.DataAtom == atom.Meta || n.DataAtom == atom.Style || n.DataAtom == atom.Link || strings.Contains(n.Data, "-") || n.HasAttributeNS("", "is")) {
 		return true
 	}
-	if n.NamespaceURI == dom.SVG && n.Data == "script" {
+	if n.NamespaceURI == dom.SVG && (n.Data == "script" || n.Data == "style") {
 		return true
 	}
 	b, ok := n.Wrapper.(based)
@@ -60,6 +65,9 @@ func (w *Window) connected(list []*dom.Node) {
 		case n.Is(atom.Meta):
 			w.metaPolicy(n)
 			continue
+		case isSheetOwner(n):
+			w.ownSheet(n)
+			continue
 		}
 		if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.def != nil {
 			w.callback(b.base(), "connectedCallback")
@@ -71,6 +79,9 @@ func (w *Window) connected(list []*dom.Node) {
 
 func (w *Window) disconnected(list []*dom.Node) {
 	for _, n := range list {
+		if w.sheets.owners[n] {
+			w.disownSheet(n)
+		}
 		if b, ok := n.Wrapper.(based); ok {
 			w.callback(b.base(), "disconnectedCallback")
 		}
@@ -79,6 +90,9 @@ func (w *Window) disconnected(list []*dom.Node) {
 
 func (w *Window) moved(list []*dom.Node) {
 	for _, n := range list {
+		if w.sheets.owners[n] {
+			w.sheetsChanged() // the order is another one
+		}
 		b, ok := n.Wrapper.(based)
 		if !ok || b.base().ce == nil || b.base().ce.def == nil {
 			continue
@@ -102,6 +116,10 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 	switch {
 	case len(name) > 2 && name[:2] == "on":
 		w.attributeHandler(n, name[2:], value)
+	case isSheetOwner(n):
+		w.sheetAttribute(n, name, value)
+	case n.Is(atom.Img) && (name == "src" || name == "srcset"):
+		w.loadImage(n)
 	case name == "src" && old == nil && n.Is(atom.Script) && !w.parsing:
 		w.prepare(n, nil)
 	}
@@ -109,6 +127,9 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 
 // created looks at the attributes of an element that came with some.
 func (w *Window) created(n *dom.Node) {
+	if n.Is(atom.Img) {
+		w.loadImage(n)
+	}
 	for i := range n.Attributes {
 		if a := &n.Attributes[i]; a.Namespace == "" && len(a.Key) > 2 && a.Key[:2] == "on" {
 			w.attributeHandler(n, a.Key[2:], &a.Val)
@@ -161,7 +182,11 @@ func (w *Window) inlineAllowed(directive string, n *dom.Node, source string) boo
 	if w.policies().Inline(directive, nonce, js.USVString(source)) {
 		return true
 	}
-	w.host.Console("error", "the content security policy forbids an inline script")
+	what := "script"
+	if directive == "style-src-elem" {
+		what = "style sheet"
+	}
+	w.host.Console("error", "the content security policy forbids an inline "+what)
 	return false
 }
 

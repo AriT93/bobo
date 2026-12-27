@@ -16,15 +16,19 @@ import (
 // members of two interfaces clash, the types below embed it.
 type node struct {
 	target
-	n      *dom.Node
-	tokens map[string]*tokenList
-	css    *style
-	form   *control      // state of a form control or a dialog
-	ce     *elementState // of a custom element
-	nonce  *string
+	n       *dom.Node
+	tokens  map[string]*tokenList
+	css     *style
+	form    *control      // state of a form control or a dialog
+	ce      *elementState // of a custom element
+	nonce   *string
+	sheet   *styleSheet // of a style or link element
+	loading *sheetLoad  // that is not done
+	image   *image
 	// forceAsync is for scripts that no parser made. clicking is on during
-	// click(). off is the disabled property of a style element.
-	forceAsync, clicking, off bool
+	// click(). enabled is for a link that once had the disabled attribute, and
+	// parsed for a style element that the parser made.
+	forceAsync, clicking, enabled, parsed bool
 }
 
 type noder interface{ dom() *dom.Node }

@@ -48,6 +48,8 @@ func serve(t *testing.T, header http.Header, files map[string]string) *httptest.
 		switch {
 		case strings.HasSuffix(r.URL.Path, ".js"):
 			w.Header().Set("Content-Type", "text/javascript")
+		case strings.HasSuffix(r.URL.Path, ".css"):
+			w.Header().Set("Content-Type", "text/css")
 		case strings.HasSuffix(r.URL.Path, ".json"):
 			w.Header().Set("Content-Type", "application/json")
 		default:
@@ -57,6 +59,26 @@ func serve(t *testing.T, header http.Header, files map[string]string) *httptest.
 	}))
 	t.Cleanup(s.Close)
 	return s
+}
+
+// TestStyleSheets checks that sheets arrive, those of other origins included,
+// and that nothing but a sheet does.
+func TestStyleSheets(t *testing.T) {
+	other := serve(t, nil, map[string]string{"/o.css": `#a{height:7px}`, "/data.json": `#a{height:9px}`, "/page": `#a{height:9px}`})
+	files := map[string]string{
+		"/": `<!DOCTYPE html><link rel=stylesheet href=a.css><link rel=stylesheet href="` + other.URL + `/o.css">
+<link rel=stylesheet href="` + other.URL + `/data.json"><link rel=stylesheet href="` + other.URL + `/page"><div id=a></div><script>var size = [a.offsetWidth, a.offsetHeight].join()</script>`,
+		"/a.css": `@import "b.css";`, "/b.css": `#a{width:5px}`,
+	}
+	for policy, size := range map[string]string{"": "5,7", "style-src " + other.URL: "1264,7"} {
+		s := serve(t, http.Header{"Content-Security-Policy": {policy}}, files)
+		b, r := newBroker(t, "content", Limits{})
+		p := open(t, b, s.URL+"/")
+		settle(t, p, time.Minute)
+		if want(t, p, `size`, size); t.Failed() {
+			t.Error(r.text())
+		}
+	}
 }
 
 func TestLoad(t *testing.T) {

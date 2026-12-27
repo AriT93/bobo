@@ -162,6 +162,7 @@ func (w *Window) setDocument(d *dom.Document) error {
 	d.Info.View = &w.own
 	w.hook(d)
 	w.doc = w.obj(d).(*document)
+	w.resetSheets()
 	if _, err := binding.Classes.Wrap(w.rl, w.doc); err != nil {
 		return err
 	}

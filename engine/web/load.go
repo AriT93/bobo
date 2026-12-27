@@ -156,7 +156,7 @@ func (w *Window) newLoader(d *document, markup bool) *docLoader {
 			w.cancel()
 		}
 		w.ctx, w.cancel = context.WithCancel(context.Background())
-		w.load, w.ordered, w.delays = l, nil, 0
+		w.load, w.ordered, w.delays, w.sheets.preferred = l, nil, 0, ""
 	}
 	return l
 }
@@ -219,6 +219,9 @@ func (l *docLoader) pump() error {
 
 // after deals with what stopped the parser.
 func (l *docLoader) after(status html.Status) {
+	if l.d.inWindow() {
+		l.w.flushSheets()
+	}
 	switch status {
 	case html.Paused:
 		l.stopped(l.p.Script())
@@ -250,7 +253,7 @@ func (l *docLoader) during(f func()) {
 // unblock runs the script that the parser waits for. Another may follow.
 func (l *docLoader) unblock() {
 	s := l.blocked
-	if s == nil || !s.ready || l.nesting > 0 || l.gone {
+	if s == nil || !s.ready || l.nesting > 0 || l.gone || l.w.sheets.blocking > 0 {
 		return
 	}
 	l.blocked = nil
@@ -272,6 +275,7 @@ func (l *docLoader) parsed() {
 		return
 	}
 	l.stage = deferring
+	l.w.flushSheets()
 	l.advance()
 }
 
@@ -291,7 +295,7 @@ func (l *docLoader) advance() {
 	if l.stage == deferring {
 		for len(l.deferred) > 0 {
 			s := l.deferred[0]
-			if !s.ready {
+			if !s.ready || w.sheets.blocking > 0 {
 				return
 			}
 			if w.rt.Interrupted() {

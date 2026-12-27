@@ -183,7 +183,7 @@ type FetchParams struct {
 	Redirect       string      `json:"redirect,omitempty"`
 	ReferrerPolicy string      `json:"referrer_policy,omitempty"`
 	Integrity      string      `json:"integrity,omitempty"`
-	// Destination is "script" or "json" for a script element or a module.
+	// Destination is "script", "json" or "style", for elements and imports.
 	Destination    string `json:"destination,omitempty"`
 	Nonce          string `json:"nonce,omitempty"`
 	ParserInserted bool   `json:"parser_inserted,omitempty"`

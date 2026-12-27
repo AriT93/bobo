@@ -44,6 +44,9 @@ func (h *host) Fetch(ctx context.Context, r Request) (*Response, error) {
 	if strings.HasSuffix(r.URL, ".json") {
 		kind = "application/json"
 	}
+	if strings.HasSuffix(r.URL, ".css") {
+		kind = "text/css"
+	}
 	return &Response{URL: r.URL, ContentType: kind, Status: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 }
 func (h *host) Cookie() string        { return h.jar }

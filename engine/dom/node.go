@@ -258,7 +258,7 @@ func (n *Node) AttachShadow(mode string) (*ShadowRoot, error) {
 	root.Host = n
 	root.ShadowMode = mode
 	n.Shadow = root
-	n.invalidate()
+	n.invalidate(Change{Kind: ChangedShadow})
 	return root, nil
 }
 
@@ -357,10 +357,16 @@ func (n *Node) Version() uint64 {
 	return 0
 }
 
-func (n *Node) invalidate() {
+func (n *Node) invalidate(c Change) {
 	n.childVersion++
 	if d := n.Document(); d != nil {
 		d.version++
+		if d.Info != nil {
+			c.Node = n
+			for _, f := range d.Info.Watchers {
+				f(c)
+			}
+		}
 	}
 }
 
@@ -520,7 +526,9 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 		}
 		prev = c
 	}
-	n.invalidate()
+	for _, c := range nodes {
+		n.invalidate(Change{Kind: Inserted, Child: c})
+	}
 	record := MutationRecord{Type: ChildList, Added: nodes, Removed: removed, NextSibling: before}
 	if len(nodes) > 0 {
 		record.PreviousSibling = nodes[0].PrevSibling
@@ -578,7 +586,7 @@ func (n *Node) unlink(c *Node) {
 	c.treeRoot = weak.Pointer[Node]{}
 	c.NextSibling = nil
 	c.PrevSibling = nil
-	n.invalidate()
+	n.invalidate(Change{Kind: Removed, Child: c, Next: next})
 	connect(n, []*Node{c}, false)
 }
 func (n *Node) AdoptNode(c *Node) error {
@@ -748,7 +756,9 @@ func (n *Node) ReplaceAll(c *Node) error {
 		n.LastChild = v
 	}
 	if len(removed)+len(added) > 0 {
-		n.invalidate()
+		for _, c := range added {
+			n.invalidate(Change{Kind: Inserted, Child: c})
+		}
 		n.queue(MutationRecord{Type: ChildList, Added: added, Removed: removed})
 	}
 	n.added(added)

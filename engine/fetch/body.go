@@ -206,8 +206,8 @@ func (c *Client) finish(ctx context.Context, r *Request, res *Response) (*Respon
 			res.Body.Close()
 			return nil, ErrIntegrity
 		}
-		if r.ScriptBody {
-			return opaqueScript(res)
+		if r.OpaqueBody {
+			return opaqueBody(res, r.Destination == "style")
 		}
 		res.Body.Close()
 		return hidden(Opaque), nil
@@ -237,13 +237,17 @@ func (c *Client) finish(ctx context.Context, r *Request, res *Response) (*Respon
 	return res, nil
 }
 
-// opaqueScript lets the body of a script from elsewhere through.
-func opaqueScript(res *Response) (*Response, error) {
+// opaqueBody lets the body of a script or a style sheet from elsewhere through.
+func opaqueBody(res *Response, style bool) (*Response, error) {
 	m := res.MIME
 	if m == "" {
 		m = mediaType(res.Header.Get("Content-Type"))
 	}
-	if !javascript(m) {
+	if style && m != "text/css" {
+		res.Body.Close()
+		return nil, ErrBlocked
+	}
+	if !style && !javascript(m) {
 		for _, no := range []string{"html", "json", "xml", "pdf", "zip", "gzip", "multipart", "protobuf", "msword", "octet-stream"} {
 			if strings.Contains(m, no) {
 				res.Body.Close()

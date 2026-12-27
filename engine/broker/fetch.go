@@ -173,7 +173,7 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, error) {
 	if !slices.Contains([]string{"", "cors", "same-origin", "no-cors"}, a.Mode) {
 		return fetch.Request{}, ipc.Violationf("fetch with the mode %.40q", a.Mode)
 	}
-	if !slices.Contains([]string{"", "script", "json"}, a.Destination) {
+	if !slices.Contains([]string{"", "script", "json", "style"}, a.Destination) {
 		return fetch.Request{}, ipc.Violationf("fetch for %.40q", a.Destination)
 	}
 	u, err := url.Parse(a.URL, p.url)
@@ -184,7 +184,7 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, error) {
 		URL: u, Method: a.Method, Header: map[string][]string{},
 		Mode: fetch.Mode(a.Mode), Credentials: fetch.Credentials(a.Credentials), Cache: fetch.CacheMode(a.Cache),
 		Redirect: fetch.Redirect(a.Redirect), ReferrerPolicy: fetch.ReferrerPolicy(a.ReferrerPolicy), Integrity: a.Integrity,
-		Initiator: "fetch", Destination: fetch.Destination(a.Destination), ScriptBody: a.Destination == "script",
+		Initiator: "fetch", Destination: fetch.Destination(a.Destination), OpaqueBody: a.Destination == "script" || a.Destination == "style",
 		Allow: func(u *url.URL, redirected bool) bool {
 			return p.policies.Allows(csp.Request{URL: u, Self: p.url, Destination: a.Destination, Nonce: a.Nonce,
 				ParserInserted: a.ParserInserted, Redirected: redirected})

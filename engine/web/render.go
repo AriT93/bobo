@@ -12,7 +12,7 @@ import (
 func Rendered(o layout.Options) func(LayoutContext) Layout {
 	return func(c LayoutContext) Layout {
 		o := o
-		o.URL, o.Check, o.Scripting = c.Document.Info.URL, c.Check, true
+		o.URL, o.Check, o.Scripting, o.Sheets = c.Document.Info.URL, c.Check, true, c.Sheets
 		return &view{View: layout.NewView(c.Document, o), warn: c.Warn}
 	}
 }

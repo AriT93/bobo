@@ -248,6 +248,7 @@ func (r *Range) Intersects(n *Node) bool {
 // slot assignment.
 func (n *Node) AssignSlot(nodes []*Node) {
 	if root := n.Root(); root.Type == ShadowRootNode {
+		defer root.Host.invalidate(Change{Kind: ChangedShadow})
 		for c := root.Host.FirstChild; c != nil; c = c.NextSibling {
 			if c.Slotted.Value() == n {
 				c.Slotted = weak.Pointer[Node]{}

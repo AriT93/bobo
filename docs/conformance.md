@@ -109,7 +109,7 @@ the harness was content.
 
 - A test that waits for something that cannot come any more is told so at once.
 - Files for Python do not run, and `pipe` has `header`, `status` and `trickle`.
-- There are no frames, no layout and no `testdriver`. Tests that need them fail.
+- There are no frames and no `testdriver`. Pages have a layout of 800 by 600. Tests that need them fail.
   When a file stops early for that, the subtests it did not reach are not in the
   total.
 - Left out are `NodeList-static-length-getter-tampered`, which makes 50 million

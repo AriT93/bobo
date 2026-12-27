@@ -43,6 +43,10 @@ type Options struct {
 	// It must not block: return false for a sheet that has not arrived, and
 	// call SheetsChanged when it has. Without it only style elements count.
 	Load sheet.Fetch
+	// Sheets lists the author sheets that apply, in order. With it the view looks
+	// at no style and link elements and does not use Load. Call SheetsChanged
+	// when the answer changes.
+	Sheets func() []Sheet
 	// ImageSize returns the natural size of an img, video or image input, in
 	// CSS pixels.
 	ImageSize func(el *dom.Node) (w, h float64, ok bool)
@@ -64,7 +68,7 @@ type View struct {
 	engine *style.Engine
 	quirks bool
 	// sheets are the author sheets the engine has, in order.
-	sheets []sheetRef
+	sheets []Sheet
 	parsed map[sheetKey]*sheet.Sheet
 	// disabled holds the CSSOM disabled flags set by SetSheetDisabled.
 	disabled map[*dom.Node]bool
@@ -80,10 +84,11 @@ type View struct {
 	hits               []target
 }
 
-type sheetRef struct {
-	s     *sheet.Sheet
-	host  *dom.Node
-	media string
+// Sheet is a style sheet of a document. Host is set for one in a shadow tree.
+type Sheet struct {
+	*sheet.Sheet
+	Host  *dom.Node
+	Media string
 }
 
 type sheetKey struct{ url, text string }
@@ -160,8 +165,10 @@ func (v *View) Invalidate() { v.dirty = true }
 // SheetsChanged makes the view read every style sheet again. Call it when a
 // sheet that Load did not have arrives, or a sheet changes.
 func (v *View) SheetsChanged() {
-	clear(v.parsed)
-	v.sheets, v.engine = nil, nil
+	if v.opts.Sheets == nil {
+		clear(v.parsed)
+		v.sheets, v.engine = nil, nil
+	}
 	v.sheetsDirty, v.dirty = true, true
 }
 
@@ -200,14 +207,19 @@ func (v *View) sync() {
 		v.sheets = nil
 		v.sheetsDirty = true
 	}
-	refs := v.collect()
+	refs := v.sheets
+	if v.opts.Sheets == nil {
+		refs = v.collect()
+	} else if v.sheetsDirty {
+		refs = v.opts.Sheets()
+	}
 	if v.sheetsDirty || !slices.Equal(refs, v.sheets) {
 		v.engine.ClearSheets()
 		for _, r := range refs {
-			if r.host != nil {
-				v.engine.AddSheet(r.s, style.Author, r.host, r.media)
+			if r.Host != nil {
+				v.engine.AddSheet(r.Sheet, style.Author, r.Host, r.Media)
 			} else {
-				v.engine.AddSheet(r.s, style.Author, nil, r.media)
+				v.engine.AddSheet(r.Sheet, style.Author, nil, r.Media)
 			}
 		}
 		v.sheets, v.sheetsDirty = refs, false
@@ -222,8 +234,8 @@ const maxSheetBytes = 32 << 20
 
 // collect returns the document's style sheets in tree order, shadow trees
 // included (HTML §4.2.4 and §4.2.6, CSSOM §6.2).
-func (v *View) collect() []sheetRef {
-	var out []sheetRef
+func (v *View) collect() []Sheet {
+	var out []Sheet
 	used := 0
 	preferred := ""
 	stack := []*dom.Node{v.doc}
@@ -304,7 +316,7 @@ func (v *View) collect() []sheetRef {
 			v.parsed[key] = s
 		}
 		media, _ := n.GetAttribute("media")
-		out = append(out, sheetRef{s, host, media})
+		out = append(out, Sheet{s, host, media})
 	}
 	return out
 }

@@ -70,8 +70,10 @@ func (*fakeLayout) Environment() sheet.Environment {
 func (*fakeLayout) ResolvedValue(el *dom.Node, pseudo, name string) (string, error) {
 	return el.Data + pseudo + " " + name, nil
 }
-func (*fakeLayout) BoundingClientRect(*dom.Node) (Rect, error)          { return Rect{1, 2, 3, 4}, nil }
-func (*fakeLayout) OffsetRect(*dom.Node) (Rect, error)                  { return Rect{5, 6, 7.6, 8}, nil }
+func (*fakeLayout) BoundingClientRect(*dom.Node) (Rect, error) {
+	return Rect{X: 1, Y: 2, W: 3, H: 4}, nil
+}
+func (*fakeLayout) OffsetRect(*dom.Node) (Rect, error)                  { return Rect{X: 5, Y: 6, W: 7.6, H: 8}, nil }
 func (*fakeLayout) InnerText(*dom.Node) (string, error)                 { return "text", nil }
 func (l *fakeLayout) Scroll() (x, y float64)                            { return l.x, l.y }
 func (l *fakeLayout) ScrollTo(x, y float64)                             { l.x, l.y = x, y }

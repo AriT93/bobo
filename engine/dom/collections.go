@@ -157,7 +157,13 @@ func (n *Node) LiveList(f func() []*Node) *NodeList {
 }
 
 // Changed tells live lists that something they depend on has changed.
-func (n *Node) Changed() { n.invalidate() }
+func (n *Node) Changed() {
+	if n.characterData() {
+		n.invalidate(Change{Kind: ChangedText})
+	} else {
+		n.invalidate(Change{Kind: ChangedState})
+	}
+}
 
 // Nodes returns the items.
 func (l *NodeList) Nodes() []*Node {
