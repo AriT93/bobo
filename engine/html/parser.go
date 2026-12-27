@@ -36,7 +36,18 @@ type Parser struct {
 	eof, done bool
 	charset   encoding.Sniffed
 	restart   *encoding.Encoding
+	change    func(*encoding.Encoding) bool
 }
+
+// SetCharset tells how the input was decoded. While that is tentative, a meta
+// element can name another encoding. change hears of it, and parsing stops if
+// it returns true, to start again. See Restart.
+func (p *Parser) SetCharset(is encoding.Sniffed, change func(*encoding.Encoding) bool) {
+	p.charset, p.change = is, change
+}
+
+// Restart is the encoding to start again with, or nil.
+func (p *Parser) Restart() *encoding.Encoding { return p.restart }
 
 func NewParser(opts Options) *Parser {
 	if opts.Document == nil {

@@ -254,3 +254,23 @@ s.setAttribute("nonce", "x"); log(s.nonce, s.getAttribute("nonce"))</script>`
 		t.Errorf("%q", got)
 	}
 }
+
+// A meta element after the first 1024 bytes still says how to read a document,
+// unless a script has run.
+func TestLateCharset(t *testing.T) {
+	pad := "<!--" + strings.Repeat("x", 2000) + "-->"
+	const show = `<script>log(document.characterSet, document.title, document.body.textContent.trim().slice(0, 2), document.querySelectorAll("meta").length)</script>`
+	for _, c := range []struct{ src, want string }{
+		// All ASCII before the meta: the rest is read another way.
+		{pad + `<meta charset=utf-8><title>é</title><body>é` + show, "UTF-8 é él 1"},
+		// The title was read wrong: the document starts again.
+		{`<title>é</title>` + pad + `<meta charset=utf-8><body>é` + show, "UTF-8 é él 1"},
+		// A script ran, so what was read stays.
+		{`<title>é</title><script></script>` + pad + `<meta charset=utf-8><body>é` + show, "windows-1252 Ã© Ã© 1"},
+	} {
+		p := open(t, nil, c.src, options_{kind: "text/html"}).settle()
+		if got := p.h.take(); got != c.want {
+			t.Errorf("%q, want %q", got, c.want)
+		}
+	}
+}
