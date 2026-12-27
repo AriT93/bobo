@@ -196,3 +196,27 @@ func TestContain(t *testing.T) {
 		t.Errorf("Do gave %v, went on %v", err, after)
 	}
 }
+
+func TestRealmCache(t *testing.T) {
+	p := newPage(t, Options{})
+	do(t, p.Runtime, func() error {
+		v, err := p.rl.Eval("", `({a: 1})`)
+		if err != nil {
+			return err
+		}
+		p.rl.SetCached("x", v)
+		p.rl.SetCached("x", v)
+		return nil
+	})
+	do(t, p.Runtime, func() error {
+		p.Collect()
+		v, err := p.rl.Get(p.rl.Cached("x"), "a")
+		if n, _ := v.Float(); err != nil || n != 1 {
+			t.Errorf("got %v, %v", n, err)
+		}
+		if !p.rl.Cached("y").IsUndefined() {
+			t.Error("a value for an unknown key")
+		}
+		return nil
+	})
+}

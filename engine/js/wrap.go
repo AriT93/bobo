@@ -513,11 +513,29 @@ func (r *Runtime) Cached(obj any, key string) (v Value, note any) {
 // SetCached stores a value that lives as long as the wrapper of obj, and a
 // note for the host.
 func (r *Runtime) SetCached(obj any, key string, v Value, note any) {
-	x := r.raw(v)
-	c := r.wrappers[obj]
-	if c == nil {
-		return
+	if c := r.wrappers[obj]; c != nil {
+		c.setCached(key, r.raw(v), note)
 	}
+}
+
+// Cached returns a value that SetCached stored with the realm.
+func (rl *Realm) Cached(key string) Value {
+	rl.use()
+	if e, ok := rl.anchor.cache[key]; ok {
+		return rl.r.own(rl.r.dup(e.v))
+	}
+	return Undefined
+}
+
+// SetCached stores a value that lives as long as the realm. Packages prefix
+// the key with their name.
+func (rl *Realm) SetCached(key string, v Value) {
+	rl.use()
+	rl.anchor.setCached(key, rl.r.raw(v), nil)
+}
+
+func (c *cell) setCached(key string, x raw, note any) {
+	r := c.r
 	if c.cache == nil {
 		c.cache = map[string]cached{}
 	}
