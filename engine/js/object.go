@@ -348,7 +348,7 @@ func (c *Call) Receiver(class *Class) (any, error) {
 	if c.this.Ftag == q.EJS_TAG_UNDEFINED || c.this.Ftag == q.EJS_TAG_NULL {
 		w = c.Realm.anchor
 	}
-	if w == nil || w.obj == nil || !w.class.is(class) {
+	if w == nil || w.obj == nil || w.kind == outerCell || !w.class.is(class) {
 		return nil, TypeErrorf("Illegal invocation")
 	}
 	return w.obj, nil
