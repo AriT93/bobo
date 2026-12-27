@@ -321,7 +321,7 @@ func (m *Manager) begin(r Request) Result {
 		}
 	}
 	if len(m.transactions) >= MaxTransactions {
-		return failure("QuotaExceededError")
+		return Result{Blocked: true}
 	}
 	id := m.id()
 	m.transactions[id] = &transaction{connection: r.Connection, mode: r.Mode, scope: scope, db: copyDB(d), expires: time.Now().Add(MaxLifetime)}

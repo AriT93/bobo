@@ -81,3 +81,43 @@ func TestIndexedDBValues(t *testing.T) {
  eq((await trip({toJSON:1})).toJSON,1)
  `)
 }
+
+// Transactions of the same store run in the order in which they were made, and
+// any number may wait.
+func TestIndexedDBOrder(t *testing.T) {
+	runScript(t, nil, `
+ const result = r => new Promise((ok,fail)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)})
+ const make=async name=>{
+  const open=indexedDB.open(name,1)
+  open.onupgradeneeded=()=>{open.result.createObjectStore("a");open.result.createObjectStore("b")}
+  return result(open)
+ }
+ const db=await make("order"),other=await result(indexedDB.open("order"))
+ const got=[],done=[]
+ for(let i=0;i<60;i++){
+  const from=i%2?db:other
+  const w=from.transaction(i%3?["a"]:["a","b"],"readwrite")
+  w.objectStore("a").put(i,1)
+  if(i%7===3)w.abort()
+  for(const d of [db,other])done.push(result(d.transaction(["b","a"]).objectStore("a").get(1)).then(v=>got.push(v)))
+ }
+ await Promise.all(done)
+ const want=[]
+ for(let i=0,last;i<60;i++){if(i%7!==3)last=i;want.push(last,last)}
+ eq(got,want)
+
+ const many=[]
+ for(let i=0;i<50;i++)many.push(result(db.transaction("a").objectStore("a").get(1)))
+ eq((await Promise.all(many)).every(v=>v===want.at(-1)),true)
+
+ // A transaction of another store does not wait.
+ const log=[],slow=db.transaction("a","readwrite")
+ let spin=5
+ const again=()=>{if(spin--)slow.objectStore("a").get(1).onsuccess=again;else log.push("slow")}
+ again()
+ await result(db.transaction("b","readwrite").objectStore("b").put(1,1))
+ log.push("b")
+ await result(db.transaction("a").objectStore("a").get(1))
+ eq(log,["b","slow"])
+ `)
+}

@@ -363,10 +363,8 @@ IndexedDB/key_invalid.any.js: Invalid key - new RegExp()
 IndexedDB/key_invalid.any.js: Invalid key - proxy of an array
 IndexedDB/key_invalid.any.js: Invalid key - sparse array
 IndexedDB/key_invalid.any.js: Invalid key - sparse array 2
-IndexedDB/key_valid.any.js
 IndexedDB/key_valid.any.js: Valid key - "NaN"
 IndexedDB/key_valid.any.js: Valid key - "\u0000"
-IndexedDB/key_valid.any.js: Valid key - new Date()
 IndexedDB/keygenerator.any.js: Key generator vs. explicit key equal to -Infinity
 IndexedDB/keygenerator.any.js: Key generator vs. explicit key equal to Infinity
 IndexedDB/keygenerator.any.js: Key is injected into value - multi-segment path
@@ -380,11 +378,7 @@ IndexedDB/keyorder.any.js: Database readback sort - Infinity inside arrays
 IndexedDB/keyorder.any.js: Database readback sort - Test different stuff at once
 IndexedDB/keyorder.any.js: Database readback sort - float < String
 IndexedDB/keyorder.any.js: IDBKey.cmp sort - Array.length: 10,000 < Array.length: 10,001
-IndexedDB/keypath.any.js
 IndexedDB/keypath.any.js: Key path conversion: a self-referential array exhausts the stack
-IndexedDB/keypath.any.js: undefined - list with 1 field
-IndexedDB/keypath.any.js: undefined - name,type
-IndexedDB/keypath.any.js: undefined - name,type.name
 IndexedDB/nested-cloning-large-multiple.any.js: multiple requests of objects with blobs and large typed arrays
 IndexedDB/nested-cloning-large-multiple.any.js: multiple requests of objects with blobs and large typed arrays with key generator
 IndexedDB/open-request-queue.any.js
@@ -442,8 +436,6 @@ IndexedDB/transaction-lifetime.any.js: No Blocked event
 IndexedDB/transaction-relaxed-durability.any.js: Committed data can be read back out: case 3
 IndexedDB/transaction-relaxed-durability.any.js: Committed data can be read back out: case 4
 IndexedDB/transaction-relaxed-durability.any.js: Invalid durability option throws a TypeError
-IndexedDB/transaction-scheduling-mixed-scopes.any.js: Check that scope restrictions on mixed transactions are enforced.
-IndexedDB/transaction-scheduling-rw-scopes.any.js: Check that scope restrictions on read-write transactions are enforced.
 IndexedDB/transaction_bubble-and-capture.any.js: Capture and bubble
 IndexedDB/upgrade-transaction-lifecycle-backend-aborted.any.js: in the abort event handler for a transaction aborted due to an unhandled request error
 IndexedDB/upgrade-transaction-lifecycle-committed.any.js: in the complete event handler for a committed transaction
@@ -455,4 +447,3 @@ IndexedDB/value-not-exposed-in-worker.tentative.html: Reading the getAll() resul
 IndexedDB/value-not-exposed-in-worker.tentative.html: Reading the getAllRecords() IDBRecord value in a worker where RTCCertificate is not exposed throws a DataCloneError
 IndexedDB/value.any.js: Values - undefined
 IndexedDB/worker-termination-aborts-upgrade.window.js: Worker Termination Aborts a Pending Upgrade
-IndexedDB/writer-starvation.any.js: IDB read requests should not starve write requests

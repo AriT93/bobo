@@ -76,6 +76,37 @@
  }
  const write=tx=>{const t=active(tx);if(t.mode==="readonly")fail("ReadOnlyError");return t}
  const command=(t,op,extra={})=>({Op:op,Connection:t.db.id,Transaction:t.id,...extra})
+ // Transactions that use the same store of a database run in the order they were
+ // made, unless both only read. Each waits here until those before it are done.
+ // lines has the last writer of a store and the readers after it. The host only
+ // keeps the transactions of other pages apart.
+ const lines=new Map
+ const enter=(database,scope,mode,start)=>{
+  const w={start,needs:0,next:[]},writes=mode==="readwrite"
+  const own=[...scope].map(s=>`${database.length}:${database}${s}`)
+  const after=p=>{p.next.push(w);w.needs++}
+  for(const id of own){
+   let l=lines.get(id)
+   if(!l)lines.set(id,l={writer:null,readers:new Set})
+   if(l.writer)after(l.writer)
+   if(writes){
+    l.readers.forEach(after)
+    l.readers.clear();l.writer=w
+   }else l.readers.add(w)
+  }
+  if(!w.needs)start()
+  return ()=>{
+   for(const id of own){
+    const l=lines.get(id)
+    if(!l)continue
+    l.readers.delete(w)
+    if(l.writer===w)l.writer=null
+    if(!l.writer&&!l.readers.size)lines.delete(id)
+   }
+   for(const x of w.next)if(!--x.needs)x.start()
+   w.next=[]
+  }
+ }
  const drive=tx=>{
   const t=status(tx)
   if(t.busy||!t.id||t.done)return
@@ -84,6 +115,7 @@
    t.ending=true;t.busy=true
    send(command(t,t.abort?"abort":"commit"),res=>{
     t.done=true
+    t.leave?.()
     t.error=t.error??(res.Error?error(res.Error):null)
     if(t.abort||t.error){
      for(const job of t.jobs)if(job.req)finish(job.req,undefined,error("AbortError"))
@@ -205,10 +237,10 @@
    const tx=new IDBTransaction(secret,this,scope,mode),t=status(tx)
    const begin=()=>send({Op:"begin",Connection:d.id,Scope:[...scope],Mode:mode},res=>{
     if(res.Blocked){P.setTimeout(begin,20);return}
-    if(res.Error){t.done=true;t.error=error(res.Error);event(tx,"abort");d.transactions.delete(tx);return}
+    if(res.Error){t.done=true;t.leave();t.error=error(res.Error);event(tx,"abort");d.transactions.delete(tx);return}
     t.id=res.Transaction;drive(tx)
    })
-   begin()
+   t.leave=enter(d.name,scope,mode,begin)
    return tx
   }
   close(){const d=of(databases,this);d.closing=true;if(!d.transactions.size)close(d)}
