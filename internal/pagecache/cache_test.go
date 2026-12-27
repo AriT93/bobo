@@ -10,12 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
-func capture(final string, at time.Time) *browser.Page {
-	return &browser.Page{
+func capture(final string, at time.Time) *engine.Page {
+	return &engine.Page{
 		URL: final, HTML: "<p>captured text</p>", HTTPStatus: 200, FetchedAt: at, Settled: true,
 	}
 }
@@ -87,7 +88,7 @@ func TestDiffCachePreservesForgeOverview(t *testing.T) {
 	raw := "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n"
 	meta := docs.Meta{Title: "PR title", CommitIndex: -1, PR: &docs.PRMeta{Title: "PR title", State: "open"}, Commits: []docs.CommitNav{{URL: "https://github.com/o/r/pull/1/commits/abc", Label: "abc change"}}}
 	at := time.Now()
-	p.Save("https://github.com/o/r/pull/1", "", &browser.Page{URL: "https://github.com/o/r/pull/1", Title: "PR title", HTML: "<h1>PR overview</h1><p>summary</p>", HTTPStatus: 200, FetchedAt: at, Doc: docs.Info{Kind: docs.Diff, Source: raw, Meta: meta}})
+	p.Save("https://github.com/o/r/pull/1", "", &engine.Page{URL: "https://github.com/o/r/pull/1", Title: "PR title", HTML: "<h1>PR overview</h1><p>summary</p>", HTTPStatus: 200, FetchedAt: at, Doc: docs.Info{Kind: docs.Diff, Source: raw, Meta: meta}})
 	hit, err := p.Lookup("https://github.com/o/r/pull/1", "", false)
 	if err != nil || hit == nil {
 		t.Fatalf("cache lookup: %v %v", hit, err)
@@ -110,7 +111,7 @@ func TestOlderDiffCacheEntryIsMiss(t *testing.T) {
 	p := Policy{Dir: dir, MaxAge: time.Hour, MaxBytes: 1 << 20}
 	raw := "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\n"
 	pageURL := "https://github.com/o/r/pull/1"
-	p.Save(pageURL, "", &browser.Page{URL: pageURL, HTML: "<h1>old metadata</h1>", HTTPStatus: 200, FetchedAt: time.Now(), Doc: docs.Info{Kind: docs.Diff, Source: raw, Meta: docs.Meta{CommitIndex: -1}}})
+	p.Save(pageURL, "", &engine.Page{URL: pageURL, HTML: "<h1>old metadata</h1>", HTTPStatus: 200, FetchedAt: time.Now(), Doc: docs.Info{Kind: docs.Diff, Source: raw, Meta: docs.Meta{CommitIndex: -1}}})
 	path := filepath.Join(dir, pagePath(pageURL), "meta.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -224,7 +225,7 @@ func TestOlderRedirectDoesNotReplaceNewerRoute(t *testing.T) {
 func TestDocumentsCachedAsSource(t *testing.T) {
 	p := Policy{Dir: filepath.Join(t.TempDir(), "bobo"), MaxAge: time.Hour, MaxBytes: 1 << 20}
 	u := "https://docs.test/readme.md"
-	live, err := browser.ConvertSource(docs.Markdown, []byte("# Heading\n\nBody text.\n"), u)
+	live, err := pagedoc.FromSource(docs.Markdown, []byte("# Heading\n\nBody text.\n"), u)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,5 +291,40 @@ func TestConcurrentFirstSavesAllLand(t *testing.T) {
 				t.Fatalf("round %d: save of %s lost: %v %v", round, u, hit, err)
 			}
 		}
+	}
+}
+
+func TestEnginesDoNotShareSnapshots(t *testing.T) {
+	const url = "https://a.test/page"
+	p := Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxAge: time.Hour, MaxBytes: 1 << 20}
+	other := p
+	other.Engine = "other"
+	p.Save(url, "", capture(url, time.Now()))
+	chrome := p
+	chrome.Engine = "chrome" // the same engine as an empty name
+	if hit, err := chrome.Lookup(url, "", false); err != nil || hit == nil {
+		t.Fatalf("default engine: %v %v", hit, err)
+	}
+	if hit, err := other.Lookup(url, "", false); hit != nil || err != nil {
+		t.Fatalf("another engine's snapshot was used: %v %v", hit, err)
+	}
+	other.Offline = true
+	if _, err := other.Lookup(url, "", false); !errors.Is(err, ErrMiss) {
+		t.Fatalf("offline: %v", err)
+	}
+	other.Offline = false
+	other.Save(url, "", capture(url, time.Now()))
+	if hit, _ := other.Lookup(url, "", false); hit == nil {
+		t.Fatal("no hit for the engine that saved the page")
+	}
+	if hit, _ := p.Lookup(url, "", false); hit != nil {
+		t.Fatal("chrome used another engine's snapshot")
+	}
+	// A private capture still deletes the page, whichever engine saved it.
+	excluded := capture(url, time.Now())
+	excluded.CacheExcluded = true
+	p.Save(url, "", excluded)
+	if hit, _ := other.Lookup(url, "", false); hit != nil {
+		t.Fatal("excluded page still cached")
 	}
 }

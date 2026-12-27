@@ -10,15 +10,15 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/forge"
 	"github.com/AriT93/bobo/internal/procenv"
 )
 
-func forgeErrorPage(raw string, cause error) *browser.Page {
+func forgeErrorPage(raw string, cause error) *engine.Page {
 	body := "<h1>Forge page unavailable</h1><p>" + html.EscapeString(cause.Error()) + "</p><p>Press r to try the forge page in your signed-in browser.</p>"
-	return &browser.Page{URL: raw, Title: "Forge page unavailable", HTML: body, Doc: docs.Info{Kind: docs.HTML}, Settled: true}
+	return &engine.Page{URL: raw, Title: "Forge page unavailable", HTML: body, Doc: docs.Info{Kind: docs.HTML}, Settled: true}
 }
 
 func toggleForgeURL(raw string) (string, bool) {

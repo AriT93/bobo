@@ -1,0 +1,5 @@
+# Tests whose result depends on the platform. They always count as failing.
+# Say why for each one.
+
+# Rounding in the C library's sinh: passes on linux/amd64, fails on darwin/arm64.
+test/staging/sm/Math/sinh-approx.js

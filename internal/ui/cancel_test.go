@@ -6,14 +6,14 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/secrets"
 )
 
 // urlLoader serves a tiny page per URL.
 type urlLoader struct{}
 
-func (urlLoader) Load(_ context.Context, url string) (*browser.Page, error) {
+func (urlLoader) Load(_ context.Context, url string) (*engine.Page, error) {
 	return page(url, "<html><body><p>page at "+url+" with enough text to read</p></body></html>"), nil
 }
 

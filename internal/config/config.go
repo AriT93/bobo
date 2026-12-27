@@ -87,6 +87,7 @@ type Command struct {
 type General struct {
 	TerminalStatus      *bool   `toml:"terminal_status"`
 	Home                *string `toml:"home"`
+	Engine              *string `toml:"engine"`
 	Images              *string `toml:"images"`
 	Colors              *string `toml:"colors"`
 	Width               *int    `toml:"width"`

@@ -476,6 +476,9 @@ func (m Model) cmdPreviousTab() (tea.Model, tea.Cmd) {
 
 func (m Model) cmdReopenTab() (tea.Model, tea.Cmd) {
 	if len(m.closedTabs) > 0 {
+		if m.refuseTab() {
+			return m, nil
+		}
 		t := m.closedTabs[len(m.closedTabs)-1]
 		m.closedTabs = m.closedTabs[:len(m.closedTabs)-1]
 		m.saveTab()

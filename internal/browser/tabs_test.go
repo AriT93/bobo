@@ -19,7 +19,7 @@ func TestSeparateTargetsKeepIndependentPagesAndLiveChanges(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 	root := newTestBrowser(t)
-	child, err := root.NewTab(2)
+	child, err := root.newTab(2)
 	if err != nil {
 		t.Fatal(err)
 	}

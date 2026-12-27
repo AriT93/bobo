@@ -2,7 +2,6 @@ package browser
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -13,6 +12,8 @@ import (
 	cdpbrowser "github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
+
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 // Local network access lets a page reach services on this computer, such
@@ -27,46 +28,6 @@ import (
 // prompt. Chrome 158 uses loopback-network for 127.0.0.1 and localhost,
 // and local-network for the LAN. Unknown names are ignored.
 var lnaPermissions = []string{"loopback-network", "local-network", "local-network-access"}
-
-// ValidOriginPattern checks one allowlist entry: an http(s) origin, with
-// an optional "*." in front of the host, and no path.
-func ValidOriginPattern(p string) error {
-	scheme, rest, ok := strings.Cut(p, "://")
-	if !ok || (scheme != "https" && scheme != "http") {
-		return errors.New("want an origin such as https://*.okta.com")
-	}
-	host := strings.TrimPrefix(rest, "*.")
-	if host == "" || strings.ContainsAny(host, "/?#*@ ") {
-		return errors.New("want an origin such as https://*.okta.com, with no path")
-	}
-	if u, err := url.Parse(scheme + "://" + host); err != nil || u.Hostname() == "" {
-		return errors.New("want an origin such as https://*.okta.com")
-	}
-	return nil
-}
-
-// MatchOrigin reports whether origin (scheme://host[:port]) matches the
-// allowlist pattern. "https://*.okta.com" matches every subdomain of
-// okta.com, but not okta.com itself.
-func MatchOrigin(pattern, origin string) bool {
-	o := normOrigin(origin)
-	if o == "" {
-		return false
-	}
-	scheme, rest, ok := strings.Cut(strings.ToLower(pattern), "://")
-	if !ok {
-		return false
-	}
-	if wild, found := strings.CutPrefix(rest, "*."); found {
-		p := normOrigin(scheme + "://x." + wild)
-		if p == "" {
-			return false
-		}
-		suffix := strings.TrimPrefix(p, scheme+"://x")
-		return strings.HasPrefix(o, scheme+"://") && strings.HasSuffix(o, suffix) && len(o) > len(scheme+"://")+len(suffix)
-	}
-	return o == normOrigin(scheme+"://"+rest)
-}
 
 // localAccess is the per-session state. Only the top-level Browser keeps it.
 type localAccess struct {
@@ -91,7 +52,7 @@ func (l *localAccess) allows(origin string) bool {
 		return true
 	}
 	for _, p := range l.patterns {
-		if MatchOrigin(p, origin) {
+		if engine.MatchOrigin(p, origin) {
 			return true
 		}
 	}
@@ -125,7 +86,7 @@ func (b *Browser) grantLocal(origin string) {
 // AllowLocalAccess approves origin for the rest of the session and grants
 // the permission. Reload the page so it probes again.
 func (b *Browser) AllowLocalAccess(origin string) error {
-	o := normOrigin(origin)
+	o := engine.Origin(origin)
 	if o == "" {
 		return fmt.Errorf("not an http(s) origin")
 	}
@@ -184,7 +145,7 @@ func (b *Browser) noteLocalFailure(e *network.EventLoadingFailed) {
 		r.local.mu.Unlock()
 		return
 	}
-	origin := normOrigin(doc)
+	origin := engine.Origin(doc)
 	if origin == "" || r.local.reported[origin] || r.local.allows(origin) {
 		r.local.mu.Unlock()
 		return

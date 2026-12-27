@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 )
 
@@ -42,7 +42,7 @@ func prOverviewKeyModel(t *testing.T) Model {
 	m.width, m.height = 90, 20
 	m.cur = mustEntry(t, overview, "<h1>PR</h1>")
 	m.cur.res = m.cur.parsed.Render(reader.Reader, 90, false)
-	m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{
+	m.cur.page = &engine.Page{Doc: docs.Info{Meta: docs.Meta{
 		PR:          &docs.PRMeta{URL: overview},
 		OverviewURL: overview,
 		CommitIndex: -1,

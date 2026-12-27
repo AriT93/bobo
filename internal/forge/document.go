@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
 	diffdoc "github.com/AriT93/bobo/internal/diff"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/localgit"
 )
 
 // Document loads and converts a forge URL. A supplied client seam keeps callers and tests independent of networking.
-func Document(ctx context.Context, raw string, cfg Config, client Client) (*browser.Page, bool, error) {
+func Document(ctx context.Context, raw string, cfg Config, client Client) (*engine.Page, bool, error) {
 	r, ok := ParseURL(raw)
 	if !ok {
 		return nil, false, nil
@@ -191,10 +191,10 @@ func Document(ctx context.Context, raw string, cfg Config, client Client) (*brow
 	if info.Diff != nil && r.Kind == KindCommit && r.Path != "" {
 		content = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" + html.EscapeString(info.Meta.Title) + "</title></head><body><article>\n" + info.Diff.HTML() + "</article></body></html>"
 	}
-	return &browser.Page{URL: raw, Title: meta.Title, HTML: prefix + markdownBody(content), Doc: info, Settled: true, Elapsed: time.Since(start), CacheExcluded: authenticated}, true, nil
+	return &engine.Page{URL: raw, Title: meta.Title, HTML: prefix + markdownBody(content), Doc: info, Settled: true, Elapsed: time.Since(start), CacheExcluded: authenticated}, true, nil
 }
 
-func localRangeDiffPage(raw string, entries []localgit.RangeDiffEntry) *browser.Page {
+func localRangeDiffPage(raw string, entries []localgit.RangeDiffEntry) *engine.Page {
 	var b strings.Builder
 	b.WriteString("# Changes since this PR version\n\n")
 	for _, e := range entries {
@@ -206,7 +206,7 @@ func localRangeDiffPage(raw string, entries []localgit.RangeDiffEntry) *browser.
 	u, _ := url.Parse(raw)
 	htmlText, info, _ := docs.Load(docs.Markdown, []byte(b.String()), u)
 	info.Meta.Title = "PR changes since version"
-	return &browser.Page{URL: raw, Title: info.Meta.Title, HTML: htmlText, Doc: info, Settled: true}
+	return &engine.Page{URL: raw, Title: info.Meta.Title, HTML: htmlText, Doc: info, Settled: true}
 }
 
 func dateText(t time.Time) string {

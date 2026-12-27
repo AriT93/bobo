@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/internal/archive"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/warm"
 )
 
@@ -28,11 +28,11 @@ func startDaemon(t *testing.T) (stop func()) {
 func startDaemonWithArchive(t *testing.T, archives archive.Client) func() {
 	t.Helper()
 	chrome := dumpChrome(t)
-	host, err := browser.NewHost(browser.Options{ExecPath: chrome, NoSandbox: os.Getuid() == 0})
+	host, err := engines[0].Start(engine.Options{ExecPath: chrome, NoSandbox: os.Getuid() == 0})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop := startDumpHandler(t, warmHandler(host, archives))
+	stop := startDumpHandler(t, warmHandler("chrome", host, archives))
 	return sync.OnceFunc(func() {
 		stop()
 		host.Close()
@@ -126,6 +126,8 @@ func TestWarmDumpMatchesPrivateBrowser(t *testing.T) {
 		{"-wait-for", "p[", srv.URL + "/one"},
 	}
 	for _, c := range cases {
+		// See TestWarmControlsMatchPrivate: settled must not depend on load.
+		c = append([]string{"-settle", "2s"}, c...)
 		wOut, wErr, wE := dumpBoth(t, c...)
 		pOut, pErr, pE := dumpBoth(t, append([]string{"-no-serve"}, c...)...)
 		if norm(wOut) != norm(pOut) || norm(wErr) != norm(pErr) || exitCode(wE) != exitCode(pE) || (wE == nil) != (pE == nil) {
@@ -141,7 +143,7 @@ func TestWarmDocumentDumpsMatchPrivate(t *testing.T) {
 	// Local documents go through the real socket and daemon handler without
 	// needing a Chromium process.
 	var calls atomic.Int32
-	handle := warmHandler(nil, archive.Client{})
+	handle := warmHandler("chrome", nil, archive.Client{})
 	stop := startDumpHandler(t, func(ctx context.Context, req warm.Request) warm.Response {
 		calls.Add(1)
 		return handle(ctx, req)
@@ -272,12 +274,12 @@ func TestWarmBotCheckResponseMatchesPrivate(t *testing.T) {
 		io.WriteString(w, redditChallenge)
 	}))
 	defer bot.Close()
-	host, err := browser.NewHost(browser.Options{ExecPath: dumpChrome(t), NoSandbox: os.Getuid() == 0})
+	host, err := engines[0].Start(engine.Options{ExecPath: dumpChrome(t), NoSandbox: os.Getuid() == 0})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer host.Close()
-	handler := warmHandler(host, archive.Client{})
+	handler := warmHandler("chrome", host, archive.Client{})
 	base := warm.Request{Width: 80, Timeout: 10 * time.Second, Settle: 100 * time.Millisecond}
 	cases := []struct {
 		name string

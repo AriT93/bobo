@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/forge"
 	"github.com/AriT93/bobo/internal/reader"
 )
@@ -46,7 +46,7 @@ func TestPRCommitNavigationBoundsAndPicker(t *testing.T) {
 	m.height = 20
 	m.cur = mustEntry(t, "https://github.com/o/r/pull/3", "<h1>PR</h1>")
 	m.cur.res = m.cur.parsed.Render(reader.Reader, 90, false)
-	m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: -1, Commits: []docs.CommitNav{{URL: "https://github.com/o/r/pull/3/commits/aaaaaaa", Label: "aaaaaaa first"}, {URL: "https://github.com/o/r/pull/3/commits/bbbbbbb", Label: "bbbbbbb second"}}, Versions: []docs.CommitNav{{URL: "https://github.com/o/r/pull/3/files/old..HEAD", Label: "Since version 1"}}}}}
+	m.cur.page = &engine.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: -1, Commits: []docs.CommitNav{{URL: "https://github.com/o/r/pull/3/commits/aaaaaaa", Label: "aaaaaaa first"}, {URL: "https://github.com/o/r/pull/3/commits/bbbbbbb", Label: "bbbbbbb second"}}, Versions: []docs.CommitNav{{URL: "https://github.com/o/r/pull/3/files/old..HEAD", Label: "Since version 1"}}}}}
 	mm, cmd := m.Update(tea.KeyPressMsg{Code: 'p', Text: "p"})
 	m = mm.(Model)
 	if cmd == nil || len(m.followMatches()) != 4 || m.followMatches()[0].Text != "All changes" || m.followMatches()[3].Text != "Since version 1" {
@@ -75,7 +75,7 @@ func TestPRCommitNavigationOpensFirstAndLast(t *testing.T) {
 		m.height = 20
 		m.cur = mustEntry(t, "https://github.com/o/r/pull/3", "<h1>PR</h1>")
 		m.cur.res = m.cur.parsed.Render(reader.Reader, 90, false)
-		m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: -1, OverviewURL: "https://github.com/o/r/pull/3", Commits: []docs.CommitNav{{URL: "https://github.com/o/r/pull/3/commits/aaaaaaa"}, {URL: "https://github.com/o/r/pull/3/commits/bbbbbbb"}}}}}
+		m.cur.page = &engine.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: -1, OverviewURL: "https://github.com/o/r/pull/3", Commits: []docs.CommitNav{{URL: "https://github.com/o/r/pull/3/commits/aaaaaaa"}, {URL: "https://github.com/o/r/pull/3/commits/bbbbbbb"}}}}}
 		_, cmd := m.updateKey(tea.KeyPressMsg{Code: rune(tc.key[0]), Text: tc.key})
 		if cmd == nil {
 			t.Fatalf("%s returned no command", tc.key)
@@ -99,7 +99,7 @@ func TestCommitNavigationLinearSequenceWithSingleCommit(t *testing.T) {
 	m.width, m.height = 90, 20
 	m.cur = mustEntry(t, commitURL, "<h1>Commit 1/1</h1>")
 	m.cur.res = m.cur.parsed.Render(reader.Reader, 90, false)
-	m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: 0, OverviewURL: overview, Commits: []docs.CommitNav{{URL: commitURL, Label: "abc1234 First"}}}}}
+	m.cur.page = &engine.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: 0, OverviewURL: overview, Commits: []docs.CommitNav{{URL: commitURL, Label: "abc1234 First"}}}}}
 	_, cmd := m.updateKey(tea.KeyPressMsg{Code: 'K', Text: "K"})
 	if cmd == nil {
 		t.Fatal("K on first commit should load the overview")
@@ -110,7 +110,7 @@ func TestCommitNavigationLinearSequenceWithSingleCommit(t *testing.T) {
 	}
 	m.cur = mustEntry(t, overview, "<h1>PR</h1>")
 	m.cur.res = m.cur.parsed.Render(reader.Reader, 90, false)
-	m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: -1, OverviewURL: overview, Commits: []docs.CommitNav{{URL: commitURL, Label: "abc1234 First"}}}}}
+	m.cur.page = &engine.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: -1, OverviewURL: overview, Commits: []docs.CommitNav{{URL: commitURL, Label: "abc1234 First"}}}}}
 	mm, cmd := m.updateKey(tea.KeyPressMsg{Code: 'K', Text: "K"})
 	m = mm.(Model)
 	if cmd != nil || m.status != "first page" {
@@ -126,7 +126,7 @@ func TestCommitNavigationLinearSequenceWithSingleCommit(t *testing.T) {
 	}
 	m.cur = mustEntry(t, commitURL, "<h1>Commit 1/1</h1>")
 	m.cur.res = m.cur.parsed.Render(reader.Reader, 90, false)
-	m.cur.page = &browser.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: 0, OverviewURL: overview, Commits: []docs.CommitNav{{URL: commitURL, Label: "abc1234 First"}}}}}
+	m.cur.page = &engine.Page{Doc: docs.Info{Meta: docs.Meta{CommitIndex: 0, OverviewURL: overview, Commits: []docs.CommitNav{{URL: commitURL, Label: "abc1234 First"}}}}}
 	mm, cmd = m.updateKey(tea.KeyPressMsg{Code: 'J', Text: "J"})
 	m = mm.(Model)
 	if cmd != nil || m.status != "last commit" {
@@ -184,7 +184,7 @@ func prDiffKeyModel(t *testing.T) Model {
 	m := diffTestModel(t, 160)
 	const overview = "https://github.com/o/r/pull/3"
 	m.cur.url = overview
-	m.cur.page = &browser.Page{Doc: docs.Info{Kind: docs.Diff, Meta: docs.Meta{
+	m.cur.page = &engine.Page{Doc: docs.Info{Kind: docs.Diff, Meta: docs.Meta{
 		PR:          &docs.PRMeta{URL: overview},
 		OverviewURL: overview,
 		CommitIndex: -1,

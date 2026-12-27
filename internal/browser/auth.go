@@ -11,35 +11,10 @@ import (
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
+
+	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/opclock"
 )
-
-// AuthChallenge describes an HTTP authentication challenge (401 or 407).
-type AuthChallenge struct {
-	TabID uint64
-	// Origin is the challenger's origin, e.g. "https://example.com:8443".
-	Origin string
-	// Realm is the server-supplied realm. It is untrusted text.
-	Realm string
-	// Scheme is "basic", "digest", ...
-	Scheme string
-	// Proxy is true when a proxy, not the origin server, asked.
-	Proxy bool
-	// Retry is true when credentials already given for this request were
-	// rejected, so the caller should not offer the same ones again.
-	Retry bool
-}
-
-// AuthResponse answers an AuthChallenge. Cancel refuses the challenge; the
-// page then shows the server's 401 response.
-type AuthResponse struct {
-	Username string
-	Password string
-	Cancel   bool
-}
-
-// AuthHandler is asked for credentials. It may block (to prompt the user)
-// until ctx ends. Implementations must not log the response.
-type AuthHandler func(ctx context.Context, c AuthChallenge) AuthResponse
 
 // authState holds the session's credentials. They live in memory only, are
 // keyed by origin, and are never written anywhere.
@@ -49,7 +24,7 @@ type authState struct {
 	blocked  func(AuthChallenge)
 	creds    map[string]AuthResponse // origin -> accepted-so-far credentials
 	answered map[fetch.RequestID]bool
-	clock    *opClock
+	clock    *opclock.Clock
 }
 
 const maxAnswered = 512
@@ -94,8 +69,8 @@ func (b *Browser) enableFetch() error {
 		if b.fetchErr != nil {
 			return
 		}
-		yes := true
-		_, b.fetchErr = chromedp.Call(b.tab, fetch.Enable, fetch.EnableParams{HandleAuthRequests: &yes})
+		handleAuth := !b.lightpanda
+		_, b.fetchErr = chromedp.Call(b.tab, fetch.Enable, fetch.EnableParams{HandleAuthRequests: &handleAuth})
 	})
 	return b.fetchErr
 }
@@ -103,6 +78,13 @@ func (b *Browser) enableFetch() error {
 // resume fails heavy resources before network access and continues everything
 // else, including documents, stylesheets, scripts and XHR/fetch.
 func (b *Browser) resume(e *fetch.EventRequestPaused) {
+	if b.lightpanda && e.Request != nil {
+		u, err := url.Parse(e.Request.URL)
+		if err != nil || u.User != nil || u.Scheme == "file" {
+			_, _ = chromedp.Call(b.tab, fetch.FailRequest, fetch.FailRequestParams{RequestID: e.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
+			return
+		}
+	}
 	if e.ResourceType == network.ResourceTypeDocument && b.isMainFrame(e.FrameID) && e.Request != nil {
 		// A script can submit a form during a normal navigation. A redirect
 		// back to a GET still belongs to that private browser session.
@@ -113,7 +95,7 @@ func (b *Browser) resume(e *fetch.EventRequestPaused) {
 	}
 	if e.ResourceType == network.ResourceTypeDocument && e.Request != nil {
 		// Grant before the document loads, so its first probe works.
-		b.grantLocal(normOrigin(e.Request.URL))
+		b.grantLocal(engine.Origin(e.Request.URL))
 	}
 	if b.blockResources {
 		switch e.ResourceType {
@@ -178,36 +160,13 @@ func (b *Browser) mayPrompt(e *fetch.EventAuthRequired, c AuthChallenge) bool {
 	if e.Request == nil {
 		return false
 	}
-	o := normOrigin(c.Origin)
-	return o != "" && o == normOrigin(e.Request.URL)
+	o := engine.Origin(c.Origin)
+	return o != "" && o == engine.Origin(e.Request.URL)
 }
 
 func (b *Browser) isMainFrame(frame cdp.FrameID) bool {
 	cc := chromedp.FromContext(b.tab)
 	return cc == nil || cc.Target == nil || string(frame) == string(cc.Target.TargetID)
-}
-
-// normOrigin returns scheme://host[:port] lower-cased with default ports
-// dropped, or "" for anything but a well-formed http(s) URL.
-func normOrigin(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return ""
-	}
-	scheme, host, port := strings.ToLower(u.Scheme), strings.ToLower(u.Hostname()), u.Port()
-	if (scheme != "http" && scheme != "https") || host == "" {
-		return ""
-	}
-	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
-		port = ""
-	}
-	if strings.Contains(host, ":") {
-		host = "[" + host + "]"
-	}
-	if port != "" {
-		host += ":" + port
-	}
-	return scheme + "://" + host
 }
 
 func (b *Browser) decideAuth(id fetch.RequestID, c AuthChallenge) AuthResponse {
@@ -232,9 +191,9 @@ func (b *Browser) decideAuth(id fetch.RequestID, c AuthChallenge) AuthResponse {
 
 	c.Retry = retry
 	// Time spent at a prompt must not count against the load timeout.
-	clock.pause()
+	clock.Pause()
 	resp := h(b.tab, c)
-	clock.resume()
+	clock.Resume()
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -254,63 +213,18 @@ func (a *authState) markAnswered(id fetch.RequestID) {
 	a.answered[id] = true
 }
 
-// opClock is an operation timeout that can be paused while the user is
-// answering an authentication prompt.
-type opClock struct {
-	mu     sync.Mutex
-	timer  *time.Timer
-	left   time.Duration
-	since  time.Time
-	paused int
-	fire   func()
-}
-
-func newOpClock(d time.Duration, fire func()) *opClock {
-	return &opClock{timer: time.AfterFunc(d, fire), left: d, since: time.Now(), fire: fire}
-}
-
-func (c *opClock) pause() {
-	if c == nil {
-		return
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.paused++; c.paused == 1 && c.timer.Stop() {
-		c.left = max(c.left-time.Since(c.since), time.Millisecond)
-	}
-}
-
-func (c *opClock) resume() {
-	if c == nil {
-		return
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.paused--; c.paused == 0 {
-		c.since = time.Now()
-		c.timer = time.AfterFunc(c.left, c.fire)
-	}
-}
-
-func (c *opClock) stop() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.timer.Stop()
-	c.paused = 1 << 20 // later resumes must not restart it
-}
-
 // opContext derives the context for one operation on the tab. It ends when
 // the caller's ctx does or when timeout elapses, not counting prompts.
 func (b *Browser) opContext(ctx context.Context, timeout time.Duration) (context.Context, func()) {
 	runCtx, cancel := context.WithCancelCause(b.tab)
-	clock := newOpClock(timeout, func() { cancel(context.DeadlineExceeded) })
+	clock := opclock.New(timeout, func() { cancel(context.DeadlineExceeded) })
 	b.auth.mu.Lock()
 	b.auth.clock = clock
 	b.auth.mu.Unlock()
 	stop := context.AfterFunc(ctx, func() { cancel(context.Canceled) })
 	return runCtx, func() {
 		stop()
-		clock.stop()
+		clock.Stop()
 		b.auth.mu.Lock()
 		if b.auth.clock == clock {
 			b.auth.clock = nil

@@ -1,0 +1,8 @@
+[
+  "comment",
+  {"input": "b?q#f", "base": "http://u:p@host:81/a/", "href": "http://u:p@host:81/a/b?q#f",
+   "origin": "http://host:81", "protocol": "http:", "username": "u", "password": "p",
+   "host": "host:81", "hostname": "host", "port": "81", "pathname": "/a/b", "search": "?q", "searchParams": "q=", "hash": "#f"},
+  {"input": "relative", "base": null, "failure": true},
+  {"input": "http://host/", "base": null, "href": "http://wrong/"}
+]

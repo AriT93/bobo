@@ -1,0 +1,193 @@
+// An invented API that uses every feature of the generator.
+
+typedef (Animal or DOMString) AnimalOrName;
+typedef [EnforceRange] unsigned long Count;
+
+enum Mood { "happy", "sad", "" };
+
+dictionary Base {
+  long id = 7;
+};
+dictionary Init : Base {
+  Mood mood = "sad";
+  sequence<DOMString> tags = [];
+  any extra;
+  Listener onfeed;
+};
+dictionary Options : Init {
+  required DOMString name;
+  boolean loud = false;
+  double? weight = null;
+  Animal friend;
+  Nested nested = {};
+  (long or DOMString) either = "x";
+};
+partial dictionary Options { Count limit; };
+dictionary Nested { long deep = 3; };
+
+callback Listener = undefined (Animal animal, optional DOMString note, any... rest);
+callback Chooser = Mood (sequence<Mood> moods);
+callback Loader = Promise<long> (DOMString url);
+[LegacyTreatNonObjectAsNull] callback Handler = any (Animal animal);
+
+[Exposed=Window] callback interface Filter {
+  const unsigned short ACCEPT = 1;
+  const unsigned short REJECT = 2;
+  unsigned short acceptAnimal(Animal animal);
+};
+
+[Exposed=(Window,Worker)]
+interface Animal {
+  constructor(DOMString name, optional Init init = {});
+  constructor(Options options);
+
+  const long LEGS = 4;
+  const unsigned long long HUGE = 0xFFFFFFFF;
+  const double RATIO = -0.5;
+  const boolean ALIVE = true;
+
+  [CEReactions] attribute DOMString name;
+  attribute [LegacyNullToEmptyString] DOMString label;
+  readonly attribute Animal? parent;
+  [SameObject] readonly attribute Tags tags;
+  [SameObject, PutForwards=value] readonly attribute Tags style;
+  [Replaceable] readonly attribute long age;
+  [LegacyUnforgeable] readonly attribute boolean trusted;
+  attribute Mood mood;
+  attribute Handler? onfeed;
+  attribute any data;
+  attribute Chooser? chooser;
+  readonly attribute FrozenArray<DOMString> traits;
+  readonly attribute Promise<undefined> ready;
+  static readonly attribute unsigned long count;
+
+  [NewObject] Animal clone(optional boolean deep = false);
+  [CEReactions] Animal append(Animal child);
+  undefined addListener(DOMString type, Listener? listener);
+  undefined removeListener(DOMString type, Listener? listener);
+  undefined feed(DOMString type);
+  static Animal parse(USVString source);
+  undefined fail(DOMString name);
+  undefined crash();
+  stringifier;
+};
+
+interface mixin Legs {
+  readonly attribute octet legs;
+  undefined run([Clamp] octet speed, [EnforceRange] optional short turn = -1);
+};
+partial interface mixin Legs { [Exposed=Worker] undefined workerOnly(); };
+Animal includes Legs;
+
+[Exposed=Window]
+partial interface Animal { undefined windowOnly(); };
+
+[Exposed=(Window,Worker)]
+interface Dog : Animal {
+  constructor();
+  DOMString speak();
+  DOMString speak(long times);
+  DOMString speak(DOMString what, optional long times = 1);
+  DOMString speak(Animal to, any... rest);
+  DOMString speak(sequence<long> list);
+  DOMString speak(Listener listener);
+  DOMString speak(Nested options, boolean b);
+};
+
+[Exposed=*]
+interface Tags {
+  readonly attribute unsigned long length;
+  getter DOMString? item(unsigned long index);
+  setter undefined (unsigned long index, DOMString value);
+  attribute DOMString value;
+  iterable<DOMString>;
+};
+
+[Exposed=*]
+interface Zoo {
+  readonly attribute unsigned long length;
+  getter Animal (unsigned long index);
+  getter Animal? namedItem(DOMString name);
+  setter undefined (DOMString name, Animal animal);
+  deleter undefined (DOMString name);
+};
+[Exposed=*, LegacyOverrideBuiltIns, LegacyUnenumerableNamedProperties]
+interface BigZoo : Zoo {
+  getter (Animal or Tags)? namedItem(DOMString name);
+};
+
+[Exposed=*]
+interface Headers {
+  undefined append(ByteString name, ByteString value);
+  iterable<ByteString, ByteString>;
+};
+[Exposed=*]
+interface Ages { maplike<DOMString, long>; undefined clear(); };
+[Exposed=*]
+interface FixedAges { readonly maplike<any, any>; };
+[Exposed=*]
+interface Herd { setlike<Animal>; };
+[Exposed=*]
+interface Marks { setlike<unrestricted double>; };
+
+[Global=Window, Exposed=Window]
+interface World {
+  readonly attribute World self;
+  readonly attribute Zoo zoo;
+  readonly attribute BigZoo bigZoo;
+  readonly attribute Headers headers;
+  readonly attribute Ages ages;
+  readonly attribute FixedAges fixedAges;
+  readonly attribute Herd herd;
+  readonly attribute Marks marks;
+
+  byte b(byte x);
+  octet o(octet x);
+  short s(short x);
+  unsigned short us(unsigned short x);
+  long l(long x);
+  unsigned long ul(unsigned long x);
+  long long ll(long long x);
+  unsigned long long ull(unsigned long long x);
+  float f(float x);
+  unrestricted float uf(unrestricted float x);
+  double d(double x);
+  unrestricted double ud(unrestricted double x);
+  long long cll([Clamp] long long x);
+  unsigned long long ell([EnforceRange] unsigned long long x);
+  boolean bool(boolean x);
+  DOMString str(DOMString x);
+  USVString usv(USVString x);
+  ByteString bytes(ByteString x);
+  long? nl(long? x);
+  any anything(any x);
+  object obj(object x);
+  Mood mood(Mood x);
+  sequence<any> seq(sequence<any> x);
+  sequence<sequence<long>>? deep(sequence<sequence<long>>? x);
+  record<DOMString, long> rec(record<DOMString, long> x);
+  Options options(Options x);
+  AnimalOrName either(AnimalOrName x);
+  DOMString which((Animal or Listener or sequence<DOMString> or record<DOMString, long> or double or boolean or DOMString)? x);
+  // Each needs one step of the overload resolution or union conversion.
+  DOMString pair(DOMString a, long b);
+  DOMString pair(DOMString a, Animal b);
+  DOMString pair(DOMString a, sequence<long> b);
+  DOMString skip(optional long a, optional boolean b);
+  DOMString skip(optional long a, Animal b);
+  DOMString mark(double... xs);
+  DOMString mark(Animal? a);
+  DOMString maybe((undefined or long)? x);
+  DOMString config(optional (Nested or DOMString) x = {});
+  undefined handle(Handler? h);
+  DOMString defaults(optional (long or DOMString)? a = null, optional unrestricted double b = Infinity, optional Mood? c = "sad",
+    optional any d = 1, optional long e);
+  BufferSource buffer(BufferSource x);
+  DOMString bufferOrText((ArrayBuffer or DOMString) x);
+  Promise<long> later(Promise<long> x);
+  Promise<undefined> failLater(boolean now, long x);
+  Promise<long> load(Loader loader);
+  unsigned long filter(Filter filter);
+  Mood choose(Chooser chooser);
+  DOMException exception(DOMException x);
+};

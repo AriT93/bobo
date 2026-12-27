@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/chromedp/chromedp"
+
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 // Host is one Chromium process that hands out isolated sessions. Each
@@ -48,7 +50,7 @@ func (h *Host) Alive() bool { return h.ctx.Err() == nil }
 // NewSession opens a fresh browser context with one tab. opts supplies the
 // per-session settings: AllowHeavyResources, Auth, AuthBlocked, LocalAccess,
 // OnEvent and Documents. Close the result to dispose the context.
-func (h *Host) NewSession(opts Options) (*Browser, error) {
+func (h *Host) NewSession(opts Options) (engine.Session, error) {
 	if opts.TabID == 0 {
 		opts.TabID = 1
 	}

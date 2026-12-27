@@ -9,7 +9,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/secrets"
 )
 
@@ -21,8 +21,8 @@ func newAuthModel(t *testing.T, v secrets.Vault) (Model, *AuthBroker) {
 	return mm.(Model), b
 }
 
-func newReq(c browser.AuthChallenge) *AuthRequest {
-	return &AuthRequest{Challenge: c, reply: make(chan browser.AuthResponse, 1)}
+func newReq(c engine.AuthChallenge) *AuthRequest {
+	return &AuthRequest{Challenge: c, reply: make(chan engine.AuthResponse, 1)}
 }
 
 func typeText(m Model, s string) Model {
@@ -38,7 +38,7 @@ func press(m Model, k string) (Model, tea.Cmd) {
 	return mm.(Model), cmd
 }
 
-func reply(t *testing.T, r *AuthRequest) browser.AuthResponse {
+func reply(t *testing.T, r *AuthRequest) engine.AuthResponse {
 	t.Helper()
 	select {
 	case resp := <-r.reply:
@@ -46,10 +46,10 @@ func reply(t *testing.T, r *AuthRequest) browser.AuthResponse {
 	case <-time.After(time.Second):
 		t.Fatal("challenge was not answered")
 	}
-	return browser.AuthResponse{}
+	return engine.AuthResponse{}
 }
 
-var basicChallenge = browser.AuthChallenge{Origin: "https://wall.test", Realm: "vault", Scheme: "basic"}
+var basicChallenge = engine.AuthChallenge{Origin: "https://wall.test", Realm: "vault", Scheme: "basic"}
 
 func TestAuthPromptUsernameThenMaskedPassword(t *testing.T) {
 	m, _ := newAuthModel(t, nil)
@@ -103,7 +103,7 @@ func TestAuthPromptEscCancels(t *testing.T) {
 
 func TestAuthQueuedChallengesAnsweredInOrder(t *testing.T) {
 	m, _ := newAuthModel(t, nil)
-	a, b := newReq(basicChallenge), newReq(browser.AuthChallenge{Origin: "https://other.test"})
+	a, b := newReq(basicChallenge), newReq(engine.AuthChallenge{Origin: "https://other.test"})
 	mm, _ := m.Update(authRequestMsg{a})
 	mm, _ = mm.(Model).Update(authRequestMsg{b})
 	m = mm.(Model)
@@ -196,7 +196,7 @@ func TestAuthNoVaultMatchGoesToPrompt(t *testing.T) {
 // cross the network in clear), nor offered again after a rejection.
 func TestAuthVaultSkippedForInsecureOrRetry(t *testing.T) {
 	v := fakeVault{items: []secrets.Item{{ID: "aaa111", Title: "Wall"}}}
-	for _, c := range []browser.AuthChallenge{
+	for _, c := range []engine.AuthChallenge{
 		{Origin: "http://wall.test"},
 		{Origin: "https://wall.test", Retry: true},
 	} {
@@ -213,7 +213,7 @@ func TestBrokerHandleRoundTripAndCancel(t *testing.T) {
 	b := NewAuthBroker()
 	go func() {
 		r := (<-b.ch)
-		r.answer(browser.AuthResponse{Username: "u", Password: "p"})
+		r.answer(engine.AuthResponse{Username: "u", Password: "p"})
 	}()
 	if got := b.Handle(context.Background(), basicChallenge); got.Username != "u" || got.Password != "p" {
 		t.Fatalf("round trip: %+v", got)
@@ -256,7 +256,7 @@ func dropWait(cmd tea.Cmd) tea.Cmd {
 // explicit y before anything is sent (#28).
 func TestAuthHTTPWarnsAndRequiresConfirmation(t *testing.T) {
 	m, _ := newAuthModel(t, nil)
-	req := newReq(browser.AuthChallenge{Origin: "http://wall.test", Realm: "vault"})
+	req := newReq(engine.AuthChallenge{Origin: "http://wall.test", Realm: "vault"})
 	mm, _ := m.Update(authRequestMsg{req})
 	m = mm.(Model)
 	if !strings.Contains(m.input.Prompt, "unencrypted") {
@@ -290,7 +290,7 @@ func TestAuthHTTPWarnsAndRequiresConfirmation(t *testing.T) {
 func TestAuthHTTPConfirmationDeclinedCancels(t *testing.T) {
 	for _, k := range []string{"n", "esc", "enter"} {
 		m, _ := newAuthModel(t, nil)
-		req := newReq(browser.AuthChallenge{Origin: "http://wall.test"})
+		req := newReq(engine.AuthChallenge{Origin: "http://wall.test"})
 		mm, _ := m.Update(authRequestMsg{req})
 		m = typeText(mm.(Model), "alice")
 		m, _ = press(m, "enter")
@@ -308,7 +308,7 @@ func TestAuthHTTPConfirmationDeclinedCancels(t *testing.T) {
 
 func TestAuthLoopbackHTTPNeedsNoWarning(t *testing.T) {
 	m, _ := newAuthModel(t, nil)
-	req := newReq(browser.AuthChallenge{Origin: "http://127.0.0.1:8080"})
+	req := newReq(engine.AuthChallenge{Origin: "http://127.0.0.1:8080"})
 	mm, _ := m.Update(authRequestMsg{req})
 	m = mm.(Model)
 	if strings.Contains(m.input.Prompt, "unencrypted") {

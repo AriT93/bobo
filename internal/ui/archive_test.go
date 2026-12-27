@@ -8,12 +8,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 type archiveTestLoader struct{}
 
-func (archiveTestLoader) Load(_ context.Context, u string) (*browser.Page, error) {
+func (archiveTestLoader) Load(_ context.Context, u string) (*engine.Page, error) {
 	switch u {
 	case "https://example.test/dead":
 		return nil, errors.New("unreachable")

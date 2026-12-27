@@ -10,7 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/pagecache"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/siterules"
@@ -19,8 +19,8 @@ import (
 // ssoBrowser is a fake browser with popups and a scripted watch.
 type ssoBrowser struct {
 	formBrowser
-	changes     chan browser.Change
-	pages       chan *browser.Page
+	changes     chan engine.Change
+	pages       chan *engine.Page
 	waitStarted chan time.Time
 	popup       bool // a popup is open
 	inPopup     bool
@@ -30,10 +30,10 @@ type ssoBrowser struct {
 }
 
 func newSSOBrowser() *ssoBrowser {
-	return &ssoBrowser{changes: make(chan browser.Change, 8), pages: make(chan *browser.Page, 8)}
+	return &ssoBrowser{changes: make(chan engine.Change, 8), pages: make(chan *engine.Page, 8)}
 }
 
-func (f *ssoBrowser) WaitChange(ctx context.Context, textAfter time.Time) (browser.Change, error) {
+func (f *ssoBrowser) WaitChange(ctx context.Context, textAfter time.Time) (engine.Change, error) {
 	if f.waitStarted != nil {
 		f.waitStarted <- textAfter
 	}
@@ -44,7 +44,7 @@ func (f *ssoBrowser) WaitChange(ctx context.Context, textAfter time.Time) (brows
 		return 0, ctx.Err()
 	}
 }
-func (f *ssoBrowser) next() (*browser.Page, error) {
+func (f *ssoBrowser) next() (*engine.Page, error) {
 	select {
 	case p := <-f.pages:
 		return p, nil
@@ -52,20 +52,21 @@ func (f *ssoBrowser) next() (*browser.Page, error) {
 		return f.after, nil
 	}
 }
-func (f *ssoBrowser) Capture(context.Context, time.Duration) (*browser.Page, error) { return f.next() }
-func (f *ssoBrowser) Load(_ context.Context, url string) (*browser.Page, error) {
+func (f *ssoBrowser) Capture(context.Context, time.Duration) (*engine.Page, error) { return f.next() }
+func (f *ssoBrowser) Load(_ context.Context, url string) (*engine.Page, error) {
 	f.loads = append(f.loads, url)
 	p := *f.after
 	p.URL = url
 	p.Cached = false
 	return &p, nil
 }
-func (f *ssoBrowser) Snapshot(context.Context, time.Duration, time.Duration) (*browser.Page, error) {
+func (f *ssoBrowser) Snapshot(context.Context, time.Duration, time.Duration) (*engine.Page, error) {
 	f.snapshots++
 	return f.next()
 }
-func (f *ssoBrowser) InPopup() bool  { return f.inPopup }
-func (f *ssoBrowser) HasPopup() bool { return f.popup }
+func (f *ssoBrowser) SetTabID(uint64) {}
+func (f *ssoBrowser) InPopup() bool   { return f.inPopup }
+func (f *ssoBrowser) HasPopup() bool  { return f.popup }
 func (f *ssoBrowser) TogglePopup() bool {
 	if f.popup {
 		f.inPopup = !f.inPopup
@@ -80,7 +81,7 @@ func (f *ssoBrowser) AllowLocalAccess(origin string) error {
 func ssoModel(t *testing.T) (Model, *ssoBrowser) {
 	t.Helper()
 	fb := newSSOBrowser()
-	fb.fields = []browser.Field{{Selector: `[data-bobo-id="1"]`, Type: "submit", Visible: true, Origin: "https://example.com", Doc: "doc1"}}
+	fb.fields = []engine.Field{{Selector: `[data-bobo-id="1"]`, Type: "submit", Visible: true, Origin: "https://example.com", Doc: "doc1"}}
 	fb.after = page("https://example.com/login", `<h1>Push sent</h1><p>Approve on your phone.</p>`)
 	m := newLoggedModel(t, &fb.fakeBrowser, fakeVault{})
 	m.loader = fb
@@ -149,7 +150,7 @@ func TestWatchFollowsNavigationAfterAction(t *testing.T) {
 		t.Fatalf("no waiting status:\n%s", m.View().Content)
 	}
 	fb.pages <- page("https://example.com/done", `<h1>Signed in</h1>`)
-	fb.changes <- browser.Navigated
+	fb.changes <- engine.Navigated
 	// The first command is the watch step and the spinner.
 	m, rest := stepFirst(t, m, next)
 	if m.cur.url != "https://example.com/done" || !strings.Contains(strings.Join(m.cur.res.Plain, "\n"), "Signed in") {
@@ -198,7 +199,7 @@ func TestWatchTextChangeKeepsPosition(t *testing.T) {
 	m, next := startAction(t, m)
 	m.vp.SetYOffset(20)
 	fb.pages <- page("https://example.com/login", strings.Replace(long, "Loading", "Tap 42", 1))
-	fb.changes <- browser.TextChanged
+	fb.changes <- engine.TextChanged
 	backBefore := len(m.back)
 	m, _ = step(t, m, next)
 	if !strings.Contains(strings.Join(m.cur.res.Plain, "\n"), "Tap 42") {
@@ -236,7 +237,7 @@ func TestLiveWatchKeepsAbsoluteLineWhenDocumentGrows(t *testing.T) {
 		t.Fatal("live watch did not start")
 	}
 	fb.pages <- page("https://example.com/log", makeHTML(210))
-	fb.changes <- browser.TextChanged
+	fb.changes <- engine.TextChanged
 	msg, ok := batch[0]().(watchMsg)
 	if !ok {
 		t.Fatal("watch did not return a capture")
@@ -334,7 +335,7 @@ func TestPopupStatusAndToggle(t *testing.T) {
 	}
 	fb.popup, fb.inPopup = true, true
 	fb.pages <- page("https://idp.example.com/popup", `<h1>Identity provider</h1>`)
-	mm, cmd := m.Update(browserEventMsg{browser.Event{Kind: browser.EventPopupOpened}})
+	mm, cmd := m.Update(browserEventMsg{engine.Event{Kind: engine.EventPopupOpened}})
 	m = mm.(Model)
 	m, _ = step(t, m, cmd)
 	if m.cur.url != "https://idp.example.com/popup" || !strings.Contains(m.View().Content, "[popup]") {
@@ -353,7 +354,7 @@ func TestPopupStatusAndToggle(t *testing.T) {
 func TestPopupEventDuringActionLeavesItAlone(t *testing.T) {
 	m, fb := ssoModel(t)
 	m.loading = true
-	mm, cmd := m.Update(browserEventMsg{browser.Event{Kind: browser.EventPopupOpened}})
+	mm, cmd := m.Update(browserEventMsg{engine.Event{Kind: engine.EventPopupOpened}})
 	m = mm.(Model)
 	if m.loading != true || fb.snapshots != 0 {
 		t.Fatal("popup event cancelled the action in flight")
@@ -367,7 +368,7 @@ func TestAppLinkPrompt(t *testing.T) {
 		var got []string
 		m.cfg.StartOpener = func(argv []string) error { got = argv; return nil }
 		link := "com-okta-authenticator:/deviceChallenge?challenge=SECRET"
-		mm, _ := m.Update(browserEventMsg{browser.Event{Kind: browser.EventAppLink, URL: link}})
+		mm, _ := m.Update(browserEventMsg{engine.Event{Kind: engine.EventAppLink, URL: link}})
 		m = mm.(Model)
 		view := m.View().Content
 		if !strings.Contains(view, "open com-okta-authenticator link in another app? y/n") || strings.Contains(view, "SECRET") {
@@ -391,7 +392,7 @@ func TestAppLinkPrompt(t *testing.T) {
 func TestLocalAccessPrompt(t *testing.T) {
 	for _, answer := range []string{"y", "n"} {
 		m, fb := ssoModel(t)
-		mm, _ := m.Update(browserEventMsg{browser.Event{Kind: browser.EventLocalAccess, URL: "https://acme.example.com"}})
+		mm, _ := m.Update(browserEventMsg{engine.Event{Kind: engine.EventLocalAccess, URL: "https://acme.example.com"}})
 		m = mm.(Model)
 		want := "https://acme.example.com wants to reach apps on this computer (Okta FastPass). allow for this session? y/n"
 		if !strings.Contains(m.View().Content, want) {
@@ -412,7 +413,7 @@ func TestLocalAccessPrompt(t *testing.T) {
 func TestPromptsQueue(t *testing.T) {
 	m, _ := ssoModel(t)
 	for _, u := range []string{"msauth://a", "okta-verify://b"} {
-		mm, _ := m.Update(browserEventMsg{browser.Event{Kind: browser.EventAppLink, URL: u}})
+		mm, _ := m.Update(browserEventMsg{engine.Event{Kind: engine.EventAppLink, URL: u}})
 		m = mm.(Model)
 	}
 	if !strings.Contains(m.View().Content, "open msauth link") {

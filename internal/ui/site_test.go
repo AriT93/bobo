@@ -8,7 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/siterules"
 )
@@ -18,12 +18,12 @@ type siteTestLoader struct {
 	settle       *time.Duration
 }
 
-func (l *siteTestLoader) Load(_ context.Context, url string) (*browser.Page, error) {
+func (l *siteTestLoader) Load(_ context.Context, url string) (*engine.Page, error) {
 	l.url, l.waitFor, l.settle = url, "", nil
 	return page(url, "<main><p>keep me</p><p class=ad>strip me</p></main><p>outside selection</p>"), nil
 }
 
-func (l *siteTestLoader) loadSite(ctx context.Context, url string, settle *time.Duration, waitFor string) (*browser.Page, error) {
+func (l *siteTestLoader) loadSite(ctx context.Context, url string, settle *time.Duration, waitFor string) (*engine.Page, error) {
 	p, err := l.Load(ctx, url)
 	l.settle, l.waitFor = settle, waitFor
 	return p, err

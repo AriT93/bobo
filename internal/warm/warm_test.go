@@ -323,8 +323,9 @@ func TestProtocolVersions(t *testing.T) {
 		{URLs: a, LocalAccess: []string{"https://*.okta.com"}},
 		{URLs: a, AuthUser: &pages},
 		{URLs: a, Do: "waitnav", WaitLogin: time.Minute, AuthOrigins: []string{"https://b.example"}},
+		{URLs: a, Engine: "chrome"},
 	}
-	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 9, 9, 10, 10}
+	want := []int{1, 1, 2, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 9, 9, 10, 10, 1}
 	for i, req := range reqs {
 		if _, err := Do(req); err != nil {
 			t.Fatal(err)
@@ -333,7 +334,7 @@ func TestProtocolVersions(t *testing.T) {
 			t.Errorf("request %d: version %d, want %d", i, got, want[i])
 		}
 	}
-	if ProtocolVersion != 10 {
+	if ProtocolVersion != 11 {
 		t.Fatalf("ProtocolVersion = %d", ProtocolVersion)
 	}
 }
@@ -444,5 +445,42 @@ func TestServeSocketPathTooLong(t *testing.T) {
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Fatalf("invalid socket directory was touched, stat error: %v", err)
+	}
+}
+
+// A daemon serves only its own engine. Clients see a mismatch as no daemon
+// and use a private browser. Requests that name no engine want chrome.
+func TestEngineMismatchFallsBack(t *testing.T) {
+	for _, tc := range []struct {
+		daemon, client string
+		served         bool
+	}{
+		{"", "", true},
+		{"chrome", "", true},
+		{"", "chrome", true},
+		{"other", "other", true},
+		{"other", "", false},
+		{"other", "chrome", false},
+		{"chrome", "other", false},
+	} {
+		t.Run(tc.daemon+"/"+tc.client, func(t *testing.T) {
+			dir := shortDir(t)
+			calls := 0
+			start(t, Config{Dir: dir, Engine: tc.daemon, Handler: func(context.Context, Request) Response {
+				calls++
+				return Response{}
+			}})
+			_, err := Do(Request{URLs: []string{"a"}, Engine: tc.client})
+			if tc.served && (err != nil || calls != 1) {
+				t.Fatalf("not served: %v, %d calls", err, calls)
+			}
+			if !tc.served && (!errors.Is(err, ErrNoDaemon) || calls != 0) {
+				t.Fatalf("mismatch reached the handler: %v, %d calls", err, calls)
+			}
+			// A profile release does not depend on the engine.
+			if _, err := Do(Request{ReleaseProfile: true}); err != nil {
+				t.Fatalf("release: %v", err)
+			}
+		})
 	}
 }

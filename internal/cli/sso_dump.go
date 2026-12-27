@@ -5,7 +5,7 @@ import (
 	"io"
 	"sync"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/render"
 )
 
@@ -26,16 +26,16 @@ func (d *dumpEvents) Write(p []byte) (int, error) {
 	return d.w.Write(p)
 }
 
-// handle is the browser.Options.OnEvent hook. It never prints a full app
+// handle is the engine.Options.OnEvent hook. It never prints a full app
 // link, which can carry a token.
-func (d *dumpEvents) handle(e browser.Event) {
+func (d *dumpEvents) handle(e engine.Event) {
 	var line string
 	switch e.Kind {
-	case browser.EventAppLink:
-		line = "bobo: app link: " + render.Sanitize(browser.AppLinkLabel(e.URL))
-	case browser.EventPopupIgnored:
+	case engine.EventAppLink:
+		line = "bobo: app link: " + render.Sanitize(engine.AppLinkLabel(e.URL))
+	case engine.EventPopupIgnored:
 		line = "bobo: popup ignored: a popup opened another popup"
-	case browser.EventLocalAccess:
+	case engine.EventLocalAccess:
 		line = fmt.Sprintf("bobo: %s wants to reach apps on this computer (Okta FastPass); add it to [sso] local_access to allow it", render.Sanitize(e.URL))
 	default:
 		return

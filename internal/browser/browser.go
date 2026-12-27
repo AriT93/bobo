@@ -1,4 +1,4 @@
-// Package browser drives a single headless Chromium instance over the
+// Package browser drives a headless browser over the
 // Chrome DevTools Protocol. One browser process and one tab are reused for
 // the whole session, so only the first navigation pays the startup cost.
 package browser
@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/AriT93/bobo/internal/privatedir"
 	"github.com/AriT93/bobo/internal/procenv"
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
@@ -29,90 +30,13 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
-// Options configures the Chromium process.
-type Options struct {
-	TabID     uint64
-	Documents docs.Options
-	// AllowHeavyResources disables default blocking of Chromium image, media
-	// and font requests. It does not affect bobo's own inline image fetching.
-	AllowHeavyResources bool
-	// ExecPath is the Chromium/Chrome binary. Empty means auto-detect.
-	ExecPath string
-	// NoSandbox passes --no-sandbox (needed when running as root).
-	NoSandbox bool
-	// UserAgent overrides the default headless user agent when non-empty.
-	UserAgent string
-	// ProfileDir keeps cookies and storage between runs. Empty means an
-	// ephemeral profile that is deleted on exit. Use ResolveProfile.
-	ProfileDir string
-	// Log receives chromedp diagnostics. Nil discards them, which keeps
-	// stray output from corrupting the terminal UI.
-	Log io.Writer
-	// Auth answers HTTP authentication challenges. Nil cancels them.
-	Auth AuthHandler
-	// AuthBlocked is told about challenges refused without a prompt (see
-	// OnAuthBlocked). Only used together with Auth.
-	AuthBlocked func(AuthChallenge)
-	// LocalAccess lists origin patterns, such as "https://*.okta.com",
-	// that may reach services on this computer (Okta FastPass). Empty
-	// allows none unless the user approves one (AllowLocalAccess).
-	LocalAccess []string
-	// OnEvent is told about popups, app links and blocked local access. It is called from a
-	// browser goroutine and must not block for long. Nil drops events.
-	OnEvent func(Event)
-
-	extraFlags []chromedp.ExecAllocatorOption // tests only
-}
-
-// Page is the post-script state of a loaded page.
-type Page struct {
-	Fields          []Field // Controls bound to the captured document; passwords carry no value.
-	URL             string  // final URL after redirects
-	Title           string
-	HTML            string // serialized DOM after scripts ran
-	ServedSource    string // main document response body before scripts ran
-	ServedCaptured  bool
-	ServedTruncated bool
-	ResponseHeaders map[string]string // safe main document response headers
-	ViewSource      bool
-	// Elapsed is the time from navigation start to DOM capture.
-	Elapsed time.Duration
-	// HTTPStatus is the status of the main document response; 0 if unknown.
-	HTTPStatus int
-	// Settled reports that the DOM-stability wait ended because the DOM was
-	// stable, not because the settle window expired. True when a WaitFor
-	// selector matched.
-	Settled bool
-	// ClientNavigated reports a URL change made through the History API
-	// while Snapshot waited for an action result without a document load.
-	ClientNavigated bool
-	// Doc describes a Markdown, Org or other converted document; HTML holds
-	// the converted page. The zero value is a web page.
-	Doc docs.Info
-	// FetchedAt records the time of the capture, even when read from disk.
-	FetchedAt time.Time
-	Cached    bool
-	// CacheExcluded marks captures from private sessions or browser actions.
-	CacheExcluded bool
-}
-
-// ErrBadSelector marks a WaitFor selector that is not valid CSS.
-var ErrBadSelector = errors.New("invalid CSS selector")
-
-// WaitForError reports that the WaitFor selector never matched.
-type WaitForError struct {
-	Selector string
-	Timeout  time.Duration
-}
-
-func (e *WaitForError) Error() string {
-	return fmt.Sprintf("selector %q did not appear within %s", e.Selector, e.Timeout)
-}
-
-// Browser is a live headless Chromium with one reusable tab.
+// Browser is a live CDP browser with one reusable tab.
 type Browser struct {
+	lightpanda     bool
 	tabID          uint64
 	documents      docs.Options
 	pdfLayout      atomic.Bool // overrides documents.PDFLayout; see SetPDFLayout
@@ -323,6 +247,9 @@ func (b *Browser) watchSession(opts Options) error {
 	if err := b.watchLocal(); err != nil {
 		return fmt.Errorf("watch local access: %w", err)
 	}
+	if b.lightpanda {
+		return nil
+	}
 	b.hints = clientHints(b.tab)
 	b.applyClientHints(b.hints)
 	if err := b.watchPopups(opts.OnEvent); err != nil {
@@ -391,7 +318,7 @@ func newLogger(opts Options) *log.Logger {
 
 // execAllocatorOptions builds the Chromium launch options for opts and
 // returns them with the binary path that will be used ("" if none found).
-func execAllocatorOptions(opts Options) ([]chromedp.ExecAllocatorOption, string) {
+func execAllocatorOptions(opts Options, extra ...chromedp.ExecAllocatorOption) ([]chromedp.ExecAllocatorOption, string) {
 	execPath := chromeExecPath(opts)
 	ua := opts.UserAgent
 	if ua == "" {
@@ -413,7 +340,7 @@ func execAllocatorOptions(opts Options) ([]chromedp.ExecAllocatorOption, string)
 	if opts.NoSandbox {
 		allocOpts = append(allocOpts, chromedp.NoSandbox)
 	}
-	allocOpts = append(allocOpts, opts.extraFlags...)
+	allocOpts = append(allocOpts, extra...)
 	return allocOpts, execPath
 }
 
@@ -425,12 +352,15 @@ func chromeExecPath(opts Options) string {
 }
 
 // New starts Chromium and opens the tab. It blocks until the browser is up.
-func New(opts Options) (*Browser, error) {
+func New(opts Options) (*Browser, error) { return newBrowser(opts) }
+
+// newBrowser is New with extra launch flags, which only tests pass.
+func newBrowser(opts Options, extra ...chromedp.ExecAllocatorOption) (*Browser, error) {
 	if err := checkSandbox(opts); err != nil {
 		return nil, err
 	}
 	if opts.ProfileDir != "" {
-		if err := ensurePrivateDir(opts.ProfileDir, "profile dir"); err != nil {
+		if err := privatedir.Ensure(opts.ProfileDir, "profile dir"); err != nil {
 			return nil, err
 		}
 		if owner, err := CheckProfileInUse(opts.ProfileDir); err != nil {
@@ -439,11 +369,8 @@ func New(opts Options) (*Browser, error) {
 			return nil, owner
 		}
 	}
-	if opts.TabID == 0 {
-		opts.TabID = 1
-	}
 	logger := newLogger(opts)
-	allocOpts, execPath := execAllocatorOptions(opts)
+	allocOpts, execPath := execAllocatorOptions(opts, extra...)
 
 	allocCtx, cancelAlloc := chromedp.NewExecAllocator(context.Background(), allocOpts...)
 	tab, cancelTab := chromedp.NewContext(allocCtx,
@@ -465,45 +392,62 @@ func New(opts Options) (*Browser, error) {
 		}
 		return nil, fmt.Errorf("start chromium %s: %w", execPath, err)
 	}
-	b := &Browser{tabID: opts.TabID, tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources, documents: opts.Documents, options: opts}
-	b.pdfLayout.Store(opts.Documents.PDFLayout)
-	b.private.Store(opts.ProfileDir != "")
-	b.nav.base = -1
-	b.nav.baseLoads = -1
-	if err := b.watchNavigation(); err != nil {
-		cancelTab()
-		cancelAlloc()
-		return nil, fmt.Errorf("watch navigation: %w", err)
-	}
-	if err := installCaptureInstrumentation(tab); err != nil {
-		cancelTab()
-		cancelAlloc()
-		return nil, fmt.Errorf("install capture observer: %w", err)
-	}
-	if err := b.watchSession(opts); err != nil {
+	b := newSession(opts, tab, cancelTab, cancelAlloc)
+	if err := b.setup(); err != nil {
 		cancelTab()
 		cancelAlloc()
 		return nil, err
 	}
-	if opts.Auth != nil {
+	return b, nil
+}
+
+func newSession(opts Options, tab context.Context, cancelTab, cancelAlloc context.CancelFunc) *Browser {
+	if opts.TabID == 0 {
+		opts.TabID = 1
+	}
+	b := &Browser{tabID: opts.TabID, tab: tab, cancelTab: cancelTab, cancelAlloc: cancelAlloc, blockResources: !opts.AllowHeavyResources, documents: opts.Documents, options: opts}
+	b.pdfLayout.Store(opts.Documents.PDFLayout)
+	b.private.Store(opts.ProfileDir != "")
+	b.nav.base, b.nav.baseLoads = -1, -1
+	return b
+}
+
+func (b *Browser) setup() error {
+	opts := b.options
+	tab := b.tab
+	if err := b.watchNavigation(); err != nil {
+		return fmt.Errorf("watch navigation: %w", err)
+	}
+	if err := installCaptureInstrumentation(tab); err != nil {
+		return fmt.Errorf("install capture observer: %w", err)
+	}
+	if err := b.watchSession(opts); err != nil {
+		return err
+	}
+	if opts.Auth != nil && !b.lightpanda {
 		b.OnAuthBlocked(opts.AuthBlocked)
 		if err := b.SetAuthHandler(opts.Auth); err != nil {
-			cancelTab()
-			cancelAlloc()
-			return nil, fmt.Errorf("enable authentication: %w", err)
+			return fmt.Errorf("enable authentication: %w", err)
 		}
 	}
 	if err := b.enableFetch(); err != nil {
-		b.Close()
-		return nil, fmt.Errorf("enable request interception: %w", err)
+		return fmt.Errorf("enable request interception: %w", err)
 	}
-	return b, nil
+	return nil
 }
 
 // NewTab creates another target in the same Chromium browser context. It
 // shares cookies and storage with b, while keeping navigation and watchers
 // isolated to the new target.
-func (b *Browser) NewTab(tabID uint64) (*Browser, error) {
+func (b *Browser) NewTab(tabID uint64) (engine.Session, error) {
+	child, err := b.newTab(tabID)
+	if err != nil {
+		return nil, err // not child: a nil *Browser is a non-nil Session
+	}
+	return child, nil
+}
+
+func (b *Browser) newTab(tabID uint64) (*Browser, error) {
 	if b == nil || b.tab == nil {
 		return nil, errors.New("browser is closed")
 	}
@@ -553,6 +497,11 @@ func (b *Browser) Close() {
 	// persistent profile; a plain cancel kills the process first, which
 	// loses recent cookies on macOS. Bound the wait, then force it.
 	b.closeOnce.Do(func() {
+		if b.lightpanda {
+			b.cancelAlloc()
+			b.cancelTab()
+			return
+		}
 		ctx, cancel := context.WithTimeout(b.tab, 5*time.Second)
 		_ = chromedp.Cancel(ctx)
 		cancel()
@@ -580,6 +529,10 @@ func (b *Browser) Load(ctx context.Context, url string, timeout, settle time.Dur
 // LoadFresh navigates to the displayed URL, bypassing Chromium's caches.
 // The live tab may be on a different URL when the displayed page came from disk.
 func (b *Browser) LoadFresh(ctx context.Context, url string, timeout, settle time.Duration, waitFor string) (*Page, error) {
+	if b.lightpanda {
+		// Lightpanda only caches when launched with a cache directory.
+		return b.LoadWaitFor(ctx, url, timeout, settle, waitFor)
+	}
 	if a := b.active(); a != b {
 		return a.LoadFresh(ctx, url, timeout, settle, waitFor)
 	}
@@ -622,10 +575,16 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 		b.popups.mu.Unlock()
 	}
 	if u, err := neturl.Parse(url); err == nil && u.User != nil {
+		if b.lightpanda {
+			return nil, errors.New("lightpanda does not accept credentials in URLs")
+		}
 		b.private.Store(true)
 	}
-	if p, ok, err := LocalDocumentWithOptions(ctx, url, b.docOptions()); ok {
+	if p, ok, err := pagedoc.Local(ctx, url, b.docOptions()); ok {
 		return p, err
+	}
+	if b.lightpanda && engine.Origin(url) == "" {
+		return nil, errors.New("lightpanda requires an HTTP or HTTPS URL")
 	}
 	start := time.Now()
 	b.nav.setResponse(mainResponse{})
@@ -656,7 +615,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 				return nil, err
 			}
 			if r.kind == docs.Image {
-				p, err := imagePage(r.body, u, r.media)
+				p, err := pagedoc.Image(r.body, u, r.media)
 				if p != nil {
 					p.HTTPStatus = r.status
 					p.Elapsed = time.Since(start)
@@ -666,7 +625,7 @@ func (b *Browser) LoadWaitFor(ctx context.Context, url string, timeout, settle t
 				}
 				return p, err
 			}
-			p, err := convertStream(ctx, r.kind, u, bytes.NewReader(r.body), b.docOptions(), start, r.status)
+			p, err := pagedoc.ConvertStream(ctx, r.kind, u, bytes.NewReader(r.body), b.docOptions(), start, r.status)
 			if p != nil {
 				p.CacheExcluded = b.Private() || u.User != nil
 				p.ServedCaptured = true
@@ -1173,7 +1132,7 @@ func (b *Browser) scrollLazyContent(ctx context.Context) {
 // DefaultProfileDir is where "-profile default" keeps the profile:
 // $XDG_STATE_HOME/bobo/profile, or ~/.local/state/bobo/profile.
 func DefaultProfileDir() (string, error) {
-	base, err := defaultProfileBase()
+	base, err := privatedir.StateBase()
 	if err != nil {
 		return "", err
 	}
@@ -1194,7 +1153,10 @@ func ResolveProfile(v string) (string, error) {
 			return "", err
 		}
 	}
-	if err := ensurePrivateDir(dir, "profile dir"); err != nil {
+	if _, err := os.Lstat(filepath.Join(dir, privatedir.HTTPMarker)); err == nil {
+		return "", fmt.Errorf("profile dir: %s belongs to the http engine; use another directory", dir)
+	}
+	if err := privatedir.Ensure(dir, "profile dir"); err != nil {
 		return "", err
 	}
 	return dir, nil

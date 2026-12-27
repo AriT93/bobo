@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 type formBrowser struct {
@@ -17,12 +17,12 @@ type formBrowser struct {
 	fillErr   error
 }
 
-func (f *formBrowser) Activate(_ context.Context, field browser.Field, option *string) error {
+func (f *formBrowser) Activate(_ context.Context, field engine.Field, option *string) error {
 	f.activated = field.Selector
 	f.option = option
 	return nil
 }
-func (f *formBrowser) FillField(ctx context.Context, origin string, field browser.Field, value string) error {
+func (f *formBrowser) FillField(ctx context.Context, origin string, field engine.Field, value string) error {
 	if f.fillErr != nil {
 		return f.fillErr
 	}
@@ -30,12 +30,12 @@ func (f *formBrowser) FillField(ctx context.Context, origin string, field browse
 }
 func formModel(t *testing.T, typ string) (Model, *formBrowser) {
 	t.Helper()
-	field := browser.Field{Selector: `[data-bobo-id="1"]`, Type: typ, Visible: true, Origin: "https://example.com", Doc: "doc1", Value: "prefilled"}
-	fb := &formBrowser{fakeBrowser: fakeBrowser{fields: []browser.Field{field}}}
+	field := engine.Field{Selector: `[data-bobo-id="1"]`, Type: typ, Visible: true, Origin: "https://example.com", Doc: "doc1", Value: "prefilled"}
+	fb := &formBrowser{fakeBrowser: fakeBrowser{fields: []engine.Field{field}}}
 	fb.after = page("https://example.com/login", `<p>updated</p>`)
 	m := newLoggedModel(t, &fb.fakeBrowser, fakeVault{})
 	m.loader = fb
-	m.cur.page.Fields = []browser.Field{field}
+	m.cur.page.Fields = []engine.Field{field}
 	return m, fb
 }
 func TestControlEditingAndHistory(t *testing.T) {
@@ -119,7 +119,7 @@ func TestControlTextareaAndSelect(t *testing.T) {
 		t.Fatal("multiline fill failed")
 	}
 	m, fb = formModel(t, "select")
-	fb.fields[0].Options = []browser.Option{{Value: "a", Label: "A"}, {Value: "b", Label: "B"}}
+	fb.fields[0].Options = []engine.Option{{Value: "a", Label: "A"}, {Value: "b", Label: "B"}}
 	m = run(m, m.openControl(fb.fields[0].Selector))
 	mm, _ = m.Update(key("down"))
 	m = mm.(Model)

@@ -11,6 +11,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/AriT93/bobo/internal/chrometest"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/idptest"
 )
 
@@ -22,8 +23,8 @@ func newLNABrowser(t *testing.T, pageURL string, allow []string) (*Browser, *eve
 	path := testChrome(t)
 	port := pageURL[strings.LastIndex(pageURL, ":")+1:]
 	log := &eventLog{}
-	b, err := New(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, OnEvent: log.add, LocalAccess: allow,
-		extraFlags: []chromedp.ExecAllocatorOption{chromedp.Flag("ip-address-space-overrides", "127.0.0.1:"+port+"=public")}})
+	b, err := newBrowser(Options{ExecPath: path, NoSandbox: os.Getuid() == 0, OnEvent: log.add, LocalAccess: allow},
+		chromedp.Flag("ip-address-space-overrides", "127.0.0.1:"+port+"=public"))
 	chrometest.RequireStarted(t, err)
 	t.Cleanup(b.Close)
 	return b, log
@@ -59,8 +60,8 @@ func TestLocalAccessBlockedByDefault(t *testing.T) {
 		t.Fatalf("probe = %q, want it blocked", got)
 	}
 	e := log.wait(t, EventLocalAccess)
-	if e.URL != normOrigin(page.URL) {
-		t.Fatalf("reported %q, want %q", e.URL, normOrigin(page.URL))
+	if e.URL != engine.Origin(page.URL) {
+		t.Fatalf("reported %q, want %q", e.URL, engine.Origin(page.URL))
 	}
 
 	// Approving the origin for the session lets the next load through.
@@ -108,34 +109,5 @@ func TestClientHintsNeverHeadless(t *testing.T) {
 	ua := regexp.MustCompile(`Chrome/(\d+)\.`).FindStringSubmatch(p.HTML)
 	if ua == nil || !strings.Contains(p.HTML, `v="`+ua[1]+`"`) {
 		t.Fatalf("user agent and Sec-CH-UA disagree: %s", p.HTML)
-	}
-}
-
-func TestOriginPatterns(t *testing.T) {
-	for _, c := range []struct {
-		pattern, origin string
-		want            bool
-	}{
-		{"https://*.okta.com", "https://acme.okta.com", true},
-		{"https://*.okta.com", "https://a.b.okta.com", true},
-		{"https://*.okta.com", "https://okta.com", false},
-		{"https://*.okta.com", "https://evilokta.com", false},
-		{"https://*.okta.com", "http://acme.okta.com", false},
-		{"https://*.okta.com", "https://acme.okta.com:8443", false},
-		{"https://login.example.com", "https://login.example.com:443", true},
-		{"https://login.example.com", "https://x.login.example.com", false},
-		{"http://127.0.0.1:9000", "http://127.0.0.1:9000", true},
-	} {
-		if got := MatchOrigin(c.pattern, c.origin); got != c.want {
-			t.Errorf("MatchOrigin(%q, %q) = %v", c.pattern, c.origin, got)
-		}
-	}
-	for p, ok := range map[string]bool{
-		"https://*.okta.com": true, "https://sso.example.com": true, "http://localhost:8080": true,
-		"okta.com": false, "https://okta.com/path": false, "ftp://x.com": false, "https://*": false, "https://a.*.com": false,
-	} {
-		if err := ValidOriginPattern(p); (err == nil) != ok {
-			t.Errorf("ValidOriginPattern(%q) = %v", p, err)
-		}
 	}
 }

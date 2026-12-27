@@ -15,6 +15,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 // Config configures Serve.
@@ -25,6 +27,9 @@ type Config struct {
 	// returns. Zero or negative means DefaultIdle.
 	Idle    time.Duration
 	Handler Handler
+	// Engine is the engine behind Handler. Requests for another one are
+	// refused. Empty means engine.Default.
+	Engine string
 	// Ready, if set, is called with the socket path once Serve listens.
 	// It is not called when another daemon is running.
 	Ready func(path string)
@@ -188,7 +193,7 @@ func Serve(ctx context.Context, cfg Config) error {
 				timer.Reset(idle)
 				mu.Unlock()
 			}()
-			serveConn(reqCtx, uc, want, readTO, sem, cfg.Handler)
+			serveConn(reqCtx, uc, want, readTO, sem, cfg.Engine, cfg.Handler)
 		}()
 	}
 	close(done)
@@ -197,7 +202,7 @@ func Serve(ctx context.Context, cfg Config) error {
 	return nil
 }
 
-func serveConn(ctx context.Context, c *net.UnixConn, want uint32, readTO time.Duration, sem chan struct{}, h Handler) {
+func serveConn(ctx context.Context, c *net.UnixConn, want uint32, readTO time.Duration, sem chan struct{}, engineName string, h Handler) {
 	defer c.Close()
 	// Refuse other users before reading a byte. If the OS cannot tell, the
 	// directory and socket modes are the guard.
@@ -206,6 +211,9 @@ func serveConn(ctx context.Context, c *net.UnixConn, want uint32, readTO time.Du
 	}
 	var resp Response
 	req, err := readRequest(c, readTO)
+	if err == nil {
+		err = req.checkEngine(engineName)
+	}
 	if err != nil {
 		resp = Response{ExitCode: 2, Error: err.Error()}
 	} else {
@@ -240,7 +248,8 @@ func readRequest(c net.Conn, timeout time.Duration) (Request, error) {
 	if req.ProtocolVer < 1 || req.ProtocolVer > ProtocolVersion || (req.Site != nil && req.ProtocolVer < 4) ||
 		(req.usesCache() && req.ProtocolVer < 5) || ((req.Controls || req.Do != "") && req.ProtocolVer < 7) ||
 		(req.ReleaseProfile && req.ProtocolVer < 8) ||
-		(req.usesSignIn() && req.ProtocolVer < 9) || (req.usesAuth() && req.ProtocolVer < 10) {
+		(req.usesSignIn() && req.ProtocolVer < 9) || (req.usesAuth() && req.ProtocolVer < 10) ||
+		(req.Engine != "" && req.ProtocolVer < 11) {
 		return req, fmt.Errorf("protocol version %d, daemon speaks %d", req.ProtocolVer, ProtocolVersion)
 	}
 	return req, nil
@@ -277,6 +286,9 @@ func Do(req Request) (*Response, error) {
 	if req.Archive == "off" {
 		req.Archive = ""
 	}
+	if req.Engine == engine.Default {
+		req.Engine = "" // keeps the older protocol for an older daemon
+	}
 	switch {
 	case req.ReleaseProfile:
 		req.ProtocolVer = 8
@@ -302,6 +314,9 @@ func Do(req Request) (*Response, error) {
 		// Raise any version above: an older daemon must refuse the request
 		// rather than apply its looser credential rules.
 		req.ProtocolVer = 10
+	}
+	if req.Engine != "" {
+		req.ProtocolVer = 11
 	}
 	b, err := json.Marshal(req)
 	if err != nil || len(b) > MaxRequest {

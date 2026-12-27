@@ -110,9 +110,20 @@ File: bobo.info,  Node: Requirements,  Next: Packages and building,  Up: Install
 2.1 Requirements
 ================
 
-Building bobo needs Go 1.26 or later.  Running it needs Chromium or
-Google Chrome; Chrome Headless Shell also works.  bobo finds the browser
-by itself.  Set ‘BOBO_CHROME’ or pass ‘-chrome PATH’ to choose one.
+Building bobo needs Go 1.26 or later.  The default engine, ‘chrome’,
+uses Chromium, Google Chrome or Chrome Headless Shell.  Set
+‘BOBO_CHROME’ to choose a Chrome binary.  ‘-chrome PATH’ selects the
+binary for the chosen engine.  ‘-engine NAME’ or ‘engine’ under
+‘[general]’ picks the web engine.  ‘chrome’, the default, needs the
+browser.  ‘http’ fetches and parses pages itself.  It needs no browser
+and runs no JavaScript, so it suits static pages and simple forms.  It
+keeps its profile in ‘$XDG_STATE_HOME/bobo/http-profile’.  Experimental
+‘lightpanda’ needs Lightpanda 1.0.11 on PATH. It starts a process per
+session with telemetry disabled and blocks loopback and private
+networks, even for addresses you type.  It refuses HTTP credentials and
+keeps captures out of the disk cache.  Use Chrome for profiles, local
+access grants, forms, popups, live changes, SVG rendering and the warm
+server.
 
    Optional tools extend what bobo can read:
 
@@ -1980,6 +1991,7 @@ File: bobo.info,  Node: Configuration tables,  Next: Environment variables,  Pre
 
      [general]
      home = "home:"            # start page and g h destination
+     engine = "chrome"         # web engine; -engine
      images = "auto"           # auto, on, off; -images, BOBO_IMAGES
      colors = "auto"           # auto, truecolor, 256, 16, none
      width = 80                # -width
@@ -2576,8 +2588,8 @@ Concept index
 * -width:                                Reading width.        (line  6)
 * [[site]]:                              Site rules in the configuration.
                                                                (line  6)
-* [commands]:                            Configuration tables. (line 78)
-* [forge]:                               Configuration tables. (line 93)
+* [commands]:                            Configuration tables. (line 79)
+* [forge]:                               Configuration tables. (line 94)
 * [general]:                             Configuration tables. (line  6)
 * 1Password:                             Password managers.    (line  6)
 * agents:                                Command line and agents.
@@ -2794,7 +2806,7 @@ Concept index
 * tour:                                  Tour and read later.  (line  6)
 * user commands:                         Visual mode and copying.
                                                                (line 60)
-* user commands <1>:                     Configuration tables. (line 78)
+* user commands <1>:                     Configuration tables. (line 79)
 * view-source:                           Serving and saving source.
                                                                (line  6)
 * visible Chrome:                        Sessions and visible Chrome.
@@ -3081,81 +3093,81 @@ Node: Top196
 Node: Overview930
 Node: Installing3022
 Node: Requirements3259
-Node: Packages and building4279
-Node: Installing the manuals5946
-Node: Shell completion7461
-Node: Running as root8000
-Node: Getting started8634
-Node: Opening pages and files10415
-Node: The open prompt10693
-Node: Path completion11834
-Node: File search12390
-Node: External finder13178
-Node: Loading and timing14022
-Node: Reading and navigation14848
-Node: Moving through a page15182
-Node: Reader and page view15961
-Node: Reading width16869
-Node: Page information17496
-Node: Multi-page articles17971
-Node: Live updates18511
-Node: Images and colors19034
-Node: Links and following20439
-Node: Tabs21946
-Node: History23294
-Node: History and resume position23533
-Node: Bookmarks24674
-Node: The start page25077
-Node: Private mode25632
-Node: Tour and read later26318
-Node: Search27375
-Node: Visual mode and copying28764
-Node: Export and capture30595
-Node: Org export30807
-Node: Org capture32205
-Node: Obsidian and Notion33716
-Node: Feeds36985
-Node: Forms38278
-Node: Page forms38556
-Node: Password managers39301
-Node: HTTP authentication40886
-Node: Single sign-on41878
-Node: Sessions and visible Chrome44547
-Node: Documents46039
-Node: Markdown and Org46239
-Node: Man pages47391
-Node: PDFs48218
-Node: EPUBs49199
-Node: Images49847
-Node: Diffs and patches50541
-Node: Source51458
-Node: Source files51724
-Node: Go to definition53012
-Node: Local Git55152
-Node: Pull requests and commits56251
-Node: Serving and saving source57557
-Node: Site rules58092
-Node: Site rules in the configuration58343
-Node: Cache and offline60089
-Node: Wayback fallback61290
-Node: Command line and agents61886
-Node: Dumping pages62208
-Node: Narrowing and paging output64070
-Node: Forms and controls65329
-Node: JSON output66963
-Node: Batches and the warm daemon68749
-Node: Exit codes70536
-Node: Agent practice71509
-Node: Configuration72514
-Node: File and precedence72733
-Node: Configuration tables73764
-Node: Environment variables77983
-Node: Keymaps79702
-Node: Customizing keys79873
-Node: Migrating from the old keys81639
-Node: Key index82273
-Node: Emacs integration89105
-Node: Concept index91179
+Node: Packages and building5001
+Node: Installing the manuals6668
+Node: Shell completion8183
+Node: Running as root8722
+Node: Getting started9356
+Node: Opening pages and files11137
+Node: The open prompt11415
+Node: Path completion12556
+Node: File search13112
+Node: External finder13900
+Node: Loading and timing14744
+Node: Reading and navigation15570
+Node: Moving through a page15904
+Node: Reader and page view16683
+Node: Reading width17591
+Node: Page information18218
+Node: Multi-page articles18693
+Node: Live updates19233
+Node: Images and colors19756
+Node: Links and following21161
+Node: Tabs22668
+Node: History24016
+Node: History and resume position24255
+Node: Bookmarks25396
+Node: The start page25799
+Node: Private mode26354
+Node: Tour and read later27040
+Node: Search28097
+Node: Visual mode and copying29486
+Node: Export and capture31317
+Node: Org export31529
+Node: Org capture32927
+Node: Obsidian and Notion34438
+Node: Feeds37707
+Node: Forms39000
+Node: Page forms39278
+Node: Password managers40023
+Node: HTTP authentication41608
+Node: Single sign-on42600
+Node: Sessions and visible Chrome45269
+Node: Documents46761
+Node: Markdown and Org46961
+Node: Man pages48113
+Node: PDFs48940
+Node: EPUBs49921
+Node: Images50569
+Node: Diffs and patches51263
+Node: Source52180
+Node: Source files52446
+Node: Go to definition53734
+Node: Local Git55874
+Node: Pull requests and commits56973
+Node: Serving and saving source58279
+Node: Site rules58814
+Node: Site rules in the configuration59065
+Node: Cache and offline60811
+Node: Wayback fallback62012
+Node: Command line and agents62608
+Node: Dumping pages62930
+Node: Narrowing and paging output64792
+Node: Forms and controls66051
+Node: JSON output67685
+Node: Batches and the warm daemon69471
+Node: Exit codes71258
+Node: Agent practice72231
+Node: Configuration73236
+Node: File and precedence73455
+Node: Configuration tables74486
+Node: Environment variables78758
+Node: Keymaps80477
+Node: Customizing keys80648
+Node: Migrating from the old keys82414
+Node: Key index83048
+Node: Emacs integration89880
+Node: Concept index91954
 
 End Tag Table
 

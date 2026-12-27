@@ -6,13 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 // FileHistoryDocument builds the readable history listing shown by D on a
 // forge file page. commits are in the forge's newest-first order.
-func FileHistoryDocument(raw string, r Ref, commits []Commit, client Client) *browser.Page {
+func FileHistoryDocument(raw string, r Ref, commits []Commit, client Client) *engine.Page {
 	var body strings.Builder
 	fmt.Fprintf(&body, "# File history: %s\n\n", r.Path)
 	meta := docs.Meta{Title: "File history: " + r.Path, CommitIndex: -1}
@@ -52,10 +52,10 @@ func FileHistoryDocument(raw string, r Ref, commits []Commit, client Client) *br
 	u, _ := url.Parse(raw)
 	htmlText, info, err := docs.Load(docs.Markdown, []byte(body.String()), u)
 	if err != nil {
-		return &browser.Page{URL: raw, Title: meta.Title, HTML: "<h1>File history unavailable</h1>", Settled: true}
+		return &engine.Page{URL: raw, Title: meta.Title, HTML: "<h1>File history unavailable</h1>", Settled: true}
 	}
 	info.Meta = meta
-	return &browser.Page{URL: raw, Title: meta.Title, HTML: htmlText, Doc: info, Settled: true}
+	return &engine.Page{URL: raw, Title: meta.Title, HTML: htmlText, Doc: info, Settled: true}
 }
 
 func relativeDate(t time.Time) string {

@@ -12,35 +12,18 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/secrets"
 )
 
-// Filler drives forms on the live page. *browser.Browser satisfies it
-// (through BrowserLoader); tests use a fake.
+// Filler drives forms on the live page. Get one from fillerOf; tests use a
+// fake.
 type Filler interface {
-	FormFields(ctx context.Context) ([]browser.Field, error)
-	FillField(ctx context.Context, origin string, f browser.Field, text string) error
-	Submit(ctx context.Context, origin string, f browser.Field) error
-	Snapshot(ctx context.Context, timeout, settle time.Duration) (*browser.Page, error)
+	FormFields(ctx context.Context) ([]engine.Field, error)
+	FillField(ctx context.Context, origin string, f engine.Field, text string) error
+	Submit(ctx context.Context, origin string, f engine.Field) error
+	Snapshot(ctx context.Context, timeout, settle time.Duration) (*engine.Page, error)
 	CurrentURL(ctx context.Context) (string, error)
-}
-
-// Fill/Submit/FormFields/Snapshot let BrowserLoader act as a Filler.
-func (l BrowserLoader) FormFields(ctx context.Context) ([]browser.Field, error) {
-	return l.B.FormFields(ctx)
-}
-func (l BrowserLoader) FillField(ctx context.Context, origin string, f browser.Field, text string) error {
-	return l.B.FillField(ctx, origin, f, text)
-}
-func (l BrowserLoader) Submit(ctx context.Context, origin string, f browser.Field) error {
-	return l.B.Submit(ctx, origin, f)
-}
-func (l BrowserLoader) CurrentURL(ctx context.Context) (string, error) {
-	return l.B.CurrentURL(ctx)
-}
-func (l BrowserLoader) Snapshot(ctx context.Context, timeout, settle time.Duration) (*browser.Page, error) {
-	return l.B.Snapshot(ctx, timeout, l.Settle)
 }
 
 type planKind int
@@ -55,8 +38,8 @@ const (
 // loginPlan says which fields on the page to fill. It holds no secrets.
 type loginPlan struct {
 	Kind       planKind
-	User, Pass *browser.Field
-	OTP        *browser.Field
+	User, Pass *engine.Field
+	OTP        *engine.Field
 }
 
 var (
@@ -66,11 +49,11 @@ var (
 
 func isTextual(t string) bool { return t == "text" || t == "email" || t == "tel" || t == "" }
 
-func describe(f browser.Field) string { return f.Name + " " + f.ID + " " + f.Label }
+func describe(f engine.Field) string { return f.Name + " " + f.ID + " " + f.Label }
 
 // planFor inspects visible fields and decides what P should do.
-func planFor(fields []browser.Field) loginPlan {
-	var vis []*browser.Field
+func planFor(fields []engine.Field) loginPlan {
+	var vis []*engine.Field
 	for i := range fields {
 		if fields[i].Visible {
 			vis = append(vis, &fields[i])
@@ -280,9 +263,9 @@ func (m *Model) startLogin() tea.Cmd {
 		m.input.EchoMode = textinput.EchoPassword
 		return cmd
 	}
-	filler, ok := m.loader.(Filler)
+	filler, ok := fillerOf(m.loader)
 	if !ok {
-		m.setStatus("no browser session", true)
+		m.setStatus(lacks(m.loader, "filling forms", "no browser session"), true)
 		return nil
 	}
 	if m.cancel != nil {
@@ -420,7 +403,11 @@ func (m Model) updatePick(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // the resulting page. Secret values live only inside this closure; the
 // message returned to the model carries a page or an error, nothing else.
 func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.Cmd {
-	filler := m.loader.(Filler)
+	filler, ok := fillerOf(m.loader)
+	if !ok {
+		m.setStatus(lacks(m.loader, "filling forms", "no browser session"), true)
+		return nil
+	}
 	vault := m.cfg.Vault
 	if m.cancel != nil {
 		m.cancel()
@@ -438,7 +425,7 @@ func (m *Model) runLogin(plan loginPlan, item secrets.Item, origin string) tea.C
 		timeout = 30 * time.Second
 	}
 	return func() tea.Msg {
-		var submitField browser.Field
+		var submitField engine.Field
 		switch plan.Kind {
 		case planOTP:
 			code, err := vault.OTP(ctx, item)

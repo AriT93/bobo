@@ -6,40 +6,28 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/siterules"
 )
 
-func (l BrowserLoader) loadSite(ctx context.Context, url string, settle *time.Duration, waitFor string) (*browser.Page, error) {
-	window := l.Settle
-	if settle != nil {
-		window = *settle
-	}
-	return l.B.LoadWaitFor(ctx, url, l.Timeout, window, waitFor)
-}
-
 // loadWithSiteRule loads url with the rule's settle and wait_for. fresh
-// (R) bypasses Chromium's own caches as well.
-func loadWithSiteRule(ctx context.Context, loader Loader, url string, rule siterules.Rule, fresh bool) (*browser.Page, error) {
-	if l, ok := loader.(BrowserLoader); ok && fresh {
-		window := l.Settle
-		if rule.Settle != nil {
-			window = *rule.Settle
-		}
-		page, err := l.B.LoadFresh(ctx, url, l.Timeout, window, rule.WaitFor)
-		if errors.Is(err, browser.ErrBadSelector) && rule.WaitFor != "" {
+// (R) bypasses the engine's own caches as well.
+func loadWithSiteRule(ctx context.Context, loader Loader, url string, rule siterules.Rule, fresh bool) (*engine.Page, error) {
+	if l, ok := loader.(SessionLoader); ok && fresh {
+		page, err := l.loadFresh(ctx, url, rule.Settle, rule.WaitFor)
+		if errors.Is(err, engine.ErrBadSelector) && rule.WaitFor != "" {
 			return nil, fmt.Errorf("site rule %q wait_for: %w", rule.ID, err)
 		}
 		return page, err
 	}
 	if rule.Settle != nil || rule.WaitFor != "" {
 		if l, ok := loader.(interface {
-			loadSite(context.Context, string, *time.Duration, string) (*browser.Page, error)
+			loadSite(context.Context, string, *time.Duration, string) (*engine.Page, error)
 		}); ok {
 			page, err := l.loadSite(ctx, url, rule.Settle, rule.WaitFor)
-			if errors.Is(err, browser.ErrBadSelector) {
+			if errors.Is(err, engine.ErrBadSelector) {
 				return nil, fmt.Errorf("site rule %q wait_for: %w", rule.ID, err)
 			}
 			return page, err
@@ -51,7 +39,7 @@ func loadWithSiteRule(ctx context.Context, loader Loader, url string, rule siter
 // siteEntry parses a loaded page with its site rule. Site rules apply to
 // web pages only: a Markdown or Org document ignores the rule and opens
 // formatted (r shows the source).
-func siteEntry(page *browser.Page, mode reader.Mode, rule siterules.Rule) (*entry, error) {
+func siteEntry(page *engine.Page, mode reader.Mode, rule siterules.Rule) (*entry, error) {
 	if page.Doc.Kind != docs.HTML {
 		rule, mode = siterules.Rule{}, reader.Reader
 	}
@@ -79,7 +67,7 @@ func (m *Model) siteSnapshot() siteSnapshot {
 	return s
 }
 
-func (s siteSnapshot) entry(page *browser.Page, mode reader.Mode) (*entry, error) {
+func (s siteSnapshot) entry(page *engine.Page, mode reader.Mode) (*entry, error) {
 	if s.current != nil && page.URL == s.current.url {
 		rule := s.current.rule
 		rule.View = nil // keep the current view, including a manual toggle

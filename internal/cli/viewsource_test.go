@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/pagecache"
 )
 
@@ -25,8 +25,8 @@ func TestDumpViewSourceAfterRedirect(t *testing.T) {
 	defer srv.Close()
 	out, errOut := new(strings.Builder), new(strings.Builder)
 	chrome := dumpChrome(t)
-	env := dumpIO{out: out, errw: errOut, cache: pagecache.Policy{Dir: t.TempDir()}, open: func() (*browser.Browser, error) {
-		return browser.New(browser.Options{ExecPath: chrome, NoSandbox: os.Getuid() == 0})
+	env := dumpIO{out: out, errw: errOut, cache: pagecache.Policy{Dir: t.TempDir()}, open: func() (engine.Session, error) {
+		return engines[0].Open(engine.Options{ExecPath: chrome, NoSandbox: os.Getuid() == 0})
 	}}
 	target := "view-source:" + srv.URL + "/start"
 	if err := runDump(env, target, 0, 80, dumpOpts{}, true, 10*time.Second, 0, "", newDumpAuth(target)); err != nil {

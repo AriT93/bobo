@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/images"
 	"github.com/AriT93/bobo/internal/render"
 	"image"
@@ -20,7 +21,6 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi/kitty"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
 	bkitty "github.com/AriT93/bobo/internal/kitty"
 	"github.com/AriT93/bobo/internal/reader"
@@ -173,7 +173,7 @@ func mustEntry(t *testing.T, url, html string) *entry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &entry{url: url, page: &browser.Page{URL: url, HTML: html}, parsed: p, mode: reader.Page}
+	return &entry{url: url, page: &engine.Page{URL: url, HTML: html}, parsed: p, mode: reader.Page}
 }
 
 // sequenceCmds unwraps tea.Sequence's unexported message ([]tea.Cmd).
@@ -292,7 +292,7 @@ func TestImageViewerResizeAndFallback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		e := &entry{url: u.String(), page: &browser.Page{URL: u.String(), Doc: info, HTML: html}, parsed: parsed, mode: reader.Reader}
+		e := &entry{url: u.String(), page: &engine.Page{URL: u.String(), Doc: info, HTML: html}, parsed: parsed, mode: reader.Reader}
 		model, cmd := m.Update(loadedMsg{seq: m.seq, entry: e})
 		m, _ = runAll(model.(Model), cmd)
 		if mode == ImagesOff {

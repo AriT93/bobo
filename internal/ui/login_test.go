@@ -9,17 +9,17 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/secrets"
 )
 
 const fakePW = "FAKE-PW-do-not-leak"
 
 type fakeBrowser struct {
-	fields  []browser.Field
+	fields  []engine.Field
 	filled  map[string]string
 	submit  string
-	after   *browser.Page
+	after   *engine.Page
 	fieldsE error
 	live    string   // live tab URL; defaults to the login page
 	liveSeq []string // successive live URLs, last one repeats; overrides live
@@ -39,11 +39,11 @@ func (f *fakeBrowser) CurrentURL(context.Context) (string, error) {
 	return "https://example.com/login", nil
 }
 
-func (f *fakeBrowser) Load(ctx context.Context, url string) (*browser.Page, error) {
+func (f *fakeBrowser) Load(ctx context.Context, url string) (*engine.Page, error) {
 	return page("https://example.com/login", "<html><body><p>login</p></body></html>"), nil
 }
-func (f *fakeBrowser) FormFields(context.Context) ([]browser.Field, error) {
-	out := make([]browser.Field, len(f.fields))
+func (f *fakeBrowser) FormFields(context.Context) ([]engine.Field, error) {
+	out := make([]engine.Field, len(f.fields))
 	copy(out, f.fields)
 	for i := range out {
 		if out[i].Origin == "" {
@@ -53,9 +53,9 @@ func (f *fakeBrowser) FormFields(context.Context) ([]browser.Field, error) {
 	}
 	return out, f.fieldsE
 }
-func (f *fakeBrowser) FillField(_ context.Context, origin string, fld browser.Field, text string) error {
+func (f *fakeBrowser) FillField(_ context.Context, origin string, fld engine.Field, text string) error {
 	if fld.Origin != origin {
-		return browser.ErrFillAborted
+		return engine.ErrFillAborted
 	}
 	if f.filled == nil {
 		f.filled = map[string]string{}
@@ -63,19 +63,19 @@ func (f *fakeBrowser) FillField(_ context.Context, origin string, fld browser.Fi
 	f.filled[fld.Selector] = text
 	return nil
 }
-func (f *fakeBrowser) Submit(_ context.Context, origin string, field browser.Field) error {
+func (f *fakeBrowser) Submit(_ context.Context, origin string, field engine.Field) error {
 	if origin == "" || field.Origin != origin || field.Doc == "" {
-		return browser.ErrFillAborted
+		return engine.ErrFillAborted
 	}
 	f.submit = field.Selector
 	return nil
 }
-func (f *fakeBrowser) Snapshot(context.Context, time.Duration, time.Duration) (*browser.Page, error) {
+func (f *fakeBrowser) Snapshot(context.Context, time.Duration, time.Duration) (*engine.Page, error) {
 	return f.after, nil
 }
 
-func page(url, html string) *browser.Page {
-	return &browser.Page{URL: url, Title: "t", HTML: html}
+func page(url, html string) *engine.Page {
+	return &engine.Page{URL: url, Title: "t", HTML: html}
 }
 
 type fakeVault struct {
@@ -91,7 +91,7 @@ func (v fakeVault) Credentials(context.Context, secrets.Item) (secrets.Credentia
 }
 func (v fakeVault) OTP(context.Context, secrets.Item) (secrets.Secret, error) { return "654321", nil }
 
-var loginFields = []browser.Field{
+var loginFields = []engine.Field{
 	{Form: 0, Selector: "#u", Type: "text", Name: "user", Autocomplete: "username", Visible: true},
 	{Form: 0, Selector: "#p", Type: "password", Name: "pass", Visible: true},
 	{Form: 1, Selector: "#q", Type: "text", Name: "q", Visible: true},
@@ -141,27 +141,27 @@ func TestPlanFor(t *testing.T) {
 		t.Errorf("login plan: %+v", p)
 	}
 	// Hidden and new-password fields are ignored.
-	p = planFor([]browser.Field{
+	p = planFor([]engine.Field{
 		{Selector: "#h", Type: "password", Visible: false},
 		{Selector: "#n", Type: "password", Autocomplete: "new-password", Visible: true},
 	})
 	if p.Kind != planNone {
 		t.Errorf("want none: %+v", p)
 	}
-	p = planFor([]browser.Field{{Selector: "#c", Type: "text", Autocomplete: "one-time-code", Visible: true}})
+	p = planFor([]engine.Field{{Selector: "#c", Type: "text", Autocomplete: "one-time-code", Visible: true}})
 	if p.Kind != planOTP || p.OTP.Selector != "#c" {
 		t.Errorf("otp: %+v", p)
 	}
-	p = planFor([]browser.Field{{Selector: "#e", Type: "email", Name: "identifier", Visible: true}})
+	p = planFor([]engine.Field{{Selector: "#e", Type: "email", Name: "identifier", Visible: true}})
 	if p.Kind != planUserOnly {
 		t.Errorf("user-only: %+v", p)
 	}
 	// Search boxes are not logins.
-	if p = planFor([]browser.Field{{Selector: "#q", Type: "search", Name: "q", Visible: true}}); p.Kind != planNone {
+	if p = planFor([]engine.Field{{Selector: "#q", Type: "search", Name: "q", Visible: true}}); p.Kind != planNone {
 		t.Errorf("search box matched: %+v", p)
 	}
 	// Password-only second step.
-	p = planFor([]browser.Field{{Selector: "#p", Type: "password", Visible: true}})
+	p = planFor([]engine.Field{{Selector: "#p", Type: "password", Visible: true}})
 	if p.Kind != planLogin || p.User != nil {
 		t.Errorf("password-only: %+v", p)
 	}
@@ -244,7 +244,7 @@ func TestPickerCancel(t *testing.T) {
 
 func TestLoginOTP(t *testing.T) {
 	fb := &fakeBrowser{
-		fields: []browser.Field{{Selector: "#c", Type: "text", Autocomplete: "one-time-code", Visible: true}},
+		fields: []engine.Field{{Selector: "#c", Type: "text", Autocomplete: "one-time-code", Visible: true}},
 		after:  page("https://example.com/ok", "<html><body><p>otp accepted and welcome</p></body></html>"),
 	}
 	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{{ID: "a1", Title: "A"}}})
@@ -412,7 +412,7 @@ func TestLoginStopsOnSchemeChange(t *testing.T) {
 // Fields scanned in a different origin than the one the tab reported must
 // never be filled.
 func TestLoginRefusesFieldsFromOtherOrigin(t *testing.T) {
-	flds := append([]browser.Field(nil), loginFields...)
+	flds := append([]engine.Field(nil), loginFields...)
 	for i := range flds {
 		flds[i].Origin = "https://example.com:8443"
 	}

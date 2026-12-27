@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/internal/archive"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/forge"
 	"github.com/AriT93/bobo/internal/pagecache"
 	"github.com/AriT93/bobo/internal/siterules"
@@ -51,7 +51,7 @@ func (*authenticatedCacheTestClient) WebURL(r forge.Ref) string {
 func TestAuthenticatedForgeFetchIsNotCached(t *testing.T) {
 	url := "https://github.com/o/r/commit/0123456789abcdef0123456789abcdef01234567"
 	cache := pagecache.Policy{Dir: filepath.Join(t.TempDir(), "cache"), MaxAge: time.Hour, MaxBytes: 1 << 20}
-	cache.Save(url, "", &browser.Page{URL: url, HTML: "<p>stale private review</p>", HTTPStatus: 200, FetchedAt: time.Now()})
+	cache.Save(url, "", &engine.Page{URL: url, HTML: "<p>stale private review</p>", HTTPStatus: 200, FetchedAt: time.Now()})
 	client := &authenticatedCacheTestClient{}
 	d := &dumpIO{cache: cache, forgeClient: client}
 	p, err := d.load(url, "", time.Second, 0, nil, siterules.Rule{}, true, false)
@@ -185,12 +185,12 @@ func TestWarmCacheMatchesPrivate(t *testing.T) {
 func TestWarmHitDoesNotNeedBrowserContext(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "bobo")
 	url := "https://example.test/"
-	pagecache.Policy{Dir: dir, MaxBytes: 64 << 10}.Save(url, "", &browser.Page{
+	pagecache.Policy{Dir: dir, MaxBytes: 64 << 10}.Save(url, "", &engine.Page{
 		URL: url, HTML: "<p>Cached page with no browser running.</p>", FetchedAt: time.Now(), HTTPStatus: 200,
 	})
 	req := warm.Request{URLs: []string{url}, Width: 80, Timeout: time.Second, Offline: true,
 		CacheDir: dir, CacheMaxBytes: 64 << 10}
-	resp := warmHandler(nil, archive.Client{})(context.Background(), req)
+	resp := warmHandler("chrome", nil, archive.Client{})(context.Background(), req)
 	if resp.ExitCode != 0 || !strings.Contains(string(resp.Stdout), "Cached page with no browser running.") {
 		t.Fatalf("cache hit needs browser: %+v", resp)
 	}
@@ -201,11 +201,11 @@ func TestCachedDumpSelectorParity(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", cacheHome)
 	const target = "https://example.test/"
 	policy := pagecache.Policy{Dir: filepath.Join(cacheHome, "bobo"), MaxBytes: 64 << 10}
-	policy.Save(target, "", &browser.Page{
+	policy.Save(target, "", &engine.Page{
 		URL: target, HTML: `<p id="result">Kept paragraph.</p><p>Omitted paragraph.</p>`,
 		FetchedAt: time.Unix(1700000000, 0), HTTPStatus: 200,
 	})
-	handler := warmHandler(nil, archive.Client{})
+	handler := warmHandler("chrome", nil, archive.Client{})
 	for _, tc := range []struct {
 		name     string
 		args     []string

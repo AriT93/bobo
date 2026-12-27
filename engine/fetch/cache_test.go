@@ -1,0 +1,147 @@
+package fetch
+
+import (
+	"io"
+	"net/http"
+	"os"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+func TestCache(t *testing.T) {
+	var calls atomic.Int32
+	s := server(t, func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		h := w.Header()
+		h.Set("Cache-Control", "max-age=3600")
+		h.Set("Vary", "Accept-Language")
+		h.Set("ETag", "\"version\"")
+		switch r.URL.Path {
+		case "/validate":
+			h.Set("Cache-Control", "max-age=0")
+			if r.Header.Get("If-None-Match") == "\"version\"" {
+				h.Set("Cache-Control", "max-age=3600")
+				h.Set("X-Validated", "true")
+				w.WriteHeader(304)
+				return
+			}
+		case "/never":
+			h.Set("Cache-Control", "no-store")
+		case "/star":
+			h.Set("Vary", "*")
+		}
+		io.WriteString(w, r.Header.Get("Accept-Language"))
+	})
+	dir := t.TempDir()
+	cache, err := NewCache(8192, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := New(Config{Cache: cache})
+	r := Request{URL: parse(t, s.URL), Header: http.Header{"Accept-Language": {"en"}}}
+	for _, lang := range []string{"en", "fr", "en"} {
+		r.Header.Set("Accept-Language", lang)
+		if _, got := read(t, c, r); got != lang {
+			t.Fatal(got)
+		}
+	}
+	if calls.Load() != 2 {
+		t.Fatal("Vary")
+	}
+	cache, err = NewCache(8192, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c = New(Config{Cache: cache})
+	read(t, c, r)
+	if calls.Load() != 2 {
+		t.Fatal("disk miss")
+	}
+	r.TopLevelSite = "https://other.test"
+	read(t, c, r)
+	if calls.Load() != 3 {
+		t.Fatal("partition")
+	}
+	r.URL = parse(t, s.URL+"/validate")
+	read(t, c, r)
+	res, body := read(t, c, r)
+	if body != "en" || res.Status != 200 || res.Header.Get("X-Validated") != "true" {
+		t.Fatal("304")
+	}
+	read(t, c, r)
+	if calls.Load() != 5 {
+		t.Fatal("freshness")
+	}
+	for _, path := range []string{"/never", "/star"} {
+		r.URL = parse(t, s.URL+path)
+		read(t, c, r)
+		read(t, c, r)
+	}
+	if calls.Load() != 9 {
+		t.Fatal("uncacheable")
+	}
+	r.URL = parse(t, s.URL+"/private")
+	private := New(Config{Cache: cache, Private: true})
+	read(t, private, r)
+	read(t, private, r)
+	r.Mode = SameOrigin
+	r.Cache = OnlyIfCached
+	reject(t, c, r, ErrCacheMiss)
+	r.Cache = NoStore
+	read(t, c, r)
+	r.Cache = OnlyIfCached
+	reject(t, c, r, ErrCacheMiss)
+	r.Cache = Reload
+	read(t, c, r)
+	r.Cache = OnlyIfCached
+	read(t, c, r)
+	if calls.Load() != 13 {
+		t.Fatal(calls.Load())
+	}
+}
+
+func TestCacheLimit(t *testing.T) {
+	dir := t.TempDir()
+	cache, err := NewCache(2048, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := New(Config{Cache: cache})
+	s := server(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "max-age=3600")
+		io.WriteString(w, "payload")
+	})
+	var wg sync.WaitGroup
+	for i := range 16 {
+		r := Request{URL: parse(t, s.URL+"/"+strconv.Itoa(i))}
+		wg.Go(func() {
+			res, err := c.Do(t.Context(), r)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer res.Body.Close()
+			if _, err := io.Copy(io.Discard, res.Body); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var size int64
+	for _, f := range files {
+		info, err := f.Info()
+		if err != nil {
+			t.Fatal(err)
+		}
+		size += info.Size()
+	}
+	if size > 2048 || size == 0 || size != cache.size {
+		t.Fatal(size)
+	}
+}

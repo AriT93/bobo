@@ -10,7 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/render"
 	"github.com/AriT93/bobo/internal/siterules"
@@ -59,7 +59,7 @@ func TestParseLinkSpec(t *testing.T) {
 // linksLoader serves a page with five links to /p1 … /p5 and a button.
 type linksLoader struct{}
 
-func (linksLoader) Load(_ context.Context, url string) (*browser.Page, error) {
+func (linksLoader) Load(_ context.Context, url string) (*engine.Page, error) {
 	var sb strings.Builder
 	sb.WriteString("<html><head><title>Index</title></head><body><p>")
 	for i := 1; i <= 5; i++ {

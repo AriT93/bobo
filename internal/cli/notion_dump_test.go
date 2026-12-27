@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/export"
 	"github.com/AriT93/bobo/internal/notion"
 	"github.com/AriT93/bobo/internal/reader"
@@ -65,7 +65,7 @@ token_command = ["missing-notion-test-command", "literal argument"]
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	page := &browser.Page{URL: pageURL}
+	page := &engine.Page{URL: pageURL}
 	res := parsed.Render(reader.Page, 80, false)
 	env := dumpIO{out: &out, errw: io.Discard, ctx: context.Background()}
 	if err := writeDumpOutput(&env, pageURL, page, parsed, res, dumpSnapshot{}, "", opts.dump, true, false); err != nil {

@@ -8,12 +8,12 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/render"
 )
 
-func servedSourceText(p *browser.Page) string {
+func servedSourceText(p *engine.Page) string {
 	if p.Doc.Kind == docs.PDF || p.Doc.Kind == docs.EPUB {
 		return fmt.Sprintf("[binary %s response, %d bytes shown at most]\n", strings.ToUpper(p.Doc.Kind.String()), len(p.ServedSource))
 	}

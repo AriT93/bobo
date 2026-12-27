@@ -15,6 +15,7 @@ type Config struct {
 	Dir     string
 	Idle    time.Duration
 	Handler Handler
+	Engine  string
 	Ready   func(path string)
 }
 

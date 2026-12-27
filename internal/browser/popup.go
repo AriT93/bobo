@@ -1,42 +1,12 @@
 package browser
 
 import (
-	"net/url"
 	"strings"
 	"sync"
-	"unicode/utf8"
 
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 )
-
-// EventKind names a browser event that the caller may want to report.
-type EventKind int
-
-const (
-	// EventPopupOpened: a page opened a popup after an action, and the
-	// browser now works in the popup.
-	EventPopupOpened EventKind = iota + 1
-	// EventPopupClosed: the popup closed; the browser works in the opener.
-	EventPopupClosed
-	// EventPopupIgnored: a popup opened by a popup. bobo follows one level.
-	EventPopupIgnored
-	// EventAppLink: the page tried to open a link in another app, such as
-	// com-okta-authenticator: or msauth:. URL is the full link.
-	EventAppLink
-	// EventLocalAccess: Chromium refused a request from a page to this
-	// computer or the local network. URL is the page's origin. Reported
-	// once per origin. Approve it with AllowLocalAccess.
-	EventLocalAccess
-)
-
-// Event is delivered to Options.OnEvent from a browser goroutine.
-type Event struct {
-	Kind    EventKind
-	URL     string
-	TabID   uint64
-	Browser *Browser
-}
 
 // popupState tracks the popups of a top-level tab. Only the top-level
 // Browser uses it.
@@ -199,7 +169,7 @@ func (b *Browser) watchPopups(onEvent func(Event)) error {
 			if closed != nil {
 				go func() {
 					closed.cancelTab()
-					b.emit(Event{Kind: EventPopupClosed, TabID: closed.tabID, Browser: closed})
+					b.emit(Event{Kind: EventPopupClosed, TabID: closed.tabID, Session: closed})
 				}()
 			}
 		}
@@ -247,7 +217,7 @@ func (b *Browser) attachPopup(id target.ID) {
 	// When the popup closes, the opener usually navigates. Snapshot waits
 	// for a navigation that starts after this point.
 	b.nav.markAction()
-	b.emit(Event{Kind: EventPopupOpened, TabID: p.tabID, Browser: p})
+	b.emit(Event{Kind: EventPopupOpened, TabID: p.tabID, Session: p})
 }
 
 // appScheme reports whether raw navigates outside the browser: anything but
@@ -269,36 +239,4 @@ func appScheme(raw string) bool {
 		return false
 	}
 	return true
-}
-
-// AppLinkLabel shortens an app link for display: the scheme and host, or
-// the scheme and the first 40 characters after it. The query and fragment,
-// which can carry tokens, are dropped. Control characters are removed.
-func AppLinkLabel(raw string) string {
-	if i := strings.IndexAny(raw, "?#"); i >= 0 {
-		raw = raw[:i]
-	}
-	raw = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
-			return -1
-		}
-		return r
-	}, raw)
-	scheme, rest, _ := strings.Cut(raw, ":")
-	if u, err := url.Parse(raw); err == nil && u.Host != "" {
-		return strings.ToLower(scheme) + "://" + u.Host
-	}
-	if utf8.RuneCountInString(rest) > 40 {
-		rest = string([]rune(rest)[:40])
-	}
-	return strings.ToLower(scheme) + ":" + rest
-}
-
-// Scheme returns the lower-case scheme of raw, or "".
-func Scheme(raw string) string {
-	s, _, ok := strings.Cut(raw, ":")
-	if !ok {
-		return ""
-	}
-	return strings.ToLower(s)
 }

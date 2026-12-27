@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 )
 
@@ -67,7 +67,7 @@ func TestForgePRDumpJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	res := p.Render(reader.Reader, 80, false)
-	page := &browser.Page{URL: "https://github.com/o/r/pull/3", Doc: info, HTTPStatus: 200, Settled: true}
+	page := &engine.Page{URL: "https://github.com/o/r/pull/3", Doc: info, HTTPStatus: 200, Settled: true}
 	var out bytes.Buffer
 	if err := (dumpOpts{}).writeJSON(&out, page.URL, page, res, "", ""); err != nil {
 		t.Fatal(err)

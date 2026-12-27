@@ -10,7 +10,7 @@ import (
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-	"github.com/AriT93/bobo/internal/browser"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/reader"
 	resumestore "github.com/AriT93/bobo/internal/resume"
 )
@@ -18,8 +18,8 @@ import (
 type tabFakeState struct{ live int }
 type tabFakeLoader struct{ state *tabFakeState }
 
-func (l *tabFakeLoader) Load(_ context.Context, url string) (*browser.Page, error) {
-	return &browser.Page{URL: url}, nil
+func (l *tabFakeLoader) Load(_ context.Context, url string) (*engine.Page, error) {
+	return &engine.Page{URL: url}, nil
 }
 func (l *tabFakeLoader) NewTab(uint64) (Loader, error) {
 	l.state.live++
@@ -196,7 +196,7 @@ func TestLiveMessageUpdatesBackgroundTabAndMarksItChanged(t *testing.T) {
 	m.newTab("")
 	m.inputKind = inputNone
 	updated := mustEntry(t, old.url, "<html><body>after</body></html>")
-	mm, _ := m.Update(watchMsg{tabID: oldID, seq: 9, entry: updated, change: browser.TextChanged})
+	mm, _ := m.Update(watchMsg{tabID: oldID, seq: 9, entry: updated, change: engine.TextChanged})
 	m = mm.(Model)
 	if m.activeTab != 1 || m.cur != nil {
 		t.Fatalf("background watch changed active display: active=%d cur=%v", m.activeTab, m.cur)

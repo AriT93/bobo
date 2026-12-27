@@ -16,6 +16,7 @@ var completionShells = []string{"carapace"}
 // flagCompletions lists the fixed values or the carapace macro that completes
 // each flag argument. A flag missing here completes nothing.
 var flagCompletions = map[string][]string{
+	"engine":           engines.Names(),
 	"format":           {"plain", "md", "html", "org"},
 	"images":           {"auto", "on", "off"},
 	"colors":           {"auto", "truecolor", "256", "16", "none"},

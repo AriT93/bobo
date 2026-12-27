@@ -26,8 +26,8 @@ import (
 	"github.com/AriT93/bobo/internal/archive"
 	"github.com/AriT93/bobo/internal/bookmarks"
 	"github.com/AriT93/bobo/internal/botcheck"
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/export"
 	"github.com/AriT93/bobo/internal/feeds"
 	"github.com/AriT93/bobo/internal/forge"
@@ -37,6 +37,7 @@ import (
 	"github.com/AriT93/bobo/internal/lsp"
 	"github.com/AriT93/bobo/internal/notion"
 	"github.com/AriT93/bobo/internal/pagecache"
+	"github.com/AriT93/bobo/internal/pagedoc"
 	"github.com/AriT93/bobo/internal/pdf"
 	"github.com/AriT93/bobo/internal/procenv"
 	"github.com/AriT93/bobo/internal/reader"
@@ -115,7 +116,7 @@ func run(args []string, version string, token notion.Token) error {
 	case commandLogin:
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		return loginCommand(ctx, opts.target, opts.cfg.profile.value, opts.browser, os.Stdout, browser.VisibleLogin)
+		return loginCommand(ctx, opts.engine, opts.target, opts.cfg.profile.value, opts.browser, os.Stdout)
 	case commandKeys:
 		return printKeys(os.Stdout, opts.cfg.keymap, opts.json)
 	case commandConfig:
@@ -182,13 +183,13 @@ func runBrowserCommand(opts options, archives archive.Client) error {
 		bopts.Log = &limitedLogWriter{w: f, remaining: 1 << 20}
 	}
 	if !opts.offline {
-		dir, err := browser.ResolveProfile(opts.profile)
+		dir, err := resolveProfile(opts.engine, opts.profile)
 		if err != nil {
-			return cliError{2, err}
+			return err
 		}
 		bopts.ProfileDir = dir
-		if dir != "" {
-			owner, err := browser.CheckProfileInUse(dir)
+		if dir != "" && opts.engine.CheckProfileInUse != nil {
+			owner, err := opts.engine.CheckProfileInUse(dir)
 			if err != nil {
 				return err
 			}
@@ -212,7 +213,7 @@ func runBrowserCommand(opts options, archives archive.Client) error {
 
 	switch opts.command {
 	case commandServe:
-		return runServe(bopts, opts.serveIdle, archives)
+		return runServe(opts.engine, bopts, opts.serveIdle, archives)
 	case commandDump:
 		return runDumpCommand(opts, bopts, archives)
 	default:
@@ -220,7 +221,7 @@ func runBrowserCommand(opts options, archives archive.Client) error {
 	}
 }
 
-func runDumpCommand(opts options, bopts browser.Options, archives archive.Client) error {
+func runDumpCommand(opts options, bopts engine.Options, archives archive.Client) error {
 	if opts.target == "home:" || opts.target == "bookmarks:" {
 		return dumpInternalPage(opts)
 	}
@@ -260,7 +261,7 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 		forgeHosts[host] = forge.HostConfig{Type: hc.Type, TokenEnv: hc.TokenEnv, TokenCommand: hc.TokenCommand}
 	}
 	stdio := dumpIO{ctx: ctx, out: os.Stdout, errw: events, safeTerminal: term.IsTerminal(os.Stdout.Fd()), cache: opts.cache, documents: bopts.Documents, forge: forge.Config{Hosts: forgeHosts},
-		open: func() (*browser.Browser, error) { return browser.New(bopts) }, archive: archives}
+		open: func() (engine.Session, error) { return opts.engine.Open(bopts) }, archive: archives}
 
 	target := ui.Normalize(opts.target)
 	if len(opts.batch) > 0 {
@@ -269,7 +270,7 @@ func runDumpCommand(opts options, bopts browser.Options, archives archive.Client
 	da := newDumpAuth(target)
 	bopts.Auth = da.handle
 	bopts.OnEvent = events.handle
-	bopts.AuthBlocked = func(c browser.AuthChallenge) {
+	bopts.AuthBlocked = func(c engine.AuthChallenge) {
 		fmt.Fprintf(os.Stderr, "bobo: blocked sign-in request from %s (not the page requested)\n", c.Origin)
 	}
 	if opts.batch != nil {
@@ -319,7 +320,7 @@ func dumpInternalPage(opts options) error {
 	if opts.target == "bookmarks:" {
 		title = "Bookmarks"
 	}
-	p := &browser.Page{URL: opts.target, Title: title, HTML: htmlPage, Doc: docs.Info{Kind: docs.HTML}}
+	p := &engine.Page{URL: opts.target, Title: title, HTML: htmlPage, Doc: docs.Info{Kind: docs.HTML}}
 	parsed, err := reader.ParsePage(p.HTML, p.URL, title, p.Doc, reader.Extraction{})
 	if err != nil {
 		return err
@@ -376,7 +377,7 @@ func oneLine(s string) string {
 	return strings.NewReplacer("\t", " ", "\r", " ", "\n", " ").Replace(render.Sanitize(s))
 }
 
-func runTUI(opts options, bopts browser.Options, archives archive.Client) error {
+func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 	cfg := opts.cfg
 	resumeDir := ""
 	var resumeTabs []string
@@ -409,21 +410,21 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	bopts.OnEvent = uiEvents.Handle
 
 	owner := &browserOwner{open: func() (ui.Loader, closer, error) {
-		br, err := browser.New(bopts)
+		s, err := opts.engine.Open(bopts)
 		if err != nil {
 			return nil, nil, err
 		}
-		return ui.BrowserLoader{B: br, Timeout: opts.timeout, Settle: opts.settle}, br, nil
+		return ui.SessionLoader{S: s, Timeout: opts.timeout, Settle: opts.settle}, s, nil
 	}}
 	start := owner.Start
 	loginCtx, cancelLogin := context.WithCancel(context.Background())
 	defer cancelLogin()
-	loginErr := visibleLoginAvailability(opts.private, opts.offline, bopts.ProfileDir)
+	loginErr := visibleLoginAvailability(opts.engine, opts.private, opts.offline, bopts.ProfileDir)
 	var visibleLogin func(string) error
 	if loginErr == nil {
 		visibleLogin = func(target string) error {
 			return owner.signIn(loginCtx, func() error {
-				return browser.VisibleLogin(loginCtx, bopts, target)
+				return opts.engine.VisibleLogin(loginCtx, bopts, target)
 			})
 		}
 	}
@@ -441,7 +442,7 @@ func runTUI(opts options, bopts browser.Options, archives archive.Client) error 
 	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, PickDir: opts.pickDir, OpenFinder: cfg.openFinder, ResumeTabs: resumeTabs, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
 		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
-		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: browser.DefaultUserAgent()},
+		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: opts.engine.UserAgent},
 		History:   openHistory(opts.private),
 		Archive:   archives.Closest,
 		ExportDir: cfg.exportDir.value, EmacsClient: cfg.emacs.value, OrgProtocol: cfg.orgProtocol.value, OrgProtocolTemplate: cfg.orgProtocolTemplate.value, DiffPalette: cfg.diffPalette.value,
@@ -743,12 +744,12 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 }
 
 // dumpIO is where a dump writes and how it gets its browser: the process's
-// stdio and a private Chromium, or buffers and a warm daemon's session.
+// stdio and a private engine, or buffers and a warm daemon's session.
 type dumpIO struct {
 	ctx          context.Context
 	out, errw    io.Writer
 	safeTerminal bool
-	open         func() (*browser.Browser, error)
+	open         func() (engine.Session, error)
 	archive      archive.Client
 	cache        pagecache.Policy
 	documents    docs.Options
@@ -775,7 +776,7 @@ func (d *dumpIO) close() {
 // is the effective selector after site rules, so a cache hit matches what
 // a fresh load would wait for. A refused sign-in takes precedence over the
 // load error it caused.
-func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live, fresh bool) (*browser.Page, error) {
+func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *dumpAuth, rule siterules.Rule, live, fresh bool) (*engine.Page, error) {
 	if r, ok := forge.ParseURL(url); ok && r.Kind != forge.KindFile {
 		// Authenticated forge pages are never saved (Document marks them
 		// CacheExcluded and Save deletes any older copy), so a cache hit
@@ -799,7 +800,7 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 		}
 		return p, err
 	}
-	if p, local, err := browser.LocalDocumentWithOptions(d.context(), url, d.documents); local {
+	if p, local, err := pagedoc.Local(d.context(), url, d.documents); local {
 		return p, err
 	}
 	if d.lb == nil {
@@ -815,7 +816,7 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 	if err != nil {
 		return nil, err
 	}
-	var p *browser.Page
+	var p *engine.Page
 	if fresh {
 		p, err = b.LoadFresh(d.context(), url, timeout, settle, waitFor)
 	} else {
@@ -824,7 +825,7 @@ func (d *dumpIO) load(url, waitFor string, timeout, settle time.Duration, da *du
 	if aerr := da.err(); aerr != nil {
 		return nil, aerr
 	}
-	if errors.Is(err, browser.ErrBadSelector) {
+	if errors.Is(err, engine.ErrBadSelector) {
 		if rule.WaitFor != "" {
 			return nil, cliError{2, fmt.Errorf("site rule %q wait_for: %w", rule.ID, err)}
 		}
@@ -879,7 +880,7 @@ func openCaptured(do dumpOpts, path string) error {
 
 // loadRender loads url and renders it for -dump. It returns the page and
 // parsed document along with the result.
-func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*browser.Page, *reader.Parsed, *reader.Result, error) {
+func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width int, do dumpOpts, timeout, settle time.Duration, waitFor string, rule siterules.Rule) (*engine.Page, *reader.Parsed, *reader.Result, error) {
 	p, err := d.load(url, waitFor, timeout, settle, da, rule, do.forceLive || do.controls || do.actions != nil, do.forceLive)
 	if err == nil && do.actions != nil {
 		if p.Doc.Kind != docs.HTML || d.lb == nil || d.lb.b == nil {
@@ -984,7 +985,7 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 	return nil
 }
 
-func writeObsidianDump(env *dumpIO, p *browser.Page, res *reader.Result, do dumpOpts) error {
+func writeObsidianDump(env *dumpIO, p *engine.Page, res *reader.Result, do dumpOpts) error {
 	tags := strings.FieldsFunc(do.obsidianTags, func(r rune) bool { return r == ',' })
 	content := export.Obsidian(res, p.URL, time.Now(), export.ObsidianOptions{Tags: tags})
 	folder := do.obsidianFolder
@@ -1045,7 +1046,7 @@ func outputWriter(env *dumpIO, safe bool) io.Writer {
 	return env.out
 }
 
-func writeDumpOutput(env *dumpIO, url string, p *browser.Page, parsed *reader.Parsed, res *reader.Result, snapshot dumpSnapshot, siteRule string, do dumpOpts, jsonOut, batchItem bool) error {
+func writeDumpOutput(env *dumpIO, url string, p *engine.Page, parsed *reader.Parsed, res *reader.Result, snapshot dumpSnapshot, siteRule string, do dumpOpts, jsonOut, batchItem bool) error {
 	if do.notion || do.dryRun {
 		if do.dryRun && !do.notion {
 			return cliError{2, errors.New("-dry-run requires -notion")}
@@ -1114,7 +1115,7 @@ func writeNotionURL(out io.Writer, pageURL string, jsonOut bool) error {
 	return err
 }
 
-func writeFeedDocumentJSON(out io.Writer, p *browser.Page) error {
+func writeFeedDocumentJSON(out io.Writer, p *engine.Page) error {
 	f, err := feeds.Parse([]byte(p.Doc.Source), p.URL, time.Now())
 	if err != nil {
 		return err
@@ -1307,7 +1308,7 @@ func writeLinksOnly(w io.Writer, res *reader.Result) error {
 	return err
 }
 
-func (do dumpOpts) writeBody(w io.Writer, p *browser.Page, parsed *reader.Parsed, res *reader.Result) error {
+func (do dumpOpts) writeBody(w io.Writer, p *engine.Page, parsed *reader.Parsed, res *reader.Result) error {
 	if do.controls {
 		return do.paging.write(w, controlsDump(pageControls(res, p.Fields)))
 	}
@@ -1470,11 +1471,11 @@ func writeJSON(w io.Writer, requested, final string, res *reader.Result, elapsed
 }
 
 func writeJSONOpts(w io.Writer, requested, final string, res *reader.Result, elapsed time.Duration, linksOnly bool, httpStatus int, settled bool, archiveTimestamp, siteRule string) error {
-	p := &browser.Page{URL: final, Elapsed: elapsed, HTTPStatus: httpStatus, Settled: settled}
+	p := &engine.Page{URL: final, Elapsed: elapsed, HTTPStatus: httpStatus, Settled: settled}
 	return (dumpOpts{linksOnly: linksOnly}).writeJSON(w, requested, p, res, archiveTimestamp, siteRule)
 }
 
-func (do dumpOpts) writeJSON(w io.Writer, requested string, page *browser.Page, res *reader.Result, archiveTimestamp, siteRule string) error {
+func (do dumpOpts) writeJSON(w io.Writer, requested string, page *engine.Page, res *reader.Result, archiveTimestamp, siteRule string) error {
 	out := dumpJSON{URL: requested, FinalURL: page.URL, Title: res.Title, Byline: res.Byline,
 		Mode: res.Mode.String(), Text: strings.Join(res.Plain, "\n"), Links: make([]dumpLink, 0, len(res.Links)), ElapsedMS: page.Elapsed.Milliseconds(),
 		HTTPStatus: page.HTTPStatus, Settled: page.Settled, Blocked: res.DocType == docs.HTML && botcheck.BlockedHTML(res.Title, res.Plain, page.HTML), NextURL: res.NextURL, PrevURL: res.PrevURL, SiteRule: siteRule,
@@ -1602,14 +1603,14 @@ func (d *dumpAuth) begin(target string) {
 	d.failed = nil
 }
 
-func (d *dumpAuth) handle(_ context.Context, c browser.AuthChallenge) browser.AuthResponse {
+func (d *dumpAuth) handle(_ context.Context, c engine.AuthChallenge) engine.AuthResponse {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	refuse := func(format string, a ...any) browser.AuthResponse {
+	refuse := func(format string, a ...any) engine.AuthResponse {
 		if d.failed == nil {
 			d.failed = cliError{3, fmt.Errorf(format, a...)}
 		}
-		return browser.AuthResponse{Cancel: true}
+		return engine.AuthResponse{Cancel: true}
 	}
 	user, haveUser := d.lookup("BOBO_AUTH_USER")
 	pass, havePass := d.lookup("BOBO_AUTH_PASS")
@@ -1623,7 +1624,7 @@ func (d *dumpAuth) handle(_ context.Context, c browser.AuthChallenge) browser.Au
 	case insecureNonLoopback(c.Origin) && !d.approved[originOf(c.Origin)]:
 		return refuse("refusing Basic auth over plain HTTP to %s; list this exact origin in BOBO_AUTH_ORIGINS to allow it", c.Origin)
 	}
-	return browser.AuthResponse{Username: user, Password: pass}
+	return engine.AuthResponse{Username: user, Password: pass}
 }
 
 func insecureNonLoopback(raw string) bool {

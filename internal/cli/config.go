@@ -13,9 +13,9 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/config"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/export"
 	"github.com/AriT93/bobo/internal/forge"
 	"github.com/AriT93/bobo/internal/keymap"
@@ -38,6 +38,7 @@ type settings struct {
 	Forge                                                                    map[string]forge.HostConfig
 	path                                                                     string // config file; "" when disabled
 	missing                                                                  bool   // the default config file does not exist
+	engine                                                                   setting
 	images, colors, width                                                    setting
 	center                                                                   setting
 	profile, exportDir, emacs                                                setting
@@ -79,13 +80,13 @@ func (s *settings) notionSettings(token notion.Token) notion.Settings {
 
 // flagValues are the flag values that the config file can also set.
 type flagValues struct {
-	config, images, colors, profile, search string
-	secretsProvider                         string
-	width                                   int
-	pdfLayout                               bool
-	maxAge                                  time.Duration
-	center                                  bool
-	waitLogin                               time.Duration
+	config, engine, images, colors, profile, search string
+	secretsProvider                                 string
+	width                                           int
+	pdfLayout                                       bool
+	maxAge                                          time.Duration
+	center                                          bool
+	waitLogin                                       time.Duration
 }
 
 // defaultWaitLogin is how long bobo watches a sign-in page for changes.
@@ -160,6 +161,13 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 	}
 	docs.SetDiffProse(s.diffProse.value == "true")
 
+	s.engine = pick(set["engine"], fv.engine, "", getenv, g.Engine, engine.Default)
+	if _, err := engines.Lookup(s.engine.value); err != nil {
+		if s.engine.source == "config" {
+			return nil, bad("general.engine", "%v", err)
+		}
+		return nil, cliError{2, fmt.Errorf("-engine: %w", err)}
+	}
 	s.images = pick(set["images"], fv.images, "BOBO_IMAGES", getenv, g.Images, "auto")
 	if g.Images != nil {
 		if _, ok := ui.ParseImageMode(*g.Images); !ok {
@@ -279,7 +287,7 @@ func loadSettings(set map[string]bool, fv flagValues, getenv func(string) string
 		return nil, cliError{2, fmt.Errorf("-wait-login / BOBO_WAIT_LOGIN: use a positive duration such as 2m")}
 	}
 	for i, p := range f.SSO.LocalAccess {
-		if err := browser.ValidOriginPattern(p); err != nil {
+		if err := engine.ValidOriginPattern(p); err != nil {
 			return nil, bad(fmt.Sprintf("sso.local_access[%d]", i), "%q: %v", p, err)
 		}
 	}
@@ -382,6 +390,7 @@ func printConfig(w io.Writer, s *settings) error {
 	str := func(key string, st setting) { line(key, strconv.Quote(st.value), st.source) }
 	b.WriteString("\n[general]\n")
 	str("home", s.home)
+	str("engine", s.engine)
 	str("images", s.images)
 	str("colors", s.colors)
 	line("width", s.width.value, s.width.source)

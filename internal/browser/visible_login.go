@@ -11,6 +11,8 @@ import (
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
+
+	"github.com/AriT93/bobo/internal/privatedir"
 )
 
 // VisibleLogin opens a normal Chrome window on the supplied persistent
@@ -25,7 +27,7 @@ func VisibleLogin(ctx context.Context, opts Options, destination string) error {
 	if opts.ProfileDir == "" {
 		return errors.New("visible sign-in needs a persistent profile")
 	}
-	if err := ensurePrivateDir(opts.ProfileDir, "profile dir"); err != nil {
+	if err := privatedir.Ensure(opts.ProfileDir, "profile dir"); err != nil {
 		return err
 	}
 	if owner, err := CheckProfileInUse(opts.ProfileDir); err != nil {

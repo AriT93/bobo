@@ -10,8 +10,8 @@ import (
 
 	"github.com/AriT93/bobo/internal/bookmarks"
 	"github.com/AriT93/bobo/internal/brand"
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/feeds"
 	"github.com/AriT93/bobo/internal/history"
 	"github.com/AriT93/bobo/internal/reader"
@@ -29,7 +29,7 @@ func internalPage(url, title, body string) (*entry, error) {
 	if e != nil {
 		return nil, e
 	}
-	page := &browser.Page{URL: url, Title: title, HTML: raw, Doc: docs.Info{Kind: docs.HTML}}
+	page := &engine.Page{URL: url, Title: title, HTML: raw, Doc: docs.Info{Kind: docs.HTML}}
 	ent := &entry{url: url, page: page, parsed: p, mode: reader.Page}
 	ent.res = p.Render(reader.Page, 80, false)
 	return ent, nil

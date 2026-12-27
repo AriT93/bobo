@@ -9,8 +9,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/feeds"
 	"github.com/AriT93/bobo/internal/reader"
 )
@@ -89,7 +89,7 @@ func (m *Model) renderFeeds(filter string, push bool, y int) {
 		m.setStatus("feeds: "+err.Error(), true)
 		return
 	}
-	page := &browser.Page{URL: "feeds:", Title: "Feeds", HTML: raw, Doc: docs.Info{Kind: docs.HTML}}
+	page := &engine.Page{URL: "feeds:", Title: "Feeds", HTML: raw, Doc: docs.Info{Kind: docs.HTML}}
 	feedURL := "feeds:" + filter
 	page.URL = feedURL
 	e := &entry{url: feedURL, page: page, parsed: parsed, mode: reader.Page}
