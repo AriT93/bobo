@@ -258,7 +258,7 @@
 		}
 		get compare() {
 			const {locale, sensitivity, numeric} = this.#o
-			return this.#compare ??= (a, b) => (a = `${a}`, b = `${b}`, a === b ? 0 : Number(n.intlCompare(locale, sensitivity, String(numeric), a, b)))
+			return this.#compare ??= n.intlComparer(locale, sensitivity, String(numeric))
 		}
 		resolvedOptions() { return assign({}, this.#o) }
 	}
@@ -342,7 +342,7 @@
 			if (need && (defaults === "time" || defaults === "all")) f.hour = f.minute = f.second = "numeric"
 		}
 		if (f.hour !== undefined) r.hour12 = half, r.hourCycle = half ? "h12" : "h23"
-		return {r, f, fixed, half}
+		return {r, f, fixed, half, own: zone === undefined}
 	}
 
 	class DateTimeFormat {
@@ -355,9 +355,11 @@
 			const t = date === undefined ? Date.now() : Number(date)
 			const at = new Date(t)
 			if (Number.isNaN(at.getTime())) throw new RangeError("Invalid time value")
-			const {r, f, fixed, half} = this.#o
+			const {r, f, fixed, half, own} = this.#o
 			let offset = fixed, abbreviation = ""
-			if (offset === undefined) {
+			// The zone of Date needs no asking but for its name.
+			if (own && !f.timeZoneName) offset = -at.getTimezoneOffset()
+			else if (offset === undefined) {
 				const z = offsetOfZone(r.timeZone, at.getTime())
 				if (z) [offset, abbreviation] = z
 				else offset = -at.getTimezoneOffset()
@@ -540,10 +542,8 @@
 		String: (x, l, o) => date("any", "all")(getTime.call(x), l, o),
 		Date: (x, l, o) => date("date", "date")(getTime.call(x), l, o),
 		Time: (x, l, o) => date("time", "time")(getTime.call(x), l, o),
-		Compare: (x, that, l, o) => {
-			if (x === null || x === undefined) throw new TypeError("String.prototype.localeCompare called on " + x)
-			return (l === undefined && o === undefined ? kept.collator ??= new Collator() : new Collator(l, o)).compare(x, that)
-		},
+		// The strings are converted before the options are read.
+		Compare: (x, that, l, o) => (x = `${x}`, that = `${that}`, new Collator(l, o).compare(x, that)),
 	}
 	return {globals: {Intl}, locale}
 })

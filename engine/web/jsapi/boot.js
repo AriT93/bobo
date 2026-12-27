@@ -88,9 +88,11 @@
 	lazy(g, "intl", "Intl")
 	// The toLocale methods of the language do not know of locales by themselves.
 	for (const [C, name, kind] of [[Number, "toLocaleString", "Number"], [BigInt, "toLocaleString", "BigInt"],
-		[Date, "toLocaleString", "String"], [Date, "toLocaleDateString", "Date"], [Date, "toLocaleTimeString", "Time"],
-		[String, "localeCompare", "Compare"]])
+		[Date, "toLocaleString", "String"], [Date, "toLocaleDateString", "Date"], [Date, "toLocaleTimeString", "Time"]])
 		defineProperty(C.prototype, name, {writable: true, configurable: true,
 			value: {[name](...args) { return load("intl").locale[kind](this, ...args) }}[name]})
+	// Sorting calls localeCompare often, so it is native but for its options.
+	defineProperty(String.prototype, "localeCompare", {writable: true, configurable: true,
+		value: n.localeCompare((x, that, locales, options) => load("intl").locale.Compare(x, that, locales, options))})
 	return load
 })
