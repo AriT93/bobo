@@ -29,6 +29,23 @@ func send(kind byte, id uint32, payload string) {
 	os.Stdout.Write(append(b, payload...))
 }
 
+// awaitDocument reads messages until the broker opens a document.
+func awaitDocument() {
+	var h [9]byte
+	for {
+		if _, err := io.ReadFull(os.Stdin, h[:]); err != nil {
+			return
+		}
+		b := make([]byte, binary.BigEndian.Uint32(h[5:]))
+		if _, err := io.ReadFull(os.Stdin, b); err != nil {
+			return
+		}
+		if h[0] == 2 && bytes.Contains(b, []byte(`"method":"`+ipc.Load+`"`)) {
+			return
+		}
+	}
+}
+
 // hostile is a content process that an attacker controls completely.
 func hostile(mode string) {
 	hello := `{"protocol":2,"version":"test","role":"x","detail":{"active":true,"sandbox":"\u001b[31mred"}}`
@@ -54,10 +71,12 @@ func hostile(mode string) {
 			os.Exit(1)
 		}
 	}
+	send(1, 0, hello)
+	// Before its document is there, all that it says of one breaks the protocol.
+	awaitDocument()
 	if mode != "h-keepalive" {
 		go io.Copy(io.Discard, os.Stdin)
 	}
-	send(1, 0, hello)
 	switch mode {
 	case "h-app-link":
 		send(4, 0, `{"method":"navigate","params":{"url":"javascript:alert(1)","method":"GET"}}`)
