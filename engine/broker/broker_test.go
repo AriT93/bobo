@@ -329,3 +329,28 @@ func FuzzRequest(f *testing.F) {
 		}
 	})
 }
+
+// A synchronous request ends with the deadline of its script.
+func TestSyncXHRDeadline(t *testing.T) {
+	gate := make(chan struct{})
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow" {
+			w.(http.Flusher).Flush()
+			select {
+			case <-gate:
+			case <-r.Context().Done():
+			}
+		}
+		io.WriteString(w, "<!doctype html>")
+	}))
+	defer s.Close()
+	defer close(gate)
+	b, _ := newBroker(t, "content", Limits{Limits: content.Limits{Task: 2 * time.Second}})
+	p := open(t, b, s.URL)
+	want(t, p, `const x = new XMLHttpRequest; x.open("GET", "/", false); x.send(); x.status`, "200")
+	_, err := eval(p, `x.open("GET", "/slow", false); x.send()`)
+	if err == nil {
+		t.Fatal("no error")
+	}
+	want(t, p, `1 + 1`, "2")
+}

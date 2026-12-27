@@ -70,6 +70,7 @@
 	lazy(g, "formdata", "FormData FormDataEvent")
 	lazy(g, "fetch", "fetch Headers Request Response")
 	lazy(Navigator.prototype, "fetch", "sendBeacon", true)
+	lazy(g, "xhr", "XMLHttpRequest XMLHttpRequestUpload XMLHttpRequestEventTarget")
 	lazy(g, "encoding", "TextEncoder TextDecoder")
 	return load
 })

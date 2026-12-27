@@ -64,3 +64,37 @@ eq(await thrown(() => Response.prototype.text.call({})), "TypeError")
 eq(navigator.sendBeacon("t", "x"), true)
 `)
 }
+
+func TestXHR(t *testing.T) {
+	h := &host{files: map[string]string{"https://a.test/dir/d.json": `{"a":1}`, "https://a.test/dir/x.xml": `<a><b/></a>`}}
+	runScript(t, h, `
+const get = (url, setup) => new Promise(done => {
+	const x = new XMLHttpRequest, seen = []
+	x.open("GET", url)
+	setup?.(x)
+	x.onreadystatechange = () => seen.push(x.readyState)
+	for (const t of ["loadstart", "load", "error", "abort", "timeout", "loadend"]) x.addEventListener(t, e => seen.push(t))
+	x.addEventListener("loadend", () => done([x, seen.join()]))
+	x.send()
+})
+let [x, seen] = await get("d.json")
+eq(seen, "loadstart,2,3,4,load,loadend")
+eq([x.status, x.responseText, x.getResponseHeader("Content-Type"), x.getAllResponseHeaders()], [200, '{"a":1}', "application/json", "content-type: application/json\r\n"])
+;[x] = await get("d.json", x => x.responseType = "json")
+eq(x.response, {a: 1})
+;[x, seen] = await get("nothing")
+eq([seen, x.status, x.readyState], ["loadstart,4,error,loadend", 0, 4])
+;[x] = await get("x.xml", x => x.overrideMimeType("text/xml"))
+eq(x.responseXML.documentElement.firstChild.nodeName, "b")
+x = new XMLHttpRequest
+x.open("GET", "d.json", false)
+x.send()
+eq([x.status, x.responseText], [200, '{"a":1}'])
+x.open("GET", "nothing", false)
+eq(await thrown(() => x.send()), "NetworkError")
+x.open("GET", "data:,hi", false)
+x.send()
+eq(x.response, "hi")
+eq(await thrown(() => new XMLHttpRequestUpload), "TypeError")
+`)
+}

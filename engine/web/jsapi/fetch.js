@@ -484,6 +484,13 @@
 		}
 	}
 
+	// sync does a request and waits. It gives [head, bytes] or the name of the
+	// error.
+	const sync = (r, bytes, timeout) => {
+		if (/^(data|blob):/.test(r.url)) return (n.allowed(r.url) && local(r, r.url)) || "NetworkError"
+		try { return n.fetchSync(encodeRequest(r, {timeout}), bytes) } catch { return "NetworkError" }
+	}
+
 	const fetch = function fetch(input, init) {
 		let resolve, reject
 		const promise = new Promise((a, b) => { resolve = a, reject = b })
@@ -558,7 +565,7 @@
 	P.finish(Headers), P.finish(Request), P.finish(Response)
 	return {
 		globals: {Headers, Request, Response, fetch, sendBeacon},
-		take, extract, start, consume, stream, read, append, normalize, parseURL, safelisted, forbiddenRequest, name_, value_, getValue,
+		take, sync, extract, start, consume, stream, read, append, normalize, parseURL, safelisted, forbiddenRequest, name_, value_, getValue,
 		isResponse: v => responses.has(v),
 		response: v => of(responses, v),
 	}

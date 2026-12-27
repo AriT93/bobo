@@ -204,6 +204,16 @@ func (n *natives) core() {
 		done, err := w.dispatch(d, at.events().t, at.events().t)
 		return js.Bool(done), err
 	})
+	n.add("listens", 2, func(c *js.Call) (js.Value, error) {
+		o, _ := w.rt.Unwrap(c.Arg(0))
+		t, ok := o.(targeter)
+		typ, err := str0(c, 1)
+		if !ok || err != nil {
+			return js.False, err
+		}
+		l := t.events().t.Events(false)
+		return js.Bool(l != nil && l.Has(typ)), nil
+	})
 	n.add("isHost", 1, func(c *js.Call) (js.Value, error) {
 		o, _ := w.rt.Unwrap(c.Arg(0))
 		return js.Bool(o != nil), nil
