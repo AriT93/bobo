@@ -13,6 +13,8 @@ const (
 
 // Methods.
 const (
+	Ready        = "ready"
+	PageSource   = "page.source"
 	PageSettle   = "page.settle"
 	PageDocument = "page.document"
 	PageNavigate = "page.navigate"
@@ -83,6 +85,9 @@ type PageID struct {
 
 // PageOpened describes a new page.
 type PageOpened struct {
+	Headers     map[string]string
+	NoStore     bool
+	Static      bool
 	Status      int
 	ContentType string
 	URL         string `json:"url"`
@@ -210,7 +215,10 @@ type FetchResult struct {
 	Headers    [][2]string `json:"headers,omitempty"`
 }
 
+const ProfileMarker = "bobo-bobo-profile"
+
 type BrokerOptions struct {
+	Profile     string
 	UserAgent   string
 	LocalAccess []string
 }

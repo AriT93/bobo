@@ -1,12 +1,17 @@
 package broker
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/AriT93/bobo/engine/fetch"
+	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/httpengine"
 	"io"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -75,8 +80,18 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 		if opts.UserAgent == "" {
 			opts.UserAgent = engine.UserAgent
 		}
-		c.Client = fetch.New(fetch.Config{UserAgent: opts.UserAgent, LocalAccess: opts.LocalAccess, AuthAttempts: 3, Authenticate: s.authenticate})
+		var jar *fetch.Jar
+		if opts.Profile != "" {
+			var unlock func()
+			jar, unlock, err = httpengine.OpenCookieProfile(opts.Profile, ipc.ProfileMarker)
+			if err != nil {
+				return err
+			}
+			defer unlock()
+		}
+		c.Client = fetch.New(fetch.Config{Jar: jar, MaxBody: docs.MaxSize(docs.PDF), Headers: http.Header{"Accept": {"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}}, UserAgent: opts.UserAgent, LocalAccess: opts.LocalAccess, AuthAttempts: 3, Authenticate: s.authenticate})
 	}
+	c.capture = true
 	if s.b, err = New(c); err != nil {
 		return err
 	}
@@ -161,6 +176,8 @@ func (s *server) page(id uint64) (*Page, error) {
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
 	switch method {
+	case ipc.Ready:
+		return nil, nil, nil
 	case ipc.Grant:
 		var origin string
 		if err := ipc.Decode(params, &origin); err != nil {
@@ -168,6 +185,16 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		s.b.config.Client.Grant(origin)
 		return nil, nil, nil
+	case ipc.PageSource:
+		var a ipc.PageID
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		p, err := s.page(a.Page)
+		if err != nil {
+			return nil, nil, err
+		}
+		return nil, io.NopCloser(bytes.NewReader(p.source)), nil
 	case ipc.PageSettle:
 		var a ipc.PageSettleParams
 		if err := ipc.Decode(params, &a); err != nil {
@@ -176,6 +203,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		p, err := s.page(a.Page)
 		if err != nil {
 			return nil, nil, err
+		}
+		if p.static {
+			return ipc.Settled{Loaded: true, Settled: true}, nil, nil
 		}
 		v, err := p.Settle(ctx, time.Duration(a.Quiet)*time.Millisecond)
 		return v, nil, asError(err)
@@ -187,6 +217,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		p, err := s.page(a.Page)
 		if err != nil {
 			return nil, nil, err
+		}
+		if p.static {
+			return nil, nil, &ipc.Error{Code: ipc.CodeMethod, Message: "static document"}
 		}
 		d, err := p.Document(ctx, a.Scripts)
 		if err != nil {
@@ -208,6 +241,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		p, err := s.page(a.Page)
 		if err != nil {
 			return nil, nil, err
+		}
+		if p.static {
+			return nil, nil, &ipc.Error{Code: ipc.CodeMethod, Message: "static document"}
 		}
 		src, err := io.ReadAll(io.LimitReader(body, 17<<20)) // the process refuses more than 16
 		if err != nil {
@@ -271,6 +307,7 @@ func (s *server) open(ctx context.Context, a ipc.PageOpenParams) (*ipc.PageOpene
 	var local *fetch.LocalError
 	if errors.As(err, &local) {
 		s.conn.Emit(ipc.PageLocal, ipc.LocalBlock{Tab: a.Tab, Origin: local.Origin})
+		err = fmt.Errorf("blocked: %s may not reach this computer or the local network", local.Origin)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -287,7 +324,7 @@ func (s *server) open(ctx context.Context, a ipc.PageOpenParams) (*ipc.PageOpene
 		s.navigate(p, a.Page, n)
 		delete(s.early, p)
 	}
-	return &ipc.PageOpened{URL: p.URL(), Origin: p.Origin(), Sandbox: p.Sandbox(), Status: p.status, ContentType: p.content.ContentType}, nil
+	return &ipc.PageOpened{URL: p.URL(), Origin: p.Origin(), Sandbox: p.Sandbox(), Static: p.static, Headers: p.headers, NoStore: p.noStore, Status: p.status, ContentType: p.content.ContentType}, nil
 }
 
 // asError gives a PageError the form that crosses the connection.

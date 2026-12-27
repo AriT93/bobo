@@ -1,0 +1,290 @@
+package boboengine
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"time"
+
+	"github.com/AriT93/bobo/engine/fetch"
+	"github.com/AriT93/bobo/engine/ipc"
+	"github.com/AriT93/bobo/engine/url"
+	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/engine/pagejs"
+	"github.com/AriT93/bobo/internal/engineproc"
+	"github.com/AriT93/bobo/internal/httpengine"
+	"github.com/AriT93/bobo/internal/pagedoc"
+)
+
+func (s *Session) operation(ctx context.Context, timeout time.Duration) (context.Context, func()) {
+	s.mu.Lock()
+	ctx,cancel:=context.WithTimeout(ctx,timeout)
+ if s.ctx.Err()!=nil {cancel()}
+	stop := context.AfterFunc(s.ctx, cancel)
+	return ctx, func() { stop(); cancel(); s.mu.Unlock() }
+}
+
+func (s *Session) LoadFresh(ctx context.Context, address string, timeout, settle time.Duration, sel string) (*engine.Page, error) {
+	return s.LoadWaitFor(ctx, address, timeout, settle, sel)
+}
+
+func (s *Session) LoadWaitFor(ctx context.Context, address string, timeout, settle time.Duration, sel string) (*engine.Page, error) {
+	ctx, end := s.operation(ctx, timeout)
+	defer end()
+	if s.ctx.Err() != nil {
+		return nil, errClosed
+	}
+	opts := s.opts.Documents
+	opts.PDFLayout = s.pdf.Load()
+	if p, ok, err := pagedoc.Local(ctx, address, opts); ok {
+		if err == nil {
+			s.replace(nil, p)
+		}
+		return p, err
+	}
+	return s.load(ctx, ipc.PageOpenParams{URL: address}, settle, sel, timeout)
+}
+
+func (s *Session) replace(p *engineproc.Page, static *engine.Page) {
+	if s.page != nil {
+		s.page.Close(context.Background())
+	}
+	s.page, s.static = p, static
+	s.token = ""
+	s.last = ""
+}
+
+func (s *Session) load(ctx context.Context, a ipc.PageOpenParams, settle time.Duration, sel string, timeout time.Duration) (*engine.Page, error) {
+	start := time.Now()
+	for range 21 {
+		a.Tab = s.id
+		p, err := s.proc.OpenPage(ctx, a, nil)
+		if err != nil {
+			return nil, fmt.Errorf("load page: %w", err)
+		}
+		if p.Static {
+			body, err := p.Source(ctx)
+			p.Close(context.Background())
+			if err != nil {
+				return nil, err
+			}
+			u, err := url.Parse(p.URL, nil)
+			if err != nil {
+				return nil, err
+			}
+			h := http.Header{}
+			for k, v := range p.Headers {
+				h.Set(k, v)
+			}
+			opts := s.opts.Documents
+			opts.PDFLayout = s.pdf.Load()
+			doc, err := httpengine.ConvertResponse(ctx, &fetch.Response{URL: u, Header: h, Status: p.Status, Body: io.NopCloser(bytes.NewReader(body))}, opts)
+			if err != nil {
+				return nil, err
+			}
+			doc.CacheExcluded = doc.CacheExcluded || s.Private()
+			s.replace(nil, doc)
+			return doc, nil
+		}
+		doc, err := s.capture(ctx, p, settle, sel, timeout)
+		if err != nil {
+			p.Close(context.Background())
+			return nil, err
+		}
+		if n := p.Navigation(); n.ID != 0 {
+			s.replace(p, nil)
+			a = follow(n)
+			continue
+		}
+		s.replace(p, nil)
+		doc.Elapsed = time.Since(start)
+		s.last = doc.URL
+		return doc, nil
+	}
+	return nil, errors.New("too many navigations")
+}
+
+func follow(n ipc.PageNavigation) ipc.PageOpenParams {
+	return ipc.PageOpenParams{From: n.Page, Navigation: n.ID}
+}
+
+func (s *Session) capture(ctx context.Context, p *engineproc.Page, settle time.Duration, sel string, timeout time.Duration) (*engine.Page, error) {
+	if p == nil {
+		if s.static != nil {
+			doc := *s.static
+			return &doc, nil
+		}
+		return nil, errors.New("no page loaded")
+	}
+	var stable bool
+	if sel != "" {
+		if err := waitFor(ctx, p, sel, timeout); err != nil {
+			return nil, err
+		}
+		stable = true
+	} else {
+		result, err := p.Settle(ctx, settle)
+		if err != nil {
+			return nil, err
+		}
+		stable = result.Settled
+	}
+	info, html, err := p.Document(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	doc := &engine.Page{URL: info.URL, Title: info.Title, HTML: html, HTTPStatus: p.Status, ResponseHeaders: p.Headers, CacheExcluded: s.Private() || p.NoStore, Settled: stable, FetchedAt: time.Now().UTC()}
+	if p.Status != 0 {
+		body, err := p.Source(ctx)
+		if err != nil {
+			return nil, err
+		}
+		pagedoc.SetServed(doc, body)
+	}
+	return doc, nil
+}
+
+func (s *Session) Capture(ctx context.Context, settle time.Duration) (*engine.Page, error) {
+	ctx, end := s.operation(ctx, 30*time.Second)
+	defer end()
+	return s.capture(ctx, s.page, settle, "", 0)
+}
+
+func (s *Session) Snapshot(ctx context.Context, timeout, settle time.Duration) (*engine.Page, error) {
+	ctx, end := s.operation(ctx, timeout)
+	defer end()
+	if s.page != nil {
+		if n := s.page.Navigation(); n.ID != 0 {
+			return s.load(ctx, follow(n), settle, "", timeout)
+		}
+	}
+	doc, err := s.capture(ctx, s.page, settle, "", 0)
+	if err == nil && s.page != nil {
+ doc.ClientNavigated=s.last!=doc.URL
+ s.last=doc.URL
+		if n := s.page.Navigation(); n.ID != 0 {
+			return s.load(ctx, follow(n), settle, "", timeout)
+		}
+	}
+	return doc, err
+}
+
+func (s *Session) CurrentURL(ctx context.Context) (string, error) {
+	ctx, end := s.operation(ctx, 30*time.Second)
+	defer end()
+	if s.ctx.Err()!=nil{return "",errClosed}
+ if s.static != nil {
+		return s.static.URL, nil
+	}
+	if s.page == nil {
+		return "", errors.New("no page loaded")
+	}
+	v, err := s.page.Eval(ctx, "bobo", "location.href")
+	if err != nil {
+		return "", err
+	}
+	if engine.Origin(v.Text) == s.page.Origin {
+		return v.Text, nil
+	}
+	return s.page.URL, nil
+}
+
+func waitFor(ctx context.Context, p *engineproc.Page, sel string, timeout time.Duration) error {
+	v, err := p.Eval(ctx, "bobo", pagejs.ValidSelector(sel))
+	if err != nil {
+		return err
+	}
+	if v.Text != "true" {
+		return engine.ErrBadSelector
+	}
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		v, err := p.Eval(ctx, "bobo", pagejs.Selector(sel))
+		if err != nil {
+			return err
+		}
+		if v.Text == "true" {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return &engine.WaitForError{Selector: sel, Timeout: timeout}
+			}
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
+func (s *Session) WaitFor(ctx context.Context, sel string, timeout time.Duration) error {
+	ctx, end := s.operation(ctx, timeout)
+	defer end()
+	if s.page == nil {
+		return errors.New("no live page")
+	}
+	return waitFor(ctx, s.page, sel, timeout)
+}
+
+func (s *Session) WaitNavigation(ctx context.Context, timeout time.Duration) (engine.Change, error) {
+	ctx, end := s.operation(ctx, timeout)
+	defer end()
+	if s.page == nil {
+		return 0, errors.New("no live page")
+	}
+	select {
+	case <-s.page.Changed():
+		return engine.Navigated, nil
+	case <-s.page.Done():
+		return 0, s.page.Err()
+	case <-ctx.Done():
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return 0, &engine.NavWaitError{Timeout: timeout}
+		}
+		return 0, ctx.Err()
+	}
+}
+
+func (s *Session) WaitChange(ctx context.Context, textAfter time.Time) (engine.Change, error) {
+	ctx, end := s.operation(ctx, 24*time.Hour)
+	defer end()
+	if s.page == nil {
+		return 0, errors.New("no live page")
+	}
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	var last string
+ first:=true
+	for {
+		v, err := s.page.Eval(ctx, "bobo", `JSON.stringify([location.href,document.body && document.body.innerText])`)
+		if err != nil {
+			return 0, err
+		}
+		var state []string
+		if err := json.Unmarshal([]byte(v.Text), &state); err != nil || len(state) != 2 {
+			return 0, errors.New("invalid page state")
+		}
+		if state[0] != s.last {
+			return engine.ClientNavigated, nil
+		}
+		if !first && last != state[1] && !time.Now().Before(textAfter) {
+			return engine.TextChanged, nil
+		}
+		if first {
+ first=false
+			last = state[1]
+		}
+		select {
+		case <-s.page.Changed():
+			return engine.Navigated, nil
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}

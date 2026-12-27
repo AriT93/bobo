@@ -5,7 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/httpengine"
 	"io"
+	"mime"
 	"net/http"
 	"slices"
 	"strings"
@@ -52,7 +55,7 @@ func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigat
 		}
 	}
 	r, err := p.b.config.Client.Do(ctx, req)
-	stop()
+	defer stop()
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -66,6 +69,29 @@ func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigat
 	p.content.Referrer = req.Referer(r.URL)
 	if len(p.content.ContentType) > maxField {
 		p.content.ContentType = ""
+	}
+	if p.b.config.capture {
+		p.headers = httpengine.SafeHeaders(r.Header)
+		p.noStore = httpengine.NoStore(r.Header)
+		media, _, _ := mime.ParseMediaType(p.content.ContentType)
+		kind := docs.Detect(p.URL(), media)
+		p.static = kind != docs.HTML || media != "" && media != "text/html" && media != "application/xhtml+xml"
+		defer r.Body.Close()
+		limit := int64(32 << 20)
+		if p.static {
+			limit = max(limit, docs.MaxSize(kind))
+		}
+		p.source, err = io.ReadAll(io.LimitReader(r.Body, limit+1))
+		if int64(len(p.source)) > limit {
+			return &ipc.Error{Code: ipc.CodeTooLarge, Message: "the document is too large"}
+		}
+		if err != nil {
+			return err
+		}
+		if p.static {
+			return nil
+		}
+		p.body = io.NopCloser(bytes.NewReader(p.source))
 	}
 	size := 0
 	for _, v := range r.Header.Values("Content-Security-Policy") {

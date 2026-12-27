@@ -122,6 +122,12 @@ func Start(ctx context.Context, o Options) (*Engine, error) {
 		e.conn.Serve()
 		e.end()
 	}()
+	if o.Args == nil {
+		if _, err := e.conn.Call(ctx, ipc.Ready, nil, nil, nil); err != nil {
+			e.Close()
+			return nil, fmt.Errorf("start %s: %w", path, err)
+		}
+	}
 	return e, nil
 }
 
@@ -334,6 +340,20 @@ func (p *Page) Document(ctx context.Context, scripts bool) (info ipc.DocumentInf
 	defer stop()
 	b, err := io.ReadAll(body)
 	return info, string(b), p.e.failure(err)
+}
+
+func (p *Page) Source(ctx context.Context) ([]byte, error) {
+	body, err := p.e.conn.Call(ctx, ipc.PageSource, ipc.PageID{Page: p.id}, nil, nil)
+	if err != nil {
+		return nil, p.e.failure(err)
+	}
+	if body == nil {
+		return nil, io.ErrUnexpectedEOF
+	}
+	defer body.Close()
+	stop := context.AfterFunc(ctx, func() { body.Close() })
+	defer stop()
+	return io.ReadAll(body)
 }
 
 func (p *Page) Navigation() ipc.PageNavigation {

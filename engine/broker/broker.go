@@ -53,6 +53,7 @@ func def[T int | int64 | time.Duration](p *T, v T) {
 
 // Config configures a Broker.
 type Config struct {
+	capture bool
 	Version string
 	// Program and Args start a content process. The default is this program with
 	// the argument "content".
@@ -151,7 +152,7 @@ func (b *Broker) open(ctx context.Context, source *Page, n ipc.Navigation) (*Pag
 	if err != nil {
 		return nil, err
 	}
-	if err = p.load(ctx, u, source, n); err == nil {
+	if err = p.load(ctx, u, source, n); err == nil && !p.static {
 		err = p.start(ctx)
 	}
 	if err != nil {

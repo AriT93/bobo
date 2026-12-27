@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/internal/engine"
@@ -40,16 +41,24 @@ func ResolveProfile(v string) (string, error) {
 	if v == "" {
 		return "", nil
 	}
+	return ResolveCookieProfile(v, marker)
+}
+
+func ResolveCookieProfile(v, marker string) (string, error) {
+	if v == "" {
+		return "", nil
+	}
 	dir := v
 	if v == "default" {
 		var err error
-		if dir, err = DefaultProfileDir(); err != nil {
+		if dir, err = privatedir.StateBase(); err != nil {
 			return "", err
 		}
+		dir = filepath.Join(dir, strings.TrimPrefix(marker, "bobo-"))
 	}
 	if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
 		if _, err := os.Lstat(filepath.Join(dir, marker)); errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf("profile dir: %s is not an http engine profile; use an empty or new directory", dir)
+			return "", fmt.Errorf("profile dir: %s is not an %s engine profile; use an empty or new directory", dir, strings.TrimSuffix(strings.TrimPrefix(marker, "bobo-"), "-profile"))
 		}
 	}
 	if err := privatedir.Ensure(dir, "profile dir"); err != nil {
@@ -68,6 +77,9 @@ func ResolveProfile(v string) (string, error) {
 type cookieStore struct{ path string }
 
 func (s cookieStore) Load() ([]fetch.StoredCookie, error) {
+	if info, err := os.Lstat(s.path); err == nil && (!info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0) {
+		return nil, fmt.Errorf("unsafe profile cookies: %s", s.path)
+	}
 	f, err := os.Open(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -90,7 +102,11 @@ func (s cookieStore) Save(cookies []fetch.StoredCookie) error {
 
 // openProfile locks dir and returns its cookie jar.
 func openProfile(dir string) (*fetch.Jar, func(), error) {
-	dir, err := ResolveProfile(dir)
+	return OpenCookieProfile(dir, marker)
+}
+
+func OpenCookieProfile(dir, marker string) (*fetch.Jar, func(), error) {
+	dir, err := ResolveCookieProfile(dir, marker)
 	if err != nil {
 		return nil, nil, err
 	}

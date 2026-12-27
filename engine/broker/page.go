@@ -23,7 +23,11 @@ import (
 
 // Page is a document with its content process.
 type Page struct {
-	b *Broker
+	static  bool
+	source  []byte
+	headers map[string]string
+	noStore bool
+	b       *Broker
 
 	// Facts about the document. The content process has no say in them.
 	url    *url.URL
@@ -73,6 +77,11 @@ func (p *Page) Err() error {
 
 // Close ends the page.
 func (p *Page) Close() {
+	if p.static {
+		p.cancel()
+		p.b.forget(p)
+		return
+	}
 	p.fail(ipc.CodeClosed, "")
 	<-p.done
 }
