@@ -15,7 +15,7 @@ func TestStreamsHostile(t *testing.T) {
 		"pipe loop": `const t = new TransformStream({start(c) { c.enqueue(1) }}, {}, {highWaterMark: 1})
 			t.readable.pipeTo(t.writable)`,
 		"endless iteration": `(async () => { for await (const v of new ReadableStream({pull(c) { c.enqueue(1) }})) ; })()`,
-		"endless body": `new Response(new ReadableStream({pull(c) { c.enqueue(new Uint8Array(0)) }})).text()`,
+		"endless body":      `new Response(new ReadableStream({pull(c) { c.enqueue(new Uint8Array(0)) }})).text()`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := open(t, nil, "<p>", options_{limit: 300 * time.Millisecond})
