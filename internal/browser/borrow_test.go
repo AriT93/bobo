@@ -21,6 +21,7 @@ import (
 func testBorrowLogin(t *testing.T, helper string) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
+		w.Header().Set("Content-Type", "text/html")
 		if r.URL.Path == "/login" {
 			http.SetCookie(w, &http.Cookie{Name: "session", Value: "yes", HttpOnly: true, Path: "/"})
 			http.SetCookie(w, &http.Cookie{Name: "saved", Value: "yes", MaxAge: 3600, Path: "/"})
@@ -29,7 +30,7 @@ func testBorrowLogin(t *testing.T, helper string) {
 		}
 		_, session := r.Cookie("session")
 		_, saved := r.Cookie("saved")
-		fmt.Fprintf(w, `<script>document.title=[%t,%t,localStorage.ready,document.cookie.includes("session")].join(" ")</script>`, session == nil, saved == nil)
+		fmt.Fprintf(w, `<script>document.title=[%t,%t,localStorage.getItem("ready")||"empty",document.cookie.includes("session")].join(" ")</script>`, session == nil, saved == nil)
 	}))
 	defer srv.Close()
 	for _, browser := range []engine.Backend{Backend(), firefox.Backend()} {
@@ -84,10 +85,10 @@ func testBorrowLogin(t *testing.T, helper string) {
 				s.Close()
 				want := "true true yes false"
 				if abort {
-					want = "false false  false"
+					want = "false false empty false"
 				}
 				if err != nil || doc.Title != want {
-					t.Fatalf("sign-in result: %v", err)
+					t.Fatalf("sign-in result on cancel=%v: %v", abort, err)
 				}
 			}
 			if report != "signed in: 2 cookies for 1 site" {

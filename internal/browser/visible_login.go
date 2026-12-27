@@ -41,7 +41,6 @@ func VisibleLogin(ctx context.Context, opts Options, destination string) error {
 	}
 	path := chromeExecPath(opts)
 	if path == "" {
-		//lint:ignore ST1005 Chrome is a proper name.
 		return engine.LoginError("Chrome or Chromium is required for visible sign-in; set -chrome or BOBO_CHROME")
 	}
 	path, err := exec.LookPath(path)
@@ -60,15 +59,17 @@ func VisibleLogin(ctx context.Context, opts Options, destination string) error {
 	// process can read the profile. Use Chrome's regular user agent.
 	allocOpts := []chromedp.ExecAllocatorOption{
 		chromedp.ExecPath(path), chromedp.UserDataDir(opts.ProfileDir),
-		chromedp.NoFirstRun, chromedp.NoDefaultBrowserCheck, chromedp.VisibleWindow,
+		chromedp.NoFirstRun, chromedp.NoDefaultBrowserCheck,
 		chromedp.Flag("disable-background-mode", true),
 		chromedp.Flag("password-store", "basic"), chromedp.Flag("use-mock-keychain", true),
 	}
 	if opts.LoginCapture != nil {
 		allocOpts = append(allocOpts, chromedp.Flag("disable-sync", true), chromedp.Flag("disable-extensions", true))
-		if opts.LoginCapture.Headless {
-			allocOpts = append(allocOpts, chromedp.Headless)
-		}
+	}
+	if opts.LoginCapture != nil && opts.LoginCapture.Headless {
+		allocOpts = append(allocOpts, chromedp.Headless)
+	} else {
+		allocOpts = append(allocOpts, chromedp.VisibleWindow)
 	}
 	if opts.NoSandbox {
 		allocOpts = append(allocOpts, chromedp.NoSandbox)
