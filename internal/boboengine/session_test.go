@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 
 func TestSession(t *testing.T) {
 	path := helper(t)
+	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		switch r.URL.Path {
@@ -24,6 +27,9 @@ func TestSession(t *testing.T) {
 				t.Error("wrong form or agent")
 			}
 			w.Write([]byte("<title>sent</title>"))
+		case "/cache":
+			w.Header().Set("Cache-Control", "max-age=3600")
+			w.Write([]byte("<title>" + strconv.Itoa(int(requests.Add(1))) + "</title>"))
 		case "/storage":
 			w.Write([]byte(`<script>document.title=(localStorage.k||"empty")+":"+(sessionStorage.k||"empty");localStorage.k="local";sessionStorage.k="tab"</script>`))
 		case "/text":
@@ -52,6 +58,14 @@ func TestSession(t *testing.T) {
 		return p
 	}
 	s := start()
+	for range 2 {
+		if p := load(s, "/cache"); p.Title != "1" {
+			t.Fatal(p.Title)
+		}
+	}
+	if p, err := s.LoadFresh(ctx, server.URL+"/cache", 30*time.Second, 0, ""); err != nil || p.Title != "2" {
+		t.Fatal(p, err)
+	}
 	if p := load(s, "/"); p.Title != "test agent" {
 		t.Fatal(p.Title)
 	}

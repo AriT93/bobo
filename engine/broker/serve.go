@@ -93,7 +93,11 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 			}
 			defer unlock()
 		}
-		c.Client = fetch.New(fetch.Config{Jar: jar, MaxBody: docs.MaxSize(docs.PDF), UserAgent: opts.UserAgent, LocalAccess: opts.LocalAccess, AuthAttempts: 3, Authenticate: s.authenticate})
+		cache, err := fetch.NewCache(16<<20, "")
+		if err != nil {
+			return err
+		}
+		c.Client = fetch.New(fetch.Config{Cache: cache, Jar: jar, MaxBody: docs.MaxSize(docs.PDF), UserAgent: opts.UserAgent, LocalAccess: opts.LocalAccess, AuthAttempts: 3, Authenticate: s.authenticate})
 	}
 	c.capture = true
 	c.profile = opts.Profile
@@ -332,7 +336,11 @@ func (s *server) open(ctx context.Context, a ipc.PageOpenParams) (*ipc.PageOpene
 	} else {
 		nav.URL = a.URL
 	}
-	p, err := s.b.open(context.WithValue(ctx, tabKey{}, a.Tab), source, nav)
+	ctx = context.WithValue(ctx, tabKey{}, a.Tab)
+	if a.Fresh {
+		ctx = context.WithValue(ctx, freshKey{}, true)
+	}
+	p, err := s.b.open(ctx, source, nav)
 	var local *fetch.LocalError
 	if errors.As(err, &local) {
 		s.conn.Emit(ipc.PageLocal, ipc.LocalBlock{Tab: a.Tab, Origin: local.Origin})
@@ -366,6 +374,7 @@ func asError(err error) error {
 }
 
 type tabKey struct{}
+type freshKey struct{}
 
 // quietKey holds the origin of a page that asks for a subresource. Such a
 // request never opens a prompt.

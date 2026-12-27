@@ -37,7 +37,8 @@ See [the process design](../engine/broker/README.md).
 
 Tabs share cookies and local storage. Session storage follows one tab through
 navigations. `-profile default` uses `$XDG_STATE_HOME/bobo/bobo-profile`.
-The profile keeps cookies and local storage between runs.
+The profile keeps cookies and local storage between runs. The 16 MiB HTTP
+cache stays in memory. A fresh load bypasses it.
 The warm server starts a private broker for each session. HTTP Basic and
 Digest work. Visible sign-in, SSO, popups and Chrome profiles are unsupported.
 The engine has limited layout and web APIs. See [web support](../engine/web/README.md).

@@ -144,8 +144,6 @@ func TestBrowserEngines(t *testing.T) {
 							t.Skip("window.open returns null")
 						case "resources", "authBlocked":
 							t.Skip("images do not load")
-						case "fresh":
-							t.Skip("no HTTP cache")
 						case "isolation":
 							t.Skip("storage ends with the page")
 						case "appLink":

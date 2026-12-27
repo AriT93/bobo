@@ -76,6 +76,7 @@ const (
 // the response, in the broker. bobo picks a new number for the page, so that it
 // knows the page of an event that overtakes the reply.
 type PageOpenParams struct {
+	Fresh      bool
 	Tab        uint64
 	From       uint64
 	Navigation uint64
