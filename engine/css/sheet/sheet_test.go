@@ -98,7 +98,7 @@ func TestRules(t *testing.T) {
 		"a { color: red; nope: 1; width: nope }":          "style(a|1)",
 		"a { color: red; & b { top: 0 } left: 0 }":        "style(a|1style(& b|1)style(a|1))",
 		"a { @media screen { color: red } }":              "style(a|0group(style(a|1)))",
-		"@supports (nope: 1) { a {} }":                    "",
+		"@supports (nope: 1) { a {} }":                    "group(style(a|0))",
 		"@layer a, b.c; @layer { p {} }":                  "layer([[a] [b c]])layer([[]]style(p|0))",
 		"@import 'a.css' layer(x); @import url(b.css);":   "import(a.css [x])import(b.css [])",
 		"p {} @import 'late.css';":                        "style(p|0)",
@@ -125,11 +125,17 @@ func TestDescriptors(t *testing.T) {
 		@property --a { syntax: "<length>"; inherits: false; initial-value: 1px }
 		@property --bad { syntax: "<length>"; inherits: false }
 		@media print { @property --p { syntax: "*"; inherits: true } }`, Options{})
-	if len(s.FontFaces) != 1 || len(s.Keyframes) != 1 || len(s.Keyframes[0].Item.Frames) != 2 {
-		t.Fatalf("font faces %d, keyframes %v", len(s.FontFaces), s.Keyframes)
+	if len(s.Rules) != 4 {
+		t.Fatalf("%d rules", len(s.Rules))
 	}
-	if len(s.Properties) != 2 || s.Properties[0].Item.Name != "--a" || len(s.Properties[1].Media) != 1 {
-		t.Errorf("properties %v", s.Properties)
+	if f, ok := s.Rules[0].(*Descriptors); !ok || f.Get("src") != "url(a)" {
+		t.Errorf("font face %v", s.Rules[0])
+	}
+	if k, ok := s.Rules[1].(*Keyframes); !ok || len(k.Frames) != 2 {
+		t.Errorf("keyframes %v", s.Rules[1])
+	}
+	if p, ok := s.Rules[2].(*RegisteredProperty); !ok || p.Name != "--a" {
+		t.Errorf("property %v", s.Rules[2])
 	}
 }
 

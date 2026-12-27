@@ -22,8 +22,9 @@ type node struct {
 	form    *control      // state of a form control or a dialog
 	ce      *elementState // of a custom element
 	nonce   *string
-	sheet   *styleSheet // of a style or link element
-	loading *sheetLoad  // that is not done
+	adopted []*styleSheet // of a document or shadow root
+	sheet   *styleSheet   // of a style or link element
+	loading *sheetLoad    // that is not done
 	image   *image
 	// forceAsync is for scripts that no parser made. clicking is on during
 	// click(). enabled is for a link that once had the disabled attribute, and

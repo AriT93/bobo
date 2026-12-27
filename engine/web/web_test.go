@@ -190,6 +190,8 @@ func TestDOM(t *testing.T) {
 		`p.expando = {a: 1}; document.getElementById("p").expando.a`, "1",
 		`p.insertAdjacentHTML("beforeend", "<i>!</i>"); p.lastChild.localName + p.childNodes.length`, "i3",
 		`p.style.backgroundColor = "red"; p.style.cssText + p.getAttribute("style")`, "background-color: red;background-color: red;",
+		`p.style.expando = 1; p.style.cssText = "color: blue"; p.style.cssFloat = "left"; p.getAttribute("style") + p.style.expando`, "color: blue; float: left;1",
+		`p.style = "background-color: red"; p.getAttribute("style")`, "background-color: red;",
 		`p.style.margin = "1px 2px"; p.style.marginTop + p.style.length`, "1px5",
 		`Object.prototype.toString.call(p) + Object.prototype.toString.call(window)`, "[object HTMLParagraphElement][object Window]",
 		`document.createElement("a").href = "x"; let a = document.createElement("a"); a.href = "../q?x#y"; a.href + a.pathname + a.hash`, "https://a.test/q?x#y/q#y",

@@ -73,6 +73,8 @@ type View struct {
 	// disabled holds the CSSOM disabled flags set by SetSheetDisabled.
 	disabled map[*dom.Node]bool
 
+	added []addedRule
+
 	version            uint64
 	dirty, sheetsDirty bool
 	styles             map[*style.Computed]*sty
@@ -89,6 +91,20 @@ type Sheet struct {
 	*sheet.Sheet
 	Host  *dom.Node
 	Media string
+}
+
+type addedRule struct {
+	s *sheet.Sheet
+	r sheet.Rule
+}
+
+// RuleAdded tells that r was put at the end of s. This is cheaper than
+// SheetsChanged.
+func (v *View) RuleAdded(s *sheet.Sheet, r sheet.Rule) {
+	if v.engine != nil && !v.sheetsDirty {
+		v.added = append(v.added, addedRule{s, r})
+	}
+	v.dirty = true
 }
 
 type sheetKey struct{ url, text string }
@@ -210,11 +226,12 @@ func (v *View) sync() {
 	refs := v.sheets
 	if v.opts.Sheets == nil {
 		refs = v.collect()
-	} else if v.sheetsDirty {
+	} else {
 		refs = v.opts.Sheets()
 	}
 	if v.sheetsDirty || !slices.Equal(refs, v.sheets) {
 		v.engine.ClearSheets()
+		v.added = nil
 		for _, r := range refs {
 			if r.Host != nil {
 				v.engine.AddSheet(r.Sheet, style.Author, r.Host, r.Media)
@@ -224,6 +241,10 @@ func (v *View) sync() {
 		}
 		v.sheets, v.sheetsDirty = refs, false
 	}
+	for _, a := range v.added {
+		v.engine.AddRule(a.s, a.r)
+	}
+	v.added = nil
 	v.engine.Invalidate()
 	v.drop()
 	v.version, v.dirty = ver, false

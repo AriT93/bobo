@@ -51,6 +51,7 @@ type source struct {
 	// the document.
 	host  selector.Element
 	media sheet.MediaList
+	size  int // of its rules in the index
 }
 
 // Engine computes styles.
@@ -103,8 +104,21 @@ func (e *Engine) AddSheet(s *sheet.Sheet, origin Origin, host selector.Element, 
 	if media != "" {
 		m = sheet.ParseMediaText(media)
 	}
-	e.sources = append(e.sources, source{s, origin, host, m})
+	e.sources = append(e.sources, source{s, origin, host, m, 0})
 	e.index = nil
+	e.Invalidate()
+}
+
+// AddRule tells that r was put at the end of s, a sheet of the engine.
+func (e *Engine) AddRule(s *sheet.Sheet, r sheet.Rule) {
+	if e.index != nil {
+		for i := range e.sources {
+			if e.sources[i].sheet == s {
+				e.index.add(e, i, []sheet.Rule{r})
+			}
+		}
+		e.index.rank()
+	}
 	e.Invalidate()
 }
 
@@ -196,7 +210,7 @@ func (e *Engine) registered(name string) *sheet.RegisteredProperty {
 }
 
 // FontFaces returns the @font-face rules that apply.
-func (e *Engine) FontFaces() []*sheet.FontFace {
+func (e *Engine) FontFaces() []*sheet.Descriptors {
 	e.build()
 	return e.index.fontFaces
 }

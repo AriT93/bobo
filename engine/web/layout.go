@@ -25,6 +25,8 @@ type Layout interface {
 	SetViewport(w, h float64)
 	// SheetsChanged tells that LayoutContext.Sheets has another answer.
 	SheetsChanged()
+	// RuleAdded tells that r is now the last rule of s.
+	RuleAdded(s *sheet.Sheet, r sheet.Rule)
 	// ResolvedValue is what getComputedStyle has for a longhand, a shorthand or
 	// a custom property. The pseudo-element may be "".
 	ResolvedValue(el *dom.Node, pseudo, name string) (string, error)
@@ -76,8 +78,9 @@ func (noLayout) Environment() sheet.Environment {
 	env.Width, env.Height, env.Scripting = viewWidth, viewHeight, "enabled"
 	return env
 }
-func (noLayout) SetViewport(w, h float64) {}
-func (noLayout) SheetsChanged()           {}
+func (noLayout) SetViewport(w, h float64)           {}
+func (noLayout) RuleAdded(*sheet.Sheet, sheet.Rule) {}
+func (noLayout) SheetsChanged()                     {}
 func (l noLayout) ResolvedValue(el *dom.Node, pseudo, name string) (string, error) {
 	if pseudo != "" {
 		return "", nil

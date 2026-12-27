@@ -72,6 +72,24 @@ and tells the layout which apply. The rules are those of the HTML Standard:
 - `rel=preload` and `modulepreload` fetch nothing. They get `load` at once,
   because many pages turn such a link into a style sheet then.
 
+## CSS object model
+
+`cssom.go` has `styleSheets`, `CSSStyleSheet`, the rule types and `CSS`. The
+rules are those of `engine/css/sheet`. The object for a rule is made when a
+script asks for it. `insertRule` parses only its text, about 7 us, and a rule at
+the end of a sheet does not make the index of the style engine start again. So
+frameworks can add thousands. Any other change of a sheet reads all sheets
+again at the next question about the layout.
+
+- Equal `style` elements share the compiled rules until a script changes them.
+- `adoptedStyleSheets` is an array behind a proxy, since the generator has no
+  `ObservableArray`.
+- Not there: `@font-feature-values`, `@position-try` and other rules that the
+  engine drops, `CSSPageDescriptors` and `CSSFontFaceDescriptors` (descriptors
+  can be read, not written), typed OM, and `styleSheets` of documents without a
+  window. A link whose sheet failed has no `sheet`.
+- URLs in a sheet resolve against the document and not the sheet.
+
 ## Images
 
 Images are not downloaded, since a terminal browser shows few of them and can
@@ -115,7 +133,7 @@ response for requests, whatever happens here. It does not know `meta` policies.
 - No `XMLHttpRequest`, `Headers`, `Request`, `FormData`, `Blob`, `FileReader`,
   `MessageChannel`, `WebSocket`, workers, or `Intl`.
 - `fetch` and `console` come from `engine/content`, which has a reduced form.
-- No CSS object model but for style declarations. No CSS and text modules.
+- No CSS and text modules.
 - `ResizeObserver` and `selection.modify` do nothing. `IntersectionObserver`
   answers once.
 - No constraint validation, so `:valid` and `:invalid` do not follow the state.

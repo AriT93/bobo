@@ -26,15 +26,21 @@ import (
 	"github.com/AriT93/bobo/internal/conformance"
 )
 
-// pageSuites are the directories that run as pages. Each has its own report.
-// Those that wait for timers most of the time run on request only.
-var pageSuites = []struct {
+// PageSuite is a directory that runs as pages, with a report of its own. One that
+// waits for timers most of the time runs on request only.
+type PageSuite struct {
 	dir  string
 	slow bool
-}{
+}
+
+// PageSuites are in the checkout of WPTPages, and StyleSuites in WPTStyles.
+var PageSuites = []PageSuite{
 	{"dom/abort", false}, {"dom/collections", false}, {"dom/events", true}, {"dom/lists", false}, {"dom/nodes", false},
 	{"dom/ranges", false}, {"dom/traversal", false}, {"html/dom", true}, {"html/syntax", false},
 	{"html/semantics/scripting-1", true},
+}
+var StyleSuites = []PageSuite{
+	{"css/cssom", true}, {"css/cssom-view", true}, {"resize-observer", true}, {"intersection-observer", true},
 }
 
 const pageOrigin = "http://web-platform.test:8000"
@@ -47,12 +53,12 @@ var (
 	template = regexp.MustCompile(`\{\{([^{}]*)\}\}`)
 )
 
-// Pages runs the tests in dir that need a document but no layout, in this
-// process and with WPT's own testharness.js. Without all it leaves out the slow
+// Pages runs the tests of suites in dir that need a document, in this process
+// and with WPT's own testharness.js. Without all it leaves out the slow
 // directories.
-func Pages(dir string, f conformance.Filter, all bool) ([]conformance.Report, error) {
+func Pages(dir string, suites []PageSuite, f conformance.Filter, all bool) ([]conformance.Report, error) {
 	var reports []conformance.Report
-	for _, s := range pageSuites {
+	for _, s := range suites {
 		if s.slow && !all {
 			continue
 		}
@@ -254,6 +260,13 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 	u, err := url.Parse(r.URL)
 	if err != nil {
 		return nil, err
+	}
+	if data, ok := strings.CutPrefix(r.URL, "data:"); ok {
+		kind, text, _ := strings.Cut(data, ",")
+		if text, err = url.PathUnescape(text); err != nil || strings.HasSuffix(kind, ";base64") {
+			return nil, errors.New("not a data URL for tests")
+		}
+		return &web.Response{URL: r.URL, Status: 200, ContentType: kind, Body: io.NopCloser(strings.NewReader(text))}, nil
 	}
 	res := &web.Response{URL: r.URL, Status: 200, CrossOrigin: !strings.HasPrefix(r.URL, pageOrigin+"/")}
 	body, header, err := h.read(u)

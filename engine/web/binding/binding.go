@@ -17,7 +17,7 @@ func Install(rl *js.Realm) error {
 	if err := bind.InstallDOMException(rl); err != nil {
 		return err
 	}
-	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classSelection, classImage, classAudio, classOption} {
+	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
 		if err := rl.Install(class); err != nil {
 			return err
 		}
@@ -180,6 +180,30 @@ var classIntersectionObserver = &js.Class{Name: "IntersectionObserver"}
 var classIntersectionObserverEntry = &js.Class{Name: "IntersectionObserverEntry"}
 var classResizeObserver = &js.Class{Name: "ResizeObserver"}
 var classSelection = &js.Class{Name: "Selection"}
+var classMediaList = &js.Class{Name: "MediaList"}
+var classStyleSheet = &js.Class{Name: "StyleSheet"}
+var classCSSStyleSheet = &js.Class{Name: "CSSStyleSheet"}
+var classStyleSheetList = &js.Class{Name: "StyleSheetList"}
+var classCSSRuleList = &js.Class{Name: "CSSRuleList"}
+var classCSSRule = &js.Class{Name: "CSSRule"}
+var classCSSGroupingRule = &js.Class{Name: "CSSGroupingRule"}
+var classCSSStyleRule = &js.Class{Name: "CSSStyleRule"}
+var classCSSNestedDeclarations = &js.Class{Name: "CSSNestedDeclarations"}
+var classCSSConditionRule = &js.Class{Name: "CSSConditionRule"}
+var classCSSMediaRule = &js.Class{Name: "CSSMediaRule"}
+var classCSSSupportsRule = &js.Class{Name: "CSSSupportsRule"}
+var classCSSContainerRule = &js.Class{Name: "CSSContainerRule"}
+var classCSSLayerBlockRule = &js.Class{Name: "CSSLayerBlockRule"}
+var classCSSLayerStatementRule = &js.Class{Name: "CSSLayerStatementRule"}
+var classCSSScopeRule = &js.Class{Name: "CSSScopeRule"}
+var classCSSImportRule = &js.Class{Name: "CSSImportRule"}
+var classCSSNamespaceRule = &js.Class{Name: "CSSNamespaceRule"}
+var classCSSFontFaceRule = &js.Class{Name: "CSSFontFaceRule"}
+var classCSSPageRule = &js.Class{Name: "CSSPageRule"}
+var classCSSCounterStyleRule = &js.Class{Name: "CSSCounterStyleRule"}
+var classCSSPropertyRule = &js.Class{Name: "CSSPropertyRule"}
+var classCSSKeyframeRule = &js.Class{Name: "CSSKeyframeRule"}
+var classCSSKeyframesRule = &js.Class{Name: "CSSKeyframesRule"}
 var classImage = &js.Class{Name: "Image"}
 var classAudio = &js.Class{Name: "Audio"}
 var classOption = &js.Class{Name: "Option"}
@@ -240,6 +264,7 @@ var toDocumentVisibilityState bind.To[api.DocumentVisibilityState]
 var fromLegacyNullToEmptyStringDOMString bind.From[string]
 var toCustomElementRegistry bind.To[api.CustomElementRegistry]
 var toNullableCustomElementRegistry bind.To[api.CustomElementRegistry]
+var toStyleSheetList bind.To[api.StyleSheetList]
 var fromEitherDOMStringOrElementCreationOptionsEnd bind.From[any]
 var toDocumentFragment bind.To[api.DocumentFragment]
 var toText bind.To[api.Text]
@@ -297,6 +322,8 @@ var toNullableEitherBooleanOrUnrestrictedDoubleOrDOMStringEnd bind.To[any]
 var fromNullableEitherBooleanOrUnrestrictedDoubleOrDOMStringEnd bind.From[any]
 var toDOMStringMap bind.To[api.DOMStringMap]
 var toCSSStyleProperties bind.To[api.CSSStyleProperties]
+var toCSSStyleSheet bind.To[api.CSSStyleSheet]
+var toNullableCSSStyleSheet bind.To[api.CSSStyleSheet]
 var toPromiseUndefined bind.To[*idl.Promise[idl.Undefined]]
 var toHTMLFormElement bind.To[api.HTMLFormElement]
 var toNullableHTMLFormElement bind.To[api.HTMLFormElement]
@@ -379,6 +406,16 @@ var toIntersectionObserver bind.To[api.IntersectionObserver]
 var fromIntersectionObserverCallback bind.From[api.IntersectionObserverCallback]
 var toDOMRectReadOnly bind.To[api.DOMRectReadOnly]
 var toNullableDOMRectReadOnly bind.To[api.DOMRectReadOnly]
+var toMediaList bind.To[api.MediaList]
+var fromMediaList bind.From[api.MediaList]
+var fromEitherMediaListOrDOMStringEnd bind.From[any]
+var toEitherMediaListOrDOMStringEnd bind.To[any]
+var toCSSRule bind.To[api.CSSRule]
+var toNullableCSSRule bind.To[api.CSSRule]
+var toCSSRuleList bind.To[api.CSSRuleList]
+var toPromiseCSSStyleSheet bind.To[*idl.Promise[api.CSSStyleSheet]]
+var toCSSKeyframeRule bind.To[api.CSSKeyframeRule]
+var toNullableCSSKeyframeRule bind.To[api.CSSKeyframeRule]
 
 func fromEventInit(c *bind.Ctx, v js.Value) (x api.EventInit, err error) {
 	d, err := bind.Dictionary(c, v)
@@ -1774,6 +1811,39 @@ func (f intersectionObserverCallbackCallback) Call(this idl.Any, a0 []api.Inters
 	}, bind.NoResult)
 }
 
+func fromCSSStyleSheetInit(c *bind.Ctx, v js.Value) (x api.CSSStyleSheetInit, err error) {
+	d, err := bind.Dictionary(c, v)
+	if err != nil {
+		return x, err
+	}
+	readCSSStyleSheetInit(d, &x)
+	return x, d.Err()
+}
+
+func readCSSStyleSheetInit(d *bind.Dict, x *api.CSSStyleSheetInit) {
+	x.BaseURL.Set = bind.Member(d, "baseURL", bind.DOMString, &x.BaseURL.Value)
+	if !bind.Member(d, "disabled", bind.Boolean, &x.Disabled) {
+		x.Disabled = false
+	}
+	if !bind.Member(d, "media", fromEitherMediaListOrDOMStringEnd, &x.Media) {
+		x.Media = string("")
+	}
+}
+
+func toCSSStyleSheetInit(c *bind.Ctx, x api.CSSStyleSheetInit) (js.Value, error) {
+	d := bind.NewOutDict(c)
+	writeCSSStyleSheetInit(d, &x)
+	return d.Value()
+}
+
+func writeCSSStyleSheetInit(d *bind.OutDict, x *api.CSSStyleSheetInit) {
+	if x.BaseURL.Set {
+		bind.Put(d, "baseURL", bind.ToDOMString, x.BaseURL.Value)
+	}
+	bind.Put(d, "disabled", bind.ToBoolean, x.Disabled)
+	bind.Put(d, "media", toEitherMediaListOrDOMStringEnd, x.Media)
+}
+
 func init() {
 	toEventTarget = bind.ToInterface[api.EventTarget](Classes)
 	toNullableEventTarget = bind.ToNullable(toEventTarget)
@@ -1834,6 +1904,7 @@ func init() {
 	fromLegacyNullToEmptyStringDOMString = bind.NullToEmpty(bind.DOMString)
 	toCustomElementRegistry = bind.ToInterface[api.CustomElementRegistry](Classes)
 	toNullableCustomElementRegistry = bind.ToNullable(toCustomElementRegistry)
+	toStyleSheetList = bind.ToInterface[api.StyleSheetList](Classes)
 	fromEitherDOMStringOrElementCreationOptionsEnd = bind.Union(false, bind.CaseOf[string](bind.Test{Kind: bind.KString}, bind.DOMString, nil),
 		bind.CaseOf[api.ElementCreationOptions](bind.Test{Kind: bind.KDictionary}, fromElementCreationOptions, nil),
 	)
@@ -1914,6 +1985,8 @@ func init() {
 	)
 	toDOMStringMap = bind.ToInterface[api.DOMStringMap](Classes)
 	toCSSStyleProperties = bind.ToInterface[api.CSSStyleProperties](Classes)
+	toCSSStyleSheet = bind.ToInterface[api.CSSStyleSheet](Classes)
+	toNullableCSSStyleSheet = bind.ToNullable(toCSSStyleSheet)
 	toPromiseUndefined = bind.ToPromise(bind.ToUndefined)
 	toHTMLFormElement = bind.ToInterface[api.HTMLFormElement](Classes)
 	toNullableHTMLFormElement = bind.ToNullable(toHTMLFormElement)
@@ -2017,6 +2090,20 @@ func init() {
 	fromIntersectionObserverCallback = bind.Callback(func(f bind.Fn) api.IntersectionObserverCallback { return intersectionObserverCallbackCallback{f} })
 	toDOMRectReadOnly = bind.ToInterface[api.DOMRectReadOnly](Classes)
 	toNullableDOMRectReadOnly = bind.ToNullable(toDOMRectReadOnly)
+	toMediaList = bind.ToInterface[api.MediaList](Classes)
+	fromMediaList = bind.Interface[api.MediaList](classMediaList)
+	fromEitherMediaListOrDOMStringEnd = bind.Union(false, bind.CaseOf[api.MediaList](bind.Test{Classes: []*js.Class{classMediaList}}, fromMediaList, nil),
+		bind.CaseOf[string](bind.Test{Kind: bind.KString}, bind.DOMString, nil),
+	)
+	toEitherMediaListOrDOMStringEnd = bind.ToUnion(bind.CaseOf[api.MediaList](bind.Test{Classes: []*js.Class{classMediaList}}, nil, toMediaList),
+		bind.CaseOf[string](bind.Test{Kind: bind.KString}, nil, bind.ToDOMString),
+	)
+	toCSSRule = bind.ToInterface[api.CSSRule](Classes)
+	toNullableCSSRule = bind.ToNullable(toCSSRule)
+	toCSSRuleList = bind.ToInterface[api.CSSRuleList](Classes)
+	toPromiseCSSStyleSheet = bind.ToPromise(toCSSStyleSheet)
+	toCSSKeyframeRule = bind.ToInterface[api.CSSKeyframeRule](Classes)
+	toNullableCSSKeyframeRule = bind.ToNullable(toCSSKeyframeRule)
 
 	Classes["Event"] = classEvent
 	classEvent.Exposed = []string{"*"}
@@ -2769,6 +2856,9 @@ func init() {
 		{Name: "activeElement", Get: bind.Method(classDocument, "activeElement", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			return toNullableElement(c, self.ActiveElement())
 		})},
+		{Name: "styleSheets", Get: bind.Method(classDocument, "styleSheets", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
+			return bind.Once(c, "styleSheets", self.StyleSheets, toStyleSheetList)
+		})},
 		{Name: "children", Get: bind.Method(classDocument, "children", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			return bind.Once(c, "children", self.Children, toHTMLCollection)
 		})},
@@ -3503,6 +3593,9 @@ func init() {
 		})},
 		{Name: "activeElement", Get: bind.Method(classShadowRoot, "activeElement", 0, 0, func(c *bind.Ctx, self api.ShadowRoot) (js.Value, error) {
 			return toNullableElement(c, self.ActiveElement())
+		})},
+		{Name: "styleSheets", Get: bind.Method(classShadowRoot, "styleSheets", 0, 0, func(c *bind.Ctx, self api.ShadowRoot) (js.Value, error) {
+			return bind.Once(c, "styleSheets", self.StyleSheets, toStyleSheetList)
 		})},
 		{Name: "getHTML", Length: 0, Call: bind.Method(classShadowRoot, "getHTML", 0, 0, func(c *bind.Ctx, self api.ShadowRoot) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, fromGetHTMLOptions)
@@ -5411,6 +5504,9 @@ func init() {
 		bind.Reflect(classHTMLLinkElement, "charset", bind.CEReactions, bind.Reflected{Attr: "charset", Kind: bind.ReflectString}),
 		bind.Reflect(classHTMLLinkElement, "rev", bind.CEReactions, bind.Reflected{Attr: "rev", Kind: bind.ReflectString}),
 		bind.Reflect(classHTMLLinkElement, "target", bind.CEReactions, bind.Reflected{Attr: "target", Kind: bind.ReflectString}),
+		{Name: "sheet", Get: bind.Method(classHTMLLinkElement, "sheet", 0, 0, func(c *bind.Ctx, self api.HTMLLinkElement) (js.Value, error) {
+			return toNullableCSSStyleSheet(c, self.Sheet())
+		})},
 	}...)
 	classHTMLLinkElement.Length = 0
 
@@ -5444,6 +5540,9 @@ func init() {
 		bind.Reflect(classHTMLStyleElement, "media", bind.CEReactions, bind.Reflected{Attr: "media", Kind: bind.ReflectString}),
 		bind.ReflectTokenList(classHTMLStyleElement, Classes, "blocking", bind.Reflected{Attr: "blocking", Kind: bind.ReflectTokens}),
 		bind.Reflect(classHTMLStyleElement, "type", bind.CEReactions, bind.Reflected{Attr: "type", Kind: bind.ReflectString}),
+		{Name: "sheet", Get: bind.Method(classHTMLStyleElement, "sheet", 0, 0, func(c *bind.Ctx, self api.HTMLStyleElement) (js.Value, error) {
+			return toNullableCSSStyleSheet(c, self.Sheet())
+		})},
 	}...)
 	classHTMLStyleElement.Length = 0
 
@@ -10053,6 +10152,540 @@ func init() {
 				return js.Value{}, err
 			}
 			return bind.ToBoolean(c, r)
+		})},
+	}...)
+
+	Classes["MediaList"] = classMediaList
+	classMediaList.Exposed = []string{"Window"}
+	classMediaList.Exotic = &js.Exotic{
+		Len: func(obj any) uint32 { return obj.(api.MediaList).Length() },
+		Index: bind.Index(func(c *bind.Ctx, self api.MediaList, key uint32) (js.Value, error) {
+			r, err := self.Item(key)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableDOMString(c, r)
+		}),
+	}
+	classMediaList.Members = append(classMediaList.Members, bind.ArrayMethods()[:1]...)
+	classMediaList.Members = append(classMediaList.Members, []*js.Member{
+		{Name: "mediaText", Get: bind.Method(classMediaList, "mediaText", 0, 0, func(c *bind.Ctx, self api.MediaList) (js.Value, error) { return bind.ToDOMString(c, self.MediaText()) }), Set: bind.Method(classMediaList, "mediaText", 0, 0, func(c *bind.Ctx, self api.MediaList) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromLegacyNullToEmptyStringDOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetMediaText(v)
+		})},
+		{Name: "toString", Call: bind.Method(classMediaList, "toString", 0, 0, func(c *bind.Ctx, self api.MediaList) (js.Value, error) { return bind.ToDOMString(c, self.MediaText()) })},
+		{Name: "length", Get: bind.Method(classMediaList, "length", 0, 0, func(c *bind.Ctx, self api.MediaList) (js.Value, error) { return toUnsignedLong(c, self.Length()) })},
+		{Name: "item", Length: 1, Call: bind.Method(classMediaList, "item", 1, 0, func(c *bind.Ctx, self api.MediaList) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Item(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableDOMString(c, r)
+		})},
+		{Name: "appendMedium", Length: 1, Call: bind.Method(classMediaList, "appendMedium", 1, 0, func(c *bind.Ctx, self api.MediaList) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.AppendMedium(a0)
+		})},
+		{Name: "deleteMedium", Length: 1, Call: bind.Method(classMediaList, "deleteMedium", 1, 0, func(c *bind.Ctx, self api.MediaList) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.DeleteMedium(a0)
+		})},
+	}...)
+
+	Classes["StyleSheet"] = classStyleSheet
+	classStyleSheet.Exposed = []string{"Window"}
+	classStyleSheet.Members = append(classStyleSheet.Members, []*js.Member{
+		{Name: "type", Get: bind.Method(classStyleSheet, "type", 0, 0, func(c *bind.Ctx, self api.StyleSheet) (js.Value, error) { return bind.ToDOMString(c, self.Type()) })},
+		{Name: "href", Get: bind.Method(classStyleSheet, "href", 0, 0, func(c *bind.Ctx, self api.StyleSheet) (js.Value, error) { return toNullableUSVString(c, self.Href()) })},
+		{Name: "ownerNode", Get: bind.Method(classStyleSheet, "ownerNode", 0, 0, func(c *bind.Ctx, self api.StyleSheet) (js.Value, error) {
+			return toNullableElement(c, self.OwnerNode())
+		})},
+		{Name: "parentStyleSheet", Get: bind.Method(classStyleSheet, "parentStyleSheet", 0, 0, func(c *bind.Ctx, self api.StyleSheet) (js.Value, error) {
+			return toNullableCSSStyleSheet(c, self.ParentStyleSheet())
+		})},
+		{Name: "title", Get: bind.Method(classStyleSheet, "title", 0, 0, func(c *bind.Ctx, self api.StyleSheet) (js.Value, error) { return toNullableDOMString(c, self.Title()) })},
+		{Name: "media", Get: bind.Method(classStyleSheet, "media", 0, 0, func(c *bind.Ctx, self api.StyleSheet) (js.Value, error) {
+			return bind.Once(c, "media", self.Media, toMediaList)
+		}), Set: bind.PutForwards(classStyleSheet, "media", "mediaText", 0)},
+		{Name: "disabled", Get: bind.Method(classStyleSheet, "disabled", 0, 0, func(c *bind.Ctx, self api.StyleSheet) (js.Value, error) { return bind.ToBoolean(c, self.Disabled()) }), Set: bind.Method(classStyleSheet, "disabled", 0, 0, func(c *bind.Ctx, self api.StyleSheet) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.Boolean)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetDisabled(v)
+		})},
+	}...)
+
+	Classes["CSSStyleSheet"] = classCSSStyleSheet
+	classCSSStyleSheet.Exposed = []string{"Window"}
+	classCSSStyleSheet.Parent = classStyleSheet
+	classCSSStyleSheet.New = bind.Constructor("CSSStyleSheet", 0, 0, func(c *bind.Ctx, self api.CSSStyleSheetStatics) (idl.Object, error) {
+		a0, err := bind.Arg(c, 0, fromCSSStyleSheetInit)
+		if err != nil {
+			return nil, err
+		}
+		return self.New(a0)
+	})
+	classCSSStyleSheet.Members = append(classCSSStyleSheet.Members, []*js.Member{
+		{Name: "ownerRule", Get: bind.Method(classCSSStyleSheet, "ownerRule", 0, 0, func(c *bind.Ctx, self api.CSSStyleSheet) (js.Value, error) {
+			return toNullableCSSRule(c, self.OwnerRule())
+		})},
+		{Name: "cssRules", Get: bind.Method(classCSSStyleSheet, "cssRules", 0, 0, func(c *bind.Ctx, self api.CSSStyleSheet) (js.Value, error) {
+			x, err := self.CssRules()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toCSSRuleList(c, x)
+		})},
+		{Name: "rules", Get: bind.Method(classCSSStyleSheet, "rules", 0, 0, func(c *bind.Ctx, self api.CSSStyleSheet) (js.Value, error) {
+			x, err := self.Rules()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toCSSRuleList(c, x)
+		})},
+		{Name: "insertRule", Length: 1, Call: bind.Method(classCSSStyleSheet, "insertRule", 1, 0, func(c *bind.Ctx, self api.CSSStyleSheet) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[uint32](c, 1, fromUnsignedLong, 0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.InsertRule(a0, a1)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toUnsignedLong(c, r)
+		})},
+		{Name: "deleteRule", Length: 1, Call: bind.Method(classCSSStyleSheet, "deleteRule", 1, 0, func(c *bind.Ctx, self api.CSSStyleSheet) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.DeleteRule(a0)
+		})},
+		{Name: "addRule", Length: 0, Call: bind.Method(classCSSStyleSheet, "addRule", 0, 0, func(c *bind.Ctx, self api.CSSStyleSheet) (js.Value, error) {
+			a0, err := bind.DefArg[string](c, 0, bind.DOMString, "undefined")
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[string](c, 1, bind.DOMString, "undefined")
+			if err != nil {
+				return js.Value{}, err
+			}
+			a2, err := bind.OptArg(c, 2, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.AddRule(a0, a1, a2)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toLong(c, r)
+		})},
+		{Name: "removeRule", Length: 0, Call: bind.Method(classCSSStyleSheet, "removeRule", 0, 0, func(c *bind.Ctx, self api.CSSStyleSheet) (js.Value, error) {
+			a0, err := bind.DefArg[uint32](c, 0, fromUnsignedLong, 0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.RemoveRule(a0)
+		})},
+		{Name: "replace", Length: 1, Call: bind.Method(classCSSStyleSheet, "replace", 1, bind.Async, func(c *bind.Ctx, self api.CSSStyleSheet) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.USVString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Replace(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toPromiseCSSStyleSheet(c, r)
+		})},
+		{Name: "replaceSync", Length: 1, Call: bind.Method(classCSSStyleSheet, "replaceSync", 1, 0, func(c *bind.Ctx, self api.CSSStyleSheet) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.USVString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.ReplaceSync(a0)
+		})},
+	}...)
+	classCSSStyleSheet.Length = 0
+
+	Classes["StyleSheetList"] = classStyleSheetList
+	classStyleSheetList.Exposed = []string{"Window"}
+	classStyleSheetList.Exotic = &js.Exotic{
+		Len: func(obj any) uint32 { return obj.(api.StyleSheetList).Length() },
+		Index: bind.Index(func(c *bind.Ctx, self api.StyleSheetList, key uint32) (js.Value, error) {
+			r, err := self.Item(key)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableCSSStyleSheet(c, r)
+		}),
+	}
+	classStyleSheetList.Members = append(classStyleSheetList.Members, bind.ArrayMethods()[:1]...)
+	classStyleSheetList.Members = append(classStyleSheetList.Members, []*js.Member{
+		{Name: "length", Get: bind.Method(classStyleSheetList, "length", 0, 0, func(c *bind.Ctx, self api.StyleSheetList) (js.Value, error) { return toUnsignedLong(c, self.Length()) })},
+		{Name: "item", Length: 1, Call: bind.Method(classStyleSheetList, "item", 1, 0, func(c *bind.Ctx, self api.StyleSheetList) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Item(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableCSSStyleSheet(c, r)
+		})},
+	}...)
+
+	Classes["CSSRuleList"] = classCSSRuleList
+	classCSSRuleList.Exposed = []string{"Window"}
+	classCSSRuleList.Exotic = &js.Exotic{
+		Len: func(obj any) uint32 { return obj.(api.CSSRuleList).Length() },
+		Index: bind.Index(func(c *bind.Ctx, self api.CSSRuleList, key uint32) (js.Value, error) {
+			r, err := self.Item(key)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableCSSRule(c, r)
+		}),
+	}
+	classCSSRuleList.Members = append(classCSSRuleList.Members, bind.ArrayMethods()[:1]...)
+	classCSSRuleList.Members = append(classCSSRuleList.Members, []*js.Member{
+		{Name: "length", Get: bind.Method(classCSSRuleList, "length", 0, 0, func(c *bind.Ctx, self api.CSSRuleList) (js.Value, error) { return toUnsignedLong(c, self.Length()) })},
+		{Name: "item", Length: 1, Call: bind.Method(classCSSRuleList, "item", 1, 0, func(c *bind.Ctx, self api.CSSRuleList) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Item(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableCSSRule(c, r)
+		})},
+	}...)
+
+	Classes["CSSRule"] = classCSSRule
+	classCSSRule.Exposed = []string{"Window"}
+	classCSSRule.Members = append(classCSSRule.Members, []*js.Member{
+		{Name: "cssText", Get: bind.Method(classCSSRule, "cssText", 0, 0, func(c *bind.Ctx, self api.CSSRule) (js.Value, error) { return bind.ToDOMString(c, self.CssText()) }), Set: bind.Method(classCSSRule, "cssText", 0, 0, func(c *bind.Ctx, self api.CSSRule) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetCssText(v)
+		})},
+		{Name: "parentRule", Get: bind.Method(classCSSRule, "parentRule", 0, 0, func(c *bind.Ctx, self api.CSSRule) (js.Value, error) { return toNullableCSSRule(c, self.ParentRule()) })},
+		{Name: "parentStyleSheet", Get: bind.Method(classCSSRule, "parentStyleSheet", 0, 0, func(c *bind.Ctx, self api.CSSRule) (js.Value, error) {
+			return toNullableCSSStyleSheet(c, self.ParentStyleSheet())
+		})},
+		{Name: "type", Get: bind.Method(classCSSRule, "type", 0, 0, func(c *bind.Ctx, self api.CSSRule) (js.Value, error) { return toUnsignedShort(c, self.Type()) })},
+		{Name: "STYLE_RULE", Value: js.Number(1)},
+		{Name: "CHARSET_RULE", Value: js.Number(2)},
+		{Name: "IMPORT_RULE", Value: js.Number(3)},
+		{Name: "MEDIA_RULE", Value: js.Number(4)},
+		{Name: "FONT_FACE_RULE", Value: js.Number(5)},
+		{Name: "PAGE_RULE", Value: js.Number(6)},
+		{Name: "KEYFRAMES_RULE", Value: js.Number(7)},
+		{Name: "KEYFRAME_RULE", Value: js.Number(8)},
+		{Name: "MARGIN_RULE", Value: js.Number(9)},
+		{Name: "NAMESPACE_RULE", Value: js.Number(10)},
+		{Name: "COUNTER_STYLE_RULE", Value: js.Number(11)},
+		{Name: "SUPPORTS_RULE", Value: js.Number(12)},
+	}...)
+
+	Classes["CSSGroupingRule"] = classCSSGroupingRule
+	classCSSGroupingRule.Exposed = []string{"Window"}
+	classCSSGroupingRule.Parent = classCSSRule
+	classCSSGroupingRule.Members = append(classCSSGroupingRule.Members, []*js.Member{
+		{Name: "cssRules", Get: bind.Method(classCSSGroupingRule, "cssRules", 0, 0, func(c *bind.Ctx, self api.CSSGroupingRule) (js.Value, error) {
+			return bind.Once(c, "cssRules", self.CssRules, toCSSRuleList)
+		})},
+		{Name: "insertRule", Length: 1, Call: bind.Method(classCSSGroupingRule, "insertRule", 1, 0, func(c *bind.Ctx, self api.CSSGroupingRule) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[uint32](c, 1, fromUnsignedLong, 0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.InsertRule(a0, a1)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toUnsignedLong(c, r)
+		})},
+		{Name: "deleteRule", Length: 1, Call: bind.Method(classCSSGroupingRule, "deleteRule", 1, 0, func(c *bind.Ctx, self api.CSSGroupingRule) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.DeleteRule(a0)
+		})},
+	}...)
+
+	Classes["CSSStyleRule"] = classCSSStyleRule
+	classCSSStyleRule.Exposed = []string{"Window"}
+	classCSSStyleRule.Parent = classCSSGroupingRule
+	classCSSStyleRule.Members = append(classCSSStyleRule.Members, []*js.Member{
+		{Name: "selectorText", Get: bind.Method(classCSSStyleRule, "selectorText", 0, 0, func(c *bind.Ctx, self api.CSSStyleRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.SelectorText())
+		}), Set: bind.Method(classCSSStyleRule, "selectorText", 0, 0, func(c *bind.Ctx, self api.CSSStyleRule) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetSelectorText(v)
+		})},
+		{Name: "style", Get: bind.Method(classCSSStyleRule, "style", 0, 0, func(c *bind.Ctx, self api.CSSStyleRule) (js.Value, error) {
+			return bind.Once(c, "style", self.Style, toCSSStyleProperties)
+		}), Set: bind.PutForwards(classCSSStyleRule, "style", "cssText", 0)},
+	}...)
+
+	Classes["CSSNestedDeclarations"] = classCSSNestedDeclarations
+	classCSSNestedDeclarations.Exposed = []string{"Window"}
+	classCSSNestedDeclarations.Parent = classCSSRule
+	classCSSNestedDeclarations.Members = append(classCSSNestedDeclarations.Members, []*js.Member{
+		{Name: "style", Get: bind.Method(classCSSNestedDeclarations, "style", 0, 0, func(c *bind.Ctx, self api.CSSNestedDeclarations) (js.Value, error) {
+			return bind.Once(c, "style", self.Style, toCSSStyleProperties)
+		}), Set: bind.PutForwards(classCSSNestedDeclarations, "style", "cssText", 0)},
+	}...)
+
+	Classes["CSSConditionRule"] = classCSSConditionRule
+	classCSSConditionRule.Exposed = []string{"Window"}
+	classCSSConditionRule.Parent = classCSSGroupingRule
+	classCSSConditionRule.Members = append(classCSSConditionRule.Members, []*js.Member{
+		{Name: "conditionText", Get: bind.Method(classCSSConditionRule, "conditionText", 0, 0, func(c *bind.Ctx, self api.CSSConditionRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.ConditionText())
+		})},
+	}...)
+
+	Classes["CSSMediaRule"] = classCSSMediaRule
+	classCSSMediaRule.Exposed = []string{"Window"}
+	classCSSMediaRule.Parent = classCSSConditionRule
+	classCSSMediaRule.Members = append(classCSSMediaRule.Members, []*js.Member{
+		{Name: "media", Get: bind.Method(classCSSMediaRule, "media", 0, 0, func(c *bind.Ctx, self api.CSSMediaRule) (js.Value, error) {
+			return bind.Once(c, "media", self.Media, toMediaList)
+		}), Set: bind.PutForwards(classCSSMediaRule, "media", "mediaText", 0)},
+		{Name: "matches", Get: bind.Method(classCSSMediaRule, "matches", 0, 0, func(c *bind.Ctx, self api.CSSMediaRule) (js.Value, error) { return bind.ToBoolean(c, self.Matches()) })},
+	}...)
+
+	Classes["CSSSupportsRule"] = classCSSSupportsRule
+	classCSSSupportsRule.Exposed = []string{"Window"}
+	classCSSSupportsRule.Parent = classCSSConditionRule
+	classCSSSupportsRule.Members = append(classCSSSupportsRule.Members, []*js.Member{
+		{Name: "matches", Get: bind.Method(classCSSSupportsRule, "matches", 0, 0, func(c *bind.Ctx, self api.CSSSupportsRule) (js.Value, error) {
+			return bind.ToBoolean(c, self.Matches())
+		})},
+	}...)
+
+	Classes["CSSContainerRule"] = classCSSContainerRule
+	classCSSContainerRule.Exposed = []string{"Window"}
+	classCSSContainerRule.Parent = classCSSConditionRule
+	classCSSContainerRule.Members = append(classCSSContainerRule.Members, []*js.Member{
+		{Name: "containerName", Get: bind.Method(classCSSContainerRule, "containerName", 0, 0, func(c *bind.Ctx, self api.CSSContainerRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.ContainerName())
+		})},
+		{Name: "containerQuery", Get: bind.Method(classCSSContainerRule, "containerQuery", 0, 0, func(c *bind.Ctx, self api.CSSContainerRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.ContainerQuery())
+		})},
+	}...)
+
+	Classes["CSSLayerBlockRule"] = classCSSLayerBlockRule
+	classCSSLayerBlockRule.Exposed = []string{"Window"}
+	classCSSLayerBlockRule.Parent = classCSSGroupingRule
+	classCSSLayerBlockRule.Members = append(classCSSLayerBlockRule.Members, []*js.Member{
+		{Name: "name", Get: bind.Method(classCSSLayerBlockRule, "name", 0, 0, func(c *bind.Ctx, self api.CSSLayerBlockRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.Name())
+		})},
+	}...)
+
+	Classes["CSSLayerStatementRule"] = classCSSLayerStatementRule
+	classCSSLayerStatementRule.Exposed = []string{"Window"}
+	classCSSLayerStatementRule.Parent = classCSSRule
+	classCSSLayerStatementRule.Members = append(classCSSLayerStatementRule.Members, []*js.Member{
+		{Name: "nameList", Get: bind.Method(classCSSLayerStatementRule, "nameList", 0, 0, func(c *bind.Ctx, self api.CSSLayerStatementRule) (js.Value, error) {
+			return bind.Same(c, "nameList", self.NameList(), toFrozenArrayDOMString, bind.SameItems)
+		})},
+	}...)
+
+	Classes["CSSScopeRule"] = classCSSScopeRule
+	classCSSScopeRule.Exposed = []string{"Window"}
+	classCSSScopeRule.Parent = classCSSGroupingRule
+	classCSSScopeRule.Members = append(classCSSScopeRule.Members, []*js.Member{
+		{Name: "start", Get: bind.Method(classCSSScopeRule, "start", 0, 0, func(c *bind.Ctx, self api.CSSScopeRule) (js.Value, error) {
+			return toNullableDOMString(c, self.Start())
+		})},
+		{Name: "end", Get: bind.Method(classCSSScopeRule, "end", 0, 0, func(c *bind.Ctx, self api.CSSScopeRule) (js.Value, error) { return toNullableDOMString(c, self.End()) })},
+	}...)
+
+	Classes["CSSImportRule"] = classCSSImportRule
+	classCSSImportRule.Exposed = []string{"Window"}
+	classCSSImportRule.Parent = classCSSRule
+	classCSSImportRule.Members = append(classCSSImportRule.Members, []*js.Member{
+		{Name: "href", Get: bind.Method(classCSSImportRule, "href", 0, 0, func(c *bind.Ctx, self api.CSSImportRule) (js.Value, error) { return bind.ToDOMString(c, self.Href()) })},
+		{Name: "media", Get: bind.Method(classCSSImportRule, "media", 0, 0, func(c *bind.Ctx, self api.CSSImportRule) (js.Value, error) {
+			return bind.Once(c, "media", self.Media, toMediaList)
+		}), Set: bind.PutForwards(classCSSImportRule, "media", "mediaText", 0)},
+		{Name: "styleSheet", Get: bind.Method(classCSSImportRule, "styleSheet", 0, 0, func(c *bind.Ctx, self api.CSSImportRule) (js.Value, error) {
+			return toNullableCSSStyleSheet(c, self.StyleSheet())
+		})},
+		{Name: "layerName", Get: bind.Method(classCSSImportRule, "layerName", 0, 0, func(c *bind.Ctx, self api.CSSImportRule) (js.Value, error) {
+			return toNullableDOMString(c, self.LayerName())
+		})},
+		{Name: "supportsText", Get: bind.Method(classCSSImportRule, "supportsText", 0, 0, func(c *bind.Ctx, self api.CSSImportRule) (js.Value, error) {
+			return toNullableDOMString(c, self.SupportsText())
+		})},
+	}...)
+
+	Classes["CSSNamespaceRule"] = classCSSNamespaceRule
+	classCSSNamespaceRule.Exposed = []string{"Window"}
+	classCSSNamespaceRule.Parent = classCSSRule
+	classCSSNamespaceRule.Members = append(classCSSNamespaceRule.Members, []*js.Member{
+		{Name: "namespaceURI", Get: bind.Method(classCSSNamespaceRule, "namespaceURI", 0, 0, func(c *bind.Ctx, self api.CSSNamespaceRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.NamespaceURI())
+		})},
+		{Name: "prefix", Get: bind.Method(classCSSNamespaceRule, "prefix", 0, 0, func(c *bind.Ctx, self api.CSSNamespaceRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.Prefix())
+		})},
+	}...)
+
+	Classes["CSSFontFaceRule"] = classCSSFontFaceRule
+	classCSSFontFaceRule.Exposed = []string{"Window"}
+	classCSSFontFaceRule.Parent = classCSSRule
+	classCSSFontFaceRule.Members = append(classCSSFontFaceRule.Members, []*js.Member{
+		{Name: "style", Get: bind.Method(classCSSFontFaceRule, "style", 0, 0, func(c *bind.Ctx, self api.CSSFontFaceRule) (js.Value, error) {
+			return bind.Once(c, "style", self.Style, toCSSStyleProperties)
+		}), Set: bind.PutForwards(classCSSFontFaceRule, "style", "cssText", 0)},
+	}...)
+
+	Classes["CSSPageRule"] = classCSSPageRule
+	classCSSPageRule.Exposed = []string{"Window"}
+	classCSSPageRule.Parent = classCSSRule
+	classCSSPageRule.Members = append(classCSSPageRule.Members, []*js.Member{
+		{Name: "selectorText", Get: bind.Method(classCSSPageRule, "selectorText", 0, 0, func(c *bind.Ctx, self api.CSSPageRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.SelectorText())
+		})},
+		{Name: "style", Get: bind.Method(classCSSPageRule, "style", 0, 0, func(c *bind.Ctx, self api.CSSPageRule) (js.Value, error) {
+			return bind.Once(c, "style", self.Style, toCSSStyleProperties)
+		}), Set: bind.PutForwards(classCSSPageRule, "style", "cssText", 0)},
+	}...)
+
+	Classes["CSSCounterStyleRule"] = classCSSCounterStyleRule
+	classCSSCounterStyleRule.Exposed = []string{"Window"}
+	classCSSCounterStyleRule.Parent = classCSSRule
+	classCSSCounterStyleRule.Members = append(classCSSCounterStyleRule.Members, []*js.Member{
+		{Name: "name", Get: bind.Method(classCSSCounterStyleRule, "name", 0, 0, func(c *bind.Ctx, self api.CSSCounterStyleRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.Name())
+		})},
+	}...)
+
+	Classes["CSSPropertyRule"] = classCSSPropertyRule
+	classCSSPropertyRule.Exposed = []string{"Window"}
+	classCSSPropertyRule.Parent = classCSSRule
+	classCSSPropertyRule.Members = append(classCSSPropertyRule.Members, []*js.Member{
+		{Name: "name", Get: bind.Method(classCSSPropertyRule, "name", 0, 0, func(c *bind.Ctx, self api.CSSPropertyRule) (js.Value, error) { return bind.ToDOMString(c, self.Name()) })},
+		{Name: "syntax", Get: bind.Method(classCSSPropertyRule, "syntax", 0, 0, func(c *bind.Ctx, self api.CSSPropertyRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.Syntax())
+		})},
+		{Name: "inherits", Get: bind.Method(classCSSPropertyRule, "inherits", 0, 0, func(c *bind.Ctx, self api.CSSPropertyRule) (js.Value, error) {
+			return bind.ToBoolean(c, self.Inherits())
+		})},
+		{Name: "initialValue", Get: bind.Method(classCSSPropertyRule, "initialValue", 0, 0, func(c *bind.Ctx, self api.CSSPropertyRule) (js.Value, error) {
+			return toNullableDOMString(c, self.InitialValue())
+		})},
+	}...)
+
+	Classes["CSSKeyframeRule"] = classCSSKeyframeRule
+	classCSSKeyframeRule.Exposed = []string{"Window"}
+	classCSSKeyframeRule.Parent = classCSSRule
+	classCSSKeyframeRule.Members = append(classCSSKeyframeRule.Members, []*js.Member{
+		{Name: "keyText", Get: bind.Method(classCSSKeyframeRule, "keyText", 0, 0, func(c *bind.Ctx, self api.CSSKeyframeRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.KeyText())
+		}), Set: bind.Method(classCSSKeyframeRule, "keyText", 0, 0, func(c *bind.Ctx, self api.CSSKeyframeRule) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetKeyText(v)
+		})},
+		{Name: "style", Get: bind.Method(classCSSKeyframeRule, "style", 0, 0, func(c *bind.Ctx, self api.CSSKeyframeRule) (js.Value, error) {
+			return bind.Once(c, "style", self.Style, toCSSStyleProperties)
+		}), Set: bind.PutForwards(classCSSKeyframeRule, "style", "cssText", 0)},
+	}...)
+
+	Classes["CSSKeyframesRule"] = classCSSKeyframesRule
+	classCSSKeyframesRule.Exposed = []string{"Window"}
+	classCSSKeyframesRule.Parent = classCSSRule
+	classCSSKeyframesRule.Exotic = &js.Exotic{
+		Len: func(obj any) uint32 { return obj.(api.CSSKeyframesRule).Length() },
+		Index: bind.Index(func(c *bind.Ctx, self api.CSSKeyframesRule, key uint32) (js.Value, error) {
+			r, err := self.Index(key)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toCSSKeyframeRule(c, r)
+		}),
+	}
+	classCSSKeyframesRule.Members = append(classCSSKeyframesRule.Members, bind.ArrayMethods()[:1]...)
+	classCSSKeyframesRule.Members = append(classCSSKeyframesRule.Members, []*js.Member{
+		{Name: "name", Get: bind.Method(classCSSKeyframesRule, "name", 0, 0, func(c *bind.Ctx, self api.CSSKeyframesRule) (js.Value, error) {
+			return bind.ToDOMString(c, self.Name())
+		}), Set: bind.Method(classCSSKeyframesRule, "name", 0, 0, func(c *bind.Ctx, self api.CSSKeyframesRule) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetName(v)
+		})},
+		{Name: "cssRules", Get: bind.Method(classCSSKeyframesRule, "cssRules", 0, 0, func(c *bind.Ctx, self api.CSSKeyframesRule) (js.Value, error) {
+			return bind.Once(c, "cssRules", self.CssRules, toCSSRuleList)
+		})},
+		{Name: "length", Get: bind.Method(classCSSKeyframesRule, "length", 0, 0, func(c *bind.Ctx, self api.CSSKeyframesRule) (js.Value, error) {
+			return toUnsignedLong(c, self.Length())
+		})},
+		{Name: "appendRule", Length: 1, Call: bind.Method(classCSSKeyframesRule, "appendRule", 1, 0, func(c *bind.Ctx, self api.CSSKeyframesRule) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.AppendRule(a0)
+		})},
+		{Name: "deleteRule", Length: 1, Call: bind.Method(classCSSKeyframesRule, "deleteRule", 1, 0, func(c *bind.Ctx, self api.CSSKeyframesRule) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.DeleteRule(a0)
+		})},
+		{Name: "findRule", Length: 1, Call: bind.Method(classCSSKeyframesRule, "findRule", 1, 0, func(c *bind.Ctx, self api.CSSKeyframesRule) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.FindRule(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableCSSKeyframeRule(c, r)
 		})},
 	}...)
 }

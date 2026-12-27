@@ -33,10 +33,13 @@ type sheets struct {
 	owners map[*dom.Node]bool // style and link elements in the document
 	// dirty are the style elements whose text changed, in order. The parser may
 	// still be in one of them.
-	dirty []*dom.Node
-	posted,
-	stale bool // the list has to be made again
-	list      []layout.Sheet
+	dirty  []*dom.Node
+	posted bool
+	stale  bool // the lists have to be made again
+	list   []layout.Sheet
+	trees  map[*dom.Node][]*styleSheet // those of elements, by the root
+	// adopting is set once a tree has adopted sheets.
+	adopting  bool
 	preferred string // title of the preferred set
 	blocking  int    // loads that scripts wait for
 	loads     int
@@ -59,6 +62,12 @@ type styleSheet struct {
 	s         *sheet.Sheet
 	text      string
 	importing *sheet.Import // that brought it
+	imports   map[*sheet.Import]*styleSheet
+
+	constructed *dom.Document // of the constructor
+	adopted     int           // how often trees use it
+	rules       *ruleList
+	mediaObj    *mediaList
 }
 
 // sheetLoad brings a sheet and what it imports to an element.
@@ -74,7 +83,7 @@ type sheetLoad struct {
 	delay   func()
 	gone    bool // it is not wanted any more
 	alt     bool // an alternate sheet
-	made    *styleSheet
+	quiet   bool // the element hears nothing
 }
 
 func isStyle(n *dom.Node) bool {
@@ -87,8 +96,12 @@ func isSheetOwner(n *dom.Node) bool { return n.Is(atom.Link) || isStyle(n) }
 func (w *Window) resetSheets() {
 	w.sheets = &sheets{owners: map[*dom.Node]bool{}, parsed: map[string]*sheet.Sheet{}}
 	d := w.doc.n
+	w.sheets.stale = true
 	d.Info.Watchers = append(d.Info.Watchers, func(c dom.Change) {
 		n := c.Node
+		if w.sheets.adopting && c.Kind >= dom.ChangedShadow {
+			w.sheets.stale = true // a shadow root with sheets can be in it
+		}
 		if c.Kind == dom.ChangedText {
 			n = n.Parent
 		}
@@ -192,8 +205,10 @@ func (w *Window) updateStyle(n *dom.Node) {
 	w.post(func() error { l.arrived(); return nil })
 }
 
+func sheetLimit() time.Time { return time.Now().Add(sheetTime) }
+
 func (w *Window) newSheetLoad(o *node) *sheetLoad {
-	o.loading = &sheetLoad{w: w, n: o, sheets: w.sheets, until: time.Now().Add(sheetTime), delay: w.delayLoad(), pending: 1}
+	o.loading = &sheetLoad{w: w, n: o, sheets: w.sheets, until: sheetLimit(), delay: w.delayLoad(), pending: 1}
 	return o.loading
 }
 
@@ -332,7 +347,7 @@ func (l *sheetLoad) add(s *styleSheet) {
 	}
 	s.disabled = l.alt && !l.n.enabled || s.title != "" && s.title != w.sheets.preferred && !l.n.enabled
 	s.compile()
-	l.n.sheet, l.made = s, s
+	l.n.sheet = s
 	l.wants(s, []string{s.base})
 	w.sheetsChanged()
 }
@@ -343,6 +358,10 @@ func (s *styleSheet) options() sheet.Options {
 
 // compile parses the text. Equal sheets without imports share the result.
 func (s *styleSheet) compile() {
+	if s.text == "" { // a script is about to fill it
+		s.s = sheet.Parse("", s.options())
+		return
+	}
 	p := s.w.sheets.parsed
 	key := s.text
 	if s.options().Quirks {
@@ -361,23 +380,30 @@ func (s *styleSheet) compile() {
 // wants fetches the imports of s. chain has the addresses around it.
 func (l *sheetLoad) wants(s *styleSheet, chain []string) {
 	for _, im := range s.s.Imports {
-		u, err := l.w.resolveIn(s.base, im.URL)
-		if err != nil || !im.Supported || len(chain) > sheet.MaxImportDepth || l.imports >= sheet.MaxImports || slices.Contains(chain, u) {
-			continue
-		}
-		l.imports++
-		l.pending++
-		c := &styleSheet{w: l.w, parent: s, href: u, base: u, media: im.Media, importing: im}
-		l.fetch(c, "", false, func(ok bool) {
-			if !ok {
-				return
-			}
-			c.s = sheet.Parse(c.text, c.options())
-			im.Sheet = c.s
-			l.wants(c, append(chain[:len(chain):len(chain)], c.base))
-			l.w.sheetsChanged()
-		})
+		l.fetchImport(s, im, chain)
 	}
+}
+
+func (l *sheetLoad) fetchImport(s *styleSheet, im *sheet.Import, chain []string) {
+	u, err := l.w.resolveIn(s.base, im.URL)
+	if err != nil || !im.Supported || len(chain) > sheet.MaxImportDepth || l.imports >= sheet.MaxImports || slices.Contains(chain, u) {
+		return
+	}
+	l.imports++
+	l.pending++
+	c := &styleSheet{w: l.w, parent: s, href: u, base: u, media: im.Media, importing: im}
+	l.fetch(c, "", false, func(ok bool) {
+		if !ok {
+			return
+		}
+		c.s = sheet.Parse(c.text, c.options())
+		if im.Sheet = c.s; s.imports == nil {
+			s.imports = map[*sheet.Import]*styleSheet{}
+		}
+		s.imports[im] = c
+		l.wants(c, append(chain[:len(chain):len(chain)], c.base))
+		l.w.sheetsChanged()
+	})
 }
 
 // arrived counts the sheet or an import. After the last one the element hears
@@ -391,7 +417,9 @@ func (l *sheetLoad) arrived() {
 		name = "error"
 	}
 	l.release()
-	l.w.fire(l.n.n, name, false, false)
+	if !l.quiet {
+		l.w.fire(l.n.n, name, false, false)
+	}
 	l.end()
 	if l.n.loading == l {
 		l.n.loading = nil
@@ -449,17 +477,36 @@ func (w *Window) styleSheets() []layout.Sheet {
 	if !s.stale {
 		return s.list
 	}
-	s.stale, s.list = false, nil
-	w.eachSheet(func(host *dom.Node, x *styleSheet) {
+	s.stale, s.list, s.trees = false, nil, map[*dom.Node][]*styleSheet{}
+	add := func(host *dom.Node, x *styleSheet) {
 		if !x.disabled {
 			s.list = append(s.list, layout.Sheet{Sheet: x.s, Host: host, Media: x.media.String()})
 		}
+	}
+	w.eachSheet(func(root *dom.Node, x *styleSheet) {
+		s.trees[root] = append(s.trees[root], x)
+		add(root.Host, x)
 	})
+	if s.adopting {
+		tree := func(root *dom.Node) {
+			if o, ok := root.Wrapper.(based); ok {
+				for _, x := range o.base().adopted {
+					add(root.Host, x)
+				}
+			}
+		}
+		tree(w.doc.n)
+		dom.WalkShadows(w.doc.n, func(n *dom.Node) {
+			if n.Shadow != nil {
+				tree(n.Shadow)
+			}
+		})
+	}
 	return s.list
 }
 
-// eachSheet visits the sheets in order: tree by tree, those of elements first.
-func (w *Window) eachSheet(f func(host *dom.Node, s *styleSheet)) {
+// eachSheet visits the sheets of elements in order.
+func (w *Window) eachSheet(f func(root *dom.Node, s *styleSheet)) {
 	if len(w.sheets.owners) == 0 {
 		return
 	}
@@ -468,11 +515,7 @@ func (w *Window) eachSheet(f func(host *dom.Node, s *styleSheet)) {
 			return
 		}
 		if o, ok := n.Wrapper.(based); ok && o.base().sheet != nil {
-			var host *dom.Node
-			if r := n.Root(); r.Type == dom.ShadowRootNode {
-				host = r.Host
-			}
-			f(host, o.base().sheet)
+			f(n.Root(), o.base().sheet)
 		}
 	})
 }

@@ -12,6 +12,7 @@ go up.
 | `wpt-encoding-labels`, `-index`, `-chars`, `-cases` | the data in WPT `encoding/` | `engine/encoding`, `engine/url` | every push |
 | `wpt-wasm-jsapi` | WPT `wasm/jsapi/**/*.any.js` | `engine/wasm` | every push |
 | `wpt-css-flexbox`, `-tables`, `-sizing`, `wpt-css2-*` | the WPT CSS tests that call `checkLayout` | `engine/layout` | every push |
+| `wpt-css-cssom`, `wpt-css-cssom-view`, `wpt-*-observer` | the WPT directories of these names | `engine/web` | with `-pages` |
 | `wpt-innertext` | WPT `the-innertext-and-outertext-properties/` | `engine/layout` | every push |
 | `wpt-dom-*`, `wpt-html-*` | WPT `dom/`, `html/dom`, `html/syntax`, `html/semantics/scripting-1` | `engine/web` | every push, but for the slow ones |
 | `test262`, `test262-core` | test262 `test/` | QuickJS (`modernc.org/libquickjs`) | path filtered or manual |
@@ -104,7 +105,8 @@ in memory, and WPT's own `testharness.js`. The first case of a file says whether
 the harness was content.
 
 `-pages` runs only these, with the slow directories: `dom/events`, `html/dom` and
-`html/semantics/scripting-1`. Those mostly wait for timers. Run
+`html/semantics/scripting-1`, which mostly wait for timers, and `css/cssom`,
+`css/cssom-view`, `resize-observer` and `intersection-observer`. Run
 `-pages -check` after a change to the engine.
 
 - A test that waits for something that cannot come any more is told so at once.
@@ -115,7 +117,8 @@ the harness was content.
 - Left out are `NodeList-static-length-getter-tampered`, which makes 50 million
   steps, reference tests and crash tests.
 
-The checkout is `wpt-dom-<commit>`, about 60 MB.
+The checkout is `wpt-dom-<commit>`, about 60 MB, and `wpt-cssom-<commit>` for the
+last four.
 
 ## Counting
 

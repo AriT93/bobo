@@ -117,7 +117,7 @@ func (w *Window) statics() map[string]any {
 		"StaticRange": staticRanges{w}, "HTMLImageElement": images{w}, "HTMLAudioElement": audios{w},
 		"HTMLOptionElement": options{w}, "HTMLScriptElement": scripts{}, "DOMParser": domParsers{w},
 		"XMLSerializer": serializers{}, "URL": urls{}, "URLSearchParams": searchParams{}, "CustomElementRegistry": registries{w},
-		"DOMRect": rects{}, "DOMRectReadOnly": fixedRects{}, "IntersectionObserver": intersectionObservers{w}, "ResizeObserver": resizeObservers{},
+		"CSSStyleSheet": styleSheets{w}, "DOMRect": rects{}, "DOMRectReadOnly": fixedRects{}, "IntersectionObserver": intersectionObservers{w}, "ResizeObserver": resizeObservers{},
 	}
 	w.eventStatics(m)
 	return m
@@ -759,7 +759,10 @@ func (w *Window) installExtras() error {
 			return err
 		}
 	}
-	return w.installCSS()
+	if err := w.installCSS(); err != nil {
+		return err
+	}
+	return w.installAdopted()
 }
 
 func percentDecode(s string) string {

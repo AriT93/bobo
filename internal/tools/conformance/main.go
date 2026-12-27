@@ -19,7 +19,15 @@ func main() {
 			if err != nil {
 				return nil, err
 			}
-			return wpt.Pages(dir, o.Filter, *only)
+			reports, err := wpt.Pages(dir, wpt.PageSuites, o.Filter, *only)
+			if err != nil || !*only {
+				return reports, err
+			}
+			if dir, err = conformance.WPTStyles.Fetch(o.Cache); err != nil {
+				return nil, err
+			}
+			more, err := wpt.Pages(dir, wpt.StyleSuites, o.Filter, true)
+			return append(reports, more...), err
 		}
 		if *only {
 			return pages()

@@ -356,6 +356,8 @@ type Document interface {
 	ScrollingElement() Element
 	CustomElementRegistry() CustomElementRegistry
 	ActiveElement() Element
+	// StyleSheets must return the same object each time.
+	StyleSheets() StyleSheetList
 	// Children must return the same object each time.
 	Children() HTMLCollection
 	FirstElementChild() Element
@@ -501,6 +503,8 @@ type ShadowRoot interface {
 	SetInnerHTML(value string) error
 	CustomElementRegistry() CustomElementRegistry
 	ActiveElement() Element
+	// StyleSheets must return the same object each time.
+	StyleSheets() StyleSheetList
 	GetHTML(options GetHTMLOptions) (string, error)
 	ElementFromPoint(x float64, y float64) (Element, error)
 	ElementsFromPoint(x float64, y float64) ([]Element, error)
@@ -1032,6 +1036,7 @@ type HTMLBaseElement interface {
 // HTMLLinkElement is an interface.
 type HTMLLinkElement interface {
 	HTMLElement
+	Sheet() CSSStyleSheet
 }
 
 // HTMLMetaElement is an interface.
@@ -1044,6 +1049,7 @@ type HTMLStyleElement interface {
 	HTMLElement
 	Disabled() bool
 	SetDisabled(value bool) error
+	Sheet() CSSStyleSheet
 }
 
 // HTMLBodyElement is an interface.
@@ -2737,4 +2743,258 @@ type Selection interface {
 	Modify(alter string, direction string, granularity string) error
 	DeleteFromDocument() error
 	ContainsNode(node Node, allowPartialContainment bool) (bool, error)
+}
+
+// MediaList is an interface.
+type MediaList interface {
+	idl.Object
+	MediaText() string
+	SetMediaText(value string) error
+	Length() uint32
+	Item(index uint32) (*string, error)
+	AppendMedium(medium string) error
+	DeleteMedium(medium string) error
+}
+
+// StyleSheet is an interface.
+type StyleSheet interface {
+	idl.Object
+	Type() string
+	Href() *string
+	OwnerNode() Element
+	ParentStyleSheet() CSSStyleSheet
+	Title() *string
+	// Media must return the same object each time.
+	Media() MediaList
+	Disabled() bool
+	SetDisabled(value bool) error
+}
+
+// CSSStyleSheetInit is a dictionary.
+type CSSStyleSheetInit struct {
+	BaseURL  idl.Optional[string]
+	Disabled bool
+	Media    any
+}
+
+// CSSStyleSheet is an interface.
+type CSSStyleSheet interface {
+	StyleSheet
+	OwnerRule() CSSRule
+	CssRules() (CSSRuleList, error)
+	Rules() (CSSRuleList, error)
+	InsertRule(rule string, index uint32) (uint32, error)
+	DeleteRule(index uint32) error
+	AddRule(selector string, style string, index idl.Optional[uint32]) (int32, error)
+	RemoveRule(index uint32) error
+	Replace(text string) (*idl.Promise[CSSStyleSheet], error)
+	ReplaceSync(text string) error
+}
+
+// CSSStyleSheetStatics has the constructors and static members of CSSStyleSheet.
+type CSSStyleSheetStatics interface {
+	New(options CSSStyleSheetInit) (CSSStyleSheet, error)
+}
+
+// StyleSheetList is an interface.
+type StyleSheetList interface {
+	idl.Object
+	Length() uint32
+	Item(index uint32) (CSSStyleSheet, error)
+}
+
+// CSSRuleList is an interface.
+type CSSRuleList interface {
+	idl.Object
+	Length() uint32
+	Item(index uint32) (CSSRule, error)
+}
+
+// CSSRule is an interface.
+type CSSRule interface {
+	idl.Object
+	CssText() string
+	SetCssText(value string) error
+	ParentRule() CSSRule
+	ParentStyleSheet() CSSStyleSheet
+	Type() uint16
+}
+
+// CSSRuleStyleRule is a constant of CSSRule.
+const CSSRuleStyleRule uint16 = 1
+
+// CSSRuleCharsetRule is a constant of CSSRule.
+const CSSRuleCharsetRule uint16 = 2
+
+// CSSRuleImportRule is a constant of CSSRule.
+const CSSRuleImportRule uint16 = 3
+
+// CSSRuleMediaRule is a constant of CSSRule.
+const CSSRuleMediaRule uint16 = 4
+
+// CSSRuleFontFaceRule is a constant of CSSRule.
+const CSSRuleFontFaceRule uint16 = 5
+
+// CSSRulePageRule is a constant of CSSRule.
+const CSSRulePageRule uint16 = 6
+
+// CSSRuleKeyframesRule is a constant of CSSRule.
+const CSSRuleKeyframesRule uint16 = 7
+
+// CSSRuleKeyframeRule is a constant of CSSRule.
+const CSSRuleKeyframeRule uint16 = 8
+
+// CSSRuleMarginRule is a constant of CSSRule.
+const CSSRuleMarginRule uint16 = 9
+
+// CSSRuleNamespaceRule is a constant of CSSRule.
+const CSSRuleNamespaceRule uint16 = 10
+
+// CSSRuleCounterStyleRule is a constant of CSSRule.
+const CSSRuleCounterStyleRule uint16 = 11
+
+// CSSRuleSupportsRule is a constant of CSSRule.
+const CSSRuleSupportsRule uint16 = 12
+
+// CSSGroupingRule is an interface.
+type CSSGroupingRule interface {
+	CSSRule
+	// CssRules must return the same object each time.
+	CssRules() CSSRuleList
+	InsertRule(rule string, index uint32) (uint32, error)
+	DeleteRule(index uint32) error
+}
+
+// CSSStyleRule is an interface.
+type CSSStyleRule interface {
+	CSSGroupingRule
+	SelectorText() string
+	SetSelectorText(value string) error
+	// Style must return the same object each time.
+	Style() CSSStyleProperties
+}
+
+// CSSNestedDeclarations is an interface.
+type CSSNestedDeclarations interface {
+	CSSRule
+	// Style must return the same object each time.
+	Style() CSSStyleProperties
+}
+
+// CSSConditionRule is an interface.
+type CSSConditionRule interface {
+	CSSGroupingRule
+	ConditionText() string
+}
+
+// CSSMediaRule is an interface.
+type CSSMediaRule interface {
+	CSSConditionRule
+	// Media must return the same object each time.
+	Media() MediaList
+	Matches() bool
+}
+
+// CSSSupportsRule is an interface.
+type CSSSupportsRule interface {
+	CSSConditionRule
+	Matches() bool
+}
+
+// CSSContainerRule is an interface.
+type CSSContainerRule interface {
+	CSSConditionRule
+	ContainerName() string
+	ContainerQuery() string
+}
+
+// CSSLayerBlockRule is an interface.
+type CSSLayerBlockRule interface {
+	CSSGroupingRule
+	Name() string
+}
+
+// CSSLayerStatementRule is an interface.
+type CSSLayerStatementRule interface {
+	CSSRule
+	NameList() []string
+}
+
+// CSSScopeRule is an interface.
+type CSSScopeRule interface {
+	CSSGroupingRule
+	Start() *string
+	End() *string
+}
+
+// CSSImportRule is an interface.
+type CSSImportRule interface {
+	CSSRule
+	Href() string
+	// Media must return the same object each time.
+	Media() MediaList
+	StyleSheet() CSSStyleSheet
+	LayerName() *string
+	SupportsText() *string
+}
+
+// CSSNamespaceRule is an interface.
+type CSSNamespaceRule interface {
+	CSSRule
+	NamespaceURI() string
+	Prefix() string
+}
+
+// CSSFontFaceRule is an interface.
+type CSSFontFaceRule interface {
+	CSSRule
+	// Style must return the same object each time.
+	Style() CSSStyleProperties
+}
+
+// CSSPageRule is an interface.
+type CSSPageRule interface {
+	CSSRule
+	SelectorText() string
+	// Style must return the same object each time.
+	Style() CSSStyleProperties
+}
+
+// CSSCounterStyleRule is an interface.
+type CSSCounterStyleRule interface {
+	CSSRule
+	Name() string
+}
+
+// CSSPropertyRule is an interface.
+type CSSPropertyRule interface {
+	CSSRule
+	Name() string
+	Syntax() string
+	Inherits() bool
+	InitialValue() *string
+}
+
+// CSSKeyframeRule is an interface.
+type CSSKeyframeRule interface {
+	CSSRule
+	KeyText() string
+	SetKeyText(value string) error
+	// Style must return the same object each time.
+	Style() CSSStyleProperties
+}
+
+// CSSKeyframesRule is an interface.
+type CSSKeyframesRule interface {
+	CSSRule
+	Name() string
+	SetName(value string) error
+	// CssRules must return the same object each time.
+	CssRules() CSSRuleList
+	Length() uint32
+	AppendRule(rule string) error
+	DeleteRule(select_ string) error
+	FindRule(select_ string) (CSSKeyframeRule, error)
+	// Index is the indexed getter.
+	Index(index uint32) (CSSKeyframeRule, error)
 }
