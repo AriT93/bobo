@@ -152,8 +152,8 @@ func ProbePage(verifyURL string) *httptest.Server {
 <h1>Okta sign-in</h1><p id="r">probe pending</p>
 <script>
 fetch(%q).then(r => r.text()).then(
-  t => { document.getElementById("r").textContent = "probe " + t; },
-  () => { document.getElementById("r").textContent = "probe failed"; });
+  t => { document.getElementById("r").textContent = "probe " + t; document.body.id="done"; },
+  () => { document.getElementById("r").textContent = "probe failed"; document.body.id="done"; });
 </script></body></html>`, verifyURL+"/probe")
 	}))
 }

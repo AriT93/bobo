@@ -24,17 +24,18 @@ type server struct {
 	b    *Broker
 	conn *ipc.Conn
 
-	mu      sync.Mutex
-	pages   map[uint64]*Page // nil while a page opens
-	ids     map[*Page]uint64
-	wake    *sync.Cond
-	queue   []event
-	ended   bool
-	startup error
-	pending map[*Page]pendingNav
-	early   map[*Page]pendingNav
-	popups  map[*Page]popup // the newest one that bobo has not opened
-	next    uint64
+	mu                  sync.Mutex
+	pages               map[uint64]*Page // nil while a page opens
+	ids                 map[*Page]uint64
+	wake                *sync.Cond
+	queue               []event
+	ended               bool
+	startup             error
+	loginOnly, imported bool
+	pending             map[*Page]pendingNav
+	early               map[*Page]pendingNav
+	popups              map[*Page]popup // the newest one that bobo has not opened
+	next                uint64
 }
 
 type event struct {
@@ -103,6 +104,7 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 			return err
 		}
 	}
+	s.loginOnly = opts.LoginOnly
 	if c.Client == nil {
 		c.AllowHeavyResources = opts.AllowHeavyResources
 		if opts.UserAgent == "" {
@@ -116,6 +118,7 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 				s.startup = err // bobo gets it as the answer to Ready
 			} else {
 				defer unlock()
+				s.startup = recoverLogin(opts.Profile, jar)
 			}
 		}
 		cache, err := fetch.NewCache(16<<20, "")
@@ -226,6 +229,13 @@ func (s *server) page(id uint64) (*Page, error) {
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
 	if s.startup != nil {
 		return nil, nil, s.startup
+	}
+	if method == ipc.ImportLogin {
+		result, err := s.importLogin(ctx, body)
+		return result, nil, err
+	}
+	if s.loginOnly && method != ipc.Ready {
+		return nil, nil, ipc.Violation("sign-in broker")
 	}
 	switch method {
 	case ipc.TabClose:

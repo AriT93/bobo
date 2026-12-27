@@ -144,10 +144,21 @@ var (
 	credentialName         = regexp.MustCompile(`(?i)pass(?:word|wd)?|otp|totp|token|secret|user(?:name)?|login|auth.?code`)
 )
 
+func maxLength(n *html.Node) int {
+	if n.Data != "input" && n.Data != "textarea" {
+		return 0
+	}
+	size, err := strconv.ParseInt(strings.TrimSpace(attr(n, "maxlength")), 10, 32)
+	if err != nil || size < 0 {
+		return 0
+	}
+	return int(size)
+}
+
 // credential marks controls whose values never leave the engine, the same
 // ones the Chrome engine blanks.
 func credential(n *html.Node) bool {
-	return controlType(n) == "password" ||
+	return maxLength(n) == 1 || controlType(n) == "password" ||
 		credentialAutocomplete.MatchString(strings.ToLower(attr(n, "autocomplete"))) ||
 		credentialName.MatchString(attr(n, "name")+" "+attr(n, "id"))
 }
@@ -184,7 +195,7 @@ func (d *document) fields() []engine.Field {
 		if i, ok := x.forms[d.formOwner(n)]; ok {
 			form = i
 		}
-		f := engine.Field{Form: form, Selector: d.id(n), Type: typ, Name: attr(n, "name"), ID: attr(n, "id"),
+		f := engine.Field{MaxLength: maxLength(n), Form: form, Selector: d.id(n), Type: typ, Name: attr(n, "name"), ID: attr(n, "id"),
 			Label: d.label(n, typ), Autocomplete: strings.ToLower(attr(n, "autocomplete")),
 			Visible: d.visible(n), Disabled: d.disabled(n), Origin: d.origin, Doc: d.token}
 		if typ == "checkbox" || typ == "radio" {

@@ -613,7 +613,10 @@ themselves. bobo follows them.
   `xdg-open` on Linux, then keeps watching the page. bobo never opens one
   without asking.
 
-Passkeys, security keys (WebAuthn) and device trust do not work headless.
+Passkeys and security keys (WebAuthn) need a browser window. The bobo
+engine follows SSO in the terminal, including code redirects, form posts,
+popups and silent renewal in frames. For a six-digit code split across six
+single-character fields, `, a p` fills the whole code.
 
 #### Okta FastPass
 
@@ -664,7 +667,8 @@ symlink to one); bobo tightens them to mode 0700 and refuses anything else. `-pr
 for Firefox. The HTTP engine uses `$XDG_STATE_HOME/bobo/http-profile`.
 The bobo engine uses `$XDG_STATE_HOME/bobo/bobo-profile`. It keeps cookies
 in `cookies.json`, local storage in `storage/` and IndexedDB in `indexeddb/`.
-All three can contain login data. Close bobo before removing them.
+A pending sign-in also uses `login.json`. All can contain login data.
+Close bobo before removing them.
 The Firefox snap uses `~/snap/firefox/common/bobo/profile`.
 Use an empty directory or a bobo Firefox profile for Firefox. Without a
 profile, each run starts fresh.
@@ -688,6 +692,25 @@ Use `-chrome PATH` to override detection.
 In bobo, press `, a b` on a web page while using a persistent profile. bobo
 stops the headless browser, opens a visible window and reloads the page
 in bobo after you close the window.
+
+With the bobo engine, use the same engine and profile for both commands.
+
+```sh
+bobo -engine bobo -login https://example.org/
+bobo -engine bobo -profile default https://example.org/
+```
+
+The bobo engine borrows Chrome or Chromium, falling back to Firefox.
+Use `-chrome PATH` to select a browser, including Firefox. The window
+starts with a fresh private profile. Closing it copies cookies from all
+sites you visited and local storage from the starting origin into the bobo
+profile. With a blank start, only cookies transfer. bobo deletes the
+temporary profile and reports counts of cookies, sites and skipped cookies.
+Press `esc` or `ctrl+c` in the terminal to cancel before closing the window.
+
+Session cookies last for the next bobo engine session. Cookies with an
+expiry and local storage survive later runs. A site can tie a session to
+the browser that made it and ask you to sign in again.
 
 On Linux, visible sign-in needs `DISPLAY` or `WAYLAND_DISPLAY`. For a
 machine without a display, sign in on another machine with `-login`,

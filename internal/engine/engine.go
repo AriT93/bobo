@@ -44,8 +44,10 @@ type Backend struct {
 	ResolveProfile func(string) (string, error)
 	// CheckProfileInUse names the process holding a profile, if any.
 	CheckProfileInUse func(dir string) (*ProfileInUseError, error)
-	// VisibleLogin opens a normal window on Options.ProfileDir and returns
-	// when it closes. No other engine may hold the profile. Nil: no -login.
+	// LoginNotice describes a borrowed browser before launch.
+	LoginNotice func(Options) (string, error)
+	// VisibleLogin waits for the window to close. No other engine may hold
+	// the profile. Nil means no -login.
 	VisibleLogin func(ctx context.Context, opts Options, url string) error
 }
 
@@ -141,9 +143,12 @@ type PDFLayout interface {
 
 // Options configures an engine process or a session.
 type Options struct {
-	Version   string // bobo version for an external helper
-	TabID     uint64
-	Documents docs.Options
+	LoginCapture *LoginCapture
+	LoginBrowser string
+	LoginReport  func(string)
+	Version      string // bobo version for an external helper
+	TabID        uint64
+	Documents    docs.Options
 	// AllowHeavyResources disables default blocking of image, media and
 	// font requests. It does not affect bobo's own inline image fetching.
 	AllowHeavyResources bool

@@ -102,6 +102,12 @@ func parseCookie(u *url.URL, raw string, ctx CookieContext, script bool, now tim
 		return item, false
 	}
 	c := cookieFields(raw)
+	return validateCookie(u, c, ctx, script, now)
+}
+
+func validateCookie(u *url.URL, c *http.Cookie, ctx CookieContext, script bool, now time.Time) (StoredCookie, bool) {
+	var item StoredCookie
+	host := u.Hostname()
 	if c == nil || script && c.HttpOnly || c.Secure && !secureCookie(u) {
 		return item, false
 	}
@@ -245,6 +251,10 @@ func (j *Jar) set(u *url.URL, lines []string, ctx CookieContext, script bool) er
 			j.insert(u, item, script, now)
 		}
 	}
+	return j.save()
+}
+
+func (j *Jar) save() error {
 	if j.store == nil {
 		return nil
 	}

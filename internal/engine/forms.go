@@ -4,6 +4,7 @@ import "errors"
 
 // Field describes a control on the live page. Password values are never read.
 type Field struct {
+	MaxLength       int      `json:"maxLength,omitempty"`
 	Multiple        bool     `json:"multiple,omitempty"`
 	Accept          string   `json:"accept,omitempty"`
 	WebkitDirectory bool     `json:"webkitdirectory,omitempty"`

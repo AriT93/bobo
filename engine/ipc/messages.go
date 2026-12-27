@@ -312,6 +312,7 @@ type SocketMessage struct {
 }
 
 type BrokerOptions struct {
+	LoginOnly           bool
 	AllowHeavyResources bool
 	Profile             string
 	UserAgent           string

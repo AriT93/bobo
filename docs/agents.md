@@ -329,6 +329,12 @@ explicit `-settle`.
 
 ## Sign-in, secrets, and containers
 
+For the bobo engine, a person can run `bobo -engine bobo -login URL`.
+Closing the borrowed browser copies cookies and the starting origin’s
+local storage into the bobo profile. Use `bobo -engine bobo -dump -profile default URL`
+with that profile. Session cookies last for the first engine session.
+Keep the profile private, including any pending `login.json`.
+
 A person can run `bobo -login URL` to sign in in visible Chrome. Close
 Chrome, then use `bobo -dump -profile default URL` to load a page with
 that session. If `-login` used a custom profile, pass that directory to

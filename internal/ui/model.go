@@ -90,8 +90,9 @@ type Config struct {
 	StartLoader func() (Loader, error)
 	// VisibleLogin releases the current loader and waits for the sign-in window to
 	// close.
-	VisibleLogin      func(string) error
-	VisibleLoginError error
+	VisibleLogin       func(context.Context, string) (string, error)
+	VisibleLoginNotice string
+	VisibleLoginError  error
 	// Vault enables saved logins when non-nil.
 	Vault secrets.Vault
 	// LoginTimeout and LoginSettle bound the wait for the page after a
@@ -329,6 +330,7 @@ type Model struct {
 	loading                            bool
 	statusReport                       bool
 	signingIn                          bool
+	loginReport                        string
 	loadingTo                          string
 	stdinReader                        io.ReadCloser
 	stdinDir                           string
@@ -1605,6 +1607,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.tabs[i].rootTarget = true
 			}
 		}
+		report := m.loginReport
+		m.loginReport = ""
 		m.loading = false
 		statusCmd := tea.Cmd(nil)
 		if m.cfg.TerminalStatus {
@@ -1711,6 +1715,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus(joinStatus(m.status, m.authNote), true)
 			m.authNote = ""
 		}
+		if report != "" {
+			m.setStatus(report, false)
+		}
 		m.jumpFragment()
 		if msg.action || msg.entry.rule.Live || startLive {
 			if msg.clientRoute {
@@ -1763,10 +1770,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case visibleLoginMsg:
 		m.signingIn = false
+		m.cancel = nil
+		if errors.Is(msg.err, context.Canceled) {
+			m.setStatus("sign-in cancelled", false)
+			return m, nil
+		}
 		if msg.err != nil {
 			m.setStatus(msg.err.Error(), true)
 			return m, nil
 		}
+		m.loginReport = msg.report
 		return m, m.load(msg.url, true)
 
 	case browserEventMsg:
@@ -1801,7 +1814,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		if m.signingIn {
 			switch msg.String() {
-			case "q", "ctrl+c":
+			case "esc", "ctrl+c":
+				m.cancel()
+				return m, nil
+			case "q":
 				return m.updateKey(msg)
 			default:
 				return m, nil
@@ -2318,7 +2334,11 @@ func (m Model) View() tea.View {
 	vp := m.vp
 	switch {
 	case m.signingIn:
-		bottom = styleDim.Render(truncate("signing in in Chrome window…", m.width))
+		notice := m.cfg.VisibleLoginNotice
+		if notice == "" {
+			notice = "signing in in Chrome window…"
+		}
+		bottom = styleDim.Render(truncate(notice, m.width))
 	case m.inputKind != inputNone:
 		bottom = m.input.View()
 		if m.inputKind == inputOpen {

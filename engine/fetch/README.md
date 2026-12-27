@@ -22,6 +22,10 @@ complete GET representations and validators, with no range assembly.
 The limit counts serialized entries. The memory index holds the same
 entries as the disk store.
 
+LoginSnapshot validates borrowed cookies on a copy of the Jar. It applies
+the usual prefix, scope, expiry and eviction rules. RestoreLogin keeps
+session cookies in memory and writes only persistent cookies to the store.
+
 A client can supply LookupIP to resolve names. The same address policy and
 local network checks apply to its answers.
 

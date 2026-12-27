@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -424,5 +425,24 @@ func TestLoginRefusesFieldsFromOtherOrigin(t *testing.T) {
 	}
 	if !strings.Contains(m.status, ":8443") {
 		t.Errorf("status: %q", m.status)
+	}
+}
+
+func TestLoginSplitOTP(t *testing.T) {
+	fb := &fakeBrowser{after: page("https://example.com/ok", "<p>approved</p>")}
+	for i := range 6 {
+		fb.fields = append(fb.fields, engine.Field{Selector: fmt.Sprintf("#c%d", i), Type: "text", Visible: true, MaxLength: 1})
+	}
+	fb.fields[0].Autocomplete = "one-time-code"
+	m := newLoggedModel(t, fb, fakeVault{items: []secrets.Item{{ID: "a1"}}})
+	mm, cmd := updateSeq(m, ",", "a", "p")
+	run(mm.(Model), cmd)
+	for i, f := range fb.fields {
+		if fb.filled[f.Selector] != "654321"[i:i+1] {
+			t.Fatal("wrong digit", i)
+		}
+	}
+	if fb.submit != "#c0" {
+		t.Fatal("missing submit")
 	}
 }

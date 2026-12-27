@@ -45,6 +45,16 @@ current selection per input against a 15 MiB limit per document, leaving
 
 A navigation is checked: GET without a body, or POST with a body in one of the three content types of a form, 20 a second after 100. A body of more than 128 KiB comes as the body of a `navigate.post` request, one at a time, and is at most 16 MiB.
 
+## Sign-in
+
+A host can start a profile broker just for `login.import`. It cannot open
+pages. A content process that sends this request breaks the protocol.
+The broker checks cookies with the Jar and local storage with the normal
+area limits. A single atomic replacement of `login.json` commits the
+snapshot. Before opening pages, the next broker writes the local area and
+persistent cookies, then removes the journal. An interrupted recovery
+replays both writes. Session cookies stay in that broker’s memory.
+
 ## Storage
 
 The broker owns local storage by origin and session storage by tab and origin.

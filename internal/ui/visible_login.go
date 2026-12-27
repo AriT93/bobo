@@ -1,15 +1,17 @@
 package ui
 
 import (
+	"context"
 	"net/url"
 
 	tea "charm.land/bubbletea/v2"
 )
 
 type visibleLoginMsg struct {
-	tabID uint64
-	url   string
-	err   error
+	tabID  uint64
+	url    string
+	err    error
+	report string
 }
 
 func (m *Model) startVisibleLogin() tea.Cmd {
@@ -38,8 +40,20 @@ func (m *Model) startVisibleLogin() tea.Cmd {
 	}
 
 	m.cancelPending()
-	m.loader = nil
+	m.loader, m.rootLoader = nil, nil
+	for i := range m.tabs {
+		m.tabs[i].loader, m.tabs[i].rootTarget = nil, false
+	}
+	for i := range m.closedTabs {
+		m.closedTabs[i].loader, m.closedTabs[i].rootTarget = nil, false
+	}
 	m.signingIn = true
 	tabID := m.currentTabID()
-	return func() tea.Msg { return visibleLoginMsg{tabID: tabID, url: target, err: signIn(target)} }
+	ctx, cancel := context.WithCancel(context.Background())
+	m.cancel = cancel
+	return func() tea.Msg {
+		defer cancel()
+		report, err := signIn(ctx, target)
+		return visibleLoginMsg{tabID: tabID, url: target, err: err, report: report}
+	}
 }

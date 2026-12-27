@@ -24,11 +24,11 @@ func TestSnap(t *testing.T) {
 		if err := os.WriteFile(path, []byte(test.script), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if isSnap(path) != test.snap {
+		if IsSnap(path) != test.snap {
 			t.Error(test.script)
 		}
 	}
-	if !isSnap("/snap/bin/firefox") {
+	if !IsSnap("/snap/bin/firefox") {
 		t.Fatal("snap path")
 	}
 	dir, remove, err := profileDir("", home, true)
