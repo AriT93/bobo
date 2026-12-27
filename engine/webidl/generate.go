@@ -31,6 +31,7 @@ type gen struct {
 	seen                             map[string]bool                // converters
 	names                            map[string]map[string]goMember // Go methods by interface
 	specials                         map[string]map[string]*special
+	factories                        []string // legacy factory functions
 }
 
 type goMember struct{ sig, from string }
@@ -107,11 +108,17 @@ func Generate(defs []*Definition, conf Config) (*Output, error) {
 			body.WriteString(classVar(d.Name) + ", ")
 		}
 	}
+	for _, name := range g.factories {
+		body.WriteString(classVar(name) + ", ")
+	}
 	body.WriteString("} {\nif err := rl.Install(class); err != nil { return err }\n}\nreturn nil\n}\n\n")
 	for _, d := range m.order {
 		if g.hasClass(d) {
 			fmt.Fprintf(&body, "var %s = &js.Class{Name: %q}\n", classVar(d.Name), d.Name)
 		}
+	}
+	for _, name := range g.factories {
+		fmt.Fprintf(&body, "var %s = &js.Class{Name: %q}\n", classVar(name), name)
 	}
 	body.WriteString("\n// Converters.\n")
 	body.Write(g.vars.Bytes())

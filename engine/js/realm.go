@@ -14,6 +14,8 @@ type Realm struct {
 	// Exposure is the name of the global that Exposed refers to, such as
 	// "Window". Set it before the first class is used.
 	Exposure string
+	// Secure tells that the realm is a secure context. Set it as early.
+	Secure bool
 	// Data is for the host.
 	Data any
 

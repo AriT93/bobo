@@ -29,6 +29,10 @@ type Class struct {
 	Global  bool
 	Members []*Member
 	Exotic  *Exotic // indexed and named access, inherited
+	Secure  bool    // only in realms with Secure
+	// Factory makes the constructor a legacy factory function, such as Image,
+	// for objects of that class.
+	Factory *Class
 }
 
 // Member is one property of a class.
@@ -46,6 +50,8 @@ type Member struct {
 	Static         bool
 	Unforgeable    bool // on the instance and not configurable
 	Hidden         bool // not enumerable
+	Secure         bool // only in realms with Secure
+	Unscopable     bool
 }
 
 func (c *Class) is(of *Class) bool {
@@ -148,6 +154,9 @@ func (cl *Class) construct(c *Call) (Value, error) {
 		x := rl.r.raw(p)
 		proto = &x
 	}
+	if cl.Factory != nil {
+		cl, proto = cl.Factory, nil
+	}
 	w, err := rl.wrap(cl, obj, proto)
 	if err != nil {
 		return Value{}, err
@@ -162,8 +171,8 @@ func (cl *Class) construct(c *Call) (Value, error) {
 // wrapper. Refs that a constructor makes get their owner that way.
 func (c *Call) AfterWrap(f func(obj any)) { c.after = append(c.after, f) }
 
-func (rl *Realm) exposed(names []string) bool {
-	return len(names) == 0 || rl.Exposure == "" || slices.Contains(names, "*") || slices.Contains(names, rl.Exposure)
+func (rl *Realm) exposed(names []string, secure bool) bool {
+	return (!secure || rl.Secure) && (len(names) == 0 || rl.Exposure == "" || slices.Contains(names, "*") || slices.Contains(names, rl.Exposure))
 }
 
 // classInfo makes the prototype and constructor of a class on first use.
@@ -205,10 +214,21 @@ func (rl *Realm) classInfo(class *Class) (*classInfo, error) {
 	if err := rl.Define(proto, SymbolToStringTag, tag, Configurable); err != nil {
 		return nil, err
 	}
+	var unscopables Value
 	for _, m := range class.Members {
+		if m.Unscopable && rl.exposed(m.Exposed, m.Secure) {
+			if unscopables.IsUndefined() {
+				if unscopables, err = rl.result(q.XJS_NewObjectProto(r.tls, ctx, rawNull)); err != nil {
+					return nil, err
+				}
+			}
+			if err := rl.Define(unscopables, m.Name, True, AllFlags); err != nil {
+				return nil, err
+			}
+		}
 		constant := m.Call == nil && m.Intrinsic == "" && m.Get == nil && m.Set == nil
 		switch {
-		case !rl.exposed(m.Exposed):
+		case !rl.exposed(m.Exposed, m.Secure):
 			continue
 		case m.Static:
 			err = rl.defineMember(ctx, ctor, m)
@@ -222,6 +242,11 @@ func (rl *Realm) classInfo(class *Class) (*classInfo, error) {
 			err = rl.defineMember(ctx, info.proto, m)
 		}
 		if err != nil {
+			return nil, err
+		}
+	}
+	if !unscopables.IsUndefined() {
+		if err := rl.Define(proto, SymbolUnscopables, unscopables, Configurable); err != nil {
 			return nil, err
 		}
 	}
@@ -280,14 +305,24 @@ func (rl *Realm) defineMember(ctx uintptr, target raw, m *Member) error {
 // Install defines the constructor of a class as a global, if it is exposed in
 // this realm.
 func (rl *Realm) Install(class *Class) error {
-	if !rl.exposed(class.Exposed) {
+	if !rl.exposed(class.Exposed, class.Secure) {
 		return nil
 	}
 	info, err := rl.classInfo(class)
 	if err != nil {
 		return err
 	}
-	return rl.Define(rl.Global(), class.Name, rl.r.own(rl.r.dup(info.ctor)), Configurable|Writable)
+	ctor := rl.r.own(rl.r.dup(info.ctor))
+	if class.Factory != nil {
+		proto, err := rl.Proto(class.Factory)
+		if err != nil {
+			return err
+		}
+		if err := rl.Define(ctor, "prototype", proto, 0); err != nil {
+			return err
+		}
+	}
+	return rl.Define(rl.Global(), class.Name, ctor, Configurable|Writable)
 }
 
 // Proto returns the prototype object of a class in this realm.

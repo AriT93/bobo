@@ -37,6 +37,7 @@ type Member struct {
 	Required bool
 	Value    *Value // of a const, or the default of a field
 	exposure []string
+	secure   bool
 	home     *Definition // the partial or mixin it comes from, or nil
 }
 
@@ -66,6 +67,7 @@ type Ext struct {
 	Name    string
 	Values  []string
 	HasArgs bool
+	Args    []*Arg
 }
 
 // Value is a constant or a default value.
@@ -280,7 +282,7 @@ func (p *parser) exts() []Ext {
 			}
 		}
 		if p.is("(") {
-			p.args()
+			e.Args = p.args()
 			e.HasArgs = true
 		}
 		list = append(list, e)

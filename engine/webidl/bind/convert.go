@@ -553,10 +553,20 @@ func Same[T any](c *Ctx, name string, x T, to To[T], same func(a, b T) bool) (js
 	return v, err
 }
 
-type kept[T any] struct{ x T }
+// Once is for SameObject attributes. It asks for the object only the first time.
+func Once[T any](c *Ctx, name string, get func() T, to To[T]) (js.Value, error) {
+	v, note := c.rt().Cached(c.Owner, name)
+	if note != nil {
+		return v, nil
+	}
+	v, err := to(c, get())
+	if err == nil {
+		c.rt().SetCached(c.Owner, name, v, true)
+	}
+	return v, err
+}
 
-// Always is for SameObject attributes.
-func Always[T any](T, T) bool { return true }
+type kept[T any] struct{ x T }
 
 // SameItems is for FrozenArray attributes.
 func SameItems[T any](a, b []T) bool {

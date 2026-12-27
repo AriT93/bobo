@@ -50,6 +50,9 @@ type Host struct {
 	Statics map[string]any
 	// Reactions is called around operations marked CEReactions.
 	Reactions Reactions
+	// Construct implements [HTMLConstructor] for the interface of that name. The
+	// result may already have a wrapper.
+	Construct func(call *js.Call, name string) (any, error)
 }
 
 // Reactions is the custom element reactions stack.
@@ -74,6 +77,7 @@ type Flags uint8
 const (
 	Async       Flags = 1 << iota // errors reject the returned promise
 	CEReactions                   // run custom element reactions
+	LenientThis                   // a wrong receiver gives undefined
 )
 
 // Method makes a host function of an operation, getter or setter. It needs at
@@ -82,6 +86,9 @@ func Method[T any](class *js.Class, name string, args int, flags Flags, f Func[T
 	return member(name, flags, func(call *js.Call) (v js.Value, err error) {
 		obj, err := call.Receiver(class)
 		if err != nil {
+			if flags&LenientThis != 0 {
+				err = nil
+			}
 			return v, err
 		}
 		self, ok := obj.(T)
