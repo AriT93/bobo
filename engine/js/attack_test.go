@@ -52,6 +52,9 @@ var attacks = []string{
 }
 
 func TestAttacks(t *testing.T) {
+	if raceEnabled {
+		t.Skip("one goroutine, and too slow with the race detector")
+	}
 	for _, src := range attacks {
 		t.Run("", func(t *testing.T) {
 			p := newPage(t, Options{MemoryLimit: 64 << 20})
@@ -69,7 +72,7 @@ func TestAttacks(t *testing.T) {
 			if err != nil && !errors.Is(err, ErrInterrupted) && !errors.As(err, &e) {
 				t.Errorf("%s: %v", src, err)
 			}
-			if d := time.Since(start); d > 20*time.Second { // slow machines, race detector
+			if d := time.Since(start); d > 20*time.Second { // slow machines
 				t.Errorf("%s: %v", src, d)
 			}
 			p.want("1 + 1", "2")
