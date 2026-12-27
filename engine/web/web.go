@@ -134,7 +134,7 @@ func New(opt Options) (*Page, error) {
 // open makes the window of a page and its realm. It runs in Runtime.Do.
 func (p *Page) open() error {
 	w := newWindow(p)
-	p.w = w
+	p.w, w.frame.win = w, w
 	w.rt, w.loop = p.RT, p.Loop
 	rl, err := p.RT.NewRealm()
 	if err != nil {

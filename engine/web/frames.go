@@ -991,8 +991,8 @@ func (n *natives) framing() {
 		if err != nil {
 			return nil, err
 		}
-		if f := a.frames[id]; f != nil {
-			return f, nil
+		if f := a.frames[id]; f != nil || id == 1 && a.first.w.frame.id == 0 {
+			return a.frame(id), nil
 		}
 		return &Frame{all: a, id: id, info: FrameInfo{Closed: true}}, nil
 	}
