@@ -116,7 +116,7 @@ func open(version string, o engine.Options) (*Session, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	p, err := engineproc.Start(ctx, engineproc.Options{Version: version, Path: o.ExecPath, Stderr: o.Log,
-		BrokerOptions: ipc.BrokerOptions{Profile: o.ProfileDir, UserAgent: o.UserAgent, LocalAccess: o.LocalAccess},
+		BrokerOptions: ipc.BrokerOptions{AllowHeavyResources: o.AllowHeavyResources, Profile: o.ProfileDir, UserAgent: o.UserAgent, LocalAccess: o.LocalAccess},
 		Auth:          sh.auth, Local: sh.local, Popup: sh.popup, AppLink: func(m ipc.AppLink) {
 			if o.OnEvent != nil {
 				o.OnEvent(engine.Event{Kind: engine.EventAppLink, URL: m.URL, TabID: m.Tab})
@@ -200,6 +200,12 @@ func (sh *shared) local(a ipc.LocalBlock) {
 }
 
 func (sh *shared) auth(ctx context.Context, a ipc.Challenge) ipc.Credentials {
+	if a.Blocked {
+		if sh.opts.AuthBlocked != nil {
+			sh.opts.AuthBlocked(engine.AuthChallenge{TabID: a.Tab, Origin: a.Origin, Realm: a.Realm, Scheme: a.Scheme, Retry: a.Retry})
+		}
+		return ipc.Credentials{Cancel: true}
+	}
 	sh.mu.Lock()
 	if a.Retry && !a.Quiet {
 		delete(sh.creds, a.Origin)

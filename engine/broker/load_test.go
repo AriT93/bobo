@@ -203,3 +203,25 @@ func TestHostilePages(t *testing.T) {
 		})
 	}
 }
+
+func TestImages(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		if r.URL.Path == "/cors" {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+		}
+		if r.Referer() != "" {
+			t.Error("unexpected referrer")
+		}
+		fmt.Fprint(w, `<svg width="12" height="7"/>`)
+	}))
+	defer other.Close()
+	s := serve(t, nil, map[string]string{"/": `<!doctype html><img id=a referrerpolicy=no-referrer src="` + other.URL + `/image">
+ <img id=b referrerpolicy=no-referrer crossorigin src="` + other.URL + `/cors">
+ <img id=c referrerpolicy=no-referrer crossorigin src="` + other.URL + `/blocked">`})
+	b, _ := newBroker(t, "content", Limits{})
+	b.config.AllowHeavyResources = true
+	p := open(t, b, s.URL)
+	settle(t, p, time.Minute)
+	want(t, p, `[a.naturalWidth,a.offsetHeight,b.naturalWidth,c.naturalWidth].join()`, "12,7,12,0")
+}

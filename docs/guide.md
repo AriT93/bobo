@@ -932,6 +932,9 @@ to the pane width and limited to 4 MiB encoded. It skips images under
 24 pixels. For Rex on iOS/iPad over a remote host, use `-images off` because
 Kitty graphics can show artefacts or fail. `-block-resources` (on by default) stops the browser from loading
 images, media and fonts. `-block-resources=false` allows them.
+With `-engine bobo`, this lets scripts and layout use the dimensions of
+downloaded images. The engine checks image headers and limits each body to
+4 MiB. It requests fonts and video up to the response headers.
 
 `-colors` sets the color depth: `auto`, `truecolor`, `256`, `16` or
 `none`. `none` keeps bold and reverse, so the selected link stays

@@ -104,6 +104,7 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 		}
 	}
 	if c.Client == nil {
+		c.AllowHeavyResources = opts.AllowHeavyResources
 		if opts.UserAgent == "" {
 			opts.UserAgent = engine.UserAgent
 		}
@@ -449,11 +450,12 @@ func (s *server) authenticate(ctx context.Context, origin, realm, scheme string)
 		return "", "", false
 	}
 	page, quiet := ctx.Value(quietKey{}).(string)
-	if quiet && page != origin {
+	blocked := quiet && page != origin
+	var a ipc.Credentials
+	_, err := s.conn.Call(ctx, ipc.Auth, ipc.Challenge{Blocked: blocked, Quiet: quiet, Tab: tab, Origin: origin, Realm: realm, Scheme: scheme, Retry: fetch.AuthAttempt(ctx) > 0}, nil, &a)
+	if blocked {
 		return "", "", false
 	}
-	var a ipc.Credentials
-	_, err := s.conn.Call(ctx, ipc.Auth, ipc.Challenge{Quiet: quiet, Tab: tab, Origin: origin, Realm: realm, Scheme: scheme, Retry: fetch.AuthAttempt(ctx) > 0}, nil, &a)
 	return a.Username, a.Password, err == nil && !a.Cancel
 }
 

@@ -26,7 +26,10 @@ The reasons are in [ADR 0002](../../docs/adr/0002-engine-process.md).
 
 What the page says is only checked, not believed: an address must have the origin that the broker loaded, a navigation must be http or https, and text has a limit.
 
-The broker decides over requests. It knows the origin, the address space and the content security policy of the response, and applies the policy to each redirect. A script from another site without CORS reaches the process, because it has to run there. HTML, JSON, XML and archives do not. A style sheet from there reaches it too, but nothing else does under the destination `style`: the type must be `text/css`. HttpOnly cookies never do.
+The broker decides over requests. It knows the origin, the address space and the content security policy of the response, and applies the policy to each redirect. A script from another site without CORS reaches the process, because it has to run there. HTML, JSON, XML and archives do not. A style sheet from there reaches it too, but nothing else does under the destination `style`: the type must be `text/css`. With heavy resources enabled, an opaque image response must have an image
+type. The content process reads the dimensions. The broker reports a
+cross-origin subresource auth challenge as blocked and refuses credentials.
+HttpOnly cookies never reach the process.
 
 [engine/web](../web/README.md) has the DOM and its gaps. The referrer policy of the document is ignored.
 

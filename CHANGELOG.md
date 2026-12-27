@@ -21,6 +21,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   same version as bobo to use the experimental engine (#218)
 - The bobo engine keeps local storage in a profile, shares it between tabs, caches
   pages in memory and asks before it opens an app link (#218)
+- With `-block-resources=false`, the bobo engine loads images and uses their
+  dimensions for scripts and layout. It reports blocked cross-origin login
+  challenges for subresources (#218)
 - Style sheets, layout and scrolling work for scripts in the bobo engine (#218)
 - The bobo engine has IndexedDB, streams and compression streams for scripts, and sends forms of up to 16 MiB (#218)
 - Frames and popups work in the bobo engine. Each site in a page gets its own sandboxed process (#218)

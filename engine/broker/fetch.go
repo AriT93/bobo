@@ -249,8 +249,13 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 	if !slices.Contains([]string{"", "cors", "same-origin", "no-cors"}, a.Mode) {
 		return fetch.Request{}, false, ipc.Violationf("fetch with the mode %.40q", a.Mode)
 	}
-	if !slices.Contains([]string{"", "script", "json", "style"}, a.Destination) {
+	if !slices.Contains([]string{"", "script", "json", "style", "image", "font", "video"}, a.Destination) {
 		return fetch.Request{}, false, ipc.Violationf("fetch for %.40q", a.Destination)
+	}
+	if a.Destination == "image" || a.Destination == "font" || a.Destination == "video" {
+		if !p.b.config.AllowHeavyResources || a.Method != "" || a.Keepalive || a.Integrity != "" || len(a.Headers) > 0 {
+			return fetch.Request{}, false, errRequest
+		}
 	}
 	u, err := url.Parse(a.URL, p.base())
 	if err != nil {
@@ -260,7 +265,7 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 		URL: u, Method: a.Method, Header: map[string][]string{},
 		Mode: fetch.Mode(a.Mode), Credentials: fetch.Credentials(a.Credentials), Cache: fetch.CacheMode(a.Cache),
 		Redirect: fetch.Redirect(a.Redirect), ReferrerPolicy: fetch.ReferrerPolicy(a.ReferrerPolicy), Integrity: a.Integrity,
-		Initiator: "fetch", Destination: fetch.Destination(a.Destination), OpaqueBody: a.Destination == "script" || a.Destination == "style",
+		Initiator: "fetch", Destination: fetch.Destination(a.Destination), OpaqueBody: a.Destination == "script" || a.Destination == "style" || a.Destination == "image",
 		Allow: func(u *url.URL, redirected bool) bool {
 			return p.policies.Allows(csp.Request{URL: u, Self: p.base(), Destination: a.Destination, Nonce: a.Nonce,
 				ParserInserted: a.ParserInserted, Redirected: redirected})
