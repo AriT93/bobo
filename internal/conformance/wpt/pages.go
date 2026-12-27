@@ -26,9 +26,14 @@ import (
 )
 
 // pageSuites are the directories that run as pages. Each has its own report.
-var pageSuites = []string{
-	"dom/abort", "dom/collections", "dom/events", "dom/lists", "dom/nodes", "dom/ranges", "dom/traversal",
-	"html/dom", "html/syntax", "html/semantics/scripting-1",
+// Those that wait for timers most of the time run on request only.
+var pageSuites = []struct {
+	dir  string
+	slow bool
+}{
+	{"dom/abort", false}, {"dom/collections", false}, {"dom/events", true}, {"dom/lists", false}, {"dom/nodes", false},
+	{"dom/ranges", false}, {"dom/traversal", false}, {"html/dom", true}, {"html/syntax", false},
+	{"html/semantics/scripting-1", true},
 }
 
 const pageOrigin = "http://web-platform.test:8000"
@@ -37,15 +42,20 @@ var (
 	// The tests that run by themselves and report through testharness.js.
 	harness  = regexp.MustCompile(`src\s*=\s*["']?/resources/testharness\.js`)
 	metaLine = regexp.MustCompile(`(?m)^// META: (\w+)=(.*?)\r?$`)
-	pipe     = regexp.MustCompile(`(header|status)\(([^)]*)\)`)
+	pipe     = regexp.MustCompile(`(header|status|trickle)\(([^)]*)\)`)
 	template = regexp.MustCompile(`\{\{([^{}]*)\}\}`)
 )
 
 // Pages runs the tests in dir that need a document but no layout, in this
-// process and with WPT's own testharness.js.
-func Pages(dir string, f conformance.Filter) ([]conformance.Report, error) {
+// process and with WPT's own testharness.js. Without all it leaves out the slow
+// directories.
+func Pages(dir string, f conformance.Filter, all bool) ([]conformance.Report, error) {
 	var reports []conformance.Report
-	for _, suite := range pageSuites {
+	for _, s := range pageSuites {
+		if s.slow && !all {
+			continue
+		}
+		suite := s.dir
 		files, err := pageFiles(dir, suite, f)
 		if err != nil {
 			return nil, err
@@ -73,7 +83,9 @@ func pageFiles(dir, suite string, f conformance.Filter) (files []string, err err
 		if err != nil || d.IsDir() || !f.Path(file) || strings.Contains(file, "-manual.") {
 			return err
 		}
-		for _, part := range []string{"/resources/", "/support/", "/crashtests/", "/tools/"} {
+		// NodeList-static-length-getter-tampered has tests of 50 million steps
+		// for engines that compile.
+		for _, part := range []string{"getter-tampered", "/resources/", "/support/", "/crashtests/", "/tools/"} {
 			if strings.Contains(file, part) {
 				return nil
 			}
@@ -250,6 +262,10 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 	for _, m := range pipe.FindAllStringSubmatch(u.Query().Get("pipe"), -1) {
 		if m[1] == "status" {
 			fmt.Sscan(m[2], &res.Status)
+		} else if m[1] == "trickle" {
+			var seconds float64
+			fmt.Sscanf(m[2], "d%g", &seconds)
+			time.Sleep(time.Duration(min(seconds, 5) * float64(time.Second)))
 		} else if k, v, ok := strings.Cut(m[2], ","); ok {
 			header[strings.ToLower(k)] = []string{strings.ReplaceAll(v, `\`, "")}
 		}

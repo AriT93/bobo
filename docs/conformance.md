@@ -11,6 +11,7 @@ go up.
 | `wpt-url-parse`, `-setters`, `-toascii` | WPT `url/resources/*.json` | `engine/url` | every push |
 | `wpt-encoding-labels`, `-index`, `-chars`, `-cases` | the data in WPT `encoding/` | `engine/encoding`, `engine/url` | every push |
 | `wpt-wasm-jsapi` | WPT `wasm/jsapi/**/*.any.js` | `engine/wasm` | every push |
+| `wpt-dom-*`, `wpt-html-*` | WPT `dom/`, `html/dom`, `html/syntax`, `html/semantics/scripting-1` | `engine/web` | every push, but for the slow ones |
 | `test262`, `test262-core` | test262 `test/` | QuickJS (`modernc.org/libquickjs`) | path filtered or manual |
 
 `test262-core` is `test262` without intl402 and Temporal.
@@ -39,6 +40,7 @@ Both commands take these flags:
 | `-path SUBSTRING` | only matching test files or IDs (repeatable) |
 | `-feature NAME` | only test262 tests with the feature (repeatable) |
 | `-skip-feature NAME` | leave out test262 tests with the feature (repeatable) |
+| `-pages` | WPT command: only the tests that load as a page, with the slow ones |
 | `-workers N` | parallel test262 tests (default: CPU count) |
 | `-timeout D` | limit for one test262 test (default: 30s) |
 
@@ -81,6 +83,27 @@ of our own and without a browser. Each file gets its own runtime. The first case
 of a file says whether its scripts ran at all. Left out are the tests in HTML
 files, `esm-integration` and `idlharness`. Tests of proposals that the engine
 lacks are part of the total. The checkout is `wpt-wasm-<commit>`.
+
+## Tests that load as a page
+
+These are the HTML, XML, `.window.js` and `.any.js` files that use
+`testharness.js`. Each gets a page of `engine/web` in this process with a server
+in memory, and WPT's own `testharness.js`. The first case of a file says whether
+the harness was content.
+
+`-pages` runs only these, with the slow directories: `dom/events`, `html/dom` and
+`html/semantics/scripting-1`. Those mostly wait for timers. Run
+`-pages -check` after a change to the engine.
+
+- A test that waits for something that cannot come any more is told so at once.
+- Files for Python do not run, and `pipe` has `header`, `status` and `trickle`.
+- There are no frames, no layout and no `testdriver`. Tests that need them fail.
+  When a file stops early for that, the subtests it did not reach are not in the
+  total.
+- Left out are `NodeList-static-length-getter-tampered`, which makes 50 million
+  steps, reference tests and crash tests.
+
+The checkout is `wpt-dom-<commit>`, about 60 MB.
 
 ## Counting
 
