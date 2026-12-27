@@ -24,6 +24,27 @@
         "actions/download-artifact"
       ],
       "enabled": false
+    },
+    {
+      "description": "libquickjs needs exactly the libc in its own go.mod, which comes with an update of libquickjs",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "modernc.org/libc",
+        "modernc.org/memory"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The QuickJS module uses bobo from this checkout",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/AriT93/bobo"
+      ],
+      "enabled": false
     }
   ],
   "customManagers": [
