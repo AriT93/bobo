@@ -132,7 +132,7 @@ func TestAddressSpacePairs(t *testing.T) {
 	}
 	for ip, want := range map[string]AddressSpace{"127.0.0.1": AddressLoopback, "::1": AddressLoopback,
 		"10.0.0.1": AddressLocal, "8.8.8.8": AddressPublic} {
-		if got := space(netip.MustParseAddr(ip)); got != want {
+		if got := AddressSpaceOf(netip.MustParseAddr(ip)); got != want {
 			t.Errorf("%s: space %d", ip, got)
 		}
 	}

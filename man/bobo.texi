@@ -11,7 +11,7 @@
 @top bobo manual
 
 bobo is a keyboard-driven terminal browser. JavaScript runs in headless
-Chromium, and Readability extracts the article. This manual describes the
+Chrome or Firefox, and Readability extracts the article. This manual describes the
 interactive reader, document formats, integrations, command line and
 configuration.
 
@@ -48,7 +48,7 @@ configuration.
 @cindex overview
 
 bobo reads web pages in a terminal. It loads each page in headless
-Chromium, so JavaScript runs, and then extracts the readable text with
+Chrome or Firefox, so JavaScript runs, and then extracts the readable text with
 Readability. The result is the @dfn{reader view}. A second @dfn{page view}
 keeps navigation, link lists and form controls, which suits search results
 and index pages. Source code, Markdown, Org, PDF, EPUB, diff and man-page
@@ -111,15 +111,19 @@ uses Chromium, Google Chrome or Chrome Headless Shell. Set @env{BOBO_CHROME}
 to choose a Chrome binary. @option{-chrome PATH} selects the binary for
 the chosen engine.
 @option{-engine NAME} or @code{engine} under @code{[general]} picks the web
-engine. @samp{chrome}, the default, needs the browser. @samp{http} fetches
+engine. @samp{chrome}, the default, needs the browser. @samp{firefox} uses
+Firefox with WebDriver BiDi. It supports JavaScript, forms, popups, profiles,
+visible sign-in and the warm server. SVG falls back to text. For a recognized
+document offered as a download, bobo repeats the GET at the same URL.
+Single-use links can fail. @samp{http} fetches
 and parses pages itself. It needs no browser and runs no JavaScript, so it
 suits static pages and simple forms. It keeps its profile in
 @file{$XDG_STATE_HOME/bobo/http-profile}. Experimental @samp{lightpanda}
 needs Lightpanda 1.0.11 on PATH. It starts a process per session with
 telemetry disabled and blocks loopback and private networks, even for
 addresses you type. It refuses HTTP credentials and keeps captures out of
-the disk cache. Use Chrome for profiles, local access grants, forms,
-popups, live changes, SVG rendering and the warm server.
+the disk cache. Use Chrome or Firefox for profiles, local access grants, forms,
+popups, live changes and the warm server. Chrome also renders SVG.
 
 Optional tools extend what bobo can read:
 
@@ -629,7 +633,7 @@ bobo fetches at most 40 images per page, fits each to the pane width, caps it
 at 4 MiB encoded and skips images under 24 pixels. For Rex on iOS or iPad over
 a remote host, use @option{-images off} because Kitty graphics can show
 artefacts or fail there. @option{-block-resources}, on by default, stops
-Chromium from loading images, media and fonts itself; use
+the browser from loading images, media and fonts itself; use
 @option{-block-resources=false} to allow them.
 
 @option{-colors} sets the color depth to @samp{auto}, @samp{truecolor},
@@ -1233,7 +1237,7 @@ entries, and adding @option{-json} makes them machine-readable.
 * Password managers::
 * HTTP authentication::
 * Single sign-on::
-* Sessions and visible Chrome::
+* Sessions and visible browsers::
 @end menu
 
 @node Page forms
@@ -1390,36 +1394,40 @@ With @option{-dump}, bobo prints @samp{bobo: app link: SCHEME:@dots{}} and any
 refused local access to standard error and keeps going. The @option{-do} action
 @code{waitnav} waits for the next navigation.
 
-@node Sessions and visible Chrome
-@section Sessions and visible Chrome
+@node Sessions and visible browsers
+@section Sessions and visible browsers
 @cindex profile
 @cindex session
-@cindex visible Chrome
+@cindex visible browser
 @cindex @option{-login}
 @kindex , a b
 
 @option{-profile DIR} keeps cookies between runs. @option{-profile default}
-uses @file{$XDG_STATE_HOME/bobo/profile}. Without it, each run starts with a
+uses @file{$XDG_STATE_HOME/bobo/profile} for Chrome,
+@file{$XDG_STATE_HOME/bobo/firefox} for Firefox and
+@file{$XDG_STATE_HOME/bobo/http-profile} for HTTP. The Firefox snap uses
+@file{~/snap/firefox/common/bobo/profile}. Without it, each run starts with a
 fresh profile. Existing profile directories must be owned by you and be real
 directories (or your own symlink to one); bobo tightens them to mode 0700 and
 refuses anything else.
 
-For an SSO or passkey sign-in that needs a desktop, use visible Chrome:
+For an SSO or passkey sign-in that needs a desktop, use a visible browser.
+For Firefox, add @option{-engine firefox} to both commands.
 
 @example
 bobo -login https://example.org/
 bobo -profile default https://example.org/
 @end example
 
-Sign in, close the Chrome window, then start the second command.
+Sign in, close the browser window, then start the second command.
 @option{-login} opens a blank tab without a URL, uses the default profile
 unless @option{-profile DIR} or @code{profile} is set, refuses
-@option{-private}, and needs a full Chrome or Chromium (@option{-chrome PATH}
+@option{-private}. For Chrome, use a full Chrome or Chromium (@option{-chrome PATH}
 overrides detection).
 
 Inside bobo, press @kbd{, a b} on a web page while using a persistent profile.
-bobo stops headless Chromium, opens the page in visible Chrome and reloads it
-in bobo after you close Chrome. On Linux this needs @env{DISPLAY} or
+bobo stops the headless browser, opens a visible window and reloads the page
+in bobo after you close the window. On Linux this needs @env{DISPLAY} or
 @env{WAYLAND_DISPLAY}. For a machine without a display, sign in elsewhere with
 @option{-login}, stop bobo on both machines, and copy
 @file{~/.local/state/bobo/profile} (or @file{$XDG_STATE_HOME/bobo/profile}) to
@@ -1499,7 +1507,7 @@ numbered links. Without it, @command{groff} formats plain text with no links.
 
 bobo opens local PDFs and PDF URLs, using Poppler's @command{pdftotext} and
 @command{pdfinfo}. A URL counts as a PDF when its path ends in @file{.pdf} or
-the server sends @code{application/pdf}. Chromium still loads the URL, so
+the server sends @code{application/pdf}. The browser still loads the URL, so
 cookies, @option{-profile} and basic auth apply.
 
 @example
@@ -2099,7 +2107,7 @@ lines ignored. It cannot be combined with URL arguments. Arguments form a batch
 only when each is a URL, file or host; otherwise they are the words of one
 search. Without @option{-json}, a @samp{=== URL ===} line precedes each page.
 
-@option{bobo -serve &} starts Chromium once and answers @option{-dump} calls
+@option{bobo -serve &} starts the selected browser once and answers @option{-dump} calls
 over a Unix socket, so each call costs only the page load. @option{-dump} uses
 the daemon when its socket answers; @option{-no-serve} skips it, and
 @option{-dump} never starts one. The daemon exits after @option{-serve-idle}
@@ -2162,7 +2170,7 @@ Use `bobo` for pages that need JavaScript. For static pages, use `curl`.
 - Basic auth: `BOBO_AUTH_USER` and `BOBO_AUTH_PASS`; never print them.
 @end example
 
-Sign in for dumps with @command{bobo -login URL}, close Chrome, then
+Sign in for dumps with @command{bobo -login URL}, close the browser, then
 @command{bobo -dump -profile default URL}. Never pass credentials as
 arguments. Run as a non-root user (@pxref{Running as root}).
 
@@ -2205,7 +2213,7 @@ means your home directory in @code{profile}, @code{export_dir} and
 @example
 [general]
 home = "home:"            # start page and g h destination
-engine = "chrome"         # web engine; -engine
+engine = "chrome"         # chrome, firefox, http or lightpanda; -engine
 images = "auto"           # auto, on, off; -images, BOBO_IMAGES
 colors = "auto"           # auto, truecolor, 256, 16, none
 width = 80                # -width

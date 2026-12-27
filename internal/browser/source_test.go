@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func TestLoadCapturesServedSourceAndRedactsHeaders(t *testing.T) {
+func testLoadCapturesServedSourceAndRedactsHeaders(t *testing.T, open sessionFactory) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Page", "fixture")
 		w.Header().Set("Set-Cookie", "secret=hidden")
@@ -17,7 +17,7 @@ func TestLoadCapturesServedSourceAndRedactsHeaders(t *testing.T) {
 		_, _ = w.Write([]byte(`<html><body><p>served</p><script>document.body.innerHTML="rewritten"</script></body></html>`))
 	}))
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	p, err := b.Load(context.Background(), srv.URL, 10*time.Second, 100*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)

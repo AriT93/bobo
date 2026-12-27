@@ -1,6 +1,6 @@
 .TH BOBO 1 "" "bobo" "User Commands"
 .SH NAME
-bobo \- reader-mode terminal browser using headless Chromium
+bobo \- reader-mode terminal browser using headless Chrome or Firefox
 .SH SYNOPSIS
 .B bobo
 [\fIOPTIONS\fR] [\fIURL\fR | \fIFILE\fR | \fISEARCH TERMS\fR...]
@@ -15,7 +15,7 @@ bobo \- reader-mode terminal browser using headless Chromium
 [\fIOPTIONS\fR] [\fIURL\fR]
 .SH DESCRIPTION
 bobo opens pages in reader mode in the terminal. JavaScript runs in headless
-Chromium. Readability extracts the article. With no argument, bobo starts
+Chrome or Firefox. Readability extracts the article. With no argument, bobo starts
 empty. Press
 .B o
 to open a URL. Existing files and directories open locally. Anything that is
@@ -691,12 +691,16 @@ Do not read or write history.
 .TP
 .BI \-engine " NAME"
 Web engine that loads pages. chrome (Chrome or Chromium) is the default.
+firefox uses Firefox with WebDriver BiDi. It supports JavaScript, forms,
+popups, profiles, visible sign-in and the warm server. SVG falls back to text.
+For a recognized document offered as a download, bobo repeats the GET at
+the same URL. Single-use links can fail.
 http fetches and parses pages itself: it runs no JavaScript and needs no
 browser, and keeps its profile in $XDG_STATE_HOME/bobo/http\-profile.
 Experimental lightpanda needs Lightpanda 1.0.11 on PATH. It starts a process
 per session with telemetry disabled and blocks loopback and private networks,
 even for addresses you type. It refuses HTTP credentials and keeps captures
-out of the disk cache. Use Chrome for profiles, local access grants, forms,
+out of the disk cache. Use Chrome or Firefox for profiles, local access grants, forms,
 popups, live changes, SVG rendering and the warm server.
 An unknown name is an error that lists the valid ones.
 .TP
@@ -718,12 +722,15 @@ a bounded scroll pass for lazy content. A site's wait_for selector replaces
 this behavior.
 .TP
 .B \-block\-resources
-Block Chromium image, media and font requests (default true).
+Block browser image, media and font requests (default true).
 Use \-block\-resources=false to allow them.
 .TP
 .BI \-profile " DIR"
 Keep cookies and sessions in DIR between runs. "default" means
-$XDG_STATE_HOME/bobo/profile. Empty is a fresh profile per run. Existing
+$XDG_STATE_HOME/bobo/profile for Chrome, $XDG_STATE_HOME/bobo/firefox
+for Firefox or $XDG_STATE_HOME/bobo/http\-profile for HTTP.
+The Firefox snap uses ~/snap/firefox/common/bobo/profile.
+Empty is a fresh profile per run. Existing
 directories must be owned by the current user; bobo makes them mode 0700.
 If another local process holds the profile, a one-shot B-dumpR that
 gets its profile from config falls back to a temporary profile and prints a
@@ -732,11 +739,11 @@ or B-profile defaultR fails fast. Close the other bobo or pass
 B-profile ""R to use a temporary profile.
 .TP
 .B \-login
-Open visible Chrome on the persistent profile and exit when the window
+Open a visible browser on the persistent profile and exit when the window
 closes. An omitted URL opens a blank tab. Uses the default profile
 if none is configured. Requires a display on Linux. Refuses \-private.
 In the reader, press \fB, a b\fR with a persistent profile to sign in on the
-current page and reload it after Chrome closes.
+current page and reload it after the browser closes.
 .TP
 .B \-pick [\fIDIR\fR]
 Start the TUI in the recursive file finder. DIR must be a directory.
@@ -1099,7 +1106,7 @@ Bookmarks.
 KeePassXC association ID and identification key. Mode 0600.
 .TP
 .I $XDG_STATE_HOME/bobo/profile
-Profile for \-profile default.
+Chrome profile for \-profile default.
 .TP
 .I $XDG_CACHE_HOME/bobo/pages
 Disk cache (default ~/.cache/bobo/pages).

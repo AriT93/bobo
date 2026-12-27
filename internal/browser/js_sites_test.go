@@ -7,26 +7,21 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/chromedp/chromedp"
 )
 
 // These pages use no external requests. They model the timing and loading
 // patterns reported in issues 137 and 115.
-func TestJavaScriptHeavyFixtures(t *testing.T) {
+func testJavaScriptHeavyFixtures(t *testing.T, open sessionFactory) {
 	t.Run("quiet static page returns immediately", func(t *testing.T) {
 		srv := htmlServer(`<body><main>Static body text</main></body>`)
 		defer srv.Close()
-		b := newTestBrowser(t)
+		b := open(t, Options{})
 		if _, err := b.Load(context.Background(), srv.URL, 8*time.Second, 2*time.Second); err != nil {
 			t.Fatal(err)
 		}
-		start := time.Now()
-		if !waitSettled(b.tab, 2*time.Second, &b.nav) {
-			t.Fatal("static page did not settle")
-		}
-		if elapsed := time.Since(start); elapsed > 100*time.Millisecond {
-			t.Fatalf("already-quiet page waited %s", elapsed)
+		// Capture can also probe for lazy content. Bound just the settle wait.
+		if p, err := b.Capture(context.Background(), 100*time.Millisecond); err != nil || !p.Settled {
+			t.Fatalf("already-quiet page did not settle within 100ms: %v", err)
 		}
 	})
 
@@ -36,7 +31,7 @@ setTimeout(()=>{root.textContent="Hydrated content"},700);
 setTimeout(()=>{root.textContent="Hydrated content after rerender"},1300);
 </script></body>`)
 		defer srv.Close()
-		b := newTestBrowser(t)
+		b := open(t, Options{})
 		start := time.Now()
 		p, err := b.Load(context.Background(), srv.URL, 8*time.Second, 2*time.Second)
 		if err != nil {
@@ -49,11 +44,11 @@ setTimeout(()=>{root.textContent="Hydrated content after rerender"},1300);
 	})
 
 	t.Run("client route", func(t *testing.T) {
-		srv := htmlServer(`<body><a id="go" href="/next">next</a><main>First view</main><script>
+		srv := htmlServer(`<body><button id="go">next</button><main>First view</main><script>
 go.addEventListener('click', e=>{e.preventDefault();history.pushState({},'', '/next');document.querySelector('main').textContent='Second view'});
 </script></body>`)
 		defer srv.Close()
-		b := newTestBrowser(t)
+		b := open(t, Options{})
 		_, err := b.Load(context.Background(), srv.URL, 8*time.Second, 300*time.Millisecond)
 		if err != nil {
 			t.Fatal(err)
@@ -61,7 +56,11 @@ go.addEventListener('click', e=>{e.preventDefault();history.pushState({},'', '/n
 		changed := make(chan Change, 1)
 		go func() { c, _ := b.WaitChange(context.Background(), time.Now()); changed <- c }()
 		time.Sleep(150 * time.Millisecond)
-		_, err = chromedp.Run(b.tab, chromedp.Click("#go"))
+		fields, err := b.FormFields(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = b.Activate(context.Background(), fields[0], nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,8 +82,11 @@ go.addEventListener('click', e=>{e.preventDefault();history.pushState({},'', '/n
 		if _, err := b.Load(context.Background(), srv.URL, 8*time.Second, 300*time.Millisecond); err != nil {
 			t.Fatal(err)
 		}
-		b.nav.markActionURL(srv.URL)
-		if _, err := chromedp.Run(b.tab, chromedp.Click("#go")); err != nil {
+		fields, err = b.FormFields(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := b.Activate(context.Background(), fields[0], nil); err != nil {
 			t.Fatal(err)
 		}
 		p, err = b.Snapshot(context.Background(), 8*time.Second, 300*time.Millisecond)
@@ -101,7 +103,7 @@ go.addEventListener('click', e=>{e.preventDefault();history.pushState({},'', '/n
 new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){sentinel.textContent='Lazy body text';let p=document.createElement('p');p.textContent='Infinite list item';document.body.append(p)} }).observe(sentinel);
 </script></body>`)
 		defer srv.Close()
-		b := newTestBrowser(t)
+		b := open(t, Options{})
 		p, err := b.Load(context.Background(), srv.URL, 8*time.Second, 300*time.Millisecond)
 		if err != nil {
 			t.Fatal(err)
@@ -116,7 +118,7 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){sentinel.textCont
 addEventListener('scroll', function loadOnce(){removeEventListener('scroll',loadOnce);document.body.style.height='12000px';let p=document.createElement('p');p.textContent='Content after probe';document.body.append(p)});
 </script></body>`)
 		defer srv.Close()
-		b := newTestBrowser(t)
+		b := open(t, Options{})
 		p, err := b.Load(context.Background(), srv.URL, 8*time.Second, 300*time.Millisecond)
 		if err != nil {
 			t.Fatal(err)
@@ -131,7 +133,7 @@ addEventListener('scroll', function loadOnce(){removeEventListener('scroll',load
 new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textContent='Unexpected scroll'}).observe(sentinel);
 </script></body>`)
 		defer srv.Close()
-		b := newTestBrowser(t)
+		b := open(t, Options{})
 		p, err := b.Load(context.Background(), srv.URL, 8*time.Second, 300*time.Millisecond)
 		if err != nil {
 			t.Fatal(err)
@@ -146,7 +148,7 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textConte
 new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textContent='Unexpected scroll'}).observe(sentinel);
 </script></body>`)
 		defer srv.Close()
-		b := newTestBrowser(t)
+		b := open(t, Options{})
 		p, err := b.LoadWaitFor(context.Background(), srv.URL, 8*time.Second, 2*time.Second, "#ready")
 		if err != nil {
 			t.Fatal(err)
@@ -175,7 +177,7 @@ const q=new XMLHttpRequest();q.open('GET','/xhr');q.onload=()=>{x.textContent=q.
 		})
 		srv := httptest.NewServer(mux)
 		defer srv.Close()
-		b := newTestBrowser(t)
+		b := open(t, Options{})
 		p, err := b.Load(context.Background(), srv.URL, 8*time.Second, 3*time.Second)
 		if err != nil {
 			t.Fatal(err)
@@ -202,7 +204,7 @@ const q=new XMLHttpRequest();q.open('GET','/xhr');q.onload=()=>{x.textContent=q.
 		srv := httptest.NewServer(mux)
 		defer srv.Close()
 		defer close(release) // runs before Close, which waits for the handler
-		b := newTestBrowser(t)
+		b := open(t, Options{})
 		start := time.Now()
 		if _, err := b.Load(context.Background(), srv.URL, 8*time.Second, time.Second); err != nil {
 			t.Fatal(err)
@@ -226,7 +228,7 @@ const q=new XMLHttpRequest();q.open('GET','/xhr');q.onload=()=>{x.textContent=q.
 		})
 		srv := httptest.NewServer(mux)
 		defer srv.Close()
-		b := newTestBrowser(t)
+		b := open(t, Options{})
 		start := time.Now()
 		if _, err := b.Load(context.Background(), srv.URL, 8*time.Second, 2*time.Second); err != nil {
 			t.Fatal(err)

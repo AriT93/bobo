@@ -13,7 +13,7 @@ import (
 
 // These offline pages cover the update styles used by polling dashboards,
 // Actions logs and client-rendered applications.
-func TestWaitChangeLivePageFixtures(t *testing.T) {
+func testWaitChangeLivePageFixtures(t *testing.T, open sessionFactory) {
 	var reloads int
 	mux := http.NewServeMux()
 	mux.HandleFunc("/reload", func(w http.ResponseWriter, r *http.Request) {
@@ -39,7 +39,7 @@ func TestWaitChangeLivePageFixtures(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	for _, tc := range []struct {
 		path string
 		want Change

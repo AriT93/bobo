@@ -3,7 +3,7 @@
 <img src="packaging/icons/bobo-128.png" alt="bobo icon: a Bobo doll" width="96" align="right">
 
 A keyboard-driven terminal browser that opens pages in reader mode.
-JavaScript runs in headless Chromium. Readability extracts the article.
+JavaScript runs in headless Chrome or Firefox. Readability extracts the article.
 A page view keeps navigation and link lists for search results and
 indexes.
 
@@ -20,8 +20,10 @@ pull requests.
 ## Requirements
 
 - Go 1.26+ to build.
-- Chromium or Google Chrome. bobo finds it, or set `BOBO_CHROME`, or pass
-  `-chrome PATH`. Chrome Headless Shell also works.
+- Chrome, Chromium or Chrome Headless Shell by default. bobo finds it, or
+  set `BOBO_CHROME` or pass `-chrome PATH`.
+- To use Firefox, install Firefox with WebDriver BiDi and run
+  `bobo -engine firefox URL`. See the [engine comparison](docs/guide.md#web-engines).
 - Poppler for PDFs: `sudo apt install poppler-utils` on Debian or
   Ubuntu, `brew install poppler` on macOS.
 
@@ -186,7 +188,7 @@ isolated environment.
 - [docs/keys.md](docs/keys.md): the default key bindings.
 - [docs/config.md](docs/config.md): the config file and environment
   variables.
-- [docs/engines.md](docs/engines.md): the `chrome`, `http` and `lightpanda`
+- [docs/engines.md](docs/engines.md): the `chrome`, `firefox`, `http` and `lightpanda`
   engines, and when to use each.
 - [docs/agents.md](docs/agents.md): `-dump`, JSON fields and exit codes
   for scripts and coding agents.
@@ -218,6 +220,7 @@ buffers and a `:BoboTerm` command. See `contrib/nvim/README.md`.
 - `internal/httpengine`: the `http` engine, on `engine/fetch`.
 - `internal/browser`: one Chromium process and one reused tab, through
   chromedp.
+- `internal/firefox` uses `internal/bidi` to drive Firefox over WebDriver BiDi.
 - `internal/reader`: parses the captured DOM. It prefers forum posts,
   else Readability, else the page body.
 - `internal/render`: HTML to wrapped terminal lines with numbered links.
@@ -226,13 +229,13 @@ buffers and a `:BoboTerm` command. See `contrib/nvim/README.md`.
 
 ## Testing
 
-Install Chrome or Chromium and Poppler, then run the full suite:
+Install Chrome or Chromium, Firefox and Poppler, then run the full suite:
 
 ```sh
 BOBO_TEST_REQUIRE_CHROME=1 go test ./...
 ```
 
-Tests find Chrome automatically. Set `BOBO_CHROME` to use a specific
+Tests find Chrome and Firefox automatically. Set `BOBO_CHROME` to use a specific
 executable. With `BOBO_TEST_REQUIRE_CHROME=1`, a missing or unavailable
 browser fails the tests. Otherwise browser tests can skip. On macOS,
 run browser tests outside the Codex sandbox or point `BOBO_CHROME` to a

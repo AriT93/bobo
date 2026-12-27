@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func TestLoadFreshBypassesChromiumCache(t *testing.T) {
+func testLoadFreshBypassesChromiumCache(t *testing.T, open sessionFactory) {
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/article" {
@@ -22,7 +22,7 @@ func TestLoadFreshBypassesChromiumCache(t *testing.T) {
 		fmt.Fprintf(w, "<p>Document request %d</p>", requests.Add(1))
 	}))
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	ctx := context.Background()
 	target := srv.URL + "/article"
 	page, err := b.Load(ctx, target, 5*time.Second, 0)
@@ -35,13 +35,13 @@ func TestLoadFreshBypassesChromiumCache(t *testing.T) {
 	}
 }
 
-func TestNoStoreResponseIsCacheExcluded(t *testing.T) {
+func testNoStoreResponseIsCacheExcluded(t *testing.T, open sessionFactory) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "public, no-store")
 		_, _ = fmt.Fprint(w, "<p>private response</p>")
 	}))
 	defer srv.Close()
-	b := newTestBrowser(t)
+	b := open(t, Options{})
 	p, err := b.Load(context.Background(), srv.URL, 5*time.Second, 0)
 	if err != nil {
 		t.Fatal(err)

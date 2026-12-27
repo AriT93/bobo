@@ -134,7 +134,7 @@ func resolvePickDir(args []string) (string, error) {
 func parseOptions(args []string) (options, error) {
 	flag := flagpkg.NewFlagSet("bobo", flagpkg.ContinueOnError)
 	var (
-		blockResources = flag.Bool("block-resources", true, "block Chromium image, media and font requests")
+		blockResources = flag.Bool("block-resources", true, "block browser image, media and font requests")
 		jsonOut        = flag.Bool("json", false, "emit JSON with -dump or -keys")
 		notionSend     = flag.Bool("notion", false, "with -dump, confirm and send the page to Notion (experimental)")
 		dryRun         = flag.Bool("dry-run", false, "with -dump -notion, print the Notion request without sending")
@@ -142,7 +142,7 @@ func parseOptions(args []string) (options, error) {
 		vault          = flag.String("vault", "", "with -format obsidian, Obsidian vault path; $BOBO_OBSIDIAN_VAULT")
 		vaultFolder    = flag.String("vault-folder", "", "with -format obsidian, folder in the vault (default Clippings)")
 		dump           = flag.Bool("dump", false, "render the page to stdout and exit (no TUI)")
-		login          = flag.Bool("login", false, "sign in with visible Chrome on a persistent profile")
+		login          = flag.Bool("login", false, "sign in with a visible browser on a persistent profile")
 		maxChars       = flag.Int("max-chars", 0, "with -dump, limit each text or Markdown body to N characters, cut at a line boundary where possible")
 		offset         = flag.Int("offset", 0, "with -dump, start at character K, rounded down to the start of its line")
 		links          = flag.Bool("links", false, "with -dump, append the numbered link list")
@@ -169,7 +169,7 @@ func parseOptions(args []string) (options, error) {
 		timeout      = flag.Duration("timeout", 30*time.Second, "page load timeout")
 		settle       = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM (overrides site timing)")
 		logPath      = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
-		profile      = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" = $XDG_STATE_HOME/bobo/profile); empty is ephemeral")
+		profile      = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" uses the engine profile); empty is ephemeral")
 		urlsFrom     = flag.String("urls-from", "", "with -dump, read URLs (one per line, blank lines ignored) from this file, or - for stdin; output is one JSON object per URL with -json")
 		waitFor      = flag.String("wait-for", "", "with -dump, wait for a CSS selector up to -timeout; an empty value clears a site wait selector")
 		archiveMode  = flag.String("archive", "off", "with -dump, use Wayback snapshots: off, auto, or always")

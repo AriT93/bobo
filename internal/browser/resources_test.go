@@ -5,20 +5,18 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
+
 	"strings"
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/chromedp/chromedp"
 )
 
-func TestResourceBlocking(t *testing.T) {
+func testResourceBlocking(t *testing.T, open sessionFactory) {
 	for _, allow := range []bool{false, true} {
 		for _, auth := range []bool{false, true} {
 			t.Run(fmt.Sprintf("allow=%t/auth=%t", allow, auth), func(t *testing.T) {
-				path := testChrome(t)
+
 				var mu sync.Mutex
 				hits := map[string]int{}
 				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +33,7 @@ func TestResourceBlocking(t *testing.T) {
 						fmt.Fprint(w, `@font-face {font-family:fixture;src:url('/font')} #text {font-family:fixture;color:rgb(1, 2, 3)}`)
 					case "/script":
 						w.Header().Set("Content-Type", "application/javascript")
-						fmt.Fprint(w, `Promise.all([fetch('/data').then(r=>r.text()), new Promise(resolve=>{const x=new XMLHttpRequest();x.open('GET','/xhr');x.onload=()=>resolve(x.responseText);x.send()})]).then(v=>{document.getElementById('text').textContent=v.join(' ');document.title='ready'})`)
+						fmt.Fprint(w, `Promise.all([fetch('/data').then(r=>r.text()), new Promise(resolve=>{const x=new XMLHttpRequest();x.open('GET','/xhr');x.onload=()=>resolve(x.responseText);x.send()})]).then(v=>{document.getElementById('text').textContent=v.join(' ');document.title='ready';document.body.dataset.color=getComputedStyle(document.getElementById('text')).color})`)
 					case "/data":
 						fmt.Fprint(w, "script")
 					case "/xhr":
@@ -45,15 +43,11 @@ func TestResourceBlocking(t *testing.T) {
 					}
 				}))
 				defer srv.Close()
-				opts := Options{ExecPath: path, NoSandbox: os.Getuid() == 0, AllowHeavyResources: allow}
+				opts := Options{AllowHeavyResources: allow}
 				if auth {
 					opts.Auth = func(context.Context, AuthChallenge) AuthResponse { return AuthResponse{Cancel: true} }
 				}
-				b, err := New(opts)
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer b.Close()
+				b := open(t, opts)
 				p, err := b.Load(context.Background(), srv.URL, 10*time.Second, time.Second)
 				if err != nil {
 					t.Fatal(err)
@@ -61,9 +55,8 @@ func TestResourceBlocking(t *testing.T) {
 				if p.Title != "ready" || !strings.Contains(p.HTML, ">script content</p>") {
 					t.Fatalf("script content missing: %s", p.HTML)
 				}
-				color, err := chromedp.Run(b.tab, chromedp.Evaluate[string](`getComputedStyle(document.getElementById('text')).color`))
-				if err != nil || color != "rgb(1, 2, 3)" {
-					t.Fatalf("CSS color=%q err=%v", color, err)
+				if !strings.Contains(p.HTML, "rgb(1, 2, 3)") {
+					t.Fatal("CSS missing")
 				}
 				mu.Lock()
 				defer mu.Unlock()
@@ -82,8 +75,8 @@ func TestResourceBlocking(t *testing.T) {
 	}
 }
 
-func TestAuthWithoutHandler(t *testing.T) {
-	b := newTestBrowser(t)
+func testAuthWithoutHandler(t *testing.T, open sessionFactory) {
+	b := open(t, Options{})
 	srv := authServer()
 	defer srv.Close()
 	p, err := b.Load(context.Background(), srv.URL, 10*time.Second, 0)
