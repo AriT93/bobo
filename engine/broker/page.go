@@ -23,15 +23,21 @@ import (
 
 // Page is a document with its content process.
 type Page struct {
-	b *Broker
+	static  bool
+	source  []byte
+	headers map[string]string
+	noStore bool
+	b       *Broker
 
 	// Facts about the document. The content process has no say in them.
 	url    *url.URL
 	origin string
 	space  fetch.AddressSpace
+	policy fetch.ReferrerPolicy
 
 	policies csp.List
 	status   int
+	tab      uint64
 	content  ipc.LoadParams
 	body     io.ReadCloser   // of the document
 	ctx      context.Context // ends with the page
@@ -71,6 +77,11 @@ func (p *Page) Err() error {
 
 // Close ends the page.
 func (p *Page) Close() {
+	if p.static {
+		p.cancel()
+		p.b.forget(p)
+		return
+	}
 	p.fail(ipc.CodeClosed, "")
 	<-p.done
 }
@@ -79,6 +90,7 @@ func (p *Page) Close() {
 func (p *Page) start(ctx context.Context) error {
 	c, l := p.b.config, p.b.config.Limits
 	args := append(append([]string{}, c.Args...), l.Args()...)
+	args = append(args, "-user-agent="+c.Client.UserAgent())
 	if c.AllowNoSandbox {
 		args = append(args, content.NoSandbox)
 	}
@@ -316,6 +328,16 @@ func (p *Page) event(method string, params json.RawMessage) error {
 		}
 		if n.Method != "GET" && n.Method != "POST" {
 			return ipc.Violation("navigation method")
+		}
+		if n.Method == "POST" {
+			if n.ContentType == "" {
+				n.ContentType = "application/x-www-form-urlencoded"
+			}
+			if n.ContentType != "application/x-www-form-urlencoded" && n.ContentType != "text/plain" {
+				return ipc.Violation("navigation content type")
+			}
+		} else if n.Body != "" || n.ContentType != "" {
+			return ipc.Violation("navigation body")
 		}
 		u, err := url.Parse(n.URL, p.url)
 		if err != nil || u.Protocol() != "http:" && u.Protocol() != "https:" {

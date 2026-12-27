@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	neturl "net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AriT93/bobo/engine/url"
@@ -89,7 +90,8 @@ type Request struct {
 	initiatorOrigin string
 	tainted         bool
 	pinned          AddressSpace // where this hop was sent
-	guard           string       // origin of the last guarded redirect
+	guardSpace      AddressSpace
+	guard           string // origin of the last guarded redirect
 }
 
 // Response owns Body. Close it even when the status is an HTTP error.
@@ -132,6 +134,7 @@ type Config struct {
 }
 
 type Client struct {
+	grants     sync.RWMutex
 	config     Config
 	preflights preflightCache
 	// lookup replaces the system resolver in tests.
@@ -341,8 +344,9 @@ func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
 				hop = r.pinned
 			}
 			r.InitiatorAddressSpace = min(r.InitiatorAddressSpace, hop)
-			if r.GuardRedirects && hop < AddressLocal {
+			if r.GuardRedirects && hop < AddressLoopback && (r.guard == "" || hop < r.guardSpace) {
 				r.guard = r.URL.Origin()
+				r.guardSpace = hop
 			}
 			if err := redirect(&r, res); err != nil {
 				return nil, err
@@ -416,4 +420,12 @@ func (r *Request) replay() error {
 
 func hidden(kind ResponseType) *Response {
 	return &Response{Type: kind, Header: make(http.Header), Body: http.NoBody}
+}
+
+func (c *Client) UserAgent() string { return c.config.UserAgent }
+
+func (c *Client) Grant(origin string) {
+	c.grants.Lock()
+	defer c.grants.Unlock()
+	c.config.LocalAccess = append(c.config.LocalAccess, origin)
 }

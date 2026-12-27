@@ -73,7 +73,7 @@ func token() string {
 	return hex.EncodeToString(b[:])
 }
 
-func safeHeaders(src http.Header) map[string]string {
+func SafeHeaders(src http.Header) map[string]string {
 	out := make(map[string]string)
 	for k, v := range src {
 		switch strings.ToLower(k) {
@@ -85,7 +85,7 @@ func safeHeaders(src http.Header) map[string]string {
 	return out
 }
 
-func noStore(h http.Header) bool {
+func NoStore(h http.Header) bool {
 	for _, v := range h.Values("Cache-Control") {
 		for _, directive := range strings.Split(v, ",") {
 			name, _, _ := strings.Cut(directive, "=")
@@ -101,9 +101,9 @@ func noStore(h http.Header) bool {
 // Chrome engine does.
 func (s *Session) readDocument(ctx context.Context, res *fetch.Response, nav *navigation, start time.Time) (*document, error) {
 	page := engine.Page{URL: res.URL.Href(), Settled: true,
-		CacheExcluded: s.Private() || nav.userinfo || noStore(res.Header)}
+		CacheExcluded: s.Private() || nav.userinfo || NoStore(res.Header)}
 	if isHTTP(res.URL) {
-		page.HTTPStatus, page.ResponseHeaders = res.Status, safeHeaders(res.Header)
+		page.HTTPStatus, page.ResponseHeaders = res.Status, SafeHeaders(res.Header)
 	}
 	contentType, media := res.Header.Get("Content-Type"), res.MIME
 	if media == "" {
@@ -262,4 +262,14 @@ func (d *document) capture() *engine.Page {
 	}
 	p.HTML = b.String()
 	return &p
+}
+
+func ConvertResponse(ctx context.Context, res *fetch.Response, opts docs.Options) (*engine.Page, error) {
+	s := &Session{sh: &shared{}, opts: engine.Options{Documents: opts}}
+	s.pdfLayout.Store(opts.PDFLayout)
+	d, err := s.readDocument(ctx, res, &navigation{}, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return d.capture(), nil
 }

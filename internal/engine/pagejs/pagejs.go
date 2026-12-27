@@ -58,7 +58,7 @@ const Fill = `((origin, doc, sel, text) => {
   el.select();
   // execCommand fires real beforeinput/input events, so framework
   // listeners (React, Vue, ...) see the edit; it replaces the selection.
-  const ok = text === "" ? document.execCommand("delete") : document.execCommand("insertText", false, text);
+  const ok = typeof document.execCommand === "function" && (text === "" ? document.execCommand("delete") : document.execCommand("insertText", false, text));
   if (!ok) {
     const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value").set.call(el, text);
@@ -71,7 +71,14 @@ const Fill = `((origin, doc, sel, text) => {
 // ListFields tags every fillable control with a data-bobo-id attribute
 // (re-using an existing tag) and returns a description of each one. It
 // never reads password values.
-const ListFields = `(() => {
+const ListFields = listStart + `r.width > 0 && r.height > 0 && ` + listEnd
+
+// FieldsWithoutLayout uses a token from the caller and checks explicit hiding.
+func FieldsWithoutLayout(token string) string {
+	return `(() => { if (!window.__boboDoc) Object.defineProperty(window,"__boboDoc",{value:` + jsString(token) + `});return ` + listStart + `!el.closest('[hidden]') && ` + listEnd + `})()`
+}
+
+const listStart = `(() => {
   if (!window.__boboDoc) {
     const a = new Uint8Array(16);
     crypto.getRandomValues(a);
@@ -88,7 +95,8 @@ const ListFields = `(() => {
     if (!el.hasAttribute("data-bobo-id")) el.setAttribute("data-bobo-id", String(++next));
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
-    const visible = r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+    const visible = `
+const listEnd = `cs.visibility !== "hidden" && cs.display !== "none";
     let label = "";
     if (el.labels && el.labels.length) {
       // A wrapping label also holds the control's own text: options or
@@ -153,9 +161,7 @@ const SettleState = `(() => {
  };
 })()`
 
-const Capture = `(() => {
- const fields = JSON.parse(` + ListFields + `);
- const root = document.documentElement;
+const copyFields = ` const root = document.documentElement;
  const clone = root ? root.cloneNode(true) : null;
  if (clone) {
    clone.querySelectorAll('input[type="password" i]').forEach(el => el.removeAttribute("value"));
@@ -169,6 +175,10 @@ const Capture = `(() => {
      else if (f.type === "textarea") { if (copy.textContent !== f.value) copy.textContent = f.value; }
      else if (!["password","submit","button","reset","image"].includes(f.type) && (copy.getAttribute("value") || "") !== f.value) copy.setAttribute("value", f.value);
    }
+ `
+
+const Capture = `(() => {
+ const fields = JSON.parse(` + ListFields + `);` + copyFields + `
    // Keep rendered anchor labels for pagination. innerText alone falls
    // back to textContent on elements with display:none.
    const anchors = root.querySelectorAll("a[href]");
@@ -321,3 +331,15 @@ const Scroll = `(() => {
  return true;
 })()`
 const ResetScroll = `scrollTo(0,0)`
+
+// CaptureControls copies live values only when a page has controls.
+func CaptureControls(token string) string {
+	return `(() => {
+ const fields = JSON.parse(` + FieldsWithoutLayout(token) + `);
+ if (!fields.length) return "";
+ ` + copyFields + `
+ clone.querySelectorAll("script").forEach(el=>el.remove());
+ }
+ return JSON.stringify({Fields:fields,HTML:clone.outerHTML});
+ })()`
+}

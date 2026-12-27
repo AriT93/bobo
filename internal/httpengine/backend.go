@@ -13,7 +13,7 @@ import (
 
 // userAgent is sent unless Options.UserAgent is set. It does not claim to be
 // a browser that runs scripts.
-const userAgent = "Mozilla/5.0 (compatible; bobo)"
+const userAgent = engine.UserAgent
 
 // Backend is the "http" engine.
 func Backend() engine.Backend {

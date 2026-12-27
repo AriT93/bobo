@@ -118,7 +118,11 @@ document offered as a download, bobo repeats the GET at the same URL.
 Single-use links can fail. @samp{http} fetches
 and parses pages itself. It needs no browser and runs no JavaScript, so it
 suits static pages and simple forms. It keeps its profile in
-@file{$XDG_STATE_HOME/bobo/http-profile}. Experimental @samp{lightpanda}
+@file{$XDG_STATE_HOME/bobo/http-profile}. Experimental @samp{bobo} needs the matching
+@command{bobo-engine} next to bobo or on PATH. It runs JavaScript in a
+sandbox and supports forms, tabs, HTTP authentication, cookie profiles
+and the warm server. It lacks popups, visible sign-in and SSO.
+Experimental @samp{lightpanda}
 needs Lightpanda 1.0.11 on PATH. It starts a process per session with
 telemetry disabled and blocks loopback and private networks, even for
 addresses you type. It refuses HTTP credentials and keeps captures out of
@@ -2213,7 +2217,7 @@ means your home directory in @code{profile}, @code{export_dir} and
 @example
 [general]
 home = "home:"            # start page and g h destination
-engine = "chrome"         # chrome, firefox, http or lightpanda; -engine
+engine = "chrome"         # chrome, firefox, http, bobo or lightpanda; -engine
 images = "auto"           # auto, on, off; -images, BOBO_IMAGES
 colors = "auto"           # auto, truecolor, 256, 16, none
 width = 80                # -width

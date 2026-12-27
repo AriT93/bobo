@@ -238,8 +238,8 @@ func TestStuck(t *testing.T) {
 
 func TestVersions(t *testing.T) {
 	for _, theirs := range []string{
-		`{"protocol":2,"version":"1","role":"child","new":1}`,
-		`{"protocol":1,"version":"2","role":"child"}`,
+		`{"protocol":3,"version":"1","role":"child","new":1}`,
+		`{"protocol":2,"version":"2","role":"child"}`,
 	} {
 		p := New(bytes.NewReader(appendFrame(nil, kindHello, 0, []byte(theirs))), io.Discard, Options{Parent: true})
 		_, err := p.Handshake(Hello{Version: "1", Role: "parent"})
@@ -250,7 +250,7 @@ func TestVersions(t *testing.T) {
 	}
 }
 
-const greeting = `{"protocol":1,"version":"1","role":"x"}`
+const greeting = `{"protocol":2,"version":"1","role":"x"}`
 
 // feed gives a side raw frames of its peer and returns why it ended.
 func feed(parent bool, frames []byte) error {

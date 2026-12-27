@@ -1000,6 +1000,9 @@ func ResolveProfile(v string) (string, error) {
 			return "", err
 		}
 	}
+	if _, err := os.Lstat(filepath.Join(dir, privatedir.BoboMarker)); err == nil {
+		return "", fmt.Errorf("profile dir: %s belongs to the bobo engine; use another directory", dir)
+	}
 	if _, err := os.Lstat(filepath.Join(dir, privatedir.HTTPMarker)); err == nil {
 		return "", fmt.Errorf("profile dir: %s belongs to the http engine; use another directory", dir)
 	}

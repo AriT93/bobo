@@ -71,6 +71,7 @@ func run(args []string, version string, token notion.Token) error {
 	}
 	if opts.cfg != nil {
 		opts.cfg.version = version
+		opts.browser.Version = version
 		opts.dump.notionSettings = opts.cfg.notionSettings(token)
 	}
 	if opts.stdinDir != "" {
