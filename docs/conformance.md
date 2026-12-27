@@ -11,6 +11,8 @@ go up.
 | `wpt-url-parse`, `-setters`, `-toascii` | WPT `url/resources/*.json` | `engine/url` | every push |
 | `wpt-encoding-labels`, `-index`, `-chars`, `-cases` | the data in WPT `encoding/` | `engine/encoding`, `engine/url` | every push |
 | `wpt-wasm-jsapi` | WPT `wasm/jsapi/**/*.any.js` | `engine/wasm` | every push |
+| `wpt-css-flexbox`, `-tables`, `-sizing`, `wpt-css2-*` | the WPT CSS tests that call `checkLayout` | `engine/layout` | every push |
+| `wpt-innertext` | WPT `the-innertext-and-outertext-properties/` | `engine/layout` | every push |
 | `test262`, `test262-core` | test262 `test/` | QuickJS (`modernc.org/libquickjs`) | path filtered or manual |
 
 `test262-core` is `test262` without intl402 and Temporal.
@@ -81,6 +83,16 @@ of our own and without a browser. Each file gets its own runtime. The first case
 of a file says whether its scripts ran at all. Left out are the tests in HTML
 files, `esm-integration` and `idlharness`. Tests of proposals that the engine
 lacks are part of the total. The checkout is `wpt-wasm-<commit>`.
+
+## Layout tests
+
+These run `engine/layout` without script or a browser, in a viewport of 800 by
+600. A CSS test that calls `checkLayout` states its expectations in `data-*`
+attributes, which Go reads. Each asserted element is one test. A file with any
+other script is left out, and so are reference tests. Text is measured like the
+Ahem font, with glyphs of 1em. The `innerText` suite runs the cases that
+`getter-tests.js` passes to `testText` and `testTextInSVG` as literals. The
+checkout is `wpt-layout-<commit>`.
 
 ## Counting
 

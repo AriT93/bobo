@@ -12,6 +12,42 @@
     "total": 54111
   },
   {
+    "suite": "wpt-css-flexbox/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 1700,
+    "total": 2492
+  },
+  {
+    "suite": "wpt-css-sizing/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 791,
+    "total": 1180
+  },
+  {
+    "suite": "wpt-css-tables/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 323,
+    "total": 429
+  },
+  {
+    "suite": "wpt-css2-floats/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 4,
+    "total": 4
+  },
+  {
+    "suite": "wpt-css2-normal-flow/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 10,
+    "total": 14
+  },
+  {
+    "suite": "wpt-css2-positioning/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 6,
+    "total": 6
+  },
+  {
     "suite": "wpt-encoding-cases/bobo",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 755,
@@ -34,6 +70,12 @@
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 228,
     "total": 228
+  },
+  {
+    "suite": "wpt-innertext/bobo",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 268,
+    "total": 274
   },
   {
     "suite": "wpt-tree-construction/engine-html",
