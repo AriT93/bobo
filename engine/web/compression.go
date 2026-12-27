@@ -17,11 +17,13 @@ const (
 	// maxCodecs bounds the streams of a page that compress or decompress at
 	// one time. Each keeps buffers that the memory of the page does not count.
 	maxCodecs = 64
-	// maxInflated bounds what one DecompressionStream gives, against bombs.
-	maxInflated = 256 << 20
 	// inflateChunk is the size of the chunks of decompressed data.
 	inflateChunk = 64 << 10
 )
+
+// maxInflated bounds what one DecompressionStream gives, against bombs. Tests
+// lower it.
+var maxInflated = 256 << 20
 
 var codecClass = &js.Class{Name: "CodecHandle"}
 

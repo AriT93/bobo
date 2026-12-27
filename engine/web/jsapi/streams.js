@@ -1448,8 +1448,8 @@
 		const next = () => readerRead(reader, {
 			chunk: value => {
 				if (!(value instanceof Uint8Array)) return reject(new TypeError("a chunk is not a Uint8Array"))
-				chunks.push(value.slice())
-				size += value.length
+				if (value.length) chunks.push(value.slice())
+				if ((size += value.length) > 64 << 20) return reject(new TypeError("the body is too large"))
 				P.microtask(next)
 			},
 			close: () => {
