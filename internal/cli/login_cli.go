@@ -67,7 +67,12 @@ func loginCommand(ctx context.Context, backend engine.Backend, target, profile s
 	if err == nil && resp.ExitCode != 0 {
 		return errors.New("stop bobo -serve before opening this profile")
 	}
-	fmt.Fprintln(out, "sign in, then close the window")
+	notice, err := loginNotice(backend, opts)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(out, notice)
+	opts.LoginReport = func(report string) { fmt.Fprintln(out, report) }
 	return backend.VisibleLogin(ctx, opts, target)
 }
 

@@ -16,9 +16,9 @@ import (
 	"github.com/AriT93/bobo/internal/engine"
 )
 
-// lockProfile takes an advisory lock, which the kernel drops when the
+// LockProfile takes an advisory lock, which the kernel drops when the
 // process ends, so no stale lock can remain.
-func lockProfile(dir string) (func(), *engine.ProfileInUseError, error) {
+func LockProfile(dir string) (func(), *engine.ProfileInUseError, error) {
 	f, err := os.OpenFile(filepath.Join(dir, lockFile), os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return nil, nil, fmt.Errorf("lock profile: %w", err)

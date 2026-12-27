@@ -110,7 +110,7 @@ func OpenCookieProfile(dir, marker string) (*fetch.Jar, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	unlock, owner, err := lockProfile(dir)
+	unlock, owner, err := LockProfile(dir)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -35,6 +35,8 @@ func TestBrowserEngines(t *testing.T) {
 		name string
 		run  func(*testing.T, sessionFactory)
 	}{
+		{"sso", testSSO},
+		{"loginSteps", testLoginSteps},
 		{"isolation", testSessionIsolation},
 		{"loopback", testLoopbackPorts},
 		{"served", testLoadCapturesServedSourceAndRedactsHeaders},
@@ -85,6 +87,10 @@ func TestBrowserEngines(t *testing.T) {
 				if out, err := cmd.CombinedOutput(); err != nil {
 					t.Fatal(err, string(out))
 				}
+			}
+			t.Run("ssoProbe", func(t *testing.T) { testSSOProbe(t, backend, helper) })
+			if helper != "" {
+				t.Run("borrowLogin", func(t *testing.T) { testBorrowLogin(t, helper) })
 			}
 			if backend.Name == "firefox" {
 				var err error

@@ -2,14 +2,18 @@ package browser
 
 import (
 	"context"
-	"errors"
+
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/AriT93/bobo/engine/ipc"
+	"github.com/AriT93/bobo/internal/engine"
 	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/domstorage"
 	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/cdproto/storage"
 	"github.com/chromedp/chromedp"
 
 	"github.com/AriT93/bobo/internal/privatedir"
@@ -25,31 +29,31 @@ func VisibleLogin(ctx context.Context, opts Options, destination string) error {
 		return err
 	}
 	if opts.ProfileDir == "" {
-		return errors.New("visible sign-in needs a persistent profile")
+		return engine.LoginError("visible sign-in needs a persistent profile")
 	}
 	if err := privatedir.Ensure(opts.ProfileDir, "profile dir"); err != nil {
-		return err
+		return engine.LoginError("cannot use the Chrome profile directory")
 	}
 	if owner, err := CheckProfileInUse(opts.ProfileDir); err != nil {
-		return err
+		return engine.LoginError("cannot check the Chrome profile directory")
 	} else if owner != nil {
 		return owner
 	}
 	path := chromeExecPath(opts)
 	if path == "" {
 		//lint:ignore ST1005 Chrome is a proper name.
-		return errors.New("Chrome or Chromium is required for visible sign-in; set -chrome or BOBO_CHROME")
+		return engine.LoginError("Chrome or Chromium is required for visible sign-in; set -chrome or BOBO_CHROME")
 	}
 	path, err := exec.LookPath(path)
 	if err != nil {
-		return errors.New("cannot run Chrome; check -chrome or BOBO_CHROME")
+		return engine.LoginError("cannot run Chrome; check -chrome or BOBO_CHROME")
 	}
 	name := filepath.Base(path)
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		name = filepath.Base(resolved)
 	}
-	if strings.Contains(name, "headless_shell") || strings.Contains(name, "headless-shell") {
-		return errors.New("visible sign-in needs Chrome or Chromium; set -chrome to a binary with window support")
+	if (opts.LoginCapture == nil || !opts.LoginCapture.Headless) && (strings.Contains(name, "headless_shell") || strings.Contains(name, "headless-shell")) {
+		return engine.LoginError("visible sign-in needs Chrome or Chromium; set -chrome to a binary with window support")
 	}
 
 	// Use the same cookie storage settings as headless Chromium so either
@@ -59,6 +63,12 @@ func VisibleLogin(ctx context.Context, opts Options, destination string) error {
 		chromedp.NoFirstRun, chromedp.NoDefaultBrowserCheck, chromedp.VisibleWindow,
 		chromedp.Flag("disable-background-mode", true),
 		chromedp.Flag("password-store", "basic"), chromedp.Flag("use-mock-keychain", true),
+	}
+	if opts.LoginCapture != nil {
+		allocOpts = append(allocOpts, chromedp.Flag("disable-sync", true), chromedp.Flag("disable-extensions", true))
+		if opts.LoginCapture.Headless {
+			allocOpts = append(allocOpts, chromedp.Headless)
+		}
 	}
 	if opts.NoSandbox {
 		allocOpts = append(allocOpts, chromedp.NoSandbox)
@@ -81,7 +91,7 @@ func VisibleLogin(ctx context.Context, opts Options, destination string) error {
 			return ctx.Err()
 		}
 		// Chromium diagnostics can include page URLs or credentials.
-		return errors.New("could not start visible Chrome; check the display and close other browsers using this profile")
+		return engine.LoginError("could not start visible Chrome; check the display and close other browsers using this profile")
 	}
 	defer func() {
 		shutdown, cancel := context.WithTimeout(tab, 5*time.Second)
@@ -96,39 +106,67 @@ func VisibleLogin(ctx context.Context, opts Options, destination string) error {
 		_, err := cdp.Call(open, chromedp.FromContext(tab).Target, page.Navigate, page.NavigateParams{URL: destination})
 		cancel()
 		if err != nil && tab.Err() == nil && ctx.Err() == nil {
-			return errors.New("could not open the sign-in page in Chrome")
+			return engine.LoginError("could not open the sign-in page in Chrome")
 		}
 	}
-	return waitForLoginWindow(ctx, tab)
+	return waitForLoginWindow(ctx, tab, opts.LoginCapture)
 }
 
-func waitForLoginWindow(ctx, tab context.Context) error {
-	ticker := time.NewTicker(250 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-chromedp.FromContext(tab).Browser.LostConnection:
-			return chromedp.WaitClosed(tab)
-		case <-ticker.C:
-			// On macOS Chrome can stay running after its last window
-			// closes. A remaining page keeps the window session alive.
-			check, cancel := context.WithTimeout(tab, time.Second)
-			targets, err := chromedp.Targets(check)
-			cancel()
-			if err != nil {
+func waitForLoginWindow(ctx, tab context.Context, capture *engine.LoginCapture) error {
+	c := chromedp.FromContext(tab)
+	return engine.WatchLogin(ctx, c.Browser.LostConnection, func(check context.Context) bool {
+		call, cancel := context.WithCancel(tab)
+		defer cancel()
+		stop := context.AfterFunc(check, cancel)
+		defer stop()
+		targets, err := chromedp.Targets(call)
+		if err != nil {
+			return true
+		}
+		for _, t := range targets {
+			if t.Type == "page" {
+				if capture != nil {
+					readLogin(call, c, capture)
+					if capture.Finish != nil && capture.Finish(capture.Login) {
+						return false
+					}
+				}
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func readLogin(ctx context.Context, c *chromedp.Context, capture *engine.LoginCapture) {
+	if result, err := cdp.Call(ctx, c.Browser, storage.GetCookies, storage.GetCookiesParams{}); err == nil {
+		capture.Login.Cookies = nil
+		capture.Login.Skipped = 0
+		for _, cookie := range result.Cookies {
+			item := ipc.LoginCookie{Name: cookie.Name, Value: cookie.Value, Domain: cookie.Domain, Path: cookie.Path, SameSite: string(cookie.SameSite), Secure: cookie.Secure, HTTPOnly: cookie.HTTPOnly}
+			if !cookie.Session {
+				item.Expiry = int64(cookie.Expires)
+			}
+			if cookie.PartitionKeyOpaque {
+				capture.Login.Skipped++
 				continue
 			}
-			open := false
-			for _, t := range targets {
-				if t.Type == "page" {
-					open = true
-					break
-				}
+			if cookie.PartitionKey != nil {
+				item.Partition = cookie.PartitionKey.TopLevelSite
 			}
-			if !open {
-				return nil
+			capture.AddCookie(item)
+		}
+	}
+	if capture.Login.Origin == "" {
+		return
+	}
+	id := &domstorage.StorageID{SecurityOrigin: capture.Login.Origin, IsLocalStorage: true}
+	result, err := cdp.Call(ctx, c.Target, domstorage.GetDOMStorageItems, domstorage.GetDOMStorageItemsParams{StorageID: id})
+	if err == nil {
+		capture.Login.Storage = nil
+		for _, entry := range result.Entries {
+			if len(entry) == 2 {
+				capture.Login.Storage = append(capture.Login.Storage, [2]string(entry))
 			}
 		}
 	}

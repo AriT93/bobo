@@ -348,10 +348,11 @@ func parseOptions(args []string) (options, error) {
 	if err != nil {
 		return options{}, cliError{2, err}
 	}
-	if backend.Name == "bobo" && *chrome != "" {
-		return options{}, unsupported(backend, "-chrome")
-	}
+
 	bopts := engine.Options{ExecPath: *chrome, NoSandbox: *noSandbox}
+	if backend.Name == "bobo" {
+		bopts.LoginBrowser, bopts.ExecPath = *chrome, ""
+	}
 	if *login {
 		return options{command: commandLogin, target: loginURL, cfg: cfg, engine: backend, browser: bopts}, nil
 	}

@@ -421,12 +421,24 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 	loginCtx, cancelLogin := context.WithCancel(context.Background())
 	defer cancelLogin()
 	loginErr := visibleLoginAvailability(opts.engine, opts.private, opts.offline, bopts.ProfileDir)
-	var visibleLogin func(string) error
+	var notice string
+	var visibleLogin func(context.Context, string) (string, error)
 	if loginErr == nil {
-		visibleLogin = func(target string) error {
-			return owner.signIn(loginCtx, func() error {
-				return opts.engine.VisibleLogin(loginCtx, bopts, target)
+		if opts.engine.LoginNotice != nil {
+			notice, loginErr = loginNotice(opts.engine, bopts)
+		}
+		visibleLogin = func(ctx context.Context, target string) (string, error) {
+			ctx, cancel := context.WithCancel(ctx)
+			defer cancel()
+			stop := context.AfterFunc(loginCtx, cancel)
+			defer stop()
+			var report string
+			options := bopts
+			options.LoginReport = func(text string) { report = text }
+			err := owner.signIn(ctx, func() error {
+				return opts.engine.VisibleLogin(ctx, options, target)
 			})
+			return report, err
 		}
 	}
 	servers := &lsp.Manager{Servers: cfg.lsp, Log: bopts.Log}
@@ -441,7 +453,7 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 	resumeArgs := resumeArgv(opts.profile, opts.resumeID)
 	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && termstatus.SupportsStatus()
 	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, PickDir: opts.pickDir, OpenFinder: cfg.openFinder, ResumeTabs: resumeTabs, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
-		VisibleLogin: visibleLogin, VisibleLoginError: loginErr,
+		VisibleLogin: visibleLogin, VisibleLoginNotice: notice, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: opts.engine.UserAgent},
 		History:   openHistory(opts.private),

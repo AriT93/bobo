@@ -43,7 +43,7 @@ func FindFirefox() (string, error) {
 	return "", ErrFirefoxMissing
 }
 
-func isSnap(path string) bool {
+func IsSnap(path string) bool {
 	if strings.HasPrefix(filepath.Clean(path), "/snap/") {
 		return true
 	}
@@ -130,7 +130,7 @@ func DefaultProfileDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if runtime.GOOS == "linux" && isSnap(exe) {
+	if runtime.GOOS == "linux" && IsSnap(exe) {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return "", err
@@ -166,7 +166,7 @@ func launchFirefox(ctx context.Context, exe, path string, headless bool) (*Clien
 	if err != nil {
 		return nil, err
 	}
-	snap := runtime.GOOS == "linux" && isSnap(exe)
+	snap := runtime.GOOS == "linux" && IsSnap(exe)
 	var home string
 	if snap {
 		home, err = os.UserHomeDir()
