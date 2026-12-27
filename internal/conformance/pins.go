@@ -58,6 +58,11 @@ var (
 		Name: "wpt-storage", URL: wptURL, Commit: wptCommit,
 		Paths: []string{"webstorage", "resources", "common", "interfaces"},
 	}
+	// WPTStreams is the tests of streams and of compression, which run as pages.
+	WPTStreams = Source{
+		Name: "wpt-streams", URL: wptURL, Commit: wptCommit,
+		Paths: []string{"streams", "compression", "resources", "common", "interfaces"},
+	}
 	Test262 = Source{
 		Name:   "test262",
 		URL:    "https://github.com/tc39/test262.git",

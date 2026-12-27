@@ -32,6 +32,8 @@ var pageSuites = []struct {
 	dir  string
 	slow bool
 	api  bool // of conformance.WPTAPIs, with the fetch of the engine
+	// streams takes the files from conformance.WPTStreams.
+	streams bool
 }{
 	{dir: "dom/abort"}, {dir: "dom/collections"}, {dir: "dom/events", slow: true}, {dir: "dom/lists"}, {dir: "dom/nodes"},
 	{dir: "dom/ranges"}, {dir: "dom/traversal"}, {dir: "html/dom", slow: true}, {dir: "html/syntax"},
@@ -40,6 +42,7 @@ var pageSuites = []struct {
 	{dir: "html/webappapis/structured-clone", api: true}, {dir: "webmessaging", slow: true, api: true},
 	{dir: "WebCryptoAPI", slow: true, api: true}, {dir: "html/semantics/forms", slow: true, api: true}, {dir: "websockets", slow: true, api: true},
 	{dir: "eventsource", slow: true, api: true},
+	{dir: "streams", api: true, streams: true}, {dir: "compression", api: true, streams: true},
 }
 
 const pageOrigin = "http://web-platform.test:8000"
@@ -55,14 +58,17 @@ var (
 // Pages runs the tests in dir that need a document but no layout, in this
 // process and with WPT's own testharness.js. Without all it leaves out the slow
 // directories.
-func Pages(dir, apis string, f conformance.Filter, all bool) ([]conformance.Report, error) {
+func Pages(dir, apis, streams string, f conformance.Filter, all bool) ([]conformance.Report, error) {
 	var reports []conformance.Report
 	for _, s := range pageSuites {
 		if s.slow && !all {
 			continue
 		}
 		suite, from := s.dir, dir
-		if s.api {
+		switch {
+		case s.streams:
+			from = streams
+		case s.api:
 			from = apis
 		}
 		r, err := pageReport(from, suite, f, s.api)

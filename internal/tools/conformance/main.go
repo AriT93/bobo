@@ -35,7 +35,11 @@ func main() {
 			if err != nil {
 				return nil, err
 			}
-			reports, err := wpt.Pages(dir, apis, o.Filter, *only)
+			streams, err := conformance.WPTStreams.Fetch(o.Cache)
+			if err != nil {
+				return nil, err
+			}
+			reports, err := wpt.Pages(dir, apis, streams, o.Filter, *only)
 			if err != nil {
 				return nil, err
 			}
