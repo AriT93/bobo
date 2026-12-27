@@ -28,7 +28,13 @@ What the page says is only checked, not believed: an address must have the origi
 
 The broker decides over requests. It knows the origin, the address space and the content security policy of the response, and applies the policy to each redirect. A script from another site without CORS reaches the process, because it has to run there. HTML, JSON, XML and archives do not. HttpOnly cookies never do.
 
-[engine/web](../web/README.md) has the DOM and its gaps. `fetch` is reduced (no `Request`, `Headers`, `signal` or streams; `response.header(name)` reads a header). The referrer policy of the document is ignored.
+[engine/web](../web/README.md) has the DOM and its gaps. The referrer policy of the document is ignored.
+
+A request with `keepalive`, as `sendBeacon` makes it, goes on when its page is gone: a body of at most 64 KiB, 16 at a time for a page and 64 for all, for at most 30 s.
+
+`ws.open` connects a WebSocket with the mixed content, `connect-src`, cookie and address space rules of fetch, and `ws.send` sends to it. The broker does the framing, so the process sees whole messages only. A message is at most 4 MiB, a page has 32 connections and all pages 256, and a page opens at most 20 a second after 100.
+
+A navigation is checked: GET without a body, or POST with a body of at most 128 KiB in one of the three content types of a form, 20 a second after 100.
 
 ## Protocol
 
@@ -51,7 +57,7 @@ A frame is a kind (1 byte), an id (4), a length (4) and a payload. The first fra
 - A broken rule ends the connection. There is no recovery.
 - The broker lets a content process send 8,000 messages a second (larger ones count more) after a burst of 80,000. An honest process holds itself to half of that and drops console messages of a page that writes too many.
 
-`FuzzConn` in `engine/ipc` plays a hostile peer for both sides. `FuzzRequest` here decodes requests of pages.
+`FuzzConn` in `engine/ipc` plays a hostile peer for both sides. `FuzzRequest` here decodes requests of pages, `FuzzSocketMessage` what they send to a socket and `FuzzServer` what a WebSocket server sends.
 
 ## Sandbox
 

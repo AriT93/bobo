@@ -14,6 +14,7 @@ go up.
 | `wpt-css-flexbox`, `-tables`, `-sizing`, `wpt-css2-*` | the WPT CSS tests that call `checkLayout` | `engine/layout` | every push |
 | `wpt-innertext` | WPT `the-innertext-and-outertext-properties/` | `engine/layout` | every push |
 | `wpt-dom-*`, `wpt-html-*` | WPT `dom/`, `html/dom`, `html/syntax`, `html/semantics/scripting-1` | `engine/web` | every push, but for the slow ones |
+| `wpt-fetch-api-*`, `wpt-xhr-*` and others | the directories of the web APIs, see below | `engine/web` | every push, but for the slow ones |
 | `test262`, `test262-core` | test262 `test/` | QuickJS (`modernc.org/libquickjs`) | path filtered or manual |
 
 `test262-core` is `test262` without intl402 and Temporal.
@@ -103,9 +104,18 @@ These are the HTML, XML, `.window.js` and `.any.js` files that use
 in memory, and WPT's own `testharness.js`. The first case of a file says whether
 the harness was content.
 
-`-pages` runs only these, with the slow directories: `dom/events`, `html/dom` and
-`html/semantics/scripting-1`. Those mostly wait for timers. Run
-`-pages -check` after a change to the engine.
+`-pages` runs only these, with the slow directories: `dom/events`, `html/dom`,
+`html/semantics/scripting-1`, `xhr`, `encoding`, `webmessaging`, `WebCryptoAPI`,
+`html/semantics/forms`, `websockets` and `eventsource`. Run `-pages -check` after a change to
+the engine.
+
+The directories of the web APIs (all of those above but the first three, and
+`fetch/api`, `FileAPI` and `structured-clone`) are in the checkout
+`wpt-apis-<commit>`. Their tests use the `fetch` of the engine against small Go
+versions of the most used Python handlers in `wpt/apis.go`, and a WebSocket
+that echoes. That runs the API and not the rules of requests, which are tested in
+`engine/fetch` and `engine/broker`. Left out are the legacy multi-byte encoding
+tests and the Web Crypto algorithms that are drafts.
 
 - A test that waits for something that cannot come any more is told so at once.
 - Files for Python do not run, and `pipe` has `header`, `status` and `trickle`.

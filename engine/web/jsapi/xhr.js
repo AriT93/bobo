@@ -58,10 +58,11 @@
 		const type = essence(mimeType(s))
 		const html = type === "text/html"
 		if (!html && !isXML(type) || html && s.type === "") return null
-		const label = charset(mimeType(s)) ?? "utf-8"
-		const made = n.decoder(label, false, false) || n.decoder("utf-8", false, false)
+		const encoding = n.sniffEncoding(bytes(s), charset(mimeType(s)) ?? "")
+		const made = n.decoder(encoding, false, false) || n.decoder("utf-8", false, false)
 		let source = n.decode(made[0], bytes(s), false)
 		const doc = new DOMParser().parseFromString(source, html ? "text/html" : "application/xml")
+		n.setEncoding(doc, encoding)
 		return !html && doc.getElementsByTagName("parsererror").length ? null : doc
 	}
 

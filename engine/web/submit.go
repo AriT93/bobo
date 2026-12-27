@@ -240,6 +240,28 @@ func (n *natives) forms() {
 		}
 		return w.entryList(f.entries(submitter, f.formCharset().Name()))
 	})
+	// sniffEncoding(bytes, label) is the encoding of a document that arrived by
+	// XMLHttpRequest, and setEncoding(document, name) records it.
+	n.add("sniffEncoding", 2, func(c *js.Call) (js.Value, error) {
+		b, err := bytesArg(c, 0)
+		if err != nil {
+			return js.Undefined, err
+		}
+		label, err := str0(c, 1)
+		if err != nil {
+			return js.Undefined, err
+		}
+		s := encoding.Sniff(b, encoding.SniffOptions{Label: label, Default: encoding.UTF8})
+		return c.Realm.NewString(s.Encoding.Name())
+	})
+	n.add("setEncoding", 2, func(c *js.Call) (js.Value, error) {
+		o, _ := w.rt.Unwrap(c.Arg(0))
+		name, err := str0(c, 1)
+		if d, ok := o.(*document); ok && err == nil {
+			d.n.Info.Encoding = name
+		}
+		return js.Undefined, err
+	})
 	n.add("encodeForm", 2, func(c *js.Call) (js.Value, error) {
 		label, err := str0(c, 0)
 		if err != nil {

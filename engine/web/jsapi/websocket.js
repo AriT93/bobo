@@ -2,7 +2,7 @@
 // rules; this is the API.
 ((n, load, P) => {
 	"use strict"
-	const {TypeError, DOMException, Uint8Array, ArrayBuffer, Set, WeakMap, Event, EventTarget, URL, of} = P
+	const {TypeError, DOMException, Uint8Array, ArrayBuffer, Set, WeakMap, Symbol, Event, EventTarget, URL, of} = P
 	const sockets = new WeakMap, closes = new WeakMap
 	const blob = load("blob")
 	const token = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
@@ -27,6 +27,7 @@
 			else if (u.protocol === "https:") u.protocol = "wss:"
 			if (u.protocol !== "ws:" && u.protocol !== "wss:") fail("not a WebSocket URL", "SyntaxError")
 			if (u.href.includes("#")) fail("the URL has a fragment", "SyntaxError")
+			if (typeof protocols === "object" && protocols !== null && protocols[Symbol.iterator] === undefined) protocols = protocols.protocols ?? []
 			const list = typeof protocols === "object" && protocols !== null ? [...protocols].map(p => `${p}`) : [`${protocols}`]
 			const seen = new Set
 			for (const p of list) {

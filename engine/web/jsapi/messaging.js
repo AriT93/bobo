@@ -52,7 +52,8 @@
 				const typed = typedName.call(v)
 				const buffer = copy(v.buffer)
 				const C = typed === undefined ? DataView : globalThis[typed]
-				out = new C(buffer, v.byteOffset, typed === undefined ? v.byteLength : v.length)
+				try { out = new C(buffer, v.byteOffset, typed === undefined ? v.byteLength : v.length) }
+				catch { refuse("a view that is out of bounds") }
 			} else if (tag === "ArrayBuffer" && brand(bufferLength, v)) {
 				if (v.detached) refuse("a detached buffer")
 				out = ArrayBuffer.prototype.slice.call(v, 0)
