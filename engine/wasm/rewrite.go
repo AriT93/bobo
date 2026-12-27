@@ -208,16 +208,21 @@ func (f *function) burn(n uint32) {
 	f.fuel(0x23)
 	w.i32Const(int32(n))
 	w.raw(0x6b)
-	f.fuel(0x24)
 	f.check()
 }
 
 func (f *function) fuel(op byte) { f.w.raw(op); f.w.u32(uint32(len(f.global))) }
 
+// check stores the number on the operand stack as the fuel that is left.
 func (f *function) check() {
 	w := &f.w
-	f.fuel(0x23)
-	w.raw(0x41, 0, 0x48, 0x04, 0x40, 0x41, slotTick) // if fuel < 0
+	f.blocks++
+	w.raw(0x22)
+	w.u32(f.size)
+	f.fuel(0x24)
+	w.raw(0x20)
+	w.u32(f.size)
+	w.raw(0x41, 0, 0x48, 0x04, 0x40, 0x41, slotTick) // if it is < 0
 	w.raw(0x11)
 	w.u32(uint32(len(f.types)))
 	w.u32(uint32(f.hooks))
@@ -236,7 +241,6 @@ func (f *function) burnSize(shift int32) {
 	w.u32(f.size)
 	w.i32Const(shift)
 	w.raw(0x76, 0x6b)
-	f.fuel(0x24)
 	f.check()
 }
 
@@ -327,6 +331,12 @@ func (f *function) table(r *reader) {
 	}
 }
 
+func (f *function) segment(r *reader) {
+	if i := r.u32(); int(i) >= f.segments {
+		failf("unknown element segment %d", i)
+	}
+}
+
 func (f *function) refFunc(pos int) {
 	i := f.funcIndex(&f.r)
 	if !f.decoder.refs[i] {
@@ -358,7 +368,7 @@ func (f *function) bulk(pos int) {
 		f.burnSize(8)
 	case 12, 14, 15, 17: // table.init, copy, grow, fill
 		if op == 12 {
-			r.u32()
+			f.segment(r)
 		} else if op == 14 {
 			f.table(r)
 		}
@@ -366,8 +376,10 @@ func (f *function) bulk(pos int) {
 		f.grows = f.grows || op == 15
 		f.insert(pos)
 		f.burnSize(5)
-	case 9, 13: // data.drop, elem.drop
+	case 9: // data.drop
 		r.u32()
+	case 13: // elem.drop
+		f.segment(r)
 	case 16:
 		f.table(r)
 	default:

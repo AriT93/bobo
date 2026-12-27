@@ -136,6 +136,11 @@ func (e *Engine) funcKey(ref uintptr) funcKey {
 	return funcKey{word(word(ref, 1), 0), word(ref, 0)}
 }
 
+// frameSize is what a call in wazero's interpreter takes of Go's stack: about
+// 4 KB, or 9 KB with the race detector. Go ends the process at 1 GB, and wazero
+// allows 2000 calls inside each other for each call from outside.
+const frameSize = 10 << 10
+
 // stackSize is the memory that a function object of wazero holds for the stack
 // of its calls.
 func stackSize(f api.Function) int {
@@ -147,7 +152,11 @@ func stackSize(f api.Function) int {
 	if !s.IsValid() {
 		return 0 // a host function
 	}
-	return s.Cap() * int(s.Type().Elem().Size())
+	n := s.Cap() * int(s.Type().Elem().Size())
+	if frames := v.Elem().FieldByName("frames"); frames.IsValid() {
+		n += frames.Len() * frameSize
+	}
+	return n
 }
 
 // trapText is the first line of an error of wazero without its prefix.

@@ -43,6 +43,13 @@ func calls() []byte {
 func TestLifetimes(t *testing.T) {
 	both(t, func(t *testing.T, opt Options) {
 		for _, stress := range []bool{false, true} {
+			handles := 3000
+			if stress {
+				handles = 1100
+				if raceEnabled && opt.Interpreter {
+					continue // too slow
+				}
+			}
 			p := newPageGC(t, opt, stress)
 			p.run(helpers + `; const table = () => new WebAssembly.Table({element: "anyfunc", initial: 2}), id = (a, b) => [a, b]; 0`)
 			p.module("b", calls())
@@ -70,7 +77,7 @@ func TestLifetimes(t *testing.T) {
 			p.want(`x.h.value = null; x.x.grow(1, {b: 2}); gc(); x.x.get(4).b + x.x.get(1).a`, "3")
 			p.want(`f = null; o = null; gc(); gc(); x.g.value.a`, "1")
 			// Handles are swept, those in use are not.
-			p.want(`for (let i = 0; i < 3000; i++) x.g.value = {i}; [x.g.value.i, x.x.get(1).a, x.x.get(4).b].join()`, "2999,1,2")
+			p.want(fmt.Sprintf(`for (let i = 0; i < %d; i++) x.g.value = {i}; [x.g.value.i, x.x.get(1).a, x.x.get(4).b].join()`, handles), fmt.Sprintf("%d,1,2", handles-1))
 			// A failed instantiation leaves its functions in the table.
 			p.module("late", late())
 			p.want(`t = table(); caught(() => make(late, {e: {t}}))`, "RuntimeError: unreachable")

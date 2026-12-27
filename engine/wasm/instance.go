@@ -177,11 +177,10 @@ func (e *Engine) prepare(rl *js.Realm, m *Module, imports js.Value) (*Instance, 
 					return fail("not a WebAssembly.Table")
 				}
 				size := uint32(len(*elements(t.native())))
-				limit := *tableMax(t.native())
 				if t.typ != x.val {
 					return fail("the table has other elements")
 				}
-				if msg := x.limits.mismatch(size, limit); msg != "" {
+				if msg := x.limits.mismatch(size, t.max); msg != "" {
 					return fail("%s", msg)
 				}
 				if t.typ == funcref {
@@ -371,6 +370,11 @@ func (inst *Instance) capTables() bool {
 
 // audit counts the memory of the tables. Modules grow tables without asking.
 func (inst *Instance) audit() bool {
+	for _, t := range inst.tables {
+		if t != nil && t.owner == nil {
+			t.n.charge(t.e, 8*int64(cap(*elements(t.native()))))
+		}
+	}
 	bytes := int64(0)
 	for i := inst.module.imported(kindTable); i < len(inst.module.tables); i++ {
 		bytes += 8 * int64(cap(*elements(inst.n.table(i))))
@@ -424,6 +428,9 @@ func (inst *Instance) object(rl *js.Realm, x exportDesc) (js.Value, error) {
 		t := inst.tables[i]
 		if t == nil {
 			t = &Table{e: e, n: inst.n, index: x.index, typ: inst.module.tables[i].val, owner: inst}
+			if l := inst.module.tables[i].limits; l.hasMax {
+				t.max = &l.max
+			}
 			if t.typ == funcref {
 				t.group.join(&inst.group)
 			}
@@ -565,7 +572,7 @@ func (e *Engine) give(g *group, rl *js.Realm, v js.Value, t valType) (uint64, er
 }
 
 const (
-	maxStacks = 256 << 20 // of all calls inside each other
+	maxStacks = 128 << 20 // of all calls inside each other
 	idleStack = 64 << 10
 )
 

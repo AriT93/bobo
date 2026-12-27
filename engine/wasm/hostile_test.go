@@ -37,6 +37,8 @@ func TestInvalid(t *testing.T) {
 		{"the hooks are copied", "unknown table 0", body("00 4100 4100 4100 fc0e0000")},
 		{"the hooks grow", "unknown table 0", body("00 d070 4101 fc0f00 1a")},
 		{"the hooks are filled", "unknown table 0", body("00 4100 d070 4101 fc1100")},
+		{"the hooks' segment is dropped", "unknown element segment 0", body("00 fc0d00")},
+		{"the hooks' segment is read", "unknown element segment 0", void(func(m *mod, v int) { m.add(secTable, "7000 01"); m.fn(v, "00 4100 4100 4100 fc0c0000") })},
 		{"the hooks' type", "unknown type 1", body("00 4100 110100")},
 		{"the added type", "unknown type 1", body("00 0201 0b")},
 		{"the added type of a function", "unknown type 1", void(func(m *mod, v int) { m.fn(1, "00") })},
@@ -186,6 +188,8 @@ func TestRecursion(t *testing.T) {
 		p.want(`n = 0; f = () => { n++; x.deep(1000) }; caught(() => x.deep(1000))`, full)
 		p.want(`n > 10`, "true")
 		p.want(`n = 0; f = () => { n++; try { x.deep(1000) } finally { if (n < 200) x.deep(1000) } }; caught(() => x.deep(1000))`, full)
+		// The stack of scripts comes on top.
+		p.want(`n = 0; const r = () => r(); let last; f = () => { n++; try { x.deep(1900) } catch (e) { last = caught(r) } }; x.deep(1900); last`, "InternalError: stack overflow")
 		p.want(`f = () => {}; x.host()`, "undefined")
 	})
 }

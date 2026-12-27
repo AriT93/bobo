@@ -276,10 +276,11 @@ type decoder struct {
 	sections [14][]byte
 	present  [14]bool
 
-	refs   map[uint32]bool // functions that ref.func may name
-	locals int
-	elems  int
-	cost   int64 // of compiling, beyond that of small functions
+	refs     map[uint32]bool // functions that ref.func may name
+	segments int             // of elements
+	locals   int
+	elems    int
+	cost     int64 // of compiling, beyond that of small functions
 }
 
 // decode checks the structure and the limits of a module and rewrites it.
@@ -483,6 +484,7 @@ func (d *decoder) funcIndex(r *reader) uint32 {
 }
 
 func (d *decoder) element(r *reader, _ int) {
+	d.segments++
 	flag := r.u32()
 	if flag > 7 {
 		failf("invalid element segment %d", flag)

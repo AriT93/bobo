@@ -30,6 +30,13 @@ func TestSharing(t *testing.T) {
 		m.export("m", kindMemory, 0)
 		m.export("t", kindTable, 0)
 		p.module("b", m.bytes())
+		own, imp := &mod{}, &mod{}
+		own.add(secTable, "7000 00")
+		own.export("t", kindTable, 0)
+		p.module("tables", own.bytes())
+		imp.imp("e", "t", kindTable, "7000 00")
+		imp.export("grow", kindFunc, imp.fn(imp.typ("7f", "7f"), "00 d070 2000 fc0f00"))
+		p.module("tables2", imp.bytes())
 		p.run(`var e = {m: new WebAssembly.Memory({initial: 1, maximum: 4}), t: new WebAssembly.Table({element: "anyfunc", initial: 1}),
 			g: new WebAssembly.Global({value: "f32", mutable: true}, 0.1), f: (a, b) => a * b}
 			var x = make(b, {e}).exports, y = make(b, {e: x}).exports; 0`)
@@ -42,6 +49,17 @@ func TestSharing(t *testing.T) {
 			`LinkError: import "e" "m": its maximum is missing or above 4`)
 		p.want(`caught(() => make(b, {e: {...e, t: new WebAssembly.Table({element: "externref", initial: 1})}}))`, `LinkError: import "e" "t": the table has other elements`)
 		p.want(`caught(() => make(b, {e: {...e, f: x.load}}))`, `LinkError: import "e" "f": the function has another signature`)
+		// The limits of tables are not visible as maximums.
+		o := &mod{}
+		void := o.typ("", "")
+		o.imp("e", "t", kindTable, "7001 00 80ade204")
+		o.fn(void, "00")
+		p.module("o", o.bytes())
+		p.want(`caught(() => make(o, {e}))`, `LinkError: import "e" "t": its maximum is missing or above 10000000`)
+		p.want(`caught(() => make(o, {e: make(tables).exports}))`, `LinkError: import "e" "t": its maximum is missing or above 10000000`)
+		p.want(`caught(() => make(o, {e: {t: new WebAssembly.Table({element: "anyfunc", initial: 0, maximum: 10000000})}}))`, `[object WebAssembly.Instance]`)
+		p.want(`let big = new WebAssembly.Table({element: "anyfunc", initial: 1, maximum: 4294967295}); [caught(() => big.grow(4294967290)), make(tables2, {e: {t: big}}).exports.grow(10000000), big.length].join()`,
+			"RangeError: the table cannot grow that much,-1,1")
 		p.want(`caught(() => make(b, {}))`, `TypeError: import "e" is not an object`)
 		p.want(`caught(() => make(b))`, `TypeError: the module needs an import object`)
 		p.want(`Object.isFrozen(x) && Object.getPrototypeOf(x) === null && Object.keys(x).join()`, "f,sum,load,grow,g,m,t")

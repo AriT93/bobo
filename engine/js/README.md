@@ -112,6 +112,10 @@ memory that the host owns, such as the linear memory of a WebAssembly instance.
 - The memory must not be in Go's heap. The translated engine turns integers into
   pointers, which the checks of `go build -race` do not allow for Go memory.
 
+`Realm.SetCached` stores a value for as long as the realm lives. A package keeps
+the constructors that it made for a realm there. `Options.StressGC` collects at
+every poll, for tests of packages that wrap objects.
+
 `NewFunctionFor` attaches a Go value to a function, and `FunctionData` reads it.
 `Contain` is for host functions that call scripts through foreign code that
 recovers panics. It keeps such code from hiding a failure of the engine.

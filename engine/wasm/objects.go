@@ -85,6 +85,7 @@ type Table struct {
 	n     *native
 	index uint32
 	typ   valType
+	max   *uint32 // nil if it has none; wazero's own is never above maxTableSize
 	group group
 	owner *Instance
 }
@@ -116,9 +117,9 @@ func (e *Engine) newTable(rl *js.Realm, typ valType, l limits, init js.Value) (*
 	t := &Table{e: e, n: n, typ: typ}
 	limit := uint32(maxTableSize)
 	if l.hasMax {
-		limit = l.max // also above maxTableSize, as imports compare it
-		*tableMax(t.native()) = &limit
+		t.max, limit = &l.max, min(l.max, limit)
 	}
+	*tableMax(t.native()) = &limit
 	if _, err := t.grow(rl, l.min, init); err != nil {
 		return nil, err
 	}
