@@ -184,6 +184,9 @@ func (l *layouter) replacedSize(b *box, cbW, cbH float64) (float64, float64) {
 	pbw := b.padding.horizontal() + b.border.horizontal()
 	pbh := b.padding.vertical() + b.border.vertical()
 	nw, nh, ratio := l.naturalRatio(b)
+	if s.sizeContained {
+		nw, nh, ratio = l.containedSize(b, "contain-intrinsic-width"), l.containedSize(b, "contain-intrinsic-height"), 0
+	}
 	if s.ratio > 0 && !(s.ratioAuto && ratio > 0) {
 		ratio = s.ratio
 	}
@@ -193,6 +196,9 @@ func (l *layouter) replacedSize(b *box, cbW, cbH float64) (float64, float64) {
 		}
 		if n.kind == lStretch && base >= 0 {
 			return max(base-room-pb, 0), true
+		}
+		if contentKeyword(n) && nw >= 0 && base == cbW {
+			return nw, true
 		}
 		return 0, false
 	}

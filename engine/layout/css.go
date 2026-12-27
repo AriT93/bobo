@@ -139,7 +139,7 @@ var propertyNames = []string{
 	"justify-content", "align-items", "align-self", "align-content", "row-gap", "column-gap", "border-collapse",
 	"border-spacing", "table-layout", "caption-side", "border-top-style", "border-right-style",
 	"border-bottom-style", "border-left-style", "transform", "translate", "rotate", "scale", "transform-origin",
-	"perspective", "filter", "contain", "will-change", "quotes", "isolation", "column-count", "column-width",
+	"perspective", "filter", "contain", "contain-intrinsic-width", "contain-intrinsic-height", "will-change", "quotes", "isolation", "column-count", "column-width",
 }
 
 func init() {
@@ -235,6 +235,7 @@ type sty struct {
 	ratioAuto               bool
 	noPointer               bool
 	contentHidden, isolated bool
+	sizeContained           bool
 }
 
 func (s *sty) value(name string) property.Value {
@@ -406,6 +407,7 @@ func extract(c *style.Computed) *sty {
 	s.noPointer = s.kw("pointer-events") == "none"
 	s.contentHidden = s.kw("content-visibility") == "hidden"
 	s.isolated = s.kw("isolation") == "isolate"
+	s.sizeContained = slices.ContainsFunc(words(s.value("contain")), func(w string) bool { return w == "size" || w == "strict" })
 	s.inherited()
 	s.valign = "baseline"
 	if v := s.value("vertical-align"); v.Keyword() != "" {

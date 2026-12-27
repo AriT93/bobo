@@ -9,6 +9,9 @@ func (l *layouter) intrinsic(b *box) (float64, float64) {
 	l.step(1)
 	var lo, hi float64
 	switch {
+	case b.s.sizeContained:
+		lo = l.containedSize(b, "contain-intrinsic-width")
+		hi = lo
 	case b.kind == kReplaced:
 		w, _ := l.natural(b)
 		if w < 0 {
@@ -170,4 +173,20 @@ func (l *layouter) inlineIntrinsic(b *box) (lo, hi float64) {
 	}
 	end()
 	return lo, hi
+}
+
+func contentKeyword(n length) bool {
+	return n.kind == lMinContent || n.kind == lMaxContent || n.kind == lFitContent
+}
+
+// containedSize is the size of the content of a box with size containment:
+// contain-intrinsic-width or height, or nothing (CSS Sizing 4 §4).
+func (l *layouter) containedSize(b *box, name string) float64 {
+	v := b.s.value(name)
+	if n := len(v); n > 0 {
+		if x, ok := v[n-1:].Pixels(); ok {
+			return clamp(max(x, 0))
+		}
+	}
+	return 0
 }

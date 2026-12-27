@@ -319,8 +319,20 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 			content = max(content, fc.bottom())
 		}
 		h = content + pbh
+		if b.s.sizeContained {
+			h = l.containedSize(b, "contain-intrinsic-height") + pbh
+		}
 		if !in.auto {
 			h = limitHeight(b, h, in.cbH)
+		}
+	}
+	// min-content and the like on the block axis are the content's height.
+	if definite && in.h < 0 && !in.auto && b.kind == kBlock {
+		if contentKeyword(b.s.minH) {
+			h = max(h, content+pbh)
+		}
+		if contentKeyword(b.s.maxH) {
+			h = min(h, content+pbh)
 		}
 	}
 	b.h = clamp(max(h, 0))
