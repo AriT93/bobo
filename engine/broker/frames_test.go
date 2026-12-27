@@ -283,3 +283,16 @@ func TestFrameSVGDocument(t *testing.T) {
 	settle(t, p, 30*time.Second)
 	want(t, p, `child.contentDocument !== null && child.getSVGDocument() === null`, "true")
 }
+
+func TestDiscardNestedFrame(t *testing.T) {
+	b, _ := newBroker(t, "content", Limits{})
+	p := open(t, b, "about:blank")
+	settle(t, p, 30*time.Second)
+	want(t, p, `var child = document.createElement("iframe");
+ document.body.append(child);
+ var nested = child.contentDocument.createElement("iframe");
+ child.contentDocument.body.append(nested);
+ var saved = nested.contentWindow;
+ child.remove();
+ nested.contentWindow === null && saved.parent === null`, "true")
+}

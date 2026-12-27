@@ -412,6 +412,9 @@ func (w *Window) unload() {
 	x.Trusted, x.Host = true, x
 	w.dispatch(&x.Event, &w.own, w.doc.n)
 	for _, f := range w.children() {
+		f.n.Wrapper.(based).base().frame = nil
+		f.info.Closed = true
+		delete(w.page.all.frames, f.id)
 		w.page.all.discard(f)
 	}
 	w.gone = true
