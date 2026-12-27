@@ -12,6 +12,7 @@ import (
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/engineproc"
 	"github.com/AriT93/bobo/internal/httpengine"
+	"github.com/AriT93/bobo/internal/opclock"
 	"github.com/AriT93/bobo/internal/privatedir"
 )
 
@@ -43,6 +44,7 @@ func (h *host) NewSession(o engine.Options) (engine.Session, error) {
 		return nil, errClosed
 	}
 	o.ProfileDir = ""
+	o.NoSandbox = h.opts.NoSandbox
 	if o.ExecPath == "" {
 		o.ExecPath = h.opts.ExecPath
 	}
@@ -77,6 +79,8 @@ type shared struct {
 	private  atomic.Bool
 	mu       sync.Mutex
 	reported map[string]bool
+	creds    map[string]ipc.Credentials
+	clocks   map[uint64]*opclock.Clock
 }
 type Session struct {
 	*shared
@@ -94,10 +98,13 @@ type Session struct {
 }
 
 func open(version string, o engine.Options) (*Session, error) {
+	if version == "" {
+		version = "dev"
+	}
 	if o.TabID == 0 {
 		o.TabID = 1
 	}
-	sh := &shared{opts: o, reported: map[string]bool{}}
+	sh := &shared{opts: o, reported: map[string]bool{}, creds: map[string]ipc.Credentials{}, clocks: map[uint64]*opclock.Clock{}}
 	sh.private.Store(o.ProfileDir != "")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -168,10 +175,28 @@ func (sh *shared) local(a ipc.LocalBlock) {
 }
 
 func (sh *shared) auth(ctx context.Context, a ipc.Challenge) ipc.Credentials {
+	sh.mu.Lock()
+	if a.Retry {
+		delete(sh.creds, a.Origin)
+	}
+	saved, ok := sh.creds[a.Origin]
+	clock := sh.clocks[a.Tab]
+	sh.mu.Unlock()
+	if ok {
+		return saved
+	}
 	if sh.opts.Auth == nil {
 		return ipc.Credentials{Cancel: true}
 	}
-	sh.private.Store(true)
+	clock.Pause()
+	defer clock.Resume()
 	res := sh.opts.Auth(ctx, engine.AuthChallenge{TabID: a.Tab, Origin: a.Origin, Realm: a.Realm, Scheme: a.Scheme, Retry: a.Retry})
-	return ipc.Credentials{Username: res.Username, Password: res.Password, Cancel: res.Cancel}
+	answer := ipc.Credentials{Username: res.Username, Password: res.Password, Cancel: res.Cancel}
+	if !res.Cancel && ctx.Err() == nil {
+		sh.private.Store(true)
+		sh.mu.Lock()
+		sh.creds[a.Origin] = answer
+		sh.mu.Unlock()
+	}
+	return answer
 }

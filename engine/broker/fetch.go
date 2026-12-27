@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/AriT93/bobo/internal/docs"
-	"github.com/AriT93/bobo/internal/httpengine"
 	"io"
 	"mime"
 	"net/http"
@@ -18,6 +16,8 @@ import (
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/url"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/httpengine"
 )
 
 // maxReplay is the size of a request body that can be sent again after a

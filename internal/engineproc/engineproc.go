@@ -322,8 +322,13 @@ func (e *Engine) Grant(ctx context.Context, origin string) error {
 	return e.failure(err)
 }
 
-func (p *Page) Settle(ctx context.Context, quiet time.Duration) (v ipc.Settled, err error) {
-	_, err = p.e.conn.Call(ctx, ipc.PageSettle, ipc.PageSettleParams{Page: p.id, Quiet: quiet.Milliseconds()}, nil, &v)
+func (p *Page) Pending(ctx context.Context) (n ipc.PageNavigation, err error) {
+	_, err = p.e.conn.Call(ctx, ipc.PagePending, ipc.PageID{Page: p.id}, nil, &n)
+	return n, p.e.failure(err)
+}
+
+func (p *Page) Settle(ctx context.Context, quiet, timeLimit time.Duration) (v ipc.Settled, err error) {
+	_, err = p.e.conn.Call(ctx, ipc.PageSettle, ipc.PageSettleParams{Page: p.id, Quiet: quiet.Milliseconds(), Timeout: timeLimit.Milliseconds()}, nil, &v)
 	return v, p.e.failure(err)
 }
 

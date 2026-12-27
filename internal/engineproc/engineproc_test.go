@@ -108,6 +108,9 @@ func TestPages(t *testing.T) {
 	if p.Origin != "null" || p.URL != "about:blank" || p.Sandbox == "" {
 		t.Errorf("%+v", p.PageOpened)
 	}
+	if v, err := p.Eval(ctx, "x", "navigator.userAgent"); err != nil || v.Text != "Mozilla/5.0 (compatible; bobo)" {
+		t.Error(v, err)
+	}
 	if v, err := p.Eval(ctx, "x", `console.warn("hi"); [1, 2]`); err != nil || v != (ipc.Value{Type: "object", Text: "[1,2]"}) {
 		t.Error(v, err)
 	}

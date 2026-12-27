@@ -14,6 +14,7 @@ const (
 // Methods.
 const (
 	Ready        = "ready"
+	PagePending  = "page.pending"
 	PageSource   = "page.source"
 	PageSettle   = "page.settle"
 	PageDocument = "page.document"
@@ -238,8 +239,9 @@ type LocalBlock struct {
 	Origin string
 }
 type PageSettleParams struct {
-	Page  uint64
-	Quiet int64
+	Timeout int64
+	Page    uint64
+	Quiet   int64
 }
 type PageDocumentParams struct {
 	Page    uint64

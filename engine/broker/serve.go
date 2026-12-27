@@ -6,18 +6,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/AriT93/bobo/engine/fetch"
-	"github.com/AriT93/bobo/internal/docs"
-	"github.com/AriT93/bobo/internal/engine"
-	"github.com/AriT93/bobo/internal/httpengine"
-	"github.com/AriT93/bobo/internal/privatedir"
 	"io"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/httpengine"
+	"github.com/AriT93/bobo/internal/privatedir"
 )
 
 // server is the broker as bobo sees it.
@@ -186,6 +186,15 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		s.b.config.Client.Grant(origin)
 		return nil, nil, nil
+	case ipc.PagePending:
+		var a ipc.PageID
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		n := s.pending[s.pages[a.Page]]
+		return ipc.PageNavigation{Page: a.Page, ID: n.id, URL: n.nav.URL, Method: n.nav.Method}, nil, nil
 	case ipc.PageSource:
 		var a ipc.PageID
 		if err := ipc.Decode(params, &a); err != nil {
@@ -207,6 +216,11 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		if p.static {
 			return ipc.Settled{Loaded: true, Settled: true}, nil, nil
+		}
+		if a.Timeout > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, time.Duration(a.Timeout)*time.Millisecond)
+			defer cancel()
 		}
 		v, err := p.Settle(ctx, time.Duration(a.Quiet)*time.Millisecond)
 		return v, nil, asError(err)

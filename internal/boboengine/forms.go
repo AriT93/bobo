@@ -9,6 +9,7 @@ import (
 
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/engine/pagejs"
+	"github.com/AriT93/bobo/internal/engineproc"
 )
 
 func (s *Session) FormFields(ctx context.Context) ([]engine.Field, error) {
@@ -17,6 +18,10 @@ func (s *Session) FormFields(ctx context.Context) ([]engine.Field, error) {
 	if s.page == nil {
 		return nil, nil
 	}
+	return s.fields(ctx, s.page)
+}
+
+func (s *Session) fields(ctx context.Context, p *engineproc.Page) ([]engine.Field, error) {
 	if s.token == "" {
 		var data [16]byte
 		if _, err := rand.Read(data[:]); err != nil {
@@ -25,7 +30,7 @@ func (s *Session) FormFields(ctx context.Context) ([]engine.Field, error) {
 		s.token = hex.EncodeToString(data[:])
 	}
 	script := pagejs.FieldsWithoutLayout(s.token)
-	v, err := s.page.Eval(ctx, "bobo", script)
+	v, err := p.Eval(ctx, "bobo", script)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +40,7 @@ func (s *Session) FormFields(ctx context.Context) ([]engine.Field, error) {
 	}
 	for i := range fields {
 		fields[i].Doc = s.token
-		fields[i].Origin = s.page.Origin
+		fields[i].Origin = p.Origin
 		if fields[i].IsPassword() {
 			fields[i].Value = ""
 		}
@@ -48,7 +53,20 @@ func (s *Session) FillField(ctx context.Context, origin string, f engine.Field, 
 }
 
 func (s *Session) Submit(ctx context.Context, origin string, f engine.Field) error {
-	return s.control(ctx, origin, f, pagejs.Submit)
+	if err := s.control(ctx, origin, f, pagejs.Submit); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.page != nil && s.token == f.Doc {
+		if n, err := s.page.Pending(ctx); err != nil {
+			return err
+		} else if n.ID != 0 {
+			_, err := s.load(ctx, follow(n), 0, "", 0)
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Session) Activate(ctx context.Context, f engine.Field, option *string) error {

@@ -85,6 +85,24 @@ func TestSession(t *testing.T) {
 		t.Fatal(p.HTML)
 	}
 	s.Close()
+	host, err := Backend().Start(engine.Options{Version: "test", ExecPath: path, NoSandbox: opts.NoSandbox})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer host.Close()
+	for _, want := range []string{"saved=yes", ""} {
+		session, err := host.NewSession(engine.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want != "" {
+			load(session, "/")
+		}
+		if p := load(session, "/cookie"); p.Title != want {
+			t.Fatal(p.Title)
+		}
+		session.Close()
+	}
 	if p := load(start(), "/cookie"); p.Title != "saved=yes" {
 		t.Fatal(p.Title)
 	}
