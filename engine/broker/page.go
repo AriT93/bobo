@@ -29,6 +29,7 @@ type Page struct {
 	url    *url.URL
 	origin string
 	space  fetch.AddressSpace
+	policy fetch.ReferrerPolicy
 
 	policies csp.List
 	status   int
@@ -318,6 +319,16 @@ func (p *Page) event(method string, params json.RawMessage) error {
 		}
 		if n.Method != "GET" && n.Method != "POST" {
 			return ipc.Violation("navigation method")
+		}
+		if n.Method == "POST" {
+			if n.ContentType == "" {
+				n.ContentType = "application/x-www-form-urlencoded"
+			}
+			if n.ContentType != "application/x-www-form-urlencoded" && n.ContentType != "text/plain" {
+				return ipc.Violation("navigation content type")
+			}
+		} else if n.Body != "" || n.ContentType != "" {
+			return ipc.Violation("navigation body")
 		}
 		u, err := url.Parse(n.URL, p.url)
 		if err != nil || u.Protocol() != "http:" && u.Protocol() != "https:" {

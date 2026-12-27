@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -22,7 +23,7 @@ const maxReplay = 1 << 20
 
 // load gets the head of the document and records what later requests depend on.
 // The body arrives until the page ends.
-func (p *Page) load(ctx context.Context, u *url.URL) error {
+func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigation) error {
 	p.content = ipc.LoadParams{URL: u.Href(), ContentType: "text/html"}
 	p.url = u
 	switch u.Protocol() {
@@ -35,7 +36,22 @@ func (p *Page) load(ctx context.Context, u *url.URL) error {
 	stop := context.AfterFunc(ctx, p.cancel)
 	p.tab, _ = ctx.Value(tabKey{}).(uint64)
 	ctx = context.WithValue(p.ctx, tabKey{}, ctx.Value(tabKey{}))
-	r, err := p.b.config.Client.Do(ctx, fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true})
+	req := fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true}
+	if source != nil {
+		req.Origin = source.origin
+		req.InitiatorAddressSpace = source.space
+		req.Referrer = source.url
+		req.ReferrerPolicy = source.policy
+		req.TopLevelSite = fetch.Site(u)
+		req.CrossSite = fetch.Site(source.url) != req.TopLevelSite
+		req.Method = n.Method
+		if n.Method == "POST" {
+			req.Header = http.Header{"Content-Type": {n.ContentType}}
+			req.Body = strings.NewReader(n.Body)
+			req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(n.Body)), nil }
+		}
+	}
+	r, err := p.b.config.Client.Do(ctx, req)
 	stop()
 	if err != nil {
 		if ctx.Err() != nil {
@@ -43,9 +59,11 @@ func (p *Page) load(ctx context.Context, u *url.URL) error {
 		}
 		return err
 	}
+	p.policy = fetch.ParseReferrerPolicy(r.Header.Values("Referrer-Policy"))
 	p.body, p.status = r.Body, r.Status
 	p.url, p.origin, p.space = r.URL, r.URL.Origin(), r.AddressSpace
 	p.content = ipc.LoadParams{URL: p.url.Href(), ContentType: r.Header.Get("Content-Type")}
+	p.content.Referrer = req.Referer(r.URL)
 	if len(p.content.ContentType) > maxField {
 		p.content.ContentType = ""
 	}

@@ -156,10 +156,11 @@ type CookieText struct {
 
 // Navigation is the wish of a page to go somewhere else.
 type Navigation struct {
-	URL     string `json:"url"`
-	Method  string `json:"method"`
-	Body    string `json:"body,omitempty"` // of a form
-	Replace bool   `json:"replace,omitempty"`
+	URL         string `json:"url"`
+	Method      string `json:"method"`
+	ContentType string `json:"content_type,omitempty"`
+	Body        string `json:"body,omitempty"` // of a form
+	Replace     bool   `json:"replace,omitempty"`
 }
 
 // EvalParams is a script.

@@ -25,7 +25,7 @@ type server struct {
 	wake    *sync.Cond
 	queue   []event
 	ended   bool
-	pending map[*Page]ipc.PageNavigation
+	pending map[*Page]pendingNav
 	early   map[*Page]ipc.Navigation
 	next    uint64
 }
@@ -38,7 +38,7 @@ type event struct {
 // Serve runs a broker for bobo on a pair of pipes until bobo closes them. Then
 // all pages end. The caller should exit after that, which closes out.
 func Serve(c Config, in io.ReadCloser, out io.Writer) error {
-	s := &server{early: map[*Page]ipc.Navigation{}, pending: map[*Page]ipc.PageNavigation{}, pages: map[uint64]*Page{}, ids: map[*Page]uint64{}}
+	s := &server{early: map[*Page]ipc.Navigation{}, pending: map[*Page]pendingNav{}, pages: map[uint64]*Page{}, ids: map[*Page]uint64{}}
 	s.wake = sync.NewCond(&s.mu)
 	c.OnNavigate = func(p *Page, n ipc.Navigation) {
 		s.mu.Lock()
@@ -98,7 +98,7 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 func (s *server) navigate(p *Page, id uint64, n ipc.Navigation) {
 	s.next++
 	m := ipc.PageNavigation{Page: id, ID: s.next, URL: n.URL, Method: n.Method}
-	s.pending[p] = m
+	s.pending[p] = pendingNav{m.ID, n}
 	for i, e := range s.queue {
 		if e.method == ipc.PageNavigate && e.params.(ipc.PageNavigation).Page == id {
 			s.queue[i].params = m
@@ -250,7 +250,24 @@ func (s *server) open(ctx context.Context, a ipc.PageOpenParams) (*ipc.PageOpene
 	if used {
 		return nil, ipc.Violation("page number in use")
 	}
-	p, err := s.b.Open(context.WithValue(ctx, tabKey{}, a.Tab), a.URL)
+	var source *Page
+	var nav ipc.Navigation
+	if a.From != 0 || a.Navigation != 0 {
+		s.mu.Lock()
+		source = s.pages[a.From]
+		pending := s.pending[source]
+		if source == nil || pending.id != a.Navigation || pending.id == 0 {
+			delete(s.pages, a.Page)
+			s.mu.Unlock()
+			return nil, &ipc.Error{Code: ipc.CodeBadURL, Message: "navigation expired"}
+		}
+		delete(s.pending, source)
+		nav = pending.nav
+		s.mu.Unlock()
+	} else {
+		nav.URL = a.URL
+	}
+	p, err := s.b.open(context.WithValue(ctx, tabKey{}, a.Tab), source, nav)
 	var local *fetch.LocalError
 	if errors.As(err, &local) {
 		s.conn.Emit(ipc.PageLocal, ipc.LocalBlock{Tab: a.Tab, Origin: local.Origin})
@@ -292,4 +309,9 @@ func (s *server) authenticate(ctx context.Context, origin, realm, scheme string)
 	var a ipc.Credentials
 	_, err := s.conn.Call(ctx, ipc.Auth, ipc.Challenge{Tab: tab, Origin: origin, Realm: realm, Scheme: scheme, Retry: fetch.AuthAttempt(ctx) > 0}, nil, &a)
 	return a.Username, a.Password, err == nil && !a.Cancel
+}
+
+type pendingNav struct {
+	id  uint64
+	nav ipc.Navigation
 }

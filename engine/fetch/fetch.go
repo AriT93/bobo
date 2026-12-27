@@ -90,7 +90,8 @@ type Request struct {
 	initiatorOrigin string
 	tainted         bool
 	pinned          AddressSpace // where this hop was sent
-	guard           string       // origin of the last guarded redirect
+	guardSpace      AddressSpace
+	guard           string // origin of the last guarded redirect
 }
 
 // Response owns Body. Close it even when the status is an HTTP error.
@@ -343,8 +344,9 @@ func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
 				hop = r.pinned
 			}
 			r.InitiatorAddressSpace = min(r.InitiatorAddressSpace, hop)
-			if r.GuardRedirects && hop < AddressLocal {
+			if r.GuardRedirects && hop < AddressLoopback && (r.guard == "" || hop < r.guardSpace) {
 				r.guard = r.URL.Origin()
+				r.guardSpace = hop
 			}
 			if err := redirect(&r, res); err != nil {
 				return nil, err

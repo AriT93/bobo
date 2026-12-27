@@ -129,9 +129,12 @@ func New(c Config) (*Broker, error) {
 // the page can be used already. See Page.Settle.
 // "about:blank" is a page with an opaque origin.
 func (b *Broker) Open(ctx context.Context, address string) (*Page, error) {
+	return b.open(ctx, nil, ipc.Navigation{URL: address})
+}
+func (b *Broker) open(ctx context.Context, source *Page, n ipc.Navigation) (*Page, error) {
 	p := &Page{b: b, done: make(chan struct{}), origin: "null"}
 	p.ctx, p.cancel = context.WithCancel(context.Background())
-	u, err := url.Parse(address, nil)
+	u, err := url.Parse(n.URL, nil)
 	if err != nil {
 		return nil, &ipc.Error{Code: ipc.CodeBadURL, Message: "bad address"}
 	}
@@ -148,7 +151,7 @@ func (b *Broker) Open(ctx context.Context, address string) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = p.load(ctx, u); err == nil {
+	if err = p.load(ctx, u, source, n); err == nil {
 		err = p.start(ctx)
 	}
 	if err != nil {

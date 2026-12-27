@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/engine/content"
+"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/sandbox"
 )
@@ -78,6 +80,10 @@ func hostile(mode string) {
 		send(2, 2, `{"method":"fetch","params":{"url":"/","origin":"https://bank.example"}}`)
 	case "h-space":
 		send(2, 2, `{"method":"fetch","params":{"url":"/","address_space":3}}`)
+	case "h-forge-nav":
+		send(4, 0, `{"method":"navigate","params":{"url":"http://localhost","method":"GET","origin":"http://localhost","address_space":3}}`)
+	case "h-post":
+		send(4, 0, `{"method":"navigate","params":{"url":"/target","method":"POST","body":"x=1","content_type":"application/x-www-form-urlencoded"}}`)
 	case "h-navigate":
 		send(2, 2, `{"method":"fetch","params":{"url":"/","mode":"navigate"}}`)
 	case "h-many":
@@ -101,7 +107,7 @@ func TestHostile(t *testing.T) {
 		"h-nosandbox": ipc.CodeSandbox,
 		"h-flood":     ipc.CodeFlood, "h-stderr": ipc.CodeFlood, "h-huge": ipc.CodeProtocol, "h-event": ipc.CodeProtocol,
 		"h-method": ipc.CodeProtocol, "h-origin": ipc.CodeProtocol, "h-space": ipc.CodeProtocol,
-		"h-navigate": ipc.CodeProtocol, "h-many": ipc.CodeProtocol, "h-silent": ipc.CodeSilent,
+		"h-forge-nav": ipc.CodeProtocol, "h-navigate": ipc.CodeProtocol, "h-many": ipc.CodeProtocol, "h-silent": ipc.CodeSilent,
 	} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
@@ -334,4 +340,48 @@ func victim(args []string) {
 	}
 	fmt.Println("ready")
 	time.Sleep(time.Hour)
+}
+
+func TestNavigationSource(t *testing.T) {
+	seen := make(chan *http.Request, 1)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/target" {
+			r.ParseForm()
+			seen <- r
+		} else {
+			w.Header().Set("Set-Cookie", "a=b; SameSite=Strict")
+		}
+	}))
+	defer s.Close()
+	nav := make(chan ipc.Navigation, 2)
+	b, err := New(Config{Version: "test", Program: self(), Args: []string{"h-post"}, AllowNoSandbox: true, OnNavigate: func(p *Page, n ipc.Navigation) { nav <- n }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	p, err := b.Open(ctx, s.URL+"/start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var n ipc.Navigation
+	select {
+	case n = <-nav:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	for _, space := range []fetch.AddressSpace{fetch.AddressPublic, fetch.AddressLocal} {
+		source := &Page{origin: p.origin, url: p.url, space: space}
+		if _, err := b.open(ctx, source, n); !errors.Is(err, fetch.ErrBlocked) {
+			t.Fatal(space, err)
+		}
+	}
+	if _, err := b.open(ctx, p, n); err != nil {
+		t.Fatal(err)
+	}
+	r := <-seen
+	if r.Method != "POST" || r.Form.Get("x") != "1" || r.Header.Get("Referer") != s.URL+"/start" || r.Header.Get("Sec-Fetch-Site") != "same-origin" || r.Header.Get("Cookie") != "a=b" {
+		t.Fatal(r.Method, r.Form, r.Header)
+	}
 }
