@@ -12,15 +12,16 @@ import (
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/engineproc"
 	"github.com/AriT93/bobo/internal/httpengine"
+	"github.com/AriT93/bobo/internal/privatedir"
 )
 
-func Backend(version string) engine.Backend {
+func Backend() engine.Backend {
 	return engine.Backend{Name: "bobo", UserAgent: engine.UserAgent,
-		ResolveProfile:    func(v string) (string, error) { return httpengine.ResolveCookieProfile(v, ipc.ProfileMarker) },
+		ResolveProfile:    func(v string) (string, error) { return httpengine.ResolveCookieProfile(v, privatedir.BoboMarker) },
 		CheckProfileInUse: httpengine.CheckProfileInUse,
-		Open:              func(o engine.Options) (engine.Session, error) { return open(version, o) },
+		Open:              func(o engine.Options) (engine.Session, error) { return open(o.Version, o) },
 		Start: func(o engine.Options) (engine.Engine, error) {
-			return &host{version: version, opts: o, roots: map[*Session]bool{}}, nil
+			return &host{version: o.Version, opts: o, roots: map[*Session]bool{}}, nil
 		},
 	}
 }
@@ -141,10 +142,10 @@ func (s *Session) Close() {
 		s.page.Close(context.Background())
 	}
 	s.page = nil
- s.static=nil
+	s.static = nil
 }
 
-func (s *Session) Private() bool        { return s.private.Load() }
+func (s *Session) Private() bool { return s.private.Load() }
 
 func (s *Session) SetPDFLayout(on bool) { s.pdf.Store(on) }
 

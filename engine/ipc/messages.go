@@ -215,8 +215,6 @@ type FetchResult struct {
 	Headers    [][2]string `json:"headers,omitempty"`
 }
 
-const ProfileMarker = "bobo-bobo-profile"
-
 type BrokerOptions struct {
 	Profile     string
 	UserAgent   string

@@ -8,6 +8,7 @@ default.
 | `chrome` | Any site, sign-ins, apps built by scripts | Chrome or Chromium |
 | `firefox` | JavaScript, forms, popups and sign-ins | Firefox with WebDriver BiDi |
 | `http` | Static pages, documentation, simple forms, machines with no browser | Nothing |
+| `bobo` | Experimental. JavaScript, forms and tabs | Matching `bobo-engine` and a sandbox |
 | `lightpanda` | Experimental. Public pages only | Lightpanda 1.0.11 on PATH |
 
 `lightpanda` always blocks this computer and the local network, even for an
@@ -24,6 +25,19 @@ bobo -engine http -dump https://example.com/
 [general]
 engine = "http"
 ```
+
+## Experimental bobo engine
+
+Build both programs from the same revision and put them in the same directory
+or on PATH. Try `bobo -engine bobo -dump https://example.com/` or set
+`engine = "bobo"` in `[general]`. Each page runs in a separate sandboxed
+process. The broker handles requests, cookies and local access checks.
+See [the process design](../engine/broker/README.md).
+
+Tabs share cookies. `-profile default` uses `$XDG_STATE_HOME/bobo/bobo-profile`.
+The warm server starts a private broker for each session. HTTP Basic and
+Digest work. Visible sign-in, SSO, popups and Chrome profiles are unsupported.
+The engine has limited layout and web APIs. See [web support](../engine/web/README.md).
 
 ## What the http engine does
 

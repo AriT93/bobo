@@ -10,6 +10,7 @@ import (
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/httpengine"
+	"github.com/AriT93/bobo/internal/privatedir"
 	"io"
 	"net/http"
 	"strings"
@@ -83,7 +84,7 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 		var jar *fetch.Jar
 		if opts.Profile != "" {
 			var unlock func()
-			jar, unlock, err = httpengine.OpenCookieProfile(opts.Profile, ipc.ProfileMarker)
+			jar, unlock, err = httpengine.OpenCookieProfile(opts.Profile, privatedir.BoboMarker)
 			if err != nil {
 				return err
 			}
