@@ -66,6 +66,8 @@ The first start after a build took 0.2 s, as macOS checks a new program. This is
 
 `bobo-engine` is 13.6 MB. bobo does not change.
 
+With the DOM and its bindings a page starts in 13 to 20 ms with the sandbox, a small idle page takes 12 MB, and `bobo-engine` is 19.4 MB.
+
 ## No sandbox, no page
 
 If the content process finds that it can still open files or use the network, no page starts. `-allow-no-sandbox` is for development. That is the state of Windows today. See [engine/broker](../../engine/broker/README.md) for each platform.
