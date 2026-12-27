@@ -40,8 +40,12 @@ navigations. `-profile default` uses `$XDG_STATE_HOME/bobo/bobo-profile`.
 The profile keeps cookies and local storage between runs. The 16 MiB HTTP
 cache stays in memory. A fresh load bypasses it.
 The warm server starts a private broker for each session. HTTP Basic and
-Digest work. App links use the usual confirmation. Visible sign-in, SSO and
-Chrome profiles are unsupported.
+Digest work. App links use the usual confirmation. The terminal follows SSO redirects,
+form posts, popups and approval pages. For passkeys, use `-login` or `, a b`
+with a persistent profile. Passkeys require the browser window. The bobo
+engine borrows Chrome, Chromium or Firefox with a fresh profile and copies
+cookies and the starting origin’s local storage when you close the window.
+See [sign-in](guide.md#sign-in-in-a-browser-window).
 The engine has limited layout and web APIs. See [web support](../engine/web/README.md).
 
 ## What the http engine does

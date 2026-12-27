@@ -1,4 +1,5 @@
 /bobo
+/bobo-engine
 *.log
 /dist/
 /.extraction/

@@ -50,7 +50,10 @@ release's files in one folder and run `packaging/verify-release.sh FOLDER`
 from a checkout.
 
 For the experimental `-engine bobo`, install the separate
-[bobo-engine package](docs/install.md) of the same version.
+[bobo-engine package](docs/install.md) of the same version. For SSO or
+passkeys, use `bobo -engine bobo -login URL` and close the browser window
+to copy the sign-in into the bobo profile. See the
+[sign-in guide](docs/guide.md#sign-in-in-a-browser-window).
 
 Build from a checkout:
 
@@ -190,7 +193,7 @@ isolated environment.
 - [docs/keys.md](docs/keys.md): the default key bindings.
 - [docs/config.md](docs/config.md): the config file and environment
   variables.
-- [docs/engines.md](docs/engines.md): the `chrome`, `firefox`, `http` and `lightpanda`
+- [docs/engines.md](docs/engines.md): the `chrome`, `firefox`, `http`, `lightpanda` and `bobo`
   engines, and when to use each.
 - [docs/agents.md](docs/agents.md): `-dump`, JSON fields and exit codes
   for scripts and coding agents.
