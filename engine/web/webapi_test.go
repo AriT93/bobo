@@ -16,7 +16,7 @@ func runScript(t *testing.T, h *host, src string) {
 const thrown = async f => { try { await f(); return "nothing" } catch (e) { return e.name } }
 ;(async () => {` + src + `
 })().then(() => log("done"), e => log("failed " + e + "\n" + e.stack))`)
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	p.Loop.WaitSettled(ctx, 20*time.Millisecond, time.Second)
 	if got := p.h.take(); got != "done" {

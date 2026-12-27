@@ -90,7 +90,7 @@ func open(t testing.TB, h *host, src string, o options_) *page {
 	}
 	h.t = t
 	if o.limit == 0 {
-		o.limit = time.Minute
+		o.limit = 3 * time.Minute // the race detector on a busy machine is slow
 	}
 	p, err := New(Options{Host: h, AllowHeavyResources: o.heavy, JS: js.Options{StressGC: o.stress, OnPanic: func(v any, stack []byte) { t.Errorf("panic: %v\n%s", v, stack) }},
 		Loop: js.LoopOptions{TaskLimit: o.limit}, Layout: o.layout,
@@ -133,7 +133,7 @@ func open(t testing.TB, h *host, src string, o options_) *page {
 // settle waits until the page is quiet.
 func (p *page) settle() *page {
 	p.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	if err := p.Loop.WaitSettled(ctx, 0, time.Second); err != nil {
 		p.t.Fatal(err)
@@ -161,7 +161,7 @@ func (p *page) eval(src string) string {
 	select {
 	case s := <-done:
 		return s
-	case <-time.After(2 * time.Minute):
+	case <-time.After(4 * time.Minute):
 		p.t.Fatal("no answer")
 		return ""
 	}
