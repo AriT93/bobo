@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/AriT93/bobo/engine/dom"
@@ -126,6 +127,7 @@ type mutationObserver struct {
 	w  *Window
 	o  dom.MutationObserver
 	cb api.MutationCallback
+	id uint64 // in the order of creation, in which they are told
 }
 
 func (*mutationObserver) IDLName() string { return "MutationObserver" }
@@ -139,7 +141,8 @@ func (m *mutationObserver) TraceJS(t idl.Trace) {
 type observers struct{ w *Window }
 
 func (s observers) New(cb api.MutationCallback) (api.MutationObserver, error) {
-	m := &mutationObserver{w: s.w, cb: cb}
+	s.w.observers++
+	m := &mutationObserver{w: s.w, cb: cb, id: s.w.observers}
 	m.o.Pending = func() { s.w.pendingObserver(m) }
 	m.o.Callback = func(rs []dom.MutationRecord) {
 		if err := cb.Call(m, m.records(rs), m); err != nil {
@@ -222,6 +225,7 @@ func (w *Window) queueNotify() {
 		w.notifying = false
 		list, slots := w.pending, w.slots
 		w.pending, w.slots = nil, nil
+		slices.SortFunc(list, func(a, b *mutationObserver) int { return cmp.Compare(a.id, b.id) })
 		for _, m := range list {
 			w.rt.Unpin(m)
 			m.o.Deliver()

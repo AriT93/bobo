@@ -246,6 +246,9 @@ func (w *Window) clone(n *dom.Node, deep bool) (*dom.Node, error) {
 		return nil, ex(err)
 	}
 	if c.Info != nil {
+		if !deep { // else it has the base element too
+			c.Info.Base = w.base(n).Href()
+		}
 		w.adoptDocument(c)
 	}
 	w.cloned(n, c)
@@ -323,6 +326,10 @@ func (n *node) Append(vs ...any) error {
 		return err
 	}
 	return ex(n.n.AppendChild(c))
+}
+
+func (n *node) MoveBefore(c, before api.Node) error {
+	return ex(n.n.MoveBefore(domNode(c), domNode(before)))
 }
 
 func (n *node) ReplaceChildren(vs ...any) error {

@@ -21,14 +21,22 @@ func xmlName(s string) bool {
 		return false
 	}
 	for i, r := range s {
-		if r == '_' || r == ':' || r < 128 && unicode.IsLetter(r) || r >= 0xc0 && r <= 0xeffff && r != 0xd7 && r != 0xf7 {
+		if unicode.Is(nameStart, r) {
 			continue
 		}
-		if i == 0 || !(r == '-' || r == '.' || r >= '0' && r <= '9' || r == 0xb7) {
+		if i == 0 || !(r == '-' || r == '.' || r >= '0' && r <= '9' || r == 0xb7 || r >= 0x300 && r <= 0x36f || r == 0x203f || r == 0x2040) {
 			return false
 		}
 	}
 	return true
+}
+
+// nameStart is NameStartChar of XML.
+var nameStart = &unicode.RangeTable{
+	R16: []unicode.Range16{{':', ':', 1}, {'A', 'Z', 1}, {'_', '_', 1}, {'a', 'z', 1}, {0xc0, 0xd6, 1}, {0xd8, 0xf6, 1},
+		{0xf8, 0x2ff, 1}, {0x370, 0x37d, 1}, {0x37f, 0x1fff, 1}, {0x200c, 0x200d, 1}, {0x2070, 0x218f, 1}, {0x2c00, 0x2fef, 1},
+		{0x3001, 0xd7ff, 1}, {0xf900, 0xfdcf, 1}, {0xfdf0, 0xfffd, 1}},
+	R32: []unicode.Range32{{0x10000, 0xeffff, 1}},
 }
 
 // The names that the DOM Standard allows are wider than those of XML.

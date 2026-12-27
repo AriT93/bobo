@@ -27,7 +27,7 @@ func (rl *Realm) EvalModule(name, url, source string) (Value, error) {
 	if m.Ftag == q.EJS_TAG_EXCEPTION {
 		return Value{}, rl.exception()
 	}
-	if err := rl.setMeta(address(m), url); err != nil {
+	if err := rl.setMeta(address(m), name, url); err != nil {
 		rl.r.free(m)
 		return Value{}, err
 	}
@@ -76,7 +76,7 @@ func (rl *Realm) CompileModule(name, url, kind, source string) (*Module, error) 
 		}
 		m.Imports = append(m.Imports, Import{r.atomText(rl.ctx, e.Fmodule_name), kind})
 	}
-	return m, rl.setMeta(m.m, url)
+	return m, rl.setMeta(m.m, name, url)
 }
 
 // Evaluate runs the module after those it imports, once. The result is a
@@ -102,7 +102,8 @@ func (rl *Realm) Import(specifier, referrer string) (Value, error) {
 	return rl.result(q.XJS_LoadModule(r.tls, ctx, base, name))
 }
 
-func (rl *Realm) setMeta(m uintptr, url string) error {
+// setMeta fills import.meta. Its resolve is relative to the module's name.
+func (rl *Realm) setMeta(m uintptr, name, url string) error {
 	r, ctx := rl.r, rl.ctx
 	meta, err := rl.result(q.XJS_GetImportMeta(r.tls, ctx, m))
 	if err != nil {
@@ -112,7 +113,23 @@ func (rl *Realm) setMeta(m uintptr, url string) error {
 	if err != nil {
 		return err
 	}
-	return rl.Define(meta, "url", u, AllFlags)
+	if err := rl.Define(meta, "url", u, AllFlags); err != nil || r.opt.Loader == nil {
+		return err
+	}
+	f, err := rl.NewFunction("resolve", 1, func(c *Call) (Value, error) {
+		s, err := c.Realm.ToString(c.Arg(0))
+		if err != nil {
+			return Undefined, err
+		}
+		if s, err = r.opt.Loader.Resolve(c.Realm, s, name); err != nil {
+			return Undefined, err
+		}
+		return c.Realm.NewString(s)
+	})
+	if err != nil {
+		return err
+	}
+	return rl.Define(meta, "resolve", f, AllFlags)
 }
 
 // hook runs f for the engine. It returns false with an exception pending if f
@@ -198,7 +215,7 @@ func loadModule(t *libc.TLS, ctx, name, _ uintptr, attributes raw) (m uintptr) {
 			return rl.exception()
 		}
 		r.own(v) // the context keeps the module too
-		if err := rl.setMeta(address(v), url); err != nil {
+		if err := rl.setMeta(address(v), url, url); err != nil {
 			return err
 		}
 		m = address(v)

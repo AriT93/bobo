@@ -239,6 +239,7 @@ func (d *document) all(names ...atom.Atom) api.HTMLCollection {
 }
 func (d *document) Images() api.HTMLCollection  { return d.all(atom.Img) }
 func (d *document) Embeds() api.HTMLCollection  { return d.all(atom.Embed) }
+func (d *document) Plugins() api.HTMLCollection { return d.Embeds() }
 func (d *document) Forms() api.HTMLCollection   { return d.all(atom.Form) }
 func (d *document) Scripts() api.HTMLCollection { return d.all(atom.Script) }
 func (d *document) Applets() api.HTMLCollection { return d.all() }

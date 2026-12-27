@@ -36,6 +36,7 @@ enum DocumentVisibilityState { "visible", "hidden" };
   readonly attribute HTMLHeadElement? head;
   [SameObject] readonly attribute HTMLCollection images;
   [SameObject] readonly attribute HTMLCollection embeds;
+  [SameObject] readonly attribute HTMLCollection plugins;
   [SameObject] readonly attribute HTMLCollection links;
   [SameObject] readonly attribute HTMLCollection forms;
   [SameObject] readonly attribute HTMLCollection scripts;
@@ -70,6 +71,8 @@ partial interface mixin DocumentOrShadowRoot {
   [CEReactions] attribute (boolean or unrestricted double or DOMString)? hidden;
   [CEReactions, Reflect] attribute boolean inert;
   undefined click();
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString innerText;
+  [CEReactions] attribute [LegacyNullToEmptyString] DOMString outerText;
   [CEReactions, Reflect] attribute DOMString accessKey;
   [CEReactions] attribute boolean draggable;
   [CEReactions] attribute boolean spellcheck;
@@ -372,6 +375,7 @@ interface mixin HTMLHyperlinkElementUtils {
 };
 
 [Exposed=Window] interface HTMLMediaElement : HTMLElement {
+  [CEReactions, ReflectEnum=("lazy","eager"), EnumMissing="eager", EnumInvalid="eager"] attribute DOMString loading;
   [CEReactions, ReflectURL] attribute USVString src;
   [CEReactions, ReflectEnum=("anonymous","use-credentials"), EnumInvalid="anonymous"] attribute DOMString? crossOrigin;
   const unsigned short NETWORK_EMPTY = 0;
@@ -530,7 +534,7 @@ HTMLAreaElement includes HTMLHyperlinkElementUtils;
   [CEReactions, Reflect] attribute DOMString placeholder;
   [CEReactions, Reflect] attribute boolean readOnly;
   [CEReactions, Reflect] attribute boolean required;
-  [CEReactions, Reflect] attribute unsigned long size;
+  [CEReactions, Reflect, ReflectPositive, ReflectDefault=20] attribute unsigned long size;
   [CEReactions, ReflectURL] attribute USVString src;
   [CEReactions, Reflect] attribute DOMString step;
   [CEReactions, Reflect] attribute boolean switch;

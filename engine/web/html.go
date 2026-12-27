@@ -3,6 +3,7 @@ package web
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
@@ -228,12 +229,60 @@ func (n *node) Text() string {
 }
 func (n *node) SetText(v string) error      { n.n.SetTextContent(v); return nil }
 func (n *node) InnerText() string           { return n.n.TextContent() }
-func (n *node) SetInnerText(v string) error { n.n.SetTextContent(v); return nil }
+func (n *node) OuterText() string           { return n.n.TextContent() }
+func (n *node) SetInnerText(v string) error { return ex(n.n.ReplaceAll(rendered(n.n, v))) }
+func (n *node) SetOuterText(v string) error {
+	p := n.n.Parent
+	if p == nil {
+		return idl.NewDOMException("NoModificationAllowedError", "the element has no parent")
+	}
+	f, before, after := rendered(n.n, v), n.n.PrevSibling, n.n.NextSibling
+	if f == nil {
+		f = n.n.CreateTextNode("")
+	}
+	if err := p.ReplaceChild(f, n.n); err != nil {
+		return ex(err)
+	}
+	for _, t := range []*dom.Node{before, after} {
+		if t == after && t != nil {
+			t = t.PrevSibling
+		}
+		if t == nil || t.Type != dom.TextNode {
+			continue
+		}
+		if next := t.NextSibling; next != nil && next.Type == dom.TextNode {
+			if err := t.ReplaceData(t.Length(), 0, next.Data); err != nil {
+				return ex(err)
+			}
+			next.Remove()
+		}
+	}
+	return nil
+}
+
+// rendered is "the rendered text fragment": text with a br for each line break.
+func rendered(n *dom.Node, s string) *dom.Node {
+	if s == "" {
+		return nil
+	}
+	f := n.CreateDocumentFragment()
+	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	for i, line := range strings.Split(s, "\n") {
+		if i > 0 {
+			br, _ := n.CreateElementNS(dom.HTML, "br")
+			f.AppendChild(br)
+		}
+		if line != "" {
+			f.AppendChild(n.CreateTextNode(line))
+		}
+	}
+	return f
+}
 
 func (n *node) Src() string           { return n.urlAttr("src") }
 func (n *node) SetSrc(v string) error { n.set("src", v); return nil }
 func (n *node) urlAttr(name string) string {
-	if v := n.attr(name); v != "" {
+	if v, ok := n.n.GetAttributeNS("", name); ok {
 		return n.ReflectURL(js.USVString(v))
 	}
 	return ""

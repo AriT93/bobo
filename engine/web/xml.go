@@ -252,6 +252,11 @@ func (w *Window) parseXMLFragment(context *dom.Node, s string) (*dom.Node, error
 	if err := p.run(); err != nil {
 		return nil, err
 	}
+	for n := f.FirstChild; n != nil; n = n.Next(f) {
+		if isScript(n) {
+			n.SetHostFlag(true)
+		}
+	}
 	return f, nil
 }
 

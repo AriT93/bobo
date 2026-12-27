@@ -99,6 +99,19 @@ func (n *node) put(name, value string, on bool) {
 
 func (n *node) ReflectGet(name string) (string, bool) { return n.n.GetAttributeNS("", name) }
 func (n *node) ReflectSet(name string, v *string)     { n.put(name, str(v), v != nil) }
+
+// The document reflects dir of its html element.
+func (d *document) ReflectGet(name string) (string, bool) {
+	if e := domNode(d.DocumentElement()); e.Is(atom.Html) {
+		return e.GetAttributeNS("", name)
+	}
+	return "", false
+}
+func (d *document) ReflectSet(name string, v *string) {
+	if e := domNode(d.DocumentElement()); e.Is(atom.Html) {
+		d.w.obj(e).(based).base().ReflectSet(name, v)
+	}
+}
 func (n *node) ReflectURL(v string) string {
 	if u, err := n.w.resolve(n.n.Document(), v); err == nil {
 		return u.Href()
@@ -274,7 +287,7 @@ func (w *Window) parseFragment(context *dom.Node, markup string) (*dom.Node, err
 	}
 	f := p.Fragment()
 	for v := f.FirstChild; v != nil; v = v.Next(f) {
-		if v.Is(atom.Script) {
+		if isScript(v) {
 			v.SetHostFlag(true)
 		}
 	}

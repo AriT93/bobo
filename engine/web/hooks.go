@@ -18,6 +18,7 @@ func (w *Window) hook(d *dom.Document) {
 		Watch:        w.watch,
 		Connected:    w.connected,
 		Disconnected: w.disconnected,
+		Moved:        w.moved,
 		Attribute:    w.attribute,
 		Children: func(n *dom.Node) {
 			if !w.parsing {
@@ -73,6 +74,21 @@ func (w *Window) disconnected(list []*dom.Node) {
 		if b, ok := n.Wrapper.(based); ok {
 			w.callback(b.base(), "disconnectedCallback")
 		}
+	}
+}
+
+func (w *Window) moved(list []*dom.Node) {
+	for _, n := range list {
+		b, ok := n.Wrapper.(based)
+		if !ok || b.base().ce == nil || b.base().ce.def == nil {
+			continue
+		}
+		if b.base().ce.def.calls["connectedMoveCallback"] != nil {
+			w.callback(b.base(), "connectedMoveCallback")
+			continue
+		}
+		w.callback(b.base(), "disconnectedCallback")
+		w.callback(b.base(), "connectedCallback")
 	}
 }
 

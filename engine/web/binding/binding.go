@@ -17,7 +17,7 @@ func Install(rl *js.Realm) error {
 	if err := bind.InstallDOMException(rl); err != nil {
 		return err
 	}
-	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classImage, classAudio, classOption} {
+	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classSelection, classImage, classAudio, classOption} {
 		if err := rl.Install(class); err != nil {
 			return err
 		}
@@ -178,6 +178,7 @@ var classMediaQueryList = &js.Class{Name: "MediaQueryList"}
 var classIntersectionObserver = &js.Class{Name: "IntersectionObserver"}
 var classIntersectionObserverEntry = &js.Class{Name: "IntersectionObserverEntry"}
 var classResizeObserver = &js.Class{Name: "ResizeObserver"}
+var classSelection = &js.Class{Name: "Selection"}
 var classImage = &js.Class{Name: "Image"}
 var classAudio = &js.Class{Name: "Audio"}
 var classOption = &js.Class{Name: "Option"}
@@ -252,6 +253,8 @@ var fromNullableNodeFilter bind.From[api.NodeFilter]
 var toNodeIterator bind.To[api.NodeIterator]
 var toTreeWalker bind.To[api.TreeWalker]
 var overloadsDocumentOpen []bind.Overload
+var toSelection bind.To[api.Selection]
+var toNullableSelection bind.To[api.Selection]
 var fromEitherNodeOrDOMStringEnd bind.From[any]
 var toEitherElementOrHTMLCollectionEnd bind.To[any]
 var fromCustomElementRegistry bind.From[api.CustomElementRegistry]
@@ -1779,6 +1782,8 @@ func init() {
 		{Args: []bind.Test{bind.Test{Kind: bind.KString}, bind.Test{Kind: bind.KString}}, Required: 0, Variadic: false, Optional: []int{0, 1}},
 		{Args: []bind.Test{bind.Test{Kind: bind.KString}, bind.Test{Kind: bind.KString}, bind.Test{Kind: bind.KString}}, Required: 3, Variadic: false},
 	}
+	toSelection = bind.ToInterface[api.Selection](Classes)
+	toNullableSelection = bind.ToNullable(toSelection)
 	fromEitherNodeOrDOMStringEnd = bind.Union(false, bind.CaseOf[api.Node](bind.Test{Classes: []*js.Class{classNode}}, fromNode, nil),
 		bind.CaseOf[string](bind.Test{Kind: bind.KString}, bind.DOMString, nil),
 	)
@@ -2612,6 +2617,9 @@ func init() {
 		{Name: "embeds", Get: bind.Method(classDocument, "embeds", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			return bind.Once(c, "embeds", self.Embeds, toHTMLCollection)
 		})},
+		{Name: "plugins", Get: bind.Method(classDocument, "plugins", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
+			return bind.Once(c, "plugins", self.Plugins, toHTMLCollection)
+		})},
 		{Name: "links", Get: bind.Method(classDocument, "links", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			return bind.Once(c, "links", self.Links, toHTMLCollection)
 		})},
@@ -3114,6 +3122,13 @@ func init() {
 			}
 			return toNullableElement(c, r)
 		})},
+		{Name: "getSelection", Length: 0, Call: bind.Method(classDocument, "getSelection", 0, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
+			r, err := self.GetSelection()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableSelection(c, r)
+		})},
 		{Name: "getElementById", Length: 1, Call: bind.Method(classDocument, "getElementById", 1, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.DOMString)
 			if err != nil {
@@ -3146,6 +3161,17 @@ func init() {
 			}
 			return js.Value{}, self.ReplaceChildren(a0...)
 		}), Unscopable: true},
+		{Name: "moveBefore", Length: 2, Call: bind.Method(classDocument, "moveBefore", 2, bind.CEReactions, func(c *bind.Ctx, self api.Document) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.Arg(c, 1, fromNullableNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.MoveBefore(a0, a1)
+		})},
 		{Name: "querySelector", Length: 1, Call: bind.Method(classDocument, "querySelector", 1, 0, func(c *bind.Ctx, self api.Document) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.DOMString)
 			if err != nil {
@@ -3324,6 +3350,17 @@ func init() {
 			}
 			return js.Value{}, self.ReplaceChildren(a0...)
 		}), Unscopable: true},
+		{Name: "moveBefore", Length: 2, Call: bind.Method(classDocumentFragment, "moveBefore", 2, bind.CEReactions, func(c *bind.Ctx, self api.DocumentFragment) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.Arg(c, 1, fromNullableNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.MoveBefore(a0, a1)
+		})},
 		{Name: "querySelector", Length: 1, Call: bind.Method(classDocumentFragment, "querySelector", 1, 0, func(c *bind.Ctx, self api.DocumentFragment) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.DOMString)
 			if err != nil {
@@ -3947,6 +3984,17 @@ func init() {
 			}
 			return js.Value{}, self.ReplaceChildren(a0...)
 		}), Unscopable: true},
+		{Name: "moveBefore", Length: 2, Call: bind.Method(classElement, "moveBefore", 2, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.Arg(c, 1, fromNullableNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.MoveBefore(a0, a1)
+		})},
 		{Name: "querySelector", Length: 1, Call: bind.Method(classElement, "querySelector", 1, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.DOMString)
 			if err != nil {
@@ -4963,6 +5011,24 @@ func init() {
 			return js.Value{}, self.SetHidden(v)
 		})},
 		bind.Reflect(classHTMLElement, "inert", bind.CEReactions, bind.Reflected{Attr: "inert", Kind: bind.ReflectBool}),
+		{Name: "innerText", Get: bind.Method(classHTMLElement, "innerText", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
+			return bind.ToDOMString(c, self.InnerText())
+		}), Set: bind.Method(classHTMLElement, "innerText", 0, bind.CEReactions, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromLegacyNullToEmptyStringDOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetInnerText(v)
+		})},
+		{Name: "outerText", Get: bind.Method(classHTMLElement, "outerText", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
+			return bind.ToDOMString(c, self.OuterText())
+		}), Set: bind.Method(classHTMLElement, "outerText", 0, bind.CEReactions, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromLegacyNullToEmptyStringDOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetOuterText(v)
+		})},
 		bind.Reflect(classHTMLElement, "accessKey", bind.CEReactions, bind.Reflected{Attr: "accesskey", Kind: bind.ReflectString}),
 		{Name: "draggable", Get: bind.Method(classHTMLElement, "draggable", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) { return bind.ToBoolean(c, self.Draggable()) }), Set: bind.Method(classHTMLElement, "draggable", 0, bind.CEReactions, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
 			v, err := bind.Arg(c, 0, bind.Boolean)
@@ -5753,6 +5819,7 @@ func init() {
 	classHTMLMediaElement.Exposed = []string{"Window"}
 	classHTMLMediaElement.Parent = classHTMLElement
 	classHTMLMediaElement.Members = append(classHTMLMediaElement.Members, []*js.Member{
+		bind.Reflect(classHTMLMediaElement, "loading", bind.CEReactions, bind.Reflected{Attr: "loading", Kind: bind.ReflectEnum, Values: []string{"lazy", "eager"}, Missing: "eager", Invalid: "eager"}),
 		bind.Reflect(classHTMLMediaElement, "src", bind.CEReactions, bind.Reflected{Attr: "src", Kind: bind.ReflectURL}),
 		bind.Reflect(classHTMLMediaElement, "crossOrigin", bind.CEReactions, bind.Reflected{Attr: "crossorigin", Kind: bind.ReflectEnum, Values: []string{"anonymous", "use-credentials"}, Invalid: "anonymous", Nullable: true}),
 		{Name: "NETWORK_EMPTY", Value: js.Number(0)},
@@ -6328,7 +6395,7 @@ func init() {
 		bind.Reflect(classHTMLInputElement, "placeholder", bind.CEReactions, bind.Reflected{Attr: "placeholder", Kind: bind.ReflectString}),
 		bind.Reflect(classHTMLInputElement, "readOnly", bind.CEReactions, bind.Reflected{Attr: "readonly", Kind: bind.ReflectBool}),
 		bind.Reflect(classHTMLInputElement, "required", bind.CEReactions, bind.Reflected{Attr: "required", Kind: bind.ReflectBool}),
-		bind.Reflect(classHTMLInputElement, "size", bind.CEReactions, bind.Reflected{Attr: "size", Kind: bind.ReflectULong}),
+		bind.Reflect(classHTMLInputElement, "size", bind.CEReactions, bind.Reflected{Attr: "size", Kind: bind.ReflectULong, Limit: bind.Positive, Default: 20}),
 		bind.Reflect(classHTMLInputElement, "src", bind.CEReactions, bind.Reflected{Attr: "src", Kind: bind.ReflectURL}),
 		bind.Reflect(classHTMLInputElement, "step", bind.CEReactions, bind.Reflected{Attr: "step", Kind: bind.ReflectString}),
 		bind.Reflect(classHTMLInputElement, "switch", bind.CEReactions, bind.Reflected{Attr: "switch", Kind: bind.ReflectBool}),
@@ -7732,6 +7799,13 @@ func init() {
 				return js.Value{}, err
 			}
 			return js.Value{}, self.CancelIdleCallback(a0)
+		})},
+		{Name: "getSelection", Length: 0, Call: bind.Method(classWindow, "getSelection", 0, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
+			r, err := self.GetSelection()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableSelection(c, r)
 		})},
 		{Name: "reportError", Length: 1, Call: bind.Method(classWindow, "reportError", 1, 0, func(c *bind.Ctx, self api.Window) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.Any)
@@ -9685,4 +9759,147 @@ func init() {
 		})},
 	}...)
 	classResizeObserver.Length = 1
+
+	Classes["Selection"] = classSelection
+	classSelection.Exposed = []string{"Window"}
+	classSelection.Members = append(classSelection.Members, []*js.Member{
+		{Name: "toString", Call: bind.Method(classSelection, "toString", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) { return bind.ToDOMString(c, self.String()) })},
+		{Name: "anchorNode", Get: bind.Method(classSelection, "anchorNode", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) { return toNullableNode(c, self.AnchorNode()) })},
+		{Name: "anchorOffset", Get: bind.Method(classSelection, "anchorOffset", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) { return toUnsignedLong(c, self.AnchorOffset()) })},
+		{Name: "focusNode", Get: bind.Method(classSelection, "focusNode", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) { return toNullableNode(c, self.FocusNode()) })},
+		{Name: "focusOffset", Get: bind.Method(classSelection, "focusOffset", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) { return toUnsignedLong(c, self.FocusOffset()) })},
+		{Name: "isCollapsed", Get: bind.Method(classSelection, "isCollapsed", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) { return bind.ToBoolean(c, self.IsCollapsed()) })},
+		{Name: "rangeCount", Get: bind.Method(classSelection, "rangeCount", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) { return toUnsignedLong(c, self.RangeCount()) })},
+		{Name: "type", Get: bind.Method(classSelection, "type", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) { return bind.ToDOMString(c, self.Type()) })},
+		{Name: "direction", Get: bind.Method(classSelection, "direction", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) { return bind.ToDOMString(c, self.Direction()) })},
+		{Name: "getRangeAt", Length: 1, Call: bind.Method(classSelection, "getRangeAt", 1, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.GetRangeAt(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toRange(c, r)
+		})},
+		{Name: "addRange", Length: 1, Call: bind.Method(classSelection, "addRange", 1, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromRange)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.AddRange(a0)
+		})},
+		{Name: "removeRange", Length: 1, Call: bind.Method(classSelection, "removeRange", 1, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromRange)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.RemoveRange(a0)
+		})},
+		{Name: "removeAllRanges", Length: 0, Call: bind.Method(classSelection, "removeAllRanges", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			return js.Value{}, self.RemoveAllRanges()
+		})},
+		{Name: "empty", Length: 0, Call: bind.Method(classSelection, "empty", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			return js.Value{}, self.Empty()
+		})},
+		{Name: "collapse", Length: 1, Call: bind.Method(classSelection, "collapse", 1, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNullableNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[uint32](c, 1, fromUnsignedLong, 0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.Collapse(a0, a1)
+		})},
+		{Name: "setPosition", Length: 1, Call: bind.Method(classSelection, "setPosition", 1, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNullableNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[uint32](c, 1, fromUnsignedLong, 0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetPosition(a0, a1)
+		})},
+		{Name: "collapseToStart", Length: 0, Call: bind.Method(classSelection, "collapseToStart", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			return js.Value{}, self.CollapseToStart()
+		})},
+		{Name: "collapseToEnd", Length: 0, Call: bind.Method(classSelection, "collapseToEnd", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			return js.Value{}, self.CollapseToEnd()
+		})},
+		{Name: "extend", Length: 1, Call: bind.Method(classSelection, "extend", 1, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[uint32](c, 1, fromUnsignedLong, 0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.Extend(a0, a1)
+		})},
+		{Name: "setBaseAndExtent", Length: 4, Call: bind.Method(classSelection, "setBaseAndExtent", 4, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.Arg(c, 1, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a2, err := bind.Arg(c, 2, fromNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a3, err := bind.Arg(c, 3, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetBaseAndExtent(a0, a1, a2, a3)
+		})},
+		{Name: "selectAllChildren", Length: 1, Call: bind.Method(classSelection, "selectAllChildren", 1, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SelectAllChildren(a0)
+		})},
+		{Name: "modify", Length: 0, Call: bind.Method(classSelection, "modify", 0, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			a0, err := bind.DefArg[string](c, 0, bind.DOMString, "")
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[string](c, 1, bind.DOMString, "")
+			if err != nil {
+				return js.Value{}, err
+			}
+			a2, err := bind.DefArg[string](c, 2, bind.DOMString, "")
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.Modify(a0, a1, a2)
+		})},
+		{Name: "deleteFromDocument", Length: 0, Call: bind.Method(classSelection, "deleteFromDocument", 0, bind.CEReactions, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			return js.Value{}, self.DeleteFromDocument()
+		})},
+		{Name: "containsNode", Length: 1, Call: bind.Method(classSelection, "containsNode", 1, 0, func(c *bind.Ctx, self api.Selection) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromNode)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[bool](c, 1, bind.Boolean, false)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.ContainsNode(a0, a1)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, r)
+		})},
+	}...)
 }

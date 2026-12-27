@@ -35,6 +35,8 @@ type Window struct {
 	pending   []*mutationObserver
 	slots     []*dom.Node
 	notifying bool
+	observers uint64 // how many there were
+	selection *selection
 
 	reactions reactions
 	registry  *registry
@@ -42,6 +44,7 @@ type Window struct {
 	location  *location
 	history   *history
 	navigator *navigator
+	screen    *screen
 	perf      *performance
 	local     *storage
 	session   *storage
@@ -79,6 +82,7 @@ func newWindow(p *Page) *Window {
 	w.location = &location{w}
 	w.history = &history{w: w}
 	w.navigator = &navigator{w}
+	w.screen = &screen{}
 	w.perf = &performance{}
 	w.perf.init(w, w.perf)
 	w.local, w.session = &storage{w: w}, &storage{w: w}
@@ -90,6 +94,12 @@ func (w *Window) TraceJS(t idl.Trace) {
 	w.target.TraceJS(t)
 	if w.doc != nil {
 		w.doc.n.TraceTo(t)
+	}
+	for _, v := range []any{w.location, w.history, w.navigator, w.perf, w.registry, w.local, w.session, w.screen} {
+		t.Keep(v)
+	}
+	if w.selection != nil {
+		t.Keep(w.selection)
 	}
 }
 

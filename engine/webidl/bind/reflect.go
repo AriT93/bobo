@@ -93,7 +93,7 @@ func (r *Reflected) get(c *Ctx, self Reflector) (js.Value, error) {
 	case ReflectLong, ReflectULong, ReflectDouble:
 		return js.Number(r.number(s, ok)), nil
 	case ReflectURL:
-		if s = js.USVString(s); ok && s != "" {
+		if s = js.USVString(s); ok {
 			s = self.ReflectURL(s)
 		}
 	case ReflectEnum:
@@ -135,7 +135,7 @@ func (r *Reflected) number(s string, ok bool) float64 {
 		n = ParseFloat(s)
 	} else if ok {
 		n = ParseInteger(s)
-		if n > math.MaxInt32 || n < math.MinInt32 || n < 0 && (r.Kind == ReflectULong || r.Limit != NoLimit) {
+		if n > math.MaxInt32 && r.Min == r.Max || n < math.MinInt32 || n < 0 && (r.Kind == ReflectULong || r.Limit != NoLimit) {
 			n = math.NaN()
 		}
 	}

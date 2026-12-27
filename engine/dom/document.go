@@ -9,7 +9,8 @@ import (
 // Info is what a document has besides its tree.
 type Info struct {
 	URL, ContentType, Encoding string
-	XML                        bool // not an HTML document
+	Base                       string // of a copy, where the URL is not
+	XML                        bool   // not an HTML document
 	// Host is the binding of the document. New nodes find it here.
 	Host any
 	// View gets the events of the document after it, except load.
@@ -24,6 +25,9 @@ type Info struct {
 // Hooks connect a host to the changes of a document. Nil functions are not
 // called.
 type Hooks struct {
+	// Moved gets the watched elements that MoveBefore moved, instead of the next
+	// ones.
+	Moved func([]*Node)
 	// Watch picks the elements that the next two get.
 	Watch func(*Node) bool
 	// Connected gets watched elements after an insertion, in tree order and
@@ -119,13 +123,18 @@ func connect(parent *Node, roots []*Node, add bool) {
 			if inDocument && top {
 				n.register(add)
 			}
-			if h.Watch != nil && h.Watch(n) {
+			if (add || !d.moving) && h.Watch != nil && h.Watch(n) {
 				watched = append(watched, n)
 			}
 		})
 	}
 	switch {
 	case len(watched) == 0:
+	case d.moving:
+		d.moving = false // scripts can run now
+		if h.Moved != nil {
+			h.Moved(watched)
+		}
 	case add && h.Connected != nil:
 		h.Connected(watched)
 	case !add && h.Disconnected != nil:

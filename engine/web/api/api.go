@@ -325,6 +325,8 @@ type Document interface {
 	Images() HTMLCollection
 	// Embeds must return the same object each time.
 	Embeds() HTMLCollection
+	// Plugins must return the same object each time.
+	Plugins() HTMLCollection
 	// Links must return the same object each time.
 	Links() HTMLCollection
 	// Forms must return the same object each time.
@@ -400,10 +402,12 @@ type Document interface {
 	HasFocus() (bool, error)
 	Clear() error
 	ElementFromPoint(x float64, y float64) (Element, error)
+	GetSelection() (Selection, error)
 	GetElementById(elementId string) (Element, error)
 	Prepend(nodes ...any) error
 	Append(nodes ...any) error
 	ReplaceChildren(nodes ...any) error
+	MoveBefore(node Node, child Node) error
 	QuerySelector(selectors string) (Element, error)
 	// QuerySelectorAll returns a new object each time.
 	QuerySelectorAll(selectors string) (NodeList, error)
@@ -472,6 +476,7 @@ type DocumentFragment interface {
 	Prepend(nodes ...any) error
 	Append(nodes ...any) error
 	ReplaceChildren(nodes ...any) error
+	MoveBefore(node Node, child Node) error
 	QuerySelector(selectors string) (Element, error)
 	// QuerySelectorAll returns a new object each time.
 	QuerySelectorAll(selectors string) (NodeList, error)
@@ -597,6 +602,7 @@ type Element interface {
 	Prepend(nodes ...any) error
 	Append(nodes ...any) error
 	ReplaceChildren(nodes ...any) error
+	MoveBefore(node Node, child Node) error
 	QuerySelector(selectors string) (Element, error)
 	// QuerySelectorAll returns a new object each time.
 	QuerySelectorAll(selectors string) (NodeList, error)
@@ -946,6 +952,10 @@ type HTMLElement interface {
 	SetTranslate(value bool) error
 	Hidden() any
 	SetHidden(value any) error
+	InnerText() string
+	SetInnerText(value string) error
+	OuterText() string
+	SetOuterText(value string) error
 	Draggable() bool
 	SetDraggable(value bool) error
 	Spellcheck() bool
@@ -1656,8 +1666,6 @@ type HTMLScriptElement interface {
 	SetSrc(value string) error
 	Async() bool
 	SetAsync(value bool) error
-	InnerText() string
-	SetInnerText(value string) error
 	Text() string
 	SetText(value string) error
 }
@@ -1815,6 +1823,7 @@ type Window interface {
 	ScrollBy(options idl.Optional[idl.Any], y idl.Optional[idl.Any]) error
 	RequestIdleCallback(callback IdleRequestCallback, options idl.Optional[idl.Any]) (uint32, error)
 	CancelIdleCallback(handle uint32) error
+	GetSelection() (Selection, error)
 	ReportError(e idl.Any) error
 	Btoa(data string) (string, error)
 	Atob(data string) (string, error)
@@ -2666,4 +2675,34 @@ type ResizeObserver interface {
 // ResizeObserverStatics has the constructors and static members of ResizeObserver.
 type ResizeObserverStatics interface {
 	New(callback idl.Any) (ResizeObserver, error)
+}
+
+// Selection is an interface.
+type Selection interface {
+	idl.Object
+	// String is the stringifier.
+	String() string
+	AnchorNode() Node
+	AnchorOffset() uint32
+	FocusNode() Node
+	FocusOffset() uint32
+	IsCollapsed() bool
+	RangeCount() uint32
+	Type() string
+	Direction() string
+	GetRangeAt(index uint32) (Range, error)
+	AddRange(range_ Range) error
+	RemoveRange(range_ Range) error
+	RemoveAllRanges() error
+	Empty() error
+	Collapse(node Node, offset uint32) error
+	SetPosition(node Node, offset uint32) error
+	CollapseToStart() error
+	CollapseToEnd() error
+	Extend(node Node, offset uint32) error
+	SetBaseAndExtent(anchorNode Node, anchorOffset uint32, focusNode Node, focusOffset uint32) error
+	SelectAllChildren(node Node) error
+	Modify(alter string, direction string, granularity string) error
+	DeleteFromDocument() error
+	ContainsNode(node Node, allowPartialContainment bool) (bool, error)
 }

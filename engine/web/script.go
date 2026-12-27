@@ -41,19 +41,16 @@ func isScript(n *dom.Node) bool {
 // scriptType is "classic", "module", "importmap" or empty for data.
 func scriptType(n *dom.Node) string {
 	t, ok := n.GetAttributeNS("", "type")
-	if lang := getAttr(n, "language"); !ok && lang != "" {
-		t = "text/" + lang
-	}
-	if ok && t == "" {
+	lang := getAttr(n, "language")
+	switch {
+	case lower(t) == "module", lower(t) == "importmap":
+		return lower(t)
+	case ok && t == "", !ok && (lang == "" || n.NamespaceURI == dom.SVG):
 		return "classic"
-	}
-	switch t = lower(strings.Trim(t, "\t\n\f\r ")); t {
-	case "":
-		if !ok {
-			return "classic"
-		}
-	case "module", "importmap":
-		return t
+	case ok:
+		t = lower(strings.Trim(t, "\t\n\f\r "))
+	default:
+		t = "text/" + lower(lang)
 	}
 	if javascript[t] {
 		return "classic"
@@ -328,6 +325,7 @@ type module struct {
 	done   bool
 	m      *js.Module // nil if the engine loaded it itself
 	err    error      // why it cannot run
+	thrown *js.Ref    // the value of err, which outlives the task
 	lost   bool       // it could not be fetched
 	deps   []*module
 	bad    error // an import that cannot be resolved
@@ -370,7 +368,7 @@ func (m *modules) start(s *script, r Request, text string, done func(ok bool)) {
 			waiting--
 			lost = lost || v.lost
 			if s.root.err == nil {
-				s.root.err = v.err
+				s.root.err, s.root.thrown = v.err, v.thrown
 			}
 			for _, d := range v.deps {
 				if !seen[d] {
@@ -456,6 +454,12 @@ func (m *modules) compiled(v *module, kind, src string, r Request) {
 		meta = b.Href()
 	}
 	v.m, v.err = m.w.rl.CompileModule(v.url, meta, kind, src)
+	var x *js.Exception
+	if errors.As(v.err, &x) {
+		if v.thrown, v.err = m.w.rt.NewRef(nil, x.Value); v.err == nil {
+			v.err = errors.New(x.Error())
+		}
+	}
 	if v.err == nil {
 		for _, i := range v.m.Imports {
 			u, err := m.resolve(i.Specifier, v.url)
@@ -472,9 +476,19 @@ func (m *modules) compiled(v *module, kind, src string, r Request) {
 	m.finish(v)
 }
 
+// failure is why a module cannot run, for use in this task.
+func (w *Window) failure(v *module) error {
+	if v.thrown != nil {
+		if x, ok := v.thrown.Value(); ok {
+			return w.rl.NewException(x)
+		}
+	}
+	return v.err
+}
+
 // evaluate runs a module script.
 func (w *Window) evaluate(s *script) {
-	err := s.root.err
+	err := w.failure(s.root)
 	if err == nil {
 		err = w.rt.Scope(func() error {
 			if s.root.m == nil {
@@ -503,7 +517,7 @@ func (l loader) Load(_ *js.Realm, u, kind string) (string, error) {
 	v := m.all[u]
 	if v != nil && v.done {
 		if v.err != nil {
-			return "", v.err
+			return "", l.w.failure(v)
 		}
 		return "", js.TypeErrorf("the module %s could not be loaded", u)
 	}

@@ -136,6 +136,7 @@ type Node struct {
 	// Set on a document once it has had such a thing, so that trees without
 	// them are not searched on every change.
 	hasRanges, hasIterators, hasObservers bool
+	moving                                bool // see MoveBefore
 	attrCache                             *attrCache
 	treeRoot                              weak.Pointer[Node]
 	rootVersion, treeVersion              uint64
@@ -352,6 +353,31 @@ func (n *Node) invalidate() {
 
 func (n *Node) AppendChild(child *Node) error          { return n.InsertBefore(child, nil) }
 func (n *Node) InsertBefore(child, before *Node) error { return n.insert(child, before, false) }
+
+// MoveBefore moves a node within its tree without taking it out in between:
+// hooks hear of a move only.
+func (n *Node) MoveBefore(child, before *Node) error {
+	if child == nil || child.Type != ElementNode && !child.characterData() ||
+		child.Root() != n.Root() && child.shadowRoot() != n.shadowRoot() {
+		return HierarchyRequestError
+	}
+	d := n.Document()
+	if d != nil {
+		d.moving = true
+		defer func() { d.moving = false }()
+	}
+	return n.insert(child, before, false)
+}
+
+// shadowRoot is the root past all shadow roots.
+func (n *Node) shadowRoot() *Node {
+	r := n.Root()
+	for r.Type == ShadowRootNode && r.Host != nil {
+		r = r.Host.Root()
+	}
+	return r
+}
+
 func (n *Node) ReplaceChild(child, old *Node) error {
 	if old == nil {
 		return NotFoundError
@@ -379,7 +405,7 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 	}
 	var nodes []*Node
 	switch child.Type {
-	case DocumentFragmentNode:
+	case DocumentFragmentNode, ShadowRootNode:
 		for c := child.FirstChild; c != nil; c = c.NextSibling {
 			nodes = append(nodes, c)
 		}
@@ -437,7 +463,7 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 			before = child.NextSibling
 		}
 	}
-	if child.Type == DocumentFragmentNode {
+	if child.Type == DocumentFragmentNode || child.Type == ShadowRootNode {
 		for _, c := range nodes {
 			child.unlink(c)
 		}
@@ -549,10 +575,6 @@ func (n *Node) AdoptNode(c *Node) error {
 	if c.Type == ShadowRootNode {
 		return HierarchyRequestError
 	}
-	// The contents of a template stay with it.
-	if c.Type == DocumentFragmentNode && c.Host != nil {
-		return nil
-	}
 	if c.OwnerElement != nil {
 		c.OwnerElement.RemoveAttributeNS(c.NamespaceURI, c.Data)
 	}
@@ -604,7 +626,7 @@ func (n *Node) CloneNode(deep bool) (*Node, error) {
 	}
 	root := clone(n, n.OwnerDocument)
 	if i := n.Info; i != nil {
-		root.Info = &Info{URL: i.URL, ContentType: i.ContentType, Encoding: i.Encoding, XML: i.XML}
+		root.Info = &Info{URL: i.URL, Base: i.Base, ContentType: i.ContentType, Encoding: i.Encoding, XML: i.XML}
 	}
 	type job struct {
 		src, dst *Node
@@ -690,7 +712,9 @@ func (n *Node) ReplaceAll(c *Node) error {
 				c.queue(MutationRecord{Type: ChildList, Removed: added})
 			}
 		} else {
-			c.Remove()
+			if c.Parent != n { // else it is one of those that go
+				c.Remove()
+			}
 			added = []*Node{c}
 		}
 	}
@@ -789,7 +813,9 @@ func (n *Node) Normalize() {
 		}
 		if c.NextSibling != nil && c.NextSibling.Type == TextNode {
 			offset := c.Length()
-			c.ReplaceData(offset, 0, b.String())
+			if b.Len() > 0 {
+				c.ReplaceData(offset, 0, b.String())
+			}
 			for v := c.NextSibling; v != nil && v.Type == TextNode; v = c.NextSibling {
 				v.mergeInto(c, offset)
 				offset += v.Length()

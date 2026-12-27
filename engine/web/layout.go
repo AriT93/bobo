@@ -100,7 +100,7 @@ func (*screen) Height() int32      { return viewHeight }
 func (*screen) ColorDepth() uint32 { return 24 }
 func (*screen) PixelDepth() uint32 { return 24 }
 
-func (w *Window) Screen() api.Screen              { return &screen{} }
+func (w *Window) Screen() api.Screen              { return w.screen }
 func (w *Window) InnerWidth() int32               { return viewWidth }
 func (w *Window) InnerHeight() int32              { return viewHeight }
 func (w *Window) OuterWidth() int32               { return viewWidth }

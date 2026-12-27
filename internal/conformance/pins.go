@@ -29,6 +29,15 @@ var (
 		Commit: wptCommit,
 		Paths:  []string{"wasm/jsapi"},
 	}
+	// WPTPages is the tests that load as a page, with what they include.
+	WPTPages = Source{
+		Name:   "wpt-dom",
+		URL:    wptURL,
+		Commit: wptCommit,
+		Paths: []string{"dom", "html/dom", "html/syntax", "html/semantics/scripting-1", "html/webappapis",
+			"interfaces", "resources", "common", "html/resources", "domparsing", "custom-elements", "shadow-dom",
+			"html/infrastructure/urls", "webidl/ecmascript-binding"},
+	}
 	Test262 = Source{
 		Name:   "test262",
 		URL:    "https://github.com/tc39/test262.git",

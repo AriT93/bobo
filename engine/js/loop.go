@@ -293,8 +293,8 @@ func (l *Loop) Step(ctx context.Context) (bool, error) {
 	if errors.Is(err, ErrBusy) || errors.Is(err, ErrClosed) || errors.Is(err, ErrBroken) {
 		return true, err
 	}
-	if err != nil {
-		l.rt.report(nil, err)
+	if err != nil { // a wrong use of this package; the handler may need Do
+		l.rt.Do(ctx, func() error { l.rt.report(nil, err); return nil })
 	}
 	return true, nil
 }

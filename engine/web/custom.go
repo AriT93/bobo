@@ -96,7 +96,7 @@ func (r *registry) lookup(n *dom.Node, is string) *definition {
 	return nil
 }
 
-var callbackNames = []string{"connectedCallback", "disconnectedCallback", "adoptedCallback", "attributeChangedCallback"}
+var callbackNames = []string{"connectedCallback", "disconnectedCallback", "connectedMoveCallback", "adoptedCallback", "attributeChangedCallback"}
 
 func (r *registry) Define(name string, ctor api.CustomElementConstructor, o api.ElementDefinitionOptions) error {
 	w, rl := r.w, r.w.rl

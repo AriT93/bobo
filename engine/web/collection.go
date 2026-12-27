@@ -155,8 +155,9 @@ func (l *tokenList) Replace(old, s string) (bool, error) {
 // supported are the tokens that this engine knows, for the attributes that
 // define some.
 var supported = map[string][]string{
-	"rel":     {"noreferrer", "noopener", "opener", "stylesheet", "modulepreload", "preload", "icon"},
-	"sandbox": {"allow-forms", "allow-same-origin", "allow-scripts"},
+	"blocking": {"render"},
+	"rel":      {"noreferrer", "noopener", "opener", "stylesheet", "modulepreload", "preload", "icon"},
+	"sandbox":  {"allow-forms", "allow-same-origin", "allow-scripts"},
 }
 
 func (l *tokenList) Supports(s string) (bool, error) {

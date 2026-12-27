@@ -3,9 +3,10 @@
 // scripts, on engine/dom and engine/html. README.md has the design.
 package web
 
-//go:generate go run ../webidl/webidlgen -package binding -o binding/binding.go -types github.com/AriT93/bobo/engine/web/api -types-o api/api.go idl/dom.idl idl/html.idl idl/uievents.idl idl/other.idl idl/layout.idl
+//go:generate go run ../webidl/webidlgen -package binding -o binding/binding.go -types github.com/AriT93/bobo/engine/web/api -types-o api/api.go idl/dom.idl idl/html.idl idl/uievents.idl idl/other.idl idl/layout.idl idl/selection.idl
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -247,12 +248,9 @@ func position(stack string) (file string, line, col uint32) {
 
 // base is the document base URL.
 func (w *Window) base(d *dom.Document) *url.URL {
-	fallback, err := url.Parse(d.Info.URL, nil)
+	fallback, err := url.Parse(cmp.Or(d.Info.Base, d.Info.URL), nil)
 	if err != nil {
 		fallback, _ = url.Parse("about:blank", nil)
-	}
-	if fallback.Href() == "about:blank" && w.doc != nil && d != w.doc.n {
-		fallback = w.base(w.doc.n)
 	}
 	if b := w.baseElement(d); b != nil {
 		href, _ := b.GetAttributeNS("", "href")

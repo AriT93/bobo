@@ -12,7 +12,18 @@ import (
 
 func main() {
 	adapter := flag.String("url-adapter", "", "run only the URL adapter `name` (default: all)")
+	only := flag.Bool("pages", false, "run only the tests that load as a page")
 	conformance.Main("go run ./internal/tools/conformance -update", func(o conformance.Options) ([]conformance.Report, error) {
+		pages := func() ([]conformance.Report, error) {
+			dir, err := conformance.WPTPages.Fetch(o.Cache)
+			if err != nil {
+				return nil, err
+			}
+			return wpt.Pages(dir, o.Filter)
+		}
+		if *only {
+			return pages()
+		}
 		dir, err := conformance.WPT.Fetch(o.Cache)
 		if err != nil {
 			return nil, err
@@ -35,6 +46,10 @@ func main() {
 			return nil, err
 		}
 		wasmReport, err := wpt.WebAssembly(wasmDir, o.Filter)
-		return append(reports, wasmReport), err
+		if err != nil {
+			return nil, err
+		}
+		pageReports, err := pages()
+		return append(append(reports, wasmReport), pageReports...), err
 	})
 }

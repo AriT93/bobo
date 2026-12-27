@@ -117,8 +117,8 @@ func TestClone(t *testing.T) {
 	if err != nil || imported.OwnerDocument != other || imported.Shadow.FirstChild.OwnerDocument != other || host.OwnerDocument != doc {
 		t.Error("import", err)
 	}
-	if err := other.AdoptNode(template.Content); err != nil || template.Content.OwnerDocument != doc {
-		t.Error("template contents were adopted alone", err)
+	if err := other.AdoptNode(template.Content); err != nil || template.Content.OwnerDocument != other {
+		t.Error("template contents were not adopted", err)
 	}
 }
 
