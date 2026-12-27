@@ -137,6 +137,21 @@ func code(err error) string {
 	return fmt.Sprint(err)
 }
 
+// told waits until n pages were reported as gone. That comes just after their
+// Done.
+func (r *recorder) told(n int) bool {
+	for range 1000 {
+		r.mu.Lock()
+		got := len(r.gone)
+		r.mu.Unlock()
+		if got >= n {
+			return got == n
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return false
+}
+
 // gone waits for the end of a page.
 func gone(t *testing.T, p *Page, wanted string) {
 	t.Helper()

@@ -5,6 +5,7 @@ package broker
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"runtime"
 	"strings"
 	"testing"
@@ -60,4 +61,35 @@ func TestHostileOrphans(t *testing.T) {
 	cmd.Process.Kill()
 	cmd.Wait()
 	waitGone(t, pids)
+}
+
+// startVictim returns the broker and its pages.
+func startVictim(t *testing.T, mode string) (*exec.Cmd, []int) {
+	t.Helper()
+	cmd := exec.Command(self(), "victim", mode, fmt.Sprint(sandboxed() != nil))
+	out, err := cmd.StdoutPipe()
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	var pids []int
+	for {
+		var line string
+		if _, err := fmt.Fscanln(out, &line); err != nil {
+			t.Fatal(err)
+		}
+		if line == "ready" {
+			break
+		}
+		var pid int
+		if _, err := fmt.Sscan(line, &pid); err != nil {
+			t.Fatal(line)
+		}
+		pids = append(pids, pid)
+	}
+	time.Sleep(200 * time.Millisecond) // for the loops to run
+	return cmd, pids
 }
