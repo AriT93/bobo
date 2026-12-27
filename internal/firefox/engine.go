@@ -86,7 +86,7 @@ func open(opts engine.Options) (engine.Session, error) {
 		h.Close()
 		return nil, err
 	}
-	return t, nil
+	return t.sessionView(), nil
 }
 
 func launch(opts engine.Options) (*host, error) {
@@ -141,7 +141,7 @@ func (h *host) NewSession(opts engine.Options) (engine.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return t, nil
+	return t.sessionView(), nil
 }
 
 // A group owns one Firefox container. Tabs in that group share cookies
@@ -277,7 +277,7 @@ func (t *tab) NewTab(id uint64) (engine.Session, error) {
 		return nil, err
 	}
 	child.layout.Store(t.layout.Load())
-	return child, nil
+	return child.sessionView(), nil
 }
 
 func (t *tab) Close() {

@@ -221,7 +221,9 @@ func TestDocumentAccess(t *testing.T) {
 	t.Run("DNS aliases", func(t *testing.T) {
 		hits.Store(0)
 		loadTest(t, root, public+"/dns")
-		q := root.(*tab).Listen(64, bidi.FetchError, bidi.ResponseStarted)
+		q := root.(interface {
+			Listen(int, ...string) *bidi.Queue
+		}).Listen(64, bidi.FetchError, bidi.ResponseStarted)
 		defer q.Close()
 		clickProbe(t, root)
 		pending := map[string]bool{"/fetch": true, "/image": true, "/iframe": true, "/ws": true}
