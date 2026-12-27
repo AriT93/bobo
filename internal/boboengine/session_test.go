@@ -1,0 +1,103 @@
+package boboengine
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/AriT93/bobo/internal/engine"
+)
+
+func TestSession(t *testing.T) {
+	path := helper(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		switch r.URL.Path {
+		case "/":
+			http.SetCookie(w, &http.Cookie{Name: "saved", Value: "yes", MaxAge: 600})
+			w.Write([]byte(`<form method="post" action="/send"><input name="q"><button>Send</button></form><script>document.title=navigator.userAgent</script>`))
+		case "/send":
+			if r.FormValue("q") != "hello" || r.UserAgent() != "test agent" {
+				t.Error("wrong form or agent")
+			}
+			w.Write([]byte("<title>sent</title>"))
+		case "/text":
+			w.Header().Set("Content-Type", "text/plain")
+			w.Write([]byte("hello <world>"))
+		case "/cookie":
+			w.Write([]byte("<title>" + r.Header.Get("Cookie") + "</title>"))
+		}
+	}))
+	defer server.Close()
+	opts := engine.Options{ExecPath: path, NoSandbox: os.Getenv("BOBO_TEST_REQUIRE_SANDBOX") != "1", UserAgent: "test agent", ProfileDir: t.TempDir()}
+	start := func() *Session {
+		s, err := open("test", opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(s.Close)
+		return s
+	}
+	ctx := t.Context()
+	load := func(s engine.Session, path string) *engine.Page {
+		p, err := s.LoadWaitFor(ctx, server.URL+path, 30*time.Second, 0, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	s := start()
+	if p := load(s, "/"); p.Title != "test agent" {
+		t.Fatal(p.Title)
+	}
+	fields, err := s.FormFields(ctx)
+	if err != nil || len(fields) != 2 {
+		t.Fatal(fields, err)
+	}
+	if err = s.FillField(ctx, fields[0].Origin, fields[0], "hello"); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Activate(ctx, fields[1], nil); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.Snapshot(ctx, 30*time.Second, 0)
+	if err != nil || p.Title != "sent" {
+		t.Fatal(p, err)
+	}
+	tab, err := s.NewTab(2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := load(tab, "/cookie"); p.Title != "saved=yes" {
+		t.Fatal(p.Title)
+	}
+	tab.Close()
+	if p := load(s, "/text"); !strings.Contains(p.HTML, "&lt;world&gt;") {
+		t.Fatal(p.HTML)
+	}
+	s.Close()
+	host, err := Backend().Start(engine.Options{Version: "test", ExecPath: path, NoSandbox: opts.NoSandbox})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer host.Close()
+	for _, want := range []string{"saved=yes", ""} {
+		session, err := host.NewSession(engine.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want != "" {
+			load(session, "/")
+		}
+		if p := load(session, "/cookie"); p.Title != want {
+			t.Fatal(p.Title)
+		}
+		session.Close()
+	}
+	if p := load(start(), "/cookie"); p.Title != "saved=yes" {
+		t.Fatal(p.Title)
+	}
+}

@@ -205,7 +205,11 @@ func (p *page) Navigate(n web.Navigation) {
 		return
 	}
 	if p.allowed() {
-		p.conn.Emit(ipc.Navigate, ipc.Navigation{URL: n.URL, Method: n.Method, Body: n.Body, Replace: n.Replace})
+		msg := ipc.Navigation{URL: n.URL, Method: n.Method, Body: n.Body, Replace: n.Replace}
+		if n.Method == "POST" {
+			msg.ContentType = "application/x-www-form-urlencoded"
+		}
+		p.conn.Emit(ipc.Navigate, msg)
 	}
 }
 

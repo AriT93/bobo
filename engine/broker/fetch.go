@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +16,8 @@ import (
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/url"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/httpengine"
 )
 
 // maxReplay is the size of a request body that can be sent again after a
@@ -22,7 +26,7 @@ const maxReplay = 1 << 20
 
 // load gets the head of the document and records what later requests depend on.
 // The body arrives until the page ends.
-func (p *Page) load(ctx context.Context, u *url.URL) error {
+func (p *Page) load(ctx context.Context, u *url.URL, source *Page, n ipc.Navigation) error {
 	p.content = ipc.LoadParams{URL: u.Href(), ContentType: "text/html"}
 	p.url = u
 	switch u.Protocol() {
@@ -33,19 +37,62 @@ func (p *Page) load(ctx context.Context, u *url.URL) error {
 		return &ipc.Error{Code: ipc.CodeBadURL, Message: "only http, https and about pages"}
 	}
 	stop := context.AfterFunc(ctx, p.cancel)
-	r, err := p.b.config.Client.Do(p.ctx, fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true})
-	stop()
+	p.tab, _ = ctx.Value(tabKey{}).(uint64)
+	ctx = context.WithValue(p.ctx, tabKey{}, ctx.Value(tabKey{}))
+	req := fetch.Request{URL: u, Mode: fetch.Navigate, Destination: "document", GuardRedirects: true,
+		Header: http.Header{"Accept": {"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}}}
+	if source != nil {
+		req.Origin = source.origin
+		req.InitiatorAddressSpace = source.space
+		req.Referrer = source.url
+		req.ReferrerPolicy = source.policy
+		req.TopLevelSite = fetch.Site(u)
+		req.CrossSite = fetch.Site(source.url) != req.TopLevelSite
+		req.Method = n.Method
+		if n.Method == "POST" {
+			req.Header.Set("Content-Type", n.ContentType)
+			req.Body = strings.NewReader(n.Body)
+			req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(n.Body)), nil }
+		}
+	}
+	r, err := p.b.config.Client.Do(ctx, req)
+	defer stop()
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		return err
 	}
+	p.policy = fetch.ParseReferrerPolicy(r.Header.Values("Referrer-Policy"))
 	p.body, p.status = r.Body, r.Status
 	p.url, p.origin, p.space = r.URL, r.URL.Origin(), r.AddressSpace
 	p.content = ipc.LoadParams{URL: p.url.Href(), ContentType: r.Header.Get("Content-Type")}
+	p.content.Referrer = req.Referer(r.URL)
 	if len(p.content.ContentType) > maxField {
 		p.content.ContentType = ""
+	}
+	if p.b.config.capture {
+		p.headers = httpengine.SafeHeaders(r.Header)
+		p.noStore = httpengine.NoStore(r.Header)
+		media, _, _ := mime.ParseMediaType(p.content.ContentType)
+		kind := docs.Detect(p.URL(), media)
+		p.static = kind != docs.HTML || media != "" && media != "text/html" && media != "application/xhtml+xml"
+		defer r.Body.Close()
+		limit := int64(32 << 20)
+		if p.static {
+			limit = max(limit, docs.MaxSize(kind))
+		}
+		p.source, err = io.ReadAll(io.LimitReader(r.Body, limit+1))
+		if int64(len(p.source)) > limit {
+			return &ipc.Error{Code: ipc.CodeTooLarge, Message: "the document is too large"}
+		}
+		if err != nil {
+			return err
+		}
+		if p.static {
+			return nil
+		}
+		p.body = io.NopCloser(bytes.NewReader(p.source))
 	}
 	size := 0
 	for _, v := range r.Header.Values("Content-Security-Policy") {
@@ -220,8 +267,14 @@ func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader
 			r.Body = io.MultiReader(bytes.NewReader(start), body)
 		}
 	}
+	// The page may use the login that the user gave for its document.
+	ctx = context.WithValue(context.WithValue(ctx, tabKey{}, p.tab), quietKey{}, p.origin)
 	res, err := p.b.config.Client.Do(ctx, r)
 	if err != nil {
+		var local *fetch.LocalError
+		if errors.As(err, &local) && p.b.config.OnLocal != nil {
+			p.b.config.OnLocal(p, local.Origin)
+		}
 		if errors.Is(err, fetch.ErrRequest) {
 			return nil, nil, errRequest
 		}

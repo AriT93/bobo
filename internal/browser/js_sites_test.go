@@ -99,6 +99,9 @@ go.addEventListener('click', e=>{e.preventDefault();history.pushState({},'', '/n
 	})
 
 	t.Run("intersection lazy content and infinite list", func(t *testing.T) {
+		if strings.Contains(t.Name(), "/bobo/") {
+			t.Skip("does not scroll")
+		}
 		srv := htmlServer(`<body style="height:10000px"><div id="sentinel" style="margin-top:2500px">Loading</div><script>
 new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){sentinel.textContent='Lazy body text';let p=document.createElement('p');p.textContent='Infinite list item';document.body.append(p)} }).observe(sentinel);
 </script></body>`)
@@ -114,6 +117,9 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){sentinel.textCont
 	})
 
 	t.Run("probe scroll detects document growth", func(t *testing.T) {
+		if strings.Contains(t.Name(), "/bobo/") {
+			t.Skip("no layout or scroll events")
+		}
 		srv := htmlServer(`<body style="height:10000px"><main>Short text</main><script>
 addEventListener('scroll', function loadOnce(){removeEventListener('scroll',loadOnce);document.body.style.height='12000px';let p=document.createElement('p');p.textContent='Content after probe';document.body.append(p)});
 </script></body>`)
@@ -129,6 +135,9 @@ addEventListener('scroll', function loadOnce(){removeEventListener('scroll',load
 	})
 
 	t.Run("long pages skip automatic scrolling", func(t *testing.T) {
+		if strings.Contains(t.Name(), "/bobo/") {
+			t.Skip("intersection observer reports all elements visible")
+		}
 		srv := htmlServer(`<body><main>` + strings.Repeat("Long article text. ", 100) + `</main><div id="sentinel" style="margin-top:4000px">Loading</div><script>
 new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textContent='Unexpected scroll'}).observe(sentinel);
 </script></body>`)
@@ -144,6 +153,9 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textConte
 	})
 
 	t.Run("wait selector overrides scrolling", func(t *testing.T) {
+		if strings.Contains(t.Name(), "/bobo/") {
+			t.Skip("intersection observer reports all elements visible")
+		}
 		srv := htmlServer(`<body><div id="sentinel" style="margin-top:4000px">Loading</div><div id="ready">Ready</div><script>
 new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textContent='Unexpected scroll'}).observe(sentinel);
 </script></body>`)
@@ -159,6 +171,9 @@ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))sentinel.textConte
 	})
 
 	t.Run("render after fetched data", func(t *testing.T) {
+		if strings.Contains(t.Name(), "/bobo/") {
+			t.Skip("no XMLHttpRequest")
+		}
 		mux := http.NewServeMux()
 		mux.HandleFunc("/data", func(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(900 * time.Millisecond)

@@ -58,7 +58,7 @@ const Fill = `((origin, doc, sel, text) => {
   el.select();
   // execCommand fires real beforeinput/input events, so framework
   // listeners (React, Vue, ...) see the edit; it replaces the selection.
-  const ok = text === "" ? document.execCommand("delete") : document.execCommand("insertText", false, text);
+  const ok = typeof document.execCommand === "function" && (text === "" ? document.execCommand("delete") : document.execCommand("insertText", false, text));
   if (!ok) {
     const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value").set.call(el, text);
@@ -126,6 +126,11 @@ const ListFields = `(() => {
   return JSON.stringify(out);
 })()`
 
+// FieldsWithToken is ListFields for a document that the caller names.
+func FieldsWithToken(token string) string {
+	return `(() => { if (!window.__boboDoc) Object.defineProperty(window,"__boboDoc",{value:` + jsString(token) + `});return ` + ListFields + `})()`
+}
+
 // textHashJS hashes the visible text so a change can be seen without
 // copying the text out of the page.
 const textHashJS = `(() => {
@@ -153,9 +158,7 @@ const SettleState = `(() => {
  };
 })()`
 
-const Capture = `(() => {
- const fields = JSON.parse(` + ListFields + `);
- const root = document.documentElement;
+const copyFields = ` const root = document.documentElement;
  const clone = root ? root.cloneNode(true) : null;
  if (clone) {
    clone.querySelectorAll('input[type="password" i]').forEach(el => el.removeAttribute("value"));
@@ -169,6 +172,10 @@ const Capture = `(() => {
      else if (f.type === "textarea") { if (copy.textContent !== f.value) copy.textContent = f.value; }
      else if (!["password","submit","button","reset","image"].includes(f.type) && (copy.getAttribute("value") || "") !== f.value) copy.setAttribute("value", f.value);
    }
+ `
+
+const Capture = `(() => {
+ const fields = JSON.parse(` + ListFields + `);` + copyFields + `
    // Keep rendered anchor labels for pagination. innerText alone falls
    // back to textContent on elements with display:none.
    const anchors = root.querySelectorAll("a[href]");
@@ -321,3 +328,15 @@ const Scroll = `(() => {
  return true;
 })()`
 const ResetScroll = `scrollTo(0,0)`
+
+// CaptureControls copies live values only when a page has controls.
+func CaptureControls(token string) string {
+	return `(() => {
+ const fields = JSON.parse(` + FieldsWithToken(token) + `);
+ if (!fields.length) return "";
+ ` + copyFields + `
+ clone.querySelectorAll("script").forEach(el=>el.remove());
+ }
+ return JSON.stringify({Fields:fields,HTML:clone.outerHTML});
+ })()`
+}

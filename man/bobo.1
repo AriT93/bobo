@@ -697,6 +697,9 @@ For a recognized document offered as a download, bobo repeats the GET at
 the same URL. Single-use links can fail.
 http fetches and parses pages itself: it runs no JavaScript and needs no
 browser, and keeps its profile in $XDG_STATE_HOME/bobo/http\-profile.
+Experimental bobo needs the matching bobo-engine next to bobo or on PATH.
+It runs JavaScript in a sandbox and supports forms, tabs, HTTP authentication,
+cookie profiles and the warm server. It lacks popups, visible sign-in and SSO.
 Experimental lightpanda needs Lightpanda 1.0.11 on PATH. It starts a process
 per session with telemetry disabled and blocks loopback and private networks,
 even for addresses you type. It refuses HTTP credentials and keeps captures

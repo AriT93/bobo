@@ -1,14 +1,22 @@
 package broker
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
+	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/engine"
+	"github.com/AriT93/bobo/internal/httpengine"
+	"github.com/AriT93/bobo/internal/privatedir"
 )
 
 // server is the broker as bobo sees it.
@@ -16,12 +24,15 @@ type server struct {
 	b    *Broker
 	conn *ipc.Conn
 
-	mu    sync.Mutex
-	pages map[uint64]*Page // nil while a page opens
-	ids   map[*Page]uint64
-	wake  *sync.Cond
-	queue []event
-	ended bool
+	mu      sync.Mutex
+	pages   map[uint64]*Page // nil while a page opens
+	ids     map[*Page]uint64
+	wake    *sync.Cond
+	queue   []event
+	ended   bool
+	pending map[*Page]pendingNav
+	early   map[*Page]ipc.Navigation
+	next    uint64
 }
 
 type event struct {
@@ -32,28 +43,64 @@ type event struct {
 // Serve runs a broker for bobo on a pair of pipes until bobo closes them. Then
 // all pages end. The caller should exit after that, which closes out.
 func Serve(c Config, in io.ReadCloser, out io.Writer) error {
-	s := &server{pages: map[uint64]*Page{}, ids: map[*Page]uint64{}}
+	s := &server{early: map[*Page]ipc.Navigation{}, pending: map[*Page]pendingNav{}, pages: map[uint64]*Page{}, ids: map[*Page]uint64{}}
 	s.wake = sync.NewCond(&s.mu)
+	c.OnNavigate = func(p *Page, n ipc.Navigation) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if id, ok := s.ids[p]; ok {
+			s.navigate(p, id, n)
+		} else if p.Err() == nil {
+			s.early[p] = n
+		}
+	}
+	c.OnLocal = func(p *Page, origin string) {
+		s.push(p, func(id uint64) event { return event{ipc.PageLocal, ipc.LocalBlock{Tab: p.tab, Origin: origin}} })
+	}
 	c.OnConsole = func(p *Page, m ipc.ConsoleMessage) {
 		s.push(p, func(id uint64) event { return event{ipc.PageConsole, ipc.PageMessage{Page: id, ConsoleMessage: m}} })
 	}
 	c.OnGone = func(p *Page, err *PageError) {
+		s.mu.Lock()
+		delete(s.early, p)
+		s.mu.Unlock()
 		s.push(p, func(id uint64) event {
 			return event{ipc.PageGone, ipc.PageEnd{Page: id, Error: ipc.Error{Code: err.Code, Message: err.Error()}}}
 		})
 	}
-	var err error
+	s.conn = ipc.New(in, out, ipc.Options{Handler: s.handle, OnFail: func(error) { in.Close() }})
+	hello, err := s.conn.Handshake(ipc.Hello{Version: c.Version, Role: ipc.RoleBroker})
+	if err != nil {
+		return err
+	}
+	var opts ipc.BrokerOptions
+	if len(hello.Detail) > 0 {
+		if err := ipc.Decode(hello.Detail, &opts); err != nil {
+			return err
+		}
+	}
+	if c.Client == nil {
+		if opts.UserAgent == "" {
+			opts.UserAgent = engine.UserAgent
+		}
+		var jar *fetch.Jar
+		if opts.Profile != "" {
+			var unlock func()
+			jar, unlock, err = httpengine.OpenCookieProfile(opts.Profile, privatedir.BoboMarker)
+			if err != nil {
+				return err
+			}
+			defer unlock()
+		}
+		c.Client = fetch.New(fetch.Config{Jar: jar, MaxBody: docs.MaxSize(docs.PDF), UserAgent: opts.UserAgent, LocalAccess: opts.LocalAccess, AuthAttempts: 3, Authenticate: s.authenticate})
+	}
+	c.capture = true
 	if s.b, err = New(c); err != nil {
 		return err
 	}
 	defer s.b.Close()
-	// There is no write timeout, since the user may have stopped bobo with ^Z.
-	s.conn = ipc.New(in, out, ipc.Options{Handler: s.handle, OnFail: func(error) { in.Close() }})
-	if _, err := s.conn.Handshake(ipc.Hello{Version: c.Version, Role: ipc.RoleBroker}); err != nil {
-		return err
-	}
 	go s.send()
-	go s.conn.Serve() // it may go on waiting for input after a failure
+	go s.conn.Serve()
 	<-s.conn.Done()
 	err = s.conn.Err()
 	s.mu.Lock()
@@ -64,6 +111,20 @@ func Serve(c Config, in io.ReadCloser, out io.Writer) error {
 		return nil
 	}
 	return err
+}
+
+func (s *server) navigate(p *Page, id uint64, n ipc.Navigation) {
+	s.next++
+	m := ipc.PageNavigation{Page: id, ID: s.next, URL: n.URL, Method: n.Method}
+	s.pending[p] = pendingNav{m.ID, n}
+	for i, e := range s.queue {
+		if e.method == ipc.PageNavigate && e.params.(ipc.PageNavigation).Page == id {
+			s.queue[i].params = m
+			return
+		}
+	}
+	s.queue = append(s.queue, event{ipc.PageNavigate, m})
+	s.wake.Signal()
 }
 
 // push queues an event. When bobo does not read, console messages are lost,
@@ -79,7 +140,8 @@ func (s *server) push(p *Page, build func(id uint64) event) {
 	if e.method == ipc.PageGone {
 		delete(s.pages, id)
 		delete(s.ids, p)
-	} else if len(s.queue) >= 1000 {
+		delete(s.pending, p)
+	} else if e.method != ipc.PageNavigate && len(s.queue) >= 1000 {
 		return
 	}
 	s.queue = append(s.queue, e)
@@ -117,6 +179,70 @@ func (s *server) page(id uint64) (*Page, error) {
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage, body io.Reader) (any, io.ReadCloser, error) {
 	switch method {
+	case ipc.Ready:
+		return nil, nil, nil
+	case ipc.Grant:
+		var origin string
+		if err := ipc.Decode(params, &origin); err != nil {
+			return nil, nil, err
+		}
+		s.b.config.Client.Grant(origin)
+		return nil, nil, nil
+	case ipc.PagePending:
+		var a ipc.PageID
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		n := s.pending[s.pages[a.Page]]
+		return ipc.PageNavigation{Page: a.Page, ID: n.id, URL: n.nav.URL, Method: n.nav.Method}, nil, nil
+	case ipc.PageSource:
+		var a ipc.PageID
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		p, err := s.page(a.Page)
+		if err != nil {
+			return nil, nil, err
+		}
+		return nil, io.NopCloser(bytes.NewReader(p.source)), nil
+	case ipc.PageSettle:
+		var a ipc.PageSettleParams
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		p, err := s.page(a.Page)
+		if err != nil {
+			return nil, nil, err
+		}
+		if p.static {
+			return ipc.Settled{Loaded: true, Settled: true}, nil, nil
+		}
+		if a.Timeout > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, time.Duration(a.Timeout)*time.Millisecond)
+			defer cancel()
+		}
+		v, err := p.Settle(ctx, time.Duration(a.Quiet)*time.Millisecond)
+		return v, nil, asError(err)
+	case ipc.PageDocument:
+		var a ipc.PageDocumentParams
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		p, err := s.page(a.Page)
+		if err != nil {
+			return nil, nil, err
+		}
+		if p.static {
+			return nil, nil, &ipc.Error{Code: ipc.CodeMethod, Message: "static document"}
+		}
+		d, err := p.Document(ctx, a.Scripts)
+		if err != nil {
+			return nil, nil, asError(err)
+		}
+		return ipc.DocumentInfo{URL: d.URL, Title: d.Title, ContentType: d.ContentType}, io.NopCloser(strings.NewReader(d.HTML)), nil
 	case ipc.PageOpen:
 		var a ipc.PageOpenParams
 		if err := ipc.Decode(params, &a); err != nil {
@@ -132,6 +258,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		p, err := s.page(a.Page)
 		if err != nil {
 			return nil, nil, err
+		}
+		if p.static {
+			return nil, nil, &ipc.Error{Code: ipc.CodeMethod, Message: "static document"}
 		}
 		src, err := io.ReadAll(io.LimitReader(body, 17<<20)) // the process refuses more than 16
 		if err != nil {
@@ -157,6 +286,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		s.mu.Lock()
 		delete(s.pages, a.Page)
 		delete(s.ids, p)
+		delete(s.pending, p)
 		s.mu.Unlock()
 		return nil, nil, nil
 	}
@@ -173,10 +303,33 @@ func (s *server) open(ctx context.Context, a ipc.PageOpenParams) (*ipc.PageOpene
 	if used {
 		return nil, ipc.Violation("page number in use")
 	}
-	p, err := s.b.Open(ctx, a.URL)
+	var source *Page
+	var nav ipc.Navigation
+	if a.From != 0 || a.Navigation != 0 {
+		s.mu.Lock()
+		source = s.pages[a.From]
+		pending := s.pending[source]
+		if source == nil || pending.id != a.Navigation || pending.id == 0 {
+			delete(s.pages, a.Page)
+			s.mu.Unlock()
+			return nil, &ipc.Error{Code: ipc.CodeBadURL, Message: "navigation expired"}
+		}
+		delete(s.pending, source)
+		nav = pending.nav
+		s.mu.Unlock()
+	} else {
+		nav.URL = a.URL
+	}
+	p, err := s.b.open(context.WithValue(ctx, tabKey{}, a.Tab), source, nav)
+	var local *fetch.LocalError
+	if errors.As(err, &local) {
+		s.conn.Emit(ipc.PageLocal, ipc.LocalBlock{Tab: a.Tab, Origin: local.Origin})
+		err = fmt.Errorf("blocked: %s may not reach this computer or the local network", local.Origin)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err == nil {
+		defer delete(s.early, p)
 		err = p.Err() // it may have gone before we could tell its number
 	}
 	if err != nil {
@@ -184,7 +337,11 @@ func (s *server) open(ctx context.Context, a ipc.PageOpenParams) (*ipc.PageOpene
 		return nil, err
 	}
 	s.pages[a.Page], s.ids[p] = p, a.Page
-	return &ipc.PageOpened{URL: p.URL(), Origin: p.Origin(), Sandbox: p.Sandbox()}, nil
+	if n, ok := s.early[p]; ok {
+		s.navigate(p, a.Page, n)
+		delete(s.early, p)
+	}
+	return &ipc.PageOpened{URL: p.URL(), Origin: p.Origin(), Sandbox: p.Sandbox(), Static: p.static, Headers: p.headers, NoStore: p.noStore, Status: p.status, ContentType: p.content.ContentType}, nil
 }
 
 // asError gives a PageError the form that crosses the connection.
@@ -194,4 +351,29 @@ func asError(err error) error {
 		return &ipc.Error{Code: p.Code, Message: p.Error()}
 	}
 	return err
+}
+
+type tabKey struct{}
+
+// quietKey holds the origin of a page that asks for a subresource. Such a
+// request never opens a prompt.
+type quietKey struct{}
+
+func (s *server) authenticate(ctx context.Context, origin, realm, scheme string) (string, string, bool) {
+	tab, ok := ctx.Value(tabKey{}).(uint64)
+	if !ok {
+		return "", "", false
+	}
+	page, quiet := ctx.Value(quietKey{}).(string)
+	if quiet && page != origin {
+		return "", "", false
+	}
+	var a ipc.Credentials
+	_, err := s.conn.Call(ctx, ipc.Auth, ipc.Challenge{Quiet: quiet, Tab: tab, Origin: origin, Realm: realm, Scheme: scheme, Retry: fetch.AuthAttempt(ctx) > 0}, nil, &a)
+	return a.Username, a.Password, err == nil && !a.Cancel
+}
+
+type pendingNav struct {
+	id  uint64
+	nav ipc.Navigation
 }

@@ -70,6 +70,8 @@ func (e *LocalError) Error() string {
 func (e *LocalError) Unwrap() error { return ErrBlocked }
 
 func (c *Client) granted(origin string) bool {
+	c.grants.RLock()
+	defer c.grants.RUnlock()
 	for _, pattern := range c.config.LocalAccess {
 		if matches(pattern, origin) {
 			return true
@@ -87,12 +89,13 @@ func (c *Client) localRule(r *Request, conn Connection) string {
 	if conn.Proxy || !local(conn.Host, conn.IP) {
 		return ""
 	}
-	if r.guard != "" && !c.granted(r.guard) {
-		return r.guard
-	}
+
 	need := AddressLocal
 	if loopbackTarget(conn.Host, conn.IP) {
 		need = AddressLoopback
+	}
+	if r.guard != "" && r.guardSpace < need && !c.granted(r.guard) {
+		return r.guard
 	}
 	if conn.Origin == "" || r.InitiatorAddressSpace >= need || c.granted(conn.Origin) {
 		return ""

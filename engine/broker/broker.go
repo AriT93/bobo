@@ -15,6 +15,7 @@ import (
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/url"
+	"github.com/AriT93/bobo/internal/engine"
 )
 
 // Limits bound the content processes. Zero values get the defaults.
@@ -52,6 +53,7 @@ func def[T int | int64 | time.Duration](p *T, v T) {
 
 // Config configures a Broker.
 type Config struct {
+	capture bool
 	Version string
 	// Program and Args start a content process. The default is this program with
 	// the argument "content".
@@ -69,6 +71,7 @@ type Config struct {
 	// OnNavigate gets the wish of a page to load another document. Nothing
 	// else happens. It must not block.
 	OnNavigate func(*Page, ipc.Navigation)
+	OnLocal    func(*Page, string)
 }
 
 // PageError tells why a page is gone. Its code is one of ipc.CodeSandbox and
@@ -118,7 +121,7 @@ func New(c Config) (*Broker, error) {
 		c.Program, c.Args = self, []string{"content"}
 	}
 	if c.Client == nil {
-		c.Client = fetch.New(fetch.Config{Private: true})
+		c.Client = fetch.New(fetch.Config{Private: true, UserAgent: engine.UserAgent})
 	}
 	return &Broker{config: c, pages: map[*Page]bool{}}, nil
 }
@@ -127,9 +130,12 @@ func New(c Config) (*Broker, error) {
 // the page can be used already. See Page.Settle.
 // "about:blank" is a page with an opaque origin.
 func (b *Broker) Open(ctx context.Context, address string) (*Page, error) {
+	return b.open(ctx, nil, ipc.Navigation{URL: address})
+}
+func (b *Broker) open(ctx context.Context, source *Page, n ipc.Navigation) (*Page, error) {
 	p := &Page{b: b, done: make(chan struct{}), origin: "null"}
 	p.ctx, p.cancel = context.WithCancel(context.Background())
-	u, err := url.Parse(address, nil)
+	u, err := url.Parse(n.URL, nil)
 	if err != nil {
 		return nil, &ipc.Error{Code: ipc.CodeBadURL, Message: "bad address"}
 	}
@@ -146,7 +152,7 @@ func (b *Broker) Open(ctx context.Context, address string) (*Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = p.load(ctx, u); err == nil {
+	if err = p.load(ctx, u, source, n); err == nil && !p.static {
 		err = p.start(ctx)
 	}
 	if err != nil {
