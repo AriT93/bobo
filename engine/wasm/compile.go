@@ -3,12 +3,49 @@ package wasm
 import (
 	"io"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/AriT93/bobo/engine/js"
 )
 
 // taskSource is the task source of the API.
 const taskSource js.Source = "wasm"
+
+// jobs are the compilations and validations that run now.
+type jobs struct {
+	mu      sync.Mutex
+	started map[int]time.Time
+	next    int
+}
+
+func (j *jobs) begin() (end func()) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.started == nil {
+		j.started = map[int]time.Time{}
+	}
+	id := j.next
+	j.next++
+	j.started[id] = time.Now()
+	return func() {
+		j.mu.Lock()
+		defer j.mu.Unlock()
+		delete(j.started, id)
+	}
+}
+
+// Compiling tells how long the oldest compilation or validation has been
+// running, or 0. It may be called from any goroutine. Nothing can stop such
+// work, so if it takes too long, end the process.
+func (e *Engine) Compiling() (d time.Duration) {
+	e.jobs.mu.Lock()
+	defer e.jobs.mu.Unlock()
+	for _, at := range e.jobs.started {
+		d = max(d, time.Since(at), 1)
+	}
+	return d
+}
 
 func (e *Engine) compileNow(b []byte) (*Module, error) {
 	m, err := wait(e, func() (*Module, error) { return e.build(b) })
@@ -29,7 +66,10 @@ func (e *Engine) validate(c *js.Call) (js.Value, error) {
 	if e.checker == nil {
 		e.checker = newRuntime(true)
 	}
-	ok, err := wait(e, func() (bool, error) { return e.valid(b), nil })
+	ok, err := wait(e, func() (bool, error) {
+		defer e.jobs.begin()()
+		return e.valid(b), nil
+	})
 	return js.Bool(ok), err
 }
 

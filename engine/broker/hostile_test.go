@@ -1,0 +1,334 @@
+package broker
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/AriT93/bobo/engine/content"
+	"github.com/AriT93/bobo/engine/ipc"
+	"github.com/AriT93/bobo/engine/sandbox"
+)
+
+func send(kind byte, id uint32, payload string) {
+	b := binary.BigEndian.AppendUint32([]byte{kind}, id)
+	b = binary.BigEndian.AppendUint32(b, uint32(len(payload)))
+	os.Stdout.Write(append(b, payload...))
+}
+
+// hostile is a content process that an attacker controls completely.
+func hostile(mode string) {
+	hello := `{"protocol":1,"version":"test","role":"x","detail":{"active":true,"sandbox":"\u001b[31mred"}}`
+	forever := func() { time.Sleep(time.Hour) }
+	switch mode {
+	case "h-garbage":
+		os.Stdout.Write([]byte(strings.Repeat("garbage", 1000)))
+		forever()
+	case "h-mute":
+		time.Sleep(time.Hour)
+	case "h-exit":
+		fmt.Fprintln(os.Stderr, "\x1b]0;title\x07 last words")
+		os.Exit(3)
+	case "h-version":
+		hello = `{"protocol":1,"version":"old","role":"x"}`
+	case "h-nosandbox":
+		hello = `{"protocol":1,"version":"test","role":"x","detail":{"active":false,"sandbox":"none"}}`
+	}
+	if mode == "h-stubborn" {
+		// A process that was taken over after it had entered its sandbox.
+		if _, err := sandbox.Enter(0, false); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	go io.Copy(io.Discard, os.Stdin)
+	send(1, 0, hello)
+	switch mode {
+	case "h-flood":
+		for range 1000 {
+			send(4, 0, `{"method":"console","params":{"level":"log","text":"x"}}`)
+		}
+		// Cancels of a request that has ended are the cheapest message, so this
+		// is a flood on slow machines too.
+		send(2, 2, `{"method":"fetch","params":{"url":"file:///"}}`)
+		cancels := bytes.Repeat([]byte{5, 0, 0, 0, 2, 0, 0, 0, 0}, 10000)
+		for {
+			os.Stdout.Write(cancels)
+		}
+	case "h-stderr":
+		for {
+			fmt.Fprintln(os.Stderr, strings.Repeat("x", 1000))
+		}
+	case "h-huge":
+		os.Stdout.Write([]byte{4, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff})
+	case "h-event":
+		send(4, 0, `{"method":"page.gone","params":{}}`)
+	case "h-method":
+		send(2, 2, `{"method":"page.open","params":{"url":"http://localhost"}}`)
+	case "h-origin":
+		send(2, 2, `{"method":"fetch","params":{"url":"/","origin":"https://bank.example"}}`)
+	case "h-space":
+		send(2, 2, `{"method":"fetch","params":{"url":"/","address_space":3}}`)
+	case "h-navigate":
+		send(2, 2, `{"method":"fetch","params":{"url":"/","mode":"navigate"}}`)
+	case "h-many":
+		for i := range uint32(1000) {
+			send(2, 2+2*i, `{"method":"fetch","body":true,"params":{"url":"/","method":"POST"}}`)
+		}
+	case "h-lie":
+		// All that the protocol lets it say.
+		send(2, 2, `{"method":"fetch","params":{"url":"/target","mode":"no-cors","credentials":"include","headers":[`+
+			`["Origin","https://bank.example"],["Cookie","a=b"],["Referer","https://bank.example/"],["Host","bank.example"],["Sec-Fetch-Site","none"]]}}`)
+	}
+	forever()
+}
+
+func TestHostile(t *testing.T) {
+	var requests atomic.Int32
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { requests.Add(1) }))
+	defer s.Close()
+	for mode, wanted := range map[string]string{
+		"h-garbage": ipc.CodeProtocol, "h-exit": ipc.CodeStart, "h-mute": ipc.CodeStart, "h-version": ipc.CodeStart,
+		"h-nosandbox": ipc.CodeSandbox,
+		"h-flood":     ipc.CodeFlood, "h-stderr": ipc.CodeFlood, "h-huge": ipc.CodeProtocol, "h-event": ipc.CodeProtocol,
+		"h-method": ipc.CodeProtocol, "h-origin": ipc.CodeProtocol, "h-space": ipc.CodeProtocol,
+		"h-navigate": ipc.CodeProtocol, "h-many": ipc.CodeProtocol, "h-silent": ipc.CodeSilent,
+	} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			l := Limits{Answer: time.Minute}
+			switch mode {
+			case "h-mute":
+				l.Start = 2 * time.Second
+			case "h-silent":
+				l.Answer = 2 * time.Second
+			}
+			b, r := newBroker(t, mode, l)
+			if mode == "h-nosandbox" && b.config.AllowNoSandbox {
+				t.Skip("runs without a sandbox")
+			}
+			p, err := b.Open(context.Background(), "about:blank")
+			if err != nil {
+				if code(err) != wanted {
+					t.Errorf("%v, want %s", err, wanted)
+				}
+				if strings.ContainsAny(err.Error(), "\x1b\x07") {
+					t.Errorf("control characters in %q", err)
+				}
+				return
+			}
+			if strings.Contains(p.Sandbox(), "\x1b") {
+				t.Error("control characters in the status")
+			}
+			gone(t, p, wanted)
+			if _, err := eval(p, "1"); code(err) != wanted {
+				t.Error(err)
+			}
+			b.Close()
+			if !r.told(1) {
+				t.Error("nobody was told")
+			}
+			if len(b.pages) > 0 {
+				t.Error("the page is still counted")
+			}
+		})
+	}
+	t.Cleanup(func() {
+		if requests.Load() > 0 {
+			t.Error("a request got out")
+		}
+	})
+}
+
+// TestLie gives a hostile process a page of its own. What it says about its
+// origin does not arrive.
+func TestLie(t *testing.T) {
+	got := make(chan *http.Request, 10)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got <- r }))
+	defer s.Close()
+	b, _ := newBroker(t, "h-lie", Limits{})
+	open(t, b, s.URL+"/page")
+	<-got // the document
+	select {
+	case r := <-got:
+		if r.URL.Path != "/target" || r.Header.Get("Origin") != "" || r.Header.Get("Cookie") != "" ||
+			r.Header.Get("Referer") != s.URL+"/page" || "http://"+r.Host != s.URL || r.Header.Get("Sec-Fetch-Site") == "none" {
+			t.Error(r.URL, r.Host, r.Header)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("no request")
+	}
+}
+
+// TestUninterruptible runs what engine/js lists as impossible to stop.
+func TestUninterruptible(t *testing.T) {
+	hole := `var o = {length: 2 ** 53 - 1}, a = new Array(2 ** 32 - 1), P = Array.prototype; `
+	for name, src := range map[string]string{
+		"indexOf": `P.indexOf.call(o, 1)`, "lastIndexOf": `P.lastIndexOf.call(o, 1)`, "includes": `P.includes.call(o, 1)`,
+		"join": `a.join("")`, "toString": `a.toString()`, "toLocaleString": `a.toLocaleString()`,
+		"reverse": `P.reverse.call(o)`, "copyWithin": `P.copyWithin.call(o, 0, 1)`, "concat": `for (;;) a.concat(a)`,
+		"slice": `for (;;) a.slice(1)`, "splice": `P.splice.call(o, 0, 1)`, "shift": `P.shift.call(o)`,
+		"unshift": `P.unshift.call({length: 2 ** 53 - 2}, 1)`, "sort": `P.sort.call(o)`, "flat": `P.flat.call(o)`,
+		"forEach": `P.forEach.call(o, () => 1)`, "map": `for (;;) P.map.call(a, () => 1)`, "some": `P.some.call(o, () => 0)`,
+		"reduce": `P.reduce.call(o, () => 1, 1)`, "String.raw": `String.raw({raw: {length: 2 ** 53 - 1}})`,
+		"drop": `a.values().drop(2 ** 40).next()`,
+		// These can end at the memory limit first.
+		"spread": `[...a]`, "Array.from": `Array.from(a)`, "stringify": `JSON.stringify(a)`, "toArray": `a.values().toArray()`,
+		"parser":      `for (;;) new Function("x;".repeat(5e6))`,
+		"typed array": `const b = new Uint8Array(4e8); for (;;) b.indexOf(1)`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b, _ := newBroker(t, "content", Limits{Limits: content.Limits{Task: 300 * time.Millisecond, Overdue: 700 * time.Millisecond}})
+			p := open(t, b, "about:blank")
+			_, err := eval(p, hole+src)
+			switch c := code(err); c {
+			case ipc.CodeScript, ipc.CodeDeadline, ipc.CodeException, ipc.CodeMemory, ipc.CodeBroken:
+				t.Log(c)
+			default:
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestMemory(t *testing.T) {
+	b, _ := newBroker(t, "content", Limits{Memory: 900 << 20, Limits: content.Limits{JSMemory: 100 << 20, WasmMemory: 100 << 20}})
+	other := open(t, b, "about:blank")
+	p := open(t, b, "about:blank")
+	// Inside the limits of the engine a script gets an error.
+	for _, src := range []string{
+		`let a = []; for (;;) a.push(new ArrayBuffer(1 << 20))`, `let s = "x"; for (;;) s += s`,
+		`let m = []; for (;;) { m.push(new WebAssembly.Memory({initial: 100})); new Uint8Array(m.at(-1).buffer).fill(1) }`,
+	} {
+		_, err := eval(p, src)
+		if c := code(err); c != ipc.CodeException && c != ipc.CodeBroken {
+			t.Errorf("%s: %v", src, err)
+		}
+		if code(err) == ipc.CodeBroken {
+			p = open(t, b, "about:blank")
+		}
+	}
+	want(t, other, `1`, "1")
+
+	// Past them the parent sees it, whatever the process says.
+	b, _ = newBroker(t, "content", Limits{Memory: 400 << 20, Limits: content.Limits{JSMemory: 4 << 30, Kernel: 4 << 30}})
+	other, p = open(t, b, "about:blank"), open(t, b, "about:blank")
+	if _, err := eval(p, `var a = []; for (let i = 0; i < 600; i++) a.push(new Uint8Array(1 << 20).fill(i)); 1`); err != nil && code(err) != ipc.CodeMemory {
+		t.Error(err)
+	}
+	gone(t, p, ipc.CodeMemory)
+	want(t, other, `1`, "1")
+}
+
+// slowModule has many functions with so many blocks that each takes a while but
+// none counts as too complex.
+const slowModule = `(() => {
+	const leb = n => { const b = []; do { b.push(n & 127 | (n > 127 ? 128 : 0)); n >>>= 7 } while (n); return b };
+	const section = (id, body) => [id, ...leb(body.length), ...body];
+	const blocks = 1900, count = 2000, body = [0];
+	for (let i = 0; i < blocks; i++) body.push(32, 0, 4, 64, 11);
+	body.push(11);
+	const f = Uint8Array.from([...leb(body.length), ...body]);
+	const head = [0, 97, 115, 109, 1, 0, 0, 0, ...section(1, [1, 96, 1, 127, 0]), ...section(3, [...leb(count), ...new Array(count).fill(0)])];
+	const size = leb(count).length + f.length * count;
+	const code = [10, ...leb(size), ...leb(count)];
+	const m = new Uint8Array(head.length + code.length + f.length * count);
+	m.set(head); m.set(code, head.length);
+	for (let i = 0; i < count; i++) m.set(f, head.length + code.length + i * f.length);
+	return m;
+})()`
+
+func TestCompile(t *testing.T) {
+	b, _ := newBroker(t, "content", Limits{Limits: content.Limits{Compile: time.Second}})
+	p := open(t, b, "about:blank")
+	want(t, p, `var m = `+slowModule+`; m.length > 1e6`, "true")
+	want(t, p, `WebAssembly.compile(m).then(() => console.log("done"), console.log); 1`, "1")
+	gone(t, p, ipc.CodeCompile)
+}
+
+// TestScriptFlood shows that a script cannot make an honest process look like a
+// hostile one.
+func TestScriptFlood(t *testing.T) {
+	b, r := newBroker(t, "content", Limits{})
+	p := open(t, b, "about:blank")
+	want(t, p, `for (let i = 0; i < 5000; i++) console.log("x".repeat(10000)); 1`, "1")
+	if _, err := eval(p, `for (let i = 0; i < 3000; i++) fetch("http://127.0.0.1:1/").catch(() => 1); 1`); err != nil {
+		t.Error(err)
+	}
+	want(t, p, `new Promise(done => setTimeout(() => { console.log("after"); done(1) }, 100))`, "1")
+	if n := strings.Count(r.text(), "xxx…"); n < 100 || n > 5000 {
+		t.Errorf("%d messages", n)
+	}
+	if !strings.Contains(r.text(), "messages were dropped") {
+		t.Error("nothing about dropped messages")
+	}
+}
+
+func TestManyPages(t *testing.T) {
+	const n = 20
+	b, r := newBroker(t, "content", Limits{Pages: n, Limits: content.Limits{Task: 300 * time.Millisecond, Overdue: 500 * time.Millisecond}})
+	pages := make([]*Page, n)
+	errs := make(chan error)
+	for i := range pages {
+		go func() {
+			p, err := b.Open(context.Background(), "about:blank")
+			pages[i] = p
+			errs <- err
+		}()
+	}
+	for range pages {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := b.Open(context.Background(), "about:blank"); code(err) != ipc.CodeTooMany {
+		t.Error(err)
+	}
+	for i, p := range pages {
+		if i%4 == 0 {
+			go eval(p, `Array.prototype.indexOf.call({length: 2 ** 53 - 1}, 1)`)
+		}
+	}
+	for i, p := range pages {
+		if i%4 == 0 {
+			gone(t, p, ipc.CodeScript)
+		} else {
+			want(t, p, fmt.Sprint(i, " + 1"), fmt.Sprint(i+1))
+		}
+	}
+	b.Close()
+	if !r.told(n / 4) {
+		t.Error("not every lost page was reported once")
+	}
+}
+
+// victim is a broker that tells the process ids of its pages and waits.
+func victim(args []string) {
+	b, err := New(Config{Version: "test", Program: self(), Args: []string{args[0]}, AllowNoSandbox: args[1] == "true"})
+	if err != nil {
+		panic(err)
+	}
+	for _, src := range []string{`1`, `for (;;);`, `Array.prototype.indexOf.call({length: 2 ** 53 - 1}, 1)`} {
+		p, err := b.Open(context.Background(), "about:blank")
+		if err != nil {
+			fmt.Println("error", err)
+			return
+		}
+		if args[0] == "content" {
+			go eval(p, src)
+		}
+		fmt.Println(p.proc.Pid())
+	}
+	fmt.Println("ready")
+	time.Sleep(time.Hour)
+}

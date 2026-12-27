@@ -15,6 +15,7 @@ jobs:
     runs-on: linux-amd64
     env:
       BOBO_TEST_REQUIRE_CHROME: '1'
+      BOBO_TEST_REQUIRE_SANDBOX: '1'
       CHROME_VERSION: '158.0.8127.107'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
