@@ -95,7 +95,7 @@ func workerFiles(dir, suite string, f conformance.Filter, all bool) ([]string, e
 		if err != nil || d.IsDir() || strings.Contains(file, "-manual.") {
 			return err
 		}
-		if strings.Contains(file, "/resources/") || strings.Contains(file, "/support/") || strings.Contains(file, "/tools/") {
+		if skipPage(file) {
 			return nil
 		}
 		if !strings.HasSuffix(file, ".worker.js") && !strings.HasSuffix(file, ".any.js") {

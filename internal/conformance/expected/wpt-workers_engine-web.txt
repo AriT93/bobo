@@ -17,6 +17,14 @@ workers/interfaces/WorkerGlobalScope/location/redirect.html
 workers/interfaces/WorkerGlobalScope/location/redirect.html: WorkerLocation with redirects: classic dedicated workers
 workers/interfaces/WorkerUtils/WindowTimers/003.html
 workers/interfaces/WorkerUtils/WindowTimers/003.html: setInterval
+workers/interfaces/WorkerUtils/importScripts/report-error-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: error
+workers/interfaces/WorkerUtils/importScripts/report-error-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: filename
+workers/interfaces/WorkerUtils/importScripts/report-error-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: lineno
+workers/interfaces/WorkerUtils/importScripts/report-error-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: message
+workers/interfaces/WorkerUtils/importScripts/report-error-redirect-to-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: error
+workers/interfaces/WorkerUtils/importScripts/report-error-redirect-to-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: filename
+workers/interfaces/WorkerUtils/importScripts/report-error-redirect-to-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: lineno
+workers/interfaces/WorkerUtils/importScripts/report-error-redirect-to-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: message
 workers/multi-globals/url-parsing.html: Multiple globals for Worker constructor: parsing scriptURL
 workers/name-property.html
 workers/opaque-origin.html

@@ -1,7 +1,4 @@
 streams/idlharness.any.worker.js
-streams/readable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream along with its reader should not crash
-streams/readable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream with a pending BYOB read should not crash
-streams/readable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream with a pending read should not crash
 streams/readable-streams/garbage-collection.any.worker.js: A ReadableStream and its reader should not be garbage collected while there is a read promise pending
 streams/readable-streams/garbage-collection.any.worker.js: Garbage-collecting a ReadableStreamDefaultReader should not unlock its stream
 streams/readable-streams/garbage-collection.any.worker.js: ReadableStream closed promise should fulfill even if the stream and reader JS references are lost
@@ -20,10 +17,4 @@ streams/readable-streams/owning-type.tentative.any.worker.js: ReadableStream of 
 streams/readable-streams/owning-type.tentative.any.worker.js: ReadableStream of type owning should transfer enqueued chunks
 streams/readable-streams/owning-type.tentative.any.worker.js: ReadableStream should be able to call enqueue with an empty transfer list
 streams/readable-streams/owning-type.tentative.any.worker.js: ReadableStream should check transfer parameter
-streams/writable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream writer should not crash when backpressure is being applied
-streams/writable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream writer should not crash with abort promise pending
-streams/writable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream writer should not crash with close promise pending
-streams/writable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream writer should not crash with closed promise is retained
-streams/writable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream writer with a pending write should not crash
-streams/writable-streams/crashtests/garbage-collection.any.worker.js: WritableStream should not crash when garbage collected with backpressure
 streams/writable-streams/garbage-collection.any.worker.js: A WritableStream and its writer should not be garbage collected while there is a write promise pending

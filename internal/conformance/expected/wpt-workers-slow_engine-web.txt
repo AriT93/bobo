@@ -137,6 +137,10 @@ workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: T
 workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in setTimeout-string: module: listener
 workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in toplevel: module: handler
 workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in toplevel: module: listener
+workers/interfaces/WorkerUtils/importScripts/report-error-setTimeout-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: error
+workers/interfaces/WorkerUtils/importScripts/report-error-setTimeout-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: filename
+workers/interfaces/WorkerUtils/importScripts/report-error-setTimeout-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: lineno
+workers/interfaces/WorkerUtils/importScripts/report-error-setTimeout-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: message
 workers/modules/dedicated-worker-blob-url-sandboxed-iframe.html
 workers/modules/dedicated-worker-blob-url.window.js
 workers/modules/dedicated-worker-blob-url.window.js: A module worker created from a blob URL can import another blob URL.
@@ -154,11 +158,7 @@ workers/modules/dedicated-worker-import-csp.html: worker-src 'self' directive sh
 workers/modules/dedicated-worker-import-csp.html: worker-src 'self' directive should override script-src * directive and disallow cross origin static import.
 workers/modules/dedicated-worker-import-csp.html: worker-src * directive should allow cross origin static import.
 workers/modules/dedicated-worker-import-csp.html: worker-src * directive should override script-src 'self' directive and allow cross origin static import.
-workers/modules/dedicated-worker-import-data-url-cross-origin.html
-workers/modules/dedicated-worker-import-data-url-cross-origin.html: dynamic import data url from data: URL should be allowed.
 workers/modules/dedicated-worker-import-data-url-cross-origin.html: dynamic import script from data: URL should be blocked.
-workers/modules/dedicated-worker-import-data-url-cross-origin.html: static import data url from data: URL should be allowed.
-workers/modules/dedicated-worker-import-data-url-cross-origin.html: static import script from data: URL should be allowed.
 workers/modules/dedicated-worker-import-data-url.any.worker.js
 workers/modules/dedicated-worker-import-referrer.html
 workers/modules/dedicated-worker-import-referrer.html: Cross-origin dynamic import with "no-referrer" referrer policy.
@@ -346,7 +346,6 @@ workers/semantics/reporting-errors/003.html: shared worker, no error event on wo
 workers/semantics/reporting-errors/004.html: shared worker in two documents and window.onerror
 workers/semantics/run-a-worker/002.html: worker global scope, shared worker
 workers/semantics/run-a-worker/003.html: shared
-workers/semantics/structured-clone/dedicated.html: A subclass instance will be received as its closest transferable superclass
 workers/semantics/structured-clone/dedicated.html: Array FileList object, FileList empty
 workers/semantics/structured-clone/dedicated.html: Array ImageBitmap object, ImageBitmap 1x1 transparent black
 workers/semantics/structured-clone/dedicated.html: Array ImageBitmap object, ImageBitmap 1x1 transparent non-black

@@ -115,9 +115,6 @@ streams/transferable/window.html: port.postMessage should be able to transfer a 
 streams/transferable/window.html: the same ReadableStream posted multiple times should arrive together
 streams/transferable/window.html: transfer to and from an iframe should work
 streams/transferable/window.html: window.postMessage should be able to transfer a ReadableStream
-streams/transferable/worker.html: postMessage in a worker should be able to transfer a ReadableStream
-streams/transferable/worker.html: terminating a worker should not error the stream
-streams/transferable/worker.html: worker.postMessage should be able to transfer a ReadableStream
 streams/transferable/writable-stream.html: abort() should work
 streams/transferable/writable-stream.html: desiredSize for a newly-transferred stream should be 1
 streams/transferable/writable-stream.html: effective queue size of a transferred writable should be 2

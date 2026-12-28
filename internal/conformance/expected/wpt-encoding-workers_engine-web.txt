@@ -62,7 +62,6 @@ encoding/replacement-encodings.any.worker.js: replacement - non-empty input deco
 encoding/streams/decode-utf8.any.worker.js
 encoding/textdecoder-arguments.any.worker.js: TextDecoder decode() with array buffer detached during arg conversion
 encoding/textdecoder-copy.any.worker.js: Modify buffer after passing it in (SharedArrayBuffer)
-encoding/textdecoder-fatal-single-byte.any.worker.js
 encoding/textdecoder-streaming.any.worker.js: Streaming decode: UTF-8 chunk tests (SharedArrayBuffer)
 encoding/textdecoder-streaming.any.worker.js: Streaming decode: utf-16be, 1 byte window (SharedArrayBuffer)
 encoding/textdecoder-streaming.any.worker.js: Streaming decode: utf-16be, 2 byte window (SharedArrayBuffer)

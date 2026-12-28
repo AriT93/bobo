@@ -122,6 +122,16 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 	return r, nil
 }
 
+func skipPage(file string) bool {
+	for _, part := range []string{"getter-tampered", "/resources/", "/support/", "/crashtests/", "/tools/",
+		"/legacy-mb-", "/modern-algos/", "/secure-curves/", "/okp_"} {
+		if strings.Contains(file, part) {
+			return true
+		}
+	}
+	return false
+}
+
 func pageFiles(dir, suite string, f conformance.Filter) (files []string, err error) {
 	err = fs.WalkDir(os.DirFS(dir), suite, func(file string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !f.Path(file) || strings.Contains(file, "-manual.") {
@@ -131,11 +141,8 @@ func pageFiles(dir, suite string, f conformance.Filter) (files []string, err err
 		// for engines that compile.
 		// The legacy multi-byte tests of encoding need frames and make 700,000
 		// subtests. The others are of algorithms that are still drafts.
-		for _, part := range []string{"getter-tampered", "/resources/", "/support/", "/crashtests/", "/tools/",
-			"/legacy-mb-", "/modern-algos/", "/secure-curves/", "/okp_"} {
-			if strings.Contains(file, part) {
-				return nil
-			}
+		if skipPage(file) {
+			return nil
 		}
 		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
 		if err != nil {
@@ -289,7 +296,7 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 			}
 		})
 	}
-	if strings.Contains(path.Base(file), ".sub.") {
+	if strings.Contains(path.Base(file), ".sub.") || u.Query().Get("pipe") == "sub" {
 		body = expand(body)
 	}
 	header["content-type"] = []string{contentType(file)}
@@ -358,6 +365,14 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 		}
 		return &web.Response{URL: r.URL, Status: 200, ContentType: kind, Body: io.NopCloser(strings.NewReader(text))}, nil
 	}
+	if r.Destination == "script" && r.Mode == "no-cors" && u.Path == "/common/redirect.py" {
+		next, err := url.Parse(u.Query().Get("location"))
+		if err != nil {
+			return nil, err
+		}
+		r.URL = next.String()
+		u = next
+	}
 	res := &web.Response{URL: r.URL, Status: 200, CrossOrigin: !strings.HasPrefix(r.URL, h.origin+"/")}
 	body, header, err := h.read(u)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -372,6 +387,9 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 			return nil, errors.New("no access")
 		}
 		res.CrossOrigin = false
+	}
+	if r.Destination == "worker" {
+		res.WorkerPolicies = header["content-security-policy"]
 	}
 	if t := header["content-type"]; len(t) > 0 {
 		res.ContentType = t[0]

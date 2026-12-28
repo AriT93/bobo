@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AriT93/bobo/engine/fetch"
+	engineURL "github.com/AriT93/bobo/engine/url"
 	"github.com/AriT93/bobo/engine/web"
 )
 
@@ -65,6 +67,23 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 		in.Add(v[0], v[1])
 	}
 	in.Set("Accept", orElse(in.Get("Accept"), "*/*"))
+	if r.WorkerURL != "" {
+		source, err := engineURL.Parse(r.WorkerURL, nil)
+		target, err2 := engineURL.Parse(r.URL, nil)
+		if err == nil && err2 == nil {
+			policy := r.ReferrerPolicy
+			if policy == "" {
+				if address, err := url.Parse(r.WorkerURL); err == nil {
+					_, header, _ := h.read(address)
+					policy = string(fetch.ParseReferrerPolicy(header["referrer-policy"]))
+				}
+			}
+			req := fetch.Request{Referrer: source, ReferrerPolicy: fetch.ReferrerPolicy(policy)}
+			if referer := req.Referer(target); referer != "" {
+				in.Set("Referer", referer)
+			}
+		}
+	}
 	if origin != "" {
 		in.Set("Origin", origin)
 	}

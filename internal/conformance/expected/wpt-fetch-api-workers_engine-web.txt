@@ -51,9 +51,7 @@ fetch/api/basic/mode-no-cors.sub.any.worker.js: Fetch http://web-platform.test:8
 fetch/api/basic/mode-no-cors.sub.any.worker.js: Fetch https://web-platform.test:8443/fetch/api/resources/top.txt with no-cors mode
 fetch/api/basic/referrer.any.worker.js: Referrer with credentials should be stripped
 fetch/api/basic/referrer.any.worker.js: Referrer with fragment ID should be stripped
-fetch/api/basic/referrer.any.worker.js: origin-when-cross-origin policy on a cross-origin URL
 fetch/api/basic/referrer.any.worker.js: origin-when-cross-origin policy on a cross-origin URL after same-origin redirection
-fetch/api/basic/referrer.any.worker.js: origin-when-cross-origin policy on a same-origin URL
 fetch/api/basic/referrer.any.worker.js: origin-when-cross-origin policy on a same-origin URL after cross-origin redirection
 fetch/api/basic/request-headers-case.any.worker.js: Multiple headers with the same name, different case (THIS-IS-A-TEST first)
 fetch/api/basic/request-headers-case.any.worker.js: Multiple headers with the same name, different case (THIS-is-A-test first)
@@ -76,7 +74,6 @@ fetch/api/basic/request-headers.any.worker.js: Fetch with POST with text body
 fetch/api/basic/request-headers.any.worker.js: Fetch with POST without body
 fetch/api/basic/request-headers.any.worker.js: Fetch with PUT with body
 fetch/api/basic/request-headers.any.worker.js: Fetch with PUT without body
-fetch/api/basic/request-referrer.any.worker.js: about:client referrer
 fetch/api/basic/request-referrer.any.worker.js: url referrer
 fetch/api/basic/request-upload-421.any.worker.js: Fetch with POST with text body on 421 response should be retried once on new connection.
 fetch/api/basic/request-upload.h2.any.worker.js
@@ -371,7 +368,6 @@ fetch/api/cors/cors-redirect.any.worker.js: Redirect 308: cors to another cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 308: cors to same cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 308: cors to same origin
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 308: same origin to cors
-fetch/api/crashtests/huge-fetch.any.worker.js: fetching a huge cacheable file but not reading it should not crash
 fetch/api/credentials/authentication-basic.any.worker.js: User-added Authorization header with include mode
 fetch/api/credentials/authentication-basic.any.worker.js: User-added Authorization header with omit mode
 fetch/api/credentials/authentication-basic.any.worker.js: User-added Authorization header with same-origin mode
@@ -485,123 +481,69 @@ fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 308 Other orig
 fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 308 Other origin to same origin
 fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 308 Same origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 308 Same origin to same origin
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, no-referrer-when-downgrade init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, no-referrer-when-downgrade init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, no-referrer-when-downgrade init, origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, no-referrer-when-downgrade init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, no-referrer-when-downgrade init, same-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, no-referrer-when-downgrade init, strict-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, no-referrer-when-downgrade init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, no-referrer-when-downgrade init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin init, no-referrer-when-downgrade redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin init, origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin init, origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin init, strict-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin-when-cross-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin init, no-referrer redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin init, same-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin-when-cross-origin init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin-when-cross-origin init, origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin-when-cross-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin-when-cross-origin init, same-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin-when-cross-origin init, strict-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin-when-cross-origin init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, origin-when-cross-origin init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, same-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, same-origin init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, same-origin init, origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, same-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, same-origin init, same-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, same-origin init, strict-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, same-origin init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, same-origin init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin init, no-referrer-when-downgrade redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin init, origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin init, origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin init, strict-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin-when-cross-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin init, no-referrer redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin init, same-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin-when-cross-origin init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin-when-cross-origin init, origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin-when-cross-origin init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin-when-cross-origin init, same-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin-when-cross-origin init, strict-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin-when-cross-origin init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, strict-origin-when-cross-origin init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, unsafe-url init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, unsafe-url init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, unsafe-url init, origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, unsafe-url init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, unsafe-url init, same-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, unsafe-url init, strict-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, unsafe-url init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, unsafe-url init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, no-referrer-when-downgrade init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, no-referrer-when-downgrade init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, no-referrer-when-downgrade init, origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, no-referrer-when-downgrade init, origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, no-referrer-when-downgrade init, same-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, no-referrer-when-downgrade init, strict-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, no-referrer-when-downgrade init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, no-referrer-when-downgrade init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin init, no-referrer-when-downgrade redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin init, origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin init, origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin init, same-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin init, strict-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin-when-cross-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin init, no-referrer redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin-when-cross-origin init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin-when-cross-origin init, origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin-when-cross-origin init, origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin-when-cross-origin init, same-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin-when-cross-origin init, strict-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin-when-cross-origin init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, origin-when-cross-origin init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, same-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, same-origin init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, same-origin init, origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, same-origin init, origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, same-origin init, same-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, same-origin init, strict-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, same-origin init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, same-origin init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin init, no-referrer-when-downgrade redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin init, origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin init, origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin init, same-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin init, strict-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin-when-cross-origin init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin init, no-referrer redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin-when-cross-origin init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin-when-cross-origin init, origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin-when-cross-origin init, origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin-when-cross-origin init, same-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin-when-cross-origin init, strict-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin-when-cross-origin init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, strict-origin-when-cross-origin init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, unsafe-url init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, unsafe-url init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, unsafe-url init, origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, unsafe-url init, origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, unsafe-url init, same-origin redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, unsafe-url init, strict-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, unsafe-url init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer-override.any.worker.js: Same origin redirection, unsafe-url init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty init, origin redirect header
 fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty init, origin-when-cross-origin redirect header
+fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty init, same-origin redirect header
 fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty init, strict-origin redirect header
 fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty redirect header, no-referrer-when-downgrade init
-fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty redirect header, origin init
 fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty redirect header, origin-when-cross-origin init
-fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty redirect header, strict-origin init
+fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty redirect header, same-origin init
 fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty redirect header, strict-origin-when-cross-origin init
-fetch/api/redirect/redirect-referrer.any.worker.js: Cross origin redirection, empty redirect header, unsafe-url init
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty init, no-referrer-when-downgrade redirect header
+fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty init, origin redirect header
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty init, origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty init, same-origin redirect header
 fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty init, strict-origin redirect header
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty init, strict-origin-when-cross-origin redirect header
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty init, unsafe-url redirect header
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty redirect header, no-referrer-when-downgrade init
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty redirect header, origin init
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty redirect header, origin-when-cross-origin init
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty redirect header, same-origin init
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty redirect header, strict-origin init
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty redirect header, strict-origin-when-cross-origin init
-fetch/api/redirect/redirect-referrer.any.worker.js: Same origin redirection, empty redirect header, unsafe-url init
 fetch/api/redirect/redirect-upload.h2.any.worker.js: Fetch upload streaming should be accepted on 303
 fetch/api/request/request-bad-port.any.worker.js: Request on a port that is not bad should succeed through the proxy.
 fetch/api/request/request-bad-port.any.worker.js: Request on bad port 0 should throw TypeError.
