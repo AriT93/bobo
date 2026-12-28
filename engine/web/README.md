@@ -64,7 +64,10 @@ classic or module script, use `importScripts` in a classic script, and exchange
 cloned messages, buffers and ports. The two loops exchange strings and port
 numbers. A worker never calls into its owner's runtime. The first network
 script must be same-origin. Classic imports can load opaque scripts and
-module imports use CORS. A transferred readable stream uses a private
+module imports use CORS. If an opaque script fails to parse or throws during
+evaluation, `importScripts` throws a fresh `NetworkError` at the call site.
+Later errors from its callbacks report only `Script error.` without a location
+or error object. A transferred readable stream uses a private
 message port for pulls and chunks.
 
 The process allows 32 workers, 16 per document and four levels deep. A worker

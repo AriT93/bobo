@@ -386,6 +386,10 @@ func (w *Window) openWorker() error {
 	return x.wasm.Install(rl)
 }
 
+// Keep opaque code identifiable in later callback stacks without exposing
+// the response URL or confusing a same-origin load of the same script.
+const opaqueWorkerScript = "<opaque worker script>"
+
 func (s *workerScope) ImportScripts(urls ...string) error {
 	if s.page.worker.module {
 		return js.TypeErrorf("importScripts in a module worker")
@@ -405,9 +409,13 @@ func (s *workerScope) ImportScripts(urls ...string) error {
 		sources[i], urls[i] = src, u.Href()
 	}
 	for i, src := range sources {
-		if _, err := s.rl.Eval(urls[i], src); err != nil {
+		name := urls[i]
+		if muted[i] {
+			name = opaqueWorkerScript
+		}
+		if _, err := s.rl.Eval(name, src); err != nil {
 			if muted[i] {
-				return idl.NewDOMException("NetworkError", "Script error.")
+				return idl.NewDOMException("NetworkError", "The script at another origin failed.")
 			}
 			return err
 		}

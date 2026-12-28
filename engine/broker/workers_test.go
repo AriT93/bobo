@@ -69,7 +69,7 @@ func TestWorkerImports(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got == "1,2,NetworkError,NetworkError,Script error.,load,policy" {
+		if got == "1,2,NetworkError,NetworkError,The script at another origin failed.,load,policy" {
 			break
 		}
 		select {

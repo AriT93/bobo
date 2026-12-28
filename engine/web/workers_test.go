@@ -51,6 +51,27 @@ func TestWorkers(t *testing.T) {
 	}
 }
 
+func TestWorkerOpaqueCallbacks(t *testing.T) {
+	const cdn = "https://cdn.test/script.js"
+	h := &host{opaque: cdn, files: map[string]string{
+		"https://a.test/dir/worker.js": `addEventListener("error", e => {
+			e.preventDefault()
+			postMessage([e.message, e.filename, e.lineno, e.colno, e.error === null])
+		})
+		importScripts("https://cdn.test/script.js")`,
+		cdn: `setTimeout(() => { throw new Error("private") }, 0)
+			setTimeout(() => { throw "private" }, 0)`,
+	}}
+	p := open(t, h, `<script>
+	const worker = new Worker("worker.js")
+	worker.onmessage = e => log(e.data)
+	</script>`, options_{}).settle()
+	const muted = "Script error.,,0,0,true"
+	if got := p.waitForLogs(2); got != muted+"\n"+muted {
+		t.Fatal(got)
+	}
+}
+
 func TestWorkerMessages(t *testing.T) {
 	p := open(t, nil, `<script>
 	const blob = new Blob(["onmessage = e => { const {buffer, port, self} = e.data; port.postMessage([self === e.data, port === e.ports[0], new Uint8Array(buffer)[0]]); postMessage(buffer,[buffer]) }"],{type:"text/javascript"})

@@ -14,9 +14,10 @@ import (
 
 // host is a network in memory with a console.
 type host struct {
-	t     testing.TB
-	files map[string]string
-	wait  map[string]chan struct{} // a file that arrives later
+	t      testing.TB
+	files  map[string]string
+	opaque string
+	wait   map[string]chan struct{} // a file that arrives later
 
 	mu   sync.Mutex
 	log  []string
@@ -47,7 +48,7 @@ func (h *host) Fetch(ctx context.Context, r Request) (*Response, error) {
 	if strings.HasSuffix(r.URL, ".css") {
 		kind = "text/css"
 	}
-	return &Response{URL: r.URL, ContentType: kind, Status: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	return &Response{URL: r.URL, CrossOrigin: r.URL == h.opaque, ContentType: kind, Status: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 }
 func (h *host) Cookie() string        { return h.jar }
 func (h *host) SetCookie(line string) { h.jar += line + ";" }
