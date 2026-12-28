@@ -11,6 +11,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Lay out CSS grids in the bobo engine and report used row and column sizes
   through `getComputedStyle` (#218)
+- Share tracks and named lines across nested grids with CSS subgrid (#218)
 
 - Use `-engine bobo -login URL` or `, a b` to copy a sign-in from a fresh
   Chrome, Chromium or Firefox window into the bobo profile. The terminal

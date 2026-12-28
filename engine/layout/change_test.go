@@ -45,12 +45,15 @@ body{margin:4px;font:10px/1.2 sans-serif}
 .ll{display:grid;grid-template-columns:repeat(2,minmax(12px,1fr));gap:3px;grid-auto-flow:dense}
 .mm{display:inline-grid;grid:20px auto / 40% auto;justify-items:center}
 .nn{order:-1;grid-column:span 2;grid-row:2;align-self:end}
+.oo{display:grid;grid-template-columns:subgrid;grid-column:span 2;gap:5px}
+.pp{display:grid;grid-template-rows:subgrid [a] [b] [c];grid-row:span 2}
+.qq{display:grid;grid-template:subgrid / subgrid}
 .k + *{color:teal} .l ~ * *{font-size:7px}
 `
 
 var (
 	changeTags    = []string{"div", "div", "p", "span", "span", "b", "ul", "ol", "li", "table", "tbody", "tr", "td", "td", "img", "br", "input", "select", "button", "details", "summary", "q", "a", "h2", "textarea", "slot"}
-	changeClasses = strings.Fields("a b c d e f g h k l m n o p q r s t u v w x y z aa bb cc dd ee ff gg hh ii jj kk ll mm nn")
+	changeClasses = strings.Fields("a b c d e f g h k l m n o p q r s t u v w x y z aa bb cc dd ee ff gg hh ii jj kk ll mm nn oo pp qq")
 	changeWords   = []string{"one", " two ", "three four", "", " ", "a longer piece of text that wraps", "x\ny", "\t", "שלום"}
 	changeRules   = []string{".a{width:60px}", ".l{color:green}", "li{padding:1px}", "@media (min-width:10px){.b{margin:2px}}", ".c .d{float:none}", "*{box-sizing:border-box}", "@layer x{.x{width:10px}}", ".x:has(.a){padding:2px}"}
 )
@@ -287,6 +290,13 @@ func TestRandomChanges(t *testing.T) {
 	if *changeSeed != 0 {
 		run(t, *changeSeed)
 		return
+	}
+	// A break hiding display: contents descendants and a collapsed table
+	// changing size inside a flex container.
+	for _, seed := range []uint64{41439, 45332} {
+		if seed > *changeRuns {
+			run(t, seed)
+		}
 	}
 	runs := *changeRuns
 	if testing.Short() || raceEnabled {

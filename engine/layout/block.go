@@ -46,6 +46,7 @@ type geometry struct {
 	intrinsicBase float64
 	items         *inlineContent
 	grid          *gridLayout
+	subgrid       *gridItem
 
 	// extentR and extentB are how far the content of the box reaches.
 	extentR, extentB float64
@@ -53,6 +54,7 @@ type geometry struct {
 
 // result is what a layout found, and what it depended on.
 type result struct {
+	subgrid           *gridItem
 	in                input
 	w, h, first, last float64
 	hasBase           bool
@@ -359,7 +361,7 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 	b.h = clamp(max(h, 0))
 	l.relative(b, in.cbW, in.cbH)
 	if root || above <= fc.asked {
-		r := result{in: in, w: b.w, h: b.h, first: b.firstBase, last: b.lastBase, hasBase: b.hasBase, bot: b.bot, root: root}
+		r := result{subgrid: b.subgrid, in: in, w: b.w, h: b.h, first: b.firstBase, last: b.lastBase, hasBase: b.hasBase, bot: b.bot, root: root}
 		if !root {
 			r.reach, r.floats = oy-fc.asked, fc.since(before, ox, oy)
 		}
@@ -377,12 +379,12 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 
 // result finds an earlier layout with the same input.
 func (b *box) result(in input, root, measure bool) *result {
-	if b.isDone && b.done.in == in && b.done.root == root {
+	if b.isDone && b.done.in == in && b.done.root == root && b.done.subgrid == b.subgrid {
 		return &b.done
 	}
 	if measure {
 		for i := range b.results {
-			if r := &b.results[i]; r.in == in && r.root == root {
+			if r := &b.results[i]; r.in == in && r.root == root && sameSubgrid(r.subgrid, b.subgrid) {
 				return r
 			}
 		}

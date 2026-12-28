@@ -100,6 +100,8 @@ that nest start from nothing.
    Grid placement uses occupied intervals per row or column. Track sizing
    measures columns first, then rows at the resulting widths. The final
    layout keeps the used tracks and the areas of positioned children.
+   `subgrid.go` maps child items to the parent's tracks for sizing and
+   uses the parent's line positions for layout, adjusting for gaps and edges.
 4. `place.go` gives positions, lays out positioned boxes, and applies
    transforms, sticky offsets and clips.
 5. The query files read the result. Comments name the section of the
@@ -153,7 +155,8 @@ the [conformance tool](../../docs/conformance.md).
 
 ## Gaps
 
-- Grid treats `subgrid` and `masonry` as `none`. Grid lanes are missing.
+- Subgrid supports either or both axes. Baseline sharing across subgrids
+  is incomplete. Grid treats `masonry` as `none`. Grid lanes are missing.
 - Some spanning track sizes, baseline groups and positioned item alignments
   differ from browsers.
 - Multi-column and ruby use block layout.

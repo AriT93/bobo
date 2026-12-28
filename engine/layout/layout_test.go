@@ -87,6 +87,17 @@ func TestGeometry(t *testing.T) {
 			map[string]Rect{"a": {0, 5, 5, 5}}},
 		{"fixed", `<div id=a style="position:fixed;inset:10px;margin:auto;width:20px;height:20px"></div>`,
 			map[string]Rect{"a": {390, 290, 20, 20}}},
+		{"subgrid reversed names and clamped lines", `<div style="display:grid;grid-template-columns:[start] 40px [middle] 60px;gap:10px"><div dir=rtl style="display:grid;grid-column:span 2;grid-template-columns:subgrid;column-gap:0"><div id=a style="grid-column:middle / start;height:5px"></div><div id=b style="grid-column:50;grid-row:2;height:5px"></div></div></div>`,
+			map[string]Rect{"a": {0, 0, 45, 5}, "b": {0, 5, 45, 5}}},
+		{"nested subgrid row sizing", `<div style="display:grid;grid-template-columns:50px 50px;grid-template-rows:auto auto;row-gap:5px">
+			<div style="display:grid;grid-row:span 2;grid-template-rows:subgrid">
+				<div style="display:grid;grid-row:span 2;grid-template-rows:subgrid">
+					<div style="height:10px"></div><div id=a style="height:80px"></div>
+				</div>
+			</div><div id=b style="grid-area:2 / 2"></div>
+		</div>`, map[string]Rect{"a": {0, 15, 50, 80}, "b": {50, 15, 50, 80}}},
+		{"subgrid row sizing", `<div style="display:grid;grid-template-columns:50px 50px;gap:5px"><div style="display:grid;grid-row:span 3;grid-template-rows:subgrid"><div style="height:10px"></div><div id=a style="height:20px"></div></div><div style="display:grid;grid-row:span 3;grid-template-rows:subgrid"><div style="height:30px"></div><div id=b style="height:10px"></div></div></div>`,
+			map[string]Rect{"a": {0, 35, 50, 20}, "b": {55, 35, 50, 10}}},
 		{"grid last baseline", `<div style="display:grid;grid-template:40px / 50px 50px;align-items:last baseline"><div id=a style="height:20px"></div><div id=b style="height:10px;margin-bottom:5px"></div></div>`,
 			map[string]Rect{"a": {0, 15, 50, 20}, "b": {50, 25, 50, 10}}},
 		{"grid inline baseline in rtl", `<div dir=rtl style="display:grid;grid-template:20px 20px / 50px;justify-items:baseline"><div id=a style="width:20px"></div><div id=b style="width:10px"></div></div>`,
@@ -425,6 +436,9 @@ func TestNesting(t *testing.T) {
 		{`<div style="position:absolute">`, `</div>`},
 		{`<div style="display:grid"><div style="display:flex"><table><tr><td>`, `</td></tr></table></div></div>`},
 		{`<div style="display:grid"><div style="display:flex;align-items:baseline">`, `</div></div>`},
+		{`<div style="display:grid;grid-template:subgrid / subgrid">`, `</div>`},
+		{`<div style="display:grid;grid-template-rows:subgrid">`, `</div>`},
+		{`<div style="display:grid;grid-template-columns:subgrid">`, `</div>`},
 	} {
 		work := func(depth int) int {
 			doc := parse(t, "<body>"+strings.Repeat(c.open, depth)+"some text"+strings.Repeat(c.close, depth))
@@ -438,12 +452,13 @@ func TestNesting(t *testing.T) {
 			}
 			return l.n
 		}
-		a, b := work(20), work(40)
+		depth := 20
 		if strings.Contains(c.open, "display:grid") {
-			a, b = work(6), work(12)
+			depth = 6
 		}
+		a, b := work(depth), work(2*depth)
 		if b > 5*a {
-			t.Errorf("%s: %d steps at depth 20, %d at 40", c.open, a, b)
+			t.Errorf("%s: %d steps at depth %d, %d at %d", c.open, a, depth, b, 2*depth)
 		}
 	}
 }
@@ -588,6 +603,46 @@ func FuzzLayout(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestSubgrid(t *testing.T) {
+	v, el := view(t, `<div id=g style="display:grid;grid-template-columns:[first] auto [middle] auto;gap:10px;width:max-content">
+		<div id=s style="display:grid;grid-template-columns:subgrid [a] [b] [c];grid-column:span 2;column-gap:20px;padding:5px">
+			<div id=a style="grid-column:first;width:20px;height:15px"></div>
+			<div id=b style="grid-column:middle;width:30px"></div>
+		</div><div id=z style="grid-column:2"></div></div>`, Options{})
+	check := func(id string, x, width float64) {
+		t.Helper()
+		r, err := v.BoundingClientRect(el(id))
+		if err != nil || r.X != x || r.W != width {
+			t.Fatalf("%s: got %v, %v, want x=%v width=%v", id, r, err, x, width)
+		}
+	}
+	check("a", 5, 20)
+	check("b", 45, 30)
+	check("z", 40, 40)
+	el("a").SetAttribute("style", "grid-column:a;width:50px;height:15px")
+	check("z", 70, 40)
+	if got, _ := v.ResolvedValue(el("s"), "", "grid-template-columns"); got != "subgrid [a] [b] [c]" {
+		t.Error(got)
+	}
+	el("s").SetAttribute("style", "display:grid;grid-template-columns:subgrid repeat(auto-fill,[x]);grid-column:span 2")
+	if got, _ := v.ResolvedValue(el("s"), "", "grid-template-columns"); got != "subgrid [x] [x] [x]" {
+		t.Error(got)
+	}
+}
+
+func TestSubgridPercentageGap(t *testing.T) {
+	v, el := view(t, `<div id=g style="display:grid;row-gap:10%">
+		<div style="display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:0">
+			<div style="height:40px"></div><div id=b style="height:40px"></div>
+		</div></div>`, Options{})
+	if got, err := v.ResolvedValue(el("g"), "", "grid-template-rows"); err != nil || got != "36px 36px" {
+		t.Errorf("rows = %q, %v", got, err)
+	}
+	if r, err := v.BoundingClientRect(el("b")); err != nil || r.Y != 40 {
+		t.Errorf("second row = %v, %v", r, err)
+	}
 }
 
 func TestGridTracks(t *testing.T) {
