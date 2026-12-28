@@ -168,7 +168,7 @@ func testGrid(t *testing.T, open sessionFactory) {
  article{height:60px}
  </style><main><header></header><aside></aside><section><article></article><article></article><article></article><article></article></section></main>
  <script>
- document.body.append("geometry "+Array.from(document.querySelectorAll("header,aside,section,article"),e=>{
+ document.body.append(["geo", "metry "].join("")+Array.from(document.querySelectorAll("header,aside,section,article"),e=>{
  const r=e.getBoundingClientRect()
  return [r.x,r.y,r.width,r.height].join(" ")
  }).join(" ")+" end")
