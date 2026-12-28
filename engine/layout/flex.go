@@ -42,13 +42,15 @@ func (b *box) gap(name string, base float64) float64 {
 	return max(b.s.length(name).or(base, 0), 0)
 }
 
-// flexItems returns the in-flow children in order-modified document order.
-func orderedItems(b *box) []*box {
+// orderedItems returns the in-flow children in order-modified document order.
+func orderedItems(b *box) []*box { return orderChildren(b, false) }
+
+func orderChildren(b *box, positioned bool) []*box {
 	var out []*box
 	sorted := true
 	last := math.Inf(-1)
 	for _, c := range b.kids {
-		if c.s.outOfFlow() {
+		if !positioned && c.s.outOfFlow() {
 			continue
 		}
 		o := c.s.number("order", 0)
@@ -95,6 +97,11 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 	var items []*flexItem
 	for _, c := range orderedItems(b) {
 		l.step(1)
+		// Collapsed borders are resolved by the table's intrinsic sizing.
+		// Use them before computing the flex base and minimum sizes.
+		if c.kind == kTable {
+			l.intrinsic(c)
+		}
 		l.edges(c, cw)
 		items = append(items, l.flexItem(b, c, row, cw, ch))
 	}
@@ -355,7 +362,20 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 			l.layout(c, input{cw, ch, w, forced, false}, nil, 0, 0, measure)
 			c.margin = keep
 			c.x, c.y = clamp(c.x), clamp(c.y)
-			if li == 0 && c.hasBase && (i == 0 || !b.hasBase) {
+			// Synthesizing a baseline from the first item in every flex box
+			// regresses flex-align-baseline-flex-001 for nested flex boxes.
+			if b.parent != nil && b.parent.kind == kGrid {
+				if li == 0 && (i == 0 && !reverse || i == len(line.items)-1 && reverse) {
+					base := c.h
+					if c.hasBase {
+						base = c.firstBase
+					}
+					b.firstBase, b.hasBase = c.y+base, true
+				}
+				if !row || i == len(line.items)-1 && !reverse || i == 0 && reverse {
+					b.lastBase = c.y + lastBaseline(c)
+				}
+			} else if li == 0 && c.hasBase && (i == 0 || !b.hasBase) {
 				b.firstBase, b.lastBase, b.hasBase = c.y+c.firstBase, c.y+c.lastBase, true
 			}
 		}

@@ -36,7 +36,7 @@ func createsContext(b *box) bool {
 	if s.position == posFixed || s.position == posSticky || s.opacity < 1 || s.isolated {
 		return true
 	}
-	if !s.zAuto && (s.position != posStatic || b.parent != nil && b.parent.kind == kFlex) {
+	if !s.zAuto && (s.position != posStatic || b.parent != nil && (b.parent.kind == kFlex || b.parent.kind == kGrid)) {
 		return true
 	}
 	return s.c != nil && b.kind != kInline && b.kind != kText && s.containsFixed()
@@ -79,7 +79,11 @@ func (p *painter) kids(b *box, into *layers, ctx *stacking, depth int) {
 	if depth > 3*MaxDepth {
 		return
 	}
-	for _, k := range b.kids {
+	kids := b.kids
+	if b.kind == kGrid {
+		kids = orderChildren(b, true)
+	}
+	for _, k := range kids {
 		p.l.step(1)
 		positioned := k.kind != kText && (k.s.position != posStatic || createsContext(k))
 		switch {
@@ -97,7 +101,7 @@ func (p *painter) kids(b *box, into *layers, ctx *stacking, depth int) {
 			var own layers
 			p.kids(k, &own, ctx, depth+1)
 			u.items = append(p.add(nil, k), own.all()...)
-		case k.kind != kText && k.s.float != noFloat:
+		case k.kind != kText && k.s.float != noFloat && b.kind != kGrid:
 			var own layers
 			p.kids(k, &own, ctx, depth+1)
 			into.floats = append(p.add(into.floats, k), own.all()...)

@@ -18,6 +18,7 @@ const (
 	kBreak
 	kReplaced
 	kFlex
+	kGrid
 	kTable
 	kRowGroup
 	kRow
@@ -151,6 +152,8 @@ func (v *View) build(w *work) *tree {
 			}
 			root := &box{el: el, s: &s, kind: kBlock}
 			switch s.display {
+			case dGrid:
+				root.kind = kGrid
 			case dFlex:
 				root.kind = kFlex
 			case dTable:
@@ -342,6 +345,10 @@ func replaced(el *dom.Node) bool {
 	return false
 }
 
+func suppressesContents(el *dom.Node) bool {
+	return replaced(el) || el.NamespaceURI == dom.HTML && (el.Data == "br" || el.Data == "wbr")
+}
+
 // element appends the boxes of an element.
 func (g *generator) element(el *dom.Node, depth int, out []*box) []*box {
 	if depth > MaxDepth {
@@ -359,7 +366,7 @@ func (g *generator) element(el *dom.Node, depth int, out []*box) []*box {
 		return out
 	case dContents:
 		g.t.contents[el] = true
-		if replaced(el) || html && (el.Data == "br" || el.Data == "wbr") {
+		if suppressesContents(el) {
 			return out
 		}
 		return append(out, g.content(nil, el, s, depth)...)
@@ -383,6 +390,8 @@ func (g *generator) element(el *dom.Node, depth int, out []*box) []*box {
 		return append(out, b)
 	}
 	switch s.display {
+	case dGrid:
+		b.kind = kGrid
 	case dFlex:
 		b.kind = kFlex
 	case dTable:
@@ -445,7 +454,7 @@ func (g *generator) finish(b *box, raw []*box) {
 	case kRowGroup, kRow, kColGroup, kCol:
 		// The table they end up in arranges them.
 		b.kids = raw
-	case kFlex:
+	case kFlex, kGrid:
 		g.flexItems(b, g.wrapTables(b, raw))
 	default:
 		g.blockContent(b, g.wrapTables(b, raw))
@@ -490,7 +499,7 @@ func (g *generator) blockContent(b *box, raw []*box) {
 	b.kids = out
 }
 
-// flexItems wraps text in anonymous items (CSS Flexbox §4).
+// flexItems wraps text in anonymous items (CSS Flexbox §4, CSS Grid §6).
 func (g *generator) flexItems(b *box, raw []*box) {
 	var out, run []*box
 	flush := func() {
@@ -686,6 +695,8 @@ func (g *generator) pseudo(el *dom.Node, name string, depth int, out []*box) []*
 	switch {
 	case s.display == dContents:
 		return append(out, kids...)
+	case s.display == dGrid:
+		b.kind = kGrid
 	case s.display == dFlex:
 		b.kind = kFlex
 	case s.display == dTable:

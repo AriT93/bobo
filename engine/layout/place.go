@@ -144,7 +144,31 @@ func (p *placer) box(b *box, ox, oy float64, at *port, abs, fixed containing, de
 			cb = fixed
 		}
 		sx, sy := ox+b.staticX, oy+b.staticY
+		area := cb.r
+		if b.parent.kind == kGrid {
+			if b.containing() == b.parent && b.parent.grid != nil {
+				cb.r = b.parent.grid.containing(b, cb.r)
+				area = cb.r
+				sx, sy = area.X, area.Y
+				if b.parent.s.rtl {
+					sx = area.Right()
+				}
+			} else {
+				area = b.parent.paddingBox()
+			}
+		}
 		p.absolute(b, cb.r, sx, sy)
+		if b.parent.kind == kGrid {
+			o := b.s.offset
+			if isAuto(o[left]) && isAuto(o[right]) {
+				how := strings.TrimPrefix(gridAlign(b.parent, b, "justify"), "safe ")
+				b.ax = area.X + gridOffset(b, how, area.W-b.w-b.margin.horizontal(), left, right, b.parent.s.rtl)
+			}
+			if isAuto(o[top]) && isAuto(o[bottom]) {
+				how := strings.TrimPrefix(gridAlign(b.parent, b, "align"), "safe ")
+				b.ay = area.Y + gridOffset(b, how, area.H-b.h-b.margin.vertical(), top, bottom, false)
+			}
+		}
 		if b.parent.kind == kFlex {
 			// The size is known now, and the position in the container
 			// depends on it.
@@ -272,7 +296,7 @@ func (p *placer) absolute(b *box, cb Rect, sx, sy float64) {
 	room = max(room, 0)
 	stretch := b.kind != kReplaced && b.kind != kTable
 	w := l.borderWidth(b, cb.W, cb.H, room, true)
-	if stretch && hasL && hasR && isAuto(s.width) {
+	if stretch && hasL && hasR && isAuto(s.width) && !(s.ratio > 0 && !isAuto(s.height)) {
 		pb := b.padding.horizontal() + b.border.horizontal()
 		w = max(room-b.margin.horizontal(), pb)
 		if v, ok := sized(s.maxW, cb.W, pb, s.borderBox); ok {
@@ -298,6 +322,10 @@ func (p *placer) absolute(b *box, cb Rect, sx, sy float64) {
 		case !both:
 		case a && z:
 			if free < 0 && start == left {
+				if rtl {
+					b.margin[start] = free
+					return
+				}
 				b.margin[end] = free
 				return
 			}

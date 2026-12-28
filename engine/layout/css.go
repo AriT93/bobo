@@ -136,6 +136,8 @@ var propertyNames = []string{
 	"text-transform", "direction", "letter-spacing", "word-spacing", "tab-size", "vertical-align", "z-index",
 	"opacity", "aspect-ratio", "content", "content-visibility", "pointer-events", "list-style-type",
 	"list-style-position", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "order",
+	"grid-template-columns", "grid-template-rows", "grid-template-areas", "grid-auto-columns", "grid-auto-rows", "grid-auto-flow",
+	"grid-column-start", "grid-column-end", "grid-row-start", "grid-row-end", "justify-items", "justify-self",
 	"justify-content", "align-items", "align-self", "align-content", "row-gap", "column-gap", "border-collapse",
 	"border-spacing", "table-layout", "caption-side", "border-top-style", "border-right-style",
 	"border-bottom-style", "border-left-style", "transform", "translate", "rotate", "scale", "transform-origin",

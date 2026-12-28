@@ -372,7 +372,6 @@ css/css-sizing/stretch/flex-line-003.html .stretch 3
 css/css-sizing/stretch/flex-line-004.html .stretch 3
 css/css-sizing/stretch/flex-line-005.html .stretch 1
 css/css-sizing/stretch/flex-stretch-min-max-cross-001.html [data-expected-height] 1
-css/css-sizing/stretch/grid-item-height-001.html [data-expected-height] 1
 css/css-sizing/stretch/stretch-table-001.html .stretch 2
 css/css-sizing/svg-intrinsic-size-001.html svg 4
 css/css-sizing/svg-intrinsic-size-002.html svg 4

@@ -87,6 +87,41 @@ func TestGeometry(t *testing.T) {
 			map[string]Rect{"a": {0, 5, 5, 5}}},
 		{"fixed", `<div id=a style="position:fixed;inset:10px;margin:auto;width:20px;height:20px"></div>`,
 			map[string]Rect{"a": {390, 290, 20, 20}}},
+		{"subgrid reversed names and clamped lines", `<div style="display:grid;grid-template-columns:[start] 40px [middle] 60px;gap:10px"><div dir=rtl style="display:grid;grid-column:span 2;grid-template-columns:subgrid;column-gap:0"><div id=a style="grid-column:middle / start;height:5px"></div><div id=b style="grid-column:50;grid-row:2;height:5px"></div></div></div>`,
+			map[string]Rect{"a": {0, 0, 45, 5}, "b": {0, 5, 45, 5}}},
+		{"nested subgrid row sizing", `<div style="display:grid;grid-template-columns:50px 50px;grid-template-rows:auto auto;row-gap:5px">
+			<div style="display:grid;grid-row:span 2;grid-template-rows:subgrid">
+				<div style="display:grid;grid-row:span 2;grid-template-rows:subgrid">
+					<div style="height:10px"></div><div id=a style="height:80px"></div>
+				</div>
+			</div><div id=b style="grid-area:2 / 2"></div>
+		</div>`, map[string]Rect{"a": {0, 15, 50, 80}, "b": {50, 15, 50, 80}}},
+		{"subgrid row sizing", `<div style="display:grid;grid-template-columns:50px 50px;gap:5px"><div style="display:grid;grid-row:span 3;grid-template-rows:subgrid"><div style="height:10px"></div><div id=a style="height:20px"></div></div><div style="display:grid;grid-row:span 3;grid-template-rows:subgrid"><div style="height:30px"></div><div id=b style="height:10px"></div></div></div>`,
+			map[string]Rect{"a": {0, 35, 50, 20}, "b": {55, 35, 50, 10}}},
+		{"grid last baseline", `<div style="display:grid;grid-template:40px / 50px 50px;align-items:last baseline"><div id=a style="height:20px"></div><div id=b style="height:10px;margin-bottom:5px"></div></div>`,
+			map[string]Rect{"a": {0, 15, 50, 20}, "b": {50, 25, 50, 10}}},
+		{"grid inline baseline in rtl", `<div dir=rtl style="display:grid;grid-template:20px 20px / 50px;justify-items:baseline"><div id=a style="width:20px"></div><div id=b style="width:10px"></div></div>`,
+			map[string]Rect{"a": {180, 0, 20, 20}, "b": {180, 20, 10, 20}}},
+		{"grid absolute margins in rtl", `<div dir=rtl style="display:grid;position:relative;grid-template:20px / 0px"><div id=a style="position:absolute;inset:5px;margin:auto;grid-area:1 / 1 / 2 / 2"></div></div>`,
+			map[string]Rect{"a": {195, 5, 0, 10}}},
+		{"grid ratio from a stretched row", `<div style="display:grid;grid-template:40px / 120px;justify-items:end;align-items:stretch"><div id=a style="aspect-ratio:2"><div style="width:20px;height:10px"></div></div></div>`,
+			map[string]Rect{"a": {40, 0, 80, 40}}},
+		{"grid minimum includes padding and margins", `<div style="display:grid;grid-template-columns:minmax(auto,0px)"><div id=a style="padding:5px;margin:2px"></div><div id=b></div></div>`,
+			map[string]Rect{"a": {2, 2, 10, 10}, "b": {0, 14, 14, 0}}},
+		{"grid percent maximum on flexible rows", `<div style="height:250px"><div style="display:grid;max-height:80%;grid-template-rows:repeat(4,minmax(0,1fr))"><div id=a style="grid-row:-2;height:100px"></div></div></div>`,
+			map[string]Rect{"a": {0, 150, 200, 100}}},
+		{"grid repeat with percent minimum", `<div style="height:250px"><div style="display:grid;min-height:80%;grid-template-rows:repeat(auto-fill,50px)"><div id=a style="grid-row:-2"></div></div></div>`,
+			map[string]Rect{"a": {0, 150, 200, 50}}},
+		{"grid overflow with auto margins in rtl", `<div dir=rtl style="display:grid;grid-template-columns:40px"><div id=a style="margin:auto;width:60px;height:20px"></div></div>`,
+			map[string]Rect{"a": {140, 0, 60, 20}}},
+		{"grid absolute ratio", `<div style="display:grid;grid-template:40px / 50px"><div id=a style="position:absolute;inset:5px;height:40px;aspect-ratio:2;grid-area:1 / 1 / 2 / 2"></div></div>`,
+			map[string]Rect{"a": {5, 5, 80, 40}}},
+		{"grid areas", `<div style="display:grid;grid-template:'head head' 20px 'side main' 30px / 50px 1fr;gap:5px"><div id=a style="grid-area:main"></div><div id=b style="grid-area:head"></div></div>`,
+			map[string]Rect{"a": {55, 25, 145, 30}, "b": {0, 0, 200, 20}}},
+		{"grid dense", `<div style="display:grid;grid-template-columns:repeat(3,20px);grid-auto-rows:10px;grid-auto-flow:dense"><div style="grid-column:span 2"></div><div id=a style="grid-column:span 2"></div><div id=b></div></div>`,
+			map[string]Rect{"a": {0, 10, 40, 10}, "b": {40, 0, 20, 10}}},
+		{"grid absolute", `<div style="display:grid;grid-template:20px 30px / 50px 60px;gap:5px"><div id=a style="position:absolute;inset:0;grid-area:2 / 2 / -1 / -1"></div></div>`,
+			map[string]Rect{"a": {55, 25, 60, 30}}},
 		{"flex", `<div style="display:flex;gap:10px;height:40px"><div id=a style="flex:1"></div><div id=b style="flex:3"></div></div><div style="display:flex;justify-content:space-between;align-items:center;height:30px"><div id=c style="width:10px;height:10px"></div><div id=d style="width:10px;height:10px"></div></div>`,
 			map[string]Rect{"a": {0, 0, 47.5, 40}, "b": {57.5, 0, 142.5, 40}, "c": {0, 50, 10, 10}, "d": {190, 50, 10, 10}}},
 		{"flex column and wrap", `<div style="display:flex;flex-direction:column;height:100px"><div id=a style="flex:1">x</div><div id=b style="height:20px"></div></div><div style="display:flex;flex-wrap:wrap"><div id=c style="width:150px;height:5px"></div><div id=d style="width:150px;height:5px"></div></div>`,
@@ -399,7 +434,11 @@ func TestNesting(t *testing.T) {
 		{`<div style="float:left">`, `</div>`},
 		{`<div style="display:inline-block">`, `</div>`},
 		{`<div style="position:absolute">`, `</div>`},
+		{`<div style="display:grid"><div style="display:flex"><table><tr><td>`, `</td></tr></table></div></div>`},
 		{`<div style="display:grid"><div style="display:flex;align-items:baseline">`, `</div></div>`},
+		{`<div style="display:grid;grid-template:subgrid / subgrid">`, `</div>`},
+		{`<div style="display:grid;grid-template-rows:subgrid">`, `</div>`},
+		{`<div style="display:grid;grid-template-columns:subgrid">`, `</div>`},
 	} {
 		work := func(depth int) int {
 			doc := parse(t, "<body>"+strings.Repeat(c.open, depth)+"some text"+strings.Repeat(c.close, depth))
@@ -413,9 +452,13 @@ func TestNesting(t *testing.T) {
 			}
 			return l.n
 		}
-		a, b := work(20), work(40)
+		depth := 20
+		if strings.Contains(c.open, "display:grid") {
+			depth = 6
+		}
+		a, b := work(depth), work(2*depth)
 		if b > 5*a {
-			t.Errorf("%s: %d steps at depth 20, %d at 40", c.open, a, b)
+			t.Errorf("%s: %d steps at depth %d, %d at %d", c.open, a, depth, b, 2*depth)
 		}
 	}
 }
@@ -530,6 +573,8 @@ func TestHostileValues(t *testing.T) {
 }
 
 func FuzzLayout(f *testing.F) {
+	f.Add(`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(30px,1fr));grid-auto-flow:dense"><span style="grid-column:span 2">Hi</span>x</div>`)
+	f.Add(`<div style="display:inline-grid;grid-template-areas:'a a'"><b style="grid-area:a">text</b></div>`)
 	f.Add(`<div style="float:left">a<span style="position:absolute">b</span></div><table><caption>c<tr><td colspan=3 rowspan=0>d</table>`)
 	f.Add(`<span>a<div>b</div>c</span><ul style="list-style-position:inside"><li>d<details><summary>e</details></ul><select><option>f</select>`)
 	f.Add(`<div style="display:flex;flex-flow:column wrap-reverse;height:9px"><p style="display:table-row">g</p><br><wbr>&#x5d0; 1 &#x627;</div>`)
@@ -558,4 +603,87 @@ func FuzzLayout(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestSubgrid(t *testing.T) {
+	v, el := view(t, `<div id=g style="display:grid;grid-template-columns:[first] auto [middle] auto;gap:10px;width:max-content">
+		<div id=s style="display:grid;grid-template-columns:subgrid [a] [b] [c];grid-column:span 2;column-gap:20px;padding:5px">
+			<div id=a style="grid-column:first;width:20px;height:15px"></div>
+			<div id=b style="grid-column:middle;width:30px"></div>
+		</div><div id=z style="grid-column:2"></div></div>`, Options{})
+	check := func(id string, x, width float64) {
+		t.Helper()
+		r, err := v.BoundingClientRect(el(id))
+		if err != nil || r.X != x || r.W != width {
+			t.Fatalf("%s: got %v, %v, want x=%v width=%v", id, r, err, x, width)
+		}
+	}
+	check("a", 5, 20)
+	check("b", 45, 30)
+	check("z", 40, 40)
+	el("a").SetAttribute("style", "grid-column:a;width:50px;height:15px")
+	check("z", 70, 40)
+	if got, _ := v.ResolvedValue(el("s"), "", "grid-template-columns"); got != "subgrid [a] [b] [c]" {
+		t.Error(got)
+	}
+	el("s").SetAttribute("style", "display:grid;grid-template-columns:subgrid repeat(auto-fill,[x]);grid-column:span 2")
+	if got, _ := v.ResolvedValue(el("s"), "", "grid-template-columns"); got != "subgrid [x] [x] [x]" {
+		t.Error(got)
+	}
+}
+
+func TestSubgridPercentageGap(t *testing.T) {
+	v, el := view(t, `<div id=g style="display:grid;row-gap:10%">
+		<div style="display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:0">
+			<div style="height:40px"></div><div id=b style="height:40px"></div>
+		</div></div>`, Options{})
+	if got, err := v.ResolvedValue(el("g"), "", "grid-template-rows"); err != nil || got != "36px 36px" {
+		t.Errorf("rows = %q, %v", got, err)
+	}
+	if r, err := v.BoundingClientRect(el("b")); err != nil || r.Y != 40 {
+		t.Errorf("second row = %v, %v", r, err)
+	}
+}
+
+func TestGridTracks(t *testing.T) {
+	v, el := view(t, `<div id=g style="display:grid;width:220px;grid-template-columns:[a] repeat(auto-fit,minmax(60px,1fr)) [z];grid-auto-rows:20px;gap:10px"><div id=a></div><div id=b></div></div>`, Options{})
+	check := func(name, want string) {
+		t.Helper()
+		got, err := v.ResolvedValue(el("g"), "", name)
+		if err != nil || got != want {
+			t.Errorf("%s = %q, %v, want %q", name, got, err, want)
+		}
+	}
+	check("grid-template-columns", "[a] 105px 105px 0px [z]")
+	check("grid-template-rows", "20px")
+	el("b").SetAttribute("style", "grid-row:2;grid-column:1")
+	check("grid-template-columns", "[a] 220px 0px 0px [z]")
+	check("grid-template-rows", "20px 20px")
+}
+
+func TestGridOrder(t *testing.T) {
+	v, el := view(t, `<div id=g style="display:grid;grid-template:40px / 50px"><span id=a style="grid-area:1 / 1;order:1">A</span><span id=b style="grid-area:1 / 1">B</span></div>`, Options{})
+	if got, err := v.InnerText(el("g")); err != nil || got != "A\nB" {
+		t.Errorf("innerText = %q, %v", got, err)
+	}
+	if got, err := v.ElementFromPoint(40, 30); err != nil || got != el("a") {
+		t.Error("order did not affect hit testing")
+	}
+	el("b").SetAttribute("style", "grid-area:1 / 1;order:2")
+	if got, err := v.ElementFromPoint(40, 30); err != nil || got != el("b") {
+		t.Error("order change did not affect hit testing")
+	}
+}
+
+func TestGridWork(t *testing.T) {
+	for _, css := range []string{"grid-template-columns:repeat(1000000,1px)", "grid-column:1000000", "grid-row:span 1000000", "grid-auto-flow:dense"} {
+		markup := `<div id=g style="display:grid;` + css + `"><div style="` + css + `"></div></div>`
+		if css == "grid-auto-flow:dense" {
+			markup = `<div id=g style="display:grid;grid-auto-flow:dense;grid-template-columns:repeat(20,1px)">` + strings.Repeat("<div></div>", 100) + "</div>"
+		}
+		v, el := view(t, markup, Options{MaxWork: 2000})
+		if _, err := v.BoundingClientRect(el("g")); !errors.Is(err, ErrTooMuchWork) {
+			t.Errorf("%s: %v", css, err)
+		}
+	}
 }

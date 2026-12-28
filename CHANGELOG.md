@@ -16,6 +16,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   scripts, nested workers, transferable messages and broker-controlled requests
   (#218)
 
+- Lay out CSS grids in the bobo engine and report used row and column sizes
+  through `getComputedStyle` (#218)
+- Share tracks and named lines across nested grids with CSS subgrid (#218)
+
 - Use `-engine bobo -login URL` or `, a b` to copy a sign-in from a fresh
   Chrome, Chromium or Firefox window into the bobo profile. The terminal
   follows SSO redirects, form posts, popups and approval pages (#218)

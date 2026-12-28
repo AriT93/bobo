@@ -42,12 +42,18 @@ body{margin:4px;font:10px/1.2 sans-serif}
 .cc{list-style-position:inside} .dd{transform:translate(3px,2px)} .ee{aspect-ratio:2} .ff{column-gap:3px;flex:1 1 20px} .gg{content-visibility:hidden}
 ::slotted(.a){margin:3px} .hh{position:sticky;top:0} .ii{overflow-wrap:anywhere;width:12px} .jj{position:fixed;right:0} .kk{visibility:hidden}
 :disabled + *{padding:2px} :checked{width:9px} .a:lang(de){margin:1px} .b:dir(rtl) .c{width:11px}
+.ll{display:grid;grid-template-columns:repeat(2,minmax(12px,1fr));gap:3px;grid-auto-flow:dense}
+.mm{display:inline-grid;grid:20px auto / 40% auto;justify-items:center}
+.nn{order:-1;grid-column:span 2;grid-row:2;align-self:end}
+.oo{display:grid;grid-template-columns:subgrid;grid-column:span 2;gap:5px}
+.pp{display:grid;grid-template-rows:subgrid [a] [b] [c];grid-row:span 2}
+.qq{display:grid;grid-template:subgrid / subgrid}
 .k + *{color:teal} .l ~ * *{font-size:7px}
 `
 
 var (
 	changeTags    = []string{"div", "div", "p", "span", "span", "b", "ul", "ol", "li", "table", "tbody", "tr", "td", "td", "img", "br", "input", "select", "button", "details", "summary", "q", "a", "h2", "textarea", "slot"}
-	changeClasses = strings.Fields("a b c d e f g h k l m n o p q r s t u v w x y z aa bb cc dd ee ff gg hh ii jj kk")
+	changeClasses = strings.Fields("a b c d e f g h k l m n o p q r s t u v w x y z aa bb cc dd ee ff gg hh ii jj kk ll mm nn oo pp qq")
 	changeWords   = []string{"one", " two ", "three four", "", " ", "a longer piece of text that wraps", "x\ny", "\t", "שלום"}
 	changeRules   = []string{".a{width:60px}", ".l{color:green}", "li{padding:1px}", "@media (min-width:10px){.b{margin:2px}}", ".c .d{float:none}", "*{box-sizing:border-box}", "@layer x{.x{width:10px}}", ".x:has(.a){padding:2px}"}
 )
@@ -238,7 +244,7 @@ func describe(t *testing.T, v *View, all []*dom.Node) []string {
 
 // TestRandomChanges compares a view that lives through changes with a new one.
 func TestRandomChanges(t *testing.T) {
-	run := func(seed uint64) {
+	run := func(t *testing.T, seed uint64) {
 		doc := parse(t, `<!DOCTYPE html><body n=0><div n=1><p n=2>text <b n=3>bold</b> more</p></div><table n=4><tr n=5><td n=6>cell<td n=7>cell</table><ul n=8><li n=9>x<li n=10>y</ul>`)
 		c := &changer{r: rand.New(rand.NewPCG(seed, 1)), doc: doc, n: 10, sheet: sheet.Parse(changeSheet, sheet.Options{})}
 		o := Options{Width: 200, Height: 100, Measurer: fixed{}, Sheets: func() []Sheet { return []Sheet{{Sheet: c.sheet}} }}
@@ -282,15 +288,34 @@ func TestRandomChanges(t *testing.T) {
 		}
 	}
 	if *changeSeed != 0 {
-		run(*changeSeed)
+		run(t, *changeSeed)
 		return
+	}
+	// A break hiding display: contents descendants and a collapsed table
+	// changing size inside a flex container.
+	for _, seed := range []uint64{41439, 45332} {
+		if seed > *changeRuns {
+			run(t, seed)
+		}
 	}
 	runs := *changeRuns
 	if testing.Short() || raceEnabled {
 		runs = min(runs, 20)
 	}
-	for seed := range runs {
-		run(seed + 1)
+	// Large runs can check independent documents in parallel.
+	shards := uint64(1)
+	if runs >= 10000 {
+		shards = 8
+	}
+	for shard := range shards {
+		t.Run(fmt.Sprint(shard), func(t *testing.T) {
+			if shards > 1 {
+				t.Parallel()
+			}
+			for seed := shard + 1; seed <= runs; seed += shards {
+				run(t, seed)
+			}
+		})
 	}
 }
 

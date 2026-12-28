@@ -58,7 +58,7 @@ that changes much and asks once pays once.
    element passes on another inherited value. A change of a state, and any
    change of the tree when a sheet has `:has()`, matches every element again.
 2. Boxes. An element gets a new box when a property that layout reads has
-   another value. The nearest block, flex, table or cell box around it is filled
+   another value. The nearest block, flex, grid, table or cell box around it is filled
    again. Boxes in it that nothing changed are kept with their layout.
 3. Layout. A box keeps its sizes by input, with the floats it added and how far
    up it looked for others. So a block is only laid out again when something in it
@@ -94,9 +94,14 @@ that nest start from nothing.
 1. `engine/css/style` computes styles. `css.go` reads the values layout uses.
 2. `tree.go` builds the box tree, with anonymous boxes, pseudo-elements,
    markers, slots and `display: contents`.
-3. `block.go`, `inline.go`, `float.go`, `flex.go`, `table.go` and
-   `replaced.go` size boxes. Sizes are kept by input, so nested flex boxes and
+3. `block.go`, `inline.go`, `float.go`, `flex.go`, `grid.go`, `table.go` and
+   `replaced.go` size boxes. Sizes are kept by input, so nested flex boxes, grids and
    tables are not measured again and again.
+   Grid placement uses occupied intervals per row or column. Track sizing
+   measures columns first, then rows at the resulting widths. The final
+   layout keeps the used tracks and the areas of positioned children.
+   `subgrid.go` maps child items to the parent's tracks for sizing and
+   uses the parent's line positions for layout, adjusting for gaps and edges.
 4. `place.go` gives positions, lays out positioned boxes, and applies
    transforms, sticky offsets and clips.
 5. The query files read the result. Comments name the section of the
@@ -116,6 +121,9 @@ the UAX 14 segmenter of `go-text`.
 | depth at which elements stop being rendered (`MaxDepth`) | 600 |
 | work of one layout (`Options.MaxWork`) | 20 million steps |
 | lengths and coordinates | clamped to 10 million pixels |
+| grid line offsets from the explicit start | −10,000 to 10,000 |
+| explicit grid tracks per axis and auto-placement spans | 10,000 |
+| named grid area cells | 100,000 |
 | table columns | 1000 |
 | text of all style sheets | 32 MB |
 
@@ -147,7 +155,11 @@ the [conformance tool](../../docs/conformance.md).
 
 ## Gaps
 
-- Grid is laid out as block layout. So are multi-column and ruby.
+- Subgrid supports either or both axes. Baseline sharing across subgrids
+  is incomplete. Grid treats `masonry` as `none`. Grid lanes are missing.
+- Some spanning track sizes, baseline groups and positioned item alignments
+  differ from browsers.
+- Multi-column and ruby use block layout.
 - Vertical writing modes are laid out horizontally.
 - No `::first-line` or `::first-letter`.
 - Bidi is a simplified UAX 9: levels from character classes and `dir`, without

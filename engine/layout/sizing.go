@@ -3,7 +3,12 @@ package layout
 // intrinsic returns the min-content and max-content widths of a box's content
 // box (CSS Sizing 3 §4).
 func (l *layouter) intrinsic(b *box) (float64, float64) {
-	if b.hasIntr {
+	return l.intrinsicAt(b, none)
+}
+
+// A grid's auto-repeat count can depend on a percentage min or max size.
+func (l *layouter) intrinsicAt(b *box, base float64) (float64, float64) {
+	if b.hasIntr && b.intrinsicBase == base {
 		return b.intrinsic[0], b.intrinsic[1]
 	}
 	l.step(1)
@@ -20,6 +25,8 @@ func (l *layouter) intrinsic(b *box) (float64, float64) {
 		lo, hi = w, w
 	case b.kind == kTable:
 		lo, hi = l.tableIntrinsic(b)
+	case b.kind == kGrid:
+		lo, hi = l.gridIntrinsic(b, base)
 	case b.kind == kFlex:
 		lo, hi = l.flexIntrinsic(b)
 	case b.ifc:
@@ -50,6 +57,7 @@ func (l *layouter) intrinsic(b *box) (float64, float64) {
 	}
 	lo, hi = clamp(max(lo, 0)), clamp(max(hi, lo, 0))
 	b.intrinsic, b.hasIntr = [2]float64{lo, hi}, true
+	b.intrinsicBase = base
 	return lo, hi
 }
 

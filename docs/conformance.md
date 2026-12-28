@@ -11,7 +11,7 @@ go up.
 | `wpt-url-parse`, `-setters`, `-toascii` | WPT `url/resources/*.json` | `engine/url` | every push |
 | `wpt-encoding-labels`, `-index`, `-chars`, `-cases` | the data in WPT `encoding/` | `engine/encoding`, `engine/url` | every push |
 | `wpt-wasm-jsapi` | WPT `wasm/jsapi/**/*.any.js` | `engine/wasm` | every push |
-| `wpt-css-flexbox`, `-tables`, `-sizing`, `wpt-css2-*` | the WPT CSS tests that call `checkLayout` | `engine/layout` | every push |
+| `wpt-css-grid`, `wpt-css-flexbox`, `-tables`, `-sizing`, `wpt-css2-*` | the WPT CSS tests that call `checkLayout` | `engine/layout` | every push |
 | `wpt-css-cssom`, `wpt-css-cssom-view`, `wpt-*-observer` | the WPT directories of these names | `engine/web` | with `-pages` |
 | `wpt-innertext` | WPT `the-innertext-and-outertext-properties/` | `engine/layout` | every push |
 | `wpt-*/engine-broker` | WPT frames, windows, origins, sandboxing, messaging, IndexedDB and DOM | `engine/broker` | every push |
@@ -104,6 +104,10 @@ other script is left out, and so are reference tests. Text is measured like the
 Ahem font, with glyphs of 1em. The `innerText` suite runs the cases that
 `getter-tests.js` passes to `testText` and `testTextInSVG` as literals. The
 checkout is `wpt-layout-<commit>`.
+
+The grid suite includes subgrid and vertical writing modes. It skips the
+experimental grid lanes (masonry) directory.
+The grid definition and parsing scripts run with `-pages` in the CSSOM checkout.
 
 ## Tests that load as a page
 
