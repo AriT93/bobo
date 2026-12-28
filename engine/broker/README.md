@@ -205,13 +205,21 @@ bobo as any other one, which opens it with the number of the popup.
 A process of frames that ends takes its frames along. They become empty and their
 elements get `load`. The page goes on.
 
-### Starting something else
+### Dedicated workers
 
 `group.process` gives the process of an origin and `group.commit` puts a document
 in it. In the content process `web.Page` holds one window for each document, each
-with a realm, a host and a number. A worker needs the same with another kind of realm:
-a number, a host that is bound to it, and either a realm in the process of its owner
-or a process.
+with a realm, a host and a number. `worker.new` reserves a number in the same process. `worker.start` checks the
+owner, depth, origin and `worker-src`, then loads the script with same-origin
+redirects and checks its MIME type. The response gives the worker its policy.
+Blob and data URLs inherit the owner's policy. A data worker has an opaque
+origin. It cannot use cookies or IndexedDB.
+
+Only the worker's own number can name its requests. It has no frame or storage
+area. A worker shares the top-level site and address space checks of its owner.
+Its IndexedDB connections have a separate owner ID. `worker.end` and document
+retirement cancel requests and close the worker's database connections and
+descendants. The broker counts the same limits as the content process.
 
 ## IndexedDB
 

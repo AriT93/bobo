@@ -274,6 +274,18 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 		Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.tls,
 		Referrer: p.base(), TopLevelSite: p.topSite, CrossSite: p.foreign,
 	}
+	if p.worker != nil {
+		if p.origin == "null" {
+			r.Credentials = fetch.Omit
+		}
+		if a.Destination == "script" || a.Destination == "json" {
+			r.Mode = fetch.SameOrigin
+			r.OpaqueBody = false
+		}
+		if a.Keepalive {
+			return fetch.Request{}, false, errRequest
+		}
+	}
 	for _, h := range a.Headers {
 		if !fetch.ForbiddenHeader(h[0], h[1]) {
 			r.Header.Add(h[0], h[1])
@@ -289,6 +301,9 @@ func (p *Page) fetch(ctx context.Context, params json.RawMessage, body io.Reader
 	}
 	// The page may use the login that the user gave for its document.
 	ctx = p.login(ctx)
+	if p.worker != nil && p.origin == "null" {
+		ctx = context.WithValue(ctx, quietKey{}, "")
+	}
 	if keepalive {
 		return p.keepalive(ctx, r, body)
 	}

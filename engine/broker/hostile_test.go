@@ -78,6 +78,10 @@ func hostile(mode string) {
 		go io.Copy(io.Discard, os.Stdin)
 	}
 	switch mode {
+	case "h-worker-number":
+		send(2, 2, `{"method":"fetch@999","params":{"url":"https://example.test/"}}`)
+	case "h-worker-origin":
+		send(2, 2, `{"method":"worker.new","params":{"origin":"https://example.test"}}`)
 	case "h-app-link":
 		send(4, 0, `{"method":"navigate","params":{"url":"javascript:alert(1)","method":"GET"}}`)
 		send(4, 0, `{"method":"navigate","params":{"url":"file:///tmp/local","method":"GET"}}`)
@@ -176,6 +180,7 @@ func TestHostile(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { requests.Add(1) }))
 	defer s.Close()
 	for mode, wanted := range map[string]string{
+		"h-worker-number": ipc.CodeProtocol, "h-worker-origin": ipc.CodeProtocol,
 		"h-login": ipc.CodeProtocol, "h-garbage": ipc.CodeProtocol, "h-exit": ipc.CodeStart, "h-mute": ipc.CodeStart, "h-version": ipc.CodeStart,
 		"h-nosandbox": ipc.CodeSandbox,
 		"h-flood":     ipc.CodeFlood, "h-stderr": ipc.CodeFlood, "h-huge": ipc.CodeProtocol, "h-event": ipc.CodeProtocol,

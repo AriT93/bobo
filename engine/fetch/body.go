@@ -268,6 +268,11 @@ func mediaType(s string) string {
 	return strings.ToLower(strings.TrimRight(strings.TrimSpace(essence), " \t"))
 }
 
+// JavaScriptMIME reports whether a content type identifies a script.
+func JavaScriptMIME(kind string) bool {
+	return javascript(mediaType(kind))
+}
+
 func javascript(m string) bool {
 	switch m {
 	case "text/javascript", "application/javascript", "application/ecmascript", "text/ecmascript", "text/jscript", "text/livescript", "application/x-javascript", "application/x-ecmascript", "text/x-javascript", "text/x-ecmascript", "text/javascript1.0", "text/javascript1.1", "text/javascript1.2", "text/javascript1.3", "text/javascript1.4", "text/javascript1.5":

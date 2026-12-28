@@ -24,6 +24,7 @@ type Page struct {
 	uploadMu sync.Mutex
 	uploads  map[string]int64
 	dbID     uint64
+	worker   *worker
 	dbBusy   atomic.Bool
 	static   bool
 	source   []byte

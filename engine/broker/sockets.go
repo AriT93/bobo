@@ -40,6 +40,7 @@ type sockets struct {
 }
 
 type socket struct {
+	owner   *Page
 	conn    io.ReadWriteCloser
 	mu      sync.Mutex // of writes, and of closing
 	closing bool       // a close frame went out
@@ -64,6 +65,9 @@ func (s *socket) write(op ws.OpCode, data []byte) error {
 var errClosing = errors.New("the socket is closing")
 
 func (p *Page) openSocket(ctx context.Context, params json.RawMessage) (any, io.ReadCloser, error) {
+	if p.worker != nil && p.origin == "null" {
+		return nil, nil, errRequest
+	}
 	var a ipc.SocketParams
 	if err := ipc.Decode(params, &a); err != nil {
 		return nil, nil, err
@@ -81,6 +85,9 @@ func (p *Page) openSocket(ctx context.Context, params json.RawMessage) (any, io.
 		return nil, nil, errRequest
 	}
 	list := &p.sockets
+	if p.worker != nil {
+		list = &p.worker.root.sockets
+	}
 	list.mu.Lock()
 	_, used := list.open[a.ID]
 	full := len(list.open) >= ipc.MaxSockets || !list.opens.take()
@@ -136,7 +143,7 @@ func (p *Page) openSocket(ctx context.Context, params json.RawMessage) (any, io.
 		}
 		return nil, nil, &ipc.Error{Code: "fetch", Message: "network error"}
 	}
-	s := &socket{conn: conn}
+	s := &socket{conn: conn, owner: p}
 	list.mu.Lock()
 	list.open[a.ID] = s
 	list.mu.Unlock()
@@ -170,10 +177,14 @@ func (p *Page) sendSocket(params json.RawMessage, body io.Reader) (any, io.ReadC
 	if len(data) > ipc.MaxSocketMessage || a.Kind == ipc.SocketClose && (len(data) > 123 || a.Code == 0 && len(data) > 0) {
 		return nil, nil, ipc.Violation("socket message size")
 	}
-	p.sockets.mu.Lock()
-	s := p.sockets.open[a.ID]
-	p.sockets.mu.Unlock()
-	if s == nil {
+	list := &p.sockets
+	if p.worker != nil {
+		list = &p.worker.root.sockets
+	}
+	list.mu.Lock()
+	s := list.open[a.ID]
+	list.mu.Unlock()
+	if s == nil || s.owner != p {
 		return nil, nil, errRequest // it may just have closed
 	}
 	op := ws.OpText
