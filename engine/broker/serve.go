@@ -254,6 +254,35 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		s.b.config.Client.Grant(origin)
 		return nil, nil, nil
+	case ipc.PageChild:
+		var a ipc.Child
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		p, err := s.page(a.Page)
+		if err != nil {
+			return nil, nil, err
+		}
+		return p.child(a.Document, a.Index), nil, nil
+	case ipc.PageCookies:
+		var a ipc.Cookies
+		if err := ipc.Decode(params, &a); err != nil {
+			return nil, nil, err
+		}
+		p, err := s.page(a.Page)
+		if err != nil {
+			return nil, nil, err
+		}
+		p = p.document(a.Document)
+		if p == nil {
+			return nil, nil, &ipc.Error{Code: ipc.CodeClosed, Message: "document changed"}
+		}
+		jar := s.b.config.Client.Jar()
+		if jar == nil || p.origin == "null" {
+			return ipc.CookieResult{Rejected: a.Add != nil}, nil, nil
+		}
+		cookies, rejected, err := jar.HostCookies(p.base(), p.cookies(), a.Add, a.Delete)
+		return ipc.CookieResult{Cookies: cookies, Rejected: rejected}, nil, err
 	case ipc.PagePending:
 		var a ipc.PageID
 		if err := ipc.Decode(params, &a); err != nil {

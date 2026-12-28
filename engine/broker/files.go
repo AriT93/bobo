@@ -105,3 +105,20 @@ func (p *Page) files(ctx context.Context, a ipc.Files, body io.Reader) error {
 	}
 	return err
 }
+
+func (p *Page) child(document uint64, index int) uint64 {
+	if p.frame == nil {
+		return 0
+	}
+	g := p.frame.g
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	parent := p.documentLocked(document)
+	if parent == nil || index < 0 || index >= len(parent.frame.children) {
+		return 0
+	}
+	if child := parent.frame.children[index].doc; child != nil {
+		return child.dbID
+	}
+	return 0
+}

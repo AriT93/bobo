@@ -274,13 +274,13 @@ func (j *Jar) SetDocumentCookie(u *url.URL, line string, ctx CookieContext) erro
 	return j.set(u, []string{line}, ctx, true)
 }
 
-func (j *Jar) header(u *url.URL, ctx CookieContext, script bool) string {
+func (j *Jar) matching(u *url.URL, ctx CookieContext, script bool) []StoredCookie {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	now := j.now()
 	j.prune(now)
 	if u == nil || !httpURL(u) {
-		return ""
+		return nil
 	}
 	var matches []StoredCookie
 	for i, item := range j.cookies {
@@ -303,6 +303,11 @@ func (j *Jar) header(u *url.URL, ctx CookieContext, script bool) string {
 		}
 		return a.Created.Compare(b.Created)
 	})
+	return matches
+}
+
+func (j *Jar) header(u *url.URL, ctx CookieContext, script bool) string {
+	matches := j.matching(u, ctx, script)
 	var pairs []string
 	for _, item := range matches {
 		if item.Cookie.Name == "" {
@@ -328,4 +333,36 @@ func safeMethod(method string) bool {
 func loopback(host string) bool {
 	host = strings.TrimSuffix(host, ".")
 	return host == "localhost" || strings.HasSuffix(host, ".localhost") || net.ParseIP(strings.Trim(host, "[]")).IsLoopback()
+}
+
+// HostCookies works on the cookies associated with a document, including
+// HttpOnly cookies. It is only called by the broker's host connection.
+func (j *Jar) HostCookies(u *url.URL, ctx CookieContext, add *http.Cookie, del *string) ([]http.Cookie, bool, error) {
+	ctx.Navigation = true
+	if add == nil && del == nil {
+		var result []http.Cookie
+		for _, item := range j.matching(u, ctx, false) {
+			result = append(result, item.Cookie)
+		}
+		return result, false, nil
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	now := j.now()
+	j.prune(now)
+	if add != nil {
+		item, ok := validateCookie(u, add, ctx, false, now)
+		if !ok {
+			return nil, true, nil
+		}
+		j.insert(u, item, false, now)
+	} else {
+		j.cookies = slices.DeleteFunc(j.cookies, func(item StoredCookie) bool {
+			c := item.Cookie
+			return (*del == "" || c.Name == *del) && (!c.Secure || secureCookie(u)) &&
+				(item.Partition == "" || item.Partition == ctx.TopLevelSite) && domainMatch(u.Hostname(), c.Domain) &&
+				(!item.HostOnly || u.Hostname() == c.Domain) && pathMatch(u.Pathname(), c.Path)
+		})
+	}
+	return nil, false, j.save()
 }
