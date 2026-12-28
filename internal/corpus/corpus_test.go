@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -25,7 +26,7 @@ import (
 
 var update = flag.Bool("update", false, "write corpus snapshots using Chrome")
 
-var pages = []string{"news", "docs", "forum", "shop", "search", "wiki", "blog", "spa", "form", "consent", "custom", "modules", "rtl"}
+var pages = []string{"news", "docs", "forum", "shop", "search", "wiki", "blog", "spa", "form", "consent", "custom", "modules", "rtl", "storefront", "editorial", "virtual", "hydrate", "community", "handbook", "elements", "metrics", "results", "imports", "messy", "world"}
 
 type snapshot struct {
 	URL    string   `json:"url"`
@@ -41,9 +42,28 @@ func TestCorpus(t *testing.T) {
 	cases, files := corpusPages(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(filepath.Clean(r.URL.Path), "/")
-		if name == "assets/labels.js" {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			_, _ = w.Write([]byte(`export const regionName = value => value === "coast" ? "the coast" : value;`))
+		if strings.HasPrefix(name, "assets/") {
+			file := filepath.Join("testdata/pages", filepath.FromSlash(name))
+			body, err := os.ReadFile(file)
+			if err != nil {
+				if name != "assets/favicon.ico" {
+					t.Errorf("requested missing corpus asset %q", name)
+				}
+				http.NotFound(w, r)
+				return
+			}
+			contentType := map[string]string{
+				".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+				".json": "application/json; charset=utf-8", ".svg": "image/svg+xml",
+			}[filepath.Ext(file)]
+			if contentType == "" {
+				contentType = mime.TypeByExtension(filepath.Ext(file))
+			}
+			if contentType == "" {
+				contentType = "application/octet-stream"
+			}
+			w.Header().Set("Content-Type", contentType)
+			_, _ = w.Write(body)
 			return
 		}
 		if name == "planner" || strings.HasPrefix(name, "planner/") {
@@ -54,6 +74,9 @@ func TestCorpus(t *testing.T) {
 		}
 		file, ok := files[name]
 		if !ok {
+			if name != "favicon.ico" {
+				t.Errorf("requested missing corpus page %q", name)
+			}
 			http.NotFound(w, r)
 			return
 		}
@@ -167,7 +190,7 @@ func normalizeDOM(raw string) (string, error) {
 	removeScripts = func(parent *html.Node) {
 		for n := parent.FirstChild; n != nil; {
 			next := n.NextSibling
-			if n.Type == html.DoctypeNode || n.Type == html.ElementNode && n.Data == "script" {
+			if n.Type == html.DoctypeNode || n.Type == html.ElementNode && n.Data == "script" && !jsonLD(n) {
 				parent.RemoveChild(n)
 			} else {
 				removeScripts(n)
@@ -181,6 +204,18 @@ func normalizeDOM(raw string) (string, error) {
 		return "", err
 	}
 	return out.String(), nil
+}
+
+func jsonLD(n *html.Node) bool {
+	if n.Type != html.ElementNode || n.Data != "script" {
+		return false
+	}
+	for _, attr := range n.Attr {
+		if attr.Key == "type" && strings.EqualFold(strings.TrimSpace(attr.Val), "application/ld+json") {
+			return true
+		}
+	}
+	return false
 }
 
 func firstDifference(got, want string) string {

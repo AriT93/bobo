@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Maker Guild | Member card</title>
+  <style>
+    body { font: 16px system-ui; background: #f3f4ef; color: #29392e; padding: 2rem; }
+    .card { display: block; max-width: 600px; margin: 2rem auto; }
+    .directory { max-width: 850px; margin: auto; }
+  </style>
+</head>
+<body>
+  <header class="directory">
+    <p>MAKER GUILD / MEMBER DIRECTORY</p>
+    <h1>People who keep the shop moving</h1>
+    <p>Find a steward, learn a skill, and share the workbench.</p>
+  </header>
+  <main class="directory">
+    <member-card class="card" tone="green">
+      <span slot="name">Rin Watanabe</span>
+      <span slot="role">Woodshop steward</span>
+      <ul slot="skills">
+        <li>Furniture repair</li>
+        <li>Hand planes</li>
+        <li>Tool safety</li>
+      </ul>
+      <p>Available on Tuesday afternoons.</p>
+    </member-card>
+    <declarative-notes>
+      <template shadowrootmode="open">
+        <style>p { color: #52765b; }</style>
+        <h2>Bench notes</h2>
+        <slot></slot>
+      </template>
+      <p>Keep the workbench clear for the next member.</p>
+    </declarative-notes>
+    <section class="guidelines">
+      <h2>Shared shop agreements</h2>
+      <p>Put tools back in the marked drawers after every session.</p>
+      <p>Ask a steward before using equipment you have not tried before.</p>
+      <p>Leave a short note when a tool needs repair or a part is missing.</p>
+    </section>
+  </main>
+  <script>
+    const shared = new CSSStyleSheet();
+    shared.replaceSync(":host{display:block;background:#fff;border:1px solid #b8c9b8;padding:1.2rem;border-radius:8px}:host([tone=green]){border-top:6px solid #47835c}h2{font-size:1.1rem;color:#386b49}ul{padding-left:1.2rem}.name{font-size:1.5rem;font-weight:700}");
+    class MemberCard extends HTMLElement {
+      static observedAttributes = ["tone"];
+      constructor() {
+        super();
+        this.attachShadow({ mode: "open" });
+        this.shadowRoot.adoptedStyleSheets = [shared];
+        const box = document.createElement("section");
+        box.innerHTML = '<div class="name"><slot name="name"></slot></div><p><slot name="role"></slot></p><ul><slot name="skills"></slot></ul><div class="notes"><slot></slot></div><workshop-tip></workshop-tip>';
+        this.shadowRoot.append(box);
+        this.update();
+      }
+      attributeChangedCallback(name, oldValue, newValue) {
+        if (oldValue !== newValue) this.update();
+      }
+      update() {
+        if (this.shadowRoot) this.dataset.cardTone = this.getAttribute("tone") || "plain";
+      }
+    }
+    class WorkshopTip extends HTMLElement {
+      constructor() {
+        super();
+        const root = this.attachShadow({ mode: "open" });
+        root.innerHTML = '<style>:host{display:block;margin-top:1rem;color:#52765b}</style><strong>Shop note:</strong> <slot>Bring your own apron.</slot>';
+      }
+    }
+    customElements.define("member-card", MemberCard);
+    customElements.define("workshop-tip", WorkshopTip);
+    const notes = document.querySelector("declarative-notes");
+    notes.dataset.shadowReady = String(Boolean(notes.shadowRoot));
+    const member = document.querySelector("member-card");
+    member.dataset.nestedShadowReady = String(Boolean(member.shadowRoot.querySelector("workshop-tip").shadowRoot));
+  </script>
+</body>
+</html>

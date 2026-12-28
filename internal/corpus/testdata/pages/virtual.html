@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fieldnotes | Project board</title><style>
+body{font:16px system-ui;color:#26352d;margin:0;background:#f3f5f0}header{padding:1.5rem 5vw;background:#234b39;color:white}main{max-width:900px;margin:2rem auto;padding:0 1rem}.toolbar{display:flex;gap:1rem;align-items:center}button{padding:.5rem .8rem;border:1px solid #52745f;background:white;border-radius:4px}.task{display:flex;gap:1rem;background:white;padding:1rem;margin:.5rem 0;border:1px solid #d9e0d9}.task.done{text-decoration:line-through;color:#728078}.task small{margin-left:auto;color:#68766d}svg{width:1.2rem;height:1.2rem}
+</style></head><body><header><p>FIELDNOTES / TEAM SPACE</p><h1>Project board</h1></header><main><p id="status" aria-live="polite"></p><div class="toolbar"><button id="add">Add a task</button><button id="filter">Show open tasks</button></div><section id="board" aria-label="Tasks"></section></main>
+<script>
+const NS="http://www.w3.org/2000/svg";
+let state={tasks:[{id:1,label:"Review trail survey",owner:"Mina",done:false},{id:2,label:"Order map sleeves",owner:"Theo",done:true},{id:3,label:"Write field notes",owner:"Inez",done:false}],openOnly:false,next:4};
+function node(name,props={},children=[]){const el=name==="svg"||name==="path"?document.createElementNS(NS,name):document.createElement(name);for(const [key,value] of Object.entries(props)){if(key==="onClick")el.addEventListener("click",value);else if(key==="className")el.className=value;else el.setAttribute(key,value)}for(const child of children){if(typeof child==="string")el.append(document.createTextNode(child));else if(child)el.append(child)}return el}
+function row(task){const icon=node("svg",{viewBox:"0 0 20 20",role:"img","aria-label":task.done?"Complete":"Open"},[node("path",{d:"M3 10h14M10 3v14",fill:"none",stroke:"currentColor"})]);return node("article",{className:"task"+(task.done?" done":""),"data-key":task.id},[icon,node("strong",{},[task.label]),node("small",{},[task.owner]),node("button",{onClick:()=>toggle(task.id),"aria-label":"Toggle "+task.label},[task.done?"Undo":"Done"])]);}
+function render(){const board=document.querySelector("#board");const fragment=document.createDocumentFragment();for(const task of state.tasks){if(!state.openOnly||!task.done)fragment.append(row(task))}board.replaceChildren(fragment);document.querySelector("#status").textContent=state.tasks.length+" tasks · updated locally";}
+function queue(){queueMicrotask(render)}
+function toggle(id){state.tasks=state.tasks.map(task=>task.id===id?{...task,done:!task.done}:task);history.replaceState({tasks:state.tasks,openOnly:state.openOnly},"",location.pathname+"?updated=1");queue()}
+document.querySelector("#board").addEventListener("click",event=>{const button=event.target.closest("button[aria-label]");if(button)button.focus()});
+document.querySelector("#add").addEventListener("click",()=>{state.tasks.push({id:state.next++,label:"New field task",owner:"You",done:false});queue()});
+document.querySelector("#filter").addEventListener("click",event=>{state.openOnly=!state.openOnly;event.currentTarget.textContent=state.openOnly?"Show all tasks":"Show open tasks";queue()});
+addEventListener("popstate",event=>{if(event.state?.tasks){state.tasks=event.state.tasks;state.openOnly=event.state.openOnly;queue()}});
+render();setTimeout(()=>{state.tasks[0].owner="Mina · assigned";queue()},40);
+</script></body></html>

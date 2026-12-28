@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Northwind Workshop | Field goods</title>
+  <link rel="stylesheet" href="/assets/storefront.css">
+  <script defer src="/assets/storefront.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/storefront">Northwind Workshop</a>
+    <nav aria-label="Main navigation"><a href="#catalog">Catalog</a><a href="#story">Our story</a></nav>
+    <p class="basket">Basket <span id="basket-count">0</span></p>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">Made for the long way round</p>
+      <h1>Useful things, thoughtfully made</h1>
+      <p>Small batches of durable field goods, designed in Portland and repaired for life.</p>
+    </section>
+    <section id="catalog" aria-labelledby="catalog-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">The collection</p><h2 id="catalog-title">Field essentials</h2></div>
+        <p id="result-count" aria-live="polite">Loading collection</p>
+      </div>
+      <form id="filters" class="filters">
+        <label>Category <select id="category"><option value="all">All goods</option><option value="bags">Bags</option><option value="tools">Tools</option></select></label>
+        <label>Sort by <select id="sort"><option value="featured">Featured</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label>
+        <label class="check"><input id="available" type="checkbox"> In stock only</label>
+      </form>
+      <div id="products" class="product-grid" aria-live="polite"></div>
+      <template id="product-template">
+        <article class="product-card">
+          <div class="product-art"><span class="badge"></span><span class="product-mark" aria-hidden="true">NW</span></div>
+          <div class="product-info"><p class="product-category"></p><h3></h3><p class="description"></p><div class="buy-row"><strong class="price"></strong><button type="button">Add to basket</button></div></div>
+        </article>
+      </template>
+    </section>
+    <section id="story" class="story"><h2>Repair it. Keep it moving.</h2><p>Every item is backed by free repairs and a supply of replaceable parts.</p><a href="#catalog">Find your field kit</a></section>
+  </main>
+  <footer><p>Northwind Workshop · Portland, Oregon</p><a href="mailto:hello@example.test">Talk to a maker</a></footer>
+</body>
+</html>
