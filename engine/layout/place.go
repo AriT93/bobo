@@ -143,8 +143,28 @@ func (p *placer) box(b *box, ox, oy float64, at *port, abs, fixed containing, de
 		if b.s.position == posFixed {
 			cb = fixed
 		}
+		if b.parent.kind == kGrid && b.parent.grid != nil && b.containing() == b.parent {
+			cb.r = b.parent.grid.containing(b, cb.r)
+		}
 		sx, sy := ox+b.staticX, oy+b.staticY
+		if b.parent.kind == kGrid && b.containing() == b.parent {
+			sx, sy = cb.r.X, cb.r.Y
+			if b.parent.s.rtl {
+				sx = cb.r.Right()
+			}
+		}
 		p.absolute(b, cb.r, sx, sy)
+		if b.parent.kind == kGrid {
+			o := b.s.offset
+			if isAuto(o[left]) && isAuto(o[right]) {
+				how := gridAlign(b.parent, b, "justify")
+				b.ax = cb.r.X + gridOffset(b, how, cb.r.W-b.w-b.margin.horizontal(), left, right, b.parent.s.rtl)
+			}
+			if isAuto(o[top]) && isAuto(o[bottom]) {
+				how := gridAlign(b.parent, b, "align")
+				b.ay = cb.r.Y + gridOffset(b, how, cb.r.H-b.h-b.margin.vertical(), top, bottom, false)
+			}
+		}
 		if b.parent.kind == kFlex {
 			// The size is known now, and the position in the container
 			// depends on it.

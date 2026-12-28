@@ -44,6 +44,7 @@ type geometry struct {
 	intrinsic [2]float64
 	hasIntr   bool
 	items     *inlineContent
+	grid      *gridLayout
 
 	// extentR and extentB are how far the content of the box reaches.
 	extentR, extentB float64
@@ -87,11 +88,11 @@ type layouter struct {
 // so that nothing outside changes how its content is laid out.
 func formattingRoot(b *box) bool {
 	switch b.kind {
-	case kFlex, kTable, kCell, kCaption, kReplaced:
+	case kFlex, kGrid, kTable, kCell, kCaption, kReplaced:
 		return true
 	}
 	p := b.parent
-	return p == nil || p.kind == kFlex || b.s.float != noFloat || b.s.outOfFlow() || b.s.inline && b.kind == kBlock ||
+	return p == nil || p.kind == kFlex || p.kind == kGrid || b.s.float != noFloat || b.s.outOfFlow() || b.s.inline && b.kind == kBlock ||
 		b.s.scrolls() || b.s.display == dFlowRoot || b.s.display == dGrid
 }
 
@@ -384,6 +385,8 @@ func (b *box) result(in input, root, measure bool) *result {
 // content box cw wide, and returns the content height.
 func (l *layouter) content(b *box, cw, ch float64, fc *floats, ox, oy float64, measure bool) float64 {
 	switch {
+	case b.kind == kGrid:
+		return l.gridLayout(b, cw, ch, measure)
 	case b.kind == kFlex:
 		return l.flex(b, cw, ch, measure)
 	case b.ifc:

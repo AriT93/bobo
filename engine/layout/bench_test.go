@@ -99,3 +99,15 @@ func BenchmarkLayout(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkGridCards(b *testing.B) {
+	doc := parse(b, `<!doctype html><style>main{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}article{padding:6px}</style><main>`+strings.Repeat(`<article><strong>Card</strong><p>Details</p></article>`, 1000)+`</main>`)
+	main := byTag(doc, "main")
+	b.ReportAllocs()
+	for b.Loop() {
+		v := NewView(doc, Options{})
+		if _, err := v.BoundingClientRect(main); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

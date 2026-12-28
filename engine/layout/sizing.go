@@ -20,6 +20,8 @@ func (l *layouter) intrinsic(b *box) (float64, float64) {
 		lo, hi = w, w
 	case b.kind == kTable:
 		lo, hi = l.tableIntrinsic(b)
+	case b.kind == kGrid:
+		lo, hi = l.gridIntrinsic(b)
 	case b.kind == kFlex:
 		lo, hi = l.flexIntrinsic(b)
 	case b.ifc:

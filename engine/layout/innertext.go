@@ -77,7 +77,7 @@ func breaksOf(b *box) int {
 		return 2
 	case b.kind == kCaption:
 		return 1
-	case b.kind == kBlock || b.kind == kFlex || b.kind == kTable || b.kind == kReplaced:
+	case b.kind == kBlock || b.kind == kFlex || b.kind == kGrid || b.kind == kTable || b.kind == kReplaced:
 		if !b.s.inline {
 			return 1
 		}

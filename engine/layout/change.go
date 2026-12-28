@@ -461,7 +461,7 @@ func (v *View) settle() {
 // of its parent.
 func (b *box) container() bool {
 	switch b.kind {
-	case kBlock, kFlex, kTable, kCell, kCaption:
+	case kBlock, kFlex, kGrid, kTable, kCell, kCaption:
 		return b.el != nil && b.pseudo == "" && !b.s.inlineBox()
 	}
 	return false
@@ -560,8 +560,8 @@ func (g *generator) adopt(root *box) {
 		stack = stack[:len(stack)-1]
 		for _, k := range b.kids {
 			if k.gen == g.gen+1 {
-				// An item of a flex container is laid out in another way.
-				if k.parent == nil || (k.parent.kind == kFlex) != (b.kind == kFlex) {
+				// An item of a flex or grid container is laid out in another way.
+				if k.parent == nil || k.parent.kind != b.kind && (k.parent.kind == kFlex || k.parent.kind == kGrid || b.kind == kFlex || b.kind == kGrid) {
 					k.reset()
 				}
 				k.parent = b

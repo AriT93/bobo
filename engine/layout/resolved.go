@@ -39,7 +39,7 @@ func (v *View) pseudoBox(el *dom.Node, pseudo string) *box {
 // layout.
 func resolvedBoxProperty(name string) bool {
 	switch name {
-	case "width", "height", "top", "right", "bottom", "left", "transform", "transform-origin", "perspective-origin":
+	case "grid-template-columns", "grid-template-rows", "width", "height", "top", "right", "bottom", "left", "transform", "transform-origin", "perspective-origin":
 		return true
 	}
 	return name == "margin" || name == "padding" || strings.HasPrefix(name, "margin-") || strings.HasPrefix(name, "padding-")
@@ -109,6 +109,14 @@ func (v *View) used(b *box, name string) (string, bool) {
 		return t
 	}
 	switch name {
+	case "grid-template-columns", "grid-template-rows":
+		if b.grid != nil {
+			axis := 0
+			if name == "grid-template-rows" {
+				axis = 1
+			}
+			return b.grid.axis[axis].used(), true
+		}
 	case "width":
 		if inline {
 			return "", false
@@ -209,6 +217,9 @@ func (v *View) usedOffset(b *box, side int) (string, bool) {
 	cb := Rect{0, 0, v.opts.Width, v.opts.Height}
 	if p := b.containing(); p != nil {
 		cb = p.paddingBox()
+		if p == b.parent && p.grid != nil {
+			cb = p.grid.containing(b, cb)
+		}
 	}
 	if at.kind == lFixed {
 		if at.math == nil && !at.share {
