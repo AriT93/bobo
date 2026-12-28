@@ -328,6 +328,43 @@ func TestInterrupt(t *testing.T) {
 	p.want("'alive'", "alive")
 }
 
+func TestInterruptClearsPendingException(t *testing.T) {
+	p := newPage(t, Options{})
+	do(t, p.Runtime, func() error {
+		if err := p.global("nested", func(c *Call) (Value, error) {
+			v, err := c.Realm.Call(c.Arg(0), Undefined)
+			return v, err
+		}); err != nil {
+			return err
+		}
+		return p.global("panicAfter", func(c *Call) (Value, error) {
+			_, _ = c.Realm.Call(c.Arg(0), Undefined)
+			panic("host callback panic")
+		})
+	})
+
+	checkAfterInterrupt := func(src string) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+		_, err := p.try(ctx, src)
+		cancel()
+		if !errors.Is(err, ErrInterrupted) {
+			t.Fatalf("%s: %v", src, err)
+		}
+		if got := p.run("1 + 1"); got != "2" {
+			t.Fatalf("runtime after interrupt: got %q, want 2", got)
+		}
+		_, err = p.try(context.Background(), `throw new Error("after interrupt")`)
+		var x *Exception
+		if !errors.As(err, &x) || x.Message != "after interrupt" || x.Stack == "" || !strings.Contains(x.Stack, "test.js") {
+			t.Fatalf("normal exception after interrupt has no own stack: %#v, %v", x, err)
+		}
+	}
+
+	checkAfterInterrupt(`nested(() => { for (;;) {} })`)
+	checkAfterInterrupt(`panicAfter(() => { for (;;) {} })`)
+}
+
 func TestLimits(t *testing.T) {
 	p := newPage(t, Options{MemoryLimit: 16 << 20})
 	for _, src := range []string{

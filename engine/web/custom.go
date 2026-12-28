@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
@@ -430,6 +431,9 @@ func (w *Window) callback(n *node, name string, args ...any) {
 		return
 	}
 	w.react(n, func() error {
+		if w.rt.Interrupted() {
+			return js.ErrInterrupted
+		}
 		err := w.rt.Scope(func() error {
 			f, _ := ref.Value()
 			c := &bind.Ctx{Realm: w.rl}
@@ -481,13 +485,24 @@ func (r *reactions) Pop() {
 }
 
 func (r *reactions) run(list []*node) {
+	clearQueues := func() {
+		for _, n := range list {
+			n.ce.queue = nil
+		}
+	}
 	for _, n := range list {
 		for len(n.ce.queue) > 0 {
 			f := n.ce.queue[0]
 			n.ce.queue = n.ce.queue[1:]
-			r.w.report(f())
+			err := f()
+			if errors.Is(err, js.ErrInterrupted) {
+				clearQueues()
+				return
+			}
+			r.w.report(err)
 			if r.w.rt.Interrupted() {
-				n.ce.queue = nil
+				clearQueues()
+				return
 			}
 		}
 	}

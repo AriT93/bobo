@@ -262,6 +262,9 @@ func (r *Runtime) Do(ctx context.Context, f func() error) (err error) {
 
 func (r *Runtime) finish() {
 	r.depth, r.inJobs, r.collecting = 0, false, false
+	if q.XJS_HasException(r.tls, r.base) != 0 {
+		r.dropException()
+	}
 	for len(r.scopes) > 0 {
 		r.pop()
 	}

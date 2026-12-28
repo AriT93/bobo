@@ -72,7 +72,12 @@ func (rl *Realm) exception() error { return rl.r.exception() }
 
 func (r *Runtime) exception() error {
 	if r.Interrupted() {
-		r.dropException()
+		// Keep the pending exception while nested host calls unwind. Their
+		// invoke wrappers can then propagate it without constructing a new
+		// backtrace at every native boundary. The outermost call drops it.
+		if r.depth == 0 {
+			r.dropException()
+		}
 		return ErrInterrupted
 	}
 	v := q.XJS_GetException(r.tls, r.base)
@@ -168,7 +173,12 @@ func (rl *Realm) throw(err error) raw {
 	)
 	switch {
 	case errors.Is(err, ErrInterrupted) || r.Interrupted():
-		r.throwNew(ctx, q.EJS_INTERNAL_ERROR, "interrupted")
+		// During a nested host call the interrupt exception can already be
+		// pending. Re-throwing it here builds a fresh stack at every native
+		// boundary, making a deep interrupted call expensive to unwind.
+		if q.XJS_HasException(r.tls, ctx) == 0 {
+			r.throwNew(ctx, q.EJS_INTERNAL_ERROR, "interrupted")
+		}
 		q.XJS_SetUncatchableException(r.tls, ctx, 1)
 		return rawException
 	case errors.As(err, &e):
