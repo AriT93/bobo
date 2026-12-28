@@ -66,6 +66,31 @@ eq(navigator.sendBeacon("t", "x"), true)
 `)
 }
 
+func TestSVGElementInterfaces(t *testing.T) {
+	runScript(t, &host{}, `
+const svgNS = "http://www.w3.org/2000/svg"
+const svg = document.createElementNS(svgNS, "svg")
+const a = document.createElementNS(svgNS, "a")
+const path = document.createElementNS(svgNS, "path")
+svg.append(a, path)
+document.body.append(svg)
+eq([svg instanceof SVGSVGElement, a instanceof SVGAElement, a instanceof SVGGraphicsElement,
+    path instanceof SVGPathElement, path instanceof SVGGraphicsElement], [true, true, true, true, true])
+eq(document.querySelector("svg a") instanceof SVGAElement, true)
+eq([a.href instanceof SVGAnimatedString, a.href.baseVal, a.href === a.href], [true, "", true])
+a.href.baseVal = "/somewhere"
+a.target = "_blank"
+eq([a.getAttribute("href"), a.target, a.href.animVal], ["/somewhere", "_blank", "/somewhere"])
+const parsed = new DOMParser().parseFromString('<svg xmlns="' + svgNS + '"><a/></svg>', "image/svg+xml")
+eq(parsed.querySelector("a") instanceof SVGAElement, true)
+const source = new DOMParser().parseFromString('<svg xmlns="' + svgNS + '" xmlns:xlink="http://www.w3.org/1999/xlink"><a target="_parent" xlink:href="old"/></svg>', "image/svg+xml")
+const parsedAnchor = source.querySelector("a")
+eq([parsedAnchor.target, parsedAnchor.href.baseVal], ["_parent", "old"])
+parsedAnchor.href.baseVal = "new"
+eq([parsedAnchor.getAttribute("href"), parsedAnchor.getAttributeNS("http://www.w3.org/1999/xlink", "href")], [null, "new"])
+`)
+}
+
 func TestXHR(t *testing.T) {
 	h := &host{files: map[string]string{"https://a.test/dir/d.json": `{"a":1}`, "https://a.test/dir/x.xml": `<a><b/></a>`}}
 	runScript(t, h, `

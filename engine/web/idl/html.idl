@@ -1585,6 +1585,72 @@ interface SVGGraphicsElement : SVGElement {};
 [Exposed=Window]
 interface SVGSVGElement : SVGGraphicsElement {};
 [Exposed=Window]
+interface SVGAnimatedString {
+  attribute DOMString baseVal;
+  readonly attribute DOMString animVal;
+};
+[Exposed=Window]
+interface SVGAElement : SVGGraphicsElement {
+  [SameObject] readonly attribute SVGAnimatedString href;
+  attribute DOMString target;
+};
+[Exposed=Window]
+interface SVGGeometryElement : SVGGraphicsElement {};
+[Exposed=Window]
+interface SVGCircleElement : SVGGeometryElement {};
+[Exposed=Window]
+interface SVGEllipseElement : SVGGeometryElement {};
+[Exposed=Window]
+interface SVGLineElement : SVGGeometryElement {};
+[Exposed=Window]
+interface SVGPathElement : SVGGeometryElement {};
+[Exposed=Window]
+interface SVGPolygonElement : SVGGeometryElement {};
+[Exposed=Window]
+interface SVGPolylineElement : SVGGeometryElement {};
+[Exposed=Window]
+interface SVGRectElement : SVGGeometryElement {};
+[Exposed=Window]
+interface SVGTextElement : SVGTextPositioningElement {};
+[Exposed=Window]
+interface SVGTSpanElement : SVGTextPositioningElement {};
+[Exposed=Window]
+interface SVGTextPositioningElement : SVGTextContentElement {};
+[Exposed=Window]
+interface SVGTextContentElement : SVGGraphicsElement {};
+[Exposed=Window]
+interface SVGImageElement : SVGGraphicsElement {};
+[Exposed=Window]
+interface SVGUseElement : SVGGraphicsElement {};
+[Exposed=Window]
+interface SVGForeignObjectElement : SVGGraphicsElement {};
+[Exposed=Window]
+interface SVGSymbolElement : SVGGraphicsElement {};
+[Exposed=Window]
+interface SVGDefsElement : SVGGraphicsElement {};
+[Exposed=Window]
+interface SVGGradientElement : SVGElement {};
+[Exposed=Window]
+interface SVGLinearGradientElement : SVGGradientElement {};
+[Exposed=Window]
+interface SVGRadialGradientElement : SVGGradientElement {};
+[Exposed=Window]
+interface SVGStopElement : SVGElement {};
+[Exposed=Window]
+interface SVGClipPathElement : SVGElement {};
+[Exposed=Window]
+interface SVGMaskElement : SVGElement {};
+[Exposed=Window]
+interface SVGPatternElement : SVGElement {};
+[Exposed=Window]
+interface SVGMarkerElement : SVGElement {};
+[Exposed=Window]
+interface SVGFilterElement : SVGElement {};
+[Exposed=Window]
+interface SVGTitleElement : SVGElement {};
+[Exposed=Window]
+interface SVGDescElement : SVGElement {};
+[Exposed=Window]
 interface MathMLElement : Element {};
 MathMLElement includes GlobalEventHandlers;
 MathMLElement includes HTMLOrSVGOrMathMLElement;

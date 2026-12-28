@@ -9,6 +9,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Expose common SVG element interfaces, including SVG anchor links (#231)
+
 - Load classic and module worker imports across origins, transfer readable
   streams to workers and share the WebAssembly memory limit (#218)
 

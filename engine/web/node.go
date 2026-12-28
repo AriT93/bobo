@@ -64,6 +64,9 @@ func (w *Window) obj(n *dom.Node) any {
 		o = &shadowRoot{b}
 	default:
 		o = &b
+		if n.Type == dom.ElementNode && n.NamespaceURI == dom.SVG && n.Data == "a" {
+			o = &svgAnchor{node: &b}
+		}
 		if n.Type == dom.ElementNode && n.NamespaceURI == dom.HTML {
 			switch n.DataAtom {
 			case atom.Form:
@@ -266,7 +269,7 @@ func (w *Window) cloned(from, to *dom.Node) {
 		if a.Type == dom.ElementNode {
 			w.created(b)
 			if b.Is(atom.Script) {
-				w.obj(b).(*node).forceAsync = true
+				w.obj(b).(based).base().forceAsync = true
 			}
 			if o, ok := a.Wrapper.(based); ok && o.base().form != nil {
 				f := *o.base().form

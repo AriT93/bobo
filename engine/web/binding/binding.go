@@ -17,7 +17,7 @@ func Install(rl *js.Realm) error {
 	if err := bind.InstallDOMException(rl); err != nil {
 		return err
 	}
-	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classWorkerGlobalScope, classDedicatedWorkerGlobalScope, classWorkerLocation, classWorkerNavigator, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classResizeObserverEntry, classResizeObserverSize, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
+	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classWorkerGlobalScope, classDedicatedWorkerGlobalScope, classWorkerLocation, classWorkerNavigator, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classSVGAnimatedString, classSVGAElement, classSVGGeometryElement, classSVGCircleElement, classSVGEllipseElement, classSVGLineElement, classSVGPathElement, classSVGPolygonElement, classSVGPolylineElement, classSVGRectElement, classSVGTextContentElement, classSVGTextPositioningElement, classSVGTextElement, classSVGTSpanElement, classSVGImageElement, classSVGUseElement, classSVGForeignObjectElement, classSVGSymbolElement, classSVGDefsElement, classSVGGradientElement, classSVGLinearGradientElement, classSVGRadialGradientElement, classSVGStopElement, classSVGClipPathElement, classSVGMaskElement, classSVGPatternElement, classSVGMarkerElement, classSVGFilterElement, classSVGTitleElement, classSVGDescElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classResizeObserverEntry, classResizeObserverSize, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
 		if err := rl.Install(class); err != nil {
 			return err
 		}
@@ -160,6 +160,36 @@ var classHTMLParamElement = &js.Class{Name: "HTMLParamElement"}
 var classSVGElement = &js.Class{Name: "SVGElement"}
 var classSVGGraphicsElement = &js.Class{Name: "SVGGraphicsElement"}
 var classSVGSVGElement = &js.Class{Name: "SVGSVGElement"}
+var classSVGAnimatedString = &js.Class{Name: "SVGAnimatedString"}
+var classSVGAElement = &js.Class{Name: "SVGAElement"}
+var classSVGGeometryElement = &js.Class{Name: "SVGGeometryElement"}
+var classSVGCircleElement = &js.Class{Name: "SVGCircleElement"}
+var classSVGEllipseElement = &js.Class{Name: "SVGEllipseElement"}
+var classSVGLineElement = &js.Class{Name: "SVGLineElement"}
+var classSVGPathElement = &js.Class{Name: "SVGPathElement"}
+var classSVGPolygonElement = &js.Class{Name: "SVGPolygonElement"}
+var classSVGPolylineElement = &js.Class{Name: "SVGPolylineElement"}
+var classSVGRectElement = &js.Class{Name: "SVGRectElement"}
+var classSVGTextContentElement = &js.Class{Name: "SVGTextContentElement"}
+var classSVGTextPositioningElement = &js.Class{Name: "SVGTextPositioningElement"}
+var classSVGTextElement = &js.Class{Name: "SVGTextElement"}
+var classSVGTSpanElement = &js.Class{Name: "SVGTSpanElement"}
+var classSVGImageElement = &js.Class{Name: "SVGImageElement"}
+var classSVGUseElement = &js.Class{Name: "SVGUseElement"}
+var classSVGForeignObjectElement = &js.Class{Name: "SVGForeignObjectElement"}
+var classSVGSymbolElement = &js.Class{Name: "SVGSymbolElement"}
+var classSVGDefsElement = &js.Class{Name: "SVGDefsElement"}
+var classSVGGradientElement = &js.Class{Name: "SVGGradientElement"}
+var classSVGLinearGradientElement = &js.Class{Name: "SVGLinearGradientElement"}
+var classSVGRadialGradientElement = &js.Class{Name: "SVGRadialGradientElement"}
+var classSVGStopElement = &js.Class{Name: "SVGStopElement"}
+var classSVGClipPathElement = &js.Class{Name: "SVGClipPathElement"}
+var classSVGMaskElement = &js.Class{Name: "SVGMaskElement"}
+var classSVGPatternElement = &js.Class{Name: "SVGPatternElement"}
+var classSVGMarkerElement = &js.Class{Name: "SVGMarkerElement"}
+var classSVGFilterElement = &js.Class{Name: "SVGFilterElement"}
+var classSVGTitleElement = &js.Class{Name: "SVGTitleElement"}
+var classSVGDescElement = &js.Class{Name: "SVGDescElement"}
 var classMathMLElement = &js.Class{Name: "MathMLElement"}
 var classUIEvent = &js.Class{Name: "UIEvent"}
 var classMouseEvent = &js.Class{Name: "MouseEvent"}
@@ -395,6 +425,7 @@ var fromNullableWindow bind.From[api.Window]
 var toNullableStorage bind.To[api.Storage]
 var fromStorage bind.From[api.Storage]
 var fromNullableStorage bind.From[api.Storage]
+var toSVGAnimatedString bind.To[api.SVGAnimatedString]
 var fromShort bind.From[int16]
 var fromEventTarget bind.From[api.EventTarget]
 var fromNullableEventTarget bind.From[api.EventTarget]
@@ -2169,6 +2200,7 @@ func init() {
 	toNullableStorage = bind.ToNullable(toStorage)
 	fromStorage = bind.Interface[api.Storage](classStorage)
 	fromNullableStorage = bind.Nullable(fromStorage)
+	toSVGAnimatedString = bind.ToInterface[api.SVGAnimatedString](Classes)
 	fromShort = bind.Int[int16]
 	fromEventTarget = bind.Interface[api.EventTarget](classEventTarget)
 	fromNullableEventTarget = bind.Nullable(fromEventTarget)
@@ -9266,6 +9298,151 @@ func init() {
 	Classes["SVGSVGElement"] = classSVGSVGElement
 	classSVGSVGElement.Exposed = []string{"Window"}
 	classSVGSVGElement.Parent = classSVGGraphicsElement
+
+	Classes["SVGAnimatedString"] = classSVGAnimatedString
+	classSVGAnimatedString.Exposed = []string{"Window"}
+	classSVGAnimatedString.Members = append(classSVGAnimatedString.Members, []*js.Member{
+		{Name: "baseVal", Get: bind.Method(classSVGAnimatedString, "baseVal", 0, 0, func(c *bind.Ctx, self api.SVGAnimatedString) (js.Value, error) {
+			return bind.ToDOMString(c, self.BaseVal())
+		}), Set: bind.Method(classSVGAnimatedString, "baseVal", 0, 0, func(c *bind.Ctx, self api.SVGAnimatedString) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetBaseVal(v)
+		})},
+		{Name: "animVal", Get: bind.Method(classSVGAnimatedString, "animVal", 0, 0, func(c *bind.Ctx, self api.SVGAnimatedString) (js.Value, error) {
+			return bind.ToDOMString(c, self.AnimVal())
+		})},
+	}...)
+
+	Classes["SVGAElement"] = classSVGAElement
+	classSVGAElement.Exposed = []string{"Window"}
+	classSVGAElement.Parent = classSVGGraphicsElement
+	classSVGAElement.Members = append(classSVGAElement.Members, []*js.Member{
+		{Name: "href", Get: bind.Method(classSVGAElement, "href", 0, 0, func(c *bind.Ctx, self api.SVGAElement) (js.Value, error) {
+			return bind.Once(c, "href", self.Href, toSVGAnimatedString)
+		})},
+		{Name: "target", Get: bind.Method(classSVGAElement, "target", 0, 0, func(c *bind.Ctx, self api.SVGAElement) (js.Value, error) { return bind.ToDOMString(c, self.Target()) }), Set: bind.Method(classSVGAElement, "target", 0, 0, func(c *bind.Ctx, self api.SVGAElement) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetTarget(v)
+		})},
+	}...)
+
+	Classes["SVGGeometryElement"] = classSVGGeometryElement
+	classSVGGeometryElement.Exposed = []string{"Window"}
+	classSVGGeometryElement.Parent = classSVGGraphicsElement
+
+	Classes["SVGCircleElement"] = classSVGCircleElement
+	classSVGCircleElement.Exposed = []string{"Window"}
+	classSVGCircleElement.Parent = classSVGGeometryElement
+
+	Classes["SVGEllipseElement"] = classSVGEllipseElement
+	classSVGEllipseElement.Exposed = []string{"Window"}
+	classSVGEllipseElement.Parent = classSVGGeometryElement
+
+	Classes["SVGLineElement"] = classSVGLineElement
+	classSVGLineElement.Exposed = []string{"Window"}
+	classSVGLineElement.Parent = classSVGGeometryElement
+
+	Classes["SVGPathElement"] = classSVGPathElement
+	classSVGPathElement.Exposed = []string{"Window"}
+	classSVGPathElement.Parent = classSVGGeometryElement
+
+	Classes["SVGPolygonElement"] = classSVGPolygonElement
+	classSVGPolygonElement.Exposed = []string{"Window"}
+	classSVGPolygonElement.Parent = classSVGGeometryElement
+
+	Classes["SVGPolylineElement"] = classSVGPolylineElement
+	classSVGPolylineElement.Exposed = []string{"Window"}
+	classSVGPolylineElement.Parent = classSVGGeometryElement
+
+	Classes["SVGRectElement"] = classSVGRectElement
+	classSVGRectElement.Exposed = []string{"Window"}
+	classSVGRectElement.Parent = classSVGGeometryElement
+
+	Classes["SVGTextContentElement"] = classSVGTextContentElement
+	classSVGTextContentElement.Exposed = []string{"Window"}
+	classSVGTextContentElement.Parent = classSVGGraphicsElement
+
+	Classes["SVGTextPositioningElement"] = classSVGTextPositioningElement
+	classSVGTextPositioningElement.Exposed = []string{"Window"}
+	classSVGTextPositioningElement.Parent = classSVGTextContentElement
+
+	Classes["SVGTextElement"] = classSVGTextElement
+	classSVGTextElement.Exposed = []string{"Window"}
+	classSVGTextElement.Parent = classSVGTextPositioningElement
+
+	Classes["SVGTSpanElement"] = classSVGTSpanElement
+	classSVGTSpanElement.Exposed = []string{"Window"}
+	classSVGTSpanElement.Parent = classSVGTextPositioningElement
+
+	Classes["SVGImageElement"] = classSVGImageElement
+	classSVGImageElement.Exposed = []string{"Window"}
+	classSVGImageElement.Parent = classSVGGraphicsElement
+
+	Classes["SVGUseElement"] = classSVGUseElement
+	classSVGUseElement.Exposed = []string{"Window"}
+	classSVGUseElement.Parent = classSVGGraphicsElement
+
+	Classes["SVGForeignObjectElement"] = classSVGForeignObjectElement
+	classSVGForeignObjectElement.Exposed = []string{"Window"}
+	classSVGForeignObjectElement.Parent = classSVGGraphicsElement
+
+	Classes["SVGSymbolElement"] = classSVGSymbolElement
+	classSVGSymbolElement.Exposed = []string{"Window"}
+	classSVGSymbolElement.Parent = classSVGGraphicsElement
+
+	Classes["SVGDefsElement"] = classSVGDefsElement
+	classSVGDefsElement.Exposed = []string{"Window"}
+	classSVGDefsElement.Parent = classSVGGraphicsElement
+
+	Classes["SVGGradientElement"] = classSVGGradientElement
+	classSVGGradientElement.Exposed = []string{"Window"}
+	classSVGGradientElement.Parent = classSVGElement
+
+	Classes["SVGLinearGradientElement"] = classSVGLinearGradientElement
+	classSVGLinearGradientElement.Exposed = []string{"Window"}
+	classSVGLinearGradientElement.Parent = classSVGGradientElement
+
+	Classes["SVGRadialGradientElement"] = classSVGRadialGradientElement
+	classSVGRadialGradientElement.Exposed = []string{"Window"}
+	classSVGRadialGradientElement.Parent = classSVGGradientElement
+
+	Classes["SVGStopElement"] = classSVGStopElement
+	classSVGStopElement.Exposed = []string{"Window"}
+	classSVGStopElement.Parent = classSVGElement
+
+	Classes["SVGClipPathElement"] = classSVGClipPathElement
+	classSVGClipPathElement.Exposed = []string{"Window"}
+	classSVGClipPathElement.Parent = classSVGElement
+
+	Classes["SVGMaskElement"] = classSVGMaskElement
+	classSVGMaskElement.Exposed = []string{"Window"}
+	classSVGMaskElement.Parent = classSVGElement
+
+	Classes["SVGPatternElement"] = classSVGPatternElement
+	classSVGPatternElement.Exposed = []string{"Window"}
+	classSVGPatternElement.Parent = classSVGElement
+
+	Classes["SVGMarkerElement"] = classSVGMarkerElement
+	classSVGMarkerElement.Exposed = []string{"Window"}
+	classSVGMarkerElement.Parent = classSVGElement
+
+	Classes["SVGFilterElement"] = classSVGFilterElement
+	classSVGFilterElement.Exposed = []string{"Window"}
+	classSVGFilterElement.Parent = classSVGElement
+
+	Classes["SVGTitleElement"] = classSVGTitleElement
+	classSVGTitleElement.Exposed = []string{"Window"}
+	classSVGTitleElement.Parent = classSVGElement
+
+	Classes["SVGDescElement"] = classSVGDescElement
+	classSVGDescElement.Exposed = []string{"Window"}
+	classSVGDescElement.Parent = classSVGElement
 
 	Classes["MathMLElement"] = classMathMLElement
 	classMathMLElement.Exposed = []string{"Window"}
