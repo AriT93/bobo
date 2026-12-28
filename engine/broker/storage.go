@@ -54,6 +54,7 @@ type area struct {
 }
 
 type store struct {
+	saving  sync.Mutex // one save at a time; taken before mu
 	mu      sync.Mutex
 	areas   map[areaID]*area
 	pages   map[*Page]bool
@@ -201,6 +202,8 @@ func (s *store) saveLoop() {
 }
 
 func (s *store) save() {
+	s.saving.Lock()
+	defer s.saving.Unlock()
 	s.mu.Lock()
 	var dirty []areaID
 	open := s.open()
