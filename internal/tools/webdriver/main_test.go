@@ -105,7 +105,7 @@ func TestDriver(t *testing.T) {
 		}
 		return post("/execute/sync", object{"script": src, "args": args})
 	}
-	script(`document.title='test'; document.body.innerHTML='<input id=x><button onclick="document.title=\'clicked\'">go</button><iframe srcdoc="<p>inner</p>"></iframe>'`)
+	script(`document.title='test'; document.body.innerHTML='<input id=x><button onclick="document.title=\'clicked\'">go</button><iframe onload="window.loaded=true" srcdoc="<p>inner</p>"></iframe>'`)
 	check(get("/title"), "test")
 	find := func(sel string) object {
 		return post("/element", object{"using": "css selector", "value": sel}).(object)
@@ -136,6 +136,9 @@ func TestDriver(t *testing.T) {
 	if !strings.Contains(get("/source").(string), "button") {
 		t.Fatal("source")
 	}
+	post("/execute/async", object{"script": `const done = arguments[0]
+ if (window.loaded) done()
+ else document.querySelector("iframe").addEventListener("load", () => done())`, "args": []any{}})
 	post("/frame", object{"id": find("iframe")})
 	check(script("return document.body.textContent"), "inner")
 	post("/frame/parent", object{})
