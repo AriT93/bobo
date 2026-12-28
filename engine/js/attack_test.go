@@ -124,11 +124,8 @@ func TestFailedAllocation(t *testing.T) {
 	t.Log("broken runtimes:", broken)
 }
 
-func TestOverdue(t *testing.T) {
-	p := newPage(t, Options{})
-	if d := p.Overdue(); d != 0 {
-		t.Error("idle:", d)
-	}
+// overrun runs a script past its time and tells whether a watchdog sees that.
+func overrun(t *testing.T, p *page) bool {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
 	defer cancel()
 	stop, late := make(chan struct{}), make(chan bool, 1)
@@ -148,7 +145,23 @@ func TestOverdue(t *testing.T) {
 	}()
 	p.try(ctx, "new Array(2 ** 24).indexOf(1)") // does not poll, but ends
 	close(stop)
-	if !<-late {
+	return <-late
+}
+
+func TestOverdue(t *testing.T) {
+	p := newPage(t, Options{})
+	if d := p.Overdue(); d != 0 {
+		t.Error("idle:", d)
+	}
+	// On a busy machine the time can be up before the script starts, and it
+	// then ends at once.
+	seen := false
+	for range 20 {
+		if seen = overrun(t, p); seen {
+			break
+		}
+	}
+	if !seen {
 		t.Error("the watchdog saw nothing")
 	}
 	if d := p.Overdue(); d != 0 {
