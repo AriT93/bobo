@@ -80,8 +80,21 @@ type options_ struct {
 
 type page struct {
 	*Page
-	h *host
-	t testing.TB
+	h    *host
+	t    testing.TB
+	stop func() // ends the loop and waits for it
+}
+
+// close waits until the page and its workers are gone. A task that still runs
+// keeps the heap of the page until it ends.
+func (p *page) close() {
+	p.t.Helper()
+	p.RT.Close()
+	p.stop()
+	p.WaitWorkers()
+	if n := p.opt.JS.Budget.Used(); n != 0 {
+		p.t.Fatalf("%d bytes left", n)
+	}
 }
 
 func open(t testing.TB, h *host, src string, o options_) *page {
@@ -120,7 +133,8 @@ func open(t testing.TB, h *host, src string, o options_) *page {
 	ctx, cancel := context.WithCancel(context.Background())
 	ended := make(chan struct{})
 	go func() { p.Loop.Run(ctx); close(ended) }()
-	t.Cleanup(func() { cancel(); <-ended; p.RT.Close() })
+	stop := func() { cancel(); <-ended }
+	t.Cleanup(func() { stop(); p.RT.Close() })
 	if o.kind == "" {
 		o.kind = "text/html; charset=utf-8"
 	}
@@ -128,7 +142,7 @@ func open(t testing.TB, h *host, src string, o options_) *page {
 		o.url = home
 	}
 	p.Load(Source{URL: o.url, ContentType: o.kind, Policies: o.policies, Body: strings.NewReader(src)})
-	return &page{p, h, t}
+	return &page{p, h, t, stop}
 }
 
 // settle waits until the page is quiet.

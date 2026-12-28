@@ -100,11 +100,7 @@ func TestWorkerLimits(t *testing.T) {
 	if got := p.h.take(); got != "QuotaExceededError\nQuotaExceededError" {
 		t.Fatal(got)
 	}
-	p.RT.Close()
-	p.WaitWorkers()
-	if n := p.opt.JS.Budget.Used(); n != 0 {
-		t.Fatalf("%d bytes left", n)
-	}
+	p.close()
 }
 
 func TestWorkerTermination(t *testing.T) {
@@ -115,11 +111,7 @@ func TestWorkerTermination(t *testing.T) {
 	if got := p.waitForLogs(1); got != "1" {
 		t.Fatal(got)
 	}
-	p.RT.Close()
-	p.WaitWorkers()
-	if n := p.opt.JS.Budget.Used(); n != 0 {
-		t.Fatalf("%d bytes left", n)
-	}
+	p.close()
 }
 
 func TestWorkerNavigation(t *testing.T) {
