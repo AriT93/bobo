@@ -192,12 +192,19 @@ func TestWorkerMemory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer p.RT.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	ended := make(chan struct{})
 	go func() { p.Loop.Run(ctx); close(ended) }()
-	defer func() { cancel(); <-ended }()
+	defer func() {
+		cancel()
+		<-ended
+		p.RT.Close()
+		p.WaitWorkers()
+		if got := p.opt.JS.Budget.Used(); got != 0 {
+			t.Error(got)
+		}
+	}()
 	done := make(chan struct{})
 	p.Loop.Post(js.SourceUser, func() error {
 		defer close(done)
@@ -216,11 +223,6 @@ func TestWorkerMemory(t *testing.T) {
 	}
 	if got := test.eval("globalThis.started"); got != "true" {
 		t.Fatal(got, test.eval("globalThis.failed"))
-	}
-	p.RT.Close()
-	p.WaitWorkers()
-	if got := p.opt.JS.Budget.Used(); got != 0 {
-		t.Fatal(got)
 	}
 }
 

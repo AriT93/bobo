@@ -208,8 +208,18 @@ func (x *worker) run(opt Options, origin string, allowed bool, end func()) {
 	defer p.RT.Close()
 	defer p.Loop.Detach()
 	defer p.w.stopWorkers()
-	stop := context.AfterFunc(x.ctx, p.RT.Close)
-	defer stop()
+	// Cancellation can start Close on another goroutine. Wait for it to
+	// release the heap before reporting that this worker has finished.
+	closed := make(chan struct{})
+	stop := context.AfterFunc(x.ctx, func() {
+		p.RT.Close()
+		close(closed)
+	})
+	defer func() {
+		if !stop() {
+			<-closed
+		}
+	}()
 	w := p.w
 	w.origin, w.self = origin, x.self
 	w.policy = x.policy
