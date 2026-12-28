@@ -26,7 +26,7 @@
 	const filled = list => list.map(([name, value]) => [name, value ?? blob.file(new P.Uint8Array(0), "application/octet-stream", "")])
 
 	class FormData {
-		constructor(form, submitter) {
+		constructor(form = undefined, submitter) {
 			forms.set(this, [])
 			if (form === undefined) return
 			forms.set(this, filled(n.formEntries(form, submitter)))

@@ -207,9 +207,23 @@
  return result
  }
  P.finish(FileList)
- P.finish(Blob), P.finish(File), P.finish(FileReader), P.finish(ProgressEvent)
+ class FileReaderSync {
+		readAsArrayBuffer(b) { return of(blobs, b).bytes.slice().buffer }
+		readAsText(b, label = "utf-8") {
+			const bytes = of(blobs, b).bytes
+			const decoder = n.decoder(`${label}`, false, false) || n.decoder("utf-8", false, false)
+			return n.decode(decoder[0], bytes, false)
+		}
+		readAsBinaryString(b) { return atob(base64(of(blobs, b).bytes)) }
+		readAsDataURL(b) {
+			const {bytes, type} = of(blobs, b)
+			return `data:${type || "application/octet-stream"};base64,${base64(bytes)}`
+		}
+	}
+	P.finish(FileReaderSync)
+	P.finish(Blob), P.finish(File), P.finish(FileReader), P.finish(ProgressEvent)
 	return {
-		globals: {Blob, FileList, File, FileReader, ProgressEvent, createObjectURL, revokeObjectURL},
+		globals: {Blob, FileReaderSync, FileList, File, FileReader, ProgressEvent, createObjectURL, revokeObjectURL},
 		make, file, list, concat, copy, progress,
 		is: v => blobs.has(v),
 		isFile: v => files.has(v),

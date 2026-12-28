@@ -17,7 +17,7 @@ func Install(rl *js.Realm) error {
 	if err := bind.InstallDOMException(rl); err != nil {
 		return err
 	}
-	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classResizeObserverEntry, classResizeObserverSize, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
+	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classWorkerGlobalScope, classDedicatedWorkerGlobalScope, classWorkerLocation, classWorkerNavigator, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classResizeObserverEntry, classResizeObserverSize, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
 		if err := rl.Install(class); err != nil {
 			return err
 		}
@@ -141,6 +141,10 @@ var classPageTransitionEvent = &js.Class{Name: "PageTransitionEvent"}
 var classBeforeUnloadEvent = &js.Class{Name: "BeforeUnloadEvent"}
 var classErrorEvent = &js.Class{Name: "ErrorEvent"}
 var classPromiseRejectionEvent = &js.Class{Name: "PromiseRejectionEvent"}
+var classWorkerGlobalScope = &js.Class{Name: "WorkerGlobalScope"}
+var classDedicatedWorkerGlobalScope = &js.Class{Name: "DedicatedWorkerGlobalScope"}
+var classWorkerLocation = &js.Class{Name: "WorkerLocation"}
+var classWorkerNavigator = &js.Class{Name: "WorkerNavigator"}
 var classDOMParser = &js.Class{Name: "DOMParser"}
 var classXMLSerializer = &js.Class{Name: "XMLSerializer"}
 var classNavigator = &js.Class{Name: "Navigator"}
@@ -377,11 +381,15 @@ var toScrollRestoration bind.To[api.ScrollRestoration]
 var fromScrollRestoration bind.From[api.ScrollRestoration]
 var fromNullableUSVString bind.From[*string]
 var toEitherEventOrDOMStringEnd bind.To[any]
+var toWorkerGlobalScope bind.To[api.WorkerGlobalScope]
+var toWorkerLocation bind.To[api.WorkerLocation]
+var toWorkerNavigator bind.To[api.WorkerNavigator]
+var toFrozenArrayDOMString bind.To[[]string]
+var toUnsignedLongLong bind.To[uint64]
 var fromShadowRoot bind.From[api.ShadowRoot]
 var fromSequenceShadowRoot bind.From[[]api.ShadowRoot]
 var toSequenceShadowRoot bind.To[[]api.ShadowRoot]
 var fromDOMParserSupportedType bind.From[api.DOMParserSupportedType]
-var toFrozenArrayDOMString bind.To[[]string]
 var fromWindow bind.From[api.Window]
 var fromNullableWindow bind.From[api.Window]
 var toNullableStorage bind.To[api.Storage]
@@ -2147,11 +2155,15 @@ func init() {
 	toEitherEventOrDOMStringEnd = bind.ToUnion(bind.CaseOf[api.Event](bind.Test{Classes: []*js.Class{classEvent}}, nil, toEvent),
 		bind.CaseOf[string](bind.Test{Kind: bind.KString}, nil, bind.ToDOMString),
 	)
+	toWorkerGlobalScope = bind.ToInterface[api.WorkerGlobalScope](Classes)
+	toWorkerLocation = bind.ToInterface[api.WorkerLocation](Classes)
+	toWorkerNavigator = bind.ToInterface[api.WorkerNavigator](Classes)
+	toFrozenArrayDOMString = bind.ToFrozenArray(bind.ToDOMString)
+	toUnsignedLongLong = bind.ToInt[uint64]
 	fromShadowRoot = bind.Interface[api.ShadowRoot](classShadowRoot)
 	fromSequenceShadowRoot = bind.Sequence(fromShadowRoot)
 	toSequenceShadowRoot = bind.ToSequence(toShadowRoot)
 	fromDOMParserSupportedType = bind.Enum("DOMParserSupportedType", api.DOMParserSupportedTypeTextHtml, api.DOMParserSupportedTypeTextXml, api.DOMParserSupportedTypeApplicationXml, api.DOMParserSupportedTypeApplicationXhtmlXml, api.DOMParserSupportedTypeImageSvgXml)
-	toFrozenArrayDOMString = bind.ToFrozenArray(bind.ToDOMString)
 	fromWindow = bind.Interface[api.Window](classWindow)
 	fromNullableWindow = bind.Nullable(fromWindow)
 	toNullableStorage = bind.ToNullable(toStorage)
@@ -8588,6 +8600,207 @@ func init() {
 		{Name: "reason", Get: bind.Method(classPromiseRejectionEvent, "reason", 0, 0, func(c *bind.Ctx, self api.PromiseRejectionEvent) (js.Value, error) { return toAny(c, self.Reason()) })},
 	}...)
 	classPromiseRejectionEvent.Length = 2
+
+	Classes["WorkerGlobalScope"] = classWorkerGlobalScope
+	classWorkerGlobalScope.Exposed = []string{"Worker"}
+	classWorkerGlobalScope.Parent = classEventTarget
+	classWorkerGlobalScope.Global = true
+	classWorkerGlobalScope.Members = append(classWorkerGlobalScope.Members, []*js.Member{
+		{Name: "self", Get: bind.Method(classWorkerGlobalScope, "self", 0, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			return toWorkerGlobalScope(c, self.Self())
+		})},
+		bind.EventHandler(classWorkerGlobalScope, "ononline", 0),
+		bind.EventHandler(classWorkerGlobalScope, "onoffline", 0),
+		{Name: "location", Get: bind.Method(classWorkerGlobalScope, "location", 0, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			return toWorkerLocation(c, self.Location())
+		})},
+		{Name: "navigator", Get: bind.Method(classWorkerGlobalScope, "navigator", 0, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			return toWorkerNavigator(c, self.Navigator())
+		})},
+		{Name: "performance", Get: bind.Method(classWorkerGlobalScope, "performance", 0, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			return toPerformance(c, self.Performance())
+		})},
+		bind.EventHandler(classWorkerGlobalScope, "onerror", 0),
+		bind.EventHandler(classWorkerGlobalScope, "onunhandledrejection", 0),
+		bind.EventHandler(classWorkerGlobalScope, "onrejectionhandled", 0),
+		{Name: "origin", Get: bind.Method(classWorkerGlobalScope, "origin", 0, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			return bind.ToDOMString(c, self.Origin())
+		}), Set: bind.Replace(classWorkerGlobalScope, "origin")},
+		{Name: "isSecureContext", Get: bind.Method(classWorkerGlobalScope, "isSecureContext", 0, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			return bind.ToBoolean(c, self.IsSecureContext())
+		})},
+		{Name: "crossOriginIsolated", Get: bind.Method(classWorkerGlobalScope, "crossOriginIsolated", 0, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			return bind.ToBoolean(c, self.CrossOriginIsolated())
+		})},
+		{Name: "importScripts", Length: 0, Call: bind.Method(classWorkerGlobalScope, "importScripts", 0, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			a0, err := bind.RestArgs(c, 0, bind.USVString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.ImportScripts(a0...)
+		})},
+		{Name: "reportError", Length: 1, Call: bind.Method(classWorkerGlobalScope, "reportError", 1, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.ReportError(a0)
+		})},
+		{Name: "btoa", Length: 1, Call: bind.Method(classWorkerGlobalScope, "btoa", 1, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Btoa(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToDOMString(c, r)
+		})},
+		{Name: "atob", Length: 1, Call: bind.Method(classWorkerGlobalScope, "atob", 1, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Atob(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToByteString(c, r)
+		})},
+		{Name: "setTimeout", Length: 1, Call: bind.Method(classWorkerGlobalScope, "setTimeout", 1, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromEitherDOMStringOrFunctionEnd)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[int32](c, 1, fromLong, 0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a2, err := bind.RestArgs(c, 2, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.SetTimeout(a0, a1, a2...)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toLong(c, r)
+		})},
+		{Name: "clearTimeout", Length: 0, Call: bind.Method(classWorkerGlobalScope, "clearTimeout", 0, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			a0, err := bind.DefArg[int32](c, 0, fromLong, 0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.ClearTimeout(a0)
+		})},
+		{Name: "setInterval", Length: 1, Call: bind.Method(classWorkerGlobalScope, "setInterval", 1, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromEitherDOMStringOrFunctionEnd)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[int32](c, 1, fromLong, 0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a2, err := bind.RestArgs(c, 2, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.SetInterval(a0, a1, a2...)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toLong(c, r)
+		})},
+		{Name: "clearInterval", Length: 0, Call: bind.Method(classWorkerGlobalScope, "clearInterval", 0, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			a0, err := bind.DefArg[int32](c, 0, fromLong, 0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.ClearInterval(a0)
+		})},
+		{Name: "queueMicrotask", Length: 1, Call: bind.Method(classWorkerGlobalScope, "queueMicrotask", 1, 0, func(c *bind.Ctx, self api.WorkerGlobalScope) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromVoidFunction)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.QueueMicrotask(a0)
+		})},
+	}...)
+
+	Classes["DedicatedWorkerGlobalScope"] = classDedicatedWorkerGlobalScope
+	classDedicatedWorkerGlobalScope.Exposed = []string{"Worker"}
+	classDedicatedWorkerGlobalScope.Parent = classWorkerGlobalScope
+	classDedicatedWorkerGlobalScope.Global = true
+	classDedicatedWorkerGlobalScope.Members = append(classDedicatedWorkerGlobalScope.Members, []*js.Member{
+		{Name: "name", Get: bind.Method(classDedicatedWorkerGlobalScope, "name", 0, 0, func(c *bind.Ctx, self api.DedicatedWorkerGlobalScope) (js.Value, error) {
+			return bind.ToDOMString(c, self.Name())
+		}), Set: bind.Replace(classDedicatedWorkerGlobalScope, "name")},
+		bind.EventHandler(classDedicatedWorkerGlobalScope, "onmessage", 0),
+		bind.EventHandler(classDedicatedWorkerGlobalScope, "onmessageerror", 0),
+		{Name: "close", Length: 0, Call: bind.Method(classDedicatedWorkerGlobalScope, "close", 0, 0, func(c *bind.Ctx, self api.DedicatedWorkerGlobalScope) (js.Value, error) {
+			return js.Value{}, self.Close()
+		})},
+	}...)
+
+	Classes["WorkerLocation"] = classWorkerLocation
+	classWorkerLocation.Exposed = []string{"Worker"}
+	classWorkerLocation.Members = append(classWorkerLocation.Members, []*js.Member{
+		{Name: "href", Get: bind.Method(classWorkerLocation, "href", 0, 0, func(c *bind.Ctx, self api.WorkerLocation) (js.Value, error) { return bind.ToDOMString(c, self.Href()) })},
+		{Name: "toString", Call: bind.Method(classWorkerLocation, "toString", 0, 0, func(c *bind.Ctx, self api.WorkerLocation) (js.Value, error) { return bind.ToDOMString(c, self.Href()) })},
+		{Name: "origin", Get: bind.Method(classWorkerLocation, "origin", 0, 0, func(c *bind.Ctx, self api.WorkerLocation) (js.Value, error) {
+			return bind.ToDOMString(c, self.Origin())
+		})},
+		{Name: "protocol", Get: bind.Method(classWorkerLocation, "protocol", 0, 0, func(c *bind.Ctx, self api.WorkerLocation) (js.Value, error) {
+			return bind.ToDOMString(c, self.Protocol())
+		})},
+		{Name: "host", Get: bind.Method(classWorkerLocation, "host", 0, 0, func(c *bind.Ctx, self api.WorkerLocation) (js.Value, error) { return bind.ToDOMString(c, self.Host()) })},
+		{Name: "hostname", Get: bind.Method(classWorkerLocation, "hostname", 0, 0, func(c *bind.Ctx, self api.WorkerLocation) (js.Value, error) {
+			return bind.ToDOMString(c, self.Hostname())
+		})},
+		{Name: "port", Get: bind.Method(classWorkerLocation, "port", 0, 0, func(c *bind.Ctx, self api.WorkerLocation) (js.Value, error) { return bind.ToDOMString(c, self.Port()) })},
+		{Name: "pathname", Get: bind.Method(classWorkerLocation, "pathname", 0, 0, func(c *bind.Ctx, self api.WorkerLocation) (js.Value, error) {
+			return bind.ToDOMString(c, self.Pathname())
+		})},
+		{Name: "search", Get: bind.Method(classWorkerLocation, "search", 0, 0, func(c *bind.Ctx, self api.WorkerLocation) (js.Value, error) {
+			return bind.ToDOMString(c, self.Search())
+		})},
+		{Name: "hash", Get: bind.Method(classWorkerLocation, "hash", 0, 0, func(c *bind.Ctx, self api.WorkerLocation) (js.Value, error) { return bind.ToDOMString(c, self.Hash()) })},
+	}...)
+
+	Classes["WorkerNavigator"] = classWorkerNavigator
+	classWorkerNavigator.Exposed = []string{"Worker"}
+	classWorkerNavigator.Members = append(classWorkerNavigator.Members, []*js.Member{
+		{Name: "appCodeName", Get: bind.Method(classWorkerNavigator, "appCodeName", 0, 0, func(c *bind.Ctx, self api.WorkerNavigator) (js.Value, error) {
+			return bind.ToDOMString(c, self.AppCodeName())
+		})},
+		{Name: "appName", Get: bind.Method(classWorkerNavigator, "appName", 0, 0, func(c *bind.Ctx, self api.WorkerNavigator) (js.Value, error) {
+			return bind.ToDOMString(c, self.AppName())
+		})},
+		{Name: "appVersion", Get: bind.Method(classWorkerNavigator, "appVersion", 0, 0, func(c *bind.Ctx, self api.WorkerNavigator) (js.Value, error) {
+			return bind.ToDOMString(c, self.AppVersion())
+		})},
+		{Name: "platform", Get: bind.Method(classWorkerNavigator, "platform", 0, 0, func(c *bind.Ctx, self api.WorkerNavigator) (js.Value, error) {
+			return bind.ToDOMString(c, self.Platform())
+		})},
+		{Name: "product", Get: bind.Method(classWorkerNavigator, "product", 0, 0, func(c *bind.Ctx, self api.WorkerNavigator) (js.Value, error) {
+			return bind.ToDOMString(c, self.Product())
+		})},
+		{Name: "userAgent", Get: bind.Method(classWorkerNavigator, "userAgent", 0, 0, func(c *bind.Ctx, self api.WorkerNavigator) (js.Value, error) {
+			return bind.ToDOMString(c, self.UserAgent())
+		})},
+		{Name: "language", Get: bind.Method(classWorkerNavigator, "language", 0, 0, func(c *bind.Ctx, self api.WorkerNavigator) (js.Value, error) {
+			return bind.ToDOMString(c, self.Language())
+		})},
+		{Name: "languages", Get: bind.Method(classWorkerNavigator, "languages", 0, 0, func(c *bind.Ctx, self api.WorkerNavigator) (js.Value, error) {
+			return bind.Same(c, "languages", self.Languages(), toFrozenArrayDOMString, bind.SameItems)
+		})},
+		{Name: "onLine", Get: bind.Method(classWorkerNavigator, "onLine", 0, 0, func(c *bind.Ctx, self api.WorkerNavigator) (js.Value, error) { return bind.ToBoolean(c, self.OnLine()) })},
+		{Name: "hardwareConcurrency", Get: bind.Method(classWorkerNavigator, "hardwareConcurrency", 0, 0, func(c *bind.Ctx, self api.WorkerNavigator) (js.Value, error) {
+			return toUnsignedLongLong(c, self.HardwareConcurrency())
+		})},
+	}...)
 
 	Classes["DOMParser"] = classDOMParser
 	classDOMParser.Exposed = []string{"Window"}

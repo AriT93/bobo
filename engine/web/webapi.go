@@ -59,9 +59,12 @@ func (w *Window) installAPI() error {
 	}
 	n := &natives{w: w, all: all}
 	n.core()
+	n.workers()
 	n.fetching()
 	n.text()
-	n.forms()
+	if w.scope == nil {
+		n.forms()
+	}
 	n.sockets()
 	n.indexedDB()
 	n.crypto()
@@ -402,7 +405,7 @@ func (n *natives) fetching() {
 		}
 		x := &exchange{expired: new(atomic.Bool)}
 		parent := w.ctx
-		if r.Keepalive {
+		if r.Keepalive && w.scope == nil {
 			parent = context.WithoutCancel(parent)
 		}
 		x.ctx, x.cancel = context.WithCancel(parent)
@@ -415,6 +418,9 @@ func (n *natives) fetching() {
 			res, err := host.Fetch(x.ctx, r)
 			if err != nil {
 				return failure(failedToFetch)
+			}
+			if w.scope != nil && res.Body != nil {
+				context.AfterFunc(x.ctx, func() { res.Body.Close() })
 			}
 			return func(rl *js.Realm) ([]js.Value, error) {
 				if res.Body != nil {

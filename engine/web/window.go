@@ -22,12 +22,14 @@ import (
 // Window is the global object of a page.
 type Window struct {
 	target
-	page *Page
-	rt   *js.Runtime
-	loop *js.Loop
-	rl   *js.Realm
-	host Host
-	doc  *document
+	page    *Page
+	rt      *js.Runtime
+	loop    *js.Loop
+	rl      *js.Realm
+	host    Host
+	workers map[uint32]*worker
+	scope   *workerScope
+	doc     *document
 
 	start     time.Time
 	event     api.Event // window.event
@@ -205,6 +207,9 @@ func (w *Window) secureAsDocument() error {
 
 // IsSecureContext is true for https and for the machine itself.
 func (w *Window) IsSecureContext() bool {
+	if w.scope != nil {
+		return w.page.worker.secure
+	}
 	if w.insecure {
 		return false
 	}
@@ -293,7 +298,11 @@ func (w *Window) setTimer(handler any, ms int32, repeat bool, args []idl.Any) (i
 	switch h := handler.(type) {
 	case api.Function:
 		run = func() error {
-			_, err := h.Call(w, args...)
+			var receiver idl.Any = w
+			if w.scope != nil {
+				receiver = w.scope
+			}
+			_, err := h.Call(receiver, args...)
 			return err
 		}
 	case string:
@@ -776,6 +785,9 @@ func (w *Window) installExtras() error {
 		return err
 	}
 	for alias, name := range map[string]string{"webkitURL": "URL", "HTMLDocument": "Document"} {
+		if w.scope != nil {
+			break
+		}
 		v, err := rl.Get(g, name)
 		if err != nil {
 			return err
@@ -783,6 +795,9 @@ func (w *Window) installExtras() error {
 		if err := rl.Define(g, alias, v, js.Writable|js.Configurable); err != nil {
 			return err
 		}
+	}
+	if w.scope != nil {
+		return w.installAPI()
 	}
 	if err := w.installCSS(); err != nil {
 		return err

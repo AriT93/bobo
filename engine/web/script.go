@@ -570,6 +570,9 @@ func (l loader) Load(rl *js.Realm, u, kind string) (string, error) {
 	if kind == "json" {
 		r.Destination = "json"
 	}
+	if w.scope != nil {
+		return w.scope.load(r, kind)
+	}
 	if !w.allows(r) {
 		return "", js.TypeErrorf("the content security policy forbids %s", u)
 	}

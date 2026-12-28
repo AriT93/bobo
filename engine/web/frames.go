@@ -77,11 +77,17 @@ type agent struct {
 	imageQueue   []*imageLoad
 	windows      map[*js.Realm]*Window
 	frames       map[uint64]*Frame
+	pool         *workerPool
 	ports        uint32 // number of the last channel
 }
 
 func newAgent(p *Page) *agent {
 	p.all = &agent{first: p, windows: map[*js.Realm]*Window{}, frames: map[uint64]*Frame{}}
+	if p.worker == nil {
+		p.all.pool = &workerPool{workers: map[*worker]bool{}, ports: map[uint32]*wire{}, broadcasts: map[*Window]string{}}
+	} else {
+		p.all.pool = p.worker.pool
+	}
 	return p.all
 }
 
@@ -419,6 +425,7 @@ func (w *Window) unload() {
 		delete(w.page.all.frames, f.id)
 		w.page.all.discard(f)
 	}
+	w.stopWorkers()
 	w.gone = true
 	if l := w.load; l != nil && !l.gone {
 		l.stop()
@@ -1101,26 +1108,11 @@ func (n *natives) framing() {
 		}
 		return c.Realm.NewArray(v, origin)
 	})
-	ports := func(c *js.Call, i int) ([]uint32, error) {
-		v := c.Arg(i)
-		size, err := c.Realm.Get(v, "length")
-		if err != nil {
-			return nil, err
-		}
-		count, _ := size.Float()
-		var out []uint32
-		for k := range int(count) {
-			x, err := c.Realm.Get(v, k)
-			if err != nil {
-				return nil, err
-			}
-			f, _ := x.Float()
-			out = append(out, uint32(f))
-		}
-		return out, nil
-	}
 	// channel gives a number to a new end of a channel.
 	n.add("channel", 0, func(c *js.Call) (js.Value, error) {
+		if w.scope != nil {
+			return js.Number(float64(a.pool.channel())), nil
+		}
 		a.ports += 2
 		return js.Number(float64(a.ports)), nil
 	})
@@ -1138,7 +1130,7 @@ func (n *natives) framing() {
 		if err != nil {
 			return js.Undefined, err
 		}
-		list, err := ports(c, 3)
+		list, err := portList(c, 3)
 		if h := w.caller().frameHost(); err == nil && h != nil {
 			h.PostMessage(f.number(), target, data, list)
 		}
@@ -1153,7 +1145,10 @@ func (n *natives) framing() {
 		if err != nil {
 			return js.Undefined, err
 		}
-		list, err := ports(c, 2)
+		list, err := portList(c, 2)
+		if err == nil && a.pool.sendPort(w, uint32(id), data, list) {
+			return js.Undefined, nil
+		}
 		if h := w.frameHost(); err == nil && h != nil {
 			h.PostPort(uint32(id), data, list)
 		}
@@ -1161,6 +1156,9 @@ func (n *natives) framing() {
 	})
 	n.add("closePort", 1, func(c *js.Call) (js.Value, error) {
 		id, err := number(c, 0)
+		if err == nil && a.pool.closePort(uint32(id)) {
+			return js.Undefined, nil
+		}
 		if h := w.frameHost(); err == nil && h != nil {
 			h.ClosePort(uint32(id))
 		}
@@ -1184,4 +1182,23 @@ func (n *natives) framing() {
 		}
 		return newBytes(c.Realm, b)
 	})
+}
+
+func portList(c *js.Call, i int) ([]uint32, error) {
+	v := c.Arg(i)
+	size, err := c.Realm.Get(v, "length")
+	if err != nil {
+		return nil, err
+	}
+	count, _ := size.Float()
+	var out []uint32
+	for k := range int(count) {
+		x, err := c.Realm.Get(v, k)
+		if err != nil {
+			return nil, err
+		}
+		f, _ := x.Float()
+		out = append(out, uint32(f))
+	}
+	return out, nil
 }

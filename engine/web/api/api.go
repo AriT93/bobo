@@ -2034,6 +2034,63 @@ type OnBeforeUnloadEventHandlerNonNull interface {
 	Call(this idl.Any, event Event) (*string, error)
 }
 
+// WorkerGlobalScope is an interface.
+type WorkerGlobalScope interface {
+	EventTarget
+	Self() WorkerGlobalScope
+	Location() WorkerLocation
+	Navigator() WorkerNavigator
+	Performance() Performance
+	Origin() string
+	IsSecureContext() bool
+	CrossOriginIsolated() bool
+	ImportScripts(urls ...string) error
+	ReportError(e idl.Any) error
+	Btoa(data string) (string, error)
+	Atob(data string) (string, error)
+	SetTimeout(handler any, timeout int32, arguments ...idl.Any) (int32, error)
+	ClearTimeout(id int32) error
+	SetInterval(handler any, timeout int32, arguments ...idl.Any) (int32, error)
+	ClearInterval(id int32) error
+	QueueMicrotask(callback VoidFunction) error
+}
+
+// DedicatedWorkerGlobalScope is an interface.
+type DedicatedWorkerGlobalScope interface {
+	WorkerGlobalScope
+	Name() string
+	Close() error
+}
+
+// WorkerLocation is an interface.
+type WorkerLocation interface {
+	idl.Object
+	Href() string
+	Origin() string
+	Protocol() string
+	Host() string
+	Hostname() string
+	Port() string
+	Pathname() string
+	Search() string
+	Hash() string
+}
+
+// WorkerNavigator is an interface.
+type WorkerNavigator interface {
+	idl.Object
+	AppCodeName() string
+	AppName() string
+	AppVersion() string
+	Platform() string
+	Product() string
+	UserAgent() string
+	Language() string
+	Languages() []string
+	OnLine() bool
+	HardwareConcurrency() uint64
+}
+
 // GetHTMLOptions is a dictionary.
 type GetHTMLOptions struct {
 	SerializableShadowRoots bool
