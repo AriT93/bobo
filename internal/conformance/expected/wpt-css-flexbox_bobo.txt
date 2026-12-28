@@ -433,8 +433,6 @@ css/css-flexbox/alignment/flex-align-baseline-flex-004.html .target > * 6
 css/css-flexbox/alignment/flex-align-baseline-flex-004.html .target > * 7
 css/css-flexbox/alignment/flex-align-baseline-flex-004.html .target > * 8
 css/css-flexbox/alignment/flex-align-baseline-flex-004.html .target > * 9
-css/css-flexbox/alignment/flex-align-baseline-grid-001.html .target > * 1
-css/css-flexbox/alignment/flex-align-baseline-grid-001.html .target > * 11
 css/css-flexbox/alignment/flex-align-baseline-grid-001.html .target > * 3
 css/css-flexbox/alignment/flex-align-baseline-grid-001.html .target > * 5
 css/css-flexbox/alignment/flex-align-baseline-grid-001.html .target > * 7
@@ -618,7 +616,6 @@ css/css-flexbox/alignment/multiline-align-self.html .flexbox 8
 css/css-flexbox/balance/balance-negative-margin-002.html #flex > div 2
 css/css-flexbox/balance/balance-negative-margin-002.html #flex > div 3
 css/css-flexbox/balance/balance-negative-margin-002.html #flex > div 4
-css/css-flexbox/dynamic-grid-flex-abspos.html .relpos 4
 css/css-flexbox/fieldset-as-container-justify-center.tentative.html .item 1
 css/css-flexbox/flex-aspect-ratio-img-column-011.html .flexbox 2
 css/css-flexbox/flex-aspect-ratio-img-column-011.html .flexbox 7
@@ -773,7 +770,6 @@ css/css-flexbox/intrinsic-size/row-005.html .floating-flexbox 5
 css/css-flexbox/intrinsic-size/row-005.html .floating-flexbox 6
 css/css-flexbox/intrinsic-size/row-005.html .floating-flexbox 7
 css/css-flexbox/intrinsic-size/row-005.html .floating-flexbox 8
-css/css-flexbox/intrinsic-size/row-compat-001.html #bug1454306 2
 css/css-flexbox/intrinsic-size/row-compat-001.html #gmail-tables .flex 3
 css/css-flexbox/intrinsic-size/row-wrap-001.html .floating-flexbox 1
 css/css-flexbox/intrinsic-size/row-wrap-001.html .floating-flexbox 2

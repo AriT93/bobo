@@ -38,6 +38,7 @@ var layoutSuites = []struct {
 	name string
 	dirs []string
 }{
+	{"wpt-css-grid/bobo", []string{"css/css-grid"}},
 	{"wpt-css-flexbox/bobo", []string{"css/css-flexbox"}},
 	{"wpt-css-tables/bobo", []string{"css/css-tables"}},
 	{"wpt-css-sizing/bobo", []string{"css/css-sizing"}},

@@ -54,6 +54,7 @@ var PageSuites = []PageSuite{
 	{dir: "streams", api: true, streams: true}, {dir: "compression", api: true, streams: true},
 }
 var StyleSuites = []PageSuite{
+	{dir: "css/css-grid/grid-definition"}, {dir: "css/css-grid/parsing"},
 	{dir: "css/cssom", slow: true}, {dir: "css/cssom-view", slow: true}, {dir: "resize-observer", slow: true}, {dir: "intersection-observer", slow: true},
 }
 

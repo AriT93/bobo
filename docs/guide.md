@@ -18,6 +18,9 @@ and with `bobo -dump`; JSON dumps include redacted response headers.
 
 ### Web engines
 
+The bobo engine lays out CSS grids, including named areas, responsive tracks
+and nested grids. It treats subgrid and masonry as empty track templates.
+
 Use `bobo -engine firefox URL` or set `engine = "firefox"` in `[general]`.
 bobo finds Firefox automatically. The default is `chrome`. The page cache
 and warm server keep the engines separate. Start the server with the same

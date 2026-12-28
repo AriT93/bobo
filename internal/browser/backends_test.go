@@ -3,9 +3,12 @@ package browser
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,6 +79,7 @@ func TestBrowserEngines(t *testing.T) {
 		{"authTimeout", testBasicAuthPromptDoesNotConsumeTimeout},
 		{"noAuth", testAuthWithoutHandler},
 		{"scripts", testJavaScriptHeavyFixtures},
+		{"grid", testGrid},
 	}
 	for _, backend := range []engine.Backend{Backend(), firefox.Backend(), boboengine.Backend()} {
 		t.Run(backend.Name, func(t *testing.T) {
@@ -151,5 +155,40 @@ func TestBrowserEngines(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+// Compare the same fixed geometry in each engine, allowing pixel rounding.
+func testGrid(t *testing.T, open sessionFactory) {
+	srv := htmlServer(`<!doctype html><style>
+ body{margin:0}
+ main{display:grid;width:500px;grid-template:"head head" 40px "side cards" auto / 100px 1fr;gap:10px}
+ header{grid-area:head}aside{grid-area:side}
+ section{grid-area:cards;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+ article{height:60px}
+ </style><main><header></header><aside></aside><section><article></article><article></article><article></article><article></article></section></main>
+ <script>
+ document.body.append("geometry "+Array.from(document.querySelectorAll("header,aside,section,article"),e=>{
+ const r=e.getBoundingClientRect()
+ return [r.x,r.y,r.width,r.height].join(" ")
+ }).join(" ")+" end")
+ </script>`)
+	defer srv.Close()
+	page, err := open(t, Options{}).Load(context.Background(), srv.URL, 10*time.Second, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, values, ok := strings.Cut(page.HTML, "geometry ")
+	values, _, end := strings.Cut(values, " end")
+	if !ok || !end {
+		t.Fatal("missing grid geometry")
+	}
+	want := []float64{0, 0, 500, 40, 0, 50, 100, 130, 110, 50, 390, 130, 110, 50, 123.33, 60, 243.33, 50, 123.33, 60, 376.67, 50, 123.33, 60, 110, 120, 123.33, 60}
+	scan := strings.NewReader(values)
+	for i, x := range want {
+		var got float64
+		if _, err := fmt.Fscan(scan, &got); err != nil || math.Abs(got-x) > 1 {
+			t.Fatalf("coordinate %d = %v, want %v (%v)", i, got, x, err)
+		}
 	}
 }
