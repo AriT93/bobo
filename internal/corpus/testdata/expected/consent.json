@@ -1,0 +1,33 @@
+{
+  "url": "http://corpus.test/consent",
+  "title": "Field guide",
+  "html": "\u003chtml lang=\"en\"\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"\u003e\u003ctitle\u003eField guide\u003c/title\u003e\u003c/head\u003e\u003cbody\u003e\u003cheader\u003e\u003ca href=\"/guide\"\u003eField guide\u003c/a\u003e\u003cnav\u003e\u003ca href=\"/plants\"\u003ePlants\u003c/a\u003e\u003ca href=\"/birds\"\u003eBirds\u003c/a\u003e\u003c/nav\u003e\u003c/header\u003e\u003cmain\u003e\u003ch1\u003eRead the field guide\u003c/h1\u003e\u003cp\u003eBrowse notes on plants, birds, and the habitats they share.\u003c/p\u003e\u003csection id=\"consent\" role=\"dialog\" aria-labelledby=\"consent-title\"\u003e\u003ch2 id=\"consent-title\"\u003eChoose your privacy settings\u003c/h2\u003e\u003cp\u003eWe use a small amount of local storage to remember your display settings.\u003c/p\u003e\u003cbutton id=\"accept\" data-bobo-id=\"1\"\u003eAllow settings\u003c/button\u003e\u003cbutton id=\"decline\" data-bobo-id=\"2\"\u003eContinue without saving\u003c/button\u003e\u003c/section\u003e\u003cscript\u003edocument.querySelector('#accept').addEventListener('click',()=\u003e{document.querySelector('#consent').remove()})\u003c/script\u003e\u003c/main\u003e\n\u003c/body\u003e\u003c/html\u003e",
+  "reader": [
+    "Field guide[1]",
+    "Plants[2]Birds[3]",
+    "",
+    "# Read the field guide",
+    "",
+    "Browse notes on plants, birds, and the habitats they share.",
+    "",
+    "## Choose your privacy settings",
+    "",
+    "We use a small amount of local storage to remember your display settings.",
+    "",
+    "[Allow settings][4] [Continue without saving][5]"
+  ],
+  "page": [
+    "Field guide[1]",
+    "Plants[2]Birds[3]",
+    "",
+    "# Read the field guide",
+    "",
+    "Browse notes on plants, birds, and the habitats they share.",
+    "",
+    "## Choose your privacy settings",
+    "",
+    "We use a small amount of local storage to remember your display settings.",
+    "",
+    "[Allow settings][4] [Continue without saving][5]"
+  ]
+}

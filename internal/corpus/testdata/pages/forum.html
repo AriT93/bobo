@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Should retries keep the same request ID? — Workshop Forum</title><style>body{font-family:sans-serif;max-width:60rem;margin:auto}article{border-bottom:1px solid #aaa;padding:1rem}</style></head><body>
+<header><a href="/forum">Workshop Forum</a><nav><a href="/topics">Topics</a> <a href="/new">New post</a></nav></header><main><nav aria-label="Breadcrumb"><a href="/categories">Categories</a> / <a href="/categories/platform">Platform</a></nav>
+<h1>Should retries keep the same request ID?</h1><p>Started by Rowan · 8 replies · updated today</p>
+<article><h2>Rowan</h2><p>Our client retries a request after a short network timeout. Should the retry use the original request ID, or create a new one for each attempt?</p><p>We need the server to avoid applying the same change twice, but our logs should still show every attempt.</p></article>
+<article><h2>Samira</h2><p>Keep a stable idempotency key for the logical operation and add a separate attempt number to the log. That gives the server a safe deduplication key without hiding retries from operators.</p></article>
+<article><h2>Ellis</h2><p>Agreed. We also expire keys after the longest retry window, and return the first response when a duplicate arrives.</p></article>
+<form><label for="reply">Add a reply</label><textarea id="reply" name="reply"></textarea><button type="submit">Post reply</button></form></main>
+</body></html>

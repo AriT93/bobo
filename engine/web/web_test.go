@@ -294,10 +294,10 @@ throw new Error("a")</script><script>syntax error</script>
 }
 
 func TestSerialize(t *testing.T) {
-	p := open(t, nil, `<!DOCTYPE html><title>x</title><body onload="1"><script>document.body.append("done")</script>`, options_{}).settle()
+	p := open(t, nil, `<!DOCTYPE html><title>x</title><body onload="1"><script>document.body.append("done")</script><script type=" Application/LD+JSON ">{"@type":"Article"}</script>`, options_{}).settle()
 	for scripts, want := range map[bool]string{
-		true:  `<!DOCTYPE html><html><head><title>x</title></head><body onload="1"><script>document.body.append("done")</script>done</body></html>`,
-		false: `<!DOCTYPE html><html><head><title>x</title></head><body>done</body></html>`,
+		true:  `<!DOCTYPE html><html><head><title>x</title></head><body onload="1"><script>document.body.append("done")</script>done<script type=" Application/LD+JSON ">{"@type":"Article"}</script></body></html>`,
+		false: `<!DOCTYPE html><html><head><title>x</title></head><body>done<script type=" Application/LD+JSON ">{"@type":"Article"}</script></body></html>`,
 	} {
 		c := make(chan string, 1)
 		p.Loop.Post(js.SourceUser, func() error {

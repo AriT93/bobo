@@ -459,7 +459,9 @@ func CaptureControls(token string) string {
  const fields = JSON.parse(` + FieldsWithToken(token) + `);
  if (!fields.length) return "";
  ` + copyFields + copyLabels + `
- clone.querySelectorAll("script").forEach(el=>el.remove());
+ clone.querySelectorAll("script").forEach(el=>{
+   if ((el.getAttribute("type") || "").trim().toLowerCase() !== "application/ld+json") el.remove();
+ });
  }
  return JSON.stringify({Fields:fields,HTML:clone.outerHTML});
  })()`

@@ -706,7 +706,7 @@ func strip(top *dom.Node) {
 		list = list[:len(list)-1]
 		for n := r.FirstChild; n != nil; {
 			next := n.Next(r)
-			if isScript(n) {
+			if isScript(n) && !jsonLD(n) {
 				for next != nil && n.Contains(next) {
 					next = next.Next(r)
 				}
@@ -727,6 +727,14 @@ func strip(top *dom.Node) {
 			n = next
 		}
 	}
+}
+
+func jsonLD(n *dom.Node) bool {
+	if n.NamespaceURI != dom.HTML || n.DataAtom != atom.Script {
+		return false
+	}
+	typ, _ := n.GetAttribute("type")
+	return strings.EqualFold(strings.TrimSpace(typ), "application/ld+json")
 }
 
 // Title, URL and Document are for the host, inside a task.

@@ -1,0 +1,43 @@
+{
+  "url": "http://corpus.test/imports",
+  "title": "Atlas Lab | Module field guide",
+  "html": "\u003chtml lang=\"en\"\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"\u003e\u003ctitle\u003eAtlas Lab | Module field guide\u003c/title\u003e\u003cscript nomodule=\"\"\u003edocument.documentElement.className=\"legacy\";\u003c/script\u003e\u003cstyle\u003ebody{font:16px/1.5 system-ui;max-width:760px;margin:3rem auto;padding:0 1rem;color:#26384a}.legacy .modern{display:none}.card{padding:1rem;border:1px solid #cbd7e0;margin:1rem 0}\u003c/style\u003e\u003c/head\u003e\u003cbody\u003e\u003cheader\u003e\u003cp\u003eATLAS LAB / ENGINEERING NOTES\u003c/p\u003e\u003ch1\u003eHow the map loads\u003c/h1\u003e\u003cp\u003eThis page assembles a small module graph before showing the route summary.\u003c/p\u003e\u003c/header\u003e\u003cmain\u003e\u003csection class=\"card\"\u003e\u003ch2\u003eRoute overview\u003c/h2\u003e\u003cp id=\"output\"\u003eNorth loop (3 stops): Depot → Creek crossing → Lookout\u003c/p\u003e\u003c/section\u003e\u003csection class=\"card\"\u003e\u003ch2\u003eDependency trace\u003c/h2\u003e\u003col id=\"trace\"\u003e\u003cli\u003eentry: /assets/route.js\u003c/li\u003e\u003cli\u003eloaded 3 route points\u003c/li\u003e\u003cli\u003ecycle label: North loop (3 stops)\u003c/li\u003e\u003c/ol\u003e\u003c/section\u003e\u003cp class=\"fine\"\u003eExample modules run from this local archive.\u003c/p\u003e\u003c/main\u003e\u003cscript type=\"module\"\u003e\nconst trace=document.querySelector(\"#trace\");\nfunction log(value){const item=document.createElement(\"li\");item.textContent=value;trace.append(item)}\nconst source=new URL(\"./assets/route.js\",import.meta.url);\nlog(\"entry: \"+source.pathname);\nconst data=await import(\"/assets/route.js\");\ndocument.querySelector(\"#output\").textContent=data.summary;\nlog(\"loaded \"+data.points.length+\" route points\");\nlog(\"cycle label: \"+data.label);\n\u003c/script\u003e\n\u003c/body\u003e\u003c/html\u003e",
+  "reader": [
+    "ATLAS LAB / ENGINEERING NOTES",
+    "",
+    "# How the map loads",
+    "",
+    "This page assembles a small module graph before showing the route summary.",
+    "",
+    "## Route overview",
+    "",
+    "North loop (3 stops): Depot → Creek crossing → Lookout",
+    "",
+    "## Dependency trace",
+    "",
+    "1. entry: /assets/route.js",
+    "2. loaded 3 route points",
+    "3. cycle label: North loop (3 stops)",
+    "",
+    "Example modules run from this local archive."
+  ],
+  "page": [
+    "ATLAS LAB / ENGINEERING NOTES",
+    "",
+    "# How the map loads",
+    "",
+    "This page assembles a small module graph before showing the route summary.",
+    "",
+    "## Route overview",
+    "",
+    "North loop (3 stops): Depot → Creek crossing → Lookout",
+    "",
+    "## Dependency trace",
+    "",
+    "1. entry: /assets/route.js",
+    "2. loaded 3 route points",
+    "3. cycle label: North loop (3 stops)",
+    "",
+    "Example modules run from this local archive."
+  ]
+}

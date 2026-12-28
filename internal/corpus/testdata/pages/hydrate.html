@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Harbor Library | Reading list</title><style>body{font:17px Georgia;color:#273d49;max-width:760px;margin:3rem auto;padding:0 1rem}li{padding:.6rem;border-bottom:1px solid #ddd}.ready{color:#2b7156}.fine{font-size:.8rem;color:#65747a}</style></head><body>
+<header><p>HARBOR LIBRARY</p><nav><a href="#list">Reading lists</a> · <a href="#about">About</a></nav></header>
+<main><h1>Weekend reading</h1><p>A short list from the librarians at Harbor Branch.</p>
+<section id="list" aria-label="Books"><ul><!--list:start-->
+<li data-book="river">The River Between Us <span>· N. Imani</span></li>
+<li data-book="weather">A Field Guide to Weather <span>· C. Bell</span></li>
+<li data-book="island">Maps for Small Islands <span>· J. Han</span></li>
+<!--list:end--></ul><p class="fine">Updated May 18 · Three titles</p></section>
+<section id="about"><h2>How we choose</h2><p>Our list brings together new writing, overlooked classics, and books that invite a second look.</p></section>
+<p id="status" role="status">Reading list ready</p></main>
+<script id="page-data" type="application/json">{"version":2,"books":[{"id":"river","title":"The River Between Us","author":"N. Imani","note":"A family story shaped by a changing shoreline."},{"id":"weather","title":"A Field Guide to Weather","author":"C. Bell","note":"Clear observations for looking up."},{"id":"island","title":"Maps for Small Islands","author":"J. Han","note":"An atlas of places that resist easy edges."}],"footer":"Ask at the desk for a printed copy."}</script>
+<script>
+const payload=JSON.parse(document.querySelector("#page-data").textContent);
+const list=document.querySelector("#list ul");
+for(const book of payload.books){
+ const existing=list.querySelector('[data-book="'+book.id+'"]');
+ if(existing){existing.title=book.note;existing.setAttribute("aria-label",book.title+", by "+book.author);continue}
+ const item=document.createElement("li");item.dataset.book=book.id;item.textContent=book.title+" · "+book.author;list.append(item);
+}
+const footer=document.createElement("p");footer.className="fine";footer.textContent=payload.footer;document.querySelector("main").append(footer);
+document.querySelector("#status").classList.add("ready");
+document.querySelector("#status").textContent="Reading list updated · "+payload.books.length+" titles";
+</script></body></html>

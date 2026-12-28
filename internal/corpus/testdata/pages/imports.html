@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Atlas Lab | Module field guide</title><script nomodule>document.documentElement.className="legacy";</script><style>body{font:16px/1.5 system-ui;max-width:760px;margin:3rem auto;padding:0 1rem;color:#26384a}.legacy .modern{display:none}.card{padding:1rem;border:1px solid #cbd7e0;margin:1rem 0}</style></head><body><header><p>ATLAS LAB / ENGINEERING NOTES</p><h1>How the map loads</h1><p>This page assembles a small module graph before showing the route summary.</p></header><main><section class="card"><h2>Route overview</h2><p id="output">Preparing map modules…</p></section><section class="card"><h2>Dependency trace</h2><ol id="trace"></ol></section><p class="fine">Example modules run from this local archive.</p></main><script type="module">
+const trace=document.querySelector("#trace");
+function log(value){const item=document.createElement("li");item.textContent=value;trace.append(item)}
+const source=new URL("./assets/route.js",import.meta.url);
+log("entry: "+source.pathname);
+const data=await import("/assets/route.js");
+document.querySelector("#output").textContent=data.summary;
+log("loaded "+data.points.length+" route points");
+log("cycle label: "+data.label);
+</script></body></html>

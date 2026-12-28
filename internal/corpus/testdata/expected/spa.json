@@ -1,0 +1,27 @@
+{
+  "url": "http://corpus.test/planner",
+  "title": "Route planner",
+  "html": "\u003chtml lang=\"en\"\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"\u003e\u003ctitle\u003eRoute planner\u003c/title\u003e\u003cscript\u003ehistory.replaceState({view:\"home\"},\"\",\"/planner\");\u003c/script\u003e\u003c/head\u003e\u003cbody\u003e\u003cheader\u003e\u003ca href=\"/planner\"\u003eRoute planner\u003c/a\u003e\u003cnav\u003e\u003ca id=\"saved\" href=\"/planner/saved\"\u003eSaved routes\u003c/a\u003e\u003c/nav\u003e\u003c/header\u003e\u003cmain id=\"app\"\u003e\u003ch1\u003ePlan a walk\u003c/h1\u003e\u003cp\u003eChoose a path and check its length before you go.\u003c/p\u003e\u003cul\u003e\u003cli\u003e\u003ca href=\"/planner/routes/river\"\u003eRiver loop — 4.2 km\u003c/a\u003e\u003c/li\u003e\u003cli\u003e\u003ca href=\"/planner/routes/garden\"\u003eGarden path — 2.1 km\u003c/a\u003e\u003c/li\u003e\u003c/ul\u003e\u003c/main\u003e\u003cscript\u003edocument.querySelector(\"#app\").innerHTML='\u003ch1\u003ePlan a walk\u003c/h1\u003e\u003cp\u003eChoose a path and check its length before you go.\u003c/p\u003e\u003cul\u003e\u003cli\u003e\u003ca href=\"/planner/routes/river\"\u003eRiver loop — 4.2 km\u003c/a\u003e\u003c/li\u003e\u003cli\u003e\u003ca href=\"/planner/routes/garden\"\u003eGarden path — 2.1 km\u003c/a\u003e\u003c/li\u003e\u003c/ul\u003e';document.querySelector(\"#saved\").addEventListener(\"click\",e=\u003e{e.preventDefault();history.pushState({view:\"saved\"},\"\",\"/planner/saved\");document.querySelector(\"#app\").innerHTML='\u003ch1\u003eSaved routes\u003c/h1\u003e\u003cp\u003eNo routes saved yet.\u003c/p\u003e'})\u003c/script\u003e\n\u003c/body\u003e\u003c/html\u003e",
+  "reader": [
+    "Route planner[1]",
+    "Saved routes[2]",
+    "",
+    "# Plan a walk",
+    "",
+    "Choose a path and check its length before you go.",
+    "",
+    "• River loop — 4.2 km[3]",
+    "• Garden path — 2.1 km[4]"
+  ],
+  "page": [
+    "Route planner[1]",
+    "Saved routes[2]",
+    "",
+    "# Plan a walk",
+    "",
+    "Choose a path and check its length before you go.",
+    "",
+    "• River loop — 4.2 km[3]",
+    "• Garden path — 2.1 km[4]"
+  ]
+}

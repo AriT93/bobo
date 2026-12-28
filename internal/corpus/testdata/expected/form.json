@@ -1,0 +1,25 @@
+{
+  "url": "http://corpus.test/form",
+  "title": "Reserve a workroom",
+  "html": "\u003chtml lang=\"en\"\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"\u003e\u003ctitle\u003eReserve a workroom\u003c/title\u003e\u003c/head\u003e\u003cbody\u003e\u003cheader\u003e\u003ca href=\"/spaces\"\u003eCedar Rooms\u003c/a\u003e\u003c/header\u003e\u003cmain\u003e\u003ch1\u003eReserve a workroom\u003c/h1\u003e\u003cp\u003eChoose a date and give us a way to confirm your booking.\u003c/p\u003e\u003cform action=\"/spaces/confirm\"\u003e\u003clabel for=\"room\"\u003eRoom\u003c/label\u003e\u003cselect id=\"room\" name=\"room\" required=\"\" data-bobo-id=\"1\"\u003e\u003coption value=\"\" selected=\"\"\u003eChoose a room\u003c/option\u003e\u003coption value=\"maple\"\u003eMaple room\u003c/option\u003e\u003coption value=\"birch\"\u003eBirch room\u003c/option\u003e\u003c/select\u003e\u003clabel for=\"date\"\u003eDate\u003c/label\u003e\u003cinput id=\"date\" name=\"date\" type=\"date\" required=\"\" data-bobo-id=\"2\"\u003e\u003clabel for=\"email\"\u003eEmail\u003c/label\u003e\u003cinput id=\"email\" name=\"email\" type=\"email\" required=\"\" data-bobo-id=\"3\"\u003e\u003cbutton data-bobo-id=\"4\"\u003eCheck availability\u003c/button\u003e\u003c/form\u003e\u003c/main\u003e\n\u003c/body\u003e\u003c/html\u003e",
+  "reader": [
+    "Cedar Rooms[1]",
+    "",
+    "# Reserve a workroom",
+    "",
+    "Choose a date and give us a way to confirm your booking.",
+    "",
+    "Room [room: Choose a room][2]Date [date][3]Email [email][4]",
+    "[Check availability][5]"
+  ],
+  "page": [
+    "Cedar Rooms[1]",
+    "",
+    "# Reserve a workroom",
+    "",
+    "Choose a date and give us a way to confirm your booking.",
+    "",
+    "Room [room: Choose a room][2]Date [date][3]Email [email][4]",
+    "[Check availability][5]"
+  ]
+}

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Deploying a service | Fieldnotes</title><style>body{font-family:sans-serif;display:grid;grid-template-columns:15rem 1fr;gap:2rem}pre{background:#eee;padding:1rem}</style></head><body>
+<aside><a href="/guide">Fieldnotes</a><nav aria-label="Guide"><h2>Guide</h2><ul><li><a href="/guide/install">Install</a></li><li><a href="/guide/deploy">Deploy</a></li><li><a href="/guide/monitor">Monitor</a></li></ul></nav></aside>
+<main><p><a href="/guide">Guide</a> / Deploy</p><h1>Deploying a service</h1><p>Use the release command to build an immutable bundle, then send it to a named environment. Each deployment records the source revision and the operator who started it.</p><h2>Configure the target</h2><p>Set the environment name in the project file. The command reads this value before it uploads any files.</p><pre><code>[deploy]
+environment = "staging"
+health_path = "/ready"
+</code></pre><h2>Run a release</h2><p>Preview the changes first. A preview checks the target and lists the files that will be replaced.</p><pre><code>fieldnotes deploy --check
+fieldnotes deploy</code></pre><p>After the release, open the health page and confirm that the new revision is serving requests.</p></main>
+</body></html>
