@@ -90,6 +90,15 @@ jobs:
         run: |
           GOOS=windows GOARCH=amd64 go build ./...
           GOOS=windows GOARCH=amd64 go vet ./...
+      # The package builds check this too, but only after a merge. Linux and
+      # macOS link different modules.
+      - name: Check the engine's copyright file
+        run: |
+          set -eu
+          for os in linux darwin; do
+            CGO_ENABLED=0 GOOS=$os GOARCH=arm64 go build -o /tmp/bobo-engine ./cmd/bobo-engine
+            sh packaging/engine/check-copyright.sh /tmp/bobo-engine
+          done
       - run: go mod tidy -diff
       - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
