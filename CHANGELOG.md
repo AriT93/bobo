@@ -55,6 +55,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Wait for initially empty JavaScript pages to render before capture (#231)
 - The bobo engine stops a page quickly when its script runs too long inside many nested callbacks (#218)
 - The bobo engine loads a lazy image that is not in the page yet only after the page inserts it (#218)
 - Pages in the bobo engine keep their article data (JSON-LD), which the reader uses (#218)
