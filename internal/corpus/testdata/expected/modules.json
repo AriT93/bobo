@@ -1,0 +1,15 @@
+{
+  "url": "http://corpus.test/modules",
+  "title": "Map desk",
+  "html": "\u003chtml lang=\"en\"\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"\u003e\u003ctitle\u003eMap desk\u003c/title\u003e\u003cscript type=\"importmap\"\u003e{\"imports\":{\"labels\":\"/assets/labels.js\"}}\u003c/script\u003e\u003c/head\u003e\u003cbody\u003e\u003cmain\u003e\u003ch1\u003eMap desk\u003c/h1\u003e\u003cp id=\"status\"\u003eReady for the coast\u003c/p\u003e\u003cscript type=\"module\"\u003eimport {regionName} from 'labels';document.querySelector('#status').textContent='Ready for '+regionName('coast')\u003c/script\u003e\u003c/main\u003e\n\u003c/body\u003e\u003c/html\u003e",
+  "reader": [
+    "# Map desk",
+    "",
+    "Ready for the coast"
+  ],
+  "page": [
+    "# Map desk",
+    "",
+    "Ready for the coast"
+  ]
+}

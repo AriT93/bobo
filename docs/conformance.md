@@ -58,6 +58,27 @@ Both commands take these flags:
 A filtered run only reports. It cannot check or update.
 The WPT command also takes `-url-adapter NAME`.
 
+## Page corpus
+
+`internal/corpus` keeps small original pages and snapshots captured from Chrome.
+The test loads the saved DOM through the bobo engine and compares the serialized
+DOM, reader text and page text. For the DOM comparison it parses both captures
+with `x/net/html` and removes doctypes and script elements. Bobo's handoff keeps
+the doctype and strips scripts; Chrome's `documentElement.outerHTML` omits the
+doctype and retains scripts. The snapshots keep Chrome's original output. A unit
+test checks that an attribute, missing element or text change remains visible after
+normalization. The comparison does not need Chrome. Refresh snapshots with:
+
+```sh
+GOTOOLCHAIN=go1.27.5 go test ./internal/corpus -run TestCorpus -update
+```
+
+For private pages, set `BOBO_CORPUS` to a directory of `.html` files. The test
+loads each file locally and expects a matching `<file>.html.json` snapshot next
+to it. Run the same `-update` command with `BOBO_CORPUS=/path/to/pages` to create
+those private snapshots. They remain outside the repository. Keep saved pages private when their contents
+belong to another publisher.
+
 ## Baseline
 
 `internal/conformance/baseline.json` holds suite, commit, passed and total.
