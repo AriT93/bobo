@@ -22,6 +22,8 @@ import (
 
 // Options configure an engine. The zero value works.
 type Options struct {
+	// Context ends when the worker that owns this engine terminates.
+	Context context.Context
 	// Loop makes compile and instantiate work in the background. Without it
 	// they compile at once, and only their promises settle later.
 	Loop *js.Loop
@@ -87,6 +89,9 @@ type Engine struct {
 }
 
 func (o *Options) defaults() {
+	if o.Context == nil {
+		o.Context = context.Background()
+	}
 	def := func(p *int, v int) {
 		if *p <= 0 {
 			*p = v
@@ -138,6 +143,14 @@ func New(rt *js.Runtime, opt Options) (*Engine, error) {
 
 // hostModule makes a module of host functions. They get the number of the
 // function and the parameters, and overwrite those with the results.
+// Close releases an engine after its last turn.
+func (e *Engine) Close() {
+	if e.checker != nil {
+		e.checker.Close(context.Background())
+	}
+	e.runtime.Close(context.Background())
+}
+
 func (e *Engine) hostModule(types []funcType, call func(i int, stack []uint64)) (*native, wazero.CompiledModule, error) {
 	ctx := context.Background()
 	b := e.runtime.NewHostModuleBuilder("host")

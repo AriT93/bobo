@@ -112,8 +112,9 @@ against its size before anything is allocated.
 
 `MaxComplexity` exists because the time of wazero's compiler grows with the
 square of the blocks in a function. 20,000 `if` blocks in 60 KB took 9 seconds.
-A compilation cannot be stopped. The script stops at its deadline, but the
-goroutine goes on to its end. One module compiles at a time. A
+The script stops at its deadline. Workers pass their cancellation context
+through decoding and compilation. An operation already inside the compiler can
+continue until it returns. One module compiles at a time. A
 module can have several such functions and thousands that are just below the
 limit, so it can take minutes. `Engine.Compiling` tells how long the current work
 has taken. End the process if that is too much.

@@ -23,7 +23,11 @@ type Module struct {
 // build decodes and compiles a module. It may run on any goroutine, one at a
 // time.
 func (e *Engine) build(b []byte) (m *Module, err error) {
-	e.compiling <- struct{}{}
+	select {
+	case e.compiling <- struct{}{}:
+	case <-e.opt.Context.Done():
+		return nil, js.ErrInterrupted
+	}
 	defer e.jobs.begin()()
 	defer func() {
 		<-e.compiling
@@ -36,7 +40,7 @@ func (e *Engine) build(b []byte) (m *Module, err error) {
 	if err != nil {
 		return nil, compileError(err.Error())
 	}
-	c, err := e.runtime.CompileModule(context.Background(), bin.code)
+	c, err := e.runtime.CompileModule(e.opt.Context, bin.code)
 	if err != nil {
 		return nil, compileError(err.Error())
 	}
@@ -54,7 +58,7 @@ func (e *Engine) valid(b []byte) bool {
 	if err != nil {
 		return false
 	}
-	c, err := e.checker.CompileModule(context.Background(), bin.code)
+	c, err := e.checker.CompileModule(e.opt.Context, bin.code)
 	if err == nil {
 		c.Close(context.Background())
 	}
@@ -62,7 +66,7 @@ func (e *Engine) valid(b []byte) bool {
 }
 
 // wait runs f on its own goroutine until it is done or the script has to stop.
-// Nothing can stop a compilation, but MaxComplexity bounds it.
+// The worker context also stops decoding and reaches the compiler.
 func wait[T any](e *Engine, f func() (T, error)) (T, error) {
 	type result struct {
 		v   T

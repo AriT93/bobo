@@ -86,7 +86,11 @@ func (c *ManualClock) Advance(d time.Duration) {
 
 // LoopOptions configure an event loop. The zero value works.
 type LoopOptions struct {
-	Clock Clock
+	// Parent also waits for work started by this loop.
+	Parent *Loop
+	// ChildHorizon bounds how long a running child task delays settlement.
+	ChildHorizon time.Duration
+	Clock        Clock
 	// TaskLimit bounds the running time of a task, in real time. A script
 	// that takes longer is interrupted. Zero means no limit.
 	TaskLimit time.Duration
@@ -114,6 +118,8 @@ type Loop struct {
 	preferred int // preferred tasks run in a row
 	running   context.CancelFunc
 	pending   int
+	children  map[*Loop]activity
+	stopping  bool
 	render    bool
 	lastFrame time.Time
 	changed   chan struct{} // closed and replaced when the state changes
@@ -135,14 +141,74 @@ func NewLoop(rt *Runtime, opt LoopOptions) *Loop {
 	if opt.Clock == nil {
 		opt.Clock = systemClock{}
 	}
+	if opt.ChildHorizon <= 0 {
+		opt.ChildHorizon = 200 * time.Millisecond
+	}
 	if opt.Frame <= 0 {
 		opt.Frame = 16 * time.Millisecond
 	}
 	if opt.MaxTimers <= 0 {
 		opt.MaxTimers = 100_000
 	}
-	return &Loop{rt: rt, opt: opt, queues: map[Source][]task{}, changed: make(chan struct{}),
+	l := &Loop{rt: rt, opt: opt, queues: map[Source][]task{}, changed: make(chan struct{}),
 		byID: map[TimerID]*timer{}, idleFrom: opt.Clock.Now()}
+	if opt.Parent != nil {
+		parent := opt.Parent
+		parent.mu.Lock()
+		if parent.children == nil {
+			parent.children = map[*Loop]activity{}
+		}
+		parent.children[l] = activity{}
+		parent.mu.Unlock()
+	}
+	return l
+}
+
+// StopAfterTask discards later tasks when the current checkpoint ends.
+func (l *Loop) StopAfterTask() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.stopping = true
+}
+
+// Detach forgets a finished loop and its timers.
+func (l *Loop) Detach() {
+	if p := l.opt.Parent; p != nil {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		delete(p.children, l)
+		p.notify()
+	}
+}
+
+type activity struct {
+	due     time.Time
+	running time.Time
+}
+
+// Only a short task holds up settlement. Requests and messages have their
+// own pending counts. Keep a snapshot so a parent never takes a child's lock.
+func (l *Loop) updateParent() {
+	p := l.opt.Parent
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, ok := p.children[l]; !ok {
+		return
+	}
+	a := activity{}
+	if l.running != nil || l.queued > 0 {
+		a.running = l.opt.Clock.Now()
+	}
+	for _, t := range l.timers {
+		if !t.repeat && (a.due.IsZero() || t.due.Before(a.due)) {
+			a.due = t.due
+		}
+	}
+	p.children[l] = a
+	p.notify()
 }
 
 // Now is the time of the loop's clock.
@@ -160,6 +226,7 @@ func (l *Loop) Post(s Source, run func() error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.post(s, run)
+	l.updateParent()
 	l.notify()
 }
 
@@ -173,6 +240,9 @@ func (l *Loop) post(s Source, run func() error) {
 // will post a task. The loop does not settle until the returned function is
 // called. Call it after posting.
 func (l *Loop) Begin() (end func()) {
+	if l.opt.Parent != nil {
+		return l.opt.Parent.Begin()
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.pending++
@@ -260,6 +330,10 @@ func (l *Loop) Step(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	l.mu.Lock()
+	if l.stopping {
+		l.mu.Unlock()
+		return false, ErrClosed
+	}
 	run, ok := l.next()
 	if !ok {
 		l.mu.Unlock()
@@ -272,12 +346,14 @@ func (l *Loop) Step(ctx context.Context) (bool, error) {
 		ctx, cancel = context.WithCancel(ctx)
 	}
 	l.running = cancel
+	l.updateParent()
 	l.mu.Unlock()
 	defer func() {
 		cancel()
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		l.running, l.nesting = nil, 0
+		l.updateParent()
 		l.idleFrom = l.opt.Clock.Now()
 		l.notify()
 	}()
@@ -290,6 +366,9 @@ func (l *Loop) Step(ctx context.Context) (bool, error) {
 		}
 		return nil
 	})
+	if l.opt.Parent != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) && err == nil {
+		l.Post(SourceDOM, func() error { return errors.New("worker task exceeded 60 seconds") })
+	}
 	if errors.Is(err, ErrBusy) || errors.Is(err, ErrClosed) || errors.Is(err, ErrBroken) {
 		return true, err
 	}
@@ -360,12 +439,16 @@ func (l *Loop) WaitSettled(ctx context.Context, quiet, horizon time.Duration) er
 		changed := l.changed
 		idle, busy := l.idle(horizon)
 		wait := quiet - idle
+		hasChildren := len(l.children) > 0
 		l.mu.Unlock()
 		if !busy && wait <= 0 {
 			return nil
 		}
 		if busy {
 			wait = -1
+			if hasChildren {
+				wait = 200 * time.Millisecond
+			}
 		}
 		if err := l.sleep(ctx, changed, wait); err != nil {
 			return err
@@ -378,6 +461,9 @@ func (l *Loop) idle(horizon time.Duration) (idle time.Duration, busy bool) {
 	busy = l.queued > 0 || l.running != nil || l.pending > 0 || l.render
 	for _, t := range l.timers {
 		busy = busy || !t.repeat && t.due.Sub(now) <= horizon
+	}
+	for _, a := range l.children {
+		busy = busy || !a.due.IsZero() && a.due.Sub(now) <= horizon || !a.running.IsZero() && now.Sub(a.running) < l.opt.ChildHorizon
 	}
 	return now.Sub(l.idleFrom), busy
 }
@@ -457,6 +543,7 @@ func (l *Loop) SetTimer(delay time.Duration, repeat bool, run func() error) (Tim
 	t := &timer{id: l.nextID, delay: max(delay, 0), repeat: repeat, run: run, nesting: l.nesting}
 	l.byID[t.id] = t
 	l.arm(t)
+	l.updateParent()
 	l.notify()
 	return t.id, nil
 }
@@ -481,6 +568,7 @@ func (l *Loop) ClearTimer(id TimerID) {
 		if t.index >= 0 {
 			heap.Remove(&l.timers, t.index)
 		}
+		l.updateParent()
 		l.notify()
 	}
 }

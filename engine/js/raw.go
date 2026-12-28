@@ -41,12 +41,14 @@ func at[T any](p uintptr) *T { return *(**T)(unsafe.Pointer(&p)) }
 // cHeap is the C heap of one runtime. All of it goes back to the system when
 // the runtime closes, whatever state a script left it in.
 type cHeap struct {
-	mem   memory.Allocator
-	limit uintptr
-	due   uintptr // collect garbage above this size
-	want  bool    // a collection is due
-	full  bool    // an allocation failed during this Do
-	onDue func()
+	budget  *Budget
+	charged int64
+	mem     memory.Allocator
+	limit   uintptr
+	due     uintptr // collect garbage above this size
+	want    bool    // a collection is due
+	full    bool    // an allocation failed during this Do
+	onDue   func()
 
 	live   int64 // blocks in use
 	allocs int64 // number of allocations, for tests
@@ -91,9 +93,20 @@ func heapMalloc(_ *libc.TLS, state uintptr, size q.Tsize_t) uintptr {
 	if err != nil || p == 0 {
 		return 0
 	}
+	sizeUsed := memory.UintptrUsableSize(p) + allocOverhead
+	if b := h.budget; b != nil {
+		n := int64(sizeUsed)
+		if b.used.Add(n) > b.limit {
+			b.used.Add(-n)
+			h.mem.UintptrFree(p)
+			h.full, h.want = true, true
+			return 0
+		}
+		h.charged += n
+	}
 	s.Fmalloc_count++
 	h.live++
-	s.Fmalloc_size += q.Tsize_t(memory.UintptrUsableSize(p) + allocOverhead)
+	s.Fmalloc_size += q.Tsize_t(sizeUsed)
 	return p
 }
 
@@ -105,6 +118,11 @@ func heapFree(_ *libc.TLS, state, p uintptr) {
 	s.Fmalloc_count--
 	h := heapOf(s)
 	h.live--
+	if h.budget != nil {
+		n := int64(memory.UintptrUsableSize(p) + allocOverhead)
+		h.charged -= n
+		h.budget.used.Add(-n)
+	}
 	s.Fmalloc_size -= q.Tsize_t(memory.UintptrUsableSize(p) + allocOverhead)
 	h.mem.UintptrFree(p)
 }
@@ -126,11 +144,25 @@ func heapRealloc(t *libc.TLS, state, p uintptr, size q.Tsize_t) uintptr {
 	if uintptr(size) > uintptr(old) && !h.allowed(s, uintptr(size)-uintptr(old)) {
 		return 0
 	}
+	if h.budget != nil && uintptr(size) > uintptr(old) {
+		// Keep the old allocation valid if the shared budget runs out.
+		n := heapMalloc(t, state, size)
+		if n != 0 {
+			copy(unsafe.Slice(at[byte](n), old), unsafe.Slice(at[byte](p), old))
+			heapFree(t, state, p)
+		}
+		return n
+	}
 	n, err := h.mem.UintptrRealloc(p, int(size))
 	if err != nil || n == 0 {
 		return 0
 	}
-	s.Fmalloc_size += q.Tsize_t(memory.UintptrUsableSize(n) - old)
+	delta := memory.UintptrUsableSize(n) - old
+	if h.budget != nil {
+		h.charged += int64(delta)
+		h.budget.used.Add(int64(delta))
+	}
+	s.Fmalloc_size += q.Tsize_t(delta)
 	return n
 }
 

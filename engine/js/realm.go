@@ -237,11 +237,18 @@ func (rl *Realm) Eval(name, source string) (Value, error) {
 	if !rl.noEval {
 		return rl.result(rl.compile(name, source, q.MJS_EVAL_TYPE_GLOBAL))
 	}
+	_, v, err := rl.EvalClassic(name, source)
+	return v, err
+}
+
+// EvalClassic distinguishes a parse failure from an exception while running.
+func (rl *Realm) EvalClassic(name, source string) (parsed bool, value Value, err error) {
 	f := rl.compile(name, source, q.MJS_EVAL_TYPE_GLOBAL|q.MJS_EVAL_FLAG_COMPILE_ONLY)
 	if f.Ftag == q.EJS_TAG_EXCEPTION {
-		return Value{}, rl.exception()
+		return false, Value{}, rl.exception()
 	}
-	return rl.result(q.XJS_EvalFunction(rl.r.tls, rl.ctx, f)) // takes f
+	v, err := rl.result(q.XJS_EvalFunction(rl.r.tls, rl.ctx, f))
+	return true, v, err // takes f
 }
 
 // ForbidEval makes eval() and new Function() throw, for a content security
