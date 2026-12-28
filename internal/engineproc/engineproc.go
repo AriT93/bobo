@@ -435,3 +435,15 @@ func (e *Engine) ImportLogin(ctx context.Context, login ipc.Login) (ipc.LoginRes
 	_, err = e.conn.Call(ctx, ipc.ImportLogin, nil, bytes.NewReader(data), &result)
 	return result, e.failure(err)
 }
+
+// Child returns the lifetime ID of the current document of a child frame.
+func (p *Page) Child(ctx context.Context, document uint64, index int) (id uint64, err error) {
+	_, err = p.e.conn.Call(ctx, ipc.PageChild, ipc.Child{Page: p.id, Document: document, Index: index}, nil, &id)
+	return id, p.e.failure(err)
+}
+
+func (p *Page) Cookies(ctx context.Context, a ipc.Cookies) (result ipc.CookieResult, err error) {
+	a.Page = p.id
+	_, err = p.e.conn.Call(ctx, ipc.PageCookies, a, nil, &result)
+	return result, p.e.failure(err)
+}
