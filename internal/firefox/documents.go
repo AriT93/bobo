@@ -52,7 +52,7 @@ func (t *tab) convert(ctx context.Context, p *engine.Page) (*engine.Page, error)
 		return p, nil
 	}
 	kind := documentKind(n)
-	mime := header(n, "Content-Type")
+	mime := header(n.Response.Headers, "Content-Type")
 	data, err := t.GetData(ctx, bidi.DataRequest{Request: n.Request.Request, Collector: t.collector, DataType: "response", Disown: true})
 	var body []byte
 	if err == nil {

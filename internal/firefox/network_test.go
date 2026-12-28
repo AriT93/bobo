@@ -87,6 +87,43 @@ func TestLocalAccess(t *testing.T) {
 	}
 }
 
+// The first requests of a page can overtake the event that commits it.
+func TestRequestBeforeCommit(t *testing.T) {
+	const local, lan, public = "http://127.0.0.1:8000", "http://192.168.1.2", "http://public.example"
+	for _, tc := range []struct {
+		old, pending, referrer, dest string
+		blocked                      bool
+	}{
+		{"", local, local + "/", local, false},
+		{public, local, local + "/", local, false},
+		{"", lan, lan + "/", lan, false},
+		{"", lan, lan + "/", local, true},
+		{"", local, "", local, true},
+		{public, local, public + "/", local, true},
+		{public, local, "", local, true},
+		{local, public, public + "/", local, true},
+		{public, public, local + "/", local, true},
+	} {
+		h := &host{tabs: map[string]*tab{}, frames: map[string]*frame{}}
+		page := &tab{id: "page", group: &group{host: h, reported: map[string]bool{}}}
+		doc := document{origin: tc.old, committed: tc.old != "", pending: tc.pending + "/"}
+		page.document = doc
+		h.tabs[page.id] = page
+		h.frames["frame"] = &frame{parent: page.id, document: doc}
+		h.frames["inner"] = &frame{parent: page.id}
+		req := bidi.Request{URL: tc.dest + "/x"}
+		if tc.referrer != "" {
+			req.Headers = []bidi.Header{{Name: "Referer", Value: bidi.Text(tc.referrer)}}
+		}
+		for id, destination := range map[string]string{"page": "script", "frame": "script", "inner": "iframe"} {
+			req.Destination = destination
+			if got := page.block(bidi.NetworkEvent{Context: id, Request: req}, false); got != tc.blocked {
+				t.Errorf("%s: %q to %q, referrer %q, request to %s: blocked=%v", id, tc.old, tc.pending, tc.referrer, tc.dest, got)
+			}
+		}
+	}
+}
+
 func TestTypedRedirect(t *testing.T) {
 	const lan = "http://192.168.1.2"
 	const loop = "http://127.0.0.1"

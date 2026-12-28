@@ -59,7 +59,7 @@ func (h *host) network(method string, n bidi.NetworkEvent) {
 			if main {
 				t.response = n
 				if kind := documentKind(n); kind != docs.HTML {
-					if length, _ := strconv.ParseInt(header(n, "Content-Length"), 10, 64); length > docs.MaxSize(kind) {
+					if length, _ := strconv.ParseInt(header(n.Response.Headers, "Content-Length"), 10, 64); length > docs.MaxSize(kind) {
 						t.failure = pagedoc.TooLarge(kind)
 						t.loading = false
 						t.signal()
@@ -92,8 +92,8 @@ func (h *host) network(method string, n bidi.NetworkEvent) {
 
 func redirect(status int) bool { return status >= 300 && status < 400 && status != 304 }
 
-func header(n bidi.NetworkEvent, key string) string {
-	for _, h := range n.Response.Headers {
+func header(list []bidi.Header, key string) string {
+	for _, h := range list {
 		if strings.EqualFold(h.Name, key) {
 			v, _ := h.Value.Bytes()
 			return string(v)
@@ -103,7 +103,7 @@ func header(n bidi.NetworkEvent, key string) string {
 }
 
 func documentKind(n bidi.NetworkEvent) docs.Kind {
-	kind := docs.Detect(n.Request.URL, header(n, "Content-Type"))
+	kind := docs.Detect(n.Request.URL, header(n.Response.Headers, "Content-Type"))
 	if ext := docs.ByExtension(n.Request.URL); ext == docs.PDF || ext == docs.EPUB {
 		return ext
 	}
@@ -187,12 +187,23 @@ func (t *tab) frameAuthority(f *frame) fetch.AddressSpace {
 	return parent
 }
 
+// The requests of a new document can arrive before Firefox reports its commit.
+// The referrer names the document that made a request, and a script cannot set
+// it to another origin. So only it can show that the new document is asking.
+func (d *document) arrived(n bidi.NetworkEvent) bool {
+	origin := engine.Origin(d.pending)
+	return origin != "" && origin == engine.Origin(header(n.Request.Headers, "Referer"))
+}
+
 // BiDi tells us where a navigation is going, not which frame started it.
 // Firefox 162 lets a frame of another origin navigate the top only after a
 // click in that frame, so the top document decides. Older ones tie that to
 // other settings or lack it. There all documents in the tab must allow it.
 func (t *tab) initiator(n bidi.NetworkEvent, main bool) (string, fetch.AddressSpace) {
 	if n.Context == t.id {
+		if !main && t.arrived(n) {
+			return engine.Origin(t.pending), t.access(t.pending)
+		}
 		space := t.authority(t.document)
 		if main {
 			space = t.access(t.origin)
@@ -214,9 +225,15 @@ func (t *tab) initiator(n bidi.NetworkEvent, main bool) (string, fetch.AddressSp
 		return "", fetch.AddressUnknown
 	}
 	if n.Request.Destination != "iframe" && n.Request.Destination != "frame" {
+		if f.arrived(n) {
+			return engine.Origin(f.pending), t.access(f.pending)
+		}
 		return f.origin, t.frameAuthority(f)
 	}
 	parent, space := t.document, t.authority(t.document)
+	if parent.arrived(n) {
+		parent.origin, space = engine.Origin(parent.pending), t.access(parent.pending)
+	}
 	if p := t.host.frames[f.parent]; p != nil {
 		parent, space = p.document, t.frameAuthority(p)
 	}
