@@ -1233,33 +1233,10 @@ html/semantics/forms/the-input-element/email-value-idn.html: IDN domains in mult
 html/semantics/forms/the-input-element/email.html: When the multiple attribute is removed, the user agent must run the value sanitization algorithm
 html/semantics/forms/the-input-element/email.html: When the multiple attribute is set, the user agent must run the value sanitization algorithm
 html/semantics/forms/the-input-element/email.html: run the value sanitization algorithm after setting a new value
-html/semantics/forms/the-input-element/files.html: files for input type=button
-html/semantics/forms/the-input-element/files.html: files for input type=checkbox
-html/semantics/forms/the-input-element/files.html: files for input type=color
-html/semantics/forms/the-input-element/files.html: files for input type=date
-html/semantics/forms/the-input-element/files.html: files for input type=datetime-local
-html/semantics/forms/the-input-element/files.html: files for input type=email
-html/semantics/forms/the-input-element/files.html: files for input type=file
-html/semantics/forms/the-input-element/files.html: files for input type=hidden
-html/semantics/forms/the-input-element/files.html: files for input type=image
-html/semantics/forms/the-input-element/files.html: files for input type=month
-html/semantics/forms/the-input-element/files.html: files for input type=number
-html/semantics/forms/the-input-element/files.html: files for input type=password
-html/semantics/forms/the-input-element/files.html: files for input type=radio
-html/semantics/forms/the-input-element/files.html: files for input type=range
-html/semantics/forms/the-input-element/files.html: files for input type=reset
-html/semantics/forms/the-input-element/files.html: files for input type=search
-html/semantics/forms/the-input-element/files.html: files for input type=submit
-html/semantics/forms/the-input-element/files.html: files for input type=tel
-html/semantics/forms/the-input-element/files.html: files for input type=text
-html/semantics/forms/the-input-element/files.html: files for input type=time
-html/semantics/forms/the-input-element/files.html: files for input type=url
-html/semantics/forms/the-input-element/files.html: files for input type=week
 html/semantics/forms/the-input-element/files.html: setting <input type=file>.files
 html/semantics/forms/the-input-element/files.html: setting <input type=file>.files from DataTransfer
 html/semantics/forms/the-input-element/hidden-charset-case-sensitive.html
 html/semantics/forms/the-input-element/hidden-charset-case-sensitive.html: keyword _charset_
-html/semantics/forms/the-input-element/hidden.html: files attribute must return null for hidden
 html/semantics/forms/the-input-element/image-click-form-data.html
 html/semantics/forms/the-input-element/image-click-form-data.html: Image submit button should not add extra form data if 'value' attribute is present with non-empty value
 html/semantics/forms/the-input-element/image-width-height.html
@@ -1567,8 +1544,6 @@ html/semantics/forms/the-input-element/show-picker-user-gesture.html: input[type
 html/semantics/forms/the-input-element/show-picker-user-gesture.html: input[type=week] showPicker() consumes user activation
 html/semantics/forms/the-input-element/show-picker-user-gesture.html: input[type=week] showPicker() does not throw when user activation is active
 html/semantics/forms/the-input-element/show-picker-user-gesture.html: input[type=week] showPicker() requires a user gesture
-html/semantics/forms/the-input-element/text.html: files attribute must return null for search
-html/semantics/forms/the-input-element/text.html: files attribute must return null for text
 html/semantics/forms/the-input-element/type-change-in-keypress-listener.html
 html/semantics/forms/the-input-element/type-change-in-keypress-listener.html: characters are not dropped when type changes to password during keypress
 html/semantics/forms/the-input-element/type-change-state.html: change state from color to button

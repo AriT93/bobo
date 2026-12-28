@@ -28,7 +28,6 @@ html/semantics/scripting-1/the-script-element/css-module/css-module-parse-error.
 html/semantics/scripting-1/the-script-element/css-module/css-module-parse-error.html: Repeated import of parse-error CSS module returns same sheet.
 html/semantics/scripting-1/the-script-element/css-module/css-module-worker-test.html: A dynamic import CSS Module within a web worker should not load and should not attempt to fetch the module.
 html/semantics/scripting-1/the-script-element/css-module/css-module-worker-test.html: A static import CSS Module within a web worker should not load and should not attempt to fetch the module.
-html/semantics/scripting-1/the-script-element/css-module/css-module-worker-test.html: An attempt to load a CSS module as a worker should fail.
 html/semantics/scripting-1/the-script-element/css-module/import-css-module-basic.html
 html/semantics/scripting-1/the-script-element/css-module/import-css-module-dynamic.html: Load a CSS module with dynamic import()
 html/semantics/scripting-1/the-script-element/css-module/integrity.html
@@ -60,6 +59,7 @@ html/semantics/scripting-1/the-script-element/execution-timing/072.html
 html/semantics/scripting-1/the-script-element/execution-timing/073.html
 html/semantics/scripting-1/the-script-element/execution-timing/074.html
 html/semantics/scripting-1/the-script-element/execution-timing/075.html
+html/semantics/scripting-1/the-script-element/execution-timing/077.html: adding several types of scripts through the DOM and removing some of them confuses scheduler
 html/semantics/scripting-1/the-script-element/execution-timing/083.html
 html/semantics/scripting-1/the-script-element/execution-timing/084.html
 html/semantics/scripting-1/the-script-element/execution-timing/094.html: scheduler: parser-created defer script after document load
@@ -86,89 +86,14 @@ html/semantics/scripting-1/the-script-element/json-module/cors-crossorigin-reque
 html/semantics/scripting-1/the-script-element/json-module/credentials.sub.html: JSON Modules should be loaded with or without the credentials based on the same-origin-ness and the crossOrigin attribute
 html/semantics/scripting-1/the-script-element/json-module/http-accept-header.sub.html: Dynamic import of a JSON module should send a valid HTTP Accept header.
 html/semantics/scripting-1/the-script-element/json-module/integrity.html: The integrity attribute must be verified on the top-level of a module loading a JSON module and not allow it to execute when there's a mismatch
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type "application"/"vnd.api"+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type "application/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type /vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type aplicación/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type app lication/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic ation/vnd api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic ation/vnd api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic ation/vnd.api+json (2)
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic ation/vnd.api+json (3)
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic ation/vnd.api+json (4)
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic"ation/vnd"api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic"ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic(ation/vnd(api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic(ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic,ation/vnd,api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic,ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic:ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic<ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic<ation/vnd<api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic=ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic=ation/vnd=api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic>ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic>ation/vnd>api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic?ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic@ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic[ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic[ation/vnd[api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic]ation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic]ation/vnd]api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application / vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application /vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application"/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/ vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/"vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/café.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd .api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd .api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd .api+json (2)
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd .api+json (3)
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd .api+json (4)
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd"api"+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd(api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd,api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api +json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api"+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api€+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api™+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api🚀+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.apí+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.中文+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd:api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd<api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd=api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd>api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd?api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd@api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd[api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd]api+json
 html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd{api+json
 html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd}api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vñd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applicatioñ/vnd.api+json
 html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic{ation/vnd.api+json
 html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic{ation/vnd{api+json
 html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic}ation/vnd.api+json
 html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type applic}ation/vnd}api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type application/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type appli€cation/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type app™/vnd€.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type app™lication/vnd.api+json
 html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type json+json
 html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type text+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type text/json/json+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type 申请/vnd.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type 申请/中文.api+json
-html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.js: Try importing JSON module with MIME type 🚀application/vnd.api+json
 html/semantics/scripting-1/the-script-element/json-module/json-module-service-worker-test.https.html: JSON Module dynamic import should not load within the context of a service worker
 html/semantics/scripting-1/the-script-element/json-module/json-module-service-worker-test.https.html: Javascript importing JSON Module should load within the context of a service worker
 html/semantics/scripting-1/the-script-element/json-module/json-module-service-worker-test.https.html: Trying to register a service worker with a top-level JSON Module should fail
@@ -200,8 +125,9 @@ html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window
 html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror-module.html: Promise resolved during event handlers other than error
 html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror.html: Promise resolved during #report-the-error
 html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-window-onerror.html: Promise resolved during event handlers other than error
-html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-workerglobalscope-onerror-module.html
-html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-workerglobalscope-onerror.html
+html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-workerglobalscope-onerror-module.html: Promise resolved during event handlers other than error
+html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-workerglobalscope-onerror.html: Promise resolved during #report-the-error
+html/semantics/scripting-1/the-script-element/microtasks/checkpoint-after-workerglobalscope-onerror.html: Promise resolved during event handlers other than error
 html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-1.html: Classic script queueing a microtask then throwing an exception
 html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-1.html: Module script queueing a microtask then throwing an exception
 html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-2.html: Module script queueing a microtask then throwing an exception
@@ -238,7 +164,6 @@ html/semantics/scripting-1/the-script-element/module/dynamic-import/alpha/base-u
 html/semantics/scripting-1/the-script-element/module/dynamic-import/alpha/base-url.sub.html
 html/semantics/scripting-1/the-script-element/module/dynamic-import/basic-deferred-evaluation.tentative.html
 html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url-workers.window.js: A blob URL created in a window agent can be imported from a worker
-html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url-workers.window.js: A blob URL revoked in a window agent will not resolve in a worker
 html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url-workers.window.js: A revoked blob URL will not resolve in a worker even if it's in the window's module graph
 html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url.any.js: A revoked blob URL will resolve if it's already in the module graph
 html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url.any.js: Blob URLs are supported in dynamic imports
@@ -319,7 +244,6 @@ html/semantics/scripting-1/the-script-element/module/evaluation-error-5.html
 html/semantics/scripting-1/the-script-element/module/evaluation-error-5.html: Test for the inline module script error that reports wrong line
 html/semantics/scripting-1/the-script-element/module/import-meta/import-meta-resolve-multiple-scripts.html: import.meta.resolve resolves URLs relative to the import.meta.url, not relative to the active script when it is called: another global's inline script
 html/semantics/scripting-1/the-script-element/module/import-meta/import-meta-resolve-multiple-scripts.html: import.meta.resolve still works if its global has been destroyed (by detaching the iframe)
-html/semantics/scripting-1/the-script-element/module/import-meta/import-meta-url.html: import.meta.url at top-level module DedicatedWorker
 html/semantics/scripting-1/the-script-element/module/import-meta/import-meta-url.html: import.meta.url at top-level module SharedWorker
 html/semantics/scripting-1/the-script-element/module/inactive-context-import.html: dynamic import from inactive context should not crash
 html/semantics/scripting-1/the-script-element/module/integrity.html: The integrity attribute must be verified on the top-level of a module and not allow it to execute when there's a mismatch

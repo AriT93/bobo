@@ -100,6 +100,19 @@ eq(await thrown(() => new XMLHttpRequestUpload), "TypeError")
 `)
 }
 
+func TestXHRChangeTimeout(t *testing.T) {
+	const url = "https://a.test/dir/slow"
+	h := &host{wait: map[string]chan struct{}{url: make(chan struct{})}}
+	runScript(t, h, `
+	const x = new XMLHttpRequest
+	x.open("GET", "slow")
+	x.send()
+	x.timeout = 1
+	await new Promise(done => x.onloadend = done)
+	eq([x.readyState, x.status], [4, 0])
+	`)
+}
+
 func TestMessaging(t *testing.T) {
 	runScript(t, nil, `
 const a = {d: new Date(0), m: new Map([[1, {x: 1}]]), s: new Set([2]), r: /a/g, u: new Uint8Array([1, 2]), e: new TypeError("m")}
@@ -112,6 +125,8 @@ for (const bad of [() => 1, document.body, new WeakMap, Symbol(), new Headers]) 
 const buf = new ArrayBuffer(4)
 eq([structuredClone(buf, {transfer: [buf]}).byteLength, buf.byteLength], [4, 0])
 const ch = new MessageChannel
+eq(await thrown(() => postMessage("", "*", null)), "TypeError")
+eq(await thrown(() => postMessage("", {transfer: null})), "TypeError")
 const got = await new Promise(done => { ch.port2.onmessage = e => done([e.data, e.ports.length, e.isTrusted]); ch.port1.postMessage({a: 1}) })
 eq(got, [{a: 1}, 0, true])
 const m = await new Promise(done => { addEventListener("message", e => done([e.data, e.origin, e.source === window]), {once: true}); postMessage("hi", "*") })

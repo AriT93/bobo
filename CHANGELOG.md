@@ -53,6 +53,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Apply changes to XMLHttpRequest timeouts during a request and queue image
+  errors for empty sources so following scripts can catch them (#218)
+
+- Reject null transfer lists in window messages and hide responseXML in workers (#218)
+
 - `-do waitnav` no longer times out when the page goes on right after it was captured, such as after a fast sign-in approval
 - Content that loads on scrolling is no longer missed when a page renders slowly
 

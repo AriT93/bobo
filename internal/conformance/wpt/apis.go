@@ -134,6 +134,12 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 		a.set("content-type", q.Get("type"))
 		a.set("x-request-method", method)
 		a.body = []byte(q.Get("content"))
+	case "requri.py":
+		a.set("content-type", "text/plain")
+		a.body = []byte(u.RequestURI())
+		if q.Has("full") {
+			a.body = []byte(u.String())
+		}
 	case "inspect-headers.py":
 		a.set("content-type", "text/plain")
 		if q.Has("cors") {
@@ -145,6 +151,10 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 			}
 		}
 		name, value := strings.ToLower(q.Get("filter_name")), q.Get("filter_value")
+		if value == "" && (name == "referer" || name == "origin") && in.Get(name) != "" {
+			a.body = []byte(http.CanonicalHeaderKey(name) + ": " + in.Get(name) + "\n")
+			break
+		}
 		for _, v := range r.Header {
 			if value != "" && v[1] == value {
 				a.body = append(a.body, v[0]+","...)
@@ -172,6 +182,11 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 		a.set("content-type", "text/plain")
 		a.body = []byte("TEST_DELAY")
 	case "trickle.py":
+		// The handler waits before sending headers, even for the first chunk.
+		if !q.Has("ms") {
+			q.Set("ms", "500")
+		}
+		pause("ms")
 		count, _ := strconv.Atoi(orElse(q.Get("count"), "50"))
 		if !q.Has("notype") {
 			a.set("content-type", "text/plain")

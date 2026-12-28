@@ -480,10 +480,19 @@ func (h *pageHost) run(file string) (result string, err error) {
 		return "", err
 	}
 	ended := false
+	reported := make(chan struct{})
+	budget := 30 * time.Second
+	if strings.HasSuffix(file, ".js") {
+		script := strings.Replace(file, ".any.worker.js", ".any.js", 1)
+		src, err := os.ReadFile(filepath.Join(h.dir, filepath.FromSlash(script)))
+		if err == nil && slices.Contains(meta(src, "timeout"), "long") {
+			budget = 4 * time.Minute
+		}
+	}
 	p, err := web.New(web.Options{Host: h, AllowHeavyResources: strings.HasPrefix(file, imageSuite+"/"),
 		JS: js.Options{OnPanic: func(v any, stack []byte) { h.Console("error", fmt.Sprintf("panic: %v\n%s", v, stack)) }},
 		// For a script that never ends. Other agents may be slow, so it is long.
-		Loop:   js.LoopOptions{TaskLimit: 2 * time.Minute, ChildHorizon: 30 * time.Second},
+		Loop:   js.LoopOptions{TaskLimit: 2 * time.Minute, ChildHorizon: budget},
 		Layout: web.Rendered(layout.Options{Width: 800, Height: 600, Measurer: ahem{layout.NewMeasurer()}}),
 		Setup: func(p *web.Page) error {
 			rl := p.Realm
@@ -492,6 +501,7 @@ func (h *pageHost) run(file string) (result string, err error) {
 					return js.Undefined, nil
 				}
 				ended = true
+				close(reported)
 				result, err = rl.ToString(c.Arg(0))
 				return js.Undefined, err
 			})
@@ -545,14 +555,15 @@ func (h *pageHost) run(file string) (result string, err error) {
 	// The harness does not give up by itself. It hears when a page waits for
 	// nothing that can still come, or polls for something that does not. Slow
 	// pages take a second or two here, but over ten on a busy CI machine.
-	budget := 30 * time.Second
-	if strings.HasPrefix(file, "IndexedDB/") && strings.HasSuffix(file, ".js") {
-		src, err := os.ReadFile(filepath.Join(h.dir, filepath.FromSlash(file)))
-		if err == nil && slices.Contains(meta(src, "timeout"), "long") {
-			budget = time.Minute
+	wait, stop := context.WithTimeout(ctx, budget)
+	// Long workers can have quiet gaps between batches of asynchronous work.
+	// Wait for the harness itself before treating an idle loop as completion.
+	if h.workerFile != "" && budget > 30*time.Second {
+		select {
+		case <-reported:
+		case <-wait.Done():
 		}
 	}
-	wait, stop := context.WithTimeout(ctx, budget)
 	p.Loop.WaitSettled(wait, 0, 5*time.Second)
 	stop()
 	// Wait as long as the server of an API test is still heard.

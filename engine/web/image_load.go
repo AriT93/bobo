@@ -121,13 +121,19 @@ func (l *imageLoad) selectSource() {
 	n, w := l.n, l.n.w
 	c := selectImage(n.n, w.view().Environment())
 	if c.src == "" {
-		if !n.n.HasAttributeNS("", "src") && !n.n.HasAttributeNS("", "srcset") {
+		if !n.n.HasAttributeNS("", "src") && n.attr("srcset") == "" {
 			n.image = nil
 			l.stop()
 			w.imageChanged()
 			return
 		}
-		l.finish(0, 0)
+		// Give following scripts a chance to install the error handler.
+		w.post(func() error {
+			if w.images.pending[n] == l {
+				l.finish(0, 0)
+			}
+			return nil
+		})
 		return
 	}
 	u, err := w.resolve(n.n.Document(), c.src)

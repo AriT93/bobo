@@ -281,8 +281,6 @@ html/semantics/embedded-content/the-img-element/naturalWidth-naturalHeight-width
 html/semantics/embedded-content/the-img-element/naturalWidth-naturalHeight-width-height.html: raster image with width/height attributes (with srcset/1x)
 html/semantics/embedded-content/the-img-element/naturalWidth-naturalHeight-width-height.html: raster image with width/height attributes (with srcset/2x)
 html/semantics/embedded-content/the-img-element/not-rendered-dimension-getter.html: Image intrinsic dimensions are returned if the image isn't rendered
-html/semantics/embedded-content/the-img-element/null-image-source.html
-html/semantics/embedded-content/the-img-element/null-image-source.html: img with empty src
 html/semantics/embedded-content/the-img-element/relevant-mutations-lazy.html: loading attribute changes to LAZY
 html/semantics/embedded-content/the-img-element/relevant-mutations-lazy.html: loading attribute state changes
 html/semantics/embedded-content/the-img-element/relevant-mutations.html: class on previous sibling source set
@@ -540,7 +538,6 @@ html/semantics/embedded-content/the-img-element/srcset/select-an-image-source-zo
 html/semantics/embedded-content/the-img-element/srcset/select-an-image-source.html: "data:,a 1w 1h, data:,b 1w 2h"
 html/semantics/embedded-content/the-img-element/srcset/select-an-image-source.html: "data:,a 1w 1h, data:,b 1w"
 html/semantics/embedded-content/the-img-element/srcset/select-an-image-source.html: "data:,a 1w 2h, data:,b 1w 1h"
-html/semantics/embedded-content/the-img-element/srcset/select-an-image-source.html: empty srcset without src selects null and sets currentSrc to empty string
 html/semantics/embedded-content/the-img-element/srcset/select-an-image-source.html: sole 0x descriptor is selected as last candidate when below devicePixelRatio
 html/semantics/embedded-content/the-img-element/srcset/select-an-image-source.html: w descriptors with sizes=0px (wider first): both normalize to Infinity and earliest wins deduplication
 html/semantics/embedded-content/the-img-element/srcset/srcset-w-reselect-on-resize.html

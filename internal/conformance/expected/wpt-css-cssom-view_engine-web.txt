@@ -337,7 +337,6 @@ css/cssom-view/mouseEvent-offsetXY-svg.html: tspan offsetX/Y is relative to the 
 css/cssom-view/mouseEvent.html: MouseEvent's pageX and pageY attributes should be the sum of the scroll offset and clientX/clientY
 css/cssom-view/mouseEvent.html: MouseEvent's x and y must be equal to clientX and clientY.
 css/cssom-view/negativeMargins.html: cssom-view - elementFromPoint and elementsFromPoint dealing with negative margins 1
-css/cssom-view/offsetParent-fixed.html: If the containing block for a fixed positioned element is the nearest ancestor box, the offsetParent should be the nearest ancestor box.
 css/cssom-view/offsetParent_element_test.html: Valid the algorithm rule of offsetParent check step 2
 css/cssom-view/offsetTop-offsetLeft-with-zoom.html: Verifies that offsetTop and offsetLeft find the right OffsetParent and return values excluding the target zoom
 css/cssom-view/offsetTopLeft-border-box.html
