@@ -13,6 +13,13 @@ depends:
   - bobo = ${VERSION}-1
 
 contents:
+  # The package owns this directory, so removing the package removes it.
+  - dst: /usr/share/doc/bobo-engine
+    type: dir
+    file_info:
+      mode: 0755
+      owner: root
+      group: root
   - src: ${STAGE}/usr/bin/bobo-engine
     dst: /usr/bin/bobo-engine
     expand: true

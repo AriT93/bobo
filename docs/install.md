@@ -5,7 +5,8 @@ Install bobo and bobo-engine from the same release. The helper is optional
 and bobo checks its version at startup.
 
 On Debian or Ubuntu, install both packages together. Use the same command
-with the new files for an upgrade.
+with the new files for an upgrade. If you upgrade only bobo, apt removes
+bobo-engine, because the versions must match. dnf refuses such an upgrade.
 
 ```sh
 sudo apt install ./bobo_VERSION_amd64.deb ./bobo-engine_VERSION_amd64.deb
