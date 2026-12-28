@@ -53,8 +53,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- Preserve JSON-LD data scripts in captured pages so reader extraction can use
-  article metadata (#218)
+- Pages in the bobo engine keep their article data (JSON-LD), which the reader uses (#218)
+- The bobo engine applies a changed XMLHttpRequest timeout to a running request, and reports an empty image source after the scripts that follow it (#218)
+- The bobo engine reports invalid characters in XML pages, and rejects `null` as the transfer list of a window message (#218)
 - `-do waitnav` no longer times out when the page goes on right after it was captured, such as after a fast sign-in approval
 - Content that loads on scrolling is no longer missed when a page renders slowly
 

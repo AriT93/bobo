@@ -255,6 +255,44 @@ func TestRangesUnderMutation(t *testing.T) {
 	check(txt, 0, txt, 0)
 }
 
+func TestIteratorRejectsRemovedReference(t *testing.T) {
+	root := add(t, NewDocument(), "r")
+	a, b := add(t, root, "a"), add(t, root, "b")
+	it := NewNodeIterator(root, ShowAll, func(n *Node) FilterResult {
+		if n == b && n.Parent != nil && n.HasAttributeNS("", "remove") {
+			n.Remove()
+			return Reject
+		}
+		return Accept
+	})
+	it.NextNode()
+	it.NextNode()
+	it.NextNode()
+	b.SetAttribute("remove", "")
+	if got := it.PreviousNode(); got != a {
+		t.Fatal(got)
+	}
+}
+
+func TestIteratorAcceptsRemovedCandidate(t *testing.T) {
+	root := add(t, NewDocument(), "r")
+	a, b := add(t, root, "a"), add(t, root, "b")
+	it := NewNodeIterator(root, ShowAll, func(n *Node) FilterResult {
+		if n == b {
+			n.Remove()
+		}
+		return Accept
+	})
+	it.NextNode()
+	it.NextNode()
+	if got := it.NextNode(); got != b {
+		t.Fatal(got)
+	}
+	if got := it.PreviousNode(); got != a {
+		t.Fatal(got)
+	}
+}
+
 func TestNodeIteratorUnderRemoval(t *testing.T) {
 	doc := NewDocument()
 	root := add(t, doc, "r")

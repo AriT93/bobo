@@ -45,6 +45,19 @@ func TestImageLoads(t *testing.T) {
 	}
 }
 
+func TestEmptyImageError(t *testing.T) {
+	h := &host{}
+	o := laidOut
+	o.heavy = true
+	open(t, h, `<img id=i src=""><img srcset="" onerror="log('srcset')"><script>
+		i.onerror = () => log("error")
+		Promise.resolve().then(() => log("microtask"))
+	</script>`, o).settle()
+	if got := h.take(); got != "microtask\nerror" {
+		t.Error(got)
+	}
+}
+
 func TestImageCancellation(t *testing.T) {
 	h := &host{files: map[string]string{imageBase + "last": imageFile(t)}, wait: map[string]chan struct{}{imageBase + "slow": make(chan struct{})}}
 	p := open(t, h, `<img id=i src=slow onload="log('loaded')" onerror="log('error')"><script>i.decode().catch(e=>log(e.name))</script>`, options_{heavy: true})

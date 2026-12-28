@@ -31,6 +31,14 @@
 		s.abort = null
 		if (s.timer !== null) P.clearTimeout(s.timer), s.timer = null
 	}
+	// Changing timeout moves the deadline relative to send(), not the setter.
+	const arm = (xhr, s) => {
+		if (s.timer !== null) P.clearTimeout(s.timer), s.timer = null
+		if (!s.timeout) return
+		const turn = s.turn
+		const delay = Math.max(0, s.start + s.timeout - n.now())
+		s.timer = P.setTimeout(() => { if (s.turn === turn) fail(xhr, s, "timeout") }, delay)
+	}
 	const mimeType = s => s.override ?? (s.head && http.getValue(s.head, "content-type")) ?? "text/xml"
 	const essence = type => type.split(";")[0].trim().toLowerCase()
 	const charset = type => /;\s*charset\s*=\s*"?([^";\s]+)/i.exec(type)?.[1]
@@ -215,6 +223,7 @@
 			const s = of(requests, this)
 			if (!worker && !s.async) throw dom("InvalidAccessError", "a synchronous request has no timeout")
 			s.timeout = v >>> 0
+			if (s.sent && s.async) arm(this, s)
 		}
 		get withCredentials() { return of(requests, this).credentials }
 		set withCredentials(v) {
@@ -241,11 +250,12 @@
 			reset(s)
 			const turn = ++s.turn
 			if (!s.async) return performSync(this, s, request, data)
+			s.start = n.now()
 			blob.progress(this, "loadstart")
 			if (s.turn !== turn) return
 			if (!s.uploaded && s.listening) blob.progress(s.upload, "loadstart", 0, data.length)
 			if (s.turn !== turn) return
-			if (s.timeout) s.timer = P.setTimeout(() => { if (s.turn === turn) fail(this, s, "timeout") }, s.timeout)
+			arm(this, s)
 			perform(this, s, request, data)
 		}
 		abort() {
@@ -314,6 +324,7 @@
 			return s.value
 		}
 	}
+	if (worker) delete XMLHttpRequest.prototype.responseXML
 	for (const [name, value] of [["UNSENT", 0], ["OPENED", 1], ["HEADERS_RECEIVED", 2], ["LOADING", 3], ["DONE", 4]])
 		for (const o of [XMLHttpRequest, XMLHttpRequest.prototype]) Object.defineProperty(o, name, {value, enumerable: true})
 	P.handlers(XMLHttpRequestEventTarget, "loadstart", "progress", "abort", "error", "load", "timeout", "loadend")

@@ -11,3 +11,11 @@ IndexedDB/idbfactory-origin-isolation.html
 
 # The same head script races document.body in the broker, at the assertion.
 IndexedDB/idbfactory-origin-isolation.html: Test to make sure that origins have separate locking schemes
+
+# The harness can finish before the error from the worker's message handler
+# reaches the window. With the error first it reports an unhandled exception.
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html
+
+# The two asynchronously fetched data scripts can complete in either order.
+# The page expects the first one inserted to execute first.
+html/semantics/scripting-1/the-script-element/execution-timing/077.html: adding several types of scripts through the DOM and removing some of them confuses scheduler

@@ -160,6 +160,7 @@ const maxRestart = 64 << 10
 // tentative the bytes are kept, to read them again.
 type decoding struct {
 	enc  *encoding.Decoder
+	err  error
 	keep bool
 	raw  []byte
 }
@@ -167,7 +168,7 @@ type decoding struct {
 // sniffed starts to decode. A document of a window can change its mind.
 func (l *docLoader) sniffed(s encoding.Sniffed, markup bool) {
 	l.d.n.Info.Encoding = s.Encoding.Name()
-	l.dec = decoding{enc: s.Encoding.NewDecoder(encoding.DecoderOptions{}),
+	l.dec = decoding{enc: s.Encoding.NewDecoder(encoding.DecoderOptions{Fatal: l.d.n.Info.XML}),
 		keep: markup && l.p != nil && l.d.inWindow() && s.Confidence == encoding.Tentative}
 	if l.dec.keep {
 		l.p.SetCharset(s, l.changeEncoding)
@@ -182,7 +183,11 @@ func (l *docLoader) decode(data []byte, last bool) string {
 			l.dec.raw = append(l.dec.raw, data...)
 		}
 	}
-	out, _ := l.dec.enc.Decode(nil, data, !last)
+	if l.dec.err != nil {
+		return ""
+	}
+	out, err := l.dec.enc.Decode(nil, data, !last)
+	l.dec.err = err
 	return string(out)
 }
 
@@ -475,6 +480,11 @@ func (l *docLoader) parseXML() error {
 	w := l.w
 	src := strings.Join(l.input, "")
 	l.input = nil
+	if l.dec.err != nil {
+		w.xmlError(l.d.n, malformed("invalid character encoding"))
+		l.stage = deferring
+		return nil
+	}
 	_, err := l.parse(func() (html.Status, error) { return html.Done, w.parseXML(l.d.n, src) })
 	if err != nil {
 		w.report(err)

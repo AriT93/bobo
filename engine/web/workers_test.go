@@ -31,7 +31,7 @@ func (p *page) waitForLogs(n int) string {
 func TestWorkers(t *testing.T) {
 	h := &host{files: map[string]string{
 		"https://a.test/dir/classic.js": `importScripts("more.js")
-			onmessage=e=>postMessage([self===globalThis, name, typeof document, typeof Window, typeof navigator.serviceWorker, answer + e.data])`,
+			onmessage=e=>postMessage([self===globalThis, name, typeof document, typeof Window, typeof navigator.serviceWorker, "responseXML" in XMLHttpRequest.prototype, answer + e.data])`,
 		"https://a.test/dir/more.js":   "var answer=40",
 		"https://a.test/dir/module.js": `import {n} from "./dep.js"; postMessage(n)`,
 		"https://a.test/dir/dep.js":    "export const n=42",
@@ -46,7 +46,7 @@ func TestWorkers(t *testing.T) {
 	c.onmessage=e=>log(e.data)
 	</script>`, options_{}).settle()
 	logs := p.waitForLogs(3)
-	if !strings.Contains(logs, "true,test,undefined,undefined,undefined,42") || !strings.Contains(logs, "43") || !strings.Contains(logs, "\n42") && !strings.HasPrefix(logs, "42") {
+	if !strings.Contains(logs, "true,test,undefined,undefined,undefined,false,42") || !strings.Contains(logs, "43") || !strings.Contains(logs, "\n42") && !strings.HasPrefix(logs, "42") {
 		t.Fatal(logs)
 	}
 }

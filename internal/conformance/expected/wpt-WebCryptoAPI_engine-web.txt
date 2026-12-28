@@ -482,7 +482,6 @@ WebCryptoAPI/derive_bits_keys/hkdf.https.any.js: Derived key of type name: AES-K
 WebCryptoAPI/derive_bits_keys/hkdf.https.any.js: Derived key of type name: AES-KW length: 256 using short derivedKey, normal salt, SHA-512, with normal info
 WebCryptoAPI/derive_bits_keys/hkdf.https.any.js: Derived key of type name: AES-KW length: 256 using short derivedKey, normal salt, SHA-512, with normal info with missing deriveKey usage
 WebCryptoAPI/derive_bits_keys/hkdf.https.any.js: Derived key of type name: AES-KW length: 256 using short derivedKey, normal salt, SHA-512, with normal info with wrong (ECDH) key
-WebCryptoAPI/derive_bits_keys/pbkdf2.https.any.js
 WebCryptoAPI/derive_bits_keys/pbkdf2.https.any.js: Derived key of type name: AES-KW length: 128 using empty password, empty salt, SHA-1, with 0 iterations
 WebCryptoAPI/derive_bits_keys/pbkdf2.https.any.js: Derived key of type name: AES-KW length: 128 using empty password, empty salt, SHA-1, with 1 iterations
 WebCryptoAPI/derive_bits_keys/pbkdf2.https.any.js: Derived key of type name: AES-KW length: 128 using empty password, empty salt, SHA-1, with 1 iterations with missing deriveKey usage
@@ -2712,7 +2711,6 @@ WebCryptoAPI/generateKey/failures_HMAC.https.any.js: Bad algorithm property: gen
 WebCryptoAPI/generateKey/failures_HMAC.https.any.js: Bad algorithm property: generateKey({hash: SHA-256, length: 4294967424, name: HMAC}, true, [sign])
 WebCryptoAPI/generateKey/failures_HMAC.https.any.js: Bad algorithm property: generateKey({hash: SHA-256, length: 4294967424, name: HMAC}, true, [verify, sign])
 WebCryptoAPI/generateKey/failures_HMAC.https.any.js: Bad algorithm property: generateKey({hash: SHA-256, length: 4294967424, name: HMAC}, true, [verify])
-WebCryptoAPI/generateKey/failures_RSA-OAEP.https.any.js
 WebCryptoAPI/generateKey/failures_RSA-OAEP.https.any.js: Bad algorithm property: generateKey({hash: SHA-256, modulusLength: -4294966272, name: RSA-OAEP, publicExponent: {0: 1, 1: 0, 2: 1}}, false, [])
 WebCryptoAPI/generateKey/failures_RSA-OAEP.https.any.js: Bad algorithm property: generateKey({hash: SHA-256, modulusLength: -4294966272, name: RSA-OAEP, publicExponent: {0: 1, 1: 0, 2: 1}}, false, [decrypt, encrypt])
 WebCryptoAPI/generateKey/failures_RSA-OAEP.https.any.js: Bad algorithm property: generateKey({hash: SHA-256, modulusLength: -4294966272, name: RSA-OAEP, publicExponent: {0: 1, 1: 0, 2: 1}}, false, [decrypt])
@@ -3185,7 +3183,6 @@ WebCryptoAPI/import_export/symmetric_importKey.https.any.js: Key data altered du
 WebCryptoAPI/normalize-algorithm-name.https.any.js: "H<U+212A>DF" does not match "HKDF"
 WebCryptoAPI/normalize-algorithm-name.https.any.js: "PB<U+212A>DF2" does not match "PBKDF2"
 WebCryptoAPI/normalize-algorithm-name.https.any.js: "RSASSA-P<U+212A>CS1-V1_5" does not match "RSASSA-PKCS1-V1_5"
-WebCryptoAPI/secure_context/crypto-subtle-secure-context-available.https.sub.html: Secure context worker has access to crypto.subtle
 WebCryptoAPI/serialization/aes-cbc.https.any.js: serialization test {length: 128, name: AES-CBC}
 WebCryptoAPI/serialization/aes-cbc.https.any.js: serialization test {length: 192, name: AES-CBC}
 WebCryptoAPI/serialization/aes-cbc.https.any.js: serialization test {length: 256, name: AES-CBC}

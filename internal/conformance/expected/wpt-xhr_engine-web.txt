@@ -88,7 +88,6 @@ xhr/blob-range.any.js: Blob range with no value
 xhr/blob-range.any.js: Blob range with whitespace after hyphen
 xhr/blob-range.any.js: Blob range with whitespace around equals sign
 xhr/blob-range.any.js: Blob range with whitespace before and after hyphen
-xhr/close-worker-with-xhr-in-progress.html: Terminating a worker with a XHR in progress doesn't crash
 xhr/content-type-unmodified.any.js: content-type-unmodified
 xhr/cookies.http.html
 xhr/cookies.http.html: Basic non-cross-site cookie handling in XHR
@@ -177,9 +176,6 @@ xhr/open-referer.htm: XMLHttpRequest: open() - value of Referer header
 xhr/open-url-about-blank-window.htm: XMLHttpRequest: open() resolving URLs (about:blank iframe)
 xhr/open-url-encoding.htm: lone surrogate
 xhr/open-url-encoding.htm: percent encode characters
-xhr/open-url-fragment.htm: make sure escaped # is not removed
-xhr/open-url-fragment.htm: make sure fragment is removed from URL before request
-xhr/open-url-fragment.htm: make sure fragment is removed from URL before request (with query string)
 xhr/open-url-javascript-window-2.htm
 xhr/open-url-javascript-window-2.htm: XMLHttpRequest: open() - resolving URLs (javascript: <iframe>; 2)
 xhr/open-url-javascript-window.htm
@@ -196,9 +192,6 @@ xhr/open-url-multi-window.htm
 xhr/open-url-multi-window.htm: XMLHttpRequest: open() resolving URLs (multi-Window; 1)
 xhr/open-url-redirected-sharedworker-origin.htm
 xhr/open-url-redirected-worker-origin.htm
-xhr/open-url-worker-origin.htm
-xhr/open-url-worker-simple.htm
-xhr/open-url-worker-simple.htm: XMLHttpRequest: relative URLs in worker scripts resolved by script URL
 xhr/overridemimetype-blob.html: Loading data…
 xhr/overridemimetype-blob.html: Use text/xml as fallback MIME type
 xhr/overridemimetype-blob.html: Use text/xml as fallback MIME type, 2
@@ -227,8 +220,6 @@ xhr/response-method.htm: HEAD
 xhr/response-method.htm: POST
 xhr/responseText-status.html
 xhr/responseText-status.html: XMLHttpRequest Test: responseText - status
-xhr/responseType-document-in-worker.html
-xhr/responseXML-unavailable-in-worker.html
 xhr/responseXML-xml-scripting-support-disabled.html: XMLHttpRequest responseXML, svg script, append adoptNode result
 xhr/responseXML-xml-scripting-support-disabled.html: XMLHttpRequest responseXML, svg script, append importNode result
 xhr/responseXML-xml-scripting-support-disabled.html: XMLHttpRequest responseXML, svg script, appendChild
@@ -385,7 +376,6 @@ xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (303, POST, r
 xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (307, POST, redirect.py%3Flocation%3Dcontent.py)
 xhr/send-response-event-order.htm: XMLHttpRequest: The send() method: event order when synchronous flag is unset
 xhr/send-sync-response-event-order.htm: XMLHttpRequest: The send() method: event order when synchronous flag is set
-xhr/send-timeout-events.htm: XMLHttpRequest: The send() method: timeout is not 0
 xhr/setrequestheader-bogus-name.htm: setRequestHeader should throw with header name "X-ﾃｽﾄ".
 xhr/setrequestheader-bogus-name.htm: setRequestHeader should throw with header name "ﾃｽﾄ".
 xhr/setrequestheader-bogus-value.htm: XMLHttpRequest: setRequestHeader() value argument checks 3
@@ -416,16 +406,3 @@ xhr/xmlhttprequest-sync-block-defer-scripts.html: Check that a sync XHR in a def
 xhr/xmlhttprequest-sync-default-permissions-policy.tentative.sub.html
 xhr/xmlhttprequest-sync-not-hang-scriptloader.html
 xhr/xmlhttprequest-sync-not-hang-scriptloader.html: Ensure that an async script added during a defer script that then does a sync XHR still runs
-xhr/xmlhttprequest-timeout-aborted.html
-xhr/xmlhttprequest-timeout-abortedonmain.html
-xhr/xmlhttprequest-timeout-overrides.html
-xhr/xmlhttprequest-timeout-overridesexpires.html
-xhr/xmlhttprequest-timeout-simple.html
-xhr/xmlhttprequest-timeout-synconmain.html
-xhr/xmlhttprequest-timeout-twice.html
-xhr/xmlhttprequest-timeout-worker-aborted.html
-xhr/xmlhttprequest-timeout-worker-overrides.html
-xhr/xmlhttprequest-timeout-worker-overridesexpires.html
-xhr/xmlhttprequest-timeout-worker-simple.html
-xhr/xmlhttprequest-timeout-worker-synconworker.html
-xhr/xmlhttprequest-timeout-worker-twice.html

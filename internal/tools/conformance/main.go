@@ -129,6 +129,11 @@ func main() {
 		if err != nil {
 			return nil, err
 		}
+		acid, err := wpt.Acid(o)
+		if err != nil {
+			return nil, err
+		}
+		reports = append(reports, acid...)
 		frameReports, err := wpt.Frames(o)
 		return append(append(append(append(reports, wasmReport), layoutReports...), pageReports...), frameReports...), err
 	})

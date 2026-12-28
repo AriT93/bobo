@@ -167,10 +167,7 @@ css/cssom/getComputedStyle-insets-fixed.html: vertical-rl ltr inside vertical-rl
 css/cssom/getComputedStyle-insets-fixed.html: vertical-rl rtl inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: vertical-rl rtl inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: vertical-rl rtl inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-grid.html: Position absolute getComputedStyle insets for display: grid (ltr)
-css/cssom/getComputedStyle-insets-grid.html: Position absolute getComputedStyle insets for display: grid (rtl)
 css/cssom/getComputedStyle-insets-grid.html: Position absolute getComputedStyle insets for display: grid (slr)
-css/cssom/getComputedStyle-insets-grid.html: Position absolute getComputedStyle insets for display: grid (vlr)
 css/cssom/getComputedStyle-insets-grid.html: Position absolute getComputedStyle insets for display: grid (vrl)
 css/cssom/getComputedStyle-insets-relpos-inline-002.html: bottom
 css/cssom/getComputedStyle-insets-relpos-inline-002.html: right

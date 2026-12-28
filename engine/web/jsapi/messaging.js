@@ -439,12 +439,12 @@
 		let target = "/"
 		if (typeof options === "object" && options !== null) {
 			if (options.targetOrigin !== undefined) target = `${options.targetOrigin}`
-			transfer = options.transfer ?? []
+			transfer = options.transfer
 		} else if (options !== undefined) target = `${options}`
 		if (target !== "*" && target !== "/") {
 			try { target = new URL(target).origin } catch { throw new DOMException("a bad target origin", "SyntaxError") }
 		}
-		return [target, [...transfer ?? []]]
+		return [target, transfer === undefined ? [] : [...transfer]]
 	}
 	// send is postMessage of a window in another process. Its origin is known to
 	// the host only.

@@ -1,7 +1,6 @@
 websockets/Close-delayed.any.js: Create WebSocket - Close the Connection - close should not emit until handshake completes - Connection should be closed
 websockets/Create-blocked-port.any.js: Basic check
 websockets/Create-extensions-empty.any.js: Create WebSocket - wsocket.extensions should be set to '' after connection is established - Connection should be closed
-websockets/Create-on-worker-shutdown.any.js: WebSocket created after a worker self.close()
 websockets/Create-protocols-repeated-case-insensitive.any.js: Create WebSocket - Pass a valid URL and an array of protocol strings with repeated values but different case - SYNTAX_ERR is thrown
 websockets/Send-binary-blob.any.js: Send binary data on a WebSocket - Blob - Connection should be closed
 websockets/back-forward-cache-closes-open-websocket-connection.tentative.window.js: Testing BFCache support for page with open WebSocket connection, where the WebSocket connection is closed on BFCache.

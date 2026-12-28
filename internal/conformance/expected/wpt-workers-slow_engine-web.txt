@@ -115,6 +115,7 @@ workers/interfaces/SharedWorkerGlobalScope/name/getting.html: getting name 1
 workers/interfaces/SharedWorkerGlobalScope/name/getting.html: getting name 2
 workers/interfaces/SharedWorkerGlobalScope/name/setting.html: setting name
 workers/interfaces/WorkerGlobalScope/location/redirect-sharedworker.html
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html
 workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in onerror: classic: handler
 workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in onerror: classic: listener
 workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in onmessage: classic: handler
