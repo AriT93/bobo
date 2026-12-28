@@ -180,7 +180,13 @@ func TestOversizeRequestRejected(t *testing.T) {
 		t.Fatalf("got %+v", resp)
 	}
 	// And the client refuses to send one.
-	if _, err := Do(Request{URLs: []string{strings.Repeat("x", MaxRequest)}}); err == nil || errors.Is(err, ErrNoDaemon) {
+	for range 10 {
+		_, err = Do(Request{URLs: []string{strings.Repeat("x", MaxRequest)}})
+		if !errors.Is(err, ErrNoDaemon) {
+			break // else a busy machine took too long to connect
+		}
+	}
+	if err == nil || errors.Is(err, ErrNoDaemon) {
 		t.Fatalf("client sent oversize request: %v", err)
 	}
 }
