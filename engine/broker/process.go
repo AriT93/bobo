@@ -40,6 +40,7 @@ type process struct {
 
 	// Guarded by the lock of the group.
 	docs     map[uint32]*Page
+	workers  map[uint32]*worker
 	lastDoc  uint32
 	lastPort uint32
 	held     int // by documents that are about to come
@@ -51,7 +52,7 @@ type process struct {
 }
 
 func newProcess(g *group, key string) *process {
-	return &process{b: g.b, g: g, key: key, begun: make(chan struct{}), ended: make(chan struct{}), docs: map[uint32]*Page{},
+	return &process{b: g.b, g: g, key: key, begun: make(chan struct{}), ended: make(chan struct{}), docs: map[uint32]*Page{}, workers: map[uint32]*worker{},
 		navigations: bucket{rate: 20, burst: 100}, messages: bucket{rate: 500, burst: 5000}}
 }
 
@@ -272,6 +273,15 @@ func (ps *process) document(method string) (string, *Page, error) {
 	if number > ps.lastDoc {
 		return "", nil, ipc.Violation("a document that it does not have")
 	}
+	if x := ps.workers[number]; x != nil {
+		if x.page == nil && name != ipc.WorkerStart && name != ipc.WorkerEnd {
+			return "", nil, ipc.Violation("worker is not ready")
+		}
+		if name != ipc.WorkerStart && name != ipc.WorkerEnd && name != ipc.WorkerNew && name != ipc.Fetch && name != ipc.SocketOpen && name != ipc.SocketSend && name != ipc.IDB && name != ipc.Console {
+			return "", nil, ipc.Violation("request from a worker")
+		}
+		return name, x.page, nil
+	}
 	return name, ps.docs[number], nil
 }
 
@@ -295,11 +305,17 @@ func (ps *process) handle(ctx context.Context, method string, params json.RawMes
 		return nil, nil, err
 	}
 	switch name {
+	case ipc.WorkerEnd, ipc.WorkerStart:
+		_, number, _ := ipc.Split(method)
+		return ps.workerRequest(ctx, number, name, params)
 	case ipc.PortMessage, ipc.PortClose:
 		return nil, nil, ps.port(name, params, body)
 	}
 	if p == nil {
 		return nil, nil, errGone
+	}
+	if name == ipc.WorkerNew {
+		return ps.newWorker(p, params)
 	}
 	return p.handle(ctx, name, params, body)
 }

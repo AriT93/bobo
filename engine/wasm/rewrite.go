@@ -179,6 +179,9 @@ func (f *function) rewrite() {
 	f.charge = min(1+uint32(r.left()>>8), fullTank)
 	f.burn(f.charge)
 	for r.left() > 0 {
+		if f.opt.Context != nil && f.opt.Context.Err() != nil {
+			failf("compilation interrupted")
+		}
 		f.instruction()
 	}
 	f.insert(len(r.b))

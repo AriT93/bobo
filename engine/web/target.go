@@ -185,6 +185,9 @@ func (w *Window) report(err error) {
 		return
 	}
 	if errors.Is(err, js.ErrInterrupted) {
+		if w.scope != nil {
+			return
+		}
 		if !w.stopped {
 			w.stopped = true
 			w.host.Console("error", "a script was stopped because it took too long")
@@ -195,8 +198,23 @@ func (w *Window) report(err error) {
 	e := &errorEvent{event: event{w: w}}
 	e.init("error", api.EventInit{Cancelable: true})
 	e.message, e.value = "Uncaught "+strings.TrimPrefix(err.Error(), "uncaught "), idl.Any(nil)
+	if w.scope != nil {
+		e.filename = w.page.worker.address
+	}
 	if errors.As(err, &x) {
-		e.filename, e.lineno, e.colno = position(x.Stack)
+		file, line, col := position(x.Stack)
+		if w.scope != nil && (file == opaqueWorkerScript || file == "" && x.Source == opaqueWorkerScript) {
+			w.reportMuted()
+			return
+		}
+		if file != "" {
+			e.filename, e.lineno, e.colno = file, line, col
+		}
+		if w.scope != nil && x.Value.IsObject() {
+			if m, err := w.rl.Get(x.Value, "message"); err == nil && m.Kind() == js.KindString {
+				e.message, _ = w.rl.ToString(m)
+			}
+		}
 		if v, err := bind.Any(&bind.Ctx{Realm: w.rl}, x.Value); err == nil {
 			e.value = v
 		}
@@ -220,6 +238,10 @@ func (w *Window) reportEvent(e *errorEvent, text string) {
 		if handled {
 			return
 		}
+	}
+	if w.scope != nil {
+		w.page.worker.fail(e.message, e.filename, e.lineno, e.colno)
+		return
 	}
 	w.host.Console("error", "Uncaught "+text)
 }

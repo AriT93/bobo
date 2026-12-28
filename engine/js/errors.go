@@ -52,6 +52,7 @@ type Exception struct {
 	Name    string // such as "TypeError"; empty if the value is not an error
 	Message string
 	Stack   string
+	Source  string // callback source when the thrown value has no stack
 
 	r *Runtime
 }

@@ -108,7 +108,8 @@
 		idle.delete(id)
 	}
 
+	function toJSON() { return {timeOrigin: this.timeOrigin} }
 	P.finish(PerformanceEntry), P.finish(PerformanceMark), P.finish(PerformanceMeasure), P.finish(IdleDeadline)
 	return {globals: {PerformanceEntry, PerformanceMark, PerformanceMeasure, IdleDeadline, requestIdleCallback, cancelIdleCallback,
-		mark, measure, clearMarks, clearMeasures, getEntries, getEntriesByType, getEntriesByName}}
+		mark, measure, clearMarks, clearMeasures, getEntries, getEntriesByType, getEntriesByName, toJSON}}
 })

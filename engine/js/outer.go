@@ -88,16 +88,10 @@ func (r *Runtime) Caller(skip string) *Realm {
 	r.check()
 	for f := at[q.TJSRuntime](r.rt).Fcurrent_stack_frame; f != 0; f = at[q.TJSStackFrame](f).Fprev_frame {
 		fn := at[q.TJSStackFrame](f).Fcur_func
-		if fn.Ftag != q.EJS_TAG_OBJECT {
+		b := bytecode(fn)
+		if b == nil {
 			continue
 		}
-		o := at[q.TJSObject](address(fn))
-		switch int32(o.Fclass_id) {
-		case q.EJS_CLASS_BYTECODE_FUNCTION, q.EJS_CLASS_GENERATOR_FUNCTION, q.EJS_CLASS_ASYNC_FUNCTION, q.EJS_CLASS_ASYNC_GENERATOR_FUNCTION:
-		default:
-			continue
-		}
-		b := at[q.TJSFunctionBytecode](o.Fu.Fopaque) // the bytecode comes first
 		rl := r.realms[b.Frealm]
 		if rl == nil || skip != "" && strings.HasPrefix(r.atomText(rl.ctx, b.Fdebug.Ffilename), skip) {
 			continue
@@ -105,4 +99,18 @@ func (r *Runtime) Caller(skip string) *Realm {
 		return rl
 	}
 	return nil
+}
+
+// bytecode returns the script backing a JavaScript function, if any.
+func bytecode(fn raw) *q.TJSFunctionBytecode {
+	if fn.Ftag != q.EJS_TAG_OBJECT {
+		return nil
+	}
+	o := at[q.TJSObject](address(fn))
+	switch int32(o.Fclass_id) {
+	case q.EJS_CLASS_BYTECODE_FUNCTION, q.EJS_CLASS_GENERATOR_FUNCTION, q.EJS_CLASS_ASYNC_FUNCTION, q.EJS_CLASS_ASYNC_GENERATOR_FUNCTION:
+	default:
+		return nil
+	}
+	return at[q.TJSFunctionBytecode](o.Fu.Fopaque) // the bytecode comes first
 }

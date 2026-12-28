@@ -110,6 +110,8 @@ func (p *page) console(level string, c *js.Call) error {
 // say sends a console message. It drops those of a page that writes too many,
 // since the broker takes a flood for an attack.
 func (p *page) say(level, text string) {
+	p.consoleMu.Lock()
+	defer p.consoleMu.Unlock()
 	if p.link == nil {
 		fmt.Fprintln(os.Stderr, text) // while starting
 		return
@@ -211,7 +213,10 @@ func (p *page) Navigate(n web.Navigation) {
 		p.say("error", "a navigation with too much data was ignored")
 		return
 	}
-	if p.allowed() {
+	p.consoleMu.Lock()
+	allowed := p.allowed()
+	p.consoleMu.Unlock()
+	if allowed {
 		m := navigation(n)
 		switch {
 		case len(m.Body) > ipc.MaxFormBody:
@@ -233,7 +238,7 @@ func (p *page) Navigate(n web.Navigation) {
 
 // wasmResponse lets WebAssembly read the body of a Response.
 func (p *page) wasmResponse(_ *js.Realm, v js.Value) (*wasm.Response, error) {
-	b, err := p.first.web.TakeBody(v)
+	b, err := p.web.TakeBody(v)
 	if err != nil {
 		return nil, err
 	}

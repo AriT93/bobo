@@ -82,7 +82,7 @@ func (p Policy) sources(name string) ([]string, bool) {
 }
 
 var directives = map[string]string{
-	"": "connect-src", "script": "script-src-elem", "json": "script-src-elem", "style": "style-src-elem", "image": "img-src",
+	"": "connect-src", "worker-script": "script-src", "script": "script-src-elem", "json": "script-src-elem", "style": "style-src-elem", "image": "img-src",
 	"font": "font-src", "audio": "media-src", "video": "media-src", "track": "media-src", "object": "object-src", "embed": "object-src",
 	"iframe": "frame-src", "frame": "frame-src", "worker": "worker-src", "sharedworker": "worker-src", "serviceworker": "worker-src",
 	"manifest": "manifest-src", "base": "base-uri", "form": "form-action",

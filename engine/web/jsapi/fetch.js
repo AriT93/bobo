@@ -564,7 +564,11 @@
 	P.finish(Headers), P.finish(Request), P.finish(Response)
 	return {
 		globals: {Headers, Request, Response, fetch, sendBeacon},
-		take, sync, extract, start, consume, stream, read, append, normalize, parseURL, safelisted, forbiddenRequest, name_, value_, getValue,
+		localScript: url => {
+			const result = local({method:"GET"}, url)
+			return result && [result[0].headers[0][1],result[1]]
+		},
+		take, sync, local, extract, start, consume, stream, read, append, normalize, parseURL, safelisted, forbiddenRequest, name_, value_, getValue,
 		isResponse: v => responses.has(v),
 		response: v => of(responses, v),
 	}

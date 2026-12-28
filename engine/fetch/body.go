@@ -197,6 +197,10 @@ type bufferedBody struct {
 }
 
 func (c *Client) finish(ctx context.Context, r *Request, res *Response) (*Response, error) {
+	if r.RequireScript && !JavaScriptMIME(res.Header.Get("Content-Type")) {
+		res.Body.Close()
+		return nil, ErrMIME
+	}
 	if r.Mode == NoCORS && !r.sameOrigin() && httpURL(r.URL) {
 		if err := sniff(r, res); err != nil {
 			res.Body.Close()
@@ -266,6 +270,11 @@ func mediaType(s string) string {
 		return ""
 	}
 	return strings.ToLower(strings.TrimRight(strings.TrimSpace(essence), " \t"))
+}
+
+// JavaScriptMIME reports whether a content type identifies a script.
+func JavaScriptMIME(kind string) bool {
+	return javascript(mediaType(kind))
 }
 
 func javascript(m string) bool {

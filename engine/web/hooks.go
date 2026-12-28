@@ -235,6 +235,9 @@ func (w *Window) allows(r Request) bool {
 	if err != nil || serr != nil {
 		return false
 	}
+	if w.scope != nil && (r.Destination == "script" || r.Destination == "json") {
+		r.Destination = "worker-script"
+	}
 	return w.policies().Allows(csp.Request{URL: u, Self: self, Destination: r.Destination, Nonce: r.Nonce, ParserInserted: r.ParserInserted})
 }
 

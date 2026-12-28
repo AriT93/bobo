@@ -122,6 +122,16 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 	return r, nil
 }
 
+func skipPage(file string) bool {
+	for _, part := range []string{"getter-tampered", "/resources/", "/support/", "/crashtests/", "/tools/",
+		"/legacy-mb-", "/modern-algos/", "/secure-curves/", "/okp_"} {
+		if strings.Contains(file, part) {
+			return true
+		}
+	}
+	return false
+}
+
 func pageFiles(dir, suite string, f conformance.Filter) (files []string, err error) {
 	err = fs.WalkDir(os.DirFS(dir), suite, func(file string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !f.Path(file) || strings.Contains(file, "-manual.") {
@@ -131,11 +141,8 @@ func pageFiles(dir, suite string, f conformance.Filter) (files []string, err err
 		// for engines that compile.
 		// The legacy multi-byte tests of encoding need frames and make 700,000
 		// subtests. The others are of algorithms that are still drafts.
-		for _, part := range []string{"getter-tampered", "/resources/", "/support/", "/crashtests/", "/tools/",
-			"/legacy-mb-", "/modern-algos/", "/secure-curves/", "/okp_"} {
-			if strings.Contains(file, part) {
-				return nil
-			}
+		if skipPage(file) {
+			return nil
 		}
 		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
 		if err != nil {
@@ -190,11 +197,12 @@ const fetchForTests = `(get => { globalThis.console = {log() {}, info() {}, warn
 
 // pageHost serves the checkout.
 type pageHost struct {
-	dir      string
-	apis     bool
-	origin   string // of the page
-	ports    [2]string
-	reporter string
+	dir        string
+	apis       bool
+	origin     string // of the page
+	ports      [2]string
+	reporter   string
+	workerFile string
 
 	touched atomic.Int64 // when the server was last heard
 	mu      sync.Mutex
@@ -207,6 +215,10 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 	header = map[string][]string{}
 	name := func(s string) string { return filepath.Join(h.dir, filepath.FromSlash(s)) }
 	switch {
+	case strings.HasSuffix(file, ".any.worker.html"), strings.HasSuffix(file, ".worker.html"):
+		return h.workerPage(file)
+	case file == h.workerFile:
+		return h.workerScript(file)
 	case file == "/resources/testharnessreport.js":
 		script := h.reporter
 		if script == "" {
@@ -230,6 +242,9 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 		}
 		b.WriteString("<div id=log></div>\n<script src=\"" + script + "\"></script>\n")
 		return []byte(b.String()), map[string][]string{"content-type": {"text/html; charset=utf-8"}}, nil
+	case file == "/workers/support/imported_script.py":
+		kind, err := url.QueryUnescape(strings.TrimPrefix(u.RawQuery, "mime="))
+		return []byte{}, map[string][]string{"content-type": {kind}}, err
 	case path.Ext(file) == ".py":
 		return nil, nil, errors.New("no Python here")
 	}
@@ -281,7 +296,7 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 			}
 		})
 	}
-	if strings.Contains(path.Base(file), ".sub.") {
+	if strings.Contains(path.Base(file), ".sub.") || u.Query().Get("pipe") == "sub" {
 		body = expand(body)
 	}
 	header["content-type"] = []string{contentType(file)}
@@ -350,6 +365,14 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 		}
 		return &web.Response{URL: r.URL, Status: 200, ContentType: kind, Body: io.NopCloser(strings.NewReader(text))}, nil
 	}
+	if r.Destination == "script" && r.Mode == "no-cors" && u.Path == "/common/redirect.py" {
+		next, err := url.Parse(u.Query().Get("location"))
+		if err != nil {
+			return nil, err
+		}
+		r.URL = next.String()
+		u = next
+	}
 	res := &web.Response{URL: r.URL, Status: 200, CrossOrigin: !strings.HasPrefix(r.URL, h.origin+"/")}
 	body, header, err := h.read(u)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -364,6 +387,9 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 			return nil, errors.New("no access")
 		}
 		res.CrossOrigin = false
+	}
+	if r.Destination == "worker" {
+		res.WorkerPolicies = header["content-security-policy"]
 	}
 	if t := header["content-type"]; len(t) > 0 {
 		res.ContentType = t[0]
@@ -401,6 +427,9 @@ func (h *pageHost) Console(_, text string) {
 // pageFile runs one test. Its first case says whether the harness was content.
 func pageFile(dir, file string, apis bool) []conformance.Case {
 	h := &pageHost{dir: dir, apis: apis, origin: pageOrigin}
+	if strings.HasSuffix(file, ".worker.js") {
+		h.workerFile = "/" + file
+	}
 	if apis && strings.Contains(file, ".https.") {
 		h.origin = "https://web-platform.test:8443"
 	}
@@ -450,11 +479,10 @@ func (h *pageHost) run(file string) (result string, err error) {
 		return "", err
 	}
 	ended := false
-	var failure error
 	p, err := web.New(web.Options{Host: h, AllowHeavyResources: strings.HasPrefix(file, imageSuite+"/"),
-		JS: js.Options{OnPanic: func(v any, stack []byte) { failure = fmt.Errorf("panic: %v\n%s", v, stack) }},
+		JS: js.Options{OnPanic: func(v any, stack []byte) { h.Console("error", fmt.Sprintf("panic: %v\n%s", v, stack)) }},
 		// For a script that never ends. Other agents may be slow, so it is long.
-		Loop:   js.LoopOptions{TaskLimit: 2 * time.Minute},
+		Loop:   js.LoopOptions{TaskLimit: 2 * time.Minute, ChildHorizon: 30 * time.Second},
 		Layout: web.Rendered(layout.Options{Width: 800, Height: 600, Measurer: ahem{layout.NewMeasurer()}}),
 		Setup: func(p *web.Page) error {
 			rl := p.Realm
@@ -555,9 +583,8 @@ func (h *pageHost) run(file string) (result string, err error) {
 	end()
 	<-done
 	p.RT.Close()
-	if failure != nil {
-		return "", failure
-	}
+	p.WaitWorkers()
+
 	if !ended && err == nil {
 		err = errors.New("no results")
 	}

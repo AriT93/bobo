@@ -16,6 +16,7 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "content" {
 		os.Exit(content.Main("", os.Args[2:]))
 	}
+	workers := flag.Bool("worker-tests", false, "run only dedicated worker tests")
 	frames := flag.Bool("frames", false, "run only the frame tests through the broker")
 	adapter := flag.String("url-adapter", "", "run only the URL adapter `name` (default: all)")
 	indexed := flag.Bool("indexeddb", false, "run only IndexedDB pages")
@@ -35,6 +36,9 @@ func main() {
 				return conformance.Report{}, err
 			}
 			return wpt.IndexedDB(dir, o.Filter)
+		}
+		if *workers {
+			return wpt.Workers(o, *only)
 		}
 		if *frames {
 			return wpt.Frames(o)
@@ -79,7 +83,11 @@ func main() {
 				return nil, err
 			}
 			index, err := indexedReport()
-			return append(reports, r, index), err
+			if err != nil {
+				return nil, err
+			}
+			more, err := wpt.Workers(o, *only)
+			return append(append(reports, r, index), more...), err
 		}
 		if *only {
 			return pages()

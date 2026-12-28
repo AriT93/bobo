@@ -42,6 +42,10 @@ func (e usageError) Error() string { return "js: " + string(e) }
 
 // Options configure a runtime. The zero value works.
 type Options struct {
+	// Budget shares a heap limit with other runtimes.
+	Budget *Budget
+	// OnClose releases host resources after the last turn.
+	OnClose func()
 	// MemoryLimit bounds the JavaScript heap in bytes. The default is 512 MiB.
 	// Memory of Go objects does not count.
 	MemoryLimit int64
@@ -168,7 +172,7 @@ func New(opt Options) (*Runtime, error) {
 	}
 	r := &Runtime{
 		opt: opt, tls: libc.NewTLS(), id: heapID.Add(1),
-		heap:   &cHeap{limit: uintptr(opt.MemoryLimit), due: firstGC},
+		heap:   &cHeap{budget: opt.Budget, limit: uintptr(opt.MemoryLimit), due: firstGC},
 		realms: map[uintptr]*Realm{}, globals: map[uintptr]*cell{},
 		wrappers: map[any]*cell{}, roots: map[*slot]struct{}{},
 		funcIDs: map[funcKey]int32{}, jobs: map[int32]func() error{},
@@ -302,6 +306,12 @@ func (r *Runtime) discard() {
 		runtimes.Delete(r.rt)
 	}
 	r.heap.mem.Close()
+	if r.heap.budget != nil {
+		r.heap.budget.used.Add(-r.heap.charged)
+	}
+	if r.opt.OnClose != nil {
+		r.opt.OnClose()
+	}
 	heaps.Delete(r.id)
 	r.tls.Close()
 	for _, c := range r.cells {

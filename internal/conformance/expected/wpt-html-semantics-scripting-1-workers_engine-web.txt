@@ -1,0 +1,145 @@
+html/semantics/scripting-1/the-script-element/import-attributes/dynamic-import-with-attributes-argument.any.worker.js: Dynamic import with an unsupported import attribute should fail
+html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.worker.js: Try importing JSON module with MIME type application/vnd{api+json
+html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.worker.js: Try importing JSON module with MIME type application/vnd}api+json
+html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.worker.js: Try importing JSON module with MIME type applic{ation/vnd.api+json
+html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.worker.js: Try importing JSON module with MIME type applic{ation/vnd{api+json
+html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.worker.js: Try importing JSON module with MIME type applic}ation/vnd.api+json
+html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.worker.js: Try importing JSON module with MIME type applic}ation/vnd}api+json
+html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.worker.js: Try importing JSON module with MIME type json+json
+html/semantics/scripting-1/the-script-element/json-module/invalid-content-type.any.worker.js: Try importing JSON module with MIME type text+json
+html/semantics/scripting-1/the-script-element/json-module/repeated-imports.any.worker.js: An import should succeed even if the same specifier/module type pair previously failed due to a HTTP error
+html/semantics/scripting-1/the-script-element/json-module/repeated-imports.any.worker.js: An import should succeed even if the same specifier/module type pair previously failed due to a MIME type mismatch
+html/semantics/scripting-1/the-script-element/json-module/repeated-imports.any.worker.js: An import should succeed even if the same specifier/module type pair previously failed due to a network error
+html/semantics/scripting-1/the-script-element/json-module/repeated-imports.any.worker.js: If an import previously succeeded for a given specifier/module type attribute pair, future uses of that pair should yield the same result
+html/semantics/scripting-1/the-script-element/json-module/repeated-imports.any.worker.js: Importing a specifier that previously succeeded with the correct type attribute should fail if the incorrect attribute is later given
+html/semantics/scripting-1/the-script-element/json-module/repeated-imports.any.worker.js: Multiple import calls with the same specifier should be joined into a single fetch
+html/semantics/scripting-1/the-script-element/json-module/repeated-imports.any.worker.js: Two modules of different type with the same specifier can load if the server changes its responses
+html/semantics/scripting-1/the-script-element/microtasks/evaluation-order-1-throw-importScripts.any.worker.js: importScripts() queueing a microtask then throwing an exception
+html/semantics/scripting-1/the-script-element/module/dynamic-import/blob-url.any.worker.js: Revoking a blob URL immediately after calling import will not fail
+html/semantics/scripting-1/the-script-element/module/dynamic-import/concurrent-failed-imports.any.worker.js: A joined import is notified with its own fetch result even if a sibling's rejection handler re-imports the same specifier
+html/semantics/scripting-1/the-script-element/module/dynamic-import/concurrent-failed-imports.any.worker.js: Multiple concurrent imports of a failing module should all reject but only fetch once
+html/semantics/scripting-1/the-script-element/module/dynamic-import/microtasks/basic.any.worker.js: import() should drain the microtask queue when fetching a new module
+html/semantics/scripting-1/the-script-element/module/dynamic-import/repeated-imports.any.worker.js: An import should succeed even if the same specifier/type attribute pair previously failed due to a MIME type mismatch
+html/semantics/scripting-1/the-script-element/module/dynamic-import/repeated-imports.any.worker.js: An import should succeed even if the same specifier/type pair previously failed due to a network error (e.g. 404)
+html/semantics/scripting-1/the-script-element/module/dynamic-import/repeated-imports.any.worker.js: Multiple concurrent imports with the same specifier/type pair should only fetch the module once
+html/semantics/scripting-1/the-script-element/module/dynamic-import/repeated-imports.any.worker.js: Multiple imports in sequence with the same specifier/type pair should only fetch the module once
+html/semantics/scripting-1/the-script-element/text-module/charset-bom.any.worker.js: UTF-16BE with BOM should be parsed as UTF-8
+html/semantics/scripting-1/the-script-element/text-module/charset-bom.any.worker.js: UTF-16LE with BOM should be parsed as UTF-8
+html/semantics/scripting-1/the-script-element/text-module/charset-bom.any.worker.js: UTF-8 BOM should be stripped when decoding text module script
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type "application"/"vnd.api"+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type "application/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type /vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type aplicación/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type app(lic)ation/vnd(api)+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic ation/vnd api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic ation/vnd.api+json should succeed (2)
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic ation/vnd.api+json should succeed (3)
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic ation/vnd.api+json should succeed (4)
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic"ation/vnd"api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic"ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic(ation/vnd(api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic(ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic)ation/vnd)api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic)ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic,ation/vnd,api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic,ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic:ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic;ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic;ation/vnd;api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic<ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic<ation/vnd<api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic=ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic=ation/vnd=api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic>ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic>ation/vnd>api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic?ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic@ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic[ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic[ation/vnd[api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic]ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic]ation/vnd]api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application /vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application"/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/ vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/"vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/blahjson should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/café.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/json+blah should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/json+protobuf should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd .api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd .api+json should succeed (2)
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd .api+json should succeed (3)
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd .api+json should succeed (4)
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd"api"+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd(api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd)api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd,api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api +json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api"+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api+json" should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api€+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api™+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api🚀+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.apí+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.中文+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd:api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd;api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd<api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd=api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd>api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd?api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd@api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd[api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd]api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd{api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd}api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vñd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applicatioñ/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic{ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic{ation/vnd{api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic}ation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type applic}ation/vnd}api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type application/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type appli€cation/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type app™/vnd€.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type app™lication/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type image/json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type image/svg+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type json+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/html+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/html+json+xml should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/html+xml+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/html;+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/json+blah should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/json/json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/json/json+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/json;+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/json;boundary=something should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/json;foo=bar should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/plain should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type text/x-json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type 申请/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type 申请/中文.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-content-type.any.worker.js: Import of a text module with MIME type 🚀application/vnd.api+json should succeed
+html/semantics/scripting-1/the-script-element/text-module/ignore-extension.any.worker.js: Extension: file
+html/semantics/scripting-1/the-script-element/text-module/ignore-extension.any.worker.js: Extension: file.js
+html/semantics/scripting-1/the-script-element/text-module/ignore-extension.any.worker.js: Extension: file.json
+html/semantics/scripting-1/the-script-element/text-module/ignore-extension.any.worker.js: Extension: file.txt
+html/semantics/scripting-1/the-script-element/text-module/repeated-imports.any.worker.js: An import should succeed even if the same specifier/type attribute pair previously failed due to a MIME type mismatch
+html/semantics/scripting-1/the-script-element/text-module/repeated-imports.any.worker.js: If an import previously succeeded for a given specifier with no type attribute, future uses of the same values should yield the same result
+html/semantics/scripting-1/the-script-element/text-module/repeated-imports.any.worker.js: If an import previously succeeded for a given specifier/type attribute pair, future uses of that pair should yield the same result
+html/semantics/scripting-1/the-script-element/text-module/repeated-imports.any.worker.js: Importing a specifier that previously failed due to an incorrect type attribute can succeed if the correct attribute is later given
+html/semantics/scripting-1/the-script-element/text-module/repeated-imports.any.worker.js: Importing a specifier that previously succeeded with the correct type attribute should fail if the incorrect attribute is later given
+html/semantics/scripting-1/the-script-element/text-module/repeated-imports.any.worker.js: Two modules of different type with the same specifier can load if the server changes its responses (first JS, then text)
+html/semantics/scripting-1/the-script-element/text-module/repeated-imports.any.worker.js: Two modules of different type with the same specifier can load if the server changes its responses (first text, then JS)

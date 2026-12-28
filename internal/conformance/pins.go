@@ -37,6 +37,10 @@ var (
 		Paths: []string{"css/css-flexbox", "css/css-tables", "css/css-sizing", "css/CSS2/floats", "css/CSS2/floats-clear",
 			"css/CSS2/positioning", "css/CSS2/normal-flow", "css/support", "html/dom/elements/the-innertext-and-outertext-properties"},
 	}
+	WPTWorkers = Source{
+		Name: "wpt-workers", URL: wptURL, Commit: wptCommit,
+		Paths: []string{"workers", "resources", "common", "interfaces", "html/resources", "webmessaging", "html/webappapis"},
+	}
 	// WPTPages is the tests that load as a page, with what they include.
 	WPTPages = Source{
 		Name:   "wpt-dom",

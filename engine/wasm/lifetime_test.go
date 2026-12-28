@@ -7,6 +7,21 @@ import (
 	"time"
 )
 
+func TestSharedBudget(t *testing.T) {
+	budget := NewBudget(pageSize)
+	a := newPage(t, Options{Budget: budget})
+	b := newPage(t, Options{Budget: budget})
+	if got := a.run("globalThis.m=new WebAssembly.Memory({initial:1});m.buffer.byteLength"); got != "65536" {
+		t.Fatal(got)
+	}
+	if got := b.run("try{new WebAssembly.Memory({initial:1});false}catch(e){true}"); got != "true" {
+		t.Fatal(got)
+	}
+	if budget.used.Load() != pageSize {
+		t.Fatal("lost charge")
+	}
+}
+
 // calls is a module that touches everything whose lifetime matters.
 func calls() []byte {
 	m := &mod{}

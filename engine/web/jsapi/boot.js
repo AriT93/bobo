@@ -4,12 +4,13 @@
 (n => {
 	"use strict"
 	const g = globalThis
+	const worker = n.worker()
 	const {defineProperty, keys, prototype: anyObject} = Object
 	const {isArray, prototype: anyArray} = Array
 	const {parse, stringify} = JSON
 	const P = {
 		Promise, TypeError, RangeError, Error, DOMException, Uint8Array, ArrayBuffer, Map, Set, WeakMap, Symbol, JSON: {parse, stringify},
-		Event, EventTarget, AbortSignal, AbortController, URL, URLSearchParams,
+		Event, EventTarget, AbortSignal, AbortController, URL, URLSearchParams, ErrorEvent, MessageEvent,
 		setTimeout: g.setTimeout.bind(g), clearTimeout: g.clearTimeout.bind(g), microtask: g.queueMicrotask.bind(g),
 		add: EventTarget.prototype.addEventListener, remove: EventTarget.prototype.removeEventListener,
 	}
@@ -85,18 +86,22 @@
 	lazy(g, "streams", "ReadableStream ReadableStreamDefaultReader ReadableStreamBYOBReader ReadableStreamDefaultController " +
 		"ReadableByteStreamController ReadableStreamBYOBRequest WritableStream WritableStreamDefaultWriter WritableStreamDefaultController " +
 		"TransformStream TransformStreamDefaultController ByteLengthQueuingStrategy CountQueuingStrategy")
-	lazy(g, "blob", "Blob File FileList FileReader ProgressEvent")
+	lazy(g, "blob", "Blob File FileReader ProgressEvent")
+	lazy(g, "blob", worker ? "FileReaderSync" : "FileList")
 	lazy(URL, "blob", "createObjectURL revokeObjectURL", true)
-	lazy(g, "formdata", "FormData FormDataEvent")
+	lazy(g, "formdata", "FormData")
+	if (!worker) lazy(g, "formdata", "FormDataEvent")
 	lazy(g, "fetch", "fetch Headers Request Response")
-	lazy(Navigator.prototype, "fetch", "sendBeacon", true)
+	if (!worker) lazy(Navigator.prototype, "fetch", "sendBeacon", true)
 	lazy(g, "xhr", "XMLHttpRequest XMLHttpRequestUpload XMLHttpRequestEventTarget")
 	lazy(g, "messaging", "structuredClone MessageChannel MessagePort BroadcastChannel")
-	lazy(g, "messaging", "postMessage", true)
+	lazy(g, "workers", "Worker")
+	lazy(g, worker ? "workers" : "messaging", "postMessage", true)
  lazy(g, "idb", "IDBFactory IDBDatabase IDBTransaction IDBObjectStore IDBIndex IDBCursor IDBCursorWithValue IDBKeyRange IDBRequest IDBOpenDBRequest IDBVersionChangeEvent")
  lazy(g, "idb", "indexedDB", true)
-	lazy(g, "perf", "PerformanceEntry PerformanceMark PerformanceMeasure IdleDeadline requestIdleCallback cancelIdleCallback")
-	lazy(Performance.prototype, "perf", "mark measure clearMarks clearMeasures getEntries getEntriesByType getEntriesByName", true)
+	lazy(g, "perf", "PerformanceEntry PerformanceMark PerformanceMeasure")
+	if (!worker) lazy(g, "perf", "IdleDeadline requestIdleCallback cancelIdleCallback")
+	lazy(Performance.prototype, "perf", "mark measure clearMarks clearMeasures getEntries getEntriesByType getEntriesByName toJSON", true)
 	lazy(g, "crypto", "crypto Crypto")
 	// The globals of secure contexts only follow the document.
 	load.secure = on => {

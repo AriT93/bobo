@@ -67,13 +67,16 @@ type process struct {
 
 	socketID atomic.Uint32 // of the last WebSocket
 
-	quota  float64 // console messages, see console
-	quotaT time.Time
-	missed int
+	consoleMu  sync.Mutex
+	wasmMemory *wasm.Budget
+	quota      float64 // console messages, see console
+	quotaT     time.Time
+	missed     int
 }
 
 // page is a document. See frames.go.
 type page struct {
+	workerWasm *wasm.Engine
 	*process
 	conn   ipc.DocumentConn
 	number uint32
@@ -167,7 +170,8 @@ func (p *page) start(l Limits, agent string, heavy bool) (err error) {
 // begin prepares the first window, which has a runtime of its own.
 func (p *page) begin(w *web.Page, l Limits) (err error) {
 	p.rt, p.loop = w.RT, w.Loop
-	if p.wasm, err = wasm.New(p.rt, wasm.Options{Loop: p.loop, MaxMemory: l.WasmMemory, Response: p.wasmResponse}); err != nil {
+	p.wasmMemory = wasm.NewBudget(l.WasmMemory)
+	if p.wasm, err = wasm.New(p.rt, wasm.Options{Loop: p.loop, Budget: p.wasmMemory, Response: p.wasmResponse}); err != nil {
 		return err
 	}
 	if err := p.setup(w); err != nil {

@@ -465,9 +465,7 @@ fetch/api/cors/data-url-iframe.html: fetching data url script should be allowed.
 fetch/api/cors/data-url-shared-worker.html: fetching "top.txt" with CORS allowing null origin should be allowed.
 fetch/api/cors/data-url-shared-worker.html: fetching "top.txt" without ACAO should be rejected.
 fetch/api/cors/data-url-shared-worker.html: fetching data url script should be allowed.
-fetch/api/cors/data-url-worker.html: fetching "top.txt" with CORS allowing null origin should be allowed.
 fetch/api/cors/data-url-worker.html: fetching "top.txt" without ACAO should be rejected.
-fetch/api/cors/data-url-worker.html: fetching data url script should be allowed.
 fetch/api/cors/sandboxed-iframe.html
 fetch/api/cors/sandboxed-iframe.html: CORS with sandboxed iframe
 fetch/api/credentials/authentication-basic.any.js: User-added Authorization header with include mode
@@ -494,18 +492,13 @@ fetch/api/headers/headers-basic.any.js: Check keys method
 fetch/api/headers/headers-basic.any.js: Check values method
 fetch/api/headers/headers-no-cors.any.js: "no-cors" Headers object cannot have content-type set to text/plain;ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss, text/plain
 fetch/api/idlharness.https.any.js: idl_test setup
-fetch/api/policies/csp-blocked-worker.html
 fetch/api/policies/referrer-no-referrer-service-worker.https.html
-fetch/api/policies/referrer-no-referrer-worker.html
 fetch/api/policies/referrer-origin-service-worker.https.html
 fetch/api/policies/referrer-origin-when-cross-origin-service-worker.https.html
-fetch/api/policies/referrer-origin-when-cross-origin-worker.html
 fetch/api/policies/referrer-origin-when-cross-origin.html: Request's referrer is origin
-fetch/api/policies/referrer-origin-worker.html
 fetch/api/policies/referrer-origin.html: Cross-origin referrer is overridden by client origin
 fetch/api/policies/referrer-origin.html: Request's referrer is origin
 fetch/api/policies/referrer-unsafe-url-service-worker.https.html
-fetch/api/policies/referrer-unsafe-url-worker.html
 fetch/api/policies/referrer-unsafe-url.html: Request's referrer is the full url of current document/worker
 fetch/api/redirect/redirect-back-to-original-origin.any.js: original => remote => original with mode: "cors"
 fetch/api/redirect/redirect-back-to-original-origin.any.js: original => remote => original with mode: "no-cors"

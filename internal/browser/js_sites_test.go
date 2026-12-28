@@ -9,6 +9,55 @@ import (
 	"time"
 )
 
+func testWorkers(t *testing.T, open sessionFactory) {
+	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript")
+		switch r.URL.Path {
+		case "/dep.js":
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Write([]byte("export const add=n=>n+20"))
+		case "/blob.js":
+			w.Write([]byte("onmessage=e=>postMessage(e.data+2)"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer cdn.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript")
+		switch r.URL.Path {
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte(`<main>Waiting</main><script>
+			const classic = new Worker("classic.js")
+			const module = new Worker("module.js", {type:"module"})
+			const blob = new Worker(URL.createObjectURL(new Blob(["importScripts('` + cdn.URL + `/blob.js')"],{type:"text/javascript"})))
+			classic.onmessage = e => module.postMessage(e.data)
+			module.onmessage = e => blob.postMessage(e.data)
+			blob.onmessage = e => document.querySelector("main").textContent = "Result " + e.data
+			classic.postMessage(10)
+			</script>`))
+		case "/classic.js":
+			w.Write([]byte(`importScripts("helper.js"); onmessage=e=>postMessage(double(e.data))`))
+		case "/helper.js":
+			w.Write([]byte("function double(n){return n*2}"))
+		case "/module.js":
+			w.Write([]byte(`import {add} from "` + cdn.URL + `/dep.js"; onmessage=e=>postMessage(add(e.data))`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	b := open(t, Options{})
+	p, err := b.Load(context.Background(), srv.URL, 30*time.Second, 2*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(p.HTML, "Result 42") {
+		t.Fatal(p.HTML)
+	}
+}
+
 // These pages use no external requests. They model the timing and loading
 // patterns reported in issues 137 and 115.
 func testJavaScriptHeavyFixtures(t *testing.T, open sessionFactory) {

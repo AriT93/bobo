@@ -46,7 +46,9 @@ with a persistent profile. Passkeys require the browser window. The bobo
 engine borrows Chrome, Chromium or Firefox with a fresh profile and copies
 cookies and the starting origin’s local storage when you close the window.
 See [sign-in](guide.md#sign-in-in-a-browser-window).
-The engine has limited layout and web APIs. See [web support](../engine/web/README.md).
+The bobo engine runs dedicated JavaScript workers, including classic and module
+workers, blob URLs, nested workers and transferable messages. The engine has
+limited layout and web APIs. See [web support](../engine/web/README.md).
 
 ## What the http engine does
 

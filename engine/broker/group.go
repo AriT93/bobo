@@ -90,6 +90,9 @@ func (f *frame) depth() (n int) {
 // main is the page of bobo that the document is in. It is nil while that is not
 // known.
 func (p *Page) main() *Page {
+	if p.worker != nil {
+		return p.worker.root.main()
+	}
 	if p.frame == nil {
 		return nil
 	}
@@ -243,6 +246,7 @@ func (g *group) drop(f *frame) []*process {
 func (p *Page) retire(why *PageError) []*process {
 	ps := p.process
 	delete(ps.docs, p.number)
+	ps.endWorkers(p.number)
 	p.cancel()
 	ps.b.storage.unregister(p)
 	go ps.b.databases.close(p) // it may have to wait for the disk

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
@@ -39,6 +40,7 @@ type Host interface {
 type Request struct {
 	URL, Destination, Mode, Credentials, Integrity, Nonce, ReferrerPolicy string
 	ParserInserted                                                        bool
+	WorkerURL                                                             string // for in-process hosts, which do not have a broker number
 	// The rest is only set for requests of scripts, which have no Destination.
 	Method, Cache, Redirect string
 	Header                  [][2]string
@@ -48,8 +50,11 @@ type Request struct {
 
 // Response is the answer to a Request.
 type Response struct {
-	URL, ContentType string
-	Status           int
+	URL, ContentType         string
+	WorkerOrigin, WorkerSelf string
+	WorkerPolicies           []string
+	WorkerSecure             bool
+	Status                   int
 	// CrossOrigin tells that the page may not see details of errors in it.
 	CrossOrigin bool
 	Body        io.ReadCloser
@@ -96,17 +101,23 @@ const (
 // Page is a document with its window and event loop. Those of a process share
 // the runtime and the loop. See frames.go.
 type Page struct {
-	RT    *js.Runtime
-	Loop  *js.Loop
-	Realm *js.Realm
-	w     *Window
-	opt   Options
-	all   *agent
+	RT     *js.Runtime
+	Loop   *js.Loop
+	Realm  *js.Realm
+	w      *Window
+	opt    Options
+	all    *agent
+	worker *worker
 }
 
 // New makes a page with the document about:blank.
 func New(opt Options) (*Page, error) {
 	p := &Page{opt: opt}
+	return p.start()
+}
+
+func (p *Page) start() (*Page, error) {
+	opt := p.opt
 	if p.opt.UserAgent == "" {
 		p.opt.UserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) bobo/1.0"
 	}
@@ -114,7 +125,20 @@ func New(opt Options) (*Page, error) {
 		p.opt.Languages = []string{"en-US", "en"}
 	}
 	all := newAgent(p)
+	if opt.JS.Budget == nil {
+		opt.JS.Budget = js.NewBudget(opt.JS.MemoryLimit)
+	}
+	p.opt.JS = opt.JS
 	jo := opt.JS
+	if p.worker == nil {
+		closeHost := jo.OnClose
+		jo.OnClose = func() {
+			all.pool.close()
+			if closeHost != nil {
+				closeHost()
+			}
+		}
+	}
 	jo.Loader = loader{all}
 	jo.OnError = func(rl *js.Realm, err error) { all.of(rl).report(err) }
 	jo.OnRejection = func(rl *js.Realm, r js.Rejection) { all.of(rl).rejection(rl, r) }
@@ -124,8 +148,17 @@ func New(opt Options) (*Page, error) {
 	}
 	lo := opt.Loop
 	lo.Render = all.render
+	if p.worker != nil {
+		lo.Render = nil
+		lo.TaskLimit = time.Minute
+		lo.Parent = p.worker.pool.loop
+	}
 	p.Loop = js.NewLoop(p.RT, lo)
-	if err = p.RT.Do(context.Background(), p.open); err != nil {
+	if p.worker == nil {
+		all.pool.loop = p.Loop
+	}
+	if err = p.RT.Do(p.Context(), p.open); err != nil {
+		p.Loop.Detach()
 		p.RT.Close()
 		return nil, err
 	}
@@ -144,6 +177,9 @@ func (p *Page) open() error {
 	p.Realm, w.rl = rl, rl
 	p.all.windows[rl] = w
 	rl.Exposure, rl.Secure = "Window", true
+	if p.worker != nil {
+		return w.openWorker()
+	}
 	rl.Data = &bind.Host{Statics: w.statics(), Reactions: &w.reactions, Construct: w.construct}
 	if err := w.install(); err != nil {
 		return err
@@ -178,6 +214,7 @@ func (w *Window) install() error {
 // setDocument makes d the document of the window.
 func (w *Window) setDocument(d *dom.Document) error {
 	old := w.doc
+	w.stopWorkers()
 	w.adoptDocument(d)
 	d.Info.View = &w.own
 	w.hook(d)

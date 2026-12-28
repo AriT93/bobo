@@ -159,6 +159,11 @@ fails at once, even if garbage could make room, since the engine cannot collect
 in the middle of an operation. Go objects, timers
 beyond their count and module sources need limits of their own.
 
+`Budget` counts live allocations of several runtimes against one limit. The
+allocator releases its charge on free or when a runtime discards its heap.
+The worker compares its own limit as well. `LoopOptions.Parent` lets a page
+wait for its workers' pending work without running their tasks.
+
 ## Hostile scripts
 
 Host code uses the original `Promise.prototype.then`, error prototypes and

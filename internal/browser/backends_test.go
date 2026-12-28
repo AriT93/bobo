@@ -76,6 +76,7 @@ func TestBrowserEngines(t *testing.T) {
 		{"authTimeout", testBasicAuthPromptDoesNotConsumeTimeout},
 		{"noAuth", testAuthWithoutHandler},
 		{"scripts", testJavaScriptHeavyFixtures},
+		{"workers", testWorkers},
 	}
 	for _, backend := range []engine.Backend{Backend(), firefox.Backend(), boboengine.Backend()} {
 		t.Run(backend.Name, func(t *testing.T) {

@@ -3,6 +3,7 @@
 	"use strict"
 	const {TypeError, DOMException, Uint8Array, WeakMap, EventTarget, of, JSON} = P
 	const requests = new WeakMap
+	const worker = n.worker()
 	const blob = load("blob"), http = load("fetch"), forms = load("formdata")
 
 	const dom = (name, message) => new DOMException(message, name)
@@ -55,6 +56,7 @@
 		return text(s)
 	}
 	const documentOf = s => {
+		if (worker) return null
 		const type = essence(mimeType(s))
 		const html = type === "text/html"
 		if (!html && !isXML(type) || html && s.type === "") return null
@@ -191,7 +193,7 @@
 			try { u = new P.URL(`${url}`, n.base()) } catch { throw dom("SyntaxError", "a bad URL") }
 			if (user !== null && u.host) u.username = user
 			if (password !== null && u.host) u.password = password
-			if (!isAsync && (s.timeout !== 0 || s.type !== "")) throw dom("InvalidAccessError", "a synchronous request has no timeout and no response type")
+			if (!worker && !isAsync && (s.timeout !== 0 || s.type !== "")) throw dom("InvalidAccessError", "a synchronous request has no timeout and no response type")
 			stop(s)
 			reset(s)
 			s.sent = false, s.error = false, s.listening = false, s.async = isAsync, s.method = method, s.url = u.href, s.headers = []
@@ -211,7 +213,7 @@
 		get timeout() { return of(requests, this).timeout }
 		set timeout(v) {
 			const s = of(requests, this)
-			if (!s.async) throw dom("InvalidAccessError", "a synchronous request has no timeout")
+			if (!worker && !s.async) throw dom("InvalidAccessError", "a synchronous request has no timeout")
 			s.timeout = v >>> 0
 		}
 		get withCredentials() { return of(requests, this).credentials }
@@ -281,7 +283,8 @@
 			v = `${v}`
 			if (!["", "arraybuffer", "blob", "document", "json", "text"].includes(v)) return
 			if (s.state === LOADING || s.state === DONE) throw dom("InvalidStateError", "the response has arrived")
-			if (!s.async) throw dom("InvalidAccessError", "a synchronous request has no response type")
+			if (worker && v === "document") return
+			if (!worker && !s.async) throw dom("InvalidAccessError", "a synchronous request has no response type")
 			s.type = v
 		}
 		get responseText() {

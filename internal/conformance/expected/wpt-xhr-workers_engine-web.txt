@@ -1,0 +1,102 @@
+xhr/abort-after-send.any.worker.js: abort-after-send
+xhr/abort-after-timeout.any.worker.js: abort-after-timeout
+xhr/access-control-and-redirects-async-same-origin.any.worker.js: Request with credentials is redirected to a cross-origin response with a specific Access-Control-Allow-Origin
+xhr/access-control-and-redirects-async-same-origin.any.worker.js: Request without credentials is redirected to a cross-origin response with Access-Control-Allow-Origin=* (with star)
+xhr/access-control-and-redirects-async-same-origin.any.worker.js: Request without credentials is redirected to a cross-origin response with a specific Access-Control-Allow-Origin
+xhr/access-control-and-redirects-async-same-origin.any.worker.js: Request without credentials is redirected to a cross-origin response with a specific Access-Control-Allow-Origin (no credentials)
+xhr/access-control-and-redirects-async.any.worker.js: Request is redirected to a response with Access-Control-Allow-Origin=*
+xhr/access-control-and-redirects-async.any.worker.js: Request is redirected to a same-origin resource file
+xhr/access-control-and-redirects.any.worker.js: Local sync redirect to remote origin
+xhr/access-control-and-redirects.any.worker.js: Remote sync redirect to local origin
+xhr/access-control-and-redirects.any.worker.js: Remote sync redirect to same remote origin
+xhr/access-control-basic-allow-access-control-origin-header.any.worker.js: Access control test with origin header
+xhr/access-control-basic-allow-async.any.worker.js: Basic async cross-origin XHR request
+xhr/access-control-basic-allow-non-cors-safelisted-method-async.any.worker.js: Allow async PUT request
+xhr/access-control-basic-allow-non-cors-safelisted-method.any.worker.js: Allow PUT request
+xhr/access-control-basic-allow-preflight-cache-invalidation-by-header.any.worker.js: Preflight cache should be invalidated in presence of custom header
+xhr/access-control-basic-allow-preflight-cache-invalidation-by-method.any.worker.js: Preflight cache should be invalidated by changed method
+xhr/access-control-basic-allow-preflight-cache-timeout.any.worker.js: Preflight cache should be invalidated on timeout
+xhr/access-control-basic-allow-preflight-cache.any.worker.js: Preflight cache should allow second request
+xhr/access-control-basic-allow-star.any.worker.js: Allow star
+xhr/access-control-basic-allow.any.worker.js: Allow basic
+xhr/access-control-preflight-request-allow-headers-returns-star.any.worker.js: access-control-preflight-request-allow-headers-returns-star
+xhr/access-control-preflight-request-header-returns-origin.any.worker.js: access-control-preflight-request-header-returns-origin
+xhr/blob-range.any.worker.js: A blob range request with no end.
+xhr/blob-range.any.worker.js: A blob range request with no start.
+xhr/blob-range.any.worker.js: A blob range request with no type.
+xhr/blob-range.any.worker.js: A simple blob range request with whitespace.
+xhr/blob-range.any.worker.js: A simple blob range request.
+xhr/blob-range.any.worker.js: Blob content with short content and a large range end
+xhr/blob-range.any.worker.js: Blob content with short content and a large range start
+xhr/blob-range.any.worker.js: Blob content with short content and a range end matching content length
+xhr/blob-range.any.worker.js: Blob content with short content and a range start matching the content length
+xhr/blob-range.any.worker.js: Blob range end should be an ASCII digit
+xhr/blob-range.any.worker.js: Blob range request with multiple range values
+xhr/blob-range.any.worker.js: Blob range request with multiple range values and whitespace
+xhr/blob-range.any.worker.js: Blob range request with short range end
+xhr/blob-range.any.worker.js: Blob range request with trailing comma
+xhr/blob-range.any.worker.js: Blob range should have a dash
+xhr/blob-range.any.worker.js: Blob range should include '-'
+xhr/blob-range.any.worker.js: Blob range should include '='
+xhr/blob-range.any.worker.js: Blob range should include 'bytes='
+xhr/blob-range.any.worker.js: Blob range start should be an ASCII digit
+xhr/blob-range.any.worker.js: Blob range with incorrect range header
+xhr/blob-range.any.worker.js: Blob range with incorrect range header #2
+xhr/blob-range.any.worker.js: Blob range with incorrect range header #3
+xhr/blob-range.any.worker.js: Blob range with no start or end
+xhr/blob-range.any.worker.js: Blob range with no value
+xhr/blob-range.any.worker.js: Blob range with whitespace after hyphen
+xhr/blob-range.any.worker.js: Blob range with whitespace around equals sign
+xhr/blob-range.any.worker.js: Blob range with whitespace before and after hyphen
+xhr/content-type-unmodified.any.worker.js: content-type-unmodified
+xhr/cors-expose-star.sub.any.worker.js: * can be one of several values
+xhr/cors-expose-star.sub.any.worker.js: * for credentialed fetches only matches literally
+xhr/cors-expose-star.sub.any.worker.js: Basic Access-Control-Expose-Headers: * support
+xhr/cors-upload-listener-preflight.any.worker.js: Asynchronous GET with an ignored body and upload listeners does not force a CORS-preflight request
+xhr/cors-upload-listener-preflight.any.worker.js: Asynchronous GET with upload listeners does not force a CORS-preflight request
+xhr/cors-upload-listener-preflight.any.worker.js: Asynchronous POST with a body and upload listeners forces a CORS-preflight request
+xhr/cors-upload-listener-preflight.any.worker.js: Asynchronous POST with an empty body and upload listeners forces a CORS-preflight request
+xhr/cors-upload-listener-preflight.any.worker.js: Asynchronous POST without a body and upload listeners does not force a CORS-preflight request
+xhr/cors-upload-listener-preflight.any.worker.js: Synchronous POST with a body and upload listeners does not force a CORS-preflight request
+xhr/cors-upload-listener-timing.any.worker.js
+xhr/cors-upload-listener-timing.any.worker.js: CORS allow, upload listeners early
+xhr/cors-upload-listener-timing.any.worker.js: CORS allow, upload listeners late
+xhr/cors-upload-listener-timing.any.worker.js: CORS allow, upload listeners late with upload object
+xhr/cors-upload-listener-timing.any.worker.js: CORS deny, upload listeners early
+xhr/cors-upload-listener-timing.any.worker.js: CORS deny, upload listeners late
+xhr/cors-upload-listener-timing.any.worker.js: CORS deny, upload listeners late with upload object
+xhr/cors-upload.any.worker.js
+xhr/event-readystatechange-loaded.any.worker.js: event-readystatechange-loaded
+xhr/event-upload-progress-crossorigin.any.worker.js
+xhr/event-upload-progress.any.worker.js
+xhr/getresponseheader.any.worker.js: getResponseHeader('content-length') expects 0
+xhr/getresponseheader.any.worker.js: getResponseHeader('content-length') expects 0, 0
+xhr/getresponseheader.any.worker.js: getResponseHeader('double-trouble') expects ,
+xhr/getresponseheader.any.worker.js: getResponseHeader('foo-test') expects 1, 2, 3
+xhr/getresponseheader.any.worker.js: getResponseHeader('heya') expects , , 1, , , 2
+xhr/getresponseheader.any.worker.js: getResponseHeader('www-authenticate') expects 1, 2, 3, 4
+xhr/idlharness.any.worker.js
+xhr/overridemimetype-done-state.any.worker.js: overridemimetype-done-state
+xhr/request-content-length.any.worker.js: Uploads need to set the Content-Length header
+xhr/responsetype.any.worker.js
+xhr/send-data-es-object.any.worker.js
+xhr/send-data-formdata.any.worker.js: send-data-formdata
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a BigInt64Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a BigUint64Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a DataView backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a Float16Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a Float32Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a Float64Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a Int16Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a Int32Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a Int8Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a Uint16Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a Uint32Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a Uint8Array backed by a SharedArrayBuffer
+xhr/send-data-sharedarraybuffer.any.worker.js: sending a Uint8ClampedArray backed by a SharedArrayBuffer
+xhr/split-byte-order-mark.any.worker.js
+xhr/xhr-authorization-redirect.any.worker.js: getAuthorizationHeaderValue - cross origin redirection
+xhr/xhr-authorization-redirect.any.worker.js: getAuthorizationHeaderValue - no redirection
+xhr/xhr-authorization-redirect.any.worker.js: getAuthorizationHeaderValue - same origin redirection
+xhr/xhr-timeout-longtask.any.worker.js: Long tasks should not trigger load timeout

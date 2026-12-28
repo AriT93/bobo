@@ -21,8 +21,8 @@
 	const brand = (f, v) => { try { f.call(v); return true } catch { return false } }
 
 	// sort checks a transfer list and gives its buffers and ports.
-	const sort = transfer => {
-		const moved = new Set, buffers = [], oldPorts = []
+	const sort = (transfer, peer) => {
+		const moved = new Set, buffers = [], oldPorts = [], streams = new Map
 		for (const t of transfer) {
 			if (moved.has(t)) refuse("an object that is listed twice")
 			moved.add(t)
@@ -31,9 +31,13 @@
 				oldPorts.push(t)
 			} else if (brand(bufferLength, t) && !t.detached) {
 				buffers.push(t)
+			} else if (peer !== undefined && load("streams").is(t) && !load("streams").locked(t)) {
+				const channel = new MessageChannel()
+				streams.set(t, channel)
+				oldPorts.push(channel.port2)
 			} else refuse("a value in the transfer list")
 		}
-		return [buffers, oldPorts]
+		return [buffers, oldPorts, streams]
 	}
 
 	// clone copies a value. Objects in transfer move. There is no recursion, so
@@ -130,7 +134,7 @@
 
 	// message delivers data as a MessageEvent.
 	const message = (target, data, origin, source, ports, type = "message") => {
-		const e = new MessageEvent(type, {data, origin, source})
+		const e = new P.MessageEvent(type, {data, origin, source})
 		defineProperty(e, "ports", {value: Object.freeze(ports), configurable: true})
 		n.fire(target, e)
 	}
@@ -147,7 +151,7 @@
 			const transfer = transferList(options)
 			if (transfer.includes(this)) refuse("the port that sends")
 			if (s.wire) {
-				const [text, list] = pack(value, transfer)
+				const [text, list] = pack(value, transfer, n.portPeer(s.wire))
 				if (s.wire) n.postPort(s.wire, text, list)
 				return
 			}
@@ -183,6 +187,7 @@
 	const wake = port => n.post(() => next(port))
 	const deliver = (port, item) => {
 		const s = ports.get(port)
+		if (s.queue.length >= 2048) return
 		s.queue.push(item)
 		if (s.started) s.wake(port)
 	}
@@ -195,12 +200,52 @@
 		a.detached = true, a.other = null, a.queue = [], a.wire = 0
 	}
 
+	// A transferred stream uses a private port. Each pull asks for one chunk.
+	const pipeReadable = (stream, port) => {
+		const reader = stream.getReader()
+		port.onmessage = async ({data}) => {
+			try {
+				if (data.cancel) {
+					await reader.cancel(data.reason)
+					port.close()
+					return
+				}
+				const result = await reader.read()
+				port.postMessage(result)
+				if (result.done) port.close()
+			} catch (error) {
+				port.postMessage({failed:true, error})
+				port.close()
+			}
+		}
+	}
+	const receiveReadable = port => {
+		let resolve
+		return new (load("streams").globals.ReadableStream)({
+			start(controller) {
+				port.onmessage = ({data}) => {
+					if (data.failed) controller.error(data.error)
+					else if (data.done) controller.close()
+					else controller.enqueue(data.value)
+					resolve?.()
+				}
+			},
+			pull() {
+				return new P.Promise(done => {
+					resolve = done
+					port.postMessage({pull:true})
+				})
+			},
+			cancel(reason) { port.postMessage({cancel:true, reason}) },
+		})
+	}
+
 	// pack writes a value and moves what is in transfer. It gives the text and
 	// the numbers of the channels in it. A value is itself if JSON has it, or a
 	// list that starts with its kind. Objects are in a list by number, so there is
 	// no recursion here either.
-	const pack = (value, transfer) => {
-		const [buffers, oldPorts] = sort(transfer)
+	const pack = (value, transfer, peer) => {
+		const [buffers, oldPorts, streams] = sort(transfer, peer)
 		if (oldPorts.length > 32) refuse("a message with that many ports")
 		const memo = new Map, nodes = [], todo = []
 		const put = v => {
@@ -226,6 +271,7 @@
 		const base64 = n.toBase64
 		const node = v => {
 			const tag = tagOf.call(v).slice(8, -1)
+			if (streams.has(v)) return ["readable", oldPorts.indexOf(streams.get(v).port2)]
 			const port = oldPorts.indexOf(v)
 			if (port >= 0) return ["port", port]
 			if (Array.isArray(v)) return ["array", v.length, field(v, Object.keys(v))]
@@ -271,9 +317,10 @@
 		const text = P.pack([root, nodes])
 		if (text.length > 4 << 20) refuse("a message of that size")
 		// From here on nothing fails, so the ports may go.
+		for (const [stream, channel] of streams) pipeReadable(stream, channel.port1)
 		const numbers = oldPorts.map(p => {
 			const s = ports.get(p)
-			const number = n.channel()
+			const number = peer === undefined ? n.channel() : n.workerPort(peer)
 			const {queue, other, wire} = s
 			s.detached = true, s.other = null, s.queue = [], s.wire = 0
 			if (other) {
@@ -291,7 +338,7 @@
 		// What a port had not delivered yet goes after it.
 		if (waiting.some(([, q]) => q.length)) microtask(() => {
 			for (const [number, queue] of waiting) for (const [data, moved] of queue) {
-				try { n.postPort(number, ...pack(data, moved)) } catch {}
+				try { n.postPort(number, ...pack(data, moved, n.portPeer(number))) } catch {}
 			}
 		})
 		for (const b of buffers) b.transfer()
@@ -323,6 +370,7 @@
 		}
 		nodes.forEach((v, i) => {
 			switch (v[0]) {
+			case "readable": made[i] = receiveReadable(newPorts[v[1]]); newPorts[v[1]] = null; break
 			case "port": made[i] = newPorts[v[1]]; break
 			case "array": made[i] = new Array(v[1]); break
 			case "map": made[i] = new Map; break
@@ -351,7 +399,7 @@
 				for (const k of Object.keys(v[2])) set(o, k, k === "cause" ? get(v[2][k]) : v[2][k], false)
 			}
 		})
-		return [get(root), newPorts]
+		return [get(root), newPorts.filter(p=>p !== null)]
 	}
 	const views = {__proto__: null}
 	for (const name of ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array",
@@ -360,16 +408,17 @@
 
 	// receive is a message from a document in another process, and through is one
 	// that came by a channel.
-	const receive = (text, numbers, origin, source) => {
+	const receive = (text, numbers, origin, source, target = globalThis) => {
 		let data, moved
-		try { [data, moved] = unpack(text, numbers) } catch { return message(globalThis, null, origin, source, [], "messageerror") }
-		message(globalThis, data, origin, source, moved)
+		try { [data, moved] = unpack(text, numbers) } catch { return message(target, null, origin, source, [], "messageerror") }
+		message(target, data, origin, source, moved)
 	}
 	const through = (text, numbers, number) => {
 		const on = bridges.get(number)
 		if (on !== undefined) {
 			n.postPort(on, text, numbers.map(from => {
-				const to = n.channel()
+				const peer = n.portPeer(on)
+				const to = peer === undefined ? n.channel() : n.workerPort(peer)
 				bridges.set(from, to), bridges.set(to, from)
 				return to
 			}))
@@ -428,6 +477,7 @@
 			broadcasts.set(this, {name, closed: false})
 			if (!named.has(name)) named.set(name, new Set)
 			named.get(name).add(this)
+			n.subscribe()
 		}
 		get name() { return of(broadcasts, this).name }
 		postMessage(value) {
@@ -435,6 +485,7 @@
 			if (arguments.length === 0) throw new TypeError("postMessage needs a message")
 			if (s.closed) throw new DOMException("the channel is closed", "InvalidStateError")
 			const [first] = clone(value)
+			if (n.broadcasting()) n.broadcast(s.name,pack(first,[])[0])
 			for (const to of named.get(s.name)) {
 				if (to === this) continue
 				const [data] = clone(first)
@@ -447,9 +498,16 @@
 			const set = named.get(s.name)
 			set?.delete(this)
 			if (set && !set.size) named.delete(s.name)
+			if (!named.size) n.unsubscribe()
 		}
 	}
 	P.handlers(BroadcastChannel, "message", "messageerror")
+	const broadcast = (text, numbers, name) => {
+		for (const to of named.get(name) ?? []) {
+			try { message(to, unpack(text, numbers)[0], n.origin(), null, []) }
+			catch { message(to, null, n.origin(), null, [], "messageerror") }
+		}
+	}
 
 	const structuredClone = function structuredClone(value, options) {
 		if (arguments.length === 0) throw new TypeError("structuredClone needs a value")
@@ -467,5 +525,5 @@
 	}
 
 	P.finish(MessagePort), P.finish(MessageChannel), P.finish(BroadcastChannel)
-	return {globals: {structuredClone, MessageChannel, MessagePort, BroadcastChannel, postMessage}, clone, message, send, receive, through, closed}
+	return {globals: {structuredClone, MessageChannel, MessagePort, BroadcastChannel, postMessage}, clone, message, pack, transferList, broadcast, send, receive, through, closed}
 })

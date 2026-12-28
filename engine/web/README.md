@@ -55,6 +55,37 @@ deflate-raw from the standard library.
 A response that no script reads for 30 seconds is given up, because it holds a
 request and a connection. One that has arrived in full is kept.
 
+## Dedicated workers
+
+A worker has its own runtime, realm and loop on a goroutine. The scope uses
+the Web IDL exposure `Worker`. The URL and base used by the network code are
+private. `Worker` loads on first use. A worker can start another worker, run a
+classic or module script, use `importScripts` in a classic script, and exchange
+cloned messages, buffers and ports. The two loops exchange strings and port
+numbers. A worker never calls into its owner's runtime. The first network
+script must be same-origin. Classic imports can load opaque scripts and
+module imports use CORS. If an opaque script fails to parse or throws during
+evaluation, `importScripts` throws a fresh `NetworkError` at the call site.
+Later errors from its callbacks report only `Script error.` without a location
+or error object. A transferred readable stream uses a private
+message port for pulls and chunks.
+
+The process allows 32 workers, 16 per document and four levels deep. A worker
+task has 60 seconds. A message has at most 4 MiB of packed text. At most 1000
+messages or 16 MiB wait for a worker. The page and workers share the JavaScript
+heap and WebAssembly memory limits. Workers end with their owner. `terminate()` cancels the worker's
+context and interrupts its runtime. `close()` lets the current task finish.
+After closing the page runtime, `WaitWorkers` waits for cleanup.
+
+A local worker that posts one message used about 1.1 MB of JavaScript heap
+in `BenchmarkWorker`. On a Ryzen 5 3550H the median of five runs of 100
+starts was 17.8 ms from construction through delivery of the first message.
+The cost depends on the loaded APIs and the host.
+
+The page waits for startup, requests and messages. Short worker tasks and
+one-shot timers within the settlement horizon also count. An idle worker,
+a repeating timer or a long computation can outlive settlement.
+
 ## Forms
 
 `form.go` has the state of controls, `values.go` typed values and constraint
@@ -193,7 +224,7 @@ response for requests, whatever happens here. It does not know `meta` policies.
   in a task. A frame has the size of the view and not of its element. A document
   whose process ends gets no `unload` event.
 - The policy for `style` attributes (`style-src-attr`) is not applied.
-- No workers.
+- No shared workers, service workers, worklets or worker animation frames.
 - Streams cannot be transferred with `postMessage`. There is no `owning` type
   and no Brotli. A stream body of `fetch` is read in full before it is sent.
 - `XMLHttpRequest` reports upload progress only at its end, and listeners on

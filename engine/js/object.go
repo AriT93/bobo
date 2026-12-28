@@ -282,7 +282,13 @@ func (rl *Realm) callRaw(fn, this raw, args []Value) (Value, error) {
 	r, ctx := rl.r, rl.use()
 	p, free := r.args(r.raws(args))
 	defer free()
-	return rl.result(q.XJS_Call(r.tls, ctx, fn, this, int32(len(args)), p))
+	v, err := rl.result(q.XJS_Call(r.tls, ctx, fn, this, int32(len(args)), p))
+	if x, ok := err.(*Exception); ok && x.Stack == "" {
+		if b := bytecode(fn); b != nil {
+			x.Source = r.atomText(ctx, b.Fdebug.Ffilename)
+		}
+	}
+	return v, err
 }
 
 func (r *Runtime) raws(vs []Value) []raw {
