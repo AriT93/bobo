@@ -101,7 +101,7 @@ func (n *natives) workerMessages() {
 	n.add("subscribe", 0, func(c *js.Call) (js.Value, error) {
 		pool.mu.Lock()
 		defer pool.mu.Unlock()
-		if origin := w.Origin(); origin != "null" && !pool.closed {
+		if origin := w.Origin(); origin != "null" && !pool.closed && !w.gone {
 			pool.broadcasts[w] = origin
 		}
 		return js.Undefined, nil
@@ -128,6 +128,9 @@ func (n *natives) workerMessages() {
 		}
 		pool.mu.Lock()
 		defer pool.mu.Unlock()
+		if w.gone {
+			return js.Undefined, nil
+		}
 		for to, origin := range pool.broadcasts {
 			if to == w || origin != w.Origin() {
 				continue
