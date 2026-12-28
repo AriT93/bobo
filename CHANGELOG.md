@@ -53,6 +53,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The bobo engine loads a lazy image that is not in the page yet only after the page inserts it (#218)
 - Pages in the bobo engine keep their article data (JSON-LD), which the reader uses (#218)
 - The bobo engine applies a changed XMLHttpRequest timeout to a running request, and reports an empty image source after the scripts that follow it (#218)
 - The bobo engine reports invalid characters in XML pages, and rejects `null` as the transfer list of a window message (#218)

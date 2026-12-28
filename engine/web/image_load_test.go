@@ -140,6 +140,30 @@ func TestImageLazy(t *testing.T) {
 	}
 }
 
+// A lazy image outside the document waits until it is inserted, or not lazy.
+func TestImageLazyDetached(t *testing.T) {
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t)}}
+	o := laidOut
+	o.heavy = true
+	p := open(t, h, `<!doctype html><body><script>
+function make(name) { let i = new Image; i.loading = "lazy"; i.onload = () => log(name); i.src = "a"; return i }
+var i = make("inserted"), j = make("eager")
+</script>`, o).settle()
+	if got := h.take(); got != "" {
+		t.Error("loaded early:", got)
+	}
+	p.eval(`document.body.append(i)`)
+	p.settle()
+	if got := h.take(); got != "inserted" {
+		t.Error(got)
+	}
+	p.eval(`j.loading = "eager"`)
+	p.settle()
+	if got := h.take(); got != "eager" {
+		t.Error(got)
+	}
+}
+
 func TestImagePolicy(t *testing.T) {
 	h := &host{}
 	p := open(t, h, `<img id=i src=a onerror="log('broken')">`, options_{heavy: true, policies: []string{"img-src 'none'"}}).settle()

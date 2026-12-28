@@ -296,7 +296,7 @@
   {
     "suite": "wpt-html-semantics-embedded-content-the-img-element/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 903,
+    "passed": 905,
     "total": 1465
   },
   {

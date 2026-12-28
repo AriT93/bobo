@@ -61,7 +61,6 @@ html/semantics/embedded-content/the-img-element/decode/image-decode-with-quick-a
 html/semantics/embedded-content/the-img-element/decode/image-decode-with-quick-attach.html: HTMLImageElement.prototype.decode(), attach to DOM before promise resolves.: srcset in picture with source
 html/semantics/embedded-content/the-img-element/dimension-getter-transform.html: width/height ignore scale
 html/semantics/embedded-content/the-img-element/dimension-getter-transform.html: width/height ignore transform
-html/semantics/embedded-content/the-img-element/disconnected-image-loading-lazy.html: loading=lazy for disconnected image
 html/semantics/embedded-content/the-img-element/empty-src-no-current-request.html: Without srcset
 html/semantics/embedded-content/the-img-element/environment-changes/picture-resize-complete.html
 html/semantics/embedded-content/the-img-element/environment-changes/picture-resize-complete.html: Resizing the viewport with a <picture> element shouldn't change img.complete
@@ -303,7 +302,6 @@ html/semantics/embedded-content/the-img-element/relevant-mutations.html: referre
 html/semantics/embedded-content/the-img-element/relevant-mutations.html: removed from picture
 html/semantics/embedded-content/the-img-element/relevant-mutations.html: src on previous sibling source set
 html/semantics/embedded-content/the-img-element/remove-attribute-src.html: img is cleared when src attribute is removed
-html/semantics/embedded-content/the-img-element/remove-element-and-scroll.html: Test that <img> below viewport is not loaded when removed from the document and then scrolled to
 html/semantics/embedded-content/the-img-element/scrolling-below-viewport-image-lazy-loading-in-iframe.html
 html/semantics/embedded-content/the-img-element/sizes/parse-a-sizes-attribute-display-none.html
 html/semantics/embedded-content/the-img-element/sizes/parse-a-sizes-attribute-quirks-mode.html

@@ -155,7 +155,7 @@ func (l *imageLoad) selectSource() {
 		return
 	}
 	w.images.count++
-	if lower(n.attr("loading")) == "lazy" && n.n.Connected() {
+	if lower(n.attr("loading")) == "lazy" {
 		w.images.lazy[n] = l
 		w.loop.RequestRender()
 		return
@@ -165,8 +165,11 @@ func (l *imageLoad) selectSource() {
 
 func (w *Window) lazyImages() {
 	for n, l := range w.images.lazy {
+		if !n.n.Connected() {
+			continue // it waits for its insertion
+		}
 		c, err := w.view().Intersection(n.n, nil, nil)
-		if err == nil && !c.In && n.n.Connected() {
+		if err == nil && !c.In {
 			continue
 		}
 		delete(w.images.lazy, n)
