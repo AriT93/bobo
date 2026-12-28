@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"weak"
 
@@ -113,7 +114,13 @@ func (o *Options) defaults() {
 
 const features = api.CoreFeaturesV2 | experimental.CoreFeaturesExtendedConst
 
+// creating guards the start of a runtime. wazero finds its own version then and
+// keeps it in a variable without a lock, and workers start at the same time.
+var creating sync.Mutex
+
 func newRuntime(interpreter bool) wazero.Runtime {
+	creating.Lock()
+	defer creating.Unlock()
 	c := wazero.NewRuntimeConfig()
 	if interpreter {
 		c = wazero.NewRuntimeConfigInterpreter()

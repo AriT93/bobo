@@ -1,11 +1,22 @@
 package wasm
 
 import (
+	"context"
 	"fmt"
 	"runtime"
+	"sync"
 	"testing"
 	"time"
 )
+
+// The first runtimes of a process can start together, one in each worker.
+func TestConcurrentRuntimes(t *testing.T) {
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() { newRuntime(false).Close(context.Background()) })
+	}
+	wg.Wait()
+}
 
 func TestSharedBudget(t *testing.T) {
 	budget := NewBudget(pageSize)
