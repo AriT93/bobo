@@ -23,6 +23,10 @@ import (
 	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
+// emptyTextSettleWait gives an initially empty, unsettled page time to finish
+// replacing a loading shell before capture. Kept as a variable for fast tests.
+var emptyTextSettleWait = 8 * time.Second
+
 func (s *Session) operation(ctx context.Context, timeout time.Duration) (context.Context, func()) {
 	s.mu.Lock()
 	ctx, cancel := context.WithCancelCause(ctx)
@@ -175,6 +179,18 @@ func (s *Session) capture(ctx context.Context, p *engineproc.Page, settle time.D
 			return nil, err
 		}
 		stable = result.Settled
+		if !stable {
+			text, err := renderedBodyText(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			if text == "" {
+				stable, err = waitForBodyText(ctx, p)
+				if err != nil {
+					return nil, err
+				}
+			}
+		}
 		pagejs.ScrollLazyContent(ctx, result.Lazy, func(ctx context.Context, src string) (string, error) {
 			v, err := p.Eval(ctx, "bobo", src)
 			return v.Text, err
@@ -210,6 +226,37 @@ func (s *Session) capture(ctx context.Context, p *engineproc.Page, settle time.D
 		pagedoc.SetServed(doc, body)
 	}
 	return doc, nil
+}
+
+const bodyTextScript = `(document.body?.innerText ?? '').trim()`
+
+func renderedBodyText(ctx context.Context, p *engineproc.Page) (string, error) {
+	v, err := p.Eval(ctx, "bobo", bodyTextScript)
+	return v.Text, err
+}
+
+func waitForBodyText(ctx context.Context, p *engineproc.Page) (bool, error) {
+	deadline := time.Now().Add(emptyTextSettleWait)
+	lastText := ""
+	for time.Until(deadline) > 0 {
+		step := min(time.Until(deadline), 500*time.Millisecond)
+		result, err := p.Settle(ctx, 400*time.Millisecond, step)
+		if err != nil {
+			return false, err
+		}
+		if result.Settled {
+			return true, nil
+		}
+		text, err := renderedBodyText(ctx, p)
+		if err != nil {
+			return false, err
+		}
+		if text != "" && text == lastText {
+			return false, nil
+		}
+		lastText = text
+	}
+	return false, nil
 }
 
 func (s *Session) Capture(ctx context.Context, settle time.Duration) (*engine.Page, error) {

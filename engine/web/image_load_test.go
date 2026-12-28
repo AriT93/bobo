@@ -5,6 +5,7 @@ import (
 	"context"
 	stdimage "image"
 	"image/png"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -13,8 +14,12 @@ import (
 const imageBase = "https://a.test/dir/"
 
 func imageFile(t *testing.T) string {
+	return sizedImageFile(t, 120, 60)
+}
+
+func sizedImageFile(t *testing.T, width, height int) string {
 	var b bytes.Buffer
-	if err := png.Encode(&b, stdimage.NewRGBA(stdimage.Rect(0, 0, 120, 60))); err != nil {
+	if err := png.Encode(&b, stdimage.NewRGBA(stdimage.Rect(0, 0, width, height))); err != nil {
 		t.Fatal(err)
 	}
 	return b.String()
@@ -137,6 +142,77 @@ func TestImageLazy(t *testing.T) {
 	p.settle()
 	if got := h.take(); got != "image" {
 		t.Error(got)
+	}
+}
+
+func TestImageLazyScrollIntoViewOnWindowLoad(t *testing.T) {
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t), imageBase + "resources/image.png": imageFile(t)}}
+	o := laidOut
+	o.heavy = true
+	p := open(t, h, `<!doctype html><picture><source sizes="50vw" srcset="resources/image.png"><img id=i src=missing loading=lazy onload="log('image')"></picture><div style="height:10000px"></div><script>onload=()=>i.scrollIntoView()</script>`, o).settle()
+	if got := h.take(); got != "image" {
+		t.Fatalf("lazy image did not load after window load scrolled it into view: %q", got)
+	}
+	if got := p.eval(`i.complete`); got != "true" {
+		t.Fatal("image is incomplete after settle:", got)
+	}
+}
+
+func TestImageLazyScrollIntoViewAfterSlowLoad(t *testing.T) {
+	gate := make(chan struct{})
+	nearGate := make(chan struct{})
+	nearImage := sizedImageFile(t, 330, 254)
+	h := &host{
+		files: map[string]string{
+			imageBase + "resources/image.png?in_viewport_img":     nearImage,
+			imageBase + "resources/image.png?lazy_attribute_img":  imageFile(t),
+			imageBase + "resources/image.png?eager_attribute_img": imageFile(t),
+			imageBase + "slow.js":                                 "",
+		},
+		wait: map[string]chan struct{}{imageBase + "slow.js": gate, imageBase + "resources/image.png?in_viewport_img": nearGate},
+	}
+	o := laidOut
+	o.heavy = true
+	p := open(t, h, `<!doctype html><picture><source sizes="50vw" srcset="resources/image.png?in_viewport_img"><img id=near src=missing loading=lazy onload="log('near')"></picture><div style="height:10000px"></div><picture><source sizes="50vw" srcset="resources/image.png?lazy_attribute_img"><img id=i src=missing loading=lazy onload="log('image')"></picture><picture><source sizes="50vw" srcset="resources/image.png?eager_attribute_img"><img id=eager src=missing loading=eager onload="log('eager')"></picture><script>onload=()=>{log('window:'+i.currentSrc+':'+i.complete);i.scrollIntoView()}</script><script async src=slow.js></script>`, o)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		h.mu.Lock()
+		started := false
+		for _, req := range h.asks {
+			if req.URL == imageBase+"slow.js" {
+				started = true
+				break
+			}
+		}
+		h.mu.Unlock()
+		if started {
+			break
+		}
+		if time.Now().After(deadline) {
+			close(gate)
+			t.Fatal("slow script did not start")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	// Let window load scroll the second image into view while the image above
+	// it still has an empty box. Then let the first image acquire its height.
+	close(gate)
+	deadline = time.Now().Add(10 * time.Second)
+	for {
+		if y, _ := strconv.ParseFloat(p.eval(`scrollY`), 64); y > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			close(nearGate)
+			t.Fatal("window load did not scroll before the preceding image loaded")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(nearGate)
+	p.settle()
+	got := h.take()
+	if !strings.Contains(got, "\nimage") || !strings.Contains(got, "near") || !strings.Contains(got, "eager") || !strings.Contains(got, "window:") {
+		t.Fatalf("lazy image state after window load: events=%q complete=%s", got, p.eval(`[near.complete,i.complete,eager.complete].join()`))
 	}
 }
 

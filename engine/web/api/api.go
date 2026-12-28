@@ -2281,6 +2281,163 @@ type SVGSVGElement interface {
 	SVGGraphicsElement
 }
 
+// SVGAnimatedString is an interface.
+type SVGAnimatedString interface {
+	idl.Object
+	BaseVal() string
+	SetBaseVal(value string) error
+	AnimVal() string
+}
+
+// SVGAElement is an interface.
+type SVGAElement interface {
+	SVGGraphicsElement
+	// Href must return the same object each time.
+	Href() SVGAnimatedString
+	Target() string
+	SetTarget(value string) error
+}
+
+// SVGGeometryElement is an interface.
+type SVGGeometryElement interface {
+	SVGGraphicsElement
+}
+
+// SVGCircleElement is an interface.
+type SVGCircleElement interface {
+	SVGGeometryElement
+}
+
+// SVGEllipseElement is an interface.
+type SVGEllipseElement interface {
+	SVGGeometryElement
+}
+
+// SVGLineElement is an interface.
+type SVGLineElement interface {
+	SVGGeometryElement
+}
+
+// SVGPathElement is an interface.
+type SVGPathElement interface {
+	SVGGeometryElement
+}
+
+// SVGPolygonElement is an interface.
+type SVGPolygonElement interface {
+	SVGGeometryElement
+}
+
+// SVGPolylineElement is an interface.
+type SVGPolylineElement interface {
+	SVGGeometryElement
+}
+
+// SVGRectElement is an interface.
+type SVGRectElement interface {
+	SVGGeometryElement
+}
+
+// SVGTextContentElement is an interface.
+type SVGTextContentElement interface {
+	SVGGraphicsElement
+}
+
+// SVGTextPositioningElement is an interface.
+type SVGTextPositioningElement interface {
+	SVGTextContentElement
+}
+
+// SVGTextElement is an interface.
+type SVGTextElement interface {
+	SVGTextPositioningElement
+}
+
+// SVGTSpanElement is an interface.
+type SVGTSpanElement interface {
+	SVGTextPositioningElement
+}
+
+// SVGImageElement is an interface.
+type SVGImageElement interface {
+	SVGGraphicsElement
+}
+
+// SVGUseElement is an interface.
+type SVGUseElement interface {
+	SVGGraphicsElement
+}
+
+// SVGForeignObjectElement is an interface.
+type SVGForeignObjectElement interface {
+	SVGGraphicsElement
+}
+
+// SVGSymbolElement is an interface.
+type SVGSymbolElement interface {
+	SVGGraphicsElement
+}
+
+// SVGDefsElement is an interface.
+type SVGDefsElement interface {
+	SVGGraphicsElement
+}
+
+// SVGGradientElement is an interface.
+type SVGGradientElement interface {
+	SVGElement
+}
+
+// SVGLinearGradientElement is an interface.
+type SVGLinearGradientElement interface {
+	SVGGradientElement
+}
+
+// SVGRadialGradientElement is an interface.
+type SVGRadialGradientElement interface {
+	SVGGradientElement
+}
+
+// SVGStopElement is an interface.
+type SVGStopElement interface {
+	SVGElement
+}
+
+// SVGClipPathElement is an interface.
+type SVGClipPathElement interface {
+	SVGElement
+}
+
+// SVGMaskElement is an interface.
+type SVGMaskElement interface {
+	SVGElement
+}
+
+// SVGPatternElement is an interface.
+type SVGPatternElement interface {
+	SVGElement
+}
+
+// SVGMarkerElement is an interface.
+type SVGMarkerElement interface {
+	SVGElement
+}
+
+// SVGFilterElement is an interface.
+type SVGFilterElement interface {
+	SVGElement
+}
+
+// SVGTitleElement is an interface.
+type SVGTitleElement interface {
+	SVGElement
+}
+
+// SVGDescElement is an interface.
+type SVGDescElement interface {
+	SVGElement
+}
+
 // MathMLElement is an interface.
 type MathMLElement interface {
 	Element

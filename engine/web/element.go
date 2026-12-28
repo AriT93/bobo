@@ -41,8 +41,59 @@ func elementName(n *dom.Node) string {
 		}
 		return "HTMLUnknownElement"
 	case dom.SVG:
-		if n.Data == "svg" {
+		switch n.Data {
+		case "svg":
 			return "SVGSVGElement"
+		case "a":
+			return "SVGAElement"
+		case "circle":
+			return "SVGCircleElement"
+		case "ellipse":
+			return "SVGEllipseElement"
+		case "line":
+			return "SVGLineElement"
+		case "path":
+			return "SVGPathElement"
+		case "polygon":
+			return "SVGPolygonElement"
+		case "polyline":
+			return "SVGPolylineElement"
+		case "rect":
+			return "SVGRectElement"
+		case "text":
+			return "SVGTextElement"
+		case "tspan":
+			return "SVGTSpanElement"
+		case "image":
+			return "SVGImageElement"
+		case "use":
+			return "SVGUseElement"
+		case "foreignObject":
+			return "SVGForeignObjectElement"
+		case "symbol":
+			return "SVGSymbolElement"
+		case "defs":
+			return "SVGDefsElement"
+		case "linearGradient":
+			return "SVGLinearGradientElement"
+		case "radialGradient":
+			return "SVGRadialGradientElement"
+		case "stop":
+			return "SVGStopElement"
+		case "clipPath":
+			return "SVGClipPathElement"
+		case "mask":
+			return "SVGMaskElement"
+		case "pattern":
+			return "SVGPatternElement"
+		case "marker":
+			return "SVGMarkerElement"
+		case "filter":
+			return "SVGFilterElement"
+		case "title":
+			return "SVGTitleElement"
+		case "desc":
+			return "SVGDescElement"
 		}
 		return "SVGElement"
 	case dom.MathML:

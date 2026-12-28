@@ -104,6 +104,45 @@ onmessage = e => e.source.postMessage({got: e.data, from: e.origin, map: new Map
 	becomes(t, p, r, `same.contentDocument?.title`, "in")
 }
 
+func TestFramesOverProcessLimit(t *testing.T) {
+	const frames = 13
+	var src strings.Builder
+	src.WriteString(`<script>var log=[]; addEventListener("message", e => log.push(e.data)); addEventListener("load", () => log.push("window"))</script>`)
+	for i := range frames {
+		child := serve(t, nil, map[string]string{"/": fmt.Sprintf(`<script>parent.postMessage("child-%d", "*")</script>`, i)})
+		fmt.Fprintf(&src, `<iframe src=%q onload="log.push('frame-%d')"></iframe>`, child.URL, i)
+	}
+	parent := serve(t, nil, map[string]string{"/": src.String()})
+	b, r := newBroker(t, "content", Limits{Processes: 12})
+	p := open(t, b, parent.URL)
+	s := settle(t, p, time.Minute)
+	if !s.Loaded || !s.Settled {
+		t.Fatalf("parent did not load and settle: %+v\n%s", s, r.text())
+	}
+	want(t, p, `log.filter(x => x === "window").length`, "1")
+	for i := range frames {
+		want(t, p, fmt.Sprintf(`log.filter(x => x === %q).length`, fmt.Sprintf("frame-%d", i)), "1")
+	}
+	want(t, p, `for (const f of document.querySelectorAll("iframe")) f.contentWindow.postMessage("ping", "*"); "ok"`, "ok")
+	p.frame.g.mu.Lock()
+	var empty []int
+	for i, f := range p.frame.children {
+		if f.doc == nil {
+			empty = append(empty, i)
+		}
+	}
+	p.frame.g.mu.Unlock()
+	if len(empty) != frames-11 {
+		t.Fatalf("empty frames: %v, want %d", empty, frames-11)
+	}
+	for _, i := range empty {
+		want(t, p, fmt.Sprintf(`(()=>{const f=document.querySelectorAll("iframe")[%d]; try { f.contentWindow.document; return "readable" } catch(e) { return String(f.contentDocument === null) + "," + e.name }})()`, i), "true,SecurityError")
+	}
+	if !strings.Contains(r.text(), "too many processes") {
+		t.Fatalf("missing process-limit console message:\n%s", r.text())
+	}
+}
+
 func TestFrameNavigation(t *testing.T) {
 	s := newSites(t, map[string]string{
 		"/":    `<!DOCTYPE html><script>var log = []; onmessage = e => log.push(e.data)</script><iframe id=f name=n1 src="/one" onload="log.push('load')"></iframe>`,

@@ -9,6 +9,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Load lazy images within 1250 pixels of the viewport (#231)
+- Expose common SVG element interfaces, including SVG anchor links (#231)
+
 - Load classic and module worker imports across origins, transfer readable
   streams to workers and share the WebAssembly memory limit (#218)
 
@@ -53,6 +56,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Wait for initially empty JavaScript pages to render before capture (#231)
 - The bobo engine stops a page quickly when its script runs too long inside many nested callbacks (#218)
 - The bobo engine loads a lazy image that is not in the page yet only after the page inserts it (#218)
 - Pages in the bobo engine keep their article data (JSON-LD), which the reader uses (#218)
