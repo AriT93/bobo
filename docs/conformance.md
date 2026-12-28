@@ -124,7 +124,7 @@ the harness was content.
 `html/semantics/forms`, `websockets` and `eventsource`. Run `-pages -check` after
 a change to the engine. The test262 workflow also runs it in a separate
 job on changes to the conformance files or workflow, and on manual runs.
-The full page run takes about 17 minutes on eight cores here.
+The full page run takes about 17 to 20 minutes on eight cores here.
 
 The directories of the web APIs (`fetch/api`, `xhr`, `FileAPI`, `encoding`,
 `structured-clone`, `webmessaging`, `WebCryptoAPI`, `html/semantics/forms`,

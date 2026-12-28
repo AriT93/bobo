@@ -215,11 +215,11 @@ const frameReporter = `if (window === top && !window.opener) {
 }`
 
 func (h *pageHost) frameFile(parent context.Context, file string) []conformance.Case {
-	text, err, log := h.frameResult(parent, file, 30*time.Second)
+	text, log, err := h.frameResult(parent, file, 30*time.Second)
 	return reportCases(file, text, err, log)
 }
 
-func (h *pageHost) frameResult(parent context.Context, file string, limit time.Duration) (string, error, []string) {
+func (h *pageHost) frameResult(parent context.Context, file string, limit time.Duration) (string, []string, error) {
 	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	messages := make(chan string, 128)
@@ -243,7 +243,7 @@ func (h *pageHost) frameResult(parent context.Context, file string, limit time.D
 		},
 	})
 	if err != nil {
-		return "", err, nil
+		return "", nil, err
 	}
 	defer b.Close()
 	address := h.origin + "/" + strings.TrimSuffix(file, ".js")
@@ -252,31 +252,31 @@ func (h *pageHost) frameResult(parent context.Context, file string, limit time.D
 	}
 	p, err := b.Open(ctx, address)
 	if err != nil {
-		return "", err, nil
+		return "", nil, err
 	}
 	var result strings.Builder
 	var log []string
 	for {
 		select {
 		case <-ctx.Done():
-			return "", ctx.Err(), log
+			return "", log, ctx.Err()
 		case <-p.Done():
 			err := p.Err()
 			if err == nil {
 				err = errors.New("page closed")
 			}
-			return "", err, log
+			return "", log, err
 		case popup := <-popups:
 			if _, err := b.Adopt(ctx, popup); err != nil {
 				log = append(log, err.Error())
 			}
 		case m := <-messages:
 			if m == "WPT:end" {
-				return result.String(), nil, log
+				return result.String(), log, nil
 			}
 			if piece, ok := strings.CutPrefix(m, "WPT:"); ok {
 				if result.Len() > 1<<20 {
-					return "", errors.New("report too large"), log
+					return "", log, errors.New("report too large")
 				}
 				result.WriteString(piece)
 			} else if len(log) < 4 {

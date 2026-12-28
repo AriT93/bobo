@@ -53,7 +53,7 @@ func Acid(o conformance.Options) ([]conformance.Report, error) {
 	defer cancel()
 	h := &pageHost{dir: dir, instrument: acidScript}
 	return h.serveFrames(func() ([]conformance.Report, error) {
-		raw, err, log := h.frameResult(ctx, acidPage, 2*time.Minute)
+		raw, log, err := h.frameResult(ctx, acidPage, 2*time.Minute)
 		if err != nil {
 			return nil, fmt.Errorf("Acid3: %w: %v", err, log)
 		}
