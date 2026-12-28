@@ -95,6 +95,12 @@ func Frames(o conformance.Options) ([]conformance.Report, error) {
 
 func runFrames(ctx context.Context, dir string, o conformance.Options) ([]conformance.Report, error) {
 	h := &pageHost{dir: dir, reporter: frameReporter}
+	return h.serveFrames(func() ([]conformance.Report, error) {
+		return h.frameReports(ctx, o)
+	})
+}
+
+func (h *pageHost) serveFrames(run func() ([]conformance.Report, error)) ([]conformance.Report, error) {
 	for i := range h.ports {
 		l, err := net.Listen("tcp4", "127.0.0.1:0")
 		if err != nil {
@@ -106,6 +112,11 @@ func runFrames(ctx context.Context, dir string, o conformance.Options) ([]confor
 		go srv.Serve(l)
 	}
 	h.origin = "http://web-platform.test:" + h.ports[0]
+	return run()
+}
+
+func (h *pageHost) frameReports(ctx context.Context, o conformance.Options) ([]conformance.Report, error) {
+	dir := h.dir
 	workers := o.Workers
 	if workers <= 0 {
 		workers = runtime.GOMAXPROCS(0)
@@ -176,6 +187,9 @@ func (h *pageHost) serveFrame(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if h.instrument != nil {
+		body = h.instrument(r.URL.Path, body)
+	}
 	status := applyPipe(r.URL, headers, http.StatusOK)
 	for name, values := range headers {
 		for _, v := range values {
@@ -201,7 +215,12 @@ const frameReporter = `if (window === top && !window.opener) {
 }`
 
 func (h *pageHost) frameFile(parent context.Context, file string) []conformance.Case {
-	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
+	text, err, log := h.frameResult(parent, file, 30*time.Second)
+	return reportCases(file, text, err, log)
+}
+
+func (h *pageHost) frameResult(parent context.Context, file string, limit time.Duration) (string, error, []string) {
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	messages := make(chan string, 128)
 	popups := make(chan *broker.Popup, 8)
@@ -224,7 +243,7 @@ func (h *pageHost) frameFile(parent context.Context, file string) []conformance.
 		},
 	})
 	if err != nil {
-		return reportCases(file, "", err, nil)
+		return "", err, nil
 	}
 	defer b.Close()
 	address := h.origin + "/" + strings.TrimSuffix(file, ".js")
@@ -233,31 +252,31 @@ func (h *pageHost) frameFile(parent context.Context, file string) []conformance.
 	}
 	p, err := b.Open(ctx, address)
 	if err != nil {
-		return reportCases(file, "", err, nil)
+		return "", err, nil
 	}
 	var result strings.Builder
 	var log []string
 	for {
 		select {
 		case <-ctx.Done():
-			return reportCases(file, "", ctx.Err(), log)
+			return "", ctx.Err(), log
 		case <-p.Done():
 			err := p.Err()
 			if err == nil {
 				err = errors.New("page closed")
 			}
-			return reportCases(file, "", err, log)
+			return "", err, log
 		case popup := <-popups:
 			if _, err := b.Adopt(ctx, popup); err != nil {
 				log = append(log, err.Error())
 			}
 		case m := <-messages:
 			if m == "WPT:end" {
-				return reportCases(file, result.String(), nil, log)
+				return result.String(), nil, log
 			}
 			if piece, ok := strings.CutPrefix(m, "WPT:"); ok {
 				if result.Len() > 1<<20 {
-					return reportCases(file, "", errors.New("report too large"), log)
+					return "", errors.New("report too large"), log
 				}
 				result.WriteString(piece)
 			} else if len(log) < 4 {

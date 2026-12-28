@@ -14,6 +14,7 @@ go up.
 | `wpt-css-grid`, `wpt-css-flexbox`, `-tables`, `-sizing`, `wpt-css2-*` | the WPT CSS tests that call `checkLayout` | `engine/layout` | every push |
 | `wpt-css-cssom`, `wpt-css-cssom-view`, `wpt-*-observer` | the WPT directories of these names | `engine/web` | with `-pages` |
 | `wpt-innertext` | WPT `the-innertext-and-outertext-properties/` | `engine/layout` | every push |
+| `wpt-acid3` | WPT `acid/acid3` | `engine/broker` | every push |
 | `wpt-*/engine-broker` | WPT frames, windows, origins, sandboxing, messaging, IndexedDB and DOM | `engine/broker` | every push |
 | `wpt-IndexedDB` | WPT `IndexedDB/` | `engine/web` | every push |
 | `wpt-webstorage` | WPT `webstorage/` | `engine/web` | every push |
@@ -170,6 +171,23 @@ harness result when a page stops early.
 The iframe popup cases are counted in the iframe row. The DOM node cases
 include 12 where a frame document is inaccessible. The expected lists have
 the individual test names.
+
+## Acid3
+
+The default check serves `acid/acid3/test.html` from the pinned WPT checkout
+through the same broker and loopback server. The page runs its own array and
+reports each result to its parent. The runner requires all 100 messages in
+order, numbered 00 through 99. It counts the result of each test, ignoring
+the page's animation speed and rendering. The resource checks retry in the
+page until the files load. The checkout is `wpt-acid-<commit>`.
+
+| Test | Cause |
+| --- | --- |
+| 46 | The iframe's media queries use the outer viewport instead of its changing size. |
+| 69 | The SVG object never fires load, so the group of seven loads never completes. |
+| 74, 79 | An object containing SVG has no contentDocument. |
+| 75 | The SVGRectElement interface is missing. |
+| 77 | SVG text lacks getNumberOfChars(). |
 
 ## Counting
 

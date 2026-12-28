@@ -222,11 +222,15 @@ func (w *Window) parseXML(doc *dom.Node, s string) error {
 	if err == nil || err == js.ErrInterrupted {
 		return err
 	}
+	w.xmlError(doc, err)
+	return nil
+}
+
+func (w *Window) xmlError(doc *dom.Node, err error) {
 	doc.ReplaceAll(nil)
 	e, _ := doc.CreateElementNS("http://www.mozilla.org/newlayout/xml/parsererror.xml", "parsererror")
 	e.AppendChild(doc.CreateTextNode(err.Error()))
 	doc.AppendChild(e)
-	return nil
 }
 
 func (w *Window) parseXMLFragment(context *dom.Node, s string) (*dom.Node, error) {

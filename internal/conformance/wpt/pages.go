@@ -203,6 +203,7 @@ type pageHost struct {
 	origin     string // of the page
 	ports      [2]string
 	reporter   string
+	instrument func(string, []byte) []byte
 	workerFile string
 
 	touched atomic.Int64 // when the server was last heard

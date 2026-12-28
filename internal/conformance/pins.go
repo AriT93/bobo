@@ -67,6 +67,10 @@ var (
 		Paths: []string{"fetch/api", "xhr", "FileAPI", "encoding", "html/webappapis", "webmessaging", "WebCryptoAPI",
 			"html/semantics/forms", "websockets", "eventsource", "resources", "common", "interfaces", "html/resources"},
 	}
+	WPTAcid = Source{
+		Name: "wpt-acid", URL: wptURL, Commit: wptCommit,
+		Paths: []string{"acid/acid3"},
+	}
 	WPTFrames = Source{
 		Name: "wpt-frames-http", URL: wptURL, Commit: wptCommit,
 		Paths: []string{"html/browsers/windows", "html/browsers/origin", "html/browsers/sandboxing",

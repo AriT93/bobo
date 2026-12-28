@@ -1,5 +1,3 @@
-dom/traversal/NodeIterator-removal-during-filtering.html: Removing an ancestor of the in-flight position during filtering, pointer before it, with no following node within root
-dom/traversal/NodeIterator-removal-during-filtering.html: Removing the accepted node during its own filtering retargets the reference and returns the filtered node
 dom/traversal/TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html
 dom/traversal/TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html: TreeWalker: NodeFilter from detached iframe doesn't get called
 dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm callable revoked Proxy

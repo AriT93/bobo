@@ -197,6 +197,18 @@ func check(t *testing.T, o options_, markup string, cases ...string) *page {
 	return p
 }
 
+func TestXMLInvalidBytes(t *testing.T) {
+	for _, tc := range []struct{ data, root string }{
+		{"<root>\xff</root>", "parsererror"},
+		{"<root>\ufffd</root>", "root"},
+	} {
+		p := open(t, nil, tc.data, options_{kind: "application/xml; charset=utf-8"}).settle()
+		if got := p.eval("document.documentElement.tagName"); got != tc.root {
+			t.Errorf("got %q, want %q", got, tc.root)
+		}
+	}
+}
+
 func TestDOM(t *testing.T) {
 	check(t, options_{}, `<!DOCTYPE html><title> A  b </title><body class="x y"><p id=p>Hi <b>there</b></p><form name=f><input name=i value=v></form>`,
 		`document.title`, "A b",

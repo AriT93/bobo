@@ -53,6 +53,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Preserve the position of a node iterator when its filter removes a node
+  and report invalid byte sequences in XML documents (#218)
+
 - Apply changes to XMLHttpRequest timeouts during a request and queue image
   errors for empty sources so following scripts can catch them (#218)
 

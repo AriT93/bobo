@@ -45,10 +45,13 @@ type NodeIterator struct {
 	traversal
 	ReferenceNode *Node
 	Before        bool
+	// The candidate can move during a filter callback.
+	candidate       *Node
+	candidateBefore bool
 }
 
 func NewNodeIterator(root *Node, show uint32, filter Filter) *NodeIterator {
-	it := &NodeIterator{traversal{root, show, filter}, root, true}
+	it := &NodeIterator{traversal: traversal{root, show, filter}, ReferenceNode: root, Before: true}
 	if d := root.Document(); d != nil {
 		d.hasIterators = true
 	}
@@ -56,43 +59,55 @@ func NewNodeIterator(root *Node, show uint32, filter Filter) *NodeIterator {
 	return it
 }
 func (it *NodeIterator) removing(n *Node) {
-	if n == it.root || !n.Contains(it.ReferenceNode) {
+	if n == it.root {
 		return
 	}
-	if it.Before {
-		if next := n.after(it.root); next != nil {
-			it.ReferenceNode = next
-			return
-		}
-		it.Before = false
+	if n.Contains(it.ReferenceNode) {
+		it.ReferenceNode, it.Before = it.adjust(n, it.Before)
 	}
-	it.ReferenceNode = n.previous(it.root)
+	if it.candidate != nil && n.Contains(it.candidate) {
+		it.candidate, it.candidateBefore = it.adjust(n, it.candidateBefore)
+	}
 }
+
+func (it *NodeIterator) adjust(n *Node, before bool) (*Node, bool) {
+	if before {
+		if next := n.after(it.root); next != nil {
+			return next, true
+		}
+	}
+	return n.previous(it.root), false
+}
+
 func (it *NodeIterator) NextNode() *Node     { return it.move(false) }
 func (it *NodeIterator) PreviousNode() *Node { return it.move(true) }
 func (it *NodeIterator) move(back bool) *Node {
 	n := it.ReferenceNode
-	if it.Before == back {
-		if back {
-			n = n.previous(it.root)
-		} else {
-			n = n.Next(it.root)
-		}
-	}
+	before := it.Before
 	for n != nil {
-		switch it.test(n) {
+		if before == back {
+			if back {
+				n = n.previous(it.root)
+			} else {
+				n = n.Next(it.root)
+			}
+			if n == nil {
+				break
+			}
+		}
+		it.candidate, it.candidateBefore = n, back
+		result := it.test(n)
+		pos := it.candidate
+		before = it.candidateBefore
+		it.candidate = nil
+		switch result {
 		case Accept:
-			it.ReferenceNode = n
-			it.Before = back
+			it.ReferenceNode, it.Before = pos, before
 			return n
 		case Abort:
 			return nil
 		}
-		if back {
-			n = n.previous(it.root)
-		} else {
-			n = n.Next(it.root)
-		}
+		n = pos
 	}
 	return nil
 }
