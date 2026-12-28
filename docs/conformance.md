@@ -50,6 +50,7 @@ Both commands take these flags:
 | `-indexeddb` | WPT command: only the IndexedDB pages |
 | `-webstorage` | WPT command: only the Web Storage pages |
 | `-frames` | WPT command, only the broker suites |
+| `-worker-tests` | WPT dedicated workers, with slow suites when combined with `-pages` |
 | `-pages` | WPT command: only the tests that load as a page, with the slow ones |
 | `-workers N` | parallel test262 tests (default: CPU count) |
 | `-timeout D` | limit for one test262 test (default: 30s) |

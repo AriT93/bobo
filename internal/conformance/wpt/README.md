@@ -3,6 +3,56 @@
 The conformance command uses the pinned checkouts in ../pins.go. See
 [the scoreboard](../../../docs/conformance.md) for flags and results.
 
+## Workers
+
+The runner uses the pinned `workers/` checkout and the dedicated worker
+variants of page suites. A generated page starts the worker. For `.any.js` the
+worker imports the harness, the metadata scripts and the test. For
+`.worker.js` the runner uses the script itself. The harness sends completion
+to the page by `postMessage`. The runner gives a busy child task time to report
+even on a machine running the race detector.
+
+`-worker-tests` runs the short worker pages and DOM abort tests. Add `-pages`
+for the slow worker pages and the other worker variants. Some tests need
+Python handlers, multiple origins, or APIs the engine lacks.
+
+The short run on four cores passed 579 of 612 worker cases and 39 of 39 DOM
+abort cases. The remaining 33 cases cover these gaps.
+
+| Cause | Cases |
+| --- | ---: |
+| Shared workers, including same-site cookies | 9 |
+| Frames, other origins and multiple globals | 5 |
+| Redirect handler in the test server | 4 |
+| Structured clone and canvas image data | 3 |
+| Performance resource timing | 3 |
+| SharedArrayBuffer | 2 |
+| User agent data | 2 |
+| Interval timers and harness completion | 2 |
+| Nested import error provenance | 1 |
+| Worker animation frames | 1 |
+| URL encoding from the document charset | 1 |
+
+The broader run includes these additional failures. Counts are individual
+harness cases, including a case for the harness itself. The expected files
+list each one. Several failures in a file can have the same cause.
+
+| Suite | Failures | Main gaps |
+| --- | ---: | --- |
+| Slow worker pages | 440 | Shared workers, module loading, server handlers and event handling |
+| IndexedDB | 336 | Transaction timing, value cloning, storage and event ordering |
+| HTML DOM and scripting | 221 | Script errors, event handling and document-only features |
+| Fetch | 800 | Cache API, request and response semantics, redirects and server handlers |
+| XHR | 102 | Timing, abort, response types and redirects |
+| File API | 40 | Blob operations, object URLs and reader conversions |
+| Encoding | 85 | Buffer types, including shared buffers, and encoding edge cases |
+| Structured clone and messaging | 14 | Transfer, cloning and message port behavior |
+| Web Crypto | 12288 | Draft algorithms, curves, key import and export, key generation |
+| WebSocket | 84 | WebSocketStream, handshake and connection behavior |
+| EventSource | 11 | Event streams, parsing and redirects |
+| Streams | 29 | Readable and writable stream behavior and IDL tests |
+| Compression | 90 | Brotli, shared buffers and stream errors |
+
 ## Frames
 
 The broker suites use the command itself as the content executable. Each

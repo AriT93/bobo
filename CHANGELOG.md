@@ -9,6 +9,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Run dedicated JavaScript workers in the bobo engine, with classic and module
+  scripts, nested workers, transferable messages and broker-controlled requests
+  (#218)
+
 - Use `-engine bobo -login URL` or `, a b` to copy a sign-in from a fresh
   Chrome, Chromium or Firefox window into the bobo profile. The terminal
   follows SSO redirects, form posts, popups and approval pages (#218)

@@ -1,0 +1,29 @@
+streams/idlharness.any.worker.js
+streams/readable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream along with its reader should not crash
+streams/readable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream with a pending BYOB read should not crash
+streams/readable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream with a pending read should not crash
+streams/readable-streams/garbage-collection.any.worker.js: A ReadableStream and its reader should not be garbage collected while there is a read promise pending
+streams/readable-streams/garbage-collection.any.worker.js: Garbage-collecting a ReadableStreamDefaultReader should not unlock its stream
+streams/readable-streams/garbage-collection.any.worker.js: ReadableStream closed promise should fulfill even if the stream and reader JS references are lost
+streams/readable-streams/garbage-collection.any.worker.js: ReadableStream closed promise should reject even if stream and reader JS references are lost
+streams/readable-streams/garbage-collection.any.worker.js: ReadableStreamController methods should continue working properly when scripts lose their reference to the readable stream
+streams/readable-streams/general.any.worker.js
+streams/readable-streams/owning-type-message-port.tentative.any.worker.js: Second branch of owning ReadableStream tee should end up into errors with transfer only values
+streams/readable-streams/owning-type-message-port.tentative.any.worker.js: Transferred MessageChannel works as expected
+streams/readable-streams/owning-type-video-frame.tentative.any.worker.js: ReadableStream of type owning should clone JS Objects with serializables when teeing
+streams/readable-streams/owning-type-video-frame.tentative.any.worker.js: ReadableStream of type owning should clone serializable objects when teeing
+streams/readable-streams/owning-type-video-frame.tentative.any.worker.js: ReadableStream of type owning should close serialized chunks
+streams/readable-streams/owning-type-video-frame.tentative.any.worker.js: ReadableStream of type owning should error when trying to enqueue not serializable values
+streams/readable-streams/owning-type-video-frame.tentative.any.worker.js: ReadableStream of type owning should transfer JS chunks with transferred values
+streams/readable-streams/owning-type.tentative.any.worker.js: ReadableStream can be constructed with owning type
+streams/readable-streams/owning-type.tentative.any.worker.js: ReadableStream of type owning should call start with a ReadableStreamDefaultController
+streams/readable-streams/owning-type.tentative.any.worker.js: ReadableStream of type owning should transfer enqueued chunks
+streams/readable-streams/owning-type.tentative.any.worker.js: ReadableStream should be able to call enqueue with an empty transfer list
+streams/readable-streams/owning-type.tentative.any.worker.js: ReadableStream should check transfer parameter
+streams/writable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream writer should not crash when backpressure is being applied
+streams/writable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream writer should not crash with abort promise pending
+streams/writable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream writer should not crash with close promise pending
+streams/writable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream writer should not crash with closed promise is retained
+streams/writable-streams/crashtests/garbage-collection.any.worker.js: Garbage-collecting a stream writer with a pending write should not crash
+streams/writable-streams/crashtests/garbage-collection.any.worker.js: WritableStream should not crash when garbage collected with backpressure
+streams/writable-streams/garbage-collection.any.worker.js: A WritableStream and its writer should not be garbage collected while there is a write promise pending

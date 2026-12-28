@@ -1,0 +1,4 @@
+webmessaging/Channel_postMessage_Blob.any.worker.js
+webmessaging/message-channels/close.any.worker.js: close() detaches a MessagePort (but not the one its entangled with)
+webmessaging/message-channels/historical.any.worker.js: MessagePort should not have an onclose event handler IDL attribute
+webmessaging/message-channels/user-activation.tentative.any.worker.js: user-activation

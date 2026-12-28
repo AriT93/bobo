@@ -1,0 +1,40 @@
+FileAPI/FileReaderSync.worker.js: readAsBinaryString
+FileAPI/FileReaderSync.worker.js: readAsBinaryString with multi-byte UTF-8 char
+FileAPI/blob/Blob-constructor-detached-buffer.any.worker.js: Blob from a detached ArrayBuffer should be empty
+FileAPI/blob/Blob-constructor-detached-buffer.any.worker.js: Blob from a detached ArrayBufferView mixed with string, detached part ignored
+FileAPI/blob/Blob-constructor-detached-buffer.any.worker.js: Blob from a detached ArrayBufferView should be empty
+FileAPI/blob/Blob-constructor-detached-buffer.any.worker.js: Blob from a detached ArrayBufferView with offset should be empty
+FileAPI/blob/Blob-constructor.any.worker.js: Arguments should be evaluated from left to right.
+FileAPI/blob/Blob-constructor.any.worker.js: Blob interface object
+FileAPI/blob/Blob-slice.any.worker.js: Slicing test: slice (1,1).
+FileAPI/blob/Blob-slice.any.worker.js: Slicing test: slice (1,3).
+FileAPI/blob/Blob-slice.any.worker.js: Slicing test: slice (1,5).
+FileAPI/blob/Blob-slice.any.worker.js: Slicing test: slice (1,7).
+FileAPI/blob/Blob-slice.any.worker.js: Slicing test: slice (1,8).
+FileAPI/blob/Blob-slice.any.worker.js: Slicing test: slice (1,9).
+FileAPI/blob/Blob-stream.any.worker.js: Blob.stream() garbage collection of blob shouldn't break stream consumption
+FileAPI/blob/Blob-stream.any.worker.js: Blob.stream() garbage collection of stream shouldn't break stream consumption
+FileAPI/blob/Blob-text.any.worker.js: Blob.text() concurrent reads
+FileAPI/blob/Blob-text.any.worker.js: Blob.text() does not sniff a UTF-16BE byte order mark
+FileAPI/blob/Blob-text.any.worker.js: Blob.text() does not sniff a UTF-16LE byte order mark
+FileAPI/blob/Blob-text.any.worker.js: Blob.text() invalid utf-8 input
+FileAPI/blob/Blob-textStream.any.worker.js: Blob.textStream() basic functionality
+FileAPI/blob/Blob-textStream.any.worker.js: Blob.textStream() can be called multiple times
+FileAPI/blob/Blob-textStream.any.worker.js: Blob.textStream() ignores invalid type charset (invalid-charset)
+FileAPI/blob/Blob-textStream.any.worker.js: Blob.textStream() ignores type charset (UTF-16LE)
+FileAPI/blob/Blob-textStream.any.worker.js: Blob.textStream() ignores type charset (iso-8859-1)
+FileAPI/blob/Blob-textStream.any.worker.js: Blob.textStream() with empty blob
+FileAPI/blob/Blob-textStream.any.worker.js: Blob.textStream() with multi-part blob
+FileAPI/blob/Blob-textStream.any.worker.js: textStream method existence
+FileAPI/idlharness.any.worker.js
+FileAPI/idlharness.worker.js
+FileAPI/reading-data-section/Determining-Encoding.any.worker.js: Blob Determing Encoding with UTF-16BE BOM
+FileAPI/reading-data-section/Determining-Encoding.any.worker.js: Blob Determing Encoding with UTF-16LE BOM
+FileAPI/reading-data-section/filereader_abort.any.worker.js: Aborting a reused reader after a previous read completed
+FileAPI/reading-data-section/filereader_events.any.worker.js: events are dispatched in the correct order for a non-empty blob
+FileAPI/reading-data-section/filereader_events.any.worker.js: events are dispatched in the correct order for an empty blob
+FileAPI/url/url-with-fetch.any.worker.js: Only exact matches should revoke URLs, using fetch
+FileAPI/url/url-with-fetch.any.worker.js: Revoke blob URL after creating Request, then clone Request, will fetch
+FileAPI/url/url-with-fetch.any.worker.js: Revoke blob URL after creating Request, will fetch
+FileAPI/url/url-with-xhr.any.worker.js: Only exact matches should revoke URLs, using XHR
+FileAPI/url/url-with-xhr.any.worker.js: Revoke blob URL after open(), will fetch

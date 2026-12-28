@@ -12,10 +12,22 @@
     "total": 54111
   },
   {
+    "suite": "wpt-FileAPI-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 500,
+    "total": 540
+  },
+  {
     "suite": "wpt-FileAPI/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 615,
     "total": 778
+  },
+  {
+    "suite": "wpt-IndexedDB-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 1069,
+    "total": 1405
   },
   {
     "suite": "wpt-IndexedDB/engine-broker",
@@ -30,10 +42,22 @@
     "total": 1626
   },
   {
+    "suite": "wpt-WebCryptoAPI-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 9982,
+    "total": 22270
+  },
+  {
     "suite": "wpt-WebCryptoAPI/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 21217,
     "total": 24566
+  },
+  {
+    "suite": "wpt-compression-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 249,
+    "total": 339
   },
   {
     "suite": "wpt-compression/engine-web",
@@ -90,6 +114,12 @@
     "total": 6
   },
   {
+    "suite": "wpt-dom-abort-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 39,
+    "total": 39
+  },
+  {
     "suite": "wpt-dom-abort/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 41,
@@ -100,6 +130,12 @@
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 70,
     "total": 72
+  },
+  {
+    "suite": "wpt-dom-events-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 52,
+    "total": 52
   },
   {
     "suite": "wpt-dom-events/engine-web",
@@ -162,16 +198,34 @@
     "total": 228
   },
   {
+    "suite": "wpt-encoding-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 4555,
+    "total": 4640
+  },
+  {
     "suite": "wpt-encoding/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 11545,
     "total": 12233
   },
   {
+    "suite": "wpt-eventsource-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 63,
+    "total": 74
+  },
+  {
     "suite": "wpt-eventsource/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 93,
     "total": 175
+  },
+  {
+    "suite": "wpt-fetch-api-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 1445,
+    "total": 2245
   },
   {
     "suite": "wpt-fetch-api/engine-web",
@@ -198,6 +252,12 @@
     "total": 49
   },
   {
+    "suite": "wpt-html-dom-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 2,
+    "total": 3
+  },
+  {
     "suite": "wpt-html-dom/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 63405,
@@ -222,6 +282,12 @@
     "total": 5986
   },
   {
+    "suite": "wpt-html-semantics-scripting-1-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 66,
+    "total": 286
+  },
+  {
     "suite": "wpt-html-semantics-scripting-1/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 3044,
@@ -232,6 +298,12 @@
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 3334,
     "total": 3624
+  },
+  {
+    "suite": "wpt-html-webappapis-structured-clone-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 128,
+    "total": 138
   },
   {
     "suite": "wpt-html-webappapis-structured-clone/engine-web",
@@ -256,6 +328,12 @@
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 83,
     "total": 104
+  },
+  {
+    "suite": "wpt-streams-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 1202,
+    "total": 1231
   },
   {
     "suite": "wpt-streams/engine-web",
@@ -300,6 +378,12 @@
     "total": 1108
   },
   {
+    "suite": "wpt-webmessaging-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 94,
+    "total": 98
+  },
+  {
     "suite": "wpt-webmessaging/engine-broker",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 89,
@@ -312,6 +396,12 @@
     "total": 378
   },
   {
+    "suite": "wpt-websockets-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 246,
+    "total": 330
+  },
+  {
     "suite": "wpt-websockets/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 679,
@@ -322,6 +412,24 @@
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
     "passed": 1278,
     "total": 1344
+  },
+  {
+    "suite": "wpt-workers-slow/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 397,
+    "total": 837
+  },
+  {
+    "suite": "wpt-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 579,
+    "total": 612
+  },
+  {
+    "suite": "wpt-xhr-workers/engine-web",
+    "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
+    "passed": 332,
+    "total": 434
   },
   {
     "suite": "wpt-xhr/engine-web",

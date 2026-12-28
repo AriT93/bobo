@@ -1,0 +1,10 @@
+html/webappapis/structured-clone/structured-clone.any.worker.js: A subclass instance will be received as its closest transferable superclass
+html/webappapis/structured-clone/structured-clone.any.worker.js: Growable SharedArrayBuffer
+html/webappapis/structured-clone/structured-clone.any.worker.js: ImageBitmap
+html/webappapis/structured-clone/structured-clone.any.worker.js: Length-tracking DataView is transferable
+html/webappapis/structured-clone/structured-clone.any.worker.js: Length-tracking TypedArray is transferable
+html/webappapis/structured-clone/structured-clone.any.worker.js: OffscreenCanvas
+html/webappapis/structured-clone/structured-clone.any.worker.js: Resizable ArrayBuffer
+html/webappapis/structured-clone/structured-clone.any.worker.js: Resizable ArrayBuffer is transferable
+html/webappapis/structured-clone/structured-clone.any.worker.js: Serializing OOB TypedArray throws
+html/webappapis/structured-clone/structured-clone.any.worker.js: Transferring OOB TypedArray throws

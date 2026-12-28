@@ -1,0 +1,11 @@
+eventsource/event-data.any.worker.js
+eventsource/eventsource-cross-origin-redirect-origin.any.worker.js: MessageEvent.origin is the origin of the final URL after a cross-origin redirect
+eventsource/format-bom-2.any.worker.js: format-bom-2
+eventsource/format-bom-split.any.worker.js
+eventsource/format-bom.any.worker.js: format-bom
+eventsource/format-field-id-2.any.worker.js
+eventsource/format-field-id-redirect.any.worker.js
+eventsource/format-field-id.any.worker.js
+eventsource/last-event-id-reset.any.worker.js
+eventsource/request-accept.any.worker.js
+eventsource/request-cache-control.any.worker.js

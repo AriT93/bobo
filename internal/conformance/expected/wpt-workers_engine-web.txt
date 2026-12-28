@@ -1,0 +1,33 @@
+workers/Worker-creation-happens-in-parallel.https.html: Tests that creation of a "new Worker()" will occur in parallel
+workers/Worker-nested-importScripts-error.html
+workers/WorkerGlobalScope_requestAnimationFrame.worker.js: WorkerGlobalScope_requestAnimationFrame
+workers/WorkerLocation-origin.sub.window.js
+workers/WorkerLocation-origin.sub.window.js: workerLocation.origin must use ASCII code points
+workers/WorkerNavigator_userAgentData.https.html: Platform version and wow64-ness on Linux and Fuchsia should contain fixed values
+workers/WorkerNavigator_userAgentData.https.html: Test that userAgentData is available in workers in secure contexts
+workers/Worker_script_mimetype.htm: HTTP(S) URLs which respond with text/plain MIME type must not work on SharedWorkers
+workers/abrupt-completion.html: SharedWorker should correctly handle abrupt completion
+workers/detach-iframe-during-postmessage-serialization.window.js: A getter can detach the worker's iframe during postMessage()
+workers/interfaces/DedicatedWorkerGlobalScope/postMessage/imagedata-cloned-canvas-in-array.html: posting an imagedata (from a cloned canvas) in an array
+workers/interfaces/DedicatedWorkerGlobalScope/postMessage/structured-clone-imagedata.html: structured clone of ImageData
+workers/interfaces/DedicatedWorkerGlobalScope/postMessage/structured-clone-message.html: undefined
+workers/interfaces/WorkerGlobalScope/location/redirect-module.html
+workers/interfaces/WorkerGlobalScope/location/redirect-module.html: WorkerLocation with redirects: module dedicated workers
+workers/interfaces/WorkerGlobalScope/location/redirect.html
+workers/interfaces/WorkerGlobalScope/location/redirect.html: WorkerLocation with redirects: classic dedicated workers
+workers/interfaces/WorkerUtils/WindowTimers/003.html
+workers/interfaces/WorkerUtils/WindowTimers/003.html: setInterval
+workers/multi-globals/url-parsing.html: Multiple globals for Worker constructor: parsing scriptURL
+workers/name-property.html
+workers/opaque-origin.html
+workers/postMessage_block.https.html: postMessage and block
+workers/same-site-cookies/first-party.all.tentative.https.window.js: Check SharedWorker sameSiteCookies option all for first-party
+workers/same-site-cookies/first-party.default.tentative.https.window.js: Check SharedWorker sameSiteCookies option default for first-party
+workers/same-site-cookies/first-party.none.tentative.https.window.js: Check SharedWorker sameSiteCookies option none for first-party
+workers/same-site-cookies/third-party.all.tentative.sub.https.window.js: Check SharedWorker sameSiteCookies option all for third-party
+workers/same-site-cookies/third-party.default.tentative.sub.https.window.js: Check SharedWorker sameSiteCookies option default for third-party
+workers/same-site-cookies/third-party.none.tentative.sub.https.window.js: Check SharedWorker sameSiteCookies option none for third-party
+workers/worker-performance.worker.js: Resource timing seems to work in workers
+workers/worker-performance.worker.js: performance.clearResourceTimings in workers
+workers/worker-performance.worker.js: performance.setResourceTimingBufferSize in workers
+workers/worker-url-encoding.html: Worker URL is parsed using document encoding

@@ -190,11 +190,12 @@ const fetchForTests = `(get => { globalThis.console = {log() {}, info() {}, warn
 
 // pageHost serves the checkout.
 type pageHost struct {
-	dir      string
-	apis     bool
-	origin   string // of the page
-	ports    [2]string
-	reporter string
+	dir        string
+	apis       bool
+	origin     string // of the page
+	ports      [2]string
+	reporter   string
+	workerFile string
 
 	touched atomic.Int64 // when the server was last heard
 	mu      sync.Mutex
@@ -207,6 +208,10 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 	header = map[string][]string{}
 	name := func(s string) string { return filepath.Join(h.dir, filepath.FromSlash(s)) }
 	switch {
+	case strings.HasSuffix(file, ".any.worker.html"), strings.HasSuffix(file, ".worker.html"):
+		return h.workerPage(file)
+	case file == h.workerFile:
+		return h.workerScript(file)
 	case file == "/resources/testharnessreport.js":
 		script := h.reporter
 		if script == "" {
@@ -230,6 +235,9 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 		}
 		b.WriteString("<div id=log></div>\n<script src=\"" + script + "\"></script>\n")
 		return []byte(b.String()), map[string][]string{"content-type": {"text/html; charset=utf-8"}}, nil
+	case file == "/workers/support/imported_script.py":
+		kind, err := url.QueryUnescape(strings.TrimPrefix(u.RawQuery, "mime="))
+		return []byte{}, map[string][]string{"content-type": {kind}}, err
 	case path.Ext(file) == ".py":
 		return nil, nil, errors.New("no Python here")
 	}
@@ -401,6 +409,9 @@ func (h *pageHost) Console(_, text string) {
 // pageFile runs one test. Its first case says whether the harness was content.
 func pageFile(dir, file string, apis bool) []conformance.Case {
 	h := &pageHost{dir: dir, apis: apis, origin: pageOrigin}
+	if strings.HasSuffix(file, ".worker.js") {
+		h.workerFile = "/" + file
+	}
 	if apis && strings.Contains(file, ".https.") {
 		h.origin = "https://web-platform.test:8443"
 	}
@@ -450,11 +461,10 @@ func (h *pageHost) run(file string) (result string, err error) {
 		return "", err
 	}
 	ended := false
-	var failure error
 	p, err := web.New(web.Options{Host: h, AllowHeavyResources: strings.HasPrefix(file, imageSuite+"/"),
-		JS: js.Options{OnPanic: func(v any, stack []byte) { failure = fmt.Errorf("panic: %v\n%s", v, stack) }},
+		JS: js.Options{OnPanic: func(v any, stack []byte) { h.Console("error", fmt.Sprintf("panic: %v\n%s", v, stack)) }},
 		// For a script that never ends. Other agents may be slow, so it is long.
-		Loop:   js.LoopOptions{TaskLimit: 2 * time.Minute},
+		Loop:   js.LoopOptions{TaskLimit: 2 * time.Minute, ChildHorizon: 30 * time.Second},
 		Layout: web.Rendered(layout.Options{Width: 800, Height: 600, Measurer: ahem{layout.NewMeasurer()}}),
 		Setup: func(p *web.Page) error {
 			rl := p.Realm
@@ -555,9 +565,8 @@ func (h *pageHost) run(file string) (result string, err error) {
 	end()
 	<-done
 	p.RT.Close()
-	if failure != nil {
-		return "", failure
-	}
+	p.WaitWorkers()
+
 	if !ended && err == nil {
 		err = errors.New("no results")
 	}

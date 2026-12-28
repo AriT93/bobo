@@ -1,0 +1,440 @@
+workers/SharedWorker-constructor.html: Test SharedWorker constructor suceeds.
+workers/SharedWorker-constructor.html: Test SharedWorker constructor with null name does not result in an exception.
+workers/SharedWorker-constructor.html: Test SharedWorker constructor with undefined name does not result in an exception.
+workers/SharedWorker-constructor.html: Test SharedWorker constructor without a name does not result in an exception.
+workers/SharedWorker-constructor.html: Test SharedWorker creation without arguments results in exception.
+workers/SharedWorker-constructor.html: Test recursive worker creation results in exception.
+workers/SharedWorker-constructor.html: Test toString exception propagated correctly.
+workers/SharedWorker-creator-gone-broadcastchannel.https.window.js
+workers/SharedWorker-creator-gone-broadcastchannel.https.window.js: A shared worker kept alive by another document can create a BroadcastChannel and post on it after its creator is gone
+workers/SharedWorker-creator-gone-broadcastchannel.https.window.js: A shared worker kept alive by another document can post on a BroadcastChannel it created before its creator went away
+workers/SharedWorker-creator-gone-storage.https.window.js
+workers/SharedWorker-creator-gone-storage.https.window.js: Cache Storage works in a shared worker kept alive by another document after its creator is gone
+workers/SharedWorker-creator-gone-storage.https.window.js: IndexedDB works in a shared worker kept alive by another document after its creator is gone
+workers/SharedWorker-creator-gone-storage.https.window.js: StorageManager works in a shared worker kept alive by another document after its creator is gone
+workers/SharedWorker-detach-frame-in-error-event.html: Test frame detach in shared worker's error handler
+workers/SharedWorker-exception-propagation.html: Uncaught error in shared worker should not propagate to window
+workers/SharedWorker-exception.html: This test checks whether exceptions in SharedWorkers are logged to the parent document. An exception should be logged to the error console.
+workers/SharedWorker-extendedLifetime-blob.html
+workers/SharedWorker-extendedLifetime-blob.html: Blob URL SharedWorker should survive across navigations with extendedLifetime
+workers/SharedWorker-extendedLifetime-data.html
+workers/SharedWorker-extendedLifetime-data.html: Data URL SharedWorker should survive across navigations with extendedLifetime
+workers/SharedWorker-extendedLifetime-named-module.html
+workers/SharedWorker-extendedLifetime-named-module.html: Module SharedWorker should survive across navigations with extendedLifetime
+workers/SharedWorker-extendedLifetime-named-module.html: Named SharedWorker should survive across navigations with extendedLifetime
+workers/SharedWorker-extendedLifetime.html
+workers/SharedWorker-extendedLifetime.html: SharedWorker lifetime should be extended with extendedLifetime
+workers/SharedWorker-script-error.html: Test script error handled.
+workers/SharedWorker-script-error.html: Test script error unhandled.
+workers/SharedWorker-simple.html: Test simple shared worker construction case.
+workers/SharedWorkerPerformanceNow.html: performance.now() exists in shared workers and reports reasonable times
+workers/SharedWorker_blobUrl.html: Blob URL shared by document on SharedWorker
+workers/SharedWorker_dataUrl.html
+workers/SharedWorker_dataUrl.html: Data URL not shared by cross-origin SharedWorkers
+workers/SharedWorker_dataUrl.html: Data URLs shared by same-origin SharedWorkers
+workers/Worker-postMessage-happens-in-parallel.https.html
+workers/Worker-postMessage-happens-in-parallel.https.html: Tests that calling "worker.postMessage()" will occur truly in parallel to the main JS thread
+workers/WorkerGlobalScope_setInterval.htm
+workers/WorkerGlobalScope_setInterval.htm: WorkerGlobalScope API: setInterval()
+workers/baseurl/alpha/import-in-moduleworker.html: Base URL in module dedicated workers: import
+workers/baseurl/alpha/importScripts-in-sharedworker.html
+workers/baseurl/alpha/importScripts-in-worker.html
+workers/baseurl/alpha/worker-in-worker.html: Base URL in workers: new Worker()
+workers/baseurl/alpha/xhr-in-moduleworker.html: Base URL in module dedicated workers: XHR
+workers/baseurl/alpha/xhr-in-sharedworker.html
+workers/baseurl/alpha/xhr-in-worker.html
+workers/constructors/SharedWorker/Infinity-arguments.html: Test constructing a shared worker with Infinity
+workers/constructors/SharedWorker/NaN-arguments.html: Test constructing a shared worker with NaN
+workers/constructors/SharedWorker/SharedWorker-constructor.html: Test Sharedworker creation with no arguments
+workers/constructors/SharedWorker/SharedWorker-constructor.html: Test invalid script URL.
+workers/constructors/SharedWorker/SharedWorker-constructor.html: Test toString propagation exception.
+workers/constructors/SharedWorker/URLMismatchError.htm: Web Workers: SharedWorker - same name, different URL
+workers/constructors/SharedWorker/connect-event.html: Test connect event for a shared worker
+workers/constructors/SharedWorker/dummy-name.html: creating a dummy shared worker with name "foo"
+workers/constructors/SharedWorker/dummy-shared-worker.html: creating a dummy shared worker
+workers/constructors/SharedWorker/empty-name.html: creating a dummy shared worker with explicit name ""
+workers/constructors/SharedWorker/global-members.html: Test if global members exist in a shared worker
+workers/constructors/SharedWorker/interface-objects.html: Test if interface objects exist in a shared worker
+workers/constructors/SharedWorker/name.html: Test self.name in a shared worker
+workers/constructors/SharedWorker/no-arguments-ctor.html: no arguments
+workers/constructors/SharedWorker/null-arguments.html: Test constructing a shared worker with null
+workers/constructors/SharedWorker/number-arguments.html: Test constructing a shared worker with 1
+workers/constructors/SharedWorker/port-onmessage.html: Test SharedWorker.port.onmessage
+workers/constructors/SharedWorker/port-properties.html: worker.port
+workers/constructors/SharedWorker/port-readonly.html: setting worker.port
+workers/constructors/SharedWorker/same-origin.html: about_blank
+workers/constructors/SharedWorker/same-origin.html: data_url
+workers/constructors/SharedWorker/same-origin.html: http_port_8012
+workers/constructors/SharedWorker/same-origin.html: https_port_80
+workers/constructors/SharedWorker/same-origin.html: https_port_8000
+workers/constructors/SharedWorker/same-origin.html: javascript_url
+workers/constructors/SharedWorker/same-origin.html: non-parsable URL
+workers/constructors/SharedWorker/same-origin.html: opera_com
+workers/constructors/SharedWorker/same-origin.html: port_81
+workers/constructors/SharedWorker/same-origin.html: unsupported_scheme
+workers/constructors/SharedWorker/setting-port-members.html
+workers/constructors/SharedWorker/undefined-arguments.html: Test constructing a shared worker with undefined
+workers/constructors/SharedWorker/unexpected-global-properties.html: Test unexpected properties are not in global scope
+workers/constructors/SharedWorker/unresolvable-url.html: resolving broken url
+workers/data-url-shared.html
+workers/data-url-shared.html: A data: URL shared worker should not be shared among origins.
+workers/data-url-shared.html: application/javascript MIME allowed
+workers/data-url-shared.html: communication goes both ways
+workers/data-url-shared.html: cross-origin worker
+workers/data-url-shared.html: empty MIME allowed
+workers/data-url-shared.html: indexedDB is inaccessible
+workers/data-url-shared.html: indexedDB is present
+workers/data-url-shared.html: text/plain MIME allowed
+workers/data-url-shared.html: worker has opaque origin
+workers/dedicated-worker-in-data-url-context.window.js: Create a data url dedicated worker in a data url frame
+workers/dedicated-worker-in-data-url-context.window.js: Create a dedicated worker in a data url frame
+workers/dedicated-worker-in-shared-worker-inflight.https.window.js
+workers/dedicated-worker-in-shared-worker-inflight.https.window.js: In-flight child script fetch cancelled by SharedWorker self.close() does not execute
+workers/dedicated-worker-in-shared-worker-inflight.https.window.js: In-flight child script fetch cancelled by child.terminate() does not execute
+workers/dedicated-worker-in-shared-worker-inflight.https.window.js: In-flight child script fetch cancelled when sole client disconnects
+workers/dedicated-worker-in-shared-worker-inflight.https.window.js: In-flight child script fetch completes for surviving client after creator client disconnects
+workers/dedicated-worker-in-shared-worker-inflight.https.window.js: Synchronously terminating child right after new Worker() prevents execution
+workers/dedicated-worker-in-shared-worker-messaging.https.window.js
+workers/dedicated-worker-in-shared-worker-messaging.https.window.js: Child DW started from window-created blob URL keeps running after creator window closes
+workers/dedicated-worker-in-shared-worker-messaging.https.window.js: Concurrent sibling and grandchild dedicated workers operate independently
+workers/dedicated-worker-in-shared-worker-messaging.https.window.js: Rapid last-client disconnect and immediate reconnect leaves child worker consistent
+workers/dedicated-worker-in-shared-worker-messaging.https.window.js: SharedWorker classic blob: child and grandchild survive synchronous URL.revokeObjectURL()
+workers/dedicated-worker-in-shared-worker-messaging.https.window.js: SharedWorker module blob: child and grandchild survive synchronous URL.revokeObjectURL()
+workers/dedicated-worker-in-shared-worker-messaging.https.window.js: Transferred MessagePort to slow child DW preserves early messages and survives creator navigation
+workers/dedicated-worker-in-shared-worker-tree-teardown.https.window.js
+workers/dedicated-worker-in-shared-worker-tree-teardown.https.window.js: 3-level tree teardown (child-terminate) terminates child and grandchild and releases locks
+workers/dedicated-worker-in-shared-worker-tree-teardown.https.window.js: 3-level tree teardown (last-client-disconnect) terminates child and grandchild and releases locks
+workers/dedicated-worker-in-shared-worker-tree-teardown.https.window.js: 3-level tree teardown (shared-worker-close) terminates child and grandchild and releases locks
+workers/dedicated-worker-in-shared-worker-tree-teardown.https.window.js: Busy-looping child dedicated worker is forcibly terminated on child-terminate
+workers/dedicated-worker-in-shared-worker-tree-teardown.https.window.js: Child dedicated worker calling self.close() terminates grandchild and releases locks without terminating SharedWorker
+workers/dedicated-worker-in-shared-worker.window.js
+workers/dedicated-worker-in-shared-worker.window.js: A shared worker keeps its classic dedicated worker when the first window closes
+workers/dedicated-worker-in-shared-worker.window.js: A shared worker keeps its module dedicated worker when the first window closes
+workers/interfaces/SharedWorkerGlobalScope/name/getting.html: getting name
+workers/interfaces/SharedWorkerGlobalScope/name/getting.html: getting name 1
+workers/interfaces/SharedWorkerGlobalScope/name/getting.html: getting name 2
+workers/interfaces/SharedWorkerGlobalScope/name/setting.html: setting name
+workers/interfaces/WorkerGlobalScope/location/redirect-sharedworker.html
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in onerror: classic: handler
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in onerror: classic: listener
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in onmessage: classic: handler
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in onmessage: classic: listener
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in setTimeout-function: classic: handler
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in setTimeout-function: classic: listener
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in setTimeout-string: classic: handler
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in setTimeout-string: classic: listener
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in toplevel: classic: handler
+workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in toplevel: classic: listener
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in onerror: module: handler
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in onerror: module: listener
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in onmessage: module: handler
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in onmessage: module: listener
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in setTimeout-function: module: handler
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in setTimeout-function: module: listener
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in setTimeout-string: module: handler
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in setTimeout-string: module: listener
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in toplevel: module: handler
+workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in toplevel: module: listener
+workers/modules/dedicated-worker-blob-url-sandboxed-iframe.html
+workers/modules/dedicated-worker-blob-url.window.js
+workers/modules/dedicated-worker-blob-url.window.js: A module worker created from a blob URL can import another blob URL.
+workers/modules/dedicated-worker-blob-url.window.js: A module worker created from a blob URL revoked immediately after construction can import another blob URL.
+workers/modules/dedicated-worker-import-blob-url.any.worker.js
+workers/modules/dedicated-worker-import-csp.html
+workers/modules/dedicated-worker-import-csp.html: script-src 'self' directive should disallow cross origin dynamic import.
+workers/modules/dedicated-worker-import-csp.html: script-src 'self' directive should disallow cross origin static import.
+workers/modules/dedicated-worker-import-csp.html: script-src * directive should allow cross origin dynamic import.
+workers/modules/dedicated-worker-import-csp.html: script-src * directive should allow cross origin static import.
+workers/modules/dedicated-worker-import-csp.html: script-src-elem 'self' directive should disallow cross origin dynamic import.
+workers/modules/dedicated-worker-import-csp.html: script-src-elem 'self' directive should not take effect on static import.
+workers/modules/dedicated-worker-import-csp.html: worker-src 'self' directive should disallow cross origin static import.
+workers/modules/dedicated-worker-import-csp.html: worker-src 'self' directive should not take effect on dynamic import.
+workers/modules/dedicated-worker-import-csp.html: worker-src 'self' directive should override script-src * directive and disallow cross origin static import.
+workers/modules/dedicated-worker-import-csp.html: worker-src * directive should allow cross origin static import.
+workers/modules/dedicated-worker-import-csp.html: worker-src * directive should override script-src 'self' directive and allow cross origin static import.
+workers/modules/dedicated-worker-import-data-url-cross-origin.html
+workers/modules/dedicated-worker-import-data-url-cross-origin.html: dynamic import data url from data: URL should be allowed.
+workers/modules/dedicated-worker-import-data-url-cross-origin.html: dynamic import script from data: URL should be blocked.
+workers/modules/dedicated-worker-import-data-url-cross-origin.html: static import data url from data: URL should be allowed.
+workers/modules/dedicated-worker-import-data-url-cross-origin.html: static import script from data: URL should be allowed.
+workers/modules/dedicated-worker-import-data-url.any.worker.js
+workers/modules/dedicated-worker-import-referrer.html
+workers/modules/dedicated-worker-import-referrer.html: Cross-origin dynamic import with "no-referrer" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Cross-origin dynamic import with "origin" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Cross-origin dynamic import with "same-origin" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Cross-origin static import with "no-referrer" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Cross-origin static import with "origin" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Cross-origin static import with "same-origin" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Same-origin dynamic import with "no-referrer" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Same-origin dynamic import with "origin" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Same-origin dynamic import with "same-origin" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Same-origin static import with "no-referrer" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Same-origin static import with "origin" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Same-origin static import with "same-origin" referrer policy.
+workers/modules/dedicated-worker-import-referrer.html: Same-origin top-level module script loading with "no-referrer" referrer policy
+workers/modules/dedicated-worker-import-referrer.html: Same-origin top-level module script loading with "origin" referrer policy
+workers/modules/dedicated-worker-import-referrer.html: Same-origin top-level module script loading with "same-origin" referrer policy
+workers/modules/dedicated-worker-import-scripts.any.worker.js: importScripts() from a dynamically imported module in a classic worker
+workers/modules/dedicated-worker-import.any.worker.js
+workers/modules/dedicated-worker-options-credentials.html
+workers/modules/dedicated-worker-options-credentials.html: Test initialization: setting up cross-origin cookie
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type-module credentials=omit should not send the credentials for cross-origin dynamic imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type-module credentials=omit should not send the credentials for cross-origin static imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should always send the credentials for same-origin dynamic imports regardless of the credentials option (default).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should always send the credentials for same-origin dynamic imports regardless of the credentials option (include).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should always send the credentials for same-origin dynamic imports regardless of the credentials option (omit).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should always send the credentials for same-origin dynamic imports regardless of the credentials option (same-origin).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should always send the credentials regardless of the credentials option (default).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should always send the credentials regardless of the credentials option (include).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should always send the credentials regardless of the credentials option (omit).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should always send the credentials regardless of the credentials option (same-origin).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should never send the credentials for cross-origin dynamic imports regardless of the credentials option (default).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should never send the credentials for cross-origin dynamic imports regardless of the credentials option (include).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should never send the credentials for cross-origin dynamic imports regardless of the credentials option (omit).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=classic should never send the credentials for cross-origin dynamic imports regardless of the credentials option (same-origin).
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=include should send the credentials
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=include should send the credentials for cross-origin dynamic imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=include should send the credentials for cross-origin static imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=include should send the credentials for same-origin dynamic imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=include should send the credentials for same-origin static imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=omit should not send the credentials
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=omit should not send the credentials for same-origin dynamic imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=omit should not send the credentials for same-origin static imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=same-origin should not send the credentials for cross-origin dynamic imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=same-origin should not send the credentials for cross-origin static imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=same-origin should send the credentials
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=same-origin should send the credentials for same-origin dynamic imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and credentials=same-origin should send the credentials for same-origin static imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and default credentials option should behave as credentials=same-origin and not send the credentials for cross-origin dynamic imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and default credentials option should behave as credentials=same-origin and not send the credentials for cross-origin static imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and default credentials option should behave as credentials=same-origin and send the credentials
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and default credentials option should behave as credentials=same-origin and send the credentials for same-origin dynamic imports
+workers/modules/dedicated-worker-options-credentials.html: new Worker() with type=module and default credentials option should behave as credentials=same-origin and send the credentials for same-origin static imports
+workers/modules/dedicated-worker-parse-error-failure.html: Module worker construction for script with syntax error should dispatch an event named error.
+workers/modules/dedicated-worker-parse-error-failure.html: Static import on module worker for script with syntax error should dispatch an event named error.
+workers/modules/shared-worker-import-blob-url.window.js: Dynamic import and then static import.
+workers/modules/shared-worker-import-blob-url.window.js: Dynamic import.
+workers/modules/shared-worker-import-blob-url.window.js: Nested dynamic import.
+workers/modules/shared-worker-import-blob-url.window.js: Nested static import.
+workers/modules/shared-worker-import-blob-url.window.js: Static import (cross-origin).
+workers/modules/shared-worker-import-blob-url.window.js: Static import (redirect).
+workers/modules/shared-worker-import-blob-url.window.js: Static import and then dynamic import.
+workers/modules/shared-worker-import-blob-url.window.js: Static import.
+workers/modules/shared-worker-import-blob-url.window.js: eval(import()).
+workers/modules/shared-worker-import-csp.html
+workers/modules/shared-worker-import-csp.html: script-src 'self' directive should disallow cross origin dynamic import.
+workers/modules/shared-worker-import-csp.html: script-src 'self' directive should disallow cross origin static import.
+workers/modules/shared-worker-import-csp.html: script-src * directive should allow cross origin dynamic import.
+workers/modules/shared-worker-import-csp.html: script-src * directive should allow cross origin static import.
+workers/modules/shared-worker-import-csp.html: worker-src 'self' directive should disallow cross origin static import.
+workers/modules/shared-worker-import-csp.html: worker-src 'self' directive should not take effect on dynamic import.
+workers/modules/shared-worker-import-csp.html: worker-src 'self' directive should override script-src * directive and disallow cross origin static import.
+workers/modules/shared-worker-import-csp.html: worker-src * directive should allow cross origin static import.
+workers/modules/shared-worker-import-csp.html: worker-src * directive should override script-src 'self' directive and allow cross origin static import.
+workers/modules/shared-worker-import-data-url-cross-origin.html: dynamic import data url from data: URL should be allowed.
+workers/modules/shared-worker-import-data-url-cross-origin.html: dynamic import script from data: URL should be blocked.
+workers/modules/shared-worker-import-data-url-cross-origin.html: static import data url from data: URL should be allowed.
+workers/modules/shared-worker-import-data-url-cross-origin.html: static import script from data: URL should be allowed.
+workers/modules/shared-worker-import-data-url.window.js: Dynamic import and then static import.
+workers/modules/shared-worker-import-data-url.window.js: Dynamic import.
+workers/modules/shared-worker-import-data-url.window.js: Nested dynamic import.
+workers/modules/shared-worker-import-data-url.window.js: Nested static import.
+workers/modules/shared-worker-import-data-url.window.js: Static import (cross-origin).
+workers/modules/shared-worker-import-data-url.window.js: Static import (redirect).
+workers/modules/shared-worker-import-data-url.window.js: Static import and then dynamic import.
+workers/modules/shared-worker-import-data-url.window.js: Static import.
+workers/modules/shared-worker-import-data-url.window.js: eval(import()).
+workers/modules/shared-worker-import-failure.html: Dynamic import for non-existent script should throw an exception.
+workers/modules/shared-worker-import-failure.html: SharedWorker construction for a file URL should throw an exception.
+workers/modules/shared-worker-import-failure.html: SharedWorker construction for an invalid URL should throw an exception.
+workers/modules/shared-worker-import-failure.html: Static import for non-existent script should dispatch an ErrorEvent.
+workers/modules/shared-worker-import-failure.html: Worker construction for non-existent script should dispatch an ErrorEvent.
+workers/modules/shared-worker-import-failure.html: importScripts() on module worker should throw an exception.
+workers/modules/shared-worker-import-meta.html: Test import.meta.url on the imported module script with a fragment.
+workers/modules/shared-worker-import-meta.html: Test import.meta.url on the imported module script.
+workers/modules/shared-worker-import-meta.html: Test import.meta.url on the top-level module script.
+workers/modules/shared-worker-import-referrer.html
+workers/modules/shared-worker-import-referrer.html: Cross-origin dynamic import with "no-referrer" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Cross-origin dynamic import with "origin" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Cross-origin dynamic import with "same-origin" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Cross-origin static import with "no-referrer" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Cross-origin static import with "origin" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Cross-origin static import with "same-origin" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Same-origin dynamic import with "no-referrer" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Same-origin dynamic import with "origin" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Same-origin dynamic import with "same-origin" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Same-origin static import with "no-referrer" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Same-origin static import with "origin" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Same-origin static import with "same-origin" referrer policy.
+workers/modules/shared-worker-import-referrer.html: Same-origin top-level module script loading with "no-referrer" referrer policy
+workers/modules/shared-worker-import-referrer.html: Same-origin top-level module script loading with "origin" referrer policy
+workers/modules/shared-worker-import-referrer.html: Same-origin top-level module script loading with "same-origin" referrer policy
+workers/modules/shared-worker-import.window.js: Dynamic import and then static import.
+workers/modules/shared-worker-import.window.js: Dynamic import.
+workers/modules/shared-worker-import.window.js: Nested dynamic import.
+workers/modules/shared-worker-import.window.js: Nested static import.
+workers/modules/shared-worker-import.window.js: Static import (cross-origin).
+workers/modules/shared-worker-import.window.js: Static import (redirect).
+workers/modules/shared-worker-import.window.js: Static import and then dynamic import.
+workers/modules/shared-worker-import.window.js: Static import.
+workers/modules/shared-worker-import.window.js: eval(import()).
+workers/modules/shared-worker-options-credentials.html: Test initialization: setting up cross-origin cookie
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should always send the credentials for same-origin dynamic imports regardless of the credentials option (default).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should always send the credentials for same-origin dynamic imports regardless of the credentials option (include).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should always send the credentials for same-origin dynamic imports regardless of the credentials option (omit).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should always send the credentials for same-origin dynamic imports regardless of the credentials option (same-origin).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should always send the credentials regardless of the credentials option (default).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should always send the credentials regardless of the credentials option (include).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should always send the credentials regardless of the credentials option (omit).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should always send the credentials regardless of the credentials option (same-origin).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should never send the credentials for cross-origin dynamic imports regardless of the credentials option (default).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should never send the credentials for cross-origin dynamic imports regardless of the credentials option (include).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should never send the credentials for cross-origin dynamic imports regardless of the credentials option (omit).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=classic should never send the credentials for cross-origin dynamic imports regardless of the credentials option (same-origin).
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=include should send the credentials
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=include should send the credentials for cross-origin dynamic imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=include should send the credentials for cross-origin static imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=include should send the credentials for same-origin dynamic imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=include should send the credentials for same-origin static imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=omit should not send the credentials
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=omit should not send the credentials for cross-origin dynamic imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=omit should not send the credentials for cross-origin static imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=omit should not send the credentials for same-origin dynamic imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=omit should not send the credentials for same-origin static imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=same-origin should not send the credentials for cross-origin dynamic imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=same-origin should not send the credentials for cross-origin static imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=same-origin should send the credentials
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=same-origin should send the credentials for same-origin dynamic imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and credentials=same-origin should send the credentials for same-origin static imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and default credentials option should behave as credentials=same-origin and not send the credentials for cross-origin dynamic imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and default credentials option should behave as credentials=same-origin and not send the credentials for cross-origin static imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and default credentials option should behave as credentials=same-origin and send the credentials
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and default credentials option should behave as credentials=same-origin and send the credentials for same-origin dynamic imports
+workers/modules/shared-worker-options-credentials.html: new SharedWorker() with type=module and default credentials option should behave as credentials=same-origin and send the credentials for same-origin static imports
+workers/modules/shared-worker-options-type.html: Test worker construction with an empty worker type.
+workers/modules/shared-worker-options-type.html: Test worker construction with an unknown worker type.
+workers/modules/shared-worker-options-type.html: Test worker construction with the "classic" worker type.
+workers/modules/shared-worker-options-type.html: Test worker construction with the "module" worker type.
+workers/modules/shared-worker-options-type.html: Test worker construction with the default worker type.
+workers/modules/shared-worker-parse-error-failure.html
+workers/modules/shared-worker-parse-error-failure.html: Module shared worker construction for script with syntax error should dispatch an event named error.
+workers/modules/shared-worker-parse-error-failure.html: Static import on module shared worker for script with syntax error should dispatch an event named error.
+workers/semantics/encodings/002.html: encoding, shared worker
+workers/semantics/encodings/003.html
+workers/semantics/encodings/003.html: URL encoding, dedicated worker
+workers/semantics/encodings/004.html: URL encoding, shared worker
+workers/semantics/interface-objects/001.worker.js: The CanvasGradient interface object should be exposed.
+workers/semantics/interface-objects/001.worker.js: The CanvasPattern interface object should be exposed.
+workers/semantics/interface-objects/001.worker.js: The FileList interface object should be exposed.
+workers/semantics/interface-objects/001.worker.js: The ImageBitmap interface object should be exposed.
+workers/semantics/interface-objects/001.worker.js: The ImageData interface object should be exposed.
+workers/semantics/interface-objects/001.worker.js: The Path2D interface object should be exposed.
+workers/semantics/interface-objects/001.worker.js: The TextMetrics interface object should be exposed.
+workers/semantics/multiple-workers/001.html: shared
+workers/semantics/multiple-workers/004.html: shared worker with multiple documents
+workers/semantics/multiple-workers/008.html: messagechannel in shared worker
+workers/semantics/multiple-workers/exposure.any.worker.js: SharedWorker exposure
+workers/semantics/navigation/001.html
+workers/semantics/navigation/001.html: navigating
+workers/semantics/navigation/002.html
+workers/semantics/navigation/002.html: navigating 2
+workers/semantics/reporting-errors/001.html: shared worker, not handled
+workers/semantics/reporting-errors/002.html: shared worker, addEventListener
+workers/semantics/reporting-errors/003.html: shared worker, no error event on worker or port
+workers/semantics/reporting-errors/004.html: shared worker in two documents and window.onerror
+workers/semantics/run-a-worker/002.html: worker global scope, shared worker
+workers/semantics/run-a-worker/003.html: shared
+workers/semantics/structured-clone/dedicated.html: A subclass instance will be received as its closest transferable superclass
+workers/semantics/structured-clone/dedicated.html: Array FileList object, FileList empty
+workers/semantics/structured-clone/dedicated.html: Array ImageBitmap object, ImageBitmap 1x1 transparent black
+workers/semantics/structured-clone/dedicated.html: Array ImageBitmap object, ImageBitmap 1x1 transparent non-black
+workers/semantics/structured-clone/dedicated.html: Array ImageData object, ImageData 1x1 non-transparent non-black
+workers/semantics/structured-clone/dedicated.html: Array ImageData object, ImageData 1x1 transparent black
+workers/semantics/structured-clone/dedicated.html: FileList empty
+workers/semantics/structured-clone/dedicated.html: Growable SharedArrayBuffer
+workers/semantics/structured-clone/dedicated.html: ImageBitmap
+workers/semantics/structured-clone/dedicated.html: ImageBitmap 1x1 non-transparent non-black
+workers/semantics/structured-clone/dedicated.html: ImageBitmap 1x1 transparent black
+workers/semantics/structured-clone/dedicated.html: ImageData 1x1 non-transparent non-black
+workers/semantics/structured-clone/dedicated.html: ImageData 1x1 transparent black
+workers/semantics/structured-clone/dedicated.html: Length-tracking DataView is transferable
+workers/semantics/structured-clone/dedicated.html: Length-tracking TypedArray is transferable
+workers/semantics/structured-clone/dedicated.html: Object FileList object, FileList empty
+workers/semantics/structured-clone/dedicated.html: Object ImageBitmap object, ImageBitmap 1x1 transparent black
+workers/semantics/structured-clone/dedicated.html: Object ImageBitmap object, ImageBitmap 1x1 transparent non-black
+workers/semantics/structured-clone/dedicated.html: Object ImageData object, ImageData 1x1 non-transparent non-black
+workers/semantics/structured-clone/dedicated.html: Object ImageData object, ImageData 1x1 transparent black
+workers/semantics/structured-clone/dedicated.html: OffscreenCanvas
+workers/semantics/structured-clone/dedicated.html: Resizable ArrayBuffer
+workers/semantics/structured-clone/dedicated.html: Resizable ArrayBuffer is transferable
+workers/semantics/structured-clone/dedicated.html: Serializing OOB DataView throws
+workers/semantics/structured-clone/dedicated.html: Serializing OOB TypedArray throws
+workers/semantics/structured-clone/dedicated.html: Transferring OOB DataView throws
+workers/semantics/structured-clone/dedicated.html: Transferring OOB TypedArray throws
+workers/semantics/structured-clone/shared.html
+workers/semantics/xhr/001.html
+workers/semantics/xhr/001.html: async XMLHttpRequest in dedicated worker
+workers/semantics/xhr/002.html
+workers/semantics/xhr/002.html: sync XMLHttpRequest in dedicated worker
+workers/semantics/xhr/003.html
+workers/semantics/xhr/003.html: async XMLHttpRequest in shared worker
+workers/semantics/xhr/004.html
+workers/semantics/xhr/004.html: sync XMLHttpRequest in shared worker
+workers/semantics/xhr/005.html
+workers/semantics/xhr/005.html: base url, dedicated worker
+workers/semantics/xhr/006.html
+workers/semantics/xhr/006.html: base url, shared worker
+workers/shared-worker-from-blob-url.window.js: Blob URLs should not resolve relative to document base URL.
+workers/shared-worker-from-blob-url.window.js: Connecting to a shared worker on a revoked blob URL works.
+workers/shared-worker-from-blob-url.window.js: Creating a shared worker from a blob URL works immediately before revoking.
+workers/shared-worker-from-blob-url.window.js: Creating a shared worker from a blob URL works.
+workers/shared-worker-identity.window.js
+workers/shared-worker-identity.window.js: A document and its iframe share an unnamed worker with the same URL
+workers/shared-worker-identity.window.js: Concurrent and later connections share a worker with the same name
+workers/shared-worker-identity.window.js: Omitted, empty, undefined and null names share an unnamed worker
+workers/shared-worker-in-data-url-context.window.js: Create a data url shared worker in a data url frame
+workers/shared-worker-in-data-url-context.window.js: Create a shared worker in a data url frame
+workers/shared-worker-name-via-options.html: Test the name property of shared workers mixing constructor options and constructor strings
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: classic to module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: default to extended in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: default to extended in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: default to include in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: default to include in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: default to module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: default to omit in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: default to omit in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: extended to default in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: extended to default in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: false to true in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: false to true in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: include to default in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: include to default in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: include to omit in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: include to omit in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: include to same-origin in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: include to same-origin in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: module to classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: module to default
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: omit to default in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: omit to default in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: omit to include in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: omit to include in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: omit to same-origin in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: omit to same-origin in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: same-origin to include in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: same-origin to include in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: same-origin to omit in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: same-origin to omit in module
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: true to false in classic
+workers/shared-worker-options-mismatch.html: Connecting to shared worker with different options should be blocked: true to false in module
+workers/shared-worker-parse-error-failure.html: Classic shared worker construction for script with syntax error should dispatch an event named error.
+workers/shared-worker-parse-error-failure.html: Static import on classic shared worker should dispatch an event named error.
+workers/shared-worker-partitioned-cookies.tentative.https.html: SharedWorker: Partitioned Cookies
+workers/shared-worker-partitioned.tentative.html: Test partitioning of shared workers
+workers/shared-worker-runtime-error-is-not-parse-error.html: JSON.parse() error fires at global scope but not at SharedWorker
+workers/shared-worker-runtime-error-is-not-parse-error.html: Script parse error dispatches plain Event at SharedWorker
+workers/shared-worker-runtime-error-is-not-parse-error.html: eval() with syntax error fires at global scope but not at SharedWorker
+workers/worker-request-animation-frame.html
+workers/worker-request-animation-frame.html: requestAnimationTime reports frame time relative to worker load
