@@ -197,6 +197,10 @@ type bufferedBody struct {
 }
 
 func (c *Client) finish(ctx context.Context, r *Request, res *Response) (*Response, error) {
+	if r.RequireScript && !JavaScriptMIME(res.Header.Get("Content-Type")) {
+		res.Body.Close()
+		return nil, ErrMIME
+	}
 	if r.Mode == NoCORS && !r.sameOrigin() && httpURL(r.URL) {
 		if err := sniff(r, res); err != nil {
 			res.Body.Close()

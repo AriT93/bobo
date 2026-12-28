@@ -29,6 +29,7 @@ type workerPool struct {
 	mu                            sync.Mutex
 	wg                            sync.WaitGroup
 	loop                          *js.Loop
+	wasmBudget                    *wasm.Budget
 	workers                       map[*worker]bool
 	ports                         map[uint32]*wire
 	broadcasts                    map[*Window]string
@@ -214,6 +215,11 @@ func (x *worker) run(opt Options, origin string, allowed bool, end func()) {
 	w.policy = x.policy
 	x.local = nil
 	if !local {
+		for _, header := range res.Header {
+			if strings.EqualFold(header[0], "Content-Security-Policy") {
+				res.WorkerPolicies = append(res.WorkerPolicies, header[1])
+			}
+		}
 		for _, h := range res.WorkerPolicies {
 			w.policy.header = append(w.policy.header, csp.Parse(h)...)
 		}
@@ -357,7 +363,7 @@ func (w *Window) openWorker() error {
 		return h.SetupWorker(w.page)
 	}
 	var err error
-	x.wasm, err = wasm.New(w.rt, wasm.Options{Context: x.ctx, Loop: w.loop, Response: func(_ *js.Realm, v js.Value) (*wasm.Response, error) {
+	x.wasm, err = wasm.New(w.rt, wasm.Options{Budget: x.pool.wasmBudget, Context: x.ctx, Loop: w.loop, Response: func(_ *js.Realm, v js.Value) (*wasm.Response, error) {
 		b, err := w.page.TakeBody(v)
 		if err != nil {
 			return nil, err
@@ -375,12 +381,14 @@ func (s *workerScope) ImportScripts(urls ...string) error {
 		return js.TypeErrorf("importScripts in a module worker")
 	}
 	sources := make([]string, len(urls))
+	muted := make([]bool, len(urls))
 	for i, ref := range urls {
 		u, err := s.resolve(s.doc.n, ref)
 		if err != nil {
 			return syntaxError("invalid script URL")
 		}
-		src, err := s.load(Request{URL: u.Href(), Destination: "script", Mode: "same-origin", Credentials: "same-origin"}, "")
+		src, opaque, err := s.loadScript(Request{URL: u.Href(), Destination: "script", Mode: "no-cors", Credentials: "same-origin"}, "")
+		muted[i] = opaque
 		if err != nil {
 			return idl.NewDOMException("NetworkError", "%s", err)
 		}
@@ -388,6 +396,9 @@ func (s *workerScope) ImportScripts(urls ...string) error {
 	}
 	for i, src := range sources {
 		if _, err := s.rl.Eval(urls[i], src); err != nil {
+			if muted[i] {
+				return idl.NewDOMException("NetworkError", "Script error.")
+			}
 			return err
 		}
 	}
@@ -395,24 +406,28 @@ func (s *workerScope) ImportScripts(urls ...string) error {
 }
 
 func (s *workerScope) load(r Request, kind string) (string, error) {
+	src, _, err := s.loadScript(r, kind)
+	return src, err
+}
+
+func (s *workerScope) loadScript(r Request, kind string) (string, bool, error) {
 	if !s.allows(r) {
-		return "", js.TypeErrorf("worker script forbidden")
+		return "", false, js.TypeErrorf("worker script forbidden")
 	}
 	if strings.HasPrefix(r.URL, "data:") || strings.HasPrefix(r.URL, "blob:") {
-		return s.localScript(r.URL, kind)
+		src, err := s.localScript(r.URL, kind)
+		return src, false, err
 	}
-	if !workerOrigin(r.URL, s.Origin()) {
-		return "", js.TypeErrorf("worker script forbidden")
+	if r.Mode == "cors" {
+		r.Credentials = s.page.worker.credentials
 	}
-	r.Mode = "same-origin"
-	r.Credentials = s.page.worker.credentials
 	end := s.loop.Begin()
 	defer end()
 	res, b, err := s.get(s.rt.Context(), r, maxScript)
-	if err != nil || !workerOrigin(res.URL, s.Origin()) || checkModule(res, kind) != nil {
-		return "", js.TypeErrorf("could not load worker script %s", r.URL)
+	if err != nil || checkModule(res, kind) != nil {
+		return "", false, js.TypeErrorf("could not load worker script %s", r.URL)
 	}
-	return strings.TrimPrefix(strings.ToValidUTF8(string(b), "�"), "\ufeff"), nil
+	return strings.TrimPrefix(strings.ToValidUTF8(string(b), "�"), "\ufeff"), res.CrossOrigin || res.Type == "opaque", nil
 }
 
 func (s *workerScope) localScript(address, kind string) (string, error) {

@@ -9,6 +9,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Load classic and module worker imports across origins, transfer readable
+  streams to workers and share the WebAssembly memory limit (#218)
+
 - Run dedicated JavaScript workers in the bobo engine, with classic and module
   scripts, nested workers, transferable messages and broker-controlled requests
   (#218)

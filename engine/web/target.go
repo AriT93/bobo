@@ -209,6 +209,10 @@ func (w *Window) report(err error) {
 		if w.scope != nil && x.Value.IsObject() {
 			if m, err := w.rl.Get(x.Value, "message"); err == nil && m.Kind() == js.KindString {
 				e.message, _ = w.rl.ToString(m)
+				if e.message == "Script error." {
+					w.reportMuted()
+					return
+				}
 			}
 		}
 		if v, err := bind.Any(&bind.Ctx{Realm: w.rl}, x.Value); err == nil {

@@ -373,6 +373,9 @@ func (w *Window) request(c *js.Call) (r Request, timeout time.Duration, err erro
 	}
 	r = Request{URL: a.URL, Method: a.Method, Header: a.Headers, Body: body, Mode: a.Mode, Credentials: a.Credentials,
 		Cache: a.Cache, Redirect: a.Redirect, ReferrerPolicy: a.ReferrerPolicy, Integrity: a.Integrity, Keepalive: a.Keepalive}
+	if w.scope != nil {
+		r.WorkerURL = w.page.worker.address
+	}
 	if !w.allows(r) {
 		w.host.Console("error", "the content security policy forbids a request to "+a.URL)
 		return r, 0, js.TypeErrorf(failedToFetch)

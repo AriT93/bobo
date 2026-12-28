@@ -40,6 +40,7 @@ type Host interface {
 type Request struct {
 	URL, Destination, Mode, Credentials, Integrity, Nonce, ReferrerPolicy string
 	ParserInserted                                                        bool
+	WorkerURL                                                             string // for in-process hosts, which do not have a broker number
 	// The rest is only set for requests of scripts, which have no Destination.
 	Method, Cache, Redirect string
 	Header                  [][2]string

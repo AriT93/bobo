@@ -90,6 +90,8 @@ type Request struct {
 	// but text/css for the destination "style", are refused then, so that a page
 	// cannot take the data of other sites into its process.
 	OpaqueBody bool
+	// RequireScript checks the declared MIME type before exposing a worker import.
+	RequireScript bool
 
 	initiatorOrigin string
 	tainted         bool

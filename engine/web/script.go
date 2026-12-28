@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"mime"
 	"slices"
 	"strings"
 	"time"
@@ -477,7 +478,8 @@ func checkModule(res *Response, kind string) error {
 	}
 	t, _, _ := strings.Cut(res.ContentType, ";")
 	t = lower(strings.TrimSpace(t))
-	if kind == "json" && (t == "application/json" || t == "text/json" || strings.HasSuffix(t, "+json")) || kind == "" && javascript[t] {
+	media, _, _ := mime.ParseMediaType(t)
+	if kind == "json" && (media == "application/json" || media == "text/json" || strings.HasSuffix(media, "+json")) || kind == "" && javascript[t] {
 		return nil
 	}
 	return fmt.Errorf("the type %q is not right for a module", t)

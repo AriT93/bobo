@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AriT93/bobo/engine/js"
-	"time"
 )
 
 func (p *page) waitForLogs(n int) string {
@@ -221,6 +221,21 @@ func TestWorkerMemory(t *testing.T) {
 	p.WaitWorkers()
 	if got := p.opt.JS.Budget.Used(); got != 0 {
 		t.Fatal(got)
+	}
+}
+
+func BenchmarkWorkerStart(b *testing.B) {
+	p := open(b, nil, "", options_{}).settle()
+	for b.Loop() {
+		p.eval(`globalThis.worker=new Worker("data:text/javascript,postMessage(1)");worker.onmessage=e=>log(e.data)`)
+		p.settle()
+		if got := p.waitForLogs(1); got != "1" {
+			b.Fatal(got)
+		}
+		b.StopTimer()
+		p.eval("worker.terminate()")
+		p.WaitWorkers()
+		b.StartTimer()
 	}
 }
 

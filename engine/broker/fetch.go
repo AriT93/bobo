@@ -267,7 +267,11 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 		Redirect: fetch.Redirect(a.Redirect), ReferrerPolicy: fetch.ReferrerPolicy(a.ReferrerPolicy), Integrity: a.Integrity,
 		Initiator: "fetch", Destination: fetch.Destination(a.Destination), OpaqueBody: a.Destination == "script" || a.Destination == "style" || a.Destination == "image",
 		Allow: func(u *url.URL, redirected bool) bool {
-			return p.policies.Allows(csp.Request{URL: u, Self: p.base(), Destination: a.Destination, Nonce: a.Nonce,
+			destination := a.Destination
+			if p.worker != nil && (destination == "script" || destination == "json") {
+				destination = "worker-script"
+			}
+			return p.policies.Allows(csp.Request{URL: u, Self: p.base(), Destination: destination, Nonce: a.Nonce,
 				ParserInserted: a.ParserInserted, Redirected: redirected})
 		},
 
@@ -279,12 +283,13 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 			r.Credentials = fetch.Omit
 		}
 		if a.Destination == "script" || a.Destination == "json" {
-			r.Mode = fetch.SameOrigin
-			r.OpaqueBody = false
+			if a.Mode != "cors" && (a.Mode != "no-cors" || a.Destination != "script") {
+				return fetch.Request{}, false, errRequest
+			}
+			r.RequireScript = a.Destination == "script"
+			r.OpaqueBody = a.Mode == "no-cors"
 		}
-		if a.Keepalive {
-			return fetch.Request{}, false, errRequest
-		}
+		a.Keepalive = false
 	}
 	for _, h := range a.Headers {
 		if !fetch.ForbiddenHeader(h[0], h[1]) {

@@ -62,20 +62,22 @@ the Web IDL exposure `Worker`. The URL and base used by the network code are
 private. `Worker` loads on first use. A worker can start another worker, run a
 classic or module script, use `importScripts` in a classic script, and exchange
 cloned messages, buffers and ports. The two loops exchange strings and port
-numbers. A worker never calls into its owner's runtime.
+numbers. A worker never calls into its owner's runtime. The first network
+script must be same-origin. Classic imports can load opaque scripts and
+module imports use CORS. A transferred readable stream uses a private
+message port for pulls and chunks.
 
 The process allows 32 workers, 16 per document and four levels deep. A worker
 task has 60 seconds. A message has at most 4 MiB of packed text. At most 1000
 messages or 16 MiB wait for a worker. The page and workers share the JavaScript
-heap limit. Workers end with their owner. `terminate()` cancels the worker's
+heap and WebAssembly memory limits. Workers end with their owner. `terminate()` cancels the worker's
 context and interrupts its runtime. `close()` lets the current task finish.
 After closing the page runtime, `WaitWorkers` waits for cleanup.
 
 A local worker that posts one message used about 1.1 MB of JavaScript heap
-in `BenchmarkWorker`. Startup, delivery, termination and cleanup took 158 ms
-per worker over 20 runs on a Ryzen 5 3550H under concurrent test load. The
-benchmark measures the whole round trip. Costs depend on the loaded APIs
-and the host.
+in `BenchmarkWorker`. On a Ryzen 5 3550H the median of five runs of 100
+starts was 17.8 ms from construction through delivery of the first message.
+The cost depends on the loaded APIs and the host.
 
 The page waits for startup, requests and messages. Short worker tasks and
 one-shot timers within the settlement horizon also count. An idle worker,

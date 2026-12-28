@@ -10,6 +10,19 @@ import (
 )
 
 func testWorkers(t *testing.T, open sessionFactory) {
+	cdn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript")
+		switch r.URL.Path {
+		case "/dep.js":
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Write([]byte("export const add=n=>n+20"))
+		case "/blob.js":
+			w.Write([]byte("onmessage=e=>postMessage(e.data+2)"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer cdn.Close()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript")
 		switch r.URL.Path {
@@ -18,7 +31,7 @@ func testWorkers(t *testing.T, open sessionFactory) {
 			w.Write([]byte(`<main>Waiting</main><script>
 			const classic = new Worker("classic.js")
 			const module = new Worker("module.js", {type:"module"})
-			const blob = new Worker(URL.createObjectURL(new Blob(["onmessage=e=>postMessage(e.data+2)"],{type:"text/javascript"})))
+			const blob = new Worker(URL.createObjectURL(new Blob(["importScripts('` + cdn.URL + `/blob.js')"],{type:"text/javascript"})))
 			classic.onmessage = e => module.postMessage(e.data)
 			module.onmessage = e => blob.postMessage(e.data)
 			blob.onmessage = e => document.querySelector("main").textContent = "Result " + e.data
@@ -29,9 +42,7 @@ func testWorkers(t *testing.T, open sessionFactory) {
 		case "/helper.js":
 			w.Write([]byte("function double(n){return n*2}"))
 		case "/module.js":
-			w.Write([]byte(`import {add} from "./dep.js"; onmessage=e=>postMessage(add(e.data))`))
-		case "/dep.js":
-			w.Write([]byte("export const add=n=>n+20"))
+			w.Write([]byte(`import {add} from "` + cdn.URL + `/dep.js"; onmessage=e=>postMessage(add(e.data))`))
 		default:
 			http.NotFound(w, r)
 		}

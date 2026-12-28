@@ -212,6 +212,9 @@ in it. In the content process `web.Page` holds one window for each document, eac
 with a realm, a host and a number. `worker.new` reserves a number in the same process. `worker.start` checks the
 owner, depth, origin and `worker-src`, then loads the script with same-origin
 redirects and checks its MIME type. The response gives the worker its policy.
+Later imports use the worker's `script-src`, including on redirects. Classic
+imports may run opaque JavaScript with muted errors. Module imports need CORS.
+A keepalive fetch in a worker runs as an ordinary request and ends with it.
 Blob and data URLs inherit the owner's policy. A data worker has an opaque
 origin. It cannot use cookies or IndexedDB.
 
