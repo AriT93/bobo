@@ -221,3 +221,25 @@ errors thrown by the code under test. Add a CI step for it.
    `suite/implementation` and a single-line ID per test.
 3. Call it from a command that uses `conformance.Main`.
 4. Test the runner with small hand-written fixtures. Do not commit suite files.
+
+## WebDriver
+
+These commands are untested. Use a full WPT checkout with its hosts
+configured and wptrunner installed. The Ladybird adapter starts a
+standalone WebDriver executable with `--port` and uses the generic
+WebDriver testharness executor. Here that executable runs bobo-engine.
+Start with an HTTP test, since the driver uses the system trust store.
+
+From the bobo root, with the WPT checkout at `../wpt`:
+
+```sh
+bin=$(mktemp -d)
+GOTOOLCHAIN=go1.27.5 go build -o "$bin/bobo-engine" ./cmd/bobo-engine
+GOTOOLCHAIN=go1.27.5 go build -o "$bin/webdriver" ./internal/tools/webdriver
+cd ../wpt
+./wpt run --webdriver-binary "$bin/webdriver" --test-type=testharness \
+  ladybird dom/nodes/Node-appendChild.html
+```
+
+For a standalone session run `"$bin/webdriver" --port 4444`.
+The [driver README](../internal/tools/webdriver/README.md) lists limits.
