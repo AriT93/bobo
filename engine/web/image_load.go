@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	maxImages      = 1000
-	parallelImages = 6
+	maxImages       = 1000
+	parallelImages  = 6
+	lazyImageMargin = 1250
 )
 
 type imageLoads struct {
@@ -168,7 +169,9 @@ func (w *Window) lazyImages() {
 		if !n.n.Connected() {
 			continue // it waits for its insertion
 		}
-		c, err := w.view().Intersection(n.n, nil, nil)
+		c, err := w.view().Intersection(n.n, nil, func(r Rect) Rect {
+			return Rect{X: r.X - lazyImageMargin, Y: r.Y - lazyImageMargin, W: r.W + 2*lazyImageMargin, H: r.H + 2*lazyImageMargin}
+		})
 		if err == nil && !c.In {
 			continue
 		}
