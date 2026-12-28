@@ -20,7 +20,7 @@
   {
     "suite": "wpt-FileAPI/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 615,
+    "passed": 617,
     "total": 778
   },
   {
@@ -32,13 +32,13 @@
   {
     "suite": "wpt-IndexedDB/engine-broker",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 13,
+    "passed": 16,
     "total": 39
   },
   {
     "suite": "wpt-IndexedDB/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 1177,
+    "passed": 1179,
     "total": 1626
   },
   {
@@ -416,13 +416,13 @@
   {
     "suite": "wpt-workers-slow/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 398,
+    "passed": 403,
     "total": 837
   },
   {
     "suite": "wpt-workers/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 571,
+    "passed": 579,
     "total": 612
   },
   {

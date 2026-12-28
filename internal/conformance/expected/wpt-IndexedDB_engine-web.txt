@@ -54,7 +54,6 @@ IndexedDB/idb-partitioned-basic.sub.html: Simple test for partitioned IndexedDB
 IndexedDB/idb-partitioned-coverage.sub.html
 IndexedDB/idb-partitioned-persistence.sub.html
 IndexedDB/idb-partitioned-persistence.sub.html: Persistence test for partitioned IndexedDB
-IndexedDB/idb_webworkers.htm: IndexedDB inside of a WebWorker
 IndexedDB/idbcursor-advance-exception-order.any.js: IDBCursor.advance exception order: TypeError vs. TransactionInactiveError
 IndexedDB/idbcursor-delete-exception-order.any.js: IDBCursor.delete exception order: ReadOnlyError vs. InvalidStateError #1
 IndexedDB/idbcursor-key.any.js: IDBCursor.key 2
@@ -446,4 +445,3 @@ IndexedDB/value-not-exposed-in-worker.tentative.html: Reading the get() result i
 IndexedDB/value-not-exposed-in-worker.tentative.html: Reading the getAll() result in a worker where RTCCertificate is not exposed throws a DataCloneError
 IndexedDB/value-not-exposed-in-worker.tentative.html: Reading the getAllRecords() IDBRecord value in a worker where RTCCertificate is not exposed throws a DataCloneError
 IndexedDB/value.any.js: Values - undefined
-IndexedDB/worker-termination-aborts-upgrade.window.js: Worker Termination Aborts a Pending Upgrade

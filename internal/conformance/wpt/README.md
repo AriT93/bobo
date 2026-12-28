@@ -16,8 +16,8 @@ even on a machine running the race detector.
 for the slow worker pages and the other worker variants. Some tests need
 Python handlers, multiple origins, or APIs the engine lacks.
 
-The short run on four cores passed 571 of 612 worker cases and 39 of 39 DOM
-abort cases. The remaining 41 cases cover these gaps.
+The short run on four cores passed 579 of 612 worker cases and 39 of 39 DOM
+abort cases. The remaining 33 cases cover these gaps.
 
 | Cause | Cases |
 | --- | ---: |
@@ -30,7 +30,6 @@ abort cases. The remaining 41 cases cover these gaps.
 | User agent data | 2 |
 | Interval timers and harness completion | 2 |
 | Nested import error provenance | 1 |
-| Cross-origin import error details | 8 |
 | Worker animation frames | 1 |
 | URL encoding from the document charset | 1 |
 
@@ -40,7 +39,7 @@ list each one. Several failures in a file can have the same cause.
 
 | Suite | Failures | Main gaps |
 | --- | ---: | --- |
-| Slow worker pages | 439 | Shared workers, module loading, server handlers and event handling |
+| Slow worker pages | 435 | Shared workers, module loading, server handlers and event handling |
 | IndexedDB | 336 | Transaction timing, value cloning, storage and event ordering |
 | HTML DOM and scripting | 146 | Script errors, event handling and document-only features |
 | Fetch | 742 | Cache API, request and response semantics, redirects and server handlers |
@@ -59,7 +58,7 @@ draft crypto algorithms. Of the Fetch failures, 253 concern CORS, 189
 requests, 156 redirects, 81 basic fetch behavior, 24 aborts, 12 bodies,
 11 credentials, 9 headers, 6 responses and 1 IDL test. The slow worker
 failures include 280 cases mentioning shared workers, 73 other module
-and policy cases, 47 worker semantics cases, 26 interface and event cases,
+and policy cases, 47 worker semantics cases, 22 interface and event cases,
 5 base URL cases and 8 other cases.
 
 ## Frames

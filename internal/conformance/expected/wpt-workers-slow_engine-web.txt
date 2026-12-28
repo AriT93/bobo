@@ -115,7 +115,6 @@ workers/interfaces/SharedWorkerGlobalScope/name/getting.html: getting name 1
 workers/interfaces/SharedWorkerGlobalScope/name/getting.html: getting name 2
 workers/interfaces/SharedWorkerGlobalScope/name/setting.html: setting name
 workers/interfaces/WorkerGlobalScope/location/redirect-sharedworker.html
-workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html
 workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in onerror: classic: handler
 workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in onerror: classic: listener
 workers/interfaces/WorkerGlobalScope/onerror/message-classic-DOMException.html: Throw DOMException-TypeError in onmessage: classic: handler
@@ -137,10 +136,6 @@ workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: T
 workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in setTimeout-string: module: listener
 workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in toplevel: module: handler
 workers/interfaces/WorkerGlobalScope/onerror/message-module-DOMException.html: Throw DOMException-TypeError in toplevel: module: listener
-workers/interfaces/WorkerUtils/importScripts/report-error-setTimeout-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: error
-workers/interfaces/WorkerUtils/importScripts/report-error-setTimeout-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: filename
-workers/interfaces/WorkerUtils/importScripts/report-error-setTimeout-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: lineno
-workers/interfaces/WorkerUtils/importScripts/report-error-setTimeout-cross-origin.sub.any.worker.js: WorkerGlobalScope error event: message
 workers/modules/dedicated-worker-blob-url-sandboxed-iframe.html
 workers/modules/dedicated-worker-blob-url.window.js
 workers/modules/dedicated-worker-blob-url.window.js: A module worker created from a blob URL can import another blob URL.
