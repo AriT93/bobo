@@ -274,6 +274,13 @@ func TestFetch(t *testing.T) {
 	if _, err := s.Fetch(cache); err != nil {
 		t.Errorf("cached: %v", err)
 	}
+	s.Paths = append(s.Paths, "other")
+	if _, err := s.Fetch(cache); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "other", "b.txt")); err != nil {
+		t.Errorf("a new directory is missing from the checkout: %v", err)
+	}
 	writeTree(t, dir, map[string]string{"wanted/a.txt": "changed\n"})
 	if _, err := s.Fetch(cache); err == nil {
 		t.Error("a modified checkout was accepted")

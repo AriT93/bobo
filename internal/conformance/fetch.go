@@ -46,9 +46,12 @@ func (s Source) Fetch(cache string) (string, error) {
 		}
 		return strings.TrimSpace(string(out)), nil
 	}
-	// The marker is written last, so an interrupted fetch is repeated.
+	// The marker is written last, so an interrupted fetch is repeated. It has
+	// the directories, so that a checkout from before a new one was added is not
+	// used.
 	marker := filepath.Join(dir, ".git", "bobo-fetched")
-	if _, err := os.Stat(marker); err != nil {
+	paths := strings.Join(s.Paths, "\n")
+	if got, err := os.ReadFile(marker); err != nil || string(got) != paths {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return "", err
 		}
@@ -78,5 +81,5 @@ func (s Source) Fetch(cache string) (string, error) {
 	if changed != "" {
 		return "", fmt.Errorf("%s has local changes; remove it and retry", dir)
 	}
-	return dir, os.WriteFile(marker, nil, 0o644)
+	return dir, os.WriteFile(marker, []byte(paths), 0o644)
 }
