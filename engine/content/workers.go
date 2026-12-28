@@ -42,7 +42,10 @@ func (p *page) CloseWorker() {
 
 func (p *page) SetupWorker(w *web.Page) error {
 	p.web, p.realm = w, w.Realm
-	e, err := wasm.New(w.RT, wasm.Options{Context: w.Context(), Loop: w.Loop, MaxMemory: p.wasmMemory, Response: p.wasmResponse})
+	if err := p.install(); err != nil {
+		return err
+	}
+	e, err := wasm.New(w.RT, wasm.Options{Context: w.Context(), Loop: w.Loop, Budget: p.wasmMemory, Response: p.wasmResponse})
 	if err != nil {
 		return err
 	}

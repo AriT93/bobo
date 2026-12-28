@@ -10,6 +10,7 @@ import (
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/url"
+	"github.com/AriT93/bobo/engine/wasm"
 	"github.com/AriT93/bobo/engine/web/api"
 	"github.com/AriT93/bobo/engine/web/binding"
 	"github.com/AriT93/bobo/engine/webidl/idl"
@@ -84,7 +85,7 @@ type agent struct {
 func newAgent(p *Page) *agent {
 	p.all = &agent{first: p, windows: map[*js.Realm]*Window{}, frames: map[uint64]*Frame{}}
 	if p.worker == nil {
-		p.all.pool = &workerPool{workers: map[*worker]bool{}, ports: map[uint32]*wire{}, broadcasts: map[*Window]string{}}
+		p.all.pool = &workerPool{wasmBudget: wasm.NewBudget(0), workers: map[*worker]bool{}, ports: map[uint32]*wire{}, broadcasts: map[*Window]string{}}
 	} else {
 		p.all.pool = p.worker.pool
 	}

@@ -22,6 +22,8 @@ import (
 
 // Options configure an engine. The zero value works.
 type Options struct {
+	// Budget shares the memory limit between engines in a process.
+	Budget *Budget
 	// Context ends when the worker that owns this engine terminates.
 	Context context.Context
 	// Loop makes compile and instantiate work in the background. Without it
@@ -72,7 +74,8 @@ type Engine struct {
 	instances map[uintptr]weak.Pointer[Instance] // by funcKey.module
 	pruneAt   int
 
-	memory   *usage
+	memory   *Budget
+	failed   time.Time
 	pressure int64 // allocated since the last forced collection
 
 	pending error // the reason why host code unwinds a module
@@ -136,13 +139,15 @@ func New(rt *js.Runtime, opt Options) (*Engine, error) {
 	opt.Interpreter = strings.HasPrefix(fmt.Sprintf("%T", m.engine), "*interpreter.")
 	opt.defaults()
 	e.opt = opt
-	e.memory = &usage{limit: opt.MaxMemory}
+	e.memory = opt.Budget
+	if e.memory == nil {
+		e.memory = NewBudget(opt.MaxMemory)
+	}
+	e.opt.MaxMemory = e.memory.limit
 	e.classes = e.newClasses()
 	return e, nil
 }
 
-// hostModule makes a module of host functions. They get the number of the
-// function and the parameters, and overwrite those with the results.
 // Close releases an engine after its last turn.
 func (e *Engine) Close() {
 	if e.checker != nil {
@@ -151,6 +156,8 @@ func (e *Engine) Close() {
 	e.runtime.Close(context.Background())
 }
 
+// hostModule makes a module of host functions. They get the number of the
+// function and the parameters, and overwrite those with the results.
 func (e *Engine) hostModule(types []funcType, call func(i int, stack []uint64)) (*native, wazero.CompiledModule, error) {
 	ctx := context.Background()
 	b := e.runtime.NewHostModuleBuilder("host")

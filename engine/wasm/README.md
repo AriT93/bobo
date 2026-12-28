@@ -9,7 +9,8 @@ e, _ := wasm.New(rt, wasm.Options{Loop: loop, Response: response})
 rt.Do(ctx, func() error { return e.Install(realm) }) // defines WebAssembly
 ```
 
-One `Engine` serves all realms of a runtime. `Options.Response` turns the
+One `Engine` serves all realms of a runtime. The page and its workers share
+a `Budget` for memories and tables across engines. `Options.Response` turns the
 argument of the streaming functions into a content type, a status and a reader.
 Fetch can supply it later. Without it those functions do not exist.
 

@@ -14,29 +14,38 @@ const pageSize = 1 << 16
 // maxMemoryPages is just below 2 GiB. A buffer of QuickJS cannot be larger.
 const maxMemoryPages = 1<<15 - 1
 
-// usage counts the bytes in use by all memories and tables of an engine.
-type usage struct {
+// Budget counts the bytes in use by memories and tables across engines.
+type Budget struct {
 	used  atomic.Int64
 	limit int64
-	// A failed attempt to free memory is not repeated at once, or a module
-	// could spend all time in the collectors.
-	failed time.Time
+}
+
+func NewBudget(limit int64) *Budget {
+	if limit <= 0 {
+		limit = 1 << 30
+	}
+	return &Budget{limit: limit}
 }
 
 // take adds n bytes, if need be after a collection.
 func (e *Engine) take(n int64) bool {
 	fits := func() bool { return e.memory.used.Load()+n <= e.memory.limit }
-	if !fits() {
-		if n > e.memory.limit || time.Since(e.memory.failed) < time.Second {
+	for {
+		used := e.memory.used.Load()
+		if n <= e.memory.limit-used {
+			if e.memory.used.CompareAndSwap(used, used+n) {
+				return true
+			}
+			continue
+		}
+		if n > e.memory.limit || time.Since(e.failed) < time.Second {
 			return false
 		}
 		if !e.reclaim(fits) {
-			e.memory.failed = time.Now()
+			e.failed = time.Now()
 			return false
 		}
 	}
-	e.memory.used.Add(n)
-	return true
 }
 
 // block is a linear memory. It is mapped outside of Go's heap and never moves.
@@ -67,7 +76,7 @@ func (e *Engine) newBlock(max uint32) *block {
 	type mapping struct {
 		b     []byte
 		bytes *atomic.Int64
-		usage *usage
+		usage *Budget
 	}
 	runtime.AddCleanup(m, func(m mapping) {
 		release(m.b)
