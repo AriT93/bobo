@@ -612,6 +612,11 @@ func (t *tree) of(n *dom.Node) []*box {
 func (v *View) hasContents(el *dom.Node) bool {
 	for v.tree.contents[el] {
 		p := flatParent(el)
+		// A replaced element or break with display: contents suppresses
+		// its children, including contents entries from an earlier layout.
+		if v.tree.contents[p] && suppressesContents(p) {
+			return false
+		}
 		if b := v.tree.boxes[p]; b != nil {
 			return b.kind != kReplaced && !b.s.contentHidden
 		}

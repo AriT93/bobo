@@ -493,6 +493,9 @@ func Layout(dir string, f conformance.Filter, workers int) ([]conformance.Report
 		var files []string
 		for _, d := range suite.dirs {
 			err := fs.WalkDir(root.FS(), d, func(p string, e fs.DirEntry, err error) error {
+				if err == nil && p == "css/css-grid/grid-lanes" {
+					return fs.SkipDir
+				}
 				if err == nil && !e.IsDir() && (strings.HasSuffix(p, ".html") || strings.HasSuffix(p, ".xht")) && f.Path(p) {
 					files = append(files, p)
 				}

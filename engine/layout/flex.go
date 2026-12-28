@@ -97,6 +97,11 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 	var items []*flexItem
 	for _, c := range orderedItems(b) {
 		l.step(1)
+		// Collapsed borders are resolved by the table's intrinsic sizing.
+		// Use them before computing the flex base and minimum sizes.
+		if c.kind == kTable {
+			l.intrinsic(c)
+		}
 		l.edges(c, cw)
 		items = append(items, l.flexItem(b, c, row, cw, ch))
 	}
@@ -357,6 +362,8 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 			l.layout(c, input{cw, ch, w, forced, false}, nil, 0, 0, measure)
 			c.margin = keep
 			c.x, c.y = clamp(c.x), clamp(c.y)
+			// Synthesizing a baseline from the first item in every flex box
+			// regresses flex-align-baseline-flex-001 for nested flex boxes.
 			if b.parent != nil && b.parent.kind == kGrid {
 				if li == 0 && (i == 0 && !reverse || i == len(line.items)-1 && reverse) {
 					base := c.h

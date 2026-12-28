@@ -38,13 +38,14 @@ type geometry struct {
 
 	// results are those of earlier layouts, and done is the one that the boxes
 	// inside are placed for.
-	results   []result
-	done      result
-	isDone    bool
-	intrinsic [2]float64
-	hasIntr   bool
-	items     *inlineContent
-	grid      *gridLayout
+	results       []result
+	done          result
+	isDone        bool
+	intrinsic     [2]float64
+	hasIntr       bool
+	intrinsicBase float64
+	items         *inlineContent
+	grid          *gridLayout
 
 	// extentR and extentB are how far the content of the box reaches.
 	extentR, extentB float64
@@ -167,8 +168,14 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 	s := b.s
 	pb := b.padding.horizontal() + b.border.horizontal()
 	room := max(avail-b.margin.horizontal(), 0)
+	intrinsic := func() (float64, float64) {
+		if b.kind == kGrid && (s.minW.percent() || s.maxW.percent() || s.borderBox && (s.padding[left].percent() || s.padding[right].percent())) {
+			return l.intrinsicAt(b, cbW)
+		}
+		return l.intrinsic(b)
+	}
 	fit := func() float64 {
-		lo, hi := l.intrinsic(b)
+		lo, hi := intrinsic()
 		return min(max(lo+pb, room), hi+pb)
 	}
 	conv := func(n length) (float64, bool) {
@@ -177,10 +184,10 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 		}
 		switch n.kind {
 		case lMinContent:
-			lo, _ := l.intrinsic(b)
+			lo, _ := intrinsic()
 			return lo + pb, true
 		case lMaxContent:
-			_, hi := l.intrinsic(b)
+			_, hi := intrinsic()
 			return hi + pb, true
 		case lFitContent:
 			return fit(), true
@@ -206,7 +213,7 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 	if v, ok := conv(s.minW); ok {
 		w = max(w, v)
 	} else if s.ratio > 0 && s.width.kind == lAuto && !s.scrolls() {
-		lo, _ := l.intrinsic(b)
+		lo, _ := intrinsic()
 		w = max(w, lo+pb)
 	}
 	return max(w, pb)
@@ -296,7 +303,7 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 		if !definite && b.s.ratio > 0 && b.kind != kReplaced {
 			h, definite = l.fromRatio(b, b.w, false), true
 			// Content that does not fit makes the box taller.
-			if s := b.s; s.minH.kind == lAuto && !s.scrolls() && b.kind == kBlock {
+			if s := b.s; s.minH.kind == lAuto && !s.scrolls() && (b.kind == kBlock || b.parent != nil && b.parent.kind == kGrid) {
 				inner := l.content(b, max(b.w-pbw, 0), none, newFloats(), 0, 0, true)
 				h = max(h, inner+pbh)
 			}
@@ -320,6 +327,8 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 			definite = true
 		}
 		b.w = max(b.w, pbw)
+	case kGrid:
+		content = l.gridLayout(b, cw, inner, in.cbH, measure)
 	case kTable:
 		content = l.table(b, in, measure)
 		h, definite = content, true
@@ -386,7 +395,7 @@ func (b *box) result(in input, root, measure bool) *result {
 func (l *layouter) content(b *box, cw, ch float64, fc *floats, ox, oy float64, measure bool) float64 {
 	switch {
 	case b.kind == kGrid:
-		return l.gridLayout(b, cw, ch, measure)
+		return l.gridLayout(b, cw, ch, none, measure)
 	case b.kind == kFlex:
 		return l.flex(b, cw, ch, measure)
 	case b.ifc:

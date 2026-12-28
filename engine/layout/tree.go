@@ -345,6 +345,10 @@ func replaced(el *dom.Node) bool {
 	return false
 }
 
+func suppressesContents(el *dom.Node) bool {
+	return replaced(el) || el.NamespaceURI == dom.HTML && (el.Data == "br" || el.Data == "wbr")
+}
+
 // element appends the boxes of an element.
 func (g *generator) element(el *dom.Node, depth int, out []*box) []*box {
 	if depth > MaxDepth {
@@ -362,7 +366,7 @@ func (g *generator) element(el *dom.Node, depth int, out []*box) []*box {
 		return out
 	case dContents:
 		g.t.contents[el] = true
-		if replaced(el) || html && (el.Data == "br" || el.Data == "wbr") {
+		if suppressesContents(el) {
 			return out
 		}
 		return append(out, g.content(nil, el, s, depth)...)

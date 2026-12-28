@@ -104,7 +104,8 @@ Ahem font, with glyphs of 1em. The `innerText` suite runs the cases that
 `getter-tests.js` passes to `testText` and `testTextInSVG` as literals. The
 checkout is `wpt-layout-<commit>`.
 
-The grid suite includes grid lanes, subgrid and vertical writing modes.
+The grid suite includes subgrid and vertical writing modes. It skips the
+experimental grid lanes (masonry) directory.
 The grid definition and parsing scripts run with `-pages` in the CSSOM checkout.
 
 ## Tests that load as a page

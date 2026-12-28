@@ -3,7 +3,6 @@ package layout
 import (
 	"math"
 	"slices"
-
 	"strings"
 
 	"github.com/AriT93/bobo/engine/css/property"
@@ -50,7 +49,31 @@ type gridItem struct {
 	box                     *box
 	span                    [2]gridSpan
 	width, height, baseline float64
+	transferred             float64
 	align, justify          string
+}
+
+// A baseline on the inline axis uses the item's synthesized edge.
+// Items with a margin need a shim to align their border edges.
+func (it *gridItem) inlineBaseline() bool {
+	return (it.justify == "baseline" || it.justify == "first baseline" || it.justify == "last baseline") &&
+		!isAuto(it.box.s.margin[left]) && !isAuto(it.box.s.margin[right])
+}
+
+func (it *gridItem) baselineAligned() bool {
+	return (it.align == "baseline" || it.align == "first baseline" || it.align == "last baseline") && !isAuto(it.box.s.margin[top]) && !isAuto(it.box.s.margin[bottom])
+}
+
+type baselineGroup struct {
+	line int
+	last bool
+}
+
+func (s gridSpan) baselineGroup(how string) baselineGroup {
+	if how == "last baseline" {
+		return baselineGroup{s.end, true}
+	}
+	return baselineGroup{s.start, false}
 }
 
 func trackSize(v property.Value) gridTrack {
@@ -93,6 +116,13 @@ func (l *layouter) template(a *gridAxis, v property.Value, minimum, maximum floa
 	if len(v) == 0 || v[0].Str == "subgrid" || v[0].Str == "none" || v[0].Str == "masonry" {
 		return
 	}
+	base := a.size
+	if base < 0 {
+		base = maximum
+	}
+	if base < 0 && minimum > 0 {
+		base = minimum
+	}
 	var fixed float64
 	var repeated float64
 	for _, it := range v {
@@ -109,8 +139,8 @@ func (l *layouter) template(a *gridAxis, v property.Value, minimum, maximum floa
 				continue
 			}
 			t := trackSize(property.Value{part})
-			lo := t.min.or(a.size, 0)
-			w := max(lo, t.max.or(a.size, 0))
+			lo := t.min.or(base, 0)
+			w := max(lo, t.max.or(base, 0))
 			if auto {
 				repeated += max(w, 1) + a.gap
 			} else {
@@ -166,7 +196,7 @@ func (l *layouter) template(a *gridAxis, v property.Value, minimum, maximum floa
 	}
 }
 
-func (l *layouter) gridAxes(b *box, cw, ch float64) *gridLayout {
+func (l *layouter) gridAxes(b *box, cw, ch, cbW, cbH float64) *gridLayout {
 	g := &gridLayout{}
 	for row := range 2 {
 		dim, alignment, size, minimum := "column", "justify-content", cw, b.s.minW
@@ -179,12 +209,20 @@ func (l *layouter) gridAxes(b *box, cw, ch float64) *gridLayout {
 			maximum = b.s.maxH
 			pb = b.padding.vertical() + b.border.vertical()
 		}
-		minSize, _ := sized(minimum, none, pb, b.s.borderBox)
-		maxSize, ok := sized(maximum, none, pb, b.s.borderBox)
+		base := cbW
+		if row == 1 {
+			base = cbH
+		}
+		if row == 0 && size < 0 {
+			_, border, padding := b.s.edges(cbW)
+			pb = border.horizontal() + padding.horizontal()
+		}
+		minSize, _ := sized(minimum, base, pb, b.s.borderBox)
+		maxSize, ok := sized(maximum, base, pb, b.s.borderBox)
 		if !ok {
 			maxSize = none
 		} else {
-			maxSize = max(0, maxSize-pb)
+			maxSize = max(0, maxSize-pb, minSize-pb)
 		}
 		a := &gridAxis{size: size, gap: b.gap(dim+"-gap", size), rtl: row == 0 && b.s.rtl}
 		a.align = b.s.lastWord(alignment)
@@ -348,8 +386,8 @@ func (a *gridAxis) extend(s gridSpan) {
 	}
 }
 
-func (l *layouter) gridPlace(b *box, cw, ch float64) *gridLayout {
-	g := l.gridAxes(b, cw, ch)
+func (l *layouter) gridPlace(b *box, cw, ch, cbW, cbH float64) *gridLayout {
+	g := l.gridAxes(b, cw, ch, cbW, cbH)
 	flow := b.s.value("grid-auto-flow").String()
 	major := 1
 	if strings.Contains(flow, "column") {
@@ -535,7 +573,7 @@ func (a *gridAxis) automatic(it *gridItem, axis int) bool {
 		if len(tracks) > 1 && t.fr > 0 {
 			return false
 		}
-		auto = auto || t.min.kind == lAuto
+		auto = auto || t.min.kind == lAuto || a.size < 0 && t.min.percent()
 	}
 	return auto
 }
@@ -566,6 +604,7 @@ func (l *layouter) columnSizes(g *gridLayout, minimum bool) float64 {
 	for _, it := range g.items {
 		c := it.box
 		lo, hi := l.contribution(c)
+		lo, hi = max(lo, it.transferred), max(hi, it.transferred)
 		m := lo
 		if c.s.minW.kind != lAuto && !c.s.minW.percent() || !a.automatic(it, 0) {
 			margin, border, padding := c.s.edges(0)
@@ -581,15 +620,16 @@ func (l *layouter) columnSizes(g *gridLayout, minimum bool) float64 {
 		}
 		if c.s.minW.kind == lAuto && (isAuto(c.s.width) || c.s.width.percent()) {
 			cap := a.fixedMax(it.span[0])
-			m = min(m, cap)
+			margin, border, padding := c.s.edges(0)
+			m = max(min(m, cap), margin.horizontal()+border.horizontal()+padding.horizontal())
 		}
 		sizes = append(sizes, gridContribution{span: it.span[0], min: m, lo: lo, hi: hi})
 	}
 	return l.sizeTracks(a, sizes, minimum)
 }
 
-func (l *layouter) gridIntrinsic(b *box) (float64, float64) {
-	g := l.gridPlace(b, none, none)
+func (l *layouter) gridIntrinsic(b *box, cbW float64) (float64, float64) {
+	g := l.gridPlace(b, none, none, cbW, none)
 	lo := l.columnSizes(g, true)
 	g.axis[0].size = none
 	hi := l.columnSizes(g, false)
@@ -653,7 +693,89 @@ func (l *layouter) fraction(tracks []gridTrack, room float64) float64 {
 	}
 }
 
+// §11.5. Items of the same span see the same track sizes. Keep the
+// largest increase requested for each track until the group is complete.
+func (l *layouter) resolveTracks(a *gridAxis, items []gridContribution, minimum bool) {
+	planned := make([]float64, len(a.tracks))
+	for len(items) > 0 {
+		n := 1
+		for n < len(items) && items[n].flexible == items[0].flexible && (items[0].flexible || items[n].span.count() == items[0].span.count()) {
+			n++
+		}
+		group := items[:n]
+		items = items[n:]
+		for phase := range 5 {
+			if phase >= 3 && group[0].flexible {
+				break
+			}
+			if phase == 4 && minimum {
+				break
+			}
+			var changed []int
+			for _, it := range group {
+				span := a.rangeOf(it.span)
+				l.step(len(span))
+				need := it.min
+				switch phase {
+				case 0:
+					if minimum {
+						need = it.lo
+					}
+				case 1, 3:
+					need = it.lo
+				case 2, 4:
+					need = it.hi
+				}
+				extra, weight := need, 0.0
+				for i, t := range span {
+					if i > 0 {
+						extra -= t.gap
+					}
+					extra -= t.base
+					if phase >= 3 {
+						extra += t.base - t.growth
+					}
+					weight += t.weight(a.size, phase, it.flexible)
+				}
+				if extra <= 0 || weight <= 0 {
+					continue
+				}
+				for i, t := range span {
+					share := extra * t.weight(a.size, phase, it.flexible) / weight
+					if phase >= 3 {
+						share = min(share, max(0, t.fit.or(a.size, limit)-t.growth))
+					}
+					if share <= 0 {
+						continue
+					}
+					idx := it.span.start - a.first + i
+					if planned[idx] == 0 {
+						changed = append(changed, idx)
+					}
+					planned[idx] = max(planned[idx], share)
+				}
+			}
+			for _, idx := range changed {
+				t := &a.tracks[idx]
+				if phase >= 3 {
+					t.growth += planned[idx]
+				} else {
+					t.base += planned[idx]
+					t.growth = max(t.base, t.growth)
+				}
+				planned[idx] = 0
+			}
+		}
+	}
+}
+
 func (t gridTrack) weight(size float64, phase int, flexible bool) float64 {
+	if phase >= 3 {
+		if _, fixed := t.max.resolve(size); fixed || phase == 4 && t.max.kind == lMinContent {
+			return 0
+		}
+		return 1
+	}
 	if _, fixed := t.min.resolve(size); fixed {
 		return 0
 	}
@@ -684,7 +806,7 @@ func (l *layouter) sizeTracks(a *gridAxis, items []gridContribution, minimum boo
 		}
 		n++
 		t.base = max(0, t.min.or(a.size, 0))
-		t.growth = max(t.base, t.max.or(a.size, limit))
+		t.growth = max(t.base, t.max.or(a.size, 0))
 	}
 	for i := range items {
 		it := &items[i]
@@ -701,73 +823,7 @@ func (l *layouter) sizeTracks(a *gridAxis, items []gridContribution, minimum boo
 		}
 		return x.span.count() - y.span.count()
 	})
-	for _, it := range items {
-		span := a.rangeOf(it.span)
-		l.step(len(span))
-		// Resolve minimum contributions first, then min-content and
-		// max-content. Only the latter phase can grow a max-content minimum
-		// past the other intrinsic minima.
-		for phase, need := range []float64{it.min, it.lo, it.hi} {
-			if phase == 0 && minimum {
-				need = it.lo
-			}
-			extra, weight := need, 0.0
-			for i, t := range span {
-				extra -= t.base
-				if i > 0 {
-					extra -= t.gap
-				}
-				weight += t.weight(a.size, phase, it.flexible)
-			}
-			if extra <= 0 || weight <= 0 {
-				continue
-			}
-			for i := range span {
-				t := &span[i]
-				t.base += extra * t.weight(a.size, phase, it.flexible) / weight
-				t.growth = max(t.growth, t.base)
-			}
-		}
-	}
-	for i := range tracks {
-		t := &tracks[i]
-		if t.growth == limit {
-			t.growth = t.base
-		}
-	}
-	for _, it := range items {
-		if it.flexible {
-			continue
-		}
-		span := a.rangeOf(it.span)
-
-		l.step(len(span))
-		for phase, need := range []float64{it.lo, it.hi} {
-			if minimum && phase == 1 {
-				break
-			}
-			count := 0
-			for i, t := range span {
-				if i > 0 {
-					need -= t.gap
-				}
-				need -= t.growth
-				if _, fixed := t.max.resolve(a.size); !fixed && (phase == 0 || t.max.kind != lMinContent) {
-					count++
-				}
-			}
-			if count == 0 || need <= 0 {
-				continue
-			}
-			for i := range span {
-				t := &span[i]
-				if _, fixed := t.max.resolve(a.size); fixed || phase == 1 && t.max.kind == lMinContent {
-					continue
-				}
-				t.growth = max(t.base, min(t.growth+need/float64(count), t.fit.or(a.size, limit)))
-			}
-		}
-	}
+	l.resolveTracks(a, items, minimum)
 	room := a.size
 	for _, t := range tracks {
 		room -= t.gap + t.base
@@ -845,14 +901,18 @@ func (l *layouter) sizeTracks(a *gridAxis, items []gridContribution, minimum boo
 	return total
 }
 
-func gridAlign(b, c *box, axis string) string {
+func gridSelf(b, c *box, axis string) string {
 	v := c.s.value(axis + "-self")
 	if v.Keyword() == "auto" {
 		v = b.s.value(axis + "-items")
 	}
-	how := v.String()
+	return v.String()
+}
+
+func gridAlign(b, c *box, axis string) string {
+	how := gridSelf(b, c, axis)
 	if how == "normal" || how == "legacy" || how == "" {
-		if c.kind == kReplaced || c.s.ratio > 0 && (axis == "align" || isAuto(c.s.height)) {
+		if c.kind == kReplaced || c.s.ratio > 0 && c.kind != kTable && (axis == "align" || !isAuto(c.s.height)) {
 			return "start"
 		}
 		return "stretch"
@@ -873,7 +933,10 @@ func gridAlign(b, c *box, axis string) string {
 // §10. Auto margins absorb positive free space before self-alignment.
 func gridOffset(c *box, how string, free float64, side, other int, rtl bool) float64 {
 	before, after := isAuto(c.s.margin[side]), isAuto(c.s.margin[other])
-	if before || after {
+	if !c.s.outOfFlow() && (before || after) {
+		if free < 0 && rtl {
+			return c.margin[side] + free
+		}
 		if free > 0 {
 			if before && after {
 				c.margin[side], c.margin[other] = free/2, free/2
@@ -905,13 +968,14 @@ func gridOffset(c *box, how string, free float64, side, other int, rtl bool) flo
 	return c.margin[side]
 }
 
-func (l *layouter) gridLayout(b *box, cw, ch float64, measure bool) float64 {
-	g := l.gridPlace(b, cw, ch)
+func (l *layouter) gridLayout(b *box, cw, ch, cbH float64, measure bool) float64 {
+	g := l.gridPlace(b, cw, ch, none, cbH)
 	cols, rows := g.axis[0], g.axis[1]
 	l.columnSizes(g, false)
 	x0, y0 := b.border[left]+b.padding[left], b.border[top]+b.padding[top]
 	var sizes []gridContribution
-	ascent, descent := map[int]float64{}, map[int]float64{}
+	ascent, descent := map[baselineGroup]float64{}, map[baselineGroup]float64{}
+	inline := map[baselineGroup]float64{}
 	for _, it := range g.items {
 		c := it.box
 		_, w := cols.area(it.span[0])
@@ -920,12 +984,31 @@ func (l *layouter) gridLayout(b *box, cw, ch float64, measure bool) float64 {
 		it.justify = gridAlign(b, c, "justify")
 		shrink := it.justify != "stretch" || isAuto(c.s.margin[left]) || isAuto(c.s.margin[right])
 		it.width = l.borderWidth(c, w, none, w, shrink)
-		if c.s.ratio > 0 && isAuto(c.s.width) && !shrink {
-			it.width = max(w-c.margin.horizontal(), c.padding.horizontal()+c.border.horizontal())
+		if isAuto(c.s.width) && !shrink && (c.s.ratio > 0 || c.kind == kReplaced) {
+			pb := c.padding.horizontal() + c.border.horizontal()
+			it.width = max(w-c.margin.horizontal(), pb)
+			if mx, ok := sized(c.s.maxW, w, pb, c.s.borderBox); ok {
+				it.width = min(it.width, mx)
+			}
+			if mn, ok := sized(c.s.minW, w, pb, c.s.borderBox); ok {
+				it.width = max(it.width, mn)
+			}
+		}
+		if it.inlineBaseline() {
+			side := left
+			if b.s.rtl {
+				side = right
+			}
+			line := it.span[0].baselineGroup(it.justify)
+			dist := c.margin[side]
+			if b.s.rtl != line.last {
+				dist += it.width
+			}
+			inline[line] = max(inline[line], dist)
 		}
 		l.layout(c, input{w, none, it.width, none, false}, nil, 0, 0, true)
 		h := c.h + c.margin.vertical()
-		if it.align == "baseline" || it.align == "first baseline" || it.align == "last baseline" {
+		if it.baselineAligned() {
 			base := c.h
 			if it.align == "last baseline" {
 				base = lastBaseline(c)
@@ -933,7 +1016,7 @@ func (l *layouter) gridLayout(b *box, cw, ch float64, measure bool) float64 {
 				base = c.firstBase
 			}
 			it.baseline = base + c.margin[top]
-			r := it.span[1].start
+			r := it.span[1].baselineGroup(it.align)
 			ascent[r] = max(ascent[r], it.baseline)
 			descent[r] = max(descent[r], h-it.baseline)
 		}
@@ -941,9 +1024,13 @@ func (l *layouter) gridLayout(b *box, cw, ch float64, measure bool) float64 {
 	}
 	for _, it := range g.items {
 		h := it.height
-		r := it.span[1].start
-		if it.align == "baseline" || it.align == "first baseline" || it.align == "last baseline" {
-			h = max(h, ascent[r]+descent[r])
+		r := it.span[1].baselineGroup(it.align)
+		if it.baselineAligned() {
+			if r.last {
+				h = it.baseline + descent[r]
+			} else {
+				h += ascent[r] - it.baseline
+			}
 		}
 		m := h
 		c := it.box
@@ -953,17 +1040,38 @@ func (l *layouter) gridLayout(b *box, cw, ch float64, measure bool) float64 {
 				minH, _ := sized(c.s.minH, none, pb, c.s.borderBox)
 				m = max(pb, minH) + c.margin.vertical()
 			} else {
-				m = min(h, rows.fixedMax(it.span[1]))
+				shim := h - it.height
+				m = max(min(h, rows.fixedMax(it.span[1])), c.margin.vertical()+c.border.vertical()+c.padding.vertical()+shim)
 			}
 		}
 		sizes = append(sizes, gridContribution{span: it.span[1], min: m, lo: h, hi: h})
 	}
 	height := l.sizeTracks(rows, sizes, false)
 	if ch < 0 {
-		height = limitHeight(b, height+b.padding.vertical()+b.border.vertical(), none) - b.padding.vertical() - b.border.vertical()
+		height = limitHeight(b, height+b.padding.vertical()+b.border.vertical(), cbH) - b.padding.vertical() - b.border.vertical()
 		rows.size = max(0, height)
 		rows.gap = b.gap("row-gap", height)
 		l.sizeTracks(rows, sizes, false)
+	}
+	// §11.1. A size transferred from the rows can change the columns.
+	retry := false
+	for _, it := range g.items {
+		c := it.box
+		if c.s.ratio <= 0 || !isAuto(c.s.width) || it.justify == "stretch" || !isAuto(c.s.height) || it.align != "stretch" && gridSelf(b, c, "align") != "normal" {
+			continue
+		}
+		_, h := rows.area(it.span[1])
+		_, w := cols.area(it.span[0])
+		l.edges(c, w)
+		want := l.fromRatio(c, max(0, h-c.margin.vertical()), true)
+		if want <= it.width {
+			continue
+		}
+		it.transferred = want + c.margin.horizontal()
+		retry = true
+	}
+	if retry {
+		l.columnSizes(g, false)
 	}
 	if !measure {
 		b.grid = g
@@ -976,21 +1084,43 @@ func (l *layouter) gridLayout(b *box, cw, ch float64, measure bool) float64 {
 		x, w := cols.area(it.span[0])
 		y, h := rows.area(it.span[1])
 		l.edges(c, w)
-		if c.s.ratio > 0 && isAuto(c.s.width) && it.justify != "stretch" && !isAuto(c.s.height) {
-			it.width = l.borderWidth(c, w, h, w, true)
+		if retry {
+			shrink := it.justify != "stretch" || isAuto(c.s.margin[left]) || isAuto(c.s.margin[right])
+			it.width = l.borderWidth(c, w, h, w, shrink)
+		}
+		if c.s.ratio > 0 && isAuto(c.s.width) {
+			if it.justify != "stretch" && isAuto(c.s.height) && (it.align == "stretch" || gridSelf(b, c, "align") == "normal") {
+				it.width = max(l.fromRatio(c, max(0, h-c.margin.vertical()), true), it.width)
+			} else if it.justify != "stretch" && (c.kind == kTable || c.s.height.percent()) {
+				if definite, ok := l.definiteHeight(c, h); ok {
+					it.width = l.fromRatio(c, definite, true)
+				}
+			}
 		}
 		target := float64(none)
+		if c.kind == kTable && c.s.ratio > 0 && it.justify == "stretch" && isAuto(c.s.width) {
+			target = l.fromRatio(c, it.width, false)
+		}
 		if it.align == "stretch" && isAuto(c.s.height) && !isAuto(c.s.margin[top]) && !isAuto(c.s.margin[bottom]) && c.kind != kTable {
 			target = limitHeight(c, max(h-c.margin.vertical(), 0), h)
 		}
 		l.layout(c, input{w, h, it.width, target, false}, nil, 0, 0, measure)
 		c.x = x0 + x + gridOffset(c, it.justify, w-c.w-c.margin.horizontal(), left, right, b.s.rtl)
-		c.y = y0 + y + gridOffset(c, it.align, h-c.h-c.margin.vertical(), top, bottom, false)
-		if it.align == "baseline" || it.align == "first baseline" || it.align == "last baseline" {
-			if it.align == "last baseline" {
-				c.y += it.height - it.baseline - descent[it.span[1].start]
+		if it.inlineBaseline() {
+			line := it.span[0].baselineGroup(it.justify)
+			if b.s.rtl != line.last {
+				c.x -= inline[line] - c.margin[right] - c.w
 			} else {
-				c.y += ascent[it.span[1].start] - it.baseline
+				c.x += inline[line] - c.margin[left]
+			}
+		}
+		c.y = y0 + y + gridOffset(c, it.align, h-c.h-c.margin.vertical(), top, bottom, false)
+		if it.baselineAligned() {
+			group := it.span[1].baselineGroup(it.align)
+			if group.last {
+				c.y += it.height - it.baseline - descent[group]
+			} else {
+				c.y += ascent[group] - it.baseline
 			}
 		}
 		if !b.hasBase || it.span[1].start < firstRow || it.span[1].start == firstRow && (it.align == "baseline" || it.align == "first baseline" || !firstAligned && it.span[0].start < firstCol) {

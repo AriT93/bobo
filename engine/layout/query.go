@@ -106,7 +106,7 @@ func (v *View) OffsetParent(el *dom.Node) (*dom.Node, error) {
 }
 
 func (v *View) offsetParent(el *dom.Node, b *box) *dom.Node {
-	if b == v.tree.root || el.Data == "body" || b.s.position == posFixed {
+	if b == v.tree.root || el.Data == "body" || b.s.position == posFixed && b.containing() == nil {
 		return nil
 	}
 	i := 0
@@ -116,6 +116,9 @@ func (v *View) offsetParent(el *dom.Node, b *box) *dom.Node {
 			continue
 		}
 		s := pb.s
+		if b.s.position == posFixed && !s.containsFixed() {
+			continue
+		}
 		switch {
 		case s.position != posStatic || s.containsFixed():
 			return p
