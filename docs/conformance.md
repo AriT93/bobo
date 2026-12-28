@@ -60,14 +60,17 @@ The WPT command also takes `-url-adapter NAME`.
 
 ## Page corpus
 
-`internal/corpus` keeps small original pages and snapshots captured from Chrome.
+`internal/corpus` keeps original pages and snapshots captured from Chrome.
 The test loads the saved DOM through the bobo engine and compares the serialized
 DOM, reader text and page text. For the DOM comparison it parses both captures
-with `x/net/html` and removes doctypes and script elements. Bobo's handoff keeps
-the doctype and strips scripts; Chrome's `documentElement.outerHTML` omits the
-doctype and retains scripts. The snapshots keep Chrome's original output. A unit
-test checks that an attribute, missing element or text change remains visible after
-normalization. The comparison does not need Chrome. Refresh snapshots with:
+with `x/net/html`, removes doctypes and executable script elements, and compares
+JSON-LD scripts as data. Bobo's handoff keeps the doctype and removes executable
+scripts and event-handler attributes; it preserves scripts whose trimmed,
+case-insensitive `type` is `application/ld+json`. Chrome's
+`documentElement.outerHTML` omits the doctype and retains scripts. The snapshots
+keep Chrome's original output. A unit test checks that an attribute, missing
+element or text change remains visible after normalization. The comparison does
+not need Chrome. Refresh snapshots with:
 
 ```sh
 GOTOOLCHAIN=go1.27.5 go test ./internal/corpus -run TestCorpus -update

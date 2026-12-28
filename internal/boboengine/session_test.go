@@ -21,7 +21,9 @@ func TestSession(t *testing.T) {
 		switch r.URL.Path {
 		case "/":
 			http.SetCookie(w, &http.Cookie{Name: "saved", Value: "yes", MaxAge: 600})
-			w.Write([]byte(`<form method="post" action="/send"><input name="q"><button>Send</button></form><script>document.title=navigator.userAgent</script>`))
+			w.Write([]byte(`<form method="post" action="/send"><input name="q"><button>Send</button></form><script>document.title=navigator.userAgent</script><script type=" Application/LD+JSON ">{"@type":"NewsArticle"}</script>`))
+		case "/plain":
+			w.Write([]byte(`<title>plain</title><script>document.title="changed"</script><script type="application/ld+json">{"@type":"Article"}</script>`))
 		case "/send":
 			if r.FormValue("q") != "hello" || r.UserAgent() != "test agent" {
 				t.Error("wrong form or agent")
@@ -75,8 +77,8 @@ func TestSession(t *testing.T) {
 	if p, err := s.LoadFresh(ctx, server.URL+"/cache", 30*time.Second, 0, ""); err != nil || p.Title != "2" {
 		t.Fatal(p, err)
 	}
-	if p := load(s, "/"); p.Title != "test agent" {
-		t.Fatal(p.Title)
+	if p := load(s, "/"); p.Title != "test agent" || !strings.Contains(p.HTML, `"@type":"NewsArticle"`) || strings.Contains(p.HTML, `document.title=navigator.userAgent`) {
+		t.Fatalf("form capture did not keep only JSON-LD: %s", p.HTML)
 	}
 	fields, err := s.FormFields(ctx)
 	if err != nil || len(fields) != 2 {
@@ -91,6 +93,9 @@ func TestSession(t *testing.T) {
 	p, err := s.Snapshot(ctx, 30*time.Second, 0)
 	if err != nil || p.Title != "sent" {
 		t.Fatal(p, err)
+	}
+	if p := load(s, "/plain"); p.Title != "changed" || !strings.Contains(p.HTML, `"@type":"Article"`) || strings.Contains(p.HTML, `document.title="changed"`) {
+		t.Fatalf("plain capture did not keep only JSON-LD: %s", p.HTML)
 	}
 	if p := load(s, "/storage"); p.Title != "empty:empty" {
 		t.Fatal(p.Title)

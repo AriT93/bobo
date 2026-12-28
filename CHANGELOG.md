@@ -53,6 +53,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Preserve JSON-LD data scripts in captured pages so reader extraction can use
+  article metadata (#218)
 - `-do waitnav` no longer times out when the page goes on right after it was captured, such as after a fast sign-in approval
 - Content that loads on scrolling is no longer missed when a page renders slowly
 
