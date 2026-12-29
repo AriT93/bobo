@@ -1,13 +1,17 @@
 package web
 
 import (
+	"sort"
+	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/web/api"
 	"github.com/AriT93/bobo/engine/webidl/idl"
+	"github.com/rivo/uniseg"
 	"golang.org/x/net/html/atom"
 )
 
@@ -31,18 +35,33 @@ func (w *Window) key(i KeyInput) error {
 		target = w.doc.n
 	}
 	name := i.Key
+	if (name == "" || name == "Unidentified") && i.Code != "" && strings.HasPrefix(i.Code, "Key") && len(i.Code) == 4 {
+		name = strings.ToLower(i.Code[3:])
+	}
+	if (name == "" || name == "Unidentified") && i.Code != "" && strings.HasPrefix(i.Code, "Digit") && len(i.Code) == 6 {
+		name = i.Code[5:]
+	}
 	if name == "" {
 		name = "Unidentified"
 	}
+	i.Key = name
 	if w.keysDown == nil {
 		w.keysDown = make(map[string]bool)
 	}
-	repeat := i.Down && w.keysDown[name]
-	if i.Down {
-		w.keysDown[name] = true
-	} else {
-		delete(w.keysDown, name)
+	identity := i.Code
+	if identity == "" {
+		identity = name
 	}
+	repeat := i.Down && w.keysDown[identity]
+	if i.Down {
+		w.keysDown[identity] = true
+	} else {
+		delete(w.keysDown, identity)
+	}
+	i.ShiftKey = i.ShiftKey || w.keyShift || name == "Shift"
+	i.CtrlKey = i.CtrlKey || w.keyCtrl || name == "Control"
+	i.AltKey = i.AltKey || w.keyAlt || name == "Alt"
+	i.MetaKey = i.MetaKey || w.keyMeta || name == "Meta"
 	mods := api.EventModifierInit{CtrlKey: i.CtrlKey, ShiftKey: i.ShiftKey, AltKey: i.AltKey, MetaKey: i.MetaKey}
 	dispatchKeyboard := func(typ string, cancelable bool, repeat bool) bool {
 		e := &keyboardEvent{uiEvent: uiEvent{event: event{w: w}}, modifiers: modifiers{m: mods}}
@@ -56,21 +75,67 @@ func (w *Window) key(i KeyInput) error {
 	if i.Down {
 		accepted := dispatchKeyboard("keydown", true, repeat)
 		if accepted {
+			target = w.keyboardTarget()
 			if text, ok := printableKey(name); ok {
 				if dispatchKeyboard("keypress", true, repeat) && !i.CtrlKey && !i.AltKey && !i.MetaKey {
+					target = w.keyboardTarget()
 					w.editText(target, text, "insertText")
+				} else if i.CtrlKey || i.MetaKey {
+					w.keyDefault(w.keyboardTarget(), i)
 				}
 			} else {
+				target = w.keyboardTarget()
 				w.keyDefault(target, i)
 			}
 		}
 	} else {
-		dispatchKeyboard("keyup", false, false)
-		if name == " " && target != nil && (target.Is(atom.Button) || target.Is(atom.Summary) || target.Is(atom.Input) && (inputType(target) == "checkbox" || inputType(target) == "radio")) {
+		accepted := dispatchKeyboard("keyup", true, false)
+		if name == "Shift" {
+			w.keyShift = false
+		}
+		if name == "Control" {
+			w.keyCtrl = false
+		}
+		if name == "Alt" {
+			w.keyAlt = false
+		}
+		if name == "Meta" {
+			w.keyMeta = false
+		}
+		target = w.keyboardTarget()
+		if accepted && name == " " && target != nil && (target.Is(atom.Button) || target.Is(atom.Summary) || target.Is(atom.Input) && (inputType(target) == "checkbox" || inputType(target) == "radio")) {
 			w.trustedClick(target)
 		}
 	}
+	if i.Down {
+		if name == "Shift" {
+			w.keyShift = true
+		}
+		if name == "Control" {
+			w.keyCtrl = true
+		}
+		if name == "Alt" {
+			w.keyAlt = true
+		}
+		if name == "Meta" {
+			w.keyMeta = true
+		}
+	}
 	return nil
+}
+
+func (w *Window) keyboardTarget() *dom.Node {
+	if w.doc.focused != nil {
+		return w.doc.focused
+	}
+	if b := w.doc.n; b != nil && b.LastChild != nil && b.LastChild.Is(atom.Html) {
+		for c := b.LastChild.FirstChild; c != nil; c = c.NextSibling {
+			if c.Is(atom.Body) {
+				return c
+			}
+		}
+	}
+	return w.doc.n
 }
 
 func printableKey(key string) (string, bool) {
@@ -114,7 +179,7 @@ func (w *Window) inputEvent(n *dom.Node, typ, inputType string, data *string, ca
 }
 
 func (w *Window) editText(n *dom.Node, data string, inputType string) {
-	if n == nil || n.Document() != w.doc.n || disabled(n) {
+	if n == nil || n.Document() != w.doc.n || disabled(n) || n.HasAttributeNS("", "readonly") {
 		return
 	}
 	if !n.Is(atom.Textarea) && !(n.Is(atom.Input) && w.obj(n).(*node).selectable()) {
@@ -125,10 +190,10 @@ func (w *Window) editText(n *dom.Node, data string, inputType string) {
 	old := v.Value()
 	from, to := start, end
 	if inputType == "deleteContentBackward" && from == to && from > 0 {
-		from--
+		from = previousGrapheme(old, from)
 	}
 	if inputType == "deleteContentForward" && from == to && int(to) < dom.Units(old) {
-		to++
+		to = nextGrapheme(old, to)
 	}
 	var d *string
 	if data != "" {
@@ -137,22 +202,85 @@ func (w *Window) editText(n *dom.Node, data string, inputType string) {
 	if !w.inputEvent(n, "beforeinput", inputType, d, true) {
 		return
 	}
+	if n.Document() != w.doc.n || disabled(n) || n.HasAttributeNS("", "readonly") || !n.Is(atom.Textarea) && !(n.Is(atom.Input) && w.obj(n).(*node).selectable()) {
+		return
+	}
+	v = w.obj(n).(*node)
+	old = v.Value()
+	start, end, _ = v.selection()
+	from, to = start, end
+	if inputType == "deleteContentBackward" && from == to && from > 0 {
+		from = previousGrapheme(old, from)
+	}
+	if inputType == "deleteContentForward" && from == to && int(to) < dom.Units(old) {
+		to = nextGrapheme(old, to)
+	}
 	if inputType == "insertText" && v.MaxLength() >= 0 && int32(dom.Units(old)-int(to-from)+dom.Units(data)) > v.MaxLength() {
 		return
 	}
 	if from == to && data == "" {
 		return
 	}
-	var replacement idl.Optional[uint32]
-	var finish idl.Optional[uint32]
-	replacement = idl.Optional[uint32]{Set: true, Value: from}
-	finish = idl.Optional[uint32]{Set: true, Value: to}
-	if err := v.SetRangeText(data, replacement, finish, api.SelectionModeEnd); err != nil {
-		return
+	// Apply the editing algorithm directly: SetRangeText queues select events.
+	newValue := replaceUTF16(old, from, to, data)
+	if n.Is(atom.Textarea) {
+		n.SetValue(newValue)
+	} else {
+		_ = v.SetValue(newValue)
 	}
+	caret := from + uint32(dom.Units(data))
+	v.state().start, v.state().end, v.state().direction = caret, caret, "none"
+	n.Changed()
+	v.state().dirty = true
+	v.state().edited = true
 	if v.Value() != old {
 		w.inputEvent(n, "input", inputType, d, false)
 	}
+}
+
+func previousGrapheme(s string, end uint32) uint32 {
+	pos, last := uint32(0), uint32(0)
+	g := uniseg.NewGraphemes(s)
+	for g.Next() {
+		next := pos + uint32(dom.Units(g.Str()))
+		if next >= end {
+			return pos
+		}
+		last, pos = pos, next
+	}
+	return last
+}
+func nextGrapheme(s string, start uint32) uint32 {
+	pos := uint32(0)
+	g := uniseg.NewGraphemes(s)
+	for g.Next() {
+		next := pos + uint32(dom.Units(g.Str()))
+		if next > start {
+			return next
+		}
+		pos = next
+	}
+	return start
+}
+func replaceUTF16(s string, from, to uint32, insert string) string {
+	byteAt := func(offset uint32) int {
+		if offset == 0 {
+			return 0
+		}
+		units := uint32(0)
+		for i, r := range s {
+			units += uint32(utf16.RuneLen(r))
+			if units >= offset {
+				return i + utf8.RuneLen(r)
+			}
+		}
+		return len(s)
+	}
+	a, b := byteAt(from), byteAt(to)
+	if b < a {
+		b = a
+	}
+	return s[:a] + insert + s[b:]
 }
 
 func (w *Window) commitChange(n *dom.Node) {
@@ -161,6 +289,10 @@ func (w *Window) commitChange(n *dom.Node) {
 	}
 	v := w.obj(n).(*node)
 	s := v.state()
+	if !s.edited {
+		return
+	}
+	s.edited = false
 	if s.lastChange != v.Value() {
 		s.lastChange = v.Value()
 		w.fire(n, "change", true, false)
@@ -186,11 +318,24 @@ func (w *Window) keyDefault(n *dom.Node, i KeyInput) {
 			w.moveSelect(n, false)
 		}
 		if v, ok := w.obj(n).(*node); ok && v.selectable() {
-			a, b, _ := v.selection()
+			a, b, dir := v.selection()
 			if a != b {
-				_ = v.SetSelectionRange(a, a, idl.Some("none"))
+				if i.ShiftKey {
+					anchor := b
+					if dir == "backward" {
+						anchor = a
+					}
+					_ = v.SetSelectionRange(previousGrapheme(v.Value(), a), anchor, idl.Some("backward"))
+				} else {
+					_ = v.SetSelectionRange(a, a, idl.Some("none"))
+				}
 			} else if a > 0 {
-				_ = v.SetSelectionRange(a-1, a-1, idl.Some("none"))
+				p := previousGrapheme(v.Value(), a)
+				if i.ShiftKey {
+					_ = v.SetSelectionRange(p, a, idl.Some("backward"))
+				} else {
+					_ = v.SetSelectionRange(p, p, idl.Some("none"))
+				}
 			}
 		}
 	case "ArrowRight":
@@ -201,11 +346,47 @@ func (w *Window) keyDefault(n *dom.Node, i KeyInput) {
 			w.moveSelect(n, true)
 		}
 		if v, ok := w.obj(n).(*node); ok && v.selectable() {
-			a, b, _ := v.selection()
+			a, b, dir := v.selection()
 			if a != b {
-				_ = v.SetSelectionRange(b, b, idl.Some("none"))
+				if i.ShiftKey {
+					anchor := a
+					if dir == "backward" {
+						anchor = b
+					}
+					_ = v.SetSelectionRange(anchor, nextGrapheme(v.Value(), b), idl.Some("forward"))
+				} else {
+					_ = v.SetSelectionRange(b, b, idl.Some("none"))
+				}
 			} else if b < uint32(dom.Units(v.Value())) {
-				_ = v.SetSelectionRange(b+1, b+1, idl.Some("none"))
+				p := nextGrapheme(v.Value(), b)
+				if i.ShiftKey {
+					_ = v.SetSelectionRange(b, p, idl.Some("forward"))
+				} else {
+					_ = v.SetSelectionRange(p, p, idl.Some("none"))
+				}
+			}
+		}
+	case "Home", "End":
+		if v, ok := w.obj(n).(*node); ok && v.selectable() {
+			start, end, dir := v.selection()
+			pos := uint32(0)
+			if i.Key == "End" {
+				pos = uint32(dom.Units(v.Value()))
+			}
+			if i.ShiftKey {
+				anchor := start
+				if dir == "backward" {
+					anchor = end
+				}
+				_ = v.SetSelectionRange(min(anchor, pos), max(anchor, pos), idl.Some("forward"))
+			} else {
+				_ = v.SetSelectionRange(pos, pos, idl.Some("none"))
+			}
+		}
+	case "a", "A":
+		if i.CtrlKey || i.MetaKey {
+			if v, ok := w.obj(n).(*node); ok && v.selectable() {
+				_ = v.SetSelectionRange(0, uint32(dom.Units(v.Value())), idl.Some("forward"))
 			}
 		}
 	case "Enter":
@@ -213,12 +394,16 @@ func (w *Window) keyDefault(n *dom.Node, i KeyInput) {
 			w.editText(n, "\n", "insertLineBreak")
 			return
 		}
-		if n.Is(atom.Button) || n.Is(atom.A) {
+		if n.Is(atom.Button) || n.Is(atom.A) && n.HasAttributeNS("", "href") {
 			w.trustedClick(n)
 			return
 		}
 		w.commitChange(n)
-		if f := formOwner(n); f != nil {
+		if n.Is(atom.Input) && slicesContains([]string{"submit", "button", "image", "reset"}, inputType(n)) {
+			w.trustedClick(n)
+			return
+		}
+		if f := formOwner(n); f != nil && n.Is(atom.Input) && implicitSubmitInput(inputType(n)) {
 			w.implicitSubmit(f)
 		}
 	case "ArrowDown", "ArrowUp":
@@ -236,25 +421,64 @@ func (w *Window) keyDefault(n *dom.Node, i KeyInput) {
 	}
 }
 
+func slicesContains(values []string, x string) bool {
+	for _, v := range values {
+		if v == x {
+			return true
+		}
+	}
+	return false
+}
+func implicitSubmitInput(t string) bool {
+	return t == "text" || t == "search" || t == "url" || t == "tel" || t == "email" || t == "password" || t == "number"
+}
+
 func (w *Window) focusNext(current *dom.Node, backwards bool) {
-	var list []*dom.Node
+	type entry struct {
+		n     *dom.Node
+		tab   int32
+		order int
+	}
+	var list []entry
+	order := 0
 	var walk func(*dom.Node)
 	walk = func(n *dom.Node) {
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			if b, ok := w.obj(c).(based); ok && b.base().focusable() {
-				list = append(list, c)
+			if c.Type == dom.ElementNode {
+				tab, focusable := tabOrder(c)
+				if focusable && tab >= 0 && !disabled(c) && c.Document() == w.doc.n && !c.HasAttributeNS("", "hidden") && getAttr(c, "style") != "display:none" {
+					list = append(list, entry{c, tab, order})
+					order++
+				}
+			}
+			if c.Wrapper != nil {
+				if host, ok := c.Wrapper.(api.Element); ok {
+					if sr := host.ShadowRoot(); sr != nil {
+						walk(domNode(sr))
+						continue
+					}
+				}
 			}
 			walk(c)
 		}
 	}
 	walk(w.doc.n)
+	sort.SliceStable(list, func(i, j int) bool {
+		if (list[i].tab > 0) != (list[j].tab > 0) {
+			return list[i].tab > 0
+		}
+		if list[i].tab > 0 && list[i].tab != list[j].tab {
+			return list[i].tab < list[j].tab
+		}
+		return list[i].order < list[j].order
+	})
 	if len(list) == 0 {
 		w.focus(nil)
 		return
 	}
 	idx := -1
-	for i, n := range list {
-		if n == current {
+	for i, e := range list {
+		if e.n == current {
 			idx = i
 			break
 		}
@@ -263,22 +487,60 @@ func (w *Window) focusNext(current *dom.Node, backwards bool) {
 		if idx <= 0 {
 			w.focus(nil)
 		} else {
-			w.focus(list[idx-1])
+			w.focus(list[idx-1].n)
 		}
-	} else if idx < 0 || idx+1 >= len(list) {
+	} else if idx < 0 {
+		w.focus(list[0].n)
+	} else if idx+1 >= len(list) {
 		w.focus(nil)
 	} else {
-		w.focus(list[idx+1])
+		w.focus(list[idx+1].n)
 	}
+}
+
+func tabOrder(n *dom.Node) (int32, bool) {
+	if v, ok := n.GetAttributeNS("", "tabindex"); ok {
+		x, err := strconv.ParseInt(strings.TrimSpace(v), 10, 32)
+		return int32(x), err == nil
+	}
+	switch n.DataAtom {
+	case atom.A, atom.Area:
+		if n.HasAttributeNS("", "href") {
+			return 0, true
+		}
+	case atom.Button, atom.Frame, atom.Iframe, atom.Input, atom.Object, atom.Select, atom.Textarea:
+		if !(n.Is(atom.Input) && inputType(n) == "hidden") {
+			return 0, true
+		}
+	case atom.Summary:
+		if n.Parent != nil && n.Parent.Is(atom.Details) && child(n.Parent, atom.Summary) == n {
+			return 0, true
+		}
+	}
+	if getAttr(n, "contenteditable") == "true" {
+		return 0, true
+	}
+	return -1, false
 }
 
 func (w *Window) implicitSubmit(f *dom.Node) {
 	fm := w.obj(f).(*form)
 	for _, n := range fm.controls() {
-		if isSubmit(n) && !disabled(n) {
-			w.trustedClick(n)
+		if isSubmit(n) {
+			if !disabled(n) {
+				w.trustedClick(n)
+			}
 			return
 		}
+	}
+	count := 0
+	for _, n := range fm.controls() {
+		if n.Is(atom.Input) && implicitSubmitInput(inputType(n)) && !disabled(n) {
+			count++
+		}
+	}
+	if count != 1 {
+		return
 	}
 	_ = fm.submit(nil)
 }
@@ -315,19 +577,19 @@ func (w *Window) moveRadio(n *dom.Node, forward bool) {
 	walk(root)
 	for i, v := range group {
 		if v == n {
-			j := i + 1
-			if !forward {
-				j = i - 1
+			for step := 1; step < len(group); step++ {
+				j := i + step
+				if !forward {
+					j = i - step
+				}
+				j = (j%len(group) + len(group)) % len(group)
+				if disabled(group[j]) {
+					continue
+				}
+				w.focus(group[j])
+				w.trustedClick(group[j])
+				return
 			}
-			if j < 0 {
-				j = len(group) - 1
-			}
-			if j >= len(group) {
-				j = 0
-			}
-			_ = w.obj(group[j]).(*node).SetChecked(true)
-			w.fire(group[j], "input", true, false)
-			w.fire(group[j], "change", true, false)
 			return
 		}
 	}

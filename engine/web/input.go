@@ -86,21 +86,6 @@ func disabledInputTarget(target *dom.Node) bool {
 				return true
 			}
 		}
-		if n.Is(atom.Fieldset) && disabled(n) {
-			firstLegend := child(n, atom.Legend)
-			if firstLegend == nil || !containsInputNode(firstLegend, target) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func containsInputNode(root, n *dom.Node) bool {
-	for ; n != nil; n = n.Parent {
-		if n == root {
-			return true
-		}
 	}
 	return false
 }

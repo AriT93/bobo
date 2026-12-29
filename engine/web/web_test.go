@@ -399,8 +399,8 @@ func TestPointerDoesNotClickDescendantsOfDisabledControls(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if got := p.eval(`clicks`); got != "0" {
-		t.Fatalf("clicks = %s, want 0", got)
+	if got := p.eval(`clicks`); got != "1" {
+		t.Fatalf("clicks = %s, want 1 (disabled fieldset does not suppress a span)", got)
 	}
 }
 
@@ -519,7 +519,7 @@ window.events=[]; i.addEventListener("change",()=>events.push("change")); f.addE
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if got, want := p.eval(`events.join("|")`), "change|submit:true"; got != want {
+	if got, want := p.eval(`events.join("|")`), "submit:true"; got != want {
 		t.Fatalf("events = %q, want %q", got, want)
 	}
 }
@@ -541,6 +541,154 @@ func TestKeyInputArrowsMoveRadioAndSelect(t *testing.T) {
 	if got, want := p.eval(`[r1.checked,r2.checked,s.selectedIndex].join("|")`), "false|true|1"; got != want {
 		t.Fatalf("state = %q, want %q", got, want)
 	}
+}
+
+func TestKeyInputReviewRegressions(t *testing.T) {
+	key := func(t *testing.T, p *page, i KeyInput) {
+		t.Helper()
+		done := make(chan error, 1)
+		p.Loop.Post(js.SourceUser, func() error { done <- p.Key(i); return nil })
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("readonly", func(t *testing.T) {
+		p := open(t, nil, `<input id=i readonly value=x><script>window.b=0;window.a=0;i.addEventListener('beforeinput',()=>b++);i.addEventListener('input',()=>a++)</script>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus()`)
+		key(t, p, KeyInput{Key: "z", Code: "KeyZ", Down: true})
+		if got := p.eval(`[i.value,b,a,i.selectionStart].join()`); got != "x,0,0,0" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("enter has no keypress and keypress cancellation cannot block submit", func(t *testing.T) {
+		p := open(t, &host{}, `<form id=f><input id=i><button id=s>go</button></form><script>window.k=0;window.su=0;i.addEventListener('keypress',()=>k++);f.addEventListener('submit',e=>{e.preventDefault();su++})</script>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus()`)
+		key(t, p, KeyInput{Key: "Enter", Code: "Enter", Down: true})
+		if got := p.eval(`[k,su].join()`); got != "0,1" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("keydown focus change retargets keypress", func(t *testing.T) {
+		p := open(t, nil, `<input id=a><input id=b><script>window.t='';a.addEventListener('keydown',()=>b.focus());b.addEventListener('keypress',()=>t='b')</script>`, options_{}).settle()
+		defer p.close()
+		p.eval(`a.focus()`)
+		key(t, p, KeyInput{Key: "x", Code: "KeyX", Down: true})
+		if got := p.eval(`t`); got != "b" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("beforeinput listener can replace value and selection", func(t *testing.T) {
+		p := open(t, nil, `<input id=i value=ab><script>i.addEventListener('beforeinput',()=>{i.value='xyz';i.setSelectionRange(1,2)})</script>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus();i.setSelectionRange(0,0)`)
+		key(t, p, KeyInput{Key: "q", Code: "KeyQ", Down: true})
+		if got := p.eval(`i.value`); got != "xqz" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("backspace removes grapheme", func(t *testing.T) {
+		p := open(t, nil, `<input id=i value="a👩‍💻b">`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus();i.setSelectionRange(6,6)`)
+		key(t, p, KeyInput{Key: "Backspace", Code: "Backspace", Down: true})
+		if got := p.eval(`i.value`); got != "ab" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("disabled first submit blocks implicit submit", func(t *testing.T) {
+		p := open(t, &host{}, `<form id=f><input id=i><button type=submit disabled></button><button type=submit id=s></button></form><script>window.n=0;f.addEventListener('submit',e=>{e.preventDefault();n++})</script>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus()`)
+		key(t, p, KeyInput{Key: "Enter", Code: "Enter", Down: true})
+		if got := p.eval(`n`); got != "0" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("script value assignment does not commit change", func(t *testing.T) {
+		p := open(t, nil, `<input id=i value=a><script>window.c=0;i.addEventListener('change',()=>c++)</script>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus();i.value='b'`)
+		key(t, p, KeyInput{Key: "Tab", Code: "Tab", Down: true})
+		if got := p.eval(`c`); got != "0" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("typing does not queue select", func(t *testing.T) {
+		p := open(t, nil, `<input id=i value=a><script>window.s=0;i.addEventListener('select',()=>s++)</script>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus();i.setSelectionRange(1,1);s=0`)
+		p.settle()
+		p.eval(`s=0`)
+		key(t, p, KeyInput{Key: "x", Code: "KeyX", Down: true})
+		if got := p.eval(`s`); got != "0" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("disabled fieldset span can click", func(t *testing.T) {
+		p := open(t, nil, `<fieldset disabled><span id=s></span></fieldset><script>window.c=0;s.addEventListener('click',()=>c++)</script>`, options_{}).settle()
+		defer p.close()
+		span := p.w.doc.n.GetElementById("s")
+		if disabledInputTarget(span) {
+			t.Fatal("span under disabled fieldset was treated as disabled control")
+		}
+	})
+	t.Run("tab order honors positive tabindex and negative exclusion", func(t *testing.T) {
+		p := open(t, nil, `<button id=a></button><button id=b tabindex=2></button><button id=c tabindex=1></button><button id=d tabindex=-1></button>`, options_{}).settle()
+		defer p.close()
+		p.eval(`void 0`)
+		key(t, p, KeyInput{Key: "Tab", Code: "Tab", Down: true})
+		if got := p.eval(`document.activeElement.id`); got != "c" {
+			t.Fatalf("active element = %q, want c", got)
+		}
+	})
+	t.Run("radio arrow skips disabled and focuses clicked radio", func(t *testing.T) {
+		p := open(t, nil, `<input id=a type=radio name=x checked><input id=b type=radio name=x disabled><input id=c type=radio name=x>`, options_{}).settle()
+		defer p.close()
+		p.eval(`a.focus()`)
+		key(t, p, KeyInput{Key: "ArrowRight", Code: "ArrowRight", Down: true})
+		if got := p.eval(`[c.checked,document.activeElement.id].join()`); got != "true,c" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("keyup cancellation suppresses space click", func(t *testing.T) {
+		p := open(t, nil, `<input id=i type=checkbox><script>window.c=0;i.addEventListener('click',()=>c++);i.addEventListener('keyup',e=>e.preventDefault())</script>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus()`)
+		key(t, p, KeyInput{Key: " ", Code: "Space", Down: true})
+		key(t, p, KeyInput{Key: " ", Code: "Space"})
+		if got := p.eval(`c`); got != "0" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("shift arrows and control A edit selection", func(t *testing.T) {
+		p := open(t, nil, `<input id=i value=abcd>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus();i.setSelectionRange(4,4)`)
+		key(t, p, KeyInput{Key: "Shift", Code: "ShiftLeft", Down: true})
+		key(t, p, KeyInput{Key: "ArrowLeft", Code: "ArrowLeft", Down: true})
+		key(t, p, KeyInput{Key: "Shift", Code: "ShiftLeft"})
+		if got := p.eval(`[i.selectionStart,i.selectionEnd].join()`); got != "3,4" {
+			t.Fatalf("shift selection = %s", got)
+		}
+		key(t, p, KeyInput{Key: "Control", Code: "ControlLeft", Down: true})
+		key(t, p, KeyInput{Key: "a", Code: "KeyA", Down: true})
+		if got := p.eval(`[i.selectionStart,i.selectionEnd].join()`); got != "0,4" {
+			t.Fatalf("select all = %s", got)
+		}
+	})
+	t.Run("modifier state and repeat use code", func(t *testing.T) {
+		p := open(t, nil, `<input id=i><script>window.a=[];i.addEventListener('keydown',e=>a.push(e.key+':'+e.shiftKey+':'+e.repeat))</script>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus()`)
+		key(t, p, KeyInput{Key: "Shift", Code: "ShiftLeft", Down: true})
+		key(t, p, KeyInput{Key: "x", Code: "KeyX", Down: true})
+		key(t, p, KeyInput{Key: "x", Code: "KeyX", Down: true})
+		if got := p.eval(`a.join('|')`); got != "Shift:true:false|x:true:false|x:true:true" {
+			t.Fatal(got)
+		}
+	})
 }
 
 func TestScripts(t *testing.T) {

@@ -28,6 +28,7 @@ type control struct {
 	start, end    uint32
 	direction     string
 	lastChange    string
+	edited        bool
 	selectQueued  bool
 	custom        string // validity message
 	before        []*dom.Node

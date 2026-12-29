@@ -44,17 +44,18 @@ type Window struct {
 	observers uint64 // how many there were
 	selection *selection
 
-	pointerDown        *dom.Node
-	pointerButton      int16
-	pointerButtons     uint16
-	pointerTarget      *dom.Node
-	pointerX, pointerY float64
-	pointerCanceled    bool
-	pointerClickAt     time.Time
-	pointerClickX      float64
-	pointerClickY      float64
-	pointerClickCount  int32
-	keysDown           map[string]bool
+	pointerDown                        *dom.Node
+	pointerButton                      int16
+	pointerButtons                     uint16
+	pointerTarget                      *dom.Node
+	pointerX, pointerY                 float64
+	pointerCanceled                    bool
+	pointerClickAt                     time.Time
+	pointerClickX                      float64
+	pointerClickY                      float64
+	pointerClickCount                  int32
+	keysDown                           map[string]bool
+	keyShift, keyCtrl, keyAlt, keyMeta bool
 
 	reactions reactions
 	registry  *registry
