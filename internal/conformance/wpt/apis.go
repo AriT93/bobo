@@ -87,10 +87,10 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 	if origin != "" {
 		in.Set("Origin", origin)
 	}
-	if r.Body != nil {
+	method := orElse(r.Method, "GET")
+	if len(r.Body) > 0 || method == "POST" || method == "PUT" {
 		in.Set("Content-Length", strconv.Itoa(len(r.Body)))
 	}
-	method := orElse(r.Method, "GET")
 	pause := func(name string) {
 		ms, _ := strconv.ParseFloat(q.Get(name), 64)
 		time.Sleep(time.Duration(min(ms, 3000) * float64(time.Millisecond)))
@@ -163,18 +163,52 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 			}
 		}
 	case "redirect.py":
-		allow(orElse(in.Get("Origin"), "*"))
-		a.status, _ = strconv.Atoi(orElse(orElse(q.Get("redirect_status"), q.Get("code")), "302"))
-		if q.Has("followed") {
-			a.status, a.body = 200, []byte("MAGIC HAPPENED")
-			break
+		return h.redirect(u, r, in)
+	case "redirect-empty-location.py":
+		a.status, _ = strconv.Atoi(orElse(q.Get("status"), "302"))
+		a.set("location", "")
+	case "clean-stash.py":
+		if h.takeTokenStash(q.Get("token")) {
+			a.body = []byte("1")
+		} else {
+			a.body = []byte("0")
 		}
-		location := q.Get("location")
-		if !q.Has("location") && strings.HasPrefix(u.Path, "/xhr/") {
-			location = u.Path + "?followed"
+	case "preflight.py":
+		return h.preflight(u, in)
+	case "cache.py":
+		if strings.Contains(u.Path, "/request/resources/") {
+			return nil, errors.New("request cache requires an HTTP cache")
 		}
-		if location != "" {
-			a.set("location", location)
+		if in.Get("If-None-Match") == `"123abc"` {
+			a.status, a.text = http.StatusNotModified, "Not Modified"
+			a.set("x-http-status", "304")
+		} else {
+			a.set("etag", `"123abc"`)
+			a.set("content-type", "text/plain")
+			a.body = []byte("lorem ipsum dolor sit amet")
+		}
+	case "authentication.py":
+		return authentication(u, in)
+	case "dump-authorization-header.py":
+		return dumpAuthorization(in)
+	case "stash-put.py":
+		if r.Method == "OPTIONS" {
+			allow("*")
+			a.set("access-control-allow-methods", "*")
+			a.set("access-control-allow-headers", "*")
+		} else {
+			allow("*")
+			if q.Get("disallow_cross_origin") == "" || q.Get("frame_origin") == u.Scheme+"://"+u.Host {
+				h.putStash(u.Path, q.Get("key"), q.Get("value"))
+			}
+		}
+		a.body = []byte("done")
+	case "stash-take.py":
+		allow("*")
+		if value, ok := h.takeStashValue(u.Path, q.Get("key")); ok {
+			a.body = []byte(strconv.Quote(value))
+		} else {
+			a.body = []byte("null")
 		}
 	case "delay.py":
 		pause("ms")

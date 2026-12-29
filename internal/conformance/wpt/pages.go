@@ -218,6 +218,8 @@ type pageHost struct {
 	touched atomic.Int64 // when the server was last heard
 	mu      sync.Mutex
 	log     []string
+	stashMu sync.Mutex
+	stash   map[string]fetchStash
 }
 
 // read returns a file as the server of WPT would send it.
@@ -418,7 +420,17 @@ func applyPipe(u *url.URL, header map[string][]string, status int) int {
 			fmt.Sscanf(m[2], "d%g", &seconds)
 			time.Sleep(time.Duration(min(seconds, 5) * float64(time.Second)))
 		} else if k, v, ok := strings.Cut(m[2], ","); ok {
-			header[strings.ToLower(k)] = []string{strings.ReplaceAll(v, `\`, "")}
+			appendValue := false
+			if value, flag, found := strings.Cut(v, ","); found {
+				v, appendValue = value, strings.EqualFold(flag, "true")
+			}
+			key := strings.ToLower(k)
+			v = strings.ReplaceAll(v, `\`, "")
+			if appendValue {
+				header[key] = append(header[key], v)
+			} else {
+				header[key] = []string{v}
+			}
 		}
 	}
 	return status
