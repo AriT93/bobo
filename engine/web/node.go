@@ -164,6 +164,16 @@ func (n *node) IDLName() string {
 	return "DocumentFragment"
 }
 
+// HasCustomState exposes the set owned by ElementInternals to the selector
+// matcher without storing a second copy on the DOM node.
+func (n *node) HasCustomState(name string) bool {
+	if n.ce == nil || n.ce.internals == nil || n.ce.internals.states == nil {
+		return false
+	}
+	_, ok := n.ce.internals.states.index[name]
+	return ok
+}
+
 func (n *node) NodeType() uint16 {
 	switch n.n.Type {
 	case dom.ElementNode:

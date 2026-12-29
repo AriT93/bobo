@@ -3,6 +3,7 @@ package web
 import (
 	"testing"
 
+	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
 )
 
@@ -116,8 +117,53 @@ func TestElementInternalsStatesAndSelector(t *testing.T) {
 		customElements.define("x-state", class extends HTMLElement { constructor(){super();this.i=this.attachInternals()} });
 		let x=document.querySelector("x-state"), s=x.i.states;
 		[s===x.i.states,s.size,String(s.add("ready")),String(s.add("ready")),s.size,x.matches(":state(ready)"),s.has("ready")].join("|")`,
-		"true|0|undefined|undefined|1|true|true",
+		"true|0|[object CustomStateSet]|[object CustomStateSet]|1|true|true",
 		`x.i.states.delete("ready"); [x.matches(":state(ready)"),x.i.states.size].join("|")`, "false|0",
 		`x.i.states.add("not valid"); x.i.states.has("not valid")`, "true",
 		`x.i.states.add("one"); x.i.states.add("two"); x.i.states.clear(); [x.i.states.size,x.matches(":state(one)")].join("|")`, "0|false")
+}
+
+func TestCustomStateSetSetlikeMethods(t *testing.T) {
+	check(t, options_{}, `<x-state></x-state>`, `
+		customElements.define("x-state", class extends HTMLElement { constructor(){super();this.i=this.attachInternals()} });
+		let s=document.querySelector("x-state").i.states, seen=[], receiver={tag:"this"};
+		let chain=s.add("a").add("b");
+		let entries=Array.from(s.entries()).map(x=>x.join(":" )).join(",");
+		s.forEach(function(v,k,set){seen.push(this.tag+v+k+(set===s))},receiver);
+		[chain===s,entries,seen.join(","),s.size,s.length,"0" in s, s.keys()===s.values()].join("|")`,
+		"true|a:a,b:b|thisaatrue,thisbbtrue|2||false|false")
+	check(t, options_{}, `<x-state></x-state>`, `
+		customElements.define("x-state", class extends HTMLElement { constructor(){super();this.i=this.attachInternals()} });
+		let s=document.querySelector("x-state").i.states, it=s.values(); s.add("first"); let a=it.next().value; s.add("second"); [a,it.next().value,it.next().done].join("|")`,
+		"first|second|true")
+	check(t, options_{}, `<x-state></x-state>`, `
+		customElements.define("x-state", class extends HTMLElement { constructor(){super();this.i=this.attachInternals()} });
+		let s=document.querySelector("x-state").i.states; s.add("a").add("b").add("c"); let it=s.values(); let first=it.next().value; s.delete("b");
+		let d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(s),"add"), z=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(s),"size");
+		[first,it.next().value,it.next().done,d.enumerable,d.writable,d.configurable,z.enumerable,z.configurable].join("|")`,
+		"a|c|true|true|true|true|true|true")
+}
+
+func TestCustomStateSetOneMillionToggles(t *testing.T) {
+	n := &dom.Node{Type: dom.ElementNode}
+	s := &customStateSet{n: n}
+	for range 1_000_000 {
+		if err := s.Add("moving"); err != nil {
+			t.Fatal(err)
+		}
+		if deleted, err := s.Delete("moving"); err != nil || !deleted {
+			t.Fatalf("delete: %v, %v", deleted, err)
+		}
+	}
+	if len(s.index) != 0 || s.root.next != &s.root || s.root.prev != &s.root {
+		t.Fatalf("deleted state retained: index=%d", len(s.index))
+	}
+}
+
+func TestElementInternalsStatesSurviveAdoption(t *testing.T) {
+	check(t, options_{}, `<x-state></x-state>`, `
+		customElements.define("x-state", class extends HTMLElement { constructor(){super();this.i=this.attachInternals();this.i.states.add("ready")} });
+		let x=document.querySelector("x-state"), other=document.implementation.createHTMLDocument("");
+		x.remove(); other.adoptNode(x); other.body.append(x);
+		[x.i.states.has("ready"),x.matches(":state(ready)"),x.i===x.i].join("|")`, "true|true|true")
 }

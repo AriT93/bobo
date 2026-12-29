@@ -1834,19 +1834,18 @@ type ValidityStateFlags struct {
 type CustomStateSet interface {
 	idl.Object
 	Size() uint32
-	Length() uint32
-	Add(value string) (bool, error)
+	Add(value string) error
 	Delete(value string) (bool, error)
 	Has(value string) (bool, error)
 	Clear() error
-	// Index is the indexed getter.
-	Index(index uint32) (string, error)
 	Iterator() CustomStateSetIterator
+	Entries() CustomStateSetIterator
 }
 
 type CustomStateSetIterator interface {
 	idl.Object
 	Next() (value string, done bool)
+	IsEntries() bool
 }
 
 // ToggleEvent is an interface.

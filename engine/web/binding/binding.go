@@ -8293,17 +8293,6 @@ func init() {
 
 	Classes["CustomStateSet"] = classCustomStateSet
 	classCustomStateSet.Exposed = []string{"Window"}
-	classCustomStateSet.Exotic = &js.Exotic{
-		Len: func(obj any) uint32 { return obj.(api.CustomStateSet).Length() },
-		Index: bind.Index(func(c *bind.Ctx, self api.CustomStateSet, key uint32) (js.Value, error) {
-			r, err := self.Index(key)
-			if err != nil {
-				return js.Value{}, err
-			}
-			return bind.ToDOMString(c, r)
-		}),
-	}
-	classCustomStateSet.Members = append(classCustomStateSet.Members, bind.ArrayMethods()...)
 	classCustomStateSet.Members = append(classCustomStateSet.Members, []*js.Member{
 		{Name: "values", Length: 0, Call: bind.Method(classCustomStateSet, "values", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
 			return toCustomStateSetIterator(c, self.Iterator())
@@ -8311,18 +8300,48 @@ func init() {
 		{Name: "keys", Length: 0, Call: bind.Method(classCustomStateSet, "keys", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
 			return toCustomStateSetIterator(c, self.Iterator())
 		})},
+		{Name: "entries", Length: 0, Call: bind.Method(classCustomStateSet, "entries", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
+			return toCustomStateSetIterator(c, self.Entries())
+		})},
+		{Name: "forEach", Length: 1, Call: bind.Method(classCustomStateSet, "forEach", 1, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
+			fn := c.Call.Arg(0)
+			if !c.Realm.Runtime().IsCallable(fn) {
+				return js.Value{}, js.TypeErrorf("callback is not callable")
+			}
+			this := c.Call.Arg(1)
+			it := self.Iterator()
+			for {
+				value, done := it.Next()
+				if done {
+					break
+				}
+				v, err := bind.ToDOMString(c, value)
+				if err != nil {
+					return js.Value{}, err
+				}
+				set, err := toCustomStateSet(c, self)
+				if err != nil {
+					return js.Value{}, err
+				}
+				if _, err = c.Realm.Call(fn, this, v, v, set); err != nil {
+					return js.Value{}, err
+				}
+			}
+			return js.Undefined, nil
+		})},
 		{Symbol: js.SymbolIterator, Call: bind.Method(classCustomStateSet, "[Symbol.iterator]", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
 			return toCustomStateSetIterator(c, self.Iterator())
 		})},
 		{Name: "size", Get: bind.Method(classCustomStateSet, "size", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) { return toUnsignedLong(c, self.Size()) })},
-		{Name: "length", Get: bind.Method(classCustomStateSet, "length", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) { return toUnsignedLong(c, self.Length()) })},
 		{Name: "add", Length: 1, Call: bind.Method(classCustomStateSet, "add", 1, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.DOMString)
 			if err != nil {
 				return js.Value{}, err
 			}
-			_, err = self.Add(a0)
-			return js.Undefined, err
+			if err = self.Add(a0); err != nil {
+				return js.Value{}, err
+			}
+			return toCustomStateSet(c, self)
 		})},
 		{Name: "delete", Length: 1, Call: bind.Method(classCustomStateSet, "delete", 1, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.DOMString)
@@ -8364,11 +8383,18 @@ func init() {
 			if err != nil {
 				return js.Value{}, err
 			}
-			if err = c.Define(result, "value", v, js.AllFlags); err != nil {
-				return js.Value{}, err
-			}
 			d, err := bind.ToBoolean(c, done)
 			if err != nil {
+				return js.Value{}, err
+			}
+			if !done && self.IsEntries() {
+				pair, err := c.Realm.NewArray(v, v)
+				if err != nil {
+					return js.Value{}, err
+				}
+				v = pair
+			}
+			if err = c.Define(result, "value", v, js.AllFlags); err != nil {
 				return js.Value{}, err
 			}
 			return result, c.Define(result, "done", d, js.AllFlags)
