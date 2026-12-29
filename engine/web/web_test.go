@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -323,5 +324,141 @@ func TestSerialize(t *testing.T) {
 		if got := <-c; got != want {
 			t.Errorf("got %s", got)
 		}
+	}
+}
+
+func TestTextControlSelectEventIsQueuedAndCoalesced(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); let events = 0; input.addEventListener("select", () => events++); input.setSelectionRange(0, 1); input.setSelectionRange(0, 2); input.setSelectionRange(0, 2); events`); got != "0" {
+		t.Fatalf("select fired synchronously: %s", got)
+	}
+	p.settle()
+	if got := p.eval(`events`); got != "1" {
+		t.Fatalf("queued select event count = %s, want 1", got)
+	}
+}
+
+func TestTextControlSelectEventFiresOnDisconnectedControl(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input").cloneNode(true); let events = 0; input.addEventListener("select", () => events++); input.select(); events`); got != "0" {
+		t.Fatalf("select fired synchronously on disconnected control: %s", got)
+	}
+	p.settle()
+	if got := p.eval(`events`); got != "1" {
+		t.Fatalf("disconnected select event count = %s, want 1", got)
+	}
+}
+
+func TestSetRangeTextReplacesAndSelectsRange(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); input.setRangeText("X", 1, 3, "select"); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`); got != "aXd|1|2" {
+		t.Fatalf("setRangeText result = %s, want aXd|1|2", got)
+	}
+}
+
+func TestSetRangeTextClampsEndpoints(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); input.setSelectionRange(1, 3); input.setRangeText("X", 99, 100); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`); got != "abcdX|1|3" {
+		t.Fatalf("setRangeText clamped result = %s, want abcdX|1|3", got)
+	}
+	if got := p.eval(`try { input.setRangeText("X", 99, 1); "no error" } catch (e) { e.name }`); got != "IndexSizeError" {
+		t.Fatalf("setRangeText start > end error = %s, want IndexSizeError", got)
+	}
+}
+
+func TestSetRangeTextPreserveSelection(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcdef">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); input.setSelectionRange(2, 4); input.setRangeText("XYZ"); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`); got != "abXYZef|2|5" {
+		t.Fatalf("setRangeText preserve result = %s, want abXYZef|2|5", got)
+	}
+	if got := p.eval(`input.setSelectionRange(5, 5); input.setRangeText("Q"); input.selectionStart + "|" + input.selectionEnd`); got != "5|5" {
+		t.Fatalf("setRangeText preserve at range end = %s, want 5|5", got)
+	}
+}
+
+func TestSetRangeTextPreserveWithExplicitRange(t *testing.T) {
+	tests := []struct {
+		name, replacement string
+		from, to          int
+		want              string
+	}{
+		{"replace before selection", "XY", 0, 1, "XYbcdefgh|4|6"},
+		{"delete through selection start", "", 2, 4, "abefgh|2|3"},
+		{"replace across selection end", "WXYZ", 4, 6, "abcdWXYZgh|3|8"},
+		{"replace selection", "Q", 2, 7, "abQh|2|3"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := open(t, nil, `<!doctype html><body><input value="abcdefgh">`, options_{}).settle()
+			expr := fmt.Sprintf(`let input = document.querySelector("input"); input.setSelectionRange(3, 5); input.setRangeText(%q, %d, %d, "preserve"); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`, tt.replacement, tt.from, tt.to)
+			if got := p.eval(expr); got != tt.want {
+				t.Fatalf("setRangeText preserve result = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSetRangeTextSelectionModeIDL(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	for _, expr := range []string{
+		`try { input.setRangeText("X", 1); "no error" } catch (e) { e.name }`,
+		`try { input.setRangeText("X", 1, 2, "bad"); "no error" } catch (e) { e.name }`,
+	} {
+		if got := p.eval(`globalThis.input = document.querySelector("input"); ` + expr); got != "TypeError" {
+			t.Errorf("%s: got %s, want TypeError", expr, got)
+		}
+	}
+}
+
+func TestSetSelectionRangeEndBeforeStartCollapsesAtEnd(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); input.setSelectionRange(3, 1); input.selectionStart + "|" + input.selectionEnd`); got != "1|1" {
+		t.Fatalf("collapsed selection = %s, want 1|1", got)
+	}
+}
+
+func TestDataTransferFilesCanBeAssignedToInput(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input type="file">`, options_{}).settle()
+	got := p.eval(`let input = document.querySelector("input"); let dt = new DataTransfer(); let file = new File(["abc"], "a.txt", {type:"text/plain"}); dt.items.add(file); input.files = dt.files; [dt.files.length, dt.files[0] === file, input.files[0] === file, input.files === dt.files, input.files[0].name].join("|")`)
+	if got != "1|true|true|true|a.txt" {
+		t.Fatalf("DataTransfer file assignment = %s, want 1|true|true|true|a.txt", got)
+	}
+}
+
+func TestDataTransferStoresStringsAndItems(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body>`, options_{}).settle()
+	got := p.eval(`let dt = new DataTransfer(); let initial = dt.types; dt.setData("TeXT", "hello"); dt.setData("URL", "# comment\nhttps://a.test/\nhttps://b.test/"); let types = dt.types; let first = dt.items[0]; let saved = ""; dt.setData("text", "updated"); let sameTypes = dt.types === types; dt.items[1].getAsString(value => saved = value); let sync = saved; dt.items.add("extra", "application/x-test"); dt.dropEffect = "move"; dt.dropEffect = "invalid"; dt.effectAllowed = "copyMove"; dt.effectAllowed = "invalid"; JSON.stringify([dt.dropEffect, dt.effectAllowed, Object.isFrozen(types), initial.length, dt.getData("TEXT"), dt.getData("url"), dt.getData("text/uri-list"), first.kind, first.type, first.getAsFile(), sync, sameTypes, dt.types.join(","), dt.items.length, dt.items[2].getAsFile(), dt.items.files, dt.items.fileList, typeof dt.items.item])`)
+	if got != `["move","copyMove",true,0,"updated","https://a.test/","# comment\nhttps://a.test/\nhttps://b.test/","string","text/plain",null,"",false,"text/uri-list,text/plain,application/x-test",3,null,null,null,"undefined"]` {
+		t.Fatalf("DataTransfer string items = %s", got)
+	}
+	p.settle()
+	if got := p.eval(`saved`); got != "updated" {
+		t.Fatalf("getAsString callback value = %s, want updated", got)
+	}
+	for _, expr := range []string{
+		`(() => { try { new DataTransferItem() } catch (e) { return e.name } })()`,
+		`(() => { try { new DataTransferItemList() } catch (e) { return e.name } })()`,
+		`(() => { let dt = new DataTransfer(); dt.items.add("a", "text"); try { dt.items.add("b", "text/plain") } catch (e) { return e.name } })()`,
+	} {
+		want := "TypeError"
+		if strings.Contains(expr, "dt.items.add") {
+			want = "NotSupportedError"
+		}
+		if got := p.eval(expr); got != want {
+			t.Errorf("%s: got %s, want %s", expr, got, want)
+		}
+	}
+	if got := p.eval(`(() => { let dt = new DataTransfer(), file = new File([], "f"); let first = dt.items.add("x", "text/x"); let second = dt.items.add(file); let files = dt.files; dt.items.remove(0); dt.items.remove(999); let middle = [dt.items.length, dt.items[0] === second, files.length, files[0] === file, second.kind, second.getAsFile() === file, first.getAsFile()]; dt.items.clear(); return JSON.stringify([middle, dt.items.length, files.length, dt.types.length]) })()`); got != `[[1,true,1,true,"file",true,null],0,0,0]` {
+		t.Fatalf("DataTransfer item removal and clearing = %s", got)
+	}
+}
+
+func TestDataTransferFilesStayLiveWhenAssigned(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><form><input type="file" name="f"></form>`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"), dt = new DataTransfer(); input.files = dt.files; input.files = null; let file = new File(["new"], "later.txt"); dt.items.add(file); [input.files === dt.files, input.files.length, input.files[0] === file, new FormData(input.form).get("f") === file].join("|")`); got != "true|1|true|true" {
+		t.Fatalf("live DataTransfer file list = %s, want true|1|true|true", got)
+	}
+	if got := p.eval(`try { input.files = {}; "no error" } catch (e) { e.name }`); got != "TypeError" {
+		t.Fatalf("non-FileList assignment = %s, want TypeError", got)
 	}
 }

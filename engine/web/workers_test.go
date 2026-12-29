@@ -28,6 +28,13 @@ func (p *page) waitForLogs(n int) string {
 	}
 }
 
+func TestDataTransferIsNotExposedInWorkers(t *testing.T) {
+	p := open(t, nil, `<script>new Worker("data:text/javascript,postMessage('DataTransfer' in self)").onmessage=e=>log(e.data)</script>`, options_{}).settle()
+	if got := p.waitForLogs(1); !strings.Contains(got, "false") {
+		t.Fatalf("worker DataTransfer exposure = %s, want false", got)
+	}
+}
+
 func TestWorkers(t *testing.T) {
 	h := &host{files: map[string]string{
 		"https://a.test/dir/classic.js": `importScripts("more.js")
