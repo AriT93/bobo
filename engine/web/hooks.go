@@ -2,6 +2,7 @@ package web
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/AriT93/bobo/engine/csp"
@@ -53,7 +54,7 @@ func (w *Window) hook(d *dom.Document) {
 			if t, ok := n.Wrapper.(targeter); ok {
 				t.events().w = w
 			}
-			if n.Is(atom.Img) {
+			if n.Is(atom.Img) || isImageInput(n) {
 				w.loadImage(n)
 			}
 			if b, ok := n.Wrapper.(based); ok && b.base().ce != nil {
@@ -96,7 +97,7 @@ func (w *Window) connected(list []*dom.Node) {
 			continue
 		case isFrame(n):
 			w.addFrame(n)
-		case w.page.opt.AllowHeavyResources && n.Is(atom.Img):
+		case w.page.opt.AllowHeavyResources && (n.Is(atom.Img) || isImageInput(n)):
 			w.loadImage(n)
 		case w.page.opt.AllowHeavyResources && n.Is(atom.Video):
 			w.video(n)
@@ -111,6 +112,12 @@ func (w *Window) connected(list []*dom.Node) {
 
 func (w *Window) disconnected(list []*dom.Node) {
 	for _, n := range list {
+		if w.pointerDown == n {
+			w.pointerDown = nil
+		}
+		if w.pointerTarget == n {
+			w.pointerTarget = nil
+		}
 		if w.sheets.owners[n] {
 			w.disownSheet(n)
 		}
@@ -155,6 +162,25 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 		return
 	}
 	switch {
+	case n.Is(atom.Input) && name == "type":
+		oldType := "text"
+		if old != nil {
+			oldType = lower(*old)
+			if !slices.Contains(inputTypes, oldType) {
+				oldType = "text"
+			}
+		}
+		w.inputTypeChanged(n, oldType)
+		if oldType == "image" && inputType(n) != "image" {
+			image := w.obj(n).(*node)
+			if pending := w.images.pending[image]; pending != nil {
+				pending.stop()
+			}
+			image.image = nil
+			w.imageChanged()
+		} else if inputType(n) == "image" && oldType != "image" {
+			w.loadImage(n)
+		}
 	case name == "nonce":
 		n.Nonce = nil
 	case name == "open" && n.Is(atom.Details) && (old == nil) != (value == nil):
@@ -169,6 +195,8 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 		w.video(n)
 	case n.Is(atom.Img) && (name == "src" || name == "srcset" || name == "sizes" || relevantImageStateChange(n, name, old, value)):
 		w.loadImageForMutation(n)
+	case isImageInput(n) && name == "src":
+		w.loadImage(n)
 	case isFrame(n):
 		w.frameAttribute(n, name, value)
 	case name == "src" && old == nil && n.Is(atom.Script) && !w.parsing:
@@ -239,7 +267,7 @@ func loadingState(value *string) string {
 
 // created looks at the attributes of an element that came with some.
 func (w *Window) created(n *dom.Node) {
-	if n.Is(atom.Img) {
+	if n.Is(atom.Img) || isImageInput(n) {
 		w.loadImage(n)
 	}
 	for i := range n.Attributes {
@@ -247,6 +275,10 @@ func (w *Window) created(n *dom.Node) {
 			w.attributeHandler(n, a.Key[2:], &a.Val)
 		}
 	}
+}
+
+func isImageInput(n *dom.Node) bool {
+	return n.Is(atom.Input) && inputType(n) == "image"
 }
 
 // policy is the content security policy. The host enforces the one of the

@@ -44,6 +44,8 @@ func TestFormsFrameOwnership(t *testing.T) {
 		{"urlencoded iframe submission goes to broker", "html/semantics/forms/form-submission-0/urlencoded2.window.js", "// META: script=enctypes-helper.js\nformSubmissionTemplate(\"application/x-www-form-urlencoded\")", true},
 		{"multipart iframe submission goes to broker", "html/semantics/forms/form-submission-0/multipart-formdata.window.js", "// META: script=enctypes-helper.js\nformSubmissionTemplate(\"multipart/form-data\")", true},
 		{"text plain iframe submission goes to broker", "html/semantics/forms/form-submission-0/text-plain.window.js", "// META: script=enctypes-helper.js\nformSubmissionTemplate(\"text/plain\")", true},
+		{"targetted form helper goes to broker", "html/semantics/forms/form-submission-0/form-double-submit-requestsubmit.html", "<script src=\"./resources/targetted-form.js\"></script>", true},
+		{"any iframe submission goes to broker", "html/semantics/forms/form-submission-0/form-submit-iframe-next.html", "<iframe name=target></iframe>", true},
 		{"ordinary form page stays in pages", "html/semantics/forms/form-submission-0/action-encoding.html", "formSubmissionTemplate()", false},
 		{"different helper stays in pages", "html/semantics/forms/form-submission-0/other.window.js", "// META: script=other.js\nformSubmissionTemplate()", false},
 	}
@@ -53,5 +55,23 @@ func TestFormsFrameOwnership(t *testing.T) {
 				t.Fatalf("formsFileUsesFrames(%q) = %t, want %t", tt.file, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestFileAPIFrameOwnership(t *testing.T) {
+	for _, tc := range []struct {
+		file string
+		src  string
+		want bool
+	}{
+		{"FileAPI/file/send-file-form.html", `formPostFileUploadTest({});`, true},
+		{"FileAPI/file/send-file-form-utf-8.html", `formPostFileUploadTest({});`, true},
+		{"FileAPI/file/send-file-form-controls.html", `formPostFileUploadTest({});`, true},
+		{"FileAPI/file/send-file-formdata.any.js", `formPostFileUploadTest({});`, false},
+		{"FileAPI/file/send-file-form-other.html", `unrelated();`, false},
+	} {
+		if got := fileAPIFileUsesFrames(tc.file, []byte(tc.src)); got != tc.want {
+			t.Errorf("fileAPIFileUsesFrames(%q) = %t, want %t", tc.file, got, tc.want)
+		}
 	}
 }

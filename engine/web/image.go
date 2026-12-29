@@ -173,6 +173,31 @@ func (n *node) Decode() (*idl.Promise[idl.Undefined], error) {
 func (n *node) Width() uint32  { return n.shown("width") }
 func (n *node) Height() uint32 { return n.shown("height") }
 func (n *node) shown(name string) uint32 {
+	if n.n.Is(atom.Input) && inputType(n.n) != "image" {
+		return 0
+	}
+	if n.n.Is(atom.Input) {
+		if n.n.Document() == n.w.doc.n && n.n.Connected() {
+			if visible, _ := n.w.view().CheckVisibility(n.n, false, false); visible {
+				r := n.box(n.w.view().BoundingClientRect)
+				if name == "width" {
+					return uint32(whole(r.width))
+				}
+				return uint32(whole(r.height))
+			}
+		}
+		attr := n.size(name)
+		if bind.ParseInteger(n.attr(name)) >= 0 && n.n.HasAttributeNS("", name) {
+			return attr
+		}
+		if n.image == nil || !n.image.done || n.image.broken {
+			return 0
+		}
+		if name == "width" {
+			return n.natural("width")
+		}
+		return n.natural("height")
+	}
 	if n.n.Is(atom.Img) && n.n.Document() == n.w.doc.n && n.n.Connected() {
 		if ok, _ := n.w.view().CheckVisibility(n.n, false, false); ok {
 			r := n.box(n.w.view().BoundingClientRect)

@@ -27,6 +27,8 @@ type control struct {
 	modal         bool // of a dialog
 	start, end    uint32
 	direction     string
+	lastChange    string
+	edited        bool
 	selectQueued  bool
 	custom        string // validity message
 	before        []*dom.Node
@@ -153,7 +155,61 @@ func (n *node) Type() string {
 	}
 	return "submit"
 }
-func (n *node) Autocomplete() string { return n.attr("autocomplete") }
+func (n *node) Autocomplete() string {
+	value := strings.ToLower(strings.Join(strings.Fields(n.attr("autocomplete")), " "))
+	if n.n.Is(atom.Form) {
+		if value != "off" {
+			return "on"
+		}
+		return value
+	}
+	if n.n.Is(atom.Input) && inputType(n.n) == "hidden" {
+		return ""
+	}
+	return autocompleteTokens(value)
+}
+
+var autocompleteFields = map[string]bool{}
+
+func init() {
+	for _, field := range strings.Fields("name honorific-prefix given-name additional-name family-name honorific-suffix nickname username new-password current-password one-time-code organization-title organization street-address address-line1 address-line2 address-line3 address-level4 address-level3 address-level2 address-level1 country country-name postal-code cc-name cc-given-name cc-additional-name cc-family-name cc-number cc-exp cc-exp-month cc-exp-year cc-csc cc-type transaction-currency transaction-amount language bday bday-day bday-month bday-year sex url photo tel tel-country-code tel-national tel-area-code tel-local tel-local-prefix tel-local-suffix tel-extension email impp webauthn") {
+		autocompleteFields[field] = true
+	}
+}
+
+func autocompleteTokens(value string) string {
+	if value == "" {
+		return ""
+	}
+	tokens := strings.Fields(value)
+	if len(tokens) == 1 && (tokens[0] == "on" || tokens[0] == "off") {
+		return tokens[0]
+	}
+	if len(tokens) == 0 || len(tokens) > 5 {
+		return ""
+	}
+	i := 0
+	if strings.HasPrefix(tokens[i], "section-") && len(tokens[i]) > len("section-") {
+		i++
+	}
+	if i < len(tokens) && (tokens[i] == "shipping" || tokens[i] == "billing") {
+		i++
+	}
+	if i < len(tokens) && slices.Contains([]string{"home", "work", "mobile", "fax", "pager"}, tokens[i]) {
+		i++
+	}
+	if i >= len(tokens) || !autocompleteFields[tokens[i]] {
+		return ""
+	}
+	i++
+	if i < len(tokens) && tokens[i] == "webauthn" {
+		i++
+	}
+	if i != len(tokens) {
+		return ""
+	}
+	return strings.Join(tokens, " ")
+}
 
 // inputTypes are the types of input elements.
 var inputTypes = strings.Fields("hidden text search tel url email password date month week time datetime-local number range color checkbox radio file submit image reset button")
@@ -165,8 +221,68 @@ func inputType(n *dom.Node) string {
 	return "text"
 }
 
+func inputTypeMode(kind string) string {
+	switch kind {
+	case "hidden", "submit", "image", "reset", "button":
+		return "default"
+	case "checkbox", "radio":
+		return "default/on"
+	case "file":
+		return "filename"
+	default:
+		return "value"
+	}
+}
+
+func inputValueInType(n *dom.Node, kind string) string {
+	s := stateOf(n)
+	if s != nil && s.dirty {
+		return s.value
+	}
+	v, ok := n.GetAttributeNS("", "value")
+	if inputTypeMode(kind) == "default/on" && !ok {
+		return "on"
+	}
+	if inputTypeMode(kind) == "filename" {
+		return ""
+	}
+	return sanitizeType(n, kind, v)
+}
+
+func (w *Window) inputTypeChanged(n *dom.Node, oldType string) {
+	oldMode, newMode := inputTypeMode(oldType), inputTypeMode(inputType(n))
+	s := w.controlNode(n).state()
+	value := ""
+	if oldMode == "value" {
+		value = inputValueInType(n, oldType)
+	}
+	switch newMode {
+	case "default", "default/on":
+		if oldMode == "value" && value != "" {
+			n.SetAttributeNS("", "value", value)
+		}
+		s.dirty, s.value = false, ""
+	case "filename":
+		s.dirty, s.value = false, ""
+		s.files, s.fileList = nil, nil
+	case "value":
+		if oldMode != "value" {
+			s.dirty, s.value = false, ""
+		} else if s.dirty {
+			s.value = sanitize(n, value)
+		}
+	}
+	if !selectableInputType(oldType) && w.controlNode(n).selectable() {
+		s.start, s.end, s.direction = 0, 0, "none"
+	}
+}
+
 // sanitize is the value sanitization algorithm.
 func sanitize(n *dom.Node, v string) string {
+	return sanitizeType(n, inputType(n), v)
+}
+
+func sanitizeType(n *dom.Node, kind, v string) string {
 	strip := func() string { return strings.NewReplacer("\n", "", "\r", "").Replace(v) }
 	valid := func(re *regexp.Regexp) string {
 		if re.MatchString(v) {
@@ -174,7 +290,7 @@ func sanitize(n *dom.Node, v string) string {
 		}
 		return ""
 	}
-	switch inputType(n) {
+	switch kind {
 	case "text", "search", "tel", "password":
 		return strip()
 	case "url":
@@ -415,11 +531,15 @@ func (n *node) SetMinLength(v int32) error { return n.setLimit("minlength", v) }
 // Selections in text controls.
 
 func (n *node) selectable() bool {
-	switch inputType(n.n) {
+	return n.n.Is(atom.Textarea) || n.n.Is(atom.Input) && selectableInputType(inputType(n.n))
+}
+
+func selectableInputType(kind string) bool {
+	switch kind {
 	case "text", "search", "url", "tel", "password":
 		return true
 	}
-	return n.n.Is(atom.Textarea)
+	return false
 }
 
 func (n *node) selection() (start, end uint32, direction string) {
