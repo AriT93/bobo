@@ -1668,7 +1668,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					notice += "; try: bobo -engine chrome " + shellQuoteURL(msg.entry.url)
 				}
 				noticeHTML := "<html><body><p>" + htmlstd.EscapeString(notice) + "</p></body></html>"
-				if parsed, err := reader.ParsePage(noticeHTML, msg.entry.page.URL, msg.entry.page.Title, msg.entry.page.Doc, siterules.Extraction{}); err == nil {
+				if parsed, err := reader.ParsePage(noticeHTML, msg.entry.page.URL, msg.entry.page.Title, msg.entry.page.Doc, reader.Extraction{}); err == nil {
 					msg.entry.parsed = parsed
 				}
 			}
