@@ -190,6 +190,7 @@ for (const name of ["AES-GCM", "AES-CBC", "AES-CTR"]) {
 	eq(new TextDecoder().decode(await s.decrypt(p, k, await s.encrypt(p, k, enc("secret text of some length")))), "secret text of some length", name)
 	eq(await thrown(() => s.exportKey("raw", k)), "InvalidAccessError")
 }
+
 const base = await s.importKey("raw", enc("password"), "PBKDF2", false, ["deriveBits", "deriveKey"])
 eq(hex(await s.deriveBits({name: "PBKDF2", salt: enc("salt"), iterations: 2, hash: "SHA-256"}, base, 128)), "ae4d0c95af6b46d32d0adff928f06dd0")
 for (const [alg, extra] of [[{name: "ECDSA", namedCurve: "P-256"}, {hash: "SHA-256"}], [{name: "RSA-PSS", modulusLength: 1024, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256"}, {saltLength: 32}], [{name: "RSASSA-PKCS1-v1_5", modulusLength: 1024, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256"}, {}]]) {
@@ -202,10 +203,71 @@ for (const [alg, extra] of [[{name: "ECDSA", namedCurve: "P-256"}, {hash: "SHA-2
 	const priv = await s.importKey("jwk", await s.exportKey("jwk", pair.privateKey), alg, true, ["sign"])
 	eq(await s.verify(use, pair.publicKey, await s.sign(use, priv, enc("m")), enc("m")), true)
 }
+
 const a = await s.generateKey({name: "ECDH", namedCurve: "P-384"}, false, ["deriveBits", "deriveKey"])
 const b = await s.generateKey({name: "ECDH", namedCurve: "P-384"}, false, ["deriveBits"])
 eq(hex(await s.deriveBits({name: "ECDH", public: b.publicKey}, a.privateKey, 256)), hex(await s.deriveBits({name: "ECDH", public: a.publicKey}, b.privateKey, 256)))
 eq(await thrown(() => s.digest("MD5", enc("x"))), "NotSupportedError")
+`)
+}
+
+func TestAESKW(t *testing.T) {
+	runScript(t, nil, `
+const s = crypto.subtle, hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, "0")).join("")
+const kek = Uint8Array.from({length: 16}, (_, i) => i), plain = Uint8Array.from([0, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff])
+const key = await s.importKey("raw", kek, "AES-KW", true, ["wrapKey", "unwrapKey"])
+const data = await s.importKey("raw", plain, "AES-KW", true, ["wrapKey"])
+const wrapped = await s.wrapKey("raw", data, key, "AES-KW")
+eq(hex(wrapped), "1fa68b0a8112b447aef34bd8fb5a7b829d3e862371d2cfe5")
+eq(hex(await s.exportKey("raw", await s.unwrapKey("raw", wrapped, key, "AES-KW", "AES-KW", true, ["wrapKey"]))), hex(plain))
+const jwk = await s.exportKey("jwk", key)
+eq(jwk.alg, "A128KW")
+const imported = await s.importKey("jwk", jwk, "AES-KW", true, ["wrapKey", "unwrapKey"])
+eq(hex(await s.wrapKey("raw", data, imported, "AES-KW")), hex(wrapped))
+const corrupt = new Uint8Array(wrapped).slice(); corrupt[0] ^= 1
+eq(await thrown(() => s.unwrapKey("raw", corrupt, key, "AES-KW", "AES-KW", true, ["wrapKey"])), "OperationError")
+const base = await s.importKey("raw", new Uint8Array([1, 2, 3]), "HKDF", false, ["deriveKey"])
+const derived = await s.deriveKey({name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: new Uint8Array()}, base, {name: "AES-KW", length: 128}, true, ["wrapKey"])
+eq(derived.algorithm.name, "AES-KW")
+const pb = await s.importKey("raw", new Uint8Array([1, 2, 3]), "PBKDF2", false, ["deriveKey"])
+eq((await s.deriveKey({name: "PBKDF2", hash: "SHA-256", salt: new Uint8Array(), iterations: 1}, pb, {name: "AES-KW", length: 128}, true, ["wrapKey"])).algorithm.name, "AES-KW")
+`)
+}
+
+func TestAESGCMTagLengths(t *testing.T) {
+	runScript(t, nil, `
+const s = crypto.subtle, hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, "0")).join("")
+const key = await s.importKey("raw", new Uint8Array(16), "AES-GCM", false, ["encrypt", "decrypt"])
+const plain = new Uint8Array(16), iv = new Uint8Array(12)
+for (const [tagLength, tag] of [[32, "ab6e47d4"], [64, "ab6e47d42cec13bd"], [96, "ab6e47d42cec13bdf53a67b2"], [104, "ab6e47d42cec13bdf53a67b212"], [112, "ab6e47d42cec13bdf53a67b21257"], [120, "ab6e47d42cec13bdf53a67b21257bd"], [128, "ab6e47d42cec13bdf53a67b21257bddf"]]) {
+	const alg = {name: "AES-GCM", iv, tagLength}, encrypted = await s.encrypt(alg, key, plain)
+	eq(hex(encrypted), "0388dace60b6a392f328c2b971b2fe78" + tag)
+	eq(hex(await s.decrypt(alg, key, encrypted)), hex(plain), String(tagLength))
+	const corrupt = new Uint8Array(encrypted).slice(); corrupt[0] ^= 1
+	eq(await thrown(() => s.decrypt(alg, key, corrupt)), "OperationError", "bad tag " + tagLength)
+}
+for (const nonceLength of [8, 16, 20]) {
+	const alg = {name: "AES-GCM", iv: new Uint8Array(nonceLength), tagLength: 32}
+	const encrypted = await s.encrypt(alg, key, plain)
+	eq(hex(await s.decrypt(alg, key, encrypted)), hex(plain), String(nonceLength))
+}
+`)
+}
+
+func TestCryptoDetachedBufferCopy(t *testing.T) {
+	runScript(t, nil, `
+const s = crypto.subtle, hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, "0")).join("")
+const key = await s.importKey("raw", new Uint8Array(16), "AES-GCM", false, ["encrypt", "decrypt"])
+const plain = new Uint8Array([1, 2, 3])
+const encryptAlg = {get name() { if (!plain.buffer.detached) plain.buffer.transfer(); return "AES-GCM" }, iv: new Uint8Array(12)}
+const encrypted = await s.encrypt(encryptAlg, key, plain)
+eq(encrypted.byteLength, 16, "detached plaintext is copied as empty")
+const ciphertext = new Uint8Array([1, 2, 3, 4])
+const decryptAlg = {get name() { if (!ciphertext.buffer.detached) ciphertext.buffer.transfer(); return "AES-GCM" }, iv: new Uint8Array(12)}
+eq(await thrown(() => s.decrypt(decryptAlg, key, ciphertext)), "OperationError", "detached ciphertext is copied as empty")
+const digestData = new Uint8Array([1])
+const digestAlg = {get name() { if (!digestData.buffer.detached) digestData.buffer.transfer(); return "SHA-256" }}
+eq(hex(await s.digest(digestAlg, digestData)), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "detached digest data is copied as empty")
 `)
 }
 

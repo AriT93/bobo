@@ -4,7 +4,7 @@
  const {DOMException, TypeError, Event, EventTarget, Map, WeakMap, Set, of, JSON} = P
  const {IDBKeyRange,key,decode,cmp,query}=load("idbkey")
  const values=load("idbvalue")
- const secret={}, requests=new WeakMap, databases=new WeakMap, transactions=new WeakMap, stores=new WeakMap, indexes=new WeakMap, cursors=new WeakMap
+ const secret={}, requests=new WeakMap, databases=new WeakMap, transactions=new WeakMap, stores=new WeakMap, indexes=new WeakMap, cursors=new WeakMap, records=new WeakMap
  const live=new Map, queue=[]
  let busy=false
  const error=name=>new DOMException("",name)
@@ -56,6 +56,13 @@
   get readyState(){return of(requests,this).done?"done":"pending"}
  }
  class IDBOpenDBRequest extends IDBRequest {}
+ class IDBRecord {
+  constructor(k,data){illegal(k);records.set(this,data)}
+  get key(){return of(records,this).key}
+  get primaryKey(){return of(records,this).primaryKey}
+  get indexKey(){return of(records,this).indexKey}
+  get value(){return of(records,this).value}
+ }
  P.handlers(IDBRequest,"success","error")
  P.handlers(IDBOpenDBRequest,"upgradeneeded","blocked")
  const finish=(req,value,err=null)=>{
@@ -312,9 +319,30 @@
   active(tx)
   return add(tx,op,{Store:schema.Name,Index:index,HasIndex:indexes.has(o),Range:query(q,required),...extra},convert,o)
  }
+ const toCount=value=>{
+  if(value===undefined)return 0
+  const number=+value
+  if(!Number.isFinite(number))throw new TypeError()
+  const count=Math.trunc(number)
+  if(count<0||count>4294967295)throw new TypeError()
+  return count
+ }
  const many=(o,q,count,keys)=>{
-  if(count!==undefined&&(!Number.isFinite(+count)||count<0||count>4294967295))throw new TypeError()
-  return request(o,"getAll",q,false,r=>(r.Rows??[]).map(row=>keys?decode(row.Primary):read(o,row)),{Count:Math.trunc(count??0),KeysOnly:keys})
+  let direction="next"
+  if(q!==null&&typeof q==="object"&&!Array.isArray(q)&&!(q instanceof Date)&&!(q instanceof ArrayBuffer)&&!ArrayBuffer.isView(q)&&!(q instanceof IDBKeyRange)){
+   const options=q
+   q=options.query
+   count=options.count
+   direction=options.direction??"next"
+  }
+  if(!["next","prev","nextunique","prevunique"].includes(direction))throw new TypeError()
+  return request(o,"getAll",q,false,r=>(r.Rows??[]).map(row=>keys?decode(row.Primary):read(o,row)),{Count:toCount(count),Direction:direction,KeysOnly:keys})
+ }
+ const allRecords=(o,options={})=>{
+  options??={}
+  const q=options.query,count=options.count,direction=options.direction??"next"
+  if(!["next","prev","nextunique","prevunique"].includes(direction))throw new TypeError()
+  return request(o,"getAllRecords",q,false,r=>(r.Rows??[]).map(row=>new IDBRecord(secret,{key:decode(row.Key),primaryKey:decode(row.Primary),indexKey:indexes.has(o)?decode(row.Key):undefined,value:read(o,row)})),{Count:toCount(count),Direction:direction})
  }
  const openCursor=(o,q,direction,keys)=>{
   if(!["next","prev","nextunique","prevunique"].includes(direction))throw new TypeError()
@@ -334,6 +362,7 @@
   getKey(q){need(arguments,1);return request(this,"get",q,true,r=>decode(r.Rows?.[0]?.Primary),{KeysOnly:true})},
   getAll(q,count){return many(this,q,count,false)},
   getAllKeys(q,count){return many(this,q,count,true)},
+  getAllRecords(options={}){return allRecords(this,options)},
   count(q){return request(this,"count",q,false,r=>r.Count)},
   openCursor(q,direction="next"){return openCursor(this,q,direction,false)},
   openKeyCursor(q,direction="next"){return openCursor(this,q,direction,true)}
@@ -517,7 +546,7 @@
   cmp(a,b){need(arguments,2);return cmp(key(a),key(b))}
   databases(){return new P.Promise((resolve,reject)=>send({Op:"databases"},r=>r.Error?reject(error(r.Error)):resolve(Object.entries(r.Databases).map(([name,version])=>({name,version})))))}
  }
- const globals={IDBFactory,IDBDatabase,IDBTransaction,IDBObjectStore,IDBIndex,IDBCursor,IDBCursorWithValue,IDBKeyRange,IDBRequest,IDBOpenDBRequest,IDBVersionChangeEvent}
+ const globals={IDBFactory,IDBDatabase,IDBTransaction,IDBObjectStore,IDBIndex,IDBCursor,IDBCursorWithValue,IDBKeyRange,IDBRequest,IDBOpenDBRequest,IDBRecord,IDBVersionChangeEvent}
  for(const C of Object.values(globals))P.finish(C)
  globals.indexedDB=new IDBFactory(secret)
  return {globals}

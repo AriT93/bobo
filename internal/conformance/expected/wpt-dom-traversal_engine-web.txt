@@ -1,12 +1,3 @@
-dom/traversal/TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html
-dom/traversal/TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html: TreeWalker: NodeFilter from detached iframe doesn't get called
-dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm callable revoked Proxy
-dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm non-callable revoked Proxy
-dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm plain object with non-callable 'acceptNode' property
-dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm plain object with revoked Proxy as 'acceptNode' property
-dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm plain object without 'acceptNode' property
-dom/traversal/TreeWalker-realm.html: Node returned by TreeWalker from different realm
-dom/traversal/TreeWalker-realm.html: Node returned by TreeWalker from different realm with acceptNode
 dom/traversal/TreeWalker.html: document.createTreeWalker(detachedDiv, 0xFFFFFFFF, (function(node) { return node.nodeName[0] == '#' }))
 dom/traversal/TreeWalker.html: document.createTreeWalker(document, 0xFFFFFFFF, (function(node) { return node.nodeName[0] == '#' }))
 dom/traversal/TreeWalker.html: document.createTreeWalker(foreignDoc, 0xFFFFFFFF, (function(node) { return node.nodeName[0] == '#' }))
