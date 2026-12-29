@@ -81,6 +81,7 @@ type Options struct {
 	Host                Host
 	JS                  js.Options // Loader, OnError and OnRejection are set by New
 	Loop                js.LoopOptions
+	WorkerTaskLimit     time.Duration // of one task of a worker, 60 seconds by default
 	// Setup adds to the realm before the first script. It may be nil.
 	Setup func(*Page) error
 	// Layout makes the layout of a document, as Rendered does. Without it
@@ -150,7 +151,7 @@ func (p *Page) start() (*Page, error) {
 	lo.Render = all.render
 	if p.worker != nil {
 		lo.Render = nil
-		lo.TaskLimit = time.Minute
+		lo.TaskLimit = cmp.Or(opt.WorkerTaskLimit, time.Minute)
 		lo.Parent = p.worker.pool.loop
 	}
 	p.Loop = js.NewLoop(p.RT, lo)

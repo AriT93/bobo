@@ -4,6 +4,7 @@ import (
 	"container/heap"
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 )
@@ -367,7 +368,7 @@ func (l *Loop) Step(ctx context.Context) (bool, error) {
 		return nil
 	})
 	if l.opt.Parent != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) && err == nil {
-		l.Post(SourceDOM, func() error { return errors.New("worker task exceeded 60 seconds") })
+		l.Post(SourceDOM, func() error { return fmt.Errorf("worker task exceeded %g seconds", l.opt.TaskLimit.Seconds()) })
 	}
 	if errors.Is(err, ErrBusy) || errors.Is(err, ErrClosed) || errors.Is(err, ErrBroken) {
 		return true, err
