@@ -104,20 +104,6 @@ func (w *Window) hookInert(d *dom.Document) {
 	}
 }
 
-func inTemplateContents(n *dom.Node) bool {
-	for n != nil {
-		root := n.Root()
-		if root.Type == dom.DocumentFragmentNode && root.Host != nil && root.Host.Content == root {
-			return true
-		}
-		if root.Type != dom.ShadowRootNode || root.Host == nil {
-			return false
-		}
-		n = root.Host
-	}
-	return false
-}
-
 func (w *Window) watch(n *dom.Node) bool {
 	if w.formAssociatedCustomElements && n.Is(atom.Legend) {
 		return true
@@ -270,9 +256,6 @@ func (w *Window) moved(list []*dom.Node) {
 }
 
 func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
-	if inTemplateContents(n) {
-		return
-	}
 	if b, ok := n.Wrapper.(based); ok {
 		base := b.base()
 		if ns == "" {
@@ -322,9 +305,6 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 
 // created looks at the attributes of an element that came with some.
 func (w *Window) created(n *dom.Node) {
-	if inTemplateContents(n) {
-		return
-	}
 	if n.Is(atom.Img) {
 		w.loadImage(n)
 	}

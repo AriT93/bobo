@@ -313,14 +313,6 @@ func (n *node) GetHTML(o api.GetHTMLOptions) (string, error) {
 // parseFragment is the fragment parsing algorithm. It stops with an error if
 // the script has to stop, since a page can parse a lot in a loop.
 func (w *Window) parseFragment(context *dom.Node, markup string) (*dom.Node, error) {
-	var restore func()
-	if context.Content != nil || inTemplateContents(context) {
-		d := context.Document()
-		hooks := d.Info.Hooks
-		w.hookInert(d)
-		restore = func() { d.Info.Hooks = hooks }
-		defer restore()
-	}
 	if !context.HTMLDocument() {
 		return w.parseXMLFragment(context, markup)
 	}

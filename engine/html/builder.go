@@ -344,7 +344,7 @@ func (p *parser) addText(text string) {
 	}
 
 	if p.shouldFosterParent() {
-		p.fosterParent(p.doc.CreateTextNode(text))
+		p.fosterParent(p.currentDocument().CreateTextNode(text))
 		return
 	}
 
@@ -353,7 +353,14 @@ func (p *parser) addText(text string) {
 		p.appendText(n, text)
 		return
 	}
-	p.addChild(p.doc.CreateTextNode(text))
+	p.addChild(p.currentDocument().CreateTextNode(text))
+}
+
+func (p *parser) currentDocument() *dom.Document {
+	if len(p.templateStack) > 0 {
+		return p.doc.TemplateContentsOwner()
+	}
+	return p.doc
 }
 
 // appendText adds to a text node through a builder, so that text arriving in
@@ -395,8 +402,9 @@ func attrCompare(a, b Attribute) int {
 
 // addElement adds a child element based on the current token.
 func (p *parser) addElement() {
+	doc := p.currentDocument()
 	n := &Node{
-		OwnerDocument: p.doc,
+		OwnerDocument: doc,
 		NamespaceURI:  dom.HTML,
 
 		Type:       ElementNode,
@@ -405,7 +413,7 @@ func (p *parser) addElement() {
 		Attributes: p.tok.Attr,
 	}
 	if n.DataAtom == a.Template && !p.inForeignContent() {
-		n.SetContents(p.doc.CreateDocumentFragment())
+		n.SetContents(doc.TemplateContentsOwner().CreateDocumentFragment())
 		if p.declarative && !(p.fragment && len(p.oe) == 1) {
 			mode, _ := n.GetAttribute("shadowrootmode")
 			if root, err := p.adjustedCurrentNode().AttachShadow(lower(mode)); err == nil {

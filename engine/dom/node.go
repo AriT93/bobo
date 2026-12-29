@@ -181,6 +181,24 @@ type ShadowRoot = Node
 
 func NewDocument() *Document { return &Node{Type: DocumentNode, Info: newInfo()} }
 
+// TemplateContentsOwner returns the inert document that owns template
+// contents. An inert document is its own owner, so nested templates share it.
+func (d *Document) TemplateContentsOwner() *Document {
+	if d.Info.TemplateDocument != nil {
+		return d.Info.TemplateDocument
+	}
+	inert := NewDocument()
+	inert.Info.TemplateDocument = inert
+	inert.Info.URL = d.Info.URL
+	inert.Info.Encoding = d.Info.Encoding
+	inert.Info.Host = d.Info.Host
+	if d.Info.InitInertDocument != nil {
+		d.Info.InitInertDocument(inert)
+	}
+	d.Info.TemplateDocument = inert
+	return inert
+}
+
 var nextSerial atomic.Uint64
 
 func (n *Node) order() uint64 {
@@ -234,7 +252,7 @@ func (n *Node) CreateElement(name string) (*Element, error) {
 	e.NamespaceURI = ns
 	e.DataAtom = atom.Lookup([]byte(local))
 	if ns == HTML && local == "template" {
-		e.SetContents(n.CreateDocumentFragment())
+		e.SetContents(n.Document().TemplateContentsOwner().CreateDocumentFragment())
 	}
 	return e, nil
 }
@@ -248,7 +266,7 @@ func (n *Node) CreateElementNS(ns, name string) (*Element, error) {
 	e.Prefix = prefix
 	e.DataAtom = atom.Lookup([]byte(local))
 	if ns == HTML && local == "template" {
-		e.SetContents(n.CreateDocumentFragment())
+		e.SetContents(n.Document().TemplateContentsOwner().CreateDocumentFragment())
 	}
 	return e, nil
 }
@@ -624,30 +642,40 @@ func (n *Node) adopt(doc *Document) {
 	if n.OwnerDocument == doc {
 		return
 	}
-	from, stack := n.OwnerDocument, []*Node{n}
+	from := n.OwnerDocument
+	type adoption struct {
+		n   *Node
+		doc *Document
+	}
+	stack := []adoption{{n, doc}}
 	for len(stack) > 0 {
-		v := stack[len(stack)-1]
+		item := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		v.OwnerDocument = doc
-		if doc != nil && doc.Info != nil && doc.Info.Hooks.Adopted != nil && v.Type == ElementNode {
-			doc.Info.Hooks.Adopted(v, from)
+		v, owner := item.n, item.doc
+		v.OwnerDocument = owner
+		if owner != nil && owner.Info != nil && owner.Info.Hooks.Adopted != nil && v.Type == ElementNode {
+			owner.Info.Hooks.Adopted(v, from)
 		}
-		if doc != nil {
-			doc.hasRanges = doc.hasRanges || len(v.ranges) > 0
-			doc.hasIterators = doc.hasIterators || len(v.iterators) > 0
-			doc.hasObservers = doc.hasObservers || len(v.observers) > 0
+		if owner != nil {
+			owner.hasRanges = owner.hasRanges || len(v.ranges) > 0
+			owner.hasIterators = owner.hasIterators || len(v.iterators) > 0
+			owner.hasObservers = owner.hasObservers || len(v.observers) > 0
 		}
 		for _, a := range v.attrNodes {
-			a.OwnerDocument = doc
+			a.OwnerDocument = owner
 		}
 		if v.Content != nil {
-			stack = append(stack, v.Content)
+			contentOwner := owner
+			if owner != nil && v.NamespaceURI == HTML && v.DataAtom == atom.Template {
+				contentOwner = owner.TemplateContentsOwner()
+			}
+			stack = append(stack, adoption{v.Content, contentOwner})
 		}
 		if v.Shadow != nil {
-			stack = append(stack, v.Shadow)
+			stack = append(stack, adoption{v.Shadow, owner})
 		}
 		for c := v.FirstChild; c != nil; c = c.NextSibling {
-			stack = append(stack, c)
+			stack = append(stack, adoption{c, owner})
 		}
 	}
 }
@@ -676,7 +704,11 @@ func (n *Node) CloneNode(deep bool) (*Node, error) {
 		stack = stack[:len(stack)-1]
 		owner := j.dst.Document()
 		if j.src.Content != nil {
-			content := clone(j.src.Content, owner)
+			contentOwner := owner
+			if owner != nil && j.dst.NamespaceURI == HTML && j.dst.DataAtom == atom.Template {
+				contentOwner = owner.TemplateContentsOwner()
+			}
+			content := clone(j.src.Content, contentOwner)
 			j.dst.SetContents(content)
 			stack = append(stack, job{j.src.Content, content, j.deep})
 		}

@@ -106,7 +106,7 @@ func TestClone(t *testing.T) {
 	}
 	copy, _ := doc.CloneNode(true)
 	c := copy.FirstChild.LastChild
-	if c.Content.OwnerDocument != copy || c.Content.FirstChild.OwnerDocument != copy {
+	if c.Content.OwnerDocument != copy.TemplateContentsOwner() || c.Content.FirstChild.OwnerDocument != copy.TemplateContentsOwner() {
 		t.Error("template contents belong to the old document")
 	}
 	if s := copy.FirstChild.FirstChild.Shadow; s.OwnerDocument != copy || s.FirstChild.OwnerDocument != copy {
@@ -118,7 +118,7 @@ func TestClone(t *testing.T) {
 		t.Error("import", err)
 	}
 	if err := other.AdoptNode(template.Content); err != nil || template.Content.OwnerDocument != other {
-		t.Error("template contents were not adopted", err)
+		t.Error("template contents fragment was not adopted", err)
 	}
 }
 

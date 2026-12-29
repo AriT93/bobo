@@ -151,9 +151,14 @@ func TestAdoptAndClone(t *testing.T) {
 	if err := other.AppendChild(root); err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range []*Node{root, attr, template, template.Content, template.Content.FirstChild} {
+	for _, n := range []*Node{root, attr, template} {
 		if n.OwnerDocument != other {
 			t.Errorf("%d %q was not adopted", n.Type, n.Data)
+		}
+	}
+	for _, n := range []*Node{template.Content, template.Content.FirstChild} {
+		if n.OwnerDocument != other.TemplateContentsOwner() {
+			t.Errorf("template content %d %q was not adopted to the destination's template document", n.Type, n.Data)
 		}
 	}
 	c := copy.FirstChild
