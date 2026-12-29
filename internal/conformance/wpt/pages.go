@@ -107,6 +107,19 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 	if err != nil {
 		return conformance.Report{}, err
 	}
+	if strings.HasPrefix(suite, "dom/") {
+		kept := files[:0]
+		for _, file := range files {
+			src, err := os.ReadFile(filepath.Join(from, filepath.FromSlash(file)))
+			if err != nil {
+				return conformance.Report{}, err
+			}
+			if !domFileUsesFrames(file, src) {
+				kept = append(kept, file)
+			}
+		}
+		files = kept
+	}
 	results := make([][]conformance.Case, len(files))
 	var wg sync.WaitGroup
 	room := make(chan struct{}, max(runtime.GOMAXPROCS(0)*3/4, 1))

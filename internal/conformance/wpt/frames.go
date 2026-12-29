@@ -46,7 +46,7 @@ var slowFrames = []string{
 	"/broadcastchannel/ordering.", "/broadcastchannel/opaque-origin", "/broadcastchannel/origin.", "/multi-globals/messageport-current",
 	"postMessage_CryptoKey_insecure", "postMessage_MessagePorts_xorigin", "/with-ports/018.html", "/without-ports/018.html",
 	"/idb-partitioned-", "/database-names-by-origin",
-	"/ranges/", "/observable/", "/moveBefore/", "EventListener-incumbent-global-", "Document-characterSet-normalization",
+	"/observable/", "/moveBefore/", "EventListener-incumbent-global-", "Document-characterSet-normalization",
 	"MutationObserver-cross-realm-callback-report-exception", "node-realm-preserved-across-gc",
 }
 
@@ -60,7 +60,7 @@ func frameFiles(dir, suite string, f conformance.Filter) ([]string, error) {
 	var selected []string
 	for _, file := range files {
 		if strings.Contains(file, ".https.") || strings.Contains(file, ".h2.") ||
-			slices.ContainsFunc(slowFrames, func(part string) bool { return strings.Contains(file, part) }) ||
+			(suite != "dom" && slices.ContainsFunc(slowFrames, func(part string) bool { return strings.Contains(file, part) })) ||
 			strings.Contains(file, "-crash.") {
 			continue
 		}
@@ -74,12 +74,28 @@ func frameFiles(dir, suite string, f conformance.Filter) ([]string, error) {
 			strings.Contains(text, "testdriver") || strings.Contains(text, ".HTTPS_NOTSAMESITE_ORIGIN") {
 			continue
 		}
-		if (suite == "dom" || suite == "IndexedDB" || suite == "webmessaging") && !frameUse.Match(src) {
+		if suite == "dom" && !domFileUsesFrames(file, src) {
+			continue
+		}
+		if (suite == "IndexedDB" || suite == "webmessaging") && !frameUse.Match(src) {
 			continue
 		}
 		selected = append(selected, file)
 	}
 	return selected, nil
+}
+
+// domFileUsesFrames is the shared ownership rule for DOM page and broker
+// suites. Files with frame, cross-realm, or popup behavior run only in frames.
+func domFileUsesFrames(file string, src []byte) bool {
+	if !strings.HasPrefix(file, "dom/") || !frameUse.Match(src) ||
+		strings.Contains(file, ".https.") || strings.Contains(file, ".h2.") || strings.Contains(file, "-crash.") {
+		return false
+	}
+	text := string(src)
+	return !strings.Contains(text, ".py") && !strings.Contains(text, "/common/dispatcher/") &&
+		!strings.Contains(text, "iframe_harness.js") && !strings.Contains(text, "testdriver") &&
+		!strings.Contains(text, ".HTTPS_NOTSAMESITE_ORIGIN")
 }
 
 // Frames serves one checkout on two loopback ports, with a fresh broker per test.
