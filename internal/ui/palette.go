@@ -827,41 +827,6 @@ func writeRecentCommand(id string) {
 	_ = os.Chmod(path, 0600)
 }
 
-func highlightPaletteMatch(label, query string) string {
-	q := []rune(strings.ToLower(query))
-	if len(q) == 0 {
-		return label
-	}
-	runes := []rune(label)
-	var out strings.Builder
-	qi := 0
-	for _, r := range runes {
-		if qi < len(q) && unicode.ToLower(r) == q[qi] {
-			out.WriteString(styleSel.Render(string(r)))
-			qi++
-		} else {
-			out.WriteRune(r)
-		}
-	}
-	return out.String()
-}
-
-func paletteBoxLines(title, query string, labels []string, cursor int) []string {
-	lines := []string{styleBold(title), "filter: " + query, styleDim.Render("↑/↓ select · enter runs · esc closes"), ""}
-	if len(labels) == 0 {
-		return append(lines, styleDim.Render("no matching commands"))
-	}
-	for i, label := range labels {
-		if i == cursor {
-			label = styleSel.Render("› " + label)
-		} else {
-			label = "  " + label
-		}
-		lines = append(lines, label)
-	}
-	return lines
-}
-
 // overlayPalette draws an opaque, ANSI-aware box on top of the current page.
 func overlayPalette(body string, width, height int, lines []string) string {
 	boxWidth := min(width, 76)
