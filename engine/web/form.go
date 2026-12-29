@@ -437,8 +437,8 @@ func (n *node) selectRange(start, end uint32, direction string) error {
 	size := uint32(dom.Units(n.textValue()))
 	start = min(start, size)
 	end = min(end, size)
-	if end < start {
-		end = start
+	if end <= start {
+		start = end
 	}
 	if direction != "forward" && direction != "backward" {
 		direction = "none"
@@ -449,7 +449,7 @@ func (n *node) selectRange(start, end uint32, direction string) error {
 		s.start, s.end, s.direction = start, end, direction
 		if !s.selectQueued {
 			s.selectQueued = true
-			n.w.post(func() error {
+			n.w.loop.Post(js.SourceUser, func() error {
 				s.selectQueued = false
 				n.w.fire(n.n, "select", true, false)
 				return nil
@@ -516,9 +516,12 @@ func (n *node) SetSelectionRange(start, end uint32, d idl.Optional[string]) erro
 	return n.selectRange(start, end, d.Value)
 }
 
-func (n *node) SetRangeText(replacement string, start, end idl.Optional[uint32], mode string) error {
+func (n *node) SetRangeText(replacement string, start, end idl.Optional[uint32], mode api.SelectionMode) error {
 	if !n.selectable() {
 		return ex(dom.InvalidStateError)
+	}
+	if start.Set && !end.Set {
+		return js.TypeErrorf("setRangeText requires end when start is provided")
 	}
 	value := n.textValue()
 	oldStart, oldEnd, direction := n.selection()
@@ -530,16 +533,13 @@ func (n *node) SetRangeText(replacement string, start, end idl.Optional[uint32],
 		to = end.Value
 	}
 	size := uint32(dom.Units(value))
-	if from > to || to > size {
+	if from > to {
 		return ex(dom.IndexSizeError)
 	}
-	selectionMode := mode
-	if selectionMode != "select" && selectionMode != "start" && selectionMode != "end" && selectionMode != "preserve" {
-		return idl.NewDOMException("SyntaxError", "selectionMode must be select, start, end, or preserve")
-	}
+	from, to = min(from, size), min(to, size)
 	replacementSize := uint32(dom.Units(replacement))
 	nextStart, nextEnd := oldStart, oldEnd
-	switch selectionMode {
+	switch mode {
 	case "select":
 		nextStart, nextEnd = from, from+replacementSize
 	case "start":
@@ -547,17 +547,19 @@ func (n *node) SetRangeText(replacement string, start, end idl.Optional[uint32],
 	case "end":
 		nextStart, nextEnd, direction = from+replacementSize, from+replacementSize, "none"
 	case "preserve":
-		delta := int64(replacementSize) - int64(to-from)
-		adjust := func(offset uint32) uint32 {
-			if offset <= from {
+		if !start.Set && !end.Set {
+			delta := int64(replacementSize) - int64(to-from)
+			adjust := func(offset uint32) uint32 {
+				if offset > to {
+					return uint32(int64(offset) + delta)
+				}
+				if offset > from {
+					return from + replacementSize
+				}
 				return offset
 			}
-			if offset >= to {
-				return uint32(int64(offset) + delta)
-			}
-			return from + replacementSize
+			nextStart, nextEnd = adjust(oldStart), adjust(oldEnd)
 		}
-		nextStart, nextEnd = adjust(oldStart), adjust(oldEnd)
 	}
 	nextValue := dom.SliceData(value, 0, int(from)) + replacement + dom.SliceData(value, int(to), int(size))
 	if err := n.SetValue(nextValue); err != nil {

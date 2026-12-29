@@ -1450,7 +1450,7 @@ type HTMLInputElement interface {
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
 	Select() error
-	SetRangeText(replacement string, start idl.Optional[uint32], end idl.Optional[uint32], selectionMode string) error
+	SetRangeText(replacement string, start idl.Optional[uint32], end idl.Optional[uint32], selectionMode SelectionMode) error
 	SetSelectionRange(start uint32, end uint32, direction idl.Optional[string]) error
 	ShowPicker() error
 }
@@ -1564,9 +1564,20 @@ type HTMLTextAreaElement interface {
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
 	Select() error
-	SetRangeText(replacement string, start idl.Optional[uint32], end idl.Optional[uint32], selectionMode string) error
+	SetRangeText(replacement string, start idl.Optional[uint32], end idl.Optional[uint32], selectionMode SelectionMode) error
 	SetSelectionRange(start uint32, end uint32, direction idl.Optional[string]) error
 }
+
+// SelectionMode is an enumeration.
+type SelectionMode string
+
+// The values of SelectionMode.
+const (
+	SelectionModeSelect   SelectionMode = "select"
+	SelectionModeStart    SelectionMode = "start"
+	SelectionModeEnd      SelectionMode = "end"
+	SelectionModePreserve SelectionMode = "preserve"
+)
 
 // HTMLOutputElement is an interface.
 type HTMLOutputElement interface {

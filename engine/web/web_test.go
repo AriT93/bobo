@@ -354,3 +354,42 @@ func TestSetRangeTextReplacesAndSelectsRange(t *testing.T) {
 		t.Fatalf("setRangeText result = %s, want aXd|1|2", got)
 	}
 }
+
+func TestSetRangeTextClampsEndpoints(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); input.setSelectionRange(1, 3); input.setRangeText("X", 99, 100); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`); got != "abcdX|1|3" {
+		t.Fatalf("setRangeText clamped result = %s, want abcdX|1|3", got)
+	}
+	if got := p.eval(`try { input.setRangeText("X", 99, 1); "no error" } catch (e) { e.name }`); got != "IndexSizeError" {
+		t.Fatalf("setRangeText start > end error = %s, want IndexSizeError", got)
+	}
+}
+
+func TestSetRangeTextPreserveSelection(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcdef">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); input.setSelectionRange(2, 4); input.setRangeText("XYZ"); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`); got != "abXYZef|2|5" {
+		t.Fatalf("setRangeText preserve result = %s, want abXYZef|2|5", got)
+	}
+	if got := p.eval(`input.setSelectionRange(5, 5); input.setRangeText("Q"); input.selectionStart + "|" + input.selectionEnd`); got != "5|5" {
+		t.Fatalf("setRangeText preserve at range end = %s, want 5|5", got)
+	}
+}
+
+func TestSetRangeTextSelectionModeIDL(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	for _, expr := range []string{
+		`try { input.setRangeText("X", 1); "no error" } catch (e) { e.name }`,
+		`try { input.setRangeText("X", 1, 2, "bad"); "no error" } catch (e) { e.name }`,
+	} {
+		if got := p.eval(`globalThis.input = document.querySelector("input"); ` + expr); got != "TypeError" {
+			t.Errorf("%s: got %s, want TypeError", expr, got)
+		}
+	}
+}
+
+func TestSetSelectionRangeEndBeforeStartCollapsesAtEnd(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); input.setSelectionRange(3, 1); input.selectionStart + "|" + input.selectionEnd`); got != "1|1" {
+		t.Fatalf("collapsed selection = %s, want 1|1", got)
+	}
+}

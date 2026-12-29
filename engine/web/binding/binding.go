@@ -381,6 +381,7 @@ var toNullableHTMLDataListElement bind.To[api.HTMLDataListElement]
 var toNullableNodeList bind.To[api.NodeList]
 var toNullableUnsignedLong bind.To[*uint32]
 var fromNullableUnsignedLong bind.From[*uint32]
+var fromSelectionMode bind.From[api.SelectionMode]
 var toHTMLOptionsCollection bind.To[api.HTMLOptionsCollection]
 var toHTMLOptionElement bind.To[api.HTMLOptionElement]
 var toNullableHTMLOptionElement bind.To[api.HTMLOptionElement]
@@ -2140,6 +2141,7 @@ func init() {
 	toNullableNodeList = bind.ToNullable(toNodeList)
 	toNullableUnsignedLong = bind.ToNullablePtr(toUnsignedLong)
 	fromNullableUnsignedLong = bind.NullablePtr(fromUnsignedLong)
+	fromSelectionMode = bind.Enum("SelectionMode", api.SelectionModeSelect, api.SelectionModeStart, api.SelectionModeEnd, api.SelectionModePreserve)
 	toHTMLOptionsCollection = bind.ToInterface[api.HTMLOptionsCollection](Classes)
 	toHTMLOptionElement = bind.ToInterface[api.HTMLOptionElement](Classes)
 	toNullableHTMLOptionElement = bind.ToNullable(toHTMLOptionElement)
@@ -6930,7 +6932,7 @@ func init() {
 			if err != nil {
 				return js.Value{}, err
 			}
-			a3, err := bind.DefArg[string](c, 3, bind.DOMString, "preserve")
+			a3, err := bind.DefArg[api.SelectionMode](c, 3, fromSelectionMode, "preserve")
 			if err != nil {
 				return js.Value{}, err
 			}
@@ -7396,7 +7398,7 @@ func init() {
 			if err != nil {
 				return js.Value{}, err
 			}
-			a3, err := bind.DefArg[string](c, 3, bind.DOMString, "preserve")
+			a3, err := bind.DefArg[api.SelectionMode](c, 3, fromSelectionMode, "preserve")
 			if err != nil {
 				return js.Value{}, err
 			}
