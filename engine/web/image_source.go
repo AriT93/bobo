@@ -138,17 +138,27 @@ func sourceSize(s string, env sheet.Environment, img *dom.Node) float64 {
 }
 
 func stripCSSComments(s string) string {
-	for {
-		start := strings.Index(s, "/*")
-		if start < 0 {
-			return s
-		}
-		end := strings.Index(s[start+2:], "*/")
-		if end < 0 {
-			return s[:start]
-		}
-		s = s[:start] + s[start+2+end+2:]
+	if !strings.Contains(s, "/*") {
+		return s
 	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		if i+1 < len(s) && s[i] == '/' && s[i+1] == '*' {
+			i += 2
+			for i+1 < len(s) && (s[i] != '*' || s[i+1] != '/') {
+				i++
+			}
+			if i+1 == len(s) {
+				break
+			}
+			i += 2
+			continue
+		}
+		b.WriteByte(s[i])
+		i++
+	}
+	return b.String()
 }
 
 func allowsAutoSizes(img *dom.Node) bool {
@@ -169,17 +179,25 @@ func renderedImageWidth(img *dom.Node) (float64, bool) {
 		return 0, false
 	}
 	if !img.Connected() {
-		n.hasAutoSize = false
-		n.lastAutoSize = 0
+		if n.image != nil {
+			n.image.hasAutoSize = false
+			n.image.lastAutoSize = 0
+		}
 		return 0, false
 	}
 	boxes, err := n.w.view().ClientRects(img)
 	if err == nil && len(boxes) != 0 {
-		r, err := n.w.view().BoundingClientRect(img)
+		_, _, content, err := n.w.view().Size(img)
 		if err == nil {
-			n.lastAutoSize, n.hasAutoSize = r.W, true
-			return r.W, true
+			if n.image == nil {
+				n.image = &image{}
+			}
+			n.image.lastAutoSize, n.image.hasAutoSize = content.W, true
+			return content.W, true
 		}
 	}
-	return n.lastAutoSize, n.hasAutoSize
+	if n.image == nil {
+		return 0, false
+	}
+	return n.image.lastAutoSize, n.image.hasAutoSize
 }

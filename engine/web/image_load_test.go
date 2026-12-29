@@ -78,6 +78,20 @@ func TestImageSizesAutoLazyUsesRenderedWidth(t *testing.T) {
 	}
 }
 
+func TestImageSizesAutoUsesContentBoxWidth(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{
+		imageBase + "a": imageFile(t),
+		imageBase + "b": imageFile(t),
+	}}
+	p := open(t, h, `<img id=content loading=lazy sizes=auto style="width:100px;height:10px;padding:10px;border:10px solid;box-sizing:content-box" srcset="a 120w,b 130w">
+		<img id=border loading=lazy sizes=auto style="width:100px;height:10px;padding:10px;border:10px solid;box-sizing:border-box" srcset="a 90w,b 100w">`, o).settle()
+	if got := p.eval(`[content.currentSrc,border.currentSrc].join()`); got != imageBase+"a,"+imageBase+"a" {
+		t.Fatalf("sizes=auto should use content-box widths, not border boxes: %s", got)
+	}
+}
+
 func TestEmptyImageError(t *testing.T) {
 	h := &host{}
 	o := laidOut

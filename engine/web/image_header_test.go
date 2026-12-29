@@ -13,6 +13,10 @@ import (
 )
 
 func TestImageHeader(t *testing.T) {
+	comments := strings.Repeat("/*x*/", 200_000)
+	if got := stripCSSComments("auto" + comments); got != "auto" {
+		t.Fatalf("strip comments from large sizes value: %q", got[:min(len(got), 40)])
+	}
 	for _, encode := range []func(io.Writer, stdimage.Image) error{png.Encode, func(w io.Writer, i stdimage.Image) error { return jpeg.Encode(w, i, nil) }, func(w io.Writer, i stdimage.Image) error { return gif.Encode(w, i, nil) }} {
 		var b bytes.Buffer
 		if err := encode(&b, stdimage.NewRGBA(stdimage.Rect(0, 0, 12, 7))); err != nil {

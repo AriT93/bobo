@@ -73,6 +73,7 @@ func (w *Window) updateImage(n *node) {
 	im := &image{pending: true}
 	if n.image != nil {
 		im.url = n.image.url
+		im.lastAutoSize, im.hasAutoSize = n.image.lastAutoSize, n.image.hasAutoSize
 	}
 	n.image = im
 	l := &imageLoad{n: n, im: im}

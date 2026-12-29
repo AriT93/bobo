@@ -18,6 +18,8 @@ import (
 type image struct {
 	url           string
 	width, height uint32
+	lastAutoSize  float64
+	hasAutoSize   bool
 	pending       bool
 	decodes       []*idl.Promise[idl.Undefined]
 	done          bool // load or error was fired

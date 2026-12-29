@@ -16,18 +16,16 @@ import (
 // members of two interfaces clash, the types below embed it.
 type node struct {
 	target
-	n            *dom.Node
-	tokens       map[string]*tokenList
-	css          *style
-	form         *control      // state of a form control or a dialog
-	ce           *elementState // of a custom element
-	adopted      []*styleSheet // of a document or shadow root
-	sheet        *styleSheet   // of a style or link element
-	loading      *sheetLoad    // that is not done
-	image        *image
-	lastAutoSize float64
-	hasAutoSize  bool
-	frame        *Frame // of an iframe that is in a page
+	n       *dom.Node
+	tokens  map[string]*tokenList
+	css     *style
+	form    *control      // state of a form control or a dialog
+	ce      *elementState // of a custom element
+	adopted []*styleSheet // of a document or shadow root
+	sheet   *styleSheet   // of a style or link element
+	loading *sheetLoad    // that is not done
+	image   *image
+	frame   *Frame // of an iframe that is in a page
 	// forceAsync is for scripts that no parser made. clicking is on during
 	// click(). enabled is for a link that once had the disabled attribute, and
 	// parsed for a style element that the parser made.
