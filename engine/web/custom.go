@@ -21,22 +21,26 @@ import (
 
 // definition is what customElements.define() was told.
 type definition struct {
-	name     string // of the elements, or with extends the value of is
-	local    string
-	ctor     api.CustomElementConstructor
-	ref      *js.Ref
-	calls    map[string]*js.Ref
-	observed map[string]bool
-	noShadow bool
-	stack    []*node // elements being upgraded; nil once the constructor had it
+	name           string // of the elements, or with extends the value of is
+	local          string
+	ctor           api.CustomElementConstructor
+	ref            *js.Ref
+	calls          map[string]*js.Ref
+	observed       map[string]bool
+	noShadow       bool
+	noInternals    bool
+	formAssociated bool
+	stack          []*node // elements being upgraded; nil once the constructor had it
 }
 
 // elementState is the custom element part of an element.
 type elementState struct {
-	is     string
-	def    *definition
-	failed bool
-	queue  []func() error
+	is           string
+	def          *definition
+	failed       bool
+	constructing bool
+	custom       bool
+	queue        []func() error
 }
 
 type registry struct {
@@ -175,6 +179,12 @@ func (r *registry) Define(name string, ctor api.CustomElementConstructor, o api.
 		return err
 	}
 	d.noShadow = slices.Contains(off, "shadow")
+	d.noInternals = slices.Contains(off, "internals")
+	formAssociated, err := rl.Get(v, "formAssociated")
+	if err != nil {
+		return err
+	}
+	d.formAssociated = formAssociated == js.True
 	r.busy = false
 	r.defs[name], r.ctors[ref] = d, d
 
@@ -273,7 +283,7 @@ func (w *Window) construct(call *js.Call, class string) (any, error) {
 			return nil, ex(err)
 		}
 		n := w.obj(e).(based).base()
-		n.ce = &elementState{def: d}
+		n.ce = &elementState{def: d, constructing: true, custom: true}
 		if d.local != d.name {
 			n.ce.is = d.name
 		}
@@ -285,6 +295,25 @@ func (w *Window) construct(call *js.Call, class string) (any, error) {
 	}
 	d.stack[len(d.stack)-1] = nil
 	return n.n.Wrapper, nil
+}
+
+// elementInternals is the single object returned by attachInternals.
+type elementInternals struct{ node *node }
+
+func (*elementInternals) IDLName() string              { return "ElementInternals" }
+func (i *elementInternals) TraceJS(t idl.Trace)        { i.node.n.TraceTo(t) }
+func (i *elementInternals) ShadowRoot() api.ShadowRoot { return i.node.ShadowRoot() }
+func (i *elementInternals) States() api.CustomStateSet { return nil }
+
+func (n *node) AttachInternals() (api.ElementInternals, error) {
+	if n.ce == nil || n.ce.def == nil || n.ce.def.local != n.ce.def.name || n.ce.def.noInternals || (!n.ce.custom && !n.ce.constructing) {
+		return nil, notSupported("element does not allow attachInternals")
+	}
+	if n.internals != nil {
+		return nil, notSupported("attachInternals() was already called")
+	}
+	n.internals = &elementInternals{node: n}
+	return n.internals, nil
 }
 
 // newElement finishes createElement: it runs the constructor of a custom
@@ -395,6 +424,7 @@ func (w *Window) upgrade(n *node, d *definition) {
 		w.callback(n, "connectedCallback")
 	}
 	d.stack = append(d.stack, n)
+	n.ce.constructing = true
 	size := len(d.stack)
 	err := w.rt.Scope(func() error {
 		if d.noShadow && n.n.Shadow != nil {
@@ -415,9 +445,12 @@ func (w *Window) upgrade(n *node, d *definition) {
 		return nil
 	})
 	d.stack = d.stack[:size-1]
+	n.ce.constructing = false
 	if err != nil {
 		n.ce.def, n.ce.failed, n.ce.queue = nil, true, nil
 		w.report(err)
+	} else {
+		n.ce.custom = true
 	}
 }
 

@@ -71,6 +71,7 @@ partial interface mixin DocumentOrShadowRoot {
   [CEReactions] attribute (boolean or unrestricted double or DOMString)? hidden;
   [CEReactions, Reflect] attribute boolean inert;
   undefined click();
+  [CEReactions] ElementInternals attachInternals();
   [CEReactions] attribute [LegacyNullToEmptyString] DOMString innerText;
   [CEReactions] attribute [LegacyNullToEmptyString] DOMString outerText;
   [CEReactions, Reflect] attribute DOMString accessKey;
@@ -832,6 +833,22 @@ callback CustomElementConstructor = HTMLElement ();
 
 dictionary ElementDefinitionOptions {
   DOMString extends;
+};
+
+[Exposed=Window] interface ElementInternals {
+  readonly attribute ShadowRoot? shadowRoot;
+  [SameObject] readonly attribute CustomStateSet states;
+};
+
+[Exposed=Window] interface CustomStateSet {
+  readonly attribute unsigned long size;
+  readonly attribute unsigned long length;
+  boolean add(DOMString value);
+  boolean delete(DOMString value);
+  boolean has(DOMString value);
+  undefined clear();
+  getter DOMString (unsigned long index);
+  iterable<DOMString>;
 };
 
 partial interface Navigator {

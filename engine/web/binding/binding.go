@@ -17,7 +17,7 @@ func Install(rl *js.Realm) error {
 	if err := bind.InstallDOMException(rl); err != nil {
 		return err
 	}
-	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classWorkerGlobalScope, classDedicatedWorkerGlobalScope, classWorkerLocation, classWorkerNavigator, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classSVGAnimatedString, classSVGAElement, classSVGGeometryElement, classSVGCircleElement, classSVGEllipseElement, classSVGLineElement, classSVGPathElement, classSVGPolygonElement, classSVGPolylineElement, classSVGRectElement, classSVGTextContentElement, classSVGTextPositioningElement, classSVGTextElement, classSVGTSpanElement, classSVGImageElement, classSVGUseElement, classSVGForeignObjectElement, classSVGSymbolElement, classSVGDefsElement, classSVGGradientElement, classSVGLinearGradientElement, classSVGRadialGradientElement, classSVGStopElement, classSVGClipPathElement, classSVGMaskElement, classSVGPatternElement, classSVGMarkerElement, classSVGFilterElement, classSVGTitleElement, classSVGDescElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classResizeObserverEntry, classResizeObserverSize, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
+	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classElementInternals, classCustomStateSet, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classWorkerGlobalScope, classDedicatedWorkerGlobalScope, classWorkerLocation, classWorkerNavigator, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classSVGAnimatedString, classSVGAElement, classSVGGeometryElement, classSVGCircleElement, classSVGEllipseElement, classSVGLineElement, classSVGPathElement, classSVGPolygonElement, classSVGPolylineElement, classSVGRectElement, classSVGTextContentElement, classSVGTextPositioningElement, classSVGTextElement, classSVGTSpanElement, classSVGImageElement, classSVGUseElement, classSVGForeignObjectElement, classSVGSymbolElement, classSVGDefsElement, classSVGGradientElement, classSVGLinearGradientElement, classSVGRadialGradientElement, classSVGStopElement, classSVGClipPathElement, classSVGMaskElement, classSVGPatternElement, classSVGMarkerElement, classSVGFilterElement, classSVGTitleElement, classSVGDescElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classResizeObserverEntry, classResizeObserverSize, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
 		if err := rl.Install(class); err != nil {
 			return err
 		}
@@ -130,6 +130,8 @@ var classHTMLTemplateElement = &js.Class{Name: "HTMLTemplateElement"}
 var classHTMLSlotElement = &js.Class{Name: "HTMLSlotElement"}
 var classHTMLCanvasElement = &js.Class{Name: "HTMLCanvasElement"}
 var classCustomElementRegistry = &js.Class{Name: "CustomElementRegistry"}
+var classElementInternals = &js.Class{Name: "ElementInternals"}
+var classCustomStateSet = &js.Class{Name: "CustomStateSet"}
 var classToggleEvent = &js.Class{Name: "ToggleEvent"}
 var classWindow = &js.Class{Name: "Window"}
 var classBarProp = &js.Class{Name: "BarProp"}
@@ -363,6 +365,7 @@ var toNullableEitherBooleanOrUnrestrictedDoubleOrDOMStringEnd bind.To[any]
 var fromNullableEitherBooleanOrUnrestrictedDoubleOrDOMStringEnd bind.From[any]
 var toDOMStringMap bind.To[api.DOMStringMap]
 var toCSSStyleProperties bind.To[api.CSSStyleProperties]
+var toElementInternals bind.To[api.ElementInternals]
 var toCSSStyleSheet bind.To[api.CSSStyleSheet]
 var toNullableCSSStyleSheet bind.To[api.CSSStyleSheet]
 var toPromiseUndefined bind.To[*idl.Promise[idl.Undefined]]
@@ -398,6 +401,7 @@ var fromCustomElementConstructor bind.From[api.CustomElementConstructor]
 var toCustomElementConstructor bind.To[api.CustomElementConstructor]
 var toEitherCustomElementConstructorOrUndefinedEnd bind.To[any]
 var toPromiseCustomElementConstructor bind.To[*idl.Promise[api.CustomElementConstructor]]
+var toCustomStateSet bind.To[api.CustomStateSet]
 var toHistory bind.To[api.History]
 var toBarProp bind.To[api.BarProp]
 var toNavigator bind.To[api.Navigator]
@@ -2125,6 +2129,7 @@ func init() {
 	)
 	toDOMStringMap = bind.ToInterface[api.DOMStringMap](Classes)
 	toCSSStyleProperties = bind.ToInterface[api.CSSStyleProperties](Classes)
+	toElementInternals = bind.ToInterface[api.ElementInternals](Classes)
 	toCSSStyleSheet = bind.ToInterface[api.CSSStyleSheet](Classes)
 	toNullableCSSStyleSheet = bind.ToNullable(toCSSStyleSheet)
 	toPromiseUndefined = bind.ToPromise(bind.ToUndefined)
@@ -2169,6 +2174,7 @@ func init() {
 		bind.CaseOf[idl.Undefined](bind.Test{Kind: bind.KUndefined}, nil, bind.ToUndefined),
 	)
 	toPromiseCustomElementConstructor = bind.ToPromise(toCustomElementConstructor)
+	toCustomStateSet = bind.ToInterface[api.CustomStateSet](Classes)
 	toHistory = bind.ToInterface[api.History](Classes)
 	toBarProp = bind.ToInterface[api.BarProp](Classes)
 	toNavigator = bind.ToInterface[api.Navigator](Classes)
@@ -5646,6 +5652,13 @@ func init() {
 		{Name: "click", Length: 0, Call: bind.Method(classHTMLElement, "click", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
 			return js.Value{}, self.Click()
 		})},
+		{Name: "attachInternals", Length: 0, Call: bind.Method(classHTMLElement, "attachInternals", 0, bind.CEReactions, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
+			r, err := self.AttachInternals()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toElementInternals(c, r)
+		})},
 		{Name: "focus", Length: 0, Call: bind.Method(classHTMLElement, "focus", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, fromFocusOptions)
 			if err != nil {
@@ -8008,6 +8021,71 @@ func init() {
 		})},
 	}...)
 	classCustomElementRegistry.Length = 0
+
+	Classes["ElementInternals"] = classElementInternals
+	classElementInternals.Exposed = []string{"Window"}
+	classElementInternals.Members = append(classElementInternals.Members, []*js.Member{
+		{Name: "shadowRoot", Get: bind.Method(classElementInternals, "shadowRoot", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return toNullableShadowRoot(c, self.ShadowRoot())
+		})},
+		{Name: "states", Get: bind.Method(classElementInternals, "states", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Once(c, "states", self.States, toCustomStateSet)
+		})},
+	}...)
+
+	Classes["CustomStateSet"] = classCustomStateSet
+	classCustomStateSet.Exposed = []string{"Window"}
+	classCustomStateSet.Exotic = &js.Exotic{
+		Len: func(obj any) uint32 { return obj.(api.CustomStateSet).Length() },
+		Index: bind.Index(func(c *bind.Ctx, self api.CustomStateSet, key uint32) (js.Value, error) {
+			r, err := self.Index(key)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToDOMString(c, r)
+		}),
+	}
+	classCustomStateSet.Members = append(classCustomStateSet.Members, bind.ArrayMethods()...)
+	classCustomStateSet.Members = append(classCustomStateSet.Members, []*js.Member{
+		{Name: "size", Get: bind.Method(classCustomStateSet, "size", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) { return toUnsignedLong(c, self.Size()) })},
+		{Name: "length", Get: bind.Method(classCustomStateSet, "length", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) { return toUnsignedLong(c, self.Length()) })},
+		{Name: "add", Length: 1, Call: bind.Method(classCustomStateSet, "add", 1, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Add(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, r)
+		})},
+		{Name: "delete", Length: 1, Call: bind.Method(classCustomStateSet, "delete", 1, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Delete(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, r)
+		})},
+		{Name: "has", Length: 1, Call: bind.Method(classCustomStateSet, "has", 1, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			r, err := self.Has(a0)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, r)
+		})},
+		{Name: "clear", Length: 0, Call: bind.Method(classCustomStateSet, "clear", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
+			return js.Value{}, self.Clear()
+		})},
+	}...)
 
 	Classes["ToggleEvent"] = classToggleEvent
 	classToggleEvent.Exposed = []string{"Window"}

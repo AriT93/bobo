@@ -1002,6 +1002,7 @@ type HTMLElement interface {
 	// Style must return the same object each time.
 	Style() CSSStyleProperties
 	Click() error
+	AttachInternals() (ElementInternals, error)
 	Focus(options FocusOptions) error
 	Blur() error
 }
@@ -1780,6 +1781,27 @@ type CustomElementConstructor interface {
 // ElementDefinitionOptions is a dictionary.
 type ElementDefinitionOptions struct {
 	Extends idl.Optional[string]
+}
+
+// ElementInternals is an interface.
+type ElementInternals interface {
+	idl.Object
+	ShadowRoot() ShadowRoot
+	// States must return the same object each time.
+	States() CustomStateSet
+}
+
+// CustomStateSet is an interface.
+type CustomStateSet interface {
+	idl.Object
+	Size() uint32
+	Length() uint32
+	Add(value string) (bool, error)
+	Delete(value string) (bool, error)
+	Has(value string) (bool, error)
+	Clear() error
+	// Index is the indexed getter.
+	Index(index uint32) (string, error)
 }
 
 // ToggleEvent is an interface.
