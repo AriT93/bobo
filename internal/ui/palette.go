@@ -1081,8 +1081,8 @@ func (m Model) runPaletteItem(row paletteRow) (tea.Model, tea.Cmd) {
 	switch row.kind {
 	case "tab":
 		if row.tab >= 0 && row.tab < len(m.tabs) {
-			m.restoreTab(row.tab)
-			return m, nil
+			cmd := m.switchTab(row.tab)
+			return m, cmd
 		}
 	case "heading":
 		m.vp.SetYOffset(max(row.line+m.headerLines(), 0))

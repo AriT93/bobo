@@ -171,10 +171,14 @@ func TestRunPaletteTabSavesCurrentTabState(t *testing.T) {
 	m.width, m.height = 80, 24
 	m.layout()
 	m.selected = 4
+	m.tabs[1].changed = true
 	updated, _ := m.runPaletteItem(paletteRow{kind: "tab", tab: 1})
 	m = updated.(Model)
 	if m.activeTab != 1 || m.tabs[0].selected != 4 {
 		t.Fatalf("palette tab switch active=%d saved selection=%d, want active 1 and saved 4", m.activeTab, m.tabs[0].selected)
+	}
+	if m.tabs[1].changed {
+		t.Fatal("the chosen tab is still marked as changed")
 	}
 }
 
