@@ -44,7 +44,7 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 		}
 	}
 	rows := within(s.rows(r.Index, r.HasIndex), r.Range)
-	if r.Op == "getAllRecords" || r.Direction != "" {
+	if r.Op == "getAllRecords" {
 		rows = append([]Row(nil), rows...)
 		if r.Direction == "prevunique" {
 			reversed := make([]Row, 0, len(rows))
