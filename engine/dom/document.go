@@ -46,9 +46,10 @@ type Hooks struct {
 	// Attribute is called after an attribute changed. A nil value means that it
 	// was not there or is gone. It must not change the tree.
 	Attribute func(n *Node, namespace, name string, old, value *string)
-	// Children is called after script children are inserted and picture children are
-	// inserted or removed. Picture removal callbacks run before unlinking.
-	Children func(parent, child *Node, added bool)
+	// Children is called for script child insertion and picture child insertion or
+	// removal. Picture removal callbacks run before unlinking; a returned function
+	// runs immediately after unlinking.
+	Children func(parent, child *Node, added bool) func()
 	// Created is called for an element with attributes that the parser or an
 	// adoption brought into the document.
 	Created func(*Node)

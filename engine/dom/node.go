@@ -575,8 +575,9 @@ func (n *Node) RemoveChild(c *Node) error {
 	return nil
 }
 func (n *Node) unlink(c *Node) {
+	var childrenRemoved func()
 	if n.DataAtom == atom.Picture && (c.Is(atom.Source) || c.Is(atom.Img)) && n.hooks().Children != nil {
-		n.hooks().Children(n, c, false)
+		childrenRemoved = n.hooks().Children(n, c, false)
 	}
 	n.removing(c)
 	n.slotsBefore([]*Node{c}, true)
@@ -602,6 +603,9 @@ func (n *Node) unlink(c *Node) {
 	c.PrevSibling = nil
 	n.invalidate(Change{Kind: Removed, Child: c, Next: next})
 	connect(n, []*Node{c}, false)
+	if childrenRemoved != nil {
+		childrenRemoved()
+	}
 }
 func (n *Node) AdoptNode(c *Node) error {
 	if c.Type == DocumentNode {

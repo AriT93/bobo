@@ -37,13 +37,21 @@ type imageLoad struct {
 }
 
 func (w *Window) pictureChanged(p, source *dom.Node) {
-	afterSource := source.Parent != p
+	afterSource := false
 	for n := p.FirstChild; n != nil; n = n.NextSibling {
 		if n == source {
 			afterSource = true
 			continue
 		}
 		if afterSource && n.Is(atom.Img) {
+			w.loadImageForMutation(n)
+		}
+	}
+}
+
+func (w *Window) pictureSourceRemoved(p, next *dom.Node) {
+	for n := next; n != nil; n = n.NextSibling {
+		if n.Is(atom.Img) {
 			w.loadImageForMutation(n)
 		}
 	}

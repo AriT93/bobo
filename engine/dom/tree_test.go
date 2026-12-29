@@ -89,9 +89,10 @@ func TestChildrenHookScope(t *testing.T) {
 	doc := NewDocument()
 	var calls []*Node
 	var attachedOnCallback []bool
-	doc.Info.Hooks.Children = func(n, child *Node, added bool) {
+	doc.Info.Hooks.Children = func(n, child *Node, added bool) func() {
 		calls = append(calls, n)
 		attachedOnCallback = append(attachedOnCallback, child.Parent == n && !added)
+		return nil
 	}
 	root := add(t, doc, "html")
 
