@@ -164,14 +164,8 @@ func (n *node) TabIndex() int32 {
 }
 
 func (n *node) focusable() bool {
-	if !n.n.Connected() || disabled(n.n) || n.n.Document() != n.w.doc.n {
-		return false
-	}
-	if n.has("tabindex") {
-		v := bind.ParseInteger(n.attr("tabindex"))
-		return v == v
-	}
-	return n.TabIndex() == 0 && !(n.n.Is(atom.Input) && lower(n.attr("type")) == "hidden") || n.ContentEditable() == "true"
+	_, ok := tabOrder(n.n)
+	return ok && n.n.Connected() && !disabled(n.n) && !inert(n.n)
 }
 
 func (n *node) Focus(api.FocusOptions) error {
@@ -223,7 +217,7 @@ func (w *Window) focus(n *dom.Node) {
 	d.focused = n
 	changed(n)
 	if n != nil && (n.Is(atom.Input) || n.Is(atom.Textarea)) {
-		v := w.obj(n).(*node)
+		v := w.obj(n).(based).base()
 		v.state().lastChange = v.Value()
 	}
 	send(n, "focus", false, old)

@@ -561,12 +561,21 @@ func TestKeyInputReviewRegressions(t *testing.T) {
 			t.Fatal(got)
 		}
 	})
-	t.Run("enter has no keypress and keypress cancellation cannot block submit", func(t *testing.T) {
+	t.Run("enter sends cancelable keypress", func(t *testing.T) {
 		p := open(t, &host{}, `<form id=f><input id=i><button id=s>go</button></form><script>window.k=0;window.su=0;i.addEventListener('keypress',()=>k++);f.addEventListener('submit',e=>{e.preventDefault();su++})</script>`, options_{}).settle()
 		defer p.close()
 		p.eval(`i.focus()`)
 		key(t, p, KeyInput{Key: "Enter", Code: "Enter", Down: true})
-		if got := p.eval(`[k,su].join()`); got != "0,1" {
+		if got := p.eval(`[k,su].join()`); got != "1,1" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("canceled Enter keypress blocks submission", func(t *testing.T) {
+		p := open(t, &host{}, `<form id=f><input id=i><button>go</button></form><script>window.su=0;i.addEventListener('keypress',e=>e.preventDefault());f.addEventListener('submit',e=>{e.preventDefault();su++})</script>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus()`)
+		key(t, p, KeyInput{Key: "Enter", Code: "Enter", Down: true})
+		if got := p.eval(`su`); got != "0" {
 			t.Fatal(got)
 		}
 	})
@@ -576,6 +585,27 @@ func TestKeyInputReviewRegressions(t *testing.T) {
 		p.eval(`a.focus()`)
 		key(t, p, KeyInput{Key: "x", Code: "KeyX", Down: true})
 		if got := p.eval(`t`); got != "b" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("unfocused keydown targets body", func(t *testing.T) {
+		p := open(t, nil, `<script>window.t='';document.addEventListener('keydown',e=>t=e.target.localName)</script>`, options_{}).settle()
+		defer p.close()
+		key(t, p, KeyInput{Key: "x", Code: "KeyX", Down: true})
+		if got := p.eval(`t`); got != "body" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("tab skips unrendered inert and closed details and follows slots", func(t *testing.T) {
+		src := `<div style="display:none"><button id=hidden></button></div><button id=visibility style="visibility:hidden"></button><button id=inert inert></button><details><button id=closed></button></details><div id=h><span id=light slot=x tabindex=0></span></div><button id=after></button><script>h.attachShadow({mode:'open'}).innerHTML='<button id=before></button><slot name=x></slot>'</script>`
+		p := open(t, nil, src, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
+		defer p.close()
+		key(t, p, KeyInput{Key: "Tab", Code: "Tab", Down: true})
+		if got := p.eval(`document.activeElement.id`); got != "h" {
+			t.Fatalf("first tab target = %s", got)
+		}
+		key(t, p, KeyInput{Key: "Tab", Code: "Tab", Down: true})
+		if got := p.eval(`[document.activeElement.localName,document.activeElement.shadowRoot?.activeElement?.id,document.querySelector('#h').shadowRoot.querySelector('slot').assignedElements().map(x=>x.id)].join('|')`); got != "span||light" {
 			t.Fatal(got)
 		}
 	})
@@ -672,10 +702,37 @@ func TestKeyInputReviewRegressions(t *testing.T) {
 		if got := p.eval(`[i.selectionStart,i.selectionEnd].join()`); got != "3,4" {
 			t.Fatalf("shift selection = %s", got)
 		}
+		p.eval(`i.setSelectionRange(0,4,'forward')`)
+		key(t, p, KeyInput{Key: "Shift", Code: "ShiftLeft", Down: true})
+		key(t, p, KeyInput{Key: "ArrowLeft", Code: "ArrowLeft", Down: true, ShiftKey: true})
+		if got := p.eval(`[i.selectionStart,i.selectionEnd,i.selectionDirection].join()`); got != "0,3,forward" {
+			t.Fatalf("forward shrink = %s", got)
+		}
+		key(t, p, KeyInput{Key: "Shift", Code: "ShiftLeft"})
+		p.eval(`i.setSelectionRange(1,4,'backward')`)
+		key(t, p, KeyInput{Key: "Shift", Code: "ShiftLeft", Down: true})
+		key(t, p, KeyInput{Key: "ArrowRight", Code: "ArrowRight", Down: true, ShiftKey: true})
+		if got := p.eval(`[i.selectionStart,i.selectionEnd,i.selectionDirection].join()`); got != "2,4,backward" {
+			t.Fatalf("backward shrink = %s", got)
+		}
 		key(t, p, KeyInput{Key: "Control", Code: "ControlLeft", Down: true})
 		key(t, p, KeyInput{Key: "a", Code: "KeyA", Down: true})
 		if got := p.eval(`[i.selectionStart,i.selectionEnd].join()`); got != "0,4" {
 			t.Fatalf("select all = %s", got)
+		}
+	})
+	t.Run("textarea Home and End use line boundaries", func(t *testing.T) {
+		p := open(t, nil, `<textarea id=i>ab
+cd</textarea>`, options_{}).settle()
+		defer p.close()
+		p.eval(`i.focus();i.setSelectionRange(4,4)`)
+		key(t, p, KeyInput{Key: "Home", Code: "Home", Down: true})
+		if got := p.eval(`i.selectionStart`); got != "3" {
+			t.Fatal(got)
+		}
+		key(t, p, KeyInput{Key: "End", Code: "End", Down: true})
+		if got := p.eval(`i.selectionStart`); got != "5" {
+			t.Fatal(got)
 		}
 	})
 	t.Run("modifier state and repeat use code", func(t *testing.T) {
