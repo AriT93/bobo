@@ -3,9 +3,11 @@
 // a challenge.
 package botcheck
 
-import "unicode/utf8"
-
-import "strings"
+import (
+	"fmt"
+	"strings"
+	"unicode/utf8"
+)
 
 // phrases are matched case-insensitively against a page's title and first
 // lines. They mark a page that asks for a human check.
@@ -76,6 +78,21 @@ func BlockedHTML(title string, lines []string, source string) bool {
 	return strings.Contains(source, "ct.captcha-delivery.com/") &&
 		strings.Contains(source, "geo.captcha-delivery.com/") &&
 		(strings.Contains(source, `title="datadome captcha"`) || strings.Contains(source, `title="datadome device check"`))
+}
+
+// HTTPRefusal reports a refusal status only when the response has no readable
+// text. This keeps ordinary error pages visible to the reader.
+func HTTPRefusal(status int, title string, lines []string, source string) string {
+	if status != 401 && status != 403 && status != 429 && status != 451 {
+		return ""
+	}
+	if strings.TrimSpace(strings.Join(lines, "\n")) != "" {
+		return ""
+	}
+	if BlockedHTML(title, lines, source) {
+		return fmt.Sprintf("the site refused bobo (HTTP %d, bot check)", status)
+	}
+	return fmt.Sprintf("the site refused bobo (HTTP %d)", status)
 }
 
 func visibleRunes(title string, lines []string) int {

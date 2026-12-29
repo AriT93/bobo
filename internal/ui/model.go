@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	htmlstd "html"
 	"io"
 	"net/http"
 	neturl "net/url"
@@ -62,6 +63,7 @@ type TabLoader interface {
 
 // Config holds startup options.
 type Config struct {
+	EngineName    string
 	Keymap        *keymap.Map
 	Forge         forge.Config
 	ForgeClient   forge.Client                 // test seam; nil uses configured host discovery
@@ -1049,6 +1051,16 @@ func (m *Model) rerender() {
 	m.refresh()
 }
 
+func shellQuoteURL(raw string) string {
+	clean := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, raw)
+	return "'" + strings.ReplaceAll(clean, "'", "'\\''") + "'"
+}
+
 // refresh pushes display lines into the viewport, applying link
 // selection and search highlighting.
 func (m *Model) refresh() {
@@ -1645,6 +1657,22 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				statusCmd = tea.Batch(statusCmd, tea.Raw(report))
 			}
 		}
+		refusal := ""
+		status := msg.entry.page.HTTPStatus
+		if msg.entry.page.Doc.Kind == docs.HTML && (status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusTooManyRequests || status == http.StatusUnavailableForLegalReasons) {
+			plain := msg.entry.parsed.Render(reader.Page, 80, false).Plain
+			refusal = botcheck.HTTPRefusal(msg.entry.page.HTTPStatus, msg.entry.page.Title, plain, msg.entry.page.HTML)
+			if refusal != "" {
+				notice := refusal
+				if m.cfg.EngineName == "bobo" {
+					notice += "; try: bobo -engine chrome " + shellQuoteURL(msg.entry.url)
+				}
+				noticeHTML := "<html><body><p>" + htmlstd.EscapeString(notice) + "</p></body></html>"
+				if parsed, err := reader.ParsePage(noticeHTML, msg.entry.page.URL, msg.entry.page.Title, msg.entry.page.Doc, reader.Extraction{}); err == nil {
+					msg.entry.parsed = parsed
+				}
+			}
+		}
 		y := 0
 		resumed, toggleStatus := "", ""
 		if msg.reload && m.cur != nil {
@@ -1677,6 +1705,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.saveResume(m.currentTabID(), msg.entry)
 		}
 		switch {
+		case refusal != "":
+			if m.cfg.EngineName == "bobo" {
+				m.setStatus(refusal+"; try: bobo -engine chrome "+shellQuoteURL(msg.entry.url), true)
+			} else {
+				m.setStatus(refusal, true)
+			}
 		case msg.entry.servedMissing:
 			m.setStatus("served source unavailable; showing captured DOM", true)
 		case msg.fill && msg.reload:
@@ -1684,7 +1718,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case msg.entry.page.Doc.Kind == docs.PDF || msg.entry.page.Doc.Kind == docs.EPUB:
 			m.setStatus(resumed, false)
 			resumed = ""
-		case msg.entry.page.Doc.Kind == docs.HTML && botcheck.Looks(msg.entry.page.Title, msg.entry.res.Plain):
+		case msg.entry.page.Doc.Kind == docs.HTML && botcheck.BlockedHTML(msg.entry.page.Title, msg.entry.res.Plain, msg.entry.page.HTML):
 			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
 		case msg.entry.page.NeedsScript:
 			m.setStatus("this page needs JavaScript, which this engine does not run; try -engine chrome", true)
