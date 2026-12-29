@@ -336,3 +336,10 @@ func TestTextControlSelectEventIsQueuedAndCoalesced(t *testing.T) {
 		t.Fatalf("queued select event count = %s, want 1", got)
 	}
 }
+
+func TestSetRangeTextReplacesAndSelectsRange(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); input.setRangeText("X", 1, 3, "select"); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`); got != "aXd|1|2" {
+		t.Fatalf("setRangeText result = %s, want aXd|1|2", got)
+	}
+}

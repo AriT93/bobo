@@ -515,6 +515,57 @@ func (n *node) SetSelectionRange(start, end uint32, d idl.Optional[string]) erro
 	}
 	return n.selectRange(start, end, d.Value)
 }
+
+func (n *node) SetRangeText(replacement string, start, end idl.Optional[uint32], mode string) error {
+	if !n.selectable() {
+		return ex(dom.InvalidStateError)
+	}
+	value := n.textValue()
+	oldStart, oldEnd, direction := n.selection()
+	from, to := oldStart, oldEnd
+	if start.Set {
+		from = start.Value
+	}
+	if end.Set {
+		to = end.Value
+	}
+	size := uint32(dom.Units(value))
+	if from > to || to > size {
+		return ex(dom.IndexSizeError)
+	}
+	selectionMode := mode
+	if selectionMode != "select" && selectionMode != "start" && selectionMode != "end" && selectionMode != "preserve" {
+		return idl.NewDOMException("SyntaxError", "selectionMode must be select, start, end, or preserve")
+	}
+	replacementSize := uint32(dom.Units(replacement))
+	nextStart, nextEnd := oldStart, oldEnd
+	switch selectionMode {
+	case "select":
+		nextStart, nextEnd = from, from+replacementSize
+	case "start":
+		nextStart, nextEnd, direction = from, from, "none"
+	case "end":
+		nextStart, nextEnd, direction = from+replacementSize, from+replacementSize, "none"
+	case "preserve":
+		delta := int64(replacementSize) - int64(to-from)
+		adjust := func(offset uint32) uint32 {
+			if offset <= from {
+				return offset
+			}
+			if offset >= to {
+				return uint32(int64(offset) + delta)
+			}
+			return from + replacementSize
+		}
+		nextStart, nextEnd = adjust(oldStart), adjust(oldEnd)
+	}
+	nextValue := dom.SliceData(value, 0, int(from)) + replacement + dom.SliceData(value, int(to), int(size))
+	if err := n.SetValue(nextValue); err != nil {
+		return err
+	}
+	return n.selectRange(nextStart, nextEnd, direction)
+}
+
 func (n *node) Select() error {
 	if n.selectable() {
 		return n.selectRange(0, math.MaxUint32, "none")

@@ -1450,6 +1450,7 @@ type HTMLInputElement interface {
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
 	Select() error
+	SetRangeText(replacement string, start idl.Optional[uint32], end idl.Optional[uint32], selectionMode string) error
 	SetSelectionRange(start uint32, end uint32, direction idl.Optional[string]) error
 	ShowPicker() error
 }
@@ -1563,6 +1564,7 @@ type HTMLTextAreaElement interface {
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
 	Select() error
+	SetRangeText(replacement string, start idl.Optional[uint32], end idl.Optional[uint32], selectionMode string) error
 	SetSelectionRange(start uint32, end uint32, direction idl.Optional[string]) error
 }
 
