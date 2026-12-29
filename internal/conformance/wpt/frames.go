@@ -91,14 +91,15 @@ func frameFiles(dir, suite string, f conformance.Filter) ([]string, error) {
 	return selected, nil
 }
 
-// formsFileUsesFrames selects form submission encoding tests that post into an
-// iframe. The page runner cannot observe their response document.
+// formsFileUsesFrames selects form submission tests that navigate an iframe or
+// use the targetted-form helper. The page runner cannot observe that response.
 func formsFileUsesFrames(file string, src []byte) bool {
 	if !strings.HasPrefix(file, "html/semantics/forms/form-submission-0/") {
 		return false
 	}
-	return slices.Contains(meta(src, "script"), "enctypes-helper.js") && strings.Contains(string(src), "formSubmissionTemplate(") ||
-		strings.HasSuffix(file, "/form-double-submit-requestsubmit.html") && strings.Contains(string(src), "targetted-form.js")
+	text := strings.ToLower(string(src))
+	return strings.Contains(text, "targetted-form.js") || strings.Contains(text, "<iframe") ||
+		slices.Contains(meta(src, "script"), "enctypes-helper.js") && strings.Contains(text, "formsubmissiontemplate(")
 }
 
 // domFileUsesFrames is the shared ownership rule for DOM page and broker
