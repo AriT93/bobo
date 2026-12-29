@@ -637,6 +637,9 @@ func (n *natives) text() {
 		if err != nil {
 			return js.Undefined, err
 		}
+		if len(b) == 0 {
+			return js.Undefined, js.TypeErrorf("the body is not a form")
+		}
 		r := multipart.NewReader(bytes.NewReader(b), boundary)
 		parts, err := c.Realm.NewArray()
 		if err != nil {
@@ -644,7 +647,7 @@ func (n *natives) text() {
 		}
 		for i := 0; ; i++ {
 			p, err := r.NextRawPart()
-			if err == io.EOF && i > 0 {
+			if err == io.EOF {
 				return parts, nil
 			}
 			if err != nil || i >= 10000 || p.FormName() == "" {
