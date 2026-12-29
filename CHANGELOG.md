@@ -10,6 +10,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Support `ElementInternals` and form-associated custom elements (#230)
+- Support custom states of elements and the `:state()` selector (#230)
+- Support `DisposableStack`, `AsyncDisposableStack`, `Array.fromAsync` and the iterator methods `includes`, `join`, `chunks` and `windows` (#230)
+- Give pages keyboard and pointer input with the events, focus and user activation of browsers (#230)
+- Size image buttons by their image, or show their alternative text (#230)
 - Support 32 and 64 bit AES-GCM tags (#230)
 - Support AES-KW keys and key wrapping in Web Crypto (#230)
 - Treat detached Web Crypto buffers as empty byte sequences (#230)
@@ -66,6 +70,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Keep the contents of `<template>` inactive in the bobo engine: images in them no longer load and their handlers no longer run (#230)
 - Send the page address, the chosen `referrer` and the referrer policy with every request of a script, worker, or blank frame. A redirect never makes bobo send more of it (#230)
 - Follow the `fetch` rules for redirect modes, aborted bodies and empty form bodies (#230)
 - Fire `load` again when a page sets the same image source (#230)
