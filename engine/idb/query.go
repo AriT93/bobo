@@ -10,7 +10,7 @@ func compareRows(a, b Row) int {
 }
 
 func (t *transaction) query(s *Store, r Request, m *Manager) Result {
-	if r.Op == "getAllRecords" {
+	if r.Op == "getAll" || r.Op == "getAllRecords" {
 		switch r.Direction {
 		case "", "next", "prev", "nextunique", "prevunique":
 		default:
@@ -44,7 +44,7 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 		}
 	}
 	rows := within(s.rows(r.Index, r.HasIndex), r.Range)
-	if r.Op == "getAllRecords" {
+	if r.Op == "getAll" || r.Op == "getAllRecords" {
 		rows = append([]Row(nil), rows...)
 		if r.Direction == "prevunique" {
 			reversed := make([]Row, 0, len(rows))
