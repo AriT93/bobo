@@ -554,6 +554,7 @@ HTMLAreaElement includes HTMLHyperlinkElementUtils;
   undefined setCustomValidity(DOMString error);
   readonly attribute NodeList? labels;
   undefined select();
+  undefined setRangeText(DOMString replacement, optional unsigned long start, optional unsigned long end, optional SelectionMode selectionMode = "preserve");
   attribute unsigned long? selectionStart;
   attribute unsigned long? selectionEnd;
   attribute DOMString? selectionDirection;
@@ -662,11 +663,14 @@ HTMLButtonElement includes PopoverTargetAttributes;
   undefined setCustomValidity(DOMString error);
   readonly attribute NodeList labels;
   undefined select();
+  undefined setRangeText(DOMString replacement, optional unsigned long start, optional unsigned long end, optional SelectionMode selectionMode = "preserve");
   attribute unsigned long selectionStart;
   attribute unsigned long selectionEnd;
   attribute DOMString selectionDirection;
   undefined setSelectionRange(unsigned long start, unsigned long end, optional DOMString direction);
 };
+
+enum SelectionMode { "select", "start", "end", "preserve" };
 
 [Exposed=Window] interface HTMLOutputElement : HTMLElement {
   [HTMLConstructor] constructor();

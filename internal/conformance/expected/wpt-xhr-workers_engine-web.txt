@@ -97,6 +97,4 @@ xhr/send-data-sharedarraybuffer.any.worker.js: sending a Uint8Array backed by a 
 xhr/send-data-sharedarraybuffer.any.worker.js: sending a Uint8ClampedArray backed by a SharedArrayBuffer
 xhr/split-byte-order-mark.any.worker.js
 xhr/xhr-authorization-redirect.any.worker.js: getAuthorizationHeaderValue - cross origin redirection
-xhr/xhr-authorization-redirect.any.worker.js: getAuthorizationHeaderValue - no redirection
-xhr/xhr-authorization-redirect.any.worker.js: getAuthorizationHeaderValue - same origin redirection
 xhr/xhr-timeout-longtask.any.worker.js: Long tasks should not trigger load timeout

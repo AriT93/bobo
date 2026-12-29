@@ -28,12 +28,8 @@ html/semantics/forms/beforeinput.tentative.html: <input type="url" onbeforeinput
 html/semantics/forms/beforeinput.tentative.html: <input type="url">
 html/semantics/forms/beforeinput.tentative.html: <textarea onbeforeinput="onBeforeInput(event)" oninput="onInput(event)"></textarea>
 html/semantics/forms/beforeinput.tentative.html: <textarea></textarea>
-html/semantics/forms/constraints/form-validation-checkValidity.html: [INPUT in FILE status] suffering from being missing
-html/semantics/forms/constraints/form-validation-checkValidity.html: [INPUT in FILE status] suffering from being missing (in a form)
 html/semantics/forms/constraints/form-validation-checkValidity.html: [INPUT in URL status] suffering from a pattern mismatch
 html/semantics/forms/constraints/form-validation-checkValidity.html: [INPUT in URL status] suffering from a pattern mismatch (in a form)
-html/semantics/forms/constraints/form-validation-reportValidity.html: [INPUT in FILE status] suffering from being missing
-html/semantics/forms/constraints/form-validation-reportValidity.html: [INPUT in FILE status] suffering from being missing (in a form)
 html/semantics/forms/constraints/form-validation-reportValidity.html: [INPUT in URL status] suffering from a pattern mismatch
 html/semantics/forms/constraints/form-validation-reportValidity.html: [INPUT in URL status] suffering from a pattern mismatch (in a form)
 html/semantics/forms/constraints/form-validation-validity-customError.html: [button] The validity.customError must be true if the custom validity error message is not empty
@@ -151,9 +147,6 @@ html/semantics/forms/constraints/form-validation-validity-valueMissing.html: [IN
 html/semantics/forms/constraints/form-validation-validity-valueMissing.html: [INPUT in DATETIME-LOCAL status] the value attribute is a string(abc)
 html/semantics/forms/constraints/form-validation-validity-valueMissing.html: [INPUT in EMAIL status] The value is empty and required is true
 html/semantics/forms/constraints/form-validation-validity-valueMissing.html: [INPUT in FILE status] No files selected
-html/semantics/forms/constraints/form-validation-validity-valueMissing.html: [INPUT in FILE status] Selected one file
-html/semantics/forms/constraints/form-validation-validity-valueMissing.html: [INPUT in FILE status] Selected two files
-html/semantics/forms/constraints/form-validation-validity-valueMissing.html: [INPUT in FILE status] The required attribute is not set
 html/semantics/forms/constraints/form-validation-validity-valueMissing.html: [INPUT in NUMBER status] The value attribute is empty string
 html/semantics/forms/constraints/form-validation-validity-valueMissing.html: [INPUT in NUMBER status] Value is Math.pow(-2, 1024)
 html/semantics/forms/constraints/form-validation-validity-valueMissing.html: [INPUT in NUMBER status] Value is Math.pow(2, 1024)
@@ -205,9 +198,6 @@ html/semantics/forms/form-submission-0/action-encoding.html
 html/semantics/forms/form-submission-0/action-encoding.html: Encoding of form action URL
 html/semantics/forms/form-submission-0/constructing-form-data-set.html
 html/semantics/forms/form-submission-0/constructing-form-data-set.html: Entries added to "formData" IDL attribute should be submitted.
-html/semantics/forms/form-submission-0/constructing-form-data-set.html: Files in a application/x-www-form-urlencoded form show up as File objects in the "formData" IDL attribute
-html/semantics/forms/form-submission-0/constructing-form-data-set.html: Files in a multipart/form-data form show up as File objects in the "formData" IDL attribute
-html/semantics/forms/form-submission-0/constructing-form-data-set.html: Files in a text/plain form show up as File objects in the "formData" IDL attribute
 html/semantics/forms/form-submission-0/constructing-form-data-set.html: FormData constructor always produces UTF-8 _charset_ value.
 html/semantics/forms/form-submission-0/constructing-form-data-set.html: The button cannot be setted if it is not a submitter.
 html/semantics/forms/form-submission-0/constructing-form-data-set.html: _charset_ control sets the expected encoding name.
@@ -350,73 +340,6 @@ html/semantics/forms/form-submission-0/jsurl-form-submit.tentative.html
 html/semantics/forms/form-submission-0/jsurl-form-submit.tentative.html: Verifies that form submissions scheduled inside javascript: urls take precedence over the javascript: url's return value.
 html/semantics/forms/form-submission-0/jsurl-navigation-then-form-submit.html
 html/semantics/forms/form-submission-0/jsurl-navigation-then-form-submit.html: Verifies that form submissions cancel javascript navigations to prevent duplicate load events.
-html/semantics/forms/form-submission-0/multipart-formdata.window.js
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: 0x00 in filename (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: 0x00 in filename (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: 0x00 in name (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: 0x00 in name (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: 0x00 in value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: 0x00 in value (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: Basic File test (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: Basic File test (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: Basic test (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: Basic test (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n in filename (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n in filename (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n in name (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n in name (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n in value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n in value (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n\r in filename (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n\r in filename (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n\r in name (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n\r in name (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n\r in value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \n\r in value (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r in filename (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r in filename (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r in name (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r in name (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r in value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r in value (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r\n in filename (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r\n in filename (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r\n in name (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r\n in name (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r\n in value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: \r\n in value (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: backslash in filename (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: backslash in filename (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: backslash in name (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: backslash in name (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: backslash in value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: backslash in value (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: character not in encoding in filename (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: character not in encoding in filename (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: characters not in encoding in name and value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: characters not in encoding in name and value (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: double quote in filename (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: double quote in filename (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: double quote in name (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: double quote in name (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: double quote in value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: double quote in value (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: lone surrogate in name and value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: lone surrogate in name and value (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: non-ASCII in filename (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: non-ASCII in filename (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: non-ASCII in name and value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: non-ASCII in name and value (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: single quote in filename (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: single quote in filename (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: single quote in name (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: single quote in name (normal form)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: single quote in value (formdata event)
-html/semantics/forms/form-submission-0/multipart-formdata.window.js: multipart/form-data: single quote in value (normal form)
-html/semantics/forms/form-submission-0/newline-normalization.html: Constructing the entry list shouldn't perform newline normalization: \n in the filename
-html/semantics/forms/form-submission-0/newline-normalization.html: Constructing the entry list shouldn't perform newline normalization: \n\r in the filename
-html/semantics/forms/form-submission-0/newline-normalization.html: Constructing the entry list shouldn't perform newline normalization: \r in the filename
-html/semantics/forms/form-submission-0/newline-normalization.html: Constructing the entry list shouldn't perform newline normalization: \r\n in the filename
 html/semantics/forms/form-submission-0/reparent-form-during-planned-navigation-task.html: reparent-form-during-planned-navigation-task
 html/semantics/forms/form-submission-0/request-submit-activation.html
 html/semantics/forms/form-submission-0/request-submit-activation.html: Test activation of submitter for requestSubmit
@@ -440,137 +363,12 @@ html/semantics/forms/form-submission-0/submit-entity-body.html: form submission 
 html/semantics/forms/form-submission-0/submit-entity-body.html: form submission from input should navigate to url with x-www-form-urlencoded
 html/semantics/forms/form-submission-0/submit-entity-body.html: form submission from submit button should contain submit button value
 html/semantics/forms/form-submission-0/submit-entity-body.html: form submission from submit input should contain submit button value
+html/semantics/forms/form-submission-0/submit-file.sub.html
 html/semantics/forms/form-submission-0/submit-file.sub.html: Posting a File
-html/semantics/forms/form-submission-0/text-plain.window.js
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: 0x00 in filename (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: 0x00 in filename (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: 0x00 in name (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: 0x00 in name (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: 0x00 in value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: 0x00 in value (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: Basic File test (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: Basic File test (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: Basic test (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: Basic test (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n in filename (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n in filename (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n in name (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n in name (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n in value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n in value (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n\r in filename (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n\r in filename (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n\r in name (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n\r in name (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n\r in value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \n\r in value (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r in filename (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r in filename (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r in name (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r in name (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r in value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r in value (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r\n in filename (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r\n in filename (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r\n in name (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r\n in name (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r\n in value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: \r\n in value (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: backslash in filename (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: backslash in filename (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: backslash in name (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: backslash in name (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: backslash in value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: backslash in value (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: character not in encoding in filename (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: character not in encoding in filename (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: characters not in encoding in name and value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: characters not in encoding in name and value (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: double quote in filename (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: double quote in filename (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: double quote in name (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: double quote in name (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: double quote in value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: double quote in value (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: lone surrogate in name and value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: lone surrogate in name and value (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: non-ASCII in filename (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: non-ASCII in filename (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: non-ASCII in name and value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: non-ASCII in name and value (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: single quote in filename (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: single quote in filename (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: single quote in name (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: single quote in name (normal form)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: single quote in value (formdata event)
-html/semantics/forms/form-submission-0/text-plain.window.js: text/plain: single quote in value (normal form)
 html/semantics/forms/form-submission-0/url-encoded.html
 html/semantics/forms/form-submission-0/url-encoded.html: nokeygen.simple
 html/semantics/forms/form-submission-0/url-encoded.html: text.simple
 html/semantics/forms/form-submission-0/url-encoded.html: textarea.simple
-html/semantics/forms/form-submission-0/urlencoded2.window.js
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: 0x00 in filename (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: 0x00 in filename (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: 0x00 in name (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: 0x00 in name (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: 0x00 in value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: 0x00 in value (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: Basic File test (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: Basic File test (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: Basic test (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: Basic test (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n in filename (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n in filename (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n in name (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n in name (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n in value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n in value (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n\r in filename (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n\r in filename (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n\r in name (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n\r in name (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n\r in value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \n\r in value (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r in filename (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r in filename (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r in name (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r in name (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r in value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r in value (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r\n in filename (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r\n in filename (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r\n in name (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r\n in name (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r\n in value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: \r\n in value (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: backslash in filename (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: backslash in filename (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: backslash in name (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: backslash in name (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: backslash in value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: backslash in value (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: character not in encoding in filename (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: character not in encoding in filename (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: characters not in encoding in name and value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: characters not in encoding in name and value (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: double quote in filename (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: double quote in filename (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: double quote in name (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: double quote in name (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: double quote in value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: double quote in value (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: lone surrogate in name and value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: lone surrogate in name and value (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: non-ASCII in filename (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: non-ASCII in filename (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: non-ASCII in name and value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: non-ASCII in name and value (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: single quote in filename (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: single quote in filename (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: single quote in name (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: single quote in name (normal form)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: single quote in value (formdata event)
-html/semantics/forms/form-submission-0/urlencoded2.window.js: application/x-www-form-urlencoded: single quote in value (normal form)
 html/semantics/forms/form-submission-target/form-target-blank-useractivation-multi-globals.html
 html/semantics/forms/form-submission-target/form-target-blank-useractivation-multi-globals.html: <form target=_blank>.requestSubmit()
 html/semantics/forms/form-submission-target/form-target-blank-useractivation-multi-globals.html: <form target=_blank>.submit()
@@ -631,265 +429,168 @@ html/semantics/forms/input-change-event-properties.html: <input type="url"> typi
 html/semantics/forms/input-change-event-properties.html: <select> pressing down arrow
 html/semantics/forms/input-change-event-properties.html: <textarea></textarea> typing
 html/semantics/forms/resetting-a-form/reset-form-event-realm.html: reset()'s event must be fired in the Realm of the target
-html/semantics/forms/textfieldselection/select-event.html: input type password: select()
-html/semantics/forms/textfieldselection/select-event.html: input type password: select() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type password: select() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type password: select() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type password: select() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type password: selectionDirection
-html/semantics/forms/textfieldselection/select-event.html: input type password: selectionDirection a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionDirection disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionDirection event queue
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionDirection twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type password: selectionEnd
-html/semantics/forms/textfieldselection/select-event.html: input type password: selectionEnd a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionEnd disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionEnd event queue
-html/semantics/forms/textfieldselection/select-event.html: input type password: selectionEnd out of range
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionEnd out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionEnd out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionEnd out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionEnd twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type password: selectionStart
-html/semantics/forms/textfieldselection/select-event.html: input type password: selectionStart a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionStart disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionStart event queue
-html/semantics/forms/textfieldselection/select-event.html: input type password: selectionStart out of range
-html/semantics/forms/textfieldselection/select-event.html: input type password: selectionStart out of range a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionStart out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionStart out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionStart out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: input type password: selectionStart twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type password: setRangeText()
-html/semantics/forms/textfieldselection/select-event.html: input type password: setRangeText() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type password: setRangeText() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type password: setRangeText() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type password: setRangeText() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type password: setSelectionRange out of range
 html/semantics/forms/textfieldselection/select-event.html: input type password: setSelectionRange out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type password: setSelectionRange out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type password: setSelectionRange out of range twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type password: setSelectionRange()
-html/semantics/forms/textfieldselection/select-event.html: input type password: setSelectionRange() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type password: setSelectionRange() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type password: setSelectionRange() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type password: setSelectionRange() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type search: select()
-html/semantics/forms/textfieldselection/select-event.html: input type search: select() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type search: select() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type search: select() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type search: select() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type search: selectionDirection
-html/semantics/forms/textfieldselection/select-event.html: input type search: selectionDirection a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionDirection disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionDirection event queue
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionDirection twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type search: selectionEnd
-html/semantics/forms/textfieldselection/select-event.html: input type search: selectionEnd a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionEnd disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionEnd event queue
-html/semantics/forms/textfieldselection/select-event.html: input type search: selectionEnd out of range
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionEnd out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionEnd out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionEnd out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionEnd twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type search: selectionStart
-html/semantics/forms/textfieldselection/select-event.html: input type search: selectionStart a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionStart disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionStart event queue
-html/semantics/forms/textfieldselection/select-event.html: input type search: selectionStart out of range
-html/semantics/forms/textfieldselection/select-event.html: input type search: selectionStart out of range a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionStart out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionStart out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionStart out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: input type search: selectionStart twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type search: setRangeText()
-html/semantics/forms/textfieldselection/select-event.html: input type search: setRangeText() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type search: setRangeText() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type search: setRangeText() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type search: setRangeText() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type search: setSelectionRange out of range
 html/semantics/forms/textfieldselection/select-event.html: input type search: setSelectionRange out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type search: setSelectionRange out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type search: setSelectionRange out of range twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type search: setSelectionRange()
-html/semantics/forms/textfieldselection/select-event.html: input type search: setSelectionRange() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type search: setSelectionRange() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type search: setSelectionRange() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type search: setSelectionRange() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type tel: select()
-html/semantics/forms/textfieldselection/select-event.html: input type tel: select() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type tel: select() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type tel: select() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type tel: select() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionDirection
-html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionDirection a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionDirection disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionDirection event queue
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionDirection twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionEnd
-html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionEnd a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionEnd disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionEnd event queue
-html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionEnd out of range
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionEnd out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionEnd out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionEnd out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionEnd twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionStart
-html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionStart a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionStart disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionStart event queue
-html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionStart out of range
-html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionStart out of range a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionStart out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionStart out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionStart out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: input type tel: selectionStart twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type tel: setRangeText()
-html/semantics/forms/textfieldselection/select-event.html: input type tel: setRangeText() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type tel: setRangeText() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type tel: setRangeText() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type tel: setRangeText() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type tel: setSelectionRange out of range
 html/semantics/forms/textfieldselection/select-event.html: input type tel: setSelectionRange out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type tel: setSelectionRange out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type tel: setSelectionRange out of range twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type tel: setSelectionRange()
-html/semantics/forms/textfieldselection/select-event.html: input type tel: setSelectionRange() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type tel: setSelectionRange() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type tel: setSelectionRange() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type tel: setSelectionRange() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type text: select()
-html/semantics/forms/textfieldselection/select-event.html: input type text: select() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type text: select() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type text: select() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type text: select() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type text: selectionDirection
-html/semantics/forms/textfieldselection/select-event.html: input type text: selectionDirection a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionDirection disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionDirection event queue
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionDirection twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type text: selectionEnd
-html/semantics/forms/textfieldselection/select-event.html: input type text: selectionEnd a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionEnd disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionEnd event queue
-html/semantics/forms/textfieldselection/select-event.html: input type text: selectionEnd out of range
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionEnd out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionEnd out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionEnd out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionEnd twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type text: selectionStart
-html/semantics/forms/textfieldselection/select-event.html: input type text: selectionStart a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionStart disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionStart event queue
-html/semantics/forms/textfieldselection/select-event.html: input type text: selectionStart out of range
-html/semantics/forms/textfieldselection/select-event.html: input type text: selectionStart out of range a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionStart out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionStart out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionStart out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: input type text: selectionStart twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type text: setRangeText()
-html/semantics/forms/textfieldselection/select-event.html: input type text: setRangeText() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type text: setRangeText() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type text: setRangeText() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type text: setRangeText() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type text: setSelectionRange out of range
 html/semantics/forms/textfieldselection/select-event.html: input type text: setSelectionRange out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type text: setSelectionRange out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type text: setSelectionRange out of range twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type text: setSelectionRange()
-html/semantics/forms/textfieldselection/select-event.html: input type text: setSelectionRange() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type text: setSelectionRange() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type text: setSelectionRange() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type text: setSelectionRange() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type url: select()
-html/semantics/forms/textfieldselection/select-event.html: input type url: select() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type url: select() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type url: select() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type url: select() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type url: selectionDirection
-html/semantics/forms/textfieldselection/select-event.html: input type url: selectionDirection a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionDirection disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionDirection event queue
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionDirection twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type url: selectionEnd
-html/semantics/forms/textfieldselection/select-event.html: input type url: selectionEnd a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionEnd disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionEnd event queue
-html/semantics/forms/textfieldselection/select-event.html: input type url: selectionEnd out of range
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionEnd out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionEnd out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionEnd out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionEnd twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type url: selectionStart
-html/semantics/forms/textfieldselection/select-event.html: input type url: selectionStart a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionStart disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionStart event queue
-html/semantics/forms/textfieldselection/select-event.html: input type url: selectionStart out of range
-html/semantics/forms/textfieldselection/select-event.html: input type url: selectionStart out of range a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionStart out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionStart out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionStart out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: input type url: selectionStart twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type url: setRangeText()
-html/semantics/forms/textfieldselection/select-event.html: input type url: setRangeText() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type url: setRangeText() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type url: setRangeText() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type url: setRangeText() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type url: setSelectionRange out of range
 html/semantics/forms/textfieldselection/select-event.html: input type url: setSelectionRange out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type url: setSelectionRange out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: input type url: setSelectionRange out of range twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: input type url: setSelectionRange()
-html/semantics/forms/textfieldselection/select-event.html: input type url: setSelectionRange() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: input type url: setSelectionRange() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: input type url: setSelectionRange() event queue
 html/semantics/forms/textfieldselection/select-event.html: input type url: setSelectionRange() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: textarea: select()
-html/semantics/forms/textfieldselection/select-event.html: textarea: select() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: textarea: select() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: textarea: select() event queue
 html/semantics/forms/textfieldselection/select-event.html: textarea: select() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: textarea: selectionDirection
-html/semantics/forms/textfieldselection/select-event.html: textarea: selectionDirection a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionDirection disconnected node
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionDirection event queue
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionDirection twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: textarea: selectionEnd
-html/semantics/forms/textfieldselection/select-event.html: textarea: selectionEnd a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionEnd disconnected node
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionEnd event queue
-html/semantics/forms/textfieldselection/select-event.html: textarea: selectionEnd out of range
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionEnd out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionEnd out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionEnd out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionEnd twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: textarea: selectionStart
-html/semantics/forms/textfieldselection/select-event.html: textarea: selectionStart a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionStart disconnected node
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionStart event queue
-html/semantics/forms/textfieldselection/select-event.html: textarea: selectionStart out of range
-html/semantics/forms/textfieldselection/select-event.html: textarea: selectionStart out of range a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionStart out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionStart out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionStart out of range twice in disconnected node (must fire select only once)
 html/semantics/forms/textfieldselection/select-event.html: textarea: selectionStart twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: textarea: setRangeText()
-html/semantics/forms/textfieldselection/select-event.html: textarea: setRangeText() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: textarea: setRangeText() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: textarea: setRangeText() event queue
 html/semantics/forms/textfieldselection/select-event.html: textarea: setRangeText() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: textarea: setSelectionRange out of range
 html/semantics/forms/textfieldselection/select-event.html: textarea: setSelectionRange out of range disconnected node
 html/semantics/forms/textfieldselection/select-event.html: textarea: setSelectionRange out of range event queue
 html/semantics/forms/textfieldselection/select-event.html: textarea: setSelectionRange out of range twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/select-event.html: textarea: setSelectionRange()
-html/semantics/forms/textfieldselection/select-event.html: textarea: setSelectionRange() a second time (must not fire select)
 html/semantics/forms/textfieldselection/select-event.html: textarea: setSelectionRange() disconnected node
 html/semantics/forms/textfieldselection/select-event.html: textarea: setSelectionRange() event queue
 html/semantics/forms/textfieldselection/select-event.html: textarea: setSelectionRange() twice in disconnected node (must fire select only once)
-html/semantics/forms/textfieldselection/selection-not-application-textarea.html: text field selection for the input textarea
 html/semantics/forms/textfieldselection/selection-not-application.html: assigning selectionDirection on an input[type=] throws InvalidStateError
 html/semantics/forms/textfieldselection/selection-not-application.html: assigning selectionEnd on an input[type=] throws InvalidStateError
 html/semantics/forms/textfieldselection/selection-not-application.html: assigning selectionStart on an input[type=] throws InvalidStateError
@@ -897,13 +598,6 @@ html/semantics/forms/textfieldselection/selection-not-application.html: selectio
 html/semantics/forms/textfieldselection/selection-not-application.html: selectionEnd on an input[type=] returns null
 html/semantics/forms/textfieldselection/selection-not-application.html: selectionStart on an input[type=] returns null
 html/semantics/forms/textfieldselection/selection-not-application.html: setRangeText on an input[type=] throws InvalidStateError
-html/semantics/forms/textfieldselection/selection-not-application.html: setRangeText on an input[type=aninvalidtype] doesn't throw an exception
-html/semantics/forms/textfieldselection/selection-not-application.html: setRangeText on an input[type=null] doesn't throw an exception
-html/semantics/forms/textfieldselection/selection-not-application.html: setRangeText on an input[type=password] doesn't throw an exception
-html/semantics/forms/textfieldselection/selection-not-application.html: setRangeText on an input[type=search] doesn't throw an exception
-html/semantics/forms/textfieldselection/selection-not-application.html: setRangeText on an input[type=tel] doesn't throw an exception
-html/semantics/forms/textfieldselection/selection-not-application.html: setRangeText on an input[type=text] doesn't throw an exception
-html/semantics/forms/textfieldselection/selection-not-application.html: setRangeText on an input[type=url] doesn't throw an exception
 html/semantics/forms/textfieldselection/selection-not-application.html: setSelectionRange on an input[type=] throws InvalidStateError
 html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html
 html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html: Changing an input from password to text during a click preserves a backward selection from offset 2 to offset 7
@@ -922,89 +616,7 @@ html/semantics/forms/textfieldselection/selection-set-value-after-focus.html: Sc
 html/semantics/forms/textfieldselection/selection-start-end-extra.html: Removing child nodes in non-dirty textarea should make selection{Start,End} 0
 html/semantics/forms/textfieldselection/selection-start-end-extra.html: Resetting a value to a shorter string than defaultValue should correct the cursor position
 html/semantics/forms/textfieldselection/selection-start-end-extra.html: Shortening value by turning the input type into 'color' and back to 'text' should correct selection{Start,End}
-html/semantics/forms/textfieldselection/selection-value-interactions.html: value dirty flag behavior after setRangeText on focused input
-html/semantics/forms/textfieldselection/selection-value-interactions.html: value dirty flag behavior after setRangeText on focused textarea
-html/semantics/forms/textfieldselection/selection-value-interactions.html: value dirty flag behavior after setRangeText on focused then blurred input
-html/semantics/forms/textfieldselection/selection-value-interactions.html: value dirty flag behavior after setRangeText on focused then blurred textarea
-html/semantics/forms/textfieldselection/selection-value-interactions.html: value dirty flag behavior after setRangeText on input in body
-html/semantics/forms/textfieldselection/selection-value-interactions.html: value dirty flag behavior after setRangeText on input in body with parsed default value
-html/semantics/forms/textfieldselection/selection-value-interactions.html: value dirty flag behavior after setRangeText on input not in body
-html/semantics/forms/textfieldselection/selection-value-interactions.html: value dirty flag behavior after setRangeText on textarea in body
-html/semantics/forms/textfieldselection/selection-value-interactions.html: value dirty flag behavior after setRangeText on textarea in body with parsed default value
-html/semantics/forms/textfieldselection/selection-value-interactions.html: value dirty flag behavior after setRangeText on textarea not in body
 html/semantics/forms/textfieldselection/selection.html: test scrollLeft preservation for input
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: display_none selectionMode 'end'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: display_none selectionMode 'preserve'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: display_none selectionMode 'select'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: display_none selectionMode 'start'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: display_none selectionMode missing
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: display_none setRangeText fires a select event after select()
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: display_none setRangeText fires a select event when fully selected
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: display_none setRangeText with 3rd argument greater than 2nd argument throws an IndexSizeError exception
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: display_none setRangeText with only one argument replaces the value between selectionStart and selectionEnd, otherwise replaces the value between 2nd and 3rd arguments
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: input_not_in_doc selectionMode 'end'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: input_not_in_doc selectionMode 'preserve'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: input_not_in_doc selectionMode 'select'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: input_not_in_doc selectionMode 'start'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: input_not_in_doc selectionMode missing
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: input_not_in_doc setRangeText fires a select event after select()
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: input_not_in_doc setRangeText fires a select event when fully selected
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: input_not_in_doc setRangeText with 3rd argument greater than 2nd argument throws an IndexSizeError exception
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: input_not_in_doc setRangeText with only one argument replaces the value between selectionStart and selectionEnd, otherwise replaces the value between 2nd and 3rd arguments
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: password selectionMode 'end'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: password selectionMode 'preserve'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: password selectionMode 'select'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: password selectionMode 'start'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: password selectionMode missing
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: password setRangeText fires a select event after select()
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: password setRangeText fires a select event when fully selected
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: password setRangeText with 3rd argument greater than 2nd argument throws an IndexSizeError exception
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: password setRangeText with only one argument replaces the value between selectionStart and selectionEnd, otherwise replaces the value between 2nd and 3rd arguments
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: search selectionMode 'end'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: search selectionMode 'preserve'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: search selectionMode 'select'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: search selectionMode 'start'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: search selectionMode missing
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: search setRangeText fires a select event after select()
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: search setRangeText fires a select event when fully selected
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: search setRangeText with 3rd argument greater than 2nd argument throws an IndexSizeError exception
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: search setRangeText with only one argument replaces the value between selectionStart and selectionEnd, otherwise replaces the value between 2nd and 3rd arguments
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: tel selectionMode 'end'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: tel selectionMode 'preserve'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: tel selectionMode 'select'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: tel selectionMode 'start'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: tel selectionMode missing
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: tel setRangeText fires a select event after select()
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: tel setRangeText fires a select event when fully selected
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: tel setRangeText with 3rd argument greater than 2nd argument throws an IndexSizeError exception
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: tel setRangeText with only one argument replaces the value between selectionStart and selectionEnd, otherwise replaces the value between 2nd and 3rd arguments
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: text selectionMode 'end'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: text selectionMode 'preserve'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: text selectionMode 'select'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: text selectionMode 'start'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: text selectionMode missing
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: text setRangeText fires a select event after select()
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: text setRangeText fires a select event when fully selected
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: text setRangeText with 3rd argument greater than 2nd argument throws an IndexSizeError exception
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: text setRangeText with only one argument replaces the value between selectionStart and selectionEnd, otherwise replaces the value between 2nd and 3rd arguments
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: textarea selectionMode 'end'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: textarea selectionMode 'preserve'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: textarea selectionMode 'select'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: textarea selectionMode 'start'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: textarea selectionMode missing
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: textarea setRangeText fires a select event after select()
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: textarea setRangeText fires a select event when fully selected
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: textarea setRangeText with 3rd argument greater than 2nd argument throws an IndexSizeError exception
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: textarea setRangeText with only one argument replaces the value between selectionStart and selectionEnd, otherwise replaces the value between 2nd and 3rd arguments
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: url selectionMode 'end'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: url selectionMode 'preserve'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: url selectionMode 'select'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: url selectionMode 'start'
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: url selectionMode missing
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: url setRangeText fires a select event after select()
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: url setRangeText fires a select event when fully selected
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: url setRangeText with 3rd argument greater than 2nd argument throws an IndexSizeError exception
-html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html: url setRangeText with only one argument replaces the value between selectionStart and selectionEnd, otherwise replaces the value between 2nd and 3rd arguments
 html/semantics/forms/the-button-element/active-onblur.html: Buttons should clear :active when the user tabs away from them while holding spacebar.
 html/semantics/forms/the-button-element/button-activate-keyup-prevented.html
 html/semantics/forms/the-button-element/button-activate-keyup-prevented.html: Button activation submits on keyup, but not if keydown is defaultPrevented
@@ -1233,8 +845,6 @@ html/semantics/forms/the-input-element/email-value-idn.html: IDN domains in mult
 html/semantics/forms/the-input-element/email.html: When the multiple attribute is removed, the user agent must run the value sanitization algorithm
 html/semantics/forms/the-input-element/email.html: When the multiple attribute is set, the user agent must run the value sanitization algorithm
 html/semantics/forms/the-input-element/email.html: run the value sanitization algorithm after setting a new value
-html/semantics/forms/the-input-element/files.html: setting <input type=file>.files
-html/semantics/forms/the-input-element/files.html: setting <input type=file>.files from DataTransfer
 html/semantics/forms/the-input-element/hidden-charset-case-sensitive.html
 html/semantics/forms/the-input-element/hidden-charset-case-sensitive.html: keyword _charset_
 html/semantics/forms/the-input-element/image-click-form-data.html
@@ -1385,28 +995,6 @@ html/semantics/forms/the-input-element/selection-pointer.html: Selecting texts a
 html/semantics/forms/the-input-element/selection-pointer.html: Selecting texts across <input type=time> should not cancel selection
 html/semantics/forms/the-input-element/selection-pointer.html: Selecting texts across <input type=url> should not cancel selection
 html/semantics/forms/the-input-element/selection-pointer.html: Selecting texts across <input type=week> should not cancel selection
-html/semantics/forms/the-input-element/selection-weekmonth.html: input type month should not support variable-length selections
-html/semantics/forms/the-input-element/selection-weekmonth.html: input type week should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type button should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type checkbox should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type color should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type date should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type datetime-local should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type email should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type file should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type hidden should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type image should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type number should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type password should support all selection attributes and methods
-html/semantics/forms/the-input-element/selection.html: input type radio should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type range should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type reset should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type search should support all selection attributes and methods
-html/semantics/forms/the-input-element/selection.html: input type submit should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type tel should support all selection attributes and methods
-html/semantics/forms/the-input-element/selection.html: input type text should support all selection attributes and methods
-html/semantics/forms/the-input-element/selection.html: input type time should not support variable-length selections
-html/semantics/forms/the-input-element/selection.html: input type url should support all selection attributes and methods
 html/semantics/forms/the-input-element/show-picker-cross-origin-iframe.html
 html/semantics/forms/the-input-element/show-picker-cross-origin-iframe.html: Test showPicker() called from cross-origin iframe
 html/semantics/forms/the-input-element/show-picker-cross-origin-iframe.html: Test showPicker() called from cross-origin iframe 1

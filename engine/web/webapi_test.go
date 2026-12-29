@@ -44,6 +44,19 @@ eq(await thrown(() => fetch("nothing")), "TypeError")
 const a = new AbortController()
 const p = fetch("t", {signal: a.signal}); a.abort()
 eq(await thrown(() => p), "AbortError")
+const abortCtrl = new AbortController()
+const r2 = await fetch("t", {signal: abortCtrl.signal}); abortCtrl.abort()
+const order = []
+const bodyRead = r2.text().catch(e => order.push(e.name))
+Promise.resolve().then(() => order.push("next-microtask"))
+await bodyRead
+eq(order, ["AbortError", "next-microtask"])
+eq(await thrown(() => r2.text()), "TypeError")
+const abortAfterRead = new AbortController()
+const r3 = await fetch("t", {signal: abortAfterRead.signal})
+eq(await r3.text(), "hello")
+abortAfterRead.abort()
+eq(await thrown(() => r3.text()), "TypeError")
 const h = new Headers({"X-B": " 2 ", a: "1"}); h.append("x-b", "3")
 eq([...h], [["a", "1"], ["x-b", "2, 3"]])
 const q = new Request("t", {method: "post", body: new URLSearchParams("a=1 2"), headers: {Cookie: "no"}})
@@ -51,6 +64,9 @@ eq([q.method, q.headers.get("content-type"), q.headers.get("cookie"), await q.te
 const f = new FormData(); f.append("k", "v\n"); f.append("file", new Blob(["abc"], {type: "Text/X"}), "n.txt")
 const g = await new Response(f).formData()
 eq([g.get("k"), g.get("file").name, g.get("file").type, await g.get("file").text()], ["v\r\n", "n.txt", "text/x", "abc"])
+eq([...(await new Response(new FormData()).formData())], [])
+eq([...(await new Request("about:blank", {method: "POST", body: new FormData()}).formData())], [])
+eq(await thrown(() => new Response("", {headers: {"content-type": "multipart/form-data; boundary=x"}}).formData()), "TypeError")
 const u = URL.createObjectURL(new Blob(["blob!"]))
 eq(await (await fetch(u)).text(), "blob!")
 URL.revokeObjectURL(u)
@@ -63,6 +79,15 @@ eq(url, "data:application/octet-stream;base64,YWJjZA==true")
 eq(await thrown(() => Headers.prototype.get.call({}, "a")), "TypeError")
 eq(await thrown(() => Response.prototype.text.call({})), "TypeError")
 eq(navigator.sendBeacon("t", "x"), true)
+`)
+}
+
+func TestFetchOpaqueRedirectExposesRequestURL(t *testing.T) {
+	const target = "https://a.test/dir/redirect"
+	h := &host{opaqueRedirect: target}
+	runScript(t, h, `
+const r = await fetch("redirect", {redirect: "manual"})
+eq([r.type, r.status, r.url], ["opaqueredirect", 0, "https://a.test/dir/redirect"])
 `)
 }
 

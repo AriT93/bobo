@@ -27,6 +27,7 @@ type control struct {
 	modal         bool // of a dialog
 	start, end    uint32
 	direction     string
+	selectQueued  bool
 	custom        string // validity message
 	before        []*dom.Node
 	wasChecked    bool
@@ -434,15 +435,26 @@ func (n *node) textValue() string { return controlValue(n.n) }
 
 func (n *node) selectRange(start, end uint32, direction string) error {
 	size := uint32(dom.Units(n.textValue()))
+	start = min(start, size)
 	end = min(end, size)
-	start = min(start, end)
+	if end <= start {
+		start = end
+	}
 	if direction != "forward" && direction != "backward" {
 		direction = "none"
 	}
 	s := n.state()
-	if s.start != start || s.end != end || s.direction != direction {
+	oldStart, oldEnd, oldDirection := n.selection()
+	if oldStart != start || oldEnd != end || oldDirection != direction {
 		s.start, s.end, s.direction = start, end, direction
-		n.w.post(func() error { n.w.fire(n.n, "select", true, false); return nil })
+		if !s.selectQueued {
+			s.selectQueued = true
+			n.w.loop.Post(js.SourceUser, func() error {
+				s.selectQueued = false
+				n.w.fire(n.n, "select", true, false)
+				return nil
+			})
+		}
 	}
 	return nil
 }
@@ -503,6 +515,66 @@ func (n *node) SetSelectionRange(start, end uint32, d idl.Optional[string]) erro
 	}
 	return n.selectRange(start, end, d.Value)
 }
+
+func (n *node) SetRangeText(replacement string, start, end idl.Optional[uint32], mode api.SelectionMode) error {
+	if !n.selectable() {
+		return ex(dom.InvalidStateError)
+	}
+	if start.Set && !end.Set {
+		return js.TypeErrorf("setRangeText requires end when start is provided")
+	}
+	value := n.textValue()
+	oldStart, oldEnd, direction := n.selection()
+	from, to := oldStart, oldEnd
+	if start.Set {
+		from = start.Value
+	}
+	if end.Set {
+		to = end.Value
+	}
+	size := uint32(dom.Units(value))
+	if from > to {
+		return ex(dom.IndexSizeError)
+	}
+	from, to = min(from, size), min(to, size)
+	replacementSize := uint32(dom.Units(replacement))
+	nextStart, nextEnd := oldStart, oldEnd
+	switch mode {
+	case "select":
+		nextStart, nextEnd = from, from+replacementSize
+	case "start":
+		nextStart, nextEnd, direction = from, from, "none"
+	case "end":
+		nextStart, nextEnd, direction = from+replacementSize, from+replacementSize, "none"
+	case "preserve":
+		delta := int64(replacementSize) - int64(to-from)
+		adjustStart := func(offset uint32) uint32 {
+			if offset > to {
+				return uint32(int64(offset) + delta)
+			}
+			if offset > from {
+				return from
+			}
+			return offset
+		}
+		adjustEnd := func(offset uint32) uint32 {
+			if offset > to {
+				return uint32(int64(offset) + delta)
+			}
+			if offset > from {
+				return from + replacementSize
+			}
+			return offset
+		}
+		nextStart, nextEnd = adjustStart(oldStart), adjustEnd(oldEnd)
+	}
+	nextValue := dom.SliceData(value, 0, int(from)) + replacement + dom.SliceData(value, int(to), int(size))
+	if err := n.SetValue(nextValue); err != nil {
+		return err
+	}
+	return n.selectRange(nextStart, nextEnd, direction)
+}
+
 func (n *node) Select() error {
 	if n.selectable() {
 		return n.selectRange(0, math.MaxUint32, "none")

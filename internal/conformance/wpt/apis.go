@@ -87,10 +87,10 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 	if origin != "" {
 		in.Set("Origin", origin)
 	}
-	if r.Body != nil {
+	method := orElse(r.Method, "GET")
+	if len(r.Body) > 0 || method == "POST" || method == "PUT" {
 		in.Set("Content-Length", strconv.Itoa(len(r.Body)))
 	}
-	method := orElse(r.Method, "GET")
 	pause := func(name string) {
 		ms, _ := strconv.ParseFloat(q.Get(name), 64)
 		time.Sleep(time.Duration(min(ms, 3000) * float64(time.Millisecond)))
@@ -100,6 +100,10 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 		a.set("access-control-allow-credentials", "true")
 	}
 	switch path.Base(u.Path) {
+	case "parse-headers.py":
+		if q.Has("my-custom-header") {
+			a.set("my-custom-header", q.Get("my-custom-header"))
+		}
 	case "content.py":
 		a.set("content-type", "text/plain")
 		if v := q.Get("response_charset_label"); v != "" {
@@ -122,6 +126,9 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 	case "method.py":
 		if q.Has("cors") {
 			allow("*")
+			a.set("access-control-allow-methods", "GET, POST, PUT, FOO")
+			a.set("access-control-allow-headers", "x-test, x-foo")
+			a.set("access-control-expose-headers", "x-request-method")
 		}
 		a.set("x-request-method", method)
 		for _, name := range []string{"Content-Type", "Content-Length", "Content-Encoding", "Content-Language", "Content-Location"} {
@@ -142,10 +149,26 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 		}
 	case "inspect-headers.py":
 		a.set("content-type", "text/plain")
+		checkedHeaders := strings.Split(q.Get("headers"), "|")
 		if q.Has("cors") {
 			allow(orElse(in.Get("Origin"), "*"))
+			a.set("access-control-allow-methods", "GET, POST, HEAD")
+			exposed := make([]string, 0, len(checkedHeaders))
+			for _, header := range checkedHeaders {
+				exposed = append(exposed, "x-request-"+header)
+			}
+			a.set("access-control-expose-headers", strings.Join(exposed, ", "))
+			if q.Has("allow_headers") {
+				a.set("access-control-allow-headers", q.Get("allow_headers"))
+			} else {
+				names := make([]string, 0, len(in))
+				for name := range in {
+					names = append(names, strings.ToLower(name))
+				}
+				a.set("access-control-allow-headers", strings.Join(names, ", "))
+			}
 		}
-		for name := range strings.SplitSeq(q.Get("headers"), "|") {
+		for _, name := range checkedHeaders {
 			if v := in.Values(name); len(v) > 0 {
 				a.set("x-request-"+name, strings.Join(v, ", "))
 			}
@@ -163,18 +186,65 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 			}
 		}
 	case "redirect.py":
-		allow(orElse(in.Get("Origin"), "*"))
-		a.status, _ = strconv.Atoi(orElse(orElse(q.Get("redirect_status"), q.Get("code")), "302"))
-		if q.Has("followed") {
-			a.status, a.body = 200, []byte("MAGIC HAPPENED")
-			break
+		if strings.HasPrefix(u.Path, "/common/") {
+			a.status = http.StatusFound
+			if status, err := strconv.Atoi(q.Get("status")); q.Has("status") && err == nil {
+				a.status = status
+			}
+			a.set("location", q.Get("location"))
+			if q.Has("enable-cors") && origin != "" {
+				a.set("content-type", "text/plain")
+				a.set("access-control-allow-origin", origin)
+				a.set("access-control-allow-credentials", "true")
+			}
+			return a, nil
 		}
-		location := q.Get("location")
-		if !q.Has("location") && strings.HasPrefix(u.Path, "/xhr/") {
-			location = u.Path + "?followed"
+		return h.redirect(u, r, in)
+	case "redirect-empty-location.py":
+		a.status, _ = strconv.Atoi(orElse(q.Get("status"), "302"))
+		a.set("location", "")
+	case "clean-stash.py":
+		if h.takeTokenStash(q.Get("token")) {
+			a.body = []byte("1")
+		} else {
+			a.body = []byte("0")
 		}
-		if location != "" {
-			a.set("location", location)
+	case "preflight.py":
+		return h.preflight(u, in)
+	case "cache.py":
+		if strings.Contains(u.Path, "/request/resources/") {
+			return nil, errors.New("request cache requires an HTTP cache")
+		}
+		if in.Get("If-None-Match") == `"123abc"` {
+			a.status, a.text = http.StatusNotModified, "Not Modified"
+			a.set("x-http-status", "304")
+		} else {
+			a.set("etag", `"123abc"`)
+			a.set("content-type", "text/plain")
+			a.body = []byte("lorem ipsum dolor sit amet")
+		}
+	case "authentication.py":
+		return authentication(u, in)
+	case "dump-authorization-header.py":
+		return dumpAuthorization(in)
+	case "stash-put.py":
+		if r.Method == "OPTIONS" {
+			allow("*")
+			a.set("access-control-allow-methods", "*")
+			a.set("access-control-allow-headers", "*")
+		} else {
+			allow("*")
+			if q.Get("disallow_cross_origin") == "" || q.Get("frame_origin") == u.Scheme+"://"+u.Host {
+				h.putStash(u.Path, q.Get("key"), q.Get("value"))
+			}
+		}
+		a.body = []byte("done")
+	case "stash-take.py":
+		allow("*")
+		if value, ok := h.takeStashValue(u.Path, q.Get("key")); ok {
+			a.body = []byte(strconv.Quote(value))
+		} else {
+			a.body = []byte("null")
 		}
 	case "delay.py":
 		pause("ms")

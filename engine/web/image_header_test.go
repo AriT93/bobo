@@ -13,6 +13,10 @@ import (
 )
 
 func TestImageHeader(t *testing.T) {
+	comments := strings.Repeat("/*x*/", 200_000)
+	if got := stripCSSComments("auto" + comments); got != "auto" {
+		t.Fatalf("strip comments from large sizes value: %q", got[:min(len(got), 40)])
+	}
 	for _, encode := range []func(io.Writer, stdimage.Image) error{png.Encode, func(w io.Writer, i stdimage.Image) error { return jpeg.Encode(w, i, nil) }, func(w io.Writer, i stdimage.Image) error { return gif.Encode(w, i, nil) }} {
 		var b bytes.Buffer
 		if err := encode(&b, stdimage.NewRGBA(stdimage.Rect(0, 0, 12, 7))); err != nil {
@@ -22,15 +26,48 @@ func TestImageHeader(t *testing.T) {
 			t.Fatal(x, y)
 		}
 	}
-	for _, s := range []string{`<svg width="12px" height="7"/>`, `<svg viewBox="0 0 12 7"/>`, `<svg height="7" viewBox="0,0,24,14"/>`} {
-		if x, y := imageHeader([]byte(s), "image/svg+xml"); x != 12 || y != 7 {
-			t.Fatal(x, y)
+	for _, tc := range []struct {
+		s      string
+		width  int
+		height int
+	}{
+		{`<svg width="12px" height="7"/>`, 12, 7},
+		{`<svg width="1in" height="2.54cm"/>`, 96, 96},
+		{`<svg width="25.4mm" height="101.6Q"/>`, 96, 96},
+		{`<svg width="72pt" height="6pc"/>`, 96, 96},
+		{`<svg width="1e2PX" height="1E2px"/>`, 100, 100},
+		{`<svg viewBox="0 0 12 7"/>`, 257, 150},
+		{`<svg height="7" viewBox="0,0,24,14"/>`, 12, 7},
+		{`<svg width="0" height="50" viewBox="0 0 600 200"/>`, 0, 50},
+		{`<svg width="0" viewBox="0 0 600 200"/>`, 0, 0},
+	} {
+		if x, y := imageHeader([]byte(tc.s), "image/svg+xml"); x != tc.width || y != tc.height {
+			t.Fatalf("%q: %d %d", tc.s, x, y)
 		}
 	}
-	for _, s := range []string{`<svg width="99999999"/>`, `<svg>`, `<!DOCTYPE svg [<!ENTITY a "abc">]><svg>&a;</svg>`, "<svg>" + strings.Repeat("<g>", 100) + strings.Repeat("</g>", 100) + "</svg>", "GIF89a", "\x89PNG\r\n\x1a\n\xff\xff\xff\xffIHDR", "RIFF\xff\xff\xff\xffWEBPVP8L\xff\xff\xff\xff12345"} {
+	for _, s := range []string{`<svg>`, `<!DOCTYPE svg [<!ENTITY a "abc">]><svg>&a;</svg>`, "<svg>" + strings.Repeat("<g>", 100) + strings.Repeat("</g>", 100) + "</svg>", "GIF89a", "\x89PNG\r\n\x1a\n\xff\xff\xff\xffIHDR", "RIFF\xff\xff\xff\xffWEBPVP8L\xff\xff\xff\xff12345"} {
 		if x, y := imageHeader([]byte(s), "image/svg+xml"); x != 0 || y != 0 {
 			t.Fatal(x, y)
 		}
+	}
+	for _, s := range []string{`10em`, `10rem`, `10ex`, `10vw`} {
+		if _, ok := svgIntrinsicLength(s); ok {
+			t.Fatal("accepted non-intrinsic SVG length", s)
+		}
+	}
+	for _, s := range []string{`1em`, `0x10`, `inf`, `nan`} {
+		if _, ok := svgIntrinsicLength(s); ok {
+			t.Fatal("accepted malformed or non-intrinsic SVG length", s)
+		}
+	}
+	if got, ok := svgIntrinsicLength(`1e2px`); !ok || got != 100 {
+		t.Fatal("exponent SVG length", got, ok)
+	}
+	if _, ok := svgIntrinsicLength(strings.Repeat("1", 1<<20)); ok {
+		t.Fatal("accepted oversized SVG length")
+	}
+	if x, y := imageHeader([]byte(`<svg width="99999999"/>`), "image/svg+xml"); x != 0 || y != 0 {
+		t.Fatal("accepted oversized SVG intrinsic dimension", x, y)
 	}
 	bmp := make([]byte, 64)
 	copy(bmp, "BM")

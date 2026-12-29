@@ -2,6 +2,7 @@ package html
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -194,13 +195,14 @@ func TestLinear(t *testing.T) {
 	for name, input := range cases {
 		measure := func(n int) time.Duration {
 			data := []byte(input(n))
+			runtime.GC() // of the garbage of the case before
 			best := time.Hour
 			for i := 0; i < 3 && (i == 0 || best < time.Second); i++ {
-				start := time.Now()
+				start := cpuTime()
 				if _, err := parseChunks(data, 1<<15); err != nil {
 					t.Fatalf("%s: %v", name, err)
 				}
-				best = min(best, time.Since(start))
+				best = min(best, cpuTime()-start)
 			}
 			return best
 		}

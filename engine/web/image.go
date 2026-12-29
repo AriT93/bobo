@@ -16,12 +16,18 @@ import (
 
 // image is the state of an img element.
 type image struct {
-	url           string
-	width, height uint32
-	pending       bool
-	decodes       []*idl.Promise[idl.Undefined]
-	done          bool // load or error was fired
-	broken        bool
+	url            string
+	width, height  uint32
+	density        float64
+	mode           string
+	credentials    string
+	referrerPolicy string
+	lastAutoSize   float64
+	hasAutoSize    bool
+	pending        bool
+	decodes        []*idl.Promise[idl.Undefined]
+	done           bool // load or error was fired
+	broken         bool
 }
 
 // imageSource is the address of a blocked image. Without src it is the first of srcset.
@@ -36,15 +42,62 @@ func imageSource(n *dom.Node) string {
 	return strings.TrimRight(v, ",")
 }
 
+func sameImageRequest(n *dom.Node, im *image) bool {
+	crossOrigin := imageAttribute(n, "crossorigin")
+	mode, credentials := "no-cors", "include"
+	if state := crossOriginState(crossOrigin); state != "no-cors" {
+		mode, credentials = "cors", "same-origin"
+		if state == "use-credentials" {
+			credentials = "include"
+		}
+	}
+	return im.mode == mode && im.credentials == credentials && im.referrerPolicy == referrerPolicyState(imageAttribute(n, "referrerpolicy"))
+}
+
+func imageAttribute(n *dom.Node, name string) *string {
+	value, ok := n.GetAttributeNS("", name)
+	if !ok {
+		return nil
+	}
+	return &value
+}
+
 // loadImage is "update the image data".
 func (w *Window) loadImage(n *dom.Node) {
+	w.loadImageWithReason(n, imageUpdateLifecycle)
+}
+
+func (w *Window) loadImageForMutation(n *dom.Node) {
+	w.loadImageWithReason(n, imageUpdateMutation)
+}
+
+func (w *Window) loadImageForEnvironment(n *dom.Node) {
+	w.loadImageWithReason(n, imageUpdateEnvironment)
+}
+
+type imageUpdateReason uint8
+
+const (
+	imageUpdateLifecycle imageUpdateReason = iota
+	imageUpdateMutation
+	imageUpdateEnvironment
+)
+
+func (w *Window) loadImageWithReason(n *dom.Node, reason imageUpdateReason) {
 	if n.Document() != w.doc.n {
 		return
 	}
 	o := w.obj(n).(*node)
 	if w.page.opt.AllowHeavyResources {
-		w.updateImage(o)
+		w.updateImage(o, reason)
 		return
+	}
+	if reason != imageUpdateMutation && o.image != nil && o.image.done && !o.image.broken && o.image.url != "" {
+		if c := selectImage(n, w.view().Environment()); c.src != "" {
+			if u, err := w.resolve(n.Document(), c.src); err == nil && u.Href() == o.image.url {
+				return
+			}
+		}
 	}
 	src := imageSource(n)
 	if src == "" && !n.HasAttributeNS("", "src") {

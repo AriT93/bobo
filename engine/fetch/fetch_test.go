@@ -148,7 +148,7 @@ func TestRedirects(t *testing.T) {
 	}
 	r.Redirect = Manual
 	res, body = read(t, c, r)
-	if res.Type != OpaqueRedirect || body != "" || res.Status != 0 || res.URL != nil {
+	if res.Type != OpaqueRedirect || body != "" || res.Status != 0 || res.URL.Href() != s.URL+"/other" {
 		t.Fatal("manual")
 	}
 	r.Redirect = RedirectError
@@ -157,6 +157,71 @@ func TestRedirects(t *testing.T) {
 	reject(t, c, Request{URL: parse(t, s.URL+"/loop")}, ErrRedirect)
 	if calls.Load() != 21 {
 		t.Fatal(calls.Load())
+	}
+}
+
+func TestRedirectModesForNoCORS(t *testing.T) {
+	s := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/start" {
+			http.Redirect(w, r, "/end", http.StatusFound)
+			return
+		}
+		io.WriteString(w, "end")
+	})
+	c := New(Config{LocalAccess: []string{s.URL}})
+	start := s.URL + "/start"
+	res, body := read(t, c, Request{URL: parse(t, start), Origin: s.URL, Mode: NoCORS, Redirect: Manual})
+	if res.Type != OpaqueRedirect || res.Status != 0 || res.URL.Href() != start || body != "" {
+		t.Fatalf("same-origin no-cors manual response = %#v, %q", res, body)
+	}
+	reject(t, c, Request{URL: parse(t, "http://other.example.test/start"), Origin: s.URL, Mode: NoCORS, Redirect: Manual}, ErrRequest)
+}
+
+func TestRejectsNullInResponseHeader(t *testing.T) {
+	s := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		conn, buf, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		_, _ = io.WriteString(buf, "HTTP/1.1 200 OK\r\nX-Invalid: x\x00x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+		_ = buf.Flush()
+	})
+	reject(t, New(Config{LocalAccess: []string{s.URL}}), Request{URL: parse(t, s.URL)}, ErrNetwork)
+}
+
+func TestRedirectReferrerPolicyCannotIncreaseDisclosure(t *testing.T) {
+	var got []string
+	s := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/start" {
+			w.Header().Set("Location", "/end")
+			w.Header().Set("Referrer-Policy", "unsafe-url")
+			w.WriteHeader(http.StatusFound)
+			return
+		}
+		got = append(got, r.Header.Get("Referer"))
+	})
+	c := New(Config{LocalAccess: []string{s.URL}})
+	want := make([]string, 0, 2)
+	for _, test := range []struct {
+		policy ReferrerPolicy
+		want   string
+	}{
+		{"no-referrer", ""},
+		{"origin", strings.TrimSuffix(s.URL, "/") + "/"},
+	} {
+		_, _ = read(t, c, Request{URL: parse(t, s.URL+"/start"), Origin: s.URL,
+			Referrer: parse(t, s.URL+"/source?q=private"), ReferrerPolicy: test.policy})
+		want = append(want, test.want)
+	}
+	if len(got) != len(want) {
+		t.Fatalf("redirect referrers: %#v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("redirect referrer %d: got %q, want %q", i, got[i], want[i])
+		}
 	}
 }
 

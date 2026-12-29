@@ -193,7 +193,7 @@
 	}
 	const revokeObjectURL = url => { urls.delete(`${url}`.split("#")[0]) }
 
-	const lists = new WeakMap
+ const lists = new WeakMap, listIndices = new WeakMap
  class FileList {
  constructor() { throw new TypeError("Illegal constructor") }
  get length() { return of(lists,this).length }
@@ -203,10 +203,142 @@
  const list = values => {
  const result = Object.create(FileList.prototype)
  lists.set(result, values)
- for (let i=0;i<values.length;i++) Object.defineProperty(result,i,{value:values[i],enumerable:true})
+ listIndices.set(result, [])
+ syncList(result)
  return result
  }
+ const syncList = result => {
+ const indices = listIndices.get(result), values = lists.get(result)
+ for (const i of indices) delete result[i]
+ indices.length = 0
+ for (let i=0;i<values.length;i++) {
+ Object.defineProperty(result,i,{value:values[i],enumerable:true,configurable:true})
+ indices.push(i)
+ }
+ }
  P.finish(FileList)
+	const transfers = new WeakMap, itemLists = new WeakMap, itemStates = new WeakMap
+	const invalidateTypes = state => { state.types = undefined }
+	const item = entry => {
+		const result = Object.create(DataTransferItem.prototype)
+		itemStates.set(result, entry)
+		entry.item = result
+		return result
+	}
+	const syncItems = state => {
+		for (const i of state.itemIndices) delete state.items[i]
+		state.itemIndices.length = 0
+		for (let i = 0; i < state.entries.length; i++) {
+			Object.defineProperty(state.items, i, {value: state.entries[i].item, enumerable: true, configurable: true})
+			state.itemIndices.push(i)
+		}
+		const values = state.entries.filter(entry => entry.kind === "file").map(entry => entry.file)
+		const current = lists.get(state.fileList)
+		current.splice(0, current.length, ...values)
+		syncList(state.fileList)
+		invalidateTypes(state)
+	}
+	class DataTransferItemList {
+		constructor() { throw new TypeError("Illegal constructor") }
+		get length() { return of(itemLists, this).entries.length }
+		add(value, type) {
+			const state = of(itemLists, this)
+			if (files.has(value)) {
+				const entry = {kind: "file", file: value, type: of(blobs, value).type}
+				const result = item(entry)
+				state.entries.push(entry)
+				syncItems(state)
+				return result
+			}
+			if (typeof value !== "string") throw new TypeError("parameter is not a File or string")
+			if (type === undefined) throw new TypeError("add(string, type) requires a type")
+			const format = normalizeFormat(type)
+			if (state.entries.some(entry => entry.kind === "string" && entry.type === format))
+				throw new DOMException("the format is already present", "NotSupportedError")
+			const entry = {kind: "string", data: value, type: format}
+			const result = item(entry)
+			state.entries.push(entry)
+			syncItems(state)
+			return result
+		}
+		remove(i) {
+			const state = of(itemLists, this), index = i >>> 0
+			if (index >= state.entries.length) return
+			state.entries.splice(index, 1)
+			syncItems(state)
+		}
+		clear() {
+			const state = of(itemLists, this)
+			if (state.entries.length) state.entries.length = 0, syncItems(state)
+		}
+		*[Symbol.iterator]() { yield* of(itemLists, this).entries.map(entry => entry.item) }
+	}
+	class DataTransferItem {
+		constructor() { throw new TypeError("Illegal constructor") }
+		get kind() { return of(itemStates, this).kind }
+		get type() { return of(itemStates, this).type }
+		getAsFile() { const entry = of(itemStates, this); return entry.kind === "file" ? entry.file : null }
+		getAsString(callback) {
+			const entry = of(itemStates, this)
+			if (typeof callback !== "function") throw new TypeError("callback is not callable")
+			if (entry.kind === "string") n.post(() => callback(entry.data))
+		}
+	}
+	const normalizeFormat = format => {
+		format = `${format}`.toLowerCase()
+		return format === "text" ? "text/plain" : format === "url" ? "text/uri-list" : format
+	}
+	const refreshTypes = state => {
+		if (state.types === undefined) {
+			const types = []
+			for (const entry of state.entries) {
+				if (entry.kind === "string" && !types.includes(entry.type)) types.push(entry.type)
+			}
+			if (state.entries.some(entry => entry.kind === "file")) types.push("Files")
+			state.types = Object.freeze(types)
+		}
+		return state.types
+	}
+	const removeStringItems = (state, type) => {
+		const next = state.entries.filter(entry => entry.kind !== "string" || type !== undefined && entry.type !== type)
+		if (next.length !== state.entries.length) state.entries = next, syncItems(state)
+	}
+	P.finish(DataTransferItem), P.finish(DataTransferItemList)
+	class DataTransfer {
+		constructor() {
+			const state = {entries: [], types: undefined, effectAllowed: "none", dropEffect: "none", itemIndices: []}
+			state.fileList = list([])
+			state.items = Object.create(DataTransferItemList.prototype)
+			itemLists.set(state.items, state)
+			transfers.set(this, state)
+		}
+		get files() { return of(transfers, this).fileList }
+		get items() { return of(transfers, this).items }
+		get dropEffect() { return of(transfers, this).dropEffect }
+		set dropEffect(value) { if (["none", "copy", "link", "move"].includes(value)) of(transfers, this).dropEffect = value }
+		get effectAllowed() { return of(transfers, this).effectAllowed }
+		set effectAllowed(value) { if (["none", "copy", "copyLink", "copyMove", "link", "linkMove", "move", "all", "uninitialized"].includes(value)) of(transfers, this).effectAllowed = value }
+		get types() { return refreshTypes(of(transfers, this)) }
+		clearData(format) { const state = of(transfers, this); removeStringItems(state, format === undefined ? undefined : normalizeFormat(format)) }
+		getData(format) {
+			const requested = `${format}`.toLowerCase(), type = normalizeFormat(requested)
+			const entry = of(transfers, this).entries.find(entry => entry.kind === "string" && entry.type === type)
+			if (!entry) return ""
+			if (requested !== "url") return entry.data
+			return entry.data.split(/\r\n|\r|\n/).find(line => line && !line.startsWith("#")) ?? ""
+		}
+		setData(format, data) {
+			const state = of(transfers, this), type = normalizeFormat(format), value = `${data}`
+			const index = state.entries.findIndex(entry => entry.kind === "string" && entry.type === type)
+			if (index !== -1) state.entries.splice(index, 1)
+			const added = {kind: "string", data: value, type}
+			item(added)
+			state.entries.push(added)
+			syncItems(state)
+		}
+		setDragImage() {}
+	}
+	P.finish(DataTransfer)
  class FileReaderSync {
 		readAsArrayBuffer(b) { return of(blobs, b).bytes.slice().buffer }
 		readAsText(b, label = "utf-8") {
@@ -223,8 +355,8 @@
 	P.finish(FileReaderSync)
 	P.finish(Blob), P.finish(File), P.finish(FileReader), P.finish(ProgressEvent)
 	return {
-		globals: {Blob, FileReaderSync, FileList, File, FileReader, ProgressEvent, createObjectURL, revokeObjectURL},
-		make, file, list, concat, copy, progress,
+		globals: {Blob, FileReaderSync, FileList, File, FileReader, ProgressEvent, DataTransfer, DataTransferItem, DataTransferItemList, createObjectURL, revokeObjectURL},
+		make, file, list, listValues: v => of(lists, v).slice(), concat, copy, progress,
 		is: v => blobs.has(v),
 		isFile: v => files.has(v),
 		bytes: v => of(blobs, v).bytes,

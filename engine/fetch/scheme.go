@@ -135,3 +135,8 @@ func parseData(raw string, limit int64) ([]byte, string, error) {
 	}
 	return data, meta, nil
 }
+
+// ParseDataURL decodes a data URL using the same rules and limit as fetch.
+func ParseDataURL(raw string, limit int64) ([]byte, string, error) {
+	return parseData(raw, limit)
+}

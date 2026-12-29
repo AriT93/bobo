@@ -550,9 +550,12 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 func (n *Node) added(nodes []*Node) {
 	n.slotsAfter(nodes)
 	connect(n, nodes, true)
-	if n.DataAtom == atom.Script && len(nodes) > 0 {
-		if f := n.hooks().Children; f != nil {
-			f(n)
+	if n.hooks().Children != nil {
+		f := n.hooks().Children
+		for _, child := range nodes {
+			if n.DataAtom == atom.Script || n.DataAtom == atom.Picture && (child.Is(atom.Source) || child.Is(atom.Img)) {
+				f(n, child, true)
+			}
 		}
 	}
 }
@@ -572,6 +575,10 @@ func (n *Node) RemoveChild(c *Node) error {
 	return nil
 }
 func (n *Node) unlink(c *Node) {
+	var childrenRemoved func()
+	if n.DataAtom == atom.Picture && (c.Is(atom.Source) || c.Is(atom.Img)) && n.hooks().Children != nil {
+		childrenRemoved = n.hooks().Children(n, c, false)
+	}
 	n.removing(c)
 	n.slotsBefore([]*Node{c}, true)
 	prev, next := c.PrevSibling, c.NextSibling
@@ -596,6 +603,9 @@ func (n *Node) unlink(c *Node) {
 	c.PrevSibling = nil
 	n.invalidate(Change{Kind: Removed, Child: c, Next: next})
 	connect(n, []*Node{c}, false)
+	if childrenRemoved != nil {
+		childrenRemoved()
+	}
 }
 func (n *Node) AdoptNode(c *Node) error {
 	if c.Type == DocumentNode {

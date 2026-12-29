@@ -50,6 +50,121 @@ func TestImageLoads(t *testing.T) {
 	}
 }
 
+func TestImageSameSourceMutationFiresLoad(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t)}}
+	p := open(t, h, `<img id=i src="a" onload="log('load')">`, o).settle()
+	if got := h.take(); got != "load" {
+		t.Fatalf("initial load event: %q", got)
+	}
+	p.eval(`i.src=i.src`)
+	p.settle()
+	if got := h.take(); got != "load" {
+		t.Fatalf("same-source mutation should fire load, got %q", got)
+	}
+	p.eval(`i.src=i.src`)
+	p.settle()
+	if got := h.take(); got != "load" {
+		t.Fatalf("cached same-source mutation should fire load, got %q", got)
+	}
+	h.mu.Lock()
+	tasks := len(h.asks)
+	h.mu.Unlock()
+	if tasks != 1 {
+		t.Fatalf("same cached URL fetched %d times, want 1", tasks)
+	}
+}
+
+func TestImageCrossOriginMutationRefetches(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t)}}
+	p := open(t, h, `<img id=i src="a">`, o).settle()
+	p.eval(`i.crossOrigin="anonymous"`)
+	p.settle()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.asks) != 2 {
+		t.Fatalf("crossorigin mutation made %d requests, want 2", len(h.asks))
+	}
+	if h.asks[1].URL != imageBase+"a" || h.asks[1].Mode != "cors" || h.asks[1].Credentials != "same-origin" {
+		t.Fatalf("second request after crossorigin change: %+v", h.asks[1])
+	}
+}
+
+func TestRemovingPictureSourceSelectsRemainingFallback(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t), imageBase + "b": imageFile(t)}}
+	p := open(t, h, `<picture><source id=s srcset="a 1x"><img id=i src="b"></picture>`, o).settle()
+	if got := p.eval(`i.currentSrc`); got != imageBase+"a" {
+		t.Fatalf("initial picture choice: %q", got)
+	}
+	p.eval(`s.remove()`)
+	p.settle()
+	if got := p.eval(`i.currentSrc`); got != imageBase+"b" {
+		t.Fatalf("choice after removing source: %q", got)
+	}
+}
+
+func TestImageResizeSameChoiceDoesNotFireLoad(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t), imageBase + "b": imageFile(t)}}
+	p := open(t, h, `<img id=i srcset="a 1x, b 2x" onload="log('load')">`, o).settle()
+	if got := h.take(); got != "load" {
+		t.Fatalf("initial load event: %q", got)
+	}
+	p.SetViewport(800, 600)
+	p.settle()
+	if got := h.take(); got != "" {
+		t.Fatalf("resize retaining the selected image fired events: %q", got)
+	}
+}
+
+func TestImageSVGDefaultDimensionsAreNotDensityCorrected(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{
+		imageBase + "default.svg": `<svg xmlns="http://www.w3.org/2000/svg"></svg>`,
+		imageBase + "width.svg":   `<svg xmlns="http://www.w3.org/2000/svg" width="60"></svg>`,
+		imageBase + "viewbox.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200"></svg>`,
+		imageBase + "raster.png":  imageFile(t),
+	}}
+	p := open(t, h, `<img id=a srcset="default.svg 2x"><img id=b srcset="width.svg 2x"><img id=c srcset="viewbox.svg 2x"><img id=d srcset="raster.png 2x"><img id=e src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='400%' height='10%'></svg>">`, o).settle()
+	if got := p.eval(`[a.naturalWidth,a.naturalHeight,b.naturalWidth,b.naturalHeight,c.naturalWidth,c.naturalHeight,d.naturalWidth,d.naturalHeight,e.complete,e.naturalWidth,e.naturalHeight].join()`); got != "300,150,30,150,300,100,60,30,true,300,150" {
+		t.Fatalf("density-corrected intrinsic image dimensions: %s", got)
+	}
+}
+
+func TestImageSizesAutoLazyUsesRenderedWidth(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{
+		imageBase + "a": imageFile(t),
+		imageBase + "b": imageFile(t),
+	}}
+	p := open(t, h, `<img id=i loading="lazy" sizes="auto" style="width:10px;height:10px" srcset="a 50w,b 51w">`, o).settle()
+	if got := p.eval(`i.currentSrc`); got != imageBase+"a" {
+		t.Fatalf("lazy sizes=auto should use the rendered 10px width: %s", got)
+	}
+}
+
+func TestImageSizesAutoUsesContentBoxWidth(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{
+		imageBase + "a": imageFile(t),
+		imageBase + "b": imageFile(t),
+	}}
+	p := open(t, h, `<img id=content loading=lazy sizes=auto style="width:100px;height:10px;padding:10px;border:10px solid;box-sizing:content-box" srcset="a 120w,b 130w">
+		<img id=border loading=lazy sizes=auto style="width:100px;height:10px;padding:10px;border:10px solid;box-sizing:border-box" srcset="a 90w,b 100w">`, o).settle()
+	if got := p.eval(`[content.currentSrc,border.currentSrc].join()`); got != imageBase+"a,"+imageBase+"a" {
+		t.Fatalf("sizes=auto should use content-box widths, not border boxes: %s", got)
+	}
+}
+
 func TestEmptyImageError(t *testing.T) {
 	h := &host{}
 	o := laidOut

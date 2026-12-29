@@ -386,6 +386,7 @@ var toNullableHTMLDataListElement bind.To[api.HTMLDataListElement]
 var toNullableNodeList bind.To[api.NodeList]
 var toNullableUnsignedLong bind.To[*uint32]
 var fromNullableUnsignedLong bind.From[*uint32]
+var fromSelectionMode bind.From[api.SelectionMode]
 var toHTMLOptionsCollection bind.To[api.HTMLOptionsCollection]
 var toHTMLOptionElement bind.To[api.HTMLOptionElement]
 var toNullableHTMLOptionElement bind.To[api.HTMLOptionElement]
@@ -2149,6 +2150,7 @@ func init() {
 	toNullableNodeList = bind.ToNullable(toNodeList)
 	toNullableUnsignedLong = bind.ToNullablePtr(toUnsignedLong)
 	fromNullableUnsignedLong = bind.NullablePtr(fromUnsignedLong)
+	fromSelectionMode = bind.Enum("SelectionMode", api.SelectionModeSelect, api.SelectionModeStart, api.SelectionModeEnd, api.SelectionModePreserve)
 	toHTMLOptionsCollection = bind.ToInterface[api.HTMLOptionsCollection](Classes)
 	toHTMLOptionElement = bind.ToInterface[api.HTMLOptionElement](Classes)
 	toNullableHTMLOptionElement = bind.ToNullable(toHTMLOptionElement)
@@ -6957,7 +6959,13 @@ func init() {
 			}
 			return js.Value{}, self.SetValueAsDate(v)
 		})},
-		{Name: "files", Get: bind.Method(classHTMLInputElement, "files", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) { return toAny(c, self.Files()) })},
+		{Name: "files", Get: bind.Method(classHTMLInputElement, "files", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) { return toAny(c, self.Files()) }), Set: bind.Method(classHTMLInputElement, "files", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) {
+			v, err := bind.Arg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetFiles(v)
+		})},
 		bind.Reflect(classHTMLInputElement, "popoverTargetAction", bind.CEReactions, bind.Reflected{Attr: "popovertargetaction", Kind: bind.ReflectEnum, Values: []string{"toggle", "show", "hide"}, Missing: "toggle", Invalid: "toggle"}),
 		{Name: "stepUp", Length: 0, Call: bind.Method(classHTMLInputElement, "stepUp", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) {
 			a0, err := bind.DefArg[int32](c, 0, fromLong, 1)
@@ -6996,6 +7004,25 @@ func init() {
 		})},
 		{Name: "select", Length: 0, Call: bind.Method(classHTMLInputElement, "select", 0, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) {
 			return js.Value{}, self.Select()
+		})},
+		{Name: "setRangeText", Length: 1, Call: bind.Method(classHTMLInputElement, "setRangeText", 1, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a2, err := bind.OptArg(c, 2, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a3, err := bind.DefArg[api.SelectionMode](c, 3, fromSelectionMode, "preserve")
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetRangeText(a0, a1, a2, a3)
 		})},
 		{Name: "setSelectionRange", Length: 2, Call: bind.Method(classHTMLInputElement, "setSelectionRange", 2, 0, func(c *bind.Ctx, self api.HTMLInputElement) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, fromUnsignedLong)
@@ -7443,6 +7470,25 @@ func init() {
 		})},
 		{Name: "select", Length: 0, Call: bind.Method(classHTMLTextAreaElement, "select", 0, 0, func(c *bind.Ctx, self api.HTMLTextAreaElement) (js.Value, error) {
 			return js.Value{}, self.Select()
+		})},
+		{Name: "setRangeText", Length: 1, Call: bind.Method(classHTMLTextAreaElement, "setRangeText", 1, 0, func(c *bind.Ctx, self api.HTMLTextAreaElement) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a2, err := bind.OptArg(c, 2, fromUnsignedLong)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a3, err := bind.DefArg[api.SelectionMode](c, 3, fromSelectionMode, "preserve")
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetRangeText(a0, a1, a2, a3)
 		})},
 		{Name: "setSelectionRange", Length: 2, Call: bind.Method(classHTMLTextAreaElement, "setSelectionRange", 2, 0, func(c *bind.Ctx, self api.HTMLTextAreaElement) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, fromUnsignedLong)

@@ -213,6 +213,10 @@
 		const method = (name, convert) => ({[name]() {
 			const s = states.get(this)
 			if (!s) return Promise.reject(new TypeError("Illegal invocation"))
+			if (s.body?.reason !== undefined && !unusable(s.body)) {
+				s.body.used = true
+				return Promise.reject(s.body.reason)
+			}
 			const type = getValue(of(headersOf, s.headers), "content-type") ?? ""
 			return consume(s.body).then(bytes => convert(bytes, type))
 		}})[name]
@@ -447,7 +451,7 @@
 	}
 
 	const encodeRequest = (r, extra) => P.pack({url: r.url, method: r.method, headers: r.headers, mode: r.mode, credentials: r.credentials,
-		cache: r.cache, redirect: r.redirect, referrerPolicy: r.referrerPolicy, integrity: r.integrity, keepalive: r.keepalive, ...extra})
+		cache: r.cache, redirect: r.redirect, referrer: r.referrer, referrerPolicy: r.referrerPolicy, integrity: r.integrity, keepalive: r.keepalive, ...extra})
 
 	// start sends a request, given with its headers as a list and its body as
 	// bytes, and returns a function that stops it. done gets an error or the
@@ -523,7 +527,7 @@
 					const out = state("immutable", head.headers)
 					Object.assign(out, {type: head.type, url: head.url || s.url, redirected: head.redirected, status: head.status,
 						statusText: head.statusText, body: b})
-					if (head.status === 0) out.url = ""
+					if (head.status === 0 && head.type !== "opaqueredirect") out.url = ""
 					resolve(newResponse(out))
 				})
 			}
