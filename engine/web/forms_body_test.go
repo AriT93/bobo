@@ -3,6 +3,7 @@ package web
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/ipc"
@@ -116,6 +117,35 @@ func TestActivationTriggerInputs(t *testing.T) {
 	} {
 		if got := activationTrigger(&dom.Event{Type: tc.typ, Host: tc.host}); got != tc.want {
 			t.Errorf("%s trigger = %t, want %t", tc.typ, got, tc.want)
+		}
+	}
+}
+
+func TestActivationFrameTree(t *testing.T) {
+	root := &Window{origin: "https://a.test"}
+	trigger := &Window{origin: "https://a.test", frame: &Frame{parent: root}}
+	sibling := &Window{origin: "https://a.test", frame: &Frame{parent: root}}
+	cross := &Window{origin: "https://b.test", frame: &Frame{parent: root}}
+	deepSameOrigin := &Window{origin: "https://a.test", frame: &Frame{parent: cross}}
+	children := map[*Window][]*Window{
+		root:    {trigger, sibling},
+		trigger: {cross},
+		cross:   {deepSameOrigin},
+	}
+	getChildren := func(w *Window) []*Window { return children[w] }
+	mark := func(w *Window) {
+		w.userActivationState.hasBeenActive = true
+		w.userActivationState.activatedAt = time.Unix(1, 0)
+	}
+	activationAncestors(trigger, mark)
+	activationSameOriginDescendants(trigger, getChildren, mark)
+	if !trigger.userActivationState.hasBeenActive || !root.userActivationState.hasBeenActive || !deepSameOrigin.userActivationState.hasBeenActive || sibling.userActivationState.hasBeenActive || cross.userActivationState.hasBeenActive {
+		t.Fatal("activation must reach ancestors and same-origin descendants, including below cross-origin frames, but not siblings")
+	}
+	clearTransientActivationTree(root, getChildren)
+	for _, w := range []*Window{root, trigger, sibling, cross, deepSameOrigin} {
+		if !w.userActivationState.activatedAt.IsZero() {
+			t.Fatal("consumption must clear transient activation through the whole tree")
 		}
 	}
 }

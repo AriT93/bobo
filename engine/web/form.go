@@ -155,7 +155,61 @@ func (n *node) Type() string {
 	}
 	return "submit"
 }
-func (n *node) Autocomplete() string { return n.attr("autocomplete") }
+func (n *node) Autocomplete() string {
+	value := strings.ToLower(strings.Join(strings.Fields(n.attr("autocomplete")), " "))
+	if n.n.Is(atom.Form) {
+		if value != "off" {
+			return "on"
+		}
+		return value
+	}
+	if n.n.Is(atom.Input) && inputType(n.n) == "hidden" {
+		return ""
+	}
+	return autocompleteTokens(value)
+}
+
+var autocompleteFields = map[string]bool{}
+
+func init() {
+	for _, field := range strings.Fields("name honorific-prefix given-name additional-name family-name honorific-suffix nickname username new-password current-password one-time-code organization-title organization street-address address-line1 address-line2 address-line3 address-level4 address-level3 address-level2 address-level1 country country-name postal-code cc-name cc-given-name cc-additional-name cc-family-name cc-number cc-exp cc-exp-month cc-exp-year cc-csc cc-type transaction-currency transaction-amount language bday bday-day bday-month bday-year sex url photo tel tel-country-code tel-national tel-area-code tel-local tel-local-prefix tel-local-suffix tel-extension email impp webauthn") {
+		autocompleteFields[field] = true
+	}
+}
+
+func autocompleteTokens(value string) string {
+	if value == "" {
+		return ""
+	}
+	tokens := strings.Fields(value)
+	if len(tokens) == 1 && (tokens[0] == "on" || tokens[0] == "off") {
+		return tokens[0]
+	}
+	if len(tokens) == 0 || len(tokens) > 5 {
+		return ""
+	}
+	i := 0
+	if strings.HasPrefix(tokens[i], "section-") && len(tokens[i]) > len("section-") {
+		i++
+	}
+	if i < len(tokens) && (tokens[i] == "shipping" || tokens[i] == "billing") {
+		i++
+	}
+	if i < len(tokens) && slices.Contains([]string{"home", "work", "mobile", "fax", "pager"}, tokens[i]) {
+		i++
+	}
+	if i >= len(tokens) || !autocompleteFields[tokens[i]] {
+		return ""
+	}
+	i++
+	if i < len(tokens) && tokens[i] == "webauthn" {
+		i++
+	}
+	if i != len(tokens) {
+		return ""
+	}
+	return strings.Join(tokens, " ")
+}
 
 // inputTypes are the types of input elements.
 var inputTypes = strings.Fields("hidden text search tel url email password date month week time datetime-local number range color checkbox radio file submit image reset button")

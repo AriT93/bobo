@@ -486,7 +486,18 @@ func (w *Window) hasTransientActivation() bool {
 }
 
 func (w *Window) consumeTransientActivation() {
+	top := w
+	for top.frame != nil && top.frame.parent != nil {
+		top = top.frame.parent
+	}
+	clearTransientActivationTree(top, frameWindows)
+}
+
+func clearTransientActivationTree(w *Window, children func(*Window) []*Window) {
 	w.userActivationState.activatedAt = time.Time{}
+	for _, child := range children(w) {
+		clearTransientActivationTree(child, children)
+	}
 }
 
 type performance struct{ target }

@@ -187,25 +187,42 @@ func (w *Window) notifyActivation() {
 		target.userActivationState.hasBeenActive = true
 		target.userActivationState.activatedAt = now
 	}
-	for ancestor := w; ancestor != nil; {
-		mark(ancestor)
-		var visit func(*Window)
-		visit = func(parent *Window) {
-			for _, frame := range parent.children() {
-				child := frame.win
-				if child == nil || child.Origin() != parent.Origin() {
-					continue
-				}
-				mark(child)
-				visit(child)
-			}
+	activationAncestors(w, mark)
+	activationSameOriginDescendants(w, frameWindows, mark)
+}
+
+func activationAncestors(w *Window, mark func(*Window)) {
+	for w != nil {
+		mark(w)
+		if w.frame == nil {
+			return
 		}
-		visit(ancestor)
-		if ancestor.frame == nil {
-			break
-		}
-		ancestor = ancestor.frame.parent
+		w = w.frame.parent
 	}
+}
+
+func frameWindows(w *Window) []*Window {
+	var windows []*Window
+	for _, frame := range w.children() {
+		if frame.win != nil {
+			windows = append(windows, frame.win)
+		}
+	}
+	return windows
+}
+
+func activationSameOriginDescendants(w *Window, children func(*Window) []*Window, mark func(*Window)) {
+	origin := w.Origin()
+	var visit func(*Window)
+	visit = func(parent *Window) {
+		for _, child := range children(parent) {
+			if child.Origin() == origin {
+				mark(child)
+			}
+			visit(child)
+		}
+	}
+	visit(w)
 }
 
 // fire makes a trusted event and dispatches it. It returns false if it was
