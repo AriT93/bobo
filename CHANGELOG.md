@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Support AES-KW keys and key wrapping in Web Crypto (#230)
 - Load lazy images within 1250 pixels of the viewport (#231)
 - Expose common SVG element interfaces, including SVG anchor links (#231)
 

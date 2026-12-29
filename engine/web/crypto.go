@@ -18,6 +18,7 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
+	"crypto/subtle"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/binary"
@@ -141,6 +142,24 @@ func (n *natives) crypto() {
 		}
 		out, err := g.Open(nil, iv, data, extra)
 		if err != nil {
+			return nil, errOperation
+		}
+		return out, nil
+	})
+	add("aeskw", 3, func(a *cryptoArgs) (any, error) {
+		encrypt, key, data := a.bool(0), a.bytes(1), a.bytes(2)
+		block, err := aes.NewCipher(key)
+		if err != nil {
+			return nil, errOperation
+		}
+		if encrypt {
+			if len(data) < 16 || len(data)%8 != 0 {
+				return nil, errOperation
+			}
+			return aesKeyWrap(block, data), nil
+		}
+		out, ok := aesKeyUnwrap(block, data)
+		if !ok {
 			return nil, errOperation
 		}
 		return out, nil
@@ -384,6 +403,55 @@ func (n *natives) crypto() {
 		}
 		return nil, errOperation
 	})
+}
+
+var aesKWInitial = [8]byte{0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6}
+
+func aesKeyWrap(block cipher.Block, plain []byte) []byte {
+	n := len(plain) / 8
+	r := append([]byte(nil), plain...)
+	a := aesKWInitial
+	var b [aes.BlockSize]byte
+	for j := uint64(0); j < 6; j++ {
+		for i := 0; i < n; i++ {
+			copy(b[:8], a[:])
+			copy(b[8:], r[i*8:i*8+8])
+			block.Encrypt(b[:], b[:])
+			t := uint64(n)*j + uint64(i+1)
+			for k := range 8 {
+				a[k] = b[k] ^ byte(t>>uint(56-8*k))
+			}
+			copy(r[i*8:i*8+8], b[8:])
+		}
+	}
+	out := make([]byte, 8+len(r))
+	copy(out, a[:])
+	copy(out[8:], r)
+	return out
+}
+
+func aesKeyUnwrap(block cipher.Block, wrapped []byte) ([]byte, bool) {
+	if len(wrapped) < 24 || len(wrapped)%8 != 0 {
+		return nil, false
+	}
+	n := len(wrapped)/8 - 1
+	a := [8]byte{}
+	copy(a[:], wrapped[:8])
+	r := append([]byte(nil), wrapped[8:]...)
+	var b [aes.BlockSize]byte
+	for j := uint64(6); j > 0; j-- {
+		for i := n - 1; i >= 0; i-- {
+			t := uint64(n)*(j-1) + uint64(i+1)
+			for k := range 8 {
+				b[k] = a[k] ^ byte(t>>uint(56-8*k))
+			}
+			copy(b[8:], r[i*8:i*8+8])
+			block.Decrypt(b[:], b[:])
+			copy(a[:], b[:8])
+			copy(r[i*8:i*8+8], b[8:])
+		}
+	}
+	return r, subtle.ConstantTimeCompare(a[:], aesKWInitial[:]) == 1
 }
 
 func cryptoValue(rl *js.Realm, v any) (js.Value, error) {
