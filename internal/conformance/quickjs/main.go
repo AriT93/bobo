@@ -41,9 +41,13 @@ func main() {
 		if err != nil {
 			return nil, err
 		}
-		for i := range features {
-			features[i].Suite = strings.Replace(features[i].Suite, "test262/", "test262-features/", 1)
+		// The core subset holds the same tests again.
+		for _, r := range features {
+			if name, ok := strings.CutPrefix(r.Suite, "test262/"); ok {
+				r.Suite = "test262-features/" + name
+				reports = append(reports, r)
+			}
 		}
-		return append(reports, features...), nil
+		return reports, nil
 	})
 }
