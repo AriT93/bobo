@@ -37,15 +37,25 @@ func TestIndexedDBGetAllOptionsAndRecords(t *testing.T) {
  open.onupgradeneeded=()=>{
   const s=open.result.createObjectStore("rows")
   s.createIndex("group","group")
-  for(const [k,group] of [[1,"a"],[2,"a"],[3,"b"]])s.put({group,k},k)
+  for(const [k,group] of [[1,"a"],[2,"a"],[3,"a"],[4,"b"]])s.put({group,k},k)
  }
  const db=await result(open), tx=db.transaction("rows"), s=tx.objectStore("rows"), i=s.index("group")
- eq((await result(s.getAll({direction:"prev",count:2}))).map(x=>x.k),[3,2],"store values")
- eq(await result(s.getAllKeys({direction:"prev",query:IDBKeyRange.lowerBound(2),count:1})),[3],"store keys")
- eq((await result(i.getAll({direction:"prevunique"}))).map(x=>x.k),[3,2],"index values")
- eq(await result(i.getAllKeys({direction:"prevunique"})),[3,2],"index keys")
+ eq((await result(s.getAll({direction:"prev",count:2}))).map(x=>x.k),[4,3],"store values")
+ eq(await result(s.getAllKeys({direction:"prev",query:IDBKeyRange.lowerBound(2),count:1})),[4],"store keys")
+ eq((await result(i.getAll({direction:"prevunique"}))).map(x=>x.k),[4,1],"prevunique chooses the lowest primary key per index key")
+ eq(await result(i.getAllKeys({direction:"prevunique"})),[4,1],"prevunique keys")
+ eq((await result(s.getAll({direction:"next",count:0.5}))).map(x=>x.k),[1,2,3,4],"fractional count converts to zero, meaning no limit")
+ eq((await result(s.getAll({direction:"next",count:0}))).map(x=>x.k),[1,2,3,4],"zero count means no limit")
+ eq((await result(s.getAll({direction:"next",count:1.9}))).map(x=>x.k),[1],"count converts once to unsigned long")
+ for(const direction of ["next","prev","nextunique","prevunique"]){
+  const cursorRows=[]
+  let cursor=await result(i.openCursor(undefined,direction))
+  while(cursor){cursorRows.push([cursor.key,cursor.primaryKey]);cursor.continue();cursor=await result(cursor.request)}
+  const records=await result(i.getAllRecords({direction}))
+  eq(records.map(r=>[r.key,r.primaryKey]),cursorRows,direction+" records follow cursor order")
+ }
  const records=await result(i.getAllRecords({direction:"next",query:"a"}))
- eq(records.map(r=>[r.key,r.primaryKey,r.indexKey,r.value.k]),[["a",1,"a",1],["a",2,"a",2]],"index records")
+ eq(records.map(r=>[r.key,r.primaryKey,r.indexKey,r.value.k]),[["a",1,"a",1],["a",2,"a",2],["a",3,"a",3]],"index records")
  const storeRecords=await result(s.getAllRecords({direction:"prev",count:1}))
  eq(storeRecords.map(r=>[r.key,r.primaryKey,r.indexKey??null,r.value.k]),[[3,3,null,3]],"store records")
  db.close()

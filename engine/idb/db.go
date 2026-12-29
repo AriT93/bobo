@@ -62,7 +62,7 @@ type Request struct {
 	Schema                                   Schema
 	Definition                               Index
 	Key, Primary                             *Key
-	KeysOnly, HasIndex, HasCount              bool
+	KeysOnly, HasIndex                       bool
 	Range                                    Range
 	Record                                   Record
 	Count                                    int

@@ -319,25 +319,30 @@
   active(tx)
   return add(tx,op,{Store:schema.Name,Index:index,HasIndex:indexes.has(o),Range:query(q,required),...extra},convert,o)
  }
+ const toCount=value=>{
+  if(value===undefined)return 0
+  const number=+value
+  if(!Number.isFinite(number))throw new TypeError()
+  const count=Math.trunc(number)
+  if(count<0||count>4294967295)throw new TypeError()
+  return count
+ }
  const many=(o,q,count,keys)=>{
-  if(count!==undefined&&(!Number.isFinite(+count)||count<0||count>4294967295))throw new TypeError()
   let direction="next"
   if(q!==null&&typeof q==="object"&&!Array.isArray(q)&&!(q instanceof Date)&&!(q instanceof ArrayBuffer)&&!ArrayBuffer.isView(q)&&!(q instanceof IDBKeyRange)){
    const options=q
    q=options.query
    count=options.count
    direction=options.direction??"next"
-   if(count!==undefined&&(!Number.isFinite(+count)||count<0||count>4294967295))throw new TypeError()
   }
   if(!["next","prev","nextunique","prevunique"].includes(direction))throw new TypeError()
-  return request(o,"getAll",q,false,r=>(r.Rows??[]).map(row=>keys?decode(row.Primary):read(o,row)),{Count:Math.trunc(count??0),HasCount:count!==undefined&&+count!==0,Direction:direction,KeysOnly:keys})
+  return request(o,"getAll",q,false,r=>(r.Rows??[]).map(row=>keys?decode(row.Primary):read(o,row)),{Count:toCount(count),Direction:direction,KeysOnly:keys})
  }
  const allRecords=(o,options={})=>{
   options??={}
   const q=options.query,count=options.count,direction=options.direction??"next"
-  if(count!==undefined&&(!Number.isFinite(+count)||count<0||count>4294967295))throw new TypeError()
   if(!["next","prev","nextunique","prevunique"].includes(direction))throw new TypeError()
-  return request(o,"getAllRecords",q,false,r=>(r.Rows??[]).map(row=>new IDBRecord(secret,{key:decode(row.Key),primaryKey:decode(row.Primary),indexKey:indexes.has(o)?decode(row.Key):undefined,value:read(o,row)})),{Count:Math.trunc(count??0),HasCount:count!==undefined&&+count!==0,Direction:direction})
+  return request(o,"getAllRecords",q,false,r=>(r.Rows??[]).map(row=>new IDBRecord(secret,{key:decode(row.Key),primaryKey:decode(row.Primary),indexKey:indexes.has(o)?decode(row.Key):undefined,value:read(o,row)})),{Count:toCount(count),Direction:direction})
  }
  const openCursor=(o,q,direction,keys)=>{
   if(!["next","prev","nextunique","prevunique"].includes(direction))throw new TypeError()

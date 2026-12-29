@@ -46,7 +46,18 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 	rows := within(s.rows(r.Index, r.HasIndex), r.Range)
 	if r.Op == "getAllRecords" || r.Direction != "" {
 		rows = append([]Row(nil), rows...)
-		if r.Direction == "prev" || r.Direction == "prevunique" {
+		if r.Direction == "prevunique" {
+			reversed := make([]Row, 0, len(rows))
+			for end := len(rows); end > 0; {
+				start := end - 1
+				for start > 0 && Compare(rows[start-1].Key, rows[end-1].Key) == 0 {
+					start--
+				}
+				reversed = append(reversed, rows[start:end]...)
+				end = start
+			}
+			rows = reversed
+		} else if r.Direction == "prev" {
 			for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
 				rows[i], rows[j] = rows[j], rows[i]
 			}
@@ -83,9 +94,7 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 	if r.Op == "get" {
 		r.Count = 1
 	}
-	if r.HasCount && r.Count == 0 {
-		rows = nil
-	} else if r.Count > 0 && len(rows) > r.Count {
+	if r.Count > 0 && len(rows) > r.Count {
 		rows = rows[:r.Count]
 	}
 	size := 0
