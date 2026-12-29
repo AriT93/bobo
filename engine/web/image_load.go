@@ -37,7 +37,7 @@ type imageLoad struct {
 }
 
 func (w *Window) pictureChanged(p, source *dom.Node) {
-	afterSource := false
+	afterSource := source.Parent != p
 	for n := p.FirstChild; n != nil; n = n.NextSibling {
 		if n == source {
 			afterSource = true
@@ -59,12 +59,15 @@ func (w *Window) updateImage(n *node, reason imageUpdateReason) {
 	if n.image != nil && n.image.done && !n.image.broken && n.image.url != "" {
 		c := selectImage(n.n, w.view().Environment())
 		if c.src != "" {
-			if u, err := w.resolve(n.n.Document(), c.src); err == nil && u.Href() == n.image.url {
+			if u, err := w.resolve(n.n.Document(), c.src); err == nil && u.Href() == n.image.url && sameImageRequest(n.n, n.image) {
 				if reason == imageUpdateEnvironment || reason == imageUpdateLifecycle {
 					return
 				}
 				if c.density == n.image.density {
-					im := &image{url: n.image.url, width: n.image.width, height: n.image.height, density: n.image.density, done: true}
+					im := &image{
+						url: n.image.url, width: n.image.width, height: n.image.height, density: n.image.density,
+						mode: n.image.mode, credentials: n.image.credentials, referrerPolicy: n.image.referrerPolicy, done: true,
+					}
 					n.image = im
 					w.post(func() error {
 						if n.image == im {
@@ -261,6 +264,8 @@ func (l *imageLoad) finish(d imageDimensions) {
 	im.done = true
 	im.broken = !d.valid
 	im.density = l.density
+	im.mode, im.credentials = l.req.Mode, l.req.Credentials
+	im.referrerPolicy = referrerPolicyState(imageAttribute(n.n, "referrerpolicy"))
 	event := "error"
 	if !im.broken {
 		event = "load"

@@ -21,15 +21,23 @@ func (w *Window) hook(d *dom.Document) {
 		Disconnected: w.disconnected,
 		Moved:        w.moved,
 		Attribute:    w.attribute,
-		Children: func(n, child *dom.Node) {
+		Children: func(n, child *dom.Node, added bool) {
 			if w.page.opt.AllowHeavyResources && n.Is(atom.Picture) {
 				if child.Is(atom.Source) {
-					w.pictureChanged(n, child)
+					if added {
+						w.pictureChanged(n, child)
+					} else {
+						w.post(func() error { w.pictureChanged(n, child); return nil })
+					}
 				} else if child.Is(atom.Img) {
-					w.loadImageForMutation(child)
+					if added {
+						w.loadImageForMutation(child)
+					} else {
+						w.post(func() error { w.loadImageForMutation(child); return nil })
+					}
 				}
 			}
-			if n.Is(atom.Script) && !w.parsing {
+			if added && n.Is(atom.Script) && !w.parsing {
 				w.prepare(n, nil)
 			}
 		},

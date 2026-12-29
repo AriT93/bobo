@@ -76,6 +76,38 @@ func TestImageSameSourceMutationFiresLoad(t *testing.T) {
 	}
 }
 
+func TestImageCrossOriginMutationRefetches(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t)}}
+	p := open(t, h, `<img id=i src="a">`, o).settle()
+	p.eval(`i.crossOrigin="anonymous"`)
+	p.settle()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.asks) != 2 {
+		t.Fatalf("crossorigin mutation made %d requests, want 2", len(h.asks))
+	}
+	if h.asks[1].URL != imageBase+"a" || h.asks[1].Mode != "cors" || h.asks[1].Credentials != "same-origin" {
+		t.Fatalf("second request after crossorigin change: %+v", h.asks[1])
+	}
+}
+
+func TestRemovingPictureSourceSelectsRemainingFallback(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t), imageBase + "b": imageFile(t)}}
+	p := open(t, h, `<picture><source id=s srcset="a 1x"><img id=i src="b"></picture>`, o).settle()
+	if got := p.eval(`i.currentSrc`); got != imageBase+"a" {
+		t.Fatalf("initial picture choice: %q", got)
+	}
+	p.eval(`s.remove()`)
+	p.settle()
+	if got := p.eval(`i.currentSrc`); got != imageBase+"b" {
+		t.Fatalf("choice after removing source: %q", got)
+	}
+}
+
 func TestImageResizeSameChoiceDoesNotFireLoad(t *testing.T) {
 	o := laidOut
 	o.heavy = true

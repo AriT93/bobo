@@ -88,7 +88,11 @@ func TestInsert(t *testing.T) {
 func TestChildrenHookScope(t *testing.T) {
 	doc := NewDocument()
 	var calls []*Node
-	doc.Info.Hooks.Children = func(n, child *Node) { calls = append(calls, n) }
+	var attachedOnCallback []bool
+	doc.Info.Hooks.Children = func(n, child *Node, added bool) {
+		calls = append(calls, n)
+		attachedOnCallback = append(attachedOnCallback, child.Parent == n && !added)
+	}
 	root := add(t, doc, "html")
 
 	script := add(t, root, "script")
@@ -124,6 +128,9 @@ func TestChildrenHookScope(t *testing.T) {
 	}
 	if len(calls) != 4 || calls[2] != picture || calls[3] != picture {
 		t.Fatalf("picture changes called hook with %v, want picture twice", calls[2:])
+	}
+	if !attachedOnCallback[3] {
+		t.Fatal("picture removal hook should run before unlinking the child")
 	}
 }
 

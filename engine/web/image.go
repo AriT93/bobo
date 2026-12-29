@@ -16,15 +16,18 @@ import (
 
 // image is the state of an img element.
 type image struct {
-	url           string
-	width, height uint32
-	density       float64
-	lastAutoSize  float64
-	hasAutoSize   bool
-	pending       bool
-	decodes       []*idl.Promise[idl.Undefined]
-	done          bool // load or error was fired
-	broken        bool
+	url            string
+	width, height  uint32
+	density        float64
+	mode           string
+	credentials    string
+	referrerPolicy string
+	lastAutoSize   float64
+	hasAutoSize    bool
+	pending        bool
+	decodes        []*idl.Promise[idl.Undefined]
+	done           bool // load or error was fired
+	broken         bool
 }
 
 // imageSource is the address of a blocked image. Without src it is the first of srcset.
@@ -37,6 +40,26 @@ func imageSource(n *dom.Node) string {
 		v = v[:i]
 	}
 	return strings.TrimRight(v, ",")
+}
+
+func sameImageRequest(n *dom.Node, im *image) bool {
+	crossOrigin := imageAttribute(n, "crossorigin")
+	mode, credentials := "no-cors", "include"
+	if state := crossOriginState(crossOrigin); state != "no-cors" {
+		mode, credentials = "cors", "same-origin"
+		if state == "use-credentials" {
+			credentials = "include"
+		}
+	}
+	return im.mode == mode && im.credentials == credentials && im.referrerPolicy == referrerPolicyState(imageAttribute(n, "referrerpolicy"))
+}
+
+func imageAttribute(n *dom.Node, name string) *string {
+	value, ok := n.GetAttributeNS("", name)
+	if !ok {
+		return nil
+	}
+	return &value
 }
 
 // loadImage is "update the image data".

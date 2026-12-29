@@ -554,7 +554,7 @@ func (n *Node) added(nodes []*Node) {
 		f := n.hooks().Children
 		for _, child := range nodes {
 			if n.DataAtom == atom.Script || n.DataAtom == atom.Picture && (child.Is(atom.Source) || child.Is(atom.Img)) {
-				f(n, child)
+				f(n, child, true)
 			}
 		}
 	}
@@ -576,7 +576,7 @@ func (n *Node) RemoveChild(c *Node) error {
 }
 func (n *Node) unlink(c *Node) {
 	if n.DataAtom == atom.Picture && (c.Is(atom.Source) || c.Is(atom.Img)) && n.hooks().Children != nil {
-		n.hooks().Children(n, c)
+		n.hooks().Children(n, c, false)
 	}
 	n.removing(c)
 	n.slotsBefore([]*Node{c}, true)
