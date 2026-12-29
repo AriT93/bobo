@@ -31,7 +31,7 @@ import (
 var frameDirs = []string{
 	"html/browsers/windows", "html/browsers/origin", "html/browsers/sandboxing",
 	"html/semantics/embedded-content/the-iframe-element", "webmessaging", "IndexedDB", "dom",
-	"html/semantics/forms",
+	"html/semantics/forms", "FileAPI",
 }
 
 var frameUse = regexp.MustCompile(`(?i)iframe|cross.realm|window\.open|contentWindow|contentDocument|<frame\b`)
@@ -83,12 +83,20 @@ func frameFiles(dir, suite string, f conformance.Filter) ([]string, error) {
 		if suite == "html/semantics/forms" && !formsFileUsesFrames(file, src) {
 			continue
 		}
+		if suite == "FileAPI" && !fileAPIFileUsesFrames(file, src) {
+			continue
+		}
 		if (suite == "IndexedDB" || suite == "webmessaging") && !frameUse.Match(src) {
 			continue
 		}
 		selected = append(selected, file)
 	}
 	return selected, nil
+}
+
+func fileAPIFileUsesFrames(file string, src []byte) bool {
+	return strings.HasPrefix(file, "FileAPI/file/send-file-form") && strings.HasSuffix(file, ".html") &&
+		strings.Contains(string(src), "formPostFileUploadTest(")
 }
 
 // formsFileUsesFrames selects form submission tests that navigate an iframe or

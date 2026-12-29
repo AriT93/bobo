@@ -57,3 +57,21 @@ func TestFormsFrameOwnership(t *testing.T) {
 		})
 	}
 }
+
+func TestFileAPIFrameOwnership(t *testing.T) {
+	for _, tc := range []struct {
+		file string
+		src  string
+		want bool
+	}{
+		{"FileAPI/file/send-file-form.html", `formPostFileUploadTest({});`, true},
+		{"FileAPI/file/send-file-form-utf-8.html", `formPostFileUploadTest({});`, true},
+		{"FileAPI/file/send-file-form-controls.html", `formPostFileUploadTest({});`, true},
+		{"FileAPI/file/send-file-formdata.any.js", `formPostFileUploadTest({});`, false},
+		{"FileAPI/file/send-file-form-other.html", `unrelated();`, false},
+	} {
+		if got := fileAPIFileUsesFrames(tc.file, []byte(tc.src)); got != tc.want {
+			t.Errorf("fileAPIFileUsesFrames(%q) = %t, want %t", tc.file, got, tc.want)
+		}
+	}
+}
