@@ -268,6 +268,9 @@ func (n *node) AttachShadow(i api.ShadowRootInit) (api.ShadowRoot, error) {
 	}
 	s.Clonable, s.Serializable, s.DelegatesFocus = i.Clonable, i.Serializable, i.DelegatesFocus
 	s.ManualSlots = i.SlotAssignment == api.SlotAssignmentModeManual
+	if n.ce != nil && n.ce.def != nil {
+		s.InternalsAvailable = true
+	}
 	return as[api.ShadowRoot](s), nil
 }
 

@@ -40,6 +40,7 @@ type elementState struct {
 	failed       bool
 	constructing bool
 	custom       bool
+	internals    *elementInternals
 	queue        []func() error
 }
 
@@ -184,7 +185,7 @@ func (r *registry) Define(name string, ctor api.CustomElementConstructor, o api.
 	if err != nil {
 		return err
 	}
-	d.formAssociated = formAssociated == js.True
+	d.formAssociated = w.rt.ToBool(formAssociated)
 	r.busy = false
 	r.defs[name], r.ctors[ref] = d, d
 
@@ -300,20 +301,25 @@ func (w *Window) construct(call *js.Call, class string) (any, error) {
 // elementInternals is the single object returned by attachInternals.
 type elementInternals struct{ node *node }
 
-func (*elementInternals) IDLName() string              { return "ElementInternals" }
-func (i *elementInternals) TraceJS(t idl.Trace)        { i.node.n.TraceTo(t) }
-func (i *elementInternals) ShadowRoot() api.ShadowRoot { return i.node.ShadowRoot() }
+func (*elementInternals) IDLName() string       { return "ElementInternals" }
+func (i *elementInternals) TraceJS(t idl.Trace) { i.node.n.TraceTo(t) }
+func (i *elementInternals) ShadowRoot() api.ShadowRoot {
+	if i.node.n.Shadow == nil || !i.node.n.Shadow.InternalsAvailable {
+		return nil
+	}
+	return as[api.ShadowRoot](i.node.n.Shadow)
+}
 func (i *elementInternals) States() api.CustomStateSet { return nil }
 
 func (n *node) AttachInternals() (api.ElementInternals, error) {
 	if n.ce == nil || n.ce.def == nil || n.ce.def.local != n.ce.def.name || n.ce.def.noInternals || (!n.ce.custom && !n.ce.constructing) {
 		return nil, notSupported("element does not allow attachInternals")
 	}
-	if n.internals != nil {
+	if n.ce.internals != nil {
 		return nil, notSupported("attachInternals() was already called")
 	}
-	n.internals = &elementInternals{node: n}
-	return n.internals, nil
+	n.ce.internals = &elementInternals{node: n}
+	return n.ce.internals, nil
 }
 
 // newElement finishes createElement: it runs the constructor of a custom

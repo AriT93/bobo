@@ -119,17 +119,17 @@ const (
 // Data is a local name for elements, attributes and doctypes, and the
 // character data for text, comments, CDATA and processing instructions.
 type Node struct {
-	Type                                                    Kind
-	Data, NamespaceURI, Prefix, Target                      string
-	DataAtom                                                atom.Atom
-	Attributes                                              []Attribute
-	Parent, FirstChild, LastChild, PrevSibling, NextSibling *Node
-	OwnerDocument, OwnerElement, Content, Shadow, Host      *Node
-	ShadowMode                                              string
-	Clonable, Serializable, DelegatesFocus                  bool
-	Mode                                                    Mode
-	Line                                                    int32 // where the parser met the text of a script
-	Wrapper                                                 any
+	Type                                                       Kind
+	Data, NamespaceURI, Prefix, Target                         string
+	DataAtom                                                   atom.Atom
+	Attributes                                                 []Attribute
+	Parent, FirstChild, LastChild, PrevSibling, NextSibling    *Node
+	OwnerDocument, OwnerElement, Content, Shadow, Host         *Node
+	ShadowMode                                                 string
+	Clonable, Serializable, DelegatesFocus, InternalsAvailable bool
+	Mode                                                       Mode
+	Line                                                       int32 // where the parser met the text of a script
+	Wrapper                                                    any
 	// Nonce is the cryptographic nonce of an element where it is not the
 	// attribute. Clones have it too.
 	Nonce *string
@@ -651,7 +651,7 @@ func (n *Node) CloneNode(deep bool) (*Node, error) {
 		return nil, NotSupportedError
 	}
 	clone := func(v, owner *Node) *Node {
-		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner}
+		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, InternalsAvailable: v.InternalsAvailable, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner}
 	}
 	root := clone(n, n.OwnerDocument)
 	if i := n.Info; i != nil {

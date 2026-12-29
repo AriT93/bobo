@@ -21,7 +21,6 @@ type node struct {
 	css          *style
 	form         *control      // state of a form control or a dialog
 	ce           *elementState // of a custom element
-	internals    *elementInternals
 	adopted      []*styleSheet // of a document or shadow root
 	sheet        *styleSheet   // of a style or link element
 	loading      *sheetLoad    // that is not done
@@ -114,7 +113,12 @@ func el(e selector.Element) api.Element {
 	return as[api.Element](n)
 }
 
-func (n *node) TraceJS(t idl.Trace) { n.n.TraceJS(t) }
+func (n *node) TraceJS(t idl.Trace) {
+	n.n.TraceJS(t)
+	if n.ce != nil && n.ce.internals != nil {
+		t.Keep(n.ce.internals)
+	}
+}
 
 func (n *node) IDLName() string {
 	switch d := n.n; d.Type {

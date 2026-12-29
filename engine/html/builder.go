@@ -409,6 +409,7 @@ func (p *parser) addElement() {
 		if p.declarative && !(p.fragment && len(p.oe) == 1) {
 			mode, _ := n.GetAttribute("shadowrootmode")
 			if root, err := p.adjustedCurrentNode().AttachShadow(lower(mode)); err == nil {
+				root.InternalsAvailable = true
 				root.Clonable = n.HasAttribute("shadowrootclonable")
 				root.Serializable = n.HasAttribute("shadowrootserializable")
 				root.DelegatesFocus = n.HasAttribute("shadowrootdelegatesfocus")
