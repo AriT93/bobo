@@ -651,6 +651,32 @@ func TestForbidEval(t *testing.T) {
 	}
 }
 
+func TestDisposableStacks(t *testing.T) {
+	p := newPage(t, Options{})
+	p.want(`typeof Symbol.dispose + '|' + Object.getOwnPropertyDescriptor(Symbol, 'dispose').writable`, `symbol|false`)
+	p.want(`Function.prototype.toString.call(Array.fromAsync).includes('[native code]')`, `true`)
+	p.run(`(async () => { globalThis.fromAsyncResult = await Array.fromAsync([Promise.resolve(3)], (value, index) => value + index); })()`)
+	p.want(`fromAsyncResult.join(',')`, `3`)
+	p.want(`(() => {
+  const log = [], s = new DisposableStack();
+  s.defer(() => log.push('first'));
+  s.adopt(2, x => log.push(x));
+  s.dispose(); s.dispose();
+  return [log.join(','), s.disposed, s[Symbol.dispose] === s.dispose,
+    Object.getOwnPropertyDescriptor(globalThis, 'DisposableStack').value === DisposableStack,
+    DisposableStack.length, DisposableStack.name].join('|');
+})()`, `2,first|true|true|true|0|DisposableStack`)
+	p.run(`(async () => {
+    const log = [], s = new AsyncDisposableStack();
+    s.defer(() => log.push('sync'));
+    s.adopt(4, async x => { await Promise.resolve(); log.push(x); });
+    await s.disposeAsync(); await s.disposeAsync();
+    globalThis.disposableResult = [log.join(','), s.disposed, s[Symbol.asyncDispose] === s.disposeAsync].join('|');
+  })()`)
+	p.want(`disposableResult`, `4,sync|true|true`)
+	p.want(`(() => { const s = new DisposableStack(); s.defer(() => 1); const f = s.dispose; Array.prototype.push = () => { throw 1 }; WeakMap.prototype.get = () => undefined; f.call(s); return s.disposed })()`, `true`)
+}
+
 func TestFactory(t *testing.T) {
 	r, err := New(Options{})
 	if err != nil {

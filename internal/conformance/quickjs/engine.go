@@ -8,6 +8,7 @@ import (
 	"modernc.org/libc"
 	q "modernc.org/libquickjs"
 
+	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/internal/conformance"
 )
 
@@ -15,13 +16,14 @@ import (
 // out-of-memory error instead of exhausting the machine.
 const memoryLimit = 256 << 20
 
-type engine struct{}
+type engine struct{ pageFeatures bool }
 
 func (engine) Name() string { return "quickjs" }
 
-func (engine) NewRealm(h conformance.JSHost) (conformance.JSRealm, error) {
+func (e engine) NewRealm(h conformance.JSHost) (conformance.JSRealm, error) {
 	stop := &stopper{c: make(chan struct{})}
 	r := newRuntime(h, stop, h.CanBlock)
+	r.pageFeatures = e.pageFeatures
 	r.agents = &agents{stop: stop}
 	r.main = r.newContext()
 	return r, nil
@@ -42,14 +44,15 @@ func (s *stopper) stop() {
 // runtime is one QuickJS runtime with its contexts, one per realm. A single
 // goroutine uses it.
 type runtime struct {
-	tls      *libc.TLS
-	rt       uintptr
-	main     uintptr
-	contexts []uintptr
-	host     conformance.JSHost
-	stop     *stopper
-	agents   *agents
-	agent    *agent // set in an agent's own runtime
+	tls          *libc.TLS
+	rt           uintptr
+	main         uintptr
+	contexts     []uintptr
+	host         conformance.JSHost
+	stop         *stopper
+	agents       *agents
+	agent        *agent // set in an agent's own runtime
+	pageFeatures bool
 
 	jsonModules map[uintptr]value // values of JSON modules not yet evaluated
 	loads       int               // modules requested so far
@@ -92,6 +95,15 @@ func (r *runtime) newContext() uintptr {
 	}
 	r.contexts = append(r.contexts, ctx)
 	r.install(ctx)
+	if r.pageFeatures {
+		source := js.PageFeatureSource()
+		v := r.eval(ctx, "bobo:page-features", source, q.MJS_EVAL_TYPE_GLOBAL)
+		if v.Ftag == q.EJS_TAG_EXCEPTION {
+			q.XFreeValue(r.tls, ctx, q.XJS_GetException(r.tls, ctx))
+			panic("could not install page realm features")
+		}
+		q.XFreeValue(r.tls, ctx, v)
+	}
 	return ctx
 }
 
