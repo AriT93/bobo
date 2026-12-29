@@ -48,6 +48,62 @@ func (n *node) Files() idl.Any {
 	return s.fileList
 }
 
+// SetFiles assigns a FileList to a file input without firing user interaction
+// events. The script-visible File objects remain the selected file objects.
+func (n *node) SetFiles(value idl.Any) error {
+	if inputType(n.n) != "file" {
+		return nil
+	}
+	if value == nil {
+		n.state().files, n.state().fileList = nil, nil
+		return nil
+	}
+	jsValue, err := bind.ToAny(nil)(&bind.Ctx{Realm: n.w.rl}, value)
+	if err != nil {
+		return err
+	}
+	array, err := n.w.call("blob", "listValues", jsValue)
+	if err != nil {
+		return err
+	}
+	length, err := n.w.rl.Get(array, "length")
+	if err != nil {
+		return err
+	}
+	size, _ := length.Float()
+	files := make([]chosenFile, 0, int(size))
+	for i := range int(size) {
+		file, err := n.w.rl.Get(array, i)
+		if err != nil {
+			return err
+		}
+		isFile, err := n.w.call("blob", "isFile", file)
+		if err != nil {
+			return err
+		}
+		if !n.w.rt.ToBool(isFile) {
+			return js.TypeErrorf("files must contain File objects")
+		}
+		name, err := n.w.rl.Get(file, "name")
+		if err != nil {
+			return err
+		}
+		filename, err := n.w.rl.ToString(name)
+		if err != nil {
+			return err
+		}
+		fileValue, err := bind.Any(&bind.Ctx{Realm: n.w.rl}, file)
+		if err != nil {
+			return err
+		}
+		files = append(files, chosenFile{name: filename, value: fileValue})
+	}
+	s := n.state()
+	s.files, s.fileList = files, value
+	n.n.Changed()
+	return nil
+}
+
 // SetFiles runs in the document's loop. Only the host supplies bytes.
 func (p *Page) SetFiles(selector string, uploads []Upload) error {
 	w := p.w

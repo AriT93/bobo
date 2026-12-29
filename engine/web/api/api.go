@@ -1444,6 +1444,7 @@ type HTMLInputElement interface {
 	ValueAsDate() idl.Any
 	SetValueAsDate(value idl.Any) error
 	Files() idl.Any
+	SetFiles(value idl.Any) error
 	StepUp(n int32) error
 	StepDown(n int32) error
 	CheckValidity() (bool, error)

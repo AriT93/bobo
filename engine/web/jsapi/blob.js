@@ -207,6 +207,43 @@
  return result
  }
  P.finish(FileList)
+	const transfers = new WeakMap
+	class DataTransferItemList {
+		constructor(files, fileList) { this.files = files; this.fileList = fileList }
+		get length() { return this.files.length }
+		item(i) { return this.files[i >>> 0] === undefined ? null : this.itemFor(this.files[i >>> 0]) }
+		add(file) {
+			if (!files.has(file)) throw new TypeError("parameter is not a File")
+			const i = this.files.length
+			this.files.push(file)
+			Object.defineProperty(this.fileList, i, {value: file, enumerable: true})
+			return this.itemFor(file)
+		}
+		itemFor(file) {
+			return {kind: "file", type: of(blobs, file).type, getAsFile: () => file, getAsString: callback => callback(null)}
+		}
+		*[Symbol.iterator]() { for (const file of this.files) yield this.itemFor(file) }
+	}
+	class DataTransfer {
+		constructor() {
+			const values = []
+			const fileList = list(values)
+			const state = {values, fileList, items: new DataTransferItemList(values, fileList)}
+			transfers.set(this, state)
+		}
+		get files() { return of(transfers, this).fileList }
+		get items() { return of(transfers, this).items }
+		get dropEffect() { return "none" }
+		set dropEffect(_) {}
+		get effectAllowed() { return "uninitialized" }
+		set effectAllowed(_) {}
+		get types() { return of(transfers, this).values.length ? ["Files"] : [] }
+		clearData() {}
+		getData() { return "" }
+		setData() {}
+		setDragImage() {}
+	}
+	P.finish(DataTransfer)
  class FileReaderSync {
 		readAsArrayBuffer(b) { return of(blobs, b).bytes.slice().buffer }
 		readAsText(b, label = "utf-8") {
@@ -223,8 +260,8 @@
 	P.finish(FileReaderSync)
 	P.finish(Blob), P.finish(File), P.finish(FileReader), P.finish(ProgressEvent)
 	return {
-		globals: {Blob, FileReaderSync, FileList, File, FileReader, ProgressEvent, createObjectURL, revokeObjectURL},
-		make, file, list, concat, copy, progress,
+		globals: {Blob, FileReaderSync, FileList, File, FileReader, ProgressEvent, DataTransfer, createObjectURL, revokeObjectURL},
+		make, file, list, listValues: v => of(lists, v).slice(), concat, copy, progress,
 		is: v => blobs.has(v),
 		isFile: v => files.has(v),
 		bytes: v => of(blobs, v).bytes,

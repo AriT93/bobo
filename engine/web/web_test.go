@@ -393,3 +393,11 @@ func TestSetSelectionRangeEndBeforeStartCollapsesAtEnd(t *testing.T) {
 		t.Fatalf("collapsed selection = %s, want 1|1", got)
 	}
 }
+
+func TestDataTransferFilesCanBeAssignedToInput(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input type="file">`, options_{}).settle()
+	got := p.eval(`let input = document.querySelector("input"); let dt = new DataTransfer(); let file = new File(["abc"], "a.txt", {type:"text/plain"}); dt.items.add(file); input.files = dt.files; [dt.files.length, dt.files[0] === file, input.files[0] === file, input.files === dt.files, input.files[0].name].join("|")`)
+	if got != "1|true|true|true|a.txt" {
+		t.Fatalf("DataTransfer file assignment = %s, want 1|true|true|true|a.txt", got)
+	}
+}
