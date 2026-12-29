@@ -286,7 +286,7 @@ func (h *pageHost) serveFrame(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		w.WriteHeader(status)
-		_, _ = w.Write(answer.body)
+		answer.write(w, r)
 		return
 	}
 	body, headers, err := h.read(r.URL)
@@ -412,6 +412,27 @@ func (h *pageHost) frameResult(parent context.Context, file string, limit time.D
 			} else if len(log) < 4 {
 				log = append(log, m)
 			}
+		}
+	}
+}
+
+// write sends the body, in parts if the handler of the test does, so that a
+// test sees them arrive one by one.
+func (a *answer) write(w http.ResponseWriter, r *http.Request) {
+	if a.parts == 0 {
+		_, _ = w.Write(a.body)
+		return
+	}
+	size := len(a.body) / a.parts
+	for part := range slices.Chunk(a.body, size) {
+		if _, err := w.Write(part); err != nil {
+			return
+		}
+		w.(http.Flusher).Flush()
+		select {
+		case <-time.After(a.gap):
+		case <-r.Context().Done():
+			return
 		}
 	}
 }
