@@ -156,10 +156,7 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 				oldType = "text"
 			}
 		}
-		if !selectableInputType(oldType) && w.controlNode(n).selectable() {
-			s := w.controlNode(n).state()
-			s.start, s.end, s.direction = 0, 0, ""
-		}
+		w.inputTypeChanged(n, oldType)
 	case name == "nonce":
 		n.Nonce = nil
 	case name == "open" && n.Is(atom.Details) && (old == nil) != (value == nil):

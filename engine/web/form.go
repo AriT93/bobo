@@ -167,8 +167,68 @@ func inputType(n *dom.Node) string {
 	return "text"
 }
 
+func inputTypeMode(kind string) string {
+	switch kind {
+	case "hidden", "submit", "image", "reset", "button":
+		return "default"
+	case "checkbox", "radio":
+		return "default/on"
+	case "file":
+		return "filename"
+	default:
+		return "value"
+	}
+}
+
+func inputValueInType(n *dom.Node, kind string) string {
+	s := stateOf(n)
+	if s != nil && s.dirty {
+		return s.value
+	}
+	v, ok := n.GetAttributeNS("", "value")
+	if inputTypeMode(kind) == "default/on" && !ok {
+		return "on"
+	}
+	if inputTypeMode(kind) == "filename" {
+		return ""
+	}
+	return sanitizeType(n, kind, v)
+}
+
+func (w *Window) inputTypeChanged(n *dom.Node, oldType string) {
+	oldMode, newMode := inputTypeMode(oldType), inputTypeMode(inputType(n))
+	s := w.controlNode(n).state()
+	value := ""
+	if oldMode == "value" {
+		value = inputValueInType(n, oldType)
+	}
+	switch newMode {
+	case "default", "default/on":
+		if oldMode == "value" && value != "" {
+			n.SetAttributeNS("", "value", value)
+		}
+		s.dirty, s.value = false, ""
+	case "filename":
+		s.dirty, s.value = false, ""
+		s.files, s.fileList = nil, nil
+	case "value":
+		if oldMode != "value" {
+			s.dirty, s.value = false, ""
+		} else if s.dirty {
+			s.value = sanitize(n, value)
+		}
+	}
+	if !selectableInputType(oldType) && w.controlNode(n).selectable() {
+		s.start, s.end, s.direction = 0, 0, "none"
+	}
+}
+
 // sanitize is the value sanitization algorithm.
 func sanitize(n *dom.Node, v string) string {
+	return sanitizeType(n, inputType(n), v)
+}
+
+func sanitizeType(n *dom.Node, kind, v string) string {
 	strip := func() string { return strings.NewReplacer("\n", "", "\r", "").Replace(v) }
 	valid := func(re *regexp.Regexp) string {
 		if re.MatchString(v) {
@@ -176,7 +236,7 @@ func sanitize(n *dom.Node, v string) string {
 		}
 		return ""
 	}
-	switch inputType(n) {
+	switch kind {
 	case "text", "search", "tel", "password":
 		return strip()
 	case "url":
@@ -250,8 +310,9 @@ func controlValue(n *dom.Node) string {
 		v, ok := n.GetAttributeNS("", "value")
 		switch inputType(n) {
 		case "hidden", "submit", "image", "reset", "button":
+			return v
 		case "checkbox", "radio":
-			if s == nil || !s.dirty || s.value == "" {
+			if s == nil || !s.dirty {
 				if !ok {
 					return "on"
 				}

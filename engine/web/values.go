@@ -415,7 +415,11 @@ func (n *node) flaws() (f flaws) {
 			return f
 		case "hidden", "range", "color", "submit", "image", "reset", "button":
 			required = false
+		case "text", "search", "tel", "url", "email", "password":
+			required = required && !disabled(n.n) && !n.has("readonly")
 		}
+	} else if n.n.Is(atom.Textarea) {
+		required = required && !disabled(n.n) && !n.has("readonly")
 	}
 	v := controlValue(n.n)
 	if required && v == "" {

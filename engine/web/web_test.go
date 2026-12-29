@@ -875,10 +875,17 @@ func TestInputTypeChangePreservesDirtyValueAndResetsSelection(t *testing.T) {
 	}
 }
 
+func TestInputTypeChangeUpdatesDefaultValueAndDirtyState(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><form><input name="x" type="text"></form>`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); input.value = "from-value-mode"; input.type = "hidden"; let attr = input.getAttribute("value"); input.setAttribute("value", "from-attribute"); let changed = input.value; let submitted = new FormData(input.form).get("x"); input.type = "checkbox"; let check = input.value; input.type = "text"; let text = input.value; let checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.setAttribute("value", "saved"); checkbox.type = "text"; let checkboxText = checkbox.value; checkbox.type = "checkbox"; let checkboxAgain = checkbox.value; [attr, changed, submitted, check, text, checkboxText, checkboxAgain].join("|")`); got != "from-value-mode|from-attribute|from-attribute|from-attribute|from-attribute|saved|saved" {
+		t.Fatalf("type-change defaults = %q, want %q", got, "from-value-mode|from-attribute|from-attribute|from-attribute|from-attribute|saved|saved")
+	}
+}
+
 func TestValueMissingRemainsTrueWhenValidationIsBarred(t *testing.T) {
-	p := open(t, nil, `<!doctype html><body><input id="text" required readonly><input id="check" type="checkbox" required disabled>`, options_{}).settle()
-	if got := p.eval(`let dynamic = document.createElement("input"); dynamic.required = true; dynamic.readOnly = true; document.body.append(dynamic); [text.validity.valueMissing,check.validity.valueMissing,dynamic.validity.valueMissing].join("|")`); got != "true|true|true" {
-		t.Fatalf("barred valueMissing = %s, want true|true|true", got)
+	p := open(t, nil, `<!doctype html><body><input id="text" required readonly><input id="check" type="checkbox" required disabled><select id="select" required disabled><option value=""></option></select>`, options_{}).settle()
+	if got := p.eval(`let clone = document.createElement("input"); clone.type = "text"; document.body.append(clone); clone.required = true; clone.value = ""; [text.validity.valueMissing,check.validity.valueMissing,select.validity.valueMissing,clone.validity.valueMissing].join("|")`); got != "false|true|true|true" {
+		t.Fatalf("barred valueMissing = %s, want false|true|true|true", got)
 	}
 }
 
