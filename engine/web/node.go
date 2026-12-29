@@ -274,6 +274,8 @@ func (w *Window) cloned(from, to *dom.Node) {
 			}
 			if o, ok := a.Wrapper.(based); ok && o.base().form != nil {
 				f := *o.base().form
+				f.start, f.end, f.direction = 0, 0, ""
+				f.selectQueued = false
 				w.obj(b).(based).base().form = &f
 			}
 		}

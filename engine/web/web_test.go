@@ -857,6 +857,17 @@ func TestTextControlSelectEventFiresOnDisconnectedControl(t *testing.T) {
 	}
 }
 
+func TestClonedTextControlStartsCollapsedAndQueuesSelect(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let source = document.querySelector("input"); source.setSelectionRange(0, 1); let clone = source.cloneNode(true); let events = 0; clone.addEventListener("select", () => events++); let initial = clone.selectionStart + "," + clone.selectionEnd; clone.setSelectionRange(1, 2); clone.setSelectionRange(2, 3); initial + "|" + events`); got != "0,0|0" {
+		t.Fatalf("clone selection before queued event = %s, want 0,0|0", got)
+	}
+	p.settle()
+	if got := p.eval(`events`); got != "1" {
+		t.Fatalf("clone select event count = %s, want 1", got)
+	}
+}
+
 func TestSetRangeTextReplacesAndSelectsRange(t *testing.T) {
 	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
 	if got := p.eval(`let input = document.querySelector("input"); input.setRangeText("X", 1, 3, "select"); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`); got != "aXd|1|2" {
