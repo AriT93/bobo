@@ -210,12 +210,21 @@ func (n *node) GetAttribute(name string) (*string, error) { return value(n.n.Get
 func (n *node) GetAttributeNS(ns *string, name string) (*string, error) {
 	return value(n.n.GetAttributeNS(str(ns), name))
 }
-func (n *node) SetAttribute(name, v string) error { return ex(n.n.SetAttribute(name, v)) }
+func (n *node) SetAttribute(name, v string) error {
+	n.clearARIAExplicit(name)
+	return ex(n.n.SetAttribute(name, v))
+}
 func (n *node) SetAttributeNS(ns *string, name, v string) error {
+	n.clearARIAExplicit(name)
 	return ex(n.n.SetAttributeNS(str(ns), name, v))
 }
-func (n *node) RemoveAttribute(name string) error { n.n.RemoveAttribute(name); return nil }
+func (n *node) RemoveAttribute(name string) error {
+	n.clearARIAExplicit(name)
+	n.n.RemoveAttribute(name)
+	return nil
+}
 func (n *node) RemoveAttributeNS(ns *string, name string) error {
+	n.clearARIAExplicit(name)
 	n.n.RemoveAttributeNS(str(ns), name)
 	return nil
 }

@@ -609,6 +609,14 @@ func SameItems[T any](a, b []T) bool {
 	return true
 }
 
+// SameOptionalItems compares nullable FrozenArray attributes.
+func SameOptionalItems[T any](a, b *[]T) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return SameItems(*a, *b)
+}
+
 func same(a, b any) bool {
 	if a != nil && !reflect.TypeOf(a).Comparable() || b != nil && !reflect.TypeOf(b).Comparable() {
 		return reflect.DeepEqual(a, b)
