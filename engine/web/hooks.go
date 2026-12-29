@@ -21,13 +21,27 @@ func (w *Window) hook(d *dom.Document) {
 		Disconnected: w.disconnected,
 		Moved:        w.moved,
 		Attribute:    w.attribute,
-		Children: func(n *dom.Node) {
+		Children: func(n, child *dom.Node, added bool) func() {
 			if w.page.opt.AllowHeavyResources && n.Is(atom.Picture) {
-				w.pictureChanged(n)
+				if child.Is(atom.Source) {
+					if added {
+						w.pictureChanged(n, child)
+					} else {
+						next := child.NextSibling
+						return func() { w.pictureSourceRemoved(n, next) }
+					}
+				} else if child.Is(atom.Img) {
+					if added {
+						w.loadImageForMutation(child)
+					} else {
+						return func() { w.loadImageForMutation(child) }
+					}
+				}
 			}
-			if !w.parsing {
+			if added && n.Is(atom.Script) && !w.parsing {
 				w.prepare(n, nil)
 			}
+			return nil
 		},
 		SlotsChanged: func() { w.slotsChanged(d) },
 		Created:      w.created,
@@ -149,16 +163,77 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 		w.attributeHandler(n, name[2:], value)
 	case isSheetOwner(n):
 		w.sheetAttribute(n, name, value)
-	case w.page.opt.AllowHeavyResources && n.Is(atom.Source) && n.Parent != nil && n.Parent.Is(atom.Picture):
-		w.pictureChanged(n.Parent)
+	case w.page.opt.AllowHeavyResources && n.Is(atom.Source) && n.Parent != nil && n.Parent.Is(atom.Picture) && (name == "srcset" || name == "sizes" || name == "media" || name == "type"):
+		w.pictureChanged(n.Parent, n)
 	case w.page.opt.AllowHeavyResources && n.Is(atom.Video) && name == "src" && n.Connected():
 		w.video(n)
-	case n.Is(atom.Img) && (name == "src" || name == "srcset" || w.page.opt.AllowHeavyResources && (name == "sizes" || name == "loading" || name == "crossorigin" || name == "referrerpolicy")):
-		w.loadImage(n)
+	case n.Is(atom.Img) && (name == "src" || name == "srcset" || name == "sizes" || relevantImageStateChange(n, name, old, value)):
+		w.loadImageForMutation(n)
 	case isFrame(n):
 		w.frameAttribute(n, name, value)
 	case name == "src" && old == nil && n.Is(atom.Script) && !w.parsing:
 		w.prepare(n, nil)
+	}
+}
+
+func relevantImageStateChange(n *dom.Node, name string, old, value *string) bool {
+	if !imageHasSource(n) {
+		return false
+	}
+	switch name {
+	case "crossorigin":
+		return crossOriginState(old) != crossOriginState(value)
+	case "referrerpolicy":
+		return referrerPolicyState(old) != referrerPolicyState(value)
+	case "loading":
+		return loadingState(old) != loadingState(value)
+	}
+	return false
+}
+
+func imageHasSource(n *dom.Node) bool {
+	if n.HasAttributeNS("", "src") || n.HasAttributeNS("", "srcset") {
+		return true
+	}
+	for s := n.PrevSibling; s != nil && n.Parent != nil && n.Parent.Is(atom.Picture); s = s.PrevSibling {
+		if s.Is(atom.Source) && s.HasAttributeNS("", "srcset") {
+			return true
+		}
+	}
+	return false
+}
+
+func crossOriginState(value *string) string {
+	if value == nil {
+		return "no-cors"
+	}
+	if lower(strings.TrimSpace(*value)) == "use-credentials" {
+		return "use-credentials"
+	}
+	return "anonymous"
+}
+
+func referrerPolicyState(value *string) string {
+	if value == nil {
+		return "default"
+	}
+	switch lower(strings.TrimSpace(*value)) {
+	case "no-referrer", "no-referrer-when-downgrade", "same-origin", "origin", "strict-origin", "origin-when-cross-origin", "strict-origin-when-cross-origin", "unsafe-url":
+		return "explicit:" + lower(strings.TrimSpace(*value))
+	default:
+		return "default"
+	}
+}
+
+func loadingState(value *string) string {
+	if value == nil {
+		return "eager"
+	}
+	switch lower(strings.TrimSpace(*value)) {
+	case "lazy":
+		return "lazy"
+	default:
+		return "eager"
 	}
 }
 

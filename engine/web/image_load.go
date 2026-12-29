@@ -36,20 +36,57 @@ type imageLoad struct {
 	cancel  context.CancelFunc
 }
 
-func (w *Window) pictureChanged(p *dom.Node) {
+func (w *Window) pictureChanged(p, source *dom.Node) {
+	afterSource := false
 	for n := p.FirstChild; n != nil; n = n.NextSibling {
-		if n.Is(atom.Img) {
-			w.loadImage(n)
+		if n == source {
+			afterSource = true
+			continue
+		}
+		if afterSource && n.Is(atom.Img) {
+			w.loadImageForMutation(n)
 		}
 	}
 }
 
-func (w *Window) updateImage(n *node) {
+func (w *Window) pictureSourceRemoved(p, next *dom.Node) {
+	for n := next; n != nil; n = n.NextSibling {
+		if n.Is(atom.Img) {
+			w.loadImageForMutation(n)
+		}
+	}
+}
+
+func (w *Window) updateImage(n *node, reason imageUpdateReason) {
 	s := &w.images
 	if s.pending == nil {
 		s.pending = map[*node]*imageLoad{}
 		s.lazy = map[*node]*imageLoad{}
 		s.responsive = map[*dom.Node]bool{}
+	}
+	if n.image != nil && n.image.done && !n.image.broken && n.image.url != "" {
+		c := selectImage(n.n, w.view().Environment())
+		if c.src != "" {
+			if u, err := w.resolve(n.n.Document(), c.src); err == nil && u.Href() == n.image.url && sameImageRequest(n.n, n.image) {
+				if reason == imageUpdateEnvironment || reason == imageUpdateLifecycle {
+					return
+				}
+				if c.density == n.image.density {
+					im := &image{
+						url: n.image.url, width: n.image.width, height: n.image.height, density: n.image.density,
+						mode: n.image.mode, credentials: n.image.credentials, referrerPolicy: n.image.referrerPolicy, done: true,
+					}
+					n.image = im
+					w.post(func() error {
+						if n.image == im {
+							w.fire(n.n, "load", false, false)
+						}
+						return nil
+					})
+					return
+				}
+			}
+		}
 	}
 	if old := s.pending[n]; old != nil {
 		if old.req.URL == "" && old.im.pending {
@@ -73,6 +110,7 @@ func (w *Window) updateImage(n *node) {
 	im := &image{pending: true}
 	if n.image != nil {
 		im.url = n.image.url
+		im.lastAutoSize, im.hasAutoSize = n.image.lastAutoSize, n.image.hasAutoSize
 	}
 	n.image = im
 	l := &imageLoad{n: n, im: im}
@@ -131,7 +169,7 @@ func (l *imageLoad) selectSource() {
 		// Give following scripts a chance to install the error handler.
 		w.post(func() error {
 			if w.images.pending[n] == l {
-				l.finish(0, 0)
+				l.finish(imageDimensions{})
 			}
 			return nil
 		})
@@ -139,7 +177,7 @@ func (l *imageLoad) selectSource() {
 	}
 	u, err := w.resolve(n.n.Document(), c.src)
 	if err != nil {
-		l.finish(0, 0)
+		l.finish(imageDimensions{})
 		return
 	}
 	l.im.url = u.Href()
@@ -152,7 +190,7 @@ func (l *imageLoad) selectSource() {
 		}
 	}
 	if w.images.count >= maxImages || !w.allows(l.req) {
-		l.finish(0, 0)
+		l.finish(imageDimensions{})
 		return
 	}
 	w.images.count++
@@ -168,6 +206,9 @@ func (w *Window) lazyImages() {
 	for n, l := range w.images.lazy {
 		if !n.n.Connected() {
 			continue // it waits for its insertion
+		}
+		if allowsAutoSizes(n.n) {
+			renderedImageWidth(n.n)
 		}
 		c, err := w.view().Intersection(n.n, nil, func(r Rect) Rect {
 			return Rect{X: r.X - lazyImageMargin, Y: r.Y - lazyImageMargin, W: r.W + 2*lazyImageMargin, H: r.H + 2*lazyImageMargin}
@@ -202,16 +243,19 @@ func (a *agent) startImages() {
 		go func() {
 			defer end()
 			defer cancel()
-			res, b, err := w.get(ctx, l.req, maxImageBytes)
-			var x, y int
+			var res *Response
+			var b []byte
+			var err error
+			res, b, err = w.get(ctx, l.req, maxImageBytes)
+			d := imageDimensions{}
 			if err == nil && res.Status != 0 {
-				x, y = imageHeader(b, res.ContentType)
+				d = imageHeaderDimensions(b, res.ContentType)
 			}
 			w.loop.Post(js.SourceNetwork, func() error {
 				a.activeImages--
 				a.startImages()
 				if !w.gone && w.images.pending[l.n] == l {
-					l.finish(x, y)
+					l.finish(d)
 				}
 				return nil
 			})
@@ -219,19 +263,29 @@ func (a *agent) startImages() {
 	}
 }
 
-func (l *imageLoad) finish(x, y int) {
+func (l *imageLoad) finish(d imageDimensions) {
 	n, w, im := l.n, l.n.w, l.im
 	delete(w.images.pending, n)
 	if l.end != nil {
 		defer l.end()
 	}
 	im.done = true
-	im.broken = x == 0
+	im.broken = !d.valid
+	im.density = l.density
+	im.mode, im.credentials = l.req.Mode, l.req.Credentials
+	im.referrerPolicy = referrerPolicyState(imageAttribute(n.n, "referrerpolicy"))
 	event := "error"
 	if !im.broken {
 		event = "load"
-		im.width = uint32(min(math.Round(float64(x)/l.density), 65535))
-		im.height = uint32(min(math.Round(float64(y)/l.density), 65535))
+		width, height := float64(d.width), float64(d.height)
+		if d.densityCorrectWidth {
+			width /= l.density
+		}
+		if d.densityCorrectHeight {
+			height /= l.density
+		}
+		im.width = uint32(min(math.Round(width), 65535))
+		im.height = uint32(min(math.Round(height), 65535))
 	}
 	im.settle()
 	w.imageChanged()

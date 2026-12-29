@@ -11,55 +11,77 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/AriT93/bobo/engine/css/property"
 )
 
 const maxImageBytes = 4 << 20
 
+type imageDimensions struct {
+	width, height                             int
+	densityCorrectWidth, densityCorrectHeight bool
+	valid                                     bool
+}
+
 // Read configurations only. In particular, never allocate from a dimension
 // or a chunk length in the file.
 func imageHeader(b []byte, mime string) (int, int) {
-	if len(b) > maxImageBytes {
+	d := imageHeaderDimensions(b, mime)
+	if !d.valid {
 		return 0, 0
 	}
-	var w, h int
+	return d.width, d.height
+}
+
+func imageHeaderDimensions(b []byte, mime string) imageDimensions {
+	if len(b) > maxImageBytes {
+		return imageDimensions{}
+	}
+	var d imageDimensions
 	switch {
 	case bytes.HasPrefix(b, []byte("\x89PNG\r\n\x1a\n")):
 		if !bytes.HasSuffix(b, []byte("IEND\xaeB\x60\x82")) {
-			return 0, 0
+			return imageDimensions{}
 		}
 		c, err := png.DecodeConfig(bytes.NewReader(b))
 		if err == nil {
-			w, h = c.Width, c.Height
+			d = imageDimensions{width: c.Width, height: c.Height, densityCorrectWidth: true, densityCorrectHeight: true, valid: true}
 		}
 	case bytes.HasPrefix(b, []byte("\xff\xd8")):
 		if !bytes.Contains(b, []byte("\xff\xd9")) {
-			return 0, 0
+			return imageDimensions{}
 		}
 		c, err := jpeg.DecodeConfig(bytes.NewReader(b))
 		if err == nil {
-			w, h = c.Width, c.Height
+			d = imageDimensions{width: c.Width, height: c.Height, densityCorrectWidth: true, densityCorrectHeight: true, valid: true}
 		}
 	case bytes.HasPrefix(b, []byte("GIF")):
 		if b[len(b)-1] != 0x3b {
-			return 0, 0
+			return imageDimensions{}
 		}
 		c, err := gif.DecodeConfig(bytes.NewReader(b))
 		if err == nil {
-			w, h = c.Width, c.Height
+			d = imageDimensions{width: c.Width, height: c.Height, densityCorrectWidth: true, densityCorrectHeight: true, valid: true}
 		}
 	case bytes.HasPrefix(b, []byte("BM")):
-		w, h = bitmapHeader(b)
+		d.width, d.height = bitmapHeader(b)
+		d.densityCorrectWidth, d.densityCorrectHeight = true, true
 	case bytes.HasPrefix(b, []byte("RIFF")):
-		w, h = webpHeader(b)
+		d.width, d.height = webpHeader(b)
+		d.densityCorrectWidth, d.densityCorrectHeight = true, true
 	case bytes.HasPrefix(b, []byte{0, 0, 1, 0}):
-		w, h = iconHeader(b)
+		d.width, d.height = iconHeader(b)
+		d.densityCorrectWidth, d.densityCorrectHeight = true, true
 	case strings.EqualFold(strings.TrimSpace(strings.SplitN(mime, ";", 2)[0]), "image/svg+xml"):
-		w, h = svgHeader(b)
+		d = svgHeaderDimensions(b)
 	}
-	if w <= 0 || h <= 0 || w > 65535 || h > 65535 || int64(w)*int64(h) > 100000000 {
-		return 0, 0
+	if d.width > 0 && d.height > 0 {
+		d.valid = true
 	}
-	return w, h
+	if !d.valid || d.width < 0 || d.height < 0 || d.width > 65535 || d.height > 65535 || int64(d.width)*int64(d.height) > 100000000 {
+		return imageDimensions{}
+	}
+	return d
 }
 
 func bitmapHeader(b []byte) (int, int) {
@@ -155,32 +177,33 @@ func webpHeader(b []byte) (int, int) {
 	return 0, 0
 }
 
-func svgHeader(b []byte) (int, int) {
+func svgHeaderDimensions(b []byte) imageDimensions {
 	d := xml.NewDecoder(bytes.NewReader(bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))))
 	var w, h, vw, vh float64
+	var haveW, haveH bool
 	depth := 0
 	root := false
 	for {
 		t, err := d.Token()
 		if err != nil {
 			if err != io.EOF || !root || depth != 0 {
-				return 0, 0
+				return imageDimensions{}
 			}
 			break
 		}
 		switch t := t.(type) {
 		case xml.Directive:
-			return 0, 0
+			return imageDimensions{}
 		case xml.StartElement:
 			depth++
 			if depth > 64 || len(t.Attr) > 256 {
-				return 0, 0
+				return imageDimensions{}
 			}
 			if depth != 1 {
 				continue
 			}
 			if root || t.Name.Local != "svg" || t.Name.Space != "" && t.Name.Space != "http://www.w3.org/2000/svg" {
-				return 0, 0
+				return imageDimensions{}
 			}
 			root = true
 			for _, a := range t.Attr {
@@ -189,9 +212,9 @@ func svgHeader(b []byte) (int, int) {
 				}
 				switch a.Name.Local {
 				case "width":
-					w = svgLength(a.Value)
+					w, haveW = svgIntrinsicLength(a.Value)
 				case "height":
-					h = svgLength(a.Value)
+					h, haveH = svgIntrinsicLength(a.Value)
 				case "viewBox":
 					fields := strings.Fields(strings.ReplaceAll(a.Value, ",", " "))
 					if len(fields) == 4 {
@@ -204,27 +227,116 @@ func svgHeader(b []byte) (int, int) {
 			depth--
 		case xml.CharData:
 			if depth == 0 && len(bytes.TrimSpace(t)) != 0 {
-				return 0, 0
+				return imageDimensions{}
 			}
 		}
 	}
 	if vw > 0 && vh > 0 {
 		switch {
-		case w == 0 && h == 0:
-			w, h = vw, vh
-		case w == 0:
-			w = h * vw / vh
-		case h == 0:
-			h = w * vh / vw
+		case haveW && w == 0 && !haveH:
+			w, h, haveH = 0, 0, true
+		case haveH && h == 0 && !haveW:
+			w, h, haveW = 0, 0, true
+		case haveW && w == 0 || haveH && h == 0:
+			// CSS Images 3, §5.2: a zero natural dimension stays zero; the other explicit dimension is preserved.
+		case haveW && w > 0 && (!haveH || h == 0):
+			h, haveH = w*vh/vw, true
+		case haveH && h > 0 && (!haveW || w == 0):
+			w, haveW = h*vw/vh, true
+		case !haveW && !haveH:
+			w, h = fitAspect(300, 150, vw/vh)
+		default:
+			if !haveW {
+				w = 300
+			}
+			if !haveH {
+				h = 150
+			}
+		}
+	} else {
+		if !haveW {
+			w = 300
+		}
+		if !haveH {
+			h = 150
 		}
 	}
-	if w == 0 {
-		w = 300
+	return imageDimensions{
+		width: int(math.Round(w)), height: int(math.Round(h)),
+		densityCorrectWidth: haveW, densityCorrectHeight: haveH, valid: true,
 	}
-	if h == 0 {
-		h = 150
+}
+
+func svgHeader(b []byte) (int, int) {
+	d := svgHeaderDimensions(b)
+	return d.width, d.height
+}
+
+func fitAspect(maxW, maxH, ratio float64) (float64, float64) {
+	w, h := maxW, maxW/ratio
+	if h > maxH {
+		w, h = maxH*ratio, maxH
 	}
-	return int(math.Round(w)), int(math.Round(h))
+	return w, h
+}
+
+func svgIntrinsicLength(s string) (float64, bool) {
+	s = strings.TrimSpace(s)
+	if len(s) == 0 || len(s) > 64 {
+		return 0, false
+	}
+	i := 0
+	if s[i] == '+' || s[i] == '-' {
+		i++
+	}
+	startDigits := i
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	hasDigits := i > startDigits
+	if i < len(s) && s[i] == '.' {
+		i++
+		fractionStart := i
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+		}
+		hasDigits = hasDigits || i > fractionStart
+	}
+	if !hasDigits {
+		return 0, false
+	}
+	numberEnd := i
+	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
+		exponent := i + 1
+		if exponent < len(s) && (s[exponent] == '+' || s[exponent] == '-') {
+			exponent++
+		}
+		exponentDigits := exponent
+		for exponent < len(s) && s[exponent] >= '0' && s[exponent] <= '9' {
+			exponent++
+		}
+		if exponent > exponentDigits {
+			numberEnd = exponent
+		}
+	}
+	v, err := strconv.ParseFloat(s[:numberEnd], 64)
+	if err != nil {
+		return 0, false
+	}
+	unit := strings.ToLower(strings.TrimSpace(s[numberEnd:]))
+	if unit == "" {
+		unit = "px"
+	}
+	switch unit {
+	case "px", "cm", "mm", "q", "in", "pt", "pc":
+	default:
+		return 0, false
+	}
+	v, unit = property.Absolute(v, unit, &property.DefaultLengths)
+	if unit != "px" || v < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
+		return 0, false
+	}
+	return v, true
 }
 
 func svgLength(s string) float64 {

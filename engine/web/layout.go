@@ -151,7 +151,7 @@ func (w *Window) interrupted() error {
 func (p *Page) SetViewport(w, h float64) {
 	p.w.view().SetViewport(w, h)
 	for n := range p.w.images.responsive {
-		p.w.loadImage(n)
+		p.w.loadImageForEnvironment(n)
 	}
 	p.w.resized = true
 	p.Loop.RequestRender()
