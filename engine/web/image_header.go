@@ -267,11 +267,6 @@ func svgHeaderDimensions(b []byte) imageDimensions {
 	}
 }
 
-func svgHeader(b []byte) (int, int) {
-	d := svgHeaderDimensions(b)
-	return d.width, d.height
-}
-
 func fitAspect(maxW, maxH, ratio float64) (float64, float64) {
 	w, h := maxW, maxW/ratio
 	if h > maxH {

@@ -90,13 +90,8 @@ func (h *pageHost) preflight(u *url.URL, in http.Header) (*answer, error) {
 	if token != "" {
 		data = h.stashValue("preflight\x00" + token)
 	}
-	if data.controlHeaders == "" && !data.hasControl {
-		data.controlHeaders = ""
-	}
 	if q.Has("origin") {
-		for _, origin := range strings.Split(q.Get("origin"), ", ") {
-			a.header["access-control-allow-origin"] = append(a.header["access-control-allow-origin"], origin)
-		}
+		a.header["access-control-allow-origin"] = append(a.header["access-control-allow-origin"], strings.Split(q.Get("origin"), ", ")...)
 	} else {
 		a.set("access-control-allow-origin", "*")
 	}
