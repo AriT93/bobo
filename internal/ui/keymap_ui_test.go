@@ -7,6 +7,7 @@ import (
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/keymap"
 	"github.com/AriT93/bobo/internal/reader"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestRuntimeHelpUsesCommandRegistry(t *testing.T) {
@@ -124,6 +125,21 @@ func TestCommandPaletteHidesWrongViewRows(t *testing.T) {
 	for _, row := range m.paletteRows("") {
 		if strings.HasPrefix(row.command.ID, "source.") || strings.HasPrefix(row.command.ID, "diff.") || strings.HasPrefix(row.command.ID, "pr.") || strings.HasPrefix(row.command.ID, "feed.") {
 			t.Errorf("wrong-view row visible: %s", row.command.ID)
+		}
+	}
+}
+
+func TestPaletteOverlayFitsTerminalAndKeepsWideCells(t *testing.T) {
+	for _, size := range [][2]int{{80, 24}, {140, 40}} {
+		got := overlayPalette(strings.Repeat("背景ページ\n", size[1]), size[0], size[1], []string{"Commands", "filter: 日本語", "very long title with a control\x1b[31m character"})
+		lines := strings.Split(got, "\n")
+		if len(lines) != size[1] {
+			t.Fatalf("overlay rows at %dx%d = %d", size[0], size[1], len(lines))
+		}
+		for i, line := range lines {
+			if w := ansi.StringWidth(line); w > size[0] {
+				t.Errorf("overlay line %d width = %d at terminal width %d", i, w, size[0])
+			}
 		}
 	}
 }

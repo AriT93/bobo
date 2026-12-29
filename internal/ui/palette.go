@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 	"unicode"
@@ -9,6 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/keymap"
+	"github.com/AriT93/bobo/internal/render"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type commandPalette struct {
@@ -23,6 +24,9 @@ type paletteRow struct {
 }
 
 func (m *Model) openPalette(mode string) tea.Cmd {
+	if m.img != nil {
+		m.img.deleteAll()
+	}
 	m.palette = &commandPalette{mode: mode}
 	m.showHelp = false
 	m.showInfo = false
@@ -134,16 +138,101 @@ func (m Model) commandAvailable(id string) bool {
 	return true
 }
 
-func (p *commandPalette) lines(rows []paletteRow, filter string) []string {
+func (p *commandPalette) lines(rows []paletteRow, filter string, height int) []string {
 	labels := make([]string, 0, len(rows))
 	for _, row := range rows {
-		label := fmt.Sprintf("%-32s %s", row.command.Desc, row.command.ID)
+		label := render.Sanitize(row.command.Desc)
+		if filter != "" {
+			label = highlightPaletteMatch(label, filter)
+		}
 		if len(row.keys) > 0 {
-			label += "  " + strings.Join(row.keys, ", ")
+			label += "  " + styleDim.Render(strings.Join(row.keys, ", "))
+		}
+		if strings.Contains(strings.ToLower(filter), strings.ToLower(row.command.ID)) {
+			label += "  " + styleDim.Render(row.command.ID)
 		}
 		labels = append(labels, label)
 	}
-	return pickerListLines("Command palette", "type to filter · ↑/↓ select · enter runs · esc closes", filter, labels, p.cursor, "no matching commands")
+	visible := max(height-7, 1)
+	start := max(0, p.cursor-visible+1)
+	if start > len(labels)-visible {
+		start = max(0, len(labels)-visible)
+	}
+	end := min(len(labels), start+visible)
+	shown := labels[start:end]
+	return paletteBoxLines("Commands", filter, shown, p.cursor-start)
+}
+
+func highlightPaletteMatch(label, query string) string {
+	q := []rune(strings.ToLower(query))
+	if len(q) == 0 {
+		return label
+	}
+	runes := []rune(label)
+	var out strings.Builder
+	qi := 0
+	for _, r := range runes {
+		if qi < len(q) && unicode.ToLower(r) == q[qi] {
+			out.WriteString(styleSel.Render(string(r)))
+			qi++
+		} else {
+			out.WriteRune(r)
+		}
+	}
+	return out.String()
+}
+
+func paletteBoxLines(title, query string, labels []string, cursor int) []string {
+	lines := []string{styleBold(title), "filter: " + query, styleDim.Render("↑/↓ select · enter runs · esc closes"), ""}
+	if len(labels) == 0 {
+		return append(lines, styleDim.Render("no matching commands"))
+	}
+	for i, label := range labels {
+		if i == cursor {
+			label = styleSel.Render("› " + label)
+		} else {
+			label = "  " + label
+		}
+		lines = append(lines, label)
+	}
+	return lines
+}
+
+// overlayPalette draws an opaque, ANSI-aware box on top of the current page.
+func overlayPalette(body string, width, height int, lines []string) string {
+	if width < 1 || height < 1 {
+		return body
+	}
+	boxWidth := min(width, 76)
+	inner := max(boxWidth-4, 1)
+	maxRows := max(height-4, 1)
+	if len(lines) > maxRows {
+		lines = lines[:maxRows]
+	}
+	box := make([]string, 0, len(lines)+2)
+	box = append(box, "┌"+strings.Repeat("─", boxWidth-2)+"┐")
+	for _, line := range lines {
+		line = ansi.Truncate(line, inner, "")
+		box = append(box, "│ "+line+strings.Repeat(" ", max(0, inner-ansi.StringWidth(line)))+" │")
+	}
+	box = append(box, "└"+strings.Repeat("─", boxWidth-2)+"┘")
+	if len(box) > height {
+		box = box[:height]
+	}
+	base := strings.Split(body, "\n")
+	for len(base) < height {
+		base = append(base, "")
+	}
+	left := (width - boxWidth) / 2
+	top := max(0, (height-len(box))/2)
+	for i, row := range box {
+		y := top + i
+		if y >= len(base) {
+			break
+		}
+		base[y] = ansi.Cut(base[y], 0, left) + row + ansi.Cut(base[y], left+boxWidth, width)
+	}
+	return strings.Join(base[:min(len(base), height)], "\n")
 }
 
 func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {

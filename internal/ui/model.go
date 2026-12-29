@@ -1061,7 +1061,6 @@ func (m *Model) refresh() {
 		return
 	}
 	if m.palette != nil {
-		m.vp.SetContentLines(indent(m.palette.lines(m.paletteRows(m.input.Value()), m.input.Value())))
 		return
 	}
 	if m.showHelp {
@@ -2418,6 +2417,9 @@ func (m Model) View() tea.View {
 		body = m.followView()
 	} else {
 		body = vp.View()
+	}
+	if m.palette != nil {
+		body = overlayPalette(body, m.width, vp.Height(), m.palette.lines(m.paletteRows(m.input.Value()), m.input.Value(), vp.Height()))
 	}
 	rows = append(rows, body, bottom)
 	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, rows...))
