@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -372,6 +373,28 @@ func TestSetRangeTextPreserveSelection(t *testing.T) {
 	}
 	if got := p.eval(`input.setSelectionRange(5, 5); input.setRangeText("Q"); input.selectionStart + "|" + input.selectionEnd`); got != "5|5" {
 		t.Fatalf("setRangeText preserve at range end = %s, want 5|5", got)
+	}
+}
+
+func TestSetRangeTextPreserveWithExplicitRange(t *testing.T) {
+	tests := []struct {
+		name, replacement string
+		from, to          int
+		want              string
+	}{
+		{"replace before selection", "XY", 0, 1, "XYbcdefgh|4|6"},
+		{"delete through selection start", "", 2, 4, "abefgh|2|3"},
+		{"replace across selection end", "WXYZ", 4, 6, "abcdWXYZgh|3|8"},
+		{"replace selection", "Q", 2, 7, "abQh|2|3"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := open(t, nil, `<!doctype html><body><input value="abcdefgh">`, options_{}).settle()
+			expr := fmt.Sprintf(`let input = document.querySelector("input"); input.setSelectionRange(3, 5); input.setRangeText(%q, %d, %d, "preserve"); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`, tt.replacement, tt.from, tt.to)
+			if got := p.eval(expr); got != tt.want {
+				t.Fatalf("setRangeText preserve result = %s, want %s", got, tt.want)
+			}
+		})
 	}
 }
 

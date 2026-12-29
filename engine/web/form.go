@@ -547,19 +547,26 @@ func (n *node) SetRangeText(replacement string, start, end idl.Optional[uint32],
 	case "end":
 		nextStart, nextEnd, direction = from+replacementSize, from+replacementSize, "none"
 	case "preserve":
-		if !start.Set && !end.Set {
-			delta := int64(replacementSize) - int64(to-from)
-			adjust := func(offset uint32) uint32 {
-				if offset > to {
-					return uint32(int64(offset) + delta)
-				}
-				if offset > from {
-					return from + replacementSize
-				}
-				return offset
+		delta := int64(replacementSize) - int64(to-from)
+		adjustStart := func(offset uint32) uint32 {
+			if offset > to {
+				return uint32(int64(offset) + delta)
 			}
-			nextStart, nextEnd = adjust(oldStart), adjust(oldEnd)
+			if offset > from {
+				return from
+			}
+			return offset
 		}
+		adjustEnd := func(offset uint32) uint32 {
+			if offset > to {
+				return uint32(int64(offset) + delta)
+			}
+			if offset > from {
+				return from + replacementSize
+			}
+			return offset
+		}
+		nextStart, nextEnd = adjustStart(oldStart), adjustEnd(oldEnd)
 	}
 	nextValue := dom.SliceData(value, 0, int(from)) + replacement + dom.SliceData(value, int(to), int(size))
 	if err := n.SetValue(nextValue); err != nil {
