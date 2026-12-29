@@ -62,7 +62,7 @@ type Request struct {
 	Schema                                   Schema
 	Definition                               Index
 	Key, Primary                             *Key
-	KeysOnly, HasIndex                       bool
+	KeysOnly, HasIndex, HasCount              bool
 	Range                                    Range
 	Record                                   Record
 	Count                                    int
@@ -448,7 +448,7 @@ func (t *transaction) perform(r Request, m *Manager) Result {
 		}
 		t.change(s, r.Store).remove(r.Range, r.Op == "clear")
 		return Result{}
-	case "get", "getAll", "count", "cursor", "continue":
+	case "get", "getAll", "getAllRecords", "count", "cursor", "continue":
 		return t.query(s, r, m)
 	}
 	return failure("InvalidStateError")

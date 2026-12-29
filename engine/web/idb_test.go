@@ -30,6 +30,28 @@ func TestIndexedDB(t *testing.T) {
  `)
 }
 
+func TestIndexedDBGetAllOptionsAndRecords(t *testing.T) {
+	runScript(t, nil, `
+ const result = r => new Promise((ok,fail)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)})
+ const open=indexedDB.open("all-options",1)
+ open.onupgradeneeded=()=>{
+  const s=open.result.createObjectStore("rows")
+  s.createIndex("group","group")
+  for(const [k,group] of [[1,"a"],[2,"a"],[3,"b"]])s.put({group,k},k)
+ }
+ const db=await result(open), tx=db.transaction("rows"), s=tx.objectStore("rows"), i=s.index("group")
+ eq((await result(s.getAll({direction:"prev",count:2}))).map(x=>x.k),[3,2],"store values")
+ eq(await result(s.getAllKeys({direction:"prev",query:IDBKeyRange.lowerBound(2),count:1})),[3],"store keys")
+ eq((await result(i.getAll({direction:"prevunique"}))).map(x=>x.k),[3,2],"index values")
+ eq(await result(i.getAllKeys({direction:"prevunique"})),[3,2],"index keys")
+ const records=await result(i.getAllRecords({direction:"next",query:"a"}))
+ eq(records.map(r=>[r.key,r.primaryKey,r.indexKey,r.value.k]),[["a",1,"a",1],["a",2,"a",2]],"index records")
+ const storeRecords=await result(s.getAllRecords({direction:"prev",count:1}))
+ eq(storeRecords.map(r=>[r.key,r.primaryKey,r.indexKey??null,r.value.k]),[[3,3,null,3]],"store records")
+ db.close()
+ `)
+}
+
 // Plain values are stored as JSON and others as a graph. A page must not be
 // able to tell which.
 func TestIndexedDBValues(t *testing.T) {

@@ -10,6 +10,13 @@ func compareRows(a, b Row) int {
 }
 
 func (t *transaction) query(s *Store, r Request, m *Manager) Result {
+	if r.Op == "getAllRecords" {
+		switch r.Direction {
+		case "", "next", "prev", "nextunique", "prevunique":
+		default:
+			return failure("TypeError")
+		}
+	}
 	var c *cursor
 	if r.Op == "cursor" {
 		if len(t.cursors) >= MaxCursors {
@@ -37,6 +44,23 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 		}
 	}
 	rows := within(s.rows(r.Index, r.HasIndex), r.Range)
+	if r.Op == "getAllRecords" || r.Direction != "" {
+		rows = append([]Row(nil), rows...)
+		if r.Direction == "prev" || r.Direction == "prevunique" {
+			for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
+				rows[i], rows[j] = rows[j], rows[i]
+			}
+		}
+		if r.Direction == "nextunique" || r.Direction == "prevunique" {
+			unique := rows[:0]
+			for _, row := range rows {
+				if len(unique) == 0 || Compare(unique[len(unique)-1].Key, row.Key) != 0 {
+					unique = append(unique, row)
+				}
+			}
+			rows = unique
+		}
+	}
 	value := func(row Row) Row {
 		if !r.KeysOnly {
 			row.Value = s.Records[row.Primary.id()].Value
@@ -59,7 +83,9 @@ func (t *transaction) query(s *Store, r Request, m *Manager) Result {
 	if r.Op == "get" {
 		r.Count = 1
 	}
-	if r.Count > 0 && len(rows) > r.Count {
+	if r.HasCount && r.Count == 0 {
+		rows = nil
+	} else if r.Count > 0 && len(rows) > r.Count {
 		rows = rows[:r.Count]
 	}
 	size := 0
