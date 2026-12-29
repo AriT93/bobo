@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"sync"
 
 	js "github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/internal/conformance"
@@ -77,13 +78,25 @@ func (engineJS) NewRealm(h conformance.JSHost) (conformance.JSRealm, error) {
 }
 
 type engineJSRealm struct {
-	r     *js.Runtime
-	realm *js.Realm
+	r      *js.Runtime
+	realm  *js.Realm
+	mu     sync.Mutex
+	cancel context.CancelFunc
 }
 
 func (e *engineJSRealm) Run(name, source string) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	e.mu.Lock()
+	e.cancel = cancel
+	e.mu.Unlock()
+	defer func() {
+		cancel()
+		e.mu.Lock()
+		e.cancel = nil
+		e.mu.Unlock()
+	}()
 	var result error
-	err := e.r.Do(context.Background(), func() error {
+	err := e.r.Do(ctx, func() error {
 		parsed, _, err := e.realm.EvalClassic(name, source)
 		if err != nil {
 			phase := conformance.PhaseRuntime
@@ -111,5 +124,12 @@ func (e *engineJSRealm) Run(name, source string) error {
 func (e *engineJSRealm) RunModule(name, source string) error {
 	return conformance.ErrUnsupported
 }
-func (e *engineJSRealm) Interrupt() {}
-func (e *engineJSRealm) Close()     { e.r.Close() }
+func (e *engineJSRealm) Interrupt() {
+	e.mu.Lock()
+	cancel := e.cancel
+	e.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+func (e *engineJSRealm) Close() { e.Interrupt(); e.r.Close() }

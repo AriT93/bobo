@@ -103,6 +103,8 @@ type Runtime struct {
 	funcs   []hostFunc
 	funcIDs map[funcKey]int32
 
+	wellKnown map[string]raw
+
 	rejected  []*rejection
 	rejecting map[uintptr]*rejection // the unhandled ones, by promise
 	ordinary  bool                   // exotic lookups find nothing
@@ -175,7 +177,8 @@ func New(opt Options) (*Runtime, error) {
 		heap:   &cHeap{budget: opt.Budget, limit: uintptr(opt.MemoryLimit), due: firstGC},
 		realms: map[uintptr]*Realm{}, globals: map[uintptr]*cell{},
 		wrappers: map[any]*cell{}, roots: map[*slot]struct{}{},
-		funcIDs: map[funcKey]int32{}, jobs: map[int32]func() error{},
+		wellKnown: map[string]raw{},
+		funcIDs:   map[funcKey]int32{}, jobs: map[int32]func() error{},
 		rejecting: map[uintptr]*rejection{}, external: map[uintptr]any{},
 	}
 	r.scopeID = uint64(r.id) << 40 // so no other runtime accepts its values

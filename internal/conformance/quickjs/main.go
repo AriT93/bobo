@@ -8,7 +8,7 @@
 package main
 
 import (
-	"flag"
+	"strings"
 
 	"github.com/AriT93/bobo/internal/conformance"
 )
@@ -16,15 +16,34 @@ import (
 const update = "(cd internal/conformance/quickjs && go run -mod=mod . -update)"
 
 func main() {
-	useEngineJS := flag.Bool("engine-js", false, "run with engine/js realms")
 	conformance.Main(update, func(o conformance.Options) ([]conformance.Report, error) {
 		dir, err := conformance.Test262.Fetch(o.Cache)
 		if err != nil {
 			return nil, err
 		}
-		if *useEngineJS {
-			return conformance.RunTest262(dir, engineJS{}, o)
+		reports, err := conformance.RunTest262(dir, engine{}, o)
+		if err != nil {
+			return nil, err
 		}
-		return conformance.RunTest262(dir, engine{}, o)
+		featureOptions := o
+		featureOptions.Filter.RequiredPaths = [][]string{{
+			"test/built-ins/Array/fromAsync/",
+			"test/built-ins/DisposableStack/",
+			"test/built-ins/AsyncDisposableStack/",
+			"test/built-ins/SuppressedError/",
+			"test/built-ins/Iterator/",
+			"test/built-ins/Symbol/dispose",
+			"test/built-ins/Symbol/asyncDispose",
+			"test/built-ins/AsyncIteratorPrototype/",
+			"test/built-ins/NativeErrors/SuppressedError",
+		}}
+		features, err := conformance.RunTest262(dir, engineJS{}, featureOptions)
+		if err != nil {
+			return nil, err
+		}
+		for i := range features {
+			features[i].Suite = strings.Replace(features[i].Suite, "test262/", "test262-features/", 1)
+		}
+		return append(reports, features...), nil
 	})
 }

@@ -677,6 +677,9 @@ func TestEagerResourceManagement(t *testing.T) {
 	p.run(`(async () => { const s = new AsyncDisposableStack(); s.use(null); try { await s.disposeAsync(); globalThis.nullAsyncDisposal = 'ok'; } catch (e) { globalThis.nullAsyncDisposal = String(e) + '|' + e.stack; } })()`)
 	do(t, p.Runtime, func() error { return p.Checkpoint() })
 	p.want(`nullAsyncDisposal`, `ok`)
+	p.run(`(async () => { const s = new AsyncDisposableStack(); s.use({ [Symbol.dispose]() { return Promise.reject('ignored'); } }); try { await s.disposeAsync(); globalThis.syncFallbackAsyncDispose = 'ok'; } catch (e) { globalThis.syncFallbackAsyncDispose = String(e); } })()`)
+	do(t, p.Runtime, func() error { return p.Checkpoint() })
+	p.want(`syncFallbackAsyncDispose`, `ok`)
 	p.run(`(async () => { const s = new AsyncDisposableStack(); s.defer(() => { throw 'first'; }); s.defer(() => { throw 'last'; }); const originalPromise = Promise, originalResolve = Promise.resolve, originalSuppressed = SuppressedError; Promise = {}; Promise.resolve = undefined; SuppressedError = function(){ throw 1; }; try { await s.disposeAsync(); globalThis.cachedDisposal = 'resolved'; } catch (e) { globalThis.cachedDisposal = String(e) + '|' + String(e.error) + '|' + String(e.suppressed) + '|' + (e instanceof originalSuppressed); } Promise = originalPromise; Promise.resolve = originalResolve; SuppressedError = originalSuppressed; })()`)
 	do(t, p.Runtime, func() error { return p.Checkpoint() })
 	p.want(`cachedDisposal`, `SuppressedError: An error was suppressed during disposal|first|last|true`)
@@ -699,6 +702,12 @@ func TestEagerResourceManagement(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		if err = second.Set(second.Global(), "otherDispose", erSymbol(p.rl, "dispose")); err != nil {
+			return err
+		}
+		if err = second.Set(second.Global(), "otherAsyncDispose", erSymbol(p.rl, "asyncDispose")); err != nil {
+			return err
+		}
 		v, err := second.Eval("eager natives in second realm", `typeof DisposableStack + '|' + typeof Array.fromAsync + '|' + (Symbol.keyFor(Symbol.dispose) === undefined)`)
 		if err == nil {
 			got, e := second.ToString(v)
@@ -707,6 +716,13 @@ func TestEagerResourceManagement(t *testing.T) {
 			}
 			if got != "function|function|true" {
 				t.Errorf("second realm native setup: got %q", got)
+			}
+		}
+		v, err = second.Eval("shared well-known symbols", `Symbol.dispose === otherDispose && Symbol.asyncDispose === otherAsyncDispose`)
+		if err == nil {
+			got := p.Runtime.ToBool(v)
+			if !got {
+				t.Error("disposal symbols differ across realms in one runtime")
 			}
 		}
 		return err

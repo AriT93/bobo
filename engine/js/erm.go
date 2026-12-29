@@ -8,6 +8,7 @@ type erRecord struct {
 	fn, receiver, arg *Ref
 	withArg           bool
 	awaitOnly         bool
+	awaitResult       bool
 }
 
 type erStack struct {
@@ -50,19 +51,6 @@ func init() {
 	suppressedErrorClass.New = newSuppressedError
 }
 
-func receiverStack(c *Call) (*erStack, error) {
-	cl := disposableStackClass
-	if s, err := c.Receiver(cl); err == nil {
-		return s.(*erStack), nil
-	}
-	cl = asyncDisposableStackClass
-	s, err := c.Receiver(cl)
-	if err != nil {
-		return nil, err
-	}
-	return s.(*erStack), nil
-}
-
 func stackFor(c *Call, async bool) (*erStack, error) {
 	cl := disposableStackClass
 	if async {
@@ -92,6 +80,7 @@ func erUse(c *Call, async bool) (Value, error) {
 		return v, nil
 	}
 	disposeName := "dispose"
+	awaitResult := false
 	if async {
 		disposeName = "asyncDispose"
 	}
@@ -102,6 +91,8 @@ func erUse(c *Call, async bool) (Value, error) {
 	}
 	if async && fn.IsNullish() {
 		fn, err = c.Realm.Get(v, erSymbol(c.Realm, "dispose"))
+	} else if async {
+		awaitResult = true
 	}
 	if err != nil {
 		return Undefined, err
@@ -109,7 +100,7 @@ func erUse(c *Call, async bool) (Value, error) {
 	if !c.Realm.Runtime().IsCallable(fn) {
 		return Undefined, TypeErrorf("Resource is not disposable")
 	}
-	if err = addER(c, s, fn, v, Undefined, false); err != nil {
+	if err = addER(c, s, fn, v, Undefined, false, awaitResult); err != nil {
 		return Undefined, err
 	}
 	return v, nil
@@ -127,7 +118,7 @@ func erAdopt(c *Call, async bool) (Value, error) {
 	if s.state != 0 {
 		return Undefined, &Error{ReferenceError, "DisposableStack is already disposed"}
 	}
-	if err = addER(c, s, fn, Undefined, c.Arg(0), true); err != nil {
+	if err = addER(c, s, fn, Undefined, c.Arg(0), true, async); err != nil {
 		return Undefined, err
 	}
 	return c.Arg(0), nil
@@ -145,10 +136,10 @@ func erDefer(c *Call, async bool) (Value, error) {
 	if s.state != 0 {
 		return Undefined, &Error{ReferenceError, "DisposableStack is already disposed"}
 	}
-	return Undefined, addER(c, s, fn, Undefined, Undefined, false)
+	return Undefined, addER(c, s, fn, Undefined, Undefined, false, async)
 }
 
-func addER(c *Call, s *erStack, fn, receiver, arg Value, withArg bool) error {
+func addER(c *Call, s *erStack, fn, receiver, arg Value, withArg, awaitResult bool) error {
 	var rec erRecord
 	var err error
 	for i, v := range []Value{fn, receiver, arg} {
@@ -166,8 +157,21 @@ func addER(c *Call, s *erStack, fn, receiver, arg Value, withArg bool) error {
 		}
 	}
 	rec.withArg = withArg
+	rec.awaitResult = awaitResult
 	s.records = append(s.records, rec)
 	return err
+}
+
+func releaseER(rec erRecord) {
+	if rec.fn != nil {
+		rec.fn.Release()
+	}
+	if rec.receiver != nil {
+		rec.receiver.Release()
+	}
+	if rec.arg != nil {
+		rec.arg.Release()
+	}
 }
 
 func refValue(ref *Ref) Value {
@@ -216,8 +220,10 @@ func erMove(c *Call, async bool) (Value, error) {
 				next.arg = ref
 			}
 		}
+		releaseER(rec)
 		next.withArg = rec.withArg
 		next.awaitOnly = rec.awaitOnly
+		next.awaitResult = rec.awaitResult
 		moved.records = append(moved.records, next)
 	}
 	s.records = nil
@@ -242,6 +248,7 @@ func erDispose(c *Call, _ bool) (Value, error) {
 			args = append(args, refValue(rec.arg))
 		}
 		_, callErr := c.Realm.Call(refValue(rec.fn), refValue(rec.receiver), args...)
+		releaseER(rec)
 		if callErr != nil {
 			erAccumulate(c.Realm, s, callErr)
 		}
@@ -322,8 +329,12 @@ func asyncERStep(rl *Realm, s *erStack) {
 			args = append(args, refValue(rec.arg))
 		}
 		result, err := rl.Call(refValue(rec.fn), refValue(rec.receiver), args...)
+		releaseER(rec)
 		if err != nil {
 			erAccumulate(rl, s, err)
+			continue
+		}
+		if !rec.awaitResult {
 			continue
 		}
 		promise, err := rl.Call(rl.Cached("erm:Promise.resolve"), rl.Cached("erm:Promise"), result)
@@ -479,12 +490,19 @@ func installER(rl *Realm) error {
 	rl.SetCached("erm:Promise.resolve", resolve)
 	// Well-known symbols are initialized eagerly and exposed as immutable static values.
 	for _, name := range []string{"dispose", "asyncDispose"} {
-		symbol, err := rl.NewSymbol("Symbol." + name)
-		if err != nil {
-			return err
+		key := "Symbol." + name
+		var symbol Value
+		if raw, ok := rl.r.wellKnown[key]; ok {
+			symbol = rl.r.own(rl.r.dup(raw))
+		} else {
+			symbol, err = rl.NewSymbol(key)
+			if err != nil {
+				return err
+			}
+			rl.r.wellKnown[key] = rl.r.dup(rl.r.raw(symbol))
 		}
 		rl.SetCached("erm:Symbol."+name, symbol)
-		if err = rl.Define(symbolObject, name, symbol, Configurable); err != nil {
+		if err = rl.Define(symbolObject, name, symbol, 0); err != nil {
 			return err
 		}
 	}
@@ -514,10 +532,7 @@ func installER(rl *Realm) error {
 	if err = rl.Define(iteratorProto, erSymbol(rl, "dispose"), syncDispose, Configurable|Writable); err != nil {
 		return err
 	}
-	asyncProto, err := rl.Eval("erm async iterator prototype", "Object.getPrototypeOf(Object.getPrototypeOf((async function*(){})()))")
-	if err != nil {
-		return err
-	}
+	asyncProto := rl.Intrinsic(AsyncIteratorPrototype)
 	asyncDispose, err := rl.NewFunction("[Symbol.asyncDispose]", 0, asyncIteratorDispose)
 	if err != nil {
 		return err
@@ -566,12 +581,9 @@ func iteratorDispose(c *Call) (Value, error) {
 	if !c.Realm.Runtime().IsCallable(ret) {
 		return Undefined, TypeErrorf("iterator.return must be callable")
 	}
-	v, err := c.Realm.Call(ret, c.This())
+	_, err = c.Realm.Call(ret, c.This())
 	if err != nil {
 		return Undefined, err
-	}
-	if !v.IsObject() {
-		return Undefined, TypeErrorf("iterator.return must return an object")
 	}
 	return Undefined, nil
 }
@@ -604,12 +616,8 @@ func asyncIteratorDispose(c *Call) (Value, error) {
 		_ = p.Reject(err)
 		return p.Value(), nil
 	}
-	err = c.Realm.Then(resolved, func(call *Call) (Value, error) {
-		if !call.Arg(0).IsObject() {
-			_ = p.Reject(TypeErrorf("iterator.return must return an object"))
-		} else {
-			_ = p.Resolve(Undefined)
-		}
+	err = c.Realm.Then(resolved, func(*Call) (Value, error) {
+		_ = p.Resolve(Undefined)
 		return Undefined, nil
 	}, func(call *Call) (Value, error) {
 		_ = p.Reject(c.Realm.NewException(call.Arg(0)))
