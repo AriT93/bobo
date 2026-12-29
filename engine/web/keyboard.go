@@ -206,64 +206,64 @@ func (w *Window) inputEvent(n *dom.Node, typ, inputType string, data *string, ca
 	return ok
 }
 
-func (w *Window) editText(n *dom.Node, data string, inputType string) {
+// typable reports whether the user can type into the control. That is more than
+// selectable, as scripts may not see the selection of email and number inputs.
+func (w *Window) typable(n *dom.Node) bool {
 	if n == nil || n.Document() != w.doc.n || disabled(n) || n.HasAttributeNS("", "readonly") {
+		return false
+	}
+	if n.Is(atom.Textarea) {
+		return true
+	}
+	kind := inputType(n)
+	return n.Is(atom.Input) && (selectableInputType(kind) || kind == "email" || kind == "number")
+}
+
+// typed is what the user sees in the control: the text before sanitization, so
+// that "1." can become "1.5" in a number input whose value is empty meanwhile.
+func (n *node) typed() (text string, start, end uint32) {
+	s := n.state()
+	text = n.Value()
+	if s.dirty {
+		text = s.value
+	}
+	size := uint32(dom.Units(text))
+	return text, min(s.start, size), min(s.end, size)
+}
+
+func (w *Window) editText(n *dom.Node, data string, inputType string) {
+	if !w.typable(n) {
 		return
-	}
-	if !n.Is(atom.Textarea) && !(n.Is(atom.Input) && w.controlNode(n).selectable()) {
-		return
-	}
-	v := w.controlNode(n)
-	start, end, _ := v.selection()
-	old := v.Value()
-	from, to := start, end
-	if inputType == "deleteContentBackward" && from == to && from > 0 {
-		from = previousGrapheme(old, from)
-	}
-	if inputType == "deleteContentForward" && from == to && int(to) < dom.Units(old) {
-		to = nextGrapheme(old, to)
 	}
 	var d *string
 	if data != "" {
 		d = &data
 	}
-	if !w.inputEvent(n, "beforeinput", inputType, d, true) {
+	if !w.inputEvent(n, "beforeinput", inputType, d, true) || !w.typable(n) {
 		return
 	}
-	if n.Document() != w.doc.n || disabled(n) || n.HasAttributeNS("", "readonly") || !n.Is(atom.Textarea) && !(n.Is(atom.Input) && w.controlNode(n).selectable()) {
-		return
-	}
-	v = w.controlNode(n)
-	old = v.Value()
-	start, end, _ = v.selection()
-	from, to = start, end
+	v := w.controlNode(n)
+	text, from, to := v.typed()
 	if inputType == "deleteContentBackward" && from == to && from > 0 {
-		from = previousGrapheme(old, from)
+		from = previousGrapheme(text, from)
 	}
-	if inputType == "deleteContentForward" && from == to && int(to) < dom.Units(old) {
-		to = nextGrapheme(old, to)
+	if inputType == "deleteContentForward" && from == to && int(to) < dom.Units(text) {
+		to = nextGrapheme(text, to)
 	}
-	if inputType == "insertText" && v.MaxLength() >= 0 && int32(dom.Units(old)-int(to-from)+dom.Units(data)) > v.MaxLength() {
+	if inputType == "insertText" && v.MaxLength() >= 0 && int32(dom.Units(text)-int(to-from)+dom.Units(data)) > v.MaxLength() {
 		return
 	}
 	if from == to && data == "" {
 		return
 	}
-	// Apply the editing algorithm directly: SetRangeText queues select events.
-	newValue := replaceUTF16(old, from, to, data)
-	if n.Is(atom.Textarea) {
-		n.SetValue(newValue)
-	} else {
-		_ = v.SetValue(newValue)
-	}
-	caret := from + uint32(dom.Units(data))
-	v.state().start, v.state().end, v.state().direction = caret, caret, "none"
+	// Set the state directly: SetRangeText queues select events.
+	s := v.state()
+	s.value = replaceUTF16(text, from, to, data)
+	s.dirty, s.edited = true, true
+	s.start = from + uint32(dom.Units(data))
+	s.end, s.direction = s.start, "none"
 	n.Changed()
-	v.state().dirty = true
-	v.state().edited = true
-	if v.Value() != old {
-		w.inputEvent(n, "input", inputType, d, false)
-	}
+	w.inputEvent(n, "input", inputType, d, false)
 }
 
 func previousGrapheme(s string, end uint32) uint32 {

@@ -1022,3 +1022,35 @@ func TestTextAddedToSVGScriptRuns(t *testing.T) {
 	check(t, options_{}, `<svg><script></script></svg>`,
 		`document.querySelector("svg > script").textContent = "globalThis.ran = 1"; ran`, "1")
 }
+
+func TestTypingIntoControls(t *testing.T) {
+	for _, c := range []struct{ html, want string }{
+		{`<textarea id=i></textarea>`, "1.5"},
+		{`<textarea id=i>ab</textarea>`, "1.5ab"},
+		{`<input id=i>`, "1.5"},
+		{`<input id=i type=email>`, "1.5"},
+		{`<input id=i type=number>`, "1.5"},
+		{`<input id=i type=password maxlength=2>`, "1."},
+		{`<input id=i readonly value=x>`, "x"},
+		{`<input id=i type=date>`, ""},
+	} {
+		p := open(t, nil, c.html, options_{}).settle()
+		p.eval(`i.focus(); "x"`)
+		for _, key := range []string{"1", ".", "5"} {
+			for _, down := range []bool{true, false} {
+				done := make(chan error, 1)
+				p.Loop.Post(js.SourceUser, func() error {
+					done <- p.Key(KeyInput{Key: key, Down: down})
+					return nil
+				})
+				if err := <-done; err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if got := p.eval(`i.value`); got != c.want {
+			t.Errorf("%s: value %q, want %q", c.html, got, c.want)
+		}
+		p.close()
+	}
+}
