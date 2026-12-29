@@ -2,10 +2,12 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/pagecache"
 	"github.com/AriT93/bobo/internal/reader"
@@ -26,6 +28,24 @@ const dataDomeChallenge = `<html><head><title>nytimes.com</title></head><body>
 <script src="https://ct.captcha-delivery.com/c.js"></script>
 <iframe src="https://geo.captcha-delivery.com/captcha/" title="DataDome CAPTCHA" style="height:100vh"></iframe>
 </body></html>`
+
+type refusalSession struct {
+	engine.Session
+	pages map[string]*engine.Page
+}
+
+func (s *refusalSession) LoadWaitFor(_ context.Context, url string, _, _ time.Duration, _ string) (*engine.Page, error) {
+	p := *s.pages[url]
+	return &p, nil
+}
+
+func (s *refusalSession) LoadFresh(ctx context.Context, url string, timeout, settle time.Duration, waitFor string) (*engine.Page, error) {
+	return s.LoadWaitFor(ctx, url, timeout, settle, waitFor)
+}
+
+func (s *refusalSession) Close() {}
+
+func (s *refusalSession) Private() bool { return false }
 
 func TestRedditChallengeExits5(t *testing.T) {
 	p, err := reader.Parse(redditChallenge, "https://www.reddit.com/r/golang/", "")
@@ -115,12 +135,12 @@ func TestOfflineDataDomeChallengeExits5AndWidgetDoesNot(t *testing.T) {
 
 func TestEmptyHTTPRefusalUsesBotCheckExitAndJSONField(t *testing.T) {
 	url := "https://news.test/challenge"
-	cacheDir := t.TempDir()
-	cache := pagecache.Policy{Dir: cacheDir, MaxBytes: 1 << 20}
-	cache.Save(url, "", &engine.Page{URL: url, Title: "nytimes.com", HTML: dataDomeChallenge, HTTPStatus: 403, FetchedAt: time.Now()})
+	session := &refusalSession{pages: map[string]*engine.Page{
+		url: {URL: url, Title: "nytimes.com", HTML: dataDomeChallenge, Doc: docs.Info{Kind: docs.HTML}, HTTPStatus: 403, FetchedAt: time.Now()},
+	}}
 	for _, jsonOut := range []bool{false, true} {
 		var out, errout bytes.Buffer
-		env := dumpIO{out: &out, errw: &errout, engineName: "bobo", cache: pagecache.Policy{Dir: cacheDir, Offline: true}}
+		env := dumpIO{out: &out, errw: &errout, engineName: "bobo", open: func() (engine.Session, error) { return session, nil }}
 		err := runDump(env, url, reader.Page, 80, dumpOpts{}, jsonOut, time.Second, 0, "", newDumpAuth(url))
 		if exitCode(err) != 5 {
 			t.Fatalf("json=%v exit = %d, want 5 (err %v)", jsonOut, exitCode(err), err)
@@ -137,11 +157,11 @@ func TestEmptyHTTPRefusalUsesBotCheckExitAndJSONField(t *testing.T) {
 
 func TestEmptyHTTPRefusalWithoutBotCheckExitsFour(t *testing.T) {
 	url := "https://news.test/limit"
-	cacheDir := t.TempDir()
-	cache := pagecache.Policy{Dir: cacheDir, MaxBytes: 1 << 20}
-	cache.Save(url, "", &engine.Page{URL: url, Title: "news.test", HTML: `<html><head><title>news.test</title></head><body></body></html>`, HTTPStatus: 429, FetchedAt: time.Now()})
+	session := &refusalSession{pages: map[string]*engine.Page{
+		url: {URL: url, Title: "news.test", HTML: `<html><head><title>news.test</title></head><body></body></html>`, Doc: docs.Info{Kind: docs.HTML}, HTTPStatus: 429, FetchedAt: time.Now()},
+	}}
 	var out, errout bytes.Buffer
-	env := dumpIO{out: &out, errw: &errout, engineName: "bobo", cache: pagecache.Policy{Dir: cacheDir, Offline: true}}
+	env := dumpIO{out: &out, errw: &errout, engineName: "bobo", open: func() (engine.Session, error) { return session, nil }}
 	err := runDump(env, url, reader.Page, 80, dumpOpts{}, true, time.Second, 0, "", newDumpAuth(url))
 	if exitCode(err) != 4 || !strings.Contains(out.String(), `"http_status":429`) || strings.Contains(out.String(), `"blocked":true`) {
 		t.Fatalf("exit=%d JSON=%s error=%v", exitCode(err), out.String(), err)
@@ -150,12 +170,12 @@ func TestEmptyHTTPRefusalWithoutBotCheckExitsFour(t *testing.T) {
 
 func TestBatchHTTPRefusalsKeepStatusesAndOverallExit(t *testing.T) {
 	challengeURL, limitURL := "https://news.test/challenge", "https://news.test/limit"
-	cacheDir := t.TempDir()
-	cache := pagecache.Policy{Dir: cacheDir, MaxBytes: 1 << 20}
-	cache.Save(challengeURL, "", &engine.Page{URL: challengeURL, Title: "nytimes.com", HTML: dataDomeChallenge, HTTPStatus: 403, FetchedAt: time.Now()})
-	cache.Save(limitURL, "", &engine.Page{URL: limitURL, Title: "news.test", HTML: `<html><head><title>news.test</title></head><body></body></html>`, HTTPStatus: 429, FetchedAt: time.Now()})
+	session := &refusalSession{pages: map[string]*engine.Page{
+		challengeURL: {URL: challengeURL, Title: "nytimes.com", HTML: dataDomeChallenge, Doc: docs.Info{Kind: docs.HTML}, HTTPStatus: 403, FetchedAt: time.Now()},
+		limitURL:     {URL: limitURL, Title: "news.test", HTML: `<html><head><title>news.test</title></head><body></body></html>`, Doc: docs.Info{Kind: docs.HTML}, HTTPStatus: 429, FetchedAt: time.Now()},
+	}}
 	var out, errout bytes.Buffer
-	env := dumpIO{out: &out, errw: &errout, engineName: "bobo", cache: pagecache.Policy{Dir: cacheDir, Offline: true}}
+	env := dumpIO{out: &out, errw: &errout, engineName: "bobo", open: func() (engine.Session, error) { return session, nil }}
 	err := runDumpBatch(env, []string{limitURL, challengeURL}, reader.Page, 80, dumpOpts{}, true, time.Second, 0, "", newDumpAuth(limitURL))
 	if exitCode(err) != 5 {
 		t.Fatalf("batch exit = %d, want 5 (err %v)", exitCode(err), err)
