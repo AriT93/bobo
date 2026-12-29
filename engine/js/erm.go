@@ -335,7 +335,7 @@ func asyncERStep(rl *Realm, s *erStack) {
 			continue
 		}
 		if !rec.awaitResult {
-			continue
+			result = Undefined
 		}
 		promise, err := rl.Call(rl.Cached("erm:Promise.resolve"), rl.Cached("erm:Promise"), result)
 		if err != nil {
@@ -530,6 +530,9 @@ func installER(rl *Realm) error {
 		return err
 	}
 	if err = rl.Define(iteratorProto, erSymbol(rl, "dispose"), syncDispose, Configurable|Writable); err != nil {
+		return err
+	}
+	if err = installIteratorMethods(rl); err != nil {
 		return err
 	}
 	asyncProto := rl.Intrinsic(AsyncIteratorPrototype)

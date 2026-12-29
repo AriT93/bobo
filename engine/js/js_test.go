@@ -680,6 +680,16 @@ func TestEagerResourceManagement(t *testing.T) {
 	p.run(`(async () => { const s = new AsyncDisposableStack(); s.use({ [Symbol.dispose]() { return Promise.reject('ignored'); } }); try { await s.disposeAsync(); globalThis.syncFallbackAsyncDispose = 'ok'; } catch (e) { globalThis.syncFallbackAsyncDispose = String(e); } })()`)
 	do(t, p.Runtime, func() error { return p.Checkpoint() })
 	p.want(`syncFallbackAsyncDispose`, `ok`)
+	p.run(`(async () => { const log = [], s = new AsyncDisposableStack(); s.defer(() => log.push('later')); s.use({ [Symbol.dispose]() { log.push('sync'); Promise.resolve().then(() => log.push('microtask')); } }); await s.disposeAsync(); globalThis.syncFallbackAwaitOrder = log.join(','); })()`)
+	do(t, p.Runtime, func() error {
+		for i := 0; i < 8; i++ {
+			if err := p.Checkpoint(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	p.want(`syncFallbackAwaitOrder`, `sync,microtask,later`)
 	p.run(`(async () => { const s = new AsyncDisposableStack(); s.defer(() => { throw 'first'; }); s.defer(() => { throw 'last'; }); const originalPromise = Promise, originalResolve = Promise.resolve, originalSuppressed = SuppressedError; Promise = {}; Promise.resolve = undefined; SuppressedError = function(){ throw 1; }; try { await s.disposeAsync(); globalThis.cachedDisposal = 'resolved'; } catch (e) { globalThis.cachedDisposal = String(e) + '|' + String(e.error) + '|' + String(e.suppressed) + '|' + (e instanceof originalSuppressed); } Promise = originalPromise; Promise.resolve = originalResolve; SuppressedError = originalSuppressed; })()`)
 	do(t, p.Runtime, func() error { return p.Checkpoint() })
 	p.want(`cachedDisposal`, `SuppressedError: An error was suppressed during disposal|first|last|true`)
