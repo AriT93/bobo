@@ -261,7 +261,7 @@ func runDumpCommand(opts options, bopts engine.Options, archives archive.Client)
 	for host, hc := range opts.cfg.Forge {
 		forgeHosts[host] = forge.HostConfig{Type: hc.Type, TokenEnv: hc.TokenEnv, TokenCommand: hc.TokenCommand}
 	}
-	stdio := dumpIO{ctx: ctx, out: os.Stdout, errw: events, safeTerminal: term.IsTerminal(os.Stdout.Fd()), cache: opts.cache, documents: bopts.Documents, forge: forge.Config{Hosts: forgeHosts},
+	stdio := dumpIO{ctx: ctx, out: os.Stdout, errw: events, engineName: opts.engine.Name, safeTerminal: term.IsTerminal(os.Stdout.Fd()), cache: opts.cache, documents: bopts.Documents, forge: forge.Config{Hosts: forgeHosts},
 		open: func() (engine.Session, error) { return opts.engine.Open(bopts) }, archive: archives}
 
 	target := ui.Normalize(opts.target)
@@ -761,6 +761,7 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 type dumpIO struct {
 	ctx          context.Context
 	out, errw    io.Writer
+	engineName   string
 	safeTerminal bool
 	open         func() (engine.Session, error)
 	archive      archive.Client
@@ -928,8 +929,24 @@ func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width in
 		}
 	}
 	res, err := renderDump(parsed, mode, width, do)
+	if (exitCode(err) == 4 || exitCode(err) == 5) && p.Doc.Kind == docs.HTML {
+		var lines []string
+		if res != nil {
+			lines = res.Plain
+		}
+		if reason := botcheck.HTTPRefusal(p.HTTPStatus, p.Title, lines, p.HTML); reason != "" {
+			err = siteRefusalError{status: p.HTTPStatus, reason: reason}
+		}
+	}
 	return p, parsed, res, err
 }
+
+type siteRefusalError struct {
+	status int
+	reason string
+}
+
+func (e siteRefusalError) Error() string { return e.reason }
 
 func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
 	defer env.close()
@@ -940,6 +957,21 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 	}
 	rule := do.siteRules.Match(url).WithOverrides(do.siteOverrides)
 	p, parsed, res, snapshot, err := loadDumpPage(&env, da, url, mode, width, do, timeout, settle, waitFor, rule)
+	var refusal siteRefusalError
+	if errors.As(err, &refusal) {
+		if env.engineName == "bobo" {
+			refusal.reason += "; -engine chrome may work"
+		}
+		if jsonOut {
+			return json.NewEncoder(env.out).Encode(struct {
+				URL        string `json:"url"`
+				FinalURL   string `json:"final_url"`
+				HTTPStatus int    `json:"http_status"`
+				Error      string `json:"error"`
+			}{url, p.URL, refusal.status, refusal.reason})
+		}
+		return refusal
+	}
 	if exitCode(err) == 5 && p != nil && res != nil {
 		if jsonOut {
 			if werr := do.writeJSON(env.out, url, p, res, snapshot.timestamp, rule.ID); werr != nil {

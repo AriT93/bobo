@@ -112,3 +112,25 @@ func TestOfflineDataDomeChallengeExits5AndWidgetDoesNot(t *testing.T) {
 		})
 	}
 }
+
+func TestEmptyHTTPRefusalHasReasonAndPreservesExitFour(t *testing.T) {
+	url := "https://news.test/challenge"
+	cacheDir := t.TempDir()
+	cache := pagecache.Policy{Dir: cacheDir, MaxBytes: 1 << 20}
+	cache.Save(url, "", &engine.Page{URL: url, Title: "nytimes.com", HTML: dataDomeChallenge, HTTPStatus: 403, FetchedAt: time.Now()})
+	for _, jsonOut := range []bool{false, true} {
+		var out, errout bytes.Buffer
+		env := dumpIO{out: &out, errw: &errout, engineName: "bobo", cache: pagecache.Policy{Dir: cacheDir, Offline: true}}
+		err := runDump(env, url, reader.Page, 80, dumpOpts{}, jsonOut, time.Second, 0, "", newDumpAuth(url))
+		if exitCode(err) != 4 {
+			t.Fatalf("json=%v exit = %d, want 4 (err %v)", jsonOut, exitCode(err), err)
+		}
+		if jsonOut {
+			if !strings.Contains(out.String(), `"error":"the site refused bobo (HTTP 403, bot check); -engine chrome may work"`) || !strings.Contains(out.String(), `"http_status":403`) {
+				t.Fatalf("JSON refusal lacks reason/status: %s", out.String())
+			}
+		} else if err.Error() != "the site refused bobo (HTTP 403, bot check); -engine chrome may work" {
+			t.Fatalf("refusal error = %q", err)
+		}
+	}
+}
