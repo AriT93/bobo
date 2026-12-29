@@ -1,14 +1,15 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/history"
-	"github.com/AriT93/bobo/internal/keymap"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/render"
 	"github.com/AriT93/bobo/internal/tour"
@@ -75,34 +76,114 @@ func TestCommandPaletteFiltersAndRanks(t *testing.T) {
 	}
 }
 
-func TestPaletteRankTiers(t *testing.T) {
-	commands := []keymap.Command{
-		{ID: "view.center", Desc: "toggle centered text", Group: "View"},
-		{ID: "nav.open-current", Desc: "open with current URL", Group: "Navigation"},
-		{ID: "tab.new", Desc: "open a new tab", Group: "Tabs"},
-		{ID: "org.export", Desc: "export view as Org", Group: "Org"},
+func TestPaletteMatchUsesOneScoreForRowsAndHighlights(t *testing.T) {
+	for _, tc := range []struct{ query, text string }{
+		{"center", "toggle centered text"},
+		{"ce", "toggle centered text"},
+		{"tab", "open a new tab"},
+		{"org", "export view as Org"},
+	} {
+		score := paletteMatchScore(tc.query, tc.text)
+		matchedScore, positions := paletteMatch(tc.query, tc.text)
+		if score < 0 || matchedScore != score || len(positions) == 0 {
+			t.Errorf("%q in %q: score=%d matchedScore=%d positions=%v", tc.query, tc.text, score, matchedScore, positions)
+		}
 	}
-	wants := []struct {
-		query, id string
-		rank      int
-	}{
-		{"center", "view.center", 1}, {"center", "nav.open-current", 3},
-		{"ce", "view.center", 1}, {"ce", "nav.open-current", 3},
-		{"tab", "tab.new", 1}, {"org", "org.export", 0},
+}
+
+func TestFullPaletteIncrementalMatchesKeepUnshownCandidates(t *testing.T) {
+	makeModel := func() Model {
+		m := New(Config{Private: true})
+		m.palette = &commandPalette{mode: modeReading, full: true, pages: make([]openCandidate, 1000)}
+		for i := range m.palette.pages {
+			m.palette.pages[i] = openCandidate{URL: fmt.Sprintf("https://history.example/%04d", i), Title: fmt.Sprintf("Research record %04d", i), source: "hist"}
+		}
+		m.palette.pages[997].Title = "River restoration project"
+		m.palette.pages[997].URL = "https://history.example/river-restoration"
+		return m
 	}
-	for _, tc := range wants {
-		t.Run(tc.query+"/"+tc.id, func(t *testing.T) {
-			var c keymap.Command
-			for _, candidate := range commands {
-				if candidate.ID == tc.id {
-					c = candidate
-					break
-				}
+	rowsEqual := func(a, b []paletteRow) bool {
+		if len(a) != len(b) {
+			return false
+		}
+		for i := range a {
+			if a[i].kind != b[i].kind || a[i].url != b[i].url || a[i].score != b[i].score {
+				return false
 			}
-			if got := paletteRank(c, tc.query); got != tc.rank {
-				t.Fatalf("rank=%d want %d", got, tc.rank)
+		}
+		return true
+	}
+	for _, query := range []string{"river restoration", "river restoration project", "restoration"} {
+		m := makeModel()
+		for i := 1; i <= len(query); i++ {
+			got := m.allPaletteRows(query[:i])
+			want := makeModel().allPaletteRows(query[:i])
+			if !rowsEqual(got, want) {
+				t.Fatalf("incremental query %q differs from direct results", query[:i])
 			}
-		})
+		}
+		for i := len(query) - 1; i >= 1; i-- {
+			got := m.allPaletteRows(query[:i])
+			want := makeModel().allPaletteRows(query[:i])
+			if !rowsEqual(got, want) {
+				t.Fatalf("backspace query %q differs from direct results", query[:i])
+			}
+		}
+	}
+}
+
+func TestFullPalettePreservesHeadingAndTabOrder(t *testing.T) {
+	m := New(Config{Private: true})
+	m.cur = &entry{res: &reader.Result{Doc: &render.Doc{Headings: []render.Heading{{Text: "Zulu", Line: 8}, {Text: "Alpha", Line: 2}}}}}
+	m.palette = &commandPalette{full: true, pages: []openCandidate{
+		{URL: "https://same.example/", source: "tab", tabIndex: 1},
+		{URL: "https://same.example/", source: "tab", tabIndex: 2},
+	}}
+	rows := m.allPaletteRows("")
+	var headings, tabs []paletteRow
+	for _, row := range rows {
+		switch row.kind {
+		case "heading":
+			headings = append(headings, row)
+		case "tab":
+			tabs = append(tabs, row)
+		}
+	}
+	if len(headings) != 2 || headings[0].label != "Zulu" || headings[1].label != "Alpha" {
+		t.Fatalf("headings sorted by name instead of page order: %#v", headings)
+	}
+	gotTabs := map[int]bool{}
+	for _, row := range tabs {
+		gotTabs[row.tab] = true
+	}
+	if len(tabs) != 2 || !gotTabs[1] || !gotTabs[2] {
+		t.Fatalf("same-URL tabs lost their indices: %#v", tabs)
+	}
+}
+
+func TestRunPaletteTabSavesCurrentTabState(t *testing.T) {
+	m := New(Config{})
+	m.tabs = []tabState{{id: 1, input: textinput.New()}, {id: 2, input: textinput.New()}}
+	m.activeTab = 0
+	m.cur = mustEntry(t, "https://first.example/", "<html><body>first</body></html>")
+	m.tabs[0].cur = m.cur
+	m.tabs[1].cur = mustEntry(t, "https://second.example/", "<html><body>second</body></html>")
+	m.width, m.height = 80, 24
+	m.layout()
+	m.selected = 4
+	updated, _ := m.runPaletteItem(paletteRow{kind: "tab", tab: 1})
+	m = updated.(Model)
+	if m.activeTab != 1 || m.tabs[0].selected != 4 {
+		t.Fatalf("palette tab switch active=%d saved selection=%d, want active 1 and saved 4", m.activeTab, m.tabs[0].selected)
+	}
+}
+
+func TestPaletteRowsWithoutKeysUseAvailableWidth(t *testing.T) {
+	p := &commandPalette{}
+	label := "https://example.test/a-long-page-address-that-needs-room"
+	layout := p.layout([]paletteRow{{kind: "history", label: label}}, ": ", 76, 24, 20, 0)
+	if !strings.Contains(strings.Join(layout.lines, "\n"), label) {
+		t.Fatalf("keyless row was clipped with unused key space: %#v", layout.lines)
 	}
 }
 

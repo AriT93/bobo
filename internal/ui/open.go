@@ -32,6 +32,7 @@ const (
 type openCandidate struct {
 	URL, Title string
 	source     string
+	tabIndex   int
 	time       time.Time
 	visits     int
 	name       string // path segment or relative path
@@ -91,7 +92,7 @@ func (m *Model) newCompletion() completion {
 			if i == m.activeTab {
 				continue
 			}
-			row := openCandidate{URL: firstSet(tab.pendingURL, tab.loadingTo), source: "tab"}
+			row := openCandidate{URL: firstSet(tab.pendingURL, tab.loadingTo), source: "tab", tabIndex: i}
 			if tab.cur != nil {
 				row.URL = tab.cur.url
 				if tab.cur.res != nil {

@@ -12,7 +12,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/AriT93/bobo/internal/docs"
-	fuzzymatch "github.com/AriT93/bobo/internal/fuzzy"
 	"github.com/AriT93/bobo/internal/history"
 	"github.com/AriT93/bobo/internal/keymap"
 	"github.com/AriT93/bobo/internal/render"
@@ -29,7 +28,7 @@ type commandPalette struct {
 	pages         []openCandidate
 	pageRows      []paletteRow
 	sourceQuery   string
-	sourceMatches []paletteRow
+	sourceMatches []int // indexes into pageRows, before per-group display limits
 	commandRows   []paletteRow
 	commandsValid bool
 	later         []tour.Item
@@ -49,6 +48,7 @@ type paletteRow struct {
 	line      int
 	tab       int
 	link      int
+	order     int
 	score     int
 	match     []int
 	matchText string
@@ -87,7 +87,7 @@ func (m Model) paletteRows(query string) []paletteRow {
 	}
 	p := m.palette
 	if !p.commandsValid {
-		p.commandRows = m.buildPaletteRows("")
+		p.commandRows = m.buildPaletteRows()
 		p.commandsValid = true
 	}
 	query = strings.TrimSpace(query)
@@ -96,18 +96,10 @@ func (m Model) paletteRows(query string) []paletteRow {
 		row := base
 		if query != "" {
 			row.kind = "command"
-			row.score, _, row.matchText = paletteBestMatch(query, []string{row.command.Desc, row.command.ID, row.command.Group})
+			row.label, row.score, row.matchText = paletteCommandMatch(query, row.command)
 			if row.score < 0 {
 				continue
 			}
-			row.label = row.command.Desc
-			if strings.EqualFold(row.matchText, row.command.ID) {
-				row.label += "  " + row.command.ID
-			} else if strings.EqualFold(row.matchText, row.command.Group) {
-				row.label += "  " + row.command.Group
-			}
-			_, row.match = paletteMatch(query, row.label)
-			row.matchText = row.label
 		}
 		rows = append(rows, row)
 	}
@@ -115,7 +107,7 @@ func (m Model) paletteRows(query string) []paletteRow {
 	return rows
 }
 
-func (m Model) buildPaletteRows(query string) []paletteRow {
+func (m Model) buildPaletteRows() []paletteRow {
 	if m.palette == nil {
 		return nil
 	}
@@ -147,30 +139,17 @@ func (m Model) buildPaletteRows(query string) []paletteRow {
 		if len(keys) == 0 && !defaults[command.ID] {
 			continue
 		}
-		score, matched, matchedText := paletteBestMatch(query, []string{command.Desc, command.ID, command.Group})
-		if query != "" && score < 0 {
-			continue
-		}
 		kind := "command"
 		rank := 0
-		if query == "" && slices.Contains(m.palette.recent, command.ID) {
+		if slices.Contains(m.palette.recent, command.ID) {
 			kind = "recent"
 			rank = slices.Index(m.palette.recent, command.ID)
 		}
 		sort.Strings(keys)
 		label := command.Desc
-		if query != "" && strings.EqualFold(matchedText, command.ID) {
-			label += "  " + command.ID
-		} else if query != "" && strings.EqualFold(matchedText, command.Group) {
-			label += "  " + command.Group
-		}
-		if query != "" {
-			_, matched = paletteMatch(query, label)
-			matchedText = label
-		}
-		rows = append(rows, paletteRow{command: command, keys: keys, kind: kind, label: label, rank: rank, score: score, match: matched, matchText: matchedText})
+		rows = append(rows, paletteRow{command: command, keys: keys, kind: kind, label: label, rank: rank})
 	}
-	sortPaletteRows(rows, query)
+	sortPaletteRows(rows, "")
 	return rows
 }
 
@@ -181,15 +160,7 @@ func (m Model) allPaletteRows(query string) []paletteRow {
 	for _, row := range m.paletteRows("") {
 		if query != "" {
 			row.kind = "command"
-			row.score, row.match, row.matchText = paletteBestMatch(query, []string{row.command.Desc, row.command.ID, row.command.Group})
-			row.label = row.command.Desc
-			if strings.EqualFold(row.matchText, row.command.ID) {
-				row.label += "  " + row.command.ID
-			} else if strings.EqualFold(row.matchText, row.command.Group) {
-				row.label += "  " + row.command.Group
-			}
-			_, row.match = paletteMatch(query, row.label)
-			row.matchText = row.label
+			row.label, row.score, row.matchText = paletteCommandMatch(query, row.command)
 		}
 		if query == "" || row.score >= 0 {
 			rows = append(rows, row)
@@ -206,41 +177,43 @@ func (m Model) allPaletteRows(query string) []paletteRow {
 		m.palette.pageRows = make([]paletteRow, 0, len(m.palette.pages))
 		for _, page := range m.palette.pages {
 			label := page.label()
-			row := paletteRow{kind: paletteSourceKind(page.source), label: label, url: page.URL, score: 0, matchText: label, folded: strings.ToLower(label)}
+			row := paletteRow{kind: paletteSourceKind(page.source), label: label, url: page.URL, tab: page.tabIndex, score: 0, matchText: label, folded: strings.ToLower(label)}
 			m.palette.pageRows = append(m.palette.pageRows, row)
 		}
 	}
 	pageGroups := make(map[string][]paletteRow)
-	pageCandidates := m.palette.pageRows
-	if query != "" && m.palette.sourceQuery != "" && strings.HasPrefix(query, m.palette.sourceQuery) && len(query) > len(m.palette.sourceQuery) {
-		pageCandidates = m.palette.sourceMatches
+	pageIndexes := m.palette.sourceMatches
+	usePreviousMatches := query != "" && m.palette.sourceQuery != "" && strings.HasPrefix(query, m.palette.sourceQuery) && len(query) > len(m.palette.sourceQuery)
+	candidateCount := len(m.palette.pageRows)
+	if usePreviousMatches {
+		candidateCount = len(pageIndexes)
 	}
-	for _, indexed := range pageCandidates {
-		page := openCandidate{URL: indexed.url, source: indexed.kind}
+	var nextSourceMatches []int
+	if query != "" {
+		nextSourceMatches = make([]int, 0, candidateCount)
+	}
+	for i := 0; i < candidateCount; i++ {
+		pageIndex := i
+		if usePreviousMatches {
+			pageIndex = pageIndexes[i]
+		}
+		indexed := m.palette.pageRows[pageIndex]
+		page := openCandidate{URL: indexed.url, source: indexed.kind, tabIndex: indexed.tab}
 		if query == "" && page.source != "tab" {
 			continue
 		}
 		if _, savedForLater := later[page.URL]; savedForLater {
 			continue
 		}
-		idx := -1
-		if page.source == "tab" {
-			for i := range m.tabs {
-				u := firstSet(m.tabs[i].pendingURL, m.tabs[i].loadingTo)
-				if m.tabs[i].cur != nil {
-					u = m.tabs[i].cur.url
-				}
-				if u == page.URL {
-					idx = i
-					break
-				}
-			}
-		}
 		label, folded := indexed.label, indexed.folded
 		score := paletteMatchScoreFolded(foldedQuery, folded)
 		if query == "" || score >= 0 {
 			kind := indexed.kind
-			pageGroups[kind] = insertPaletteRow(pageGroups[kind], paletteRow{kind: kind, label: label, url: page.URL, tab: idx, score: score, matchText: label, folded: folded}, maxCompletions)
+			matched := paletteRow{kind: kind, label: label, url: page.URL, tab: page.tabIndex, score: score, matchText: label, folded: folded}
+			if query != "" {
+				nextSourceMatches = append(nextSourceMatches, pageIndex)
+			}
+			pageGroups[kind] = insertPaletteRow(pageGroups[kind], matched, maxCompletions)
 		}
 	}
 	var pageRows []paletteRow
@@ -249,12 +222,11 @@ func (m Model) allPaletteRows(query string) []paletteRow {
 	}
 	sortPaletteRows(pageRows, query)
 	if query != "" {
-		for i := range pageRows {
-			row := &pageRows[i]
-			_, row.match = paletteMatch(query, row.label)
-		}
 		m.palette.sourceQuery = query
-		m.palette.sourceMatches = append(m.palette.sourceMatches[:0], pageRows...)
+		m.palette.sourceMatches = nextSourceMatches
+	} else {
+		m.palette.sourceQuery = ""
+		m.palette.sourceMatches = nil
 	}
 	rows = append(rows, pageRows...)
 	for url, it := range later {
@@ -264,8 +236,7 @@ func (m Model) allPaletteRows(query string) []paletteRow {
 		label := openCandidate{URL: url, Title: it.Title}.label()
 		score := paletteMatchScore(query, label)
 		if query == "" || score >= 0 {
-			_, positions := paletteMatch(query, label)
-			rows = append(rows, paletteRow{kind: "later", label: label, url: url, score: score, match: positions, matchText: label})
+			rows = append(rows, paletteRow{kind: "later", label: label, url: url, score: score, matchText: label})
 		}
 	}
 	if m.cur != nil && m.cur.res != nil {
@@ -277,16 +248,16 @@ func (m Model) allPaletteRows(query string) []paletteRow {
 				continue
 			}
 			label := openLabel(link.Text) + " — " + openLabel(link.URL)
-			score, positions := paletteMatch(query, label)
+			score := paletteMatchScore(query, label)
 			if query == "" || score >= 0 {
-				rows = append(rows, paletteRow{kind: "link", label: label, url: link.URL, line: link.Line, link: i, score: score, match: positions, matchText: label})
+				rows = append(rows, paletteRow{kind: "link", label: label, url: link.URL, line: link.Line, link: i, score: score, matchText: label})
 			}
 		}
 		for _, heading := range m.cur.res.Headings {
 			label := openLabel(heading.Text)
-			score, positions := paletteMatch(query, label)
+			score := paletteMatchScore(query, label)
 			if query == "" || score >= 0 {
-				rows = append(rows, paletteRow{kind: "heading", label: label, url: heading.ID, line: heading.Line, score: score, match: positions, matchText: label})
+				rows = append(rows, paletteRow{kind: "heading", label: label, url: heading.ID, line: heading.Line, order: len(rows), score: score, matchText: label})
 			}
 		}
 	}
@@ -311,10 +282,6 @@ func insertPaletteRow(rows []paletteRow, row paletteRow, limit int) []paletteRow
 		rows = rows[:limit]
 	}
 	return rows
-}
-
-func paletteMatchScore(query, candidate string) int {
-	return paletteMatchScoreFolded(strings.ToLower(strings.TrimSpace(query)), strings.ToLower(candidate))
 }
 
 func paletteMatchScoreFolded(q, text string) int {
@@ -389,30 +356,73 @@ func paletteSourceKind(source string) string {
 }
 
 func paletteMatch(query, candidate string) (int, []int) {
-	if query == "" {
-		return 0, nil
+	q := strings.ToLower(strings.TrimSpace(query))
+	text := strings.ToLower(candidate)
+	score := paletteMatchScoreFolded(q, text)
+	if score < 0 || q == "" {
+		return score, nil
 	}
-	q, text := strings.ToLower(strings.TrimSpace(query)), strings.ToLower(candidate)
-	score := -1
-	switch {
-	case text == q:
-		score = 4_000_000
-	case paletteWordPrefix(text, q):
-		score = 3_000_000 - strings.Index(text, q)
-	case strings.Contains(text, q):
-		score = 2_000_000 - strings.Index(text, q)
-	default:
-		match, ok := fuzzymatch.Compile(query).Match(candidate)
-		if ok {
-			score = 1_000_000 + match.Score*1000 - match.Length
-			return score, match.Positions
+	return score, paletteMatchPositionsFolded(q, text)
+}
+
+func paletteMatchPositionsFolded(query, candidate string) []int {
+	if query == "" || candidate == "" {
+		return nil
+	}
+	if strings.HasPrefix(candidate, query) {
+		return sequentialPalettePositions(0, utf8.RuneCountInString(query))
+	}
+	if paletteWordPrefix(candidate, query) {
+		for i := range candidate {
+			if (i == 0 || !unicode.IsLetter(runeAtByte(candidate, i-1)) && !unicode.IsDigit(runeAtByte(candidate, i-1))) && strings.HasPrefix(candidate[i:], query) {
+				return sequentialPalettePositions(utf8.RuneCountInString(candidate[:i]), utf8.RuneCountInString(query))
+			}
 		}
 	}
-	match, ok := fuzzymatch.Compile(query).Match(candidate)
-	if ok {
-		return score, match.Positions
+	if at := strings.Index(candidate, query); at >= 0 {
+		first := utf8.RuneCountInString(candidate[:at])
+		return sequentialPalettePositions(first, utf8.RuneCountInString(query))
 	}
-	return -1, nil
+	positions := make([]int, 0, utf8.RuneCountInString(query))
+	byteAt, runeAt := 0, 0
+	for _, q := range query {
+		if unicode.IsSpace(q) {
+			continue
+		}
+		found := false
+		for byteAt < len(candidate) {
+			r, size := utf8.DecodeRuneInString(candidate[byteAt:])
+			if r == q {
+				positions = append(positions, runeAt)
+				byteAt += size
+				runeAt++
+				found = true
+				break
+			}
+			byteAt += size
+			runeAt++
+		}
+		if !found {
+			return nil
+		}
+	}
+	return positions
+}
+
+func sequentialPalettePositions(start, count int) []int {
+	positions := make([]int, count)
+	for i := range positions {
+		positions[i] = start + i
+	}
+	return positions
+}
+
+func runeAtByte(text string, byteIndex int) rune {
+	if byteIndex <= 0 || byteIndex > len(text) {
+		return 0
+	}
+	r, _ := utf8.DecodeLastRuneInString(text[:byteIndex])
+	return r
 }
 
 func paletteWordPrefix(text, query string) bool {
@@ -426,17 +436,34 @@ func paletteWordPrefix(text, query string) bool {
 	return false
 }
 
-func paletteBestMatch(query string, candidates []string) (int, []int, string) {
+func paletteBestMatch(query string, candidates []string) (int, string) {
 	best := -1
-	var positions []int
 	var matchedText string
 	for _, candidate := range candidates {
-		score, match := paletteMatch(query, candidate)
+		score := paletteMatchScore(query, candidate)
 		if score > best {
-			best, positions, matchedText = score, match, candidate
+			best, matchedText = score, candidate
 		}
 	}
-	return best, positions, matchedText
+	return best, matchedText
+}
+
+func paletteMatchScore(query, candidate string) int {
+	return paletteMatchScoreFolded(strings.ToLower(strings.TrimSpace(query)), strings.ToLower(candidate))
+}
+
+func paletteCommandMatch(query string, command keymap.Command) (label string, score int, matchText string) {
+	label = command.Desc
+	score, matchText = paletteBestMatch(query, []string{command.Desc, command.ID, command.Group})
+	if score >= 0 && strings.EqualFold(matchText, command.ID) {
+		label += "  " + command.ID
+	} else if score >= 0 && strings.EqualFold(matchText, command.Group) {
+		label += "  " + command.Group
+	}
+	if score >= 0 {
+		matchText = label
+	}
+	return
 }
 
 func sortPaletteRows(rows []paletteRow, query string) {
@@ -448,6 +475,9 @@ func sortPaletteRows(rows []paletteRow, query string) {
 			}
 			if rows[i].kind == "recent" && rows[i].rank != rows[j].rank {
 				return rows[i].rank < rows[j].rank
+			}
+			if rows[i].kind == "heading" && rows[i].order != rows[j].order {
+				return rows[i].order < rows[j].order
 			}
 			return paletteRowFolded(rows[i]) < paletteRowFolded(rows[j])
 		})
@@ -502,32 +532,6 @@ func paletteRowFolded(row paletteRow) string {
 		return row.folded
 	}
 	return strings.ToLower(row.label)
-}
-
-func paletteRank(command keymap.Command, query string) int {
-	if query == "" {
-		return 0
-	}
-	q := strings.ToLower(query)
-	fields := []string{strings.ToLower(command.Desc), strings.ToLower(command.ID), strings.ToLower(command.Group)}
-	for _, field := range fields {
-		if field == q {
-			return 0
-		}
-	}
-	for _, field := range fields[:2] {
-		for _, word := range strings.FieldsFunc(field, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
-			if strings.HasPrefix(word, q) {
-				return 1
-			}
-		}
-	}
-	for _, field := range fields {
-		if strings.Contains(field, q) {
-			return 2
-		}
-	}
-	return 3
 }
 
 func (m Model) commandAvailable(id string) bool {
@@ -626,7 +630,12 @@ func (p *commandPalette) layout(rows []paletteRow, input string, width, terminal
 	lastGroup := ""
 	inner := max(boxWidth-4, 1)
 	keyWidth := min(24, max(8, inner/3))
-	nameWidth := max(inner-keyWidth-1, 1)
+	query := strings.TrimSpace(p.query)
+	if strings.HasPrefix(query, ">") {
+		query = strings.TrimSpace(strings.TrimPrefix(query, ">"))
+	} else if strings.HasPrefix(query, "@") {
+		query = strings.TrimSpace(strings.TrimPrefix(query, "@"))
+	}
 	for i := start; i < end; i++ {
 		row := rows[i]
 		group := paletteGroupName(row.kind)
@@ -635,14 +644,23 @@ func (p *commandPalette) layout(rows []paletteRow, input string, width, terminal
 			lastGroup = group
 		}
 		label := render.Sanitize(row.label)
-		nameRendered := ansi.Truncate(renderPaletteMatch(paletteMatchPositions(label, row.matchText, row.match), i == p.cursor), max(nameWidth-2, 1), "…")
 		keys := row.keys
 		if len(keys) > 2 {
 			keys = keys[:2]
 		}
-		keyText := ansi.Truncate(strings.Join(keys, ", "), keyWidth, "…")
-		namePad := max(nameWidth-2-ansi.StringWidth(nameRendered), 0)
-		keyPad := max(keyWidth-ansi.StringWidth(keyText), 0)
+		rowKeyWidth := keyWidth
+		if len(keys) == 0 {
+			rowKeyWidth = 0
+		}
+		rowNameWidth := max(inner-rowKeyWidth-1, 1)
+		positions := row.match
+		if len(positions) == 0 && query != "" && row.score >= 0 {
+			_, positions = paletteMatch(query, label)
+		}
+		nameRendered := ansi.Truncate(renderPaletteMatch(paletteMatchPositions(label, row.matchText, positions), i == p.cursor), max(rowNameWidth-2, 1), "…")
+		keyText := ansi.Truncate(strings.Join(keys, ", "), rowKeyWidth, "…")
+		namePad := max(rowNameWidth-2-ansi.StringWidth(nameRendered), 0)
+		keyPad := max(rowKeyWidth-ansi.StringWidth(keyText), 0)
 		selected := i == p.cursor
 		marker := "  "
 		if selected {
@@ -747,9 +765,9 @@ func (m Model) currentPaletteRows() []paletteRow {
 		rows = make([]paletteRow, 0, len(m.compl.matches))
 		for _, file := range m.compl.matches {
 			label := file.label()
-			score, positions := paletteMatch(fileQuery, label)
+			score := paletteMatchScore(fileQuery, label)
 			if fileQuery == "" || score >= 0 {
-				rows = append(rows, paletteRow{kind: "file", label: label, url: file.URL, score: score, match: positions})
+				rows = append(rows, paletteRow{kind: "file", label: label, url: file.URL, score: score, matchText: label})
 			}
 		}
 		sortPaletteRows(rows, fileQuery)
