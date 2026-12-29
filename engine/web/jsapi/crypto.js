@@ -9,9 +9,11 @@
 	const fail = (name, message) => { throw new DOMException(message, name) }
 	const unsupported = what => fail("NotSupportedError", `${what} is not supported`)
 	const source = v => {
-		const b = blob.copy(v)
-		if (!b) throw new TypeError("not a BufferSource")
-		return b
+		let b
+		try { b = blob.copy(v) } catch {}
+		if (b) return b
+		if (ArrayBuffer.isView(v) && v.buffer.detached || v instanceof ArrayBuffer && v.detached) return new Uint8Array
+		throw new TypeError("not a BufferSource")
 	}
 	const hashes = {"sha-1": "SHA-1", "sha-256": "SHA-256", "sha-384": "SHA-384", "sha-512": "SHA-512"}
 	const names = {hmac: "HMAC", "aes-gcm": "AES-GCM", "aes-cbc": "AES-CBC", "aes-ctr": "AES-CTR", "aes-kw": "AES-KW", pbkdf2: "PBKDF2", hkdf: "HKDF", ecdsa: "ECDSA",

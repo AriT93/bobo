@@ -254,6 +254,23 @@ for (const nonceLength of [8, 16, 20]) {
 `)
 }
 
+func TestCryptoDetachedBufferCopy(t *testing.T) {
+	runScript(t, nil, `
+const s = crypto.subtle, hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, "0")).join("")
+const key = await s.importKey("raw", new Uint8Array(16), "AES-GCM", false, ["encrypt", "decrypt"])
+const plain = new Uint8Array([1, 2, 3])
+const encryptAlg = {get name() { if (!plain.buffer.detached) plain.buffer.transfer(); return "AES-GCM" }, iv: new Uint8Array(12)}
+const encrypted = await s.encrypt(encryptAlg, key, plain)
+eq(encrypted.byteLength, 16, "detached plaintext is copied as empty")
+const ciphertext = new Uint8Array([1, 2, 3, 4])
+const decryptAlg = {get name() { if (!ciphertext.buffer.detached) ciphertext.buffer.transfer(); return "AES-GCM" }, iv: new Uint8Array(12)}
+eq(await thrown(() => s.decrypt(decryptAlg, key, ciphertext)), "OperationError", "detached ciphertext is copied as empty")
+const digestData = new Uint8Array([1])
+const digestAlg = {get name() { if (!digestData.buffer.detached) digestData.buffer.transfer(); return "SHA-256" }}
+eq(hex(await s.digest(digestAlg, digestData)), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "detached digest data is copied as empty")
+`)
+}
+
 func TestForms(t *testing.T) {
 	h := &host{}
 	p := open(t, h, `<!doctype html><style></style><body><form id=f action="/go" method=post>

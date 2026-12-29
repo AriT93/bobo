@@ -11,6 +11,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Support 32 and 64 bit AES-GCM tags (#230)
 - Support AES-KW keys and key wrapping in Web Crypto (#230)
+- Treat detached Web Crypto buffers as empty byte sequences (#230)
 - Load lazy images within 1250 pixels of the viewport (#231)
 - Expose common SVG element interfaces, including SVG anchor links (#231)
 
