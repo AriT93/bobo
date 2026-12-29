@@ -39,6 +39,7 @@ type Host interface {
 // Request is a request for a subresource. The host decides what is allowed.
 type Request struct {
 	URL, Destination, Mode, Credentials, Integrity, Nonce, ReferrerPolicy string
+	Referrer                                                              *string
 	ParserInserted                                                        bool
 	WorkerURL                                                             string // for in-process hosts, which do not have a broker number
 	// The rest is only set for requests of scripts, which have no Destination.

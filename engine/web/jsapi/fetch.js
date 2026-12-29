@@ -447,7 +447,7 @@
 	}
 
 	const encodeRequest = (r, extra) => P.pack({url: r.url, method: r.method, headers: r.headers, mode: r.mode, credentials: r.credentials,
-		cache: r.cache, redirect: r.redirect, referrerPolicy: r.referrerPolicy, integrity: r.integrity, keepalive: r.keepalive, ...extra})
+		cache: r.cache, redirect: r.redirect, referrer: r.referrer, referrerPolicy: r.referrerPolicy, integrity: r.integrity, keepalive: r.keepalive, ...extra})
 
 	// start sends a request, given with its headers as a list and its body as
 	// bytes, and returns a function that stops it. done gets an error or the

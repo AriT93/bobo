@@ -160,6 +160,40 @@ func TestRedirects(t *testing.T) {
 	}
 }
 
+func TestRedirectReferrerPolicyCannotIncreaseDisclosure(t *testing.T) {
+	var got []string
+	s := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/start" {
+			w.Header().Set("Location", "/end")
+			w.Header().Set("Referrer-Policy", "unsafe-url")
+			w.WriteHeader(http.StatusFound)
+			return
+		}
+		got = append(got, r.Header.Get("Referer"))
+	})
+	c := New(Config{LocalAccess: []string{s.URL}})
+	want := make([]string, 0, 2)
+	for _, test := range []struct {
+		policy ReferrerPolicy
+		want   string
+	}{
+		{"no-referrer", ""},
+		{"origin", strings.TrimSuffix(s.URL, "/") + "/"},
+	} {
+		_, _ = read(t, c, Request{URL: parse(t, s.URL+"/start"), Origin: s.URL,
+			Referrer: parse(t, s.URL+"/source?q=private"), ReferrerPolicy: test.policy})
+		want = append(want, test.want)
+	}
+	if len(got) != len(want) {
+		t.Fatalf("redirect referrers: %#v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("redirect referrer %d: got %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
 func TestMixedAndReferrer(t *testing.T) {
 	target := parse(t, "http://example.org/path")
 	for _, d := range []Destination{"image", "audio", "video", "script", "style"} {

@@ -3,6 +3,7 @@ package broker
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -301,6 +302,147 @@ func TestFetch(t *testing.T) {
 	}
 }
 
+func TestReferrerThroughContentAndBroker(t *testing.T) {
+	var mu sync.Mutex
+	seen := make(map[string]string)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		seen[r.URL.RequestURI()] = r.Header.Get("Referer")
+		mu.Unlock()
+		switch r.URL.Path {
+		case "/page":
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<base href="/other/"><script src="script.js"></script><img src="image.png"><link rel="stylesheet" href="style.css"><iframe srcdoc="&lt;img src='/srcdoc-image.png'&gt;&lt;script&gt;fetch('/echo?case=srcdoc')&lt;/script&gt;"></iframe>`)
+		case "/policy-page":
+			w.Header().Set("Content-Type", "text/html")
+			w.Header().Set("Referrer-Policy", "origin")
+			fmt.Fprint(w, `<script referrerpolicy="" src="/policy-script.js"></script><img referrerpolicy="" src="/policy-image.png"><link rel="stylesheet" referrerpolicy="" href="/policy-style.css">`)
+		case "/other/script.js":
+			w.Header().Set("Content-Type", "text/javascript")
+			fmt.Fprint(w, `globalThis.scriptLoaded=true`)
+		case "/other/style.css":
+			w.Header().Set("Content-Type", "text/css")
+			fmt.Fprint(w, `body { color: black }`)
+		case "/other/image.png":
+			w.Header().Set("Content-Type", "image/png")
+			fmt.Fprint(w, "not-a-real-image")
+		case "/other/worker.js":
+			w.Header().Set("Content-Type", "text/javascript")
+			fmt.Fprint(w, `fetch("/worker-data").then(() => { const x=new XMLHttpRequest; x.onload=()=>postMessage("done"); x.open("GET", "/worker-xhr"); x.send() })`)
+		case "/policy-script.js":
+			w.Header().Set("Content-Type", "text/javascript")
+		case "/policy-style.css":
+			w.Header().Set("Content-Type", "text/css")
+		case "/policy-image.png":
+			w.Header().Set("Content-Type", "image/png")
+		case "/echo":
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+		case "/events":
+			w.Header().Set("Content-Type", "text/event-stream")
+			fmt.Fprint(w, "data: ready\n\n")
+		case "/worker-data":
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer s.Close()
+	b, _ := newBroker(t, "content", Limits{})
+	b.config.AllowHeavyResources = true
+	p := open(t, b, s.URL+"/page?q=base")
+	defer p.Close()
+
+	want(t, p, `fetch("/echo?case=default").then(r => r.text())`, "")
+	want(t, p, `fetch("/echo?case=empty", {referrer:""}).then(r => r.text())`, "")
+	want(t, p, `fetch("/echo?case=same", {referrer:`+fmt.Sprintf("%q", s.URL+"/chosen?q=ok")+`}).then(r => r.text())`, "")
+	want(t, p, `fetch(new Request("/echo?case=request", {referrer:`+fmt.Sprintf("%q", s.URL+"/request?q=ok")+` } )).then(r => r.text())`, "")
+	want(t, p, `fetch("/echo?case=cross", {referrer:"https://other.example/private"}).then(r => r.text())`, "")
+	want(t, p, `new Promise(resolve => { const x=new XMLHttpRequest; x.onload=()=>resolve(String(x.status)); x.open("GET", "/echo?case=xhr-async"); x.send() })`, "200")
+	want(t, p, `(()=>{const x=new XMLHttpRequest; x.open("GET", "/echo?case=xhr-sync", false); x.send(); return String(x.status)})()`, "200")
+	want(t, p, `new Promise(resolve => { const e=new EventSource("/events?case=eventsource"); e.onmessage=()=>{e.close();resolve("ready")} })`, "ready")
+	want(t, p, `String(navigator.sendBeacon("/echo?case=beacon", "payload"))`, "true")
+	want(t, p, `(()=>{const f=document.createElement("iframe"); document.body.append(f); f.contentDocument.body.innerHTML='<img src="/aboutblank-image.png">'; f.contentWindow.fetch("/echo?case=aboutblank"); return "started"})()`, "started")
+	want(t, p, `globalThis.workerDone=false;const w=new Worker("/other/worker.js");w.onmessage=()=>workerDone=true;"started"`, "started")
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		got, err := eval(p, `String(workerDone)`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got == "true" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("worker did not finish its fetch")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	wantPage := s.URL + "/page?q=base"
+	wantPath := func(path string) {
+		t.Helper()
+		deadline := time.Now().Add(time.Second)
+		for {
+			mu.Lock()
+			got, ok := seen[path]
+			mu.Unlock()
+			if ok {
+				if got != wantPage {
+					t.Errorf("Referer for %s = %q, want page URL %q", path, got, wantPage)
+				}
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Errorf("request %s was not observed", path)
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	for _, path := range []string{"/other/script.js", "/other/style.css", "/other/image.png", "/srcdoc-image.png", "/echo?case=srcdoc", "/aboutblank-image.png", "/echo?case=default", "/echo?case=cross", "/echo?case=xhr-async", "/echo?case=xhr-sync", "/events?case=eventsource", "/echo?case=beacon", "/echo?case=aboutblank"} {
+		wantPath(path)
+	}
+	mu.Lock()
+	if seen["/echo?case=empty"] != "" {
+		t.Errorf("explicit empty referrer sent %q", seen["/echo?case=empty"])
+	}
+	if seen["/echo?case=same"] != s.URL+"/chosen?q=ok" {
+		t.Errorf("same-origin referrer = %q", seen["/echo?case=same"])
+	}
+	if seen["/echo?case=request"] != s.URL+"/request?q=ok" {
+		t.Errorf("Request.referrer = %q", seen["/echo?case=request"])
+	}
+	for _, path := range []string{"/worker-data", "/worker-xhr"} {
+		if seen[path] != s.URL+"/other/worker.js" {
+			t.Errorf("worker referrer for %s = %q, want worker URL", path, seen[path])
+		}
+	}
+	mu.Unlock()
+
+	policyPage := open(t, b, s.URL+"/policy-page")
+	defer policyPage.Close()
+	want(t, policyPage, `fetch("/echo?case=policy", {referrerPolicy:""}).then(r => r.text())`, "")
+	wantOrigin := s.URL + "/"
+	for _, path := range []string{"/policy-script.js", "/policy-style.css", "/policy-image.png", "/echo?case=policy"} {
+		deadline := time.Now().Add(time.Second)
+		for {
+			mu.Lock()
+			got, ok := seen[path]
+			mu.Unlock()
+			if ok {
+				if got != wantOrigin {
+					t.Errorf("document policy Referer for %s = %q, want %q", path, got, wantOrigin)
+				}
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Errorf("request %s was not observed", path)
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+}
+
 // FuzzRequest decodes what a content process says about a request.
 func FuzzRequest(f *testing.F) {
 	f.Add([]byte(`{"url":"/x?y#z","method":"POST","headers":[["A","b"],["Origin","https://bank.example"]],"mode":"no-cors","credentials":"include","cache":"no-store","redirect":"error","referrer_policy":"origin","integrity":"sha256-x"}`))
@@ -328,6 +470,21 @@ func FuzzRequest(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestWorkerFetchUsesWorkerReferrerAndPolicy(t *testing.T) {
+	u, err := url.Parse("https://worker.example.test/scripts/worker.js", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &Page{url: u, origin: u.Origin(), worker: &worker{}, policy: "origin"}
+	r, _, err := p.request(json.RawMessage(`{"url":"https://worker.example.test/data"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Referrer != u || r.ReferrerPolicy != "origin" || r.Referer(r.URL) != "https://worker.example.test/" {
+		t.Fatalf("worker fetch referrer: URL=%v policy=%q header=%q", r.Referrer, r.ReferrerPolicy, r.Referer(r.URL))
+	}
 }
 
 // A synchronous request ends with the deadline of its script.

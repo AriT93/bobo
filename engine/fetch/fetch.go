@@ -64,6 +64,7 @@ type Request struct {
 	Cache          CacheMode
 	Referrer       *url.URL
 	ReferrerPolicy ReferrerPolicy
+	referrerLimits []ReferrerPolicy // policies set by redirect responses, kept cumulatively for privacy
 	Integrity      string
 	Destination    Destination
 	Initiator      string
@@ -411,7 +412,9 @@ func redirect(r *Request, res *Response) error {
 		return err
 	}
 	if policy := referrerPolicy(res.Header.Values("Referrer-Policy")); policy != "" {
-		r.ReferrerPolicy = policy
+		// A redirect may narrow what the next origin learns, but must not undo
+		// a stricter policy the request already carried.
+		r.referrerLimits = append(r.referrerLimits, policy)
 	}
 	r.URL = next
 	return nil

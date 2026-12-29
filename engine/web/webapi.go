@@ -341,6 +341,7 @@ var exchangeClass = &js.Class{Name: "FetchHandle"}
 // scriptRequest is what a module sends as JSON.
 type scriptRequest struct {
 	URL, Method, Mode, Credentials, Cache, Redirect, ReferrerPolicy, Integrity string
+	Referrer                                                                   *string
 	Headers                                                                    [][2]string
 	Keepalive                                                                  bool
 	Timeout                                                                    float64 // of a synchronous one, in ms
@@ -373,6 +374,7 @@ func (w *Window) request(c *js.Call) (r Request, timeout time.Duration, err erro
 	}
 	r = Request{URL: a.URL, Method: a.Method, Header: a.Headers, Body: body, Mode: a.Mode, Credentials: a.Credentials,
 		Cache: a.Cache, Redirect: a.Redirect, ReferrerPolicy: a.ReferrerPolicy, Integrity: a.Integrity, Keepalive: a.Keepalive}
+	r.Referrer = a.Referrer
 	if w.scope != nil {
 		r.WorkerURL = w.page.worker.address
 	}
