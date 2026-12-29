@@ -110,6 +110,7 @@ func uiCommandHandlers() map[string]commandHandler {
 		"help.toggle":                Model.cmdToggleHelp,
 		"app.quit":                   simpleCommand(Model.cmdQuit),
 		"palette.open":               Model.cmdOpenPalette,
+		"palette.open-all":           Model.cmdOpenAllPalette,
 		"auth.password-manager":      simpleCommand(Model.cmdPasswordManagerLogin),
 		"auth.visible-browser":       simpleCommand(Model.cmdVisibleBrowserLogin),
 	}
@@ -133,6 +134,10 @@ func (m Model) cmdSavePage() (tea.Model, tea.Cmd) { return m, nil }
 
 func (m Model) cmdOpenPalette(args commandArgs) (tea.Model, tea.Cmd) {
 	return m, m.openPalette(args.mode)
+}
+
+func (m Model) cmdOpenAllPalette(args commandArgs) (tea.Model, tea.Cmd) {
+	return m, m.openAllPalette(args.mode)
 }
 
 func (m Model) cmdToggleHelp(args commandArgs) (tea.Model, tea.Cmd) {

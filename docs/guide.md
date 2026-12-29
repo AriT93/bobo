@@ -207,6 +207,13 @@ exist remains a search.
 - Press `ctrl+o` in the open prompt to launch a configured external finder.
   [External finder configuration](config.md#external-finder).
 
+Press `,,` or `:` for commands that apply to the current view. Press `ctrl+k`
+for the full palette, which also searches tabs, bookmarks, read-later items,
+history, and links and headings on the current page. Start a query with `>`
+to search commands only or `@` to search files. With an empty query, recent
+commands come first. Click a row to run it, use the wheel to move, or click
+outside the box to close it. The `o` prompt remains the navigation finder.
+
 bobo loads the page in a headless browser, so JavaScript runs. Then
 Readability extracts the article. This is the reader view. Press `r` for
 the page view. The page view keeps navigation and link lists. Use it for

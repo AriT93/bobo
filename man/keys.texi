@@ -7,6 +7,11 @@
 @item , ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :
 open command palette (palette.open).
 @end table
+@kindex [PR] ctrl+k, [diff] ctrl+k, [feed reader] ctrl+k, [help] ctrl+k, [page info] ctrl+k, [visual] ctrl+k, ctrl+k
+@table @asis
+@item [PR] ctrl+k, [diff] ctrl+k, [feed reader] ctrl+k, [help] ctrl+k, [page info] ctrl+k, [visual] ctrl+k, ctrl+k
+open full palette (palette.open-all).
+@end table
 @kindex q
 @table @asis
 @item q

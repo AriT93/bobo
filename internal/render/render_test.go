@@ -110,6 +110,14 @@ func TestRenderOrgDocumentAndMarkdownLinks(t *testing.T) {
 	}
 }
 
+func TestRenderKeepsSemanticHeadingsInDocumentOrder(t *testing.T) {
+	doc := Render(parse(t, `<h2 id="first">First <em>section</em></h2><div id="not-heading">plain</div><h3>Second</h3>`), Options{Width: 40})
+	want := []Heading{{Text: "First section", Line: 0, ID: "first"}, {Text: "Second", Line: 4}}
+	if !reflect.DeepEqual(doc.Headings, want) {
+		t.Fatalf("headings = %#v, want %#v", doc.Headings, want)
+	}
+}
+
 func TestMarkdownInlineLinksInTablesAndCompactFences(t *testing.T) {
 	const href = "https://example.org/read(a)?x=1&y=2"
 	node := parse(t, `<table><tr><td><a href="https://example.org/read(a)?x=1&amp;y=2">a|b</a></td></tr></table><pre><code>x</code></pre><p>next</p>`)

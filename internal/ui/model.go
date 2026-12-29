@@ -1073,7 +1073,6 @@ func (m *Model) refresh() {
 		return
 	}
 	if m.palette != nil {
-		m.vp.SetContentLines(indent(m.palette.lines(m.paletteRows(m.input.Value()), m.input.Value())))
 		return
 	}
 	if m.showHelp {
@@ -1784,7 +1783,22 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.refresh()
 		return m, cmd
 
+	case tea.MouseClickMsg:
+		if m.palette != nil {
+			return m.updatePaletteMouse(msg)
+		}
 	case tea.MouseWheelMsg:
+		if m.palette != nil {
+			rows := m.currentPaletteRows()
+			if msg.Button == tea.MouseWheelUp {
+				m.palette.cursor = max(0, m.palette.cursor-1)
+			}
+			if msg.Button == tea.MouseWheelDown {
+				m.palette.cursor = min(m.palette.cursor+1, max(len(rows)-1, 0))
+			}
+			m.refresh()
+			return m, nil
+		}
 		var cmd tea.Cmd
 		m.vp, cmd = m.vp.Update(msg)
 		return m, cmd
@@ -2374,7 +2388,9 @@ func (m Model) View() tea.View {
 		}
 		bottom = styleDim.Render(truncate(notice, m.width))
 	case m.inputKind != inputNone:
-		bottom = m.input.View()
+		if m.inputKind != inputPalette {
+			bottom = m.input.View()
+		}
 		if m.inputKind == inputOpen {
 			list := m.compl.lines(m.width, m.openLimit())
 			if hint := m.compl.hint(); hint != "" && vp.Height() > 1 {
@@ -2452,6 +2468,14 @@ func (m Model) View() tea.View {
 		body = m.followView()
 	} else {
 		body = vp.View()
+	}
+	if m.palette != nil {
+		chrome := 1
+		if len(m.tabs) > 1 {
+			chrome++
+		}
+		layout := m.palette.layout(m.currentPaletteRows(), m.input.View(), m.width, m.height, vp.Height(), chrome)
+		body = overlayPaletteAt(body, m.width, vp.Height(), layout.lines, layout.left, layout.top)
 	}
 	rows = append(rows, body, bottom)
 	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, rows...))
