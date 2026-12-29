@@ -226,7 +226,7 @@
 		switch (name) {
 		case "AES-GCM": {
 			const tag = a.tagLength === undefined ? 128 : a.tagLength >>> 0
-			if (![96, 104, 112, 120, 128].includes(tag)) fail("OperationError", "a bad tag length")
+			if (![32, 64, 96, 104, 112, 120, 128].includes(tag)) fail("OperationError", "a bad tag length")
 			return n.aesgcm(encrypt, s.data, source(a.iv), data, a.additionalData === undefined ? null : source(a.additionalData), tag / 8).buffer
 		}
 		case "AES-CBC": {

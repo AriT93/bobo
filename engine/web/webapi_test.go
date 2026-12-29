@@ -234,6 +234,26 @@ eq((await s.deriveKey({name: "PBKDF2", hash: "SHA-256", salt: new Uint8Array(), 
 `)
 }
 
+func TestAESGCMTagLengths(t *testing.T) {
+	runScript(t, nil, `
+const s = crypto.subtle, hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, "0")).join("")
+const key = await s.importKey("raw", new Uint8Array(16), "AES-GCM", false, ["encrypt", "decrypt"])
+const plain = new Uint8Array(16), iv = new Uint8Array(12)
+for (const [tagLength, tag] of [[32, "ab6e47d4"], [64, "ab6e47d42cec13bd"], [96, "ab6e47d42cec13bdf53a67b2"], [104, "ab6e47d42cec13bdf53a67b212"], [112, "ab6e47d42cec13bdf53a67b21257"], [120, "ab6e47d42cec13bdf53a67b21257bd"], [128, "ab6e47d42cec13bdf53a67b21257bddf"]]) {
+	const alg = {name: "AES-GCM", iv, tagLength}, encrypted = await s.encrypt(alg, key, plain)
+	eq(hex(encrypted), "0388dace60b6a392f328c2b971b2fe78" + tag)
+	eq(hex(await s.decrypt(alg, key, encrypted)), hex(plain), String(tagLength))
+	const corrupt = new Uint8Array(encrypted).slice(); corrupt[0] ^= 1
+	eq(await thrown(() => s.decrypt(alg, key, corrupt)), "OperationError", "bad tag " + tagLength)
+}
+for (const nonceLength of [8, 16, 20]) {
+	const alg = {name: "AES-GCM", iv: new Uint8Array(nonceLength), tagLength: 32}
+	const encrypted = await s.encrypt(alg, key, plain)
+	eq(hex(await s.decrypt(alg, key, encrypted)), hex(plain), String(nonceLength))
+}
+`)
+}
+
 func TestForms(t *testing.T) {
 	h := &host{}
 	p := open(t, h, `<!doctype html><style></style><body><form id=f action="/go" method=post>

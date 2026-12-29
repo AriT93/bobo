@@ -125,23 +125,37 @@ func (n *natives) crypto() {
 		if err != nil || len(iv) == 0 {
 			return nil, errOperation
 		}
-		// Go has no AEAD for a short tag together with another IV size.
-		var g cipher.AEAD
-		if len(iv) == 12 {
-			g, err = cipher.NewGCMWithTagSize(block, tag)
-		} else if tag == 16 {
-			g, err = cipher.NewGCMWithNonceSize(block, len(iv))
-		} else {
-			return nil, &idl.DOMException{Name: "NotSupportedError", Message: "a short tag needs an IV of 12 bytes"}
+		plainSize := len(data)
+		if !encrypt {
+			plainSize -= tag
 		}
-		if err != nil {
+		if !validGCMTagSize(tag) || plainSize < 0 || plainSize > (1<<36)-32 || len(extra) > (1<<61)-1 || len(iv) > (1<<61)-1 {
 			return nil, errOperation
 		}
-		if encrypt {
-			return g.Seal(nil, iv, data, extra), nil
+		if len(iv) == 12 && tag >= 12 || tag == 16 {
+			var g cipher.AEAD
+			if len(iv) == 12 {
+				g, err = cipher.NewGCMWithTagSize(block, tag)
+			} else {
+				g, err = cipher.NewGCMWithNonceSize(block, len(iv))
+			}
+			if err != nil {
+				return nil, errOperation
+			}
+			if encrypt {
+				return g.Seal(nil, iv, data, extra), nil
+			}
+			out, err := g.Open(nil, iv, data, extra)
+			if err != nil {
+				return nil, errOperation
+			}
+			return out, nil
 		}
-		out, err := g.Open(nil, iv, data, extra)
-		if err != nil {
+		if encrypt {
+			return aesGCMSeal(block, iv, data, extra, tag), nil
+		}
+		out, ok := aesGCMOpen(block, iv, data, extra, tag)
+		if !ok {
 			return nil, errOperation
 		}
 		return out, nil
@@ -403,6 +417,128 @@ func (n *natives) crypto() {
 		}
 		return nil, errOperation
 	})
+}
+
+func validGCMTagSize(size int) bool {
+	return size == 4 || size == 8 || size >= 12 && size <= 16
+}
+
+func aesGCMSeal(block cipher.Block, nonce, plain, aad []byte, tagSize int) []byte {
+	h := [aes.BlockSize]byte{}
+	block.Encrypt(h[:], h[:])
+	j0 := gcmJ0(h, nonce)
+	ciphertext := gcmCrypt(block, j0, plain)
+	tag := gcmTag(block, h, j0, aad, ciphertext)
+	out := make([]byte, len(ciphertext)+tagSize)
+	copy(out, ciphertext)
+	copy(out[len(ciphertext):], tag[:tagSize])
+	return out
+}
+
+func aesGCMOpen(block cipher.Block, nonce, sealed, aad []byte, tagSize int) ([]byte, bool) {
+	if len(sealed) < tagSize {
+		return nil, false
+	}
+	ciphertext, given := sealed[:len(sealed)-tagSize], sealed[len(sealed)-tagSize:]
+	h := [aes.BlockSize]byte{}
+	block.Encrypt(h[:], h[:])
+	j0 := gcmJ0(h, nonce)
+	tag := gcmTag(block, h, j0, aad, ciphertext)
+	if subtle.ConstantTimeCompare(tag[:tagSize], given) != 1 {
+		return nil, false
+	}
+	return gcmCrypt(block, j0, ciphertext), true
+}
+
+func gcmJ0(h [aes.BlockSize]byte, nonce []byte) [aes.BlockSize]byte {
+	if len(nonce) == 12 {
+		var j0 [aes.BlockSize]byte
+		copy(j0[:12], nonce)
+		j0[15] = 1
+		return j0
+	}
+	return ghash(h, nil, nonce)
+}
+
+func gcmTag(block cipher.Block, h, j0 [aes.BlockSize]byte, aad, ciphertext []byte) [aes.BlockSize]byte {
+	x := ghash(h, aad, ciphertext)
+	var mask [aes.BlockSize]byte
+	block.Encrypt(mask[:], j0[:])
+	for i := range x {
+		x[i] ^= mask[i]
+	}
+	return x
+}
+
+func gcmCrypt(block cipher.Block, j0 [aes.BlockSize]byte, input []byte) []byte {
+	out := make([]byte, len(input))
+	counter := j0
+	var stream [aes.BlockSize]byte
+	for off := 0; off < len(input); off += aes.BlockSize {
+		incrementGCMCounter(&counter)
+		block.Encrypt(stream[:], counter[:])
+		end := min(off+aes.BlockSize, len(input))
+		for i := off; i < end; i++ {
+			out[i] = input[i] ^ stream[i-off]
+		}
+	}
+	return out
+}
+
+func incrementGCMCounter(counter *[aes.BlockSize]byte) {
+	for i := 15; i >= 12; i-- {
+		counter[i]++
+		if counter[i] != 0 {
+			break
+		}
+	}
+}
+
+func ghash(h [aes.BlockSize]byte, aad, ciphertext []byte) [aes.BlockSize]byte {
+	var y [aes.BlockSize]byte
+	ghashBytes(&y, h, aad)
+	ghashBytes(&y, h, ciphertext)
+	var lengths [aes.BlockSize]byte
+	binary.BigEndian.PutUint64(lengths[:8], uint64(len(aad))*8)
+	binary.BigEndian.PutUint64(lengths[8:], uint64(len(ciphertext))*8)
+	ghashBlock(&y, h, lengths[:])
+	return y
+}
+
+func ghashBytes(y *[aes.BlockSize]byte, h [aes.BlockSize]byte, data []byte) {
+	for len(data) >= aes.BlockSize {
+		ghashBlock(y, h, data[:aes.BlockSize])
+		data = data[aes.BlockSize:]
+	}
+	if len(data) != 0 {
+		var last [aes.BlockSize]byte
+		copy(last[:], data)
+		ghashBlock(y, h, last[:])
+	}
+}
+
+func ghashBlock(y *[aes.BlockSize]byte, h [aes.BlockSize]byte, data []byte) {
+	var x [aes.BlockSize]byte
+	for i := range x {
+		x[i] = y[i] ^ data[i]
+	}
+	var z, v [aes.BlockSize]byte
+	v = h
+	for i := range 128 {
+		mask := byte(0) - ((x[i/8] >> uint(7-i%8)) & 1)
+		for j := range z {
+			z[j] ^= v[j] & mask
+		}
+		lsb := v[15] & 1
+		for j := 15; j >= 0; j-- {
+			v[j] >>= 1
+			if j > 0 {
+				v[j] |= v[j-1] << 7
+			}
+		}
+		v[0] ^= 0xe1 & (byte(0) - lsb)
+	}
+	*y = z
 }
 
 var aesKWInitial = [8]byte{0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6}
