@@ -122,6 +122,9 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 	case "method.py":
 		if q.Has("cors") {
 			allow("*")
+			a.set("access-control-allow-methods", "GET, POST, PUT, FOO")
+			a.set("access-control-allow-headers", "x-test, x-foo")
+			a.set("access-control-expose-headers", "x-request-method")
 		}
 		a.set("x-request-method", method)
 		for _, name := range []string{"Content-Type", "Content-Length", "Content-Encoding", "Content-Language", "Content-Location"} {
@@ -142,10 +145,26 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 		}
 	case "inspect-headers.py":
 		a.set("content-type", "text/plain")
+		checkedHeaders := strings.Split(q.Get("headers"), "|")
 		if q.Has("cors") {
 			allow(orElse(in.Get("Origin"), "*"))
+			a.set("access-control-allow-methods", "GET, POST, HEAD")
+			exposed := make([]string, 0, len(checkedHeaders))
+			for _, header := range checkedHeaders {
+				exposed = append(exposed, "x-request-"+header)
+			}
+			a.set("access-control-expose-headers", strings.Join(exposed, ", "))
+			if q.Has("allow_headers") {
+				a.set("access-control-allow-headers", q.Get("allow_headers"))
+			} else {
+				names := make([]string, 0, len(in))
+				for name := range in {
+					names = append(names, strings.ToLower(name))
+				}
+				a.set("access-control-allow-headers", strings.Join(names, ", "))
+			}
 		}
-		for name := range strings.SplitSeq(q.Get("headers"), "|") {
+		for _, name := range checkedHeaders {
 			if v := in.Values(name); len(v) > 0 {
 				a.set("x-request-"+name, strings.Join(v, ", "))
 			}

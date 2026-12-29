@@ -194,6 +194,20 @@ func (h *pageHost) redirect(u *url.URL, r web.Request, in http.Header) (*answer,
 	a.set("content-type", "text/plain")
 	a.set("cache-control", "no-cache")
 	a.set("pragma", "no-cache")
+	if r.Method == "OPTIONS" {
+		if q.Has("allow_headers") {
+			a.set("access-control-allow-headers", q.Get("allow_headers"))
+		}
+		data := h.stashValue("redirect\x00" + q.Get("token"))
+		data.preflight = true
+		if q.Has("token") {
+			h.putFetchStash("redirect\x00"+q.Get("token"), data)
+		}
+		if !q.Has("redirect_preflight") {
+			a.status = http.StatusOK
+			return a, nil
+		}
+	}
 	if q.Get("followed") != "" {
 		a.status, a.body = http.StatusOK, []byte("MAGIC HAPPENED")
 		return a, nil
