@@ -406,8 +406,9 @@ func attrCompare(a, b Attribute) int {
 func (p *parser) addElement() {
 	doc := p.currentDocument()
 	n := &Node{
-		OwnerDocument: doc,
-		NamespaceURI:  dom.HTML,
+		OwnerDocument:  doc,
+		ParserDocument: p.doc.Document(),
+		NamespaceURI:   dom.HTML,
 
 		Type:       ElementNode,
 		DataAtom:   p.tok.DataAtom,

@@ -119,12 +119,16 @@ const (
 // Data is a local name for elements, attributes and doctypes, and the
 // character data for text, comments, CDATA and processing instructions.
 type Node struct {
-	Type                                                       Kind
-	Data, NamespaceURI, Prefix, Target                         string
-	DataAtom                                                   atom.Atom
-	Attributes                                                 []Attribute
-	Parent, FirstChild, LastChild, PrevSibling, NextSibling    *Node
-	OwnerDocument, OwnerElement, Content, Shadow, Host         *Node
+	Type                                                    Kind
+	Data, NamespaceURI, Prefix, Target                      string
+	DataAtom                                                atom.Atom
+	Attributes                                              []Attribute
+	Parent, FirstChild, LastChild, PrevSibling, NextSibling *Node
+	OwnerDocument, OwnerElement, Content, Shadow, Host      *Node
+	// ParserDocument is the document whose HTML parser created this element.
+	// It is kept so parser-triggered custom-element reactions can apply the
+	// throw-on-dynamic-markup-insertion counter to both involved documents.
+	ParserDocument                                             *Document
 	ShadowMode                                                 string
 	Clonable, Serializable, DelegatesFocus, InternalsAvailable bool
 	Mode                                                       Mode
@@ -635,9 +639,6 @@ func (n *Node) unlink(c *Node) {
 	}
 }
 func (n *Node) AdoptNode(c *Node) error {
-	if c.Type == DocumentFragmentNode && c.Host != nil && c.Host.Content == c {
-		return nil // the contents of a template stay there
-	}
 	if c.Type == DocumentNode {
 		return NotSupportedError
 	}

@@ -758,14 +758,16 @@ func (w *Window) attributeChanged(n *node, name, ns string, old, value *string) 
 // reactions is the custom element reactions stack.
 type reactions struct {
 	w      *Window
-	stack  [][]*node
+	stack  *reactionStack
 	backup []*node
 }
 
-func (r *reactions) Push() { r.stack = append(r.stack, nil) }
+type reactionStack struct{ stack [][]*node }
+
+func (r *reactions) Push() { r.stack.stack = append(r.stack.stack, nil) }
 func (r *reactions) Pop() {
-	list := r.stack[len(r.stack)-1]
-	r.stack = r.stack[:len(r.stack)-1]
+	list := r.stack.stack[len(r.stack.stack)-1]
+	r.stack.stack = r.stack.stack[:len(r.stack.stack)-1]
 	r.run(list)
 }
 
@@ -779,7 +781,9 @@ func (r *reactions) run(list []*node) {
 		for len(n.ce.queue) > 0 {
 			f := n.ce.queue[0]
 			n.ce.queue = n.ce.queue[1:]
+			endCounter := r.w.dynamicMarkupCounter(n)
 			err := f()
+			endCounter()
 			if errors.Is(err, js.ErrInterrupted) {
 				clearQueues()
 				return
@@ -793,13 +797,39 @@ func (r *reactions) run(list []*node) {
 	}
 }
 
+// dynamicMarkupCounter brackets a custom-element constructor or callback with
+// the counter on the element's current owner document.
+func (w *Window) dynamicMarkupCounter(n *node) func() {
+	var documents []*document
+	seen := make(map[*dom.Document]bool, 2)
+	for _, doc := range []*dom.Document{n.n.Document(), n.n.ParserDocument} {
+		if doc == nil || seen[doc] {
+			continue
+		}
+		seen[doc] = true
+		owner, ok := doc.Info.Host.(*Window)
+		if !ok {
+			continue
+		}
+		if d, ok := owner.obj(doc).(*document); ok {
+			d.dynamicMarkupInsertionCounter++
+			documents = append(documents, d)
+		}
+	}
+	return func() {
+		for _, d := range documents {
+			d.dynamicMarkupInsertionCounter--
+		}
+	}
+}
+
 func (w *Window) react(n *node, f func() error) {
 	n.ce.queue = append(n.ce.queue, f)
 	r := &w.reactions
-	if k := len(r.stack); k > 0 {
+	if k := len(r.stack.stack); k > 0 {
 		// The element may be in an outer queue too. The first one to run wins.
-		if l := r.stack[k-1]; len(l) == 0 || l[len(l)-1] != n {
-			r.stack[k-1] = append(l, n)
+		if l := r.stack.stack[k-1]; len(l) == 0 || l[len(l)-1] != n {
+			r.stack.stack[k-1] = append(l, n)
 		}
 		return
 	}

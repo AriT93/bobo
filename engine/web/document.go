@@ -15,12 +15,13 @@ import (
 // document is a Document or XMLDocument.
 type document struct {
 	node
-	ready    api.DocumentReadyState
-	current  *dom.Node // the script that runs
-	focused  *dom.Node
-	referrer string
-	loader   *docLoader // while it is being parsed
-	designOn bool
+	ready                         api.DocumentReadyState
+	current                       *dom.Node // the script that runs
+	focused                       *dom.Node
+	referrer                      string
+	loader                        *docLoader // while it is being parsed
+	dynamicMarkupInsertionCounter int
+	designOn                      bool
 }
 
 func (d *document) IDLName() string {

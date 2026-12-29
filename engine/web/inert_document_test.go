@@ -138,7 +138,7 @@ const strays = (n, d) => [...n.childNodes].flatMap(c => [...(c.ownerDocument ===
 const root = document.querySelector('#host').shadowRoot, inner = root.querySelector('template').content;
 const inert = inner.ownerDocument;
 document.adoptNode(inner);
-[strays(root, document), strays(inner, inert), inert !== document, inner.ownerDocument === inert].join('|')`); got != "||true|true" {
+[strays(root, document), strays(inner, document), inert !== document, inner.ownerDocument === document].join('|')`); got != "||true|true" {
 		t.Errorf("wrong owner documents: %s", got)
 	}
 	h.mu.Lock()

@@ -54,7 +54,7 @@ func (w *Window) hook(d *dom.Document) {
 			if t, ok := n.Wrapper.(targeter); ok {
 				t.events().w = w
 			}
-			if n.Is(atom.Img) || isImageInput(n) {
+			if (n.Is(atom.Img) || isImageInput(n)) && n.Connected() {
 				w.loadImage(n)
 			}
 			if b, ok := n.Wrapper.(based); ok && b.base().ce != nil {
