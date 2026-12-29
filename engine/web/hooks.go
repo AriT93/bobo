@@ -38,7 +38,7 @@ func (w *Window) hook(d *dom.Document) {
 					}
 				}
 			}
-			if added && n.Is(atom.Script) && !w.parsing {
+			if added && n.DataAtom == atom.Script && !w.parsing { // also of SVG
 				w.prepare(n, nil)
 			}
 			return nil

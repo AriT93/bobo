@@ -477,3 +477,8 @@ func TestDataTransferFilesStayLiveWhenAssigned(t *testing.T) {
 		t.Fatalf("non-FileList assignment = %s, want TypeError", got)
 	}
 }
+
+func TestTextAddedToSVGScriptRuns(t *testing.T) {
+	check(t, options_{}, `<svg><script></script></svg>`,
+		`document.querySelector("svg > script").textContent = "globalThis.ran = 1"; ran`, "1")
+}
