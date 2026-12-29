@@ -425,6 +425,124 @@ func TestPointerEnterAndLeaveFollowTreeOrder(t *testing.T) {
 	}
 }
 
+func TestKeyInputEditsTextWithTrustedEvents(t *testing.T) {
+	p := open(t, nil, `<input id=i value=abcd><button id=b></button><script>
+window.events=[]; i.addEventListener("keydown",e=>events.push("keydown:"+e.key+":"+e.isTrusted));
+i.addEventListener("keypress",e=>events.push("keypress:"+e.key+":"+e.isTrusted));
+i.addEventListener("beforeinput",e=>events.push("beforeinput:"+e.inputType+":"+e.data+":"+e.cancelable+":"+e.isTrusted));
+i.addEventListener("input",e=>events.push("input:"+e.inputType+":"+e.data+":"+e.isTrusted));
+i.addEventListener("keyup",e=>events.push("keyup:"+e.key+":"+e.isTrusted)); i.addEventListener("change",()=>events.push("change"));</script>`, options_{}).settle()
+	defer p.close()
+	p.eval(`i.focus(); i.setSelectionRange(1,3)`)
+	apply := func(in KeyInput) {
+		done := make(chan error, 1)
+		p.Loop.Post(js.SourceUser, func() error { done <- p.Key(in); return nil })
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply(KeyInput{Key: "x", Code: "KeyX", Down: true})
+	apply(KeyInput{Key: "x", Code: "KeyX"})
+	if got := p.eval(`i.value+"|"+i.selectionStart+"|"+i.selectionEnd`); got != "axd|2|2" {
+		t.Fatalf("after edit = %q", got)
+	}
+	p.eval(`b.focus()`)
+	if got, want := p.eval(`events.join("|")`), "keydown:x:true|keypress:x:true|beforeinput:insertText:x:true:true|input:insertText:x:true|keyup:x:true|change"; got != want {
+		t.Fatalf("events = %q, want %q", got, want)
+	}
+}
+
+func TestKeyInputRespectsMaxLengthAndTab(t *testing.T) {
+	p := open(t, nil, `<input id=a maxlength=2 value=ab><input id=b><script>window.changes=0; a.addEventListener("beforeinput",()=>changes++)</script>`, options_{}).settle()
+	defer p.close()
+	p.eval(`a.focus(); a.setSelectionRange(2,2)`)
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		if err := p.Key(KeyInput{Key: "x", Code: "KeyX", Down: true}); err != nil {
+			done <- err
+			return nil
+		}
+		done <- p.Key(KeyInput{Key: "Tab", Code: "Tab", Down: true})
+		return nil
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.eval(`[a.value,changes,document.activeElement.id].join("|")`), "ab|1|b"; got != want {
+		t.Fatalf("state = %q, want %q", got, want)
+	}
+}
+
+func TestKeyInputHonorsCanceledBeforeInput(t *testing.T) {
+	p := open(t, nil, `<input id=i value=a><script>window.inputs=0; i.addEventListener("beforeinput",e=>e.preventDefault()); i.addEventListener("input",()=>inputs++)</script>`, options_{}).settle()
+	defer p.close()
+	p.eval(`i.focus(); i.setSelectionRange(1,1)`)
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error { done <- p.Key(KeyInput{Key: "x", Code: "KeyX", Down: true}); return nil })
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.eval(`[i.value,inputs].join("|")`), "a|0"; got != want {
+		t.Fatalf("state = %q, want %q", got, want)
+	}
+}
+
+func TestKeyInputSpaceActivatesCheckbox(t *testing.T) {
+	p := open(t, nil, `<input id=c type=checkbox><script>window.events=[]; c.addEventListener("click",e=>events.push("click:"+e.isTrusted)); c.addEventListener("input",e=>events.push("input:"+e.isTrusted)); c.addEventListener("change",()=>events.push("change"))</script>`, options_{}).settle()
+	defer p.close()
+	p.eval(`c.focus()`)
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		if err := p.Key(KeyInput{Key: " ", Code: "Space", Down: true}); err != nil {
+			done <- err
+			return nil
+		}
+		done <- p.Key(KeyInput{Key: " ", Code: "Space"})
+		return nil
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.eval(`[c.checked,events.join("|")].join(";")`), "true;click:true|input:true|change"; got != want {
+		t.Fatalf("state = %q, want %q", got, want)
+	}
+}
+
+func TestKeyInputEnterCommitsAndSubmits(t *testing.T) {
+	h := &host{}
+	p := open(t, h, `<form id=f><input id=i name=x value=a><button id=s>send</button></form><script>
+window.events=[]; i.addEventListener("change",()=>events.push("change")); f.addEventListener("submit",e=>{e.preventDefault();events.push("submit:"+e.isTrusted)})</script>`, options_{}).settle()
+	defer p.close()
+	p.eval(`i.focus(); i.value="b"`)
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error { done <- p.Key(KeyInput{Key: "Enter", Code: "Enter", Down: true}); return nil })
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.eval(`events.join("|")`), "change|submit:true"; got != want {
+		t.Fatalf("events = %q, want %q", got, want)
+	}
+}
+
+func TestKeyInputArrowsMoveRadioAndSelect(t *testing.T) {
+	p := open(t, nil, `<input id=r1 type=radio name=r checked><input id=r2 type=radio name=r><select id=s><option>A</option><option>B</option></select>`, options_{}).settle()
+	defer p.close()
+	p.eval(`r1.focus()`)
+	apply := func(key string) {
+		done := make(chan error, 1)
+		p.Loop.Post(js.SourceUser, func() error { done <- p.Key(KeyInput{Key: key, Code: key, Down: true}); return nil })
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply("ArrowRight")
+	p.eval(`s.focus()`)
+	apply("ArrowDown")
+	if got, want := p.eval(`[r1.checked,r2.checked,s.selectedIndex].join("|")`), "false|true|1"; got != want {
+		t.Fatalf("state = %q, want %q", got, want)
+	}
+}
+
 func TestScripts(t *testing.T) {
 	h := &host{files: map[string]string{
 		"https://a.test/dir/ext.js":   `log("ext", document.readyState, document.currentScript.id, !!document.getElementById("after"))`,

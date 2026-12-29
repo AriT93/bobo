@@ -54,6 +54,7 @@ type Window struct {
 	pointerClickX      float64
 	pointerClickY      float64
 	pointerClickCount  int32
+	keysDown           map[string]bool
 
 	reactions reactions
 	registry  *registry

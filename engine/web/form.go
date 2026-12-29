@@ -27,6 +27,7 @@ type control struct {
 	modal         bool // of a dialog
 	start, end    uint32
 	direction     string
+	lastChange    string
 	selectQueued  bool
 	custom        string // validity message
 	before        []*dom.Node

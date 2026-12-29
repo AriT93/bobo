@@ -194,6 +194,9 @@ func (w *Window) focus(n *dom.Node) {
 	if old == n {
 		return
 	}
+	if old != nil {
+		w.commitChange(old)
+	}
 	d.focused = nil
 	changed := func(at *dom.Node) {
 		if at != nil {
@@ -219,6 +222,10 @@ func (w *Window) focus(n *dom.Node) {
 	}
 	d.focused = n
 	changed(n)
+	if n != nil && (n.Is(atom.Input) || n.Is(atom.Textarea)) {
+		v := w.obj(n).(*node)
+		v.state().lastChange = v.Value()
+	}
 	send(n, "focus", false, old)
 	send(n, "focusin", true, old)
 }

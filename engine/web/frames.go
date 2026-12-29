@@ -430,6 +430,7 @@ func (w *Window) unload() {
 	w.gone = true
 	w.pointerDown, w.pointerTarget = nil, nil
 	w.pointerButtons, w.pointerCanceled = 0, false
+	clear(w.keysDown)
 	if l := w.load; l != nil && !l.gone {
 		l.stop()
 	}
