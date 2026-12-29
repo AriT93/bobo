@@ -50,6 +50,74 @@ func (w *Window) hook(d *dom.Document) {
 	}
 }
 
+// hookInert keeps custom-element reactions working in documents without a
+// browsing context. These documents are used to inspect untrusted markup, so
+// they must not start loads, run handlers, apply policies, or upgrade elements.
+func (w *Window) hookInert(d *dom.Document) {
+	d.Info.Hooks = dom.Hooks{
+		Watch: func(n *dom.Node) bool {
+			b, ok := n.Wrapper.(based)
+			return ok && b.base().ce != nil && b.base().ce.custom && b.base().ce.def != nil
+		},
+		Connected: func(list []*dom.Node) {
+			for _, n := range list {
+				if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.custom {
+					w.callback(b.base(), "connectedCallback")
+				}
+			}
+		},
+		Disconnected: func(list []*dom.Node) {
+			for _, n := range list {
+				if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.custom {
+					w.callback(b.base(), "disconnectedCallback")
+				}
+			}
+		},
+		Moved: func(list []*dom.Node) {
+			for _, n := range list {
+				b, ok := n.Wrapper.(based)
+				if !ok || b.base().ce == nil || !b.base().ce.custom {
+					continue
+				}
+				if b.base().ce.def.calls["connectedMoveCallback"] != nil {
+					w.callback(b.base(), "connectedMoveCallback")
+					continue
+				}
+				w.callback(b.base(), "disconnectedCallback")
+				w.callback(b.base(), "connectedCallback")
+			}
+		},
+		Attribute: func(n *dom.Node, ns, name string, old, value *string) {
+			if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.custom && ns == "" {
+				w.attributeChanged(b.base(), name, ns, old, value)
+			}
+		},
+		Adopted: func(n *dom.Node, from *dom.Document) {
+			if from == nil || from.Info == nil || from.Info.Host == nil {
+				return
+			}
+			if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.custom {
+				w.callback(b.base(), "adoptedCallback", w.obj(from), w.obj(n.Document()))
+			}
+		},
+		SlotsChanged: func() { w.slotsChanged(d) },
+	}
+}
+
+func inTemplateContents(n *dom.Node) bool {
+	for n != nil {
+		root := n.Root()
+		if root.Type == dom.DocumentFragmentNode && root.Host != nil && root.Host.Content == root {
+			return true
+		}
+		if root.Type != dom.ShadowRootNode || root.Host == nil {
+			return false
+		}
+		n = root.Host
+	}
+	return false
+}
+
 func (w *Window) watch(n *dom.Node) bool {
 	if w.formAssociatedCustomElements && n.Is(atom.Legend) {
 		return true
@@ -202,6 +270,9 @@ func (w *Window) moved(list []*dom.Node) {
 }
 
 func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
+	if inTemplateContents(n) {
+		return
+	}
 	if b, ok := n.Wrapper.(based); ok {
 		base := b.base()
 		if ns == "" {
@@ -251,6 +322,9 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 
 // created looks at the attributes of an element that came with some.
 func (w *Window) created(n *dom.Node) {
+	if inTemplateContents(n) {
+		return
+	}
 	if n.Is(atom.Img) {
 		w.loadImage(n)
 	}
