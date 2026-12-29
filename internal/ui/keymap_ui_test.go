@@ -255,6 +255,84 @@ func TestRecentPaletteCommandsAreBoundedAndPrivateDoesNotRead(t *testing.T) {
 	}
 }
 
+func TestPaletteChoiceStepsAndCtrlKEditingPrecedence(t *testing.T) {
+	m := New(Config{Private: true})
+	m.cur = &entry{url: "https://page.example/", res: &reader.Result{Doc: &render.Doc{Links: []render.Link{{URL: "https://target.example/", Text: "Target"}}}}}
+	m, _ = press(m, ":")
+	for _, r := range "follow" {
+		m, _ = press(m, string(r))
+	}
+	rows := m.currentPaletteRows()
+	for i, row := range rows {
+		if row.command.ID == "link.follow" {
+			m.palette.cursor = i
+			break
+		}
+	}
+	m, _ = press(m, "enter")
+	if m.palette == nil || m.palette.step != "Choose a link" || m.inputKind != inputPalette {
+		t.Fatalf("choice step = %+v, input=%v", m.palette, m.inputKind)
+	}
+	m, _ = press(m, "esc")
+	if m.palette == nil || m.palette.step != "" {
+		t.Fatal("esc did not return to palette")
+	}
+
+	field := New(Config{Private: true})
+	field.startInput(inputOpen, "open: ", "")
+	field.input.SetValue("abc")
+	field.input.SetCursor(1)
+	mm, _ := field.Update(tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
+	field = mm.(Model)
+	if field.input.Value() != "a" {
+		t.Fatalf("ctrl+k in text field left %q", field.input.Value())
+	}
+
+	km, err := ConfiguredKeymap(nil, map[string]map[string]string{"normal": {"ctrl+k": "nav.open"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	custom := New(Config{Keymap: km, Private: true})
+	mm, _ = custom.Update(tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
+	custom = mm.(Model)
+	if custom.inputKind != inputOpen {
+		t.Fatalf("user ctrl+k binding lost: input=%v", custom.inputKind)
+	}
+}
+
+func TestPaletteMouseRunsRowsAndClosesOutside(t *testing.T) {
+	m := New(Config{MaxWidth: 100, Private: true})
+	mm, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
+	m = mm.(Model)
+	m.readingWidth = 80
+	m, _ = press(m, ":")
+	m.input.SetValue("widen")
+	rows := m.currentPaletteRows()
+	if len(rows) == 0 || rows[0].command.ID != "view.width-more" {
+		t.Fatalf("rows = %#v", rows)
+	}
+	height := m.vp.Height()
+	lines := m.palette.lines(rows, m.input.Value(), height)
+	top := max(0, (height-min(len(lines)+2, height))/2)
+	left := (m.width - min(m.width, 76)) / 2
+	y := 1 + top + 5
+	mm, _ = m.Update(tea.MouseClickMsg{X: left + 2, Y: y, Button: tea.MouseLeft})
+	m = mm.(Model)
+	if m.palette != nil || m.readingWidth != 84 {
+		t.Fatalf("mouse selection: palette=%v width=%d", m.palette, m.readingWidth)
+	}
+
+	m = New(Config{Private: true})
+	mm, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = mm.(Model)
+	m, _ = press(m, ":")
+	mm, _ = m.Update(tea.MouseClickMsg{X: 0, Y: 23, Button: tea.MouseLeft})
+	m = mm.(Model)
+	if m.palette != nil || m.inputKind != inputNone {
+		t.Fatal("outside click did not close palette")
+	}
+}
+
 func TestEscapeClearsSequenceAndKeepsCancelBehavior(t *testing.T) {
 	m := New(Config{})
 	m.pendingSeq = []string{"g"}

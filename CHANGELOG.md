@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Search commands, tabs, bookmarks, read-later items, history and current-page links in the `ctrl+k` palette. Use `,,` or `:` for commands only (#236)
 - Load lazy images within 1250 pixels of the viewport (#231)
 - Expose common SVG element interfaces, including SVG anchor links (#231)
 

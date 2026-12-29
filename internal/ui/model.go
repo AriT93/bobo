@@ -1749,7 +1749,22 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.refresh()
 		return m, cmd
 
+	case tea.MouseClickMsg:
+		if m.palette != nil {
+			return m.updatePaletteMouse(msg)
+		}
 	case tea.MouseWheelMsg:
+		if m.palette != nil {
+			rows := m.currentPaletteRows()
+			if msg.Button == tea.MouseWheelUp {
+				m.palette.cursor = max(0, m.palette.cursor-1)
+			}
+			if msg.Button == tea.MouseWheelDown {
+				m.palette.cursor = min(m.palette.cursor+1, max(len(rows)-1, 0))
+			}
+			m.refresh()
+			return m, nil
+		}
 		var cmd tea.Cmd
 		m.vp, cmd = m.vp.Update(msg)
 		return m, cmd

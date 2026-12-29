@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,6 +24,8 @@ type commandPalette struct {
 	mode   string
 	cursor int
 	full   bool
+	step   string
+	steps  []paletteRow
 	pages  []openCandidate
 	later  []tour.Item
 	recent []string
@@ -150,13 +153,14 @@ func (m Model) allPaletteRows(query string) []paletteRow {
 				}
 			}
 		}
-		rows = append(rows, paletteRow{kind: page.source, label: page.label(), url: page.URL, tab: idx, rank: 10})
+		rank := map[string]int{"tab": 10, "bm": 11, "later": 12, "hist": 13}[page.source]
+		rows = append(rows, paletteRow{kind: page.source, label: page.label(), url: page.URL, tab: idx, rank: rank})
 	}
 	{
 		for _, it := range m.palette.later {
 			label := openCandidate{URL: it.URL, Title: it.Title}.label()
 			if fuzzy(label, query) {
-				rows = append(rows, paletteRow{kind: "later", label: label, url: it.URL, rank: 11})
+				rows = append(rows, paletteRow{kind: "later", label: label, url: it.URL, rank: 12})
 			}
 		}
 	}
@@ -167,7 +171,7 @@ func (m Model) allPaletteRows(query string) []paletteRow {
 			}
 			label := openLabel(link.Text) + " — " + openLabel(link.URL)
 			if fuzzy(label, query) {
-				rows = append(rows, paletteRow{kind: "link", label: label, url: link.URL, line: link.Line, rank: 12})
+				rows = append(rows, paletteRow{kind: "link", label: label, url: link.URL, line: link.Line, rank: 14})
 			}
 		}
 		for anchor, line := range m.cur.res.Anchors {
@@ -176,7 +180,7 @@ func (m Model) allPaletteRows(query string) []paletteRow {
 				label = strings.TrimSpace(m.cur.res.Plain[line])
 			}
 			if fuzzy(label, query) {
-				rows = append(rows, paletteRow{kind: "heading", label: openLabel(label), url: anchor, line: line, rank: 13})
+				rows = append(rows, paletteRow{kind: "heading", label: openLabel(label), url: anchor, line: line, rank: 15})
 			}
 		}
 	}
@@ -256,7 +260,7 @@ func (p *commandPalette) lines(rows []paletteRow, filter string, height int) []s
 		}
 		labels = append(labels, label)
 	}
-	visible := max(height-7, 1)
+	visible := max(height-6, 1)
 	start := max(0, p.cursor-visible+1)
 	if start > len(labels)-visible {
 		start = max(0, len(labels)-visible)
@@ -264,6 +268,9 @@ func (p *commandPalette) lines(rows []paletteRow, filter string, height int) []s
 	end := min(len(labels), start+visible)
 	shown := labels[start:end]
 	title := "Commands"
+	if p.step != "" {
+		title = p.step
+	}
 	if p.full {
 		title = "Search"
 	}
@@ -272,6 +279,15 @@ func (p *commandPalette) lines(rows []paletteRow, filter string, height int) []s
 
 func (m Model) currentPaletteRows() []paletteRow {
 	query := strings.TrimSpace(m.input.Value())
+	if m.palette != nil && m.palette.step != "" {
+		var rows []paletteRow
+		for _, row := range m.palette.steps {
+			if fuzzy(row.label, query) {
+				rows = append(rows, row)
+			}
+		}
+		return rows
+	}
 	if strings.HasPrefix(query, ">") {
 		return m.paletteRows(strings.TrimSpace(strings.TrimPrefix(query, ">")))
 	}
@@ -377,7 +393,7 @@ func overlayPalette(body string, width, height int, lines []string) string {
 	}
 	boxWidth := min(width, 76)
 	inner := max(boxWidth-4, 1)
-	maxRows := max(height-4, 1)
+	maxRows := max(height-2, 1)
 	if len(lines) > maxRows {
 		lines = lines[:maxRows]
 	}
@@ -411,6 +427,13 @@ func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	p := m.palette
 	switch msg.String() {
 	case "esc", "ctrl+g", "ctrl+c":
+		if p.step != "" {
+			p.step, p.steps = "", nil
+			m.input.SetValue("")
+			p.cursor = 0
+			m.refresh()
+			return m, nil
+		}
 		m.closeCompletion()
 		m.palette = nil
 		m.inputKind = inputNone
@@ -426,6 +449,33 @@ func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		p.cursor = min(p.cursor, len(rows)-1)
 		selected, mode := rows[p.cursor], p.mode
+		if (selected.kind == "command" || selected.kind == "") && (selected.command.ID == "link.follow" || selected.command.ID == "tab.select") {
+			p.step = "Choose a link"
+			if selected.command.ID == "tab.select" {
+				p.step = "Choose a tab"
+			}
+			p.steps = nil
+			if selected.command.ID == "link.follow" && m.cur != nil && m.cur.res != nil {
+				for _, link := range m.cur.res.Links {
+					if link.URL != "" {
+						p.steps = append(p.steps, paletteRow{kind: "step-link", label: openLabel(link.Text) + " — " + openLabel(link.URL), url: link.URL, line: link.Line})
+					}
+				}
+			}
+			if selected.command.ID == "tab.select" {
+				for i, tab := range m.tabs {
+					u := firstSet(tab.pendingURL, tab.loadingTo)
+					if tab.cur != nil {
+						u = tab.cur.url
+					}
+					p.steps = append(p.steps, paletteRow{kind: "tab", label: fmt.Sprintf("%d  %s", i+1, cleanText(u, 120)), url: u, tab: i})
+				}
+			}
+			m.input.SetValue("")
+			p.cursor = 0
+			m.refresh()
+			return m, nil
+		}
 		m.palette = nil
 		m.closeCompletion()
 		m.inputKind = inputNone
@@ -473,6 +523,63 @@ func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+func (m Model) choosePaletteRow(row paletteRow) (tea.Model, tea.Cmd) {
+	mode := m.palette.mode
+	if row.kind == "command" || row.kind == "" {
+		if !m.cfg.Private && m.cfg.History != nil {
+			writeRecentCommand(row.command.ID)
+		}
+		m.palette = nil
+		m.closeCompletion()
+		m.inputKind = inputNone
+		m.input.Blur()
+		m.input.SetValue("")
+		return m.runPaletteCommand(mode, row.command.ID)
+	}
+	m.palette = nil
+	m.closeCompletion()
+	m.inputKind = inputNone
+	m.input.Blur()
+	m.input.SetValue("")
+	return m.runPaletteItem(row)
+}
+
+func (m Model) updatePaletteMouse(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
+	if m.palette == nil {
+		return m, nil
+	}
+	rows := m.currentPaletteRows()
+	height := m.vp.Height()
+	lines := m.palette.lines(rows, m.input.Value(), height)
+	boxWidth := min(m.width, 76)
+	left, top := (m.width-boxWidth)/2, max(0, (height-min(len(lines)+2, height))/2)
+	chrome := 1
+	if len(m.tabs) > 1 {
+		chrome++
+	}
+	inside := msg.X >= left && msg.X < left+boxWidth && msg.Y >= chrome+top && msg.Y < chrome+top+len(lines)+2
+	if !inside {
+		m.closeCompletion()
+		m.palette = nil
+		m.inputKind = inputNone
+		m.input.Blur()
+		m.input.SetValue("")
+		m.refresh()
+		return m, nil
+	}
+	rowAt := msg.Y - chrome - top - 1 - 4
+	visible := max(height-6, 1)
+	start := max(0, m.palette.cursor-visible+1)
+	if start > len(rows)-visible {
+		start = max(0, len(rows)-visible)
+	}
+	index := start + rowAt
+	if rowAt >= 0 && index >= 0 && index < len(rows) {
+		return m.choosePaletteRow(rows[index])
+	}
+	return m, nil
+}
+
 func (m Model) runPaletteCommand(mode, id string) (tea.Model, tea.Cmd) {
 	args := commandArgs{mode: mode}
 	if mode == modeInfo && m.infoPrefix != "" && id != "help.toggle" {
@@ -516,7 +623,7 @@ func (m Model) runPaletteItem(row paletteRow) (tea.Model, tea.Cmd) {
 		m.vp.SetYOffset(max(row.line+m.headerLines(), 0))
 		m.refresh()
 		return m, nil
-	case "link":
+	case "link", "step-link":
 		if m.cur != nil && m.cur.res != nil {
 			for i, link := range m.cur.res.Links {
 				if link.URL == row.url {
