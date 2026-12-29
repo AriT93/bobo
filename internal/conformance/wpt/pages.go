@@ -217,6 +217,7 @@ const fetchForTests = `(get => { globalThis.console = {log() {}, info() {}, warn
 type pageHost struct {
 	dir        string
 	apis       bool
+	testdriver bool
 	origin     string // of the page
 	ports      [2]string
 	reporter   string
@@ -244,6 +245,8 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 			script = report
 		}
 		return []byte(script), map[string][]string{"content-type": {"text/javascript"}}, nil
+	case file == "/resources/testdriver-vendor.js" && h.testdriver:
+		return []byte(testdriverVendor), map[string][]string{"content-type": {"text/javascript"}}, nil
 	case strings.HasSuffix(file, ".window.html"), strings.HasSuffix(file, ".any.html"):
 		script := strings.TrimSuffix(file, ".html") + ".js"
 		src, err := os.ReadFile(name(script))
@@ -445,7 +448,7 @@ func (h *pageHost) Console(_, text string) {
 
 // pageFile runs one test. Its first case says whether the harness was content.
 func pageFile(dir, file string, apis bool) []conformance.Case {
-	h := &pageHost{dir: dir, apis: apis, origin: pageOrigin}
+	h := &pageHost{dir: dir, apis: apis, testdriver: true, origin: pageOrigin}
 	if strings.HasSuffix(file, ".worker.js") {
 		h.workerFile = "/" + file
 	}
@@ -521,6 +524,30 @@ func (h *pageHost) run(file string) (result string, err error) {
 		Layout:          web.Rendered(layout.Options{Width: 800, Height: 600, Measurer: ahem{layout.NewMeasurer()}}),
 		Setup: func(p *web.Page) error {
 			rl := p.Realm
+			if h.testdriver {
+				input, err := rl.NewFunction("__wptInput", 1, func(c *js.Call) (js.Value, error) {
+					encoded, err := rl.ToString(c.Arg(0))
+					if err != nil {
+						return js.Undefined, err
+					}
+					var op testdriverOperation
+					if err := json.Unmarshal([]byte(encoded), &op); err != nil {
+						return js.Undefined, err
+					}
+					if op.Kind == "key" {
+						return js.Undefined, p.Key(web.KeyInput{Key: op.Key, Code: op.Code, Down: op.Down,
+							CtrlKey: op.Ctrl, ShiftKey: op.Shift, AltKey: op.Alt, MetaKey: op.Meta})
+					}
+					return js.Undefined, p.Pointer(web.PointerInput{Action: op.Action, X: op.X, Y: op.Y, Button: op.Button,
+						CtrlKey: op.Ctrl, ShiftKey: op.Shift, AltKey: op.Alt, MetaKey: op.Meta})
+				})
+				if err != nil {
+					return err
+				}
+				if err := rl.Define(rl.Global(), "__wptInput", input, 0); err != nil {
+					return err
+				}
+			}
 			f, err := rl.NewFunction("__report", 1, func(c *js.Call) (js.Value, error) {
 				if ended {
 					return js.Undefined, nil
