@@ -157,15 +157,16 @@ xhr/getresponseheader.any.js: getResponseHeader('heya') expects , , 1, , , 2
 xhr/getresponseheader.any.js: getResponseHeader('www-authenticate') expects 1, 2, 3, 4
 xhr/header-user-agent-async.htm: Async request has User-Agent header
 xhr/header-user-agent-sync.htm: Sync request has User-Agent header
-xhr/headers-normalize-response.htm: Header value:
 xhr/headers-normalize-response.htm: Header value: [tab]
 xhr/headers-normalize-response.htm: Header value: [tab]hello_world
 xhr/headers-normalize-response.htm: Header value: [tab]hello_world[tab]
+xhr/headers-normalize-response.htm: Header value: \0
+xhr/headers-normalize-response.htm: Header value: \0hello world
 xhr/headers-normalize-response.htm: Header value: ___
 xhr/headers-normalize-response.htm: Header value: __hello_world
 xhr/headers-normalize-response.htm: Header value: __hello_world__
-xhr/headers-normalize-response.htm: Header value: hello[tab]world
-xhr/headers-normalize-response.htm: Header value: hello______world
+xhr/headers-normalize-response.htm: Header value: hello world\0
+xhr/headers-normalize-response.htm: Header value: hello\0world
 xhr/headers-normalize-response.htm: Header value: hello_world[tab]
 xhr/headers-normalize-response.htm: Header value: hello_world__
 xhr/idlharness.any.js: idl_test setup
@@ -272,6 +273,7 @@ xhr/responsetype.any.js: Set responseType to "text" when readyState is DONE.
 xhr/responsetype.any.js: Set responseType to "text" when readyState is HEADERS_RECEIVED.
 xhr/responsetype.any.js: Set responseType to "text" when readyState is LOADING.
 xhr/responsetype.any.js: Set responseType to "text" when readyState is OPENED and the sync flag is set.
+xhr/responseurl.html: Redirected response has proper responseURL
 xhr/responsexml-document-properties.htm
 xhr/responsexml-media-type.htm: XMLHttpRequest: responseXML MIME type tests ('', should parse)
 xhr/responsexml-media-type.htm: XMLHttpRequest: responseXML MIME type tests ('application', should parse)
@@ -338,10 +340,6 @@ xhr/send-entity-body-document.htm: empty div
 xhr/send-entity-body-document.htm: image file
 xhr/send-entity-body-document.htm: img tag
 xhr/send-entity-body-document.htm: plain text file
-xhr/send-entity-body-none.htm: Explicit content type (POST)
-xhr/send-entity-body-none.htm: Explicit content type (PUT)
-xhr/send-entity-body-none.htm: No content type (POST)
-xhr/send-entity-body-none.htm: No content type (PUT)
 xhr/send-receive-utf16.htm: UTF-16 with BOM, no encoding in content-type
 xhr/send-redirect-post-upload.htm: XMLHttpRequest: The send() method: POSTing to URL that redirects (301)
 xhr/send-redirect-post-upload.htm: XMLHttpRequest: The send() method: POSTing to URL that redirects (302)
@@ -373,7 +371,6 @@ xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (302, POST, r
 xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (303, CHICKEN, redirect.py%3Flocation%3Dcontent.py)
 xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (303, POST, content.py)
 xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (303, POST, redirect.py%3Flocation%3Dcontent.py)
-xhr/send-redirect.htm: XMLHttpRequest: send() - Redirects (basics) (307, POST, redirect.py%3Flocation%3Dcontent.py)
 xhr/send-response-event-order.htm: XMLHttpRequest: The send() method: event order when synchronous flag is unset
 xhr/send-sync-response-event-order.htm: XMLHttpRequest: The send() method: event order when synchronous flag is set
 xhr/setrequestheader-bogus-name.htm: setRequestHeader should throw with header name "X-ﾃｽﾄ".
@@ -398,8 +395,6 @@ xhr/timeout-cors-async.htm: XMLHttpRequest: timeout event and cross-origin reque
 xhr/timeout-multiple-fetches.html: CORS preflights should not reset the timer
 xhr/timeout-multiple-fetches.html: Redirects should not reset the timer
 xhr/xhr-authorization-redirect.any.js: getAuthorizationHeaderValue - cross origin redirection
-xhr/xhr-authorization-redirect.any.js: getAuthorizationHeaderValue - no redirection
-xhr/xhr-authorization-redirect.any.js: getAuthorizationHeaderValue - same origin redirection
 xhr/xhr-timeout-longtask.any.js: Long tasks should not trigger load timeout
 xhr/xmlhttprequest-sync-block-defer-scripts.html
 xhr/xmlhttprequest-sync-block-defer-scripts.html: Check that a sync XHR in a defer script blocks later defer scripts from running

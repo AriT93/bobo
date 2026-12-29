@@ -1,7 +1,5 @@
 fetch/api/abort/cache.https.any.worker.js: Signals are not stored in the cache API
 fetch/api/abort/cache.https.any.worker.js: Signals are not stored in the cache API, even if they're already aborted
-fetch/api/abort/general.any.worker.js: Already aborted signal can be used for many fetches
-fetch/api/abort/general.any.worker.js: Already aborted signal does not make request
 fetch/api/abort/general.any.worker.js: Call text() twice on aborted response
 fetch/api/abort/general.any.worker.js: Fetch aborted & connection closed when aborted after calling response.arrayBuffer()
 fetch/api/abort/general.any.worker.js: Fetch aborted & connection closed when aborted after calling response.blob()
@@ -14,14 +12,6 @@ fetch/api/abort/general.any.worker.js: Stream errors once aborted, after reading
 fetch/api/abort/general.any.worker.js: Stream errors once aborted. Underlying connection closed.
 fetch/api/abort/general.any.worker.js: Underlying connection is closed when aborting after receiving response
 fetch/api/abort/general.any.worker.js: Underlying connection is closed when aborting after receiving response - no-cors
-fetch/api/abort/general.any.worker.js: response.arrayBuffer() rejects if already aborted
-fetch/api/abort/general.any.worker.js: response.blob() rejects if already aborted
-fetch/api/abort/general.any.worker.js: response.bytes() rejects if already aborted
-fetch/api/abort/general.any.worker.js: response.formData() rejects if already aborted
-fetch/api/abort/general.any.worker.js: response.json() rejects if already aborted
-fetch/api/abort/general.any.worker.js: response.text() rejects if already aborted
-fetch/api/abort/request.any.worker.js: Aborting a request after calling formData()
-fetch/api/abort/request.any.worker.js: Calling formData() on an aborted request
 fetch/api/basic/accept-header.any.worker.js: Request through fetch should have a 'accept-language' header
 fetch/api/basic/conditional-get.any.worker.js: Testing conditional GET with ETags
 fetch/api/basic/error-after-response.any.worker.js: Response reader closed promise should reject after a network error happening after resolving fetch promise
@@ -37,6 +27,7 @@ fetch/api/basic/header-value-combining.any.worker.js: response.headers.get('doub
 fetch/api/basic/header-value-combining.any.worker.js: response.headers.get('foo-test') expects 1, 2, 3
 fetch/api/basic/header-value-combining.any.worker.js: response.headers.get('heya') expects , , 1, , , 2
 fetch/api/basic/header-value-combining.any.worker.js: response.headers.get('www-authenticate') expects 1, 2, 3, 4
+fetch/api/basic/header-value-null-byte.any.worker.js: Ensure fetch() rejects null bytes in headers
 fetch/api/basic/http-response-code.any.worker.js: Fetch on 425 response should not be retried for non TLS early data.
 fetch/api/basic/integrity.sub.any.worker.js: CORS SHA-512 integrity
 fetch/api/basic/integrity.sub.any.worker.js: CORS empty integrity
@@ -52,7 +43,6 @@ fetch/api/basic/mode-no-cors.sub.any.worker.js: Fetch https://web-platform.test:
 fetch/api/basic/referrer.any.worker.js: Referrer with credentials should be stripped
 fetch/api/basic/referrer.any.worker.js: Referrer with fragment ID should be stripped
 fetch/api/basic/referrer.any.worker.js: origin-when-cross-origin policy on a cross-origin URL after same-origin redirection
-fetch/api/basic/referrer.any.worker.js: origin-when-cross-origin policy on a same-origin URL after cross-origin redirection
 fetch/api/basic/request-headers-case.any.worker.js: Multiple headers with the same name, different case (THIS-IS-A-TEST first)
 fetch/api/basic/request-headers-case.any.worker.js: Multiple headers with the same name, different case (THIS-is-A-test first)
 fetch/api/basic/request-headers.any.worker.js: Fetch with Chicken
@@ -103,8 +93,6 @@ fetch/api/basic/text-utf8.any.worker.js: UTF-16LE with BOM decoded as UTF-8 with
 fetch/api/basic/text-utf8.any.worker.js: UTF-16LE with BOM decoded as UTF-8 with Response.text()
 fetch/api/basic/text-utf8.any.worker.js: UTF-16LE with BOM decoded as UTF-8 with fetched data (UTF-16 charset)
 fetch/api/basic/text-utf8.any.worker.js: UTF-16LE with BOM decoded as UTF-8 with fetched data (UTF-8 charset)
-fetch/api/body/formdata.any.worker.js: Consume empty request.formData() as FormData
-fetch/api/body/formdata.any.worker.js: Consume empty response.formData() as FormData
 fetch/api/body/textstream.any.worker.js: Request.textStream() basic functionality
 fetch/api/body/textstream.any.worker.js: Request.textStream() ignores Content-Type charset (UTF-16LE)
 fetch/api/body/textstream.any.worker.js: Request.textStream() with null body
@@ -155,38 +143,6 @@ fetch/api/cors/cors-filtering.sub.any.worker.js: CORS filter on Set-Cookie2 head
 fetch/api/cors/cors-filtering.sub.any.worker.js: CORS filter on Set-Cookie2 header, header is forbidden(credentials = include)
 fetch/api/cors/cors-filtering.sub.any.worker.js: CORS filter on Warning header
 fetch/api/cors/cors-filtering.sub.any.worker.js: CORS filter on Warning header, header is exposed
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain [GET] [Accept-Language: fr]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain [GET] [Accept: */*]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain [GET] [Content-Language: fr]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain [GET] [Content-Type: Text/Plain;charset=utf-8]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain [GET] [Content-Type: application/x-www-form-urlencoded]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain [GET] [Content-Type: multipart/form-data]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain [GET] [Content-Type: text/plain;charset=utf-8]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain [GET] [Content-Type: text/plain]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain [HEAD]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain [POST]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain basic usage [GET]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain different port [GET]
-fetch/api/cors/cors-no-preflight.any.worker.js: Cross domain different protocol [GET]
-fetch/api/cors/cors-no-preflight.any.worker.js: Same domain different port [GET]
-fetch/api/cors/cors-no-preflight.any.worker.js: Same domain different protocol different port [GET]
-fetch/api/cors/cors-origin.any.worker.js: Allowed origin: "" [origin KO]
-fetch/api/cors/cors-origin.any.worker.js: CORS preflight [PUT] [origin KO]
-fetch/api/cors/cors-origin.any.worker.js: CORS preflight [PUT] [origin OK]
-fetch/api/cors/cors-origin.any.worker.js: Cross domain [HEAD] [origin KO]
-fetch/api/cors/cors-origin.any.worker.js: Cross domain [HEAD] [origin OK]
-fetch/api/cors/cors-origin.any.worker.js: Cross domain [POST] [origin KO]
-fetch/api/cors/cors-origin.any.worker.js: Cross domain [POST] [origin OK]
-fetch/api/cors/cors-origin.any.worker.js: Cross domain different port [origin KO]
-fetch/api/cors/cors-origin.any.worker.js: Cross domain different port [origin OK]
-fetch/api/cors/cors-origin.any.worker.js: Cross domain different protocol [origin KO]
-fetch/api/cors/cors-origin.any.worker.js: Cross domain different protocol [origin OK]
-fetch/api/cors/cors-origin.any.worker.js: Cross domain different subdomain [origin KO]
-fetch/api/cors/cors-origin.any.worker.js: Cross domain different subdomain [origin OK]
-fetch/api/cors/cors-origin.any.worker.js: Same domain different port [origin KO]
-fetch/api/cors/cors-origin.any.worker.js: Same domain different port [origin OK]
-fetch/api/cors/cors-origin.any.worker.js: Same domain different protocol different port [origin KO]
-fetch/api/cors/cors-origin.any.worker.js: Same domain different protocol different port [origin OK]
 fetch/api/cors/cors-preflight-cache-tainted.any.worker.js: Tainted CORS preflight cache entry is not reused for untainted requests
 fetch/api/cors/cors-preflight-cache-tainted.any.worker.js: Untainted CORS preflight cache entry is not reused for tainted requests
 fetch/api/cors/cors-preflight-cache.any.worker.js: CORS preflight cache does not reuse wildcard header entries for Authorization
@@ -227,33 +183,21 @@ fetch/api/cors/cors-preflight-referrer.any.worker.js: Referrer policy: unsafe-ur
 fetch/api/cors/cors-preflight-referrer.any.worker.js: Referrer policy: unsafe-url and referrer: default
 fetch/api/cors/cors-preflight-response-validation.any.worker.js: Preflight response with a bad Access-Control-Allow-Headers
 fetch/api/cors/cors-preflight-response-validation.any.worker.js: Preflight response with a bad Access-Control-Allow-Methods
+fetch/api/cors/cors-preflight-safelist-value-size.any.worker.js: A denied CORS-preflight prevents the request when the combined safelisted value size is above 1024 bytes
 fetch/api/cors/cors-preflight-safelist-value-size.any.worker.js: Combined Content-Language value size above 1024 bytes needs a CORS-preflight
 fetch/api/cors/cors-preflight-safelist-value-size.any.worker.js: Combined safelisted value size above 1024 bytes across header names needs a CORS-preflight
 fetch/api/cors/cors-preflight-safelist-value-size.any.worker.js: Combined safelisted value size above 1024 bytes needs a CORS-preflight
-fetch/api/cors/cors-preflight-safelist-value-size.any.worker.js: Combined safelisted value size of 1024 bytes does not need a CORS-preflight
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: false; method: GET (allowed: get); header: X-Test,1 (allowed: x-test)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: false; method: OK (allowed: *); header: X-Test,1 (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: false; method: POST (allowed: *); header: Authorization,123 (allowed: *, Authorization)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: false; method: SUPER (allowed: *); header: X-Test,1 (allowed: x-test)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: * (allowed: *); header: *,1 (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: DELETE (allowed: DELETE); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: GET (allowed: GET); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: GET (allowed: get); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: HEAD (allowed: HEAD); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: HEAD (allowed: head); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: PATCH (allowed: PATCH); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: POST (allowed: POST); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: POST (allowed: post); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: PUT (allowed: PUT); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: delete (allowed: DELETE); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: get (allowed: GET); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: get (allowed: get); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: head (allowed: HEAD); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: head (allowed: head); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: patch (allowed: patch); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: post (allowed: POST); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: post (allowed: post); header: (allowed: *)
-fetch/api/cors/cors-preflight-star.any.worker.js: CORS that succeeds with credentials: true; method: put (allowed: PUT); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: false; method: POST (allowed: *); header: Authorization,123 (allowed: *)
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: true; method: DELETE (allowed: delete); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: true; method: GET (allowed: *); header: X-Test,1 (allowed: *)
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: true; method: GET (allowed: get); header: X-Test,1 (allowed: *)
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: true; method: OK (allowed: *); header: X-Test,1 (allowed: *)
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: true; method: PATCH (allowed: patch); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: true; method: PUT (allowed: *); header: (allowed: )
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: true; method: PUT (allowed: put); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: true; method: delete (allowed: delete); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: true; method: patch (allowed: PATCH); header: (allowed: *)
+fetch/api/cors/cors-preflight-star.any.worker.js: CORS that fails with credentials: true; method: put (allowed: put); header: (allowed: *)
 fetch/api/cors/cors-preflight-status.any.worker.js: Preflight answered with status 200
 fetch/api/cors/cors-preflight-status.any.worker.js: Preflight answered with status 201
 fetch/api/cors/cors-preflight-status.any.worker.js: Preflight answered with status 202
@@ -282,7 +226,7 @@ fetch/api/cors/cors-preflight-status.any.worker.js: Preflight answered with stat
 fetch/api/cors/cors-preflight-status.any.worker.js: Preflight answered with status 504
 fetch/api/cors/cors-preflight-status.any.worker.js: Preflight answered with status 505
 fetch/api/cors/cors-preflight-unterminated-body.any.worker.js: CORS preflight response with a body that never terminates does not stall the fetch
-fetch/api/cors/cors-preflight.any.worker.js: "authorization" should be covered by "authorization"
+fetch/api/cors/cors-preflight.any.worker.js: "authorization" should not be covered by the wildcard symbol
 fetch/api/cors/cors-preflight.any.worker.js: CORS [DELETE], server allows
 fetch/api/cors/cors-preflight.any.worker.js: CORS [DELETE], server refuses
 fetch/api/cors/cors-preflight.any.worker.js: CORS [GET] [several headers], server allows
@@ -303,11 +247,66 @@ fetch/api/cors/cors-preflight.any.worker.js: CORS [chicken], server allows
 fetch/api/cors/cors-preflight.any.worker.js: CORS [chicken], server refuses
 fetch/api/cors/cors-preflight.any.worker.js: CORS [patcH], server allows
 fetch/api/cors/cors-preflight.any.worker.js: CORS [patcH], server refuses
-fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from same origin to remote without user and password
-fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from same origin to remote without user and password
-fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from same origin to remote without user and password
-fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from same origin to remote without user and password
-fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from same origin to remote without user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from remote to another remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from remote to another remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from remote to another remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from remote to same origin with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from remote to same origin with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from remote to same origin with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from remote to same remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from remote to same remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from remote to same remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from same origin to remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from same origin to remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 301 from same origin to remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from remote to another remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from remote to another remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from remote to another remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from remote to same origin with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from remote to same origin with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from remote to same origin with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from remote to same remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from remote to same remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from remote to same remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from same origin to remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from same origin to remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 302 from same origin to remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from remote to another remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from remote to another remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from remote to another remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from remote to same origin with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from remote to same origin with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from remote to same origin with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from remote to same remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from remote to same remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from remote to same remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from same origin to remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from same origin to remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 303 from same origin to remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from remote to another remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from remote to another remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from remote to another remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from remote to same origin with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from remote to same origin with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from remote to same origin with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from remote to same remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from remote to same remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from remote to same remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from same origin to remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from same origin to remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 307 from same origin to remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from remote to another remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from remote to another remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from remote to another remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from remote to same origin with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from remote to same origin with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from remote to same origin with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from remote to same remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from remote to same remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from remote to same remote with user and password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from same origin to remote with password
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from same origin to remote with user
+fetch/api/cors/cors-redirect-credentials.any.worker.js: Redirect 308 from same origin to remote with user and password
 fetch/api/cors/cors-redirect-preflight.any.worker.js: Redirect 301: cors to another cors (preflight after redirection failure case)
 fetch/api/cors/cors-redirect-preflight.any.worker.js: Redirect 301: cors to another cors (preflight after redirection success case)
 fetch/api/cors/cors-redirect-preflight.any.worker.js: Redirect 301: cors to another cors (preflight after redirection uses the redirect-tainted origin)
@@ -349,32 +348,16 @@ fetch/api/cors/cors-redirect-preflight.any.worker.js: Redirect 308: cors to same
 fetch/api/cors/cors-redirect-preflight.any.worker.js: Redirect 308: same origin to cors (preflight after redirection failure case)
 fetch/api/cors/cors-redirect-preflight.any.worker.js: Redirect 308: same origin to cors (preflight after redirection success case)
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 301: cors to another cors
-fetch/api/cors/cors-redirect.any.worker.js: Redirect 301: cors to same cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 301: cors to same origin
-fetch/api/cors/cors-redirect.any.worker.js: Redirect 301: same origin to cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 302: cors to another cors
-fetch/api/cors/cors-redirect.any.worker.js: Redirect 302: cors to same cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 302: cors to same origin
-fetch/api/cors/cors-redirect.any.worker.js: Redirect 302: same origin to cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 303: cors to another cors
-fetch/api/cors/cors-redirect.any.worker.js: Redirect 303: cors to same cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 303: cors to same origin
-fetch/api/cors/cors-redirect.any.worker.js: Redirect 303: same origin to cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 307: cors to another cors
-fetch/api/cors/cors-redirect.any.worker.js: Redirect 307: cors to same cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 307: cors to same origin
-fetch/api/cors/cors-redirect.any.worker.js: Redirect 307: same origin to cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 308: cors to another cors
-fetch/api/cors/cors-redirect.any.worker.js: Redirect 308: cors to same cors
 fetch/api/cors/cors-redirect.any.worker.js: Redirect 308: cors to same origin
-fetch/api/cors/cors-redirect.any.worker.js: Redirect 308: same origin to cors
-fetch/api/credentials/authentication-basic.any.worker.js: User-added Authorization header with include mode
-fetch/api/credentials/authentication-basic.any.worker.js: User-added Authorization header with omit mode
-fetch/api/credentials/authentication-basic.any.worker.js: User-added Authorization header with same-origin mode
-fetch/api/credentials/authentication-basic.any.worker.js: User-added bogus Authorization header with omit mode
 fetch/api/credentials/authentication-redirection.any.worker.js: getAuthorizationHeaderValue - cross origin redirection
-fetch/api/credentials/authentication-redirection.any.worker.js: getAuthorizationHeaderValue - no redirection
-fetch/api/credentials/authentication-redirection.any.worker.js: getAuthorizationHeaderValue - same origin redirection
 fetch/api/credentials/cookies.any.worker.js: Include mode: 1 cookie
 fetch/api/credentials/cookies.any.worker.js: Include mode: 2 cookies
 fetch/api/credentials/cookies.any.worker.js: Same-origin mode: 1 cookie
@@ -392,16 +375,10 @@ fetch/api/idlharness.https.any.worker.js
 fetch/api/redirect/redirect-back-to-original-origin.any.worker.js: original => remote => original with mode: "cors"
 fetch/api/redirect/redirect-back-to-original-origin.any.worker.js: original => remote => original with mode: "no-cors"
 fetch/api/redirect/redirect-count.any.worker.js: Redirect 301 20 times
-fetch/api/redirect/redirect-count.any.worker.js: Redirect 301 21 times
 fetch/api/redirect/redirect-count.any.worker.js: Redirect 302 20 times
-fetch/api/redirect/redirect-count.any.worker.js: Redirect 302 21 times
 fetch/api/redirect/redirect-count.any.worker.js: Redirect 303 20 times
-fetch/api/redirect/redirect-count.any.worker.js: Redirect 303 21 times
 fetch/api/redirect/redirect-count.any.worker.js: Redirect 307 20 times
-fetch/api/redirect/redirect-count.any.worker.js: Redirect 307 21 times
 fetch/api/redirect/redirect-count.any.worker.js: Redirect 308 20 times
-fetch/api/redirect/redirect-count.any.worker.js: Redirect 308 21 times
-fetch/api/redirect/redirect-empty-location.any.worker.js: redirect response with empty Location, manual mode
 fetch/api/redirect/redirect-location-escape.tentative.any.worker.js: Escaping produces double-percent
 fetch/api/redirect/redirect-location-escape.tentative.any.worker.js: Redirect to escaped and unescaped UTF-8
 fetch/api/redirect/redirect-location-escape.tentative.any.worker.js: Redirect to invalid UTF-8
@@ -416,70 +393,26 @@ fetch/api/redirect/redirect-method.any.worker.js: Redirect 302 with POST
 fetch/api/redirect/redirect-method.any.worker.js: Redirect 303 with POST
 fetch/api/redirect/redirect-method.any.worker.js: Redirect 303 with TESTING
 fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 301 in follow redirect and no-cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 301 in manual redirect and cors mode
 fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 301 in manual redirect and no-cors mode
 fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 302 in follow redirect and no-cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 302 in manual redirect and cors mode
 fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 302 in manual redirect and no-cors mode
 fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 303 in follow redirect and no-cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 303 in manual redirect and cors mode
 fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 303 in manual redirect and no-cors mode
 fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 307 in follow redirect and no-cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 307 in manual redirect and cors mode
 fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 307 in manual redirect and no-cors mode
 fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 308 in follow redirect and no-cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 308 in manual redirect and cors mode
 fetch/api/redirect/redirect-mode.any.worker.js: cross-origin redirect 308 in manual redirect and no-cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: manual redirect with a CORS error should be rejected
-fetch/api/redirect/redirect-mode.any.worker.js: same-origin redirect 301 in manual redirect and cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: same-origin redirect 301 in manual redirect and no-cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: same-origin redirect 302 in manual redirect and cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: same-origin redirect 302 in manual redirect and no-cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: same-origin redirect 303 in manual redirect and cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: same-origin redirect 303 in manual redirect and no-cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: same-origin redirect 307 in manual redirect and cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: same-origin redirect 307 in manual redirect and no-cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: same-origin redirect 308 in manual redirect and cors mode
-fetch/api/redirect/redirect-mode.any.worker.js: same-origin redirect 308 in manual redirect and no-cors mode
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 301 Other origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 301 Other origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 301 Same origin to other origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 301 Same origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 302 Other origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 302 Other origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 302 Same origin to other origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 302 Same origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 303 Other origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 303 Other origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 303 Same origin to other origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 303 Same origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 307 Other origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 307 Other origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 307 Same origin to other origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 307 Same origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 308 Other origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 308 Other origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 308 Same origin to other origin
-fetch/api/redirect/redirect-origin.any.worker.js: [GET] Redirect 308 Same origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 301 Other origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 301 Other origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 301 Same origin to other origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 301 Same origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 302 Other origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 302 Other origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 302 Same origin to other origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 302 Same origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 303 Other origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 303 Other origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 303 Same origin to other origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 303 Same origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 307 Other origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 307 Other origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 307 Same origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 307 Same origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 308 Other origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 308 Other origin to same origin
-fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 308 Same origin to other origin
 fetch/api/redirect/redirect-origin.any.worker.js: [POST] Redirect 308 Same origin to same origin
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, no-referrer-when-downgrade init, no-referrer redirect header
 fetch/api/redirect/redirect-referrer-override.any.worker.js: Cross origin redirection, no-referrer-when-downgrade init, origin redirect header
