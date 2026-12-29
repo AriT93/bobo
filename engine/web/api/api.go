@@ -1841,6 +1841,12 @@ type CustomStateSet interface {
 	Clear() error
 	// Index is the indexed getter.
 	Index(index uint32) (string, error)
+	Iterator() CustomStateSetIterator
+}
+
+type CustomStateSetIterator interface {
+	idl.Object
+	Next() (value string, done bool)
 }
 
 // ToggleEvent is an interface.

@@ -157,8 +157,37 @@ type Node struct {
 	ManualSlots bool
 	Slotted     weak.Pointer[Node]
 	// FormOwner is the form that the parser found for a control.
-	FormOwner weak.Pointer[Node]
+	FormOwner    weak.Pointer[Node]
+	customStates map[string]struct{}
 }
+
+// HasCustomState reports whether the element has a custom state name.
+func (n *Node) HasCustomState(name string) bool {
+	_, ok := n.customStates[name]
+	return ok
+}
+
+// SetCustomState updates the selector-visible state set and reports whether it changed.
+func (n *Node) SetCustomState(name string, present bool) bool {
+	if present {
+		if n.customStates == nil {
+			n.customStates = make(map[string]struct{})
+		}
+		if n.HasCustomState(name) {
+			return false
+		}
+		n.customStates[name] = struct{}{}
+		n.Changed()
+		return true
+	}
+	if !n.HasCustomState(name) {
+		return false
+	}
+	delete(n.customStates, name)
+	n.Changed()
+	return true
+}
+
 type Document = Node
 type DocumentType = Node
 type Element = Node

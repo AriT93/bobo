@@ -864,14 +864,7 @@ dictionary ValidityStateFlags {
 };
 
 [Exposed=Window] interface CustomStateSet {
-  readonly attribute unsigned long size;
-  readonly attribute unsigned long length;
-  boolean add(DOMString value);
-  boolean delete(DOMString value);
-  boolean has(DOMString value);
-  undefined clear();
-  getter DOMString (unsigned long index);
-  iterable<DOMString>;
+  setlike<DOMString>;
 };
 
 partial interface Navigator {

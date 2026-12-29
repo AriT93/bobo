@@ -314,6 +314,7 @@ type elementInternals struct {
 	ariaExplicit map[string][]*dom.Node
 	ariaValues   map[string]string
 	ariaPresent  map[string]bool
+	states       *customStateSet
 }
 
 func (*elementInternals) IDLName() string { return "ElementInternals" }
@@ -324,6 +325,9 @@ func (i *elementInternals) TraceJS(t idl.Trace) {
 			keepAll(t, i.node.w.obj(ref))
 		}
 	}
+	if i.states != nil {
+		t.Keep(i.states)
+	}
 }
 func (i *elementInternals) ShadowRoot() api.ShadowRoot {
 	if i.node.n.Shadow == nil || !i.node.n.Shadow.InternalsAvailable {
@@ -331,7 +335,12 @@ func (i *elementInternals) ShadowRoot() api.ShadowRoot {
 	}
 	return as[api.ShadowRoot](i.node.n.Shadow)
 }
-func (i *elementInternals) States() api.CustomStateSet { return nil }
+func (i *elementInternals) States() api.CustomStateSet {
+	if i.states == nil {
+		i.states = &customStateSet{n: i.node.n, index: make(map[string]struct{})}
+	}
+	return i.states
+}
 
 func (i *elementInternals) requireFormAssociated() error {
 	if !customFormAssociated(i.node.n) {

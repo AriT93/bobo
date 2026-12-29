@@ -110,3 +110,14 @@ func TestElementInternalsTraceFormAndARIAValues(t *testing.T) {
 		t.Fatalf("traced internals references after collection: got %q", got)
 	}
 }
+
+func TestElementInternalsStatesAndSelector(t *testing.T) {
+	check(t, options_{}, `<x-state></x-state>`, `
+		customElements.define("x-state", class extends HTMLElement { constructor(){super();this.i=this.attachInternals()} });
+		let x=document.querySelector("x-state"), s=x.i.states;
+		[s===x.i.states,s.size,String(s.add("ready")),String(s.add("ready")),s.size,x.matches(":state(ready)"),s.has("ready")].join("|")`,
+		"true|0|undefined|undefined|1|true|true",
+		`x.i.states.delete("ready"); [x.matches(":state(ready)"),x.i.states.size].join("|")`, "false|0",
+		`x.i.states.add("not valid"); x.i.states.has("not valid")`, "true",
+		`x.i.states.add("one"); x.i.states.add("two"); x.i.states.clear(); [x.i.states.size,x.matches(":state(one)")].join("|")`, "0|false")
+}
