@@ -261,6 +261,54 @@ func TestMutationObserver(t *testing.T) {
 	}
 }
 
+func TestAttributeChangesUseFinalValueOnce(t *testing.T) {
+	doc := NewDocument()
+	root := add(t, doc, "div")
+	type change struct{ old, value *string }
+	var got []change
+	doc.Info.Hooks.Attribute = func(n *Node, ns, name string, old, value *string) {
+		if n == root && ns == "" && name == "aria-labelledby" {
+			got = append(got, change{old, value})
+		}
+	}
+	o := &MutationObserver{}
+	if err := o.Observe(root, ObserveOptions{Attributes: true, AttributeOldValue: true}); err != nil {
+		t.Fatal(err)
+	}
+	root.SetAttribute("aria-labelledby", "one")
+	root.SetAttributeNS("", "aria-labelledby", "two")
+	root.ToggleAttribute("aria-labelledby")
+	a, _ := doc.CreateAttribute("aria-labelledby")
+	a.SetValue("three")
+	root.SetAttributeNode(a)
+	a.SetValue("four")
+	root.RemoveAttributeNode(a)
+	want := []change{{nil, ptr("one")}, {ptr("one"), ptr("two")}, {ptr("two"), nil}, {nil, ptr("three")}, {ptr("three"), ptr("four")}, {ptr("four"), nil}}
+	if len(got) != len(want) {
+		t.Fatalf("attribute hook called %d times, want %d: %#v", len(got), len(want), got)
+	}
+	for i := range want {
+		if !sameString(got[i].old, want[i].old) || !sameString(got[i].value, want[i].value) {
+			t.Errorf("change %d = (%v, %v), want (%v, %v)", i, got[i].old, got[i].value, want[i].old, want[i].value)
+		}
+	}
+	records := o.TakeRecords()
+	if len(records) != len(want) {
+		t.Fatalf("observer got %d records, want %d", len(records), len(want))
+	}
+	for i, r := range records {
+		if r.Name != "aria-labelledby" || r.Namespace != "" || !sameString(r.OldValue, want[i].old) {
+			t.Errorf("record %d = (%q, %q, %v), want aria-labelledby, empty namespace, %v", i, r.Name, r.Namespace, r.OldValue, want[i].old)
+		}
+	}
+}
+
+func ptr(s string) *string { return &s }
+
+func sameString(a, b *string) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
+}
+
 // Nothing that watches a tree keeps a removed subtree alive.
 func TestRemovedSubtreesAreCollected(t *testing.T) {
 	doc := NewDocument()

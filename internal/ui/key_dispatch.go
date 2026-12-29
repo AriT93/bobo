@@ -119,7 +119,7 @@ func modeInheritsReading(mode string) bool {
 func (m Model) runKeyCommand(mode string, result keymap.Result, key string) (tea.Model, tea.Cmd) {
 	id := result.Command
 	args := commandArgs{mode: mode, value: result.Argument}
-	if id == "palette.open" || id == "help.toggle" && mode != modeHelp {
+	if id == "palette.open" || id == "palette.open-all" || id == "help.toggle" && mode != modeHelp {
 		if mode == modeFollow && id == "help.toggle" {
 			m.closeFollow()
 			m.setStatus("", false)

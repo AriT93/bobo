@@ -430,7 +430,7 @@ func (g *gen) attribute(d *Definition, x *Member, method methodFunc, static stat
 	case has(x.Ext, "SameObject"):
 		get = fmt.Sprintf("return bind.Once(c, %q, self.%s, %s)", x.Name, getter, to)
 	case x.Type.Name == "FrozenArray" && x.Type.Nullable:
-		return x.Pos.errorf("a nullable FrozenArray attribute is not supported")
+		get = fmt.Sprintf("return bind.Same(c, %q, self.%s(), %s, bind.SameOptionalItems)", x.Name, getter, to)
 	case x.Type.Name == "FrozenArray":
 		get = fmt.Sprintf("return bind.Same(c, %q, self.%s(), %s, bind.SameItems)", x.Name, getter, to)
 	}

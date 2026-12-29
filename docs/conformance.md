@@ -161,7 +161,7 @@ tests and the Web Crypto algorithms that are drafts.
 
 - A test that waits for something that cannot come any more is told so at once.
 - Files for Python do not run, and `pipe` has `header`, `status` and `trickle`.
-- There are no frames and no `testdriver`. Pages have a layout of 800 by 600. Tests that need them fail.
+- There are no frames and no `testdriver`. Pages have a layout of 800 by 600. DOM files selected for the broker suite by the source rule below do not run here.
   When a file stops early for that, the subtests it did not reach are not in the
   total.
 - Left out are `NodeList-static-length-getter-tampered`, which makes 50 million
@@ -176,25 +176,43 @@ Run `go run ./internal/tools/conformance -frames -check`. The default check
 includes these suites. The checkout is `wpt-frames-http-<commit>`. See
 [the runner](../internal/conformance/wpt/README.md) for selection and limits.
 
-The baseline has 5,094 passes in 5,315 cases. The 221 failures include two
-entries for the IndexedDB head script that races the creation of the body.
-The other counts group cases by the behavior under test, including the
-harness result when a page stops early.
+### DOM file ownership and counts
 
-| Cases | Cause |
-| ---: | --- |
-| 37 | Origin and window tests of document.domain, including sandbox flags on document.open |
-| 31 | Cross-origin Window and Location accessors, descriptors, prototypes and receivers |
-| 7 | Popup activation and opener handling, including attempts to close or navigate the top |
-| 1 | Access to frameElement across origins |
-| 18 | Iframe tests, including 5 for permissions and fullscreen, 5 for popups, 2 for origin checks on nested documents, 2 for javascript URLs and 4 for adoption, encoding, contextual fragments and PDF fallback |
-| 8 | Messaging, including 3 for BroadcastChannel, 3 for origin and load order, 1 for the port limit and 1 for canvas |
-| 24 | IndexedDB, including 18 for detached realm methods and 6 for workers |
-| 93 | DOM, including 33 for event dispatch and detached targets, 31 for realms and traversal, 5 for content types and 24 for nodes, selectors and removal |
+The ownership rule is the `frameUse` expression in `frames.go`: a runnable
+test file under `dom/` whose source mentions an iframe, cross-realm behavior,
+`window.open`, `contentWindow`, `contentDocument` or a `frame` element belongs
+to `wpt-dom/engine-broker`. It is removed from its `engine-web` page suite.
+Files the broker cannot serve (HTTPS, HTTP/2, Python handlers, testdriver and
+crash tests) are outside the rule and remain subject to the existing selection.
+The decision follows source and runner capability, not test results. In December
+2026 it moved 95 files, and each is counted once.
 
-The iframe popup cases are counted in the iframe row. The DOM node cases
-include 12 where a frame document is inaccessible. The expected lists have
-the individual test names.
+| Page suite | Cases before | Cases after |
+|---|---:|---:|
+| `dom/abort` | 43 | 39 |
+| `dom/collections` | 72 | 72 |
+| `dom/events` | 1,081 | 1,013 |
+| `dom/lists` | 194 | 18 |
+| `dom/nodes` | 11,510 | 9,607 |
+| `dom/ranges` | 44,778 | 40,580 |
+| `dom/traversal` | 1,628 | 1,617 |
+| **Page suite total** | **59,306** | **52,946** |
+| `wpt-dom/engine-broker` | 4,759 | 9,039 |
+| **All DOM suites** | **64,065** | **61,985** |
+
+The total is smaller because some files were counted in both suites before. Case
+totals are the cases each runner reaches. When a file stops early, the frame
+runner counts its harness result.
+
+The DOM broker suite has 324 failures: 187 in `Range-insertNode.html` for
+cross-document insertion and resulting tree/range positions, and 11 in
+`OpaqueRange-offset.html` because `createValueRange` is missing on inputs and
+textareas. The other 126 are 66 DOM node cases (realm preservation across
+adoption, cross-origin frame access, `moveBefore`, content types and related
+node behavior), 34 event dispatch/global and listener lifecycle cases, 17
+Observable API or event-target cases, 6 TreeWalker cross-realm filter cases,
+2 DOMTokenList cases and 1 AbortSignal timeout case. These are current
+failures, not suite-selection failures.
 
 ## Acid3
 

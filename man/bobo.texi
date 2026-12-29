@@ -2371,7 +2371,13 @@ bobo sets @env{BOBO_URL} and @env{BOBO_TITLE} for @kbd{|} and
 @section Customizing keys
 
 Press @kbd{?} for the effective key help. The command palette opens with
-@kbd{:} or @kbd{, ,}. @option{bobo -keys} prints the effective bindings by mode
+@kbd{:} or @kbd{, ,} and lists commands for the current view. Press @kbd{ctrl+k}
+for the full palette, which also searches tabs, bookmarks, read-later items,
+history, and links and headings on the current page. Start a query with @kbd{>}
+to search commands only or @kbd{@@} to search files. With an empty query, recent
+commands come first. Click a row to run it, use the wheel to move, or click
+outside the box to close it. The @kbd{o} prompt remains the navigation finder.
+@option{bobo -keys} prints the effective bindings by mode
 with command IDs, and @option{-keys -json} prints one object with the
 @code{leader} and a @code{modes} table. Bind keys to command IDs in
 @code{[keys]}:

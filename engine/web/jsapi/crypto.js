@@ -9,12 +9,14 @@
 	const fail = (name, message) => { throw new DOMException(message, name) }
 	const unsupported = what => fail("NotSupportedError", `${what} is not supported`)
 	const source = v => {
-		const b = blob.copy(v)
-		if (!b) throw new TypeError("not a BufferSource")
-		return b
+		let b
+		try { b = blob.copy(v) } catch {}
+		if (b) return b
+		if (ArrayBuffer.isView(v) && v.buffer.detached || v instanceof ArrayBuffer && v.detached) return new Uint8Array
+		throw new TypeError("not a BufferSource")
 	}
 	const hashes = {"sha-1": "SHA-1", "sha-256": "SHA-256", "sha-384": "SHA-384", "sha-512": "SHA-512"}
-	const names = {hmac: "HMAC", "aes-gcm": "AES-GCM", "aes-cbc": "AES-CBC", "aes-ctr": "AES-CTR", pbkdf2: "PBKDF2", hkdf: "HKDF", ecdsa: "ECDSA",
+	const names = {hmac: "HMAC", "aes-gcm": "AES-GCM", "aes-cbc": "AES-CBC", "aes-ctr": "AES-CTR", "aes-kw": "AES-KW", pbkdf2: "PBKDF2", hkdf: "HKDF", ecdsa: "ECDSA",
 		ecdh: "ECDH", "rsassa-pkcs1-v1_5": "RSASSA-PKCS1-v1_5", "rsa-pss": "RSA-PSS", "rsa-oaep": "RSA-OAEP", ...hashes}
 	const algorithm = a => {
 		if (typeof a === "string") a = {name: a}
@@ -34,7 +36,7 @@
 
 	const isRSA = name => name.startsWith("RSA")
 	const isEC = name => name === "ECDSA" || name === "ECDH"
-	const usagesOf = {HMAC: "sign verify", "AES-GCM": "encrypt decrypt wrapKey unwrapKey", "AES-CBC": "encrypt decrypt wrapKey unwrapKey",
+	const usagesOf = {HMAC: "sign verify", "AES-GCM": "encrypt decrypt wrapKey unwrapKey", "AES-CBC": "encrypt decrypt wrapKey unwrapKey", "AES-KW": "wrapKey unwrapKey",
 		"AES-CTR": "encrypt decrypt wrapKey unwrapKey", PBKDF2: "deriveKey deriveBits", HKDF: "deriveKey deriveBits", ECDSA: "sign verify",
 		ECDH: "deriveKey deriveBits", "RSASSA-PKCS1-v1_5": "sign verify", "RSA-PSS": "sign verify", "RSA-OAEP": "encrypt decrypt wrapKey unwrapKey"}
 	const publicUsages = new Set(["verify", "encrypt", "wrapKey"])
@@ -85,6 +87,7 @@
 		case "AES-GCM": return `A${a.length}GCM`
 		case "AES-CBC": return `A${a.length}CBC`
 		case "AES-CTR": return `A${a.length}CTR`
+		case "AES-KW": return `A${a.length}KW`
 		case "RSASSA-PKCS1-v1_5": return a.hash.name === "SHA-1" ? "RS1" : "RS" + bits
 		case "RSA-PSS": return a.hash.name === "SHA-1" ? "PS1" : "PS" + bits
 		case "RSA-OAEP": return a.hash.name === "SHA-1" ? "RSA-OAEP" : "RSA-OAEP-" + bits
@@ -225,7 +228,7 @@
 		switch (name) {
 		case "AES-GCM": {
 			const tag = a.tagLength === undefined ? 128 : a.tagLength >>> 0
-			if (![96, 104, 112, 120, 128].includes(tag)) fail("OperationError", "a bad tag length")
+			if (![32, 64, 96, 104, 112, 120, 128].includes(tag)) fail("OperationError", "a bad tag length")
 			return n.aesgcm(encrypt, s.data, source(a.iv), data, a.additionalData === undefined ? null : source(a.additionalData), tag / 8).buffer
 		}
 		case "AES-CBC": {
@@ -241,6 +244,8 @@
 		case "RSA-OAEP":
 			if (s.type !== (encrypt ? "public" : "private")) fail("InvalidAccessError", "the wrong half of the key pair")
 			return n.oaep(encrypt, s.algorithm.hash.name, s.data, data, a.label === undefined ? null : source(a.label)).buffer
+		case "AES-KW":
+			return n.aeskw(encrypt, s.data, data).buffer
 		}
 		unsupported(`encrypting with ${name}`)
 	}

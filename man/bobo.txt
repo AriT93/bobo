@@ -1822,9 +1822,16 @@ Variable                    Meaning
 =====================
 
 Press ‘?’ for the effective key help.  The command palette opens with
-‘:’ or ‘, ,’.  ‘bobo -keys’ prints the effective bindings by mode with
-command IDs, and ‘-keys -json’ prints one object with the ‘leader’ and a
-‘modes’ table.  Bind keys to command IDs in ‘[keys]’:
+‘:’ or ‘, ,’ and lists commands for the current view.  Press ‘ctrl+k’
+for the full palette, which also searches tabs, bookmarks, read-later
+items, history, and links and headings on the current page.  Start a
+query with ‘>’ to search commands only or ‘@’ to search files.  With an
+empty query, recent commands come first.  Click a row to run it, use the
+wheel to move, or click outside the box to close it.  The ‘o’ prompt
+remains the navigation finder.  ‘bobo -keys’ prints the effective
+bindings by mode with command IDs, and ‘-keys -json’ prints one object
+with the ‘leader’ and a ‘modes’ table.  Bind keys to command IDs in
+‘[keys]’:
 
      [keys]
      leader = ","
@@ -1874,6 +1881,8 @@ of ‘docs/config.md’.
 
 , ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :
      open command palette (palette.open).
+[PR] ctrl+k, [diff] ctrl+k, [feed reader] ctrl+k, [help] ctrl+k, [page info] ctrl+k, [visual] ctrl+k, ctrl+k
+     open full palette (palette.open-all).
 q
      quit (app.quit).
 , ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?
@@ -2257,11 +2266,11 @@ Concept index
 * Bitwarden:                             Password managers.  (line  913)
 * BOBO_AUTH_USER:                        HTTP authentication.
                                                              (line  949)
-* bobo-info:                             Emacs integration.  (line 2146)
-* bobo.el:                               Emacs integration.  (line 2146)
+* bobo-info:                             Emacs integration.  (line 2155)
+* bobo.el:                               Emacs integration.  (line 2155)
 * bookmarks:                             History.            (line  544)
 * bookmarks <1>:                         Bookmarks.          (line  572)
-* browse-url:                            Emacs integration.  (line 2146)
+* browse-url:                            Emacs integration.  (line 2155)
 * cache:                                 Site rules.         (line 1315)
 * capture:                               Export and capture. (line  731)
 * carapace:                              Shell completion.   (line  165)
@@ -2286,7 +2295,7 @@ Concept index
 * DuckDuckGo:                            Search.             (line  635)
 * dump:                                  Dumping pages.      (line 1402)
 * Emacs:                                 Org export.         (line  734)
-* Emacs <1>:                             Emacs integration.  (line 2146)
+* Emacs <1>:                             Emacs integration.  (line 2155)
 * environment variables:                 Environment variables.
                                                              (line 1774)
 * EPUB:                                  EPUBs.              (line 1118)
@@ -2338,7 +2347,7 @@ Concept index
 * KeePassXC:                             Password managers.  (line  913)
 * key bindings:                          Keymaps.            (line 1820)
 * key help:                              Overview.           (line   49)
-* key index:                             Key index.          (line 1870)
+* key index:                             Key index.          (line 1877)
 * keymaps:                               Keymaps.            (line 1820)
 * keywords:                              Search.             (line  647)
 * Kitty graphics:                        Images and colors.  (line  441)
@@ -2366,7 +2375,7 @@ Concept index
                                                              (line  133)
 * Markdown:                              Markdown and Org.   (line 1057)
 * migrating keys:                        Migrating from the old keys.
-                                                             (line 1860)
+                                                             (line 1867)
 * multi-page articles:                   Multi-page articles.
                                                              (line  423)
 * non-web links:                         Links and following.
@@ -2381,7 +2390,7 @@ Concept index
 * offline mode:                          Cache and offline.  (line 1362)
 * Okta:                                  Single sign-on.     (line  966)
 * old keys:                              Migrating from the old keys.
-                                                             (line 1860)
+                                                             (line 1867)
 * open prompt:                           Opening pages and files.
                                                              (line  244)
 * open prompt <1>:                       The open prompt.    (line  247)
@@ -2497,18 +2506,18 @@ Concept index
 * Menu:
 
 * -:                                     Reading width.      (line  395)
-* - <1>:                                 Key index.          (line 1936)
+* - <1>:                                 Key index.          (line 1945)
 * , ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :: Key index.
-                                                             (line 1874)
+                                                             (line 1881)
 * , ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?: Key index.
-                                                             (line 1878)
+                                                             (line 1887)
 * , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space: Key index.
-                                                             (line 1940)
+                                                             (line 1949)
 * , a b:                                 Sessions and visible browsers.
                                                              (line 1021)
-* , a b <1>:                             Key index.          (line 2076)
+* , a b <1>:                             Key index.          (line 2085)
 * , a p:                                 Password managers.  (line  913)
-* , a p <1>:                             Key index.          (line 2078)
+* , a p <1>:                             Key index.          (line 2087)
 * , e d:                                 Obsidian and Notion.
                                                              (line  795)
 * , e i:                                 Obsidian and Notion.
@@ -2517,140 +2526,142 @@ Concept index
                                                              (line  713)
 * , e n <1>:                             Obsidian and Notion.
                                                              (line  795)
-* , e n <2>:                             Key index.          (line 2086)
+* , e n <2>:                             Key index.          (line 2095)
 * , e o:                                 Obsidian and Notion.
                                                              (line  795)
-* , e o <1>:                             Key index.          (line 2084)
+* , e o <1>:                             Key index.          (line 2093)
 * , g d:                                 Local Git.          (line 1249)
-* , g d <1>:                             Key index.          (line 2098)
+* , g d <1>:                             Key index.          (line 2107)
 * , g l:                                 Local Git.          (line 1249)
-* , g l <1>:                             Key index.          (line 2100)
+* , g l <1>:                             Key index.          (line 2109)
 * , o c:                                 Visual mode and copying.
                                                              (line  709)
 * , o c <1>:                             Org capture.        (line  763)
-* , o c, [visual] , o c:                 Key index.          (line 2112)
+* , o c, [visual] , o c:                 Key index.          (line 2121)
 * , o e:                                 Org export.         (line  734)
-* , o e <1>:                             Key index.          (line 2110)
+* , o e <1>:                             Key index.          (line 2119)
 * , o i:                                 Visual mode and copying.
                                                              (line  711)
 * , o i <1>:                             Org capture.        (line  763)
 * , o o:                                 Org export.         (line  734)
-* , o o <1>:                             Key index.          (line 2108)
+* , o o <1>:                             Key index.          (line 2117)
 * , p a:                                 Wayback fallback.   (line 1388)
-* , p a <1>:                             Key index.          (line 2088)
+* , p a <1>:                             Key index.          (line 2097)
 * , p s:                                 Org export.         (line  757)
 * , p s <1>:                             Serving and saving source.
                                                              (line 1300)
-* , p s <2>:                             Key index.          (line 2092)
+* , p s <2>:                             Key index.          (line 2101)
 * , p t:                                 Live updates.       (line  432)
-* , p t <1>:                             Key index.          (line 1952)
+* , p t <1>:                             Key index.          (line 1961)
 * , p u:                                 Serving and saving source.
                                                              (line 1300)
-* , p u <1>:                             Key index.          (line 1938)
+* , p u <1>:                             Key index.          (line 1947)
 * ! 1:                                   Visual mode and copying.
                                                              (line  720)
 * ! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9: Key index.
-                                                             (line 2064)
+                                                             (line 2073)
 * ?:                                     Getting started.    (line  227)
 * .:                                     Tour and read later.
                                                              (line  606)
-* . <1>:                                 Key index.          (line 2118)
+* . <1>:                                 Key index.          (line 2127)
 * [:                                     Links and following.
                                                              (line  480)
 * [ [:                                   Multi-page articles.
                                                              (line  423)
 * [ [ <1>:                               Diffs and patches.  (line 1168)
-* [ [ <2>:                               Key index.          (line 2018)
-* [, [diff] [, shift+tab:                Key index.          (line 1912)
-* [diff] [ [:                            Key index.          (line 1890)
-* [diff] ] ]:                            Key index.          (line 1886)
-* [diff] ], ], tab:                      Key index.          (line 1910)
-* [diff] {:                              Key index.          (line 1892)
-* [diff] }:                              Key index.          (line 1888)
-* [diff] F:                              Key index.          (line 1884)
-* [diff] s:                              Key index.          (line 1894)
-* [diff] W:                              Key index.          (line 1896)
+* [ [ <2>:                               Key index.          (line 2027)
+* [, [diff] [, shift+tab:                Key index.          (line 1921)
+* [diff] [ [:                            Key index.          (line 1899)
+* [diff] ] ]:                            Key index.          (line 1895)
+* [diff] ], ], tab:                      Key index.          (line 1919)
+* [diff] {:                              Key index.          (line 1901)
+* [diff] }:                              Key index.          (line 1897)
+* [diff] F:                              Key index.          (line 1893)
+* [diff] s:                              Key index.          (line 1903)
+* [diff] W:                              Key index.          (line 1905)
 * [feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j: Key index.
-                                                             (line 1946)
+                                                             (line 1955)
 * [feed reader] enter, [follow prompt] enter, enter: Key index.
-                                                             (line 1906)
+                                                             (line 1915)
 * [feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up: Key index.
-                                                             (line 1948)
-* [feed reader] M:                       Key index.          (line 1918)
-* [feed reader] m:                       Key index.          (line 1922)
-* [feed reader] R:                       Key index.          (line 1920)
-* [feed reader] r:                       Key index.          (line 1924)
+                                                             (line 1957)
+* [feed reader] M:                       Key index.          (line 1927)
+* [feed reader] m:                       Key index.          (line 1931)
+* [feed reader] R:                       Key index.          (line 1929)
+* [feed reader] r:                       Key index.          (line 1933)
 * [follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j: Key index.
-                                                             (line 1998)
-* [follow prompt] esc, [visual] esc:     Key index.          (line 1994)
+                                                             (line 2007)
+* [follow prompt] esc, [visual] esc:     Key index.          (line 2003)
 * [follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up: Key index.
-                                                             (line 2004)
-* [page info] a:                         Key index.          (line 2046)
+                                                             (line 2013)
+* [page info] a:                         Key index.          (line 2055)
 * [page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup: Key index.
-                                                             (line 1942)
+                                                             (line 1951)
 * [page info] enter, [page info] esc, [page info] i, [page info] q: Key index.
-                                                             (line 2038)
+                                                             (line 2047)
 * [page info] g, [page info] home, [visual] g g, g, g g, home: Key index.
-                                                             (line 2028)
-* [page info] s:                         Key index.          (line 2042)
-* [page info] y:                         Key index.          (line 2040)
-* [PR] J:                                Key index.          (line 2054)
-* [PR] K:                                Key index.          (line 2058)
-* [PR] p:                                Key index.          (line 2056)
-* [PR] X:                                Key index.          (line 2052)
-* [visual] , e d:                        Key index.          (line 1984)
-* [visual] , e i:                        Key index.          (line 1986)
-* [visual] , e n:                        Key index.          (line 1982)
-* [visual] , o i:                        Key index.          (line 2106)
-* [visual] $, [visual] 0:                Key index.          (line 2006)
-* [visual] b, [visual] e, [visual] w:    Key index.          (line 1996)
-* [visual] g b:                          Key index.          (line 2138)
-* [visual] g d, g d:                     Key index.          (line 2136)
-* [visual] g r, g r:                     Key index.          (line 2140)
-* [visual] h, [visual] left:             Key index.          (line 2000)
-* [visual] l, [visual] right:            Key index.          (line 2002)
-* [visual] M:                            Key index.          (line 1988)
-* [visual] n, n:                         Key index.          (line 2128)
-* [visual] V:                            Key index.          (line 2008)
-* [visual] v:                            Key index.          (line 2010)
-* [visual] Y:                            Key index.          (line 1990)
-* [visual] y:                            Key index.          (line 1992)
+                                                             (line 2037)
+* [page info] s:                         Key index.          (line 2051)
+* [page info] y:                         Key index.          (line 2049)
+* [PR] ctrl+k, [diff] ctrl+k, [feed reader] ctrl+k, [help] ctrl+k, [page info] ctrl+k, [visual] ctrl+k, ctrl+k: Key index.
+                                                             (line 1883)
+* [PR] J:                                Key index.          (line 2063)
+* [PR] K:                                Key index.          (line 2067)
+* [PR] p:                                Key index.          (line 2065)
+* [PR] X:                                Key index.          (line 2061)
+* [visual] , e d:                        Key index.          (line 1993)
+* [visual] , e i:                        Key index.          (line 1995)
+* [visual] , e n:                        Key index.          (line 1991)
+* [visual] , o i:                        Key index.          (line 2115)
+* [visual] $, [visual] 0:                Key index.          (line 2015)
+* [visual] b, [visual] e, [visual] w:    Key index.          (line 2005)
+* [visual] g b:                          Key index.          (line 2147)
+* [visual] g d, g d:                     Key index.          (line 2145)
+* [visual] g r, g r:                     Key index.          (line 2149)
+* [visual] h, [visual] left:             Key index.          (line 2009)
+* [visual] l, [visual] right:            Key index.          (line 2011)
+* [visual] M:                            Key index.          (line 1997)
+* [visual] n, n:                         Key index.          (line 2137)
+* [visual] V:                            Key index.          (line 2017)
+* [visual] v:                            Key index.          (line 2019)
+* [visual] Y:                            Key index.          (line 1999)
+* [visual] y:                            Key index.          (line 2001)
 * ]:                                     Links and following.
                                                              (line  477)
 * ] ]:                                   Multi-page articles.
                                                              (line  423)
 * ] ] <1>:                               Diffs and patches.  (line 1168)
-* ] ] <2>:                               Key index.          (line 2016)
+* ] ] <2>:                               Key index.          (line 2025)
 * {:                                     Diffs and patches.  (line 1168)
 * }:                                     Diffs and patches.  (line 1168)
 * *:                                     Bookmarks.          (line  572)
-* * <1>:                                 Key index.          (line 2070)
+* * <1>:                                 Key index.          (line 2079)
 * /:                                     Getting started.    (line  214)
 * / <1>:                                 Search.             (line  635)
-* /, [visual] /:                         Key index.          (line 2126)
+* /, [visual] /:                         Key index.          (line 2135)
 * \:                                     Reader and page view.
                                                              (line  388)
 * \ <1>:                                 Serving and saving source.
                                                              (line 1300)
-* \ <2>:                                 Key index.          (line 1956)
+* \ <2>:                                 Key index.          (line 1965)
 * +:                                     Reading width.      (line  395)
-* + <1>:                                 Key index.          (line 1958)
+* + <1>:                                 Key index.          (line 1967)
 * =:                                     Reading width.      (line  395)
-* = <1>:                                 Key index.          (line 1944)
+* = <1>:                                 Key index.          (line 1953)
 * |:                                     Visual mode and copying.
                                                              (line  720)
-* | <1>:                                 Key index.          (line 2090)
+* | <1>:                                 Key index.          (line 2099)
 * $:                                     Visual mode and copying.
                                                              (line  686)
 * 0:                                     Links and following.
                                                              (line  471)
 * 0 <1>:                                 Visual mode and copying.
                                                              (line  686)
-* 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f:       Key index.          (line 1904)
+* 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f:       Key index.          (line 1913)
 * a:                                     Feeds.              (line  868)
 * alt+1:                                 Tabs.               (line  515)
 * alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9: Key index.
-                                                             (line 1976)
+                                                             (line 1985)
 * alt+9:                                 Tabs.               (line  515)
 * alt+enter:                             Links and following.
                                                              (line  491)
@@ -2662,18 +2673,18 @@ Concept index
 * backspace:                             Moving through a page.
                                                              (line  370)
 * c:                                     Reading width.      (line  395)
-* c <1>:                                 Key index.          (line 1950)
+* c <1>:                                 Key index.          (line 1959)
 * ctrl+d:                                Moving through a page.
                                                              (line  361)
-* ctrl+d <1>:                            Key index.          (line 1932)
+* ctrl+d <1>:                            Key index.          (line 1941)
 * ctrl+l:                                The open prompt.    (line  247)
 * ctrl+t:                                Tabs.               (line  507)
-* ctrl+t <1>:                            Key index.          (line 1968)
+* ctrl+t <1>:                            Key index.          (line 1977)
 * ctrl+u:                                Moving through a page.
                                                              (line  361)
-* ctrl+u <1>:                            Key index.          (line 1934)
+* ctrl+u <1>:                            Key index.          (line 1943)
 * d:                                     Tabs.               (line  527)
-* d <1>:                                 Key index.          (line 1964)
+* d <1>:                                 Key index.          (line 1973)
 * enter:                                 Links and following.
                                                              (line  482)
 * f:                                     Getting started.    (line  218)
@@ -2689,22 +2700,22 @@ Concept index
                                                              (line  697)
 * g d <1>:                               Go to definition.   (line 1205)
 * g h:                                   The start page.     (line  580)
-* g h <1>:                               Key index.          (line 2026)
+* g h <1>:                               Key index.          (line 2035)
 * g r:                                   Visual mode and copying.
                                                              (line  697)
 * g r <1>:                               Go to definition.   (line 1205)
 * G, [page info] G, [page info] end, [visual] G, end: Key index.
-                                                             (line 2024)
+                                                             (line 2033)
 * H:                                     Getting started.    (line  221)
 * H <1>:                                 History and resume position.
                                                              (line  562)
-* H, alt+left, backspace:                Key index.          (line 2020)
+* H, alt+left, backspace:                Key index.          (line 2029)
 * i:                                     Page information.   (line  413)
 * I:                                     Links and following.
                                                              (line  491)
-* i <1>:                                 Key index.          (line 2044)
+* i <1>:                                 Key index.          (line 2053)
 * I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter: Key index.
-                                                             (line 1970)
+                                                             (line 1979)
 * j:                                     Getting started.    (line  206)
 * J:                                     Local Git.          (line 1271)
 * k:                                     Getting started.    (line  206)
@@ -2712,23 +2723,23 @@ Concept index
 * L:                                     Getting started.    (line  221)
 * L <1>:                                 History and resume position.
                                                              (line  562)
-* L, alt+right:                          Key index.          (line 2022)
+* L, alt+right:                          Key index.          (line 2031)
 * M:                                     Visual mode and copying.
                                                              (line  707)
 * m:                                     Feeds.              (line  884)
 * M <1>:                                 Feeds.              (line  884)
 * n:                                     Search.             (line  635)
 * N:                                     Search.             (line  635)
-* N, [visual] N:                         Key index.          (line 2130)
+* N, [visual] N:                         Key index.          (line 2139)
 * o:                                     Getting started.    (line  225)
 * o <1>:                                 The open prompt.    (line  247)
 * O:                                     The open prompt.    (line  247)
-* o <2>:                                 Key index.          (line 2030)
-* O, ctrl+l:                             Key index.          (line 2032)
+* o <2>:                                 Key index.          (line 2039)
+* O, ctrl+l:                             Key index.          (line 2041)
 * p:                                     Pull requests and commits.
                                                              (line 1274)
 * q:                                     Getting started.    (line  229)
-* q <1>:                                 Key index.          (line 1876)
+* q <1>:                                 Key index.          (line 1885)
 * r:                                     Getting started.    (line  223)
 * r <1>:                                 Reader and page view.
                                                              (line  377)
@@ -2737,8 +2748,8 @@ Concept index
 * R <1>:                                 History and resume position.
                                                              (line  562)
 * r <2>:                                 Feeds.              (line  884)
-* R <2>:                                 Key index.          (line 1930)
-* r <3>:                                 Key index.          (line 1954)
+* R <2>:                                 Key index.          (line 1939)
+* r <3>:                                 Key index.          (line 1963)
 * s:                                     Feeds.              (line  865)
 * s <1>:                                 Diffs and patches.  (line 1168)
 * shift+enter:                           Links and following.
@@ -2749,11 +2760,11 @@ Concept index
 * space:                                 Getting started.    (line  209)
 * t:                                     Tour and read later.
                                                              (line  606)
-* t <1>:                                 Key index.          (line 2120)
+* t <1>:                                 Key index.          (line 2129)
 * tab:                                   Links and following.
                                                              (line  477)
 * u:                                     Tabs.               (line  527)
-* u <1>:                                 Key index.          (line 1974)
+* u <1>:                                 Key index.          (line 1983)
 * v:                                     Visual mode and copying.
                                                              (line  666)
 * V:                                     Visual mode and copying.
@@ -2763,7 +2774,7 @@ Concept index
                                                              (line  486)
 * X:                                     Pull requests and commits.
                                                              (line 1274)
-* x <1>:                                 Key index.          (line 1908)
+* x <1>:                                 Key index.          (line 1917)
 * y:                                     Links and following.
                                                              (line  484)
 * y <1>:                                 Visual mode and copying.
@@ -2771,9 +2782,9 @@ Concept index
 * Y:                                     Visual mode and copying.
                                                              (line  705)
 * y <2>:                                 Feeds.              (line  863)
-* y <3>:                                 Key index.          (line 1902)
+* y <3>:                                 Key index.          (line 1911)
 * z:                                     Tabs.               (line  527)
 * Z:                                     Tabs.               (line  527)
-* z <1>:                                 Key index.          (line 1966)
-* Z <1>:                                 Key index.          (line 1972)
+* z <1>:                                 Key index.          (line 1975)
+* Z <1>:                                 Key index.          (line 1981)
 
