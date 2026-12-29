@@ -51,7 +51,7 @@ func (w *Window) hook(d *dom.Document) {
 }
 
 func (w *Window) watch(n *dom.Node) bool {
-	if n.Is(atom.Legend) {
+	if w.formAssociatedCustomElements && n.Is(atom.Legend) {
 		return true
 	}
 	if len(w.formAttrs) != 0 && (n.NamespaceURI == dom.HTML && n.Is(atom.Form) || n.HasAttributeNS("", "id")) {
@@ -101,7 +101,7 @@ func (w *Window) connected(list []*dom.Node) {
 		} else {
 			w.tryUpgrade(n)
 		}
-		if n.Is(atom.Legend) && n.Parent != nil && n.Parent.Is(atom.Fieldset) {
+		if w.formAssociatedCustomElements && n.Is(atom.Legend) && n.Parent != nil && n.Parent.Is(atom.Fieldset) {
 			if w.legendSets == nil {
 				w.legendSets = make(map[*dom.Node]*dom.Node)
 			}
@@ -134,7 +134,7 @@ func (w *Window) disconnected(list []*dom.Node) {
 				w.updateCustomForm(n)
 			}
 		}
-		if n.Is(atom.Legend) {
+		if w.formAssociatedCustomElements && n.Is(atom.Legend) {
 			if fieldset := w.legendSets[n]; fieldset != nil {
 				legendFieldsets = append(legendFieldsets, fieldset)
 				delete(w.legendSets, n)
@@ -151,13 +151,34 @@ func (w *Window) disconnected(list []*dom.Node) {
 }
 
 func (w *Window) refreshCustomFormDisabled(fieldsets []*dom.Node) {
+	if len(fieldsets) == 0 {
+		return
+	}
+	seen := make(map[*dom.Node]struct{}, len(fieldsets))
 	for _, fieldset := range fieldsets {
+		if _, ok := seen[fieldset]; ok {
+			continue
+		}
+		seen[fieldset] = struct{}{}
 		for n := fieldset; n != nil; n = n.Next(fieldset) {
 			if customFormAssociated(n) {
 				w.updateCustomForm(n)
 			}
 		}
 	}
+}
+
+func (w *Window) enableFormAssociatedCustomElements() {
+	if w.formAssociatedCustomElements {
+		return
+	}
+	w.formAssociatedCustomElements = true
+	w.legendSets = make(map[*dom.Node]*dom.Node)
+	dom.WalkShadows(w.doc.n, func(n *dom.Node) {
+		if n.Is(atom.Legend) && n.Parent != nil && n.Parent.Is(atom.Fieldset) {
+			w.legendSets[n] = n.Parent
+		}
+	})
 }
 
 func (w *Window) moved(list []*dom.Node) {

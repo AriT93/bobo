@@ -168,9 +168,6 @@ func pageFiles(dir, suite string, f conformance.Filter) (files []string, err err
 		if skipPage(file) {
 			return nil
 		}
-		if suite == "custom-elements" && strings.Contains(file, ".tentative.") {
-			return nil
-		}
 		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
 		if err != nil {
 			return err

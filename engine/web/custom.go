@@ -198,6 +198,9 @@ func (r *registry) Define(name string, ctor api.CustomElementConstructor, o api.
 	d.formAssociated = w.rt.ToBool(formAssociated)
 	r.busy = false
 	r.defs[name], r.ctors[ref] = d, d
+	if d.formAssociated {
+		w.enableFormAssociatedCustomElements()
+	}
 
 	// Upgrade what is in the document already.
 	doc := w.doc.n

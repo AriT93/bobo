@@ -62,7 +62,7 @@ func frameFiles(dir, suite string, f conformance.Filter) ([]string, error) {
 	}
 	var selected []string
 	for _, file := range files {
-		if strings.Contains(file, ".tentative.") || strings.Contains(file, ".https.") || strings.Contains(file, ".h2.") ||
+		if strings.Contains(file, ".https.") || strings.Contains(file, ".h2.") ||
 			(suite != "dom" && slices.ContainsFunc(slowFrames, func(part string) bool { return strings.Contains(file, part) })) ||
 			strings.Contains(file, "-crash.") {
 			continue
