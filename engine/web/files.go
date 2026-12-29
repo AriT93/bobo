@@ -25,6 +25,13 @@ func (n *node) ShowPicker() error {
 	if disabled(n.n) || readonly {
 		return idl.NewDOMException("InvalidStateError", "the input is not mutable")
 	}
+	if parent := n.w.frame.parent; parent != nil && parent.Origin() != n.w.Origin() && !(n.n.Is(atom.Input) && (inputType(n.n) == "file" || inputType(n.n) == "color")) {
+		return idl.NewDOMException("SecurityError", "the picker cannot be shown from a cross-origin frame")
+	}
+	if !n.w.hasTransientActivation() {
+		return idl.NewDOMException("NotAllowedError", "transient user activation is required")
+	}
+	n.w.consumeTransientActivation()
 	if n.n.Is(atom.Select) {
 		rendered, err := n.w.view().CheckVisibility(n.n, false, false)
 		if err != nil {
@@ -34,13 +41,6 @@ func (n *node) ShowPicker() error {
 			return idl.NewDOMException("NotSupportedError", "the select is not being rendered")
 		}
 	}
-	if parent := n.w.frame.parent; parent != nil && parent.Origin() != n.w.Origin() && !(n.n.Is(atom.Input) && (inputType(n.n) == "file" || inputType(n.n) == "color")) {
-		return idl.NewDOMException("SecurityError", "the picker cannot be shown from a cross-origin frame")
-	}
-	if !n.w.hasTransientActivation() {
-		return idl.NewDOMException("NotAllowedError", "transient user activation is required")
-	}
-	n.w.consumeTransientActivation()
 	return nil
 }
 

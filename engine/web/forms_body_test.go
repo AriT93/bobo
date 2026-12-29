@@ -4,9 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/layout"
+	"github.com/AriT93/bobo/engine/web/api"
 )
 
 func TestChosenFiles(t *testing.T) {
@@ -95,5 +97,25 @@ func TestShowPickerRequiresAndConsumesUserActivation(t *testing.T) {
 	}
 	if got := p.eval(`i.disabled=true;try{i.showPicker();"no error"}catch(e){e.name}`); got != "InvalidStateError" {
 		t.Fatal(got)
+	}
+}
+
+func TestActivationTriggerInputs(t *testing.T) {
+	for _, tc := range []struct {
+		typ  string
+		host any
+		want bool
+	}{
+		{"keydown", &keyboardEvent{i: api.KeyboardEventInit{Key: "Escape"}}, false},
+		{"keydown", &keyboardEvent{i: api.KeyboardEventInit{Key: "a"}}, true},
+		{"pointerdown", &pointerEvent{pi: api.PointerEventInit{PointerType: "mouse"}}, true},
+		{"pointerdown", &pointerEvent{pi: api.PointerEventInit{PointerType: "touch"}}, false},
+		{"pointerup", &pointerEvent{pi: api.PointerEventInit{PointerType: "mouse"}}, false},
+		{"pointerup", &pointerEvent{pi: api.PointerEventInit{PointerType: "pen"}}, true},
+		{"mousedown", nil, true},
+	} {
+		if got := activationTrigger(&dom.Event{Type: tc.typ, Host: tc.host}); got != tc.want {
+			t.Errorf("%s trigger = %t, want %t", tc.typ, got, tc.want)
+		}
 	}
 }

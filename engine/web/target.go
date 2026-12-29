@@ -153,18 +153,59 @@ func (w *Window) dispatch(e *dom.Event, at, as dom.Target) (bool, error) {
 	}
 	w.depth++
 	defer func() { w.depth-- }()
-	if e.Trusted {
-		switch e.Type {
-		case "keydown", "mousedown", "pointerdown", "pointerup", "touchend":
-			w.userActivationState.hasBeenActive = true
-			w.userActivationState.activatedAt = w.loop.Now()
-		}
+	if e.Trusted && activationTrigger(e) {
+		w.notifyActivation()
 	}
 	ok, err := e.DispatchAs(at, as)
 	if err == nil && w.rt.Interrupted() {
 		err = js.ErrInterrupted
 	}
 	return ok, ex(err)
+}
+
+func activationTrigger(e *dom.Event) bool {
+	switch e.Type {
+	case "keydown":
+		key, ok := e.Host.(interface{ Key() string })
+		return ok && key.Key() != "Escape"
+	case "mousedown", "touchend":
+		return true
+	case "pointerdown":
+		pointer, ok := e.Host.(interface{ PointerType() string })
+		return ok && pointer.PointerType() == "mouse"
+	case "pointerup":
+		pointer, ok := e.Host.(interface{ PointerType() string })
+		return ok && pointer.PointerType() != "mouse"
+	default:
+		return false
+	}
+}
+
+func (w *Window) notifyActivation() {
+	now := w.loop.Now()
+	mark := func(target *Window) {
+		target.userActivationState.hasBeenActive = true
+		target.userActivationState.activatedAt = now
+	}
+	for ancestor := w; ancestor != nil; {
+		mark(ancestor)
+		var visit func(*Window)
+		visit = func(parent *Window) {
+			for _, frame := range parent.children() {
+				child := frame.win
+				if child == nil || child.Origin() != parent.Origin() {
+					continue
+				}
+				mark(child)
+				visit(child)
+			}
+		}
+		visit(ancestor)
+		if ancestor.frame == nil {
+			break
+		}
+		ancestor = ancestor.frame.parent
+	}
 }
 
 // fire makes a trusted event and dispatches it. It returns false if it was
