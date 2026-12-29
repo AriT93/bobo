@@ -635,9 +635,6 @@ func (n *Node) unlink(c *Node) {
 	}
 }
 func (n *Node) AdoptNode(c *Node) error {
-	if c.Type == DocumentFragmentNode && c.Host != nil && c.Host.Content == c {
-		return nil // the contents of a template stay there
-	}
 	if c.Type == DocumentNode {
 		return NotSupportedError
 	}

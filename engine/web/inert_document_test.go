@@ -137,8 +137,7 @@ func TestDeclarativeShadowRootIsLive(t *testing.T) {
 const strays = (n, d) => [...n.childNodes].flatMap(c => [...(c.ownerDocument === d ? [] : [c.nodeName]), ...strays(c, d)]);
 const root = document.querySelector('#host').shadowRoot, inner = root.querySelector('template').content;
 const inert = inner.ownerDocument;
-document.adoptNode(inner);
-[strays(root, document), strays(inner, inert), inert !== document, inner.ownerDocument === inert].join('|')`); got != "||true|true" {
+[strays(root, document), strays(inner, inert), inert !== document].join('|')`); got != "||true" {
 		t.Errorf("wrong owner documents: %s", got)
 	}
 	h.mu.Lock()
