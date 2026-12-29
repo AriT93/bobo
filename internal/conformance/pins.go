@@ -75,7 +75,7 @@ var (
 		Name: "wpt-frames-http", URL: wptURL, Commit: wptCommit,
 		Paths: []string{"html/browsers/windows", "html/browsers/origin", "html/browsers/sandboxing",
 			"html/semantics/embedded-content/the-iframe-element", "html/semantics/embedded-content/resources",
-			"html/semantics/forms",
+			"html/semantics/forms", "FileAPI",
 			"webmessaging", "IndexedDB", "dom", "service-workers/service-worker/resources",
 			"resources", "common", "interfaces", "html/resources", "html/webappapis"},
 	}
