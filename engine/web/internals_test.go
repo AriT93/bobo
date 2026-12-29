@@ -123,6 +123,25 @@ func TestElementInternalsStatesAndSelector(t *testing.T) {
 		`x.i.states.add("one"); x.i.states.add("two"); x.i.states.clear(); [x.i.states.size,x.matches(":state(one)")].join("|")`, "0|false")
 }
 
+func TestElementInternalsSetValidityRestyles(t *testing.T) {
+	check(t, laidOut, `<style>
+		x-control:valid { color: green }
+		x-control:invalid { color: red }
+	</style><x-control></x-control>`, `
+		customElements.define("x-control", class extends HTMLElement {
+			static formAssociated = true;
+			constructor(){ super(); this.i=this.attachInternals() }
+		});
+		let x=document.querySelector("x-control");
+		let before=getComputedStyle(x).color;
+		x.i.setValidity({valueMissing:true},"required");
+		let invalid=getComputedStyle(x).color;
+		x.i.setValidity({});
+		let after=getComputedStyle(x).color;
+		[before,invalid,after,x.matches(":valid"),x.matches(":invalid")].join("|")`,
+		"rgb(0, 128, 0)|rgb(255, 0, 0)|rgb(0, 128, 0)|true|false")
+}
+
 func TestCustomStateSetSetlikeMethods(t *testing.T) {
 	check(t, options_{}, `<x-state></x-state>`, `
 		customElements.define("x-state", class extends HTMLElement { constructor(){super();this.i=this.attachInternals()} });
