@@ -29,6 +29,11 @@ const dataDomeChallenge = `<html><head><title>nytimes.com</title></head><body>
 <iframe src="https://geo.captcha-delivery.com/captcha/" title="DataDome CAPTCHA" style="height:100vh"></iframe>
 </body></html>`
 
+const dataDomeBootstrap = `<html><head><title>nytimes.com</title></head><body>
+<script>var dd={host:"geo.captcha-delivery.com"}</script>
+<script src="https://ct.captcha-delivery.com/c.js"></script>
+</body></html>`
+
 type refusalSession struct {
 	engine.Session
 	pages map[string]*engine.Page
@@ -136,7 +141,7 @@ func TestOfflineDataDomeChallengeExits5AndWidgetDoesNot(t *testing.T) {
 func TestEmptyHTTPRefusalUsesBotCheckExitAndJSONField(t *testing.T) {
 	url := "https://news.test/challenge"
 	session := &refusalSession{pages: map[string]*engine.Page{
-		url: {URL: url, Title: "nytimes.com", HTML: dataDomeChallenge, Doc: docs.Info{Kind: docs.HTML}, HTTPStatus: 403, FetchedAt: time.Now()},
+		url: {URL: url, Title: "nytimes.com", HTML: dataDomeBootstrap, Doc: docs.Info{Kind: docs.HTML}, HTTPStatus: 403, FetchedAt: time.Now()},
 	}}
 	for _, jsonOut := range []bool{false, true} {
 		var out, errout bytes.Buffer

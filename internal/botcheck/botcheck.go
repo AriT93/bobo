@@ -89,7 +89,7 @@ func HTTPRefusal(status int, title string, lines []string, source string) string
 	if strings.TrimSpace(strings.Join(lines, "\n")) != "" {
 		return ""
 	}
-	if BlockedHTML(title, lines, source) {
+	if BlockedHTML(title, lines, source) || strings.Contains(strings.ToLower(source), "captcha-delivery.com") {
 		return fmt.Sprintf("the site refused bobo (HTTP %d, bot check)", status)
 	}
 	return fmt.Sprintf("the site refused bobo (HTTP %d)", status)
