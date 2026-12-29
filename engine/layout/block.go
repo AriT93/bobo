@@ -176,9 +176,15 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 		}
 		return l.intrinsic(b)
 	}
-	fit := func() float64 {
+	fit := func(n length) float64 {
 		lo, hi := intrinsic()
-		return min(max(lo+pb, room), hi+pb)
+		available := room
+		if n.fit != nil {
+			if v, ok := sized(*n.fit, cbW, pb, s.borderBox); ok {
+				available = v
+			}
+		}
+		return min(max(lo+pb, available), hi+pb)
 	}
 	conv := func(n length) (float64, bool) {
 		if v, ok := sized(n, cbW, pb, s.borderBox); ok {
@@ -192,7 +198,7 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 			_, hi := intrinsic()
 			return hi + pb, true
 		case lFitContent:
-			return fit(), true
+			return fit(n), true
 		case lStretch:
 			return max(room, pb), cbW >= 0
 		}
@@ -204,7 +210,7 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 		case s.ratio > 0 && definite:
 			w = l.fromRatio(b, h, true)
 		case shrink:
-			w = fit()
+			w = fit(s.width)
 		default:
 			w = room
 		}

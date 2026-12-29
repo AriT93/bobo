@@ -351,6 +351,16 @@ func (l *layouter) cellWidths(c *box, fixedLayout bool) (lo, hi, fixed, pct floa
 		}
 	}
 	s := c.s
+	fitContent := func(n length) (float64, bool) {
+		if n.kind != lFitContent || n.fit == nil {
+			return 0, false
+		}
+		arg, ok := sized(*n.fit, none, pb, s.borderBox)
+		if !ok {
+			return 0, false
+		}
+		return min(hi, max(lo, arg)), true
+	}
 	if s.width.percent() {
 		pct = min(max(s.width.pct/100, 0), 1)
 	} else if v, ok := sized(s.width, none, pb, s.borderBox); ok {
@@ -360,8 +370,12 @@ func (l *layouter) cellWidths(c *box, fixedLayout bool) (lo, hi, fixed, pct floa
 	}
 	if v, ok := sized(s.minW, none, pb, s.borderBox); ok && !s.minW.percent() {
 		lo, hi = max(lo, v), max(hi, v)
+	} else if v, ok := fitContent(s.minW); ok {
+		lo, hi = max(lo, v), max(hi, v)
 	}
 	if v, ok := sized(s.maxW, none, pb, s.borderBox); ok && !s.maxW.percent() {
+		hi = max(lo, min(hi, v))
+	} else if v, ok := fitContent(s.maxW); ok {
 		hi = max(lo, min(hi, v))
 	}
 	return

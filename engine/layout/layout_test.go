@@ -141,6 +141,11 @@ func TestGeometry(t *testing.T) {
 		{"replaced ratio", `<canvas id=a width=40 height=20 style="width:100px"></canvas>`,
 			map[string]Rect{"a": {0, 0, 100, 50}}},
 		{"aspect ratio", `<div id=a style="width:40px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		// CSS Sizing 4 defines fit-content(L) as min(max-content,
+		// max(min-content, L)). With 5px glyphs, this text has 20px
+		// min-content and 45px max-content widths.
+		{"fit-content length", `<div id=a style="width:fit-content(30px);font:10px/1 sans-serif">aaaa bbbb</div>`, map[string]Rect{"a": {0, 0, 30, 20}}},
+		{"fit-content table cell minimum", `<table style="width:0;border-spacing:0;font-size:0"><tr><td id=a style="padding:0;min-width:fit-content(120px)"><span style="display:inline-block;width:50px;height:10px"></span> <span style="display:inline-block;width:50px;height:10px"></span> <span style="display:inline-block;width:50px;height:10px"></span></td></tr></table>`, map[string]Rect{"a": {0, 0, 120, 20}}},
 		{"right to left", `<div dir=rtl><span id=a>ab</span> <span id=b>cd</span></div><div dir=rtl style="display:flex"><div id=c style="width:10px;height:1px"></div></div>`,
 			map[string]Rect{"a": {175, 0, 10, 10}, "b": {190, 0, 10, 10}, "c": {190, 10, 10, 1}}},
 		{"hebrew in a left to right line", `<div>ab <span id=a>&#x5d0;&#x5d1;</span> <span id=b>&#x5d2;</span> cd</div>`,
