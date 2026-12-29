@@ -170,8 +170,7 @@ func (n *node) HasCustomState(name string) bool {
 	if n.ce == nil || n.ce.internals == nil || n.ce.internals.states == nil {
 		return false
 	}
-	_, ok := n.ce.internals.states.index[name]
-	return ok
+	return n.ce.internals.states.SetEntries().Has(name)
 }
 
 func (n *node) NodeType() uint16 {

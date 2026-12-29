@@ -147,29 +147,15 @@ func TestCustomStateSetSetlikeMethods(t *testing.T) {
 func TestCustomStateSetOneMillionToggles(t *testing.T) {
 	n := &dom.Node{Type: dom.ElementNode}
 	s := &customStateSet{n: n}
+	entries := s.SetEntries()
 	for range 1_000_000 {
-		if err := s.Add("moving"); err != nil {
-			t.Fatal(err)
-		}
-		if deleted, err := s.Delete("moving"); err != nil || !deleted {
-			t.Fatalf("delete: %v, %v", deleted, err)
+		entries.Add("moving")
+		if deleted := entries.Delete("moving"); !deleted {
+			t.Fatal("delete failed")
 		}
 	}
-	if len(s.index) != 0 || s.root.next != &s.root || s.root.prev != &s.root {
-		t.Fatalf("deleted state retained: index=%d", len(s.index))
-	}
-}
-
-func TestCustomStateSetCleansFinishedIterators(t *testing.T) {
-	s := &customStateSet{n: &dom.Node{Type: dom.ElementNode}}
-	for range 1_000 {
-		it := s.Iterator()
-		if _, done := it.Next(); !done {
-			t.Fatal("empty iterator should be done")
-		}
-	}
-	if got := len(s.iterators); got > 16 {
-		t.Fatalf("finished iterators retained: %d", got)
+	if entries.Len() != 0 {
+		t.Fatalf("deleted state retained: size=%d", entries.Len())
 	}
 }
 

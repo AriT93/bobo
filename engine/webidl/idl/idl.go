@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
+	"weak"
 )
 
 // Object is implemented by every host object. The name is that of its most
@@ -169,8 +171,10 @@ func (p *Promise[T]) Then(f func(T, error)) {
 // Map is an ordered map with the iteration rules of a JavaScript Map: a cursor
 // sees entries added during iteration and none that were removed.
 type Map[K comparable, V any] struct {
-	index      map[any]*entry[K, V]
-	head, tail *entry[K, V]
+	index           map[any]*entry[K, V]
+	head, tail      *entry[K, V]
+	cursors         []weak.Pointer[Cursor[K, V]]
+	cursorCleanupAt int
 }
 
 type entry[K comparable, V any] struct {
@@ -241,21 +245,51 @@ func (m *Map[K, V]) Delete(k K) bool {
 		return false
 	}
 	delete(m.index, mapKey(k))
-	e.deleted = true // cursors on it go back through prev
 	e.prev.next = e.next
 	if e.next != nil {
 		e.next.prev = e.prev
 	} else {
 		m.tail = e.prev
 	}
+	m.cursors = slices.DeleteFunc(m.cursors, func(p weak.Pointer[Cursor[K, V]]) bool {
+		c := p.Value()
+		if c == nil {
+			return true
+		}
+		if c.at == e {
+			c.at = e.prev
+		}
+		return false
+	})
+	m.cursorCleanupAt = len(m.cursors)
+	e.prev, e.next = nil, nil
 	return true
 }
 
 // Clear removes all entries.
 func (m *Map[K, V]) Clear() {
-	for m.head != nil && m.head.next != nil {
-		m.Delete(m.head.next.pair.Key)
+	if len(m.index) == 0 {
+		return
 	}
+	for e := m.head.next; e != nil; {
+		next := e.next
+		e.prev, e.next = nil, nil
+		e = next
+	}
+	m.head.next = nil
+	m.tail = m.head
+	m.index = make(map[any]*entry[K, V])
+	m.cursors = slices.DeleteFunc(m.cursors, func(p weak.Pointer[Cursor[K, V]]) bool {
+		c := p.Value()
+		if c == nil {
+			return true
+		}
+		if c.at != nil {
+			c.at = m.head
+		}
+		return false
+	})
+	m.cursorCleanupAt = len(m.cursors)
 }
 
 // Cursor iterates over a Map.
@@ -267,29 +301,78 @@ type Cursor[K comparable, V any] struct {
 // Cursor starts an iteration.
 func (m *Map[K, V]) Cursor() *Cursor[K, V] {
 	m.init()
-	return &Cursor[K, V]{m, m.head}
+	if len(m.cursors) >= max(2*m.cursorCleanupAt, 16) {
+		m.cursors = slices.DeleteFunc(m.cursors, func(p weak.Pointer[Cursor[K, V]]) bool {
+			c := p.Value()
+			return c == nil || c.at == nil
+		})
+		m.cursorCleanupAt = len(m.cursors)
+	}
+	c := &Cursor[K, V]{m: m, at: m.head}
+	m.cursors = append(m.cursors, weak.Make(c))
+	return c
 }
 
 // Next returns the next entry.
 func (c *Cursor[K, V]) Next() (p Pair[K, V], ok bool) {
 	if c.at == nil {
+		c.finish()
 		return p, false
-	}
-	for c.at.deleted {
-		c.at = c.at.prev
 	}
 	c.at = c.at.next
 	if c.at == nil {
+		c.finish()
 		return p, false // finished for good, even if entries are added
 	}
 	return c.at.pair, true
 }
 
+func (c *Cursor[K, V]) finish() {
+	c.m.cursors = slices.DeleteFunc(c.m.cursors, func(p weak.Pointer[Cursor[K, V]]) bool {
+		x := p.Value()
+		return x == nil || x == c
+	})
+	c.m.cursorCleanupAt = len(c.m.cursors)
+}
+
 // Set is an ordered set, a Map without values.
-type Set[V comparable] struct{ Map[V, struct{}] }
+type Set[V comparable] struct {
+	Map[V, struct{}]
+	OnChange func()
+}
 
 // Add adds a value.
-func (s *Set[V]) Add(v V) { s.Set(v, struct{}{}) }
+func (s *Set[V]) Add(v V) {
+	if s.Has(v) {
+		return
+	}
+	s.Set(v, struct{}{})
+	if s.OnChange != nil {
+		s.OnChange()
+	}
+}
 
 // Has tells whether the set has v.
 func (s *Set[V]) Has(v V) bool { _, ok := s.Get(v); return ok }
+
+// Delete removes v and tells the set's owner when it changed.
+func (s *Set[V]) Delete(v V) bool {
+	if !s.Map.Delete(v) {
+		return false
+	}
+	if s.OnChange != nil {
+		s.OnChange()
+	}
+	return true
+}
+
+// Clear removes all entries and tells the set's owner when it changed.
+func (s *Set[V]) Clear() {
+	if s.Len() == 0 {
+		return
+	}
+	s.Map.Clear()
+	if s.OnChange != nil {
+		s.OnChange()
+	}
+}

@@ -72,12 +72,13 @@ func ariaReferenceInScope(owner, candidate *dom.Node) bool {
 }
 
 func (n *node) ariaSet(name string, values []*dom.Node) {
-	ariaSet(&n.ariaExplicit, name, values)
+	attr := ariaElementAttributes[name]
 	if values == nil {
-		n.n.RemoveAttribute(ariaElementAttributes[name])
+		n.n.RemoveAttribute(attr)
 	} else {
-		n.n.SetAttributeNS("", ariaElementAttributes[name], "")
+		n.n.SetAttributeNS("", attr, "")
 	}
+	ariaSet(&n.ariaExplicit, name, values)
 }
 
 func ariaSet(explicitValues *map[string][]*dom.Node, name string, values []*dom.Node) {

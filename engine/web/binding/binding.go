@@ -22,9 +22,6 @@ func Install(rl *js.Realm) error {
 			return err
 		}
 	}
-	if err := rl.Install(classCustomStateSetIterator); err != nil {
-		return err
-	}
 	return nil
 }
 
@@ -135,7 +132,6 @@ var classHTMLCanvasElement = &js.Class{Name: "HTMLCanvasElement"}
 var classCustomElementRegistry = &js.Class{Name: "CustomElementRegistry"}
 var classElementInternals = &js.Class{Name: "ElementInternals"}
 var classCustomStateSet = &js.Class{Name: "CustomStateSet"}
-var classCustomStateSetIterator = &js.Class{Name: "CustomStateSetIterator"}
 var classToggleEvent = &js.Class{Name: "ToggleEvent"}
 var classWindow = &js.Class{Name: "Window"}
 var classBarProp = &js.Class{Name: "BarProp"}
@@ -406,7 +402,6 @@ var toCustomElementConstructor bind.To[api.CustomElementConstructor]
 var toEitherCustomElementConstructorOrUndefinedEnd bind.To[any]
 var toPromiseCustomElementConstructor bind.To[*idl.Promise[api.CustomElementConstructor]]
 var toCustomStateSet bind.To[api.CustomStateSet]
-var toCustomStateSetIterator bind.To[api.CustomStateSetIterator]
 var toHistory bind.To[api.History]
 var toBarProp bind.To[api.BarProp]
 var toNavigator bind.To[api.Navigator]
@@ -2241,7 +2236,6 @@ func init() {
 	)
 	toPromiseCustomElementConstructor = bind.ToPromise(toCustomElementConstructor)
 	toCustomStateSet = bind.ToInterface[api.CustomStateSet](Classes)
-	toCustomStateSetIterator = bind.ToInterface[api.CustomStateSetIterator](Classes)
 	toHistory = bind.ToInterface[api.History](Classes)
 	toBarProp = bind.ToInterface[api.BarProp](Classes)
 	toNavigator = bind.ToInterface[api.Navigator](Classes)
@@ -8293,116 +8287,7 @@ func init() {
 
 	Classes["CustomStateSet"] = classCustomStateSet
 	classCustomStateSet.Exposed = []string{"Window"}
-	classCustomStateSet.Members = append(classCustomStateSet.Members, []*js.Member{
-		{Name: "values", Length: 0, Call: bind.Method(classCustomStateSet, "values", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
-			return toCustomStateSetIterator(c, self.Iterator())
-		})},
-		{Name: "keys", Length: 0, Call: bind.Method(classCustomStateSet, "keys", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
-			return toCustomStateSetIterator(c, self.Iterator())
-		})},
-		{Name: "entries", Length: 0, Call: bind.Method(classCustomStateSet, "entries", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
-			return toCustomStateSetIterator(c, self.Entries())
-		})},
-		{Name: "forEach", Length: 1, Call: bind.Method(classCustomStateSet, "forEach", 1, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
-			fn := c.Call.Arg(0)
-			if !c.Realm.Runtime().IsCallable(fn) {
-				return js.Value{}, js.TypeErrorf("callback is not callable")
-			}
-			this := c.Call.Arg(1)
-			it := self.Iterator()
-			for {
-				value, done := it.Next()
-				if done {
-					break
-				}
-				v, err := bind.ToDOMString(c, value)
-				if err != nil {
-					return js.Value{}, err
-				}
-				set, err := toCustomStateSet(c, self)
-				if err != nil {
-					return js.Value{}, err
-				}
-				if _, err = c.Realm.Call(fn, this, v, v, set); err != nil {
-					return js.Value{}, err
-				}
-			}
-			return js.Undefined, nil
-		})},
-		{Symbol: js.SymbolIterator, Call: bind.Method(classCustomStateSet, "[Symbol.iterator]", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
-			return toCustomStateSetIterator(c, self.Iterator())
-		})},
-		{Name: "size", Get: bind.Method(classCustomStateSet, "size", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) { return toUnsignedLong(c, self.Size()) })},
-		{Name: "add", Length: 1, Call: bind.Method(classCustomStateSet, "add", 1, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
-			a0, err := bind.Arg(c, 0, bind.DOMString)
-			if err != nil {
-				return js.Value{}, err
-			}
-			if err = self.Add(a0); err != nil {
-				return js.Value{}, err
-			}
-			return toCustomStateSet(c, self)
-		})},
-		{Name: "delete", Length: 1, Call: bind.Method(classCustomStateSet, "delete", 1, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
-			a0, err := bind.Arg(c, 0, bind.DOMString)
-			if err != nil {
-				return js.Value{}, err
-			}
-			r, err := self.Delete(a0)
-			if err != nil {
-				return js.Value{}, err
-			}
-			return bind.ToBoolean(c, r)
-		})},
-		{Name: "has", Length: 1, Call: bind.Method(classCustomStateSet, "has", 1, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
-			a0, err := bind.Arg(c, 0, bind.DOMString)
-			if err != nil {
-				return js.Value{}, err
-			}
-			r, err := self.Has(a0)
-			if err != nil {
-				return js.Value{}, err
-			}
-			return bind.ToBoolean(c, r)
-		})},
-		{Name: "clear", Length: 0, Call: bind.Method(classCustomStateSet, "clear", 0, 0, func(c *bind.Ctx, self api.CustomStateSet) (js.Value, error) {
-			return js.Value{}, self.Clear()
-		})},
-	}...)
-
-	Classes["CustomStateSetIterator"] = classCustomStateSetIterator
-	classCustomStateSetIterator.Exposed = []string{"Window"}
-	classCustomStateSetIterator.Members = []*js.Member{
-		{Name: "next", Length: 0, Call: bind.Method(classCustomStateSetIterator, "next", 0, 0, func(c *bind.Ctx, self api.CustomStateSetIterator) (js.Value, error) {
-			value, done := self.Next()
-			result, err := c.NewObject()
-			if err != nil {
-				return js.Value{}, err
-			}
-			v, err := bind.ToDOMString(c, value)
-			if err != nil {
-				return js.Value{}, err
-			}
-			d, err := bind.ToBoolean(c, done)
-			if err != nil {
-				return js.Value{}, err
-			}
-			if !done && self.IsEntries() {
-				pair, err := c.Realm.NewArray(v, v)
-				if err != nil {
-					return js.Value{}, err
-				}
-				v = pair
-			}
-			if err = c.Define(result, "value", v, js.AllFlags); err != nil {
-				return js.Value{}, err
-			}
-			return result, c.Define(result, "done", d, js.AllFlags)
-		})},
-		{Symbol: js.SymbolIterator, Call: bind.Method(classCustomStateSetIterator, "[Symbol.iterator]", 0, 0, func(c *bind.Ctx, self api.CustomStateSetIterator) (js.Value, error) {
-			return toCustomStateSetIterator(c, self)
-		})},
-	}
+	classCustomStateSet.Members = append(classCustomStateSet.Members, bind.Setlike(classCustomStateSet, api.CustomStateSet.SetEntries, false, bind.DOMString, bind.ToDOMString)...)
 
 	Classes["ToggleEvent"] = classToggleEvent
 	classToggleEvent.Exposed = []string{"Window"}
