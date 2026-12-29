@@ -150,6 +150,12 @@ func (r *Runtime) IsCallable(v Value) bool {
 	return x.Ftag == q.EJS_TAG_OBJECT && q.XJS_IsFunction(r.tls, r.base, x) != 0
 }
 
+// IsConstructor tells whether v can be used as a new.target. It does not call v.
+func (r *Runtime) IsConstructor(v Value) bool {
+	x := r.raw(v)
+	return x.Ftag == q.EJS_TAG_OBJECT && q.XJS_IsConstructor(r.tls, r.base, x) != 0
+}
+
 // Same tells whether a and b are the same value.
 func (r *Runtime) Same(a, b Value) bool {
 	return q.XJS_SameValue(r.tls, r.base, r.raw(a), r.raw(b)) != 0

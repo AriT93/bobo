@@ -651,6 +651,74 @@ func TestForbidEval(t *testing.T) {
 	}
 }
 
+func TestEagerResourceManagement(t *testing.T) {
+	p := newPage(t, Options{})
+	p.want(`typeof DisposableStack + '|' + typeof AsyncDisposableStack + '|' + typeof SuppressedError + '|' + typeof Symbol.dispose + '|' + typeof Array.fromAsync`, `function|function|function|symbol|function`)
+	p.want(`Function.prototype.toString.call(DisposableStack.prototype.dispose).includes('[native code]') && Function.prototype.toString.call(Array.fromAsync).includes('[native code]')`, `true`)
+	p.want(`Object.getOwnPropertyDescriptor(DisposableStack.prototype, 'disposed').get.name`, `get disposed`)
+	p.want(`(() => { const log = [], s = new DisposableStack(); s.defer(() => log.push('a')); s.adopt(1, x => log.push(x)); s.dispose(); return log.join(',') + '|' + s.disposed })()`, `1,a|true`)
+	p.want(`(() => { class S extends DisposableStack {} const s = new S(); return (s instanceof S) + '|' + (s instanceof DisposableStack) })()`, `true|true`)
+	p.want(`(() => { const d = Object.getOwnPropertyDescriptor(globalThis, 'DisposableStack'); return d.writable + '|' + d.configurable + '|' + Object.getOwnPropertyDescriptor(Array, 'fromAsync').writable })()`, `true|true|true`)
+	p.run(`(async () => { const s = new AsyncDisposableStack(), log = []; s.defer(() => log.push('done')); await s.disposeAsync(); globalThis.asyncER = log.join(',') + '|' + s.disposed; try { globalThis.fromAsyncER = (await Array.fromAsync([Promise.resolve(4)], x => x + 1)).join(','); } catch (e) { globalThis.fromAsyncErr = String(e); } })()`)
+	do(t, p.rl.Runtime(), func() error {
+		for i := 0; i < 8; i++ {
+			if err := p.Checkpoint(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	p.want(`asyncER + '|' + (globalThis.fromAsyncER || globalThis.fromAsyncErr)`, `done|true|5`)
+	p.want(`(() => { const s = new DisposableStack(); s.defer(() => { throw undefined }); try { s.dispose() } catch (e) { return e === undefined } return false })()`, `true`)
+	p.want(`(() => { const e = SuppressedError(1, 2, 'm'); return e instanceof SuppressedError && e.error === 1 && e.suppressed === 2 && e.message === 'm' })()`, `true`)
+	p.want(`(() => { const i = [1][Symbol.iterator](); let called = false; i.return = () => { called = true; return {}; }; i[Symbol.dispose](); return called })()`, `true`)
+	p.want(`(() => { const i = (async function*(){})(); return typeof i[Symbol.asyncDispose] })()`, `function`)
+	p.want(`(() => { const s = new AsyncDisposableStack(); const a = s.disposeAsync(), b = s.disposeAsync(); return s.disposed + '|' + (a !== b) })()`, `true|true`)
+	p.run(`(async () => { const s = new AsyncDisposableStack(); s.use(null); try { await s.disposeAsync(); globalThis.nullAsyncDisposal = 'ok'; } catch (e) { globalThis.nullAsyncDisposal = String(e) + '|' + e.stack; } })()`)
+	do(t, p.Runtime, func() error { return p.Checkpoint() })
+	p.want(`nullAsyncDisposal`, `ok`)
+	p.run(`(async () => { const s = new AsyncDisposableStack(); s.defer(() => { throw 'first'; }); s.defer(() => { throw 'last'; }); const originalPromise = Promise, originalResolve = Promise.resolve, originalSuppressed = SuppressedError; Promise = {}; Promise.resolve = undefined; SuppressedError = function(){ throw 1; }; try { await s.disposeAsync(); globalThis.cachedDisposal = 'resolved'; } catch (e) { globalThis.cachedDisposal = String(e) + '|' + String(e.error) + '|' + String(e.suppressed) + '|' + (e instanceof originalSuppressed); } Promise = originalPromise; Promise.resolve = originalResolve; SuppressedError = originalSuppressed; })()`)
+	do(t, p.Runtime, func() error { return p.Checkpoint() })
+	p.want(`cachedDisposal`, `SuppressedError: An error was suppressed during disposal|first|last|true`)
+	p.want(`(() => { const originalSymbol = Symbol, originalCtor = DisposableStack; const s = new DisposableStack(); s.defer(() => {}); const r = { [originalSymbol.dispose]() {} }; globalThis.Symbol = {}; globalThis.DisposableStack = function(){ throw 1; }; s.use(r); const moved = s.move(); moved.dispose(); globalThis.Symbol = originalSymbol; globalThis.DisposableStack = originalCtor; return s.disposed + '|' + moved.disposed })()`, `true|true`)
+	p.run(`(async () => { let closed = 0; const it = { [Symbol.asyncIterator]() { return this; }, next() { throw new Error('next'); }, return() { closed++; return {}; } }; try { await Array.fromAsync(it); } catch (_) { globalThis.fromAsyncNoClose = closed === 0; } })()`)
+	do(t, p.Runtime, func() error { return p.Checkpoint() })
+	p.want(`fromAsyncNoClose`, `true`)
+	p.run(`(async () => { let closed = 0; const boom = {}; const it = { [Symbol.asyncIterator]() { return this; }, next() { return { done: false, get value() { throw boom; } }; }, return() { closed++; return {}; } }; try { await Array.fromAsync(it); } catch (e) { globalThis.fromAsyncValueError = e === boom && closed === 0; } })()`)
+	do(t, p.Runtime, func() error { return p.Checkpoint() })
+	p.want(`fromAsyncValueError`, `true`)
+	p.run(`(async () => { const boom = {}; class C extends Array { constructor() { throw boom; } } try { await Array.fromAsync.call(C, []); } catch (e) { globalThis.fromAsyncCtorError = e === boom; } })()`)
+	do(t, p.Runtime, func() error { return p.Checkpoint() })
+	p.want(`fromAsyncCtorError`, `true`)
+	p.run(`(function(){ 'use strict'; globalThis.DisposableStack = function Polyfill(){}; Array.fromAsync = function polyfill(){}; })()`)
+	p.want(`DisposableStack.name + '|' + Array.fromAsync.name`, `Polyfill|polyfill`)
+	var second *Realm
+	do(t, p.Runtime, func() error {
+		var err error
+		second, err = p.Runtime.NewRealm()
+		if err != nil {
+			return err
+		}
+		v, err := second.Eval("eager natives in second realm", `typeof DisposableStack + '|' + typeof Array.fromAsync + '|' + (Symbol.keyFor(Symbol.dispose) === undefined)`)
+		if err == nil {
+			got, e := second.ToString(v)
+			if e != nil {
+				return e
+			}
+			if got != "function|function|true" {
+				t.Errorf("second realm native setup: got %q", got)
+			}
+		}
+		return err
+	})
+}
+
+func TestAsyncERMillionThrowingRecords(t *testing.T) {
+	p := newPage(t, Options{MemoryLimit: 1 << 30})
+	p.run(`(() => { const s = new AsyncDisposableStack(); const fail = () => { throw 1; }; for (let i = 0; i < 1000000; i++) s.defer(fail); s.disposeAsync().then(() => { globalThis.millionDone = true; }, () => { globalThis.millionDone = true; }); })()`)
+	p.want(`millionDone`, `true`)
+}
+
 func TestFactory(t *testing.T) {
 	r, err := New(Options{})
 	if err != nil {

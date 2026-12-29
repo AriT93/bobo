@@ -148,6 +148,12 @@ func (rl *Realm) setup() error {
 	}
 	rl.keeper = rl.hold(k)
 	r.free(k)
+	if err := installER(rl); err != nil {
+		return err
+	}
+	if err := installFromAsync(rl); err != nil {
+		return err
+	}
 	c.handle = rl.keeper
 	return rl.guardTransfer()
 }
