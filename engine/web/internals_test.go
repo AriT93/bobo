@@ -160,6 +160,19 @@ func TestCustomStateSetOneMillionToggles(t *testing.T) {
 	}
 }
 
+func TestCustomStateSetCleansFinishedIterators(t *testing.T) {
+	s := &customStateSet{n: &dom.Node{Type: dom.ElementNode}}
+	for range 1_000 {
+		it := s.Iterator()
+		if _, done := it.Next(); !done {
+			t.Fatal("empty iterator should be done")
+		}
+	}
+	if got := len(s.iterators); got > 16 {
+		t.Fatalf("finished iterators retained: %d", got)
+	}
+}
+
 func TestElementInternalsStatesSurviveAdoption(t *testing.T) {
 	check(t, options_{}, `<x-state></x-state>`, `
 		customElements.define("x-state", class extends HTMLElement { constructor(){super();this.i=this.attachInternals();this.i.states.add("ready")} });

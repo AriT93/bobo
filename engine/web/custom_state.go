@@ -15,10 +15,11 @@ type customStateEntry struct {
 }
 
 type customStateSet struct {
-	n         *dom.Node
-	root      customStateEntry
-	index     map[string]*customStateEntry
-	iterators []weak.Pointer[customStateIterator]
+	n                 *dom.Node
+	root              customStateEntry
+	index             map[string]*customStateEntry
+	iterators         []weak.Pointer[customStateIterator]
+	iteratorCleanupAt int
 }
 
 type customStateIterator struct {
@@ -54,9 +55,20 @@ func (i *customStateIterator) IsEntries() bool { return i.entries }
 
 func (s *customStateSet) Iterator() api.CustomStateSetIterator {
 	s.init()
+	if len(s.iterators) >= max(2*s.iteratorCleanupAt, 16) {
+		s.compactIterators()
+	}
 	i := &customStateIterator{set: s, next: s.root.next}
 	s.iterators = append(s.iterators, weak.Make(i))
 	return i
+}
+
+func (s *customStateSet) compactIterators() {
+	s.iterators = slices.DeleteFunc(s.iterators, func(p weak.Pointer[customStateIterator]) bool {
+		i := p.Value()
+		return i == nil || i.done
+	})
+	s.iteratorCleanupAt = len(s.iterators)
 }
 
 func (s *customStateSet) Entries() api.CustomStateSetIterator {
@@ -76,7 +88,7 @@ func (s *customStateSet) Add(value string) error {
 	s.n.Changed()
 	s.iterators = slices.DeleteFunc(s.iterators, func(p weak.Pointer[customStateIterator]) bool {
 		i := p.Value()
-		if i == nil {
+		if i == nil || i.done {
 			return true
 		}
 		if !i.done && i.next == &s.root {
@@ -84,6 +96,7 @@ func (s *customStateSet) Add(value string) error {
 		}
 		return false
 	})
+	s.iteratorCleanupAt = len(s.iterators)
 	return nil
 }
 
@@ -98,7 +111,7 @@ func (s *customStateSet) Delete(value string) (bool, error) {
 	s.n.Changed()
 	s.iterators = slices.DeleteFunc(s.iterators, func(p weak.Pointer[customStateIterator]) bool {
 		i := p.Value()
-		if i == nil {
+		if i == nil || i.done {
 			return true
 		}
 		if i.next == e {
@@ -106,6 +119,7 @@ func (s *customStateSet) Delete(value string) (bool, error) {
 		}
 		return false
 	})
+	s.iteratorCleanupAt = len(s.iterators)
 	e.prev, e.next = nil, nil
 	return true, nil
 }
@@ -126,7 +140,7 @@ func (s *customStateSet) Clear() error {
 	s.n.Changed()
 	s.iterators = slices.DeleteFunc(s.iterators, func(p weak.Pointer[customStateIterator]) bool {
 		i := p.Value()
-		if i == nil {
+		if i == nil || i.done {
 			return true
 		}
 		if !i.done {
@@ -134,5 +148,6 @@ func (s *customStateSet) Clear() error {
 		}
 		return false
 	})
+	s.iteratorCleanupAt = len(s.iterators)
 	return nil
 }
