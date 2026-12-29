@@ -334,9 +334,14 @@ var toNullableShadowRoot bind.To[api.ShadowRoot]
 var toLong bind.To[int32]
 var toHTMLSlotElement bind.To[api.HTMLSlotElement]
 var toNullableHTMLSlotElement bind.To[api.HTMLSlotElement]
+var fromElement bind.From[api.Element]
+var fromNullableElement bind.From[api.Element]
+var toFrozenArrayElement bind.To[[]api.Element]
+var toNullableFrozenArrayElement bind.To[*[]api.Element]
+var fromFrozenArrayElement bind.From[[]api.Element]
+var fromNullableFrozenArrayElement bind.From[*[]api.Element]
 var toNullableAttr bind.To[api.Attr]
 var fromAttr bind.From[api.Attr]
-var fromElement bind.From[api.Element]
 var fromLong bind.From[int32]
 var toDOMRect bind.To[api.DOMRect]
 var toSequenceDOMRect bind.To[[]api.DOMRect]
@@ -392,7 +397,6 @@ var fromCustomElementConstructor bind.From[api.CustomElementConstructor]
 var toCustomElementConstructor bind.To[api.CustomElementConstructor]
 var toEitherCustomElementConstructorOrUndefinedEnd bind.To[any]
 var toPromiseCustomElementConstructor bind.To[*idl.Promise[api.CustomElementConstructor]]
-var fromNullableElement bind.From[api.Element]
 var toHistory bind.To[api.History]
 var toBarProp bind.To[api.BarProp]
 var toNavigator bind.To[api.Navigator]
@@ -2079,9 +2083,14 @@ func init() {
 	toLong = bind.ToInt[int32]
 	toHTMLSlotElement = bind.ToInterface[api.HTMLSlotElement](Classes)
 	toNullableHTMLSlotElement = bind.ToNullable(toHTMLSlotElement)
+	fromElement = bind.Interface[api.Element](classElement)
+	fromNullableElement = bind.Nullable(fromElement)
+	toFrozenArrayElement = bind.ToFrozenArray(toElement)
+	toNullableFrozenArrayElement = bind.ToNullablePtr(toFrozenArrayElement)
+	fromFrozenArrayElement = bind.Sequence(fromElement)
+	fromNullableFrozenArrayElement = bind.NullablePtr(fromFrozenArrayElement)
 	toNullableAttr = bind.ToNullable(toAttr)
 	fromAttr = bind.Interface[api.Attr](classAttr)
-	fromElement = bind.Interface[api.Element](classElement)
 	fromLong = bind.Int[int32]
 	toDOMRect = bind.ToInterface[api.DOMRect](Classes)
 	toSequenceDOMRect = bind.ToSequence(toDOMRect)
@@ -2158,7 +2167,6 @@ func init() {
 		bind.CaseOf[idl.Undefined](bind.Test{Kind: bind.KUndefined}, nil, bind.ToUndefined),
 	)
 	toPromiseCustomElementConstructor = bind.ToPromise(toCustomElementConstructor)
-	fromNullableElement = bind.Nullable(fromElement)
 	toHistory = bind.ToInterface[api.History](Classes)
 	toBarProp = bind.ToInterface[api.BarProp](Classes)
 	toNavigator = bind.ToInterface[api.Navigator](Classes)
@@ -3903,6 +3911,78 @@ func init() {
 		})},
 		{Name: "assignedSlot", Get: bind.Method(classElement, "assignedSlot", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
 			return toNullableHTMLSlotElement(c, self.AssignedSlot())
+		})},
+		{Name: "ariaActiveDescendantElement", Get: bind.Method(classElement, "ariaActiveDescendantElement", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			return toNullableElement(c, self.AriaActiveDescendantElement())
+		}), Set: bind.Method(classElement, "ariaActiveDescendantElement", 0, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaActiveDescendantElement(v)
+		})},
+		{Name: "ariaControlsElements", Get: bind.Method(classElement, "ariaControlsElements", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			return bind.Same(c, "ariaControlsElements", self.AriaControlsElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElement, "ariaControlsElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaControlsElements(v)
+		})},
+		{Name: "ariaDescribedByElements", Get: bind.Method(classElement, "ariaDescribedByElements", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			return bind.Same(c, "ariaDescribedByElements", self.AriaDescribedByElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElement, "ariaDescribedByElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaDescribedByElements(v)
+		})},
+		{Name: "ariaDetailsElements", Get: bind.Method(classElement, "ariaDetailsElements", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			return bind.Same(c, "ariaDetailsElements", self.AriaDetailsElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElement, "ariaDetailsElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaDetailsElements(v)
+		})},
+		{Name: "ariaErrorMessageElements", Get: bind.Method(classElement, "ariaErrorMessageElements", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			return bind.Same(c, "ariaErrorMessageElements", self.AriaErrorMessageElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElement, "ariaErrorMessageElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaErrorMessageElements(v)
+		})},
+		{Name: "ariaFlowToElements", Get: bind.Method(classElement, "ariaFlowToElements", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			return bind.Same(c, "ariaFlowToElements", self.AriaFlowToElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElement, "ariaFlowToElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaFlowToElements(v)
+		})},
+		{Name: "ariaLabelledByElements", Get: bind.Method(classElement, "ariaLabelledByElements", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			return bind.Same(c, "ariaLabelledByElements", self.AriaLabelledByElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElement, "ariaLabelledByElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaLabelledByElements(v)
+		})},
+		{Name: "ariaOwnsElements", Get: bind.Method(classElement, "ariaOwnsElements", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			return bind.Same(c, "ariaOwnsElements", self.AriaOwnsElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElement, "ariaOwnsElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaOwnsElements(v)
 		})},
 		bind.Reflect(classElement, "role", bind.CEReactions, bind.Reflected{Attr: "role", Kind: bind.ReflectString, Nullable: true}),
 		bind.Reflect(classElement, "ariaAtomic", bind.CEReactions, bind.Reflected{Attr: "aria-atomic", Kind: bind.ReflectString, Nullable: true}),
