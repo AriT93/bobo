@@ -18,7 +18,6 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Load lazy images within 1250 pixels of the viewport (#231)
 - Expose common SVG element interfaces, including SVG anchor links (#231)
 - Report empty HTTP refusal pages and bot checks in dumps and the TUI (#231)
-- Add realm-wide disposable stacks and `Array.fromAsync` (#230)
 
 - Load classic and module worker imports across origins, transfer readable
   streams to workers and share the WebAssembly memory limit (#218)
