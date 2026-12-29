@@ -100,6 +100,10 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 		a.set("access-control-allow-credentials", "true")
 	}
 	switch path.Base(u.Path) {
+	case "parse-headers.py":
+		if q.Has("my-custom-header") {
+			a.set("my-custom-header", q.Get("my-custom-header"))
+		}
 	case "content.py":
 		a.set("content-type", "text/plain")
 		if v := q.Get("response_charset_label"); v != "" {

@@ -33,6 +33,10 @@ func TestFetchAPIHandlers(t *testing.T) {
 	if a.status != http.StatusTemporaryRedirect || len(a.header["location"]) != 1 || a.header["location"][0] != "" {
 		t.Fatalf("empty Location response = %#v", a)
 	}
+	a = request("/xhr/resources/parse-headers.py?my-custom-header=x%00x", "GET", nil)
+	if got := a.header["my-custom-header"]; len(got) != 1 || got[0] != "x\x00x" {
+		t.Fatalf("null response header = %#v", got)
+	}
 	a = request("/common/redirect.py?location=%2Ftarget", "GET", nil)
 	if a.status != http.StatusFound || a.header["location"][0] != "/target" || len(a.header["access-control-allow-origin"]) != 0 {
 		t.Fatalf("common redirect without CORS = %#v", a)

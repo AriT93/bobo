@@ -177,6 +177,20 @@ func TestRedirectModesForNoCORS(t *testing.T) {
 	reject(t, c, Request{URL: parse(t, "http://other.example.test/start"), Origin: s.URL, Mode: NoCORS, Redirect: Manual}, ErrRequest)
 }
 
+func TestRejectsNullInResponseHeader(t *testing.T) {
+	s := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		conn, buf, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		_, _ = io.WriteString(buf, "HTTP/1.1 200 OK\r\nX-Invalid: x\x00x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+		_ = buf.Flush()
+	})
+	reject(t, New(Config{LocalAccess: []string{s.URL}}), Request{URL: parse(t, s.URL)}, ErrNetwork)
+}
+
 func TestRedirectReferrerPolicyCannotIncreaseDisclosure(t *testing.T) {
 	var got []string
 	s := server(t, func(w http.ResponseWriter, r *http.Request) {
