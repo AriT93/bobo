@@ -65,7 +65,8 @@ func (m *Model) findFiles() tea.Cmd {
 
 func (m *Model) receiveOpenFiles(msg openFilesMsg) tea.Cmd {
 	c := &m.compl
-	if m.inputKind != inputOpen || c.id != msg.promptID {
+	paletteFiles := m.inputKind == inputPalette && strings.HasPrefix(m.input.Value(), "@")
+	if (m.inputKind != inputOpen && !paletteFiles) || c.id != msg.promptID {
 		return nil
 	}
 	c.files.scanCancel()
@@ -125,7 +126,8 @@ func (m *Model) rankFiles() tea.Cmd {
 
 func (m *Model) receiveOpenRanks(msg openRanksMsg) {
 	c := &m.compl
-	if m.inputKind != inputOpen || c.mode != completeFiles || c.id != msg.promptID || c.files.rankID != msg.rankID {
+	paletteFiles := m.inputKind == inputPalette && strings.HasPrefix(m.input.Value(), "@")
+	if (m.inputKind != inputOpen && !paletteFiles) || c.mode != completeFiles || c.id != msg.promptID || c.files.rankID != msg.rankID {
 		return
 	}
 	c.stopRankingFiles()

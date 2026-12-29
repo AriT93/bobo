@@ -1,11 +1,13 @@
 package ui
 
 import (
+	"os"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/history"
 	"github.com/AriT93/bobo/internal/keymap"
 	"github.com/AriT93/bobo/internal/reader"
 	"github.com/AriT93/bobo/internal/render"
@@ -225,6 +227,31 @@ func TestFullPaletteIncludesPageAndReadLaterRows(t *testing.T) {
 		if !found {
 			t.Errorf("missing %s row: %#v", kind, rows)
 		}
+	}
+}
+
+func TestRecentPaletteCommandsAreBoundedAndPrivateDoesNotRead(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	for id := range currentUIKeymap().commands {
+		writeRecentCommand(id)
+	}
+	path := recentCommandFile()
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0600 {
+		t.Fatalf("recent mode = %o", info.Mode().Perm())
+	}
+	m := New(Config{History: history.New(t.TempDir()+"/history.tsv", false)})
+	m, _ = press(m, ":")
+	if got := m.palette.recent; len(got) != recentCommandLimit {
+		t.Fatalf("recent count = %d", len(got))
+	}
+	private := New(Config{Private: true, History: history.New(t.TempDir()+"/history.tsv", true)})
+	private, _ = press(private, ":")
+	if len(private.palette.recent) != 0 {
+		t.Fatalf("private read recents: %v", private.palette.recent)
 	}
 }
 

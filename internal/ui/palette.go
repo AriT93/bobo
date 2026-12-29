@@ -2,6 +2,9 @@ package ui
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -9,6 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/AriT93/bobo/internal/docs"
+	"github.com/AriT93/bobo/internal/history"
 	"github.com/AriT93/bobo/internal/keymap"
 	"github.com/AriT93/bobo/internal/render"
 	"github.com/AriT93/bobo/internal/tour"
@@ -21,6 +25,7 @@ type commandPalette struct {
 	full   bool
 	pages  []openCandidate
 	later  []tour.Item
+	recent []string
 }
 
 type paletteRow struct {
@@ -39,6 +44,9 @@ func (m *Model) openPalette(mode string) tea.Cmd {
 		m.img.deleteAll()
 	}
 	m.palette = &commandPalette{mode: mode}
+	if !m.cfg.Private && m.cfg.History != nil {
+		m.palette.recent = readRecentCommands()
+	}
 	m.showHelp = false
 	m.showInfo = false
 	cmd := m.startInput(inputPalette, ": ", "")
@@ -95,6 +103,11 @@ func (m Model) paletteRows(query string) []paletteRow {
 			continue
 		}
 		rank := paletteRank(command, query)
+		if query == "" {
+			if i := slices.Index(m.palette.recent, command.ID); i >= 0 {
+				rank = i - len(m.palette.recent)
+			}
+		}
 		sort.Strings(keys)
 		rows = append(rows, paletteRow{command: command, keys: keys, rank: rank})
 	}
@@ -238,7 +251,7 @@ func (p *commandPalette) lines(rows []paletteRow, filter string, height int) []s
 		if len(row.keys) > 0 {
 			label += "  " + styleDim.Render(strings.Join(row.keys, ", "))
 		}
-		if row.kind == "command" && strings.Contains(strings.ToLower(filter), strings.ToLower(row.command.ID)) {
+		if row.kind == "command" && filter != "" && fuzzy(row.command.ID, filter) {
 			label += "  " + styleDim.Render(row.command.ID)
 		}
 		labels = append(labels, label)
@@ -258,10 +271,68 @@ func (p *commandPalette) lines(rows []paletteRow, filter string, height int) []s
 }
 
 func (m Model) currentPaletteRows() []paletteRow {
-	if m.palette != nil && m.palette.full {
-		return m.allPaletteRows(m.input.Value())
+	query := strings.TrimSpace(m.input.Value())
+	if strings.HasPrefix(query, ">") {
+		return m.paletteRows(strings.TrimSpace(strings.TrimPrefix(query, ">")))
 	}
-	return m.paletteRows(m.input.Value())
+	if strings.HasPrefix(query, "@") {
+		rows := make([]paletteRow, 0, len(m.compl.matches))
+		for _, file := range m.compl.matches {
+			rows = append(rows, paletteRow{kind: "file", label: file.label(), url: file.URL})
+		}
+		return rows
+	}
+	if m.palette != nil && m.palette.full {
+		return m.allPaletteRows(query)
+	}
+	return m.paletteRows(query)
+}
+
+const recentCommandLimit = 20
+
+func recentCommandFile() string {
+	dir, err := history.StateDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, "palette-recent")
+}
+
+func readRecentCommands() []string {
+	path := recentCommandFile()
+	if path == "" {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	for _, id := range strings.Fields(string(data)) {
+		if currentUIKeymap().commands[id] != nil && !containsString(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids[:min(len(ids), recentCommandLimit)]
+}
+
+func writeRecentCommand(id string) {
+	path := recentCommandFile()
+	if path == "" || currentUIKeymap().commands[id] == nil {
+		return
+	}
+	ids := []string{id}
+	for _, old := range readRecentCommands() {
+		if old != id {
+			ids = append(ids, old)
+		}
+	}
+	ids = ids[:min(len(ids), recentCommandLimit)]
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return
+	}
+	_ = os.WriteFile(path, []byte(strings.Join(ids, "\n")+"\n"), 0600)
+	_ = os.Chmod(path, 0600)
 }
 
 func highlightPaletteMatch(label, query string) string {
@@ -340,6 +411,7 @@ func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	p := m.palette
 	switch msg.String() {
 	case "esc", "ctrl+g", "ctrl+c":
+		m.closeCompletion()
 		m.palette = nil
 		m.inputKind = inputNone
 		m.input.Blur()
@@ -355,11 +427,15 @@ func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		p.cursor = min(p.cursor, len(rows)-1)
 		selected, mode := rows[p.cursor], p.mode
 		m.palette = nil
+		m.closeCompletion()
 		m.inputKind = inputNone
 		m.input.Blur()
 		m.input.SetValue("")
 		m.pendingSeq = nil
 		if selected.kind == "command" || selected.kind == "" {
+			if !m.cfg.Private && m.cfg.History != nil {
+				writeRecentCommand(selected.command.ID)
+			}
 			return m.runPaletteCommand(mode, selected.command.ID)
 		}
 		return m.runPaletteItem(selected)
@@ -379,6 +455,14 @@ func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			p.cursor = 0
 		}
 	}
+	var cmd tea.Cmd
+	if strings.HasPrefix(m.input.Value(), "@") && m.compl.id == 0 {
+		m.openPromptID++
+		m.compl = completion{id: m.openPromptID, mode: completeFiles}
+		cmd = tea.Batch(m.findFiles(), m.rankFiles())
+	} else if strings.HasPrefix(m.input.Value(), "@") {
+		cmd = m.rankFiles()
+	}
 	rows := m.currentPaletteRows()
 	if len(rows) == 0 {
 		p.cursor = 0
@@ -386,7 +470,7 @@ func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		p.cursor = len(rows) - 1
 	}
 	m.refresh()
-	return m, nil
+	return m, cmd
 }
 
 func (m Model) runPaletteCommand(mode, id string) (tea.Model, tea.Cmd) {
