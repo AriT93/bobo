@@ -21,16 +21,16 @@ type formEntry struct {
 	file  idl.Any
 }
 
-func (f *form) customEntries(out *[]formEntry, name string, value idl.Any) error {
+func (w *Window) customFormEntries(out *[]formEntry, name string, value idl.Any) error {
 	if value == nil {
 		return nil
 	}
-	v, err := bind.ToAny(nil)(&bind.Ctx{Realm: f.w.rl}, value)
+	v, err := bind.ToAny(nil)(&bind.Ctx{Realm: w.rl}, value)
 	if err != nil {
 		return err
 	}
 	if v.Kind() == js.KindString {
-		s, err := f.w.rl.ToString(v)
+		s, err := w.rl.ToString(v)
 		if err != nil {
 			return err
 		}
@@ -38,7 +38,7 @@ func (f *form) customEntries(out *[]formEntry, name string, value idl.Any) error
 		*out = append(*out, formEntry{name: js.USVString(name), value: &s})
 		return nil
 	}
-	file, err := f.w.call("blob", "isFile", v)
+	file, err := w.call("blob", "isFile", v)
 	if err != nil {
 		return err
 	}
@@ -46,48 +46,48 @@ func (f *form) customEntries(out *[]formEntry, name string, value idl.Any) error
 		*out = append(*out, formEntry{name: js.USVString(name), file: value})
 		return nil
 	}
-	formData, err := f.w.call("formdata", "is", v)
+	formData, err := w.call("formdata", "is", v)
 	if err != nil {
 		return err
 	}
 	if formData != js.True {
 		return idl.TypeErrorf("invalid custom element form value")
 	}
-	list, err := f.w.call("formdata", "list", v)
+	list, err := w.call("formdata", "list", v)
 	if err != nil {
 		return err
 	}
-	length, err := f.w.rl.Get(list, "length")
+	length, err := w.rl.Get(list, "length")
 	if err != nil {
 		return err
 	}
 	count, _ := length.Float()
 	for k := 0; k < int(count); k++ {
-		pair, err := f.w.rl.Get(list, k)
+		pair, err := w.rl.Get(list, k)
 		if err != nil {
 			return err
 		}
-		key, err := f.w.rl.Get(pair, 0)
+		key, err := w.rl.Get(pair, 0)
 		if err != nil {
 			return err
 		}
-		keyString, err := f.w.rl.ToString(key)
+		keyString, err := w.rl.ToString(key)
 		if err != nil {
 			return err
 		}
-		item, err := f.w.rl.Get(pair, 1)
+		item, err := w.rl.Get(pair, 1)
 		if err != nil {
 			return err
 		}
 		if item.Kind() == js.KindString {
-			s, err := f.w.rl.ToString(item)
+			s, err := w.rl.ToString(item)
 			if err != nil {
 				return err
 			}
 			s = js.USVString(s)
 			*out = append(*out, formEntry{name: js.USVString(keyString), value: &s})
 		} else {
-			v, err := bind.Any(&bind.Ctx{Realm: f.w.rl}, item)
+			v, err := bind.Any(&bind.Ctx{Realm: w.rl}, item)
 			if err != nil {
 				return err
 			}
@@ -143,8 +143,11 @@ func (f *form) entries(submitter *dom.Node, charset string) (out []formEntry) {
 		if customFormAssociated(n) {
 			ce := f.w.obj(n).(based).base().ce
 			if ce.formValueSet {
-				if err := f.customEntries(&out, name, ce.formValue); err != nil {
-					f.w.report(err)
+				for _, entry := range ce.formValue {
+					if !ce.formValueFormData {
+						entry.name = js.USVString(name)
+					}
+					out = append(out, entry)
 				}
 			}
 			continue

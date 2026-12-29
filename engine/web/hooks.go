@@ -51,6 +51,9 @@ func (w *Window) hook(d *dom.Document) {
 }
 
 func (w *Window) watch(n *dom.Node) bool {
+	if n.NamespaceURI == dom.HTML && (n.Is(atom.Form) || n.HasAttributeNS("", "id")) {
+		return true
+	}
 	if w.page.opt.AllowHeavyResources && (n.Is(atom.Img) || n.Is(atom.Video)) {
 		return true
 	}
@@ -93,6 +96,9 @@ func (w *Window) connected(list []*dom.Node) {
 		} else {
 			w.tryUpgrade(n)
 		}
+		if n.Is(atom.Form) || n.HasAttributeNS("", "id") {
+			w.refreshFormAttributeOwners()
+		}
 	}
 }
 
@@ -109,6 +115,9 @@ func (w *Window) disconnected(list []*dom.Node) {
 			if customFormAssociated(n) {
 				w.updateCustomForm(n)
 			}
+		}
+		if n.Is(atom.Form) || n.HasAttributeNS("", "id") {
+			w.refreshFormAttributeOwners()
 		}
 	}
 }
@@ -153,12 +162,8 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 			}
 		}
 	}
-	if ns == "" && name == "id" && n.Is(atom.Form) {
-		for v := n.Root(); v != nil; v = v.Next(n.Root()) {
-			if customFormAssociated(v) && v.HasAttributeNS("", "form") {
-				w.updateCustomForm(v)
-			}
-		}
+	if ns == "" && name == "id" {
+		w.refreshFormAttributeOwners()
 	}
 	if ns != "" {
 		return

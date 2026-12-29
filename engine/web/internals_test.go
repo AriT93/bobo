@@ -35,7 +35,7 @@ func TestFormAssociatedInternals(t *testing.T) {
 		[x.i.form===f,f.elements.length,new FormData(f).get("answer"),x.i.labels.length,x.i.willValidate].join("|")`,
 		"true|2|first|1|true",
 		`x.i.setFormValue(new FormData()); new FormData(f).has("answer")`, "false",
-		`let fd=new FormData(); fd.append("nested","value"); x.i.setFormValue(fd); new FormData(f).get("nested")`, "value",
+		`let fd=new FormData(); fd.append("nested","before"); x.i.setFormValue(fd,fd); fd.set("nested","after"); new FormData(f).get("nested")`, "before",
 		`let file=new File(["data"],"file.txt"); x.i.setFormValue(file); new FormData(f).get("answer").name`, "file.txt",
 		`x.i.setFormValue("again"); x.i.setFormValue(undefined); new FormData(f).has("answer")`, "false",
 		`x.i.setValidity({valueMissing:true},"Required"); [x.i.validity.valueMissing,x.i.validationMessage,x.i.checkValidity()].join("|")`, "true|Required|false",
@@ -44,4 +44,20 @@ func TestFormAssociatedInternals(t *testing.T) {
 		`try{x.i.setValidity({valueMissing:true},"Required",document.body)}catch(e){e.name}`, "NotFoundError",
 		`x.setAttribute("readonly",""); x.i.willValidate`, "false",
 		`f.reset(); document.querySelector("fieldset").disabled=true; log.join(",")`, "form:form,reset,disabled:true")
+}
+
+func TestFormAttributeOwnerRefresh(t *testing.T) {
+	check(t, options_{}, `<x-late form=late></x-late>`, `
+		let owners=[];
+		customElements.define("x-late", class extends HTMLElement {
+			static formAssociated=true;
+			formAssociatedCallback(f){owners.push(f?.localName||"null")}
+		});
+		let x=document.querySelector("x-late"), f=document.createElement("form");
+		f.id="late"; document.body.append(f);
+		let first=owners.join();
+		let before=document.createElement("div"); before.id="late"; document.body.insertBefore(before,f);
+		let duplicate=owners.join();
+		before.remove(); f.remove();
+		[first,duplicate,owners.join()].join("|")`, "form|form,null|form,null,form,null")
 }

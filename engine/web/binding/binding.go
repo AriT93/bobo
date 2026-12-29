@@ -8107,6 +8107,122 @@ func init() {
 		{Name: "validationMessage", Get: bind.Method(classElementInternals, "validationMessage", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
 			return bind.ToDOMString(c, self.ValidationMessage())
 		})},
+		{Name: "ariaActiveDescendantElement", Get: bind.Method(classElementInternals, "ariaActiveDescendantElement", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return toNullableElement(c, self.AriaActiveDescendantElement())
+		}), Set: bind.Method(classElementInternals, "ariaActiveDescendantElement", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaActiveDescendantElement(v)
+		})},
+		{Name: "ariaControlsElements", Get: bind.Method(classElementInternals, "ariaControlsElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaControlsElements", self.AriaControlsElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaControlsElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaControlsElements(v)
+		})},
+		{Name: "ariaDescribedByElements", Get: bind.Method(classElementInternals, "ariaDescribedByElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaDescribedByElements", self.AriaDescribedByElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaDescribedByElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaDescribedByElements(v)
+		})},
+		{Name: "ariaDetailsElements", Get: bind.Method(classElementInternals, "ariaDetailsElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaDetailsElements", self.AriaDetailsElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaDetailsElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaDetailsElements(v)
+		})},
+		{Name: "ariaErrorMessageElements", Get: bind.Method(classElementInternals, "ariaErrorMessageElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaErrorMessageElements", self.AriaErrorMessageElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaErrorMessageElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaErrorMessageElements(v)
+		})},
+		{Name: "ariaFlowToElements", Get: bind.Method(classElementInternals, "ariaFlowToElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaFlowToElements", self.AriaFlowToElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaFlowToElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaFlowToElements(v)
+		})},
+		{Name: "ariaLabelledByElements", Get: bind.Method(classElementInternals, "ariaLabelledByElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaLabelledByElements", self.AriaLabelledByElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaLabelledByElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaLabelledByElements(v)
+		})},
+		{Name: "ariaOwnsElements", Get: bind.Method(classElementInternals, "ariaOwnsElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaOwnsElements", self.AriaOwnsElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaOwnsElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaOwnsElements(v)
+		})},
+		bind.Reflect(classElementInternals, "role", bind.CEReactions, bind.Reflected{Attr: "role", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaAtomic", bind.CEReactions, bind.Reflected{Attr: "aria-atomic", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaAutoComplete", bind.CEReactions, bind.Reflected{Attr: "aria-autocomplete", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaBrailleLabel", bind.CEReactions, bind.Reflected{Attr: "aria-braillelabel", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaBrailleRoleDescription", bind.CEReactions, bind.Reflected{Attr: "aria-brailleroledescription", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaBusy", bind.CEReactions, bind.Reflected{Attr: "aria-busy", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaChecked", bind.CEReactions, bind.Reflected{Attr: "aria-checked", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaColCount", bind.CEReactions, bind.Reflected{Attr: "aria-colcount", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaColIndex", bind.CEReactions, bind.Reflected{Attr: "aria-colindex", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaColIndexText", bind.CEReactions, bind.Reflected{Attr: "aria-colindextext", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaColSpan", bind.CEReactions, bind.Reflected{Attr: "aria-colspan", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaCurrent", bind.CEReactions, bind.Reflected{Attr: "aria-current", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaDescription", bind.CEReactions, bind.Reflected{Attr: "aria-description", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaDisabled", bind.CEReactions, bind.Reflected{Attr: "aria-disabled", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaExpanded", bind.CEReactions, bind.Reflected{Attr: "aria-expanded", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaHasPopup", bind.CEReactions, bind.Reflected{Attr: "aria-haspopup", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaHidden", bind.CEReactions, bind.Reflected{Attr: "aria-hidden", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaInvalid", bind.CEReactions, bind.Reflected{Attr: "aria-invalid", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaKeyShortcuts", bind.CEReactions, bind.Reflected{Attr: "aria-keyshortcuts", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaLabel", bind.CEReactions, bind.Reflected{Attr: "aria-label", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaLevel", bind.CEReactions, bind.Reflected{Attr: "aria-level", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaLive", bind.CEReactions, bind.Reflected{Attr: "aria-live", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaModal", bind.CEReactions, bind.Reflected{Attr: "aria-modal", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaMultiLine", bind.CEReactions, bind.Reflected{Attr: "aria-multiline", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaMultiSelectable", bind.CEReactions, bind.Reflected{Attr: "aria-multiselectable", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaOrientation", bind.CEReactions, bind.Reflected{Attr: "aria-orientation", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaPlaceholder", bind.CEReactions, bind.Reflected{Attr: "aria-placeholder", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaPosInSet", bind.CEReactions, bind.Reflected{Attr: "aria-posinset", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaPressed", bind.CEReactions, bind.Reflected{Attr: "aria-pressed", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaReadOnly", bind.CEReactions, bind.Reflected{Attr: "aria-readonly", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRelevant", bind.CEReactions, bind.Reflected{Attr: "aria-relevant", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRequired", bind.CEReactions, bind.Reflected{Attr: "aria-required", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRoleDescription", bind.CEReactions, bind.Reflected{Attr: "aria-roledescription", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRowCount", bind.CEReactions, bind.Reflected{Attr: "aria-rowcount", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRowIndex", bind.CEReactions, bind.Reflected{Attr: "aria-rowindex", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRowIndexText", bind.CEReactions, bind.Reflected{Attr: "aria-rowindextext", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRowSpan", bind.CEReactions, bind.Reflected{Attr: "aria-rowspan", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaSelected", bind.CEReactions, bind.Reflected{Attr: "aria-selected", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaSetSize", bind.CEReactions, bind.Reflected{Attr: "aria-setsize", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaSort", bind.CEReactions, bind.Reflected{Attr: "aria-sort", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaValueMax", bind.CEReactions, bind.Reflected{Attr: "aria-valuemax", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaValueMin", bind.CEReactions, bind.Reflected{Attr: "aria-valuemin", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaValueNow", bind.CEReactions, bind.Reflected{Attr: "aria-valuenow", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaValueText", bind.CEReactions, bind.Reflected{Attr: "aria-valuetext", Kind: bind.ReflectString, Nullable: true}),
 		{Name: "setFormValue", Length: 1, Call: bind.Method(classElementInternals, "setFormValue", 1, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.Any)
 			if err != nil {

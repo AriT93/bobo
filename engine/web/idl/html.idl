@@ -848,6 +848,7 @@ dictionary ElementDefinitionOptions {
   boolean reportValidity();
   undefined setValidity(optional ValidityStateFlags flags = {}, optional DOMString message = "", optional HTMLElement anchor);
 };
+ElementInternals includes ARIAMixin;
 
 dictionary ValidityStateFlags {
   boolean valueMissing = false;

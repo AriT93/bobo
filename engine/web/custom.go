@@ -44,7 +44,8 @@ type elementState struct {
 	form              *dom.Node
 	formDisabled      bool
 	disabledKnown     bool
-	formValue         idl.Any
+	formValue         []formEntry
+	formValueFormData bool
 	formState         idl.Any
 	formValueSet      bool
 	validityFlags     flaws
@@ -308,7 +309,12 @@ func (w *Window) construct(call *js.Call, class string) (any, error) {
 }
 
 // elementInternals is the single object returned by attachInternals.
-type elementInternals struct{ node *node }
+type elementInternals struct {
+	node         *node
+	ariaExplicit map[string][]*dom.Node
+	ariaValues   map[string]string
+	ariaPresent  map[string]bool
+}
 
 func (*elementInternals) IDLName() string       { return "ElementInternals" }
 func (i *elementInternals) TraceJS(t idl.Trace) { i.node.n.TraceTo(t) }
@@ -342,6 +348,7 @@ func (i *elementInternals) SetFormValue(value idl.Any, state idl.Optional[idl.An
 	if _, undefined := value.(idl.Undefined); undefined {
 		value = nil
 	}
+	isFormData := false
 	if value != nil {
 		v, err := bind.ToAny(nil)(&bind.Ctx{Realm: i.node.w.rl}, value)
 		if err != nil {
@@ -358,11 +365,38 @@ func (i *elementInternals) SetFormValue(value idl.Any, state idl.Optional[idl.An
 		if v.Kind() != js.KindString && file != js.True && formData != js.True {
 			return idl.TypeErrorf("value must be a string, File, FormData, or null")
 		}
+		isFormData = formData == js.True
 	}
-	i.node.ce.formValue, i.node.ce.formValueSet = value, value != nil
+	var entries []formEntry
+	if value != nil {
+		if err := i.node.w.customFormEntries(&entries, "", value); err != nil {
+			return err
+		}
+	}
+	i.node.ce.formValue, i.node.ce.formValueSet = entries, value != nil
+	i.node.ce.formValueFormData = isFormData
 	i.node.ce.formState = value
 	if state.Set {
 		i.node.ce.formState = state.Value
+		if state.Value != nil {
+			if _, undefined := state.Value.(idl.Undefined); !undefined {
+				stateJS, err := bind.ToAny(nil)(&bind.Ctx{Realm: i.node.w.rl}, state.Value)
+				if err != nil {
+					return err
+				}
+				isFormData, err := i.node.w.call("formdata", "is", stateJS)
+				if err != nil {
+					return err
+				}
+				if isFormData == js.True {
+					var snapshot []formEntry
+					if err := i.node.w.customFormEntries(&snapshot, "", state.Value); err != nil {
+						return err
+					}
+					i.node.ce.formState = snapshot
+				}
+			}
+		}
 	}
 	return nil
 }
@@ -439,6 +473,14 @@ func (w *Window) updateCustomForm(n *dom.Node) {
 		return
 	}
 	x := w.obj(n).(based).base()
+	if w.formAttrs == nil {
+		w.formAttrs = make(map[*dom.Node]struct{})
+	}
+	if n.Connected() && n.HasAttributeNS("", "form") {
+		w.formAttrs[n] = struct{}{}
+	} else {
+		delete(w.formAttrs, n)
+	}
 	f := formOwner(n)
 	if x.ce.form != f {
 		x.ce.form = f
@@ -453,6 +495,16 @@ func (w *Window) updateCustomForm(n *dom.Node) {
 	} else if x.ce.formDisabled != disabled {
 		x.ce.formDisabled, x.ce.disabledKnown = disabled, true
 		w.callback(x, "formDisabledCallback", disabled)
+	}
+}
+
+func (w *Window) refreshFormAttributeOwners() {
+	for n := range w.formAttrs {
+		if n.Connected() {
+			w.updateCustomForm(n)
+		} else {
+			delete(w.formAttrs, n)
+		}
 	}
 }
 

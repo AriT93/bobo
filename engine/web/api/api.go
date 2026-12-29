@@ -1794,6 +1794,22 @@ type ElementInternals interface {
 	WillValidate() bool
 	Validity() ValidityState
 	ValidationMessage() string
+	AriaActiveDescendantElement() Element
+	SetAriaActiveDescendantElement(value Element) error
+	AriaControlsElements() *[]Element
+	SetAriaControlsElements(value *[]Element) error
+	AriaDescribedByElements() *[]Element
+	SetAriaDescribedByElements(value *[]Element) error
+	AriaDetailsElements() *[]Element
+	SetAriaDetailsElements(value *[]Element) error
+	AriaErrorMessageElements() *[]Element
+	SetAriaErrorMessageElements(value *[]Element) error
+	AriaFlowToElements() *[]Element
+	SetAriaFlowToElements(value *[]Element) error
+	AriaLabelledByElements() *[]Element
+	SetAriaLabelledByElements(value *[]Element) error
+	AriaOwnsElements() *[]Element
+	SetAriaOwnsElements(value *[]Element) error
 	SetFormValue(value idl.Any, state idl.Optional[idl.Any]) error
 	CheckValidity() (bool, error)
 	ReportValidity() (bool, error)

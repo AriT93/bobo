@@ -87,7 +87,7 @@ func formOwner(n *dom.Node) *dom.Node {
 	if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.def != nil && b.base().ce.def.formAssociated {
 		if n.HasAttributeNS("", "form") && n.Connected() {
 			if id := getAttr(n, "form"); id != "" {
-				if f := n.Root().GetElementById(id); f.Is(atom.Form) {
+				if f := firstElementByID(n.Root(), id); f != nil && f.Is(atom.Form) {
 					return f
 				}
 			}
@@ -97,7 +97,7 @@ func formOwner(n *dom.Node) *dom.Node {
 	}
 	if listed(n) {
 		if id, ok := n.GetAttributeNS("", "form"); ok && n.Connected() {
-			if f := n.Root().GetElementById(id); f.Is(atom.Form) {
+			if f := firstElementByID(n.Root(), id); f != nil && f.Is(atom.Form) {
 				return f
 			}
 			return nil
@@ -110,6 +110,18 @@ func formOwner(n *dom.Node) *dom.Node {
 		return f
 	}
 	return ancestor(n, atom.Form)
+}
+
+func firstElementByID(root *dom.Node, id string) *dom.Node {
+	if id == "" {
+		return nil
+	}
+	for n := root; n != nil; n = n.Next(root) {
+		if n.Type == dom.ElementNode && n.NamespaceURI == dom.HTML && getAttr(n, "id") == id {
+			return n
+		}
+	}
+	return nil
 }
 
 func (n *node) Form() api.HTMLFormElement {

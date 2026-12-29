@@ -46,6 +46,7 @@ type Window struct {
 
 	reactions reactions
 	registry  *registry
+	formAttrs map[*dom.Node]struct{} // connected form-associated elements with a form attribute
 	modules   modules
 	location  *location
 	history   *history
