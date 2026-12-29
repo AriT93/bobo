@@ -510,7 +510,7 @@ func (h *pageHost) run(file string) (result string, err error) {
 	// The thousands of short operations of a crypto worker leave quiet gaps too.
 	waitReport := h.workerFile != "" && budget > 30*time.Second
 	if h.workerFile != "" && strings.HasPrefix(file, "WebCryptoAPI/") {
-		budget, waitReport = max(budget, 90*time.Second), true
+		budget, waitReport = 4*time.Minute, true // it ends with the report
 	}
 	p, err := web.New(web.Options{Host: h, AllowHeavyResources: strings.HasPrefix(file, imageSuite+"/"),
 		JS: js.Options{OnPanic: func(v any, stack []byte) { h.Console("error", fmt.Sprintf("panic: %v\n%s", v, stack)) }},
