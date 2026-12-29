@@ -1514,6 +1514,7 @@ type HTMLSelectElement interface {
 	CheckValidity() (bool, error)
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
+	ShowPicker() error
 	// SetIndex is the indexed setter.
 	SetIndex(index uint32, option HTMLOptionElement) error
 }
@@ -1780,6 +1781,13 @@ type CustomElementConstructor interface {
 // ElementDefinitionOptions is a dictionary.
 type ElementDefinitionOptions struct {
 	Extends idl.Optional[string]
+}
+
+// UserActivation is an interface.
+type UserActivation interface {
+	idl.Object
+	HasBeenActive() bool
+	IsActive() bool
 }
 
 // ToggleEvent is an interface.
@@ -2165,6 +2173,8 @@ type XMLSerializerStatics interface {
 // Navigator is an interface.
 type Navigator interface {
 	idl.Object
+	// UserActivation must return the same object each time.
+	UserActivation() UserActivation
 	MaxTouchPoints() int32
 	AppCodeName() string
 	AppName() string

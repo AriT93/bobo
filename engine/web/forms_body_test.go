@@ -6,6 +6,7 @@ import (
 
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/js"
+	"github.com/AriT93/bobo/engine/layout"
 )
 
 func TestChosenFiles(t *testing.T) {
@@ -65,5 +66,34 @@ func TestSubmitEmptyFile(t *testing.T) {
 	}
 	if got := p.h.nav[2].URL; got != "https://a.test/t?f=" {
 		t.Errorf("get %q", got)
+	}
+}
+
+func TestShowPickerRequiresAndConsumesUserActivation(t *testing.T) {
+	p := open(t, nil, `<input id=i type=date style="position:absolute;left:10px;top:10px;width:100px;height:30px">`, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
+	defer p.close()
+	if got := p.eval(`navigator.userActivation.hasBeenActive+":"+navigator.userActivation.isActive+":"+(navigator.userActivation===navigator.userActivation)`); got != "false:false:true" {
+		t.Fatal(got)
+	}
+	if got := p.eval(`try{i.showPicker();"no error"}catch(e){e.name}`); got != "NotAllowedError" {
+		t.Fatal(got)
+	}
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		if err := p.Pointer(PointerInput{Action: PointerDown, X: 20, Y: 20, Button: 0}); err != nil {
+			done <- err
+			return nil
+		}
+		done <- p.Pointer(PointerInput{Action: PointerUp, X: 20, Y: 20, Button: 0})
+		return nil
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := p.eval(`navigator.userActivation.hasBeenActive+":"+navigator.userActivation.isActive+":"+(i.showPicker()===undefined)+":"+navigator.userActivation.isActive`); got != "true:true:true:false" {
+		t.Fatal(got)
+	}
+	if got := p.eval(`i.disabled=true;try{i.showPicker();"no error"}catch(e){e.name}`); got != "InvalidStateError" {
+		t.Fatal(got)
 	}
 }

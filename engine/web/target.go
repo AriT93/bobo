@@ -153,6 +153,13 @@ func (w *Window) dispatch(e *dom.Event, at, as dom.Target) (bool, error) {
 	}
 	w.depth++
 	defer func() { w.depth-- }()
+	if e.Trusted {
+		switch e.Type {
+		case "keydown", "mousedown", "pointerdown", "pointerup", "touchend":
+			w.userActivationState.hasBeenActive = true
+			w.userActivationState.activatedAt = w.loop.Now()
+		}
+	}
 	ok, err := e.DispatchAs(at, as)
 	if err == nil && w.rt.Interrupted() {
 		err = js.ErrInterrupted
