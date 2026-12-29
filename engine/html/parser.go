@@ -66,6 +66,9 @@ func NewFragmentParser(context *dom.Element, opts Options) (*Parser, error) {
 		return nil, dom.InvalidNodeTypeError
 	}
 	p := NewParser(opts)
+	if doc := context.Document(); doc != nil {
+		p.doc.Info.TemplateDocument = doc.TemplateContentsOwner()
+	}
 	p.fragment = true
 	p.context = context
 	if doc := context.Document(); doc != nil {
@@ -108,7 +111,7 @@ func (p *parser) rawState(name string) {
 	}
 }
 func (p *parser) comment() *Node {
-	n := p.doc.CreateComment(p.tok.Data)
+	n := p.currentDocument().CreateComment(p.tok.Data)
 	if p.tok.Type == ProcessingInstructionToken {
 		n.Type = dom.ProcessingInstructionNode
 		n.Target = p.tok.Target
@@ -120,7 +123,7 @@ func (p *parser) cloneFormatting(n *Node) *Node {
 	if p.rebuilt += 1 + len(attrs); p.overBudget() {
 		attrs = nil
 	}
-	v := &Node{OwnerDocument: p.doc, Type: ElementNode, NamespaceURI: dom.HTML, Data: n.Data, DataAtom: n.DataAtom, Attributes: slices.Clone(attrs)}
+	v := &Node{OwnerDocument: p.currentDocument(), Type: ElementNode, NamespaceURI: dom.HTML, Data: n.Data, DataAtom: n.DataAtom, Attributes: slices.Clone(attrs)}
 	p.formatting[v] = attrs
 	v.Create()
 	return v
@@ -286,7 +289,11 @@ func (p *Parser) Fragment() *dom.DocumentFragment {
 	if !p.fragment || !p.done {
 		return nil
 	}
-	f := p.context.CreateDocumentFragment()
+	owner := p.context.Document()
+	if p.context.Content != nil {
+		owner = p.context.Content.Document()
+	}
+	f := owner.CreateDocumentFragment()
 	if root := p.doc.FirstChild; root != nil {
 		reparentChildren(f, root)
 	}

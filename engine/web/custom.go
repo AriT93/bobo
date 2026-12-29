@@ -21,22 +21,37 @@ import (
 
 // definition is what customElements.define() was told.
 type definition struct {
-	name     string // of the elements, or with extends the value of is
-	local    string
-	ctor     api.CustomElementConstructor
-	ref      *js.Ref
-	calls    map[string]*js.Ref
-	observed map[string]bool
-	noShadow bool
-	stack    []*node // elements being upgraded; nil once the constructor had it
+	name           string // of the elements, or with extends the value of is
+	local          string
+	ctor           api.CustomElementConstructor
+	ref            *js.Ref
+	calls          map[string]*js.Ref
+	observed       map[string]bool
+	noShadow       bool
+	noInternals    bool
+	formAssociated bool
+	stack          []*node // elements being upgraded; nil once the constructor had it
 }
 
 // elementState is the custom element part of an element.
 type elementState struct {
-	is     string
-	def    *definition
-	failed bool
-	queue  []func() error
+	is                string
+	def               *definition
+	failed            bool
+	constructing      bool
+	custom            bool
+	internals         *elementInternals
+	form              *dom.Node
+	formDisabled      bool
+	disabledKnown     bool
+	formValue         []formEntry
+	formValueFormData bool
+	formState         idl.Any
+	formValueSet      bool
+	validityFlags     flaws
+	validationMessage string
+	validityAnchor    *dom.Node
+	queue             []func() error
 }
 
 type registry struct {
@@ -96,7 +111,7 @@ func (r *registry) lookup(n *dom.Node, is string) *definition {
 	return nil
 }
 
-var callbackNames = []string{"connectedCallback", "disconnectedCallback", "connectedMoveCallback", "adoptedCallback", "attributeChangedCallback"}
+var callbackNames = []string{"connectedCallback", "disconnectedCallback", "connectedMoveCallback", "adoptedCallback", "attributeChangedCallback", "formAssociatedCallback", "formDisabledCallback", "formResetCallback", "formStateRestoreCallback"}
 
 func (r *registry) Define(name string, ctor api.CustomElementConstructor, o api.ElementDefinitionOptions) error {
 	w, rl := r.w, r.w.rl
@@ -175,8 +190,17 @@ func (r *registry) Define(name string, ctor api.CustomElementConstructor, o api.
 		return err
 	}
 	d.noShadow = slices.Contains(off, "shadow")
+	d.noInternals = slices.Contains(off, "internals")
+	formAssociated, err := rl.Get(v, "formAssociated")
+	if err != nil {
+		return err
+	}
+	d.formAssociated = w.rt.ToBool(formAssociated)
 	r.busy = false
 	r.defs[name], r.ctors[ref] = d, d
+	if d.formAssociated {
+		w.enableFormAssociatedCustomElements()
+	}
 
 	// Upgrade what is in the document already.
 	doc := w.doc.n
@@ -273,7 +297,7 @@ func (w *Window) construct(call *js.Call, class string) (any, error) {
 			return nil, ex(err)
 		}
 		n := w.obj(e).(based).base()
-		n.ce = &elementState{def: d}
+		n.ce = &elementState{def: d, constructing: true, custom: true}
 		if d.local != d.name {
 			n.ce.is = d.name
 		}
@@ -285,6 +309,262 @@ func (w *Window) construct(call *js.Call, class string) (any, error) {
 	}
 	d.stack[len(d.stack)-1] = nil
 	return n.n.Wrapper, nil
+}
+
+// elementInternals is the single object returned by attachInternals.
+type elementInternals struct {
+	node         *node
+	ariaExplicit map[string][]*dom.Node
+	ariaValues   map[string]string
+	ariaPresent  map[string]bool
+	states       *customStateSet
+}
+
+func (*elementInternals) IDLName() string { return "ElementInternals" }
+func (i *elementInternals) TraceJS(t idl.Trace) {
+	i.node.n.TraceTo(t)
+	for _, refs := range i.ariaExplicit {
+		for _, ref := range refs {
+			keepAll(t, i.node.w.obj(ref))
+		}
+	}
+	if i.states != nil {
+		t.Keep(i.states)
+	}
+}
+func (i *elementInternals) ShadowRoot() api.ShadowRoot {
+	if i.node.n.Shadow == nil || !i.node.n.Shadow.InternalsAvailable {
+		return nil
+	}
+	return as[api.ShadowRoot](i.node.n.Shadow)
+}
+func (i *elementInternals) States() api.CustomStateSet {
+	if i.states == nil {
+		i.states = newCustomStateSet(i.node.n)
+	}
+	return i.states
+}
+
+func (i *elementInternals) requireFormAssociated() error {
+	if !customFormAssociated(i.node.n) {
+		return notSupported("element is not form-associated")
+	}
+	return nil
+}
+func (i *elementInternals) Form() (api.HTMLFormElement, error) {
+	if err := i.requireFormAssociated(); err != nil {
+		return nil, err
+	}
+	if i.node.ce == nil {
+		return nil, nil
+	}
+	return as[api.HTMLFormElement](i.node.ce.form), nil
+}
+func (i *elementInternals) Labels() (api.NodeList, error) {
+	if err := i.requireFormAssociated(); err != nil {
+		return nil, err
+	}
+	return i.node.Labels(), nil
+}
+func (i *elementInternals) WillValidate() (bool, error) {
+	if err := i.requireFormAssociated(); err != nil {
+		return false, err
+	}
+	return i.node.WillValidate(), nil
+}
+func (i *elementInternals) Validity() (api.ValidityState, error) {
+	if err := i.requireFormAssociated(); err != nil {
+		return nil, err
+	}
+	return i.node.Validity(), nil
+}
+func (i *elementInternals) ValidationMessage() (string, error) {
+	if err := i.requireFormAssociated(); err != nil {
+		return "", err
+	}
+	if !i.node.WillValidate() {
+		return "", nil
+	}
+	return i.node.ce.validationMessage, nil
+}
+func (i *elementInternals) SetFormValue(value idl.Any, state idl.Optional[idl.Any]) error {
+	if !customFormAssociated(i.node.n) {
+		return notSupported("element is not form-associated")
+	}
+	if _, undefined := value.(idl.Undefined); undefined {
+		value = nil
+	}
+	isFormData := false
+	if value != nil {
+		v, err := bind.ToAny(nil)(&bind.Ctx{Realm: i.node.w.rl}, value)
+		if err != nil {
+			return err
+		}
+		file, err := i.node.w.call("blob", "isFile", v)
+		if err != nil {
+			return err
+		}
+		formData, err := i.node.w.call("formdata", "is", v)
+		if err != nil {
+			return err
+		}
+		if v.Kind() != js.KindString && file != js.True && formData != js.True {
+			return idl.TypeErrorf("value must be a string, File, FormData, or null")
+		}
+		isFormData = formData == js.True
+	}
+	var entries []formEntry
+	if value != nil {
+		if err := i.node.w.customFormEntries(&entries, "", value); err != nil {
+			return err
+		}
+	}
+	i.node.ce.formValue, i.node.ce.formValueSet = entries, value != nil
+	i.node.ce.formValueFormData = isFormData
+	i.node.ce.formState = value
+	if state.Set {
+		i.node.ce.formState = state.Value
+		if state.Value != nil {
+			if _, undefined := state.Value.(idl.Undefined); !undefined {
+				stateJS, err := bind.ToAny(nil)(&bind.Ctx{Realm: i.node.w.rl}, state.Value)
+				if err != nil {
+					return err
+				}
+				isFormData, err := i.node.w.call("formdata", "is", stateJS)
+				if err != nil {
+					return err
+				}
+				if isFormData == js.True {
+					var snapshot []formEntry
+					if err := i.node.w.customFormEntries(&snapshot, "", state.Value); err != nil {
+						return err
+					}
+					i.node.ce.formState = snapshot
+				}
+			}
+		}
+	}
+	return nil
+}
+func (i *elementInternals) SetValidity(flags api.ValidityStateFlags, message string, anchor idl.Optional[api.HTMLElement]) error {
+	if !customFormAssociated(i.node.n) {
+		return notSupported("element is not form-associated")
+	}
+	var f flaws
+	vals := []bool{flags.ValueMissing, flags.TypeMismatch, flags.PatternMismatch, flags.TooLong, flags.TooShort, flags.RangeUnderflow, flags.RangeOverflow, flags.StepMismatch, flags.BadInput, flags.CustomError}
+	for k, set := range vals {
+		if set {
+			f |= 1 << k
+		}
+	}
+	if f != 0 && message == "" {
+		return idl.TypeErrorf("a validation message is required for invalid states")
+	}
+	if anchor.Set && anchor.Value != nil && !shadowIncludingContains(i.node.n, domNode(anchor.Value)) {
+		return ex(dom.NotFoundError)
+	}
+	i.node.ce.validityFlags, i.node.ce.validationMessage = f, newlines(message)
+	if f == 0 {
+		i.node.ce.validationMessage = ""
+	}
+	i.node.ce.validityAnchor = nil
+	if anchor.Set && anchor.Value != nil {
+		i.node.ce.validityAnchor = domNode(anchor.Value)
+	}
+	i.node.n.Changed()
+	return nil
+}
+func (i *elementInternals) CheckValidity() (bool, error) {
+	if !customFormAssociated(i.node.n) {
+		return false, notSupported("element is not form-associated")
+	}
+	return i.node.CheckValidity()
+}
+func (i *elementInternals) ReportValidity() (bool, error) {
+	if !customFormAssociated(i.node.n) {
+		return false, notSupported("element is not form-associated")
+	}
+	return i.node.ReportValidity()
+}
+
+func shadowIncludingContains(root, n *dom.Node) bool {
+	for n != nil {
+		if n == root {
+			return true
+		}
+		if n.Parent != nil {
+			n = n.Parent
+		} else if n.Type == dom.ShadowRootNode {
+			n = n.Host
+		} else {
+			n = nil
+		}
+	}
+	return false
+}
+
+func (n *node) AttachInternals() (api.ElementInternals, error) {
+	if n.ce == nil || n.ce.def == nil || n.ce.def.local != n.ce.def.name || n.ce.def.noInternals || (!n.ce.custom && !n.ce.constructing) {
+		return nil, notSupported("element does not allow attachInternals")
+	}
+	if n.ce.internals != nil {
+		return nil, notSupported("attachInternals() was already called")
+	}
+	n.ce.internals = &elementInternals{node: n}
+	return n.ce.internals, nil
+}
+
+func (w *Window) updateCustomForm(n *dom.Node) {
+	if !customFormAssociated(n) {
+		return
+	}
+	x := w.obj(n).(based).base()
+	if w.formAttrs == nil {
+		w.formAttrs = make(map[*dom.Node]struct{})
+	}
+	if n.Connected() && n.HasAttributeNS("", "form") {
+		w.formAttrs[n] = struct{}{}
+	} else {
+		delete(w.formAttrs, n)
+	}
+	f := formOwner(n)
+	if x.ce.form != f {
+		x.ce.form = f
+		w.callback(x, "formAssociatedCallback", as[api.HTMLFormElement](f))
+	}
+	disabled := disabled(n)
+	if !x.ce.disabledKnown {
+		x.ce.formDisabled, x.ce.disabledKnown = disabled, true
+		if disabled {
+			w.callback(x, "formDisabledCallback", true)
+		}
+	} else if x.ce.formDisabled != disabled {
+		x.ce.formDisabled, x.ce.disabledKnown = disabled, true
+		w.callback(x, "formDisabledCallback", disabled)
+	}
+}
+
+func (w *Window) refreshFormAttributeOwners() {
+	nodes := make([]*dom.Node, 0, len(w.formAttrs))
+	for n := range w.formAttrs {
+		if n.Connected() {
+			nodes = append(nodes, n)
+		} else {
+			delete(w.formAttrs, n)
+		}
+	}
+	slices.SortFunc(nodes, func(a, b *dom.Node) int {
+		if a == b {
+			return 0
+		}
+		if a.CompareDocumentPosition(b)&dom.Following != 0 {
+			return -1
+		}
+		return 1
+	})
+	for _, n := range nodes {
+		w.updateCustomForm(n)
+	}
 }
 
 // newElement finishes createElement: it runs the constructor of a custom
@@ -395,6 +675,7 @@ func (w *Window) upgrade(n *node, d *definition) {
 		w.callback(n, "connectedCallback")
 	}
 	d.stack = append(d.stack, n)
+	n.ce.constructing = true
 	size := len(d.stack)
 	err := w.rt.Scope(func() error {
 		if d.noShadow && n.n.Shadow != nil {
@@ -415,9 +696,13 @@ func (w *Window) upgrade(n *node, d *definition) {
 		return nil
 	})
 	d.stack = d.stack[:size-1]
+	n.ce.constructing = false
 	if err != nil {
 		n.ce.def, n.ce.failed, n.ce.queue = nil, true, nil
 		w.report(err)
+	} else {
+		n.ce.custom = true
+		w.updateCustomForm(n.n)
 	}
 }
 

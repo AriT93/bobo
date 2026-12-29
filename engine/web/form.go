@@ -57,12 +57,22 @@ func stateOf(n *dom.Node) *control {
 func getAttr(n *dom.Node, name string) string { v, _ := n.GetAttributeNS("", name); return v }
 
 func listed(n *dom.Node) bool {
+	if customFormAssociated(n) {
+		return true
+	}
 	switch n.DataAtom {
 	case atom.Button, atom.Fieldset, atom.Input, atom.Object, atom.Output, atom.Select, atom.Textarea:
 		return n.NamespaceURI == dom.HTML
 	}
 	return false
 }
+
+func customFormAssociated(n *dom.Node) bool {
+	b, ok := n.Wrapper.(based)
+	return ok && b.base().ce != nil && b.base().ce.def != nil && b.base().ce.def.formAssociated
+}
+
+func (n *node) FormAssociated() bool { return customFormAssociated(n.n) }
 
 func ancestor(n *dom.Node, name atom.Atom) *dom.Node {
 	for p := n.Parent; p != nil; p = p.Parent {
@@ -81,8 +91,10 @@ func formOwner(n *dom.Node) *dom.Node {
 	}
 	if listed(n) {
 		if id, ok := n.GetAttributeNS("", "form"); ok && n.Connected() {
-			if f := n.Root().GetElementById(id); f.Is(atom.Form) {
-				return f
+			if id != "" {
+				if f := n.Root().GetElementById(id); f != nil && f.Is(atom.Form) {
+					return f
+				}
 			}
 			return nil
 		}
@@ -116,13 +128,15 @@ func (n *node) Form() api.HTMLFormElement {
 }
 
 func disabled(n *dom.Node) bool {
+	if n.NamespaceURI != dom.HTML {
+		return false
+	}
 	switch n.DataAtom {
 	case atom.Button, atom.Input, atom.Select, atom.Textarea, atom.Fieldset, atom.Optgroup, atom.Option:
 	default:
-		return false
-	}
-	if n.NamespaceURI != dom.HTML {
-		return false
+		if !customFormAssociated(n) {
+			return false
+		}
 	}
 	if n.HasAttributeNS("", "disabled") {
 		return true
@@ -705,6 +719,9 @@ func (n *node) Select() error {
 // Labels.
 
 func labelable(n *dom.Node) bool {
+	if customFormAssociated(n) {
+		return true
+	}
 	switch n.DataAtom {
 	case atom.Button, atom.Input, atom.Meter, atom.Output, atom.Progress, atom.Select, atom.Textarea:
 		return n.NamespaceURI == dom.HTML && !(n.Is(atom.Input) && inputType(n) == "hidden")
@@ -760,7 +777,7 @@ func (f *form) Action() string {
 func (f *form) controls() (out []*dom.Node) {
 	r := f.n.Root()
 	for v := r; v != nil; v = v.Next(r) {
-		if listed(v) && formOwner(v) == f.n && !(v.Is(atom.Input) && inputType(v) == "image") {
+		if (listed(v) || customFormAssociated(v)) && formOwner(v) == f.n && !(v.Is(atom.Input) && inputType(v) == "image") {
 			out = append(out, v)
 		}
 	}
@@ -891,7 +908,11 @@ func (f *form) submit(submitter *dom.Node) error {
 func (f *form) Reset() error {
 	if f.w.fire(f.n, "reset", true, true) {
 		for _, n := range f.controls() {
-			f.w.resetControl(n)
+			if customFormAssociated(n) {
+				f.w.callback(f.w.obj(n).(based).base(), "formResetCallback")
+			} else {
+				f.w.resetControl(n)
+			}
 		}
 	}
 	return nil
@@ -965,7 +986,9 @@ func (f *fieldset) Type() string                  { return "fieldset" }
 func (f *fieldset) WillValidate() bool            { return false }
 func (f *fieldset) CheckValidity() (bool, error)  { return true, nil }
 func (f *fieldset) ReportValidity() (bool, error) { return true, nil }
-func (f *fieldset) Elements() api.HTMLCollection  { return f.live(listed) }
+func (f *fieldset) Elements() api.HTMLCollection {
+	return f.live(func(n *dom.Node) bool { return listed(n) || customFormAssociated(n) })
+}
 
 type datalist struct{ node }
 

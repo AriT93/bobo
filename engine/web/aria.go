@@ -5,6 +5,7 @@ import (
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/web/api"
+	"github.com/AriT93/bobo/engine/webidl/idl"
 )
 
 var ariaElementAttributes = map[string]string{
@@ -19,11 +20,15 @@ var ariaElementAttributes = map[string]string{
 }
 
 func (n *node) ariaGet(name string, list bool) []*dom.Node {
+	return ariaGet(n.n, n.ariaExplicit, name, list)
+}
+
+func ariaGet(owner *dom.Node, explicitValues map[string][]*dom.Node, name string, list bool) []*dom.Node {
 	attr := ariaElementAttributes[name]
-	if explicit, ok := n.ariaExplicit[attr]; ok {
+	if explicit, ok := explicitValues[attr]; ok {
 		out := make([]*dom.Node, 0, len(explicit))
 		for _, candidate := range explicit {
-			if ariaReferenceInScope(n.n, candidate) {
+			if ariaReferenceInScope(owner, candidate) {
 				out = append(out, candidate)
 			}
 		}
@@ -32,7 +37,7 @@ func (n *node) ariaGet(name string, list bool) []*dom.Node {
 		}
 		return out
 	}
-	value, present := n.n.GetAttributeNS("", attr)
+	value, present := owner.GetAttributeNS("", attr)
 	if !present {
 		return nil
 	}
@@ -41,7 +46,7 @@ func (n *node) ariaGet(name string, list bool) []*dom.Node {
 		ids = strings.Fields(value)
 	}
 	out := make([]*dom.Node, 0, len(ids))
-	root := n.n.Root()
+	root := owner.Root()
 	for _, id := range ids {
 		if candidate := root.GetElementById(id); candidate != nil {
 			out = append(out, candidate)
@@ -69,15 +74,23 @@ func ariaReferenceInScope(owner, candidate *dom.Node) bool {
 func (n *node) ariaSet(name string, values []*dom.Node) {
 	attr := ariaElementAttributes[name]
 	if values == nil {
-		delete(n.ariaExplicit, attr)
 		n.n.RemoveAttribute(attr)
+	} else {
+		n.n.SetAttributeNS("", attr, "")
+	}
+	ariaSet(&n.ariaExplicit, name, values)
+}
+
+func ariaSet(explicitValues *map[string][]*dom.Node, name string, values []*dom.Node) {
+	attr := ariaElementAttributes[name]
+	if values == nil {
+		delete(*explicitValues, attr)
 		return
 	}
-	if n.ariaExplicit == nil {
-		n.ariaExplicit = make(map[string][]*dom.Node)
+	if *explicitValues == nil {
+		*explicitValues = make(map[string][]*dom.Node)
 	}
-	n.n.SetAttributeNS("", attr, "")
-	n.ariaExplicit[attr] = append([]*dom.Node(nil), values...)
+	(*explicitValues)[attr] = append([]*dom.Node(nil), values...)
 }
 
 func (n *node) AriaActiveDescendantElement() api.Element {
@@ -154,4 +167,118 @@ func (n *node) SetAriaLabelledByElements(v *[]api.Element) error {
 func (n *node) AriaOwnsElements() *[]api.Element { return n.ariaListGet("ariaOwnsElements") }
 func (n *node) SetAriaOwnsElements(v *[]api.Element) error {
 	return n.ariaListSet("ariaOwnsElements", v)
+}
+
+func (i *elementInternals) ariaGet(name string, list bool) []*dom.Node {
+	attr := ariaElementAttributes[name]
+	if _, ok := i.ariaExplicit[attr]; !ok {
+		return nil
+	}
+	return ariaGet(i.node.n, i.ariaExplicit, name, list)
+}
+
+func (i *elementInternals) ariaSet(name string, values []*dom.Node) {
+	ariaSet(&i.ariaExplicit, name, values)
+}
+
+func (i *elementInternals) AriaActiveDescendantElement() api.Element {
+	items := i.ariaGet("ariaActiveDescendantElement", false)
+	if len(items) == 0 {
+		return nil
+	}
+	return as[api.Element](items[0])
+}
+func (i *elementInternals) SetAriaActiveDescendantElement(value api.Element) error {
+	if value == nil {
+		i.ariaSet("ariaActiveDescendantElement", nil)
+	} else {
+		i.ariaSet("ariaActiveDescendantElement", []*dom.Node{domNode(value)})
+	}
+	return nil
+}
+
+func (i *elementInternals) ariaListGet(name string) *[]api.Element {
+	items := i.ariaGet(name, true)
+	if _, ok := i.ariaExplicit[ariaElementAttributes[name]]; !ok {
+		return nil
+	}
+	out := make([]api.Element, len(items))
+	for k, item := range items {
+		out[k] = as[api.Element](item)
+	}
+	return &out
+}
+func (i *elementInternals) ariaListSet(name string, values *[]api.Element) error {
+	if values == nil {
+		i.ariaSet(name, nil)
+		return nil
+	}
+	out := make([]*dom.Node, len(*values))
+	for k, value := range *values {
+		out[k] = domNode(value)
+	}
+	i.ariaSet(name, out)
+	return nil
+}
+
+func (i *elementInternals) AriaControlsElements() *[]api.Element {
+	return i.ariaListGet("ariaControlsElements")
+}
+func (i *elementInternals) SetAriaControlsElements(v *[]api.Element) error {
+	return i.ariaListSet("ariaControlsElements", v)
+}
+func (i *elementInternals) AriaDescribedByElements() *[]api.Element {
+	return i.ariaListGet("ariaDescribedByElements")
+}
+func (i *elementInternals) SetAriaDescribedByElements(v *[]api.Element) error {
+	return i.ariaListSet("ariaDescribedByElements", v)
+}
+func (i *elementInternals) AriaDetailsElements() *[]api.Element {
+	return i.ariaListGet("ariaDetailsElements")
+}
+func (i *elementInternals) SetAriaDetailsElements(v *[]api.Element) error {
+	return i.ariaListSet("ariaDetailsElements", v)
+}
+func (i *elementInternals) AriaErrorMessageElements() *[]api.Element {
+	return i.ariaListGet("ariaErrorMessageElements")
+}
+func (i *elementInternals) SetAriaErrorMessageElements(v *[]api.Element) error {
+	return i.ariaListSet("ariaErrorMessageElements", v)
+}
+func (i *elementInternals) AriaFlowToElements() *[]api.Element {
+	return i.ariaListGet("ariaFlowToElements")
+}
+func (i *elementInternals) SetAriaFlowToElements(v *[]api.Element) error {
+	return i.ariaListSet("ariaFlowToElements", v)
+}
+func (i *elementInternals) AriaLabelledByElements() *[]api.Element {
+	return i.ariaListGet("ariaLabelledByElements")
+}
+func (i *elementInternals) SetAriaLabelledByElements(v *[]api.Element) error {
+	return i.ariaListSet("ariaLabelledByElements", v)
+}
+func (i *elementInternals) AriaOwnsElements() *[]api.Element {
+	return i.ariaListGet("ariaOwnsElements")
+}
+func (i *elementInternals) SetAriaOwnsElements(v *[]api.Element) error {
+	return i.ariaListSet("ariaOwnsElements", v)
+}
+
+func (i *elementInternals) ReflectGet(attr string) (string, bool) {
+	return i.ariaValues[attr], i.ariaPresent[attr]
+}
+func (i *elementInternals) ReflectSet(attr string, value *string) {
+	if value == nil {
+		delete(i.ariaValues, attr)
+		delete(i.ariaPresent, attr)
+	} else {
+		if i.ariaValues == nil {
+			i.ariaValues, i.ariaPresent = make(map[string]string), make(map[string]bool)
+		}
+		i.ariaValues[attr], i.ariaPresent[attr] = *value, true
+	}
+}
+func (i *elementInternals) ReflectURL(value string) string { return i.node.ReflectURL(value) }
+func (i *elementInternals) ReflectTokens(attr string) idl.Object {
+	return i.node.ReflectTokens(attr)
 }

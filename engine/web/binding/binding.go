@@ -17,7 +17,7 @@ func Install(rl *js.Realm) error {
 	if err := bind.InstallDOMException(rl); err != nil {
 		return err
 	}
-	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classUserActivation, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classWorkerGlobalScope, classDedicatedWorkerGlobalScope, classWorkerLocation, classWorkerNavigator, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classSVGAnimatedString, classSVGAElement, classSVGGeometryElement, classSVGCircleElement, classSVGEllipseElement, classSVGLineElement, classSVGPathElement, classSVGPolygonElement, classSVGPolylineElement, classSVGRectElement, classSVGTextContentElement, classSVGTextPositioningElement, classSVGTextElement, classSVGTSpanElement, classSVGImageElement, classSVGUseElement, classSVGForeignObjectElement, classSVGSymbolElement, classSVGDefsElement, classSVGGradientElement, classSVGLinearGradientElement, classSVGRadialGradientElement, classSVGStopElement, classSVGClipPathElement, classSVGMaskElement, classSVGPatternElement, classSVGMarkerElement, classSVGFilterElement, classSVGTitleElement, classSVGDescElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classResizeObserverEntry, classResizeObserverSize, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
+	for _, class := range []*js.Class{classEvent, classCustomEvent, classEventTarget, classAbortController, classAbortSignal, classNodeList, classHTMLCollection, classMutationObserver, classMutationRecord, classNode, classDocument, classXMLDocument, classDOMImplementation, classDocumentType, classDocumentFragment, classShadowRoot, classElement, classNamedNodeMap, classAttr, classCharacterData, classText, classCDATASection, classProcessingInstruction, classComment, classAbstractRange, classNodeRange, classStaticRange, classRange, classNodeIterator, classTreeWalker, classNodeFilter, classDOMTokenList, classHTMLFormControlsCollection, classRadioNodeList, classHTMLOptionsCollection, classHTMLElement, classHTMLUnknownElement, classDOMStringMap, classHTMLHtmlElement, classHTMLHeadElement, classHTMLTitleElement, classHTMLBaseElement, classHTMLLinkElement, classHTMLMetaElement, classHTMLStyleElement, classHTMLBodyElement, classHTMLHeadingElement, classHTMLParagraphElement, classHTMLHRElement, classHTMLPreElement, classHTMLQuoteElement, classHTMLOListElement, classHTMLUListElement, classHTMLMenuElement, classHTMLLIElement, classHTMLDListElement, classHTMLDivElement, classHTMLAnchorElement, classHTMLDataElement, classHTMLTimeElement, classHTMLSpanElement, classHTMLBRElement, classHTMLModElement, classHTMLPictureElement, classHTMLSourceElement, classHTMLImageElement, classHTMLIFrameElement, classHTMLEmbedElement, classHTMLObjectElement, classHTMLMediaElement, classHTMLVideoElement, classHTMLAudioElement, classHTMLTrackElement, classHTMLMapElement, classHTMLAreaElement, classHTMLTableElement, classHTMLTableCaptionElement, classHTMLTableColElement, classHTMLTableSectionElement, classHTMLTableRowElement, classHTMLTableCellElement, classHTMLFormElement, classHTMLLabelElement, classHTMLInputElement, classHTMLButtonElement, classHTMLSelectElement, classHTMLDataListElement, classHTMLOptGroupElement, classHTMLOptionElement, classHTMLTextAreaElement, classHTMLOutputElement, classHTMLProgressElement, classHTMLMeterElement, classHTMLFieldSetElement, classHTMLLegendElement, classHTMLSelectedContentElement, classValidityState, classSubmitEvent, classHTMLDetailsElement, classHTMLDialogElement, classHTMLScriptElement, classHTMLTemplateElement, classHTMLSlotElement, classHTMLCanvasElement, classCustomElementRegistry, classElementInternals, classCustomStateSet, classUserActivation, classToggleEvent, classWindow, classBarProp, classLocation, classHistory, classPopStateEvent, classHashChangeEvent, classPageTransitionEvent, classBeforeUnloadEvent, classErrorEvent, classPromiseRejectionEvent, classWorkerGlobalScope, classDedicatedWorkerGlobalScope, classWorkerLocation, classWorkerNavigator, classDOMParser, classXMLSerializer, classNavigator, classMessageEvent, classStorage, classStorageEvent, classHTMLMarqueeElement, classHTMLFrameSetElement, classHTMLFrameElement, classHTMLDirectoryElement, classHTMLFontElement, classHTMLParamElement, classSVGElement, classSVGGraphicsElement, classSVGSVGElement, classSVGAnimatedString, classSVGAElement, classSVGGeometryElement, classSVGCircleElement, classSVGEllipseElement, classSVGLineElement, classSVGPathElement, classSVGPolygonElement, classSVGPolylineElement, classSVGRectElement, classSVGTextContentElement, classSVGTextPositioningElement, classSVGTextElement, classSVGTSpanElement, classSVGImageElement, classSVGUseElement, classSVGForeignObjectElement, classSVGSymbolElement, classSVGDefsElement, classSVGGradientElement, classSVGLinearGradientElement, classSVGRadialGradientElement, classSVGStopElement, classSVGClipPathElement, classSVGMaskElement, classSVGPatternElement, classSVGMarkerElement, classSVGFilterElement, classSVGTitleElement, classSVGDescElement, classMathMLElement, classUIEvent, classMouseEvent, classPointerEvent, classWheelEvent, classFocusEvent, classInputEvent, classKeyboardEvent, classCompositionEvent, classTextEvent, classURL, classURLSearchParams, classPerformance, classCSSStyleDeclaration, classCSSStyleProperties, classDOMRectReadOnly, classDOMRect, classScreen, classMediaQueryList, classMediaQueryListEvent, classIntersectionObserver, classIntersectionObserverEntry, classResizeObserver, classResizeObserverEntry, classResizeObserverSize, classSelection, classMediaList, classStyleSheet, classCSSStyleSheet, classStyleSheetList, classCSSRuleList, classCSSRule, classCSSGroupingRule, classCSSStyleRule, classCSSNestedDeclarations, classCSSConditionRule, classCSSMediaRule, classCSSSupportsRule, classCSSContainerRule, classCSSLayerBlockRule, classCSSLayerStatementRule, classCSSScopeRule, classCSSImportRule, classCSSNamespaceRule, classCSSFontFaceRule, classCSSPageRule, classCSSCounterStyleRule, classCSSPropertyRule, classCSSKeyframeRule, classCSSKeyframesRule, classImage, classAudio, classOption} {
 		if err := rl.Install(class); err != nil {
 			return err
 		}
@@ -130,6 +130,8 @@ var classHTMLTemplateElement = &js.Class{Name: "HTMLTemplateElement"}
 var classHTMLSlotElement = &js.Class{Name: "HTMLSlotElement"}
 var classHTMLCanvasElement = &js.Class{Name: "HTMLCanvasElement"}
 var classCustomElementRegistry = &js.Class{Name: "CustomElementRegistry"}
+var classElementInternals = &js.Class{Name: "ElementInternals"}
+var classCustomStateSet = &js.Class{Name: "CustomStateSet"}
 var classUserActivation = &js.Class{Name: "UserActivation"}
 var classToggleEvent = &js.Class{Name: "ToggleEvent"}
 var classWindow = &js.Class{Name: "Window"}
@@ -364,6 +366,7 @@ var toNullableEitherBooleanOrUnrestrictedDoubleOrDOMStringEnd bind.To[any]
 var fromNullableEitherBooleanOrUnrestrictedDoubleOrDOMStringEnd bind.From[any]
 var toDOMStringMap bind.To[api.DOMStringMap]
 var toCSSStyleProperties bind.To[api.CSSStyleProperties]
+var toElementInternals bind.To[api.ElementInternals]
 var toCSSStyleSheet bind.To[api.CSSStyleSheet]
 var toNullableCSSStyleSheet bind.To[api.CSSStyleSheet]
 var toPromiseUndefined bind.To[*idl.Promise[idl.Undefined]]
@@ -399,6 +402,7 @@ var fromCustomElementConstructor bind.From[api.CustomElementConstructor]
 var toCustomElementConstructor bind.To[api.CustomElementConstructor]
 var toEitherCustomElementConstructorOrUndefinedEnd bind.To[any]
 var toPromiseCustomElementConstructor bind.To[*idl.Promise[api.CustomElementConstructor]]
+var toCustomStateSet bind.To[api.CustomStateSet]
 var toHistory bind.To[api.History]
 var toBarProp bind.To[api.BarProp]
 var toNavigator bind.To[api.Navigator]
@@ -925,6 +929,67 @@ func writeElementDefinitionOptions(d *bind.OutDict, x *api.ElementDefinitionOpti
 	if x.Extends.Set {
 		bind.Put(d, "extends", bind.ToDOMString, x.Extends.Value)
 	}
+}
+
+func fromValidityStateFlags(c *bind.Ctx, v js.Value) (x api.ValidityStateFlags, err error) {
+	d, err := bind.Dictionary(c, v)
+	if err != nil {
+		return x, err
+	}
+	readValidityStateFlags(d, &x)
+	return x, d.Err()
+}
+
+func readValidityStateFlags(d *bind.Dict, x *api.ValidityStateFlags) {
+	if !bind.Member(d, "badInput", bind.Boolean, &x.BadInput) {
+		x.BadInput = false
+	}
+	if !bind.Member(d, "customError", bind.Boolean, &x.CustomError) {
+		x.CustomError = false
+	}
+	if !bind.Member(d, "patternMismatch", bind.Boolean, &x.PatternMismatch) {
+		x.PatternMismatch = false
+	}
+	if !bind.Member(d, "rangeOverflow", bind.Boolean, &x.RangeOverflow) {
+		x.RangeOverflow = false
+	}
+	if !bind.Member(d, "rangeUnderflow", bind.Boolean, &x.RangeUnderflow) {
+		x.RangeUnderflow = false
+	}
+	if !bind.Member(d, "stepMismatch", bind.Boolean, &x.StepMismatch) {
+		x.StepMismatch = false
+	}
+	if !bind.Member(d, "tooLong", bind.Boolean, &x.TooLong) {
+		x.TooLong = false
+	}
+	if !bind.Member(d, "tooShort", bind.Boolean, &x.TooShort) {
+		x.TooShort = false
+	}
+	if !bind.Member(d, "typeMismatch", bind.Boolean, &x.TypeMismatch) {
+		x.TypeMismatch = false
+	}
+	if !bind.Member(d, "valueMissing", bind.Boolean, &x.ValueMissing) {
+		x.ValueMissing = false
+	}
+}
+
+func toValidityStateFlags(c *bind.Ctx, x api.ValidityStateFlags) (js.Value, error) {
+	d := bind.NewOutDict(c)
+	writeValidityStateFlags(d, &x)
+	return d.Value()
+}
+
+func writeValidityStateFlags(d *bind.OutDict, x *api.ValidityStateFlags) {
+	bind.Put(d, "badInput", bind.ToBoolean, x.BadInput)
+	bind.Put(d, "customError", bind.ToBoolean, x.CustomError)
+	bind.Put(d, "patternMismatch", bind.ToBoolean, x.PatternMismatch)
+	bind.Put(d, "rangeOverflow", bind.ToBoolean, x.RangeOverflow)
+	bind.Put(d, "rangeUnderflow", bind.ToBoolean, x.RangeUnderflow)
+	bind.Put(d, "stepMismatch", bind.ToBoolean, x.StepMismatch)
+	bind.Put(d, "tooLong", bind.ToBoolean, x.TooLong)
+	bind.Put(d, "tooShort", bind.ToBoolean, x.TooShort)
+	bind.Put(d, "typeMismatch", bind.ToBoolean, x.TypeMismatch)
+	bind.Put(d, "valueMissing", bind.ToBoolean, x.ValueMissing)
 }
 
 func fromToggleEventInit(c *bind.Ctx, v js.Value) (x api.ToggleEventInit, err error) {
@@ -2127,6 +2192,7 @@ func init() {
 	)
 	toDOMStringMap = bind.ToInterface[api.DOMStringMap](Classes)
 	toCSSStyleProperties = bind.ToInterface[api.CSSStyleProperties](Classes)
+	toElementInternals = bind.ToInterface[api.ElementInternals](Classes)
 	toCSSStyleSheet = bind.ToInterface[api.CSSStyleSheet](Classes)
 	toNullableCSSStyleSheet = bind.ToNullable(toCSSStyleSheet)
 	toPromiseUndefined = bind.ToPromise(bind.ToUndefined)
@@ -2171,6 +2237,7 @@ func init() {
 		bind.CaseOf[idl.Undefined](bind.Test{Kind: bind.KUndefined}, nil, bind.ToUndefined),
 	)
 	toPromiseCustomElementConstructor = bind.ToPromise(toCustomElementConstructor)
+	toCustomStateSet = bind.ToInterface[api.CustomStateSet](Classes)
 	toHistory = bind.ToInterface[api.History](Classes)
 	toBarProp = bind.ToInterface[api.BarProp](Classes)
 	toNavigator = bind.ToInterface[api.Navigator](Classes)
@@ -5649,6 +5716,13 @@ func init() {
 		{Name: "click", Length: 0, Call: bind.Method(classHTMLElement, "click", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
 			return js.Value{}, self.Click()
 		})},
+		{Name: "attachInternals", Length: 0, Call: bind.Method(classHTMLElement, "attachInternals", 0, bind.CEReactions, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
+			r, err := self.AttachInternals()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toElementInternals(c, r)
+		})},
 		{Name: "focus", Length: 0, Call: bind.Method(classHTMLElement, "focus", 0, 0, func(c *bind.Ctx, self api.HTMLElement) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, fromFocusOptions)
 			if err != nil {
@@ -8014,6 +8088,212 @@ func init() {
 		})},
 	}...)
 	classCustomElementRegistry.Length = 0
+
+	Classes["ElementInternals"] = classElementInternals
+	classElementInternals.Exposed = []string{"Window"}
+	classElementInternals.Members = append(classElementInternals.Members, []*js.Member{
+		{Name: "shadowRoot", Get: bind.Method(classElementInternals, "shadowRoot", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return toNullableShadowRoot(c, self.ShadowRoot())
+		})},
+		{Name: "states", Get: bind.Method(classElementInternals, "states", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Once(c, "states", self.States, toCustomStateSet)
+		})},
+		{Name: "form", Get: bind.Method(classElementInternals, "form", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			x, err := self.Form()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableHTMLFormElement(c, x)
+		})},
+		{Name: "labels", Get: bind.Method(classElementInternals, "labels", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			x, err := self.Labels()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableNodeList(c, x)
+		})},
+		{Name: "willValidate", Get: bind.Method(classElementInternals, "willValidate", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			x, err := self.WillValidate()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, x)
+		})},
+		{Name: "validity", Get: bind.Method(classElementInternals, "validity", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			x, err := self.Validity()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toValidityState(c, x)
+		})},
+		{Name: "validationMessage", Get: bind.Method(classElementInternals, "validationMessage", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			x, err := self.ValidationMessage()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToDOMString(c, x)
+		})},
+		{Name: "ariaActiveDescendantElement", Get: bind.Method(classElementInternals, "ariaActiveDescendantElement", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return toNullableElement(c, self.AriaActiveDescendantElement())
+		}), Set: bind.Method(classElementInternals, "ariaActiveDescendantElement", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaActiveDescendantElement(v)
+		})},
+		{Name: "ariaControlsElements", Get: bind.Method(classElementInternals, "ariaControlsElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaControlsElements", self.AriaControlsElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaControlsElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaControlsElements(v)
+		})},
+		{Name: "ariaDescribedByElements", Get: bind.Method(classElementInternals, "ariaDescribedByElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaDescribedByElements", self.AriaDescribedByElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaDescribedByElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaDescribedByElements(v)
+		})},
+		{Name: "ariaDetailsElements", Get: bind.Method(classElementInternals, "ariaDetailsElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaDetailsElements", self.AriaDetailsElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaDetailsElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaDetailsElements(v)
+		})},
+		{Name: "ariaErrorMessageElements", Get: bind.Method(classElementInternals, "ariaErrorMessageElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaErrorMessageElements", self.AriaErrorMessageElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaErrorMessageElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaErrorMessageElements(v)
+		})},
+		{Name: "ariaFlowToElements", Get: bind.Method(classElementInternals, "ariaFlowToElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaFlowToElements", self.AriaFlowToElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaFlowToElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaFlowToElements(v)
+		})},
+		{Name: "ariaLabelledByElements", Get: bind.Method(classElementInternals, "ariaLabelledByElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaLabelledByElements", self.AriaLabelledByElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaLabelledByElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaLabelledByElements(v)
+		})},
+		{Name: "ariaOwnsElements", Get: bind.Method(classElementInternals, "ariaOwnsElements", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.Same(c, "ariaOwnsElements", self.AriaOwnsElements(), toNullableFrozenArrayElement, bind.SameOptionalItems)
+		}), Set: bind.Method(classElementInternals, "ariaOwnsElements", 0, bind.CEReactions, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			v, err := bind.Arg(c, 0, fromNullableFrozenArrayElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetAriaOwnsElements(v)
+		})},
+		bind.Reflect(classElementInternals, "role", bind.CEReactions, bind.Reflected{Attr: "role", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaAtomic", bind.CEReactions, bind.Reflected{Attr: "aria-atomic", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaAutoComplete", bind.CEReactions, bind.Reflected{Attr: "aria-autocomplete", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaBrailleLabel", bind.CEReactions, bind.Reflected{Attr: "aria-braillelabel", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaBrailleRoleDescription", bind.CEReactions, bind.Reflected{Attr: "aria-brailleroledescription", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaBusy", bind.CEReactions, bind.Reflected{Attr: "aria-busy", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaChecked", bind.CEReactions, bind.Reflected{Attr: "aria-checked", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaColCount", bind.CEReactions, bind.Reflected{Attr: "aria-colcount", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaColIndex", bind.CEReactions, bind.Reflected{Attr: "aria-colindex", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaColIndexText", bind.CEReactions, bind.Reflected{Attr: "aria-colindextext", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaColSpan", bind.CEReactions, bind.Reflected{Attr: "aria-colspan", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaCurrent", bind.CEReactions, bind.Reflected{Attr: "aria-current", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaDescription", bind.CEReactions, bind.Reflected{Attr: "aria-description", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaDisabled", bind.CEReactions, bind.Reflected{Attr: "aria-disabled", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaExpanded", bind.CEReactions, bind.Reflected{Attr: "aria-expanded", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaHasPopup", bind.CEReactions, bind.Reflected{Attr: "aria-haspopup", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaHidden", bind.CEReactions, bind.Reflected{Attr: "aria-hidden", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaInvalid", bind.CEReactions, bind.Reflected{Attr: "aria-invalid", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaKeyShortcuts", bind.CEReactions, bind.Reflected{Attr: "aria-keyshortcuts", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaLabel", bind.CEReactions, bind.Reflected{Attr: "aria-label", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaLevel", bind.CEReactions, bind.Reflected{Attr: "aria-level", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaLive", bind.CEReactions, bind.Reflected{Attr: "aria-live", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaModal", bind.CEReactions, bind.Reflected{Attr: "aria-modal", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaMultiLine", bind.CEReactions, bind.Reflected{Attr: "aria-multiline", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaMultiSelectable", bind.CEReactions, bind.Reflected{Attr: "aria-multiselectable", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaOrientation", bind.CEReactions, bind.Reflected{Attr: "aria-orientation", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaPlaceholder", bind.CEReactions, bind.Reflected{Attr: "aria-placeholder", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaPosInSet", bind.CEReactions, bind.Reflected{Attr: "aria-posinset", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaPressed", bind.CEReactions, bind.Reflected{Attr: "aria-pressed", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaReadOnly", bind.CEReactions, bind.Reflected{Attr: "aria-readonly", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRelevant", bind.CEReactions, bind.Reflected{Attr: "aria-relevant", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRequired", bind.CEReactions, bind.Reflected{Attr: "aria-required", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRoleDescription", bind.CEReactions, bind.Reflected{Attr: "aria-roledescription", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRowCount", bind.CEReactions, bind.Reflected{Attr: "aria-rowcount", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRowIndex", bind.CEReactions, bind.Reflected{Attr: "aria-rowindex", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRowIndexText", bind.CEReactions, bind.Reflected{Attr: "aria-rowindextext", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaRowSpan", bind.CEReactions, bind.Reflected{Attr: "aria-rowspan", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaSelected", bind.CEReactions, bind.Reflected{Attr: "aria-selected", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaSetSize", bind.CEReactions, bind.Reflected{Attr: "aria-setsize", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaSort", bind.CEReactions, bind.Reflected{Attr: "aria-sort", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaValueMax", bind.CEReactions, bind.Reflected{Attr: "aria-valuemax", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaValueMin", bind.CEReactions, bind.Reflected{Attr: "aria-valuemin", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaValueNow", bind.CEReactions, bind.Reflected{Attr: "aria-valuenow", Kind: bind.ReflectString, Nullable: true}),
+		bind.Reflect(classElementInternals, "ariaValueText", bind.CEReactions, bind.Reflected{Attr: "aria-valuetext", Kind: bind.ReflectString, Nullable: true}),
+		{Name: "setFormValue", Length: 1, Call: bind.Method(classElementInternals, "setFormValue", 1, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetFormValue(a0, a1)
+		})},
+		{Name: "checkValidity", Length: 0, Call: bind.Method(classElementInternals, "checkValidity", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			r, err := self.CheckValidity()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, r)
+		})},
+		{Name: "reportValidity", Length: 0, Call: bind.Method(classElementInternals, "reportValidity", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			r, err := self.ReportValidity()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, r)
+		})},
+		{Name: "setValidity", Length: 0, Call: bind.Method(classElementInternals, "setValidity", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromValidityStateFlags)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[string](c, 1, bind.DOMString, "")
+			if err != nil {
+				return js.Value{}, err
+			}
+			a2, err := bind.OptArg(c, 2, fromHTMLElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetValidity(a0, a1, a2)
+		})},
+	}...)
+
+	Classes["CustomStateSet"] = classCustomStateSet
+	classCustomStateSet.Exposed = []string{"Window"}
+	classCustomStateSet.Members = append(classCustomStateSet.Members, bind.Setlike(classCustomStateSet, api.CustomStateSet.SetEntries, false, bind.DOMString, bind.ToDOMString)...)
 
 	Classes["UserActivation"] = classUserActivation
 	classUserActivation.Exposed = []string{"Window"}

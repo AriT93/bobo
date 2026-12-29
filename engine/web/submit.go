@@ -21,6 +21,82 @@ type formEntry struct {
 	file  idl.Any
 }
 
+func (w *Window) customFormEntries(out *[]formEntry, name string, value idl.Any) error {
+	if value == nil {
+		return nil
+	}
+	v, err := bind.ToAny(nil)(&bind.Ctx{Realm: w.rl}, value)
+	if err != nil {
+		return err
+	}
+	if v.Kind() == js.KindString {
+		s, err := w.rl.ToString(v)
+		if err != nil {
+			return err
+		}
+		s = js.USVString(s)
+		*out = append(*out, formEntry{name: js.USVString(name), value: &s})
+		return nil
+	}
+	file, err := w.call("blob", "isFile", v)
+	if err != nil {
+		return err
+	}
+	if file == js.True {
+		*out = append(*out, formEntry{name: js.USVString(name), file: value})
+		return nil
+	}
+	formData, err := w.call("formdata", "is", v)
+	if err != nil {
+		return err
+	}
+	if formData != js.True {
+		return idl.TypeErrorf("invalid custom element form value")
+	}
+	list, err := w.call("formdata", "list", v)
+	if err != nil {
+		return err
+	}
+	length, err := w.rl.Get(list, "length")
+	if err != nil {
+		return err
+	}
+	count, _ := length.Float()
+	for k := 0; k < int(count); k++ {
+		pair, err := w.rl.Get(list, k)
+		if err != nil {
+			return err
+		}
+		key, err := w.rl.Get(pair, 0)
+		if err != nil {
+			return err
+		}
+		keyString, err := w.rl.ToString(key)
+		if err != nil {
+			return err
+		}
+		item, err := w.rl.Get(pair, 1)
+		if err != nil {
+			return err
+		}
+		if item.Kind() == js.KindString {
+			s, err := w.rl.ToString(item)
+			if err != nil {
+				return err
+			}
+			s = js.USVString(s)
+			*out = append(*out, formEntry{name: js.USVString(keyString), value: &s})
+		} else {
+			v, err := bind.Any(&bind.Ctx{Realm: w.rl}, item)
+			if err != nil {
+				return err
+			}
+			*out = append(*out, formEntry{name: js.USVString(keyString), file: v})
+		}
+	}
+	return nil
+}
+
 // direction is the value of a dirname entry.
 func direction(n *dom.Node) string {
 	for v := n; v != nil && v.Type == dom.ElementNode; v = v.Parent {
@@ -42,7 +118,7 @@ func (f *form) entries(submitter *dom.Node, charset string) (out []formEntry) {
 	}
 	r := f.n.Root()
 	for n := r; n != nil; n = n.Next(r) {
-		if !listed(n) && !n.Is(atom.Input) || formOwner(n) != f.n {
+		if !listed(n) && !n.Is(atom.Input) && !customFormAssociated(n) || formOwner(n) != f.n {
 			continue
 		}
 		name := getAttr(n, "name")
@@ -62,6 +138,18 @@ func (f *form) entries(submitter *dom.Node, charset string) (out []formEntry) {
 			}
 			add(prefix+"x", "0")
 			add(prefix+"y", "0")
+			continue
+		}
+		if customFormAssociated(n) {
+			ce := f.w.obj(n).(based).base().ce
+			if ce.formValueSet {
+				for _, entry := range ce.formValue {
+					if !ce.formValueFormData {
+						entry.name = js.USVString(name)
+					}
+					out = append(out, entry)
+				}
+			}
 			continue
 		}
 		if name == "" || n.Is(atom.Object) || n.Is(atom.Fieldset) || n.Is(atom.Output) {

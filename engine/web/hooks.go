@@ -65,7 +65,67 @@ func (w *Window) hook(d *dom.Document) {
 	}
 }
 
+// hookInert keeps custom-element reactions working in documents without a
+// browsing context. These documents are used to inspect untrusted markup, so
+// they must not start loads, run handlers, apply policies, or upgrade elements.
+func (w *Window) hookInert(d *dom.Document) {
+	d.Info.Hooks = dom.Hooks{
+		Watch: func(n *dom.Node) bool {
+			b, ok := n.Wrapper.(based)
+			return ok && b.base().ce != nil && b.base().ce.custom && b.base().ce.def != nil
+		},
+		Connected: func(list []*dom.Node) {
+			for _, n := range list {
+				if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.custom {
+					w.callback(b.base(), "connectedCallback")
+				}
+			}
+		},
+		Disconnected: func(list []*dom.Node) {
+			for _, n := range list {
+				if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.custom {
+					w.callback(b.base(), "disconnectedCallback")
+				}
+			}
+		},
+		Moved: func(list []*dom.Node) {
+			for _, n := range list {
+				b, ok := n.Wrapper.(based)
+				if !ok || b.base().ce == nil || !b.base().ce.custom {
+					continue
+				}
+				if b.base().ce.def.calls["connectedMoveCallback"] != nil {
+					w.callback(b.base(), "connectedMoveCallback")
+					continue
+				}
+				w.callback(b.base(), "disconnectedCallback")
+				w.callback(b.base(), "connectedCallback")
+			}
+		},
+		Attribute: func(n *dom.Node, ns, name string, old, value *string) {
+			if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.custom && ns == "" {
+				w.attributeChanged(b.base(), name, ns, old, value)
+			}
+		},
+		Adopted: func(n *dom.Node, from *dom.Document) {
+			if from == nil || from.Info == nil || from.Info.Host == nil {
+				return
+			}
+			if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.custom {
+				w.callback(b.base(), "adoptedCallback", w.obj(from), w.obj(n.Document()))
+			}
+		},
+		SlotsChanged: func() { w.slotsChanged(d) },
+	}
+}
+
 func (w *Window) watch(n *dom.Node) bool {
+	if w.formAssociatedCustomElements && n.Is(atom.Legend) {
+		return true
+	}
+	if len(w.formAttrs) != 0 && (n.NamespaceURI == dom.HTML && n.Is(atom.Form) || n.HasAttributeNS("", "id")) {
+		return true
+	}
 	if w.page.opt.AllowHeavyResources && (n.Is(atom.Img) || n.Is(atom.Video)) {
 		return true
 	}
@@ -81,6 +141,8 @@ func (w *Window) watch(n *dom.Node) bool {
 
 func (w *Window) connected(list []*dom.Node) {
 	parsing := w.parsing
+	refreshOwners := false
+	var legendFieldsets []*dom.Node
 	for _, n := range list {
 		w.hideNonce(n)
 		switch {
@@ -104,13 +166,30 @@ func (w *Window) connected(list []*dom.Node) {
 		}
 		if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.def != nil {
 			w.callback(b.base(), "connectedCallback")
+			w.updateCustomForm(n)
 		} else {
 			w.tryUpgrade(n)
 		}
+		if w.formAssociatedCustomElements && n.Is(atom.Legend) && n.Parent != nil && n.Parent.Is(atom.Fieldset) {
+			if w.legendSets == nil {
+				w.legendSets = make(map[*dom.Node]*dom.Node)
+			}
+			w.legendSets[n] = n.Parent
+			legendFieldsets = append(legendFieldsets, n.Parent)
+		}
+		if len(w.formAttrs) != 0 && (n.Is(atom.Form) || n.HasAttributeNS("", "id")) {
+			refreshOwners = true
+		}
 	}
+	if refreshOwners {
+		w.refreshFormAttributeOwners()
+	}
+	w.refreshCustomFormDisabled(legendFieldsets)
 }
 
 func (w *Window) disconnected(list []*dom.Node) {
+	refreshOwners := false
+	var legendFieldsets []*dom.Node
 	for _, n := range list {
 		if w.pointerDown == n {
 			w.pointerDown = nil
@@ -126,8 +205,55 @@ func (w *Window) disconnected(list []*dom.Node) {
 		}
 		if b, ok := n.Wrapper.(based); ok {
 			w.callback(b.base(), "disconnectedCallback")
+			if customFormAssociated(n) {
+				w.updateCustomForm(n)
+			}
+		}
+		if w.formAssociatedCustomElements && n.Is(atom.Legend) {
+			if fieldset := w.legendSets[n]; fieldset != nil {
+				legendFieldsets = append(legendFieldsets, fieldset)
+				delete(w.legendSets, n)
+			}
+		}
+		if len(w.formAttrs) != 0 && (n.Is(atom.Form) || n.HasAttributeNS("", "id")) {
+			refreshOwners = true
 		}
 	}
+	if refreshOwners {
+		w.refreshFormAttributeOwners()
+	}
+	w.refreshCustomFormDisabled(legendFieldsets)
+}
+
+func (w *Window) refreshCustomFormDisabled(fieldsets []*dom.Node) {
+	if len(fieldsets) == 0 {
+		return
+	}
+	seen := make(map[*dom.Node]struct{}, len(fieldsets))
+	for _, fieldset := range fieldsets {
+		if _, ok := seen[fieldset]; ok {
+			continue
+		}
+		seen[fieldset] = struct{}{}
+		for n := fieldset; n != nil; n = n.Next(fieldset) {
+			if customFormAssociated(n) {
+				w.updateCustomForm(n)
+			}
+		}
+	}
+}
+
+func (w *Window) enableFormAssociatedCustomElements() {
+	if w.formAssociatedCustomElements {
+		return
+	}
+	w.formAssociatedCustomElements = true
+	w.legendSets = make(map[*dom.Node]*dom.Node)
+	dom.WalkShadows(w.doc.n, func(n *dom.Node) {
+		if n.Is(atom.Legend) && n.Parent != nil && n.Parent.Is(atom.Fieldset) {
+			w.legendSets[n] = n.Parent
+		}
+	})
 }
 
 func (w *Window) moved(list []*dom.Node) {
@@ -141,10 +267,12 @@ func (w *Window) moved(list []*dom.Node) {
 		}
 		if b.base().ce.def.calls["connectedMoveCallback"] != nil {
 			w.callback(b.base(), "connectedMoveCallback")
+			w.updateCustomForm(n)
 			continue
 		}
 		w.callback(b.base(), "disconnectedCallback")
 		w.callback(b.base(), "connectedCallback")
+		w.updateCustomForm(n)
 	}
 }
 
@@ -156,7 +284,20 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 		}
 		if base.ce != nil {
 			w.attributeChanged(base, name, ns, old, value)
+			if ns == "" && name == "form" {
+				w.updateCustomForm(n)
+			}
 		}
+	}
+	if ns == "" && name == "disabled" && (customFormAssociated(n) || n.Is(atom.Fieldset)) {
+		for v := n; v != nil; v = v.Next(n) {
+			if customFormAssociated(v) {
+				w.updateCustomForm(v)
+			}
+		}
+	}
+	if ns == "" && name == "id" && len(w.formAttrs) != 0 {
+		w.refreshFormAttributeOwners()
 	}
 	if ns != "" {
 		return

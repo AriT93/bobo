@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Support `ElementInternals` and form-associated custom elements (#230)
 - Support 32 and 64 bit AES-GCM tags (#230)
 - Support AES-KW keys and key wrapping in Web Crypto (#230)
 - Treat detached Web Crypto buffers as empty byte sequences (#230)

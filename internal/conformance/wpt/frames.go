@@ -32,7 +32,7 @@ import (
 var frameDirs = []string{
 	"html/browsers/windows", "html/browsers/origin", "html/browsers/sandboxing",
 	"html/semantics/embedded-content/the-iframe-element", "webmessaging", "IndexedDB", "dom",
-	"html/semantics/forms", "FileAPI",
+	"html/semantics/forms", "FileAPI", "custom-elements",
 }
 
 var frameUse = regexp.MustCompile(`(?i)iframe|cross.realm|window\.open|contentWindow|contentDocument|<frame\b`)
@@ -85,6 +85,9 @@ func frameFiles(dir, suite string, f conformance.Filter) ([]string, error) {
 			continue
 		}
 		if suite == "FileAPI" && !fileAPIFileUsesFrames(file, src) {
+			continue
+		}
+		if suite == "custom-elements" && !customElementsFileUsesFrames(src) {
 			continue
 		}
 		if (suite == "IndexedDB" || suite == "webmessaging") && !frameUse.Match(src) {
