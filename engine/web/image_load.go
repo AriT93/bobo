@@ -2,7 +2,10 @@ package web
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/AriT93/bobo/engine/css/sheet"
@@ -131,7 +134,7 @@ func (l *imageLoad) selectSource() {
 		// Give following scripts a chance to install the error handler.
 		w.post(func() error {
 			if w.images.pending[n] == l {
-				l.finish(0, 0)
+				l.finish(imageDimensions{})
 			}
 			return nil
 		})
@@ -139,7 +142,7 @@ func (l *imageLoad) selectSource() {
 	}
 	u, err := w.resolve(n.n.Document(), c.src)
 	if err != nil {
-		l.finish(0, 0)
+		l.finish(imageDimensions{})
 		return
 	}
 	l.im.url = u.Href()
@@ -152,7 +155,7 @@ func (l *imageLoad) selectSource() {
 		}
 	}
 	if w.images.count >= maxImages || !w.allows(l.req) {
-		l.finish(0, 0)
+		l.finish(imageDimensions{})
 		return
 	}
 	w.images.count++
@@ -202,16 +205,23 @@ func (a *agent) startImages() {
 		go func() {
 			defer end()
 			defer cancel()
-			res, b, err := w.get(ctx, l.req, maxImageBytes)
-			var x, y int
+			var res *Response
+			var b []byte
+			var err error
+			if strings.HasPrefix(l.req.URL, "data:") {
+				res, b, err = imageDataURL(l.req.URL)
+			} else {
+				res, b, err = w.get(ctx, l.req, maxImageBytes)
+			}
+			d := imageDimensions{}
 			if err == nil && res.Status != 0 {
-				x, y = imageHeader(b, res.ContentType)
+				d = imageHeaderDimensions(b, res.ContentType)
 			}
 			w.loop.Post(js.SourceNetwork, func() error {
 				a.activeImages--
 				a.startImages()
 				if !w.gone && w.images.pending[l.n] == l {
-					l.finish(x, y)
+					l.finish(d)
 				}
 				return nil
 			})
@@ -219,19 +229,83 @@ func (a *agent) startImages() {
 	}
 }
 
-func (l *imageLoad) finish(x, y int) {
+func imageDataURL(raw string) (*Response, []byte, error) {
+	meta, data, ok := strings.Cut(strings.TrimPrefix(raw, "data:"), ",")
+	if !ok || len(data) > maxImageBytes*2 {
+		return nil, nil, errors.New("invalid data image URL")
+	}
+	contentType := "text/plain;charset=US-ASCII"
+	base64Data := false
+	if meta != "" {
+		if strings.HasSuffix(strings.ToLower(meta), ";base64") {
+			base64Data = true
+			meta = meta[:len(meta)-len(";base64")]
+		}
+		if meta != "" {
+			contentType = meta
+		}
+	}
+	var body []byte
+	if base64Data {
+		decoded, err := base64.StdEncoding.DecodeString(data)
+		if err != nil || len(decoded) > maxImageBytes {
+			return nil, nil, errors.New("invalid data image URL")
+		}
+		body = decoded
+	} else {
+		body = make([]byte, 0, len(data))
+		for i := 0; i < len(data); i++ {
+			if data[i] == '%' && i+2 < len(data) {
+				if hi, ok1 := imageHexByte(data[i+1]); ok1 {
+					if lo, ok2 := imageHexByte(data[i+2]); ok2 {
+						body = append(body, hi<<4|lo)
+						i += 2
+						continue
+					}
+				}
+			}
+			body = append(body, data[i])
+		}
+		if len(body) > maxImageBytes {
+			return nil, nil, errors.New("invalid data image URL")
+		}
+	}
+	return &Response{Status: 200, ContentType: contentType}, body, nil
+}
+
+func imageHexByte(b byte) (byte, bool) {
+	switch {
+	case b >= '0' && b <= '9':
+		return b - '0', true
+	case b >= 'a' && b <= 'f':
+		return b - 'a' + 10, true
+	case b >= 'A' && b <= 'F':
+		return b - 'A' + 10, true
+	default:
+		return 0, false
+	}
+}
+
+func (l *imageLoad) finish(d imageDimensions) {
 	n, w, im := l.n, l.n.w, l.im
 	delete(w.images.pending, n)
 	if l.end != nil {
 		defer l.end()
 	}
 	im.done = true
-	im.broken = x == 0
+	im.broken = !d.valid
 	event := "error"
 	if !im.broken {
 		event = "load"
-		im.width = uint32(min(math.Round(float64(x)/l.density), 65535))
-		im.height = uint32(min(math.Round(float64(y)/l.density), 65535))
+		width, height := float64(d.width), float64(d.height)
+		if d.densityCorrectWidth {
+			width /= l.density
+		}
+		if d.densityCorrectHeight {
+			height /= l.density
+		}
+		im.width = uint32(min(math.Round(width), 65535))
+		im.height = uint32(min(math.Round(height), 65535))
 	}
 	im.settle()
 	w.imageChanged()

@@ -50,6 +50,21 @@ func TestImageLoads(t *testing.T) {
 	}
 }
 
+func TestImageSVGDefaultDimensionsAreNotDensityCorrected(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{
+		imageBase + "default.svg": `<svg xmlns="http://www.w3.org/2000/svg"></svg>`,
+		imageBase + "width.svg":   `<svg xmlns="http://www.w3.org/2000/svg" width="60"></svg>`,
+		imageBase + "viewbox.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200"></svg>`,
+		imageBase + "raster.png":  imageFile(t),
+	}}
+	p := open(t, h, `<img id=a srcset="default.svg 2x"><img id=b srcset="width.svg 2x"><img id=c srcset="viewbox.svg 2x"><img id=d srcset="raster.png 2x"><img id=e src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='400%' height='10%'></svg>">`, o).settle()
+	if got := p.eval(`[a.naturalWidth,a.naturalHeight,b.naturalWidth,b.naturalHeight,c.naturalWidth,c.naturalHeight,d.naturalWidth,d.naturalHeight,e.complete,e.naturalWidth,e.naturalHeight].join()`); got != "300,150,30,150,300,100,60,30,true,300,150" {
+		t.Fatalf("density-corrected intrinsic image dimensions: %s", got)
+	}
+}
+
 func TestEmptyImageError(t *testing.T) {
 	h := &host{}
 	o := laidOut

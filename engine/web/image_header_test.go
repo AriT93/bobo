@@ -22,9 +22,17 @@ func TestImageHeader(t *testing.T) {
 			t.Fatal(x, y)
 		}
 	}
-	for _, s := range []string{`<svg width="12px" height="7"/>`, `<svg viewBox="0 0 12 7"/>`, `<svg height="7" viewBox="0,0,24,14"/>`} {
-		if x, y := imageHeader([]byte(s), "image/svg+xml"); x != 12 || y != 7 {
-			t.Fatal(x, y)
+	for _, tc := range []struct {
+		s      string
+		width  int
+		height int
+	}{
+		{`<svg width="12px" height="7"/>`, 12, 7},
+		{`<svg viewBox="0 0 12 7"/>`, 257, 150},
+		{`<svg height="7" viewBox="0,0,24,14"/>`, 12, 7},
+	} {
+		if x, y := imageHeader([]byte(tc.s), "image/svg+xml"); x != tc.width || y != tc.height {
+			t.Fatalf("%q: %d %d", tc.s, x, y)
 		}
 	}
 	for _, s := range []string{`<svg width="99999999"/>`, `<svg>`, `<!DOCTYPE svg [<!ENTITY a "abc">]><svg>&a;</svg>`, "<svg>" + strings.Repeat("<g>", 100) + strings.Repeat("</g>", 100) + "</svg>", "GIF89a", "\x89PNG\r\n\x1a\n\xff\xff\xff\xffIHDR", "RIFF\xff\xff\xff\xffWEBPVP8L\xff\xff\xff\xff12345"} {
