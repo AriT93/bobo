@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/AriT93/bobo/internal/conformance"
 )
 
 func TestTestdriverInputAdapter(t *testing.T) {
@@ -33,5 +35,49 @@ i.addEventListener('keydown',e=>{seen.push(e.key+':'+e.isTrusted);Promise.resolv
 	}
 	if result != `[0,"",[["click:true,click:true,b:true,micro,A:true,micro,Tab:true,micro",""]]]` {
 		t.Fatalf("adapter result = %s; console = %v", result, h.log)
+	}
+}
+
+func TestTestdriverClickUsesViewportCoordinates(t *testing.T) {
+	cache, err := conformance.CacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wpt := filepath.Join(cache, conformance.WPTAPIs.Name+"-"+conformance.WPTAPIs.Commit)
+	driver, err := os.ReadFile(filepath.Join(wpt, "resources", "testdriver.js"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			t.Skip("pinned WPT checkout is not present in CONFORMANCE_CACHE")
+		}
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "resources"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "resources", "testdriver.js"), driver, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	page := `<!doctype html>
+<style>body { margin: 0 } button { position: absolute; left: 220px; top: 140px; width: 120px; height: 40px }</style>
+<button id="target">click</button>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script>
+let clicks = 0;
+target.addEventListener("click", () => clicks++);
+test_driver.click(target).then(() => __report(JSON.stringify([0,"",[[String(clicks),""]]])),
+  e => __report(JSON.stringify([1,String(e),[]])));
+</script>`
+	if err := os.WriteFile(filepath.Join(dir, "click.html"), []byte(page), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := &pageHost{dir: dir, testdriver: true, origin: pageOrigin}
+	result, err := h.run("click.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result != `[0,"",[["1",""]]]` {
+		t.Fatalf("real testdriver.js click result = %s; console = %v", result, h.log)
 	}
 }

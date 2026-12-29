@@ -70,8 +70,10 @@ const testdriverVendor = `(() => {
   const button = b => b === 2 ? 2 : b === 1 ? 1 : 0;
   const vendor = window.test_driver_internal;
   vendor.click = async (element, coords) => {
-    element.scrollIntoView({behavior:"instant",block:"center",inline:"center"});
-    const p = point(element, coords);
+    // test_driver.click has already scrolled the element into view and passes
+    // the in-view center in viewport coordinates. Element-relative offsets
+    // only apply to pointerMove in action_sequence.
+    const p = coords ? {x:coords.x, y:coords.y} : point(element);
     await pointer(0,p.x,p.y); await pointer(1,p.x,p.y); await pointer(2,p.x,p.y);
   };
   vendor.send_keys = async (element, keys) => {
