@@ -107,14 +107,18 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 	if err != nil {
 		return conformance.Report{}, err
 	}
-	if strings.HasPrefix(suite, "dom/") {
+	if strings.HasPrefix(suite, "dom/") || suite == "html/semantics/forms" {
 		kept := files[:0]
 		for _, file := range files {
 			src, err := os.ReadFile(filepath.Join(from, filepath.FromSlash(file)))
 			if err != nil {
 				return conformance.Report{}, err
 			}
-			if !domFileUsesFrames(file, src) {
+			usesFrames := suite == "html/semantics/forms" && formsFileUsesFrames(file, src)
+			if strings.HasPrefix(suite, "dom/") {
+				usesFrames = domFileUsesFrames(file, src)
+			}
+			if !usesFrames {
 				kept = append(kept, file)
 			}
 		}

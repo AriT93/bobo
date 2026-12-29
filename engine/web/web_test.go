@@ -337,6 +337,17 @@ func TestTextControlSelectEventIsQueuedAndCoalesced(t *testing.T) {
 	}
 }
 
+func TestTextControlSelectEventFiresOnDisconnectedControl(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input").cloneNode(true); let events = 0; input.addEventListener("select", () => events++); input.select(); events`); got != "0" {
+		t.Fatalf("select fired synchronously on disconnected control: %s", got)
+	}
+	p.settle()
+	if got := p.eval(`events`); got != "1" {
+		t.Fatalf("disconnected select event count = %s, want 1", got)
+	}
+}
+
 func TestSetRangeTextReplacesAndSelectsRange(t *testing.T) {
 	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
 	if got := p.eval(`let input = document.querySelector("input"); input.setRangeText("X", 1, 3, "select"); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`); got != "aXd|1|2" {

@@ -1,9 +1,11 @@
 package wpt
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -29,6 +31,7 @@ import (
 var frameDirs = []string{
 	"html/browsers/windows", "html/browsers/origin", "html/browsers/sandboxing",
 	"html/semantics/embedded-content/the-iframe-element", "webmessaging", "IndexedDB", "dom",
+	"html/semantics/forms",
 }
 
 var frameUse = regexp.MustCompile(`(?i)iframe|cross.realm|window\.open|contentWindow|contentDocument|<frame\b`)
@@ -77,12 +80,25 @@ func frameFiles(dir, suite string, f conformance.Filter) ([]string, error) {
 		if suite == "dom" && !domFileUsesFrames(file, src) {
 			continue
 		}
+		if suite == "html/semantics/forms" && !formsFileUsesFrames(file, src) {
+			continue
+		}
 		if (suite == "IndexedDB" || suite == "webmessaging") && !frameUse.Match(src) {
 			continue
 		}
 		selected = append(selected, file)
 	}
 	return selected, nil
+}
+
+// formsFileUsesFrames selects form submission encoding tests that post into an
+// iframe. The page runner cannot observe their response document.
+func formsFileUsesFrames(file string, src []byte) bool {
+	if !strings.HasPrefix(file, "html/semantics/forms/form-submission-0/") ||
+		!slices.Contains(meta(src, "script"), "enctypes-helper.js") {
+		return false
+	}
+	return strings.Contains(string(src), "formSubmissionTemplate(")
 }
 
 // domFileUsesFrames is the shared ownership rule for DOM page and broker
@@ -197,6 +213,17 @@ func (h *pageHost) serveFrame(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if r.URL.Path == "/FileAPI/file/resources/echo-content-escaped.py" && r.Method == http.MethodPost {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, "could not read form submission", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=UTF-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(escapeFormBody(body))
+		return
+	}
 	r.URL.Scheme = "http"
 	body, headers, err := h.read(r.URL)
 	if err != nil {
@@ -218,6 +245,21 @@ func (h *pageHost) serveFrame(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(status)
 	w.Write(body)
+}
+
+func escapeFormBody(body []byte) []byte {
+	var escaped bytes.Buffer
+	for _, b := range body {
+		switch {
+		case b == '\\':
+			escaped.WriteString(`\\`)
+		case b < 0x20 || b >= 0x7f:
+			fmt.Fprintf(&escaped, `\x%02x`, b)
+		default:
+			escaped.WriteByte(b)
+		}
+	}
+	return bytes.ReplaceAll(escaped.Bytes(), []byte(`\x0d\x0a`), []byte("\r\n"))
 }
 
 // Use the ordinary console, in pieces shorter than its message limit.
