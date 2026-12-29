@@ -86,7 +86,8 @@
 	lazy(g, "streams", "ReadableStream ReadableStreamDefaultReader ReadableStreamBYOBReader ReadableStreamDefaultController " +
 		"ReadableByteStreamController ReadableStreamBYOBRequest WritableStream WritableStreamDefaultWriter WritableStreamDefaultController " +
 		"TransformStream TransformStreamDefaultController ByteLengthQueuingStrategy CountQueuingStrategy")
-	lazy(g, "blob", "Blob File FileReader ProgressEvent DataTransfer")
+	lazy(g, "blob", "Blob File FileReader ProgressEvent")
+	if (!worker) lazy(g, "blob", "DataTransfer DataTransferItem DataTransferItemList")
 	lazy(g, "blob", worker ? "FileReaderSync" : "FileList")
 	lazy(URL, "blob", "createObjectURL revokeObjectURL", true)
 	lazy(g, "formdata", "FormData")

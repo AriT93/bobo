@@ -75,11 +75,13 @@ func (f *form) entries(submitter *dom.Node, charset string) (out []formEntry) {
 				}
 			}
 		case typ == "file":
-			if s := stateOf(n); s != nil && len(s.files) > 0 {
-				for _, f := range s.files {
-					out = append(out, formEntry{name: js.USVString(name), file: f.value})
+			if control, ok := f.w.obj(n).(based); ok {
+				if files := control.base().selectedFiles(); len(files) > 0 {
+					for _, file := range files {
+						out = append(out, formEntry{name: js.USVString(name), file: file.value})
+					}
+					continue
 				}
-				continue
 			}
 			out = append(out, formEntry{name: js.USVString(name)})
 		case typ == "hidden" && lower(name) == "_charset_":

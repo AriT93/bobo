@@ -424,3 +424,41 @@ func TestDataTransferFilesCanBeAssignedToInput(t *testing.T) {
 		t.Fatalf("DataTransfer file assignment = %s, want 1|true|true|true|a.txt", got)
 	}
 }
+
+func TestDataTransferStoresStringsAndItems(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body>`, options_{}).settle()
+	got := p.eval(`let dt = new DataTransfer(); let initial = dt.types; dt.setData("TeXT", "hello"); dt.setData("URL", "# comment\nhttps://a.test/\nhttps://b.test/"); let types = dt.types; let first = dt.items[0]; let saved = ""; first.getAsString(value => saved = value); let sync = saved; dt.setData("text", "updated"); let sameTypes = dt.types === types; dt.items.add("extra", "application/x-test"); dt.dropEffect = "move"; dt.dropEffect = "invalid"; dt.effectAllowed = "copyMove"; dt.effectAllowed = "invalid"; JSON.stringify([dt.dropEffect, dt.effectAllowed, Object.isFrozen(types), initial.length, dt.getData("TEXT"), dt.getData("url"), first.kind, first.type, first.getAsFile(), sync, sameTypes, dt.types.join(","), dt.items.length, dt.items[2].getAsFile(), dt.items.files, dt.items.fileList, dt.items.itemFor])`)
+	if got != `["move","copyMove",true,0,"updated","https://a.test/","string","text/plain",null,"",true,"text/plain,text/uri-list,application/x-test",3,null,null,null,null]` {
+		t.Fatalf("DataTransfer string items = %s", got)
+	}
+	p.settle()
+	if got := p.eval(`saved`); got != "updated" {
+		t.Fatalf("getAsString callback value = %s, want updated", got)
+	}
+	for _, expr := range []string{
+		`(() => { try { new DataTransferItem() } catch (e) { return e.name } })()`,
+		`(() => { try { new DataTransferItemList() } catch (e) { return e.name } })()`,
+		`(() => { let dt = new DataTransfer(); dt.items.add("a", "text"); try { dt.items.add("b", "text/plain") } catch (e) { return e.name } })()`,
+	} {
+		want := "TypeError"
+		if strings.Contains(expr, "dt.items.add") {
+			want = "NotSupportedError"
+		}
+		if got := p.eval(expr); got != want {
+			t.Errorf("%s: got %s, want %s", expr, got, want)
+		}
+	}
+	if got := p.eval(`(() => { let dt = new DataTransfer(), file = new File([], "f"); let first = dt.items.add("x", "text/x"); let second = dt.items.add(file); let files = dt.files; dt.items.remove(0); let middle = [dt.items.length, dt.items[0] === second, files.length, files[0] === file, second.kind, second.getAsFile() === file, first.getAsFile()]; dt.items.clear(); return JSON.stringify([middle, dt.items.length, files.length, dt.types.length]) })()`); got != `[[1,true,1,true,"file",true,null],0,0,0]` {
+		t.Fatalf("DataTransfer item removal and clearing = %s", got)
+	}
+}
+
+func TestDataTransferFilesStayLiveWhenAssigned(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><form><input type="file" name="f"></form>`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"), dt = new DataTransfer(); input.files = dt.files; input.files = null; let file = new File(["new"], "later.txt"); dt.items.add(file); [input.files === dt.files, input.files.length, input.files[0] === file, new FormData(input.form).get("f") === file].join("|")`); got != "true|1|true|true" {
+		t.Fatalf("live DataTransfer file list = %s, want true|1|true|true", got)
+	}
+	if got := p.eval(`try { input.files = {}; "no error" } catch (e) { e.name }`); got != "TypeError" {
+		t.Fatalf("non-FileList assignment = %s, want TypeError", got)
+	}
+}

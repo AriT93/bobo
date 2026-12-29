@@ -48,6 +48,50 @@ func (n *node) Files() idl.Any {
 	return s.fileList
 }
 
+func (n *node) selectedFiles() []chosenFile {
+	s := stateOf(n.n)
+	if s == nil || s.fileList == nil {
+		if s == nil {
+			return nil
+		}
+		return s.files
+	}
+	list, err := bind.ToAny(nil)(&bind.Ctx{Realm: n.w.rl}, s.fileList)
+	if err != nil {
+		return s.files
+	}
+	array, err := n.w.call("blob", "listValues", list)
+	if err != nil {
+		return s.files
+	}
+	length, err := n.w.rl.Get(array, "length")
+	if err != nil {
+		return s.files
+	}
+	size, _ := length.Float()
+	files := make([]chosenFile, 0, int(size))
+	for i := range int(size) {
+		file, err := n.w.rl.Get(array, i)
+		if err != nil {
+			return s.files
+		}
+		name, err := n.w.rl.Get(file, "name")
+		if err != nil {
+			return s.files
+		}
+		filename, err := n.w.rl.ToString(name)
+		if err != nil {
+			return s.files
+		}
+		value, err := bind.Any(&bind.Ctx{Realm: n.w.rl}, file)
+		if err != nil {
+			return s.files
+		}
+		files = append(files, chosenFile{name: filename, value: value})
+	}
+	return files
+}
+
 // SetFiles assigns a FileList to a file input without firing user interaction
 // events. The script-visible File objects remain the selected file objects.
 func (n *node) SetFiles(value idl.Any) error {
@@ -55,7 +99,6 @@ func (n *node) SetFiles(value idl.Any) error {
 		return nil
 	}
 	if value == nil {
-		n.state().files, n.state().fileList = nil, nil
 		return nil
 	}
 	jsValue, err := bind.ToAny(nil)(&bind.Ctx{Realm: n.w.rl}, value)
