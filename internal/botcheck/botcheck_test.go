@@ -69,6 +69,16 @@ func TestHTTPRefusal(t *testing.T) {
 	}
 }
 
+func TestHTTPRefusalRecognizesDataDomeBootstrapWithoutFrame(t *testing.T) {
+	source := `<script>var dd={host:"geo.captcha-delivery.com"}</script><script src="https://ct.captcha-delivery.com/c.js"></script>`
+	if BlockedHTML("nytimes.com", nil, source) {
+		t.Fatal("BlockedHTML should continue requiring the full DataDome bootstrap")
+	}
+	if got := HTTPRefusal(403, "nytimes.com", nil, source); got != "the site refused bobo (HTTP 403, bot check)" {
+		t.Fatalf("HTTPRefusal() = %q", got)
+	}
+}
+
 func TestDataDomeRefusalAfterInterstitialTextIsRemoved(t *testing.T) {
 	const source = `<p id="cmsg">Please enable JS and disable any ad blocker</p><script>document.querySelector("#cmsg").remove()</script><script src="https://ct.captcha-delivery.com/c.js"></script><iframe src="https://geo.captcha-delivery.com/captcha/" title="DataDome CAPTCHA"></iframe>`
 	if got := HTTPRefusal(403, "nytimes.com", nil, source); got != "the site refused bobo (HTTP 403, bot check)" {

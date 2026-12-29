@@ -935,7 +935,7 @@ func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width in
 			lines = res.Plain
 		}
 		if reason := botcheck.HTTPRefusal(p.HTTPStatus, p.Title, lines, p.HTML); reason != "" {
-			blocked := botcheck.BlockedHTML(p.Title, lines, p.HTML)
+			blocked := strings.HasSuffix(reason, ", bot check)")
 			code := 4
 			if blocked {
 				code = 5
