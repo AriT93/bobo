@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/js"
 )
 
@@ -30,6 +31,13 @@ func (h *host) Fetch(ctx context.Context, r Request) (*Response, error) {
 	h.mu.Lock()
 	h.asks = append(h.asks, r)
 	h.mu.Unlock()
+	if strings.HasPrefix(r.URL, "data:") {
+		data, kind, err := fetch.ParseDataURL(r.URL, maxImageBytes)
+		if err != nil {
+			return nil, err
+		}
+		return &Response{URL: r.URL, ContentType: kind, Status: 200, Body: io.NopCloser(strings.NewReader(string(data)))}, nil
+	}
 	if c := h.wait[r.URL]; c != nil {
 		select {
 		case <-c:

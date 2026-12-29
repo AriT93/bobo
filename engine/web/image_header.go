@@ -11,6 +11,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/AriT93/bobo/engine/css/property"
 )
 
 const maxImageBytes = 4 << 20
@@ -231,9 +233,12 @@ func svgHeaderDimensions(b []byte) imageDimensions {
 	}
 	if vw > 0 && vh > 0 {
 		switch {
+		case haveW && w == 0 && !haveH:
+			w, h, haveH = 0, 0, true
+		case haveH && h == 0 && !haveW:
+			w, h, haveW = 0, 0, true
 		case haveW && w == 0 || haveH && h == 0:
-			// A zero SVG dimension remains zero when a viewBox supplies a ratio.
-			w, h, haveW, haveH = 0, 0, true, true
+			// CSS Images 3, §5.2: a zero natural dimension stays zero; the other explicit dimension is preserved.
 		case haveW && w > 0 && (!haveH || h == 0):
 			h, haveH = w*vh/vw, true
 		case haveH && h > 0 && (!haveW || w == 0):
@@ -276,12 +281,28 @@ func fitAspect(maxW, maxH, ratio float64) (float64, float64) {
 }
 
 func svgIntrinsicLength(s string) (float64, bool) {
-	s = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), "px"))
-	v, err := strconv.ParseFloat(s, 64)
-	if err != nil || v < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
-		return 0, false
+	s = strings.TrimSpace(s)
+	for i := len(s); i > 0; i-- {
+		v, err := strconv.ParseFloat(s[:i], 64)
+		if err != nil {
+			continue
+		}
+		unit := strings.ToLower(strings.TrimSpace(s[i:]))
+		if unit == "" {
+			unit = "px"
+		}
+		switch unit {
+		case "px", "cm", "mm", "q", "in", "pt", "pc":
+		default:
+			return 0, false
+		}
+		v, unit = property.Absolute(v, unit, &property.DefaultLengths)
+		if unit != "px" || v < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
+			return 0, false
+		}
+		return v, true
 	}
-	return v, true
+	return 0, false
 }
 
 func svgLength(s string) float64 {

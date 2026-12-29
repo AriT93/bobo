@@ -3,7 +3,6 @@ package wpt
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/layout"
 	"github.com/AriT93/bobo/engine/web"
@@ -350,22 +350,12 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 	if err != nil {
 		return nil, err
 	}
-	if data, ok := strings.CutPrefix(r.URL, "data:"); ok {
-		kind, text, _ := strings.Cut(data, ",")
-		if text, err = url.PathUnescape(text); err != nil {
-			return nil, errors.New("not a data URL for tests")
+	if strings.HasPrefix(r.URL, "data:") {
+		data, kind, err := fetch.ParseDataURL(r.URL, 8<<20)
+		if err != nil {
+			return nil, err
 		}
-		if m, ok := strings.CutSuffix(kind, ";base64"); ok {
-			if r.Destination != "image" {
-				return nil, errors.New("not a data URL for tests")
-			}
-			decoded, err := base64.StdEncoding.DecodeString(text)
-			if err != nil {
-				return nil, err
-			}
-			kind, text = m, string(decoded)
-		}
-		return &web.Response{URL: r.URL, Status: 200, ContentType: kind, Body: io.NopCloser(strings.NewReader(text))}, nil
+		return &web.Response{URL: r.URL, Status: 200, ContentType: kind, Body: io.NopCloser(bytes.NewReader(data))}, nil
 	}
 	if r.Destination == "script" && r.Mode == "no-cors" && u.Path == "/common/redirect.py" {
 		next, err := url.Parse(u.Query().Get("location"))

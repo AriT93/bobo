@@ -2,10 +2,7 @@ package web
 
 import (
 	"context"
-	"encoding/base64"
-	"errors"
 	"math"
-	"strings"
 	"time"
 
 	"github.com/AriT93/bobo/engine/css/sheet"
@@ -208,11 +205,7 @@ func (a *agent) startImages() {
 			var res *Response
 			var b []byte
 			var err error
-			if strings.HasPrefix(l.req.URL, "data:") {
-				res, b, err = imageDataURL(l.req.URL)
-			} else {
-				res, b, err = w.get(ctx, l.req, maxImageBytes)
-			}
+			res, b, err = w.get(ctx, l.req, maxImageBytes)
 			d := imageDimensions{}
 			if err == nil && res.Status != 0 {
 				d = imageHeaderDimensions(b, res.ContentType)
@@ -226,63 +219,6 @@ func (a *agent) startImages() {
 				return nil
 			})
 		}()
-	}
-}
-
-func imageDataURL(raw string) (*Response, []byte, error) {
-	meta, data, ok := strings.Cut(strings.TrimPrefix(raw, "data:"), ",")
-	if !ok || len(data) > maxImageBytes*2 {
-		return nil, nil, errors.New("invalid data image URL")
-	}
-	contentType := "text/plain;charset=US-ASCII"
-	base64Data := false
-	if meta != "" {
-		if strings.HasSuffix(strings.ToLower(meta), ";base64") {
-			base64Data = true
-			meta = meta[:len(meta)-len(";base64")]
-		}
-		if meta != "" {
-			contentType = meta
-		}
-	}
-	var body []byte
-	if base64Data {
-		decoded, err := base64.StdEncoding.DecodeString(data)
-		if err != nil || len(decoded) > maxImageBytes {
-			return nil, nil, errors.New("invalid data image URL")
-		}
-		body = decoded
-	} else {
-		body = make([]byte, 0, len(data))
-		for i := 0; i < len(data); i++ {
-			if data[i] == '%' && i+2 < len(data) {
-				if hi, ok1 := imageHexByte(data[i+1]); ok1 {
-					if lo, ok2 := imageHexByte(data[i+2]); ok2 {
-						body = append(body, hi<<4|lo)
-						i += 2
-						continue
-					}
-				}
-			}
-			body = append(body, data[i])
-		}
-		if len(body) > maxImageBytes {
-			return nil, nil, errors.New("invalid data image URL")
-		}
-	}
-	return &Response{Status: 200, ContentType: contentType}, body, nil
-}
-
-func imageHexByte(b byte) (byte, bool) {
-	switch {
-	case b >= '0' && b <= '9':
-		return b - '0', true
-	case b >= 'a' && b <= 'f':
-		return b - 'a' + 10, true
-	case b >= 'A' && b <= 'F':
-		return b - 'A' + 10, true
-	default:
-		return 0, false
 	}
 }
 
