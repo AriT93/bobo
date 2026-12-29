@@ -9,7 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Reflect ARIA element references on elements and custom element internals (#230)
+- Reflect ARIA element references on elements (#230)
 - Load lazy images within 1250 pixels of the viewport (#231)
 - Expose common SVG element interfaces, including SVG anchor links (#231)
 

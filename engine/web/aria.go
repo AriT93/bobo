@@ -33,12 +33,6 @@ func (n *node) ariaGet(name string, list bool) []*dom.Node {
 		return out
 	}
 	value, present := n.n.GetAttribute(attr)
-	if n.ariaInternals {
-		value, present = n.ariaInternalAttrs[attr]
-		if n.ariaInternalAttrs == nil {
-			present = false
-		}
-	}
 	if !present {
 		return nil
 	}
@@ -76,51 +70,14 @@ func (n *node) ariaSet(name string, values []*dom.Node) {
 	attr := ariaElementAttributes[name]
 	if values == nil {
 		delete(n.ariaExplicit, attr)
-		if n.ariaInternals {
-			delete(n.ariaInternalAttrs, attr)
-		} else {
-			n.n.RemoveAttribute(attr)
-		}
+		n.n.RemoveAttribute(attr)
 		return
 	}
 	if n.ariaExplicit == nil {
 		n.ariaExplicit = make(map[string][]*dom.Node)
 	}
-	if n.ariaInternals {
-		if n.ariaInternalAttrs == nil {
-			n.ariaInternalAttrs = make(map[string]string)
-		}
-		n.ariaInternalAttrs[attr] = ""
-	} else {
-		n.n.SetAttribute(attr, "")
-	}
+	n.n.SetAttribute(attr, "")
 	n.ariaExplicit[attr] = append([]*dom.Node(nil), values...)
-}
-
-type elementInternals struct{ node }
-
-func (e *elementInternals) IDLName() string { return "ElementInternals" }
-
-func (n *node) AttachInternals() (api.ElementInternals, error) {
-	if n.internals != nil {
-		return nil, notSupported("attachInternals() was already called")
-	}
-	if n.ce == nil || n.ce.def == nil {
-		return nil, notSupported("the element is not a custom element")
-	}
-	b := *n
-	b.ariaInternals = true
-	b.ariaExplicit = nil
-	b.ariaInternalAttrs = nil
-	e := &elementInternals{node: b}
-	n.internals = e
-	return e, nil
-}
-
-func (n *node) clearARIAExplicit(name string) {
-	if _, ok := n.ariaExplicit[name]; ok {
-		delete(n.ariaExplicit, name)
-	}
 }
 
 func (n *node) AriaActiveDescendantElement() api.Element {

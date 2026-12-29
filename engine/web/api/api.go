@@ -1002,30 +1002,8 @@ type HTMLElement interface {
 	// Style must return the same object each time.
 	Style() CSSStyleProperties
 	Click() error
-	AttachInternals() (ElementInternals, error)
 	Focus(options FocusOptions) error
 	Blur() error
-}
-
-// ElementInternals is an interface.
-type ElementInternals interface {
-	idl.Object
-	AriaActiveDescendantElement() Element
-	SetAriaActiveDescendantElement(value Element) error
-	AriaControlsElements() *[]Element
-	SetAriaControlsElements(value *[]Element) error
-	AriaDescribedByElements() *[]Element
-	SetAriaDescribedByElements(value *[]Element) error
-	AriaDetailsElements() *[]Element
-	SetAriaDetailsElements(value *[]Element) error
-	AriaErrorMessageElements() *[]Element
-	SetAriaErrorMessageElements(value *[]Element) error
-	AriaFlowToElements() *[]Element
-	SetAriaFlowToElements(value *[]Element) error
-	AriaLabelledByElements() *[]Element
-	SetAriaLabelledByElements(value *[]Element) error
-	AriaOwnsElements() *[]Element
-	SetAriaOwnsElements(value *[]Element) error
 }
 
 // HTMLUnknownElement is an interface.

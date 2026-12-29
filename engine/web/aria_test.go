@@ -2,7 +2,7 @@ package web
 
 import "testing"
 
-func TestARIAElementReferencesAndInternals(t *testing.T) {
+func TestARIAElementReferences(t *testing.T) {
 	runScript(t, nil, `
 const owner = document.createElement("div")
 const label = document.createElement("span")
@@ -16,15 +16,32 @@ eq(owner.ariaLabelledByElements[0], label)
 owner.setAttribute("aria-labelledby", "")
 eq(owner.ariaLabelledByElements.length, 0)
 
-let internals
-customElements.define("x-aria-ref-test", class extends HTMLElement {
-  constructor() { super(); internals = this.attachInternals() }
-})
-const custom = document.createElement("x-aria-ref-test")
-custom.append(label)
-internals.ariaControlsElements = [label]
-eq([internals.ariaControlsElements[0] === label, custom.hasAttribute("aria-controls")], [true, false])
-internals.ariaControlsElements = null
-eq(internals.ariaControlsElements, null)
+const target = document.createElement("div")
+const first = document.createElement("span")
+const second = document.createElement("span")
+second.id = "second"
+target.append(first, second)
+const reset = mutation => {
+  target.ariaLabelledByElements = [first]
+  mutation()
+  return target.ariaLabelledByElements
+}
+eq(reset(() => target.setAttribute("ARIA-LABELLEDBY", "second")), [second])
+eq(reset(() => target.setAttributeNS(null, "aria-labelledby", "second")), [second])
+eq(reset(() => target.setAttributeNS("urn:test", "aria-labelledby", "second")), [first])
+eq(reset(() => target.toggleAttribute("aria-labelledby")), null)
+eq(reset(() => {
+  const attr = document.createAttribute("aria-labelledby")
+  attr.value = "second"
+  target.setAttributeNode(attr)
+}), [second])
+eq(reset(() => { target.getAttributeNode("aria-labelledby").value = "second" }), [second])
+eq(reset(() => {
+  const attr = document.createAttribute("aria-labelledby")
+  attr.value = "second"
+  target.attributes.setNamedItem(attr)
+}), [second])
+eq(reset(() => target.removeAttributeNode(target.getAttributeNode("aria-labelledby"))), null)
+
 `)
 }

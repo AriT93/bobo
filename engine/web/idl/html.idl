@@ -73,18 +73,12 @@ partial interface mixin DocumentOrShadowRoot {
   undefined click();
   [CEReactions] attribute [LegacyNullToEmptyString] DOMString innerText;
   [CEReactions] attribute [LegacyNullToEmptyString] DOMString outerText;
-  [CEReactions] ElementInternals attachInternals();
   [CEReactions, Reflect] attribute DOMString accessKey;
   [CEReactions] attribute boolean draggable;
   [CEReactions] attribute boolean spellcheck;
   [CEReactions, ReflectSetter] attribute DOMString writingSuggestions;
   [CEReactions, ReflectSetter] attribute DOMString autocapitalize;
 };
-
-[Exposed=Window] interface ElementInternals {
-};
-
-ElementInternals includes ARIAMixin;
 
 HTMLElement includes GlobalEventHandlers;
 
