@@ -58,6 +58,19 @@ func TestFormAttributeOwnerRefresh(t *testing.T) {
 		let first=owners.join();
 		let before=document.createElement("div"); before.id="late"; document.body.insertBefore(before,f);
 		let duplicate=owners.join();
-		before.remove(); f.remove();
-		[first,duplicate,owners.join()].join("|")`, "form|form,null|form,null,form,null")
+		before.remove(); let svg=document.createElementNS("http://www.w3.org/2000/svg","g"); svg.id="late"; document.body.insertBefore(svg,f);
+		svg.remove(); f.remove();
+		[first,duplicate,owners.join()].join("|")`, "form|form,null|form,null,form,null,form,null")
+}
+
+func TestElementInternalsARIA(t *testing.T) {
+	check(t, options_{}, `<span id=label>Label</span><x-aria></x-aria>`, `
+		customElements.define("x-aria", class extends HTMLElement {
+			constructor(){ super(); this.i=this.attachInternals(); this.i.role="checkbox"; this.i.ariaLabel="Default label" }
+		});
+		let x=document.querySelector("x-aria"), label=document.querySelector("#label");
+		x.i.ariaLabelledByElements=[label];
+		[x.i.role,x.i.ariaLabel,x.getAttribute("role"),x.getAttribute("aria-label"),x.getAttribute("aria-labelledby"),x.i.ariaLabelledByElements[0]===label].join("|")`,
+		"checkbox|Default label||||true",
+		`document.querySelector("x-aria").i.ariaLabel=null; document.querySelector("x-aria").i.ariaLabel`, "null")
 }

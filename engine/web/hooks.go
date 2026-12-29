@@ -51,7 +51,7 @@ func (w *Window) hook(d *dom.Document) {
 }
 
 func (w *Window) watch(n *dom.Node) bool {
-	if n.NamespaceURI == dom.HTML && (n.Is(atom.Form) || n.HasAttributeNS("", "id")) {
+	if len(w.formAttrs) != 0 && (n.NamespaceURI == dom.HTML && n.Is(atom.Form) || n.HasAttributeNS("", "id")) {
 		return true
 	}
 	if w.page.opt.AllowHeavyResources && (n.Is(atom.Img) || n.Is(atom.Video)) {
@@ -69,6 +69,7 @@ func (w *Window) watch(n *dom.Node) bool {
 
 func (w *Window) connected(list []*dom.Node) {
 	parsing := w.parsing
+	refreshOwners := false
 	for _, n := range list {
 		w.hideNonce(n)
 		switch {
@@ -96,13 +97,17 @@ func (w *Window) connected(list []*dom.Node) {
 		} else {
 			w.tryUpgrade(n)
 		}
-		if n.Is(atom.Form) || n.HasAttributeNS("", "id") {
-			w.refreshFormAttributeOwners()
+		if len(w.formAttrs) != 0 && (n.Is(atom.Form) || n.HasAttributeNS("", "id")) {
+			refreshOwners = true
 		}
+	}
+	if refreshOwners {
+		w.refreshFormAttributeOwners()
 	}
 }
 
 func (w *Window) disconnected(list []*dom.Node) {
+	refreshOwners := false
 	for _, n := range list {
 		if w.sheets.owners[n] {
 			w.disownSheet(n)
@@ -116,9 +121,12 @@ func (w *Window) disconnected(list []*dom.Node) {
 				w.updateCustomForm(n)
 			}
 		}
-		if n.Is(atom.Form) || n.HasAttributeNS("", "id") {
-			w.refreshFormAttributeOwners()
+		if len(w.formAttrs) != 0 && (n.Is(atom.Form) || n.HasAttributeNS("", "id")) {
+			refreshOwners = true
 		}
+	}
+	if refreshOwners {
+		w.refreshFormAttributeOwners()
 	}
 }
 
@@ -162,7 +170,7 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 			}
 		}
 	}
-	if ns == "" && name == "id" {
+	if ns == "" && name == "id" && len(w.formAttrs) != 0 {
 		w.refreshFormAttributeOwners()
 	}
 	if ns != "" {
