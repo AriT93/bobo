@@ -282,27 +282,61 @@ func fitAspect(maxW, maxH, ratio float64) (float64, float64) {
 
 func svgIntrinsicLength(s string) (float64, bool) {
 	s = strings.TrimSpace(s)
-	for i := len(s); i > 0; i-- {
-		v, err := strconv.ParseFloat(s[:i], 64)
-		if err != nil {
-			continue
-		}
-		unit := strings.ToLower(strings.TrimSpace(s[i:]))
-		if unit == "" {
-			unit = "px"
-		}
-		switch unit {
-		case "px", "cm", "mm", "q", "in", "pt", "pc":
-		default:
-			return 0, false
-		}
-		v, unit = property.Absolute(v, unit, &property.DefaultLengths)
-		if unit != "px" || v < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
-			return 0, false
-		}
-		return v, true
+	if len(s) == 0 || len(s) > 64 {
+		return 0, false
 	}
-	return 0, false
+	i := 0
+	if s[i] == '+' || s[i] == '-' {
+		i++
+	}
+	startDigits := i
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	hasDigits := i > startDigits
+	if i < len(s) && s[i] == '.' {
+		i++
+		fractionStart := i
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+		}
+		hasDigits = hasDigits || i > fractionStart
+	}
+	if !hasDigits {
+		return 0, false
+	}
+	numberEnd := i
+	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
+		exponent := i + 1
+		if exponent < len(s) && (s[exponent] == '+' || s[exponent] == '-') {
+			exponent++
+		}
+		exponentDigits := exponent
+		for exponent < len(s) && s[exponent] >= '0' && s[exponent] <= '9' {
+			exponent++
+		}
+		if exponent > exponentDigits {
+			numberEnd = exponent
+		}
+	}
+	v, err := strconv.ParseFloat(s[:numberEnd], 64)
+	if err != nil {
+		return 0, false
+	}
+	unit := strings.ToLower(strings.TrimSpace(s[numberEnd:]))
+	if unit == "" {
+		unit = "px"
+	}
+	switch unit {
+	case "px", "cm", "mm", "q", "in", "pt", "pc":
+	default:
+		return 0, false
+	}
+	v, unit = property.Absolute(v, unit, &property.DefaultLengths)
+	if unit != "px" || v < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
+		return 0, false
+	}
+	return v, true
 }
 
 func svgLength(s string) float64 {

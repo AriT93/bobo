@@ -51,6 +51,17 @@ func TestImageHeader(t *testing.T) {
 			t.Fatal("accepted non-intrinsic SVG length", s)
 		}
 	}
+	for _, s := range []string{`1em`, `0x10`, `inf`, `nan`} {
+		if _, ok := svgIntrinsicLength(s); ok {
+			t.Fatal("accepted malformed or non-intrinsic SVG length", s)
+		}
+	}
+	if got, ok := svgIntrinsicLength(`1e2px`); !ok || got != 100 {
+		t.Fatal("exponent SVG length", got, ok)
+	}
+	if _, ok := svgIntrinsicLength(strings.Repeat("1", 1<<20)); ok {
+		t.Fatal("accepted oversized SVG length")
+	}
 	if x, y := imageHeader([]byte(`<svg width="99999999"/>`), "image/svg+xml"); x != 0 || y != 0 {
 		t.Fatal("accepted oversized SVG intrinsic dimension", x, y)
 	}
