@@ -49,13 +49,14 @@ type Intrinsic string
 // The built-in objects that Realm.Intrinsic gives, whatever a script did to the
 // globals.
 const (
-	ErrorPrototype         Intrinsic = "Error.prototype"
-	IteratorPrototype      Intrinsic = "Iterator.prototype"
-	AsyncIteratorPrototype Intrinsic = "AsyncIterator.prototype"
-	ArrayValues            Intrinsic = "Array.prototype.values"
-	ArrayKeys              Intrinsic = "Array.prototype.keys"
-	ArrayEntries           Intrinsic = "Array.prototype.entries"
-	ArrayForEach           Intrinsic = "Array.prototype.forEach"
+	ErrorPrototype          Intrinsic = "Error.prototype"
+	IteratorPrototype       Intrinsic = "Iterator.prototype"
+	IteratorHelperPrototype Intrinsic = "IteratorHelper.prototype"
+	AsyncIteratorPrototype  Intrinsic = "AsyncIterator.prototype"
+	ArrayValues             Intrinsic = "Array.prototype.values"
+	ArrayKeys               Intrinsic = "Array.prototype.keys"
+	ArrayEntries            Intrinsic = "Array.prototype.entries"
+	ArrayForEach            Intrinsic = "Array.prototype.forEach"
 )
 
 // Intrinsic returns a built-in object.

@@ -247,7 +247,13 @@ func erDispose(c *Call, _ bool) (Value, error) {
 		if rec.withArg {
 			args = append(args, refValue(rec.arg))
 		}
-		_, callErr := c.Realm.Call(refValue(rec.fn), refValue(rec.receiver), args...)
+		callErr := c.Realm.Runtime().Scope(func() error {
+			_, err := c.Realm.Call(refValue(rec.fn), refValue(rec.receiver), args...)
+			if err != nil {
+				erAccumulate(c.Realm, s, err)
+			}
+			return nil
+		})
 		releaseER(rec)
 		if callErr != nil {
 			erAccumulate(c.Realm, s, callErr)

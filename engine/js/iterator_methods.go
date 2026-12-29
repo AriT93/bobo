@@ -3,6 +3,7 @@ package js
 import (
 	"math"
 	"strings"
+	"unicode/utf8"
 )
 
 type directIterator struct {
@@ -53,7 +54,23 @@ func directOwned(rl *Realm, object Value, owner any, deferInvalid bool) (*direct
 	return &directIterator{object: objRef, next: nextRef}, nil
 }
 
-func (i *directIterator) step(rl *Realm) (Value, bool, error) {
+func (i *directIterator) visit(rl *Realm, use func(Value) error) (bool, error) {
+	var done bool
+	err := rl.Runtime().Scope(func() error {
+		if rl.Runtime().Interrupted() {
+			return ErrInterrupted
+		}
+		value, finished, err := i.stepInScope(rl)
+		done = finished
+		if err != nil || done {
+			return err
+		}
+		return use(value)
+	})
+	return done, err
+}
+
+func (i *directIterator) stepInScope(rl *Realm) (Value, bool, error) {
 	if i.done {
 		return Undefined, true, nil
 	}
@@ -160,7 +177,7 @@ func iteratorIncludes(c *Call) (Value, error) {
 		return Undefined, err
 	}
 	for range skipped {
-		_, done, e := it.step(c.Realm)
+		done, e := it.visit(c.Realm, func(Value) error { return nil })
 		if e != nil {
 			return Undefined, e
 		}
@@ -170,7 +187,7 @@ func iteratorIncludes(c *Call) (Value, error) {
 	}
 	if skipAll {
 		for {
-			_, done, e := it.step(c.Realm)
+			done, e := it.visit(c.Realm, func(Value) error { return nil })
 			if e != nil {
 				return Undefined, e
 			}
@@ -181,14 +198,18 @@ func iteratorIncludes(c *Call) (Value, error) {
 	}
 	target := c.Arg(0)
 	for {
-		value, done, e := it.step(c.Realm)
+		matched := false
+		done, e := it.visit(c.Realm, func(value Value) error {
+			matched = sameValueZero(c.Realm.Runtime(), value, target)
+			return nil
+		})
 		if e != nil {
 			return Undefined, e
 		}
 		if done {
 			return False, nil
 		}
-		if sameValueZero(c.Realm.Runtime(), value, target) {
+		if matched {
 			it.release()
 			return Bool(true), closeDirect(c.Realm, c.This(), nil)
 		}
@@ -216,32 +237,75 @@ func iteratorJoin(c *Call) (Value, error) {
 			return Undefined, closeDirect(c.Realm, c.This(), err)
 		}
 	}
+	if int64(len(sep)) > (c.Realm.r.opt.MemoryLimit-c.Realm.r.used())/4 {
+		return Undefined, closeDirect(c.Realm, c.This(), &Error{RangeError, "join separator exceeds the memory limit"})
+	}
 	it, err := direct(c.Realm, c.This())
 	if err != nil {
 		return Undefined, err
 	}
 	var b strings.Builder
 	first := true
+	var units int64
 	for {
-		value, done, e := it.step(c.Realm)
+		done, e := it.visit(c.Realm, func(value Value) error {
+			if !first {
+				if err := appendJoin(&b, sep, &units, c.Realm); err != nil {
+					return closeDirect(c.Realm, c.This(), err)
+				}
+			}
+			first = false
+			if !value.IsNullish() {
+				text, err := c.Realm.ToString(value)
+				if err != nil {
+					return closeDirect(c.Realm, c.This(), err)
+				}
+				if err = appendJoin(&b, text, &units, c.Realm); err != nil {
+					return closeDirect(c.Realm, c.This(), err)
+				}
+			}
+			return nil
+		})
 		if e != nil {
 			return Undefined, e
 		}
 		if done {
 			return c.Realm.NewString(b.String())
 		}
-		if !first {
-			b.WriteString(sep)
-		}
-		first = false
-		if !value.IsNullish() {
-			text, e := c.Realm.ToString(value)
-			if e != nil {
-				return Undefined, closeDirect(c.Realm, c.This(), e)
-			}
-			b.WriteString(text)
-		}
 	}
+}
+
+const maxJoinStringUnits = int64(1<<30 - 1)
+
+func appendJoin(b *strings.Builder, s string, units *int64, rl *Realm) error {
+	var added int64
+	for i := 0; i < len(s); {
+		if i+2 < len(s) && s[i] == 0xed && s[i+1]&0xe0 == 0xa0 {
+			i += 3 // ToString's encoded lone surrogate is one UTF-16 unit.
+			added++
+			continue
+		}
+		r, n := utf8.DecodeRuneInString(s[i:])
+		if r > 0xffff {
+			added += 2
+		} else {
+			added++
+		}
+		i += n
+	}
+	if *units+added > maxJoinStringUnits {
+		return &Error{RangeError, "joined string is too long"}
+	}
+	// The builder is outside the JavaScript heap. Charge room for its growth,
+	// the final JS string, and the conversion buffer against the heap budget.
+	newLen := int64(b.Len()) + int64(len(s))
+	available := rl.r.opt.MemoryLimit - rl.r.used()
+	if newLen > available/4 {
+		return &Error{RangeError, "joined string exceeds the memory limit"}
+	}
+	b.WriteString(s)
+	*units += added
+	return nil
 }
 
 type batchIterator struct {
@@ -259,7 +323,7 @@ var batchIteratorClass *Class
 func init() {
 	batchIteratorClass = &Class{
 		Name: "IteratorBatch",
-		Base: IteratorPrototype,
+		Base: IteratorHelperPrototype,
 		New:  func(*Call) (any, error) { return nil, TypeErrorf("Illegal constructor") },
 		Members: []*Member{
 			{Name: "next", Length: 0, Call: func(c *Call) (Value, error) {
@@ -299,9 +363,19 @@ func batchNext(c *Call, state *batchIterator) (Value, error) {
 	state.busy = true
 	defer func() { state.busy = false }()
 	if !state.window {
-		values := make([]Value, 0, state.size)
-		for len(values) < state.size {
-			v, done, err := state.underlying.step(c.Realm)
+		values, err := c.Realm.NewArray()
+		if err != nil {
+			return Undefined, err
+		}
+		count := 0
+		for count < state.size {
+			done, err := state.underlying.visit(c.Realm, func(v Value) error {
+				if err := c.Realm.Define(values, count, v, AllFlags); err != nil {
+					return err
+				}
+				count++
+				return nil
+			})
 			if err != nil {
 				state.done = true
 				return Undefined, err
@@ -310,19 +384,20 @@ func batchNext(c *Call, state *batchIterator) (Value, error) {
 				state.done = true
 				break
 			}
-			values = append(values, v)
 		}
-		if len(values) == 0 {
+		if count == 0 {
 			return iteratorResult(c.Realm, Undefined, true)
 		}
-		a, err := c.Realm.NewArray(values...)
-		if err != nil {
-			return Undefined, err
-		}
-		return iteratorResult(c.Realm, a, false)
+		return iteratorResult(c.Realm, values, false)
 	}
 	for len(state.buffer) < state.size && !state.done {
-		v, done, err := state.underlying.step(c.Realm)
+		done, err := state.underlying.visit(c.Realm, func(v Value) error {
+			ref, err := c.Realm.Runtime().NewRef(state, v)
+			if err == nil {
+				state.buffer = append(state.buffer, ref)
+			}
+			return err
+		})
 		if err != nil {
 			state.done = true
 			return Undefined, err
@@ -331,11 +406,6 @@ func batchNext(c *Call, state *batchIterator) (Value, error) {
 			state.done = true
 			break
 		}
-		ref, err := c.Realm.Runtime().NewRef(state, v)
-		if err != nil {
-			return Undefined, err
-		}
-		state.buffer = append(state.buffer, ref)
 	}
 	if len(state.buffer) == state.size {
 		values := batchValues(state.buffer)
@@ -395,6 +465,10 @@ func batchReturn(c *Call, state *batchIterator) (Value, error) {
 	}
 	if !state.done {
 		state.done = true
+		for _, ref := range state.buffer {
+			ref.Release()
+		}
+		state.buffer = nil
 		if obj, ok := state.underlying.object.Value(); ok {
 			err := closeDirect(c.Realm, obj, nil)
 			state.underlying.done = true
@@ -415,7 +489,24 @@ func batchIteratorObject(rl *Realm, state *batchIterator) (Value, error) {
 	if err != nil {
 		return Undefined, err
 	}
-	return rl.r.own(rl.r.dup(cell.value)), nil
+	value := rl.r.own(rl.r.dup(cell.value))
+	classProto, err := rl.Proto(batchIteratorClass)
+	if err != nil {
+		return Undefined, err
+	}
+	for _, name := range []string{"next", "return"} {
+		method, e := rl.Get(classProto, name)
+		if e != nil {
+			return Undefined, e
+		}
+		if e = rl.Define(value, name, method, Writable|Configurable); e != nil {
+			return Undefined, e
+		}
+	}
+	if err = rl.SetPrototype(value, rl.r.own(rl.r.dup(rl.intrinsics[IteratorHelperPrototype]))); err != nil {
+		return Undefined, err
+	}
+	return value, nil
 }
 
 func iteratorChunks(c *Call) (Value, error) { return iteratorBatch(c, false) }
@@ -468,6 +559,9 @@ func iteratorBatch(c *Call, window bool) (Value, error) {
 
 func installIteratorMethods(rl *Realm) error {
 	proto := rl.Intrinsic(IteratorPrototype)
+	if err := installBatchPrototype(rl); err != nil {
+		return err
+	}
 	for _, spec := range []struct {
 		name string
 		len  int
@@ -481,5 +575,36 @@ func installIteratorMethods(rl *Realm) error {
 			return err
 		}
 	}
+	return nil
+}
+
+func installBatchPrototype(rl *Realm) error {
+	iteratorProto := rl.Intrinsic(IteratorPrototype)
+	mapFn, err := rl.Get(iteratorProto, "map")
+	if err != nil {
+		return err
+	}
+	valuesFn := rl.Intrinsic(ArrayValues)
+	array, err := rl.NewArray()
+	if err != nil {
+		return err
+	}
+	iterator, err := rl.Call(valuesFn, array)
+	if err != nil {
+		return err
+	}
+	identity, err := rl.NewFunction("identity", 1, func(c *Call) (Value, error) { return c.Arg(0), nil })
+	if err != nil {
+		return err
+	}
+	helper, err := rl.Call(mapFn, iterator, identity)
+	if err != nil {
+		return err
+	}
+	prototype, err := rl.Prototype(helper)
+	if err != nil {
+		return err
+	}
+	rl.intrinsics[IteratorHelperPrototype] = rl.hold(rl.r.raw(prototype))
 	return nil
 }
