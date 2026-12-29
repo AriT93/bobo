@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/layout"
 )
@@ -332,6 +333,94 @@ func TestPointerClickCountAndHeldButtons(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, want := p.eval(`events.join("|")`), "pointermove:0:1:0.5|click:1:0:0|click:2:0:0|dblclick:2:0:undefined"; got != want {
+		t.Fatalf("events = %q, want %q", got, want)
+	}
+}
+
+func TestCommonInputAncestorDeepTree(t *testing.T) {
+	doc := dom.NewDocument()
+	root, err := doc.CreateElement("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.AppendChild(root); err != nil {
+		t.Fatal(err)
+	}
+	parent := root
+	for range 20000 {
+		child, err := doc.CreateElement("div")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := parent.AppendChild(child); err != nil {
+			t.Fatal(err)
+		}
+		parent = child
+	}
+	a, err := doc.CreateElement("i")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := doc.CreateElement("b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parent.AppendChild(a); err != nil {
+		t.Fatal(err)
+	}
+	if err := parent.AppendChild(b); err != nil {
+		t.Fatal(err)
+	}
+	if got := commonInputAncestor(a, b); got != parent {
+		t.Fatalf("common ancestor = %p, want %p", got, parent)
+	}
+}
+
+func TestPointerDoesNotClickDescendantsOfDisabledControls(t *testing.T) {
+	p := open(t, nil, `<button disabled style="position:absolute;left:10px;top:10px;width:50px;height:40px"><span id=a style="display:block;width:40px;height:30px"></span></button>
+<fieldset disabled style="position:absolute;left:100px;top:10px;width:70px;height:40px"><span id=b style="display:block;width:40px;height:30px"></span></fieldset>
+<script>window.clicks=0; document.addEventListener("click",()=>clicks++)</script>`, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
+	defer p.close()
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		for _, x := range []float64{20, 110} {
+			if err := p.Pointer(PointerInput{Action: PointerDown, X: x, Y: 20, Button: 0}); err != nil {
+				done <- err
+				return nil
+			}
+			if err := p.Pointer(PointerInput{Action: PointerUp, X: x, Y: 20, Button: 0}); err != nil {
+				done <- err
+				return nil
+			}
+		}
+		done <- nil
+		return nil
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := p.eval(`clicks`); got != "0" {
+		t.Fatalf("clicks = %s, want 0", got)
+	}
+}
+
+func TestPointerEnterAndLeaveFollowTreeOrder(t *testing.T) {
+	p := open(t, nil, `<div id=p style="position:absolute;left:10px;top:10px;width:100px;height:40px"><i id=a style="display:inline-block;width:40px;height:30px"></i><i id=b style="display:inline-block;width:40px;height:30px"></i></div>
+<script>window.events=[]; for(const id of ["p","a","b"]) for(const type of ["pointerenter","pointerleave"]) document.getElementById(id).addEventListener(type,e=>events.push(type+":"+id+":"+(e.relatedTarget?.id||"-")))</script>`, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
+	defer p.close()
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		if err := p.Pointer(PointerInput{Action: PointerMove, X: 20, Y: 20}); err != nil {
+			done <- err
+			return nil
+		}
+		done <- p.Pointer(PointerInput{Action: PointerMove, X: 60, Y: 20})
+		return nil
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.eval(`events.join("|")`), "pointerenter:p:-|pointerenter:a:-|pointerleave:a:b|pointerenter:b:a"; got != want {
 		t.Fatalf("events = %q, want %q", got, want)
 	}
 }

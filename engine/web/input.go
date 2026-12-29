@@ -47,14 +47,53 @@ func pointerBit(button int16) uint16 {
 }
 
 func commonInputAncestor(a, b *dom.Node) *dom.Node {
-	for x := a; x != nil; x = x.Parent {
-		for y := b; y != nil; y = y.Parent {
-			if x == y {
-				return x
+	depth := func(n *dom.Node) (d int) {
+		for ; n != nil; n = inputParent(n) {
+			d++
+		}
+		return d
+	}
+	da, db := depth(a), depth(b)
+	for da > db {
+		a, da = inputParent(a), da-1
+	}
+	for db > da {
+		b, db = inputParent(b), db-1
+	}
+	for a != b && a != nil && b != nil {
+		a, b = inputParent(a), inputParent(b)
+	}
+	if a == b {
+		return a
+	}
+	return nil
+}
+
+func inputParent(n *dom.Node) *dom.Node {
+	if n != nil && n.Parent != nil && n.Parent.Type == dom.ShadowRootNode {
+		return n.Parent.Host
+	}
+	if n != nil {
+		return n.Parent
+	}
+	return nil
+}
+
+func disabledInputTarget(target *dom.Node) bool {
+	for n := target; n != nil; n = inputParent(n) {
+		if n.Is(atom.Button) || n.Is(atom.Input) || n.Is(atom.Select) || n.Is(atom.Textarea) {
+			if disabled(n) {
+				return true
+			}
+		}
+		if n.Is(atom.Fieldset) && disabled(n) {
+			firstLegend := child(n, atom.Legend)
+			if firstLegend == nil || !containsInputNode(firstLegend, target) {
+				return true
 			}
 		}
 	}
-	return nil
+	return false
 }
 
 func containsInputNode(root, n *dom.Node) bool {
@@ -128,15 +167,25 @@ func (w *Window) pointer(i PointerInput) error {
 		}
 		if old != nil {
 			dispatch("pointerout", old, next, true, true, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
-			dispatch("pointerleave", old, next, true, false, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
 			dispatch("mouseout", old, next, false, true, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
-			dispatch("mouseleave", old, next, false, false, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
 		}
 		if next != nil {
 			dispatch("pointerover", next, old, true, true, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
-			dispatch("pointerenter", next, old, true, false, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
 			dispatch("mouseover", next, old, false, true, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
-			dispatch("mouseenter", next, old, false, false, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
+		}
+		common := commonInputAncestor(old, next)
+		for n := old; n != nil && n != common; n = inputParent(n) {
+			dispatch("pointerleave", n, next, true, false, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
+			dispatch("mouseleave", n, next, false, false, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
+		}
+		var entering []*dom.Node
+		for n := next; n != nil && n != common; n = inputParent(n) {
+			entering = append(entering, n)
+		}
+		for i := len(entering) - 1; i >= 0; i-- {
+			n := entering[i]
+			dispatch("pointerenter", n, old, true, false, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
+			dispatch("mouseenter", n, old, false, false, 0, -1, w.pointerButtons, pressure(w.pointerButtons))
 		}
 		w.pointerTarget = next
 	}
@@ -172,12 +221,12 @@ func (w *Window) pointer(i PointerInput) error {
 		}
 		if w.pointerDown != nil && w.pointerButton == i.Button && w.pointerDown.Connected() && target != nil && target.Connected() {
 			clickTarget := commonInputAncestor(w.pointerDown, target)
-			if clickTarget != nil && i.Button == 0 && !disabled(clickTarget) {
+			if clickTarget != nil && i.Button == 0 && !disabledInputTarget(clickTarget) {
 				dispatch("click", clickTarget, nil, true, true, int32(clickCount), 0, w.pointerButtons, 0)
 				if clickCount == 2 {
 					dispatch("dblclick", clickTarget, nil, false, true, 2, 0, w.pointerButtons, 0)
 				}
-			} else if clickTarget != nil && i.Button != 0 && !disabled(clickTarget) {
+			} else if clickTarget != nil && i.Button != 0 && !disabledInputTarget(clickTarget) {
 				dispatch("auxclick", clickTarget, nil, true, true, int32(clickCount), i.Button, w.pointerButtons, 0)
 				if i.Button == 2 {
 					dispatch("contextmenu", clickTarget, nil, false, true, int32(clickCount), i.Button, w.pointerButtons, 0)
@@ -199,7 +248,7 @@ func absFloat(n float64) float64 {
 }
 
 func (w *Window) focusClickTarget(target *dom.Node) {
-	for n := target; n != nil; n = n.Parent {
+	for n := target; n != nil; n = inputParent(n) {
 		if o, ok := w.obj(n).(based); ok && o.base().focusable() {
 			w.focus(n)
 			return
