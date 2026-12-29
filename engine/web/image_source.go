@@ -14,8 +14,10 @@ import (
 const space = " \t\n\r\f"
 
 type candidate struct {
-	src     string
-	density float64
+	src      string
+	density  float64
+	width    uint64
+	hasWidth bool
 }
 
 func imageType(s string) bool {
@@ -46,7 +48,7 @@ func selectImage(n *dom.Node, env sheet.Environment) candidate {
 }
 
 func selectSource(n *dom.Node, env sheet.Environment, sizes string, img *dom.Node) candidate {
-	set := getAttr(n, "srcset")
+	candidates := parseSrcset(getAttr(n, "srcset"))
 	var best candidate
 	var widths, one bool
 	var slot float64
@@ -55,51 +57,195 @@ func selectSource(n *dom.Node, env sheet.Environment, sizes string, img *dom.Nod
 			best = c
 		}
 	}
-	for set != "" {
-		set = strings.TrimLeft(set, space+",")
-		i := strings.IndexAny(set, space)
-		if i < 0 {
-			i = len(set)
-		}
-		src := set[:i]
-		set = set[i:]
-		desc := ""
-		if strings.HasSuffix(src, ",") {
-			src = strings.TrimRight(src, ",")
-		} else {
-			desc, set, _ = strings.Cut(set, ",")
-			desc = strings.Trim(desc, space)
-		}
-		if src == "" {
-			continue
-		}
-		density := 1.0
-		if v, ok := strings.CutSuffix(desc, "w"); ok {
-			width, err := strconv.ParseUint(v, 10, 32)
-			if err != nil || width == 0 {
-				continue
-			}
+	for _, c := range candidates {
+		density := c.density
+		if c.hasWidth {
 			if !widths {
 				slot = sourceSize(sizes, env, img)
 			}
 			widths = true
-			density = float64(width) / max(slot, 0.01)
-		} else if v, ok := strings.CutSuffix(desc, "x"); ok {
-			x, err := strconv.ParseFloat(v, 64)
-			if err != nil || x <= 0 || math.IsInf(x, 0) || math.IsNaN(x) {
-				continue
+			if slot == 0 {
+				density = math.Inf(1)
+			} else {
+				density = float64(c.width) / slot
 			}
-			density = x
-		} else if desc != "" {
-			continue
 		}
 		one = one || density == 1
-		choose(candidate{src, density})
+		c.density = density
+		choose(c)
 	}
 	if src := getAttr(n, "src"); n.Is(atom.Img) && src != "" && !widths && !one {
-		choose(candidate{src, 1})
+		choose(candidate{src: src, density: 1})
 	}
 	return best
+}
+
+// parseSrcset follows the URL and descriptor tokenization used by the HTML
+// image candidate parser. Commas in URLs stay in the URL token (notably for
+// data URLs); descriptor commas split candidates only outside parentheses.
+func parseSrcset(input string) []candidate {
+	var out []candidate
+	for pos := 0; pos < len(input); {
+		for pos < len(input) && (isSpace(input[pos]) || input[pos] == ',') {
+			pos++
+		}
+		if pos == len(input) {
+			break
+		}
+		start := pos
+		for pos < len(input) && !isSpace(input[pos]) {
+			pos++
+		}
+		url := input[start:pos]
+		if strings.HasSuffix(url, ",") {
+			url = strings.TrimRight(url, ",")
+			if url != "" {
+				out = append(out, candidate{src: url, density: 1})
+			}
+			continue
+		}
+		if url == "" {
+			continue
+		}
+		var descriptors []string
+		var current strings.Builder
+		state := byte(0) // descriptor, parens, or after descriptor
+		for pos < len(input) {
+			ch := input[pos]
+			switch state {
+			case 0:
+				switch {
+				case isSpace(ch):
+					if current.Len() != 0 {
+						descriptors = append(descriptors, current.String())
+						current.Reset()
+					}
+					state = 2
+				case ch == ',':
+					if current.Len() != 0 {
+						descriptors = append(descriptors, current.String())
+					}
+					pos++
+					goto candidateDone
+				case ch == '(':
+					current.WriteByte(ch)
+					state = 1
+				default:
+					current.WriteByte(ch)
+				}
+			case 1:
+				current.WriteByte(ch)
+				if ch == ')' {
+					state = 0
+				}
+			case 2:
+				if !isSpace(ch) {
+					state = 0
+					continue
+				}
+			}
+			pos++
+		}
+		if current.Len() != 0 {
+			descriptors = append(descriptors, current.String())
+		}
+	candidateDone:
+		if c, ok := parseSrcsetCandidate(url, descriptors); ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func isSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' }
+
+func parseSrcsetCandidate(url string, descriptors []string) (candidate, bool) {
+	c := candidate{src: url, density: 1}
+	var hasDensity, hasHeight bool
+	for _, descriptor := range descriptors {
+		if v, ok := strings.CutSuffix(descriptor, "w"); ok {
+			if c.hasWidth || hasDensity || v == "" || strings.Trim(v, "0123456789") != "" {
+				return candidate{}, false
+			}
+			width, err := strconv.ParseUint(v, 10, 64)
+			if err != nil || width == 0 {
+				return candidate{}, false
+			}
+			c.width, c.hasWidth = width, true
+		} else if v, ok := strings.CutSuffix(descriptor, "h"); ok {
+			if hasHeight || hasDensity || v == "" || strings.Trim(v, "0123456789") != "" {
+				return candidate{}, false
+			}
+			height, err := strconv.ParseUint(v, 10, 64)
+			if err != nil || height == 0 {
+				return candidate{}, false
+			}
+			hasHeight = true
+		} else if v, ok := strings.CutSuffix(descriptor, "x"); ok {
+			if hasDensity || c.hasWidth || hasHeight {
+				return candidate{}, false
+			}
+			density, ok := parseSrcsetDensity(v)
+			if !ok {
+				return candidate{}, false
+			}
+			c.density, hasDensity = density, true
+		} else {
+			return candidate{}, false
+		}
+	}
+	if hasHeight && !c.hasWidth {
+		return candidate{}, false
+	}
+	return c, true
+}
+
+func parseSrcsetDensity(s string) (float64, bool) {
+	if s == "" {
+		return 0, false
+	}
+	i := 0
+	if s[0] == '-' {
+		i++
+	}
+	digits := 0
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+		digits++
+	}
+	if i < len(s) && s[i] == '.' {
+		i++
+		fraction := 0
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+			fraction++
+		}
+		if fraction == 0 {
+			return 0, false
+		}
+		digits += fraction
+	}
+	if digits == 0 {
+		return 0, false
+	}
+	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
+		i++
+		if i < len(s) && (s[i] == '+' || s[i] == '-') {
+			i++
+		}
+		start := i
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+		}
+		if i == start {
+			return 0, false
+		}
+	}
+	if i != len(s) {
+		return 0, false
+	}
+	d, err := strconv.ParseFloat(s, 64)
+	return d, err == nil && !math.IsInf(d, 0) && !math.IsNaN(d) && d >= 0
 }
 
 func sourceSize(s string, env sheet.Environment, img *dom.Node) float64 {

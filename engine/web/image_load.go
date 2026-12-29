@@ -51,6 +51,14 @@ func (w *Window) updateImage(n *node) {
 		s.lazy = map[*node]*imageLoad{}
 		s.responsive = map[*dom.Node]bool{}
 	}
+	if n.image != nil && n.image.done && !n.image.broken && n.image.url != "" {
+		c := selectImage(n.n, w.view().Environment())
+		if c.src != "" {
+			if u, err := w.resolve(n.n.Document(), c.src); err == nil && u.Href() == n.image.url {
+				return
+			}
+		}
+	}
 	if old := s.pending[n]; old != nil {
 		if old.req.URL == "" && old.im.pending {
 			// Keep one selection job for synchronous mutations.

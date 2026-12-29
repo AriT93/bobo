@@ -25,7 +25,7 @@ func (w *Window) hook(d *dom.Document) {
 			if w.page.opt.AllowHeavyResources && n.Is(atom.Picture) {
 				w.pictureChanged(n)
 			}
-			if !w.parsing {
+			if n.Is(atom.Script) && !w.parsing {
 				w.prepare(n, nil)
 			}
 		},
