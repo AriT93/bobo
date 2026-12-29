@@ -88,3 +88,20 @@ func TestFetchAPIFileRunsInOneSuite(t *testing.T) {
 		t.Fatal("HTTP window cases must run with the broker")
 	}
 }
+
+func TestFrameLimitHonorsLongWPTTimeout(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "fetch", "api", "keepalive.any.js")
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("// META: timeout=long\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := frameLimit(dir, "fetch/api/keepalive.any.js"); got != 4*time.Minute {
+		t.Fatalf("long WPT timeout = %s", got)
+	}
+	if got := frameLimit(dir, "fetch/api/ordinary.any.js"); got != 30*time.Second {
+		t.Fatalf("default WPT timeout = %s", got)
+	}
+}

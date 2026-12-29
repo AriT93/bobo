@@ -280,8 +280,16 @@ const frameReporter = `if (window === top && !window.opener) {
 }`
 
 func (h *pageHost) frameFile(parent context.Context, file string) []conformance.Case {
-	text, log, err := h.frameResult(parent, file, 30*time.Second)
+	text, log, err := h.frameResult(parent, file, frameLimit(h.dir, file))
 	return reportCases(file, text, err, log)
+}
+
+func frameLimit(dir, file string) time.Duration {
+	src, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
+	if err == nil && slices.Contains(meta(src, "timeout"), "long") {
+		return 4 * time.Minute
+	}
+	return 30 * time.Second
 }
 
 func (h *pageHost) frameResult(parent context.Context, file string, limit time.Duration) (string, []string, error) {
