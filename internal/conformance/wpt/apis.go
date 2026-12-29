@@ -26,6 +26,8 @@ type answer struct {
 	text   string
 	header map[string][]string // with names in lower case
 	body   []byte
+	parts  int           // of the body, sent one by one over a connection, or 0
+	gap    time.Duration // after each part
 }
 
 func (a *answer) set(name, value string) {
@@ -261,7 +263,10 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 		if !q.Has("notype") {
 			a.set("content-type", "text/plain")
 		}
-		a.body = bytes.Repeat([]byte("TEST_TRICKLE\n"), min(max(count, 0), 1000))
+		a.parts = min(max(count, 0), 1000)
+		a.body = bytes.Repeat([]byte("TEST_TRICKLE\n"), a.parts)
+		ms, _ := strconv.Atoi(q.Get("ms"))
+		a.gap = time.Duration(min(max(ms, 0), 500)) * time.Millisecond
 	case "message.py":
 		pause("sleep")
 		a.set("content-type", orElse(q.Get("mime"), "text/event-stream"))

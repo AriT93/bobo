@@ -69,8 +69,6 @@ fetch/api/basic/split-byte-order-mark.any.js: text() decodes a UTF-8 sequence sp
 fetch/api/basic/split-byte-order-mark.any.js: text() does not strip a UTF-8 byte order mark in a later chunk
 fetch/api/basic/split-byte-order-mark.any.js: text() does not use a UTF-16LE byte order mark split across chunks
 fetch/api/basic/split-byte-order-mark.any.js: text() strips a UTF-8 byte order mark split across chunks
-fetch/api/basic/stream-response.any.js: Stream response's body when content-type is not present
-fetch/api/basic/stream-response.any.js: Stream response's body when content-type is present
 fetch/api/basic/text-utf8.any.js: UTF-16BE with BOM decoded as UTF-8 with Request.text()
 fetch/api/basic/text-utf8.any.js: UTF-16BE with BOM decoded as UTF-8 with Response.text()
 fetch/api/basic/text-utf8.any.js: UTF-16BE with BOM decoded as UTF-8 with fetched data (UTF-16 charset)
