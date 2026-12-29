@@ -312,12 +312,10 @@ func controlValue(n *dom.Node) string {
 		case "hidden", "submit", "image", "reset", "button":
 			return v
 		case "checkbox", "radio":
-			if s == nil || !s.dirty {
-				if !ok {
-					return "on"
-				}
-				return v
+			if !ok {
+				return "on"
 			}
+			return v
 		case "file":
 			if s != nil && len(s.files) > 0 {
 				return `C:\fakepath\` + s.files[0].name

@@ -44,6 +44,7 @@ func TestFormsFrameOwnership(t *testing.T) {
 		{"urlencoded iframe submission goes to broker", "html/semantics/forms/form-submission-0/urlencoded2.window.js", "// META: script=enctypes-helper.js\nformSubmissionTemplate(\"application/x-www-form-urlencoded\")", true},
 		{"multipart iframe submission goes to broker", "html/semantics/forms/form-submission-0/multipart-formdata.window.js", "// META: script=enctypes-helper.js\nformSubmissionTemplate(\"multipart/form-data\")", true},
 		{"text plain iframe submission goes to broker", "html/semantics/forms/form-submission-0/text-plain.window.js", "// META: script=enctypes-helper.js\nformSubmissionTemplate(\"text/plain\")", true},
+		{"double requestSubmit observes iframe navigation in broker", "html/semantics/forms/form-submission-0/form-double-submit-requestsubmit.html", "<script src=\"./resources/targetted-form.js\"></script> form.requestSubmit()", true},
 		{"ordinary form page stays in pages", "html/semantics/forms/form-submission-0/action-encoding.html", "formSubmissionTemplate()", false},
 		{"different helper stays in pages", "html/semantics/forms/form-submission-0/other.window.js", "// META: script=other.js\nformSubmissionTemplate()", false},
 	}
