@@ -31,7 +31,7 @@ import (
 var frameDirs = []string{
 	"html/browsers/windows", "html/browsers/origin", "html/browsers/sandboxing",
 	"html/semantics/embedded-content/the-iframe-element", "webmessaging", "IndexedDB", "dom",
-	"html/semantics/forms",
+	"html/semantics/forms", "custom-elements",
 }
 
 var frameUse = regexp.MustCompile(`(?i)iframe|cross.realm|window\.open|contentWindow|contentDocument|<frame\b`)
@@ -62,7 +62,7 @@ func frameFiles(dir, suite string, f conformance.Filter) ([]string, error) {
 	}
 	var selected []string
 	for _, file := range files {
-		if strings.Contains(file, ".https.") || strings.Contains(file, ".h2.") ||
+		if strings.Contains(file, ".tentative.") || strings.Contains(file, ".https.") || strings.Contains(file, ".h2.") ||
 			(suite != "dom" && slices.ContainsFunc(slowFrames, func(part string) bool { return strings.Contains(file, part) })) ||
 			strings.Contains(file, "-crash.") {
 			continue
@@ -81,6 +81,9 @@ func frameFiles(dir, suite string, f conformance.Filter) ([]string, error) {
 			continue
 		}
 		if suite == "html/semantics/forms" && !formsFileUsesFrames(file, src) {
+			continue
+		}
+		if suite == "custom-elements" && !customElementsFileUsesFrames(src) {
 			continue
 		}
 		if (suite == "IndexedDB" || suite == "webmessaging") && !frameUse.Match(src) {

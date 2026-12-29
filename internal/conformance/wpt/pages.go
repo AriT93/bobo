@@ -47,8 +47,7 @@ var PageSuites = []PageSuite{
 	{dir: "dom/abort"}, {dir: "dom/collections"}, {dir: "dom/events", slow: true}, {dir: "dom/lists"}, {dir: "dom/nodes"},
 	{dir: "dom/ranges"}, {dir: "dom/traversal"}, {dir: "html/dom", slow: true}, {dir: "html/syntax"},
 	{dir: "html/semantics/scripting-1", slow: true}, {dir: imageSuite, slow: true},
-	{dir: "custom-elements/form-associated", slow: true}, {dir: "custom-elements/state", slow: true},
-	{dir: "custom-elements/HTMLElement-attachInternals.html"}, {dir: "custom-elements/element-internals-shadowroot.html"},
+	{dir: "custom-elements", slow: true},
 	{dir: "fetch/api", api: true}, {dir: "xhr", slow: true, api: true}, {dir: "FileAPI", api: true}, {dir: "encoding", slow: true, api: true},
 	{dir: "html/webappapis/structured-clone", api: true}, {dir: "webmessaging", slow: true, api: true},
 	{dir: "WebCryptoAPI", slow: true, api: true}, {dir: "html/semantics/forms", slow: true, api: true}, {dir: "websockets", slow: true, api: true},
@@ -109,7 +108,7 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 	if err != nil {
 		return conformance.Report{}, err
 	}
-	if strings.HasPrefix(suite, "dom/") || suite == "html/semantics/forms" {
+	if strings.HasPrefix(suite, "dom/") || suite == "html/semantics/forms" || suite == "custom-elements" {
 		kept := files[:0]
 		for _, file := range files {
 			src, err := os.ReadFile(filepath.Join(from, filepath.FromSlash(file)))
@@ -119,6 +118,9 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 			usesFrames := suite == "html/semantics/forms" && formsFileUsesFrames(file, src)
 			if strings.HasPrefix(suite, "dom/") {
 				usesFrames = domFileUsesFrames(file, src)
+			}
+			if suite == "custom-elements" {
+				usesFrames = customElementsFileUsesFrames(src)
 			}
 			if !usesFrames {
 				kept = append(kept, file)
@@ -152,6 +154,8 @@ func skipPage(file string) bool {
 	return false
 }
 
+func customElementsFileUsesFrames(src []byte) bool { return frameUse.Match(src) }
+
 func pageFiles(dir, suite string, f conformance.Filter) (files []string, err error) {
 	err = fs.WalkDir(os.DirFS(dir), suite, func(file string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !f.Path(file) || strings.Contains(file, "-manual.") {
@@ -162,6 +166,9 @@ func pageFiles(dir, suite string, f conformance.Filter) (files []string, err err
 		// The legacy multi-byte tests of encoding need frames and make 700,000
 		// subtests. The others are of algorithms that are still drafts.
 		if skipPage(file) {
+			return nil
+		}
+		if suite == "custom-elements" && strings.Contains(file, ".tentative.") {
 			return nil
 		}
 		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
