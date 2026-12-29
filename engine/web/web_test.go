@@ -868,6 +868,20 @@ func TestClonedTextControlStartsCollapsedAndQueuesSelect(t *testing.T) {
 	}
 }
 
+func TestInputTypeChangePreservesDirtyValueAndResetsSelection(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input type="text"><input type="email">`, options_{}).settle()
+	if got := p.eval(`let hidden = document.querySelector("input"); hidden.value = "  foobar  "; hidden.type = "hidden"; let text = document.querySelectorAll("input")[1]; text.value = "foobar"; text.type = "text"; [hidden.value, text.selectionStart].join("|")`); got != "  foobar  |0" {
+		t.Fatalf("type-change value and selection = %q, want %q", got, "  foobar  |0")
+	}
+}
+
+func TestValueMissingRemainsTrueWhenValidationIsBarred(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input id="text" required readonly><input id="check" type="checkbox" required disabled>`, options_{}).settle()
+	if got := p.eval(`let dynamic = document.createElement("input"); dynamic.required = true; dynamic.readOnly = true; document.body.append(dynamic); [text.validity.valueMissing,check.validity.valueMissing,dynamic.validity.valueMissing].join("|")`); got != "true|true|true" {
+		t.Fatalf("barred valueMissing = %s, want true|true|true", got)
+	}
+}
+
 func TestSetRangeTextReplacesAndSelectsRange(t *testing.T) {
 	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
 	if got := p.eval(`let input = document.querySelector("input"); input.setRangeText("X", 1, 3, "select"); input.value + "|" + input.selectionStart + "|" + input.selectionEnd`); got != "aXd|1|2" {

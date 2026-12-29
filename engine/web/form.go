@@ -250,12 +250,13 @@ func controlValue(n *dom.Node) string {
 		v, ok := n.GetAttributeNS("", "value")
 		switch inputType(n) {
 		case "hidden", "submit", "image", "reset", "button":
-			return v
 		case "checkbox", "radio":
-			if !ok {
-				return "on"
+			if s == nil || !s.dirty || s.value == "" {
+				if !ok {
+					return "on"
+				}
+				return v
 			}
-			return v
 		case "file":
 			if s != nil && len(s.files) > 0 {
 				return `C:\fakepath\` + s.files[0].name
@@ -417,11 +418,15 @@ func (n *node) SetMinLength(v int32) error { return n.setLimit("minlength", v) }
 // Selections in text controls.
 
 func (n *node) selectable() bool {
-	switch inputType(n.n) {
+	return n.n.Is(atom.Textarea) || n.n.Is(atom.Input) && selectableInputType(inputType(n.n))
+}
+
+func selectableInputType(kind string) bool {
+	switch kind {
 	case "text", "search", "url", "tel", "password":
 		return true
 	}
-	return n.n.Is(atom.Textarea)
+	return false
 }
 
 func (n *node) selection() (start, end uint32, direction string) {

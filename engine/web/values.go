@@ -387,7 +387,7 @@ func (n *node) flaws() (f flaws) {
 	if !input && !n.n.Is(atom.Textarea) && !n.n.Is(atom.Select) {
 		return f
 	}
-	required := n.has("required") && !disabled(n.n)
+	required := n.has("required")
 	kind := ""
 	if input {
 		kind = inputType(n.n)
@@ -418,7 +418,7 @@ func (n *node) flaws() (f flaws) {
 		}
 	}
 	v := controlValue(n.n)
-	if required && v == "" && (n.n.Is(atom.Select) || !n.has("readonly")) {
+	if required && v == "" {
 		f |= valueMissing
 	}
 	if !input || v == "" {

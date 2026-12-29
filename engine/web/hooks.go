@@ -2,6 +2,7 @@ package web
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/AriT93/bobo/engine/csp"
@@ -147,6 +148,18 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 		return
 	}
 	switch {
+	case n.Is(atom.Input) && name == "type":
+		oldType := "text"
+		if old != nil {
+			oldType = lower(*old)
+			if !slices.Contains(inputTypes, oldType) {
+				oldType = "text"
+			}
+		}
+		if !selectableInputType(oldType) && w.controlNode(n).selectable() {
+			s := w.controlNode(n).state()
+			s.start, s.end, s.direction = 0, 0, ""
+		}
 	case name == "nonce":
 		n.Nonce = nil
 	case name == "open" && n.Is(atom.Details) && (old == nil) != (value == nil):
