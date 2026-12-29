@@ -67,3 +67,24 @@ func TestFrames(t *testing.T) {
 	}
 	t.Fatal("missing webmessaging report")
 }
+
+func TestFetchAPIFileRunsInOneSuite(t *testing.T) {
+	files := []string{
+		"fetch/api/basic.any.js",
+		"fetch/api/cors/preflight.https.any.js",
+		"fetch/api/request.h2.window.js",
+		"fetch/api/response.html",
+	}
+	for _, file := range files {
+		page, broker := fetchPageFile(file), fetchBrokerFile(file)
+		if page == broker {
+			t.Errorf("%s selected by page=%t broker=%t; want exactly one suite", file, page, broker)
+		}
+	}
+	if !fetchPageFile(files[1]) || !fetchPageFile(files[2]) || fetchBrokerFile(files[1]) || fetchBrokerFile(files[2]) {
+		t.Fatal("HTTPS and HTTP/2 cases must stay in the page suite")
+	}
+	if !fetchBrokerFile(files[0]) || !fetchBrokerFile(files[3]) || fetchPageFile(files[0]) || fetchPageFile(files[3]) {
+		t.Fatal("HTTP window cases must run with the broker")
+	}
+}

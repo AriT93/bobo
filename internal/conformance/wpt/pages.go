@@ -107,6 +107,9 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 	if err != nil {
 		return conformance.Report{}, err
 	}
+	if suite == "fetch/api" {
+		files = slices.DeleteFunc(files, func(file string) bool { return !fetchPageFile(file) })
+	}
 	results := make([][]conformance.Case, len(files))
 	var wg sync.WaitGroup
 	room := make(chan struct{}, max(runtime.GOMAXPROCS(0)*3/4, 1))
@@ -122,6 +125,12 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 	r.Cases = slices.Concat(results...)
 	return r, nil
 }
+
+func fetchPageFile(file string) bool {
+	return strings.Contains(file, ".https.") || strings.Contains(file, ".h2.")
+}
+
+func fetchBrokerFile(file string) bool { return !fetchPageFile(file) }
 
 func skipPage(file string) bool {
 	for _, part := range []string{"getter-tampered", "/resources/", "/support/", "/crashtests/", "/tools/",
