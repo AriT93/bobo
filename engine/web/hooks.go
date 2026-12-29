@@ -128,8 +128,14 @@ func (w *Window) moved(list []*dom.Node) {
 }
 
 func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
-	if b, ok := n.Wrapper.(based); ok && b.base().ce != nil {
-		w.attributeChanged(b.base(), name, ns, old, value)
+	if b, ok := n.Wrapper.(based); ok {
+		base := b.base()
+		if ns == "" {
+			delete(base.ariaExplicit, name)
+		}
+		if base.ce != nil {
+			w.attributeChanged(base, name, ns, old, value)
+		}
 	}
 	if ns != "" {
 		return

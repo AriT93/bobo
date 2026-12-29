@@ -26,7 +26,7 @@
   {
     "suite": "wpt-IndexedDB-workers/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 1067,
+    "passed": 1161,
     "total": 1403
   },
   {
@@ -38,20 +38,20 @@
   {
     "suite": "wpt-IndexedDB/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 1179,
+    "passed": 1273,
     "total": 1626
   },
   {
     "suite": "wpt-WebCryptoAPI-workers/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 13658,
-    "total": 15912
+    "passed": 23775,
+    "total": 24577
   },
   {
     "suite": "wpt-WebCryptoAPI/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 21220,
-    "total": 24566
+    "passed": 23784,
+    "total": 24599
   },
   {
     "suite": "wpt-acid3/engine-broker",
@@ -146,8 +146,8 @@
   {
     "suite": "wpt-dom-abort/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 41,
-    "total": 43
+    "passed": 39,
+    "total": 39
   },
   {
     "suite": "wpt-dom-collections/engine-web",
@@ -164,38 +164,38 @@
   {
     "suite": "wpt-dom-events/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 787,
-    "total": 1081
+    "passed": 782,
+    "total": 1013
   },
   {
     "suite": "wpt-dom-lists/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 192,
-    "total": 194
+    "passed": 18,
+    "total": 18
   },
   {
     "suite": "wpt-dom-nodes/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 9376,
-    "total": 11510
+    "passed": 8770,
+    "total": 9607
   },
   {
     "suite": "wpt-dom-ranges/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 40385,
-    "total": 44778
+    "passed": 40380,
+    "total": 40580
   },
   {
     "suite": "wpt-dom-traversal/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 1614,
-    "total": 1628
+    "passed": 1612,
+    "total": 1617
   },
   {
     "suite": "wpt-dom/engine-broker",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 4666,
-    "total": 4759
+    "passed": 8715,
+    "total": 9039
   },
   {
     "suite": "wpt-encoding-cases/bobo",
@@ -284,7 +284,7 @@
   {
     "suite": "wpt-html-dom/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 63405,
+    "passed": 63429,
     "total": 64920
   },
   {

@@ -24,12 +24,20 @@ type Link struct {
 	Line     int // first line the link appears on, -1 if never emitted
 }
 
+// Heading is a semantic heading in document order.
+type Heading struct {
+	Text string
+	Line int
+	ID   string
+}
+
 // Doc is a rendered page.
 type Doc struct {
 	Lines        []string // styled lines (ANSI when Options.Color)
 	Plain        []string // the same lines without styling, for search
 	Links        []Link   // Links[i].N == i+1
 	PageHeadings []int    // PDF page or EPUB chapter heading line indexes
+	Headings     []Heading
 	FileLines    []int
 	HunkLines    []int
 	// Anchors maps a fragment name to the first line at or after its
@@ -411,6 +419,9 @@ func (b *builder) walkNode(n *html.Node) {
 	pushed := 0
 	switch n.DataAtom {
 	case atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
+		if !b.muted() {
+			b.doc.Headings = append(b.doc.Headings, Heading{Text: strings.TrimSpace(textContent(n)), Line: len(b.doc.Plain), ID: attr(n, "id")})
+		}
 		if (b.opts.PDF && n.DataAtom == atom.H2 || b.opts.EPUB && hasAttr(n, "data-chapter")) && !b.muted() {
 			b.doc.PageHeadings = append(b.doc.PageHeadings, len(b.doc.Plain))
 		}

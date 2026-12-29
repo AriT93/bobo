@@ -261,7 +261,7 @@ func runDumpCommand(opts options, bopts engine.Options, archives archive.Client)
 	for host, hc := range opts.cfg.Forge {
 		forgeHosts[host] = forge.HostConfig{Type: hc.Type, TokenEnv: hc.TokenEnv, TokenCommand: hc.TokenCommand}
 	}
-	stdio := dumpIO{ctx: ctx, out: os.Stdout, errw: events, safeTerminal: term.IsTerminal(os.Stdout.Fd()), cache: opts.cache, documents: bopts.Documents, forge: forge.Config{Hosts: forgeHosts},
+	stdio := dumpIO{ctx: ctx, out: os.Stdout, errw: events, engineName: opts.engine.Name, safeTerminal: term.IsTerminal(os.Stdout.Fd()), cache: opts.cache, documents: bopts.Documents, forge: forge.Config{Hosts: forgeHosts},
 		open: func() (engine.Session, error) { return opts.engine.Open(bopts) }, archive: archives}
 
 	target := ui.Normalize(opts.target)
@@ -452,7 +452,7 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 	}
 	resumeArgs := resumeArgv(opts.profile, opts.resumeID)
 	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && termstatus.SupportsStatus()
-	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, PickDir: opts.pickDir, OpenFinder: cfg.openFinder, ResumeTabs: resumeTabs, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
+	m := ui.New(ui.Config{EngineName: opts.engine.Name, Forge: forgeCfg, LSP: servers, StartURL: opts.target, PickDir: opts.pickDir, OpenFinder: cfg.openFinder, ResumeTabs: resumeTabs, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
 		VisibleLogin: visibleLogin, VisibleLoginNotice: notice, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: opts.engine.UserAgent},
@@ -761,6 +761,7 @@ func renderDump(parsed *reader.Parsed, mode reader.Mode, width int, do dumpOpts)
 type dumpIO struct {
 	ctx          context.Context
 	out, errw    io.Writer
+	engineName   string
 	safeTerminal bool
 	open         func() (engine.Session, error)
 	archive      archive.Client
@@ -928,8 +929,30 @@ func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width in
 		}
 	}
 	res, err := renderDump(parsed, mode, width, do)
+	if (exitCode(err) == 4 || exitCode(err) == 5) && p.Doc.Kind == docs.HTML {
+		var lines []string
+		if res != nil {
+			lines = res.Plain
+		}
+		if reason := botcheck.HTTPRefusal(p.HTTPStatus, p.Title, lines, p.HTML); reason != "" {
+			blocked := strings.HasSuffix(reason, ", bot check)")
+			code := 4
+			if blocked {
+				code = 5
+			}
+			err = cliError{code, siteRefusalError{status: p.HTTPStatus, blocked: blocked, reason: reason}}
+		}
+	}
 	return p, parsed, res, err
 }
+
+type siteRefusalError struct {
+	status  int
+	blocked bool
+	reason  string
+}
+
+func (e siteRefusalError) Error() string { return e.reason }
 
 func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, jsonOut bool, timeout, settle time.Duration, waitFor string, da *dumpAuth) error {
 	defer env.close()
@@ -940,6 +963,28 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 	}
 	rule := do.siteRules.Match(url).WithOverrides(do.siteOverrides)
 	p, parsed, res, snapshot, err := loadDumpPage(&env, da, url, mode, width, do, timeout, settle, waitFor, rule)
+	var refusal siteRefusalError
+	if errors.As(err, &refusal) {
+		if env.engineName == "bobo" {
+			refusal.reason += "; -engine chrome may work"
+		}
+		code := 4
+		if refusal.blocked {
+			code = 5
+		}
+		if jsonOut {
+			if werr := json.NewEncoder(env.out).Encode(struct {
+				URL        string `json:"url"`
+				FinalURL   string `json:"final_url"`
+				HTTPStatus int    `json:"http_status"`
+				Error      string `json:"error"`
+				Blocked    bool   `json:"blocked,omitempty"`
+			}{url, p.URL, refusal.status, refusal.reason, refusal.blocked}); werr != nil {
+				return werr
+			}
+		}
+		return cliError{code, refusal}
+	}
 	if exitCode(err) == 5 && p != nil && res != nil {
 		if jsonOut {
 			if werr := do.writeJSON(env.out, url, p, res, snapshot.timestamp, rule.ID); werr != nil {
@@ -1200,9 +1245,11 @@ func normalizeURLs(args []string) []string {
 
 // dumpErrJSON is the JSON Lines record for a URL that failed in a batch.
 type dumpErrJSON struct {
-	URL      string `json:"url"`
-	Error    string `json:"error"`
-	SiteRule string `json:"site_rule,omitempty"`
+	URL        string `json:"url"`
+	Error      string `json:"error"`
+	SiteRule   string `json:"site_rule,omitempty"`
+	HTTPStatus int    `json:"http_status,omitempty"`
+	Blocked    bool   `json:"blocked,omitempty"`
 }
 
 // runDumpBatch dumps each URL in order, reusing one browser and tab. A
@@ -1218,17 +1265,27 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 		rule := do.siteRules.Match(u).WithOverrides(do.siteOverrides)
 		p, parsed, res, snapshot, err := loadDumpPage(&env, da, u, mode, width, do, timeout, settle, waitFor, rule)
 		if err != nil {
+			var refusal siteRefusalError
+			if env.engineName == "bobo" && errors.As(err, &refusal) {
+				refusal.reason += "; -engine chrome may work"
+				err = cliError{exitCode(err), refusal}
+			}
 			code := exitCode(err)
 			if code == 2 {
 				return err
 			}
 			failed++
-			if code == 3 || worst == 0 {
+			if code == 3 || worst == 0 || (code == 5 && worst == 4) {
 				worst = code
 			}
 			fmt.Fprintf(env.errw, "bobo: %s: %s\n", oneLine(u), oneLine(err.Error()))
 			if jsonOut {
-				if werr := json.NewEncoder(env.out).Encode(dumpErrJSON{URL: u, Error: err.Error(), SiteRule: rule.ID}); werr != nil {
+				row := dumpErrJSON{URL: u, Error: err.Error(), SiteRule: rule.ID}
+				var refusal siteRefusalError
+				if errors.As(err, &refusal) {
+					row.HTTPStatus, row.Blocked = refusal.status, refusal.blocked
+				}
+				if werr := json.NewEncoder(env.out).Encode(row); werr != nil {
 					return cliError{3, fmt.Errorf("write output: %w", werr)}
 				}
 			}

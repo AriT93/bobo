@@ -338,6 +338,22 @@ func (s *imageState) deleteAll() {
 	s.clearCache()
 }
 
+// hide removes terminal placements while retaining decoded image data so the
+// page can transmit its images again when an overlay closes.
+func (s *imageState) hide() {
+	if s == nil {
+		return
+	}
+	for _, e := range s.cache {
+		if e.id == 0 {
+			continue
+		}
+		s.out.WriteString(kitty.Delete(e.id))
+		s.owner[e.id] = nil
+		e.id, e.cols, e.rows = 0, 0, 0
+	}
+}
+
 // take returns and clears pending escape sequences.
 func (s *imageState) take() string {
 	if s == nil || s.out.Len() == 0 {

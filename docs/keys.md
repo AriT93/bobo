@@ -12,6 +12,7 @@ and -feeds-export for feed list output and OPML.
 | Key | Action |
 |---|---|
 | `, ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :` | open command palette (palette.open) |
+| `[PR] ctrl+k, [diff] ctrl+k, [feed reader] ctrl+k, [help] ctrl+k, [page info] ctrl+k, [visual] ctrl+k, ctrl+k` | open full palette (palette.open-all) |
 | `q` | quit (app.quit) |
 | `, ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?` | toggle key help (help.toggle) |
 
