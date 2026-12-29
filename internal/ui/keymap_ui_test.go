@@ -4,9 +4,12 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/keymap"
 	"github.com/AriT93/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/render"
+	"github.com/AriT93/bobo/internal/tour"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -198,6 +201,30 @@ func TestCommandPaletteRunsCommandAndOpensByBindings(t *testing.T) {
 	m, cmd = press(m, ",")
 	if cmd == nil || m.palette == nil || m.inputKind != inputPalette {
 		t.Fatalf(",, did not open palette: palette=%v kind=%v", m.palette, m.inputKind)
+	}
+	m = New(Config{})
+	mm, _ = m.Update(tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
+	m = mm.(Model)
+	if m.palette == nil || !m.palette.full {
+		t.Fatal("ctrl+k did not open the full palette")
+	}
+}
+
+func TestFullPaletteIncludesPageAndReadLaterRows(t *testing.T) {
+	m := New(Config{Private: true})
+	m.cur = &entry{url: "https://page.example/", res: &reader.Result{Doc: &render.Doc{Plain: []string{"Page heading"}, Anchors: map[string]int{"heading": 0}, Links: []render.Link{{URL: "https://target.example/", Text: "Target link", Line: 0}}}}}
+	m.palette = &commandPalette{mode: modeReading, full: true, later: []tour.Item{{URL: "https://later.example/", Title: "Read later item"}}}
+	rows := m.allPaletteRows("")
+	want := map[string]bool{"link": false, "heading": false, "later": false}
+	for _, row := range rows {
+		if _, ok := want[row.kind]; ok {
+			want[row.kind] = true
+		}
+	}
+	for kind, found := range want {
+		if !found {
+			t.Errorf("missing %s row: %#v", kind, rows)
+		}
 	}
 }
 

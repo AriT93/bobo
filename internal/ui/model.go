@@ -2419,7 +2419,7 @@ func (m Model) View() tea.View {
 		body = vp.View()
 	}
 	if m.palette != nil {
-		body = overlayPalette(body, m.width, vp.Height(), m.palette.lines(m.paletteRows(m.input.Value()), m.input.Value(), vp.Height()))
+		body = overlayPalette(body, m.width, vp.Height(), m.palette.lines(m.currentPaletteRows(), m.input.Value(), vp.Height()))
 	}
 	rows = append(rows, body, bottom)
 	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, rows...))
