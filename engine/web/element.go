@@ -568,6 +568,9 @@ func (w *Window) States(n *dom.Node, is selector.State) selector.State {
 			set(selector.StateUserInvalid, user && invalid)
 		}
 		if customFormAssociated(n) {
+			disabled := disabled(n)
+			set(selector.StateDisabled, disabled)
+			set(selector.StateEnabled, !disabled)
 			valid, invalid, user := w.validityStates(n)
 			set(selector.StateValid, valid)
 			set(selector.StateInvalid, invalid)

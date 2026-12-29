@@ -44,23 +44,24 @@ type Window struct {
 	observers uint64 // how many there were
 	selection *selection
 
-	reactions reactions
-	registry  *registry
-	formAttrs map[*dom.Node]struct{} // connected form-associated elements with a form attribute
-	modules   modules
-	location  *location
-	history   *history
-	navigator *navigator
-	screen    *screen
-	sheets    *sheets
-	images    imageLoads
-	queries   []*mediaQuery // with listeners
-	crossings []*intersectionObserver
-	sizes     []*resizeObserver
-	lazy      atomic.Bool // there has been a crossing
-	scrolls   []*dom.Node // that scroll events are due for
-	resized   bool
-	layout    struct {
+	reactions  reactions
+	registry   *registry
+	formAttrs  map[*dom.Node]struct{}  // connected form-associated elements with a form attribute
+	legendSets map[*dom.Node]*dom.Node // fieldset parents remembered while legends are connected
+	modules    modules
+	location   *location
+	history    *history
+	navigator  *navigator
+	screen     *screen
+	sheets     *sheets
+	images     imageLoads
+	queries    []*mediaQuery // with listeners
+	crossings  []*intersectionObserver
+	sizes      []*resizeObserver
+	lazy       atomic.Bool // there has been a crossing
+	scrolls    []*dom.Node // that scroll events are due for
+	resized    bool
+	layout     struct {
 		Layout
 		of *dom.Document
 	}
