@@ -1,7 +1,6 @@
 package web
 
 import (
-	"math"
 	"strings"
 
 	"github.com/AriT93/bobo/engine/dom"
@@ -127,19 +126,24 @@ func (n *node) shown(name string) uint32 {
 	if n.n.Is(atom.Input) {
 		if n.n.Document() == n.w.doc.n && n.n.Connected() {
 			if visible, _ := n.w.view().CheckVisibility(n.n, false, false); visible {
-				width, height := n.inputImageDimensions(true)
+				r := n.box(n.w.view().BoundingClientRect)
 				if name == "width" {
-					return width
+					return uint32(whole(r.width))
 				}
-				return height
+				return uint32(whole(r.height))
 			}
-			width, height := n.inputImageDimensions(false)
-			if name == "width" {
-				return width
-			}
-			return height
 		}
-		return n.size(name)
+		attr := n.size(name)
+		if bind.ParseInteger(n.attr(name)) >= 0 && n.n.HasAttributeNS("", name) {
+			return attr
+		}
+		if n.image == nil || !n.image.done || n.image.broken {
+			return 0
+		}
+		if name == "width" {
+			return n.natural("width")
+		}
+		return n.natural("height")
 	}
 	if n.n.Is(atom.Img) && n.n.Document() == n.w.doc.n && n.n.Connected() {
 		if ok, _ := n.w.view().CheckVisibility(n.n, false, false); ok {
@@ -154,36 +158,4 @@ func (n *node) shown(name string) uint32 {
 		return n.natural(name)
 	}
 	return n.size(name)
-}
-
-func (n *node) inputImageDimensions(rendered bool) (uint32, uint32) {
-	width, height := n.natural("width"), n.natural("height")
-	if width == 0 {
-		width = 300
-	}
-	if height == 0 {
-		height = 150
-	}
-	attrWidth, attrHeight := n.size("width"), n.size("height")
-	validWidth := bind.ParseInteger(n.attr("width")) >= 0 && n.n.HasAttributeNS("", "width")
-	validHeight := bind.ParseInteger(n.attr("height")) >= 0 && n.n.HasAttributeNS("", "height")
-	if rendered {
-		switch {
-		case validWidth && validHeight:
-			return attrWidth, attrHeight
-		case validWidth:
-			return attrWidth, uint32(math.Round(float64(attrWidth) * float64(height) / float64(width)))
-		case validHeight:
-			return uint32(math.Round(float64(attrHeight) * float64(width) / float64(height))), attrHeight
-		default:
-			return width, height
-		}
-	}
-	if validWidth {
-		width = attrWidth
-	}
-	if validHeight {
-		height = attrHeight
-	}
-	return width, height
 }

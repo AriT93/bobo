@@ -41,6 +41,21 @@ type PageSuite struct {
 // imageSuite runs with heavy resources allowed.
 const imageSuite = "html/semantics/embedded-content/the-img-element"
 
+// These pages need image bytes and dimensions to test image loading behavior.
+var heavyResourceFiles = []string{
+	imageSuite + "/",
+	"html/semantics/forms/the-input-element/image-width-height.html",
+}
+
+func needsHeavyResources(file string) bool {
+	for _, path := range heavyResourceFiles {
+		if strings.HasSuffix(path, "/") && strings.HasPrefix(file, path) || file == path {
+			return true
+		}
+	}
+	return false
+}
+
 // PageSuites are in the checkouts of WPTPages and WPTAPIs, and StyleSuites in
 // WPTStyles.
 var PageSuites = []PageSuite{
@@ -531,7 +546,7 @@ func (h *pageHost) run(file string) (result string, err error) {
 	if h.workerFile != "" && strings.HasPrefix(file, "WebCryptoAPI/") {
 		budget, waitReport = max(budget, 90*time.Second), true
 	}
-	p, err := web.New(web.Options{Host: h, AllowHeavyResources: strings.HasPrefix(file, imageSuite+"/") || strings.HasSuffix(file, "/the-input-element/image-width-height.html"),
+	p, err := web.New(web.Options{Host: h, AllowHeavyResources: needsHeavyResources(file),
 		JS: js.Options{OnPanic: func(v any, stack []byte) { h.Console("error", fmt.Sprintf("panic: %v\n%s", v, stack)) }},
 		// For a script that never ends. Other agents may be slow, so it is long.
 		Loop: js.LoopOptions{TaskLimit: 2 * time.Minute, ChildHorizon: budget},

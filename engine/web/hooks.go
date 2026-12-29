@@ -157,6 +157,16 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 			}
 		}
 		w.inputTypeChanged(n, oldType)
+		if oldType == "image" && inputType(n) != "image" {
+			image := w.obj(n).(*node)
+			if pending := w.images.pending[image]; pending != nil {
+				pending.stop()
+			}
+			image.image = nil
+			w.imageChanged()
+		} else if inputType(n) == "image" && oldType != "image" {
+			w.loadImage(n)
+		}
 	case name == "nonce":
 		n.Nonce = nil
 	case name == "open" && n.Is(atom.Details) && (old == nil) != (value == nil):

@@ -48,6 +48,14 @@ func TestChosenFiles(t *testing.T) {
 	}
 }
 
+func TestImageInputWidthUsesLayoutBox(t *testing.T) {
+	p := open(t, nil, `<input id=i type=image style="width:50px">`, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
+	defer p.close()
+	if got := p.eval(`i.width`); got != "50" {
+		t.Fatalf("image input width = %s, want 50", got)
+	}
+}
+
 // A file input without a chosen file is submitted as browsers do.
 func TestSubmitEmptyFile(t *testing.T) {
 	p := open(t, nil, `<form method=post action=/t><input type=file name=f><input type=submit></form>`, options_{})
