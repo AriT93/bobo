@@ -10,10 +10,13 @@ type customStateSet struct {
 	entries idl.Set[string]
 }
 
+func newCustomStateSet(n *dom.Node) *customStateSet {
+	s := &customStateSet{n: n}
+	s.entries.OnChange = n.Changed
+	return s
+}
+
 func (*customStateSet) IDLName() string       { return "CustomStateSet" }
 func (s *customStateSet) TraceJS(t idl.Trace) { s.n.TraceTo(t) }
 
-func (s *customStateSet) SetEntries() *idl.Set[string] {
-	s.entries.OnChange = s.n.Changed
-	return &s.entries
-}
+func (s *customStateSet) SetEntries() *idl.Set[string] { return &s.entries }

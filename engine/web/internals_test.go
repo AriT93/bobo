@@ -146,7 +146,7 @@ func TestCustomStateSetSetlikeMethods(t *testing.T) {
 
 func TestCustomStateSetOneMillionToggles(t *testing.T) {
 	n := &dom.Node{Type: dom.ElementNode}
-	s := &customStateSet{n: n}
+	s := newCustomStateSet(n)
 	entries := s.SetEntries()
 	for range 1_000_000 {
 		entries.Add("moving")

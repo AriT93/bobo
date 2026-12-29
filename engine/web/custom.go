@@ -337,7 +337,7 @@ func (i *elementInternals) ShadowRoot() api.ShadowRoot {
 }
 func (i *elementInternals) States() api.CustomStateSet {
 	if i.states == nil {
-		i.states = &customStateSet{n: i.node.n}
+		i.states = newCustomStateSet(i.node.n)
 	}
 	return i.states
 }

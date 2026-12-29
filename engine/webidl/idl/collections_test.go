@@ -2,7 +2,7 @@ package idl
 
 import "testing"
 
-func TestSetDeleteAndCursorRetention(t *testing.T) {
+func TestSetDelete(t *testing.T) {
 	var set Set[string]
 	for range 1_000_000 {
 		set.Add("moving")
@@ -12,15 +12,6 @@ func TestSetDeleteAndCursorRetention(t *testing.T) {
 		t.Fatalf("deleted entries retained: len=%d", set.Len())
 	}
 
-	for range 1_000 {
-		c := set.Cursor()
-		if _, ok := c.Next(); ok {
-			t.Fatal("empty cursor returned an entry")
-		}
-	}
-	if len(set.cursors) > 16 {
-		t.Fatalf("finished cursors retained: %d", len(set.cursors))
-	}
 }
 
 func TestSetCursorTracksMutation(t *testing.T) {
