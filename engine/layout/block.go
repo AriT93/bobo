@@ -224,6 +224,16 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 		lo, _ := intrinsic()
 		w = max(w, lo+pb)
 	}
+	// CSS Sizing 4 §5.2 transfers min/max constraints across a preferred
+	// aspect ratio. A cross-axis limit can therefore also limit this width.
+	if s.ratio > 0 && s.height.kind == lAuto {
+		if h, ok := sized(s.maxH, cbH, b.padding.vertical()+b.border.vertical(), s.borderBox); ok {
+			w = min(w, l.fromRatio(b, h, true))
+		}
+		if h, ok := sized(s.minH, cbH, b.padding.vertical()+b.border.vertical(), s.borderBox); ok {
+			w = max(w, l.fromRatio(b, h, true))
+		}
+	}
 	return max(w, pb)
 }
 
