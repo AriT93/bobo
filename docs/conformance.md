@@ -161,7 +161,7 @@ tests and the Web Crypto algorithms that are drafts.
 
 - A test that waits for something that cannot come any more is told so at once.
 - Files for Python do not run, and `pipe` has `header`, `status` and `trickle`.
-- There are no frames and no `testdriver`. Pages have a layout of 800 by 600. Tests that need them fail.
+- There are no frames and no `testdriver`. Pages have a layout of 800 by 600. DOM files selected for the broker suite by the source rule below do not run here.
   When a file stops early for that, the subtests it did not reach are not in the
   total.
 - Left out are `NodeList-static-length-getter-tampered`, which makes 50 million
@@ -176,25 +176,149 @@ Run `go run ./internal/tools/conformance -frames -check`. The default check
 includes these suites. The checkout is `wpt-frames-http-<commit>`. See
 [the runner](../internal/conformance/wpt/README.md) for selection and limits.
 
-The baseline has 5,094 passes in 5,315 cases. The 221 failures include two
-entries for the IndexedDB head script that races the creation of the body.
-The other counts group cases by the behavior under test, including the
-harness result when a page stops early.
+The DOM source rule below assigns frame-using files from `dom/` only to
+`wpt-dom/engine-broker`. The baseline totals above describe the prior frame
+selection; the DOM section below gives the new measured counts.
 
-| Cases | Cause |
-| ---: | --- |
-| 37 | Origin and window tests of document.domain, including sandbox flags on document.open |
-| 31 | Cross-origin Window and Location accessors, descriptors, prototypes and receivers |
-| 7 | Popup activation and opener handling, including attempts to close or navigate the top |
-| 1 | Access to frameElement across origins |
-| 18 | Iframe tests, including 5 for permissions and fullscreen, 5 for popups, 2 for origin checks on nested documents, 2 for javascript URLs and 4 for adoption, encoding, contextual fragments and PDF fallback |
-| 8 | Messaging, including 3 for BroadcastChannel, 3 for origin and load order, 1 for the port limit and 1 for canvas |
-| 24 | IndexedDB, including 18 for detached realm methods and 6 for workers |
-| 93 | DOM, including 33 for event dispatch and detached targets, 31 for realms and traversal, 5 for content types and 24 for nodes, selectors and removal |
+### DOM file ownership and counts
 
-The iframe popup cases are counted in the iframe row. The DOM node cases
-include 12 where a frame document is inaccessible. The expected lists have
-the individual test names.
+The ownership rule is the `frameUse` expression in `frames.go`: a runnable
+test file under `dom/` whose source mentions an iframe, cross-realm behavior,
+`window.open`, `contentWindow`, `contentDocument` or a `frame` element belongs
+to `wpt-dom/engine-broker`. It is removed from its `engine-web` page suite.
+Files the broker cannot serve (HTTPS, HTTP/2, Python handlers, testdriver and
+crash tests) are outside the rule and remain subject to the existing selection.
+The decision follows source and runner capability, not test results. The 95
+files listed below are counted once, in the broker suite.
+
+| Page suite | Cases before | Cases after |
+|---|---:|---:|
+| `dom/abort` | 43 | 39 |
+| `dom/collections` | 72 | 72 |
+| `dom/events` | 1,081 | 1,013 |
+| `dom/lists` | 194 | 18 |
+| `dom/nodes` | 11,510 | 9,607 |
+| `dom/ranges` | 44,778 | 40,580 |
+| `dom/traversal` | 1,628 | 1,617 |
+| **Page suite total** | **59,306** | **52,946** |
+| `wpt-dom/engine-broker` | 4,759 | 9,039 |
+| **All DOM suites** | **64,065** | **61,985** |
+
+The 95 files in the inventory remain represented after the move: each is
+eligible in exactly one suite. Some were eligible in both suites before the
+change, and files such as Observable tests were only in the broker selection.
+Case totals reflect the harness cases each runner reaches in its browsing
+context. When a file stops early, the frame runner counts its harness result.
+
+Broker-owned files (all other `dom/` files stay in their existing suite):
+
+```text
+dom/abort/abort-signal-timeout.html
+dom/abort/reason-constructor.html
+dom/events/Event-dispatch-throwing-multiple-globals.html
+dom/events/Event-timestamp-cross-realm-getter.html
+dom/events/EventListener-addEventListener.sub.window.js
+dom/events/EventListener-handleEvent-cross-realm.html
+dom/events/EventListener-incumbent-global-1.sub.html
+dom/events/EventListener-incumbent-global-2.sub.html
+dom/events/event-global-extra.window.js
+dom/events/event-global-is-still-set-when-coercing-beforeunload-result.html
+dom/events/event-global-is-still-set-when-reporting-exception-onerror.html
+dom/events/event-listener-not-fully-active-adopted-node.html
+dom/events/event-listener-not-fully-active-callback.html
+dom/events/event-listener-not-fully-active-navigated.html
+dom/events/event-listener-not-fully-active-target.html
+dom/events/scrolling/save-iframe-scroll-offset-when-display-none.html
+dom/events/scrolling/scroll-event-fired-to-iframe.html
+dom/lists/DOMTokenList-coverage-for-attributes.html
+dom/nodes/DOMImplementation-createDocument-no-browsing-context.html
+dom/nodes/DOMImplementation-createHTMLDocument-with-saved-implementation.html
+dom/nodes/Document-base-url-not-live.window.js
+dom/nodes/Document-characterSet-normalization-1.html
+dom/nodes/Document-characterSet-normalization-2.html
+dom/nodes/Document-cloneNode-about-base-url-relative.window.js
+dom/nodes/Document-cloneNode-about-base-url.window.js
+dom/nodes/Document-cloneNode-base-url.window.js
+dom/nodes/Document-cloneNode-srcdoc-base-url.window.js
+dom/nodes/Document-contentType/contentType/contenttype_bmp.html
+dom/nodes/Document-contentType/contentType/contenttype_css.html
+dom/nodes/Document-contentType/contentType/contenttype_datauri_02.html
+dom/nodes/Document-contentType/contentType/contenttype_gif.html
+dom/nodes/Document-contentType/contentType/contenttype_html.html
+dom/nodes/Document-contentType/contentType/contenttype_javascripturi.html
+dom/nodes/Document-contentType/contentType/contenttype_jpg.html
+dom/nodes/Document-contentType/contentType/contenttype_png.html
+dom/nodes/Document-contentType/contentType/contenttype_txt.html
+dom/nodes/Document-contentType/contentType/contenttype_xml.html
+dom/nodes/Document-createElement.html
+dom/nodes/Document-createElementNS.html
+dom/nodes/Element-getElementsByTagName-change-document-HTMLNess.html
+dom/nodes/Element-matches.html
+dom/nodes/Element-webkitMatchesSelector.html
+dom/nodes/MutationObserver-cross-realm-callback-report-exception.html
+dom/nodes/Node-appendChild.html
+dom/nodes/Node-cloneNode.html
+dom/nodes/Node-isConnected.html
+dom/nodes/Node-isEqualNode-xhtml.xhtml
+dom/nodes/Node-parentNode.html
+dom/nodes/Node-removeChild.html
+dom/nodes/ParentNode-querySelector-All.html
+dom/nodes/attach-shadow-realm-after-adoption.html
+dom/nodes/attr-identity-preserved-across-gc.html
+dom/nodes/attr-realm-preserved-across-adoption-cases.html
+dom/nodes/attr-realm-preserved-across-adoption.html
+dom/nodes/attributes.html
+dom/nodes/create-element-realm-after-adoption.html
+dom/nodes/getElementsByClassName-30.htm
+dom/nodes/getElementsByClassName-31.htm
+dom/nodes/insertion-removing-steps/Node-appendChild-script-and-iframe.html
+dom/nodes/insertion-removing-steps/frame-post-connection-steps.html
+dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js
+dom/nodes/moveBefore/Node-moveBefore.html
+dom/nodes/moveBefore/css-transition-cross-document.html
+dom/nodes/moveBefore/iframe-document-preserve.window.js
+dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html
+dom/nodes/moveBefore/moveBefore-shadow-root.html
+dom/nodes/moveBefore/moveBefore-source-in-picture.html
+dom/nodes/moveBefore/throws-exception.html
+dom/nodes/namespaced-attribute-mutations.html
+dom/nodes/node-creation-realm.html
+dom/nodes/node-realm-adoption-after-frame-removal.html
+dom/nodes/node-realm-mixed-across-adoption.html
+dom/nodes/node-realm-preserved-across-adoption.html
+dom/nodes/node-realm-preserved-across-frameless-adoption.html
+dom/nodes/node-realm-preserved-across-gc.html
+dom/nodes/query-target-in-load-event.html
+dom/nodes/remove-and-adopt-thcrash.html
+dom/observable/tentative/observable-constructor.window.js
+dom/observable/tentative/observable-event-target-incumbent.html
+dom/observable/tentative/observable-event-target-window-realm.window.js
+dom/observable/tentative/observable-forEach.window.js
+dom/observable/tentative/observable-from-iterable-abort-incumbent.html
+dom/observable/tentative/observable-from.window.js
+dom/observable/tentative/observable-map.window.js
+dom/observable/tentative/observable-takeUntil.window.js
+dom/ranges/Range-cloneContents.html
+dom/ranges/Range-deleteContents.html
+dom/ranges/Range-extractContents-dynamic-end.html
+dom/ranges/Range-extractContents.html
+dom/ranges/Range-insertNode.html
+dom/ranges/Range-surroundContents.html
+dom/ranges/tentative/OpaqueRange-offset.html
+dom/traversal/TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html
+dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html
+dom/traversal/TreeWalker-realm.html
+```
+
+The new DOM broker run has 324 failures: 187 in `Range-insertNode.html` for
+cross-document insertion and resulting tree/range positions, and 11 in
+`OpaqueRange-offset.html` because `createValueRange` is missing on inputs and
+textareas. The other 126 are 66 DOM node cases (realm preservation across
+adoption, cross-origin frame access, `moveBefore`, content types and related
+node behavior), 34 event dispatch/global and listener lifecycle cases, 17
+Observable API or event-target cases, 6 TreeWalker cross-realm filter cases,
+2 DOMTokenList cases and 1 AbortSignal timeout case. These are current
+failures, not suite-selection failures.
 
 ## Acid3
 
