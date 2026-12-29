@@ -241,7 +241,6 @@
 	class DataTransferItemList {
 		constructor() { throw new TypeError("Illegal constructor") }
 		get length() { return of(itemLists, this).entries.length }
-		item(i) { return of(itemLists, this).entries[i >>> 0]?.item ?? null }
 		add(value, type) {
 			const state = of(itemLists, this)
 			if (files.has(value)) {
@@ -264,7 +263,7 @@
 		}
 		remove(i) {
 			const state = of(itemLists, this), index = i >>> 0
-			if (index >= state.entries.length) throw new DOMException("the index is out of range", "IndexSizeError")
+			if (index >= state.entries.length) return
 			state.entries.splice(index, 1)
 			syncItems(state)
 		}
@@ -322,23 +321,20 @@
 		get types() { return refreshTypes(of(transfers, this)) }
 		clearData(format) { const state = of(transfers, this); removeStringItems(state, format === undefined ? undefined : normalizeFormat(format)) }
 		getData(format) {
-			const type = normalizeFormat(format)
+			const requested = `${format}`.toLowerCase(), type = normalizeFormat(requested)
 			const entry = of(transfers, this).entries.find(entry => entry.kind === "string" && entry.type === type)
 			if (!entry) return ""
-			if (type !== "text/uri-list") return entry.data
+			if (requested !== "url") return entry.data
 			return entry.data.split(/\r\n|\r|\n/).find(line => line && !line.startsWith("#")) ?? ""
 		}
 		setData(format, data) {
 			const state = of(transfers, this), type = normalizeFormat(format), value = `${data}`
-			const entry = state.entries.find(entry => entry.kind === "string" && entry.type === type)
-			if (entry) entry.data = value
-			else {
-				const added = {kind: "string", data: value, type}
-				item(added)
-				state.entries.push(added)
-				invalidateTypes(state)
-				syncItems(state)
-			}
+			const index = state.entries.findIndex(entry => entry.kind === "string" && entry.type === type)
+			if (index !== -1) state.entries.splice(index, 1)
+			const added = {kind: "string", data: value, type}
+			item(added)
+			state.entries.push(added)
+			syncItems(state)
 		}
 		setDragImage() {}
 	}

@@ -427,8 +427,8 @@ func TestDataTransferFilesCanBeAssignedToInput(t *testing.T) {
 
 func TestDataTransferStoresStringsAndItems(t *testing.T) {
 	p := open(t, nil, `<!doctype html><body>`, options_{}).settle()
-	got := p.eval(`let dt = new DataTransfer(); let initial = dt.types; dt.setData("TeXT", "hello"); dt.setData("URL", "# comment\nhttps://a.test/\nhttps://b.test/"); let types = dt.types; let first = dt.items[0]; let saved = ""; first.getAsString(value => saved = value); let sync = saved; dt.setData("text", "updated"); let sameTypes = dt.types === types; dt.items.add("extra", "application/x-test"); dt.dropEffect = "move"; dt.dropEffect = "invalid"; dt.effectAllowed = "copyMove"; dt.effectAllowed = "invalid"; JSON.stringify([dt.dropEffect, dt.effectAllowed, Object.isFrozen(types), initial.length, dt.getData("TEXT"), dt.getData("url"), first.kind, first.type, first.getAsFile(), sync, sameTypes, dt.types.join(","), dt.items.length, dt.items[2].getAsFile(), dt.items.files, dt.items.fileList, dt.items.itemFor])`)
-	if got != `["move","copyMove",true,0,"updated","https://a.test/","string","text/plain",null,"",true,"text/plain,text/uri-list,application/x-test",3,null,null,null,null]` {
+	got := p.eval(`let dt = new DataTransfer(); let initial = dt.types; dt.setData("TeXT", "hello"); dt.setData("URL", "# comment\nhttps://a.test/\nhttps://b.test/"); let types = dt.types; let first = dt.items[0]; let saved = ""; dt.setData("text", "updated"); let sameTypes = dt.types === types; dt.items[1].getAsString(value => saved = value); let sync = saved; dt.items.add("extra", "application/x-test"); dt.dropEffect = "move"; dt.dropEffect = "invalid"; dt.effectAllowed = "copyMove"; dt.effectAllowed = "invalid"; JSON.stringify([dt.dropEffect, dt.effectAllowed, Object.isFrozen(types), initial.length, dt.getData("TEXT"), dt.getData("url"), dt.getData("text/uri-list"), first.kind, first.type, first.getAsFile(), sync, sameTypes, dt.types.join(","), dt.items.length, dt.items[2].getAsFile(), dt.items.files, dt.items.fileList, typeof dt.items.item])`)
+	if got != `["move","copyMove",true,0,"updated","https://a.test/","# comment\nhttps://a.test/\nhttps://b.test/","string","text/plain",null,"",false,"text/uri-list,text/plain,application/x-test",3,null,null,null,"undefined"]` {
 		t.Fatalf("DataTransfer string items = %s", got)
 	}
 	p.settle()
@@ -448,7 +448,7 @@ func TestDataTransferStoresStringsAndItems(t *testing.T) {
 			t.Errorf("%s: got %s, want %s", expr, got, want)
 		}
 	}
-	if got := p.eval(`(() => { let dt = new DataTransfer(), file = new File([], "f"); let first = dt.items.add("x", "text/x"); let second = dt.items.add(file); let files = dt.files; dt.items.remove(0); let middle = [dt.items.length, dt.items[0] === second, files.length, files[0] === file, second.kind, second.getAsFile() === file, first.getAsFile()]; dt.items.clear(); return JSON.stringify([middle, dt.items.length, files.length, dt.types.length]) })()`); got != `[[1,true,1,true,"file",true,null],0,0,0]` {
+	if got := p.eval(`(() => { let dt = new DataTransfer(), file = new File([], "f"); let first = dt.items.add("x", "text/x"); let second = dt.items.add(file); let files = dt.files; dt.items.remove(0); dt.items.remove(999); let middle = [dt.items.length, dt.items[0] === second, files.length, files[0] === file, second.kind, second.getAsFile() === file, first.getAsFile()]; dt.items.clear(); return JSON.stringify([middle, dt.items.length, files.length, dt.types.length]) })()`); got != `[[1,true,1,true,"file",true,null],0,0,0]` {
 		t.Fatalf("DataTransfer item removal and clearing = %s", got)
 	}
 }
