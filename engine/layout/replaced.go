@@ -159,7 +159,14 @@ func (l *layouter) naturalRatio(b *box) (w, h, ratio float64) {
 				}
 				return both(w, h)
 			}
-			return 0, 0, 0
+			alt, hasAlt := el.GetAttribute("alt")
+			if hasAlt {
+				return text(alt), line, 0
+			}
+			if src, hasSrc := el.GetAttribute("src"); hasSrc && src != "" {
+				return text("Submit"), line, 0
+			}
+			return 0, line, 0
 		case "button", "submit", "reset":
 			label, ok := el.GetAttribute("value")
 			if !ok {

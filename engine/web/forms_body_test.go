@@ -56,6 +56,14 @@ func TestImageInputWidthUsesLayoutBox(t *testing.T) {
 	}
 }
 
+func TestImageInputAltTextProvidesFallbackSize(t *testing.T) {
+	p := open(t, nil, `<input id=i type=image alt="Search this site">`, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
+	defer p.close()
+	if got := p.eval(`i.getBoundingClientRect().width > 50`); got != "true" {
+		t.Fatalf("image input fallback text box is too narrow: %s", got)
+	}
+}
+
 // A file input without a chosen file is submitted as browsers do.
 func TestSubmitEmptyFile(t *testing.T) {
 	p := open(t, nil, `<form method=post action=/t><input type=file name=f><input type=submit></form>`, options_{})
