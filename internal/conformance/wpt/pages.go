@@ -47,6 +47,8 @@ var PageSuites = []PageSuite{
 	{dir: "dom/abort"}, {dir: "dom/collections"}, {dir: "dom/events", slow: true}, {dir: "dom/lists"}, {dir: "dom/nodes"},
 	{dir: "dom/ranges"}, {dir: "dom/traversal"}, {dir: "html/dom", slow: true}, {dir: "html/syntax"},
 	{dir: "html/semantics/scripting-1", slow: true}, {dir: imageSuite, slow: true},
+	{dir: "custom-elements/form-associated", slow: true}, {dir: "custom-elements/state", slow: true},
+	{dir: "custom-elements/HTMLElement-attachInternals.html"}, {dir: "custom-elements/element-internals-shadowroot.html"},
 	{dir: "fetch/api", api: true}, {dir: "xhr", slow: true, api: true}, {dir: "FileAPI", api: true}, {dir: "encoding", slow: true, api: true},
 	{dir: "html/webappapis/structured-clone", api: true}, {dir: "webmessaging", slow: true, api: true},
 	{dir: "WebCryptoAPI", slow: true, api: true}, {dir: "html/semantics/forms", slow: true, api: true}, {dir: "websockets", slow: true, api: true},

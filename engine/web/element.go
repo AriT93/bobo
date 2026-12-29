@@ -567,6 +567,13 @@ func (w *Window) States(n *dom.Node, is selector.State) selector.State {
 			set(selector.StateUserValid, user && valid)
 			set(selector.StateUserInvalid, user && invalid)
 		}
+		if customFormAssociated(n) {
+			valid, invalid, user := w.validityStates(n)
+			set(selector.StateValid, valid)
+			set(selector.StateInvalid, invalid)
+			set(selector.StateUserValid, user && valid)
+			set(selector.StateUserInvalid, user && invalid)
+		}
 		if n.DataAtom == atom.Input || n.DataAtom == atom.Textarea {
 			if is&selector.StatePlaceholderShown != 0 || n.HasAttributeNS("", "placeholder") {
 				shown := n.HasAttributeNS("", "placeholder") && controlValue(n) == ""

@@ -62,6 +62,13 @@ func listed(n *dom.Node) bool {
 	return false
 }
 
+func customFormAssociated(n *dom.Node) bool {
+	b, ok := n.Wrapper.(based)
+	return ok && b.base().ce != nil && b.base().ce.def != nil && b.base().ce.def.formAssociated
+}
+
+func (n *node) FormAssociated() bool { return customFormAssociated(n.n) }
+
 func ancestor(n *dom.Node, name atom.Atom) *dom.Node {
 	for p := n.Parent; p != nil; p = p.Parent {
 		if p.Is(name) {
@@ -76,6 +83,17 @@ func ancestor(n *dom.Node, name atom.Atom) *dom.Node {
 func formOwner(n *dom.Node) *dom.Node {
 	if n.Type != dom.ElementNode || n.NamespaceURI != dom.HTML {
 		return nil
+	}
+	if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.def != nil && b.base().ce.def.formAssociated {
+		if n.HasAttributeNS("", "form") && n.Connected() {
+			if id := getAttr(n, "form"); id != "" {
+				if f := n.Root().GetElementById(id); f.Is(atom.Form) {
+					return f
+				}
+			}
+			return nil
+		}
+		return ancestor(n, atom.Form)
 	}
 	if listed(n) {
 		if id, ok := n.GetAttributeNS("", "form"); ok && n.Connected() {
@@ -114,6 +132,17 @@ func (n *node) Form() api.HTMLFormElement {
 }
 
 func disabled(n *dom.Node) bool {
+	if customFormAssociated(n) {
+		if n.HasAttributeNS("", "disabled") {
+			return true
+		}
+		for c, p := n, n.Parent; p != nil; c, p = p, p.Parent {
+			if p.Is(atom.Fieldset) && p.HasAttributeNS("", "disabled") && !(c.Is(atom.Legend) && child(p, atom.Legend) == c) {
+				return true
+			}
+		}
+		return false
+	}
 	switch n.DataAtom {
 	case atom.Button, atom.Input, atom.Select, atom.Textarea, atom.Fieldset, atom.Optgroup, atom.Option:
 	default:
@@ -585,6 +614,9 @@ func (n *node) Select() error {
 // Labels.
 
 func labelable(n *dom.Node) bool {
+	if customFormAssociated(n) {
+		return true
+	}
 	switch n.DataAtom {
 	case atom.Button, atom.Input, atom.Meter, atom.Output, atom.Progress, atom.Select, atom.Textarea:
 		return n.NamespaceURI == dom.HTML && !(n.Is(atom.Input) && inputType(n) == "hidden")
@@ -620,6 +652,37 @@ func (n *node) Labels() api.NodeList {
 	})}
 }
 
+func (n *node) customLabels() api.NodeList {
+	if !customFormAssociated(n.n) {
+		return nil
+	}
+	c := n.n
+	return &nodeList{n.w, c.LiveList(func() (out []*dom.Node) {
+		r := c.Root()
+		for v := r; v != nil; v = v.Next(r) {
+			if v.Is(atom.Label) && labeled(v) == c {
+				out = append(out, v)
+			}
+		}
+		return out
+	})}
+}
+
+func (n *node) customDisabled() bool {
+	if n.has("disabled") {
+		return true
+	}
+	for c, p := n.n, n.n.Parent; p != nil; c, p = p, p.Parent {
+		if p.Is(atom.Fieldset) && p.HasAttributeNS("", "disabled") && !(c.Is(atom.Legend) && child(p, atom.Legend) == c) {
+			return true
+		}
+	}
+	return false
+}
+func (n *node) customWillValidate() bool {
+	return customFormAssociated(n.n) && !n.customDisabled() && !n.has("readonly") && ancestor(n.n, atom.Datalist) == nil
+}
+
 // form is a form element.
 type form struct {
 	node
@@ -640,7 +703,7 @@ func (f *form) Action() string {
 func (f *form) controls() (out []*dom.Node) {
 	r := f.n.Root()
 	for v := r; v != nil; v = v.Next(r) {
-		if listed(v) && formOwner(v) == f.n && !(v.Is(atom.Input) && inputType(v) == "image") {
+		if (listed(v) || customFormAssociated(v)) && formOwner(v) == f.n && !(v.Is(atom.Input) && inputType(v) == "image") {
 			out = append(out, v)
 		}
 	}
@@ -771,7 +834,11 @@ func (f *form) submit(submitter *dom.Node) error {
 func (f *form) Reset() error {
 	if f.w.fire(f.n, "reset", true, true) {
 		for _, n := range f.controls() {
-			f.w.resetControl(n)
+			if customFormAssociated(n) {
+				f.w.callback(f.w.obj(n).(based).base(), "formResetCallback")
+			} else {
+				f.w.resetControl(n)
+			}
 		}
 	}
 	return nil
@@ -845,7 +912,9 @@ func (f *fieldset) Type() string                  { return "fieldset" }
 func (f *fieldset) WillValidate() bool            { return false }
 func (f *fieldset) CheckValidity() (bool, error)  { return true, nil }
 func (f *fieldset) ReportValidity() (bool, error) { return true, nil }
-func (f *fieldset) Elements() api.HTMLCollection  { return f.live(listed) }
+func (f *fieldset) Elements() api.HTMLCollection {
+	return f.live(func(n *dom.Node) bool { return listed(n) || customFormAssociated(n) })
+}
 
 type datalist struct{ node }
 

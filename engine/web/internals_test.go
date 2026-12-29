@@ -22,3 +22,26 @@ func TestInternalsShadowRootAvailability(t *testing.T) {
 		`customElements.define("x-declarative", class extends HTMLElement { constructor(){ super(); this.i=this.attachInternals() } });
 		document.querySelector("x-declarative").i.shadowRoot.mode`, "closed")
 }
+
+func TestFormAssociatedInternals(t *testing.T) {
+	check(t, options_{stress: true}, `<form><label for=x-control>Label</label><fieldset id=fs><x-control id=x-control name=answer></x-control></fieldset></form>`,
+		`let log=[]; customElements.define("x-control", class extends HTMLElement {
+			static formAssociated=1;
+			static observedAttributes=[];
+			constructor(){ super(); this.i=this.attachInternals(); this.i.setFormValue("first"); }
+			formAssociatedCallback(f){log.push("form:"+(f?.localName||"null"))}
+			formDisabledCallback(v){log.push("disabled:"+v)} formResetCallback(){log.push("reset")}
+		}); let x=document.querySelector("x-control"), f=document.querySelector("form");
+		[x.i.form===f,f.elements.length,new FormData(f).get("answer"),x.i.labels.length,x.i.willValidate].join("|")`,
+		"true|2|first|1|true",
+		`x.i.setFormValue(new FormData()); new FormData(f).has("answer")`, "false",
+		`let fd=new FormData(); fd.append("nested","value"); x.i.setFormValue(fd); new FormData(f).get("nested")`, "value",
+		`let file=new File(["data"],"file.txt"); x.i.setFormValue(file); new FormData(f).get("answer").name`, "file.txt",
+		`x.i.setFormValue("again"); x.i.setFormValue(undefined); new FormData(f).has("answer")`, "false",
+		`x.i.setValidity({valueMissing:true},"Required"); [x.i.validity.valueMissing,x.i.validationMessage,x.i.checkValidity()].join("|")`, "true|Required|false",
+		`x.i.setValidity(); x.i.validationMessage`, "",
+		`x.i.setValidity({customError:true},"bad\r\nvalue"); x.i.validationMessage`, "bad\nvalue",
+		`try{x.i.setValidity({valueMissing:true},"Required",document.body)}catch(e){e.name}`, "NotFoundError",
+		`x.setAttribute("readonly",""); x.i.willValidate`, "false",
+		`f.reset(); document.querySelector("fieldset").disabled=true; log.join(",")`, "form:form,reset,disabled:true")
+}

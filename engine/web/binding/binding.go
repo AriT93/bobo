@@ -929,6 +929,67 @@ func writeElementDefinitionOptions(d *bind.OutDict, x *api.ElementDefinitionOpti
 	}
 }
 
+func fromValidityStateFlags(c *bind.Ctx, v js.Value) (x api.ValidityStateFlags, err error) {
+	d, err := bind.Dictionary(c, v)
+	if err != nil {
+		return x, err
+	}
+	readValidityStateFlags(d, &x)
+	return x, d.Err()
+}
+
+func readValidityStateFlags(d *bind.Dict, x *api.ValidityStateFlags) {
+	if !bind.Member(d, "badInput", bind.Boolean, &x.BadInput) {
+		x.BadInput = false
+	}
+	if !bind.Member(d, "customError", bind.Boolean, &x.CustomError) {
+		x.CustomError = false
+	}
+	if !bind.Member(d, "patternMismatch", bind.Boolean, &x.PatternMismatch) {
+		x.PatternMismatch = false
+	}
+	if !bind.Member(d, "rangeOverflow", bind.Boolean, &x.RangeOverflow) {
+		x.RangeOverflow = false
+	}
+	if !bind.Member(d, "rangeUnderflow", bind.Boolean, &x.RangeUnderflow) {
+		x.RangeUnderflow = false
+	}
+	if !bind.Member(d, "stepMismatch", bind.Boolean, &x.StepMismatch) {
+		x.StepMismatch = false
+	}
+	if !bind.Member(d, "tooLong", bind.Boolean, &x.TooLong) {
+		x.TooLong = false
+	}
+	if !bind.Member(d, "tooShort", bind.Boolean, &x.TooShort) {
+		x.TooShort = false
+	}
+	if !bind.Member(d, "typeMismatch", bind.Boolean, &x.TypeMismatch) {
+		x.TypeMismatch = false
+	}
+	if !bind.Member(d, "valueMissing", bind.Boolean, &x.ValueMissing) {
+		x.ValueMissing = false
+	}
+}
+
+func toValidityStateFlags(c *bind.Ctx, x api.ValidityStateFlags) (js.Value, error) {
+	d := bind.NewOutDict(c)
+	writeValidityStateFlags(d, &x)
+	return d.Value()
+}
+
+func writeValidityStateFlags(d *bind.OutDict, x *api.ValidityStateFlags) {
+	bind.Put(d, "badInput", bind.ToBoolean, x.BadInput)
+	bind.Put(d, "customError", bind.ToBoolean, x.CustomError)
+	bind.Put(d, "patternMismatch", bind.ToBoolean, x.PatternMismatch)
+	bind.Put(d, "rangeOverflow", bind.ToBoolean, x.RangeOverflow)
+	bind.Put(d, "rangeUnderflow", bind.ToBoolean, x.RangeUnderflow)
+	bind.Put(d, "stepMismatch", bind.ToBoolean, x.StepMismatch)
+	bind.Put(d, "tooLong", bind.ToBoolean, x.TooLong)
+	bind.Put(d, "tooShort", bind.ToBoolean, x.TooShort)
+	bind.Put(d, "typeMismatch", bind.ToBoolean, x.TypeMismatch)
+	bind.Put(d, "valueMissing", bind.ToBoolean, x.ValueMissing)
+}
+
 func fromToggleEventInit(c *bind.Ctx, v js.Value) (x api.ToggleEventInit, err error) {
 	d, err := bind.Dictionary(c, v)
 	if err != nil {
@@ -8030,6 +8091,61 @@ func init() {
 		})},
 		{Name: "states", Get: bind.Method(classElementInternals, "states", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
 			return bind.Once(c, "states", self.States, toCustomStateSet)
+		})},
+		{Name: "form", Get: bind.Method(classElementInternals, "form", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return toNullableHTMLFormElement(c, self.Form())
+		})},
+		{Name: "labels", Get: bind.Method(classElementInternals, "labels", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return toNullableNodeList(c, self.Labels())
+		})},
+		{Name: "willValidate", Get: bind.Method(classElementInternals, "willValidate", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.ToBoolean(c, self.WillValidate())
+		})},
+		{Name: "validity", Get: bind.Method(classElementInternals, "validity", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return toValidityState(c, self.Validity())
+		})},
+		{Name: "validationMessage", Get: bind.Method(classElementInternals, "validationMessage", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			return bind.ToDOMString(c, self.ValidationMessage())
+		})},
+		{Name: "setFormValue", Length: 1, Call: bind.Method(classElementInternals, "setFormValue", 1, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.OptArg(c, 1, bind.Any)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetFormValue(a0, a1)
+		})},
+		{Name: "checkValidity", Length: 0, Call: bind.Method(classElementInternals, "checkValidity", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			r, err := self.CheckValidity()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, r)
+		})},
+		{Name: "reportValidity", Length: 0, Call: bind.Method(classElementInternals, "reportValidity", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			r, err := self.ReportValidity()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, r)
+		})},
+		{Name: "setValidity", Length: 0, Call: bind.Method(classElementInternals, "setValidity", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, fromValidityStateFlags)
+			if err != nil {
+				return js.Value{}, err
+			}
+			a1, err := bind.DefArg[string](c, 1, bind.DOMString, "")
+			if err != nil {
+				return js.Value{}, err
+			}
+			a2, err := bind.OptArg(c, 2, fromHTMLElement)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetValidity(a0, a1, a2)
 		})},
 	}...)
 

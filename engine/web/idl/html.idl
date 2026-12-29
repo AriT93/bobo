@@ -838,6 +838,28 @@ dictionary ElementDefinitionOptions {
 [Exposed=Window] interface ElementInternals {
   readonly attribute ShadowRoot? shadowRoot;
   [SameObject] readonly attribute CustomStateSet states;
+  readonly attribute HTMLFormElement? form;
+  undefined setFormValue(any value, optional any state);
+  readonly attribute NodeList? labels;
+  readonly attribute boolean willValidate;
+  readonly attribute ValidityState validity;
+  readonly attribute DOMString validationMessage;
+  boolean checkValidity();
+  boolean reportValidity();
+  undefined setValidity(optional ValidityStateFlags flags = {}, optional DOMString message = "", optional HTMLElement anchor);
+};
+
+dictionary ValidityStateFlags {
+  boolean valueMissing = false;
+  boolean typeMismatch = false;
+  boolean patternMismatch = false;
+  boolean tooLong = false;
+  boolean tooShort = false;
+  boolean rangeUnderflow = false;
+  boolean rangeOverflow = false;
+  boolean stepMismatch = false;
+  boolean badInput = false;
+  boolean customError = false;
 };
 
 [Exposed=Window] interface CustomStateSet {

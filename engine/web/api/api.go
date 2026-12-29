@@ -1789,6 +1789,29 @@ type ElementInternals interface {
 	ShadowRoot() ShadowRoot
 	// States must return the same object each time.
 	States() CustomStateSet
+	Form() HTMLFormElement
+	Labels() NodeList
+	WillValidate() bool
+	Validity() ValidityState
+	ValidationMessage() string
+	SetFormValue(value idl.Any, state idl.Optional[idl.Any]) error
+	CheckValidity() (bool, error)
+	ReportValidity() (bool, error)
+	SetValidity(flags ValidityStateFlags, message string, anchor idl.Optional[HTMLElement]) error
+}
+
+// ValidityStateFlags is a dictionary.
+type ValidityStateFlags struct {
+	BadInput        bool
+	CustomError     bool
+	PatternMismatch bool
+	RangeOverflow   bool
+	RangeUnderflow  bool
+	StepMismatch    bool
+	TooLong         bool
+	TooShort        bool
+	TypeMismatch    bool
+	ValueMissing    bool
 }
 
 // CustomStateSet is an interface.

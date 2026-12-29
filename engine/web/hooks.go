@@ -89,6 +89,7 @@ func (w *Window) connected(list []*dom.Node) {
 		}
 		if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.def != nil {
 			w.callback(b.base(), "connectedCallback")
+			w.updateCustomForm(n)
 		} else {
 			w.tryUpgrade(n)
 		}
@@ -105,6 +106,9 @@ func (w *Window) disconnected(list []*dom.Node) {
 		}
 		if b, ok := n.Wrapper.(based); ok {
 			w.callback(b.base(), "disconnectedCallback")
+			if customFormAssociated(n) {
+				w.updateCustomForm(n)
+			}
 		}
 	}
 }
@@ -120,10 +124,12 @@ func (w *Window) moved(list []*dom.Node) {
 		}
 		if b.base().ce.def.calls["connectedMoveCallback"] != nil {
 			w.callback(b.base(), "connectedMoveCallback")
+			w.updateCustomForm(n)
 			continue
 		}
 		w.callback(b.base(), "disconnectedCallback")
 		w.callback(b.base(), "connectedCallback")
+		w.updateCustomForm(n)
 	}
 }
 
@@ -135,6 +141,23 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 		}
 		if base.ce != nil {
 			w.attributeChanged(base, name, ns, old, value)
+			if ns == "" && name == "form" {
+				w.updateCustomForm(n)
+			}
+		}
+	}
+	if ns == "" && name == "disabled" && (customFormAssociated(n) || n.Is(atom.Fieldset)) {
+		for v := n; v != nil; v = v.Next(n) {
+			if customFormAssociated(v) {
+				w.updateCustomForm(v)
+			}
+		}
+	}
+	if ns == "" && name == "id" && n.Is(atom.Form) {
+		for v := n.Root(); v != nil; v = v.Next(n.Root()) {
+			if customFormAssociated(v) && v.HasAttributeNS("", "form") {
+				w.updateCustomForm(v)
+			}
 		}
 	}
 	if ns != "" {

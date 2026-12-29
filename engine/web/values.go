@@ -375,11 +375,17 @@ func (n *node) WillValidate() bool {
 	case atom.Select:
 		return true
 	}
+	if n.ce != nil && n.ce.def != nil && n.ce.def.formAssociated {
+		return true
+	}
 	return false
 }
 
 // flaws are computed even for an element that is barred from validation.
 func (n *node) flaws() (f flaws) {
+	if n.ce != nil {
+		f |= n.ce.validityFlags
+	}
 	if s := n.form; s != nil && s.custom != "" {
 		f |= customError
 	}
@@ -518,6 +524,12 @@ func (w *Window) installForms() error {
 }
 
 func (n *node) ValidationMessage() string {
+	if n.ce != nil && n.ce.def != nil && n.ce.def.formAssociated {
+		if !n.WillValidate() {
+			return ""
+		}
+		return n.ce.validationMessage
+	}
 	if !n.WillValidate() {
 		return ""
 	}
@@ -591,7 +603,7 @@ func (w *Window) validityStates(n *dom.Node) (valid, invalid, user bool) {
 	switch n.DataAtom {
 	case atom.Form, atom.Fieldset:
 		for v := n; v != nil; v = v.Next(n) {
-			if n.DataAtom == atom.Fieldset && v != n && listed(v) && w.obj(v).(based).base().invalid() {
+			if n.DataAtom == atom.Fieldset && v != n && (listed(v) || customFormAssociated(v)) && w.obj(v).(based).base().invalid() {
 				return false, true, false
 			}
 		}
@@ -611,6 +623,14 @@ func (w *Window) validityStates(n *dom.Node) (valid, invalid, user bool) {
 		bad := x.flaws() != 0
 		s := stateOf(n)
 		return !bad, bad, s != nil && s.userValidity
+	}
+	if customFormAssociated(n) {
+		x := w.obj(n).(based).base()
+		if !x.WillValidate() {
+			return false, false, false
+		}
+		bad := x.flaws() != 0
+		return !bad, bad, false
 	}
 	return false, false, false
 }
