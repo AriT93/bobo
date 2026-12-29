@@ -32,7 +32,7 @@ func (n *node) ariaGet(name string, list bool) []*dom.Node {
 		}
 		return out
 	}
-	value, present := n.n.GetAttribute(attr)
+	value, present := n.n.GetAttributeNS("", attr)
 	if !present {
 		return nil
 	}
@@ -76,7 +76,7 @@ func (n *node) ariaSet(name string, values []*dom.Node) {
 	if n.ariaExplicit == nil {
 		n.ariaExplicit = make(map[string][]*dom.Node)
 	}
-	n.n.SetAttribute(attr, "")
+	n.n.SetAttributeNS("", attr, "")
 	n.ariaExplicit[attr] = append([]*dom.Node(nil), values...)
 }
 
