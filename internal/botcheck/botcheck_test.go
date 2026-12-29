@@ -44,3 +44,27 @@ func TestBlockedNeedsShortPage(t *testing.T) {
 		t.Error("page without a challenge phrase must not be blocked")
 	}
 }
+
+func TestHTTPRefusal(t *testing.T) {
+	const challenge = `<iframe src="https://geo.captcha-delivery.com/captcha/" title="DataDome CAPTCHA"></iframe><script src="https://ct.captcha-delivery.com/c.js"></script>`
+	for _, tt := range []struct {
+		name, title string
+		lines       []string
+		status      int
+		source      string
+		want        string
+	}{
+		{"datadome no text", "nytimes.com", nil, 403, challenge, "the site refused bobo (HTTP 403, bot check)"},
+		{"unauthorized", "", nil, 401, "", "the site refused bobo (HTTP 401)"},
+		{"other refusal", "", nil, 429, "", "the site refused bobo (HTTP 429)"},
+		{"legal refusal", "", nil, 451, "", "the site refused bobo (HTTP 451)"},
+		{"visible response", "", []string{"Access denied"}, 403, "", ""},
+		{"unlisted status", "", nil, 500, "", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := HTTPRefusal(tt.status, tt.title, tt.lines, tt.source); got != tt.want {
+				t.Fatalf("HTTPRefusal() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
