@@ -1,6 +1,7 @@
 package web
 
 import (
+	"math"
 	"strings"
 
 	"github.com/AriT93/bobo/engine/dom"
@@ -120,6 +121,26 @@ func (n *node) Decode() (*idl.Promise[idl.Undefined], error) {
 func (n *node) Width() uint32  { return n.shown("width") }
 func (n *node) Height() uint32 { return n.shown("height") }
 func (n *node) shown(name string) uint32 {
+	if n.n.Is(atom.Input) && inputType(n.n) != "image" {
+		return 0
+	}
+	if n.n.Is(atom.Input) {
+		if n.n.Document() == n.w.doc.n && n.n.Connected() {
+			if visible, _ := n.w.view().CheckVisibility(n.n, false, false); visible {
+				width, height := n.inputImageDimensions(true)
+				if name == "width" {
+					return width
+				}
+				return height
+			}
+			width, height := n.inputImageDimensions(false)
+			if name == "width" {
+				return width
+			}
+			return height
+		}
+		return n.size(name)
+	}
 	if n.n.Is(atom.Img) && n.n.Document() == n.w.doc.n && n.n.Connected() {
 		if ok, _ := n.w.view().CheckVisibility(n.n, false, false); ok {
 			r := n.box(n.w.view().BoundingClientRect)
@@ -133,4 +154,36 @@ func (n *node) shown(name string) uint32 {
 		return n.natural(name)
 	}
 	return n.size(name)
+}
+
+func (n *node) inputImageDimensions(rendered bool) (uint32, uint32) {
+	width, height := n.natural("width"), n.natural("height")
+	if width == 0 {
+		width = 300
+	}
+	if height == 0 {
+		height = 150
+	}
+	attrWidth, attrHeight := n.size("width"), n.size("height")
+	validWidth := bind.ParseInteger(n.attr("width")) >= 0 && n.n.HasAttributeNS("", "width")
+	validHeight := bind.ParseInteger(n.attr("height")) >= 0 && n.n.HasAttributeNS("", "height")
+	if rendered {
+		switch {
+		case validWidth && validHeight:
+			return attrWidth, attrHeight
+		case validWidth:
+			return attrWidth, uint32(math.Round(float64(attrWidth) * float64(height) / float64(width)))
+		case validHeight:
+			return uint32(math.Round(float64(attrHeight) * float64(width) / float64(height))), attrHeight
+		default:
+			return width, height
+		}
+	}
+	if validWidth {
+		width = attrWidth
+	}
+	if validHeight {
+		height = attrHeight
+	}
+	return width, height
 }

@@ -84,7 +84,11 @@ func Pages(dir, apis, streams string, suites []PageSuite, f conformance.Filter, 
 		case s.api:
 			from = apis
 		}
-		r, err := pageReport(from, suite, f, s.api)
+		shared := ""
+		if s.api {
+			shared = dir
+		}
+		r, err := pageReport(from, suite, f, s.api, shared)
 		if err != nil {
 			return nil, err
 		}
@@ -95,14 +99,14 @@ func Pages(dir, apis, streams string, suites []PageSuite, f conformance.Filter, 
 
 // Storage runs the Web Storage pages in their own pinned checkout.
 func Storage(dir string, f conformance.Filter) (conformance.Report, error) {
-	return pageReport(dir, "webstorage", f, true)
+	return pageReport(dir, "webstorage", f, true, "")
 }
 
 func IndexedDB(dir string, f conformance.Filter) (conformance.Report, error) {
-	return pageReport(dir, "IndexedDB", f, true)
+	return pageReport(dir, "IndexedDB", f, true, "")
 }
 
-func pageReport(from, suite string, f conformance.Filter, api bool) (conformance.Report, error) {
+func pageReport(from, suite string, f conformance.Filter, api bool, shared string) (conformance.Report, error) {
 	files, err := pageFiles(from, suite, f)
 	if err != nil {
 		return conformance.Report{}, err
@@ -131,7 +135,7 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 		wg.Go(func() {
 			room <- struct{}{}
 			defer func() { <-room }()
-			results[i] = pageFile(from, file, api)
+			results[i] = pageFile(from, file, api, shared)
 		})
 	}
 	wg.Wait()
@@ -216,6 +220,7 @@ const fetchForTests = `(get => { globalThis.console = {log() {}, info() {}, warn
 // pageHost serves the checkout.
 type pageHost struct {
 	dir        string
+	shared     string // shared WPT resources from the full pages checkout
 	apis       bool
 	testdriver bool
 	origin     string // of the page
@@ -271,7 +276,13 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 		return nil, nil, errors.New("no Python here")
 	}
 	if body, err = os.ReadFile(name(file)); err != nil {
-		return nil, nil, err
+		if h.shared == "" {
+			return nil, nil, err
+		}
+		body, err = os.ReadFile(filepath.Join(h.shared, filepath.FromSlash(strings.TrimPrefix(file, "/"))))
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 	expand := func(b []byte) []byte {
 		return template.ReplaceAllFunc(b, func(m []byte) []byte {
@@ -447,8 +458,13 @@ func (h *pageHost) Console(_, text string) {
 }
 
 // pageFile runs one test. Its first case says whether the harness was content.
-func pageFile(dir, file string, apis bool) []conformance.Case {
-	h := &pageHost{dir: dir, apis: apis, testdriver: true, origin: pageOrigin}
+
+func pageFile(dir, file string, apis bool, sharedDirs ...string) []conformance.Case {
+	shared := ""
+	if len(sharedDirs) > 0 {
+		shared = sharedDirs[0]
+	}
+	h := &pageHost{dir: dir, shared: shared, apis: apis, testdriver: true, origin: pageOrigin}
 	if strings.HasSuffix(file, ".worker.js") {
 		h.workerFile = "/" + file
 	}
@@ -515,7 +531,7 @@ func (h *pageHost) run(file string) (result string, err error) {
 	if h.workerFile != "" && strings.HasPrefix(file, "WebCryptoAPI/") {
 		budget, waitReport = max(budget, 90*time.Second), true
 	}
-	p, err := web.New(web.Options{Host: h, AllowHeavyResources: strings.HasPrefix(file, imageSuite+"/"),
+	p, err := web.New(web.Options{Host: h, AllowHeavyResources: strings.HasPrefix(file, imageSuite+"/") || strings.HasSuffix(file, "/the-input-element/image-width-height.html"),
 		JS: js.Options{OnPanic: func(v any, stack []byte) { h.Console("error", fmt.Sprintf("panic: %v\n%s", v, stack)) }},
 		// For a script that never ends. Other agents may be slow, so it is long.
 		Loop: js.LoopOptions{TaskLimit: 2 * time.Minute, ChildHorizon: budget},

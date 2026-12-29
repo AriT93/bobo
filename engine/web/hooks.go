@@ -40,7 +40,7 @@ func (w *Window) hook(d *dom.Document) {
 			if t, ok := n.Wrapper.(targeter); ok {
 				t.events().w = w
 			}
-			if n.Is(atom.Img) {
+			if n.Is(atom.Img) || isImageInput(n) {
 				w.loadImage(n)
 			}
 			if b, ok := n.Wrapper.(based); ok && b.base().ce != nil {
@@ -83,7 +83,7 @@ func (w *Window) connected(list []*dom.Node) {
 			continue
 		case isFrame(n):
 			w.addFrame(n)
-		case w.page.opt.AllowHeavyResources && n.Is(atom.Img):
+		case w.page.opt.AllowHeavyResources && (n.Is(atom.Img) || isImageInput(n)):
 			w.loadImage(n)
 		case w.page.opt.AllowHeavyResources && n.Is(atom.Video):
 			w.video(n)
@@ -169,7 +169,7 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 		w.pictureChanged(n.Parent)
 	case w.page.opt.AllowHeavyResources && n.Is(atom.Video) && name == "src" && n.Connected():
 		w.video(n)
-	case n.Is(atom.Img) && (name == "src" || name == "srcset" || w.page.opt.AllowHeavyResources && (name == "sizes" || name == "loading" || name == "crossorigin" || name == "referrerpolicy")):
+	case (n.Is(atom.Img) || isImageInput(n)) && (name == "src" || name == "srcset" || w.page.opt.AllowHeavyResources && (name == "sizes" || name == "loading" || name == "crossorigin" || name == "referrerpolicy")):
 		w.loadImage(n)
 	case isFrame(n):
 		w.frameAttribute(n, name, value)
@@ -180,7 +180,7 @@ func (w *Window) attribute(n *dom.Node, ns, name string, old, value *string) {
 
 // created looks at the attributes of an element that came with some.
 func (w *Window) created(n *dom.Node) {
-	if n.Is(atom.Img) {
+	if n.Is(atom.Img) || isImageInput(n) {
 		w.loadImage(n)
 	}
 	for i := range n.Attributes {
@@ -188,6 +188,10 @@ func (w *Window) created(n *dom.Node) {
 			w.attributeHandler(n, a.Key[2:], &a.Val)
 		}
 	}
+}
+
+func isImageInput(n *dom.Node) bool {
+	return n.Is(atom.Input) && inputType(n) == "image"
 }
 
 // policy is the content security policy. The host enforces the one of the
