@@ -27,6 +27,7 @@ type control struct {
 	modal         bool // of a dialog
 	start, end    uint32
 	direction     string
+	selectQueued  bool
 	custom        string // validity message
 	before        []*dom.Node
 	wasChecked    bool
@@ -434,15 +435,26 @@ func (n *node) textValue() string { return controlValue(n.n) }
 
 func (n *node) selectRange(start, end uint32, direction string) error {
 	size := uint32(dom.Units(n.textValue()))
+	start = min(start, size)
 	end = min(end, size)
-	start = min(start, end)
+	if end < start {
+		end = start
+	}
 	if direction != "forward" && direction != "backward" {
 		direction = "none"
 	}
 	s := n.state()
-	if s.start != start || s.end != end || s.direction != direction {
+	oldStart, oldEnd, oldDirection := n.selection()
+	if oldStart != start || oldEnd != end || oldDirection != direction {
 		s.start, s.end, s.direction = start, end, direction
-		n.w.post(func() error { n.w.fire(n.n, "select", true, false); return nil })
+		if !s.selectQueued {
+			s.selectQueued = true
+			n.w.post(func() error {
+				s.selectQueued = false
+				n.w.fire(n.n, "select", true, false)
+				return nil
+			})
+		}
 	}
 	return nil
 }

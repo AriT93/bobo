@@ -325,3 +325,14 @@ func TestSerialize(t *testing.T) {
 		}
 	}
 }
+
+func TestTextControlSelectEventIsQueuedAndCoalesced(t *testing.T) {
+	p := open(t, nil, `<!doctype html><body><input value="abcd">`, options_{}).settle()
+	if got := p.eval(`let input = document.querySelector("input"); let events = 0; input.addEventListener("select", () => events++); input.setSelectionRange(0, 1); input.setSelectionRange(0, 2); input.setSelectionRange(0, 2); events`); got != "0" {
+		t.Fatalf("select fired synchronously: %s", got)
+	}
+	p.settle()
+	if got := p.eval(`events`); got != "1" {
+		t.Fatalf("queued select event count = %s, want 1", got)
+	}
+}
