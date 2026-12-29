@@ -213,6 +213,10 @@
 		const method = (name, convert) => ({[name]() {
 			const s = states.get(this)
 			if (!s) return Promise.reject(new TypeError("Illegal invocation"))
+			if (s.body?.reason !== undefined && !unusable(s.body)) {
+				s.body.used = true
+				return Promise.reject(s.body.reason)
+			}
 			const type = getValue(of(headersOf, s.headers), "content-type") ?? ""
 			return consume(s.body).then(bytes => convert(bytes, type))
 		}})[name]

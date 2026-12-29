@@ -168,13 +168,6 @@ that policy cumulatively to avoid disclosing a URL
 to a later server that the redirecting server did not receive. The
 `redirect-referrer-override` cases that expect more disclosure therefore remain
 failures on purpose.
-For redirect modes, Fetch says manual “retrieves an opaque-redirect filtered
-response”; the response keeps the original request URL visible, while a CORS
-failure on the redirect response still rejects the fetch.
-Fetch's HTTP-network-or-cache fetch says “If parsing response’s header list
-fails, then return a network error.” A response header containing a null byte
-therefore rejects `fetch()`; the broker fixture preserves that invalid byte so
-the engine, rather than the fixture, enforces the rule.
 
 - A test that waits for something that cannot come any more is told so at once.
 - Files for Python do not run, and `pipe` has `header`, `status` and `trickle`.
