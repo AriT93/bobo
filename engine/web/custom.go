@@ -316,8 +316,15 @@ type elementInternals struct {
 	ariaPresent  map[string]bool
 }
 
-func (*elementInternals) IDLName() string       { return "ElementInternals" }
-func (i *elementInternals) TraceJS(t idl.Trace) { i.node.n.TraceTo(t) }
+func (*elementInternals) IDLName() string { return "ElementInternals" }
+func (i *elementInternals) TraceJS(t idl.Trace) {
+	i.node.n.TraceTo(t)
+	for _, refs := range i.ariaExplicit {
+		for _, ref := range refs {
+			keepAll(t, i.node.w.obj(ref))
+		}
+	}
+}
 func (i *elementInternals) ShadowRoot() api.ShadowRoot {
 	if i.node.n.Shadow == nil || !i.node.n.Shadow.InternalsAvailable {
 		return nil
@@ -326,20 +333,47 @@ func (i *elementInternals) ShadowRoot() api.ShadowRoot {
 }
 func (i *elementInternals) States() api.CustomStateSet { return nil }
 
-func (i *elementInternals) Form() api.HTMLFormElement {
-	if i.node.ce == nil {
-		return nil
+func (i *elementInternals) requireFormAssociated() error {
+	if !customFormAssociated(i.node.n) {
+		return notSupported("element is not form-associated")
 	}
-	return as[api.HTMLFormElement](i.node.ce.form)
+	return nil
 }
-func (i *elementInternals) Labels() api.NodeList        { return i.node.customLabels() }
-func (i *elementInternals) WillValidate() bool          { return i.node.customWillValidate() }
-func (i *elementInternals) Validity() api.ValidityState { return i.node.Validity() }
-func (i *elementInternals) ValidationMessage() string {
-	if !i.WillValidate() {
-		return ""
+func (i *elementInternals) Form() (api.HTMLFormElement, error) {
+	if err := i.requireFormAssociated(); err != nil {
+		return nil, err
 	}
-	return i.node.ce.validationMessage
+	if i.node.ce == nil {
+		return nil, nil
+	}
+	return as[api.HTMLFormElement](i.node.ce.form), nil
+}
+func (i *elementInternals) Labels() (api.NodeList, error) {
+	if err := i.requireFormAssociated(); err != nil {
+		return nil, err
+	}
+	return i.node.Labels(), nil
+}
+func (i *elementInternals) WillValidate() (bool, error) {
+	if err := i.requireFormAssociated(); err != nil {
+		return false, err
+	}
+	return i.node.WillValidate(), nil
+}
+func (i *elementInternals) Validity() (api.ValidityState, error) {
+	if err := i.requireFormAssociated(); err != nil {
+		return nil, err
+	}
+	return i.node.Validity(), nil
+}
+func (i *elementInternals) ValidationMessage() (string, error) {
+	if err := i.requireFormAssociated(); err != nil {
+		return "", err
+	}
+	if !i.node.WillValidate() {
+		return "", nil
+	}
+	return i.node.ce.validationMessage, nil
 }
 func (i *elementInternals) SetFormValue(value idl.Any, state idl.Optional[idl.Any]) error {
 	if !customFormAssociated(i.node.n) {
@@ -486,7 +520,7 @@ func (w *Window) updateCustomForm(n *dom.Node) {
 		x.ce.form = f
 		w.callback(x, "formAssociatedCallback", as[api.HTMLFormElement](f))
 	}
-	disabled := x.customDisabled()
+	disabled := disabled(n)
 	if !x.ce.disabledKnown {
 		x.ce.formDisabled, x.ce.disabledKnown = disabled, true
 		if disabled {
@@ -499,12 +533,25 @@ func (w *Window) updateCustomForm(n *dom.Node) {
 }
 
 func (w *Window) refreshFormAttributeOwners() {
+	nodes := make([]*dom.Node, 0, len(w.formAttrs))
 	for n := range w.formAttrs {
 		if n.Connected() {
-			w.updateCustomForm(n)
+			nodes = append(nodes, n)
 		} else {
 			delete(w.formAttrs, n)
 		}
+	}
+	slices.SortFunc(nodes, func(a, b *dom.Node) int {
+		if a == b {
+			return 0
+		}
+		if a.CompareDocumentPosition(b)&dom.Following != 0 {
+			return -1
+		}
+		return 1
+	})
+	for _, n := range nodes {
+		w.updateCustomForm(n)
 	}
 }
 

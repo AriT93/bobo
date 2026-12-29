@@ -8093,19 +8093,39 @@ func init() {
 			return bind.Once(c, "states", self.States, toCustomStateSet)
 		})},
 		{Name: "form", Get: bind.Method(classElementInternals, "form", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
-			return toNullableHTMLFormElement(c, self.Form())
+			x, err := self.Form()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableHTMLFormElement(c, x)
 		})},
 		{Name: "labels", Get: bind.Method(classElementInternals, "labels", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
-			return toNullableNodeList(c, self.Labels())
+			x, err := self.Labels()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toNullableNodeList(c, x)
 		})},
 		{Name: "willValidate", Get: bind.Method(classElementInternals, "willValidate", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
-			return bind.ToBoolean(c, self.WillValidate())
+			x, err := self.WillValidate()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToBoolean(c, x)
 		})},
 		{Name: "validity", Get: bind.Method(classElementInternals, "validity", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
-			return toValidityState(c, self.Validity())
+			x, err := self.Validity()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return toValidityState(c, x)
 		})},
 		{Name: "validationMessage", Get: bind.Method(classElementInternals, "validationMessage", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
-			return bind.ToDOMString(c, self.ValidationMessage())
+			x, err := self.ValidationMessage()
+			if err != nil {
+				return js.Value{}, err
+			}
+			return bind.ToDOMString(c, x)
 		})},
 		{Name: "ariaActiveDescendantElement", Get: bind.Method(classElementInternals, "ariaActiveDescendantElement", 0, 0, func(c *bind.Ctx, self api.ElementInternals) (js.Value, error) {
 			return toNullableElement(c, self.AriaActiveDescendantElement())

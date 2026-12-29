@@ -1789,11 +1789,11 @@ type ElementInternals interface {
 	ShadowRoot() ShadowRoot
 	// States must return the same object each time.
 	States() CustomStateSet
-	Form() HTMLFormElement
-	Labels() NodeList
-	WillValidate() bool
-	Validity() ValidityState
-	ValidationMessage() string
+	Form() (HTMLFormElement, error)
+	Labels() (NodeList, error)
+	WillValidate() (bool, error)
+	Validity() (ValidityState, error)
+	ValidationMessage() (string, error)
 	AriaActiveDescendantElement() Element
 	SetAriaActiveDescendantElement(value Element) error
 	AriaControlsElements() *[]Element

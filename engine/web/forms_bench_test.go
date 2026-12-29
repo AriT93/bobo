@@ -28,6 +28,27 @@ func BenchmarkFormAssociatedControls(b *testing.B) {
 	}
 }
 
+func BenchmarkPlainFormControls(b *testing.B) {
+	p := open(b, nil, `<form id=f></form>`, options_{})
+	p.eval(`let form=document.querySelector("form"), fragment=document.createDocumentFragment();
+		for(let i=0;i<1000;i++){let e=document.createElement("input");e.setAttribute("form","f");e.name="value";fragment.append(e)}
+		document.body.append(fragment); globalThis.testForm=form;`)
+	for _, bench := range []struct {
+		name string
+		src  string
+	}{
+		{"elements", `testForm.elements.length`},
+		{"submit", `testForm.submit()`},
+		{"invalid", `document.querySelectorAll(":invalid").length`},
+	} {
+		b.Run(bench.name, func(b *testing.B) {
+			for b.Loop() {
+				p.eval(bench.src)
+			}
+		})
+	}
+}
+
 func BenchmarkInsertIDsWithoutForms(b *testing.B) {
 	p := open(b, nil, `<div id=container></div>`, options_{})
 	p.eval(`globalThis.container=document.querySelector("#container")`)

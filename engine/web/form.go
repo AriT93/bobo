@@ -55,6 +55,9 @@ func stateOf(n *dom.Node) *control {
 func getAttr(n *dom.Node, name string) string { v, _ := n.GetAttributeNS("", name); return v }
 
 func listed(n *dom.Node) bool {
+	if customFormAssociated(n) {
+		return true
+	}
 	switch n.DataAtom {
 	case atom.Button, atom.Fieldset, atom.Input, atom.Object, atom.Output, atom.Select, atom.Textarea:
 		return n.NamespaceURI == dom.HTML
@@ -84,21 +87,12 @@ func formOwner(n *dom.Node) *dom.Node {
 	if n.Type != dom.ElementNode || n.NamespaceURI != dom.HTML {
 		return nil
 	}
-	if b, ok := n.Wrapper.(based); ok && b.base().ce != nil && b.base().ce.def != nil && b.base().ce.def.formAssociated {
-		if n.HasAttributeNS("", "form") && n.Connected() {
-			if id := getAttr(n, "form"); id != "" {
+	if listed(n) {
+		if id, ok := n.GetAttributeNS("", "form"); ok && n.Connected() {
+			if id != "" {
 				if f := n.Root().GetElementById(id); f != nil && f.Is(atom.Form) {
 					return f
 				}
-			}
-			return nil
-		}
-		return ancestor(n, atom.Form)
-	}
-	if listed(n) {
-		if id, ok := n.GetAttributeNS("", "form"); ok && n.Connected() {
-			if f := n.Root().GetElementById(id); f != nil && f.Is(atom.Form) {
-				return f
 			}
 			return nil
 		}
@@ -132,24 +126,15 @@ func (n *node) Form() api.HTMLFormElement {
 }
 
 func disabled(n *dom.Node) bool {
-	if customFormAssociated(n) {
-		if n.HasAttributeNS("", "disabled") {
-			return true
-		}
-		for c, p := n, n.Parent; p != nil; c, p = p, p.Parent {
-			if p.Is(atom.Fieldset) && p.HasAttributeNS("", "disabled") && !(c.Is(atom.Legend) && child(p, atom.Legend) == c) {
-				return true
-			}
-		}
+	if n.NamespaceURI != dom.HTML {
 		return false
 	}
 	switch n.DataAtom {
 	case atom.Button, atom.Input, atom.Select, atom.Textarea, atom.Fieldset, atom.Optgroup, atom.Option:
 	default:
-		return false
-	}
-	if n.NamespaceURI != dom.HTML {
-		return false
+		if !customFormAssociated(n) {
+			return false
+		}
 	}
 	if n.HasAttributeNS("", "disabled") {
 		return true
@@ -650,37 +635,6 @@ func (n *node) Labels() api.NodeList {
 		}
 		return out
 	})}
-}
-
-func (n *node) customLabels() api.NodeList {
-	if !customFormAssociated(n.n) {
-		return nil
-	}
-	c := n.n
-	return &nodeList{n.w, c.LiveList(func() (out []*dom.Node) {
-		r := c.Root()
-		for v := r; v != nil; v = v.Next(r) {
-			if v.Is(atom.Label) && labeled(v) == c {
-				out = append(out, v)
-			}
-		}
-		return out
-	})}
-}
-
-func (n *node) customDisabled() bool {
-	if n.has("disabled") {
-		return true
-	}
-	for c, p := n.n, n.n.Parent; p != nil; c, p = p, p.Parent {
-		if p.Is(atom.Fieldset) && p.HasAttributeNS("", "disabled") && !(c.Is(atom.Legend) && child(p, atom.Legend) == c) {
-			return true
-		}
-	}
-	return false
-}
-func (n *node) customWillValidate() bool {
-	return customFormAssociated(n.n) && !n.customDisabled() && !n.has("readonly") && ancestor(n.n, atom.Datalist) == nil
 }
 
 // form is a form element.

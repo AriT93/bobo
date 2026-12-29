@@ -1,6 +1,10 @@
 package web
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/AriT93/bobo/engine/js"
+)
 
 func TestAttachInternals(t *testing.T) {
 	check(t, options_{stress: true}, `<x-a></x-a><button id=b></button>`,
@@ -63,6 +67,14 @@ func TestFormAttributeOwnerRefresh(t *testing.T) {
 		[first,duplicate,owners.join()].join("|")`, "form|form,null|form,null,form,null,form,null")
 }
 
+func TestFormAttributeOwnerCallbacksInTreeOrder(t *testing.T) {
+	check(t, options_{}, `<x-first form=late></x-first><x-second form=late></x-second>`, `
+		let order=[];
+		customElements.define("x-first", class extends HTMLElement { static formAssociated=true; formAssociatedCallback(f){if(f)order.push("first")} });
+		customElements.define("x-second", class extends HTMLElement { static formAssociated=true; formAssociatedCallback(f){if(f)order.push("second")} });
+		let f=document.createElement("form"); f.id="late"; document.body.append(f); order.join(",")`, "first,second")
+}
+
 func TestElementInternalsARIA(t *testing.T) {
 	check(t, options_{}, `<span id=label>Label</span><x-aria></x-aria>`, `
 		customElements.define("x-aria", class extends HTMLElement {
@@ -73,4 +85,28 @@ func TestElementInternalsARIA(t *testing.T) {
 		[x.i.role,x.i.ariaLabel,x.getAttribute("role"),x.getAttribute("aria-label"),x.getAttribute("aria-labelledby"),x.i.ariaLabelledByElements[0]===label].join("|")`,
 		"checkbox|Default label||||true",
 		`document.querySelector("x-aria").i.ariaLabel=null; document.querySelector("x-aria").i.ariaLabel`, "null")
+}
+
+func TestElementInternalsFormGettersRequireAssociation(t *testing.T) {
+	check(t, options_{}, `<x-plain></x-plain>`, `
+		customElements.define("x-plain", class extends HTMLElement { constructor(){ super(); this.i=this.attachInternals() } });
+		let i=document.querySelector("x-plain").i;
+		["form","labels","willValidate","validity","validationMessage"].map(k=>{try{i[k];return "none"}catch(e){return e.name}}).join(",")`,
+		"NotSupportedError,NotSupportedError,NotSupportedError,NotSupportedError,NotSupportedError")
+}
+
+func TestElementInternalsTraceFormAndARIAValues(t *testing.T) {
+	p := open(t, nil, `<html><body><form id=f><x-control form=f name=upload></x-control></form><span id=label>Kept label</span></body></html>`, options_{}).settle()
+	if got := p.eval(`customElements.define("x-control", class extends HTMLElement {
+		static formAssociated=true;
+		constructor(){ super(); this.i=this.attachInternals(); let file=new File(["data"],"kept.txt"); this.i.setFormValue(file,file); }
+	}); globalThis.x=document.querySelector("x-control"); x.i.ariaLabelledByElements=[document.querySelector("#label")]; typeof x`); got != "object" {
+		t.Fatalf("initial internals setup: %s", got)
+	}
+	done := make(chan struct{})
+	p.Loop.Post(js.SourceUser, func() error { p.RT.Collect(); close(done); return nil })
+	<-done
+	if got := p.eval(`new FormData(document.querySelector("form")).get("upload").name+"|"+x.i.ariaLabelledByElements[0].textContent`); got != "kept.txt|Kept label" {
+		t.Fatalf("traced internals references after collection: got %q", got)
+	}
 }

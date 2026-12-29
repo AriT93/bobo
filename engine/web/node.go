@@ -115,8 +115,32 @@ func el(e selector.Element) api.Element {
 
 func (n *node) TraceJS(t idl.Trace) {
 	n.n.TraceJS(t)
-	if n.ce != nil && n.ce.internals != nil {
-		t.Keep(n.ce.internals)
+	if n.ce != nil {
+		if n.ce.internals != nil {
+			t.Keep(n.ce.internals)
+		}
+		if n.ce.form != nil {
+			keepAll(t, n.w.obj(n.ce.form))
+		}
+		if n.ce.validityAnchor != nil {
+			keepAll(t, n.w.obj(n.ce.validityAnchor))
+		}
+		for _, entry := range n.ce.formValue {
+			if entry.file != nil {
+				t.Keep(entry.file)
+			}
+		}
+		switch state := n.ce.formState.(type) {
+		case []formEntry:
+			for _, entry := range state {
+				if entry.file != nil {
+					t.Keep(entry.file)
+				}
+			}
+		case nil:
+		default:
+			t.Keep(state)
+		}
 	}
 }
 

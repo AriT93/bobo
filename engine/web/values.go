@@ -376,7 +376,7 @@ func (n *node) WillValidate() bool {
 		return true
 	}
 	if n.ce != nil && n.ce.def != nil && n.ce.def.formAssociated {
-		return true
+		return !n.has("readonly")
 	}
 	return false
 }

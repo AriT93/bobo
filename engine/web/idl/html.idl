@@ -838,12 +838,12 @@ dictionary ElementDefinitionOptions {
 [Exposed=Window] interface ElementInternals {
   readonly attribute ShadowRoot? shadowRoot;
   [SameObject] readonly attribute CustomStateSet states;
-  readonly attribute HTMLFormElement? form;
+  [Throws] readonly attribute HTMLFormElement? form;
   undefined setFormValue(any value, optional any state);
-  readonly attribute NodeList? labels;
-  readonly attribute boolean willValidate;
-  readonly attribute ValidityState validity;
-  readonly attribute DOMString validationMessage;
+  [Throws] readonly attribute NodeList? labels;
+  [Throws] readonly attribute boolean willValidate;
+  [Throws] readonly attribute ValidityState validity;
+  [Throws] readonly attribute DOMString validationMessage;
   boolean checkValidity();
   boolean reportValidity();
   undefined setValidity(optional ValidityStateFlags flags = {}, optional DOMString message = "", optional HTMLElement anchor);
