@@ -151,7 +151,7 @@ func cut(s string, size int) string {
 // Fetch gets a resource for a script element or for a script.
 func (p *page) Fetch(ctx context.Context, r web.Request) (*web.Response, error) {
 	a := ipc.FetchParams{URL: r.URL, Method: r.Method, Headers: r.Header, Mode: r.Mode, Credentials: r.Credentials, Cache: r.Cache,
-		Redirect: r.Redirect, Integrity: r.Integrity, Nonce: r.Nonce, ReferrerPolicy: r.ReferrerPolicy, Destination: r.Destination,
+		Redirect: r.Redirect, Referrer: r.Referrer, Integrity: r.Integrity, Nonce: r.Nonce, ReferrerPolicy: r.ReferrerPolicy, Destination: r.Destination,
 		ParserInserted: r.ParserInserted, Keepalive: r.Keepalive}
 	var in io.Reader // stays nil without a body
 	if r.Body != nil {

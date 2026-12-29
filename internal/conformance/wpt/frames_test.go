@@ -67,3 +67,41 @@ func TestFrames(t *testing.T) {
 	}
 	t.Fatal("missing webmessaging report")
 }
+
+func TestFetchAPIFileRunsInOneSuite(t *testing.T) {
+	files := []string{
+		"fetch/api/basic.any.js",
+		"fetch/api/cors/preflight.https.any.js",
+		"fetch/api/request.h2.window.js",
+		"fetch/api/response.html",
+	}
+	for _, file := range files {
+		page, broker := fetchPageFile(file), fetchBrokerFile(file)
+		if page == broker {
+			t.Errorf("%s selected by page=%t broker=%t; want exactly one suite", file, page, broker)
+		}
+	}
+	if !fetchPageFile(files[1]) || !fetchPageFile(files[2]) || fetchBrokerFile(files[1]) || fetchBrokerFile(files[2]) {
+		t.Fatal("HTTPS and HTTP/2 cases must stay in the page suite")
+	}
+	if !fetchBrokerFile(files[0]) || !fetchBrokerFile(files[3]) || fetchPageFile(files[0]) || fetchPageFile(files[3]) {
+		t.Fatal("HTTP window cases must run with the broker")
+	}
+}
+
+func TestFrameLimitHonorsLongWPTTimeout(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "fetch", "api", "keepalive.any.js")
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("// META: timeout=long\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := frameLimit(dir, "fetch/api/keepalive.any.js"); got != 4*time.Minute {
+		t.Fatalf("long WPT timeout = %s", got)
+	}
+	if got := frameLimit(dir, "fetch/api/ordinary.any.js"); got != 30*time.Second {
+		t.Fatalf("default WPT timeout = %s", got)
+	}
+}

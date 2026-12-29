@@ -341,6 +341,7 @@ var exchangeClass = &js.Class{Name: "FetchHandle"}
 // scriptRequest is what a module sends as JSON.
 type scriptRequest struct {
 	URL, Method, Mode, Credentials, Cache, Redirect, ReferrerPolicy, Integrity string
+	Referrer                                                                   *string
 	Headers                                                                    [][2]string
 	Keepalive                                                                  bool
 	Timeout                                                                    float64 // of a synchronous one, in ms
@@ -373,6 +374,7 @@ func (w *Window) request(c *js.Call) (r Request, timeout time.Duration, err erro
 	}
 	r = Request{URL: a.URL, Method: a.Method, Header: a.Headers, Body: body, Mode: a.Mode, Credentials: a.Credentials,
 		Cache: a.Cache, Redirect: a.Redirect, ReferrerPolicy: a.ReferrerPolicy, Integrity: a.Integrity, Keepalive: a.Keepalive}
+	r.Referrer = a.Referrer
 	if w.scope != nil {
 		r.WorkerURL = w.page.worker.address
 	}
@@ -635,6 +637,9 @@ func (n *natives) text() {
 		if err != nil {
 			return js.Undefined, err
 		}
+		if len(b) == 0 {
+			return js.Undefined, js.TypeErrorf("the body is not a form")
+		}
 		r := multipart.NewReader(bytes.NewReader(b), boundary)
 		parts, err := c.Realm.NewArray()
 		if err != nil {
@@ -642,7 +647,7 @@ func (n *natives) text() {
 		}
 		for i := 0; ; i++ {
 			p, err := r.NextRawPart()
-			if err == io.EOF && i > 0 {
+			if err == io.EOF {
 				return parts, nil
 			}
 			if err != nil || i >= 10000 || p.FormName() == "" {

@@ -131,11 +131,27 @@ func referrerPolicy(values []string) ReferrerPolicy {
 }
 
 func (r *Request) referer() string {
+	value := r.refererWithPolicy(r.ReferrerPolicy)
+	if value == "" {
+		return ""
+	}
+	for _, policy := range r.referrerLimits {
+		next := r.refererWithPolicy(policy)
+		if next == "" {
+			return ""
+		}
+		if len(next) < len(value) {
+			value = next
+		}
+	}
+	return value
+}
+
+func (r *Request) refererWithPolicy(policy ReferrerPolicy) string {
 	u := r.Referrer
 	if u == nil || !httpURL(u) {
 		return ""
 	}
-	policy := r.ReferrerPolicy
 	if policy == "" {
 		policy = "strict-origin-when-cross-origin"
 	}

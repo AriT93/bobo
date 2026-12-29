@@ -264,7 +264,7 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 	r := fetch.Request{
 		URL: u, Method: a.Method, Header: map[string][]string{},
 		Mode: fetch.Mode(a.Mode), Credentials: fetch.Credentials(a.Credentials), Cache: fetch.CacheMode(a.Cache),
-		Redirect: fetch.Redirect(a.Redirect), ReferrerPolicy: fetch.ReferrerPolicy(a.ReferrerPolicy), Integrity: a.Integrity,
+		Redirect: fetch.Redirect(a.Redirect), ReferrerPolicy: cmp.Or(fetch.ReferrerPolicy(a.ReferrerPolicy), p.policy), Integrity: a.Integrity,
 		Initiator: "fetch", Destination: fetch.Destination(a.Destination), OpaqueBody: a.Destination == "script" || a.Destination == "style" || a.Destination == "image",
 		Allow: func(u *url.URL, redirected bool) bool {
 			destination := a.Destination
@@ -277,6 +277,18 @@ func (p *Page) request(params json.RawMessage) (fetch.Request, bool, error) {
 
 		Origin: p.origin, InitiatorAddressSpace: p.space, SecureContext: p.tls,
 		Referrer: p.base(), TopLevelSite: p.topSite, CrossSite: p.foreign,
+	}
+	if a.Referrer != nil {
+		switch *a.Referrer {
+		case "about:client":
+		case "":
+			r.Referrer = nil
+		default:
+			r.Referrer, err = url.Parse(*a.Referrer, nil)
+			if err != nil || r.Referrer.Protocol() != "http:" && r.Referrer.Protocol() != "https:" || r.Referrer.Origin() != p.origin {
+				r.Referrer = p.base()
+			}
+		}
 	}
 	if p.worker != nil {
 		if p.origin == "null" {

@@ -16,10 +16,11 @@ import (
 
 // host is a network in memory with a console.
 type host struct {
-	t      testing.TB
-	files  map[string]string
-	opaque string
-	wait   map[string]chan struct{} // a file that arrives later
+	t              testing.TB
+	files          map[string]string
+	opaque         string
+	opaqueRedirect string
+	wait           map[string]chan struct{} // a file that arrives later
 
 	mu   sync.Mutex
 	log  []string
@@ -45,6 +46,9 @@ func (h *host) Fetch(ctx context.Context, r Request) (*Response, error) {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
+	}
+	if r.URL == h.opaqueRedirect {
+		return &Response{URL: r.URL, Type: "opaqueredirect", Status: 0}, nil
 	}
 	body, ok := h.files[r.URL]
 	if !ok {

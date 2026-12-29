@@ -25,6 +25,7 @@ import (
 	"github.com/AriT93/bobo/engine/content"
 	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
+	"github.com/AriT93/bobo/engine/web"
 	"github.com/AriT93/bobo/internal/conformance"
 )
 
@@ -122,7 +123,47 @@ func Frames(o conformance.Options) ([]conformance.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	return runFrames(ctx, dir, o)
+	reports, err := runFrames(ctx, dir, o)
+	if err != nil || len(o.Filter.Paths) > 0 && !slices.ContainsFunc(o.Filter.Paths, func(p string) bool {
+		return strings.Contains("fetch/api", p) || strings.Contains(p, "fetch/api")
+	}) {
+		return reports, err
+	}
+	apiDir, err := conformance.WPTAPIs.Fetch(o.Cache)
+	if err != nil {
+		return nil, err
+	}
+	fetchReports, err := runFetchFrames(ctx, apiDir, o)
+	return append(reports, fetchReports...), err
+}
+
+func runFetchFrames(ctx context.Context, dir string, o conformance.Options) ([]conformance.Report, error) {
+	h := &pageHost{dir: dir, reporter: frameReporter, apis: true}
+	return h.serveFrames(func() ([]conformance.Report, error) {
+		files, err := pageFiles(dir, "fetch/api", o.Filter)
+		if err != nil {
+			return nil, err
+		}
+		selected := files[:0]
+		for _, file := range files {
+			if !fetchBrokerFile(file) {
+				continue
+			}
+			selected = append(selected, file)
+		}
+		results := make([][]conformance.Case, len(selected))
+		room := make(chan struct{}, 4)
+		var wg sync.WaitGroup
+		for i, file := range selected {
+			room <- struct{}{}
+			wg.Go(func() {
+				defer func() { <-room }()
+				results[i] = h.frameFile(ctx, file)
+			})
+		}
+		wg.Wait()
+		return []conformance.Report{{Suite: "wpt-fetch-api/engine-broker", Commit: conformance.WPTAPIs.Commit, Cases: slices.Concat(results...)}}, nil
+	})
 }
 
 func runFrames(ctx context.Context, dir string, o conformance.Options) ([]conformance.Report, error) {
@@ -225,6 +266,29 @@ func (h *pageHost) serveFrame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.URL.Scheme = "http"
+	if h.apis && strings.HasSuffix(r.URL.Path, ".py") {
+		body, _ := io.ReadAll(r.Body)
+		request := web.Request{URL: r.URL.String(), Method: r.Method, Body: body}
+		for name, values := range r.Header {
+			for _, value := range values {
+				request.Header = append(request.Header, [2]string{name, value})
+			}
+		}
+		answer, err := h.serve(r.URL, request, r.Header.Get("Origin"))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		status := applyPipe(r.URL, answer.header, answer.status)
+		for name, values := range answer.header {
+			for _, value := range values {
+				w.Header().Add(name, value)
+			}
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write(answer.body)
+		return
+	}
 	body, headers, err := h.read(r.URL)
 	if err != nil {
 		http.NotFound(w, r)
@@ -273,8 +337,16 @@ const frameReporter = `if (window === top && !window.opener) {
 }`
 
 func (h *pageHost) frameFile(parent context.Context, file string) []conformance.Case {
-	text, log, err := h.frameResult(parent, file, 30*time.Second)
+	text, log, err := h.frameResult(parent, file, frameLimit(h.dir, file))
 	return reportCases(file, text, err, log)
+}
+
+func frameLimit(dir, file string) time.Duration {
+	src, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
+	if err == nil && slices.Contains(meta(src, "timeout"), "long") {
+		return 4 * time.Minute
+	}
+	return 30 * time.Second
 }
 
 func (h *pageHost) frameResult(parent context.Context, file string, limit time.Duration) (string, []string, error) {

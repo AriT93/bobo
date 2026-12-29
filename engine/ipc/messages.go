@@ -250,6 +250,7 @@ type FetchParams struct {
 	Credentials    string      `json:"credentials,omitempty"`
 	Cache          string      `json:"cache,omitempty"`
 	Redirect       string      `json:"redirect,omitempty"`
+	Referrer       *string     `json:"referrer,omitempty"`
 	ReferrerPolicy string      `json:"referrer_policy,omitempty"`
 	Integrity      string      `json:"integrity,omitempty"`
 	// Destination is "script", "json", "style", "image", "font" or "video", for elements and imports.

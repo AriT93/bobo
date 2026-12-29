@@ -159,6 +159,16 @@ that echoes. That runs the API and not the rules of requests, which are tested i
 `engine/fetch` and `engine/broker`. Left out are the legacy multi-byte encoding
 tests and the Web Crypto algorithms that are drafts.
 
+`fetch/api` window tests run through the broker; files requiring HTTPS or HTTP/2
+remain in the page adapter. The broker has no HTTP cache implementing Fetch's
+cache modes, so `request-cache-*` remains an adapter-only gap. Redirect response
+`Referrer-Policy` can narrow an existing request policy, but does not widen it:
+Fetch says “Invoke set request’s referrer policy on redirect”; bobo applies
+that policy cumulatively to avoid disclosing a URL
+to a later server that the redirecting server did not receive. The
+`redirect-referrer-override` cases that expect more disclosure therefore remain
+failures on purpose.
+
 - A test that waits for something that cannot come any more is told so at once.
 - Files for Python do not run, and `pipe` has `header`, `status` and `trickle`.
 - There are no frames and no `testdriver`. Pages have a layout of 800 by 600. DOM files selected for the broker suite by the source rule below do not run here.
