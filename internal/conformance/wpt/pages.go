@@ -503,6 +503,11 @@ func (h *pageHost) run(file string) (result string, err error) {
 			budget = 4 * time.Minute
 		}
 	}
+	// The thousands of short operations of a crypto worker leave quiet gaps too.
+	waitReport := h.workerFile != "" && budget > 30*time.Second
+	if h.workerFile != "" && strings.HasPrefix(file, "WebCryptoAPI/") {
+		budget, waitReport = max(budget, 90*time.Second), true
+	}
 	p, err := web.New(web.Options{Host: h, AllowHeavyResources: strings.HasPrefix(file, imageSuite+"/"),
 		JS: js.Options{OnPanic: func(v any, stack []byte) { h.Console("error", fmt.Sprintf("panic: %v\n%s", v, stack)) }},
 		// For a script that never ends. Other agents may be slow, so it is long.
@@ -572,7 +577,7 @@ func (h *pageHost) run(file string) (result string, err error) {
 	wait, stop := context.WithTimeout(ctx, budget)
 	// Long workers can have quiet gaps between batches of asynchronous work.
 	// Wait for the harness itself before treating an idle loop as completion.
-	if h.workerFile != "" && budget > 30*time.Second {
+	if waitReport {
 		select {
 		case <-reported:
 		case <-wait.Done():

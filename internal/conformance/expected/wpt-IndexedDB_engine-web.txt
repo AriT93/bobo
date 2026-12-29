@@ -120,26 +120,10 @@ IndexedDB/idbindex_getAll-options.any.js: Direction: prev
 IndexedDB/idbindex_getAll-options.any.js: Direction: prevunique
 IndexedDB/idbindex_getAll-options.any.js: Direction: prevunique with duplicate index keys
 IndexedDB/idbindex_getAll-options.any.js: Direction: prevunique with multi-entry index
-IndexedDB/idbindex_getAll-options.any.js: Empty object store
-IndexedDB/idbindex_getAll-options.any.js: Get all
 IndexedDB/idbindex_getAll-options.any.js: Get all values with both options and count
 IndexedDB/idbindex_getAll-options.any.js: Get all values with invalid query keys
-IndexedDB/idbindex_getAll-options.any.js: Get all with generated keys
-IndexedDB/idbindex_getAll-options.any.js: Get all with large values
-IndexedDB/idbindex_getAll-options.any.js: Get bound range
-IndexedDB/idbindex_getAll-options.any.js: Get bound range (generated) with maxCount
-IndexedDB/idbindex_getAll-options.any.js: Get bound range with maxCount
-IndexedDB/idbindex_getAll-options.any.js: Get lower excluded
-IndexedDB/idbindex_getAll-options.any.js: Get upper excluded
-IndexedDB/idbindex_getAll-options.any.js: Max value count
-IndexedDB/idbindex_getAll-options.any.js: Non existent key
-IndexedDB/idbindex_getAll-options.any.js: Query with empty range where first key < upperBound
-IndexedDB/idbindex_getAll-options.any.js: Query with empty range where lowerBound < last key
 IndexedDB/idbindex_getAll-options.any.js: Retrieve multiEntry key
 IndexedDB/idbindex_getAll-options.any.js: Retrieve one key multiple values
-IndexedDB/idbindex_getAll-options.any.js: Single item get
-IndexedDB/idbindex_getAll-options.any.js: maxCount=0
-IndexedDB/idbindex_getAll-options.any.js: maxCount=10
 IndexedDB/idbindex_getAll.any.js: Get all values with invalid query keys
 IndexedDB/idbindex_getAll.any.js: Query with empty range where first key < upperBound
 IndexedDB/idbindex_getAll.any.js: Query with empty range where lowerBound < last key
@@ -155,30 +139,13 @@ IndexedDB/idbindex_getAllKeys-options.any.js: Direction: prev
 IndexedDB/idbindex_getAllKeys-options.any.js: Direction: prevunique
 IndexedDB/idbindex_getAllKeys-options.any.js: Direction: prevunique with duplicate index keys
 IndexedDB/idbindex_getAllKeys-options.any.js: Direction: prevunique with multi-entry index
-IndexedDB/idbindex_getAllKeys-options.any.js: Empty object store
-IndexedDB/idbindex_getAllKeys-options.any.js: Get all generated keys
-IndexedDB/idbindex_getAllKeys-options.any.js: Get all keys
 IndexedDB/idbindex_getAllKeys-options.any.js: Get all keys with both options and count
 IndexedDB/idbindex_getAllKeys-options.any.js: Get all keys with invalid query keys
-IndexedDB/idbindex_getAllKeys-options.any.js: Get bound range
-IndexedDB/idbindex_getAllKeys-options.any.js: Get bound range (generated) with maxCount
-IndexedDB/idbindex_getAllKeys-options.any.js: Get bound range with maxCount
-IndexedDB/idbindex_getAllKeys-options.any.js: Get lower excluded
-IndexedDB/idbindex_getAllKeys-options.any.js: Get upper excluded
-IndexedDB/idbindex_getAllKeys-options.any.js: Max value count
-IndexedDB/idbindex_getAllKeys-options.any.js: Non existent key
-IndexedDB/idbindex_getAllKeys-options.any.js: Query with empty range where first key < upperBound
-IndexedDB/idbindex_getAllKeys-options.any.js: Query with empty range where lowerBound < last key
-IndexedDB/idbindex_getAllKeys-options.any.js: Retrieve multiEntry key
 IndexedDB/idbindex_getAllKeys-options.any.js: Retrieve one key multiple values
-IndexedDB/idbindex_getAllKeys-options.any.js: Single item get
-IndexedDB/idbindex_getAllKeys-options.any.js: maxCount=0
-IndexedDB/idbindex_getAllKeys-options.any.js: maxCount=10
 IndexedDB/idbindex_getAllKeys.any.js: Get all keys with invalid query keys
 IndexedDB/idbindex_getAllKeys.any.js: Query with empty range where lowerBound < last key
 IndexedDB/idbindex_getAllKeys.any.js: Retrieve multiEntry key
 IndexedDB/idbindex_getAllKeys.any.js: Retrieve one key multiple values
-IndexedDB/idbindex_getAllRecords.any.js: Count
 IndexedDB/idbindex_getAllRecords.any.js: Direction and query
 IndexedDB/idbindex_getAllRecords.any.js: Direction, query and count
 IndexedDB/idbindex_getAllRecords.any.js: Direction: next
@@ -189,24 +156,9 @@ IndexedDB/idbindex_getAllRecords.any.js: Direction: prev
 IndexedDB/idbindex_getAllRecords.any.js: Direction: prevunique
 IndexedDB/idbindex_getAllRecords.any.js: Direction: prevunique with duplicate index keys
 IndexedDB/idbindex_getAllRecords.any.js: Direction: prevunique with multi-entry index
-IndexedDB/idbindex_getAllRecords.any.js: Empty index
-IndexedDB/idbindex_getAllRecords.any.js: Get all records
-IndexedDB/idbindex_getAllRecords.any.js: Get all records with empty options
 IndexedDB/idbindex_getAllRecords.any.js: Get all records with invalid query keys
-IndexedDB/idbindex_getAllRecords.any.js: Get all records with large value
-IndexedDB/idbindex_getAllRecords.any.js: Max value count
 IndexedDB/idbindex_getAllRecords.any.js: Query index key that matches multiple records
-IndexedDB/idbindex_getAllRecords.any.js: Query with Nonexistent key
-IndexedDB/idbindex_getAllRecords.any.js: Query with bound range
-IndexedDB/idbindex_getAllRecords.any.js: Query with bound range and count
-IndexedDB/idbindex_getAllRecords.any.js: Query with bound range and count for generated keys
-IndexedDB/idbindex_getAllRecords.any.js: Query with empty range where first key < upperBound
-IndexedDB/idbindex_getAllRecords.any.js: Query with empty range where lowerBound < last key
-IndexedDB/idbindex_getAllRecords.any.js: Query with lower excluded bound range
 IndexedDB/idbindex_getAllRecords.any.js: Query with multiEntry index
-IndexedDB/idbindex_getAllRecords.any.js: Query with upper excluded bound range
-IndexedDB/idbindex_getAllRecords.any.js: Single item
-IndexedDB/idbindex_getAllRecords.any.js: Zero count
 IndexedDB/idbindex_getKey.any.js: getKey() throws InvalidStateError on index deleted by aborted upgrade
 IndexedDB/idbindex_keyPath.any.js: IDBIndex's keyPath attribute returns the same object.
 IndexedDB/idbindex_openCursor.any.js: If the index is deleted by an aborted upgrade, throw InvalidStateError
@@ -258,76 +210,30 @@ IndexedDB/idbobjectstore_getAll-options.any.js: Direction: next
 IndexedDB/idbobjectstore_getAll-options.any.js: Direction: nextunique
 IndexedDB/idbobjectstore_getAll-options.any.js: Direction: prev
 IndexedDB/idbobjectstore_getAll-options.any.js: Direction: prevunique
-IndexedDB/idbobjectstore_getAll-options.any.js: Get all values
 IndexedDB/idbobjectstore_getAll-options.any.js: Get all values with both options and count
 IndexedDB/idbobjectstore_getAll-options.any.js: Get all values with invalid query keys
-IndexedDB/idbobjectstore_getAll-options.any.js: Get all with large values
-IndexedDB/idbobjectstore_getAll-options.any.js: Get bound range
-IndexedDB/idbobjectstore_getAll-options.any.js: Get bound range (generated) with maxCount
-IndexedDB/idbobjectstore_getAll-options.any.js: Get bound range with maxCount
-IndexedDB/idbobjectstore_getAll-options.any.js: Get lower excluded
-IndexedDB/idbobjectstore_getAll-options.any.js: Get upper excluded
-IndexedDB/idbobjectstore_getAll-options.any.js: Max value count
-IndexedDB/idbobjectstore_getAll-options.any.js: Non existent key
-IndexedDB/idbobjectstore_getAll-options.any.js: Query with empty range where first key < upperBound
-IndexedDB/idbobjectstore_getAll-options.any.js: Query with empty range where lowerBound < last key
-IndexedDB/idbobjectstore_getAll-options.any.js: Single item get
-IndexedDB/idbobjectstore_getAll-options.any.js: Single item get (generated key)
-IndexedDB/idbobjectstore_getAll-options.any.js: Test maxCount
-IndexedDB/idbobjectstore_getAll-options.any.js: getAll on empty object store
-IndexedDB/idbobjectstore_getAll-options.any.js: zero maxCount
 IndexedDB/idbobjectstore_getAll.any.js: Get all values with invalid query keys
 IndexedDB/idbobjectstore_getAll.any.js: Get all values with transaction.commit()
 IndexedDB/idbobjectstore_getAll.any.js: Query with empty range where first key < upperBound
 IndexedDB/idbobjectstore_getAll.any.js: Query with empty range where lowerBound < last key
 IndexedDB/idbobjectstore_getAllKeys-options.any.js: Direction and query
 IndexedDB/idbobjectstore_getAllKeys-options.any.js: Direction, query and count
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Direction: next
 IndexedDB/idbobjectstore_getAllKeys-options.any.js: Direction: nextunique
 IndexedDB/idbobjectstore_getAllKeys-options.any.js: Direction: prev
 IndexedDB/idbobjectstore_getAllKeys-options.any.js: Direction: prevunique
 IndexedDB/idbobjectstore_getAllKeys-options.any.js: Get all keys with both options and count
 IndexedDB/idbobjectstore_getAllKeys-options.any.js: Get all keys with invalid query keys
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Get bound range
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Get bound range (generated) with maxCount
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Get bound range with maxCount
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Get lower excluded
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Get upper excluded
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Max value count
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Non existent key
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Query with empty range where first key < upperBound
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Query with empty range where lowerBound < last key
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Single item get
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Single item get (generated key)
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: Test maxCount
-IndexedDB/idbobjectstore_getAllKeys-options.any.js: zero maxCount
 IndexedDB/idbobjectstore_getAllKeys.any.js: Get all keys with invalid query keys
 IndexedDB/idbobjectstore_getAllKeys.any.js: Query with empty range where lowerBound < last key
-IndexedDB/idbobjectstore_getAllRecords.any.js: Count
 IndexedDB/idbobjectstore_getAllRecords.any.js: Direction and query
 IndexedDB/idbobjectstore_getAllRecords.any.js: Direction, query and count
 IndexedDB/idbobjectstore_getAllRecords.any.js: Direction: next
 IndexedDB/idbobjectstore_getAllRecords.any.js: Direction: nextunique
 IndexedDB/idbobjectstore_getAllRecords.any.js: Direction: prev
 IndexedDB/idbobjectstore_getAllRecords.any.js: Direction: prevunique
-IndexedDB/idbobjectstore_getAllRecords.any.js: Empty object store
-IndexedDB/idbobjectstore_getAllRecords.any.js: Get all records
-IndexedDB/idbobjectstore_getAllRecords.any.js: Get all records with empty options
 IndexedDB/idbobjectstore_getAllRecords.any.js: Get all records with invalid query keys
-IndexedDB/idbobjectstore_getAllRecords.any.js: Get all records with large values
 IndexedDB/idbobjectstore_getAllRecords.any.js: Get all records with transaction.commit()
-IndexedDB/idbobjectstore_getAllRecords.any.js: Max value count
-IndexedDB/idbobjectstore_getAllRecords.any.js: Query with bound range
-IndexedDB/idbobjectstore_getAllRecords.any.js: Query with bound range and count
-IndexedDB/idbobjectstore_getAllRecords.any.js: Query with bound range and count for generated keys
-IndexedDB/idbobjectstore_getAllRecords.any.js: Query with empty range where first key < upperBound
 IndexedDB/idbobjectstore_getAllRecords.any.js: Query with empty range where lowerBound < last key
-IndexedDB/idbobjectstore_getAllRecords.any.js: Query with lower excluded bound range
-IndexedDB/idbobjectstore_getAllRecords.any.js: Query with nonexistent key
-IndexedDB/idbobjectstore_getAllRecords.any.js: Query with upper excluded bound range
-IndexedDB/idbobjectstore_getAllRecords.any.js: Single item
-IndexedDB/idbobjectstore_getAllRecords.any.js: Single item with generated key
-IndexedDB/idbobjectstore_getAllRecords.any.js: Zero count
 IndexedDB/idbobjectstore_getKey.any.js: IDBObjectStore.getKey() - key generator and key path - range - no match
 IndexedDB/idbobjectstore_keyPath.any.js: IDBObjectStore's keyPath attribute returns the same object.
 IndexedDB/idbrequest-onupgradeneeded.any.js: transaction oncomplete ordering relative to open request onsuccess

@@ -6,6 +6,8 @@ dom/events/EventListener-handleEvent-cross-realm.html: EventListener is cross-re
 dom/events/EventListener-handleEvent-cross-realm.html: EventListener is cross-realm plain object with non-callable 'handleEvent' property
 dom/events/EventListener-handleEvent-cross-realm.html: EventListener is cross-realm plain object with revoked Proxy as 'handleEvent' property
 dom/events/EventListener-handleEvent-cross-realm.html: EventListener is cross-realm plain object without 'handleEvent' property
+dom/events/EventListener-incumbent-global-1.sub.html
+dom/events/EventListener-incumbent-global-2.sub.html
 dom/events/event-global-extra.window.js: Listener from a different global
 dom/events/event-global-extra.window.js: window.event and moving an element post-dispatch
 dom/events/event-global-extra.window.js: window.event for constructors from another global: EventTarget
@@ -33,6 +35,8 @@ dom/events/event-listener-not-fully-active-target.html: Window of a removed ifra
 dom/events/event-listener-not-fully-active-target.html: handleEvent is not looked up for an EventTarget in a removed iframe
 dom/lists/DOMTokenList-coverage-for-attributes.html: a.relList in http://www.w3.org/1998/Math/MathML namespace should be DOMTokenList.
 dom/lists/DOMTokenList-coverage-for-attributes.html: a.relList in http://www.w3.org/2000/svg namespace should be DOMTokenList.
+dom/nodes/Document-characterSet-normalization-1.html
+dom/nodes/Document-characterSet-normalization-2.html
 dom/nodes/Document-cloneNode-base-url.window.js: Clone of a blob: URL document
 dom/nodes/Document-contentType/contentType/contenttype_bmp.html: BMP document.contentType === 'image/bmp'
 dom/nodes/Document-contentType/contentType/contenttype_gif.html: GIF document.contentType === 'image/gif'
@@ -40,6 +44,7 @@ dom/nodes/Document-contentType/contentType/contenttype_jpg.html: JPG document.co
 dom/nodes/Document-contentType/contentType/contenttype_png.html: PNG document.contentType === 'image/png'
 dom/nodes/Document-contentType/contentType/contenttype_xml.html: XML document.contentType === 'application/xml'
 dom/nodes/Element-getElementsByTagName-change-document-HTMLNess.html: Element-getElementsByTagName-change-document-HTMLNess
+dom/nodes/MutationObserver-cross-realm-callback-report-exception.html
 dom/nodes/Node-appendChild.html: Adopting a non-orphan
 dom/nodes/Node-appendChild.html: Adopting an orphan
 dom/nodes/Node-appendChild.html: Appending a document
@@ -72,6 +77,17 @@ dom/nodes/create-element-realm-after-adoption.html: Custom element: the registry
 dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (innerHTML): script does not run synchronously during iframe destruction
 dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (remove): script does not run synchronously during iframe destruction
 dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (replaceChildren): script does not run synchronously during iframe destruction
+dom/nodes/moveBefore/css-transition-cross-document.html
+dom/nodes/moveBefore/iframe-document-preserve.window.js
+dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() into a disconnecting subtree disconnects moved iframe
+dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() into shadow tree inside disconnecting subtree disconnects moved iframe
+dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() of wrapper containing iframe into disconnecting subtree disconnects iframe
+dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() re-validates preconditions if disconnecting moved iframe mutates DOM
+dom/nodes/moveBefore/moveBefore-into-disconnecting-subtree-iframe.tentative.html: moveBefore() uses updated document if disconnecting moved iframe adopts both nodes
+dom/nodes/moveBefore/moveBefore-shadow-root.html: moveBefore() into ShadowRoot, shadow host, and <slot> invalidates style and detaches unslotted elements
+dom/nodes/moveBefore/moveBefore-shadow-root.html: moveBefore() of <slot> within the same shadow tree preserves state on the slot, fallback content, and assigned nodes
+dom/nodes/moveBefore/moveBefore-shadow-root.html: moveBefore() of a subtree across trees detaches assigned nodes only for slots in the source TreeScope
+dom/nodes/moveBefore/moveBefore-shadow-root.html: moveBefore() preserves active fallback state and invalidates style across same-task slot roundtrips
 dom/nodes/node-realm-adoption-after-frame-removal.html: Never-wrapped node keeps its creation realm: iframe removed before adoption (subtree not pre-detached)
 dom/nodes/node-realm-adoption-after-frame-removal.html: Never-wrapped node keeps its creation realm: subtree detached, iframe removed, then adopted
 dom/nodes/node-realm-adoption-after-frame-removal.html: Node reached through the adopting document still reports its creation realm (frame removed before adoption)
@@ -85,6 +101,221 @@ dom/nodes/node-realm-preserved-across-frameless-adoption.html: Comment node from
 dom/nodes/node-realm-preserved-across-frameless-adoption.html: Never-wrapped descendant from a frameless document keeps its creation realm after adoption
 dom/nodes/node-realm-preserved-across-frameless-adoption.html: Text node from a frameless document keeps its creation realm after adoption
 dom/nodes/remove-and-adopt-thcrash.html: Check that removing a node and then adopting its parent into a different window/document doesn't crash.
+dom/observable/tentative/observable-constructor.window.js: Cannot subscribe to an Observable in a detached document
+dom/observable/tentative/observable-constructor.window.js: No observer handlers can be invoked in detached document
+dom/observable/tentative/observable-constructor.window.js: Observable from EventTarget does not get notified for events in detached documents
+dom/observable/tentative/observable-constructor.window.js: Subscriber.error() does not "report the exception" even when an `error()` handler is not present, when it is invoked in a detached document
+dom/observable/tentative/observable-event-target-incumbent.html
+dom/observable/tentative/observable-event-target-window-realm.window.js: EventTarget.prototype.when on a detached iframe Window preserves the receiver realm
+dom/observable/tentative/observable-event-target-window-realm.window.js: EventTarget.prototype.when preserves pre-navigation realm when type toString navigates receiver to about:blank
+dom/observable/tentative/observable-event-target-window-realm.window.js: EventTarget.prototype.when preserves receiver realm when receiver iframe is detached in options getter
+dom/observable/tentative/observable-event-target-window-realm.window.js: EventTarget.prototype.when.call creates Observable in the receiver Window's realm
+dom/observable/tentative/observable-forEach.window.js: forEach()'s internal observer's next steps do not crash in a detached document
+dom/observable/tentative/observable-forEach.window.js: forEach()'s internal observer's next steps do not crash when visitor callback detaches the document
+dom/observable/tentative/observable-from-iterable-abort-incumbent.html
+dom/observable/tentative/observable-from.window.js: from(): Sync iterable: exception thrown by return() after it detaches the document is not reported and does not escape abort()
+dom/observable/tentative/observable-from.window.js: from(): Sync iterable: exception thrown by return() during an abort triggered from another realm is reported to the subscriber's global, not thrown into the other realm
+dom/observable/tentative/observable-map.window.js: map()'s internal observer's next steps do not crash in a detached document
+dom/observable/tentative/observable-takeUntil.window.js: takeUntil(): Source and notifier internal observers do not crash in a detached document
+dom/observable/tentative/observable-takeUntil.window.js: takeUntil(): notifier Observable detaches document before source Observable would be subscribed to
+dom/ranges/Range-deleteContents.html: Resulting DOM for range 25 [document, 0, document, 1]
+dom/ranges/Range-deleteContents.html: Resulting DOM for range 26 [document, 0, document, 2]
+dom/ranges/Range-deleteContents.html: Resulting cursor position for range 25 [document, 0, document, 1]
+dom/ranges/Range-deleteContents.html: Resulting cursor position for range 26 [document, 0, document, 2]
+dom/ranges/Range-insertNode.html: 0,21: resulting DOM for range [paras[0].firstChild, 0, paras[0].firstChild, 0], node doctype
+dom/ranges/Range-insertNode.html: 0,21: resulting range position for range [paras[0].firstChild, 0, paras[0].firstChild, 0], node doctype
+dom/ranges/Range-insertNode.html: 0,22: resulting DOM for range [paras[0].firstChild, 0, paras[0].firstChild, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 0,22: resulting range position for range [paras[0].firstChild, 0, paras[0].firstChild, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 1,21: resulting DOM for range [paras[0].firstChild, 0, paras[0].firstChild, 1], node doctype
+dom/ranges/Range-insertNode.html: 1,21: resulting range position for range [paras[0].firstChild, 0, paras[0].firstChild, 1], node doctype
+dom/ranges/Range-insertNode.html: 1,22: resulting DOM for range [paras[0].firstChild, 0, paras[0].firstChild, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 1,22: resulting range position for range [paras[0].firstChild, 0, paras[0].firstChild, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 10,21: resulting DOM for range [foreignPara1.firstChild, 0, foreignPara1.firstChild, 0], node doctype
+dom/ranges/Range-insertNode.html: 10,21: resulting range position for range [foreignPara1.firstChild, 0, foreignPara1.firstChild, 0], node doctype
+dom/ranges/Range-insertNode.html: 10,22: resulting DOM for range [foreignPara1.firstChild, 0, foreignPara1.firstChild, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 10,22: resulting range position for range [foreignPara1.firstChild, 0, foreignPara1.firstChild, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 11,21: resulting DOM for range [foreignPara1.firstChild, 2, foreignPara1.firstChild, 8], node doctype
+dom/ranges/Range-insertNode.html: 11,21: resulting range position for range [foreignPara1.firstChild, 2, foreignPara1.firstChild, 8], node doctype
+dom/ranges/Range-insertNode.html: 11,22: resulting DOM for range [foreignPara1.firstChild, 2, foreignPara1.firstChild, 8], node foreignDoctype
+dom/ranges/Range-insertNode.html: 11,22: resulting range position for range [foreignPara1.firstChild, 2, foreignPara1.firstChild, 8], node foreignDoctype
+dom/ranges/Range-insertNode.html: 12,22: resulting DOM for range [document.documentElement, 0, document.documentElement, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 12,22: resulting range position for range [document.documentElement, 0, document.documentElement, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 13,22: resulting DOM for range [document.documentElement, 0, document.documentElement, 2], node foreignDoctype
+dom/ranges/Range-insertNode.html: 13,22: resulting range position for range [document.documentElement, 0, document.documentElement, 2], node foreignDoctype
+dom/ranges/Range-insertNode.html: 14,22: resulting DOM for range [document.documentElement, 1, document.documentElement, 2], node foreignDoctype
+dom/ranges/Range-insertNode.html: 14,22: resulting range position for range [document.documentElement, 1, document.documentElement, 2], node foreignDoctype
+dom/ranges/Range-insertNode.html: 15,22: resulting DOM for range [document.head, 1, document.head, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 15,22: resulting range position for range [document.head, 1, document.head, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 16,22: resulting DOM for range [document.body, 4, document.body, 5], node foreignDoctype
+dom/ranges/Range-insertNode.html: 16,22: resulting range position for range [document.body, 4, document.body, 5], node foreignDoctype
+dom/ranges/Range-insertNode.html: 17,22: resulting DOM for range [foreignDoc.documentElement, 0, foreignDoc.documentElement, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 17,22: resulting range position for range [foreignDoc.documentElement, 0, foreignDoc.documentElement, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 18,22: resulting DOM for range [paras[0], 0, paras[0], 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 18,22: resulting range position for range [paras[0], 0, paras[0], 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 19,22: resulting DOM for range [detachedPara1, 0, detachedPara1, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 19,22: resulting range position for range [detachedPara1, 0, detachedPara1, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 2,21: resulting DOM for range [paras[0].firstChild, 2, paras[0].firstChild, 8], node doctype
+dom/ranges/Range-insertNode.html: 2,21: resulting range position for range [paras[0].firstChild, 2, paras[0].firstChild, 8], node doctype
+dom/ranges/Range-insertNode.html: 2,22: resulting DOM for range [paras[0].firstChild, 2, paras[0].firstChild, 8], node foreignDoctype
+dom/ranges/Range-insertNode.html: 2,22: resulting range position for range [paras[0].firstChild, 2, paras[0].firstChild, 8], node foreignDoctype
+dom/ranges/Range-insertNode.html: 20,21: resulting DOM for range [paras[0].firstChild, 0, paras[1].firstChild, 0], node doctype
+dom/ranges/Range-insertNode.html: 20,21: resulting range position for range [paras[0].firstChild, 0, paras[1].firstChild, 0], node doctype
+dom/ranges/Range-insertNode.html: 20,22: resulting DOM for range [paras[0].firstChild, 0, paras[1].firstChild, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 20,22: resulting range position for range [paras[0].firstChild, 0, paras[1].firstChild, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 21,21: resulting DOM for range [paras[0].firstChild, 0, paras[1].firstChild, 8], node doctype
+dom/ranges/Range-insertNode.html: 21,21: resulting range position for range [paras[0].firstChild, 0, paras[1].firstChild, 8], node doctype
+dom/ranges/Range-insertNode.html: 21,22: resulting DOM for range [paras[0].firstChild, 0, paras[1].firstChild, 8], node foreignDoctype
+dom/ranges/Range-insertNode.html: 21,22: resulting range position for range [paras[0].firstChild, 0, paras[1].firstChild, 8], node foreignDoctype
+dom/ranges/Range-insertNode.html: 22,21: resulting DOM for range [paras[0].firstChild, 3, paras[3], 1], node doctype
+dom/ranges/Range-insertNode.html: 22,21: resulting range position for range [paras[0].firstChild, 3, paras[3], 1], node doctype
+dom/ranges/Range-insertNode.html: 22,22: resulting DOM for range [paras[0].firstChild, 3, paras[3], 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 22,22: resulting range position for range [paras[0].firstChild, 3, paras[3], 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 23,22: resulting DOM for range [paras[0], 0, paras[0].firstChild, 7], node foreignDoctype
+dom/ranges/Range-insertNode.html: 23,22: resulting range position for range [paras[0], 0, paras[0].firstChild, 7], node foreignDoctype
+dom/ranges/Range-insertNode.html: 24,22: resulting DOM for range [testDiv, 2, paras[4], 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 24,22: resulting range position for range [testDiv, 2, paras[4], 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 25,0: resulting DOM for range [document, 0, document, 1], node paras[0]
+dom/ranges/Range-insertNode.html: 25,0: resulting range position for range [document, 0, document, 1], node paras[0]
+dom/ranges/Range-insertNode.html: 25,11: resulting DOM for range [document, 0, document, 1], node foreignPara2
+dom/ranges/Range-insertNode.html: 25,11: resulting range position for range [document, 0, document, 1], node foreignPara2
+dom/ranges/Range-insertNode.html: 25,13: resulting DOM for range [document, 0, document, 1], node xmlElement
+dom/ranges/Range-insertNode.html: 25,13: resulting range position for range [document, 0, document, 1], node xmlElement
+dom/ranges/Range-insertNode.html: 25,15: resulting DOM for range [document, 0, document, 1], node foreignTextNode
+dom/ranges/Range-insertNode.html: 25,15: resulting range position for range [document, 0, document, 1], node foreignTextNode
+dom/ranges/Range-insertNode.html: 25,1: resulting DOM for range [document, 0, document, 1], node paras[0].firstChild
+dom/ranges/Range-insertNode.html: 25,1: resulting range position for range [document, 0, document, 1], node paras[0].firstChild
+dom/ranges/Range-insertNode.html: 25,21: resulting DOM for range [document, 0, document, 1], node doctype
+dom/ranges/Range-insertNode.html: 25,22: resulting DOM for range [document, 0, document, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 25,22: resulting range position for range [document, 0, document, 1], node foreignDoctype
+dom/ranges/Range-insertNode.html: 25,2: resulting DOM for range [document, 0, document, 1], node paras[1].firstChild
+dom/ranges/Range-insertNode.html: 25,2: resulting range position for range [document, 0, document, 1], node paras[1].firstChild
+dom/ranges/Range-insertNode.html: 25,3: resulting DOM for range [document, 0, document, 1], node paras[5].firstChild
+dom/ranges/Range-insertNode.html: 25,3: resulting range position for range [document, 0, document, 1], node paras[5].firstChild
+dom/ranges/Range-insertNode.html: 25,4: resulting DOM for range [document, 0, document, 1], node foreignPara1
+dom/ranges/Range-insertNode.html: 25,4: resulting range position for range [document, 0, document, 1], node foreignPara1
+dom/ranges/Range-insertNode.html: 25,5: resulting DOM for range [document, 0, document, 1], node foreignPara1.firstChild
+dom/ranges/Range-insertNode.html: 25,5: resulting range position for range [document, 0, document, 1], node foreignPara1.firstChild
+dom/ranges/Range-insertNode.html: 25,6: resulting DOM for range [document, 0, document, 1], node detachedPara1
+dom/ranges/Range-insertNode.html: 25,6: resulting range position for range [document, 0, document, 1], node detachedPara1
+dom/ranges/Range-insertNode.html: 25,7: resulting DOM for range [document, 0, document, 1], node detachedPara1.firstChild
+dom/ranges/Range-insertNode.html: 25,7: resulting range position for range [document, 0, document, 1], node detachedPara1.firstChild
+dom/ranges/Range-insertNode.html: 26,0: resulting DOM for range [document, 0, document, 2], node paras[0]
+dom/ranges/Range-insertNode.html: 26,0: resulting range position for range [document, 0, document, 2], node paras[0]
+dom/ranges/Range-insertNode.html: 26,11: resulting DOM for range [document, 0, document, 2], node foreignPara2
+dom/ranges/Range-insertNode.html: 26,11: resulting range position for range [document, 0, document, 2], node foreignPara2
+dom/ranges/Range-insertNode.html: 26,13: resulting DOM for range [document, 0, document, 2], node xmlElement
+dom/ranges/Range-insertNode.html: 26,13: resulting range position for range [document, 0, document, 2], node xmlElement
+dom/ranges/Range-insertNode.html: 26,15: resulting DOM for range [document, 0, document, 2], node foreignTextNode
+dom/ranges/Range-insertNode.html: 26,15: resulting range position for range [document, 0, document, 2], node foreignTextNode
+dom/ranges/Range-insertNode.html: 26,1: resulting DOM for range [document, 0, document, 2], node paras[0].firstChild
+dom/ranges/Range-insertNode.html: 26,1: resulting range position for range [document, 0, document, 2], node paras[0].firstChild
+dom/ranges/Range-insertNode.html: 26,21: resulting DOM for range [document, 0, document, 2], node doctype
+dom/ranges/Range-insertNode.html: 26,22: resulting DOM for range [document, 0, document, 2], node foreignDoctype
+dom/ranges/Range-insertNode.html: 26,22: resulting range position for range [document, 0, document, 2], node foreignDoctype
+dom/ranges/Range-insertNode.html: 26,2: resulting DOM for range [document, 0, document, 2], node paras[1].firstChild
+dom/ranges/Range-insertNode.html: 26,2: resulting range position for range [document, 0, document, 2], node paras[1].firstChild
+dom/ranges/Range-insertNode.html: 26,3: resulting DOM for range [document, 0, document, 2], node paras[5].firstChild
+dom/ranges/Range-insertNode.html: 26,3: resulting range position for range [document, 0, document, 2], node paras[5].firstChild
+dom/ranges/Range-insertNode.html: 26,4: resulting DOM for range [document, 0, document, 2], node foreignPara1
+dom/ranges/Range-insertNode.html: 26,4: resulting range position for range [document, 0, document, 2], node foreignPara1
+dom/ranges/Range-insertNode.html: 26,5: resulting DOM for range [document, 0, document, 2], node foreignPara1.firstChild
+dom/ranges/Range-insertNode.html: 26,5: resulting range position for range [document, 0, document, 2], node foreignPara1.firstChild
+dom/ranges/Range-insertNode.html: 26,6: resulting DOM for range [document, 0, document, 2], node detachedPara1
+dom/ranges/Range-insertNode.html: 26,6: resulting range position for range [document, 0, document, 2], node detachedPara1
+dom/ranges/Range-insertNode.html: 26,7: resulting DOM for range [document, 0, document, 2], node detachedPara1.firstChild
+dom/ranges/Range-insertNode.html: 26,7: resulting range position for range [document, 0, document, 2], node detachedPara1.firstChild
+dom/ranges/Range-insertNode.html: 28,22: resulting DOM for range [testDiv, 0, comment, 5], node foreignDoctype
+dom/ranges/Range-insertNode.html: 28,22: resulting range position for range [testDiv, 0, comment, 5], node foreignDoctype
+dom/ranges/Range-insertNode.html: 29,0: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node paras[0]
+dom/ranges/Range-insertNode.html: 29,0: resulting range position for range [foreignDoc, 1, foreignComment, 2], node paras[0]
+dom/ranges/Range-insertNode.html: 29,11: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node foreignPara2
+dom/ranges/Range-insertNode.html: 29,11: resulting range position for range [foreignDoc, 1, foreignComment, 2], node foreignPara2
+dom/ranges/Range-insertNode.html: 29,13: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node xmlElement
+dom/ranges/Range-insertNode.html: 29,13: resulting range position for range [foreignDoc, 1, foreignComment, 2], node xmlElement
+dom/ranges/Range-insertNode.html: 29,15: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node foreignTextNode
+dom/ranges/Range-insertNode.html: 29,15: resulting range position for range [foreignDoc, 1, foreignComment, 2], node foreignTextNode
+dom/ranges/Range-insertNode.html: 29,1: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node paras[0].firstChild
+dom/ranges/Range-insertNode.html: 29,1: resulting range position for range [foreignDoc, 1, foreignComment, 2], node paras[0].firstChild
+dom/ranges/Range-insertNode.html: 29,22: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node foreignDoctype
+dom/ranges/Range-insertNode.html: 29,22: resulting range position for range [foreignDoc, 1, foreignComment, 2], node foreignDoctype
+dom/ranges/Range-insertNode.html: 29,2: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node paras[1].firstChild
+dom/ranges/Range-insertNode.html: 29,2: resulting range position for range [foreignDoc, 1, foreignComment, 2], node paras[1].firstChild
+dom/ranges/Range-insertNode.html: 29,3: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node paras[5].firstChild
+dom/ranges/Range-insertNode.html: 29,3: resulting range position for range [foreignDoc, 1, foreignComment, 2], node paras[5].firstChild
+dom/ranges/Range-insertNode.html: 29,4: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node foreignPara1
+dom/ranges/Range-insertNode.html: 29,4: resulting range position for range [foreignDoc, 1, foreignComment, 2], node foreignPara1
+dom/ranges/Range-insertNode.html: 29,5: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node foreignPara1.firstChild
+dom/ranges/Range-insertNode.html: 29,5: resulting range position for range [foreignDoc, 1, foreignComment, 2], node foreignPara1.firstChild
+dom/ranges/Range-insertNode.html: 29,6: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node detachedPara1
+dom/ranges/Range-insertNode.html: 29,6: resulting range position for range [foreignDoc, 1, foreignComment, 2], node detachedPara1
+dom/ranges/Range-insertNode.html: 29,7: resulting DOM for range [foreignDoc, 1, foreignComment, 2], node detachedPara1.firstChild
+dom/ranges/Range-insertNode.html: 29,7: resulting range position for range [foreignDoc, 1, foreignComment, 2], node detachedPara1.firstChild
+dom/ranges/Range-insertNode.html: 3,21: resulting DOM for range [paras[0].firstChild, 2, paras[0].firstChild, 9], node doctype
+dom/ranges/Range-insertNode.html: 3,21: resulting range position for range [paras[0].firstChild, 2, paras[0].firstChild, 9], node doctype
+dom/ranges/Range-insertNode.html: 3,22: resulting DOM for range [paras[0].firstChild, 2, paras[0].firstChild, 9], node foreignDoctype
+dom/ranges/Range-insertNode.html: 3,22: resulting range position for range [paras[0].firstChild, 2, paras[0].firstChild, 9], node foreignDoctype
+dom/ranges/Range-insertNode.html: 30,22: resulting DOM for range [foreignDoc.body, 0, foreignTextNode, 36], node foreignDoctype
+dom/ranges/Range-insertNode.html: 30,22: resulting range position for range [foreignDoc.body, 0, foreignTextNode, 36], node foreignDoctype
+dom/ranges/Range-insertNode.html: 31,0: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node paras[0]
+dom/ranges/Range-insertNode.html: 31,0: resulting range position for range [xmlDoc, 1, xmlComment, 0], node paras[0]
+dom/ranges/Range-insertNode.html: 31,11: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node foreignPara2
+dom/ranges/Range-insertNode.html: 31,11: resulting range position for range [xmlDoc, 1, xmlComment, 0], node foreignPara2
+dom/ranges/Range-insertNode.html: 31,13: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node xmlElement
+dom/ranges/Range-insertNode.html: 31,15: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node foreignTextNode
+dom/ranges/Range-insertNode.html: 31,15: resulting range position for range [xmlDoc, 1, xmlComment, 0], node foreignTextNode
+dom/ranges/Range-insertNode.html: 31,1: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node paras[0].firstChild
+dom/ranges/Range-insertNode.html: 31,1: resulting range position for range [xmlDoc, 1, xmlComment, 0], node paras[0].firstChild
+dom/ranges/Range-insertNode.html: 31,22: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 31,22: resulting range position for range [xmlDoc, 1, xmlComment, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 31,2: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node paras[1].firstChild
+dom/ranges/Range-insertNode.html: 31,2: resulting range position for range [xmlDoc, 1, xmlComment, 0], node paras[1].firstChild
+dom/ranges/Range-insertNode.html: 31,3: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node paras[5].firstChild
+dom/ranges/Range-insertNode.html: 31,3: resulting range position for range [xmlDoc, 1, xmlComment, 0], node paras[5].firstChild
+dom/ranges/Range-insertNode.html: 31,4: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node foreignPara1
+dom/ranges/Range-insertNode.html: 31,4: resulting range position for range [xmlDoc, 1, xmlComment, 0], node foreignPara1
+dom/ranges/Range-insertNode.html: 31,5: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node foreignPara1.firstChild
+dom/ranges/Range-insertNode.html: 31,5: resulting range position for range [xmlDoc, 1, xmlComment, 0], node foreignPara1.firstChild
+dom/ranges/Range-insertNode.html: 31,6: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node detachedPara1
+dom/ranges/Range-insertNode.html: 31,6: resulting range position for range [xmlDoc, 1, xmlComment, 0], node detachedPara1
+dom/ranges/Range-insertNode.html: 31,7: resulting DOM for range [xmlDoc, 1, xmlComment, 0], node detachedPara1.firstChild
+dom/ranges/Range-insertNode.html: 31,7: resulting range position for range [xmlDoc, 1, xmlComment, 0], node detachedPara1.firstChild
+dom/ranges/Range-insertNode.html: 38,22: resulting DOM for range [docfrag, 0, docfrag, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 38,22: resulting range position for range [docfrag, 0, docfrag, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 4,21: resulting DOM for range [paras[1].firstChild, 0, paras[1].firstChild, 0], node doctype
+dom/ranges/Range-insertNode.html: 4,21: resulting range position for range [paras[1].firstChild, 0, paras[1].firstChild, 0], node doctype
+dom/ranges/Range-insertNode.html: 4,22: resulting DOM for range [paras[1].firstChild, 0, paras[1].firstChild, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 4,22: resulting range position for range [paras[1].firstChild, 0, paras[1].firstChild, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 5,21: resulting DOM for range [paras[1].firstChild, 2, paras[1].firstChild, 9], node doctype
+dom/ranges/Range-insertNode.html: 5,21: resulting range position for range [paras[1].firstChild, 2, paras[1].firstChild, 9], node doctype
+dom/ranges/Range-insertNode.html: 5,22: resulting DOM for range [paras[1].firstChild, 2, paras[1].firstChild, 9], node foreignDoctype
+dom/ranges/Range-insertNode.html: 5,22: resulting range position for range [paras[1].firstChild, 2, paras[1].firstChild, 9], node foreignDoctype
+dom/ranges/Range-insertNode.html: 6,21: resulting DOM for range [paras[5].firstChild, 2, paras[5].lastChild, 4], node doctype
+dom/ranges/Range-insertNode.html: 6,21: resulting range position for range [paras[5].firstChild, 2, paras[5].lastChild, 4], node doctype
+dom/ranges/Range-insertNode.html: 6,22: resulting DOM for range [paras[5].firstChild, 2, paras[5].lastChild, 4], node foreignDoctype
+dom/ranges/Range-insertNode.html: 6,22: resulting range position for range [paras[5].firstChild, 2, paras[5].lastChild, 4], node foreignDoctype
+dom/ranges/Range-insertNode.html: 7,21: resulting DOM for range [paras[5].firstChild, 1, paras[5].firstChild, 3], node doctype
+dom/ranges/Range-insertNode.html: 7,21: resulting range position for range [paras[5].firstChild, 1, paras[5].firstChild, 3], node doctype
+dom/ranges/Range-insertNode.html: 7,22: resulting DOM for range [paras[5].firstChild, 1, paras[5].firstChild, 3], node foreignDoctype
+dom/ranges/Range-insertNode.html: 7,22: resulting range position for range [paras[5].firstChild, 1, paras[5].firstChild, 3], node foreignDoctype
+dom/ranges/Range-insertNode.html: 8,21: resulting DOM for range [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0], node doctype
+dom/ranges/Range-insertNode.html: 8,21: resulting range position for range [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0], node doctype
+dom/ranges/Range-insertNode.html: 8,22: resulting DOM for range [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 8,22: resulting range position for range [detachedPara1.firstChild, 0, detachedPara1.firstChild, 0], node foreignDoctype
+dom/ranges/Range-insertNode.html: 9,21: resulting DOM for range [detachedPara1.firstChild, 2, detachedPara1.firstChild, 8], node doctype
+dom/ranges/Range-insertNode.html: 9,21: resulting range position for range [detachedPara1.firstChild, 2, detachedPara1.firstChild, 8], node doctype
+dom/ranges/Range-insertNode.html: 9,22: resulting DOM for range [detachedPara1.firstChild, 2, detachedPara1.firstChild, 8], node foreignDoctype
+dom/ranges/Range-insertNode.html: 9,22: resulting range position for range [detachedPara1.firstChild, 2, detachedPara1.firstChild, 8], node foreignDoctype
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange boundary positions in input.
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange boundary positions in textarea.
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange ignores malformed input child nodes.
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange on textarea with whitespace in light DOM.
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange with Unicode characters in input.
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange with Unicode characters in textarea.
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange with empty control in input.
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange with empty control in textarea.
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange with single character in input.
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange with single character in textarea.
+dom/ranges/tentative/OpaqueRange-offset.html: createValueRange works correctly with weirdly formed light DOM structure.
 dom/traversal/TreeWalker-acceptNode-filter-cross-realm-null-browsing-context.html: TreeWalker: NodeFilter from detached iframe doesn't get called
 dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm callable revoked Proxy
 dom/traversal/TreeWalker-acceptNode-filter-cross-realm.html: NodeFilter is cross-realm non-callable revoked Proxy
