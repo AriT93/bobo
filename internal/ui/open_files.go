@@ -72,6 +72,9 @@ func (m *Model) receiveOpenFiles(msg openFilesMsg) tea.Cmd {
 	c.files.scanCancel()
 	c.files.scanCancel = nil
 	c.files.done, c.files.partial, c.files.rows = true, msg.partial, msg.rows
+	if m.palette != nil {
+		m.palette.valid = false
+	}
 	var rank tea.Cmd
 	if c.mode == completeFiles {
 		rank = m.rankFiles()
@@ -132,6 +135,9 @@ func (m *Model) receiveOpenRanks(msg openRanksMsg) {
 	}
 	c.stopRankingFiles()
 	c.matches, c.query = msg.rows, msg.query
+	if m.palette != nil {
+		m.palette.valid = false
+	}
 }
 
 func (m *Model) openFilesKey(key string) (tea.Cmd, bool) {

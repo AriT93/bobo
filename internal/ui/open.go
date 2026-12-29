@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -39,6 +40,9 @@ type openCandidate struct {
 }
 
 func openLabel(s string) string {
+	if strings.IndexFunc(s, unicode.IsControl) < 0 {
+		return s
+	}
 	return strings.ReplaceAll(singleLine(render.Sanitize(s)), "\t", " ")
 }
 

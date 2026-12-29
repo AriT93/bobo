@@ -36,6 +36,20 @@ func dataPNG(t *testing.T, w, h int) string {
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(b.Bytes())
 }
 
+func TestPaletteHidesAndRestoresCachedImages(t *testing.T) {
+	e := &imgEntry{id: 5, cols: 2, rows: 1, done: true, img: &images.Image{PNG: []byte("cached png"), W: 24, H: 24}}
+	s := &imageState{active: true, cellW: 8, cellH: 16, cache: map[[32]byte]*imgEntry{imageCacheKey(0, "https://example.test/image.png"): e}, pages: map[uint64]string{0: "https://example.test/page"}, next: 5}
+	s.owner[5] = e
+	s.hide()
+	if e.id != 0 || e.img == nil || !strings.Contains(s.take(), bkitty.Delete(5)) {
+		t.Fatal("palette hide discarded the cached image or left its placement visible")
+	}
+	lines, ok := s.fn(4, "https://example.test/page")("https://example.test/image.png", 10)
+	if !ok || len(lines) == 0 || e.id == 0 || !strings.Contains(s.take(), "a=t") {
+		t.Fatalf("cached image was not transmitted again: lines=%v id=%d", lines, e.id)
+	}
+}
+
 func newImageModel(t *testing.T, mode ImageMode, html string) Model {
 	t.Helper()
 	t.Setenv("TMUX", "")

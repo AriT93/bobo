@@ -109,7 +109,7 @@ func TestPaletteRankTiers(t *testing.T) {
 func TestPaletteCenterOrdering(t *testing.T) {
 	m := New(Config{})
 	m.palette = &commandPalette{mode: modeReading}
-	rows := m.paletteRows("center")
+	rows := m.paletteRows("current")
 	index := func(id string) int {
 		for i, row := range rows {
 			if row.command.ID == id {
@@ -118,9 +118,8 @@ func TestPaletteCenterOrdering(t *testing.T) {
 		}
 		return -1
 	}
-	center, current := index("view.center"), index("nav.open-current")
-	if center < 0 || current < 0 || center >= current {
-		t.Fatalf("center row %d, open-current row %d", center, current)
+	if got := index("nav.open-current"); got != 0 {
+		t.Fatalf("open-current row = %d, rows=%#v", got, rows)
 	}
 }
 
@@ -214,10 +213,10 @@ func TestCommandPaletteRunsCommandAndOpensByBindings(t *testing.T) {
 
 func TestFullPaletteIncludesPageAndReadLaterRows(t *testing.T) {
 	m := New(Config{Private: true})
-	m.cur = &entry{url: "https://page.example/", res: &reader.Result{Doc: &render.Doc{Plain: []string{"Page heading"}, Anchors: map[string]int{"heading": 0}, Links: []render.Link{{URL: "https://target.example/", Text: "Target link", Line: 0}}}}}
+	m.cur = &entry{url: "https://page.example/", res: &reader.Result{Doc: &render.Doc{Plain: []string{"Page heading"}, Headings: []render.Heading{{Text: "Page heading", Line: 0, ID: "heading"}}, Links: []render.Link{{URL: "https://target.example/", Text: "Target link", Line: 0}}}}}
 	m.palette = &commandPalette{mode: modeReading, full: true, later: []tour.Item{{URL: "https://later.example/", Title: "Read later item"}}}
 	rows := m.allPaletteRows("")
-	want := map[string]bool{"link": false, "heading": false, "later": false}
+	want := map[string]bool{"heading": false}
 	for _, row := range rows {
 		if _, ok := want[row.kind]; ok {
 			want[row.kind] = true
@@ -227,6 +226,26 @@ func TestFullPaletteIncludesPageAndReadLaterRows(t *testing.T) {
 		if !found {
 			t.Errorf("missing %s row: %#v", kind, rows)
 		}
+	}
+	rows = m.allPaletteRows("target")
+	foundLink := false
+	for _, row := range rows {
+		if row.kind == "link" {
+			foundLink = true
+		}
+	}
+	if !foundLink {
+		t.Fatalf("missing link result: %#v", rows)
+	}
+	rows = m.allPaletteRows("read")
+	foundLater := false
+	for _, row := range rows {
+		if row.kind == "later" {
+			foundLater = true
+		}
+	}
+	if !foundLater {
+		t.Fatalf("missing read-later result: %#v", rows)
 	}
 }
 
@@ -252,6 +271,9 @@ func TestRecentPaletteCommandsAreBoundedAndPrivateDoesNotRead(t *testing.T) {
 	private, _ = press(private, ":")
 	if len(private.palette.recent) != 0 {
 		t.Fatalf("private read recents: %v", private.palette.recent)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("private palette altered recent file: %v", err)
 	}
 }
 
@@ -311,12 +333,9 @@ func TestPaletteMouseRunsRowsAndClosesOutside(t *testing.T) {
 	if len(rows) == 0 || rows[0].command.ID != "view.width-more" {
 		t.Fatalf("rows = %#v", rows)
 	}
-	height := m.vp.Height()
-	lines := m.palette.lines(rows, m.input.Value(), height)
-	top := max(0, (height-min(len(lines)+2, height))/2)
-	left := (m.width - min(m.width, 76)) / 2
-	y := 1 + top + 5
-	mm, _ = m.Update(tea.MouseClickMsg{X: left + 2, Y: y, Button: tea.MouseLeft})
+	layout := m.palette.layout(rows, m.input.View(), m.width, m.height, m.vp.Height(), 1)
+	y := 1 + layout.top + 1 + layout.rowLines[0]
+	mm, _ = m.Update(tea.MouseClickMsg{X: layout.left + 2, Y: y, Button: tea.MouseLeft})
 	m = mm.(Model)
 	if m.palette != nil || m.readingWidth != 84 {
 		t.Fatalf("mouse selection: palette=%v width=%d", m.palette, m.readingWidth)
@@ -330,6 +349,97 @@ func TestPaletteMouseRunsRowsAndClosesOutside(t *testing.T) {
 	m = mm.(Model)
 	if m.palette != nil || m.inputKind != inputNone {
 		t.Fatal("outside click did not close palette")
+	}
+}
+
+func TestPaletteCtrlKKeepsEditingAndMouseUsesChoiceStep(t *testing.T) {
+	for _, kind := range []inputKind{inputOpen, inputFind} {
+		m := New(Config{Private: true})
+		m.startInput(kind, "prompt: ", "abc")
+		m.input.SetCursor(1)
+		mm, _ := m.Update(tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
+		m = mm.(Model)
+		if got := m.input.Value(); got != "a" {
+			t.Errorf("ctrl+k in input %v left %q", kind, got)
+		}
+	}
+	m, fb := formModel(t, "text")
+	m = run(m, m.openControl(fb.fields[0].Selector))
+	m.form.text.SetValue("abc")
+	m.form.text.SetCursor(1)
+	mm, _ := m.Update(tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
+	m = mm.(Model)
+	if m.form.text.Value() != "a" {
+		t.Fatalf("ctrl+k in page form left %q", m.form.text.Value())
+	}
+	_ = fb
+
+	m = New(Config{Private: true})
+	mm, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = mm.(Model)
+	m.cur = &entry{url: "https://page.example/", res: &reader.Result{Doc: &render.Doc{Links: []render.Link{{URL: "https://target.example/", Text: "Target link", Line: 0}}}}}
+	m, _ = press(m, ":")
+	m.input.SetValue("follow")
+	rows := m.currentPaletteRows()
+	for i, row := range rows {
+		if row.command.ID == "link.follow" {
+			m.palette.cursor = i
+			break
+		}
+	}
+	layout := m.palette.layout(rows, m.input.View(), m.width, m.height, m.vp.Height(), 1)
+	y := 1 + layout.top + 1 + layout.rowLines[m.palette.cursor]
+	mm, _ = m.Update(tea.MouseClickMsg{X: layout.left + 2, Y: y, Button: tea.MouseLeft})
+	m = mm.(Model)
+	if m.palette == nil || m.palette.step != "Choose a link" {
+		t.Fatal("mouse click skipped the choice step")
+	}
+}
+
+func TestPaletteLayoutGroupsAndKeyColumns(t *testing.T) {
+	p := &commandPalette{mode: modeReading, full: true}
+	rows := []paletteRow{
+		{kind: "recent", label: "Recently used", keys: []string{"ctrl+r", "r", "extra"}},
+		{kind: "tab", label: "A very long Japanese title 背景ページ \x1b]0;bad\a that is clipped before keys", keys: []string{"alt+1", "alt+2", "alt+3"}},
+		{kind: "heading", label: "relevant heading"},
+	}
+	layout := p.layout(rows, ": re", 80, 24, 22, 1)
+	plain := ansi.Strip(strings.Join(layout.lines, "\n"))
+	for _, want := range []string{"Search", ": re", "Recent", "Tabs", "Headings", "ctrl+r, r"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("palette lines lack %q: %s", want, plain)
+		}
+	}
+	if strings.Contains(plain, "[tab]") || strings.Contains(plain, "filter:") || strings.Contains(plain, "extra") {
+		t.Fatalf("old prefix/filter/third key shown: %s", plain)
+	}
+	for _, line := range layout.lines {
+		line = ansi.Strip(line)
+		if strings.ContainsRune(line, '\x1b') || strings.ContainsRune(line, '\a') {
+			t.Fatalf("untrusted title control character survived: %q", line)
+		}
+	}
+	if layout.height > 14 || layout.top > 5 {
+		t.Fatalf("palette too large or not near top third: %+v", layout)
+	}
+	ordered := []paletteRow{{kind: "command", label: "zulu"}, {kind: "command", label: "Alpha"}}
+	sortPaletteRows(ordered, "")
+	if ordered[0].label != "Alpha" {
+		t.Fatalf("case-insensitive order = %q, %q", ordered[0].label, ordered[1].label)
+	}
+
+	m := New(Config{Private: true})
+	mm, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = mm.(Model)
+	m, _ = press(m, ":")
+	view := ansi.Strip(m.View().Content)
+	if strings.Contains(view, "filter:") || strings.Count(view, ": ") != 1 {
+		t.Fatalf("palette does not show one input line in the box: %q", view)
+	}
+	mm, _ = m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	m = mm.(Model)
+	if m.palette == nil || len(strings.Split(m.View().Content, "\n")) != 40 {
+		t.Fatal("palette did not survive terminal resize")
 	}
 }
 

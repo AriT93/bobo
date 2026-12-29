@@ -2354,7 +2354,9 @@ func (m Model) View() tea.View {
 		}
 		bottom = styleDim.Render(truncate(notice, m.width))
 	case m.inputKind != inputNone:
-		bottom = m.input.View()
+		if m.inputKind != inputPalette {
+			bottom = m.input.View()
+		}
 		if m.inputKind == inputOpen {
 			list := m.compl.lines(m.width, m.openLimit())
 			if hint := m.compl.hint(); hint != "" && vp.Height() > 1 {
@@ -2434,7 +2436,12 @@ func (m Model) View() tea.View {
 		body = vp.View()
 	}
 	if m.palette != nil {
-		body = overlayPalette(body, m.width, vp.Height(), m.palette.lines(m.currentPaletteRows(), m.input.Value(), vp.Height()))
+		chrome := 1
+		if len(m.tabs) > 1 {
+			chrome++
+		}
+		layout := m.palette.layout(m.currentPaletteRows(), m.input.View(), m.width, m.height, vp.Height(), chrome)
+		body = overlayPaletteAt(body, m.width, vp.Height(), layout.lines, layout.left, layout.top)
 	}
 	rows = append(rows, body, bottom)
 	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left, rows...))

@@ -1,18 +1,18 @@
 package ui
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
-	"time"
 	"unicode"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/AriT93/bobo/internal/docs"
+	fuzzymatch "github.com/AriT93/bobo/internal/fuzzy"
 	"github.com/AriT93/bobo/internal/history"
 	"github.com/AriT93/bobo/internal/keymap"
 	"github.com/AriT93/bobo/internal/render"
@@ -21,30 +21,43 @@ import (
 )
 
 type commandPalette struct {
-	mode   string
-	cursor int
-	full   bool
-	step   string
-	steps  []paletteRow
-	pages  []openCandidate
-	later  []tour.Item
-	recent []string
+	mode          string
+	cursor        int
+	full          bool
+	step          string
+	steps         []paletteRow
+	pages         []openCandidate
+	pageRows      []paletteRow
+	sourceQuery   string
+	sourceMatches []paletteRow
+	commandRows   []paletteRow
+	commandsValid bool
+	later         []tour.Item
+	recent        []string
+	rows          []paletteRow
+	query         string
+	valid         bool
 }
 
 type paletteRow struct {
-	command keymap.Command
-	keys    []string
-	rank    int
-	kind    string
-	label   string
-	url     string
-	line    int
-	tab     int
+	command   keymap.Command
+	keys      []string
+	rank      int
+	kind      string
+	label     string
+	url       string
+	line      int
+	tab       int
+	link      int
+	score     int
+	match     []int
+	matchText string
+	folded    string
 }
 
 func (m *Model) openPalette(mode string) tea.Cmd {
 	if m.img != nil {
-		m.img.deleteAll()
+		m.img.hide()
 	}
 	m.palette = &commandPalette{mode: mode}
 	if !m.cfg.Private && m.cfg.History != nil {
@@ -72,6 +85,40 @@ func (m Model) paletteRows(query string) []paletteRow {
 	if m.palette == nil {
 		return nil
 	}
+	p := m.palette
+	if !p.commandsValid {
+		p.commandRows = m.buildPaletteRows("")
+		p.commandsValid = true
+	}
+	query = strings.TrimSpace(query)
+	rows := make([]paletteRow, 0, len(p.commandRows))
+	for _, base := range p.commandRows {
+		row := base
+		if query != "" {
+			row.kind = "command"
+			row.score, _, row.matchText = paletteBestMatch(query, []string{row.command.Desc, row.command.ID, row.command.Group})
+			if row.score < 0 {
+				continue
+			}
+			row.label = row.command.Desc
+			if strings.EqualFold(row.matchText, row.command.ID) {
+				row.label += "  " + row.command.ID
+			} else if strings.EqualFold(row.matchText, row.command.Group) {
+				row.label += "  " + row.command.Group
+			}
+			_, row.match = paletteMatch(query, row.label)
+			row.matchText = row.label
+		}
+		rows = append(rows, row)
+	}
+	sortPaletteRows(rows, query)
+	return rows
+}
+
+func (m Model) buildPaletteRows(query string) []paletteRow {
+	if m.palette == nil {
+		return nil
+	}
 	km := m.keyMapping()
 	defaults := make(map[string]bool)
 	defaultMap := currentUIKeymap().mapping
@@ -91,7 +138,6 @@ func (m Model) paletteRows(query string) []paletteRow {
 			keysByID[b.Command] = append(keysByID[b.Command], sequence)
 		}
 	}
-	query = strings.TrimSpace(query)
 	var rows []paletteRow
 	for _, command := range km.Commands() {
 		if command.ID == "palette.open" || command.ID == "palette.open-all" || !m.commandAvailable(command.ID) {
@@ -101,28 +147,30 @@ func (m Model) paletteRows(query string) []paletteRow {
 		if len(keys) == 0 && !defaults[command.ID] {
 			continue
 		}
-		haystack := strings.Join([]string{command.Desc, command.ID, command.Group}, " ")
-		if query != "" && !fuzzy(haystack, query) {
+		score, matched, matchedText := paletteBestMatch(query, []string{command.Desc, command.ID, command.Group})
+		if query != "" && score < 0 {
 			continue
 		}
-		rank := paletteRank(command, query)
-		if query == "" {
-			if i := slices.Index(m.palette.recent, command.ID); i >= 0 {
-				rank = i - len(m.palette.recent)
-			}
+		kind := "command"
+		rank := 0
+		if query == "" && slices.Contains(m.palette.recent, command.ID) {
+			kind = "recent"
+			rank = slices.Index(m.palette.recent, command.ID)
 		}
 		sort.Strings(keys)
-		rows = append(rows, paletteRow{command: command, keys: keys, rank: rank})
+		label := command.Desc
+		if query != "" && strings.EqualFold(matchedText, command.ID) {
+			label += "  " + command.ID
+		} else if query != "" && strings.EqualFold(matchedText, command.Group) {
+			label += "  " + command.Group
+		}
+		if query != "" {
+			_, matched = paletteMatch(query, label)
+			matchedText = label
+		}
+		rows = append(rows, paletteRow{command: command, keys: keys, kind: kind, label: label, rank: rank, score: score, match: matched, matchText: matchedText})
 	}
-	sort.SliceStable(rows, func(i, j int) bool {
-		if rows[i].rank != rows[j].rank {
-			return rows[i].rank < rows[j].rank
-		}
-		if rows[i].command.Desc != rows[j].command.Desc {
-			return rows[i].command.Desc < rows[j].command.Desc
-		}
-		return rows[i].command.ID < rows[j].command.ID
-	})
+	sortPaletteRows(rows, query)
 	return rows
 }
 
@@ -131,15 +179,50 @@ func (m Model) paletteRows(query string) []paletteRow {
 func (m Model) allPaletteRows(query string) []paletteRow {
 	var rows []paletteRow
 	for _, row := range m.paletteRows("") {
-		if fuzzy(row.command.Desc+" "+row.command.ID+" "+row.command.Group, query) {
-			row.kind, row.label, row.rank = "command", row.command.Desc, paletteRank(row.command, query)
+		if query != "" {
+			row.kind = "command"
+			row.score, row.match, row.matchText = paletteBestMatch(query, []string{row.command.Desc, row.command.ID, row.command.Group})
+			row.label = row.command.Desc
+			if strings.EqualFold(row.matchText, row.command.ID) {
+				row.label += "  " + row.command.ID
+			} else if strings.EqualFold(row.matchText, row.command.Group) {
+				row.label += "  " + row.command.Group
+			}
+			_, row.match = paletteMatch(query, row.label)
+			row.matchText = row.label
+		}
+		if query == "" || row.score >= 0 {
 			rows = append(rows, row)
 		}
 	}
-	c := completion{pages: m.palette.pages, now: time.Now()}
-	c.mode = completePages
-	c.rank(context.Background(), c.pages, query)
-	for _, page := range c.matches {
+	foldedQuery := strings.ToLower(strings.TrimSpace(query))
+	later := make(map[string]tour.Item, len(m.palette.later))
+	for _, item := range m.palette.later {
+		if _, exists := later[item.URL]; !exists {
+			later[item.URL] = item
+		}
+	}
+	if m.palette.pageRows == nil && len(m.palette.pages) > 0 {
+		m.palette.pageRows = make([]paletteRow, 0, len(m.palette.pages))
+		for _, page := range m.palette.pages {
+			label := page.label()
+			row := paletteRow{kind: paletteSourceKind(page.source), label: label, url: page.URL, score: 0, matchText: label, folded: strings.ToLower(label)}
+			m.palette.pageRows = append(m.palette.pageRows, row)
+		}
+	}
+	pageGroups := make(map[string][]paletteRow)
+	pageCandidates := m.palette.pageRows
+	if query != "" && m.palette.sourceQuery != "" && strings.HasPrefix(query, m.palette.sourceQuery) && len(query) > len(m.palette.sourceQuery) {
+		pageCandidates = m.palette.sourceMatches
+	}
+	for _, indexed := range pageCandidates {
+		page := openCandidate{URL: indexed.url, source: indexed.kind}
+		if query == "" && page.source != "tab" {
+			continue
+		}
+		if _, savedForLater := later[page.URL]; savedForLater {
+			continue
+		}
 		idx := -1
 		if page.source == "tab" {
 			for i := range m.tabs {
@@ -153,44 +236,272 @@ func (m Model) allPaletteRows(query string) []paletteRow {
 				}
 			}
 		}
-		rank := map[string]int{"tab": 10, "bm": 11, "later": 12, "hist": 13}[page.source]
-		rows = append(rows, paletteRow{kind: page.source, label: page.label(), url: page.URL, tab: idx, rank: rank})
+		label, folded := indexed.label, indexed.folded
+		score := paletteMatchScoreFolded(foldedQuery, folded)
+		if query == "" || score >= 0 {
+			kind := indexed.kind
+			pageGroups[kind] = insertPaletteRow(pageGroups[kind], paletteRow{kind: kind, label: label, url: page.URL, tab: idx, score: score, matchText: label, folded: folded}, maxCompletions)
+		}
 	}
-	{
-		for _, it := range m.palette.later {
-			label := openCandidate{URL: it.URL, Title: it.Title}.label()
-			if fuzzy(label, query) {
-				rows = append(rows, paletteRow{kind: "later", label: label, url: it.URL, rank: 12})
-			}
+	var pageRows []paletteRow
+	for _, group := range pageGroups {
+		pageRows = append(pageRows, group...)
+	}
+	sortPaletteRows(pageRows, query)
+	if query != "" {
+		for i := range pageRows {
+			row := &pageRows[i]
+			_, row.match = paletteMatch(query, row.label)
+		}
+		m.palette.sourceQuery = query
+		m.palette.sourceMatches = append(m.palette.sourceMatches[:0], pageRows...)
+	}
+	rows = append(rows, pageRows...)
+	for url, it := range later {
+		if query == "" {
+			continue
+		}
+		label := openCandidate{URL: url, Title: it.Title}.label()
+		score := paletteMatchScore(query, label)
+		if query == "" || score >= 0 {
+			_, positions := paletteMatch(query, label)
+			rows = append(rows, paletteRow{kind: "later", label: label, url: url, score: score, match: positions, matchText: label})
 		}
 	}
 	if m.cur != nil && m.cur.res != nil {
-		for _, link := range m.cur.res.Links {
+		for i, link := range m.cur.res.Links {
+			if query == "" {
+				continue
+			}
 			if link.URL == "" {
 				continue
 			}
 			label := openLabel(link.Text) + " — " + openLabel(link.URL)
-			if fuzzy(label, query) {
-				rows = append(rows, paletteRow{kind: "link", label: label, url: link.URL, line: link.Line, rank: 14})
+			score, positions := paletteMatch(query, label)
+			if query == "" || score >= 0 {
+				rows = append(rows, paletteRow{kind: "link", label: label, url: link.URL, line: link.Line, link: i, score: score, match: positions, matchText: label})
 			}
 		}
-		for anchor, line := range m.cur.res.Anchors {
-			label := anchor
-			if line >= 0 && line < len(m.cur.res.Plain) && strings.TrimSpace(m.cur.res.Plain[line]) != "" {
-				label = strings.TrimSpace(m.cur.res.Plain[line])
-			}
-			if fuzzy(label, query) {
-				rows = append(rows, paletteRow{kind: "heading", label: openLabel(label), url: anchor, line: line, rank: 15})
+		for _, heading := range m.cur.res.Headings {
+			label := openLabel(heading.Text)
+			score, positions := paletteMatch(query, label)
+			if query == "" || score >= 0 {
+				rows = append(rows, paletteRow{kind: "heading", label: label, url: heading.ID, line: heading.Line, score: score, match: positions, matchText: label})
 			}
 		}
 	}
-	sort.SliceStable(rows, func(i, j int) bool {
-		if rows[i].rank != rows[j].rank {
-			return rows[i].rank < rows[j].rank
-		}
-		return strings.ToLower(rows[i].label) < strings.ToLower(rows[j].label)
-	})
+	sortPaletteRows(rows, query)
 	return rows
+}
+
+func insertPaletteRow(rows []paletteRow, row paletteRow, limit int) []paletteRow {
+	index := sort.Search(len(rows), func(i int) bool {
+		if rows[i].score != row.score {
+			return rows[i].score < row.score
+		}
+		return paletteRowFolded(rows[i]) >= paletteRowFolded(row)
+	})
+	if index >= limit {
+		return rows
+	}
+	rows = append(rows, paletteRow{})
+	copy(rows[index+1:], rows[index:])
+	rows[index] = row
+	if len(rows) > limit {
+		rows = rows[:limit]
+	}
+	return rows
+}
+
+func paletteMatchScore(query, candidate string) int {
+	return paletteMatchScoreFolded(strings.ToLower(strings.TrimSpace(query)), strings.ToLower(candidate))
+}
+
+func paletteMatchScoreFolded(q, text string) int {
+	if q == "" {
+		return 0
+	}
+	switch {
+	case text == q:
+		return 4_000_000
+	case strings.HasPrefix(text, q):
+		return 3_000_000
+	case paletteWordPrefix(text, q):
+		return 3_000_000 - strings.Index(text, q)
+	case strings.Contains(text, q):
+		return 2_000_000 - strings.Index(text, q)
+	}
+	if score, ok := paletteFuzzyScore(q, text); ok {
+		return 1_000_000 + score
+	}
+	return -1
+}
+
+func paletteFuzzyScore(query, candidate string) (int, bool) {
+	byteAt, runeAt, last, score := 0, 0, -2, 0
+	matched := false
+	previous := rune(0)
+	for _, q := range query {
+		if unicode.IsSpace(q) {
+			continue
+		}
+		found := false
+		for byteAt < len(candidate) {
+			r, size := utf8.DecodeRuneInString(candidate[byteAt:])
+			if unicode.ToLower(r) == q {
+				score += 12 - min(runeAt, 40)
+				if runeAt == 0 || !unicode.IsLetter(previous) && !unicode.IsDigit(previous) {
+					score += 16
+				}
+				if last == runeAt-1 {
+					score += 20
+				}
+				last, matched, found, previous = runeAt, true, true, r
+				byteAt += size
+				runeAt++
+				break
+			}
+			previous = r
+			byteAt += size
+			runeAt++
+		}
+		if !found {
+			return 0, false
+		}
+	}
+	if matched {
+		return score, true
+	}
+	return 0, false
+}
+
+func paletteSourceKind(source string) string {
+	switch source {
+	case "tab":
+		return "tab"
+	case "bm":
+		return "bookmark"
+	case "hist":
+		return "history"
+	default:
+		return source
+	}
+}
+
+func paletteMatch(query, candidate string) (int, []int) {
+	if query == "" {
+		return 0, nil
+	}
+	q, text := strings.ToLower(strings.TrimSpace(query)), strings.ToLower(candidate)
+	score := -1
+	switch {
+	case text == q:
+		score = 4_000_000
+	case paletteWordPrefix(text, q):
+		score = 3_000_000 - strings.Index(text, q)
+	case strings.Contains(text, q):
+		score = 2_000_000 - strings.Index(text, q)
+	default:
+		match, ok := fuzzymatch.Compile(query).Match(candidate)
+		if ok {
+			score = 1_000_000 + match.Score*1000 - match.Length
+			return score, match.Positions
+		}
+	}
+	match, ok := fuzzymatch.Compile(query).Match(candidate)
+	if ok {
+		return score, match.Positions
+	}
+	return -1, nil
+}
+
+func paletteWordPrefix(text, query string) bool {
+	var previous rune
+	for i, r := range text {
+		if (i == 0 || !unicode.IsLetter(previous) && !unicode.IsDigit(previous)) && strings.HasPrefix(text[i:], query) {
+			return true
+		}
+		previous = r
+	}
+	return false
+}
+
+func paletteBestMatch(query string, candidates []string) (int, []int, string) {
+	best := -1
+	var positions []int
+	var matchedText string
+	for _, candidate := range candidates {
+		score, match := paletteMatch(query, candidate)
+		if score > best {
+			best, positions, matchedText = score, match, candidate
+		}
+	}
+	return best, positions, matchedText
+}
+
+func sortPaletteRows(rows []paletteRow, query string) {
+	if query == "" {
+		order := map[string]int{"recent": 0, "tab": 1, "heading": 2, "command": 3, "bookmark": 4, "later": 5, "history": 6, "link": 7, "file": 8}
+		sort.SliceStable(rows, func(i, j int) bool {
+			if order[rows[i].kind] != order[rows[j].kind] {
+				return order[rows[i].kind] < order[rows[j].kind]
+			}
+			if rows[i].kind == "recent" && rows[i].rank != rows[j].rank {
+				return rows[i].rank < rows[j].rank
+			}
+			return paletteRowFolded(rows[i]) < paletteRowFolded(rows[j])
+		})
+		return
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		if rows[i].score != rows[j].score {
+			return rows[i].score > rows[j].score
+		}
+		return paletteRowFolded(rows[i]) < paletteRowFolded(rows[j])
+	})
+	// Give each matching kind a chance to appear before showing its long tail.
+	groups := make([]string, 0)
+	seen := make(map[string]bool)
+	for _, row := range rows {
+		if !seen[row.kind] {
+			seen[row.kind] = true
+			groups = append(groups, row.kind)
+		}
+	}
+	if len(groups) < 2 {
+		return
+	}
+	buckets := make(map[string][]paletteRow, len(groups))
+	for _, row := range rows {
+		buckets[row.kind] = append(buckets[row.kind], row)
+	}
+	ordered := make([]paletteRow, 0, len(rows))
+	starts := make(map[string]int, len(groups))
+	active := append([]string(nil), groups...)
+	for len(active) > 1 {
+		next := active[:0]
+		for _, group := range active {
+			end := min(starts[group]+5, len(buckets[group]))
+			ordered = append(ordered, buckets[group][starts[group]:end]...)
+			starts[group] = end
+			if end < len(buckets[group]) {
+				next = append(next, group)
+			}
+		}
+		active = next
+	}
+	if len(active) == 1 {
+		group := active[0]
+		ordered = append(ordered, buckets[group][starts[group]:]...)
+	}
+	copy(rows, ordered)
+}
+
+func paletteRowFolded(row paletteRow) string {
+	if row.folded != "" {
+		return row.folded
+	}
+	return strings.ToLower(row.label)
 }
 
 func paletteRank(command keymap.Command, query string) int {
@@ -242,66 +553,213 @@ func (m Model) commandAvailable(id string) bool {
 	return true
 }
 
-func (p *commandPalette) lines(rows []paletteRow, filter string, height int) []string {
-	labels := make([]string, 0, len(rows))
-	for _, row := range rows {
-		label := render.Sanitize(row.command.Desc)
-		if row.kind != "" && row.kind != "command" {
-			label = "[" + row.kind + "] " + render.Sanitize(row.label)
-		}
-		if filter != "" {
-			label = highlightPaletteMatch(label, filter)
-		}
-		if len(row.keys) > 0 {
-			label += "  " + styleDim.Render(strings.Join(row.keys, ", "))
-		}
-		if row.kind == "command" && filter != "" && fuzzy(row.command.ID, filter) {
-			label += "  " + styleDim.Render(row.command.ID)
-		}
-		labels = append(labels, label)
+type paletteBoxLayout struct {
+	left, top, width, height, chrome int
+	lines                            []string
+	rowLines                         map[int]int
+}
+
+func paletteGroupName(kind string) string {
+	switch kind {
+	case "recent":
+		return "Recent"
+	case "command":
+		return "Commands"
+	case "tab":
+		return "Tabs"
+	case "bookmark":
+		return "Bookmarks"
+	case "later":
+		return "Read later"
+	case "history":
+		return "History"
+	case "link", "step-link":
+		return "Links"
+	case "heading":
+		return "Headings"
+	case "file":
+		return "Files"
+	default:
+		return "Choices"
 	}
-	visible := max(height-6, 1)
-	start := max(0, p.cursor-visible+1)
-	if start > len(labels)-visible {
-		start = max(0, len(labels)-visible)
+}
+
+func (p *commandPalette) layout(rows []paletteRow, input string, width, terminalHeight, bodyHeight, chrome int) paletteBoxLayout {
+	boxWidth := min(width, 76)
+	maxBoxHeight := bodyHeight
+	if width >= 60 && terminalHeight >= 16 {
+		maxBoxHeight = min(bodyHeight, max(6, terminalHeight*3/5))
 	}
-	end := min(len(labels), start+visible)
-	shown := labels[start:end]
+	contentCap := max(maxBoxHeight-2, 1)
 	title := "Commands"
-	if p.step != "" {
-		title = p.step
-	}
 	if p.full {
 		title = "Search"
 	}
-	return paletteBoxLines(title, filter, shown, p.cursor-start)
+	if p.step != "" {
+		title = p.step
+	}
+	lines := []string{styleBold(title), input}
+	hint := "↑/↓ select · enter runs · esc closes"
+	if p.full {
+		hint += " · > commands · @ files"
+	}
+	lines = append(lines, styleDim.Render(hint))
+	maxResults := min(14, max(contentCap-3, 1))
+	start := max(0, min(p.cursor-maxResults/2, max(len(rows)-maxResults, 0)))
+	end := min(len(rows), start+maxResults)
+	for end > p.cursor+1 {
+		if paletteDisplayCost(rows, start, end) <= contentCap-3 {
+			break
+		}
+		end--
+	}
+	for start < p.cursor && paletteDisplayCost(rows, start, end) > contentCap-3 {
+		start++
+	}
+	if start > p.cursor {
+		start = p.cursor
+	}
+	if end < p.cursor+1 && p.cursor < len(rows) {
+		end = p.cursor + 1
+	}
+	rowLines := make(map[int]int)
+	lastGroup := ""
+	inner := max(boxWidth-4, 1)
+	keyWidth := min(24, max(8, inner/3))
+	nameWidth := max(inner-keyWidth-1, 1)
+	for i := start; i < end; i++ {
+		row := rows[i]
+		group := paletteGroupName(row.kind)
+		if group != lastGroup {
+			lines = append(lines, styleDim.Render(group))
+			lastGroup = group
+		}
+		label := render.Sanitize(row.label)
+		nameRendered := ansi.Truncate(renderPaletteMatch(paletteMatchPositions(label, row.matchText, row.match), i == p.cursor), max(nameWidth-2, 1), "…")
+		keys := row.keys
+		if len(keys) > 2 {
+			keys = keys[:2]
+		}
+		keyText := ansi.Truncate(strings.Join(keys, ", "), keyWidth, "…")
+		namePad := max(nameWidth-2-ansi.StringWidth(nameRendered), 0)
+		keyPad := max(keyWidth-ansi.StringWidth(keyText), 0)
+		selected := i == p.cursor
+		marker := "  "
+		if selected {
+			marker = "› "
+		}
+		line := marker + nameRendered + strings.Repeat(" ", namePad+1) + strings.Repeat(" ", keyPad) + styleDim.Render(keyText)
+		if selected {
+			line = styleSel.Render(marker) + nameRendered + styleSel.Render(strings.Repeat(" ", namePad+1+keyPad)) + styleSel.Render(keyText)
+		}
+		rowLines[i] = len(lines)
+		lines = append(lines, line)
+	}
+	if len(rows) == 0 {
+		lines = append(lines, styleDim.Render("No results"))
+	}
+	if len(lines) > contentCap {
+		lines = lines[:contentCap]
+	}
+	boxHeight := min(len(lines)+2, bodyHeight)
+	top := max(0, min(bodyHeight-boxHeight, terminalHeight/3-chrome-boxHeight/2))
+	return paletteBoxLayout{left: (width - boxWidth) / 2, top: top, width: boxWidth, height: boxHeight, chrome: chrome, lines: lines, rowLines: rowLines}
+}
+
+func paletteDisplayCost(rows []paletteRow, start, end int) int {
+	cost, last := 0, ""
+	for i := start; i < end; i++ {
+		group := paletteGroupName(rows[i].kind)
+		if group != last {
+			cost++
+			last = group
+		}
+		cost++
+	}
+	return cost
+}
+
+type paletteMatchPart struct {
+	text  string
+	match bool
+}
+
+func paletteMatchPositions(label, matchedText string, positions []int) []paletteMatchPart {
+	if matchedText != label || len(positions) == 0 {
+		return []paletteMatchPart{{text: label}}
+	}
+	marked := make(map[int]bool, len(positions))
+	for _, pos := range positions {
+		marked[pos] = true
+	}
+	runes := []rune(label)
+	parts := make([]paletteMatchPart, 0, len(runes))
+	for i, r := range runes {
+		match := marked[i]
+		if len(parts) > 0 && parts[len(parts)-1].match == match {
+			parts[len(parts)-1].text += string(r)
+		} else {
+			parts = append(parts, paletteMatchPart{text: string(r), match: match})
+		}
+	}
+	return parts
+}
+
+func renderPaletteMatch(parts []paletteMatchPart, selected bool) string {
+	var out strings.Builder
+	for _, part := range parts {
+		if selected {
+			style := styleSel
+			if part.match {
+				style = style.Underline(true).Bold(true)
+			}
+			out.WriteString(style.Render(part.text))
+		} else if part.match {
+			out.WriteString(styleMatch.Render(part.text))
+		} else {
+			out.WriteString(part.text)
+		}
+	}
+	return out.String()
 }
 
 func (m Model) currentPaletteRows() []paletteRow {
-	query := strings.TrimSpace(m.input.Value())
-	if m.palette != nil && m.palette.step != "" {
-		var rows []paletteRow
-		for _, row := range m.palette.steps {
+	if m.palette == nil {
+		return nil
+	}
+	raw := m.input.Value()
+	p := m.palette
+	if p.valid && p.query == raw {
+		return p.rows
+	}
+	query := strings.TrimSpace(raw)
+	var rows []paletteRow
+	if p.step != "" {
+		for _, row := range p.steps {
 			if fuzzy(row.label, query) {
 				rows = append(rows, row)
 			}
 		}
-		return rows
-	}
-	if strings.HasPrefix(query, ">") {
-		return m.paletteRows(strings.TrimSpace(strings.TrimPrefix(query, ">")))
-	}
-	if strings.HasPrefix(query, "@") {
-		rows := make([]paletteRow, 0, len(m.compl.matches))
+	} else if strings.HasPrefix(query, ">") {
+		rows = m.paletteRows(strings.TrimSpace(strings.TrimPrefix(query, ">")))
+	} else if strings.HasPrefix(query, "@") {
+		fileQuery := strings.TrimSpace(strings.TrimPrefix(query, "@"))
+		rows = make([]paletteRow, 0, len(m.compl.matches))
 		for _, file := range m.compl.matches {
-			rows = append(rows, paletteRow{kind: "file", label: file.label(), url: file.URL})
+			label := file.label()
+			score, positions := paletteMatch(fileQuery, label)
+			if fileQuery == "" || score >= 0 {
+				rows = append(rows, paletteRow{kind: "file", label: label, url: file.URL, score: score, match: positions})
+			}
 		}
-		return rows
+		sortPaletteRows(rows, fileQuery)
+	} else if p.full {
+		rows = m.allPaletteRows(query)
+	} else {
+		rows = m.paletteRows(query)
 	}
-	if m.palette != nil && m.palette.full {
-		return m.allPaletteRows(query)
-	}
-	return m.paletteRows(query)
+	p.query, p.rows, p.valid = raw, rows, true
+	return p.rows
 }
 
 const recentCommandLimit = 20
@@ -388,6 +846,12 @@ func paletteBoxLines(title, query string, labels []string, cursor int) []string 
 
 // overlayPalette draws an opaque, ANSI-aware box on top of the current page.
 func overlayPalette(body string, width, height int, lines []string) string {
+	boxWidth := min(width, 76)
+	boxHeight := min(len(lines)+2, height)
+	return overlayPaletteAt(body, width, height, lines, (width-boxWidth)/2, max(0, (height-boxHeight)/2))
+}
+
+func overlayPaletteAt(body string, width, height int, lines []string, left, top int) string {
 	if width < 1 || height < 1 {
 		return body
 	}
@@ -411,8 +875,8 @@ func overlayPalette(body string, width, height int, lines []string) string {
 	for len(base) < height {
 		base = append(base, "")
 	}
-	left := (width - boxWidth) / 2
-	top := max(0, (height-len(box))/2)
+	left = max(0, min(left, width-boxWidth))
+	top = max(0, min(top, height-len(box)))
 	for i, row := range box {
 		y := top + i
 		if y >= len(base) {
@@ -448,47 +912,7 @@ func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		p.cursor = min(p.cursor, len(rows)-1)
-		selected, mode := rows[p.cursor], p.mode
-		if (selected.kind == "command" || selected.kind == "") && (selected.command.ID == "link.follow" || selected.command.ID == "tab.select") {
-			p.step = "Choose a link"
-			if selected.command.ID == "tab.select" {
-				p.step = "Choose a tab"
-			}
-			p.steps = nil
-			if selected.command.ID == "link.follow" && m.cur != nil && m.cur.res != nil {
-				for _, link := range m.cur.res.Links {
-					if link.URL != "" {
-						p.steps = append(p.steps, paletteRow{kind: "step-link", label: openLabel(link.Text) + " — " + openLabel(link.URL), url: link.URL, line: link.Line})
-					}
-				}
-			}
-			if selected.command.ID == "tab.select" {
-				for i, tab := range m.tabs {
-					u := firstSet(tab.pendingURL, tab.loadingTo)
-					if tab.cur != nil {
-						u = tab.cur.url
-					}
-					p.steps = append(p.steps, paletteRow{kind: "tab", label: fmt.Sprintf("%d  %s", i+1, cleanText(u, 120)), url: u, tab: i})
-				}
-			}
-			m.input.SetValue("")
-			p.cursor = 0
-			m.refresh()
-			return m, nil
-		}
-		m.palette = nil
-		m.closeCompletion()
-		m.inputKind = inputNone
-		m.input.Blur()
-		m.input.SetValue("")
-		m.pendingSeq = nil
-		if selected.kind == "command" || selected.kind == "" {
-			if !m.cfg.Private && m.cfg.History != nil {
-				writeRecentCommand(selected.command.ID)
-			}
-			return m.runPaletteCommand(mode, selected.command.ID)
-		}
-		return m.runPaletteItem(selected)
+		return m.choosePaletteRow(rows[p.cursor])
 	case "up", "ctrl+p", "shift+tab":
 		p.cursor = max(0, p.cursor-1)
 	case "down", "ctrl+n", "tab":
@@ -524,8 +948,37 @@ func (m Model) updatePalette(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) choosePaletteRow(row paletteRow) (tea.Model, tea.Cmd) {
+	if (row.kind == "command" || row.kind == "recent" || row.kind == "") && (row.command.ID == "link.follow" || row.command.ID == "tab.select") {
+		p := m.palette
+		p.step = "Choose a link"
+		if row.command.ID == "tab.select" {
+			p.step = "Choose a tab"
+		}
+		p.steps = nil
+		if row.command.ID == "link.follow" && m.cur != nil && m.cur.res != nil {
+			for i, link := range m.cur.res.Links {
+				if link.URL != "" {
+					p.steps = append(p.steps, paletteRow{kind: "step-link", label: openLabel(link.Text) + " — " + openLabel(link.URL), url: link.URL, line: link.Line, link: i})
+				}
+			}
+		}
+		if row.command.ID == "tab.select" {
+			for i, tab := range m.tabs {
+				u := firstSet(tab.pendingURL, tab.loadingTo)
+				if tab.cur != nil {
+					u = tab.cur.url
+				}
+				p.steps = append(p.steps, paletteRow{kind: "tab", label: fmt.Sprintf("%d  %s", i+1, cleanText(u, 120)), url: u, tab: i})
+			}
+		}
+		m.input.SetValue("")
+		p.cursor = 0
+		p.valid = false
+		m.refresh()
+		return m, nil
+	}
 	mode := m.palette.mode
-	if row.kind == "command" || row.kind == "" {
+	if row.kind == "command" || row.kind == "recent" || row.kind == "" {
 		if !m.cfg.Private && m.cfg.History != nil {
 			writeRecentCommand(row.command.ID)
 		}
@@ -550,14 +1003,12 @@ func (m Model) updatePaletteMouse(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	}
 	rows := m.currentPaletteRows()
 	height := m.vp.Height()
-	lines := m.palette.lines(rows, m.input.Value(), height)
-	boxWidth := min(m.width, 76)
-	left, top := (m.width-boxWidth)/2, max(0, (height-min(len(lines)+2, height))/2)
 	chrome := 1
 	if len(m.tabs) > 1 {
 		chrome++
 	}
-	inside := msg.X >= left && msg.X < left+boxWidth && msg.Y >= chrome+top && msg.Y < chrome+top+len(lines)+2
+	layout := m.palette.layout(rows, m.input.View(), m.width, m.height, height, chrome)
+	inside := msg.X >= layout.left && msg.X < layout.left+layout.width && msg.Y >= chrome+layout.top && msg.Y < chrome+layout.top+layout.height
 	if !inside {
 		m.closeCompletion()
 		m.palette = nil
@@ -567,15 +1018,11 @@ func (m Model) updatePaletteMouse(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		m.refresh()
 		return m, nil
 	}
-	rowAt := msg.Y - chrome - top - 1 - 4
-	visible := max(height-6, 1)
-	start := max(0, m.palette.cursor-visible+1)
-	if start > len(rows)-visible {
-		start = max(0, len(rows)-visible)
-	}
-	index := start + rowAt
-	if rowAt >= 0 && index >= 0 && index < len(rows) {
-		return m.choosePaletteRow(rows[index])
+	lineAt := msg.Y - chrome - layout.top - 1
+	for index, line := range layout.rowLines {
+		if line == lineAt && index >= 0 && index < len(rows) {
+			return m.choosePaletteRow(rows[index])
+		}
 	}
 	return m, nil
 }
@@ -624,13 +1071,9 @@ func (m Model) runPaletteItem(row paletteRow) (tea.Model, tea.Cmd) {
 		m.refresh()
 		return m, nil
 	case "link", "step-link":
-		if m.cur != nil && m.cur.res != nil {
-			for i, link := range m.cur.res.Links {
-				if link.URL == row.url {
-					m.selected = i + 1
-					return m.invokeCommand("link.open", commandArgs{mode: m.keyMode()})
-				}
-			}
+		if m.cur != nil && m.cur.res != nil && row.link >= 0 && row.link < len(m.cur.res.Links) {
+			m.selected = row.link + 1
+			return m.invokeCommand("link.open", commandArgs{mode: m.keyMode()})
 		}
 	}
 	if row.url != "" {
