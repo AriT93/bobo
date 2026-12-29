@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AriT93/bobo/engine/js"
+	"github.com/AriT93/bobo/engine/layout"
 )
 
 // host is a network in memory with a console.
@@ -238,6 +239,101 @@ func TestDOM(t *testing.T) {
 		`new URL("?a=1&b=2", document.baseURI).searchParams.get("b")`, "2",
 		`JSON.stringify(Object.keys(document.querySelectorAll("p,b")))`, `["0","1"]`,
 	)
+}
+
+func TestPointerInputIsTrustedAndActivates(t *testing.T) {
+	p := open(t, nil, `<button id=b style="position:absolute;left:10px;top:10px;width:40px;height:30px">go</button>
+<script>window.events=[]; for(const type of ["pointerdown","mousedown","focus","pointerup","mouseup","click"]) b.addEventListener(type,e=>events.push(type+":"+e.isTrusted+":"+(e.detail||0)))</script>`, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
+	defer p.close()
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		if err := p.Pointer(PointerInput{Action: PointerDown, X: 20, Y: 20, Button: 0}); err != nil {
+			done <- err
+			return nil
+		}
+		done <- p.Pointer(PointerInput{Action: PointerUp, X: 20, Y: 20, Button: 0})
+		return nil
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.eval(`events.join("|")`), "pointerdown:true:0|mousedown:true:1|focus:true:0|pointerup:true:0|mouseup:true:1|click:true:1"; got != want {
+		t.Fatalf("events = %q, want %q", got, want)
+	}
+}
+
+func TestPointerCanceledDownStillClicksAndUsesCommonTarget(t *testing.T) {
+	p := open(t, nil, `<button id=b style="position:absolute;left:10px;top:10px;width:80px;height:40px"><i id=a style="display:inline-block;width:30px;height:30px"></i><i id=c style="display:inline-block;width:30px;height:30px"></i></button>
+<script>window.events=[]; a.addEventListener("pointerdown",e=>e.preventDefault()); for(const type of ["mousedown","mouseup","click"]) b.addEventListener(type,e=>events.push(type+":"+e.target.id+":"+e.detail))</script>`, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
+	defer p.close()
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		for _, i := range []PointerInput{
+			{Action: PointerDown, X: 20, Y: 20, Button: 0},
+			{Action: PointerUp, X: 55, Y: 20, Button: 0},
+		} {
+			if err := p.Pointer(i); err != nil {
+				done <- err
+				return nil
+			}
+		}
+		done <- nil
+		return nil
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.eval(`events.join("|")`), "click:b:1"; got != want {
+		t.Fatalf("events = %q, want %q", got, want)
+	}
+}
+
+func TestPointerDownTargetIsReleasedWhenRemoved(t *testing.T) {
+	p := open(t, nil, `<button id=b style="position:absolute;left:10px;top:10px;width:40px;height:30px"></button>`, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
+	defer p.close()
+	apply := func(input PointerInput) {
+		done := make(chan error, 1)
+		p.Loop.Post(js.SourceUser, func() error { done <- p.Pointer(input); return nil })
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply(PointerInput{Action: PointerDown, X: 20, Y: 20, Button: 0})
+	p.eval(`b.remove()`)
+	apply(PointerInput{Action: PointerUp, X: 20, Y: 20, Button: 0})
+	if p.w.pointerDown != nil {
+		t.Fatal("removed pointer target remains held")
+	}
+}
+
+func TestPointerClickCountAndHeldButtons(t *testing.T) {
+	p := open(t, nil, `<button id=b style="position:absolute;left:10px;top:10px;width:40px;height:30px"></button>
+<script>window.events=[]; for(const type of ["pointermove","click","dblclick"]) b.addEventListener(type,e=>events.push(type+":"+e.detail+":"+e.buttons+":"+e.pressure))</script>`, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
+	defer p.close()
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error {
+		inputs := []PointerInput{
+			{Action: PointerDown, X: 20, Y: 20, Button: 0},
+			{Action: PointerMove, X: 20, Y: 20, Button: 0},
+			{Action: PointerUp, X: 20, Y: 20, Button: 0},
+			{Action: PointerDown, X: 20, Y: 20, Button: 0},
+			{Action: PointerUp, X: 20, Y: 20, Button: 0},
+		}
+		for _, input := range inputs {
+			if err := p.Pointer(input); err != nil {
+				done <- err
+				return nil
+			}
+		}
+		done <- nil
+		return nil
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.eval(`events.join("|")`), "pointermove:0:1:0.5|click:1:0:0|click:2:0:0|dblclick:2:0:undefined"; got != want {
+		t.Fatalf("events = %q, want %q", got, want)
+	}
 }
 
 func TestScripts(t *testing.T) {

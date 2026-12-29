@@ -97,6 +97,12 @@ func (w *Window) connected(list []*dom.Node) {
 
 func (w *Window) disconnected(list []*dom.Node) {
 	for _, n := range list {
+		if w.pointerDown == n || containsInputNode(n, w.pointerDown) {
+			w.pointerDown = nil
+		}
+		if w.pointerTarget == n || containsInputNode(n, w.pointerTarget) {
+			w.pointerTarget = nil
+		}
 		if w.sheets.owners[n] {
 			w.disownSheet(n)
 		}
