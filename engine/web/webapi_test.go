@@ -66,6 +66,15 @@ eq(navigator.sendBeacon("t", "x"), true)
 `)
 }
 
+func TestFetchOpaqueRedirectExposesRequestURL(t *testing.T) {
+	const target = "https://a.test/dir/redirect"
+	h := &host{opaqueRedirect: target}
+	runScript(t, h, `
+const r = await fetch("redirect", {redirect: "manual"})
+eq([r.type, r.status, r.url], ["opaqueredirect", 0, "https://a.test/dir/redirect"])
+`)
+}
+
 func TestSVGElementInterfaces(t *testing.T) {
 	runScript(t, &host{}, `
 const svgNS = "http://www.w3.org/2000/svg"

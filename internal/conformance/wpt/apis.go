@@ -182,6 +182,19 @@ func (h *pageHost) serve(u *url.URL, r web.Request, origin string) (*answer, err
 			}
 		}
 	case "redirect.py":
+		if strings.HasPrefix(u.Path, "/common/") {
+			a.status = http.StatusFound
+			if status, err := strconv.Atoi(q.Get("status")); q.Has("status") && err == nil {
+				a.status = status
+			}
+			a.set("location", q.Get("location"))
+			if q.Has("enable-cors") && origin != "" {
+				a.set("content-type", "text/plain")
+				a.set("access-control-allow-origin", origin)
+				a.set("access-control-allow-credentials", "true")
+			}
+			return a, nil
+		}
 		return h.redirect(u, r, in)
 	case "redirect-empty-location.py":
 		a.status, _ = strconv.Atoi(orElse(q.Get("status"), "302"))

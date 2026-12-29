@@ -148,7 +148,7 @@ func TestRedirects(t *testing.T) {
 	}
 	r.Redirect = Manual
 	res, body = read(t, c, r)
-	if res.Type != OpaqueRedirect || body != "" || res.Status != 0 || res.URL != nil {
+	if res.Type != OpaqueRedirect || body != "" || res.Status != 0 || res.URL.Href() != s.URL+"/other" {
 		t.Fatal("manual")
 	}
 	r.Redirect = RedirectError
@@ -158,6 +158,23 @@ func TestRedirects(t *testing.T) {
 	if calls.Load() != 21 {
 		t.Fatal(calls.Load())
 	}
+}
+
+func TestRedirectModesForNoCORS(t *testing.T) {
+	s := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/start" {
+			http.Redirect(w, r, "/end", http.StatusFound)
+			return
+		}
+		io.WriteString(w, "end")
+	})
+	c := New(Config{LocalAccess: []string{s.URL}})
+	start := s.URL + "/start"
+	res, body := read(t, c, Request{URL: parse(t, start), Origin: s.URL, Mode: NoCORS, Redirect: Manual})
+	if res.Type != OpaqueRedirect || res.Status != 0 || res.URL.Href() != start || body != "" {
+		t.Fatalf("same-origin no-cors manual response = %#v, %q", res, body)
+	}
+	reject(t, c, Request{URL: parse(t, "http://other.example.test/start"), Origin: s.URL, Mode: NoCORS, Redirect: Manual}, ErrRequest)
 }
 
 func TestRedirectReferrerPolicyCannotIncreaseDisclosure(t *testing.T) {

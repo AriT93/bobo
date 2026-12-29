@@ -523,7 +523,7 @@
 					const out = state("immutable", head.headers)
 					Object.assign(out, {type: head.type, url: head.url || s.url, redirected: head.redirected, status: head.status,
 						statusText: head.statusText, body: b})
-					if (head.status === 0) out.url = ""
+					if (head.status === 0 && head.type !== "opaqueredirect") out.url = ""
 					resolve(newResponse(out))
 				})
 			}

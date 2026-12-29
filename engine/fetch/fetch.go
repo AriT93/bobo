@@ -270,7 +270,9 @@ func (r *Request) init() error {
 	default:
 		return ErrRequest
 	}
-	if r.Mode == NoCORS && (!simpleMethod(r.Method) || r.Redirect != Follow) {
+	// A same-origin no-cors request has basic response tainting. The no-cors
+	// redirect-mode restriction applies when the request is cross-origin.
+	if r.Mode == NoCORS && (!simpleMethod(r.Method) || r.Redirect != Follow && !r.sameOrigin()) {
 		return ErrRequest
 	}
 	if r.ReferrerPolicy != "" && referrerPolicy([]string{string(r.ReferrerPolicy)}) != r.ReferrerPolicy {
@@ -344,7 +346,11 @@ func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
 			res.Body.Close()
 			switch r.Redirect {
 			case Manual:
-				return hidden(OpaqueRedirect), nil
+				// An opaque-redirect response still exposes the request URL list;
+				// redirects are not followed in this mode.
+				manual := hidden(OpaqueRedirect)
+				manual.URL = r.URL
+				return manual, nil
 			case RedirectError:
 				return nil, ErrRedirect
 			}
