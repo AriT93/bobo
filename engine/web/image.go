@@ -18,6 +18,7 @@ import (
 type image struct {
 	url           string
 	width, height uint32
+	density       float64
 	lastAutoSize  float64
 	hasAutoSize   bool
 	pending       bool
@@ -40,13 +41,40 @@ func imageSource(n *dom.Node) string {
 
 // loadImage is "update the image data".
 func (w *Window) loadImage(n *dom.Node) {
+	w.loadImageWithReason(n, imageUpdateLifecycle)
+}
+
+func (w *Window) loadImageForMutation(n *dom.Node) {
+	w.loadImageWithReason(n, imageUpdateMutation)
+}
+
+func (w *Window) loadImageForEnvironment(n *dom.Node) {
+	w.loadImageWithReason(n, imageUpdateEnvironment)
+}
+
+type imageUpdateReason uint8
+
+const (
+	imageUpdateLifecycle imageUpdateReason = iota
+	imageUpdateMutation
+	imageUpdateEnvironment
+)
+
+func (w *Window) loadImageWithReason(n *dom.Node, reason imageUpdateReason) {
 	if n.Document() != w.doc.n {
 		return
 	}
 	o := w.obj(n).(*node)
 	if w.page.opt.AllowHeavyResources {
-		w.updateImage(o)
+		w.updateImage(o, reason)
 		return
+	}
+	if reason != imageUpdateMutation && o.image != nil && o.image.done && !o.image.broken && o.image.url != "" {
+		if c := selectImage(n, w.view().Environment()); c.src != "" {
+			if u, err := w.resolve(n.Document(), c.src); err == nil && u.Href() == o.image.url {
+				return
+			}
+		}
 	}
 	src := imageSource(n)
 	if src == "" && !n.HasAttributeNS("", "src") {

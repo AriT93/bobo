@@ -85,6 +85,48 @@ func TestInsert(t *testing.T) {
 	}
 }
 
+func TestChildrenHookScope(t *testing.T) {
+	doc := NewDocument()
+	var calls []*Node
+	doc.Info.Hooks.Children = func(n, child *Node) { calls = append(calls, n) }
+	root := add(t, doc, "html")
+
+	script := add(t, root, "script")
+	first, second := doc.CreateTextNode("first"), doc.CreateTextNode("second")
+	if err := script.AppendChild(first); err != nil {
+		t.Fatal(err)
+	}
+	if err := script.AppendChild(second); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 2 {
+		t.Fatalf("script insertions called hook %d times, want 2", len(calls))
+	}
+	if err := script.RemoveChild(first); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 2 {
+		t.Fatalf("script removal called hook, total calls = %d, want 2", len(calls))
+	}
+
+	div := add(t, root, "div")
+	if err := div.AppendChild(doc.CreateTextNode("text")); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 2 {
+		t.Fatalf("ordinary insertion called hook, total calls = %d, want 2", len(calls))
+	}
+
+	picture := add(t, root, "picture")
+	child := add(t, picture, "source")
+	if err := picture.RemoveChild(child); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 4 || calls[2] != picture || calls[3] != picture {
+		t.Fatalf("picture changes called hook with %v, want picture twice", calls[2:])
+	}
+}
+
 func TestValidity(t *testing.T) {
 	doc := NewDocument()
 	doctype := doc.CreateDocumentType("html", "", "")

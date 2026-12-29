@@ -50,6 +50,47 @@ func TestImageLoads(t *testing.T) {
 	}
 }
 
+func TestImageSameSourceMutationFiresLoad(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t)}}
+	p := open(t, h, `<img id=i src="a" onload="log('load')">`, o).settle()
+	if got := h.take(); got != "load" {
+		t.Fatalf("initial load event: %q", got)
+	}
+	p.eval(`i.src=i.src`)
+	p.settle()
+	if got := h.take(); got != "load" {
+		t.Fatalf("same-source mutation should fire load, got %q", got)
+	}
+	p.eval(`i.src=i.src`)
+	p.settle()
+	if got := h.take(); got != "load" {
+		t.Fatalf("cached same-source mutation should fire load, got %q", got)
+	}
+	h.mu.Lock()
+	tasks := len(h.asks)
+	h.mu.Unlock()
+	if tasks != 1 {
+		t.Fatalf("same cached URL fetched %d times, want 1", tasks)
+	}
+}
+
+func TestImageResizeSameChoiceDoesNotFireLoad(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{imageBase + "a": imageFile(t), imageBase + "b": imageFile(t)}}
+	p := open(t, h, `<img id=i srcset="a 1x, b 2x" onload="log('load')">`, o).settle()
+	if got := h.take(); got != "load" {
+		t.Fatalf("initial load event: %q", got)
+	}
+	p.SetViewport(800, 600)
+	p.settle()
+	if got := h.take(); got != "" {
+		t.Fatalf("resize retaining the selected image fired events: %q", got)
+	}
+}
+
 func TestImageSVGDefaultDimensionsAreNotDensityCorrected(t *testing.T) {
 	o := laidOut
 	o.heavy = true

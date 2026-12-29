@@ -36,15 +36,20 @@ type imageLoad struct {
 	cancel  context.CancelFunc
 }
 
-func (w *Window) pictureChanged(p *dom.Node) {
+func (w *Window) pictureChanged(p, source *dom.Node) {
+	afterSource := false
 	for n := p.FirstChild; n != nil; n = n.NextSibling {
-		if n.Is(atom.Img) {
-			w.loadImage(n)
+		if n == source {
+			afterSource = true
+			continue
+		}
+		if afterSource && n.Is(atom.Img) {
+			w.loadImageForMutation(n)
 		}
 	}
 }
 
-func (w *Window) updateImage(n *node) {
+func (w *Window) updateImage(n *node, reason imageUpdateReason) {
 	s := &w.images
 	if s.pending == nil {
 		s.pending = map[*node]*imageLoad{}
@@ -55,7 +60,20 @@ func (w *Window) updateImage(n *node) {
 		c := selectImage(n.n, w.view().Environment())
 		if c.src != "" {
 			if u, err := w.resolve(n.n.Document(), c.src); err == nil && u.Href() == n.image.url {
-				return
+				if reason == imageUpdateEnvironment || reason == imageUpdateLifecycle {
+					return
+				}
+				if c.density == n.image.density {
+					im := &image{url: n.image.url, width: n.image.width, height: n.image.height, density: n.image.density, done: true}
+					n.image = im
+					w.post(func() error {
+						if n.image == im {
+							w.fire(n.n, "load", false, false)
+						}
+						return nil
+					})
+					return
+				}
 			}
 		}
 	}
@@ -242,6 +260,7 @@ func (l *imageLoad) finish(d imageDimensions) {
 	}
 	im.done = true
 	im.broken = !d.valid
+	im.density = l.density
 	event := "error"
 	if !im.broken {
 		event = "load"
