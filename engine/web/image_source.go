@@ -27,20 +27,25 @@ func imageType(s string) bool {
 }
 
 func selectImage(n *dom.Node, env sheet.Environment) candidate {
+	img := n
 	if p := n.Parent; p != nil && p.Is(atom.Picture) {
 		for s := p.FirstChild; s != nil && s != n; s = s.NextSibling {
 			if !s.Is(atom.Source) || !imageType(getAttr(s, "type")) || !sheet.ParseMediaText(getAttr(s, "media")).Matches(&env) {
 				continue
 			}
-			if c := selectSource(s, env); c.src != "" {
+			sizes := getAttr(s, "sizes")
+			if _, hasSizes := s.GetAttributeNS("", "sizes"); !hasSizes {
+				sizes = getAttr(img, "sizes")
+			}
+			if c := selectSource(s, env, sizes, img); c.src != "" {
 				return c
 			}
 		}
 	}
-	return selectSource(n, env)
+	return selectSource(n, env, getAttr(n, "sizes"), img)
 }
 
-func selectSource(n *dom.Node, env sheet.Environment) candidate {
+func selectSource(n *dom.Node, env sheet.Environment, sizes string, img *dom.Node) candidate {
 	set := getAttr(n, "srcset")
 	var best candidate
 	var widths, one bool
@@ -75,7 +80,7 @@ func selectSource(n *dom.Node, env sheet.Environment) candidate {
 				continue
 			}
 			if !widths {
-				slot = sourceSize(getAttr(n, "sizes"), env)
+				slot = sourceSize(sizes, env, img)
 			}
 			widths = true
 			density = float64(width) / max(slot, 0.01)
@@ -97,11 +102,20 @@ func selectSource(n *dom.Node, env sheet.Environment) candidate {
 	return best
 }
 
-func sourceSize(s string, env sheet.Environment) float64 {
+func sourceSize(s string, env sheet.Environment, img *dom.Node) float64 {
 	lengths := property.DefaultLengths
 	lengths.ViewportWidth, lengths.ViewportHeight = env.Width, env.Height
+	s = stripCSSComments(s)
 	for part := range strings.SplitSeq(s, ",") {
 		part = strings.Trim(part, space)
+		if lower(part) == "auto" {
+			if allowsAutoSizes(img) {
+				if width, rendered := renderedImageWidth(img); rendered {
+					return width
+				}
+			}
+			continue
+		}
 		i := strings.LastIndexAny(part, space) + 1
 		length := lower(part[i:])
 		if length == "0" {
@@ -121,4 +135,51 @@ func sourceSize(s string, env sheet.Environment) float64 {
 		}
 	}
 	return env.Width
+}
+
+func stripCSSComments(s string) string {
+	for {
+		start := strings.Index(s, "/*")
+		if start < 0 {
+			return s
+		}
+		end := strings.Index(s[start+2:], "*/")
+		if end < 0 {
+			return s[:start]
+		}
+		s = s[:start] + s[start+2+end+2:]
+	}
+}
+
+func allowsAutoSizes(img *dom.Node) bool {
+	if img == nil {
+		return false
+	}
+	n, ok := img.Wrapper.(*node)
+	if !ok || lower(n.attr("loading")) != "lazy" {
+		return false
+	}
+	sizes := strings.TrimSpace(lower(n.attr("sizes")))
+	return sizes == "auto" || strings.HasPrefix(sizes, "auto,")
+}
+
+func renderedImageWidth(img *dom.Node) (float64, bool) {
+	n, ok := img.Wrapper.(*node)
+	if !ok {
+		return 0, false
+	}
+	if !img.Connected() {
+		n.hasAutoSize = false
+		n.lastAutoSize = 0
+		return 0, false
+	}
+	boxes, err := n.w.view().ClientRects(img)
+	if err == nil && len(boxes) != 0 {
+		r, err := n.w.view().BoundingClientRect(img)
+		if err == nil {
+			n.lastAutoSize, n.hasAutoSize = r.W, true
+			return r.W, true
+		}
+	}
+	return n.lastAutoSize, n.hasAutoSize
 }

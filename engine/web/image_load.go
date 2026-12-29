@@ -169,6 +169,9 @@ func (w *Window) lazyImages() {
 		if !n.n.Connected() {
 			continue // it waits for its insertion
 		}
+		if allowsAutoSizes(n.n) {
+			renderedImageWidth(n.n)
+		}
 		c, err := w.view().Intersection(n.n, nil, func(r Rect) Rect {
 			return Rect{X: r.X - lazyImageMargin, Y: r.Y - lazyImageMargin, W: r.W + 2*lazyImageMargin, H: r.H + 2*lazyImageMargin}
 		})

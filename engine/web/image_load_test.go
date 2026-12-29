@@ -65,6 +65,19 @@ func TestImageSVGDefaultDimensionsAreNotDensityCorrected(t *testing.T) {
 	}
 }
 
+func TestImageSizesAutoLazyUsesRenderedWidth(t *testing.T) {
+	o := laidOut
+	o.heavy = true
+	h := &host{files: map[string]string{
+		imageBase + "a": imageFile(t),
+		imageBase + "b": imageFile(t),
+	}}
+	p := open(t, h, `<img id=i loading="lazy" sizes="auto" style="width:10px;height:10px" srcset="a 50w,b 51w">`, o).settle()
+	if got := p.eval(`i.currentSrc`); got != imageBase+"a" {
+		t.Fatalf("lazy sizes=auto should use the rendered 10px width: %s", got)
+	}
+}
+
 func TestEmptyImageError(t *testing.T) {
 	h := &host{}
 	o := laidOut
