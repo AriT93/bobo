@@ -13,7 +13,7 @@ func TestTestdriverInputAdapter(t *testing.T) {
 <button id="b">click</button><input id="i">
 <script>
 window.seen=[]; b.addEventListener('click',e=>seen.push('click:'+e.isTrusted));
-i.addEventListener('keydown',e=>seen.push(e.key+':'+e.isTrusted));
+i.addEventListener('keydown',e=>{seen.push(e.key+':'+e.isTrusted);Promise.resolve().then(()=>seen.push('micro'))});
 (async()=>{
   await test_driver_internal.click(b);
   await test_driver_internal.action_sequence([{type:'pointer',actions:[{type:'pointerMove',origin:b,x:0,y:0},{type:'pointerDown',button:0},{type:'pointerUp',button:0}]}]);
@@ -31,7 +31,7 @@ i.addEventListener('keydown',e=>seen.push(e.key+':'+e.isTrusted));
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result != `[0,"",[["click:true,click:true,b:true,A:true,Tab:true",""]]]` {
+	if result != `[0,"",[["click:true,click:true,b:true,micro,A:true,micro,Tab:true,micro",""]]]` {
 		t.Fatalf("adapter result = %s; console = %v", result, h.log)
 	}
 }

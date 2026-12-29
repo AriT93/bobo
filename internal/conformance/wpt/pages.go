@@ -534,12 +534,25 @@ func (h *pageHost) run(file string) (result string, err error) {
 					if err := json.Unmarshal([]byte(encoded), &op); err != nil {
 						return js.Undefined, err
 					}
-					if op.Kind == "key" {
-						return js.Undefined, p.Key(web.KeyInput{Key: op.Key, Code: op.Code, Down: op.Down,
-							CtrlKey: op.Ctrl, ShiftKey: op.Shift, AltKey: op.Alt, MetaKey: op.Meta})
+					pending, err := rl.NewPromise()
+					if err != nil {
+						return js.Undefined, err
 					}
-					return js.Undefined, p.Pointer(web.PointerInput{Action: op.Action, X: op.X, Y: op.Y, Button: op.Button,
-						CtrlKey: op.Ctrl, ShiftKey: op.Shift, AltKey: op.Alt, MetaKey: op.Meta})
+					p.Loop.Post(js.SourceUser, func() error {
+						var err error
+						if op.Kind == "key" {
+							err = p.Key(web.KeyInput{Key: op.Key, Code: op.Code, Down: op.Down,
+								CtrlKey: op.Ctrl, ShiftKey: op.Shift, AltKey: op.Alt, MetaKey: op.Meta})
+						} else {
+							err = p.Pointer(web.PointerInput{Action: op.Action, X: op.X, Y: op.Y, Button: op.Button,
+								CtrlKey: op.Ctrl, ShiftKey: op.Shift, AltKey: op.Alt, MetaKey: op.Meta})
+						}
+						if err != nil {
+							return pending.Reject(err)
+						}
+						return pending.Resolve(js.Undefined)
+					})
+					return pending.Value(), nil
 				})
 				if err != nil {
 					return err

@@ -23,9 +23,9 @@ const testdriverVendor = `(() => {
   const native = op => window.__wptInput(JSON.stringify(op));
   const point = (element, coords) => {
     const r = element.getBoundingClientRect();
-    return {x: r.left + (coords?.x ?? r.width / 2), y: r.top + (coords?.y ?? r.height / 2)};
+    return {x: r.left + r.width / 2 + (coords?.x ?? 0), y: r.top + r.height / 2 + (coords?.y ?? 0)};
   };
-  const pointer = (action, x, y, button=0) => native({kind:"pointer", action, x, y, button});
+  const pointer = (action, x, y, button=0) => native({kind:"pointer", action, x, y, button, ...modifiers});
   const keyNames = new Map([
     [0xE000,["Unidentified","" ]],[0xE001,["Cancel","" ]],[0xE002,["Help","" ]],
     [0xE003,["Backspace","Backspace"]],[0xE004,["Tab","Tab"]],[0xE005,["Clear","" ]],
@@ -59,6 +59,7 @@ const testdriverVendor = `(() => {
   };
   const modifiers = {ctrl:false,shift:false,alt:false,meta:false};
   const modifierFor = value => ({"Shift":"shift","Control":"ctrl","Alt":"alt","Meta":"meta"})[value];
+  const modifierValues = {Shift:"\uE008",Control:"\uE009",Alt:"\uE00A",Meta:"\uE03D"};
   const transition = async (value, down) => {
     const special = value.length === 1 && keyNames.get(value.codePointAt(0));
     const name = special ? special[0] : value, mod = modifierFor(name);
@@ -69,6 +70,7 @@ const testdriverVendor = `(() => {
   const button = b => b === 2 ? 2 : b === 1 ? 1 : 0;
   const vendor = window.test_driver_internal;
   vendor.click = async (element, coords) => {
+    element.scrollIntoView({behavior:"instant",block:"center",inline:"center"});
     const p = point(element, coords);
     await pointer(0,p.x,p.y); await pointer(1,p.x,p.y); await pointer(2,p.x,p.y);
   };
@@ -76,32 +78,40 @@ const testdriverVendor = `(() => {
     element.focus();
     for (const value of keys) {
       if (value === String.fromCodePoint(0xE000)) {
-        for (const mod of ["Shift","Control","Alt","Meta"]) if (modifiers[modifierFor(mod)]) await transition(String.fromCharCode({Shift:0xE008,Control:0xE009,Alt:0xE00A,Meta:0xE035}[mod]),false);
+        await releaseModifiers();
         continue;
       }
       const special = value.length === 1 && keyNames.get(value.codePointAt(0));
       const mod = special && modifierFor(special[0]);
       if (mod) await transition(value,true); else { await transition(value,true); await transition(value,false); }
     }
-    for (const mod of ["Shift","Control","Alt","Meta"]) if (modifiers[modifierFor(mod)]) await transition(String.fromCharCode({Shift:0xE008,Control:0xE009,Alt:0xE00A,Meta:0xE035}[mod]),false);
+    await releaseModifiers();
+  };
+  const releaseModifiers = async () => {
+    for (const [mod,value] of Object.entries(modifierValues)) if (modifiers[modifierFor(mod)]) await transition(value,false);
   };
   vendor.action_sequence = async sources => {
     const count = Math.max(0,...sources.map(s => (s.actions||[]).length));
     let x=0,y=0;
-    for (let tick=0;tick<count;tick++) for (const source of sources) {
-      const a = source.actions?.[tick]; if (!a || a.type === "pause") continue;
-      if (source.type === "key") {
-        if (a.type === "keyDown" || a.type === "keyUp") await transition(a.value,a.type === "keyDown");
-      } else if (source.type === "pointer") {
-        if (a.type === "pointerMove") {
-          if (a.origin && a.origin !== "viewport" && a.origin !== "pointer") {
-            const p = point(a.origin,{x:a.x||0,y:a.y||0}); x=p.x; y=p.y;
-          } else if (a.origin === "pointer") { x += a.x||0; y += a.y||0; }
-          else { x=a.x||0; y=a.y||0; }
-          await pointer(0,x,y);
-        } else if (a.type === "pointerDown") await pointer(1,x,y,button(a.button));
-        else if (a.type === "pointerUp") await pointer(2,x,y,button(a.button));
+    for (let tick=0;tick<count;tick++) {
+      let wait=0;
+      for (const source of sources) {
+        const a = source.actions?.[tick]; if (!a) continue;
+        if (a.type === "pause") { wait=Math.max(wait,a.duration||0); continue; }
+        if (source.type === "key") {
+          if (a.type === "keyDown" || a.type === "keyUp") await transition(a.value,a.type === "keyDown");
+        } else if (source.type === "pointer") {
+          if (a.type === "pointerMove") {
+            if (a.origin && a.origin !== "viewport" && a.origin !== "pointer") {
+              const p = point(a.origin,{x:a.x||0,y:a.y||0}); x=p.x; y=p.y;
+            } else if (a.origin === "pointer") { x += a.x||0; y += a.y||0; }
+            else { x=a.x||0; y=a.y||0; }
+            await pointer(0,x,y);
+          } else if (a.type === "pointerDown") await pointer(1,x,y,button(a.button));
+          else if (a.type === "pointerUp") await pointer(2,x,y,button(a.button));
+        }
       }
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve,wait));
     }
   };
 })();`
