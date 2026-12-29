@@ -147,7 +147,7 @@ per line, in input order.
 | `http_status` | Status of the main response. `0` when unknown. |
 | `settled` | `false` if the page still changed at the end of the wait. |
 | `blocked` | Present only as `true` on a bot check. |
-| `error` | On an empty HTTP 401, 403, 429 or 451 response, the refusal reason. The command exits 4 and includes `http_status`. |
+| `error` | On an empty HTTP 401, 403, 429 or 451 response, the refusal reason. The command exits 4, or 5 when it is a bot check, and includes `http_status`. |
 | `next_url`, `prev_url` | Resolved pagination URLs. Each is omitted when absent. |
 | `archived_from` | The original URL, when a Wayback snapshot was used. |
 | `archive_timestamp` | The snapshot time in UTC, `YYYYMMDDhhmmss`. |
@@ -305,8 +305,8 @@ Output and exit codes match a private browser.
 | 0 | Success | Use the output. |
 | 2 | Usage error | Fix the flags. The same call fails again. |
 | 3 | Load failure, `-wait-for` timeout, offline cache miss, or other error | Read stderr. For a timeout, retry once with a longer `-timeout`. |
-| 4 | No visible content, including an empty HTTP 401, 403, 429 or 451 refusal | For a refusal, read the error for the HTTP status and bot-check reason. With the bobo engine, try `-engine chrome` if suggested. |
-| 5 | Bot check | Stop. Do not retry or work around it. |
+| 4 | No visible content, including an empty HTTP 401, 403, 429 or 451 refusal | For a refusal without a bot check, read the error for the HTTP status. With the bobo engine, try `-engine chrome` if suggested. |
+| 5 | Bot check, including an empty HTTP refusal identified as a bot check | Stop. Do not retry or work around it. |
 
 A multi-URL run exits `3` if any URL failed, else `4` if any had no content.
 

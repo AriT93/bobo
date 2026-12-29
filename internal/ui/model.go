@@ -63,6 +63,7 @@ type TabLoader interface {
 
 // Config holds startup options.
 type Config struct {
+	EngineName    string
 	Keymap        *keymap.Map
 	Forge         forge.Config
 	ForgeClient   forge.Client                 // test seam; nil uses configured host discovery
@@ -1050,6 +1051,16 @@ func (m *Model) rerender() {
 	m.refresh()
 }
 
+func shellQuoteURL(raw string) string {
+	clean := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, raw)
+	return "'" + strings.ReplaceAll(clean, "'", "'\\''") + "'"
+}
+
 // refresh pushes display lines into the viewport, applying link
 // selection and search highlighting.
 func (m *Model) refresh() {
@@ -1647,14 +1658,17 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		refusal := ""
-		if msg.entry.page.Doc.Kind == docs.HTML {
+		status := msg.entry.page.HTTPStatus
+		if msg.entry.page.Doc.Kind == docs.HTML && (status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusTooManyRequests || status == http.StatusUnavailableForLegalReasons) {
 			plain := msg.entry.parsed.Render(reader.Page, 80, false).Plain
 			refusal = botcheck.HTTPRefusal(msg.entry.page.HTTPStatus, msg.entry.page.Title, plain, msg.entry.page.HTML)
 			if refusal != "" {
-				notice := refusal + "; try: bobo -engine chrome " + msg.entry.url
-				html := strings.Replace(msg.entry.page.HTML, "</body>", "<p>"+htmlstd.EscapeString(notice)+"</p></body>", 1)
-				msg.entry.page.HTML = html
-				if parsed, err := reader.ParsePage(html, msg.entry.page.URL, msg.entry.page.Title, msg.entry.page.Doc, msg.entry.rule.Extraction); err == nil {
+				notice := refusal
+				if m.cfg.EngineName == "bobo" {
+					notice += "; try: bobo -engine chrome " + shellQuoteURL(msg.entry.url)
+				}
+				noticeHTML := "<html><body><p>" + htmlstd.EscapeString(notice) + "</p></body></html>"
+				if parsed, err := reader.ParsePage(noticeHTML, msg.entry.page.URL, msg.entry.page.Title, msg.entry.page.Doc, siterules.Extraction{}); err == nil {
 					msg.entry.parsed = parsed
 				}
 			}
@@ -1692,7 +1706,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch {
 		case refusal != "":
-			m.setStatus(refusal+"; try: bobo -engine chrome "+msg.entry.url, true)
+			if m.cfg.EngineName == "bobo" {
+				m.setStatus(refusal+"; try: bobo -engine chrome "+shellQuoteURL(msg.entry.url), true)
+			} else {
+				m.setStatus(refusal, true)
+			}
 		case msg.entry.servedMissing:
 			m.setStatus("served source unavailable; showing captured DOM", true)
 		case msg.fill && msg.reload:

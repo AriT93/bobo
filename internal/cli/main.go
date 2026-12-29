@@ -452,7 +452,7 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 	}
 	resumeArgs := resumeArgv(opts.profile, opts.resumeID)
 	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && termstatus.SupportsStatus()
-	m := ui.New(ui.Config{Forge: forgeCfg, LSP: servers, StartURL: opts.target, PickDir: opts.pickDir, OpenFinder: cfg.openFinder, ResumeTabs: resumeTabs, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
+	m := ui.New(ui.Config{EngineName: opts.engine.Name, Forge: forgeCfg, LSP: servers, StartURL: opts.target, PickDir: opts.pickDir, OpenFinder: cfg.openFinder, ResumeTabs: resumeTabs, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
 		VisibleLogin: visibleLogin, VisibleLoginNotice: notice, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: opts.engine.UserAgent},
@@ -935,15 +935,21 @@ func (d *dumpIO) loadRender(da *dumpAuth, url string, mode reader.Mode, width in
 			lines = res.Plain
 		}
 		if reason := botcheck.HTTPRefusal(p.HTTPStatus, p.Title, lines, p.HTML); reason != "" {
-			err = siteRefusalError{status: p.HTTPStatus, reason: reason}
+			blocked := botcheck.BlockedHTML(p.Title, lines, p.HTML)
+			code := 4
+			if blocked {
+				code = 5
+			}
+			err = cliError{code, siteRefusalError{status: p.HTTPStatus, blocked: blocked, reason: reason}}
 		}
 	}
 	return p, parsed, res, err
 }
 
 type siteRefusalError struct {
-	status int
-	reason string
+	status  int
+	blocked bool
+	reason  string
 }
 
 func (e siteRefusalError) Error() string { return e.reason }
@@ -962,15 +968,22 @@ func runDump(env dumpIO, url string, mode reader.Mode, width int, do dumpOpts, j
 		if env.engineName == "bobo" {
 			refusal.reason += "; -engine chrome may work"
 		}
+		code := 4
+		if refusal.blocked {
+			code = 5
+		}
 		if jsonOut {
-			return json.NewEncoder(env.out).Encode(struct {
+			if werr := json.NewEncoder(env.out).Encode(struct {
 				URL        string `json:"url"`
 				FinalURL   string `json:"final_url"`
 				HTTPStatus int    `json:"http_status"`
 				Error      string `json:"error"`
-			}{url, p.URL, refusal.status, refusal.reason})
+				Blocked    bool   `json:"blocked,omitempty"`
+			}{url, p.URL, refusal.status, refusal.reason, refusal.blocked}); werr != nil {
+				return werr
+			}
 		}
-		return refusal
+		return cliError{code, refusal}
 	}
 	if exitCode(err) == 5 && p != nil && res != nil {
 		if jsonOut {
@@ -1232,9 +1245,11 @@ func normalizeURLs(args []string) []string {
 
 // dumpErrJSON is the JSON Lines record for a URL that failed in a batch.
 type dumpErrJSON struct {
-	URL      string `json:"url"`
-	Error    string `json:"error"`
-	SiteRule string `json:"site_rule,omitempty"`
+	URL        string `json:"url"`
+	Error      string `json:"error"`
+	SiteRule   string `json:"site_rule,omitempty"`
+	HTTPStatus int    `json:"http_status,omitempty"`
+	Blocked    bool   `json:"blocked,omitempty"`
 }
 
 // runDumpBatch dumps each URL in order, reusing one browser and tab. A
@@ -1250,17 +1265,27 @@ func runDumpBatch(env dumpIO, urls []string, mode reader.Mode, width int, do dum
 		rule := do.siteRules.Match(u).WithOverrides(do.siteOverrides)
 		p, parsed, res, snapshot, err := loadDumpPage(&env, da, u, mode, width, do, timeout, settle, waitFor, rule)
 		if err != nil {
+			var refusal siteRefusalError
+			if env.engineName == "bobo" && errors.As(err, &refusal) {
+				refusal.reason += "; -engine chrome may work"
+				err = cliError{exitCode(err), refusal}
+			}
 			code := exitCode(err)
 			if code == 2 {
 				return err
 			}
 			failed++
-			if code == 3 || worst == 0 {
+			if code == 3 || worst == 0 || (code == 5 && worst == 4) {
 				worst = code
 			}
 			fmt.Fprintf(env.errw, "bobo: %s: %s\n", oneLine(u), oneLine(err.Error()))
 			if jsonOut {
-				if werr := json.NewEncoder(env.out).Encode(dumpErrJSON{URL: u, Error: err.Error(), SiteRule: rule.ID}); werr != nil {
+				row := dumpErrJSON{URL: u, Error: err.Error(), SiteRule: rule.ID}
+				var refusal siteRefusalError
+				if errors.As(err, &refusal) {
+					row.HTTPStatus, row.Blocked = refusal.status, refusal.blocked
+				}
+				if werr := json.NewEncoder(env.out).Encode(row); werr != nil {
 					return cliError{3, fmt.Errorf("write output: %w", werr)}
 				}
 			}

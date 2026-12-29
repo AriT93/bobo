@@ -46,7 +46,7 @@ func TestBlockedNeedsShortPage(t *testing.T) {
 }
 
 func TestHTTPRefusal(t *testing.T) {
-	const challenge = `<iframe src="https://geo.captcha-delivery.com/captcha/" title="DataDome CAPTCHA"></iframe><script src="https://ct.captcha-delivery.com/c.js"></script>`
+	const challenge = `<p id="cmsg">Please enable JS and disable any ad blocker</p><script>document.querySelector("#cmsg").remove()</script><iframe src="https://geo.captcha-delivery.com/captcha/" title="DataDome CAPTCHA"></iframe><script src="https://ct.captcha-delivery.com/c.js"></script>`
 	for _, tt := range []struct {
 		name, title string
 		lines       []string
@@ -66,5 +66,12 @@ func TestHTTPRefusal(t *testing.T) {
 				t.Fatalf("HTTPRefusal() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestDataDomeRefusalAfterInterstitialTextIsRemoved(t *testing.T) {
+	const source = `<p id="cmsg">Please enable JS and disable any ad blocker</p><script>document.querySelector("#cmsg").remove()</script><script src="https://ct.captcha-delivery.com/c.js"></script><iframe src="https://geo.captcha-delivery.com/captcha/" title="DataDome CAPTCHA"></iframe>`
+	if got := HTTPRefusal(403, "nytimes.com", nil, source); got != "the site refused bobo (HTTP 403, bot check)" {
+		t.Fatalf("HTTPRefusal() = %q", got)
 	}
 }

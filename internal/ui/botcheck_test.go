@@ -9,7 +9,7 @@ import (
 )
 
 func TestBotCheckPageSetsHint(t *testing.T) {
-	m := New(Config{})
+	m := New(Config{EngineName: "bobo"})
 	mm, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	m = mm.(Model)
 	mm, _ = m.Update(loadedMsg{seq: m.seq, entry: mustEntry(t, "https://www.google.com/sorry", "<html><body><p>Our systems have detected unusual traffic from your network.</p></body></html>")})
@@ -25,7 +25,7 @@ func TestEmptyHTTPRefusalAppearsInPageAndStatus(t *testing.T) {
 	e.page.HTTPStatus = 403
 	e.page.Title = "nytimes.com"
 	e.page.Doc.Kind = docs.HTML
-	m := New(Config{})
+	m := New(Config{EngineName: "bobo"})
 	mm, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	m = mm.(Model)
 	mm, _ = m.Update(loadedMsg{seq: m.seq, entry: e})
@@ -35,6 +35,34 @@ func TestEmptyHTTPRefusalAppearsInPageAndStatus(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(got.cur.res.Plain, "\n"), "HTTP 403, bot check") {
 		t.Fatalf("page does not show refusal message: %#v", got.cur.res.Plain)
+	}
+	if got.cur.page.HTML != html {
+		t.Fatal("refusal notice changed the captured page source")
+	}
+}
+
+func TestRefusalMessageOnlySuggestsChromeForBobo(t *testing.T) {
+	const source = `<html><head><title>nytimes.com</title></head><body></body></html>`
+	for _, tc := range []struct {
+		engine string
+		want   bool
+	}{{"bobo", true}, {"chrome", false}} {
+		e := mustEntry(t, "https://news.test/", source)
+		e.page.HTTPStatus, e.page.Title = 403, "nytimes.com"
+		m := New(Config{EngineName: tc.engine})
+		mm, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+		m = mm.(Model)
+		mm, _ = m.Update(loadedMsg{seq: m.seq, entry: e})
+		got := mm.(Model)
+		if strings.Contains(got.status, "-engine chrome") != tc.want {
+			t.Errorf("engine %s status %q", tc.engine, got.status)
+		}
+	}
+}
+
+func TestShellQuoteURLRemovesControlsAndEscapesSingleQuotes(t *testing.T) {
+	if got, want := shellQuoteURL("https://x.test/a'\nb"), `'https://x.test/a'\''b'`; got != want {
+		t.Fatalf("shellQuoteURL() = %q, want %q", got, want)
 	}
 }
 

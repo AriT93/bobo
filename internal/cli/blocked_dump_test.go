@@ -113,7 +113,7 @@ func TestOfflineDataDomeChallengeExits5AndWidgetDoesNot(t *testing.T) {
 	}
 }
 
-func TestEmptyHTTPRefusalHasReasonAndPreservesExitFour(t *testing.T) {
+func TestEmptyHTTPRefusalUsesBotCheckExitAndJSONField(t *testing.T) {
 	url := "https://news.test/challenge"
 	cacheDir := t.TempDir()
 	cache := pagecache.Policy{Dir: cacheDir, MaxBytes: 1 << 20}
@@ -122,15 +122,46 @@ func TestEmptyHTTPRefusalHasReasonAndPreservesExitFour(t *testing.T) {
 		var out, errout bytes.Buffer
 		env := dumpIO{out: &out, errw: &errout, engineName: "bobo", cache: pagecache.Policy{Dir: cacheDir, Offline: true}}
 		err := runDump(env, url, reader.Page, 80, dumpOpts{}, jsonOut, time.Second, 0, "", newDumpAuth(url))
-		if exitCode(err) != 4 {
-			t.Fatalf("json=%v exit = %d, want 4 (err %v)", jsonOut, exitCode(err), err)
+		if exitCode(err) != 5 {
+			t.Fatalf("json=%v exit = %d, want 5 (err %v)", jsonOut, exitCode(err), err)
 		}
 		if jsonOut {
-			if !strings.Contains(out.String(), `"error":"the site refused bobo (HTTP 403, bot check); -engine chrome may work"`) || !strings.Contains(out.String(), `"http_status":403`) {
+			if !strings.Contains(out.String(), `"error":"the site refused bobo (HTTP 403, bot check); -engine chrome may work"`) || !strings.Contains(out.String(), `"http_status":403`) || !strings.Contains(out.String(), `"blocked":true`) {
 				t.Fatalf("JSON refusal lacks reason/status: %s", out.String())
 			}
 		} else if err.Error() != "the site refused bobo (HTTP 403, bot check); -engine chrome may work" {
 			t.Fatalf("refusal error = %q", err)
 		}
+	}
+}
+
+func TestEmptyHTTPRefusalWithoutBotCheckExitsFour(t *testing.T) {
+	url := "https://news.test/limit"
+	cacheDir := t.TempDir()
+	cache := pagecache.Policy{Dir: cacheDir, MaxBytes: 1 << 20}
+	cache.Save(url, "", &engine.Page{URL: url, Title: "news.test", HTML: `<html><head><title>news.test</title></head><body></body></html>`, HTTPStatus: 429, FetchedAt: time.Now()})
+	var out, errout bytes.Buffer
+	env := dumpIO{out: &out, errw: &errout, engineName: "bobo", cache: pagecache.Policy{Dir: cacheDir, Offline: true}}
+	err := runDump(env, url, reader.Page, 80, dumpOpts{}, true, time.Second, 0, "", newDumpAuth(url))
+	if exitCode(err) != 4 || !strings.Contains(out.String(), `"http_status":429`) || strings.Contains(out.String(), `"blocked":true`) {
+		t.Fatalf("exit=%d JSON=%s error=%v", exitCode(err), out.String(), err)
+	}
+}
+
+func TestBatchHTTPRefusalsKeepStatusesAndOverallExit(t *testing.T) {
+	challengeURL, limitURL := "https://news.test/challenge", "https://news.test/limit"
+	cacheDir := t.TempDir()
+	cache := pagecache.Policy{Dir: cacheDir, MaxBytes: 1 << 20}
+	cache.Save(challengeURL, "", &engine.Page{URL: challengeURL, Title: "nytimes.com", HTML: dataDomeChallenge, HTTPStatus: 403, FetchedAt: time.Now()})
+	cache.Save(limitURL, "", &engine.Page{URL: limitURL, Title: "news.test", HTML: `<html><head><title>news.test</title></head><body></body></html>`, HTTPStatus: 429, FetchedAt: time.Now()})
+	var out, errout bytes.Buffer
+	env := dumpIO{out: &out, errw: &errout, engineName: "bobo", cache: pagecache.Policy{Dir: cacheDir, Offline: true}}
+	err := runDumpBatch(env, []string{limitURL, challengeURL}, reader.Page, 80, dumpOpts{}, true, time.Second, 0, "", newDumpAuth(limitURL))
+	if exitCode(err) != 5 {
+		t.Fatalf("batch exit = %d, want 5 (err %v)", exitCode(err), err)
+	}
+	rows := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(rows) != 2 || !strings.Contains(rows[0], `"http_status":429`) || strings.Contains(rows[0], `"blocked":true`) || !strings.Contains(rows[1], `"blocked":true`) || !strings.Contains(rows[1], `"http_status":403`) {
+		t.Fatalf("batch refusal rows: %s", out.String())
 	}
 }
