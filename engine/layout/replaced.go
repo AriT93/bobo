@@ -217,6 +217,9 @@ func (l *layouter) replacedSize(b *box, cbW, cbH float64) (float64, float64) {
 		return 0, false
 	}
 	bound := func(n length, base, pb, room, def float64, width bool) float64 {
+		if !width && contentKeyword(n) && nh >= 0 {
+			return nh
+		}
 		if v, ok := content(n, base, pb, room, width); ok {
 			return v
 		}

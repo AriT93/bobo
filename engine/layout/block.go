@@ -292,7 +292,17 @@ func (l *layouter) definiteHeight(b *box, cbH float64) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	return limitHeight(b, h, cbH), true
+	h = limitHeight(b, h, cbH)
+	if b.kind == kReplaced {
+		_, naturalH := l.natural(b)
+		if contentKeyword(b.s.minH) {
+			h = max(h, naturalH+pb)
+		}
+		if contentKeyword(b.s.maxH) {
+			h = min(h, naturalH+pb)
+		}
+	}
+	return h, true
 }
 
 // layout sizes a box and places what is in it. fc, ox and oy are the floats of

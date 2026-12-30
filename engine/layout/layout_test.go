@@ -155,6 +155,8 @@ func TestGeometry(t *testing.T) {
 			map[string]Rect{"a": {0, 0, 60, 60}, "b": {0, 60, 60, 60}}},
 		{"replaced stretch accounts for margins and edges", `<div style="width:200px;height:100px"><canvas id=a width=100 height=100 style="display:block;width:stretch;margin:5px;padding:2px;border:3px solid"></canvas></div><div style="width:200px;height:100px"><canvas id=b width=100 height=100 style="display:block;min-width:stretch;margin:5px;padding:2px;border:3px solid"></canvas></div><div style="width:200px;height:100px"><canvas id=c width=100 height=100 style="display:block;height:stretch;margin:5px;padding:2px;border:3px solid"></canvas></div>`,
 			map[string]Rect{"a": {5, 5, 190, 190}, "b": {5, 110, 190, 190}, "c": {5, 215, 90, 90}}},
+		{"replaced intrinsic height constraints contribute through ratio", `<div id=a style="width:max-content;border:5px solid;margin:5px"><canvas width=50 height=50 style="display:block;width:max-content;height:0;min-height:max-content"></canvas></div><div id=b style="width:max-content;border:5px solid;margin:5px"><canvas width=50 height=50 style="display:block;width:max-content;height:100px;max-height:max-content"></canvas></div>`,
+			map[string]Rect{"a": {5, 5, 60, 60}, "b": {5, 70, 60, 60}}},
 		{"aspect ratio", `<div id=a style="width:40px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
 		// CSS Sizing 4 defines fit-content(L) as min(max-content,
 		// max(min-content, L)). With 5px glyphs, this text has 20px
