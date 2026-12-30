@@ -823,6 +823,7 @@ func (w *Window) parserElement(n *dom.Node, create func()) {
 	target.reactions.Push()
 	defer target.reactions.Pop()
 	create()
+	target.tryUpgrade(n)
 }
 
 func (w *Window) react(n *node, f func() error) {

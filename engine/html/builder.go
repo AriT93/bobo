@@ -435,17 +435,14 @@ func (p *parser) addElement() {
 			n.FormOwner = weak.Make(p.form)
 		}
 	}
-	create := func() {
-		n.Create()
-		p.addChild(n)
-		if n.Data == "selectedcontent" || n.DataAtom == a.Option {
-			p.trackSelection(n)
-		}
-	}
 	if !p.fragment && p.doc.Info != nil && p.doc.Info.Hooks.ParserElement != nil {
-		p.doc.Info.Hooks.ParserElement(n, create)
+		p.doc.Info.Hooks.ParserElement(n, n.Create)
 	} else {
-		create()
+		n.Create()
+	}
+	p.addChild(n)
+	if n.Data == "selectedcontent" || n.DataAtom == a.Option {
+		p.trackSelection(n)
 	}
 }
 
