@@ -80,6 +80,7 @@ type agent struct {
 	frames       map[uint64]*Frame
 	pool         *workerPool
 	ports        uint32 // number of the last channel
+	planned      int    // form submissions that wait for their task
 }
 
 func newAgent(p *Page) *agent {

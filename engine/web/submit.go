@@ -342,8 +342,10 @@ func (f *form) plan(target string, nav Navigation, submitted bool) {
 	if frame != nil {
 		moves = frame.moves
 	}
-	w.post(func() error {
-		if f.planned[target] != &nav {
+	w.page.all.planned++
+	w.loop.Post(js.SourceDOM, func() error {
+		w.page.all.planned--
+		if w.gone || f.planned[target] != &nav {
 			return nil
 		}
 		delete(f.planned, target)
@@ -352,6 +354,16 @@ func (f *form) plan(target string, nav Navigation, submitted bool) {
 		}
 		return nil
 	})
+}
+
+// Planned calls f once the forms that were submitted until now have been sent.
+// It is for the host, in a task.
+func (p *Page) Planned(f func()) {
+	if p.all.planned == 0 {
+		f()
+		return
+	}
+	p.Loop.Post(js.SourceDOM, func() error { f(); return nil })
 }
 
 // formNatives are what new FormData(form, submitter) needs.

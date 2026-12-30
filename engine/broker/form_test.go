@@ -39,7 +39,7 @@ func TestLargeForm(t *testing.T) {
 		select {
 		case n := <-nav:
 			return n
-		case <-time.After(2 * time.Minute):
+		default: // it comes before the answer of the script
 			t.Fatal("no navigation")
 			return ipc.Navigation{}
 		}

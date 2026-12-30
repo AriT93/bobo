@@ -382,11 +382,14 @@ func (p *page) eval(ctx context.Context, name, src string) (ipc.Value, error) {
 		err error
 	}
 	done := make(chan result, 1)
+	// The host learns of a form that the script submitted before the answer.
 	finish := func(v ipc.Value, err error) {
-		select {
-		case done <- result{v, err}:
-		default:
-		}
+		p.web.Planned(func() {
+			select {
+			case done <- result{v, err}:
+			default:
+			}
+		})
 	}
 	var mu sync.Mutex // held to change or use running
 	running := false
