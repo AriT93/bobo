@@ -57,7 +57,7 @@ var (
 		Name:   "wpt-cssom",
 		URL:    wptURL,
 		Commit: wptCommit,
-		Paths:  []string{"css/css-grid/grid-definition", "css/css-grid/parsing", "css/css-grid/support", "css/cssom", "css/cssom-view", "css/support", "resize-observer", "intersection-observer", "resources", "common", "fonts"},
+		Paths:  []string{"css/css-grid/grid-definition", "css/css-grid/parsing", "css/css-grid/support", "css/css-writing-modes", "css/cssom", "css/cssom-view", "css/support", "resize-observer", "intersection-observer", "resources", "common", "fonts"},
 	}
 	// WPTAPIs is the tests of the web APIs that load as a page.
 	WPTAPIs = Source{

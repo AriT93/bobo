@@ -42,7 +42,6 @@ var layoutSuites = []struct {
 	{"wpt-css-flexbox/bobo", []string{"css/css-flexbox"}},
 	{"wpt-css-tables/bobo", []string{"css/css-tables"}},
 	{"wpt-css-sizing/bobo", []string{"css/css-sizing"}},
-	{"wpt-css-writing-modes/bobo", []string{"css/css-writing-modes"}},
 	{"wpt-css-logical/bobo", []string{"css/css-logical"}},
 	{"wpt-css2-floats/bobo", []string{"css/CSS2/floats", "css/CSS2/floats-clear"}},
 	{"wpt-css2-positioning/bobo", []string{"css/CSS2/positioning"}},
