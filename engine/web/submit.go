@@ -142,7 +142,7 @@ func (f *form) entries(submitter *dom.Node, charset string) (out []formEntry) {
 		}
 		if customFormAssociated(n) {
 			ce := f.w.obj(n).(based).base().ce
-			if ce.formValueSet {
+			if ce.formValueSet && (name != "" || ce.formValueFormData) {
 				for _, entry := range ce.formValue {
 					if !ce.formValueFormData {
 						entry.name = js.USVString(name)
