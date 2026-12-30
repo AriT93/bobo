@@ -73,7 +73,6 @@ dom/nodes/attr-realm-preserved-across-adoption-cases.html: setAttributeNode() re
 dom/nodes/attr-realm-preserved-across-adoption-cases.html: setAttributeNodeNS() return value
 dom/nodes/attr-realm-preserved-across-adoption-cases.html: style attribute added through CSSOM before adoption
 dom/nodes/attr-realm-preserved-across-adoption.html: Attribute takes the realm of the element's node document when it is added
-dom/nodes/create-element-realm-after-adoption.html: Custom element: the registry used is independent of the setter's realm
 dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (innerHTML): script does not run synchronously during iframe destruction
 dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (remove): script does not run synchronously during iframe destruction
 dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js: Removing steps (replaceChildren): script does not run synchronously during iframe destruction
@@ -91,7 +90,6 @@ dom/nodes/moveBefore/moveBefore-shadow-root.html: moveBefore() preserves active 
 dom/nodes/node-realm-adoption-after-frame-removal.html: Never-wrapped node keeps its creation realm: iframe removed before adoption (subtree not pre-detached)
 dom/nodes/node-realm-adoption-after-frame-removal.html: Never-wrapped node keeps its creation realm: subtree detached, iframe removed, then adopted
 dom/nodes/node-realm-adoption-after-frame-removal.html: Node reached through the adopting document still reports its creation realm (frame removed before adoption)
-dom/nodes/node-realm-mixed-across-adoption.html: Custom element parsed into an adopted container uses the node-document realm and registry
 dom/nodes/node-realm-mixed-across-adoption.html: Element parsed into an adopted container takes the node-document realm, not the container's creation realm
 dom/nodes/node-realm-mixed-across-adoption.html: Never-wrapped node keeps its creation realm across multiple adoptions
 dom/nodes/node-realm-mixed-across-adoption.html: Text parsed into an adopted container takes the node-document realm, not the container's creation realm

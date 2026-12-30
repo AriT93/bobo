@@ -19,7 +19,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Treat detached Web Crypto buffers as empty byte sequences (#230)
 - Reflect ARIA element references on elements (#230)
 - Support `getAllRecords` and the options of `getAll` and `getAllKeys` in IndexedDB (#230)
-- Transfer definite replaced-element height constraints through intrinsic width bounds (#230)
+- Support `stretch` and `fit-content()` sizes, and keep the shape of images under size limits (#230)
 - Search commands, tabs, bookmarks, read-later items, history and current-page links in the `ctrl+k` palette. Use `,,` or `:` for commands only (#236)
 - Load lazy images within 1250 pixels of the viewport (#231)
 - Expose common SVG element interfaces, including SVG anchor links (#231)
@@ -79,6 +79,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Notice changes in a live Firefox page again after the page did not answer
 - Speed up scripts that go through a form with many fields (#230)
 - Choose the right image when `sizes` has `calc()`, `min()`, `max()` or `clamp()` (#230)
+- Report errors of custom element constructors as browsers do, make custom elements of copies, and give a component with `delegatesFocus` its focus (#230)
+- Count a WebSocket message as sent before its answer arrives
 - Send no field for a custom form control without a name (#230)
 - Keep the contents of `<template>` inactive in the bobo engine: images in them no longer load and their handlers no longer run (#230)
 - Send one request when the click handler of a submit button submits the form too (#230)
