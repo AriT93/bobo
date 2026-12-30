@@ -12,7 +12,6 @@ IndexedDB/database-names-by-origin.html: closed database names don't leak to cro
 IndexedDB/database-names-by-origin.html: closed database names don't leak to cross-origin window
 IndexedDB/database-names-by-origin.html: open database names don't leak to cross-origin iframe
 IndexedDB/database-names-by-origin.html: open database names don't leak to cross-origin window
-IndexedDB/file_support.sub.html
 IndexedDB/file_support.sub.html: Composed slices of a file can be stored and retrieved from IndexedDB
 IndexedDB/file_support.sub.html: Saves and loads back File objects from IndexedDB
 IndexedDB/file_support.sub.html: Sliced file can be stored and retrieved from IndexedDB

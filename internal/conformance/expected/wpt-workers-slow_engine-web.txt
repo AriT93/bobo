@@ -107,7 +107,6 @@ workers/dedicated-worker-in-shared-worker-tree-teardown.https.window.js: 3-level
 workers/dedicated-worker-in-shared-worker-tree-teardown.https.window.js: 3-level tree teardown (shared-worker-close) terminates child and grandchild and releases locks
 workers/dedicated-worker-in-shared-worker-tree-teardown.https.window.js: Busy-looping child dedicated worker is forcibly terminated on child-terminate
 workers/dedicated-worker-in-shared-worker-tree-teardown.https.window.js: Child dedicated worker calling self.close() terminates grandchild and releases locks without terminating SharedWorker
-workers/dedicated-worker-in-shared-worker.window.js
 workers/dedicated-worker-in-shared-worker.window.js: A shared worker keeps its classic dedicated worker when the first window closes
 workers/dedicated-worker-in-shared-worker.window.js: A shared worker keeps its module dedicated worker when the first window closes
 workers/interfaces/SharedWorkerGlobalScope/name/getting.html: getting name

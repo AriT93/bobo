@@ -11,6 +11,11 @@ type Info struct {
 	URL, ContentType, Encoding string
 	Base                       string // of a copy, where the URL is not
 	XML                        bool   // not an HTML document
+	// TemplateDocument is the one inert document that owns this document's
+	// template contents. It is also set to itself on an inert template document.
+	TemplateDocument *Document
+	// InitInertDocument installs host hooks on a lazily-created template document.
+	InitInertDocument func(*Document)
 	// Host is the binding of the document. New nodes find it here.
 	Host any
 	// View gets the events of the document after it, except load.

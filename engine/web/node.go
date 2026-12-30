@@ -113,7 +113,36 @@ func el(e selector.Element) api.Element {
 	return as[api.Element](n)
 }
 
-func (n *node) TraceJS(t idl.Trace) { n.n.TraceJS(t) }
+func (n *node) TraceJS(t idl.Trace) {
+	n.n.TraceJS(t)
+	if n.ce != nil {
+		if n.ce.internals != nil {
+			t.Keep(n.ce.internals)
+		}
+		if n.ce.form != nil {
+			keepAll(t, n.w.obj(n.ce.form))
+		}
+		if n.ce.validityAnchor != nil {
+			keepAll(t, n.w.obj(n.ce.validityAnchor))
+		}
+		for _, entry := range n.ce.formValue {
+			if entry.file != nil {
+				t.Keep(entry.file)
+			}
+		}
+		switch state := n.ce.formState.(type) {
+		case []formEntry:
+			for _, entry := range state {
+				if entry.file != nil {
+					t.Keep(entry.file)
+				}
+			}
+		case nil:
+		default:
+			t.Keep(state)
+		}
+	}
+}
 
 func (n *node) IDLName() string {
 	switch d := n.n; d.Type {
@@ -133,6 +162,15 @@ func (n *node) IDLName() string {
 		return "DocumentType"
 	}
 	return "DocumentFragment"
+}
+
+// HasCustomState exposes the set owned by ElementInternals to the selector
+// matcher without storing a second copy on the DOM node.
+func (n *node) HasCustomState(name string) bool {
+	if n.ce == nil || n.ce.internals == nil || n.ce.internals.states == nil {
+		return false
+	}
+	return n.ce.internals.states.entries.Has(name)
 }
 
 func (n *node) NodeType() uint16 {
@@ -274,6 +312,8 @@ func (w *Window) cloned(from, to *dom.Node) {
 			}
 			if o, ok := a.Wrapper.(based); ok && o.base().form != nil {
 				f := *o.base().form
+				f.start, f.end, f.direction = 0, 0, ""
+				f.selectQueued = false
 				w.obj(b).(based).base().form = &f
 			}
 		}

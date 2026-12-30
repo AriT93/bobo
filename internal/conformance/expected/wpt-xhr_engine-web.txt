@@ -133,7 +133,6 @@ xhr/formdata.html: formdata with string
 xhr/formdata.html: |new FormData()| in formdata event handler should throw
 xhr/formdata/constructor-formelement.html: test that FormData is correctly constructed from the form data set
 xhr/formdata/constructor-submitter-coordinate.html: The constructed FormData object should contain correct entries for Image Button submitter's dispatched coordinate
-xhr/formdata/submitter-coordinate-value.html: dispatched event coordinates should match user intention coordinates
 xhr/getallresponseheaders-after-reuse.html: getAllResponseHeaders() must not return the previous response's headers
 xhr/getallresponseheaders-cookies.htm: XMLHttpRequest: getAllResponseHeaders() excludes cookies
 xhr/getallresponseheaders.htm: XMLHttpRequest: getAllResponseHeaders()

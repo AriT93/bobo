@@ -41,12 +41,28 @@ type PageSuite struct {
 // imageSuite runs with heavy resources allowed.
 const imageSuite = "html/semantics/embedded-content/the-img-element"
 
+// These pages need image bytes and dimensions to test image loading behavior.
+var heavyResourceFiles = []string{
+	imageSuite + "/",
+	"html/semantics/forms/the-input-element/image-width-height.html",
+}
+
+func needsHeavyResources(file string) bool {
+	for _, path := range heavyResourceFiles {
+		if strings.HasSuffix(path, "/") && strings.HasPrefix(file, path) || file == path {
+			return true
+		}
+	}
+	return false
+}
+
 // PageSuites are in the checkouts of WPTPages and WPTAPIs, and StyleSuites in
 // WPTStyles.
 var PageSuites = []PageSuite{
 	{dir: "dom/abort"}, {dir: "dom/collections"}, {dir: "dom/events", slow: true}, {dir: "dom/lists"}, {dir: "dom/nodes"},
 	{dir: "dom/ranges"}, {dir: "dom/traversal"}, {dir: "html/dom", slow: true}, {dir: "html/syntax"},
 	{dir: "html/semantics/scripting-1", slow: true}, {dir: imageSuite, slow: true},
+	{dir: "custom-elements", slow: true},
 	{dir: "fetch/api", api: true}, {dir: "xhr", slow: true, api: true}, {dir: "FileAPI", api: true}, {dir: "encoding", slow: true, api: true},
 	{dir: "html/webappapis/structured-clone", api: true}, {dir: "webmessaging", slow: true, api: true},
 	{dir: "WebCryptoAPI", slow: true, api: true}, {dir: "html/semantics/forms", slow: true, api: true}, {dir: "websockets", slow: true, api: true},
@@ -84,7 +100,11 @@ func Pages(dir, apis, streams string, suites []PageSuite, f conformance.Filter, 
 		case s.api:
 			from = apis
 		}
-		r, err := pageReport(from, suite, f, s.api)
+		shared := ""
+		if s.api {
+			shared = dir
+		}
+		r, err := pageReport(from, suite, f, s.api, shared)
 		if err != nil {
 			return nil, err
 		}
@@ -95,19 +115,19 @@ func Pages(dir, apis, streams string, suites []PageSuite, f conformance.Filter, 
 
 // Storage runs the Web Storage pages in their own pinned checkout.
 func Storage(dir string, f conformance.Filter) (conformance.Report, error) {
-	return pageReport(dir, "webstorage", f, true)
+	return pageReport(dir, "webstorage", f, true, "")
 }
 
 func IndexedDB(dir string, f conformance.Filter) (conformance.Report, error) {
-	return pageReport(dir, "IndexedDB", f, true)
+	return pageReport(dir, "IndexedDB", f, true, "")
 }
 
-func pageReport(from, suite string, f conformance.Filter, api bool) (conformance.Report, error) {
+func pageReport(from, suite string, f conformance.Filter, api bool, shared string) (conformance.Report, error) {
 	files, err := pageFiles(from, suite, f)
 	if err != nil {
 		return conformance.Report{}, err
 	}
-	if strings.HasPrefix(suite, "dom/") || suite == "html/semantics/forms" {
+	if strings.HasPrefix(suite, "dom/") || suite == "html/semantics/forms" || suite == "FileAPI" || suite == "custom-elements" {
 		kept := files[:0]
 		for _, file := range files {
 			src, err := os.ReadFile(filepath.Join(from, filepath.FromSlash(file)))
@@ -117,6 +137,12 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 			usesFrames := suite == "html/semantics/forms" && formsFileUsesFrames(file, src)
 			if strings.HasPrefix(suite, "dom/") {
 				usesFrames = domFileUsesFrames(file, src)
+			}
+			if suite == "FileAPI" {
+				usesFrames = fileAPIFileUsesFrames(file, src)
+			}
+			if suite == "custom-elements" {
+				usesFrames = customElementsFileUsesFrames(src)
 			}
 			if !usesFrames {
 				kept = append(kept, file)
@@ -134,7 +160,7 @@ func pageReport(from, suite string, f conformance.Filter, api bool) (conformance
 		wg.Go(func() {
 			room <- struct{}{}
 			defer func() { <-room }()
-			results[i] = pageFile(from, file, api)
+			results[i] = pageFile(from, file, api, shared)
 		})
 	}
 	wg.Wait()
@@ -158,6 +184,8 @@ func skipPage(file string) bool {
 	}
 	return false
 }
+
+func customElementsFileUsesFrames(src []byte) bool { return frameUse.Match(src) }
 
 func pageFiles(dir, suite string, f conformance.Filter) (files []string, err error) {
 	err = fs.WalkDir(os.DirFS(dir), suite, func(file string, d fs.DirEntry, err error) error {
@@ -225,7 +253,9 @@ const fetchForTests = `(get => { globalThis.console = {log() {}, info() {}, warn
 // pageHost serves the checkout.
 type pageHost struct {
 	dir        string
+	shared     string // shared WPT resources from the full pages checkout
 	apis       bool
+	testdriver bool
 	origin     string // of the page
 	ports      [2]string
 	reporter   string
@@ -255,6 +285,8 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 			script = report
 		}
 		return []byte(script), map[string][]string{"content-type": {"text/javascript"}}, nil
+	case file == "/resources/testdriver-vendor.js" && h.testdriver:
+		return []byte(testdriverVendor), map[string][]string{"content-type": {"text/javascript"}}, nil
 	case strings.HasSuffix(file, ".window.html"), strings.HasSuffix(file, ".any.html"):
 		script := strings.TrimSuffix(file, ".html") + ".js"
 		src, err := os.ReadFile(name(script))
@@ -279,7 +311,13 @@ func (h *pageHost) read(u *url.URL) (body []byte, header map[string][]string, er
 		return nil, nil, errors.New("no Python here")
 	}
 	if body, err = os.ReadFile(name(file)); err != nil {
-		return nil, nil, err
+		if h.shared == "" {
+			return nil, nil, err
+		}
+		body, err = os.ReadFile(filepath.Join(h.shared, filepath.FromSlash(strings.TrimPrefix(file, "/"))))
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 	expand := func(b []byte) []byte {
 		return template.ReplaceAllFunc(b, func(m []byte) []byte {
@@ -455,8 +493,13 @@ func (h *pageHost) Console(_, text string) {
 }
 
 // pageFile runs one test. Its first case says whether the harness was content.
-func pageFile(dir, file string, apis bool) []conformance.Case {
-	h := &pageHost{dir: dir, apis: apis, origin: pageOrigin}
+
+func pageFile(dir, file string, apis bool, sharedDirs ...string) []conformance.Case {
+	shared := ""
+	if len(sharedDirs) > 0 {
+		shared = sharedDirs[0]
+	}
+	h := &pageHost{dir: dir, shared: shared, apis: apis, testdriver: true, origin: pageOrigin}
 	if strings.HasSuffix(file, ".worker.js") {
 		h.workerFile = "/" + file
 	}
@@ -523,7 +566,7 @@ func (h *pageHost) run(file string) (result string, err error) {
 	if h.workerFile != "" && strings.HasPrefix(file, "WebCryptoAPI/") {
 		budget, waitReport = 4*time.Minute, true // it ends with the report
 	}
-	p, err := web.New(web.Options{Host: h, AllowHeavyResources: strings.HasPrefix(file, imageSuite+"/"),
+	p, err := web.New(web.Options{Host: h, AllowHeavyResources: needsHeavyResources(file),
 		JS: js.Options{OnPanic: func(v any, stack []byte) { h.Console("error", fmt.Sprintf("panic: %v\n%s", v, stack)) }},
 		// For a script that never ends. Other agents may be slow, so it is long.
 		Loop: js.LoopOptions{TaskLimit: 2 * time.Minute, ChildHorizon: budget},
@@ -532,6 +575,43 @@ func (h *pageHost) run(file string) (result string, err error) {
 		Layout:          web.Rendered(layout.Options{Width: 800, Height: 600, Measurer: ahem{layout.NewMeasurer()}}),
 		Setup: func(p *web.Page) error {
 			rl := p.Realm
+			if h.testdriver {
+				input, err := rl.NewFunction("__wptInput", 1, func(c *js.Call) (js.Value, error) {
+					encoded, err := rl.ToString(c.Arg(0))
+					if err != nil {
+						return js.Undefined, err
+					}
+					var op testdriverOperation
+					if err := json.Unmarshal([]byte(encoded), &op); err != nil {
+						return js.Undefined, err
+					}
+					pending, err := rl.NewPromise()
+					if err != nil {
+						return js.Undefined, err
+					}
+					p.Loop.Post(js.SourceUser, func() error {
+						var err error
+						if op.Kind == "key" {
+							err = p.Key(web.KeyInput{Key: op.Key, Code: op.Code, Down: op.Down,
+								CtrlKey: op.Ctrl, ShiftKey: op.Shift, AltKey: op.Alt, MetaKey: op.Meta})
+						} else {
+							err = p.Pointer(web.PointerInput{Action: op.Action, X: op.X, Y: op.Y, Button: op.Button,
+								CtrlKey: op.Ctrl, ShiftKey: op.Shift, AltKey: op.Alt, MetaKey: op.Meta})
+						}
+						if err != nil {
+							return pending.Reject(err)
+						}
+						return pending.Resolve(js.Undefined)
+					})
+					return pending.Value(), nil
+				})
+				if err != nil {
+					return err
+				}
+				if err := rl.Define(rl.Global(), "__wptInput", input, 0); err != nil {
+					return err
+				}
+			}
 			f, err := rl.NewFunction("__report", 1, func(c *js.Call) (js.Value, error) {
 				if ended {
 					return js.Undefined, nil

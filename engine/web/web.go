@@ -238,6 +238,8 @@ func (w *Window) setDocument(d *dom.Document) error {
 // adoptDocument ties a document without a window to the page.
 func (w *Window) adoptDocument(d *dom.Document) *dom.Document {
 	d.Info.Host = w
+	d.Info.InitInertDocument = func(inert *dom.Document) { w.adoptDocument(inert) }
+	w.hookInert(d)
 	return d
 }
 

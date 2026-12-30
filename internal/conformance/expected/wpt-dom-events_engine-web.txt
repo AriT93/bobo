@@ -18,9 +18,6 @@ dom/events/Event-dispatch-on-disabled-elements.html: Real clicks on disabled ele
 dom/events/Event-dispatch-propagation-stopped-non-node.html: cancelBubble = true before dispatchEvent() on OffscreenCanvas should keep its listeners from running
 dom/events/Event-dispatch-propagation-stopped-non-node.html: stopImmediatePropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
 dom/events/Event-dispatch-propagation-stopped-non-node.html: stopPropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
-dom/events/Event-dispatch-redispatch.html
-dom/events/Event-dispatch-redispatch.html: Redispatching event which is being dispatched
-dom/events/Event-dispatch-redispatch.html: Redispatching mouseup event whose default action dispatches a click event
 dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <FORM><BUTTON type=reset></BUTTON></FORM> of parent <FORM><INPUT type=reset></INPUT></FORM>, only child should be activated.
 dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <FORM><BUTTON type=submit></BUTTON></FORM> of parent <FORM><INPUT type=image></INPUT></FORM>, only child should be activated.
 dom/events/Event-dispatch-single-activation-behavior.html: When clicking child <FORM><BUTTON type=submit></BUTTON></FORM> of parent <FORM><INPUT type=submit></INPUT></FORM>, only child should be activated.
@@ -41,14 +38,8 @@ dom/events/EventTarget-dispatchEvent.html: If the event's initialized flag is no
 dom/events/EventTarget-dispatchEvent.html: If the event's initialized flag is not set, an InvalidStateError must be thrown (DeviceOrientationEvent).
 dom/events/EventTarget-dispatchEvent.html: If the event's initialized flag is not set, an InvalidStateError must be thrown (DragEvent).
 dom/events/click-on-absolute-pseudo.html: Click on pseudo-element that disappears on mousedown
-dom/events/focus-event-document-move.html
-dom/events/focus-event-document-move.html: Moving a node during mousedown should not crash
-dom/events/handler-count.html
-dom/events/handler-count.html: Test addEventListener/removeEventListener on the window.
-dom/events/handler-count.html: Test setting onanimationstart handler on the window.
 dom/events/mouse-event-retarget.html: offsetX is correctly adjusted
 dom/events/no-focus-events-at-clicking-editable-content-in-link.html: Click editable element in link
-dom/events/no-focus-events-at-clicking-editable-content-in-link.html: Click editable link
 dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-body.html: non-passive mousewheel event listener on body
 dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-div.html: non-passive mousewheel event listener on div
 dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-document.html: non-passive mousewheel event listener on document
@@ -93,8 +84,6 @@ dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthet
 dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthetic touchend event with interface TouchEvent is not cancelable
 dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthetic touchmove event with interface TouchEvent is not cancelable
 dom/events/non-cancelable-when-passive/synthetic-events-cancelable.html: Synthetic touchstart event with interface TouchEvent is not cancelable
-dom/events/pointer-event-document-move.html
-dom/events/pointer-event-document-move.html: Moving a node to new document should move the registered event listeners together
 dom/events/relatedTarget.window.js: Reset targets before activation behavior
 dom/events/relatedTarget.window.js: Reset targets on early return
 dom/events/relatedTarget.window.js: Retarget a shadow-tree relatedTarget
@@ -104,7 +93,6 @@ dom/events/scrolling/input-text-scroll-event-when-using-arrow-keys.html: Scroll 
 dom/events/scrolling/input-text-scroll-event-when-using-arrow-keys.html: Scroll event fired for <textarea> element.
 dom/events/scrolling/scroll-cross-origin-iframes.html
 dom/events/scrolling/scroll-cross-origin-iframes.html: Verify sibling cross-origin iframes can wheel-scroll.
-dom/events/scrolling/scrollIntoView-in-onscroll-to-sticky.html: scrollIntoView-in-onscroll-to-sticky
 dom/events/scrolling/scrollend-event-fired-after-layout-clamping.html: scrollend event fires when layout clamps scroll offset
 dom/events/scrolling/scrollend-event-fired-after-sequence-of-scrolls.tentative.html: Move down, up and down again, receive scrollend event only once
 dom/events/scrolling/scrollend-event-fired-after-sequence-of-scrolls.tentative.html: Move right, left and right again, receive scrollend event only once
@@ -135,7 +123,9 @@ dom/events/scrolling/scrollend-event-fired-once-for-interrupted-smooth-scroll.ht
 dom/events/scrolling/scrollend-event-fired-to-document.html
 dom/events/scrolling/scrollend-event-fired-to-document.html: testing, horizontal
 dom/events/scrolling/scrollend-event-fired-to-document.html: testing, vertical
+dom/events/scrolling/scrollend-event-fired-to-element-with-overscroll-behavior.html
 dom/events/scrolling/scrollend-event-fired-to-element-with-overscroll-behavior.html: Tests that the scroll is not propagated beyond div with non-auto overscroll-behavior.
+dom/events/scrolling/scrollend-event-fired-to-window.html
 dom/events/scrolling/scrollend-event-fired-to-window.html: testing, vertical
 dom/events/scrolling/scrollend-event-fires-for-repeat-key-ending-after-scroll-container-end-is-reached.html: scrollend event is fired after repeated Page Down key presses reach the end of the scroll region.
 dom/events/scrolling/scrollend-event-fires-on-visual-viewport.html
@@ -145,11 +135,6 @@ dom/events/scrolling/scrollend-event-for-user-scroll.html: Tests that the target
 dom/events/scrolling/scrollend-event-for-user-scroll.html: Tests that the target_div gets scrollend event when touch dragging.
 dom/events/scrolling/scrollend-event-not-fired-after-removing-scroller.tentative.html: No scrollend is received after removing parent div
 dom/events/scrolling/scrollend-event-not-fired-after-removing-scroller.tentative.html: No scrollend is received after removing scrolling element
-dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html
-dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html: No scroll via keys on div shouldn't fire scrollend.
-dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html: No scroll via keys on document shouldn't fire scrollend.
-dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html: No scroll via wheel on div shouldn't fire scrollend.
-dom/events/scrolling/scrollend-event-not-fired-on-no-scroll.html: No scroll via wheel on document shouldn't fire scrollend.
 dom/events/scrolling/scrollend-fires-to-text-input.html
 dom/events/scrolling/scrollend-fires-to-text-input.html: scrolled input field should receive scrollend when setting scrollLeft.
 dom/events/scrolling/scrollend-fires-to-text-input.html: scrolled input field should receive scrollend with scrollBy({ behavior: 'instant' }).
@@ -157,6 +142,7 @@ dom/events/scrolling/scrollend-fires-to-text-input.html: scrolled input field sh
 dom/events/scrolling/scrollend-fires-to-text-input.html: scrolled input field should receive scrollend with scrollTo({ behavior: 'instant' }).
 dom/events/scrolling/scrollend-fires-to-text-input.html: scrolled input field should receive scrollend with scrollTo({ behavior: 'smooth' }).
 dom/events/scrolling/scrollend-with-snap-on-fractional-offset.html: snap to fractional offset fires scrollend exactly once.
+dom/events/scrolling/visibility-hidden-scrolls.html
 dom/events/scrolling/visibility-hidden-scrolls.html: Scrolling over a visibility: visible child should scroll a visibility: hidden scroller.
 dom/events/scrolling/visibility-hidden-scrolls.html: Scrolling should chain to a visibility: hidden element.
 dom/events/scrolling/wheel-event-composed.html

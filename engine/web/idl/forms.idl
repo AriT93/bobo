@@ -10,6 +10,7 @@ partial interface HTMLInputElement {
 
 partial interface HTMLButtonElement { readonly attribute ValidityState validity; };
 partial interface HTMLSelectElement { readonly attribute ValidityState validity; };
+partial interface HTMLSelectElement { undefined showPicker(); };
 partial interface HTMLTextAreaElement { readonly attribute ValidityState validity; };
 partial interface HTMLOutputElement { readonly attribute ValidityState validity; };
 partial interface HTMLFieldSetElement { readonly attribute ValidityState validity; };

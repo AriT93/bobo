@@ -31,7 +31,11 @@ type Window struct {
 	scope   *workerScope
 	doc     *document
 
-	start     time.Time
+	start               time.Time
+	userActivationState struct {
+		hasBeenActive bool
+		activatedAt   time.Time
+	}
 	event     api.Event // window.event
 	depth     int       // dispatches inside each other
 	reporting bool
@@ -44,22 +48,38 @@ type Window struct {
 	observers uint64 // how many there were
 	selection *selection
 
-	reactions reactions
-	registry  *registry
-	modules   modules
-	location  *location
-	history   *history
-	navigator *navigator
-	screen    *screen
-	sheets    *sheets
-	images    imageLoads
-	queries   []*mediaQuery // with listeners
-	crossings []*intersectionObserver
-	sizes     []*resizeObserver
-	lazy      atomic.Bool // there has been a crossing
-	scrolls   []*dom.Node // that scroll events are due for
-	resized   bool
-	layout    struct {
+	pointerDown                        *dom.Node
+	pointerButton                      int16
+	pointerButtons                     uint16
+	pointerTarget                      *dom.Node
+	pointerX, pointerY                 float64
+	pointerCanceled                    bool
+	pointerClickAt                     time.Time
+	pointerClickX                      float64
+	pointerClickY                      float64
+	pointerClickCount                  int32
+	keysDown                           map[string]bool
+	keyShift, keyCtrl, keyAlt, keyMeta bool
+
+	reactions                    reactions
+	registry                     *registry
+	formAttrs                    map[*dom.Node]struct{}  // connected form-associated elements with a form attribute
+	legendSets                   map[*dom.Node]*dom.Node // fieldset parents remembered while legends are connected
+	formAssociatedCustomElements bool
+	modules                      modules
+	location                     *location
+	history                      *history
+	navigator                    *navigator
+	screen                       *screen
+	sheets                       *sheets
+	images                       imageLoads
+	queries                      []*mediaQuery // with listeners
+	crossings                    []*intersectionObserver
+	sizes                        []*resizeObserver
+	lazy                         atomic.Bool // there has been a crossing
+	scrolls                      []*dom.Node // that scroll events are due for
+	resized                      bool
+	layout                       struct {
 		Layout
 		of *dom.Document
 	}
@@ -440,22 +460,48 @@ func (*bar) Visible() bool   { return true }
 
 type navigator struct{ w *Window }
 
-func (*navigator) IDLName() string       { return "Navigator" }
-func (*navigator) AppCodeName() string   { return "Mozilla" }
-func (*navigator) AppName() string       { return "Netscape" }
-func (n *navigator) AppVersion() string  { _, v, _ := strings.Cut(n.UserAgent(), "/"); return v }
-func (*navigator) Platform() string      { return "Linux x86_64" }
-func (*navigator) Product() string       { return "Gecko" }
-func (*navigator) ProductSub() string    { return "20030107" }
-func (n *navigator) UserAgent() string   { return n.w.page.opt.UserAgent }
-func (*navigator) Vendor() string        { return "" }
-func (*navigator) VendorSub() string     { return "" }
-func (*navigator) Oscpu() string         { return "Linux x86_64" }
-func (n *navigator) Language() string    { return n.w.page.opt.Languages[0] }
-func (n *navigator) Languages() []string { return n.w.page.opt.Languages }
-func (*navigator) MaxTouchPoints() int32 { return 0 }
-func (*navigator) OnLine() bool          { return true }
-func (*navigator) CookieEnabled() bool   { return true }
+func (*navigator) IDLName() string                      { return "Navigator" }
+func (*navigator) AppCodeName() string                  { return "Mozilla" }
+func (*navigator) AppName() string                      { return "Netscape" }
+func (n *navigator) AppVersion() string                 { _, v, _ := strings.Cut(n.UserAgent(), "/"); return v }
+func (*navigator) Platform() string                     { return "Linux x86_64" }
+func (*navigator) Product() string                      { return "Gecko" }
+func (*navigator) ProductSub() string                   { return "20030107" }
+func (n *navigator) UserAgent() string                  { return n.w.page.opt.UserAgent }
+func (*navigator) Vendor() string                       { return "" }
+func (*navigator) VendorSub() string                    { return "" }
+func (*navigator) Oscpu() string                        { return "Linux x86_64" }
+func (n *navigator) Language() string                   { return n.w.page.opt.Languages[0] }
+func (n *navigator) Languages() []string                { return n.w.page.opt.Languages }
+func (*navigator) MaxTouchPoints() int32                { return 0 }
+func (*navigator) OnLine() bool                         { return true }
+func (*navigator) CookieEnabled() bool                  { return true }
+func (n *navigator) UserActivation() api.UserActivation { return &userActivation{w: n.w} }
+
+type userActivation struct{ w *Window }
+
+func (*userActivation) IDLName() string       { return "UserActivation" }
+func (u *userActivation) HasBeenActive() bool { return u.w.userActivationState.hasBeenActive }
+func (u *userActivation) IsActive() bool      { return u.w.hasTransientActivation() }
+
+func (w *Window) hasTransientActivation() bool {
+	return !w.userActivationState.activatedAt.IsZero() && w.loop.Now().Sub(w.userActivationState.activatedAt) < 5*time.Second
+}
+
+func (w *Window) consumeTransientActivation() {
+	top := w
+	for top.frame != nil && top.frame.parent != nil {
+		top = top.frame.parent
+	}
+	clearTransientActivationTree(top, frameWindows)
+}
+
+func clearTransientActivationTree(w *Window, children func(*Window) []*Window) {
+	w.userActivationState.activatedAt = time.Time{}
+	for _, child := range children(w) {
+		clearTransientActivationTree(child, children)
+	}
+}
 
 type performance struct{ target }
 
@@ -492,12 +538,21 @@ func (l *location) goTo(ref string, replace bool) error {
 	if err != nil {
 		return syntaxError("%q is not a URL", ref)
 	}
+	l.moved(u)
 	from.send(l.w.frame, Navigation{URL: u.Href(), Method: "GET", Replace: replace})
 	return nil
+}
+
+// moved takes note of a new location, unless only the fragment changes.
+func (l *location) moved(u *url.URL) {
+	if u.Hash() == "" || !l.url().Equal(u, true) {
+		l.w.frame.moves++
+	}
 }
 func (l *location) change(set func(*url.URL)) error {
 	u := l.url()
 	set(u)
+	l.moved(u)
 	l.w.caller().send(l.w.frame, Navigation{URL: u.Href(), Method: "GET"})
 	return nil
 }

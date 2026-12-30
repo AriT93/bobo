@@ -153,11 +153,76 @@ func (w *Window) dispatch(e *dom.Event, at, as dom.Target) (bool, error) {
 	}
 	w.depth++
 	defer func() { w.depth-- }()
+	if e.Trusted && activationTrigger(e) {
+		w.notifyActivation()
+	}
 	ok, err := e.DispatchAs(at, as)
 	if err == nil && w.rt.Interrupted() {
 		err = js.ErrInterrupted
 	}
 	return ok, ex(err)
+}
+
+func activationTrigger(e *dom.Event) bool {
+	switch e.Type {
+	case "keydown":
+		key, ok := e.Host.(interface{ Key() string })
+		return ok && key.Key() != "Escape"
+	case "mousedown", "touchend":
+		return true
+	case "pointerdown":
+		pointer, ok := e.Host.(interface{ PointerType() string })
+		return ok && pointer.PointerType() == "mouse"
+	case "pointerup":
+		pointer, ok := e.Host.(interface{ PointerType() string })
+		return ok && pointer.PointerType() != "mouse"
+	default:
+		return false
+	}
+}
+
+func (w *Window) notifyActivation() {
+	now := w.loop.Now()
+	mark := func(target *Window) {
+		target.userActivationState.hasBeenActive = true
+		target.userActivationState.activatedAt = now
+	}
+	activationAncestors(w, mark)
+	activationSameOriginDescendants(w, frameWindows, mark)
+}
+
+func activationAncestors(w *Window, mark func(*Window)) {
+	for w != nil {
+		mark(w)
+		if w.frame == nil {
+			return
+		}
+		w = w.frame.parent
+	}
+}
+
+func frameWindows(w *Window) []*Window {
+	var windows []*Window
+	for _, frame := range w.children() {
+		if frame.win != nil {
+			windows = append(windows, frame.win)
+		}
+	}
+	return windows
+}
+
+func activationSameOriginDescendants(w *Window, children func(*Window) []*Window, mark func(*Window)) {
+	origin := w.Origin()
+	var visit func(*Window)
+	visit = func(parent *Window) {
+		for _, child := range children(parent) {
+			if child.Origin() == origin {
+				mark(child)
+			}
+			visit(child)
+		}
+	}
+	visit(w)
 }
 
 // fire makes a trusted event and dispatches it. It returns false if it was

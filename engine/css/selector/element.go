@@ -45,6 +45,10 @@ type Element interface {
 // CustomStater is implemented by elements with a CustomStateSet.
 type CustomStater interface{ HasCustomState(name string) bool }
 
+// FormAssociated reports whether an element is a form-associated custom
+// element, which participates in enabled/disabled state matching.
+type FormAssociated interface{ FormAssociated() bool }
+
 // Directioner is implemented by elements that know their directionality.
 // Without it, dir="auto" counts as left to right, since resolving it needs
 // the text.
@@ -152,6 +156,9 @@ func AttrStates(el Element) State {
 		if !has(el, "value") {
 			s |= StateIndeterminate
 		}
+	}
+	if c, ok := el.(FormAssociated); ok && c.FormAssociated() {
+		control = true
 	}
 	if control {
 		if disabled(el, name) {

@@ -1002,6 +1002,7 @@ type HTMLElement interface {
 	// Style must return the same object each time.
 	Style() CSSStyleProperties
 	Click() error
+	AttachInternals() (ElementInternals, error)
 	Focus(options FocusOptions) error
 	Blur() error
 }
@@ -1514,6 +1515,7 @@ type HTMLSelectElement interface {
 	CheckValidity() (bool, error)
 	ReportValidity() (bool, error)
 	SetCustomValidity(error string) error
+	ShowPicker() error
 	// SetIndex is the indexed setter.
 	SetIndex(index uint32, option HTMLOptionElement) error
 }
@@ -1780,6 +1782,67 @@ type CustomElementConstructor interface {
 // ElementDefinitionOptions is a dictionary.
 type ElementDefinitionOptions struct {
 	Extends idl.Optional[string]
+}
+
+// ElementInternals is an interface.
+type ElementInternals interface {
+	idl.Object
+	ShadowRoot() ShadowRoot
+	// States must return the same object each time.
+	States() CustomStateSet
+	Form() (HTMLFormElement, error)
+	Labels() (NodeList, error)
+	WillValidate() (bool, error)
+	Validity() (ValidityState, error)
+	ValidationMessage() (string, error)
+	AriaActiveDescendantElement() Element
+	SetAriaActiveDescendantElement(value Element) error
+	AriaControlsElements() *[]Element
+	SetAriaControlsElements(value *[]Element) error
+	AriaDescribedByElements() *[]Element
+	SetAriaDescribedByElements(value *[]Element) error
+	AriaDetailsElements() *[]Element
+	SetAriaDetailsElements(value *[]Element) error
+	AriaErrorMessageElements() *[]Element
+	SetAriaErrorMessageElements(value *[]Element) error
+	AriaFlowToElements() *[]Element
+	SetAriaFlowToElements(value *[]Element) error
+	AriaLabelledByElements() *[]Element
+	SetAriaLabelledByElements(value *[]Element) error
+	AriaOwnsElements() *[]Element
+	SetAriaOwnsElements(value *[]Element) error
+	SetFormValue(value idl.Any, state idl.Optional[idl.Any]) error
+	CheckValidity() (bool, error)
+	ReportValidity() (bool, error)
+	SetValidity(flags ValidityStateFlags, message string, anchor idl.Optional[HTMLElement]) error
+}
+
+// ValidityStateFlags is a dictionary.
+type ValidityStateFlags struct {
+	BadInput        bool
+	CustomError     bool
+	PatternMismatch bool
+	RangeOverflow   bool
+	RangeUnderflow  bool
+	StepMismatch    bool
+	TooLong         bool
+	TooShort        bool
+	TypeMismatch    bool
+	ValueMissing    bool
+}
+
+// CustomStateSet is an interface.
+type CustomStateSet interface {
+	idl.Object
+	// SetEntries holds the entries. The host changes it directly.
+	SetEntries() *idl.Set[string]
+}
+
+// UserActivation is an interface.
+type UserActivation interface {
+	idl.Object
+	HasBeenActive() bool
+	IsActive() bool
 }
 
 // ToggleEvent is an interface.
@@ -2165,6 +2228,8 @@ type XMLSerializerStatics interface {
 // Navigator is an interface.
 type Navigator interface {
 	idl.Object
+	// UserActivation must return the same object each time.
+	UserActivation() UserActivation
 	MaxTouchPoints() int32
 	AppCodeName() string
 	AppName() string

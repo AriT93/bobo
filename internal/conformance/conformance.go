@@ -44,21 +44,30 @@ func (r Report) Passed() int {
 
 // Filter limits a run to some tests. The zero value matches everything.
 type Filter struct {
-	Paths        []string // substrings of the test file or ID; any may match
-	Features     []string // test262 features; any may match
-	SkipFeatures []string // test262 features; none may match
+	Paths         []string   // substrings of the test file or ID; any may match
+	RequiredPaths [][]string // each group must match at least one substring
+	Features      []string   // test262 features; any may match
+	SkipFeatures  []string   // test262 features; none may match
 }
 
 // Active reports whether the filter leaves anything out.
 func (f Filter) Active() bool {
-	return len(f.Paths)+len(f.Features)+len(f.SkipFeatures) > 0
+	return len(f.Paths)+len(f.RequiredPaths)+len(f.Features)+len(f.SkipFeatures) > 0
 }
 
 // Path reports whether name passes the path filter.
 func (f Filter) Path(name string) bool {
-	return len(f.Paths) == 0 || slices.ContainsFunc(f.Paths, func(p string) bool {
+	if len(f.Paths) > 0 && !slices.ContainsFunc(f.Paths, func(p string) bool {
 		return strings.Contains(name, p)
-	})
+	}) {
+		return false
+	}
+	for _, group := range f.RequiredPaths {
+		if !slices.ContainsFunc(group, func(p string) bool { return strings.Contains(name, p) }) {
+			return false
+		}
+	}
+	return true
 }
 
 // Feature reports whether a test with these features passes the filter.

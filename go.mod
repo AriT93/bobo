@@ -24,6 +24,7 @@ require (
 	github.com/klauspost/compress v1.21.0
 	github.com/mattn/go-runewidth v0.0.34
 	github.com/niklasfasching/go-org v1.9.1
+	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06
 	github.com/tetratelabs/wazero v1.12.0
 	github.com/xo/terminfo v1.4.0
 	github.com/yuin/goldmark/v2 v2.2.1
@@ -56,7 +57,6 @@ require (
 	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
-	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 )

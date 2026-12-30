@@ -286,10 +286,43 @@ func (c *Cursor[K, V]) Next() (p Pair[K, V], ok bool) {
 }
 
 // Set is an ordered set, a Map without values.
-type Set[V comparable] struct{ Map[V, struct{}] }
+type Set[V comparable] struct {
+	Map[V, struct{}]
+	OnChange func()
+}
 
 // Add adds a value.
-func (s *Set[V]) Add(v V) { s.Set(v, struct{}{}) }
+func (s *Set[V]) Add(v V) {
+	if s.Has(v) {
+		return
+	}
+	s.Set(v, struct{}{})
+	if s.OnChange != nil {
+		s.OnChange()
+	}
+}
 
 // Has tells whether the set has v.
 func (s *Set[V]) Has(v V) bool { _, ok := s.Get(v); return ok }
+
+// Delete removes v and tells the set's owner when it changed.
+func (s *Set[V]) Delete(v V) bool {
+	if !s.Map.Delete(v) {
+		return false
+	}
+	if s.OnChange != nil {
+		s.OnChange()
+	}
+	return true
+}
+
+// Clear removes all entries and tells the set's owner when it changed.
+func (s *Set[V]) Clear() {
+	if s.Len() == 0 {
+		return
+	}
+	s.Map.Clear()
+	if s.OnChange != nil {
+		s.OnChange()
+	}
+}

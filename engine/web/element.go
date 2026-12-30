@@ -268,6 +268,9 @@ func (n *node) AttachShadow(i api.ShadowRootInit) (api.ShadowRoot, error) {
 	}
 	s.Clonable, s.Serializable, s.DelegatesFocus = i.Clonable, i.Serializable, i.DelegatesFocus
 	s.ManualSlots = i.SlotAssignment == api.SlotAssignmentModeManual
+	if n.ce != nil && n.ce.def != nil {
+		s.InternalsAvailable = true
+	}
 	return as[api.ShadowRoot](s), nil
 }
 
@@ -558,6 +561,16 @@ func (w *Window) States(n *dom.Node, is selector.State) selector.State {
 		}
 		switch n.DataAtom {
 		case atom.Form, atom.Fieldset, atom.Input, atom.Button, atom.Select, atom.Textarea:
+			valid, invalid, user := w.validityStates(n)
+			set(selector.StateValid, valid)
+			set(selector.StateInvalid, invalid)
+			set(selector.StateUserValid, user && valid)
+			set(selector.StateUserInvalid, user && invalid)
+		}
+		if customFormAssociated(n) {
+			disabled := disabled(n)
+			set(selector.StateDisabled, disabled)
+			set(selector.StateEnabled, !disabled)
 			valid, invalid, user := w.validityStates(n)
 			set(selector.StateValid, valid)
 			set(selector.StateInvalid, invalid)
