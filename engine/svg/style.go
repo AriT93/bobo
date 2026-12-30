@@ -228,7 +228,13 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 		}
 		tr := Mul(transform, shape.Transform)
 		if !shape.Fill.None && !shape.NoFill {
-			if err := surface.Fill(ctx, shape.Path, shape.Fill.Color, shape.Rule, tr); err != nil {
+			var err error
+			if shape.Fill.Source != nil {
+				err = surface.FillSource(ctx, shape.Path, *shape.Fill.Source, shape.Rule, tr)
+			} else {
+				err = surface.Fill(ctx, shape.Path, shape.Fill.Color, shape.Rule, tr)
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -247,7 +253,12 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 			if err != nil {
 				return err
 			}
-			if err := surface.Fill(ctx, outline, shape.Stroke.Color, paint.NonZero, paint.Identity); err != nil {
+			if shape.Stroke.Source != nil {
+				err = surface.FillSource(ctx, outline, *shape.Stroke.Source, paint.NonZero, paint.Identity)
+			} else {
+				err = surface.Fill(ctx, outline, shape.Stroke.Color, paint.NonZero, paint.Identity)
+			}
+			if err != nil {
 				return err
 			}
 		}

@@ -1,6 +1,6 @@
 # SVG shapes and paint
 
-`Shapes(root, viewport, limits)` walks SVG `svg`, `g`, `a`, `switch`, and basic shape elements in DOM order. It returns paths, transforms, fill rules, and resolved fill and stroke styles. `Draw(ctx, surface, shapes, transform)` fills then strokes each visible shape. A line has no fill. A polyline fills as a closed shape while its stroke stays open.
+`Shapes(root, viewport, limits)` walks SVG `svg`, `g`, `a`, `switch`, and basic shape elements in DOM order. It returns paths, transforms, fill rules, and resolved fill and stroke styles. `Draw(ctx, surface, shapes, transform)` fills then strokes each visible shape. A line has no fill. A polyline fills as a closed shape while its stroke stays open. Linear and radial gradients support object bounding box and user space units, gradient transforms, pad/reflect/repeat spreading, stop opacity, and bounded local `href` chains. Gradient stops interpolate straight-alpha sRGB in `engine/paint`.
 
 `Viewport` supplies the outer viewport in CSS pixels. `Limits` bounds path points, element nesting, and returned shapes; zero fields use defaults. `ParseTransform` accepts SVG matrix, translate, scale, rotate, skewX, and skewY functions. `Mul(a,b)` applies `b` then `a`.
 

@@ -32,8 +32,9 @@ type Shape struct {
 
 // Paint holds a solid SVG paint or none.
 type Paint struct {
-	Color color.NRGBA
-	None  bool
+	Color  color.NRGBA
+	None   bool
+	Source *paint.PaintSource
 }
 
 // Limits bounds geometry points, nested elements, and emitted shapes.
@@ -63,6 +64,40 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 		return nil, nil
 	}
 	lim = normalizedLimits(lim)
+	defs := make(map[string]*dom.Node)
+	defCount := 0
+	var collect func(*dom.Node, int) error
+	collect = func(node *dom.Node, depth int) error {
+		if depth > lim.MaxDepth {
+			return ErrLimit
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			if child.Type != dom.ElementNode {
+				continue
+			}
+			defCount++
+			if defCount > lim.MaxShapes*16 {
+				return ErrLimit
+			}
+			if id := attribute(child, "id"); id != "" {
+				if _, exists := defs[id]; !exists {
+					defs[id] = child
+				}
+			}
+			if err := collect(child, depth+1); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := collect(root, 0); err != nil {
+		return nil, err
+	}
+	for id, node := range defs {
+		if (node.LocalName() == "linearGradient" || node.LocalName() == "radialGradient") && gradientChainLimited(id, defs, lim.MaxDepth) {
+			return nil, ErrLimit
+		}
+	}
 	var out []Shape
 	points := 0
 	var walk func(*dom.Node, paint.Affine, int, Viewport, svgStyle) error
@@ -104,7 +139,17 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 				if points > lim.MaxPoints {
 					return ErrLimit
 				}
-				out = append(out, Shape{Path: path, Transform: transform, Rule: style.rule, Fill: style.fill, Stroke: style.stroke, StrokeStyle: style.strokeStyle, Visible: style.visible, NoFill: name == "line", NonScalingStroke: style.nonScaling})
+				fill := style.fill
+				if source, ok := resolveGradient(style.fillText, defs, path, viewport, lim.MaxDepth); ok {
+					fill.Source = source
+					fill.None = false
+				}
+				stroke := style.stroke
+				if source, ok := resolveGradient(style.strokeText, defs, path, viewport, lim.MaxDepth); ok {
+					stroke.Source = source
+					stroke.None = false
+				}
+				out = append(out, Shape{Path: path, Transform: transform, Rule: style.rule, Fill: fill, Stroke: stroke, StrokeStyle: style.strokeStyle, Visible: style.visible, NoFill: name == "line", NonScalingStroke: style.nonScaling})
 				if len(out) > lim.MaxShapes {
 					return ErrLimit
 				}

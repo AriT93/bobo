@@ -183,6 +183,59 @@ func TestViewBoxAlignment(t *testing.T) {
 	}
 }
 
+func TestGradientResolutionTable(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		gradient *dom.Node
+		want     color.RGBA
+		bad      bool
+	}{
+		{"linear object box", elem("linearGradient", map[string]string{"id": "g", "x1": "0%", "x2": "100%"}), color.RGBA{159, 159, 159, 255}, false},
+		{"radial pad", elem("radialGradient", map[string]string{"id": "g", "cx": "50%", "cy": "50%", "r": "50%"}), color.RGBA{143, 143, 143, 255}, false},
+		{"cyclic href", elem("linearGradient", map[string]string{"id": "g", "href": "#loop"}), color.RGBA{}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := elem("svg", nil)
+			defs := elem("defs", nil)
+			if tc.bad {
+				_ = tc.gradient.SetAttribute("href", "#g")
+			} else {
+				_ = tc.gradient.AppendChild(elem("stop", map[string]string{"offset": "0", "stop-color": "black"}))
+				_ = tc.gradient.AppendChild(elem("stop", map[string]string{"offset": "1", "stop-color": "white"}))
+			}
+			_ = defs.AppendChild(tc.gradient)
+			_ = root.AppendChild(defs)
+			_ = root.AppendChild(elem("rect", map[string]string{"width": "4", "height": "2", "fill": "url(#g)"}))
+			shapes, err := Shapes(root, Viewport{4, 2}, Limits{})
+			if tc.bad {
+				if err != ErrLimit {
+					t.Fatalf("cycle err=%v, want ErrLimit", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(shapes) != 1 || shapes[0].Fill.Source == nil {
+				t.Fatalf("gradient missing: %+v", shapes)
+			}
+			s, _ := paint.NewSurface(4, 2, paint.Limits{})
+			if err := Draw(context.Background(), s, shapes, paint.Identity); err != nil {
+				t.Fatal(err)
+			}
+			if got := pixelAt(s, 2, 0); got != tc.want {
+				t.Fatalf("pixel=%v want=%v", got, tc.want)
+			}
+		})
+	}
+}
+
+func pixelAt(s *paint.Surface, x, y int) color.RGBA {
+	i := (y*s.Width() + x) * 4
+	p := s.Pixels()
+	return color.RGBA{p[i], p[i+1], p[i+2], p[i+3]}
+}
+
 func TestViewBoxPreserveAspectRatioAllAlignments(t *testing.T) {
 	alignments := []struct {
 		name       string
