@@ -1759,7 +1759,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			resumed = ""
 		case msg.entry.page.Doc.Kind == docs.HTML && botcheck.BlockedHTML(msg.entry.page.Title, msg.entry.res.Plain, msg.entry.page.HTML):
 			if m.currentEngineName() == "chrome" {
-				m.setStatus("this page looks like a bot check", true)
+				m.setStatus("this page looks like a bot check; for searches try another engine with -search URL or $BOBO_SEARCH", true)
 			} else {
 				m.setStatus("this page looks like a bot check; "+m.chromeKeyHint()+" opens it in Chrome", true)
 			}

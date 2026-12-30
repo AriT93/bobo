@@ -14,6 +14,21 @@ import (
 	"github.com/AriT93/bobo/internal/ui"
 )
 
+func TestChromeTabOptions(t *testing.T) {
+	for _, tc := range []struct {
+		name, engine, login, want string
+	}{
+		{"the binary of another engine", "/usr/bin/firefox", "", ""},
+		{"the browser of the bobo engine", "", "/opt/chrome", "/opt/chrome"},
+		{"Firefox for sign-ins", "", "/opt/Firefox/firefox-bin", ""},
+	} {
+		got := chromeTabOptions(engine.Options{ExecPath: tc.engine, LoginBrowser: tc.login, ProfileDir: "/profile", UserAgent: "bobo", NoSandbox: true})
+		if got.ExecPath != tc.want || got.ProfileDir != "" || got.UserAgent != "" || !got.NoSandbox {
+			t.Errorf("%s: %+v", tc.name, got)
+		}
+	}
+}
+
 func TestChromeTabsMissingBrowser(t *testing.T) {
 	o := &chromeTabs{opts: engine.Options{ExecPath: "/no-such-chrome-binary"}}
 	defer o.Close()

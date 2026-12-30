@@ -415,14 +415,7 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 		}
 		return ui.SessionLoader{S: s, Timeout: opts.timeout, Settle: opts.settle}, s, nil
 	}}
-	chromeOptions := bopts
-	chromeOptions.ProfileDir = ""
-	chromeOptions.UserAgent = ""
-	chromeOptions.Auth, chromeOptions.AuthBlocked = nil, nil
-	if chromeOptions.ExecPath == "" {
-		chromeOptions.ExecPath = chromeOptions.LoginBrowser
-	}
-	chromeOwner := &chromeTabs{opts: chromeOptions}
+	chromeOwner := &chromeTabs{opts: chromeTabOptions(bopts)}
 	defer chromeOwner.Close()
 	profileNotice := ""
 	if bopts.ProfileDir != "" && opts.engine.Name != "chrome" {

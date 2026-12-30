@@ -3,6 +3,8 @@ package cli
 import (
 	"errors"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -10,6 +12,19 @@ import (
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/ui"
 )
+
+// chromeTabOptions are the settings of the run without what belongs to its
+// engine: the profile, the user agent, sign-ins and the binary. -chrome names
+// the binary of the chosen engine; the bobo engine keeps it for sign-ins, so
+// there it is a browser, though it can be Firefox.
+func chromeTabOptions(o engine.Options) engine.Options {
+	o.ProfileDir, o.UserAgent, o.ExecPath = "", "", o.LoginBrowser
+	o.Auth, o.AuthBlocked = nil, nil
+	if strings.Contains(strings.ToLower(filepath.Base(o.ExecPath)), "firefox") {
+		o.ExecPath = ""
+	}
+	return o
+}
 
 // chromeTabs owns one disposable Chrome process for interactive handoffs.
 // Each tab gets a fresh browser context, so no source-engine state is copied.
