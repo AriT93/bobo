@@ -267,15 +267,11 @@ func (n *node) AttachShadow(i api.ShadowRootInit) (api.ShadowRoot, error) {
 		return nil, ex(err)
 	}
 	s.Clonable, s.Serializable, s.DelegatesFocus = i.Clonable, i.Serializable, i.DelegatesFocus
-	reg, set, err := registryOption(nodeRegistry(n.w, n.n), i.CustomElementRegistry)
+	reg, _, err := registryOption(nodeRegistry(n.w, n.n), i.CustomElementRegistry)
 	if err != nil {
 		return nil, err
 	}
-	if set {
-		setNodeRegistry(n.w, s, reg)
-	} else {
-		setNodeRegistry(n.w, s, reg)
-	}
+	setNodeRegistry(n.w, s, reg)
 	s.ManualSlots = i.SlotAssignment == api.SlotAssignmentModeManual
 	if n.ce != nil && n.ce.def != nil {
 		s.InternalsAvailable = true

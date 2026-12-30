@@ -139,6 +139,9 @@ func (r *registry) Define(name string, ctor api.CustomElementConstructor, o api.
 	}
 	d := &definition{name: name, local: name, ctor: ctor, ref: ref, calls: map[string]*js.Ref{}, observed: map[string]bool{}, registry: r}
 	if o.Extends.Set {
+		if r.scoped {
+			return notSupported("a scoped registry cannot extend a built-in element")
+		}
 		if validCustomName(o.Extends.Value) {
 			return notSupported("extending a custom element")
 		}
@@ -707,12 +710,8 @@ func (w *Window) refreshFormAttributeOwners() {
 }
 
 // newElement finishes createElement: it runs the constructor of a custom
-// element.
-func (w *Window) newElement(e *dom.Node, options any) (api.Element, error) {
-	return w.newElementWithRegistry(e, options, w.registry)
-}
-
-func (w *Window) newElementWithRegistry(e *dom.Node, options any, registry *registry) (api.Element, error) {
+// element from the registry.
+func (w *Window) newElement(e *dom.Node, options any, registry *registry) (api.Element, error) {
 	is, _ := isOption(options)
 	if e.Is(atom.Script) {
 		w.obj(e).(*node).forceAsync = true

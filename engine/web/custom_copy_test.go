@@ -223,3 +223,15 @@ func TestCustomElementsInParsedFragments(t *testing.T) {
 		let t=document.createElement("template"); t.innerHTML=html; made.push(t.content.firstChild);
 		made.map(x => x instanceof X).join()`, "true,true,true,true,false")
 }
+
+// Only the registry of a window has customized built-in elements.
+func TestScopedRegistryRefusesExtends(t *testing.T) {
+	p := open(t, nil, ``, options_{}).settle()
+	defer p.close()
+	if got := p.eval(`
+const r = new CustomElementRegistry(); let name = "no error";
+try { r.define("x-p", class extends HTMLParagraphElement {}, {extends: "p"}) } catch (e) { name = e.name }
+name + "|" + (r.get("x-p") === undefined)`); got != "NotSupportedError|true" {
+		t.Fatalf("extends in a scoped registry: %s", got)
+	}
+}

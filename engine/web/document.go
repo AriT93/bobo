@@ -376,7 +376,7 @@ func (d *document) CreateElement(name string, options any) (api.Element, error) 
 	if set {
 		setNodeRegistry(d.w, n, reg)
 	}
-	return d.w.newElementWithRegistry(n, options, reg)
+	return d.w.newElement(n, options, reg)
 }
 func (d *document) CreateElementNS(ns *string, name string, options any) (api.Element, error) {
 	n, err := d.n.CreateElementNS(str(ns), name)
@@ -394,7 +394,7 @@ func (d *document) CreateElementNS(ns *string, name string, options any) (api.El
 	if set {
 		setNodeRegistry(d.w, n, reg)
 	}
-	return d.w.newElementWithRegistry(n, options, reg)
+	return d.w.newElement(n, options, reg)
 }
 func (d *document) CreateDocumentFragment() (api.DocumentFragment, error) {
 	return as[api.DocumentFragment](d.n.CreateDocumentFragment()), nil
