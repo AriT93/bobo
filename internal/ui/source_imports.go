@@ -109,8 +109,7 @@ func (m *Model) followSourceImport(link render.Link) tea.Cmd {
 	}
 	lang, source, mgr, seq, from, tabID := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url, m.currentTabID()
 	linkN := link.N
-	m.setStatus("resolving import…", false)
-	return func() tea.Msg {
+	return m.askServer(lang, path, "resolving import…", func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), definitionTimeout)
 		defer cancel()
 		// A server may know an exact target without a definition at the
@@ -133,7 +132,7 @@ func (m *Model) followSourceImport(link render.Link) tea.Cmd {
 		_ = spec
 		locs, err := mgr.Definition(ctx, lang, path, source, pos)
 		return sourceImportMsg{tabID: tabID, seq: seq, from: from, linkN: linkN, locs: locs, err: err}
-	}
+	})
 }
 
 func (m *Model) showSourceImport(msg sourceImportMsg) tea.Cmd {

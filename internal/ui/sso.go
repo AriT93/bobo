@@ -441,6 +441,11 @@ func (m Model) updateConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		cmd := m.sendNotion()
 		return m, cmd
 	}
+	if m.serverAsk != nil {
+		m.inputKind = inputNone
+		m.input.Blur()
+		return m, tea.Batch(m.answerServer(msg.String() == "y"), m.nextPrompt())
+	}
 	if m.handoffTarget != "" {
 		target := m.handoffTarget
 		how := m.handoffHow
