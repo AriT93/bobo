@@ -85,13 +85,17 @@ func (l *layouter) verticalStartMargin(b *box, cbH float64) margins {
 	return m
 }
 
-// layoutVerticalBlock sizes a block whose parent has the same vertical writing
-// mode. Width is its block size; height is its inline size.
+// layoutVerticalBlock sizes a vertical block. Width is its block size; height
+// is its inline size, including when its parent has a horizontal writing mode.
 func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 	root := formattingRoot(b)
+	edgeBase := in.cbH
+	if b.parent != nil && b.parent.s.writingMode == horizontalTB {
+		edgeBase = in.cbW
+	}
 	if r := b.result(in, root, measure); r != nil {
 		b.w, b.h, b.firstBase, b.lastBase, b.hasBase, b.bot = r.w, r.h, r.first, r.last, r.hasBase, r.bot
-		l.edges(b, in.cbH)
+		l.edges(b, edgeBase)
 		l.relative(b, in.cbW, in.cbH)
 		return
 	}
@@ -101,7 +105,7 @@ func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 	if l.depth > 2*MaxDepth {
 		return
 	}
-	l.edges(b, in.cbH)
+	l.edges(b, edgeBase)
 	b.isDone, b.hasBase = false, false
 	_, end := b.s.blockSides()
 	b.bot = margin(b.margin[end])
@@ -109,8 +113,16 @@ func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 	pbw := b.border.horizontal() + b.padding.horizontal()
 	h := in.h
 	if h < 0 {
-		if v, ok := sized(b.s.height, in.cbH, pbh, b.s.borderBox); ok {
+		if in.auto {
+			h = l.verticalMaxInline(b) + pbh
+		} else if v, ok := sized(b.s.height, in.cbH, pbh, b.s.borderBox); ok {
 			h = v
+		} else if b.parent != nil && b.parent.s.writingMode == horizontalTB && in.cbH >= 0 && b.parent.s.height.kind != lAuto {
+			h = max(in.cbH-b.margin.vertical(), pbh)
+		} else if b.parent != nil && b.parent.s.writingMode == horizontalTB {
+			// An indefinite containing block height supplies only a limit on
+			// the orthogonal inline size, not a stretch size.
+			h = min(l.verticalMaxInline(b)+pbh, l.v.opts.Height)
 		} else {
 			h = max(in.cbH-b.margin.vertical(), pbh)
 		}
@@ -121,6 +133,12 @@ func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 	if w < 0 {
 		if v, ok := sized(b.s.width, in.cbW, pbw, b.s.borderBox); ok {
 			w = v
+		} else if b.s.width.kind == lMinContent || b.s.width.kind == lMaxContent {
+			lo, hi := l.intrinsic(b)
+			w = lo + pbw
+			if b.s.width.kind == lMaxContent {
+				w = hi + pbw
+			}
 		} else if b.s.width.kind == lStretch && in.cbW >= 0 {
 			w = max(in.cbW-b.margin.horizontal(), pbw)
 		}
@@ -134,6 +152,9 @@ func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 		content = l.inline(b, max(b.h-pbh, 0), cw, newFloats(), 0, 0, measure, true)
 	} else {
 		content = l.verticalBlockFlow(b, cw, max(b.h-pbh, 0), measure)
+	}
+	if b.s.sizeContained {
+		content = l.containedSize(b, "contain-intrinsic-width")
 	}
 	if w < 0 {
 		w = content + pbw
@@ -199,10 +220,16 @@ func (l *layouter) verticalBlockFlow(b *box, cw, ch float64, measure bool) float
 			x += both.value()
 		}
 		childIn := input{cw, ch, none, none, false}
-		if c.kind != kBlock || c.s.float != noFloat || c.s.writingMode != b.s.writingMode {
+		if c.s.writingMode == horizontalTB && c.kind != kReplaced {
+			// Its inline axis is horizontal, and the parent's block width
+			// may be indefinite. Fit the content inside the viewport limit.
+			l.edges(c, ch)
+			w := l.borderWidth(c, l.v.opts.Width, ch, l.v.opts.Width, true)
+			childIn = input{cw, ch, w, none, false}
+		} else if c.kind != kBlock || c.s.float != noFloat || c.s.writingMode != b.s.writingMode {
 			// Until these paths use logical axes, give the horizontal code a
 			// definite physical width so it can preserve the child's rectangle.
-			childIn = input{ch, ch, none, none, false}
+			childIn = input{cw, ch, none, none, false}
 		}
 		l.layout(c, childIn, fc, 0, 0, measure)
 		c.bot = margin(c.margin[end])
@@ -225,6 +252,31 @@ func (l *layouter) verticalBlockFlow(b *box, cw, ch float64, measure bool) float
 		}
 	}
 	return clamp(max(pos, 0))
+}
+
+// verticalMaxInline is the unconstrained inline size of a vertical block
+// container. It is needed when its containing block has no definite height.
+func (l *layouter) verticalMaxInline(b *box) float64 {
+	if b.s.sizeContained {
+		return l.containedSize(b, "contain-intrinsic-height")
+	}
+	if b.ifc {
+		_, hi := l.inlineIntrinsic(b)
+		return hi
+	}
+	hi := 0.0
+	for _, c := range b.kids {
+		if !c.inFlow() {
+			continue
+		}
+		margin, border, padding := c.s.edges(0)
+		h, ok := sized(c.s.height, none, border.vertical()+padding.vertical(), c.s.borderBox)
+		if !ok && c.kind == kBlock {
+			h = l.verticalMaxInline(c) + border.vertical() + padding.vertical()
+		}
+		hi = max(hi, h+margin.vertical())
+	}
+	return hi
 }
 
 func (l *layouter) placeVerticalChildren(b *box) {

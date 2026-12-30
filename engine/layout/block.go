@@ -100,7 +100,8 @@ func formattingRoot(b *box) bool {
 	}
 	p := b.parent
 	return p == nil || p.kind == kFlex || p.kind == kGrid || b.s.float != noFloat || b.s.outOfFlow() || b.s.inline && b.kind == kBlock ||
-		b.s.scrolls() || b.s.display == dFlowRoot || b.s.display == dGrid
+		b.s.scrolls() || b.s.display == dFlowRoot || b.s.display == dGrid ||
+		(b.s.writingMode == horizontalTB) != (p.s.writingMode == horizontalTB)
 }
 
 // edges resolves margins, borders and padding against the containing block
@@ -323,7 +324,8 @@ func (l *layouter) definiteHeight(b *box, cbH float64) (float64, bool) {
 // in it; a formatting root makes its own. With measure set only the size of
 // the box is wanted.
 func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure bool) {
-	vertical := b.kind == kBlock && b.s.float == noFloat && !b.s.outOfFlow() && b.s.writingMode != horizontalTB && (b.parent == nil || b.parent.verticalFlow && b.parent.s.writingMode == b.s.writingMode)
+	vertical := b.kind == kBlock && b.s.writingMode != horizontalTB &&
+		(b.parent == nil || b.parent.kind == kBlock || b.parent.s.writingMode == horizontalTB)
 	if b.verticalFlow != vertical && (b.isDone || len(b.results) != 0) {
 		b.reset()
 	}
@@ -660,11 +662,22 @@ func (l *layouter) blockFlow(b *box, cw, ch float64, fc *floats, ox, oy float64,
 			}
 		}
 		room := max(hi-lo, 0)
-		w := l.borderWidth(c, cw, ch, room, false)
-		mx := horizontalMargin(c, w, room)
-		keep := c.margin
-		l.layout(c, input{cw, ch, w, none, false}, fc, ox+lo+mx+c.border[left]+c.padding[left], oy+pos+c.border[top]+c.padding[top], measure)
-		c.margin = keep
+		orthogonal := c.kind == kBlock && c.s.writingMode != horizontalTB
+		w := float64(none)
+		if !orthogonal {
+			w = l.borderWidth(c, cw, ch, room, false)
+		}
+		mx := 0.0
+		if orthogonal {
+			l.layout(c, input{cw, ch, w, none, false}, fc, ox+lo+c.border[left]+c.padding[left], oy+pos+c.border[top]+c.padding[top], measure)
+			w = c.w
+			mx = horizontalMargin(c, w, room)
+		} else {
+			mx = horizontalMargin(c, w, room)
+			keep := c.margin
+			l.layout(c, input{cw, ch, w, none, false}, fc, ox+lo+mx+c.border[left]+c.padding[left], oy+pos+c.border[top]+c.padding[top], measure)
+			c.margin = keep
+		}
 		c.x, c.y = x0+lo+mx, y0+pos
 		if !cleared && c.h == 0 && l.empty(c) {
 			m.merge(above)

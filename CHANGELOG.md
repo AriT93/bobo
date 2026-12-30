@@ -9,7 +9,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Lay out text and blocks in vertical and sideways writing modes, except vertical blocks inside horizontal ones and flex, grid and table layout (#230)
+- Lay out text and blocks in vertical and sideways writing modes; flex, grid and table contents retain horizontal fallback (#230)
+- Lay out orthogonal blocks, floats, inline blocks, flex and grid items, and positioned boxes in horizontal flows (#230)
 - Support scoped custom element registries, also in declarative shadow roots (#230)
 - Open the current page in an isolated Chrome tab with `, p c` (#231)
 - Support `ElementInternals` and form-associated custom elements (#230)
