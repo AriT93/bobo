@@ -286,8 +286,19 @@ func (l *layouter) flex(b *box, cw, ch float64, measure bool) float64 {
 			var w, h, forced float64 = 0, 0, none
 			if row {
 				w, h = f.target, f.cross
-				if f.align == "stretch" && isAuto(c.s.height) && !f.autoCB && !f.autoCA {
-					h = limitHeight(c, max(line.cross-f.cb-f.ca, 0), ch)
+				if f.align == "stretch" && (isAuto(c.s.height) || c.s.height.kind == lStretch || c.s.minH.kind == lStretch || c.s.maxH.kind == lStretch) && !f.autoCB && !f.autoCA {
+					pb := c.padding.vertical() + c.border.vertical()
+					stretched := max(line.cross-f.cb-f.ca, pb)
+					if isAuto(c.s.height) || c.s.height.kind == lStretch {
+						h = stretched
+					}
+					if c.s.minH.kind == lStretch {
+						h = max(h, stretched)
+					}
+					if c.s.maxH.kind == lStretch {
+						h = min(h, stretched)
+					}
+					h = limitHeight(c, h, ch)
 					forced = h
 				}
 			} else {
