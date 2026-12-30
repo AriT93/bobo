@@ -70,6 +70,8 @@ type place struct {
 	ax, ay float64
 	// frags are the line pieces of inline and text boxes, placed as x and y.
 	frags []Rect
+	// textRuns retain the placed, transformed text only for display-list use.
+	textRuns []textRun
 	// port is nil for a box that is not placed.
 	port *port
 }

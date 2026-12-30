@@ -76,6 +76,14 @@ func (l *layouter) verticalInlineFinish(b *box) {
 			for j := range c.frags {
 				c.frags[j] = physical(c.frags[j])
 			}
+			for j := range c.textRuns {
+				r := &c.textRuns[j]
+				r.baseline -= r.rect.Y // distance from the logical block start
+				r.rect = physical(r.rect)
+				r.vertical = true
+				r.reverse = inlineStart == bottom
+				r.right = blockStart == right
+			}
 		case iAtomic, iFloat:
 			r := physical(Rect{c.x, c.y, c.h, c.w})
 			c.x, c.y = r.X, r.Y
