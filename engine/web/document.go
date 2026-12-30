@@ -359,14 +359,42 @@ func (d *document) CreateElement(name string, options any) (api.Element, error) 
 	if err != nil {
 		return nil, ex(err)
 	}
-	return d.w.newElement(n, options)
+	reg := d.w.registry
+	if o, ok := options.(api.ElementCreationOptions); ok && o.CustomElementRegistry.Set {
+		if o.CustomElementRegistry.Value != nil {
+			var valid bool
+			reg, valid = o.CustomElementRegistry.Value.(*registry)
+			if !valid {
+				return nil, idl.TypeErrorf("customElementRegistry is not a registry for this window")
+			}
+		} else {
+			reg = nil
+		}
+		obj := d.w.obj(n).(based).base()
+		obj.registry, obj.registrySet = reg, true
+	}
+	return d.w.newElementWithRegistry(n, options, reg)
 }
 func (d *document) CreateElementNS(ns *string, name string, options any) (api.Element, error) {
 	n, err := d.n.CreateElementNS(str(ns), name)
 	if err != nil {
 		return nil, ex(err)
 	}
-	return d.w.newElement(n, options)
+	reg := d.w.registry
+	if o, ok := options.(api.ElementCreationOptions); ok && o.CustomElementRegistry.Set {
+		if o.CustomElementRegistry.Value != nil {
+			var valid bool
+			reg, valid = o.CustomElementRegistry.Value.(*registry)
+			if !valid {
+				return nil, idl.TypeErrorf("customElementRegistry is not a registry for this window")
+			}
+		} else {
+			reg = nil
+		}
+		obj := d.w.obj(n).(based).base()
+		obj.registry, obj.registrySet = reg, true
+	}
+	return d.w.newElementWithRegistry(n, options, reg)
 }
 func (d *document) CreateDocumentFragment() (api.DocumentFragment, error) {
 	return as[api.DocumentFragment](d.n.CreateDocumentFragment()), nil

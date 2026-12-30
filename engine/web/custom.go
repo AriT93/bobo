@@ -71,7 +71,9 @@ func newRegistry(w *Window) *registry {
 type registries struct{ w *Window }
 
 func (r registries) New() (api.CustomElementRegistry, error) {
-	return nil, notSupported("a scoped registry")
+	registry := newRegistry(r.w)
+	r.w.registries = append(r.w.registries, registry)
+	return registry, nil
 }
 
 func (*registry) IDLName() string { return "CustomElementRegistry" }
@@ -207,7 +209,7 @@ func (r *registry) Define(name string, ctor api.CustomElementConstructor, o api.
 	doc := w.doc.n
 	dom.WalkShadows(doc, func(n *dom.Node) {
 		if n.Type == dom.ElementNode && n.NamespaceURI == dom.HTML && n.Data == d.local {
-			w.tryUpgrade(n)
+			r.tryUpgrade(n)
 		}
 	})
 	if p := r.wanted[name]; p != nil {
@@ -268,20 +270,93 @@ func (r *registry) WhenDefined(name string) (*idl.Promise[api.CustomElementConst
 func (r *registry) Upgrade(root api.Node) error {
 	dom.WalkShadows(domNode(root), func(n *dom.Node) {
 		if n.Type == dom.ElementNode {
-			r.w.tryUpgrade(n)
+			r.tryUpgrade(n)
 		}
 	})
 	return nil
 }
-func (r *registry) Initialize(api.Node) error { return nil }
+func (r *registry) Initialize(root api.Node) error {
+	dom.WalkShadows(domNode(root), func(n *dom.Node) {
+		if n.Type != dom.ElementNode {
+			return
+		}
+		b, ok := n.Wrapper.(based)
+		if ok && b.base().registrySet {
+			return
+		}
+		if !ok {
+			b = r.w.obj(n).(based)
+		}
+		b.base().registry, b.base().registrySet = r, true
+		if r != nil {
+			r.tryUpgrade(n)
+		}
+	})
+	return nil
+}
+
+func (r *registry) tryUpgrade(e *dom.Node) {
+	if r == nil || e.Document() != r.w.doc.n {
+		return
+	}
+	if effectiveRegistry(r.w, e) != r {
+		return
+	}
+	if !strings.Contains(e.Data, "-") && !e.HasAttributeNS("", "is") {
+		return
+	}
+	is := getAttr(e, "is")
+	if b, ok := e.Wrapper.(based); ok && b.base().ce != nil {
+		c := b.base().ce
+		if c.def != nil || c.failed {
+			return
+		}
+		if c.is != "" {
+			is = c.is
+		}
+	}
+	d := r.lookup(e, is)
+	if d == nil {
+		return
+	}
+	n := r.w.obj(e).(based).base()
+	if n.ce == nil {
+		n.ce = &elementState{is: is}
+	}
+	if len(n.ce.queue) > 0 {
+		return
+	}
+	r.w.react(n, func() error { r.w.upgrade(n, d); return nil })
+}
+
+func effectiveRegistry(w *Window, e *dom.Node) *registry {
+	for p := e; p != nil; p = p.Parent {
+		if b, ok := p.Wrapper.(based); ok && b.base().registrySet {
+			return b.base().registry
+		}
+		if p.Type == dom.ShadowRootNode {
+			break
+		}
+	}
+	return w.registry
+}
 
 // construct is the HTMLElement constructor that a custom element calls.
 func (w *Window) construct(call *js.Call, class string) (any, error) {
-	ref, err := w.rt.NewRef(w.registry, call.NewTarget())
-	if err != nil {
-		return nil, err
+	target := call.NewTarget()
+	var d *definition
+	for _, candidate := range append([]*registry{w.registry}, w.registries...) {
+		for _, def := range candidate.defs {
+			v, _ := def.ref.Value()
+			if w.rt.Same(v, target) {
+				d = def
+				break
+			}
+		}
+		if d != nil {
+			break
+		}
 	}
-	d := w.registry.ctors[ref]
 	if d == nil {
 		return nil, idl.TypeErrorf("Illegal constructor")
 	}
@@ -571,6 +646,10 @@ func (w *Window) refreshFormAttributeOwners() {
 // newElement finishes createElement: it runs the constructor of a custom
 // element.
 func (w *Window) newElement(e *dom.Node, options any) (api.Element, error) {
+	return w.newElementWithRegistry(e, options, w.registry)
+}
+
+func (w *Window) newElementWithRegistry(e *dom.Node, options any, registry *registry) (api.Element, error) {
 	is, _ := isOption(options)
 	if e.Is(atom.Script) {
 		w.obj(e).(*node).forceAsync = true
@@ -578,7 +657,10 @@ func (w *Window) newElement(e *dom.Node, options any) (api.Element, error) {
 	if is == "" && (e.NamespaceURI != dom.HTML || !strings.Contains(e.Data, "-")) {
 		return as[api.Element](e), nil
 	}
-	d := w.registry.lookup(e, is)
+	var d *definition
+	if registry != nil {
+		d = registry.lookup(e, is)
+	}
 	if is != "" {
 		w.obj(e).(based).base().ce = &elementState{is: is}
 	}
@@ -586,7 +668,9 @@ func (w *Window) newElement(e *dom.Node, options any) (api.Element, error) {
 		return as[api.Element](e), nil
 	}
 	if d.local != d.name {
-		w.upgrade(w.obj(e).(based).base(), d)
+		obj := w.obj(e).(based).base()
+		obj.registry, obj.registrySet = registry, true
+		w.upgrade(obj, d)
 		return as[api.Element](e), nil
 	}
 	n, err := w.constructElement(d)
@@ -606,6 +690,7 @@ func (w *Window) newElement(e *dom.Node, options any) (api.Element, error) {
 		return as[api.Element](e), nil
 	}
 	n.n.Prefix = e.Prefix
+	n.registry, n.registrySet = registry, true
 	return n.n.Wrapper.(api.Element), nil
 }
 
@@ -632,36 +717,21 @@ func (w *Window) constructElement(d *definition) (n *node, err error) {
 
 // tryUpgrade queues the upgrade of an element that has a definition by now.
 func (w *Window) tryUpgrade(e *dom.Node) {
-	// Elements of a document without a window stay as they are, like those in
-	// a template.
-	if e.Document() != w.doc.n {
+	if b, ok := e.Wrapper.(based); ok && b.base().registrySet {
+		if b.base().registry != nil {
+			b.base().registry.tryUpgrade(e)
+		}
 		return
 	}
-	if !strings.Contains(e.Data, "-") && !e.HasAttributeNS("", "is") {
-		if b, ok := e.Wrapper.(based); !ok || b.base().ce == nil {
+	for p := e.Parent; p != nil; p = p.Parent {
+		if b, ok := p.Wrapper.(based); ok && b.base().registrySet {
+			if b.base().registry != nil {
+				b.base().registry.tryUpgrade(e)
+			}
 			return
 		}
 	}
-	is := getAttr(e, "is")
-	if b, ok := e.Wrapper.(based); ok && b.base().ce != nil {
-		if c := b.base().ce; c.def != nil || c.failed {
-			return
-		} else if c.is != "" {
-			is = c.is
-		}
-	}
-	d := w.registry.lookup(e, is)
-	if d == nil {
-		return
-	}
-	n := w.obj(e).(based).base()
-	if n.ce == nil {
-		n.ce = &elementState{is: is}
-	}
-	if len(n.ce.queue) > 0 {
-		return
-	}
-	w.react(n, func() error { w.upgrade(n, d); return nil })
+	w.registry.tryUpgrade(e)
 }
 
 // upgrade runs the constructor on an element that exists.
@@ -818,7 +888,7 @@ func (w *Window) parserElement(n *dom.Node, create func()) {
 			target = owner
 		}
 	}
-	if target.registry.lookup(n, getAttr(n, "is")) == nil {
+	if effectiveRegistry(target, n) == nil || effectiveRegistry(target, n).lookup(n, getAttr(n, "is")) == nil {
 		create()
 		return
 	}

@@ -21,6 +21,8 @@ type node struct {
 	css          *style
 	form         *control      // state of a form control or a dialog
 	ce           *elementState // of a custom element
+	registry     *registry
+	registrySet  bool
 	adopted      []*styleSheet // of a document or shadow root
 	sheet        *styleSheet   // of a style or link element
 	loading      *sheetLoad    // that is not done

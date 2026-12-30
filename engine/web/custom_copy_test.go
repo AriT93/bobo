@@ -22,3 +22,42 @@ func TestCustomElementCopies(t *testing.T) {
 		}
 	}
 }
+
+func TestScopedCustomElementRegistry(t *testing.T) {
+	p := open(t, nil, `<div id=h></div>`, options_{}).settle()
+	defer p.close()
+	if got := p.eval(`
+const r = new CustomElementRegistry(); let made = 0;
+r.define("x-scoped", class extends HTMLElement { constructor() { super(); made++ } });
+const e = document.createElement("x-scoped", {customElementRegistry:r});
+const h = document.querySelector("#h"), s = h.attachShadow({mode:"open", customElementRegistry:r});
+s.innerHTML = "<x-scoped></x-scoped>";
+String([e.customElementRegistry === r, s.customElementRegistry === r, s.firstChild.customElementRegistry === r, made].join("|"))`); got != "true|true|true|2" {
+		t.Fatalf("scoped registry: %s", got)
+	}
+}
+
+func TestCustomElementRegistryInitialize(t *testing.T) {
+	p := open(t, nil, `<div id=root><x-init></x-init></div>`, options_{}).settle()
+	defer p.close()
+	if got := p.eval(`
+const r = new CustomElementRegistry(), root = document.querySelector("#root"), x = root.firstChild;
+r.initialize(root); let made = 0;
+r.define("x-init", class extends HTMLElement { constructor() { super(); made++ } });
+String([x.customElementRegistry === r, made].join("|"))`); got != "true|1" {
+		t.Fatalf("initialize registry: %s", got)
+	}
+}
+
+func TestNullCustomElementRegistry(t *testing.T) {
+	p := open(t, nil, `<div id=h></div>`, options_{}).settle()
+	defer p.close()
+	if got := p.eval(`
+let made = 0; customElements.define("x-null", class extends HTMLElement { constructor() { super(); made++ } });
+const e = document.createElement("x-null", {customElementRegistry:null});
+const s = document.querySelector("#h").attachShadow({mode:"open", customElementRegistry:null});
+s.innerHTML = "<x-null></x-null>";
+String([e.customElementRegistry === null, s.customElementRegistry === null, s.firstChild.customElementRegistry === null, made].join("|"))`); got != "true|true|true|0" {
+		t.Fatalf("null registry: %s", got)
+	}
+}

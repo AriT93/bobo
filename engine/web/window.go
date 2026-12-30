@@ -22,14 +22,15 @@ import (
 // Window is the global object of a page.
 type Window struct {
 	target
-	page    *Page
-	rt      *js.Runtime
-	loop    *js.Loop
-	rl      *js.Realm
-	host    Host
-	workers map[uint32]*worker
-	scope   *workerScope
-	doc     *document
+	page       *Page
+	rt         *js.Runtime
+	loop       *js.Loop
+	rl         *js.Realm
+	host       Host
+	workers    map[uint32]*worker
+	scope      *workerScope
+	doc        *document
+	registries []*registry
 
 	start               time.Time
 	userActivationState struct {

@@ -267,6 +267,20 @@ func (n *node) AttachShadow(i api.ShadowRootInit) (api.ShadowRoot, error) {
 		return nil, ex(err)
 	}
 	s.Clonable, s.Serializable, s.DelegatesFocus = i.Clonable, i.Serializable, i.DelegatesFocus
+	root := n.w.obj(s).(based).base()
+	if i.CustomElementRegistry.Set {
+		var reg *registry
+		if i.CustomElementRegistry.Value != nil {
+			var ok bool
+			reg, ok = i.CustomElementRegistry.Value.(*registry)
+			if !ok {
+				return nil, idl.TypeErrorf("customElementRegistry is not a registry for this window")
+			}
+		}
+		root.registry, root.registrySet = reg, true
+	} else {
+		root.registry = n.customRegistry()
+	}
 	s.ManualSlots = i.SlotAssignment == api.SlotAssignmentModeManual
 	if n.ce != nil && n.ce.def != nil {
 		s.InternalsAvailable = true
@@ -522,6 +536,21 @@ func (m *attrMap) SupportsName(name string) bool {
 func (n *node) CustomElementRegistry() api.CustomElementRegistry {
 	if n.n.Document() != n.w.doc.n {
 		return nil
+	}
+	return n.customRegistry()
+}
+
+func (n *node) customRegistry() *registry {
+	for p := n.n; p != nil; p = p.Parent {
+		if b, ok := p.Wrapper.(based); ok && b.base().registrySet {
+			return b.base().registry
+		}
+		if p.Type == dom.ShadowRootNode {
+			if b, ok := p.Wrapper.(based); ok && b.base().registrySet {
+				return b.base().registry
+			}
+			break
+		}
 	}
 	return n.w.registry
 }
