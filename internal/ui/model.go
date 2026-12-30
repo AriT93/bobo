@@ -398,6 +398,7 @@ type Model struct {
 	prompt        *pendingPrompt  // the question being asked
 	handoffTarget string
 	handoffHow    handoffKind
+	serverAsk     *serverRequest
 }
 
 var (

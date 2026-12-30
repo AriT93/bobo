@@ -58,7 +58,11 @@ type Manager struct {
 	Servers map[string]Server
 	// Log receives server stderr; nil discards it.
 	Log io.Writer
+	// Trust keeps the repositories where servers may run. Without it an
+	// answer holds until bobo exits.
+	Trust *Trust
 
+	session Trust
 	mu      sync.Mutex
 	clients map[string]*Client
 	closed  bool
@@ -81,14 +85,32 @@ func (m *Manager) WorkspaceRoot(lang, path string) string {
 	return Root(path, s.Markers)
 }
 
-// client returns the running server for path, starting it if needed.
-func (m *Manager) client(ctx context.Context, lang, path string) (*Client, Server, error) {
+// installed returns the server for lang if its program is there.
+func (m *Manager) installed(lang string) (Server, error) {
 	s, ok := m.server(lang)
 	if !ok {
-		return nil, s, fmt.Errorf("%w for %s", ErrNoServer, lang)
+		return s, fmt.Errorf("%w for %s", ErrNoServer, lang)
 	}
 	if _, err := exec.LookPath(s.Command[0]); err != nil {
-		return nil, s, fmt.Errorf("%w for %s: %s is not installed", ErrNoServer, lang, s.Command[0])
+		return s, fmt.Errorf("%w for %s: %s is not installed", ErrNoServer, lang, s.Command[0])
+	}
+	return s, nil
+}
+
+// client returns the running server for path, starting it if needed. A
+// running server loads the project of each file it is shown, so the
+// repository must be trusted in both cases.
+func (m *Manager) client(ctx context.Context, lang, path string) (*Client, Server, error) {
+	s, err := m.installed(lang)
+	if err != nil {
+		return nil, s, err
+	}
+	dir, err := repository(path, s.Markers)
+	if err != nil {
+		return nil, s, err
+	}
+	if !m.trust().has(dir) {
+		return nil, s, ErrUntrusted
 	}
 	root := Root(path, s.Markers)
 	key := strings.Join(s.Command, "\x00")
@@ -130,7 +152,9 @@ func (m *Manager) Definition(ctx context.Context, lang, path, text string, pos P
 	if err := c.Open(uri, s.LanguageID, text); err != nil {
 		return nil, err
 	}
-	return c.Definition(ctx, uri, pos)
+	locs, err := c.Definition(ctx, uri, pos)
+	m.follow(s, locs)
+	return locs, err
 }
 
 // References asks the server for references to a symbol in path.
@@ -143,7 +167,9 @@ func (m *Manager) References(ctx context.Context, lang, path, text string, pos P
 	if err := c.Open(uri, s.LanguageID, text); err != nil {
 		return nil, err
 	}
-	return c.References(ctx, uri, pos)
+	locs, err := c.References(ctx, uri, pos)
+	m.follow(s, locs)
+	return locs, err
 }
 
 // DocumentLinks asks the server for links in path.
@@ -156,7 +182,13 @@ func (m *Manager) DocumentLinks(ctx context.Context, lang, path, text string) ([
 	if err := c.Open(uri, s.LanguageID, text); err != nil {
 		return nil, err
 	}
-	return c.DocumentLinks(ctx, uri)
+	links, err := c.DocumentLinks(ctx, uri)
+	locs := make([]Location, len(links))
+	for i, link := range links {
+		locs[i].URI = link.Target
+	}
+	m.follow(s, locs)
+	return links, err
 }
 
 // Close shuts down every server.
