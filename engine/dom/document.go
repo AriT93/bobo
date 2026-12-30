@@ -21,6 +21,9 @@ type Info struct {
 	// View gets the events of the document after it, except load.
 	View  Target
 	Hooks Hooks
+	// HasCustomElementRegistry avoids registry work in documents that do not use
+	// explicit custom element registries.
+	HasCustomElementRegistry bool
 
 	// Watchers hear of every change that counts for Version, at once and before
 	// any hook. They must not change the tree. One that returns false is dropped.

@@ -294,7 +294,7 @@ func (r *registry) Initialize(root api.Node) error {
 		if n.CustomRegistry != nil && n.CustomRegistry != dom.NullRegistry {
 			return notSupported("the document already has a registry")
 		}
-		n.CustomRegistry = r
+		n.SetCustomRegistry(r)
 		return nil
 	}
 	dom.WalkAll(n, func(n *dom.Node) {
@@ -348,11 +348,18 @@ func nodeRegistry(w *Window, n *dom.Node) *registry {
 	if n == nil {
 		return nil
 	}
-	if n.CustomRegistry != nil {
-		if n.CustomRegistry == dom.NullRegistry {
+	assigned := n.CustomRegistry
+	if assigned == dom.NullRegistry {
+		if n.Parent == nil {
 			return nil
 		}
-		r, _ := n.CustomRegistry.(*registry)
+		assigned = n.RegistryForParent()
+	}
+	if assigned != nil {
+		if assigned == dom.NullRegistry {
+			return nil
+		}
+		r, _ := assigned.(*registry)
 		return r
 	}
 	d := n.Document()
@@ -379,15 +386,15 @@ func setNodeRegistry(w *Window, n *dom.Node, r *registry) {
 	if n == nil {
 		return
 	}
-	// A global registry is represented by the owning document's default.
+	// The window registry is the document default, so ordinary page elements need no per-node registry state.
 	if r != nil && n.Document() == w.doc.n && r == w.registry {
-		n.CustomRegistry = nil
+		n.SetCustomRegistry(nil)
 		return
 	}
 	if r == nil {
-		n.CustomRegistry = dom.NullRegistry
+		n.SetCustomRegistry(dom.NullRegistry)
 	} else {
-		n.CustomRegistry = r
+		n.SetCustomRegistry(r)
 	}
 }
 

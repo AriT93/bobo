@@ -452,46 +452,7 @@ func (d *document) ImportNode(v api.Node, options any) (api.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Clone a node step 2 uses the import registry only for nodes with no
-	// registry. NullRegistry is the explicit null boundary from declarative
-	// markup and must survive an import option.
-	type cloneRegistry struct {
-		source, copy *dom.Node
-		fallback     *registry
-		keptNull     bool
-		shadow       bool
-	}
-	stack := []cloneRegistry{{source: n, copy: c, fallback: fallback}}
-	for len(stack) > 0 {
-		last := len(stack) - 1
-		item := stack[last]
-		stack = stack[:last]
-		source, copy, childFallback := item.source, item.copy, item.fallback
-		if source.Type == dom.ShadowRootNode && source.KeepCustomElementRegistryNull {
-			copy.CustomRegistry = dom.NullRegistry
-			childFallback = nil
-			item.keptNull = true
-		} else if source.CustomRegistry == dom.NullRegistry || nodeRegistry(d.w, source) == nil {
-			if childFallback != nil && !item.keptNull {
-				copy.CustomRegistry = childFallback
-			} else {
-				copy.CustomRegistry = dom.NullRegistry
-			}
-		} else if r := nodeRegistry(d.w, source); r != nil && !r.scoped && d.n != d.w.doc.n {
-			copy.CustomRegistry = dom.NullRegistry
-		}
-		srcChild, copyChild := source.FirstChild, copy.FirstChild
-		for srcChild != nil && copyChild != nil {
-			stack = append(stack, cloneRegistry{source: srcChild, copy: copyChild, fallback: childFallback, keptNull: item.keptNull})
-			srcChild, copyChild = srcChild.NextSibling, copyChild.NextSibling
-		}
-		if source.Shadow != nil && copy.Shadow != nil {
-			stack = append(stack, cloneRegistry{source: source.Shadow, copy: copy.Shadow, shadow: true})
-		}
-		if source.Content != nil && copy.Content != nil {
-			stack = append(stack, cloneRegistry{source: source.Content, copy: copy.Content, fallback: childFallback, keptNull: item.keptNull})
-		}
-	}
+	d.setImportNodeRegistries(n, c, fallback)
 	if c.OwnerDocument != d.n {
 		if err := d.n.AdoptNode(c); err != nil {
 			return nil, ex(err)
@@ -499,6 +460,48 @@ func (d *document) ImportNode(v api.Node, options any) (api.Node, error) {
 	}
 	d.w.upgradeCustomElements(c)
 	return as[api.Node](c), nil
+}
+
+func (d *document) setImportNodeRegistries(sourceRoot, cloneRoot *dom.Node, fallback *registry) {
+	// Clone a node step 2 uses the import registry only for nodes with no
+	// registry. NullRegistry is the explicit null boundary from declarative
+	// markup and must survive an import option.
+	type cloneRegistry struct {
+		source, clone *dom.Node
+		fallback      *registry
+		keptNull      bool
+	}
+	stack := []cloneRegistry{{source: sourceRoot, clone: cloneRoot, fallback: fallback}}
+	for len(stack) > 0 {
+		last := len(stack) - 1
+		item := stack[last]
+		stack = stack[:last]
+		source, clone, childFallback := item.source, item.clone, item.fallback
+		if source.Type == dom.ShadowRootNode && source.KeepCustomElementRegistryNull {
+			clone.SetCustomRegistry(dom.NullRegistry)
+			childFallback = nil
+			item.keptNull = true
+		} else if source.CustomRegistry == dom.NullRegistry || nodeRegistry(d.w, source) == nil {
+			if childFallback != nil && !item.keptNull {
+				clone.SetCustomRegistry(childFallback)
+			} else {
+				clone.SetCustomRegistry(dom.NullRegistry)
+			}
+		} else if r := nodeRegistry(d.w, source); r != nil && !r.scoped && d.n != d.w.doc.n {
+			clone.SetCustomRegistry(dom.NullRegistry)
+		}
+		srcChild, cloneChild := source.FirstChild, clone.FirstChild
+		for srcChild != nil && cloneChild != nil {
+			stack = append(stack, cloneRegistry{source: srcChild, clone: cloneChild, fallback: childFallback, keptNull: item.keptNull})
+			srcChild, cloneChild = srcChild.NextSibling, cloneChild.NextSibling
+		}
+		if source.Shadow != nil && clone.Shadow != nil {
+			stack = append(stack, cloneRegistry{source: source.Shadow, clone: clone.Shadow})
+		}
+		if source.Content != nil && clone.Content != nil {
+			stack = append(stack, cloneRegistry{source: source.Content, clone: clone.Content, fallback: childFallback, keptNull: item.keptNull})
+		}
+	}
 }
 func (d *document) AdoptNode(v api.Node) (api.Node, error) {
 	return v, ex(d.n.AdoptNode(domNode(v)))

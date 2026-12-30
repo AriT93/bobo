@@ -65,10 +65,26 @@ func TestNullCustomElementRegistry(t *testing.T) {
 	if got := p.eval(`
 let made = 0; customElements.define("x-null", class extends HTMLElement { constructor() { super(); made++ } });
 const e = document.createElement("x-null", {customElementRegistry:null});
+const parent = document.createElement("div", {customElementRegistry:null});
+parent.innerHTML = "<x-null></x-null>";
 const s = document.querySelector("#h").attachShadow({mode:"open", customElementRegistry:null});
 s.innerHTML = "<x-null></x-null>";
-String([e.customElementRegistry === null, s.customElementRegistry === null, s.firstChild.customElementRegistry === null, made].join("|"))`); got != "true|true|true|0" {
+String([e.customElementRegistry === null, parent.firstChild.customElementRegistry === null, s.customElementRegistry === null, s.firstChild.customElementRegistry === null, made].join("|"))`); got != "true|true|true|true|0" {
 		t.Fatalf("null registry: %s", got)
+	}
+}
+
+func TestInitializedDocumentRegistryIsDefaultForNewElements(t *testing.T) {
+	p := open(t, nil, ``, options_{}).settle()
+	defer p.close()
+	if got := p.eval(`
+const d = document.implementation.createHTMLDocument("");
+const registry = new CustomElementRegistry();
+registry.initialize(d);
+const element = d.createElement("x-new");
+element.innerHTML = "<x-new-child></x-new-child>";
+String([d.customElementRegistry === registry, element.customElementRegistry === registry, element.firstChild.customElementRegistry === registry].join("|"))`); got != "true|true|true" {
+		t.Fatalf("initialized document default registry: %s", got)
 	}
 }
 
@@ -76,7 +92,7 @@ func TestNullCustomElementRegistryAccessorIsNil(t *testing.T) {
 	p := open(t, nil, ``, options_{}).settle()
 	defer p.close()
 	d := p.w.obj(p.w.doc.n).(*document)
-	d.n.CustomRegistry = dom.NullRegistry
+	d.n.SetCustomRegistry(dom.NullRegistry)
 	if got := d.CustomElementRegistry(); got != nil {
 		t.Fatalf("null registry accessor returned a non-nil interface: %#v", got)
 	}
@@ -178,7 +194,7 @@ func TestInitializeVeryDeepTree(t *testing.T) {
 		}
 		last = child
 	}
-	dom.WalkAll(root, func(n *dom.Node) { n.CustomRegistry = dom.NullRegistry })
+	dom.WalkAll(root, func(n *dom.Node) { n.SetCustomRegistry(dom.NullRegistry) })
 	r := newRegistry(p.w, true)
 	if err := r.Initialize(p.w.obj(root).(api.Node)); err != nil {
 		t.Fatal(err)

@@ -127,6 +127,7 @@ type Node struct {
 	OwnerDocument, OwnerElement, Content, Shadow, Host         *Node
 	ShadowMode                                                 string
 	Clonable, Serializable, DelegatesFocus, InternalsAvailable bool
+	KeepCustomElementRegistryNull                              bool
 	Mode                                                       Mode
 	Line                                                       int32 // where the parser met the text of a script
 	Wrapper                                                    any
@@ -160,8 +161,26 @@ type Node struct {
 	FormOwner weak.Pointer[Node]
 	// CustomRegistry is the registry assigned by the DOM and HTML algorithms.
 	// Nil uses the document default; NullRegistry is an explicit null registry.
-	CustomRegistry                any
-	KeepCustomElementRegistryNull bool
+	CustomRegistry any
+}
+
+// SetCustomRegistry assigns the registry associated with n and marks its
+// document so insertions can skip registry work when the feature is unused.
+func (n *Node) SetCustomRegistry(registry any) {
+	n.CustomRegistry = registry
+	if registry == nil {
+		return
+	}
+	doc := n.Document()
+	if doc != nil && doc.Info != nil {
+		doc.Info.HasCustomElementRegistry = true
+	}
+}
+
+// RegistryForParent returns the effective registry assigned by insertion
+// under n's current parent, without changing the stored node state.
+func (n *Node) RegistryForParent() any {
+	return registryOfNodeBelowParent(n, n.Parent, n.Document(), false)
 }
 
 // HasCustomState reports whether the element has a custom state name.
@@ -561,7 +580,9 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 	}
 	for _, c := range nodes {
 		c.adopt(n.Document())
-		c.updateInsertedRegistries(n)
+		if c.Type == ElementNode && c.CustomRegistry == NullRegistry {
+			c.updateInsertedRegistries(n)
+		}
 		c.treeVersion++
 		c.Parent = n
 		c.PrevSibling = prev
@@ -596,40 +617,55 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 }
 
 func (n *Node) updateInsertedRegistries(parent *Node) {
-	type item struct {
-		n              *Node
-		parentRegistry any
+	if n == nil || parent == nil {
+		return
 	}
-	parentRegistry := any(nil)
-	if parent != nil {
-		parentRegistry = parent.CustomRegistry
+	doc := parent.Document()
+	if doc == nil || doc.Info == nil || !doc.Info.HasCustomElementRegistry {
+		return
+	}
+	if n.Type == ElementNode && n.CustomRegistry == NullRegistry {
+		// Insertion step: look up a null registry from the parent. Descendants
+		// resolve this same step lazily when their registry is requested.
+		n.SetCustomRegistry(registryOfNodeBelowParent(n, parent, doc, false))
+	}
+}
+
+// registryOfNodeBelowParent implements the custom element registry step of
+// insert and adopt for a node placed below parent.
+func registryOfNodeBelowParent(n, parent, doc *Node, adopting bool) any {
+	registry := n.CustomRegistry
+	if n.Type == ShadowRootNode {
+		if registry == NullRegistry && n.KeepCustomElementRegistryNull || registry != nil && registry != NullRegistry && registryScoped(registry) {
+			return registry
+		}
+		return effectiveGlobalRegistry(nil, doc)
+	}
+	if n.Type != ElementNode {
+		return registry
+	}
+	if registry != NullRegistry && registryScoped(registry) {
+		return registry
+	}
+	if !adopting && registry != NullRegistry {
+		return registry
+	}
+	if adopting && registry == NullRegistry && !n.KeepCustomElementRegistryNull && parent != nil && !(parent.Type == DocumentFragmentNode && parent.Parent == nil) {
 		if parent.Type == ShadowRootNode && parent.KeepCustomElementRegistryNull {
-			parentRegistry = NullRegistry
+			return NullRegistry
 		}
+		return effectiveGlobalRegistry(parent.CustomRegistry, doc)
 	}
-	stack := []item{{n: n, parentRegistry: parentRegistry}}
-	for len(stack) > 0 {
-		last := len(stack) - 1
-		current := stack[last]
-		stack = stack[:last]
-		v := current.n
-		if v.Type == ElementNode && v.CustomRegistry == NullRegistry {
-			v.CustomRegistry = effectiveGlobalRegistry(current.parentRegistry, v.Document())
-		}
-		childRegistry := v.CustomRegistry
-		if v.Type == ShadowRootNode && v.KeepCustomElementRegistryNull {
-			childRegistry = NullRegistry
-		}
-		for c := v.FirstChild; c != nil; c = c.NextSibling {
-			stack = append(stack, item{n: c, parentRegistry: childRegistry})
-		}
-		if v.Shadow != nil {
-			stack = append(stack, item{n: v.Shadow, parentRegistry: childRegistry})
-		}
-		if v.Content != nil {
-			stack = append(stack, item{n: v.Content, parentRegistry: childRegistry})
-		}
+	if adopting && registry != NullRegistry {
+		return effectiveGlobalRegistry(registry, doc)
 	}
+	if parent != nil {
+		if parent.CustomRegistry == NullRegistry || parent.Type == ShadowRootNode && parent.KeepCustomElementRegistryNull {
+			return NullRegistry
+		}
+		return effectiveGlobalRegistry(parent.CustomRegistry, doc)
+	}
+	return effectiveGlobalRegistry(nil, doc)
 }
 
 // added runs what follows an insertion.
@@ -713,6 +749,9 @@ func (n *Node) adopt(doc *Document) {
 		return
 	}
 	from := n.OwnerDocument
+	if from != nil && from.Info != nil && from.Info.HasCustomElementRegistry && doc != nil && doc.Info != nil {
+		doc.Info.HasCustomElementRegistry = true
+	}
 	type adoption struct {
 		n   *Node
 		doc *Document
@@ -723,21 +762,8 @@ func (n *Node) adopt(doc *Document) {
 		stack = stack[:len(stack)-1]
 		v, owner := item.n, item.doc
 		v.OwnerDocument = owner
-		if v.Type == ShadowRootNode {
-			if (v.CustomRegistry == NullRegistry && !v.KeepCustomElementRegistryNull) || (v.CustomRegistry != nil && v.CustomRegistry != NullRegistry && !registryScoped(v.CustomRegistry)) {
-				v.CustomRegistry = effectiveGlobalRegistry(nil, owner)
-			}
-		} else if v.Type == ElementNode && (v.CustomRegistry == NullRegistry || (v.CustomRegistry != nil && !registryScoped(v.CustomRegistry))) {
-			parent := v.Parent
-			registry := any(nil)
-			if v.CustomRegistry != nil && v.CustomRegistry != NullRegistry || parent == nil || parent.Type == DocumentFragmentNode && parent.Parent == nil {
-				registry = effectiveGlobalRegistry(nil, owner)
-			} else if parent.Type == ShadowRootNode && parent.KeepCustomElementRegistryNull {
-				registry = NullRegistry
-			} else {
-				registry = effectiveGlobalRegistry(parent.CustomRegistry, owner)
-			}
-			v.CustomRegistry = registry
+		if owner != nil && owner.Info != nil && owner.Info.HasCustomElementRegistry {
+			v.SetCustomRegistry(registryOfNodeBelowParent(v, v.Parent, owner, true))
 		}
 		if owner != nil && owner.Info != nil && owner.Info.Hooks.Adopted != nil && v.Type == ElementNode {
 			owner.Info.Hooks.Adopted(v, from)
@@ -774,7 +800,9 @@ func (n *Node) CloneNode(deep bool) (*Node, error) {
 		return nil, NotSupportedError
 	}
 	clone := func(v, owner *Node) *Node {
-		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, InternalsAvailable: v.InternalsAvailable, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner, CustomRegistry: v.CustomRegistry, KeepCustomElementRegistryNull: v.KeepCustomElementRegistryNull}
+		cloned := &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, InternalsAvailable: v.InternalsAvailable, KeepCustomElementRegistryNull: v.KeepCustomElementRegistryNull, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner}
+		cloned.SetCustomRegistry(v.CustomRegistry)
+		return cloned
 	}
 	root := clone(n, n.OwnerDocument)
 	if i := n.Info; i != nil {
@@ -882,7 +910,9 @@ func (n *Node) ReplaceAll(c *Node) error {
 	n.slotsBefore(added, false)
 	for _, v := range added {
 		v.adopt(n.Document())
-		v.updateInsertedRegistries(n)
+		if v.Type == ElementNode && v.CustomRegistry == NullRegistry {
+			v.updateInsertedRegistries(n)
+		}
 		v.treeVersion++
 		v.Parent, v.PrevSibling = n, n.LastChild
 		if n.LastChild == nil {
