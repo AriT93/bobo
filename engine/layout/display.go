@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/AriT93/bobo/engine/css/property"
+	"github.com/go-text/typesetting/font/opentype"
 )
 
 // DisplayKind identifies a command in a display list. Text reserves its place
@@ -17,14 +18,39 @@ const (
 	DisplayText
 	DisplayPushClip
 	DisplayPopClip
+	DisplayDecoration
 )
+
+// GlyphCommand is one outline operation in viewport coordinates. Font curves
+// keep their control points; the page renderer applies the surface limits.
+type GlyphCommand struct {
+	Op     opentype.SegmentOp
+	Points [6]float64
+}
+
+type DisplayGlyph struct {
+	ID       uint16
+	Commands []GlyphCommand
+	Missing  bool
+}
 
 // DisplayItem uses viewport coordinates and straight-alpha sRGB. A border is
 // one filled side rectangle. Clip commands delimit the items they affect.
 type DisplayItem struct {
-	Kind  DisplayKind
-	Rect  Rect
-	Color color.NRGBA
+	Kind     DisplayKind
+	Rect     Rect
+	Color    color.NRGBA
+	FontSize float64
+	Baseline float64
+	Glyphs   []DisplayGlyph
+}
+
+type textRun struct {
+	rect                     Rect
+	text                     string
+	level                    uint8
+	baseline                 float64
+	vertical, reverse, right bool
 }
 
 const maxDisplayItems = 1_000_000
@@ -102,13 +128,13 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 			if b == source {
 				bg = color.NRGBA{}
 			}
+			if b.kind == kText {
+				p.textItems(b, add)
+				continue
+			}
 			for i, r := range b.rects(nil) {
 				if bg.A != 0 && r.W > 0 && r.H > 0 {
 					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(r), Color: bg})
-				}
-				if b.kind == kText {
-					add(DisplayItem{Kind: DisplayText, Rect: b.port.m.rect(r)})
-					continue
 				}
 				if b.kind != kBreak {
 					for side, width := range b.border {

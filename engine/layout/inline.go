@@ -159,6 +159,7 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 			it.b.frags = it.b.frags[:0]
 		case iText:
 			it.b.frags = it.b.frags[:0]
+			it.b.textRuns = it.b.textRuns[:0]
 		case iBreak:
 			it.b.frags = it.b.frags[:0]
 		case iAtomic:
@@ -642,6 +643,9 @@ func (l *layouter) finishLine(lb *lineBuilder, items []item, line []placed, in l
 				f.Y, f.H = in.y, 0
 			}
 			add(x, x+w)
+			if it.kind == iText && it.text != "" && !in.phantom {
+				t.textRuns = append(t.textRuns, textRun{rect: f, text: it.text, level: it.level, baseline: baselineOf(spans[k])})
+			}
 			// Pieces of one text node on one line make one rectangle.
 			if n := len(t.frags); n > 0 && t.frags[n-1].Y == f.Y && math.Abs(t.frags[n-1].X+t.frags[n-1].W-f.X) < 0.01 {
 				t.frags[n-1].W += f.W
