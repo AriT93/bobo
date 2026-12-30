@@ -158,6 +158,9 @@ type Node struct {
 	Slotted     weak.Pointer[Node]
 	// FormOwner is the form that the parser found for a control.
 	FormOwner weak.Pointer[Node]
+	// CustomRegistry is the registry assigned by the DOM and HTML algorithms.
+	// Nil uses the document default; NullRegistry is an explicit null registry.
+	CustomRegistry any
 }
 
 // HasCustomState reports whether the element has a custom state name.
@@ -417,7 +420,21 @@ func (n *Node) MoveBefore(child, before *Node) error {
 		d.moving = true
 		defer func() { d.moving = false }()
 	}
-	return n.insert(child, before, false)
+	if err := n.insert(child, before, false); err != nil {
+		return err
+	}
+	if hook := n.hooks().TreeChanged; hook != nil {
+		hook(n, child, true)
+	}
+	return nil
+}
+
+// treeChanged is the TreeChanged hook, except during a move: it is one change,
+// and the callbacks of the move come first.
+func (n *Node) treeChanged(c *Node, added bool) {
+	if hook := n.hooks().TreeChanged; hook != nil && !n.Document().moving {
+		hook(n, c, added)
+	}
 }
 
 // shadowRoot is the root past all shadow roots.
@@ -542,6 +559,13 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 		}
 	}
 	for _, c := range nodes {
+		if c.Type == ElementNode && c.CustomRegistry == NullRegistry && n.CustomRegistry == nil {
+			if h := n.hooks().RegistryDefault; h != nil {
+				if registry, ok := h(); ok {
+					DefaultNullRegistry(c, registry)
+				}
+			}
+		}
 		c.adopt(n.Document())
 		c.treeVersion++
 		c.Parent = n
@@ -570,6 +594,9 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 	}
 	n.queue(record)
 	n.added(nodes)
+	for _, c := range nodes {
+		n.treeChanged(c, true)
+	}
 	return nil
 }
 
@@ -630,6 +657,7 @@ func (n *Node) unlink(c *Node) {
 	c.PrevSibling = nil
 	n.invalidate(Change{Kind: Removed, Child: c, Next: next})
 	connect(n, []*Node{c}, false)
+	n.treeChanged(c, false)
 	if childrenRemoved != nil {
 		childrenRemoved()
 	}
@@ -698,7 +726,7 @@ func (n *Node) CloneNode(deep bool) (*Node, error) {
 		return nil, NotSupportedError
 	}
 	clone := func(v, owner *Node) *Node {
-		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, InternalsAvailable: v.InternalsAvailable, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner}
+		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, InternalsAvailable: v.InternalsAvailable, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner, CustomRegistry: v.CustomRegistry}
 	}
 	root := clone(n, n.OwnerDocument)
 	if i := n.Info; i != nil {
@@ -805,6 +833,16 @@ func (n *Node) ReplaceAll(c *Node) error {
 	}
 	n.slotsBefore(added, false)
 	for _, v := range added {
+		if v.Type == ElementNode && v.CustomRegistry == NullRegistry && n.CustomRegistry == nil {
+			if h := n.hooks().RegistryDefault; h != nil {
+				if registry, ok := h(); ok {
+					DefaultNullRegistry(v, registry)
+				}
+			}
+		}
+		if v.Type == ElementNode && v.CustomRegistry == nil && n.CustomRegistry != nil {
+			v.CustomRegistry = n.CustomRegistry
+		}
 		v.adopt(n.Document())
 		v.treeVersion++
 		v.Parent, v.PrevSibling = n, n.LastChild

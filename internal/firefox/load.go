@@ -110,6 +110,12 @@ func (t *tab) load(ctx context.Context, address string, timeout, settle time.Dur
 			t.host.mu.Unlock()
 		}
 		err = a.waitLoad(run)
+	} else if retargeted(err) {
+		// The events of the response may still be on their way.
+		wait, cancel := context.WithTimeout(run, time.Second)
+		_ = a.waitLoad(wait)
+		cancel()
+		err = errDownload
 	}
 	if ctx.Err() != nil || run.Err() != nil {
 		a.stop()
@@ -274,4 +280,11 @@ func (t *tab) capture(ctx context.Context, start time.Time, settled, client, ser
 		return &p, nil
 	}
 	return t.convert(ctx, &p)
+}
+
+// retargeted reports whether Firefox answered a navigation with the error of a
+// response that became a download. Usually it sends an event instead.
+func retargeted(err error) bool {
+	var e *bidi.Error
+	return errors.As(err, &e) && strings.Contains(e.Message, "NS_BINDING_RETARGETED")
 }

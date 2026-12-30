@@ -188,7 +188,7 @@ func skipPage(file string) bool {
 
 func customElementsFileUsesFrames(src []byte) bool {
 	text := string(src)
-	return frameUse.Match(src) || strings.Contains(text, "test_with_window(") ||
+	return frameUse.Match(src) || strings.Contains(text, "targetted-form.js") || strings.Contains(text, "test_with_window(") ||
 		strings.Contains(text, "create_window_in_test(") || strings.Contains(text, "create_window_in_test_async(") ||
 		strings.Contains(text, "document_types(")
 }

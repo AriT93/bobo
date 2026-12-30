@@ -789,7 +789,6 @@ html/semantics/scripting-1/the-template-element/template-for/template-for-case-s
 html/semantics/scripting-1/the-template-element/template-for/template-for-case-sensitive.html: marker/end/start PI targets, attributes and their values are case-sensitive
 html/semantics/scripting-1/the-template-element/template-for/template-for-complexity.html: Document-level <template for> lookup across a large DOM should not be O(n^2)
 html/semantics/scripting-1/the-template-element/template-for/template-for-complexity.html: Fragment <template for> lookup via setHTMLUnsafe across a large DOM should not be O(n^2)
-html/semantics/scripting-1/the-template-element/template-for/template-for-complexity.html: Unmatched fragment <template for> lookup with no markers across a large DOM should not be O(n^2)
 html/semantics/scripting-1/the-template-element/template-for/template-for-cross-document-dynamic-markup-insertion.html: Moving scope to a third document during the removal loop keeps guarding scope's original node document
 html/semantics/scripting-1/the-template-element/template-for/template-for-cross-document-dynamic-markup-insertion.html: document.close() on scope's node document throws InvalidStateError in pagehide when patch target moved to another document
 html/semantics/scripting-1/the-template-element/template-for/template-for-cross-document-dynamic-markup-insertion.html: document.close() throws InvalidStateError on both parser and target Documents in attributeChangedCallback inside cross-document <template for>
@@ -1341,7 +1340,6 @@ html/semantics/scripting-1/the-template-element/template-for/template-for-shadow
 html/semantics/scripting-1/the-template-element/template-for/template-for-shadowrootmode-not-attached.html: innerHTML (declarative shadow roots disallowed): patches
 html/semantics/scripting-1/the-template-element/template-for/template-for-shadowrootmode-not-attached.html: setHTMLUnsafe with a host replaced with its children: patches
 html/semantics/scripting-1/the-template-element/template-for/template-for-shadowrootmode-not-attached.html: setHTMLUnsafe with a host that can't have a shadow root: patches
-html/semantics/scripting-1/the-template-element/template-for/template-for-shadowrootmode-not-attached.html: setHTMLUnsafe with a shadow root attached: control, shadowrootmode wins
 html/semantics/scripting-1/the-template-element/template-for/template-for-shadowrootmode-not-attached.html: setHTMLUnsafe with the root as host: patches
 html/semantics/scripting-1/the-template-element/template-for/template-for-style-in-head.html: HTML partial updates - patch updates style with plain text
 html/semantics/scripting-1/the-template-element/template-for/template-for-style.html: HTML partial updates - patch updates style with plain text

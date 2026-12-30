@@ -321,10 +321,16 @@ func (d *document) BgColor() string              { return d.bodyAttr("bgcolor") 
 func (d *document) SetBgColor(v string) error    { return d.setBodyAttr("bgcolor", v) }
 
 func (d *document) CustomElementRegistry() api.CustomElementRegistry {
-	if !d.inWindow() {
+	if d.n.CustomRegistry == dom.NullRegistry {
 		return nil
 	}
-	return d.w.registry
+	if r, ok := d.n.CustomRegistry.(*registry); ok && r != nil {
+		return r
+	}
+	if d.inWindow() {
+		return d.w.registry
+	}
+	return nil
 }
 func (d *document) ActiveElement() api.Element { return d.w.active(d.n) }
 func (d *document) HasFocus() (bool, error)    { return d.inWindow(), nil }
@@ -359,14 +365,36 @@ func (d *document) CreateElement(name string, options any) (api.Element, error) 
 	if err != nil {
 		return nil, ex(err)
 	}
-	return d.w.newElement(n, options)
+	option := idl.Optional[api.CustomElementRegistry]{}
+	if o, ok := options.(api.ElementCreationOptions); ok {
+		option = o.CustomElementRegistry
+	}
+	reg, set, err := registryOption(nodeRegistry(d.w, d.n), option)
+	if err != nil {
+		return nil, err
+	}
+	if set {
+		setNodeRegistry(d.w, n, reg)
+	}
+	return d.w.newElement(n, options, reg)
 }
 func (d *document) CreateElementNS(ns *string, name string, options any) (api.Element, error) {
 	n, err := d.n.CreateElementNS(str(ns), name)
 	if err != nil {
 		return nil, ex(err)
 	}
-	return d.w.newElement(n, options)
+	option := idl.Optional[api.CustomElementRegistry]{}
+	if o, ok := options.(api.ElementCreationOptions); ok {
+		option = o.CustomElementRegistry
+	}
+	reg, set, err := registryOption(nodeRegistry(d.w, d.n), option)
+	if err != nil {
+		return nil, err
+	}
+	if set {
+		setNodeRegistry(d.w, n, reg)
+	}
+	return d.w.newElement(n, options, reg)
 }
 func (d *document) CreateDocumentFragment() (api.DocumentFragment, error) {
 	return as[api.DocumentFragment](d.n.CreateDocumentFragment()), nil
@@ -398,8 +426,16 @@ func (d *document) CreateAttributeNS(ns *string, name string) (api.Attr, error) 
 }
 func (d *document) ImportNode(v api.Node, options any) (api.Node, error) {
 	deep, _ := options.(bool)
+	var fallback *registry
 	if o, ok := options.(api.ImportNodeOptions); ok {
 		deep = !o.SelfOnly
+		if o.CustomElementRegistry.Set {
+			var valid bool
+			fallback, valid = o.CustomElementRegistry.Value.(*registry)
+			if !valid {
+				return nil, idl.TypeErrorf("customElementRegistry is not a CustomElementRegistry")
+			}
+		}
 	}
 	n := domNode(v)
 	if n.Type == dom.DocumentNode || n.Type == dom.ShadowRootNode {
@@ -409,12 +445,33 @@ func (d *document) ImportNode(v api.Node, options any) (api.Node, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A global registry belongs to its window. Importing a node into a
+	// document with a scoped registry preserves the source node's null
+	// registry state instead of carrying that window's global registry over.
+	if target, ok := d.n.CustomRegistry.(*registry); ok && target.scoped {
+		dom.WalkAll(c, func(n *dom.Node) {
+			if n.CustomRegistry == nil {
+				n.CustomRegistry = dom.NullRegistry
+			} else if r, ok := n.CustomRegistry.(*registry); ok && !r.scoped {
+				n.CustomRegistry = dom.NullRegistry
+			} else if n.CustomRegistry == dom.NullRegistry {
+				n.CustomRegistry = target
+			}
+		})
+	}
 	if c.OwnerDocument != d.n {
 		if err := d.n.AdoptNode(c); err != nil {
 			return nil, ex(err)
 		}
 	}
-	d.w.upgradeCopy(c)
+	if fallback != nil {
+		dom.WalkAll(c, func(n *dom.Node) {
+			if nodeRegistry(d.w, n) == nil {
+				setNodeRegistry(d.w, n, fallback)
+			}
+		})
+	}
+	d.w.upgradeCustomElements(c)
 	return as[api.Node](c), nil
 }
 func (d *document) AdoptNode(v api.Node) (api.Node, error) {

@@ -161,10 +161,6 @@ html/semantics/forms/customizable-combobox/customizable-combobox-pointer-behavio
 html/semantics/forms/customizable-combobox/customizable-combobox-pointer-behavior.tentative.html: touch: activating an option in a combobox should set the text of the input element.
 html/semantics/forms/customizable-combobox/customizable-combobox-popover-exception.tentative.html: Datalist popover should not show when an exception is encountered when showing the popover.
 html/semantics/forms/customizable-combobox/datalist-popover.tentative.html: Focusing input should show datalist as a popover.
-html/semantics/forms/form-control-infrastructure/form-attribute-tree-mutations.html: A custom control's form attribute follows shadow-host connectivity and target-form insertion/removal
-html/semantics/forms/form-control-infrastructure/form-attribute-tree-mutations.html: Inserting and removing a non-form ID match updates form owners in a shadow tree
-html/semantics/forms/form-control-infrastructure/form-attribute-tree-mutations.html: Removing a form's ancestor from a shadow tree resets form owners in both resulting trees
-html/semantics/forms/form-control-infrastructure/form-attribute-tree-mutations.html: Removing a form's ancestor resets form owners in both resulting trees
 html/semantics/forms/form-control-infrastructure/form-removal-resets-form-owner.html: Moving a form elsewhere with appendChild() resets the form owner of controls it leaves behind
 html/semantics/forms/form-control-infrastructure/form-removal-resets-form-owner.html: Moving a form elsewhere with appendChild() resets the form owner to the control's nearest ancestor form
 html/semantics/forms/form-control-infrastructure/form-removal-resets-form-owner.html: Reinserting a removed form does not restore the association

@@ -82,6 +82,7 @@ func TestCustomElementsFrameOwnership(t *testing.T) {
 		src  string
 		want bool
 	}{
+		{"targeted form helper uses an iframe", `<script src="/html/semantics/forms/form-submission-0/resources/targetted-form.js"></script>`, true},
 		{"direct iframe", `const frame = document.createElement("iframe")`, true},
 		{"shared iframe helper", `test_with_window(() => {})`, true},
 		{"direct window helper", `create_window_in_test(t)`, true},

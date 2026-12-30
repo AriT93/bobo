@@ -1215,6 +1215,7 @@ WorkerGlobalScope includes WindowOrWorkerGlobalScope;
 
 partial interface Element {
   DOMString getHTML(optional GetHTMLOptions options = {});
+  [CEReactions] undefined setHTMLUnsafe(DOMString html);
   [CEReactions] attribute [LegacyNullToEmptyString] DOMString innerHTML;
   [CEReactions] attribute [LegacyNullToEmptyString] DOMString outerHTML;
   [CEReactions] undefined insertAdjacentHTML(DOMString position, DOMString string);
@@ -1222,6 +1223,7 @@ partial interface Element {
 
 partial interface ShadowRoot {
   DOMString getHTML(optional GetHTMLOptions options = {});
+  [CEReactions] undefined setHTMLUnsafe(DOMString html);
   [CEReactions] attribute [LegacyNullToEmptyString] DOMString innerHTML;
 };
 

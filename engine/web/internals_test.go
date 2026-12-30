@@ -1,6 +1,7 @@
 package web
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/AriT93/bobo/engine/dom"
@@ -49,6 +50,45 @@ func TestFormAssociatedInternals(t *testing.T) {
 		`try{x.i.setValidity({valueMissing:true},"Required",document.body)}catch(e){e.name}`, "NotFoundError",
 		`x.setAttribute("readonly",""); x.i.willValidate`, "false",
 		`f.reset(); document.querySelector("fieldset").disabled=true; log.join(",")`, "form:form,reset,disabled:true")
+}
+
+func TestFieldsetChangesRefreshFormAssociatedDisabledState(t *testing.T) {
+	check(t, options_{}, ``, `
+		let history=[];
+		class MyControl extends HTMLElement {
+			static formAssociated=true;
+			constructor(){super(); this.attachInternals()}
+			formDisabledCallback(disabled){history.push(disabled)}
+		};
+		customElements.define("x-control", MyControl);
+		let container=document.createElement("fieldset");
+		container.innerHTML="<fieldset><fieldset><x-control></x-control></fieldset></fieldset>";
+		let middle=container.firstChild, control=container.querySelector("x-control");
+		middle.disabled=true; middle.disabled=false; container.disabled=true; control.remove(); middle.append(control);
+		[history.join(","), control.matches(":disabled"), control instanceof MyControl].join("|")`, "true,false,true,false,true|true|true")
+}
+
+func TestMoveBeforeOfFormAssociatedElement(t *testing.T) {
+	check(t, options_{}, `<form id=a><fieldset id=x disabled><x-control id=c></x-control></fieldset></form><form id=b><fieldset id=y disabled></fieldset></form>`, `
+		let log=[];
+		customElements.define("x-control", class extends HTMLElement {
+			static formAssociated=true;
+			connectedMoveCallback(){log.push("move")}
+			formAssociatedCallback(f){log.push("form "+(f && f.id))}
+			formDisabledCallback(d){log.push("disabled "+d)}
+		});
+		log=[]; y.moveBefore(c, null); b.moveBefore(c, null); log.join()`, "move,form b,move,disabled false")
+}
+
+func TestInputTypeChangeDuringClickKeepsDefaultSubmitAction(t *testing.T) {
+	p := open(t, nil, `<form action="/submit"><input type="text" name="answer" value="v1"></form>`, options_{}).settle()
+	if got := p.eval(`let f=document.querySelector("form"), input=f.elements.answer; input.addEventListener("click",()=>{input.type="submit"; input.value="v2"; f.submit(); input.value="v3"}); input.click(); "clicked"`); got != "clicked" {
+		t.Fatalf("click: %s", got)
+	}
+	p.settle()
+	if len(p.h.nav) != 1 || !strings.Contains(p.h.nav[0].URL, "answer=v3") {
+		t.Fatalf("navigations = %#v, want one submission with answer=v3", p.h.nav)
+	}
 }
 
 func TestFormAttributeOwnerRefresh(t *testing.T) {

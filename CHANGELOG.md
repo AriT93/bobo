@@ -11,6 +11,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Lay out text lines and inline boxes in vertical and sideways writing modes (#230)
 - Lay out blocks in vertical and sideways writing modes with logical sizes, edges, and margins (#230)
+- Support scoped custom element registries, also in declarative shadow roots (#230)
+- Open the current page in an isolated Chrome tab with `, p c` (#231)
 - Support `ElementInternals` and form-associated custom elements (#230)
 - Support custom states of elements and the `:state()` selector (#230)
 - Support `DisposableStack`, `AsyncDisposableStack`, `Array.fromAsync` and the iterator methods `includes`, `join`, `chunks` and `windows` (#230)
@@ -28,6 +30,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Report empty HTTP refusal pages and bot checks in dumps and the TUI (#231)
 - Choose images from `srcset`, `sizes` and `picture` as the standard says, with `sizes=auto` and natural sizes by pixel density (#230)
 - Support `setRangeText`, `select` events and form data events in form fields (#230)
+- Preserve default form submission when an input changes to a submit button during a click (#230)
+- Refresh disabled state for form-associated custom elements across detached fieldset changes (#230)
+- Upgrade custom elements in markup that a page parses into a detached tree (#230)
 
 - Load classic and module worker imports across origins, transfer readable
   streams to workers and share the WebAssembly memory limit (#218)
@@ -73,6 +78,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Open a document that Firefox reports as a download error instead of a download
 - Show history entries that follow a very long one again, and never lose them when the history file is compacted
 - Keep every change when two bobo windows change bookmarks, feeds or history at the same time
 - Stop converting a PDF whose text is larger than 64 MiB

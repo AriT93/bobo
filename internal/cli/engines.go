@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/AriT93/bobo/internal/bidi"
 	"github.com/AriT93/bobo/internal/boboengine"
@@ -111,4 +112,27 @@ func boboBackend() engine.Backend {
 		return boboengine.BorrowLogin(ctx, opts, target, b, base)
 	}
 	return backend
+}
+
+func findChrome() string { return browser.FindChrome() }
+
+func startChrome(opts engine.Options) (engine.Engine, error) { return browser.Backend().Start(opts) }
+
+// sharedSession is a Chrome session that tells its owner when it ends. It
+// embeds the browser so that the optional interfaces of the session stay.
+type sharedSession struct {
+	*browser.Browser
+	once sync.Once
+	done func()
+}
+
+func onClose(s engine.Session, done func()) engine.Session {
+	return &sharedSession{Browser: s.(*browser.Browser), done: done}
+}
+
+func (s *sharedSession) Close() {
+	s.once.Do(func() {
+		s.Browser.Close()
+		s.done()
+	})
 }

@@ -289,12 +289,12 @@ func (n *node) CloneNode(deep bool) (api.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	n.w.upgradeCopy(c)
+	n.w.upgradeCustomElements(c)
 	return as[api.Node](c), nil
 }
 
-// upgradeCopy makes custom elements of a copy that is in its document.
-func (w *Window) upgradeCopy(root *dom.Node) {
+// upgradeCustomElements upgrades defined custom elements in a subtree.
+func (w *Window) upgradeCustomElements(root *dom.Node) {
 	dom.WalkShadows(root, func(n *dom.Node) {
 		if n.Type == dom.ElementNode {
 			w.tryUpgrade(n)

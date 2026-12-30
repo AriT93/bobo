@@ -64,7 +64,6 @@ css/cssom/caretPositionFromPoint.html: document.caretPositionFromPoint() should 
 css/cssom/caretPositionFromPoint.html: document.caretPositionFromPoint() should return a CaretPosition over elements with `user-select: none`
 css/cssom/caretPositionFromPoint.html: document.caretPositionFromPoint() should return null for a document with no viewport
 css/cssom/caretPositionFromPoint.html: document.caretPositionFromPoint() should return null if given coordinates outside of the viewport
-css/cssom/caretPositionFromPoint.html: document.caretPositionFromPoint() throws when called without the correct parameters
 css/cssom/caretRangeFromPoint-replace-document.tentative.html: document.caretRangeFromPoint(0, 0)
 css/cssom/caretRangeFromPoint-textarea-transform.tentative.html: document.caretRangeFromPoint(0, 0)
 css/cssom/caretRangeFromPoint-textarea-transform.tentative.html: document.caretRangeFromPoint(10, 10)

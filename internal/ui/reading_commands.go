@@ -476,17 +476,17 @@ func (m Model) cmdPreviousTab() (tea.Model, tea.Cmd) {
 
 func (m Model) cmdReopenTab() (tea.Model, tea.Cmd) {
 	if len(m.closedTabs) > 0 {
-		if m.refuseTab() {
+		t := m.closedTabs[len(m.closedTabs)-1]
+		if t.engine != "chrome" && m.refuseTab() {
 			return m, nil
 		}
-		t := m.closedTabs[len(m.closedTabs)-1]
 		m.closedTabs = m.closedTabs[:len(m.closedTabs)-1]
 		m.saveTab()
 		m.tabs = append(m.tabs, t)
 		i := len(m.tabs) - 1
 		m.restoreTab(i)
 		m.saveResume(0, nil)
-		if m.tabs[i].loader == nil && m.cur != nil && m.rootLoader != nil {
+		if m.tabs[i].loader == nil && m.cur != nil && (m.rootLoader != nil || m.tabs[i].engine == "chrome") {
 			return m, m.navigate(m.cur.url, true, false)
 		}
 		return m, nil

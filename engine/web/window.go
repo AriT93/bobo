@@ -22,14 +22,15 @@ import (
 // Window is the global object of a page.
 type Window struct {
 	target
-	page    *Page
-	rt      *js.Runtime
-	loop    *js.Loop
-	rl      *js.Realm
-	host    Host
-	workers map[uint32]*worker
-	scope   *workerScope
-	doc     *document
+	page           *Page
+	rt             *js.Runtime
+	loop           *js.Loop
+	rl             *js.Realm
+	host           Host
+	workers        map[uint32]*worker
+	scope          *workerScope
+	doc            *document
+	activeRegistry *registry
 
 	start               time.Time
 	userActivationState struct {
@@ -133,7 +134,7 @@ func newWindow(p *Page) *Window {
 	w.init(w, w)
 	w.reactions.w = w
 	w.reactions.stack = &p.all.reactions
-	w.registry = newRegistry(w)
+	w.registry = newRegistry(w, false)
 	w.modules.w = w
 	w.location = &location{w}
 	w.history = &history{w: w}
