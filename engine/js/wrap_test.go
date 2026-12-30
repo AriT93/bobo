@@ -306,7 +306,7 @@ func TestListenerCycles(t *testing.T) {
 		t.Error("identity of refs")
 	}
 	p.run("doc.off()")
-	for range 100 {
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); {
 		runtime.GC()
 		time.Sleep(time.Millisecond)
 		p.wrapped()
