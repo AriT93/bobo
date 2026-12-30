@@ -84,7 +84,7 @@ func TestDisplayTextAfterQueries(t *testing.T) {
 	if n := count(); n != 6 {
 		t.Fatalf("%d glyphs, want 6", n)
 	}
-	id("a").FirstChild.SetValue("three")
+	id("a").FirstChild.ReplaceData(0, 7, "three")
 	if n := count(); n != 5 {
 		t.Fatalf("%d glyphs after a change, want 5", n)
 	}
