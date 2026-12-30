@@ -26,7 +26,7 @@ require (
 	github.com/niklasfasching/go-org v1.9.1
 	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06
 	github.com/tetratelabs/wazero v1.12.0
-	github.com/xo/terminfo v1.4.0
+	github.com/xo/terminfo v1.7.0
 	github.com/yuin/goldmark/v2 v2.2.1
 	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.49.0
