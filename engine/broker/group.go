@@ -205,6 +205,13 @@ func (g *group) commit(f *frame, p *Page, ps *process, load int) error {
 	return nil
 }
 
+// has tells whether p is still a document of the process.
+func (ps *process) has(p *Page) bool {
+	ps.g.mu.Lock()
+	defer ps.g.mu.Unlock()
+	return ps.docs[p.number] == p
+}
+
 // enter makes p a document of the process. It needs the lock.
 func (ps *process) enter(f *frame, p *Page) {
 	ps.lastDoc++

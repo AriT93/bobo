@@ -154,7 +154,8 @@ func (p *Page) send() {
 		p.body.Close()
 	}
 	var e *ipc.Error
-	if errors.As(err, &e) {
+	// The page may have removed the frame in the meantime.
+	if errors.As(err, &e) && p.process.has(p) {
 		p.fail(ipc.CodeProtocol, "it did not take the document")
 	}
 }
