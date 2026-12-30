@@ -600,7 +600,7 @@ func (w *Window) newElement(e *dom.Node, options any) (api.Element, error) {
 		}
 	}
 	if err != nil {
-		w.report(err)
+		w.report(bind.Throwable(err))
 		w.obj(e).(based).base().ce = &elementState{failed: true}
 		return as[api.Element](e), nil
 	}

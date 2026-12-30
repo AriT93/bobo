@@ -145,6 +145,9 @@ func (n *node) TraceJS(t idl.Trace) {
 }
 
 func (n *node) IDLName() string {
+	if n.ce != nil && n.ce.failed {
+		return "HTMLUnknownElement"
+	}
 	switch d := n.n; d.Type {
 	case dom.ElementNode:
 		return elementName(d)
