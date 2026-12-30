@@ -415,6 +415,19 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 		}
 		return ui.SessionLoader{S: s, Timeout: opts.timeout, Settle: opts.settle}, s, nil
 	}}
+	chromeOptions := bopts
+	chromeOptions.ProfileDir = ""
+	chromeOptions.UserAgent = ""
+	chromeOptions.Auth, chromeOptions.AuthBlocked = nil, nil
+	if chromeOptions.ExecPath == "" {
+		chromeOptions.ExecPath = chromeOptions.LoginBrowser
+	}
+	chromeOwner := &chromeTabs{opts: chromeOptions}
+	defer chromeOwner.Close()
+	profileNotice := ""
+	if bopts.ProfileDir != "" && opts.engine.Name != "chrome" {
+		profileNotice = "Chrome uses a temporary profile; this engine's profile is not shared"
+	}
 	start := owner.Start
 	loginCtx, cancelLogin := context.WithCancel(context.Background())
 	defer cancelLogin()
@@ -450,7 +463,7 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 	}
 	resumeArgs := resumeArgv(opts.profile, opts.resumeID)
 	terminalReports := cfg.terminalStatus && term.IsTerminal(os.Stdout.Fd()) && termstatus.SupportsStatus()
-	m := ui.New(ui.Config{EngineName: opts.engine.Name, Forge: forgeCfg, LSP: servers, StartURL: opts.target, PickDir: opts.pickDir, OpenFinder: cfg.openFinder, ResumeTabs: resumeTabs, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
+	m := ui.New(ui.Config{EngineName: opts.engine.Name, OpenChrome: func(id uint64) (ui.Loader, error) { return chromeOwner.Open(id, opts.timeout, opts.settle) }, ChromeProfileNotice: profileNotice, Forge: forgeCfg, LSP: servers, StartURL: opts.target, PickDir: opts.pickDir, OpenFinder: cfg.openFinder, ResumeTabs: resumeTabs, StdinReader: stdinReader, StdinDir: opts.stdinDir, Mode: opts.view, MaxWidth: opts.width, Center: opts.center, StartLoader: start, Documents: bopts.Documents, Vault: secrets.NewVault(cfg.secretsProvider.value), TerminalStatus: terminalReports, ResumeArgs: resumeArgs, ResumeID: opts.resumeID, ResumeDir: resumeDir, ResumeNotice: opts.resumeNotice, Private: opts.private,
 		VisibleLogin: visibleLogin, VisibleLoginNotice: notice, VisibleLoginError: loginErr,
 		SiteRules: cfg.siteRules, SiteOverrides: opts.siteOverrides,
 		Auth: broker, Cache: opts.cache, YankMarkers: opts.yankMarkers, Images: opts.images, ImageFetcher: &images.Fetcher{UserAgent: opts.engine.UserAgent},
