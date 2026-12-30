@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/AriT93/bobo/internal/browser"
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/ui"
 )
@@ -31,7 +30,7 @@ func chromeTabOptions(o engine.Options) engine.Options {
 type chromeTabs struct {
 	mu     sync.Mutex
 	opts   engine.Options
-	host   *browser.Host
+	host   engine.Engine
 	count  int
 	closed bool
 }
@@ -40,11 +39,11 @@ func (o *chromeTabs) Open(id uint64, timeout, settle time.Duration) (ui.Loader, 
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.closed {
-		return nil, errors.New("Chrome is shut down")
+		return nil, errors.New("the browser is shut down")
 	}
 	if o.host == nil {
 		if o.opts.ExecPath == "" {
-			o.opts.ExecPath = browser.FindChrome()
+			o.opts.ExecPath = findChrome()
 		}
 		if o.opts.ExecPath == "" {
 			return nil, errors.New("no Chrome or Chromium found; use -chrome or install one")
@@ -52,7 +51,7 @@ func (o *chromeTabs) Open(id uint64, timeout, settle time.Duration) (ui.Loader, 
 		if _, err := exec.LookPath(o.opts.ExecPath); err != nil {
 			return nil, err
 		}
-		host, err := browser.NewHost(o.opts)
+		host, err := startChrome(o.opts)
 		if err != nil {
 			return nil, err
 		}
@@ -69,7 +68,7 @@ func (o *chromeTabs) Open(id uint64, timeout, settle time.Duration) (ui.Loader, 
 		return nil, err
 	}
 	o.count++
-	return ui.SessionLoader{S: &managedChromeSession{Browser: session.(*browser.Browser), owner: o}, Timeout: timeout, Settle: settle}, nil
+	return ui.SessionLoader{S: onClose(session, o.release), Timeout: timeout, Settle: settle}, nil
 }
 
 func (o *chromeTabs) Close() {
@@ -82,21 +81,13 @@ func (o *chromeTabs) Close() {
 	}
 }
 
-type managedChromeSession struct {
-	*browser.Browser
-	owner *chromeTabs
-	once  sync.Once
-}
-
-func (s *managedChromeSession) Close() {
-	s.once.Do(func() {
-		s.Browser.Close()
-		s.owner.mu.Lock()
-		defer s.owner.mu.Unlock()
-		s.owner.count--
-		if s.owner.count == 0 && s.owner.host != nil {
-			s.owner.host.Close()
-			s.owner.host = nil
-		}
-	})
+// release ends Chrome after its last tab.
+func (o *chromeTabs) release() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.count--
+	if o.count == 0 && o.host != nil {
+		o.host.Close()
+		o.host = nil
+	}
 }

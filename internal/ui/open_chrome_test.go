@@ -139,7 +139,7 @@ func TestOpenChromePrivateDoesNotWritePageCache(t *testing.T) {
 	m = mm.(Model)
 	mm, load := m.Update(cmd())
 	m = mm.(Model)
-	mm, _ = m.Update(load())
+	m.Update(load())
 	if _, err := os.ReadDir(dir); err != nil {
 		t.Fatal(err)
 	}

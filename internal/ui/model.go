@@ -690,7 +690,7 @@ func (m *Model) ensureTabLoader(index int) error {
 	}
 	if m.tabs[index].engine == "chrome" {
 		if m.cfg.OpenChrome == nil {
-			return errors.New("Chrome is unavailable")
+			return errors.New("no Chrome for this tab")
 		}
 		loader, err := m.cfg.OpenChrome(m.tabs[index].id)
 		if err != nil {

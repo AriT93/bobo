@@ -44,7 +44,7 @@ func (m Model) cmdOpenChrome() (tea.Model, tea.Cmd) {
 	return m, func() tea.Msg {
 		loader, err := open(id)
 		if err == nil && loader == nil {
-			err = errors.New("Chrome returned no session")
+			err = errors.New("no session")
 		}
 		return openChromeMsg{id: id, url: target, loader: loader, err: err}
 	}
