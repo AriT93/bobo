@@ -63,30 +63,34 @@ type TabLoader interface {
 
 // Config holds startup options.
 type Config struct {
-	EngineName    string
-	Keymap        *keymap.Map
-	Forge         forge.Config
-	ForgeClient   forge.Client                 // test seam; nil uses configured host discovery
-	LookPath      func(string) (string, error) // test seam for review handoff
-	ReviewCommand func([]string) tea.Cmd       // test seam for interactive gh review
-	Loader        Loader
-	LSP           *lsp.Manager // language servers for gd in source files; nil turns gd off
-	StartURL      string
-	WorkingDir    string   // startup directory for the open prompt
-	PickDir       string   // nonempty starts in the recursive file finder
-	OpenFinder    []string // argv for ctrl+o in the open prompt
-	Home          string
-	Version       string
-	BookmarkPath  string
-	StdinReader   io.ReadCloser // redirected stdin document, read asynchronously
-	StdinDir      string        // temporary directory owned by the CLI
-	Mode          reader.Mode
-	MaxWidth      int // startup reading width
-	Center        bool
-	DiffPalette   string
-	SiteRules     siterules.Rules
-	SiteOverrides siterules.Overrides
-	Documents     docs.Options
+	EngineName string
+	// OpenChrome starts an isolated Chrome tab on demand. The returned loader
+	// owns one target and must close when its tab closes.
+	OpenChrome          func(uint64) (Loader, error)
+	ChromeProfileNotice string
+	Keymap              *keymap.Map
+	Forge               forge.Config
+	ForgeClient         forge.Client                 // test seam; nil uses configured host discovery
+	LookPath            func(string) (string, error) // test seam for review handoff
+	ReviewCommand       func([]string) tea.Cmd       // test seam for interactive gh review
+	Loader              Loader
+	LSP                 *lsp.Manager // language servers for gd in source files; nil turns gd off
+	StartURL            string
+	WorkingDir          string   // startup directory for the open prompt
+	PickDir             string   // nonempty starts in the recursive file finder
+	OpenFinder          []string // argv for ctrl+o in the open prompt
+	Home                string
+	Version             string
+	BookmarkPath        string
+	StdinReader         io.ReadCloser // redirected stdin document, read asynchronously
+	StdinDir            string        // temporary directory owned by the CLI
+	Mode                reader.Mode
+	MaxWidth            int // startup reading width
+	Center              bool
+	DiffPalette         string
+	SiteRules           siterules.Rules
+	SiteOverrides       siterules.Overrides
+	Documents           docs.Options
 	// StartLoader, when set, creates the Loader in the background on the
 	// first load so the UI appears before Chromium has started.
 	StartLoader func() (Loader, error)
@@ -208,6 +212,9 @@ type entry struct {
 // continue to describe the selected tab.
 type tabState struct {
 	id                              uint64
+	engine                          string // empty means the engine of this run
+	chromeNotice                    string
+	directChrome                    bool // first handoff bypasses URL rewrites and cached copies
 	used                            uint64
 	rootTarget                      bool
 	pendingURL                      string
@@ -584,7 +591,7 @@ func (m *Model) restoreTab(i int) {
 	t := m.tabs[i]
 	m.cur, m.back, m.fwd, m.mode = t.cur, t.back, t.fwd, t.mode
 	m.loader = t.loader
-	if m.loader == nil {
+	if m.loader == nil && t.engine != "chrome" {
 		m.loader = m.rootLoader
 	}
 	m.selected, m.matchLine, m.findTerm = t.selected, t.matchLine, t.findTerm
@@ -614,7 +621,7 @@ func (m *Model) switchTab(i int) tea.Cmd {
 	if i < 0 || i >= len(m.tabs) || i == m.activeTab {
 		return nil
 	}
-	reload := m.tabs[i].loader == nil && m.tabs[i].cur != nil && m.rootLoader != nil
+	reload := m.tabs[i].loader == nil && m.tabs[i].cur != nil && (m.rootLoader != nil || m.tabs[i].engine == "chrome")
 	m.tabs[i].changed = false
 	m.restoreTab(i)
 	if reload && m.cur != nil {
@@ -624,14 +631,19 @@ func (m *Model) switchTab(i int) tea.Cmd {
 }
 
 func (m *Model) newTab(url string) tea.Cmd {
-	if m.refuseTab() {
+	chrome := m.currentEngineName() == "chrome"
+	if !chrome && m.refuseTab() {
 		return nil
 	}
 	m.saveTab()
 	m.nextTabID++
 	newInput := textinput.New()
 	newInput.Prompt = ""
-	m.tabs = append(m.tabs, tabState{id: m.nextTabID, mode: m.cfg.Mode, input: newInput})
+	engineName := ""
+	if chrome {
+		engineName = "chrome"
+	}
+	m.tabs = append(m.tabs, tabState{id: m.nextTabID, engine: engineName, mode: m.cfg.Mode, input: newInput})
 	m.tabClock++
 	m.tabs[len(m.tabs)-1].used = m.tabClock
 	m.restoreTab(len(m.tabs) - 1)
@@ -643,7 +655,8 @@ func (m *Model) newTab(url string) tea.Cmd {
 }
 
 func (m *Model) newBackgroundTab(url string) tea.Cmd {
-	if url == "" || m.refuseTab() {
+	chrome := m.currentEngineName() == "chrome"
+	if url == "" || (!chrome && m.refuseTab()) {
 		return nil
 	}
 	active := m.activeTab
@@ -651,7 +664,11 @@ func (m *Model) newBackgroundTab(url string) tea.Cmd {
 	m.nextTabID++
 	input := textinput.New()
 	input.Prompt = ""
-	m.tabs = append(m.tabs, tabState{id: m.nextTabID, mode: m.cfg.Mode, input: input})
+	engineName := ""
+	if chrome {
+		engineName = "chrome"
+	}
+	m.tabs = append(m.tabs, tabState{id: m.nextTabID, engine: engineName, mode: m.cfg.Mode, input: input})
 	index := len(m.tabs) - 1
 	m.tabClock++
 	m.tabs[index].used = m.tabClock
@@ -669,6 +686,17 @@ func (m *Model) ensureTabLoader(index int) error {
 	}
 	if m.tabs[index].loader != nil {
 		m.loader = m.tabs[index].loader
+		return nil
+	}
+	if m.tabs[index].engine == "chrome" {
+		if m.cfg.OpenChrome == nil {
+			return errors.New("Chrome is unavailable")
+		}
+		loader, err := m.cfg.OpenChrome(m.tabs[index].id)
+		if err != nil {
+			return err
+		}
+		m.tabs[index].loader, m.loader = loader, loader
 		return nil
 	}
 	factory, ok := tabsOf(m.rootLoader)
@@ -694,7 +722,7 @@ func (m *Model) ensureTabLoader(index int) error {
 // another open tab shows a page in it.
 func (m *Model) adoptRoot(index int) error {
 	for i := range m.tabs {
-		if m.tabs[i].loader != nil {
+		if m.tabs[i].loader != nil && m.tabs[i].engine != "chrome" {
 			return errSingleTab
 		}
 	}
@@ -803,7 +831,7 @@ func (m *Model) closeTab() tea.Cmd {
 	m.activeTab = -1
 	m.restoreTab(i)
 	m.saveResume(0, nil)
-	if m.tabs[i].loader == nil && m.cur != nil && m.rootLoader != nil {
+	if m.tabs[i].loader == nil && m.cur != nil && (m.rootLoader != nil || m.tabs[i].engine == "chrome") {
 		return m.navigate(m.cur.url, true, false)
 	}
 	return nil
@@ -863,7 +891,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	m.setStatus("", false)
 	loader := m.loader
 	if idx := m.activeTab; idx >= 0 && idx < len(m.tabs) {
-		if m.loader != nil && m.rootLoader != nil {
+		if (m.loader != nil && m.rootLoader != nil) || m.tabs[idx].engine == "chrome" {
 			if err := m.ensureTabLoader(idx); err != nil {
 				m.loading = false
 				m.setStatus("browser tab: "+err.Error(), true)
@@ -874,6 +902,16 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 	}
 	start := m.cfg.StartLoader
 	mode, cache := m.mode, m.cfg.Cache
+	directChrome := false
+	if m.activeTab >= 0 && m.activeTab < len(m.tabs) && m.tabs[m.activeTab].engine == "chrome" {
+		cache.Engine = "chrome"
+		start = nil // a Chrome tab must never fall back to the run's engine
+		directChrome = m.tabs[m.activeTab].directChrome
+		m.tabs[m.activeTab].directChrome = false
+		if m.cfg.Private {
+			cache.Dir = ""
+		}
+	}
 	pdfLayout := m.cfg.Documents.PDFLayout
 	closest := m.cfg.Archive
 	var snapshot archivedPage
@@ -898,7 +936,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 			snapshot = archivedPage{source: url, url: replay, timestamp: timestamp}
 			destination = replay
 		}
-		if snapshot.source == "" {
+		if snapshot.source == "" && !directChrome {
 			msg.target = ruleTarget
 			var err error
 			destination, err = rule.Destination(ruleTarget)
@@ -909,7 +947,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		}
 		// Forge documents are converted before Chromium, like local documents.
 		parsedForge, isForge := forge.ParseURL(destination)
-		isForge = isForge && parsedForge.Kind != forge.KindFile
+		isForge = isForge && parsedForge.Kind != forge.KindFile && !directChrome
 		if u, e := neturl.Parse(destination); e == nil && u.Fragment == "bobo-web" {
 			isForge = false
 		}
@@ -947,7 +985,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 		}
 		if !local {
 			live, hasSession := loader.(SessionLoader)
-			bypass := reload || rule.Live || servedView || (hasSession && live.S.Private())
+			bypass := reload || rule.Live || servedView || directChrome || (hasSession && live.S.Private())
 			page, err = cache.Lookup(destination, rule.WaitFor, bypass)
 		}
 		if !local && page == nil && err == nil {
@@ -968,7 +1006,7 @@ func (m *Model) navigate(url string, reload, lookup bool) tea.Cmd {
 				}
 			}
 			page, err = loadWithSiteRule(ctx, activeLoader, destination, rule, reload || servedView || rule.Live)
-			if err == nil && ctx.Err() == nil {
+			if err == nil && ctx.Err() == nil && !directChrome {
 				cache.Save(destination, rule.WaitFor, page)
 			}
 		}
@@ -1570,6 +1608,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.load(m.cfg.StartURL, false)
 	case feedsOpenMsg:
 		return m, m.loadFeeds(msg.filter, false, true, 0)
+	case openChromeMsg:
+		return m, m.receiveOpenChrome(msg)
 	case feedsLoadedMsg:
 		if msg.err != nil {
 			m.setStatus("feeds: "+msg.err.Error(), true)
@@ -1663,8 +1703,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			refusal = botcheck.HTTPRefusal(msg.entry.page.HTTPStatus, msg.entry.page.Title, plain, msg.entry.page.HTML)
 			if refusal != "" {
 				notice := refusal
-				if m.cfg.EngineName == "bobo" {
-					notice += "; try: bobo -engine chrome " + shellQuoteURL(msg.entry.url)
+				if m.currentEngineName() != "chrome" {
+					notice += "; " + m.chromeKeyHint() + " opens it in Chrome"
 				}
 				noticeHTML := "<html><body><p>" + htmlstd.EscapeString(notice) + "</p></body></html>"
 				if parsed, err := reader.ParsePage(noticeHTML, msg.entry.page.URL, msg.entry.page.Title, msg.entry.page.Doc, reader.Extraction{}); err == nil {
@@ -1705,8 +1745,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch {
 		case refusal != "":
-			if m.cfg.EngineName == "bobo" {
-				m.setStatus(refusal+"; try: bobo -engine chrome "+shellQuoteURL(msg.entry.url), true)
+			if m.currentEngineName() != "chrome" {
+				m.setStatus(refusal+"; "+m.chromeKeyHint()+" opens it in Chrome", true)
 			} else {
 				m.setStatus(refusal, true)
 			}
@@ -1718,7 +1758,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus(resumed, false)
 			resumed = ""
 		case msg.entry.page.Doc.Kind == docs.HTML && botcheck.BlockedHTML(msg.entry.page.Title, msg.entry.res.Plain, msg.entry.page.HTML):
-			m.setStatus("this page looks like a bot check; try another engine with -search URL or $BOBO_SEARCH", true)
+			if m.currentEngineName() == "chrome" {
+				m.setStatus("this page looks like a bot check", true)
+			} else {
+				m.setStatus("this page looks like a bot check; "+m.chromeKeyHint()+" opens it in Chrome", true)
+			}
 		case msg.entry.page.NeedsScript:
 			m.setStatus("this page needs JavaScript, which this engine does not run; try -engine chrome", true)
 		case m.cfg.Archive != nil && msg.entry.snapshot.source == "" && archive.Eligible(msg.entry.url) &&
@@ -1750,6 +1794,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if report != "" {
 			m.setStatus(report, false)
+		}
+		if m.activeTab >= 0 && m.activeTab < len(m.tabs) && m.tabs[m.activeTab].chromeNotice != "" {
+			m.setStatus(joinStatus(m.status, m.tabs[m.activeTab].chromeNotice), m.statusErr)
+			m.tabs[m.activeTab].chromeNotice = ""
 		}
 		m.jumpFragment()
 		if msg.action || msg.entry.rule.Live || startLive {
@@ -2558,6 +2606,9 @@ func (m Model) tabLabels(titleWidth int) []string {
 			if title == "" {
 				title = tab.cur.url
 			}
+		}
+		if tab.engine == "chrome" {
+			title = "Chrome · " + title
 		}
 		label := fmt.Sprintf("%d:%s", i+1, truncate(title, titleWidth))
 		if tab.changed {
