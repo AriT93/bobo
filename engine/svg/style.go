@@ -75,13 +75,16 @@ func resolveStyle(node *dom.Node, parent svgStyle, vp Viewport) svgStyle {
 	s := parent
 	s.displayNone = false
 	s.nonScaling = false
-	for _, name := range []string{"color", "fill", "stroke", "fill-opacity", "stroke-opacity", "fill-rule", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "visibility", "display", "vector-effect"} {
+	for _, name := range []string{"color", "fill", "stroke", "fill-opacity", "stroke-opacity", "opacity", "fill-rule", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "visibility", "display", "vector-effect"} {
 		value, ok := node.GetAttribute(name)
 		if ok && strings.TrimSpace(value) != "inherit" {
 			applyStyleProperty(&s, name, strings.TrimSpace(value), vp)
 		}
 	}
 	applyInlineStyle(&s, attribute(node, "style"), vp)
+	if styleAttribute(node, "opacity") != "" && strings.TrimSpace(styleAttribute(node, "opacity")) != "inherit" {
+		s.opacity *= parent.opacity
+	}
 	s.fill, _ = resolvePaint(s.fillText, s.colorText, s.fillOpacity*s.opacity)
 	s.stroke, _ = resolvePaint(s.strokeText, s.colorText, s.strokeOpacity*s.opacity)
 	return s
@@ -225,6 +228,13 @@ func unitOpacity(v string) (float64, bool) {
 
 // Draw fills and strokes shapes in document order.
 func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform paint.Affine) error {
+	var previous []*ClipPath
+	var depths []int
+	defer func() {
+		for i := len(depths) - 1; i >= 0; i-- {
+			popShapeClips(surface, depths[i])
+		}
+	}()
 	for _, shape := range shapes {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -232,9 +242,21 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 		if !shape.Visible || shape.Path == nil {
 			continue
 		}
-		pushed, err := pushShapeClips(ctx, surface, shape.Clips, transform)
-		if err != nil {
-			return err
+		common := 0
+		for common < len(previous) && common < len(shape.Clips) && previous[common] == shape.Clips[common] {
+			common++
+		}
+		for i := len(depths) - 1; i >= common; i-- {
+			popShapeClips(surface, depths[i])
+		}
+		depths = depths[:common]
+		previous = shape.Clips
+		for _, clip := range shape.Clips[common:] {
+			pushed, err := pushShapeClips(ctx, surface, []*ClipPath{clip}, transform)
+			if err != nil {
+				return err
+			}
+			depths = append(depths, pushed)
 		}
 		tr := Mul(transform, shape.Transform)
 		if !shape.Fill.None && !shape.NoFill {
@@ -245,7 +267,6 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 				err = surface.Fill(ctx, shape.Path, shape.Fill.Color, shape.Rule, tr)
 			}
 			if err != nil {
-				popShapeClips(surface, pushed)
 				return err
 			}
 		}
@@ -256,14 +277,12 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 				var err error
 				path, err = transformPath(path, tr)
 				if err != nil {
-					popShapeClips(surface, pushed)
 					return err
 				}
 				strokeTr = paint.Identity
 			}
 			outline, err := paint.Stroke(ctx, path, shape.StrokeStyle, strokeTr, 0)
 			if err != nil {
-				popShapeClips(surface, pushed)
 				return err
 			}
 			if shape.Stroke.Source != nil {
@@ -274,38 +293,50 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 				err = surface.Fill(ctx, outline, shape.Stroke.Color, paint.NonZero, paint.Identity)
 			}
 			if err != nil {
-				popShapeClips(surface, pushed)
 				return err
 			}
 		}
-		popShapeClips(surface, pushed)
 	}
 	return nil
 }
 
-func pushShapeClips(ctx context.Context, surface *paint.Surface, clips []ClipPath, draw paint.Affine) (int, error) {
+func pushShapeClips(ctx context.Context, surface *paint.Surface, clips []*ClipPath, draw paint.Affine) (int, error) {
 	pushed := 0
-	var push func(ClipPath, paint.Affine) error
-	push = func(clip ClipPath, parent paint.Affine) error {
-		base := Mul(parent, clip.Transform)
-		if err := surface.PushClip(ctx, clipPaintShapes(clip, parent)); err != nil {
-			return err
-		}
-		pushed++
-		for _, nested := range clip.Nested {
-			if err := push(nested, base); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
 	for _, clip := range clips {
-		if err := push(clip, draw); err != nil {
+		if r, ok := clipRect(*clip, draw); ok {
+			if err := surface.PushClipRect(ctx, r[0], r[1], r[2], r[3]); err != nil {
+				popShapeClips(surface, pushed)
+				return 0, err
+			}
+		} else if err := surface.PushClip(ctx, clipPaintShapes(*clip, draw)); err != nil {
 			popShapeClips(surface, pushed)
 			return 0, err
 		}
+		pushed++
 	}
 	return pushed, nil
+}
+
+func clipRect(clip ClipPath, parent paint.Affine) ([4]float64, bool) {
+	if len(clip.Shapes) != 1 || len(clip.Shapes[0].Nested) != 0 || len(clip.Nested) != 0 {
+		return [4]float64{}, false
+	}
+	s := clip.Shapes[0]
+	tr := Mul(Mul(parent, clip.Transform), s.Transform)
+	if tr.B != 0 || tr.C != 0 || s.Path == nil {
+		return [4]float64{}, false
+	}
+	c := s.Path.Commands()
+	if len(c) != 5 || c[0].Verb != paint.PathMove || c[1].Verb != paint.PathLine || c[2].Verb != paint.PathLine || c[3].Verb != paint.PathLine || c[4].Verb != paint.PathClose {
+		return [4]float64{}, false
+	}
+	x0, y0, x1, y1 := c[0].Points[0], c[0].Points[1], c[2].Points[0], c[2].Points[1]
+	if c[1].Points[1] != y0 || c[1].Points[0] != x1 || c[3].Points[0] != x0 || c[3].Points[1] != y1 {
+		return [4]float64{}, false
+	}
+	a, b := tr.A*x0+tr.E, tr.A*x1+tr.E
+	d, e := tr.D*y0+tr.F, tr.D*y1+tr.F
+	return [4]float64{math.Min(a, b), math.Min(d, e), math.Max(a, b), math.Max(d, e)}, true
 }
 
 func clipPaintShapes(clip ClipPath, parent paint.Affine) []paint.ClipPathShape {
@@ -314,7 +345,10 @@ func clipPaintShapes(clip ClipPath, parent paint.Affine) []paint.ClipPathShape {
 	for _, s := range clip.Shapes {
 		p := paint.ClipPathShape{Path: s.Path, Rule: s.Rule, Transform: Mul(base, s.Transform)}
 		for _, nested := range s.Nested {
-			p.Nested = append(p.Nested, clipPaintShapes(nested, base))
+			p.Nested = append(p.Nested, clipPaintShapes(nested, parent))
+		}
+		for _, nested := range clip.Nested {
+			p.Nested = append(p.Nested, clipPaintShapes(nested, parent))
 		}
 		out = append(out, p)
 	}

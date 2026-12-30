@@ -77,6 +77,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Render nested SVG clips, focal gradients and inherited opacity correctly in the bobo engine (#230)
 - Open a document that Firefox reports as a download error instead of a download
 - Show history entries that follow a very long one again, and never lose them when the history file is compacted
 - Keep every change when two bobo windows change bookmarks, feeds or history at the same time

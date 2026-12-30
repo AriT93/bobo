@@ -35,7 +35,7 @@ func resolveClipPath(id string, defs map[string]*dom.Node, bbox [4]float64, view
 				base = Mul(base, tr)
 			}
 		}
-		if nested := gradientRef(attribute(node, "clip-path")); nested != "" {
+		if nested := gradientRef(styleAttribute(node, "clip-path")); nested != "" {
 			c, err := resolve(nested, depth+1, box, transform)
 			if err != nil {
 				return nil, err
@@ -82,14 +82,14 @@ func resolveClipPath(id string, defs map[string]*dom.Node, bbox [4]float64, view
 					if name == "g" || name == "a" || name == "use" {
 						continue
 					}
+					x, _ := getLength(child, "x", childViewport.Width)
+					y, _ := getLength(child, "y", childViewport.Height)
+					local = Mul(local, paint.Affine{A: 1, D: 1, E: x, F: y})
 					if text := attribute(target, "transform"); text != "" {
 						if t, err := ParseTransform(text); err == nil {
 							local = Mul(local, t)
 						}
 					}
-					x, _ := getLength(child, "x", childViewport.Width)
-					y, _ := getLength(child, "y", childViewport.Height)
-					local = Mul(local, paint.Affine{A: 1, D: 1, E: x, F: y})
 					if name != "rect" && name != "circle" && name != "ellipse" && name != "line" && name != "polyline" && name != "polygon" && name != "path" {
 						continue
 					}
@@ -125,23 +125,26 @@ func resolveClipPath(id string, defs map[string]*dom.Node, bbox [4]float64, view
 					return ErrLimit
 				}
 				rule := paint.NonZero
-				clipRule := attribute(geometryNode, "clip-rule")
-				if child.LocalName() == "use" && attribute(child, "clip-rule") != "" {
-					clipRule = attribute(child, "clip-rule")
+				clipRule := styleAttribute(geometryNode, "clip-rule")
+				if clipRule == "" && child.LocalName() == "use" {
+					clipRule = styleAttribute(child, "clip-rule")
 				}
-				if styled := cssDecl(attribute(geometryNode, "style"), "clip-rule", ""); styled != "" {
-					clipRule = styled
+				for n := child.Parent; n != nil && clipRule == ""; n = n.Parent {
+					clipRule = styleAttribute(n, "clip-rule")
+					if n == node {
+						break
+					}
 				}
 				if strings.TrimSpace(clipRule) == "evenodd" {
 					rule = paint.EvenOdd
 				}
 				shape := ClipShape{Path: path, Transform: local, Rule: rule}
-				nestedText := attribute(geometryNode, "clip-path")
-				if child.LocalName() == "use" && attribute(child, "clip-path") != "" {
-					nestedText = attribute(child, "clip-path")
+				nestedText := styleAttribute(geometryNode, "clip-path")
+				if child.LocalName() == "use" && styleAttribute(child, "clip-path") != "" {
+					nestedText = styleAttribute(child, "clip-path")
 				}
 				if nested := gradientRef(nestedText); nested != "" {
-					c, err := resolve(nested, depth+1, pathBounds(path), local)
+					c, err := resolve(nested, depth+1, pathBounds(path), Mul(transform, local))
 					if err != nil {
 						return err
 					}
@@ -159,4 +162,11 @@ func resolveClipPath(id string, defs map[string]*dom.Node, bbox [4]float64, view
 		return result, nil
 	}
 	return resolve(id, 0, bbox, ctm)
+}
+
+func styleAttribute(node *dom.Node, name string) string {
+	if v := cssDecl(attribute(node, "style"), name, ""); v != "" {
+		return v
+	}
+	return attribute(node, name)
 }

@@ -26,21 +26,59 @@ func gradientRef(value string) string {
 	return ref[1:]
 }
 
-func resolveGradient(value string, defs map[string]*dom.Node, path *paint.Path, vp Viewport, maxDepth int) (*paint.PaintSource, bool, error) {
-	id := gradientRef(value)
-	if id == "" {
-		return nil, false, nil
+type gradientDefinition struct {
+	attrs  map[string]string
+	stops  []paint.GradientStop
+	units  string
+	radial bool
+	ok     bool
+	err    error
+}
+type gradientKey struct {
+	id string
+	vp Viewport
+}
+type gradientSource struct {
+	source *paint.PaintSource
+	units  string
+	ok     bool
+	err    error
+}
+type gradientStops struct {
+	stops []paint.GradientStop
+	has   bool
+	err   error
+}
+type gradientCache struct {
+	definitions map[string]gradientDefinition
+	sources     map[gradientKey]gradientSource
+	stops       map[*dom.Node]gradientStops
+}
+
+func newGradientCache() *gradientCache {
+	return &gradientCache{make(map[string]gradientDefinition), make(map[gradientKey]gradientSource), make(map[*dom.Node]gradientStops)}
+}
+func (cache *gradientCache) definition(id string, defs map[string]*dom.Node, maxDepth int) gradientDefinition {
+	if d, ok := cache.definitions[id]; ok {
+		return d
 	}
-	chain := make([]*dom.Node, 0, maxDepth)
+	result := gradientDefinition{}
+	defer func() { cache.definitions[id] = result }()
+	chain := make([]*dom.Node, 0, 8)
 	seen := make(map[string]bool)
-	for len(chain) < maxDepth {
-		if seen[id] {
-			return nil, false, nil
+	next := id
+	for next != "" {
+		if seen[next] {
+			return result
 		}
-		seen[id] = true
-		node := defs[id]
+		if len(chain) >= maxDepth {
+			result.err = ErrLimit
+			return result
+		}
+		seen[next] = true
+		node := defs[next]
 		if node == nil || (node.LocalName() != "linearGradient" && node.LocalName() != "radialGradient") {
-			return nil, false, nil
+			return result
 		}
 		chain = append(chain, node)
 		href := attribute(node, "href")
@@ -50,171 +88,130 @@ func resolveGradient(value string, defs map[string]*dom.Node, path *paint.Path, 
 		if href == "" {
 			break
 		}
-		if !strings.HasPrefix(href, "#") || len(href) < 2 {
-			return nil, false, nil
+		if len(href) < 2 || href[0] != '#' {
+			return result
 		}
-		id = href[1:]
+		next = href[1:]
 	}
-	if len(chain) == maxDepth && (attribute(chain[len(chain)-1], "href") != "" || attribute(chain[len(chain)-1], "xlink:href") != "") {
-		return nil, false, ErrLimit
-	}
-	base := chain[0]
-	attrs := map[string]string{}
+	result.radial = chain[0].LocalName() == "radialGradient"
+	result.attrs = make(map[string]string)
 	for i := len(chain) - 1; i >= 0; i-- {
 		for _, name := range []string{"gradientUnits", "gradientTransform", "spreadMethod", "x1", "y1", "x2", "y2", "cx", "cy", "r", "fx", "fy", "fr"} {
 			if v, ok := chain[i].GetAttribute(name); ok {
-				attrs[name] = v
+				result.attrs[name] = v
 			}
 		}
 	}
-	stopsNode := (*dom.Node)(nil)
-	for _, n := range chain {
-		if hasElement(n, "stop") {
-			stopsNode = n
+	result.units = result.attrs["gradientUnits"]
+	if result.units == "" {
+		result.units = "objectBoundingBox"
+	}
+	for _, node := range chain {
+		entry, ok := cache.stops[node]
+		if !ok {
+			entry = parseGradientStops(node)
+			cache.stops[node] = entry
+		}
+		if entry.err != nil {
+			result.err = entry.err
+			return result
+		}
+		if entry.has {
+			result.stops = entry.stops
+			result.ok = len(entry.stops) > 0
 			break
 		}
 	}
-	if stopsNode == nil {
-		return nil, false, nil
-	}
-	stops := make([]paint.GradientStop, 0, 8)
-	for child := stopsNode.FirstChild; child != nil; child = child.NextSibling {
+	return result
+}
+func parseGradientStops(node *dom.Node) gradientStops {
+	out := gradientStops{}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
 		if child.Type != dom.ElementNode || child.LocalName() != "stop" {
 			continue
 		}
-		if len(stops) >= 4096 {
-			return nil, false, ErrLimit
+		out.has = true
+		if len(out.stops) >= 4096 {
+			out.err = ErrLimit
+			return out
 		}
 		offset := gradientNumber(attribute(child, "offset"), 0)
 		offset = math.Max(0, math.Min(1, offset))
-		text := attribute(child, "stop-color")
+		text := styleAttribute(child, "stop-color")
 		if text == "" {
 			text = "black"
-		}
-		if strings.Contains(attribute(child, "style"), "stop-color:") {
-			text = cssDecl(attribute(child, "style"), "stop-color", text)
 		}
 		c, ok := cssColor(text)
 		if !ok {
 			c = color.NRGBA{A: 255}
 		}
-		alpha := 1.0
-		if a := attribute(child, "stop-opacity"); a != "" {
-			alpha = gradientNumber(a, 1)
-		}
-		if a := cssDecl(attribute(child, "style"), "stop-opacity", ""); a != "" {
-			alpha = gradientNumber(a, alpha)
-		}
+		alpha := gradientNumber(styleAttribute(child, "stop-opacity"), 1)
 		c.A = uint8(math.Round(float64(c.A) * math.Max(0, math.Min(1, alpha))))
-		if len(stops) > 0 && offset < stops[len(stops)-1].Offset {
-			offset = stops[len(stops)-1].Offset
+		if len(out.stops) > 0 && offset < out.stops[len(out.stops)-1].Offset {
+			offset = out.stops[len(out.stops)-1].Offset
 		}
-		stops = append(stops, paint.GradientStop{Offset: offset, Color: c})
+		out.stops = append(out.stops, paint.GradientStop{Offset: offset, Color: c})
 	}
-	if len(stops) == 0 {
-		return nil, false, nil
-	}
-	source := &paint.PaintSource{Gradient: true, Radial: base.LocalName() == "radialGradient", Stops: stops, Transform: paint.Identity}
-	if attrs["spreadMethod"] == "reflect" {
-		source.Spread = paint.Reflect
-	} else if attrs["spreadMethod"] == "repeat" {
-		source.Spread = paint.Repeat
-	}
-	units := attrs["gradientUnits"]
-	if units == "" {
-		units = "objectBoundingBox"
-	}
-	if source.Radial {
-		source.X1 = gradCoord(attrs, "cx", "50%", vp.Width, units)
-		source.Y1 = gradCoord(attrs, "cy", "50%", vp.Height, units)
-		source.Radius = gradCoord(attrs, "r", "50%", math.Hypot(vp.Width, vp.Height)/math.Sqrt2, units)
-		source.FX = gradCoord(attrs, "fx", attrsValue(attrs, "cx", "50%"), vp.Width, units)
-		source.FY = gradCoord(attrs, "fy", attrsValue(attrs, "cy", "50%"), vp.Height, units)
-		source.InnerRadius = gradCoord(attrs, "fr", "0%", math.Hypot(vp.Width, vp.Height)/math.Sqrt2, units)
-		source.HasFocal = true
-	} else {
-		source.X1 = gradCoord(attrs, "x1", "0%", vp.Width, units)
-		source.Y1 = gradCoord(attrs, "y1", "0%", vp.Height, units)
-		source.X2 = gradCoord(attrs, "x2", "100%", vp.Width, units)
-		source.Y2 = gradCoord(attrs, "y2", "0%", vp.Height, units)
-	}
-	if tr, err := ParseTransform(attrs["gradientTransform"]); err == nil && attrs["gradientTransform"] != "" {
-		source.Transform = tr
-	}
-	if units != "userSpaceOnUse" {
-		// The object box is applied by cachedGradient so stop parsing is shared
-		// across every shape that references this gradient.
-	}
-	return source, true, nil
+	return out
 }
-
-func cachedGradient(value string, defs map[string]*dom.Node, path *paint.Path, vp Viewport, maxDepth int, cache map[string]*paint.PaintSource) (*paint.PaintSource, bool, error) {
+func cachedGradient(value string, defs map[string]*dom.Node, path *paint.Path, vp Viewport, maxDepth int, cache *gradientCache) (*paint.PaintSource, bool, error) {
 	id := gradientRef(value)
 	if id == "" {
 		return nil, false, nil
 	}
-	key := id
-	if source, ok := cache[key]; ok {
-		return gradientForPath(source, id, defs, path, maxDepth), true, nil
-	}
-	source, ok, err := resolveGradient(value, defs, path, vp, maxDepth)
-	if err != nil {
-		return nil, false, err
-	}
-	if ok {
-		cache[key] = source
-		source = gradientForPath(source, id, defs, path, maxDepth)
-	}
-	return source, ok, nil
-}
-
-func gradientForPath(source *paint.PaintSource, id string, defs map[string]*dom.Node, path *paint.Path, maxDepth int) *paint.PaintSource {
-	units := ""
-	seen := make(map[string]bool)
-	for depth := 0; depth < maxDepth && id != "" && !seen[id]; depth++ {
-		seen[id] = true
-		node := defs[id]
-		if node == nil {
-			break
+	key := gradientKey{id, vp}
+	entry, ok := cache.sources[key]
+	if !ok {
+		def := cache.definition(id, defs, maxDepth)
+		entry = gradientSource{units: def.units, ok: def.ok, err: def.err}
+		if def.ok {
+			source := &paint.PaintSource{Gradient: true, Radial: def.radial, Stops: def.stops, Transform: paint.Identity}
+			attrs, units := def.attrs, def.units
+			if attrs["spreadMethod"] == "reflect" {
+				source.Spread = paint.Reflect
+			} else if attrs["spreadMethod"] == "repeat" {
+				source.Spread = paint.Repeat
+			}
+			if source.Radial {
+				source.X1 = gradCoord(attrs, "cx", "50%", vp.Width, units)
+				source.Y1 = gradCoord(attrs, "cy", "50%", vp.Height, units)
+				source.Radius = gradCoord(attrs, "r", "50%", math.Hypot(vp.Width, vp.Height)/math.Sqrt2, units)
+				source.FX = gradCoord(attrs, "fx", attrsValue(attrs, "cx", "50%"), vp.Width, units)
+				source.FY = gradCoord(attrs, "fy", attrsValue(attrs, "cy", "50%"), vp.Height, units)
+				source.InnerRadius = gradCoord(attrs, "fr", "0%", math.Hypot(vp.Width, vp.Height)/math.Sqrt2, units)
+				source.HasFocal = true
+			} else {
+				source.X1 = gradCoord(attrs, "x1", "0%", vp.Width, units)
+				source.Y1 = gradCoord(attrs, "y1", "0%", vp.Height, units)
+				source.X2 = gradCoord(attrs, "x2", "100%", vp.Width, units)
+				source.Y2 = gradCoord(attrs, "y2", "0%", vp.Height, units)
+			}
+			if tr, err := ParseTransform(attrs["gradientTransform"]); err == nil && attrs["gradientTransform"] != "" {
+				source.Transform = tr
+			}
+			entry.source = source
 		}
-		if v := attribute(node, "gradientUnits"); v != "" {
-			units = v
-			break
-		}
-		href := attribute(node, "href")
-		if href == "" {
-			href = attribute(node, "xlink:href")
-		}
-		if len(href) < 2 || href[0] != '#' {
-			break
-		}
-		id = href[1:]
+		cache.sources[key] = entry
 	}
-	if units == "userSpaceOnUse" {
-		return source
+	if entry.err != nil {
+		return nil, false, entry.err
+	}
+	if !entry.ok {
+		return nil, false, nil
+	}
+	if entry.units == "userSpaceOnUse" {
+		return entry.source, true, nil
 	}
 	box := pathBounds(path)
-	result := *source
-	result.Transform = Mul(paint.Affine{A: box[2] - box[0], D: box[3] - box[1], E: box[0], F: box[1]}, source.Transform)
-	return &result
+	result := *entry.source
+	result.Transform = Mul(paint.Affine{A: box[2] - box[0], D: box[3] - box[1], E: box[0], F: box[1]}, result.Transform)
+	return &result, true, nil
 }
 
 func gradientOpacity(source *paint.PaintSource, opacity float64) *paint.PaintSource {
 	copySource := *source
-	copySource.Stops = append([]paint.GradientStop(nil), source.Stops...)
-	for i := range copySource.Stops {
-		copySource.Stops[i].Color.A = uint8(math.Round(float64(copySource.Stops[i].Color.A) * opacity))
-	}
+	copySource.OpacityScale = opacity - 1
 	return &copySource
-}
-
-func hasElement(node *dom.Node, name string) bool {
-	for n := node.FirstChild; n != nil; n = n.NextSibling {
-		if n.Type == dom.ElementNode && n.LocalName() == name {
-			return true
-		}
-	}
-	return false
 }
 
 func cssDecl(style, name, fallback string) string {

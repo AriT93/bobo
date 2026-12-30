@@ -678,9 +678,20 @@ func FuzzSVGReferences(fuzzer *testing.F) {
 			}
 			_ = defs.AppendChild(node)
 		}
+		focal := elem("radialGradient", map[string]string{"id": "fixedFocal", "cx": "50%", "fx": "20%", "fy": "40%", "r": "50%"})
+		_ = focal.AppendChild(elem("stop", map[string]string{"offset": "0", "stop-color": "red"}))
+		_ = focal.AppendChild(elem("stop", map[string]string{"offset": "1", "stop-color": "blue"}))
+		_ = defs.AppendChild(focal)
+		inner := elem("clipPath", map[string]string{"id": "fixedInner"})
+		_ = inner.AppendChild(elem("rect", map[string]string{"width": "6", "height": "6"}))
+		_ = defs.AppendChild(inner)
+		outer := elem("clipPath", map[string]string{"id": "fixedOuter"})
+		_ = outer.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "clip-path": "url(#fixedInner)"}))
+		_ = defs.AppendChild(outer)
 		_ = root.AppendChild(defs)
+		_ = root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "url(#fixedFocal)", "clip-path": "url(#fixedOuter)", "opacity": "0.4"}))
 		if count > 0 {
-			_ = root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "url(#n0) red", "clip-path": "url(#n1)"}))
+			_ = root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "url(#n0) red", "clip-path": "url(#n1)", "opacity": "0.4"}))
 			_ = root.AppendChild(elem("use", map[string]string{"href": "#n2", "width": "10", "height": "10"}))
 		}
 		shapes, err := Shapes(root, Viewport{10, 10}, Limits{MaxDepth: 16, MaxShapes: 32, MaxPoints: 128})

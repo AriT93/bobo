@@ -30,6 +30,117 @@ func surface(t testing.TB, w, h int) *Surface {
 	return s
 }
 
+func TestReviewFocalGradientAndFinite(t *testing.T) {
+	s := surface(t, 10, 1)
+	source := PaintSource{Gradient: true, Radial: true, X1: 5.5, Y1: .5, FX: 1.5, FY: .5, HasFocal: true, Radius: 4, Stops: []GradientStop{{0, color.NRGBA{R: 255, A: 255}}, {1, color.NRGBA{B: 255, A: 255}}}}
+	if err := s.FillSource(context.Background(), rectangle(t, 0, 0, 10, 1), source, NonZero, Identity); err != nil {
+		t.Fatal(err)
+	}
+	if got := pixel(s, 3, 0); got.B < 55 || got.B > 75 {
+		t.Fatalf("focal quarter=%v", got)
+	}
+	source.FX = math.NaN()
+	if err := s.FillSource(context.Background(), rectangle(t, 0, 0, 10, 1), source, NonZero, Identity); !errors.Is(err, ErrCoordinate) {
+		t.Fatalf("nonfinite focal: %v", err)
+	}
+	for _, field := range []string{"FY", "InnerRadius"} {
+		source.FX = 0
+		switch field {
+		case "FY":
+			source.FY = math.Inf(1)
+		case "InnerRadius":
+			source.InnerRadius = math.NaN()
+		}
+		if err := s.FillSource(context.Background(), rectangle(t, 0, 0, 10, 1), source, NonZero, Identity); !errors.Is(err, ErrCoordinate) {
+			t.Fatalf("nonfinite %s: %v", field, err)
+		}
+		source.FY = 0
+		source.InnerRadius = 0
+	}
+	noSolution := PaintSource{Gradient: true, Radial: true, X1: 0, FX: 5, HasFocal: true, Radius: 1, Stops: []GradientStop{{0, color.NRGBA{R: 255, A: 255}}, {1, color.NRGBA{B: 255, A: 255}}}}
+	u := surface(t, 10, 1)
+	if err := u.FillSource(context.Background(), rectangle(t, 0, 0, 10, 1), noSolution, NonZero, Identity); err != nil {
+		t.Fatal(err)
+	}
+	if a := pixel(u, 6, 0).A; a != 0 {
+		t.Fatalf("no radial solution alpha=%d", a)
+	}
+}
+
+func TestReviewMaskAccounting(t *testing.T) {
+	s := surface(t, 20, 20)
+	path := rectangle(t, 0, 0, 20, 20)
+	for i := 0; i < 40; i++ {
+		if err := s.PushClipPath(context.Background(), path, NonZero, Identity); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.PopClip(); err != nil {
+			t.Fatal(err)
+		}
+		if s.workingMaskBytes != 0 {
+			t.Fatalf("working mask bytes=%d", s.workingMaskBytes)
+		}
+	}
+	bad := ClipPathShape{Path: path, Rule: FillRule(255)}
+	if err := s.PushClip(context.Background(), []ClipPathShape{{Path: path, Rule: NonZero, Nested: [][]ClipPathShape{{bad}}}}); !errors.Is(err, ErrFillRule) {
+		t.Fatalf("nested error: %v", err)
+	}
+	if s.workingMaskBytes != 0 {
+		t.Fatalf("after error: %d", s.workingMaskBytes)
+	}
+}
+
+func TestReviewManySmallClipShapes(t *testing.T) {
+	s := surface(t, 1000, 1000)
+	shapes := make([]ClipPathShape, 4096)
+	unit := rectangle(t, 0, 0, 1, 1)
+	for i := range shapes {
+		x, y := float64(i%64)*999/63, float64(i/64)*999/63
+		shapes[i] = ClipPathShape{Path: unit, Transform: Affine{A: 1, D: 1, E: x, F: y}}
+	}
+	if err := s.PushClip(context.Background(), shapes); err != nil {
+		t.Fatal(err)
+	}
+	if s.workingMaskBytes != 0 {
+		t.Fatalf("working mask bytes=%d", s.workingMaskBytes)
+	}
+	if err := s.PopClip(); err != nil {
+		t.Fatal(err)
+	}
+	if s.maskBytes != 0 || s.workingMaskBytes != 0 {
+		t.Fatalf("mask bytes=%d working=%d", s.maskBytes, s.workingMaskBytes)
+	}
+}
+
+func TestReviewMaskFailureAccounting(t *testing.T) {
+	path := rectangle(t, 0, 0, 20, 20)
+	for _, tc := range []struct {
+		name   string
+		limits Limits
+		shapes []ClipPathShape
+		want   error
+	}{
+		{"result reservation", Limits{MaxMaskBytes: 1}, []ClipPathShape{{Path: path}}, ErrLimit},
+		{"part reservation", Limits{MaxMaskBytes: 400}, []ClipPathShape{{Path: path}, {Path: path}}, ErrLimit},
+		{"raster work", Limits{MaxWork: 450}, []ClipPathShape{{Path: path}}, ErrLimit},
+		{"nested rule", Limits{}, []ClipPathShape{{Path: path, Nested: [][]ClipPathShape{{{Path: path, Rule: FillRule(255)}}}}}, ErrFillRule},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, err := NewSurface(20, 20, tc.limits)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = s.PushClip(context.Background(), tc.shapes)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("error=%v", err)
+			}
+			if s.workingMaskBytes != 0 || s.maskBytes != 0 {
+				t.Fatalf("mask bytes=%d working=%d", s.maskBytes, s.workingMaskBytes)
+			}
+		})
+	}
+}
+
 func pixel(s *Surface, x, y int) color.RGBA {
 	i := (y*s.Width() + x) * 4
 	p := s.Pixels()
