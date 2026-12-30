@@ -159,6 +159,7 @@ and -feeds-export for feed list output and OPML.
 | `, e o` | Save page to Obsidian (page.obsidian) |
 | `, e n` | Send page to Notion (page.notion) |
 | `, p a` | open Wayback copy (archive.open) |
+| `, p c` | open page in Chrome tab (page.open-chrome) |
 | <code>&#124;</code> | pipe view to command (page.pipe) |
 | `, p s` | save captured DOM (page.save-source) |
 

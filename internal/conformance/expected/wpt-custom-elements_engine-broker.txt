@@ -118,7 +118,6 @@ custom-elements/builtin-coverage.html: li: Operator 'new' should instantiate a c
 custom-elements/builtin-coverage.html: li: document.createElement() should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: link: Operator 'new' should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: link: document.createElement() should instantiate a customized built-in element
-custom-elements/builtin-coverage.html: link: innerHTML should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: main: Operator 'new' should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: main: document.createElement() should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: map: Operator 'new' should instantiate a customized built-in element
@@ -129,7 +128,6 @@ custom-elements/builtin-coverage.html: menu: Operator 'new' should instantiate a
 custom-elements/builtin-coverage.html: menu: document.createElement() should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: meta: Operator 'new' should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: meta: document.createElement() should instantiate a customized built-in element
-custom-elements/builtin-coverage.html: meta: innerHTML should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: meter: Operator 'new' should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: meter: document.createElement() should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: nav: Operator 'new' should instantiate a customized built-in element
@@ -170,7 +168,6 @@ custom-elements/builtin-coverage.html: samp: Operator 'new' should instantiate a
 custom-elements/builtin-coverage.html: samp: document.createElement() should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: script: Operator 'new' should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: script: document.createElement() should instantiate a customized built-in element
-custom-elements/builtin-coverage.html: script: innerHTML should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: section: Operator 'new' should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: section: document.createElement() should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: select: Operator 'new' should instantiate a customized built-in element
@@ -187,7 +184,6 @@ custom-elements/builtin-coverage.html: strong: Operator 'new' should instantiate
 custom-elements/builtin-coverage.html: strong: document.createElement() should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: style: Operator 'new' should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: style: document.createElement() should instantiate a customized built-in element
-custom-elements/builtin-coverage.html: style: innerHTML should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: sub: Operator 'new' should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: sub: document.createElement() should instantiate a customized built-in element
 custom-elements/builtin-coverage.html: summary: Operator 'new' should instantiate a customized built-in element
@@ -299,10 +295,6 @@ custom-elements/reactions/HTMLOptionElement.html: selected on HTMLOptionElement 
 custom-elements/reactions/HTMLOptionsCollection.html: selectedIndex on HTMLOptionsCollection must enqueue connectedCallback when cloning a custom element into selectedcontent
 custom-elements/reactions/HTMLSelectElement.html: selectedIndex on HTMLSelectElement must enqueue connectedCallback when cloning a custom element into selectedcontent
 custom-elements/reactions/HTMLSelectElement.html: value on HTMLSelectElement must enqueue connectedCallback when cloning a custom element into selectedcontent
-custom-elements/reactions/HTMLTableElement.html: caption on HTMLTableElement must enqueue connectedCallback when inserting a custom element
-custom-elements/reactions/HTMLTableElement.html: tFoot on HTMLTableElement must enqueue connectedCallback when inserting a custom element
-custom-elements/reactions/HTMLTableElement.html: tHead on HTMLTableElement must enqueue connectedCallback when inserting a custom element
-custom-elements/reactions/ShadowRoot.html: innerHTML on ShadowRoot must upgrade a custom element
 custom-elements/registries/Document-importNode-cross-document.window.js: Cloning including shadow tree with global registry (scoped registry target)
 custom-elements/registries/Document-importNode-cross-document.window.js: Cloning including shadow tree with scoped registry
 custom-elements/registries/Document-importNode-cross-document.window.js: Cloning including shadow tree with scoped registry (null registry target)

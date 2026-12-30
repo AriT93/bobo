@@ -97,6 +97,7 @@ func uiCommandHandlers() map[string]commandHandler {
 		"visual.copy-org":            simpleCommand(Model.cmdCopyVisualOrg),
 		"visual.copy-markdown":       simpleCommand(Model.cmdCopyVisualMarkdown),
 		"archive.open":               simpleCommand(Model.cmdOpenArchive),
+		"page.open-chrome":           simpleCommand(Model.cmdOpenChrome),
 		"page.save-source":           simpleCommand(Model.cmdSavePageSource),
 		"page.bookmark":              simpleCommand(Model.cmdBookmarkPage),
 		"page.save":                  simpleCommand(Model.cmdSavePage),

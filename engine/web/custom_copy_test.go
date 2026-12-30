@@ -77,3 +77,17 @@ String(made.kept)`); got != "true" {
 		t.Fatalf("scoped registry after GC: %s", got)
 	}
 }
+
+// Chrome and Firefox upgrade the elements of parsed markup in a detached tree,
+// but not in a template.
+func TestCustomElementsInParsedFragments(t *testing.T) {
+	check(t, options_{}, `<p id=p>`, `
+		class X extends HTMLElement {}; customElements.define("x-c", X);
+		let html="<x-c></x-c>", made=[];
+		let d=document.createElement("div"); d.innerHTML=html; made.push(d.firstChild);
+		let s=document.createElement("div").attachShadow({mode:"open"}); s.innerHTML=html; made.push(s.firstChild);
+		let e=document.createElement("div"); e.append("text"); e.insertAdjacentHTML("beforeend", html); made.push(e.lastChild);
+		let r=document.createRange(); r.selectNode(p); made.push(r.createContextualFragment(html).firstChild);
+		let t=document.createElement("template"); t.innerHTML=html; made.push(t.content.firstChild);
+		made.map(x => x instanceof X).join()`, "true,true,true,true,false")
+}

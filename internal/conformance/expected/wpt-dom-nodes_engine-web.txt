@@ -141,7 +141,6 @@ dom/nodes/moveBefore/focus-preserve.html: Focus is fixed up after moveBefore() m
 dom/nodes/moveBefore/focus-preserve.html: Focus is fixed up after moveBefore() moves the focused element into an inert subtree
 dom/nodes/moveBefore/focus-within.html: :focus-within should be eventually up to date when moving to a subtree that would become inert via style
 dom/nodes/moveBefore/focus-within.html: :focus-within should be eventually up to date when moving to an inert subtree
-dom/nodes/moveBefore/form-associated-custom-element-reset.html: Moving a custom control without an ID across a shadow boundary resets its form owner
 dom/nodes/moveBefore/form-associated-custom-element-reset.html: Moving a non-form ID match updates custom control form owners in a document
 dom/nodes/moveBefore/form-associated-custom-element-reset.html: Moving a non-form ID match updates custom control form owners in a shadow tree
 dom/nodes/moveBefore/form-associated-custom-element-reset.html: Moving an ancestor of an ID match across a shadow boundary updates custom control form owners in both trees

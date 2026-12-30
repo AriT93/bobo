@@ -430,6 +430,11 @@ Send page to Notion (page.notion).
 @item , p a
 open Wayback copy (archive.open).
 @end table
+@kindex , p c
+@table @asis
+@item , p c
+open page in Chrome tab (page.open-chrome).
+@end table
 @kindex |
 @table @asis
 @item |

@@ -40,6 +40,9 @@ type Hooks struct {
 	// RegistryDefault returns the document's window registry for an inserted
 	// node whose registry is explicitly null. It is only called for those nodes.
 	RegistryDefault func() (any, bool)
+	// TreeChanged runs after a child was inserted or removed, including in a
+	// disconnected subtree. MoveBefore calls it once, after Moved.
+	TreeChanged func(parent, child *Node, added bool)
 	// Moved gets the watched elements that MoveBefore moved, instead of the next
 	// ones.
 	Moved func([]*Node)

@@ -1,4 +1,4 @@
-This is bobo.info, produced by makeinfo version 7.2 from bobo.texi.
+This is bobo.info, produced by makeinfo version 7.3 from bobo.texi.
 
 INFO-DIR-SECTION Internet
 START-INFO-DIR-ENTRY
@@ -994,7 +994,7 @@ and, with ‘-vault’ or ‘BOBO_OBSIDIAN_VAULT’, creates it under the vault.
 Existing notes are never overwritten.  ‘open = "uri"’ opens the saved
 page note through the configured opener.  ‘open = "cli"’ uses ‘obsidian’
 on PATH, or ‘/Applications/Obsidian.app/Contents/MacOS/obsidian-cli’ on
-macOS.  Enable CLI in Obsidian under Settings > General > Advanced and
+macOS. Enable CLI in Obsidian under Settings > General > Advanced and
 keep the app running.
 
    Visual appends write directly to the vault and work in private
@@ -2452,6 +2452,8 @@ i
      Send page to Notion (page.notion).
 , p a
      open Wayback copy (archive.open).
+, p c
+     open page in Chrome tab (page.open-chrome).
 |
      pipe view to command (page.pipe).
 , p s
@@ -2610,7 +2612,7 @@ Concept index
                                                                (line  6)
 * [commands]:                            Configuration tables. (line 79)
 * [forge]:                               Configuration tables. (line 94)
-* [general]:                             Configuration tables. (line  5)
+* [general]:                             Configuration tables. (line  6)
 * 1Password:                             Password managers.    (line  6)
 * agents:                                Command line and agents.
                                                                (line  6)
@@ -2700,7 +2702,7 @@ Concept index
 * KeePassXC:                             Password managers.    (line  6)
 * key bindings:                          Keymaps.              (line  6)
 * key help:                              Overview.             (line 44)
-* key index:                             Key index.            (line  5)
+* key index:                             Key index.            (line  6)
 * keymaps:                               Keymaps.              (line  6)
 * keywords:                              Search.               (line 18)
 * Kitty graphics:                        Images and colors.    (line  6)
@@ -2868,26 +2870,27 @@ Concept index
 * , e o:                                 Obsidian and Notion. (line   6)
 * , e o <1>:                             Key index.           (line 221)
 * , g d:                                 Local Git.           (line   6)
-* , g d <1>:                             Key index.           (line 235)
+* , g d <1>:                             Key index.           (line 237)
 * , g l:                                 Local Git.           (line   6)
-* , g l <1>:                             Key index.           (line 237)
+* , g l <1>:                             Key index.           (line 239)
 * , o c:                                 Visual mode and copying.
                                                               (line  49)
 * , o c <1>:                             Org capture.         (line   6)
-* , o c, [visual] , o c:                 Key index.           (line 249)
+* , o c, [visual] , o c:                 Key index.           (line 251)
 * , o e:                                 Org export.          (line   6)
-* , o e <1>:                             Key index.           (line 247)
+* , o e <1>:                             Key index.           (line 249)
 * , o i:                                 Visual mode and copying.
                                                               (line  51)
 * , o i <1>:                             Org capture.         (line   6)
 * , o o:                                 Org export.          (line   6)
-* , o o <1>:                             Key index.           (line 245)
+* , o o <1>:                             Key index.           (line 247)
 * , p a:                                 Wayback fallback.    (line   6)
 * , p a <1>:                             Key index.           (line 225)
+* , p c:                                 Key index.           (line 227)
 * , p s:                                 Org export.          (line  29)
 * , p s <1>:                             Serving and saving source.
                                                               (line   6)
-* , p s <2>:                             Key index.           (line 229)
+* , p s <2>:                             Key index.           (line 231)
 * , p t:                                 Live updates.        (line   6)
 * , p t <1>:                             Key index.           (line  89)
 * , p u:                                 Serving and saving source.
@@ -2899,7 +2902,7 @@ Concept index
                                                               (line 201)
 * ?:                                     Getting started.     (line  43)
 * .:                                     Tour and read later. (line   6)
-* . <1>:                                 Key index.           (line 255)
+* . <1>:                                 Key index.           (line 257)
 * [:                                     Links and following. (line  19)
 * [ [:                                   Multi-page articles. (line   6)
 * [ [ <1>:                               Diffs and patches.   (line  28)
@@ -2946,16 +2949,16 @@ Concept index
 * [visual] , e d:                        Key index.           (line 121)
 * [visual] , e i:                        Key index.           (line 123)
 * [visual] , e n:                        Key index.           (line 119)
-* [visual] , o i:                        Key index.           (line 243)
+* [visual] , o i:                        Key index.           (line 245)
 * [visual] $, [visual] 0:                Key index.           (line 143)
 * [visual] b, [visual] e, [visual] w:    Key index.           (line 133)
-* [visual] g b:                          Key index.           (line 275)
-* [visual] g d, g d:                     Key index.           (line 273)
-* [visual] g r, g r:                     Key index.           (line 277)
+* [visual] g b:                          Key index.           (line 277)
+* [visual] g d, g d:                     Key index.           (line 275)
+* [visual] g r, g r:                     Key index.           (line 279)
 * [visual] h, [visual] left:             Key index.           (line 137)
 * [visual] l, [visual] right:            Key index.           (line 139)
 * [visual] M:                            Key index.           (line 125)
-* [visual] n, n:                         Key index.           (line 265)
+* [visual] n, n:                         Key index.           (line 267)
 * [visual] V:                            Key index.           (line 145)
 * [visual] v:                            Key index.           (line 147)
 * [visual] Y:                            Key index.           (line 127)
@@ -2970,7 +2973,7 @@ Concept index
 * * <1>:                                 Key index.           (line 207)
 * /:                                     Getting started.     (line  30)
 * / <1>:                                 Search.              (line   6)
-* /, [visual] /:                         Key index.           (line 263)
+* /, [visual] /:                         Key index.           (line 265)
 * \:                                     Reader and page view.
                                                               (line  17)
 * \ <1>:                                 Serving and saving source.
@@ -2982,7 +2985,7 @@ Concept index
 * = <1>:                                 Key index.           (line  81)
 * |:                                     Visual mode and copying.
                                                               (line  60)
-* | <1>:                                 Key index.           (line 227)
+* | <1>:                                 Key index.           (line 229)
 * $:                                     Visual mode and copying.
                                                               (line  26)
 * 0:                                     Links and following. (line  10)
@@ -3044,7 +3047,7 @@ Concept index
 * I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter: Key index.
                                                               (line 107)
 * j:                                     Getting started.     (line  22)
-* J:                                     Local Git.           (line  28)
+* J:                                     Local Git.           (line  27)
 * k:                                     Getting started.     (line  22)
 * K:                                     Local Git.           (line  27)
 * L:                                     Getting started.     (line  37)
@@ -3057,7 +3060,7 @@ Concept index
 * M <1>:                                 Feeds.               (line  31)
 * n:                                     Search.              (line   6)
 * N:                                     Search.              (line   6)
-* N, [visual] N:                         Key index.           (line 267)
+* N, [visual] N:                         Key index.           (line 269)
 * o:                                     Getting started.     (line  41)
 * o <1>:                                 The open prompt.     (line   6)
 * O:                                     The open prompt.     (line   6)
@@ -3084,7 +3087,7 @@ Concept index
 * shift+tab:                             Links and following. (line  19)
 * space:                                 Getting started.     (line  25)
 * t:                                     Tour and read later. (line   6)
-* t <1>:                                 Key index.           (line 257)
+* t <1>:                                 Key index.           (line 259)
 * tab:                                   Links and following. (line  16)
 * u:                                     Tabs.                (line  26)
 * u <1>:                                 Key index.           (line 111)
@@ -3148,48 +3151,48 @@ Node: Export and capture31881
 Node: Org export32093
 Node: Org capture33491
 Node: Obsidian and Notion35002
-Node: Feeds38272
-Node: Forms39565
-Node: Page forms39845
-Node: Password managers40590
-Node: HTTP authentication42175
-Node: Single sign-on43167
-Node: Sessions and visible browsers45838
-Node: Documents47584
-Node: Markdown and Org47784
-Node: Man pages48936
-Node: PDFs49763
-Node: EPUBs50747
-Node: Images51395
-Node: Diffs and patches52089
-Node: Source53006
-Node: Source files53272
-Node: Go to definition54560
-Node: Local Git56700
-Node: Pull requests and commits57799
-Node: Serving and saving source59105
-Node: Site rules59640
-Node: Site rules in the configuration59891
-Node: Cache and offline61637
-Node: Wayback fallback62838
-Node: Command line and agents63434
-Node: Dumping pages63756
-Node: Narrowing and paging output65618
-Node: Forms and controls66877
-Node: JSON output68511
-Node: Batches and the warm daemon70297
-Node: Exit codes72095
-Node: Agent practice73068
-Node: Configuration74077
-Node: File and precedence74296
-Node: Configuration tables75327
-Node: Environment variables79630
-Node: Keymaps81349
-Node: Customizing keys81520
-Node: Migrating from the old keys83742
-Node: Key index84376
-Node: Emacs integration91360
-Node: Concept index93434
+Node: Feeds38271
+Node: Forms39564
+Node: Page forms39844
+Node: Password managers40589
+Node: HTTP authentication42174
+Node: Single sign-on43166
+Node: Sessions and visible browsers45837
+Node: Documents47583
+Node: Markdown and Org47783
+Node: Man pages48935
+Node: PDFs49762
+Node: EPUBs50746
+Node: Images51394
+Node: Diffs and patches52088
+Node: Source53005
+Node: Source files53271
+Node: Go to definition54559
+Node: Local Git56699
+Node: Pull requests and commits57798
+Node: Serving and saving source59104
+Node: Site rules59639
+Node: Site rules in the configuration59890
+Node: Cache and offline61636
+Node: Wayback fallback62837
+Node: Command line and agents63433
+Node: Dumping pages63755
+Node: Narrowing and paging output65617
+Node: Forms and controls66876
+Node: JSON output68510
+Node: Batches and the warm daemon70296
+Node: Exit codes72094
+Node: Agent practice73067
+Node: Configuration74076
+Node: File and precedence74295
+Node: Configuration tables75326
+Node: Environment variables79629
+Node: Keymaps81348
+Node: Customizing keys81519
+Node: Migrating from the old keys83741
+Node: Key index84375
+Node: Emacs integration91414
+Node: Concept index93488
 
 End Tag Table
 

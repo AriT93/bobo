@@ -92,6 +92,7 @@ var leaderManifest = []leaderEntry{
 	{"a b", "auth.visible-browser", ""},
 	{"a p", "auth.password-manager", ""},
 	{"p a", "archive.open", ""},
+	{"p c", "page.open-chrome", ""},
 	{"p s", "page.save-source", ""},
 	{"p u", "view.source", ""},
 	{"p t", "view.live", ""},
@@ -112,7 +113,7 @@ func (e leaderEntry) wantFor(fx keyFixture) string {
 var migratedCommands = []string{
 	"org.protocol", "org.export", "org.export-open", "org.inbox", "page.obsidian",
 	"page.notion", "selection.notion", "git.changes", "git.history",
-	"auth.visible-browser", "auth.password-manager", "archive.open",
+	"auth.visible-browser", "auth.password-manager", "archive.open", "page.open-chrome",
 	"page.save-source", "view.source", "view.live",
 	"selection.obsidian-inbox", "selection.obsidian-daily",
 }

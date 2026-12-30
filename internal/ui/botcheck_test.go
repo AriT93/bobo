@@ -14,7 +14,7 @@ func TestBotCheckPageSetsHint(t *testing.T) {
 	m = mm.(Model)
 	mm, _ = m.Update(loadedMsg{seq: m.seq, entry: mustEntry(t, "https://www.google.com/sorry", "<html><body><p>Our systems have detected unusual traffic from your network.</p></body></html>")})
 	got := mm.(Model)
-	if !got.statusErr || !strings.Contains(got.status, "-search") || strings.Contains(got.status, "loaded in") {
+	if !got.statusErr || !strings.Contains(got.status, ", p c opens it in Chrome") || strings.Contains(got.status, "loaded in") {
 		t.Fatalf("status %q (err=%v)", got.status, got.statusErr)
 	}
 }
@@ -30,10 +30,10 @@ func TestEmptyHTTPRefusalAppearsInPageAndStatus(t *testing.T) {
 	m = mm.(Model)
 	mm, _ = m.Update(loadedMsg{seq: m.seq, entry: e})
 	got := mm.(Model)
-	if !got.statusErr || !strings.Contains(got.status, "HTTP 403, bot check") || !strings.Contains(got.status, "-engine chrome") {
+	if !got.statusErr || !strings.Contains(got.status, "news.test (HTTP 403, bot check)") || !strings.Contains(got.status, ", p c opens it in Chrome") {
 		t.Fatalf("status %q (err=%v)", got.status, got.statusErr)
 	}
-	if !strings.Contains(strings.Join(got.cur.res.Plain, "\n"), "HTTP 403, bot check") {
+	if !strings.Contains(strings.Join(got.cur.res.Plain, "\n"), "news.test (HTTP 403, bot check)") {
 		t.Fatalf("page does not show refusal message: %#v", got.cur.res.Plain)
 	}
 	if got.cur.page.HTML != html {
@@ -41,12 +41,12 @@ func TestEmptyHTTPRefusalAppearsInPageAndStatus(t *testing.T) {
 	}
 }
 
-func TestRefusalMessageOnlySuggestsChromeForBobo(t *testing.T) {
+func TestRefusalMessageSuggestsChromeForOtherEngines(t *testing.T) {
 	const source = `<html><head><title>nytimes.com</title></head><body></body></html>`
 	for _, tc := range []struct {
 		engine string
 		want   bool
-	}{{"bobo", true}, {"chrome", false}} {
+	}{{"bobo", true}, {"firefox", true}, {"chrome", false}} {
 		e := mustEntry(t, "https://news.test/", source)
 		e.page.HTTPStatus, e.page.Title = 403, "nytimes.com"
 		m := New(Config{EngineName: tc.engine})
@@ -54,7 +54,7 @@ func TestRefusalMessageOnlySuggestsChromeForBobo(t *testing.T) {
 		m = mm.(Model)
 		mm, _ = m.Update(loadedMsg{seq: m.seq, entry: e})
 		got := mm.(Model)
-		if strings.Contains(got.status, "-engine chrome") != tc.want {
+		if strings.Contains(got.status, "opens it in Chrome") != tc.want {
 			t.Errorf("engine %s status %q", tc.engine, got.status)
 		}
 	}

@@ -330,6 +330,10 @@ func (w *Window) parseFragment(context *dom.Node, markup string) (*dom.Node, err
 }
 
 func (w *Window) parseFragmentWithOptions(context *dom.Node, markup string, declarative bool) (*dom.Node, error) {
+	return w.parseFragmentFor(context, markup, declarative, nil)
+}
+
+func (w *Window) parseFragmentFor(context *dom.Node, markup string, declarative bool, registryContext *dom.Node) (*dom.Node, error) {
 	if !context.HTMLDocument() {
 		return w.parseXMLFragment(context, markup)
 	}
@@ -368,6 +372,17 @@ func (w *Window) parseFragmentWithOptions(context *dom.Node, markup string, decl
 			v.SetHostFlag(true)
 		}
 	}
+	if registryContext != nil && registryContext.CustomRegistrySet {
+		r, _ := registryContext.CustomRegistry.(*registry)
+		for v := f.FirstChild; v != nil; v = v.Next(f) {
+			dom.WalkShadows(v, func(n *dom.Node) {
+				if !n.CustomRegistrySet {
+					setNodeRegistry(w, n, r)
+				}
+			})
+		}
+	}
+	w.upgradeCustomElements(f)
 	return f, nil
 }
 
@@ -378,7 +393,7 @@ func (n *node) SetInnerHTML(s string) error {
 	if context.Type == dom.ShadowRootNode {
 		context = context.Host
 	}
-	f, err := n.w.parseFragment(context, s)
+	f, err := n.w.parseFragmentFor(context, s, false, n.n)
 	if err != nil {
 		return err
 	}
@@ -394,7 +409,7 @@ func (n *node) SetHTMLUnsafe(s string) error {
 	if context.Type == dom.ShadowRootNode {
 		context = context.Host
 	}
-	f, err := n.w.parseFragmentWithOptions(context, s, true)
+	f, err := n.w.parseFragmentFor(context, s, true, n.n)
 	if err != nil {
 		return err
 	}

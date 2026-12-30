@@ -744,10 +744,10 @@ func fromImportNodeOptions(c *bind.Ctx, v js.Value) (x api.ImportNodeOptions, er
 }
 
 func readImportNodeOptions(d *bind.Dict, x *api.ImportNodeOptions) {
+	x.CustomElementRegistry.Set = bind.Member(d, "customElementRegistry", fromCustomElementRegistry, &x.CustomElementRegistry.Value)
 	if !bind.Member(d, "selfOnly", bind.Boolean, &x.SelfOnly) {
 		x.SelfOnly = false
 	}
-	x.CustomElementRegistry.Set = bind.Member(d, "customElementRegistry", fromCustomElementRegistry, &x.CustomElementRegistry.Value)
 }
 
 func toImportNodeOptions(c *bind.Ctx, x api.ImportNodeOptions) (js.Value, error) {
@@ -757,10 +757,10 @@ func toImportNodeOptions(c *bind.Ctx, x api.ImportNodeOptions) (js.Value, error)
 }
 
 func writeImportNodeOptions(d *bind.OutDict, x *api.ImportNodeOptions) {
-	bind.Put(d, "selfOnly", bind.ToBoolean, x.SelfOnly)
 	if x.CustomElementRegistry.Set {
 		bind.Put(d, "customElementRegistry", toCustomElementRegistry, x.CustomElementRegistry.Value)
 	}
+	bind.Put(d, "selfOnly", bind.ToBoolean, x.SelfOnly)
 }
 
 func fromShadowRootInit(c *bind.Ctx, v js.Value) (x api.ShadowRootInit, err error) {
@@ -3838,13 +3838,6 @@ func init() {
 			}
 			return js.Value{}, self.SetInnerHTML(v)
 		})},
-		{Name: "setHTMLUnsafe", Length: 1, Call: bind.Method(classShadowRoot, "setHTMLUnsafe", 1, bind.CEReactions, func(c *bind.Ctx, self api.ShadowRoot) (js.Value, error) {
-			v, err := bind.Arg(c, 0, bind.DOMString)
-			if err != nil {
-				return js.Value{}, err
-			}
-			return js.Undefined, self.SetHTMLUnsafe(v)
-		})},
 		{Name: "customElementRegistry", Get: bind.Method(classShadowRoot, "customElementRegistry", 0, 0, func(c *bind.Ctx, self api.ShadowRoot) (js.Value, error) {
 			return toNullableCustomElementRegistry(c, self.CustomElementRegistry())
 		})},
@@ -3864,6 +3857,13 @@ func init() {
 				return js.Value{}, err
 			}
 			return bind.ToDOMString(c, r)
+		})},
+		{Name: "setHTMLUnsafe", Length: 1, Call: bind.Method(classShadowRoot, "setHTMLUnsafe", 1, bind.CEReactions, func(c *bind.Ctx, self api.ShadowRoot) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetHTMLUnsafe(a0)
 		})},
 		{Name: "elementFromPoint", Length: 2, Call: bind.Method(classShadowRoot, "elementFromPoint", 2, 0, func(c *bind.Ctx, self api.ShadowRoot) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.Double)
@@ -3946,13 +3946,6 @@ func init() {
 				return js.Value{}, err
 			}
 			return js.Value{}, self.SetInnerHTML(v)
-		})},
-		{Name: "setHTMLUnsafe", Length: 1, Call: bind.Method(classElement, "setHTMLUnsafe", 1, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
-			v, err := bind.Arg(c, 0, bind.DOMString)
-			if err != nil {
-				return js.Value{}, err
-			}
-			return js.Undefined, self.SetHTMLUnsafe(v)
 		})},
 		{Name: "outerHTML", Get: bind.Method(classElement, "outerHTML", 0, 0, func(c *bind.Ctx, self api.Element) (js.Value, error) { return bind.ToDOMString(c, self.OuterHTML()) }), Set: bind.Method(classElement, "outerHTML", 0, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
 			v, err := bind.Arg(c, 0, fromLegacyNullToEmptyStringDOMString)
@@ -4419,6 +4412,13 @@ func init() {
 				return js.Value{}, err
 			}
 			return bind.ToDOMString(c, r)
+		})},
+		{Name: "setHTMLUnsafe", Length: 1, Call: bind.Method(classElement, "setHTMLUnsafe", 1, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
+			a0, err := bind.Arg(c, 0, bind.DOMString)
+			if err != nil {
+				return js.Value{}, err
+			}
+			return js.Value{}, self.SetHTMLUnsafe(a0)
 		})},
 		{Name: "insertAdjacentHTML", Length: 2, Call: bind.Method(classElement, "insertAdjacentHTML", 2, bind.CEReactions, func(c *bind.Ctx, self api.Element) (js.Value, error) {
 			a0, err := bind.Arg(c, 0, bind.DOMString)

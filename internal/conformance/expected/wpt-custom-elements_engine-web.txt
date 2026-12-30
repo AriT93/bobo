@@ -86,8 +86,6 @@ custom-elements/form-associated/ElementInternals-submit-behavior-default-invalid
 custom-elements/form-associated/ElementInternals-submit-behavior-default-invalidation.tentative.html: Upgrading form-associated custom elements with HTMLSubmitButtonBehavior invalidates :default
 custom-elements/form-associated/ElementInternals-submit-behavior-dialog.tentative.html
 custom-elements/form-associated/fieldset-elements-during-construction.html: Form associated custom element isn't a fieldset listed element until fully custom
-custom-elements/form-associated/form-disabled-callback.html: A disabled form-associated custom element should not submit an entry for it
-custom-elements/form-associated/form-disabled-callback.html: Relationship with FIELDSET
 custom-elements/form-associated/upgrade-pseudo-class-invalidation.html: Upgrading in a detached subtree or inactive document succeeds
 custom-elements/microtasks-and-constructors.html: Microtasks evaluate immediately when the stack is empty inside the parser, causing the checks on no attributes to fail
 custom-elements/parser/parser-constructs-custom-element-in-document-write.html: HTML parser should call connectedCallback before appending child nodes inside document.write
@@ -126,7 +124,6 @@ custom-elements/reactions/HTMLElement.html: popover on HTMLElement must enqueue 
 custom-elements/reactions/Range.html: cloneContents on Range must enqueue an attributeChanged reaction when cloning an element only for observed attributes
 custom-elements/reactions/Range.html: cloneContents on Range must enqueue an attributeChanged reaction when cloning an element with an observed attribute
 custom-elements/reactions/Range.html: cloneContents on Range must not enqueue an attributeChanged reaction when cloning an element with an unobserved attribute
-custom-elements/reactions/Range.html: createContextualFragment on Range must construct a custom element
 custom-elements/reactions/customized-builtins/HTMLMetaElement.html: content on HTMLMetaElement must enqueue an attributeChanged reaction when adding a new attribute
 custom-elements/reactions/customized-builtins/HTMLMetaElement.html: content on HTMLMetaElement must enqueue an attributeChanged reaction when replacing an existing attribute
 custom-elements/reactions/customized-builtins/HTMLMetaElement.html: httpEquiv on HTMLMetaElement must enqueue an attributeChanged reaction when adding a new attribute
