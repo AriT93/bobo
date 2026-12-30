@@ -108,16 +108,22 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
-- Never run programs that the git config of a repository names: opening a file in a repository from someone else, or in an archive that contains one, could run a command. Affects 0.7.0 to 0.9.0. The status line does not say "modified" anymore
-- Ask once per repository before `gd`, `gr` or an import link starts a language server, which can run code of the repository
-- Fill a saved login without asking only on the port it was saved for
-- Ask before a background tab or a feed entry opens a local file, a git repository or an app; Emacs and Neovim ask as well
+- Ask in Emacs and Neovim before a link opens a local file, a git repository or an app
 - Limit the memory that a page can make the web engine use for checked downloads
 - Keep the bytes of WebCrypto keys from scripts that replaced built-in functions
 - Refuse data of other sites that a page requests as a script
 - Share the space for site storage and IndexedDB fairly between sites, and reject cookies for a whole registry such as `co.uk.`
 - Remove characters that reorder text from pages and feeds, and keep page titles inside their link in the Org inbox
 - Do not pass `BOBO_AUTH_USER` and `BOBO_AUTH_PASS` to other programs
+
+## [0.9.1] - 2026-12-30
+
+### Security
+
+- Never run programs that the git config of a repository names: opening a file in a repository from someone else, or in an archive that contains one, could run a command. Affects 0.7.0 to 0.9.0. The status line does not say "modified" anymore
+- Ask once per repository before `gd`, `gr` or an import link starts a language server, which can run code of the repository
+- Fill a saved login without asking only on the port it was saved for
+- Ask before a background tab or a feed entry opens a local file, a git repository or an app
 
 ## [0.9.0] - 2026-12-25
 
