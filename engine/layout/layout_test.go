@@ -28,6 +28,15 @@ func byID(doc *dom.Document, id string) *dom.Node {
 	return nil
 }
 
+func TestPercentageSizeNeedsDefiniteContainingBlock(t *testing.T) {
+	// CSS Sizing 4 transfers only definite constraints. A percentage against
+	// an indefinite height therefore cannot become a transferred width limit.
+	n := length{kind: lFixed, share: true, pct: 50}
+	if _, ok := n.resolve(none); ok {
+		t.Fatal("percentage resolved against an indefinite containing block")
+	}
+}
+
 // view lays markup out with no margin on the body.
 func view(t testing.TB, markup string, o Options) (*View, func(string) *dom.Node) {
 	t.Helper()
@@ -140,7 +149,41 @@ func TestGeometry(t *testing.T) {
 			map[string]Rect{"a": {10, 10, 40, 20}}},
 		{"replaced ratio", `<canvas id=a width=40 height=20 style="width:100px"></canvas>`,
 			map[string]Rect{"a": {0, 0, 100, 50}}},
+		// Intrinsic sizing keywords on a replaced element's width don't make
+		// that axis definite when a specified height and natural ratio determine it.
+		{"replaced intrinsic width follows definite height ratio", `<canvas id=a width=100 height=100 style="display:block;padding:2px;border:3px solid;width:min-content;height:50px"></canvas><canvas id=b width=100 height=100 style="display:block;padding:2px;border:3px solid;min-width:max-content;height:50px"></canvas>`,
+			map[string]Rect{"a": {0, 0, 60, 60}, "b": {0, 60, 60, 60}}},
+		{"replaced min width bounds transfer definite height", `<canvas id=a width=100 height=100 style="display:block;width:0;height:50px;min-width:50px;margin:5px;padding:2px;border:3px solid"></canvas><canvas id=b width=100 height=100 style="display:block;width:0;height:50px;min-width:min-content;margin:5px;padding:2px;border:3px solid"></canvas><canvas id=c width=100 height=100 style="display:block;width:0;height:50px;min-width:fit-content;margin:5px;padding:2px;border:3px solid"></canvas>`, map[string]Rect{"a": {5, 5, 60, 60}, "b": {5, 70, 60, 60}, "c": {5, 135, 60, 60}}},
+		{"replaced stretch accounts for margins and edges", `<div style="width:200px;height:100px"><canvas id=a width=100 height=100 style="display:block;width:stretch;margin:5px;padding:2px;border:3px solid"></canvas></div><div style="width:200px;height:100px"><canvas id=b width=100 height=100 style="display:block;min-width:stretch;margin:5px;padding:2px;border:3px solid"></canvas></div><div style="width:200px;height:100px"><canvas id=c width=100 height=100 style="display:block;height:stretch;margin:5px;padding:2px;border:3px solid"></canvas></div>`,
+			map[string]Rect{"a": {5, 5, 190, 190}, "b": {5, 110, 190, 190}, "c": {5, 215, 90, 90}}},
+		{"replaced intrinsic height constraints contribute through ratio", `<div id=a style="width:max-content;border:5px solid;margin:5px"><canvas width=50 height=50 style="display:block;width:max-content;height:0;min-height:max-content"></canvas></div><div id=b style="width:max-content;border:5px solid;margin:5px"><canvas width=50 height=50 style="display:block;width:max-content;height:100px;max-height:max-content"></canvas></div>`,
+			map[string]Rect{"a": {5, 5, 60, 60}, "b": {5, 70, 60, 60}}},
 		{"aspect ratio", `<div id=a style="width:40px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		// CSS Sizing 4 defines fit-content(L) as min(max-content,
+		// max(min-content, L)). With 5px glyphs, this text has 20px
+		// min-content and 45px max-content widths.
+		{"fit-content length", `<div id=a style="width:fit-content(30px);font:10px/1 sans-serif">aaaa bbbb</div>`, map[string]Rect{"a": {0, 0, 30, 20}}},
+		{"fit-content table cell minimum", `<table style="width:0;border-spacing:0;font-size:0"><tr><td id=a style="padding:0;min-width:fit-content(120px)"><span style="display:inline-block;width:50px;height:10px"></span> <span style="display:inline-block;width:50px;height:10px"></span> <span style="display:inline-block;width:50px;height:10px"></span></td></tr></table>`, map[string]Rect{"a": {0, 0, 120, 20}}},
+		// A definite width determines the ratio; the height limit does not
+		// transfer back to that axis (CSS Sizing 4 §5.2).
+		{"definite width determines ratio", `<div id=a style="width:50px;max-height:20px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 50, 20}}},
+		{"auto block width transfers max height", `<div id=a style="width:auto;max-height:20px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		{"intrinsic width transfers max height", `<div id=a style="width:max-content;max-height:20px;aspect-ratio:2"><span style="display:inline-block;width:100px;height:1px"></span></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		{"shrink-to-fit width transfers max height", `<div id=a style="width:fit-content;max-height:20px;aspect-ratio:2"><span style="display:inline-block;width:100px;height:1px"></span></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		{"transferred max is floored by min width", `<div id=a style="max-height:20px;min-width:80px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 80, 20}}},
+		{"transferred min is capped by max width", `<div id=a style="min-height:40px;max-width:50px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 50, 40}}},
+		{"border-box ratio transfer", `<div id=a style="box-sizing:border-box;width:auto;max-height:20px;padding:5px;border:5px solid;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		{"auto ratio uses content box for transfer", `<div id=a style="aspect-ratio:auto 2;max-height:20px;padding:5px;border:5px solid"></div>`, map[string]Rect{"a": {0, 0, 60, 40}}},
+		// CSS Sizing 4 §3.1: stretch sizes the margin box to the
+		// flex container's available main size, leaving 90px for the border box.
+		{"stretch sizes flex main axis", `<div style="display:flex;width:100px"><div id=a style="width:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;width:100px"><div id=b style="width:0;min-width:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;width:100px"><div id=c style="width:500px;max-width:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;flex-direction:column;width:100px;height:100px"><div id=d style="height:stretch;margin:5px;padding:2px;border:3px solid"></div></div>`, map[string]Rect{"a": {5, 5, 90, 10}, "b": {5, 25, 90, 10}, "c": {5, 45, 90, 10}, "d": {5, 65, 90, 90}}},
+		{"stretch sizes flex cross axis", `<div style="display:flex;width:100px;height:100px"><div id=a style="height:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;width:100px;height:100px"><div id=b style="min-height:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;width:100px;height:100px"><div id=c style="height:500px;max-height:stretch;margin:5px;padding:2px;border:3px solid"></div></div>`, map[string]Rect{"a": {5, 5, 10, 90}, "b": {5, 105, 10, 90}, "c": {5, 205, 10, 90}}},
+		{"inline-block child height stretch", `<div style="display:inline-block;width:100px;height:100px"><div id=a style="display:inline-block;height:stretch;margin:5px;padding:2px;border:3px solid"></div></div>`, map[string]Rect{"a": {5, 5, 10, 90}}},
+		{"inline-block class height stretch", `<style>.wrapper{display:inline-block}.test{display:inline-block;margin:5px;border:3px solid;padding:2px}.test.min-height{height:0}.test.max-height{height:500px}.height.stretch{height:stretch}.min-height.stretch{min-height:stretch}.max-height.stretch{max-height:stretch}</style><div class="wrapper" style="width:100px;height:100px"><div id=a class="test height stretch">X X</div><div id=b class="test min-height stretch">XXX XXX</div><div id=c class="test max-height stretch">XXXXX XXXXX</div></div>`, map[string]Rect{"a": {5, 5, 25, 90}, "b": {40, 5, 45, 90}, "c": {5, 105, 65, 90}}},
+		// CSS Sizing 4 §5.2: transferred min/max heights adjust an
+		// automatic replaced width using its preferred 2:1 ratio (WPT
+		// replaced-element-043.html).
+		{"replaced automatic ratio transfers height limits", `<canvas id=a width=15 height=15 style="display:block;aspect-ratio:2;min-height:10px"></canvas><canvas id=b width=15 height=15 style="display:block;aspect-ratio:2;max-height:5px"></canvas>`, map[string]Rect{"a": {0, 0, 20, 10}, "b": {0, 10, 10, 5}}},
 		{"right to left", `<div dir=rtl><span id=a>ab</span> <span id=b>cd</span></div><div dir=rtl style="display:flex"><div id=c style="width:10px;height:1px"></div></div>`,
 			map[string]Rect{"a": {175, 0, 10, 10}, "b": {190, 0, 10, 10}, "c": {190, 10, 10, 1}}},
 		{"hebrew in a left to right line", `<div>ab <span id=a>&#x5d0;&#x5d1;</span> <span id=b>&#x5d2;</span> cd</div>`,

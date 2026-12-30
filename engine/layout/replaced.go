@@ -199,31 +199,44 @@ func (l *layouter) replacedSize(b *box, cbW, cbH float64) (float64, float64) {
 	if s.ratio > 0 && !(s.ratioAuto && ratio > 0) {
 		ratio = s.ratio
 	}
-	content := func(n length, base, pb, room float64) (float64, bool) {
-		if v, ok := sized(n, base, pb, s.borderBox); ok {
-			return v - pb, true
-		}
+	content := func(n length, base, pb, room float64, width bool) (float64, bool) {
 		if n.kind == lStretch && base >= 0 {
 			return max(base-room-pb, 0), true
 		}
+		if v, ok := sized(n, base, pb, s.borderBox); ok {
+			return v - pb, true
+		}
 		if contentKeyword(n) && nw >= 0 && base == cbW {
+			if width {
+				if _, definite := sized(s.height, cbH, pbh, s.borderBox); definite {
+					return 0, false
+				}
+			}
 			return nw, true
 		}
 		return 0, false
 	}
-	bound := func(n length, base, pb, def float64) float64 {
-		if v, ok := content(n, base, pb, 0); ok {
+	bound := func(n length, base, pb, room, def float64, width bool) float64 {
+		if width && contentKeyword(n) && ratio > 0 {
+			if h, definite := sized(s.height, cbH, pbh, s.borderBox); definite {
+				return max(h-pbh, 0) * ratio
+			}
+		}
+		if !width && contentKeyword(n) && nh >= 0 {
+			return nh
+		}
+		if v, ok := content(n, base, pb, room, width); ok {
 			return v
 		}
 		return def
 	}
-	minW, maxW := bound(s.minW, cbW, pbw, 0), bound(s.maxW, cbW, pbw, limit)
-	minH, maxH := bound(s.minH, cbH, pbh, 0), bound(s.maxH, cbH, pbh, limit)
+	minW, maxW := bound(s.minW, cbW, pbw, b.margin.horizontal(), 0, true), bound(s.maxW, cbW, pbw, b.margin.horizontal(), limit, true)
+	minH, maxH := bound(s.minH, cbH, pbh, b.margin.vertical(), 0, false), bound(s.maxH, cbH, pbh, b.margin.vertical(), limit, false)
 	maxW, maxH = max(maxW, minW), max(maxH, minH)
 	cw := func(x float64) float64 { return min(max(x, minW), maxW) }
 	chh := func(x float64) float64 { return min(max(x, minH), maxH) }
-	w, hasW := content(s.width, cbW, pbw, b.margin.horizontal())
-	h, hasH := content(s.height, cbH, pbh, b.margin.vertical())
+	w, hasW := content(s.width, cbW, pbw, b.margin.horizontal(), true)
+	h, hasH := content(s.height, cbH, pbh, b.margin.vertical(), false)
 	switch {
 	case hasW && hasH:
 		w, h = cw(w), chh(h)
@@ -251,6 +264,12 @@ func (l *layouter) replacedSize(b *box, cbW, cbH float64) (float64, float64) {
 			h = w / ratio
 		case w < 0:
 			w, h = 300, 150
+		}
+		// An explicit preferred aspect ratio replaces the natural ratio when
+		// resolving the automatic size. Apply it before min/max constraints so
+		// a height limit can transfer to width (CSS Sizing 4 §5.2).
+		if ratio > 0 && w > 0 {
+			h = w / ratio
 		}
 		h = max(h, 0)
 		// Keep the ratio while meeting the bounds (the table of §10.4).
