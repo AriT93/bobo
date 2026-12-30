@@ -295,30 +295,6 @@ func sourceSize(s string, env sheet.Environment, img *dom.Node) float64 {
 
 var sourceSizeLength, _ = property.ParseSyntax("<length>")
 
-func stripCSSComments(s string) string {
-	if !strings.Contains(s, "/*") {
-		return s
-	}
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); {
-		if i+1 < len(s) && s[i] == '/' && s[i+1] == '*' {
-			i += 2
-			for i+1 < len(s) && (s[i] != '*' || s[i+1] != '/') {
-				i++
-			}
-			if i+1 == len(s) {
-				break
-			}
-			i += 2
-			continue
-		}
-		b.WriteByte(s[i])
-		i++
-	}
-	return b.String()
-}
-
 func allowsAutoSizes(img *dom.Node) bool {
 	if img == nil {
 		return false

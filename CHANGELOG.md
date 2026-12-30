@@ -7,13 +7,6 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed
-
-- Keep later history entries visible after unusually long records and bound saved titles
-- Limit text and metadata output from PDF conversion tools
-- Keep history, bookmarks and feed updates safe across simultaneous bobo processes
-- Use less time and memory while waiting for a change on a large page
-
 ### Added
 
 - Support `ElementInternals` and form-associated custom elements (#230)
@@ -77,11 +70,15 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- Reuse the live form control list for form length, index and name lookups (#230)
-- Evaluate CSS math in image `sizes` and skip invalid or negative lengths (#230)
-- Omit unnamed custom form controls' string and file values from form data (#230)
-||||||| 6a7ee91
-- Bound Chrome popup snapshot waits and Firefox live text probes on unresponsive pages (#230)
+- Show history entries that follow a very long one again, and never lose them when the history file is compacted
+- Keep every change when two bobo windows change bookmarks, feeds or history at the same time
+- Stop converting a PDF whose text is larger than 64 MiB
+- Use less time and memory while waiting for a change on a large page
+- Keep the time limit of `-dump` when a page opens and closes popups in Chrome
+- Notice changes in a live Firefox page again after the page did not answer
+- Speed up scripts that go through a form with many fields (#230)
+- Choose the right image when `sizes` has `calc()`, `min()`, `max()` or `clamp()` (#230)
+- Send no field for a custom form control without a name (#230)
 - Keep the contents of `<template>` inactive in the bobo engine: images in them no longer load and their handlers no longer run (#230)
 - Send one request when the click handler of a submit button submits the form too (#230)
 - Send the page address, the chosen `referrer` and the referrer policy with every request of a script, worker, or blank frame. A redirect never makes bobo send more of it (#230)
