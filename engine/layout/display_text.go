@@ -47,7 +47,7 @@ func (p *painter) textItems(b *box, add func(DisplayItem)) {
 		total := 0.0
 		for _, ch := range run.text {
 			p.l.step(1)
-			u := run.vertical && b.s.textOrientation == "upright" || run.vertical && b.s.textOrientation != "sideways" && b.s.writingMode != sidewaysLR && b.s.writingMode != sidewaysRL && uprightRune(ch)
+			u := run.vertical && b.s.writingMode != sidewaysLR && b.s.writingMode != sidewaysRL && (b.s.textOrientation == "upright" || b.s.textOrientation != "sideways" && uprightRune(ch))
 			a := m.Advance(string(ch), b.s.font)
 			if u {
 				a = size
@@ -125,11 +125,10 @@ func (p *painter) textItems(b *box, add func(DisplayItem)) {
 				panic(abort{ErrTooMuchWork})
 			}
 		}
-		if len(item.Glyphs) == 0 {
-			continue
-		}
 		p.decorations(b, run, r, baseline, false, add)
-		add(item)
+		if len(item.Glyphs) != 0 {
+			add(item)
+		}
 		p.decorations(b, run, r, baseline, true, add)
 	}
 }

@@ -15,6 +15,9 @@ func TestDisplayTextPages(t *testing.T) {
 		{"collapse and transform", `<style>body{font:20px/1 sans-serif;text-transform:uppercase;color:red}</style>a   b`, 2, 0, 255},
 		{"decorated child", `<style>body{font:20px/1 sans-serif;text-decoration:underline overline line-through;text-decoration-color:#a00000;text-decoration-thickness:2px}</style><span>ab</span>`, 2, 3, 0},
 		{"vertical", `<style>html,body{writing-mode:vertical-rl;margin:0;font:20px/1 sans-serif}</style><span>AB</span>`, 2, 0, 0},
+		{"missing glyph", `<style>body{font:20px/1 sans-serif}</style>漢`, 1, 0, 0},
+		{"atomic stops decoration", `<style>body{font:20px/1 sans-serif;text-decoration:underline}span{display:inline-block}</style><span>AB</span>`, 2, 0, 0},
+		{"transparent", `<style>body{font:20px/1 sans-serif;color:transparent}</style>AB`, 0, 0, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v, _ := view(t, tc.html, Options{Width: 100, Height: 80})
@@ -40,6 +43,9 @@ func TestDisplayTextPages(t *testing.T) {
 						if math.Abs(it.Baseline-want) > 0.01 {
 							t.Fatalf("baseline %v, want %v", it.Baseline, want)
 						}
+					}
+					if tc.name == "missing glyph" && !it.Glyphs[0].Missing {
+						t.Fatal("missing glyph lacks fallback")
 					}
 				}
 				if it.Kind == DisplayDecoration {
