@@ -3,6 +3,7 @@ package svg
 
 import (
 	"errors"
+	"image/color"
 	"math"
 	"strconv"
 	"strings"
@@ -19,9 +20,20 @@ var ErrLimit = errors.New("svg: complexity limit exceeded")
 
 // Shape is one geometry path together with its transform and fill rule.
 type Shape struct {
-	Path      *paint.Path
-	Transform paint.Affine
-	Rule      paint.FillRule
+	Path             *paint.Path
+	Transform        paint.Affine
+	Rule             paint.FillRule
+	Fill, Stroke     Paint
+	StrokeStyle      paint.StrokeStyle
+	Visible          bool
+	NoFill           bool
+	NonScalingStroke bool
+}
+
+// Paint holds a solid SVG paint or none.
+type Paint struct {
+	Color color.NRGBA
+	None  bool
 }
 
 // Limits bounds geometry points, nested elements, and emitted shapes.
@@ -53,8 +65,8 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 	lim = normalizedLimits(lim)
 	var out []Shape
 	points := 0
-	var walk func(*dom.Node, paint.Affine, int, Viewport) error
-	walk = func(node *dom.Node, parentTransform paint.Affine, depth int, viewport Viewport) error {
+	var walk func(*dom.Node, paint.Affine, int, Viewport, svgStyle) error
+	walk = func(node *dom.Node, parentTransform paint.Affine, depth int, viewport Viewport, inherited svgStyle) error {
 		if depth > lim.MaxDepth {
 			return ErrLimit
 		}
@@ -63,6 +75,10 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 		}
 		name := node.LocalName()
 		if name != "svg" && name != "g" && name != "a" && name != "switch" && name != "rect" && name != "circle" && name != "ellipse" && name != "line" && name != "polyline" && name != "polygon" && name != "path" {
+			return nil
+		}
+		style := resolveStyle(node, inherited, viewport)
+		if style.displayNone {
 			return nil
 		}
 		transform := parentTransform
@@ -88,11 +104,7 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 				if points > lim.MaxPoints {
 					return ErrLimit
 				}
-				rule := paint.NonZero
-				if fillRule, ok := node.GetAttribute("fill-rule"); ok && trimSVGSpace(fillRule) == "evenodd" {
-					rule = paint.EvenOdd
-				}
-				out = append(out, Shape{path, transform, rule})
+				out = append(out, Shape{Path: path, Transform: transform, Rule: style.rule, Fill: style.fill, Stroke: style.stroke, StrokeStyle: style.strokeStyle, Visible: style.visible, NoFill: name == "line", NonScalingStroke: style.nonScaling})
 				if len(out) > lim.MaxShapes {
 					return ErrLimit
 				}
@@ -103,20 +115,20 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 				if child.Type != dom.ElementNode || switchChildFails(child) {
 					continue
 				}
-				return walk(child, transform, depth+1, viewport)
+				return walk(child, transform, depth+1, viewport, style)
 			}
 			return nil
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			if child.Type == dom.ElementNode {
-				if err := walk(child, transform, depth+1, viewport); err != nil {
+				if err := walk(child, transform, depth+1, viewport, style); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	}
-	if err := walk(root, paint.Identity, 0, vp); err != nil {
+	if err := walk(root, paint.Identity, 0, vp, defaultStyle()); err != nil {
 		return nil, err
 	}
 	return out, nil

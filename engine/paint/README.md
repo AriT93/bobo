@@ -12,10 +12,14 @@ _ = p.LineTo(100, 10)
 _ = p.LineTo(100, 100)
 _ = p.Close()
 err = s.Fill(ctx, p, color.NRGBA{R: 255, A: 128}, paint.NonZero, paint.Identity)
+outline, err := paint.Stroke(ctx, p, paint.StrokeStyle{Width: 3, Cap: paint.RoundCap}, paint.Identity)
+err = s.Fill(ctx, outline, color.NRGBA{R: 255, A: 128}, paint.NonZero, paint.Identity)
 pixels := s.Pixels() // row-major, premultiplied RGBA; stride = width * 4
 ```
 
 Path builders return errors and retain only successful commands. `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, and `Close` are supported. Open subpaths close implicitly when filled. `EvenOdd` is the other fill rule. `Affine{A,B,C,D,E,F}` maps `(x,y)` to `(A*x+C*y+E, B*x+D*y+F)`; use `Identity` for no transform. `PushClipRect`, `PushClipPath`, and `PopClip` manage intersecting clips. `Fill` uses source-over with a straight-alpha `color.NRGBA` input. Parts of one path that share an edge leave no gap; two fills are composited one over the other, as in browsers, so put shapes that must join into one path. A surface is not safe for concurrent mutation.
+
+`Stroke` builds a bounded NonZero fill outline. `StrokeStyle` sets the user-space width, butt, round, or square caps, miter, round, or bevel joins, miter limit, dash list, and dash offset. The outline is transformed after the user-space pen is applied, so unequal scales turn round caps into ellipses. Closed subpaths join at their start. Dashes restart at each subpath and odd lists repeat. Negative dash entries or a zero total make a solid stroke. An optional final argument bounds output points; the default is 16,384. Fill the returned path with `Identity` because its points are already in device coordinates. Stroke checks cancellation and returns `ErrLimit` before unbounded dash output is allocated.
 
 ## Bounds and coverage
 
