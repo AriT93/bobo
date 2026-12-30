@@ -417,7 +417,21 @@ func (n *Node) MoveBefore(child, before *Node) error {
 		d.moving = true
 		defer func() { d.moving = false }()
 	}
-	return n.insert(child, before, false)
+	if err := n.insert(child, before, false); err != nil {
+		return err
+	}
+	if hook := n.hooks().TreeChanged; hook != nil {
+		hook(n, child, true)
+	}
+	return nil
+}
+
+// treeChanged is the TreeChanged hook, except during a move: it is one change,
+// and the callbacks of the move come first.
+func (n *Node) treeChanged(c *Node, added bool) {
+	if hook := n.hooks().TreeChanged; hook != nil && !n.Document().moving {
+		hook(n, c, added)
+	}
 }
 
 // shadowRoot is the root past all shadow roots.
@@ -570,10 +584,8 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 	}
 	n.queue(record)
 	n.added(nodes)
-	if hook := n.hooks().TreeChanged; hook != nil {
-		for _, c := range nodes {
-			hook(n, c, true)
-		}
+	for _, c := range nodes {
+		n.treeChanged(c, true)
 	}
 	return nil
 }
@@ -635,9 +647,7 @@ func (n *Node) unlink(c *Node) {
 	c.PrevSibling = nil
 	n.invalidate(Change{Kind: Removed, Child: c, Next: next})
 	connect(n, []*Node{c}, false)
-	if hook := n.hooks().TreeChanged; hook != nil {
-		hook(n, c, false)
-	}
+	n.treeChanged(c, false)
 	if childrenRemoved != nil {
 		childrenRemoved()
 	}

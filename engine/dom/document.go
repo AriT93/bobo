@@ -38,7 +38,7 @@ type Info struct {
 // called.
 type Hooks struct {
 	// TreeChanged runs after a child was inserted or removed, including in a
-	// disconnected subtree.
+	// disconnected subtree. MoveBefore calls it once, after Moved.
 	TreeChanged func(parent, child *Node, added bool)
 	// Moved gets the watched elements that MoveBefore moved, instead of the next
 	// ones.

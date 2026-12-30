@@ -68,6 +68,18 @@ func TestFieldsetChangesRefreshFormAssociatedDisabledState(t *testing.T) {
 		[history.join(","), control.matches(":disabled"), control instanceof MyControl].join("|")`, "true,false,true,false,true|true|true")
 }
 
+func TestMoveBeforeOfFormAssociatedElement(t *testing.T) {
+	check(t, options_{}, `<form id=a><fieldset id=x disabled><x-control id=c></x-control></fieldset></form><form id=b><fieldset id=y disabled></fieldset></form>`, `
+		let log=[];
+		customElements.define("x-control", class extends HTMLElement {
+			static formAssociated=true;
+			connectedMoveCallback(){log.push("move")}
+			formAssociatedCallback(f){log.push("form "+(f && f.id))}
+			formDisabledCallback(d){log.push("disabled "+d)}
+		});
+		log=[]; y.moveBefore(c, null); b.moveBefore(c, null); log.join()`, "move,form b,move,disabled false")
+}
+
 func TestInputTypeChangeDuringClickKeepsDefaultSubmitAction(t *testing.T) {
 	p := open(t, nil, `<form action="/submit"><input type="text" name="answer" value="v1"></form>`, options_{}).settle()
 	if got := p.eval(`let f=document.querySelector("form"), input=f.elements.answer; input.addEventListener("click",()=>{input.type="submit"; input.value="v2"; f.submit(); input.value="v3"}); input.click(); "clicked"`); got != "clicked" {
