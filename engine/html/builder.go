@@ -406,9 +406,8 @@ func attrCompare(a, b Attribute) int {
 func (p *parser) addElement() {
 	doc := p.currentDocument()
 	n := &Node{
-		OwnerDocument:  doc,
-		ParserDocument: p.doc.Document(),
-		NamespaceURI:   dom.HTML,
+		OwnerDocument: doc,
+		NamespaceURI:  dom.HTML,
 
 		Type:       ElementNode,
 		DataAtom:   p.tok.DataAtom,
@@ -436,10 +435,17 @@ func (p *parser) addElement() {
 			n.FormOwner = weak.Make(p.form)
 		}
 	}
-	n.Create()
-	p.addChild(n)
-	if n.Data == "selectedcontent" || n.DataAtom == a.Option {
-		p.trackSelection(n)
+	create := func() {
+		n.Create()
+		p.addChild(n)
+		if n.Data == "selectedcontent" || n.DataAtom == a.Option {
+			p.trackSelection(n)
+		}
+	}
+	if !p.fragment && p.doc.Info != nil && p.doc.Info.Hooks.ParserElement != nil {
+		p.doc.Info.Hooks.ParserElement(n, create)
+	} else {
+		create()
 	}
 }
 

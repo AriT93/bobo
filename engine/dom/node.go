@@ -119,16 +119,12 @@ const (
 // Data is a local name for elements, attributes and doctypes, and the
 // character data for text, comments, CDATA and processing instructions.
 type Node struct {
-	Type                                                    Kind
-	Data, NamespaceURI, Prefix, Target                      string
-	DataAtom                                                atom.Atom
-	Attributes                                              []Attribute
-	Parent, FirstChild, LastChild, PrevSibling, NextSibling *Node
-	OwnerDocument, OwnerElement, Content, Shadow, Host      *Node
-	// ParserDocument is the document whose HTML parser created this element.
-	// It is kept so parser-triggered custom-element reactions can apply the
-	// throw-on-dynamic-markup-insertion counter to both involved documents.
-	ParserDocument                                             *Document
+	Type                                                       Kind
+	Data, NamespaceURI, Prefix, Target                         string
+	DataAtom                                                   atom.Atom
+	Attributes                                                 []Attribute
+	Parent, FirstChild, LastChild, PrevSibling, NextSibling    *Node
+	OwnerDocument, OwnerElement, Content, Shadow, Host         *Node
 	ShadowMode                                                 string
 	Clonable, Serializable, DelegatesFocus, InternalsAvailable bool
 	Mode                                                       Mode

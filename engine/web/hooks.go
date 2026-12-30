@@ -44,8 +44,9 @@ func (w *Window) hook(d *dom.Document) {
 			}
 			return nil
 		},
-		SlotsChanged: func() { w.slotsChanged(d) },
-		Created:      w.created,
+		SlotsChanged:  func() { w.slotsChanged(d) },
+		Created:       w.created,
+		ParserElement: w.parserElement,
 		Adopted: func(n *dom.Node, from *dom.Document) {
 			if from == nil || from.Info == nil || from.Info.Host == nil {
 				w.created(n) // by a parser
@@ -54,7 +55,7 @@ func (w *Window) hook(d *dom.Document) {
 			if t, ok := n.Wrapper.(targeter); ok {
 				t.events().w = w
 			}
-			if (n.Is(atom.Img) || isImageInput(n)) && n.Connected() {
+			if n.Is(atom.Img) || isImageInput(n) {
 				w.loadImage(n)
 			}
 			if b, ok := n.Wrapper.(based); ok && b.base().ce != nil {

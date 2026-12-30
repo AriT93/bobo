@@ -781,9 +781,7 @@ func (r *reactions) run(list []*node) {
 		for len(n.ce.queue) > 0 {
 			f := n.ce.queue[0]
 			n.ce.queue = n.ce.queue[1:]
-			endCounter := r.w.dynamicMarkupCounter(n)
 			err := f()
-			endCounter()
 			if errors.Is(err, js.ErrInterrupted) {
 				clearQueues()
 				return
@@ -797,30 +795,34 @@ func (r *reactions) run(list []*node) {
 	}
 }
 
-// dynamicMarkupCounter brackets a custom-element constructor or callback with
-// the counter on the element's current owner document.
-func (w *Window) dynamicMarkupCounter(n *node) func() {
-	var documents []*document
-	seen := make(map[*dom.Document]bool, 2)
-	for _, doc := range []*dom.Document{n.n.Document(), n.n.ParserDocument} {
-		if doc == nil || seen[doc] {
-			continue
-		}
-		seen[doc] = true
-		owner, ok := doc.Info.Host.(*Window)
-		if !ok {
-			continue
-		}
-		if d, ok := owner.obj(doc).(*document); ok {
-			d.dynamicMarkupInsertionCounter++
-			documents = append(documents, d)
+// parserElement applies the dynamic markup insertion counter while the parser
+// creates an element for which a custom-element definition already exists.
+func (w *Window) parserElement(n *dom.Node, create func()) {
+	target := w
+	if n.Document() != nil && n.Document().Info != nil {
+		if owner, ok := n.Document().Info.Host.(*Window); ok {
+			target = owner
 		}
 	}
-	return func() {
+	if target.registry.lookup(n, getAttr(n, "is")) == nil {
+		create()
+		return
+	}
+	documents := []*document{w.doc}
+	if target.doc != w.doc {
+		documents = append(documents, target.doc)
+	}
+	for _, d := range documents {
+		d.dynamicMarkupInsertionCounter++
+	}
+	defer func() {
 		for _, d := range documents {
 			d.dynamicMarkupInsertionCounter--
 		}
-	}
+	}()
+	target.reactions.Push()
+	defer target.reactions.Pop()
+	create()
 }
 
 func (w *Window) react(n *node, f func() error) {
