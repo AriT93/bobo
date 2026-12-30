@@ -61,3 +61,31 @@ func TestDisplayTextPages(t *testing.T) {
 		})
 	}
 }
+
+// Queries before the first display list keep no text, and later changes do.
+func TestDisplayTextAfterQueries(t *testing.T) {
+	v, id := view(t, `<div id=a>one two</div>`, Options{Width: 300, Height: 100})
+	if _, err := v.BoundingClientRect(id("a")); err != nil {
+		t.Fatal(err)
+	}
+	if b := v.tree.of(id("a").FirstChild); len(b) != 1 || len(b[0].textRuns) != 0 {
+		t.Fatal("text is kept without a display list")
+	}
+	count := func() (n int) {
+		list, err := v.DisplayList()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range list {
+			n += len(it.Glyphs)
+		}
+		return
+	}
+	if n := count(); n != 6 {
+		t.Fatalf("%d glyphs, want 6", n)
+	}
+	id("a").FirstChild.SetValue("three")
+	if n := count(); n != 5 {
+		t.Fatalf("%d glyphs after a change, want 5", n)
+	}
+}

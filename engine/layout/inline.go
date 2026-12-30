@@ -643,7 +643,7 @@ func (l *layouter) finishLine(lb *lineBuilder, items []item, line []placed, in l
 				f.Y, f.H = in.y, 0
 			}
 			add(x, x+w)
-			if it.kind == iText && it.text != "" && !in.phantom {
+			if l.v.keepText && it.kind == iText && it.text != "" && !in.phantom {
 				t.textRuns = append(t.textRuns, textRun{rect: f, text: it.text, level: it.level, baseline: baselineOf(spans[k])})
 			}
 			// Pieces of one text node on one line make one rectangle.

@@ -92,6 +92,9 @@ type View struct {
 	scrollX, scrollY float64
 	elementScroll    map[*dom.Node][2]float64
 	hits             []target
+	// keepText makes layout keep the placed text. It is set by the first
+	// DisplayList, so that a page that nobody draws does not pay for it.
+	keepText bool
 }
 
 // Sheet is a style sheet of a document. Host is set for one in a shadow tree.

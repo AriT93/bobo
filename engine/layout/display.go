@@ -82,6 +82,9 @@ func displayColor(s *sty, name string) color.NRGBA {
 // DisplayList builds the CSS 2 Appendix E paint order after placement. Each
 // call reads paint-only styles then; regular layout does not retain them.
 func (v *View) DisplayList() (out []DisplayItem, err error) {
+	if !v.keepText {
+		v.keepText, v.dirty = true, true
+	}
 	if err = v.Update(); err != nil || v.tree.root == nil {
 		return nil, err
 	}
