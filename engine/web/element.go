@@ -365,6 +365,7 @@ func (n *node) SetInnerHTML(s string) error {
 	if err != nil {
 		return err
 	}
+	n.w.upgradeCustomElements(f)
 	to := n.n
 	if to.Content != nil {
 		to = to.Content

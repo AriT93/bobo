@@ -17,6 +17,16 @@ import (
 // scripts, custom elements, event handler attributes and clicks.
 func (w *Window) hook(d *dom.Document) {
 	d.Info.Hooks = dom.Hooks{
+		TreeChanged: func(_, child *dom.Node, _ bool) {
+			if !w.formAssociatedCustomElements {
+				return
+			}
+			dom.WalkShadows(child, func(n *dom.Node) {
+				if customFormAssociated(n) {
+					w.updateCustomForm(n)
+				}
+			})
+		},
 		Watch:        w.watch,
 		Connected:    w.connected,
 		Disconnected: w.disconnected,
@@ -122,6 +132,9 @@ func (w *Window) hookInert(d *dom.Document) {
 
 func (w *Window) watch(n *dom.Node) bool {
 	if w.formAssociatedCustomElements && n.Is(atom.Legend) {
+		return true
+	}
+	if w.formAssociatedCustomElements && n.Is(atom.Fieldset) {
 		return true
 	}
 	if len(w.formAttrs) != 0 && (n.NamespaceURI == dom.HTML && n.Is(atom.Form) || n.HasAttributeNS("", "id")) {

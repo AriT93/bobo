@@ -570,6 +570,11 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 	}
 	n.queue(record)
 	n.added(nodes)
+	if hook := n.hooks().TreeChanged; hook != nil {
+		for _, c := range nodes {
+			hook(n, c, true)
+		}
+	}
 	return nil
 }
 
@@ -630,6 +635,9 @@ func (n *Node) unlink(c *Node) {
 	c.PrevSibling = nil
 	n.invalidate(Change{Kind: Removed, Child: c, Next: next})
 	connect(n, []*Node{c}, false)
+	if hook := n.hooks().TreeChanged; hook != nil {
+		hook(n, c, false)
+	}
 	if childrenRemoved != nil {
 		childrenRemoved()
 	}
