@@ -77,14 +77,12 @@ func (l Limits) normalize() (Limits, error) {
 // Surface owns width × height RGBA pixels. Channels are premultiplied by alpha.
 // Surface is not safe for concurrent mutation.
 type Surface struct {
-	w, h       int
-	pix        []byte
-	limits     Limits
-	remaining  int64
-	clips      []clipFrame
-	maskBytes  int64
-	lastOpaque color.NRGBA
-	hadOpaque  bool
+	w, h      int
+	pix       []byte
+	limits    Limits
+	remaining int64
+	clips     []clipFrame
+	maskBytes int64
 }
 
 type rect struct{ x0, y0, x1, y1 float64 }
@@ -430,29 +428,6 @@ func (s *Surface) flatten(ctx context.Context, p *Path, tr Affine) ([]edge, erro
 	return edges, nil
 }
 
-func inside(x, y float64, edges []edge, rule FillRule) bool {
-	winding := 0
-	for _, e := range edges {
-		up := e.a.y <= y && y < e.b.y
-		down := e.b.y <= y && y < e.a.y
-		if !up && !down {
-			continue
-		}
-		crossX := e.a.x + float64((y-e.a.y)*(e.b.x-e.a.x))/(e.b.y-e.a.y)
-		if crossX > x {
-			if up {
-				winding++
-			} else {
-				winding--
-			}
-		}
-	}
-	if rule == EvenOdd {
-		return winding&1 != 0
-	}
-	return winding != 0
-}
-
 func edgeBounds(edges []edge) rect {
 	if len(edges) == 0 {
 		return rect{}
@@ -661,7 +636,7 @@ func (s *Surface) raster(ctx context.Context, edges []edge, rule FillRule, clip 
 
 func mul255(a, b int) int { return (a*b + 127) / 255 }
 
-func (s *Surface) blend(i int, coverage uint8, c color.NRGBA, union bool) {
+func (s *Surface) blend(i int, coverage uint8, c color.NRGBA) {
 	for _, clip := range s.clips {
 		if clip.mask != nil {
 			coverage = uint8(mul255(int(coverage), int(clip.mask.at(i%s.w, i/s.w))))
@@ -672,14 +647,6 @@ func (s *Surface) blend(i int, coverage uint8, c color.NRGBA, union bool) {
 		return
 	}
 	j := i * 4
-	if union && int(s.pix[j]) == mul255(int(c.R), int(s.pix[j+3])) &&
-		int(s.pix[j+1]) == mul255(int(c.G), int(s.pix[j+3])) &&
-		int(s.pix[j+2]) == mul255(int(c.B), int(s.pix[j+3])) {
-		alpha = min(255, int(s.pix[j+3])+alpha)
-		s.pix[j], s.pix[j+1], s.pix[j+2], s.pix[j+3] =
-			uint8(mul255(int(c.R), alpha)), uint8(mul255(int(c.G), alpha)), uint8(mul255(int(c.B), alpha)), uint8(alpha)
-		return
-	}
 	s.pix[j] = uint8(mul255(int(c.R), alpha) + mul255(int(s.pix[j]), 255-alpha))
 	s.pix[j+1] = uint8(mul255(int(c.G), alpha) + mul255(int(s.pix[j+1]), 255-alpha))
 	s.pix[j+2] = uint8(mul255(int(c.B), alpha) + mul255(int(s.pix[j+2]), 255-alpha))
@@ -707,15 +674,11 @@ func (s *Surface) Fill(ctx context.Context, path *Path, c color.NRGBA, rule Fill
 		return err
 	}
 	masks := s.pathMaskCount()
-	union := s.hadOpaque && masks == 0 && c.A == 255 && s.lastOpaque == c
 	var run func(int, int, int)
 	if c.A == 255 && masks == 0 {
 		run = func(y, x0, x1 int) { s.fillOpaqueRun(y, x0, x1, c) }
 	}
-	err = s.raster(ctx, edges, rule, s.clipRect(), int64(masks+1), func(i int, n uint8) { s.blend(i, n, c, union) }, run)
-	s.hadOpaque = err == nil && c.A == 255 && masks == 0
-	s.lastOpaque = c
-	return err
+	return s.raster(ctx, edges, rule, s.clipRect(), int64(masks+1), func(i int, n uint8) { s.blend(i, n, c) }, run)
 }
 
 // PushClipRect intersects the current clip with an axis-aligned rectangle.
@@ -735,7 +698,6 @@ func (s *Surface) PushClipRect(ctx context.Context, x0, y0, x1, y1 float64) erro
 		return err
 	}
 	s.clips = append(s.clips, clipFrame{area: s.clipRect().intersect(rect{x0, y0, x1, y1})})
-	s.hadOpaque = false
 	return nil
 }
 
@@ -757,7 +719,6 @@ func (s *Surface) PushClipPath(ctx context.Context, path *Path, rule FillRule, t
 	area := edgeBounds(edges).intersect(s.clipRect())
 	if area.empty() {
 		s.clips = append(s.clips, clipFrame{area: rect{}})
-		s.hadOpaque = false
 		return nil
 	}
 	x0, y0, x1, y1 := area.pixelBounds()
@@ -777,7 +738,6 @@ func (s *Surface) PushClipPath(ctx context.Context, path *Path, rule FillRule, t
 	}
 	s.maskBytes += bytes
 	s.clips = append(s.clips, clipFrame{area: area, mask: mask})
-	s.hadOpaque = false
 	return nil
 }
 
@@ -791,6 +751,5 @@ func (s *Surface) PopClip() error {
 	}
 	s.clips[len(s.clips)-1] = clipFrame{}
 	s.clips = s.clips[:len(s.clips)-1]
-	s.hadOpaque = false
 	return nil
 }

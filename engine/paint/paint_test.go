@@ -185,45 +185,47 @@ func TestExactRectangleCoverage(t *testing.T) {
 	}
 }
 
+// Parts of one path that share an edge at a fraction of a pixel leave no gap.
 func TestFractionalSharedEdges(t *testing.T) {
-	s := surface(t, 3, 1)
-	for _, p := range []*Path{rectangle(t, 0, 0, 1.375, 1), rectangle(t, 1.375, 0, 3, 1)} {
-		if err := s.Fill(context.Background(), p, color.NRGBA{R: 255, A: 255}, NonZero, Identity); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if got := pixel(s, 1, 0).A; got != 255 {
-		t.Fatalf("rectangle seam alpha = %d", got)
-	}
-	triangle := func(coords [3]point) *Path {
-		p := NewPath(3)
-		for i, v := range coords {
-			var err error
-			if i == 0 {
-				err = p.MoveTo(v.x, v.y)
-			} else {
-				err = p.LineTo(v.x, v.y)
+	red := color.NRGBA{R: 255, A: 255}
+	for name, parts := range map[string][][]point{
+		"rectangles": {{{0, 0}, {1.375, 0}, {1.375, 3}, {0, 3}}, {{1.375, 0}, {3, 0}, {3, 3}, {1.375, 3}}},
+		"triangles":  {{{0, 0}, {3, 0}, {0, 3}}, {{3, 0}, {3, 3}, {0, 3}}},
+	} {
+		path := NewPath(8)
+		for _, part := range parts {
+			for i, v := range part {
+				add := path.LineTo
+				if i == 0 {
+					add = path.MoveTo
+				}
+				if err := add(v.x, v.y); err != nil {
+					t.Fatal(err)
+				}
 			}
-			if err != nil {
+			if err := path.Close(); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if err := p.Close(); err != nil {
+		s := surface(t, 3, 3)
+		if err := s.Fill(context.Background(), path, red, NonZero, Identity); err != nil {
 			t.Fatal(err)
 		}
-		return p
+		for i := 3; i < len(s.Pixels()); i += 4 {
+			if s.Pixels()[i] != 255 {
+				t.Errorf("%s: alpha %d at pixel %d", name, s.Pixels()[i], i/4)
+			}
+		}
 	}
-	s = surface(t, 3, 3)
-	for _, p := range []*Path{
-		triangle([3]point{{0.25, 0.25}, {2.75, 0.25}, {0.25, 2.75}}),
-		triangle([3]point{{2.75, 0.25}, {2.75, 2.75}, {0.25, 2.75}}),
-	} {
-		if err := s.Fill(context.Background(), p, color.NRGBA{R: 255, A: 255}, NonZero, Identity); err != nil {
+	// Two fills are composited, as in browsers: half over half is three quarters.
+	s := surface(t, 1, 1)
+	for range 2 {
+		if err := s.Fill(context.Background(), rectangle(t, 0, 0, 0.5, 1), red, NonZero, Identity); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := pixel(s, 1, 1).A; got != 255 {
-		t.Fatalf("triangle seam alpha = %d", got)
+	if got := pixel(s, 0, 0).A; got < 190 || got > 193 {
+		t.Errorf("alpha of two half fills: %d", got)
 	}
 }
 
@@ -593,4 +595,28 @@ func BenchmarkFullPage(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
+}
+
+// inside is the slow and exact answer that the coverage is compared with.
+func inside(x, y float64, edges []edge, rule FillRule) bool {
+	winding := 0
+	for _, e := range edges {
+		up := e.a.y <= y && y < e.b.y
+		down := e.b.y <= y && y < e.a.y
+		if !up && !down {
+			continue
+		}
+		crossX := e.a.x + float64((y-e.a.y)*(e.b.x-e.a.x))/(e.b.y-e.a.y)
+		if crossX > x {
+			if up {
+				winding++
+			} else {
+				winding--
+			}
+		}
+	}
+	if rule == EvenOdd {
+		return winding&1 != 0
+	}
+	return winding != 0
 }

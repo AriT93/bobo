@@ -15,7 +15,7 @@ err = s.Fill(ctx, p, color.NRGBA{R: 255, A: 128}, paint.NonZero, paint.Identity)
 pixels := s.Pixels() // row-major, premultiplied RGBA; stride = width * 4
 ```
 
-Path builders return errors and retain only successful commands. `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, and `Close` are supported. Open subpaths close implicitly when filled. `EvenOdd` is the other fill rule. `Affine{A,B,C,D,E,F}` maps `(x,y)` to `(A*x+C*y+E, B*x+D*y+F)`; use `Identity` for no transform. `PushClipRect`, `PushClipPath`, and `PopClip` manage intersecting clips. `Fill` uses source-over with a straight-alpha `color.NRGBA` input. Consecutive opaque fills of the same color accumulate complementary edge coverage so shared edges do not leave seams. A surface is not safe for concurrent mutation.
+Path builders return errors and retain only successful commands. `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, and `Close` are supported. Open subpaths close implicitly when filled. `EvenOdd` is the other fill rule. `Affine{A,B,C,D,E,F}` maps `(x,y)` to `(A*x+C*y+E, B*x+D*y+F)`; use `Identity` for no transform. `PushClipRect`, `PushClipPath`, and `PopClip` manage intersecting clips. `Fill` uses source-over with a straight-alpha `color.NRGBA` input. Parts of one path that share an edge leave no gap; two fills are composited one over the other, as in browsers, so put shapes that must join into one path. A surface is not safe for concurrent mutation.
 
 ## Bounds and coverage
 
