@@ -7,6 +7,15 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-30
+
+### Security
+
+- Never run programs that the git config of a repository names: opening a file in a repository from someone else, or in an archive that contains one, could run a command. Affects 0.7.0 to 0.9.0. The status line does not say "modified" anymore
+- Ask once per repository before `gd`, `gr` or an import link starts a language server, which can run code of the repository
+- Fill a saved login without asking only on the port it was saved for
+- Ask before a background tab or a feed entry opens a local file, a git repository or an app
+
 ## [0.9.0] - 2026-12-25
 
 ### Added
