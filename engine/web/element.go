@@ -267,18 +267,14 @@ func (n *node) AttachShadow(i api.ShadowRootInit) (api.ShadowRoot, error) {
 		return nil, ex(err)
 	}
 	s.Clonable, s.Serializable, s.DelegatesFocus = i.Clonable, i.Serializable, i.DelegatesFocus
-	if i.CustomElementRegistry.Set {
-		var reg *registry
-		if i.CustomElementRegistry.Value != nil {
-			var ok bool
-			reg, ok = i.CustomElementRegistry.Value.(*registry)
-			if !ok {
-				return nil, idl.TypeErrorf("customElementRegistry is not a registry for this window")
-			}
-		}
+	reg, set, err := registryOption(nodeRegistry(n.w, n.n), i.CustomElementRegistry)
+	if err != nil {
+		return nil, err
+	}
+	if set {
 		setNodeRegistry(n.w, s, reg)
 	} else {
-		setNodeRegistry(n.w, s, nodeRegistry(n.w, n.n))
+		setNodeRegistry(n.w, s, reg)
 	}
 	s.ManualSlots = i.SlotAssignment == api.SlotAssignmentModeManual
 	if n.ce != nil && n.ce.def != nil {
@@ -372,15 +368,12 @@ func (w *Window) parseFragmentFor(context *dom.Node, markup string, declarative 
 			v.SetHostFlag(true)
 		}
 	}
-	if registryContext != nil && registryContext.CustomRegistrySet {
-		r, _ := registryContext.CustomRegistry.(*registry)
-		for v := f.FirstChild; v != nil; v = v.Next(f) {
-			dom.WalkShadows(v, func(n *dom.Node) {
-				if !n.CustomRegistrySet {
-					setNodeRegistry(w, n, r)
-				}
-			})
-		}
+	if registryContext != nil && registryContext.CustomRegistry != nil {
+		dom.WalkShadows(f, func(n *dom.Node) {
+			if n.CustomRegistry == nil {
+				n.CustomRegistry = registryContext.CustomRegistry
+			}
+		})
 	}
 	w.upgradeCustomElements(f)
 	return f, nil

@@ -65,12 +65,10 @@ type registry struct {
 	busy   bool
 }
 
-func newRegistry(w *Window, scoped ...bool) *registry {
+func newRegistry(w *Window, scoped bool) *registry {
 	r := &registry{w: w, defs: map[string]*definition{}, ctors: map[*js.Ref]*definition{},
 		wanted: map[string]*idl.Promise[api.CustomElementConstructor]{}}
-	if len(scoped) != 0 {
-		r.scoped = scoped[0]
-	}
+	r.scoped = scoped
 	return r
 }
 
@@ -288,14 +286,13 @@ func (r *registry) Initialize(root api.Node) error {
 		if !r.scoped {
 			return notSupported("a non-scoped registry cannot initialize a document")
 		}
-		if n.CustomRegistrySet && n.CustomRegistry != nil {
+		if n.CustomRegistry != nil && n.CustomRegistry != dom.NullRegistry {
 			return notSupported("the document already has a registry")
 		}
-		n.CustomRegistry, n.CustomRegistrySet = r, true
+		n.CustomRegistry = r
 		return nil
 	}
-	var walk func(*dom.Node)
-	walk = func(n *dom.Node) {
+	dom.WalkAll(n, func(n *dom.Node) {
 		if n.Type == dom.ElementNode || n.Type == dom.ShadowRootNode {
 			if nodeRegistry(r.w, n) == nil {
 				setNodeRegistry(r.w, n, r)
@@ -304,11 +301,7 @@ func (r *registry) Initialize(root api.Node) error {
 				}
 			}
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
-		}
-	}
-	walk(n)
+	})
 	return nil
 }
 
@@ -317,9 +310,6 @@ func (r *registry) tryUpgrade(e *dom.Node) {
 		return
 	}
 	if nodeRegistry(r.w, e) != r {
-		return
-	}
-	if !strings.Contains(e.Data, "-") && !e.HasAttributeNS("", "is") {
 		return
 	}
 	is := getAttr(e, "is")
@@ -331,6 +321,9 @@ func (r *registry) tryUpgrade(e *dom.Node) {
 		if c.is != "" {
 			is = c.is
 		}
+	}
+	if !strings.Contains(e.Data, "-") && is == "" {
+		return
 	}
 	d := r.lookup(e, is)
 	if d == nil {
@@ -350,7 +343,10 @@ func nodeRegistry(w *Window, n *dom.Node) *registry {
 	if n == nil {
 		return nil
 	}
-	if n.CustomRegistrySet {
+	if n.CustomRegistry != nil {
+		if n.CustomRegistry == dom.NullRegistry {
+			return nil
+		}
 		r, _ := n.CustomRegistry.(*registry)
 		return r
 	}
@@ -358,7 +354,10 @@ func nodeRegistry(w *Window, n *dom.Node) *registry {
 	if d == nil {
 		return nil
 	}
-	if d.CustomRegistrySet {
+	if d.CustomRegistry != nil {
+		if d.CustomRegistry == dom.NullRegistry {
+			return nil
+		}
 		r, _ := d.CustomRegistry.(*registry)
 		return r
 	}
@@ -378,10 +377,28 @@ func setNodeRegistry(w *Window, n *dom.Node, r *registry) {
 	// The window registry is the document default, so ordinary page elements
 	// need no per-node registry state.
 	if r != nil && n.Document() == w.doc.n && r == w.registry {
-		n.CustomRegistry, n.CustomRegistrySet = nil, false
+		n.CustomRegistry = nil
 		return
 	}
-	n.CustomRegistry, n.CustomRegistrySet = r, true
+	if r == nil {
+		n.CustomRegistry = dom.NullRegistry
+	} else {
+		n.CustomRegistry = r
+	}
+}
+
+func registryOption(current *registry, option idl.Optional[api.CustomElementRegistry]) (*registry, bool, error) {
+	if !option.Set {
+		return current, false, nil
+	}
+	if option.Value == nil {
+		return nil, true, nil
+	}
+	r, ok := option.Value.(*registry)
+	if !ok || r == nil {
+		return nil, true, idl.TypeErrorf("customElementRegistry is not a CustomElementRegistry")
+	}
+	return r, true, nil
 }
 
 // construct is the HTMLElement constructor that a custom element calls.
@@ -396,6 +413,13 @@ func (w *Window) construct(call *js.Call, class string) (any, error) {
 		return nil, err
 	}
 	d := active.ctors[ref]
+	if d == nil && active != w.registry {
+		ref, err = w.rt.NewRef(w.registry, target)
+		if err != nil {
+			return nil, err
+		}
+		d = w.registry.ctors[ref]
+	}
 	if d == nil {
 		return nil, idl.TypeErrorf("Illegal constructor")
 	}

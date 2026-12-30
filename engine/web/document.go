@@ -321,7 +321,10 @@ func (d *document) BgColor() string              { return d.bodyAttr("bgcolor") 
 func (d *document) SetBgColor(v string) error    { return d.setBodyAttr("bgcolor", v) }
 
 func (d *document) CustomElementRegistry() api.CustomElementRegistry {
-	if r, ok := d.n.CustomRegistry.(*registry); ok && d.n.CustomRegistrySet {
+	if d.n.CustomRegistry == dom.NullRegistry {
+		return nil
+	}
+	if r, ok := d.n.CustomRegistry.(*registry); ok && r != nil {
 		return r
 	}
 	if d.inWindow() {
@@ -362,17 +365,15 @@ func (d *document) CreateElement(name string, options any) (api.Element, error) 
 	if err != nil {
 		return nil, ex(err)
 	}
-	reg := nodeRegistry(d.w, d.n)
-	if o, ok := options.(api.ElementCreationOptions); ok && o.CustomElementRegistry.Set {
-		if o.CustomElementRegistry.Value != nil {
-			var valid bool
-			reg, valid = o.CustomElementRegistry.Value.(*registry)
-			if !valid {
-				return nil, idl.TypeErrorf("customElementRegistry is not a registry for this window")
-			}
-		} else {
-			reg = nil
-		}
+	option := idl.Optional[api.CustomElementRegistry]{}
+	if o, ok := options.(api.ElementCreationOptions); ok {
+		option = o.CustomElementRegistry
+	}
+	reg, set, err := registryOption(nodeRegistry(d.w, d.n), option)
+	if err != nil {
+		return nil, err
+	}
+	if set {
 		setNodeRegistry(d.w, n, reg)
 	}
 	return d.w.newElementWithRegistry(n, options, reg)
@@ -382,17 +383,15 @@ func (d *document) CreateElementNS(ns *string, name string, options any) (api.El
 	if err != nil {
 		return nil, ex(err)
 	}
-	reg := nodeRegistry(d.w, d.n)
-	if o, ok := options.(api.ElementCreationOptions); ok && o.CustomElementRegistry.Set {
-		if o.CustomElementRegistry.Value != nil {
-			var valid bool
-			reg, valid = o.CustomElementRegistry.Value.(*registry)
-			if !valid {
-				return nil, idl.TypeErrorf("customElementRegistry is not a registry for this window")
-			}
-		} else {
-			reg = nil
-		}
+	option := idl.Optional[api.CustomElementRegistry]{}
+	if o, ok := options.(api.ElementCreationOptions); ok {
+		option = o.CustomElementRegistry
+	}
+	reg, set, err := registryOption(nodeRegistry(d.w, d.n), option)
+	if err != nil {
+		return nil, err
+	}
+	if set {
 		setNodeRegistry(d.w, n, reg)
 	}
 	return d.w.newElementWithRegistry(n, options, reg)
@@ -449,29 +448,16 @@ func (d *document) ImportNode(v api.Node, options any) (api.Node, error) {
 	// A global registry belongs to its window. Importing a node into a
 	// document with a scoped registry preserves the source node's null
 	// registry state instead of carrying that window's global registry over.
-	if d.n.CustomRegistrySet {
-		if target, ok := d.n.CustomRegistry.(*registry); ok && target.scoped {
-			var normalize func(*dom.Node)
-			normalize = func(n *dom.Node) {
-				if !n.CustomRegistrySet {
-					n.CustomRegistry, n.CustomRegistrySet = nil, true
-				} else if r, ok := n.CustomRegistry.(*registry); ok && !r.scoped {
-					n.CustomRegistry = nil
-				} else if n.CustomRegistry == nil {
-					n.CustomRegistry, n.CustomRegistrySet = target, true
-				}
-				if n.Shadow != nil {
-					normalize(n.Shadow)
-				}
-				if n.Content != nil {
-					normalize(n.Content)
-				}
-				for child := n.FirstChild; child != nil; child = child.NextSibling {
-					normalize(child)
-				}
+	if target, ok := d.n.CustomRegistry.(*registry); ok && target.scoped {
+		dom.WalkAll(c, func(n *dom.Node) {
+			if n.CustomRegistry == nil {
+				n.CustomRegistry = dom.NullRegistry
+			} else if r, ok := n.CustomRegistry.(*registry); ok && !r.scoped {
+				n.CustomRegistry = dom.NullRegistry
+			} else if n.CustomRegistry == dom.NullRegistry {
+				n.CustomRegistry = target
 			}
-			normalize(c)
-		}
+		})
 	}
 	if c.OwnerDocument != d.n {
 		if err := d.n.AdoptNode(c); err != nil {
@@ -479,22 +465,11 @@ func (d *document) ImportNode(v api.Node, options any) (api.Node, error) {
 		}
 	}
 	if fallback != nil {
-		var apply func(*dom.Node)
-		apply = func(n *dom.Node) {
+		dom.WalkAll(c, func(n *dom.Node) {
 			if nodeRegistry(d.w, n) == nil {
 				setNodeRegistry(d.w, n, fallback)
 			}
-			if n.Shadow != nil {
-				apply(n.Shadow)
-			}
-			if n.Content != nil {
-				apply(n.Content)
-			}
-			for child := n.FirstChild; child != nil; child = child.NextSibling {
-				apply(child)
-			}
-		}
-		apply(c)
+		})
 	}
 	d.w.upgradeCustomElements(c)
 	return as[api.Node](c), nil

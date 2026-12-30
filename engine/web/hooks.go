@@ -59,9 +59,7 @@ func (w *Window) hook(d *dom.Document) {
 		Created:       w.created,
 		ParserElement: w.parserElement,
 		Adopted: func(n *dom.Node, from *dom.Document) {
-			if n.CustomRegistrySet && n.CustomRegistry == nil {
-				n.CustomRegistry = w.registry
-			}
+			dom.DefaultNullRegistry(n, w.registry)
 			if from == nil || from.Info == nil || from.Info.Host == nil {
 				w.created(n) // by a parser
 				return
@@ -129,8 +127,8 @@ func (w *Window) hookInert(d *dom.Document) {
 			}
 		},
 		Adopted: func(n *dom.Node, from *dom.Document) {
-			if d.Info.View != nil && n.CustomRegistrySet && n.CustomRegistry == nil {
-				n.CustomRegistry = w.registry
+			if d.Info.View != nil {
+				dom.DefaultNullRegistry(n, w.registry)
 			}
 			if from == nil || from.Info == nil || from.Info.Host == nil {
 				return

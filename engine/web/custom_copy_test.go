@@ -1,6 +1,15 @@
 package web
 
-import "testing"
+import (
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/AriT93/bobo/engine/dom"
+	"github.com/AriT93/bobo/engine/web/api"
+	"github.com/AriT93/bobo/engine/webidl/idl"
+)
 
 // Only a document with a window makes custom elements: not the contents of a
 // template and not a document of a script.
@@ -60,6 +69,129 @@ const s = document.querySelector("#h").attachShadow({mode:"open", customElementR
 s.innerHTML = "<x-null></x-null>";
 String([e.customElementRegistry === null, s.customElementRegistry === null, s.firstChild.customElementRegistry === null, made].join("|"))`); got != "true|true|true|0" {
 		t.Fatalf("null registry: %s", got)
+	}
+}
+
+func TestNullCustomElementRegistryAccessorIsNil(t *testing.T) {
+	p := open(t, nil, ``, options_{}).settle()
+	defer p.close()
+	d := p.w.obj(p.w.doc.n).(*document)
+	d.n.CustomRegistry = dom.NullRegistry
+	if got := d.CustomElementRegistry(); got != nil {
+		t.Fatalf("null registry accessor returned a non-nil interface: %#v", got)
+	}
+}
+
+func TestCustomizedBuiltinCreatedBeforeDefinitionUpgrades(t *testing.T) {
+	p := open(t, nil, ``, options_{}).settle()
+	defer p.close()
+	if got := p.eval(`
+const b = document.createElement("button", {is:"x-before"});
+document.body.append(b);
+customElements.define("x-before", class extends HTMLButtonElement {}, {extends:"button"});
+String(b instanceof customElements.get("x-before"))`); got != "true" {
+		t.Fatalf("pre-existing customized built-in: %s", got)
+	}
+}
+
+func TestScopedConstructorCanUseWindowRegistryConstructor(t *testing.T) {
+	p := open(t, nil, ``, options_{}).settle()
+	defer p.close()
+	if got := p.eval(`
+class XWindow extends HTMLElement {}
+customElements.define("x-window", XWindow);
+const scoped = new CustomElementRegistry(); let constructed = false;
+scoped.define("x-scoped-new", class extends HTMLElement {
+  constructor() { super(); try { constructed = new XWindow() instanceof XWindow } catch {} }
+});
+document.createElement("x-scoped-new", {customElementRegistry:scoped});
+String(constructed)`); got != "true" {
+		t.Fatalf("scoped constructor using window registry: %s", got)
+	}
+}
+
+func TestDeepScopedFragmentParsing(t *testing.T) {
+	p := open(t, nil, `<div id=h></div>`, options_{}).settle()
+	defer p.close()
+	markup := strings.Repeat("<div>", 20000) + "<x-deep></x-deep>" + strings.Repeat("</div>", 20000)
+	p.eval("globalThis.deepMarkup=" + strconv.Quote(markup))
+	started := time.Now()
+	if got := p.eval(`
+const registry = new CustomElementRegistry(); let made = 0;
+registry.define("x-deep", class extends HTMLElement { constructor() { super(); made++ } });
+document.querySelector("#h").attachShadow({mode:"open", customElementRegistry:registry}).innerHTML = deepMarkup;
+String(made)`); got != "1" {
+		t.Fatalf("deep scoped fragment parse: %s", got)
+	}
+	if elapsed := time.Since(started); elapsed > 2*time.Second {
+		t.Fatalf("deep scoped fragment parse took %s, want under 2s", elapsed)
+	}
+}
+
+func TestInitializeVeryDeepTree(t *testing.T) {
+	p := open(t, nil, ``, options_{}).settle()
+	defer p.close()
+	root, err := p.w.doc.n.CreateElement("div")
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := root
+	for i := 0; i < 200000; i++ {
+		child, err := p.w.doc.n.CreateElement("div")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := last.AppendChild(child); err != nil {
+			t.Fatal(err)
+		}
+		last = child
+	}
+	dom.WalkAll(root, func(n *dom.Node) { n.CustomRegistry = dom.NullRegistry })
+	r := newRegistry(p.w, true)
+	if err := r.Initialize(p.w.obj(root).(api.Node)); err != nil {
+		t.Fatal(err)
+	}
+	if got := last.CustomRegistry; got != r {
+		t.Fatalf("deepest node registry: %v", got)
+	}
+}
+
+func TestImportNodeVeryDeepTree(t *testing.T) {
+	p := open(t, nil, ``, options_{}).settle()
+	defer p.close()
+	root, err := p.w.doc.n.CreateElement("div")
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := root
+	for i := 0; i < 200000; i++ {
+		child, err := p.w.doc.n.CreateElement("div")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := last.AppendChild(child); err != nil {
+			t.Fatal(err)
+		}
+		last = child
+	}
+	r := newRegistry(p.w, true)
+	if err := r.Initialize(p.w.obj(p.w.doc.n).(api.Node)); err != nil {
+		t.Fatal(err)
+	}
+	imported, err := p.w.obj(p.w.doc.n).(*document).ImportNode(p.w.obj(root).(api.Node), api.ImportNodeOptions{
+		CustomElementRegistry: idl.Optional[api.CustomElementRegistry]{Set: true, Value: r},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var importedLast *dom.Node
+	dom.WalkAll(domNode(imported), func(n *dom.Node) {
+		if n.Type == dom.ElementNode && n.FirstChild == nil {
+			importedLast = n
+		}
+	})
+	if importedLast == nil || importedLast.CustomRegistry != r {
+		t.Fatal("deep import did not apply registry to deepest node")
 	}
 }
 

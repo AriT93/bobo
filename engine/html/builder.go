@@ -421,9 +421,9 @@ func (p *parser) addElement() {
 			host := p.adjustedCurrentNode()
 			if root, err := host.AttachShadow(lower(mode)); err == nil {
 				if n.HasAttribute("shadowrootcustomelementregistry") {
-					root.CustomRegistry, root.CustomRegistrySet = nil, true
-				} else if host.CustomRegistrySet {
-					root.CustomRegistry, root.CustomRegistrySet = host.CustomRegistry, true
+					root.CustomRegistry = dom.NullRegistry
+				} else if host.CustomRegistry != nil {
+					root.CustomRegistry = host.CustomRegistry
 				}
 				root.InternalsAvailable = true
 				root.Clonable = n.HasAttribute("shadowrootclonable")

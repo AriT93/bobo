@@ -134,7 +134,7 @@ func newWindow(p *Page) *Window {
 	w.init(w, w)
 	w.reactions.w = w
 	w.reactions.stack = &p.all.reactions
-	w.registry = newRegistry(w)
+	w.registry = newRegistry(w, false)
 	w.modules.w = w
 	w.location = &location{w}
 	w.history = &history{w: w}
