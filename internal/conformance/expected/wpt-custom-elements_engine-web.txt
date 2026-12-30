@@ -132,84 +132,37 @@ custom-elements/reactions/customized-builtins/HTMLMetaElement.html: name on HTML
 custom-elements/reactions/customized-builtins/HTMLMetaElement.html: name on HTMLMetaElement must enqueue an attributeChanged reaction when replacing an existing attribute
 custom-elements/reactions/customized-builtins/HTMLStyleElement.html: media on HTMLStyleElement must enqueue an attributeChanged reaction when adding a new attribute
 custom-elements/reactions/customized-builtins/HTMLStyleElement.html: media on HTMLStyleElement must enqueue an attributeChanged reaction when replacing an existing attribute
-custom-elements/registries/Construct.html: A constructor creating an element from another registry before or after super call should work
-custom-elements/registries/Construct.html: A constructor uses the global registry to create an element
 custom-elements/registries/Construct.html: A constructor with only a scoped custom element registry definition should fail upon construction
-custom-elements/registries/CustomElementRegistry-define.html: Create a CustomElementRegistry not identically equal to window.customElements
-custom-elements/registries/CustomElementRegistry-define.html: Defining an element in a scoped global registry does not add a definition to the global registry
-custom-elements/registries/CustomElementRegistry-define.html: Defining an element in the global registry does not add a definition to a scoped CustomElementRegistry
 custom-elements/registries/CustomElementRegistry-initialize.html: initialize does not set descendants whose customElementRegistry already uses a different registry
 custom-elements/registries/CustomElementRegistry-initialize.html: initialize does not set the registry of nested shadow tree to a scoped registry
 custom-elements/registries/CustomElementRegistry-initialize.html: initialize does not set the registry of nested shadow tree to the global registry
-custom-elements/registries/CustomElementRegistry-initialize.html: initialize is a function on both global and scoped CustomElementRegistry
-custom-elements/registries/CustomElementRegistry-initialize.html: initialize is no-op on a subtree with a non-null registry
 custom-elements/registries/CustomElementRegistry-initialize.html: initialize sets element.customElementRegistry permantently
 custom-elements/registries/CustomElementRegistry-initialize.html: initialize sets element.customElementRegistry to a scoped registry
 custom-elements/registries/CustomElementRegistry-initialize.html: initialize sets element.customElementRegistry to the global registry
 custom-elements/registries/CustomElementRegistry-initialize.html: initialize sets registry on shadow root descendants with no registry
-custom-elements/registries/CustomElementRegistry-initialize.html: initialize throws when the registry scoped is false and the root document already has another registry
-custom-elements/registries/CustomElementRegistry-initialize.html: initialize throws when the registry scoped is false and the root is the document.
-custom-elements/registries/CustomElementRegistry-initialize.html: initialize works on Document
-custom-elements/registries/CustomElementRegistry-initialize.html: initialize works on DocumentFragment
-custom-elements/registries/CustomElementRegistry-multi-register.html: Non-global registries still reject duplicate registrations of the same constructor
-custom-elements/registries/CustomElementRegistry-multi-register.html: Same constructor can be registered to different registries
-custom-elements/registries/CustomElementRegistry-upgrade.html: upgrade is a function on both global and scoped CustomElementRegistry
 custom-elements/registries/CustomElementRegistry-upgrade.html: upgrade is a no-op when called on a shadow root with no association
-custom-elements/registries/CustomElementRegistry-upgrade.html: upgrade is a no-op when called on an element associated with a different registry
 custom-elements/registries/CustomElementRegistry-upgrade.html: upgrade should not upgrade a candidate element not associated with a registry
 custom-elements/registries/CustomElementRegistry-upgrade.html: upgrade should upgrade a candidate element when called on a shadow root with an association
-custom-elements/registries/Document-createElement.html
-custom-elements/registries/Document-createElementNS.html
-custom-elements/registries/Document-importNode.html
+custom-elements/registries/Document-importNode.html: importNode should clone a shadow host with a declarative shadow DOM using a specified scoped registry
+custom-elements/registries/Document-importNode.html: importNode should clone a template content using a specified scoped registry
+custom-elements/registries/Document-importNode.html: importNode should clone using the specified registry if target's registry is null
+custom-elements/registries/Document-importNode.html: importNode should preserve null-ness of custom element registry
 custom-elements/registries/Element-attachShadow-disabled-shadow.window.js: attachShadow() ignores the global registry for an element in a shadow tree with a scoped registry
 custom-elements/registries/Element-attachShadow-disabled-shadow.window.js: attachShadow() ignores the global registry for an element with a null registry
 custom-elements/registries/Element-attachShadow-disabled-shadow.window.js: attachShadow() ignores the global registry for an element with a scoped registry
 custom-elements/registries/Element-attachShadow-disabled-shadow.window.js: attachShadow() throws when the element's scoped registry disables shadow for its name
 custom-elements/registries/Element-attachShadow-disabled-shadow.window.js: attachShadow() throws when the element's scoped registry disables shadow for its name, after the element is appended to the document
-custom-elements/registries/Element-attachShadow-disabled-shadow.window.js: attachShadow() throws when the global registry disables shadow for the name of an element that keeps it in a shadow tree with a scoped registry
 custom-elements/registries/Element-attachShadow-disabled-shadow.window.js: attachShadow() throws when the scoped registry of the element's shadow tree disables shadow for its name
-custom-elements/registries/Element-innerHTML.html: createContextualFragment on a range inside a template should use null registry even when the template has a scoped registry
 custom-elements/registries/Element-innerHTML.html: createContextualFragment on a range inside an element with scoped registry should use the scoped registry of the element
-custom-elements/registries/Element-innerHTML.html: innerHTML on a disconnected element should use the scoped registry it was created with
-custom-elements/registries/Element-innerHTML.html: innerHTML on a disconnected element should use the scoped registry it was created with when parsing a simple HTML
 custom-elements/registries/Element-innerHTML.html: innerHTML on a template with a scoped registry should use the scoped registry of the document
-custom-elements/registries/Element-innerHTML.html: innerHTML on an inserted element should continue to use the scoped registry it was created with
 custom-elements/registries/Element-innerHTML.html: insertAdjacentHTML should use the element's registry even when the registry is null
-custom-elements/registries/Element-innerHTML.html: insertAdjacentHTML with afterend should use the containing scope's registry
-custom-elements/registries/Element-innerHTML.html: insertAdjacentHTML with beforebegin should use the containing scope's registry
-custom-elements/registries/Element-innerHTML.html: nested descendants in innerHTML on a disconnected element should use the scoped registry the element was created with
 custom-elements/registries/Element-innerHTML.html: nested descendants in innerHTML should use the null registry when the container element has null registry
-custom-elements/registries/Element-innerHTML.html: outerHTML setter should use the parent scope's registry, not the replaced element's
 custom-elements/registries/Node-cloneNode.html: cloneNode() keeps the null custom element registry of a descendant
 custom-elements/registries/Node-cloneNode.html: importNode() gives a descendant with a null custom element registry the document's registry
 custom-elements/registries/ShadowRoot-init-declarative.html: Built-in element inside 'shadowrootcustomelementregistry' declarative shadow root should use document's registry as attachShadow default registry
 custom-elements/registries/ShadowRoot-init-declarative.html: Built-in element inside 'shadowrootcustomelementregistry' shadow root parsed via setHTMLUnsafe should use null registry
 custom-elements/registries/ShadowRoot-init-declarative.html: Custom element inside 'shadowrootcustomelementregistry' declarative shadow root should use document's registry as attachShadow default registry
-custom-elements/registries/ShadowRoot-innerHTML.html: innerHTML on a connected shadow root should be able to create an unknown element
-custom-elements/registries/ShadowRoot-innerHTML.html: innerHTML on a connected shadow root should not upgrade a custom element inside a template element
-custom-elements/registries/ShadowRoot-innerHTML.html: innerHTML on a connected shadow root should use the associated scoped registry
-custom-elements/registries/ShadowRoot-innerHTML.html: innerHTML on a shadow root should use the scoped registry
-custom-elements/registries/constructor-direct-call-fallback-registry.window.js: Direct construction of a global-only element after super() during a scoped upgrade
-custom-elements/registries/constructor-direct-call-fallback-registry.window.js: Direct construction of a global-only element before super() during a scoped upgrade
-custom-elements/registries/constructor-reentry-createElement.window.js: Direct construction of a global-only element after super() during a scoped createElement construction
-custom-elements/registries/constructor-reentry-createElement.window.js: Direct construction of a global-only element before super() during a scoped createElement construction
-custom-elements/registries/constructor-reentry-createElement.window.js: Re-entry via createElement with a different registry after super()
-custom-elements/registries/constructor-reentry-createElement.window.js: Re-entry via createElement with a different registry before super()
-custom-elements/registries/constructor-reentry-with-different-definition.html: Re-entry via direct constructor call after calling super()
-custom-elements/registries/constructor-reentry-with-different-definition.html: Re-entry via direct constructor call before calling super()
-custom-elements/registries/constructor-reentry-with-different-definition.html: Re-entry via upgrade after calling super()
-custom-elements/registries/constructor-reentry-with-different-definition.html: Re-entry via upgrade before calling super()
 custom-elements/registries/element-mutation-null-registry-removal.html: An element's null customElementRegistry should not mutate after removal from a declarative shadow root with shadowrootcustomelementregistry.
-custom-elements/registries/element-mutation-null-registry-removal.html: An element's null customElementRegistry should not mutate after removal from a shadow root with a scoped registry.
-custom-elements/registries/element-mutation.html: A freshly created element should preserve global registry after append into and removal from a scoped shadow root.
-custom-elements/registries/element-mutation.html: A freshly created element should preserve global registry after appendChild into and removal from a scoped shadow root.
-custom-elements/registries/element-mutation.html: A freshly created element should preserve global registry after prepend into and removal from a scoped shadow root.
-custom-elements/registries/element-mutation.html: A freshly created element should preserve global registry when run append between scoped shadow roots.
-custom-elements/registries/element-mutation.html: A freshly created element should preserve global registry when run appendChild between scoped shadow roots.
-custom-elements/registries/element-mutation.html: A freshly created element should preserve global registry when run prepend between scoped shadow roots.
-custom-elements/registries/element-mutation.html: An element with global registry should not change its registry when run append into a shadow tree with scoped registry.
-custom-elements/registries/element-mutation.html: An element with global registry should not change its registry when run appendChild into a shadow tree with scoped registry.
-custom-elements/registries/element-mutation.html: An element with global registry should not change its registry when run prepend into a shadow tree with scoped registry.
 custom-elements/registries/element-mutation.html: An element with scoped registry should not change its registry when run append into another shadow tree with different scoped registry.
 custom-elements/registries/element-mutation.html: An element with scoped registry should not change its registry when run append out of the shadow tree.
 custom-elements/registries/element-mutation.html: An element with scoped registry should not change its registry when run appendChild into another shadow tree with different scoped registry.
@@ -221,9 +174,7 @@ custom-elements/registries/per-document.html: Discarding the browsing context mu
 custom-elements/registries/per-document.html: Navigating from the initial about:blank must replace window.customElements
 custom-elements/registries/per-document.html: Navigating from the transient about:blank must replace window.customElements
 custom-elements/registries/per-document.html: document.open() must not replace window.customElements
-custom-elements/registries/pseudo-class-defined.window.js: "custom" :defined doesn't care about your registry
 custom-elements/registries/pseudo-class-defined.window.js: "custom" :defined should apply after initialize
-custom-elements/registries/pseudo-class-defined.window.js: "uncustomized" :defined doesn't care about your registry'
 custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-in-xhtml.xhtml: XHTML fragment parser should create a custom element candidate with null registry if customelementregistry is set
 custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-in-xhtml.xhtml: XHTML fragment parser should create a defined custom element with null registry if customelementregistry is set
 custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-in-xhtml.xhtml: XHTML parser should create a custom element candidate with null registry if customelementregistry is set
@@ -233,47 +184,31 @@ custom-elements/registries/scoped-custom-element-registry-customelementregistry-
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A detached null registry element serializes the attribute
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A detached scoped registry element serializes the attribute
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A different scoped registry child serializes the attribute
-custom-elements/registries/scoped-custom-element-registry-serialization.html: A global registry child of a scoped registry parent does not serialize an inverse marker
-custom-elements/registries/scoped-custom-element-registry-serialization.html: A literal attribute on a non-HTML element serializes without registry semantics
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A null registry child of a global registry parent serializes the attribute
-custom-elements/registries/scoped-custom-element-registry-serialization.html: A null registry child of a null registry parent does not redundantly serialize the attribute
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A null registry element in a DocumentFragment serializes the attribute like a detached one
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A null registry shadow tree child serializes a boundary from a global registry ShadowRoot
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A registry boundary on a non-HTML element does not synthesize the attribute
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A serialized null registry boundary survives reparsing without redundant markers
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A serialized scoped registry boundary reparses as null and can be initialized
-custom-elements/registries/scoped-custom-element-registry-serialization.html: A shadow tree child compares against its null registry ShadowRoot
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A synthesized registry attribute precedes content attributes
-custom-elements/registries/scoped-custom-element-registry-serialization.html: Serialization does not repeat the attribute through a null registry subtree
 custom-elements/registries/scoped-custom-element-registry-serialization.html: Serialization entry points agree for a scoped registry boundary
-custom-elements/registries/scoped-custom-element-registry-serialization.html: Serialization entry points omit a child using the same scoped registry as its parent
-custom-elements/registries/scoped-custom-element-registry-serialization.html: Serialization preserves an existing non-empty attribute value
-custom-elements/registries/scoped-custom-element-registry-serialization.html: ShadowRoot serialization omits a child using the same scoped registry
-custom-elements/registries/scoped-custom-element-registry-serialization.html: outerHTML omits the attribute when a null registry matches its parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: A namespaced attribute does not suppress the generated XML registry attribute
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: An XML-serialized scoped registry boundary reparses as null and can be initialized
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML document serialization propagates registry context from the document root
-custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML fragment getters and XMLSerializer use the parent registry context
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML registry attribute matching is case-sensitive
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML serialization detects an HTML registry boundary inside a foreign element
-custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML serialization does not generate registry attributes on foreign elements
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML serialization generates the registry attribute before the other attributes
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML serialization generates the registry attribute for a scoped element in template contents
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML serialization generates the registry attribute on a prefixed HTML element
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML serialization keeps each sibling registry context independent
-custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML serialization preserves an existing registry attribute without duplicating it
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML-document innerHTML serializes its children with the parent registry context
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XML-document outerHTML treats an exclusive DocumentFragment parent like no parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer compares an element with its parent registry, like outerHTML
-custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer handles a global registry child of a null registry parent
-custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer handles a global registry child of a scoped registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer handles a null registry child of a global registry parent
-custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer handles a null registry child of a null registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer handles a null registry child of a scoped registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer handles a other registry child of a scoped registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer handles a scoped registry child of a global registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer handles a scoped registry child of a null registry parent
-custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer handles a scoped registry child of a scoped registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer uses the document context for a detached null registry element
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer uses the document context for a detached scoped registry element
 custom-elements/registries/scoped-custom-element-registry-xml-serialization-in-xhtml.xhtml: XMLSerializer uses the document context for top-level fragment children
@@ -282,58 +217,30 @@ custom-elements/registries/scoped-custom-element-registry-xml-serialization.html
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: An XML-serialized scoped registry boundary reparses as null and can be initialized
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XML document serialization propagates registry context from the document root
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XML serialization detects an HTML registry boundary inside a foreign element
-custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XML serialization does not generate registry attributes on foreign elements
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XML serialization generates the registry attribute before the other attributes
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XML serialization generates the registry attribute for a scoped element in template contents
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XML serialization generates the registry attribute on a prefixed HTML element
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XML serialization keeps each sibling registry context independent
-custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XML serialization preserves an existing registry attribute without duplicating it
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer compares an element with its parent registry, like outerHTML
-custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer handles a global registry child of a null registry parent
-custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer handles a global registry child of a scoped registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer handles a null registry child of a global registry parent
-custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer handles a null registry child of a null registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer handles a null registry child of a scoped registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer handles a other registry child of a scoped registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer handles a scoped registry child of a global registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer handles a scoped registry child of a null registry parent
-custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer handles a scoped registry child of a scoped registry parent
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer uses the document context for a detached null registry element
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer uses the document context for a detached scoped registry element
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer uses the document context for top-level fragment children
 custom-elements/registries/scoped-custom-element-registry-xml-serialization.html: XMLSerializer uses the shadow root registry context for shadow root children
-custom-elements/registries/scoped-registry-foreign-elements.window.js: A custom element inside foreignObject is upgraded with the scoped registry of its context
-custom-elements/registries/scoped-registry-foreign-elements.window.js: innerHTML gives SVG and MathML elements in a shadow root its scoped registry
-custom-elements/registries/scoped-registry-foreign-elements.window.js: innerHTML gives SVG and MathML elements the null registry of their parent
-custom-elements/registries/scoped-registry-foreign-elements.window.js: innerHTML gives SVG and MathML elements the scoped registry of their parent
-custom-elements/registries/scoped-registry-foreign-elements.window.js: setHTMLUnsafe gives SVG and MathML elements in a shadow root its scoped registry
-custom-elements/registries/scoped-registry-foreign-elements.window.js: setHTMLUnsafe gives SVG and MathML elements the null registry of their parent
-custom-elements/registries/scoped-registry-foreign-elements.window.js: setHTMLUnsafe gives SVG and MathML elements the scoped registry of their parent
 custom-elements/registries/scoped-registry-initialize-upgrades.html: CustomElementRegistry.prototype.initialize upgrades already initialized elements
 custom-elements/registries/scoped-registry-initialize-upgrades.html: CustomElementRegistry.prototype.initialize upgrades custom elements in declarative shadow root when initialize() runs before define()
-custom-elements/registries/scoped-registry-initialize-upgrades.html: CustomElementRegistry.prototype.initialize upgrades custom elements in imperative shadow root when inserted before define()
 custom-elements/registries/scoped-registry-initialize-upgrades.html: Document: CustomElementRegistry.prototype.initialize only upgrades elements beloning to the registry
 custom-elements/registries/scoped-registry-initialize-upgrades.html: Document: CustomElementRegistry.prototype.initialize should upgrade elements in tree order
-custom-elements/registries/scoped-registry-initialize-upgrades.html: Document: CustomElementRegistry.prototype.initialize should upgrade the element given to the first argument
 custom-elements/registries/scoped-registry-initialize-upgrades.html: HTMLDocument: CustomElementRegistry.prototype.initialize only upgrades elements beloning to the registry
 custom-elements/registries/scoped-registry-initialize-upgrades.html: HTMLDocument: CustomElementRegistry.prototype.initialize should upgrade elements in tree order
-custom-elements/registries/scoped-registry-initialize-upgrades.html: HTMLDocument: CustomElementRegistry.prototype.initialize should upgrade the element given to the first argument
 custom-elements/registries/scoped-registry-initialize-upgrades.html: XHTMLDocument: CustomElementRegistry.prototype.initialize only upgrades elements beloning to the registry
 custom-elements/registries/scoped-registry-initialize-upgrades.html: XHTMLDocument: CustomElementRegistry.prototype.initialize should upgrade elements in tree order
-custom-elements/registries/scoped-registry-initialize-upgrades.html: XHTMLDocument: CustomElementRegistry.prototype.initialize should upgrade the element given to the first argument
-custom-elements/registries/scoped-registry-initialize.html
-custom-elements/registries/scoped-registry-registry-define-get-etc.html: Custom element registries with a registered custom element resolve the class in their whenDefined method
-custom-elements/registries/scoped-registry-registry-define-get-etc.html: Custom element registries with a registered custom element return the class in their get method, and the name in their getName method
-custom-elements/registries/scoped-registry-registry-define-get-etc.html: Scoped Custom element registries allow registering name that exists in global registry
-custom-elements/registries/scoped-registry-registry-define-get-etc.html: Scoped Custom element registries do not inherit names or classes from the global registry
-custom-elements/registries/scoped-registry-registry-define-get-etc.html: Scoped Custom element registries resolve the same constructor from whenDefined when it is defined in both
-custom-elements/registries/scoped-registry-registry-define-get-etc.html: Scoped Custom element registries return the same constructor when it is defined in both
-custom-elements/registries/scoped-registry-registry-define-get-etc.html: Scoped Custom element registry getters do not resolve globally registered classes from whenDefined
 custom-elements/registries/template.window.js: A declarative shadow root gets its default registry from its node document
-custom-elements/registries/template.window.js: Custom element upgrades inside a declarative shadow root parsed via template.setHTMLUnsafe()
-custom-elements/registries/template.window.js: Serializing a global registry ShadowRoot with a global registry host (document)
 custom-elements/registries/template.window.js: Serializing a null registry ShadowRoot with a global registry host (document)
-custom-elements/registries/template.window.js: Serializing a null registry ShadowRoot with a null registry host (document)
 custom-elements/registries/template.window.js: Serializing a null registry ShadowRoot with a scoped registry host (document)
 custom-elements/registries/template.window.js: Serializing a scoped registry ShadowRoot with a global registry host (document)
 custom-elements/registries/template.window.js: Serializing a scoped registry ShadowRoot with a null registry host (document)
