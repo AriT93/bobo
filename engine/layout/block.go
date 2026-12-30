@@ -36,6 +36,9 @@ type geometry struct {
 	topWidth    float64
 	hasTop      bool
 	topVertical bool
+	// verticalFlow records the layout path actually used by this box, so
+	// descendants of an unsupported formatting context use its fallback.
+	verticalFlow bool
 
 	// results are those of earlier layouts, and done is the one that the boxes
 	// inside are placed for.
@@ -320,7 +323,12 @@ func (l *layouter) definiteHeight(b *box, cbH float64) (float64, bool) {
 // in it; a formatting root makes its own. With measure set only the size of
 // the box is wanted.
 func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure bool) {
-	if b.kind == kBlock && b.s.float == noFloat && !b.s.outOfFlow() && b.s.writingMode != horizontalTB && (b.parent == nil || b.parent.s.writingMode == b.s.writingMode) {
+	vertical := b.kind == kBlock && b.s.float == noFloat && !b.s.outOfFlow() && b.s.writingMode != horizontalTB && (b.parent == nil || b.parent.verticalFlow && b.parent.s.writingMode == b.s.writingMode)
+	if b.verticalFlow != vertical && (b.isDone || len(b.results) != 0) {
+		b.reset()
+	}
+	b.verticalFlow = vertical
+	if vertical {
 		l.layoutVerticalBlock(b, in, measure)
 		return
 	}

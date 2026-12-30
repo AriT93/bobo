@@ -2,6 +2,37 @@ package layout
 
 import "testing"
 
+func TestVerticalGridFallbackPercentagePadding(t *testing.T) {
+	v, id := view(t, `<style>html,body{margin:0}.grid{display:grid;writing-mode:vertical-rl;width:400px;height:200px;grid-template-columns:100px 300px;grid-template-rows:50px 150px}.item{width:0;height:0;padding:50%}</style><div class=grid><div id=item class=item></div></div>`, Options{Width: 800, Height: 600})
+	if _, err := v.BoundingClientRect(id("item")); err != nil {
+		t.Fatal(err)
+	}
+	if got := v.tree.boxes[id("item")].padding[top]; got != 50 {
+		t.Fatalf("vertical grid item padding-top = %g, want 50", got)
+	}
+}
+
+func TestVerticalGridFallbackIntrinsicWidth(t *testing.T) {
+	for _, mode := range []string{"vertical-lr", "vertical-rl"} {
+		for _, parentWidth := range []string{"min-content", "max-content"} {
+			t.Run(mode+"/"+parentWidth, func(t *testing.T) {
+				columns := "minmax(50px,100px)"
+				if parentWidth == "min-content" {
+					columns = "minmax(100px,200px)"
+				}
+				v, id := view(t, `<style>html,body{margin:0}.host{writing-mode:`+mode+`}.outer{width:`+parentWidth+`}.grid{display:grid;float:left;grid-template-columns:`+columns+`;grid-template-rows:minmax(50px,100px)}</style><div class=host><div class=outer><div id=grid class=grid></div></div></div>`, Options{Width: 800, Height: 600})
+				r, err := v.BoundingClientRect(id("grid"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if r.W != 100 {
+					t.Fatalf("grid width = %g, want 100", r.W)
+				}
+			})
+		}
+	}
+}
+
 // Unsupported descendants keep the rectangles that the horizontal path can
 // already produce until their vertical layout paths are implemented.
 func TestWritingModesKeepRectangles(t *testing.T) {
