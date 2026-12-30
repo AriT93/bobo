@@ -120,6 +120,20 @@ func TestLandlock(t *testing.T) {
 	if abi == 0 {
 		t.Skip("this kernel has no Landlock, or the container forbids it")
 	}
+	for name, how := range map[string]func(func()){
+		"goroutine":   background,
+		"main thread": func(f func()) { onMain <- func() { offMain(f) } },
+	} {
+		t.Run(name, func(t *testing.T) {
+			old := background
+			background = how
+			defer func() { background = old }()
+			testLandlock(t, abi)
+		})
+	}
+}
+
+func testLandlock(t *testing.T, abi int) {
 	r := probe(t, "nofilter", newTargets(t))
 	refused := []string{"list the home directory", "read a secret", "write a secret", "read /etc/passwd", "create a file",
 		"create a directory", "delete a file", "replace the program", "start a process"}

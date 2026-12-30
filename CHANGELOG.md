@@ -80,6 +80,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Speed up scripts that go through a form with many fields (#230)
 - Choose the right image when `sizes` has `calc()`, `min()`, `max()` or `clamp()` (#230)
 - Report errors of custom element constructors as browsers do, make custom elements of copies, and give a component with `delegatesFocus` its focus (#230)
+- Stop a sandboxed page process on Linux from sending signals to bobo on systems where only part of the sandbox works
 - Count a WebSocket message as sent before its answer arrives
 - Send no field for a custom form control without a name (#230)
 - Keep the contents of `<template>` inactive in the bobo engine: images in them no longer load and their handlers no longer run (#230)

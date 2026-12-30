@@ -35,6 +35,9 @@ const profile = `(version 1)
 (allow signal (target self))
 `
 
+// offMain matters on Linux only.
+func offMain(f func()) { f() }
+
 func (p *Process) start(c Config) error {
 	path, err := filepath.EvalSymlinks(c.Path)
 	if err != nil {

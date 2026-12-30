@@ -71,12 +71,15 @@ type Process struct {
 	extra
 }
 
+// background is a variable so that a test can begin on the main thread.
+var background = func(f func()) { go offMain(f) }
+
 // Start runs a program. It gets the given pipes, no other file, and only the
 // time zone from the environment.
 func Start(c Config) (*Process, error) {
 	p := &Process{done: make(chan struct{})}
 	started := make(chan error)
-	go func() {
+	background(func() {
 		defer close(p.done)
 		err := p.start(c)
 		started <- err
@@ -86,7 +89,7 @@ func Start(c Config) (*Process, error) {
 			p.err = p.cmd.Wait()
 			p.release()
 		}
-	}()
+	})
 	if err := <-started; err != nil {
 		return nil, fmt.Errorf("start %s: %w", c.Path, err)
 	}

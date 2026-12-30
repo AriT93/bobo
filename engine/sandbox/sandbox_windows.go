@@ -29,6 +29,9 @@ var (
 	procGetProcessMemoryInfo  = windows.NewLazySystemDLL("kernel32.dll").NewProc("K32GetProcessMemoryInfo")
 )
 
+// offMain matters on Linux only.
+func offMain(f func()) { f() }
+
 // start runs the program with a token without privileges at low integrity, so
 // that it cannot change the user's files, and in a job that bounds its memory,
 // forbids child processes and ends with the parent. It can still read files and

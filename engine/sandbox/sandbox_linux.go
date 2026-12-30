@@ -25,6 +25,26 @@ type extra struct{}
 
 func (extra) release() {}
 
+// offMain runs f on a thread that is not the main thread of the process. Landlock
+// takes the main thread for the whole process: if that thread were in the domain
+// of a child, the child could send us signals.
+func offMain(f func()) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if unix.Gettid() != unix.Getpid() {
+		f()
+		return
+	}
+	// The main thread is taken until the other goroutine has a thread.
+	locked := make(chan struct{})
+	go func() {
+		runtime.LockOSThread()
+		close(locked)
+		f()
+	}()
+	<-locked
+}
+
 // start confines the calling thread and lets it start the program, which
 // inherits no_new_privs, the empty capabilities and the Landlock domain. The
 // goroutine never gives the thread back, so it ends with the goroutine and no
