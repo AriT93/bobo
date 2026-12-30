@@ -149,6 +149,10 @@ func TestGeometry(t *testing.T) {
 			map[string]Rect{"a": {10, 10, 40, 20}}},
 		{"replaced ratio", `<canvas id=a width=40 height=20 style="width:100px"></canvas>`,
 			map[string]Rect{"a": {0, 0, 100, 50}}},
+		// Intrinsic sizing keywords on a replaced element's width don't make
+		// that axis definite when a specified height and natural ratio determine it.
+		{"replaced intrinsic width follows definite height ratio", `<canvas id=a width=100 height=100 style="display:block;padding:2px;border:3px solid;width:min-content;height:50px"></canvas><canvas id=b width=100 height=100 style="display:block;padding:2px;border:3px solid;min-width:max-content;height:50px"></canvas>`,
+			map[string]Rect{"a": {0, 0, 60, 60}, "b": {0, 60, 60, 60}}},
 		{"aspect ratio", `<div id=a style="width:40px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
 		// CSS Sizing 4 defines fit-content(L) as min(max-content,
 		// max(min-content, L)). With 5px glyphs, this text has 20px
