@@ -7,12 +7,15 @@ import (
 	"github.com/AriT93/bobo/engine/paint"
 )
 
-func resolveClipPath(id string, defs map[string]*dom.Node, target *paint.Path, viewport Viewport, maxDepth, maxPoints int) (*ClipPath, error) {
+func resolveClipPath(id string, defs map[string]*dom.Node, bbox [4]float64, viewport Viewport, ctm paint.Affine, maxDepth, maxPoints int, budget *int) (*ClipPath, error) {
 	active := make(map[string]bool)
-	var resolve func(string, int) (*ClipPath, error)
-	resolve = func(id string, depth int) (*ClipPath, error) {
-		if depth > maxDepth || active[id] {
+	var resolve func(string, int, [4]float64, paint.Affine) (*ClipPath, error)
+	resolve = func(id string, depth int, box [4]float64, transform paint.Affine) (*ClipPath, error) {
+		if depth > maxDepth {
 			return nil, ErrLimit
+		}
+		if active[id] {
+			return nil, nil
 		}
 		node := defs[id]
 		if node == nil || node.LocalName() != "clipPath" {
@@ -20,13 +23,12 @@ func resolveClipPath(id string, defs map[string]*dom.Node, target *paint.Path, v
 		}
 		active[id] = true
 		defer delete(active, id)
-		result := &ClipPath{}
+		result := &ClipPath{Transform: transform}
 		base := paint.Identity
 		childViewport := viewport
-		if attribute(node, "clipPathUnits") == "objectBoundingBox" && target != nil {
+		if attribute(node, "clipPathUnits") == "objectBoundingBox" {
 			childViewport = Viewport{1, 1}
-			b := pathBounds(target)
-			base = paint.Affine{A: b[2] - b[0], D: b[3] - b[1], E: b[0], F: b[1]}
+			base = paint.Affine{A: box[2] - box[0], D: box[3] - box[1], E: box[0], F: box[1]}
 		}
 		if text := attribute(node, "transform"); text != "" {
 			if tr, err := ParseTransform(text); err == nil {
@@ -34,7 +36,7 @@ func resolveClipPath(id string, defs map[string]*dom.Node, target *paint.Path, v
 			}
 		}
 		if nested := gradientRef(attribute(node, "clip-path")); nested != "" {
-			c, err := resolve(nested, depth+1)
+			c, err := resolve(nested, depth+1, box, transform)
 			if err != nil {
 				return nil, err
 			}
@@ -49,6 +51,10 @@ func resolveClipPath(id string, defs map[string]*dom.Node, target *paint.Path, v
 				return ErrLimit
 			}
 			for child := parent.FirstChild; child != nil; child = child.NextSibling {
+				*budget--
+				if *budget < 0 {
+					return ErrLimit
+				}
 				if child.Type != dom.ElementNode {
 					continue
 				}
@@ -58,26 +64,52 @@ func resolveClipPath(id string, defs map[string]*dom.Node, target *paint.Path, v
 						local = Mul(local, t)
 					}
 				}
-				if nested := gradientRef(attribute(child, "clip-path")); nested != "" {
-					c, err := resolve(nested, depth+1)
-					if err != nil {
-						return err
-					}
-					if c != nil {
-						result.Nested = append(result.Nested, *c)
-					}
-				}
 				name := child.LocalName()
-				if name == "g" || name == "a" {
-					if err := collect(child, local, d+1); err != nil {
-						return err
+				geometryNode := child
+				if name == "use" {
+					ref := attribute(child, "href")
+					if ref == "" {
+						ref = attribute(child, "xlink:href")
 					}
-					continue
+					if len(ref) < 2 || ref[0] != '#' {
+						continue
+					}
+					target := defs[ref[1:]]
+					if target == nil {
+						continue
+					}
+					name = target.LocalName()
+					if name == "g" || name == "a" || name == "use" {
+						continue
+					}
+					if text := attribute(target, "transform"); text != "" {
+						if t, err := ParseTransform(text); err == nil {
+							local = Mul(local, t)
+						}
+					}
+					x, _ := getLength(child, "x", childViewport.Width)
+					y, _ := getLength(child, "y", childViewport.Height)
+					local = Mul(local, paint.Affine{A: 1, D: 1, E: x, F: y})
+					if name != "rect" && name != "circle" && name != "ellipse" && name != "line" && name != "polyline" && name != "polygon" && name != "path" {
+						continue
+					}
+					geometryNode = target
 				}
 				if name != "rect" && name != "circle" && name != "ellipse" && name != "line" && name != "polyline" && name != "polygon" && name != "path" {
 					continue
 				}
-				path, err := geometry(child, childViewport, maxPoints-count)
+				if name == "path" {
+					// Refuse obviously over-budget path text before rebuilding the
+					// same geometry for every referring shape.
+					if d := attribute(geometryNode, "d"); len(d) > 64<<10 && len(d)/3 > *budget {
+						return ErrLimit
+					}
+				}
+				style := resolveStyle(geometryNode, defaultStyle(), childViewport)
+				if style.displayNone || !style.visible {
+					continue
+				}
+				path, err := geometry(geometryNode, childViewport, maxPoints-count)
 				if err != nil {
 					return ErrLimit
 				}
@@ -88,15 +120,36 @@ func resolveClipPath(id string, defs map[string]*dom.Node, target *paint.Path, v
 				if count > maxPoints {
 					return ErrLimit
 				}
+				*budget -= path.PointCount()
+				if *budget < 0 {
+					return ErrLimit
+				}
 				rule := paint.NonZero
-				clipRule := attribute(child, "clip-rule")
-				if styled := cssDecl(attribute(child, "style"), "clip-rule", ""); styled != "" {
+				clipRule := attribute(geometryNode, "clip-rule")
+				if child.LocalName() == "use" && attribute(child, "clip-rule") != "" {
+					clipRule = attribute(child, "clip-rule")
+				}
+				if styled := cssDecl(attribute(geometryNode, "style"), "clip-rule", ""); styled != "" {
 					clipRule = styled
 				}
 				if strings.TrimSpace(clipRule) == "evenodd" {
 					rule = paint.EvenOdd
 				}
-				result.Shapes = append(result.Shapes, ClipShape{Path: path, Transform: local, Rule: rule})
+				shape := ClipShape{Path: path, Transform: local, Rule: rule}
+				nestedText := attribute(geometryNode, "clip-path")
+				if child.LocalName() == "use" && attribute(child, "clip-path") != "" {
+					nestedText = attribute(child, "clip-path")
+				}
+				if nested := gradientRef(nestedText); nested != "" {
+					c, err := resolve(nested, depth+1, pathBounds(path), local)
+					if err != nil {
+						return err
+					}
+					if c != nil {
+						shape.Nested = append(shape.Nested, *c)
+					}
+				}
+				result.Shapes = append(result.Shapes, shape)
 			}
 			return nil
 		}
@@ -105,34 +158,5 @@ func resolveClipPath(id string, defs map[string]*dom.Node, target *paint.Path, v
 		}
 		return result, nil
 	}
-	return resolve(id, 0)
-}
-
-func mergeClipShapes(shapes []ClipShape, maxPoints int) (*paint.Path, error) {
-	out := paint.NewPath(maxPoints)
-	for _, shape := range shapes {
-		transformed, err := transformPath(shape.Path, shape.Transform)
-		if err != nil {
-			return nil, err
-		}
-		for _, c := range transformed.Commands() {
-			var err error
-			switch c.Verb {
-			case paint.PathMove:
-				err = out.MoveTo(c.Points[0], c.Points[1])
-			case paint.PathLine:
-				err = out.LineTo(c.Points[0], c.Points[1])
-			case paint.PathQuad:
-				err = out.QuadTo(c.Points[0], c.Points[1], c.Points[2], c.Points[3])
-			case paint.PathCubic:
-				err = out.CubicTo(c.Points[0], c.Points[1], c.Points[2], c.Points[3], c.Points[4], c.Points[5])
-			case paint.PathClose:
-				err = out.Close()
-			}
-			if err != nil {
-				return nil, err
-			}
-		}
-	}
-	return out, nil
+	return resolve(id, 0, bbox, ctm)
 }
