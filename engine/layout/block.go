@@ -273,10 +273,19 @@ func (l *layouter) fromRatio(b *box, other float64, toWidth bool) float64 {
 // limitHeight applies min-height and max-height to a border box height.
 func limitHeight(b *box, h, cbH float64) float64 {
 	pb := b.padding.vertical() + b.border.vertical()
-	if v, ok := sized(b.s.maxH, cbH, pb, b.s.borderBox); ok {
+	bound := func(n length) (float64, bool) {
+		if v, ok := sized(n, cbH, pb, b.s.borderBox); ok {
+			return v, true
+		}
+		if n.kind == lStretch && cbH >= 0 {
+			return max(cbH-b.margin.vertical(), pb), true
+		}
+		return 0, false
+	}
+	if v, ok := bound(b.s.maxH); ok {
 		h = min(h, v)
 	}
-	if v, ok := sized(b.s.minH, cbH, pb, b.s.borderBox); ok {
+	if v, ok := bound(b.s.minH); ok {
 		h = max(h, v)
 	}
 	return max(h, pb)
