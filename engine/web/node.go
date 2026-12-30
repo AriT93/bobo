@@ -286,7 +286,20 @@ func (n *node) CompareDocumentPosition(o api.Node) (uint16, error) {
 
 func (n *node) CloneNode(deep bool) (api.Node, error) {
 	c, err := n.w.clone(n.n, deep)
-	return as[api.Node](c), err
+	if err != nil {
+		return nil, err
+	}
+	n.w.upgradeCopy(c)
+	return as[api.Node](c), nil
+}
+
+// upgradeCopy makes custom elements of a copy that is in its document.
+func (w *Window) upgradeCopy(root *dom.Node) {
+	dom.WalkShadows(root, func(n *dom.Node) {
+		if n.Type == dom.ElementNode {
+			w.tryUpgrade(n)
+		}
+	})
 }
 
 // clone copies a node with the state of its form controls.
@@ -310,7 +323,6 @@ func (w *Window) cloned(from, to *dom.Node) {
 	for a != nil && b != nil {
 		if a.Type == dom.ElementNode {
 			w.created(b)
-			w.tryUpgrade(b)
 			if b.Is(atom.Script) {
 				w.obj(b).(based).base().forceAsync = true
 			}

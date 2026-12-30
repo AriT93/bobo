@@ -632,6 +632,11 @@ func (w *Window) constructElement(d *definition) (n *node, err error) {
 
 // tryUpgrade queues the upgrade of an element that has a definition by now.
 func (w *Window) tryUpgrade(e *dom.Node) {
+	// Elements of a document without a window stay as they are, like those in
+	// a template.
+	if e.Document() != w.doc.n {
+		return
+	}
 	if !strings.Contains(e.Data, "-") && !e.HasAttributeNS("", "is") {
 		if b, ok := e.Wrapper.(based); !ok || b.base().ce == nil {
 			return
