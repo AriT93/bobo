@@ -172,8 +172,13 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 			}
 		case iFloat:
 			if vertical {
-				l.edges(it.b, cw)
-				l.layout(it.b, input{cw, cw, none, none, false}, nil, 0, 0, measure)
+				available := ch
+				if available < 0 {
+					available = l.v.opts.Width
+				}
+				l.edges(it.b, available)
+				w := l.borderWidth(it.b, available, cw, available, true)
+				l.layout(it.b, input{available, cw, w, none, false}, nil, 0, 0, measure)
 				it.kind = iAtomic
 			}
 		}
