@@ -76,6 +76,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Open a document that Firefox reports as a download error instead of a download
 - Show history entries that follow a very long one again, and never lose them when the history file is compacted
 - Keep every change when two bobo windows change bookmarks, feeds or history at the same time
 - Stop converting a PDF whose text is larger than 64 MiB
