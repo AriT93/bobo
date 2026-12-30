@@ -48,6 +48,26 @@ func TestChosenFiles(t *testing.T) {
 	}
 }
 
+func TestUnnamedCustomControlFormValue(t *testing.T) {
+	p := open(t, nil, `<form id=f><x-field></x-field></form>`, options_{}).settle()
+	defer p.close()
+	got := p.eval(`customElements.define("x-field", class extends HTMLElement {
+ static formAssociated = true;
+ constructor() { super(); this.internals = this.attachInternals(); }
+});
+const field = document.querySelector("x-field");
+field.internals.setFormValue("secret");
+const stringEntries = [...new FormData(f)].length;
+field.internals.setFormValue(new File(["x"], "x.txt"));
+const fileEntries = [...new FormData(f)].length;
+const entries = new FormData(); entries.append("inside", "kept");
+field.internals.setFormValue(entries);
+JSON.stringify([stringEntries, fileEntries, [...new FormData(f)]])`)
+	if got != `[0,0,[["inside","kept"]]]` {
+		t.Fatalf("unnamed custom control entries = %s", got)
+	}
+}
+
 func TestImageInputWidthUsesLayoutBox(t *testing.T) {
 	p := open(t, nil, `<input id=i type=image style="width:50px">`, options_{layout: Rendered(layout.Options{Width: 800, Height: 600})}).settle()
 	defer p.close()
