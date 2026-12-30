@@ -225,11 +225,6 @@ func (s *Store) Compact() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	lock, err := filelock.Lock(s.path, 2*time.Second)
-	if err != nil {
-		return fmt.Errorf("history: %w", err)
-	}
-	defer lock.Close()
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -240,6 +235,11 @@ func (s *Store) Compact() error {
 	if bytes.Count(data, []byte("\n")) <= CompactAt {
 		return nil
 	}
+	lock, err := filelock.Lock(s.path, 2*time.Second)
+	if err != nil {
+		return fmt.Errorf("history: %w", err)
+	}
+	defer lock.Close()
 	all, err := s.load()
 	if err != nil {
 		return err
@@ -280,6 +280,9 @@ func (s *Store) Clear() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, err := os.Stat(s.path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	lock, err := filelock.Lock(s.path, 2*time.Second)
 	if err != nil {
 		return fmt.Errorf("history: %w", err)
