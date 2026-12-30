@@ -165,6 +165,9 @@ func TestGeometry(t *testing.T) {
 		{"transferred min is capped by max width", `<div id=a style="min-height:40px;max-width:50px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 50, 40}}},
 		{"border-box ratio transfer", `<div id=a style="box-sizing:border-box;width:auto;max-height:20px;padding:5px;border:5px solid;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
 		{"auto ratio uses content box for transfer", `<div id=a style="aspect-ratio:auto 2;max-height:20px;padding:5px;border:5px solid"></div>`, map[string]Rect{"a": {0, 0, 60, 40}}},
+		// CSS Sizing 4 §3.1: stretch sizes the margin box to the
+		// flex container's available main size, leaving 90px for the border box.
+		{"stretch sizes flex main axis", `<div style="display:flex;width:100px"><div id=a style="width:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;width:100px"><div id=b style="width:0;min-width:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;width:100px"><div id=c style="width:500px;max-width:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;flex-direction:column;width:100px;height:100px"><div id=d style="height:stretch;margin:5px;padding:2px;border:3px solid"></div></div>`, map[string]Rect{"a": {5, 5, 90, 10}, "b": {5, 25, 90, 10}, "c": {5, 45, 90, 10}, "d": {5, 65, 90, 90}}},
 		{"right to left", `<div dir=rtl><span id=a>ab</span> <span id=b>cd</span></div><div dir=rtl style="display:flex"><div id=c style="width:10px;height:1px"></div></div>`,
 			map[string]Rect{"a": {175, 0, 10, 10}, "b": {190, 0, 10, 10}, "c": {190, 10, 10, 1}}},
 		{"hebrew in a left to right line", `<div>ab <span id=a>&#x5d0;&#x5d1;</span> <span id=b>&#x5d2;</span> cd</div>`,

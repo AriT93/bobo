@@ -440,6 +440,12 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 		pb = c.padding.vertical() + c.border.vertical()
 		base, prop, minProp, maxProp = ch, s.height, s.minH, s.maxH
 	}
+	itemSize := func(n length) (float64, bool) {
+		if n.kind == lStretch && base >= 0 {
+			return max(base-f.mb-f.ma, pb), true
+		}
+		return sized(n, base, pb, s.borderBox)
+	}
 	basis := s.length("flex-basis")
 	if basis.kind == lAuto {
 		basis = prop
@@ -467,7 +473,7 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 		return z + pb
 	}
 
-	v, ok := sized(basis, base, pb, s.borderBox)
+	v, ok := itemSize(basis)
 	switch {
 	case ok:
 		f.base = v
@@ -497,7 +503,7 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 	}
 
 	f.maxMain = limit
-	if v, ok := sized(maxProp, base, pb, s.borderBox); ok {
+	if v, ok := itemSize(maxProp); ok {
 		f.maxMain = v
 	} else if maxProp.kind == lMinContent || maxProp.kind == lMaxContent {
 		if row {
@@ -507,7 +513,7 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 		}
 	}
 	f.minMain = pb
-	switch v, ok := sized(minProp, base, pb, s.borderBox); {
+	switch v, ok := itemSize(minProp); {
 	case ok:
 		f.minMain = v
 	case minProp.kind == lMinContent || minProp.kind == lMaxContent || minProp.kind == lAuto && !s.scrolls():
@@ -524,7 +530,7 @@ func (l *layouter) flexItem(b, c *box, row bool, cw, ch float64) *flexItem {
 		default:
 			content = contentHeight()
 		}
-		if v, ok := sized(prop, base, pb, s.borderBox); ok && minProp.kind == lAuto {
+		if v, ok := itemSize(prop); ok && minProp.kind == lAuto {
 			content = min(content, v)
 		}
 		f.minMain = min(content, f.maxMain)
