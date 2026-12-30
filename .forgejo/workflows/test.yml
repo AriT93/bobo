@@ -26,20 +26,7 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
       - run: go version
       - name: Install Chrome Headless Shell, Poppler and release test tools
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends unzip poppler-utils fonts-liberation jq python3 openssh-client \
-            libasound2 libatk-bridge2.0-0 libdbus-1-3 libgbm1 libnss3 libxcomposite1 \
-            libxdamage1 libxfixes3 libxkbcommon0 libxrandr2
-          chrome_dir="$(mktemp -d)"
-          archive="$chrome_dir/chrome.zip"
-          curl -fsSL --retry 3 -o "$archive" \
-            "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/linux64/chrome-headless-shell-linux64.zip"
-          echo "a471489f6d63a8bf235009d2a74f4465e9adff3c79eb8620602775a284b999af  $archive" | sha256sum --check
-          unzip -q "$archive" -d "$chrome_dir"
-          chrome="$chrome_dir/chrome-headless-shell-linux64/chrome-headless-shell"
-          "$chrome" --version
-          echo "BOBO_CHROME=$chrome" >> "$GITHUB_ENV"
+        run: sh .forgejo/scripts/install-test-tools.sh
       - name: Test GitHub release publishing
         run: python3 packaging/testdata/publish-github-release.py
       - run: go build ./cmd/bobo
@@ -51,7 +38,24 @@ jobs:
         with:
           name: coverage
           path: coverage.out
-      - run: go test -race -count=1 ./...
+
+  # The race detector is the slowest part, so it has a machine of its own.
+  race:
+    runs-on: tyrion-amd64
+    env:
+      BOBO_TEST_REQUIRE_CHROME: '1'
+      BOBO_TEST_REQUIRE_SANDBOX: '1'
+      CHROME_VERSION: '158.0.8127.107'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Install Chrome Headless Shell, Poppler and release test tools
+        run: sh .forgejo/scripts/install-test-tools.sh
+      - run: go test -race -count=1 -p 4 -timeout 20m ./...
 
   lint:
     runs-on: linux-amd64
