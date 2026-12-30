@@ -204,6 +204,7 @@ func (a Affine) apply(p point) (point, error) {
 	return checkedPoint(float64(a.A*p.x)+float64(a.C*p.y)+a.E, float64(a.B*p.x)+float64(a.D*p.y)+a.F)
 }
 
+// commandKind identifies one operation stored in a path.
 type commandKind uint8
 
 const (
@@ -214,9 +215,27 @@ const (
 	closePath
 )
 
+// command stores one path operation and its coordinate pairs.
 type command struct {
 	kind commandKind
 	p    [3]point
+}
+
+// PathVerb identifies one operation in an exported path command.
+type PathVerb uint8
+
+const (
+	PathMove PathVerb = iota
+	PathLine
+	PathQuad
+	PathCubic
+	PathClose
+)
+
+// PathCommand is a copy of one path operation and its coordinate pairs.
+type PathCommand struct {
+	Verb   PathVerb
+	Points [6]float64
 }
 
 // Path is a bounded sequence of drawing commands. Coordinates are in user space.
@@ -274,6 +293,22 @@ func (p *Path) CubicTo(c1x, c1y, c2x, c2y, x, y float64) error {
 	return p.append(cubic, c1x, c1y, c2x, c2y, x, y)
 }
 func (p *Path) Close() error { return p.append(closePath) }
+
+// PointCount reports the number of coordinate pairs stored in the path.
+func (p *Path) PointCount() int { return p.points }
+
+// Commands returns a copy of the path's operations in insertion order.
+func (p *Path) Commands() []PathCommand {
+	result := make([]PathCommand, len(p.commands))
+	for index, item := range p.commands {
+		result[index].Verb = PathVerb(item.kind)
+		for pointIndex, coordinate := range item.p {
+			result[index].Points[pointIndex*2] = coordinate.x
+			result[index].Points[pointIndex*2+1] = coordinate.y
+		}
+	}
+	return result
+}
 
 type edge struct{ a, b point }
 
