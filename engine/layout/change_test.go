@@ -324,6 +324,14 @@ func TestRandomChanges(t *testing.T) {
 			run(t, seed)
 		}
 	}
+	// Vertical blocks in horizontal ones: measuring them must not depend on an
+	// earlier layout, and their limits come from all ancestors.
+	for _, seed := range []uint64{731, 911, 1181, 1408, 1777, 3456, 3759} {
+		runRandomChanges(t, seed, false)
+	}
+	for _, seed := range []uint64{7, 81, 838, 1456, 4744, 12729} {
+		runRandomChanges(t, seed, true)
+	}
 	runs := *changeRuns
 	if testing.Short() || raceEnabled {
 		runs = min(runs, 20)

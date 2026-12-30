@@ -65,6 +65,9 @@ type View struct {
 	doc  *dom.Document
 	opts Options
 
+	// vertical is set once a style has a vertical writing mode.
+	vertical bool
+
 	engine *style.Engine
 	quirks bool
 	// sheets are the author sheets the engine has, in order.
@@ -397,6 +400,7 @@ func (v *View) styleOf(c *style.Computed) *sty {
 		s = extract(c)
 		c.Layout = s
 	}
+	v.vertical = v.vertical || s.writingMode != horizontalTB
 	return s
 }
 

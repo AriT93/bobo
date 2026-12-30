@@ -89,8 +89,9 @@ func (l *layouter) verticalStartMargin(b *box, cbH float64) margins {
 // is its inline size, including when its parent has a horizontal writing mode.
 func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 	root := formattingRoot(b)
+	b.vertical = l.verticalInput(b, in)
 	edgeBase := in.cbH
-	if b.parent != nil && b.parent.s.writingMode == horizontalTB {
+	if b.vertical.orthogonal {
 		edgeBase = in.cbW
 	}
 	if r := b.result(in, root, measure); r != nil {
@@ -120,13 +121,12 @@ func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 			h = l.verticalMaxInline(b) + pbh
 		} else if v, ok := sized(b.s.height, in.cbH, pbh, b.s.borderBox); ok {
 			h = v
-		} else if b.parent != nil && b.parent.s.writingMode == horizontalTB && in.cbH >= 0 && b.parent.s.height.kind != lAuto {
-			h = max(in.cbH-b.margin.vertical(), pbh)
-		} else if b.parent != nil && b.parent.s.writingMode == horizontalTB {
-			// An indefinite containing block height supplies only a limit on
-			// the orthogonal inline size, not a stretch size.
-			lo, hi := l.verticalIntrinsicInline(b)
-			h = min(hi+pbh, max(lo+pbh, l.orthogonalConstraint(b)))
+		} else if b.vertical.fit {
+			h = b.vertical.limit
+			if b.vertical.margins {
+				h -= b.margin.vertical()
+			}
+			h = l.verticalFit(b, h)
 		} else {
 			h = max(in.cbH-b.margin.vertical(), pbh)
 		}
@@ -136,6 +136,11 @@ func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 	}
 	b.h = clamp(max(h, pbh))
 	w := in.w
+	if (b.s.float != noFloat || b.s.inline) && isAuto(b.s.width) && b.parent != nil && b.parent.kind != kFlex && b.parent.kind != kGrid {
+		// The caller shrank the width to horizontal lines. It is the block
+		// size here, which the contents make.
+		w = none
+	}
 	if w < 0 {
 		if v, ok := sized(b.s.width, in.cbW, pbw, b.s.borderBox); ok {
 			w = v
@@ -190,7 +195,7 @@ func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 		l.placeVerticalChildren(b)
 	}
 	l.relative(b, in.cbW, in.cbH)
-	r := result{subgrid: b.subgrid, in: in, w: b.w, h: b.h, first: b.firstBase, last: b.lastBase, hasBase: b.hasBase, bot: b.bot, root: root}
+	r := result{subgrid: b.subgrid, in: in, vertical: b.vertical, w: b.w, h: b.h, first: b.firstBase, last: b.lastBase, hasBase: b.hasBase, bot: b.bot, root: root}
 	if measure {
 		if len(b.results) >= maxResults {
 			b.results = b.results[:0]
@@ -282,6 +287,9 @@ func (l *layouter) verticalIntrinsicInline(b *box) (lo, hi float64) {
 		v := l.containedSize(b, "contain-intrinsic-height")
 		return v, v
 	}
+	// Measuring lays out boxes in b. What they had from the last layout of b
+	// is gone, so that layout cannot be used again.
+	b.isDone = false
 	if b.ifc {
 		return l.inlineIntrinsicAxis(b, true)
 	}
@@ -289,8 +297,8 @@ func (l *layouter) verticalIntrinsicInline(b *box) (lo, hi float64) {
 		if !c.inFlow() && !(formattingRoot(b) && c.s.float != noFloat) {
 			continue
 		}
-		margin, border, padding := c.s.edges(0)
-		pb := border.vertical() + padding.vertical()
+		l.edges(c, 0)
+		pb := c.border.vertical() + c.padding.vertical()
 		childLo, childHi := 0.0, 0.0
 		if h, ok := sized(c.s.height, none, pb, c.s.borderBox); ok {
 			childLo, childHi = h, h
@@ -300,16 +308,46 @@ func (l *layouter) verticalIntrinsicInline(b *box) (lo, hi float64) {
 		} else {
 			// The vertical extent of a horizontal child or formatting root
 			// is its laid out height, not its inline content width.
-			available := l.v.opts.Width
-			w := l.borderWidth(c, available, none, available, true)
-			l.layout(c, input{available, none, w, none, false}, newFloats(), 0, 0, true)
-			childLo, childHi = c.h, c.h
+			childLo = l.laidOutHeight(c)
+			childHi = childLo
 		}
-		childLo = limitHeight(c, childLo, none) + margin.vertical()
-		childHi = limitHeight(c, childHi, none) + margin.vertical()
+		l.edges(c, 0) // a layout may resolve them against something else
+		childLo = limitHeight(c, childLo, none) + c.margin.vertical()
+		childHi = limitHeight(c, childHi, none) + c.margin.vertical()
 		lo, hi = max(lo, childLo), max(hi, childHi)
 	}
 	return lo, hi
+}
+
+// verticalInput is what the layout of a vertical block needs to know of its
+// ancestors. Kept results have it, so that none is used after they changed.
+type verticalInput struct {
+	orthogonal bool // the parent is horizontal
+	fit        bool // an automatic height fits the contents in limit
+	limit      float64
+	margins    bool // limit has room for the margins, too
+}
+
+func (l *layouter) verticalInput(b *box, in input) verticalInput {
+	v := verticalInput{orthogonal: b.parent != nil && b.parent.s.writingMode == horizontalTB}
+	switch {
+	case in.h >= 0 || in.auto:
+	case in.cbH >= 0 && (b.s.float != noFloat || b.s.outOfFlow() || b.s.inline):
+		v.fit, v.limit, v.margins = true, in.cbH, true
+	case v.orthogonal && (in.cbH < 0 || b.parent.s.height.kind == lAuto):
+		// An indefinite containing block height supplies only a limit on the
+		// inline size, not a stretch size.
+		v.fit, v.limit = true, l.orthogonalConstraint(b)
+	}
+	return v
+}
+
+// verticalFit is the fit-content height of a vertical block, with borders and
+// padding, when so much height is available.
+func (l *layouter) verticalFit(b *box, available float64) float64 {
+	pb := b.border.vertical() + b.padding.vertical()
+	lo, hi := l.verticalIntrinsicInline(b)
+	return min(hi+pb, max(lo+pb, available))
 }
 
 func (l *layouter) orthogonalConstraint(b *box) float64 {

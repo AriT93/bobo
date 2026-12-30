@@ -118,3 +118,35 @@ func TestVerticalGridFloatAutoWidth(t *testing.T) {
 		t.Errorf("grid=%+v, want 100x100", r)
 	}
 }
+
+// Boxes out of the flow, floats and inline blocks shrink to their contents
+// along the vertical inline axis.
+func TestVerticalShrinkToFit(t *testing.T) {
+	for _, parent := range []string{"horizontal-tb", "vertical-lr", "vertical-rl"} {
+		for _, tc := range []struct {
+			style, text string
+			want        Rect
+		}{
+			{"position:absolute;top:10px;left:20px", "AAAA", Rect{20, 10, 10, 20}},
+			{"position:absolute;top:10px;left:20px;padding:1px", "", Rect{20, 10, 2, 2}},
+			{"position:absolute;bottom:10px;left:20px", "AAAA", Rect{20, 70, 10, 20}},
+			{"position:absolute;top:80px;left:20px", "AAAA AAAA", Rect{20, 80, 20, 20}},
+			{"position:absolute;top:10px;bottom:10px;left:20px", "AAAA", Rect{20, 10, 10, 80}},
+			{"position:absolute;top:10px;left:20px;right:30px", "AAAA", Rect{20, 10, 150, 20}},
+			{"float:left", "AAAA", Rect{-1, -1, 10, 20}},
+			{"display:inline-block", "AAAA", Rect{-1, -1, 10, 20}},
+		} {
+			v, id := view(t, `<style>html,body{margin:0;font:10px/1 sans-serif}#p{position:relative;width:200px;height:100px;writing-mode:`+parent+`}#c{writing-mode:vertical-lr;`+tc.style+`}</style><div id=p><div id=c>`+tc.text+`</div></div>`, Options{Width: 800, Height: 600, Measurer: fixed{}})
+			r, err := v.BoundingClientRect(id("c"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.want.X < 0 {
+				r.X, r.Y = -1, -1
+			}
+			if r != tc.want {
+				t.Errorf("%s in %s: %+v, want %+v", tc.style, parent, r, tc.want)
+			}
+		}
+	}
+}

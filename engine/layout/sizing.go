@@ -175,16 +175,13 @@ func (l *layouter) inlineIntrinsicAxis(b *box, vertical bool) (lo, hi float64) {
 		case iFloat:
 			var a, z float64
 			if vertical {
-				// An auto-height float can depend on its eventual containing
-				// block. Do not cache a preliminary layout of it here.
-				if _, ok := sized(it.b.s.height, none, 0, it.b.s.borderBox); ok {
-					a, z = l.verticalAtomicContribution(it.b)
-				} else {
-					a, z = l.contribution(it.b)
-				}
-			} else {
-				a, z = l.contribution(it.b)
+				// Vertical lines take floats as atomic boxes.
+				a, z = l.verticalAtomicContribution(it.b)
+				add(a, z)
+				unitTrail, lineTrail = 0, 0
+				break
 			}
+			a, z = l.contribution(it.b)
 			lo = max(lo, a)
 			line += z
 		case iOpen, iClose:
@@ -215,17 +212,26 @@ func (l *layouter) inlineIntrinsicAxis(b *box, vertical bool) (lo, hi float64) {
 }
 
 func (l *layouter) verticalAtomicContribution(b *box) (float64, float64) {
-	margin, border, padding := b.s.edges(0)
-	pb := border.vertical() + padding.vertical()
+	l.edges(b, 0)
+	pb := b.border.vertical() + b.padding.vertical()
 	if h, ok := sized(b.s.height, none, pb, b.s.borderBox); ok {
-		h = limitHeight(b, h, none) + margin.vertical()
+		h = limitHeight(b, h, none) + b.margin.vertical()
 		return h, h
 	}
+	h := l.laidOutHeight(b) + b.margin.vertical()
+	return h, h
+}
+
+// laidOutHeight measures the height of a box whose width fits its contents.
+func (l *layouter) laidOutHeight(b *box) float64 {
+	if b.kind == kTable {
+		l.intrinsic(b) // finds collapsed borders
+	}
+	l.edges(b, 0)
 	available := l.v.opts.Width
 	w := l.borderWidth(b, available, none, available, true)
 	l.layout(b, input{available, none, w, none, false}, newFloats(), 0, 0, true)
-	h := b.h + b.margin.vertical()
-	return h, h
+	return b.h
 }
 
 func contentKeyword(n length) bool {

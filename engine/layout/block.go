@@ -39,6 +39,7 @@ type geometry struct {
 	// verticalFlow records the layout path actually used by this box, so
 	// descendants of an unsupported formatting context use its fallback.
 	verticalFlow bool
+	vertical     verticalInput
 
 	// results are those of earlier layouts, and done is the one that the boxes
 	// inside are placed for.
@@ -60,6 +61,7 @@ type geometry struct {
 type result struct {
 	subgrid           *gridItem
 	in                input
+	vertical          verticalInput
 	w, h, first, last float64
 	hasBase           bool
 	bot               margins
@@ -329,6 +331,7 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 	if b.verticalFlow != vertical && (b.isDone || len(b.results) != 0) {
 		b.reset()
 	}
+	b.vertical = verticalInput{}
 	b.verticalFlow = vertical
 	if vertical {
 		l.layoutVerticalBlock(b, in, measure)
@@ -445,12 +448,12 @@ func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure 
 
 // result finds an earlier layout with the same input.
 func (b *box) result(in input, root, measure bool) *result {
-	if b.isDone && b.done.in == in && b.done.root == root && b.done.subgrid == b.subgrid {
+	if b.isDone && b.done.in == in && b.done.vertical == b.vertical && b.done.root == root && b.done.subgrid == b.subgrid {
 		return &b.done
 	}
 	if measure {
 		for i := range b.results {
-			if r := &b.results[i]; r.in == in && r.root == root && sameSubgrid(r.subgrid, b.subgrid) {
+			if r := &b.results[i]; r.in == in && r.vertical == b.vertical && r.root == root && sameSubgrid(r.subgrid, b.subgrid) {
 				return r
 			}
 		}

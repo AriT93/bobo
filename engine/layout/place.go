@@ -317,6 +317,20 @@ func (p *placer) absolute(b *box, cb Rect, sx, sy float64) {
 	if stretch && hasT && hasB && isAuto(s.height) && s.ratio == 0 {
 		h = limitHeight(b, max(cb.H-tv-bv-b.margin.vertical(), 0), cb.H)
 	}
+	if b.kind == kBlock && s.writingMode != horizontalTB {
+		// Its height is the inline size: fit it between the insets. Its width
+		// comes from the contents unless both insets fix it.
+		if isAuto(s.width) && !(hasL && hasR) {
+			w = none
+		}
+		if h < 0 && isAuto(s.height) {
+			free := cb.H - tv - bv
+			if !hasT && !hasB {
+				free = cb.Y + cb.H - sy
+			}
+			h = limitHeight(b, l.verticalFit(b, free-b.margin.vertical()), cb.H)
+		}
+	}
 	keep := b.margin
 	l.layout(b, input{cb.W, cb.H, w, h, false}, nil, 0, 0, false)
 	b.margin = keep

@@ -581,6 +581,9 @@ func (g *generator) adopt(root *box) {
 					k.reset()
 				}
 				k.parent = b
+				if g.v.vertical {
+					k.resetOrthogonal()
+				}
 				if vertical {
 					// A reused descendant can keep its layout result, but its
 					// collapsed margin set depends on siblings and ancestors.
@@ -614,6 +617,21 @@ func (g *generator) sweep(old []*box) {
 		}
 		stack = append(stack, b.kids...)
 	}
+}
+
+// resetOrthogonal forgets the layout of the vertical blocks in horizontal
+// ones, and of what they are in. The heights of all ancestors limit them.
+func (b *box) resetOrthogonal() bool {
+	found := b.s.writingMode != horizontalTB && b.parent != nil && b.parent.s.writingMode == horizontalTB
+	for _, k := range b.kids {
+		if k.resetOrthogonal() {
+			found = true
+		}
+	}
+	if found {
+		b.reset()
+	}
+	return found
 }
 
 // reset forgets the layout of a box.
