@@ -236,6 +236,60 @@ func pixelAt(s *paint.Surface, x, y int) color.RGBA {
 	return color.RGBA{p[i], p[i+1], p[i+2], p[i+3]}
 }
 
+func TestUseSymbolExpansionTable(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		root         *dom.Node
+		count        int
+		wantE, wantA float64
+		wantErr      error
+	}{
+		{"use translation", func() *dom.Node {
+			r := elem("svg", nil)
+			d := elem("defs", nil)
+			_ = d.AppendChild(elem("rect", map[string]string{"id": "box", "width": "2", "height": "2"}))
+			_ = r.AppendChild(d)
+			_ = r.AppendChild(elem("use", map[string]string{"href": "#box", "x": "3"}))
+			return r
+		}(), 1, 3, 1, nil},
+		{"symbol viewBox", func() *dom.Node {
+			r := elem("svg", nil)
+			d := elem("defs", nil)
+			s := elem("symbol", map[string]string{"id": "icon", "viewBox": "0 0 10 10"})
+			_ = s.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10"}))
+			_ = d.AppendChild(s)
+			_ = r.AppendChild(d)
+			_ = r.AppendChild(elem("use", map[string]string{"href": "#icon", "width": "20", "height": "20"}))
+			return r
+		}(), 1, 0, 2, nil},
+		{"use cycle", func() *dom.Node {
+			r := elem("svg", nil)
+			d := elem("defs", nil)
+			_ = d.AppendChild(elem("use", map[string]string{"id": "a", "href": "#b"}))
+			_ = d.AppendChild(elem("use", map[string]string{"id": "b", "href": "#a"}))
+			_ = r.AppendChild(d)
+			_ = r.AppendChild(elem("use", map[string]string{"href": "#a"}))
+			return r
+		}(), 0, 0, 0, ErrLimit},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			shapes, err := Shapes(tc.root, Viewport{20, 20}, Limits{})
+			if tc.wantErr != nil {
+				if err != tc.wantErr {
+					t.Fatalf("err=%v want %v", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || len(shapes) != tc.count {
+				t.Fatalf("shapes=%d err=%v", len(shapes), err)
+			}
+			if shapes[0].Transform.E != tc.wantE || shapes[0].Transform.A != tc.wantA {
+				t.Fatalf("transform=%+v", shapes[0].Transform)
+			}
+		})
+	}
+}
+
 func TestViewBoxPreserveAspectRatioAllAlignments(t *testing.T) {
 	alignments := []struct {
 		name       string

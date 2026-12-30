@@ -8,4 +8,6 @@ Paint and stroke values come from presentation attributes and inline `style`; va
 
 Malformed path data and point lists retain their successfully parsed prefix. Invalid transforms, geometry attributes, and paint values are ignored. Only complexity limit errors stop a picture. SVG arcs and ellipses are cubic Beziers. Nested SVG viewports and viewBox mappings are included.
 
+`use` expands local `href` references, including `symbol` viewBox and width/height mappings. Nested expansions, active reference cycles, total visited elements, geometry points, and output shapes are bounded by `Limits`.
+
 Definitions such as `defs`, `symbol`, `clipPath`, `mask`, `marker`, and `pattern` are skipped. `switch` selects the first element child without a nonempty `requiredExtensions` or `systemLanguage` attribute; this does not evaluate language tags or extension support.

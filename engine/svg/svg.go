@@ -100,16 +100,22 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 	}
 	var out []Shape
 	points := 0
-	var walk func(*dom.Node, paint.Affine, int, Viewport, svgStyle) error
-	walk = func(node *dom.Node, parentTransform paint.Affine, depth int, viewport Viewport, inherited svgStyle) error {
+	visited := 0
+	activeUse := make(map[string]bool)
+	var walk func(*dom.Node, paint.Affine, int, Viewport, svgStyle, int) error
+	walk = func(node *dom.Node, parentTransform paint.Affine, depth int, viewport Viewport, inherited svgStyle, useDepth int) error {
 		if depth > lim.MaxDepth {
 			return ErrLimit
 		}
 		if node == nil || node.Type != dom.ElementNode {
 			return nil
 		}
+		visited++
+		if visited > lim.MaxShapes*16 {
+			return ErrLimit
+		}
 		name := node.LocalName()
-		if name != "svg" && name != "g" && name != "a" && name != "switch" && name != "rect" && name != "circle" && name != "ellipse" && name != "line" && name != "polyline" && name != "polygon" && name != "path" {
+		if name != "svg" && name != "g" && name != "a" && name != "switch" && name != "use" && name != "rect" && name != "circle" && name != "ellipse" && name != "line" && name != "polyline" && name != "polygon" && name != "path" {
 			return nil
 		}
 		style := resolveStyle(node, inherited, viewport)
@@ -125,6 +131,52 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 		}
 		if name == "svg" {
 			transform, viewport = svgViewport(node, transform, viewport)
+		}
+		if name == "use" {
+			if useDepth >= 32 {
+				return ErrLimit
+			}
+			ref := attribute(node, "href")
+			if ref == "" {
+				ref = attribute(node, "xlink:href")
+			}
+			if len(ref) < 2 || ref[0] != '#' {
+				return nil
+			}
+			id := ref[1:]
+			if activeUse[id] {
+				return ErrLimit
+			}
+			target := defs[id]
+			if target == nil {
+				return nil
+			}
+			x, _ := getLength(node, "x", viewport.Width)
+			y, _ := getLength(node, "y", viewport.Height)
+			transform = Mul(transform, paint.Affine{A: 1, D: 1, E: x, F: y})
+			activeUse[id] = true
+			defer delete(activeUse, id)
+			if target.LocalName() == "symbol" {
+				w, _ := getLength(node, "width", viewport.Width)
+				h, _ := getLength(node, "height", viewport.Height)
+				if w <= 0 {
+					w = viewport.Width
+				}
+				if h <= 0 {
+					h = viewport.Height
+				}
+				style = resolveStyle(target, style, viewport)
+				transform, viewport = symbolViewport(target, transform, Viewport{w, h})
+				for child := target.FirstChild; child != nil; child = child.NextSibling {
+					if child.Type == dom.ElementNode {
+						if err := walk(child, transform, depth+1, viewport, style, useDepth+1); err != nil {
+							return err
+						}
+					}
+				}
+				return nil
+			}
+			return walk(target, transform, depth+1, viewport, style, useDepth+1)
 		}
 		if name != "svg" && name != "g" && name != "a" && name != "switch" {
 			path, err := geometry(node, viewport, lim.MaxPoints-points)
@@ -160,20 +212,20 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 				if child.Type != dom.ElementNode || switchChildFails(child) {
 					continue
 				}
-				return walk(child, transform, depth+1, viewport, style)
+				return walk(child, transform, depth+1, viewport, style, useDepth)
 			}
 			return nil
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			if child.Type == dom.ElementNode {
-				if err := walk(child, transform, depth+1, viewport, style); err != nil {
+				if err := walk(child, transform, depth+1, viewport, style, useDepth); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	}
-	if err := walk(root, paint.Identity, 0, vp, defaultStyle()); err != nil {
+	if err := walk(root, paint.Identity, 0, vp, defaultStyle(), 0); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -273,6 +325,43 @@ func svgViewport(node *dom.Node, transform paint.Affine, viewport Viewport) (pai
 		}
 	}
 	return transform, Viewport{w, h}
+}
+
+func symbolViewport(node *dom.Node, transform paint.Affine, viewport Viewport) (paint.Affine, Viewport) {
+	if viewBox := attribute(node, "viewBox"); viewBox != "" {
+		values, valid := strictNumbers(viewBox)
+		if valid && len(values) == 4 && values[2] > 0 && values[3] > 0 {
+			sx, sy := viewport.Width/values[2], viewport.Height/values[3]
+			alignment, mode := preserveAspectRatio(attribute(node, "preserveAspectRatio"))
+			if alignment != "none" {
+				scale := math.Min(sx, sy)
+				if mode == "slice" {
+					scale = math.Max(sx, sy)
+				}
+				sx, sy = scale, scale
+			}
+			dx, dy := viewport.Width-values[2]*sx, viewport.Height-values[3]*sy
+			if strings.HasPrefix(alignment, "xMid") {
+				dx /= 2
+			} else if strings.HasPrefix(alignment, "xMax") {
+				dx = 0 /* corrected below */
+			}
+			if strings.HasPrefix(alignment, "xMax") {
+				dx = viewport.Width - values[2]*sx
+			}
+			if strings.HasSuffix(alignment, "YMid") {
+				dy /= 2
+			} else if strings.HasSuffix(alignment, "YMax") {
+				dy = viewport.Height - values[3]*sy
+			}
+			if alignment == "none" {
+				dx, dy = 0, 0
+			}
+			transform = Mul(transform, paint.Affine{A: sx, D: sy, E: dx - values[0]*sx, F: dy - values[1]*sy})
+			return transform, Viewport{values[2], values[3]}
+		}
+	}
+	return transform, viewport
 }
 
 // preserveAspectRatio validates the two SVG words and applies the spec default
