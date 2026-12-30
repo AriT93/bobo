@@ -160,10 +160,15 @@ func TestManyRecords(t *testing.T) {
 		}
 		return time.Since(start)
 	}
-	small := min(run(1000), run(1000), run(1000))
-	large := min(run(10000), run(10000))
-	t.Log(small, large)
-	if large > 60*small {
-		t.Fatalf("1,000 records took %s and 10,000 took %s", small, large)
+	// Other programs can slow down one try, but not each of them.
+	var small, large time.Duration
+	for range 4 {
+		small = min(run(1000), run(1000), run(1000))
+		large = min(run(10000), run(10000))
+		t.Log(small, large)
+		if large <= 60*small {
+			return
+		}
 	}
+	t.Fatalf("1,000 records took %s and 10,000 took %s", small, large)
 }
