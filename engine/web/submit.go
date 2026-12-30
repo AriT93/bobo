@@ -229,7 +229,9 @@ func (f *form) formCharset() *encoding.Encoding {
 }
 
 // navigate gives the form to the host as a navigation.
-func (f *form) navigate(submitter *dom.Node) error {
+// navigate submits the entries. It is submitted by the user or as the user
+// would, or else by form.submit().
+func (f *form) navigate(submitter *dom.Node, submitted bool) error {
 	w := f.w
 	if f.building || f.n.Document() != w.doc.n || !f.n.Connected() {
 		return nil
@@ -321,8 +323,35 @@ func (f *form) navigate(submitter *dom.Node) error {
 	} else if !f.n.HasAttributeNS("", "target") {
 		target = w.targetOf(f.n, "target")
 	}
-	w.follow(f.n, target, nav)
+	f.plan(target, nav, submitted)
 	return nil
+}
+
+// plan navigates in a task of its own, so that the submission of a button takes
+// the place of what its click handler submitted, and one request is sent. The
+// submissions of a script replace each other only for the same target. A change
+// of the location of the target in the meantime wins.
+func (f *form) plan(target string, nav Navigation, submitted bool) {
+	w := f.w
+	if submitted || f.planned == nil {
+		f.planned = map[string]*Navigation{}
+	}
+	f.planned[target] = &nav
+	frame := w.existing(target)
+	var moves int
+	if frame != nil {
+		moves = frame.moves
+	}
+	w.post(func() error {
+		if f.planned[target] != &nav {
+			return nil
+		}
+		delete(f.planned, target)
+		if frame == nil || frame.moves == moves {
+			w.follow(f.n, target, nav)
+		}
+		return nil
+	})
 }
 
 // formNatives are what new FormData(form, submitter) needs.

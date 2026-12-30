@@ -147,6 +147,7 @@ type Frame struct {
 	proxy  bool
 	end    func() // ends the delay of the load event of the parent
 	first  bool   // nothing but the empty document so far
+	moves  int    // changes of the location by scripts
 }
 
 type members = api.Window
@@ -882,36 +883,21 @@ func (w *Window) Open(ref, target, features string) (api.Window, error) {
 // choose is "choose a navigable". It opens a popup for a name that no frame has
 // and tells whether it did. A frame of nil is none, or one to know nothing of.
 func (w *Window) choose(name string, o OpenWindow) (f *Frame, fresh bool) {
-	a := w.page.all
-	switch lower(name) {
-	case "", "_self":
-		return w.frame, false
-	case "_parent":
-		if id := w.frame.info.Parent; id != 0 {
-			return a.frame(id), false
-		}
-		return w.frame, false
-	case "_top":
-		if id := w.frame.info.Top; id != 0 {
-			return a.frame(id), false
-		}
-		return w.frame, false
+	if f := w.existing(name); f != nil {
+		return f, false
 	}
-	h := w.frameHost()
+	switch lower(name) {
+	case "", "_self", "_parent", "_top":
+		return nil, false
+	}
+	a, h := w.page.all, w.frameHost()
 	if h == nil {
 		return nil, false
 	}
 	if name = js.USVString(name); len(name) > maxName {
 		return nil, false
 	}
-	if lower(name) != "_blank" {
-		if name == w.frame.name {
-			return w.frame, false
-		}
-		if id := h.FindFrame(name); id != 0 {
-			return a.frame(id), false
-		}
-	} else {
+	if lower(name) == "_blank" {
 		name = ""
 	}
 	o.Name, o.Base = name, w.base(w.doc.n).Href()
@@ -926,6 +912,38 @@ func (w *Window) choose(name string, o OpenWindow) (f *Frame, fresh bool) {
 	f.info = FrameInfo{Top: id, Opener: w.frame.number()}
 	a.frames[id] = f
 	return f, true
+}
+
+// existing finds the frame of a target without opening one.
+func (w *Window) existing(name string) *Frame {
+	a := w.page.all
+	switch lower(name) {
+	case "", "_self":
+		return w.frame
+	case "_parent":
+		if id := w.frame.info.Parent; id != 0 {
+			return a.frame(id)
+		}
+		return w.frame
+	case "_top":
+		if id := w.frame.info.Top; id != 0 {
+			return a.frame(id)
+		}
+		return w.frame
+	case "_blank":
+		return nil
+	}
+	h := w.frameHost()
+	if name = js.USVString(name); h == nil || len(name) > maxName {
+		return nil
+	}
+	if name == w.frame.name {
+		return w.frame
+	}
+	if id := h.FindFrame(name); id != 0 {
+		return a.frame(id)
+	}
+	return nil
 }
 
 // targetOf is the target attribute of an element, or that of the base element.

@@ -761,7 +761,8 @@ func (n *node) Labels() api.NodeList {
 type form struct {
 	node
 	submitting bool
-	building   bool // of the entry list
+	building   bool                   // of the entry list
+	planned    map[string]*Navigation // that are about to start, by target
 }
 
 func (f *form) IDLName() string { return "HTMLFormElement" }
@@ -866,7 +867,7 @@ func (f *form) validate() bool {
 }
 func (f *form) ReportValidity() (bool, error) { return f.validate(), nil }
 
-func (f *form) Submit() error { return f.navigate(nil) }
+func (f *form) Submit() error { return f.navigate(nil, false) }
 func (f *form) RequestSubmit(submitter api.HTMLElement) error {
 	var s *dom.Node
 	if submitter != nil {
@@ -902,7 +903,7 @@ func (f *form) submit(submitter *dom.Node) error {
 	if !f.w.fireEvent(f.n, e) {
 		return nil
 	}
-	return f.navigate(submitter)
+	return f.navigate(submitter, true)
 }
 
 func (f *form) Reset() error {
