@@ -351,6 +351,7 @@ func (w *Window) parseFragment(context *dom.Node, markup string) (*dom.Node, err
 			v.SetHostFlag(true)
 		}
 	}
+	w.upgradeCustomElements(f)
 	return f, nil
 }
 
@@ -365,7 +366,6 @@ func (n *node) SetInnerHTML(s string) error {
 	if err != nil {
 		return err
 	}
-	n.w.upgradeCustomElements(f)
 	to := n.n
 	if to.Content != nil {
 		to = to.Content
