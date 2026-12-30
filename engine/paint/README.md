@@ -19,11 +19,21 @@ err = s.Fill(ctx, outline, color.NRGBA{R: 255, A: 128}, paint.NonZero, paint.Ide
 pixels := s.Pixels() // row-major, premultiplied RGBA; stride = width * 4
 ```
 
-Path builders return errors and retain only successful commands. `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, and `Close` are supported. Open subpaths close implicitly when filled. `EvenOdd` is the other fill rule. `Affine{A,B,C,D,E,F}` maps `(x,y)` to `(A*x+C*y+E, B*x+D*y+F)`; use `Identity` for no transform. `PushClipRect`, `PushClipPath`, and `PopClip` manage intersecting clips. `Fill` uses source-over with a straight-alpha `color.NRGBA` input. Parts of one path that share an edge leave no gap; two fills are composited one over the other, as in browsers, so put shapes that must join into one path. A surface is not safe for concurrent mutation.
+Path builders return errors and retain only successful commands. `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, and `Close` are supported. Open subpaths close implicitly when filled. `EvenOdd` is the other fill rule. `Affine{A,B,C,D,E,F}` maps `(x,y)` to `(A*x+C*y+E, B*x+D*y+F)`; use `Identity` for no transform. `PushClipRect`, `PushClipPath`, `PushClip`, and `PopClip` manage intersecting clips. `PushClip` unions its paths by maximum coverage, applying each path's own fill rule. `Fill` uses source-over with a straight-alpha `color.NRGBA` input. Parts of one path that share an edge leave no gap; two fills are composited one over the other, as in browsers, so put shapes that must join into one path. A surface is not safe for concurrent mutation.
 
 `Stroke` builds a bounded NonZero fill outline. `StrokeStyle` sets the user-space width, butt, round, or square caps, miter, round, or bevel joins, miter limit, dash list, and dash offset. The outline is transformed after the user-space pen is applied, so unequal scales turn round caps into ellipses. Closed subpaths join at their start. Dashes restart at each subpath and odd lists repeat. Negative dash entries or a zero total make a solid stroke. An optional final argument bounds output points; the default is 16,384. Fill the returned path with `Identity` because its points are already in device coordinates. Stroke checks cancellation and returns `ErrLimit` before unbounded dash output is allocated.
 
 `FillSource` accepts a straight-alpha sRGB solid or a linear/radial `PaintSource`. Gradient stops are interpolated in sRGB with straight alpha, then composited into the premultiplied surface. Gradient source transforms map gradient coordinates into the path's user space. Pad, reflect, and repeat spread methods are supported. `Fill` remains the direct solid-color fast path.
+
+Solid-fill benchmark comparison, `go test ./engine/paint -run '^$' -bench 'Benchmark(PageRectangles|GlyphPath|FullPage)$' -benchtime=3x` (ns/op):
+
+| Benchmark | Before | After |
+| --- | ---: | ---: |
+| PageRectangles | 2,742,790 | 2,715,765 |
+| GlyphPath | 1,711,568 | 841,130 |
+| FullPage | 248,782,185 | 241,858,855 |
+
+These short runs vary substantially with host load. `Fill` still uses the solid raster path; repeat with a longer `-benchtime` on an idle host before drawing conclusions from the small sample.
 
 ## Bounds and coverage
 

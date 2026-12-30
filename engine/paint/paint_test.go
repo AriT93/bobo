@@ -97,6 +97,59 @@ func TestGradientFillSources(t *testing.T) {
 	}
 }
 
+func TestPushClipPathsUnionsOwnRules(t *testing.T) {
+	s := surface(t, 4, 1)
+	left := rectangle(t, 0, 0, 2, 1)
+	right := NewPath(5)
+	for _, err := range []error{right.MoveTo(1, 0), right.LineTo(3, 0), right.LineTo(3, 1), right.LineTo(1, 1), right.Close()} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.PushClip(context.Background(), []ClipPathShape{{Path: left, Rule: NonZero}, {Path: right, Rule: EvenOdd}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Fill(context.Background(), rectangle(t, 0, 0, 4, 1), color.NRGBA{R: 255, A: 255}, NonZero, Identity); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PopClip(); err != nil {
+		t.Fatal(err)
+	}
+	for x := 0; x < 3; x++ {
+		if got := pixel(s, x, 0).A; got != 255 {
+			t.Errorf("union alpha at x=%d is %d", x, got)
+		}
+	}
+	if got := pixel(s, 3, 0).A; got != 0 {
+		t.Fatalf("outside union alpha=%d", got)
+	}
+}
+
+func TestDegenerateGradientUsesLastStop(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		source PaintSource
+	}{
+		{"zero radius", PaintSource{Gradient: true, Radial: true, Radius: 0, Stops: []GradientStop{{0, color.NRGBA{R: 255, A: 255}}, {1, color.NRGBA{B: 255, A: 255}}}}},
+		{"zero length", PaintSource{Gradient: true, X1: 1, Y1: 1, X2: 1, Y2: 1, Stops: []GradientStop{{0, color.NRGBA{R: 255, A: 255}}, {1, color.NRGBA{B: 255, A: 255}}}}},
+		{"one stop", PaintSource{Gradient: true, Stops: []GradientStop{{.5, color.NRGBA{G: 255, A: 255}}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := surface(t, 1, 1)
+			if err := s.FillSource(context.Background(), rectangle(t, 0, 0, 1, 1), tc.source, NonZero, Identity); err != nil {
+				t.Fatal(err)
+			}
+			got := pixel(s, 0, 0)
+			if got != (color.RGBA{0, 0, 255, 255}) && tc.name != "one stop" {
+				t.Fatalf("pixel=%v", got)
+			}
+			if tc.name == "one stop" && got != (color.RGBA{0, 255, 0, 255}) {
+				t.Fatalf("pixel=%v", got)
+			}
+		})
+	}
+}
+
 func TestStarRules(t *testing.T) {
 	p := NewPath(16)
 	// A pentagram has winding number two at its center.
