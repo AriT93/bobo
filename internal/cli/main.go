@@ -387,6 +387,7 @@ func oneLine(s string) string {
 func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 	cfg := opts.cfg
 	resumeDir := ""
+	trust := &lsp.Trust{}
 	var resumeTabs []string
 	if !opts.private {
 		stateDir, err := history.StateDir()
@@ -394,6 +395,7 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 			return err
 		}
 		resumeDir = filepath.Join(stateDir, "resume")
+		trust.Path = filepath.Join(stateDir, "trusted-repositories")
 		store := resumestore.New(resumeDir)
 		if err := store.Prune(time.Now()); err != nil {
 			return err
@@ -453,7 +455,7 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 			return report, err
 		}
 	}
-	servers := &lsp.Manager{Servers: cfg.lsp, Log: bopts.Log}
+	servers := &lsp.Manager{Servers: cfg.lsp, Log: bopts.Log, Trust: trust}
 	defer servers.Close()
 	forgeCfg := forge.Config{Hosts: cfg.Forge}
 	// Keep the interface nil unless stdin is the document: a nil *os.File in

@@ -89,6 +89,10 @@ func TestManagerWithFakeServer(t *testing.T) {
 	path := filepath.Join(dir, "a.go")
 	m := &Manager{Servers: map[string]Server{"go": {Command: []string{os.Args[0]}, LanguageID: "go"}}}
 	defer m.Close()
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	trust(t, m, "go", path)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	locs, err := m.Definition(ctx, "go", path, "package a\n", Position{Line: 2, Character: 5})
@@ -176,6 +180,7 @@ func TestGopls(t *testing.T) {
 	a := write("a.go", text)
 	m := &Manager{}
 	defer m.Close()
+	trust(t, m, "go", a)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	locs, err := m.Definition(ctx, "go", a, text, Position{Line: 2, Character: 9})
@@ -213,6 +218,7 @@ func TestInstalledServers(t *testing.T) {
 			}
 			m := &Manager{}
 			defer m.Close()
+			trust(t, m, c.lang, path)
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
 			locs, err := m.Definition(ctx, c.lang, path, c.text, c.pos)

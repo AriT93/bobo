@@ -129,6 +129,7 @@ func TestReferencesPageFromFakeLSP(t *testing.T) {
 	m := codeModel(t, fileURL(a))
 	m.cfg.LSP = &lsp.Manager{Servers: map[string]lsp.Server{"go": {Command: []string{os.Args[0]}, LanguageID: "go"}}}
 	defer m.cfg.LSP.Close()
+	allowServer(t, m, a)
 	m.visual = visualSelection{active: true, cursor: textPoint{line: m.cur.res.Anchors["L2"], col: m.cur.res.SourceGutter + 5}}
 	cmd := m.gotoReferences()
 	if cmd == nil {
@@ -173,3 +174,48 @@ func TestReferencesPageFromFakeLSP(t *testing.T) {
 }
 
 var _ tea.Msg = definitionMsg{}
+
+func allowServer(t *testing.T, m Model, path string) {
+	t.Helper()
+	if err := m.cfg.LSP.Allow(m.cfg.LSP.Untrusted("go", path)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAsksOnceBeforeLanguageServer(t *testing.T) {
+	t.Setenv("BOBO_UI_FAKE_LSP", "1")
+	path := filepath.Join(t.TempDir(), "a.go")
+	writeFile(t, path, "package a\nfunc target() {}\n")
+	writeFile(t, filepath.Join(filepath.Dir(path), "b.go"), "package a\n")
+	m := codeModel(t, fileURL(path))
+	m.cfg.LSP = &lsp.Manager{Servers: map[string]lsp.Server{"go": {Command: []string{os.Args[0]}, LanguageID: "go"}}}
+	defer m.cfg.LSP.Close()
+	ask := func(want bool) tea.Cmd {
+		t.Helper()
+		m.visual = visualSelection{active: true, cursor: textPoint{line: m.cur.res.Anchors["L2"], col: m.cur.res.SourceGutter + 5}}
+		cmd := m.gotoReferences()
+		if asks := m.inputKind == inputConfirm && strings.Contains(m.input.Prompt, "language server"); asks != want {
+			t.Fatalf("asks: %v, want %v (%q)", asks, want, m.input.Prompt)
+		}
+		return cmd
+	}
+	for _, no := range []string{"n", "esc", "enter", "q"} {
+		ask(true)
+		var cmd tea.Cmd
+		m, cmd = press(m, no)
+		if cmd != nil || m.inputKind != inputNone || m.status != "language server not started" {
+			t.Fatalf("%s: cmd %v, status %q", no, cmd != nil, m.status)
+		}
+	}
+	ask(true)
+	m, cmd := press(m, "y")
+	if cmd == nil {
+		t.Fatal("yes did not run the request")
+	}
+	if msg, ok := cmd().(referencesMsg); !ok || msg.err != nil || len(msg.locs) != 2 {
+		t.Fatalf("got %+v", msg)
+	}
+	if msg, ok := ask(false)().(referencesMsg); !ok || msg.err != nil {
+		t.Fatalf("second request: %+v", msg)
+	}
+}

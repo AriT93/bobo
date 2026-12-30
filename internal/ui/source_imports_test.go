@@ -99,6 +99,7 @@ func TestImportLinkResolvesOnlyWhenFollowed(t *testing.T) {
 	}
 	t.Setenv("BOBO_UI_FAKE_LSP", "1")
 	m.cfg.LSP = &lsp.Manager{Servers: map[string]lsp.Server{"go": {Command: []string{os.Args[0]}, LanguageID: "go"}}}
+	allowServer(t, m, a)
 	cmd := m.openLink(m.cur.res.Links[0])
 	if cmd == nil {
 		t.Fatal("following import did not request resolution")

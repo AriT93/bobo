@@ -829,8 +829,17 @@ answer can take several seconds while the server loads the project.
 The server must be on `PATH`. `[lsp]` in the config file changes or turns
 off a server. Remote files have no definitions. A language server
 loads the project's build setup: gopls runs `go list`, which can
-download the Go toolchain that `go.mod` names. Use `gd` in code you
-trust.
+download the Go toolchain that `go.mod` names, and rust-analyzer runs the
+build scripts of a crate. A repository from someone else could run a program
+that way, so bobo asks before the first `gd`, `gr` or import link in each
+repository. Answer `y` only for code you trust.
+
+bobo remembers a yes in `$XDG_STATE_HOME/bobo/trusted-repositories`
+(default `~/.local/state/bobo`), one directory per line. Delete a line to be
+asked again. With `-private` the answer holds until bobo exits. Without git
+the question is about the workspace root. bobo does not ask again for the
+standard library and other code that `gd` leads to from a trusted
+repository.
 
 ### Man pages
 

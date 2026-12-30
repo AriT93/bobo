@@ -40,6 +40,39 @@ type referencesMsg struct {
 	err   error
 }
 
+// serverRequest waits for the user to allow language servers in a repository.
+type serverRequest struct {
+	dir, status string
+	run         tea.Cmd
+}
+
+// askServer runs a language server request for path. The first one in a
+// repository needs a yes: a server can run what the repository tells it to.
+func (m *Model) askServer(lang, path, status string, run tea.Cmd) tea.Cmd {
+	dir := m.cfg.LSP.Untrusted(lang, path)
+	if dir == "" {
+		m.setStatus(status, false)
+		return run
+	}
+	m.serverAsk = &serverRequest{dir: dir, status: status, run: run}
+	return m.startInput(inputConfirm, "start a language server in "+cleanText(dir, 60)+"? it may run code from there. y/n ", "")
+}
+
+// answerServer runs or drops the request that waits for an answer.
+func (m *Model) answerServer(yes bool) tea.Cmd {
+	r := m.serverAsk
+	m.serverAsk = nil
+	if !yes {
+		m.setStatus("language server not started", false)
+		return nil
+	}
+	m.setStatus(r.status, false)
+	if err := m.cfg.LSP.Allow(r.dir); err != nil {
+		m.setStatus(err.Error(), true) // it still runs in this session
+	}
+	return r.run
+}
+
 // sourcePosition maps a display point of a source listing to a zero-based
 // file line and UTF-16 column.
 func (m *Model) sourcePosition(line, col int) (lsp.Position, error) {
@@ -93,13 +126,12 @@ func (m *Model) gotoDefinition() tea.Cmd {
 		return nil
 	}
 	lang, text, mgr, seq, from, tabID := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url, m.currentTabID()
-	m.setStatus("finding definition…", false)
-	return func() tea.Msg {
+	return m.askServer(lang, path, "finding definition…", func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), definitionTimeout)
 		defer cancel()
 		locs, err := mgr.Definition(ctx, lang, path, text, pos)
 		return definitionMsg{tabID: tabID, seq: seq, from: from, locs: locs, err: err}
-	}
+	})
 }
 
 // gotoReferences asks the language server for references at the cursor.
@@ -123,13 +155,12 @@ func (m *Model) gotoReferences() tea.Cmd {
 		return nil
 	}
 	lang, text, mgr, seq, from, tabID := m.cur.res.Lang(), m.cur.res.Source(), m.cfg.LSP, m.seq, m.cur.url, m.currentTabID()
-	m.setStatus("finding references…", false)
-	return func() tea.Msg {
+	return m.askServer(lang, path, "finding references…", func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), definitionTimeout)
 		defer cancel()
 		locs, err := mgr.References(ctx, lang, path, text, pos)
 		return referencesMsg{tabID: tabID, seq: seq, from: from, locs: locs, err: err}
-	}
+	})
 }
 
 func (m *Model) showReferences(msg referencesMsg) {
