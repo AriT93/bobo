@@ -1,9 +1,4 @@
 css/css-logical/logicalprops-block-size-vlr.html .tablecell 6
-css/css-logical/logicalprops-inline-size-vlr.html .block 1
-css/css-logical/logicalprops-inline-size-vlr.html .block 2
-css/css-logical/logicalprops-inline-size-vlr.html .block 3
-css/css-logical/logicalprops-inline-size-vlr.html .override 4
-css/css-logical/logicalprops-inline-size-vlr.html .override 5
 css/css-logical/logicalprops-inline-size-vlr.html .tablecell 6
 css/css-logical/logicalprops-inline-size-vlr.html .tablecell 8
 css/css-logical/logicalprops-inline-size.html .tablecell 8

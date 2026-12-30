@@ -4,12 +4,10 @@ css/css-writing-modes/forms/button-appearance-native-computed-style.html: horizo
 css/css-writing-modes/forms/button-appearance-native-computed-style.html: horizontal-input's height is less than its multi-line counterpart, but width is identical.
 css/css-writing-modes/forms/button-appearance-native-computed-style.html: horizontal-input-multiline block size should match height and inline size should match width
 css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-lr-button block size should match width and inline size should match height
-css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-lr-button's width is less than its multi-line counterpart, but height is identical.
 css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-lr-button-multiline block size should match width and inline size should match height
 css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-lr-input block size should match width and inline size should match height
 css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-lr-input-multiline block size should match width and inline size should match height
 css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-rl-button block size should match width and inline size should match height
-css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-rl-button's width is less than its multi-line counterpart, but height is identical.
 css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-rl-button-multiline block size should match width and inline size should match height
 css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-rl-input block size should match width and inline size should match height
 css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-rl-input-multiline block size should match width and inline size should match height
@@ -104,7 +102,6 @@ css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writ
 css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: vertical-lr"] rows attribute changes the size correctly
 css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: vertical-rl"] cols attribute changes the size correctly
 css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: vertical-rl"] rows attribute changes the size correctly
-css/css-writing-modes/orthogonal-block-in-inline-block-axis-position-001.html: A block level box on a line in an orthogonal writing mode starts after the line it follows on its container's block axis
 css/css-writing-modes/orthogonal-block-in-inline-line-height-001.html
 css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html
 css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 10: Shrink-to-fit float with a child of orthogonal inline
@@ -192,8 +189,6 @@ css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 6: Shrink-to-fit
 css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 7: Shrink-to-fit float with a child of orthogonal atomic inline in inline-block
 css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 8: Shrink-to-fit float with a child of orthogonal atomic inline with borders in inline-block
 css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 9: Shrink-to-fit table-cell with a child of orthogonal atomic inline
-css/css-writing-modes/padding-percent-orthogonal-dynamic.html: 200px minus 100px padding based on #child height
-css/css-writing-modes/padding-percent-orthogonal-dynamic.html: 400px minus 100px padding based on #child height
 css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits +2` is `digits 2`
 css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits 2` is `digits 2`
 css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits 3` is `digits 3`

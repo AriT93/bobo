@@ -283,7 +283,6 @@ css/cssom-view/elementsFromPoint-iframes.html: elementsFromPoint on inner docume
 css/cssom-view/elementsFromPoint-iframes.html: elementsFromPoint on the root document for points in iframe elements
 css/cssom-view/elementsFromPoint-inline-self-painting.html: elementsFromPoint includes an inline at its own text that follows a position: relative child
 css/cssom-view/elementsFromPoint-inline-vlr-rtl.html: elementsFromPoint should return all elements under a point
-css/cssom-view/elementsFromPoint-inline-vrl-ltr.html: elementsFromPoint should return all elements under a point
 css/cssom-view/elementsFromPoint-inline-vrl-rtl.html: elementsFromPoint should return all elements under a point
 css/cssom-view/elementsFromPoint-simple.html: elementsFromPoint for each corner of a div that has a pseudo-element
 css/cssom-view/elementsFromPoint-simple.html: elementsFromPoint for each corner of a div that is between another div and its pseudo-element
@@ -315,7 +314,6 @@ css/cssom-view/getBoundingClientRect-zoom.html: getBoundingClientRect for elemen
 css/cssom-view/getBoundingClientRect-zoom.html: getBoundingClientRect for elements with css zoom 3
 css/cssom-view/getBoundingClientRect-zoom.html: getBoundingClientRect for elements with css zoom 4
 css/cssom-view/getClientRects-br-vlr-rtl.html: Position of the BR element
-css/cssom-view/getClientRects-br-vrl-ltr.html: Position of the BR element
 css/cssom-view/getClientRects-br-vrl-rtl.html: Position of the BR element
 css/cssom-view/getClientRects-zoom.html: getBoundingClientRect for elements with css zoom 2
 css/cssom-view/getClientRects-zoom.html: getBoundingClientRect for elements with css zoom 3
@@ -341,8 +339,6 @@ css/cssom-view/offsetParent_element_test.html: Valid the algorithm rule of offse
 css/cssom-view/offsetTop-offsetLeft-with-zoom.html: Verifies that offsetTop and offsetLeft find the right OffsetParent and return values excluding the target zoom
 css/cssom-view/offsetTopLeft-border-box.html
 css/cssom-view/offsetTopLeft-empty-inline-offset.html: offsetTop/Left of empty inline elements should work as if they were not empty: 3
-css/cssom-view/offsetTopLeft-empty-inline-offset.html: offsetTop/Left of empty inline elements should work as if they were not empty: 4
-css/cssom-view/offsetTopLeft-empty-inline-offset.html: offsetTop/Left of empty inline elements should work as if they were not empty: 5
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; absolutely positioned box at its static position
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; absolutely positioned box with 'left: 0'
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; absolutely positioned box with 'left: 0; top: 0'
@@ -361,15 +357,12 @@ css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-lr
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-lr; direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; absolutely positioned box with 'right: 0; bottom: 0'
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-lr; direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; absolutely positioned box with 'top: 0'
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-lr; direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; in-flow inline-block
-css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-rl; direction: ltr; inline box 'position: relative'; in-flow inline-block
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-rl; direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; absolutely positioned box at its static position
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-rl; direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; absolutely positioned box with 'left: 0'
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-rl; direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; absolutely positioned box with 'left: 0; top: 0'
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-rl; direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; absolutely positioned box with 'right: 0; bottom: 0'
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-rl; direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; absolutely positioned box with 'top: 0'
 css/cssom-view/offsetTopLeft-inline-offsetParent.html: writing-mode: vertical-rl; direction: ltr; inline box 'position: relative; border: 10px solid; padding: 5px'; in-flow inline-block
-css/cssom-view/offsetTopLeft-trailing-space-inline.html: offsetTop/Left of empty inline elements should work as if they were not empty: 1
-css/cssom-view/offsetTopLeft-trailing-space-inline.html: offsetTop/Left of empty inline elements should work as if they were not empty: 2
 css/cssom-view/position-sticky-root-scroller-with-scroll-behavior.html: Sticky elements work with the root (document) scroller
 css/cssom-view/range-bounding-client-rect-rtl-ligature-split.html: Caret positions in a RTL run that begins inside a ligature
 css/cssom-view/range-bounding-client-rect-with-display-contents.html: the space between elements using a range should be the same as using another method

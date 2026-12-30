@@ -42,8 +42,6 @@ intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargi
 intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargin using 'pt'
 intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargin using 'px'
 intersection-observer/root-margin-scroll-margin-units.html: observer.scrollMargin using 'q'
-intersection-observer/root-vertical-rl.html: First rAF.
-intersection-observer/root-vertical-rl.html: Set transform=translateX(50px) on target.
 intersection-observer/same-origin-grand-child-iframe.sub.html
 intersection-observer/same-origin-grand-child-iframe.sub.html: rootBounds in a same-origin iframe in the case where there is a cross-origin iframe in between the top document and the same origin iframe
 intersection-observer/scroll-and-root-margin.html: Test scroll margin intersection

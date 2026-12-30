@@ -131,40 +131,28 @@ css/cssom/getComputedStyle-detached-subtree.html
 css/cssom/getComputedStyle-detached-subtree.html: getComputedStyle returns no style for detached element
 css/cssom/getComputedStyle-dynamic-subdoc.html: getComputedStyle cross-doc properly reflects media query changes
 css/cssom/getComputedStyle-insets-absolute.html: horizontal-tb ltr inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-absolute.html: horizontal-tb ltr inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: horizontal-tb ltr inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: horizontal-tb rtl inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-absolute.html: horizontal-tb rtl inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: horizontal-tb rtl inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: vertical-lr ltr inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-absolute.html: vertical-lr ltr inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: vertical-lr ltr inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: vertical-lr rtl inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-absolute.html: vertical-lr rtl inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: vertical-lr rtl inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: vertical-rl ltr inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-absolute.html: vertical-rl ltr inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: vertical-rl ltr inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: vertical-rl rtl inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-absolute.html: vertical-rl rtl inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-absolute.html: vertical-rl rtl inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: horizontal-tb ltr inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-fixed.html: horizontal-tb ltr inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: horizontal-tb ltr inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: horizontal-tb rtl inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-fixed.html: horizontal-tb rtl inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: horizontal-tb rtl inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: vertical-lr ltr inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-fixed.html: vertical-lr ltr inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: vertical-lr ltr inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: vertical-lr rtl inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-fixed.html: vertical-lr rtl inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: vertical-lr rtl inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: vertical-rl ltr inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-fixed.html: vertical-rl ltr inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: vertical-rl ltr inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: vertical-rl rtl inside vertical-lr rtl - If opposite sides are 'auto', they resolve to used value
-css/cssom/getComputedStyle-insets-fixed.html: vertical-rl rtl inside vertical-rl ltr - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-fixed.html: vertical-rl rtl inside vertical-rl rtl - If opposite sides are 'auto', they resolve to used value
 css/cssom/getComputedStyle-insets-grid.html: Position absolute getComputedStyle insets for display: grid (slr)
 css/cssom/getComputedStyle-insets-grid.html: Position absolute getComputedStyle insets for display: grid (vrl)

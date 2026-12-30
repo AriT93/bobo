@@ -631,7 +631,6 @@ css/css-flexbox/flex-base-size-ignores-min-max-width-002.html .flex > * 3
 css/css-flexbox/flex-base-size-ignores-min-max-width-002.html .flex > * 4
 css/css-flexbox/flex-base-size-ignores-min-max-width-003.html .flex > * 1
 css/css-flexbox/flex-base-size-ignores-min-max-width-003.html .flex > * 2
-css/css-flexbox/flex-basis-009.html #flexbox 1
 css/css-flexbox/flex-basis-014.html .item 1
 css/css-flexbox/flex-basis-014.html .item 2
 css/css-flexbox/flex-basis-014.html .item 3

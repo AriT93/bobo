@@ -98,37 +98,37 @@
   {
     "suite": "wpt-css-css-writing-modes/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 258,
+    "passed": 263,
     "total": 486
   },
   {
     "suite": "wpt-css-cssom-view/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 1007,
+    "passed": 1014,
     "total": 2392
   },
   {
     "suite": "wpt-css-cssom/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 3787,
+    "passed": 3799,
     "total": 4233
   },
   {
     "suite": "wpt-css-flexbox/bobo",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 1704,
+    "passed": 1705,
     "total": 2492
   },
   {
     "suite": "wpt-css-grid/bobo",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 2606,
+    "passed": 2620,
     "total": 3921
   },
   {
     "suite": "wpt-css-logical/bobo",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 23,
+    "passed": 28,
     "total": 32
   },
   {
@@ -392,7 +392,7 @@
   {
     "suite": "wpt-intersection-observer/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 324,
+    "passed": 326,
     "total": 546
   },
   {
