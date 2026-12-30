@@ -35,6 +35,16 @@ Scanlines use 16 vertical sub-rows for paths up to 64 pixels high and 4 for larg
 
 `GOTOOLCHAIN=go1.27.5 go test ./engine/paint -run '^$' -fuzz FuzzSmallPaths -fuzztime=10s`
 
-## Step A2
+## Layout display list
 
-Layout or display-list code should create paths in local coordinates, pass its transform to `Fill` or `PushClipPath`, and handle returned limit or cancellation errors. It can consume `Pixels` directly as a premultiplied RGBA buffer. This package does not cache paths or manage paint order.
+`layout.View.DisplayList` returns a bounded, flat list of viewport-coordinate
+background and solid border rectangles with straight-alpha sRGB colors. It
+also contains push/pop rectangles for overflow clips and reserved text items.
+The layout package shares CSS stacking order with hit testing; `paint` has no
+dependency on layout and does not draw the list yet.
+
+Text glyphs, images, border styles other than solid, border radii, shadows,
+opacity compositing, and exact transformed shapes are still missing. Scroll
+offsets and the physical rectangles of vertical writing modes are reflected in
+the list. A future renderer can use `Fill` and `PushClipRect` and consume
+`Pixels` as a premultiplied RGBA buffer.
