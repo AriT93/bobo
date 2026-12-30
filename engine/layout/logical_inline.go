@@ -62,13 +62,15 @@ func (l *layouter) verticalInlineFinish(b *box) {
 		return Rect{x, y, r.H, r.W}
 	}
 	items := l.items(b).items
-	seen := make(map[*box]bool, len(items))
+	for i := range items {
+		items[i].b.verticalSeen = false
+	}
 	for i := range items {
 		c := items[i].b
-		if seen[c] {
+		if c.verticalSeen {
 			continue
 		}
-		seen[c] = true
+		c.verticalSeen = true
 		switch items[i].kind {
 		case iText, iTab, iBreak, iOpen, iClose:
 			for j := range c.frags {

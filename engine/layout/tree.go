@@ -51,6 +51,8 @@ type box struct {
 	noStart, noEnd bool
 	// marker is set on a list item with an outside marker, which holds a line.
 	marker bool
+	// verticalSeen avoids converting repeated fragments of one box twice.
+	verticalSeen bool
 
 	place
 	*geometry
