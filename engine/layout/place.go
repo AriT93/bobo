@@ -111,6 +111,11 @@ func (b *box) ownsContent() bool {
 // layoutRoot lays out the root element in the initial containing block.
 func (l *layouter) layoutRoot(root *box) {
 	vw, vh := l.v.opts.Width, l.v.opts.Height
+	if root.s.writingMode != horizontalTB {
+		l.layout(root, input{vw, vh, none, none, false}, nil, 0, 0, false)
+		root.x, root.y = root.margin[left], root.margin[top]
+		return
+	}
 	l.edges(root, vw)
 	w := l.borderWidth(root, vw, vh, vw, false)
 	x := horizontalMargin(root, w, vw)

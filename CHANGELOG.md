@@ -9,6 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Lay out blocks in vertical and sideways writing modes with logical sizes, edges, and margins (#230)
 - Support `ElementInternals` and form-associated custom elements (#230)
 - Support custom states of elements and the `:state()` selector (#230)
 - Support `DisposableStack`, `AsyncDisposableStack`, `Array.fromAsync` and the iterator methods `includes`, `join`, `chunks` and `windows` (#230)

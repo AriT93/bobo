@@ -1,0 +1,222 @@
+package layout
+
+// The block layout path uses physical rectangles at its boundaries. These
+// helpers select the physical edges of a logical axis inside that path.
+func (s *sty) blockSides() (start, end int) {
+	if s.writingMode == verticalRL || s.writingMode == sidewaysRL {
+		return right, left
+	}
+	return left, right
+}
+
+func (s *sty) inlineSides() (start, end int) {
+	start, end = top, bottom
+	if s.writingMode == sidewaysLR {
+		start, end = end, start
+	}
+	if s.rtl {
+		start, end = end, start
+	}
+	return
+}
+
+func verticalInlineMargin(b *box, room float64) float64 {
+	start, end := b.s.inlineSides()
+	free := room - b.h - b.margin.vertical()
+	a, z := isAuto(b.s.margin[start]), isAuto(b.s.margin[end])
+	switch {
+	case a && z:
+		b.margin[start] = max(free/2, 0)
+		b.margin[end] = free - b.margin[start]
+	case a:
+		b.margin[start] = max(free, 0)
+	case z:
+		b.margin[end] = max(free, 0)
+	}
+	return b.margin[top]
+}
+
+func (l *layouter) verticalEmpty(b *box) bool {
+	if b.kind != kBlock || formattingRoot(b) || b.marker ||
+		b.border.horizontal()+b.padding.horizontal() != 0 ||
+		!zeroHeight(b.s.width) || !zeroHeight(b.s.minW) {
+		return false
+	}
+	for _, c := range b.kids {
+		l.step(1)
+		if c.inFlow() && !c.blank() && !l.verticalEmpty(c) {
+			return false
+		}
+	}
+	return true
+}
+
+func (l *layouter) verticalStartMargin(b *box, cbH float64) margins {
+	if b.hasTop && b.topWidth == cbH {
+		return b.topSet
+	}
+	start, end := b.s.blockSides()
+	borderMargin, border, padding := b.s.edges(cbH)
+	m := margin(borderMargin[start])
+	if b.kind == kBlock && !b.ifc && !formattingRoot(b) && border[start]+padding[start] == 0 {
+		ch := max(cbH-borderMargin.vertical()-border.vertical()-padding.vertical(), 0)
+		if v, ok := b.s.height.resolve(cbH); ok {
+			ch = v
+		}
+		for _, c := range b.kids {
+			l.step(1)
+			if !c.inFlow() {
+				continue
+			}
+			m.merge(l.verticalStartMargin(c, ch))
+			cm, ce, cp := c.s.edges(ch)
+			if ce.horizontal()+cp.horizontal() != 0 || !l.verticalEmpty(c) {
+				break
+			}
+			m.merge(margin(cm[end]))
+		}
+	}
+	b.topSet, b.topWidth, b.hasTop = m, cbH, true
+	return m
+}
+
+// layoutVerticalBlock sizes a block whose parent has the same vertical writing
+// mode. Width is its block size; height is its inline size.
+func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
+	root := formattingRoot(b)
+	if r := b.result(in, root, measure); r != nil {
+		b.w, b.h, b.firstBase, b.lastBase, b.hasBase, b.bot = r.w, r.h, r.first, r.last, r.hasBase, r.bot
+		l.edges(b, in.cbH)
+		l.relative(b, in.cbW, in.cbH)
+		return
+	}
+	l.step(1)
+	l.depth++
+	defer func() { l.depth-- }()
+	if l.depth > 2*MaxDepth {
+		return
+	}
+	l.edges(b, in.cbH)
+	b.isDone, b.hasBase = false, false
+	_, end := b.s.blockSides()
+	b.bot = margin(b.margin[end])
+	pbh := b.border.vertical() + b.padding.vertical()
+	pbw := b.border.horizontal() + b.padding.horizontal()
+	h := in.h
+	if h < 0 {
+		if v, ok := sized(b.s.height, in.cbH, pbh, b.s.borderBox); ok {
+			h = v
+		} else {
+			h = max(in.cbH-b.margin.vertical(), pbh)
+		}
+	}
+	h = limitHeight(b, h, in.cbH)
+	b.h = clamp(max(h, pbh))
+	w := in.w
+	if w < 0 {
+		if v, ok := sized(b.s.width, in.cbW, pbw, b.s.borderBox); ok {
+			w = v
+		} else if b.s.width.kind == lStretch && in.cbW >= 0 {
+			w = max(in.cbW-b.margin.horizontal(), pbw)
+		}
+	}
+	cw := float64(none)
+	if w >= 0 {
+		cw = max(w-pbw, 0)
+	}
+	content := l.verticalBlockFlow(b, cw, max(b.h-pbh, 0), measure)
+	if w < 0 {
+		w = content + pbw
+	}
+	bound := func(n length) (float64, bool) {
+		if v, ok := sized(n, in.cbW, pbw, b.s.borderBox); ok {
+			return v, true
+		}
+		if contentKeyword(n) {
+			return content + pbw, true
+		}
+		if n.kind == lStretch && in.cbW >= 0 {
+			return max(in.cbW-b.margin.horizontal(), pbw), true
+		}
+		return 0, false
+	}
+	if v, ok := bound(b.s.maxW); ok {
+		w = min(w, v)
+	}
+	if v, ok := bound(b.s.minW); ok {
+		w = max(w, v)
+	}
+	b.w = clamp(max(w, pbw))
+	l.placeVerticalChildren(b)
+	l.relative(b, in.cbW, in.cbH)
+	r := result{subgrid: b.subgrid, in: in, w: b.w, h: b.h, first: b.firstBase, last: b.lastBase, hasBase: b.hasBase, bot: b.bot, root: root}
+	if measure {
+		if len(b.results) >= maxResults {
+			b.results = b.results[:0]
+		}
+		b.results = append(b.results, r)
+	} else {
+		b.done, b.isDone = r, true
+	}
+}
+
+// Child x temporarily holds the distance from block-start. Once the width is
+// known, that distance is converted to an X coordinate.
+func (l *layouter) verticalBlockFlow(b *box, cw, ch float64, measure bool) float64 {
+	start, end := b.s.blockSides()
+	pos := 0.0
+	var pending margins
+	fc := newFloats()
+	atStart := b.border[start]+b.padding[start] == 0 && !formattingRoot(b)
+	for _, c := range b.kids {
+		l.step(1)
+		if c.s.outOfFlow() || c.s.float != noFloat {
+			continue
+		}
+		l.edges(c, ch)
+		above := l.verticalStartMargin(c, ch)
+		x := pos
+		if !atStart {
+			both := pending
+			both.merge(above)
+			x += both.value()
+		}
+		l.layout(c, input{cw, ch, none, none, false}, fc, 0, 0, measure)
+		verticalInlineMargin(c, ch)
+		c.x = x
+		c.y = b.border[top] + b.padding[top] + c.margin[top]
+		if c.w == 0 && l.verticalEmpty(c) {
+			pending.merge(above)
+			pending.merge(c.bot)
+			continue
+		}
+		pos = x + c.w
+		pending, atStart = c.bot, false
+	}
+	if !atStart {
+		if b.kind == kBlock && !formattingRoot(b) && b.border[end]+b.padding[end] == 0 && zeroHeight(b.s.width) && zeroHeight(b.s.minW) {
+			b.bot.merge(pending)
+		} else {
+			pos += pending.value()
+		}
+	}
+	return clamp(max(pos, 0))
+}
+
+func (l *layouter) placeVerticalChildren(b *box) {
+	start, _ := b.s.blockSides()
+	inlineStart, _ := b.s.inlineSides()
+	for _, c := range b.kids {
+		if !c.inFlow() {
+			continue
+		}
+		if start == left {
+			c.x += b.border[left] + b.padding[left]
+		} else {
+			c.x = b.w - b.border[right] - b.padding[right] - c.x - c.w
+		}
+		if inlineStart == bottom {
+			c.y = b.h - b.border[bottom] - b.padding[bottom] - c.margin[bottom] - c.h
+		}
+	}
+}
