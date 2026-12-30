@@ -160,7 +160,8 @@ the [conformance tool](../../docs/conformance.md).
 - Some spanning track sizes, baseline groups and positioned item alignments
   differ from browsers.
 - Multi-column and ruby use block layout.
-- Vertical writing modes are laid out horizontally.
+- Vertical flex, grid and table content still uses the horizontal layout fallback.
+- `Range.getClientRects` is not exposed; text fragments do not retain source offsets for partial ranges.
 - No `::first-line` or `::first-letter`.
 - Bidi is a simplified UAX 9: levels from character classes and `dir`, without
   embeddings, overrides or isolates, and without mirroring.

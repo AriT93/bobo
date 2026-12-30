@@ -32,9 +32,13 @@ type geometry struct {
 	// shift moves the content down, for vertical-align in a cell.
 	shift float64
 
-	topSet   margins
-	topWidth float64
-	hasTop   bool
+	topSet      margins
+	topWidth    float64
+	hasTop      bool
+	topVertical bool
+	// verticalFlow records the layout path actually used by this box, so
+	// descendants of an unsupported formatting context use its fallback.
+	verticalFlow bool
 
 	// results are those of earlier layouts, and done is the one that the boxes
 	// inside are placed for.
@@ -319,6 +323,15 @@ func (l *layouter) definiteHeight(b *box, cbH float64) (float64, bool) {
 // in it; a formatting root makes its own. With measure set only the size of
 // the box is wanted.
 func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure bool) {
+	vertical := b.kind == kBlock && b.s.float == noFloat && !b.s.outOfFlow() && b.s.writingMode != horizontalTB && (b.parent == nil || b.parent.verticalFlow && b.parent.s.writingMode == b.s.writingMode)
+	if b.verticalFlow != vertical && (b.isDone || len(b.results) != 0) {
+		b.reset()
+	}
+	b.verticalFlow = vertical
+	if vertical {
+		l.layoutVerticalBlock(b, in, measure)
+		return
+	}
 	root := formattingRoot(b)
 	if root {
 		fc, ox, oy = newFloats(), 0, 0
@@ -452,7 +465,7 @@ func (l *layouter) content(b *box, cw, ch float64, fc *floats, ox, oy float64, m
 	case b.kind == kFlex:
 		return l.flex(b, cw, ch, measure)
 	case b.ifc:
-		return l.inline(b, cw, ch, fc, ox, oy, measure)
+		return l.inline(b, cw, ch, fc, ox, oy, measure, false)
 	}
 	return l.blockFlow(b, cw, ch, fc, ox, oy, measure)
 }
@@ -528,7 +541,7 @@ func (l *layouter) emptyWith(b *box, edge float64) bool {
 //
 // It leaves the boxes as they are, since those inside can be in place already.
 func (l *layouter) topMargin(b *box, cbW float64) margins {
-	if b.hasTop && b.topWidth == cbW {
+	if b.hasTop && !b.topVertical && b.topWidth == cbW {
 		return b.topSet
 	}
 	own, border, padding := b.s.edges(cbW)
@@ -555,7 +568,7 @@ func (l *layouter) topMargin(b *box, cbW float64) margins {
 			m.merge(margin(km[bottom]))
 		}
 	}
-	b.topSet, b.topWidth, b.hasTop = m, cbW, true
+	b.topSet, b.topWidth, b.hasTop, b.topVertical = m, cbW, true, false
 	return m
 }
 

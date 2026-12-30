@@ -71,6 +71,7 @@ var PageSuites = []PageSuite{
 }
 var StyleSuites = []PageSuite{
 	{dir: "css/css-grid/grid-definition"}, {dir: "css/css-grid/parsing"},
+	{dir: "css/css-writing-modes", slow: true},
 	{dir: "css/cssom", slow: true}, {dir: "css/cssom-view", slow: true}, {dir: "resize-observer", slow: true}, {dir: "intersection-observer", slow: true},
 }
 

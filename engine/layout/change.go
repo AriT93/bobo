@@ -75,7 +75,13 @@ func (v *View) changed(c dom.Change) {
 		if root := c.Node.Root(); root.Type == dom.ShadowRootNode && v.known(root.Host) && hasSlot(c.Child) {
 			v.reassign(root.Host)
 		}
-		if c.Child.Type != dom.ElementNode && c.Child.Type != dom.TextNode && c.Child.Type != dom.CDATASectionNode || !v.known(n) {
+		if c.Child.Type != dom.ElementNode && c.Child.Type != dom.TextNode && c.Child.Type != dom.CDATASectionNode {
+			return
+		}
+		if !v.known(n) {
+			// A node leaving a rendered slot can enter an unrendered part
+			// of the light tree. Its old flattened style is no longer valid.
+			v.forget(c.Child)
 			return
 		}
 		if c.Child.Type == dom.ElementNode {
@@ -554,10 +560,20 @@ func (v *View) regenerate(w *work) bool {
 
 // adopt sets the parents of new boxes and of those that got another one.
 func (g *generator) adopt(root *box) {
-	stack := []*box{root}
+	type frame struct {
+		b        *box
+		vertical bool
+	}
+	vertical := false
+	for p := root.parent; p != nil && !vertical; p = p.parent {
+		vertical = p.s.writingMode != horizontalTB
+	}
+	stack := []frame{{root, vertical}}
 	for len(stack) > 0 {
-		b := stack[len(stack)-1]
+		f := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
+		b := f.b
+		vertical := f.vertical || b.s.writingMode != horizontalTB
 		for _, k := range b.kids {
 			if k.gen == g.gen+1 {
 				// An item of a flex or grid container is laid out in another way.
@@ -565,10 +581,16 @@ func (g *generator) adopt(root *box) {
 					k.reset()
 				}
 				k.parent = b
+				if vertical {
+					// A reused descendant can keep its layout result, but its
+					// collapsed margin set depends on siblings and ancestors.
+					k.hasTop = false
+					stack = append(stack, frame{k, vertical})
+				}
 				continue
 			}
 			k.parent = b
-			stack = append(stack, k)
+			stack = append(stack, frame{k, vertical})
 		}
 	}
 }

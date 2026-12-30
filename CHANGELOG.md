@@ -9,6 +9,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Lay out text lines and inline boxes in vertical and sideways writing modes (#230)
+- Lay out blocks in vertical and sideways writing modes with logical sizes, edges, and margins (#230)
 - Support scoped custom element registries, also in declarative shadow roots (#230)
 - Open the current page in an isolated Chrome tab with `, p c` (#231)
 - Support `ElementInternals` and form-associated custom elements (#230)
