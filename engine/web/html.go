@@ -179,24 +179,18 @@ func delegatedFocusTarget(host *dom.Node) *dom.Node {
 	if host == nil || host.Shadow == nil || !host.Shadow.DelegatesFocus {
 		return nil
 	}
-	var visit func(*dom.Node) *dom.Node
-	visit = func(root *dom.Node) *dom.Node {
-		for n := root.FirstChild; n != nil; n = n.Next(root) {
-			if n.Type == dom.ElementNode {
-				if _, ok := tabOrder(n); ok && n.Connected() && !disabled(n) && !inert(n) {
-					return n
-				}
-				if target := delegatedFocusTarget(n); target != nil {
-					return target
-				}
-			}
-			if target := visit(n); target != nil {
-				return target
-			}
+	for n := host.Shadow.FirstChild; n != nil; n = n.Next(host.Shadow) {
+		if n.Type != dom.ElementNode {
+			continue
 		}
-		return nil
+		if _, ok := tabOrder(n); ok && n.Connected() && !disabled(n) && !inert(n) {
+			return n
+		}
+		if target := delegatedFocusTarget(n); target != nil {
+			return target
+		}
 	}
-	return visit(host.Shadow)
+	return nil
 }
 
 func (n *node) Focus(api.FocusOptions) error {

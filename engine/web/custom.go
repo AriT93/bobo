@@ -38,6 +38,7 @@ type elementState struct {
 	is                string
 	def               *definition
 	failed            bool
+	unknown           bool // createElement failed and gave an HTMLUnknownElement
 	constructing      bool
 	custom            bool
 	internals         *elementInternals
@@ -601,7 +602,7 @@ func (w *Window) newElement(e *dom.Node, options any) (api.Element, error) {
 	}
 	if err != nil {
 		w.report(bind.Throwable(err))
-		w.obj(e).(based).base().ce = &elementState{failed: true}
+		w.obj(e).(based).base().ce = &elementState{failed: true, unknown: true}
 		return as[api.Element](e), nil
 	}
 	n.n.Prefix = e.Prefix
