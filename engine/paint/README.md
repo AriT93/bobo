@@ -15,19 +15,19 @@ err = s.Fill(ctx, p, color.NRGBA{R: 255, A: 128}, paint.NonZero, paint.Identity)
 pixels := s.Pixels() // row-major, premultiplied RGBA; stride = width * 4
 ```
 
-Path builders return errors and retain only successful commands. `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, and `Close` are supported. Open subpaths close implicitly when filled. `EvenOdd` is the other fill rule. `Affine{A,B,C,D,E,F}` maps `(x,y)` to `(A*x+C*y+E, B*x+D*y+F)`; use `Identity` for no transform. `PushClipRect`, `PushClipPath`, and `PopClip` manage intersecting coverage masks. `Fill` uses source-over with a straight-alpha `color.NRGBA` input. A surface is not safe for concurrent mutation.
+Path builders return errors and retain only successful commands. `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, and `Close` are supported. Open subpaths close implicitly when filled. `EvenOdd` is the other fill rule. `Affine{A,B,C,D,E,F}` maps `(x,y)` to `(A*x+C*y+E, B*x+D*y+F)`; use `Identity` for no transform. `PushClipRect`, `PushClipPath`, and `PopClip` manage intersecting clips. `Fill` uses source-over with a straight-alpha `color.NRGBA` input. Consecutive opaque fills of the same color accumulate complementary edge coverage so shared edges do not leave seams. A surface is not safe for concurrent mutation.
 
 ## Bounds and coverage
 
-Zero-valued `Limits` fields use defaults: width and height at most 8192, 16,777,216 pixels, 16,384 path points, clip depth 32, and 500,000,000 cumulative work units. Bounds can be lowered per surface. A path also has its own point cap. Coordinates and affine results must be finite and within ±1,000,000; invalid or excessive values return errors. Curves have bounded subdivision, and raster work is charged before each affected region. `RemainingWork` exposes the balance. Once spent, work is not refunded. Cancellation is checked during flattening and on each raster row; a canceled fill can leave partial pixels.
+Zero-valued `Limits` fields use defaults: width and height at most 8192, 16,777,216 pixels, 16,384 path points, clip depth 32, 64 MiB of total path masks, and 500,000,000 cumulative work units. Bounds can be lowered per surface. A path also has its own point cap. Coordinates and affine results must be finite and within ±1,000,000; invalid or excessive values return errors. Curves have bounded subdivision. Work is charged for active edges, scanline sorting, span pixels, and row buffers. `RemainingWork` exposes the balance. Once spent, work is not refunded. Cancellation is checked during flattening and on each raster row; a canceled or limited fill can leave partial pixels.
 
-Coverage uses a fixed 4×4 sample grid per pixel. Masks and fill coverage use the same samples. This gives deterministic output across CPU architectures, with 1/16-pixel coverage resolution. Raw access through `Pixels` is writable; callers must preserve premultiplied channels if they edit it.
+Scanlines use 16 vertical sub-rows for paths up to 64 pixels high and 4 for larger paths, with exact horizontal span coverage. Axis-aligned rectangles use exact coverage in both directions. Path clips have 8-bit masks allocated only for their clipped bounds; rectangle clips store their intersections without masks. Explicit floating-point rounding keeps the same raster decisions on amd64 and arm64. Raw access through `Pixels` is writable; callers must preserve premultiplied channels if they edit it.
 
 ## Tests
 
 `GOTOOLCHAIN=go1.27.5 go test ./engine/paint`
 
-`GOTOOLCHAIN=go1.27.5 go test ./engine/paint -run '^$' -bench 'Benchmark(PageRectangles|GlyphPath)$'`
+`GOTOOLCHAIN=go1.27.5 go test ./engine/paint -run '^$' -bench 'Benchmark(PageRectangles|GlyphPath|FullPage)$'`
 
 `GOTOOLCHAIN=go1.27.5 go test ./engine/paint -run '^$' -fuzz FuzzSmallPaths -fuzztime=10s`
 

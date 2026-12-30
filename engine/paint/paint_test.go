@@ -5,6 +5,7 @@ import (
 	"errors"
 	"image/color"
 	"math"
+	"math/rand"
 	"strings"
 	"testing"
 )
@@ -94,15 +95,15 @@ func TestStarRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		rule FillRule
-		want uint8
-	}{{NonZero, 255}, {EvenOdd, 0}} {
+		rule     FillRule
+		min, max uint8
+	}{{NonZero, 255, 255}, {EvenOdd, 0, 16}} {
 		s := surface(t, 10, 10)
 		if err := s.Fill(context.Background(), p, color.NRGBA{255, 0, 0, 255}, tc.rule, Identity); err != nil {
 			t.Fatal(err)
 		}
-		if got := pixel(s, 5, 5).A; got != tc.want {
-			t.Fatalf("rule %v center alpha = %d, want %d", tc.rule, got, tc.want)
+		if got := pixel(s, 5, 5).A; got < tc.min || got > tc.max {
+			t.Fatalf("rule %v center alpha = %d, want [%d,%d]", tc.rule, got, tc.min, tc.max)
 		}
 	}
 }
@@ -171,6 +172,208 @@ func TestFractionalClipCoverage(t *testing.T) {
 	}
 	if got := pixel(s, 0, 0); got != (color.RGBA{128, 0, 0, 128}) {
 		t.Fatal(got)
+	}
+}
+
+func TestExactRectangleCoverage(t *testing.T) {
+	s := surface(t, 1, 1)
+	if err := s.Fill(context.Background(), rectangle(t, 0.1, 0.2, 0.9, 0.8), color.NRGBA{R: 255, A: 255}, NonZero, Identity); err != nil {
+		t.Fatal(err)
+	}
+	if got := pixel(s, 0, 0).A; got != 122 {
+		t.Fatalf("rectangle alpha = %d, want 122", got)
+	}
+}
+
+func TestFractionalSharedEdges(t *testing.T) {
+	s := surface(t, 3, 1)
+	for _, p := range []*Path{rectangle(t, 0, 0, 1.375, 1), rectangle(t, 1.375, 0, 3, 1)} {
+		if err := s.Fill(context.Background(), p, color.NRGBA{R: 255, A: 255}, NonZero, Identity); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := pixel(s, 1, 0).A; got != 255 {
+		t.Fatalf("rectangle seam alpha = %d", got)
+	}
+	triangle := func(coords [3]point) *Path {
+		p := NewPath(3)
+		for i, v := range coords {
+			var err error
+			if i == 0 {
+				err = p.MoveTo(v.x, v.y)
+			} else {
+				err = p.LineTo(v.x, v.y)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := p.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	s = surface(t, 3, 3)
+	for _, p := range []*Path{
+		triangle([3]point{{0.25, 0.25}, {2.75, 0.25}, {0.25, 2.75}}),
+		triangle([3]point{{2.75, 0.25}, {2.75, 2.75}, {0.25, 2.75}}),
+	} {
+		if err := s.Fill(context.Background(), p, color.NRGBA{R: 255, A: 255}, NonZero, Identity); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := pixel(s, 1, 1).A; got != 255 {
+		t.Fatalf("triangle seam alpha = %d", got)
+	}
+}
+
+func TestGlyphCoverageLevels(t *testing.T) {
+	p := NewPath(5)
+	for _, err := range []error{p.MoveTo(1, 30), p.CubicTo(-2, -5, 35, -3, 31, 30), p.LineTo(1, 30), p.Close()} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := surface(t, 32, 32)
+	if err := s.Fill(context.Background(), p, color.NRGBA{A: 255}, NonZero, Identity); err != nil {
+		t.Fatal(err)
+	}
+	levels := make(map[uint8]bool)
+	for i := 3; i < len(s.Pixels()); i += 4 {
+		a := s.Pixels()[i]
+		if a > 0 && a < 255 {
+			levels[a] = true
+		}
+	}
+	if len(levels) <= 16 {
+		t.Fatalf("only %d partial coverage levels", len(levels))
+	}
+}
+
+func TestNestedRectanglesHaveNoMasks(t *testing.T) {
+	s, err := NewSurface(10, 10, Limits{MaxClipDepth: 100, MaxMaskBytes: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 100; i++ {
+		if err := s.PushClipRect(context.Background(), 0.1, 0.1, 9.9, 9.9); err != nil {
+			t.Fatalf("push %d: %v", i, err)
+		}
+	}
+	if s.maskBytes != 0 {
+		t.Fatalf("rectangle clips allocated %d mask bytes", s.maskBytes)
+	}
+	if err := s.PopClip(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PushClipPath(context.Background(), rectangle(t, 1, 1, 3, 3), NonZero, Identity); !errors.Is(err, ErrLimit) {
+		t.Fatalf("path clip with one mask byte allowed: %v", err)
+	}
+}
+
+func TestPathMaskWithinFractionalRect(t *testing.T) {
+	s, err := NewSurface(100, 100, Limits{MaxMaskBytes: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PushClipRect(context.Background(), 0, 0, 0.5, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PushClipPath(context.Background(), rectangle(t, 0, 0, 100, 100), NonZero, Identity); err != nil {
+		t.Fatal(err)
+	}
+	if s.maskBytes != 1 {
+		t.Fatalf("mask bytes = %d, want 1", s.maskBytes)
+	}
+	if err := s.Fill(context.Background(), rectangle(t, 0, 0, 100, 100), color.NRGBA{R: 255, A: 255}, NonZero, Identity); err != nil {
+		t.Fatal(err)
+	}
+	if got := pixel(s, 0, 0).A; got != 128 {
+		t.Fatalf("fractional rectangle counted twice: alpha = %d", got)
+	}
+	if err := s.PopClip(); err != nil {
+		t.Fatal(err)
+	}
+	if s.maskBytes != 0 {
+		t.Fatalf("mask bytes after pop = %d", s.maskBytes)
+	}
+}
+
+func TestFillWorkRestrictedByClip(t *testing.T) {
+	s, err := NewSurface(1000, 1000, Limits{MaxWork: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PushClipRect(context.Background(), 0, 0, 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Fill(context.Background(), rectangle(t, 0, 0, 1000, 1000), color.NRGBA{A: 255}, NonZero, Identity); err != nil {
+		t.Fatal(err)
+	}
+	if spent := int64(1000) - s.RemainingWork(); spent > 100 {
+		t.Fatalf("clipped fill work = %d", spent)
+	}
+}
+
+func TestPageWork(t *testing.T) {
+	glyphs, rects := pageScene(t)
+	s := surface(t, 1280, 800)
+	if err := paintPage(s, glyphs, rects); err != nil {
+		t.Fatal(err)
+	}
+	if spent := 500_000_000 - s.RemainingWork(); spent >= 50_000_000 {
+		t.Fatalf("page work = %d, want under 50 million", spent)
+	} else {
+		t.Logf("page work = %d", spent)
+	}
+}
+
+func TestCoverageAgainstSlowReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(42))
+	for trial := 0; trial < 12; trial++ {
+		p := NewPath(8)
+		for i := 0; i < 5; i++ {
+			x, y := rng.Float64()*8, rng.Float64()*8
+			var err error
+			if i == 0 {
+				err = p.MoveTo(x, y)
+			} else {
+				err = p.LineTo(x, y)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := p.Close(); err != nil {
+			t.Fatal(err)
+		}
+		rule := FillRule(trial % 2)
+		s := surface(t, 8, 8)
+		if err := s.Fill(context.Background(), p, color.NRGBA{A: 255}, rule, Identity); err != nil {
+			t.Fatal(err)
+		}
+		refSurface := surface(t, 8, 8)
+		edges, err := refSurface.flatten(context.Background(), p, Identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for y := 0; y < 8; y++ {
+			for x := 0; x < 8; x++ {
+				covered := 0
+				for sy := 0; sy < 64; sy++ {
+					for sx := 0; sx < 64; sx++ {
+						if inside(float64(x)+(float64(sx)+0.5)/64, float64(y)+(float64(sy)+0.5)/64, edges, rule) {
+							covered++
+						}
+					}
+				}
+				want := uint8((covered*255 + 2048) / 4096)
+				got := pixel(s, x, y).A
+				if delta := math.Abs(float64(got) - float64(want)); delta > 8 {
+					t.Fatalf("trial %d (%d,%d): got %d, reference %d", trial, x, y, got, want)
+				}
+			}
+		}
 	}
 }
 
@@ -318,6 +521,75 @@ func BenchmarkGlyphPath(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		s := surface(b, 160, 180)
 		if err := s.Fill(context.Background(), p, color.NRGBA{0, 0, 0, 255}, NonZero, Identity); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func pageScene(t testing.TB) ([]*Path, []*Path) {
+	t.Helper()
+	glyphs := make([]*Path, 3000)
+	for i := range glyphs {
+		cx := float64(8 + (i%100)*12)
+		cy := float64(12 + (i/100)*24)
+		p := NewPath(64)
+		for ring := 0; ring < 2; ring++ {
+			for j := 0; j < 30; j++ {
+				angle := float64(j) * 2 * math.Pi / 30
+				radius := 4.0
+				if ring == 1 {
+					radius = 2
+					angle = -angle
+				}
+				x, y := cx+radius*math.Cos(angle), cy+radius*math.Sin(angle)
+				var err error
+				if j == 0 {
+					err = p.MoveTo(x, y)
+				} else {
+					err = p.LineTo(x, y)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := p.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		glyphs[i] = p
+	}
+	rects := make([]*Path, 200)
+	for i := range rects {
+		y := float64(i * 4)
+		rects[i] = rectangle(t, 0, y, 1280, y+2)
+	}
+	return glyphs, rects
+}
+
+func paintPage(s *Surface, glyphs, rects []*Path) error {
+	ctx := context.Background()
+	for _, p := range rects {
+		if err := s.Fill(ctx, p, color.NRGBA{R: 32, G: 32, B: 32, A: 255}, NonZero, Identity); err != nil {
+			return err
+		}
+	}
+	for _, p := range glyphs {
+		if err := s.Fill(ctx, p, color.NRGBA{R: 240, G: 240, B: 240, A: 255}, NonZero, Identity); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func BenchmarkFullPage(b *testing.B) {
+	glyphs, rects := pageScene(b)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		s, err := NewSurface(1280, 800, Limits{MaxWork: 2_000_000_000})
+		if err != nil {
+			b.Fatal(err)
+		}
+		if err := paintPage(s, glyphs, rects); err != nil {
 			b.Fatal(err)
 		}
 	}
