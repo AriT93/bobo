@@ -17,13 +17,14 @@ type svgStyle struct {
 	fill, stroke                     Paint
 	fillText, strokeText, colorText  string
 	fillOpacity, strokeOpacity       float64
+	opacity                          float64
 	strokeStyle                      paint.StrokeStyle
 	rule                             paint.FillRule
 	visible, displayNone, nonScaling bool
 }
 
 func defaultStyle() svgStyle {
-	return svgStyle{fillText: "black", strokeText: "none", colorText: "black", fillOpacity: 1, strokeOpacity: 1, strokeStyle: paint.StrokeStyle{Width: 1, MiterLimit: 4}, visible: true}
+	return svgStyle{fillText: "black", strokeText: "none", colorText: "black", fillOpacity: 1, strokeOpacity: 1, opacity: 1, strokeStyle: paint.StrokeStyle{Width: 1, MiterLimit: 4}, visible: true}
 }
 
 func cssColor(text string) (color.NRGBA, bool) {
@@ -50,7 +51,8 @@ func resolvePaint(text, current string, opacity float64) (Paint, bool) {
 		if i < 0 {
 			return Paint{}, false
 		}
-		if reference := strings.TrimSpace(text[4:i]); !strings.HasPrefix(reference, "#") || len(reference) == 1 {
+		reference := strings.Trim(strings.TrimSpace(text[4:i]), "\"'")
+		if !strings.HasPrefix(reference, "#") || len(reference) == 1 {
 			return Paint{}, false
 		}
 		text = strings.TrimSpace(text[i+1:])
@@ -80,8 +82,8 @@ func resolveStyle(node *dom.Node, parent svgStyle, vp Viewport) svgStyle {
 		}
 	}
 	applyInlineStyle(&s, attribute(node, "style"), vp)
-	s.fill, _ = resolvePaint(s.fillText, s.colorText, s.fillOpacity)
-	s.stroke, _ = resolvePaint(s.strokeText, s.colorText, s.strokeOpacity)
+	s.fill, _ = resolvePaint(s.fillText, s.colorText, s.fillOpacity*s.opacity)
+	s.stroke, _ = resolvePaint(s.strokeText, s.colorText, s.strokeOpacity*s.opacity)
 	return s
 }
 
@@ -125,6 +127,10 @@ func applyStyleProperty(s *svgStyle, name, value string, vp Viewport) {
 	case "stroke-opacity":
 		if n, ok := unitOpacity(value); ok {
 			s.strokeOpacity = n
+		}
+	case "opacity":
+		if n, ok := unitOpacity(value); ok {
+			s.opacity = n
 		}
 	case "fill-rule":
 		if value == "evenodd" {
@@ -226,7 +232,7 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 		if !shape.Visible || shape.Path == nil {
 			continue
 		}
-		pushed, err := pushShapeClips(ctx, surface, shape.Clips)
+		pushed, err := pushShapeClips(ctx, surface, shape.Clips, transform)
 		if err != nil {
 			return err
 		}
@@ -261,7 +267,9 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 				return err
 			}
 			if shape.Stroke.Source != nil {
-				err = surface.FillSource(ctx, outline, *shape.Stroke.Source, paint.NonZero, paint.Identity)
+				source := *shape.Stroke.Source
+				source.Transform = Mul(tr, source.Transform)
+				err = surface.FillSource(ctx, outline, source, paint.NonZero, paint.Identity)
 			} else {
 				err = surface.Fill(ctx, outline, shape.Stroke.Color, paint.NonZero, paint.Identity)
 			}
@@ -275,36 +283,42 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 	return nil
 }
 
-func pushShapeClips(ctx context.Context, surface *paint.Surface, clips []ClipPath) (int, error) {
+func pushShapeClips(ctx context.Context, surface *paint.Surface, clips []ClipPath, draw paint.Affine) (int, error) {
 	pushed := 0
-	var push func(ClipPath) error
-	push = func(clip ClipPath) error {
-		path, err := mergeClipShapes(clip.Shapes, 0)
-		if err != nil {
-			return err
-		}
-		rule := paint.NonZero
-		if len(clip.Shapes) > 0 {
-			rule = clip.Shapes[0].Rule
-		}
-		if err = surface.PushClipPath(ctx, path, rule, paint.Identity); err != nil {
+	var push func(ClipPath, paint.Affine) error
+	push = func(clip ClipPath, parent paint.Affine) error {
+		base := Mul(parent, clip.Transform)
+		if err := surface.PushClip(ctx, clipPaintShapes(clip, parent)); err != nil {
 			return err
 		}
 		pushed++
 		for _, nested := range clip.Nested {
-			if err := push(nested); err != nil {
+			if err := push(nested, base); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
 	for _, clip := range clips {
-		if err := push(clip); err != nil {
+		if err := push(clip, draw); err != nil {
 			popShapeClips(surface, pushed)
 			return 0, err
 		}
 	}
 	return pushed, nil
+}
+
+func clipPaintShapes(clip ClipPath, parent paint.Affine) []paint.ClipPathShape {
+	base := Mul(parent, clip.Transform)
+	out := make([]paint.ClipPathShape, 0, len(clip.Shapes))
+	for _, s := range clip.Shapes {
+		p := paint.ClipPathShape{Path: s.Path, Rule: s.Rule, Transform: Mul(base, s.Transform)}
+		for _, nested := range s.Nested {
+			p.Nested = append(p.Nested, clipPaintShapes(nested, base))
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 func popShapeClips(surface *paint.Surface, count int) {
