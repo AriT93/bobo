@@ -418,7 +418,13 @@ func (p *parser) addElement() {
 		n.SetContents(doc.TemplateContentsOwner().CreateDocumentFragment())
 		if p.declarative && !(p.fragment && len(p.oe) == 1) {
 			mode, _ := n.GetAttribute("shadowrootmode")
-			if root, err := p.adjustedCurrentNode().AttachShadow(lower(mode)); err == nil {
+			host := p.adjustedCurrentNode()
+			if root, err := host.AttachShadow(lower(mode)); err == nil {
+				if n.HasAttribute("shadowrootcustomelementregistry") {
+					root.CustomRegistry = dom.NullRegistry
+				} else if host.CustomRegistry != nil {
+					root.CustomRegistry = host.CustomRegistry
+				}
 				root.InternalsAvailable = true
 				root.Clonable = n.HasAttribute("shadowrootclonable")
 				root.Serializable = n.HasAttribute("shadowrootserializable")

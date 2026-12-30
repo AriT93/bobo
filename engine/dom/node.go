@@ -158,6 +158,9 @@ type Node struct {
 	Slotted     weak.Pointer[Node]
 	// FormOwner is the form that the parser found for a control.
 	FormOwner weak.Pointer[Node]
+	// CustomRegistry is the registry assigned by the DOM and HTML algorithms.
+	// Nil uses the document default; NullRegistry is an explicit null registry.
+	CustomRegistry any
 }
 
 // HasCustomState reports whether the element has a custom state name.
@@ -556,6 +559,13 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 		}
 	}
 	for _, c := range nodes {
+		if c.Type == ElementNode && c.CustomRegistry == NullRegistry && n.CustomRegistry == nil {
+			if h := n.hooks().RegistryDefault; h != nil {
+				if registry, ok := h(); ok {
+					DefaultNullRegistry(c, registry)
+				}
+			}
+		}
 		c.adopt(n.Document())
 		c.treeVersion++
 		c.Parent = n
@@ -716,7 +726,7 @@ func (n *Node) CloneNode(deep bool) (*Node, error) {
 		return nil, NotSupportedError
 	}
 	clone := func(v, owner *Node) *Node {
-		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, InternalsAvailable: v.InternalsAvailable, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner}
+		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, InternalsAvailable: v.InternalsAvailable, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner, CustomRegistry: v.CustomRegistry}
 	}
 	root := clone(n, n.OwnerDocument)
 	if i := n.Info; i != nil {
@@ -823,6 +833,16 @@ func (n *Node) ReplaceAll(c *Node) error {
 	}
 	n.slotsBefore(added, false)
 	for _, v := range added {
+		if v.Type == ElementNode && v.CustomRegistry == NullRegistry && n.CustomRegistry == nil {
+			if h := n.hooks().RegistryDefault; h != nil {
+				if registry, ok := h(); ok {
+					DefaultNullRegistry(v, registry)
+				}
+			}
+		}
+		if v.Type == ElementNode && v.CustomRegistry == nil && n.CustomRegistry != nil {
+			v.CustomRegistry = n.CustomRegistry
+		}
 		v.adopt(n.Document())
 		v.treeVersion++
 		v.Parent, v.PrevSibling = n, n.LastChild

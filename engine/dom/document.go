@@ -37,6 +37,9 @@ type Info struct {
 // Hooks connect a host to the changes of a document. Nil functions are not
 // called.
 type Hooks struct {
+	// RegistryDefault returns the document's window registry for an inserted
+	// node whose registry is explicitly null. It is only called for those nodes.
+	RegistryDefault func() (any, bool)
 	// TreeChanged runs after a child was inserted or removed, including in a
 	// disconnected subtree. MoveBefore calls it once, after Moved.
 	TreeChanged func(parent, child *Node, added bool)
@@ -70,6 +73,23 @@ type Hooks struct {
 	// SlotsChanged is called when TakeSlotChanges has something to return for
 	// the first time. It must not change the tree.
 	SlotsChanged func()
+}
+
+// RegistrySentinel distinguishes an explicit null custom element registry from
+// a node that uses its document's default registry.
+type RegistrySentinel uint8
+
+// NullRegistry marks a node whose custom element registry is explicitly null.
+const NullRegistry RegistrySentinel = 1
+
+// DefaultNullRegistry replaces an explicit null registry with the given
+// document default. It leaves scoped registries and unassigned nodes alone.
+func DefaultNullRegistry(n *Node, fallback any) bool {
+	if n == nil || n.CustomRegistry != NullRegistry || fallback == nil {
+		return false
+	}
+	n.CustomRegistry = fallback
+	return true
 }
 
 // ChangeKind is what a Change is about.
@@ -207,6 +227,30 @@ func walkShadows(n *Node, f func(n *Node, top bool)) {
 
 // WalkShadows visits the inclusive descendants of n, also in shadow trees.
 func WalkShadows(n *Node, f func(*Node)) { walkShadows(n, func(n *Node, _ bool) { f(n) }) }
+
+// WalkAll visits n, its descendants, shadow trees, and template contents.
+func WalkAll(n *Node, f func(*Node)) {
+	if n == nil {
+		return
+	}
+	stack := []*Node{n}
+	for len(stack) > 0 {
+		last := len(stack) - 1
+		v := stack[last]
+		stack[last] = nil
+		stack = stack[:last]
+		f(v)
+		for child := v.LastChild; child != nil; child = child.PrevSibling {
+			stack = append(stack, child)
+		}
+		if v.Shadow != nil {
+			stack = append(stack, v.Shadow)
+		}
+		if v.Content != nil {
+			stack = append(stack, v.Content)
+		}
+	}
+}
 
 // first returns the first of the nodes in tree order.
 func first(list []*Node) *Node {

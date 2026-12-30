@@ -17,6 +17,7 @@ import (
 // scripts, custom elements, event handler attributes and clicks.
 func (w *Window) hook(d *dom.Document) {
 	d.Info.Hooks = dom.Hooks{
+		RegistryDefault: func() (any, bool) { return w.registry, true },
 		TreeChanged: func(_, child *dom.Node, _ bool) {
 			if !w.formAssociatedCustomElements {
 				return
@@ -58,6 +59,7 @@ func (w *Window) hook(d *dom.Document) {
 		Created:       w.created,
 		ParserElement: w.parserElement,
 		Adopted: func(n *dom.Node, from *dom.Document) {
+			dom.DefaultNullRegistry(n, w.registry)
 			if from == nil || from.Info == nil || from.Info.Host == nil {
 				w.created(n) // by a parser
 				return
@@ -81,6 +83,12 @@ func (w *Window) hook(d *dom.Document) {
 // they must not start loads, run handlers, apply policies, or upgrade elements.
 func (w *Window) hookInert(d *dom.Document) {
 	d.Info.Hooks = dom.Hooks{
+		RegistryDefault: func() (any, bool) {
+			if d.Info.View != nil {
+				return w.registry, true
+			}
+			return nil, false
+		},
 		Watch: func(n *dom.Node) bool {
 			b, ok := n.Wrapper.(based)
 			return ok && b.base().ce != nil && b.base().ce.custom && b.base().ce.def != nil
@@ -119,6 +127,9 @@ func (w *Window) hookInert(d *dom.Document) {
 			}
 		},
 		Adopted: func(n *dom.Node, from *dom.Document) {
+			if d.Info.View != nil {
+				dom.DefaultNullRegistry(n, w.registry)
+			}
 			if from == nil || from.Info == nil || from.Info.Host == nil {
 				return
 			}
