@@ -11,7 +11,7 @@ import (
 )
 
 // completionShells are the values -completion accepts.
-var completionShells = []string{"carapace"}
+var completionShells = []string{"carapace", "zsh", "bash", "fish"}
 
 // flagCompletions lists the fixed values or the carapace macro that completes
 // each flag argument. A flag missing here completes nothing.
@@ -69,4 +69,140 @@ func carapaceSpec(fs *flagpkg.FlagSet) string {
 	})
 	b.WriteString("  positionalany: [\"$files\"]\n")
 	return b.String()
+}
+
+func shellCompletion(fs *flagpkg.FlagSet, shell string) string {
+	switch shell {
+	case "carapace":
+		return carapaceSpec(fs)
+	case "zsh":
+		return zshCompletion(fs)
+	case "bash":
+		return bashCompletion(fs)
+	case "fish":
+		return fishCompletion(fs)
+	default:
+		return ""
+	}
+}
+
+func zshQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
+
+func zshCompletion(fs *flagpkg.FlagSet) string {
+	var b strings.Builder
+	b.WriteString("#compdef bobo\n\nlocal -a _bobo_args\n_bobo_args=(\n")
+	fs.VisitAll(func(f *flagpkg.Flag) {
+		arg := "-" + f.Name
+		if bf, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !bf.IsBoolFlag() {
+			arg += "="
+			if values := flagCompletions[f.Name]; len(values) > 0 {
+				fixed := make([]string, 0, len(values))
+				for _, v := range values {
+					if !strings.HasPrefix(v, "$") {
+						fixed = append(fixed, v)
+					}
+				}
+				if len(fixed) > 0 {
+					arg += "(" + strings.Join(fixed, " ") + ")"
+				}
+				if slices.Contains(values, "$files") {
+					arg += "*:file:_files"
+				}
+				if slices.Contains(values, "$directories") {
+					arg += "*:directory:_directories"
+				}
+			}
+		}
+		fmt.Fprintf(&b, "  %s[%s]\n", arg, zshQuote(f.Usage))
+	})
+	b.WriteString(")\n_arguments -s -S $_bobo_args '*:file:_files'\n")
+	return b.String()
+}
+
+func bashQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
+
+func bashCompletion(fs *flagpkg.FlagSet) string {
+	var b strings.Builder
+	b.WriteString("# bash completion for bobo\n_bobo() {\n  local cur prev i\n  cur=${COMP_WORDS[COMP_CWORD]}\n  prev=\n  if (( COMP_CWORD > 0 )); then prev=${COMP_WORDS[COMP_CWORD-1]}; fi\n  if [[ $prev == *=* ]]; then prev=${prev%%=*}; fi\n  case $prev in\n")
+	fs.VisitAll(func(f *flagpkg.Flag) {
+		vals := flagCompletions[f.Name]
+		if len(vals) == 0 {
+			return
+		}
+		fixed := make([]string, 0, len(vals))
+		for _, v := range vals {
+			if !strings.HasPrefix(v, "$") {
+				fixed = append(fixed, v)
+			}
+		}
+		fmt.Fprintf(&b, "    -%s)\n      COMPREPLY=()\n", f.Name)
+		if len(fixed) > 0 {
+			fmt.Fprintf(&b, "      COMPREPLY+=( $(compgen -W %s -- \"$cur\") )\n", bashQuote(strings.Join(fixed, " ")))
+		}
+		if slices.Contains(vals, "$files") {
+			b.WriteString("      COMPREPLY+=( $(compgen -f -- \"$cur\") )\n")
+		}
+		if slices.Contains(vals, "$directories") {
+			b.WriteString("      COMPREPLY+=( $(compgen -d -- \"$cur\") )\n")
+		}
+		b.WriteString("      ;;\n")
+	})
+	b.WriteString("  esac\n  if [[ $cur == -* ]]; then\n    local opts=\"")
+	fs.VisitAll(func(f *flagpkg.Flag) { b.WriteString("-" + f.Name + " ") })
+	b.WriteString("\"\n  fi\n  if [[ $cur == *=* ]]; then\n    prev=${cur%%=*}\n    case $prev in\n")
+	fs.VisitAll(func(f *flagpkg.Flag) {
+		vals := flagCompletions[f.Name]
+		if len(vals) == 0 {
+			return
+		}
+		fixed := make([]string, 0, len(vals))
+		for _, v := range vals {
+			if !strings.HasPrefix(v, "$") {
+				fixed = append(fixed, v)
+			}
+		}
+		fmt.Fprintf(&b, "      -%s)\n        COMPREPLY=()\n", f.Name)
+		if len(fixed) > 0 {
+			fmt.Fprintf(&b, "        COMPREPLY+=( $(compgen -W %s -- \"${cur#*=}\") )\n", bashQuote(strings.Join(fixed, " ")))
+		}
+		if slices.Contains(vals, "$files") {
+			b.WriteString("        COMPREPLY+=( $(compgen -f -- \"${cur#*=}\") )\n")
+		}
+		if slices.Contains(vals, "$directories") {
+			b.WriteString("        COMPREPLY+=( $(compgen -d -- \"${cur#*=}\") )\n")
+		}
+		b.WriteString("        ;;\n")
+	})
+	b.WriteString("    esac\n  elif [[ $cur == -* ]]; then\n    COMPREPLY=( $(compgen -W \"$opts\" -- \"$cur\") )\n  else\n    COMPREPLY=( $(compgen -f -- \"$cur\") )\n  fi\n}\ncomplete -F _bobo bobo\n")
+	return b.String()
+}
+
+func fishCompletion(fs *flagpkg.FlagSet) string {
+	var b strings.Builder
+	fs.VisitAll(func(f *flagpkg.Flag) {
+		fmt.Fprintf(&b, "complete -c bobo -o %s -d %s", f.Name, fishQuote(f.Usage))
+		if bf, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !bf.IsBoolFlag() {
+			values := flagCompletions[f.Name]
+			for _, v := range values {
+				if !strings.HasPrefix(v, "$") {
+					fmt.Fprintf(&b, " -a %s", fishQuote(v))
+				}
+			}
+			if slices.Contains(values, "$files") {
+				b.WriteString(" -r -F")
+			}
+			if slices.Contains(values, "$directories") {
+				b.WriteString(" -r -a '(__fish_complete_directories)' ")
+			}
+			if len(values) == 0 {
+				b.WriteString(" -r")
+			}
+		}
+		b.WriteByte('\n')
+	})
+	return b.String()
+}
+
+func fishQuote(s string) string {
+	return "'" + strings.ReplaceAll(strings.ReplaceAll(s, "\\", "\\\\"), "'", "\\'") + "'"
 }

@@ -241,16 +241,18 @@ directly.
 @cindex shell completion
 @cindex carapace
 
-bobo prints a carapace completion spec with @option{-completion carapace}.
-Save it where carapace loads specs, and rerun the command after upgrading so
-new flags complete:
+bobo prints shell completion definitions with @option{-completion SHELL}.
+Supported shells are @code{zsh}, @code{bash}, @code{fish}, and
+@code{carapace}. Add the zsh definition to @file{.zshrc}:
 
 @example
-# macOS
-bobo -completion carapace > ~/Library/Application\ Support/carapace/specs/bobo.yaml
-# Linux
-bobo -completion carapace > "$@{XDG_CONFIG_HOME:-$HOME/.config@}/carapace/specs/bobo.yaml"
+source <(bobo -completion zsh)
 @end example
+
+Packages install bash and fish completion files in the standard system
+completion directories. Bash can also load the generated definition from
+@file{.bashrc} with @code{source <(bobo -completion bash)}. Fish can load it
+with @code{bobo -completion fish | source}.
 
 @node Running as root
 @section Running as root

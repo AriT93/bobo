@@ -163,14 +163,16 @@ a checkout, ‘bobo man/bobo.1’ reads the page directly.
 2.4 Shell completion
 ====================
 
-bobo prints a carapace completion spec with ‘-completion carapace’.
-Save it where carapace loads specs, and rerun the command after
-upgrading so new flags complete:
+bobo prints shell completion definitions with ‘-completion SHELL’.
+Supported shells are ‘zsh’, ‘bash’, ‘fish’, and ‘carapace’.  Add the zsh
+definition to ‘.zshrc’:
 
-     # macOS
-     bobo -completion carapace > ~/Library/Application\ Support/carapace/specs/bobo.yaml
-     # Linux
-     bobo -completion carapace > "${XDG_CONFIG_HOME:-$HOME/.config}/carapace/specs/bobo.yaml"
+     source <(bobo -completion zsh)
+
+   Packages install bash and fish completion files in the standard
+system completion directories.  Bash can also load the generated
+definition from ‘.bashrc’ with ‘source <(bobo -completion bash)’.  Fish
+can load it with ‘bobo -completion fish | source’.
 
 2.5 Running as root
 ===================
@@ -811,7 +813,7 @@ and, with ‘-vault’ or ‘BOBO_OBSIDIAN_VAULT’, creates it under the vault.
 Existing notes are never overwritten.  ‘open = "uri"’ opens the saved
 page note through the configured opener.  ‘open = "cli"’ uses ‘obsidian’
 on PATH, or ‘/Applications/Obsidian.app/Contents/MacOS/obsidian-cli’ on
-macOS. Enable CLI in Obsidian under Settings > General > Advanced and
+macOS.  Enable CLI in Obsidian under Settings > General > Advanced and
 keep the app running.
 
    Visual appends write directly to the vault and work in private
@@ -2210,584 +2212,584 @@ Concept index
 
 * Menu:
 
-* -center:                               Reading width.      (line  395)
-* -controls:                             Forms and controls. (line 1469)
-* -do:                                   Forms and controls. (line 1469)
+* -center:                               Reading width.      (line  397)
+* -controls:                             Forms and controls. (line 1471)
+* -do:                                   Forms and controls. (line 1471)
 * -dump:                                 Command line and agents.
-                                                             (line 1398)
+                                                             (line 1401)
 * -install-info:                         Installing the manuals.
                                                              (line  139)
 * -install-man:                          Installing the manuals.
                                                              (line  134)
-* -keys:                                 Keymaps.            (line 1819)
+* -keys:                                 Keymaps.            (line 1822)
 * -links-only:                           Narrowing and paging output.
-                                                             (line 1443)
+                                                             (line 1445)
 * -login:                                Sessions and visible browsers.
-                                                             (line 1021)
-* -max-age:                              Cache and offline.  (line 1362)
+                                                             (line 1023)
+* -max-age:                              Cache and offline.  (line 1364)
 * -max-chars:                            Narrowing and paging output.
-                                                             (line 1443)
-* -no-cache:                             Cache and offline.  (line 1362)
-* -no-sandbox:                           Running as root.    (line  177)
+                                                             (line 1445)
+* -no-cache:                             Cache and offline.  (line 1364)
+* -no-sandbox:                           Running as root.    (line  179)
 * -offset:                               Narrowing and paging output.
-                                                             (line 1443)
-* -page:                                 Loading and timing. (line  316)
-* -pages:                                PDFs.               (line 1098)
-* -pdf-layout:                           PDFs.               (line 1098)
-* -pick:                                 File search.        (line  282)
-* -print-config:                         Configuration.      (line 1643)
-* -private:                              Private mode.       (line  593)
+                                                             (line 1445)
+* -page:                                 Loading and timing. (line  318)
+* -pages:                                PDFs.               (line 1100)
+* -pdf-layout:                           PDFs.               (line 1100)
+* -pick:                                 File search.        (line  284)
+* -print-config:                         Configuration.      (line 1646)
+* -private:                              Private mode.       (line  595)
 * -select:                               Narrowing and paging output.
-                                                             (line 1443)
+                                                             (line 1445)
 * -serve:                                Batches and the warm daemon.
-                                                             (line 1574)
+                                                             (line 1576)
 * -urls-from:                            Batches and the warm daemon.
-                                                             (line 1574)
+                                                             (line 1576)
 * -wait-for:                             Narrowing and paging output.
-                                                             (line 1443)
-* -width:                                Reading width.      (line  395)
+                                                             (line 1445)
+* -width:                                Reading width.      (line  397)
 * [[site]]:                              Site rules in the configuration.
-                                                             (line 1318)
+                                                             (line 1320)
 * [commands]:                            Configuration tables.
-                                                             (line 1737)
+                                                             (line 1739)
 * [forge]:                               Configuration tables.
-                                                             (line 1752)
+                                                             (line 1754)
 * [general]:                             Configuration tables.
-                                                             (line 1664)
-* 1Password:                             Password managers.  (line  913)
+                                                             (line 1665)
+* 1Password:                             Password managers.  (line  915)
 * agents:                                Command line and agents.
-                                                             (line 1398)
-* AGENTS.md:                             Agent practice.     (line 1624)
-* app links:                             Single sign-on.     (line  966)
-* archive:                               Wayback fallback.   (line 1388)
-* Atom:                                  Feeds.              (line  859)
+                                                             (line 1401)
+* AGENTS.md:                             Agent practice.     (line 1626)
+* app links:                             Single sign-on.     (line  968)
+* archive:                               Wayback fallback.   (line 1390)
+* Atom:                                  Feeds.              (line  861)
 * basic auth:                            HTTP authentication.
-                                                             (line  949)
+                                                             (line  951)
 * batches:                               Batches and the warm daemon.
-                                                             (line 1574)
-* Bitwarden:                             Password managers.  (line  913)
+                                                             (line 1576)
+* Bitwarden:                             Password managers.  (line  915)
 * BOBO_AUTH_USER:                        HTTP authentication.
-                                                             (line  949)
-* bobo-info:                             Emacs integration.  (line 2157)
-* bobo.el:                               Emacs integration.  (line 2157)
-* bookmarks:                             History.            (line  543)
-* bookmarks <1>:                         Bookmarks.          (line  572)
-* browse-url:                            Emacs integration.  (line 2157)
-* cache:                                 Site rules.         (line 1314)
-* capture:                               Export and capture. (line  730)
+                                                             (line  951)
+* bobo-info:                             Emacs integration.  (line 2159)
+* bobo.el:                               Emacs integration.  (line 2159)
+* bookmarks:                             History.            (line  546)
+* bookmarks <1>:                         Bookmarks.          (line  574)
+* browse-url:                            Emacs integration.  (line 2159)
+* cache:                                 Site rules.         (line 1317)
+* capture:                               Export and capture. (line  733)
 * carapace:                              Shell completion.   (line  165)
-* centered text:                         Reading width.      (line  395)
+* centered text:                         Reading width.      (line  397)
 * Chromium:                              Requirements.       (line   59)
 * clipboard:                             Visual mode and copying.
-                                                             (line  666)
-* coding agents:                         Agent practice.     (line 1624)
-* colors:                                Images and colors.  (line  441)
+                                                             (line  668)
+* coding agents:                         Agent practice.     (line 1626)
+* colors:                                Images and colors.  (line  443)
 * command line:                          Command line and agents.
-                                                             (line 1398)
-* config file:                           Configuration.      (line 1643)
-* configuration:                         Configuration.      (line 1643)
+                                                             (line 1401)
+* config file:                           Configuration.      (line 1646)
+* configuration:                         Configuration.      (line 1646)
 * confirmation, local and non-web links: Links and following.
-                                                             (line  493)
+                                                             (line  495)
 * Debian package:                        Packages and building.
                                                              (line   98)
-* definition:                            Go to definition.   (line 1205)
-* diff:                                  Diffs and patches.  (line 1146)
-* disk cache:                            Cache and offline.  (line 1362)
-* documents:                             Documents.          (line 1053)
-* DuckDuckGo:                            Search.             (line  635)
-* dump:                                  Dumping pages.      (line 1402)
-* Emacs:                                 Org export.         (line  734)
-* Emacs <1>:                             Emacs integration.  (line 2157)
+* definition:                            Go to definition.   (line 1207)
+* diff:                                  Diffs and patches.  (line 1148)
+* disk cache:                            Cache and offline.  (line 1364)
+* documents:                             Documents.          (line 1056)
+* DuckDuckGo:                            Search.             (line  637)
+* dump:                                  Dumping pages.      (line 1404)
+* Emacs:                                 Org export.         (line  736)
+* Emacs <1>:                             Emacs integration.  (line 2159)
 * environment variables:                 Environment variables.
-                                                             (line 1774)
-* EPUB:                                  EPUBs.              (line 1118)
-* exit codes:                            Exit codes.         (line 1606)
-* export:                                Export and capture. (line  730)
-* external finder:                       External finder.    (line  299)
-* FastPass:                              Single sign-on.     (line  966)
-* feeds:                                 Feeds.              (line  859)
-* file search:                           File search.        (line  282)
-* following a page:                      Live updates.       (line  432)
+                                                             (line 1776)
+* EPUB:                                  EPUBs.              (line 1120)
+* exit codes:                            Exit codes.         (line 1608)
+* export:                                Export and capture. (line  733)
+* external finder:                       External finder.    (line  301)
+* FastPass:                              Single sign-on.     (line  968)
+* feeds:                                 Feeds.              (line  861)
+* file search:                           File search.        (line  284)
+* following a page:                      Live updates.       (line  434)
 * following links:                       Links and following.
-                                                             (line  467)
-* forge:                                 Source.             (line 1173)
+                                                             (line  469)
+* forge:                                 Source.             (line 1176)
 * Forgejo:                               Pull requests and commits.
-                                                             (line 1274)
-* form controls:                         Page forms.         (line  896)
-* forms:                                 Forms.              (line  892)
-* front matter:                          Markdown and Org.   (line 1057)
-* fuzzy finder:                          The open prompt.    (line  247)
-* fzf:                                   External finder.    (line  299)
-* getting started:                       Getting started.    (line  190)
-* Git:                                   Source.             (line 1173)
-* git URLs:                              Local Git.          (line 1249)
+                                                             (line 1276)
+* form controls:                         Page forms.         (line  898)
+* forms:                                 Forms.              (line  895)
+* front matter:                          Markdown and Org.   (line 1059)
+* fuzzy finder:                          The open prompt.    (line  249)
+* fzf:                                   External finder.    (line  301)
+* getting started:                       Getting started.    (line  192)
+* Git:                                   Source.             (line 1176)
+* git URLs:                              Local Git.          (line 1251)
 * GitHub:                                Pull requests and commits.
-                                                             (line 1274)
+                                                             (line 1276)
 * go install:                            Packages and building.
                                                              (line   98)
-* gopass:                                Password managers.  (line  913)
-* groff:                                 Man pages.          (line 1080)
-* history:                               History.            (line  543)
+* gopass:                                Password managers.  (line  915)
+* groff:                                 Man pages.          (line 1082)
+* history:                               History.            (line  546)
 * history file:                          History and resume position.
-                                                             (line  547)
-* home page:                             History.            (line  543)
-* home::                                 The start page.     (line  580)
+                                                             (line  549)
+* home page:                             History.            (line  546)
+* home::                                 The start page.     (line  582)
 * HTTP authentication:                   HTTP authentication.
-                                                             (line  949)
-* image viewer:                          Images.             (line 1132)
-* images:                                Images and colors.  (line  441)
-* inbox:                                 Org capture.        (line  763)
+                                                             (line  951)
+* image viewer:                          Images.             (line 1134)
+* images:                                Images and colors.  (line  443)
+* inbox:                                 Org capture.        (line  765)
 * Info manual:                           Installing the manuals.
                                                              (line  133)
 * INFOPATH:                              Installing the manuals.
                                                              (line  133)
-* installation:                          Installing.         (line   55)
+* installation:                          Installing.         (line   56)
 * internal URLs:                         Links and following.
-                                                             (line  499)
-* JSON:                                  JSON output.        (line 1509)
-* JSON Feed:                             Feeds.              (line  859)
-* KeePassXC:                             Password managers.  (line  913)
-* key bindings:                          Keymaps.            (line 1819)
+                                                             (line  501)
+* JSON:                                  JSON output.        (line 1511)
+* JSON Feed:                             Feeds.              (line  861)
+* KeePassXC:                             Password managers.  (line  915)
+* key bindings:                          Keymaps.            (line 1822)
 * key help:                              Overview.           (line   49)
-* key index:                             Key index.          (line 1878)
-* keymaps:                               Keymaps.            (line 1819)
-* keywords:                              Search.             (line  647)
-* Kitty graphics:                        Images and colors.  (line  441)
-* language server:                       Go to definition.   (line 1205)
-* lazy loading:                          Loading and timing. (line  316)
+* key index:                             Key index.          (line 1879)
+* keymaps:                               Keymaps.            (line 1822)
+* keywords:                              Search.             (line  649)
+* Kitty graphics:                        Images and colors.  (line  443)
+* language server:                       Go to definition.   (line 1207)
+* lazy loading:                          Loading and timing. (line  318)
 * leader key:                            Overview.           (line   49)
-* leader key <1>:                        Keymaps.            (line 1819)
-* line links:                            Source files.       (line 1177)
+* leader key <1>:                        Keymaps.            (line 1822)
+* line links:                            Source files.       (line 1179)
 * links:                                 Links and following.
-                                                             (line  467)
-* live updates:                          Live updates.       (line  432)
-* local Git:                             Local Git.          (line 1249)
-* login:                                 Forms.              (line  892)
-* LSP:                                   Go to definition.   (line 1205)
+                                                             (line  469)
+* live updates:                          Live updates.       (line  434)
+* local Git:                             Local Git.          (line 1251)
+* login:                                 Forms.              (line  895)
+* LSP:                                   Go to definition.   (line 1207)
 * macOS installer:                       Packages and building.
                                                              (line   98)
 * man page:                              Installing the manuals.
                                                              (line  133)
-* man pages:                             Man pages.          (line 1080)
+* man pages:                             Man pages.          (line 1082)
 * man:bobo:                              Installing the manuals.
                                                              (line  158)
 * mandoc:                                Requirements.       (line   59)
-* mandoc <1>:                            Man pages.          (line 1080)
+* mandoc <1>:                            Man pages.          (line 1082)
 * MANPATH:                               Installing the manuals.
                                                              (line  133)
-* Markdown:                              Markdown and Org.   (line 1057)
+* Markdown:                              Markdown and Org.   (line 1059)
 * migrating keys:                        Migrating from the old keys.
-                                                             (line 1867)
+                                                             (line 1869)
 * multi-page articles:                   Multi-page articles.
-                                                             (line  423)
+                                                             (line  425)
 * non-web links:                         Links and following.
-                                                             (line  493)
+                                                             (line  495)
 * Notion:                                Obsidian and Notion.
-                                                             (line  795)
+                                                             (line  797)
 * Notion confirmation:                   Obsidian and Notion.
-                                                             (line  828)
+                                                             (line  830)
 * Obsidian:                              Obsidian and Notion.
-                                                             (line  795)
-* offline:                               Site rules.         (line 1314)
-* offline mode:                          Cache and offline.  (line 1362)
-* Okta:                                  Single sign-on.     (line  966)
+                                                             (line  797)
+* offline:                               Site rules.         (line 1317)
+* offline mode:                          Cache and offline.  (line 1364)
+* Okta:                                  Single sign-on.     (line  968)
 * old keys:                              Migrating from the old keys.
-                                                             (line 1867)
+                                                             (line 1869)
 * open prompt:                           Opening pages and files.
-                                                             (line  243)
-* open prompt <1>:                       The open prompt.    (line  247)
+                                                             (line  246)
+* open prompt <1>:                       The open prompt.    (line  249)
 * opening pages:                         Opening pages and files.
-                                                             (line  243)
-* OPML:                                  Feeds.              (line  859)
-* Org export:                            Org export.         (line  734)
-* Org files:                             Markdown and Org.   (line 1057)
-* Org inbox:                             Org capture.        (line  763)
-* org-protocol:                          Org capture.        (line  763)
-* org-roam:                              Org export.         (line  734)
-* OSC 52:                                Images and colors.  (line  441)
-* output formats:                        Dumping pages.      (line 1402)
+                                                             (line  246)
+* OPML:                                  Feeds.              (line  861)
+* Org export:                            Org export.         (line  736)
+* Org files:                             Markdown and Org.   (line 1059)
+* Org inbox:                             Org capture.        (line  765)
+* org-protocol:                          Org capture.        (line  765)
+* org-roam:                              Org export.         (line  736)
+* OSC 52:                                Images and colors.  (line  443)
+* output formats:                        Dumping pages.      (line 1404)
 * overview:                              Overview.           (line   11)
-* page forms:                            Page forms.         (line  896)
-* page information:                      Page information.   (line  413)
+* page forms:                            Page forms.         (line  898)
+* page information:                      Page information.   (line  415)
 * page view:                             Reading and navigation.
-                                                             (line  335)
+                                                             (line  338)
 * page view <1>:                         Reader and page view.
-                                                             (line  377)
+                                                             (line  379)
 * pagination:                            Multi-page articles.
-                                                             (line  423)
-* pass:                                  Password managers.  (line  913)
-* password manager:                      Password managers.  (line  913)
-* patch:                                 Diffs and patches.  (line 1146)
-* path completion:                       Path completion.    (line  272)
-* PDF:                                   PDFs.               (line 1098)
+                                                             (line  425)
+* pass:                                  Password managers.  (line  915)
+* password manager:                      Password managers.  (line  915)
+* patch:                                 Diffs and patches.  (line 1148)
+* path completion:                       Path completion.    (line  274)
+* PDF:                                   PDFs.               (line 1100)
 * pipe:                                  Visual mode and copying.
-                                                             (line  720)
+                                                             (line  722)
 * Poppler:                               Requirements.       (line   59)
-* Poppler <1>:                           PDFs.               (line 1098)
-* popups:                                Single sign-on.     (line  966)
-* private mode:                          History.            (line  543)
-* private mode <1>:                      Private mode.       (line  593)
-* private mode, finder:                  The open prompt.    (line  266)
+* Poppler <1>:                           PDFs.               (line 1100)
+* popups:                                Single sign-on.     (line  968)
+* private mode:                          History.            (line  546)
+* private mode <1>:                      Private mode.       (line  595)
+* private mode, finder:                  The open prompt.    (line  268)
 * profile:                               Sessions and visible browsers.
-                                                             (line 1021)
+                                                             (line 1023)
 * pull requests:                         Pull requests and commits.
-                                                             (line 1274)
-* quick start:                           Getting started.    (line  190)
+                                                             (line 1276)
+* quick start:                           Getting started.    (line  192)
 * range-diff:                            Pull requests and commits.
-                                                             (line 1274)
+                                                             (line 1276)
 * read later:                            Tour and read later.
-                                                             (line  606)
+                                                             (line  608)
 * Readability:                           Reader and page view.
-                                                             (line  377)
+                                                             (line  379)
 * reader mode:                           Overview.           (line   11)
 * reader view:                           Reading and navigation.
-                                                             (line  335)
+                                                             (line  338)
 * reader view <1>:                       Reader and page view.
-                                                             (line  377)
+                                                             (line  379)
 * reading position:                      History and resume position.
-                                                             (line  547)
+                                                             (line  549)
 * requirements:                          Requirements.       (line   59)
-* resume:                                Tabs.               (line  531)
+* resume:                                Tabs.               (line  533)
 * review:                                Pull requests and commits.
-                                                             (line 1274)
-* root:                                  Running as root.    (line  177)
+                                                             (line 1276)
+* root:                                  Running as root.    (line  179)
 * RPM package:                           Packages and building.
                                                              (line   98)
-* RSS:                                   Feeds.              (line  859)
-* sandbox:                               Running as root.    (line  177)
-* save source:                           Org export.         (line  757)
+* RSS:                                   Feeds.              (line  861)
+* sandbox:                               Running as root.    (line  179)
+* save source:                           Org export.         (line  759)
 * scrolling:                             Moving through a page.
-                                                             (line  339)
-* search:                                Search.             (line  635)
-* search keywords:                       Search.             (line  635)
+                                                             (line  341)
+* search:                                Search.             (line  637)
+* search keywords:                       Search.             (line  637)
 * served source:                         Serving and saving source.
-                                                             (line 1300)
+                                                             (line 1302)
 * session:                               Sessions and visible browsers.
-                                                             (line 1021)
-* settle:                                Loading and timing. (line  316)
+                                                             (line 1023)
+* settle:                                Loading and timing. (line  318)
 * shell completion:                      Shell completion.   (line  165)
-* sign-in:                               Forms.              (line  892)
-* single sign-on:                        Single sign-on.     (line  966)
-* site rules:                            Site rules.         (line 1314)
+* sign-in:                               Forms.              (line  895)
+* single sign-on:                        Single sign-on.     (line  968)
+* site rules:                            Site rules.         (line 1317)
 * site rules <1>:                        Site rules in the configuration.
-                                                             (line 1318)
-* source code:                           Source.             (line 1173)
-* source files:                          Source files.       (line 1177)
-* split view:                            Diffs and patches.  (line 1146)
-* SSO:                                   Single sign-on.     (line  966)
-* start page:                            The start page.     (line  580)
-* syntax highlighting:                   Source files.       (line 1177)
-* tab completion:                        Path completion.    (line  272)
-* tabs:                                  Tabs.               (line  507)
+                                                             (line 1320)
+* source code:                           Source.             (line 1176)
+* source files:                          Source files.       (line 1179)
+* split view:                            Diffs and patches.  (line 1148)
+* SSO:                                   Single sign-on.     (line  968)
+* start page:                            The start page.     (line  582)
+* syntax highlighting:                   Source files.       (line 1179)
+* tab completion:                        Path completion.    (line  274)
+* tabs:                                  Tabs.               (line  509)
 * terminal browser:                      Overview.           (line   11)
-* terminal restart:                      Tabs.               (line  531)
-* timeout:                               Loading and timing. (line  316)
-* tmux:                                  Images and colors.  (line  441)
+* terminal restart:                      Tabs.               (line  533)
+* timeout:                               Loading and timing. (line  318)
+* tmux:                                  Images and colors.  (line  443)
 * tour:                                  Tour and read later.
-                                                             (line  606)
+                                                             (line  608)
 * user commands:                         Visual mode and copying.
-                                                             (line  720)
+                                                             (line  722)
 * user commands <1>:                     Configuration tables.
-                                                             (line 1737)
+                                                             (line 1739)
 * view-source:                           Serving and saving source.
-                                                             (line 1300)
+                                                             (line 1302)
 * visible browser:                       Sessions and visible browsers.
-                                                             (line 1021)
+                                                             (line 1023)
 * visual mode:                           Visual mode and copying.
-                                                             (line  666)
+                                                             (line  668)
 * visual selection:                      Visual mode and copying.
-                                                             (line  666)
+                                                             (line  668)
 * warm daemon:                           Batches and the warm daemon.
-                                                             (line 1574)
-* Wayback Machine:                       Site rules.         (line 1314)
-* Wayback Machine <1>:                   Wayback fallback.   (line 1388)
-* width:                                 Reading width.      (line  395)
+                                                             (line 1576)
+* Wayback Machine:                       Site rules.         (line 1317)
+* Wayback Machine <1>:                   Wayback fallback.   (line 1390)
+* width:                                 Reading width.      (line  397)
 * yank:                                  Visual mode and copying.
-                                                             (line  666)
+                                                             (line  668)
 
 * Menu:
 
-* -:                                     Reading width.      (line  395)
-* - <1>:                                 Key index.          (line 1945)
+* -:                                     Reading width.      (line  397)
+* - <1>:                                 Key index.          (line 1947)
 * , ,, :, [PR] , ,, [PR] :, [diff] , ,, [diff] :, [feed reader] , ,, [feed reader] :, [help] , ,, [help] :, [page info] , ,, [page info] :, [visual] , ,, [visual] :: Key index.
-                                                             (line 1881)
-* , ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?: Key index.
-                                                             (line 1887)
-* , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space: Key index.
-                                                             (line 1949)
-* , a b:                                 Sessions and visible browsers.
-                                                             (line 1021)
-* , a b <1>:                             Key index.          (line 2085)
-* , a p:                                 Password managers.  (line  913)
-* , a p <1>:                             Key index.          (line 2087)
-* , e d:                                 Obsidian and Notion.
-                                                             (line  795)
-* , e i:                                 Obsidian and Notion.
-                                                             (line  795)
-* , e n:                                 Visual mode and copying.
-                                                             (line  713)
-* , e n <1>:                             Obsidian and Notion.
-                                                             (line  795)
-* , e n <2>:                             Key index.          (line 2095)
-* , e o:                                 Obsidian and Notion.
-                                                             (line  795)
-* , e o <1>:                             Key index.          (line 2093)
-* , g d:                                 Local Git.          (line 1249)
-* , g d <1>:                             Key index.          (line 2109)
-* , g l:                                 Local Git.          (line 1249)
-* , g l <1>:                             Key index.          (line 2111)
-* , o c:                                 Visual mode and copying.
-                                                             (line  709)
-* , o c <1>:                             Org capture.        (line  763)
-* , o c, [visual] , o c:                 Key index.          (line 2123)
-* , o e:                                 Org export.         (line  734)
-* , o e <1>:                             Key index.          (line 2121)
-* , o i:                                 Visual mode and copying.
-                                                             (line  711)
-* , o i <1>:                             Org capture.        (line  763)
-* , o o:                                 Org export.         (line  734)
-* , o o <1>:                             Key index.          (line 2119)
-* , p a:                                 Wayback fallback.   (line 1388)
-* , p a <1>:                             Key index.          (line 2097)
-* , p c:                                 Key index.          (line 2099)
-* , p s:                                 Org export.         (line  757)
-* , p s <1>:                             Serving and saving source.
-                                                             (line 1300)
-* , p s <2>:                             Key index.          (line 2103)
-* , p t:                                 Live updates.       (line  432)
-* , p t <1>:                             Key index.          (line 1961)
-* , p u:                                 Serving and saving source.
-                                                             (line 1300)
-* , p u <1>:                             Key index.          (line 1947)
-* ! 1:                                   Visual mode and copying.
-                                                             (line  720)
-* ! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9: Key index.
-                                                             (line 2073)
-* ?:                                     Getting started.    (line  227)
-* .:                                     Tour and read later.
-                                                             (line  606)
-* . <1>:                                 Key index.          (line 2129)
-* [:                                     Links and following.
-                                                             (line  480)
-* [ [:                                   Multi-page articles.
-                                                             (line  423)
-* [ [ <1>:                               Diffs and patches.  (line 1168)
-* [ [ <2>:                               Key index.          (line 2027)
-* [, [diff] [, shift+tab:                Key index.          (line 1921)
-* [diff] [ [:                            Key index.          (line 1899)
-* [diff] ] ]:                            Key index.          (line 1895)
-* [diff] ], ], tab:                      Key index.          (line 1919)
-* [diff] {:                              Key index.          (line 1901)
-* [diff] }:                              Key index.          (line 1897)
-* [diff] F:                              Key index.          (line 1893)
-* [diff] s:                              Key index.          (line 1903)
-* [diff] W:                              Key index.          (line 1905)
-* [feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j: Key index.
-                                                             (line 1955)
-* [feed reader] enter, [follow prompt] enter, enter: Key index.
-                                                             (line 1915)
-* [feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up: Key index.
-                                                             (line 1957)
-* [feed reader] M:                       Key index.          (line 1927)
-* [feed reader] m:                       Key index.          (line 1931)
-* [feed reader] R:                       Key index.          (line 1929)
-* [feed reader] r:                       Key index.          (line 1933)
-* [follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j: Key index.
-                                                             (line 2007)
-* [follow prompt] esc, [visual] esc:     Key index.          (line 2003)
-* [follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up: Key index.
-                                                             (line 2013)
-* [page info] a:                         Key index.          (line 2055)
-* [page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup: Key index.
-                                                             (line 1951)
-* [page info] enter, [page info] esc, [page info] i, [page info] q: Key index.
-                                                             (line 2047)
-* [page info] g, [page info] home, [visual] g g, g, g g, home: Key index.
-                                                             (line 2037)
-* [page info] s:                         Key index.          (line 2051)
-* [page info] y:                         Key index.          (line 2049)
-* [PR] ctrl+k, [diff] ctrl+k, [feed reader] ctrl+k, [help] ctrl+k, [page info] ctrl+k, [visual] ctrl+k, ctrl+k: Key index.
                                                              (line 1883)
-* [PR] J:                                Key index.          (line 2063)
-* [PR] K:                                Key index.          (line 2067)
-* [PR] p:                                Key index.          (line 2065)
-* [PR] X:                                Key index.          (line 2061)
-* [visual] , e d:                        Key index.          (line 1993)
-* [visual] , e i:                        Key index.          (line 1995)
-* [visual] , e n:                        Key index.          (line 1991)
-* [visual] , o i:                        Key index.          (line 2117)
-* [visual] $, [visual] 0:                Key index.          (line 2015)
-* [visual] b, [visual] e, [visual] w:    Key index.          (line 2005)
-* [visual] g b:                          Key index.          (line 2149)
-* [visual] g d, g d:                     Key index.          (line 2147)
-* [visual] g r, g r:                     Key index.          (line 2151)
-* [visual] h, [visual] left:             Key index.          (line 2009)
-* [visual] l, [visual] right:            Key index.          (line 2011)
-* [visual] M:                            Key index.          (line 1997)
-* [visual] n, n:                         Key index.          (line 2139)
-* [visual] V:                            Key index.          (line 2017)
-* [visual] v:                            Key index.          (line 2019)
-* [visual] Y:                            Key index.          (line 1999)
-* [visual] y:                            Key index.          (line 2001)
-* ]:                                     Links and following.
-                                                             (line  477)
-* ] ]:                                   Multi-page articles.
-                                                             (line  423)
-* ] ] <1>:                               Diffs and patches.  (line 1168)
-* ] ] <2>:                               Key index.          (line 2025)
-* {:                                     Diffs and patches.  (line 1168)
-* }:                                     Diffs and patches.  (line 1168)
-* *:                                     Bookmarks.          (line  572)
-* * <1>:                                 Key index.          (line 2079)
-* /:                                     Getting started.    (line  214)
-* / <1>:                                 Search.             (line  635)
-* /, [visual] /:                         Key index.          (line 2137)
-* \:                                     Reader and page view.
-                                                             (line  388)
-* \ <1>:                                 Serving and saving source.
-                                                             (line 1300)
-* \ <2>:                                 Key index.          (line 1965)
-* +:                                     Reading width.      (line  395)
-* + <1>:                                 Key index.          (line 1967)
-* =:                                     Reading width.      (line  395)
-* = <1>:                                 Key index.          (line 1953)
-* |:                                     Visual mode and copying.
-                                                             (line  720)
-* | <1>:                                 Key index.          (line 2101)
-* $:                                     Visual mode and copying.
-                                                             (line  686)
-* 0:                                     Links and following.
-                                                             (line  471)
-* 0 <1>:                                 Visual mode and copying.
-                                                             (line  686)
-* 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f:       Key index.          (line 1913)
-* a:                                     Feeds.              (line  868)
-* alt+1:                                 Tabs.               (line  515)
-* alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9: Key index.
-                                                             (line 1985)
-* alt+9:                                 Tabs.               (line  515)
-* alt+enter:                             Links and following.
-                                                             (line  491)
-* alt+left:                              Moving through a page.
-                                                             (line  370)
-* alt+right:                             Moving through a page.
-                                                             (line  370)
-* b:                                     Getting started.    (line  209)
-* backspace:                             Moving through a page.
-                                                             (line  370)
-* c:                                     Reading width.      (line  395)
-* c <1>:                                 Key index.          (line 1959)
-* ctrl+d:                                Moving through a page.
-                                                             (line  361)
-* ctrl+d <1>:                            Key index.          (line 1941)
-* ctrl+l:                                The open prompt.    (line  247)
-* ctrl+t:                                Tabs.               (line  507)
-* ctrl+t <1>:                            Key index.          (line 1977)
-* ctrl+u:                                Moving through a page.
-                                                             (line  361)
-* ctrl+u <1>:                            Key index.          (line 1943)
-* d:                                     Tabs.               (line  527)
-* d <1>:                                 Key index.          (line 1973)
-* enter:                                 Links and following.
+* , ?, ?, [PR] , ?, [diff] , ?, [feed reader] , ?, [follow prompt] , ?, [help] , ?, [help] ?, [help] enter, [help] esc, [help] q, [page info] , ?, [visual] , ?: Key index.
+                                                             (line 1889)
+* , [page info] pgdown, [page info] space, ctrl+f, ctrl+v, pgdown, space: Key index.
+                                                             (line 1951)
+* , a b:                                 Sessions and visible browsers.
+                                                             (line 1023)
+* , a b <1>:                             Key index.          (line 2087)
+* , a p:                                 Password managers.  (line  915)
+* , a p <1>:                             Key index.          (line 2089)
+* , e d:                                 Obsidian and Notion.
+                                                             (line  797)
+* , e i:                                 Obsidian and Notion.
+                                                             (line  797)
+* , e n:                                 Visual mode and copying.
+                                                             (line  715)
+* , e n <1>:                             Obsidian and Notion.
+                                                             (line  797)
+* , e n <2>:                             Key index.          (line 2097)
+* , e o:                                 Obsidian and Notion.
+                                                             (line  797)
+* , e o <1>:                             Key index.          (line 2095)
+* , g d:                                 Local Git.          (line 1251)
+* , g d <1>:                             Key index.          (line 2111)
+* , g l:                                 Local Git.          (line 1251)
+* , g l <1>:                             Key index.          (line 2113)
+* , o c:                                 Visual mode and copying.
+                                                             (line  711)
+* , o c <1>:                             Org capture.        (line  765)
+* , o c, [visual] , o c:                 Key index.          (line 2125)
+* , o e:                                 Org export.         (line  736)
+* , o e <1>:                             Key index.          (line 2123)
+* , o i:                                 Visual mode and copying.
+                                                             (line  713)
+* , o i <1>:                             Org capture.        (line  765)
+* , o o:                                 Org export.         (line  736)
+* , o o <1>:                             Key index.          (line 2121)
+* , p a:                                 Wayback fallback.   (line 1390)
+* , p a <1>:                             Key index.          (line 2099)
+* , p c:                                 Key index.          (line 2101)
+* , p s:                                 Org export.         (line  759)
+* , p s <1>:                             Serving and saving source.
+                                                             (line 1302)
+* , p s <2>:                             Key index.          (line 2105)
+* , p t:                                 Live updates.       (line  434)
+* , p t <1>:                             Key index.          (line 1963)
+* , p u:                                 Serving and saving source.
+                                                             (line 1302)
+* , p u <1>:                             Key index.          (line 1949)
+* ! 1:                                   Visual mode and copying.
+                                                             (line  722)
+* ! 1, ! 2, ! 3, ! 4, ! 5, ! 6, ! 7, ! 8, ! 9, [visual] ! 1, [visual] ! 2, [visual] ! 3, [visual] ! 4, [visual] ! 5, [visual] ! 6, [visual] ! 7, [visual] ! 8, [visual] ! 9: Key index.
+                                                             (line 2075)
+* ?:                                     Getting started.    (line  229)
+* .:                                     Tour and read later.
+                                                             (line  608)
+* . <1>:                                 Key index.          (line 2131)
+* [:                                     Links and following.
                                                              (line  482)
-* f:                                     Getting started.    (line  218)
-* f <1>:                                 Links and following.
+* [ [:                                   Multi-page articles.
+                                                             (line  425)
+* [ [ <1>:                               Diffs and patches.  (line 1170)
+* [ [ <2>:                               Key index.          (line 2029)
+* [, [diff] [, shift+tab:                Key index.          (line 1923)
+* [diff] [ [:                            Key index.          (line 1901)
+* [diff] ] ]:                            Key index.          (line 1897)
+* [diff] ], ], tab:                      Key index.          (line 1921)
+* [diff] {:                              Key index.          (line 1903)
+* [diff] }:                              Key index.          (line 1899)
+* [diff] F:                              Key index.          (line 1895)
+* [diff] s:                              Key index.          (line 1905)
+* [diff] W:                              Key index.          (line 1907)
+* [feed reader] down, [feed reader] j, [help] down, [help] j, [page info] down, [page info] j, ctrl+e, ctrl+n, down, j: Key index.
+                                                             (line 1957)
+* [feed reader] enter, [follow prompt] enter, enter: Key index.
+                                                             (line 1917)
+* [feed reader] k, [feed reader] up, [help] k, [help] up, [page info] k, [page info] up, ctrl+p, ctrl+y, k, up: Key index.
+                                                             (line 1959)
+* [feed reader] M:                       Key index.          (line 1929)
+* [feed reader] m:                       Key index.          (line 1933)
+* [feed reader] R:                       Key index.          (line 1931)
+* [feed reader] r:                       Key index.          (line 1935)
+* [follow prompt] down, [follow prompt] tab, [visual] ctrl+d, [visual] ctrl+u, [visual] down, [visual] j: Key index.
+                                                             (line 2009)
+* [follow prompt] esc, [visual] esc:     Key index.          (line 2005)
+* [follow prompt] shift+tab, [follow prompt] up, [visual] k, [visual] up: Key index.
+                                                             (line 2015)
+* [page info] a:                         Key index.          (line 2057)
+* [page info] b, [page info] pgup, alt+v, b, ctrl+b, pgup: Key index.
+                                                             (line 1953)
+* [page info] enter, [page info] esc, [page info] i, [page info] q: Key index.
+                                                             (line 2049)
+* [page info] g, [page info] home, [visual] g g, g, g g, home: Key index.
+                                                             (line 2039)
+* [page info] s:                         Key index.          (line 2053)
+* [page info] y:                         Key index.          (line 2051)
+* [PR] ctrl+k, [diff] ctrl+k, [feed reader] ctrl+k, [help] ctrl+k, [page info] ctrl+k, [visual] ctrl+k, ctrl+k: Key index.
+                                                             (line 1885)
+* [PR] J:                                Key index.          (line 2065)
+* [PR] K:                                Key index.          (line 2069)
+* [PR] p:                                Key index.          (line 2067)
+* [PR] X:                                Key index.          (line 2063)
+* [visual] , e d:                        Key index.          (line 1995)
+* [visual] , e i:                        Key index.          (line 1997)
+* [visual] , e n:                        Key index.          (line 1993)
+* [visual] , o i:                        Key index.          (line 2119)
+* [visual] $, [visual] 0:                Key index.          (line 2017)
+* [visual] b, [visual] e, [visual] w:    Key index.          (line 2007)
+* [visual] g b:                          Key index.          (line 2151)
+* [visual] g d, g d:                     Key index.          (line 2149)
+* [visual] g r, g r:                     Key index.          (line 2153)
+* [visual] h, [visual] left:             Key index.          (line 2011)
+* [visual] l, [visual] right:            Key index.          (line 2013)
+* [visual] M:                            Key index.          (line 1999)
+* [visual] n, n:                         Key index.          (line 2141)
+* [visual] V:                            Key index.          (line 2019)
+* [visual] v:                            Key index.          (line 2021)
+* [visual] Y:                            Key index.          (line 2001)
+* [visual] y:                            Key index.          (line 2003)
+* ]:                                     Links and following.
+                                                             (line  479)
+* ] ]:                                   Multi-page articles.
+                                                             (line  425)
+* ] ] <1>:                               Diffs and patches.  (line 1170)
+* ] ] <2>:                               Key index.          (line 2027)
+* {:                                     Diffs and patches.  (line 1170)
+* }:                                     Diffs and patches.  (line 1170)
+* *:                                     Bookmarks.          (line  574)
+* * <1>:                                 Key index.          (line 2081)
+* /:                                     Getting started.    (line  216)
+* / <1>:                                 Search.             (line  637)
+* /, [visual] /:                         Key index.          (line 2139)
+* \:                                     Reader and page view.
+                                                             (line  390)
+* \ <1>:                                 Serving and saving source.
+                                                             (line 1302)
+* \ <2>:                                 Key index.          (line 1967)
+* +:                                     Reading width.      (line  397)
+* + <1>:                                 Key index.          (line 1969)
+* =:                                     Reading width.      (line  397)
+* = <1>:                                 Key index.          (line 1955)
+* |:                                     Visual mode and copying.
+                                                             (line  722)
+* | <1>:                                 Key index.          (line 2103)
+* $:                                     Visual mode and copying.
+                                                             (line  688)
+* 0:                                     Links and following.
                                                              (line  473)
-* F:                                     Diffs and patches.  (line 1168)
-* g:                                     Getting started.    (line  212)
-* G:                                     Getting started.    (line  212)
-* g b:                                   Visual mode and copying.
-                                                             (line  697)
-* g b <1>:                               Go to definition.   (line 1205)
-* g d:                                   Visual mode and copying.
-                                                             (line  697)
-* g d <1>:                               Go to definition.   (line 1205)
-* g h:                                   The start page.     (line  580)
-* g h <1>:                               Key index.          (line 2035)
-* g r:                                   Visual mode and copying.
-                                                             (line  697)
-* g r <1>:                               Go to definition.   (line 1205)
-* G, [page info] G, [page info] end, [visual] G, end: Key index.
-                                                             (line 2033)
-* H:                                     Getting started.    (line  221)
-* H <1>:                                 History and resume position.
-                                                             (line  562)
-* H, alt+left, backspace:                Key index.          (line 2029)
-* i:                                     Page information.   (line  413)
-* I:                                     Links and following.
-                                                             (line  491)
-* i <1>:                                 Key index.          (line 2053)
-* I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter: Key index.
-                                                             (line 1979)
-* j:                                     Getting started.    (line  206)
-* J:                                     Local Git.          (line 1270)
-* k:                                     Getting started.    (line  206)
-* K:                                     Local Git.          (line 1270)
-* L:                                     Getting started.    (line  221)
-* L <1>:                                 History and resume position.
-                                                             (line  562)
-* L, alt+right:                          Key index.          (line 2031)
-* M:                                     Visual mode and copying.
-                                                             (line  707)
-* m:                                     Feeds.              (line  884)
-* M <1>:                                 Feeds.              (line  884)
-* n:                                     Search.             (line  635)
-* N:                                     Search.             (line  635)
-* N, [visual] N:                         Key index.          (line 2141)
-* o:                                     Getting started.    (line  225)
-* o <1>:                                 The open prompt.    (line  247)
-* O:                                     The open prompt.    (line  247)
-* o <2>:                                 Key index.          (line 2039)
-* O, ctrl+l:                             Key index.          (line 2041)
-* p:                                     Pull requests and commits.
-                                                             (line 1274)
-* q:                                     Getting started.    (line  229)
-* q <1>:                                 Key index.          (line 1885)
-* r:                                     Getting started.    (line  223)
-* r <1>:                                 Reader and page view.
-                                                             (line  377)
-* R:                                     Reader and page view.
-                                                             (line  377)
-* R <1>:                                 History and resume position.
-                                                             (line  562)
-* r <2>:                                 Feeds.              (line  884)
-* R <2>:                                 Key index.          (line 1939)
-* r <3>:                                 Key index.          (line 1963)
-* s:                                     Feeds.              (line  865)
-* s <1>:                                 Diffs and patches.  (line 1168)
-* shift+enter:                           Links and following.
-                                                             (line  491)
-* shift+o:                               The open prompt.    (line  253)
-* shift+tab:                             Links and following.
-                                                             (line  480)
-* space:                                 Getting started.    (line  209)
-* t:                                     Tour and read later.
-                                                             (line  606)
-* t <1>:                                 Key index.          (line 2131)
-* tab:                                   Links and following.
-                                                             (line  477)
-* u:                                     Tabs.               (line  527)
-* u <1>:                                 Key index.          (line 1983)
-* v:                                     Visual mode and copying.
-                                                             (line  666)
-* V:                                     Visual mode and copying.
-                                                             (line  666)
-* W:                                     Diffs and patches.  (line 1168)
-* x:                                     Links and following.
-                                                             (line  486)
-* X:                                     Pull requests and commits.
-                                                             (line 1274)
-* x <1>:                                 Key index.          (line 1917)
-* y:                                     Links and following.
+* 0 <1>:                                 Visual mode and copying.
+                                                             (line  688)
+* 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, f:       Key index.          (line 1915)
+* a:                                     Feeds.              (line  870)
+* alt+1:                                 Tabs.               (line  517)
+* alt+1, alt+2, alt+3, alt+4, alt+5, alt+6, alt+7, alt+8, alt+9: Key index.
+                                                             (line 1987)
+* alt+9:                                 Tabs.               (line  517)
+* alt+enter:                             Links and following.
+                                                             (line  493)
+* alt+left:                              Moving through a page.
+                                                             (line  372)
+* alt+right:                             Moving through a page.
+                                                             (line  372)
+* b:                                     Getting started.    (line  211)
+* backspace:                             Moving through a page.
+                                                             (line  372)
+* c:                                     Reading width.      (line  397)
+* c <1>:                                 Key index.          (line 1961)
+* ctrl+d:                                Moving through a page.
+                                                             (line  363)
+* ctrl+d <1>:                            Key index.          (line 1943)
+* ctrl+l:                                The open prompt.    (line  249)
+* ctrl+t:                                Tabs.               (line  509)
+* ctrl+t <1>:                            Key index.          (line 1979)
+* ctrl+u:                                Moving through a page.
+                                                             (line  363)
+* ctrl+u <1>:                            Key index.          (line 1945)
+* d:                                     Tabs.               (line  529)
+* d <1>:                                 Key index.          (line 1975)
+* enter:                                 Links and following.
                                                              (line  484)
+* f:                                     Getting started.    (line  220)
+* f <1>:                                 Links and following.
+                                                             (line  475)
+* F:                                     Diffs and patches.  (line 1170)
+* g:                                     Getting started.    (line  214)
+* G:                                     Getting started.    (line  214)
+* g b:                                   Visual mode and copying.
+                                                             (line  699)
+* g b <1>:                               Go to definition.   (line 1207)
+* g d:                                   Visual mode and copying.
+                                                             (line  699)
+* g d <1>:                               Go to definition.   (line 1207)
+* g h:                                   The start page.     (line  582)
+* g h <1>:                               Key index.          (line 2037)
+* g r:                                   Visual mode and copying.
+                                                             (line  699)
+* g r <1>:                               Go to definition.   (line 1207)
+* G, [page info] G, [page info] end, [visual] G, end: Key index.
+                                                             (line 2035)
+* H:                                     Getting started.    (line  223)
+* H <1>:                                 History and resume position.
+                                                             (line  564)
+* H, alt+left, backspace:                Key index.          (line 2031)
+* i:                                     Page information.   (line  415)
+* I:                                     Links and following.
+                                                             (line  493)
+* i <1>:                                 Key index.          (line 2055)
+* I, [follow prompt] alt+enter, [follow prompt] shift+enter, alt+enter, shift+enter: Key index.
+                                                             (line 1981)
+* j:                                     Getting started.    (line  208)
+* J:                                     Local Git.          (line 1273)
+* k:                                     Getting started.    (line  208)
+* K:                                     Local Git.          (line 1272)
+* L:                                     Getting started.    (line  223)
+* L <1>:                                 History and resume position.
+                                                             (line  564)
+* L, alt+right:                          Key index.          (line 2033)
+* M:                                     Visual mode and copying.
+                                                             (line  709)
+* m:                                     Feeds.              (line  886)
+* M <1>:                                 Feeds.              (line  886)
+* n:                                     Search.             (line  637)
+* N:                                     Search.             (line  637)
+* N, [visual] N:                         Key index.          (line 2143)
+* o:                                     Getting started.    (line  227)
+* o <1>:                                 The open prompt.    (line  249)
+* O:                                     The open prompt.    (line  249)
+* o <2>:                                 Key index.          (line 2041)
+* O, ctrl+l:                             Key index.          (line 2043)
+* p:                                     Pull requests and commits.
+                                                             (line 1276)
+* q:                                     Getting started.    (line  231)
+* q <1>:                                 Key index.          (line 1887)
+* r:                                     Getting started.    (line  225)
+* r <1>:                                 Reader and page view.
+                                                             (line  379)
+* R:                                     Reader and page view.
+                                                             (line  379)
+* R <1>:                                 History and resume position.
+                                                             (line  564)
+* r <2>:                                 Feeds.              (line  886)
+* R <2>:                                 Key index.          (line 1941)
+* r <3>:                                 Key index.          (line 1965)
+* s:                                     Feeds.              (line  867)
+* s <1>:                                 Diffs and patches.  (line 1170)
+* shift+enter:                           Links and following.
+                                                             (line  493)
+* shift+o:                               The open prompt.    (line  255)
+* shift+tab:                             Links and following.
+                                                             (line  482)
+* space:                                 Getting started.    (line  211)
+* t:                                     Tour and read later.
+                                                             (line  608)
+* t <1>:                                 Key index.          (line 2133)
+* tab:                                   Links and following.
+                                                             (line  479)
+* u:                                     Tabs.               (line  529)
+* u <1>:                                 Key index.          (line 1985)
+* v:                                     Visual mode and copying.
+                                                             (line  668)
+* V:                                     Visual mode and copying.
+                                                             (line  668)
+* W:                                     Diffs and patches.  (line 1170)
+* x:                                     Links and following.
+                                                             (line  488)
+* X:                                     Pull requests and commits.
+                                                             (line 1276)
+* x <1>:                                 Key index.          (line 1919)
+* y:                                     Links and following.
+                                                             (line  486)
 * y <1>:                                 Visual mode and copying.
-                                                             (line  703)
-* Y:                                     Visual mode and copying.
                                                              (line  705)
-* y <2>:                                 Feeds.              (line  863)
-* y <3>:                                 Key index.          (line 1911)
-* z:                                     Tabs.               (line  527)
-* Z:                                     Tabs.               (line  527)
-* z <1>:                                 Key index.          (line 1975)
-* Z <1>:                                 Key index.          (line 1981)
+* Y:                                     Visual mode and copying.
+                                                             (line  707)
+* y <2>:                                 Feeds.              (line  865)
+* y <3>:                                 Key index.          (line 1913)
+* z:                                     Tabs.               (line  529)
+* Z:                                     Tabs.               (line  529)
+* z <1>:                                 Key index.          (line 1977)
+* Z <1>:                                 Key index.          (line 1983)
 

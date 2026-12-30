@@ -106,15 +106,17 @@ The version comes from `git describe --tags --always --dirty`.
 
 ### Shell completion
 
-bobo prints a [carapace](https://carapace.sh) spec. Carapace loads specs
-from its user config directory:
+bobo prints completions for zsh, bash, fish, and [carapace](https://carapace.sh).
+For zsh, add this to `.zshrc`:
 
 ```sh
-# macOS
-bobo -completion carapace > ~/Library/Application\ Support/carapace/specs/bobo.yaml
-# Linux
-bobo -completion carapace > "${XDG_CONFIG_HOME:-$HOME/.config}/carapace/specs/bobo.yaml"
+source <(bobo -completion zsh)
 ```
+
+Bash and fish can load the installed completion files from the package
+directories listed below. To use the output directly, add
+`source <(bobo -completion bash)` to `.bashrc`, or run
+`bobo -completion fish | source` in fish.
 
 Rerun it after upgrading so new flags complete.
 

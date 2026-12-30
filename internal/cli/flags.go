@@ -184,7 +184,7 @@ func parseOptions(args []string) (options, error) {
 		feedsMode    = flag.Bool("feeds", false, "open the feed reader")
 		feedsImport  = flag.String("feeds-import", "", "import subscriptions from an OPML file")
 		feedsExport  = flag.Bool("feeds-export", false, "export subscriptions as OPML")
-		completion   = flag.String("completion", "", "print a shell completion spec and exit: carapace")
+		completion   = flag.String("completion", "", "print a shell completion spec and exit: carapace, zsh, bash, fish")
 		showMan      = flag.Bool("man", false, "print the bobo(1) manual page and exit")
 		installMan   = flag.Bool("install-man", false, "install bobo(1) under the user man directory and exit")
 		manDir       = flag.String("man-dir", "", "with -install-man, override the man root directory")
@@ -308,10 +308,10 @@ func parseOptions(args []string) (options, error) {
 		return options{command: commandVersion}, nil
 	}
 	if set["completion"] {
-		if *completion != "carapace" {
+		if !slices.Contains(completionShells, *completion) {
 			return options{}, cliError{2, fmt.Errorf("-completion %q: supported shells are %s", *completion, strings.Join(completionShells, ", "))}
 		}
-		return options{command: commandCompletion, completion: carapaceSpec(flag)}, nil
+		return options{command: commandCompletion, completion: shellCompletion(flag, *completion)}, nil
 	}
 	if *historyList || *historyClear {
 		if (*historyList && *historyClear) || *dump || *serve || *cachePurge || flag.NArg() > 0 || *later || *tourStart || *tourList || *tourClear {

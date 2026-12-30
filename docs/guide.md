@@ -1022,7 +1022,7 @@ fails with "No usable sandbox!".
 | `-center` | Center the text column. | [Reading width](#reading-width) |
 | `-chrome PATH` | Browser binary for the selected engine. | [SSH, tmux and kmscon](#ssh-tmux-and-kmscon) |
 | `-colors DEPTH` | Color depth. | [Images and colors](#images-and-colors) |
-| `-completion carapace` | Print a carapace spec and exit. | [README](../README.md#shell-completion) |
+| `-completion SHELL` | Print shell completions for zsh, bash, fish, or carapace and exit. | [README](../README.md#shell-completion) |
 | `-config PATH` | Config file, or `none`. | [config.md](config.md) |
 | `-controls` | With `-dump`, list numbered links and form controls. | [agents.md](agents.md#forms-and-controls) |
 | `-do ACTIONS` | With `-dump`, run actions on the page, then print it. | [agents.md](agents.md#forms-and-controls) |
