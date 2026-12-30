@@ -70,6 +70,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Bound Chrome popup snapshot waits and Firefox live text probes on unresponsive pages (#230)
 - Keep the contents of `<template>` inactive in the bobo engine: images in them no longer load and their handlers no longer run (#230)
 - Send one request when the click handler of a submit button submits the form too (#230)
 - Send the page address, the chosen `referrer` and the referrer policy with every request of a script, worker, or blank frame. A redirect never makes bobo send more of it (#230)
