@@ -37,6 +37,9 @@ type Info struct {
 // Hooks connect a host to the changes of a document. Nil functions are not
 // called.
 type Hooks struct {
+	// TreeChanged runs after a child was inserted or removed, including in a
+	// disconnected subtree.
+	TreeChanged func(parent, child *Node, added bool)
 	// Moved gets the watched elements that MoveBefore moved, instead of the next
 	// ones.
 	Moved func([]*Node)

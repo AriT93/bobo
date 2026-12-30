@@ -30,10 +30,10 @@ func TestEmptyHTTPRefusalAppearsInPageAndStatus(t *testing.T) {
 	m = mm.(Model)
 	mm, _ = m.Update(loadedMsg{seq: m.seq, entry: e})
 	got := mm.(Model)
-	if !got.statusErr || !strings.Contains(got.status, "HTTP 403, bot check") || !strings.Contains(got.status, ", p c opens it in Chrome") {
+	if !got.statusErr || !strings.Contains(got.status, "news.test (HTTP 403, bot check)") || !strings.Contains(got.status, ", p c opens it in Chrome") {
 		t.Fatalf("status %q (err=%v)", got.status, got.statusErr)
 	}
-	if !strings.Contains(strings.Join(got.cur.res.Plain, "\n"), "HTTP 403, bot check") {
+	if !strings.Contains(strings.Join(got.cur.res.Plain, "\n"), "news.test (HTTP 403, bot check)") {
 		t.Fatalf("page does not show refusal message: %#v", got.cur.res.Plain)
 	}
 	if got.cur.page.HTML != html {

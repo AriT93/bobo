@@ -48,21 +48,21 @@ func TestBlockedNeedsShortPage(t *testing.T) {
 func TestHTTPRefusal(t *testing.T) {
 	const challenge = `<p id="cmsg">Please enable JS and disable any ad blocker</p><script>document.querySelector("#cmsg").remove()</script><iframe src="https://geo.captcha-delivery.com/captcha/" title="DataDome CAPTCHA"></iframe><script src="https://ct.captcha-delivery.com/c.js"></script>`
 	for _, tt := range []struct {
-		name, title string
-		lines       []string
-		status      int
-		source      string
-		want        string
+		name, pageURL, title string
+		lines                []string
+		status               int
+		source               string
+		want                 string
 	}{
-		{"datadome no text", "nytimes.com", nil, 403, challenge, "the site refused bobo (HTTP 403, bot check)"},
-		{"unauthorized", "", nil, 401, "", "the site refused bobo (HTTP 401)"},
-		{"other refusal", "", nil, 429, "", "the site refused bobo (HTTP 429)"},
-		{"legal refusal", "", nil, 451, "", "the site refused bobo (HTTP 451)"},
-		{"visible response", "", []string{"Access denied"}, 403, "", ""},
-		{"unlisted status", "", nil, 500, "", ""},
+		{"datadome no text", "https://news.test/path", "nytimes.com", nil, 403, challenge, "the site refused the request to news.test (HTTP 403, bot check)"},
+		{"unauthorized", "https://news.test/", "", nil, 401, "", "the site refused the request to news.test (HTTP 401)"},
+		{"other refusal", "https://news.test/", "", nil, 429, "", "the site refused the request to news.test (HTTP 429)"},
+		{"legal refusal", "https://news.test/", "", nil, 451, "", "the site refused the request to news.test (HTTP 451)"},
+		{"visible response", "https://news.test/", "", []string{"Access denied"}, 403, "", ""},
+		{"unlisted status", "https://news.test/", "", nil, 500, "", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := HTTPRefusal(tt.status, tt.title, tt.lines, tt.source); got != tt.want {
+			if got := HTTPRefusal(tt.status, tt.pageURL, tt.title, tt.lines, tt.source); got != tt.want {
 				t.Fatalf("HTTPRefusal() = %q, want %q", got, tt.want)
 			}
 		})
@@ -74,14 +74,14 @@ func TestHTTPRefusalRecognizesDataDomeBootstrapWithoutFrame(t *testing.T) {
 	if BlockedHTML("nytimes.com", nil, source) {
 		t.Fatal("BlockedHTML should continue requiring the full DataDome bootstrap")
 	}
-	if got := HTTPRefusal(403, "nytimes.com", nil, source); got != "the site refused bobo (HTTP 403, bot check)" {
+	if got := HTTPRefusal(403, "https://news.test/", "nytimes.com", nil, source); got != "the site refused the request to news.test (HTTP 403, bot check)" {
 		t.Fatalf("HTTPRefusal() = %q", got)
 	}
 }
 
 func TestDataDomeRefusalAfterInterstitialTextIsRemoved(t *testing.T) {
 	const source = `<p id="cmsg">Please enable JS and disable any ad blocker</p><script>document.querySelector("#cmsg").remove()</script><script src="https://ct.captcha-delivery.com/c.js"></script><iframe src="https://geo.captcha-delivery.com/captcha/" title="DataDome CAPTCHA"></iframe>`
-	if got := HTTPRefusal(403, "nytimes.com", nil, source); got != "the site refused bobo (HTTP 403, bot check)" {
+	if got := HTTPRefusal(403, "https://news.test/", "nytimes.com", nil, source); got != "the site refused the request to news.test (HTTP 403, bot check)" {
 		t.Fatalf("HTTPRefusal() = %q", got)
 	}
 }

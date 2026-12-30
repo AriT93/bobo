@@ -17,6 +17,16 @@ import (
 // scripts, custom elements, event handler attributes and clicks.
 func (w *Window) hook(d *dom.Document) {
 	d.Info.Hooks = dom.Hooks{
+		TreeChanged: func(_, child *dom.Node, _ bool) {
+			if !w.formAssociatedCustomElements {
+				return
+			}
+			dom.WalkShadows(child, func(n *dom.Node) {
+				if customFormAssociated(n) {
+					w.updateCustomForm(n)
+				}
+			})
+		},
 		Watch:        w.watch,
 		Connected:    w.connected,
 		Disconnected: w.disconnected,
@@ -122,6 +132,9 @@ func (w *Window) hookInert(d *dom.Document) {
 
 func (w *Window) watch(n *dom.Node) bool {
 	if w.formAssociatedCustomElements && n.Is(atom.Legend) {
+		return true
+	}
+	if w.formAssociatedCustomElements && n.Is(atom.Fieldset) {
 		return true
 	}
 	if len(w.formAttrs) != 0 && (n.NamespaceURI == dom.HTML && n.Is(atom.Form) || n.HasAttributeNS("", "id")) {
@@ -530,11 +543,9 @@ func (w *Window) activation(n *dom.Node) dom.Activation {
 		}
 	case atom.Button:
 	case atom.Input:
-		switch inputType(n) {
-		case "submit", "image", "reset", "checkbox", "radio":
-		default:
-			return nil
-		}
+		// Input's activation behavior depends on its type when the click
+		// event finishes. A listener can change a text input into a submit
+		// button before its default action runs.
 	case atom.Label:
 	case atom.Summary:
 		if p := n.Parent; !p.Is(atom.Details) || child(p, atom.Summary) != n {

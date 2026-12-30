@@ -414,7 +414,7 @@ func (d *document) ImportNode(v api.Node, options any) (api.Node, error) {
 			return nil, ex(err)
 		}
 	}
-	d.w.upgradeCopy(c)
+	d.w.upgradeCustomElements(c)
 	return as[api.Node](c), nil
 }
 func (d *document) AdoptNode(v api.Node) (api.Node, error) {
