@@ -199,7 +199,7 @@ func (m Model) cmdFollowBackground() (tea.Model, tea.Cmd) {
 	}
 	link := matches[i]
 	m.closeFollow()
-	return m, m.newBackgroundTab(link.URL)
+	return m, m.openInBackground(link.URL)
 }
 
 func (m Model) cmdOpenFollowMatch() (tea.Model, tea.Cmd) {
