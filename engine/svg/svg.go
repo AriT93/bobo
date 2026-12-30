@@ -121,6 +121,7 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 	points := 0
 	visited := 0
 	clipBudget := lim.MaxPoints
+	boundsBudget := lim.MaxShapes * 16
 	gradientCache := newGradientCache()
 	activeUse := make(map[string]bool)
 	var walk func(*dom.Node, paint.Affine, int, Viewport, svgStyle, int, []clipReference) error
@@ -161,9 +162,12 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 		if id := gradientRef(clipText); id != "" {
 			ref := clipReference{ID: id, Transform: transform}
 			if name == "g" || name == "a" {
-				ref.Bounds, ref.HasBounds = groupBounds(node, defs, viewport, lim.MaxPoints-points)
-				bounds := ref.Bounds
 				var err error
+				ref.Bounds, ref.HasBounds, err = groupBounds(node, defs, viewport, lim.MaxPoints-points, &boundsBudget)
+				if err != nil {
+					return err
+				}
+				bounds := ref.Bounds
 				ref.Resolved, err = resolveClipPath(ref.ID, defs, bounds, viewport, ref.Transform, lim.MaxDepth, lim.MaxPoints-points, &clipBudget)
 				if err != nil {
 					return err
@@ -315,16 +319,20 @@ func attribute(node *dom.Node, name string) string {
 	return value
 }
 
-func groupBounds(node *dom.Node, defs map[string]*dom.Node, viewport Viewport, maxPoints int) ([4]float64, bool) {
+// groupBounds measures the contents of a group. A use can name a group with
+// more of them, and clipped groups can be nested, so all calls for a drawing
+// share one budget of elements and points.
+func groupBounds(node *dom.Node, defs map[string]*dom.Node, viewport Viewport, maxPoints int, budget *int) ([4]float64, bool, error) {
 	var box [4]float64
 	found := false
 	count := 0
 	active := make(map[*dom.Node]bool)
 	var visit func(*dom.Node, paint.Affine, Viewport, svgStyle, int)
 	visit = func(child *dom.Node, tr paint.Affine, vp Viewport, inherited svgStyle, depth int) {
-		if child == nil || child.Type != dom.ElementNode || depth > 64 || count >= maxPoints || active[child] {
+		if child == nil || child.Type != dom.ElementNode || depth > 64 || count >= maxPoints || active[child] || *budget < 0 {
 			return
 		}
+		*budget--
 		active[child] = true
 		defer delete(active, child)
 		style := resolveStyle(child, inherited, vp)
@@ -363,6 +371,7 @@ func groupBounds(node *dom.Node, defs map[string]*dom.Node, viewport Viewport, m
 			path, err := geometry(child, vp, maxPoints-count)
 			if err == nil && path != nil {
 				count += path.PointCount()
+				*budget -= path.PointCount()
 				if count <= maxPoints {
 					p, err := transformPath(path, local)
 					if err == nil {
@@ -385,8 +394,12 @@ func groupBounds(node *dom.Node, defs map[string]*dom.Node, viewport Viewport, m
 	for child := node.FirstChild; child != nil; child = child.NextSibling {
 		visit(child, paint.Identity, viewport, defaultStyle(), 0)
 	}
-	return box, found
+	if *budget < 0 {
+		return box, found, ErrLimit
+	}
+	return box, found, nil
 }
+
 func length(text string, base float64) (float64, error) {
 	text = trimSVGSpace(text)
 	if text == "" {

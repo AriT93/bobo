@@ -252,7 +252,7 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 		depths = depths[:common]
 		previous = shape.Clips
 		for _, clip := range shape.Clips[common:] {
-			pushed, err := pushShapeClips(ctx, surface, []*ClipPath{clip}, transform)
+			pushed, err := pushClip(ctx, surface, *clip, transform)
 			if err != nil {
 				return err
 			}
@@ -300,25 +300,31 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 	return nil
 }
 
-func pushShapeClips(ctx context.Context, surface *paint.Surface, clips []*ClipPath, draw paint.Affine) (int, error) {
-	pushed := 0
-	for _, clip := range clips {
-		if r, ok := clipRect(*clip, draw); ok {
-			if err := surface.PushClipRect(ctx, r[0], r[1], r[2], r[3]); err != nil {
-				popShapeClips(surface, pushed)
-				return 0, err
-			}
-		} else if err := surface.PushClip(ctx, clipPaintShapes(*clip, draw)); err != nil {
+// pushClip pushes a clip and those on it, and returns how many.
+func pushClip(ctx context.Context, surface *paint.Surface, clip ClipPath, draw paint.Affine) (int, error) {
+	var err error
+	if r, ok := clipRect(clip, draw); ok {
+		err = surface.PushClipRect(ctx, r[0], r[1], r[2], r[3])
+	} else {
+		err = surface.PushClip(ctx, clipPaintShapes(clip, draw))
+	}
+	if err != nil {
+		return 0, err
+	}
+	pushed := 1
+	for _, nested := range clip.Nested {
+		n, err := pushClip(ctx, surface, nested, draw)
+		if err != nil {
 			popShapeClips(surface, pushed)
 			return 0, err
 		}
-		pushed++
+		pushed += n
 	}
 	return pushed, nil
 }
 
 func clipRect(clip ClipPath, parent paint.Affine) ([4]float64, bool) {
-	if len(clip.Shapes) != 1 || len(clip.Shapes[0].Nested) != 0 || len(clip.Nested) != 0 {
+	if len(clip.Shapes) != 1 || len(clip.Shapes[0].Nested) != 0 {
 		return [4]float64{}, false
 	}
 	s := clip.Shapes[0]
@@ -345,12 +351,20 @@ func clipPaintShapes(clip ClipPath, parent paint.Affine) []paint.ClipPathShape {
 	for _, s := range clip.Shapes {
 		p := paint.ClipPathShape{Path: s.Path, Rule: s.Rule, Transform: Mul(base, s.Transform)}
 		for _, nested := range s.Nested {
-			p.Nested = append(p.Nested, clipPaintShapes(nested, parent))
-		}
-		for _, nested := range clip.Nested {
-			p.Nested = append(p.Nested, clipPaintShapes(nested, parent))
+			p.Nested = appendClip(p.Nested, nested, parent)
 		}
 		out = append(out, p)
+	}
+	return out
+}
+
+// appendClip adds a clip and those on it. They all limit the same region, so
+// they go side by side: under each shape of the clip they would be copied
+// again for every level.
+func appendClip(out [][]paint.ClipPathShape, clip ClipPath, parent paint.Affine) [][]paint.ClipPathShape {
+	out = append(out, clipPaintShapes(clip, parent))
+	for _, nested := range clip.Nested {
+		out = appendClip(out, nested, parent)
 	}
 	return out
 }
