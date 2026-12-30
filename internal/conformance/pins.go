@@ -34,7 +34,7 @@ var (
 		Name:   "wpt-layout",
 		URL:    wptURL,
 		Commit: wptCommit,
-		Paths: []string{"images", "css/css-grid", "css/css-flexbox", "css/css-tables", "css/css-sizing", "css/CSS2/floats", "css/CSS2/floats-clear",
+		Paths: []string{"images", "css/css-grid", "css/css-flexbox", "css/css-tables", "css/css-sizing", "css/css-writing-modes", "css/css-logical", "css/CSS2/floats", "css/CSS2/floats-clear",
 			"css/CSS2/positioning", "css/CSS2/normal-flow", "css/support", "html/dom/elements/the-innertext-and-outertext-properties"},
 	}
 	WPTWorkers = Source{
