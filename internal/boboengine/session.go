@@ -23,6 +23,8 @@ import (
 	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
+const waitChangeState = pagejs.RouteAndText
+
 // emptyTextSettleWait gives an initially empty, unsettled page time to finish
 // replacing a loading shell before capture. Kept as a variable for fast tests.
 var emptyTextSettleWait = 8 * time.Second
@@ -390,7 +392,7 @@ func (s *Session) WaitChange(ctx context.Context, textAfter time.Time) (engine.C
 	var last string
 	first := true
 	for {
-		v, err := p.Eval(ctx, "bobo", `JSON.stringify([location.href,document.body && document.body.innerText])`)
+		v, err := p.Eval(ctx, "bobo", waitChangeState)
 		select {
 		case <-turned:
 			return engine.Navigated, nil // to or from a popup
@@ -399,19 +401,19 @@ func (s *Session) WaitChange(ctx context.Context, textAfter time.Time) (engine.C
 		if err != nil {
 			return 0, err
 		}
-		var state []string
-		if err := json.Unmarshal([]byte(v.Text), &state); err != nil || len(state) != 2 {
+		state := strings.Split(v.Text, "\n")
+		if len(state) != 3 {
 			return 0, errors.New("invalid page state")
 		}
 		if state[0] != lastURL {
 			return engine.ClientNavigated, nil
 		}
-		if !first && last != state[1] && !time.Now().Before(textAfter) {
+		if !first && last != state[2] && !time.Now().Before(textAfter) {
 			return engine.TextChanged, nil
 		}
 		if first {
 			first = false
-			last = state[1]
+			last = state[2]
 		}
 		select {
 		case <-p.Changed():
