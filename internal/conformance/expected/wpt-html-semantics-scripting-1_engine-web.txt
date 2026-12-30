@@ -746,7 +746,6 @@ html/semantics/scripting-1/the-template-element/template-element/node-document-c
 html/semantics/scripting-1/the-template-element/template-element/node-document-changes.html: Changing of template element's node document. Test document loaded from a file
 html/semantics/scripting-1/the-template-element/template-element/node-document-changes.html: Changing of template element's node document. Test the case when both old and new owner documents of template element have browsing context
 html/semantics/scripting-1/the-template-element/template-element/template-as-a-descendant.html: Template element as an indirect descendant of the HEAD element. Template element is created by innerHTML
-html/semantics/scripting-1/the-template-element/template-element/template-content-hierarcy.html: Template content should throw exception when its ancestor in a different document but connected via host is being append.
 html/semantics/scripting-1/the-template-element/template-element/template-content-node-document.html: Node document of the template content attribute must be template contents owner. Load HTML file with multiple template elements
 html/semantics/scripting-1/the-template-element/template-element/template-descendant-body.html: Template element as a descendant of the body element. Test loading from a file
 html/semantics/scripting-1/the-template-element/template-element/template-descendant-frameset.html: Template element as a descendant of the frameset element. Test loading from a file
