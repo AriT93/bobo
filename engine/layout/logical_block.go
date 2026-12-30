@@ -124,7 +124,12 @@ func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 	if w >= 0 {
 		cw = max(w-pbw, 0)
 	}
-	content := l.verticalBlockFlow(b, cw, max(b.h-pbh, 0), measure)
+	content := 0.0
+	if b.ifc {
+		content = l.inline(b, max(b.h-pbh, 0), cw, newFloats(), 0, 0, measure, true)
+	} else {
+		content = l.verticalBlockFlow(b, cw, max(b.h-pbh, 0), measure)
+	}
 	if w < 0 {
 		w = content + pbw
 	}
@@ -147,7 +152,11 @@ func (l *layouter) layoutVerticalBlock(b *box, in input, measure bool) {
 		w = max(w, v)
 	}
 	b.w = clamp(max(w, pbw))
-	l.placeVerticalChildren(b)
+	if b.ifc {
+		l.verticalInlineFinish(b)
+	} else {
+		l.placeVerticalChildren(b)
+	}
 	l.relative(b, in.cbW, in.cbH)
 	r := result{subgrid: b.subgrid, in: in, w: b.w, h: b.h, first: b.firstBase, last: b.lastBase, hasBase: b.hasBase, bot: b.bot, root: root}
 	if measure {
@@ -185,7 +194,7 @@ func (l *layouter) verticalBlockFlow(b *box, cw, ch float64, measure bool) float
 			x += both.value()
 		}
 		childIn := input{cw, ch, none, none, false}
-		if c.kind != kBlock || c.ifc && len(c.kids) != 0 || c.s.float != noFloat || c.s.writingMode != b.s.writingMode {
+		if c.kind != kBlock || c.s.float != noFloat || c.s.writingMode != b.s.writingMode {
 			// Until these paths use logical axes, give the horizontal code a
 			// definite physical width so it can preserve the child's rectangle.
 			childIn = input{ch, ch, none, none, false}

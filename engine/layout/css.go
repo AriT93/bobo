@@ -136,7 +136,7 @@ var propertyNames = []string{
 	"visibility", "font-family", "font-size", "font-weight", "font-style", "line-height", "white-space-collapse",
 	"text-wrap-mode", "word-break", "overflow-wrap", "text-align", "text-align-last", "text-indent",
 	"text-transform", "direction", "letter-spacing", "word-spacing", "tab-size", "vertical-align", "z-index",
-	"writing-mode",
+	"writing-mode", "text-orientation",
 	"opacity", "aspect-ratio", "content", "content-visibility", "pointer-events", "list-style-type",
 	"list-style-position", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "order",
 	"grid-template-columns", "grid-template-rows", "grid-template-areas", "grid-auto-columns", "grid-auto-rows", "grid-auto-flow",
@@ -241,6 +241,7 @@ type sty struct {
 	transform               string
 	rtl                     bool
 	writingMode             uint8
+	textOrientation         string
 	letterSpacing, wordGap  float64
 	tabSize                 float64
 	tabPx                   bool
@@ -496,6 +497,7 @@ func (s *sty) inherited() {
 	}
 	s.transform = strings.Join(words(s.value("text-transform")), " ")
 	s.rtl = s.kw("direction") == "rtl"
+	s.textOrientation = s.kw("text-orientation")
 	switch s.kw("writing-mode") {
 	case "vertical-rl":
 		s.writingMode = verticalRL
@@ -521,7 +523,8 @@ func anonymous(p *sty, display uint8, inline bool) *sty {
 		preserveSpace: p.preserveSpace, preserveBreaks: p.preserveBreaks, noWrap: p.noWrap,
 		breakSpaces: p.breakSpaces, breakAll: p.breakAll, keepAll: p.keepAll, anywhere: p.anywhere,
 		textAlign: p.textAlign, alignLast: p.alignLast, indent: p.indent, transform: p.transform, rtl: p.rtl, writingMode: p.writingMode,
-		letterSpacing: p.letterSpacing, wordGap: p.wordGap, tabSize: p.tabSize, tabPx: p.tabPx,
+		textOrientation: p.textOrientation,
+		letterSpacing:   p.letterSpacing, wordGap: p.wordGap, tabSize: p.tabSize, tabPx: p.tabPx,
 		hidden: p.hidden, noPointer: p.noPointer, valign: "baseline", zAuto: true, opacity: 1,
 		overflowX: "visible", overflowY: "visible"}
 }

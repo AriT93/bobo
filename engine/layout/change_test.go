@@ -15,8 +15,9 @@ import (
 )
 
 var (
-	changeSeed = flag.Uint64("change.seed", 0, "run only this seed of TestRandomChanges")
-	changeRuns = flag.Uint64("change.runs", 300, "documents of TestRandomChanges")
+	changeSeed     = flag.Uint64("change.seed", 0, "run only this seed of TestRandomChanges")
+	changeRuns     = flag.Uint64("change.runs", 300, "documents of TestRandomChanges")
+	changeVertical = flag.Bool("change.vertical", false, "run random changes in vertical writing modes")
 )
 
 // changer makes random changes to a document.
@@ -98,6 +99,9 @@ func (c *changer) change() {
 	r := c.r
 	all := c.elements()
 	n := pick(r, all)
+	if *changeVertical && n.Data == "body" && len(all) > 1 {
+		n = pick(r, all[1:])
+	}
 	id := n.Data + attr(n, "n")
 	switch k := r.IntN(20); {
 	case k < 5:
@@ -246,7 +250,12 @@ func describe(t *testing.T, v *View, all []*dom.Node) []string {
 func TestRandomChanges(t *testing.T) {
 	run := func(t *testing.T, seed uint64) {
 		doc := parse(t, `<!DOCTYPE html><body n=0><div n=1><p n=2>text <b n=3>bold</b> more</p></div><table n=4><tr n=5><td n=6>cell<td n=7>cell</table><ul n=8><li n=9>x<li n=10>y</ul>`)
-		c := &changer{r: rand.New(rand.NewPCG(seed, 1)), doc: doc, n: 10, sheet: sheet.Parse(changeSheet, sheet.Options{})}
+		css := changeSheet
+		if *changeVertical {
+			mode := []string{"vertical-rl", "vertical-lr", "sideways-rl", "sideways-lr"}[seed%4]
+			css = "html{writing-mode:" + mode + "}\n" + css
+		}
+		c := &changer{r: rand.New(rand.NewPCG(seed, 1)), doc: doc, n: 10, sheet: sheet.Parse(css, sheet.Options{})}
 		o := Options{Width: 200, Height: 100, Measurer: fixed{}, Sheets: func() []Sheet { return []Sheet{{Sheet: c.sheet}} }}
 		v := NewView(doc, o)
 		// few is asked for some styles only, so that it does not have the others.

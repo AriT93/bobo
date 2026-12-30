@@ -558,13 +558,22 @@ func (g *generator) adopt(root *box) {
 	for len(stack) > 0 {
 		b := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
+		vertical := b.s.writingMode != horizontalTB
+		for p := b.parent; p != nil && !vertical; p = p.parent {
+			vertical = p.s.writingMode != horizontalTB
+		}
 		for _, k := range b.kids {
 			if k.gen == g.gen+1 {
 				// An item of a flex or grid container is laid out in another way.
-				if k.parent == nil || k.parent.kind != b.kind && (k.parent.kind == kFlex || k.parent.kind == kGrid || b.kind == kFlex || b.kind == kGrid) {
+				// Vertical flow can also change a descendant's coordinate
+				// space when a reused ancestor becomes a float or a table.
+				if vertical || k.parent == nil || k.parent.kind != b.kind && (k.parent.kind == kFlex || k.parent.kind == kGrid || b.kind == kFlex || b.kind == kGrid) {
 					k.reset()
 				}
 				k.parent = b
+				if vertical {
+					stack = append(stack, k)
+				}
 				continue
 			}
 			k.parent = b

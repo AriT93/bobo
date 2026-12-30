@@ -39,11 +39,12 @@ type openBox struct {
 }
 
 type lineBuilder struct {
-	l      *layouter
-	block  *box
-	strut  span
-	stack  []openBox
-	groups []group
+	l        *layouter
+	block    *box
+	vertical bool
+	strut    span
+	stack    []openBox
+	groups   []group
 }
 
 func (lb *lineBuilder) fontSpan(s *sty) span {
@@ -103,23 +104,51 @@ func (lb *lineBuilder) push(b *box) {
 	lb.stack = append(lb.stack, openBox{b, x})
 }
 
-// edgeWidth is the width that the start or end of an inline box takes. The
-// start of a box whose text runs right to left is its right side.
-func edgeWidth(it *item) float64 {
-	s := left
-	if (it.kind == iClose) != (it.level&1 == 1) {
-		s = right
+// inlineEdge is the physical side of an inline box's edge in line order.
+func inlineEdge(it *item, vertical bool) int {
+	s, end := left, right
+	if vertical {
+		s, end = it.b.s.inlineSides()
 	}
+	if (it.kind == iClose) != (it.level&1 == 1) {
+		s = end
+	}
+	return s
+}
+
+func edgeWidth(it *item, vertical bool) float64 {
+	s := inlineEdge(it, vertical)
 	return it.b.margin[s] + it.b.border[s] + it.b.padding[s]
+}
+
+func inlineAdvance(b *box, vertical bool) float64 {
+	if vertical {
+		return b.h + b.margin.vertical()
+	}
+	return b.w + b.margin.horizontal()
 }
 
 // inline lays out the inline content of a block container in lines (CSS 2
 // §9.4.2, CSS Text 3 §5) and returns its height.
-func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, measure bool) float64 {
+func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, measure, vertical bool) float64 {
 	all := l.items(b)
 	items := all.items
 	shared := true // items are those of the box
+	if vertical {
+		all = &inlineContent{slices.Clone(items), all.bidi}
+		items, shared = all.items, false
+		for i := range items {
+			if items[i].kind == iText {
+				l.measureVerticalText(&items[i])
+			}
+		}
+	}
 	x0, y0 := b.border[left]+b.padding[left], b.border[top]+b.padding[top]
+	if vertical {
+		i, _ := b.s.inlineSides()
+		j, _ := b.s.blockSides()
+		x0, y0 = b.border[i]+b.padding[i], b.border[j]+b.padding[j]
+	}
 
 	// Inline boxes and atomic boxes are sized first.
 	for i := range items {
@@ -134,14 +163,24 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 			it.b.frags = it.b.frags[:0]
 		case iAtomic:
 			l.edges(it.b, cw)
-			w := l.borderWidth(it.b, cw, ch, cw, true)
-			l.layout(it.b, input{cw, ch, w, none, false}, nil, 0, 0, measure)
+			if vertical {
+				l.layout(it.b, input{cw, cw, none, none, false}, nil, 0, 0, measure)
+			} else {
+				w := l.borderWidth(it.b, cw, ch, cw, true)
+				l.layout(it.b, input{cw, ch, w, none, false}, nil, 0, 0, measure)
+			}
+		case iFloat:
+			if vertical {
+				l.edges(it.b, cw)
+				l.layout(it.b, input{cw, cw, none, none, false}, nil, 0, 0, measure)
+				it.kind = iAtomic
+			}
 		}
 	}
 	// A block's own list marker holds a line.
 	needLine := b.marker || b.parent != nil && b.el == nil && b.parent.marker && b.parent.kids[0] == b
 
-	lb := &lineBuilder{l: l, block: b}
+	lb := &lineBuilder{l: l, block: b, vertical: vertical}
 	lb.strut = lb.fontSpan(b.s)
 	quirks := l.v.quirks
 
@@ -208,18 +247,22 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 					content = content || u.text != ""
 					anywhere = anywhere || u.b.s.anywhere && !u.b.s.noWrap
 				case iAtomic:
-					w, ut, content = u.b.w+u.b.margin.horizontal(), 0, true
+					w, ut, content = inlineAdvance(u.b, vertical), 0, true
 				case iTab:
 					stop := u.b.s.tabSize
 					if !u.b.s.tabPx {
-						stop *= l.v.opts.Measurer.Advance(" ", u.b.s.font)
+						space := l.v.opts.Measurer.Advance(" ", u.b.s.font)
+						if vertical {
+							space = l.verticalAdvance(" ", u.b.s)
+						}
+						stop *= space
 					}
 					if stop > 0 {
 						w = stop - math.Mod(pos, stop)
 					}
 					u.w, ut, content = w, 0, true
 				case iOpen, iClose:
-					w = edgeWidth(u)
+					w = edgeWidth(u, vertical)
 					if w != 0 {
 						ut = 0
 					}
@@ -234,7 +277,7 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 				if u.after {
 					for j < len(items) && (items[j].kind == iClose || items[j].kind == iOut) {
 						if items[j].kind == iClose {
-							w := edgeWidth(&items[j])
+							w := edgeWidth(&items[j], vertical)
 							uw += w
 							pos += w
 						}
@@ -261,7 +304,7 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 						// Another width may not need the cuts.
 						all, shared = &inlineContent{slices.Clone(items), all.bidi}, false
 					}
-					if l.splitGraphemes(all, i, j) {
+					if l.splitGraphemes(all, i, j, vertical) {
 						items = all.items
 						continue
 					}
@@ -275,9 +318,9 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 					w = u.w
 					used = used || u.text != ""
 				case iAtomic:
-					w, used = u.b.w+u.b.margin.horizontal(), true
+					w, used = inlineAdvance(u.b, vertical), true
 				case iOpen, iClose:
-					w = edgeWidth(u)
+					w = edgeWidth(u, vertical)
 					used = used || w != 0
 				case iBreak:
 					used = true
@@ -302,13 +345,15 @@ func (l *layouter) inline(b *box, cw, ch float64, fc *floats, ox, oy float64, me
 	if needLine && lines == 0 {
 		y += lb.strut.up + lb.strut.down
 	}
-	l.inlineBounds(b, items)
+	if !vertical {
+		l.inlineBounds(b, items)
+	}
 	return y
 }
 
 // splitGraphemes cuts the text items from i to j into single graphemes, for
 // overflow-wrap: anywhere. It reports whether there was anything to cut.
-func (l *layouter) splitGraphemes(c *inlineContent, i, j int) bool {
+func (l *layouter) splitGraphemes(c *inlineContent, i, j int, vertical bool) bool {
 	var out []item
 	changed := false
 	for _, it := range c.items[i:j] {
@@ -320,7 +365,11 @@ func (l *layouter) splitGraphemes(c *inlineContent, i, j int) bool {
 		for g := graphemes.FromString(it.text); g.Next(); {
 			x := it
 			x.text, x.after = g.Value(), true
-			l.measureText(&x)
+			if vertical {
+				l.measureVerticalText(&x)
+			} else {
+				l.measureText(&x)
+			}
 			out = append(out, x)
 		}
 		if len(out) > start {
@@ -344,6 +393,7 @@ type lineInfo struct {
 // exists: one with nothing to show takes no room.
 func (l *layouter) finishLine(lb *lineBuilder, items []item, line []placed, in lineInfo) (float64, bool) {
 	b := lb.block
+	vertical := lb.vertical
 	lb.groups = append(lb.groups[:0], group{math.Inf(1), math.Inf(-1), false})
 	// Boxes still open from the line before take their place again.
 	open := lb.stack
@@ -393,8 +443,11 @@ func (l *layouter) finishLine(lb *lineBuilder, items []item, line []placed, in l
 		case iAtomic:
 			a := it.b
 			mh := a.h + a.margin.vertical()
+			if vertical {
+				mh = a.w + a.margin.horizontal()
+			}
 			base := mh
-			if a.hasBase && a.kind != kReplaced {
+			if !vertical && a.hasBase && a.kind != kReplaced {
 				switch {
 				case a.kind == kBlock && a.s.scrolls():
 				case a.kind == kBlock:
@@ -513,8 +566,16 @@ func (l *layouter) finishLine(lb *lineBuilder, items []item, line []placed, in l
 			e.min, e.max = in.x+shift, in.x+shift
 		}
 		add(e.min, e.max)
-		f := Rect{X: e.min, Y: baselineOf(o.span) - o.span.asc - o.b.padding[top] - o.b.border[top], W: e.max - e.min,
-			H: o.span.asc + o.span.desc + o.b.padding.vertical() + o.b.border.vertical()}
+		blockStart, _ := o.b.s.blockSides()
+		pad := o.b.padding.vertical() + o.b.border.vertical()
+		if vertical {
+			pad = o.b.padding.horizontal() + o.b.border.horizontal()
+		}
+		if !vertical {
+			blockStart = top
+		}
+		f := Rect{X: e.min, Y: baselineOf(o.span) - o.span.asc - o.b.padding[blockStart] - o.b.border[blockStart], W: e.max - e.min,
+			H: o.span.asc + o.span.desc + pad}
 		if in.phantom {
 			f.Y, f.H = in.y, 0
 		}
@@ -541,13 +602,18 @@ func (l *layouter) finishLine(lb *lineBuilder, items []item, line []placed, in l
 		it := &items[line[k].i]
 		x := in.x + shift + line[k].x + offsets[k]
 		w := line[k].w
+		inlineStart, inlineEnd := it.b.s.inlineSides()
+		blockStart, _ := it.b.s.blockSides()
+		if !vertical {
+			inlineStart, inlineEnd, blockStart = left, right, top
+		}
 		switch it.kind {
 		case iOpen:
 			lb.stack = append(lb.stack, openBox{it.b, spans[k]})
 			extents = append(extents, empty)
-			m := it.b.margin[left]
+			m := it.b.margin[inlineStart]
 			if it.level&1 == 1 {
-				add(x, x+w-it.b.margin[right])
+				add(x, x+w-it.b.margin[inlineEnd])
 			} else {
 				add(x+m, x+w)
 			}
@@ -556,9 +622,9 @@ func (l *layouter) finishLine(lb *lineBuilder, items []item, line []placed, in l
 				continue
 			}
 			if it.level&1 == 1 {
-				add(x+it.b.margin[left], x+w)
+				add(x+it.b.margin[inlineStart], x+w)
 			} else {
-				add(x, x+w-it.b.margin[right])
+				add(x, x+w-it.b.margin[inlineEnd])
 			}
 			end()
 		case iText, iTab, iBreak:
@@ -584,8 +650,8 @@ func (l *layouter) finishLine(lb *lineBuilder, items []item, line []placed, in l
 			}
 		case iAtomic:
 			a := it.b
-			a.x = x + a.margin[left]
-			a.y = baselineOf(spans[k]) - spans[k].up + a.margin[top]
+			a.x = x + a.margin[inlineStart]
+			a.y = baselineOf(spans[k]) - spans[k].up + a.margin[blockStart]
 			add(x, x+w)
 		case iOut:
 			it.b.staticX, it.b.staticY = x, in.y
