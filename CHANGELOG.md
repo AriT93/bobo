@@ -29,6 +29,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Support `setRangeText`, `select` events and form data events in form fields (#230)
 - Preserve default form submission when an input changes to a submit button during a click (#230)
 - Refresh disabled state for form-associated custom elements across detached fieldset changes (#230)
+- Upgrade custom elements in markup that a page parses into a detached tree (#230)
 
 - Load classic and module worker imports across origins, transfer readable
   streams to workers and share the WebAssembly memory limit (#218)
