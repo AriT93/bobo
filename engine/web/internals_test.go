@@ -1,6 +1,7 @@
 package web
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/AriT93/bobo/engine/dom"
@@ -49,6 +50,17 @@ func TestFormAssociatedInternals(t *testing.T) {
 		`try{x.i.setValidity({valueMissing:true},"Required",document.body)}catch(e){e.name}`, "NotFoundError",
 		`x.setAttribute("readonly",""); x.i.willValidate`, "false",
 		`f.reset(); document.querySelector("fieldset").disabled=true; log.join(",")`, "form:form,reset,disabled:true")
+}
+
+func TestInputTypeChangeDuringClickKeepsDefaultSubmitAction(t *testing.T) {
+	p := open(t, nil, `<form action="/submit"><input type="text" name="answer" value="v1"></form>`, options_{}).settle()
+	if got := p.eval(`let f=document.querySelector("form"), input=f.elements.answer; input.addEventListener("click",()=>{input.type="submit"; input.value="v2"; f.submit(); input.value="v3"}); input.click(); "clicked"`); got != "clicked" {
+		t.Fatalf("click: %s", got)
+	}
+	p.settle()
+	if len(p.h.nav) != 1 || !strings.Contains(p.h.nav[0].URL, "answer=v3") {
+		t.Fatalf("navigations = %#v, want one submission with answer=v3", p.h.nav)
+	}
 }
 
 func TestFormAttributeOwnerRefresh(t *testing.T) {

@@ -530,11 +530,9 @@ func (w *Window) activation(n *dom.Node) dom.Activation {
 		}
 	case atom.Button:
 	case atom.Input:
-		switch inputType(n) {
-		case "submit", "image", "reset", "checkbox", "radio":
-		default:
-			return nil
-		}
+		// Input's activation behavior depends on its type when the click
+		// event finishes. A listener can change a text input into a submit
+		// button before its default action runs.
 	case atom.Label:
 	case atom.Summary:
 		if p := n.Parent; !p.Is(atom.Details) || child(p, atom.Summary) != n {
