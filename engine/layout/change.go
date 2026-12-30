@@ -75,7 +75,13 @@ func (v *View) changed(c dom.Change) {
 		if root := c.Node.Root(); root.Type == dom.ShadowRootNode && v.known(root.Host) && hasSlot(c.Child) {
 			v.reassign(root.Host)
 		}
-		if c.Child.Type != dom.ElementNode && c.Child.Type != dom.TextNode && c.Child.Type != dom.CDATASectionNode || !v.known(n) {
+		if c.Child.Type != dom.ElementNode && c.Child.Type != dom.TextNode && c.Child.Type != dom.CDATASectionNode {
+			return
+		}
+		if !v.known(n) {
+			// A node leaving a rendered slot can enter an unrendered part
+			// of the light tree. Its old flattened style is no longer valid.
+			v.forget(c.Child)
 			return
 		}
 		if c.Child.Type == dom.ElementNode {
