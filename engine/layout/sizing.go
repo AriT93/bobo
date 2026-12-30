@@ -131,6 +131,12 @@ func (l *layouter) contribution(b *box) (float64, float64) {
 }
 
 func (l *layouter) inlineIntrinsic(b *box) (lo, hi float64) {
+	return l.inlineIntrinsicAxis(b, false)
+}
+
+// inlineIntrinsicAxis measures advances on the selected physical inline axis.
+// Atomic and floated boxes contribute their physical height in vertical text.
+func (l *layouter) inlineIntrinsicAxis(b *box, vertical bool) (lo, hi float64) {
 	items := l.items(b).items
 	indent := b.s.indent.or(0, 0)
 	unit, line := indent, indent
@@ -158,17 +164,39 @@ func (l *layouter) inlineIntrinsic(b *box) (lo, hi float64) {
 			}
 			add(w, w)
 		case iAtomic:
-			a, z := l.contribution(it.b)
+			var a, z float64
+			if vertical {
+				a, z = l.verticalAtomicContribution(it.b)
+			} else {
+				a, z = l.contribution(it.b)
+			}
 			add(a, z)
 			unitTrail, lineTrail = 0, 0
 		case iFloat:
-			a, z := l.contribution(it.b)
+			var a, z float64
+			if vertical {
+				// An auto-height float can depend on its eventual containing
+				// block. Do not cache a preliminary layout of it here.
+				if _, ok := sized(it.b.s.height, none, 0, it.b.s.borderBox); ok {
+					a, z = l.verticalAtomicContribution(it.b)
+				} else {
+					a, z = l.contribution(it.b)
+				}
+			} else {
+				a, z = l.contribution(it.b)
+			}
 			lo = max(lo, a)
 			line += z
 		case iOpen, iClose:
 			s, side := it.b.s, left
 			if (it.kind == iClose) != (it.level&1 == 1) {
 				side = right
+			}
+			if vertical {
+				side = top
+				if (it.kind == iClose) != (it.level&1 == 1) {
+					side = bottom
+				}
 			}
 			w := s.margin[side].or(0, 0) + s.padding[side].or(0, 0) + s.border[side]
 			if it.kind == iOpen && it.b.noStart || it.kind == iClose && it.b.noEnd {
@@ -184,6 +212,20 @@ func (l *layouter) inlineIntrinsic(b *box) (lo, hi float64) {
 	}
 	end()
 	return lo, hi
+}
+
+func (l *layouter) verticalAtomicContribution(b *box) (float64, float64) {
+	margin, border, padding := b.s.edges(0)
+	pb := border.vertical() + padding.vertical()
+	if h, ok := sized(b.s.height, none, pb, b.s.borderBox); ok {
+		h = limitHeight(b, h, none) + margin.vertical()
+		return h, h
+	}
+	available := l.v.opts.Width
+	w := l.borderWidth(b, available, none, available, true)
+	l.layout(b, input{available, none, w, none, false}, newFloats(), 0, 0, true)
+	h := b.h + b.margin.vertical()
+	return h, h
 }
 
 func contentKeyword(n length) bool {

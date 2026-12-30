@@ -1137,6 +1137,13 @@ func (l *layouter) rowContributions(b *box, g *gridLayout, collect bool) []gridC
 			} else {
 				shim := h - it.height
 				m = max(min(h, rows.fixedMax(it.span[1])), c.margin.vertical()+c.border.vertical()+c.padding.vertical()+shim)
+				if c.kind == kBlock && c.s.writingMode != horizontalTB && c.ifc {
+					// An orthogonal item's automatic row minimum is its
+					// min-content inline size, not its max-content height.
+					lo, _ := l.verticalIntrinsicInline(c)
+					pb := c.border.vertical() + c.padding.vertical()
+					m = min(m, lo+pb+c.margin.vertical())
+				}
 			}
 		}
 		sizes = append(sizes, gridContribution{span: it.span[1], min: m, lo: h, hi: h})
