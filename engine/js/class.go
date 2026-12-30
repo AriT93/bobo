@@ -22,9 +22,10 @@ type Class struct {
 	// New returns the Go object for a constructor call. If nil, the
 	// constructor throws. The object may already have a wrapper: it then gets
 	// the prototype of new.target.
-	New     func(*Call) (any, error)
-	Length  int // of the constructor
-	Exposed []string
+	New      func(*Call) (any, error)
+	Length   int  // of the constructor
+	Callable bool // also permit a direct call, with the constructor as new.target
+	Exposed  []string
 	// Global puts the members on the instance. Use it with SetGlobal.
 	Global  bool
 	Members []*Member
@@ -112,6 +113,9 @@ func (rl *Realm) function(ctx uintptr, key funcKey, f hostFunc, name string, len
 	fp, proto := callback(callHost), int32(q.EJS_CFUNC_generic_magic)
 	if f.class != nil {
 		proto = q.EJS_CFUNC_constructor_magic
+		if f.class.Callable {
+			proto = q.EJS_CFUNC_constructor_or_func_magic
+		}
 	}
 	v := q.XJS_NewCFunction2(r.tls, ctx, fp, p, int32(length), proto, id)
 	if v.Ftag == q.EJS_TAG_EXCEPTION {
@@ -130,6 +134,13 @@ func callHost(t *libc.TLS, ctx uintptr, this raw, argc int32, argv uintptr, magi
 		return rl.invoke(f.call, c)
 	}
 	c.this, c.newTarget = rawUndefined, this
+	if f.class.Callable && q.XJS_IsConstructor(t, ctx, this) == 0 {
+		info, err := rl.classInfo(f.class)
+		if err != nil {
+			return rl.throw(err)
+		}
+		c.newTarget = info.ctor
+	}
 	return rl.invoke(f.class.construct, c)
 }
 
@@ -138,7 +149,15 @@ func (cl *Class) construct(c *Call) (Value, error) {
 	if cl.New == nil {
 		return Value{}, TypeErrorf("Illegal constructor")
 	}
-	p, err := rl.Get(c.NewTarget(), "prototype")
+	newTarget := c.NewTarget()
+	if newTarget.IsUndefined() {
+		info, err := rl.classInfo(cl)
+		if err != nil {
+			return Undefined, err
+		}
+		newTarget = rl.r.own(rl.r.dup(info.ctor))
+	}
+	p, err := rl.Get(newTarget, "prototype")
 	if err != nil {
 		return Value{}, err
 	}

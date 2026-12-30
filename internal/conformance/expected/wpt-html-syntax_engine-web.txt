@@ -42,7 +42,6 @@ html/syntax/parsing-html-fragments/fragment-parse-form-owner-001.html: parser-as
 html/syntax/parsing/DOMContentLoaded-defer.html: The end: DOMContentLoaded and defer scripts
 html/syntax/parsing/adoption-agency-remove-steps.html: Adoption agency cycle removal updates Selection
 html/syntax/parsing/adoption-agency-remove-steps.html: Adoption agency removal clears focused element
-html/syntax/parsing/adoption-agency-remove-steps.html: Adoption agency removal fires slotchange event on previously assigned slot
 html/syntax/parsing/adoption-agency-remove-steps.html: Adoption agency removal updates Selection and does not leak UA shadow root
 html/syntax/parsing/adoption-agency-reparenting-cycle.html
 html/syntax/parsing/adoption-agency-reparenting-cycle.html: Adoption agency move that would create a cycle (furthest block contains common ancestor)
@@ -102,7 +101,6 @@ html/syntax/parsing/insert-into-nonempty-document.html: A DOCTYPE token is dropp
 html/syntax/parsing/insert-into-nonempty-document.html: An html start tag is dropped when the Document already has an element child
 html/syntax/parsing/insert-into-nonempty-document.html: Baseline: a DOCTYPE token appends a doctype to an empty Document
 html/syntax/parsing/no-doctype-name.html: Doctype without root name should have the empty string as the name.
-html/syntax/parsing/noscript-template-querySelector.html: noscript contents are escaped when serialized in a template
 html/syntax/parsing/parser-text-node-coalescing-and-mutations.html
 html/syntax/parsing/parser-text-node-coalescing-and-mutations.html: Aborting an active parser via window.stop() retains flushed text and discards subsequent chunks
 html/syntax/parsing/parser-text-node-coalescing-and-mutations.html: Active formatting element reconstruction during foster-parented table text coalesces characters into the reconstructed element
@@ -157,7 +155,6 @@ html/syntax/parsing/truncated-markup-declaration-at-eof.html: An incomplete mark
 html/syntax/serializing-html-fragments/escaping.html: template.innerHTML
 html/syntax/speculative-charset/speculative-script.tentative.html
 html/syntax/speculative-charset/speculative-script.tentative.html: Speculative script
-html/syntax/speculative-parsing/expect-no-linked-resources/no-speculative-fetch.tentative.optional.html
 html/syntax/speculative-parsing/expect-no-linked-resources/no-speculative-fetch.tentative.optional.html: expect-no-linked-resources hint was ignored
 html/syntax/speculative-parsing/generated/document-write/base-href-script-src.tentative.sub.html: Speculative parsing, document.write(): base-href-script-src
 html/syntax/speculative-parsing/generated/document-write/base-in-dsd.tentative.sub.html: Speculative parsing, document.write(): base-in-dsd

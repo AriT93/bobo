@@ -59,4 +59,3 @@ html/browsers/origin/relaxing-the-same-origin-restriction/document_domain.html: 
 html/browsers/origin/relaxing-the-same-origin-restriction/document_domain_setter.html: same-origin-domain iframe
 html/browsers/origin/relaxing-the-same-origin-restriction/document_domain_setter_srcdoc.html: srcdoc can access with valid 'document.domain'.
 html/browsers/origin/relaxing-the-same-origin-restriction/sandboxed-document_domain.html: Sandboxed document.domain
-html/browsers/origin/relaxing-the-same-origin-restriction/sandboxed-document_domain.html: Sandboxed document.domain 4

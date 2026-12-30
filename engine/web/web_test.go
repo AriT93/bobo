@@ -1054,3 +1054,30 @@ func TestTypingIntoControls(t *testing.T) {
 		p.close()
 	}
 }
+
+// Submissions in one task: which of them navigate.
+func TestSubmitTwice(t *testing.T) {
+	for _, c := range []struct{ script, want string }{
+		{`b.onclick = () => { f.submit(); n.value = 2 }; b.click()`, "https://a.test/t?n=2"},
+		{`b.onclick = () => { f.target = "_top"; f.submit(); f.target = ""; n.value = 2 }; b.click()`, "https://a.test/t?n=2"},
+		{`f.submit(); n.value = 2; f.submit()`, "https://a.test/t?n=2"},
+		{`f.submit(); location = "/l"`, "https://a.test/l"},
+		{`f.submit(); location.hash = "x"`, "https://a.test/t?n=1"},
+		{`f.onsubmit = () => { location = "/l" }; b.click()`, "https://a.test/l https://a.test/t?n=1"},
+	} {
+		h := &host{}
+		p := open(t, h, `<form id=f action="https://a.test/t"><input name=n id=n value=1><button id=b>go</button></form>`, options_{}).settle()
+		p.eval(c.script + `; ""`)
+		p.settle()
+		var got []string
+		h.mu.Lock()
+		for _, n := range h.nav {
+			got = append(got, n.URL)
+		}
+		h.mu.Unlock()
+		if s := strings.Join(got, " "); s != c.want {
+			t.Errorf("%s: %s, want %s", c.script, s, c.want)
+		}
+		p.close()
+	}
+}

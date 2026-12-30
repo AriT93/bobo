@@ -7,7 +7,11 @@
 // docs/conformance.md describes it.
 package main
 
-import "github.com/AriT93/bobo/internal/conformance"
+import (
+	"strings"
+
+	"github.com/AriT93/bobo/internal/conformance"
+)
 
 const update = "(cd internal/conformance/quickjs && go run -mod=mod . -update)"
 
@@ -17,6 +21,33 @@ func main() {
 		if err != nil {
 			return nil, err
 		}
-		return conformance.RunTest262(dir, engine{}, o)
+		reports, err := conformance.RunTest262(dir, engine{}, o)
+		if err != nil {
+			return nil, err
+		}
+		featureOptions := o
+		featureOptions.Filter.RequiredPaths = [][]string{{
+			"test/built-ins/Array/fromAsync/",
+			"test/built-ins/DisposableStack/",
+			"test/built-ins/AsyncDisposableStack/",
+			"test/built-ins/SuppressedError/",
+			"test/built-ins/Iterator/",
+			"test/built-ins/Symbol/dispose",
+			"test/built-ins/Symbol/asyncDispose",
+			"test/built-ins/AsyncIteratorPrototype/",
+			"test/built-ins/NativeErrors/SuppressedError",
+		}}
+		features, err := conformance.RunTest262(dir, engineJS{}, featureOptions)
+		if err != nil {
+			return nil, err
+		}
+		// The core subset holds the same tests again.
+		for _, r := range features {
+			if name, ok := strings.CutPrefix(r.Suite, "test262/"); ok {
+				r.Suite = "test262-features/" + name
+				reports = append(reports, r)
+			}
+		}
+		return reports, nil
 	})
 }

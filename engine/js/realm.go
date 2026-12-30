@@ -49,12 +49,14 @@ type Intrinsic string
 // The built-in objects that Realm.Intrinsic gives, whatever a script did to the
 // globals.
 const (
-	ErrorPrototype    Intrinsic = "Error.prototype"
-	IteratorPrototype Intrinsic = "Iterator.prototype"
-	ArrayValues       Intrinsic = "Array.prototype.values"
-	ArrayKeys         Intrinsic = "Array.prototype.keys"
-	ArrayEntries      Intrinsic = "Array.prototype.entries"
-	ArrayForEach      Intrinsic = "Array.prototype.forEach"
+	ErrorPrototype          Intrinsic = "Error.prototype"
+	IteratorPrototype       Intrinsic = "Iterator.prototype"
+	IteratorHelperPrototype Intrinsic = "IteratorHelper.prototype"
+	AsyncIteratorPrototype  Intrinsic = "AsyncIterator.prototype"
+	ArrayValues             Intrinsic = "Array.prototype.values"
+	ArrayKeys               Intrinsic = "Array.prototype.keys"
+	ArrayEntries            Intrinsic = "Array.prototype.entries"
+	ArrayForEach            Intrinsic = "Array.prototype.forEach"
 )
 
 // Intrinsic returns a built-in object.
@@ -127,12 +129,13 @@ func (rl *Realm) setup() error {
 		return rl.hold(r.raw(p.Get))
 	}
 	rl.intrinsics = map[Intrinsic]raw{
-		ErrorPrototype:    keep("Error", "prototype"),
-		IteratorPrototype: keep("Iterator", "prototype"),
-		ArrayValues:       keep("Array", "prototype", "values"),
-		ArrayKeys:         keep("Array", "prototype", "keys"),
-		ArrayEntries:      keep("Array", "prototype", "entries"),
-		ArrayForEach:      keep("Array", "prototype", "forEach"),
+		ErrorPrototype:         keep("Error", "prototype"),
+		IteratorPrototype:      keep("Iterator", "prototype"),
+		AsyncIteratorPrototype: rl.hold(at[q.TJSContext](ctx).Fasync_iterator_proto),
+		ArrayValues:            keep("Array", "prototype", "values"),
+		ArrayKeys:              keep("Array", "prototype", "keys"),
+		ArrayEntries:           keep("Array", "prototype", "entries"),
+		ArrayForEach:           keep("Array", "prototype", "forEach"),
 	}
 	rl.symbol = keep("Symbol")
 	rl.then = keep("Promise", "prototype", "then")
@@ -148,6 +151,12 @@ func (rl *Realm) setup() error {
 	}
 	rl.keeper = rl.hold(k)
 	r.free(k)
+	if err := installER(rl); err != nil {
+		return err
+	}
+	if err := installFromAsync(rl); err != nil {
+		return err
+	}
 	c.handle = rl.keeper
 	return rl.guardTransfer()
 }

@@ -1,0 +1,627 @@
+custom-elements/CustomElementRegistry.html: customElements.define must get "observedAttributes" property on the constructor prototype when "attributeChangedCallback" is present
+custom-elements/CustomElementRegistry.html: customElements.define must get callbacks of the constructor prototype
+custom-elements/CustomElementRegistry.html: customElements.define must get four additional callbacks on the prototype if formAssociated is converted to true
+custom-elements/CustomElementRegistry.html: customElements.define must rethrow an exception thrown while getting additional formAssociated callbacks on the constructor prototype
+custom-elements/builtin-coverage.html: a: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: a: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: a: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: abbr: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: abbr: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: abbr: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: address: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: address: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: address: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: area: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: area: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: area: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: article: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: article: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: article: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: aside: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: aside: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: aside: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: audio: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: audio: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: audio: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: b: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: b: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: b: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: base: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: base: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: base: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: bdi: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: bdi: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: bdi: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: bdo: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: bdo: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: bdo: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: blockquote: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: blockquote: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: blockquote: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: body: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: body: document parser should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: body: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: br: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: br: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: br: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: button: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: button: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: button: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: canvas: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: canvas: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: canvas: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: caption: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: caption: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: caption: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: cite: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: cite: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: cite: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: code: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: code: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: code: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: col: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: col: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: col: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: colgroup: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: colgroup: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: colgroup: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: data: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: data: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: data: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: datalist: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: datalist: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: datalist: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dd: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dd: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dd: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: del: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: del: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: del: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: details: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: details: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: details: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dfn: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dfn: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dfn: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dialog: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dialog: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dialog: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: div: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: div: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: div: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dl: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dl: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dl: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dt: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dt: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: dt: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: em: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: em: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: em: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: embed: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: embed: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: embed: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: fieldset: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: fieldset: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: fieldset: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: figcaption: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: figcaption: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: figcaption: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: figure: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: figure: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: figure: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: footer: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: footer: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: footer: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: form: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: form: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: form: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h1: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h1: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h1: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h2: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h2: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h2: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h3: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h3: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h3: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h4: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h4: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h4: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h5: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h5: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h5: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h6: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h6: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: h6: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: header: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: header: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: header: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: hgroup: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: hgroup: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: hgroup: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: hr: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: hr: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: hr: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: html: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: html: document parser should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: html: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: i: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: i: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: i: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: iframe: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: iframe: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: iframe: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: img: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: img: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: img: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: input: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: input: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: input: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ins: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ins: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ins: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: kbd: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: kbd: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: kbd: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: label: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: label: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: label: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: legend: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: legend: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: legend: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: li: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: li: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: li: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: link: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: link: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: link: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: main: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: main: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: main: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: map: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: map: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: map: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: mark: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: mark: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: mark: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: menu: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: menu: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: menu: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: meta: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: meta: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: meta: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: meter: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: meter: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: meter: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: nav: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: nav: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: nav: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: noscript: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: noscript: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: noscript: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: object: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: object: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: object: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ol: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ol: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ol: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: optgroup: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: optgroup: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: optgroup: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: option: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: option: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: option: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: output: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: output: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: output: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: p: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: p: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: p: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: param: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: param: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: param: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: picture: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: picture: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: picture: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: pre: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: pre: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: pre: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: progress: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: progress: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: progress: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: q: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: q: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: q: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: rp: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: rp: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: rp: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: rt: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: rt: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: rt: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ruby: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ruby: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ruby: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: s: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: s: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: s: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: samp: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: samp: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: samp: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: script: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: script: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: script: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: section: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: section: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: section: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: select: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: select: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: select: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: slot: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: slot: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: slot: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: small: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: small: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: small: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: source: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: source: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: source: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: span: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: span: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: span: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: strong: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: strong: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: strong: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: style: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: style: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: style: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: sub: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: sub: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: sub: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: summary: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: summary: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: summary: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: sup: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: sup: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: sup: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: table: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: table: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: table: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: tbody: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: tbody: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: tbody: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: td: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: td: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: td: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: template: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: template: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: template: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: textarea: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: textarea: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: textarea: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: tfoot: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: tfoot: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: tfoot: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: th: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: th: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: th: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: thead: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: thead: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: thead: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: time: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: time: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: time: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: title: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: title: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: title: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: tr: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: tr: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: tr: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: track: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: track: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: track: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: u: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: u: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: u: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ul: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ul: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: ul: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: var: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: var: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: var: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: video: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: video: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: video: innerHTML should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: wbr: Operator 'new' should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: wbr: document.createElement() should instantiate a customized built-in element
+custom-elements/builtin-coverage.html: wbr: innerHTML should instantiate a customized built-in element
+custom-elements/cross-realm-callback-report-exception.html
+custom-elements/custom-element-reaction-queue.html: Mutating another custom element inside adopted callback must invoke all pending callbacks on the mutated element
+custom-elements/custom-element-reaction-queue.html: Upgrading a custom element must not invoke attributeChangedCallback for the attribute that is changed during upgrading
+custom-elements/custom-element-reaction-queue.html: Upgrading a custom element must not invoke disconnectedCallback if the element is disconnected during upgrading
+custom-elements/custom-element-reaction-queue.html: Upgrading a disconnected custom element must not invoke connectedCallback if the element is connected during upgrading
+custom-elements/element-internals-behaviors.tentative.html: Behavior state is preserved across disconnect and reconnect
+custom-elements/element-internals-behaviors.tentative.html: HTMLSubmitButtonBehavior cannot be subclassed
+custom-elements/element-internals-behaviors.tentative.html: attachInternals throws TypeError for DOM element in behaviors array
+custom-elements/element-internals-behaviors.tentative.html: attachInternals throws TypeError for duplicate behavior instance
+custom-elements/element-internals-behaviors.tentative.html: attachInternals throws TypeError for multiple instances of same behavior type
+custom-elements/element-internals-behaviors.tentative.html: attachInternals throws TypeError for null in behaviors array
+custom-elements/element-internals-behaviors.tentative.html: attachInternals throws TypeError for number in behaviors array
+custom-elements/element-internals-behaviors.tentative.html: attachInternals throws TypeError for plain object in behaviors array
+custom-elements/element-internals-behaviors.tentative.html: attachInternals throws TypeError for string in behaviors array
+custom-elements/element-internals-behaviors.tentative.html: attachInternals throws TypeError for undefined in behaviors array
+custom-elements/element-internals-behaviors.tentative.html: attachInternals throws TypeError when behavior is already attached to another element
+custom-elements/element-internals-behaviors.tentative.html: behaviors array cannot be modified after attachment
+custom-elements/element-internals-behaviors.tentative.html: behaviors empty array belongs to its own realm across iframes
+custom-elements/element-internals-behaviors.tentative.html: behaviors empty array belongs to its own realm in a sandboxed iframe
+custom-elements/element-internals-behaviors.tentative.html: behaviors is a read-only frozen array
+custom-elements/element-internals-behaviors.tentative.html: behaviors returns a distinct frozen array per element with stable identity
+custom-elements/element-internals-behaviors.tentative.html: behaviors returns empty array when no behaviors configured
+custom-elements/parser/parser-sets-attributes-after-built-in-html-script-constructor.html: <html is=...> overwrites constructor-set attribute observably
+custom-elements/parser/parser-sets-attributes-after-built-in-html-script-constructor.html: <html is=...> preserves constructor-set attributes and sets token attributes when constructor returns a different object
+custom-elements/parser/parser-sets-attributes-after-built-in-html-script-constructor.html: <html is=...> preserves constructor-set attributes and sets token attributes when constructor throws
+custom-elements/parser/parser-sets-attributes-after-built-in-html-script-constructor.html: <html is=...> sets attributes observably after synchronous custom element constructor
+custom-elements/parser/parser-sets-attributes-after-built-in-html-script-constructor.html: <script is=...> preserves constructor-set attributes and sets token attributes when constructor returns a different object
+custom-elements/parser/parser-sets-attributes-after-built-in-html-script-constructor.html: <script is=...> preserves constructor-set attributes and sets token attributes when constructor throws
+custom-elements/parser/parser-sets-attributes-after-built-in-html-script-constructor.html: <script is=...> sets attributes observably after synchronous custom element constructor
+custom-elements/parser/xml-parser-custom-element-reparents-during-construction.xhtml: Autonomous custom element reparented during synchronous XML parser construction is moved, not double-appended
+custom-elements/parser/xml-parser-custom-element-reparents-during-construction.xhtml: Customized built-in reparented during synchronous XML parser construction is moved, not double-appended
+custom-elements/parser/xml-parser-customized-builtin-input.xhtml: Customized built-in input is fully constructed when its constructor runs during XML parsing
+custom-elements/perform-microtask-checkpoint-before-construction-xml-parser.xhtml: XML parser must perform a microtask checkpoint before constructing a custom element
+custom-elements/perform-microtask-checkpoint-before-construction.html: HTML parser must perform a microtask checkpoint before constructing a custom element
+custom-elements/perform-microtask-checkpoint-before-construction.html: HTML parser must perform a microtask checkpoint before constructing a custom element during the adoption agency algorithm
+custom-elements/pseudo-class-defined-customized-builtins.html: <abbr is="my-abbr"> should not be :defined
+custom-elements/pseudo-class-defined-customized-builtins.html: <p is=""> should not be :defined
+custom-elements/pseudo-class-defined-customized-builtins.html: Without browsing context: createElement("abbr", is:"my-abbr") should not be :defined
+custom-elements/pseudo-class-defined-customized-builtins.html: Without browsing context: createElement("p", is:"") should not be :defined
+custom-elements/pseudo-class-defined-customized-builtins.html: Without browsing context: createElementNS("http://www.w3.org/1999/xhtml", "abbr", is:"my-abbr") should not be :defined
+custom-elements/pseudo-class-defined-customized-builtins.html: Without browsing context: createElementNS("http://www.w3.org/1999/xhtml", "p", is:"") should not be :defined
+custom-elements/pseudo-class-defined-customized-builtins.html: createElement("abbr", is:"my-abbr") should not be :defined
+custom-elements/pseudo-class-defined-customized-builtins.html: createElement("p", is:"") should not be :defined
+custom-elements/pseudo-class-defined-customized-builtins.html: createElementNS("http://www.w3.org/1999/xhtml", "abbr", is:"my-abbr") should not be :defined
+custom-elements/pseudo-class-defined-customized-builtins.html: createElementNS("http://www.w3.org/1999/xhtml", "p", is:"") should not be :defined
+custom-elements/pseudo-class-defined.html
+custom-elements/pseudo-class-defined.html: this.matches(:defined) should not match during an upgrade
+custom-elements/reactions/Document.html: execCommand on Document must enqueue a disconnected reaction when deleting a custom element from a contenteditable element
+custom-elements/reactions/Document.html: importNode on Document must construct a new custom element when importing a custom element from a template
+custom-elements/reactions/Document.html: open on Document must enqueue disconnectedCallback when removing a custom element
+custom-elements/reactions/HTMLOptionElement.html: selected on HTMLOptionElement must enqueue connectedCallback when cloning a custom element into selectedcontent
+custom-elements/reactions/HTMLOptionsCollection.html: The indexed setter on HTMLOptionsCollection must enqueue connectedCallback when inserting a custom element
+custom-elements/reactions/HTMLOptionsCollection.html: The indexed setter on HTMLOptionsCollection must enqueue disconnectedCallback when removing a custom element
+custom-elements/reactions/HTMLOptionsCollection.html: selectedIndex on HTMLOptionsCollection must enqueue connectedCallback when cloning a custom element into selectedcontent
+custom-elements/reactions/HTMLSelectElement.html: The indexed setter on HTMLSelectElement must enqueue connectedCallback when inserting a custom element
+custom-elements/reactions/HTMLSelectElement.html: The indexed setter on HTMLSelectElement must enqueue disconnectedCallback when removing a custom element
+custom-elements/reactions/HTMLSelectElement.html: selectedIndex on HTMLSelectElement must enqueue connectedCallback when cloning a custom element into selectedcontent
+custom-elements/reactions/HTMLSelectElement.html: value on HTMLSelectElement must enqueue connectedCallback when cloning a custom element into selectedcontent
+custom-elements/reactions/HTMLTableElement.html: caption on HTMLTableElement must enqueue connectedCallback when inserting a custom element
+custom-elements/reactions/HTMLTableElement.html: tFoot on HTMLTableElement must enqueue connectedCallback when inserting a custom element
+custom-elements/reactions/HTMLTableElement.html: tHead on HTMLTableElement must enqueue connectedCallback when inserting a custom element
+custom-elements/reactions/ShadowRoot.html: innerHTML on ShadowRoot must upgrade a custom element
+custom-elements/registries/Document-importNode-cross-document.window.js: Cloning including shadow tree with global registry (scoped registry target)
+custom-elements/registries/Document-importNode-cross-document.window.js: Cloning including shadow tree with scoped registry
+custom-elements/registries/Document-importNode-cross-document.window.js: Cloning including shadow tree with scoped registry (null registry target)
+custom-elements/registries/Document-importNode-cross-document.window.js: Cloning including shadow tree with scoped registry (scoped registry target)
+custom-elements/registries/Document-importNode-cross-document.window.js: Cloning with global registry (scoped registry target)
+custom-elements/registries/Document-importNode-cross-document.window.js: Cloning with scoped registry
+custom-elements/registries/Document-importNode-cross-document.window.js: Cloning with scoped registry (null registry target)
+custom-elements/registries/Document-importNode-explicit-registry.window.js: Cloning including shadow tree with explicit global registry (scoped registry target)
+custom-elements/registries/Document-importNode-explicit-registry.window.js: Cloning with explicit global registry (scoped registry target)
+custom-elements/registries/Document-importNode-explicit-registry.window.js: Cloning with null registry (scoped registry target)
+custom-elements/registries/Document-importNode-explicit-registry.window.js: Cloning with scoped registry (scoped registry target)
+custom-elements/registries/Element-customElementRegistry-exceptions.html: customElementRegistry on a failed custom element created by calling createElement on CustomElementRegistry should return the registry
+custom-elements/registries/Element-customElementRegistry-exceptions.html: customElementRegistry on a failed custom element created by parser should return the specified custom regsitry
+custom-elements/registries/Element-customElementRegistry-exceptions.html: customElementRegistry on a failed custom element created by setting innerHTML should return the associated scoped registry
+custom-elements/registries/Element-customElementRegistry.html: customElementRegistry inside a custom element constructor should return the correct registry
+custom-elements/registries/Element-customElementRegistry.html: customElementRegistry on a builtin element created by calling createElement on CustomElementRegistry should return the registry
+custom-elements/registries/Element-customElementRegistry.html: customElementRegistry on a clone of a declarative shadow tree with shadowrootcustomelementregistry should return null
+custom-elements/registries/Element-customElementRegistry.html: customElementRegistry on a clone of a declarative shadow tree with shadowrootcustomelementregistry should return the global registry after getting inserted into a document
+custom-elements/registries/Element-customElementRegistry.html: customElementRegistry on a defined custom element created by calling createElement on CustomElementRegistry should return the registry
+custom-elements/registries/Element-customElementRegistry.html: customElementRegistry on an element inside a declarative shadow DOM with shadowrootcustomelementregistry should return null
+custom-elements/registries/Element-customElementRegistry.html: customElementRegistry on an element inside a declarative shadow DOM with shadowrootcustomelementregistry should return the scoped registry after calling initialize
+custom-elements/registries/Element-customElementRegistry.html: customElementRegistry on an unknown element created by calling createElement on CustomElementRegistry should return the registry
+custom-elements/registries/Element-customElementRegistry.html: customElementRegistry on an upgarde candidate created by calling createElement on CustomElementRegistry should return the registry
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: A ShadowRoot attached in a document without a browsing context should use the scoped registry if explicitly specified in attachShadow
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: A newly attached ShadowRoot should use the global registry by default even if the host is within another shadow tree that uses a custom registry
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: A newly attached ShadowRoot should use the global registry by default even if the host uses a custom registry
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: A newly attached connected ShadowRoot should use the scoped registry if explicitly specified in attachShadow
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: A newly attached disconnected ShadowRoot should use the scoped registry if explicitly specified in attachShadow
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: attachShadow() should use null registry when customElementRegistry is null (host uses custom registry)
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: attachShadow() should use null registry when customElementRegistry is null (host uses global registry)
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: attachShadow() should use the null registry when the shadow host uses null registry and customElementRegistry is null
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: attchShadow on a builtin element with null customElementRegistry should create a ShadowRoot with null registry
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: attchShadow on a custom elememnt candidate with null customElementRegistry should create a ShadowRoot with null registry
+custom-elements/registries/ShadowRoot-init-customElementRegistry.html: attchShadow on a custom elememnt with null customElementRegistry should create a ShadowRoot with null registry
+custom-elements/registries/adoption-before-upgrade.window.js: Upgrade after adoption with global registry
+custom-elements/registries/adoption-before-upgrade.window.js: Upgrade after adoption with global registry (customElements of target not accessed before)
+custom-elements/registries/adoption-before-upgrade.window.js: Upgrade after adoption with global registry (scoped registry target)
+custom-elements/registries/adoption-global-registry.window.js: Element given the global registry by initialize() in a shadow root with a scoped registry, whose host is adopted into a document with a global registry
+custom-elements/registries/adoption-global-registry.window.js: Element given the global registry by initialize() in a shadow root with a scoped registry, whose host is adopted into a document without a browsing context
+custom-elements/registries/adoption-global-registry.window.js: Element with a null registry whose parent has the global registry in a shadow root with a scoped registry, whose host is adopted into a document with a global registry
+custom-elements/registries/adoption-global-registry.window.js: Element with the global registry in a shadow root with a scoped registry, adopted into a document with a global registry
+custom-elements/registries/adoption-global-registry.window.js: Element with the global registry in a shadow root with a scoped registry, adopted into a document without a browsing context
+custom-elements/registries/adoption-global-registry.window.js: Element with the global registry in a shadow root with a scoped registry, whose host is adopted into a document with a global registry
+custom-elements/registries/adoption-global-registry.window.js: Element with the global registry in a shadow root with a scoped registry, whose host is adopted into a document without a browsing context
+custom-elements/registries/adoption-global-registry.window.js: Element with the global registry in a shadow root with a scoped registry, whose host is adopted into a document without a browsing context and then into a document with a global registry
+custom-elements/registries/adoption-global-registry.window.js: Element with the global registry in a shadow root with a scoped registry, whose host is appended to another document, is upgraded by that document's registry
+custom-elements/registries/adoption-global-registry.window.js: Element with the global registry, adopted into another document and appended back to its shadow root with a scoped registry, is upgraded by the global registry
+custom-elements/registries/adoption-global-registry.window.js: Element with the global registry, appended from a shadow root with a scoped registry to one in another document, is upgraded by that document's registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element created with the scoped registry of the shadow root it is appended to, whose host is adopted into a document with a global registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element created with the scoped registry of the shadow root it is appended to, whose host is adopted into a document with a scoped registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element created with the scoped registry of the shadow root it is appended to, whose host is adopted into a document without a registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element in a document with a scoped registry, whose parent is adopted into a document with a global registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element in a document with a scoped registry, whose parent is adopted into a document with a scoped registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element in a document with a scoped registry, whose parent is adopted into a document without a registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element of a document with a scoped registry, adopted into a document with a global registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element of a document with a scoped registry, adopted into a document with a scoped registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element of a document with a scoped registry, adopted into a document without a registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element of a document with a scoped registry, appended to a shadow root with another scoped registry in a document with a global registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element parsed into a shadow root with a scoped registry, whose host is adopted into a document with a global registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element parsed into a shadow root with a scoped registry, whose host is adopted into a document with a scoped registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element parsed into a shadow root with a scoped registry, whose host is adopted into a document without a registry
+custom-elements/registries/adoption-inherited-scoped-registry.window.js: Element with the global registry, appended to a shadow root with a scoped registry in a document with a scoped registry
+custom-elements/registries/adoption-null-registry-element.window.js: Null registry element appended from a shadow root with a scoped registry to another document
+custom-elements/registries/adoption-null-registry-element.window.js: Null registry elements adopted in a shadow root with a null registry stay null when appended elsewhere
+custom-elements/registries/adoption-null-registry-element.window.js: Null registry elements appended from a document with a null registry into a shadow root with a scoped registry
+custom-elements/registries/adoption-null-registry-shadow-root.window.js: Shadow root attached in a document with a null registry, adopted into a document with a scoped registry
+custom-elements/registries/adoption-null-registry-shadow-root.window.js: Shadow root with a null registry adopted into a document with a scoped registry
+custom-elements/registries/adoption-null-registry-shadow-root.window.js: Shadow root with a null registry cloned into a document with a global registry
+custom-elements/registries/adoption-null-registry-shadow-root.window.js: initialize() on a shadow root adopted into a document with a null registry
+custom-elements/registries/adoption-null-registry-shadow-root.window.js: initialize() on a shadow root attached in a document with a null registry
+custom-elements/registries/adoption.window.js: Adoption including shadow root with explicit global registry
+custom-elements/registries/adoption.window.js: Adoption including shadow root with explicit global registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption including shadow root with explicit global registry into a scoped registry
+custom-elements/registries/adoption.window.js: Adoption including shadow root with explicit global registry into a scoped registry (null registry target)
+custom-elements/registries/adoption.window.js: Adoption including shadow root with explicit global registry into a scoped registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption including shadow root with global registry
+custom-elements/registries/adoption.window.js: Adoption including shadow root with global registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption including shadow root with global registry into a scoped registry
+custom-elements/registries/adoption.window.js: Adoption including shadow root with global registry into a scoped registry (null registry target)
+custom-elements/registries/adoption.window.js: Adoption including shadow root with global registry into a scoped registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption including shadow root with scoped registry
+custom-elements/registries/adoption.window.js: Adoption including shadow root with scoped registry (null registry target)
+custom-elements/registries/adoption.window.js: Adoption including shadow root with scoped registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption including shadow root with scoped registry into a scoped registry
+custom-elements/registries/adoption.window.js: Adoption including shadow root with scoped registry into a scoped registry (null registry target)
+custom-elements/registries/adoption.window.js: Adoption including shadow root with scoped registry into a scoped registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption with explicit global registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption with explicit global registry into a scoped registry
+custom-elements/registries/adoption.window.js: Adoption with explicit global registry into a scoped registry (null registry target)
+custom-elements/registries/adoption.window.js: Adoption with explicit global registry into a scoped registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption with global registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption with global registry into a scoped registry
+custom-elements/registries/adoption.window.js: Adoption with global registry into a scoped registry (null registry target)
+custom-elements/registries/adoption.window.js: Adoption with global registry into a scoped registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption with scoped registry
+custom-elements/registries/adoption.window.js: Adoption with scoped registry (null registry target)
+custom-elements/registries/adoption.window.js: Adoption with scoped registry (scoped registry target)
+custom-elements/registries/adoption.window.js: Adoption with scoped registry into a scoped registry
+custom-elements/registries/adoption.window.js: Adoption with scoped registry into a scoped registry (null registry target)
+custom-elements/registries/adoption.window.js: Adoption with scoped registry into a scoped registry (scoped registry target)
+custom-elements/registries/constructor-from-another-window.window.js: Constructing directly uses the registry of the HTMLElement constructor's window
+custom-elements/registries/constructor-from-another-window.window.js: Upgrade with a scoped registry and a constructor from another window
+custom-elements/registries/constructor-from-another-window.window.js: Upgrade with another window's global registry and a constructor from this window
+custom-elements/registries/global-registry-access-timing.window.js: Declarative shadow root attached after customElements is accessed
+custom-elements/registries/global-registry-access-timing.window.js: Declarative shadow root attached before customElements is accessed
+custom-elements/registries/global-registry-access-timing.window.js: Element appended to a shadow root with a null registry after customElements is accessed
+custom-elements/registries/global-registry-access-timing.window.js: Element appended to a shadow root with a null registry before customElements is accessed
+custom-elements/registries/global-registry-access-timing.window.js: Shadow root adopted after both documents' customElements are accessed
+custom-elements/registries/global-registry-access-timing.window.js: Shadow root adopted after only the new document's customElements is accessed
+custom-elements/registries/global-registry-access-timing.window.js: Shadow root adopted after only the old document's customElements is accessed
+custom-elements/registries/global-registry-access-timing.window.js: Shadow root adopted before either document's customElements is accessed
+custom-elements/registries/global.window.js: attachShadow() should throw with global registry from another document
+custom-elements/registries/global.window.js: createElement() should throw with global registry from another document
+custom-elements/registries/global.window.js: createElementNS() should throw with global registry from another document
+custom-elements/registries/global.window.js: importNode() should throw with global registry from another document
+custom-elements/registries/global.window.js: initialize() of global registry should throw for nodes from another document
+custom-elements/registries/initial-about-blank.window.js: A removed iframe's window keeps its document's registry after garbage collection
+custom-elements/registries/initial-about-blank.window.js: Each navigable document has its own registry
+custom-elements/registries/initial-about-blank.window.js: The initial about:blank document keeps its registry when its window is reused
+custom-elements/registries/initial-about-blank.window.js: define() on the initial about:blank document's registry after its window is reused upgrades nothing
+custom-elements/registries/parser-scoped-registry-will-execute-script.html: Parser performs a microtask checkpoint before constructing a scoped-registry custom element
+custom-elements/registries/parser-scoped-registry-will-execute-script.html: document.write throws inside a scoped-registry constructor run by the parser
+custom-elements/registries/parser-scoped-registry-will-execute-script.html: document.writeln throws inside a scoped-registry constructor run by the parser
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: A non-empty customelementregistry value has boolean attribute semantics
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: A scoped registry can initialize and clone an intentionally null registry subtree
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Adoption preserves a parser-created intentionally null registry subtree
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Adoption resolves an unflagged null registry from the destination document
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: An element initialized after parsing no longer keeps a null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Changing the attribute after parsing does not change the established registry boundary
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Cloning and adopting preserves a parser-created intentionally null registry subtree
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Element and global shadow root registry boundaries serialize independently
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Element and null shadow root registry boundaries serialize independently
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Element and shadow root null registry attributes compose
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Importing does not apply a fallback registry to an intentionally null registry subtree
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Importing with an explicit registry leaves an intentionally null registry subtree to initialize()
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Initial parse: a non-empty customelementregistry value has boolean semantics
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: Markup parsed into an element with customelementregistry gets a null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: customelementregistry does not set a declarative shadow root registry to null
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: customelementregistry has no parser effect on non-HTML elements
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: htmlCustomElementRegistry reflects as a string
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html: innerHTML gives an element with customelementregistry and its descendants a null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Body with customelementregistry attribute during initial parse should have null registry and propagate to children
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Body with customelementregistry in a complete document structure should have null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Cloning a builtin element with null regsitry should create an element with null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Cloning a custom element candidate with null regsitry should create an element with null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Cloning a custom element with null regsitry should create an element with null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Custom element candidate child of body with customelementregistry should have null registry during initial parse
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Descendants of an element with customelementregistry should use null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Descendants of body with customelementregistry should all have null registry during initial parse
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: HTML parser should create a builtin element with null registry if customelementregistry is set
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: HTML parser should create a custom element candidate with null registry if customelementregistry is set
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: HTML parser should create a custom element with null registry if customelementregistry is set
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Initial parse: built-in element with customelementregistry has null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Initial parse: child of element with customelementregistry inherits null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Initial parse: custom element candidate child inherits null registry from parent
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Initial parse: custom element candidate with customelementregistry has null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Initial parse: deeply nested descendant inherits null registry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Initial parse: global registry define only upgrades elements without customelementregistry
+custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html: Setting customelementregistry content attribute during constructor should not make it use null registry
+custom-elements/registries/scoped-registry-append.html: Connecting a custom element candiate in a shadow root with a scoped custom element registry has null registry by default
+custom-elements/registries/scoped-registry-append.html: Connecting a custom element candiate with a scoped custom element registry does not change the registry
+custom-elements/registries/scoped-registry-append.html: Connecting a custom element candiate with null registry does not set the registry
+custom-elements/registries/scoped-registry-append.html: Declarative shadow DOM with shadowrootcustomelementregistry attribute without registry initialized should remain null registry after adoption.
+custom-elements/registries/scoped-registry-append.html: Global registry element should gain effective global registry of scoped registry from its parent upon adoption.
+custom-elements/registries/scoped-registry-append.html: Inserting a custom element candiate with null registry does not change the registry
+custom-elements/registries/scoped-registry-append.html: Inserting a node cloned from a template with null registry into a scoped shadow root should set global registry
+custom-elements/registries/scoped-registry-append.html: Inserting an element with its document's scoped registry into a shadow root with another registry does not change the registry
+custom-elements/registries/scoped-registry-append.html: Inserting the shadow host of a shadow root with a scoped custom element registry does not change the registry
+custom-elements/registries/scoped-registry-append.html: Null registry element should gain effective global registry of global registry from its parent upon adoption.
+custom-elements/registries/scoped-registry-append.html: Null registry element should gain effective global registry of null from its parent upon adoption.
+custom-elements/registries/scoped-registry-append.html: Null registry element should gain effective global registry of scoped registry from its parent upon adoption.
+custom-elements/registries/scoped-registry-append.html: adoptNode then inserting into a scoped shadow root should preserve global registry
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to global registry should not affect shadow roots using scoped registry
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry affects associated shadow roots in all iframes
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry affects associated shadow roots in other frame trees
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry should affect all associated shadow roots
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry should not affect document tree scope
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry should not affect shadow roots using other registries
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry should not upgrade disconnected elements
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry should not upgrade nodes in closed windows
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry should not upgrade nodes in constructed documents
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry should not upgrade nodes in detached frames
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry should upgrade nodes associated with the registry.
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry should upgrade nodes even after the node is moved into a separate shadow tree.
+custom-elements/registries/scoped-registry-define-upgrade-criteria.html: Adding definition to scoped registry should upgrade nodes even after the node is moved to a separate shadow tree using a different registry.
+custom-elements/registries/scoped-registry-define-upgrade-order.html: Elements in the "owner" window of a scoped registry are not always upgraded first
+custom-elements/registries/scoped-registry-define-upgrade-order.html: Upgrade in association order across documents, then tree order in each document
+custom-elements/registries/scoped-registry-define-upgrade-order.html: Upgrade in shadow-including tree order across tree scopes
+custom-elements/registries/scoped-registry-define-upgrade-order.html: Upgrade in tree order in the same tree scope
+custom-elements/registries/scoped-registry-define-upgrade-order.html: Upgrade order does not depend on shadow root attach order
+custom-elements/registries/scoped-registry-define-upgrade-order.html: Upgrade order is affected by shadow tree adoption across documents
+custom-elements/registries/scoped-registry-define-upgrade-order.html: Upgrade order is not affected by DOM order between child frames
+custom-elements/registries/scoped-registry-effective-global-registry.html
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.close() on parser's Document throws InvalidStateError in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.close() on parser's Document throws InvalidStateError in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.close() on target Document throws InvalidStateError in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.close() on target Document throws InvalidStateError in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.close() on unrelated Document does not throw in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.close() on unrelated Document does not throw in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.open() on parser's Document throws InvalidStateError in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.open() on parser's Document throws InvalidStateError in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.open() on target Document throws InvalidStateError in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.open() on target Document throws InvalidStateError in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.open() on unrelated Document does not throw in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.open() on unrelated Document does not throw in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.write() on parser's Document throws InvalidStateError in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.write() on parser's Document throws InvalidStateError in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.write() on target Document throws InvalidStateError in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.write() on target Document throws InvalidStateError in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.write() on unrelated Document does not throw in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.write() on unrelated Document does not throw in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.writeln() on parser's Document throws InvalidStateError in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.writeln() on parser's Document throws InvalidStateError in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.writeln() on target Document throws InvalidStateError in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.writeln() on target Document throws InvalidStateError in constructor when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.writeln() on unrelated Document does not throw in attributeChangedCallback when parent moved to another document
+custom-elements/throw-on-dynamic-markup-insertion-counter-cross-document.html: document.writeln() on unrelated Document does not throw in constructor when parent moved to another document
+custom-elements/upgrading/Node-cloneNode.html: HTMLElement constructor must throw an TypeError when the top of the construction stack is marked AlreadyConstructed due to a custom element constructor constructing itself after super() call
+custom-elements/upgrading/Node-cloneNode.html: HTMLElement constructor must throw an TypeError when the top of the construction stack is marked AlreadyConstructed due to a custom element constructor constructing itself before super() call
+custom-elements/upgrading/Node-cloneNode.html: Node.prototype.cloneNode must create an upgradable HTMLElement when cloning an element whose custom element constructor threw
+custom-elements/upgrading/Node-cloneNode.html: Node.prototype.cloneNode(false) must be able to clone a custom element
+custom-elements/upgrading/Node-cloneNode.html: Node.prototype.cloneNode(false) must be able to clone a custom element inside an iframe
+custom-elements/upgrading/Node-cloneNode.html: Node.prototype.cloneNode(false) must be able to clone as a autonomous custom element when it contains is attribute
+custom-elements/upgrading/Node-cloneNode.html: Node.prototype.cloneNode(false) must preserve the namespace prefix of a custom element
+custom-elements/upgrading/Node-cloneNode.html: Node.prototype.cloneNode(true) must be able to clone a descendent custom element
+custom-elements/upgrading/Node-cloneNode.html: Node.prototype.cloneNode(true) must set parentNode, previousSibling, and nextSibling before upgrading custom elements
+custom-elements/upgrading/Node-cloneNode.html: Upgrading a custom element must throw TypeError when the custom element's constructor returns another element

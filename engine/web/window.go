@@ -539,12 +539,21 @@ func (l *location) goTo(ref string, replace bool) error {
 	if err != nil {
 		return syntaxError("%q is not a URL", ref)
 	}
+	l.moved(u)
 	from.send(l.w.frame, Navigation{URL: u.Href(), Method: "GET", Replace: replace})
 	return nil
+}
+
+// moved takes note of a new location, unless only the fragment changes.
+func (l *location) moved(u *url.URL) {
+	if u.Hash() == "" || !l.url().Equal(u, true) {
+		l.w.frame.moves++
+	}
 }
 func (l *location) change(set func(*url.URL)) error {
 	u := l.url()
 	set(u)
+	l.moved(u)
 	l.w.caller().send(l.w.frame, Navigation{URL: u.Href(), Method: "GET"})
 	return nil
 }
