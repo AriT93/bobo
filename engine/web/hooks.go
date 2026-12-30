@@ -615,6 +615,7 @@ func (a *activation) Activate(e *dom.Event) {
 				}
 			}
 		}
+		c.Focus(api.FocusOptions{})
 		c.Click()
 	default:
 		if disabled(n) {
