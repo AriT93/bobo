@@ -32,7 +32,7 @@ else
 fi
 
 # Every Linux and macOS bobo tarball must carry all generated shell files.
-for archive in bobo-*-linux-*.tar.gz bobo-*-darwin-*.tar.gz; do
+for archive in bobo-[0-9]*-linux-*.tar.gz bobo-[0-9]*-darwin-*.tar.gz; do
     [[ -f $archive ]] || continue
     contents=$(tar -tzf "$archive")
     for completion in \

@@ -1030,6 +1030,7 @@ fails with "No usable sandbox!".
 | `-engine NAME` | Web engine. Choose `chrome` (default), `firefox`, `http` or the experimental engines `bobo` and `lightpanda`. See [engines.md](engines.md). | [config.md](config.md#general) |
 | `-format plain\|md\|html\|org` | With `-dump`, the output format. | [agents.md](agents.md) |
 | `-history` | Print history and exit. | [History](#history-and-resume) |
+| `-install` | With `-completion carapace`, install the generated spec in the user config directory. | [README](../README.md#shell-completion) |
 | `-history-clear` | Delete history and exit. | [History](#history-and-resume) |
 | `-images auto\|on\|off` | Inline images. | [Images and colors](#images-and-colors) |
 | `-json` | Print dump output or the effective keymap as JSON. | [agents.md](agents.md), [config.md](config.md#keys) |

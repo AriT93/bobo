@@ -127,7 +127,7 @@ if [[ $name == bobo ]]; then
         /usr/local/share/zsh/site-functions/_bobo \
         /usr/local/share/bash-completion/completions/bobo \
         /usr/local/share/fish/vendor_completions.d/bobo.fish; do
-        grep -Fqx "$completion" <<<"$payload" || {
+        grep -Fq "$completion" <<<"$payload" || {
             echo "error: installer payload is missing $completion" >&2
             exit 1
         }

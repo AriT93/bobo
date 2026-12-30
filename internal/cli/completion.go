@@ -90,11 +90,11 @@ func zshQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''"
 
 func zshCompletion(fs *flagpkg.FlagSet) string {
 	var b strings.Builder
-	b.WriteString("#compdef bobo\n\nlocal -a _bobo_args\n_bobo_args=(\n")
+	b.WriteString("#compdef bobo\n\n_bobo_profile() {\n  compadd -- default\n  _files -/\n}\n\nlocal -a _bobo_args\n_bobo_args=(\n")
 	fs.VisitAll(func(f *flagpkg.Flag) {
 		arg := "-" + f.Name
 		if bf, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !bf.IsBoolFlag() {
-			arg += "="
+			arg += "+[" + strings.ReplaceAll(f.Usage, "]", "\\]") + "]"
 			if values := flagCompletions[f.Name]; len(values) > 0 {
 				fixed := make([]string, 0, len(values))
 				for _, v := range values {
@@ -102,18 +102,20 @@ func zshCompletion(fs *flagpkg.FlagSet) string {
 						fixed = append(fixed, v)
 					}
 				}
-				if len(fixed) > 0 {
-					arg += "(" + strings.Join(fixed, " ") + ")"
-				}
-				if slices.Contains(values, "$files") {
-					arg += "*:file:_files"
-				}
 				if slices.Contains(values, "$directories") {
-					arg += "*:directory:_directories"
+					arg += ":profile:_bobo_profile"
+				} else if slices.Contains(values, "$files") {
+					arg += ":file:_files"
+				} else if len(fixed) > 0 {
+					arg += ":value:(" + strings.Join(fixed, " ") + ")"
+				} else {
+					arg += ":value:"
 				}
 			}
+		} else {
+			arg += "[" + strings.ReplaceAll(f.Usage, "]", "\\]") + "]"
 		}
-		fmt.Fprintf(&b, "  %s[%s]\n", arg, zshQuote(f.Usage))
+		fmt.Fprintf(&b, "  %s\n", zshQuote(arg))
 	})
 	b.WriteString(")\n_arguments -s -S $_bobo_args '*:file:_files'\n")
 	return b.String()
@@ -125,6 +127,7 @@ func bashCompletion(fs *flagpkg.FlagSet) string {
 	var b strings.Builder
 	b.WriteString("# bash completion for bobo\n_bobo() {\n  local cur prev i\n  cur=${COMP_WORDS[COMP_CWORD]}\n  prev=\n  if (( COMP_CWORD > 0 )); then prev=${COMP_WORDS[COMP_CWORD-1]}; fi\n  if [[ $prev == *=* ]]; then prev=${prev%%=*}; fi\n  case $prev in\n")
 	fs.VisitAll(func(f *flagpkg.Flag) {
+		fmt.Fprintf(&b, "  # -%s: %s\n", f.Name, strings.ReplaceAll(f.Usage, "\n", " "))
 		vals := flagCompletions[f.Name]
 		if len(vals) == 0 {
 			return
@@ -189,7 +192,7 @@ func fishCompletion(fs *flagpkg.FlagSet) string {
 				}
 			}
 			if slices.Contains(values, "$files") {
-				b.WriteString(" -r -F")
+				b.WriteString(" -r")
 			}
 			if slices.Contains(values, "$directories") {
 				b.WriteString(" -r -a '(__fish_complete_directories)' ")

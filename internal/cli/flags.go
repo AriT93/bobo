@@ -37,6 +37,7 @@ const (
 	commandHelp commandMode = iota
 	commandVersion
 	commandCompletion
+	commandInstallCompletion
 	commandHistory
 	commandCachePurge
 	commandLogin
@@ -151,57 +152,58 @@ func parseOptions(args []string) (options, error) {
 		controls       = flag.Bool("controls", false, "with -dump, list numbered links and form controls (page view); JSON adds controls")
 		doArg          = flag.String("do", "", "with -dump, run ';'-separated actions (fill N=TEXT, select N=VALUE, check N, uncheck N, click N, submit N, wait CSS, waitnav [DURATION]), then dump the result; write \\; for a literal ';'")
 
-		waitLogin    = flag.Duration("wait-login", defaultWaitLogin, "watch a sign-in page this long for script navigations (TUI), and the default for -do waitnav; $BOBO_WAIT_LOGIN")
-		pickFiles    = flag.Bool("pick", false, "open the file finder in optional DIR (default: working directory)")
-		page         = flag.Bool("page", false, "start in page view (overrides the site rule’s view)")
-		resumeID     = flag.String("resume", "", "resume the last bobo page reported under this ID")
-		center       = flag.Bool("center", false, "center the text column in the interactive reader; $BOBO_CENTER")
-		pdfLayout    = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
-		pagesArg     = flag.String("pages", "", "with -dump on a PDF, extract pages N or N-M")
-		width        = flag.Int("width", 80, "maximum text width")
-		engineName   = flag.String("engine", engine.Default, "web engine: "+strings.Join(engines.Names(), ", ")+" (bobo and lightpanda are experimental)")
-		chrome       = flag.String("chrome", "", "browser binary for the selected engine (Chrome also checks $BOBO_CHROME)")
-		search       = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
-		noSandbox    = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
-		yankMarkers  = flag.Bool("yank-markers", false, "keep numbered link markers when yanking a visual selection")
-		imagesArg    = flag.String("images", "auto", "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
-		colorsArg    = flag.String("colors", "auto", "color depth: auto, truecolor, 256, 16, or none (none keeps bold and reverse); $BOBO_COLORS")
-		timeout      = flag.Duration("timeout", 30*time.Second, "page load timeout")
-		settle       = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM (overrides site timing)")
-		logPath      = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
-		profile      = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" uses the engine profile); empty is ephemeral")
-		urlsFrom     = flag.String("urls-from", "", "with -dump, read URLs (one per line, blank lines ignored) from this file, or - for stdin; output is one JSON object per URL with -json")
-		waitFor      = flag.String("wait-for", "", "with -dump, wait for a CSS selector up to -timeout; an empty value clears a site wait selector")
-		archiveMode  = flag.String("archive", "off", "with -dump, use Wayback snapshots: off, auto, or always")
-		capture      = flag.Bool("capture", false, "with -dump -format org, also open the saved file in Emacs via $BOBO_EMACSCLIENT")
-		serve        = flag.Bool("serve", false, "run a warm browser daemon that -dump reuses (Unix socket in a per-user 0700 directory)")
-		serveIdle    = flag.Duration("serve-idle", warm.DefaultIdle, "with -serve, exit after this long with no requests")
-		noServe      = flag.Bool("no-serve", false, "with -dump, do not use the warm browser daemon")
-		maxAge       = flag.Duration("max-age", 0, "reuse disk snapshots up to this age (default: 0 for dumps, 1h in the TUI); $BOBO_MAX_AGE")
-		offline      = flag.Bool("offline", false, "read pages only from disk cache, regardless of age")
-		noCache      = flag.Bool("no-cache", false, "disable disk cache reads and writes")
-		showVer      = flag.Bool("version", false, "print version and exit")
-		feedsMode    = flag.Bool("feeds", false, "open the feed reader")
-		feedsImport  = flag.String("feeds-import", "", "import subscriptions from an OPML file")
-		feedsExport  = flag.Bool("feeds-export", false, "export subscriptions as OPML")
-		completion   = flag.String("completion", "", "print a shell completion spec and exit: carapace, zsh, bash, fish")
-		showMan      = flag.Bool("man", false, "print the bobo(1) manual page and exit")
-		installMan   = flag.Bool("install-man", false, "install bobo(1) under the user man directory and exit")
-		manDir       = flag.String("man-dir", "", "with -install-man, override the man root directory")
-		showInfo     = flag.Bool("info", false, "print the GNU Info manual as plain text and exit")
-		installInfo  = flag.Bool("install-info", false, "install the GNU Info manual and exit")
-		infoDir      = flag.String("info-dir", "", "with -install-info, override the Info directory")
-		private      = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
-		historyList  = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
-		historyClear = flag.Bool("history-clear", false, "delete the history file and exit")
-		cachePurge   = flag.Bool("cache-purge", false, "delete all cached pages and exit")
-		configPath   = flag.String("config", "", "config file (default $XDG_CONFIG_HOME/bobo/config.toml; none disables it); $BOBO_CONFIG")
-		showKeys     = flag.Bool("keys", false, "print the effective keymap and exit")
-		printCfg     = flag.Bool("print-config", false, "print the effective config with the source of each value, then exit")
-		later        = flag.Bool("later", false, "add the URLs (or -urls-from) to the read-later tour and exit")
-		tourStart    = flag.Bool("tour", false, "start the TUI at the next tour item, removing it from the tour")
-		tourList     = flag.Bool("tour-list", false, "print the tour (URL title), next first, and exit")
-		tourClear    = flag.Bool("tour-clear", false, "delete the tour file and exit")
+		waitLogin         = flag.Duration("wait-login", defaultWaitLogin, "watch a sign-in page this long for script navigations (TUI), and the default for -do waitnav; $BOBO_WAIT_LOGIN")
+		pickFiles         = flag.Bool("pick", false, "open the file finder in optional DIR (default: working directory)")
+		page              = flag.Bool("page", false, "start in page view (overrides the site rule’s view)")
+		resumeID          = flag.String("resume", "", "resume the last bobo page reported under this ID")
+		center            = flag.Bool("center", false, "center the text column in the interactive reader; $BOBO_CENTER")
+		pdfLayout         = flag.Bool("pdf-layout", false, "preserve PDF columns and tables; $BOBO_PDF_LAYOUT")
+		pagesArg          = flag.String("pages", "", "with -dump on a PDF, extract pages N or N-M")
+		width             = flag.Int("width", 80, "maximum text width")
+		engineName        = flag.String("engine", engine.Default, "web engine: "+strings.Join(engines.Names(), ", ")+" (bobo and lightpanda are experimental)")
+		chrome            = flag.String("chrome", "", "browser binary for the selected engine (Chrome also checks $BOBO_CHROME)")
+		search            = flag.String("search", "", "search URL with one %s for the query (default DuckDuckGo HTML); $BOBO_SEARCH")
+		noSandbox         = flag.Bool("no-sandbox", false, "pass --no-sandbox to Chromium (needed as root)")
+		yankMarkers       = flag.Bool("yank-markers", false, "keep numbered link markers when yanking a visual selection")
+		imagesArg         = flag.String("images", "auto", "inline images: auto (probe for Kitty graphics), on, or off; $BOBO_IMAGES")
+		colorsArg         = flag.String("colors", "auto", "color depth: auto, truecolor, 256, 16, or none (none keeps bold and reverse); $BOBO_COLORS")
+		timeout           = flag.Duration("timeout", 30*time.Second, "page load timeout")
+		settle            = flag.Duration("settle", 2*time.Second, "extra time for late scripts to change the DOM (overrides site timing)")
+		logPath           = flag.String("log", os.Getenv("BOBO_LOG"), "write browser diagnostics to this file")
+		profile           = flag.String("profile", "", "keep cookies/sessions in this directory between runs (\"default\" uses the engine profile); empty is ephemeral")
+		urlsFrom          = flag.String("urls-from", "", "with -dump, read URLs (one per line, blank lines ignored) from this file, or - for stdin; output is one JSON object per URL with -json")
+		waitFor           = flag.String("wait-for", "", "with -dump, wait for a CSS selector up to -timeout; an empty value clears a site wait selector")
+		archiveMode       = flag.String("archive", "off", "with -dump, use Wayback snapshots: off, auto, or always")
+		capture           = flag.Bool("capture", false, "with -dump -format org, also open the saved file in Emacs via $BOBO_EMACSCLIENT")
+		serve             = flag.Bool("serve", false, "run a warm browser daemon that -dump reuses (Unix socket in a per-user 0700 directory)")
+		serveIdle         = flag.Duration("serve-idle", warm.DefaultIdle, "with -serve, exit after this long with no requests")
+		noServe           = flag.Bool("no-serve", false, "with -dump, do not use the warm browser daemon")
+		maxAge            = flag.Duration("max-age", 0, "reuse disk snapshots up to this age (default: 0 for dumps, 1h in the TUI); $BOBO_MAX_AGE")
+		offline           = flag.Bool("offline", false, "read pages only from disk cache, regardless of age")
+		noCache           = flag.Bool("no-cache", false, "disable disk cache reads and writes")
+		showVer           = flag.Bool("version", false, "print version and exit")
+		feedsMode         = flag.Bool("feeds", false, "open the feed reader")
+		feedsImport       = flag.String("feeds-import", "", "import subscriptions from an OPML file")
+		feedsExport       = flag.Bool("feeds-export", false, "export subscriptions as OPML")
+		completion        = flag.String("completion", "", "print shell completion and exit: carapace, zsh, bash, fish")
+		installCompletion = flag.Bool("install", false, "with -completion carapace, install the generated spec")
+		showMan           = flag.Bool("man", false, "print the bobo(1) manual page and exit")
+		installMan        = flag.Bool("install-man", false, "install bobo(1) under the user man directory and exit")
+		manDir            = flag.String("man-dir", "", "with -install-man, override the man root directory")
+		showInfo          = flag.Bool("info", false, "print the GNU Info manual as plain text and exit")
+		installInfo       = flag.Bool("install-info", false, "install the GNU Info manual and exit")
+		infoDir           = flag.String("info-dir", "", "with -install-info, override the Info directory")
+		private           = flag.Bool("private", envBool("BOBO_PRIVATE"), "do not read or write history; $BOBO_PRIVATE=1")
+		historyList       = flag.Bool("history", false, "print visited pages (time URL title), newest first, and exit")
+		historyClear      = flag.Bool("history-clear", false, "delete the history file and exit")
+		cachePurge        = flag.Bool("cache-purge", false, "delete all cached pages and exit")
+		configPath        = flag.String("config", "", "config file (default $XDG_CONFIG_HOME/bobo/config.toml; none disables it); $BOBO_CONFIG")
+		showKeys          = flag.Bool("keys", false, "print the effective keymap and exit")
+		printCfg          = flag.Bool("print-config", false, "print the effective config with the source of each value, then exit")
+		later             = flag.Bool("later", false, "add the URLs (or -urls-from) to the read-later tour and exit")
+		tourStart         = flag.Bool("tour", false, "start the TUI at the next tour item, removing it from the tour")
+		tourList          = flag.Bool("tour-list", false, "print the tour (URL title), next first, and exit")
+		tourClear         = flag.Bool("tour-clear", false, "delete the tour file and exit")
 	)
 	secretsProvider := flag.String("secrets-provider", secrets.ProviderAuto, "interactive password manager: 1password, keepassxc, keepassxc-cli, bitwarden, pass, gopass, or auto; $BOBO_SECRETS_PROVIDER")
 	flag.Usage = func() {
@@ -216,6 +218,12 @@ func parseOptions(args []string) (options, error) {
 	}
 	set := map[string]bool{}
 	flag.Visit(func(f *flagpkg.Flag) { set[f.Name] = true })
+	if *installCompletion && !set["completion"] {
+		return options{}, cliError{2, errors.New("-install requires -completion carapace")}
+	}
+	if *installCompletion && *completion != "carapace" {
+		return options{}, cliError{2, errors.New("-install is only supported with -completion carapace")}
+	}
 	var pickDir string
 	if *pickFiles {
 		for _, mode := range []string{"dump", "login", "resume", "serve", "feeds", "feeds-import", "feeds-export",
@@ -310,6 +318,9 @@ func parseOptions(args []string) (options, error) {
 	if set["completion"] {
 		if !slices.Contains(completionShells, *completion) {
 			return options{}, cliError{2, fmt.Errorf("-completion %q: supported shells are %s", *completion, strings.Join(completionShells, ", "))}
+		}
+		if *installCompletion {
+			return options{command: commandInstallCompletion, completion: carapaceSpec(flag)}, nil
 		}
 		return options{command: commandCompletion, completion: shellCompletion(flag, *completion)}, nil
 	}

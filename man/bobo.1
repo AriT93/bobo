@@ -939,6 +939,12 @@ directories. Source the zsh output from
 with
 .BR "source <(bobo -completion zsh)" .
 .TP
+.B \-install
+With \-completion carapace, install the generated spec in carapace's user
+config directory and print its path. A prior bobo generated file is replaced
+atomically. An existing file without the generated marker is kept and causes
+an error.
+.TP
 .B \-help
 Print the flags and exit.
 .SH EXIT STATUS
