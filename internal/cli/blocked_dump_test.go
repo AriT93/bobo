@@ -151,10 +151,10 @@ func TestEmptyHTTPRefusalUsesBotCheckExitAndJSONField(t *testing.T) {
 			t.Fatalf("json=%v exit = %d, want 5 (err %v)", jsonOut, exitCode(err), err)
 		}
 		if jsonOut {
-			if !strings.Contains(out.String(), `"error":"the site refused bobo (HTTP 403, bot check); -engine chrome may work"`) || !strings.Contains(out.String(), `"http_status":403`) || !strings.Contains(out.String(), `"blocked":true`) {
+			if !strings.Contains(out.String(), `"error":"the site refused the request to news.test (HTTP 403, bot check); -engine chrome may work"`) || !strings.Contains(out.String(), `"http_status":403`) || !strings.Contains(out.String(), `"blocked":true`) {
 				t.Fatalf("JSON refusal lacks reason/status: %s", out.String())
 			}
-		} else if err.Error() != "the site refused bobo (HTTP 403, bot check); -engine chrome may work" {
+		} else if err.Error() != "the site refused the request to news.test (HTTP 403, bot check); -engine chrome may work" {
 			t.Fatalf("refusal error = %q", err)
 		}
 	}
@@ -168,7 +168,7 @@ func TestEmptyHTTPRefusalWithoutBotCheckExitsFour(t *testing.T) {
 	var out, errout bytes.Buffer
 	env := dumpIO{out: &out, errw: &errout, engineName: "bobo", open: func() (engine.Session, error) { return session, nil }}
 	err := runDump(env, url, reader.Page, 80, dumpOpts{}, true, time.Second, 0, "", newDumpAuth(url))
-	if exitCode(err) != 4 || !strings.Contains(out.String(), `"http_status":429`) || strings.Contains(out.String(), `"blocked":true`) {
+	if exitCode(err) != 4 || !strings.Contains(out.String(), `"http_status":429`) || !strings.Contains(out.String(), "the site refused the request to news.test (HTTP 429)") || strings.Contains(out.String(), `"blocked":true`) {
 		t.Fatalf("exit=%d JSON=%s error=%v", exitCode(err), out.String(), err)
 	}
 }

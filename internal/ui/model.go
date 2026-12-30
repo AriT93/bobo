@@ -1660,7 +1660,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		status := msg.entry.page.HTTPStatus
 		if msg.entry.page.Doc.Kind == docs.HTML && (status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusTooManyRequests || status == http.StatusUnavailableForLegalReasons) {
 			plain := msg.entry.parsed.Render(reader.Page, 80, false).Plain
-			refusal = botcheck.HTTPRefusal(msg.entry.page.HTTPStatus, msg.entry.page.Title, plain, msg.entry.page.HTML)
+			refusal = botcheck.HTTPRefusal(msg.entry.page.HTTPStatus, msg.entry.page.URL, msg.entry.page.Title, plain, msg.entry.page.HTML)
 			if refusal != "" {
 				notice := refusal
 				if m.cfg.EngineName == "bobo" {

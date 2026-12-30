@@ -5,6 +5,7 @@ package botcheck
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"unicode/utf8"
 )
@@ -82,17 +83,26 @@ func BlockedHTML(title string, lines []string, source string) bool {
 
 // HTTPRefusal reports a refusal status only when the response has no readable
 // text. This keeps ordinary error pages visible to the reader.
-func HTTPRefusal(status int, title string, lines []string, source string) string {
+func HTTPRefusal(status int, pageURL, title string, lines []string, source string) string {
 	if status != 401 && status != 403 && status != 429 && status != 451 {
 		return ""
 	}
 	if strings.TrimSpace(strings.Join(lines, "\n")) != "" {
 		return ""
 	}
-	if BlockedHTML(title, lines, source) || strings.Contains(strings.ToLower(source), "captcha-delivery.com") {
-		return fmt.Sprintf("the site refused bobo (HTTP %d, bot check)", status)
+	host := ""
+	if u, err := url.Parse(pageURL); err == nil {
+		host = u.Hostname()
 	}
-	return fmt.Sprintf("the site refused bobo (HTTP %d)", status)
+	if host == "" {
+		host = "the request"
+	} else {
+		host = "the request to " + host
+	}
+	if BlockedHTML(title, lines, source) || strings.Contains(strings.ToLower(source), "captcha-delivery.com") {
+		return fmt.Sprintf("the site refused %s (HTTP %d, bot check)", host, status)
+	}
+	return fmt.Sprintf("the site refused %s (HTTP %d)", host, status)
 }
 
 func visibleRunes(title string, lines []string) int {
