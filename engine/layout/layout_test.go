@@ -168,6 +168,10 @@ func TestGeometry(t *testing.T) {
 		// CSS Sizing 4 §3.1: stretch sizes the margin box to the
 		// flex container's available main size, leaving 90px for the border box.
 		{"stretch sizes flex main axis", `<div style="display:flex;width:100px"><div id=a style="width:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;width:100px"><div id=b style="width:0;min-width:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;width:100px"><div id=c style="width:500px;max-width:stretch;margin:5px;padding:2px;border:3px solid"></div></div><div style="display:flex;flex-direction:column;width:100px;height:100px"><div id=d style="height:stretch;margin:5px;padding:2px;border:3px solid"></div></div>`, map[string]Rect{"a": {5, 5, 90, 10}, "b": {5, 25, 90, 10}, "c": {5, 45, 90, 10}, "d": {5, 65, 90, 90}}},
+		// CSS Sizing 4 §5.2: transferred min/max heights adjust an
+		// automatic replaced width using its preferred 2:1 ratio (WPT
+		// replaced-element-043.html).
+		{"replaced automatic ratio transfers height limits", `<canvas id=a width=15 height=15 style="display:block;aspect-ratio:2;min-height:10px"></canvas><canvas id=b width=15 height=15 style="display:block;aspect-ratio:2;max-height:5px"></canvas>`, map[string]Rect{"a": {0, 0, 20, 10}, "b": {0, 10, 10, 5}}},
 		{"right to left", `<div dir=rtl><span id=a>ab</span> <span id=b>cd</span></div><div dir=rtl style="display:flex"><div id=c style="width:10px;height:1px"></div></div>`,
 			map[string]Rect{"a": {175, 0, 10, 10}, "b": {190, 0, 10, 10}, "c": {190, 10, 10, 1}}},
 		{"hebrew in a left to right line", `<div>ab <span id=a>&#x5d0;&#x5d1;</span> <span id=b>&#x5d2;</span> cd</div>`,

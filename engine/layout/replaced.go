@@ -252,6 +252,12 @@ func (l *layouter) replacedSize(b *box, cbW, cbH float64) (float64, float64) {
 		case w < 0:
 			w, h = 300, 150
 		}
+		// An explicit preferred aspect ratio replaces the natural ratio when
+		// resolving the automatic size. Apply it before min/max constraints so
+		// a height limit can transfer to width (CSS Sizing 4 §5.2).
+		if ratio > 0 && w > 0 {
+			h = w / ratio
+		}
 		h = max(h, 0)
 		// Keep the ratio while meeting the bounds (the table of §10.4).
 		if ratio > 0 && w > 0 && h > 0 {
