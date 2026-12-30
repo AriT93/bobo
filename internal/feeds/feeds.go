@@ -21,6 +21,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/AriT93/bobo/internal/filelock"
 	"github.com/AriT93/bobo/internal/safefile"
 )
 
@@ -474,6 +475,10 @@ func SubscriptionsPath() (string, error) {
 	return filepath.Join(filepath.Dir(p), "feeds.toml"), nil
 }
 func Load(path string) (State, error) {
+	return loadUnlocked(path)
+}
+
+func loadUnlocked(path string) (State, error) {
 	b, e := os.ReadFile(path)
 	var state State
 	if e == nil {
@@ -513,6 +518,15 @@ func Load(path string) (State, error) {
 	return state, nil
 }
 func Save(path string, s State) error {
+	lock, err := filelock.Lock(path, 2*time.Second)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	return saveUnlocked(path, s)
+}
+
+func saveUnlocked(path string, s State) error {
 	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
 		return e
 	}
@@ -523,12 +537,21 @@ func Save(path string, s State) error {
 	if err := writePrivate(path, b); err != nil {
 		return err
 	}
-	return SaveSubscriptions(path, s)
+	return saveSubscriptionsUnlocked(path, s)
 }
 
 // SaveSubscriptions writes only the hand-editable subscription list. It is
 // used by explicit subscription actions even during private sessions.
 func SaveSubscriptions(path string, s State) error {
+	lock, err := filelock.Lock(path, 2*time.Second)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	return saveSubscriptionsUnlocked(path, s)
+}
+
+func saveSubscriptionsUnlocked(path string, s State) error {
 	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
 		return e
 	}
@@ -549,6 +572,79 @@ func SaveSubscriptions(path string, s State) error {
 		return err
 	}
 	return writePrivate(sp, tb)
+}
+
+// Update loads, changes and saves shared state under one bounded file lock.
+func Update(path string, change func(*State) error) error {
+	lock, err := filelock.Lock(path, 2*time.Second)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	s, err := loadUnlocked(path)
+	if err != nil {
+		return err
+	}
+	if err := change(&s); err != nil {
+		return err
+	}
+	return saveUnlocked(path, s)
+}
+
+// MergeRefresh merges fetched data into the feeds that still exist on disk.
+// It preserves concurrent subscription changes and current read markers.
+func MergeRefresh(path string, fetched []Feed) error {
+	byURL := make(map[string]Feed, len(fetched))
+	for _, f := range fetched {
+		byURL[f.URL] = f
+	}
+	return Update(path, func(s *State) error {
+		for i := range s.Feeds {
+			fresh, ok := byURL[s.Feeds[i].URL]
+			if !ok {
+				continue
+			}
+			if s.Feeds[i].Fetched.After(fresh.Fetched) {
+				continue
+			}
+			read := make(map[string]bool, len(s.Feeds[i].Entries))
+			for _, entry := range s.Feeds[i].Entries {
+				key := entry.ID
+				if key == "" {
+					key = entry.URL
+				}
+				read[key] = entry.Read
+			}
+			for j := range fresh.Entries {
+				key := fresh.Entries[j].ID
+				if key == "" {
+					key = fresh.Entries[j].URL
+				}
+				fresh.Entries[j].Read = read[key]
+			}
+			fresh.Folder = s.Feeds[i].Folder
+			s.Feeds[i] = fresh
+		}
+		return nil
+	})
+}
+
+// UpdateSubscriptions changes the subscription list under the shared lock
+// and writes only feeds.toml, leaving the feed state file untouched.
+func UpdateSubscriptions(path string, change func(*State) error) error {
+	lock, err := filelock.Lock(path, 2*time.Second)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	s, err := loadUnlocked(path)
+	if err != nil {
+		return err
+	}
+	if err := change(&s); err != nil {
+		return err
+	}
+	return saveSubscriptionsUnlocked(path, s)
 }
 
 func writePrivate(path string, b []byte) error {

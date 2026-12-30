@@ -91,6 +91,21 @@ func TestConversionLimits(t *testing.T) {
 	}
 }
 
+func TestRunOutputLimitStopsProcess(t *testing.T) {
+	tool := filepath.Join(t.TempDir(), "large-output")
+	if err := os.WriteFile(tool, []byte("#!/bin/sh\nprintf '1234567890'\nsleep 10\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	_, err := run(context.Background(), tool, 3)
+	if !errors.Is(err, ErrOutputTooLarge) {
+		t.Fatalf("run error = %v, want ErrOutputTooLarge", err)
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("process was not stopped at output limit: %v", elapsed)
+	}
+}
+
 func TestRenderJoinsHyphenatedLineBreak(t *testing.T) {
 	got := (Document{}).render("An exam-\nple\ncontinues.\n \nNext paragraph.\f", 1, 1, false)
 	want := "<main><h2>Page 1</h2><p>An example continues.</p><p>Next paragraph.</p></main>"

@@ -44,6 +44,95 @@ func TestAppendAndLoad(t *testing.T) {
 	}
 }
 
+func TestTwoStoresAppendConcurrently(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state", "history.tsv")
+	a, b := New(p, false), New(p, false)
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	for i, store := range []*Store{a, b} {
+		go func(i int, store *Store) {
+			<-start
+			for j := range 100 {
+				if err := store.Append(Entry{Time: time.Unix(int64(j), 0), URL: fmt.Sprintf("https://%d-%d.test/", i, j)}); err != nil {
+					errs <- err
+					return
+				}
+			}
+			errs <- nil
+		}(i, store)
+	}
+	close(start)
+	for range 2 {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := a.Load()
+	if err != nil || len(got) != 200 {
+		t.Fatalf("Load got %d entries, %v", len(got), err)
+	}
+}
+
+func TestLongHistoryLineDoesNotHideLaterEntries(t *testing.T) {
+	s := newStore(t)
+	if err := os.MkdirAll(filepath.Dir(s.Path()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	data := format(Entry{Time: time.Unix(1, 0), URL: "https://long.test/", Title: strings.Repeat("x", 2<<20)}) + format(Entry{Time: time.Unix(2, 0), URL: "https://later.test/"})
+	if err := os.WriteFile(s.Path(), []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Load()
+	if err != nil || len(got) != 2 || got[1].URL != "https://later.test/" {
+		t.Fatalf("Load returned %d entries, %v", len(got), err)
+	}
+}
+
+func TestAppendBoundsTitleAndSkipsLongURL(t *testing.T) {
+	s := newStore(t)
+	title := strings.Repeat("a", 4095) + "é" + "z"
+	if err := s.Append(Entry{Time: time.Unix(1, 0), URL: "https://title.test/", Title: title}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(Entry{Time: time.Unix(2, 0), URL: "https://" + strings.Repeat("a", 64<<10)}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Load()
+	if err != nil || len(got) != 1 || len(got[0].Title) != 4095 || !strings.HasSuffix(got[0].Title, "a") {
+		t.Fatalf("Load = %#v, %v", got, err)
+	}
+}
+
+func TestTruncateRunesKeepsInvalidByteAtLimit(t *testing.T) {
+	title := strings.Repeat("a", 4095) + string([]byte{0xff}) + "z"
+	got := truncateRunes(title, 4096)
+	if len(got) != 4096 || got[4095] != 0xff {
+		t.Fatalf("truncated title ends with %x, length %d", got[len(got)-1], len(got))
+	}
+}
+
+func TestLoadWorksInReadOnlyDirectory(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "history.tsv")
+	if err := os.WriteFile(p, []byte(format(Entry{Time: time.Unix(1, 0), URL: "https://saved.test"})), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	probe, err := os.OpenFile(filepath.Join(dir, "probe"), os.O_CREATE|os.O_WRONLY, 0o600)
+	if err == nil {
+		probe.Close()
+		os.Remove(probe.Name())
+		t.Skip("effective user can write to read-only directory")
+	}
+	defer os.Chmod(dir, 0o700)
+	entries, err := New(p, false).Load()
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("Load = %#v, %v", entries, err)
+	}
+}
+
 func TestEscape(t *testing.T) {
 	s := newStore(t)
 	title := "tab\there\nnew\rline back\\slash \x1b[31mred\x07"
@@ -154,9 +243,9 @@ func TestCompact(t *testing.T) {
 	if fi.Mode().Perm() != 0o600 {
 		t.Errorf("compacted file mode %v", fi.Mode().Perm())
 	}
-	entries, _ := os.ReadDir(filepath.Dir(s.Path()))
-	if len(entries) != 1 {
-		t.Errorf("temp file left behind: %v", entries)
+	left, _ := filepath.Glob(filepath.Join(filepath.Dir(s.Path()), ".history-*.tsv"))
+	if len(left) != 0 {
+		t.Errorf("temp file left behind: %v", left)
 	}
 }
 

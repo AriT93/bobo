@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AriT93/bobo/internal/filelock"
 	"github.com/AriT93/bobo/internal/history"
 )
 
@@ -37,8 +38,6 @@ func (s *Store) List() ([]Item, error) {
 	if s == nil || s.path == "" {
 		return nil, nil
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	b, e := os.ReadFile(s.path)
 	if errors.Is(e, os.ErrNotExist) {
 		return nil, nil
@@ -62,6 +61,11 @@ func (s *Store) Add(item Item) (bool, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lock, err := s.lock()
+	if err != nil {
+		return false, err
+	}
+	defer lock.Close()
 	a, err := s.readLocked()
 	if err != nil {
 		return false, err
@@ -90,6 +94,11 @@ func (s *Store) Toggle(url, title string, now time.Time) (bool, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lock, e := s.lock()
+	if e != nil {
+		return false, e
+	}
+	defer lock.Close()
 	b, e := os.ReadFile(s.path)
 	if e != nil && !errors.Is(e, os.ErrNotExist) {
 		return false, e
@@ -121,6 +130,11 @@ func (s *Store) Remove(url string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lock, e := s.lock()
+	if e != nil {
+		return e
+	}
+	defer lock.Close()
 	b, e := os.ReadFile(s.path)
 	if errors.Is(e, os.ErrNotExist) {
 		return nil
@@ -188,6 +202,10 @@ func (s *Store) readLocked() ([]Item, error) {
 		}
 	}
 	return unique(a), nil
+}
+
+func (s *Store) lock() (*os.File, error) {
+	return filelock.Lock(s.path, 2*time.Second)
 }
 
 func unique(a []Item) []Item {

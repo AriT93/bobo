@@ -151,9 +151,9 @@ func (m Model) loadFeeds(filter string, force, push bool, y int) tea.Cmd {
 			}
 		}
 		if stale && len(s.Feeds) > 0 {
-			s.Feeds = feeds.RefreshAll(context.Background(), s.Feeds, time.Now())
+			fetched := feeds.RefreshAll(context.Background(), s.Feeds, time.Now())
 			if !m.cfg.Private {
-				if err := feeds.Save(path, s); err != nil {
+				if err := feeds.MergeRefresh(path, fetched); err != nil {
 					return feedsLoadedMsg{tabID: tabID, filter: filter, push: push, y: y, err: err}
 				}
 			}
@@ -192,68 +192,72 @@ func (m *Model) toggleFeedRaw() {
 	m.refresh()
 }
 
-func (m *Model) feedState() (string, feeds.State, error) {
-	p := m.cfg.FeedPath
-	if p == "" {
-		var err error
-		p, err = feeds.StatePath()
-		if err != nil {
-			return "", feeds.State{}, err
-		}
-	}
-	s, err := feeds.Load(p)
-	return p, s, err
-}
-
 func (m *Model) markFeedEntry(index int, read bool) error {
-	path, s, err := m.feedState()
-	if err != nil {
-		return err
-	}
 	if index < 0 || index >= len(m.feedItems) {
 		return nil
 	}
-	target := m.feedItems[index]
-	for fi := range s.Feeds {
-		if s.Feeds[fi].URL == target.FeedURL {
-			for ei := range s.Feeds[fi].Entries {
-				e := &s.Feeds[fi].Entries[ei]
-				key := e.ID
-				if key == "" {
-					key = e.URL
-				}
-				want := target.ID
-				if want == "" {
-					want = target.URL
-				}
-				if key == want {
-					e.Read = read
-				}
-			}
-		}
-	}
 	if m.cfg.Private {
 		return nil
 	}
-	return feeds.Save(path, s)
+	path := m.cfg.FeedPath
+	if path == "" {
+		var err error
+		path, err = feeds.StatePath()
+		if err != nil {
+			return err
+		}
+	}
+	target := m.feedItems[index]
+	return feeds.Update(path, func(s *feeds.State) error {
+		for fi := range s.Feeds {
+			if s.Feeds[fi].URL == target.FeedURL {
+				for ei := range s.Feeds[fi].Entries {
+					e := &s.Feeds[fi].Entries[ei]
+					key := e.ID
+					if key == "" {
+						key = e.URL
+					}
+					want := target.ID
+					if want == "" {
+						want = target.URL
+					}
+					if key == want {
+						e.Read = read
+					}
+				}
+			}
+		}
+		return nil
+	})
 }
 
 func (m *Model) subscribeFeed(f feeds.Feed) error {
-	path, s, err := m.feedState()
-	if err != nil {
-		return err
-	}
-	for _, old := range s.Feeds {
-		if old.URL == f.URL {
-			if m.cfg.Private {
-				return feeds.SaveSubscriptions(path, s)
-			}
-			return nil
+	path := m.cfg.FeedPath
+	if path == "" {
+		var err error
+		path, err = feeds.StatePath()
+		if err != nil {
+			return err
 		}
 	}
-	s.Feeds = append(s.Feeds, f)
 	if m.cfg.Private {
-		return feeds.SaveSubscriptions(path, s)
+		return feeds.UpdateSubscriptions(path, func(s *feeds.State) error {
+			for _, old := range s.Feeds {
+				if old.URL == f.URL {
+					return nil
+				}
+			}
+			s.Feeds = append(s.Feeds, f)
+			return nil
+		})
 	}
-	return feeds.Save(path, s)
+	return feeds.Update(path, func(s *feeds.State) error {
+		for _, old := range s.Feeds {
+			if old.URL == f.URL {
+				return nil
+			}
+		}
+		s.Feeds = append(s.Feeds, f)
+		return nil
+	})
 }

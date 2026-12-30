@@ -154,4 +154,7 @@ func TestPrivateFeedSubscriptionPersistsWithoutReadState(t *testing.T) {
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("private subscription wrote read state: %v", err)
 	}
+	if _, err := os.Stat(path + ".lock"); err != nil {
+		t.Fatalf("private subscription did not use the shared lock: %v", err)
+	}
 }

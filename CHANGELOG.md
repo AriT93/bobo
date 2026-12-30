@@ -7,6 +7,13 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep later history entries visible after unusually long records and bound saved titles
+- Limit text and metadata output from PDF conversion tools
+- Keep history, bookmarks and feed updates safe across simultaneous bobo processes
+- Use less time and memory while waiting for a change on a large page
+
 ### Added
 
 - Support `ElementInternals` and form-associated custom elements (#230)
