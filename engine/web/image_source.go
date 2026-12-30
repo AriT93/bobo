@@ -12,8 +12,6 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-const space = " \t\n\r\f"
-
 type candidate struct {
 	src      string
 	density  float64

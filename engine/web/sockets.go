@@ -240,16 +240,25 @@ func (w *Window) receive(ctx context.Context, x *connection, on *js.Ref, host So
 			x.queue = nil
 			x.mu.Unlock()
 			for _, m := range queue {
-				err := s.Send(sending, m.kind, m.code, m.data)
-				w.unsent.Add(int64(-len(m.data)))
-				if err == nil && m.kind != SocketClose {
-					size := len(m.data)
+				size := len(m.data)
+				count := func() {
 					w.loop.Post(js.SourceNetwork, func() error {
 						if a, err := event("sent", size)(w.rl); err == nil {
 							w.again(on, a)
 						}
 						return nil
 					})
+				}
+				// The buffer of a connection takes a short message at once. It
+				// counts as sent before the answer to it can arrive.
+				short := size <= 16<<10
+				if short && m.kind != SocketClose {
+					count()
+				}
+				err := s.Send(sending, m.kind, m.code, m.data)
+				w.unsent.Add(int64(-size))
+				if err == nil && !short && m.kind != SocketClose {
+					count()
 				}
 			}
 		}
