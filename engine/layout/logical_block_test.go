@@ -2,6 +2,42 @@ package layout
 
 import "testing"
 
+func TestMarginCacheSeparatesAxes(t *testing.T) {
+	v, id := view(t, `<style>html,body{writing-mode:vertical-lr;margin:0}#outer{margin-left:10px}#child{margin-top:3px}</style><div id=outer><div id=child></div></div>`, Options{Width: 200, Height: 100})
+	if err := v.boxes(); err != nil {
+		t.Fatal(err)
+	}
+	b := v.tree.boxes[id("outer")]
+	l := v.newLayouter()
+	for _, verticalFirst := range []bool{true, false} {
+		b.hasTop = false
+		if verticalFirst {
+			if got := l.verticalStartMargin(b, 100).value(); got != 10 {
+				t.Fatalf("vertical margin = %g, want 10", got)
+			}
+		}
+		if got := l.topMargin(b, 100).value(); got != 3 {
+			t.Fatalf("physical top margin = %g, want 3", got)
+		}
+		if !verticalFirst {
+			if got := l.verticalStartMargin(b, 100).value(); got != 10 {
+				t.Fatalf("vertical margin after physical margin = %g, want 10", got)
+			}
+		}
+	}
+}
+
+func TestVerticalEmptyUsesUnlaidBorders(t *testing.T) {
+	v, id := view(t, `<style>html,body{writing-mode:vertical-lr;margin:0}#child{border:1px solid}</style><div id=outer><div id=child></div></div>`, Options{Width: 200, Height: 100})
+	if err := v.boxes(); err != nil {
+		t.Fatal(err)
+	}
+	l := v.newLayouter()
+	if l.verticalEmpty(v.tree.boxes[id("outer")], 100) {
+		t.Fatal("unlaid child with a border was considered empty")
+	}
+}
+
 func TestVerticalBlockGeometry(t *testing.T) {
 	for _, tc := range []struct {
 		mode                    string

@@ -302,6 +302,14 @@ func TestVerticalReusedMarginCache(t *testing.T) {
 	runRandomChanges(t, 590, true)
 }
 
+func TestVerticalReusedPlacement(t *testing.T) {
+	for _, seed := range []uint64{3768, 10103, 17337, 21031, 50825, 62031, 66489, 82389} {
+		t.Run(fmt.Sprint(seed), func(t *testing.T) {
+			runRandomChanges(t, seed, true)
+		})
+	}
+}
+
 func TestRandomChanges(t *testing.T) {
 	run := func(t *testing.T, seed uint64) { runRandomChanges(t, seed, *changeVertical) }
 	if *changeSeed != 0 {

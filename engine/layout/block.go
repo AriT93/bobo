@@ -32,9 +32,10 @@ type geometry struct {
 	// shift moves the content down, for vertical-align in a cell.
 	shift float64
 
-	topSet   margins
-	topWidth float64
-	hasTop   bool
+	topSet      margins
+	topWidth    float64
+	hasTop      bool
+	topVertical bool
 
 	// results are those of earlier layouts, and done is the one that the boxes
 	// inside are placed for.
@@ -532,7 +533,7 @@ func (l *layouter) emptyWith(b *box, edge float64) bool {
 //
 // It leaves the boxes as they are, since those inside can be in place already.
 func (l *layouter) topMargin(b *box, cbW float64) margins {
-	if b.hasTop && b.topWidth == cbW {
+	if b.hasTop && !b.topVertical && b.topWidth == cbW {
 		return b.topSet
 	}
 	own, border, padding := b.s.edges(cbW)
@@ -559,7 +560,7 @@ func (l *layouter) topMargin(b *box, cbW float64) margins {
 			m.merge(margin(km[bottom]))
 		}
 	}
-	b.topSet, b.topWidth, b.hasTop = m, cbW, true
+	b.topSet, b.topWidth, b.hasTop, b.topVertical = m, cbW, true, false
 	return m
 }
 

@@ -36,15 +36,20 @@ func verticalInlineMargin(b *box, room float64) float64 {
 	return b.margin[top]
 }
 
-func (l *layouter) verticalEmpty(b *box) bool {
+func (l *layouter) verticalEmpty(b *box, cbH float64) bool {
+	margin, border, padding := b.s.edges(cbH)
 	if b.kind != kBlock || formattingRoot(b) || b.marker ||
-		b.border.horizontal()+b.padding.horizontal() != 0 ||
+		border.horizontal()+padding.horizontal() != 0 ||
 		!zeroHeight(b.s.width) || !zeroHeight(b.s.minW) {
 		return false
 	}
+	ch := max(cbH-margin.vertical()-border.vertical()-padding.vertical(), 0)
+	if v, ok := b.s.height.resolve(cbH); ok {
+		ch = v
+	}
 	for _, c := range b.kids {
 		l.step(1)
-		if c.inFlow() && !c.blank() && !l.verticalEmpty(c) {
+		if c.inFlow() && !c.blank() && !l.verticalEmpty(c, ch) {
 			return false
 		}
 	}
@@ -52,7 +57,7 @@ func (l *layouter) verticalEmpty(b *box) bool {
 }
 
 func (l *layouter) verticalStartMargin(b *box, cbH float64) margins {
-	if b.hasTop && b.topWidth == cbH {
+	if b.hasTop && b.topVertical && b.topWidth == cbH {
 		return b.topSet
 	}
 	start, end := b.s.blockSides()
@@ -70,13 +75,13 @@ func (l *layouter) verticalStartMargin(b *box, cbH float64) margins {
 			}
 			m.merge(l.verticalStartMargin(c, ch))
 			cm, ce, cp := c.s.edges(ch)
-			if ce.horizontal()+cp.horizontal() != 0 || !l.verticalEmpty(c) {
+			if ce.horizontal()+cp.horizontal() != 0 || !l.verticalEmpty(c, ch) {
 				break
 			}
 			m.merge(margin(cm[end]))
 		}
 	}
-	b.topSet, b.topWidth, b.hasTop = m, cbH, true
+	b.topSet, b.topWidth, b.hasTop, b.topVertical = m, cbH, true, true
 	return m
 }
 
@@ -204,7 +209,7 @@ func (l *layouter) verticalBlockFlow(b *box, cw, ch float64, measure bool) float
 		verticalInlineMargin(c, ch)
 		c.x = x
 		c.y = b.border[top] + b.padding[top] + c.margin[top]
-		if c.w == 0 && l.verticalEmpty(c) {
+		if c.w == 0 && l.verticalEmpty(c, ch) {
 			pending.merge(above)
 			pending.merge(c.bot)
 			continue
