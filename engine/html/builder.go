@@ -422,6 +422,7 @@ func (p *parser) addElement() {
 			if root, err := host.AttachShadow(lower(mode)); err == nil {
 				if n.HasAttribute("shadowrootcustomelementregistry") {
 					root.CustomRegistry = dom.NullRegistry
+					root.KeepCustomElementRegistryNull = true
 				} else if host.CustomRegistry != nil {
 					root.CustomRegistry = host.CustomRegistry
 				}

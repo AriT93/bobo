@@ -37,7 +37,7 @@ type Info struct {
 // Hooks connect a host to the changes of a document. Nil functions are not
 // called.
 type Hooks struct {
-	// RegistryDefault returns the document's window registry for an inserted
+	// RegistryDefault returns the document's window registry for an
 	// node whose registry is explicitly null. It is only called for those nodes.
 	RegistryDefault func() (any, bool)
 	// TreeChanged runs after a child was inserted or removed, including in a
@@ -82,14 +82,24 @@ type RegistrySentinel uint8
 // NullRegistry marks a node whose custom element registry is explicitly null.
 const NullRegistry RegistrySentinel = 1
 
-// DefaultNullRegistry replaces an explicit null registry with the given
-// document default. It leaves scoped registries and unassigned nodes alone.
-func DefaultNullRegistry(n *Node, fallback any) bool {
-	if n == nil || n.CustomRegistry != NullRegistry || fallback == nil {
-		return false
+func registryScoped(registry any) bool {
+	if scoped, ok := registry.(interface{ IsScopedRegistry() bool }); ok {
+		return scoped.IsScopedRegistry()
 	}
-	n.CustomRegistry = fallback
-	return true
+	return false
+}
+
+func effectiveGlobalRegistry(registry any, doc *Document) any {
+	if registry == nil {
+		if doc == nil {
+			return nil
+		}
+		registry = doc.CustomRegistry
+	}
+	if registry == NullRegistry || registryScoped(registry) {
+		return NullRegistry
+	}
+	return registry
 }
 
 // ChangeKind is what a Change is about.
