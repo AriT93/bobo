@@ -97,8 +97,6 @@ dom/nodes/ParentNode-replaceChildren-mutated-in-unload.https.html: ParentNode.re
 dom/nodes/ProcessingInstruction-escapes-1.xhtml: ProcessingInstruction numeric escapes
 dom/nodes/Text-constructor.html
 dom/nodes/Text-constructor.html: new Text() should get the correct ownerDocument across globals
-dom/nodes/adoption.window.js: adoptNode() and DocumentFragment with host
-dom/nodes/adoption.window.js: appendChild() and DocumentFragment with host
 dom/nodes/insertion-removing-steps/Node-append-meta-referrer-and-script-from-fragment.html
 dom/nodes/insertion-removing-steps/Node-append-meta-referrer-and-script-from-fragment.html: <meta name=referrer> gets processed and applied in the post-insertion steps
 dom/nodes/insertion-removing-steps/Node-appendChild-script-and-default-style-meta-from-fragment.html: Inserting <meta> that uses alternate stylesheets, applies the style during DOM post-insertion steps
@@ -106,12 +104,7 @@ dom/nodes/insertion-removing-steps/Node-appendChild-script-and-source-from-fragm
 dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html: An earlier-inserted <script> synchronously observes a later-inserted <style> (via a DocumentFragment) being applied
 dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html: An earlier-inserted <script> synchronously observes a later-inserted <style> (via a div) being applied
 dom/nodes/insertion-removing-steps/Node-appendChild-script-in-script.html: An outer script whose preparation/execution gets triggered by the insertion of a 'nested'/'inner' script, executes *before* the inner script executes
-dom/nodes/insertion-removing-steps/change-event.window.js
 dom/nodes/insertion-removing-steps/change-event.window.js: <input type="date"> element does not fire change event upon DOM removal
-dom/nodes/insertion-removing-steps/change-event.window.js: <input> element does not fire change event upon DOM removal
-dom/nodes/insertion-removing-steps/change-event.window.js: <textarea> element does not fire change event upon DOM removal
-dom/nodes/moveBefore/active-style-update.html
-dom/nodes/moveBefore/active-style-update.html: Releasing the pointer after moving the pressed element clears :active everywhere
 dom/nodes/moveBefore/continue-css-animation-left.html
 dom/nodes/moveBefore/continue-css-animation-left.html: Node.moveBefore should preserve CSS animation state (left)
 dom/nodes/moveBefore/continue-css-animation-transform.html

@@ -1262,8 +1262,6 @@ html/dom/elements/global-attributes/dir-auto-form-associated.window.js: <input d
 html/dom/elements/global-attributes/dir-auto-form-associated.window.js: <input dir=auto type=url> directionality
 html/dom/elements/global-attributes/dir-auto-form-associated.window.js: <textarea dir=auto> directionality
 html/dom/elements/global-attributes/dir-bdi-script.html: BDI test: Directionality
-html/dom/elements/global-attributes/dir-not-changed-text-input-typing.html
-html/dom/elements/global-attributes/dir-not-changed-text-input-typing.html: entering LTR text doesn't change directionality of a text input without dir=auto
 html/dom/elements/global-attributes/dir-slots-directionality.html: Slot assigned node manual removal
 html/dom/elements/global-attributes/dir-slots-directionality.html: Slots: Directionality: dir=auto on slot with Arabic light tree content
 html/dom/elements/global-attributes/dir-slots-directionality.html: children with dir attribute are skipped by dir=auto

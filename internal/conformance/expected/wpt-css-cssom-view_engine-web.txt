@@ -1348,7 +1348,6 @@ css/cssom-view/table-scroll-props.html: Table with content overflowing to the bo
 css/cssom-view/table-scroll-props.html: Table with content overflowing to the right
 css/cssom-view/table-scroll-props.html: Table with separated border
 css/cssom-view/table-with-border-client-width-height.html: Table's clientWidth/Height and OffsetWidth/Height should be the same
-css/cssom-view/user-scroll-interrupts-smooth-scroll.html
 css/cssom-view/user-scroll-interrupts-smooth-scroll.html: Aborting a smooth scroll with a keyboard event that causes another scroll
 css/cssom-view/user-scroll-interrupts-smooth-scroll.html: Aborting a smooth scroll with a keyboard event that does not cause another scroll
 css/cssom-view/visual-scrollIntoView-001.html: Element.scrollIntoView scrolls visually
