@@ -177,6 +177,35 @@ const (
 
 func validRule(rule FillRule) bool { return rule == NonZero || rule == EvenOdd }
 
+// GradientStop is a straight-alpha sRGB color at an offset in [0,1].
+type GradientStop struct {
+	Offset float64
+	Color  color.NRGBA
+}
+
+// PaintSource describes either a solid color or a linear/radial gradient.
+// Gradient coordinates are evaluated after SourceTransform.
+type PaintSource struct {
+	Solid     color.NRGBA
+	Gradient  bool
+	Radial    bool
+	X1, Y1    float64
+	X2, Y2    float64
+	Radius    float64
+	Spread    SpreadMethod
+	Stops     []GradientStop
+	Transform Affine
+}
+
+// SpreadMethod controls sampling outside a gradient's stop interval.
+type SpreadMethod uint8
+
+const (
+	Pad SpreadMethod = iota
+	Reflect
+	Repeat
+)
+
 // Affine maps (x,y) to (A*x+C*y+E, B*x+D*y+F).
 type Affine struct{ A, B, C, D, E, F float64 }
 
@@ -714,6 +743,102 @@ func (s *Surface) Fill(ctx context.Context, path *Path, c color.NRGBA, rule Fill
 		run = func(y, x0, x1 int) { s.fillOpaqueRun(y, x0, x1, c) }
 	}
 	return s.raster(ctx, edges, rule, s.clipRect(), int64(masks+1), func(i int, n uint8) { s.blend(i, n, c) }, run)
+}
+
+// FillSource fills a path from a solid or gradient source. Solid sources use
+// Fill's optimized path. Gradient stops must be finite, ordered, and bounded.
+func (s *Surface) FillSource(ctx context.Context, path *Path, source PaintSource, rule FillRule, tr Affine) error {
+	if !source.Gradient {
+		return s.Fill(ctx, path, source.Solid, rule, tr)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !validRule(rule) || source.Spread > Repeat || len(source.Stops) == 0 {
+		return ErrFillRule
+	}
+	for _, v := range [...]float64{source.X1, source.Y1, source.X2, source.Y2, source.Radius} {
+		if !finiteCoord(v) {
+			return ErrCoordinate
+		}
+	}
+	if source.Radial && source.Radius <= 0 {
+		return ErrCoordinate
+	}
+	for i, stop := range source.Stops {
+		if math.IsNaN(stop.Offset) || math.IsInf(stop.Offset, 0) || stop.Offset < 0 || stop.Offset > 1 || (i > 0 && stop.Offset < source.Stops[i-1].Offset) {
+			return ErrPath
+		}
+	}
+	gradientTransform := source.Transform
+	if gradientTransform == (Affine{}) {
+		gradientTransform = Identity
+	}
+	combined := Affine{A: tr.A*gradientTransform.A + tr.C*gradientTransform.B, B: tr.B*gradientTransform.A + tr.D*gradientTransform.B,
+		C: tr.A*gradientTransform.C + tr.C*gradientTransform.D, D: tr.B*gradientTransform.C + tr.D*gradientTransform.D,
+		E: tr.A*gradientTransform.E + tr.C*gradientTransform.F + tr.E, F: tr.B*gradientTransform.E + tr.D*gradientTransform.F + tr.F}
+	det := combined.A*combined.D - combined.B*combined.C
+	if !finiteCoord(det) || math.Abs(det) < 1e-18 {
+		return ErrCoordinate
+	}
+	inv := Affine{A: combined.D / det, B: -combined.B / det, C: -combined.C / det, D: combined.A / det,
+		E: (combined.C*combined.F - combined.D*combined.E) / det, F: (combined.B*combined.E - combined.A*combined.F) / det}
+	edges, err := s.flatten(ctx, path, tr)
+	if err != nil {
+		return err
+	}
+	masks := s.pathMaskCount()
+	return s.raster(ctx, edges, rule, s.clipRect(), int64(masks+1), func(i int, coverage uint8) {
+		p, _ := inv.apply(point{float64(i%s.w) + 0.5, float64(i/s.w) + 0.5})
+		c := source.sample(p)
+		s.blend(i, coverage, c)
+	}, nil)
+}
+
+func (source PaintSource) sample(p point) color.NRGBA {
+	t := 0.0
+	if source.Radial {
+		t = math.Hypot(p.x-source.X1, p.y-source.Y1) / source.Radius
+	} else {
+		dx, dy := source.X2-source.X1, source.Y2-source.Y1
+		denom := dx*dx + dy*dy
+		if denom != 0 {
+			t = ((p.x-source.X1)*dx + (p.y-source.Y1)*dy) / denom
+		}
+	}
+	switch source.Spread {
+	case Repeat:
+		t -= math.Floor(t)
+	case Reflect:
+		t = math.Mod(t, 2)
+		if t < 0 {
+			t += 2
+		}
+		if t > 1 {
+			t = 2 - t
+		}
+	default:
+		t = math.Max(0, math.Min(1, t))
+	}
+	stops := source.Stops
+	if t <= stops[0].Offset {
+		return stops[0].Color
+	}
+	for i := 1; i < len(stops); i++ {
+		if t <= stops[i].Offset {
+			left, right := stops[i-1], stops[i]
+			if right.Offset == left.Offset {
+				return right.Color
+			}
+			f := (t - left.Offset) / (right.Offset - left.Offset)
+			return color.NRGBA{R: lerp8(left.Color.R, right.Color.R, f), G: lerp8(left.Color.G, right.Color.G, f), B: lerp8(left.Color.B, right.Color.B, f), A: lerp8(left.Color.A, right.Color.A, f)}
+		}
+	}
+	return stops[len(stops)-1].Color
+}
+
+func lerp8(a, b uint8, t float64) uint8 {
+	return uint8(math.Round(float64(a) + (float64(b)-float64(a))*t))
 }
 
 // PushClipRect intersects the current clip with an axis-aligned rectangle.

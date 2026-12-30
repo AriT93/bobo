@@ -75,6 +75,28 @@ func TestCoverageAndSourceOver(t *testing.T) {
 	}
 }
 
+func TestGradientFillSources(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		source PaintSource
+		want   color.RGBA
+	}{
+		{"linear midpoint", PaintSource{Gradient: true, X2: 1, Stops: []GradientStop{{0, color.NRGBA{R: 255, A: 255}}, {1, color.NRGBA{B: 255, A: 255}}}}, color.RGBA{128, 0, 128, 255}},
+		{"straight alpha midpoint", PaintSource{Gradient: true, X2: 1, Stops: []GradientStop{{0, color.NRGBA{R: 255, A: 0}}, {1, color.NRGBA{B: 255, A: 255}}}}, color.RGBA{64, 0, 64, 128}},
+		{"repeat", PaintSource{Gradient: true, X2: 1, Spread: Repeat, Stops: []GradientStop{{0, color.NRGBA{R: 255, A: 255}}, {1, color.NRGBA{B: 255, A: 255}}}}, color.RGBA{128, 0, 128, 255}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := surface(t, 2, 1)
+			if err := s.FillSource(context.Background(), rectangle(t, 0, 0, 2, 1), tc.source, NonZero, Identity); err != nil {
+				t.Fatal(err)
+			}
+			if got := pixel(s, 0, 0); got != tc.want {
+				t.Fatalf("pixel=%v want=%v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestStarRules(t *testing.T) {
 	p := NewPath(16)
 	// A pentagram has winding number two at its center.
