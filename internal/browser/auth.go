@@ -234,6 +234,25 @@ func (b *Browser) opContext(ctx context.Context, timeout time.Duration) (context
 	}
 }
 
+// snapshotContext uses the tab's lifetime while sharing one operation clock
+// across opener and popup attempts.
+func (b *Browser) snapshotContext(op context.Context, clock *opclock.Clock) (context.Context, func()) {
+	runCtx, cancel := context.WithCancelCause(b.tab)
+	b.auth.mu.Lock()
+	b.auth.clock = clock
+	b.auth.mu.Unlock()
+	stop := context.AfterFunc(op, func() { cancel(context.Cause(op)) })
+	return runCtx, func() {
+		stop()
+		b.auth.mu.Lock()
+		if b.auth.clock == clock {
+			b.auth.clock = nil
+		}
+		b.auth.mu.Unlock()
+		cancel(context.Canceled)
+	}
+}
+
 // timedOut reports whether the operation ended by its timeout.
 func timedOut(runCtx context.Context) bool {
 	return context.Cause(runCtx) == context.DeadlineExceeded

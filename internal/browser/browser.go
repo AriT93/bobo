@@ -32,6 +32,7 @@ import (
 	"github.com/AriT93/bobo/internal/docs"
 	"github.com/AriT93/bobo/internal/engine"
 	"github.com/AriT93/bobo/internal/engine/pagejs"
+	"github.com/AriT93/bobo/internal/opclock"
 	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
@@ -722,39 +723,46 @@ const navStartWait = 1500 * time.Millisecond
 // when no navigation begins within navStartWait it falls back to settling
 // the current document.
 func (b *Browser) Snapshot(ctx context.Context, timeout, settle time.Duration) (*Page, error) {
-	if a := b.active(); a != b {
-		p, err := a.Snapshot(ctx, timeout, settle)
+	b = b.root()
+	op, cancel := context.WithCancelCause(ctx)
+	defer cancel(context.Canceled)
+	clock := opclock.New(timeout, func() { cancel(context.DeadlineExceeded) })
+	defer clock.Stop()
+	for {
+		if err := context.Cause(op); err != nil {
+			return nil, err
+		}
+		a := b.active()
+		a.private.Store(true)
+		start := time.Now()
+		runCtx, done := a.snapshotContext(op, clock)
+		base, baseLoads, baseURL := a.nav.takeBases()
+		if baseURL == "" {
+			baseURL, _ = chromedp.Run(runCtx, chromedp.Evaluate[string](`location.href`))
+		}
+		a.waitNavigation(runCtx, base)
+		if b.active() != a {
+			// The action opened a popup or the popup closed. Follow the active tab.
+			done()
+			continue
+		}
+		settled := waitSettled(runCtx, max(settle, 600*time.Millisecond), &a.nav)
+		a.scrollLazyContent(runCtx)
+		p, err := a.capture(ctx, "", start)
+		if p != nil {
+			p.Settled = settled
+			a.nav.mu.Lock()
+			documentLoaded := a.nav.loads > baseLoads
+			a.nav.mu.Unlock()
+			p.ClientNavigated = !documentLoaded && baseURL != "" && p.URL != baseURL
+		}
+		done()
 		if err != nil && ctx.Err() == nil && b.active() != a {
-			// The popup closed during the wait. Show the opener.
-			return b.Snapshot(ctx, timeout, settle)
+			// The popup closed during capture. Show the opener.
+			continue
 		}
 		return p, err
 	}
-	b.private.Store(true)
-	start := time.Now()
-	runCtx, done := b.opContext(ctx, timeout)
-	defer done()
-	base, baseLoads, baseURL := b.nav.takeBases()
-	if baseURL == "" {
-		baseURL, _ = chromedp.Run(runCtx, chromedp.Evaluate[string](`location.href`))
-	}
-	b.waitNavigation(runCtx, base)
-	if a := b.active(); a != b {
-		// The action opened a popup. Show it.
-		done()
-		return b.Snapshot(ctx, timeout, settle)
-	}
-	settled := waitSettled(runCtx, max(settle, 600*time.Millisecond), &b.nav)
-	b.scrollLazyContent(runCtx)
-	p, err := b.capture(ctx, "", start)
-	if p != nil {
-		p.Settled = settled
-		b.nav.mu.Lock()
-		documentLoaded := b.nav.loads > baseLoads
-		b.nav.mu.Unlock()
-		p.ClientNavigated = !documentLoaded && baseURL != "" && p.URL != baseURL
-	}
-	return p, err
 }
 
 // WaitFor waits on the current page, without navigating, until an element
