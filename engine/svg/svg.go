@@ -28,12 +28,37 @@ type Shape struct {
 	Visible          bool
 	NoFill           bool
 	NonScalingStroke bool
+	Clips            []*ClipPath
+}
+
+// ClipShape is one transformed member of an SVG clip region.
+type ClipShape struct {
+	Path      *paint.Path
+	Transform paint.Affine
+	Rule      paint.FillRule
+	Nested    []ClipPath
+}
+
+// ClipPath is a union of shapes intersected with its nested clip regions.
+type ClipPath struct {
+	Shapes    []ClipShape
+	Nested    []ClipPath
+	Transform paint.Affine
+}
+
+type clipReference struct {
+	ID        string
+	Transform paint.Affine
+	Bounds    [4]float64
+	HasBounds bool
+	Resolved  *ClipPath
 }
 
 // Paint holds a solid SVG paint or none.
 type Paint struct {
-	Color color.NRGBA
-	None  bool
+	Color  color.NRGBA
+	None   bool
+	Source *paint.PaintSource
 }
 
 // Limits bounds geometry points, nested elements, and emitted shapes.
@@ -63,18 +88,55 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 		return nil, nil
 	}
 	lim = normalizedLimits(lim)
+	defs := make(map[string]*dom.Node)
+	defCount := 0
+	var collect func(*dom.Node, int) error
+	collect = func(node *dom.Node, depth int) error {
+		if depth > lim.MaxDepth {
+			return ErrLimit
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			if child.Type != dom.ElementNode {
+				continue
+			}
+			defCount++
+			if defCount > lim.MaxShapes*16 {
+				return ErrLimit
+			}
+			if id := attribute(child, "id"); id != "" {
+				if _, exists := defs[id]; !exists {
+					defs[id] = child
+				}
+			}
+			if err := collect(child, depth+1); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := collect(root, 0); err != nil {
+		return nil, err
+	}
 	var out []Shape
 	points := 0
-	var walk func(*dom.Node, paint.Affine, int, Viewport, svgStyle) error
-	walk = func(node *dom.Node, parentTransform paint.Affine, depth int, viewport Viewport, inherited svgStyle) error {
+	visited := 0
+	clipBudget := lim.MaxPoints
+	gradientCache := newGradientCache()
+	activeUse := make(map[string]bool)
+	var walk func(*dom.Node, paint.Affine, int, Viewport, svgStyle, int, []clipReference) error
+	walk = func(node *dom.Node, parentTransform paint.Affine, depth int, viewport Viewport, inherited svgStyle, useDepth int, inheritedClips []clipReference) error {
 		if depth > lim.MaxDepth {
 			return ErrLimit
 		}
 		if node == nil || node.Type != dom.ElementNode {
 			return nil
 		}
+		visited++
+		if visited > lim.MaxShapes*16 {
+			return ErrLimit
+		}
 		name := node.LocalName()
-		if name != "svg" && name != "g" && name != "a" && name != "switch" && name != "rect" && name != "circle" && name != "ellipse" && name != "line" && name != "polyline" && name != "polygon" && name != "path" {
+		if name != "svg" && name != "g" && name != "a" && name != "switch" && name != "use" && name != "rect" && name != "circle" && name != "ellipse" && name != "line" && name != "polyline" && name != "polygon" && name != "path" {
 			return nil
 		}
 		style := resolveStyle(node, inherited, viewport)
@@ -91,6 +153,77 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 		if name == "svg" {
 			transform, viewport = svgViewport(node, transform, viewport)
 		}
+		clips := inheritedClips
+		clipText := attribute(node, "clip-path")
+		if styled := cssDecl(attribute(node, "style"), "clip-path", ""); styled != "" {
+			clipText = styled
+		}
+		if id := gradientRef(clipText); id != "" {
+			ref := clipReference{ID: id, Transform: transform}
+			if name == "g" || name == "a" {
+				ref.Bounds, ref.HasBounds = groupBounds(node, defs, viewport, lim.MaxPoints-points)
+				bounds := ref.Bounds
+				var err error
+				ref.Resolved, err = resolveClipPath(ref.ID, defs, bounds, viewport, ref.Transform, lim.MaxDepth, lim.MaxPoints-points, &clipBudget)
+				if err != nil {
+					return err
+				}
+			}
+			clips = append(append([]clipReference(nil), clips...), ref)
+		}
+		if name == "use" {
+			if useDepth >= 32 {
+				return ErrLimit
+			}
+			ref := attribute(node, "href")
+			if ref == "" {
+				ref = attribute(node, "xlink:href")
+			}
+			if len(ref) < 2 || ref[0] != '#' {
+				return nil
+			}
+			id := ref[1:]
+			if activeUse[id] {
+				return nil
+			}
+			target := defs[id]
+			if target == nil {
+				return nil
+			}
+			x, _ := getLength(node, "x", viewport.Width)
+			y, _ := getLength(node, "y", viewport.Height)
+			transform = Mul(transform, paint.Affine{A: 1, D: 1, E: x, F: y})
+			activeUse[id] = true
+			defer delete(activeUse, id)
+			if target.LocalName() == "symbol" {
+				w, _ := getLength(node, "width", viewport.Width)
+				h, _ := getLength(node, "height", viewport.Height)
+				if w <= 0 {
+					w = viewport.Width
+				}
+				if h <= 0 {
+					h = viewport.Height
+				}
+				style = resolveStyle(target, style, viewport)
+				transform, viewport = svgViewport(target, transform, Viewport{w, h})
+				for child := target.FirstChild; child != nil; child = child.NextSibling {
+					if child.Type == dom.ElementNode {
+						if err := walk(child, transform, depth+1, viewport, style, useDepth+1, clips); err != nil {
+							return err
+						}
+					}
+				}
+				return nil
+			}
+			if target.LocalName() == "svg" {
+				w, _ := getLength(node, "width", viewport.Width)
+				h, _ := getLength(node, "height", viewport.Height)
+				if w > 0 && h > 0 {
+					viewport = Viewport{w, h}
+				}
+			}
+			return walk(target, transform, depth+1, viewport, style, useDepth+1, clips)
+		}
 		if name != "svg" && name != "g" && name != "a" && name != "switch" {
 			path, err := geometry(node, viewport, lim.MaxPoints-points)
 			if err != nil {
@@ -104,7 +237,45 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 				if points > lim.MaxPoints {
 					return ErrLimit
 				}
-				out = append(out, Shape{Path: path, Transform: transform, Rule: style.rule, Fill: style.fill, Stroke: style.stroke, StrokeStyle: style.strokeStyle, Visible: style.visible, NoFill: name == "line", NonScalingStroke: style.nonScaling})
+				fill := style.fill
+				source, ok, err := cachedGradient(style.fillText, defs, path, viewport, lim.MaxDepth, gradientCache)
+				if err != nil {
+					return err
+				}
+				if ok {
+					fill.Source = source
+					fill.None = false
+					fill.Source = gradientOpacity(source, style.fillOpacity*style.opacity)
+				}
+				stroke := style.stroke
+				source, ok, err = cachedGradient(style.strokeText, defs, path, viewport, lim.MaxDepth, gradientCache)
+				if err != nil {
+					return err
+				}
+				if ok {
+					stroke.Source = source
+					stroke.None = false
+					stroke.Source = gradientOpacity(source, style.strokeOpacity*style.opacity)
+				}
+				resolvedClips := make([]*ClipPath, 0, len(clips))
+				for _, ref := range clips {
+					if ref.Resolved != nil {
+						resolvedClips = append(resolvedClips, ref.Resolved)
+						continue
+					}
+					bounds := ref.Bounds
+					if !ref.HasBounds {
+						bounds = pathBounds(path)
+					}
+					clip, err := resolveClipPath(ref.ID, defs, bounds, viewport, ref.Transform, lim.MaxDepth, lim.MaxPoints-points, &clipBudget)
+					if err != nil {
+						return err
+					}
+					if clip != nil {
+						resolvedClips = append(resolvedClips, clip)
+					}
+				}
+				out = append(out, Shape{Path: path, Transform: transform, Rule: style.rule, Fill: fill, Stroke: stroke, StrokeStyle: style.strokeStyle, Visible: style.visible, NoFill: name == "line", NonScalingStroke: style.nonScaling, Clips: resolvedClips})
 				if len(out) > lim.MaxShapes {
 					return ErrLimit
 				}
@@ -115,20 +286,20 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 				if child.Type != dom.ElementNode || switchChildFails(child) {
 					continue
 				}
-				return walk(child, transform, depth+1, viewport, style)
+				return walk(child, transform, depth+1, viewport, style, useDepth, clips)
 			}
 			return nil
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			if child.Type == dom.ElementNode {
-				if err := walk(child, transform, depth+1, viewport, style); err != nil {
+				if err := walk(child, transform, depth+1, viewport, style, useDepth, clips); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	}
-	if err := walk(root, paint.Identity, 0, vp, defaultStyle()); err != nil {
+	if err := walk(root, paint.Identity, 0, vp, defaultStyle(), 0, nil); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -142,6 +313,79 @@ func switchChildFails(node *dom.Node) bool {
 func attribute(node *dom.Node, name string) string {
 	value, _ := node.GetAttribute(name)
 	return value
+}
+
+func groupBounds(node *dom.Node, defs map[string]*dom.Node, viewport Viewport, maxPoints int) ([4]float64, bool) {
+	var box [4]float64
+	found := false
+	count := 0
+	active := make(map[*dom.Node]bool)
+	var visit func(*dom.Node, paint.Affine, Viewport, svgStyle, int)
+	visit = func(child *dom.Node, tr paint.Affine, vp Viewport, inherited svgStyle, depth int) {
+		if child == nil || child.Type != dom.ElementNode || depth > 64 || count >= maxPoints || active[child] {
+			return
+		}
+		active[child] = true
+		defer delete(active, child)
+		style := resolveStyle(child, inherited, vp)
+		if style.displayNone {
+			return
+		}
+		local := tr
+		if text := attribute(child, "transform"); text != "" {
+			if a, err := ParseTransform(text); err == nil {
+				local = Mul(local, a)
+			}
+		}
+		name := child.LocalName()
+		if name == "use" {
+			ref := attribute(child, "href")
+			if ref == "" {
+				ref = attribute(child, "xlink:href")
+			}
+			if len(ref) < 2 || ref[0] != '#' {
+				return
+			}
+			target := defs[ref[1:]]
+			x, _ := getLength(child, "x", vp.Width)
+			y, _ := getLength(child, "y", vp.Height)
+			local = Mul(local, paint.Affine{A: 1, D: 1, E: x, F: y})
+			if target != nil {
+				visit(target, local, vp, style, depth+1)
+			}
+			return
+		}
+		if name == "svg" {
+			local, vp = svgViewport(child, local, vp)
+		}
+		switch name {
+		case "rect", "circle", "ellipse", "line", "polyline", "polygon", "path":
+			path, err := geometry(child, vp, maxPoints-count)
+			if err == nil && path != nil {
+				count += path.PointCount()
+				if count <= maxPoints {
+					p, err := transformPath(path, local)
+					if err == nil {
+						b := pathBounds(p)
+						if !found {
+							box = b
+							found = true
+						} else {
+							box = [4]float64{math.Min(box[0], b[0]), math.Min(box[1], b[1]), math.Max(box[2], b[2]), math.Max(box[3], b[3])}
+						}
+					}
+				}
+			}
+		case "g", "a", "svg", "symbol", "switch":
+			for c := child.FirstChild; c != nil; c = c.NextSibling {
+				visit(c, local, vp, style, depth+1)
+			}
+		}
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		visit(child, paint.Identity, viewport, defaultStyle(), 0)
+	}
+	return box, found
 }
 func length(text string, base float64) (float64, error) {
 	text = trimSVGSpace(text)

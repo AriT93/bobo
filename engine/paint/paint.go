@@ -77,12 +77,13 @@ func (l Limits) normalize() (Limits, error) {
 // Surface owns width × height RGBA pixels. Channels are premultiplied by alpha.
 // Surface is not safe for concurrent mutation.
 type Surface struct {
-	w, h      int
-	pix       []byte
-	limits    Limits
-	remaining int64
-	clips     []clipFrame
-	maskBytes int64
+	w, h             int
+	pix              []byte
+	limits           Limits
+	remaining        int64
+	clips            []clipFrame
+	maskBytes        int64
+	workingMaskBytes int64
 }
 
 type rect struct{ x0, y0, x1, y1 float64 }
@@ -120,6 +121,14 @@ func (m *clipMask) at(x, y int) uint8 {
 type clipFrame struct {
 	area rect
 	mask *clipMask
+}
+
+// ClipPathShape is one member of a union clip. Each shape uses its own fill rule.
+type ClipPathShape struct {
+	Path      *Path
+	Rule      FillRule
+	Transform Affine
+	Nested    [][]ClipPathShape
 }
 
 func (s *Surface) clipRect() rect {
@@ -167,6 +176,15 @@ func (s *Surface) consume(n int64) error {
 	return nil
 }
 
+func (s *Surface) reserveMask(n int64) error {
+	if n < 0 || n > s.limits.MaxMaskBytes-s.maskBytes-s.workingMaskBytes {
+		return ErrLimit
+	}
+	s.workingMaskBytes += n
+	return nil
+}
+func (s *Surface) releaseMask(n int64) { s.workingMaskBytes -= n }
+
 // FillRule selects the nonzero winding or even-odd interior rule.
 type FillRule uint8
 
@@ -176,6 +194,41 @@ const (
 )
 
 func validRule(rule FillRule) bool { return rule == NonZero || rule == EvenOdd }
+
+// GradientStop is a straight-alpha sRGB color at an offset in [0,1].
+type GradientStop struct {
+	Offset float64
+	Color  color.NRGBA
+}
+
+// PaintSource describes either a solid color or a linear/radial gradient.
+// Gradient coordinates are evaluated after SourceTransform.
+type PaintSource struct {
+	Solid       color.NRGBA
+	Gradient    bool
+	Radial      bool
+	X1, Y1      float64
+	X2, Y2      float64
+	Radius      float64
+	FX, FY      float64
+	InnerRadius float64
+	HasFocal    bool
+	Spread      SpreadMethod
+	Stops       []GradientStop
+	Transform   Affine
+	// OpacityScale adjusts sampled alpha from one; zero keeps it unchanged.
+	OpacityScale              float64
+	radDX, radDY, radDR, radA float64
+}
+
+// SpreadMethod controls sampling outside a gradient's stop interval.
+type SpreadMethod uint8
+
+const (
+	Pad SpreadMethod = iota
+	Reflect
+	Repeat
+)
 
 // Affine maps (x,y) to (A*x+C*y+E, B*x+D*y+F).
 type Affine struct{ A, B, C, D, E, F float64 }
@@ -716,6 +769,148 @@ func (s *Surface) Fill(ctx context.Context, path *Path, c color.NRGBA, rule Fill
 	return s.raster(ctx, edges, rule, s.clipRect(), int64(masks+1), func(i int, n uint8) { s.blend(i, n, c) }, run)
 }
 
+// FillSource fills a path from a solid or gradient source. Solid sources use
+// Fill's optimized path. Gradient stops must be finite, ordered, and bounded.
+func (s *Surface) FillSource(ctx context.Context, path *Path, source PaintSource, rule FillRule, tr Affine) error {
+	if !source.Gradient {
+		return s.Fill(ctx, path, source.Solid, rule, tr)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !validRule(rule) || source.Spread > Repeat || len(source.Stops) == 0 {
+		return ErrFillRule
+	}
+	for _, v := range [...]float64{source.X1, source.Y1, source.X2, source.Y2, source.Radius, source.FX, source.FY, source.InnerRadius} {
+		if !finiteCoord(v) {
+			return ErrCoordinate
+		}
+	}
+	degenerate := source.Radial && source.Radius <= 0
+	if source.Radial {
+		fx, fy := source.FX, source.FY
+		if !source.HasFocal {
+			fx, fy = source.X1, source.Y1
+		}
+		source.radDX, source.radDY = source.X1-fx, source.Y1-fy
+		source.radDR = source.Radius - source.InnerRadius
+		source.radA = source.radDX*source.radDX + source.radDY*source.radDY - source.radDR*source.radDR
+	}
+	if !source.Radial && source.X1 == source.X2 && source.Y1 == source.Y2 {
+		degenerate = true
+	}
+	for i, stop := range source.Stops {
+		if math.IsNaN(stop.Offset) || math.IsInf(stop.Offset, 0) || stop.Offset < 0 || stop.Offset > 1 || (i > 0 && stop.Offset < source.Stops[i-1].Offset) {
+			return ErrPath
+		}
+	}
+	gradientTransform := source.Transform
+	if gradientTransform == (Affine{}) {
+		gradientTransform = Identity
+	}
+	combined := Affine{A: tr.A*gradientTransform.A + tr.C*gradientTransform.B, B: tr.B*gradientTransform.A + tr.D*gradientTransform.B,
+		C: tr.A*gradientTransform.C + tr.C*gradientTransform.D, D: tr.B*gradientTransform.C + tr.D*gradientTransform.D,
+		E: tr.A*gradientTransform.E + tr.C*gradientTransform.F + tr.E, F: tr.B*gradientTransform.E + tr.D*gradientTransform.F + tr.F}
+	det := combined.A*combined.D - combined.B*combined.C
+	if !finiteCoord(det) || math.Abs(det) < 1e-18 {
+		return nil
+	}
+	inv := Affine{A: combined.D / det, B: -combined.B / det, C: -combined.C / det, D: combined.A / det,
+		E: (combined.C*combined.F - combined.D*combined.E) / det, F: (combined.B*combined.E - combined.A*combined.F) / det}
+	edges, err := s.flatten(ctx, path, tr)
+	if err != nil {
+		return err
+	}
+	masks := s.pathMaskCount()
+	return s.raster(ctx, edges, rule, s.clipRect(), int64(masks+1), func(i int, coverage uint8) {
+		p, _ := inv.apply(point{float64(i%s.w) + 0.5, float64(i/s.w) + 0.5})
+		c := source.sample(p)
+		if degenerate {
+			c = source.Stops[len(source.Stops)-1].Color
+		}
+		if source.OpacityScale != 0 {
+			c.A = uint8(math.Round(float64(c.A) * (1 + source.OpacityScale)))
+		}
+		s.blend(i, coverage, c)
+	}, nil)
+}
+
+func (source PaintSource) sample(p point) color.NRGBA {
+	t := 0.0
+	if source.Radial {
+		fx, fy := source.FX, source.FY
+		if !source.HasFocal {
+			fx, fy = source.X1, source.Y1
+		}
+		qx, qy := p.x-fx, p.y-fy
+		b := -2 * (qx*source.radDX + qy*source.radDY + source.InnerRadius*source.radDR)
+		c := qx*qx + qy*qy - source.InnerRadius*source.InnerRadius
+		valid := false
+		accept := func(root float64) {
+			if !math.IsNaN(root) && !math.IsInf(root, 0) && source.InnerRadius+root*source.radDR >= 0 && (!valid || root > t) {
+				t = root
+				valid = true
+			}
+		}
+		if math.Abs(source.radA) < 1e-14 {
+			if b != 0 {
+				accept(-c / b)
+			}
+		} else {
+			disc := b*b - 4*source.radA*c
+			if disc >= 0 {
+				root := math.Sqrt(disc)
+				accept((-b + root) / (2 * source.radA))
+				accept((-b - root) / (2 * source.radA))
+			}
+		}
+		if !valid {
+			return color.NRGBA{}
+		}
+	} else {
+		dx, dy := source.X2-source.X1, source.Y2-source.Y1
+		denom := dx*dx + dy*dy
+		if denom != 0 {
+			t = ((p.x-source.X1)*dx + (p.y-source.Y1)*dy) / denom
+		}
+	}
+	switch source.Spread {
+	case Repeat:
+		t -= math.Floor(t)
+	case Reflect:
+		t = math.Mod(t, 2)
+		if t < 0 {
+			t += 2
+		}
+		if t > 1 {
+			t = 2 - t
+		}
+	default:
+		t = math.Max(0, math.Min(1, t))
+	}
+	stops := source.Stops
+	if len(stops) == 1 {
+		return stops[0].Color
+	}
+	if t <= stops[0].Offset {
+		return stops[0].Color
+	}
+	i := sort.Search(len(stops), func(i int) bool { return stops[i].Offset > t })
+	if i == 0 {
+		return stops[0].Color
+	}
+	if i == len(stops) {
+		return stops[len(stops)-1].Color
+	}
+	left, right := stops[i-1], stops[i]
+	f := (t - left.Offset) / (right.Offset - left.Offset)
+	return color.NRGBA{R: lerp8(left.Color.R, right.Color.R, f), G: lerp8(left.Color.G, right.Color.G, f), B: lerp8(left.Color.B, right.Color.B, f), A: lerp8(left.Color.A, right.Color.A, f)}
+}
+
+func lerp8(a, b uint8, t float64) uint8 {
+	return uint8(math.Round(float64(a) + (float64(b)-float64(a))*t))
+}
+
 // PushClipRect intersects the current clip with an axis-aligned rectangle.
 func (s *Surface) PushClipRect(ctx context.Context, x0, y0, x1, y1 float64) error {
 	if err := ctx.Err(); err != nil {
@@ -738,42 +933,159 @@ func (s *Surface) PushClipRect(ctx context.Context, x0, y0, x1, y1 float64) erro
 
 // PushClipPath intersects the current clip with a path coverage mask.
 func (s *Surface) PushClipPath(ctx context.Context, path *Path, rule FillRule, tr Affine) error {
+	return s.PushClip(ctx, []ClipPathShape{{Path: path, Rule: rule, Transform: tr}})
+}
+
+// PushClip adds the maximum coverage of several independently ruled paths as
+// one intersecting clip region.
+func (s *Surface) PushClip(ctx context.Context, shapes []ClipPathShape) error {
 	if err := ctx.Err(); err != nil {
 		return err
-	}
-	if !validRule(rule) {
-		return ErrFillRule
 	}
 	if len(s.clips) >= s.limits.MaxClipDepth {
 		return ErrLimit
 	}
-	edges, err := s.flatten(ctx, path, tr)
-	if err != nil {
+	if err := s.consume(1); err != nil {
 		return err
 	}
-	area := edgeBounds(edges).intersect(s.clipRect())
+	area := rect{}
+	for _, shape := range shapes {
+		if !validRule(shape.Rule) {
+			return ErrFillRule
+		}
+		tr := shape.Transform
+		if tr == (Affine{}) {
+			tr = Identity
+		}
+		edges, err := s.flatten(ctx, shape.Path, tr)
+		if err != nil {
+			return err
+		}
+		b := edgeBounds(edges)
+		if b.empty() {
+			continue
+		}
+		if area.empty() {
+			area = b
+		} else {
+			area = rect{math.Min(area.x0, b.x0), math.Min(area.y0, b.y0), math.Max(area.x1, b.x1), math.Max(area.y1, b.y1)}
+		}
+	}
+	area = area.intersect(s.clipRect())
 	if area.empty() {
 		s.clips = append(s.clips, clipFrame{area: rect{}})
 		return nil
 	}
 	x0, y0, x1, y1 := area.pixelBounds()
 	bytes := int64(x1-x0) * int64(y1-y0)
-	if bytes > s.limits.MaxMaskBytes-s.maskBytes {
-		return ErrLimit
-	}
-	mask := &clipMask{x0: x0, y0: y0, w: x1 - x0, h: y1 - y0, pix: make([]uint8, bytes)}
-	// Rasterize the path over the mask's pixel bounds. The fractional rectangle
-	// clip is applied once by Fill, rather than being baked into this mask too.
 	maskArea := rect{float64(x0), float64(y0), float64(x1), float64(y1)}
-	if err := s.raster(ctx, edges, rule, maskArea, 1, func(i int, n uint8) {
-		x, y := i%s.w, i/s.w
-		mask.pix[(y-y0)*mask.w+x-x0] = n
-	}, nil); err != nil {
+	pix, err := s.unionClipMask(ctx, shapes, maskArea, 0)
+	if err != nil {
 		return err
 	}
+	mask := &clipMask{x0: x0, y0: y0, w: x1 - x0, h: y1 - y0, pix: pix}
 	s.maskBytes += bytes
+	s.releaseMask(bytes)
 	s.clips = append(s.clips, clipFrame{area: area, mask: mask})
 	return nil
+}
+
+func (s *Surface) unionClipMask(ctx context.Context, shapes []ClipPathShape, area rect, depth int) ([]uint8, error) {
+	if depth > 32 || len(s.clips)+depth >= s.limits.MaxClipDepth {
+		return nil, ErrLimit
+	}
+	x0, y0, x1, y1 := area.pixelBounds()
+	w, h := x1-x0, y1-y0
+	size := int64(w) * int64(h)
+	if err := s.reserveMask(size); err != nil {
+		return nil, err
+	}
+	keep := false
+	partReserved := int64(0)
+	defer func() {
+		s.releaseMask(partReserved)
+		if !keep {
+			s.releaseMask(size)
+		}
+	}()
+	result := make([]uint8, size)
+	var part []uint8
+	for _, shape := range shapes {
+		if !validRule(shape.Rule) {
+			return nil, ErrFillRule
+		}
+		tr := shape.Transform
+		if tr == (Affine{}) {
+			tr = Identity
+		}
+		edges, err := s.flatten(ctx, shape.Path, tr)
+		if err != nil {
+			return nil, err
+		}
+		b := edgeBounds(edges).intersect(area)
+		if b.empty() {
+			continue
+		}
+		bx0, by0, bx1, by1 := b.pixelBounds()
+		pw, ph := bx1-bx0, by1-by0
+		partSize := int64(pw) * int64(ph)
+		if err := s.consume(partSize); err != nil {
+			return nil, err
+		}
+		direct := len(shapes) == 1 && len(shape.Nested) == 0 && bx0 == x0 && by0 == y0 && pw == w && ph == h
+		target := result
+		if !direct {
+			if partSize > partReserved {
+				if err := s.reserveMask(partSize); err != nil {
+					return nil, err
+				}
+				newPart := make([]uint8, partSize)
+				s.releaseMask(partReserved)
+				partReserved = partSize
+				part = newPart
+			}
+			target = part[:partSize]
+			clear(target)
+		}
+		partArea := rect{float64(bx0), float64(by0), float64(bx1), float64(by1)}
+		if err := s.raster(ctx, edges, shape.Rule, partArea, 1, func(i int, n uint8) {
+			x, y := i%s.w, i/s.w
+			if direct {
+				target[(y-y0)*w+x-x0] = n
+			} else {
+				target[(y-by0)*pw+x-bx0] = n
+			}
+		}, nil); err != nil {
+			return nil, err
+		}
+		for _, nested := range shape.Nested {
+			child, err := s.unionClipMask(ctx, nested, partArea, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			if err := s.consume(partSize); err != nil {
+				s.releaseMask(partSize)
+				return nil, err
+			}
+			for i := range target {
+				target[i] = uint8(mul255(int(target[i]), int(child[i])))
+			}
+			s.releaseMask(partSize)
+		}
+		if !direct {
+			for y := 0; y < ph; y++ {
+				for x := 0; x < pw; x++ {
+					i := (y+by0-y0)*w + x + bx0 - x0
+					n := target[y*pw+x]
+					if n > result[i] {
+						result[i] = n
+					}
+				}
+			}
+		}
+	}
+	keep = true
+	return result, nil
 }
 
 // PopClip restores the clip active before the last push.

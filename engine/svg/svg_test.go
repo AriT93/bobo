@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/paint"
@@ -183,6 +185,301 @@ func TestViewBoxAlignment(t *testing.T) {
 	}
 }
 
+func TestGradientResolutionTable(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		gradient *dom.Node
+		want     color.RGBA
+		bad      bool
+	}{
+		{"linear object box", elem("linearGradient", map[string]string{"id": "g", "x1": "0%", "x2": "100%"}), color.RGBA{159, 159, 159, 255}, false},
+		{"radial pad", elem("radialGradient", map[string]string{"id": "g", "cx": "50%", "cy": "50%", "r": "50%"}), color.RGBA{143, 143, 143, 255}, false},
+		{"cyclic href", elem("linearGradient", map[string]string{"id": "g", "href": "#loop"}), color.RGBA{}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := elem("svg", nil)
+			defs := elem("defs", nil)
+			if tc.bad {
+				_ = tc.gradient.SetAttribute("href", "#g")
+			} else {
+				_ = tc.gradient.AppendChild(elem("stop", map[string]string{"offset": "0", "stop-color": "black"}))
+				_ = tc.gradient.AppendChild(elem("stop", map[string]string{"offset": "1", "stop-color": "white"}))
+			}
+			_ = defs.AppendChild(tc.gradient)
+			_ = root.AppendChild(defs)
+			_ = root.AppendChild(elem("rect", map[string]string{"width": "4", "height": "2", "fill": "url(#g)"}))
+			shapes, err := Shapes(root, Viewport{4, 2}, Limits{})
+			if tc.bad {
+				if err != nil || len(shapes) != 1 || shapes[0].Fill.Source != nil {
+					t.Fatalf("broken gradient reference shapes=%d err=%v", len(shapes), err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(shapes) != 1 || shapes[0].Fill.Source == nil {
+				t.Fatalf("gradient missing: %+v", shapes)
+			}
+			s, _ := paint.NewSurface(4, 2, paint.Limits{})
+			if err := Draw(context.Background(), s, shapes, paint.Identity); err != nil {
+				t.Fatal(err)
+			}
+			if got := pixelAt(s, 2, 0); got != tc.want {
+				t.Fatalf("pixel=%v want=%v", got, tc.want)
+			}
+		})
+	}
+}
+
+func pixelAt(s *paint.Surface, x, y int) color.RGBA {
+	i := (y*s.Width() + x) * 4
+	p := s.Pixels()
+	return color.RGBA{p[i], p[i+1], p[i+2], p[i+3]}
+}
+
+func TestUseSymbolExpansionTable(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		root         *dom.Node
+		count        int
+		wantE, wantA float64
+		wantErr      error
+	}{
+		{"use translation", func() *dom.Node {
+			r := elem("svg", nil)
+			d := elem("defs", nil)
+			_ = d.AppendChild(elem("rect", map[string]string{"id": "box", "width": "2", "height": "2"}))
+			_ = r.AppendChild(d)
+			_ = r.AppendChild(elem("use", map[string]string{"href": "#box", "x": "3"}))
+			return r
+		}(), 1, 3, 1, nil},
+		{"symbol viewBox", func() *dom.Node {
+			r := elem("svg", nil)
+			d := elem("defs", nil)
+			s := elem("symbol", map[string]string{"id": "icon", "viewBox": "0 0 10 10"})
+			_ = s.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10"}))
+			_ = d.AppendChild(s)
+			_ = r.AppendChild(d)
+			_ = r.AppendChild(elem("use", map[string]string{"href": "#icon", "width": "20", "height": "20"}))
+			return r
+		}(), 1, 0, 2, nil},
+		{"use cycle", func() *dom.Node {
+			r := elem("svg", nil)
+			d := elem("defs", nil)
+			_ = d.AppendChild(elem("use", map[string]string{"id": "a", "href": "#b"}))
+			_ = d.AppendChild(elem("use", map[string]string{"id": "b", "href": "#a"}))
+			_ = r.AppendChild(d)
+			_ = r.AppendChild(elem("use", map[string]string{"href": "#a"}))
+			return r
+		}(), 0, 0, 0, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			shapes, err := Shapes(tc.root, Viewport{20, 20}, Limits{})
+			if tc.wantErr != nil {
+				if err != tc.wantErr {
+					t.Fatalf("err=%v want %v", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || len(shapes) != tc.count {
+				t.Fatalf("shapes=%d err=%v", len(shapes), err)
+			}
+			if len(shapes) == 0 {
+				return
+			}
+			if shapes[0].Transform.E != tc.wantE || shapes[0].Transform.A != tc.wantA {
+				t.Fatalf("transform=%+v", shapes[0].Transform)
+			}
+		})
+	}
+}
+
+func TestClipPathUnitsAndNestedReferences(t *testing.T) {
+	for _, tc := range []struct {
+		name, units    string
+		width          float64
+		nested         bool
+		wantRightAlpha uint8
+	}{
+		{"user space", "userSpaceOnUse", 5, false, 0},
+		{"object bounding box", "objectBoundingBox", .5, false, 0},
+		{"nested intersection", "userSpaceOnUse", 8, true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := elem("svg", nil)
+			defs := elem("defs", nil)
+			clip := elem("clipPath", map[string]string{"id": "c", "clipPathUnits": tc.units})
+			clipWidth := strconv.FormatFloat(tc.width, 'f', -1, 64)
+			if tc.units == "objectBoundingBox" {
+				_ = clip.AppendChild(elem("rect", map[string]string{"width": clipWidth, "height": "1"}))
+			} else {
+				_ = clip.AppendChild(elem("rect", map[string]string{"width": clipWidth, "height": "10"}))
+			}
+			if tc.nested {
+				inner := elem("clipPath", map[string]string{"id": "inner", "clipPathUnits": "userSpaceOnUse"})
+				_ = inner.AppendChild(elem("rect", map[string]string{"width": "5", "height": "10"}))
+				_ = clip.SetAttribute("clip-path", "url(#inner)")
+				_ = defs.AppendChild(inner)
+			}
+			_ = defs.AppendChild(clip)
+			_ = root.AppendChild(defs)
+			_ = root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "red", "clip-path": "url(#c)"}))
+			shapes, err := Shapes(root, Viewport{10, 10}, Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, _ := paint.NewSurface(10, 10, paint.Limits{})
+			if err := Draw(context.Background(), s, shapes, paint.Identity); err != nil {
+				t.Fatal(err)
+			}
+			if got := pixelAt(s, 7, 5).A; got != tc.wantRightAlpha {
+				t.Fatalf("right alpha=%d want=%d", got, tc.wantRightAlpha)
+			}
+			if got := pixelAt(s, 2, 5).A; got == 0 {
+				t.Fatal("clip removed its interior")
+			}
+		})
+	}
+}
+
+func TestClipPathTransformAndGroupObjectBox(t *testing.T) {
+	root := elem("svg", nil)
+	defs := elem("defs", nil)
+	user := elem("clipPath", map[string]string{"id": "u", "clipPathUnits": "userSpaceOnUse"})
+	_ = user.AppendChild(elem("rect", map[string]string{"width": "5", "height": "10"}))
+	box := elem("clipPath", map[string]string{"id": "b", "clipPathUnits": "objectBoundingBox"})
+	_ = box.AppendChild(elem("rect", map[string]string{"width": ".5", "height": "1"}))
+	_ = defs.AppendChild(user)
+	_ = defs.AppendChild(box)
+	_ = root.AppendChild(defs)
+	g := elem("g", map[string]string{"transform": "translate(2 0)", "clip-path": "url(#u)"})
+	_ = g.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "red"}))
+	_ = root.AppendChild(g)
+	shapes, err := Shapes(root, Viewport{12, 10}, Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := paint.NewSurface(12, 10, paint.Limits{})
+	if err := Draw(context.Background(), s, shapes, paint.Identity); err != nil {
+		t.Fatal(err)
+	}
+	if pixelAt(s, 1, 5).A != 0 || pixelAt(s, 3, 5).A == 0 || pixelAt(s, 8, 5).A != 0 {
+		t.Fatalf("clip transform pixels: x1=%d x3=%d x8=%d", pixelAt(s, 1, 5).A, pixelAt(s, 3, 5).A, pixelAt(s, 8, 5).A)
+	}
+
+	root = elem("svg", nil)
+	defs = elem("defs", nil)
+	_ = defs.AppendChild(box)
+	_ = root.AppendChild(defs)
+	g = elem("g", map[string]string{"clip-path": "url(#b)"})
+	_ = g.AppendChild(elem("rect", map[string]string{"x": "2", "width": "2", "height": "2", "fill": "red"}))
+	_ = g.AppendChild(elem("rect", map[string]string{"x": "6", "width": "2", "height": "2", "fill": "red"}))
+	_ = root.AppendChild(g)
+	shapes, err = Shapes(root, Viewport{10, 4}, Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ = paint.NewSurface(10, 4, paint.Limits{})
+	if err := Draw(context.Background(), s, shapes, paint.Identity); err != nil {
+		t.Fatal(err)
+	}
+	if pixelAt(s, 2, 1).A == 0 || pixelAt(s, 6, 1).A != 0 {
+		t.Fatalf("group object box used per-shape bounds: x2=%d x6=%d", pixelAt(s, 2, 1).A, pixelAt(s, 6, 1).A)
+	}
+}
+
+func TestBrokenReferenceCyclesDoNotAbortPicture(t *testing.T) {
+	root := elem("svg", nil)
+	defs := elem("defs", nil)
+	_ = defs.AppendChild(elem("linearGradient", map[string]string{"id": "a", "href": "#a"}))
+	_ = defs.AppendChild(elem("clipPath", map[string]string{"id": "c", "clip-path": "url(#c)"}))
+	_ = defs.AppendChild(elem("use", map[string]string{"id": "u", "href": "#u"}))
+	_ = root.AppendChild(defs)
+	_ = root.AppendChild(elem("rect", map[string]string{"width": "2", "height": "2", "fill": "url(#a)"}))
+	_ = root.AppendChild(elem("rect", map[string]string{"x": "2", "width": "2", "height": "2", "fill": "red", "clip-path": "url(#c)"}))
+	_ = root.AppendChild(elem("use", map[string]string{"href": "#u"}))
+	_ = root.AppendChild(elem("rect", map[string]string{"x": "4", "width": "2", "height": "2", "fill": "green"}))
+	shapes, err := Shapes(root, Viewport{6, 2}, Limits{})
+	if err != nil {
+		t.Fatalf("broken reference stopped picture: %v", err)
+	}
+	s, _ := paint.NewSurface(6, 2, paint.Limits{})
+	if err := Draw(context.Background(), s, shapes, paint.Identity); err != nil {
+		t.Fatal(err)
+	}
+	if pixelAt(s, 4, 0).G == 0 {
+		t.Fatal("picture after broken references was not drawn")
+	}
+}
+
+func TestGradientOpacityAndQuotedReferenceFallback(t *testing.T) {
+	root := elem("svg", nil)
+	defs := elem("defs", nil)
+	gradient := elem("linearGradient", map[string]string{"id": "g", "x2": "100%"})
+	_ = gradient.AppendChild(elem("stop", map[string]string{"offset": "0", "stop-color": "red"}))
+	_ = gradient.AppendChild(elem("stop", map[string]string{"offset": "1", "stop-color": "blue"}))
+	_ = defs.AppendChild(gradient)
+	_ = root.AppendChild(defs)
+	_ = root.AppendChild(elem("rect", map[string]string{"width": "4", "height": "2", "fill": "url(\"#g\")", "fill-opacity": ".5"}))
+	_ = root.AppendChild(elem("rect", map[string]string{"x": "4", "width": "2", "height": "2", "fill": "url('#missing') green"}))
+	shapes, err := Shapes(root, Viewport{6, 2}, Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := paint.NewSurface(6, 2, paint.Limits{})
+	if err := Draw(context.Background(), s, shapes, paint.Identity); err != nil {
+		t.Fatal(err)
+	}
+	if got := pixelAt(s, 2, 0).A; got < 127 || got > 128 {
+		t.Fatalf("gradient fill-opacity alpha=%d", got)
+	}
+	if got := pixelAt(s, 4, 0); got != (color.RGBA{0, 128, 0, 255}) {
+		t.Fatalf("fallback pixel=%v", got)
+	}
+}
+
+func TestPathBoundsUseCurveExtrema(t *testing.T) {
+	p := paint.NewPath(8)
+	_ = p.MoveTo(10, 10)
+	_ = p.QuadTo(0, 0, 10, 0)
+	if box := pathBounds(p); box != ([4]float64{5, 0, 10, 10}) {
+		t.Fatalf("quad bounds=%v", box)
+	}
+	p = paint.NewPath(8)
+	_ = p.MoveTo(0, 0)
+	_ = p.CubicTo(0, 10, 10, 10, 10, 0)
+	if box := pathBounds(p); box != ([4]float64{0, 0, 10, 7.5}) {
+		t.Fatalf("cubic bounds=%v", box)
+	}
+}
+
+func TestClipChildrenAreLocalAndVisibilityAware(t *testing.T) {
+	root := elem("svg", nil)
+	defs := elem("defs", nil)
+	inner := elem("clipPath", map[string]string{"id": "inner"})
+	_ = inner.AppendChild(elem("rect", map[string]string{"width": "2", "height": "2"}))
+	_ = defs.AppendChild(inner)
+	clip := elem("clipPath", map[string]string{"id": "outer"})
+	_ = clip.AppendChild(elem("rect", map[string]string{"width": "2", "height": "2", "clip-path": "url(#inner)"}))
+	_ = clip.AppendChild(elem("rect", map[string]string{"x": "4", "width": "2", "height": "2"}))
+	_ = clip.AppendChild(elem("rect", map[string]string{"x": "8", "width": "2", "height": "2", "display": "none"}))
+	_ = defs.AppendChild(clip)
+	_ = root.AppendChild(defs)
+	_ = root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "2", "fill": "red", "clip-path": "url(#outer)"}))
+	shapes, err := Shapes(root, Viewport{10, 2}, Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := paint.NewSurface(10, 2, paint.Limits{})
+	if err := Draw(context.Background(), s, shapes, paint.Identity); err != nil {
+		t.Fatal(err)
+	}
+	if pixelAt(s, 1, 0).A == 0 || pixelAt(s, 4, 0).A == 0 || pixelAt(s, 8, 0).A != 0 {
+		t.Fatalf("clip children did not stay local/skip hidden: %d %d %d", pixelAt(s, 1, 0).A, pixelAt(s, 4, 0).A, pixelAt(s, 8, 0).A)
+	}
+}
+
 func TestViewBoxPreserveAspectRatioAllAlignments(t *testing.T) {
 	alignments := []struct {
 		name       string
@@ -348,4 +645,172 @@ func FuzzTransform(fuzzer *testing.F) {
 			t.Fatalf("invalid transform: %+v", transform)
 		}
 	})
+}
+
+func FuzzSVGReferences(fuzzer *testing.F) {
+	fuzzer.Add([]byte{0, 1, 2, 3})
+	fuzzer.Add([]byte{255, 255, 0, 1, 2, 3, 4, 5})
+	fuzzer.Fuzz(func(t *testing.T, data []byte) {
+		root := elem("svg", nil)
+		defs := elem("defs", nil)
+		count := len(data)
+		if count > 16 {
+			count = 16
+		}
+		for i := 0; i < count; i++ {
+			id := fmt.Sprintf("n%d", i)
+			next := fmt.Sprintf("n%d", int(data[i])%(count+1))
+			kind := data[i] % 4
+			node := elem("linearGradient", map[string]string{"id": id, "href": "#" + next})
+			switch kind {
+			case 1:
+				node = elem("radialGradient", map[string]string{"id": id, "href": "#" + next, "fx": "25%", "fy": "75%", "fr": "5%"})
+				_ = node.AppendChild(elem("stop", map[string]string{"offset": "0", "stop-color": "red"}))
+			case 2:
+				node = elem("symbol", map[string]string{"id": id, "viewBox": "0 0 10 10"})
+				_ = node.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "url(#" + next + ")"}))
+			case 3:
+				node = elem("clipPath", map[string]string{"id": id, "clip-path": "url(#" + next + ")"})
+				_ = node.AppendChild(elem("rect", map[string]string{"width": "8", "height": "8", "clip-path": "url(#" + next + ")"}))
+			default:
+				_ = node.AppendChild(elem("stop", map[string]string{"offset": "0", "stop-color": "red"}))
+				_ = node.AppendChild(elem("stop", map[string]string{"offset": "1", "stop-color": "blue"}))
+			}
+			_ = defs.AppendChild(node)
+		}
+		focal := elem("radialGradient", map[string]string{"id": "fixedFocal", "cx": "50%", "fx": "20%", "fy": "40%", "r": "50%"})
+		_ = focal.AppendChild(elem("stop", map[string]string{"offset": "0", "stop-color": "red"}))
+		_ = focal.AppendChild(elem("stop", map[string]string{"offset": "1", "stop-color": "blue"}))
+		_ = defs.AppendChild(focal)
+		inner := elem("clipPath", map[string]string{"id": "fixedInner"})
+		_ = inner.AppendChild(elem("rect", map[string]string{"width": "6", "height": "6"}))
+		_ = defs.AppendChild(inner)
+		outer := elem("clipPath", map[string]string{"id": "fixedOuter"})
+		_ = outer.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "clip-path": "url(#fixedInner)"}))
+		_ = defs.AppendChild(outer)
+		_ = root.AppendChild(defs)
+		_ = root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "url(#fixedFocal)", "clip-path": "url(#fixedOuter)", "opacity": "0.4"}))
+		if count > 0 {
+			_ = root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "url(#n0) red", "clip-path": "url(#n1)", "opacity": "0.4"}))
+			_ = root.AppendChild(elem("use", map[string]string{"href": "#n2", "width": "10", "height": "10"}))
+		}
+		shapes, err := Shapes(root, Viewport{10, 10}, Limits{MaxDepth: 16, MaxShapes: 32, MaxPoints: 128})
+		if err == nil {
+			surface, createErr := paint.NewSurface(10, 10, paint.Limits{MaxPoints: 128, MaxWork: 100_000, MaxMaskBytes: 4096})
+			if createErr == nil {
+				_ = Draw(context.Background(), surface, shapes, paint.Identity)
+			}
+		}
+	})
+}
+
+func TestHostileClipReferenceBudgets(t *testing.T) {
+	t.Run("branching references", func(t *testing.T) {
+		root, defs := elem("svg", nil), elem("defs", nil)
+		for level := 0; level < 8; level++ {
+			clip := elem("clipPath", map[string]string{"id": fmt.Sprintf("c%d", level)})
+			for child := 0; child < 10; child++ {
+				attrs := map[string]string{"width": "10", "height": "10"}
+				if level < 7 {
+					attrs["clip-path"] = fmt.Sprintf("url(#c%d)", level+1)
+				}
+				_ = clip.AppendChild(elem("rect", attrs))
+			}
+			_ = defs.AppendChild(clip)
+		}
+		_ = root.AppendChild(defs)
+		_ = root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "clip-path": "url(#c0)"}))
+		started := time.Now()
+		_, err := Shapes(root, Viewport{10, 10}, Limits{MaxShapes: 8, MaxPoints: 65536})
+		if err != ErrLimit {
+			t.Fatalf("err=%v, want complexity limit", err)
+		}
+		if elapsed := time.Since(started); elapsed >= 100*time.Millisecond {
+			t.Fatalf("branching clip references took %s", elapsed)
+		}
+	})
+	t.Run("many large clip references", func(t *testing.T) {
+		root, defs := elem("svg", nil), elem("defs", nil)
+		var path strings.Builder
+		path.WriteString("M0 0")
+		for i := 1; i < 16000; i++ {
+			fmt.Fprintf(&path, " L%d %d", i%10, (i/10)%10)
+		}
+		clip := elem("clipPath", map[string]string{"id": "large"})
+		_ = clip.AppendChild(elem("path", map[string]string{"d": path.String()}))
+		_ = defs.AppendChild(clip)
+		_ = root.AppendChild(defs)
+		for i := 0; i < 4096; i++ {
+			_ = root.AppendChild(elem("rect", map[string]string{"x": strconv.Itoa(i % 10), "width": "1", "height": "1", "clip-path": "url(#large)"}))
+		}
+		started := time.Now()
+		_, err := Shapes(root, Viewport{10, 10}, Limits{MaxShapes: 4096, MaxPoints: 65536})
+		if err != ErrLimit {
+			t.Fatalf("err=%v, want complexity limit", err)
+		}
+		if elapsed := time.Since(started); elapsed >= 100*time.Millisecond {
+			t.Fatalf("large clip references took %s", elapsed)
+		}
+	})
+}
+
+func TestUseSVGViewportUsesUseDimensions(t *testing.T) {
+	root, defs := elem("svg", nil), elem("defs", nil)
+	nested := elem("svg", map[string]string{"id": "nested", "viewBox": "0 0 10 5"})
+	_ = nested.AppendChild(elem("rect", map[string]string{"width": "10", "height": "5"}))
+	_ = defs.AppendChild(nested)
+	_ = root.AppendChild(defs)
+	_ = root.AppendChild(elem("use", map[string]string{"href": "#nested", "width": "20", "height": "10"}))
+	shapes, err := Shapes(root, Viewport{40, 40}, Limits{})
+	if err != nil || len(shapes) != 1 {
+		t.Fatalf("shapes=%d err=%v", len(shapes), err)
+	}
+	if shapes[0].Transform.A != 2 || shapes[0].Transform.D != 2 {
+		t.Fatalf("transform=%+v", shapes[0].Transform)
+	}
+}
+
+func TestClipPathAllowsDirectShapeUse(t *testing.T) {
+	root, defs := elem("svg", nil), elem("defs", nil)
+	_ = defs.AppendChild(elem("rect", map[string]string{"id": "clip-shape", "width": "2", "height": "2"}))
+	clip := elem("clipPath", map[string]string{"id": "c"})
+	_ = clip.AppendChild(elem("use", map[string]string{"href": "#clip-shape", "x": "1"}))
+	_ = defs.AppendChild(clip)
+	_ = root.AppendChild(defs)
+	_ = root.AppendChild(elem("rect", map[string]string{"width": "4", "height": "2", "clip-path": "url(#c)"}))
+	shapes, err := Shapes(root, Viewport{4, 2}, Limits{})
+	if err != nil || len(shapes) != 1 || len(shapes[0].Clips) != 1 || len(shapes[0].Clips[0].Shapes) != 1 {
+		t.Fatalf("shapes=%d err=%v", len(shapes), err)
+	}
+	if bounds := pathBounds(shapes[0].Clips[0].Shapes[0].Path); bounds[0] != 0 || shapes[0].Clips[0].Shapes[0].Transform.E != 1 {
+		t.Fatalf("bounds=%v transform=%+v", bounds, shapes[0].Clips[0].Shapes[0].Transform)
+	}
+}
+
+func TestHostileGradientStopSampling(t *testing.T) {
+	root, defs := elem("svg", nil), elem("defs", nil)
+	gradient := elem("linearGradient", map[string]string{"id": "g"})
+	for i := 0; i < 4096; i++ {
+		_ = gradient.AppendChild(elem("stop", map[string]string{"offset": strconv.FormatFloat(float64(i)/4095, 'f', 6, 64), "stop-color": "#386ca0"}))
+	}
+	_ = defs.AppendChild(gradient)
+	_ = root.AppendChild(defs)
+	for i := 0; i < 32; i++ {
+		_ = root.AppendChild(elem("rect", map[string]string{"x": strconv.Itoa(i), "width": "16", "height": "512", "fill": "url(#g)"}))
+	}
+	started := time.Now()
+	shapes, err := Shapes(root, Viewport{512, 512}, Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	surface, err := paint.NewSurface(512, 512, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Draw(context.Background(), surface, shapes, paint.Identity); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(started); elapsed >= 100*time.Millisecond {
+		t.Fatalf("4096-stop gradient took %s", elapsed)
+	}
 }
