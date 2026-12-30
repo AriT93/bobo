@@ -57,3 +57,7 @@ compositing, and exact transformed shapes are still missing. Missing glyphs
 use an outline of their advance. Scroll offsets and the physical rectangles of
 vertical writing modes are reflected in the list. `Pixels` is a premultiplied
 RGBA buffer.
+
+For a quick local preview, run `go run ./internal/tools/paintpage -width 800
+-height 600 -output page.png input.html`. The developer tool reads one HTML
+file, does not load network resources, and does not execute scripts.
