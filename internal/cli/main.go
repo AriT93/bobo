@@ -143,21 +143,19 @@ func run(args []string, version string, token notion.Token) error {
 		if err != nil {
 			return err
 		}
-		state, err := feeds.Load(opts.statePath)
-		if err != nil {
-			return err
-		}
-		seen := map[string]bool{}
-		for _, x := range state.Feeds {
-			seen[x.URL] = true
-		}
-		for _, x := range imported {
-			if !seen[x.URL] {
-				state.Feeds = append(state.Feeds, x)
+		if err := feeds.Update(opts.statePath, func(state *feeds.State) error {
+			seen := map[string]bool{}
+			for _, x := range state.Feeds {
 				seen[x.URL] = true
 			}
-		}
-		if err := feeds.Save(opts.statePath, state); err != nil {
+			for _, x := range imported {
+				if !seen[x.URL] {
+					state.Feeds = append(state.Feeds, x)
+					seen[x.URL] = true
+				}
+			}
+			return nil
+		}); err != nil {
 			return err
 		}
 		fmt.Fprintf(os.Stderr, "bobo: imported %d feeds\n", len(imported))
@@ -480,14 +478,6 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 	cancelLogin()
 	owner.Close()
 	return err
-}
-
-func loadResumeTarget(store *resumestore.Store, id string) (string, string) {
-	tabs, notice := loadResumeTabs(store, id)
-	if len(tabs) == 0 {
-		return "", notice
-	}
-	return tabs[0], notice
 }
 
 func loadResumeTabs(store *resumestore.Store, id string) ([]string, string) {

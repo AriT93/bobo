@@ -58,6 +58,8 @@ type Hooks struct {
 	// Created is called for an element with attributes that the parser or an
 	// adoption brought into the document.
 	Created func(*Node)
+	// ParserElement brackets creation of an element from a document parser token.
+	ParserElement func(*Node, func())
 	// Adopted is called for every element that came from another document.
 	Adopted func(n *Node, from *Document)
 	// Activation returns what a click on n does, or nil.

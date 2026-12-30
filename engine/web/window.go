@@ -132,6 +132,7 @@ func newWindow(p *Page) *Window {
 	w := &Window{page: p, host: p.opt.Host, frame: &Frame{all: p.all}, start: time.Now(), frames: map[uint32]api.FrameRequestCallback{}, ctx: context.Background()}
 	w.init(w, w)
 	w.reactions.w = w
+	w.reactions.stack = &p.all.reactions
 	w.registry = newRegistry(w)
 	w.modules.w = w
 	w.location = &location{w}

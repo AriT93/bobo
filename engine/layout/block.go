@@ -176,9 +176,15 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 		}
 		return l.intrinsic(b)
 	}
-	fit := func() float64 {
+	fit := func(n length) float64 {
 		lo, hi := intrinsic()
-		return min(max(lo+pb, room), hi+pb)
+		available := room
+		if n.fit != nil {
+			if v, ok := sized(*n.fit, cbW, pb, s.borderBox); ok {
+				available = v
+			}
+		}
+		return min(max(lo+pb, available), hi+pb)
 	}
 	conv := func(n length) (float64, bool) {
 		if v, ok := sized(n, cbW, pb, s.borderBox); ok {
@@ -192,7 +198,7 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 			_, hi := intrinsic()
 			return hi + pb, true
 		case lFitContent:
-			return fit(), true
+			return fit(n), true
 		case lStretch:
 			return max(room, pb), cbW >= 0
 		}
@@ -204,7 +210,7 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 		case s.ratio > 0 && definite:
 			w = l.fromRatio(b, h, true)
 		case shrink:
-			w = fit()
+			w = fit(s.width)
 		default:
 			w = room
 		}
@@ -217,6 +223,32 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 	} else if s.ratio > 0 && s.width.kind == lAuto && !s.scrolls() {
 		lo, _ := intrinsic()
 		w = max(w, lo+pb)
+	}
+	// CSS Sizing 4 §5.2 transfers constraints from the ratio-determining
+	// axis to the dependent axis. Only an automatic or intrinsic width can
+	// be affected; a definite width determines the ratio instead.
+	autoWidth := s.width.kind == lAuto || s.width.kind == lMinContent || s.width.kind == lMaxContent || s.width.kind == lFitContent
+	if s.ratio > 0 && autoWidth {
+		transferredMin, hasTransferredMin := 0.0, false
+		transferredMax, hasTransferredMax := 0.0, false
+		if h, ok := sized(s.minH, cbH, b.padding.vertical()+b.border.vertical(), s.borderBox); ok {
+			transferredMin, hasTransferredMin = l.fromRatio(b, h, true), true
+			if maxW, definite := conv(s.maxW); definite {
+				transferredMin = min(transferredMin, maxW)
+			}
+		}
+		if h, ok := sized(s.maxH, cbH, b.padding.vertical()+b.border.vertical(), s.borderBox); ok {
+			transferredMax, hasTransferredMax = l.fromRatio(b, h, true), true
+			if minW, definite := conv(s.minW); definite {
+				transferredMax = max(transferredMax, minW)
+			}
+		}
+		if hasTransferredMax {
+			w = min(w, transferredMax)
+		}
+		if hasTransferredMin {
+			w = max(w, transferredMin)
+		}
 	}
 	return max(w, pb)
 }
@@ -241,10 +273,19 @@ func (l *layouter) fromRatio(b *box, other float64, toWidth bool) float64 {
 // limitHeight applies min-height and max-height to a border box height.
 func limitHeight(b *box, h, cbH float64) float64 {
 	pb := b.padding.vertical() + b.border.vertical()
-	if v, ok := sized(b.s.maxH, cbH, pb, b.s.borderBox); ok {
+	bound := func(n length) (float64, bool) {
+		if v, ok := sized(n, cbH, pb, b.s.borderBox); ok {
+			return v, true
+		}
+		if n.kind == lStretch && cbH >= 0 {
+			return max(cbH-b.margin.vertical(), pb), true
+		}
+		return 0, false
+	}
+	if v, ok := bound(b.s.maxH); ok {
 		h = min(h, v)
 	}
-	if v, ok := sized(b.s.minH, cbH, pb, b.s.borderBox); ok {
+	if v, ok := bound(b.s.minH); ok {
 		h = max(h, v)
 	}
 	return max(h, pb)
@@ -260,7 +301,17 @@ func (l *layouter) definiteHeight(b *box, cbH float64) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	return limitHeight(b, h, cbH), true
+	h = limitHeight(b, h, cbH)
+	if b.kind == kReplaced {
+		_, naturalH := l.natural(b)
+		if contentKeyword(b.s.minH) {
+			h = max(h, naturalH+pb)
+		}
+		if contentKeyword(b.s.maxH) {
+			h = min(h, naturalH+pb)
+		}
+	}
+	return h, true
 }
 
 // layout sizes a box and places what is in it. fc, ox and oy are the floats of

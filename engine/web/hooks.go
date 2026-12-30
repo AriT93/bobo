@@ -44,8 +44,9 @@ func (w *Window) hook(d *dom.Document) {
 			}
 			return nil
 		},
-		SlotsChanged: func() { w.slotsChanged(d) },
-		Created:      w.created,
+		SlotsChanged:  func() { w.slotsChanged(d) },
+		Created:       w.created,
+		ParserElement: w.parserElement,
 		Adopted: func(n *dom.Node, from *dom.Document) {
 			if from == nil || from.Info == nil || from.Info.Host == nil {
 				w.created(n) // by a parser
@@ -614,6 +615,7 @@ func (a *activation) Activate(e *dom.Event) {
 				}
 			}
 		}
+		c.Focus(api.FocusOptions{})
 		c.Click()
 	default:
 		if disabled(n) {

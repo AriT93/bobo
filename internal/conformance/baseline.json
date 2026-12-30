@@ -122,7 +122,7 @@
   {
     "suite": "wpt-css-sizing/bobo",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 793,
+    "passed": 945,
     "total": 1180
   },
   {
@@ -152,14 +152,14 @@
   {
     "suite": "wpt-custom-elements/engine-broker",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 439,
-    "total": 1066
+    "passed": 871,
+    "total": 1376
   },
   {
     "suite": "wpt-custom-elements/engine-web",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 3460,
-    "total": 3985
+    "passed": 3330,
+    "total": 3675
   },
   {
     "suite": "wpt-dom-abort-workers/engine-web",
@@ -218,7 +218,7 @@
   {
     "suite": "wpt-dom/engine-broker",
     "commit": "632168c802cb34916c0400998424dbe0e4f65a9e",
-    "passed": 8715,
+    "passed": 8717,
     "total": 9039
   },
   {

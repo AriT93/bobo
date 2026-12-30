@@ -7,11 +7,10 @@ import (
 
 	"github.com/AriT93/bobo/engine/css/property"
 	"github.com/AriT93/bobo/engine/css/sheet"
+	"github.com/AriT93/bobo/engine/css/syntax"
 	"github.com/AriT93/bobo/engine/dom"
 	"golang.org/x/net/html/atom"
 )
-
-const space = " \t\n\r\f"
 
 type candidate struct {
 	src      string
@@ -251,10 +250,8 @@ func parseSrcsetDensity(s string) (float64, bool) {
 func sourceSize(s string, env sheet.Environment, img *dom.Node) float64 {
 	lengths := property.DefaultLengths
 	lengths.ViewportWidth, lengths.ViewportHeight = env.Width, env.Height
-	s = stripCSSComments(s)
-	for part := range strings.SplitSeq(s, ",") {
-		part = strings.Trim(part, space)
-		if lower(part) == "auto" {
+	for _, part := range syntax.Split(syntax.ParseValues(s)) {
+		if len(part) == 1 && part[0].Is("auto") {
 			if allowsAutoSizes(img) {
 				if width, rendered := renderedImageWidth(img); rendered {
 					return width
@@ -262,50 +259,39 @@ func sourceSize(s string, env sheet.Environment, img *dom.Node) float64 {
 			}
 			continue
 		}
-		i := strings.LastIndexAny(part, space) + 1
-		length := lower(part[i:])
-		if length == "0" {
-			return 0
-		}
-		j := strings.IndexFunc(length, func(r rune) bool { return r != '.' && (r < '0' || r > '9') })
-		if j <= 0 {
+		if len(part) == 0 {
 			continue
 		}
-		value, err := strconv.ParseFloat(length[:j], 64)
-		if err != nil || math.IsInf(value, 0) {
+		i := len(part) - 1
+		length, ok := sourceSizeLength.Match(part[i:])
+		if !ok || len(length) != 1 {
 			continue
 		}
-		px, unit := property.Absolute(value, length[j:], &lengths)
-		if unit == "px" && (i == 0 || sheet.ParseMediaText(part[:i]).Matches(&env)) {
+		item := length[0]
+		var px float64
+		var unit string
+		switch item.Kind {
+		case property.Dimension:
+			px, unit = property.Absolute(item.Num, item.Str, &lengths)
+		case property.MathValue:
+			m := item.Math.Resolve(func(n float64, u string) (float64, string) {
+				return property.Absolute(n, u, &lengths)
+			})
+			if m.Op == 'v' {
+				px, unit = m.Num, m.Unit
+			}
+		}
+		if unit != "px" || px < 0 || math.IsNaN(px) || math.IsInf(px, 0) {
+			continue
+		}
+		if i == 0 || part[i-1].Type == syntax.Whitespace && sheet.ParseMediaText(syntax.Serialize(syntax.Trim(part[:i]))).Matches(&env) {
 			return px
 		}
 	}
 	return env.Width
 }
 
-func stripCSSComments(s string) string {
-	if !strings.Contains(s, "/*") {
-		return s
-	}
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); {
-		if i+1 < len(s) && s[i] == '/' && s[i+1] == '*' {
-			i += 2
-			for i+1 < len(s) && (s[i] != '*' || s[i+1] != '/') {
-				i++
-			}
-			if i+1 == len(s) {
-				break
-			}
-			i += 2
-			continue
-		}
-		b.WriteByte(s[i])
-		i++
-	}
-	return b.String()
-}
+var sourceSizeLength, _ = property.ParseSyntax("<length>")
 
 func allowsAutoSizes(img *dom.Node) bool {
 	if img == nil {

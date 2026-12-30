@@ -1,11 +1,41 @@
 package bookmarks
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 )
+
+func TestTwoStoresAddConcurrently(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state", "bookmarks.json")
+	a, b := New(p, false), New(p, false)
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	for i, store := range []*Store{a, b} {
+		go func(i int, store *Store) {
+			<-start
+			for j := range 25 {
+				if _, err := store.Add(Item{URL: fmt.Sprintf("https://%d-%d.test/", i, j)}); err != nil {
+					errs <- err
+					return
+				}
+			}
+			errs <- nil
+		}(i, store)
+	}
+	close(start)
+	for range 2 {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, err := a.List()
+	if err != nil || len(items) != 50 {
+		t.Fatalf("List got %d items, %v", len(items), err)
+	}
+}
 
 func TestAddToggleRemoveAtomicAndPrivate(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "state", "bookmarks.json")
@@ -62,5 +92,38 @@ func TestAddToggleRemoveAtomicAndPrivate(t *testing.T) {
 	}
 	if items, err = s.List(); err != nil || len(items) != 0 {
 		t.Fatalf("private changed store: %#v, %v", items, err)
+	}
+}
+
+func TestPrivateListStillReadsBookmarks(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "bookmarks.json")
+	if err := os.WriteFile(p, []byte(`[{"url":"https://saved.test","title":"Saved"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	items, err := New(p, true).List()
+	if err != nil || len(items) != 1 || items[0].URL != "https://saved.test" {
+		t.Fatalf("private List = %#v, %v", items, err)
+	}
+}
+
+func TestListWorksInReadOnlyDirectory(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "bookmarks.json")
+	if err := os.WriteFile(p, []byte(`[{"url":"https://saved.test"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	probe, err := os.OpenFile(filepath.Join(dir, "probe"), os.O_CREATE|os.O_WRONLY, 0o600)
+	if err == nil {
+		probe.Close()
+		os.Remove(probe.Name())
+		t.Skip("effective user can write to read-only directory")
+	}
+	defer os.Chmod(dir, 0o700)
+	items, err := New(p, false).List()
+	if err != nil || len(items) != 1 {
+		t.Fatalf("List = %#v, %v", items, err)
 	}
 }

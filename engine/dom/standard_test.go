@@ -118,7 +118,7 @@ func TestClone(t *testing.T) {
 		t.Error("import", err)
 	}
 	if err := other.AdoptNode(template.Content); err != nil || template.Content.OwnerDocument != other {
-		t.Error("template contents fragment was not adopted", err)
+		t.Error("template contents were not adopted", err)
 	}
 }
 

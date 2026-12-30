@@ -74,6 +74,7 @@ type OpenWindow struct {
 // agent is what the pages of a process share.
 type agent struct {
 	first        *Page
+	reactions    reactionStack
 	activeImages int
 	imageQueue   []*imageLoad
 	windows      map[*js.Realm]*Window

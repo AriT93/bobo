@@ -38,6 +38,7 @@ type elementState struct {
 	is                string
 	def               *definition
 	failed            bool
+	unknown           bool // createElement failed and gave an HTMLUnknownElement
 	constructing      bool
 	custom            bool
 	internals         *elementInternals
@@ -600,8 +601,8 @@ func (w *Window) newElement(e *dom.Node, options any) (api.Element, error) {
 		}
 	}
 	if err != nil {
-		w.report(err)
-		w.obj(e).(based).base().ce = &elementState{failed: true}
+		w.report(bind.Throwable(err))
+		w.obj(e).(based).base().ce = &elementState{failed: true, unknown: true}
 		return as[api.Element](e), nil
 	}
 	n.n.Prefix = e.Prefix
@@ -631,6 +632,11 @@ func (w *Window) constructElement(d *definition) (n *node, err error) {
 
 // tryUpgrade queues the upgrade of an element that has a definition by now.
 func (w *Window) tryUpgrade(e *dom.Node) {
+	// Elements of a document without a window stay as they are, like those in
+	// a template.
+	if e.Document() != w.doc.n {
+		return
+	}
 	if !strings.Contains(e.Data, "-") && !e.HasAttributeNS("", "is") {
 		if b, ok := e.Wrapper.(based); !ok || b.base().ce == nil {
 			return
@@ -699,7 +705,15 @@ func (w *Window) upgrade(n *node, d *definition) {
 	n.ce.constructing = false
 	if err != nil {
 		n.ce.def, n.ce.failed, n.ce.queue = nil, true, nil
-		w.report(err)
+		if ctor, ok := d.ref.Value(); ok {
+			if realm := w.rt.RealmOf(ctor); realm != nil {
+				if target := w.page.all.windows[realm]; target != nil {
+					target.report(bind.Throwable(err))
+					return
+				}
+			}
+		}
+		w.report(bind.Throwable(err))
 	} else {
 		n.ce.custom = true
 		w.updateCustomForm(n.n)
@@ -758,14 +772,16 @@ func (w *Window) attributeChanged(n *node, name, ns string, old, value *string) 
 // reactions is the custom element reactions stack.
 type reactions struct {
 	w      *Window
-	stack  [][]*node
+	stack  *reactionStack
 	backup []*node
 }
 
-func (r *reactions) Push() { r.stack = append(r.stack, nil) }
+type reactionStack struct{ stack [][]*node }
+
+func (r *reactions) Push() { r.stack.stack = append(r.stack.stack, nil) }
 func (r *reactions) Pop() {
-	list := r.stack[len(r.stack)-1]
-	r.stack = r.stack[:len(r.stack)-1]
+	list := r.stack.stack[len(r.stack.stack)-1]
+	r.stack.stack = r.stack.stack[:len(r.stack.stack)-1]
 	r.run(list)
 }
 
@@ -793,13 +809,44 @@ func (r *reactions) run(list []*node) {
 	}
 }
 
+// parserElement applies the dynamic markup insertion counter while the parser
+// creates an element for which a custom-element definition already exists.
+func (w *Window) parserElement(n *dom.Node, create func()) {
+	target := w
+	if n.Document() != nil && n.Document().Info != nil {
+		if owner, ok := n.Document().Info.Host.(*Window); ok {
+			target = owner
+		}
+	}
+	if target.registry.lookup(n, getAttr(n, "is")) == nil {
+		create()
+		return
+	}
+	documents := []*document{w.doc}
+	if target.doc != w.doc {
+		documents = append(documents, target.doc)
+	}
+	for _, d := range documents {
+		d.dynamicMarkupInsertionCounter++
+	}
+	defer func() {
+		for _, d := range documents {
+			d.dynamicMarkupInsertionCounter--
+		}
+	}()
+	target.reactions.Push()
+	defer target.reactions.Pop()
+	create()
+	target.tryUpgrade(n)
+}
+
 func (w *Window) react(n *node, f func() error) {
 	n.ce.queue = append(n.ce.queue, f)
 	r := &w.reactions
-	if k := len(r.stack); k > 0 {
+	if k := len(r.stack.stack); k > 0 {
 		// The element may be in an outer queue too. The first one to run wins.
-		if l := r.stack[k-1]; len(l) == 0 || l[len(l)-1] != n {
-			r.stack[k-1] = append(l, n)
+		if l := r.stack.stack[k-1]; len(l) == 0 || l[len(l)-1] != n {
+			r.stack.stack[k-1] = append(l, n)
 		}
 		return
 	}

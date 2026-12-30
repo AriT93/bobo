@@ -529,6 +529,9 @@ func (l *docLoader) inOrder(n *dom.Node) {
 // The dynamic markup members of Document.
 
 func (d *document) Open(idl.Optional[string], idl.Optional[string]) (api.Document, error) {
+	if d.dynamicMarkupInsertionCounter > 0 {
+		return nil, ex(dom.InvalidStateError)
+	}
 	if !d.n.HTMLDocument() {
 		return nil, ex(dom.InvalidStateError)
 	}
@@ -573,6 +576,9 @@ func (d *document) Open2(ref, name, features string) (api.Window, error) {
 }
 
 func (d *document) Close() error {
+	if d.dynamicMarkupInsertionCounter > 0 {
+		return ex(dom.InvalidStateError)
+	}
 	if !d.n.HTMLDocument() {
 		return ex(dom.InvalidStateError)
 	}
@@ -590,6 +596,9 @@ func (d *document) Writeln(text ...string) error { return d.Write(append(text, "
 
 // Write is document.write. It parses at once and runs the scripts in the text.
 func (d *document) Write(text ...string) error {
+	if d.dynamicMarkupInsertionCounter > 0 {
+		return ex(dom.InvalidStateError)
+	}
 	if !d.n.HTMLDocument() {
 		return ex(dom.InvalidStateError)
 	}

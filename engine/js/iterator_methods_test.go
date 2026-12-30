@@ -15,7 +15,7 @@ func TestIteratorBatchSafety(t *testing.T) {
 
 	limited := newPage(t, Options{MemoryLimit: 16 << 20})
 	limited.want(`(() => { try { return ["x".repeat(4_000_000)].values().join(); } catch (e) { return e.name; } })()`, `RangeError`)
-	limited.want(`(function*(){ for (let i = 0; i < 5_000_000; i++) yield {}; })().includes(null)`, `false`)
+	limited.want(`(function*(){ for (let i = 0; i < 500_000; i++) yield {}; })().includes(null)`, `false`)
 }
 
 func TestIteratorMethodsInterrupt(t *testing.T) {

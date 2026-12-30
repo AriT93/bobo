@@ -9,7 +9,30 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AriT93/bobo/engine/css/sheet"
 )
+
+func TestSourceSizeMath(t *testing.T) {
+	env := sheet.Environment{Width: 1000, Height: 600, Resolution: 1}
+	for _, tc := range []struct {
+		sizes string
+		want  float64
+	}{
+		{"calc(50vw - 10px)", 490},
+		{"min(70vw, 300px)", 300},
+		{"max(20vw, 300px)", 300},
+		{"clamp(100px, 50vw, 400px)", 400},
+		{"(min-width: 800px) calc(50vw - 10px)", 490},
+		{"calc(-10px), 20vw", 200},
+		{"-10px, 30vw", 300},
+		{"invalid, 25vw", 250},
+	} {
+		if got := sourceSize(tc.sizes, env, nil); got != tc.want {
+			t.Errorf("sizes %q = %g, want %g", tc.sizes, got, tc.want)
+		}
+	}
+}
 
 const imageBase = "https://a.test/dir/"
 

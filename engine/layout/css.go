@@ -39,6 +39,7 @@ const (
 // length is a computed width, height, margin or offset.
 type length struct {
 	kind lengthKind
+	fit  *length // argument to fit-content(<length-percentage>)
 	// share is set for a percentage, which may be 0%.
 	share   bool
 	px, pct float64
@@ -73,8 +74,9 @@ func lengthOf(v property.Value) length {
 			return length{kind: lContent}
 		}
 	case property.Function:
-		if it.Str == "fit-content" {
-			return length{kind: lFitContent}
+		if it.Str == "fit-content" && len(it.Args) > 0 {
+			arg := lengthOf(it.Args)
+			return length{kind: lFitContent, fit: &arg}
 		}
 	}
 	return length{}

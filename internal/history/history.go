@@ -8,7 +8,6 @@
 package history
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -21,7 +20,9 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
+	"github.com/AriT93/bobo/internal/filelock"
 	"github.com/AriT93/bobo/internal/safefile"
 	"github.com/AriT93/bobo/internal/urlpersist"
 )
@@ -101,8 +102,17 @@ func (s *Store) Append(e Entry) error {
 		return nil
 	}
 	e.URL = urlpersist.Safe(e.URL)
+	if len(e.URL) > 64<<10 {
+		return nil
+	}
+	e.Title = truncateRunes(e.Title, 4<<10)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lock, err := filelock.Lock(s.path, 2*time.Second)
+	if err != nil {
+		return fmt.Errorf("history: %w", err)
+	}
+	defer lock.Close()
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return fmt.Errorf("history: %w", err)
 	}
@@ -153,8 +163,6 @@ func (s *Store) Load() ([]Entry, error) {
 	if s.off() {
 		return nil, nil
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	return s.load()
 }
 
@@ -167,14 +175,23 @@ func (s *Store) load() ([]Entry, error) {
 		return nil, fmt.Errorf("history: %w", err)
 	}
 	var out []Entry
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	for sc.Scan() {
-		if e, ok := parse(sc.Text()); ok {
+	for _, line := range bytes.Split(data, []byte{'\n'}) {
+		if e, ok := parse(string(line)); ok {
 			out = append(out, e)
 		}
 	}
 	return out, nil
+}
+
+func truncateRunes(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	end := limit
+	for end > 0 && !utf8.RuneStart(s[end]) {
+		end--
+	}
+	return s[:end]
 }
 
 // Latest returns the newest entry for each URL, newest first.
@@ -218,6 +235,11 @@ func (s *Store) Compact() error {
 	if bytes.Count(data, []byte("\n")) <= CompactAt {
 		return nil
 	}
+	lock, err := filelock.Lock(s.path, 2*time.Second)
+	if err != nil {
+		return fmt.Errorf("history: %w", err)
+	}
+	defer lock.Close()
 	all, err := s.load()
 	if err != nil {
 		return err
@@ -258,6 +280,14 @@ func (s *Store) Clear() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, err := os.Stat(s.path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	lock, err := filelock.Lock(s.path, 2*time.Second)
+	if err != nil {
+		return fmt.Errorf("history: %w", err)
+	}
+	defer lock.Close()
 	if err := os.Remove(s.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("history: %w", err)
 	}

@@ -75,3 +75,22 @@ func TestFileAPIFrameOwnership(t *testing.T) {
 		}
 	}
 }
+
+func TestCustomElementsFrameOwnership(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		src  string
+		want bool
+	}{
+		{"direct iframe", `const frame = document.createElement("iframe")`, true},
+		{"shared iframe helper", `test_with_window(() => {})`, true},
+		{"direct window helper", `create_window_in_test(t)`, true},
+		{"ordinary custom element", `customElements.define("x-test", class {})`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := customElementsFileUsesFrames([]byte(tc.src)); got != tc.want {
+				t.Fatalf("customElementsFileUsesFrames() = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}

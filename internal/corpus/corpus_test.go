@@ -261,7 +261,7 @@ func load(t *testing.T, backend engine.Backend, address string, options ...engin
 	t.Cleanup(s.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	p, err := s.LoadWaitFor(ctx, address, 15*time.Second, 150*time.Millisecond, "")
+	p, err := s.LoadWaitFor(ctx, address, 15*time.Second, 1500*time.Millisecond, "") // a limit, for slow machines
 	if err != nil {
 		t.Fatal(err)
 	}

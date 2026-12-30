@@ -18,10 +18,13 @@ import (
 )
 
 const MaxBytes = 100 << 20
+const maxTextOutput = 64 << 20
+const maxInfoOutput = 1 << 20
 
 var (
-	ErrTooLarge  = errors.New("PDF exceeds the 100 MiB size limit")
-	ErrPageRange = errors.New("invalid PDF page range")
+	ErrTooLarge       = errors.New("PDF exceeds the 100 MiB size limit")
+	ErrOutputTooLarge = errors.New("PDF tool output exceeds its size limit")
+	ErrPageRange      = errors.New("invalid PDF page range")
 )
 
 type PageRange struct {
@@ -93,7 +96,7 @@ func convert(ctx context.Context, input io.Reader, opts Options, timeout time.Du
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	metadata, err := run(ctx, info, "-enc", "UTF-8", file.Name())
+	metadata, err := run(ctx, info, maxInfoOutput, "-enc", "UTF-8", file.Name())
 	if err != nil {
 		return Document{}, err
 	}
@@ -112,7 +115,7 @@ func convert(ctx context.Context, input io.Reader, opts Options, timeout time.Du
 	if opts.Layout {
 		args = append(args, "-layout")
 	}
-	extracted, err := run(ctx, extractor, append(args, file.Name(), "-")...)
+	extracted, err := run(ctx, extractor, maxTextOutput, append(args, file.Name(), "-")...)
 	if err != nil {
 		return Document{}, err
 	}
@@ -139,16 +142,31 @@ func findTool(name string) (string, error) {
 	return path, nil
 }
 
-func run(ctx context.Context, path string, args ...string) (string, error) {
+func run(ctx context.Context, path string, limit int64, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	cmd.Env = procenv.WithoutNotionToken(cmd.Env)
 	cmd.WaitDelay = time.Second
-	output, err := cmd.Output()
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return "", fmt.Errorf("PDF conversion with %s: %w", path, err)
+	}
+	if err := cmd.Start(); err != nil {
+		return "", fmt.Errorf("PDF conversion with %s: %w", path, err)
+	}
+	output, readErr := io.ReadAll(io.LimitReader(stdout, limit+1))
+	tooLarge := int64(len(output)) > limit
+	if tooLarge && cmd.Process != nil {
+		_ = cmd.Process.Kill()
+	}
+	waitErr := cmd.Wait()
 	if ctx.Err() != nil {
 		return "", fmt.Errorf("PDF conversion: %w", ctx.Err())
 	}
-	if err != nil {
+	if tooLarge {
+		return "", ErrOutputTooLarge
+	}
+	if err := errors.Join(readErr, waitErr); err != nil {
 		return "", fmt.Errorf("PDF conversion with %s: %w", path, err)
 	}
 	return string(output), nil

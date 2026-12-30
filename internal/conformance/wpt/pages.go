@@ -185,7 +185,12 @@ func skipPage(file string) bool {
 	return false
 }
 
-func customElementsFileUsesFrames(src []byte) bool { return frameUse.Match(src) }
+func customElementsFileUsesFrames(src []byte) bool {
+	text := string(src)
+	return frameUse.Match(src) || strings.Contains(text, "test_with_window(") ||
+		strings.Contains(text, "create_window_in_test(") || strings.Contains(text, "create_window_in_test_async(") ||
+		strings.Contains(text, "document_types(")
+}
 
 func pageFiles(dir, suite string, f conformance.Filter) (files []string, err error) {
 	err = fs.WalkDir(os.DirFS(dir), suite, func(file string, d fs.DirEntry, err error) error {

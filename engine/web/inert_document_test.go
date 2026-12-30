@@ -91,6 +91,25 @@ document.body.append(imported);
 	t.Fatalf("imported image did not load: %+v", tasks)
 }
 
+func TestAppendTemplateContentsLoadsImages(t *testing.T) {
+	h := &host{}
+	p := open(t, h, "", options_{heavy: true}).settle()
+	got := p.eval(`
+const t = document.createElement('template');
+t.innerHTML = '<img src="https://a.test/template-append">';
+document.body.append(t.content);
+document.querySelector('img') !== null`)
+	if got != "true" {
+		t.Fatalf("template image was not appended: %s", got)
+	}
+	p.settle()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.asks) != 1 || h.asks[0].URL != "https://a.test/template-append" {
+		t.Fatalf("requests %+v, want one template image request", h.asks)
+	}
+}
+
 func TestDeclarativeShadowRootUnaffectedByTemplateOwner(t *testing.T) {
 	check(t, options_{}, `<div id="host"><template shadowrootmode="open"><span>inside</span></template></div>`, `
 const root = document.querySelector('#host').shadowRoot;
@@ -137,7 +156,7 @@ func TestDeclarativeShadowRootIsLive(t *testing.T) {
 const strays = (n, d) => [...n.childNodes].flatMap(c => [...(c.ownerDocument === d ? [] : [c.nodeName]), ...strays(c, d)]);
 const root = document.querySelector('#host').shadowRoot, inner = root.querySelector('template').content;
 const inert = inner.ownerDocument;
-[strays(root, document), strays(inner, inert), inert !== document].join('|')`); got != "||true" {
+[strays(root, document), strays(inner, inert), inert !== document, inner.ownerDocument === inert].join('|')`); got != "||true|true" {
 		t.Errorf("wrong owner documents: %s", got)
 	}
 	h.mu.Lock()
