@@ -94,3 +94,36 @@ func TestAddToggleRemoveAtomicAndPrivate(t *testing.T) {
 		t.Fatalf("private changed store: %#v, %v", items, err)
 	}
 }
+
+func TestPrivateListStillReadsBookmarks(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "bookmarks.json")
+	if err := os.WriteFile(p, []byte(`[{"url":"https://saved.test","title":"Saved"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	items, err := New(p, true).List()
+	if err != nil || len(items) != 1 || items[0].URL != "https://saved.test" {
+		t.Fatalf("private List = %#v, %v", items, err)
+	}
+}
+
+func TestListWorksInReadOnlyDirectory(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "bookmarks.json")
+	if err := os.WriteFile(p, []byte(`[{"url":"https://saved.test"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	probe, err := os.OpenFile(filepath.Join(dir, "probe"), os.O_CREATE|os.O_WRONLY, 0o600)
+	if err == nil {
+		probe.Close()
+		os.Remove(probe.Name())
+		t.Skip("effective user can write to read-only directory")
+	}
+	defer os.Chmod(dir, 0o700)
+	items, err := New(p, false).List()
+	if err != nil || len(items) != 1 {
+		t.Fatalf("List = %#v, %v", items, err)
+	}
+}

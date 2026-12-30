@@ -103,6 +103,36 @@ func TestAppendBoundsTitleAndSkipsLongURL(t *testing.T) {
 	}
 }
 
+func TestTruncateRunesKeepsInvalidByteAtLimit(t *testing.T) {
+	title := strings.Repeat("a", 4095) + string([]byte{0xff}) + "z"
+	got := truncateRunes(title, 4096)
+	if len(got) != 4096 || got[4095] != 0xff {
+		t.Fatalf("truncated title ends with %x, length %d", got[len(got)-1], len(got))
+	}
+}
+
+func TestLoadWorksInReadOnlyDirectory(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "history.tsv")
+	if err := os.WriteFile(p, []byte(format(Entry{Time: time.Unix(1, 0), URL: "https://saved.test"})), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	probe, err := os.OpenFile(filepath.Join(dir, "probe"), os.O_CREATE|os.O_WRONLY, 0o600)
+	if err == nil {
+		probe.Close()
+		os.Remove(probe.Name())
+		t.Skip("effective user can write to read-only directory")
+	}
+	defer os.Chmod(dir, 0o700)
+	entries, err := New(p, false).Load()
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("Load = %#v, %v", entries, err)
+	}
+}
+
 func TestEscape(t *testing.T) {
 	s := newStore(t)
 	title := "tab\there\nnew\rline back\\slash \x1b[31mred\x07"

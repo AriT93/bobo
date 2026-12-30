@@ -475,16 +475,8 @@ func SubscriptionsPath() (string, error) {
 	return filepath.Join(filepath.Dir(p), "feeds.toml"), nil
 }
 func Load(path string) (State, error) {
-	lock, err := filelock.Lock(path, 2*time.Second)
-	if err != nil {
-		return State{}, err
-	}
-	defer lock.Close()
 	return loadUnlocked(path)
 }
-
-// LoadNoLock reads feed state without creating a lock file for private views.
-func LoadNoLock(path string) (State, error) { return loadUnlocked(path) }
 
 func loadUnlocked(path string) (State, error) {
 	b, e := os.ReadFile(path)
@@ -559,12 +551,6 @@ func SaveSubscriptions(path string, s State) error {
 	return saveSubscriptionsUnlocked(path, s)
 }
 
-// SaveSubscriptionsNoLock writes subscriptions for a private session without
-// creating the shared-state lock file.
-func SaveSubscriptionsNoLock(path string, s State) error {
-	return saveSubscriptionsUnlocked(path, s)
-}
-
 func saveSubscriptionsUnlocked(path string, s State) error {
 	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
 		return e
@@ -618,6 +604,9 @@ func MergeRefresh(path string, fetched []Feed) error {
 			if !ok {
 				continue
 			}
+			if s.Feeds[i].Fetched.After(fresh.Fetched) {
+				continue
+			}
 			read := make(map[string]bool, len(s.Feeds[i].Entries))
 			for _, entry := range s.Feeds[i].Entries {
 				key := entry.ID
@@ -638,6 +627,24 @@ func MergeRefresh(path string, fetched []Feed) error {
 		}
 		return nil
 	})
+}
+
+// UpdateSubscriptions changes the subscription list under the shared lock
+// and writes only feeds.toml, leaving the feed state file untouched.
+func UpdateSubscriptions(path string, change func(*State) error) error {
+	lock, err := filelock.Lock(path, 2*time.Second)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	s, err := loadUnlocked(path)
+	if err != nil {
+		return err
+	}
+	if err := change(&s); err != nil {
+		return err
+	}
+	return saveSubscriptionsUnlocked(path, s)
 }
 
 func writePrivate(path string, b []byte) error {

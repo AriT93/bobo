@@ -23,8 +23,6 @@ import (
 	"github.com/AriT93/bobo/internal/pagedoc"
 )
 
-const waitChangeState = pagejs.RouteAndText
-
 // emptyTextSettleWait gives an initially empty, unsettled page time to finish
 // replacing a loading shell before capture. Kept as a variable for fast tests.
 var emptyTextSettleWait = 8 * time.Second
@@ -392,7 +390,7 @@ func (s *Session) WaitChange(ctx context.Context, textAfter time.Time) (engine.C
 	var last string
 	first := true
 	for {
-		v, err := p.Eval(ctx, "bobo", waitChangeState)
+		v, err := p.Eval(ctx, "bobo", pagejs.RouteAndText)
 		select {
 		case <-turned:
 			return engine.Navigated, nil // to or from a popup

@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/AriT93/bobo/internal/filelock"
 	"github.com/AriT93/bobo/internal/safefile"
@@ -162,13 +163,6 @@ func (s *Store) Load() ([]Entry, error) {
 	if s.off() {
 		return nil, nil
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	lock, err := filelock.Lock(s.path, 2*time.Second)
-	if err != nil {
-		return nil, fmt.Errorf("history: %w", err)
-	}
-	defer lock.Close()
 	return s.load()
 }
 
@@ -193,13 +187,9 @@ func truncateRunes(s string, limit int) string {
 	if len(s) <= limit {
 		return s
 	}
-	end := 0
-	for _, r := range s {
-		n := len(string(r))
-		if end+n > limit {
-			break
-		}
-		end += n
+	end := limit
+	for end > 0 && !utf8.RuneStart(s[end]) {
+		end--
 	}
 	return s[:end]
 }

@@ -35,16 +35,9 @@ func DefaultPath() (string, error) {
 	return filepath.Join(d, "bookmarks.json"), nil
 }
 func (s *Store) List() ([]Item, error) {
-	if s == nil || s.path == "" || s.private {
+	if s == nil || s.path == "" {
 		return nil, nil
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	lock, e := s.lock()
-	if e != nil {
-		return nil, e
-	}
-	defer lock.Close()
 	b, e := os.ReadFile(s.path)
 	if errors.Is(e, os.ErrNotExist) {
 		return nil, nil

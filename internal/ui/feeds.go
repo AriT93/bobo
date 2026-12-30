@@ -29,7 +29,7 @@ func (m *Model) renderFeeds(filter string, push bool, y int) {
 			return
 		}
 	}
-	s, err := m.loadFeedState(path)
+	s, err := feeds.Load(path)
 	if err != nil {
 		m.setStatus("feeds: "+err.Error(), true)
 		return
@@ -136,7 +136,7 @@ func (m Model) loadFeeds(filter string, force, push bool, y int) tea.Cmd {
 				return feedsLoadedMsg{tabID: tabID, filter: filter, push: push, y: y, err: err}
 			}
 		}
-		s, err := m.loadFeedState(path)
+		s, err := feeds.Load(path)
 		if err != nil {
 			return feedsLoadedMsg{tabID: tabID, filter: filter, push: push, y: y, err: err}
 		}
@@ -192,13 +192,6 @@ func (m *Model) toggleFeedRaw() {
 	m.refresh()
 }
 
-func (m *Model) loadFeedState(path string) (feeds.State, error) {
-	if m.cfg.Private {
-		return feeds.LoadNoLock(path)
-	}
-	return feeds.Load(path)
-}
-
 func (m *Model) markFeedEntry(index int, read bool) error {
 	if index < 0 || index >= len(m.feedItems) {
 		return nil
@@ -248,17 +241,15 @@ func (m *Model) subscribeFeed(f feeds.Feed) error {
 		}
 	}
 	if m.cfg.Private {
-		s, err := feeds.LoadNoLock(path)
-		if err != nil {
-			return err
-		}
-		for _, old := range s.Feeds {
-			if old.URL == f.URL {
-				return feeds.SaveSubscriptionsNoLock(path, s)
+		return feeds.UpdateSubscriptions(path, func(s *feeds.State) error {
+			for _, old := range s.Feeds {
+				if old.URL == f.URL {
+					return nil
+				}
 			}
-		}
-		s.Feeds = append(s.Feeds, f)
-		return feeds.SaveSubscriptionsNoLock(path, s)
+			s.Feeds = append(s.Feeds, f)
+			return nil
+		})
 	}
 	return feeds.Update(path, func(s *feeds.State) error {
 		for _, old := range s.Feeds {
