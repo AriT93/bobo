@@ -270,6 +270,14 @@ func TestForUnknownHost(t *testing.T) {
 	}
 }
 
+// forgetProbes empties the cache. The system may give a server the port of an
+// earlier one, and with it that one's cached answer.
+func forgetProbes() {
+	probeResults.Lock()
+	clear(probeResults.m)
+	probeResults.Unlock()
+}
+
 func TestProbeForgejo(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
@@ -294,7 +302,7 @@ func TestProbeForgejo(t *testing.T) {
 				_, _ = w.Write([]byte(tt.body))
 			}))
 			defer srv.Close()
-			// A base no other test uses, so the cache starts empty.
+			forgetProbes()
 			if got := probeForgejo(context.Background(), srv.Client(), srv.URL, ""); got != tt.want {
 				t.Errorf("probe = %v; want %v", got, tt.want)
 			}
