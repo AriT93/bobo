@@ -101,6 +101,16 @@ func (r *Runtime) Caller(skip string) *Realm {
 	return nil
 }
 
+// RealmOf returns the realm in which a bytecode function was created.
+func (r *Runtime) RealmOf(v Value) *Realm {
+	r.check()
+	b := bytecode(r.raw(v))
+	if b == nil {
+		return nil
+	}
+	return r.realms[b.Frealm]
+}
+
 // bytecode returns the script backing a JavaScript function, if any.
 func bytecode(fn raw) *q.TJSFunctionBytecode {
 	if fn.Ftag != q.EJS_TAG_OBJECT {

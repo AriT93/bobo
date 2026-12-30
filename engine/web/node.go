@@ -145,6 +145,9 @@ func (n *node) TraceJS(t idl.Trace) {
 }
 
 func (n *node) IDLName() string {
+	if n.ce != nil && n.ce.failed {
+		return "HTMLUnknownElement"
+	}
 	switch d := n.n; d.Type {
 	case dom.ElementNode:
 		return elementName(d)
@@ -307,6 +310,7 @@ func (w *Window) cloned(from, to *dom.Node) {
 	for a != nil && b != nil {
 		if a.Type == dom.ElementNode {
 			w.created(b)
+			w.tryUpgrade(b)
 			if b.Is(atom.Script) {
 				w.obj(b).(based).base().forceAsync = true
 			}

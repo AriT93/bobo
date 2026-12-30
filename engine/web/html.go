@@ -164,18 +164,53 @@ func (n *node) TabIndex() int32 {
 }
 
 func (n *node) focusable() bool {
+	if n.n.Shadow != nil && n.n.Shadow.DelegatesFocus && delegatedFocusTarget(n.n) != nil {
+		return n.n.Connected() && !inert(n.n)
+	}
+	return n.baseFocusable()
+}
+
+func (n *node) baseFocusable() bool {
 	_, ok := tabOrder(n.n)
 	return ok && n.n.Connected() && !disabled(n.n) && !inert(n.n)
 }
 
+func delegatedFocusTarget(host *dom.Node) *dom.Node {
+	if host == nil || host.Shadow == nil || !host.Shadow.DelegatesFocus {
+		return nil
+	}
+	var visit func(*dom.Node) *dom.Node
+	visit = func(root *dom.Node) *dom.Node {
+		for n := root.FirstChild; n != nil; n = n.Next(root) {
+			if n.Type == dom.ElementNode {
+				if _, ok := tabOrder(n); ok && n.Connected() && !disabled(n) && !inert(n) {
+					return n
+				}
+				if target := delegatedFocusTarget(n); target != nil {
+					return target
+				}
+			}
+			if target := visit(n); target != nil {
+				return target
+			}
+		}
+		return nil
+	}
+	return visit(host.Shadow)
+}
+
 func (n *node) Focus(api.FocusOptions) error {
 	if n.focusable() {
-		n.w.focus(n.n)
+		if target := delegatedFocusTarget(n.n); target != nil {
+			n.w.focus(target)
+		} else {
+			n.w.focus(n.n)
+		}
 	}
 	return nil
 }
 func (n *node) Blur() error {
-	if n.w.doc.focused == n.n {
+	if n.w.doc.focused == n.n || n.n.Shadow != nil && n.w.doc.focused != nil && n.w.doc.focused.Root() == n.n.Shadow {
 		n.w.focus(nil)
 	}
 	return nil
