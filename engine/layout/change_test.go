@@ -22,12 +22,13 @@ var (
 
 // changer makes random changes to a document.
 type changer struct {
-	r     *rand.Rand
-	doc   *dom.Document
-	sheet *sheet.Sheet
-	views []*View
-	log   []string
-	n     int
+	r        *rand.Rand
+	doc      *dom.Document
+	sheet    *sheet.Sheet
+	views    []*View
+	log      []string
+	n        int
+	vertical bool
 }
 
 const changeSheet = `
@@ -99,7 +100,7 @@ func (c *changer) change() {
 	r := c.r
 	all := c.elements()
 	n := pick(r, all)
-	if *changeVertical && n.Data == "body" && len(all) > 1 {
+	if c.vertical && n.Data == "body" && len(all) > 1 {
 		n = pick(r, all[1:])
 	}
 	id := n.Data + attr(n, "n")
@@ -246,56 +247,62 @@ func describe(t *testing.T, v *View, all []*dom.Node) []string {
 	return out
 }
 
-// TestRandomChanges compares a view that lives through changes with a new one.
-func TestRandomChanges(t *testing.T) {
-	run := func(t *testing.T, seed uint64) {
-		doc := parse(t, `<!DOCTYPE html><body n=0><div n=1><p n=2>text <b n=3>bold</b> more</p></div><table n=4><tr n=5><td n=6>cell<td n=7>cell</table><ul n=8><li n=9>x<li n=10>y</ul>`)
-		css := changeSheet
-		if *changeVertical {
-			mode := []string{"vertical-rl", "vertical-lr", "sideways-rl", "sideways-lr"}[seed%4]
-			css = "html{writing-mode:" + mode + "}\n" + css
+// runRandomChanges compares a view that lives through changes with a new one.
+func runRandomChanges(t *testing.T, seed uint64, vertical bool) {
+	doc := parse(t, `<!DOCTYPE html><body n=0><div n=1><p n=2>text <b n=3>bold</b> more</p></div><table n=4><tr n=5><td n=6>cell<td n=7>cell</table><ul n=8><li n=9>x<li n=10>y</ul>`)
+	css := changeSheet
+	if vertical {
+		mode := []string{"vertical-rl", "vertical-lr", "sideways-rl", "sideways-lr"}[seed%4]
+		css = "html{writing-mode:" + mode + "}\n" + css
+	}
+	c := &changer{r: rand.New(rand.NewPCG(seed, 1)), doc: doc, n: 10, vertical: vertical, sheet: sheet.Parse(css, sheet.Options{})}
+	o := Options{Width: 200, Height: 100, Measurer: fixed{}, Sheets: func() []Sheet { return []Sheet{{Sheet: c.sheet}} }}
+	v := NewView(doc, o)
+	// few is asked for some styles only, so that it does not have the others.
+	few := NewView(doc, o)
+	c.views = []*View{v, few}
+	for range 12 {
+		c.log = append(c.log, "--")
+		for range 1 + c.r.IntN(4) {
+			c.change()
 		}
-		c := &changer{r: rand.New(rand.NewPCG(seed, 1)), doc: doc, n: 10, sheet: sheet.Parse(css, sheet.Options{})}
-		o := Options{Width: 200, Height: 100, Measurer: fixed{}, Sheets: func() []Sheet { return []Sheet{{Sheet: c.sheet}} }}
-		v := NewView(doc, o)
-		// few is asked for some styles only, so that it does not have the others.
-		few := NewView(doc, o)
-		c.views = []*View{v, few}
-		for range 12 {
-			c.log = append(c.log, "--")
-			for range 1 + c.r.IntN(4) {
-				c.change()
+		all := c.elements()
+		if c.r.IntN(3) == 0 {
+			// Not all of the styles or the layout is known then.
+			v.InnerText(pick(c.r, all))
+			continue
+		}
+		fresh := NewView(doc, o)
+		fresh.ScrollTo(v.Scroll())
+		got, want := describe(t, v, all), describe(t, fresh, all)
+		for range 3 {
+			some := pick(c.r, all)
+			for _, p := range []string{"color", "font-size", "--v"} { // which need no layout
+				x, _ := few.ResolvedValue(some, "", p)
+				y, _ := fresh.ResolvedValue(some, "", p)
+				got, want = append(got, "few: "+p+" "+x), append(want, "few: "+p+" "+y)
 			}
-			all := c.elements()
-			if c.r.IntN(3) == 0 {
-				// Not all of the styles or the layout is known then.
-				v.InnerText(pick(c.r, all))
-				continue
+		}
+		var bad []string
+		for i := range want {
+			if got[i] != want[i] && len(bad) < 8 {
+				bad = append(bad, "got  "+got[i], "want "+want[i])
 			}
-			fresh := NewView(doc, o)
-			fresh.ScrollTo(v.Scroll())
-			got, want := describe(t, v, all), describe(t, fresh, all)
-			for range 3 {
-				some := pick(c.r, all)
-				for _, p := range []string{"color", "font-size", "--v"} { // which need no layout
-					x, _ := few.ResolvedValue(some, "", p)
-					y, _ := fresh.ResolvedValue(some, "", p)
-					got, want = append(got, "few: "+p+" "+x), append(want, "few: "+p+" "+y)
-				}
-			}
-			var bad []string
-			for i := range want {
-				if got[i] != want[i] && len(bad) < 8 {
-					bad = append(bad, "got  "+got[i], "want "+want[i])
-				}
-			}
-			if bad != nil {
-				var b strings.Builder
-				dump(&b, doc.LastChild)
-				t.Fatalf("seed %d:\n%s\n%s\n%s", seed, strings.Join(bad, "\n"), strings.Join(c.log, "\n"), b.String())
-			}
+		}
+		if bad != nil {
+			var b strings.Builder
+			dump(&b, doc.LastChild)
+			t.Fatalf("seed %d:\n%s\n%s\n%s", seed, strings.Join(bad, "\n"), strings.Join(c.log, "\n"), b.String())
 		}
 	}
+}
+
+func TestVerticalReusedMarginCache(t *testing.T) {
+	runRandomChanges(t, 590, true)
+}
+
+func TestRandomChanges(t *testing.T) {
+	run := func(t *testing.T, seed uint64) { runRandomChanges(t, seed, *changeVertical) }
 	if *changeSeed != 0 {
 		run(t, *changeSeed)
 		return

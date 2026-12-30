@@ -582,6 +582,9 @@ func (g *generator) adopt(root *box) {
 				}
 				k.parent = b
 				if vertical {
+					// A reused descendant can keep its layout result, but its
+					// collapsed margin set depends on siblings and ancestors.
+					k.hasTop = false
 					stack = append(stack, frame{k, vertical})
 				}
 				continue
