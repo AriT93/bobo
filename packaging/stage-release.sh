@@ -44,6 +44,14 @@ done
 # Check the complete inventory before creating or changing a draft.
 bash "$(dirname "$0")/verify-release.sh" --allow-unsigned "$asset_dir"
 
+# New releases carry the shell completions; published ones up to 0.9.0 do not.
+for archive in "$asset_dir"/bobo-[0-9]*-{linux,darwin}-*.tar.gz; do
+    contents=$(tar -tzf "$archive")
+    for completion in zsh/site-functions/_bobo bash-completion/completions/bobo fish/vendor_completions.d/bobo.fish; do
+        grep -Fqx "share/$completion" <<< "$contents" || fail "Missing share/$completion in ${archive##*/}"
+    done
+done
+
 # With release write access, the list includes both drafts and published releases.
 existing=""
 for ((page = 1; ; page++)); do

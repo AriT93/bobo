@@ -73,139 +73,140 @@ func carapaceSpec(fs *flagpkg.FlagSet) string {
 
 func shellCompletion(fs *flagpkg.FlagSet, shell string) string {
 	switch shell {
-	case "carapace":
-		return carapaceSpec(fs)
 	case "zsh":
 		return zshCompletion(fs)
 	case "bash":
 		return bashCompletion(fs)
 	case "fish":
 		return fishCompletion(fs)
-	default:
-		return ""
 	}
+	return carapaceSpec(fs)
 }
 
-func zshQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
+func takesValue(f *flagpkg.Flag) bool {
+	b, ok := f.Value.(interface{ IsBoolFlag() bool })
+	return !ok || !b.IsBoolFlag()
+}
 
+// argumentValues returns the fixed values of a flag, separated by spaces, and
+// whether its argument is a file or a directory.
+func argumentValues(name string) (fixed string, files, dirs bool) {
+	var words []string
+	for _, v := range flagCompletions[name] {
+		switch v {
+		case "$files":
+			files = true
+		case "$directories":
+			dirs = true
+		default:
+			words = append(words, v)
+		}
+	}
+	return strings.Join(words, " "), files, dirs
+}
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+// zshCompletion writes a function file for fpath that also works when sourced.
 func zshCompletion(fs *flagpkg.FlagSet) string {
 	var b strings.Builder
-	b.WriteString("#compdef bobo\n\n_bobo_profile() {\n  compadd -- default\n  _files -/\n}\n\nlocal -a _bobo_args\n_bobo_args=(\n")
+	b.WriteString("#compdef bobo\n\n_bobo_profile() {\n  compadd default\n  _files -/\n}\n\n_bobo() {\n  local -a args\n  args=(\n")
+	escape := strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`)
 	fs.VisitAll(func(f *flagpkg.Flag) {
 		arg := "-" + f.Name
-		if bf, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !bf.IsBoolFlag() {
-			arg += "+[" + strings.ReplaceAll(f.Usage, "]", "\\]") + "]"
-			if values := flagCompletions[f.Name]; len(values) > 0 {
-				fixed := make([]string, 0, len(values))
-				for _, v := range values {
-					if !strings.HasPrefix(v, "$") {
-						fixed = append(fixed, v)
-					}
-				}
-				if slices.Contains(values, "$directories") {
-					arg += ":profile:_bobo_profile"
-				} else if slices.Contains(values, "$files") {
-					arg += ":file:_files"
-				} else if len(fixed) > 0 {
-					arg += ":value:(" + strings.Join(fixed, " ") + ")"
-				} else {
-					arg += ":value:"
-				}
+		desc := "[" + escape.Replace(f.Usage) + "]"
+		if takesValue(f) {
+			fixed, files, dirs := argumentValues(f.Name)
+			switch {
+			case dirs:
+				arg += "=" + desc + ":directory:_bobo_profile"
+			case files:
+				arg += "=" + desc + ":file:_files"
+			case fixed != "":
+				arg += "=" + desc + ":value:(" + fixed + ")"
+			default:
+				arg += "=" + desc + ":value: "
 			}
 		} else {
-			arg += "[" + strings.ReplaceAll(f.Usage, "]", "\\]") + "]"
+			arg += desc
 		}
-		fmt.Fprintf(&b, "  %s\n", zshQuote(arg))
+		fmt.Fprintf(&b, "    %s\n", shellQuote(arg))
 	})
-	b.WriteString(")\n_arguments -s -S $_bobo_args '*:file:_files'\n")
+	b.WriteString("  )\n  _arguments -S $args '*:file:_files'\n}\n\n" +
+		"if [[ $funcstack[1] == _bobo ]]; then\n  _bobo \"$@\"\nelse\n  compdef _bobo bobo\nfi\n")
 	return b.String()
 }
 
-func bashQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
-
 func bashCompletion(fs *flagpkg.FlagSet) string {
 	var b strings.Builder
-	b.WriteString("# bash completion for bobo\n_bobo() {\n  local cur prev i\n  cur=${COMP_WORDS[COMP_CWORD]}\n  prev=\n  if (( COMP_CWORD > 0 )); then prev=${COMP_WORDS[COMP_CWORD-1]}; fi\n  if [[ $prev == *=* ]]; then prev=${prev%%=*}; fi\n  case $prev in\n")
+	var names, free []string
+	b.WriteString(`# bash completion for bobo
+_bobo_paths() {
+  local IFS=$'\n'
+  compopt -o filenames 2>/dev/null
+  COMPREPLY+=( $(compgen "$1" -- "$cur") )
+}
+
+_bobo() {
+  local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}
+  COMPREPLY=()
+  # Bash splits -flag=value into three words.
+  if [[ $cur == = ]]; then
+    cur=
+  elif [[ $prev == = ]] && (( COMP_CWORD > 1 )); then
+    prev=${COMP_WORDS[COMP_CWORD-2]}
+  fi
+  case $prev in
+`)
 	fs.VisitAll(func(f *flagpkg.Flag) {
-		fmt.Fprintf(&b, "  # -%s: %s\n", f.Name, strings.ReplaceAll(f.Usage, "\n", " "))
-		vals := flagCompletions[f.Name]
-		if len(vals) == 0 {
+		names = append(names, "-"+f.Name)
+		if !takesValue(f) {
 			return
 		}
-		fixed := make([]string, 0, len(vals))
-		for _, v := range vals {
-			if !strings.HasPrefix(v, "$") {
-				fixed = append(fixed, v)
-			}
-		}
-		fmt.Fprintf(&b, "    -%s)\n      COMPREPLY=()\n", f.Name)
-		if len(fixed) > 0 {
-			fmt.Fprintf(&b, "      COMPREPLY+=( $(compgen -W %s -- \"$cur\") )\n", bashQuote(strings.Join(fixed, " ")))
-		}
-		if slices.Contains(vals, "$files") {
-			b.WriteString("      COMPREPLY+=( $(compgen -f -- \"$cur\") )\n")
-		}
-		if slices.Contains(vals, "$directories") {
-			b.WriteString("      COMPREPLY+=( $(compgen -d -- \"$cur\") )\n")
-		}
-		b.WriteString("      ;;\n")
-	})
-	b.WriteString("  esac\n  if [[ $cur == -* ]]; then\n    local opts=\"")
-	fs.VisitAll(func(f *flagpkg.Flag) { b.WriteString("-" + f.Name + " ") })
-	b.WriteString("\"\n  fi\n  if [[ $cur == *=* ]]; then\n    prev=${cur%%=*}\n    case $prev in\n")
-	fs.VisitAll(func(f *flagpkg.Flag) {
-		vals := flagCompletions[f.Name]
-		if len(vals) == 0 {
+		fixed, files, dirs := argumentValues(f.Name)
+		if fixed == "" && !files && !dirs {
+			free = append(free, "-"+f.Name)
 			return
 		}
-		fixed := make([]string, 0, len(vals))
-		for _, v := range vals {
-			if !strings.HasPrefix(v, "$") {
-				fixed = append(fixed, v)
-			}
+		fmt.Fprintf(&b, "    -%s)\n", f.Name)
+		if fixed != "" {
+			fmt.Fprintf(&b, "      COMPREPLY=( $(compgen -W %s -- \"$cur\") )\n", shellQuote(fixed))
 		}
-		fmt.Fprintf(&b, "      -%s)\n        COMPREPLY=()\n", f.Name)
-		if len(fixed) > 0 {
-			fmt.Fprintf(&b, "        COMPREPLY+=( $(compgen -W %s -- \"${cur#*=}\") )\n", bashQuote(strings.Join(fixed, " ")))
+		if files {
+			b.WriteString("      _bobo_paths -f\n")
 		}
-		if slices.Contains(vals, "$files") {
-			b.WriteString("        COMPREPLY+=( $(compgen -f -- \"${cur#*=}\") )\n")
+		if dirs {
+			b.WriteString("      _bobo_paths -d\n")
 		}
-		if slices.Contains(vals, "$directories") {
-			b.WriteString("        COMPREPLY+=( $(compgen -d -- \"${cur#*=}\") )\n")
-		}
-		b.WriteString("        ;;\n")
+		b.WriteString("      return ;;\n")
 	})
-	b.WriteString("    esac\n  elif [[ $cur == -* ]]; then\n    COMPREPLY=( $(compgen -W \"$opts\" -- \"$cur\") )\n  else\n    COMPREPLY=( $(compgen -f -- \"$cur\") )\n  fi\n}\ncomplete -F _bobo bobo\n")
+	fmt.Fprintf(&b, "    %s)\n      return ;;\n  esac\n", strings.Join(free, "|"))
+	fmt.Fprintf(&b, "  if [[ $cur == -* ]]; then\n    COMPREPLY=( $(compgen -W %s -- \"$cur\") )\n  else\n    _bobo_paths -f\n  fi\n}\n\ncomplete -F _bobo bobo\n", shellQuote(strings.Join(names, " ")))
 	return b.String()
 }
 
 func fishCompletion(fs *flagpkg.FlagSet) string {
 	var b strings.Builder
+	quote := func(s string) string {
+		return "'" + strings.NewReplacer(`\`, `\\`, "'", `\'`).Replace(s) + "'"
+	}
 	fs.VisitAll(func(f *flagpkg.Flag) {
-		fmt.Fprintf(&b, "complete -c bobo -o %s -d %s", f.Name, fishQuote(f.Usage))
-		if bf, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !bf.IsBoolFlag() {
-			values := flagCompletions[f.Name]
-			for _, v := range values {
-				if !strings.HasPrefix(v, "$") {
-					fmt.Fprintf(&b, " -a %s", fishQuote(v))
-				}
+		fmt.Fprintf(&b, "complete -c bobo -o %s -d %s", f.Name, quote(f.Usage))
+		if takesValue(f) {
+			fixed, files, dirs := argumentValues(f.Name)
+			if dirs {
+				fixed += " (__fish_complete_directories)"
 			}
-			if slices.Contains(values, "$files") {
-				b.WriteString(" -r")
+			if files {
+				b.WriteString(" -r -F")
+			} else {
+				b.WriteString(" -x")
 			}
-			if slices.Contains(values, "$directories") {
-				b.WriteString(" -r -a '(__fish_complete_directories)' ")
-			}
-			if len(values) == 0 {
-				b.WriteString(" -r")
+			if fixed != "" {
+				b.WriteString(" -a " + quote(fixed))
 			}
 		}
 		b.WriteByte('\n')
 	})
 	return b.String()
-}
-
-func fishQuote(s string) string {
-	return "'" + strings.ReplaceAll(strings.ReplaceAll(s, "\\", "\\\\"), "'", "\\'") + "'"
 }

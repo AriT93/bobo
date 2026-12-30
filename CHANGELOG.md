@@ -9,8 +9,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `-completion` prints zsh, bash and fish completions alongside the carapace spec, and `-install` installs the carapace spec. Packages include the generated completions. (#239)
-
+- Print shell completions for zsh, bash and fish with `-completion`, and ship them in the packages; `-completion carapace -install` installs the carapace spec (#239)
 - Lay out text and blocks in vertical and sideways writing modes, except vertical blocks inside horizontal ones and flex, grid and table layout (#230)
 - Support scoped custom element registries, also in declarative shadow roots (#230)
 - Open the current page in an isolated Chrome tab with `, p c` (#231)

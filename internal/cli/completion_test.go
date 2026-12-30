@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -122,20 +123,92 @@ func TestNativeShellCompletions(t *testing.T) {
 		}
 		for _, m := range regexp.MustCompile(`(?m)^  -([\w-]+)( \w+)?`).FindAllStringSubmatch(usage, -1) {
 			flag := "-" + m[1]
+			if shell == "fish" {
+				flag = "-o " + m[1] + " "
+			}
 			if !strings.Contains(spec, flag) {
 				t.Errorf("%s completion lacks %s", shell, flag)
 			}
 		}
-		command := map[string]string{"zsh": "zsh", "bash": "bash", "fish": "fish"}[shell]
-		if _, err := exec.LookPath(command); err == nil {
-			check := exec.Command(command, "-n")
-			if shell == "bash" {
-				check = exec.Command(command, "-n")
-			}
+		if _, err := exec.LookPath(shell); err == nil {
+			check := exec.Command(shell, "-n")
 			check.Stdin = strings.NewReader(spec)
 			if out, err := check.CombinedOutput(); err != nil {
 				t.Errorf("%s syntax: %v: %s", shell, err, out)
 			}
 		}
+	}
+}
+
+// TestCompletionAnswers asks bash and fish what they offer.
+func TestCompletionAnswers(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "my page.html"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "mydir"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		words []string // the last one is being completed
+		want  string
+	}{
+		{[]string{"-engine", "li"}, "lightpanda"},
+		{[]string{"-format", ""}, "html md org plain"},
+		{[]string{"-width", ""}, ""},
+		{[]string{"-dump", "my p"}, "my page.html"},
+		{[]string{"-log", "my p"}, "my page.html"},
+		{[]string{"-profile", "d"}, "default"},
+		{[]string{"-profile", "my"}, "mydir"},
+		{[]string{"-hist"}, "-history -history-clear"},
+	}
+	run := func(t *testing.T, shell string, args ...string) string {
+		cmd := exec.Command(shell, args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "HOME="+dir, "XDG_CONFIG_HOME="+dir, "XDG_DATA_HOME="+dir)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v: %s", shell, err, out)
+		}
+		var got []string
+		for _, line := range strings.Split(string(out), "\n") {
+			line, _, _ = strings.Cut(line, "\t")
+			if line = strings.TrimSuffix(line, "/"); line != "" {
+				got = append(got, line)
+			}
+		}
+		slices.Sort(got)
+		return strings.Join(got, " ")
+	}
+	for _, shell := range []string{"bash", "fish"} {
+		t.Run(shell, func(t *testing.T) {
+			if _, err := exec.LookPath(shell); err != nil {
+				t.Skip(shell + " is not installed")
+			}
+			script, _, err := runCapture(t, "-completion", shell)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ask := func(words ...string) string {
+				if shell == "fish" {
+					for i, w := range words {
+						words[i] = strings.ReplaceAll(w, " ", `\ `)
+					}
+					return run(t, shell, "--no-config", "-c", script+"\ncomplete -C $argv[1]", "bobo "+strings.Join(words, " "))
+				}
+				ask := "\nCOMP_WORDS=(bobo \"$@\"); COMP_CWORD=$#; _bobo; printf '%s\\n' \"${COMPREPLY[@]}\""
+				return run(t, shell, append([]string{"--norc", "-c", script + ask, "bobo"}, words...)...)
+			}
+			for _, c := range cases {
+				if got := ask(slices.Clone(c.words)...); got != c.want {
+					t.Errorf("%q offers %q, want %q", c.words, got, c.want)
+				}
+			}
+			if shell == "bash" {
+				if got := ask("-engine", "=", "li"); got != "lightpanda" {
+					t.Errorf("-engine=li offers %q", got)
+				}
+			}
+		})
 	}
 }
