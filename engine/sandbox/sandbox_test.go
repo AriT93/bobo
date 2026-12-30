@@ -23,15 +23,24 @@ import (
 )
 
 // The test binary is also the child. None of this is in the product.
+// The main goroutine stays on the main thread and runs what a test sends it.
+func init() { runtime.LockOSThread() }
+
+var onMain = make(chan func())
+
 func TestMain(m *testing.M) {
 	// A child must never run the tests, or they would start each other.
 	if len(os.Args) > 1 && os.Args[1] == "child" {
+		runtime.UnlockOSThread()
 		if len(os.Args) > 2 && os.Args[2] != "exit" {
 			child(os.Args[2], os.Args[3:])
 		}
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	go func() { os.Exit(m.Run()) }()
+	for f := range onMain {
+		f()
+	}
 }
 
 // targets is what the probes attack.
