@@ -153,6 +153,8 @@ func TestGeometry(t *testing.T) {
 		// that axis definite when a specified height and natural ratio determine it.
 		{"replaced intrinsic width follows definite height ratio", `<canvas id=a width=100 height=100 style="display:block;padding:2px;border:3px solid;width:min-content;height:50px"></canvas><canvas id=b width=100 height=100 style="display:block;padding:2px;border:3px solid;min-width:max-content;height:50px"></canvas>`,
 			map[string]Rect{"a": {0, 0, 60, 60}, "b": {0, 60, 60, 60}}},
+		{"replaced stretch accounts for margins and edges", `<div style="width:200px;height:100px"><canvas id=a width=100 height=100 style="display:block;width:stretch;margin:5px;padding:2px;border:3px solid"></canvas></div><div style="width:200px;height:100px"><canvas id=b width=100 height=100 style="display:block;min-width:stretch;margin:5px;padding:2px;border:3px solid"></canvas></div><div style="width:200px;height:100px"><canvas id=c width=100 height=100 style="display:block;height:stretch;margin:5px;padding:2px;border:3px solid"></canvas></div>`,
+			map[string]Rect{"a": {5, 5, 190, 190}, "b": {5, 110, 190, 190}, "c": {5, 215, 90, 90}}},
 		{"aspect ratio", `<div id=a style="width:40px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
 		// CSS Sizing 4 defines fit-content(L) as min(max-content,
 		// max(min-content, L)). With 5px glyphs, this text has 20px
