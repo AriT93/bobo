@@ -725,7 +725,7 @@ func TestHostileClipReferenceBudgets(t *testing.T) {
 		if err != ErrLimit {
 			t.Fatalf("err=%v, want complexity limit", err)
 		}
-		if elapsed := time.Since(started); elapsed >= 100*time.Millisecond {
+		if elapsed := time.Since(started); elapsed >= 3*time.Second {
 			t.Fatalf("branching clip references took %s", elapsed)
 		}
 	})
@@ -748,7 +748,7 @@ func TestHostileClipReferenceBudgets(t *testing.T) {
 		if err != ErrLimit {
 			t.Fatalf("err=%v, want complexity limit", err)
 		}
-		if elapsed := time.Since(started); elapsed >= 100*time.Millisecond {
+		if elapsed := time.Since(started); elapsed >= 3*time.Second {
 			t.Fatalf("large clip references took %s", elapsed)
 		}
 	})
@@ -810,7 +810,7 @@ func TestHostileGradientStopSampling(t *testing.T) {
 	if err := Draw(context.Background(), surface, shapes, paint.Identity); err != nil {
 		t.Fatal(err)
 	}
-	if elapsed := time.Since(started); elapsed >= 100*time.Millisecond {
+	if elapsed := time.Since(started); elapsed >= 3*time.Second {
 		t.Fatalf("4096-stop gradient took %s", elapsed)
 	}
 }

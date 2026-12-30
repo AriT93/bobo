@@ -45,8 +45,7 @@ func resolveClipPath(id string, defs map[string]*dom.Node, bbox [4]float64, view
 			}
 		}
 		count := 0
-		var collect func(*dom.Node, paint.Affine, int) error
-		collect = func(parent *dom.Node, tr paint.Affine, d int) error {
+		collect := func(parent *dom.Node, tr paint.Affine, d int) error {
 			if d > maxDepth {
 				return ErrLimit
 			}
