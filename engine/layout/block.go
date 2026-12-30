@@ -224,14 +224,30 @@ func (l *layouter) borderWidth(b *box, cbW, cbH, avail float64, shrink bool) flo
 		lo, _ := intrinsic()
 		w = max(w, lo+pb)
 	}
-	// CSS Sizing 4 §5.2 transfers min/max constraints across a preferred
-	// aspect ratio. A cross-axis limit can therefore also limit this width.
-	if s.ratio > 0 && s.height.kind == lAuto {
-		if h, ok := sized(s.maxH, cbH, b.padding.vertical()+b.border.vertical(), s.borderBox); ok {
-			w = min(w, l.fromRatio(b, h, true))
-		}
+	// CSS Sizing 4 §5.2 transfers constraints from the ratio-determining
+	// axis to the dependent axis. Only an automatic or intrinsic width can
+	// be affected; a definite width determines the ratio instead.
+	autoWidth := s.width.kind == lAuto || s.width.kind == lMinContent || s.width.kind == lMaxContent || s.width.kind == lFitContent
+	if s.ratio > 0 && autoWidth {
+		transferredMin, hasTransferredMin := 0.0, false
+		transferredMax, hasTransferredMax := 0.0, false
 		if h, ok := sized(s.minH, cbH, b.padding.vertical()+b.border.vertical(), s.borderBox); ok {
-			w = max(w, l.fromRatio(b, h, true))
+			transferredMin, hasTransferredMin = l.fromRatio(b, h, true), true
+			if maxW, definite := conv(s.maxW); definite {
+				transferredMin = min(transferredMin, maxW)
+			}
+		}
+		if h, ok := sized(s.maxH, cbH, b.padding.vertical()+b.border.vertical(), s.borderBox); ok {
+			transferredMax, hasTransferredMax = l.fromRatio(b, h, true), true
+			if minW, definite := conv(s.minW); definite {
+				transferredMax = max(transferredMax, minW)
+			}
+		}
+		if hasTransferredMax {
+			w = min(w, transferredMax)
+		}
+		if hasTransferredMin {
+			w = max(w, transferredMin)
 		}
 	}
 	return max(w, pb)

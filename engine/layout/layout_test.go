@@ -28,6 +28,15 @@ func byID(doc *dom.Document, id string) *dom.Node {
 	return nil
 }
 
+func TestPercentageSizeNeedsDefiniteContainingBlock(t *testing.T) {
+	// CSS Sizing 4 transfers only definite constraints. A percentage against
+	// an indefinite height therefore cannot become a transferred width limit.
+	n := length{kind: lFixed, share: true, pct: 50}
+	if _, ok := n.resolve(none); ok {
+		t.Fatal("percentage resolved against an indefinite containing block")
+	}
+}
+
 // view lays markup out with no margin on the body.
 func view(t testing.TB, markup string, o Options) (*View, func(string) *dom.Node) {
 	t.Helper()
@@ -146,9 +155,16 @@ func TestGeometry(t *testing.T) {
 		// min-content and 45px max-content widths.
 		{"fit-content length", `<div id=a style="width:fit-content(30px);font:10px/1 sans-serif">aaaa bbbb</div>`, map[string]Rect{"a": {0, 0, 30, 20}}},
 		{"fit-content table cell minimum", `<table style="width:0;border-spacing:0;font-size:0"><tr><td id=a style="padding:0;min-width:fit-content(120px)"><span style="display:inline-block;width:50px;height:10px"></span> <span style="display:inline-block;width:50px;height:10px"></span> <span style="display:inline-block;width:50px;height:10px"></span></td></tr></table>`, map[string]Rect{"a": {0, 0, 120, 20}}},
-		// CSS Sizing 4 §5.2 transfers max-height through the 2:1 ratio,
-		// so the 20px height cap also limits the width to 40px.
-		{"ratio transfers max height", `<div id=a style="width:50px;max-height:20px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		// A definite width determines the ratio; the height limit does not
+		// transfer back to that axis (CSS Sizing 4 §5.2).
+		{"definite width determines ratio", `<div id=a style="width:50px;max-height:20px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 50, 20}}},
+		{"auto block width transfers max height", `<div id=a style="width:auto;max-height:20px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		{"intrinsic width transfers max height", `<div id=a style="width:max-content;max-height:20px;aspect-ratio:2"><span style="display:inline-block;width:100px;height:1px"></span></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		{"shrink-to-fit width transfers max height", `<div id=a style="width:fit-content;max-height:20px;aspect-ratio:2"><span style="display:inline-block;width:100px;height:1px"></span></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		{"transferred max is floored by min width", `<div id=a style="max-height:20px;min-width:80px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 80, 20}}},
+		{"transferred min is capped by max width", `<div id=a style="min-height:40px;max-width:50px;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 50, 40}}},
+		{"border-box ratio transfer", `<div id=a style="box-sizing:border-box;width:auto;max-height:20px;padding:5px;border:5px solid;aspect-ratio:2"></div>`, map[string]Rect{"a": {0, 0, 40, 20}}},
+		{"auto ratio uses content box for transfer", `<div id=a style="aspect-ratio:auto 2;max-height:20px;padding:5px;border:5px solid"></div>`, map[string]Rect{"a": {0, 0, 60, 40}}},
 		{"right to left", `<div dir=rtl><span id=a>ab</span> <span id=b>cd</span></div><div dir=rtl style="display:flex"><div id=c style="width:10px;height:1px"></div></div>`,
 			map[string]Rect{"a": {175, 0, 10, 10}, "b": {190, 0, 10, 10}, "c": {190, 10, 10, 1}}},
 		{"hebrew in a left to right line", `<div>ab <span id=a>&#x5d0;&#x5d1;</span> <span id=b>&#x5d2;</span> cd</div>`,
