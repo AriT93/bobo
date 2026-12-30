@@ -170,7 +170,10 @@ func (l *layouter) verticalBlockFlow(b *box, cw, ch float64, measure bool) float
 	atStart := b.border[start]+b.padding[start] == 0 && !formattingRoot(b)
 	for _, c := range b.kids {
 		l.step(1)
-		if c.s.outOfFlow() || c.s.float != noFloat {
+		if c.s.outOfFlow() {
+			l.edges(c, ch)
+			c.staticX = pos
+			c.staticY = b.border[top] + b.padding[top]
 			continue
 		}
 		l.edges(c, ch)
@@ -181,7 +184,14 @@ func (l *layouter) verticalBlockFlow(b *box, cw, ch float64, measure bool) float
 			both.merge(above)
 			x += both.value()
 		}
-		l.layout(c, input{cw, ch, none, none, false}, fc, 0, 0, measure)
+		childIn := input{cw, ch, none, none, false}
+		if c.kind != kBlock || c.ifc && len(c.kids) != 0 || c.s.float != noFloat || c.s.writingMode != b.s.writingMode {
+			// Until these paths use logical axes, give the horizontal code a
+			// definite physical width so it can preserve the child's rectangle.
+			childIn = input{ch, ch, none, none, false}
+		}
+		l.layout(c, childIn, fc, 0, 0, measure)
+		c.bot = margin(c.margin[end])
 		verticalInlineMargin(c, ch)
 		c.x = x
 		c.y = b.border[top] + b.padding[top] + c.margin[top]
@@ -207,7 +217,20 @@ func (l *layouter) placeVerticalChildren(b *box) {
 	start, _ := b.s.blockSides()
 	inlineStart, _ := b.s.inlineSides()
 	for _, c := range b.kids {
-		if !c.inFlow() {
+		if c.s.outOfFlow() {
+			if start == left {
+				c.staticX += b.border[left] + b.padding[left]
+			} else {
+				l.edges(c, b.h-b.border.vertical()-b.padding.vertical())
+				w := l.borderWidth(c, b.h, b.h, b.h, true)
+				c.staticX = b.w - b.border[right] - b.padding[right] - c.staticX - w
+			}
+			if inlineStart == bottom {
+				c.staticY = b.h - b.border[bottom] - b.padding[bottom]
+			}
+			continue
+		}
+		if c.kind == kText {
 			continue
 		}
 		if start == left {

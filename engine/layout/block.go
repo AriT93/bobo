@@ -319,7 +319,7 @@ func (l *layouter) definiteHeight(b *box, cbH float64) (float64, bool) {
 // in it; a formatting root makes its own. With measure set only the size of
 // the box is wanted.
 func (l *layouter) layout(b *box, in input, fc *floats, ox, oy float64, measure bool) {
-	if b.kind == kBlock && b.s.writingMode != horizontalTB && (b.parent == nil || b.parent.s.writingMode == b.s.writingMode) {
+	if b.kind == kBlock && (!b.ifc || len(b.kids) == 0) && b.s.float == noFloat && !b.s.outOfFlow() && b.s.writingMode != horizontalTB && (b.parent == nil || b.parent.s.writingMode == b.s.writingMode) {
 		l.layoutVerticalBlock(b, in, measure)
 		return
 	}
