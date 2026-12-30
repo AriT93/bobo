@@ -598,14 +598,14 @@ func (l *layouter) finishLine(lb *lineBuilder, items []item, line []placed, in l
 			}
 		}
 	}
+	inlineStart, inlineEnd, blockStart := left, right, top
 	for k := range line {
 		it := &items[line[k].i]
 		x := in.x + shift + line[k].x + offsets[k]
 		w := line[k].w
-		inlineStart, inlineEnd := it.b.s.inlineSides()
-		blockStart, _ := it.b.s.blockSides()
-		if !vertical {
-			inlineStart, inlineEnd, blockStart = left, right, top
+		if vertical {
+			inlineStart, inlineEnd = it.b.s.inlineSides()
+			blockStart, _ = it.b.s.blockSides()
 		}
 		switch it.kind {
 		case iOpen:
