@@ -10,7 +10,7 @@ import (
 
 func strokeSurface(t *testing.T, path *Path, style StrokeStyle) *Surface {
 	t.Helper()
-	outline, err := Stroke(context.Background(), path, style, Identity)
+	outline, err := Stroke(context.Background(), path, style, Identity, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,4 +174,76 @@ func FuzzStroke(f *testing.F) {
 			}
 		}
 	})
+}
+
+// strokePath returns the path through the points.
+func strokePath(t *testing.T, closed bool, xy ...float64) *Path {
+	t.Helper()
+	path := NewPath(100)
+	err := path.MoveTo(xy[0], xy[1])
+	for i := 2; err == nil && i < len(xy); i += 2 {
+		err = path.LineTo(xy[i], xy[i+1])
+	}
+	if err == nil && closed {
+		err = path.Close()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestStrokeCorners(t *testing.T) {
+	triangle := []float64{20, 20, 80, 20, 50, 80}
+	for _, c := range []struct {
+		name   string
+		path   *Path
+		style  StrokeStyle
+		x, y   int
+		filled bool
+	}{
+		{"a closed path that names its start again has a corner there", strokePath(t, true, append(triangle, 20, 20)...), StrokeStyle{Width: 12}, 14, 15, true},
+		{"the same without the last point", strokePath(t, true, triangle...), StrokeStyle{Width: 12}, 14, 15, true},
+		{"a turn back has no miter", strokePath(t, false, 20, 50, 80, 50, 50, 50), StrokeStyle{Width: 14}, 82, 50, false},
+		{"a turn back has a round join", strokePath(t, false, 20, 50, 80, 50, 50, 50), StrokeStyle{Width: 14, Join: RoundJoin}, 82, 50, true},
+		{"a dash of length zero is a dot", strokePath(t, false, 10, 50, 95, 50), StrokeStyle{Width: 10, Cap: RoundCap, Dashes: []float64{0, 16}}, 10, 50, true},
+		{"the next dot", strokePath(t, false, 10, 50, 95, 50), StrokeStyle{Width: 10, Cap: RoundCap, Dashes: []float64{0, 16}}, 26, 50, true},
+		{"between the dots", strokePath(t, false, 10, 50, 95, 50), StrokeStyle{Width: 10, Cap: RoundCap, Dashes: []float64{0, 16}}, 18, 50, false},
+		{"a dot of a closed path", strokePath(t, true, triangle...), StrokeStyle{Width: 10, Cap: RoundCap, Dashes: []float64{0, 1000}}, 20, 20, true},
+		{"a square dot follows the line", strokePath(t, false, 50, 50, 90, 90), StrokeStyle{Width: 20, Cap: SquareCap, Dashes: []float64{0, 500}}, 50, 38, true},
+	} {
+		surface, err := NewSurface(100, 100, Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		outline, err := Stroke(context.Background(), c.path, c.style, Identity, 0)
+		if err == nil {
+			err = surface.Fill(context.Background(), outline, color.NRGBA{A: 255}, NonZero, Identity)
+		}
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if got := surface.Pixels()[(c.y*100+c.x)*4+3]; (got > 128) != c.filled {
+			t.Errorf("%s: alpha %d at %d,%d", c.name, got, c.x, c.y)
+		}
+	}
+}
+
+// Round joins of a large curve stay far below the default limit.
+func TestStrokeRoundCurveSize(t *testing.T) {
+	path := NewPath(10)
+	if err := path.MoveTo(100, 500); err != nil {
+		t.Fatal(err)
+	}
+	if err := path.CubicTo(100, 0, 900, 1000, 900, 500); err != nil {
+		t.Fatal(err)
+	}
+	outline, err := Stroke(context.Background(), path, StrokeStyle{Width: 60, Join: RoundJoin, Cap: RoundCap}, Identity, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := outline.PointCount(); n > 4000 {
+		t.Errorf("%d points", n)
+	}
 }

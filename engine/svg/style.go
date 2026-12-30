@@ -89,12 +89,14 @@ func applyInlineStyle(style *svgStyle, source string, vp Viewport) {
 	if len(source) > maxAttributeBytes {
 		return
 	}
-	for _, part := range strings.Split(source, ";") {
-		name, value, ok := strings.Cut(part, ":")
-		if !ok || strings.TrimSpace(value) == "inherit" {
-			continue
+	items := syntax.ParseBlockContents(source)
+	for _, important := range []bool{false, true} {
+		for _, item := range items {
+			d := item.Decl
+			if d != nil && d.Important == important && !strings.EqualFold(d.Text, "inherit") {
+				applyStyleProperty(style, d.Name, d.Text, vp)
+			}
 		}
-		applyStyleProperty(style, strings.ToLower(strings.TrimSpace(name)), strings.TrimSpace(value), vp)
 	}
 }
 
@@ -241,7 +243,7 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 				}
 				strokeTr = paint.Identity
 			}
-			outline, err := paint.Stroke(ctx, path, shape.StrokeStyle, strokeTr)
+			outline, err := paint.Stroke(ctx, path, shape.StrokeStyle, strokeTr, 0)
 			if err != nil {
 				return err
 			}

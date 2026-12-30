@@ -5,6 +5,11 @@ import (
 	"math"
 )
 
+// arcTolerance is the largest distance in device pixels between a round cap or
+// join and its straight pieces.
+const arcTolerance = 0.01
+
+// LineCap is the shape of the ends of a stroke.
 type LineCap uint8
 
 const (
@@ -13,6 +18,7 @@ const (
 	SquareCap
 )
 
+// LineJoin is the shape of the corners of a stroke.
 type LineJoin uint8
 
 const (
@@ -31,9 +37,12 @@ type StrokeStyle struct {
 	DashOffset float64
 }
 
+// strokeRun is one connected piece of the pen's way.
 type strokeRun struct {
 	pts    []point
 	closed bool
+	// dir is the direction of a dash of length zero.
+	dir point
 }
 
 func appendStrokePoint(run *strokeRun, p point, limit int) error {
@@ -47,11 +56,12 @@ func appendStrokePoint(run *strokeRun, p point, limit int) error {
 	return nil
 }
 
-// Stroke returns a NonZero fill outline. The optional limit bounds output points.
-func Stroke(ctx context.Context, source *Path, style StrokeStyle, tr Affine, maxPoints ...int) (*Path, error) {
-	limit := defaultMaxPoints
-	if len(maxPoints) > 0 {
-		limit = maxPoints[0]
+// Stroke returns an outline to fill with NonZero. A maxPoints of 0 means the
+// default limit for the points of the outline.
+func Stroke(ctx context.Context, source *Path, style StrokeStyle, tr Affine, maxPoints int) (*Path, error) {
+	limit := maxPoints
+	if limit == 0 {
+		limit = defaultMaxPoints
 	}
 	if limit <= 0 || limit > maximumSegments {
 		return nil, ErrLimit
@@ -90,7 +100,9 @@ func Stroke(ctx context.Context, source *Path, style StrokeStyle, tr Affine, max
 	return outlineStrokeRuns(ctx, runs, style, tr, scale, limit)
 }
 
-func strokeJoin(a, b, c point, h float64, style StrokeStyle, polygon func(...point) error, circle func(point) error) error {
+// join fills the outer corner at b between the segments from a and to c.
+func (o *strokeOutliner) join(a, b, c point, style StrokeStyle) error {
+	h := o.radius
 	u := point{b.x - a.x, b.y - a.y}
 	v := point{c.x - b.x, c.y - b.y}
 	ul, vl := math.Hypot(u.x, u.y), math.Hypot(v.x, v.y)
@@ -104,8 +116,9 @@ func strokeJoin(a, b, c point, h float64, style StrokeStyle, polygon func(...poi
 	cross := float64(u.x*v.y) - float64(u.y*v.x)
 	dot := float64(u.x*v.x) + float64(u.y*v.y)
 	if math.Abs(cross) < 1e-10 {
-		if dot < 0 {
-			return circle(b)
+		// A turn back has no outer corner: only a round join shows.
+		if dot < 0 && style.Join == RoundJoin {
+			return o.circle(b)
 		}
 		return nil
 	}
@@ -118,17 +131,17 @@ func strokeJoin(a, b, c point, h float64, style StrokeStyle, polygon func(...poi
 	o1 := point{b.x + n1.x, b.y + n1.y}
 	o2 := point{b.x + n2.x, b.y + n2.y}
 	if style.Join == RoundJoin {
-		return circle(b)
+		return o.wedge(b, n1, n2)
 	}
 	if style.Join == MiterJoin {
 		distance := h / math.Sqrt((1+dot)/2)
 		if distance <= h*style.MiterLimit && !math.IsInf(distance, 0) && !math.IsNaN(distance) {
 			t := -h * sign * (1 - dot) / cross
 			m := point{float64(o1.x + float64(u.x*t)), float64(o1.y + float64(u.y*t))}
-			return polygon(b, o1, m, o2)
+			return o.polygon(b, o1, m, o2)
 		}
 	}
-	return polygon(b, o1, o2)
+	return o.polygon(b, o1, o2)
 }
 
 type strokeOutliner struct {
@@ -170,18 +183,37 @@ func (o *strokeOutliner) polygon(points ...point) error {
 	return o.path.Close()
 }
 
-func (o *strokeOutliner) circle(center point) error {
-	segments := int(math.Ceil(math.Pi / math.Acos(math.Max(-1, 1-0.001/(o.radius*o.scale)))))
-	if segments < 8 {
-		segments = 8
+// arcStep is the angle of one straight piece of a round cap or join.
+func (o *strokeOutliner) arcStep() float64 {
+	return 2 * math.Acos(math.Max(math.Sqrt2/2, 1-arcTolerance/(o.radius*o.scale)))
+}
+
+// wedge fills the sector between two offsets of the pen, the short way round.
+func (o *strokeOutliner) wedge(center, from, to point) error {
+	start := math.Atan2(from.y, from.x)
+	turn := math.Remainder(math.Atan2(to.y, to.x)-start, 2*math.Pi)
+	pieces := int(math.Ceil(math.Abs(turn) / o.arcStep()))
+	if pieces > o.limit {
+		return ErrLimit
 	}
+	points := make([]point, 0, pieces+2)
+	points = append(points, center, point{center.x + from.x, center.y + from.y})
+	for index := 1; index < pieces; index++ {
+		angle := start + float64(turn*float64(index))/float64(pieces)
+		points = append(points, point{center.x + float64(o.radius*math.Cos(angle)), center.y + float64(o.radius*math.Sin(angle))})
+	}
+	return o.polygon(append(points, point{center.x + to.x, center.y + to.y})...)
+}
+
+func (o *strokeOutliner) circle(center point) error {
+	segments := int(math.Ceil(2 * math.Pi / o.arcStep()))
 	if segments > o.limit {
 		return ErrLimit
 	}
 	points := make([]point, 0, segments)
 	for index := 0; index < segments; index++ {
 		angle := 2 * math.Pi * float64(index) / float64(segments)
-		points = append(points, point{center.x + o.radius*math.Cos(angle), center.y + o.radius*math.Sin(angle)})
+		points = append(points, point{center.x + float64(o.radius*math.Cos(angle)), center.y + float64(o.radius*math.Sin(angle))})
 	}
 	return o.polygon(points...)
 }
@@ -210,6 +242,20 @@ func (o *strokeOutliner) segment(start, end point, first, last, closed bool, cap
 	)
 }
 
+// square fills the two square caps of a line of length zero.
+func (o *strokeOutliner) square(center, dir point) error {
+	if dir == (point{}) {
+		dir.x = 1
+	}
+	x, y := dir.x*o.radius, dir.y*o.radius
+	return o.polygon(
+		point{center.x - x + y, center.y - y - x},
+		point{center.x + x + y, center.y + y - x},
+		point{center.x + x - y, center.y + y + x},
+		point{center.x - x - y, center.y - y + x},
+	)
+}
+
 func (o *strokeOutliner) run(run strokeRun, style StrokeStyle) error {
 	points := run.pts
 	if len(points) == 0 {
@@ -220,9 +266,7 @@ func (o *strokeOutliner) run(run strokeRun, style StrokeStyle) error {
 		case RoundCap:
 			return o.circle(points[0])
 		case SquareCap:
-			center := points[0]
-			radius := o.radius
-			return o.polygon(point{center.x - radius, center.y - radius}, point{center.x + radius, center.y - radius}, point{center.x + radius, center.y + radius}, point{center.x - radius, center.y + radius})
+			return o.square(points[0], run.dir)
 		}
 		return nil
 	}
@@ -236,12 +280,12 @@ func (o *strokeOutliner) run(run strokeRun, style StrokeStyle) error {
 		}
 	}
 	for index := 1; index < segments; index++ {
-		if err := strokeJoin(points[index-1], points[index], points[(index+1)%len(points)], o.radius, style, o.polygon, o.circle); err != nil {
+		if err := o.join(points[index-1], points[index], points[(index+1)%len(points)], style); err != nil {
 			return err
 		}
 	}
 	if run.closed {
-		return strokeJoin(points[len(points)-1], points[0], points[1], o.radius, style, o.polygon, o.circle)
+		return o.join(points[len(points)-1], points[0], points[1], style)
 	}
 	if style.Cap == RoundCap {
 		if err := o.circle(points[0]); err != nil {
@@ -311,7 +355,8 @@ func dashStrokeSubpaths(ctx context.Context, subpaths []strokeRun, style StrokeS
 			phase += period
 		}
 		idx := 0
-		for phase >= getDash(idx) {
+		// A dash of length zero at the start stays: it may draw a dot.
+		for phase >= getDash(idx) && (phase > 0 || getDash(idx) > 0) {
 			d := getDash(idx)
 			idx++
 			if d > 0 {
@@ -338,7 +383,12 @@ func dashStrokeSubpaths(ctx context.Context, subpaths []strokeRun, style StrokeS
 					return nil, ErrLimit
 				}
 				if left <= 0 {
-					if idx%2 == 0 && len(active.pts) > 0 {
+					if idx%2 == 0 {
+						if len(active.pts) == 0 {
+							dir := point{(b.x - a.x) / length, (b.y - a.y) / length}
+							dot := point{a.x + float64(dir.x*pos), a.y + float64(dir.y*pos)}
+							active = strokeRun{pts: []point{dot}, dir: dir}
+						}
 						runs = append(runs, active)
 						active = strokeRun{}
 					}
@@ -370,6 +420,9 @@ func dashStrokeSubpaths(ctx context.Context, subpaths []strokeRun, style StrokeS
 			last := &runs[len(runs)-1]
 			if first.pts[0] == pts[0] && last.pts[len(last.pts)-1] == pts[0] {
 				if firstRun == len(runs)-1 {
+					if len(first.pts) == 1 {
+						continue
+					}
 					first.closed = true
 					first.pts = first.pts[:len(first.pts)-1]
 				} else {
@@ -464,6 +517,10 @@ func collectStrokeSubpaths(ctx context.Context, source *Path, scale float64, lim
 			}
 		case closePath:
 			run.closed = true
+			// The last point may already be the first one.
+			if last := len(run.pts) - 1; last > 0 && run.pts[last] == run.pts[0] {
+				run.pts = run.pts[:last]
+			}
 			flush()
 		}
 	}

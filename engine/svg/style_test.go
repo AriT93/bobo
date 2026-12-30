@@ -101,3 +101,15 @@ func TestNonScalingStroke(t *testing.T) {
 		})
 	}
 }
+
+func TestInlineStyleSyntax(t *testing.T) {
+	root := elem("svg", nil)
+	root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "blue", "style": "fill: lime !important; /* fill: red; */ fill: red"}))
+	shapes, err := Shapes(root, Viewport{100, 100}, Limits{})
+	if err != nil || len(shapes) != 1 {
+		t.Fatalf("shapes=%d err=%v", len(shapes), err)
+	}
+	if c := shapes[0].Fill.Color; c.R != 0 || c.G != 255 || c.B != 0 {
+		t.Errorf("fill %v, want lime", c)
+	}
+}
