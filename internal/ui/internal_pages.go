@@ -86,7 +86,7 @@ func (m *Model) renderHome(push bool, y int) {
 		m.setStatus("home: "+e.Error(), true)
 		return
 	}
-	fs, e := feeds.Load(fp)
+	fs, e := m.loadFeedState(fp)
 	if e != nil {
 		m.setStatus("home: "+e.Error(), true)
 		return

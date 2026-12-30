@@ -21,6 +21,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/AriT93/bobo/internal/filelock"
 	"github.com/AriT93/bobo/internal/safefile"
 	"github.com/AriT93/bobo/internal/urlpersist"
 )
@@ -106,6 +107,11 @@ func (s *Store) Append(e Entry) error {
 	e.Title = truncateRunes(e.Title, 4<<10)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lock, err := filelock.Lock(s.path, 2*time.Second)
+	if err != nil {
+		return fmt.Errorf("history: %w", err)
+	}
+	defer lock.Close()
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return fmt.Errorf("history: %w", err)
 	}
@@ -158,6 +164,11 @@ func (s *Store) Load() ([]Entry, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lock, err := filelock.Lock(s.path, 2*time.Second)
+	if err != nil {
+		return nil, fmt.Errorf("history: %w", err)
+	}
+	defer lock.Close()
 	return s.load()
 }
 
@@ -224,6 +235,11 @@ func (s *Store) Compact() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lock, err := filelock.Lock(s.path, 2*time.Second)
+	if err != nil {
+		return fmt.Errorf("history: %w", err)
+	}
+	defer lock.Close()
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -274,6 +290,11 @@ func (s *Store) Clear() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lock, err := filelock.Lock(s.path, 2*time.Second)
+	if err != nil {
+		return fmt.Errorf("history: %w", err)
+	}
+	defer lock.Close()
 	if err := os.Remove(s.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("history: %w", err)
 	}

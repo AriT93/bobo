@@ -41,6 +41,29 @@ func TestParseFixtures(t *testing.T) {
 	}
 }
 
+func TestMergeRefreshKeepsConcurrentFeedChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "feeds.json")
+	initial := State{Feeds: []Feed{{Title: "One", URL: "https://one.test/feed", Entries: []Entry{{ID: "item", URL: "https://one.test/item"}}}}}
+	if err := Save(path, initial); err != nil {
+		t.Fatal(err)
+	}
+	if err := Update(path, func(s *State) error {
+		s.Feeds[0].Entries[0].Read = true
+		s.Feeds = append(s.Feeds, Feed{Title: "Added", URL: "https://added.test/feed"})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fetched := []Feed{{Title: "Updated", URL: initial.Feeds[0].URL, Entries: []Entry{{ID: "item", URL: "https://one.test/item"}, {ID: "new", URL: "https://one.test/new"}}}}
+	if err := MergeRefresh(path, fetched); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil || len(got.Feeds) != 2 || got.Feeds[0].Title != "Updated" || !got.Feeds[0].Entries[0].Read || got.Feeds[1].URL != "https://added.test/feed" {
+		t.Fatalf("merged state = %+v, %v", got, err)
+	}
+}
+
 func TestConditionalFetch304KeepsEntries(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("If-None-Match") != "tag" {

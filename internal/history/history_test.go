@@ -44,6 +44,35 @@ func TestAppendAndLoad(t *testing.T) {
 	}
 }
 
+func TestTwoStoresAppendConcurrently(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state", "history.tsv")
+	a, b := New(p, false), New(p, false)
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	for i, store := range []*Store{a, b} {
+		go func(i int, store *Store) {
+			<-start
+			for j := range 100 {
+				if err := store.Append(Entry{Time: time.Unix(int64(j), 0), URL: fmt.Sprintf("https://%d-%d.test/", i, j)}); err != nil {
+					errs <- err
+					return
+				}
+			}
+			errs <- nil
+		}(i, store)
+	}
+	close(start)
+	for range 2 {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := a.Load()
+	if err != nil || len(got) != 200 {
+		t.Fatalf("Load got %d entries, %v", len(got), err)
+	}
+}
+
 func TestLongHistoryLineDoesNotHideLaterEntries(t *testing.T) {
 	s := newStore(t)
 	if err := os.MkdirAll(filepath.Dir(s.Path()), 0o700); err != nil {
@@ -184,9 +213,9 @@ func TestCompact(t *testing.T) {
 	if fi.Mode().Perm() != 0o600 {
 		t.Errorf("compacted file mode %v", fi.Mode().Perm())
 	}
-	entries, _ := os.ReadDir(filepath.Dir(s.Path()))
-	if len(entries) != 1 {
-		t.Errorf("temp file left behind: %v", entries)
+	left, _ := filepath.Glob(filepath.Join(filepath.Dir(s.Path()), ".history-*.tsv"))
+	if len(left) != 0 {
+		t.Errorf("temp file left behind: %v", left)
 	}
 }
 
