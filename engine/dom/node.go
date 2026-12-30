@@ -177,12 +177,6 @@ func (n *Node) SetCustomRegistry(registry any) {
 	}
 }
 
-// RegistryForParent returns the effective registry assigned by insertion
-// under n's current parent, without changing the stored node state.
-func (n *Node) RegistryForParent() any {
-	return registryOfNodeBelowParent(n, n.Parent, n.Document(), false)
-}
-
 // HasCustomState reports whether the element has a custom state name.
 func (n *Node) HasCustomState(name string) bool {
 	if s, ok := n.Wrapper.(interface{ HasCustomState(string) bool }); ok {
@@ -625,9 +619,62 @@ func (n *Node) updateInsertedRegistries(parent *Node) {
 		return
 	}
 	if n.Type == ElementNode && n.CustomRegistry == NullRegistry {
+		if parent.Type == ElementNode && registryScoped(parent.CustomRegistry) && n.FirstChild == nil && n.Shadow == nil && n.Content == nil {
+			return
+		}
 		// Insertion step: look up a null registry from the parent. Descendants
-		// resolve this same step lazily when their registry is requested.
-		n.SetCustomRegistry(registryOfNodeBelowParent(n, parent, doc, false))
+		// resolve the same step only when this root leaves the null boundary.
+		registry := registryOfNodeBelowParent(n, parent, doc, false)
+		n.SetCustomRegistry(registry)
+		if registry == NullRegistry {
+			return
+		}
+		stack := []struct {
+			n            *Node
+			parent       *Node
+			parentIsHost bool
+		}{{n: n}}
+		for len(stack) > 0 {
+			last := len(stack) - 1
+			item := stack[last]
+			stack = stack[:last]
+			v := item.n
+			if v != n && v.Type == ElementNode {
+				if v.CustomRegistry != NullRegistry {
+					continue
+				}
+				registry := registryOfNodeBelowParent(v, item.parent, doc, false)
+				v.SetCustomRegistry(registry)
+				if registry == NullRegistry {
+					continue
+				}
+			}
+			childParent := v
+			if item.parentIsHost {
+				childParent = item.parent
+			}
+			for c := v.FirstChild; c != nil; c = c.NextSibling {
+				stack = append(stack, struct {
+					n            *Node
+					parent       *Node
+					parentIsHost bool
+				}{n: c, parent: childParent})
+			}
+			if v.Shadow != nil {
+				stack = append(stack, struct {
+					n            *Node
+					parent       *Node
+					parentIsHost bool
+				}{n: v.Shadow, parent: v})
+			}
+			if v.Content != nil {
+				stack = append(stack, struct {
+					n            *Node
+					parent       *Node
+					parentIsHost bool
+				}{n: v.Content, parent: v, parentIsHost: true})
+			}
+		}
 	}
 }
 
@@ -660,10 +707,14 @@ func registryOfNodeBelowParent(n, parent, doc *Node, adopting bool) any {
 		return effectiveGlobalRegistry(registry, doc)
 	}
 	if parent != nil {
-		if parent.CustomRegistry == NullRegistry || parent.Type == ShadowRootNode && parent.KeepCustomElementRegistryNull {
+		parentRegistry := parent.CustomRegistry
+		if parentRegistry == NullRegistry || parent.Type == ShadowRootNode && parent.KeepCustomElementRegistryNull {
 			return NullRegistry
 		}
-		return effectiveGlobalRegistry(parent.CustomRegistry, doc)
+		if !adopting && parent.Type != ShadowRootNode && registryScoped(parentRegistry) {
+			return parentRegistry
+		}
+		return effectiveGlobalRegistry(parentRegistry, doc)
 	}
 	return effectiveGlobalRegistry(nil, doc)
 }

@@ -35,3 +35,35 @@ func TestRegistryInsertion100K(t *testing.T) {
 		}
 	}
 }
+
+func TestRegistryInsertion3KAllNull(t *testing.T) {
+	doc := NewDocument()
+	doc.SetCustomRegistry(scopedTestRegistry{})
+	parent, err := doc.CreateElement("div")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := doc.CreateElement("div")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.SetCustomRegistry(NullRegistry)
+	start := time.Now()
+	for range 3000 {
+		next, err := doc.CreateElement("div")
+		if err != nil {
+			t.Fatal(err)
+		}
+		next.SetCustomRegistry(NullRegistry)
+		if err := next.AppendChild(n); err != nil {
+			t.Fatal(err)
+		}
+		n = next
+	}
+	if err := parent.AppendChild(n); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed >= 2*time.Second {
+		t.Fatalf("3,000 bottom-up null-registry insertions took %s", elapsed)
+	}
+}

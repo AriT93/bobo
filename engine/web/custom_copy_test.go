@@ -74,6 +74,41 @@ String([e.customElementRegistry === null, parent.firstChild.customElementRegistr
 	}
 }
 
+func TestDeepCustomElementRegistryInsertion(t *testing.T) {
+	for _, c := range []struct {
+		name, script, want string
+	}{
+		{"deep insert", `
+const N = {customElementRegistry:null}; const mk = () => document.createElement("div", N);
+const a = mk(), b = mk(), c = mk(), d = mk(); c.append(d); b.append(c); a.append(b);
+document.body.append(a);
+[a,b,c,d].map(x => x.customElementRegistry === customElements).join()`, "true,true,true,true"},
+		{"scoped host", `
+const r = new CustomElementRegistry(); const N = {customElementRegistry:null}; const mk = () => document.createElement("div", N);
+const h = document.createElement("div", {customElementRegistry:r});
+const a = mk(), b = mk(), c = mk(); b.append(c); a.append(b); h.append(a);
+[a,b,c].map(x => x.customElementRegistry === r).join()`, "true,true,true"},
+		{"after removal", `
+const r = new CustomElementRegistry(); const N = {customElementRegistry:null}; const mk = () => document.createElement("div", N);
+const h = document.createElement("div", {customElementRegistry:r});
+const a = mk(), b = mk(), c = mk(); b.append(c); a.append(b); h.append(a); b.remove();
+const first = [b,c].map(x => x.customElementRegistry === r).join(); document.body.append(b);
+first + " " + [b,c].map(x => x.customElementRegistry === r).join()`, "true,true true,true"},
+		{"upgrade deep", `
+let made = 0; customElements.define("x-deep", class extends HTMLElement { constructor() { super(); made++ } });
+const N = {customElementRegistry:null}; const a = document.createElement("div", N), b = document.createElement("div", N);
+a.append(b); b.append(document.createElement("x-deep", N)); document.body.append(a); String(made)`, "1"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := open(t, nil, `<body></body>`, options_{}).settle()
+			defer p.close()
+			if got := p.eval(c.script); got != c.want {
+				t.Fatalf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 func TestInitializedDocumentRegistryIsDefaultForNewElements(t *testing.T) {
 	p := open(t, nil, ``, options_{}).settle()
 	defer p.close()

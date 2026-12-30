@@ -348,18 +348,11 @@ func nodeRegistry(w *Window, n *dom.Node) *registry {
 	if n == nil {
 		return nil
 	}
-	assigned := n.CustomRegistry
-	if assigned == dom.NullRegistry {
-		if n.Parent == nil {
+	if n.CustomRegistry != nil {
+		if n.CustomRegistry == dom.NullRegistry {
 			return nil
 		}
-		assigned = n.RegistryForParent()
-	}
-	if assigned != nil {
-		if assigned == dom.NullRegistry {
-			return nil
-		}
-		r, _ := assigned.(*registry)
+		r, _ := n.CustomRegistry.(*registry)
 		return r
 	}
 	d := n.Document()
