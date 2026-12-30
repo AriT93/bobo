@@ -1,0 +1,228 @@
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: horizontal-button block size should match height and inline size should match width
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: horizontal-button-multiline block size should match height and inline size should match width
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: horizontal-input block size should match height and inline size should match width
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: horizontal-input's height is less than its multi-line counterpart, but width is identical.
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: horizontal-input-multiline block size should match height and inline size should match width
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-lr-button block size should match width and inline size should match height
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-lr-button's width is less than its multi-line counterpart, but height is identical.
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-lr-button-multiline block size should match width and inline size should match height
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-lr-input block size should match width and inline size should match height
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-lr-input-multiline block size should match width and inline size should match height
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-rl-button block size should match width and inline size should match height
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-rl-button's width is less than its multi-line counterpart, but height is identical.
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-rl-button-multiline block size should match width and inline size should match height
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-rl-input block size should match width and inline size should match height
+css/css-writing-modes/forms/button-appearance-native-computed-style.html: vertical-rl-input-multiline block size should match width and inline size should match height
+css/css-writing-modes/forms/checkbox-switch-input-computed-style.tentative.html: horizontal-input block size should match height and inline size should match width
+css/css-writing-modes/forms/checkbox-switch-input-computed-style.tentative.html: vertical-lr-input block size should match width and inline size should match height
+css/css-writing-modes/forms/checkbox-switch-input-computed-style.tentative.html: vertical-rl-input block size should match width and inline size should match height
+css/css-writing-modes/forms/color-input-appearance-native-computed-style.html: input[type="color"][style="writing-mode: horizontal-tb"] block size should match height and inline size should match width
+css/css-writing-modes/forms/color-input-appearance-native-computed-style.html: input[type="color"][style="writing-mode: vertical-lr"] block size should match width and inline size should match height
+css/css-writing-modes/forms/color-input-appearance-native-computed-style.html: input[type="color"][style="writing-mode: vertical-rl"] block size should match width and inline size should match height
+css/css-writing-modes/forms/date-input-appearance-native-computed-style.html: horizontal-empty block size should match height and inline size should match width
+css/css-writing-modes/forms/date-input-appearance-native-computed-style.html: horizontal-with-value block size should match height and inline size should match width
+css/css-writing-modes/forms/date-input-appearance-native-computed-style.html: vertical-lr-empty block size should match width and inline size should match height
+css/css-writing-modes/forms/date-input-appearance-native-computed-style.html: vertical-lr-with-value block size should match width and inline size should match height
+css/css-writing-modes/forms/date-input-appearance-native-computed-style.html: vertical-rl-empty block size should match width and inline size should match height
+css/css-writing-modes/forms/date-input-appearance-native-computed-style.html: vertical-rl-with-value block size should match width and inline size should match height
+css/css-writing-modes/forms/file-input-computed-style.html: horizontal-input block size should match height and inline size should match width
+css/css-writing-modes/forms/file-input-computed-style.html: sideways-lr-input block size should match width and inline size should match height
+css/css-writing-modes/forms/file-input-computed-style.html: sideways-rl-input block size should match width and inline size should match height
+css/css-writing-modes/forms/file-input-computed-style.html: vertical-lr-input block size should match width and inline size should match height
+css/css-writing-modes/forms/file-input-computed-style.html: vertical-rl-input block size should match width and inline size should match height
+css/css-writing-modes/forms/meter-appearance-native-computed-style.optional.html: meter[style="writing-mode: horizontal-tb"] block size should match height and inline size should match width
+css/css-writing-modes/forms/meter-appearance-native-computed-style.optional.html: meter[style="writing-mode: vertical-lr"] block size should match width and inline size should match height
+css/css-writing-modes/forms/meter-appearance-native-computed-style.optional.html: meter[style="writing-mode: vertical-rl"] block size should match width and inline size should match height
+css/css-writing-modes/forms/progress-appearance-native-computed-style.optional.html: progress[style="writing-mode: horizontal-tb"] block size should match height and inline size should match width
+css/css-writing-modes/forms/progress-appearance-native-computed-style.optional.html: progress[style="writing-mode: vertical-lr"] block size should match width and inline size should match height
+css/css-writing-modes/forms/progress-appearance-native-computed-style.optional.html: progress[style="writing-mode: vertical-rl"] block size should match width and inline size should match height
+css/css-writing-modes/forms/select-appearance-native-computed-style.html: select[style="writing-mode: horizontal-tb"] block size should match height and inline size should match width
+css/css-writing-modes/forms/select-appearance-native-computed-style.html: select[style="writing-mode: vertical-lr"] block size should match width and inline size should match height
+css/css-writing-modes/forms/select-appearance-native-computed-style.html: select[style="writing-mode: vertical-rl"] block size should match width and inline size should match height
+css/css-writing-modes/forms/select-multiple-keyboard-selection.optional.html: select[multiple][style="writing-mode: horizontal-tb"] supports keyboard navigation
+css/css-writing-modes/forms/select-multiple-keyboard-selection.optional.html: select[multiple][style="writing-mode: sideways-lr"] supports keyboard navigation
+css/css-writing-modes/forms/select-multiple-keyboard-selection.optional.html: select[multiple][style="writing-mode: sideways-rl"] supports keyboard navigation
+css/css-writing-modes/forms/select-multiple-keyboard-selection.optional.html: select[multiple][style="writing-mode: vertical-lr"] supports keyboard navigation
+css/css-writing-modes/forms/select-multiple-keyboard-selection.optional.html: select[multiple][style="writing-mode: vertical-rl"] supports keyboard navigation
+css/css-writing-modes/forms/select-multiple-options-visual-order.html: select[multiple][style="writing-mode: horizontal-tb"] has visually correct option order
+css/css-writing-modes/forms/select-multiple-options-visual-order.html: select[multiple][style="writing-mode: sideways-lr"] has visually correct option order
+css/css-writing-modes/forms/select-multiple-options-visual-order.html: select[multiple][style="writing-mode: sideways-rl"] has visually correct option order
+css/css-writing-modes/forms/select-multiple-options-visual-order.html: select[multiple][style="writing-mode: vertical-lr"] has visually correct option order
+css/css-writing-modes/forms/select-multiple-options-visual-order.html: select[multiple][style="writing-mode: vertical-rl"] has visually correct option order
+css/css-writing-modes/forms/select-multiple-scrolling.optional.html: select[multiple][style="writing-mode: horizontal-tb"] scrolls correctly
+css/css-writing-modes/forms/select-multiple-scrolling.optional.html: select[multiple][style="writing-mode: sideways-lr"] scrolls correctly
+css/css-writing-modes/forms/select-multiple-scrolling.optional.html: select[multiple][style="writing-mode: sideways-rl"] scrolls correctly
+css/css-writing-modes/forms/select-multiple-scrolling.optional.html: select[multiple][style="writing-mode: vertical-lr"] scrolls correctly
+css/css-writing-modes/forms/select-multiple-scrolling.optional.html: select[multiple][style="writing-mode: vertical-rl"] scrolls correctly
+css/css-writing-modes/forms/select-size-scrolling-and-sizing.optional.html: select[size][style="writing-mode: horizontal-tb"] scrolls correctly
+css/css-writing-modes/forms/select-size-scrolling-and-sizing.optional.html: select[size][style="writing-mode: sideways-lr"] scrolls correctly
+css/css-writing-modes/forms/select-size-scrolling-and-sizing.optional.html: select[size][style="writing-mode: sideways-lr"] sizing works correctly
+css/css-writing-modes/forms/select-size-scrolling-and-sizing.optional.html: select[size][style="writing-mode: sideways-rl"] scrolls correctly
+css/css-writing-modes/forms/select-size-scrolling-and-sizing.optional.html: select[size][style="writing-mode: sideways-rl"] sizing works correctly
+css/css-writing-modes/forms/select-size-scrolling-and-sizing.optional.html: select[size][style="writing-mode: vertical-lr"] scrolls correctly
+css/css-writing-modes/forms/select-size-scrolling-and-sizing.optional.html: select[size][style="writing-mode: vertical-lr"] sizing works correctly
+css/css-writing-modes/forms/select-size-scrolling-and-sizing.optional.html: select[size][style="writing-mode: vertical-rl"] scrolls correctly
+css/css-writing-modes/forms/select-size-scrolling-and-sizing.optional.html: select[size][style="writing-mode: vertical-rl"] sizing works correctly
+css/css-writing-modes/forms/text-input-baseline.html
+css/css-writing-modes/forms/text-input-baseline.html: input[type=email] in horizontal-tb: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=email] in vertical-lr: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=email] in vertical-rl: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=number] in horizontal-tb: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=number] in vertical-lr: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=number] in vertical-rl: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=password] in horizontal-tb: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=password] in vertical-lr: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=password] in vertical-rl: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=search] in horizontal-tb: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=search] in vertical-lr: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=search] in vertical-rl: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=tel] in horizontal-tb: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=tel] in vertical-lr: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=tel] in vertical-rl: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=text] in horizontal-tb: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=text] in vertical-lr: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=text] in vertical-rl: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=url] in horizontal-tb: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=url] in vertical-lr: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-baseline.html: input[type=url] in vertical-rl: typing characters in input should not change location of elements within container.
+css/css-writing-modes/forms/text-input-block-size.optional.html
+css/css-writing-modes/forms/text-input-scroll-on-blur.html: input in writing-mode: horizontal-tb; direction: ltr scrolls back to beginning on blur
+css/css-writing-modes/forms/text-input-scroll-on-blur.html: input in writing-mode: horizontal-tb; direction: rtl scrolls back to beginning on blur
+css/css-writing-modes/forms/text-input-scroll-on-blur.html: input in writing-mode: sideways-lr; direction: ltr scrolls back to beginning on blur
+css/css-writing-modes/forms/text-input-scroll-on-blur.html: input in writing-mode: sideways-lr; direction: rtl scrolls back to beginning on blur
+css/css-writing-modes/forms/text-input-scroll-on-blur.html: input in writing-mode: sideways-rl; direction: ltr scrolls back to beginning on blur
+css/css-writing-modes/forms/text-input-scroll-on-blur.html: input in writing-mode: sideways-rl; direction: rtl scrolls back to beginning on blur
+css/css-writing-modes/forms/text-input-scroll-on-blur.html: input in writing-mode: vertical-lr; direction: ltr scrolls back to beginning on blur
+css/css-writing-modes/forms/text-input-scroll-on-blur.html: input in writing-mode: vertical-lr; direction: rtl scrolls back to beginning on blur
+css/css-writing-modes/forms/text-input-scroll-on-blur.html: input in writing-mode: vertical-rl; direction: ltr scrolls back to beginning on blur
+css/css-writing-modes/forms/text-input-scroll-on-blur.html: input in writing-mode: vertical-rl; direction: rtl scrolls back to beginning on blur
+css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: sideways-lr"] cols attribute changes the size correctly
+css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: sideways-lr"] rows attribute changes the size correctly
+css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: sideways-rl"] cols attribute changes the size correctly
+css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: sideways-rl"] rows attribute changes the size correctly
+css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: vertical-lr"] cols attribute changes the size correctly
+css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: vertical-lr"] rows attribute changes the size correctly
+css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: vertical-rl"] cols attribute changes the size correctly
+css/css-writing-modes/forms/textarea-rows-cols-sizing.html: textarea[style="writing-mode: vertical-rl"] rows attribute changes the size correctly
+css/css-writing-modes/orthogonal-block-in-inline-block-axis-position-001.html: A block level box on a line in an orthogonal writing mode starts after the line it follows on its container's block axis
+css/css-writing-modes/orthogonal-block-in-inline-line-height-001.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 10: Shrink-to-fit float with a child of orthogonal inline
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 11: Shrink-to-fit float with a child of orthogonal block with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 12: Shrink-to-fit float with a child of orthogonal inline with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 13: Shrink-to-fit float with a child of orthogonal block in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 14: Shrink-to-fit float with a child of orthogonal inline in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 15: Shrink-to-fit float with a child of orthogonal block with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 16: Shrink-to-fit float with a child of orthogonal inline with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 17: Shrink-to-fit table-cell with a child of orthogonal block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 18: Shrink-to-fit table-cell with a child of orthogonal inline
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 19: Shrink-to-fit table-cell with a child of orthogonal block with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 1: Shrink-to-fit inline-block with a child of orthogonal block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 20: Shrink-to-fit table-cell with a child of orthogonal inline with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 21: Shrink-to-fit table-cell with a child of orthogonal block in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 22: Shrink-to-fit table-cell with a child of orthogonal inline in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 23: Shrink-to-fit table-cell with a child of orthogonal block with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 24: Shrink-to-fit table-cell with a child of orthogonal inline with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 2: Shrink-to-fit inline-block with a child of orthogonal inline
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 3: Shrink-to-fit inline-block with a child of orthogonal block with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 4: Shrink-to-fit inline-block with a child of orthogonal inline with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 5: Shrink-to-fit inline-block with a child of orthogonal block in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 6: Shrink-to-fit inline-block with a child of orthogonal inline in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 7: Shrink-to-fit inline-block with a child of orthogonal block with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 8: Shrink-to-fit inline-block with a child of orthogonal inline with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001.html: 9: Shrink-to-fit float with a child of orthogonal block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001a.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001a.html: 1: Shrink-to-fit inline-block with a child of orthogonal block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001b.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001b.html: 2: Shrink-to-fit inline-block with a child of orthogonal inline
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001c.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001c.html: 3: Shrink-to-fit inline-block with a child of orthogonal block with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001d.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001d.html: 4: Shrink-to-fit inline-block with a child of orthogonal inline with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001e.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001e.html: 5: Shrink-to-fit inline-block with a child of orthogonal block in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001f.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001f.html: 6: Shrink-to-fit inline-block with a child of orthogonal inline in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001g.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001g.html: 7: Shrink-to-fit inline-block with a child of orthogonal block with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001h.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001h.html: 8: Shrink-to-fit inline-block with a child of orthogonal inline with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001i.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001i.html: 9: Shrink-to-fit float with a child of orthogonal block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001j.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001j.html: 10: Shrink-to-fit float with a child of orthogonal inline
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001k.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001k.html: 11: Shrink-to-fit float with a child of orthogonal block with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001l.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001l.html: 12: Shrink-to-fit float with a child of orthogonal inline with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001m.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001m.html: 13: Shrink-to-fit float with a child of orthogonal block in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001n.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001n.html: 14: Shrink-to-fit float with a child of orthogonal inline in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001o.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001o.html: 15: Shrink-to-fit float with a child of orthogonal block with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001p.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001p.html: 16: Shrink-to-fit float with a child of orthogonal inline with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001q.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001q.html: 17: Shrink-to-fit table-cell with a child of orthogonal block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001r.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001r.html: 18: Shrink-to-fit table-cell with a child of orthogonal inline
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001s.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001s.html: 19: Shrink-to-fit table-cell with a child of orthogonal block with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001t.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001t.html: 20: Shrink-to-fit table-cell with a child of orthogonal inline with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001u.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001u.html: 21: Shrink-to-fit table-cell with a child of orthogonal block in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001v.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001v.html: 22: Shrink-to-fit table-cell with a child of orthogonal inline in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001w.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001w.html: 23: Shrink-to-fit table-cell with a child of orthogonal block with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001x.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-001x.html: 24: Shrink-to-fit table-cell with a child of orthogonal inline with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 10: Shrink-to-fit table-cell with a child of orthogonal atomic inline with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 11: Shrink-to-fit table-cell with a child of orthogonal atomic inline in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 12: Shrink-to-fit table-cell with a child of orthogonal atomic inline with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 1: Shrink-to-fit inline-block with a child of orthogonal atomic inline
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 2: Shrink-to-fit inline-block with a child of orthogonal atomic inline with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 3: Shrink-to-fit inline-block with a child of orthogonal atomic inline in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 4: Shrink-to-fit inline-block with a child of orthogonal atomic inline with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 5: Shrink-to-fit float with a child of orthogonal atomic inline
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 6: Shrink-to-fit float with a child of orthogonal atomic inline with borders
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 7: Shrink-to-fit float with a child of orthogonal atomic inline in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 8: Shrink-to-fit float with a child of orthogonal atomic inline with borders in inline-block
+css/css-writing-modes/orthogonal-parent-shrink-to-fit-002.html: 9: Shrink-to-fit table-cell with a child of orthogonal atomic inline
+css/css-writing-modes/padding-percent-orthogonal-dynamic.html: 200px minus 100px padding based on #child height
+css/css-writing-modes/padding-percent-orthogonal-dynamic.html: 400px minus 100px padding based on #child height
+css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits +2` is `digits 2`
+css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits 2` is `digits 2`
+css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits 3` is `digits 3`
+css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits 4` is `digits 4`
+css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits [TAB]3` is `digits 3`
+css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits+3` is `digits 3`
+css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits[LF]2` is `digits 2`
+css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits[TAB]4` is `digits 4`
+css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits[TAB][LF]4` is `digits 4`
+css/css-writing-modes/text-combine-upright-parsing-digits-001.html: Computed value for `text-combine-upright: digits` is `digits 2`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(1 + 1 + 1)` is `digits 3`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(1 + 1)` is `digits 2`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(2 * 1)` is `digits 2`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(2 * 2 * 1)` is `digits 4`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(2 + 2)` is `digits 4`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(24 / 3 / 2)` is `digits 4`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(3 * 1)` is `digits 3`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(4 - 2)` is `digits 2`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(4 / 2)` is `digits 2`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(6 - 3)` is `digits 3`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(6 / 2)` is `digits 3`
+css/css-writing-modes/text-combine-upright-parsing-digits-002.html: Computed value for `text-combine-upright: digits calc(7 - 1 - 2)` is `digits 4`
+css/css-writing-modes/text-orientation-parsing-sideways-right-001.html: text-orientation: sideways-right
+css/css-writing-modes/wm-propagation-body-inline-dynamic.html: CSS Writing Modes: dynamic propagation from inline body when first body is removed
+css/css-writing-modes/wm-propagation-body-scroll-offset-htb-rtl.html: Scroll to scrollLeft = -1000 should be possible.
+css/css-writing-modes/wm-propagation-body-scroll-offset-htb-rtl.html: Scroll to scrollLeft = 1000 should not be possible.
+css/css-writing-modes/wm-propagation-body-scroll-offset-vertical-rl.html: Scroll to scrollLeft = -1000 should be possible.
+css/css-writing-modes/wm-propagation-body-scroll-offset-vertical-rl.html: Scroll to scrollLeft = 1000 should not be possible.
+css/css-writing-modes/writing-mode-independent-formatting-context-dynamic-001.html: CSS Test: writing-mode formation of independent formatting context reacts properly to dynamic property changes
+css/css-writing-modes/writing-mode-independent-formatting-context-dynamic-002.html: CSS Test: writing-mode formation of independent formatting context reacts properly to dynamic property changes
+css/css-writing-modes/writing-mode-parsing-svg1-001.html: writing-mode: tb
+css/css-writing-modes/writing-mode-parsing-svg1-001.html: writing-mode: tb-rl

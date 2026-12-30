@@ -144,8 +144,6 @@ custom-elements/registries/CustomElementRegistry-upgrade.html: upgrade is a no-o
 custom-elements/registries/CustomElementRegistry-upgrade.html: upgrade should not upgrade a candidate element not associated with a registry
 custom-elements/registries/CustomElementRegistry-upgrade.html: upgrade should upgrade a candidate element when called on a shadow root with an association
 custom-elements/registries/Document-importNode.html: importNode should clone a shadow host with a declarative shadow DOM using a specified scoped registry
-custom-elements/registries/Document-importNode.html: importNode should clone a template content using a specified scoped registry
-custom-elements/registries/Document-importNode.html: importNode should clone using the specified registry if target's registry is null
 custom-elements/registries/Document-importNode.html: importNode should preserve null-ness of custom element registry
 custom-elements/registries/Element-attachShadow-disabled-shadow.window.js: attachShadow() ignores the global registry for an element in a shadow tree with a scoped registry
 custom-elements/registries/Element-attachShadow-disabled-shadow.window.js: attachShadow() ignores the global registry for an element with a null registry
@@ -187,7 +185,6 @@ custom-elements/registries/scoped-custom-element-registry-serialization.html: A 
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A null registry child of a global registry parent serializes the attribute
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A null registry element in a DocumentFragment serializes the attribute like a detached one
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A null registry shadow tree child serializes a boundary from a global registry ShadowRoot
-custom-elements/registries/scoped-custom-element-registry-serialization.html: A registry boundary on a non-HTML element does not synthesize the attribute
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A serialized null registry boundary survives reparsing without redundant markers
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A serialized scoped registry boundary reparses as null and can be initialized
 custom-elements/registries/scoped-custom-element-registry-serialization.html: A synthesized registry attribute precedes content attributes
