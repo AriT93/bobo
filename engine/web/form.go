@@ -760,9 +760,10 @@ func (n *node) Labels() api.NodeList {
 // form is a form element.
 type form struct {
 	node
-	submitting bool
-	building   bool                   // of the entry list
-	planned    map[string]*Navigation // that are about to start, by target
+	controlsList *dom.NodeList
+	submitting   bool
+	building     bool                   // of the entry list
+	planned      map[string]*Navigation // that are about to start, by target
 }
 
 func (f *form) IDLName() string { return "HTMLFormElement" }
@@ -785,13 +786,20 @@ func (f *form) controls() (out []*dom.Node) {
 	return out
 }
 
-func (f *form) Elements() api.HTMLFormControlsCollection {
-	return &formControls{collection{nodeList{f.w, f.n.LiveList(f.controls)}}}
+func (f *form) controlList() *dom.NodeList {
+	if f.controlsList == nil {
+		f.controlsList = f.n.LiveList(f.controls)
+	}
+	return f.controlsList
 }
-func (f *form) Length() uint32 { return uint32(len(f.controls())) }
+
+func (f *form) Elements() api.HTMLFormControlsCollection {
+	return &formControls{collection{nodeList{f.w, f.controlList()}}}
+}
+func (f *form) Length() uint32 { return uint32(f.controlList().Length()) }
 func (f *form) Index(i uint32) (api.Element, error) {
-	if list := f.controls(); int64(i) < int64(len(list)) {
-		return as[api.Element](list[i]), nil
+	if item := f.controlList().Item(int(i)); item != nil {
+		return as[api.Element](item), nil
 	}
 	return nil, nil
 }
@@ -801,7 +809,9 @@ func (f *form) byName(name string) (out []*dom.Node) {
 		return nil
 	}
 	is := func(n *dom.Node) bool { return getAttr(n, "id") == name || getAttr(n, "name") == name }
-	for _, n := range f.controls() {
+	list := f.controlList()
+	for i := 0; i < list.Length(); i++ {
+		n := list.Item(i)
 		if is(n) {
 			out = append(out, n)
 		}
@@ -829,7 +839,7 @@ func (f *form) Named(name string) (any, error) {
 }
 func (f *form) SupportsName(name string) bool { return len(f.byName(name)) > 0 }
 func (f *form) SupportedNames() []string {
-	return dom.StaticList(f.controls()).Names()
+	return f.controlList().Names()
 }
 
 // check fires invalid on each control that is, and returns the first whose

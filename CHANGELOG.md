@@ -70,6 +70,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Reuse the live form control list for form length, index and name lookups (#230)
 - Evaluate CSS math in image `sizes` and skip invalid or negative lengths (#230)
 - Omit unnamed custom form controls' string and file values from form data (#230)
 - Keep the contents of `<template>` inactive in the bobo engine: images in them no longer load and their handlers no longer run (#230)
