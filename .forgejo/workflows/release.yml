@@ -172,7 +172,11 @@ jobs:
             install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 man/bobo.info "$stage/bobo.info"
             install -m 0644 LICENSE README.md "$stage/"
-            tar -C "$stage" -czf "dist/bobo-$version-linux-$arch.tar.gz" bobo bobo.1 bobo.info LICENSE README.md
+            mkdir -p "$stage/share/zsh/site-functions" "$stage/share/bash-completion/completions" "$stage/share/fish/vendor_completions.d"
+            go run ./cmd/bobo -completion zsh > "$stage/share/zsh/site-functions/_bobo"
+            go run ./cmd/bobo -completion bash > "$stage/share/bash-completion/completions/bobo"
+            go run ./cmd/bobo -completion fish > "$stage/share/fish/vendor_completions.d/bobo.fish"
+            tar -C "$stage" -czf "dist/bobo-$version-linux-$arch.tar.gz" bobo bobo.1 bobo.info LICENSE README.md share
             ./packaging/deb/build-deb.sh "$arch" "$stage/bobo"
             ./packaging/rpm/build-rpm.sh "$version" "$arch" "$stage/bobo"
             ./packaging/deb/build-deb.sh --engine "$arch" "$stage/bobo-engine"
@@ -241,7 +245,11 @@ jobs:
             install -m 0644 man/bobo.1 "$stage/bobo.1"
             install -m 0644 man/bobo.info "$stage/bobo.info"
             install -m 0644 LICENSE README.md "$stage/"
-            tar -C "$stage" -czf "dist/bobo-$version-darwin-$arch.tar.gz" bobo bobo.1 bobo.info LICENSE README.md
+            mkdir -p "$stage/share/zsh/site-functions" "$stage/share/bash-completion/completions" "$stage/share/fish/vendor_completions.d"
+            go run ./cmd/bobo -completion zsh > "$stage/share/zsh/site-functions/_bobo"
+            go run ./cmd/bobo -completion bash > "$stage/share/bash-completion/completions/bobo"
+            go run ./cmd/bobo -completion fish > "$stage/share/fish/vendor_completions.d/bobo.fish"
+            tar -C "$stage" -czf "dist/bobo-$version-darwin-$arch.tar.gz" bobo bobo.1 bobo.info LICENSE README.md share
           done
           ./packaging/macos/build-pkg.sh "$stages/arm64/bobo" "$stages/amd64/bobo"
           ./packaging/macos/build-pkg.sh --engine "$stages/arm64/bobo-engine" "$stages/amd64/bobo-engine"

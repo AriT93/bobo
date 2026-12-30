@@ -41,10 +41,23 @@ if [ "$name" = bobo-engine ]; then
   sh packaging/engine/check-copyright.sh "$STAGE/usr/bin/$name"
   install -m 0644 packaging/engine/copyright "$STAGE/usr/share/doc/$name/copyright"
 else
+	install -d -m 0755 "$STAGE/usr/share/zsh/site-functions" \
+	  "$STAGE/usr/share/bash-completion/completions" \
+	  "$STAGE/usr/share/fish/vendor_completions.d"
   install -m 0644 LICENSE "$STAGE/usr/share/doc/$name/LICENSE"
   install -m 0644 README.md "$STAGE/usr/share/doc/$name/README"
   gzip -9n -c man/bobo.1 > "$STAGE/usr/share/man/man1/bobo.1.gz"
   gzip -9n -c man/bobo.info > "$STAGE/usr/share/info/bobo.info.gz"
+  # Generate on the build host because the staged package binary may be cross-built.
+  go run ./cmd/bobo -completion zsh > "$STAGE/usr/share/zsh/site-functions/_bobo"
+  go run ./cmd/bobo -completion bash > "$STAGE/usr/share/bash-completion/completions/bobo"
+  go run ./cmd/bobo -completion fish > "$STAGE/usr/share/fish/vendor_completions.d/bobo.fish"
+  chmod 0644 "$STAGE/usr/share/zsh/site-functions/_bobo" \
+    "$STAGE/usr/share/bash-completion/completions/bobo" \
+    "$STAGE/usr/share/fish/vendor_completions.d/bobo.fish"
+  test -s "$STAGE/usr/share/zsh/site-functions/_bobo"
+  test -s "$STAGE/usr/share/bash-completion/completions/bobo"
+  test -s "$STAGE/usr/share/fish/vendor_completions.d/bobo.fish"
   install -m 0644 packaging/deb/bobo.desktop "$STAGE/usr/share/applications/bobo.desktop"
   # mkdir + install instead of GNU install -D, so this also runs on macOS.
   for size in 16 32 48 64 128 256 512; do

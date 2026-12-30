@@ -70,7 +70,10 @@ sudo apt install ./dist/bobo_*_amd64.deb
 
 The package depends on `chromium`, `chromium-browser`,
 `google-chrome-stable`, `chrome-headless-shell` or the matching `bobo-engine`. It suggests
-`1password-cli`. It installs the `bobo(1)` man page and GNU Info manual.
+`1password-cli`. It installs the `bobo(1)` man page, GNU Info manual, and
+completion files under `/usr/share/zsh/vendor-completions`,
+`/usr/share/bash-completion/completions`, and
+`/usr/share/fish/vendor_completions.d`.
 
 Fedora RPM, for x86_64 or aarch64 (build with Go):
 
@@ -82,6 +85,9 @@ sudo dnf install ./dist/bobo-*.rpm
 ```
 
 The RPM recommends Chromium or the matching `bobo-engine`.
+It installs shell completions under `/usr/share/zsh/site-functions`,
+`/usr/share/bash-completion/completions`, and
+`/usr/share/fish/vendor_completions.d`.
 
 macOS installer, with Go and the Xcode Command Line Tools:
 
@@ -91,7 +97,8 @@ macOS installer, with Go and the Xcode Command Line Tools:
 
 The package is a universal binary for Apple Silicon and Intel. It needs
 macOS 12 or later and installs `/usr/local/bin/bobo` and the `bobo(1)`
-man page and Info manual. Install Chrome, Chromium or bobo-engine separately.
+man page, Info manual, and completions under `/usr/local/share`. Install
+Chrome, Chromium or bobo-engine separately.
 To sign it, set `BIN_SIGN_IDENTITY` and
 `PKG_SIGN_IDENTITY`. `sudo ./packaging/macos/uninstall.sh` removes it.
 
@@ -201,7 +208,7 @@ isolated environment.
   for scripts and coding agents.
 - [docs/release.md](docs/release.md): release steps and Homebrew tap notes.
 - `man bobo` and `info bobo` after installing the Debian package or the macOS installer.
-  User installs can run `bobo -install-man` and `bobo -install-info`. The tarballs carry `bobo.1` and `bobo.info`. In a checkout, `man man/bobo.1`
+  User installs can run `bobo -install-man` and `bobo -install-info`. The tarballs carry `bobo.1`, `bobo.info`, and shell files under `share/`. In a checkout, `man man/bobo.1`
   or `bobo man/bobo.1`.
 - [docs/linux-checks.md](docs/linux-checks.md): measured performance on
   the deck. `scripts/measure.sh` reproduces it.

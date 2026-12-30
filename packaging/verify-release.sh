@@ -31,6 +31,21 @@ else
     shasum -a 256 -c SHA256SUMS
 fi
 
+# Every Linux and macOS bobo tarball must carry all generated shell files.
+for archive in bobo-*-linux-*.tar.gz bobo-*-darwin-*.tar.gz; do
+    [[ -f $archive ]] || continue
+    contents=$(tar -tzf "$archive")
+    for completion in \
+        share/zsh/site-functions/_bobo \
+        share/bash-completion/completions/bobo \
+        share/fish/vendor_completions.d/bobo.fish; do
+        grep -Fqx "$completion" <<<"$contents" || {
+            echo "Missing $completion in $archive" >&2
+            exit 1
+        }
+    done
+done
+
 shopt -s nullglob
 provenance=(bobo-*.intoto.jsonl)
 if [[ ${#provenance[@]} != 1 ]]; then

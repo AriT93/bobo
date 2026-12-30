@@ -55,13 +55,27 @@ if [ "$name" = bobo-engine ]; then
 Description: sandboxed JavaScript engine for bobo
  Runs web pages in separate processes for bobo -engine bobo."
 else
-  install -d -m 0755 "$stage/usr/share/man/man1" "$stage/usr/share/info"
+  install -d -m 0755 "$stage/usr/share/man/man1" "$stage/usr/share/info" \
+    "$stage/usr/share/zsh/vendor-completions" \
+    "$stage/usr/share/bash-completion/completions" \
+    "$stage/usr/share/fish/vendor_completions.d"
   install -m 0644 README.md "$stage/usr/share/doc/bobo/README"
   install -m 0644 "$here/copyright" "$stage/usr/share/doc/bobo/copyright"
   gzip -9n -c "$root/man/bobo.1" > "$stage/usr/share/man/man1/bobo.1.gz"
   chmod 0644 "$stage/usr/share/man/man1/bobo.1.gz"
   gzip -9n -c "$root/man/bobo.info" > "$stage/usr/share/info/bobo.info.gz"
   chmod 0644 "$stage/usr/share/info/bobo.info.gz"
+  # Generate with the build host Go toolchain; the package binary may target
+  # another architecture and cannot necessarily run here.
+  go run ./cmd/bobo -completion zsh > "$stage/usr/share/zsh/vendor-completions/_bobo"
+  go run ./cmd/bobo -completion bash > "$stage/usr/share/bash-completion/completions/bobo"
+  go run ./cmd/bobo -completion fish > "$stage/usr/share/fish/vendor_completions.d/bobo.fish"
+  chmod 0644 "$stage/usr/share/zsh/vendor-completions/_bobo" \
+    "$stage/usr/share/bash-completion/completions/bobo" \
+    "$stage/usr/share/fish/vendor_completions.d/bobo.fish"
+  test -s "$stage/usr/share/zsh/vendor-completions/_bobo"
+  test -s "$stage/usr/share/bash-completion/completions/bobo"
+  test -s "$stage/usr/share/fish/vendor_completions.d/bobo.fish"
 
   # Desktop entry and icons, for application menus and launchers.
   install -D -m 0644 "$here/bobo.desktop" "$stage/usr/share/applications/bobo.desktop"
@@ -98,4 +112,10 @@ CTL
 chmod 0644 "$stage/DEBIAN/control"
 
 dpkg-deb --root-owner-group --build "$stage" "$root/dist/$pkg.deb" >/dev/null
+if [ "$name" = bobo ]; then
+  contents=$(dpkg-deb --contents "$root/dist/$pkg.deb")
+  printf '%s\n' "$contents" | grep -Fq '/usr/share/zsh/vendor-completions/_bobo'
+  printf '%s\n' "$contents" | grep -Fq '/usr/share/bash-completion/completions/bobo'
+  printf '%s\n' "$contents" | grep -Fq '/usr/share/fish/vendor_completions.d/bobo.fish'
+fi
 echo "dist/$pkg.deb"

@@ -49,9 +49,22 @@ if [[ $name == bobo-engine ]]; then
     chmod 0755 "$WORK/scripts/preinstall"
     PKG_ARGS+=(--scripts "$WORK/scripts")
 else
-    mkdir -p "$WORK/root/usr/local/share/man/man1" "$WORK/root/usr/local/share/info"
+    mkdir -p "$WORK/root/usr/local/share/man/man1" "$WORK/root/usr/local/share/info" \
+        "$WORK/root/usr/local/share/zsh/site-functions" \
+        "$WORK/root/usr/local/share/bash-completion/completions" \
+        "$WORK/root/usr/local/share/fish/vendor_completions.d"
     install -m 0644 man/bobo.1 "$WORK/root/usr/local/share/man/man1/bobo.1"
     install -m 0644 man/bobo.info "$WORK/root/usr/local/share/info/bobo.info"
+    # Generate on the build host; package binaries target both macOS architectures.
+    go run ./cmd/bobo -completion zsh > "$WORK/root/usr/local/share/zsh/site-functions/_bobo"
+    go run ./cmd/bobo -completion bash > "$WORK/root/usr/local/share/bash-completion/completions/bobo"
+    go run ./cmd/bobo -completion fish > "$WORK/root/usr/local/share/fish/vendor_completions.d/bobo.fish"
+    chmod 0644 "$WORK/root/usr/local/share/zsh/site-functions/_bobo" \
+        "$WORK/root/usr/local/share/bash-completion/completions/bobo" \
+        "$WORK/root/usr/local/share/fish/vendor_completions.d/bobo.fish"
+    test -s "$WORK/root/usr/local/share/zsh/site-functions/_bobo"
+    test -s "$WORK/root/usr/local/share/bash-completion/completions/bobo"
+    test -s "$WORK/root/usr/local/share/fish/vendor_completions.d/bobo.fish"
 fi
 BINARY="$WORK/root/usr/local/bin/$name"
 if [[ $# == 0 ]]; then
@@ -109,6 +122,17 @@ productbuild "${PRODUCT_ARGS[@]}" \
 lipo -info "$BINARY"
 payload=$(pkgutil --payload-files "$WORK/$name.pkg")
 printf '%s\n' "$payload"
+if [[ $name == bobo ]]; then
+    for completion in \
+        /usr/local/share/zsh/site-functions/_bobo \
+        /usr/local/share/bash-completion/completions/bobo \
+        /usr/local/share/fish/vendor_completions.d/bobo.fish; do
+        grep -Fqx "$completion" <<<"$payload" || {
+            echo "error: installer payload is missing $completion" >&2
+            exit 1
+        }
+    done
+fi
 archived=$(gzip -dc "$WORK/component/Payload" | cpio -it --quiet)
 if grep -q '/\._' <<<"$payload$archived"; then
     echo "error: the installer payload contains AppleDouble ._ files" >&2
