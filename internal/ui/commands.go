@@ -346,10 +346,8 @@ func (m *Model) openTarget() tea.Cmd {
 		m.setStatus("no page or link to open", true)
 		return nil
 	}
-	if m.cur != nil && isWebURL(m.cur.url) && isHandoffURL(u) && m.handoffTarget == "" {
-		m.handoffTarget = u
-		m.handoffOpener = true
-		return m.startInput(inputConfirm, "open local or app target "+cleanText(u, 100)+"? y/n ", "")
+	if m.needsHandoff(u) && m.handoffTarget == "" {
+		return m.askHandoff(u, handoffExternal)
 	}
 	return m.runOpener(u)
 }

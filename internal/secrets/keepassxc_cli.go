@@ -134,7 +134,7 @@ func (c *KeePassXCCLI) Find(ctx context.Context, lookup Lookup) ([]Item, error) 
 	}
 	var items []Item
 	for _, entry := range entries {
-		rank := matchRank(hostOf(lookup.URL), hostOf(entry.URL))
+		rank := matchURL(lookup.URL, entry.URL)
 		if rank < 0 {
 			continue
 		}

@@ -406,7 +406,7 @@ type Model struct {
 	prompts       []pendingPrompt // app link and local access questions waiting
 	prompt        *pendingPrompt  // the question being asked
 	handoffTarget string
-	handoffOpener bool
+	handoffHow    handoffKind
 }
 
 var (
@@ -2118,10 +2118,8 @@ func (m *Model) openLink(link render.Link) tea.Cmd {
 	if link.Selector != "" {
 		return m.openControl(link.Selector)
 	}
-	if m.cur != nil && isWebURL(m.cur.url) && isHandoffURL(link.URL) {
-		m.handoffTarget = link.URL
-		m.handoffOpener = false
-		return m.startInput(inputConfirm, "open local or app target "+cleanText(link.URL, 100)+"? y/n ", "")
+	if m.needsHandoff(link.URL) {
+		return m.askHandoff(link.URL, handoffOpen)
 	}
 	if frag, ok := m.sameDocument(link.URL); ok {
 		m.jumpWithin(frag)
@@ -2143,6 +2141,54 @@ func isWebURL(raw string) bool {
 }
 
 func isHandoffURL(raw string) bool { return !isWebURL(raw) }
+
+// handoffKind says what happens to a local or app target after a yes.
+type handoffKind uint8
+
+const (
+	handoffOpen handoffKind = iota
+	handoffBackground
+	handoffExternal
+)
+
+// needsHandoff reports whether opening a link of the current page needs the
+// user's yes: web pages and feed entries choose their own links, and those
+// must not open files, git repositories or apps unasked.
+func (m *Model) needsHandoff(target string) bool {
+	if m.cur == nil || !isHandoffURL(target) {
+		return false
+	}
+	if isWebURL(m.cur.url) {
+		return true
+	}
+	scheme, _, _ := strings.Cut(target, ":")
+	if scheme == "feeds" || scheme == "home" || scheme == "bookmarks" {
+		return false
+	}
+	if m.cur.url == "home:" {
+		// Home mixes the user's own links with feed entries. The links are
+		// normalized there, so do not try to tell which one this is.
+		for _, e := range m.feedItems {
+			if isHandoffURL(e.URL) {
+				return true
+			}
+		}
+	}
+	return strings.HasPrefix(m.cur.url, "feeds:")
+}
+
+func (m *Model) askHandoff(target string, how handoffKind) tea.Cmd {
+	m.handoffTarget, m.handoffHow = target, how
+	return m.startInput(inputConfirm, "open local or app target "+cleanText(target, 100)+"? y/n ", "")
+}
+
+// openInBackground opens a link of the current page in a new tab.
+func (m *Model) openInBackground(target string) tea.Cmd {
+	if m.needsHandoff(target) {
+		return m.askHandoff(target, handoffBackground)
+	}
+	return m.newBackgroundTab(target)
+}
 
 // selectLink moves the selection to the next/previous emitted link,
 // starting from the visible area when nothing is selected.

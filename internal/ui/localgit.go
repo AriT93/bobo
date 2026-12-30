@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/AriT93/bobo/internal/docs"
@@ -130,6 +129,9 @@ func (m *Model) blameCursor() tea.Cmd {
 	return m.load("git:"+b.SHA+"?path="+url.QueryEscape(filepath.ToSlash(b.Path))+"&line="+fragment+"&repo="+url.QueryEscape(repo.Root)+"#L"+strconv.Itoa(b.Line), false)
 }
 
+// localGitStatus names the repository and branch of a local file. It runs for
+// every view, so it must not read the working tree: that is where a hostile
+// repository gets to choose what git does.
 func (m *Model) localGitStatus() string {
 	if m.cur == nil {
 		return ""
@@ -151,14 +153,5 @@ func (m *Model) localGitStatus() string {
 	if err != nil {
 		return ""
 	}
-	var s strings.Builder
-	s.WriteString(name + " " + branch)
-	if _, e := os.Stat(p); e == nil {
-		if diff, e := r.WorkDiff(context.Background(), mustRel(r.Root, p)); e == nil && len(diff) > 0 {
-			s.WriteString(" modified")
-		}
-	}
-	return s.String()
+	return name + " " + branch
 }
-
-func mustRel(root, path string) string { p, _ := filepath.Rel(root, path); return p }

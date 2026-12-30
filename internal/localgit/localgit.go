@@ -138,6 +138,56 @@ var fixedGitConfig = []string{
 	"core.quotePath=false",
 	"log.decorate=false",
 	"core.pager=cat",
+	// The settings below keep a repository from running programs. Its own
+	// config is untrusted: an archive can carry one, and a clone can carry a
+	// repository in a subdirectory.
+	"safe.bareRepository=explicit",
+	"core.fsmonitor=false",
+	"core.hooksPath=" + os.DevNull,
+	"core.sshCommand=false",
+	"diff.submodule=short",
+	"diff.ignoreSubmodules=dirty", // looking into one runs git with its config
+}
+
+var filterKey = regexp.MustCompile(`(?s)^(local|worktree)\x00((?:filter\..*\.(?:clean|smudge|process|required)|diff\..*\.textconv))$`)
+
+// commandEnv is the environment of every git command. Filters and text
+// converters that dir's own config defines are turned off; those of the user,
+// such as git-lfs, stay. (range-diff has no option against converters.)
+func commandEnv(ctx context.Context, dir, name string) ([]string, error) {
+	env := append(procenv.WithoutNotionToken(os.Environ()), "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_TERMINAL_PROMPT=0")
+	if name == "rev-parse" || name == "cat-file" {
+		return env, nil // they never read files of the working tree
+	}
+	cmd := exec.CommandContext(ctx, "git", "-c", "safe.bareRepository=explicit", "-C", dir,
+		"config", "--null", "--show-scope", "--name-only", "--get-regexp", `^(filter|diff)\.`)
+	cmd.Env = env
+	out, err := cmd.Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return env, nil // none
+		}
+		return nil, fmt.Errorf("read git config: %w", err)
+	}
+	fields := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
+	n, _ := strconv.Atoi(os.Getenv("GIT_CONFIG_COUNT"))
+	for i := 0; i+1 < len(fields); i += 2 {
+		m := filterKey.FindStringSubmatch(fields[i] + "\x00" + fields[i+1])
+		if m == nil {
+			continue
+		}
+		value := ""
+		switch {
+		case strings.HasSuffix(m[2], ".required"):
+			value = "false"
+		case strings.HasSuffix(m[2], ".textconv"):
+			value = "cat"
+		}
+		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", n, m[2]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", n, value))
+		n++
+	}
+	return append(env, fmt.Sprintf("GIT_CONFIG_COUNT=%d", n)), nil
 }
 
 // ReadOnlyCommand runs only commands permitted by this package's read-only policy.
@@ -157,7 +207,11 @@ func ReadOnlyCommand(ctx context.Context, dir string, args ...string) ([]byte, e
 	gitArgs = append(gitArgs, "-C", dir)
 	gitArgs = append(gitArgs, args...)
 	cmd := exec.CommandContext(ctx, "git", gitArgs...)
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	env, err := commandEnv(ctx, dir, args[0])
+	if err != nil {
+		return nil, err
+	}
+	cmd.Env = env
 	out, err := cmd.Output()
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
@@ -394,7 +448,7 @@ func (r *Repo) BlameLine(ctx context.Context, rev, path string, line int) (Blame
 	if line < 1 {
 		return Blame{}, fmt.Errorf("line must be positive")
 	}
-	out, err := r.run(ctx, "blame", "-L", fmt.Sprintf("%d,%d", line, line), "--porcelain", rev, "--", path)
+	out, err := r.run(ctx, "blame", "--no-textconv", "-L", fmt.Sprintf("%d,%d", line, line), "--porcelain", rev, "--", path)
 	if err != nil {
 		return Blame{}, err
 	}
@@ -420,7 +474,7 @@ func (r *Repo) BlameLine(ctx context.Context, rev, path string, line int) (Blame
 // BlameParent resolves the same line one commit earlier.
 func (r *Repo) BlameParent(ctx context.Context, b Blame) (Blame, error) {
 	// Resolve a rename in the blamed commit: its parent has the old pathname.
-	out, err := r.run(ctx, "show", "--no-show-signature", "--format=", "--name-status", "-M", b.SHA)
+	out, err := r.run(ctx, "show", "--no-show-signature", "--no-ext-diff", "--no-textconv", "--format=", "--name-status", "-M", b.SHA)
 	if err != nil {
 		return Blame{}, err
 	}

@@ -443,14 +443,16 @@ func (m Model) updateConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.handoffTarget != "" {
 		target := m.handoffTarget
-		opener := m.handoffOpener
-		m.handoffTarget = ""
-		m.handoffOpener = false
+		how := m.handoffHow
+		m.handoffTarget, m.handoffHow = "", handoffOpen
 		m.inputKind = inputNone
 		m.input.Blur()
 		if msg.String() == "y" {
-			if opener {
+			switch how {
+			case handoffExternal:
 				return m, m.runOpener(target)
+			case handoffBackground:
+				return m, m.newBackgroundTab(target)
 			}
 			return m, m.load(target, false)
 		}
