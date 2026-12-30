@@ -1,6 +1,8 @@
 # `engine/paint`
 
-`paint` is a pure Go path fill surface. It has no layout, text, image, or browser integration yet.
+`paint` is a pure Go path fill surface. `paint/page` draws layout display lists,
+including embedded Go-font glyph outlines and solid text decorations. It has no
+browser integration.
 
 ## API
 
@@ -39,12 +41,19 @@ Scanlines use 16 vertical sub-rows for paths up to 64 pixels high and 4 for larg
 
 `layout.View.DisplayList` returns a bounded, flat list of viewport-coordinate
 background and solid border rectangles with straight-alpha sRGB colors. It
-also contains push/pop rectangles for overflow clips and reserved text items.
-The layout package shares CSS stacking order with hit testing; `paint` has no
-dependency on layout and does not draw the list yet.
+contains push/pop rectangles for overflow clips, glyph outlines for placed
+text runs, and solid decoration rectangles. Glyph outlines are built only when
+a display list is requested. The layout package shares CSS stacking order with
+hit testing; `paint` has no dependency on layout. `paint/page` imports both:
 
-Text glyphs, images, border styles other than solid, border radii, shadows,
-opacity compositing, and exact transformed shapes are still missing. Scroll
-offsets and the physical rectangles of vertical writing modes are reflected in
-the list. A future renderer can use `Fill` and `PushClipRect` and consume
-`Pixels` as a premultiplied RGBA buffer.
+```go
+list, err := view.DisplayList()
+surface, err := paint.NewSurface(800, 600, paint.Limits{})
+err = page.Draw(ctx, surface, list) // white canvas, then display order
+```
+
+Images, border styles other than solid, border radii, shadows, opacity
+compositing, and exact transformed shapes are still missing. Missing glyphs
+use an outline of their advance. Scroll offsets and the physical rectangles of
+vertical writing modes are reflected in the list. `Pixels` is a premultiplied
+RGBA buffer.
