@@ -699,7 +699,15 @@ func (w *Window) upgrade(n *node, d *definition) {
 	n.ce.constructing = false
 	if err != nil {
 		n.ce.def, n.ce.failed, n.ce.queue = nil, true, nil
-		w.report(err)
+		if ctor, ok := d.ref.Value(); ok {
+			if realm := w.rt.RealmOf(ctor); realm != nil {
+				if target := w.page.all.windows[realm]; target != nil {
+					target.report(bind.Throwable(err))
+					return
+				}
+			}
+		}
+		w.report(bind.Throwable(err))
 	} else {
 		n.ce.custom = true
 		w.updateCustomForm(n.n)
