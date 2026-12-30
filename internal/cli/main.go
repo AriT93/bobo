@@ -482,14 +482,6 @@ func runTUI(opts options, bopts engine.Options, archives archive.Client) error {
 	return err
 }
 
-func loadResumeTarget(store *resumestore.Store, id string) (string, string) {
-	tabs, notice := loadResumeTabs(store, id)
-	if len(tabs) == 0 {
-		return "", notice
-	}
-	return tabs[0], notice
-}
-
 func loadResumeTabs(store *resumestore.Store, id string) ([]string, string) {
 	urls, err := store.LoadTabs(id)
 	if err != nil {

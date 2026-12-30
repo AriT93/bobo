@@ -49,21 +49,6 @@ func TestInvalidResumeIDPrintsAndExitsTwo(t *testing.T) {
 	}
 }
 
-func TestLoadResumeTargetAndMissingIDNotice(t *testing.T) {
-	store := resumestore.New(filepath.Join(t.TempDir(), "resume"))
-	if err := store.Save("0123456789abcdef", "https://example.com/"); err != nil {
-		t.Fatal(err)
-	}
-	url, notice := loadResumeTarget(store, "0123456789abcdef")
-	if url != "https://example.com/" || notice != "" {
-		t.Fatalf("resume target = %q, notice=%q", url, notice)
-	}
-	url, notice = loadResumeTarget(store, "fedcba9876543210")
-	if url != "" || notice != "no saved page for -resume fedcba9876543210" {
-		t.Fatalf("missing target = %q, notice=%q", url, notice)
-	}
-}
-
 func TestLoadResumeTabs(t *testing.T) {
 	store := resumestore.New(filepath.Join(t.TempDir(), "resume"))
 	want := []string{"https://one.example/", "https://two.example/"}
@@ -73,5 +58,9 @@ func TestLoadResumeTabs(t *testing.T) {
 	got, notice := loadResumeTabs(store, "0123456789abcdef")
 	if notice != "" || !reflect.DeepEqual(got, want) {
 		t.Fatalf("tabs=%v notice=%q", got, notice)
+	}
+	got, notice = loadResumeTabs(store, "fedcba9876543210")
+	if got != nil || notice != "no saved page for -resume fedcba9876543210" {
+		t.Fatalf("missing tabs=%v notice=%q", got, notice)
 	}
 }
