@@ -195,6 +195,17 @@ func (g *generator) add(b *box) {
 func (g *generator) index(n *dom.Node, b *box) {
 	first := g.t.boxes[n]
 	if first == nil || first.gen < g.gen {
+		if first != nil && first.s.float != b.s.float {
+			// A float starts a formatting context. Descendant margin sets
+			// computed under the old context cannot be reused.
+			stack := []*box{first}
+			for len(stack) > 0 {
+				k := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				k.hasTop = false
+				stack = append(stack, k.kids...)
+			}
+		}
 		g.t.boxes[n], b.last = b, b
 		return
 	}
