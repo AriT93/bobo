@@ -10,6 +10,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Keep later history entries visible after unusually long records and bound saved titles
+- Limit text and metadata output from PDF conversion tools
 
 ### Added
 
