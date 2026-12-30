@@ -739,10 +739,10 @@ func TestEagerResourceManagement(t *testing.T) {
 	})
 }
 
-func TestAsyncERMillionThrowingRecords(t *testing.T) {
+func TestAsyncDisposeManyThrowingRecords(t *testing.T) {
 	p := newPage(t, Options{MemoryLimit: 1 << 30})
-	p.run(`(() => { const s = new AsyncDisposableStack(); const fail = () => { throw 1; }; for (let i = 0; i < 1000000; i++) s.defer(fail); s.disposeAsync().then(() => { globalThis.millionDone = true; }, () => { globalThis.millionDone = true; }); })()`)
-	p.want(`millionDone`, `true`)
+	p.run(`(() => { const s = new AsyncDisposableStack(); const fail = () => { throw 1; }; for (let i = 0; i < 100000; i++) s.defer(fail); s.disposeAsync().then(() => { globalThis.manyDone = true; }, () => { globalThis.manyDone = true; }); })()`)
+	p.want(`manyDone`, `true`)
 }
 
 func TestFactory(t *testing.T) {

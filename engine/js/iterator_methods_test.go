@@ -48,5 +48,6 @@ func TestIteratorWindows(t *testing.T) {
 		p.want(`[...`+c.src+`].map(w => w.join(',')).join('|')`, c.want)
 	}
 	// The window counts as memory of the page.
+	p = newPage(t, Options{MemoryLimit: 8 << 20})
 	p.want(`(() => { try { (function*(){ while (true) yield null; })().windows(4294967295).next() } catch (e) { return e.message } })()`, `out of memory`)
 }
