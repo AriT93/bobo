@@ -26,7 +26,7 @@ func (t *tab) WaitChange(ctx context.Context, textAfter time.Time) (engine.Chang
 	address := a.url
 	t.host.mu.Unlock()
 	var base string
-	_ = a.value(ctx, pagejs.RouteAndText, &base)
+	_ = a.waitProbe(ctx, &base)
 	for {
 		t.host.mu.Lock()
 		switched := a != t.active() || a.closed
@@ -46,7 +46,7 @@ func (t *tab) WaitChange(ctx context.Context, textAfter time.Time) (engine.Chang
 		}
 		if !loading {
 			var current string
-			if err := a.value(ctx, pagejs.RouteAndText, &current); err == nil {
+			if err := a.waitProbe(ctx, &current); err == nil {
 				if base == "" {
 					base = current
 				}
@@ -75,4 +75,10 @@ func (t *tab) WaitChange(ctx context.Context, textAfter time.Time) (engine.Chang
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
+}
+
+func (t *tab) waitProbe(ctx context.Context, result *string) error {
+	probe, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	return t.value(probe, pagejs.RouteAndText, result)
 }

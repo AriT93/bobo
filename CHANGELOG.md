@@ -73,6 +73,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Reuse the live form control list for form length, index and name lookups (#230)
 - Evaluate CSS math in image `sizes` and skip invalid or negative lengths (#230)
 - Omit unnamed custom form controls' string and file values from form data (#230)
+||||||| 6a7ee91
+- Bound Chrome popup snapshot waits and Firefox live text probes on unresponsive pages (#230)
 - Keep the contents of `<template>` inactive in the bobo engine: images in them no longer load and their handlers no longer run (#230)
 - Send one request when the click handler of a submit button submits the form too (#230)
 - Send the page address, the chosen `referrer` and the referrer policy with every request of a script, worker, or blank frame. A redirect never makes bobo send more of it (#230)
