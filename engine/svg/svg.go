@@ -6,7 +6,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/paint"
@@ -49,7 +48,7 @@ func normalizedLimits(value Limits) Limits {
 // Shapes walks an SVG element, interpreting geometry attributes only.
 func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 	if root == nil || root.Type != dom.ElementNode {
-		return nil, ErrInvalid
+		return nil, nil
 	}
 	lim = normalizedLimits(lim)
 	var out []Shape
@@ -63,32 +62,34 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 			return nil
 		}
 		name := node.LocalName()
-		if name != "svg" && name != "g" && name != "rect" && name != "circle" && name != "ellipse" && name != "line" && name != "polyline" && name != "polygon" && name != "path" {
+		if name != "svg" && name != "g" && name != "a" && name != "switch" && name != "rect" && name != "circle" && name != "ellipse" && name != "line" && name != "polyline" && name != "polygon" && name != "path" {
 			return nil
 		}
 		transform := parentTransform
 		if transformText, ok := node.GetAttribute("transform"); ok {
 			localTransform, err := ParseTransform(transformText)
-			if err != nil {
-				return err
+			if err == nil {
+				transform = Mul(transform, localTransform)
 			}
-			transform = Mul(transform, localTransform)
 		}
 		if name == "svg" {
 			transform, viewport = svgViewport(node, transform, viewport)
 		}
-		if name != "svg" && name != "g" {
+		if name != "svg" && name != "g" && name != "a" && name != "switch" {
 			path, err := geometry(node, viewport, lim.MaxPoints-points)
 			if err != nil {
-				return err
+				if errors.Is(err, ErrLimit) || errors.Is(err, paint.ErrLimit) {
+					return ErrLimit
+				}
+				path = nil
 			}
 			if path != nil {
-				points += geometryCost(node)
+				points += path.PointCount()
 				if points > lim.MaxPoints {
 					return ErrLimit
 				}
 				rule := paint.NonZero
-				if fillRule, ok := node.GetAttribute("fill-rule"); ok && strings.TrimSpace(fillRule) == "evenodd" {
+				if fillRule, ok := node.GetAttribute("fill-rule"); ok && trimSVGSpace(fillRule) == "evenodd" {
 					rule = paint.EvenOdd
 				}
 				out = append(out, Shape{path, transform, rule})
@@ -96,6 +97,15 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 					return ErrLimit
 				}
 			}
+		}
+		if name == "switch" {
+			for child := node.FirstChild; child != nil; child = child.NextSibling {
+				if child.Type != dom.ElementNode || switchChildFails(child) {
+					continue
+				}
+				return walk(child, transform, depth+1, viewport)
+			}
+			return nil
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			if child.Type == dom.ElementNode {
@@ -111,62 +121,52 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 	}
 	return out, nil
 }
-func geometryCost(node *dom.Node) int {
-	switch node.LocalName() {
-	case "rect":
-		return 8
-	case "circle", "ellipse":
-		return 9
-	case "line":
-		return 2
-	case "polyline", "polygon":
-		return len(numbers(attribute(node, "points"))) / 2
-	case "path":
-		return len(attribute(node, "d")) / 2
-	}
-	return 0
+
+// switchChildFails treats each unsupported nonempty requirement as a failure.
+func switchChildFails(node *dom.Node) bool {
+	return trimSVGSpace(attribute(node, "requiredExtensions")) != "" || trimSVGSpace(attribute(node, "systemLanguage")) != ""
 }
 
 func attribute(node *dom.Node, name string) string {
 	value, _ := node.GetAttribute(name)
 	return value
 }
-func length(s string, base float64) (float64, error) {
-	s = strings.TrimSpace(s)
-	if s == "" {
+func length(text string, base float64) (float64, error) {
+	text = trimSVGSpace(text)
+	if text == "" {
 		return 0, nil
 	}
 	unit := ""
-	for _, u := range []string{"px", "pt", "pc", "mm", "cm", "in", "em", "ex", "%"} {
-		if strings.HasSuffix(s, u) {
-			unit = u
-			s = strings.TrimSpace(strings.TrimSuffix(s, u))
+	for _, candidate := range []string{"px", "pt", "pc", "mm", "cm", "in", "em", "ex", "%"} {
+		if strings.HasSuffix(text, candidate) {
+			unit = candidate
+			text = trimSVGSpace(strings.TrimSuffix(text, candidate))
 			break
 		}
 	}
-	x, e := strconv.ParseFloat(s, 64)
-	if e != nil || math.IsNaN(x) || math.IsInf(x, 0) {
+	value, err := strconv.ParseFloat(text, 64)
+	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
 		return 0, ErrInvalid
 	}
 	switch unit {
 	case "%":
-		x = x * base / 100
+		value = value * base / 100
 	case "in":
-		x *= 96
+		value *= 96
 	case "cm":
-		x *= 96 / 2.54
+		value *= 96 / 2.54
 	case "mm":
-		x *= 96 / 25.4
+		value *= 96 / 25.4
 	case "pt":
-		x *= 4.0 / 3
+		value *= 4.0 / 3
 	case "pc":
-		x *= 16
+		value *= 16
 	case "em":
-		x *= 16
+		value *= 16
 	case "ex":
-		x *= 8
+		value *= 8
 	}
-	return x, nil
+	return value, nil
 }
 func getLength(node *dom.Node, name string, basis float64) (float64, error) {
 	return length(attribute(node, name), basis)
@@ -186,26 +186,26 @@ func svgViewport(node *dom.Node, transform paint.Affine, viewport Viewport) (pai
 	}
 	transform = Mul(transform, paint.Affine{A: 1, D: 1, E: x, F: y})
 	if viewBox := attribute(node, "viewBox"); viewBox != "" {
-		values := numbers(viewBox)
-		if len(values) == 4 && values[2] > 0 && values[3] > 0 {
+		values, valid := strictNumbers(viewBox)
+		if valid && len(values) == 4 && values[2] > 0 && values[3] > 0 {
 			scaleX, scaleY := w/values[2], h/values[3]
-			preserve := strings.TrimSpace(attribute(node, "preserveAspectRatio"))
-			if !strings.Contains(preserve, "none") {
+			alignment, meetOrSlice := preserveAspectRatio(attribute(node, "preserveAspectRatio"))
+			if alignment != "none" {
 				// SVG's default meet behavior centers unused viewport space.
 				scale := math.Min(scaleX, scaleY)
-				if strings.Contains(preserve, "slice") {
+				if meetOrSlice == "slice" {
 					scale = math.Max(scaleX, scaleY)
 				}
 				scaleX, scaleY = scale, scale
 				deltaX, deltaY := w-values[2]*scale, h-values[3]*scale
-				if strings.Contains(preserve, "xMin") {
+				if strings.HasPrefix(alignment, "xMin") {
 					deltaX = 0
-				} else if strings.Contains(preserve, "xMid") {
+				} else if strings.HasPrefix(alignment, "xMid") {
 					deltaX /= 2
 				}
-				if strings.Contains(preserve, "YMin") {
+				if strings.HasSuffix(alignment, "YMin") {
 					deltaY = 0
-				} else if strings.Contains(preserve, "YMid") {
+				} else if strings.HasSuffix(alignment, "YMid") {
 					deltaY /= 2
 				}
 				transform = Mul(transform, paint.Affine{A: scaleX, D: scaleY, E: deltaX - values[0]*scaleX, F: deltaY - values[1]*scaleY})
@@ -216,6 +216,31 @@ func svgViewport(node *dom.Node, transform paint.Affine, viewport Viewport) (pai
 		}
 	}
 	return transform, Viewport{w, h}
+}
+
+// preserveAspectRatio validates the two SVG words and applies the spec default
+// whenever alignment or meet/slice is missing or unknown.
+func preserveAspectRatio(value string) (string, string) {
+	words := strings.FieldsFunc(value, func(char rune) bool {
+		return char < 128 && isSVGSpace(byte(char))
+	})
+	if len(words) > 0 && words[0] == "defer" {
+		words = words[1:]
+	}
+	alignment := "xMidYMid"
+	if len(words) > 0 {
+		switch words[0] {
+		case "none", "xMinYMin", "xMidYMin", "xMaxYMin", "xMinYMid", "xMidYMid", "xMaxYMid", "xMinYMax", "xMidYMax", "xMaxYMax":
+			alignment = words[0]
+		default:
+			return alignment, "meet"
+		}
+	}
+	meetOrSlice := "meet"
+	if len(words) > 1 && (words[1] == "meet" || words[1] == "slice") {
+		meetOrSlice = words[1]
+	}
+	return alignment, meetOrSlice
 }
 
 // geometry creates the paint path for one supported SVG shape element.
@@ -232,16 +257,23 @@ func geometry(node *dom.Node, viewport Viewport, maxPoints int) (*paint.Path, er
 		if width <= 0 || height <= 0 {
 			return nil, nil
 		}
-		radiusX, _ := getLength(node, "rx", viewport.Width)
-		radiusY, _ := getLength(node, "ry", viewport.Height)
-		if attribute(node, "rx") == "" {
+		radiusX, errX := getLength(node, "rx", viewport.Width)
+		radiusY, errY := getLength(node, "ry", viewport.Height)
+		_, hasRadiusX := node.GetAttribute("rx")
+		_, hasRadiusY := node.GetAttribute("ry")
+		radiusXValid := hasRadiusX && errX == nil && radiusX >= 0
+		radiusYValid := hasRadiusY && errY == nil && radiusY >= 0
+		if !radiusXValid {
 			radiusX = radiusY
 		}
-		if attribute(node, "ry") == "" {
+		if !radiusYValid {
 			radiusY = radiusX
 		}
-		radiusX = math.Min(math.Abs(radiusX), width/2)
-		radiusY = math.Min(math.Abs(radiusY), height/2)
+		if !radiusXValid && !radiusYValid {
+			radiusX, radiusY = 0, 0
+		}
+		radiusX = math.Min(radiusX, width/2)
+		radiusY = math.Min(radiusY, height/2)
 		if radiusX == 0 || radiusY == 0 {
 			err = path.MoveTo(x, y)
 			if err == nil {
@@ -277,15 +309,18 @@ func geometry(node *dom.Node, viewport Viewport, maxPoints int) (*paint.Path, er
 		}
 		err = ellipse(path, centerX, centerY, radiusX, radiusY)
 	case "line":
+		startX, _ := getLength(node, "x1", viewport.Width)
+		startY, _ := getLength(node, "y1", viewport.Height)
 		endX, _ := getLength(node, "x2", viewport.Width)
 		endY, _ := getLength(node, "y2", viewport.Height)
-		err = path.MoveTo(x, y)
+		err = path.MoveTo(startX, startY)
 		if err == nil {
 			err = path.LineTo(endX, endY)
 		}
 	case "polyline", "polygon":
 		coordinates := numbers(attribute(node, "points"))
-		if len(coordinates) < 4 || len(coordinates)%2 != 0 {
+		coordinates = coordinates[:len(coordinates)-len(coordinates)%2]
+		if len(coordinates) < 4 {
 			return nil, nil
 		}
 		err = path.MoveTo(coordinates[0], coordinates[1])
@@ -296,7 +331,14 @@ func geometry(node *dom.Node, viewport Viewport, maxPoints int) (*paint.Path, er
 			err = path.Close()
 		}
 	case "path":
-		return parsePath(attribute(node, "d"), maxPoints)
+		parsed, parseErr := parsePath(attribute(node, "d"), maxPoints)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		if parsed.PointCount() == 0 {
+			return nil, nil
+		}
+		return parsed, nil
 	}
 	if err != nil {
 		return nil, err
@@ -359,7 +401,14 @@ func roundedRect(path *paint.Path, x, y, width, height, radiusX, radiusY float64
 // Mul composes transforms: Mul(a,b) applies b, then a.
 // Each product is rounded before summing to keep results stable across CPUs.
 func Mul(a, b paint.Affine) paint.Affine {
-	return paint.Affine{A: float64(a.A*b.A) + float64(a.C*b.B), B: float64(a.B*b.A) + float64(a.D*b.B), C: float64(a.A*b.C) + float64(a.C*b.D), D: float64(a.B*b.C) + float64(a.D*b.D), E: float64(a.A*b.E) + float64(a.C*b.F) + a.E, F: float64(a.B*b.E) + float64(a.D*b.F) + a.F}
+	return paint.Affine{
+		A: float64(a.A*b.A) + float64(a.C*b.B),
+		B: float64(a.B*b.A) + float64(a.D*b.B),
+		C: float64(a.A*b.C) + float64(a.C*b.D),
+		D: float64(a.B*b.C) + float64(a.D*b.D),
+		E: float64(a.A*b.E) + float64(a.C*b.F) + a.E,
+		F: float64(a.B*b.E) + float64(a.D*b.F) + a.F,
+	}
 }
 
 // ParseTransform parses the SVG transform list in its written order.
@@ -369,7 +418,7 @@ func ParseTransform(text string) (paint.Affine, error) {
 	}
 	transform := paint.Identity
 	for offset := 0; offset < len(text); {
-		for offset < len(text) && (unicode.IsSpace(rune(text[offset])) || text[offset] == ',') {
+		for offset < len(text) && (isSVGSpace(text[offset]) || text[offset] == ',') {
 			offset++
 		}
 		if offset == len(text) {
@@ -384,7 +433,7 @@ func ParseTransform(text string) (paint.Affine, error) {
 		}
 		name := text[offset:nameEnd]
 		offset = nameEnd
-		for offset < len(text) && unicode.IsSpace(rune(text[offset])) {
+		for offset < len(text) && isSVGSpace(text[offset]) {
 			offset++
 		}
 		if offset >= len(text) || text[offset] != '(' {
@@ -395,7 +444,10 @@ func ParseTransform(text string) (paint.Affine, error) {
 		if closeOffset < 0 {
 			return transform, ErrInvalid
 		}
-		values := numbers(text[offset : offset+closeOffset])
+		values, valid := strictNumbers(text[offset : offset+closeOffset])
+		if !valid {
+			return transform, ErrInvalid
+		}
 		offset += closeOffset + 1
 		var operation paint.Affine
 		switch name {
@@ -469,50 +521,26 @@ func numbers(text string) []float64 {
 		return nil
 	}
 	var out []float64
-	for offset := 0; offset < len(text); {
-		for offset < len(text) && (unicode.IsSpace(rune(text[offset])) || text[offset] == ',') {
-			offset++
+	for _, token := range tokenizePath(text) {
+		if token.isCmd {
+			return out
 		}
-		if offset == len(text) {
-			break
-		}
-		start := offset
-		if text[offset] == '+' || text[offset] == '-' {
-			offset++
-		}
-		hasDigits := false
-		for offset < len(text) && isDigit(text[offset]) {
-			offset++
-			hasDigits = true
-		}
-		if offset < len(text) && text[offset] == '.' {
-			offset++
-			for offset < len(text) && isDigit(text[offset]) {
-				offset++
-				hasDigits = true
-			}
-		}
-		if !hasDigits {
-			return nil
-		}
-		if offset < len(text) && (text[offset] == 'e' || text[offset] == 'E') {
-			offset++
-			if offset < len(text) && (text[offset] == '+' || text[offset] == '-') {
-				offset++
-			}
-			exponentStart := offset
-			for offset < len(text) && isDigit(text[offset]) {
-				offset++
-			}
-			if exponentStart == offset {
-				return nil
-			}
-		}
-		value, err := strconv.ParseFloat(text[start:offset], 64)
-		if err != nil || math.IsInf(value, 0) || math.IsNaN(value) {
-			return nil
-		}
-		out = append(out, value)
+		out = append(out, token.number)
 	}
 	return out
+}
+
+func strictNumbers(text string) ([]float64, bool) {
+	if len(text) > maxAttributeBytes {
+		return nil, false
+	}
+	tokens := tokenizePath(text)
+	values := make([]float64, 0, len(tokens))
+	for _, token := range tokens {
+		if token.isCmd {
+			return nil, false
+		}
+		values = append(values, token.number)
+	}
+	return values, true
 }

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"math"
 	"strconv"
-	"unicode"
 
 	"github.com/AriT93/bobo/engine/paint"
 )
@@ -22,7 +21,7 @@ func tokenizePath(data string) []pathToken {
 	var tokens []pathToken
 	for offset := 0; offset < len(data); {
 		char := data[offset]
-		if char == ',' || unicode.IsSpace(rune(char)) {
+		if char == ',' || isSVGSpace(char) {
 			offset++
 			continue
 		}
@@ -70,6 +69,24 @@ func tokenizePath(data string) []pathToken {
 		tokens = append(tokens, pathToken{number: value, raw: data[start:offset]})
 	}
 	return tokens
+}
+
+// isSVGSpace recognizes only SVG's space, tab, line feed, carriage return,
+// and form feed separators. Other Unicode spacing characters are not syntax.
+func isSVGSpace(char byte) bool {
+	return char == ' ' || char == '\t' || char == '\n' || char == '\r' || char == '\f'
+}
+
+func trimSVGSpace(text string) string {
+	start := 0
+	for start < len(text) && isSVGSpace(text[start]) {
+		start++
+	}
+	end := len(text)
+	for end > start && isSVGSpace(text[end-1]) {
+		end--
+	}
+	return text[start:end]
 }
 
 func isLetter(char byte) bool {
@@ -187,7 +204,7 @@ func parsePath(data string, maxPoints int) (*paint.Path, error) {
 			if previous != 'C' && previous != 'S' {
 				firstX, firstY = currentX, currentY
 			} else {
-				firstX, firstY = 2*currentX-controlX, 2*currentY-controlY
+				firstX, firstY = float64(2*currentX)-controlX, float64(2*currentY)-controlY
 			}
 			currentX, currentY = values[2], values[3]
 			err = path.CubicTo(firstX, firstY, values[0], values[1], currentX, currentY)
@@ -199,7 +216,7 @@ func parsePath(data string, maxPoints int) (*paint.Path, error) {
 		case 'T':
 			firstX, firstY := currentX, currentY
 			if previous == 'Q' || previous == 'T' {
-				firstX, firstY = 2*currentX-controlX, 2*currentY-controlY
+				firstX, firstY = float64(2*currentX)-controlX, float64(2*currentY)-controlY
 			}
 			currentX, currentY = values[0], values[1]
 			err = path.QuadTo(firstX, firstY, currentX, currentY)
@@ -294,15 +311,21 @@ func arc(path *paint.Path, x1, y1, rx, ry, rotation float64, largeArc, sweep boo
 	phi := math.Mod(rotation, 360) * math.Pi / 180
 	cosPhi, sinPhi := math.Cos(phi), math.Sin(phi)
 	deltaX, deltaY := (x1-x2)/2, (y1-y2)/2
-	xPrime := cosPhi*deltaX + sinPhi*deltaY
-	yPrime := -sinPhi*deltaX + cosPhi*deltaY
-	stretch := xPrime*xPrime/(rx*rx) + yPrime*yPrime/(ry*ry)
+	xPrime := float64(cosPhi*deltaX) + float64(sinPhi*deltaY)
+	yPrime := float64(-sinPhi*deltaX) + float64(cosPhi*deltaY)
+	xPrimeSquared := float64(xPrime * xPrime)
+	yPrimeSquared := float64(yPrime * yPrime)
+	radiusXSquared := float64(rx * rx)
+	radiusYSquared := float64(ry * ry)
+	stretch := xPrimeSquared/radiusXSquared + yPrimeSquared/radiusYSquared
 	if stretch > 1 {
 		scale := math.Sqrt(stretch)
 		rx, ry = rx*scale, ry*scale
+		radiusXSquared = float64(rx * rx)
+		radiusYSquared = float64(ry * ry)
 	}
-	numerator := rx*rx*ry*ry - rx*rx*yPrime*yPrime - ry*ry*xPrime*xPrime
-	denominator := rx*rx*yPrime*yPrime + ry*ry*xPrime*xPrime
+	numerator := radiusXSquared*radiusYSquared - radiusXSquared*yPrimeSquared - radiusYSquared*xPrimeSquared
+	denominator := radiusXSquared*yPrimeSquared + radiusYSquared*xPrimeSquared
 	sign := 1.0
 	if largeArc == sweep {
 		sign = -1
@@ -313,12 +336,12 @@ func arc(path *paint.Path, x1, y1, rx, ry, rotation float64, largeArc, sweep boo
 	}
 	cxPrime := factor * rx * yPrime / ry
 	cyPrime := -factor * ry * xPrime / rx
-	cx := cosPhi*cxPrime - sinPhi*cyPrime + (x1+x2)/2
-	cy := sinPhi*cxPrime + cosPhi*cyPrime + (y1+y2)/2
+	cx := float64(cosPhi*cxPrime) - float64(sinPhi*cyPrime) + (x1+x2)/2
+	cy := float64(sinPhi*cxPrime) + float64(cosPhi*cyPrime) + (y1+y2)/2
 	startX, startY := (xPrime-cxPrime)/rx, (yPrime-cyPrime)/ry
 	endX, endY := (-xPrime-cxPrime)/rx, (-yPrime-cyPrime)/ry
 	start := math.Atan2(startY, startX)
-	delta := math.Atan2(startX*endY-startY*endX, startX*endX+startY*endY)
+	delta := math.Atan2(float64(startX*endY)-float64(startY*endX), float64(startX*endX)+float64(startY*endY))
 	if !sweep && delta > 0 {
 		delta -= 2 * math.Pi
 	}
@@ -332,15 +355,15 @@ func arc(path *paint.Path, x1, y1, rx, ry, rotation float64, largeArc, sweep boo
 		angle2 := angle1 + step
 		curveScale := 4.0 / 3 * math.Tan((angle2-angle1)/4)
 		point := func(angle float64) (float64, float64) {
-			return cx + rx*math.Cos(angle)*cosPhi - ry*math.Sin(angle)*sinPhi,
-				cy + rx*math.Cos(angle)*sinPhi + ry*math.Sin(angle)*cosPhi
+			return cx + float64(rx*math.Cos(angle)*cosPhi) - float64(ry*math.Sin(angle)*sinPhi),
+				cy + float64(rx*math.Cos(angle)*sinPhi) + float64(ry*math.Sin(angle)*cosPhi)
 		}
 		startCurveX, startCurveY := point(angle1)
 		endCurveX, endCurveY := point(angle2)
-		firstX := startCurveX + curveScale*(-rx*math.Sin(angle1)*cosPhi-ry*math.Cos(angle1)*sinPhi)
-		firstY := startCurveY + curveScale*(-rx*math.Sin(angle1)*sinPhi+ry*math.Cos(angle1)*cosPhi)
-		secondX := endCurveX - curveScale*(-rx*math.Sin(angle2)*cosPhi-ry*math.Cos(angle2)*sinPhi)
-		secondY := endCurveY - curveScale*(-rx*math.Sin(angle2)*sinPhi+ry*math.Cos(angle2)*cosPhi)
+		firstX := startCurveX + float64(curveScale*(float64(-rx*math.Sin(angle1)*cosPhi)-float64(ry*math.Cos(angle1)*sinPhi)))
+		firstY := startCurveY + float64(curveScale*(float64(-rx*math.Sin(angle1)*sinPhi)+float64(ry*math.Cos(angle1)*cosPhi)))
+		secondX := endCurveX - float64(curveScale*(float64(-rx*math.Sin(angle2)*cosPhi)-float64(ry*math.Cos(angle2)*sinPhi)))
+		secondY := endCurveY - float64(curveScale*(float64(-rx*math.Sin(angle2)*sinPhi)+float64(ry*math.Cos(angle2)*cosPhi)))
 		if segment == segments-1 {
 			endCurveX, endCurveY = x2, y2
 		}
