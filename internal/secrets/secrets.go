@@ -123,7 +123,7 @@ func (c *Client) run(ctx context.Context, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout())
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	cmd.Env = procenv.WithoutCredentials(os.Environ())
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -230,8 +230,7 @@ func matchItems(listJSON []byte, pageURL string) ([]Item, error) {
 	if err := json.Unmarshal(listJSON, &listed); err != nil {
 		return nil, errors.New("op item list: unexpected output")
 	}
-	host := hostOf(pageURL)
-	if host == "" {
+	if hostOf(pageURL) == "" {
 		return nil, nil
 	}
 	var items []Item
@@ -239,7 +238,7 @@ func matchItems(listJSON []byte, pageURL string) ([]Item, error) {
 		it := Item{ID: li.ID, Title: li.Title, Username: li.Info, Vault: li.Vault.Name, Rank: -1}
 		for _, u := range li.URLs {
 			it.URLs = append(it.URLs, u.Href)
-			if r := matchRank(host, hostOf(u.Href)); r >= 0 && (it.Rank < 0 || r < it.Rank) {
+			if r := matchURL(pageURL, u.Href); r >= 0 && (it.Rank < 0 || r < it.Rank) {
 				it.Rank = r
 			}
 		}
@@ -271,6 +270,51 @@ func hostOf(raw string) string {
 		return ""
 	}
 	return strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+}
+
+// matchURL ranks an item URL for a page like matchRank, but gives 0, which
+// allows filling without a question, only to the same service: the same port,
+// and never http for an item saved with https.
+func matchURL(page, item string) int {
+	rank := matchRank(hostOf(page), hostOf(item))
+	if rank == 0 && !sameService(page, item) {
+		return 1
+	}
+	return rank
+}
+
+func sameService(page, item string) bool {
+	p, err := url.Parse(strings.TrimSpace(page))
+	if err != nil {
+		return false
+	}
+	item = strings.TrimSpace(item)
+	bare := !strings.Contains(item, "://")
+	if bare {
+		item = "https://" + item
+	}
+	i, err := url.Parse(item)
+	if err != nil {
+		return false
+	}
+	port := func(u *url.URL) string {
+		switch {
+		case u.Port() != "":
+			return u.Port()
+		case strings.EqualFold(u.Scheme, "http"):
+			return "80"
+		}
+		return "443"
+	}
+	pageTLS, itemTLS := strings.EqualFold(p.Scheme, "https"), strings.EqualFold(i.Scheme, "https")
+	switch {
+	case bare && i.Port() != "": // host:port names a service, not a scheme
+		return port(p) == i.Port()
+	case pageTLS == itemTLS:
+		return port(p) == port(i)
+	}
+	// A site saved with http that has moved to https.
+	return pageTLS && port(p) == "443" && port(i) == "80"
 }
 
 // matchRank compares a page host with an item host: 0 exact, 1 same

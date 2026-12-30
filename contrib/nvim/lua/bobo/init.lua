@@ -99,6 +99,6 @@ function M.term(url)
   local cmd={M.config.executable,"-images","off"}; if url and url~="" then cmd[#cmd+1]="--"; cmd[#cmd+1]=url end
   vim.cmd("botright split"); vim.fn.termopen(cmd)
 end
-function M.open_external() local u=buffer.current_url(); local s=M.current(); vim.ui.open(u or (s and s.final_url)) end
+function M.open_external() local u=buffer.current_url(); local s=M.current(); buffer.open_external(u or (s and s.final_url)) end
 
 return M

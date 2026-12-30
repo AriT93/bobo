@@ -45,7 +45,7 @@ func checkProfileInUse(dir string) (*ProfileInUseError, error) {
 	}
 	command := ""
 	cmd := exec.Command("ps", "-o", "comm=", "-p", strconv.Itoa(pid))
-	cmd.Env = procenv.WithoutNotionToken(cmd.Environ())
+	cmd.Env = procenv.WithoutCredentials(cmd.Environ())
 	if out, e := cmd.Output(); e == nil {
 		command = filepath.Base(strings.TrimSpace(string(out)))
 	}

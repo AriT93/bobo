@@ -14,7 +14,7 @@ const TokenCommandTimeout = 20 * time.Second
 // CommandOutput runs an argv directly, with no credential in the environment.
 func CommandOutput(ctx context.Context, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = WithoutNotionToken(cmd.Environ())
+	cmd.Env = WithoutCredentials(cmd.Environ())
 	return cmd.Output()
 }
 

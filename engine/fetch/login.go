@@ -24,7 +24,7 @@ func loginCookie(c ipc.LoginCookie, now time.Time) (*url.URL, StoredCookie, bool
 		return nil, empty, false
 	}
 	if !c.HostOnly {
-		if suffix, _ := publicsuffix.PublicSuffix(c.Domain); suffix == c.Domain {
+		if publicSuffix(c.Domain) {
 			return nil, empty, false
 		}
 		pair.Domain = c.Domain

@@ -273,7 +273,10 @@ MODE is nil for a new page (pushes history), `back', `forward' or
   (interactive)
   (let ((url (or (bobo--link-at-point) bobo--final-url bobo--url)))
     (unless url (user-error "No URL"))
-    (browse-url-default-browser url)))
+    ;; A page chooses its links; one may name a local file or start an app.
+    (when (or (string-match-p "\\`\\(?:https?\\|mailto\\):" url)
+              (y-or-n-p (format "Open %s outside Emacs? " url)))
+      (browse-url-default-browser url))))
 
 ;;;###autoload
 (defun bobo-later (url)

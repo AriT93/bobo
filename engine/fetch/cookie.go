@@ -80,6 +80,14 @@ func domainMatch(host, domain string) bool {
 	return host == domain || (net.ParseIP(host) == nil && strings.HasSuffix(host, "."+domain))
 }
 
+// publicSuffix reports whether domain is a registry such as co.uk, also when it
+// is written with the dot of an absolute name.
+func publicSuffix(domain string) bool {
+	domain = strings.TrimSuffix(domain, ".")
+	suffix, _ := publicsuffix.PublicSuffix(domain)
+	return suffix == domain
+}
+
 func pathMatch(path, scope string) bool {
 	return path == scope || strings.HasPrefix(path, scope) && (strings.HasSuffix(scope, "/") || path[len(scope)] == '/')
 }
@@ -119,7 +127,7 @@ func validateCookie(u *url.URL, c *http.Cookie, ctx CookieContext, script bool, 
 		if !domainMatch(host, domain) {
 			return item, false
 		}
-		if suffix, _ := publicsuffix.PublicSuffix(domain); suffix == domain {
+		if publicSuffix(domain) {
 			if host != domain {
 				return item, false
 			}
@@ -214,8 +222,8 @@ func (j *Jar) insert(u *url.URL, item StoredCookie, script bool, now time.Time) 
 
 func (j *Jar) evict(item StoredCookie) {
 	domain := item.Cookie.Domain
-	if d, err := publicsuffix.EffectiveTLDPlusOne(domain); err == nil {
-		domain = d
+	if d, err := publicsuffix.EffectiveTLDPlusOne(strings.TrimSuffix(domain, ".")); err == nil {
+		domain = d + domain[len(strings.TrimSuffix(domain, ".")):]
 	}
 	count, oldest := 0, -1
 	for i, c := range j.cookies {

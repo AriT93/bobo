@@ -125,7 +125,7 @@ func (c *Client) httpFetch(ctx context.Context, r *Request) (*Response, error) {
 			if _, no := directives(res.Header)["no-store"]; no {
 				cache.invalidate(cacheKey(r))
 			}
-			cache.record(r, h, res)
+			cache.record(r, h, res, &c.buffered)
 		}
 		return res, nil
 	}

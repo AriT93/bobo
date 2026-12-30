@@ -1,6 +1,7 @@
 package broker
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -27,4 +28,26 @@ func TestIndexedDBPages(t *testing.T) {
  r.onerror=()=>reject(r.error)
  })`, "42")
 	want(t, open(t, b, "about:blank"), `try{indexedDB.open("test")}catch(e){e.name}`, "SecurityError")
+}
+
+// A connection keeps a database in memory. The frames of one page may not take
+// every place there is.
+func TestIndexedDBPlacesAreShared(t *testing.T) {
+	var pool databasePool
+	if err := pool.init(""); err != nil {
+		t.Fatal(err)
+	}
+	const greedy = "https://greedy.test"
+	got := 0
+	for i := range 2 * maxDBOrigins {
+		if pool.acquire(fmt.Sprintf("https://s%d.greedy.test", i), greedy) != nil {
+			got++ // and stays busy
+		}
+	}
+	if got != maxDBSiteOrigins {
+		t.Errorf("one page got %d places, want %d", got, maxDBSiteOrigins)
+	}
+	if pool.acquire("https://mail.test", "https://mail.test") == nil {
+		t.Error("no place for another site")
+	}
 }

@@ -26,7 +26,7 @@ type Runner func(ctx context.Context, argv []string) error
 func ExecRunner(ctx context.Context, argv []string) error {
 	var stderr strings.Builder
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	cmd.Env = procenv.WithoutCredentials(os.Environ())
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		if msg := strings.TrimSpace(firstLine(stderr.String())); msg != "" {

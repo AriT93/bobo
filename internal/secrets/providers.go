@@ -38,7 +38,7 @@ func runProvider(ctx context.Context, bin string, timeout time.Duration, args ..
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	cmd.Env = procenv.WithoutCredentials(os.Environ())
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -115,7 +115,7 @@ func (b *bitwarden) Find(ctx context.Context, lookup Lookup) ([]Item, error) {
 				continue
 			}
 			it.URLs = append(it.URLs, ref.URI)
-			if r := matchRank(hostOf(lookup.URL), hostOf(ref.URI)); r >= 0 && (it.Rank < 0 || r < it.Rank) {
+			if r := matchURL(lookup.URL, ref.URI); r >= 0 && (it.Rank < 0 || r < it.Rank) {
 				it.Rank = r
 			}
 		}
@@ -253,7 +253,7 @@ func (p *passProvider) Find(ctx context.Context, lookup Lookup) ([]Item, error) 
 		}
 		rank := -1
 		for _, ref := range e.urls {
-			if r := matchRank(hostOf(lookup.URL), hostOf(ref)); r >= 0 && (rank < 0 || r < rank) {
+			if r := matchURL(lookup.URL, ref); r >= 0 && (rank < 0 || r < rank) {
 				rank = r
 			}
 		}

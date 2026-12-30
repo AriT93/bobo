@@ -145,7 +145,7 @@ func findTool(name string) (string, error) {
 func run(ctx context.Context, path string, limit int64, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
-	cmd.Env = procenv.WithoutNotionToken(cmd.Env)
+	cmd.Env = procenv.WithoutCredentials(cmd.Env)
 	cmd.WaitDelay = time.Second
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

@@ -288,29 +288,45 @@ func newEntry(r *Request, h http.Header, res *Response) *entry {
 
 type recording struct {
 	io.ReadCloser
-	cache *Cache
-	entry *entry
+	cache  *Cache
+	entry  *entry
+	budget *budget
+	site   string
+	held   int64
+}
+
+// stop ends the recording. What the cache took is no longer counted here.
+func (b *recording) stop() {
+	b.entry = nil
+	b.budget.give(b.site, b.held)
+	b.held = 0
+}
+
+func (b *recording) Close() error {
+	b.stop()
+	return b.ReadCloser.Close()
 }
 
 func (b *recording) Read(p []byte) (int, error) {
 	n, err := b.ReadCloser.Read(p)
 	if b.entry != nil {
-		if int64(len(b.entry.Data))+int64(n) > b.cache.limit {
-			b.entry = nil
+		if int64(len(b.entry.Data))+int64(n) > b.cache.limit || !b.budget.take(b.site, int64(n)) {
+			b.stop()
 		} else {
+			b.held += int64(n)
 			b.entry.Data = append(b.entry.Data, p[:n]...)
 			if err == io.EOF {
 				b.cache.put(b.entry)
 			}
 			if err != nil {
-				b.entry = nil
+				b.stop()
 			}
 		}
 	}
 	return n, err
 }
 
-func (c *Cache) record(r *Request, h http.Header, res *Response) {
+func (c *Cache) record(r *Request, h http.Header, res *Response, b *budget) {
 	if !res.peer.IsValid() || !cacheable(res.Status, res.Header) {
 		return
 	}
@@ -319,7 +335,7 @@ func (c *Cache) record(r *Request, h http.Header, res *Response) {
 		c.put(e)
 		return
 	}
-	res.Body = &recording{ReadCloser: res.Body, cache: c, entry: e}
+	res.Body = &recording{ReadCloser: res.Body, cache: c, entry: e, budget: b, site: r.TopLevelSite}
 }
 
 func (c *Cache) validated(r *Request, h http.Header, old *entry, res *Response) *Response {

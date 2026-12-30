@@ -29,7 +29,17 @@ func EscapeOrgBlock(s string) string {
 // OrgQuote wraps text in a quote block followed by a link to the source.
 // Visual-mode Y and the inbox use it, so both give the same quote.
 func OrgQuote(text, url, title string) string {
-	return "#+begin_quote\n" + EscapeOrgBlock(text) + "\n#+end_quote\n[[" + url + "][" + title + "]]"
+	return "#+begin_quote\n" + EscapeOrgBlock(text) + "\n#+end_quote\n" + orgLink(url, title)
+}
+
+// orgLink keeps a page from ending the link, or its line, in its title or URL.
+func orgLink(url, title string) string {
+	url = strings.NewReplacer("[", "%5B", "]", "%5D", " ", "%20").Replace(strings.Join(strings.Fields(url), " "))
+	title = strings.NewReplacer("[", "{", "]", "}").Replace(strings.Join(strings.Fields(title), " "))
+	if title == "" {
+		return "[[" + url + "]]"
+	}
+	return "[[" + url + "][" + title + "]]"
 }
 
 // InboxEntry renders one inbox entry: a heading named after the page, a

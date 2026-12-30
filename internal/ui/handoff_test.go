@@ -1,11 +1,18 @@
 package ui
 
 import (
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/AriT93/bobo/internal/feeds"
 	"github.com/AriT93/bobo/internal/reader"
+	"github.com/AriT93/bobo/internal/render"
 )
 
 func handoffModel(t *testing.T, target string) Model {
@@ -104,5 +111,55 @@ func TestOpenerRejectsInvalidOperands(t *testing.T) {
 				t.Fatalf("target accepted: %q cmd=%v", target, cmd != nil)
 			}
 		})
+	}
+}
+
+// Every way to open a link must ask, not only Enter.
+func TestBackgroundTabAsksForHandoffTargets(t *testing.T) {
+	const target = "file:///tmp/readme.md"
+	for name, open := range map[string]func(Model) (tea.Model, tea.Cmd){
+		"selected": Model.cmdBackgroundTab,
+		"follow": func(m Model) (tea.Model, tea.Cmd) {
+			m, _ = press(m, "f")
+			return m.cmdFollowBackground()
+		},
+	} {
+		for _, answer := range []string{"y", "n"} {
+			t.Run(name+" "+answer, func(t *testing.T) {
+				next, cmd := open(handoffModel(t, target))
+				m := next.(Model)
+				if m.inputKind != inputConfirm || !strings.Contains(m.input.Prompt, target) || len(m.tabs) > 1 {
+					t.Fatalf("did not ask: prompt=%q tabs=%d cmd=%v", m.input.Prompt, len(m.tabs), cmd != nil)
+				}
+				m, _ = press(m, answer)
+				if want := map[string]int{"y": 2, "n": 1}[answer]; max(len(m.tabs), 1) != want {
+					t.Fatalf("tabs=%d, want %d", len(m.tabs), want)
+				}
+			})
+		}
+	}
+}
+
+func TestFeedEntriesAskForHandoffTargets(t *testing.T) {
+	for _, target := range []string{"file:///etc/passwd", "FILE:/etc/passwd", "git:diff?repo=/tmp/x", "man:x"} {
+		path := filepath.Join(t.TempDir(), "feeds.json")
+		if err := feeds.Save(path, feeds.State{Feeds: []feeds.Feed{{Title: "News", URL: "https://feed.test", Entries: []feeds.Entry{{ID: "1", Title: "Article", URL: target, Date: time.Now()}}}}}); err != nil {
+			t.Fatal(err)
+		}
+		for _, page := range []string{"feeds:", "home:"} {
+			m := New(Config{FeedPath: path, Loader: &fakeBrowser{}, Mode: reader.Page})
+			if page == "home:" {
+				m.renderHome(false, 0)
+			} else {
+				m.openFeeds("")
+			}
+			i := slices.IndexFunc(m.cur.res.Links, func(l render.Link) bool { return isHandoffURL(l.URL) && !strings.HasPrefix(l.URL, "feeds:") })
+			if i < 0 {
+				continue // the page does not link it at all
+			}
+			if m.openLink(m.cur.res.Links[i]); m.inputKind != inputConfirm {
+				t.Errorf("%s opened %s without asking", page, target)
+			}
+		}
 	}
 }

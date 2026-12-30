@@ -206,3 +206,33 @@ func TestStorageDiskLimit(t *testing.T) {
 		t.Error("deleted the wrong files")
 	}
 }
+
+// A site can have any number of origins. Filling the profile with them must
+// cost that site its files, not the others theirs.
+func TestStorageDiskIsShared(t *testing.T) {
+	old := maxFiles
+	maxFiles = 16
+	defer func() { maxFiles = old }()
+	s := testStore(t, t.TempDir())
+	defer s.close()
+	write := func(origin string) {
+		p := visit(s, origin)
+		set(t, s, p, "x")
+		s.unregister(p)
+		s.save()
+		s.save()
+	}
+	write("https://bank.test")
+	write("https://www.mail.test")
+	for i := range 40 {
+		write(fmt.Sprintf("https://s%d.greedy.test", i))
+	}
+	if len(s.files) > maxFiles {
+		t.Error(len(s.files), "files")
+	}
+	for _, origin := range []string{"https://bank.test", "https://www.mail.test", "https://s39.greedy.test"} {
+		if get(t, s, origin) != "x" {
+			t.Error("lost", origin)
+		}
+	}
+}

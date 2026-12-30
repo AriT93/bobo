@@ -496,7 +496,7 @@ func (m Model) cmdReopenTab() (tea.Model, tea.Cmd) {
 
 func (m Model) cmdBackgroundTab() (tea.Model, tea.Cmd) {
 	if m.cur != nil && m.cur.res != nil && m.selected > 0 && m.selected <= len(m.cur.res.Links) {
-		return m, m.newBackgroundTab(m.cur.res.Links[m.selected-1].URL)
+		return m, m.openInBackground(m.cur.res.Links[m.selected-1].URL)
 	}
 	return m, nil
 }

@@ -31,7 +31,7 @@ func installManPage(manRoot string, getenv func(string) string) (string, error) 
 		return "", err
 	}
 	cmd := exec.CommandContext(context.Background(), "manpath")
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	cmd.Env = procenv.WithoutCredentials(os.Environ())
 	if out, e := cmd.Output(); e == nil && !manPathHas(out, manRoot) {
 		fmt.Fprintf(os.Stderr, "bobo: %s may not be on manpath; add %s to MANPATH\n", manRoot, manRoot)
 	}
@@ -52,7 +52,7 @@ func installInfoPage(infoDir string, getenv func(string) string) (string, error)
 	}
 	if tool, err := exec.LookPath("install-info"); err == nil {
 		cmd := exec.CommandContext(context.Background(), tool, "--info-dir="+infoDir, path)
-		cmd.Env = procenv.WithoutNotionToken(os.Environ())
+		cmd.Env = procenv.WithoutCredentials(os.Environ())
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return "", fmt.Errorf("install-info: %w: %s", err, strings.TrimSpace(string(out)))
 		}

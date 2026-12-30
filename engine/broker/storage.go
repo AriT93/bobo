@@ -2,21 +2,23 @@ package broker
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
 	"time"
 
+	"github.com/AriT93/bobo/engine/fetch"
 	"github.com/AriT93/bobo/engine/ipc"
 	"github.com/AriT93/bobo/engine/storage"
+	"github.com/AriT93/bobo/engine/url"
 	"github.com/AriT93/bobo/internal/privatedir"
 	"github.com/AriT93/bobo/internal/safefile"
 )
@@ -68,6 +70,40 @@ type store struct {
 type fileInfo struct {
 	size int64
 	used time.Time
+	site string // "" until this process used the file
+}
+
+// siteOf returns the registrable domain of an origin.
+func siteOf(origin string) string {
+	u, err := url.Parse(origin, nil)
+	if err != nil {
+		return origin
+	}
+	return fetch.Site(u)
+}
+
+// evictable picks the file to delete when a profile is full. A site can have any
+// number of origins, so files of a site that uses more than its share go
+// first; then the least recently used.
+func evictable(files map[string]fileInfo, used map[string]bool) string {
+	size, count := map[string]int64{}, map[string]int{}
+	for _, f := range files {
+		size[f.site] += f.size
+		count[f.site]++
+	}
+	var oldest, greedy string
+	for name, f := range files {
+		if used[name] {
+			continue
+		}
+		if oldest == "" || f.used.Before(files[oldest].used) {
+			oldest = name
+		}
+		if f.site != "" && (size[f.site] > maxDisk/8 || count[f.site] > max(maxFiles/8, 1)) && (greedy == "" || f.used.Before(files[greedy].used)) {
+			greedy = name
+		}
+	}
+	return cmp.Or(greedy, oldest)
 }
 
 // diskArea is the file of an origin, so that a change writes little and damage
@@ -93,7 +129,7 @@ func newStore(profile string) (*store, error) {
 	}
 	for _, f := range files {
 		if info, err := f.Info(); err == nil && info.Mode().IsRegular() && filepath.Ext(f.Name()) == ".json" {
-			s.files[f.Name()] = fileInfo{info.Size(), info.ModTime()}
+			s.files[f.Name()] = fileInfo{size: info.Size(), used: info.ModTime()}
 		}
 	}
 	s.done, s.stopped = make(chan struct{}), make(chan struct{})
@@ -136,7 +172,7 @@ func (s *store) find(id areaID) (*area, error) {
 		s.areas[id] = a
 		now := time.Now()
 		os.Chtimes(path, now, now)
-		s.files[name] = fileInfo{int64(len(data)), now}
+		s.files[name] = fileInfo{int64(len(data)), now, siteOf(id.origin)}
 	}
 	if a != nil {
 		a.used = time.Now()
@@ -247,7 +283,7 @@ func (s *store) save() {
 		if size == 0 {
 			delete(s.files, name)
 		} else {
-			s.files[name] = fileInfo{size, time.Now()}
+			s.files[name] = fileInfo{size, time.Now(), siteOf(id.origin)}
 		}
 		s.mu.Unlock()
 	}
@@ -273,15 +309,17 @@ func (s *store) trim() {
 			used[fileName(id.origin)] = true
 		}
 	}
-	names := slices.SortedFunc(maps.Keys(s.files), func(a, b string) int { return s.files[a].used.Compare(s.files[b].used) })
-	for _, name := range names {
-		if total <= maxDisk && len(s.files) <= maxFiles {
+	for total > maxDisk || len(s.files) > maxFiles {
+		name := evictable(s.files, used)
+		if name == "" {
 			return
 		}
-		if !used[name] && os.Remove(filepath.Join(s.dir, name)) == nil {
-			total -= s.files[name].size
-			delete(s.files, name)
+		if os.Remove(filepath.Join(s.dir, name)) != nil {
+			used[name] = true
+			continue
 		}
+		total -= s.files[name].size
+		delete(s.files, name)
 	}
 }
 

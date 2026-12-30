@@ -396,7 +396,7 @@ func TestLocalAccessPrompt(t *testing.T) {
 		m, fb := ssoModel(t)
 		mm, _ := m.Update(browserEventMsg{engine.Event{Kind: engine.EventLocalAccess, URL: "https://acme.example.com"}})
 		m = mm.(Model)
-		want := "https://acme.example.com wants to reach apps on this computer (Okta FastPass). allow for this session? y/n"
+		want := "https://acme.example.com wants to reach apps on this computer (Okta FastPass) and your local network. allow"
 		if !strings.Contains(m.View().Content, want) {
 			t.Fatalf("prompt:\n%s", m.View().Content)
 		}

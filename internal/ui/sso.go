@@ -413,7 +413,7 @@ func (m *Model) nextPrompt() tea.Cmd {
 	case engine.EventAppLink:
 		return m.startInput(inputConfirm, fmt.Sprintf("open %s link in another app? y/n ", cleanText(engine.Scheme(p.ev.URL), 40)), "")
 	default:
-		return m.startInput(inputConfirm, fmt.Sprintf("%s wants to reach apps on this computer (Okta FastPass). allow for this session? y/n ", cleanText(p.ev.URL, 60)), "")
+		return m.startInput(inputConfirm, fmt.Sprintf("%s wants to reach apps on this computer (Okta FastPass) and your local network. allow for this session? y/n ", cleanText(p.ev.URL, 60)), "")
 	}
 }
 
@@ -433,14 +433,16 @@ func (m Model) updateConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.handoffTarget != "" {
 		target := m.handoffTarget
-		opener := m.handoffOpener
-		m.handoffTarget = ""
-		m.handoffOpener = false
+		how := m.handoffHow
+		m.handoffTarget, m.handoffHow = "", handoffOpen
 		m.inputKind = inputNone
 		m.input.Blur()
 		if msg.String() == "y" {
-			if opener {
+			switch how {
+			case handoffExternal:
 				return m, m.runOpener(target)
+			case handoffBackground:
+				return m, m.newBackgroundTab(target)
 			}
 			return m, m.load(target, false)
 		}

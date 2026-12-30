@@ -54,7 +54,7 @@ func (m *Model) finderProcess() (*exec.Cmd, *strings.Builder) {
 	}
 	argv := m.cfg.OpenFinder
 	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Env = procenv.WithoutNotionToken(cmd.Environ())
+	cmd.Env = procenv.WithoutCredentials(cmd.Environ())
 	var output strings.Builder
 	cmd.Stdin = strings.NewReader(input.String())
 	cmd.Stdout = &output
