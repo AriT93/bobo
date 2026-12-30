@@ -285,6 +285,7 @@ dictionary ElementCreationOptions {
 
 dictionary ImportNodeOptions {
   boolean selfOnly = false;
+  CustomElementRegistry customElementRegistry;
 };
 
 [Exposed=Window] interface DOMImplementation {

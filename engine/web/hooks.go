@@ -17,11 +17,12 @@ import (
 // scripts, custom elements, event handler attributes and clicks.
 func (w *Window) hook(d *dom.Document) {
 	d.Info.Hooks = dom.Hooks{
-		Watch:        w.watch,
-		Connected:    w.connected,
-		Disconnected: w.disconnected,
-		Moved:        w.moved,
-		Attribute:    w.attribute,
+		RegistryDefault: func() (any, bool) { return w.registry, true },
+		Watch:           w.watch,
+		Connected:       w.connected,
+		Disconnected:    w.disconnected,
+		Moved:           w.moved,
+		Attribute:       w.attribute,
 		Children: func(n, child *dom.Node, added bool) func() {
 			if w.page.opt.AllowHeavyResources && n.Is(atom.Picture) {
 				if child.Is(atom.Source) {
@@ -48,6 +49,9 @@ func (w *Window) hook(d *dom.Document) {
 		Created:       w.created,
 		ParserElement: w.parserElement,
 		Adopted: func(n *dom.Node, from *dom.Document) {
+			if n.CustomRegistrySet && n.CustomRegistry == nil {
+				n.CustomRegistry = w.registry
+			}
 			if from == nil || from.Info == nil || from.Info.Host == nil {
 				w.created(n) // by a parser
 				return
@@ -71,6 +75,12 @@ func (w *Window) hook(d *dom.Document) {
 // they must not start loads, run handlers, apply policies, or upgrade elements.
 func (w *Window) hookInert(d *dom.Document) {
 	d.Info.Hooks = dom.Hooks{
+		RegistryDefault: func() (any, bool) {
+			if d.Info.View != nil {
+				return w.registry, true
+			}
+			return nil, false
+		},
 		Watch: func(n *dom.Node) bool {
 			b, ok := n.Wrapper.(based)
 			return ok && b.base().ce != nil && b.base().ce.custom && b.base().ce.def != nil
@@ -109,6 +119,9 @@ func (w *Window) hookInert(d *dom.Document) {
 			}
 		},
 		Adopted: func(n *dom.Node, from *dom.Document) {
+			if d.Info.View != nil && n.CustomRegistrySet && n.CustomRegistry == nil {
+				n.CustomRegistry = w.registry
+			}
 			if from == nil || from.Info == nil || from.Info.Host == nil {
 				return
 			}

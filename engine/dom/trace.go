@@ -25,6 +25,9 @@ func (n *Node) TraceJS(t Trace) {
 	if n.OwnerDocument != nil {
 		t.Keep(n.OwnerDocument)
 	}
+	if n.CustomRegistrySet && n.CustomRegistry != nil {
+		t.Keep(n.CustomRegistry)
+	}
 
 	if n.Content != nil {
 		t.Keep(n.Content.traceRoot())

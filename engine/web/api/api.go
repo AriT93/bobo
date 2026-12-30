@@ -440,7 +440,8 @@ type ElementCreationOptions struct {
 
 // ImportNodeOptions is a dictionary.
 type ImportNodeOptions struct {
-	SelfOnly bool
+	SelfOnly              bool
+	CustomElementRegistry idl.Optional[CustomElementRegistry]
 }
 
 // DOMImplementation is an interface.
@@ -501,6 +502,7 @@ type ShadowRoot interface {
 	Host() Element
 	InnerHTML() string
 	SetInnerHTML(value string) error
+	SetHTMLUnsafe(value string) error
 	CustomElementRegistry() CustomElementRegistry
 	ActiveElement() Element
 	// StyleSheets must return the same object each time.
@@ -549,6 +551,7 @@ type Element interface {
 	CustomElementRegistry() CustomElementRegistry
 	InnerHTML() string
 	SetInnerHTML(value string) error
+	SetHTMLUnsafe(value string) error
 	OuterHTML() string
 	SetOuterHTML(value string) error
 	ScrollTop() float64

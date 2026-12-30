@@ -267,7 +267,6 @@ func (n *node) AttachShadow(i api.ShadowRootInit) (api.ShadowRoot, error) {
 		return nil, ex(err)
 	}
 	s.Clonable, s.Serializable, s.DelegatesFocus = i.Clonable, i.Serializable, i.DelegatesFocus
-	root := n.w.obj(s).(based).base()
 	if i.CustomElementRegistry.Set {
 		var reg *registry
 		if i.CustomElementRegistry.Value != nil {
@@ -277,9 +276,9 @@ func (n *node) AttachShadow(i api.ShadowRootInit) (api.ShadowRoot, error) {
 				return nil, idl.TypeErrorf("customElementRegistry is not a registry for this window")
 			}
 		}
-		root.registry, root.registrySet = reg, true
+		setNodeRegistry(n.w, s, reg)
 	} else {
-		root.registry = n.customRegistry()
+		setNodeRegistry(n.w, s, nodeRegistry(n.w, n.n))
 	}
 	s.ManualSlots = i.SlotAssignment == api.SlotAssignmentModeManual
 	if n.ce != nil && n.ce.def != nil {
@@ -327,10 +326,14 @@ func (n *node) GetHTML(o api.GetHTMLOptions) (string, error) {
 // parseFragment is the fragment parsing algorithm. It stops with an error if
 // the script has to stop, since a page can parse a lot in a loop.
 func (w *Window) parseFragment(context *dom.Node, markup string) (*dom.Node, error) {
+	return w.parseFragmentWithOptions(context, markup, false)
+}
+
+func (w *Window) parseFragmentWithOptions(context *dom.Node, markup string, declarative bool) (*dom.Node, error) {
 	if !context.HTMLDocument() {
 		return w.parseXMLFragment(context, markup)
 	}
-	p, err := html.NewFragmentParser(context, html.Options{Scripting: context.Document() == w.doc.n})
+	p, err := html.NewFragmentParser(context, html.Options{Scripting: context.Document() == w.doc.n, DeclarativeShadowRoots: declarative})
 	if err != nil {
 		return nil, ex(err)
 	}
@@ -376,6 +379,22 @@ func (n *node) SetInnerHTML(s string) error {
 		context = context.Host
 	}
 	f, err := n.w.parseFragment(context, s)
+	if err != nil {
+		return err
+	}
+	to := n.n
+	if to.Content != nil {
+		to = to.Content
+	}
+	return ex(to.ReplaceAll(f))
+}
+
+func (n *node) SetHTMLUnsafe(s string) error {
+	context := n.n
+	if context.Type == dom.ShadowRootNode {
+		context = context.Host
+	}
+	f, err := n.w.parseFragmentWithOptions(context, s, true)
 	if err != nil {
 		return err
 	}
@@ -534,25 +553,7 @@ func (m *attrMap) SupportsName(name string) bool {
 }
 
 func (n *node) CustomElementRegistry() api.CustomElementRegistry {
-	if n.n.Document() != n.w.doc.n {
-		return nil
-	}
-	return n.customRegistry()
-}
-
-func (n *node) customRegistry() *registry {
-	for p := n.n; p != nil; p = p.Parent {
-		if b, ok := p.Wrapper.(based); ok && b.base().registrySet {
-			return b.base().registry
-		}
-		if p.Type == dom.ShadowRootNode {
-			if b, ok := p.Wrapper.(based); ok && b.base().registrySet {
-				return b.base().registry
-			}
-			break
-		}
-	}
-	return n.w.registry
+	return nodeRegistry(n.w, n.n)
 }
 
 // Pointer capture needs a pointer, and there is none.

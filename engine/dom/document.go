@@ -37,6 +37,9 @@ type Info struct {
 // Hooks connect a host to the changes of a document. Nil functions are not
 // called.
 type Hooks struct {
+	// RegistryDefault returns the document's window registry for an inserted
+	// node whose registry is explicitly null. It is only called for those nodes.
+	RegistryDefault func() (any, bool)
 	// Moved gets the watched elements that MoveBefore moved, instead of the next
 	// ones.
 	Moved func([]*Node)

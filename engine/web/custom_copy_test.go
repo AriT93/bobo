@@ -38,11 +38,12 @@ String([e.customElementRegistry === r, s.customElementRegistry === r, s.firstChi
 }
 
 func TestCustomElementRegistryInitialize(t *testing.T) {
-	p := open(t, nil, `<div id=root><x-init></x-init></div>`, options_{}).settle()
+	p := open(t, nil, `<div id=root></div>`, options_{}).settle()
 	defer p.close()
 	if got := p.eval(`
-const r = new CustomElementRegistry(), root = document.querySelector("#root"), x = root.firstChild;
-r.initialize(root); let made = 0;
+const r = new CustomElementRegistry(), root = document.querySelector("#root");
+const s = root.attachShadow({mode:"open", customElementRegistry:null}); s.innerHTML = "<x-init></x-init>";
+const x = s.firstChild; r.initialize(s); let made = 0;
 r.define("x-init", class extends HTMLElement { constructor() { super(); made++ } });
 String([x.customElementRegistry === r, made].join("|"))`); got != "true|1" {
 		t.Fatalf("initialize registry: %s", got)
@@ -59,5 +60,20 @@ const s = document.querySelector("#h").attachShadow({mode:"open", customElementR
 s.innerHTML = "<x-null></x-null>";
 String([e.customElementRegistry === null, s.customElementRegistry === null, s.firstChild.customElementRegistry === null, made].join("|"))`); got != "true|true|true|0" {
 		t.Fatalf("null registry: %s", got)
+	}
+}
+
+func TestScopedRegistryStressGC(t *testing.T) {
+	p := open(t, nil, ``, options_{stress: true}).settle()
+	defer p.close()
+	if got := p.eval(`
+(() => {
+  const registry = new CustomElementRegistry();
+  registry.define("x-kept", class extends HTMLElement { constructor() { super(); this.kept = true; } });
+  globalThis.registryHolder = document.createElement("div", {customElementRegistry: registry});
+})();
+const made = document.createElement("x-kept", {customElementRegistry: registryHolder.customElementRegistry});
+String(made.kept)`); got != "true" {
+		t.Fatalf("scoped registry after GC: %s", got)
 	}
 }
