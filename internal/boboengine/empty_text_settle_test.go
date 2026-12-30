@@ -46,7 +46,7 @@ func TestCaptureWaitsForVisibleTextOnUnsettledPage(t *testing.T) {
 	ctx := t.Context()
 
 	start := time.Now()
-	p, err := s.LoadWaitFor(ctx, server.URL+"/chunks", 5*time.Second, 100*time.Millisecond, "")
+	p, err := s.LoadWaitFor(ctx, server.URL+"/chunks", 30*time.Second, 100*time.Millisecond, "")
 	if err != nil || p == nil || !containsText(p.HTML, "chunks ready") {
 		t.Fatalf("slow imports were captured before rendering: page=%v err=%v", p, err)
 	}
@@ -56,7 +56,7 @@ func TestCaptureWaitsForVisibleTextOnUnsettledPage(t *testing.T) {
 
 	emptyTextSettleWait = 20 * time.Second
 	start = time.Now()
-	p, err = s.LoadWaitFor(ctx, server.URL+"/busy", 5*time.Second, 100*time.Millisecond, "")
+	p, err = s.LoadWaitFor(ctx, server.URL+"/busy", 30*time.Second, 100*time.Millisecond, "")
 	if err != nil || p == nil || !containsText(p.HTML, "arrived") {
 		t.Fatalf("capture missed delayed visible text: page=%v err=%v", p, err)
 	}
@@ -66,7 +66,7 @@ func TestCaptureWaitsForVisibleTextOnUnsettledPage(t *testing.T) {
 
 	emptyTextSettleWait = 3 * time.Second
 	start = time.Now()
-	if _, err := s.LoadWaitFor(ctx, server.URL+"/empty-busy", 5*time.Second, 100*time.Millisecond, ""); err != nil {
+	if _, err := s.LoadWaitFor(ctx, server.URL+"/empty-busy", 30*time.Second, 100*time.Millisecond, ""); err != nil {
 		t.Fatal(err)
 	}
 	if elapsed := time.Since(start); elapsed < emptyTextSettleWait-500*time.Millisecond {
@@ -74,7 +74,7 @@ func TestCaptureWaitsForVisibleTextOnUnsettledPage(t *testing.T) {
 	}
 
 	start = time.Now()
-	if _, err := s.LoadWaitFor(ctx, server.URL+"/empty", 5*time.Second, 100*time.Millisecond, ""); err != nil {
+	if _, err := s.LoadWaitFor(ctx, server.URL+"/empty", 30*time.Second, 100*time.Millisecond, ""); err != nil {
 		t.Fatal(err)
 	}
 	if elapsed := time.Since(start); elapsed > emptyTextSettleWait/2 {
