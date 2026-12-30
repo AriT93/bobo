@@ -123,7 +123,7 @@ func (c *Client) run(ctx context.Context, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout())
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	cmd.Env = procenv.WithoutCredentials(os.Environ())
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

@@ -263,7 +263,7 @@ func execAllocatorOptions(opts Options, extra ...chromedp.ExecAllocatorOption) (
 	}
 
 	allocOpts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	allocOpts = append(allocOpts, chromedp.NoInheritEnv, chromedp.Env(procenv.WithoutNotionToken(os.Environ())...))
+	allocOpts = append(allocOpts, chromedp.NoInheritEnv, chromedp.Env(procenv.WithoutCredentials(os.Environ())...))
 	allocOpts = append(allocOpts,
 		chromedp.UserAgent(ua),
 		chromedp.WindowSize(1280, 2000),

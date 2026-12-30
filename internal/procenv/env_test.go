@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-func TestWithoutNotionToken(t *testing.T) {
+func TestWithoutCredentials(t *testing.T) {
 	t.Setenv("BOBO_NOTION_TOKEN", "must-not-leak")
-	env := WithoutNotionToken(os.Environ())
+	env := WithoutCredentials(os.Environ())
 	for _, v := range env {
 		if strings.HasPrefix(v, "BOBO_NOTION_TOKEN=") {
 			t.Fatal("token retained")
@@ -34,5 +34,12 @@ func TestTakeNotionTokenRemovesItFromInheritedEnvironment(t *testing.T) {
 	}
 	if _, ok := os.LookupEnv("BOBO_NOTION_TOKEN"); ok {
 		t.Fatal("token still present in the process environment")
+	}
+}
+
+func TestChildrenDoNotSeeLogins(t *testing.T) {
+	got := WithoutCredentials([]string{"A=1", "BOBO_AUTH_USER=u", "BOBO_AUTH_PASS=p", "BOBO_AUTH_ORIGINS=o", "BOBO_NOTION_TOKEN=t"})
+	if len(got) != 2 || got[0] != "A=1" || got[1] != "BOBO_AUTH_ORIGINS=o" {
+		t.Error(got)
 	}
 }

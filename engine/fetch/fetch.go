@@ -145,7 +145,7 @@ type Config struct {
 	// AuthAttempts is how often Authenticate is asked per hop while the
 	// server keeps answering 401. Zero means once.
 	AuthAttempts int
-	// MaxBody bounds decoded bytes. Integrity checks buffer up to this limit.
+	// MaxBody bounds decoded bytes. Bodies held in memory have lower limits.
 	MaxBody       int64
 	HeaderTimeout time.Duration
 }
@@ -154,6 +154,7 @@ type Client struct {
 	grants     sync.RWMutex
 	config     Config
 	preflights preflightCache
+	buffered   budget
 }
 
 // New returns a concurrent client. Private clients use a fresh in-memory

@@ -210,22 +210,22 @@ func (c *Client) finish(ctx context.Context, r *Request, res *Response) (*Respon
 			res.Body.Close()
 			return nil, ErrIntegrity
 		}
-		if r.OpaqueBody {
+		if r.OpaqueBody && (r.Method == "" || r.Method == "GET") {
 			return opaqueBody(res, r.Destination)
 		}
 		res.Body.Close()
 		return hidden(Opaque), nil
 	}
 	if r.Integrity != "" {
-		data, err := io.ReadAll(res.Body)
-		res.Body.Close()
+		data, release, err := c.buffer(ctx, r.TopLevelSite, res.Body)
 		if err != nil {
 			return nil, err
 		}
 		if !verify(r.Integrity, data) {
+			release()
 			return nil, ErrIntegrity
 		}
-		res.Body = bounded(ctx, io.NopCloser(bytes.NewReader(data)), c.config.MaxBody)
+		res.Body = bounded(ctx, &releasing{bytes.NewReader(data), release}, c.config.MaxBody)
 	}
 	if err := sniff(r, res); err != nil {
 		res.Body.Close()
@@ -258,6 +258,10 @@ func opaqueBody(res *Response, destination Destination) (*Response, error) {
 				res.Body.Close()
 				return nil, ErrBlocked
 			}
+		}
+		if err := blockData(res); err != nil || res.Status == http.StatusPartialContent {
+			res.Body.Close()
+			return nil, ErrBlocked
 		}
 	}
 	return &Response{Type: Opaque, Status: res.Status, MIME: m, Header: http.Header{"Content-Type": res.Header.Values("Content-Type")}, Body: res.Body}, nil

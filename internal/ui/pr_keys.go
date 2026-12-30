@@ -70,7 +70,7 @@ func (m *Model) reviewHandoff() tea.Cmd {
 				return m.cfg.ReviewCommand(argv)
 			}
 			cmd := exec.Command(argv[0], argv[1:]...)
-			cmd.Env = procenv.WithoutNotionToken(os.Environ())
+			cmd.Env = procenv.WithoutCredentials(os.Environ())
 			return tea.ExecProcess(cmd, func(err error) tea.Msg {
 				if err != nil {
 					return openedMsg{tabID: tabID, url: web, err: err}

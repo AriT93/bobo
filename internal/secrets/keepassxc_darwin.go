@@ -17,7 +17,7 @@ func keePassSocketPaths(ctx context.Context) []string {
 	// can use TMPDIR, so try it too when it differs.
 	path := filepath.Join(os.TempDir(), keePassSocketName)
 	cmd := exec.CommandContext(ctx, "/usr/bin/getconf", "DARWIN_USER_TEMP_DIR")
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	cmd.Env = procenv.WithoutCredentials(os.Environ())
 	out, err := cmd.Output()
 	if dir := strings.TrimSpace(string(out)); err == nil && filepath.IsAbs(dir) {
 		if preferred := filepath.Join(dir, keePassSocketName); preferred != path {

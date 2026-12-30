@@ -60,6 +60,14 @@ function M.render(buf, page, requested)
   M.map(buf)
 end
 
+-- A page chooses its links; one may name a local file or start an app.
+function M.open_external(url)
+  if not url then return end
+  if url:match("^https?:") or url:match("^mailto:") or vim.fn.confirm("Open " .. url .. " outside Neovim?", "&Yes\n&No", 2) == 1 then
+    vim.ui.open(url)
+  end
+end
+
 function M.map(buf)
   local function map(lhs, rhs) vim.keymap.set("n", lhs, rhs, { buffer = buf, silent = true }) end
   map("<CR>", function() open(target(buf)) end); map("gx", function() open(target(buf)) end)
@@ -69,7 +77,7 @@ function M.map(buf)
   map("H", function() require("bobo").back() end); map("L", function() require("bobo").forward() end)
   map("R", function() require("bobo").reload() end)
   map("o", function() require("bobo").prompt() end)
-  map("&", function() vim.ui.open(target(buf) or (state(buf) and state(buf).final_url)) end)
+  map("&", function() M.open_external(target(buf) or (state(buf) and state(buf).final_url)) end)
   map("t", function() require("bobo").later(target(buf) or (state(buf) and state(buf).final_url)) end)
   map("q", function() vim.cmd("close") end)
   for lhs, rhs in pairs({ ["<Plug>(bobo-follow)"]=function() open(target(buf)) end, ["<Plug>(bobo-next)"]=function() vim.fn.search([[\[\d\+\]],"W") end, ["<Plug>(bobo-prev)"]=function() vim.fn.search([[\[\d\+\]],"bW") end }) do map(lhs,rhs) end

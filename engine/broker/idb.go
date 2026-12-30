@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"sync"
@@ -17,7 +18,12 @@ import (
 )
 
 // Bound the number of resident origins separately from the per-origin quota.
-const maxDBOrigins = 8
+// A database with a connection stays in memory, so the pages of one top-level
+// site may only have some of them.
+const (
+	maxDBOrigins     = 8
+	maxDBSiteOrigins = 4
+)
 
 type databasePool struct {
 	trimming sync.Mutex
@@ -25,6 +31,7 @@ type databasePool struct {
 	next     atomic.Uint64
 	dir      string
 	origins  map[string]*resident
+	sites    map[string]string // of the files this process used
 }
 type resident struct {
 	mu      sync.Mutex
@@ -32,10 +39,12 @@ type resident struct {
 	loaded  bool
 	manager *idb.Manager
 	used    time.Time
+	top     string // the top-level site it was opened for
 }
 
 func (pool *databasePool) init(profile string) error {
 	pool.origins = map[string]*resident{}
+	pool.sites = map[string]string{}
 	if profile == "" {
 		return nil
 	}
@@ -59,7 +68,7 @@ func (pool *databasePool) close(p *Page) {
 
 // An origin in use cannot be evicted. Keep disk access and transactions
 // outside the pool lock so another origin can make progress.
-func (pool *databasePool) acquire(origin string) *resident {
+func (pool *databasePool) acquire(origin, top string) *resident {
 	pool.mu.Lock()
 	defer pool.mu.Unlock()
 	if db := pool.origins[origin]; db != nil {
@@ -67,9 +76,18 @@ func (pool *databasePool) acquire(origin string) *resident {
 		db.used = time.Now()
 		return db
 	}
-	if len(pool.origins) >= maxDBOrigins {
+	same := 0
+	for _, d := range pool.origins {
+		if d.top == top {
+			same++
+		}
+	}
+	if full := same >= maxDBSiteOrigins; full || len(pool.origins) >= maxDBOrigins {
 		var oldest string
 		for name, d := range pool.origins {
+			if full && d.top != top {
+				continue
+			}
 			if d.busy == 0 && d.manager.Idle() && (oldest == "" || d.used.Before(pool.origins[oldest].used)) {
 				oldest = name
 			}
@@ -79,13 +97,14 @@ func (pool *databasePool) acquire(origin string) *resident {
 		}
 		delete(pool.origins, oldest)
 	}
-	db := &resident{manager: idb.New(), used: time.Now(), busy: 1}
+	db := &resident{manager: idb.New(), used: time.Now(), busy: 1, top: top}
 	pool.origins[origin] = db
+	pool.sites[fileName(origin)+".log"] = siteOf(origin)
 	return db
 }
 
 func (pool *databasePool) run(p *Page, r idb.Request) idb.Result {
-	db := pool.acquire(p.area())
+	db := pool.acquire(p.area(), p.topSite)
 	if db == nil {
 		return idb.Result{Error: "QuotaExceededError"}
 	}
@@ -122,12 +141,13 @@ func (pool *databasePool) trim() {
 		return
 	}
 	var size int64
-	idle := map[string]fileInfo{}
+	infos := map[string]fileInfo{}
 	active := map[string]bool{}
 	pool.mu.Lock()
 	for origin := range pool.origins {
 		active[fileName(origin)+".log"] = true
 	}
+	sites := maps.Clone(pool.sites)
 	pool.mu.Unlock()
 	for _, f := range files {
 		if filepath.Ext(f.Name()) != ".log" {
@@ -135,28 +155,23 @@ func (pool *databasePool) trim() {
 		}
 		if info, err := f.Info(); err == nil && info.Mode().IsRegular() {
 			size += info.Size()
-			if !active[f.Name()] {
-				idle[f.Name()] = fileInfo{info.Size(), info.ModTime()}
-			}
+			infos[f.Name()] = fileInfo{info.Size(), info.ModTime(), sites[f.Name()]}
 		}
 	}
 	for size > maxDisk || len(files) > maxFiles {
-		var oldest string
-		for name, f := range idle {
-			if oldest == "" || f.used.Before(idle[oldest].used) {
-				oldest = name
-			}
-		}
+		oldest := evictable(infos, active)
 		if oldest == "" {
 			return
 		}
 		pool.mu.Lock()
 		if !pool.active(oldest) && os.Remove(filepath.Join(pool.dir, oldest)) == nil {
-			size -= idle[oldest].size
+			size -= infos[oldest].size
 			files = files[:len(files)-1]
+			delete(infos, oldest)
+		} else {
+			active[oldest] = true
 		}
 		pool.mu.Unlock()
-		delete(idle, oldest)
 	}
 }
 

@@ -374,7 +374,7 @@ func (g *group) navigate(p *Page, a ipc.FrameNavigation, text []byte) error {
 	link := u.Protocol() != "http:" && u.Protocol() != "https:" && engine.AppScheme(a.URL)
 	g.mu.Lock()
 	f := g.frames[a.Frame]
-	if f == nil || !p.current() && f != p.frame {
+	if f == nil || !p.current() { // a document that was replaced has no say
 		g.mu.Unlock()
 		return nil
 	}

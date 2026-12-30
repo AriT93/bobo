@@ -77,7 +77,7 @@ func Start(ctx context.Context, argv []string, root string, stderr io.Writer) (*
 		return nil, errors.New("no language server command")
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	cmd.Env = procenv.WithoutCredentials(os.Environ())
 	cmd.Dir = root
 	cmd.Stderr = stderr
 	in, err := cmd.StdinPipe()

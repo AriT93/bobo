@@ -413,7 +413,7 @@ func (m *Model) nextPrompt() tea.Cmd {
 	case engine.EventAppLink:
 		return m.startInput(inputConfirm, fmt.Sprintf("open %s link in another app? y/n ", cleanText(engine.Scheme(p.ev.URL), 40)), "")
 	default:
-		return m.startInput(inputConfirm, fmt.Sprintf("%s wants to reach apps on this computer (Okta FastPass). allow for this session? y/n ", cleanText(p.ev.URL, 60)), "")
+		return m.startInput(inputConfirm, fmt.Sprintf("%s wants to reach apps on this computer (Okta FastPass) and your local network. allow for this session? y/n ", cleanText(p.ev.URL, 60)), "")
 	}
 }
 

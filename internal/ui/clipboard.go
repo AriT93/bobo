@@ -26,7 +26,7 @@ func queryTmuxClipboard() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), tmuxClipboardTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "tmux", "show", "-gv", "set-clipboard")
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	cmd.Env = procenv.WithoutCredentials(os.Environ())
 	out, err := cmd.Output()
 	return strings.TrimSpace(string(out)), err
 }

@@ -1,5 +1,8 @@
 // getRandomValues, randomUUID and SubtleCrypto from the Web Cryptography API,
 // with the algorithms of the Go standard library.
+//
+// The bytes of a key are never given to code that a page can replace: such as
+// the methods and getters of typed arrays and strings, or array iterators.
 ((n, load, P) => {
 	"use strict"
 	const {Promise, TypeError, DOMException, Uint8Array, ArrayBuffer, WeakMap, JSON, of} = P
@@ -8,6 +11,15 @@
 
 	const fail = (name, message) => { throw new DOMException(message, name) }
 	const unsupported = what => fail("NotSupportedError", `${what} is not supported`)
+	const has = (list, x) => {
+		for (let i = 0; i < list.length; i++) if (list[i] === x) return true
+		return false
+	}
+	const copy = list => {
+		const out = []
+		for (let i = 0; i < list.length; i++) P.put(out, i, list[i])
+		return out
+	}
 	const source = v => {
 		let b
 		try { b = blob.copy(v) } catch {}
@@ -22,7 +34,7 @@
 		if (typeof a === "string") a = {name: a}
 		if (typeof a !== "object" || a === null || a.name === undefined) throw new TypeError("an algorithm needs a name")
 		const name = names[`${a.name}`.toLowerCase()] ?? unsupported(a.name)
-		const out = {}
+		const out = {__proto__: null}
 		for (const k in a) out[k] = a[k]
 		out.name = name
 		return out
@@ -55,18 +67,18 @@
 		get type() { return of(keys, this).type }
 		get extractable() { return of(keys, this).extractable }
 		get algorithm() { const s = of(keys, this); return s.public ??= structuredClone(s.algorithm) }
-		get usages() { return of(keys, this).usages.slice() }
+		get usages() { return copy(of(keys, this).usages) }
 	}
 	const newKey = (type, algorithm, extractable, usages, data) => {
 		const k = Object.create(CryptoKey.prototype)
-		keys.set(k, {type, algorithm, extractable: !!extractable, usages, data})
+		keys.set(k, {__proto__: null, type, algorithm, extractable: !!extractable, usages, data, public: undefined})
 		return k
 	}
 	const keyFor = (key, name, usage) => {
 		const s = keys.get(key)
 		if (!s) throw new TypeError("not a CryptoKey")
 		if (s.algorithm.name !== name) fail("InvalidAccessError", "the key is for another algorithm")
-		if (usage && !s.usages.includes(usage)) fail("InvalidAccessError", `the key cannot ${usage}`)
+		if (usage && !has(s.usages, usage)) fail("InvalidAccessError", `the key cannot ${usage}`)
 		return s
 	}
 
@@ -77,8 +89,8 @@
 		return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 	}
 	const unb64url = s => {
-		if (typeof s !== "string" || !/^[A-Za-z0-9_-]*$/.test(s)) fail("DataError", "bad base64url")
-		return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0))
+		if (typeof s !== "string") fail("DataError", "bad base64url")
+		return n.unb64url(s)
 	}
 	const jwkAlg = a => {
 		const bits = a.hash?.name.slice(4)
@@ -95,7 +107,8 @@
 		return undefined
 	}
 
-	const importKey = (format, data, alg, extractable, usages) => {
+	// importKey takes bytes that are already ours with own.
+	const importKey = (format, data, alg, extractable, usages, own = false) => {
 		const a = algorithm(alg), name = a.name
 		format = `${format}`
 		if (!["raw", "pkcs8", "spki", "jwk"].includes(format)) throw new TypeError("a bad format")
@@ -109,17 +122,18 @@
 		if (isRSA(name) || isEC(name)) {
 			const out = {name}
 			if (isRSA(name)) out.hash = {name: hashOf(a.hash)}
-			let type, der
+			let imported
 			if (jwk) {
 				if (jwk.kty !== (isRSA(name) ? "RSA" : "EC")) fail("DataError", "a key of another type")
-				const fields = {}
+				const fields = {__proto__: null}
 				for (const k of ["n", "e", "d", "p", "q", "x", "y"]) if (jwk[k] !== undefined) fields[k] = `${jwk[k]}`
 				if (isEC(name)) {
 					if (jwk.crv !== `${a.namedCurve}`) fail("DataError", "another curve")
 					fields.crv = jwk.crv
 				}
-				;[type, der] = n.keyImport("jwk", P.pack(fields), name, `${a.namedCurve}`)
-			} else [type, der] = n.keyImport(format, source(data), name, `${a.namedCurve}`)
+				imported = n.keyImport("jwk", P.pack(fields), name, `${a.namedCurve}`)
+			} else imported = n.keyImport(format, own ? data : source(data), name, `${a.namedCurve}`)
+			const type = imported[0], der = imported[1]
 			const info = JSON.parse(n.keyInfo(type, der))
 			if (isEC(name)) {
 				if (info.namedCurve !== `${a.namedCurve}`) fail("DataError", "another curve")
@@ -133,16 +147,17 @@
 		if (jwk) {
 			if (jwk.kty !== "oct") fail("DataError", "not a secret key")
 			raw = unb64url(jwk.k)
-		} else raw = source(data)
+		} else raw = own ? data : source(data)
+		const size = n.byteLength(raw)
 		const out = {name}
 		if (name === "HMAC") {
 			out.hash = {name: hashOf(a.hash)}
-			const bits = raw.length * 8
+			const bits = size * 8
 			out.length = a.length === undefined ? bits : a.length >>> 0
 			if (!bits || out.length > bits || out.length <= bits - 8) fail("DataError", "a bad key length")
 		} else if (name.startsWith("AES-")) {
-			if (![16, 24, 32].includes(raw.length)) fail("DataError", "a bad key length")
-			out.length = raw.length * 8
+			if (size !== 16 && size !== 24 && size !== 32) fail("DataError", "a bad key length")
+			out.length = size * 8
 		} else if (name === "PBKDF2" || name === "HKDF") {
 			if (extractable) fail("SyntaxError", "such a key cannot be extracted")
 		} else unsupported(name)
@@ -160,11 +175,11 @@
 			const jwk = s.type === "secret" ? {kty: "oct", k: b64url(s.data)} : JSON.parse(n.keyExport("jwk", s.type, s.data))
 			const alg = isEC(s.algorithm.name) ? undefined : jwkAlg(s.algorithm)
 			if (alg) jwk.alg = alg
-			return {...jwk, key_ops: s.usages.slice(), ext: true}
+			return {...jwk, key_ops: copy(s.usages), ext: true}
 		}
 		if (s.type === "secret") {
 			if (format !== "raw") fail("InvalidAccessError", "a secret key has no such format")
-			return s.data.slice().buffer
+			return n.take(s.data, n.byteLength(s.data)).buffer
 		}
 		return n.keyExport(format, s.type, s.data).buffer
 	}
@@ -173,21 +188,21 @@
 		const a = algorithm(alg), name = a.name
 		usages = [...new Set([...usages].map(String))]
 		if (isRSA(name) || isEC(name)) {
-			let out, pkcs8, spki
+			let out, pair
 			if (isRSA(name)) {
 				const hash = hashOf(a.hash), e = source(a.publicExponent)
 				if (e.reduce((v, b) => v * 256 + b, 0) !== 65537) fail("OperationError", "only the exponent 65537")
-				;[pkcs8, spki] = n.keyGenerate("RSA", a.modulusLength >>> 0)
+				pair = n.keyGenerate("RSA", a.modulusLength >>> 0)
 				out = {name, hash: {name: hash}, modulusLength: a.modulusLength >>> 0, publicExponent: e}
 			} else {
-				;[pkcs8, spki] = n.keyGenerate(`${a.namedCurve}`, 0)
+				pair = n.keyGenerate(`${a.namedCurve}`, 0)
 				out = {name, namedCurve: `${a.namedCurve}`}
 			}
 			for (const u of usages) if (!usagesOf[name].split(" ").includes(u)) fail("SyntaxError", `${name} has no usage ${u}`)
 			const own = usages.filter(u => name === "ECDH" || !publicUsages.has(u))
 			if (!own.length) fail("SyntaxError", "the private key has no usage")
-			return {publicKey: newKey("public", out, true, name === "ECDH" ? [] : usages.filter(u => publicUsages.has(u)), spki),
-				privateKey: newKey("private", {...out}, extractable, own, pkcs8)}
+			return {publicKey: newKey("public", out, true, name === "ECDH" ? [] : usages.filter(u => publicUsages.has(u)), pair[1]),
+				privateKey: newKey("private", {...out}, extractable, own, pair[0])}
 		}
 		const out = {name}
 		let size
@@ -209,10 +224,7 @@
 		if (name === "HMAC") {
 			const mac = n.hmac(s.algorithm.hash.name, s.data, source(data))
 			if (signature === undefined) return mac.buffer
-			const given = source(signature)
-			let differ = given.length ^ mac.length
-			for (let i = 0; i < mac.length; i++) differ |= mac[i] ^ given[i]
-			return differ === 0
+			return n.same(mac, source(signature))
 		}
 		if (!isRSA(name) && name !== "ECDSA") unsupported(`signing with ${name}`)
 		if (s.type !== (signature === undefined ? "private" : "public")) fail("InvalidAccessError", "the wrong half of the key pair")
@@ -221,6 +233,7 @@
 		return n.verify(name, hash, s.data, source(signature), source(data), a.saltLength >>> 0)
 	}
 
+	// cipher and deriveBits give bytes; only results for the page are unwrapped.
 	const cipher = (alg, key, usage, data, encrypt) => {
 		const a = algorithm(alg), name = a.name
 		const s = keyFor(key, name, usage)
@@ -229,23 +242,23 @@
 		case "AES-GCM": {
 			const tag = a.tagLength === undefined ? 128 : a.tagLength >>> 0
 			if (![32, 64, 96, 104, 112, 120, 128].includes(tag)) fail("OperationError", "a bad tag length")
-			return n.aesgcm(encrypt, s.data, source(a.iv), data, a.additionalData === undefined ? null : source(a.additionalData), tag / 8).buffer
+			return n.aesgcm(encrypt, s.data, source(a.iv), data, a.additionalData === undefined ? null : source(a.additionalData), tag / 8)
 		}
 		case "AES-CBC": {
 			const iv = source(a.iv)
 			if (iv.length !== 16) fail("OperationError", "the IV has 16 bytes")
-			return n.aescbc(encrypt, s.data, iv, data).buffer
+			return n.aescbc(encrypt, s.data, iv, data)
 		}
 		case "AES-CTR": {
 			const counter = source(a.counter)
 			if (counter.length !== 16 || !(a.length >= 1 && a.length <= 128)) fail("OperationError", "a bad counter")
-			return n.aesctr(s.data, counter, a.length >>> 0, data).buffer
+			return n.aesctr(s.data, counter, a.length >>> 0, data)
 		}
 		case "RSA-OAEP":
 			if (s.type !== (encrypt ? "public" : "private")) fail("InvalidAccessError", "the wrong half of the key pair")
-			return n.oaep(encrypt, s.algorithm.hash.name, s.data, data, a.label === undefined ? null : source(a.label)).buffer
+			return n.oaep(encrypt, s.algorithm.hash.name, s.data, data, a.label === undefined ? null : source(a.label))
 		case "AES-KW":
-			return n.aeskw(encrypt, s.data, data).buffer
+			return n.aeskw(encrypt, s.data, data)
 		}
 		unsupported(`encrypting with ${name}`)
 	}
@@ -260,11 +273,12 @@
 			if (other.type !== "public" || other.algorithm.name !== "ECDH" || other.algorithm.namedCurve !== s.algorithm.namedCurve || s.type !== "private")
 				fail("InvalidAccessError", "the keys do not go together")
 			const bits = n.ecdh(s.data, other.data)
-			if (length === null || length === undefined) return bits.buffer
-			if (length > bits.length * 8) fail("OperationError", "too many bits")
-			const out = bits.slice(0, Math.ceil(length / 8))
-			if (length % 8) out[out.length - 1] &= 0xff << 8 - length % 8
-			return out.buffer
+			if (length === null || length === undefined) return bits
+			if (length > n.byteLength(bits) * 8) fail("OperationError", "too many bits")
+			const rest = length % 8, size = (length - rest) / 8 + (rest ? 1 : 0)
+			const out = n.take(bits, size)
+			if (rest) out[size - 1] &= 0xff << 8 - rest
+			return out
 		}
 		if (name !== "PBKDF2" && name !== "HKDF") unsupported(`deriving with ${name}`)
 		if (length === null || length === undefined || length % 8 || length > 1 << 20) fail("OperationError", "a bad length")
@@ -272,9 +286,9 @@
 		if (name === "PBKDF2") {
 			const iterations = a.iterations >>> 0
 			if (!iterations) fail("OperationError", "no iterations")
-			return n.pbkdf2(hash, s.data, source(a.salt), iterations, length / 8).buffer
+			return n.pbkdf2(hash, s.data, source(a.salt), iterations, length / 8)
 		}
-		return n.hkdf(hash, s.data, source(a.salt), source(a.info), length / 8).buffer
+		return n.hkdf(hash, s.data, source(a.salt), source(a.info), length / 8)
 	}
 
 	const deriveKey = (alg, key, to, extractable, usages) => {
@@ -285,7 +299,7 @@
 		else if (t.name === "PBKDF2" || t.name === "HKDF") bits = null
 		else unsupported(`deriving ${t.name} keys`)
 		const raw = deriveBits(alg, key, bits, "deriveKey")
-		return importKey("raw", raw, t, extractable, usages)
+		return importKey("raw", raw, t, extractable, usages, true)
 	}
 
 	const wrapKey = (format, key, wrapper, alg) => {
@@ -296,10 +310,14 @@
 		return cipher(a, wrapper, "wrapKey", bytes, true)
 	}
 	const unwrapKey = (format, wrapped, wrapper, alg, keyAlg, extractable, usages) => {
-		const bytes = new Uint8Array(cipher(alg, wrapper, "unwrapKey", wrapped, false))
+		const bytes = cipher(alg, wrapper, "unwrapKey", wrapped, false)
 		let data = bytes
-		if (`${format}` === "jwk") try { data = JSON.parse(n.string(bytes)) } catch { fail("DataError", "not a JWK") }
-		return importKey(format, data, keyAlg, extractable, usages)
+		if (`${format}` === "jwk") {
+			try { data = JSON.parse(n.string(bytes)) } catch {}
+			if (typeof data !== "object" || data === null || data === bytes) fail("DataError", "not a JWK")
+			P.bare(data)
+		}
+		return importKey(format, data, keyAlg, extractable, usages, true)
 	}
 
 	class SubtleCrypto {
@@ -312,15 +330,15 @@
 			return n.digest(name, source(data)).buffer
 		}],
 		generateKey: [3, generateKey],
-		importKey: [5, importKey],
+		importKey: [5, (f, d, a, e, u) => importKey(f, d, a, e, u)],
 		exportKey: [2, exportKey],
 		sign: [3, (a, k, d) => signing(a, k, "sign", d)],
 		verify: [4, (a, k, s, d) => signing(a, k, "verify", d, s)],
-		encrypt: [3, (a, k, d) => cipher(a, k, "encrypt", d, true)],
-		decrypt: [3, (a, k, d) => cipher(a, k, "decrypt", d, false)],
-		deriveBits: [2, (a, k, l) => deriveBits(a, k, l, "deriveBits")],
+		encrypt: [3, (a, k, d) => cipher(a, k, "encrypt", d, true).buffer],
+		decrypt: [3, (a, k, d) => cipher(a, k, "decrypt", d, false).buffer],
+		deriveBits: [2, (a, k, l) => deriveBits(a, k, l, "deriveBits").buffer],
 		deriveKey: [5, deriveKey],
-		wrapKey: [4, wrapKey],
+		wrapKey: [4, (f, k, w, a) => wrapKey(f, k, w, a).buffer],
 		unwrapKey: [7, unwrapKey],
 	}
 	for (const [name, [count, f]] of Object.entries(methods)) {

@@ -26,6 +26,7 @@ import (
 	"errors"
 	"hash"
 	"math/big"
+	"strings"
 
 	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/webidl/idl"
@@ -107,6 +108,23 @@ func (n *natives) crypto() {
 			return cryptoValue(c.Realm, out)
 		})
 	}
+	add("byteLength", 1, func(a *cryptoArgs) (any, error) { return len(a.bytes(0)), nil })
+	// take(bytes, count) copies the first of them.
+	add("take", 2, func(a *cryptoArgs) (any, error) {
+		b, n := a.bytes(0), a.int(1)
+		return append([]byte{}, b[:min(n, len(b))]...), nil
+	})
+	add("same", 2, func(a *cryptoArgs) (any, error) {
+		return subtle.ConstantTimeCompare(a.bytes(0), a.bytes(1)) == 1, nil
+	})
+	add("unb64url", 1, func(a *cryptoArgs) (any, error) {
+		s := a.string(0)
+		b, err := base64.RawURLEncoding.DecodeString(s)
+		if err != nil || strings.ContainsAny(s, "\r\n") {
+			return nil, errData
+		}
+		return b, nil
+	})
 	add("digest", 2, func(a *cryptoArgs) (any, error) {
 		newHash, _ := hashNamed(a.string(0))
 		h := newHash()
@@ -596,6 +614,8 @@ func cryptoValue(rl *js.Realm, v any) (js.Value, error) {
 		return newBytes(rl, v)
 	case bool:
 		return js.Bool(v), nil
+	case int:
+		return js.Number(float64(v)), nil
 	case string:
 		return rl.NewString(v)
 	case [][]byte:

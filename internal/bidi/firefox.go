@@ -204,7 +204,7 @@ func launchFirefox(ctx context.Context, exe, path string, headless bool) (*Clien
 		args = append(args, "--headless")
 	}
 	cmd := exec.Command(exe, args...)
-	cmd.Env = procenv.WithoutNotionToken(cmd.Environ())
+	cmd.Env = procenv.WithoutCredentials(cmd.Environ())
 	reader, writer, err := os.Pipe()
 	if err != nil {
 		return nil, errors.Join(err, cleanupProfile())

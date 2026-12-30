@@ -125,7 +125,7 @@ func (t *tailBuffer) lastLine() string {
 // shellCmd builds sh -c script with BOBO_URL and BOBO_TITLE set.
 func shellCmd(ctx context.Context, script, url, title string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "sh", "-c", script)
-	cmd.Env = append(procenv.WithoutNotionToken(os.Environ()), "BOBO_URL="+url, "BOBO_TITLE="+title)
+	cmd.Env = append(procenv.WithoutCredentials(os.Environ()), "BOBO_URL="+url, "BOBO_TITLE="+title)
 	return cmd
 }
 
@@ -407,7 +407,7 @@ func validScheme(s string) bool {
 // does not wait for it. A GUI browser can keep running after bobo exits.
 func StartDetached(argv []string) error {
 	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Env = procenv.WithoutNotionToken(os.Environ())
+	cmd.Env = procenv.WithoutCredentials(os.Environ())
 	newProcessGroup(cmd)
 	if err := cmd.Start(); err != nil {
 		return err

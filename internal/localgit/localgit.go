@@ -155,7 +155,7 @@ var filterKey = regexp.MustCompile(`(?s)^(local|worktree)\x00((?:filter\..*\.(?:
 // converters that dir's own config defines are turned off; those of the user,
 // such as git-lfs, stay. (range-diff has no option against converters.)
 func commandEnv(ctx context.Context, dir, name string) ([]string, error) {
-	env := append(procenv.WithoutNotionToken(os.Environ()), "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_TERMINAL_PROMPT=0")
+	env := append(procenv.WithoutCredentials(os.Environ()), "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_TERMINAL_PROMPT=0")
 	if name == "rev-parse" || name == "cat-file" {
 		return env, nil // they never read files of the working tree
 	}

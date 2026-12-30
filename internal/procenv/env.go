@@ -5,6 +5,7 @@ package procenv
 import (
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -15,11 +16,17 @@ func TakeNotionToken() (string, error) {
 	return token, os.Unsetenv("BOBO_NOTION_TOKEN")
 }
 
-func WithoutNotionToken(env []string) []string {
+// private are the variables that hold a credential for bobo itself.
+var private = []string{"BOBO_NOTION_TOKEN", "BOBO_AUTH_USER", "BOBO_AUTH_PASS"}
+
+// WithoutCredentials returns env as a child may see it.
+func WithoutCredentials(env []string) []string {
 	out := make([]string, 0, len(env))
 	for _, entry := range env {
 		name, _, _ := strings.Cut(entry, "=")
-		if name != "BOBO_NOTION_TOKEN" && !(runtime.GOOS == "windows" && strings.EqualFold(name, "BOBO_NOTION_TOKEN")) {
+		if !slices.ContainsFunc(private, func(p string) bool {
+			return name == p || runtime.GOOS == "windows" && strings.EqualFold(name, p)
+		}) {
 			out = append(out, entry)
 		}
 	}

@@ -16,7 +16,7 @@ var escSeq = regexp.MustCompile(`(?s)(?:\x1b\]|\x{9d})[^\x07\x1b\x{9c}]*(?:\x07|
 	`|\x1b[ -/]*[0-~]?`)
 
 // Sanitize removes terminal control content from untrusted text: escape
-// sequences, C0 and C1 control characters, and DEL. Tab and newline are
+// sequences, C0 and C1 control characters, DEL, and bidi overrides. Tab and newline are
 // kept. Call it before adding any application styling.
 func Sanitize(s string) string {
 	if !strings.ContainsFunc(s, isControl) {
@@ -31,4 +31,8 @@ func Sanitize(s string) string {
 	}, s)
 }
 
-func isControl(r rune) bool { return unicode.IsControl(r) }
+// isControl also takes the characters that reorder the text after them, which
+// can make a link or a file name read as another one.
+func isControl(r rune) bool {
+	return unicode.IsControl(r) || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069
+}

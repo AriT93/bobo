@@ -72,7 +72,7 @@ func scanCommand(ctx context.Context, root string, limit limits, name, bin strin
 	defer stop()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = root
-	cmd.Env = procenv.WithoutNotionToken(cmd.Environ())
+	cmd.Env = procenv.WithoutCredentials(cmd.Environ())
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return Result{}, err

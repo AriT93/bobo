@@ -149,3 +149,15 @@ func TestInboxElisp(t *testing.T) {
 		t.Fatalf("%s\nwant\n%s", got, want)
 	}
 }
+
+// A document chooses its title; it must stay inside the link.
+func TestOrgLinkCannotBeLeft(t *testing.T) {
+	got := OrgQuote("text", "https://a.test/x]][[elisp:(evil)", "Book]] [[elisp:(evil)][x\n# Local Variables:\n# eval: (evil)\n# End:")
+	const want = "#+begin_quote\ntext\n#+end_quote\n[[https://a.test/x%5D%5D%5B%5Belisp:(evil)][Book}} {{elisp:(evil)}{x # Local Variables: # eval: (evil) # End:]]"
+	if got != want {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	if got := OrgQuote("t", "https://a.test", " "); !strings.HasSuffix(got, "[[https://a.test]]") {
+		t.Error(got)
+	}
+}

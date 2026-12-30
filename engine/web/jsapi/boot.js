@@ -5,11 +5,20 @@
 	"use strict"
 	const g = globalThis
 	const worker = n.worker()
-	const {defineProperty, keys, prototype: anyObject} = Object
+	const {defineProperty, setPrototypeOf, keys, prototype: anyObject} = Object
 	const {isArray, prototype: anyArray} = Array
 	const {parse, stringify} = JSON
+	const {get, set, has, delete: remove} = WeakMap.prototype
+	// PrivateMap is a WeakMap whose methods a page cannot replace. The modules
+	// keep the state of their objects in them, such as the bytes of keys.
+	const PrivateMap = function () {
+		const m = new Weak()
+		for (let i = 0; i < own.length; i++) defineProperty(m, own[i][0], {__proto__: null, value: own[i][1]})
+		return m
+	}
+	const Weak = WeakMap, own = [["get", get], ["set", set], ["has", has], ["delete", remove]]
 	const P = {
-		Promise, TypeError, RangeError, Error, DOMException, Uint8Array, ArrayBuffer, Map, Set, WeakMap, Symbol, JSON: {parse, stringify},
+		Promise, TypeError, RangeError, Error, DOMException, Uint8Array, ArrayBuffer, Map, Set, WeakMap: PrivateMap, Symbol, JSON: {parse, stringify},
 		Event, EventTarget, AbortSignal, AbortController, URL, URLSearchParams, ErrorEvent, MessageEvent,
 		setTimeout: g.setTimeout.bind(g), clearTimeout: g.clearTimeout.bind(g), microtask: g.queueMicrotask.bind(g),
 		add: EventTarget.prototype.addEventListener, remove: EventTarget.prototype.removeEventListener,
@@ -30,6 +39,11 @@
 		}
 		return "{" + out + "}"
 	}
+	// bare takes the prototype off an object with secrets: a getter that a page
+	// puts on Object.prototype would run for each field that is missing.
+	// put sets an index of an array whatever Array.prototype has.
+	P.put = (o, k, value) => defineProperty(o, k, {__proto__: null, value, writable: true, enumerable: true, configurable: true})
+	P.bare = o => setPrototypeOf(o, null)
 	// finish gives a class what Web IDL says about an interface.
 	P.finish = (C, tag = C.name) => {
 		defineProperty(C.prototype, Symbol.toStringTag, {value: tag, configurable: true})
@@ -41,7 +55,7 @@
 	// handlers adds event handler attributes to a class of targets.
 	P.handlers = (C, ...names) => {
 		for (const name of names) {
-			const slots = new WeakMap()
+			const slots = new PrivateMap()
 			defineProperty(C.prototype, "on" + name, {
 				enumerable: true, configurable: true,
 				get() { return slots.get(this)?.fn ?? null },

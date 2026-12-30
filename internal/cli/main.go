@@ -340,6 +340,12 @@ type feedDumpItem struct {
 	Read  bool      `json:"read"`
 }
 
+// newFeedDumpItem cleans what a feed says: JSON leaves 8-bit terminal controls
+// in strings, and this may be printed on a terminal.
+func newFeedDumpItem(feed string, e feeds.Entry) feedDumpItem {
+	return feedDumpItem{render.Sanitize(feed), render.Sanitize(e.Title), render.Sanitize(e.URL), e.Date, e.Read}
+}
+
 func dumpFeeds(out io.Writer, path string, jsonOut bool, filter string) error {
 	state, err := feeds.Load(path)
 	if err != nil {
@@ -354,7 +360,7 @@ func dumpFeeds(out io.Writer, path string, jsonOut bool, filter string) error {
 			if filter != "all" && e.Read {
 				continue
 			}
-			items = append(items, feedDumpItem{f.Title, e.Title, e.URL, e.Date, e.Read})
+			items = append(items, newFeedDumpItem(f.Title, e))
 		}
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Date.After(items[j].Date) })
@@ -1176,7 +1182,7 @@ func writeFeedDocumentJSON(out io.Writer, p *engine.Page) error {
 	}
 	items := make([]feedDumpItem, 0, len(f.Entries))
 	for _, e := range f.Entries {
-		items = append(items, feedDumpItem{Feed: f.Title, Title: e.Title, URL: e.URL, Date: e.Date, Read: false})
+		items = append(items, newFeedDumpItem(f.Title, e))
 	}
 	return json.NewEncoder(out).Encode(items)
 }

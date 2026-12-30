@@ -127,3 +127,17 @@ func stripSGR(s string) string {
 	}
 	return sb.String()
 }
+
+func TestSanitizeRemovesBidiOverrides(t *testing.T) {
+	for _, r := range []rune{0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069} {
+		if got := Sanitize("evil" + string(r) + "gpj.exe"); got != "evilgpj.exe" {
+			t.Errorf("%U: %q", r, got)
+		}
+	}
+	// Marks and joiners belong to ordinary text.
+	for _, s := range []string{"a\u200eb", "\u05d0\u200f", "\U0001f469\u200d\U0001f4bb"} {
+		if got := Sanitize(s); got != s {
+			t.Errorf("%q became %q", s, got)
+		}
+	}
+}
