@@ -310,6 +310,7 @@ func (w *Window) cloned(from, to *dom.Node) {
 	for a != nil && b != nil {
 		if a.Type == dom.ElementNode {
 			w.created(b)
+			w.tryUpgrade(b)
 			if b.Is(atom.Script) {
 				w.obj(b).(based).base().forceAsync = true
 			}
