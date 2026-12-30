@@ -16,16 +16,16 @@ type target struct {
 
 type unit struct {
 	z     int
-	items []target
+	items []*box
 }
 
 // stacking holds the positioned boxes of one stacking context.
 type stacking struct{ units []*unit }
 
 // layers are the paint layers of one box (CSS 2 Appendix E).
-type layers struct{ blocks, floats, lines []target }
+type layers struct{ blocks, floats, lines []*box }
 
-func (x layers) all() []target { return slices.Concat(x.blocks, x.floats, x.lines) }
+func (x layers) all() []*box { return slices.Concat(x.blocks, x.floats, x.lines) }
 
 type painter struct {
 	l *layouter
@@ -58,12 +58,12 @@ func (p *painter) add(out []target, b *box) []target {
 }
 
 // context paints a box that forms a stacking context.
-func (p *painter) context(b *box, depth int) []target {
+func (p *painter) context(b *box, depth int) []*box {
 	ctx := &stacking{}
 	var own layers
 	p.kids(b, &own, ctx, depth)
 	slices.SortStableFunc(ctx.units, func(a, b *unit) int { return cmp.Compare(a.z, b.z) })
-	out := p.add(nil, b)
+	out := []*box{b}
 	i := 0
 	for ; i < len(ctx.units) && ctx.units[i].z < 0; i++ {
 		out = append(out, ctx.units[i].items...)
@@ -100,20 +100,20 @@ func (p *painter) kids(b *box, into *layers, ctx *stacking, depth int) {
 			// Positioned descendants belong to the surrounding context.
 			var own layers
 			p.kids(k, &own, ctx, depth+1)
-			u.items = append(p.add(nil, k), own.all()...)
+			u.items = append([]*box{k}, own.all()...)
 		case k.kind != kText && k.s.float != noFloat && b.kind != kGrid:
 			var own layers
 			p.kids(k, &own, ctx, depth+1)
-			into.floats = append(p.add(into.floats, k), own.all()...)
+			into.floats = append(append(into.floats, k), own.all()...)
 		case k.atomic():
 			var own layers
 			p.kids(k, &own, ctx, depth+1)
-			into.lines = append(p.add(into.lines, k), own.all()...)
+			into.lines = append(append(into.lines, k), own.all()...)
 		case k.inlineLevel():
-			into.lines = p.add(into.lines, k)
+			into.lines = append(into.lines, k)
 			p.kids(k, into, ctx, depth+1)
 		default:
-			into.blocks = p.add(into.blocks, k)
+			into.blocks = append(into.blocks, k)
 			p.kids(k, into, ctx, depth+1)
 		}
 	}
@@ -128,7 +128,11 @@ func (v *View) displayList() ([]target, error) {
 		return v.hits, nil
 	}
 	p := &painter{v.newLayouter()}
-	err := v.guard(&p.l.work, func() { v.hits = p.context(v.tree.root, 0) })
+	err := v.guard(&p.l.work, func() {
+		for _, b := range p.context(v.tree.root, 0) {
+			v.hits = p.add(v.hits, b)
+		}
+	})
 	return v.hits, err
 }
 
