@@ -931,16 +931,19 @@ Use \-json to print the leader and bindings as one JSON object.
 .B \-version
 Print the version and exit.
 .TP
-.BI \-completion " carapace"
-Print a
-.BR carapace (1)
-spec for bobo's flags and exit. Save it as
-.I bobo.yaml
-in carapace's specs directory, such as
-.I ~/.config/carapace/specs
-on Linux or
-.I "~/Library/Application Support/carapace/specs"
-on macOS.
+.BI \-completion " SHELL"
+Print completion definitions for zsh, bash, fish or carapace and exit.
+Packages install bash and fish definitions in the standard system completion
+directories. Source the zsh output from
+.I .zshrc
+with
+.BR "source <(bobo -completion zsh)" .
+.TP
+.B \-install
+With \-completion carapace, install the generated spec in carapace's user
+config directory and print its path. A prior bobo generated file is replaced
+atomically. An existing file without the generated marker is kept and causes
+an error.
 .TP
 .B \-help
 Print the flags and exit.

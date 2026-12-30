@@ -106,6 +106,8 @@ func run(args []string, version string, token notion.Token) error {
 	case commandCompletion:
 		fmt.Print(opts.completion)
 		return nil
+	case commandInstallCompletion:
+		return installCarapaceCommand(opts.completion)
 	case commandHistory:
 		return historyCmd(os.Stdout, os.Stderr, history.New(opts.statePath, false), opts.clearHistory)
 	case commandCachePurge:
