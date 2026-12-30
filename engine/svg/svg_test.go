@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -290,6 +291,54 @@ func TestUseSymbolExpansionTable(t *testing.T) {
 	}
 }
 
+func TestClipPathUnitsAndNestedReferences(t *testing.T) {
+	for _, tc := range []struct {
+		name, units    string
+		width          float64
+		nested         bool
+		wantRightAlpha uint8
+	}{
+		{"user space", "userSpaceOnUse", 5, false, 0},
+		{"object bounding box", "objectBoundingBox", .5, false, 0},
+		{"nested intersection", "userSpaceOnUse", 8, true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := elem("svg", nil)
+			defs := elem("defs", nil)
+			clip := elem("clipPath", map[string]string{"id": "c", "clipPathUnits": tc.units})
+			clipWidth := strconv.FormatFloat(tc.width, 'f', -1, 64)
+			if tc.units == "objectBoundingBox" {
+				_ = clip.AppendChild(elem("rect", map[string]string{"width": clipWidth, "height": "1"}))
+			} else {
+				_ = clip.AppendChild(elem("rect", map[string]string{"width": clipWidth, "height": "10"}))
+			}
+			if tc.nested {
+				inner := elem("clipPath", map[string]string{"id": "inner", "clipPathUnits": "userSpaceOnUse"})
+				_ = inner.AppendChild(elem("rect", map[string]string{"width": "5", "height": "10"}))
+				_ = clip.SetAttribute("clip-path", "url(#inner)")
+				_ = defs.AppendChild(inner)
+			}
+			_ = defs.AppendChild(clip)
+			_ = root.AppendChild(defs)
+			_ = root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "red", "clip-path": "url(#c)"}))
+			shapes, err := Shapes(root, Viewport{10, 10}, Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, _ := paint.NewSurface(10, 10, paint.Limits{})
+			if err := Draw(context.Background(), s, shapes, paint.Identity); err != nil {
+				t.Fatal(err)
+			}
+			if got := pixelAt(s, 7, 5).A; got != tc.wantRightAlpha {
+				t.Fatalf("right alpha=%d want=%d", got, tc.wantRightAlpha)
+			}
+			if got := pixelAt(s, 2, 5).A; got == 0 {
+				t.Fatal("clip removed its interior")
+			}
+		})
+	}
+}
+
 func TestViewBoxPreserveAspectRatioAllAlignments(t *testing.T) {
 	alignments := []struct {
 		name       string
@@ -454,5 +503,31 @@ func FuzzTransform(fuzzer *testing.F) {
 		if err == nil && !finiteAffine(transform) {
 			t.Fatalf("invalid transform: %+v", transform)
 		}
+	})
+}
+
+func FuzzSVGReferences(fuzzer *testing.F) {
+	fuzzer.Add([]byte{0, 1, 2, 3})
+	fuzzer.Add([]byte{255, 255, 0, 1, 2, 3, 4, 5})
+	fuzzer.Fuzz(func(t *testing.T, data []byte) {
+		root := elem("svg", nil)
+		defs := elem("defs", nil)
+		count := len(data)
+		if count > 24 {
+			count = 24
+		}
+		for i := 0; i < count; i++ {
+			id := fmt.Sprintf("n%d", i)
+			next := fmt.Sprintf("n%d", int(data[i])%(count+1))
+			node := elem("linearGradient", map[string]string{"id": id, "href": "#" + next})
+			_ = node.AppendChild(elem("stop", map[string]string{"offset": "0", "stop-color": "red"}))
+			_ = node.AppendChild(elem("stop", map[string]string{"offset": "1", "stop-color": "blue"}))
+			_ = defs.AppendChild(node)
+		}
+		_ = root.AppendChild(defs)
+		if count > 0 {
+			_ = root.AppendChild(elem("rect", map[string]string{"width": "10", "height": "10", "fill": "url(#n0)"}))
+		}
+		_, _ = Shapes(root, Viewport{10, 10}, Limits{MaxDepth: 16, MaxShapes: 32, MaxPoints: 128})
 	})
 }

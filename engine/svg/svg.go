@@ -28,6 +28,20 @@ type Shape struct {
 	Visible          bool
 	NoFill           bool
 	NonScalingStroke bool
+	Clips            []ClipPath
+}
+
+// ClipShape is one transformed member of an SVG clip region.
+type ClipShape struct {
+	Path      *paint.Path
+	Transform paint.Affine
+	Rule      paint.FillRule
+}
+
+// ClipPath is a union of shapes intersected with its nested clip regions.
+type ClipPath struct {
+	Shapes []ClipShape
+	Nested []ClipPath
 }
 
 // Paint holds a solid SVG paint or none.
@@ -102,8 +116,8 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 	points := 0
 	visited := 0
 	activeUse := make(map[string]bool)
-	var walk func(*dom.Node, paint.Affine, int, Viewport, svgStyle, int) error
-	walk = func(node *dom.Node, parentTransform paint.Affine, depth int, viewport Viewport, inherited svgStyle, useDepth int) error {
+	var walk func(*dom.Node, paint.Affine, int, Viewport, svgStyle, int, []string) error
+	walk = func(node *dom.Node, parentTransform paint.Affine, depth int, viewport Viewport, inherited svgStyle, useDepth int, inheritedClips []string) error {
 		if depth > lim.MaxDepth {
 			return ErrLimit
 		}
@@ -131,6 +145,14 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 		}
 		if name == "svg" {
 			transform, viewport = svgViewport(node, transform, viewport)
+		}
+		clips := inheritedClips
+		clipText := attribute(node, "clip-path")
+		if styled := cssDecl(attribute(node, "style"), "clip-path", ""); styled != "" {
+			clipText = styled
+		}
+		if id := gradientRef(clipText); id != "" {
+			clips = append(append([]string(nil), clips...), id)
 		}
 		if name == "use" {
 			if useDepth >= 32 {
@@ -169,14 +191,14 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 				transform, viewport = symbolViewport(target, transform, Viewport{w, h})
 				for child := target.FirstChild; child != nil; child = child.NextSibling {
 					if child.Type == dom.ElementNode {
-						if err := walk(child, transform, depth+1, viewport, style, useDepth+1); err != nil {
+						if err := walk(child, transform, depth+1, viewport, style, useDepth+1, clips); err != nil {
 							return err
 						}
 					}
 				}
 				return nil
 			}
-			return walk(target, transform, depth+1, viewport, style, useDepth+1)
+			return walk(target, transform, depth+1, viewport, style, useDepth+1, clips)
 		}
 		if name != "svg" && name != "g" && name != "a" && name != "switch" {
 			path, err := geometry(node, viewport, lim.MaxPoints-points)
@@ -201,7 +223,17 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 					stroke.Source = source
 					stroke.None = false
 				}
-				out = append(out, Shape{Path: path, Transform: transform, Rule: style.rule, Fill: fill, Stroke: stroke, StrokeStyle: style.strokeStyle, Visible: style.visible, NoFill: name == "line", NonScalingStroke: style.nonScaling})
+				resolvedClips := make([]ClipPath, 0, len(clips))
+				for _, id := range clips {
+					clip, err := resolveClipPath(id, defs, path, viewport, lim.MaxDepth, lim.MaxPoints-points)
+					if err != nil {
+						return err
+					}
+					if clip != nil {
+						resolvedClips = append(resolvedClips, *clip)
+					}
+				}
+				out = append(out, Shape{Path: path, Transform: transform, Rule: style.rule, Fill: fill, Stroke: stroke, StrokeStyle: style.strokeStyle, Visible: style.visible, NoFill: name == "line", NonScalingStroke: style.nonScaling, Clips: resolvedClips})
 				if len(out) > lim.MaxShapes {
 					return ErrLimit
 				}
@@ -212,20 +244,20 @@ func Shapes(root *dom.Node, vp Viewport, lim Limits) ([]Shape, error) {
 				if child.Type != dom.ElementNode || switchChildFails(child) {
 					continue
 				}
-				return walk(child, transform, depth+1, viewport, style, useDepth)
+				return walk(child, transform, depth+1, viewport, style, useDepth, clips)
 			}
 			return nil
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			if child.Type == dom.ElementNode {
-				if err := walk(child, transform, depth+1, viewport, style, useDepth); err != nil {
+				if err := walk(child, transform, depth+1, viewport, style, useDepth, clips); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	}
-	if err := walk(root, paint.Identity, 0, vp, defaultStyle(), 0); err != nil {
+	if err := walk(root, paint.Identity, 0, vp, defaultStyle(), 0, nil); err != nil {
 		return nil, err
 	}
 	return out, nil

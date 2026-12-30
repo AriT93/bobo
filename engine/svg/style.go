@@ -226,6 +226,10 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 		if !shape.Visible || shape.Path == nil {
 			continue
 		}
+		pushed, err := pushShapeClips(ctx, surface, shape.Clips)
+		if err != nil {
+			return err
+		}
 		tr := Mul(transform, shape.Transform)
 		if !shape.Fill.None && !shape.NoFill {
 			var err error
@@ -235,6 +239,7 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 				err = surface.Fill(ctx, shape.Path, shape.Fill.Color, shape.Rule, tr)
 			}
 			if err != nil {
+				popShapeClips(surface, pushed)
 				return err
 			}
 		}
@@ -245,12 +250,14 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 				var err error
 				path, err = transformPath(path, tr)
 				if err != nil {
+					popShapeClips(surface, pushed)
 					return err
 				}
 				strokeTr = paint.Identity
 			}
 			outline, err := paint.Stroke(ctx, path, shape.StrokeStyle, strokeTr, 0)
 			if err != nil {
+				popShapeClips(surface, pushed)
 				return err
 			}
 			if shape.Stroke.Source != nil {
@@ -259,11 +266,51 @@ func Draw(ctx context.Context, surface *paint.Surface, shapes []Shape, transform
 				err = surface.Fill(ctx, outline, shape.Stroke.Color, paint.NonZero, paint.Identity)
 			}
 			if err != nil {
+				popShapeClips(surface, pushed)
 				return err
 			}
 		}
+		popShapeClips(surface, pushed)
 	}
 	return nil
+}
+
+func pushShapeClips(ctx context.Context, surface *paint.Surface, clips []ClipPath) (int, error) {
+	pushed := 0
+	var push func(ClipPath) error
+	push = func(clip ClipPath) error {
+		path, err := mergeClipShapes(clip.Shapes, 0)
+		if err != nil {
+			return err
+		}
+		rule := paint.NonZero
+		if len(clip.Shapes) > 0 {
+			rule = clip.Shapes[0].Rule
+		}
+		if err = surface.PushClipPath(ctx, path, rule, paint.Identity); err != nil {
+			return err
+		}
+		pushed++
+		for _, nested := range clip.Nested {
+			if err := push(nested); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, clip := range clips {
+		if err := push(clip); err != nil {
+			popShapeClips(surface, pushed)
+			return 0, err
+		}
+	}
+	return pushed, nil
+}
+
+func popShapeClips(surface *paint.Surface, count int) {
+	for i := 0; i < count; i++ {
+		_ = surface.PopClip()
+	}
 }
 
 func transformPath(src *paint.Path, tr paint.Affine) (*paint.Path, error) {

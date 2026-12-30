@@ -10,4 +10,6 @@ Malformed path data and point lists retain their successfully parsed prefix. Inv
 
 `use` expands local `href` references, including `symbol` viewBox and width/height mappings. Nested expansions, active reference cycles, total visited elements, geometry points, and output shapes are bounded by `Limits`.
 
+`clipPath` supports user space and object bounding box units, `clip-rule`, unions of child shapes, and nested clip references. Each clip is applied through the paint surface clip stack and consumes its configured mask and work budgets.
+
 Definitions such as `defs`, `symbol`, `clipPath`, `mask`, `marker`, and `pattern` are skipped. `switch` selects the first element child without a nonempty `requiredExtensions` or `systemLanguage` attribute; this does not evaluate language tags or extension support.
