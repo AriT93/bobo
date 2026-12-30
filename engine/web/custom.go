@@ -65,6 +65,8 @@ type registry struct {
 	busy   bool
 }
 
+func (r *registry) IsScopedRegistry() bool { return r.scoped }
+
 func newRegistry(w *Window, scoped bool) *registry {
 	r := &registry{w: w, defs: map[string]*definition{}, ctors: map[*js.Ref]*definition{},
 		wanted: map[string]*idl.Promise[api.CustomElementConstructor]{}}
@@ -347,20 +349,10 @@ func nodeRegistry(w *Window, n *dom.Node) *registry {
 		return nil
 	}
 	if n.CustomRegistry != nil {
-		if n.CustomRegistry == dom.NullRegistry || n.CustomRegistry == dom.KeepNullRegistry {
+		if n.CustomRegistry == dom.NullRegistry {
 			return nil
 		}
 		r, _ := n.CustomRegistry.(*registry)
-		return r
-	}
-	for parent := n.Parent; parent != nil; parent = parent.Parent {
-		if parent.CustomRegistry == nil {
-			continue
-		}
-		if parent.CustomRegistry == dom.NullRegistry || parent.CustomRegistry == dom.KeepNullRegistry {
-			return nil
-		}
-		r, _ := parent.CustomRegistry.(*registry)
 		return r
 	}
 	d := n.Document()
@@ -387,8 +379,7 @@ func setNodeRegistry(w *Window, n *dom.Node, r *registry) {
 	if n == nil {
 		return
 	}
-	// The window registry is the document default, so ordinary page elements
-	// need no per-node registry state.
+	// A global registry is represented by the owning document's default.
 	if r != nil && n.Document() == w.doc.n && r == w.registry {
 		n.CustomRegistry = nil
 		return

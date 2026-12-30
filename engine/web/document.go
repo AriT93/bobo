@@ -467,14 +467,10 @@ func (d *document) ImportNode(v api.Node, options any) (api.Node, error) {
 		item := stack[last]
 		stack = stack[:last]
 		source, copy, childFallback := item.source, item.copy, item.fallback
-		if source.CustomRegistry == dom.KeepNullRegistry {
-			if source.Type == dom.ShadowRootNode && childFallback != nil && !item.keptNull {
-				copy.CustomRegistry = childFallback
-			} else {
-				copy.CustomRegistry = dom.KeepNullRegistry
-				childFallback = nil
-				item.keptNull = true
-			}
+		if source.Type == dom.ShadowRootNode && source.KeepCustomElementRegistryNull {
+			copy.CustomRegistry = dom.NullRegistry
+			childFallback = nil
+			item.keptNull = true
 		} else if source.CustomRegistry == dom.NullRegistry || nodeRegistry(d.w, source) == nil {
 			if childFallback != nil && !item.keptNull {
 				copy.CustomRegistry = childFallback

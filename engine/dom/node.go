@@ -160,7 +160,8 @@ type Node struct {
 	FormOwner weak.Pointer[Node]
 	// CustomRegistry is the registry assigned by the DOM and HTML algorithms.
 	// Nil uses the document default; NullRegistry is an explicit null registry.
-	CustomRegistry any
+	CustomRegistry                any
+	KeepCustomElementRegistryNull bool
 }
 
 // HasCustomState reports whether the element has a custom state name.
@@ -559,14 +560,8 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 		}
 	}
 	for _, c := range nodes {
-		if c.Type == ElementNode && c.CustomRegistry == NullRegistry && n.CustomRegistry == nil {
-			if h := n.hooks().RegistryDefault; h != nil {
-				if registry, ok := h(); ok {
-					DefaultNullRegistry(c, registry)
-				}
-			}
-		}
 		c.adopt(n.Document())
+		c.updateInsertedRegistries(n)
 		c.treeVersion++
 		c.Parent = n
 		c.PrevSibling = prev
@@ -598,6 +593,43 @@ func (n *Node) insert(child, ref *Node, replace bool) error {
 		n.treeChanged(c, true)
 	}
 	return nil
+}
+
+func (n *Node) updateInsertedRegistries(parent *Node) {
+	type item struct {
+		n              *Node
+		parentRegistry any
+	}
+	parentRegistry := any(nil)
+	if parent != nil {
+		parentRegistry = parent.CustomRegistry
+		if parent.Type == ShadowRootNode && parent.KeepCustomElementRegistryNull {
+			parentRegistry = NullRegistry
+		}
+	}
+	stack := []item{{n: n, parentRegistry: parentRegistry}}
+	for len(stack) > 0 {
+		last := len(stack) - 1
+		current := stack[last]
+		stack = stack[:last]
+		v := current.n
+		if v.Type == ElementNode && v.CustomRegistry == NullRegistry {
+			v.CustomRegistry = effectiveGlobalRegistry(current.parentRegistry, v.Document())
+		}
+		childRegistry := v.CustomRegistry
+		if v.Type == ShadowRootNode && v.KeepCustomElementRegistryNull {
+			childRegistry = NullRegistry
+		}
+		for c := v.FirstChild; c != nil; c = c.NextSibling {
+			stack = append(stack, item{n: c, parentRegistry: childRegistry})
+		}
+		if v.Shadow != nil {
+			stack = append(stack, item{n: v.Shadow, parentRegistry: childRegistry})
+		}
+		if v.Content != nil {
+			stack = append(stack, item{n: v.Content, parentRegistry: childRegistry})
+		}
+	}
 }
 
 // added runs what follows an insertion.
@@ -691,6 +723,22 @@ func (n *Node) adopt(doc *Document) {
 		stack = stack[:len(stack)-1]
 		v, owner := item.n, item.doc
 		v.OwnerDocument = owner
+		if v.Type == ShadowRootNode {
+			if (v.CustomRegistry == NullRegistry && !v.KeepCustomElementRegistryNull) || (v.CustomRegistry != nil && v.CustomRegistry != NullRegistry && !registryScoped(v.CustomRegistry)) {
+				v.CustomRegistry = effectiveGlobalRegistry(nil, owner)
+			}
+		} else if v.Type == ElementNode && (v.CustomRegistry == NullRegistry || (v.CustomRegistry != nil && !registryScoped(v.CustomRegistry))) {
+			parent := v.Parent
+			registry := any(nil)
+			if v.CustomRegistry != nil && v.CustomRegistry != NullRegistry || parent == nil || parent.Type == DocumentFragmentNode && parent.Parent == nil {
+				registry = effectiveGlobalRegistry(nil, owner)
+			} else if parent.Type == ShadowRootNode && parent.KeepCustomElementRegistryNull {
+				registry = NullRegistry
+			} else {
+				registry = effectiveGlobalRegistry(parent.CustomRegistry, owner)
+			}
+			v.CustomRegistry = registry
+		}
 		if owner != nil && owner.Info != nil && owner.Info.Hooks.Adopted != nil && v.Type == ElementNode {
 			owner.Info.Hooks.Adopted(v, from)
 		}
@@ -726,7 +774,7 @@ func (n *Node) CloneNode(deep bool) (*Node, error) {
 		return nil, NotSupportedError
 	}
 	clone := func(v, owner *Node) *Node {
-		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, InternalsAvailable: v.InternalsAvailable, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner, CustomRegistry: v.CustomRegistry}
+		return &Node{Type: v.Type, Data: v.Data, DataAtom: v.DataAtom, NamespaceURI: v.NamespaceURI, Prefix: v.Prefix, Target: v.Target, Attributes: append([]Attribute(nil), v.Attributes...), value: v.value, Mode: v.Mode, ShadowMode: v.ShadowMode, Clonable: v.Clonable, Serializable: v.Serializable, DelegatesFocus: v.DelegatesFocus, InternalsAvailable: v.InternalsAvailable, ManualSlots: v.ManualSlots, Nonce: v.Nonce, hostFlag: v.hostFlag, OwnerDocument: owner, CustomRegistry: v.CustomRegistry, KeepCustomElementRegistryNull: v.KeepCustomElementRegistryNull}
 	}
 	root := clone(n, n.OwnerDocument)
 	if i := n.Info; i != nil {
@@ -833,17 +881,8 @@ func (n *Node) ReplaceAll(c *Node) error {
 	}
 	n.slotsBefore(added, false)
 	for _, v := range added {
-		if v.Type == ElementNode && v.CustomRegistry == NullRegistry && n.CustomRegistry == nil {
-			if h := n.hooks().RegistryDefault; h != nil {
-				if registry, ok := h(); ok {
-					DefaultNullRegistry(v, registry)
-				}
-			}
-		}
-		if v.Type == ElementNode && v.CustomRegistry == nil && n.CustomRegistry != nil {
-			v.CustomRegistry = n.CustomRegistry
-		}
 		v.adopt(n.Document())
+		v.updateInsertedRegistries(n)
 		v.treeVersion++
 		v.Parent, v.PrevSibling = n, n.LastChild
 		if n.LastChild == nil {

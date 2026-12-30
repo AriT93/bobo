@@ -97,6 +97,23 @@ String(imported.customElementRegistry === registry)`); got != "true" {
 	}
 }
 
+func TestAdoptionKeepsNullChildrenUnderScopedParents(t *testing.T) {
+	p := open(t, nil, ``, options_{}).settle()
+	defer p.close()
+	if got := p.eval(`
+	const other = document.implementation.createHTMLDocument("");
+const scoped = new CustomElementRegistry();
+const nullParent = document.createElement("div", {customElementRegistry: null});
+const defaulted = document.createElement("a-b", {customElementRegistry: null});
+nullParent.append(defaulted);
+const parent = document.createElement("div", {customElementRegistry: scoped});
+const child = document.createElement("a-b", {customElementRegistry: null});
+	parent.append(child); other.adoptNode(parent); other.body.append(parent);
+	String([defaulted.customElementRegistry === null, parent.customElementRegistry === scoped, child.customElementRegistry === null].join("|"))`); got != "true|true|true" {
+		t.Fatalf("adoption under scoped parent: %s", got)
+	}
+}
+
 func TestCustomizedBuiltinCreatedBeforeDefinitionUpgrades(t *testing.T) {
 	p := open(t, nil, ``, options_{}).settle()
 	defer p.close()
@@ -205,7 +222,7 @@ func TestImportNodeVeryDeepTree(t *testing.T) {
 			importedLast = n
 		}
 	})
-	if importedLast == nil || importedLast.CustomRegistry != r {
+	if importedLast == nil || nodeRegistry(p.w, importedLast) != r {
 		t.Fatal("deep import did not apply registry to deepest node")
 	}
 }

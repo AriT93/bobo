@@ -82,18 +82,24 @@ type RegistrySentinel uint8
 // NullRegistry marks a node whose custom element registry is explicitly null.
 const NullRegistry RegistrySentinel = 1
 
-// KeepNullRegistry marks a parser-created null boundary, which also prevents
-// a clone's fallback registry from reaching its descendants.
-const KeepNullRegistry RegistrySentinel = 2
-
-// DefaultNullRegistry replaces an explicit null registry with the given
-// document default. It leaves scoped registries and unassigned nodes alone.
-func DefaultNullRegistry(n *Node, fallback any) bool {
-	if n == nil || n.CustomRegistry != NullRegistry || fallback == nil {
-		return false
+func registryScoped(registry any) bool {
+	if scoped, ok := registry.(interface{ IsScopedRegistry() bool }); ok {
+		return scoped.IsScopedRegistry()
 	}
-	n.CustomRegistry = fallback
-	return true
+	return false
+}
+
+func effectiveGlobalRegistry(registry any, doc *Document) any {
+	if registry == nil {
+		if doc == nil {
+			return nil
+		}
+		registry = doc.CustomRegistry
+	}
+	if registry == NullRegistry || registryScoped(registry) {
+		return NullRegistry
+	}
+	return registry
 }
 
 // ChangeKind is what a Change is about.
