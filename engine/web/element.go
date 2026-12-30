@@ -368,7 +368,7 @@ func (w *Window) parseFragmentFor(context *dom.Node, markup string, declarative 
 		if registryContext.CustomRegistry == dom.NullRegistry {
 			dom.WalkShadows(f, func(n *dom.Node) {
 				if n.CustomRegistry == nil {
-					n.SetCustomRegistry(dom.NullRegistry)
+					n.CustomRegistry = dom.NullRegistry
 				}
 			})
 		}
@@ -381,9 +381,9 @@ func (w *Window) parseFragmentFor(context *dom.Node, markup string, declarative 
 					if n.Type != dom.ElementNode || n.NamespaceURI != dom.HTML || n.CustomRegistry != nil && (n.CustomRegistry != dom.NullRegistry || n.KeepCustomElementRegistryNull) {
 						return
 					}
-					n.SetCustomRegistry(registry)
+					n.CustomRegistry = registry
 				} else if n.CustomRegistry == nil {
-					n.SetCustomRegistry(registry)
+					n.CustomRegistry = registry
 				}
 			})
 		}

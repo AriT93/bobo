@@ -294,7 +294,7 @@ func (r *registry) Initialize(root api.Node) error {
 		if n.CustomRegistry != nil && n.CustomRegistry != dom.NullRegistry {
 			return notSupported("the document already has a registry")
 		}
-		n.SetCustomRegistry(r)
+		n.CustomRegistry = r
 		return nil
 	}
 	dom.WalkAll(n, func(n *dom.Node) {
@@ -381,13 +381,13 @@ func setNodeRegistry(w *Window, n *dom.Node, r *registry) {
 	}
 	// The window registry is the document default, so ordinary page elements need no per-node registry state.
 	if r != nil && n.Document() == w.doc.n && r == w.registry {
-		n.SetCustomRegistry(nil)
+		n.CustomRegistry = nil
 		return
 	}
 	if r == nil {
-		n.SetCustomRegistry(dom.NullRegistry)
+		n.CustomRegistry = dom.NullRegistry
 	} else {
-		n.SetCustomRegistry(r)
+		n.CustomRegistry = r
 	}
 }
 

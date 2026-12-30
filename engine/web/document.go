@@ -478,17 +478,17 @@ func (d *document) setImportNodeRegistries(sourceRoot, cloneRoot *dom.Node, fall
 		stack = stack[:last]
 		source, clone, childFallback := item.source, item.clone, item.fallback
 		if source.Type == dom.ShadowRootNode && source.KeepCustomElementRegistryNull {
-			clone.SetCustomRegistry(dom.NullRegistry)
+			clone.CustomRegistry = dom.NullRegistry
 			childFallback = nil
 			item.keptNull = true
 		} else if source.CustomRegistry == dom.NullRegistry || nodeRegistry(d.w, source) == nil {
 			if childFallback != nil && !item.keptNull {
-				clone.SetCustomRegistry(childFallback)
+				clone.CustomRegistry = childFallback
 			} else {
-				clone.SetCustomRegistry(dom.NullRegistry)
+				clone.CustomRegistry = dom.NullRegistry
 			}
 		} else if r := nodeRegistry(d.w, source); r != nil && !r.scoped && d.n != d.w.doc.n {
-			clone.SetCustomRegistry(dom.NullRegistry)
+			clone.CustomRegistry = dom.NullRegistry
 		}
 		srcChild, cloneChild := source.FirstChild, clone.FirstChild
 		for srcChild != nil && cloneChild != nil {

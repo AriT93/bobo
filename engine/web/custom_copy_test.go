@@ -74,7 +74,8 @@ String([e.customElementRegistry === null, parent.firstChild.customElementRegistr
 	}
 }
 
-func TestDeepCustomElementRegistryInsertion(t *testing.T) {
+// An insertion gives no registry (DOM §4.2.3): only a move to another document does.
+func TestInsertionKeepsNullRegistry(t *testing.T) {
 	for _, c := range []struct {
 		name, script, want string
 	}{
@@ -82,22 +83,22 @@ func TestDeepCustomElementRegistryInsertion(t *testing.T) {
 const N = {customElementRegistry:null}; const mk = () => document.createElement("div", N);
 const a = mk(), b = mk(), c = mk(), d = mk(); c.append(d); b.append(c); a.append(b);
 document.body.append(a);
-[a,b,c,d].map(x => x.customElementRegistry === customElements).join()`, "true,true,true,true"},
+[a,b,c,d].map(x => x.customElementRegistry === null).join()`, "true,true,true,true"},
 		{"scoped host", `
 const r = new CustomElementRegistry(); const N = {customElementRegistry:null}; const mk = () => document.createElement("div", N);
 const h = document.createElement("div", {customElementRegistry:r});
 const a = mk(), b = mk(), c = mk(); b.append(c); a.append(b); h.append(a);
-[a,b,c].map(x => x.customElementRegistry === r).join()`, "true,true,true"},
+[a,b,c].map(x => x.customElementRegistry === null).join()`, "true,true,true"},
 		{"after removal", `
 const r = new CustomElementRegistry(); const N = {customElementRegistry:null}; const mk = () => document.createElement("div", N);
 const h = document.createElement("div", {customElementRegistry:r});
 const a = mk(), b = mk(), c = mk(); b.append(c); a.append(b); h.append(a); b.remove();
-const first = [b,c].map(x => x.customElementRegistry === r).join(); document.body.append(b);
-first + " " + [b,c].map(x => x.customElementRegistry === r).join()`, "true,true true,true"},
+const first = [b,c].map(x => x.customElementRegistry === null).join(); document.body.append(b);
+first + " " + [b,c].map(x => x.customElementRegistry === null).join()`, "true,true true,true"},
 		{"upgrade deep", `
 let made = 0; customElements.define("x-deep", class extends HTMLElement { constructor() { super(); made++ } });
 const N = {customElementRegistry:null}; const a = document.createElement("div", N), b = document.createElement("div", N);
-a.append(b); b.append(document.createElement("x-deep", N)); document.body.append(a); String(made)`, "1"},
+a.append(b); b.append(document.createElement("x-deep", N)); document.body.append(a); String(made)`, "0"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := open(t, nil, `<body></body>`, options_{}).settle()
@@ -127,7 +128,7 @@ func TestNullCustomElementRegistryAccessorIsNil(t *testing.T) {
 	p := open(t, nil, ``, options_{}).settle()
 	defer p.close()
 	d := p.w.obj(p.w.doc.n).(*document)
-	d.n.SetCustomRegistry(dom.NullRegistry)
+	d.n.CustomRegistry = dom.NullRegistry
 	if got := d.CustomElementRegistry(); got != nil {
 		t.Fatalf("null registry accessor returned a non-nil interface: %#v", got)
 	}
@@ -229,7 +230,7 @@ func TestInitializeVeryDeepTree(t *testing.T) {
 		}
 		last = child
 	}
-	dom.WalkAll(root, func(n *dom.Node) { n.SetCustomRegistry(dom.NullRegistry) })
+	dom.WalkAll(root, func(n *dom.Node) { n.CustomRegistry = dom.NullRegistry })
 	r := newRegistry(p.w, true)
 	if err := r.Initialize(p.w.obj(root).(api.Node)); err != nil {
 		t.Fatal(err)

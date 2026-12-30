@@ -33,24 +33,3 @@ func BenchmarkRegistryInsertionFlat(b *testing.B) {
 		}
 	}
 }
-
-func BenchmarkRegistryInsertionBottomUpAllNull(b *testing.B) {
-	for b.Loop() {
-		doc := NewDocument()
-		doc.SetCustomRegistry(scopedTestRegistry{})
-		parent, _ := doc.CreateElement("div")
-		n, _ := doc.CreateElement("div")
-		n.SetCustomRegistry(NullRegistry)
-		for range 3000 {
-			next, _ := doc.CreateElement("div")
-			next.SetCustomRegistry(NullRegistry)
-			if err := next.AppendChild(n); err != nil {
-				b.Fatal(err)
-			}
-			n = next
-		}
-		if err := parent.AppendChild(n); err != nil {
-			b.Fatal(err)
-		}
-	}
-}

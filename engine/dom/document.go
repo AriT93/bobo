@@ -21,9 +21,6 @@ type Info struct {
 	// View gets the events of the document after it, except load.
 	View  Target
 	Hooks Hooks
-	// HasCustomElementRegistry avoids registry work in documents that do not use
-	// explicit custom element registries.
-	HasCustomElementRegistry bool
 
 	// Watchers hear of every change that counts for Version, at once and before
 	// any hook. They must not change the tree. One that returns false is dropped.
@@ -40,7 +37,7 @@ type Info struct {
 // Hooks connect a host to the changes of a document. Nil functions are not
 // called.
 type Hooks struct {
-	// RegistryDefault returns the document's window registry for an inserted
+	// RegistryDefault returns the document's window registry for an
 	// node whose registry is explicitly null. It is only called for those nodes.
 	RegistryDefault func() (any, bool)
 	// TreeChanged runs after a child was inserted or removed, including in a
