@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep later history entries visible after unusually long records and bound saved titles
+
 ### Added
 
 - Support `ElementInternals` and form-associated custom elements (#230)

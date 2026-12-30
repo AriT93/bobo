@@ -44,6 +44,36 @@ func TestAppendAndLoad(t *testing.T) {
 	}
 }
 
+func TestLongHistoryLineDoesNotHideLaterEntries(t *testing.T) {
+	s := newStore(t)
+	if err := os.MkdirAll(filepath.Dir(s.Path()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	data := format(Entry{Time: time.Unix(1, 0), URL: "https://long.test/", Title: strings.Repeat("x", 2<<20)}) + format(Entry{Time: time.Unix(2, 0), URL: "https://later.test/"})
+	if err := os.WriteFile(s.Path(), []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Load()
+	if err != nil || len(got) != 2 || got[1].URL != "https://later.test/" {
+		t.Fatalf("Load returned %d entries, %v", len(got), err)
+	}
+}
+
+func TestAppendBoundsTitleAndSkipsLongURL(t *testing.T) {
+	s := newStore(t)
+	title := strings.Repeat("a", 4095) + "é" + "z"
+	if err := s.Append(Entry{Time: time.Unix(1, 0), URL: "https://title.test/", Title: title}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(Entry{Time: time.Unix(2, 0), URL: "https://" + strings.Repeat("a", 64<<10)}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Load()
+	if err != nil || len(got) != 1 || len(got[0].Title) != 4095 || !strings.HasSuffix(got[0].Title, "a") {
+		t.Fatalf("Load = %#v, %v", got, err)
+	}
+}
+
 func TestEscape(t *testing.T) {
 	s := newStore(t)
 	title := "tab\there\nnew\rline back\\slash \x1b[31mred\x07"
