@@ -16,6 +16,7 @@ import (
 
 var (
 	changeSeed     = flag.Uint64("change.seed", 0, "run only this seed of TestRandomChanges")
+	changeStart    = flag.Uint64("change.start", 1, "first seed of TestRandomChanges")
 	changeRuns     = flag.Uint64("change.runs", 300, "documents of TestRandomChanges")
 	changeVertical = flag.Bool("change.vertical", false, "run random changes in vertical writing modes")
 )
@@ -310,7 +311,7 @@ func TestRandomChanges(t *testing.T) {
 	// A break hiding display: contents descendants and a collapsed table
 	// changing size inside a flex container.
 	for _, seed := range []uint64{41439, 45332} {
-		if seed > *changeRuns {
+		if *changeStart == 1 && *changeRuns == 300 {
 			run(t, seed)
 		}
 	}
@@ -328,7 +329,7 @@ func TestRandomChanges(t *testing.T) {
 			if shards > 1 {
 				t.Parallel()
 			}
-			for seed := shard + 1; seed <= runs; seed += shards {
+			for seed := *changeStart + shard; seed < *changeStart+runs; seed += shards {
 				run(t, seed)
 			}
 		})
