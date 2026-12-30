@@ -82,6 +82,21 @@ func TestNullCustomElementRegistryAccessorIsNil(t *testing.T) {
 	}
 }
 
+func TestImportNodeUsesExplicitRegistryForUnassociatedElements(t *testing.T) {
+	p := open(t, nil, ``, options_{}).settle()
+	defer p.close()
+	if got := p.eval(`
+const target = document.implementation.createHTMLDocument();
+const registry = new CustomElementRegistry(); let made = 0;
+registry.define("x-import-fallback", class extends HTMLElement { constructor() { super(); made++ } });
+const source = target.createElement("x-import-fallback");
+const imported = target.importNode(source, {customElementRegistry: registry});
+
+String(imported.customElementRegistry === registry)`); got != "true" {
+		t.Fatalf("import fallback registry: %s", got)
+	}
+}
+
 func TestCustomizedBuiltinCreatedBeforeDefinitionUpgrades(t *testing.T) {
 	p := open(t, nil, ``, options_{}).settle()
 	defer p.close()

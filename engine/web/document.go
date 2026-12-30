@@ -427,15 +427,22 @@ func (d *document) CreateAttributeNS(ns *string, name string) (api.Attr, error) 
 func (d *document) ImportNode(v api.Node, options any) (api.Node, error) {
 	deep, _ := options.(bool)
 	var fallback *registry
+	fallbackSpecified := false
 	if o, ok := options.(api.ImportNodeOptions); ok {
 		deep = !o.SelfOnly
 		if o.CustomElementRegistry.Set {
+			fallbackSpecified = true
 			var valid bool
-			fallback, valid = o.CustomElementRegistry.Value.(*registry)
-			if !valid {
+			if o.CustomElementRegistry.Value != nil {
+				fallback, valid = o.CustomElementRegistry.Value.(*registry)
+			}
+			if o.CustomElementRegistry.Value == nil || !valid {
 				return nil, idl.TypeErrorf("customElementRegistry is not a CustomElementRegistry")
 			}
 		}
+	}
+	if !fallbackSpecified {
+		fallback, _ = d.CustomElementRegistry().(*registry)
 	}
 	n := domNode(v)
 	if n.Type == dom.DocumentNode || n.Type == dom.ShadowRootNode {
@@ -445,31 +452,54 @@ func (d *document) ImportNode(v api.Node, options any) (api.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A global registry belongs to its window. Importing a node into a
-	// document with a scoped registry preserves the source node's null
-	// registry state instead of carrying that window's global registry over.
-	if target, ok := d.n.CustomRegistry.(*registry); ok && target.scoped {
-		dom.WalkAll(c, func(n *dom.Node) {
-			if n.CustomRegistry == nil {
-				n.CustomRegistry = dom.NullRegistry
-			} else if r, ok := n.CustomRegistry.(*registry); ok && !r.scoped {
-				n.CustomRegistry = dom.NullRegistry
-			} else if n.CustomRegistry == dom.NullRegistry {
-				n.CustomRegistry = target
+	// Clone a node step 2 uses the import registry only for nodes with no
+	// registry. NullRegistry is the explicit null boundary from declarative
+	// markup and must survive an import option.
+	type cloneRegistry struct {
+		source, copy *dom.Node
+		fallback     *registry
+		keptNull     bool
+		shadow       bool
+	}
+	stack := []cloneRegistry{{source: n, copy: c, fallback: fallback}}
+	for len(stack) > 0 {
+		last := len(stack) - 1
+		item := stack[last]
+		stack = stack[:last]
+		source, copy, childFallback := item.source, item.copy, item.fallback
+		if source.CustomRegistry == dom.KeepNullRegistry {
+			if source.Type == dom.ShadowRootNode && childFallback != nil && !item.keptNull {
+				copy.CustomRegistry = childFallback
+			} else {
+				copy.CustomRegistry = dom.KeepNullRegistry
+				childFallback = nil
+				item.keptNull = true
 			}
-		})
+		} else if source.CustomRegistry == dom.NullRegistry || nodeRegistry(d.w, source) == nil {
+			if childFallback != nil && !item.keptNull {
+				copy.CustomRegistry = childFallback
+			} else {
+				copy.CustomRegistry = dom.NullRegistry
+			}
+		} else if r := nodeRegistry(d.w, source); r != nil && !r.scoped && d.n != d.w.doc.n {
+			copy.CustomRegistry = dom.NullRegistry
+		}
+		srcChild, copyChild := source.FirstChild, copy.FirstChild
+		for srcChild != nil && copyChild != nil {
+			stack = append(stack, cloneRegistry{source: srcChild, copy: copyChild, fallback: childFallback, keptNull: item.keptNull})
+			srcChild, copyChild = srcChild.NextSibling, copyChild.NextSibling
+		}
+		if source.Shadow != nil && copy.Shadow != nil {
+			stack = append(stack, cloneRegistry{source: source.Shadow, copy: copy.Shadow, shadow: true})
+		}
+		if source.Content != nil && copy.Content != nil {
+			stack = append(stack, cloneRegistry{source: source.Content, copy: copy.Content, fallback: childFallback, keptNull: item.keptNull})
+		}
 	}
 	if c.OwnerDocument != d.n {
 		if err := d.n.AdoptNode(c); err != nil {
 			return nil, ex(err)
 		}
-	}
-	if fallback != nil {
-		dom.WalkAll(c, func(n *dom.Node) {
-			if nodeRegistry(d.w, n) == nil {
-				setNodeRegistry(d.w, n, fallback)
-			}
-		})
 	}
 	d.w.upgradeCustomElements(c)
 	return as[api.Node](c), nil

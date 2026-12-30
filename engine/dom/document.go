@@ -82,6 +82,10 @@ type RegistrySentinel uint8
 // NullRegistry marks a node whose custom element registry is explicitly null.
 const NullRegistry RegistrySentinel = 1
 
+// KeepNullRegistry marks a parser-created null boundary, which also prevents
+// a clone's fallback registry from reaching its descendants.
+const KeepNullRegistry RegistrySentinel = 2
+
 // DefaultNullRegistry replaces an explicit null registry with the given
 // document default. It leaves scoped registries and unassigned nodes alone.
 func DefaultNullRegistry(n *Node, fallback any) bool {
