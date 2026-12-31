@@ -14,7 +14,7 @@ require (
 	github.com/bluekeyes/go-gitdiff v0.9.0
 	github.com/charmbracelet/colorprofile v0.4.3
 	github.com/charmbracelet/ultraviolet v0.0.0-20261229074204-f495e02b24d4
-	github.com/charmbracelet/x/ansi v0.12.3
+	github.com/charmbracelet/x/ansi v0.12.4
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/chromedp/cdproto v0.162.8
 	github.com/chromedp/chromedp v0.25.0
