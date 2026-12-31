@@ -5,7 +5,6 @@ import (
 	"image/color"
 	"math"
 	"testing"
-	"time"
 
 	"github.com/AriT93/bobo/engine/layout"
 	"github.com/AriT93/bobo/engine/paint"
@@ -142,6 +141,7 @@ func near(a, b color.NRGBA) bool {
 	return max(a.G, b.G)-min(a.G, b.G) <= 2 && max(a.B, b.B)-min(a.B, b.B) <= 2
 }
 
+// Bounded work: without it the test would not end.
 func TestHostileBorders(t *testing.T) {
 	for _, style := range []string{"dashed", "dotted", "double", "groove"} {
 		for _, width := range []float64{0.001, 1, 5, 1e9, math.Inf(1), math.NaN()} {
@@ -150,12 +150,8 @@ func TestHostileBorders(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				start := time.Now()
 				_ = Draw(context.Background(), s, []layout.DisplayItem{{Kind: layout.DisplayBorder, Rect: layout.Rect{W: 9e5, H: 9e5}, Radii: fourSides([2]float64{radius, radius}),
 					BorderWidths: [4]float64{width, 2, width, width}, BorderStyles: fourSides(style), BorderColors: fourSides(red)}})
-				if d := time.Since(start); d > 2*time.Second {
-					t.Errorf("%s %v %v took %v", style, width, radius, d)
-				}
 			}
 		}
 	}

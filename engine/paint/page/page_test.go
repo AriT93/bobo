@@ -7,7 +7,6 @@ import (
 	"math"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/AriT93/bobo/engine/html"
 	"github.com/AriT93/bobo/engine/layout"
@@ -116,23 +115,23 @@ func TestBoxShadowOutsideTranslucentBox(t *testing.T) {
 
 // Too many or too large shadows are left out; the page is still painted.
 func TestManyShadows(t *testing.T) {
-	s, err := paint.NewSurface(800, 600, paint.Limits{})
+	const work = 20_000_000
+	s, err := paint.NewSurface(200, 150, paint.Limits{MaxWork: work})
 	if err != nil {
 		t.Fatal(err)
 	}
-	box := layout.Rect{W: 700, H: 500}
+	box := layout.Rect{W: 180, H: 120}
 	var items []layout.DisplayItem
 	for i := range 5000 {
 		blur := []float64{4, 40, 5000, 1e300, math.NaN()}[i%5]
 		items = append(items, layout.DisplayItem{Kind: layout.DisplayShadow, Rect: box, Shadow: &layout.Shadow{X: 3, Blur: blur, Color: color.NRGBA{A: 9}}})
 	}
 	items = append(items, layout.DisplayItem{Kind: layout.DisplayBackground, Rect: box, Color: red})
-	start := time.Now()
 	if err := Draw(context.Background(), s, items); err != nil {
 		t.Fatal(err)
 	}
-	if d := time.Since(start); d > 5*time.Second {
-		t.Errorf("took %v", d)
+	if left := s.RemainingWork(); left < work/3 || left > work/2 {
+		t.Errorf("%d of %d work left", left, work)
 	}
 	if s.Pixels()[0] != 255 || s.Pixels()[1] != 0 {
 		t.Error("the box is missing")
@@ -339,13 +338,10 @@ func TestOpacityLayers(t *testing.T) {
 }
 
 func TestManyLayers(t *testing.T) {
-	// 900 layers inside each other, each as large as the page
-	start := time.Now()
-	at := drawHTML(t, 800, 600, `<style>body{margin:0}div{opacity:.999;height:600px;background:red}</style>`+strings.Repeat("<div>", 900))
-	if got := at(400, 300); got.R != 255 || got.G > 60 {
+	// 900 layers inside each other, each as large as the page:
+	// 108 MB, more than the limit
+	at := drawHTML(t, 200, 150, `<style>body{margin:0}div{opacity:.999;height:150px;background:red}</style>`+strings.Repeat("<div>", 900))
+	if got := at(100, 70); got.R != 255 || got.G > 60 {
 		t.Errorf("nested layers: %v", got)
-	}
-	if d := time.Since(start); d > 5*time.Second {
-		t.Errorf("took %v", d)
 	}
 }

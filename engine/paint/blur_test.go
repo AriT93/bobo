@@ -5,7 +5,6 @@ import (
 	"image/color"
 	"math"
 	"testing"
-	"time"
 )
 
 func blurred(t *testing.T, w, h int, r [4]float64, radius float64) *Surface {
@@ -44,14 +43,13 @@ func TestBlurPathMatchesGaussian(t *testing.T) {
 }
 
 func TestBlurPathHugeRadius(t *testing.T) {
-	start := time.Now()
 	s := blurred(t, 1000, 1000, [4]float64{0, 0, 1000, 1000}, 5000)
 	// σ = 2500 over 1000px: (2Φ(0.2)-1)² = 2.5% of 255 in the middle
 	if a := s.Pixels()[(500*1000+500)*4+3]; a < 5 || a > 8 {
 		t.Errorf("alpha %d", a)
 	}
-	if d := time.Since(start); d > time.Second {
-		t.Errorf("took %v", d)
+	if used := defaultMaxWork - s.RemainingWork(); used > 10_000_000 {
+		t.Errorf("used %d work for a million pixels", used)
 	}
 	for _, radius := range []float64{math.NaN(), math.Inf(1), -1, 1e9} {
 		if err := s.BlurPath(context.Background(), rectangle(t, 0, 0, 9, 9), NonZero, color.NRGBA{A: 255}, radius, Identity); err != ErrCoordinate {
