@@ -2,14 +2,17 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	stdimage "image"
 	"image/draw"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"time"
 
 	"github.com/AriT93/bobo/engine/dom"
+	"github.com/AriT93/bobo/engine/js"
 	"github.com/AriT93/bobo/engine/layout"
 	"golang.org/x/image/webp"
 )
@@ -73,6 +76,83 @@ type paintEncoded struct {
 	mime string
 }
 
+type cssImageLoad struct {
+	w   *Window
+	doc *dom.Document
+	req Request
+	end func()
+}
+
+// CSS URLs are discovered by display-list construction, after layout has
+// removed display:none boxes. Their requests use the ordinary image queue's
+// concurrency budget and the page's image count and encoded-byte budgets.
+func (w *Window) requestCSSImage(url string) {
+	if w.page == nil || !w.page.opt.PaintImages || w.gone {
+		return
+	}
+	if w.images.paint == nil {
+		w.images.paint = make(map[string]bool)
+	}
+	if w.images.paint[url] {
+		return
+	}
+	w.images.paint[url] = true
+	req := Request{URL: url, Destination: "image", Mode: "no-cors", Credentials: "include"}
+	if w.images.count >= maxImages || !w.allows(req) {
+		return
+	}
+	w.images.count++
+	l := &cssImageLoad{w: w, doc: w.doc.n, req: req}
+	if w.load != nil && w.load.stage != loaded {
+		l.end = w.delayLoad()
+	}
+	a := w.page.all
+	a.cssImageQueue = append(a.cssImageQueue, l)
+	a.startImages()
+}
+
+func (a *agent) startCSSImages() {
+	for a.activeImages < parallelImages && len(a.cssImageQueue) > 0 {
+		l := a.cssImageQueue[0]
+		a.cssImageQueue[0] = nil
+		a.cssImageQueue = a.cssImageQueue[1:]
+		w := l.w
+		if w.gone || w.doc.n != l.doc {
+			if l.end != nil {
+				l.end()
+			}
+			continue
+		}
+		a.activeImages++
+		ctx, cancel := context.WithTimeout(w.ctx, 10*time.Second)
+		end := w.loop.Begin()
+		go func() {
+			defer end()
+			defer cancel()
+			res, b, err := w.get(ctx, l.req, maxImageBytes)
+			valid := err == nil && res != nil && res.Status != 0 && imageHeaderDimensions(b, res.ContentType).valid
+			w.loop.Post(js.SourceNetwork, func() error {
+				a.activeImages--
+				a.startImages()
+				if l.end != nil {
+					defer l.end()
+				}
+				if !w.gone && w.doc.n == l.doc && w.images.paint[l.req.URL] && valid && int64(len(b)) <= 64<<20-w.paintBytesUsed {
+					if w.paintBytes == nil {
+						w.paintBytes = make(map[string]paintEncoded)
+					}
+					if _, ok := w.paintBytes[l.req.URL]; !ok {
+						w.paintBytes[l.req.URL] = paintEncoded{data: b, mime: res.ContentType}
+						w.paintBytesUsed += int64(len(b))
+						w.imageChanged()
+					}
+				}
+				return nil
+			})
+		}()
+	}
+}
+
 // paintImage uses only bytes captured by the page's ordinary image requests.
 func (w *Window) paintImage(url string, el *dom.Node) (layout.Picture, bool) {
 	if url == "" && el != nil {
@@ -85,11 +165,21 @@ func (w *Window) paintImage(url string, el *dom.Node) (layout.Picture, bool) {
 	if url == "" {
 		return nil, false
 	}
+	if el != nil && w.doc != nil {
+		if u, err := w.resolve(el.Document(), url); err == nil {
+			url = u.Href()
+		} else {
+			return nil, false
+		}
+	}
 	if p, ok := w.paintCache[url]; ok {
 		return p, p != nil
 	}
 	encoded, ok := w.paintBytes[url]
 	if !ok {
+		if el != nil {
+			w.requestCSSImage(url)
+		}
 		return nil, false
 	}
 	p, ok := decodePaintImage(encoded.data, encoded.mime, &w.paintUsed)

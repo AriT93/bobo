@@ -22,6 +22,7 @@ const (
 type imageLoads struct {
 	count      int
 	probes     int
+	paint      map[string]bool // attempted CSS image URLs, including failures
 	pending    map[*node]*imageLoad
 	lazy       map[*node]*imageLoad
 	responsive map[*dom.Node]bool
@@ -266,6 +267,7 @@ func (a *agent) startImages() {
 			})
 		}()
 	}
+	a.startCSSImages()
 }
 
 func (l *imageLoad) finish(d imageDimensions) {
