@@ -75,6 +75,11 @@ func (p *painter) textItems(b *box, add func(DisplayItem)) {
 		item := DisplayItem{Kind: DisplayText, Rect: b.port.m.rect(r), Color: c, FontSize: size, Baseline: baseline, Vertical: run.vertical, Ahem: isAhem, Transform: b.port.displayMap()}
 		if run.vertical {
 			item.Baseline = b.port.m.a*baseline + b.port.m.c*r.Y + b.port.m.e
+			block := b
+			for block.parent != nil && (block.kind == kText || block.kind == kInline) {
+				block = block.parent
+			}
+			item.BlockY = b.port.m.b*block.ax + b.port.m.d*block.ay + b.port.m.f
 		} else {
 			item.Baseline = b.port.m.b*r.X + b.port.m.d*baseline + b.port.m.f
 		}
@@ -82,7 +87,7 @@ func (p *painter) textItems(b *box, add func(DisplayItem)) {
 		for _, ch := range run.text {
 			a, u := advances[n], upright[n]
 			start := pen
-			if !run.vertical && run.level&1 != 0 || run.vertical && run.reverse {
+			if run.level&1 != 0 {
 				start = total - pen - a
 			}
 			pen += a
@@ -100,8 +105,8 @@ func (p *painter) textItems(b *box, add func(DisplayItem)) {
 					px, py = r.X+(r.W-size)/2+x, r.Y+start+size*0.8-y
 				} else {
 					px, py = baseline+y, r.Y+start+x
-					if run.reverse {
-						py = r.Y + r.H - start - x
+					if !run.right { // turned the other way, from the bottom up
+						px, py = baseline-y, r.Y+r.H-start-x
 					}
 				}
 				return b.port.m.a*px + b.port.m.c*py + b.port.m.e, b.port.m.b*px + b.port.m.d*py + b.port.m.f

@@ -81,8 +81,9 @@ func (l *layouter) verticalInlineFinish(b *box) {
 				r.baseline -= r.rect.Y // distance from the logical block start
 				r.rect = physical(r.rect)
 				r.vertical = true
-				r.reverse = inlineStart == bottom
-				r.right = blockStart == right
+				// Lines have their upper side on the right, except in
+				// sideways-lr.
+				r.right = b.s.writingMode != sidewaysLR
 			}
 		case iAtomic, iFloat:
 			r := physical(Rect{c.x, c.y, c.h, c.w})

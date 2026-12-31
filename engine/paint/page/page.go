@@ -314,15 +314,19 @@ func groupBounds(list []layout.DisplayItem, width, height int) map[int]layout.Re
 
 // baselineMove puts the baseline on a whole pixel, as the boxes are.
 func baselineMove(item layout.DisplayItem) (paint.Affine, error) {
-	move, d := paint.Identity, math.Round(item.Baseline)-item.Baseline
-	if item.Transform != nil && (item.Transform.B != 0 || item.Transform.C != 0 || item.Transform.A <= 0 || item.Transform.D <= 0) {
-		d = 0
+	move, d, along := paint.Identity, math.Round(item.Baseline)-item.Baseline, 0.0
+	if item.Vertical {
+		// The block may begin between pixels: its lines go with it.
+		along = math.Round(item.BlockY) - item.BlockY
 	}
-	if !finite(d) {
+	if item.Transform != nil && (item.Transform.B != 0 || item.Transform.C != 0 || item.Transform.A <= 0 || item.Transform.D <= 0) {
+		d, along = 0, 0
+	}
+	if !finite(d) || !finite(along) {
 		return move, paint.ErrCoordinate
 	}
 	if item.Vertical {
-		move.E = d
+		move.E, move.F = d, along
 	} else {
 		move.F = d
 	}

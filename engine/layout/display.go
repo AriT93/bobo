@@ -49,8 +49,9 @@ type DisplayItem struct {
 	Opacity      float64 // on DisplayPushGroup
 	FontSize     float64
 	Baseline     float64
-	Vertical     bool // Baseline is an x coordinate
-	Ahem         bool // text glyph commands use Ahem's fixed geometric shapes
+	BlockY       float64 // of vertical text: the top of the block with its lines
+	Vertical     bool    // Baseline is an x coordinate
+	Ahem         bool    // text glyph commands use Ahem's fixed geometric shapes
 	Glyphs       []DisplayGlyph
 	Picture      Picture
 	Gradient     *paint.PaintSource // in place of Picture, for the tile at Dest
@@ -67,11 +68,11 @@ type DisplayItem struct {
 }
 
 type textRun struct {
-	rect                     Rect
-	text                     string
-	level                    uint8
-	baseline                 float64
-	vertical, reverse, right bool
+	rect            Rect
+	text            string
+	level           uint8
+	baseline        float64
+	vertical, right bool
 }
 
 const maxDisplayItems = 1_000_000

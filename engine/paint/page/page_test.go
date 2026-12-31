@@ -389,3 +389,27 @@ func TestRotatedDetails(t *testing.T) {
 		t.Errorf("text shadow: %v %v", at(30, 60), at(60, 30))
 	}
 }
+
+func TestVerticalTextPlace(t *testing.T) {
+	// Ahem's É lies on the baseline: 16px of the 20px line, on the side
+	// that is up. The box begins between pixels, and the text goes with it.
+	for _, tc := range []struct {
+		mode  string
+		blank int // x that the letter leaves free
+	}{{"vertical-rl", 1}, {"vertical-lr", 1}, {"sideways-lr", 18}} {
+		at := drawHTML(t, 60, 80, `<style>body{margin:0}#s{height:10.4px}#a{font:20px/20px Ahem;width:20px;height:40px;color:red;writing-mode:`+tc.mode+`}</style><div id=s></div><div id=a>É</div>`)
+		top := 10
+		if tc.mode == "sideways-lr" {
+			top = 30 // from the bottom up
+		}
+		if got := at(tc.blank, top+10); got != white {
+			t.Errorf("%s: below the baseline: %v", tc.mode, got)
+		}
+		if a, b := at(10, top), at(10, top+19); a != red || b != red {
+			t.Errorf("%s: edges of the letter: %v %v", tc.mode, a, b)
+		}
+		if a, b := at(10, top-1), at(10, top+20); a != white || b != white {
+			t.Errorf("%s: outside the letter: %v %v", tc.mode, a, b)
+		}
+	}
+}
