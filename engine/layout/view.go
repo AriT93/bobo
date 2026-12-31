@@ -50,6 +50,8 @@ type Options struct {
 	// ImageSize returns the natural size of an img, video or image input, in
 	// CSS pixels.
 	ImageSize func(el *dom.Node) (w, h float64, ok bool)
+	// Image resolves an already loaded image without requiring layout to decode it.
+	Image func(url string, el *dom.Node) (Picture, bool)
 	// Measurer measures text. The default uses the embedded fonts.
 	Measurer Measurer
 	// Check is called regularly during layout. An error stops the layout, and
@@ -58,6 +60,9 @@ type Options struct {
 	// MaxWork limits one layout. Zero means DefaultMaxWork.
 	MaxWork int
 }
+
+// Picture is an opaque decoded image handle. Layout only reads its natural size.
+type Picture interface{ NaturalSize() (w, h float64) }
 
 // View is a document as it is rendered in one viewport. It keeps what it
 // computes until the tree, a sheet or the viewport changes.

@@ -4,7 +4,38 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+
+	"github.com/AriT93/bobo/engine/dom"
 )
+
+type testPicture struct{ w, h float64 }
+
+func (p testPicture) NaturalSize() (float64, float64) { return p.w, p.h }
+
+func TestDisplayImageObjectFitAndBackground(t *testing.T) {
+	opts := Options{Width: 100, Height: 80, Image: func(_ string, _ *dom.Node) (Picture, bool) { return testPicture{100, 50}, true }}
+	v, _ := view(t, `<style>html,body{margin:0}img{display:block;width:40px;height:40px;object-fit:contain}#bg{width:20px;height:10px;background-image:url(tile.png);background-repeat:no-repeat}</style><img src="photo.png"><div id=bg></div>`, opts)
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var img, bg *DisplayItem
+	for i := range list {
+		if list[i].Kind == DisplayImage {
+			if list[i].RepeatBox.W == 40 {
+				img = &list[i]
+			} else if list[i].RepeatBox.W == 20 {
+				bg = &list[i]
+			}
+		}
+	}
+	if img == nil || img.Dest.W != 40 || img.Dest.H != 20 || img.Dest.Y-img.RepeatBox.Y != 10 {
+		t.Fatalf("object fit: %#v", img)
+	}
+	if bg == nil || bg.Dest.W != 100 || bg.Dest.H != 50 || bg.TileStep.W != 0 {
+		t.Fatalf("background image: %#v", bg)
+	}
+}
 
 func TestDisplayListOrder(t *testing.T) {
 	for _, tc := range []struct {

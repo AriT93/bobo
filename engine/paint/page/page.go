@@ -4,6 +4,7 @@ package page
 import (
 	"context"
 	"errors"
+	"image"
 	"image/color"
 	"math"
 
@@ -55,6 +56,27 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if err := surface.Fill(ctx, p, item.Color, paint.NonZero, paint.Identity); err != nil {
 				return err
 			}
+		case layout.DisplayImage:
+			picture, ok := item.Picture.(interface{ RGBA() *image.RGBA })
+			if !ok || picture.RGBA() == nil {
+				continue
+			}
+			if item.RepeatBox.W > 0 && item.RepeatBox.H > 0 {
+				if err := surface.PushClipRect(ctx, item.RepeatBox.X, item.RepeatBox.Y, item.RepeatBox.X+item.RepeatBox.W, item.RepeatBox.Y+item.RepeatBox.H); err != nil {
+					return err
+				}
+			}
+			sampling := paint.SamplingGood
+			if item.Nearest {
+				sampling = paint.SamplingNearest
+			}
+			err := drawImageTiles(ctx, surface, picture.RGBA(), item, sampling)
+			if item.RepeatBox.W > 0 && item.RepeatBox.H > 0 {
+				_ = surface.PopClip()
+			}
+			if err != nil {
+				return err
+			}
 		case layout.DisplayText:
 			if item.Color.A == 0 {
 				continue
@@ -92,6 +114,49 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 	}
 	if depth != 0 {
 		return paint.ErrLimit
+	}
+	return nil
+}
+
+func drawImageTiles(ctx context.Context, surface *paint.Surface, img *image.RGBA, item layout.DisplayItem, sampling paint.Sampling) error {
+	src := paint.ImageRect{X: item.Source.X, Y: item.Source.Y, W: item.Source.W, H: item.Source.H}
+	d := item.Dest
+	sx, sy := item.TileStep.W, item.TileStep.H
+	if sx <= 0 && sy <= 0 {
+		return surface.DrawImage(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, paint.Identity, sampling)
+	}
+	box := item.RepeatBox
+	if sx <= 0 {
+		sx = d.W
+	}
+	if sy <= 0 {
+		sy = d.H
+	}
+	firstX, firstY := d.X, d.Y
+	if item.TileStep.W > 0 {
+		firstX -= math.Ceil(max((d.X-box.X)/sx, 0)) * sx
+	}
+	if item.TileStep.H > 0 {
+		firstY -= math.Ceil(max((d.Y-box.Y)/sy, 0)) * sy
+	}
+	if firstX > box.X {
+		firstX -= math.Ceil((firstX-box.X)/sx) * sx
+	}
+	if firstY > box.Y {
+		firstY -= math.Ceil((firstY-box.Y)/sy) * sy
+	}
+	cols := int(math.Ceil((box.X + box.W - firstX) / sx))
+	rows := int(math.Ceil((box.Y + box.H - firstY) / sy))
+	if cols < 0 || rows < 0 || int64(cols)*int64(rows) > 1_000_000 {
+		return paint.ErrLimit
+	}
+	for y := 0; y < rows; y++ {
+		for x := 0; x < cols; x++ {
+			tile := paint.ImageRect{X: firstX + float64(x)*sx, Y: firstY + float64(y)*sy, W: d.W, H: d.H}
+			if err := surface.DrawImage(ctx, img, src, tile, paint.Identity, sampling); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
