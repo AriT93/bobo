@@ -168,6 +168,9 @@ func (s *Surface) Pixels() []byte { return s.pix }
 // RemainingWork returns the amount of work still allowed on this surface.
 func (s *Surface) RemainingWork() int64 { return s.remaining }
 
+// ReserveWork charges work performed on a temporary image to this surface.
+func (s *Surface) ReserveWork(n int64) error { return s.consume(n) }
+
 func (s *Surface) consume(n int64) error {
 	if n < 0 || n > s.remaining {
 		return ErrLimit
@@ -201,21 +204,28 @@ type GradientStop struct {
 	Color  color.NRGBA
 }
 
-// PaintSource describes either a solid color or a linear/radial gradient.
-// Gradient coordinates are evaluated after SourceTransform.
+// PaintSource describes a solid color or a linear, radial, or conic gradient.
+// Gradient coordinates are evaluated after Transform.
 type PaintSource struct {
-	Solid       color.NRGBA
-	Gradient    bool
-	Radial      bool
-	X1, Y1      float64
-	X2, Y2      float64
-	Radius      float64
-	FX, FY      float64
-	InnerRadius float64
-	HasFocal    bool
-	Spread      SpreadMethod
-	Stops       []GradientStop
-	Transform   Affine
+	Solid    color.NRGBA
+	Gradient bool
+	Radial   bool
+	Conic    bool
+	// Premultiplied selects CSS color interpolation; SVG keeps straight alpha.
+	Premultiplied bool
+	// StopStart and StopEnd map geometric progress to the stop interval.
+	StopStart, StopEnd float64
+	X1, Y1             float64
+	X2, Y2             float64
+	Radius             float64
+	FX, FY             float64
+	InnerRadius        float64
+	HasFocal           bool
+	Spread             SpreadMethod
+	Stops              []GradientStop
+	// Hints holds CSS transition midpoints, indexed by the following stop.
+	Hints     []float64
+	Transform Affine
 	// OpacityScale adjusts sampled alpha from one; zero keeps it unchanged.
 	OpacityScale              float64
 	radDX, radDY, radDR, radA float64
@@ -796,7 +806,7 @@ func (s *Surface) FillSource(ctx context.Context, path *Path, source PaintSource
 		source.radDR = source.Radius - source.InnerRadius
 		source.radA = source.radDX*source.radDX + source.radDY*source.radDY - source.radDR*source.radDR
 	}
-	if !source.Radial && source.X1 == source.X2 && source.Y1 == source.Y2 {
+	if !source.Radial && !source.Conic && source.X1 == source.X2 && source.Y1 == source.Y2 {
 		degenerate = true
 	}
 	for i, stop := range source.Stops {
@@ -867,12 +877,18 @@ func (source PaintSource) sample(p point) color.NRGBA {
 		if !valid {
 			return color.NRGBA{}
 		}
+	} else if source.Conic {
+		t = math.Atan2(p.x-source.X1, source.Y1-p.y)/(2*math.Pi) - source.X2/360
+		t -= math.Floor(t)
 	} else {
 		dx, dy := source.X2-source.X1, source.Y2-source.Y1
 		denom := dx*dx + dy*dy
 		if denom != 0 {
 			t = ((p.x-source.X1)*dx + (p.y-source.Y1)*dy) / denom
 		}
+	}
+	if source.StopEnd > source.StopStart {
+		t = (t - source.StopStart) / (source.StopEnd - source.StopStart)
 	}
 	switch source.Spread {
 	case Repeat:
@@ -904,6 +920,20 @@ func (source PaintSource) sample(p point) color.NRGBA {
 	}
 	left, right := stops[i-1], stops[i]
 	f := (t - left.Offset) / (right.Offset - left.Offset)
+	if i < len(source.Hints) && source.Hints[i] > 0 && source.Hints[i] < 1 {
+		f = math.Pow(f, math.Log(.5)/math.Log(source.Hints[i]))
+	}
+	if source.Premultiplied {
+		a := float64(lerp8(left.Color.A, right.Color.A, f))
+		if a == 0 {
+			return color.NRGBA{}
+		}
+		mix := func(x, y uint8) uint8 {
+			v := (float64(x)*float64(left.Color.A)*(1-f) + float64(y)*float64(right.Color.A)*f) / a
+			return uint8(math.Round(math.Max(0, math.Min(255, v))))
+		}
+		return color.NRGBA{R: mix(left.Color.R, right.Color.R), G: mix(left.Color.G, right.Color.G), B: mix(left.Color.B, right.Color.B), A: uint8(a)}
+	}
 	return color.NRGBA{R: lerp8(left.Color.R, right.Color.R, f), G: lerp8(left.Color.G, right.Color.G, f), B: lerp8(left.Color.B, right.Color.B, f), A: lerp8(left.Color.A, right.Color.A, f)}
 }
 

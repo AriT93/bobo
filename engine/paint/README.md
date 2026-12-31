@@ -23,7 +23,7 @@ Path builders return errors and retain only successful commands. `MoveTo`, `Line
 
 `Stroke` builds a bounded NonZero fill outline. `StrokeStyle` sets the user-space width, butt, round, or square caps, miter, round, or bevel joins, miter limit, dash list, and dash offset. The outline is transformed after the user-space pen is applied, so unequal scales turn round caps into ellipses. Closed subpaths join at their start. Dashes restart at each subpath and odd lists repeat. Negative dash entries or a zero total make a solid stroke. An optional final argument bounds output points; the default is 16,384. Fill the returned path with `Identity` because its points are already in device coordinates. Stroke checks cancellation and returns `ErrLimit` before unbounded dash output is allocated.
 
-`FillSource` accepts a straight-alpha sRGB solid or a linear/radial `PaintSource`. Gradient stops are interpolated in sRGB with straight alpha, then composited into the premultiplied surface. Gradient source transforms map gradient coordinates into the path's user space. Pad, reflect, and repeat spread methods are supported. `Fill` remains the direct solid-color fast path.
+`FillSource` accepts a straight-alpha sRGB solid or a linear, radial, or conic `PaintSource`. SVG gradients interpolate straight-alpha sRGB; CSS gradients set `Premultiplied` to interpolate premultiplied sRGB. Gradient source transforms map gradient coordinates into the path's user space. Pad, reflect, and repeat spread methods are supported. `Fill` remains the direct solid-color fast path.
 
 `DrawImage` draws a premultiplied `image.RGBA` with floating-point source and
 destination rectangles, an affine transform, and nearest or good sampling.
@@ -75,7 +75,9 @@ surface, err := paint.NewSurface(800, 600, paint.Limits{})
 err = page.Draw(ctx, surface, list) // white canvas, then display order
 ```
 
-The page painter fills solid borders as rounded rings and also handles double,
+Background gradients share image positioning, sizing, repeating, origin, and
+clipping. Repeated gradients render one tile and use `DrawImageTiled`; other
+gradients fill their destination directly. The page painter fills solid borders as rounded rings and also handles double,
 groove, ridge, inset, outset, dashed, dotted, and outline styles. It snaps the
 border box and widths to pixels before drawing. Shadows, opacity compositing,
 and exact transformed shapes are still missing. Missing glyphs

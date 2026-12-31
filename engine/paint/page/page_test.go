@@ -2,6 +2,7 @@ package page
 
 import (
 	"context"
+	"image/color"
 	"maps"
 	"strings"
 	"testing"
@@ -10,6 +11,58 @@ import (
 	"github.com/AriT93/bobo/engine/layout"
 	"github.com/AriT93/bobo/engine/paint"
 )
+
+func TestDrawCSSGradientPixels(t *testing.T) {
+	doc, err := html.Parse(strings.NewReader(`<style>html,body{margin:0}div{width:4px;height:2px;background:linear-gradient(to right, red, blue) no-repeat}</style><div></div>`), html.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := layout.NewView(doc, layout.Options{Width: 8, Height: 4}).DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := paint.NewSurface(8, 4, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Draw(context.Background(), s, items); err != nil {
+		t.Fatal(err)
+	}
+	// Four equal columns sample the line at 1/8, 3/8, 5/8 and 7/8.
+	for x, want := range []color.NRGBA{{R: 223, B: 32, A: 255}, {R: 159, B: 96, A: 255}, {R: 96, B: 159, A: 255}, {R: 32, B: 223, A: 255}} {
+		i := x * 4
+		got := color.NRGBA{R: s.Pixels()[i], G: s.Pixels()[i+1], B: s.Pixels()[i+2], A: s.Pixels()[i+3]}
+		if got != want {
+			t.Errorf("x=%d: got %v, want %v", x, got, want)
+		}
+	}
+}
+
+func TestDrawRepeatingGradientTile(t *testing.T) {
+	doc, err := html.Parse(strings.NewReader(`<style>html,body{margin:0}div{width:6px;height:2px;background:linear-gradient(to right, red, blue);background-size:2px 2px}</style><div></div>`), html.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := layout.NewView(doc, layout.Options{Width: 6, Height: 2}).DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := paint.NewSurface(6, 2, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Draw(context.Background(), s, items); err != nil {
+		t.Fatal(err)
+	}
+	// Each two-pixel tile repeats at x=2 and x=4.
+	for _, x := range []int{2, 4} {
+		for c := 0; c < 4; c++ {
+			if s.Pixels()[x*4+c] != s.Pixels()[c] {
+				t.Fatalf("tile at x=%d differs: %v", x, s.Pixels()[:24])
+			}
+		}
+	}
+}
 
 func TestDrawTextPageCoverage(t *testing.T) {
 	doc, err := html.Parse(strings.NewReader(`<style>html,body{margin:0}body{font:20px/1 sans-serif;color:#000}span{background:#ff0000}</style><span>Hi</span>`), html.Options{})
