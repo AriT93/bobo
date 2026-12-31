@@ -126,26 +126,7 @@ var unsupportedStyles = []struct {
 	{"box-shadow", func(s string) bool { return s != "" && s != "none" }},
 	{"opacity", func(s string) bool { return s != "" && s != "1" }},
 	{"transform", func(s string) bool { return s != "" && s != "none" }},
-	{"border-top-left-radius", nonzeroLength},
-	{"border-top-right-radius", nonzeroLength},
-	{"border-bottom-left-radius", nonzeroLength},
-	{"border-bottom-right-radius", nonzeroLength},
-	{"border-top-style", nonSolidStyle},
-	{"border-right-style", nonSolidStyle},
-	{"border-bottom-style", nonSolidStyle},
-	{"border-left-style", nonSolidStyle},
 }
-
-func nonzeroLength(s string) bool {
-	for _, part := range strings.Fields(s) {
-		if n, err := strconv.ParseFloat(strings.TrimRight(part, "px%"), 64); err != nil || n != 0 {
-			return true
-		}
-	}
-	return false
-}
-
-func nonSolidStyle(s string) bool { return s != "" && s != "none" && s != "hidden" && s != "solid" }
 
 func unsupportedFeature(doc *dom.Document, v *layout.View) string {
 	for n := doc.FirstChild; n != nil; n = n.Next(doc) {
@@ -157,7 +138,7 @@ func unsupportedFeature(doc *dom.Document, v *layout.View) string {
 			continue
 		}
 		switch n.Data {
-		case "img", "video", "canvas", "svg", "iframe", "object", "embed", "picture":
+		case "video", "canvas", "svg", "iframe", "object", "embed":
 			return n.Data
 		case "input", "select", "textarea", "button":
 			return "form-control"
@@ -194,7 +175,7 @@ func pagePixels(root *os.Root, dir, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, err := web.New(web.Options{Host: host, Loop: js.LoopOptions{TaskLimit: 10 * time.Second}, Layout: web.Rendered(layout.Options{Width: 800, Height: 600, Measurer: ahem{layout.NewMeasurer()}})})
+	p, err := web.New(web.Options{Host: host, Loop: js.LoopOptions{TaskLimit: 10 * time.Second}, AllowHeavyResources: true, PaintImages: true, Layout: web.Rendered(layout.Options{Width: 800, Height: 600, Measurer: ahem{layout.NewMeasurer()}})})
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +240,7 @@ func pagePixels(root *os.Root, dir, name string) ([]byte, error) {
 				return nil
 			}
 			v := layoutView(root, name, doc)
-			list, e = v.DisplayList()
+			list, e = p.DisplayList()
 			if e == nil {
 				feature = unsupportedFeature(doc, v)
 			}

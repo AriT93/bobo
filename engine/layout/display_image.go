@@ -63,7 +63,7 @@ func (p *painter) imageItem(b *box, border Rect, add func(DisplayItem)) {
 	if rendering == "pixelated" || rendering == "crisp-edges" {
 		nearest = true
 	}
-	add(DisplayItem{Kind: DisplayImage, Picture: pic, Source: source, Dest: b.port.m.rect(dest), RepeatBox: b.port.m.rect(content), Nearest: nearest})
+	add(DisplayItem{Kind: DisplayImage, Picture: pic, Source: source, Dest: b.port.m.rect(dest), RepeatBox: b.port.m.rect(content), Nearest: nearest, Radii: insetRadii(resolvedRadii(b.s, b.port.m.rect(border)), [4]float64{b.border[top] + b.padding[top], b.border[right] + b.padding[right], b.border[bottom] + b.padding[bottom], b.border[left] + b.padding[left]})})
 }
 
 // backgroundItems adds the background images of b. With canvas, the root box,
@@ -99,11 +99,16 @@ func (p *painter) backgroundItems(b *box, border Rect, add func(DisplayItem), ca
 		}
 		clip := layerValue(paintValue(b.s, "background-clip"), i).Keyword()
 		clipBox := border
+		var cuts [4]float64
 		if clip == "padding-box" || clip == "content-box" {
 			clipBox = inset(clipBox, b.border)
+			cuts = [4]float64(b.border)
 		}
 		if clip == "content-box" {
 			clipBox = inset(clipBox, b.padding)
+			for j := range cuts {
+				cuts[j] += b.padding[j]
+			}
 		}
 		if canvas != nil {
 			clipBox = Rect{W: p.l.v.opts.Width, H: p.l.v.opts.Height}
@@ -156,7 +161,10 @@ func (p *painter) backgroundItems(b *box, border Rect, add func(DisplayItem), ca
 		if w <= 0 || h <= 0 {
 			continue
 		}
-		item := DisplayItem{Kind: DisplayImage, Picture: pic, Source: Rect{W: nw, H: nh}, Dest: b.port.m.rect(Rect{x, y, w, h}), RepeatBox: b.port.m.rect(clipBox), TileStep: b.port.m.rect(Rect{W: stepX, H: stepY})}
+		item := DisplayItem{Kind: DisplayImage, Picture: pic, Source: Rect{W: nw, H: nh}, Dest: b.port.m.rect(Rect{x, y, w, h}), RepeatBox: b.port.m.rect(clipBox), TileStep: b.port.m.rect(Rect{W: stepX, H: stepY}), Radii: insetRadii(resolvedRadii(b.s, b.port.m.rect(border)), cuts)}
+		if canvas != nil {
+			item.Radii = [4][2]float64{}
+		}
 		add(item)
 	}
 }
@@ -217,7 +225,8 @@ func inset(r Rect, e edges) Rect {
 	return r
 }
 
-func backgroundColorBox(b *box, border Rect) Rect {
+func backgroundColorBox(b *box, border Rect) (Rect, [4]float64) {
+	var cuts [4]float64
 	v := paintValue(b.s, "background-clip").Split()
 	clip := "border-box"
 	if len(v) > 0 {
@@ -225,11 +234,15 @@ func backgroundColorBox(b *box, border Rect) Rect {
 	}
 	if clip == "padding-box" || clip == "content-box" {
 		border = inset(border, b.border)
+		cuts = [4]float64(b.border)
 	}
 	if clip == "content-box" {
 		border = inset(border, b.padding)
+		for i := range cuts {
+			cuts[i] += b.padding[i]
+		}
 	}
-	return border
+	return border, cuts
 }
 
 func hasBackgroundImage(b *box) bool {

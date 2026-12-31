@@ -61,8 +61,10 @@ Scanlines use 16 vertical sub-rows for paths up to 64 pixels high and 4 for larg
 ## Layout display list
 
 `layout.View.DisplayList` returns a bounded, flat list of viewport-coordinate
-background and solid border rectangles with straight-alpha sRGB colors. It
-contains push/pop rectangles for overflow clips, glyph outlines for placed
+backgrounds and one styled border command per box with straight-alpha sRGB
+colors. Border commands carry four widths, styles, and colors plus four
+elliptical radii. Background colors and images carry the radii of their clip
+boxes. It contains push/pop shapes for intersecting overflow clips, glyph outlines for placed
 text runs, and solid decoration rectangles. Glyph outlines are built only when
 a display list is requested. The layout package shares CSS stacking order with
 hit testing; `paint` has no dependency on layout. `paint/page` imports both:
@@ -73,8 +75,10 @@ surface, err := paint.NewSurface(800, 600, paint.Limits{})
 err = page.Draw(ctx, surface, list) // white canvas, then display order
 ```
 
-Border styles other than solid, border radii, shadows, opacity
-compositing, and exact transformed shapes are still missing. Missing glyphs
+The page painter fills solid borders as rounded rings and also handles double,
+groove, ridge, inset, outset, dashed, dotted, and outline styles. It snaps the
+border box and widths to pixels before drawing. Shadows, opacity compositing,
+and exact transformed shapes are still missing. Missing glyphs
 use an outline of their advance. Scroll offsets and the physical rectangles of
 vertical writing modes are reflected in the list. `Pixels` is a premultiplied
 RGBA buffer.
