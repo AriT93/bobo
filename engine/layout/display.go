@@ -100,7 +100,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 		boxes := p.context(v.tree.root, 0) // shared with hit testing
 		root := v.tree.root
 		source := root
-		if displayColor(root.s, "background-color").A == 0 {
+		if displayColor(root.s, "background-color").A == 0 && !hasBackgroundImage(root) {
 			for _, b := range boxes {
 				if b.principal() && b.el.Data == "body" {
 					source = b
@@ -120,6 +120,14 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 			}
 			out = append(out, item)
 		}
+		rootArea := Rect{W: v.opts.Width, H: v.opts.Height}
+		if rr := root.rects(nil); len(rr) > 0 {
+			rootArea = rr[0]
+			if rootArea.H <= 0 {
+				rootArea.H = v.opts.Height
+			}
+		}
+		p.backgroundItems(source, rootArea, add, true)
 		for _, b := range boxes {
 			if b.port == nil || b.s.hidden {
 				continue
@@ -144,9 +152,11 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 			}
 			for i, r := range b.rects(nil) {
 				if bg.A != 0 && r.W > 0 && r.H > 0 {
-					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(r), Color: bg})
+					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(backgroundColorBox(b, r)), Color: bg})
 				}
-				p.backgroundItems(b, r, add)
+				if b != source {
+					p.backgroundItems(b, r, add)
+				}
 				if b.kind != kBreak {
 					for side, width := range b.border {
 						style := paintValue(b.s, "border-"+sideNames[side]+"-style").Keyword()

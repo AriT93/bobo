@@ -51,6 +51,9 @@ type Options struct {
 	// CSS pixels.
 	ImageSize func(el *dom.Node) (w, h float64, ok bool)
 	// Image resolves an already loaded image without requiring layout to decode it.
+	// Replaced elements pass an empty URL and their element so the host can use
+	// its selected source (including srcset and picture). CSS url() passes its
+	// sheet-resolved URL and the styled element.
 	Image func(url string, el *dom.Node) (Picture, bool)
 	// Measurer measures text. The default uses the embedded fonts.
 	Measurer Measurer

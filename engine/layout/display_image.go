@@ -2,7 +2,6 @@ package layout
 
 import (
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/AriT93/bobo/engine/css/property"
@@ -27,9 +26,11 @@ func (p *painter) imageItem(b *box, border Rect, add func(DisplayItem)) {
 		return
 	}
 	if url == "" {
-		return
+		if b.el.Data != "img" || !b.el.HasAttribute("srcset") {
+			return
+		}
 	}
-	pic, ok := p.l.v.opts.Image(url, b.el)
+	pic, ok := p.l.v.opts.Image("", b.el)
 	if !ok || pic == nil {
 		return
 	}
@@ -61,12 +62,6 @@ func (p *painter) imageItem(b *box, border Rect, add func(DisplayItem)) {
 	x, y := position(pos, w, h, content.W, content.H)
 	dest := Rect{content.X + x, content.Y + y, w, h}
 	source := Rect{0, 0, nw, nh}
-	if fit == "cover" {
-		sw, sh := content.W/w*nw, content.H/h*nh
-		sx, sy := position(pos, sw, sh, nw, nh)
-		source = Rect{sx, sy, sw, sh}
-		dest = content
-	}
 	nearest := false
 	rendering := paintValue(b.s, "image-rendering").Keyword()
 	if rendering == "pixelated" || rendering == "crisp-edges" {
@@ -75,7 +70,7 @@ func (p *painter) imageItem(b *box, border Rect, add func(DisplayItem)) {
 	add(DisplayItem{Kind: DisplayImage, Picture: pic, Source: source, Dest: b.port.m.rect(dest), RepeatBox: b.port.m.rect(content), Nearest: nearest})
 }
 
-func (p *painter) backgroundItems(b *box, border Rect, add func(DisplayItem)) {
+func (p *painter) backgroundItems(b *box, border Rect, add func(DisplayItem), canvas ...bool) {
 	if p.l.v.opts.Image == nil || b.el == nil {
 		return
 	}
@@ -92,7 +87,7 @@ func (p *painter) backgroundItems(b *box, border Rect, add func(DisplayItem)) {
 		if nw <= 0 || nh <= 0 {
 			continue
 		}
-		origin := layerString(paintValue(b.s, "background-origin"), i, "padding-box")
+		origin := layerValue(paintValue(b.s, "background-origin"), i).Keyword()
 		area := border
 		if origin == "padding-box" || origin == "content-box" {
 			area = inset(area, b.border)
@@ -100,7 +95,7 @@ func (p *painter) backgroundItems(b *box, border Rect, add func(DisplayItem)) {
 		if origin == "content-box" {
 			area = inset(area, b.padding)
 		}
-		clip := layerString(paintValue(b.s, "background-clip"), i, "border-box")
+		clip := layerValue(paintValue(b.s, "background-clip"), i).Keyword()
 		clipBox := border
 		if clip == "padding-box" || clip == "content-box" {
 			clipBox = inset(clipBox, b.border)
@@ -108,29 +103,53 @@ func (p *painter) backgroundItems(b *box, border Rect, add func(DisplayItem)) {
 		if clip == "content-box" {
 			clipBox = inset(clipBox, b.padding)
 		}
+		if len(canvas) > 0 && canvas[0] {
+			clipBox = Rect{W: p.l.v.opts.Width, H: p.l.v.opts.Height}
+		}
+		if layerValue(paintValue(b.s, "background-attachment"), i).Keyword() == "fixed" {
+			area = Rect{W: p.l.v.opts.Width, H: p.l.v.opts.Height}
+		}
 		w, h := backgroundSize(layerValue(paintValue(b.s, "background-size"), i), nw, nh, area.W, area.H)
-		posX := layerString(paintValue(b.s, "background-position-x"), i, "0%")
-		posY := layerString(paintValue(b.s, "background-position-y"), i, "0%")
-		x, y := area.X+parsePosition(posX, area.W-w), area.Y+parsePosition(posY, area.H-h)
-		repeat := strings.Fields(layerString(paintValue(b.s, "background-repeat"), i, "repeat"))
-		rx, ry := true, true
+		x, y := area.X+axisPosition(layerValue(paintValue(b.s, "background-position-x"), i), area.W-w), area.Y+axisPosition(layerValue(paintValue(b.s, "background-position-y"), i), area.H-h)
+		repeat := layerValue(paintValue(b.s, "background-repeat"), i)
+		repX, repY := "repeat", "repeat"
 		if len(repeat) > 0 {
-			rx = repeat[0] != "no-repeat"
-			ry = repeat[0] != "no-repeat"
+			repX = repeat[0].Str
+			repY = repX
 		}
 		if len(repeat) > 1 {
-			ry = repeat[1] != "no-repeat"
-		} else if len(repeat) == 1 && repeat[0] == "repeat-x" {
-			ry = false
-		} else if len(repeat) == 1 && repeat[0] == "repeat-y" {
-			rx = false
+			repY = repeat[1].Str
 		}
-		stepX, stepY := 0.0, 0.0
-		if rx {
-			stepX = w
+		if repX == "repeat-x" {
+			repX, repY = "repeat", "no-repeat"
 		}
-		if ry {
-			stepY = h
+		if repX == "repeat-y" {
+			repX, repY = "no-repeat", "repeat"
+		}
+		if repX == "round" {
+			n := math.Max(1, math.Round(area.W/w))
+			w = area.W / n
+			x = area.X
+			size := layerValue(paintValue(b.s, "background-size"), i)
+			if len(size) < 2 || size[1].Str == "auto" {
+				h = w * nh / nw
+			}
+		}
+		if repY == "round" {
+			n := math.Max(1, math.Round(area.H/h))
+			h = area.H / n
+			y = area.Y
+			size := layerValue(paintValue(b.s, "background-size"), i)
+			if repX != "round" && (len(size) == 0 || size[0].Str == "auto") {
+				w = h * nw / nh
+			}
+		}
+		stepX, stepY := repeatStep(repX, w, area.W), repeatStep(repY, h, area.H)
+		if repX == "space" && stepX > 0 {
+			x = area.X
+		}
+		if repY == "space" && stepY > 0 {
+			y = area.Y
 		}
 		if w <= 0 || h <= 0 {
 			continue
@@ -156,50 +175,43 @@ func layerString(v property.Value, i int, def string) string {
 }
 
 func backgroundSize(v property.Value, nw, nh, bw, bh float64) (float64, float64) {
-	parts := strings.Fields(v.String())
-	if len(parts) == 1 && (parts[0] == "cover" || parts[0] == "contain") {
+	if len(v) == 1 && (v.Keyword() == "cover" || v.Keyword() == "contain") {
 		s := math.Min(bw/nw, bh/nh)
-		if parts[0] == "cover" {
+		if v.Keyword() == "cover" {
 			s = math.Max(bw/nw, bh/nh)
 		}
 		return nw * s, nh * s
 	}
-	if len(parts) == 0 || parts[0] == "auto" {
-		return nw, nh
+	w, h := nw, nh
+	var okW, okH bool
+	if len(v) > 0 {
+		w, okW = lengthOf(v[:1]).resolve(bw)
 	}
-	w, okW := sizeLength(parts[0], bw)
-	h, okH := nw, false
-	if len(parts) > 1 {
-		h, okH = sizeLength(parts[1], bh)
+	if len(v) > 1 {
+		h, okH = lengthOf(v[1:2]).resolve(bh)
 	}
-	if !okW {
-		w = nw
+	if !okW && okH {
+		w = h * nw / nh
 	}
-	if !okH {
-		if w != nw {
-			h = w * nh / nw
-		} else {
-			h = nh
-		}
+	if okW && !okH {
+		h = w * nh / nw
 	}
-	return w, h
+	if !okW && !okH {
+		w, h = nw, nh
+	}
+	return max(w, 0), max(h, 0)
 }
-func sizeLength(s string, base float64) (float64, bool) {
-	if strings.HasSuffix(s, "%") {
-		n, e := strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
-		return base * n / 100, e == nil
-	}
-	for _, unit := range []string{"px", "em", "rem", "vw", "vh"} {
-		if strings.HasSuffix(s, unit) {
-			n, e := strconv.ParseFloat(strings.TrimSuffix(s, unit), 64)
-			if unit != "px" {
-				return 0, false
-			}
-			return n, e == nil
+func repeatStep(kind string, tile, area float64) float64 {
+	switch kind {
+	case "repeat", "round":
+		return tile
+	case "space":
+		n := math.Floor(area / tile)
+		if n >= 2 {
+			return (area - tile) / (n - 1)
 		}
 	}
-	n, e := strconv.ParseFloat(s, 64)
-	return n, e == nil
+	return 0
 }
 
 func inset(r Rect, e edges) Rect {
@@ -210,40 +222,67 @@ func inset(r Rect, e edges) Rect {
 	return r
 }
 
-// position resolves the two most common object-position forms, including percentages.
-func position(v property.Value, imageW, imageH, boxW, boxH float64) (float64, float64) {
-	parts := strings.Fields(v.String())
-	x, y := "50%", "50%"
-	if len(parts) > 0 {
-		x = parts[0]
+func backgroundColorBox(b *box, border Rect) Rect {
+	v := paintValue(b.s, "background-clip").Split()
+	clip := "border-box"
+	if len(v) > 0 {
+		clip = v[len(v)-1].Keyword()
 	}
-	if len(parts) > 1 {
-		y = parts[1]
-	} else if x == "top" || x == "bottom" {
-		y = x
-		x = "50%"
+	if clip == "padding-box" || clip == "content-box" {
+		border = inset(border, b.border)
 	}
-	return parsePosition(x, boxW-imageW), parsePosition(y, boxH-imageH)
+	if clip == "content-box" {
+		border = inset(border, b.padding)
+	}
+	return border
 }
 
-func parsePosition(v string, room float64) float64 {
-	if strings.HasSuffix(v, "%") {
-		n, e := strconv.ParseFloat(strings.TrimSuffix(v, "%"), 64)
-		if e == nil {
-			return (room) * n / 100
+func hasBackgroundImage(b *box) bool {
+	for _, layer := range paintValue(b.s, "background-image").Split() {
+		if len(layer) == 1 && layer[0].Kind == property.URL {
+			return true
 		}
 	}
-	if strings.HasSuffix(v, "px") {
-		n, e := strconv.ParseFloat(strings.TrimSuffix(v, "px"), 64)
-		if e == nil {
-			return n
-		}
+	return false
+}
+
+// position resolves the computed position axes, including side offsets.
+func position(v property.Value, imageW, imageH, boxW, boxH float64) (float64, float64) {
+	x, y := .5*(boxW-imageW), .5*(boxH-imageH)
+	if len(v) > 0 {
+		x = axisPosition(v[:1], boxW-imageW)
 	}
-	switch v {
-	case "right", "bottom":
-		return room
+	if len(v) > 1 {
+		y = axisPosition(v[1:2], boxH-imageH)
+	}
+	return x, y
+}
+
+func axisPosition(v property.Value, room float64) float64 {
+	if len(v) == 0 {
+		return 0
+	}
+	switch v.Keyword() {
 	case "center":
 		return room / 2
+	case "right", "bottom":
+		return room
 	}
-	return 0
+	switch v[0].Kind {
+	case property.Percentage:
+		return room * v[0].Num / 100
+	case property.MathValue:
+		if v[0].Math != nil {
+			m := v[0].Math.Resolve(func(n float64, unit string) (float64, string) {
+				if unit == "%" {
+					return n * room / 100, "px"
+				}
+				return n, unit
+			})
+			if m.Op == 'v' {
+				return clamp(m.Num)
+			}
+		}
+	}
+	return lengthOf(v).or(math.Abs(room), 0)
 }
