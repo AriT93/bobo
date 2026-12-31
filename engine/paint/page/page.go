@@ -32,7 +32,7 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 		}
 		switch item.Kind {
 		case layout.DisplayPushClip:
-			r := item.Rect
+			r := snap(item.Rect, 0)
 			if err := surface.PushClipRect(ctx, r.X, r.Y, r.X+r.W, r.Y+r.H); err != nil {
 				return err
 			}
@@ -49,7 +49,15 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if item.Color.A == 0 || item.Rect.W <= 0 || item.Rect.H <= 0 {
 				continue
 			}
-			p := rectPath(item.Rect)
+			least := 0.0
+			if item.Kind != layout.DisplayBackground {
+				least = 1 // a thin line does not vanish
+			}
+			r := snap(item.Rect, least)
+			if r.W == 0 || r.H == 0 {
+				continue
+			}
+			p := rectPath(r)
 			if p == nil {
 				return paint.ErrLimit
 			}
@@ -61,6 +69,12 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if !ok || picture.RGBA() == nil {
 				continue
 			}
+			if item.TileStep.W <= 0 && item.TileStep.H <= 0 {
+				item.Dest = snap(item.Dest, 1)
+			} else {
+				item.Dest.X, item.Dest.Y = math.Round(item.Dest.X), math.Round(item.Dest.Y)
+			}
+			item.RepeatBox = snap(item.RepeatBox, 0)
 			if item.RepeatBox.W > 0 && item.RepeatBox.H > 0 {
 				if err := surface.PushClipRect(ctx, item.RepeatBox.X, item.RepeatBox.Y, item.RepeatBox.X+item.RepeatBox.W, item.RepeatBox.Y+item.RepeatBox.H); err != nil {
 					return err
@@ -127,6 +141,21 @@ func drawImageTiles(ctx context.Context, surface *paint.Surface, img *image.RGBA
 	}
 	box := item.RepeatBox
 	return surface.DrawImageTiled(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, sx, sy, paint.ImageRect{X: box.X, Y: box.Y, W: box.W, H: box.H}, sampling)
+}
+
+// snap moves the edges of a box to whole pixels, as browsers do, so that boxes
+// that touch or cover each other show no blended line between them. A size of
+// more than zero stays at least least.
+func snap(r layout.Rect, least float64) layout.Rect {
+	x, y := math.Round(r.X), math.Round(r.Y)
+	w, h := math.Round(r.X+r.W)-x, math.Round(r.Y+r.H)-y
+	if r.W > 0 {
+		w = max(w, least)
+	}
+	if r.H > 0 {
+		h = max(h, least)
+	}
+	return layout.Rect{X: x, Y: y, W: w, H: h}
 }
 
 func rectPath(r layout.Rect) *paint.Path {
