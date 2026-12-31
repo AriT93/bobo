@@ -1,5 +1,9 @@
 # WPT runners
 
+`-reftests` runs match and mismatch links from the pinned CSS layout paths in
+an 800 by 600 viewport. Use `-path` to narrow it; `-reftest-out DIR` writes
+failure PNGs (up to 50). The run is separate from the short conformance check.
+
 The conformance command uses the pinned checkouts in ../pins.go. See
 [the scoreboard](../../../docs/conformance.md) for flags and results.
 

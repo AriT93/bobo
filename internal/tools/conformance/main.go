@@ -20,6 +20,8 @@ func main() {
 	frames := flag.Bool("frames", false, "run only the frame tests through the broker")
 	adapter := flag.String("url-adapter", "", "run only the URL adapter `name` (default: all)")
 	indexed := flag.Bool("indexeddb", false, "run only IndexedDB pages")
+	reftests := flag.Bool("reftests", false, "run the pinned CSS reftest suites")
+	reftestOut := flag.String("reftest-out", "", "write failure images to `DIR` (at most 50)")
 	storage := flag.Bool("webstorage", false, "run only the Web Storage pages")
 	only := flag.Bool("pages", false, "run only the tests that load as a page, with the slow ones")
 	conformance.Main("go run ./internal/tools/conformance -update", func(o conformance.Options) ([]conformance.Report, error) {
@@ -39,6 +41,13 @@ func main() {
 		}
 		if *workers {
 			return wpt.Workers(o, *only)
+		}
+		if *reftests {
+			dir, err := conformance.WPTLayout.Fetch(o.Cache)
+			if err != nil {
+				return nil, err
+			}
+			return wpt.Reftests(dir, o.Filter, o.Workers, *reftestOut)
 		}
 		if *frames {
 			return wpt.Frames(o)
