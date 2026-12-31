@@ -25,6 +25,12 @@ Path builders return errors and retain only successful commands. `MoveTo`, `Line
 
 `FillSource` accepts a straight-alpha sRGB solid or a linear/radial `PaintSource`. Gradient stops are interpolated in sRGB with straight alpha, then composited into the premultiplied surface. Gradient source transforms map gradient coordinates into the path's user space. Pad, reflect, and repeat spread methods are supported. `Fill` remains the direct solid-color fast path.
 
+`DrawImage` draws a premultiplied `image.RGBA` with floating-point source and
+destination rectangles, an affine transform, and nearest or good sampling.
+Good sampling uses bilinear reconstruction when enlarging and a box prefilter
+when shrinking. Samples composite source-over and honor the active clip. Work
+is charged for destination pixels and each source pixel read.
+
 Solid-fill benchmark comparison, `go test ./engine/paint -run '^$' -bench 'Benchmark(PageRectangles|GlyphPath|FullPage)$' -benchtime=3x` (ns/op):
 
 | Benchmark | Before | After |
