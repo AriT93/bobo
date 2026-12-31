@@ -181,7 +181,7 @@ func (p *painter) backgroundItems(b *box, border Rect, radii [4][2]float64, add 
 		if w <= 0 || h <= 0 {
 			continue
 		}
-		var source paint.PaintSource
+		var source *paint.PaintSource
 		if pic == nil {
 			var ok bool
 			source, ok = resolveGradient(gradient, b.s, w, h)

@@ -210,7 +210,7 @@ type PaintSource struct {
 	Solid    color.NRGBA
 	Gradient bool
 	Radial   bool
-	Conic    bool
+	Conic    bool // around X1, Y1, clockwise from X2 degrees after the top
 	// Premultiplied selects CSS color interpolation; SVG keeps straight alpha.
 	Premultiplied bool
 	// StopStart and StopEnd map geometric progress to the stop interval.

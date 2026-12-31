@@ -47,7 +47,7 @@ type DisplayItem struct {
 	Ahem         bool // text glyph commands use Ahem's fixed geometric shapes
 	Glyphs       []DisplayGlyph
 	Picture      Picture
-	Gradient     paint.PaintSource
+	Gradient     *paint.PaintSource // in place of Picture, for the tile at Dest
 	Source       Rect
 	Dest         Rect
 	TileStep     Rect

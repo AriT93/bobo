@@ -129,3 +129,55 @@ func TestDrawSnapsBoxes(t *testing.T) {
 		t.Fatalf("colors %v, want %v", counts, want)
 	}
 }
+
+func drawHTML(t *testing.T, w, h int, source string) func(x, y int) color.NRGBA {
+	t.Helper()
+	doc, err := html.Parse(strings.NewReader(source), html.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := layout.NewView(doc, layout.Options{Width: float64(w), Height: float64(h)}).DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := paint.NewSurface(w, h, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Draw(context.Background(), s, items); err != nil {
+		t.Fatal(err)
+	}
+	return func(x, y int) color.NRGBA {
+		p := s.Pixels()[(y*w+x)*4:]
+		return color.NRGBA{R: p[0], G: p[1], B: p[2], A: p[3]}
+	}
+}
+
+func TestDrawGradientEdges(t *testing.T) {
+	// two halves
+	at := drawHTML(t, 40, 10, `<style>body{margin:0}div{height:10px;background:linear-gradient(to right,red 50%,blue 50%)}</style><div></div>`)
+	if at(19, 5) != red || at(20, 5) != blue {
+		t.Errorf("hard edge: %v %v", at(19, 5), at(20, 5))
+	}
+	// A page far taller than the largest surface: the top is still red.
+	at = drawHTML(t, 40, 10, `<style>body{margin:0}div{height:200000px;background:linear-gradient(red,blue)}</style><div></div>`)
+	if got := at(5, 5); got != red {
+		t.Errorf("tall page: %v", got)
+	}
+	// Tiles of 4px, more than are filled one by one: red left halves.
+	at = drawHTML(t, 400, 4, `<style>body{margin:0}div{height:4px;background:linear-gradient(to right,red 50%,blue 50%) 0 0/4px 4px}</style><div></div>`)
+	for x := range 400 {
+		want := red
+		if x%4 >= 2 {
+			want = blue
+		}
+		if at(x, 2) != want {
+			t.Fatalf("tile pixel %d: %v", x, at(x, 2))
+		}
+	}
+	// -webkit- angles count counterclockwise from the right: 90deg is up.
+	at = drawHTML(t, 10, 40, `<style>body{margin:0}div{height:40px;background:-webkit-linear-gradient(90deg,red 50%,blue 50%)}</style><div></div>`)
+	if at(5, 5) != blue || at(5, 35) != red {
+		t.Errorf("-webkit- angle: %v %v", at(5, 5), at(5, 35))
+	}
+}

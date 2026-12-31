@@ -94,27 +94,28 @@ func gradientPosition(it property.Item, base float64, angular bool) (float64, bo
 }
 
 type gradientColorStop struct {
-	pos   float64
-	set   bool
-	color color.NRGBA
-	hint  float64
+	pos    float64
+	set    bool
+	color  color.NRGBA
+	isHint bool
+	hint   float64
 }
 
-func resolveGradient(it property.Item, style *sty, w, h float64) (paint.PaintSource, bool) {
+func resolveGradient(it property.Item, style *sty, w, h float64) (*paint.PaintSource, bool) {
 	kind := gradientKind(it.Str)
 	if kind == "" || w <= 0 || h <= 0 {
-		return paint.PaintSource{}, false
+		return nil, false
 	}
 	parts := it.Args.Split()
 	if len(parts) < 2 {
-		return paint.PaintSource{}, false
+		return nil, false
 	}
 	first := 0
 	if len(parts[0]) == 0 || parts[0][0].Kind != property.ColorValue {
 		first = 1
 	}
 	if len(parts)-first < 2 {
-		return paint.PaintSource{}, false
+		return nil, false
 	}
 	args := property.Value(nil)
 	if first == 1 {
@@ -123,11 +124,11 @@ func resolveGradient(it property.Item, style *sty, w, h float64) (paint.PaintSou
 	for i := 0; i < len(args); i++ {
 		if args[i].Str == "in" {
 			if i+1 >= len(args) || args[i+1].Str != "srgb" {
-				return paint.PaintSource{}, false
+				return nil, false
 			}
 		}
 	}
-	s := paint.PaintSource{Gradient: true, Premultiplied: true, Spread: paint.Pad, Transform: paint.Identity}
+	s := &paint.PaintSource{Gradient: true, Premultiplied: true, Spread: paint.Pad, Transform: paint.Identity}
 	if strings.Contains(it.Str, "repeating-") {
 		s.Spread = paint.Repeat
 	}
@@ -138,6 +139,9 @@ func resolveGradient(it property.Item, style *sty, w, h float64) (paint.PaintSou
 		if len(args) > 0 {
 			if a, ok := gradientAngle(args[0]); ok {
 				angle = a
+				if strings.HasPrefix(it.Str, "-webkit-") {
+					angle = 90 - a // counterclockwise from the right
+				}
 			} else {
 				to := false
 				sx, sy := 0.0, 0.0
@@ -252,7 +256,7 @@ func resolveGradient(it property.Item, style *sty, w, h float64) (paint.PaintSou
 			}
 		}
 		if rx < 0 || ry < 0 {
-			return paint.PaintSource{}, false
+			return nil, false
 		}
 		s.X1, s.Y1 = cx, cy*rx/ry
 		s.Radius = rx
@@ -265,7 +269,7 @@ func resolveGradient(it property.Item, style *sty, w, h float64) (paint.PaintSou
 			switch args[i].Str {
 			case "from":
 				if i+1 < len(args) {
-					s.X2, _ = gradientAngle(args[i+1])
+					s.X2, _ = gradientAngle(args[i+1]) // a conic source keeps its start here, in degrees
 				}
 			case "at":
 				s.X1, s.Y1 = position(args[i+1:], 0, 0, w, h)
@@ -274,95 +278,113 @@ func resolveGradient(it property.Item, style *sty, w, h float64) (paint.PaintSou
 		}
 	}
 	if !isFiniteGradient(base) || base <= 0 {
-		return paint.PaintSource{}, false
+		return nil, false
 	}
-	var stops []gradientColorStop
-	angular := kind == "conic-gradient"
-	for _, part := range parts[first:] {
-		if len(part) == 0 {
-			return paint.PaintSource{}, false
-		}
-		if part[0].Kind != property.ColorValue {
-			if len(part) != 1 || len(stops) == 0 {
-				return paint.PaintSource{}, false
-			}
-			v, ok := gradientPosition(part[0], base, angular)
-			if !ok {
-				return paint.PaintSource{}, false
-			}
-			stops[len(stops)-1].hint = v
-			continue
-		}
-		c := part[0].Color
-		col := color.NRGBA{}
-		if c.IsCurrent() {
-			col = displayColor(style, "color")
-		} else {
-			r, g, b, a := c.SRGB()
-			col = color.NRGBA{uint8(math.Round(r)), uint8(math.Round(g)), uint8(math.Round(b)), uint8(math.Round(a * 255))}
-		}
-		if len(part) == 1 {
-			stops = append(stops, gradientColorStop{color: col})
-			continue
-		}
-		for _, p := range part[1:] {
-			v, ok := gradientPosition(p, base, angular)
-			if !ok {
-				return paint.PaintSource{}, false
-			}
-			stops = append(stops, gradientColorStop{pos: v, set: true, color: col})
-		}
-	}
-	if len(stops) < 2 {
-		return paint.PaintSource{}, false
-	}
-	if !stops[0].set {
-		stops[0].pos = 0
-		stops[0].set = true
+	stops, ok := gradientStops(parts[first:], style, base, kind == "conic-gradient", s.Spread == paint.Repeat)
+	if !ok {
+		return nil, false
 	}
 	last := len(stops) - 1
-	if !stops[last].set {
-		stops[last].pos = base
-		stops[last].set = true
-	}
-	for i := 1; i < len(stops); i++ {
-		if stops[i].set && stops[i].pos < stops[i-1].pos && stops[i-1].set {
-			stops[i].pos = stops[i-1].pos
-		}
-	}
-	for i := 1; i < len(stops); {
-		if stops[i].set {
-			i++
-			continue
-		}
-		j := i
-		for j < len(stops) && !stops[j].set {
-			j++
-		}
-		step := (stops[j].pos - stops[i-1].pos) / float64(j-i+1)
-		for k := i; k < j; k++ {
-			stops[k].pos = stops[i-1].pos + step*float64(k-i+1)
-			stops[k].set = true
-		}
-		i = j + 1
-	}
 	start, end := stops[0].pos/base, stops[last].pos/base
 	if !isFiniteGradient(start) || !isFiniteGradient(end) || end <= start {
 		s.Stops = []paint.GradientStop{{Offset: 0, Color: stops[last].color}}
 		return s, true
 	}
 	s.StopStart, s.StopEnd = start, end
-	for i, st := range stops {
-		v := (st.pos/base - start) / (end - start)
-		stop := paint.GradientStop{Offset: v, Color: st.color}
-		hint := 0.0
-		if i > 0 && stops[i-1].hint != 0 && st.pos > stops[i-1].pos {
-			hint = (stops[i-1].hint - stops[i-1].pos) / (st.pos - stops[i-1].pos)
-		}
-		s.Stops = append(s.Stops, stop)
-		s.Hints = append(s.Hints, hint)
+	for _, st := range stops {
+		s.Stops = append(s.Stops, paint.GradientStop{Offset: (st.pos/base - start) / (end - start), Color: st.color})
+		s.Hints = append(s.Hints, st.hint)
 	}
 	return s, true
+}
+
+// gradientStops reads the color stops and gives each one a position (CSS
+// Images 3 §3.4.3). hint of a result is the midpoint before it, from 0 to 1,
+// or 0 for none.
+func gradientStops(parts []property.Value, style *sty, base float64, angular, repeating bool) ([]gradientColorStop, bool) {
+	var list []gradientColorStop // hints are entries of their own here
+	for _, part := range parts {
+		if len(part) == 0 {
+			return nil, false
+		}
+		st := gradientColorStop{}
+		positions := part
+		if part[0].Kind == property.ColorValue {
+			positions = part[1:]
+			c := part[0].Color
+			if c.IsCurrent() {
+				st.color = displayColor(style, "color")
+			} else {
+				r, g, b, a := c.SRGB()
+				st.color = color.NRGBA{uint8(math.Round(r)), uint8(math.Round(g)), uint8(math.Round(b)), uint8(math.Round(a * 255))}
+			}
+			if len(positions) == 0 {
+				list = append(list, st)
+				continue
+			}
+		} else {
+			if len(part) != 1 || len(list) == 0 || list[len(list)-1].isHint {
+				return nil, false
+			}
+			st.isHint = true
+		}
+		for _, it := range positions {
+			v, ok := gradientPosition(it, base, angular)
+			if !ok || !isFiniteGradient(v) {
+				return nil, false
+			}
+			st.pos, st.set = v, true
+			list = append(list, st)
+		}
+	}
+	last := len(list) - 1
+	if last < 1 || list[last].isHint {
+		return nil, false
+	}
+	list[0].set = true // at 0 if it was not
+	if !list[last].set {
+		list[last].pos, list[last].set = base, true
+	}
+	// No position goes back; the ones without share the room between others.
+	known := 0
+	for i := 1; i <= last; i++ {
+		if !list[i].set {
+			continue
+		}
+		list[i].pos = max(list[i].pos, list[known].pos)
+		step := (list[i].pos - list[known].pos) / float64(i-known)
+		for k := known + 1; k < i; k++ {
+			list[k].pos = list[known].pos + step*float64(k-known)
+		}
+		known = i
+	}
+	var out []gradientColorStop
+	if !repeating && list[0].pos == list[last].pos {
+		// One hard edge: the first color reaches it from far away.
+		edge := list[0]
+		edge.pos -= base
+		out = append(out, edge)
+	}
+	for i, st := range list {
+		if st.isHint {
+			continue
+		}
+		if i > 0 && list[i-1].isHint {
+			from, to := list[i-2], st
+			mid := (list[i-1].pos - from.pos) / (to.pos - from.pos)
+			switch {
+			case !(to.pos > from.pos):
+			case mid <= 0:
+				out = append(out, gradientColorStop{pos: from.pos, color: to.color})
+			case mid >= 1:
+				out = append(out, gradientColorStop{pos: to.pos, color: from.color})
+			default:
+				st.hint = mid
+			}
+		}
+		out = append(out, st)
+	}
+	return out, true
 }
 
 func isFiniteGradient(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }

@@ -83,7 +83,7 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			}
 		case layout.DisplayImage:
 			picture, ok := item.Picture.(interface{ RGBA() *image.RGBA })
-			if !item.Gradient.Gradient && (!ok || picture.RGBA() == nil) {
+			if item.Gradient == nil && (!ok || picture.RGBA() == nil) {
 				continue
 			}
 			if item.TileStep.W <= 0 && item.TileStep.H <= 0 {
@@ -112,7 +112,7 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 				sampling = paint.SamplingNearest
 			}
 			var err error
-			if item.Gradient.Gradient {
+			if item.Gradient != nil {
 				err = drawGradientTiles(ctx, surface, item)
 			} else {
 				err = drawImageTiles(ctx, surface, picture.RGBA(), item, sampling)
@@ -173,21 +173,55 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 	return nil
 }
 
+// maxGradientTiles is how many tiles are filled one by one. More of them are
+// copies of one picture.
+const maxGradientTiles = 64
+
 func drawGradientTiles(ctx context.Context, surface *paint.Surface, item layout.DisplayItem) error {
 	d := item.Dest
 	if d.W <= 0 || d.H <= 0 {
 		return nil
 	}
-	src := item.Gradient
-	if item.TileStep.W <= 0 && item.TileStep.H <= 0 {
-		src.Transform.E += d.X
-		src.Transform.F += d.Y
-		return surface.FillSource(ctx, rectPath(d), src, paint.NonZero, paint.Identity)
+	fill := func(s *paint.Surface, r layout.Rect) error {
+		// the gradient is laid out for d; r is d moved, on whole pixels
+		src := *item.Gradient
+		m := src.Transform
+		sx, sy := r.W/d.W, r.H/d.H
+		src.Transform = paint.Affine{A: m.A * sx, B: m.B * sy, C: m.C * sx, D: m.D * sy, E: m.E*sx + r.X, F: m.F*sy + r.Y}
+		return s.FillSource(ctx, rectPath(r), src, paint.NonZero, paint.Identity)
+	}
+	step := item.TileStep
+	if step.W <= 0 && step.H <= 0 {
+		return fill(surface, d)
+	}
+	area := item.RepeatBox.Intersect(layout.Rect{W: float64(surface.Width()), H: float64(surface.Height())})
+	if area.W <= 0 || area.H <= 0 {
+		return nil
+	}
+	// The tiles that show, as step numbers.
+	span := func(at, size, step, from, to float64) (float64, float64) {
+		if step <= 0 {
+			return 0, 0
+		}
+		return math.Floor((from-at-size)/step) + 1, math.Ceil((to-at)/step) - 1
+	}
+	x0, x1 := span(d.X, d.W, step.W, area.X, area.Right())
+	y0, y1 := span(d.Y, d.H, step.H, area.Y, area.Bottom())
+	if (x1-x0+1)*(y1-y0+1) <= maxGradientTiles {
+		for y := y0; y <= y1; y++ {
+			for x := x0; x <= x1; x++ {
+				r := snap(layout.Rect{X: d.X + x*step.W, Y: d.Y + y*step.H, W: d.W, H: d.H}, 0)
+				if r.W <= 0 || r.H <= 0 {
+					continue
+				}
+				if err := fill(surface, r); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	}
 	w, h := int(math.Ceil(d.W)), int(math.Ceil(d.H))
-	if w < 1 || h < 1 || w > 8192 || h > 8192 || int64(w)*int64(h) > 16<<20 {
-		return paint.ErrLimit
-	}
 	if err := surface.ReserveWork(int64(w) * int64(h) * 8); err != nil {
 		return err
 	}
@@ -195,12 +229,12 @@ func drawGradientTiles(ctx context.Context, surface *paint.Surface, item layout.
 	if err != nil {
 		return err
 	}
-	if err = tile.FillSource(ctx, rectPath(layout.Rect{W: float64(w), H: float64(h)}), src, paint.NonZero, paint.Identity); err != nil {
+	if err := fill(tile, layout.Rect{W: float64(w), H: float64(h)}); err != nil {
 		return err
 	}
 	img := &image.RGBA{Pix: tile.Pixels(), Stride: w * 4, Rect: image.Rect(0, 0, w, h)}
 	box := item.RepeatBox
-	return surface.DrawImageTiled(ctx, img, paint.ImageRect{W: float64(w), H: float64(h)}, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, item.TileStep.W, item.TileStep.H, paint.ImageRect{X: box.X, Y: box.Y, W: box.W, H: box.H}, paint.SamplingGood)
+	return surface.DrawImageTiled(ctx, img, paint.ImageRect{W: float64(w), H: float64(h)}, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, step.W, step.H, paint.ImageRect{X: box.X, Y: box.Y, W: box.W, H: box.H}, paint.SamplingGood)
 }
 
 func drawImageTiles(ctx context.Context, surface *paint.Surface, img *image.RGBA, item layout.DisplayItem, sampling paint.Sampling) error {

@@ -23,7 +23,7 @@ func TestGradientBackgroundWithoutImageLoader(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, item := range list {
-		if item.Kind == DisplayImage && item.Gradient.Gradient {
+		if item.Kind == DisplayImage && item.Gradient != nil {
 			if item.Dest != (Rect{W: 20, H: 10}) || item.Gradient.X2 <= item.Gradient.X1 {
 				t.Fatalf("gradient geometry: %+v", item)
 			}
@@ -50,7 +50,7 @@ func TestDisplayGradientKindsAndLayers(t *testing.T) {
 		}
 		found := false
 		for _, item := range list {
-			if item.Kind == DisplayImage && item.Gradient.Gradient {
+			if item.Kind == DisplayImage && item.Gradient != nil {
 				found = true
 				break
 			}
@@ -71,7 +71,7 @@ func TestDisplayGradientMixedWithURLOrder(t *testing.T) {
 	var layers []bool
 	for _, item := range list {
 		if item.Kind == DisplayImage {
-			layers = append(layers, item.Gradient.Gradient)
+			layers = append(layers, item.Gradient != nil)
 		}
 	}
 	if !reflect.DeepEqual(layers, []bool{false, true}) {
@@ -91,7 +91,7 @@ func TestDisplayGradientUnsupportedInterpolationSpace(t *testing.T) {
 		}
 		found := false
 		for _, item := range list {
-			if item.Kind == DisplayImage && item.Gradient.Gradient {
+			if item.Kind == DisplayImage && item.Gradient != nil {
 				found = true
 			}
 		}
