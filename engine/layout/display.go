@@ -189,6 +189,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 					}
 				}
 				p.imageItem(b, r, add)
+				p.outlineItem(b, r, add)
 			}
 		}
 		for c := &active; c != nil && c.on; c = c.parent {
@@ -199,4 +200,47 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 		return nil, err
 	}
 	return out, nil
+}
+
+func (p *painter) outlineItem(b *box, border Rect, add func(DisplayItem)) {
+	if b.kind == kBreak {
+		return
+	}
+	style := paintValue(b.s, "outline-style").Keyword()
+	if style == "none" || style == "hidden" || style == "" {
+		return
+	}
+	width := lengthOf(paintValue(b.s, "outline-width")).or(0, 3)
+	if width <= 0 {
+		return
+	}
+	offset := lengthOf(paintValue(b.s, "outline-offset")).or(0, 0)
+	extend := width + offset
+	r := b.port.m.rect(border)
+	radii := resolvedRadii(b.s, r)
+	r.X -= extend
+	r.Y -= extend
+	r.W += 2 * extend
+	r.H += 2 * extend
+	if r.W <= 0 || r.H <= 0 {
+		return
+	}
+	c := displayColor(b.s, "outline-color")
+	if c.A == 0 {
+		return
+	}
+	if style == "auto" {
+		style = "solid"
+	}
+	for i := range radii {
+		radii[i][0] = max(0, radii[i][0]+extend)
+		radii[i][1] = max(0, radii[i][1]+extend)
+	}
+	item := DisplayItem{Kind: DisplayBorder, Rect: r, Radii: radii}
+	for i := range item.BorderWidths {
+		item.BorderWidths[i] = width
+		item.BorderStyles[i] = style
+		item.BorderColors[i] = c
+	}
+	add(item)
 }

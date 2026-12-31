@@ -23,7 +23,7 @@ const (
 	defaultMaxHeight    = 8192
 	defaultMaxPixels    = 16 << 20
 	defaultMaxPoints    = 16384
-	defaultMaxClipDepth = 32
+	defaultMaxClipDepth = 1024
 	defaultMaxMaskBytes = 64 << 20
 	defaultMaxWork      = 500_000_000
 	maximumCoordinate   = 1_000_000

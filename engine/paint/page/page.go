@@ -33,7 +33,17 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 		switch item.Kind {
 		case layout.DisplayPushClip:
 			r := snap(item.Rect, 0)
-			if err := surface.PushClipRect(ctx, r.X, r.Y, r.X+r.W, r.Y+r.H); err != nil {
+			var err error
+			if item.Radii != ([4][2]float64{}) {
+				p := roundedPath(r, radii(item.Radii))
+				if p == nil {
+					return paint.ErrCoordinate
+				}
+				err = surface.PushClipPath(ctx, p, paint.NonZero, paint.Identity)
+			} else {
+				err = surface.PushClipRect(ctx, r.X, r.Y, r.X+r.W, r.Y+r.H)
+			}
+			if err != nil {
 				return err
 			}
 			depth++
@@ -45,7 +55,11 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 				return err
 			}
 			depth--
-		case layout.DisplayBackground, layout.DisplayBorder, layout.DisplayDecoration:
+		case layout.DisplayBorder:
+			if err := drawBorder(ctx, surface, item); err != nil {
+				return err
+			}
+		case layout.DisplayBackground, layout.DisplayDecoration:
 			if item.Color.A == 0 || item.Rect.W <= 0 || item.Rect.H <= 0 {
 				continue
 			}
@@ -58,6 +72,9 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 				continue
 			}
 			p := rectPath(r)
+			if item.Radii != ([4][2]float64{}) {
+				p = roundedPath(r, radii(item.Radii))
+			}
 			if p == nil {
 				return paint.ErrLimit
 			}
@@ -76,7 +93,17 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			}
 			item.RepeatBox = snap(item.RepeatBox, 0)
 			if item.RepeatBox.W > 0 && item.RepeatBox.H > 0 {
-				if err := surface.PushClipRect(ctx, item.RepeatBox.X, item.RepeatBox.Y, item.RepeatBox.X+item.RepeatBox.W, item.RepeatBox.Y+item.RepeatBox.H); err != nil {
+				var err error
+				if item.Radii != ([4][2]float64{}) {
+					p := roundedPath(item.RepeatBox, radii(item.Radii))
+					if p == nil {
+						return paint.ErrCoordinate
+					}
+					err = surface.PushClipPath(ctx, p, paint.NonZero, paint.Identity)
+				} else {
+					err = surface.PushClipRect(ctx, item.RepeatBox.X, item.RepeatBox.Y, item.RepeatBox.X+item.RepeatBox.W, item.RepeatBox.Y+item.RepeatBox.H)
+				}
+				if err != nil {
 					return err
 				}
 			}
