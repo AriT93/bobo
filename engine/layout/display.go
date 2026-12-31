@@ -43,6 +43,7 @@ type DisplayItem struct {
 	FontSize float64
 	Baseline float64
 	Glyphs   []DisplayGlyph
+	Ahem     bool // text glyph commands use Ahem's fixed geometric shapes
 }
 
 type textRun struct {

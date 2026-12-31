@@ -60,7 +60,9 @@ func (p *painter) textItems(b *box, add func(DisplayItem)) {
 			upright = append(upright, u)
 			total += a
 		}
-		item := DisplayItem{Kind: DisplayText, Rect: b.port.m.rect(r), Color: c, FontSize: size, Baseline: baseline}
+		family, _, _ := strings.Cut(b.s.font.Family, ",")
+		isAhem := strings.EqualFold(strings.Trim(strings.TrimSpace(family), `"'`), "ahem")
+		item := DisplayItem{Kind: DisplayText, Rect: b.port.m.rect(r), Color: c, FontSize: size, Baseline: baseline, Ahem: isAhem}
 		if run.vertical {
 			item.Baseline = b.port.m.a*baseline + b.port.m.c*r.Y + b.port.m.e
 		} else {
@@ -93,6 +95,22 @@ func (p *painter) textItems(b *box, add func(DisplayItem)) {
 					}
 				}
 				return b.port.m.a*px + b.port.m.c*py + b.port.m.e, b.port.m.b*px + b.port.m.d*py + b.port.m.f
+			}
+			if isAhem {
+				low, high := -0.2*size, 0.8*size
+				switch ch {
+				case 'p':
+					high = 0
+				case 'É':
+					low = 0
+				}
+				for j, pt := range [4][2]float64{{0, low}, {size, low}, {size, high}, {0, high}} {
+					x, y := mapPoint(pt[0], pt[1])
+					ops := [4]opentype.SegmentOp{opentype.SegmentOpMoveTo, opentype.SegmentOpLineTo, opentype.SegmentOpLineTo, opentype.SegmentOpLineTo}
+					glyph.Commands = append(glyph.Commands, GlyphCommand{Op: ops[j], Points: [6]float64{x, y}})
+				}
+				item.Glyphs = append(item.Glyphs, glyph)
+				continue
 			}
 			if found {
 				if outline, ok := g.face.GlyphDataOutline(id); ok && len(outline.Segments) <= 2048 {

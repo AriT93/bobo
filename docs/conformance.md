@@ -12,6 +12,7 @@ go up.
 | `wpt-encoding-labels`, `-index`, `-chars`, `-cases` | the data in WPT `encoding/` | `engine/encoding`, `engine/url` | every push |
 | `wpt-wasm-jsapi` | WPT `wasm/jsapi/**/*.any.js` | `engine/wasm` | every push |
 | `wpt-css-grid`, `wpt-css-flexbox`, `-tables`, `-sizing`, `wpt-css2-*` | the WPT CSS tests that call `checkLayout` | `engine/layout` | every push |
+| `wpt-reftest-*` | CSS match and mismatch references in the pinned layout checkout | `engine/layout`, `engine/paint/page` | with `-reftests` |
 | `wpt-css-cssom`, `wpt-css-cssom-view`, `wpt-*-observer` | the WPT directories of these names | `engine/web` | with `-pages` |
 | `wpt-innertext` | WPT `the-innertext-and-outertext-properties/` | `engine/layout` | every push |
 | `wpt-acid3` | WPT `acid/acid3` | `engine/broker` | every push |
