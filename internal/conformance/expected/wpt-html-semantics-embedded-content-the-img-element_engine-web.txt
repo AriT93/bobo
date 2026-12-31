@@ -84,7 +84,6 @@ html/semantics/embedded-content/the-img-element/image-loading-lazy-in-scroller.h
 html/semantics/embedded-content/the-img-element/image-loading-lazy-in-viewport-dynamic.html: Test that in viewport images with loading='lazy' and changed to loading='eager' do not block the window load event.
 html/semantics/embedded-content/the-img-element/image-loading-lazy-move-document.html: Moving loading='lazy' image into another top level document
 html/semantics/embedded-content/the-img-element/image-loading-lazy-move-into-script-disabled-iframe.html: A loading='lazy' image starts loading when the element is moved into an iframe where script is disabled
-html/semantics/embedded-content/the-img-element/image-loading-lazy-multicol.html: Test that images with loading='lazy' under multicol load once they enter the viewport.
 html/semantics/embedded-content/the-img-element/image-loading-lazy-referrerpolicy-change.sub.html: Test that when a deferred image is loaded, it uses the latest referrerpolicy
 html/semantics/embedded-content/the-img-element/image-loading-lazy-use-list-of-available-images.html: Lazyload images can load immediately from the list of available images
 html/semantics/embedded-content/the-img-element/image-loading-lazy.html

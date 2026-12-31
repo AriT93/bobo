@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -436,6 +437,19 @@ func (h *pageHost) Fetch(ctx context.Context, r web.Request) (*web.Response, err
 		}
 		r.URL = next.String()
 		u = next
+	}
+	if u.Path == "/common/slow.py" {
+		// Tests hold back the load event with it: an answer at once is a race.
+		ms, err := strconv.Atoi(orElse(u.Query().Get("delay"), "2000"))
+		if err != nil {
+			return nil, err
+		}
+		select {
+		case <-time.After(time.Duration(min(max(ms, 0), 3000)) * time.Millisecond):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return &web.Response{URL: r.URL, Status: 200, Body: io.NopCloser(strings.NewReader(""))}, nil
 	}
 	res := &web.Response{URL: r.URL, Status: 200, CrossOrigin: !strings.HasPrefix(r.URL, h.origin+"/")}
 	body, header, err := h.read(u)
