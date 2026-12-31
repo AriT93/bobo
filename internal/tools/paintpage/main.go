@@ -10,12 +10,16 @@ import (
 	"image"
 	"image/png"
 	"io"
+	neturl "net/url"
 	"os"
+	"path/filepath"
 
+	"github.com/AriT93/bobo/engine/dom"
 	"github.com/AriT93/bobo/engine/html"
 	"github.com/AriT93/bobo/engine/layout"
 	"github.com/AriT93/bobo/engine/paint"
 	"github.com/AriT93/bobo/engine/paint/page"
+	"github.com/AriT93/bobo/engine/web"
 )
 
 func run() error {
@@ -41,7 +45,32 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	v := layout.NewView(doc, layout.Options{Width: float64(*w), Height: float64(*h), Scripting: false})
+	htmlPath, err := filepath.EvalSymlinks(flag.Arg(0))
+	if err != nil {
+		return err
+	}
+	htmlPath, err = filepath.Abs(htmlPath)
+	if err != nil {
+		return err
+	}
+	base := filepath.Dir(htmlPath)
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	images := &localImages{root: root, base: base, cache: make(map[string]*web.PaintPicture)}
+	v := layout.NewView(doc, layout.Options{Width: float64(*w), Height: float64(*h), Scripting: false,
+		URL: (&neturl.URL{Scheme: "file", Path: htmlPath}).String(), Image: images.picture,
+		ImageSize: func(el *dom.Node) (float64, float64, bool) {
+			p, ok := images.picture("", el)
+			if !ok {
+				return 0, 0, false
+			}
+			w, h := p.NaturalSize()
+			return w, h, true
+		},
+	})
 	list, err := v.DisplayList()
 	if err != nil {
 		return err

@@ -58,6 +58,7 @@ type Layout interface {
 type LayoutContext struct {
 	Document  *dom.Document
 	ImageSize func(*dom.Node) (float64, float64, bool)
+	Image     func(string, *dom.Node) (layout.Picture, bool)
 	// Check gives an error when the script that asks has to stop.
 	Check func() error
 	Warn  func(text string)
@@ -132,6 +133,9 @@ func (w *Window) view() Layout {
 			c := LayoutContext{Document: w.doc.n, Check: w.interrupted, Sheets: w.styleSheets, Warn: func(s string) { w.host.Console("warn", s) }}
 			if w.page.opt.AllowHeavyResources {
 				c.ImageSize = imageSize
+				if w.page.opt.PaintImages {
+					c.Image = w.paintImage
+				}
 			}
 			w.layout.Layout = f(c)
 		}

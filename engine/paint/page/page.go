@@ -4,6 +4,7 @@ package page
 import (
 	"context"
 	"errors"
+	"image"
 	"image/color"
 	"math"
 
@@ -55,6 +56,27 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if err := surface.Fill(ctx, p, item.Color, paint.NonZero, paint.Identity); err != nil {
 				return err
 			}
+		case layout.DisplayImage:
+			picture, ok := item.Picture.(interface{ RGBA() *image.RGBA })
+			if !ok || picture.RGBA() == nil {
+				continue
+			}
+			if item.RepeatBox.W > 0 && item.RepeatBox.H > 0 {
+				if err := surface.PushClipRect(ctx, item.RepeatBox.X, item.RepeatBox.Y, item.RepeatBox.X+item.RepeatBox.W, item.RepeatBox.Y+item.RepeatBox.H); err != nil {
+					return err
+				}
+			}
+			sampling := paint.SamplingGood
+			if item.Nearest {
+				sampling = paint.SamplingNearest
+			}
+			err := drawImageTiles(ctx, surface, picture.RGBA(), item, sampling)
+			if item.RepeatBox.W > 0 && item.RepeatBox.H > 0 {
+				_ = surface.PopClip()
+			}
+			if err != nil {
+				return err
+			}
 		case layout.DisplayText:
 			if item.Color.A == 0 {
 				continue
@@ -94,6 +116,17 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 		return paint.ErrLimit
 	}
 	return nil
+}
+
+func drawImageTiles(ctx context.Context, surface *paint.Surface, img *image.RGBA, item layout.DisplayItem, sampling paint.Sampling) error {
+	src := paint.ImageRect{X: item.Source.X, Y: item.Source.Y, W: item.Source.W, H: item.Source.H}
+	d := item.Dest
+	sx, sy := item.TileStep.W, item.TileStep.H
+	if sx <= 0 && sy <= 0 {
+		return surface.DrawImage(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, paint.Identity, sampling)
+	}
+	box := item.RepeatBox
+	return surface.DrawImageTiled(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, sx, sy, paint.ImageRect{X: box.X, Y: box.Y, W: box.W, H: box.H}, sampling)
 }
 
 func rectPath(r layout.Rect) *paint.Path {

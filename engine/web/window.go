@@ -74,6 +74,10 @@ type Window struct {
 	screen                       *screen
 	sheets                       *sheets
 	images                       imageLoads
+	paintBytes                   map[string]paintEncoded
+	paintCache                   map[string]*paintPicture
+	paintUsed                    int64
+	paintBytesUsed               int64
 	queries                      []*mediaQuery // with listeners
 	crossings                    []*intersectionObserver
 	sizes                        []*resizeObserver

@@ -87,13 +87,14 @@ func (h *host) take() string {
 const home = "https://a.test/dir/page.html"
 
 type options_ struct {
-	heavy    bool
-	stress   bool
-	limit    time.Duration
-	policies []string
-	kind     string
-	layout   func(LayoutContext) Layout
-	url      string // instead of home
+	heavy       bool
+	paintImages bool
+	stress      bool
+	limit       time.Duration
+	policies    []string
+	kind        string
+	layout      func(LayoutContext) Layout
+	url         string // instead of home
 }
 
 type page struct {
@@ -124,7 +125,7 @@ func open(t testing.TB, h *host, src string, o options_) *page {
 	if o.limit == 0 {
 		o.limit = 3 * time.Minute // the race detector on a busy machine is slow
 	}
-	p, err := New(Options{Host: h, AllowHeavyResources: o.heavy, JS: js.Options{StressGC: o.stress, OnPanic: func(v any, stack []byte) { t.Errorf("panic: %v\n%s", v, stack) }},
+	p, err := New(Options{Host: h, AllowHeavyResources: o.heavy, PaintImages: o.paintImages, JS: js.Options{StressGC: o.stress, OnPanic: func(v any, stack []byte) { t.Errorf("panic: %v\n%s", v, stack) }},
 		Loop: js.LoopOptions{TaskLimit: o.limit}, Layout: o.layout,
 		Setup: func(p *Page) error {
 			rl := p.Realm

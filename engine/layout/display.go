@@ -19,6 +19,7 @@ const (
 	DisplayPushClip
 	DisplayPopClip
 	DisplayDecoration
+	DisplayImage
 )
 
 // GlyphCommand is one outline operation in viewport coordinates. Font curves
@@ -37,13 +38,19 @@ type DisplayGlyph struct {
 // DisplayItem uses viewport coordinates and straight-alpha sRGB. A border is
 // one filled side rectangle. Clip commands delimit the items they affect.
 type DisplayItem struct {
-	Kind     DisplayKind
-	Rect     Rect
-	Color    color.NRGBA
-	FontSize float64
-	Baseline float64
-	Glyphs   []DisplayGlyph
-	Ahem     bool // text glyph commands use Ahem's fixed geometric shapes
+	Kind      DisplayKind
+	Rect      Rect
+	Color     color.NRGBA
+	FontSize  float64
+	Baseline  float64
+	Ahem      bool // text glyph commands use Ahem's fixed geometric shapes
+	Glyphs    []DisplayGlyph
+	Picture   Picture
+	Source    Rect
+	Dest      Rect
+	TileStep  Rect
+	RepeatBox Rect
+	Nearest   bool
 }
 
 type textRun struct {
@@ -94,7 +101,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 		boxes := p.context(v.tree.root, 0) // shared with hit testing
 		root := v.tree.root
 		source := root
-		if displayColor(root.s, "background-color").A == 0 {
+		if displayColor(root.s, "background-color").A == 0 && !hasBackgroundImage(root) {
 			for _, b := range boxes {
 				if b.principal() && b.el.Data == "body" {
 					source = b
@@ -114,6 +121,14 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 			}
 			out = append(out, item)
 		}
+		rootArea := Rect{W: v.opts.Width, H: v.opts.Height}
+		if rr := root.rects(nil); len(rr) > 0 {
+			rootArea = rr[0]
+			if rootArea.H <= 0 {
+				rootArea.H = v.opts.Height
+			}
+		}
+		p.backgroundItems(source, rootArea, add, root)
 		for _, b := range boxes {
 			if b.port == nil || b.s.hidden {
 				continue
@@ -138,7 +153,10 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 			}
 			for i, r := range b.rects(nil) {
 				if bg.A != 0 && r.W > 0 && r.H > 0 {
-					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(r), Color: bg})
+					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(backgroundColorBox(b, r)), Color: bg})
+				}
+				if b != source {
+					p.backgroundItems(b, r, add, nil)
 				}
 				if b.kind != kBreak {
 					for side, width := range b.border {
@@ -168,6 +186,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 						}
 					}
 				}
+				p.imageItem(b, r, add)
 			}
 		}
 		if active.on {

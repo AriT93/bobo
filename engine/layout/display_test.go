@@ -4,7 +4,153 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+
+	"github.com/AriT93/bobo/engine/css/property"
+	"github.com/AriT93/bobo/engine/dom"
 )
+
+func TestBackgroundSizeAutoPreservesRatio(t *testing.T) {
+	w, h := backgroundSize(property.Value{{Kind: property.Keyword, Str: "auto"}, {Kind: property.Dimension, Str: "px", Num: 20}}, 100, 50, 80, 80)
+	if w != 40 || h != 20 {
+		t.Fatalf("auto 20px = %g x %g, want 40 x 20", w, h)
+	}
+}
+
+func TestDisplayImageCoverKeepsFullSource(t *testing.T) {
+	opts := Options{Width: 100, Height: 80, Image: func(_ string, _ *dom.Node) (Picture, bool) { return testPicture{100, 50}, true }}
+	v, _ := view(t, `<style>html,body{margin:0}img{display:block;width:40px;height:40px;object-fit:cover;object-position:right 10px bottom 5px}</style><img src="a.png">`, opts)
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range list {
+		if it.Kind == DisplayImage {
+			if it.Source != (Rect{W: 100, H: 50}) || it.Dest != (Rect{X: -50, Y: -5, W: 80, H: 40}) {
+				t.Fatalf("cover = source %#v, dest %#v", it.Source, it.Dest)
+			}
+			return
+		}
+	}
+	t.Fatal("missing image")
+}
+
+func TestDisplayBackgroundColorContentClip(t *testing.T) {
+	v, _ := view(t, `<style>html,body{margin:0}div{width:20px;height:10px;padding:2px;border:1px solid black;background:#112233;background-clip:content-box}</style><div></div>`, Options{Width: 100, Height: 80})
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range list {
+		if it.Kind == DisplayBackground && it.Color.R == 0x11 {
+			if it.Rect != (Rect{X: 3, Y: 3, W: 20, H: 10}) {
+				t.Fatalf("color clip = %#v", it.Rect)
+			}
+			return
+		}
+	}
+	t.Fatal("missing background")
+}
+
+func TestDisplayBackgroundSpaceAndRound(t *testing.T) {
+	opts := Options{Width: 100, Height: 80, Image: func(_ string, _ *dom.Node) (Picture, bool) { return testPicture{12, 10}, true }}
+	v, _ := view(t, `<style>html,body{margin:0}div{width:50px;height:20px;background-image:url(tile.png);background-repeat:space round}</style><div></div>`, opts)
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range list {
+		if it.Kind == DisplayImage {
+			if it.TileStep.W != 38.0/3 || it.TileStep.H != 10 || it.Dest.X != 0 {
+				t.Fatalf("space round = dest %#v step %#v", it.Dest, it.TileStep)
+			}
+			return
+		}
+	}
+	t.Fatal("missing background")
+}
+
+func TestDisplayRootBackgroundImageCoversCanvas(t *testing.T) {
+	opts := Options{Width: 100, Height: 80, Image: func(_ string, _ *dom.Node) (Picture, bool) { return testPicture{10, 10}, true }}
+	v, _ := view(t, `<style>html{background-image:url(tile.png)}body{margin:0}</style><body></body>`, opts)
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range list {
+		if it.Kind == DisplayImage {
+			if it.RepeatBox != (Rect{W: 100, H: 80}) {
+				t.Fatalf("root repeat box = %#v", it.RepeatBox)
+			}
+			return
+		}
+	}
+	t.Fatal("missing root background")
+}
+
+func TestDisplayBodyBackgroundImagePromotedToCanvas(t *testing.T) {
+	opts := Options{Width: 100, Height: 80, Image: func(_ string, _ *dom.Node) (Picture, bool) { return testPicture{10, 10}, true }}
+	v, _ := view(t, `<style>html{background:transparent}body{background-image:url(tile.png)}</style><p>x</p>`, opts)
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range list {
+		if it.Kind == DisplayImage {
+			if it.RepeatBox != (Rect{W: 100, H: 80}) {
+				t.Fatalf("body repeat box = %#v", it.RepeatBox)
+			}
+			return
+		}
+	}
+	t.Fatal("missing body background")
+}
+
+func TestDisplayCanvasUsesRootPositioningWidth(t *testing.T) {
+	opts := Options{Width: 100, Height: 80, Image: func(_ string, _ *dom.Node) (Picture, bool) { return testPicture{10, 10}, true }}
+	v, _ := view(t, `<style>html{width:50px;background-image:url(tile.png);background-size:50% auto}</style><p>x</p>`, opts)
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range list {
+		if it.Kind == DisplayImage {
+			if it.Dest.W != 25 || it.RepeatBox.W != 100 {
+				t.Fatalf("canvas image = dest %#v, repeat %#v", it.Dest, it.RepeatBox)
+			}
+			return
+		}
+	}
+	t.Fatal("missing canvas image")
+}
+
+type testPicture struct{ w, h float64 }
+
+func (p testPicture) NaturalSize() (float64, float64) { return p.w, p.h }
+
+func TestDisplayImageObjectFitAndBackground(t *testing.T) {
+	opts := Options{Width: 100, Height: 80, Image: func(_ string, _ *dom.Node) (Picture, bool) { return testPicture{100, 50}, true }}
+	v, _ := view(t, `<style>html,body{margin:0}img{display:block;width:40px;height:40px;object-fit:contain}#bg{width:20px;height:10px;background-image:url(tile.png);background-repeat:no-repeat}</style><img src="photo.png"><div id=bg></div>`, opts)
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var img, bg *DisplayItem
+	for i := range list {
+		if list[i].Kind == DisplayImage {
+			if list[i].RepeatBox.W == 40 {
+				img = &list[i]
+			} else if list[i].RepeatBox.W == 20 {
+				bg = &list[i]
+			}
+		}
+	}
+	if img == nil || img.Dest.W != 40 || img.Dest.H != 20 || img.Dest.Y-img.RepeatBox.Y != 10 {
+		t.Fatalf("object fit: %#v", img)
+	}
+	if bg == nil || bg.Dest.W != 100 || bg.Dest.H != 50 || bg.TileStep.W != 0 {
+		t.Fatalf("background image: %#v", bg)
+	}
+}
 
 func TestDisplayListOrder(t *testing.T) {
 	for _, tc := range []struct {

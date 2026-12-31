@@ -25,6 +25,15 @@ Path builders return errors and retain only successful commands. `MoveTo`, `Line
 
 `FillSource` accepts a straight-alpha sRGB solid or a linear/radial `PaintSource`. Gradient stops are interpolated in sRGB with straight alpha, then composited into the premultiplied surface. Gradient source transforms map gradient coordinates into the path's user space. Pad, reflect, and repeat spread methods are supported. `Fill` remains the direct solid-color fast path.
 
+`DrawImage` draws a premultiplied `image.RGBA` with floating-point source and
+destination rectangles, an affine transform, and nearest or good sampling.
+Good sampling uses bilinear reconstruction when enlarging and a box prefilter
+when shrinking. Samples stay inside the source rectangle, composite source-over,
+and honor fractional shape and mask coverage. `DrawImageTiled` repeats an image
+across a bounded area in one operation, including subpixel tiles and transparent
+gaps. Work for destination pixels and bounded source reads is reserved before
+painting.
+
 Solid-fill benchmark comparison, `go test ./engine/paint -run '^$' -bench 'Benchmark(PageRectangles|GlyphPath|FullPage)$' -benchtime=3x` (ns/op):
 
 | Benchmark | Before | After |
@@ -64,7 +73,7 @@ surface, err := paint.NewSurface(800, 600, paint.Limits{})
 err = page.Draw(ctx, surface, list) // white canvas, then display order
 ```
 
-Images, border styles other than solid, border radii, shadows, opacity
+Border styles other than solid, border radii, shadows, opacity
 compositing, and exact transformed shapes are still missing. Missing glyphs
 use an outline of their advance. Scroll offsets and the physical rectangles of
 vertical writing modes are reflected in the list. `Pixels` is a premultiplied
