@@ -22,6 +22,8 @@ const (
 	DisplayDecoration
 	DisplayImage
 	DisplayShadow // of the box in Rect, or of Glyphs or a decoration line
+	DisplayPushGroup
+	DisplayPopGroup
 )
 
 // GlyphCommand is one outline operation in viewport coordinates. Font curves
@@ -42,6 +44,7 @@ type DisplayItem struct {
 	Kind         DisplayKind
 	Rect         Rect
 	Color        color.NRGBA
+	Opacity      float64 // on DisplayPushGroup
 	FontSize     float64
 	Baseline     float64
 	Vertical     bool // Baseline is an x coordinate
@@ -104,7 +107,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 	if err = v.Update(); err != nil || v.tree.root == nil {
 		return nil, err
 	}
-	p := &painter{v.newLayouter()}
+	p := &painter{l: v.newLayouter(), ends: make(map[*box]*box)}
 	err = v.guard(&p.l.work, func() {
 		boxes := p.context(v.tree.root, 0) // shared with hit testing
 		root := v.tree.root
@@ -130,6 +133,35 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 			}
 			out = append(out, item)
 		}
+		switchClip := func(next clip) {
+			if next == current {
+				return
+			}
+			current = next
+			want := clipShapes(next)
+			p.l.step(len(want))
+			same := 0
+			for same < len(active) && same < len(want) && active[same] == want[same] {
+				same++
+			}
+			for range active[same:] {
+				add(DisplayItem{Kind: DisplayPopClip})
+			}
+			for _, c := range want[same:] {
+				add(DisplayItem{Kind: DisplayPushClip, Rect: c.r, Radii: c.radii})
+			}
+			active = want
+		}
+		type outline struct {
+			item DisplayItem
+			clip clip
+		}
+		type frame struct {
+			root, end *box
+			outlines  []outline
+			group     bool
+		}
+		var frames []frame
 		rootArea := Rect{W: v.opts.Width, H: v.opts.Height}
 		if rr := root.rects(nil); len(rr) > 0 {
 			rootArea = rr[0]
@@ -139,77 +171,90 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 		}
 		p.backgroundItems(source, rootArea, [4][2]float64{}, add, root)
 		for _, b := range boxes {
+			if end, ok := p.ends[b]; ok {
+				if b.port != nil {
+					switchClip(b.port.clip)
+				}
+				group := b.s.opacity < 1
+				if group {
+					add(DisplayItem{Kind: DisplayPushGroup, Opacity: b.s.opacity})
+				}
+				frames = append(frames, frame{root: b, end: end, group: group})
+			}
 			if b.port == nil || b.s.hidden {
-				continue
-			}
-			if b.port.clip != current {
-				current = b.port.clip
-				want := clipShapes(current)
-				p.l.step(len(want))
-				same := 0
-				for same < len(active) && same < len(want) && active[same] == want[same] {
-					same++
+				// Hidden boxes still close their stacking context below.
+			} else {
+				switchClip(b.port.clip)
+				bg := displayColor(b.s, "background-color")
+				if b == source {
+					bg = color.NRGBA{}
 				}
-				for range active[same:] {
-					add(DisplayItem{Kind: DisplayPopClip})
-				}
-				for _, c := range want[same:] {
-					add(DisplayItem{Kind: DisplayPushClip, Rect: c.r, Radii: c.radii})
-				}
-				active = want
-			}
-			bg := displayColor(b.s, "background-color")
-			if b == source {
-				bg = color.NRGBA{}
-			}
-			if b.kind == kText {
-				p.textItems(b, add)
-				continue
-			}
-			for i, r := range b.rects(nil) {
-				radii := resolvedRadii(b.s, b.port.m.rect(r))
-				if b.kind == kInline { // box-decoration-break: slice
-					if b.noStart || i > 0 {
-						radii[topLeft], radii[bottomLeft] = [2]float64{}, [2]float64{}
-					}
-					if b.noEnd || i < len(b.frags)-1 {
-						radii[topRight], radii[bottomRight] = [2]float64{}, [2]float64{}
-					}
-				}
-				p.shadowItems(b, r, radii, false, add)
-				if bg.A != 0 && r.W > 0 && r.H > 0 {
-					box, cuts := backgroundColorBox(b, r)
-					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(box), Color: bg, Radii: insetRadii(radii, cuts)})
-				}
-				if b != source {
-					p.backgroundItems(b, r, radii, add, nil)
-				}
-				p.shadowItems(b, r, radii, true, add)
-				if b.kind != kBreak {
-					item := DisplayItem{Kind: DisplayBorder, Rect: b.port.m.rect(r), Radii: radii}
-					for side, width := range b.border {
-						style := paintValue(b.s, "border-"+sideNames[side]+"-style").Keyword()
-						if width <= 0 || style == "none" || style == "hidden" {
-							continue
+				if b.kind == kText {
+					p.textItems(b, add)
+				} else {
+					for i, r := range b.rects(nil) {
+						radii := resolvedRadii(b.s, b.port.m.rect(r))
+						if b.kind == kInline { // box-decoration-break: slice
+							if b.noStart || i > 0 {
+								radii[topLeft], radii[bottomLeft] = [2]float64{}, [2]float64{}
+							}
+							if b.noEnd || i < len(b.frags)-1 {
+								radii[topRight], radii[bottomRight] = [2]float64{}, [2]float64{}
+							}
 						}
-						if b.kind == kInline && (side == left && (b.noStart || i > 0) || side == right && (b.noEnd || i < len(b.frags)-1)) {
-							continue // box-decoration-break: slice
+						p.shadowItems(b, r, radii, false, add)
+						if bg.A != 0 && r.W > 0 && r.H > 0 {
+							box, cuts := backgroundColorBox(b, r)
+							add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(box), Color: bg, Radii: insetRadii(radii, cuts)})
 						}
-						item.BorderWidths[side] = width
-						item.BorderStyles[side] = style
-						item.BorderColors[side] = displayColor(b.s, "border-"+sideNames[side]+"-color")
-					}
-					if item.BorderWidths != ([4]float64{}) {
-						add(item)
+						if b != source {
+							p.backgroundItems(b, r, radii, add, nil)
+						}
+						p.shadowItems(b, r, radii, true, add)
+						if b.kind != kBreak {
+							item := DisplayItem{Kind: DisplayBorder, Rect: b.port.m.rect(r), Radii: radii}
+							for side, width := range b.border {
+								style := paintValue(b.s, "border-"+sideNames[side]+"-style").Keyword()
+								if width <= 0 || style == "none" || style == "hidden" {
+									continue
+								}
+								if b.kind == kInline && (side == left && (b.noStart || i > 0) || side == right && (b.noEnd || i < len(b.frags)-1)) {
+									continue
+								}
+								item.BorderWidths[side] = width
+								item.BorderStyles[side] = style
+								item.BorderColors[side] = displayColor(b.s, "border-"+sideNames[side]+"-color")
+							}
+							if item.BorderWidths != ([4]float64{}) {
+								add(item)
+							}
+						}
+						p.imageItem(b, r, radii, add)
+						if len(frames) > 0 {
+							p.outlineItem(b, r, radii, func(item DisplayItem) {
+								f := &frames[len(frames)-1]
+								f.outlines = append(f.outlines, outline{item, b.port.clip})
+							})
+						}
 					}
 				}
-				p.imageItem(b, r, radii, add)
-				p.outlineItem(b, r, radii, add)
+			}
+			for len(frames) > 0 && frames[len(frames)-1].end == b {
+				f := frames[len(frames)-1]
+				frames = frames[:len(frames)-1]
+				for _, o := range f.outlines {
+					switchClip(o.clip)
+					add(o.item)
+				}
+				if f.group {
+					if f.root.port != nil {
+						switchClip(f.root.port.clip)
+					}
+					add(DisplayItem{Kind: DisplayPopGroup})
+				}
 			}
 		}
-		for range active {
-			add(DisplayItem{Kind: DisplayPopClip})
-		}
+		switchClip(clip{})
 	})
 	if err != nil {
 		return nil, err

@@ -28,7 +28,8 @@ type layers struct{ blocks, floats, lines []*box }
 func (x layers) all() []*box { return slices.Concat(x.blocks, x.floats, x.lines) }
 
 type painter struct {
-	l *layouter
+	l    *layouter
+	ends map[*box]*box // optional context endpoints for display-list grouping
 }
 
 func createsContext(b *box) bool {
@@ -71,6 +72,9 @@ func (p *painter) context(b *box, depth int) []*box {
 	out = append(out, own.all()...)
 	for ; i < len(ctx.units); i++ {
 		out = append(out, ctx.units[i].items...)
+	}
+	if p.ends != nil {
+		p.ends[b] = out[len(out)-1]
 	}
 	return out
 }
@@ -127,7 +131,7 @@ func (v *View) displayList() ([]target, error) {
 	if v.hits != nil || v.tree.root == nil {
 		return v.hits, nil
 	}
-	p := &painter{v.newLayouter()}
+	p := &painter{l: v.newLayouter()}
 	err := v.guard(&p.l.work, func() {
 		for _, b := range p.context(v.tree.root, 0) {
 			v.hits = p.add(v.hits, b)
