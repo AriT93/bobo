@@ -16,8 +16,6 @@ css/cssom/CSSImportRule-layer-false-positive.html: @import with invalid layer(na
 css/cssom/CSSImportRule-layer-false-positive.html: @import with invalid layer(name with space) followed by supports() and media query drops all modifiers
 css/cssom/CSSKeyframesRule.html: cssText serialization of <string> names
 css/cssom/CSSKeyframesRule.html: name, cssRules, appendRule, findRule, deleteRule
-css/cssom/CSSStyleSheet-constructable-baseURL.html: Constructing sheet with custom base URL ueses that URL for CSS rules
-css/cssom/CSSStyleSheet-constructable-baseURL.html: Constructing sheet with relative URL adds to the constructor document's base URL
 css/cssom/CSSStyleSheet-constructable-disallow-import.tentative.html: @import rules should not trigger any loads.
 css/cssom/CSSStyleSheet-constructable.html
 css/cssom/CSSStyleSheet-constructable.html: Adding non-constructed stylesheet to AdoptedStyleSheets is not allowed when the owner document of the stylesheet and the AdoptedStyleSheets are in different document trees
