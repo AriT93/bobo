@@ -39,9 +39,11 @@ type DisplayGlyph struct {
 	Missing  bool
 }
 
-// DisplayItem uses viewport coordinates and straight-alpha sRGB.
+// DisplayItem uses local geometry when Transform is set, and viewport
+// coordinates otherwise. Text glyph commands are already mapped.
 type DisplayItem struct {
 	Kind         DisplayKind
+	Transform    *paint.Affine
 	Rect         Rect
 	Color        color.NRGBA
 	Opacity      float64 // on DisplayPushGroup
@@ -148,7 +150,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 				add(DisplayItem{Kind: DisplayPopClip})
 			}
 			for _, c := range want[same:] {
-				add(DisplayItem{Kind: DisplayPushClip, Rect: c.r, Radii: c.radii})
+				add(DisplayItem{Kind: DisplayPushClip, Rect: c.r, Radii: c.radii, Transform: c.transform})
 			}
 			active = want
 		}
@@ -190,7 +192,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 					p.textItems(b, add)
 				} else {
 					for i, r := range b.rects(nil) {
-						radii := resolvedRadii(b.s, b.port.m.rect(r))
+						radii := resolvedRadii(b.s, r)
 						if b.kind == kInline { // box-decoration-break: slice
 							if b.noStart || i > 0 {
 								radii[topLeft], radii[bottomLeft] = [2]float64{}, [2]float64{}
@@ -202,14 +204,14 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 						p.shadowItems(b, r, radii, false, add)
 						if bg.A != 0 && r.W > 0 && r.H > 0 {
 							box, cuts := backgroundColorBox(b, r)
-							add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(box), Color: bg, Radii: insetRadii(radii, cuts)})
+							add(DisplayItem{Kind: DisplayBackground, Rect: b.port.displayRect(box), Color: bg, Radii: insetRadii(radii, cuts), Transform: b.port.displayMap()})
 						}
 						if b != source {
 							p.backgroundItems(b, r, radii, add, nil)
 						}
 						p.shadowItems(b, r, radii, true, add)
 						if b.kind != kBreak {
-							item := DisplayItem{Kind: DisplayBorder, Rect: b.port.m.rect(r), Radii: radii}
+							item := DisplayItem{Kind: DisplayBorder, Rect: b.port.displayRect(r), Radii: radii, Transform: b.port.displayMap()}
 							for side, width := range b.border {
 								style := paintValue(b.s, "border-"+sideNames[side]+"-style").Keyword()
 								if width <= 0 || style == "none" || style == "hidden" {
@@ -271,7 +273,7 @@ func (p *painter) outlineItem(b *box, border Rect, radii [4][2]float64, add func
 	}
 	offset := lengthOf(paintValue(b.s, "outline-offset")).or(0, 0)
 	extend := width + offset
-	r := b.port.m.rect(border)
+	r := border
 	r.X -= extend
 	r.Y -= extend
 	r.W += 2 * extend
@@ -292,7 +294,7 @@ func (p *painter) outlineItem(b *box, border Rect, radii [4][2]float64, add func
 			radii[i][1] = max(0, radii[i][1]+extend)
 		}
 	}
-	item := DisplayItem{Kind: DisplayBorder, Rect: r, Radii: radii}
+	item := DisplayItem{Kind: DisplayBorder, Rect: b.port.displayRect(r), Radii: radii, Transform: b.port.displayMap()}
 	for i := range item.BorderWidths {
 		item.BorderWidths[i] = width
 		item.BorderStyles[i] = style

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/AriT93/bobo/engine/css/property"
+	"github.com/AriT93/bobo/engine/paint"
 )
 
 // matrix is a 2D transform: x' = a*x + c*y + e, y' = b*x + d*y + f.
@@ -84,11 +85,32 @@ type place struct {
 
 // port shows layout coordinates in the viewport. Boxes share it.
 type port struct {
-	m    matrix
-	clip clip
+	m        matrix
+	clip     clip
+	paintMap *paint.Affine
 }
 
-func (p *port) moved(m matrix) *port { return &port{p.m.mul(m), p.clip} }
+func (p *port) moved(m matrix) *port { return &port{m: p.m.mul(m), clip: p.clip} }
+
+// displayMap is shared by commands from this port. Translations stay in
+// viewport coordinates, preserving the existing pixel snapping path.
+func (p *port) displayMap() *paint.Affine {
+	m := p.m
+	if m.a == 1 && m.b == 0 && m.c == 0 && m.d == 1 {
+		return nil
+	}
+	if p.paintMap == nil {
+		p.paintMap = &paint.Affine{A: m.a, B: m.b, C: m.c, D: m.d, E: m.e, F: m.f}
+	}
+	return p.paintMap
+}
+
+func (p *port) displayRect(r Rect) Rect {
+	if p.displayMap() == nil {
+		return p.m.rect(r)
+	}
+	return r
+}
 
 // containing is a containing block for positioned boxes.
 type containing struct {
@@ -222,7 +244,7 @@ func (p *placer) box(b *box, ox, oy float64, at *port, abs, fixed containing, de
 	view := p.port
 	clips := !text && b.clipsContent()
 	if clips {
-		inner = &port{at.m, at.clip.with(at.m.rect(b.paddingBox()), b)}
+		inner = &port{m: at.m, clip: at.clip.with(at.m.rect(b.paddingBox()), b)}
 		if b.s.scrolls() && b.el != nil {
 			sx, sy := p.v.ElementScroll(b.el)
 			inner.m = at.m.mul(translate(-sx, -sy))

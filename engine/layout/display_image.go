@@ -64,7 +64,7 @@ func (p *painter) imageItem(b *box, border Rect, radii [4][2]float64, add func(D
 	if rendering == "pixelated" || rendering == "crisp-edges" {
 		nearest = true
 	}
-	add(DisplayItem{Kind: DisplayImage, Picture: pic, Source: source, Dest: b.port.m.rect(dest), RepeatBox: b.port.m.rect(content), Nearest: nearest, Radii: insetRadii(radii, [4]float64{b.border[top] + b.padding[top], b.border[right] + b.padding[right], b.border[bottom] + b.padding[bottom], b.border[left] + b.padding[left]})})
+	add(DisplayItem{Kind: DisplayImage, Picture: pic, Source: source, Dest: b.port.displayRect(dest), RepeatBox: b.port.displayRect(content), Transform: b.port.displayMap(), Nearest: nearest, Radii: insetRadii(radii, [4]float64{b.border[top] + b.padding[top], b.border[right] + b.padding[right], b.border[bottom] + b.padding[bottom], b.border[left] + b.padding[left]})})
 }
 
 // backgroundItems adds the background images of b. With canvas, the root box,
@@ -189,7 +189,7 @@ func (p *painter) backgroundItems(b *box, border Rect, radii [4][2]float64, add 
 				continue
 			}
 		}
-		item := DisplayItem{Kind: DisplayImage, Picture: pic, Gradient: source, Source: Rect{W: nw, H: nh}, Dest: b.port.m.rect(Rect{x, y, w, h}), RepeatBox: b.port.m.rect(clipBox), TileStep: b.port.m.rect(Rect{W: stepX, H: stepY}), Radii: insetRadii(radii, cuts)}
+		item := DisplayItem{Kind: DisplayImage, Picture: pic, Gradient: source, Source: Rect{W: nw, H: nh}, Dest: b.port.displayRect(Rect{x, y, w, h}), RepeatBox: b.port.displayRect(clipBox), TileStep: Rect{W: stepX, H: stepY}, Transform: b.port.displayMap(), Radii: insetRadii(radii, cuts)}
 		add(item)
 	}
 }

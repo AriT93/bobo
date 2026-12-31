@@ -37,6 +37,22 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 		if hidden > 0 && item.Kind != layout.DisplayPushGroup && item.Kind != layout.DisplayPopGroup && item.Kind != layout.DisplayPushClip && item.Kind != layout.DisplayPopClip {
 			continue // clips may go on after the group
 		}
+		if item.Transform != nil && item.Kind != layout.DisplayText {
+			if item.Transform.A*item.Transform.D-item.Transform.B*item.Transform.C == 0 {
+				if item.Kind == layout.DisplayPushClip {
+					if err := surface.PushClipRect(ctx, 0, 0, 0, 0); err != nil {
+						return err
+					}
+					depth++
+				}
+				continue
+			}
+			item = scaleItem(item)
+		}
+		tr := paint.Identity
+		if item.Transform != nil {
+			tr = *item.Transform
+		}
 		switch item.Kind {
 		case layout.DisplayPushGroup:
 			if hidden > 0 || item.Opacity <= 0 {
@@ -75,14 +91,19 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 				return err
 			}
 		case layout.DisplayPushClip:
-			r := snap(item.Rect, 0)
+			r := item.Rect
+			if item.Transform == nil {
+				r = snap(r, 0)
+			}
 			var err error
 			if item.Radii != ([4][2]float64{}) {
 				p := roundedPath(r, radii(item.Radii))
 				if p == nil {
 					return paint.ErrCoordinate
 				}
-				err = surface.PushClipPath(ctx, p, paint.NonZero, paint.Identity)
+				err = surface.PushClipPath(ctx, p, paint.NonZero, tr)
+			} else if item.Transform != nil {
+				err = surface.PushClipPath(ctx, rectPath(r), paint.NonZero, tr)
 			} else {
 				err = surface.PushClipRect(ctx, r.X, r.Y, r.X+r.W, r.Y+r.H)
 			}
@@ -110,7 +131,10 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if item.Kind != layout.DisplayBackground {
 				least = 1 // a thin line does not vanish
 			}
-			r := snap(item.Rect, least)
+			r := item.Rect
+			if item.Transform == nil {
+				r = snap(r, least)
+			}
 			if r.W == 0 || r.H == 0 {
 				continue
 			}
@@ -121,7 +145,7 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if p == nil {
 				return paint.ErrLimit
 			}
-			if err := surface.Fill(ctx, p, item.Color, paint.NonZero, paint.Identity); err != nil {
+			if err := surface.Fill(ctx, p, item.Color, paint.NonZero, tr); err != nil {
 				return err
 			}
 		case layout.DisplayImage:
@@ -129,12 +153,16 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if item.Gradient == nil && (!ok || picture.RGBA() == nil) {
 				continue
 			}
-			if item.TileStep.W <= 0 && item.TileStep.H <= 0 {
+			if item.Transform != nil {
+				// Rotated and mirrored tiles retain their local geometry.
+			} else if item.TileStep.W <= 0 && item.TileStep.H <= 0 {
 				item.Dest = snap(item.Dest, 1)
 			} else {
 				item.Dest.X, item.Dest.Y = math.Round(item.Dest.X), math.Round(item.Dest.Y)
 			}
-			item.RepeatBox = snap(item.RepeatBox, 0)
+			if item.Transform == nil {
+				item.RepeatBox = snap(item.RepeatBox, 0)
+			}
 			if item.RepeatBox.W > 0 && item.RepeatBox.H > 0 {
 				var err error
 				if item.Radii != ([4][2]float64{}) {
@@ -142,7 +170,9 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 					if p == nil {
 						return paint.ErrCoordinate
 					}
-					err = surface.PushClipPath(ctx, p, paint.NonZero, paint.Identity)
+					err = surface.PushClipPath(ctx, p, paint.NonZero, tr)
+				} else if item.Transform != nil {
+					err = surface.PushClipPath(ctx, rectPath(item.RepeatBox), paint.NonZero, tr)
 				} else {
 					err = surface.PushClipRect(ctx, item.RepeatBox.X, item.RepeatBox.Y, item.RepeatBox.X+item.RepeatBox.W, item.RepeatBox.Y+item.RepeatBox.H)
 				}
@@ -261,6 +291,9 @@ func groupBounds(list []layout.DisplayItem, width, height int) map[int]layout.Re
 					r = layout.Rect{X: r.X - pad, Y: r.Y - pad, W: r.W + 2*pad, H: r.H + 2*pad}
 				}
 			}
+			if item.Transform != nil && item.Kind != layout.DisplayText {
+				r = mappedRect(r, *item.Transform)
+			}
 			if item.Kind != layout.DisplayPushClip && item.Kind != layout.DisplayPopClip {
 				add(&stack[len(stack)-1], grow(r, 1)) // boxes move to whole pixels
 			}
@@ -272,6 +305,9 @@ func groupBounds(list []layout.DisplayItem, width, height int) map[int]layout.Re
 // baselineMove puts the baseline on a whole pixel, as the boxes are.
 func baselineMove(item layout.DisplayItem) (paint.Affine, error) {
 	move, d := paint.Identity, math.Round(item.Baseline)-item.Baseline
+	if item.Transform != nil && (item.Transform.B != 0 || item.Transform.C != 0 || item.Transform.A <= 0 || item.Transform.D <= 0) {
+		d = 0
+	}
 	if !finite(d) {
 		return move, paint.ErrCoordinate
 	}
@@ -281,6 +317,49 @@ func baselineMove(item layout.DisplayItem) (paint.Affine, error) {
 		move.F = d
 	}
 	return move, nil
+}
+
+func mappedRect(r layout.Rect, m paint.Affine) layout.Rect {
+	x0, y0, x1, y1 := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
+	for _, p := range [4][2]float64{{r.X, r.Y}, {r.Right(), r.Y}, {r.X, r.Bottom()}, {r.Right(), r.Bottom()}} {
+		x, y := m.A*p[0]+m.C*p[1]+m.E, m.B*p[0]+m.D*p[1]+m.F
+		x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x), max(y1, y)
+	}
+	return layout.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
+}
+
+// Positive axis-aligned scales use the existing snapped viewport path.
+func scaleItem(item layout.DisplayItem) layout.DisplayItem {
+	m := item.Transform
+	if m == nil || m.B != 0 || m.C != 0 || m.A <= 0 || m.D <= 0 {
+		return item
+	}
+	item.Rect = mappedRect(item.Rect, *m)
+	item.Dest = mappedRect(item.Dest, *m)
+	item.RepeatBox = mappedRect(item.RepeatBox, *m)
+	item.TileStep.W *= m.A
+	item.TileStep.H *= m.D
+	for i := range item.Radii {
+		item.Radii[i][0] *= m.A
+		item.Radii[i][1] *= m.D
+	}
+	for i := range item.BorderWidths {
+		if i%2 == 0 {
+			item.BorderWidths[i] *= m.D
+		} else {
+			item.BorderWidths[i] *= m.A
+		}
+	}
+	if item.Shadow != nil {
+		sh := *item.Shadow
+		sh.X *= m.A
+		sh.Y *= m.D
+		sh.Blur *= math.Sqrt(m.A * m.D)
+		sh.Spread *= math.Sqrt(m.A * m.D)
+		item.Shadow = &sh
+	}
+	item.Transform = nil
+	return item
 }
 
 func appendGlyph(path *paint.Path, glyph layout.DisplayGlyph) error {
@@ -312,6 +391,10 @@ const maxGradientTiles = 64
 
 func drawGradientTiles(ctx context.Context, surface *paint.Surface, item layout.DisplayItem) error {
 	d := item.Dest
+	tr := paint.Identity
+	if item.Transform != nil {
+		tr = *item.Transform
+	}
 	if d.W <= 0 || d.H <= 0 {
 		return nil
 	}
@@ -321,13 +404,16 @@ func drawGradientTiles(ctx context.Context, surface *paint.Surface, item layout.
 		m := src.Transform
 		sx, sy := r.W/d.W, r.H/d.H
 		src.Transform = paint.Affine{A: m.A * sx, B: m.B * sy, C: m.C * sx, D: m.D * sy, E: m.E*sx + r.X, F: m.F*sy + r.Y}
-		return s.FillSource(ctx, rectPath(r), src, paint.NonZero, paint.Identity)
+		return s.FillSource(ctx, rectPath(r), src, paint.NonZero, tr)
 	}
 	step := item.TileStep
 	if step.W <= 0 && step.H <= 0 {
 		return fill(surface, d)
 	}
-	area := item.RepeatBox.Intersect(layout.Rect{W: float64(surface.Width()), H: float64(surface.Height())})
+	area := item.RepeatBox
+	if item.Transform == nil {
+		area = area.Intersect(layout.Rect{W: float64(surface.Width()), H: float64(surface.Height())})
+	}
 	if area.W <= 0 || area.H <= 0 {
 		return nil
 	}
@@ -340,10 +426,19 @@ func drawGradientTiles(ctx context.Context, surface *paint.Surface, item layout.
 	}
 	x0, x1 := span(d.X, d.W, step.W, area.X, area.Right())
 	y0, y1 := span(d.Y, d.H, step.H, area.Y, area.Bottom())
+	if step.W <= 0 {
+		x0, x1 = 0, 0
+	}
+	if step.H <= 0 {
+		y0, y1 = 0, 0
+	}
 	if (x1-x0+1)*(y1-y0+1) <= maxGradientTiles {
 		for y := y0; y <= y1; y++ {
 			for x := x0; x <= x1; x++ {
-				r := snap(layout.Rect{X: d.X + x*step.W, Y: d.Y + y*step.H, W: d.W, H: d.H}, 0)
+				r := layout.Rect{X: d.X + x*step.W, Y: d.Y + y*step.H, W: d.W, H: d.H}
+				if item.Transform == nil {
+					r = snap(r, 0)
+				}
 				if r.W <= 0 || r.H <= 0 {
 					continue
 				}
@@ -354,6 +449,9 @@ func drawGradientTiles(ctx context.Context, surface *paint.Surface, item layout.
 		}
 		return nil
 	}
+	if item.Transform != nil {
+		return nil
+	} // shortcut: bound rotated gradient tile work
 	w, h := int(math.Ceil(d.W)), int(math.Ceil(d.H))
 	if err := surface.ReserveWork(int64(w) * int64(h) * 8); err != nil {
 		return err
@@ -373,11 +471,38 @@ func drawGradientTiles(ctx context.Context, surface *paint.Surface, item layout.
 func drawImageTiles(ctx context.Context, surface *paint.Surface, img *image.RGBA, item layout.DisplayItem, sampling paint.Sampling) error {
 	src := paint.ImageRect{X: item.Source.X, Y: item.Source.Y, W: item.Source.W, H: item.Source.H}
 	d := item.Dest
+	tr := paint.Identity
+	if item.Transform != nil {
+		tr = *item.Transform
+	}
 	sx, sy := item.TileStep.W, item.TileStep.H
 	if sx <= 0 && sy <= 0 {
-		return surface.DrawImage(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, paint.Identity, sampling)
+		return surface.DrawImage(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, tr, sampling)
 	}
 	box := item.RepeatBox
+	if item.Transform != nil {
+		x0, x1, y0, y1 := 0.0, 0.0, 0.0, 0.0
+		if sx > 0 {
+			x0 = math.Floor((box.X-d.Right())/sx) + 1
+			x1 = math.Ceil((box.Right()-d.X)/sx) - 1
+		}
+		if sy > 0 {
+			y0 = math.Floor((box.Y-d.Bottom())/sy) + 1
+			y1 = math.Ceil((box.Bottom()-d.Y)/sy) - 1
+		}
+		if (x1-x0+1)*(y1-y0+1) > 64 {
+			return nil
+		} // shortcut: bound rotated picture tile work
+		for y := y0; y <= y1; y++ {
+			for x := x0; x <= x1; x++ {
+				r := paint.ImageRect{X: d.X + x*sx, Y: d.Y + y*sy, W: d.W, H: d.H}
+				if err := surface.DrawImage(ctx, img, src, r, tr, sampling); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
 	return surface.DrawImageTiled(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, sx, sy, paint.ImageRect{X: box.X, Y: box.Y, W: box.W, H: box.H}, sampling)
 }
 
