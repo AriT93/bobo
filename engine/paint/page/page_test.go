@@ -40,6 +40,57 @@ func TestDrawCSSGradientPixels(t *testing.T) {
 	}
 }
 
+func TestDrawOpacityGroupOverlap(t *testing.T) {
+	s, err := paint.NewSurface(4, 1, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := layout.Rect{X: 1, W: 2, H: 1}
+	list := []layout.DisplayItem{
+		{Kind: layout.DisplayPushGroup, Opacity: .5},
+		{Kind: layout.DisplayBackground, Rect: r, Color: color.NRGBA{R: 255, A: 255}},
+		{Kind: layout.DisplayBackground, Rect: r, Color: color.NRGBA{B: 255, A: 255}},
+		{Kind: layout.DisplayPopGroup},
+	}
+	if err := Draw(context.Background(), s, list); err != nil {
+		t.Fatal(err)
+	}
+	// The blue child fully covers red before the group is halved over white.
+	for x, want := range [4][4]byte{{255, 255, 255, 255}, {127, 127, 255, 255}, {127, 127, 255, 255}, {255, 255, 255, 255}} {
+		got := s.Pixels()[x*4 : x*4+4]
+		for k := range want {
+			if got[k] != want[k] {
+				t.Fatalf("x=%d got %v want %v", x, got, want)
+			}
+		}
+	}
+}
+
+func TestGroupChildEscapesAncestorClip(t *testing.T) {
+	s, err := paint.NewSurface(4, 1, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clip := layout.Rect{W: 2, H: 1}
+	list := []layout.DisplayItem{
+		{Kind: layout.DisplayPushClip, Rect: clip},
+		{Kind: layout.DisplayPushGroup, Opacity: .5},
+		{Kind: layout.DisplayBackground, Rect: layout.Rect{W: 2, H: 1}, Color: color.NRGBA{R: 255, A: 255}},
+		{Kind: layout.DisplayPopClip},
+		{Kind: layout.DisplayBackground, Rect: layout.Rect{X: 2, W: 2, H: 1}, Color: color.NRGBA{B: 255, A: 255}},
+		{Kind: layout.DisplayPushClip, Rect: clip},
+		{Kind: layout.DisplayPopGroup},
+		{Kind: layout.DisplayPopClip},
+	}
+	if err := Draw(context.Background(), s, list); err != nil {
+		t.Fatal(err)
+	}
+	got := s.Pixels()[2*4 : 3*4]
+	if got[0] != 127 || got[1] != 127 || got[2] != 255 {
+		t.Fatalf("escaped pixel %v", got)
+	}
+}
+
 func TestBoxShadowOutsideTranslucentBox(t *testing.T) {
 	s, err := paint.NewSurface(32, 24, paint.Limits{})
 	if err != nil {

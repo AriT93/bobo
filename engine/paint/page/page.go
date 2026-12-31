@@ -26,12 +26,28 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 		return err
 	}
 	depth, glyphs := 0, 0
+	groups := groupBounds(list, surface.Width(), surface.Height())
+	groupDepth := 0
 	budget := surface.RemainingWork()
-	for _, item := range list {
+	for index, item := range list {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		switch item.Kind {
+		case layout.DisplayPushGroup:
+			b := groups[index]
+			if err := surface.PushGroup(item.Opacity, paint.ImageRect{X: b.X, Y: b.Y, W: b.W, H: b.H}); err != nil {
+				return err
+			}
+			groupDepth++
+		case layout.DisplayPopGroup:
+			if groupDepth == 0 {
+				return paint.ErrGroupUnderflow
+			}
+			if err := surface.PopGroup(); err != nil {
+				return err
+			}
+			groupDepth--
 		case layout.DisplayShadow:
 			// A shadow is decoration: when half of the page's work is spent, or
 			// a shadow is too large, the page goes on without it.
@@ -157,10 +173,84 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			}
 		}
 	}
-	if depth != 0 {
+	if depth != 0 || groupDepth != 0 {
 		return paint.ErrLimit
 	}
 	return nil
+}
+
+// groupBounds unions each group's visible commands once, from the leaves up.
+// Shadow blur reaches less than four blur radii in the rasterizer.
+func groupBounds(list []layout.DisplayItem, width, height int) map[int]layout.Rect {
+	result := make(map[int]layout.Rect)
+	type group struct {
+		index int
+		rect  layout.Rect
+		has   bool
+	}
+	var stack []group
+	add := func(g *group, r layout.Rect) {
+		if r.W <= 0 || r.H <= 0 {
+			return
+		}
+		x0, y0 := math.Max(0, r.X), math.Max(0, r.Y)
+		x1, y1 := math.Min(float64(width), r.X+r.W), math.Min(float64(height), r.Y+r.H)
+		if x1 <= x0 || y1 <= y0 {
+			return
+		}
+		r = layout.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
+		if !g.has {
+			g.rect, g.has = r, true
+			return
+		}
+		x0, y0 = math.Min(g.rect.X, r.X), math.Min(g.rect.Y, r.Y)
+		x1, y1 = math.Max(g.rect.X+g.rect.W, r.X+r.W), math.Max(g.rect.Y+g.rect.H, r.Y+r.H)
+		g.rect = layout.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
+	}
+	for i, item := range list {
+		switch item.Kind {
+		case layout.DisplayPushGroup:
+			stack = append(stack, group{index: i})
+		case layout.DisplayPopGroup:
+			if len(stack) == 0 {
+				continue
+			}
+			g := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			result[g.index] = g.rect
+			if len(stack) > 0 && g.has {
+				add(&stack[len(stack)-1], g.rect)
+			}
+		default:
+			if len(stack) == 0 {
+				continue
+			}
+			r := item.Rect
+			if item.Kind == layout.DisplayImage {
+				r = item.Dest
+				if item.RepeatBox.W > 0 && item.RepeatBox.H > 0 {
+					r = item.RepeatBox
+				}
+			}
+			if item.Kind == layout.DisplayText {
+				pad := 2 * item.FontSize
+				r = layout.Rect{X: r.X - pad, Y: r.Y - pad, W: r.W + 2*pad, H: r.H + 2*pad}
+			}
+			if item.Kind == layout.DisplayShadow && item.Shadow != nil {
+				sh := item.Shadow
+				pad := math.Abs(sh.X) + math.Abs(sh.Y) + 4*sh.Blur + math.Abs(sh.Spread) + 2
+				if pad > float64(width+height) || math.IsInf(pad, 0) {
+					r = layout.Rect{W: float64(width), H: float64(height)}
+				} else {
+					r = layout.Rect{X: r.X - pad, Y: r.Y - pad, W: r.W + 2*pad, H: r.H + 2*pad}
+				}
+			}
+			if item.Kind != layout.DisplayPushClip && item.Kind != layout.DisplayPopClip {
+				add(&stack[len(stack)-1], r)
+			}
+		}
+	}
+	return result
 }
 
 // baselineMove puts the baseline on a whole pixel, as the boxes are.
