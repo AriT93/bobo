@@ -107,7 +107,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 	if err = v.Update(); err != nil || v.tree.root == nil {
 		return nil, err
 	}
-	p := &painter{l: v.newLayouter(), ends: make(map[*box]*box)}
+	p := &painter{v.newLayouter(), &paintMarks{make(map[*box]*box), make(map[*box][]*box)}}
 	err = v.guard(&p.l.work, func() {
 		boxes := p.context(v.tree.root, 0) // shared with hit testing
 		root := v.tree.root
@@ -156,12 +156,9 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 			item DisplayItem
 			clip clip
 		}
-		type frame struct {
-			root, end *box
-			outlines  []outline
-			group     bool
-		}
-		var frames []frame
+		var outlines []outline             // not painted yet
+		firstOutline := make(map[*box]int) // their number when a box was reached
+		var groups []*box                  // open ones, by their stacking context
 		rootArea := Rect{W: v.opts.Width, H: v.opts.Height}
 		if rr := root.rects(nil); len(rr) > 0 {
 			rootArea = rr[0]
@@ -171,15 +168,15 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 		}
 		p.backgroundItems(source, rootArea, [4][2]float64{}, add, root)
 		for _, b := range boxes {
-			if end, ok := p.ends[b]; ok {
+			if len(outlines) > 0 {
+				firstOutline[b] = len(outlines)
+			}
+			if _, ok := p.marks.ends[b]; ok && b.s.opacity < 1 {
 				if b.port != nil {
 					switchClip(b.port.clip)
 				}
-				group := b.s.opacity < 1
-				if group {
-					add(DisplayItem{Kind: DisplayPushGroup, Opacity: b.s.opacity})
-				}
-				frames = append(frames, frame{root: b, end: end, group: group})
+				add(DisplayItem{Kind: DisplayPushGroup, Opacity: b.s.opacity})
+				groups = append(groups, b)
 			}
 			if b.port == nil || b.s.hidden {
 				// Hidden boxes still close their stacking context below.
@@ -230,28 +227,26 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 							}
 						}
 						p.imageItem(b, r, radii, add)
-						if len(frames) > 0 {
-							p.outlineItem(b, r, radii, func(item DisplayItem) {
-								f := &frames[len(frames)-1]
-								f.outlines = append(f.outlines, outline{item, b.port.clip})
-							})
-						}
+						p.outlineItem(b, r, radii, func(item DisplayItem) {
+							outlines = append(outlines, outline{item, b.port.clip})
+						})
 					}
 				}
 			}
-			for len(frames) > 0 && frames[len(frames)-1].end == b {
-				f := frames[len(frames)-1]
-				frames = frames[:len(frames)-1]
-				for _, o := range f.outlines {
+			for _, first := range p.marks.outlines[b] {
+				n := firstOutline[first]
+				for _, o := range outlines[min(n, len(outlines)):] {
 					switchClip(o.clip)
 					add(o.item)
 				}
-				if f.group {
-					if f.root.port != nil {
-						switchClip(f.root.port.clip)
-					}
-					add(DisplayItem{Kind: DisplayPopGroup})
+				outlines = outlines[:min(n, len(outlines))]
+			}
+			for len(groups) > 0 && p.marks.ends[groups[len(groups)-1]] == b {
+				if port := groups[len(groups)-1].port; port != nil {
+					switchClip(port.clip)
 				}
+				groups = groups[:len(groups)-1]
+				add(DisplayItem{Kind: DisplayPopGroup})
 			}
 		}
 		switchClip(clip{})

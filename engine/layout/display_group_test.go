@@ -91,3 +91,39 @@ func TestGroupClipEscapeIsBalanced(t *testing.T) {
 		t.Fatalf("blue=%v group=%v depth=%d", blue, group, depth)
 	}
 }
+
+// Outlines are over the content of their layer, and under positioned boxes
+// that are above it.
+func TestDisplayOutlineLayers(t *testing.T) {
+	const style = `<style>html,body{margin:0}div{height:9px}.o{outline:1px solid red}.r{position:relative}</style>`
+	bg := func(n string) string { return `style="background:#0000` + n + `"` }
+	for name, tc := range map[string]struct{ html, want string }{
+		"over the content":     {`<div class=o ` + bg("01") + `><p ` + bg("02") + `>x</div>`, "1 2 o"},
+		"under a dialog":       {`<div class=o ` + bg("01") + `></div><div class=r ` + bg("02") + `></div>`, "1 o 2"},
+		"negative stays below": {`<div class=o ` + bg("01") + `></div><div class=r style="z-index:-1;background:#000002"></div>`, "2 1 o"},
+		"two layers":           {`<div class="o r" ` + bg("01") + `></div><div class="o r" ` + bg("02") + `></div>`, "1 o 2 o"},
+		"opacity":              {`<div class=o style="opacity:.5;background:#000001"></div><div class=r ` + bg("02") + `></div>`, "( 1 o ) 2"},
+	} {
+		v, _ := view(t, style+tc.html, Options{Width: 100, Height: 80})
+		list, err := v.DisplayList()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, item := range list {
+			switch item.Kind {
+			case DisplayBackground:
+				got += string(rune('0'+item.Color.B)) + " "
+			case DisplayBorder:
+				got += "o "
+			case DisplayPushGroup:
+				got += "( "
+			case DisplayPopGroup:
+				got += ") "
+			}
+		}
+		if got != tc.want+" " {
+			t.Errorf("%s: %s, want %s", name, got, tc.want)
+		}
+	}
+}

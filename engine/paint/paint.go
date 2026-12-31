@@ -140,20 +140,26 @@ type ClipPathShape struct {
 	Nested    [][]ClipPathShape
 }
 
-func (s *Surface) clipRect() rect {
-	area := rect{0, 0, float64(s.w), float64(s.h)}
+// clipArea is the bound of the clip. A clip may outlive the group it was
+// pushed in, so the bounds of groups are not part of it.
+func (s *Surface) clipArea() rect {
 	if len(s.clips) == 0 {
-		if len(s.groups) == 0 {
-			return area
-		}
-	} else {
-		area = s.clips[len(s.clips)-1].area
+		return rect{0, 0, float64(s.w), float64(s.h)}
 	}
+	return s.clips[len(s.clips)-1].area
+}
+
+// clipRect bounds what can be painted now.
+func (s *Surface) clipRect() rect {
+	area := s.clipArea()
 	if len(s.groups) > 0 {
-		g := s.groups[len(s.groups)-1]
-		area = area.intersect(rect{float64(g.x0), float64(g.y0), float64(g.x0 + g.w), float64(g.y0 + g.h)})
+		area = area.intersect(s.groups[len(s.groups)-1].rect())
 	}
 	return area
+}
+
+func (g *groupLayer) rect() rect {
+	return rect{float64(g.x0), float64(g.y0), float64(g.x0 + g.w), float64(g.y0 + g.h)}
 }
 
 func (s *Surface) pathMaskCount() int {
@@ -194,8 +200,7 @@ func (s *Surface) PushGroup(opacity float64, bounds ...ImageRect) error {
 	}
 	area := rect{0, 0, float64(s.w), float64(s.h)}
 	if len(s.groups) > 0 {
-		g := s.groups[len(s.groups)-1]
-		area = area.intersect(rect{float64(g.x0), float64(g.y0), float64(g.x0 + g.w), float64(g.y0 + g.h)})
+		area = area.intersect(s.groups[len(s.groups)-1].rect())
 	}
 	if len(bounds) == 1 {
 		b := bounds[0]
@@ -1058,7 +1063,7 @@ func (s *Surface) PushClipRect(ctx context.Context, x0, y0, x1, y1 float64) erro
 	if err := s.consume(1); err != nil {
 		return err
 	}
-	s.clips = append(s.clips, clipFrame{area: s.clipRect().intersect(rect{x0, y0, x1, y1})})
+	s.clips = append(s.clips, clipFrame{area: s.clipArea().intersect(rect{x0, y0, x1, y1})})
 	return nil
 }
 
@@ -1102,7 +1107,7 @@ func (s *Surface) PushClip(ctx context.Context, shapes []ClipPathShape) error {
 			area = rect{math.Min(area.x0, b.x0), math.Min(area.y0, b.y0), math.Max(area.x1, b.x1), math.Max(area.y1, b.y1)}
 		}
 	}
-	area = area.intersect(s.clipRect())
+	area = area.intersect(s.clipArea())
 	if area.empty() {
 		s.clips = append(s.clips, clipFrame{area: rect{}})
 		return nil

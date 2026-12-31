@@ -71,14 +71,14 @@ func TestUnsupportedComputedStyle(t *testing.T) {
 	if _, err := pagePixels(root, dir, "test.html"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "style.css"), []byte(`div { opacity: .5 }`), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "style.css"), []byte(`div { transform: rotate(9deg) }`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "test.html"), []byte(`<link rel="stylesheet" href="style.css"><div>x</div>`), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pagePixels(root, dir, "test.html"); err == nil || !strings.Contains(err.Error(), "unsupported: opacity") {
-		t.Fatalf("external computed opacity: %v", err)
+	if _, err := pagePixels(root, dir, "test.html"); err == nil || !strings.Contains(err.Error(), "unsupported: transform") {
+		t.Fatalf("external computed transform: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "test.html"), []byte(`<style>div{opacity:1;transform:none;border-radius:0}</style><div>x</div>`), 0644); err != nil {
 		t.Fatal(err)

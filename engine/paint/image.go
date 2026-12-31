@@ -126,8 +126,7 @@ func (s *Surface) DrawImage(ctx context.Context, img *image.RGBA, src, dst Image
 func (s *Surface) imageClipRect() rect {
 	r := rect{0, 0, float64(s.w), float64(s.h)}
 	if len(s.groups) > 0 {
-		g := s.groups[len(s.groups)-1]
-		r = r.intersect(rect{float64(g.x0), float64(g.y0), float64(g.x0 + g.w), float64(g.y0 + g.h)})
+		r = r.intersect(s.groups[len(s.groups)-1].rect())
 	}
 	for _, clip := range s.clips {
 		if clip.mask == nil {

@@ -27,27 +27,43 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 	}
 	depth, glyphs := 0, 0
 	groups := groupBounds(list, surface.Width(), surface.Height())
-	groupDepth := 0
+	var open []bool // for each group, whether it has a layer
+	hidden := 0     // how many of them are inside a transparent one
 	budget := surface.RemainingWork()
 	for index, item := range list {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		if hidden > 0 && item.Kind != layout.DisplayPushGroup && item.Kind != layout.DisplayPopGroup && item.Kind != layout.DisplayPushClip && item.Kind != layout.DisplayPopClip {
+			continue // clips may go on after the group
+		}
 		switch item.Kind {
 		case layout.DisplayPushGroup:
+			if hidden > 0 || item.Opacity <= 0 {
+				hidden++
+				open = append(open, false)
+				continue
+			}
 			b := groups[index]
-			if err := surface.PushGroup(item.Opacity, paint.ImageRect{X: b.X, Y: b.Y, W: b.W, H: b.H}); err != nil {
+			err := surface.PushGroup(item.Opacity, paint.ImageRect{X: b.X, Y: b.Y, W: b.W, H: b.H})
+			// Without memory for a layer its content is painted opaque.
+			if err != nil && err != paint.ErrLimit {
 				return err
 			}
-			groupDepth++
+			open = append(open, err == nil)
 		case layout.DisplayPopGroup:
-			if groupDepth == 0 {
+			if len(open) == 0 {
 				return paint.ErrGroupUnderflow
 			}
-			if err := surface.PopGroup(); err != nil {
-				return err
+			layer := open[len(open)-1]
+			open = open[:len(open)-1]
+			if hidden > 0 {
+				hidden--
+			} else if layer {
+				if err := surface.PopGroup(); err != nil {
+					return err
+				}
 			}
-			groupDepth--
 		case layout.DisplayShadow:
 			// A shadow is decoration: when half of the page's work is spent, or
 			// a shadow is too large, the page goes on without it.
@@ -173,7 +189,7 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			}
 		}
 	}
-	if depth != 0 || groupDepth != 0 {
+	if depth != 0 || len(open) != 0 {
 		return paint.ErrLimit
 	}
 	return nil
@@ -246,7 +262,7 @@ func groupBounds(list []layout.DisplayItem, width, height int) map[int]layout.Re
 				}
 			}
 			if item.Kind != layout.DisplayPushClip && item.Kind != layout.DisplayPopClip {
-				add(&stack[len(stack)-1], r)
+				add(&stack[len(stack)-1], grow(r, 1)) // boxes move to whole pixels
 			}
 		}
 	}

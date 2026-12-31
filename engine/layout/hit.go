@@ -28,8 +28,26 @@ type layers struct{ blocks, floats, lines []*box }
 func (x layers) all() []*box { return slices.Concat(x.blocks, x.floats, x.lines) }
 
 type painter struct {
-	l    *layouter
-	ends map[*box]*box // optional context endpoints for display-list grouping
+	l *layouter
+	// marks, if not nil, receives where contexts end in the result of context.
+	marks *paintMarks
+}
+
+// paintMarks are places in the flat list of boxes that painting needs and hit
+// testing does not.
+type paintMarks struct {
+	ends map[*box]*box // the last box of each stacking context
+	// outlines holds, by the last box of a layer, the first ones of the layers
+	// that end there, inner ones first: their outlines are painted then, over
+	// the layer and under the positioned boxes above it.
+	outlines map[*box][]*box
+}
+
+func (m *paintMarks) layer(items []*box) {
+	if m != nil {
+		last := items[len(items)-1]
+		m.outlines[last] = append(m.outlines[last], items[0])
+	}
 }
 
 func createsContext(b *box) bool {
@@ -70,11 +88,12 @@ func (p *painter) context(b *box, depth int) []*box {
 		out = append(out, ctx.units[i].items...)
 	}
 	out = append(out, own.all()...)
+	p.marks.layer(out)
 	for ; i < len(ctx.units); i++ {
 		out = append(out, ctx.units[i].items...)
 	}
-	if p.ends != nil {
-		p.ends[b] = out[len(out)-1]
+	if p.marks != nil {
+		p.marks.ends[b] = out[len(out)-1]
 	}
 	return out
 }
@@ -105,6 +124,7 @@ func (p *painter) kids(b *box, into *layers, ctx *stacking, depth int) {
 			var own layers
 			p.kids(k, &own, ctx, depth+1)
 			u.items = append([]*box{k}, own.all()...)
+			p.marks.layer(u.items)
 		case k.kind != kText && k.s.float != noFloat && b.kind != kGrid:
 			var own layers
 			p.kids(k, &own, ctx, depth+1)

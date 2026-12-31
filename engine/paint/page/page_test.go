@@ -317,3 +317,35 @@ func TestDrawGradientEdges(t *testing.T) {
 		t.Errorf("-webkit- angle: %v %v", at(5, 5), at(5, 35))
 	}
 }
+
+func TestOpacityLayers(t *testing.T) {
+	// The second child escapes the clip and the third sets it again inside
+	// the 10px high layer; what comes after the layer is not cut to it.
+	at := drawHTML(t, 60, 60, `<style>body{margin:0}#c{overflow:hidden;width:60px;height:40px}#g{opacity:.5;height:10px}
+#g div{height:5px;background:red}#e{position:absolute;top:0;left:0;width:5px}#z{height:30px;background:blue;position:relative}</style>
+<div id=c><div id=g><div></div><div id=e></div><div style="position:relative"></div></div><div id=z></div></div>`)
+	if got := at(30, 25); got != blue {
+		t.Errorf("after the layer: %v", got)
+	}
+	if got := at(30, 2); got.R != 255 || got.G < 126 || got.G > 128 {
+		t.Errorf("half red: %v", got)
+	}
+	// A clip that goes on after a transparent layer still applies.
+	at = drawHTML(t, 60, 60, `<style>body{margin:0}#c{overflow:hidden;width:30px;height:40px}#g{opacity:0;height:10px;background:red}#z{height:30px;width:60px;background:blue;position:relative}</style>
+<div id=c><div id=g>x</div><div id=z></div></div>`)
+	if at(5, 5) != white || at(5, 20) != blue || at(40, 20) != white {
+		t.Errorf("transparent layer: %v %v %v", at(5, 5), at(5, 20), at(40, 20))
+	}
+}
+
+func TestManyLayers(t *testing.T) {
+	// 900 layers inside each other, each as large as the page
+	start := time.Now()
+	at := drawHTML(t, 800, 600, `<style>body{margin:0}div{opacity:.999;height:600px;background:red}</style>`+strings.Repeat("<div>", 900))
+	if got := at(400, 300); got.R != 255 || got.G > 60 {
+		t.Errorf("nested layers: %v", got)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("took %v", d)
+	}
+}
