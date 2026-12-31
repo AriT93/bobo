@@ -125,6 +125,10 @@ func (s *Surface) DrawImage(ctx context.Context, img *image.RGBA, src, dst Image
 
 func (s *Surface) imageClipRect() rect {
 	r := rect{0, 0, float64(s.w), float64(s.h)}
+	if len(s.groups) > 0 {
+		g := s.groups[len(s.groups)-1]
+		r = r.intersect(rect{float64(g.x0), float64(g.y0), float64(g.x0 + g.w), float64(g.y0 + g.h)})
+	}
 	for _, clip := range s.clips {
 		if clip.mask == nil {
 			r = r.intersect(clip.area)
@@ -140,10 +144,10 @@ func (s *Surface) blendImage(i int, coverage uint8, c [4]float64) {
 		}
 	}
 	a := float64(coverage) / 255
-	j := i * 4
+	p, j := s.pixel(i/s.w, i%s.w)
 	inv := 1 - c[3]*a/255
 	for k := 0; k < 4; k++ {
-		s.pix[j+k] = byte(math.Min(255, math.Round(c[k]*a+float64(s.pix[j+k])*inv)))
+		p[j+k] = byte(math.Min(255, math.Round(c[k]*a+float64(p[j+k])*inv)))
 	}
 }
 

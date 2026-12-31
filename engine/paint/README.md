@@ -50,6 +50,13 @@ Solid-fill benchmark comparison, `go test ./engine/paint -run '^$' -bench 'Bench
 
 These short runs vary substantially with host load. `Fill` still uses the solid raster path; repeat with a longer `-benchtime` on an idle host before drawing conclusions from the small sample.
 
+`PushGroup(opacity)` and `PopGroup` isolate child drawing on a premultiplied
+layer, then composite the result once. `PushGroup` accepts an optional
+`ImageRect` bound in viewport coordinates. The page painter supplies the union
+of the group's painted bounds. Layers use at most 64 MiB in total, have a
+maximum depth of 1000, and charge allocation and compositing to the surface
+work budget.
+
 ## Bounds and coverage
 
 Zero-valued `Limits` fields use defaults: width and height at most 8192, 16,777,216 pixels, 16,384 path points, clip depth 32, 64 MiB of total path masks, and 500,000,000 cumulative work units. Bounds can be lowered per surface. A path also has its own point cap. Coordinates and affine results must be finite and within ±1,000,000; invalid or excessive values return errors. Curves have bounded subdivision. Work is charged for active edges, scanline sorting, span pixels, and row buffers. `RemainingWork` exposes the balance. Once spent, work is not refunded. Cancellation is checked during flattening and on each raster row; a canceled or limited fill can leave partial pixels.
@@ -70,7 +77,8 @@ Scanlines use 16 vertical sub-rows for paths up to 64 pixels high and 4 for larg
 backgrounds and one styled border command per box with straight-alpha sRGB
 colors. Border commands carry four widths, styles, and colors plus four
 elliptical radii. Background colors and images carry the radii of their clip
-boxes. It contains push/pop shapes for intersecting overflow clips, glyph outlines for placed
+boxes. It contains push/pop shapes for intersecting overflow clips, push/pop
+opacity groups for stacking contexts, glyph outlines for placed
 text runs, and solid decoration rectangles. Glyph outlines are built only when
 a display list is requested. The layout package shares CSS stacking order with
 hit testing; `paint` has no dependency on layout. `paint/page` imports both:
@@ -86,9 +94,9 @@ clipping. Repeated gradients render one tile and use `DrawImageTiled`; other
 gradients fill their destination directly. Box shadows paint outside the border
 box or inside the padding box; text shadows paint before their text runs.
 The page painter fills solid borders as rounded rings and also handles double,
-groove, ridge, inset, outset, dashed, dotted, and outline styles. It snaps the
-border box and widths to pixels before drawing. Opacity compositing and exact
-transformed shapes are still missing. Missing glyphs
+groove, ridge, inset, outset, dashed, dotted, and outline styles. Outlines
+paint at the end of their stacking context. It snaps the border box and widths
+to pixels before drawing. Exact transformed shapes are still missing. Missing glyphs
 use an outline of their advance. Scroll offsets and the physical rectangles of
 vertical writing modes are reflected in the list. `Pixels` is a premultiplied
 RGBA buffer.

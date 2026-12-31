@@ -11,11 +11,12 @@ import (
 )
 
 var (
-	ErrLimit         = errors.New("paint: limit exceeded")
-	ErrCoordinate    = errors.New("paint: invalid or excessive coordinate")
-	ErrPath          = errors.New("paint: invalid path")
-	ErrFillRule      = errors.New("paint: invalid fill rule")
-	ErrClipUnderflow = errors.New("paint: clip stack is empty")
+	ErrLimit          = errors.New("paint: limit exceeded")
+	ErrCoordinate     = errors.New("paint: invalid or excessive coordinate")
+	ErrPath           = errors.New("paint: invalid path")
+	ErrFillRule       = errors.New("paint: invalid fill rule")
+	ErrClipUnderflow  = errors.New("paint: clip stack is empty")
+	ErrGroupUnderflow = errors.New("paint: group stack is empty")
 )
 
 const (
@@ -84,6 +85,14 @@ type Surface struct {
 	clips            []clipFrame
 	maskBytes        int64
 	workingMaskBytes int64
+	groups           []groupLayer
+	groupBytes       int64
+}
+
+type groupLayer struct {
+	x0, y0, w, h int
+	opacity      float64
+	pix          []byte
 }
 
 type rect struct{ x0, y0, x1, y1 float64 }
@@ -132,10 +141,19 @@ type ClipPathShape struct {
 }
 
 func (s *Surface) clipRect() rect {
+	area := rect{0, 0, float64(s.w), float64(s.h)}
 	if len(s.clips) == 0 {
-		return rect{0, 0, float64(s.w), float64(s.h)}
+		if len(s.groups) == 0 {
+			return area
+		}
+	} else {
+		area = s.clips[len(s.clips)-1].area
 	}
-	return s.clips[len(s.clips)-1].area
+	if len(s.groups) > 0 {
+		g := s.groups[len(s.groups)-1]
+		area = area.intersect(rect{float64(g.x0), float64(g.y0), float64(g.x0 + g.w), float64(g.y0 + g.h)})
+	}
+	return area
 }
 
 func (s *Surface) pathMaskCount() int {
@@ -164,6 +182,81 @@ func (s *Surface) Height() int { return s.h }
 
 // Pixels returns the writable, row-major premultiplied RGBA buffer.
 func (s *Surface) Pixels() []byte { return s.pix }
+
+// PushGroup starts an isolated premultiplied layer. An optional destination
+// bound limits allocation; without one the viewport or parent layer is used.
+func (s *Surface) PushGroup(opacity float64, bounds ...ImageRect) error {
+	if math.IsNaN(opacity) || math.IsInf(opacity, 0) || opacity < 0 || opacity > 1 || len(bounds) > 1 {
+		return ErrCoordinate
+	}
+	if len(s.groups) >= 1000 {
+		return ErrLimit
+	}
+	area := rect{0, 0, float64(s.w), float64(s.h)}
+	if len(s.groups) > 0 {
+		g := s.groups[len(s.groups)-1]
+		area = area.intersect(rect{float64(g.x0), float64(g.y0), float64(g.x0 + g.w), float64(g.y0 + g.h)})
+	}
+	if len(bounds) == 1 {
+		b := bounds[0]
+		if !finiteCoord(b.X) || !finiteCoord(b.Y) || !finiteCoord(b.W) || !finiteCoord(b.H) || b.W < 0 || b.H < 0 {
+			return ErrCoordinate
+		}
+		area = area.intersect(rect{b.X, b.Y, b.X + b.W, b.Y + b.H})
+	}
+	x0, y0, x1, y1 := area.pixelBounds()
+	w, h := x1-x0, y1-y0
+	n := int64(w) * int64(h) * 4
+	if n > 64<<20-s.groupBytes {
+		return ErrLimit
+	}
+	if err := s.consume(int64(w)*int64(h) + 1); err != nil {
+		return err
+	}
+	s.groups = append(s.groups, groupLayer{x0: x0, y0: y0, w: w, h: h, opacity: opacity, pix: make([]byte, n)})
+	s.groupBytes += n
+	return nil
+}
+
+// PopGroup composites the layer once onto its parent.
+func (s *Surface) PopGroup() error {
+	if len(s.groups) == 0 {
+		return ErrGroupUnderflow
+	}
+	g := s.groups[len(s.groups)-1]
+	if err := s.consume(int64(g.w) * int64(g.h)); err != nil {
+		return err
+	}
+	s.groups[len(s.groups)-1] = groupLayer{}
+	s.groups = s.groups[:len(s.groups)-1]
+	s.groupBytes -= int64(len(g.pix))
+	opacity := int(math.Round(g.opacity * 255))
+	for y := 0; y < g.h; y++ {
+		for x := 0; x < g.w; x++ {
+			i := (y*g.w + x) * 4
+			a := mul255(int(g.pix[i+3]), opacity)
+			if a == 0 {
+				continue
+			}
+			dst, j := s.pixel(y+g.y0, x+g.x0)
+			inv := 255 - a
+			for k := 0; k < 3; k++ {
+				dst[j+k] = byte(mul255(int(g.pix[i+k]), opacity) + mul255(int(dst[j+k]), inv))
+			}
+			dst[j+3] = byte(a + mul255(int(dst[j+3]), inv))
+		}
+	}
+	return nil
+}
+
+// pixel returns the backing slice and index for a viewport pixel.
+func (s *Surface) pixel(y, x int) ([]byte, int) {
+	if len(s.groups) == 0 {
+		return s.pix, (y*s.w + x) * 4
+	}
+	g := &s.groups[len(s.groups)-1]
+	return g.pix, ((y-g.y0)*g.w + x - g.x0) * 4
+}
 
 // RemainingWork returns the amount of work still allowed on this surface.
 func (s *Surface) RemainingWork() int64 { return s.remaining }
@@ -744,16 +837,24 @@ func (s *Surface) blend(i int, coverage uint8, c color.NRGBA) {
 	if alpha == 0 {
 		return
 	}
-	j := i * 4
-	s.pix[j] = uint8(mul255(int(c.R), alpha) + mul255(int(s.pix[j]), 255-alpha))
-	s.pix[j+1] = uint8(mul255(int(c.G), alpha) + mul255(int(s.pix[j+1]), 255-alpha))
-	s.pix[j+2] = uint8(mul255(int(c.B), alpha) + mul255(int(s.pix[j+2]), 255-alpha))
-	s.pix[j+3] = uint8(alpha + mul255(int(s.pix[j+3]), 255-alpha))
+	p, j := s.pixel(i/s.w, i%s.w)
+	p[j] = uint8(mul255(int(c.R), alpha) + mul255(int(p[j]), 255-alpha))
+	p[j+1] = uint8(mul255(int(c.G), alpha) + mul255(int(p[j+1]), 255-alpha))
+	p[j+2] = uint8(mul255(int(c.B), alpha) + mul255(int(p[j+2]), 255-alpha))
+	p[j+3] = uint8(alpha + mul255(int(p[j+3]), 255-alpha))
 }
 
 func (s *Surface) fillOpaqueRun(y, x0, x1 int, c color.NRGBA) {
-	for i := (y*s.w + x0) * 4; i < (y*s.w+x1)*4; i += 4 {
-		s.pix[i], s.pix[i+1], s.pix[i+2], s.pix[i+3] = c.R, c.G, c.B, 255
+	if len(s.groups) == 0 {
+		for i := (y*s.w + x0) * 4; i < (y*s.w+x1)*4; i += 4 {
+			s.pix[i], s.pix[i+1], s.pix[i+2], s.pix[i+3] = c.R, c.G, c.B, 255
+		}
+		return
+	}
+	g := &s.groups[len(s.groups)-1]
+	for x := x0; x < x1; x++ {
+		i := ((y-g.y0)*g.w + x - g.x0) * 4
+		g.pix[i], g.pix[i+1], g.pix[i+2], g.pix[i+3] = c.R, c.G, c.B, 255
 	}
 }
 
