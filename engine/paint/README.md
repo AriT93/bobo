@@ -25,6 +25,10 @@ Path builders return errors and retain only successful commands. `MoveTo`, `Line
 
 `FillSource` accepts a straight-alpha sRGB solid or a linear, radial, or conic `PaintSource`. SVG gradients interpolate straight-alpha sRGB; CSS gradients set `Premultiplied` to interpolate premultiplied sRGB. Gradient source transforms map gradient coordinates into the path's user space. Pad, reflect, and repeat spread methods are supported. `Fill` remains the direct solid-color fast path.
 
+`BlurPath` paints a path through a Gaussian alpha mask with standard deviation
+half the CSS blur radius. The mask is bounded to the visible clip plus the
+kernel extent and charged against surface memory and work limits.
+
 `DrawImage` draws a premultiplied `image.RGBA` with floating-point source and
 destination rectangles, an affine transform, and nearest or good sampling.
 Good sampling uses bilinear reconstruction when enlarging and a box prefilter
@@ -77,10 +81,12 @@ err = page.Draw(ctx, surface, list) // white canvas, then display order
 
 Background gradients share image positioning, sizing, repeating, origin, and
 clipping. Repeated gradients render one tile and use `DrawImageTiled`; other
-gradients fill their destination directly. The page painter fills solid borders as rounded rings and also handles double,
+gradients fill their destination directly. Box shadows paint outside the border
+box or inside the padding box; text shadows paint before their text runs.
+The page painter fills solid borders as rounded rings and also handles double,
 groove, ridge, inset, outset, dashed, dotted, and outline styles. It snaps the
-border box and widths to pixels before drawing. Shadows, opacity compositing,
-and exact transformed shapes are still missing. Missing glyphs
+border box and widths to pixels before drawing. Opacity compositing and exact
+transformed shapes are still missing. Missing glyphs
 use an outline of their advance. Scroll offsets and the physical rectangles of
 vertical writing modes are reflected in the list. `Pixels` is a premultiplied
 RGBA buffer.

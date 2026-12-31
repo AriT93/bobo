@@ -18,6 +18,12 @@ func (p *painter) textItems(b *box, add func(DisplayItem)) {
 	if c.A == 0 || len(b.textRuns) == 0 {
 		return
 	}
+	shadowList := shadows(colorBox.s, "text-shadow")
+	emit := add
+	var pending []DisplayItem
+	if len(shadowList) != 0 {
+		add = func(item DisplayItem) { pending = append(pending, item) }
+	}
 	m, ok := p.l.v.opts.Measurer.(*goMeasurer)
 	if !ok {
 		m = NewMeasurer().(*goMeasurer)
@@ -148,6 +154,26 @@ func (p *painter) textItems(b *box, add func(DisplayItem)) {
 			add(item)
 		}
 		p.decorations(b, run, r, baseline, true, add)
+	}
+	if len(shadowList) != 0 {
+		var glyphs []DisplayGlyph
+		var decorations []Rect
+		for _, item := range pending {
+			if item.Kind == DisplayText {
+				glyphs = append(glyphs, item.Glyphs...)
+			}
+			if item.Kind == DisplayDecoration {
+				decorations = append(decorations, item.Rect)
+			}
+		}
+		for i := len(shadowList) - 1; i >= 0; i-- {
+			shadow := shadowList[i]
+			shadow.Text, shadow.Glyphs, shadow.Decorations = true, glyphs, decorations
+			emit(DisplayItem{Kind: DisplayShadow, Shadow: shadow})
+		}
+		for _, item := range pending {
+			emit(item)
+		}
 	}
 }
 

@@ -21,6 +21,15 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 	if len(list) > 1_000_000 {
 		return paint.ErrLimit
 	}
+	shadows := 0
+	for _, item := range list {
+		if item.Kind == layout.DisplayShadow {
+			shadows++
+			if shadows > 256 {
+				return paint.ErrLimit
+			}
+		}
+	}
 	white := layout.Rect{W: float64(surface.Width()), H: float64(surface.Height())}
 	if err := surface.Fill(ctx, rectPath(white), color.NRGBA{R: 255, G: 255, B: 255, A: 255}, paint.NonZero, paint.Identity); err != nil {
 		return err
@@ -31,6 +40,10 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			return err
 		}
 		switch item.Kind {
+		case layout.DisplayShadow:
+			if err := drawShadow(ctx, surface, item.Shadow); err != nil {
+				return err
+			}
 		case layout.DisplayPushClip:
 			r := snap(item.Rect, 0)
 			var err error

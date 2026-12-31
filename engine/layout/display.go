@@ -21,6 +21,7 @@ const (
 	DisplayPopClip
 	DisplayDecoration
 	DisplayImage
+	DisplayShadow
 )
 
 // GlyphCommand is one outline operation in viewport coordinates. Font curves
@@ -48,6 +49,7 @@ type DisplayItem struct {
 	Glyphs       []DisplayGlyph
 	Picture      Picture
 	Gradient     paint.PaintSource
+	Shadow       *DisplayShadowData
 	Source       Rect
 	Dest         Rect
 	TileStep     Rect
@@ -174,6 +176,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 						radii[topRight], radii[bottomRight] = [2]float64{}, [2]float64{}
 					}
 				}
+				p.shadowItems(b, r, radii, false, add)
 				if bg.A != 0 && r.W > 0 && r.H > 0 {
 					box, cuts := backgroundColorBox(b, r)
 					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(box), Color: bg, Radii: insetRadii(radii, cuts)})
@@ -181,6 +184,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 				if b != source {
 					p.backgroundItems(b, r, radii, add, nil)
 				}
+				p.shadowItems(b, r, radii, true, add)
 				if b.kind != kBreak {
 					item := DisplayItem{Kind: DisplayBorder, Rect: b.port.m.rect(r), Radii: radii}
 					for side, width := range b.border {

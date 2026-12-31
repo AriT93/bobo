@@ -222,7 +222,7 @@ func TestReftestTreeChainBlankUnsupportedAndWrongPage(t *testing.T) {
 	put("css/css-grid/blank.html", `<link rel="match" href="white.html">`)
 	put("css/css-grid/white.html", `<style>body{margin:0;background:white}</style>`)
 	put("css/css-grid/intentionally-invisible.html", `<link rel="match" href="white.html"><span style="color:white">text that paints white</span>`)
-	put("css/css-grid/unsupported.html", `<link rel="match" href="ref2.html"><div style="box-shadow:0 0 3px red">x</div>`)
+	put("css/css-grid/unsupported.html", `<link rel="match" href="ref2.html"><div style="transform:translateX(1px)">x</div>`)
 	put("css/css-grid/wait.html", `<html class="reftest-wait"><head><link rel="match" href="ref2.html"><script>document.documentElement.addEventListener("TestRendered",()=>{document.body.style.background="red";document.documentElement.classList.remove("reftest-wait")})</script></head><body style="margin:0"></body></html>`)
 	put("css/css-grid/raf.html", `<link rel="match" href="ref2.html"><style>body{margin:0}</style><script>requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.style.background="red"))</script>`)
 	put("css/css-grid/unused-animation.html", `<link rel="match" href="ref2.html"><style>body{margin:0;background:red}@keyframes unused{to{opacity:0}}</style>`)

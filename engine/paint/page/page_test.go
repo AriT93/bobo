@@ -38,6 +38,43 @@ func TestDrawCSSGradientPixels(t *testing.T) {
 	}
 }
 
+func TestBoxShadowOutsideTranslucentBox(t *testing.T) {
+	s, err := paint.NewSurface(32, 24, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	box := layout.Rect{X: 10, Y: 5, W: 10, H: 10}
+	list := []layout.DisplayItem{
+		{Kind: layout.DisplayShadow, Shadow: &layout.DisplayShadowData{Box: box, X: 5, Color: color.NRGBA{R: 255, A: 255}}},
+		{Kind: layout.DisplayBackground, Rect: box, Color: color.NRGBA{B: 255, A: 128}},
+	}
+	if err := Draw(context.Background(), s, list); err != nil {
+		t.Fatal(err)
+	}
+	at := func(x, y int) []byte { return s.Pixels()[(y*32+x)*4 : (y*32+x)*4+4] }
+	// The shifted 10px shadow covers x=15..25, but is cut from x=10..20.
+	if p := at(22, 10); p[0] != 255 || p[1] != 0 || p[2] != 0 {
+		t.Errorf("outside pixel %v", p)
+	}
+	if p := at(18, 10); p[0] < 126 || p[0] > 128 || p[1] < 126 || p[1] > 128 || p[2] != 255 {
+		t.Errorf("translucent interior %v", p)
+	}
+}
+
+func TestManyShadowsBounded(t *testing.T) {
+	s, err := paint.NewSurface(8, 8, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := make([]layout.DisplayItem, 1000)
+	for i := range items {
+		items[i] = layout.DisplayItem{Kind: layout.DisplayShadow, Shadow: &layout.DisplayShadowData{Box: layout.Rect{W: 8, H: 8}, Blur: 4, Color: color.NRGBA{A: 255}}}
+	}
+	if err := Draw(context.Background(), s, items); err != paint.ErrLimit {
+		t.Fatalf("1000 shadows: %v", err)
+	}
+}
+
 func TestDrawRepeatingGradientTile(t *testing.T) {
 	doc, err := html.Parse(strings.NewReader(`<style>html,body{margin:0}div{width:6px;height:2px;background:linear-gradient(to right, red, blue);background-size:2px 2px}</style><div></div>`), html.Options{})
 	if err != nil {
