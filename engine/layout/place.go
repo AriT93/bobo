@@ -49,11 +49,11 @@ func (m matrix) invert(x, y float64) (float64, float64, bool) {
 
 // clip is what overflow leaves visible, in client coordinates.
 type clip struct {
-	r      Rect
-	on     bool
+	r  Rect
+	on bool
+	// Painting needs the parts of r: the clip outside, and what owner adds.
 	parent *clip
 	owner  *box
-	box    Rect
 	area   Rect
 }
 
@@ -63,7 +63,7 @@ func (c clip) with(r Rect, b *box) clip {
 	if c.on {
 		r = c.r.Intersect(r)
 	}
-	return clip{r: r, on: true, parent: &parent, owner: b, box: b.port.m.rect(b.rects(nil)[0]), area: area}
+	return clip{r: r, on: true, parent: &parent, owner: b, area: area}
 }
 
 // place is where a box is, and its size.

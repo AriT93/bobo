@@ -103,37 +103,32 @@ func ringPath(outer layout.Rect, a radii, widths [4]float64) *paint.Path {
 	return p
 }
 
-func appendSideClip(p *paint.Path, outer, inner layout.Rect, side int) bool {
-	x, y, xx, yy := outer.X, outer.Y, outer.Right(), outer.Bottom()
-	ix, iy, ixx, iyy := inner.X, inner.Y, inner.Right(), inner.Bottom()
-	var pts [4][2]float64
-	switch side {
-	case 0:
-		pts = [4][2]float64{{x, y}, {xx, y}, {ixx, iy}, {ix, iy}}
-	case 1:
-		pts = [4][2]float64{{xx, y}, {xx, yy}, {ixx, iyy}, {ixx, iy}}
-	case 2:
-		pts = [4][2]float64{{xx, yy}, {x, yy}, {ix, iyy}, {ixx, iyy}}
-	default:
-		pts = [4][2]float64{{x, yy}, {x, y}, {ix, iy}, {ix, iyy}}
+// appendSideClip adds the part of the border that belongs to one side. Its
+// joins go from the outer corner through the inner one to the center of the
+// inner curve: a rounded ring reaches into the corners of the inner box.
+func appendSideClip(p *paint.Path, outer, inner layout.Rect, ia radii, side int) bool {
+	corner := func(i int) (o, in, center [2]float64) {
+		o, in = [2]float64{outer.X, outer.Y}, [2]float64{inner.X, inner.Y}
+		center = [2]float64{inner.X + ia[i][0], inner.Y + ia[i][1]}
+		if i == 1 || i == 2 {
+			o[0], in[0], center[0] = outer.Right(), inner.Right(), inner.Right()-ia[i][0]
+		}
+		if i >= 2 {
+			o[1], in[1], center[1] = outer.Bottom(), inner.Bottom(), inner.Bottom()-ia[i][1]
+		}
+		return
 	}
-	if p.MoveTo(pts[0][0], pts[0][1]) != nil {
+	o1, i1, c1 := corner(side) // corners and sides count clockwise from the top left
+	o2, i2, c2 := corner((side + 1) % 4)
+	if p.MoveTo(o1[0], o1[1]) != nil {
 		return false
 	}
-	for _, pt := range pts[1:] {
+	for _, pt := range [5][2]float64{o2, i2, c2, c1, i1} {
 		if p.LineTo(pt[0], pt[1]) != nil {
 			return false
 		}
 	}
 	return p.Close() == nil
-}
-
-func sideClip(outer, inner layout.Rect, side int) *paint.Path {
-	p := paint.NewPath(4)
-	if !appendSideClip(p, outer, inner, side) {
-		return nil
-	}
-	return p
 }
 
 func snappedWidths(v [4]float64) [4]float64 {
@@ -165,7 +160,7 @@ func drawBorder(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 	if w == ([4]float64{}) {
 		return nil
 	}
-	inner, _ := innerShape(r, a, w)
+	inner, ia := innerShape(r, a, w)
 	ring := ringPath(r, a, w)
 	if ring == nil {
 		return paint.ErrCoordinate
@@ -183,52 +178,61 @@ func drawBorder(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 	if all {
 		return s.Fill(ctx, ring, item.BorderColors[0], paint.EvenOdd, paint.Identity)
 	}
-	pattern := item.BorderStyles[0]
-	uniform := (pattern == "dashed" || pattern == "dotted") && w[0] > 0
+	style := item.BorderStyles[0]
+	uniform := (style == "dashed" || style == "dotted") && w[0] > 0
 	for i := 1; i < 4; i++ {
-		uniform = uniform && w[i] == w[0] && item.BorderStyles[i] == pattern && item.BorderColors[i] == item.BorderColors[0]
+		uniform = uniform && w[i] == w[0] && item.BorderStyles[i] == style && item.BorderColors[i] == item.BorderColors[0]
+	}
+	if uniform && a != (radii{}) {
+		return patternedRing(ctx, s, style, item.BorderColors[0], r, a, w, w[0], ring)
 	}
 	if uniform {
-		return patternedRing(ctx, s, pattern, item.BorderColors[0], r, a, w[0], ring)
+		// One path: the sides share their corner marks.
+		marks := []*paint.Path{}
+		for side := range w {
+			p, err := sideMarks(ctx, style, side, r, w[side])
+			if err != nil {
+				return err
+			}
+			marks = append(marks, p)
+		}
+		return fillPaths(ctx, s, marks, item.BorderColors[0])
+	}
+	// Sides that look alike are filled at once, so that no seam shows where
+	// they meet.
+	look := func(i int) sideLook {
+		k := sideLook{style: item.BorderStyles[i], color: item.BorderColors[i], thin: w[i] < 3}
+		switch k.style {
+		case "dashed", "dotted":
+			k.side = i + 1
+		case "inset", "outset", "groove", "ridge":
+			k.light = (i == 1 || i == 2) == (k.style == "inset" || k.style == "groove")
+		}
+		if k.style != "double" {
+			k.thin = false
+		}
+		return k
 	}
 	var done [4]bool
-	for side := 0; side < 4; side++ {
-		if done[side] || item.BorderStyles[side] != "solid" || w[side] == 0 || item.BorderColors[side].A == 0 {
+	for side := range w {
+		if done[side] || w[side] == 0 || item.BorderColors[side].A == 0 {
 			continue
 		}
-		group := paint.NewPath(16)
+		k := look(side)
+		clip := paint.NewPath(24)
 		for j := side; j < 4; j++ {
-			if item.BorderStyles[j] == "solid" && w[j] > 0 && item.BorderColors[j] == item.BorderColors[side] {
-				if !appendSideClip(group, r, inner, j) {
-					return paint.ErrCoordinate
-				}
-				done[j] = true
+			if w[j] == 0 || look(j) != k {
+				continue
 			}
-		}
-		if err := s.PushClipPath(ctx, group, paint.NonZero, paint.Identity); err != nil {
-			return err
-		}
-		err := s.Fill(ctx, ring, item.BorderColors[side], paint.EvenOdd, paint.Identity)
-		_ = s.PopClip()
-		if err != nil {
-			return err
-		}
-	}
-	for side := 0; side < 4; side++ {
-		if done[side] {
-			continue
-		}
-		if w[side] == 0 || item.BorderColors[side].A == 0 {
-			continue
-		}
-		clip := sideClip(r, inner, side)
-		if clip == nil {
-			return paint.ErrCoordinate
+			if !appendSideClip(clip, r, inner, ia, j) {
+				return paint.ErrCoordinate
+			}
+			done[j] = true
 		}
 		if err := s.PushClipPath(ctx, clip, paint.NonZero, paint.Identity); err != nil {
 			return err
 		}
-		err := drawBorderSide(ctx, s, item.BorderStyles[side], item.BorderColors[side], side, r, a, w, ring)
+		err := drawBorderSides(ctx, s, k, side, r, a, w, ring)
 		_ = s.PopClip()
 		if err != nil {
 			return err
@@ -237,46 +241,78 @@ func drawBorder(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 	return nil
 }
 
-func patternedRing(ctx context.Context, s *paint.Surface, style string, c color.NRGBA, r layout.Rect, a radii, width float64, ring *paint.Path) error {
-	r.X += width / 2
-	r.Y += width / 2
-	r.W -= width
-	r.H -= width
+// sideLook is what makes two sides of a border look the same.
+type sideLook struct {
+	style       string
+	color       color.NRGBA
+	light, thin bool
+	side        int // of a dashed or dotted side, which is drawn alone
+}
+
+func fillPaths(ctx context.Context, s *paint.Surface, paths []*paint.Path, c color.NRGBA) error {
+	points := 0
+	for _, p := range paths {
+		points += p.PointCount()
+	}
+	all := paint.NewPath(points)
+	for _, p := range paths {
+		for _, cmd := range p.Commands() {
+			v := cmd.Points
+			var err error
+			switch cmd.Verb {
+			case paint.PathMove:
+				err = all.MoveTo(v[0], v[1])
+			case paint.PathLine:
+				err = all.LineTo(v[0], v[1])
+			case paint.PathQuad:
+				err = all.QuadTo(v[0], v[1], v[2], v[3])
+			case paint.PathCubic:
+				err = all.CubicTo(v[0], v[1], v[2], v[3], v[4], v[5])
+			case paint.PathClose:
+				err = all.Close()
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return s.Fill(ctx, all, c, paint.NonZero, paint.Identity)
+}
+
+// roundedLength is the length of a rounded rectangle's outline.
+func roundedLength(r layout.Rect, a radii) float64 {
+	n := 2 * (r.W + r.H)
+	for _, c := range a {
+		if c[0] <= 0 || c[1] <= 0 {
+			continue
+		}
+		// Ramanujan's approximation for a quarter of the ellipse
+		h := (c[0] - c[1]) / (c[0] + c[1])
+		h *= h
+		n += math.Pi/4*(c[0]+c[1])*(1+3*h/(10+math.Sqrt(4-3*h))) - c[0] - c[1]
+	}
+	return n
+}
+
+// patternedRing draws dashes or dots of the given width along the middle of a
+// rounded border.
+func patternedRing(ctx context.Context, s *paint.Surface, style string, c color.NRGBA, r layout.Rect, a radii, w [4]float64, width float64, ring *paint.Path) error {
+	r, a = innerShape(r, a, [4]float64{w[0] / 2, w[1] / 2, w[2] / 2, w[3] / 2})
 	if r.W <= 0 || r.H <= 0 {
 		return s.Fill(ctx, ring, c, paint.EvenOdd, paint.Identity)
-	}
-	for i := range a {
-		a[i][0] = max(0, a[i][0]-width/2)
-		a[i][1] = max(0, a[i][1]-width/2)
 	}
 	p := roundedPath(r, a)
 	if p == nil {
 		return paint.ErrCoordinate
 	}
-	perimeter := 2 * (r.W + r.H)
-	dash, gap, cap := 2*width, width, paint.ButtCap
-	if width < 3 {
-		dash, gap = 3*width, width
-	}
-	if style == "dotted" {
-		dash, gap, cap = 0, 2*width, paint.RoundCap
-		if width <= 1 {
-			cap = paint.SquareCap
-		}
-	}
-	n := math.Max(1, math.Round(perimeter/(dash+gap)))
+	length := roundedLength(r, a)
+	dash, gap, cap := dashes(style, width)
+	n := math.Max(1, math.Round(length/(dash+gap)))
 	if n > 10000 {
 		return s.Fill(ctx, ring, c, paint.EvenOdd, paint.Identity)
 	}
-	scale := perimeter / n / (dash + gap)
-	if dash == 0 {
-		dash = 0
-		gap = perimeter / n
-	} else {
-		dash *= scale
-		gap *= scale
-	}
-	stroke, err := paint.Stroke(ctx, p, paint.StrokeStyle{Width: width, Cap: cap, Dashes: []float64{dash, gap}}, paint.Identity, 200004)
+	scale := length / n / (dash + gap)
+	stroke, err := paint.Stroke(ctx, p, paint.StrokeStyle{Width: width, Cap: cap, Dashes: []float64{dash * scale, gap * scale}}, paint.Identity, maxMarkPoints)
 	if err == paint.ErrLimit {
 		return s.Fill(ctx, ring, c, paint.EvenOdd, paint.Identity)
 	}
@@ -284,6 +320,27 @@ func patternedRing(ctx context.Context, s *paint.Surface, style string, c color.
 		return err
 	}
 	return s.Fill(ctx, stroke, c, paint.NonZero, paint.Identity)
+}
+
+const (
+	maxMarkPoints = 200_004
+	maximumLine   = 1e7 // longer than a side can be
+)
+
+// dashes returns the pattern of a border of the given width. Dots are dashes
+// without length: the line cap draws them.
+func dashes(style string, width float64) (dash, gap float64, cap paint.LineCap) {
+	switch {
+	case style == "solid":
+		return maximumLine, 0, paint.ButtCap
+	case style == "dotted" && width <= 1:
+		return 0, 2 * width, paint.SquareCap
+	case style == "dotted":
+		return 0, 2 * width, paint.RoundCap
+	case width < 3:
+		return 3 * width, width, paint.ButtCap
+	}
+	return 2 * width, width, paint.ButtCap
 }
 
 // Chromium's border shade uses a 0.33 shift in the largest sRGB channel.
@@ -329,15 +386,18 @@ func shadeBorder(c color.NRGBA, dark bool) color.NRGBA {
 	return c
 }
 
-func drawBorderSide(ctx context.Context, s *paint.Surface, style string, c color.NRGBA, side int, r layout.Rect, a radii, w [4]float64, ring *paint.Path) error {
+// drawBorderSides fills the ring for the sides that share look k; the caller
+// clips it to them. side is one of these.
+func drawBorderSides(ctx context.Context, s *paint.Surface, k sideLook, side int, r layout.Rect, a radii, w [4]float64, ring *paint.Path) error {
+	style, c, light := k.style, k.color, k.light
 	switch style {
 	case "double":
-		if w[side] < 3 {
+		if k.thin {
 			return s.Fill(ctx, ring, c, paint.EvenOdd, paint.Identity)
 		}
 		var thirds [4]float64
 		for i := range thirds {
-			thirds[i] = math.Floor(w[i] / 3)
+			thirds[i] = math.Floor((w[i] + 1) / 3) // 5px is 2, 1, 2
 		}
 		outer := ringPath(r, a, thirds)
 		if outer == nil {
@@ -353,10 +413,6 @@ func drawBorderSide(ctx context.Context, s *paint.Surface, style string, c color
 		}
 		return s.Fill(ctx, inner, c, paint.EvenOdd, paint.Identity)
 	case "inset", "outset", "groove", "ridge":
-		light := side == 1 || side == 2
-		if style == "outset" || style == "ridge" {
-			light = !light
-		}
 		if style == "groove" || style == "ridge" {
 			var half [4]float64
 			for i := range half {
@@ -381,86 +437,73 @@ func drawBorderSide(ctx context.Context, s *paint.Surface, style string, c color
 		}
 		return s.Fill(ctx, ring, shadeBorder(c, !light), paint.EvenOdd, paint.Identity)
 	case "dashed", "dotted":
-		return patternedSide(ctx, s, style, c, side, r, w)
+		if a != (radii{}) {
+			if err := s.PushClipPath(ctx, ring, paint.EvenOdd, paint.Identity); err != nil {
+				return err
+			}
+			err := patternedRing(ctx, s, style, c, r, a, w, w[side], ring)
+			_ = s.PopClip()
+			return err
+		}
+		p, err := sideMarks(ctx, style, side, r, w[side])
+		if err != nil {
+			return err
+		}
+		return s.Fill(ctx, p, c, paint.NonZero, paint.Identity)
 	default:
 		return s.Fill(ctx, ring, c, paint.EvenOdd, paint.Identity)
 	}
 }
 
-func patternedSide(ctx context.Context, s *paint.Surface, style string, c color.NRGBA, side int, r layout.Rect, w [4]float64) error {
-	width := w[side]
-	if width <= 0 {
-		return nil
-	}
-	var x1, y1, x2, y2 float64
+// sideMarks returns the dashes or dots of one straight side. The first and the
+// last one are in the corners. With too few or too many, it is a solid line.
+func sideMarks(ctx context.Context, style string, side int, r layout.Rect, width float64) (*paint.Path, error) {
+	x1, y1, length := r.X, r.Y+width/2, r.W
 	switch side {
-	case 0:
-		x1, y1, x2, y2 = r.X, r.Y+width/2, r.Right(), r.Y+width/2
 	case 1:
-		x1, y1, x2, y2 = r.Right()-width/2, r.Y, r.Right()-width/2, r.Bottom()
+		x1, y1, length = r.Right()-width/2, r.Y, r.H
 	case 2:
-		x1, y1, x2, y2 = r.X, r.Bottom()-width/2, r.Right(), r.Bottom()-width/2
+		y1 = r.Bottom() - width/2
 	case 3:
-		x1, y1, x2, y2 = r.X+width/2, r.Y, r.X+width/2, r.Bottom()
+		x1, y1, length = r.X+width/2, r.Y, r.H
 	}
-	length := math.Hypot(x2-x1, y2-y1)
-	unit := 2 * width
-	if width < 3 {
-		unit = 3 * width
-	}
-	if style == "dotted" {
-		unit = width
-	}
-	n := int(math.Floor(length / (unit * 2)))
-	if style == "dotted" {
-		n = int(math.Floor(length / (unit * 2)))
-	}
-	if n > 100000 || n < 1 {
-		p := paint.NewPath(2)
-		_ = p.MoveTo(x1, y1)
-		_ = p.LineTo(x2, y2)
-		stroke, err := paint.Stroke(ctx, p, paint.StrokeStyle{Width: width}, paint.Identity, 200004)
-		if err != nil {
-			return err
+	dash, gap, cap := dashes(style, width)
+	if dash == 0 {
+		// the centers of the outer dots are half a dot inside
+		if side == 0 || side == 2 {
+			x1 += width / 2
+		} else {
+			y1 += width / 2
 		}
-		return s.Fill(ctx, stroke, c, paint.NonZero, paint.Identity)
+		length = max(0, length-width)
 	}
-	// Evenly distribute whole marks; their centers stay away from corners.
-	p := paint.NewPath(min(2*n, 200002))
-	dx, dy := (x2-x1)/length, (y2-y1)/length
-	gap := (length - float64(n)*unit) / float64(n+1)
-	for i := 0; i < n; i++ {
-		start := gap + float64(i)*(unit+gap)
-		if style == "dotted" {
-			start += unit / 2
-		}
-		if err := p.MoveTo(x1+dx*start, y1+dy*start); err != nil {
-			return err
-		}
-		end := start
-		if style == "dashed" {
-			end += unit
-		}
-		if err := p.LineTo(x1+dx*end, y1+dy*end); err != nil {
-			return err
+	n := math.Round((length + gap) / (dash + gap))
+	step := (length - dash) / (n - 1)
+	if n < 2 || n > 10000 || step <= dash {
+		n, dash, step = 1, length, 0
+		if cap == paint.RoundCap {
+			cap = paint.SquareCap
 		}
 	}
-	cap := paint.ButtCap
-	if style == "dotted" {
-		cap = paint.SquareCap
-		if width > 1 {
-			cap = paint.RoundCap
+	dx, dy := 0.0, 0.0
+	if side == 0 || side == 2 {
+		dx = 1
+	} else {
+		dy = 1
+	}
+	p := paint.NewPath(2 * int(n))
+	for i := range int(n) {
+		at := float64(i) * step
+		if err := p.MoveTo(x1+dx*at, y1+dy*at); err != nil {
+			return nil, err
+		}
+		if err := p.LineTo(x1+dx*(at+dash), y1+dy*(at+dash)); err != nil {
+			return nil, err
 		}
 	}
-	stroke, err := paint.Stroke(ctx, p, paint.StrokeStyle{Width: width, Cap: cap}, paint.Identity, 200004)
-	if err == paint.ErrLimit {
-		p := paint.NewPath(2)
-		_ = p.MoveTo(x1, y1)
-		_ = p.LineTo(x2, y2)
-		stroke, err = paint.Stroke(ctx, p, paint.StrokeStyle{Width: width}, paint.Identity, 200004)
+	marks, err := paint.Stroke(ctx, p, paint.StrokeStyle{Width: width, Cap: cap}, paint.Identity, maxMarkPoints)
+	if err == paint.ErrLimit && n > 1 {
+		return sideMarks(ctx, "solid", side, r, width)
 	}
-	if err != nil {
-		return err
-	}
-	return s.Fill(ctx, stroke, c, paint.NonZero, paint.Identity)
+	return marks, err
 }

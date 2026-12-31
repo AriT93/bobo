@@ -81,3 +81,53 @@ func TestDisplayRadiusVerticalPhysicalCorner(t *testing.T) {
 	}
 	t.Fatal("missing border")
 }
+
+func displayItems(t *testing.T, html string, kind DisplayKind) (out []DisplayItem) {
+	t.Helper()
+	v, _ := view(t, html, Options{Width: 200, Height: 100})
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range list {
+		if item.Kind == kind {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func TestDisplaySquareOutlineStaysSquare(t *testing.T) {
+	got := displayItems(t, `<style>div{width:20px;height:10px;outline:2px solid red;outline-offset:3px}</style><div></div>`, DisplayBorder)
+	if len(got) != 1 || got[0].Radii != ([4][2]float64{}) {
+		t.Fatalf("outline: %+v", got)
+	}
+}
+
+// Only the real start and end of a split inline box are rounded.
+func TestDisplaySplitInlineRadius(t *testing.T) {
+	got := displayItems(t, `<style>span{border:1px solid red;border-radius:4px}</style><span>a<br>b<br>c</span>`, DisplayBorder)
+	if len(got) != 3 {
+		t.Fatalf("%d borders, want 3", len(got))
+	}
+	r := [2]float64{4, 4}
+	for i, want := range [3][4][2]float64{{topLeft: r, bottomLeft: r}, {}, {topRight: r, bottomRight: r}} {
+		if got[i].Radii != want {
+			t.Errorf("part %d: %v, want %v", i, got[i].Radii, want)
+		}
+	}
+}
+
+// Square clips become one; a rounded one stays apart, and a clip that two
+// boxes share is not repeated.
+func TestDisplayNestedClips(t *testing.T) {
+	const style = `<style>html,body{margin:0}div{overflow:hidden}#a{width:50px}#b{width:80px}#r{width:40px;height:20px;border-radius:5px}#s{width:30px}</style>`
+	got := displayItems(t, style+`<div id=a><div id=b>x</div></div>`, DisplayPushClip)
+	if len(got) != 1 || got[0].Rect.W != 50 {
+		t.Errorf("square: %+v", got)
+	}
+	got = displayItems(t, style+`<div id=a><div id=r>x<div id=s>y</div></div></div>`, DisplayPushClip)
+	if len(got) != 3 || got[0].Radii != ([4][2]float64{}) || got[1].Radii[0] != ([2]float64{5, 5}) || got[2].Rect.W != 30 {
+		t.Errorf("rounded: %+v", got)
+	}
+}

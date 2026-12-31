@@ -7,7 +7,7 @@ import (
 	"github.com/AriT93/bobo/engine/css/property"
 )
 
-func (p *painter) imageItem(b *box, border Rect, add func(DisplayItem)) {
+func (p *painter) imageItem(b *box, border Rect, radii [4][2]float64, add func(DisplayItem)) {
 	if p.l.v.opts.Image == nil || b.el == nil {
 		return
 	}
@@ -63,12 +63,12 @@ func (p *painter) imageItem(b *box, border Rect, add func(DisplayItem)) {
 	if rendering == "pixelated" || rendering == "crisp-edges" {
 		nearest = true
 	}
-	add(DisplayItem{Kind: DisplayImage, Picture: pic, Source: source, Dest: b.port.m.rect(dest), RepeatBox: b.port.m.rect(content), Nearest: nearest, Radii: insetRadii(resolvedRadii(b.s, b.port.m.rect(border)), [4]float64{b.border[top] + b.padding[top], b.border[right] + b.padding[right], b.border[bottom] + b.padding[bottom], b.border[left] + b.padding[left]})})
+	add(DisplayItem{Kind: DisplayImage, Picture: pic, Source: source, Dest: b.port.m.rect(dest), RepeatBox: b.port.m.rect(content), Nearest: nearest, Radii: insetRadii(radii, [4]float64{b.border[top] + b.padding[top], b.border[right] + b.padding[right], b.border[bottom] + b.padding[bottom], b.border[left] + b.padding[left]})})
 }
 
 // backgroundItems adds the background images of b. With canvas, the root box,
 // they cover the canvas and are positioned by the root's edges.
-func (p *painter) backgroundItems(b *box, border Rect, add func(DisplayItem), canvas *box) {
+func (p *painter) backgroundItems(b *box, border Rect, radii [4][2]float64, add func(DisplayItem), canvas *box) {
 	if p.l.v.opts.Image == nil || b.el == nil {
 		return
 	}
@@ -161,10 +161,7 @@ func (p *painter) backgroundItems(b *box, border Rect, add func(DisplayItem), ca
 		if w <= 0 || h <= 0 {
 			continue
 		}
-		item := DisplayItem{Kind: DisplayImage, Picture: pic, Source: Rect{W: nw, H: nh}, Dest: b.port.m.rect(Rect{x, y, w, h}), RepeatBox: b.port.m.rect(clipBox), TileStep: b.port.m.rect(Rect{W: stepX, H: stepY}), Radii: insetRadii(resolvedRadii(b.s, b.port.m.rect(border)), cuts)}
-		if canvas != nil {
-			item.Radii = [4][2]float64{}
-		}
+		item := DisplayItem{Kind: DisplayImage, Picture: pic, Source: Rect{W: nw, H: nh}, Dest: b.port.m.rect(Rect{x, y, w, h}), RepeatBox: b.port.m.rect(clipBox), TileStep: b.port.m.rect(Rect{W: stepX, H: stepY}), Radii: insetRadii(radii, cuts)}
 		add(item)
 	}
 }

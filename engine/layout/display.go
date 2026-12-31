@@ -117,7 +117,8 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 		if canvas.A != 0 {
 			out = append(out, DisplayItem{Kind: DisplayBackground, Rect: Rect{W: v.opts.Width, H: v.opts.Height}, Color: canvas})
 		}
-		var active clip
+		var active []clipShape
+		var current clip
 		add := func(item DisplayItem) {
 			p.l.step(1)
 			if len(out) >= maxDisplayItems {
@@ -132,25 +133,24 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 				rootArea.H = v.opts.Height
 			}
 		}
-		p.backgroundItems(source, rootArea, add, root)
+		p.backgroundItems(source, rootArea, [4][2]float64{}, add, root)
 		for _, b := range boxes {
 			if b.port == nil || b.s.hidden {
 				continue
 			}
-			want := b.port.clip
-			if active != want {
-				for c := &active; c != nil && c.on; c = c.parent {
+			if b.port.clip != current {
+				current = b.port.clip
+				want := clipShapes(current)
+				p.l.step(len(want))
+				same := 0
+				for same < len(active) && same < len(want) && active[same] == want[same] {
+					same++
+				}
+				for range active[same:] {
 					add(DisplayItem{Kind: DisplayPopClip})
 				}
-				var chain []*clip
-				for c := &want; c != nil && c.on; c = c.parent {
-					chain = append(chain, c)
-				}
-				for i := len(chain) - 1; i >= 0; i-- {
-					c := chain[i]
-					radii := resolvedRadii(c.owner.s, c.box)
-					radii = insetRadii(radii, [4]float64(c.owner.border))
-					add(DisplayItem{Kind: DisplayPushClip, Rect: c.area, Radii: radii})
+				for _, c := range want[same:] {
+					add(DisplayItem{Kind: DisplayPushClip, Rect: c.r, Radii: c.radii})
 				}
 				active = want
 			}
@@ -163,15 +163,24 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 				continue
 			}
 			for i, r := range b.rects(nil) {
+				radii := resolvedRadii(b.s, b.port.m.rect(r))
+				if b.kind == kInline { // box-decoration-break: slice
+					if b.noStart || i > 0 {
+						radii[topLeft], radii[bottomLeft] = [2]float64{}, [2]float64{}
+					}
+					if b.noEnd || i < len(b.frags)-1 {
+						radii[topRight], radii[bottomRight] = [2]float64{}, [2]float64{}
+					}
+				}
 				if bg.A != 0 && r.W > 0 && r.H > 0 {
 					box, cuts := backgroundColorBox(b, r)
-					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(box), Color: bg, Radii: insetRadii(resolvedRadii(b.s, b.port.m.rect(r)), cuts)})
+					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(box), Color: bg, Radii: insetRadii(radii, cuts)})
 				}
 				if b != source {
-					p.backgroundItems(b, r, add, nil)
+					p.backgroundItems(b, r, radii, add, nil)
 				}
 				if b.kind != kBreak {
-					item := DisplayItem{Kind: DisplayBorder, Rect: b.port.m.rect(r), Radii: resolvedRadii(b.s, b.port.m.rect(r))}
+					item := DisplayItem{Kind: DisplayBorder, Rect: b.port.m.rect(r), Radii: radii}
 					for side, width := range b.border {
 						style := paintValue(b.s, "border-"+sideNames[side]+"-style").Keyword()
 						if width <= 0 || style == "none" || style == "hidden" {
@@ -188,11 +197,11 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 						add(item)
 					}
 				}
-				p.imageItem(b, r, add)
-				p.outlineItem(b, r, add)
+				p.imageItem(b, r, radii, add)
+				p.outlineItem(b, r, radii, add)
 			}
 		}
-		for c := &active; c != nil && c.on; c = c.parent {
+		for range active {
 			add(DisplayItem{Kind: DisplayPopClip})
 		}
 	})
@@ -202,7 +211,7 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 	return out, nil
 }
 
-func (p *painter) outlineItem(b *box, border Rect, add func(DisplayItem)) {
+func (p *painter) outlineItem(b *box, border Rect, radii [4][2]float64, add func(DisplayItem)) {
 	if b.kind == kBreak {
 		return
 	}
@@ -217,7 +226,6 @@ func (p *painter) outlineItem(b *box, border Rect, add func(DisplayItem)) {
 	offset := lengthOf(paintValue(b.s, "outline-offset")).or(0, 0)
 	extend := width + offset
 	r := b.port.m.rect(border)
-	radii := resolvedRadii(b.s, r)
 	r.X -= extend
 	r.Y -= extend
 	r.W += 2 * extend
@@ -233,8 +241,10 @@ func (p *painter) outlineItem(b *box, border Rect, add func(DisplayItem)) {
 		style = "solid"
 	}
 	for i := range radii {
-		radii[i][0] = max(0, radii[i][0]+extend)
-		radii[i][1] = max(0, radii[i][1]+extend)
+		if radii[i][0] > 0 && radii[i][1] > 0 { // a square corner stays square
+			radii[i][0] = max(0, radii[i][0]+extend)
+			radii[i][1] = max(0, radii[i][1]+extend)
+		}
 	}
 	item := DisplayItem{Kind: DisplayBorder, Rect: r, Radii: radii}
 	for i := range item.BorderWidths {

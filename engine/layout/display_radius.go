@@ -1,22 +1,55 @@
 package layout
 
-import "math"
+import (
+	"math"
+	"slices"
+)
+
+const (
+	topLeft = iota
+	topRight
+	bottomRight
+	bottomLeft
+)
+
+var radiusNames = [4]string{"border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius"}
+
+// clipShape is one clip command.
+type clipShape struct {
+	r     Rect
+	radii [4][2]float64
+}
+
+// clipShapes returns the parts of a clip from the outside in. Square ones
+// next to each other become one.
+func clipShapes(c clip) (out []clipShape) {
+	var chain []clip
+	for ; c.on; c = *c.parent {
+		chain = append(chain, c)
+	}
+	for _, c := range slices.Backward(chain) {
+		s := clipShape{r: c.area}
+		if r := c.owner.rects(nil); len(r) > 0 {
+			s.radii = insetRadii(resolvedRadii(c.owner.s, c.owner.port.m.rect(r[0])), c.owner.border)
+		}
+		if n := len(out); n > 0 && s.radii == ([4][2]float64{}) && out[n-1].radii == s.radii {
+			out[n-1].r = out[n-1].r.Intersect(s.r)
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
 
 // resolvedRadii applies CSS Backgrounds 3 §5.5 to the physical border box.
 func resolvedRadii(s *sty, r Rect) (out [4][2]float64) {
-	names := [4]string{"top-left", "top-right", "bottom-right", "bottom-left"}
-	for i, name := range names {
-		v := paintValue(s, "border-"+name+"-radius")
+	for i, name := range radiusNames {
+		v := paintValue(s, name)
 		if len(v) == 0 {
 			continue
 		}
 		x, _ := lengthOf(v[:1]).resolve(r.W)
-		y := x
-		if len(v) > 1 {
-			y, _ = lengthOf(v[1:2]).resolve(r.H)
-		} else {
-			y, _ = lengthOf(v[:1]).resolve(r.H)
-		}
+		y, _ := lengthOf(v[len(v)-1:]).resolve(r.H)
 		if math.IsNaN(x) || math.IsInf(x, 0) || math.IsNaN(y) || math.IsInf(y, 0) {
 			continue
 		}
