@@ -14,6 +14,7 @@ import (
 type block struct {
 	decls  []sheet.Declaration
 	origin Origin
+	base   string // of the sheet, for URLs
 	// depth is the number of shadow trees around the sheet.
 	depth     int
 	inline    bool
@@ -163,7 +164,7 @@ func blocks(list []match) []*block {
 	out := make([]*block, 0, len(list)+2)
 	for _, x := range list {
 		out = append(out, &block{
-			decls: x.n.decls, origin: x.n.origin, depth: x.depth, layer: x.n.layer.rank,
+			decls: x.n.decls, origin: x.n.origin, base: x.n.base, depth: x.depth, layer: x.n.layer.rank,
 			spec: x.n.sel.Specificity(), proximity: x.proximity, order: x.n.order,
 		})
 	}

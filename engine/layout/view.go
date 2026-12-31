@@ -113,6 +113,8 @@ type Sheet struct {
 	*sheet.Sheet
 	Host  *dom.Node
 	Media string
+	// Base is the URL of a sheet with URLs relative to itself.
+	Base string
 }
 
 // RuleAdded tells that r was put at the end of s. This is cheaper than
@@ -237,8 +239,14 @@ func (v *View) sync() error {
 	if v.engine == nil || quirks != v.quirks {
 		v.quirks = quirks
 		o := style.Options{Environment: v.Environment(), Quirks: quirks}
-		if base := v.opts.URL; base != "" {
-			o.BaseURL = func(ref string) string { return resolveURL(base, ref) }
+		o.ResolveURL = func(base, ref string) string {
+			if base == "" {
+				base = v.opts.URL
+			}
+			if base == "" {
+				return ref
+			}
+			return resolveURL(base, ref)
 		}
 		v.engine = style.New(o)
 		v.sheets = nil
@@ -255,9 +263,9 @@ func (v *View) sync() error {
 		v.added = nil
 		for _, r := range refs {
 			if r.Host != nil {
-				v.engine.AddSheet(r.Sheet, style.Author, r.Host, r.Media)
+				v.engine.AddSheet(r.Sheet, style.Author, r.Host, r.Media, r.Base)
 			} else {
-				v.engine.AddSheet(r.Sheet, style.Author, nil, r.Media)
+				v.engine.AddSheet(r.Sheet, style.Author, nil, r.Media, r.Base)
 			}
 		}
 		v.sheets, v.sheetsDirty, v.dirty = refs, false, true
@@ -371,7 +379,7 @@ func (v *View) collect() []Sheet {
 			v.parsed[key] = s
 		}
 		media, _ := n.GetAttribute("media")
-		out = append(out, Sheet{s, host, media})
+		out = append(out, Sheet{Sheet: s, Host: host, Media: media, Base: at})
 	}
 	return out
 }

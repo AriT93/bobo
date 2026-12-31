@@ -107,6 +107,7 @@ func (w *Window) requestCSSImage(url string) {
 		l.end = w.delayLoad()
 	}
 	a := w.page.all
+	w.images.painting++
 	a.cssImageQueue = append(a.cssImageQueue, l)
 	a.startImages()
 }
@@ -118,6 +119,7 @@ func (a *agent) startCSSImages() {
 		a.cssImageQueue = a.cssImageQueue[1:]
 		w := l.w
 		if w.gone || w.doc.n != l.doc {
+			w.images.painting--
 			if l.end != nil {
 				l.end()
 			}
@@ -133,6 +135,7 @@ func (a *agent) startCSSImages() {
 			valid := err == nil && res != nil && res.Status != 0 && imageHeaderDimensions(b, res.ContentType).valid
 			w.loop.Post(js.SourceNetwork, func() error {
 				a.activeImages--
+				w.images.painting--
 				a.startImages()
 				if l.end != nil {
 					defer l.end()
@@ -144,7 +147,7 @@ func (a *agent) startCSSImages() {
 					if _, ok := w.paintBytes[l.req.URL]; !ok {
 						w.paintBytes[l.req.URL] = paintEncoded{data: b, mime: res.ContentType}
 						w.paintBytesUsed += int64(len(b))
-						w.imageChanged()
+						w.loop.RequestRender() // the layout stays
 					}
 				}
 				return nil
@@ -153,9 +156,11 @@ func (a *agent) startCSSImages() {
 	}
 }
 
-// paintImage uses only bytes captured by the page's ordinary image requests.
+// paintImage returns the picture for a url() of a style, or with an empty url
+// that of the img element el. Only the former is requested here.
 func (w *Window) paintImage(url string, el *dom.Node) (layout.Picture, bool) {
-	if url == "" && el != nil {
+	style := url != ""
+	if !style && el != nil {
 		n, ok := el.Wrapper.(*node)
 		if !ok || n.image == nil || !n.image.done || n.image.broken {
 			return nil, false
@@ -165,7 +170,7 @@ func (w *Window) paintImage(url string, el *dom.Node) (layout.Picture, bool) {
 	if url == "" {
 		return nil, false
 	}
-	if el != nil && w.doc != nil {
+	if style && el != nil {
 		if u, err := w.resolve(el.Document(), url); err == nil {
 			url = u.Href()
 		} else {
@@ -177,7 +182,7 @@ func (w *Window) paintImage(url string, el *dom.Node) (layout.Picture, bool) {
 	}
 	encoded, ok := w.paintBytes[url]
 	if !ok {
-		if el != nil {
+		if style {
 			w.requestCSSImage(url)
 		}
 		return nil, false
@@ -189,6 +194,10 @@ func (w *Window) paintImage(url string, el *dom.Node) (layout.Picture, bool) {
 	w.paintCache[url] = p
 	return p, ok
 }
+
+// PaintPending reports whether pictures that DisplayList asked for are still
+// on their way.
+func (p *Page) PaintPending() bool { return p.w.images.painting > 0 }
 
 // DisplayList asks the configured rendered layout for paint commands. Decoded
 // pictures are cached on this page and released with its window.

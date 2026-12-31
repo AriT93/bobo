@@ -43,7 +43,7 @@ func (l *loader) load(s *Sheet, base string, chain []string) {
 			continue
 		}
 		l.bytes += len(text)
-		im.Sheet = Parse(text, l.o)
+		im.Sheet, im.Base = Parse(text, l.o), url
 		l.load(im.Sheet, url, append(chain[:len(chain):len(chain)], url))
 	}
 }

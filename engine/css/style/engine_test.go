@@ -18,7 +18,7 @@ func page(src string, o Options) (*csstest.Node, *Engine) {
 			x := c.(*csstest.Node)
 			if x.Name == "style" {
 				host := x.ShadowHost()
-				e.AddSheet(sheet.Parse(x.Text, sheet.Options{Quirks: o.Quirks}), Author, host, "")
+				e.AddSheet(sheet.Parse(x.Text, sheet.Options{Quirks: o.Quirks}), Author, host, "", "")
 				continue
 			}
 			if s := x.Shadow(); s != nil {

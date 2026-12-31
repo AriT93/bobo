@@ -33,8 +33,9 @@ type Options struct {
 	// Quirks selects quirks mode for matching, parsing of style attributes,
 	// presentational hints and the user agent sheet.
 	Quirks bool
-	// BaseURL resolves URLs in computed values. It may be nil.
-	BaseURL func(string) string
+	// ResolveURL resolves a URL of a computed value. base is that of the sheet
+	// with the declaration, or "" for the document's. It may be nil.
+	ResolveURL func(base, ref string) string
 	// Container evaluates an @container rule for an element. Without it no
 	// container query matches.
 	Container func(el selector.Element, rule *sheet.Container) bool
@@ -51,7 +52,8 @@ type source struct {
 	// the document.
 	host  selector.Element
 	media sheet.MediaList
-	size  int // of its rules in the index
+	base  string // for URLs, or "" for the document's
+	size  int    // of its rules in the index
 }
 
 // Engine computes styles.
@@ -105,13 +107,14 @@ func (e *Engine) unshare() { e.shared, e.nshared = map[uint64][]*shared{}, 0 }
 
 // AddSheet appends a sheet in document order. host is the shadow host when
 // the sheet belongs to a shadow tree. media is the media attribute of the
-// element that brought the sheet in, or "". Load imports before adding.
-func (e *Engine) AddSheet(s *sheet.Sheet, origin Origin, host selector.Element, media string) {
+// element that brought the sheet in, or "". base is the sheet's URL when its
+// URLs are relative to that. Load imports before adding.
+func (e *Engine) AddSheet(s *sheet.Sheet, origin Origin, host selector.Element, media, base string) {
 	var m sheet.MediaList
 	if media != "" {
 		m = sheet.ParseMediaText(media)
 	}
-	e.sources = append(e.sources, source{s, origin, host, m, 0})
+	e.sources = append(e.sources, source{sheet: s, origin: origin, host: host, media: m, base: base})
 	e.index = nil
 	e.unshare()
 	e.Invalidate()

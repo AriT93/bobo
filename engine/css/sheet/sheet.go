@@ -100,6 +100,7 @@ type Import struct {
 	Condition string
 	Media     MediaList
 	Sheet     *Sheet
+	Base      string // the address of Sheet, for its URLs
 }
 
 func (*Style) isRule()     {}

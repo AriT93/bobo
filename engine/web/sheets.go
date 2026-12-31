@@ -405,6 +405,7 @@ func (l *sheetLoad) fetchImport(s *styleSheet, im *sheet.Import, chain []string)
 			return
 		}
 		c.s = sheet.Parse(c.text, c.options())
+		im.Base = c.base
 		if im.Sheet = c.s; s.imports == nil {
 			s.imports = map[*sheet.Import]*styleSheet{}
 		}
@@ -488,7 +489,11 @@ func (w *Window) styleSheets() []layout.Sheet {
 	s.stale, s.list, s.trees = false, nil, map[*dom.Node][]*styleSheet{}
 	add := func(host *dom.Node, x *styleSheet) {
 		if !x.disabled {
-			s.list = append(s.list, layout.Sheet{Sheet: x.s, Host: host, Media: x.media.String()})
+			base := x.base
+			if x.owner != nil && x.href == "" {
+				base = "" // the document's, which may still change
+			}
+			s.list = append(s.list, layout.Sheet{Sheet: x.s, Host: host, Media: x.media.String(), Base: base})
 		}
 	}
 	w.eachSheet(func(root *dom.Node, x *styleSheet) {

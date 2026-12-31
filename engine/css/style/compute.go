@@ -287,9 +287,10 @@ func (p *pass) longhand(id property.ID) {
 	prop := property.ByID(id)
 	list := p.candidates(id)
 	var v property.Value
+	base := ""
 	for len(list) > 0 {
 		c := list[0]
-		v = c.value
+		v, base = c.value, c.block.base
 		if c.decl.Pending != nil {
 			v = p.resolvePending(c.decl, id)
 		}
@@ -324,7 +325,7 @@ func (p *pass) longhand(id property.ID) {
 			v = prop.Initial()
 		}
 	}
-	p.set(id, p.value(prop, v))
+	p.set(id, p.value(prop, v, base))
 	if id == fontSizeID {
 		if x, ok := p.out.Value(id).Pixels(); ok {
 			p.out.lengths.FontSize = x
@@ -415,8 +416,8 @@ var signed = []string{"margin", "inset", "top", "right", "bottom", "left", "text
 	"perspective-origin", "animation-delay", "transition-delay", "box-shadow", "text-shadow",
 	"text-decoration-thickness", "counter-", "grid-row", "grid-column"}
 
-// value turns a specified value into the computed one.
-func (p *pass) value(prop *property.Property, v property.Value) property.Value {
+// value turns a specified value into the computed one. base is that of URLs.
+func (p *pass) value(prop *property.Property, v property.Value, base string) property.Value {
 	id := prop.ID
 	lengths := p.out.lengths
 	percent := math.NaN()
@@ -485,7 +486,7 @@ func (p *pass) value(prop *property.Property, v property.Value) property.Value {
 	}
 	lengths.Vertical = strings.HasPrefix(p.out.Value(writingModeID).Keyword(), "vertical")
 	dark := p.e.env.Dark && id != schemeID && hasWord(p.out.Value(p.schemeFirst(id)), "dark")
-	c := converter{lengths: &lengths, percent: percent, dark: dark, base: p.e.opts.BaseURL,
+	c := converter{lengths: &lengths, percent: percent, dark: dark, base: base, resolve: p.e.opts.ResolveURL,
 		positive: !slices.ContainsFunc(signed, func(s string) bool { return strings.HasPrefix(prop.Name, s) })}
 	if hasFunction(v, "color-mix") {
 		// In color itself currentcolor is the parent's color.
@@ -564,7 +565,8 @@ type converter struct {
 	percent  float64 // pixels per percent, or NaN to keep percentages
 	dark     bool
 	positive bool
-	base     func(string) string
+	base     string
+	resolve  func(base, ref string) string
 	// current stands for currentcolor inside color-mix().
 	current *property.Color
 }
@@ -615,8 +617,8 @@ func (c *converter) convert(v property.Value) property.Value {
 		case property.ColorValue:
 			it.Color = it.Color.Resolve(c.dark)
 		case property.URL:
-			if c.base != nil && it.Str != "" && !strings.HasPrefix(it.Str, "#") {
-				it.Str = c.base(it.Str)
+			if c.resolve != nil && it.Str != "" && !strings.HasPrefix(it.Str, "#") {
+				it.Str = c.resolve(c.base, it.Str)
 			}
 		case property.Function:
 			if it.Str == "color-mix" {

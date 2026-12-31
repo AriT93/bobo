@@ -156,3 +156,52 @@ func TestCSSBackgroundImagesRequestedOnlyForPaintedBoxes(t *testing.T) {
 		}
 	}
 }
+
+func TestCSSImageAddresses(t *testing.T) {
+	h := &host{files: map[string]string{
+		imageBase + "css/a.css":      `@import "deep/b.css"; #a{background-image:url(a.png)} #i{--p:url(v.png)} #v{background-image:url(v.png)}`,
+		imageBase + "css/deep/b.css": `#b{background-image:url("../b.png")}`,
+	}}
+	want := map[string]bool{}
+	for _, name := range []string{"css/a.png", "css/b.png", "css/v.png", "c.png", "d.png"} {
+		h.files[imageBase+name] = imageFile(t)
+		want[imageBase+name] = true
+	}
+	o := laidOut
+	o.heavy, o.paintImages, o.url = true, true, imageBase+"page.html"
+	p := open(t, h, `<link rel=stylesheet href="css/a.css"><style>div{height:5px}#c{background-image:url(c.png)}</style>
+<div id=a></div><div id=b></div><div id=c></div><div id=v></div><div style="background-image:url(d.png)"></div><img src="broken.png">`, o).settle()
+	draw := func() (pending bool) {
+		done := make(chan error, 1)
+		p.Loop.Post(js.SourceUser, func() error {
+			_, err := p.DisplayList()
+			pending = p.PaintPending()
+			done <- err
+			return nil
+		})
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		return pending
+	}
+	if !draw() {
+		t.Error("no pictures on their way")
+	}
+	p.settle()
+	if draw() {
+		t.Error("pictures still on their way")
+	}
+	p.settle()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	broken := 0
+	for _, r := range h.asks {
+		if r.URL == imageBase+"broken.png" {
+			broken++
+		}
+		delete(want, r.URL)
+	}
+	if len(want) != 0 || broken != 1 {
+		t.Errorf("not requested: %v; the img was requested %d times", want, broken)
+	}
+}

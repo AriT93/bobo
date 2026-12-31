@@ -22,8 +22,8 @@ func TestInvalidateAndSheets(t *testing.T) {
 	if got := e.Style(a).Get("width"); got != "1px" {
 		t.Errorf("after invalidate: %s", got)
 	}
-	e.AddSheet(sheet.Parse(`p { color: red }`, sheet.Options{}), Author, nil, "print")
-	e.AddSheet(sheet.Parse(`p { top: 1px !important }`, sheet.Options{}), User, nil, "")
+	e.AddSheet(sheet.Parse(`p { color: red }`, sheet.Options{}), Author, nil, "print", "")
+	e.AddSheet(sheet.Parse(`p { top: 1px !important }`, sheet.Options{}), User, nil, "", "")
 	if c := e.Style(a); c.Get("color") != "rgb(0, 0, 0)" || c.Get("top") != "1px" {
 		t.Errorf("color %s top %s", c.Get("color"), c.Get("top"))
 	}
@@ -47,7 +47,7 @@ func TestImportsAndContainers(t *testing.T) {
 	})
 	for _, container := range []bool{false, true} {
 		e := New(Options{Container: func(selector.Element, *sheet.Container) bool { return container }})
-		e.AddSheet(s, Author, nil, "")
+		e.AddSheet(s, Author, nil, "", "")
 		doc := csstest.Parse(`<p id=a>`)
 		c := e.Style(doc.Find("a"))
 		want := map[bool]string{false: "auto", true: "3px"}[container]
@@ -70,7 +70,7 @@ func FuzzStyle(f *testing.F) {
 		a.SetAttr("style", inline)
 		for _, quirks := range []bool{false, true} {
 			e := New(Options{Quirks: quirks})
-			e.AddSheet(sheet.Parse(css, sheet.Options{Quirks: quirks}), Author, nil, "")
+			e.AddSheet(sheet.Parse(css, sheet.Options{Quirks: quirks}), Author, nil, "", "")
 			for _, c := range []*Computed{e.Style(a), e.Style(doc.Find("b")), e.PseudoStyle(a, "::before")} {
 				for _, name := range []string{"width", "color", "font", "margin", "background", "content", "--a", "grid", "border", "animation"} {
 					c.Get(name)
@@ -113,7 +113,7 @@ func BenchmarkStyleDocument(b *testing.B) {
 	}
 	doc := csstest.Parse(html.String())
 	e := New(Options{})
-	e.AddSheet(s, Author, nil, "")
+	e.AddSheet(s, Author, nil, "", "")
 	var all []selector.Element
 	var walk func(n selector.Container)
 	walk = func(n selector.Container) {

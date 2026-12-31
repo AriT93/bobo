@@ -227,7 +227,7 @@ func pagePixels(root *os.Root, dir, name string) ([]byte, error) {
 			if e == nil {
 				feature = unsupportedFeature(doc, v)
 			}
-			captured = true
+			captured = e != nil || !p.PaintPending() // background pictures may still come
 			result <- e
 			return nil
 		})

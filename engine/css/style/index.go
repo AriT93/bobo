@@ -59,6 +59,7 @@ type entry struct {
 	sel        *selector.Complex
 	decls      []sheet.Declaration
 	origin     Origin
+	base       string // of the sheet, for URLs
 	host       selector.Element
 	layer      *layer
 	scope      *scope
@@ -201,6 +202,7 @@ func (x *index) add(e *Engine, i int, rules []sheet.Rule) {
 					continue
 				}
 				n := at
+				n.base = r.Base
 				if r.Layer != nil {
 					n.layer = at.layer.child(r.Layer)
 				}
@@ -217,7 +219,7 @@ func (x *index) add(e *Engine, i int, rules []sheet.Rule) {
 			}
 		}
 	}
-	walk(rules, entry{origin: src.origin, host: src.host, layer: root}, 0)
+	walk(rules, entry{origin: src.origin, base: src.base, host: src.host, layer: root}, 0)
 }
 
 func (b *bucket) add(n *entry) {
