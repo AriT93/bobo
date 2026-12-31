@@ -3,6 +3,10 @@
 `-reftests` runs match and mismatch links from the pinned CSS layout paths in
 an 800 by 600 viewport. Use `-path` to narrow it; `-reftest-out DIR` writes
 failure PNGs (up to 50). The run is separate from the short conformance check.
+It waits for load, pending work, `TestRendered` and `reftest-wait`, then two
+animation frames before painting. Blank, unsupported and skipped pages are
+counted separately from pass and fail. Reference pixels use a four-entry cache
+per worker; test pages are painted once.
 
 The conformance command uses the pinned checkouts in ../pins.go. See
 [the scoreboard](../../../docs/conformance.md) for flags and results.
