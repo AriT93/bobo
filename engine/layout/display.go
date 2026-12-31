@@ -35,23 +35,26 @@ type DisplayGlyph struct {
 	Missing  bool
 }
 
-// DisplayItem uses viewport coordinates and straight-alpha sRGB. A border is
-// one filled side rectangle. Clip commands delimit the items they affect.
+// DisplayItem uses viewport coordinates and straight-alpha sRGB.
 type DisplayItem struct {
-	Kind      DisplayKind
-	Rect      Rect
-	Color     color.NRGBA
-	FontSize  float64
-	Baseline  float64
-	Vertical  bool // Baseline is an x coordinate
-	Ahem      bool // text glyph commands use Ahem's fixed geometric shapes
-	Glyphs    []DisplayGlyph
-	Picture   Picture
-	Source    Rect
-	Dest      Rect
-	TileStep  Rect
-	RepeatBox Rect
-	Nearest   bool
+	Kind         DisplayKind
+	Rect         Rect
+	Color        color.NRGBA
+	FontSize     float64
+	Baseline     float64
+	Vertical     bool // Baseline is an x coordinate
+	Ahem         bool // text glyph commands use Ahem's fixed geometric shapes
+	Glyphs       []DisplayGlyph
+	Picture      Picture
+	Source       Rect
+	Dest         Rect
+	TileStep     Rect
+	RepeatBox    Rect
+	Nearest      bool
+	Radii        [4][2]float64 // top-left, top-right, bottom-right, bottom-left
+	BorderWidths [4]float64    // top, right, bottom, left
+	BorderStyles [4]string
+	BorderColors [4]color.NRGBA
 }
 
 type textRun struct {
@@ -136,11 +139,18 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 			}
 			want := b.port.clip
 			if active != want {
-				if active.on {
+				for c := &active; c != nil && c.on; c = c.parent {
 					add(DisplayItem{Kind: DisplayPopClip})
 				}
-				if want.on {
-					add(DisplayItem{Kind: DisplayPushClip, Rect: want.r})
+				var chain []*clip
+				for c := &want; c != nil && c.on; c = c.parent {
+					chain = append(chain, c)
+				}
+				for i := len(chain) - 1; i >= 0; i-- {
+					c := chain[i]
+					radii := resolvedRadii(c.owner.s, c.box)
+					radii = insetRadii(radii, [4]float64(c.owner.border))
+					add(DisplayItem{Kind: DisplayPushClip, Rect: c.area, Radii: radii})
 				}
 				active = want
 			}
@@ -154,12 +164,14 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 			}
 			for i, r := range b.rects(nil) {
 				if bg.A != 0 && r.W > 0 && r.H > 0 {
-					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(backgroundColorBox(b, r)), Color: bg})
+					box, cuts := backgroundColorBox(b, r)
+					add(DisplayItem{Kind: DisplayBackground, Rect: b.port.m.rect(box), Color: bg, Radii: insetRadii(resolvedRadii(b.s, b.port.m.rect(r)), cuts)})
 				}
 				if b != source {
 					p.backgroundItems(b, r, add, nil)
 				}
 				if b.kind != kBreak {
+					item := DisplayItem{Kind: DisplayBorder, Rect: b.port.m.rect(r), Radii: resolvedRadii(b.s, b.port.m.rect(r))}
 					for side, width := range b.border {
 						style := paintValue(b.s, "border-"+sideNames[side]+"-style").Keyword()
 						if width <= 0 || style == "none" || style == "hidden" {
@@ -168,29 +180,18 @@ func (v *View) DisplayList() (out []DisplayItem, err error) {
 						if b.kind == kInline && (side == left && (b.noStart || i > 0) || side == right && (b.noEnd || i < len(b.frags)-1)) {
 							continue // box-decoration-break: slice
 						}
-						br := r
-						switch side {
-						case top:
-							br.H = min(width, r.H)
-						case bottom:
-							br.Y += max(r.H-width, 0)
-							br.H = min(width, r.H)
-						case left:
-							br.W = min(width, r.W)
-						case right:
-							br.X += max(r.W-width, 0)
-							br.W = min(width, r.W)
-						}
-						c := displayColor(b.s, "border-"+sideNames[side]+"-color")
-						if c.A != 0 && br.W > 0 && br.H > 0 {
-							add(DisplayItem{Kind: DisplayBorder, Rect: b.port.m.rect(br), Color: c})
-						}
+						item.BorderWidths[side] = width
+						item.BorderStyles[side] = style
+						item.BorderColors[side] = displayColor(b.s, "border-"+sideNames[side]+"-color")
+					}
+					if item.BorderWidths != ([4]float64{}) {
+						add(item)
 					}
 				}
 				p.imageItem(b, r, add)
 			}
 		}
-		if active.on {
+		for c := &active; c != nil && c.on; c = c.parent {
 			add(DisplayItem{Kind: DisplayPopClip})
 		}
 	})

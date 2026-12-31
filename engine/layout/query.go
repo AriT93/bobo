@@ -250,7 +250,7 @@ func (v *View) Intersection(el, root *dom.Node, grow func(Rect) Rect) (c Crossin
 		b := boxes[0].containing()
 		for ; b != nil && b != at; b = b.containing() {
 			if b.clipsContent() {
-				clips = clips.with(b.port.m.rect(b.paddingBox()))
+				clips = clips.with(b.port.m.rect(b.paddingBox()), b)
 			}
 		}
 		if b == nil {

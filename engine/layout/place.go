@@ -49,15 +49,21 @@ func (m matrix) invert(x, y float64) (float64, float64, bool) {
 
 // clip is what overflow leaves visible, in client coordinates.
 type clip struct {
-	r  Rect
-	on bool
+	r      Rect
+	on     bool
+	parent *clip
+	owner  *box
+	box    Rect
+	area   Rect
 }
 
-func (c clip) with(r Rect) clip {
+func (c clip) with(r Rect, b *box) clip {
+	parent := c
+	area := r
 	if c.on {
 		r = c.r.Intersect(r)
 	}
-	return clip{r, true}
+	return clip{r: r, on: true, parent: &parent, owner: b, box: b.port.m.rect(b.rects(nil)[0]), area: area}
 }
 
 // place is where a box is, and its size.
@@ -216,7 +222,7 @@ func (p *placer) box(b *box, ox, oy float64, at *port, abs, fixed containing, de
 	view := p.port
 	clips := !text && b.clipsContent()
 	if clips {
-		inner = &port{at.m, at.clip.with(at.m.rect(b.paddingBox()))}
+		inner = &port{at.m, at.clip.with(at.m.rect(b.paddingBox()), b)}
 		if b.s.scrolls() && b.el != nil {
 			sx, sy := p.v.ElementScroll(b.el)
 			inner.m = at.m.mul(translate(-sx, -sy))

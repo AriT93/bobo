@@ -218,7 +218,7 @@ func TestDisplayListBordersAndVertical(t *testing.T) {
 		sides      int
 	}{
 		{"split inline", `<style>html{width:30px;font-size:10px;line-height:1}span{border:2px solid red;background:blue}</style><span>word word word</span>`, 0},
-		{"vertical rl", `<style>html,body{writing-mode:vertical-rl;margin:0}div{width:20px;height:30px;border:2px solid red;background:blue}</style><div id=a></div>`, 4},
+		{"vertical rl", `<style>html,body{writing-mode:vertical-rl;margin:0}div{width:20px;height:30px;border:2px solid red;background:blue}</style><div id=a></div>`, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v, _ := view(t, tc.page, Options{Width: 100, Height: 80, Measurer: fixed{}})
@@ -228,7 +228,7 @@ func TestDisplayListBordersAndVertical(t *testing.T) {
 			}
 			var borders, backgrounds int
 			for _, it := range list {
-				if it.Kind == DisplayBorder && it.Color.R == 255 {
+				if it.Kind == DisplayBorder && it.BorderColors[0].R == 255 {
 					borders++
 				}
 				if it.Kind == DisplayBackground && it.Color.B == 255 {
@@ -238,7 +238,7 @@ func TestDisplayListBordersAndVertical(t *testing.T) {
 			if backgrounds == 0 || borders < tc.sides {
 				t.Fatal(fmt.Sprint(list))
 			}
-			if tc.name == "split inline" && (backgrounds < 2 || borders != 2*backgrounds+2) {
+			if tc.name == "split inline" && (backgrounds < 2 || borders != backgrounds) {
 				t.Fatalf("slice: %d backgrounds, %d borders; %v", backgrounds, borders, list)
 			}
 		})
@@ -264,14 +264,14 @@ func TestDisplayListVisibilityContentsAndScroll(t *testing.T) {
 				bg = it
 			}
 		}
-		if it.Kind == DisplayBorder && it.Color.R == 255 {
+		if it.Kind == DisplayBorder && it.BorderColors[0].R == 255 {
 			borders++
 		}
 		if it.Kind == DisplayPushClip {
 			clips++
 		}
 	}
-	if bg == nil || bg.Rect.X != -3 || bg.Rect.Y != -4 || borders != 4 || clips == 0 {
+	if bg == nil || bg.Rect.X != -3 || bg.Rect.Y != -4 || borders != 1 || clips == 0 {
 		t.Fatalf("scroll, border, clip: %v", list)
 	}
 }
