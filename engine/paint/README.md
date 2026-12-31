@@ -77,7 +77,9 @@ Scanlines use 16 vertical sub-rows for paths up to 64 pixels high and 4 for larg
 backgrounds and one styled border command per box with straight-alpha sRGB
 colors. Border commands carry four widths, styles, and colors plus four
 elliptical radii. Background colors and images carry the radii of their clip
-boxes. It contains push/pop shapes for intersecting overflow clips, push/pop
+boxes. Transformed boxes retain local geometry and share one affine map per
+placement port; text glyph outlines are already mapped to viewport coordinates.
+It contains push/pop shapes for intersecting overflow clips, push/pop
 opacity groups for stacking contexts, glyph outlines for placed
 text runs, and solid decoration rectangles. Glyph outlines are built only when
 a display list is requested. The layout package shares CSS stacking order with
@@ -96,7 +98,8 @@ box or inside the padding box; text shadows paint before their text runs.
 The page painter fills solid borders as rounded rings and also handles double,
 groove, ridge, inset, outset, dashed, dotted, and outline styles. Outlines
 paint at the end of their stacking context. It snaps the border box and widths
-to pixels before drawing. Exact transformed shapes are still missing. Missing glyphs
+to pixels after positive axis-aligned scales and translations. Rotations,
+skews, and reflections use unsnapped transformed paths. Missing glyphs
 use an outline of their advance. Scroll offsets and the physical rectangles of
 vertical writing modes are reflected in the list. `Pixels` is a premultiplied
 RGBA buffer.

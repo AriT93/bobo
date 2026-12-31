@@ -16,6 +16,30 @@ func TestBackgroundSizeAutoPreservesRatio(t *testing.T) {
 	}
 }
 
+func TestTransformedDisplayGeometryAndClip(t *testing.T) {
+	v, _ := view(t, `<style>html,body{margin:0}div{width:20px;height:10px;overflow:hidden;transform:rotate(90deg);transform-origin:0 0;background:red;border:2px solid blue}span{background:green}</style><div><span>x</span></div>`, Options{Width: 80, Height: 60})
+	items, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bg, clip *DisplayItem
+	for i := range items {
+		it := &items[i]
+		if it.Kind == DisplayBackground && it.Color.R == 255 {
+			bg = it
+		}
+		if it.Kind == DisplayPushClip && it.Transform != nil {
+			clip = it
+		}
+	}
+	if bg == nil || clip == nil || bg.Transform == nil || bg.Transform != clip.Transform {
+		t.Fatalf("background/clip transform: bg=%+v clip=%+v", bg, clip)
+	}
+	if bg.Rect != (Rect{W: 24, H: 14}) {
+		t.Fatalf("local background = %+v", bg.Rect)
+	}
+}
+
 func TestShadowDisplayOrder(t *testing.T) {
 	v, _ := view(t, `<style>html,body{margin:0}div{width:30px;height:20px;background:red;border:2px solid blue;box-shadow:3px 0 0 green,inset 0 2px 0 yellow}span{font:12px Ahem;text-shadow:2px 0 0 black}</style><div><span>X</span></div>`, Options{Width: 80, Height: 50})
 	items, err := v.DisplayList()

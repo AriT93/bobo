@@ -72,7 +72,7 @@ func (p *painter) textItems(b *box, add func(DisplayItem)) {
 		}
 		family, _, _ := strings.Cut(b.s.font.Family, ",")
 		isAhem := strings.EqualFold(strings.Trim(strings.TrimSpace(family), `"'`), "ahem")
-		item := DisplayItem{Kind: DisplayText, Rect: b.port.m.rect(r), Color: c, FontSize: size, Baseline: baseline, Vertical: run.vertical, Ahem: isAhem}
+		item := DisplayItem{Kind: DisplayText, Rect: b.port.m.rect(r), Color: c, FontSize: size, Baseline: baseline, Vertical: run.vertical, Ahem: isAhem, Transform: b.port.displayMap()}
 		if run.vertical {
 			item.Baseline = b.port.m.a*baseline + b.port.m.c*r.Y + b.port.m.e
 		} else {
@@ -220,7 +220,7 @@ func (p *painter) decorations(b *box, run textRun, r Rect, baseline float64, ove
 				}
 			}
 			if !math.IsNaN(line.X) && !math.IsNaN(line.Y) {
-				add(DisplayItem{Kind: DisplayDecoration, Rect: b.port.m.rect(line), Color: c})
+				add(DisplayItem{Kind: DisplayDecoration, Rect: b.port.displayRect(line), Color: c, Transform: b.port.displayMap()})
 			}
 		}
 		if ancestor.atomic() {

@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"github.com/AriT93/bobo/engine/paint"
 	"math"
 	"slices"
 )
@@ -16,8 +17,9 @@ var radiusNames = [4]string{"border-top-left-radius", "border-top-right-radius",
 
 // clipShape is one clip command.
 type clipShape struct {
-	r     Rect
-	radii [4][2]float64
+	r         Rect
+	radii     [4][2]float64
+	transform *paint.Affine
 }
 
 // clipShapes returns the parts of a clip from the outside in. Square ones
@@ -28,11 +30,11 @@ func clipShapes(c clip) (out []clipShape) {
 		chain = append(chain, c)
 	}
 	for _, c := range slices.Backward(chain) {
-		s := clipShape{r: c.area}
+		s := clipShape{r: c.owner.port.displayRect(c.owner.paddingBox()), transform: c.owner.port.displayMap()}
 		if r := c.owner.rects(nil); len(r) > 0 {
-			s.radii = insetRadii(resolvedRadii(c.owner.s, c.owner.port.m.rect(r[0])), c.owner.border)
+			s.radii = insetRadii(resolvedRadii(c.owner.s, r[0]), c.owner.border)
 		}
-		if n := len(out); n > 0 && s.radii == ([4][2]float64{}) && out[n-1].radii == s.radii {
+		if n := len(out); n > 0 && s.transform == nil && out[n-1].transform == nil && s.radii == ([4][2]float64{}) && out[n-1].radii == s.radii {
 			out[n-1].r = out[n-1].r.Intersect(s.r)
 			continue
 		}

@@ -79,6 +79,6 @@ func (p *painter) shadowItems(b *box, r Rect, radii [4][2]float64, inset bool, a
 		if v.Inset != inset {
 			continue
 		}
-		add(DisplayItem{Kind: DisplayShadow, Shadow: v, Rect: b.port.m.rect(r), Radii: radii, BorderWidths: b.border})
+		add(DisplayItem{Kind: DisplayShadow, Shadow: v, Rect: b.port.displayRect(r), Radii: radii, BorderWidths: b.border, Transform: b.port.displayMap()})
 	}
 }

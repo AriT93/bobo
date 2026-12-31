@@ -39,6 +39,33 @@ func TestDrawCSSGradientPixels(t *testing.T) {
 	}
 }
 
+func TestRotatedBackgroundUsesShapeAndClip(t *testing.T) {
+	s, err := paint.NewSurface(8, 8, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// (x,y) maps to (6-y,x). The 2x3 box occupies x=3..6,y=1..3;
+	// its local left half is clipped, leaving x=3..6,y=1..2.
+	m := &paint.Affine{B: 1, C: -1, E: 6}
+	list := []layout.DisplayItem{
+		{Kind: layout.DisplayPushClip, Rect: layout.Rect{X: 1, Y: 0, W: 1, H: 3}, Transform: m},
+		{Kind: layout.DisplayBackground, Rect: layout.Rect{X: 1, Y: 0, W: 2, H: 3}, Color: color.NRGBA{R: 255, A: 255}, Transform: m},
+		{Kind: layout.DisplayPopClip},
+	}
+	if err := Draw(context.Background(), s, list); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []struct {
+		x, y int
+		red  bool
+	}{{4, 1, true}, {4, 2, false}, {1, 1, false}} {
+		i := (p.y*8 + p.x) * 4
+		if (s.Pixels()[i+1] == 0) != p.red {
+			t.Fatalf("pixel (%d,%d) = %v", p.x, p.y, s.Pixels()[i:i+4])
+		}
+	}
+}
+
 func TestDrawOpacityGroupOverlap(t *testing.T) {
 	s, err := paint.NewSurface(4, 1, paint.Limits{})
 	if err != nil {

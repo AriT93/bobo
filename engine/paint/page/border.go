@@ -143,12 +143,21 @@ func snappedWidths(v [4]float64) [4]float64 {
 }
 
 func drawBorder(ctx context.Context, s *paint.Surface, item layout.DisplayItem) error {
-	r := snap(item.Rect, 0)
+	r := item.Rect
+	tr := paint.Identity
+	if item.Transform == nil {
+		r = snap(r, 0)
+	} else {
+		tr = *item.Transform
+	}
 	if r.W <= 0 || r.H <= 0 {
 		return nil
 	}
 	a := radii(item.Radii)
-	w := snappedWidths(item.BorderWidths)
+	w := item.BorderWidths
+	if item.Transform == nil {
+		w = snappedWidths(w)
+	}
 	for i := range w {
 		if w[i] > r.W && i%2 == 1 {
 			w[i] = r.W
@@ -176,7 +185,7 @@ func drawBorder(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 		all = false
 	}
 	if all {
-		return s.Fill(ctx, ring, item.BorderColors[0], paint.EvenOdd, paint.Identity)
+		return s.Fill(ctx, ring, item.BorderColors[0], paint.EvenOdd, tr)
 	}
 	style := item.BorderStyles[0]
 	uniform := (style == "dashed" || style == "dotted") && w[0] > 0
@@ -184,7 +193,7 @@ func drawBorder(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 		uniform = uniform && w[i] == w[0] && item.BorderStyles[i] == style && item.BorderColors[i] == item.BorderColors[0]
 	}
 	if uniform && a != (radii{}) {
-		return patternedRing(ctx, s, style, item.BorderColors[0], r, a, w, w[0], ring)
+		return patternedRing(ctx, s, style, item.BorderColors[0], r, a, w, w[0], ring, tr)
 	}
 	if uniform {
 		// One path: the sides share their corner marks.
@@ -196,7 +205,7 @@ func drawBorder(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 			}
 			marks = append(marks, p)
 		}
-		return fillPaths(ctx, s, marks, item.BorderColors[0])
+		return fillPaths(ctx, s, marks, item.BorderColors[0], tr)
 	}
 	// Sides that look alike are filled at once, so that no seam shows where
 	// they meet.
@@ -229,10 +238,10 @@ func drawBorder(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 			}
 			done[j] = true
 		}
-		if err := s.PushClipPath(ctx, clip, paint.NonZero, paint.Identity); err != nil {
+		if err := s.PushClipPath(ctx, clip, paint.NonZero, tr); err != nil {
 			return err
 		}
-		err := drawBorderSides(ctx, s, k, side, r, a, w, ring)
+		err := drawBorderSides(ctx, s, k, side, r, a, w, ring, tr)
 		_ = s.PopClip()
 		if err != nil {
 			return err
@@ -249,7 +258,7 @@ type sideLook struct {
 	side        int // of a dashed or dotted side, which is drawn alone
 }
 
-func fillPaths(ctx context.Context, s *paint.Surface, paths []*paint.Path, c color.NRGBA) error {
+func fillPaths(ctx context.Context, s *paint.Surface, paths []*paint.Path, c color.NRGBA, tr paint.Affine) error {
 	points := 0
 	for _, p := range paths {
 		points += p.PointCount()
@@ -276,7 +285,7 @@ func fillPaths(ctx context.Context, s *paint.Surface, paths []*paint.Path, c col
 			}
 		}
 	}
-	return s.Fill(ctx, all, c, paint.NonZero, paint.Identity)
+	return s.Fill(ctx, all, c, paint.NonZero, tr)
 }
 
 // roundedLength is the length of a rounded rectangle's outline.
@@ -296,10 +305,10 @@ func roundedLength(r layout.Rect, a radii) float64 {
 
 // patternedRing draws dashes or dots of the given width along the middle of a
 // rounded border.
-func patternedRing(ctx context.Context, s *paint.Surface, style string, c color.NRGBA, r layout.Rect, a radii, w [4]float64, width float64, ring *paint.Path) error {
+func patternedRing(ctx context.Context, s *paint.Surface, style string, c color.NRGBA, r layout.Rect, a radii, w [4]float64, width float64, ring *paint.Path, tr paint.Affine) error {
 	r, a = innerShape(r, a, [4]float64{w[0] / 2, w[1] / 2, w[2] / 2, w[3] / 2})
 	if r.W <= 0 || r.H <= 0 {
-		return s.Fill(ctx, ring, c, paint.EvenOdd, paint.Identity)
+		return s.Fill(ctx, ring, c, paint.EvenOdd, tr)
 	}
 	p := roundedPath(r, a)
 	if p == nil {
@@ -309,17 +318,17 @@ func patternedRing(ctx context.Context, s *paint.Surface, style string, c color.
 	dash, gap, cap := dashes(style, width)
 	n := math.Max(1, math.Round(length/(dash+gap)))
 	if n > 10000 {
-		return s.Fill(ctx, ring, c, paint.EvenOdd, paint.Identity)
+		return s.Fill(ctx, ring, c, paint.EvenOdd, tr)
 	}
 	scale := length / n / (dash + gap)
 	stroke, err := paint.Stroke(ctx, p, paint.StrokeStyle{Width: width, Cap: cap, Dashes: []float64{dash * scale, gap * scale}}, paint.Identity, maxMarkPoints)
 	if err == paint.ErrLimit {
-		return s.Fill(ctx, ring, c, paint.EvenOdd, paint.Identity)
+		return s.Fill(ctx, ring, c, paint.EvenOdd, tr)
 	}
 	if err != nil {
 		return err
 	}
-	return s.Fill(ctx, stroke, c, paint.NonZero, paint.Identity)
+	return s.Fill(ctx, stroke, c, paint.NonZero, tr)
 }
 
 const (
@@ -388,12 +397,12 @@ func shadeBorder(c color.NRGBA, dark bool) color.NRGBA {
 
 // drawBorderSides fills the ring for the sides that share look k; the caller
 // clips it to them. side is one of these.
-func drawBorderSides(ctx context.Context, s *paint.Surface, k sideLook, side int, r layout.Rect, a radii, w [4]float64, ring *paint.Path) error {
+func drawBorderSides(ctx context.Context, s *paint.Surface, k sideLook, side int, r layout.Rect, a radii, w [4]float64, ring *paint.Path, tr paint.Affine) error {
 	style, c, light := k.style, k.color, k.light
 	switch style {
 	case "double":
 		if k.thin {
-			return s.Fill(ctx, ring, c, paint.EvenOdd, paint.Identity)
+			return s.Fill(ctx, ring, c, paint.EvenOdd, tr)
 		}
 		var thirds [4]float64
 		for i := range thirds {
@@ -403,7 +412,7 @@ func drawBorderSides(ctx context.Context, s *paint.Surface, k sideLook, side int
 		if outer == nil {
 			return paint.ErrCoordinate
 		}
-		if err := s.Fill(ctx, outer, c, paint.EvenOdd, paint.Identity); err != nil {
+		if err := s.Fill(ctx, outer, c, paint.EvenOdd, tr); err != nil {
 			return err
 		}
 		middle, ma := innerShape(r, a, [4]float64{w[0] - thirds[0], w[1] - thirds[1], w[2] - thirds[2], w[3] - thirds[3]})
@@ -411,7 +420,7 @@ func drawBorderSides(ctx context.Context, s *paint.Surface, k sideLook, side int
 		if inner == nil {
 			return paint.ErrCoordinate
 		}
-		return s.Fill(ctx, inner, c, paint.EvenOdd, paint.Identity)
+		return s.Fill(ctx, inner, c, paint.EvenOdd, tr)
 	case "inset", "outset", "groove", "ridge":
 		if style == "groove" || style == "ridge" {
 			var half [4]float64
@@ -422,7 +431,7 @@ func drawBorderSides(ctx context.Context, s *paint.Surface, k sideLook, side int
 			if outer == nil {
 				return paint.ErrCoordinate
 			}
-			if err := s.Fill(ctx, outer, shadeBorder(c, !light), paint.EvenOdd, paint.Identity); err != nil {
+			if err := s.Fill(ctx, outer, shadeBorder(c, !light), paint.EvenOdd, tr); err != nil {
 				return err
 			}
 			middle, ma := innerShape(r, a, half)
@@ -433,15 +442,15 @@ func drawBorderSides(ctx context.Context, s *paint.Surface, k sideLook, side int
 			if inner == nil {
 				return paint.ErrCoordinate
 			}
-			return s.Fill(ctx, inner, shadeBorder(c, light), paint.EvenOdd, paint.Identity)
+			return s.Fill(ctx, inner, shadeBorder(c, light), paint.EvenOdd, tr)
 		}
-		return s.Fill(ctx, ring, shadeBorder(c, !light), paint.EvenOdd, paint.Identity)
+		return s.Fill(ctx, ring, shadeBorder(c, !light), paint.EvenOdd, tr)
 	case "dashed", "dotted":
 		if a != (radii{}) {
-			if err := s.PushClipPath(ctx, ring, paint.EvenOdd, paint.Identity); err != nil {
+			if err := s.PushClipPath(ctx, ring, paint.EvenOdd, tr); err != nil {
 				return err
 			}
-			err := patternedRing(ctx, s, style, c, r, a, w, w[side], ring)
+			err := patternedRing(ctx, s, style, c, r, a, w, w[side], ring, tr)
 			_ = s.PopClip()
 			return err
 		}
@@ -449,9 +458,9 @@ func drawBorderSides(ctx context.Context, s *paint.Surface, k sideLook, side int
 		if err != nil {
 			return err
 		}
-		return s.Fill(ctx, p, c, paint.NonZero, paint.Identity)
+		return s.Fill(ctx, p, c, paint.NonZero, tr)
 	default:
-		return s.Fill(ctx, ring, c, paint.EvenOdd, paint.Identity)
+		return s.Fill(ctx, ring, c, paint.EvenOdd, tr)
 	}
 }
 

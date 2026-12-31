@@ -32,7 +32,13 @@ func drawShadow(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 	if sh.Text {
 		return drawTextShadow(ctx, s, item)
 	}
-	border := snap(item.Rect, 0)
+	border := item.Rect
+	tr := paint.Identity
+	if item.Transform == nil {
+		border = snap(border, 0)
+	} else {
+		tr = *item.Transform
+	}
 	if border.W <= 0 || border.H <= 0 {
 		return nil
 	}
@@ -40,7 +46,11 @@ func drawShadow(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 	var shape, clip *paint.Path
 	rule, clipRule := paint.NonZero, paint.NonZero
 	if sh.Inset {
-		padding, pr := innerShape(border, radii(item.Radii), snappedWidths(item.BorderWidths))
+		widths := item.BorderWidths
+		if item.Transform == nil {
+			widths = snappedWidths(widths)
+		}
+		padding, pr := innerShape(border, radii(item.Radii), widths)
 		if padding.W <= 0 || padding.H <= 0 {
 			return nil
 		}
@@ -77,10 +87,14 @@ func drawShadow(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 	if shape == nil || clip == nil {
 		return paint.ErrCoordinate
 	}
-	if err := s.PushClipPath(ctx, clip, clipRule, paint.Identity); err != nil {
+	if err := s.PushClipPath(ctx, clip, clipRule, tr); err != nil {
 		return err
 	}
-	err := s.BlurPath(ctx, shape, rule, sh.Color, sh.Blur, paint.Identity)
+	blur := sh.Blur
+	if item.Transform != nil {
+		blur *= math.Sqrt(math.Abs(tr.A*tr.D - tr.B*tr.C))
+	}
+	err := s.BlurPath(ctx, shape, rule, sh.Color, blur, tr)
 	_ = s.PopClip()
 	return err
 }
@@ -88,11 +102,20 @@ func drawShadow(ctx context.Context, s *paint.Surface, item layout.DisplayItem) 
 func drawTextShadow(ctx context.Context, s *paint.Surface, item layout.DisplayItem) error {
 	sh := item.Shadow
 	if len(item.Glyphs) == 0 { // a decoration line
-		p := rectPath(snap(item.Rect, 1))
+		r := item.Rect
+		tr := paint.Affine{A: 1, D: 1, E: sh.X, F: sh.Y}
+		if item.Transform == nil {
+			r = snap(r, 1)
+		} else {
+			tr = *item.Transform
+			tr.E += tr.A*sh.X + tr.C*sh.Y
+			tr.F += tr.B*sh.X + tr.D*sh.Y
+		}
+		p := rectPath(r)
 		if p == nil {
 			return paint.ErrCoordinate
 		}
-		return s.BlurPath(ctx, p, paint.NonZero, sh.Color, sh.Blur, paint.Affine{A: 1, D: 1, E: sh.X, F: sh.Y})
+		return s.BlurPath(ctx, p, paint.NonZero, sh.Color, sh.Blur, tr)
 	}
 	move, err := baselineMove(item)
 	if err != nil {
