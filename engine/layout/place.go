@@ -52,19 +52,17 @@ func (m matrix) invert(x, y float64) (float64, float64, bool) {
 type clip struct {
 	r  Rect
 	on bool
-	// Painting needs the parts of r: the clip outside, and what owner adds.
+	// Painting needs the parts of r: the clip outside, and the owner's box.
 	parent *clip
 	owner  *box
-	area   Rect
 }
 
 func (c clip) with(r Rect, b *box) clip {
 	parent := c
-	area := r
 	if c.on {
 		r = c.r.Intersect(r)
 	}
-	return clip{r: r, on: true, parent: &parent, owner: b, area: area}
+	return clip{r: r, on: true, parent: &parent, owner: b}
 }
 
 // place is where a box is, and its size.

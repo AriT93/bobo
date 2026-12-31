@@ -372,3 +372,20 @@ func TestManyLayers(t *testing.T) {
 		t.Errorf("nested layers: %v", got)
 	}
 }
+
+func TestRotatedDetails(t *testing.T) {
+	// Tiles of one color join without seams.
+	at := drawHTML(t, 100, 100, `<style>body{margin:0}#a{margin:20px;width:60px;height:60px;transform:rotate(20deg);background:linear-gradient(red,red) 0 0/7px 7px}</style><div id=a></div>`)
+	for y := 35; y < 65; y++ {
+		for x := 35; x < 65; x++ {
+			if got := at(x, y); got != red {
+				t.Fatalf("seam at %d,%d: %v", x, y, got)
+			}
+		}
+	}
+	// The shadow of text turns with it: right becomes down.
+	at = drawHTML(t, 100, 100, `<style>body{margin:0}#a{font:20px/20px Ahem;width:20px;height:20px;margin:20px;transform:rotate(90deg);text-shadow:30px 0 red}</style><div id=a>X</div>`)
+	if at(30, 60) != red || at(60, 30) != white {
+		t.Errorf("text shadow: %v %v", at(30, 60), at(60, 30))
+	}
+}

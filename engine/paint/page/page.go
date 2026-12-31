@@ -163,6 +163,11 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if item.Transform == nil {
 				item.RepeatBox = snap(item.RepeatBox, 0)
 			}
+			if item.Transform != nil && item.Radii == ([4][2]float64{}) && item.Dest == item.RepeatBox {
+				// The picture ends there by itself: with a clip its smooth
+				// edges would count twice.
+				item.TileStep, item.RepeatBox = layout.Rect{}, layout.Rect{}
+			}
 			if item.RepeatBox.W > 0 && item.RepeatBox.H > 0 {
 				var err error
 				if item.Radii != ([4][2]float64{}) {
@@ -185,7 +190,9 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 				sampling = paint.SamplingNearest
 			}
 			var err error
-			if item.Gradient != nil {
+			if item.Transform != nil && tiled(item) {
+				err = drawFlatTiles(ctx, surface, picture, item, sampling)
+			} else if item.Gradient != nil {
 				err = drawGradientTiles(ctx, surface, item)
 			} else {
 				err = drawImageTiles(ctx, surface, picture.RGBA(), item, sampling)
@@ -285,13 +292,16 @@ func groupBounds(list []layout.DisplayItem, width, height int) map[int]layout.Re
 			if item.Kind == layout.DisplayShadow && item.Shadow != nil {
 				sh := item.Shadow
 				pad := math.Abs(sh.X) + math.Abs(sh.Y) + 4*sh.Blur + math.Abs(sh.Spread) + 2
+				if m := item.Transform; m != nil && mappedText(item) {
+					pad *= max(1, math.Hypot(m.A, m.B), math.Hypot(m.C, m.D))
+				}
 				if pad > float64(width+height) || math.IsInf(pad, 0) {
 					r = layout.Rect{W: float64(width), H: float64(height)}
 				} else {
 					r = layout.Rect{X: r.X - pad, Y: r.Y - pad, W: r.W + 2*pad, H: r.H + 2*pad}
 				}
 			}
-			if item.Transform != nil && item.Kind != layout.DisplayText {
+			if item.Transform != nil && !mappedText(item) {
 				r = mappedRect(r, *item.Transform)
 			}
 			if item.Kind != layout.DisplayPushClip && item.Kind != layout.DisplayPopClip {
@@ -317,6 +327,12 @@ func baselineMove(item layout.DisplayItem) (paint.Affine, error) {
 		move.F = d
 	}
 	return move, nil
+}
+
+// mappedText reports whether the glyphs and the rectangle of an item are in
+// viewport coordinates although it has a transform.
+func mappedText(item layout.DisplayItem) bool {
+	return item.Kind == layout.DisplayText || item.Kind == layout.DisplayShadow && len(item.Glyphs) > 0
 }
 
 func mappedRect(r layout.Rect, m paint.Affine) layout.Rect {
@@ -385,6 +401,45 @@ func appendGlyph(path *paint.Path, glyph layout.DisplayGlyph) error {
 	return nil
 }
 
+// tiled reports whether more than one tile of a repeated picture shows.
+func tiled(item layout.DisplayItem) bool {
+	d, box := item.Dest, item.RepeatBox
+	return item.TileStep.W > 0 && (d.X > box.X || d.X+item.TileStep.W < box.Right()) ||
+		item.TileStep.H > 0 && (d.Y > box.Y || d.Y+item.TileStep.H < box.Bottom())
+}
+
+// drawFlatTiles paints the tiles of a rotated box on a surface of its own and
+// draws that as one picture, so that no seams show between them.
+func drawFlatTiles(ctx context.Context, surface *paint.Surface, picture interface{ RGBA() *image.RGBA }, item layout.DisplayItem, sampling paint.Sampling) error {
+	box, tr := item.RepeatBox, *item.Transform
+	if box.W > 8192 || box.H > 8192 {
+		return nil // shortcut: a larger rotated pattern is left out
+	}
+	w, h := int(math.Ceil(box.W)), int(math.Ceil(box.H))
+	if err := surface.ReserveWork(int64(w) * int64(h) * 8); err != nil {
+		return err
+	}
+	flat, err := paint.NewSurface(w, h, paint.Limits{})
+	if err != nil {
+		return nil
+	}
+	item.Transform = nil
+	item.Dest.X -= box.X
+	item.Dest.Y -= box.Y
+	item.RepeatBox.X, item.RepeatBox.Y = 0, 0
+	if item.Gradient != nil {
+		err = drawGradientTiles(ctx, flat, item)
+	} else {
+		err = drawImageTiles(ctx, flat, picture.RGBA(), item, sampling)
+	}
+	if err != nil {
+		return err
+	}
+	img := &image.RGBA{Pix: flat.Pixels(), Stride: w * 4, Rect: image.Rect(0, 0, w, h)}
+	r := paint.ImageRect{W: float64(w), H: float64(h)}
+	return surface.DrawImage(ctx, img, r, paint.ImageRect{X: box.X, Y: box.Y, W: r.W, H: r.H}, tr, sampling)
+}
+
 // maxGradientTiles is how many tiles are filled one by one. More of them are
 // copies of one picture.
 const maxGradientTiles = 64
@@ -449,9 +504,6 @@ func drawGradientTiles(ctx context.Context, surface *paint.Surface, item layout.
 		}
 		return nil
 	}
-	if item.Transform != nil {
-		return nil
-	} // shortcut: bound rotated gradient tile work
 	w, h := int(math.Ceil(d.W)), int(math.Ceil(d.H))
 	if err := surface.ReserveWork(int64(w) * int64(h) * 8); err != nil {
 		return err
@@ -480,29 +532,6 @@ func drawImageTiles(ctx context.Context, surface *paint.Surface, img *image.RGBA
 		return surface.DrawImage(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, tr, sampling)
 	}
 	box := item.RepeatBox
-	if item.Transform != nil {
-		x0, x1, y0, y1 := 0.0, 0.0, 0.0, 0.0
-		if sx > 0 {
-			x0 = math.Floor((box.X-d.Right())/sx) + 1
-			x1 = math.Ceil((box.Right()-d.X)/sx) - 1
-		}
-		if sy > 0 {
-			y0 = math.Floor((box.Y-d.Bottom())/sy) + 1
-			y1 = math.Ceil((box.Bottom()-d.Y)/sy) - 1
-		}
-		if (x1-x0+1)*(y1-y0+1) > 64 {
-			return nil
-		} // shortcut: bound rotated picture tile work
-		for y := y0; y <= y1; y++ {
-			for x := x0; x <= x1; x++ {
-				r := paint.ImageRect{X: d.X + x*sx, Y: d.Y + y*sy, W: d.W, H: d.H}
-				if err := surface.DrawImage(ctx, img, src, r, tr, sampling); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}
 	return surface.DrawImageTiled(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, sx, sy, paint.ImageRect{X: box.X, Y: box.Y, W: box.W, H: box.H}, sampling)
 }
 

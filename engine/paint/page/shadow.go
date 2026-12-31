@@ -115,19 +115,24 @@ func drawTextShadow(ctx context.Context, s *paint.Surface, item layout.DisplayIt
 		if p == nil {
 			return paint.ErrCoordinate
 		}
-		return s.BlurPath(ctx, p, paint.NonZero, sh.Color, sh.Blur, tr)
+		return s.BlurPath(ctx, p, paint.NonZero, sh.Color, sh.Blur*math.Sqrt(math.Abs(tr.A*tr.D-tr.B*tr.C)), tr)
 	}
 	move, err := baselineMove(item)
 	if err != nil {
 		return err
 	}
-	move.E += sh.X
-	move.F += sh.Y
+	x, y, blur := sh.X, sh.Y, sh.Blur
+	if m := item.Transform; m != nil {
+		x, y = m.A*sh.X+m.C*sh.Y, m.B*sh.X+m.D*sh.Y
+		blur *= math.Sqrt(math.Abs(m.A*m.D - m.B*m.C))
+	}
+	move.E += x
+	move.F += y
 	p := paint.NewPath(16384)
 	for _, glyph := range item.Glyphs {
 		if err := appendGlyph(p, glyph); err != nil {
 			return err
 		}
 	}
-	return s.BlurPath(ctx, p, paint.NonZero, sh.Color, sh.Blur, move)
+	return s.BlurPath(ctx, p, paint.NonZero, sh.Color, blur, move)
 }
