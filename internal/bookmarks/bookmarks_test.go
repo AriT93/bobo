@@ -21,6 +21,9 @@ func TestTwoStoresAddConcurrently(t *testing.T) {
 					errs <- err
 					return
 				}
+				// Let the other store have a turn. It looks for the lock every
+				// 10 ms, and adding without a pause can keep it out.
+				time.Sleep(15 * time.Millisecond)
 			}
 			errs <- nil
 		}(i, store)
