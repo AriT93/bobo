@@ -83,7 +83,7 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			}
 		case layout.DisplayImage:
 			picture, ok := item.Picture.(interface{ RGBA() *image.RGBA })
-			if !ok || picture.RGBA() == nil {
+			if !item.Gradient.Gradient && (!ok || picture.RGBA() == nil) {
 				continue
 			}
 			if item.TileStep.W <= 0 && item.TileStep.H <= 0 {
@@ -111,7 +111,12 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if item.Nearest {
 				sampling = paint.SamplingNearest
 			}
-			err := drawImageTiles(ctx, surface, picture.RGBA(), item, sampling)
+			var err error
+			if item.Gradient.Gradient {
+				err = drawGradientTiles(ctx, surface, item)
+			} else {
+				err = drawImageTiles(ctx, surface, picture.RGBA(), item, sampling)
+			}
 			if item.RepeatBox.W > 0 && item.RepeatBox.H > 0 {
 				_ = surface.PopClip()
 			}
@@ -166,6 +171,36 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 		return paint.ErrLimit
 	}
 	return nil
+}
+
+func drawGradientTiles(ctx context.Context, surface *paint.Surface, item layout.DisplayItem) error {
+	d := item.Dest
+	if d.W <= 0 || d.H <= 0 {
+		return nil
+	}
+	src := item.Gradient
+	if item.TileStep.W <= 0 && item.TileStep.H <= 0 {
+		src.Transform.E += d.X
+		src.Transform.F += d.Y
+		return surface.FillSource(ctx, rectPath(d), src, paint.NonZero, paint.Identity)
+	}
+	w, h := int(math.Ceil(d.W)), int(math.Ceil(d.H))
+	if w < 1 || h < 1 || w > 8192 || h > 8192 || int64(w)*int64(h) > 16<<20 {
+		return paint.ErrLimit
+	}
+	if err := surface.ReserveWork(int64(w) * int64(h) * 8); err != nil {
+		return err
+	}
+	tile, err := paint.NewSurface(w, h, paint.Limits{})
+	if err != nil {
+		return err
+	}
+	if err = tile.FillSource(ctx, rectPath(layout.Rect{W: float64(w), H: float64(h)}), src, paint.NonZero, paint.Identity); err != nil {
+		return err
+	}
+	img := &image.RGBA{Pix: tile.Pixels(), Stride: w * 4, Rect: image.Rect(0, 0, w, h)}
+	box := item.RepeatBox
+	return surface.DrawImageTiled(ctx, img, paint.ImageRect{W: float64(w), H: float64(h)}, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, item.TileStep.W, item.TileStep.H, paint.ImageRect{X: box.X, Y: box.Y, W: box.W, H: box.H}, paint.SamplingGood)
 }
 
 func drawImageTiles(ctx context.Context, surface *paint.Surface, img *image.RGBA, item layout.DisplayItem, sampling paint.Sampling) error {

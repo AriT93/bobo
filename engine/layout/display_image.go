@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/AriT93/bobo/engine/css/property"
+	"github.com/AriT93/bobo/engine/paint"
 )
 
 func (p *painter) imageItem(b *box, border Rect, radii [4][2]float64, add func(DisplayItem)) {
@@ -69,7 +70,7 @@ func (p *painter) imageItem(b *box, border Rect, radii [4][2]float64, add func(D
 // backgroundItems adds the background images of b. With canvas, the root box,
 // they cover the canvas and are positioned by the root's edges.
 func (p *painter) backgroundItems(b *box, border Rect, radii [4][2]float64, add func(DisplayItem), canvas *box) {
-	if p.l.v.opts.Image == nil || b.el == nil {
+	if b.el == nil {
 		return
 	}
 	frame := b
@@ -78,15 +79,17 @@ func (p *painter) backgroundItems(b *box, border Rect, radii [4][2]float64, add 
 	}
 	images := paintValue(b.s, "background-image").Split()
 	for i := len(images) - 1; i >= 0; i-- {
-		if len(images[i]) != 1 || images[i][0].Kind != property.URL {
+		if len(images[i]) != 1 {
 			continue
 		}
-		pic, ok := p.l.v.opts.Image(images[i][0].Str, b.el)
-		if !ok || pic == nil {
-			continue
+		var pic Picture
+		var gradient property.Item
+		if images[i][0].Kind == property.URL && p.l.v.opts.Image != nil {
+			pic, _ = p.l.v.opts.Image(images[i][0].Str, b.el)
+		} else if images[i][0].Kind == property.Function && gradientKind(images[i][0].Str) != "" {
+			gradient = images[i][0]
 		}
-		nw, nh := pic.NaturalSize()
-		if nw <= 0 || nh <= 0 {
+		if pic == nil && gradient.Kind != property.Function {
 			continue
 		}
 		origin := layerValue(paintValue(b.s, "background-origin"), i).Keyword()
@@ -116,7 +119,24 @@ func (p *painter) backgroundItems(b *box, border Rect, radii [4][2]float64, add 
 		if layerValue(paintValue(b.s, "background-attachment"), i).Keyword() == "fixed" {
 			area = Rect{W: p.l.v.opts.Width, H: p.l.v.opts.Height}
 		}
-		w, h := backgroundSize(layerValue(paintValue(b.s, "background-size"), i), nw, nh, area.W, area.H)
+		nw, nh := area.W, area.H // gradients have no natural dimensions or aspect ratio
+		if pic != nil {
+			nw, nh = pic.NaturalSize()
+			if nw <= 0 || nh <= 0 {
+				continue
+			}
+		}
+		if nw <= 0 || nh <= 0 {
+			continue
+		}
+		size := layerValue(paintValue(b.s, "background-size"), i)
+		w, h := backgroundSize(size, nw, nh, area.W, area.H)
+		if pic == nil {
+			w, h = backgroundSizeGradient(size, area.W, area.H)
+		}
+		if w <= 0 || h <= 0 {
+			continue
+		}
 		x, y := area.X+axisPosition(layerValue(paintValue(b.s, "background-position-x"), i), area.W-w), area.Y+axisPosition(layerValue(paintValue(b.s, "background-position-y"), i), area.H-h)
 		repeat := layerValue(paintValue(b.s, "background-repeat"), i)
 		repX, repY := "repeat", "repeat"
@@ -138,7 +158,7 @@ func (p *painter) backgroundItems(b *box, border Rect, radii [4][2]float64, add 
 			w = area.W / n
 			x = area.X
 			size := layerValue(paintValue(b.s, "background-size"), i)
-			if len(size) < 2 || size[1].Str == "auto" {
+			if pic != nil && (len(size) < 2 || size[1].Str == "auto") {
 				h = w * nh / nw
 			}
 		}
@@ -147,7 +167,7 @@ func (p *painter) backgroundItems(b *box, border Rect, radii [4][2]float64, add 
 			h = area.H / n
 			y = area.Y
 			size := layerValue(paintValue(b.s, "background-size"), i)
-			if repX != "round" && (len(size) == 0 || size[0].Str == "auto") {
+			if pic != nil && repX != "round" && (len(size) == 0 || size[0].Str == "auto") {
 				w = h * nw / nh
 			}
 		}
@@ -161,7 +181,15 @@ func (p *painter) backgroundItems(b *box, border Rect, radii [4][2]float64, add 
 		if w <= 0 || h <= 0 {
 			continue
 		}
-		item := DisplayItem{Kind: DisplayImage, Picture: pic, Source: Rect{W: nw, H: nh}, Dest: b.port.m.rect(Rect{x, y, w, h}), RepeatBox: b.port.m.rect(clipBox), TileStep: b.port.m.rect(Rect{W: stepX, H: stepY}), Radii: insetRadii(radii, cuts)}
+		var source paint.PaintSource
+		if pic == nil {
+			var ok bool
+			source, ok = resolveGradient(gradient, b.s, w, h)
+			if !ok {
+				continue
+			}
+		}
+		item := DisplayItem{Kind: DisplayImage, Picture: pic, Gradient: source, Source: Rect{W: nw, H: nh}, Dest: b.port.m.rect(Rect{x, y, w, h}), RepeatBox: b.port.m.rect(clipBox), TileStep: b.port.m.rect(Rect{W: stepX, H: stepY}), Radii: insetRadii(radii, cuts)}
 		add(item)
 	}
 }
@@ -244,7 +272,7 @@ func backgroundColorBox(b *box, border Rect) (Rect, [4]float64) {
 
 func hasBackgroundImage(b *box) bool {
 	for _, layer := range paintValue(b.s, "background-image").Split() {
-		if len(layer) == 1 && layer[0].Kind == property.URL {
+		if len(layer) == 1 && (layer[0].Kind == property.URL || layer[0].Kind == property.Function && gradientKind(layer[0].Str) != "") {
 			return true
 		}
 	}

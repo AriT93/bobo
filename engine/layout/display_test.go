@@ -16,6 +16,91 @@ func TestBackgroundSizeAutoPreservesRatio(t *testing.T) {
 	}
 }
 
+func TestGradientBackgroundWithoutImageLoader(t *testing.T) {
+	v, _ := view(t, `<style>html,body{margin:0}div{width:40px;height:20px;background:linear-gradient(to right, red, blue) no-repeat;background-size:20px 10px}</style><div></div>`, Options{Width: 100, Height: 80})
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range list {
+		if item.Kind == DisplayImage && item.Gradient.Gradient {
+			if item.Dest != (Rect{W: 20, H: 10}) || item.Gradient.X2 <= item.Gradient.X1 {
+				t.Fatalf("gradient geometry: %+v", item)
+			}
+			return
+		}
+	}
+	t.Fatal("missing gradient background")
+}
+
+func TestDisplayGradientKindsAndLayers(t *testing.T) {
+	for _, css := range []string{
+		"radial-gradient(circle closest-side at 25% 75%, red 0%, blue 100%)",
+		"radial-gradient(ellipse farthest-corner, red, blue)",
+		"conic-gradient(from 45deg at 25% 75%, red 0deg, blue 360deg)",
+		"repeating-linear-gradient(30deg, red 0px, blue 10px)",
+		"linear-gradient(to top right, red 20% 40%, 60%, blue)",
+		"radial-gradient(circle closest-side at left center, red, blue)",
+		"radial-gradient(ellipse 0px 10px, red, blue)",
+	} {
+		v, _ := view(t, `<style>html,body{margin:0}div{width:40px;height:20px;background-image:`+css+`}</style><div></div>`, Options{Width: 100, Height: 80})
+		list, err := v.DisplayList()
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, item := range list {
+			if item.Kind == DisplayImage && item.Gradient.Gradient {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("missing %s", css)
+		}
+	}
+}
+
+func TestDisplayGradientMixedWithURLOrder(t *testing.T) {
+	opts := Options{Width: 40, Height: 20, Image: func(_ string, _ *dom.Node) (Picture, bool) { return testPicture{5, 5}, true }}
+	v, _ := view(t, `<style>html,body{margin:0}div{width:20px;height:10px;background-image:linear-gradient(red,blue),url(tile.png);background-repeat:no-repeat}</style><div></div>`, opts)
+	list, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var layers []bool
+	for _, item := range list {
+		if item.Kind == DisplayImage {
+			layers = append(layers, item.Gradient.Gradient)
+		}
+	}
+	if !reflect.DeepEqual(layers, []bool{false, true}) {
+		t.Fatalf("layer order %v", layers)
+	}
+}
+
+func TestDisplayGradientUnsupportedInterpolationSpace(t *testing.T) {
+	for _, tc := range []struct {
+		css  string
+		want bool
+	}{{"linear-gradient(in srgb, red, blue)", true}, {"linear-gradient(in oklch, red, blue)", false}} {
+		v, _ := view(t, `<style>html,body{margin:0}div{width:20px;height:10px;background-image:`+tc.css+`}</style><div></div>`, Options{Width: 40, Height: 20})
+		list, err := v.DisplayList()
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, item := range list {
+			if item.Kind == DisplayImage && item.Gradient.Gradient {
+				found = true
+			}
+		}
+		if found != tc.want {
+			t.Errorf("%s: painted=%t, want %t", tc.css, found, tc.want)
+		}
+	}
+}
+
 func TestDisplayImageCoverKeepsFullSource(t *testing.T) {
 	opts := Options{Width: 100, Height: 80, Image: func(_ string, _ *dom.Node) (Picture, bool) { return testPicture{100, 50}, true }}
 	v, _ := view(t, `<style>html,body{margin:0}img{display:block;width:40px;height:40px;object-fit:cover;object-position:right 10px bottom 5px}</style><img src="a.png">`, opts)

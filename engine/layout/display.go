@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/AriT93/bobo/engine/css/property"
+	"github.com/AriT93/bobo/engine/paint"
 	"github.com/go-text/typesetting/font/opentype"
 )
 
@@ -46,6 +47,7 @@ type DisplayItem struct {
 	Ahem         bool // text glyph commands use Ahem's fixed geometric shapes
 	Glyphs       []DisplayGlyph
 	Picture      Picture
+	Gradient     paint.PaintSource
 	Source       Rect
 	Dest         Rect
 	TileStep     Rect

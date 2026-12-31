@@ -208,6 +208,29 @@ func TestGradientFillSources(t *testing.T) {
 	}
 }
 
+func TestCSSGradientPremultipliedAndConic(t *testing.T) {
+	s, err := NewSurface(2, 1, Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := PaintSource{Gradient: true, Premultiplied: true, X2: 2, Stops: []GradientStop{{0, color.NRGBA{R: 255, A: 0}}, {1, color.NRGBA{B: 255, A: 255}}}}
+	if err := s.FillSource(context.Background(), rectangle(t, 0, 0, 2, 1), source, NonZero, Identity); err != nil {
+		t.Fatal(err)
+	}
+	// At 25%, blue has 25% opacity; premultiplication leaves no red.
+	if p := s.Pixels(); p[0] != 0 || p[2] < 63 || p[2] > 65 {
+		t.Fatalf("premultiplied first sample: %v", p[:4])
+	}
+	s2, _ := NewSurface(3, 3, Limits{})
+	conic := PaintSource{Gradient: true, Conic: true, X1: 1.5, Y1: 1.5, Stops: []GradientStop{{0, color.NRGBA{R: 255, A: 255}}, {1, color.NRGBA{B: 255, A: 255}}}}
+	if err := s2.FillSource(context.Background(), rectangle(t, 0, 0, 3, 3), conic, NonZero, Identity); err != nil {
+		t.Fatal(err)
+	}
+	if p := s2.Pixels(); p[4] == p[28] && p[6] == p[30] {
+		t.Fatalf("conic samples equal: %v", p)
+	}
+}
+
 func TestPushClipPathsUnionsOwnRules(t *testing.T) {
 	s := surface(t, 4, 1)
 	left := rectangle(t, 0, 0, 2, 1)
