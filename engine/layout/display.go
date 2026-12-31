@@ -43,6 +43,7 @@ type DisplayItem struct {
 	Color     color.NRGBA
 	FontSize  float64
 	Baseline  float64
+	Vertical  bool // Baseline is an x coordinate
 	Ahem      bool // text glyph commands use Ahem's fixed geometric shapes
 	Glyphs    []DisplayGlyph
 	Picture   Picture

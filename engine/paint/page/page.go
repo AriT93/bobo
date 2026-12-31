@@ -95,6 +95,15 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if item.Color.A == 0 {
 				continue
 			}
+			// The baseline is on a whole pixel, as the boxes are.
+			move := paint.Identity
+			if d := math.Round(item.Baseline) - item.Baseline; !finite(d) {
+				return paint.ErrCoordinate
+			} else if item.Vertical {
+				move.E = d
+			} else {
+				move.F = d
+			}
 			for _, glyph := range item.Glyphs {
 				glyphs++
 				if glyphs > 1_000_000 || len(glyph.Commands) > 4096 {
@@ -120,7 +129,7 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 						return err
 					}
 				}
-				if err := surface.Fill(ctx, path, item.Color, paint.NonZero, paint.Identity); err != nil {
+				if err := surface.Fill(ctx, path, item.Color, paint.NonZero, move); err != nil {
 					return err
 				}
 			}

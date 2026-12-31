@@ -41,8 +41,8 @@ func TestDrawTextPageCoverage(t *testing.T) {
 			}
 		}
 	}
-	if dark != 94 || red != 324 {
-		t.Fatalf("coverage dark=%d red=%d, want 94 and 324", dark, red)
+	if dark != 91 || red != 327 {
+		t.Fatalf("coverage dark=%d red=%d, want 91 and 327", dark, red)
 	}
 	if p := s.Pixels()[(31*64+63)*4:]; p[0] != 255 || p[1] != 255 || p[2] != 255 || p[3] != 255 {
 		t.Fatalf("canvas corner %v", p[:4])
@@ -50,9 +50,9 @@ func TestDrawTextPageCoverage(t *testing.T) {
 }
 
 // A box that covers another one of the same place leaves no line of it, also
-// when both start between two pixels. Thin borders do not vanish.
+// when both start between two pixels. The same is true of text. Thin borders do not vanish.
 func TestDrawSnapsBoxes(t *testing.T) {
-	doc, err := html.Parse(strings.NewReader(`<style>html,body{margin:0}#a{margin:3.4px 0 0 2.6px;width:10px;height:10px;background:#f00}#b{width:10px;height:10px;background:#008000}#c{margin:2.3px 0 0;width:9px;border-top:1px solid #00f}</style><div id=a><div id=b></div></div><div id=c></div>`), html.Options{})
+	doc, err := html.Parse(strings.NewReader(`<style>html,body{margin:0}#a{margin:3.4px 0 0 2.6px;width:10px;height:10px;background:#f00}#b{width:10px;height:10px;background:#008000}#t{font:10px/1 Ahem;color:#ff0;margin-top:1.3px}#c{margin:2.3px 0 0;width:9px;border-top:1px solid #00f}</style><div id=a><div id=b></div></div><div id=t>X</div><div id=c></div>`), html.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestDrawSnapsBoxes(t *testing.T) {
 	for i := 0; i < len(s.Pixels()); i += 4 {
 		counts[[4]byte(s.Pixels()[i:i+4])]++
 	}
-	want := map[[4]byte]int{{255, 255, 255, 255}: 32*32 - 109, {0, 128, 0, 255}: 100, {0, 0, 255, 255}: 9}
+	want := map[[4]byte]int{{255, 255, 255, 255}: 32*32 - 209, {0, 128, 0, 255}: 100, {0, 0, 255, 255}: 9, {255, 255, 0, 255}: 100}
 	if !maps.Equal(counts, want) {
 		t.Fatalf("colors %v, want %v", counts, want)
 	}
