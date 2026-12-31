@@ -89,7 +89,7 @@ func TestUnsupportedComputedStyle(t *testing.T) {
 }
 
 func TestRoundedBordersAndPicturesEligible(t *testing.T) {
-	doc, err := html.Parse(strings.NewReader(`<style>div{border:3px dashed red;border-radius:12px}</style><div><picture><img src="x.png"></picture></div>`), html.Options{})
+	doc, err := html.Parse(strings.NewReader(`<style>div{border:3px dashed red;border-radius:12px;background-image:url(tile.png)}</style><div><picture><img src="x.png"></picture></div>`), html.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

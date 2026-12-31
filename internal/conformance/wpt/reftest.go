@@ -116,15 +116,6 @@ func parseReferences(src []byte) ([]refLink, fuzzyRules, error) {
 	return links, fuzzy, nil
 }
 
-// The display list cannot represent these rendered features yet. Test the
-// computed value so external sheets, scripts, and initial values behave alike.
-var unsupportedStyles = []struct {
-	property    string
-	unsupported func(string) bool
-}{
-	{"background-image", func(s string) bool { return strings.Contains(s, "url(") || strings.Contains(s, "image-set(") }},
-}
-
 func unsupportedFeature(doc *dom.Document, v *layout.View) string {
 	for n := doc.FirstChild; n != nil; n = n.Next(doc) {
 		if n.Type != dom.ElementNode {
@@ -150,11 +141,6 @@ func unsupportedFeature(doc *dom.Document, v *layout.View) string {
 			}
 			if animation := style.Get("animation-name"); animation != "" && animation != "none" {
 				return "animation"
-			}
-			for _, check := range unsupportedStyles {
-				if check.unsupported(style.Get(check.property)) {
-					return check.property
-				}
 			}
 		}
 	}

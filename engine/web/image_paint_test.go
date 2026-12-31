@@ -100,3 +100,59 @@ func TestPageDisplayListUsesSelectedLoadedImage(t *testing.T) {
 		t.Fatalf("display list made %d image requests, want 1 existing request", count)
 	}
 }
+
+func TestCSSBackgroundImagesRequestedOnlyForPaintedBoxes(t *testing.T) {
+	src := `<style>html{background-image:url(root.png)}body{margin:0}div::before{content:"x";background-image:url(pseudo.png)}.hidden{display:none;background-image:url(hidden.png)}</style><div></div><div class="hidden"></div>`
+	files := map[string]string{}
+	for _, name := range []string{"root.png", "pseudo.png", "hidden.png"} {
+		files[imageBase+name] = imageFile(t)
+	}
+	h := &host{files: files}
+	o := laidOut
+	o.heavy = true
+	o.paintImages = true
+	o.url = imageBase + "page.html"
+	p := open(t, h, src, o).settle()
+	h.mu.Lock()
+	before := len(h.asks)
+	h.mu.Unlock()
+	if before != 0 {
+		t.Fatalf("text-only load made %d requests", before)
+	}
+	done := make(chan error, 1)
+	p.Loop.Post(js.SourceUser, func() error { _, err := p.DisplayList(); done <- err; return nil })
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	p.settle()
+	p.Loop.Post(js.SourceUser, func() error {
+		list, err := p.DisplayList()
+		if err == nil {
+			pictures := 0
+			for _, item := range list {
+				if item.Kind == layout.DisplayImage && item.Picture != nil {
+					pictures++
+				}
+			}
+			if pictures != 2 {
+				err = fmt.Errorf("painted CSS pictures = %d, want 2", pictures)
+			}
+		}
+		done <- err
+		return nil
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	asks := append([]Request(nil), h.asks...)
+	h.mu.Unlock()
+	if len(asks) != 2 {
+		t.Fatalf("requests = %+v, want root and pseudo", asks)
+	}
+	for _, req := range asks {
+		if req.Mode != "no-cors" || req.Destination != "image" || req.Credentials != "include" || req.URL == imageBase+"hidden.png" {
+			t.Fatalf("CSS image request = %+v", req)
+		}
+	}
+}
