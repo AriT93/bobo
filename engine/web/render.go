@@ -15,6 +15,9 @@ func Rendered(o layout.Options) func(LayoutContext) Layout {
 		if c.ImageSize != nil {
 			o.ImageSize = c.ImageSize
 		}
+		if c.Image != nil {
+			o.Image = c.Image
+		}
 		o.URL, o.Check, o.Scripting, o.Sheets = c.Document.Info.URL, c.Check, true, c.Sheets
 		return &view{View: layout.NewView(c.Document, o), warn: c.Warn}
 	}

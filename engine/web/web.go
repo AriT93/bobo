@@ -87,9 +87,12 @@ type Options struct {
 	Setup func(*Page) error
 	// Layout makes the layout of a document, as Rendered does. Without it
 	// nothing has a size.
-	Layout    func(LayoutContext) Layout
-	UserAgent string
-	Languages []string
+	Layout func(LayoutContext) Layout
+	// PaintImages retains bytes from image requests so a later display-list
+	// request can decode them without another request. Disabled by default.
+	PaintImages bool
+	UserAgent   string
+	Languages   []string
 }
 
 // Limits of a page that do not depend on the options.

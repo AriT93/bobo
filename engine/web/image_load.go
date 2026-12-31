@@ -28,12 +28,14 @@ type imageLoads struct {
 }
 
 type imageLoad struct {
-	n       *node
-	im      *image
-	req     Request
-	density float64
-	end     func()
-	cancel  context.CancelFunc
+	n         *node
+	im        *image
+	req       Request
+	density   float64
+	end       func()
+	cancel    context.CancelFunc
+	paintData []byte
+	paintMIME string
 }
 
 func (w *Window) pictureChanged(p, source *dom.Node) {
@@ -255,6 +257,9 @@ func (a *agent) startImages() {
 				a.activeImages--
 				a.startImages()
 				if !w.gone && w.images.pending[l.n] == l {
+					if d.valid && w.page.opt.PaintImages {
+						l.paintData, l.paintMIME = b, res.ContentType
+					}
 					l.finish(d)
 				}
 				return nil
@@ -270,6 +275,15 @@ func (l *imageLoad) finish(d imageDimensions) {
 		defer l.end()
 	}
 	im.done = true
+	if d.valid && len(l.paintData) > 0 {
+		if w.paintBytes == nil {
+			w.paintBytes = make(map[string]paintEncoded)
+		}
+		if _, exists := w.paintBytes[im.url]; !exists && int64(len(l.paintData)) <= 64<<20-w.paintBytesUsed {
+			w.paintBytes[im.url] = paintEncoded{data: l.paintData, mime: l.paintMIME}
+			w.paintBytesUsed += int64(len(l.paintData))
+		}
+	}
 	im.broken = !d.valid
 	im.density = l.density
 	im.mode, im.credentials = l.req.Mode, l.req.Credentials
