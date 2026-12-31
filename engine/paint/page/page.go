@@ -126,39 +126,7 @@ func drawImageTiles(ctx context.Context, surface *paint.Surface, img *image.RGBA
 		return surface.DrawImage(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, paint.Identity, sampling)
 	}
 	box := item.RepeatBox
-	if sx <= 0 {
-		sx = d.W
-	}
-	if sy <= 0 {
-		sy = d.H
-	}
-	firstX, firstY := d.X, d.Y
-	if item.TileStep.W > 0 {
-		firstX -= math.Ceil(max((d.X-box.X)/sx, 0)) * sx
-	}
-	if item.TileStep.H > 0 {
-		firstY -= math.Ceil(max((d.Y-box.Y)/sy, 0)) * sy
-	}
-	if firstX > box.X {
-		firstX -= math.Ceil((firstX-box.X)/sx) * sx
-	}
-	if firstY > box.Y {
-		firstY -= math.Ceil((firstY-box.Y)/sy) * sy
-	}
-	cols := int(math.Ceil((box.X + box.W - firstX) / sx))
-	rows := int(math.Ceil((box.Y + box.H - firstY) / sy))
-	if cols < 0 || rows < 0 || int64(cols)*int64(rows) > 1_000_000 {
-		return paint.ErrLimit
-	}
-	for y := 0; y < rows; y++ {
-		for x := 0; x < cols; x++ {
-			tile := paint.ImageRect{X: firstX + float64(x)*sx, Y: firstY + float64(y)*sy, W: d.W, H: d.H}
-			if err := surface.DrawImage(ctx, img, src, tile, paint.Identity, sampling); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return surface.DrawImageTiled(ctx, img, src, paint.ImageRect{X: d.X, Y: d.Y, W: d.W, H: d.H}, sx, sy, paint.ImageRect{X: box.X, Y: box.Y, W: box.W, H: box.H}, sampling)
 }
 
 func rectPath(r layout.Rect) *paint.Path {

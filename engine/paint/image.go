@@ -17,158 +17,296 @@ const (
 // ImageRect is a floating-point image or destination rectangle.
 type ImageRect struct{ X, Y, W, H float64 }
 
-// DrawImage draws a premultiplied RGBA image. src is in image coordinates;
-// dst is transformed from user to surface coordinates.
+// DrawImage draws a premultiplied RGBA image with transformed coverage.
 func (s *Surface) DrawImage(ctx context.Context, img *image.RGBA, src, dst ImageRect, tr Affine, sampling Sampling) error {
-	if s == nil || img == nil || src.W <= 0 || src.H <= 0 || dst.W <= 0 || dst.H <= 0 || sampling > SamplingNearest {
+	if s == nil || img == nil || sampling > SamplingNearest {
 		return nil
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	b := img.Bounds()
-	if src.X < float64(b.Min.X) || src.Y < float64(b.Min.Y) || src.X+src.W > float64(b.Max.X) || src.Y+src.H > float64(b.Max.Y) {
-		return ErrPath
-	}
-	vals := [...]float64{tr.A, tr.B, tr.C, tr.D, tr.E, tr.F}
-	for _, v := range vals {
-		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return ErrPath
+	for _, v := range [...]float64{src.X, src.Y, src.W, src.H, dst.X, dst.Y, dst.W, dst.H, tr.A, tr.B, tr.C, tr.D, tr.E, tr.F, src.X + src.W, src.Y + src.H, dst.X + dst.W, dst.Y + dst.H} {
+		if !finiteCoord(v) {
+			return ErrCoordinate
 		}
 	}
+	if src.W <= 0 || src.H <= 0 || dst.W <= 0 || dst.H <= 0 {
+		return nil
+	}
+	b := img.Bounds()
+	if b.Empty() || src.X < float64(b.Min.X) || src.Y < float64(b.Min.Y) || src.X+src.W > float64(b.Max.X) || src.Y+src.H > float64(b.Max.Y) {
+		return ErrPath
+	}
 	det := tr.A*tr.D - tr.B*tr.C
-	if det == 0 || math.IsNaN(det) || math.IsInf(det, 0) {
+	if det == 0 {
 		return nil
 	}
-	x0, y0, x1, y1 := dst.X, dst.Y, dst.X+dst.W, dst.Y+dst.H
-	px := [4]float64{tr.A*x0 + tr.C*y0 + tr.E, tr.A*x1 + tr.C*y0 + tr.E, tr.A*x0 + tr.C*y1 + tr.E, tr.A*x1 + tr.C*y1 + tr.E}
-	py := [4]float64{tr.B*x0 + tr.D*y0 + tr.F, tr.B*x1 + tr.D*y0 + tr.F, tr.B*x0 + tr.D*y1 + tr.F, tr.B*x1 + tr.D*y1 + tr.F}
-	minx, maxx, miny, maxy := px[0], px[0], py[0], py[0]
-	for i := 1; i < 4; i++ {
-		minx = math.Min(minx, px[i])
-		maxx = math.Max(maxx, px[i])
-		miny = math.Min(miny, py[i])
-		maxy = math.Max(maxy, py[i])
+	if !finiteCoord(det) {
+		return ErrCoordinate
 	}
-	area := rect{minx, miny, maxx, maxy}.intersect(s.clipRect()).intersect(rect{0, 0, float64(s.w), float64(s.h)})
-	ix0, iy0, ix1, iy1 := area.pixelBounds()
-	if ix1 <= ix0 || iy1 <= iy0 {
+	inv := Affine{A: tr.D / det, B: -tr.B / det, C: -tr.C / det, D: tr.A / det, E: (tr.C*tr.F - tr.D*tr.E) / det, F: (tr.B*tr.E - tr.A*tr.F) / det}
+	for _, v := range [...]float64{inv.A, inv.B, inv.C, inv.D, inv.E, inv.F} {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return ErrCoordinate
+		}
+	}
+	p := NewPath(4)
+	if err := p.MoveTo(dst.X, dst.Y); err != nil {
+		return err
+	}
+	if err := p.LineTo(dst.X+dst.W, dst.Y); err != nil {
+		return err
+	}
+	if err := p.LineTo(dst.X+dst.W, dst.Y+dst.H); err != nil {
+		return err
+	}
+	if err := p.LineTo(dst.X, dst.Y+dst.H); err != nil {
+		return err
+	}
+	if err := p.Close(); err != nil {
+		return err
+	}
+	edges, err := s.flatten(ctx, p, tr)
+	if err != nil {
+		return err
+	}
+	clip := s.imageClipRect()
+	area := edgeBounds(edges).intersect(clip)
+	if area.empty() {
 		return nil
 	}
-	if int64(ix1-ix0)*int64(iy1-iy0) > s.remaining {
+	x0, y0, x1, y1 := area.pixelBounds()
+	// Reserve an upper bound for source reads before changing any destination pixel.
+	rx := src.W / dst.W * (math.Abs(inv.A) + math.Abs(inv.C))
+	ry := src.H / dst.H * (math.Abs(inv.B) + math.Abs(inv.D))
+	reads := int64(1)
+	if sampling == SamplingGood {
+		reads = 4
+		if rx > 1 || ry > 1 {
+			reads = int64(math.Min(src.W+2, math.Ceil(rx)+2)) * int64(math.Min(src.H+2, math.Ceil(ry)+2))
+		}
+	}
+	pixels := int64(x1-x0) * int64(y1-y0)
+	if reads < 1 || pixels > 0 && reads > s.remaining/pixels {
 		return ErrLimit
 	}
-	for y := iy0; y < iy1; y++ {
+	if err := s.consume(pixels * reads); err != nil {
+		return err
+	}
+	visit := func(i int, coverage uint8) {
+		x, y := i%s.w, i/s.w
+		u, v := float64(x)+.5, float64(y)+.5
+		dx, dy := inv.A*u+inv.C*v+inv.E, inv.B*u+inv.D*v+inv.F
+		fx := src.X + (dx-dst.X)*src.W/dst.W - .5
+		fy := src.Y + (dy-dst.Y)*src.H/dst.H - .5
+		var c [4]float64
+		if sampling == SamplingNearest {
+			readRGBA(img, src, int(math.Floor(fx+.5)), int(math.Floor(fy+.5)), &c)
+		} else if rx <= 1 && ry <= 1 {
+			xa, ya := math.Floor(fx), math.Floor(fy)
+			wx, wy := fx-xa, fy-ya
+			for j := 0; j < 2; j++ {
+				for k := 0; k < 2; k++ {
+					var q [4]float64
+					readRGBA(img, src, int(xa)+k, int(ya)+j, &q)
+					w := (1 - math.Abs(float64(k)-wx)) * (1 - math.Abs(float64(j)-wy))
+					for n := range c {
+						c[n] += q[n] * w
+					}
+				}
+			}
+		} else {
+			ax, ay := fx-math.Max(rx, 1)/2+.5, fy-math.Max(ry, 1)/2+.5
+			bx, by := fx+math.Max(rx, 1)/2+.5, fy+math.Max(ry, 1)/2+.5
+			total := 0.0
+			for yy := int(math.Floor(math.Max(ay, src.Y))); float64(yy) < math.Min(by, src.Y+src.H); yy++ {
+				wy := math.Min(by, float64(yy+1)) - math.Max(ay, float64(yy))
+				for xx := int(math.Floor(math.Max(ax, src.X))); float64(xx) < math.Min(bx, src.X+src.W); xx++ {
+					wx := math.Min(bx, float64(xx+1)) - math.Max(ax, float64(xx))
+					w := wx * wy
+					if w <= 0 {
+						continue
+					}
+					var q [4]float64
+					readRGBA(img, src, xx, yy, &q)
+					for n := range c {
+						c[n] += q[n] * w
+					}
+					total += w
+				}
+			}
+			if total > 0 {
+				for n := range c {
+					c[n] /= total
+				}
+			}
+		}
+		s.blendImage(i, coverage, c)
+	}
+	return s.raster(ctx, edges, NonZero, clip, int64(s.pathMaskCount()+1), visit, nil)
+}
+
+func (s *Surface) imageClipRect() rect {
+	r := rect{0, 0, float64(s.w), float64(s.h)}
+	for _, clip := range s.clips {
+		if clip.mask == nil {
+			r = r.intersect(clip.area)
+		}
+	}
+	return r
+}
+
+func (s *Surface) blendImage(i int, coverage uint8, c [4]float64) {
+	for _, clip := range s.clips {
+		if clip.mask != nil {
+			coverage = uint8(mul255(int(coverage), int(clip.mask.at(i%s.w, i/s.w))))
+		}
+	}
+	a := float64(coverage) / 255
+	j := i * 4
+	inv := 1 - c[3]*a/255
+	for k := 0; k < 4; k++ {
+		s.pix[j+k] = byte(math.Min(255, math.Round(c[k]*a+float64(s.pix[j+k])*inv)))
+	}
+}
+
+func readRGBA(img *image.RGBA, src ImageRect, x, y int, out *[4]float64) {
+	b := img.Bounds()
+	x = min(max(x, int(math.Floor(src.X))), int(math.Ceil(src.X+src.W))-1)
+	y = min(max(y, int(math.Floor(src.Y))), int(math.Ceil(src.Y+src.H))-1)
+	x = min(max(x, b.Min.X), b.Max.X-1)
+	y = min(max(y, b.Min.Y), b.Max.Y-1)
+	i := img.PixOffset(x, y)
+	for k := range out {
+		out[k] = float64(img.Pix[i+k])
+	}
+}
+
+// DrawImageTiled repeats a source within area in one bounded raster operation.
+// A zero step leaves that axis unrepeated.
+func (s *Surface) DrawImageTiled(ctx context.Context, img *image.RGBA, src, dst ImageRect, stepX, stepY float64, area ImageRect, sampling Sampling) error {
+	if s == nil || img == nil {
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for _, v := range [...]float64{src.X, src.Y, src.W, src.H, dst.X, dst.Y, dst.W, dst.H, stepX, stepY, area.X, area.Y, area.W, area.H, src.X + src.W, src.Y + src.H, dst.X + dst.W, dst.Y + dst.H, area.X + area.W, area.Y + area.H} {
+		if !finiteCoord(v) {
+			return ErrCoordinate
+		}
+	}
+	if src.W <= 0 || src.H <= 0 || dst.W <= 0 || dst.H <= 0 || area.W <= 0 || area.H <= 0 {
+		return nil
+	}
+	b := img.Bounds()
+	if b.Empty() || src.X < float64(b.Min.X) || src.Y < float64(b.Min.Y) || src.X+src.W > float64(b.Max.X) || src.Y+src.H > float64(b.Max.Y) {
+		return ErrPath
+	}
+	if stepX < 0 || stepY < 0 {
+		return ErrPath
+	}
+	r := rect{area.X, area.Y, area.X + area.W, area.Y + area.H}.intersect(s.imageClipRect())
+	if stepX == 0 {
+		r = r.intersect(rect{dst.X, r.y0, dst.X + dst.W, r.y1})
+	}
+	if stepY == 0 {
+		r = r.intersect(rect{r.x0, dst.Y, r.x1, dst.Y + dst.H})
+	}
+	if r.empty() {
+		return nil
+	}
+	x0, y0, x1, y1 := r.pixelBounds()
+	pixels := int64(x1-x0) * int64(y1-y0)
+	tiny := (stepX > 0 && stepX < 1) || (stepY > 0 && stepY < 1)
+	reads := int64(1)
+	if sampling == SamplingGood && !tiny {
+		reads = 4
+	}
+	sourceReads := int64(0)
+	if tiny {
+		sourceReads = int64(math.Ceil(src.W)) * int64(math.Ceil(src.H))
+	}
+	if pixels > 0 && reads > (s.remaining-sourceReads)/pixels || sourceReads > s.remaining {
+		return ErrLimit
+	}
+	if err := s.consume(sourceReads + pixels*reads); err != nil {
+		return err
+	}
+	var average [4]float64
+	if tiny {
+		count := 0.0
+		for y := int(math.Floor(src.Y)); float64(y) < src.Y+src.H; y++ {
+			for x := int(math.Floor(src.X)); float64(x) < src.X+src.W; x++ {
+				var q [4]float64
+				readRGBA(img, src, x, y, &q)
+				for k := range average {
+					average[k] += q[k]
+				}
+				count++
+			}
+		}
+		if count > 0 {
+			for k := range average {
+				average[k] /= count
+			}
+		}
+	}
+	for y := y0; y < y1; y++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		for x := ix0; x < ix1; x++ {
-			if err := s.consume(1); err != nil {
-				return err
-			}
-			if len(s.clips) > 0 && s.clips[len(s.clips)-1].mask != nil && s.clips[len(s.clips)-1].mask.at(x, y) == 0 {
+		for x := x0; x < x1; x++ {
+			cx := tileCoverage(float64(x), dst.X, dst.W, stepX)
+			cy := tileCoverage(float64(y), dst.Y, dst.H, stepY)
+			clipX := math.Min(float64(x+1), r.x1) - math.Max(float64(x), r.x0)
+			clipY := math.Min(float64(y+1), r.y1) - math.Max(float64(y), r.y0)
+			coverage := uint8(math.Round(255 * cx * cy * clipX * clipY))
+			if coverage == 0 {
 				continue
 			}
-			u := float64(x) + .5 - tr.E
-			v := float64(y) + .5 - tr.F
-			dx := (tr.D*u - tr.C*v) / det
-			dy := (-tr.B*u + tr.A*v) / det
-			if dx < dst.X || dx >= dst.X+dst.W || dy < dst.Y || dy >= dst.Y+dst.H {
-				continue
-			}
-			fx := src.X + (dx-dst.X)*src.W/dst.W - .5
-			fy := src.Y + (dy-dst.Y)*src.H/dst.H - .5
-			var c [4]float64
-			if sampling == SamplingNearest {
-				readRGBA(img, int(math.Floor(fx+.5)), int(math.Floor(fy+.5)), c[:])
-				if err := s.consume(1); err != nil {
-					return err
+			c := average
+			if !tiny {
+				u, v := float64(x)+.5, float64(y)+.5
+				if stepX > 0 {
+					u = dst.X + math.Mod(math.Mod(u-dst.X, stepX)+stepX, stepX)
 				}
-			} else if src.W <= dst.W && src.H <= dst.H {
-				xa, ya := math.Floor(fx), math.Floor(fy)
-				wx, wy := fx-xa, fy-ya
-				for j := 0; j < 2; j++ {
-					for i := 0; i < 2; i++ {
-						var q [4]float64
-						readRGBA(img, int(xa)+i, int(ya)+j, q[:])
-						if err := s.consume(1); err != nil {
-							return err
-						}
-						w := (1 - wx) * (1 - wy)
-						if i == 1 {
-							w = wx * (1 - wy)
-						}
-						if j == 1 {
-							if i == 1 {
-								w = wx * wy
-							} else {
-								w = (1 - wx) * wy
+				if stepY > 0 {
+					v = dst.Y + math.Mod(math.Mod(v-dst.Y, stepY)+stepY, stepY)
+				}
+				fx := src.X + (u-dst.X)*src.W/dst.W - .5
+				fy := src.Y + (v-dst.Y)*src.H/dst.H - .5
+				if sampling == SamplingNearest {
+					readRGBA(img, src, int(math.Floor(fx+.5)), int(math.Floor(fy+.5)), &c)
+				} else {
+					xa, ya := math.Floor(fx), math.Floor(fy)
+					wx, wy := fx-xa, fy-ya
+					for j := 0; j < 2; j++ {
+						for k := 0; k < 2; k++ {
+							var q [4]float64
+							readRGBA(img, src, int(xa)+k, int(ya)+j, &q)
+							w := (1 - math.Abs(float64(k)-wx)) * (1 - math.Abs(float64(j)-wy))
+							for n := range c {
+								c[n] += q[n] * w
 							}
 						}
-						for k := range c {
-							c[k] += q[k] * w
-						}
-					}
-				}
-			} else {
-				// Integrate the mapped source footprint, which acts as a box prefilter
-				// before bilinear reconstruction and suppresses minification aliasing.
-				rx := src.W / dst.W
-				ry := src.H / dst.H
-				if rx < 1 {
-					rx = 1
-				}
-				if ry < 1 {
-					ry = 1
-				}
-				ax, ay := fx-rx/2+.5, fy-ry/2+.5
-				bx, by := fx+rx/2+.5, fy+ry/2+.5
-				ws := 0.0
-				for sy := int(math.Floor(ay)); float64(sy) < by; sy++ {
-					wy := math.Min(by, float64(sy+1)) - math.Max(ay, float64(sy))
-					if wy <= 0 {
-						continue
-					}
-					for sx := int(math.Floor(ax)); float64(sx) < bx; sx++ {
-						wx := math.Min(bx, float64(sx+1)) - math.Max(ax, float64(sx))
-						w := wx * wy
-						if w <= 0 {
-							continue
-						}
-						var q [4]float64
-						readRGBA(img, sx, sy, q[:])
-						if err := s.consume(1); err != nil {
-							return err
-						}
-						for k := range c {
-							c[k] += q[k] * w
-						}
-						ws += w
-					}
-				}
-				if ws > 0 {
-					for k := range c {
-						c[k] /= ws
 					}
 				}
 			}
-			i := (y*s.w + x) * 4
-			inv := 1 - c[3]/255
-			for k := 0; k < 3; k++ {
-				s.pix[i+k] = byte(min(255, math.Round(c[k]+float64(s.pix[i+k])*inv)))
-			}
-			s.pix[i+3] = byte(min(255, math.Round(c[3]+float64(s.pix[i+3])*inv)))
+			s.blendImage(y*s.w+x, coverage, c)
 		}
 	}
 	return nil
 }
 
-func readRGBA(img *image.RGBA, x, y int, out []float64) {
-	b := img.Bounds()
-	x = min(max(x, b.Min.X), b.Max.X-1)
-	y = min(max(y, b.Min.Y), b.Max.Y-1)
-	i := img.PixOffset(x, y)
-	for k := 0; k < 4; k++ {
-		out[k] = float64(img.Pix[i+k])
+func tileCoverage(x, start, width, step float64) float64 {
+	if step == 0 {
+		return math.Max(0, math.Min(x+1, start+width)-math.Max(x, start))
 	}
+	width = math.Min(width, step)
+	integral := func(z float64) float64 {
+		n := math.Floor((z - start) / step)
+		return n*width + math.Min(z-start-n*step, width)
+	}
+	return math.Max(0, math.Min(1, integral(x+1)-integral(x)))
 }

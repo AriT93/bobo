@@ -28,8 +28,11 @@ Path builders return errors and retain only successful commands. `MoveTo`, `Line
 `DrawImage` draws a premultiplied `image.RGBA` with floating-point source and
 destination rectangles, an affine transform, and nearest or good sampling.
 Good sampling uses bilinear reconstruction when enlarging and a box prefilter
-when shrinking. Samples composite source-over and honor the active clip. Work
-is charged for destination pixels and each source pixel read.
+when shrinking. Samples stay inside the source rectangle, composite source-over,
+and honor fractional shape and mask coverage. `DrawImageTiled` repeats an image
+across a bounded area in one operation, including subpixel tiles and transparent
+gaps. Work for destination pixels and bounded source reads is reserved before
+painting.
 
 Solid-fill benchmark comparison, `go test ./engine/paint -run '^$' -bench 'Benchmark(PageRectangles|GlyphPath|FullPage)$' -benchtime=3x` (ns/op):
 
@@ -70,7 +73,7 @@ surface, err := paint.NewSurface(800, 600, paint.Limits{})
 err = page.Draw(ctx, surface, list) // white canvas, then display order
 ```
 
-Images, border styles other than solid, border radii, shadows, opacity
+Border styles other than solid, border radii, shadows, opacity
 compositing, and exact transformed shapes are still missing. Missing glyphs
 use an outline of their advance. Scroll offsets and the physical rectangles of
 vertical writing modes are reflected in the list. `Pixels` is a premultiplied
