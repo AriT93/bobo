@@ -16,6 +16,24 @@ func TestBackgroundSizeAutoPreservesRatio(t *testing.T) {
 	}
 }
 
+func TestShadowDisplayOrder(t *testing.T) {
+	v, _ := view(t, `<style>html,body{margin:0}div{width:30px;height:20px;background:red;border:2px solid blue;box-shadow:3px 0 0 green,inset 0 2px 0 yellow}span{font:12px Ahem;text-shadow:2px 0 0 black}</style><div><span>X</span></div>`, Options{Width: 80, Height: 50})
+	items, err := v.DisplayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order []DisplayKind
+	for _, item := range items {
+		if item.Kind == DisplayShadow || item.Kind == DisplayBackground || item.Kind == DisplayBorder || item.Kind == DisplayText {
+			order = append(order, item.Kind)
+		}
+	}
+	want := []DisplayKind{DisplayShadow, DisplayBackground, DisplayShadow, DisplayBorder, DisplayShadow, DisplayText}
+	if !reflect.DeepEqual(order, want) {
+		t.Fatalf("shadow paint order %v, want %v", order, want)
+	}
+}
+
 func TestGradientBackgroundWithoutImageLoader(t *testing.T) {
 	v, _ := view(t, `<style>html,body{margin:0}div{width:40px;height:20px;background:linear-gradient(to right, red, blue) no-repeat;background-size:20px 10px}</style><div></div>`, Options{Width: 100, Height: 80})
 	list, err := v.DisplayList()

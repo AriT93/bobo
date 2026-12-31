@@ -1,0 +1,110 @@
+package page
+
+import (
+	"context"
+	"math"
+
+	"github.com/AriT93/bobo/engine/layout"
+	"github.com/AriT93/bobo/engine/paint"
+)
+
+// shadowRadii changes corner radii by the spread (CSS Backgrounds 3 §6.2):
+// a radius smaller than the spread grows by less, and a square stays square.
+func shadowRadii(a radii, spread float64) radii {
+	for i := range a {
+		for j, r := range a[i] {
+			change := spread
+			if spread > 0 && r < spread {
+				change *= 1 + math.Pow(r/spread-1, 3)
+			}
+			a[i][j] = max(0, r+change)
+		}
+	}
+	return a
+}
+
+func grow(r layout.Rect, by float64) layout.Rect {
+	return layout.Rect{X: r.X - by, Y: r.Y - by, W: r.W + 2*by, H: r.H + 2*by}
+}
+
+func drawShadow(ctx context.Context, s *paint.Surface, item layout.DisplayItem) error {
+	sh := item.Shadow
+	if sh.Text {
+		return drawTextShadow(ctx, s, item)
+	}
+	border := snap(item.Rect, 0)
+	if border.W <= 0 || border.H <= 0 {
+		return nil
+	}
+	const visible = 2 // the blur ends within this many blur radii
+	var shape, clip *paint.Path
+	rule, clipRule := paint.NonZero, paint.NonZero
+	if sh.Inset {
+		padding, pr := innerShape(border, radii(item.Radii), snappedWidths(item.BorderWidths))
+		if padding.W <= 0 || padding.H <= 0 {
+			return nil
+		}
+		clip = roundedPath(padding, pr)
+		// The shadow is everything around the hole. Its outer edge is out of
+		// sight, and outside the hole.
+		hole := grow(padding, -sh.Spread)
+		hole.X += sh.X
+		hole.Y += sh.Y
+		far := grow(padding, visible*sh.Blur+1)
+		if hole.W > 0 && hole.H > 0 {
+			x, y := min(far.X, hole.X-1), min(far.Y, hole.Y-1)
+			far.W, far.H = max(far.Right(), hole.Right()+1)-x, max(far.Bottom(), hole.Bottom()+1)-y
+			far.X, far.Y = x, y
+		}
+		shape, rule = roundedPath(far, radii{}), paint.EvenOdd
+		if hole.W > 0 && hole.H > 0 && (shape == nil || !appendRounded(shape, hole, shadowRadii(pr, -sh.Spread))) {
+			return paint.ErrCoordinate
+		}
+	} else {
+		r := grow(border, sh.Spread)
+		r.X += sh.X
+		r.Y += sh.Y
+		if r.W <= 0 || r.H <= 0 {
+			return nil
+		}
+		shape = roundedPath(r, shadowRadii(radii(item.Radii), sh.Spread))
+		// Nothing is painted under the box itself.
+		clip, clipRule = roundedPath(grow(r, visible*sh.Blur+2), radii{}), paint.EvenOdd
+		if clip == nil || !appendRounded(clip, border, radii(item.Radii)) {
+			return paint.ErrCoordinate
+		}
+	}
+	if shape == nil || clip == nil {
+		return paint.ErrCoordinate
+	}
+	if err := s.PushClipPath(ctx, clip, clipRule, paint.Identity); err != nil {
+		return err
+	}
+	err := s.BlurPath(ctx, shape, rule, sh.Color, sh.Blur, paint.Identity)
+	_ = s.PopClip()
+	return err
+}
+
+func drawTextShadow(ctx context.Context, s *paint.Surface, item layout.DisplayItem) error {
+	sh := item.Shadow
+	if len(item.Glyphs) == 0 { // a decoration line
+		p := rectPath(snap(item.Rect, 1))
+		if p == nil {
+			return paint.ErrCoordinate
+		}
+		return s.BlurPath(ctx, p, paint.NonZero, sh.Color, sh.Blur, paint.Affine{A: 1, D: 1, E: sh.X, F: sh.Y})
+	}
+	move, err := baselineMove(item)
+	if err != nil {
+		return err
+	}
+	move.E += sh.X
+	move.F += sh.Y
+	p := paint.NewPath(16384)
+	for _, glyph := range item.Glyphs {
+		if err := appendGlyph(p, glyph); err != nil {
+			return err
+		}
+	}
+	return s.BlurPath(ctx, p, paint.NonZero, sh.Color, sh.Blur, move)
+}

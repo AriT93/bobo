@@ -26,11 +26,22 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 		return err
 	}
 	depth, glyphs := 0, 0
+	budget := surface.RemainingWork()
 	for _, item := range list {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		switch item.Kind {
+		case layout.DisplayShadow:
+			// A shadow is decoration: when half of the page's work is spent, or
+			// a shadow is too large, the page goes on without it.
+			if surface.RemainingWork() < budget/2 {
+				continue
+			}
+			_ = drawShadow(ctx, surface, item)
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 		case layout.DisplayPushClip:
 			r := snap(item.Rect, 0)
 			var err error
@@ -127,14 +138,9 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 			if item.Color.A == 0 {
 				continue
 			}
-			// The baseline is on a whole pixel, as the boxes are.
-			move := paint.Identity
-			if d := math.Round(item.Baseline) - item.Baseline; !finite(d) {
-				return paint.ErrCoordinate
-			} else if item.Vertical {
-				move.E = d
-			} else {
-				move.F = d
+			move, err := baselineMove(item)
+			if err != nil {
+				return err
 			}
 			for _, glyph := range item.Glyphs {
 				glyphs++
@@ -142,24 +148,8 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 					return paint.ErrLimit
 				}
 				path := paint.NewPath(4096)
-				for _, cmd := range glyph.Commands {
-					v := cmd.Points
-					var err error
-					switch cmd.Op {
-					case opentype.SegmentOpMoveTo:
-						err = path.MoveTo(v[0], v[1])
-					case opentype.SegmentOpLineTo:
-						err = path.LineTo(v[0], v[1])
-					case opentype.SegmentOpQuadTo:
-						err = path.QuadTo(v[0], v[1], v[2], v[3])
-					case opentype.SegmentOpCubeTo:
-						err = path.CubicTo(v[0], v[1], v[2], v[3], v[4], v[5])
-					default:
-						return paint.ErrPath
-					}
-					if err != nil {
-						return err
-					}
+				if err := appendGlyph(path, glyph); err != nil {
+					return err
 				}
 				if err := surface.Fill(ctx, path, item.Color, paint.NonZero, move); err != nil {
 					return err
@@ -169,6 +159,43 @@ func Draw(ctx context.Context, surface *paint.Surface, list []layout.DisplayItem
 	}
 	if depth != 0 {
 		return paint.ErrLimit
+	}
+	return nil
+}
+
+// baselineMove puts the baseline on a whole pixel, as the boxes are.
+func baselineMove(item layout.DisplayItem) (paint.Affine, error) {
+	move, d := paint.Identity, math.Round(item.Baseline)-item.Baseline
+	if !finite(d) {
+		return move, paint.ErrCoordinate
+	}
+	if item.Vertical {
+		move.E = d
+	} else {
+		move.F = d
+	}
+	return move, nil
+}
+
+func appendGlyph(path *paint.Path, glyph layout.DisplayGlyph) error {
+	for _, cmd := range glyph.Commands {
+		v := cmd.Points
+		var err error
+		switch cmd.Op {
+		case opentype.SegmentOpMoveTo:
+			err = path.MoveTo(v[0], v[1])
+		case opentype.SegmentOpLineTo:
+			err = path.LineTo(v[0], v[1])
+		case opentype.SegmentOpQuadTo:
+			err = path.QuadTo(v[0], v[1], v[2], v[3])
+		case opentype.SegmentOpCubeTo:
+			err = path.CubicTo(v[0], v[1], v[2], v[3], v[4], v[5])
+		default:
+			return paint.ErrPath
+		}
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }

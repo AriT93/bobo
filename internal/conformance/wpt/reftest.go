@@ -123,7 +123,6 @@ var unsupportedStyles = []struct {
 	unsupported func(string) bool
 }{
 	{"background-image", func(s string) bool { return strings.Contains(s, "url(") || strings.Contains(s, "image-set(") }},
-	{"box-shadow", func(s string) bool { return s != "" && s != "none" }},
 	{"opacity", func(s string) bool { return s != "" && s != "1" }},
 	{"transform", func(s string) bool { return s != "" && s != "none" }},
 }

@@ -4,8 +4,10 @@ import (
 	"context"
 	"image/color"
 	"maps"
+	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AriT93/bobo/engine/html"
 	"github.com/AriT93/bobo/engine/layout"
@@ -35,6 +37,89 @@ func TestDrawCSSGradientPixels(t *testing.T) {
 		if got != want {
 			t.Errorf("x=%d: got %v, want %v", x, got, want)
 		}
+	}
+}
+
+func TestBoxShadowOutsideTranslucentBox(t *testing.T) {
+	s, err := paint.NewSurface(32, 24, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	box := layout.Rect{X: 10, Y: 5, W: 10, H: 10}
+	list := []layout.DisplayItem{
+		{Kind: layout.DisplayShadow, Rect: box, Shadow: &layout.Shadow{X: 5, Color: color.NRGBA{R: 255, A: 255}}},
+		{Kind: layout.DisplayBackground, Rect: box, Color: color.NRGBA{B: 255, A: 128}},
+	}
+	if err := Draw(context.Background(), s, list); err != nil {
+		t.Fatal(err)
+	}
+	at := func(x, y int) []byte { return s.Pixels()[(y*32+x)*4 : (y*32+x)*4+4] }
+	// The shifted 10px shadow covers x=15..25, but is cut from x=10..20.
+	if p := at(22, 10); p[0] != 255 || p[1] != 0 || p[2] != 0 {
+		t.Errorf("outside pixel %v", p)
+	}
+	if p := at(18, 10); p[0] < 126 || p[0] > 128 || p[1] < 126 || p[1] > 128 || p[2] != 255 {
+		t.Errorf("translucent interior %v", p)
+	}
+}
+
+// Too many or too large shadows are left out; the page is still painted.
+func TestManyShadows(t *testing.T) {
+	s, err := paint.NewSurface(800, 600, paint.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	box := layout.Rect{W: 700, H: 500}
+	var items []layout.DisplayItem
+	for i := range 5000 {
+		blur := []float64{4, 40, 5000, 1e300, math.NaN()}[i%5]
+		items = append(items, layout.DisplayItem{Kind: layout.DisplayShadow, Rect: box, Shadow: &layout.Shadow{X: 3, Blur: blur, Color: color.NRGBA{A: 9}}})
+	}
+	items = append(items, layout.DisplayItem{Kind: layout.DisplayBackground, Rect: box, Color: red})
+	start := time.Now()
+	if err := Draw(context.Background(), s, items); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("took %v", d)
+	}
+	if s.Pixels()[0] != 255 || s.Pixels()[1] != 0 {
+		t.Error("the box is missing")
+	}
+}
+
+func TestShadowShapes(t *testing.T) {
+	// The shadow of a bar that goes past the window does not fade at its ends.
+	at := drawHTML(t, 60, 40, `<style>body{margin:0}div{width:200px;margin-left:-70px;height:10px;box-shadow:0 4px 12px black}</style><div></div>`)
+	if got, want := at(0, 14), at(30, 14); got != want || want == white {
+		t.Errorf("bar: end %v, middle %v", got, want)
+	}
+	// A transparent text still has a shadow.
+	at = drawHTML(t, 60, 40, `<style>body{margin:0;font:30px sans-serif;color:transparent;text-shadow:0 0 0 red}</style>HH`)
+	seen := false
+	for y := range 40 {
+		for x := range 60 {
+			seen = seen || at(x, y) == red
+		}
+	}
+	if !seen {
+		t.Error("no shadow of transparent text")
+	}
+	// Inset, 3px from the left: columns 5 to 7 behind the 5px border.
+	at = drawHTML(t, 60, 40, `<style>body{margin:0}div{width:40px;height:20px;border:5px solid blue;box-shadow:inset 3px 0 red}</style><div></div>`)
+	for x, want := range map[int]color.NRGBA{4: blue, 5: red, 7: red, 8: white, 44: white, 45: blue} {
+		if got := at(x, 15); got != want {
+			t.Errorf("inset, x=%d: %v, want %v", x, got, want)
+		}
+	}
+	// CSS Backgrounds 3 §6.2: a radius of 0 stays square, and a small one
+	// grows by less than the spread.
+	r := shadowRadii(radii{{0, 0}, {5, 5}, {20, 20}, {8, 8}}, 10)
+	if r[0][0] != 0 || math.Abs(r[1][0]-(5+10*(1-.125))) > 1e-9 || r[2][0] != 30 {
+		t.Errorf("radii with spread: %v", r)
+	}
+	if r = shadowRadii(radii{{5, 5}, {20, 20}}, -10); r[0][0] != 0 || r[1][0] != 10 {
+		t.Errorf("radii with negative spread: %v", r)
 	}
 }
 
