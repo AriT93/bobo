@@ -2,6 +2,9 @@
 
 ## Cut a release
 
+Before a release, run the [random input test](../internal/tools/randominput/README.md)
+once. It takes about four minutes and needs Docker.
+
 1. Move the finished entries from Unreleased into a dated version section in
    `CHANGELOG.md` and land it on `main`. Protect the `v*` tag pattern in Forgejo
    so only the owner can create or change release tags.
